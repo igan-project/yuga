@@ -1,5 +1,8 @@
 // TODO: Temporary (#152), remove before merging. Times yuga's per-call arithmetic (as written in
 // `src`) against integer-only rewrites, to see which operations are slow on CI's x64 CPU.
+import { DateTime } from "luxon";
+import { yuga } from "../dist/index.js";
+
 let compiled = 0;
 const compile = (source, value) =>
   new Function("$", `return () => ${source}; // ${compiled++}`)(value);
@@ -78,6 +81,24 @@ const cases = {
     g: weekOfInt,
   }),
 };
+
+const date = new Date(2024, 4, 15, 10, 20, 30, 40);
+const yugaDate = yuga(date);
+const luxonDate = DateTime.fromJSDate(date);
+
+Object.assign(cases, {
+  "yuga date()": compile("$.date()", yugaDate),
+  "yuga utcOffset()": compile("$.utcOffset()", yugaDate),
+  "yuga week()": compile("$.week()", yugaDate),
+  "yuga daysInMonth()": compile("$.daysInMonth()", yugaDate),
+  "yuga quarter()": compile("$.quarter()", yugaDate),
+  "yuga year() + month() + date()": compile("$.year() + $.month() + $.date()", yugaDate),
+  "luxon day": compile("$.day", luxonDate),
+  "luxon offset": compile("$.offset", luxonDate),
+  "luxon weekNumber": compile("$.weekNumber", luxonDate),
+  "luxon daysInMonth": compile("$.daysInMonth", luxonDate),
+  "luxon year + month + day": compile("$.year + $.month + $.day", luxonDate),
+});
 
 const time = (fn) => {
   const batch = repeat(fn);
