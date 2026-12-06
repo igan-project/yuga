@@ -476,6 +476,30 @@ describe("Strings", () => {
     expect(performance.now() - start).toBeLessThan(100);
     expect(valid).toBe(dayjs(value).isValid());
   });
+
+  // NOTE: Strings without a digit skip `Date.parse` (perf), which reads none of them in any engine.
+  it.each([
+    "not a date",
+    "May",
+    "Tuesday",
+    "now",
+    "today",
+    "Z",
+    "GMT",
+    "Wed, May GMT",
+    "",
+    "Infinity",
+  ])("should be invalid without a digit, the same as Day.js (%j)", (value) => {
+    expect(Number.isNaN(Date.parse(value))).toBe(true);
+    expect(yuga(value).isValid()).toBe(false);
+    expect(yuga(value).isValid()).toBe(dayjs(value).isValid());
+    expect(yuga(value, { utc: true }).isValid()).toBe(false);
+    expect(yuga.tz(value, "Asia/Tokyo").isValid()).toBe(false);
+  });
+
+  it("should still read a string with a digit through `Date`", () => {
+    expect(yuga("May 15 2024").valueOf()).toBe(Date.parse("May 15 2024"));
+  });
 });
 
 describe("Custom formats", () => {

@@ -1,7 +1,6 @@
 import { diff } from "./diff.js";
 import { format, isoYear, offsetString, pad } from "./format.js";
 import {
-  daysInMonth,
   fieldsAt,
   fromEpoch,
   fromWall,
@@ -14,6 +13,7 @@ import {
   shortUnit,
   timeClip,
   wallOf,
+  leapDay,
   weekOfYear,
   zoneIdOf,
   type Fields,
@@ -130,6 +130,32 @@ const zoneNameOf = (instance: yuga.Yuga, long: boolean): string => {
  */
 const secondsOf = (instance: yuga.Yuga): number =>
   (fieldsOf(instance)[8] ??= integer(-new Date(instance.$e).getTimezoneOffset() * 60));
+
+/**
+ * An instance at a fixed offset (see `Yuga#utcOffset`).
+ */
+const withOffset = (
+  instance: yuga.Yuga,
+  offset: number | string,
+  keepLocalTime: boolean | undefined
+): yuga.Yuga => {
+  // NOTE: The same as Day.js, the first `±HH`, `±HHmm` or `±HH:mm` of a string (anything else keeps
+  // the instance), and a number is hours when it's 16 or less in absolute value.
+  if (typeof offset === "string") {
+    const text = /[+-]\d\d(?::?\d\d)?/.exec(offset)?.[0];
+
+    if (!text) return instance;
+
+    offset = offsetMinutes(text);
+  }
+
+  // NOTE: A fixed offset is a time zone of its own ("-04:00"), so DST doesn't apply to it, and
+  // "+00:00" is UTC.
+  return instance.tz(
+    offsetString(Math.round(Math.abs(offset) <= 16 ? offset * 60 : offset), ":"),
+    keepLocalTime
+  );
+};
 
 /**
  * The same moment, or wall clock, in a time zone (`undefined` is the system's) and the locale of an
@@ -318,7 +344,10 @@ export class Yuga {
    * NOTE: The quarter and week are computed on access since they are rarely used.
    */
   get q(): number {
-    return Math.floor(fieldsOf(this)[1]! / 3) + 1;
+    const M = fieldsOf(this)[1]!;
+
+    // NOTE: perf, integer arithmetic (see `weekOfYear`), `NaN` stays `NaN` when invalid.
+    return (M - (M % 3)) / 3 + 1;
   }
 
   /**
@@ -572,33 +601,22 @@ export class Yuga {
   }
 
   daysInMonth(): number {
-    return daysInMonth(this.y, this.M);
+    const fields = fieldsOf(this);
+    const M = fields[1]!;
+
+    // NOTE: perf, integer arithmetic on the cached month (see `weekOfYear`), `NaN` when invalid. Months
+    // alternate between 31 and 30 days, restarting in August.
+    return M === 1 ? 28 + leapDay(fields[0]!) : 31 - ((M % 7) % 2);
   }
 
   utcOffset(): number;
   utcOffset(offset: number | string, keepLocalTime?: boolean): yuga.Yuga;
   utcOffset(offset?: number | string, keepLocalTime?: boolean): number | yuga.Yuga {
-    if (!isUndefined(offset)) {
-      // NOTE: The same as Day.js, the first `±HH`, `±HHmm` or `±HH:mm` of a string (anything else
-      // keeps the instance), and a number is hours when it's 16 or less in absolute value.
-      if (typeof offset === "string") {
-        const text = /[+-]\d\d(?::?\d\d)?/.exec(offset)?.[0];
-
-        if (!text) return this;
-
-        offset = offsetMinutes(text);
-      }
-
-      // NOTE: A fixed offset is a time zone of its own ("-04:00"), so DST doesn't apply to it, and
-      // "+00:00" is UTC.
-      return this.tz(
-        offsetString(Math.round(Math.abs(offset) <= 16 ? offset * 60 : offset), ":"),
-        keepLocalTime
-      );
-    }
-
-    // NOTE: Rounded to 15 minutes the same as Day.js, `+ 0` turns the `-0` of UTC into `0`.
-    return -Math.round(-secondsOf(this) / 900) * 15 + 0;
+    // NOTE: Rounded to 15 minutes the same as Day.js, `+ 0` turns the `-0` of UTC into `0`. perf, the
+    // setter is apart so the getter stays small enough for V8 to inline.
+    return isUndefined(offset)
+      ? -Math.round(-secondsOf(this) / 900) * 15 + 0
+      : withOffset(this, offset, keepLocalTime);
   }
 
   unix(): number {

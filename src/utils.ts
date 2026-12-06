@@ -140,9 +140,13 @@ export const utils: yuga.Utils = <yuga.Utils>{
       // read them (perf, they're the most common).
       const epoch = local ? NaN : Date.parse(input);
 
+      // NOTE: perf, `Date` reads no date without a digit ("May" and "now" are invalid in every
+      // engine), and is slow to reject a string (about 70 ns). Strings in UTC or with an offset
+      // already went through it.
       return epoch === epoch
         ? epoch
-        : (this.parseString?.(parsable, config, timeZone) ?? Date.parse(input));
+        : (this.parseString?.(parsable, config, timeZone) ??
+            (local && /\d/.test(input) ? Date.parse(input) : NaN));
     }
     if (parsable instanceof Date) return parsable.getTime();
     if (isYuga(parsable)) return parsable.$e;
