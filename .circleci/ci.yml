@@ -189,7 +189,9 @@ jobs:
             nproc; cat /sys/fs/cgroup/cpu.max 2>/dev/null; node -p 'process.arch + " " + process.version + " parallelism " + require("os").availableParallelism()'
       - run:
           name: Arithmetic 🧮
-          command: node .circleci/diagnostics.mjs
+          command: |
+            node .circleci/diagnostics.mjs
+            mkdir -p diagnostics && node --trace-deopt --trace-turbo-inlining .circleci/diagnostics.mjs > diagnostics/arithmetic-trace.log 2>&1
       - run:
           name: Units Subset 📏
           command: pnpm vitest bench --project="bundle (bench)" --reporter=verbose --no-color benchmarks/units.bench.ts -t 'Units.{1,3}(get|week\(\)|date\(\)|daysInMonth|utcOffset|quarter\(\)) \(×100\)$'
