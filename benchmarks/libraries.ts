@@ -325,6 +325,15 @@ export const batch = (
  * NOTE: Closures created in a loop share their type feedback in V8, so the cases of a loop that
  * reads a different property each (`date[name]()`) slow each other down (the accesses become
  * polymorphic). Each compiled function has its own.
+ *
+ * NOTE: V8 caches `new Function` by its source, and functions compiled from the same source share
+ * their feedback too, so every library's `$.date()` (and each of the system, UTC and time zone
+ * cases) would share one call site that turns megamorphic across the suite. A counter in a comment
+ * keeps every source unique.
  */
+let compiled = 0;
+
 export const compile = (source: string, value: unknown): (() => unknown) =>
-  (<($: unknown) => () => unknown>new Function("$", `return () => ${source}`))(value);
+  (<($: unknown) => () => unknown>new Function("$", `return () => ${source}; // ${compiled++}`))(
+    value
+  );
