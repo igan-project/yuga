@@ -14,7 +14,7 @@ import {
   timeClip,
   wallOf,
   leapDay,
-  weekOf,
+  weekOfYear,
   zoneIdOf,
   type Fields,
   type Writable,
@@ -346,7 +346,7 @@ export class Yuga {
   get q(): number {
     const M = fieldsOf(this)[1]!;
 
-    // NOTE: perf, integer arithmetic (see `weekOf`), `NaN` stays `NaN` when invalid.
+    // NOTE: perf, integer arithmetic (see `weekOfYear`), `NaN` stays `NaN` when invalid.
     return (M - (M % 3)) / 3 + 1;
   }
 
@@ -354,10 +354,7 @@ export class Yuga {
    * The ISO week of the year (weeks start on Monday, the first week contains January 4th).
    */
   get w(): number {
-    // NOTE: perf, the fields are read once rather than through four getters.
-    const fields = fieldsOf(this);
-
-    return weekOf(fields[0]!, fields[1]!, fields[2]!, fields[7]!, 1, 4);
+    return weekOfYear(this, 1, 4);
   }
 
   // NOTE: perf, `create` builds instances with this constructor too (an epoch instead of a config):
@@ -607,7 +604,7 @@ export class Yuga {
     const fields = fieldsOf(this);
     const M = fields[1]!;
 
-    // NOTE: perf, integer arithmetic on the cached month (see `weekOf`), `NaN` when invalid. Months
+    // NOTE: perf, integer arithmetic on the cached month (see `weekOfYear`), `NaN` when invalid. Months
     // alternate between 31 and 30 days, restarting in August.
     return M === 1 ? 28 + leapDay(fields[0]!) : 31 - ((M % 7) % 2);
   }

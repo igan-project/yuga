@@ -419,6 +419,15 @@ export const daysInMonth = (year: number, month: number): number => {
 export const daysInYear = (year: number): number => daysInMonth(year, 1) + 337;
 
 /**
+ * 1 in a leap year, 0 in a common one, for a whole year (any year, 0-99 and negative ones
+ * included).
+ *
+ * NOTE: perf, integer arithmetic (see `weekOfYear`), `daysInMonth` takes any value.
+ */
+export const leapDay = (year: number): number =>
+  +(!(year & 3) && (year % 100 !== 0 || year % 400 === 0));
+
+/**
  * The week of the year of a date, for weeks starting on `weekStart` (0 is Sunday) where the first
  * week is the first one with at least `minimalDays` days in the year (Moment.js's `w`, Day.js's
  * `weekOfYear` with its `yearStart`). ISO weeks start on Monday with 4 minimal days.
@@ -426,37 +435,18 @@ export const daysInYear = (year: number): number => daysInMonth(year, 1) + 337;
  * NOTE: A week belongs to the year of its day `7 - minimalDays` (the Thursday of ISO weeks), it is
  * the week of that day in its year. Pure arithmetic on the fields, it doesn't depend on the time
  * zone. `NaN` when invalid.
- */
-export const weekOfYear = (
-  { y, M, D, d }: yuga.Yuga,
-  weekStart: number,
-  minimalDays: number
-): number => weekOf(y, M, D, d, weekStart, minimalDays);
-
-/**
- * 1 in a leap year, 0 in a common one, for a whole year (any year, 0-99 and negative ones
- * included).
  *
- * NOTE: perf, integer arithmetic (see `weekOf`), `daysInMonth` takes any value.
+ * NOTE: perf, reads the fields cache once rather than through four accessors (see `wallOf`), and
+ * integer arithmetic only (`| 0` on values that are never negative): a chain of float divisions and
+ * rounding costs several nanoseconds a call on CPUs with a smaller out-of-order window than Apple's
+ * (CI's Xeon). Invalid fields are all `NaN`.
  */
-export const leapDay = (year: number): number =>
-  +(!(year & 3) && (year % 100 !== 0 || year % 400 === 0));
+export const weekOfYear = (instance: yuga.Yuga, weekStart: number, minimalDays: number): number => {
+  const writable = <Writable>instance;
+  const fields = writable.$c ?? (instance.year(), writable.$c!);
+  const y = fields[0]!;
+  const M = fields[1]!;
 
-/**
- * The week of the year of a date's fields (see `weekOfYear`).
- *
- * NOTE: perf, integer arithmetic only (`| 0` on values that are never negative): a chain of float
- * divisions and rounding costs several nanoseconds a call on CPUs with a smaller out-of-order
- * window than Apple's (CI's Xeon). Invalid fields are all `NaN`.
- */
-export const weekOf = (
-  y: number,
-  M: number,
-  D: number,
-  d: number,
-  weekStart: number,
-  minimalDays: number
-): number => {
   if (y !== y) return NaN;
 
   // NOTE: perf, the days in the year are computed once.
@@ -466,8 +456,8 @@ export const weekOf = (
   let day =
     (((367 * M + 5) / 12) | 0) +
     (M > 1 ? days - 367 : 0) +
-    D -
-    ((d - weekStart + 7) % 7) +
+    fields[2]! -
+    ((fields[7]! - weekStart + 7) % 7) +
     6 -
     minimalDays;
 
