@@ -14,7 +14,7 @@ import {
   shortUnit,
   timeClip,
   wallOf,
-  weekOfYear,
+  weekOf,
   zoneIdOf,
   type Fields,
   type Writable,
@@ -325,7 +325,10 @@ export class Yuga {
    * The ISO week of the year (weeks start on Monday, the first week contains January 4th).
    */
   get w(): number {
-    return weekOfYear(this, 1, 4);
+    // NOTE: perf, the fields are read once rather than through four getters.
+    const fields = fieldsOf(this);
+
+    return weekOf(fields[0]!, fields[1]!, fields[2]!, fields[7]!, 1, 4);
   }
 
   // NOTE: perf, `create` builds instances with this constructor too (an epoch instead of a config):

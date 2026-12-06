@@ -431,13 +431,28 @@ export const weekOfYear = (
   { y, M, D, d }: yuga.Yuga,
   weekStart: number,
   minimalDays: number
+): number => weekOf(y, M, D, d, weekStart, minimalDays);
+
+/**
+ * The week of the year of a date's fields (see `weekOfYear`).
+ *
+ * NOTE: perf, `~~` on the values that are never negative (V8 stays in 32-bit integers), invalid
+ * fields are `NaN` and stay `NaN` through `D`.
+ */
+export const weekOf = (
+  y: number,
+  M: number,
+  D: number,
+  d: number,
+  weekStart: number,
+  minimalDays: number
 ): number => {
   // NOTE: perf, the days in the year are computed once.
   const days = daysInYear(y);
   // NOTE: The days before the month in a common year are `⌊(367 × M + 5) / 12⌋` (minus 2 after
   // February), and the day of the year (0-indexed) of that day of the week.
   let day =
-    Math.floor((367 * M + 5) / 12) +
+    ~~((367 * M + 5) / 12) +
     (M > 1 ? days - 367 : 0) +
     D -
     ((d - weekStart + 7) % 7) +
