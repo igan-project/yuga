@@ -8,9 +8,8 @@ import { describe, expect, it } from "vitest";
 // `String` print, the text of an error. What the minifier renames and the tests of `src` can't see:
 //
 // - `yuga.name` is `"G"` (a function's name is only for stack traces, nothing depends on it).
-// - Classes are renamed too, so `src/index.ts` and `src/plugin/duration/index.ts` name theirs
-//   (`Object.defineProperty(Yuga, "name", …)`) after the class: `constructor.name` is the same in the
-//   bundle as in the source, rather than a letter that changes with every build.
+// - Classes keep their names (`keepNames` of `tsdown.config.ts`): `constructor.name` is the same in
+//   the bundle as in the source, rather than a letter that changes with every build.
 
 const instance = yuga.utc("2024-05-15T10:20:30.040");
 

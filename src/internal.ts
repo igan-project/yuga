@@ -27,6 +27,12 @@ export type Wall = [
 ];
 
 /**
+ * The index of each unit in `Wall` (and in the fields cache, see `fieldsAt`), exposed as
+ * `yuga.$.wall`.
+ */
+export const wallIndex = { y: 0, M: 1, D: 2, h: 3, m: 4, s: 5, ms: 6 } as const;
+
+/**
  * An instance whose fields can be written, including the lazily built `Temporal` cache and the unit
  * fields cache (see `fieldsAt`).
  */
@@ -42,9 +48,9 @@ export const isYuga = (that: unknown): that is yuga.Yuga =>
   !!that && typeof that === "object" && ("$isYugaClass" satisfies yuga.Fields.Marker) in that;
 
 /**
- * Every short unit and its long name, used to generate both `short` and the unit accessors.
+ * Every short unit and its long name, used to generate `short` (and Temporal's units in `diff`).
  */
-const unitEntries = Object.entries({
+export const longUnits: yuga.Unit.Map = {
   ms: "millisecond",
   s: "second",
   m: "minute",
@@ -55,7 +61,7 @@ const unitEntries = Object.entries({
   M: "month",
   q: "quarter",
   y: "year",
-} satisfies yuga.Unit.Map) as [yuga.Unit.Short, yuga.Unit.Long][];
+};
 
 /**
  * Every unit spelling and its short unit, exposed as `yuga.$.short`. The prototype is `null` so
@@ -63,7 +69,7 @@ const unitEntries = Object.entries({
  */
 export const shortUnits: Record<string, yuga.Unit.Short> = Object.create(null);
 
-for (const [unit, name] of unitEntries) {
+for (const [unit, name] of <[yuga.Unit.Short, yuga.Unit.Long][]>Object.entries(longUnits)) {
   shortUnits[unit] = shortUnits[name] = shortUnits[`${name}s`] = unit;
 }
 
@@ -116,11 +122,10 @@ export const lengths: Partial<Record<yuga.Unit.Short, number>> = {
 const zoneIds = new Map<string, string>();
 
 /**
- * The ids Temporal keeps as written that are UTC (`"Etc/GMT+0"`, `"GMT0"`, `"+00:00"`), and the
- * ones that might be (a cheap test for `zoneIdOf`, which maps them).
+ * The ids Temporal keeps as written (case-normalized) that are UTC (`"Etc/GMT+0"`, `"GMT0"`,
+ * `"+00:00"`).
  */
-const utcNames = /^(Etc\/)?(UTC|UCT|Zulu|Universal|Greenwich|GMT[+-]?0?)$|^\+00:00$/;
-export const mayBeUTC: RegExp = /^(Etc|GMT|U|Z|\+00)/;
+export const utcNames: RegExp = /^(Etc\/)?(UTC|UCT|Zulu|Universal|Greenwich|GMT[+-]?0?)$|^\+00:00$/;
 
 /**
  * The canonical id of a time zone (an IANA name or an offset such as `"+05:30"`), `"UTC"` for the
@@ -170,18 +175,9 @@ const cycle = 12_622_780_800_000;
 type OffsetWindow = [start: number, end: number, offset: number];
 
 /**
- * The unit fields `fieldsAt` gives, as a tuple.
+ * The unit fields `fieldsAt` gives, as a tuple: the wall clock (`Wall`) and the day of the week.
  */
-export type Fields = [
-  y: number,
-  M: number,
-  D: number,
-  d: number,
-  h: number,
-  m: number,
-  s: number,
-  ms: number,
-];
+export type Fields = [...Wall, d: number];
 
 /**
  * The offsets each time zone had and the epochs they apply to (between two transitions), by the
@@ -392,7 +388,7 @@ export const fromWall = (wall: Wall, timeZone: string | undefined, prefer?: yuga
 
   try {
     // NOTE: The UTC fields of the epoch are the wall clock (`Date` is faster than a UTC Temporal).
-    const [y, M, D, , h, m, s, ms] = <Fields>fieldsAt(epoch, "UTC");
+    const [y, M, D, h, m, s, ms] = <Fields>fieldsAt(epoch, "UTC");
 
     return new Temporal.PlainDateTime(y, M + 1, D, h, m, s, ms).toZonedDateTime(timeZone)
       .epochMilliseconds;
@@ -464,9 +460,9 @@ export const integer = (value: number): number => value | 0 || (value === value 
 
 /**
  * The unit fields of epoch milliseconds in a time zone (`undefined` is the system's), in the order
- * year, month, date, day, hour, minute, second and millisecond (`y M D d h m s ms`), followed by
- * the UTC offset in seconds (east of UTC) in time zones other than the system's (see
- * `Yuga#utcOffset`). Every value is `NaN` when invalid.
+ * year, month, date, hour, minute, second, millisecond (the wall clock, see `Wall`) and day of the
+ * week (`y M D h m s ms d`), followed by the UTC offset in seconds (east of UTC) in time zones
+ * other than the system's (see `Yuga#utcOffset`). Every value is `NaN` when invalid.
  *
  * NOTE: The system's time zone and UTC are read off a `Date`, other time zones add their offset
  * (cached between transitions) without building a `Temporal` value.
@@ -480,36 +476,55 @@ export const fieldsAt = (epoch: number, timeZone: string | undefined): number[] 
       date.getFullYear(),
       date.getMonth(),
       date.getDate(),
-      date.getDay(),
       date.getHours(),
       date.getMinutes(),
       date.getSeconds(),
       date.getMilliseconds(),
+      date.getDay(),
     ];
   }
 
+  // NOTE: Every field is a 32-bit integer (`| 0`) so the cache stays an array of small integers,
+  // invalid instances have an array of their own.
+  if (epoch !== epoch) return [NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, 0];
+
   // NOTE: Shifted by the offset, the UTC fields are the wall clock.
-  const [start, end, offset] =
-    epoch !== epoch
-      ? invalidWindow
-      : timeZone === "UTC"
-        ? utcWindow
-        : offsetWindowOf(epoch, timeZone);
+  const [start, end, offset] = timeZone === "UTC" ? utcWindow : offsetWindowOf(epoch, timeZone);
   const shifted = epoch + offset;
-  // NOTE: Shifting can leave the range of `Date` (±8.64e15) near its ends, there it moves by a
-  // cycle and back in the year.
-  const cycles = shifted > 8.64e15 ? -1 : shifted < -8.64e15 ? 1 : 0;
-  const date = new Date(shifted + cycles * cycle);
+  // NOTE: perf, plain arithmetic is faster than a `Date` and its eight getters, and it has no
+  // range to leave (shifting passes ±8.64e15 near the ends). Divisions rather than `%`, which is
+  // slow on doubles.
+  const days = Math.floor(shifted / 864e5);
+  const time = shifted - days * 864e5;
+  const minutes = ~~(time / 6e4);
+  const seconds = ~~(time / 1e3);
+  const hours = ~~(time / 36e5);
+  // NOTE: perf, `~~` for the values that are never negative: V8 then works on 32-bit integers
+  // rather than doubles. The days, the era and the week are negative before their epochs, so
+  // they are floored.
+  // NOTE: The days since March 1st of year 0, in 400-year eras (146,097 days) whose years start in
+  // March, so the leap day is the last of the year and months follow `⌊(153 × month + 2) / 5⌋`.
+  const sinceMarch = days + 719468;
+  const era = Math.floor(sinceMarch / 146097);
+  const dayOfEra = sinceMarch - era * 146097;
+  const yearOfEra = ~~(
+    (dayOfEra - ~~(dayOfEra / 1460) + ~~(dayOfEra / 36524) - ~~(dayOfEra / 146096)) /
+    365
+  );
+  const dayOfYear = dayOfEra - 365 * yearOfEra - ~~(yearOfEra / 4) + ~~(yearOfEra / 100);
+  const marchMonth = ~~((5 * dayOfYear + 2) / 153);
+  const month = marchMonth < 10 ? marchMonth + 2 : marchMonth - 10;
 
   return [
-    date.getUTCFullYear() - cycles * 400,
-    date.getUTCMonth(),
-    date.getUTCDate(),
-    date.getUTCDay(),
-    date.getUTCHours(),
-    date.getUTCMinutes(),
-    date.getUTCSeconds(),
-    date.getUTCMilliseconds(),
+    (yearOfEra + era * 400 + +(month < 2)) | 0,
+    month | 0,
+    (dayOfYear - ~~((153 * marchMonth + 2) / 5) + 1) | 0,
+    hours | 0,
+    (minutes - hours * 60) | 0,
+    (seconds - minutes * 60) | 0,
+    (time - seconds * 1e3) | 0,
+    // NOTE: The Unix Epoch was a Thursday.
+    (days + 4 - Math.floor((days + 4) / 7) * 7) | 0,
     integer(offset / 1e3),
     // NOTE: Within an hour of a transition units shorter than a day may not be absolute time (see
     // `boundsOf`).
@@ -518,20 +533,18 @@ export const fieldsAt = (epoch: number, timeZone: string | undefined): number[] 
 };
 
 const utcWindow: OffsetWindow = [-Infinity, Infinity, 0];
-const invalidWindow: OffsetWindow = [NaN, NaN, NaN];
 
 /**
  * The wall-clock values of an instance.
  */
 export const wallOf = (instance: yuga.Yuga): Wall => {
-  // NOTE: perf, reads the fields cache (built by the first read of any unit) rather than going
-  // through seven accessors.
+  // NOTE: perf, reads the fields cache rather than going through seven accessors, and copies it
+  // into an array literal (faster than `slice`). A call builds the cache (a property read could be
+  // dropped by the minifier).
   const writable = <Writable>instance;
-  // NOTE: Reading the year builds the cache (it must be used, or the read is dropped).
-  const y = writable.$c ? writable.$c[0]! : instance.y;
-  const c = writable.$c!;
+  const c = writable.$c ?? (instance.year(), writable.$c!);
 
-  return [y, c[1]!, c[2]!, c[4]!, c[5]!, c[6]!, c[7]!];
+  return [c[0]!, c[1]!, c[2]!, c[3]!, c[4]!, c[5]!, c[6]!];
 };
 
 /**

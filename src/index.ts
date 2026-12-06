@@ -155,7 +155,10 @@ const fieldsOf = (instance: yuga.Yuga): number[] =>
   (<Writable>instance).$c ?? (<Writable>yuga.$.cascade(<Writable>instance)).$c!;
 
 /**
- * The index of a cached unit in the fields of an instance, -1 for the others.
+ * The index of a cached unit in the fields of an instance (the wall clock, then the day of the
+ * week), -1 for the others.
+ *
+ * NOTE: perf, a `switch` is several times faster than a lookup in an object or a list.
  */
 const fieldIndex = (unit: yuga.Unit.Short): number => {
   switch (unit) {
@@ -165,15 +168,15 @@ const fieldIndex = (unit: yuga.Unit.Short): number => {
       return 1;
     case "D":
       return 2;
-    case "d":
-      return 3;
     case "h":
-      return 4;
+      return 3;
     case "m":
-      return 5;
+      return 4;
     case "s":
-      return 6;
+      return 5;
     case "ms":
+      return 6;
+    case "d":
       return 7;
     default:
       return -1;
@@ -261,14 +264,43 @@ export class Yuga {
     return ((<Writable>(<unknown>this)).$d ??= fromEpoch(this.$e, this.$z));
   }
 
-  declare readonly ms: number;
-  declare readonly s: number;
-  declare readonly m: number;
-  declare readonly h: number;
-  declare readonly d: number;
-  declare readonly D: number;
-  declare readonly M: number;
-  declare readonly y: number;
+  // NOTE: The unit fields are computed together by `yuga.$.cascade` on the first read of any of
+  // them, most instances are created and compared or formatted without reading every unit.
+  //
+  // NOTE: perf, every accessor is its own function literal. Closures of one literal (created in a
+  // loop) share their type feedback and optimized code, reading one unit slowed the others (3x on
+  // `quarter`).
+  get y(): number {
+    return fieldsOf(this)[0]!;
+  }
+
+  get M(): number {
+    return fieldsOf(this)[1]!;
+  }
+
+  get D(): number {
+    return fieldsOf(this)[2]!;
+  }
+
+  get h(): number {
+    return fieldsOf(this)[3]!;
+  }
+
+  get m(): number {
+    return fieldsOf(this)[4]!;
+  }
+
+  get s(): number {
+    return fieldsOf(this)[5]!;
+  }
+
+  get ms(): number {
+    return fieldsOf(this)[6]!;
+  }
+
+  get d(): number {
+    return fieldsOf(this)[7]!;
+  }
 
   // NOTE: The unit accessors are generated onto the prototype below the class.
   declare readonly millisecond: yuga.Yuga["millisecond"];
@@ -628,7 +660,7 @@ export class Yuga {
       isoDate = `${isoYear(year)}-${pad(month + 1)}-${pad(date)}`;
     }
 
-    return `${isoDate}T${pad(Math.floor(time / 36e5))}:${pad(Math.floor(time / 6e4) % 60)}:${pad(Math.floor(time / 1e3) % 60)}.${pad(time % 1e3, 3)}Z`;
+    return `${isoDate}T${pad(~~(time / 36e5))}:${pad(~~(time / 6e4) % 60)}:${pad(~~(time / 1e3) % 60)}.${pad(time % 1e3, 3)}Z`;
   }
 
   toString(): string {
@@ -637,7 +669,7 @@ export class Yuga {
     // NOTE: `Date` already formats the system's time zone (and "Invalid Date").
     if (isUndefined(zone) || !this.$v) return this.toDate().toString();
 
-    const [y, M, D, d, h, m, s, , seconds] = fieldsOf(this);
+    const [y, M, D, h, m, s, , d, seconds] = fieldsOf(this);
 
     // NOTE: Built from the cached fields and offset, a `Date` shifted by the offset can leave its
     // range near the ends (±8.64e15). Years are signed and padded the same as `Date#toString`.
@@ -653,83 +685,32 @@ export class Yuga {
   }
 }
 
-// NOTE: The minifier renames the class (`n`), `constructor.name` and the stack traces of apps still read `Yuga`.
-Object.defineProperty(Yuga, "name", { value: "Yuga" });
-
 const prototype: yuga.Mutable = Yuga.prototype;
 
 prototype.$isYugaClass = true;
 
 // NOTE: How `console.log` and `util.inspect` print instances in Node.js (`Yuga<2024-05-15T10:20:30.040-04:00
 // America/New_York>`), assigned here since the key isn't a `unique symbol` TypeScript can declare.
-Object.defineProperty(prototype, Symbol.for("nodejs.util.inspect.custom"), {
-  value(this: yuga.Yuga) {
-    return `Yuga<${this.$v ? format(this, "YYYY-MM-DDTHH:mm:ss.SSSZ", en) : "Invalid Date"} ${this.tz()}>`;
-  },
-});
-
-// NOTE: The unit fields are computed together by `yuga.$.cascade` on the first read of any of them,
-// most instances are created and compared or formatted without reading every unit.
-//
-// NOTE: perf, every accessor is its own function literal. Closures of one literal (created in a loop)
-// share their type feedback and optimized code, reading one unit slowed the others (3x on `quarter`).
-Object.defineProperties(prototype, {
-  y: {
-    get(this: Writable) {
-      return fieldsOf(this)[0];
-    },
-  },
-  M: {
-    get(this: Writable) {
-      return fieldsOf(this)[1];
-    },
-  },
-  D: {
-    get(this: Writable) {
-      return fieldsOf(this)[2];
-    },
-  },
-  d: {
-    get(this: Writable) {
-      return fieldsOf(this)[3];
-    },
-  },
-  h: {
-    get(this: Writable) {
-      return fieldsOf(this)[4];
-    },
-  },
-  m: {
-    get(this: Writable) {
-      return fieldsOf(this)[5];
-    },
-  },
-  s: {
-    get(this: Writable) {
-      return fieldsOf(this)[6];
-    },
-  },
-  ms: {
-    get(this: Writable) {
-      return fieldsOf(this)[7];
-    },
-  },
-});
+(<Record<symbol, unknown>>prototype)[Symbol.for("nodejs.util.inspect.custom")] = function (
+  this: yuga.Yuga
+) {
+  return `Yuga<${this.$v ? format(this, "YYYY-MM-DDTHH:mm:ss.SSSZ", en) : "Invalid Date"} ${this.tz()}>`;
+};
 
 prototype.millisecond = function (this: yuga.Yuga, value?: number) {
-  return isUndefined(value) ? fieldsOf(this)[7] : this.set("ms", value);
+  return isUndefined(value) ? fieldsOf(this)[6] : this.set("ms", value);
 } as never;
 prototype.second = function (this: yuga.Yuga, value?: number) {
-  return isUndefined(value) ? fieldsOf(this)[6] : this.set("s", value);
+  return isUndefined(value) ? fieldsOf(this)[5] : this.set("s", value);
 } as never;
 prototype.minute = function (this: yuga.Yuga, value?: number) {
-  return isUndefined(value) ? fieldsOf(this)[5] : this.set("m", value);
+  return isUndefined(value) ? fieldsOf(this)[4] : this.set("m", value);
 } as never;
 prototype.hour = function (this: yuga.Yuga, value?: number) {
-  return isUndefined(value) ? fieldsOf(this)[4] : this.set("h", value);
+  return isUndefined(value) ? fieldsOf(this)[3] : this.set("h", value);
 } as never;
 prototype.day = function (this: yuga.Yuga, value?: number) {
-  return isUndefined(value) ? fieldsOf(this)[3] : this.set("d", value);
+  return isUndefined(value) ? fieldsOf(this)[7] : this.set("d", value);
 } as never;
 prototype.week = function (this: yuga.Yuga, value?: number) {
   return isUndefined(value) ? this.w : this.set("w", value);

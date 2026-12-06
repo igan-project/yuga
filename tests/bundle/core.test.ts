@@ -77,7 +77,9 @@ describe("One copy of core", () => {
     for (const marker of markers) expect(core, `${marker}`).toContain(marker);
 
     // NOTE: The check finds a copy, the same code written with other names.
-    const copy = normalize(core.slice(4000, 4200).replaceAll(/\be\b/g, "zz"));
+    // The sample starts at a statement, half a number (`e5` of `1728e5`) would read as a name.
+    const from = core.indexOf(";", 4000);
+    const copy = normalize(core.slice(from, from + 200).replaceAll(/\be\b/g, "zz"));
 
     expect(normalized.includes(copy.slice(0, 80))).toBe(true);
 
