@@ -100,6 +100,48 @@ Object.assign(cases, {
   "luxon year + month + day": compile("$.year + $.month + $.day", luxonDate),
 });
 
+// NOTE: The same method through three compiled copies: copies that disagree point to code layout.
+for (const name of ["date", "utcOffset", "week", "daysInMonth", "quarter"])
+  for (const copy of [1, 2, 3])
+    cases[`yuga ${name}() copy ${copy}`] = compile(`$.${name}()`, yugaDate);
+
+// NOTE: yuga's path rebuilt step by step, a step that costs more on x64 than on arm64 stands out.
+const cascade = (instance) => ((instance.$c = [...fields]), instance);
+class Steps {
+  constructor() {
+    this.$c = undefined;
+    this.$e = +date;
+  }
+  get M() {
+    return (this.$c ?? cascade(this).$c)[1];
+  }
+  get q() {
+    return Math.floor((this.$c ?? cascade(this).$c)[1] / 3) + 1;
+  }
+  plainQ() {
+    return Math.floor(this.$c[1] / 3) + 1;
+  }
+  qThroughGetter() {
+    return Math.floor(this.M / 3) + 1;
+  }
+  offset() {
+    return -Math.round(-(this.$c ?? cascade(this).$c)[8] / 900) * 15 + 0;
+  }
+  lazyOffset() {
+    const fields = this.$c ?? cascade(this).$c;
+    return -Math.round(-(fields[9] ??= fields[8]) / 900) * 15 + 0;
+  }
+}
+const steps = new Steps();
+void steps.M;
+Object.assign(cases, {
+  "steps: $c[1] (method)": compile("$.plainQ()", steps),
+  "steps: ($c ?? cascade)[1] (getter q)": compile("$.q", steps),
+  "steps: through getter M": compile("$.qThroughGetter()", steps),
+  "steps: offset from [8]": compile("$.offset()", steps),
+  "steps: offset from a lazy [9]": compile("$.lazyOffset()", steps),
+});
+
 const time = (fn) => {
   const batch = repeat(fn);
   for (let index = 0; index < 5e4; index++) batch();
