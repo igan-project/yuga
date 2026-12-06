@@ -88,7 +88,7 @@ const time = (fn) => {
     for (let index = 0; index < 2e4; index++) batch();
     samples.push(((performance.now() - start) * 1e6) / 2e6);
   }
-  return samples.sort((a, b) => a - b)[7];
+  return samples.toSorted((a, b) => a - b)[7];
 };
 
 for (const fn of Object.values(cases)) time(fn);
