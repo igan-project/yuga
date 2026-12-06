@@ -301,7 +301,10 @@ export const sameWindow = (
   return (
     from - margin >= window[0] &&
     to < window[1] &&
-    (!isUndefined($z) || (matches(from) && matches(to)) || ((systemZone = undefined), false))
+    // NOTE: perf, `set` and `add` check a single epoch (`Date` takes about 17 ns a call).
+    (!isUndefined($z) ||
+      (matches(from) && (to === from || matches(to))) ||
+      ((systemZone = undefined), false))
   );
 };
 
