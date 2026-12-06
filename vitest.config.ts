@@ -99,6 +99,9 @@ export default defineConfig({
         test: {
           name: "bundle",
           include: ["tests/bundle/**/*.{test,spec}.?(c|m)[jt]s?(x)"],
+          // NOTE: The same time zone on every machine (CI's is UTC), so the system time zone has DST
+          // and "add a day across DST" crosses it.
+          env: { TZ: timeZone },
           // NOTE: Benchmarks run against the built bundle, the same code consumers import.
           benchmark: {
             include: ["benchmarks/**/*.bench.ts"],

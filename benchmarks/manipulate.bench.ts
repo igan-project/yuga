@@ -1,3 +1,7 @@
+import utc from "dayjs/plugin/utc.js";
+import timezone from "dayjs/plugin/timezone.js";
+import isoWeek from "dayjs/plugin/isoWeek.js";
+import quarterOfYear from "dayjs/plugin/quarterOfYear.js";
 import { describe, test } from "vitest";
 import { compare, dateFns, fixtures, libraries } from "./libraries.js";
 
@@ -22,6 +26,8 @@ const {
   subMonths,
 } = dateFns;
 const { date, dstDay, monthEnd, zone } = fixtures;
+
+for (const plugin of [utc, timezone, isoWeek, quarterOfYear]) dayjs.extend(plugin);
 
 describe("Manipulate", () => {
   const yugaDate = yuga(date);

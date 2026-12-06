@@ -98,12 +98,13 @@ describe("Duration", () => {
     })
   );
 
+  // NOTE: luxon is left out, its `toHuman` writes every unit ("1 hour, 30 minutes") with
+  // `Intl.NumberFormat` and `Intl.ListFormat`, not a relative time ("in 2 hours").
   test(
     "humanize",
     compare({
       yugajs: () => yugaDuration.humanize(true),
       dayjs: () => dayjsValue.humanize(true),
-      luxon: () => luxonDuration.toHuman(),
     })
   );
 

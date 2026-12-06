@@ -1,3 +1,7 @@
+import utc from "dayjs/plugin/utc.js";
+import timezone from "dayjs/plugin/timezone.js";
+import isoWeek from "dayjs/plugin/isoWeek.js";
+import quarterOfYear from "dayjs/plugin/quarterOfYear.js";
 import { describe, test } from "vitest";
 import { batch, compare, compile, dateFns, fixtures, libraries } from "./libraries.js";
 
@@ -28,7 +32,9 @@ const {
   setSeconds,
   setYear,
 } = dateFns;
-const { date, monthEnd, zone } = fixtures;
+const { date, later, monthEnd, zone } = fixtures;
+
+for (const plugin of [utc, timezone, isoWeek, quarterOfYear]) dayjs.extend(plugin);
 
 describe("Units", () => {
   const yugaDate = yuga(date);
@@ -58,13 +64,13 @@ describe("Units", () => {
     );
   });
 
+  // NOTE: luxon is left out, it has no `clone` (its instances are immutable, there's nothing to
+  // copy), and `set({})` would charge it for a whole `set`.
   test(
     "clone (×100)",
     batch({
       yugajs: () => yugaDate.clone(),
       dayjs: () => dayjsDate.clone(),
-      // NOTE: luxon has no `clone`, `set` with no changes is the closest equivalent.
-      luxon: () => luxonDate.set({}),
       moment: () => momentDate.clone(),
     })
   );
@@ -79,6 +85,28 @@ describe("Units", () => {
       bench("date-fns", () => date.toISOString())
     );
   });
+
+  // NOTE: yugajs caches the date of the last day it wrote, the case above always hits it. Two
+  // instances a day apart miss it on every call.
+  test(
+    "toISOString on alternating days",
+    (() => {
+      const yugaDates = [yuga(date), yuga(later)];
+      const dayjsDates = [dayjs(date), dayjs(later)];
+      const luxonDates = [DateTime.fromJSDate(date), DateTime.fromJSDate(later)];
+      const momentDates = [moment(date), moment(later)];
+      const dates = [date, later];
+      let index = 0;
+
+      return compare({
+        yugajs: () => yugaDates[(index ^= 1)]!.toISOString(),
+        dayjs: () => dayjsDates[(index ^= 1)]!.toISOString(),
+        luxon: () => luxonDates[(index ^= 1)]!.toUTC().toISO(),
+        moment: () => momentDates[(index ^= 1)]!.toISOString(),
+        "date-fns": () => dates[(index ^= 1)]!.toISOString(),
+      });
+    })()
+  );
 
   const timestamp = +date;
   const yugaZoned = yuga.tz(date, zone);
@@ -296,7 +324,7 @@ describe("Units", () => {
     ["week", "isoWeek", "weekNumber", 2, getISOWeek, setISOWeek],
     ["date", "date", "day", 5, getDate, setDate],
     ["month", "month", "month", 5, getMonth, setMonth],
-    ["quarter", "quarter", "quarter", 2, getQuarter, setQuarter],
+    ["quarter", "quarter", "quarter", 3, getQuarter, setQuarter],
     ["year", "year", "year", 2020, getYear, setYear],
   ] as const;
 
@@ -320,8 +348,15 @@ describe("Units", () => {
         {
           yugajs: compile(`$.${name}(${value})`, yugaDate),
           dayjs: compile(`$.${other}(${value})`, dayjsDate),
-          // NOTE: Luxon's weekday is 1 (Monday) to 7, and its month 1-indexed, close enough here.
-          luxon: compile(`$.set({ ${luxonName}: ${value} })`, luxonDate),
+          // NOTE: Luxon's weekday is 1 (Monday) to 7, the same day for 2 (Tuesday). Its month is
+          // 1-indexed, it sets the same month as the others. Its `set` ignores `quarter`, it moves
+          // the month within the quarter the same as the others.
+          luxon: compile(
+            luxonName === "quarter"
+              ? `$.set({ month: ${(value - 1) * 3 + 1} + (($.month - 1) % 3) })`
+              : `$.set({ ${luxonName}: ${luxonName === "month" ? value + 1 : value} })`,
+            luxonDate
+          ),
           moment: compile(`$.clone().${other}(${value})`, momentDate),
           "date-fns": compile(`$.set($.date, ${value})`, { set: setter, date }),
         },
@@ -358,7 +393,8 @@ describe("Units", () => {
           {
             yugajs: compile(`$.${name}(1)`, yugaValue),
             dayjs: compile(`$.${name}(1)`, dayjsValue),
-            luxon: compile(`$.set({ ${luxonName}: 1 })`, luxonValue),
+            // NOTE: Luxon's month is 1-indexed, it sets the same month as the others.
+            luxon: compile(`$.set({ ${luxonName}: ${name === "month" ? 2 : 1} })`, luxonValue),
             ...(momentValue && { moment: compile(`$.clone().${name}(1)`, momentValue) }),
             "date-fns": compile("$.set($.date, 1)", { set: setter, date: dateFnsValue }),
           },

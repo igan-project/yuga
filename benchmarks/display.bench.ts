@@ -2,17 +2,19 @@ import { describe, test } from "vitest";
 import { batch, compare, dateFns, fixtures, libraries } from "./libraries.js";
 
 const { yuga, DateTime, dayjs, moment } = libraries;
-const { TZDate, format, fr, getTime, getUnixTime, toDate } = dateFns;
-const { date, zone } = fixtures;
+const { format, fr, getTime, getUnixTime, toDate } = dateFns;
+const { date } = fixtures;
 
+// NOTE: Day.js core formats every case here, the cases that need its plugins (`advancedFormat`,
+// `utc`, `timezone`) are in `display-plugins.bench.ts`: a plugin wraps `format`, it would slow the
+// Day.js cases of this whole file.
 describe("Display", () => {
   const yugaDate = yuga(date);
   const dayjsDate = dayjs(date);
   const luxonDate = DateTime.fromJSDate(date);
   const momentDate = moment(date);
   const timestamp = +date;
-  // NOTE: `xxx` is the offset as `+00:00` (yugajs's in the system's time zone, even at UTC), `XXX`
-  // writes `Z` for a zero offset (yugajs's in UTC mode).
+  // NOTE: `xxx` is the offset as `+00:00` (yugajs's in the system's time zone, even at UTC).
   const isoFormat = "yyyy-MM-dd'T'HH:mm:ssxxx";
 
   test(
@@ -66,18 +68,6 @@ describe("Display", () => {
     })()
   );
 
-  // NOTE: date-fns is left out: yugajs's core writes `w` and `W` as they are (its `weeks` extension
-  // formats them), date-fns's `w` and `I` would format the weeks.
-  test(
-    "format ordinals, quarters and weeks",
-    compare({
-      yugajs: () => yugaDate.format("Do Q w W"),
-      dayjs: () => dayjsDate.format("Do Q w W"),
-      luxon: () => luxonDate.toFormat("d q n W"),
-      moment: () => momentDate.format("Do Q w W"),
-    })
-  );
-
   test(
     "format escaped text",
     compare({
@@ -98,42 +88,6 @@ describe("Display", () => {
       moment: () => moment(timestamp).format("YYYY-MM-DD"),
       "date-fns": () => format(timestamp, "yyyy-MM-dd"),
     })
-  );
-
-  test(
-    "format in UTC",
-    (() => {
-      const yugaUTC = yugaDate.utc();
-      const dayjsUTC = dayjsDate.utc();
-      const luxonUTC = luxonDate.toUTC();
-      const momentUTC = momentDate.clone().utc();
-      const dateFnsUTC = new TZDate(timestamp, "UTC");
-
-      return compare({
-        yugajs: () => yugaUTC.format(),
-        dayjs: () => dayjsUTC.format(),
-        luxon: () => luxonUTC.toISO({ suppressMilliseconds: true }),
-        moment: () => momentUTC.format(),
-        "date-fns": () => format(dateFnsUTC, "yyyy-MM-dd'T'HH:mm:ssXXX"),
-      });
-    })()
-  );
-
-  test(
-    "format in a time zone",
-    (() => {
-      const yugaZoned = yuga.tz(date, zone);
-      const dayjsZoned = dayjsDate.tz(zone);
-      const luxonZoned = luxonDate.setZone(zone);
-      const dateFnsZoned = new TZDate(timestamp, zone);
-
-      return compare({
-        yugajs: () => yugaZoned.format(),
-        dayjs: () => dayjsZoned.format(),
-        luxon: () => luxonZoned.toISO({ suppressMilliseconds: true }),
-        "date-fns": () => format(dateFnsZoned, isoFormat),
-      });
-    })()
   );
 
   // NOTE: date-fns's `format` throws on an invalid date (the others write "Invalid Date"), it's left

@@ -1,3 +1,8 @@
+import utc from "dayjs/plugin/utc.js";
+import timezone from "dayjs/plugin/timezone.js";
+import isoWeek from "dayjs/plugin/isoWeek.js";
+import isSameOrBefore from "dayjs/plugin/isSameOrBefore.js";
+import isSameOrAfter from "dayjs/plugin/isSameOrAfter.js";
 import { describe, test } from "vitest";
 import { batch, compare, dateFns, fixtures, libraries } from "./libraries.js";
 
@@ -19,6 +24,8 @@ const {
   startOfDay,
 } = dateFns;
 const { date, later, zone } = fixtures;
+
+for (const plugin of [utc, timezone, isoWeek, isSameOrBefore, isSameOrAfter]) dayjs.extend(plugin);
 
 describe("Comparison", () => {
   const yugaDate = yuga(date);
@@ -137,7 +144,8 @@ describe("Comparison", () => {
     compare({
       yugajs: () => yugaDate.isBefore(yugaLater, "month"),
       dayjs: () => dayjsDate.isBefore(dayjsLater, "month"),
-      luxon: () => luxonDate.startOf("month") < luxonLater.startOf("month"),
+      // NOTE: luxon has no comparisons by unit, this is what Day.js does (the end of the unit).
+      luxon: () => luxonDate.endOf("month") < luxonLater,
       moment: () => momentDate.isBefore(momentLater, "month"),
       // NOTE: date-fns has no comparisons by unit, this is what Day.js does (the end of the unit).
       "date-fns": () => isBefore(endOfMonth(date), later),
@@ -171,7 +179,8 @@ describe("Comparison", () => {
     batch({
       yugajs: () => yugaDate.isBefore(later),
       dayjs: () => dayjsDate.isBefore(later),
-      luxon: () => luxonDate < DateTime.fromJSDate(later),
+      // NOTE: luxon compares `DateTime`s only, a `Date` is compared by its value (no new instance).
+      luxon: () => luxonDate.toMillis() < later.getTime(),
       moment: () => momentDate.isBefore(later),
       "date-fns": () => isBefore(date, later),
     })

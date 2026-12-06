@@ -1,9 +1,16 @@
+import utc from "dayjs/plugin/utc.js";
+import timezone from "dayjs/plugin/timezone.js";
 import { describe, test } from "vitest";
 import { batch, compare, dateFns, fixtures, libraries } from "./libraries.js";
 
 const { yuga, DateTime, dayjs, moment } = libraries;
-const { TZDate, getHours, parse, parseISO, tz } = dateFns;
+const { TZDate, getHours, parseISO, tz } = dateFns;
 const { date, zone } = fixtures;
+
+// NOTE: The cases that need more plugins (`customParseFormat`, `advancedFormat`) are in
+// `zone-plugins.bench.ts`: a plugin wraps parsing or `format`, it would slow the Day.js cases of
+// this whole file.
+for (const plugin of [utc, timezone]) dayjs.extend(plugin);
 
 describe("Time zones & Temporal", () => {
   const yugaDate = yuga(date);
@@ -37,16 +44,6 @@ describe("Time zones & Temporal", () => {
       dayjs: () => dayjs.tz("2024-05-15 10:20", zone),
       luxon: () => DateTime.fromSQL("2024-05-15 10:20", { zone }),
       "date-fns": () => parseISO("2024-05-15 10:20", { in: inZone }),
-    })
-  );
-
-  test(
-    "tz with a format",
-    compare({
-      yugajs: () => yuga.tz("15/05/2024 10:20", "DD/MM/YYYY HH:mm", zone),
-      dayjs: () => dayjs.tz("15/05/2024 10:20", "DD/MM/YYYY HH:mm", zone),
-      luxon: () => DateTime.fromFormat("15/05/2024 10:20", "dd/MM/yyyy HH:mm", { zone }),
-      "date-fns": () => parse("15/05/2024 10:20", "dd/MM/yyyy HH:mm", date, { in: inZone }),
     })
   );
 
@@ -85,17 +82,6 @@ describe("Time zones & Temporal", () => {
       yugajs: () => yugaZoned.tz(),
       luxon: () => luxonZoned.zoneName,
       "date-fns": () => dateFnsZoned.timeZone,
-    })
-  );
-
-  // NOTE: The same string from every library, `Date#toString` in the time zone with its long name.
-  test(
-    "toString in a time zone",
-    compare({
-      yugajs: () => yugaZoned.toString(),
-      dayjs: () => dayjsZoned.format("ddd MMM DD YYYY HH:mm:ss [GMT]ZZ (zzz)"),
-      luxon: () => luxonZoned.toFormat("EEE MMM dd yyyy HH:mm:ss 'GMT'ZZZ '('ZZZZZ')'"),
-      "date-fns": () => dateFnsZoned.toString(),
     })
   );
 
