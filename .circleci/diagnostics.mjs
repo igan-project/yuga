@@ -1,0 +1,96 @@
+// TODO: Temporary (#152), remove before merging. Times yuga's per-call arithmetic (as written in
+// `src`) against integer-only rewrites, to see which operations are slow on CI's x64 CPU.
+let compiled = 0;
+const compile = (source, value) =>
+  new Function("$", `return () => ${source}; // ${compiled++}`)(value);
+const repeat = (fn) => () => {
+  let result;
+  for (let index = 0; index < 100; index++) result = fn();
+  return result;
+};
+for (const fn of [() => 0, () => "", () => null, () => ({}), () => [], () => true]) repeat(fn)();
+
+const fields = [2024, 4, 15, 10, 20, 30, 40, 3, 7200];
+
+// NOTE: The same as `src/internal.ts`.
+const daysInMonth = (year, month) => {
+  const index = month - Math.floor(month / 12) * 12;
+  const fullYear = year + (month - index) / 12;
+  return index === 1
+    ? fullYear % 4 || (!(fullYear % 100) && fullYear % 400)
+      ? 28
+      : 29
+    : 31 - ((index % 7) % 2);
+};
+// NOTE: Integer-only, when both are 32-bit integers (the fields cache).
+const daysInMonthInt = (year, month) => {
+  const index = month % 12;
+  return month === 1
+    ? (year & 3) === 0 && (year % 100 !== 0 || year % 400 === 0)
+      ? 29
+      : 28
+    : 31 - ((index % 7) & 1);
+};
+const weekOf = (y, M, D, d, weekStart, minimalDays) => {
+  const days = daysInMonth(y, 1) + 337;
+  let day =
+    ~~((367 * M + 5) / 12) +
+    (M > 1 ? days - 367 : 0) +
+    D -
+    ((d - weekStart + 7) % 7) +
+    6 -
+    minimalDays;
+  if (day < 0) day += daysInMonth(y - 1, 1) + 337;
+  else if (day >= days) day -= days;
+  return Math.floor(day / 7) + 1;
+};
+const weekOfInt = (y, M, D, d, weekStart, minimalDays) => {
+  const days = daysInMonthInt(y, 1) + 337;
+  let day =
+    (((367 * M + 5) / 12) | 0) +
+    (M > 1 ? days - 367 : 0) +
+    D -
+    ((d - weekStart + 7) % 7) +
+    6 -
+    minimalDays;
+  if (day < 0) day += daysInMonthInt(y - 1, 1) + 337;
+  else if (day >= days) day -= days;
+  return ((day / 7) | 0) + 1;
+};
+
+const cases = {
+  "field read (baseline)": compile("$.f[2]", { f: fields }),
+  "utcOffset: -Math.round(-s / 900) * 15 + 0": compile("-Math.round(-$.f[8] / 900) * 15 + 0", {
+    f: fields,
+  }),
+  "utcOffset: integer floor division": compile(
+    "(((450 - $.f[8]) / 900 - ((450 - $.f[8]) % 900 < 0)) | 0) * -15 | 0",
+    { f: fields }
+  ),
+  "(y + M / 12) % 4 (a double)": compile("($.f[0] + $.f[1] / 12) % 4", { f: fields }),
+  "(y + M / 12) * 4 (same, no %)": compile("($.f[0] + $.f[1] / 12) * 4", { f: fields }),
+  "Math.floor(M / 12)": compile("Math.floor($.f[1] / 12)", { f: fields }),
+  "daysInMonth (src)": compile("$.g($.f[0], $.f[1])", { f: fields, g: daysInMonth }),
+  "daysInMonth (integer)": compile("$.g($.f[0], $.f[1])", { f: fields, g: daysInMonthInt }),
+  "weekOf (src)": compile("$.g($.f[0], $.f[1], $.f[2], $.f[7], 1, 4)", { f: fields, g: weekOf }),
+  "weekOf (integer)": compile("$.g($.f[0], $.f[1], $.f[2], $.f[7], 1, 4)", {
+    f: fields,
+    g: weekOfInt,
+  }),
+};
+
+const time = (fn) => {
+  const batch = repeat(fn);
+  for (let index = 0; index < 5e4; index++) batch();
+  const samples = [];
+  for (let round = 0; round < 15; round++) {
+    const start = performance.now();
+    for (let index = 0; index < 2e4; index++) batch();
+    samples.push(((performance.now() - start) * 1e6) / 2e6);
+  }
+  return samples.sort((a, b) => a - b)[7];
+};
+
+for (const fn of Object.values(cases)) time(fn);
+for (const [name, fn] of Object.entries(cases))
+  console.log(name.padEnd(46), time(fn).toFixed(2).padStart(6), "ns/call");
