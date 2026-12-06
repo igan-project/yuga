@@ -1,13 +1,13 @@
 version: 2.1
 
 orbs:
-  node: circleci/node@7.2.1
+  node: circleci/node@7.3.0
 
 executors:
   # NOTE: yugajs needs native `Temporal`, which ships unflagged from Node 26.
   node:
     docker:
-      - image: cimg/node:26.13.1
+      - image: cimg/node:26.14.0
 
 commands:
   install:
