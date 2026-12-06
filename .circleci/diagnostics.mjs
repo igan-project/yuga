@@ -15,7 +15,8 @@ for (const fn of [() => 0, () => "", () => null, () => ({}), () => [], () => tru
 
 const fields = [2024, 4, 15, 10, 20, 30, 40, 3, 7200];
 
-// NOTE: The same as `src/internal.ts`.
+// NOTE: The same as `src/internal.ts`. Every case reads a copy of the fields (`[...fields]`): V8 folds
+// reads of a constant array literal at compile time, which would time nothing.
 const daysInMonth = (year, month) => {
   const index = month - Math.floor(month / 12) * 12;
   const fullYear = year + (month - index) / 12;
@@ -62,22 +63,27 @@ const weekOfInt = (y, M, D, d, weekStart, minimalDays) => {
 };
 
 const cases = {
-  "field read (baseline)": compile("$.f[2]", { f: fields }),
+  "field read (baseline)": compile("$.f[2]", { f: [...fields] }),
   "utcOffset: -Math.round(-s / 900) * 15 + 0": compile("-Math.round(-$.f[8] / 900) * 15 + 0", {
-    f: fields,
+    f: [...fields],
   }),
   "utcOffset: integer floor division": compile(
     "(((450 - $.f[8]) / 900 - ((450 - $.f[8]) % 900 < 0)) | 0) * -15 | 0",
-    { f: fields }
+    { f: [...fields] }
   ),
-  "(y + M / 12) % 4 (a double)": compile("($.f[0] + $.f[1] / 12) % 4", { f: fields }),
-  "(y + M / 12) * 4 (same, no %)": compile("($.f[0] + $.f[1] / 12) * 4", { f: fields }),
-  "Math.floor(M / 12)": compile("Math.floor($.f[1] / 12)", { f: fields }),
-  "daysInMonth (src)": compile("$.g($.f[0], $.f[1])", { f: fields, g: daysInMonth }),
-  "daysInMonth (integer)": compile("$.g($.f[0], $.f[1])", { f: fields, g: daysInMonthInt }),
-  "weekOf (src)": compile("$.g($.f[0], $.f[1], $.f[2], $.f[7], 1, 4)", { f: fields, g: weekOf }),
+  "(y + M / 12) % 4 (a double)": compile("($.f[0] + $.f[1] / 12) % 4", { f: [...fields] }),
+  "(y + M / 12) * 4 (same, no %)": compile("($.f[0] + $.f[1] / 12) * 4", { f: [...fields] }),
+  "q: Math.floor(M / 3) + 1": compile("Math.floor($.f[1] / 3) + 1", { f: [...fields] }),
+  "q: ((M / 3) | 0) + 1": compile("(($.f[1] / 3) | 0) + 1", { f: [...fields] }),
+  "Math.floor(M / 12)": compile("Math.floor($.f[1] / 12)", { f: [...fields] }),
+  "daysInMonth (src)": compile("$.g($.f[0], $.f[1])", { f: [...fields], g: daysInMonth }),
+  "daysInMonth (integer)": compile("$.g($.f[0], $.f[1])", { f: [...fields], g: daysInMonthInt }),
+  "weekOf (src)": compile("$.g($.f[0], $.f[1], $.f[2], $.f[7], 1, 4)", {
+    f: [...fields],
+    g: weekOf,
+  }),
   "weekOf (integer)": compile("$.g($.f[0], $.f[1], $.f[2], $.f[7], 1, 4)", {
-    f: fields,
+    f: [...fields],
     g: weekOfInt,
   }),
 };
@@ -128,8 +134,8 @@ class Steps {
     return -Math.round(-(this.$c ?? cascade(this).$c)[8] / 900) * 15 + 0;
   }
   lazyOffset() {
-    const fields = this.$c ?? cascade(this).$c;
-    return -Math.round(-(fields[9] ??= fields[8]) / 900) * 15 + 0;
+    const values = this.$c ?? cascade(this).$c;
+    return -Math.round(-(values[9] ??= values[8]) / 900) * 15 + 0;
   }
 }
 const steps = new Steps();
