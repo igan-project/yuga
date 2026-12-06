@@ -123,8 +123,7 @@
       "tests/types/**/*.test-d.ts"
     ],
     "ignore": [
-      "templates/**",
-      ".circleci/diagnostics.mjs"
+      "templates/**"
     ]
   }
 }

@@ -434,10 +434,20 @@ export const weekOfYear = (
 ): number => weekOf(y, M, D, d, weekStart, minimalDays);
 
 /**
+ * 1 in a leap year, 0 in a common one, for a whole year (any year, 0-99 and negative ones
+ * included).
+ *
+ * NOTE: perf, integer arithmetic (see `weekOf`), `daysInMonth` takes any value.
+ */
+export const leapDay = (year: number): number =>
+  +(!(year & 3) && (year % 100 !== 0 || year % 400 === 0));
+
+/**
  * The week of the year of a date's fields (see `weekOfYear`).
  *
- * NOTE: perf, `~~` on the values that are never negative (V8 stays in 32-bit integers), invalid
- * fields are `NaN` and stay `NaN` through `D`.
+ * NOTE: perf, integer arithmetic only (`| 0` on values that are never negative): a chain of float
+ * divisions and rounding costs several nanoseconds a call on CPUs with a smaller out-of-order
+ * window than Apple's (CI's Xeon). Invalid fields are all `NaN`.
  */
 export const weekOf = (
   y: number,
@@ -447,22 +457,24 @@ export const weekOf = (
   weekStart: number,
   minimalDays: number
 ): number => {
+  if (y !== y) return NaN;
+
   // NOTE: perf, the days in the year are computed once.
-  const days = daysInYear(y);
+  const days = 365 + leapDay(y);
   // NOTE: The days before the month in a common year are `⌊(367 × M + 5) / 12⌋` (minus 2 after
   // February), and the day of the year (0-indexed) of that day of the week.
   let day =
-    ~~((367 * M + 5) / 12) +
+    (((367 * M + 5) / 12) | 0) +
     (M > 1 ? days - 367 : 0) +
     D -
     ((d - weekStart + 7) % 7) +
     6 -
     minimalDays;
 
-  if (day < 0) day += daysInYear(y - 1);
+  if (day < 0) day += 365 + leapDay(y - 1);
   else if (day >= days) day -= days;
 
-  return Math.floor(day / 7) + 1;
+  return ((day / 7) | 0) + 1;
 };
 
 /**
