@@ -4,13 +4,14 @@ import {
   fromWall,
   isYuga,
   shortUnit,
-  mayBeUTC,
   isUndefined,
   offsetMinutes,
   shortUnits,
   timeClip,
   weekOfYear,
   zoneIdOf,
+  utcNames,
+  wallIndex,
   type Writable,
 } from "./internal.js";
 import { formatToken } from "./format.js";
@@ -43,7 +44,7 @@ export const utils: yuga.Utils = <yuga.Utils>{
   short: <yuga.Utils["short"]>(<unknown>shortUnits),
   unit: shortUnit,
   localeOf: (that) => locales[isYuga(that) ? that.$l : localeNameOf(that)] ?? en,
-  wall: { y: 0, M: 1, D: 2, h: 3, m: 4, s: 5, ms: 6 } as const,
+  wall: wallIndex,
   weekOfYear,
   fromWall: <yuga.Utils["fromWall"]>fromWall,
   format: "YYYY-MM-DDTHH:mm:ssZ",
@@ -67,8 +68,8 @@ export const utils: yuga.Utils = <yuga.Utils>{
     if (parsable instanceof Temporal.ZonedDateTime) {
       const id = parsable.timeZoneId;
 
-      // NOTE: perf, only ids that might be a name of UTC are looked up.
-      return mayBeUTC.test(id) ? zoneIdOf(id) : id;
+      // NOTE: Temporal already validated and case-normalized the id, only the names of UTC change.
+      return utcNames.test(id) ? "UTC" : id;
     }
 
     return utc ? "UTC" : defaultZone;

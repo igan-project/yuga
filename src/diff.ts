@@ -1,18 +1,6 @@
 import type { yuga } from "./index.js";
-import { lengths, shortUnit } from "./internal.js";
+import { lengths, longUnits, shortUnit } from "./internal.js";
 import { valueOfAdd } from "./manipulate.js";
-
-/**
- * The Temporal unit each calendar unit is measured in (the quarter in months), time units are exact
- * time.
- */
-const temporalUnits: Partial<Record<yuga.Unit.Short, Temporal.DateUnit>> = {
-  d: "day",
-  w: "week",
-  M: "month",
-  q: "month",
-  y: "year",
-};
 
 /**
  * Moment's (and Day.js's) month difference: whole months from `a` to `b` plus the fraction of the
@@ -47,8 +35,10 @@ export const diff = (
 
   if (!instance.$v || !other.$v) return NaN;
 
-  if (exact && unit && temporalUnits[unit]) {
-    const temporalUnit = temporalUnits[unit]!;
+  // NOTE: Calendar units are measured in Temporal's units (the quarter in months), time units are
+  // exact time.
+  if (exact && unit && "dwMqy".includes(unit)) {
+    const temporalUnit = <Temporal.DateUnit>(unit === "q" ? "month" : longUnits[unit]);
     // NOTE: Both are valid, so both are built.
     const start = <Temporal.ZonedDateTime>other.$T;
     const end = <Temporal.ZonedDateTime>instance.$T;

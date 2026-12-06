@@ -12,24 +12,10 @@ const ordinal = (number: number): string => {
 };
 
 /**
- * The built-in English locale, the same as Day.js's `en`: the short names are sliced off the long
- * ones (`"Jan"`, `"Sun"`, `"Su"`) and weeks start on Sunday.
- */
-export const en: yuga.Locale = {
-  name: "en",
-  weekdays: "Sunday_Monday_Tuesday_Wednesday_Thursday_Friday_Saturday".split("_"),
-  months:
-    "January_February_March_April_May_June_July_August_September_October_November_December".split(
-      "_"
-    ),
-  ordinal,
-};
-
-/**
  * Every locale already resolved or registered, keyed by lowercase name (Day.js's `Ls`). The
  * prototype is `null` so names such as "constructor" are safe to look up.
  */
-export const locales: Record<string, yuga.Locale> = Object.assign(Object.create(null), { en });
+export const locales: Record<string, yuga.Locale> = Object.create(null);
 
 /**
  * The name of the global locale, the one new instances use.
@@ -39,10 +25,11 @@ export const locales: Record<string, yuga.Locale> = Object.assign(Object.create(
 export let current = "en";
 
 /**
- * CLDR's territories whose first week of the year needs 4 days (`<minDays count="4">`).
+ * CLDR's territories whose first week of the year needs 4 days (`<minDays count="4">`), two letters
+ * each with no separator (matched at even offsets).
  */
 const MIN_DAYS_4 =
-  "AD AN AT AX BE BG CH CZ DE DK EE ES FI FJ FO FR GB GF GG GI GP GR HU IE IM IS IT JE LI LT LU MC MQ NL NO PL PT RE RU SE SJ SK SM VA";
+  "ADANATAXBEBGCHCZDEDKEEESFIFJFOFRGBGFGGGIGPGRHUIEIMISITJELILTLUMCMQNLNOPLPTRERUSESJSKSMVA";
 
 /**
  * A locale with the month names used in a date (`$months`, `$monthsShort`), Russian's genitive
@@ -104,7 +91,7 @@ const getters: PropertyDescriptorMap = {};
               ? // NOTE: Day.js's `yearStart`, the days of the new year the first week needs. Intl's
                 // `minimalDays` is gone in Node.js 26, so it is CLDR's territories whose first week
                 // needs 4 days, the rest need 1.
-                MIN_DAYS_4.includes(<string>tag.maximize().region)
+                RegExp(`^(..)*${tag.maximize().region}`).test(MIN_DAYS_4)
                 ? 4
                 : 1
               : // NOTE: Intl's `firstDay` is 1 (Monday) to 7 (Sunday), Day.js's `weekStart` is 0
@@ -143,6 +130,20 @@ const getters: PropertyDescriptorMap = {};
     },
   };
 });
+
+/**
+ * The built-in English locale, the same as Day.js's `en`: the short names are sliced off the long
+ * ones (`"Jan"`, `"Sun"`, `"Su"`) and weeks start on Sunday.
+ *
+ * NOTE: The names come from `Intl` the same as every other locale's, on first read (see `getters`).
+ */
+export const en: yuga.Locale = Object.defineProperties(<yuga.Locale>{ name: "en" }, {
+  weekdays: getters["weekdays"]!,
+  months: getters["months"]!,
+});
+
+en.ordinal = ordinal;
+locales["en"] = en;
 
 /**
  * Builds a locale out of `Intl`, `undefined` when the tag is invalid or unsupported.

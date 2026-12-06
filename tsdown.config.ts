@@ -23,7 +23,13 @@ export default defineConfig({
     "src/extension/index.ts",
     "src/extension/*/index.ts",
   ],
-  minify: true,
+  // NOTE: Class names are kept (`constructor.name` is `"Yuga"` rather than a letter), the minifier
+  // renames everything else.
+  minify: {
+    compress: { keepNames: { function: false, class: true } },
+    mangle: { keepNames: { function: false, class: true } },
+  },
+  outputOptions: { comments: false },
   treeshake: {
     moduleSideEffects: false,
     propertyReadSideEffects: false,

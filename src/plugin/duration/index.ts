@@ -420,9 +420,6 @@ const part = (duration: Duration, key: string): number =>
       ? truncate(duration.$ms / <number>lengths["w"])
       : duration.$d[key]) || 0;
 
-// NOTE: The minifier renames the class (`n`), `constructor.name` still reads `Duration`.
-Object.defineProperty(Duration, "name", { value: "Duration" });
-
 // NOTE: The getters (`hours()`) and totals (`asHours()`) come from the list of units.
 for (const [key, plural] of units) {
   const prototype = <Record<string, unknown>>(<unknown>Duration.prototype);
