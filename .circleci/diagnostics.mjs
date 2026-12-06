@@ -124,6 +124,30 @@ class Steps {
   get q() {
     return Math.floor((this.$c ?? cascade(this).$c)[1] / 3) + 1;
   }
+  plainQInt() {
+    return ((this.$c[1] / 3) | 0) + 1;
+  }
+  offsetInt() {
+    const values = this.$c ?? cascade(this).$c;
+    const shifted = 450 - values[8];
+    return (((shifted / 900 - (shifted % 900 < 0)) | 0) * -15) | 0;
+  }
+  daysInMonthSrc() {
+    const values = this.$c ?? cascade(this).$c;
+    return daysInMonth(values[0], values[1]);
+  }
+  daysInMonthInt() {
+    const values = this.$c ?? cascade(this).$c;
+    return daysInMonthInt(values[0], values[1]);
+  }
+  weekSrc() {
+    const values = this.$c ?? cascade(this).$c;
+    return weekOf(values[0], values[1], values[2], values[7], 1, 4);
+  }
+  weekInt() {
+    const values = this.$c ?? cascade(this).$c;
+    return weekOfInt(values[0], values[1], values[2], values[7], 1, 4);
+  }
   plainQ() {
     return Math.floor(this.$c[1] / 3) + 1;
   }
@@ -144,7 +168,13 @@ Object.assign(cases, {
   "steps: $c[1] (method)": compile("$.plainQ()", steps),
   "steps: ($c ?? cascade)[1] (getter q)": compile("$.q", steps),
   "steps: through getter M": compile("$.qThroughGetter()", steps),
+  "steps: q integer": compile("$.plainQInt()", steps),
   "steps: offset from [8]": compile("$.offset()", steps),
+  "steps: offset integer": compile("$.offsetInt()", steps),
+  "steps: daysInMonth (src)": compile("$.daysInMonthSrc()", steps),
+  "steps: daysInMonth (integer)": compile("$.daysInMonthInt()", steps),
+  "steps: week (src)": compile("$.weekSrc()", steps),
+  "steps: week (integer)": compile("$.weekInt()", steps),
   "steps: offset from a lazy [9]": compile("$.lazyOffset()", steps),
 });
 
