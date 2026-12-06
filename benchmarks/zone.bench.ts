@@ -17,6 +17,7 @@ describe("Time zones & Temporal", () => {
   const luxonUTC = luxonDate.toUTC();
   const momentUTC = momentDate.clone().utc();
   const timestamp = +date;
+  const dayjsZoned = dayjsDate.tz(zone);
   const dateFnsZoned = new TZDate(timestamp, zone);
   // NOTE: date-fns's `in` option, the time zone its functions return and read dates in.
   const inZone = tz(zone);
@@ -84,6 +85,26 @@ describe("Time zones & Temporal", () => {
       yugajs: () => yugaZoned.tz(),
       luxon: () => luxonZoned.zoneName,
       "date-fns": () => dateFnsZoned.timeZone,
+    })
+  );
+
+  // NOTE: The same string from every library, `Date#toString` in the time zone with its long name.
+  test(
+    "toString in a time zone",
+    compare({
+      yugajs: () => yugaZoned.toString(),
+      dayjs: () => dayjsZoned.format("ddd MMM DD YYYY HH:mm:ss [GMT]ZZ (zzz)"),
+      luxon: () => luxonZoned.toFormat("EEE MMM dd yyyy HH:mm:ss 'GMT'ZZZ '('ZZZZZ')'"),
+      "date-fns": () => dateFnsZoned.toString(),
+    })
+  );
+
+  test(
+    "offsetName long",
+    compare({
+      yugajs: () => yugaZoned.offsetName("long"),
+      dayjs: () => dayjsZoned.offsetName("long"),
+      luxon: () => luxonZoned.offsetNameLong,
     })
   );
 

@@ -155,6 +155,8 @@ describe("Display", () => {
     })()
   );
 
+  // NOTE: Only yugajs and native `Date` write the time zone's name, which costs the most. dayjs's
+  // `toString` is `toUTCString`, luxon's is ISO 8601, moment's leaves out the name.
   test(
     "toString",
     compare({
@@ -162,6 +164,8 @@ describe("Display", () => {
       dayjs: () => dayjsDate.toString(),
       luxon: () => luxonDate.toString(),
       moment: () => momentDate.toString(),
+      // NOTE: date-fns has no function for this, its dates are native `Date`s with their own.
+      "date-fns": () => date.toString(),
     })
   );
 
