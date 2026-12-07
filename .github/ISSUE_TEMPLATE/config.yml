@@ -10,5 +10,5 @@ contact_links:
     url: https://github.com/igan-project/yuga/security/advisories/new
     about: Report it privately, never in a public issue.
   - name: Day.js parity page
-    url: https://github.com/igan-project/yuga/blob/main/docs/dayjs-parity.md
+    url: https://yuga.igan.dev/about/dayjs-parity/
     about: Every API and every documented difference from Day.js.

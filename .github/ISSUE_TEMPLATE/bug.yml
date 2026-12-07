@@ -6,7 +6,7 @@ body:
     attributes:
       value: |
         Thanks for reporting! Questions go to [Discussions](https://github.com/igan-project/yuga/discussions/categories/q-a), and security issues to a [private report](https://github.com/igan-project/yuga/security/advisories/new).
-        If yugajs differs from Day.js, check [the parity page](https://github.com/igan-project/yuga/blob/main/docs/dayjs-parity.md) or use the **Day.js difference** form.
+        If yugajs differs from Day.js, check [the parity page](https://yuga.igan.dev/about/dayjs-parity/) or use the **Day.js difference** form.
   - type: textarea
     id: reproduction
     attributes:
