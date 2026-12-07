@@ -151,7 +151,7 @@ describe("format", () => {
     expect(yuga(new Date(0).setFullYear(5, 0, 1)).format("YYYY YY")).toBe("0005 05");
   });
 
-  // NOTE: The year tokens table of `docs/dayjs-parity.md`.
+  // NOTE: The year tokens table of https://yuga.igan.dev/about/dayjs-parity/.
   it.each([
     [-1, "-000001 01", "00-1 -1", "-01"],
     [-100, "-000100 00", "-100 00", "00"],
