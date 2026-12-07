@@ -92,9 +92,10 @@ describe("negativeYear", () => {
     expect(yuga.utc("9999-01-01").format("YYYY")).toBe("9999");
   });
 
-  it("should format the last 2 digits of the year", () => {
-    expect(yuga.utc("-000001-01-01").format("YY")).toBe("01");
-    expect(yuga.utc("-002024-05-15").format("YY")).toBe("24");
+  it("should format the last 2 digits of the year, with the sign of a negative one", () => {
+    expect(yuga.utc("-000001-01-01").format("YY")).toBe("-01");
+    expect(yuga.utc("-002024-05-15").format("YY")).toBe("-24");
+    expect(yuga.utc("-000100-01-01").format("YY")).toBe("00");
     expect(yuga.utc("+010000-01-01").format("YY")).toBe("00");
   });
 

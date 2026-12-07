@@ -73,8 +73,9 @@ const meridiem = (instance: yuga.Yuga, locale: yuga.Locale, isLowercase: boolean
  * plugin). `yugajs/extension/weeks` adds `w`, `ww`, `W` and `WW`.
  */
 const tokens: Record<string, Token> = {
-  // NOTE: The last 2 digits, without the sign of a negative year (`-000001` is `01`).
-  YY: ({ y }) => isoYear(y).slice(-2),
+  // NOTE: The last 2 digits, with the sign of a negative year like Moment.js (`-1` is `-01`, `-100` is
+  // `00`), so a year before 0 doesn't read as one after.
+  YY: ({ y }) => (y % 100 < 0 ? "-" : "") + isoYear(y).slice(-2),
   YYYY: ({ y }) => isoYear(y),
   M: ({ M }) => M + 1,
   MM: ({ M }) => pad(M + 1),
