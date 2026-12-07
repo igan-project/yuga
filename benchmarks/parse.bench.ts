@@ -1,3 +1,7 @@
+import customParseFormat from "dayjs/plugin/customParseFormat.js";
+import utc from "dayjs/plugin/utc.js";
+import timezone from "dayjs/plugin/timezone.js";
+import { customParseFormat as yugaCustomParseFormat } from "yugajs/extension/custom-parse-format";
 import { describe, test } from "vitest";
 import { plainDateSupport } from "yugajs/extension/plain-date-support";
 import { batch, compare, dateFns, fixtures, libraries } from "./libraries.js";
@@ -5,6 +9,10 @@ import { batch, compare, dateFns, fixtures, libraries } from "./libraries.js";
 const { yuga, DateTime, dayjs, moment } = libraries;
 const { TZDate, fr, fromUnixTime, parse, parseISO, toDate, tz } = dateFns;
 const { date, iso, zone } = fixtures;
+
+for (const plugin of [customParseFormat, utc, timezone]) dayjs.extend(plugin);
+// NOTE: The same as Day.js, yugajs reads formats with its `custom-parse-format` extension.
+yuga.extend(yugaCustomParseFormat);
 
 describe("Parsing", () => {
   test("now", async ({ bench }) => {
@@ -128,15 +136,15 @@ describe("Parsing", () => {
 
   const yugaDate = yuga(date);
   const dayjsDate = dayjs(date);
-  const luxonDate = DateTime.fromJSDate(date);
   const momentDate = moment(date);
 
+  // NOTE: luxon is left out, its instances are immutable and there's no copy to make, rebuilding
+  // one out of its epoch and zone would charge it for work its users don't do.
   test(
     "instance",
     compare({
       yugajs: () => yuga(yugaDate),
       dayjs: () => dayjs(dayjsDate),
-      luxon: () => DateTime.fromMillis(luxonDate.toMillis(), { zone: luxonDate.zone }),
       moment: () => moment(momentDate),
     })
   );

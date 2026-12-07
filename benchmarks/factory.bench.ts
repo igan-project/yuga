@@ -1,3 +1,4 @@
+import utc from "dayjs/plugin/utc.js";
 import { describe, test } from "vitest";
 import { batch, dateFns, fixtures, libraries } from "./libraries.js";
 
@@ -5,6 +6,8 @@ const { yuga, DateTime, dayjs, moment } = libraries;
 const { TZDate, fromUnixTime } = dateFns;
 const { date } = fixtures;
 const extension = () => {};
+
+dayjs.extend(utc);
 
 describe("Factory", () => {
   const yugaDate = yuga(date);

@@ -1,3 +1,5 @@
+import utc from "dayjs/plugin/utc.js";
+import timezone from "dayjs/plugin/timezone.js";
 import { describe, test } from "vitest";
 import { batch, compare, dateFns, fixtures, libraries } from "./libraries.js";
 
@@ -13,6 +15,8 @@ const {
   parseISO,
 } = dateFns;
 const { date, monthEnd, zone } = fixtures;
+
+for (const plugin of [utc, timezone]) dayjs.extend(plugin);
 
 describe("Diff", () => {
   const yugaDate = yuga(date);

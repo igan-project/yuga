@@ -48,8 +48,9 @@ describe("Locale", () => {
     })
   );
 
-  // NOTE: A locale is built out of Intl on its first use, then registered (cold versus warm). Luxon
-  // caches its locales and Intl formatters, they're reset every time. Day.js and Moment.js have no
+  // NOTE: A locale is built out of Intl on its first use, then registered (cold versus warm), and
+  // yugajs builds its names on their first read: both format a month name in it. Luxon caches its
+  // locales and Intl formatters, they're reset every time. Day.js and Moment.js have no
   // equivalent, their locales are files.
   test(
     "build a locale out of Intl (cold)",
@@ -57,12 +58,12 @@ describe("Locale", () => {
       yugajs: () => {
         delete yuga.locales["de"];
 
-        return yuga.locale("de", undefined, true);
+        return yugaDate.locale("de").format("MMMM");
       },
       luxon: () => {
         Settings.resetCaches();
 
-        return DateTime.now().setLocale("de").toFormat("MMMM");
+        return luxonDate.setLocale("de").toFormat("MMMM");
       },
     })
   );
@@ -72,7 +73,8 @@ describe("Locale", () => {
     compare({
       yugajs: () => yuga(date, { locale: "fr" }),
       dayjs: () => dayjs(date, { locale: "fr" }),
-      luxon: () => DateTime.fromJSDate(date).setLocale("fr"),
+      // NOTE: `fromJSDate` reads the locale too, its types leave it out.
+      luxon: () => DateTime.fromMillis(+date, { locale: "fr" }),
       moment: () => moment(date).locale("fr"),
     })
   );

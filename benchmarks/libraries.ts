@@ -1,5 +1,4 @@
 import { yuga } from "yugajs";
-import { customParseFormat as yugaCustomParseFormat } from "yugajs/extension/custom-parse-format";
 import { TZDate, tz } from "@date-fns/tz";
 import {
   add,
@@ -67,37 +66,15 @@ import {
 import { fr } from "date-fns/locale";
 import dayjs from "dayjs";
 import "dayjs/locale/fr.js";
-import advancedFormat from "dayjs/plugin/advancedFormat.js";
-import customParseFormat from "dayjs/plugin/customParseFormat.js";
-import isoWeek from "dayjs/plugin/isoWeek.js";
-import isSameOrAfter from "dayjs/plugin/isSameOrAfter.js";
-import isSameOrBefore from "dayjs/plugin/isSameOrBefore.js";
-import quarterOfYear from "dayjs/plugin/quarterOfYear.js";
-import timezone from "dayjs/plugin/timezone.js";
-import utc from "dayjs/plugin/utc.js";
-import weekOfYear from "dayjs/plugin/weekOfYear.js";
 import { DateTime, Settings } from "luxon";
 import moment from "moment";
 import "moment/locale/fr.js";
 import type { TestContext } from "vitest";
 
-// NOTE: Day.js core lacks these, its own plugins (shipped in the `dayjs` package) add them.
-for (const plugin of [
-  customParseFormat,
-  utc,
-  timezone,
-  advancedFormat,
-  weekOfYear,
-  isoWeek,
-  quarterOfYear,
-  isSameOrBefore,
-  isSameOrAfter,
-]) {
-  dayjs.extend(plugin);
-}
-
-// NOTE: The same as Day.js, yugajs reads formats with its `custom-parse-format` extension.
-yuga.extend(yugaCustomParseFormat);
+// NOTE: Day.js's plugins and yugajs's extensions are installed by each benchmark file, only the
+// ones its benchmarks use: a plugin wraps core methods (`advancedFormat` wraps `format`, `utc` wraps
+// parsing and offsets), installing one a file doesn't use would slow every benchmark in it. Vitest
+// runs each file in its own module graph, so one file's plugins don't reach another's.
 
 // NOTE: Loading a Moment.js locale makes it the global one.
 moment.locale("en");
