@@ -91,10 +91,15 @@ declare module "yugajs" {
        * unset until one adds a token (`yugajs/extension/weeks` adds `w` and `ww`). Each token has
        * the regex of its single capturing group, and how the text it matched changes the parsed
        * wall-clock values (`[y, M, D, h, m, s, ms]`, see `wall`), once the format's own fields and
-       * their defaults are read (before `A` / `a` moves the hour). They come before the built-in
-       * tokens (`tokensMap`) in the alternation, in the order they're added: a longer one must be
-       * added before a shorter one that shares its prefix. They don't replace the built-in tokens.
-       * Either extension can be installed first.
+       * their defaults are read (before `A` / `a` moves the hour). Either extension can be
+       * installed first.
+       *
+       * - Tokens are read longest first, among these and the built-in ones (`tokensMap`), whatever
+       *   order they were added in: `EE` is read before `E`, and `YYYY` before a custom `YYY`.
+       * - A name is any text, matched as written (`"+"` is a plus sign, not a regex). An empty name
+       *   is ignored.
+       * - They don't replace the built-in tokens, a token with the name of one is never read.
+       * - Text in brackets is literal, no token is read inside it.
        *
        * ```ts
        * // NOTE: The week of the year (`weekOf` stands for the extension's code).

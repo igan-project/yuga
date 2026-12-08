@@ -71,6 +71,16 @@ describe("core without custom-parse-format", () => {
   });
 });
 
+/**
+ * A parse token of a week of `length` digits, counted from January 1st.
+ */
+const week = (length: number): NonNullable<typeof yuga.$.parseTokens>[string] => [
+  `(\\d{${length}})`,
+  (wall, raw) => {
+    wall[2]! += (+raw - 1) * 7;
+  },
+];
+
 describe("core with custom-parse-format", () => {
   it("should read the same strings once installed", () => {
     yuga.extend(customParseFormat);
@@ -105,6 +115,51 @@ describe("core with custom-parse-format", () => {
 
     expect(yuga("2024/05", "YYYY/MM").month()).toBe(4);
     delete yuga.$.parseTokens!["MM"];
+  });
+
+  it("should read longer tokens first, whatever order they were added in", () => {
+    const expected = new Date(2024, 0, 1 + 14 * 7).getTime();
+    const parseTokens = yuga.$.parseTokens!;
+
+    // NOTE: A format of its own for each order, formats are compiled once.
+    parseTokens["E"] = week(1);
+    parseTokens["EE"] = week(2);
+
+    expect(yuga("2024 15", "YYYY EE").valueOf()).toBe(expected);
+    expect(yuga("2024 3", "YYYY E").valueOf()).toBe(new Date(2024, 0, 15).getTime());
+
+    delete parseTokens["E"];
+    delete parseTokens["EE"];
+    parseTokens["EE"] = week(2);
+    parseTokens["E"] = week(1);
+
+    expect(yuga("2024-15", "YYYY-EE").valueOf()).toBe(expected);
+    expect(yuga("2024-3", "YYYY-E").valueOf()).toBe(new Date(2024, 0, 15).getTime());
+
+    delete parseTokens["E"];
+    delete parseTokens["EE"];
+  });
+
+  it("should read a built-in token before a shorter custom one that shares its prefix", () => {
+    const parseTokens = yuga.$.parseTokens!;
+
+    parseTokens["YYY"] = [
+      "(\\d{3})",
+      (wall, raw) => {
+        wall[0] = 2000 + +raw;
+      },
+    ];
+    parseTokens["DD"] = ["(x)", () => {}];
+    parseTokens[""] = ["()", () => {}];
+
+    expect(yuga("2024|05", "YYYY|MM").valueOf()).toBe(new Date(2024, 4, 1).getTime());
+    expect(yuga("024|05", "YYY|MM").valueOf()).toBe(new Date(2024, 4, 1).getTime());
+    // NOTE: The built-in tokens still win, and an empty name is ignored.
+    expect(yuga("2024-05-15", "YYYY-MM-DD").valueOf()).toBe(new Date(2024, 4, 15).getTime());
+
+    delete parseTokens["YYY"];
+    delete parseTokens["DD"];
+    delete parseTokens[""];
   });
 
   it("should match the names of tokens with regex characters as written", () => {

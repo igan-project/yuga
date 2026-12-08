@@ -5,8 +5,8 @@ declare module "yugajs" {
     interface Utils {
       /**
        * The regex of each built-in format parsing token, every token has a single capturing group.
-       * The order of the keys is the order of the alternation, longer tokens come first (`YYYY`
-       * before `YY`). Extensions add tokens with `parseTokens` instead.
+       * A longer token is read before a shorter one that shares its prefix (`YYYY` before `YY`),
+       * whatever the order of the keys. Extensions add tokens with `parseTokens` instead.
        *
        * NOTE: Formats are compiled once, changes only apply to formats not used yet.
        *
@@ -70,8 +70,8 @@ const parsers: Record<string, Parser> = Object.create(null);
 const word = "([^\\d\\s\\-_:/,()]+)";
 const words = "([^\\d\\s\\-_:/,()]+(?:\\s[^\\d\\s\\-_:/,()]+)*)";
 
-// NOTE: Longer tokens must come before shorter tokens that share their prefix (`YYYY` before `YY`),
-// the order of the keys is the order of the alternation in the tokens regex.
+// NOTE: The order of the keys is for reading only, `compile` sorts the names longest first (`YYYY`
+// before `YY`).
 const tokensMap: Record<string, string> = {
   YYYY: "([+-]\\d{6}|\\d{4})",
   YY: "(\\d{2})",
@@ -109,7 +109,8 @@ const tokensMap: Record<string, string> = {
 
 /**
  * Compiles a format into the regex used to match it, text in brackets is literal (`"[at] HH:mm"`).
- * The tokens of `parseTokens` come before the built-in ones.
+ * The tokens of `parseTokens` and the built-in ones are read longest first, whatever order they
+ * were added in (`EE` before `E`, and `YYYY` before a custom `YYY`).
  *
  * NOTE: Text after the format is ignored, the same as Day.js and Moment.js (`"2024-05-15 extra"`).
  */
@@ -123,6 +124,10 @@ const compile = (format: string): Parser => {
   const source = format.replace(
     new RegExp(
       `\\[([^\\]]{0,256})]|${[...Object.keys(custom), ...Object.keys(map)]
+        // NOTE: Sorted before escaping, an escaped name is longer. Empty names would match
+        // everywhere.
+        .filter(Boolean)
+        .toSorted((a, b) => b.length - a.length)
         .map((name) => name.replace(REGEX_SPECIAL, "\\$&"))
         .join("|")}|[^]`,
       "g"

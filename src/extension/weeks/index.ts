@@ -94,7 +94,7 @@ const parseWeek = (wall: number[], raw: string, locale: core.Locale): void => {
  */
 export const weeks: core.Extension<undefined> = (_, Yuga) => {
   const { prototype } = Yuga;
-  // NOTE: `ww` before `w`, it shares its prefix.
+  // NOTE: Any order, tokens are read longest first (`ww` before `w`).
   const parseTokens = (core.$.parseTokens ??= {});
 
   core.$.formatToken("w", localeWeek);
