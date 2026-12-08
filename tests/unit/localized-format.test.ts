@@ -75,6 +75,33 @@ describe("localized formats in en", () => {
     expect(yuga(text, format).valueOf()).toBe(dayjs(text, format).valueOf());
   });
 
+  it("should parse formats named as a property of Object.prototype", () => {
+    // NOTE: The expanded formats were a plain object, `"toLocaleString"` (it has an `l` and an
+    // `L`) read `Object.prototype.toLocaleString` as its expansion.
+    for (const format of ["toLocaleString", "valueOf", "__lookupGetter__"]) {
+      expect(yuga.$.parseFormat!(format, {})).toBe(
+        format.replace(/L/g, "MM/DD/YYYY").replace(/l/g, "M/D/YYYY")
+      );
+      expect(() => yuga("2024-05-15", format)).not.toThrow();
+    }
+
+    expect(yuga("to05/15/2024", "toL").valueOf()).toBe(new Date(2024, 4, 15).getTime());
+  });
+
+  it("should parse more localized formats than it caches", () => {
+    const expected = new Date(2024, 4, 15).getTime();
+
+    // NOTE: 256 expanded formats are cached per locale, a full cache drops all of them.
+    for (let pass = 0; pass < 2; pass += 1) {
+      for (let index = 0; index < 700; index += 1) {
+        expect(yuga(`n${index} 05/15/2024`, `[n${index}] L`).valueOf()).toBe(expected);
+        expect(yuga("May 15, 2024", "LL").valueOf()).toBe(expected);
+      }
+    }
+
+    expect(yuga.$.parseFormat!("[n0] L", {})).toBe("[n0] MM/DD/YYYY");
+  });
+
   it("should keep parsing formats without them", () => {
     expect(yuga("15/05/2024", "DD/MM/YYYY").valueOf()).toBe(
       dayjs("15/05/2024", "DD/MM/YYYY").valueOf()

@@ -91,10 +91,15 @@ declare module "yugajs" {
        * unset until one adds a token (`yugajs/extension/weeks` adds `w` and `ww`). Each token has
        * the regex of its single capturing group, and how the text it matched changes the parsed
        * wall-clock values (`[y, M, D, h, m, s, ms]`, see `wall`), once the format's own fields and
-       * their defaults are read (before `A` / `a` moves the hour). They come before the built-in
-       * tokens (`tokensMap`) in the alternation, in the order they're added: a longer one must be
-       * added before a shorter one that shares its prefix. They don't replace the built-in tokens.
-       * Either extension can be installed first.
+       * their defaults are read (before `A` / `a` moves the hour). Either extension can be
+       * installed first.
+       *
+       * - Tokens are read longest first, among these and the built-in ones (`tokensMap`), whatever
+       *   order they were added in: `EE` is read before `E`, and `YYYY` before a custom `YYY`.
+       * - A name is any text, matched as written (`"+"` is a plus sign, not a regex). An empty name
+       *   is ignored.
+       * - They don't replace the built-in tokens, a token with the name of one is never read.
+       * - Text in brackets is literal, no token is read inside it.
        *
        * ```ts
        * // NOTE: The week of the year (`weekOf` stands for the extension's code).
@@ -104,7 +109,7 @@ declare module "yugajs" {
        * ];
        * ```
        *
-       * NOTE: Formats are compiled once, tokens only apply to formats not used yet.
+       * NOTE: Formats are compiled once and cached, tokens only apply to formats not used yet.
        */
       parseTokens?: Record<
         string,
@@ -128,6 +133,12 @@ declare module "yugajs" {
        *
        * Templates already used are compiled again, they may have read the token as literal text.
        * Parsing doesn't read the token (see `parseTokens`).
+       *
+       * A name is any text, matched as written (`"+"` and `"."` are those characters, not a regex),
+       * and a longer token wins over a shorter one that shares its prefix, whichever was added
+       * first. Text in brackets is matched before tokens, a token is never read inside it (`[k]`
+       * stays the literal `k`), only a token named as the whole bracket (`"[k]"`) replaces it. An
+       * empty name throws a `RangeError`.
        *
        * A token that stands for a template in each locale (`LT` is `h:mm A` in `en`) formats it
        * with the `format` it's given (`instance.format` would apply `postformat` to the inner
