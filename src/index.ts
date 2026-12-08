@@ -43,8 +43,9 @@ const { parse: coreParse, zone: coreZone } = utils;
  * locale, `undefined` for anything else.
  *
  * NOTE: perf, skips the config object (and 3 function calls) a parsable like this doesn't need.
- * Only while `yuga.$.parse`, `yuga.$.zone` and `zoneOf` (the only hook that sees such a parsable,
- * string hooks never do) are the core's, otherwise it takes the way a hook can see.
+ * Only while `yuga.$.parse` and `yuga.$.zone` are the core's, otherwise it takes the way a wrapped
+ * one can see. The hooks (`zoneOf`, `parseString`…) only see strings, they never see such a
+ * parsable.
  */
 const plain = (parsable: yuga.Parsable | undefined): yuga.Yuga | undefined => {
   const epoch = plainEpoch(parsable);
@@ -53,7 +54,7 @@ const plain = (parsable: yuga.Parsable | undefined): yuga.Yuga | undefined => {
 };
 
 const plainEpoch = (parsable: yuga.Parsable | undefined): number | undefined =>
-  yuga.$.parse === coreParse && yuga.$.zone === coreZone && !yuga.$.zoneOf
+  yuga.$.parse === coreParse && yuga.$.zone === coreZone
     ? typeof parsable === "number"
       ? timeClip(parsable)
       : parsable instanceof Date

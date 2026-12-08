@@ -59,10 +59,11 @@ export const utils: yuga.Utils = <yuga.Utils>{
 
     // NOTE: An empty time zone throws like any unknown one, only `undefined` is the system's.
     if (!isUndefined(zone)) return zoneIdOf(zone);
-    // NOTE: Most parsables have no time zone of their own, skip the checks for them. Strings can
-    // (`zoneOf`, an RFC 9557 annotation with `yugajs/extension/iso`).
+    // NOTE: Most parsables have no time zone of their own, skip the checks for them. Only a string
+    // can (`zoneOf`, an RFC 9557 annotation with `yugajs/extension/iso`), the others never reach the
+    // hook, so installing one keeps the fast path of numbers, dates and now.
     if (typeof parsable !== "object" || parsable === null || parsable instanceof Date) {
-      return utc ? "UTC" : (this.zoneOf?.(config) ?? defaultZone);
+      return utc ? "UTC" : (typeof parsable === "string" && this.zoneOf?.(config)) || defaultZone;
     }
     if (isYuga(parsable)) return parsable.$z;
     if (parsable instanceof Temporal.ZonedDateTime) {

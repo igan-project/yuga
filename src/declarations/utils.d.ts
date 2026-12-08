@@ -236,9 +236,9 @@ declare module "yugajs" {
       ) => number | undefined;
 
       /**
-       * The time zone of a parsable that isn't an object (`yugajs/extension/iso` reads the RFC 9557
-       * annotation of a string), unset by default. `zone` asks it only when the config has no
-       * `zone` and isn't `utc`, `undefined` is the default time zone.
+       * The time zone of a string parsable (`yugajs/extension/iso` reads its RFC 9557 annotation),
+       * unset by default. `zone` asks it only for a string, when the config has no `zone` and isn't
+       * `utc`, `undefined` is the default time zone. Other parsables never get here.
        */
       zoneOf?: (config: Config) => string | undefined;
 
