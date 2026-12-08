@@ -239,6 +239,9 @@ const epochOf = (that: yuga.Parsable): number =>
     ? that.$e
     : (plainEpoch(that) ?? yuga.$.parse({ parsable: that }, yuga.$.zone({ parsable: that })));
 
+// NOTE: The same for extensions (`yuga.$.epoch`), core calls its own.
+yuga.$.epoch = epochOf;
+
 /**
  * Moves an instance by an object (or `null`): by its `add` handler when an extension added one (see
  * `yuga.$.handlers`), otherwise read as a number the same as before.

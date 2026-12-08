@@ -18,17 +18,14 @@ declare module "yugajs" {
   }
 }
 
-// NOTE: Parses a bound once, to an epoch (instances are compared as they are).
-const parsed = (that: yugaType.Parsable): yugaType.Parsable =>
-  yuga.isYuga(that) ? that : yuga.$.parse({ parsable: that }, undefined);
-
 /**
  * Day.js's `isBetween` plugin.
  */
 export const isBetween: yugaType.Extension<undefined> = (_, Yuga) => {
   // NOTE: The same as Day.js's `isBetween`: `(` is "after / before" the bound, `[` is "not before /
   // not after" (so the bound itself counts, and `NaN` passes as in Day.js). The bounds are parsed
-  // once (as epochs) and tried in both orders, the result doesn't depend on which one is lower.
+  // once (as epochs, the way `isBefore` reads them: strings in the default time zone) and tried in
+  // both orders, the result doesn't depend on which one is lower.
   Yuga.prototype.isBetween = function (
     this: yugaType.Yuga,
     a: yugaType.Parsable,
@@ -40,8 +37,8 @@ export const isBetween: yugaType.Extension<undefined> = (_, Yuga) => {
       open ? this.isAfter(x, unit) : !this.isBefore(x, unit);
     const below = (x: yugaType.Parsable, open: boolean) =>
       open ? this.isBefore(x, unit) : !this.isAfter(x, unit);
-    const from = parsed(a);
-    const to = parsed(b);
+    const from = yuga.$.epoch(a);
+    const to = yuga.$.epoch(b);
     const openFrom = inclusivity[0] === "(";
     const openTo = inclusivity[1] === ")";
 

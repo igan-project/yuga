@@ -236,6 +236,7 @@ yuga.$.formatToken("QQ", (instance, tokenLocale, format) => format(instance, "Q"
 const parsed: number = yuga.$.parse(config, undefined);
 const parsedZone: string | undefined = yuga.$.zone(config);
 yuga.$.cascade(mutable);
+const epochOfParsable: number = yuga.$.epoch("2024-05-15");
 yuga.$.handlers.set(Map, {
   parse: (handlerConfig, timeZone) => yuga.$.parse(handlerConfig, timeZone),
 });
@@ -269,6 +270,7 @@ export {
   diffs,
   en,
   epoch,
+  epochOfParsable,
   expandable,
   factory,
   fields,

@@ -175,6 +175,16 @@ declare module "yugajs" {
       parse(config: Config, timeZone: string | undefined): number;
 
       /**
+       * The epoch milliseconds of a parsable (`NaN` when invalid) without creating an instance, the
+       * way `isBefore` reads its argument: an instance keeps its own, a string without an offset is
+       * read in the default time zone (`yuga.tz.setDefault`), the same as `yuga(parsable)`.
+       * Extensions that compare with a parsable use it (`yugajs/extension/is-between`).
+       *
+       * NOTE: Not a hook, core calls its own. To change how values are read see `parse` and `zone`.
+       */
+      epoch(parsable: Parsable): number;
+
+      /**
        * How core reads the values of extensions, by constructor. Each constructor has one handler,
        * setting it again replaces it, so the order extensions are installed in doesn't change any
        * result.
