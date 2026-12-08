@@ -192,6 +192,14 @@ describe("Parsing", () => {
     })
   );
 
+  // NOTE: Three names of the locale (the weekday, the month and the meridiem).
+  test(
+    "parse a format of names in a locale",
+    compare({
+      yugajs: () => yuga("mercredi 15 mai 2024 10:20 PM", "dddd D MMMM YYYY hh:mm A", "fr"),
+    })
+  );
+
   test(
     "custom format with month names",
     compare({

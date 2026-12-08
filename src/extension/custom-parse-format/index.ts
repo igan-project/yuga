@@ -264,6 +264,9 @@ const fromMatch = (
   let later: [apply: NonNullable<Parser[3][number]>, raw: string][] | undefined;
   let pm: boolean | undefined;
   let offset: number | undefined;
+  // NOTE: perf, resolved once for every name of the locale (the weekday, the month, the meridiem),
+  // and not at all for formats of numbers.
+  let locale: yuga.Locale | undefined;
 
   for (let index = 0; index < tokens.length; index += 1) {
     const token = tokens[index]!;
@@ -280,19 +283,19 @@ const fromMatch = (
       // NOTE: Epoch milliseconds out of range are invalid, the same as a number parsable.
       return $.parse({ parsable: +raw * (token === "X" ? 1e3 : 1) }, timeZone);
     } else if (token === "A" || token === "a") {
-      pm = isAfternoon(raw, $.localeOf(config));
+      pm = isAfternoon(raw, (locale ??= $.localeOf(config)));
 
       if (pm === undefined) return NaN;
     } else if (token === "Z" || token === "ZZ") {
       offset = (raw[0] === "-" ? -1 : 1) * (+raw.slice(1, 3) * 60 + +raw.slice(3).slice(-2));
     } else if (token === "MMM" || token === "MMMM") {
-      const month = monthIndexOf(raw, token, $.localeOf(config));
+      const month = monthIndexOf(raw, token, (locale ??= $.localeOf(config)));
 
       if (month < 0) return NaN;
       wall[1] = month;
     } else if (token[0] === "d") {
       // NOTE: The weekday doesn't set the date, strict parsing checks it against the date.
-      if (token[1] && !isWeekday(raw, $.localeOf(config))) return NaN;
+      if (token[1] && !isWeekday(raw, (locale ??= $.localeOf(config)))) return NaN;
     } else if (token === "S" || token === "SS") {
       // NOTE: "5" is 500ms and "05" is 50ms.
       wall[6] = value * (token === "S" ? 100 : 10);
@@ -326,7 +329,7 @@ const fromMatch = (
 
   // NOTE: A weekday name alone doesn't say which date.
   if (tokens[0] && tokens.every((token) => token[0] === "d")) return NaN;
-  if (later) for (const [apply, raw] of later) apply(values, raw, $.localeOf(config));
+  if (later) for (const [apply, raw] of later) apply(values, raw, (locale ??= $.localeOf(config)));
   // NOTE: 12 AM is midnight and 12 PM is noon, hours past 12 are already 24-hour (Day.js, Moment.js).
   if (pm !== undefined && values[3]! < 13) values[3] = (values[3]! % 12) + (pm ? 12 : 0);
 
