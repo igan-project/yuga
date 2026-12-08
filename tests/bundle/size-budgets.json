@@ -17,7 +17,7 @@
   "extension/plain-date-support": 230,
   "extension/plural-get-set": 180,
   "extension/pre-parse-post-format": 150,
-  "extension/relative-time": 1050,
+  "extension/relative-time": 1150,
   "extension/to-array": 100,
   "extension/to-object": 110,
   "extension/weeks": 610,

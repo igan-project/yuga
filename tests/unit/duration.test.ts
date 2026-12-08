@@ -1,4 +1,4 @@
-// cspell:ignore heures dans
+// cspell:ignore heures dans hier
 import { relativeTime } from "@/extension/relative-time/index.js";
 import { Yuga, yuga } from "@/index.js";
 import { lengths } from "@/internal.js";
@@ -431,6 +431,61 @@ describe("duration humanize (against Day.js)", () => {
     expect(yuga.duration(2, "hours").humanize(true)).toBe("in 2 hours");
     // NOTE: Day.js gives "a month" for an invalid duration.
     expect(yuga.duration("nonsense").humanize()).toBe("Invalid Date");
+  });
+});
+
+describe("duration humanize options", () => {
+  it("Should take the suffix from an options object", () => {
+    expect(yd(2, "h").humanize({ withSuffix: true })).toBe("in 2 hours");
+    expect(yd(-2, "h").humanize({ withSuffix: true })).toBe("2 hours ago");
+    expect(yd(2, "h").humanize({})).toBe("2 hours");
+  });
+
+  it("Should count a single unit with numeric always", () => {
+    expect(yd(1, "m").humanize({ numeric: "always" })).toBe("1 minute");
+    expect(yd(1, "d").humanize({ withSuffix: true, numeric: "always" })).toBe("in 1 day");
+    expect(yd(1, "m").humanize({ numeric: "auto" })).toBe("a minute");
+    expect(yd(-1, "d").locale("fr").humanize({ withSuffix: true, numeric: "auto" })).toBe("hier");
+    expect(yd(5, "h").humanize({ numeric: "never" })).toBe("hours");
+    expect(yd({ minutes: 45 }).humanize({ round: false, withSuffix: true, numeric: "never" })).toBe(
+      "in minutes"
+    );
+  });
+
+  // NOTE: The cases of Day.js's pull request 2973 (`round: false`).
+  it("Should give the largest whole unit without rounding", () => {
+    const exact = { round: false } as const;
+
+    expect(yd({ minutes: 45 }).humanize(exact)).toBe("45 minutes");
+    expect(yd({ seconds: 10 }).humanize(exact)).toBe("10 seconds");
+    expect(yd({ seconds: 1 }).humanize(exact)).toBe("a few seconds");
+    expect(yd({ minutes: 1 }).humanize(exact)).toBe("a minute");
+    expect(yd({ hours: 2 }).humanize(exact)).toBe("2 hours");
+    expect(yd({ years: 1 }).humanize(exact)).toBe("a year");
+    expect(yd({ minutes: 45 }).humanize()).toBe("an hour");
+    expect(yd({ minutes: 45 }).humanize({ round: false, withSuffix: true })).toBe("in 45 minutes");
+    expect(yd({ minutes: 45 }).humanize(true)).toBe("in an hour");
+    expect(yd({ minutes: -45 }).humanize({ round: false, withSuffix: true })).toBe(
+      "45 minutes ago"
+    );
+    expect(yd({ milliseconds: 100 }).humanize(exact)).toBe("a few seconds");
+    expect(yd({ milliseconds: 200 }).humanize({ round: false, withSuffix: true })).toBe(
+      "in a few seconds"
+    );
+  });
+
+  it("Should take the balanced largest unit without rounding", () => {
+    const exact = { round: false } as const;
+
+    expect(yd({ hours: 1, minutes: 30 }).humanize(exact)).toBe("an hour");
+    expect(yd({ minutes: 90 }).humanize(exact)).toBe("an hour");
+    expect(yd({ weeks: 2 }).humanize(exact)).toBe("14 days");
+    expect(yd({ months: 14 }).humanize(exact)).toBe("a year");
+    expect(yd({ seconds: 1 }).humanize({ round: false, numeric: "always" })).toBe("1 second");
+    expect(yd({ minutes: 45 }).locale("fr").humanize({ round: false, withSuffix: true })).toBe(
+      "dans 45 minutes"
+    );
+    expect(yd("nonsense").humanize(exact)).toBe("Invalid Date");
   });
 });
 
