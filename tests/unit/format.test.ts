@@ -122,6 +122,24 @@ describe("format", () => {
     expect(yuga("2023-01-02").format("YYYY-MM-DD")).toBe("2023-01-02");
   });
 
+  it("should format more templates than it caches", () => {
+    const instance = yuga("2024-05-15T10:20:30");
+
+    // NOTE: 1000 templates are cached, a full cache drops all of them (see `compile`).
+    expect(instance.format("[first] dddd HH:mm")).toBe("first Wednesday 10:20");
+
+    for (let pass = 0; pass < 2; pass += 1) {
+      for (let index = 0; index < 2500; index += 1) {
+        expect(instance.format(`[order ${index}] HH:mm`)).toBe(`order ${index} 10:20`);
+        // NOTE: Used while the cache fills, it's dropped and compiled again.
+        expect(instance.format("D MMMM YYYY")).toBe("15 May 2024");
+      }
+    }
+
+    expect(instance.format("[first] dddd HH:mm")).toBe("first Wednesday 10:20");
+    expect(instance.format("[constructor]")).toBe("constructor");
+  });
+
   it("should format invalid instances as Invalid Date", () => {
     for (const parsable of [null, "garbage", Number.NaN]) {
       expect(yuga(parsable).format()).toBe(dayjs(parsable).format());

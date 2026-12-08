@@ -146,7 +146,18 @@ en.ordinal = ordinal;
 locales["en"] = en;
 
 /**
- * Builds a locale out of `Intl`, `undefined` when the tag is invalid or unsupported.
+ * The tags of the locales built out of `Intl`, at most 512: every valid tag is a locale,
+ * private-use ones too (`en-x-u123`), an application that reads tags from its users would otherwise
+ * register them without end.
+ *
+ * NOTE: A registered locale is never dropped, instances only keep its name (and unknown names are
+ * `en`). The tags rather than a count, so a locale deleted from `locales` can be built again.
+ */
+const built = new Set<string>();
+
+/**
+ * Builds a locale out of `Intl`, `undefined` when the tag is invalid or unsupported, and once 512
+ * were built (see `built`).
  *
  * NOTE: Names are standalone forms (Russian's nominative "май"), plus the month names used in a
  * date where they differ (its genitive "мая", see `Formats`). There's no `Intl` API for ordinal
@@ -154,13 +165,19 @@ locales["en"] = en;
  */
 const fromIntl = (name: string): yuga.Locale | undefined => {
   try {
-    if (!Intl.DateTimeFormat.supportedLocalesOf(name).length) return undefined;
+    if (
+      (built.size > 511 && !built.has(name)) ||
+      !Intl.DateTimeFormat.supportedLocalesOf(name).length
+    )
+      return undefined;
   } catch {
     // NOTE: Malformed tags (`"en_US"`) throw a `RangeError`.
     return undefined;
   }
 
   let periods: string[] | undefined;
+
+  built.add(name);
 
   return Object.defineProperties(
     <Formats>{
@@ -185,11 +202,14 @@ const fromIntl = (name: string): yuga.Locale | undefined => {
  *   registered. Names are lowercase (`"en-GB"` is `"en-gb"`).
  * - A name with an object registers the object under that name, overriding `Intl`.
  * - A locale object registers it under its own `name`.
+ * - At most 512 tags are built out of `Intl`, another tag is unknown after that. The locales
+ *   registered with an object aren't counted or limited, and a registered name always resolves.
  *
  * @param isLocal - Only resolve (and register) the locale, keep the global one as is. This is what
  *   instances use for `.locale(preset)`.
- * @returns The name of the resolved locale. An unknown locale (an invalid or unsupported tag) keeps
- *   the global locale and returns its name, or `undefined` when `isLocal`.
+ * @returns The name of the resolved locale. An unknown locale (an invalid or unsupported tag, or
+ *   one past the 512 built out of `Intl`) keeps the global locale and returns its name, or
+ *   `undefined` when `isLocal`.
  */
 export const locale = (
   preset?: string | yuga.Locale,
