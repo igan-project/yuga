@@ -1,3 +1,4 @@
+import { isDST } from "@/extension/is-dst/index.js";
 import { yuga } from "@/index.js";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -60,5 +61,19 @@ describe("System time zone", () => {
     expect(after.tz()).toBe("Asia/Tokyo");
     // NOTE: The names and the string of an existing instance aren't cached either.
     expect(before.offsetName("long")).toBe("Japan Standard Time");
+  });
+
+  it("should follow runtime changes to TZ in isDST", () => {
+    yuga.extend(isDST);
+    env["TZ"] = "America/New_York";
+
+    expect(yuga("2024-07-01T12:00").isDST()).toBe(true);
+    expect(yuga("2024-01-15T12:00").isDST()).toBe(false);
+
+    // NOTE: The standard offsets are cached by the id of the system's time zone, not by `undefined`.
+    env["TZ"] = "Australia/Sydney";
+
+    expect(yuga("2024-07-01T12:00").isDST()).toBe(false);
+    expect(yuga("2024-01-15T12:00").isDST()).toBe(true);
   });
 });

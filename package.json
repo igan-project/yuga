@@ -99,6 +99,7 @@
     "knip": "6.53.0",
     "luxon": "3.7.2",
     "moment": "2.31.0",
+    "moment-timezone": "0.6.6",
     "oxfmt": "0.82.0",
     "oxlint": "1.97.0",
     "pkg-pr-new": "0.0.95",

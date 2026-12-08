@@ -1,0 +1,151 @@
+import { isDST } from "@/extension/is-dst/index.js";
+import { yuga } from "@/index.js";
+import { fc, test } from "@fast-check/vitest";
+import moment from "moment-timezone";
+import { beforeAll, describe, expect, it } from "vitest";
+import * as arb from "./arbitraries.js";
+
+beforeAll(() => {
+  yuga.extend(isDST);
+});
+
+/**
+ * The zones of the properties: both hemispheres, zones without DST, negative DST (Dublin,
+ * Casablanca), 30-minute DST (Lord Howe), and zones that moved their standard offset during a year
+ * (Volgograd in 2018 and 2020, Pyongyang in 2015 and 2018, Moscow in 2011 and 2014).
+ */
+const zones = [
+  ...arb.zones,
+  "Australia/Sydney",
+  "America/Santiago",
+  "Pacific/Auckland",
+  "Europe/London",
+  "Asia/Tokyo",
+  "America/Phoenix",
+  "Europe/Volgograd",
+  "Asia/Pyongyang",
+  "Europe/Moscow",
+];
+
+/**
+ * Moment.js's instance, a fixed offset (`"+05:30"`) is moment-timezone's `utcOffset`.
+ */
+const momentOf = (epoch: number, zone: string): moment.Moment =>
+  /^[+-]/.test(zone) ? moment.utc(epoch).utcOffset(zone) : moment.tz(epoch, zone);
+
+/**
+ * The offset of a zone at noon UTC on the 15th of a month (the reference yugajs uses), in
+ * Moment.js.
+ */
+const middleOf = (year: number, month: number, zone: string): number =>
+  momentOf(Date.UTC(year, month, 15, 12), zone).utcOffset();
+
+describe("isDST", () => {
+  it("should be true in summer, in both hemispheres", () => {
+    expect(yuga.tz("2024-07-01T12:00", "America/New_York").isDST()).toBe(true);
+    expect(yuga.tz("2024-01-01T12:00", "America/New_York").isDST()).toBe(false);
+    expect(yuga.tz("2024-01-15T12:00", "Australia/Sydney").isDST()).toBe(true);
+    expect(yuga.tz("2024-07-15T12:00", "Australia/Sydney").isDST()).toBe(false);
+    expect(yuga.tz("2024-07-15T12:00", "Asia/Tokyo").isDST()).toBe(false);
+    expect(yuga.tz("2024-07-15T12:00", "Australia/Lord_Howe").isDST()).toBe(false);
+    expect(yuga.tz("2024-01-15T12:00", "Australia/Lord_Howe").isDST()).toBe(true);
+  });
+
+  it("should follow the transitions of the system's time zone", () => {
+    // NOTE: New York in tests, 2024-03-10 at 02:00 and 2024-11-03 at 02:00.
+    expect(yuga("2024-03-10T01:59:59.999").isDST()).toBe(false);
+    expect(yuga("2024-03-10T03:00").isDST()).toBe(true);
+    expect(yuga("2024-11-03T01:30").isDST()).toBe(true);
+    expect(yuga("2024-11-03T01:30").add(1, "hour").isDST()).toBe(false);
+    expect(yuga("2024-07-01").isDST()).toBe(moment("2024-07-01").isDST());
+  });
+
+  it("should never be true in UTC and at fixed offsets", () => {
+    for (const zone of ["UTC", "+05:00", "-08:00", "+13:45"]) {
+      expect(yuga.tz("2024-07-01T12:00", zone).isDST()).toBe(false);
+      expect(yuga.tz("2024-01-01T12:00", zone).isDST()).toBe(false);
+    }
+
+    expect(yuga.utc("2024-07-01").isDST()).toBe(false);
+    expect(yuga.tz("2024-07-01T12:00", "America/New_York").utcOffset(-240).isDST()).toBe(false);
+  });
+
+  it("should be false when invalid", () => {
+    expect(yuga(null).isDST()).toBe(false);
+    expect(yuga("nope").tz("America/New_York").isDST()).toBe(false);
+    expect(yuga.tz(Number.NaN, "Australia/Sydney").isDST()).toBe(false);
+  });
+
+  it("should follow Moment.js for negative DST and changes of the standard offset", () => {
+    // NOTE: Dublin's winter time is the "daylight" one in the tz database, Moment.js (and yugajs) go by
+    // the offsets: summer is DST.
+    expect(yuga.tz("2024-07-15T12:00", "Europe/Dublin").isDST()).toBe(true);
+    expect(yuga.tz("2024-01-15T12:00", "Europe/Dublin").isDST()).toBe(false);
+    expect(moment.tz("2024-07-15T12:00", "Europe/Dublin").isDST()).toBe(true);
+
+    // NOTE: Volgograd moved from +03 to +04 on 2018-10-28 (and back on 2020-12-27), without DST: the
+    // rest of 2018 is ahead of January and June, so it is DST for both.
+    const volgograd = [
+      "2018-11-15T12:00",
+      "2018-07-15T12:00",
+      "2020-12-28T12:00",
+      "2019-07-15T12:00",
+    ];
+
+    expect(volgograd.map((date) => yuga.tz(date, "Europe/Volgograd").isDST())).toEqual([
+      true,
+      false,
+      false,
+      false,
+    ]);
+    expect(volgograd.map((date) => moment.tz(date, "Europe/Volgograd").isDST())).toEqual([
+      true,
+      false,
+      false,
+      false,
+    ]);
+  });
+
+  it("should take the offsets of January and June in the middle of the month", () => {
+    // NOTE: New York started DST on 1974-01-06. Moment.js takes the offset of January on the
+    // instance's own day (EST before the 6th, EDT after it), yugajs on the 15th (EDT, so no offset
+    // of 1974 is ahead of it).
+    expect(yuga.tz("1974-07-15T12:00", "America/New_York").isDST()).toBe(false);
+    expect(moment.tz("1974-07-15T12:00", "America/New_York").isDST()).toBe(false);
+    expect(yuga.tz("1974-07-03T12:00", "America/New_York").isDST()).toBe(false);
+    expect(moment.tz("1974-07-03T12:00", "America/New_York").isDST()).toBe(true);
+  });
+
+  it("should keep the standard offsets of at most 1000 time zones and years", () => {
+    for (let year = 1000; year < 2100; year++) {
+      expect(yuga.tz(Date.UTC(year, 6, 1), "UTC").isDST()).toBe(false);
+    }
+
+    expect(yuga.tz("2024-07-01T12:00", "America/New_York").isDST()).toBe(true);
+    expect(yuga.tz("2024-07-01T12:00", "America/New_York").isDST()).toBe(true);
+  });
+
+  test.prop([arb.epoch({ edges: false }), fc.constantFrom(...zones)], { numRuns: 1000 })(
+    "should match Moment.js with moment-timezone",
+    (epoch, zone) => {
+      const instance = yuga.tz(epoch, zone);
+      const expected = momentOf(epoch, zone);
+
+      // NOTE: Only where Moment.js's offsets are the ones of the runtime's ICU (moment-timezone has
+      // its own copy of the tz database, a release apart), and where the offsets of January and June
+      // are the same on the instance's day as on the 15th (see the test above).
+      fc.pre(
+        instance.utcOffset() === expected.utcOffset() &&
+          [0, 5].every(
+            (month) =>
+              expected.clone().month(month).utcOffset() ===
+                middleOf(expected.year(), month, zone) &&
+              yuga.tz(Date.UTC(instance.year(), month, 15, 12), zone).utcOffset() ===
+                middleOf(expected.year(), month, zone)
+          )
+      );
+
+      expect(instance.isDST()).toBe(expected.isDST());
+    }
+  );
+});
