@@ -161,6 +161,27 @@ declare module "yugajs" {
        * and seconds go to the smaller parts.
        */
       toTemporal(): Temporal.Duration;
+      /**
+       * The whole duration in words, every part, in the duration's locale with
+       * `Intl.DurationFormat` (`"1 hr, 30 min"`, `"2 heures et 30 minutes"`, `"1:30:00"`).
+       * `humanize` is one rounded unit instead.
+       *
+       * The parts are `toTemporal`'s: a number's are balanced, an object's are as given (its weeks
+       * stay weeks), a negative duration has one sign. An invalid duration is the locale's
+       * `invalidDate`.
+       *
+       * NOTE: Throws what `toTemporal` throws (a fraction of years, months, weeks or days, or parts
+       * of different signs), and a `TypeError` where `Intl.DurationFormat` is missing (Node 23+,
+       * Chrome 129+, Safari 16.4+, Firefox 136+). A zero duration is `""` in every style but
+       * `digital`, the same as `Intl` (`{ secondsDisplay: "always" }` is `"0 sec"`).
+       *
+       * @example
+       *   yuga.duration({ hours: 1, minutes: 30 }).toLocaleString({ style: "long" }); // "1 hour, 30 minutes"
+       *   yuga.duration(5400000).toLocaleString({ style: "digital" }); // "1:30:00"
+       *
+       * @param options - `Intl.DurationFormat`'s, `style` is `"short"` by default.
+       */
+      toLocaleString(options?: Intl.DurationFormatOptions): string;
     }
   }
 }
@@ -221,6 +242,36 @@ let factory: yugaType.Factory;
 
 // NOTE: The length of any spelling of a unit, normalized the same as the methods' (`"Days"`).
 const lengthOf = (unit: string): number => lengths[<string>factory.$.unit(unit)]!;
+
+// NOTE: perf, building `Intl` formatters is slow, they're built on first use and cached by locale
+// and options. When the cache is full every formatter is dropped (the same as the core's templates).
+const formatters = new Map<string, Intl.DurationFormat>();
+
+/**
+ * The cached `Intl.DurationFormat` of a locale and options. A name `Intl` rejects (a custom locale)
+ * is English, the same as `relativeTime`.
+ */
+const formatterOf = (name: string, options?: Intl.DurationFormatOptions): Intl.DurationFormat => {
+  const key = options ? `${name} ${JSON.stringify(options)}` : name;
+  let formatter = formatters.get(key);
+
+  if (!formatter) {
+    // NOTE: Not a fallback, the error says what's missing (rather than "not a constructor").
+    if (!Intl.DurationFormat) throw new TypeError("Intl.DurationFormat is not supported");
+    if (formatters.size > 255) formatters.clear();
+
+    try {
+      formatter = new Intl.DurationFormat(name, options);
+    } catch {
+      // NOTE: Invalid options throw again here.
+      formatter = new Intl.DurationFormat("en", options);
+    }
+
+    formatters.set(key, formatter);
+  }
+
+  return formatter;
+};
 
 // oxlint-disable-next-line typescript/no-unsafe-declaration-merging
 interface Duration extends yugaType.Duration {}
@@ -391,6 +442,15 @@ class Duration {
       microseconds: result[4]!,
       nanoseconds: result[5]!,
     });
+  }
+
+  toLocaleString(options?: Intl.DurationFormatOptions): string {
+    // NOTE: `NaN` milliseconds, the same as `humanize`.
+    if (this.$ms !== this.$ms) {
+      return (factory.locales[this.$locale] ?? factory.en).invalidDate ?? "Invalid Date";
+    }
+
+    return formatterOf(this.$locale, options).format(this.toTemporal());
   }
 }
 
