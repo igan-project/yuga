@@ -3,6 +3,8 @@ on:
   push:
     branches:
       - main
+  # NOTE: By hand too, for when GitHub drops a push's run (a release then waits for the next push).
+  workflow_dispatch:
 
 # NOTE: One release at a time, a newer push waits instead of racing the publish.
 concurrency: ${{ github.workflow }}-${{ github.ref }}
