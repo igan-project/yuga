@@ -1,5 +1,30 @@
 # yugajs
 
+## 0.3.0
+
+### Minor Changes
+
+- e2837fc: `yuga.$.hook(name, wrap)` adds a hook on top of the one already set, so several extensions can share `parseString`, `zoneOf`, `preparse`, `postformat` and `parseFormat`: `wrap` gets the previous hook and returns the new one. `parseString` and `zoneOf` fall back to the previous hook when they have no answer, the others transform its output. `iso`, `pre-parse-post-format` and `localized-format` set theirs with it, so an extension of yours that reads other strings no longer turns `yuga("2024-W20-3")` invalid (or the other way around). Assigning a hook directly still replaces it.
+- 8f0e6d7: `$months` and `$monthsShort` are part of `yuga.Locale`: the month names used inside a date (`D MMMM`, Russian's genitive "мая" next to the standalone "май"), which `Intl` locales already had and a custom locale can now supply with types.
+- 9b0cc36: `yuga.$.cascade` is removed. It was never a hook an extension could use: it had to write an instance's internal field cache, which the public types don't expose, nothing overrode it, and its documentation was wrong. Instances compute their unit fields themselves on the first read, as before.
+- b8b110a: Removed `yuga.$.short`, the unit lookup table no extension used: it was typed as 30 fixed keys but gained mixed-case spellings at runtime. Use `yuga.$.unit(name)` instead (`yuga.$.short.hours` is `yuga.$.unit("hours")`).
+- 84d6340: Extensions and plugins are given both targets: an extension is called with `(config, yugaClass, factory)` and a plugin with `(config, factory, yugaClass)`, and `yuga.YugaClass` is typed with its `prototype` and the static `create(epoch, zone, localeName?, temporal?)`. An extension can create instances and reach core's hooks from its arguments, without importing `Yuga` or `yuga` from `yugajs` (`is-today` does).
+
+### Patch Changes
+
+- e1be61b: The caches of compiled templates are bounded: `format` keeps 1000 templates, `custom-parse-format` 1000 formats and `localized-format` 256 expanded formats per locale, a full cache is dropped and refilled. Formatting 300,000 distinct templates (`"[order 123] HH:mm"`) grew the heap by 62 MB. Parsing with a format named as a property of `Object.prototype` (`"toLocaleString"`) no longer throws with `localized-format`.
+- d09ee15: The `duration` plugin's types no longer take the quarter and the date as units: `yuga.duration({ quarters: 1 })`, `yuga.duration(1, "quarter")` and `{ D: 1 }` are `NaN` at runtime (the same as Day.js) and are now type errors. The new `yuga.DurationUnit` is every spelling of the units a duration has, and `yuga.DurationObject` takes its capitalized spellings too (`{ Hours: 1 }`).
+- 07784ac: `yuga(number)`, `yuga(Date)`, `yuga()`, `yuga.unix` and comparisons with them keep their fast path once `yugajs/extension/iso` is installed. `yuga.$.zoneOf` is only asked for string parsables (the only ones `iso` reads), so setting it no longer sends every other parsable the slow way.
+- f15ccdd: `isBetween` reads string bounds in the default time zone (`yuga.tz.setDefault`), the same as `isBefore` and `isAfter`: it read them in the system's, so an instance could be after one bound and before the other without being between them. Core exposes how it reads the argument of a comparison as `yuga.$.epoch(parsable)`, the epoch milliseconds of a parsable without creating an instance, which `isBetween` and `calendar` now use.
+- eed1b87: At most 512 tags are built into locales out of `Intl`: every valid BCP 47 tag is a locale, private-use ones too (`en-x-u123`), so an application that passed tags from its users to `locale()` registered every one of them. Another tag is unknown after that, the same as an invalid one. Locales registered with an object aren't limited, and a registered name always resolves.
+- cd274b8: Faster parsing of formats with several names of a locale (`dddd D MMMM YYYY hh:mm A`): `custom-parse-format` resolves the locale once per string instead of once per name, about 5% faster with three names.
+- dc7a57a: Parse tokens are read longest first, whatever order they were added to `yuga.$.parseTokens` in: with `EE` added after `E`, `"YYYY EE"` read `"2024 15"` as January 1st. A custom `YYY` no longer shadows `YYYY`.
+- e4fa0a8: `require("yugajs")` works, with every subpath (`yugajs/extension/*`, `yugajs/plugin/*`): the `exports` resolved scripts under the `import` condition only, so `require` threw `ERR_PACKAGE_PATH_NOT_EXPORTED`. They now resolve by `default` (after `types`), the build is still ES modules only, loaded by Node.js's `require(esm)` (Node.js 22.12 and later, 20.19 and later). `yugajs/package.json` is exported too.
+- a2a50e9: `object-support` no longer wraps `Yuga.prototype.set`: `set({ hour: 1 })` goes through a new `set` handler of `yuga.$.handlers` (by the object's constructor, like `add`), so `set` of a unit and every unit setter skip the wrapper's extra call. An object given to `set` without a handler is read as before.
+- 19fa057: `yuga.plug` takes an optional config the same as `yuga.extend` (a `Plugin<Config | undefined>` can be plugged with or without one), both share the new `yuga.ConfigArgs` type. The built-in extensions without a config are typed `Extension<undefined>` (they were `Extension<void>`, and `localizedFormat` a plain function), so `yuga.extend(iso, undefined)` is now a type error.
+- 8d14e10: A format token's name can be any text: `yuga.$.formatToken("+", …)` threw an invalid regex `SyntaxError`, and so did every `formatToken` call after it. Names are matched as written (in `yuga.$.parseTokens` and `yuga.$.tokensMap` too), and an empty name throws a `RangeError`.
+- 8cf56e6: Faster unit fields when an application reads several time zones in turn: each time zone keeps the offset window of its last lookup, so going back to a time zone no longer searches its cache again (`date.tz(zone).hour()` alternating two time zones is about 17% faster).
+
 ## 0.2.3
 
 ### Patch Changes
