@@ -37,6 +37,12 @@ describe("Time zones & Temporal", () => {
     return toggle ? timestamp : winter;
   };
 
+  const nextZone = () => {
+    toggle ^= 1;
+
+    return toggle ? zone : "Asia/Tokyo";
+  };
+
   test(
     "tz (create a wall clock in a time zone)",
     compare({
@@ -123,6 +129,22 @@ describe("Time zones & Temporal", () => {
       dayjs: () => dayjs(next()).tz(zone).hour(),
       luxon: () => DateTime.fromMillis(next(), { zone }).hour,
       "date-fns": () => getHours(new TZDate(next(), zone)),
+    })
+  );
+
+  // NOTE: The same epoch in two time zones in turn, the other zone was the last one looked up.
+  test(
+    "fields in alternating time zones",
+    compare({
+      yugajs: () => yugaDate.tz(nextZone()).hour(),
+    })
+  );
+
+  // NOTE: The control of the case above, every lookup is in the window of the last one.
+  test(
+    "fields in one time zone",
+    compare({
+      yugajs: () => yugaDate.tz(zone).hour(),
     })
   );
 
