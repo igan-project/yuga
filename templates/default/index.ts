@@ -1,6 +1,7 @@
 import { yuga } from "yugajs";
 import { relativeTime } from "yugajs/extension/relative-time";
 import { isToday } from "yugajs/extension/is-today";
+import { interval } from "yugajs/plugin/interval";
 
 // NOTE: Node.js 26 has `Temporal` built in (see `.nvmrc`). Elsewhere, such as StackBlitz's in-browser
 // Node.js, load the polyfill before creating any date.
@@ -9,6 +10,7 @@ if (!native) await import("temporal-polyfill/global");
 
 yuga.extend(relativeTime);
 yuga.extend(isToday);
+yuga.plug(interval);
 
 const show = (label: string, value: unknown) => console.log(label.padEnd(48), value);
 
@@ -62,3 +64,15 @@ show(
   yuga().subtract(2, "day").locale("de").fromNow()
 );
 show("yuga().isToday()", yuga().isToday());
+
+// Plugins: `yuga.plug(…)` adds to the factory. An interval contains its start but not its end.
+const stay = yuga.interval("2024-05-15T10:00/P2DT2H");
+
+show('yuga.interval("2024-05-15T10:00/P2DT2H")', stay.toISOString());
+show("stay.formatRange()", stay.formatRange());
+show('stay.locale("fr").formatRange()', stay.locale("fr").formatRange());
+show('stay.count("day")', stay.count("day"));
+show(
+  'stay.splitBy(1, "day")',
+  stay.splitBy(1, "day").map((part) => part.format("ddd HH:mm", " – "))
+);

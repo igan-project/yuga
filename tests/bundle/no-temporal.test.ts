@@ -69,7 +69,7 @@ describe("Without Temporal", () => {
   it("should import core, every extension and every plugin", () => {
     const { imported, failed } = result();
 
-    expect(entries).toHaveLength(3 + 21 + 3);
+    expect(entries).toHaveLength(3 + 21 + 4);
     expect(failed).toEqual({});
     expect(imported).toEqual(entries);
   });
