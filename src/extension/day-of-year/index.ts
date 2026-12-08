@@ -25,7 +25,8 @@ export const dayOfYear: core.Extension<undefined> = (_, Yuga) => {
   Yuga.prototype.dayOfYear = function (this: Instance, value?: number): number | Instance {
     const { y, M, D } = this;
     // NOTE: perf, from the cached date fields, no instances or `Date`s: the days before the month
-    // plus a leap day after February. `NaN` fields (invalid) give `NaN`.
+    // plus a leap day after February. `NaN` fields (invalid) give `NaN`. The leap-year test is the
+    // same as `yugajs/extension/is-leap-year`'s (see the helper policy in `src/extension/index.ts`).
     const day =
       (monthStart[M] as number) +
       D +

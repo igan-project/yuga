@@ -131,7 +131,8 @@ export const weeks: core.Extension<undefined> = (_, Yuga) => {
   };
 
   prototype.isoWeeksInYear = function (this: Instance): 52 | 53 {
-    // NOTE: A year has 53 ISO weeks when it ends on a Thursday, or on a Friday in a leap year.
+    // NOTE: A year has 53 ISO weeks when it ends on a Thursday, or on a Friday in a leap year (the
+    // same test as `yugajs/extension/is-leap-year`'s, see the helper policy in `src/extension/index.ts`).
     const { y } = this;
     const last = this.endOf("year").d;
 

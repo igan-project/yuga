@@ -1376,9 +1376,8 @@ declare namespace yuga {
     /**
      * Returns yuga representation of an `Invalid Date` equivalent to `yuga(new Date(NaN))`.
      *
-     * NOTE: Backport from moment, moment sees it as parsing an invalid moment object.
-     *
-     * TODO: Should this even be allowed? should it be `Invalid`?
+     * NOTE: `null` is invalid, the same as Day.js and Moment.js (`dayjs(null).isValid()` is
+     * `false`), unlike `undefined`, which is now.
      */
     null: null;
     /**
