@@ -1,6 +1,6 @@
-// cspell:ignore heures heure Stunden dans mois
-import { relativeTime, relativeWords } from "@/extension/relative-time/index.js";
-import { yuga } from "@/index.js";
+// cspell:ignore heures heure Stunden dans mois demain hier dernier gestern
+import { relativeTime, relativeWords, unitWords } from "@/extension/relative-time/index.js";
+import { Yuga, yuga } from "@/index.js";
 import dayjs from "dayjs";
 import dayjsRelativeTime from "dayjs/plugin/relativeTime.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -183,5 +183,139 @@ describe("relativeTime other locales", () => {
     });
 
     expect(at("x_y").from(yuga(base).add(2, "hour"))).toBe("2 hours ago");
+  });
+});
+
+const later = (n: number, unit: Unit) => yuga(base).add(n, unit);
+
+describe("relativeTime numeric", () => {
+  it("Should keep each locale's own wording without numeric", () => {
+    expect(at("en").from(later(60, "second"))).toBe("a minute ago");
+    expect(at("en").from(later(60, "second"), {})).toBe("a minute ago");
+    expect(at("fr").to(later(1, "day"), {})).toBe("dans 1 jour");
+  });
+
+  it("Should count a single unit with always", () => {
+    const always = { numeric: "always" } as const;
+
+    expect(at("en").from(later(60, "second"), always)).toBe("1 minute ago");
+    expect(at("en").from(later(10, "second"), always)).toBe("10 seconds ago");
+    expect(at("en").to(later(1, "day"), always)).toBe("in 1 day");
+    expect(at("en").to(later(3, "day"), always)).toBe("in 3 days");
+    expect(at("en").from(later(1, "hour"), { ...always, withoutSuffix: true })).toBe("1 hour");
+    expect(at("en").from(later(1, "year"), always)).toBe("1 year ago");
+    expect(at("fr").to(later(1, "day"), always)).toBe("dans 1 jour");
+  });
+
+  it("Should use Intl's words with auto", () => {
+    const auto = { numeric: "auto" } as const;
+
+    for (const locale of ["fr", "de", "he", "ja", "en-gb"]) {
+      const format = new Intl.RelativeTimeFormat(locale, auto);
+
+      expect(at(locale).to(later(1, "day"), auto)).toBe(format.format(1, "day"));
+      expect(at(locale).from(later(1, "month"), auto)).toBe(format.format(-1, "month"));
+      expect(at(locale).from(later(1, "year"), auto)).toBe(format.format(-1, "year"));
+      expect(at(locale).from(later(60, "second"), auto)).toBe(format.format(-1, "minute"));
+    }
+
+    expect(at("fr").to(later(1, "day"), auto)).toBe("demain");
+    expect(at("de").from(later(1, "day"), auto)).toBe("gestern");
+    expect(at("en").from(later(60, "second"), auto)).toBe("a minute ago");
+    // NOTE: Intl has no words without the suffix, it stays a count.
+    expect(at("fr").to(later(1, "day"), { ...auto, withoutSuffix: true })).toBe("1\u00A0jour");
+  });
+
+  it("Should use the plural key of a custom locale with always, the singular one without it", () => {
+    yuga.locale({
+      name: "test-numeric",
+      months: yuga.en.months,
+      weekdays: yuga.en.weekdays,
+      ordinal: String,
+      relativeTime: { future: "in %s", past: "%s back", s: "moments", m: "one min", mm: "%d mins" },
+    });
+
+    expect(at("test-numeric").from(later(60, "second"))).toBe("one min back");
+    expect(at("test-numeric").from(later(60, "second"), { numeric: "always" })).toBe("1 mins back");
+    expect(at("test-numeric").from(later(10, "second"), { numeric: "always" })).toBe(
+      "moments back"
+    );
+  });
+
+  it("Should use the numeric relativeTime was installed with", () => {
+    relativeTime({ numeric: "always" }, Yuga, yuga);
+
+    try {
+      expect(at("en").from(later(60, "second"))).toBe("1 minute ago");
+      expect(at("en").from(later(60, "second"), { numeric: "auto" })).toBe("a minute ago");
+      expect(relativeWords(() => -60, "en")).toBe("1 minute ago");
+      expect(unitWords("m", 1, false, "en")).toBe("1 minute ago");
+    } finally {
+      relativeTime(undefined, Yuga, yuga);
+    }
+
+    relativeTime({ numeric: "auto" }, Yuga, yuga);
+
+    try {
+      expect(at("fr").from(later(1, "day"))).toBe("hier");
+    } finally {
+      relativeTime(undefined, Yuga, yuga);
+    }
+  });
+
+  it("Should keep the installed thresholds when a call sets numeric", () => {
+    relativeTime({ thresholds: [{ l: "ss", d: "second" }] }, Yuga, yuga);
+
+    try {
+      expect(at("en").from(later(120, "second"), { numeric: "always" })).toBe("120 seconds ago");
+    } finally {
+      relativeTime(undefined, Yuga, yuga);
+    }
+  });
+
+  it("Should drop the counts with never", () => {
+    const never = { numeric: "never" } as const;
+
+    expect(at("en").from(later(60, "second"), never)).toBe("a minute ago");
+    expect(at("en").from(later(10, "minute"), never)).toBe("minutes ago");
+    expect(at("en").to(later(3, "day"), never)).toBe("in days");
+    expect(at("en").from(later(5, "hour"), { ...never, withoutSuffix: true })).toBe("hours");
+    expect(at("en").from(later(2, "year"), never)).toBe("years ago");
+    expect(at("en").from(later(10, "second"), never)).toBe("a few seconds ago");
+    // NOTE: Intl can't name a unit without its count, its locales are "auto".
+    expect(at("fr").to(later(1, "day"), never)).toBe("demain");
+    expect(at("fr").to(later(3, "day"), never)).toBe("dans 3 jours");
+  });
+
+  it("Should drop the %d of a custom locale with never, and tell its functions", () => {
+    yuga.locale({
+      name: "test-never",
+      months: yuga.en.months,
+      weekdays: yuga.en.weekdays,
+      ordinal: String,
+      relativeTime: {
+        future: "in %s",
+        past: "%s back",
+        s: "moments",
+        m: "one min",
+        mm: "%d mins",
+        h: "one hr",
+        hh: (count, _, __, ___, numeric) => (numeric === "never" ? "hrs" : `${count} hrs`),
+      },
+    });
+
+    expect(at("test-never").from(later(10, "minute"), { numeric: "never" })).toBe("mins back");
+    expect(at("test-never").from(later(5, "hour"), { numeric: "never" })).toBe("hrs back");
+    expect(at("test-never").from(later(5, "hour"))).toBe("5 hrs back");
+    expect(at("test-never").from(later(60, "second"), { numeric: "never" })).toBe("one min back");
+  });
+
+  it("Should give the words of an exact count with unitWords", () => {
+    expect(unitWords("mm", 45, false, "en")).toBe("45 minutes ago");
+    expect(unitWords("m", 1, true, "en", true)).toBe("a minute");
+    expect(unitWords("m", 1, true, "en", false, "always")).toBe("in 1 minute");
+    expect(unitWords("ss", 10, true, "fr")).toBe("dans 10 secondes");
+    expect(unitWords("d", 1, false, "fr", false, "auto")).toBe("hier");
+    expect(unitWords("mm", 2, false, "nope")).toBe("2 minutes ago");
   });
 });

@@ -76,6 +76,8 @@ export const strings: string[] = [
   other.toJSON(),
   other.humanize(),
   other.humanize(true),
+  other.humanize({ withSuffix: true, numeric: "always", round: false }),
+  other.humanize({}),
   other.locale(),
 ];
 export const asTemporal: Temporal.Duration = other.toTemporal();

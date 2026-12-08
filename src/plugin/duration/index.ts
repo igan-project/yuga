@@ -1,5 +1,6 @@
 import type { yuga as yugaType } from "yugajs";
-import { relativeWords } from "yugajs/extension/relative-time";
+import type { RelativeTimeNumeric } from "yugajs/extension/relative-time";
+import { relativeWords, unitWords } from "yugajs/extension/relative-time";
 
 declare module "yugajs" {
   export namespace yuga {
@@ -24,6 +25,27 @@ declare module "yugajs" {
       export type Long = yugaType.Unit.Map[Short];
 
       export type Plural = `${Long}s`;
+    }
+
+    /**
+     * The options of a duration's `humanize`.
+     */
+    export interface HumanizeOptions {
+      /**
+       * Add the "in" / "ago" (`"in 2 hours"`, `"2 hours ago"` when negative).
+       */
+      withSuffix?: boolean;
+      /**
+       * Words or counts (`"a minute"`, `"1 minute"` or `"minutes"`), the one `relativeTime` was
+       * installed with when omitted (see `RelativeTimeNumeric`).
+       */
+      numeric?: RelativeTimeNumeric;
+      /**
+       * `false` skips the thresholds of `relativeTime`: the largest whole unit of the duration,
+       * `"45 minutes"` rather than `"an hour"` (`{ hours: 1, minutes: 30 }` is `"an hour"`). Under
+       * a second is `"a few seconds"` (`Intl` locales count it, `"0 seconds"`). `true` by default.
+       */
+      round?: boolean;
     }
 
     /**
@@ -142,9 +164,10 @@ declare module "yugajs" {
        *
        * NOTE: Months and years use the fixed lengths, Day.js measures them from today.
        *
-       * @param withSuffix - Add the "in" / "ago" (`"in 2 hours"`, `"2 hours ago"` when negative).
+       * @param withSuffix - Add the "in" / "ago" (`"in 2 hours"`, `"2 hours ago"` when negative),
+       *   or the options (`{ withSuffix, numeric, round }`).
        */
-      humanize(withSuffix?: boolean): string;
+      humanize(withSuffix?: boolean | HumanizeOptions): string;
       /**
        * The locale name of the duration (`humanize` uses it), the global locale when it was
        * created.
@@ -388,12 +411,43 @@ class Duration {
     return this.toISOString();
   }
 
-  humanize(withSuffix?: boolean): string {
+  humanize(withSuffix?: boolean | yugaType.HumanizeOptions): string {
     const ms = this.$ms;
+    const options = typeof withSuffix === "object" && withSuffix ? withSuffix : undefined;
+    const suffix = options ? options.withSuffix : withSuffix;
+    const numeric = options?.numeric;
+
+    // NOTE: An invalid duration is the locale's invalid text, the same as with the thresholds.
+    if (options?.round === false && ms === ms) {
+      const size = Math.abs(ms);
+
+      // NOTE: The largest whole unit, the same as the balanced parts (weeks are days).
+      for (const [key, , , length] of units) {
+        if (key === "w" || key === "ms" || size < length) continue;
+
+        const count = Math.trunc(size / length);
+
+        return unitWords(
+          count === 1 ? key : key + key,
+          count,
+          ms > 0,
+          this.$locale,
+          !suffix,
+          numeric
+        );
+      }
+
+      return unitWords("s", 0, ms > 0, this.$locale, !suffix, numeric);
+    }
 
     // NOTE: perf, the duration is the difference, fixed lengths need no instances. The thresholds
     // are `relativeTime`'s.
-    return relativeWords((unit) => ms / <number>longLengths[unit], this.$locale, !withSuffix);
+    return relativeWords(
+      (unit) => ms / <number>longLengths[unit],
+      this.$locale,
+      !suffix,
+      numeric ? { numeric } : undefined
+    );
   }
 
   locale(): string;
