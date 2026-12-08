@@ -133,9 +133,16 @@ const inDate: Record<string, Token> = {
  * Day.js's `REGEX_FORMAT` and the extra tokens: brackets, then every token, longer tokens before
  * shorter ones that share their prefix. The capturing group makes `split` keep the tokens at the
  * odd indexes.
+ *
+ * NOTE: Names are escaped, a token can be any text (`+`, `(`, `.`).
  */
 const tokenRegex = (names: string[]): RegExp =>
-  new RegExp(`(\\[[^\\]]{1,256}]|${names.toSorted((a, b) => b.length - a.length).join("|")})`);
+  new RegExp(
+    `(\\[[^\\]]{1,256}]|${names
+      .toSorted((a, b) => b.length - a.length)
+      .map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+      .join("|")})`
+  );
 
 let REGEX_FORMAT = tokenRegex(Object.keys(tokens));
 
@@ -147,11 +154,16 @@ let templates: Record<string, (string | Token)[]> = Object.create(null);
 
 /**
  * Adds (or replaces) a format token, see `yuga.$.formatToken`. Templates compiled before it are
- * dropped, they may have read the token as literal text.
+ * dropped, they may have read the token as literal text. Throws a `RangeError` for an empty name,
+ * it would match everywhere.
  */
 export const formatToken = (token: string, formatter: Token): void => {
+  if (!token) throw new RangeError("Invalid token");
+
+  // NOTE: The regex is built before the token is stored, a name that can't be compiled leaves the
+  // tokens as they were (a replaced token is in the alternation twice, the same match).
+  REGEX_FORMAT = tokenRegex([...Object.keys(tokens), token]);
   tokens[token] = formatter;
-  REGEX_FORMAT = tokenRegex(Object.keys(tokens));
   templates = Object.create(null);
 };
 

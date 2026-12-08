@@ -51,6 +51,11 @@ const { create } = Yuga;
 const PARSE_ONLY = /^(?:S|SS|Y|X|x)$/;
 
 /**
+ * The characters with a meaning in a regex, escaped in literal text and in the names of tokens.
+ */
+const REGEX_SPECIAL = /[.*+?^${}()|[\]\\]/g;
+
+/**
  * Compiled formats, the prototype is `null` so formats such as "constructor" are safe to use.
  *
  * NOTE: Formats are compiled once, changes to `tokensMap` and `parseTokens` don't apply to formats
@@ -117,7 +122,9 @@ const compile = (format: string): Parser => {
   // NOTE: Each bracket, token or other character in turn, tokens come before single characters.
   const source = format.replace(
     new RegExp(
-      `\\[([^\\]]{0,256})]|${[...Object.keys(custom), ...Object.keys(map)].join("|")}|[^]`,
+      `\\[([^\\]]{0,256})]|${[...Object.keys(custom), ...Object.keys(map)]
+        .map((name) => name.replace(REGEX_SPECIAL, "\\$&"))
+        .join("|")}|[^]`,
       "g"
     ),
     (part, literal?: string) => {
@@ -128,7 +135,7 @@ const compile = (format: string): Parser => {
       // NOTE: The format for the strict check, the tokens `format` can't write are placeholders.
       strict += PARSE_ONLY.test(part) ? "[\0]" : part;
 
-      if (pattern === undefined) return (literal ?? part).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      if (pattern === undefined) return (literal ?? part).replace(REGEX_SPECIAL, "\\$&");
 
       tokens.push(part);
       applies.push(own?.[1]);

@@ -107,6 +107,27 @@ describe("core with custom-parse-format", () => {
     delete yuga.$.parseTokens!["MM"];
   });
 
+  it("should match the names of tokens with regex characters as written", () => {
+    const quarter: NonNullable<typeof yuga.$.parseTokens>[string] = [
+      "(\\d)",
+      (wall, raw) => {
+        wall[1] = (+raw - 1) * 3;
+      },
+    ];
+
+    for (const name of ["+", "(", "*q", "q.", "q|"]) {
+      yuga.$.parseTokens![name] = quarter;
+
+      expect(yuga("2024 3", `YYYY ${name}`).valueOf()).toBe(new Date(2024, 6, 1).getTime());
+    }
+
+    // NOTE: `q.` is a `q` and a dot, other text stays literal.
+    expect(yuga("2024 q-", "YYYY q-").valueOf()).toBe(new Date(2024, 0, 1).getTime());
+    expect(yuga("2024 3-", "YYYY q-").isValid()).toBe(false);
+
+    for (const name of ["+", "(", "*q", "q.", "q|"]) delete yuga.$.parseTokens![name];
+  });
+
   it("should read the week tokens of weeks, installed after it", () => {
     yuga.extend(weeks);
 

@@ -129,6 +129,12 @@ declare module "yugajs" {
        * Templates already used are compiled again, they may have read the token as literal text.
        * Parsing doesn't read the token (see `parseTokens`).
        *
+       * A name is any text, matched as written (`"+"` and `"."` are those characters, not a regex),
+       * and a longer token wins over a shorter one that shares its prefix, whichever was added
+       * first. Text in brackets is matched before tokens, a token is never read inside it (`[k]`
+       * stays the literal `k`), only a token named as the whole bracket (`"[k]"`) replaces it. An
+       * empty name throws a `RangeError`.
+       *
        * A token that stands for a template in each locale (`LT` is `h:mm A` in `en`) formats it
        * with the `format` it's given (`instance.format` would apply `postformat` to the inner
        * result):

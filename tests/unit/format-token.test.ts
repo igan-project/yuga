@@ -61,6 +61,45 @@ describe("yuga.$.formatToken", () => {
     expect(yuga(null).format("k LL")).toBe("Invalid Date");
   });
 
+  it("should match names with regex characters as written", () => {
+    for (const name of ["+", "(", "*", ".", "|", "\\", "$", "a?"]) {
+      yuga.$.formatToken(name, () => `<${name}>`);
+
+      expect(instance.format(name)).toBe(`<${name}>`);
+    }
+
+    // NOTE: `.` is a dot, not any character, and `a?` isn't an optional `a`.
+    expect(instance.format("YYYY.MM-DD")).toBe("2024<.>05-15");
+    expect(instance.format("a")).toBe("am");
+    expect(instance.format("1+1 (x) [+]")).toBe("1<+>1 <(>x) +");
+    expect(() => yuga.$.formatToken("k", ({ h }) => h || 24)).not.toThrow();
+    expect(instance.format("k:mm")).toBe("24:30");
+
+    // NOTE: The tests after this one read `YYYY-MM-DD` and `(`-free templates only.
+    for (const name of ["+", "(", "*", ".", "|", "\\", "$", "a?"])
+      yuga.$.formatToken(name, () => name);
+  });
+
+  it("should match text in brackets before tokens", () => {
+    yuga.$.formatToken("[", () => "<");
+    yuga.$.formatToken("]", () => ">");
+
+    expect(instance.format("[k] k [")).toBe("k 24 <");
+    expect(instance.format("] [[] [k")).toBe("> [ <24");
+
+    // NOTE: Only a token named as the whole bracket replaces it.
+    yuga.$.formatToken("[kk]", () => "whole");
+
+    expect(instance.format("[k] [kk] [kkk]")).toBe("k whole kkk");
+  });
+
+  it("should throw for an empty name and keep the tokens as they were", () => {
+    expect(() => yuga.$.formatToken("", () => "empty")).toThrow(new RangeError("Invalid token"));
+    expect(instance.format("YYYY-MM-DD k")).toBe("2024-05-15 24");
+    expect(() => yuga.$.formatToken("kkk", () => "three")).not.toThrow();
+    expect(instance.format("kkk")).toBe("three");
+  });
+
   it("should work from an extension", () => {
     yuga.extend(() => yuga.$.formatToken("TEST", ({ y }) => `year ${y}`));
 
