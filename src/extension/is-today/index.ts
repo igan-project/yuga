@@ -49,7 +49,7 @@ const isDayFromToday = (that: yugaType.Yuga, offset: number): boolean => {
 /**
  * Adds `isToday()`, `isTomorrow()` and `isYesterday()`.
  */
-export const isToday: yugaType.Extension<void> = (_, yugaClass) => {
+export const isToday: yugaType.Extension<undefined> = (_, yugaClass) => {
   Object.assign(yugaClass.prototype, {
     isToday(this: yugaType.Yuga) {
       return isDayFromToday(this, 0);

@@ -1344,26 +1344,29 @@ declare namespace yuga {
     /**
      * Extend an extension into the yuga class.
      */
-
-    extend<T = never>(
-      extension: yuga.Extension<T>,
-      ...args: [T] extends [never]
-        ? []
-        : [T] extends [undefined]
-          ? []
-          : undefined extends T
-            ? [config?: T]
-            : [config: T]
-    ): void;
+    extend<T = never>(extension: yuga.Extension<T>, ...args: yuga.ConfigArgs<T>): void;
 
     /**
      * Plug a plugin into the yuga factory.
      */
-    plug<T = never>(
-      extension: yuga.Plugin<T>,
-      ...args: [T] extends [never] ? [] : [T] extends [undefined] ? [] : [config: T]
-    ): void;
+    plug<T = never>(plugin: yuga.Plugin<T>, ...args: yuga.ConfigArgs<T>): void;
   }
+
+  /**
+   * The config argument of `yuga.extend` and `yuga.plug` for an extension or a plugin with a config
+   * of `T`: none for `undefined` (`Extension<undefined>` takes no config), optional when `T`
+   * includes `undefined` (`Plugin<Config | undefined>`), required otherwise.
+   *
+   * NOTE: "No config" is `undefined`, not `void`: `undefined extends void`, so a config of `void`
+   * would be optional rather than refused.
+   */
+  export type ConfigArgs<T> = [T] extends [never]
+    ? []
+    : [T] extends [undefined]
+      ? []
+      : undefined extends T
+        ? [config?: T]
+        : [config: T];
 
   /**
    * Every value `yuga()` can parse, see `yuga.$.parse` for how each is read.

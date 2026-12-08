@@ -46,6 +46,15 @@ yuga.extend(relativeTime);
 yuga.extend(toArray);
 yuga.extend(toObject);
 yuga.extend(weeks);
+// NOTE: The built-in extensions without a config are `Extension<undefined>`, they take none.
+// @ts-expect-error there is no config to give
+yuga.extend(iso, undefined);
+// @ts-expect-error there is no config to give
+yuga.extend(isToday, {});
+// @ts-expect-error there is no config to give
+yuga.extend(localizedFormat, undefined);
+// @ts-expect-error there is no config to give
+yuga.extend(objectSupport, {});
 yuga.plug(duration);
 yuga.plug(localeData);
 yuga.plug(minMax);

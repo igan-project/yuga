@@ -79,7 +79,7 @@ const each = (
  * the same as Day.js. Years 0-99 stay as written, Day.js reads them as 19xx (but `year: 0` is the
  * current year, also the same).
  */
-export const objectSupport: yugaType.Extension<void> = () => {
+export const objectSupport: yugaType.Extension<undefined> = () => {
   const { set } = Yuga.prototype;
 
   yuga.$.handlers.set(Object, {

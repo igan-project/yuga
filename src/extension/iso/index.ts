@@ -61,7 +61,7 @@ const calendar = (input: string): string | undefined => {
  * `ISO` matches are read by Temporal (`ZonedDateTime`, `Instant`, or a `PlainDateTime` that core
  * reads in the instance's time zone). Strings it doesn't match are left to `Date`.
  */
-export const iso: yugaType.Extension<void> = () => {
+export const iso: yugaType.Extension<undefined> = () => {
   yuga.$.parseString = function (this: yugaType.Utils, input, config, timeZone) {
     const date = calendar(input);
 

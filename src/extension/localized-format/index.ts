@@ -159,7 +159,7 @@ const REGEX_TOKEN = /(\[[^\]]{1,256}])|(LTS?|l{1,4}|L{1,4})/g;
  * yuga("2024-05-15T10:20").format("LLL"); // "May 15, 2024 10:20 AM"
  * ```
  */
-export const localizedFormat = (): void => {
+export const localizedFormat: yuga.Extension<undefined> = () => {
   ["LT", "LTS", "L", "LL", "LLL", "LLLL", "l", "ll", "lll", "llll"].forEach((token) =>
     yuga.$.formatToken(token, (instance, locale, format) =>
       format(instance, templateFor(locale, token), locale)

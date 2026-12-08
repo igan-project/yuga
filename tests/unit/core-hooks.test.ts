@@ -28,7 +28,7 @@ const installers: Record<Name, () => void> = {
   arraySupport: () => arraySupport(undefined, Yuga),
   objectSupport: () => objectSupport(undefined, Yuga),
   preParsePostFormat: () => preParsePostFormat(undefined, Yuga),
-  localizedFormat: () => localizedFormat(),
+  localizedFormat: () => localizedFormat(undefined, Yuga),
   duration: () => duration(undefined, yuga),
   customParseFormat: () => customParseFormat(undefined, Yuga),
 };

@@ -26,7 +26,7 @@ declare module "yugajs" {
  * object that has them. Unlike Day.js, `fromNow` and `toNow` (`relativeTime`) don't apply
  * `postformat`.
  */
-export const preParsePostFormat: yuga.Extension<void> = () => {
+export const preParsePostFormat: yuga.Extension<undefined> = () => {
   yuga.$.preparse = (input, config) => yuga.$.localeOf(config).preparse?.(input) ?? input;
   yuga.$.postformat = (output, instance) =>
     yuga.$.localeOf(instance).postformat?.(output) ?? output;
