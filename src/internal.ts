@@ -48,7 +48,8 @@ export const isYuga = (that: unknown): that is yuga.Yuga =>
   !!that && typeof that === "object" && ("$isYugaClass" satisfies yuga.Fields.Marker) in that;
 
 /**
- * Every short unit and its long name, used to generate `short` (and Temporal's units in `diff`).
+ * Every short unit and its long name, used to generate `shortUnits` (and Temporal's units in
+ * `diff`).
  */
 export const longUnits: yuga.Unit.Map = {
   ms: "millisecond",
@@ -64,8 +65,10 @@ export const longUnits: yuga.Unit.Map = {
 };
 
 /**
- * Every unit spelling and its short unit, exposed as `yuga.$.short`. The prototype is `null` so
- * names such as "constructor" are unknown units.
+ * Every unit spelling and its short unit, read through `shortUnit` (`yuga.$.unit`). The prototype
+ * is `null` so names such as "constructor" are unknown units.
+ *
+ * NOTE: Not public: it also gains the mixed-case spellings `shortUnit` caches at runtime.
  */
 export const shortUnits: Record<string, yuga.Unit.Short> = Object.create(null);
 
