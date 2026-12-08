@@ -1,8 +1,8 @@
 import { isDST } from "@/extension/is-dst/index.js";
-import { yuga } from "@/index.js";
+import { Yuga, yuga } from "@/index.js";
 import { fc, test } from "@fast-check/vitest";
 import moment from "moment-timezone";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import * as arb from "./arbitraries.js";
 
 beforeAll(() => {
@@ -109,7 +109,7 @@ describe("isDST", () => {
   it("should take the offsets of January and June in the middle of the month", () => {
     // NOTE: New York started DST on 1974-01-06. Moment.js takes the offset of January on the
     // instance's own day (EST before the 6th, EDT after it), yugajs on the 15th (EDT, so no offset
-    // of 1974 is ahead of it).
+    // of 1974 is ahead of it): every instance in DST on the 1st to the 5th of its month differs.
     expect(yuga.tz("1974-07-15T12:00", "America/New_York").isDST()).toBe(false);
     expect(moment.tz("1974-07-15T12:00", "America/New_York").isDST()).toBe(false);
     expect(yuga.tz("1974-07-03T12:00", "America/New_York").isDST()).toBe(false);
@@ -117,12 +117,46 @@ describe("isDST", () => {
   });
 
   it("should keep the standard offsets of at most 1000 time zones and years", () => {
-    for (let year = 1000; year < 2100; year++) {
-      expect(yuga.tz(Date.UTC(year, 6, 1), "UTC").isDST()).toBe(false);
-    }
+    const summer = yuga.tz("2024-07-01T12:00", "America/New_York");
 
-    expect(yuga.tz("2024-07-01T12:00", "America/New_York").isDST()).toBe(true);
-    expect(yuga.tz("2024-07-01T12:00", "America/New_York").isDST()).toBe(true);
+    expect(summer.isDST()).toBe(true);
+
+    // NOTE: The offsets of January and June are the only instances `isDST` creates, 2 per computed
+    // year.
+    const create = vi.spyOn(Yuga, "create");
+
+    try {
+      expect(summer.isDST()).toBe(true);
+      expect(create).not.toHaveBeenCalled();
+
+      // NOTE: 1000 new keys can't all fit with the one above, the cache is cleared on the way.
+      const instances = Array.from({ length: 1000 }, (_, index) =>
+        yuga.tz(Date.UTC(3000 + index, 6, 1), "UTC")
+      );
+
+      create.mockClear();
+
+      expect(instances.some((instance) => instance.isDST())).toBe(false);
+      expect(create).toHaveBeenCalledTimes(2000);
+
+      create.mockClear();
+
+      expect(summer.isDST()).toBe(true);
+      expect(create).toHaveBeenCalledTimes(2);
+    } finally {
+      create.mockRestore();
+    }
+  });
+
+  it("should round offsets to 15 minutes, unlike Moment.js", () => {
+    // NOTE: Nairobi left its local mean time (+02:27:16) for +02:30 in 1908. Rounded to 15 minutes
+    // (Day.js's `utcOffset`) both are +02:30, a change of standard time is not DST. Moment.js
+    // compares the offsets unrounded.
+    const instance = yuga.tz("1908-07-01T12:00", "Africa/Nairobi");
+
+    expect(instance.utcOffset()).toBe(150);
+    expect(instance.isDST()).toBe(false);
+    expect(moment.tz("1908-07-01T12:00", "Africa/Nairobi").isDST()).toBe(true);
   });
 
   test.prop([arb.epoch({ edges: false }), fc.constantFrom(...zones)], { numRuns: 1000 })(
