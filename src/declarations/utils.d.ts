@@ -175,6 +175,16 @@ declare module "yugajs" {
       parse(config: Config, timeZone: string | undefined): number;
 
       /**
+       * The epoch milliseconds of a parsable (`NaN` when invalid) without creating an instance, the
+       * way `isBefore` reads its argument: an instance keeps its own, a string without an offset is
+       * read in the default time zone (`yuga.tz.setDefault`), the same as `yuga(parsable)`.
+       * Extensions that compare with a parsable use it (`yugajs/extension/is-between`).
+       *
+       * NOTE: Not a hook, core calls its own. To change how values are read see `parse` and `zone`.
+       */
+      epoch(parsable: Parsable): number;
+
+      /**
        * How core reads the values of extensions, by constructor. Each constructor has one handler,
        * setting it again replaces it, so the order extensions are installed in doesn't change any
        * result.
@@ -207,6 +217,38 @@ declare module "yugajs" {
       >;
 
       /**
+       * Adds a hook on top of the one already set, so several extensions can share one: `wrap` gets
+       * the previous hook (`undefined` when none is set, otherwise bound to `yuga.$`) and returns
+       * the new one, which decides when to call it. Extensions set their hooks with it, assigning a
+       * hook directly (`yuga.$.preparse = …`) still replaces what was there.
+       *
+       * - `parseString` and `zoneOf` chain: the newest runs first and falls back to `previous` when
+       *   it has no answer of its own (`undefined`).
+       * - `preparse`, `postformat` and `parseFormat` compose: the newest transforms the output of
+       *   `previous`.
+       *
+       * ```ts
+       * yuga.$.hook(
+       *   "parseString",
+       *   (previous) => (input, config, timeZone) =>
+       *     input === "tomorrow" ? Date.now() + 864e5 : previous?.(input, config, timeZone)
+       * );
+       * yuga.$.hook(
+       *   "postformat",
+       *   (previous) => (output, instance) =>
+       *     (previous?.(output, instance) ?? output).toUpperCase()
+       * );
+       * ```
+       *
+       * NOTE: `parseFormatted` has a single reader (`NaN` is its answer for a string it can't read,
+       * there is nothing to fall back on), and `parse` and `zone` are wrapped by assigning them.
+       */
+      hook<K extends "parseString" | "zoneOf" | "preparse" | "postformat" | "parseFormat">(
+        name: K,
+        wrap: (previous: NonNullable<Utils[K]> | undefined) => NonNullable<Utils[K]>
+      ): void;
+
+      /**
        * Reads a string parsable in the config's `format` (each of them, when a list), the epoch
        * milliseconds or `NaN` when invalid. Wall-clock values are read in `timeZone`, `input` is
        * the string after `preparse`. `parse` calls it for every string with a format, they're
@@ -218,7 +260,7 @@ declare module "yugajs" {
       /**
        * Rewrites each format of a string parsable before it is read (`yugajs/extension/
        * localized-format` expands `L`, `LT`…), unset by default. Called by
-       * `yugajs/extension/custom-parse-format`.
+       * `yugajs/extension/custom-parse-format`. Set it with `hook`.
        */
       parseFormat?: (format: string, config: Config) => string;
 
@@ -227,7 +269,8 @@ declare module "yugajs" {
        * dates…), unset by default. Strings that don't match Day.js's loose regex get here before
        * `Date` reads them, strings in UTC or with an offset only when `Date` finds them invalid. It
        * returns the epoch milliseconds (`NaN` when invalid), or `undefined` to leave the string to
-       * `Date`, and can call `yuga.$.parse` with another parsable.
+       * `Date`, and can call `yuga.$.parse` with another parsable. Set it with `hook`, another
+       * extension may read other strings.
        */
       parseString?: (
         input: string,
@@ -236,34 +279,25 @@ declare module "yugajs" {
       ) => number | undefined;
 
       /**
-       * The time zone of a parsable that isn't an object (`yugajs/extension/iso` reads the RFC 9557
-       * annotation of a string), unset by default. `zone` asks it only when the config has no
-       * `zone` and isn't `utc`, `undefined` is the default time zone.
+       * The time zone of a string parsable (`yugajs/extension/iso` reads its RFC 9557 annotation),
+       * unset by default. `zone` asks it only for a string, when the config has no `zone` and isn't
+       * `utc`, `undefined` is the default time zone. Other parsables never get here. Set it with
+       * `hook`.
        */
       zoneOf?: (config: Config) => string | undefined;
 
       /**
        * Rewrites a string parsable before `parse` reads it (Day.js's `preparse`), unset by default.
-       * The config keeps the string as given.
+       * The config keeps the string as given. Set it with `hook`.
        */
       preparse?: (input: string, config: Config) => string;
 
       /**
        * Rewrites the result of `format` (Day.js's `postformat`), unset by default. Tokens that
        * format again (`LT`, `L`…) use the formatter they're given (see `formatToken`), so only the
-       * outermost result goes through it.
+       * outermost result goes through it. Set it with `hook`.
        */
       postformat?: (output: string, instance: Yuga) => string;
-
-      /**
-       * Computes every cached unit field (`y M D d h m s ms`, then the UTC offset in minutes) from
-       * the instance's `$e` in its `$z`, all of them are `NaN` when invalid. Instances call it on
-       * the first read of any of them, it returns the instance.
-       *
-       * NOTE: The system's time zone and UTC are read off a `Date`, other time zones add their
-       * offset (cached between transitions) without building `$T`.
-       */
-      cascade(yuga: Mutable): Yuga;
     }
   }
 }
