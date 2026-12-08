@@ -760,6 +760,10 @@ const installed = Symbol();
 /**
  * Installs an extension or a plugin once, with its config and target (the class or the factory).
  *
+ * NOTE: Once, the first config wins: installing it again does nothing and its config is ignored
+ * (without a warning, which every app would pay for in bytes). It can't be run again with another
+ * config, extensions patch the prototype and keep the methods they replace.
+ *
  * NOTE: perf, the arguments are passed on rather than closed over, no closure per call.
  */
 const install = <T, U>(
@@ -1343,11 +1347,19 @@ declare namespace yuga {
 
     /**
      * Extend an extension into the yuga class.
+     *
+     * NOTE: An extension is installed once, with the config of the first call. Extending it again
+     * does nothing, a later config is ignored (`yuga.extend(relativeTime)` then
+     * `yuga.extend(relativeTime, { rounding: Math.floor })` keeps the default rounding), so give
+     * the config where the extension is first extended.
      */
     extend<T = never>(extension: yuga.Extension<T>, ...args: yuga.ConfigArgs<T>): void;
 
     /**
      * Plug a plugin into the yuga factory.
+     *
+     * NOTE: A plugin is installed once, with the config of the first call. Plugging it again does
+     * nothing, a later config is ignored (the same as `extend`).
      */
     plug<T = never>(plugin: yuga.Plugin<T>, ...args: yuga.ConfigArgs<T>): void;
   }
