@@ -314,7 +314,9 @@ const fromMatch = (
 
       if (pm === undefined) return NaN;
     } else if (token === "Z" || token === "ZZ") {
-      offset = (raw[0] === "-" ? -1 : 1) * (+raw.slice(1, 3) * 60 + +raw.slice(3).slice(-2));
+      // NOTE: Kept in `yuga.$.offset` too, for `yugajs/plugin/parse-zone`.
+      offset = $.offset =
+        (raw[0] === "-" ? -1 : 1) * (+raw.slice(1, 3) * 60 + +raw.slice(3).slice(-2));
     } else if (token === "MMM" || token === "MMMM") {
       const month = monthIndexOf(raw, token, (locale ??= $.localeOf(config)));
 

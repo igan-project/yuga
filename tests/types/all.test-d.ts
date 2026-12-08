@@ -24,6 +24,7 @@ import { weeks } from "yugajs/extension/weeks";
 import { duration } from "yugajs/plugin/duration";
 import { localeData } from "yugajs/plugin/locale-data";
 import { minMax } from "yugajs/plugin/min-max";
+import { parseZone } from "yugajs/plugin/parse-zone";
 
 yuga.extend(advancedFormat);
 yuga.extend(arraySupport);
@@ -58,6 +59,7 @@ yuga.extend(objectSupport, {});
 yuga.plug(duration);
 yuga.plug(localeData);
 yuga.plug(minMax);
+yuga.plug(parseZone);
 
 const day = yuga();
 const span = yuga.duration({ days: 1, hours: 2 });
@@ -170,6 +172,8 @@ export const others: (yuga.Yuga | null)[] = [
   yuga.min(day, "2024-01-01"),
   yuga.max([day, day.add(span)]),
   yuga.median(day),
+  yuga.parseZone("2024-01-01T10:00:00+05:00"),
+  yuga.parseZone("2024-01-01 10:00 +05:00", "YYYY-MM-DD HH:mm Z", true),
 ];
 export const formatted: string[] = [
   day.format("Q Do X x k"),

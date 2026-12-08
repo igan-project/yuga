@@ -286,6 +286,18 @@ describe("Plugins", () => {
     expect(yuga.max(utc("2024-05-15"), utc("2024-05-16")).format("YYYY-MM-DD")).toBe("2024-05-16");
     expect(yuga.min(utc("2024-05-15"), utc("2024-05-16")).format("YYYY-MM-DD")).toBe("2024-05-15");
   });
+
+  it("parse-zone: the offset of the string", async () => {
+    await plugin("parse-zone", "parseZone");
+
+    expect(yuga.parseZone("2024-05-15T10:20:00+05:30").format()).toBe("2024-05-15T10:20:00+05:30");
+    expect(yuga.parseZone("2024-05-15T10:20:00").isUTC()).toBe(true);
+    expect(yuga.parseZone("2024-05-15 10:20 -0330", "YYYY-MM-DD HH:mm ZZ").utcOffset()).toBe(-210);
+    expect(yuga.parseZone("2024-05-15T10:20+05").utcOffset()).toBe(300);
+    expect(yuga.parseZone("2024-05-15T10:20:00-04:00[America/New_York]").tz()).toBe(
+      "America/New_York"
+    );
+  });
 });
 
 describe("Coverage", () => {

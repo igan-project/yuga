@@ -266,6 +266,18 @@ declare module "yugajs" {
       zoneOf?: (config: Config) => string | undefined;
 
       /**
+       * The offset written in the last string `parse` read, in minutes east of UTC (`Z` is 0, the
+       * same as `utcOffset()`). `parse` sets it when it reads an offset (`Z`, `+05:00`, `+0500`),
+       * and so do `parseString` and `parseFormatted` (`yugajs/extension/iso`'s `+05`,
+       * `yugajs/extension/custom-parse-format`'s `Z` and `ZZ`). Nothing resets it: clear it before
+       * a `parse` and read it right after, a string without an offset leaves it `undefined`.
+       * `yugajs/plugin/parse-zone` reads it.
+       *
+       * NOTE: Not a hook, it's set rather than called, so reading an offset costs no second parse.
+       */
+      offset?: number | undefined;
+
+      /**
        * Rewrites a string parsable before `parse` reads it (Day.js's `preparse`), unset by default.
        * The config keeps the string as given. Set it with `hook`.
        */
