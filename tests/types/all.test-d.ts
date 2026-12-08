@@ -18,6 +18,7 @@ import { plainDateSupport } from "yugajs/extension/plain-date-support";
 import { pluralGetSet } from "yugajs/extension/plural-get-set";
 import { preParsePostFormat } from "yugajs/extension/pre-parse-post-format";
 import { relativeTime, type RelativeTimeStrings } from "yugajs/extension/relative-time";
+import { round } from "yugajs/extension/round";
 import { toArray } from "yugajs/extension/to-array";
 import { toObject } from "yugajs/extension/to-object";
 import { weeks } from "yugajs/extension/weeks";
@@ -43,6 +44,7 @@ yuga.extend(plainDateSupport);
 yuga.extend(pluralGetSet);
 yuga.extend(preParsePostFormat);
 yuga.extend(relativeTime);
+yuga.extend(round);
 yuga.extend(toArray);
 yuga.extend(toObject);
 yuga.extend(weeks);
@@ -170,6 +172,12 @@ export const others: (yuga.Yuga | null)[] = [
   yuga.min(day, "2024-01-01"),
   yuga.max([day, day.add(span)]),
   yuga.median(day),
+];
+// round, floor and ceil (extension) next to core's startOf
+export const rounded: yuga.Yuga[] = [
+  day.round(15, "minute"),
+  day.floor("day").startOf("hour"),
+  day.ceil(1, "month").add(span),
 ];
 export const formatted: string[] = [
   day.format("Q Do X x k"),

@@ -18,6 +18,7 @@
   "extension/plural-get-set": 180,
   "extension/pre-parse-post-format": 150,
   "extension/relative-time": 1150,
+  "extension/round": 430,
   "extension/to-array": 100,
   "extension/to-object": 110,
   "extension/weeks": 610,
