@@ -190,13 +190,16 @@ declare module "yugajs" {
        * `humanize` is one rounded unit instead.
        *
        * The parts are `toTemporal`'s: a number's are balanced, an object's are as given (its weeks
-       * stay weeks), a negative duration has one sign. An invalid duration is the locale's
-       * `invalidDate`.
+       * stay weeks), a negative duration has one sign. Parts `Intl` can't take (a fraction of
+       * years, months, weeks or days, or parts of different signs) are balanced from the
+       * milliseconds instead, the fixed lengths of `as`. An invalid duration, and one too long for
+       * `Intl`, is the locale's `invalidDate`.
        *
-       * NOTE: Throws what `toTemporal` throws (a fraction of years, months, weeks or days, or parts
-       * of different signs), and a `TypeError` where `Intl.DurationFormat` is missing (Node 23+,
-       * Chrome 129+, Safari 16.4+, Firefox 136+). A zero duration is `""` in every style but
-       * `digital`, the same as `Intl` (`{ secondsDisplay: "always" }` is `"0 sec"`).
+       * NOTE: Throws a `TypeError` where `Intl.DurationFormat` is missing (Node 23+, Chrome 129+,
+       * Safari 16.4+, Firefox 136+), and what `Intl` throws for invalid options. A zero duration is
+       * `""` in every style but `digital`, the same as `Intl` (`{ secondsDisplay: "always" }` is
+       * `"0 sec"`). The microseconds and nanoseconds of a `Temporal.Duration` are kept as a
+       * fraction of its milliseconds, `{ microseconds: 1500 }` is `"1 ms, 500 μs"`.
        *
        * @example
        *   yuga.duration({ hours: 1, minutes: 30 }).toLocaleString({ style: "long" }); // "1 hour, 30 minutes"
@@ -270,12 +273,30 @@ const lengthOf = (unit: string): number => lengths[<string>factory.$.unit(unit)]
 // and options. When the cache is full every formatter is dropped (the same as the core's templates).
 const formatters = new Map<string, Intl.DurationFormat>();
 
+// NOTE: The options of `Intl.DurationFormat`, the key of a formatter is their values read one by
+// one (`JSON.stringify` drops getters, inherited options and `NaN`, and depends on the order).
+const optionNames = ["localeMatcher", "numberingSystem", "style", "fractionalDigits"];
+
+for (const unit of [...units.map(([, plural]) => plural), "microseconds", "nanoseconds"]) {
+  optionNames.push(unit, `${unit}Display`);
+}
+
 /**
- * The cached `Intl.DurationFormat` of a locale and options. A name `Intl` rejects (a custom locale)
- * is English, the same as `relativeTime`.
+ * The cached `Intl.DurationFormat` of a locale and options. A locale `Intl` has no data for (a
+ * custom one, `"x_y"` or `"custom"`) is English rather than the host's.
  */
 const formatterOf = (name: string, options?: Intl.DurationFormatOptions): Intl.DurationFormat => {
-  const key = options ? `${name} ${JSON.stringify(options)}` : name;
+  let key = name;
+
+  // NOTE: A value has its `=`, a missing option isn't the string "undefined".
+  if (options) {
+    for (const option of optionNames) {
+      const value = (<Record<string, unknown>>options)[option];
+
+      key += `\0${value === undefined ? "" : `=${<string>value}`}`;
+    }
+  }
+
   let formatter = formatters.get(key);
 
   if (!formatter) {
@@ -283,14 +304,15 @@ const formatterOf = (name: string, options?: Intl.DurationFormatOptions): Intl.D
     if (!Intl.DurationFormat) throw new TypeError("Intl.DurationFormat is not supported");
     if (formatters.size > 255) formatters.clear();
 
+    let locale = "en";
+
     try {
-      formatter = new Intl.DurationFormat(name, options);
+      if (Intl.DurationFormat.supportedLocalesOf(name).length) locale = name;
     } catch {
-      // NOTE: Invalid options throw again here.
-      formatter = new Intl.DurationFormat("en", options);
+      // NOTE: A malformed tag (`"x_y"`) throws a `RangeError`.
     }
 
-    formatters.set(key, formatter);
+    formatters.set(key, (formatter = new Intl.DurationFormat(locale, options)));
   }
 
   return formatter;
@@ -469,7 +491,8 @@ class Duration {
 
   toTemporal(): Temporal.Duration {
     const { $d: d } = this;
-    const time = [d["h"], d["m"], d["s"], d["ms"]].map((value) => value || 0);
+    // NOTE: Numbers, a string part (`{ hours: "1" }`) would be concatenated with the spill.
+    const time = [d["h"], d["m"], d["s"], d["ms"]].map((value) => +value! || 0);
     // NOTE: A fraction of hours, minutes, seconds or milliseconds spills into the next smaller part
     // (a microsecond, then a nanosecond), rounded to kill floating point noise.
     const factors = [60, 60, 1e3, 1e3, 1e3];
@@ -499,12 +522,23 @@ class Duration {
   }
 
   toLocaleString(options?: Intl.DurationFormatOptions): string {
-    // NOTE: `NaN` milliseconds, the same as `humanize`.
-    if (this.$ms !== this.$ms) {
-      return (factory.locales[this.$locale] ?? factory.en).invalidDate ?? "Invalid Date";
+    const formatter = formatterOf(this.$locale, options);
+    const ms = this.$ms;
+
+    // NOTE: `NaN` (the same as `humanize`) and infinite milliseconds have no parts.
+    if (ms - ms === 0) {
+      try {
+        return formatter.format(this.toTemporal());
+      } catch {
+        // NOTE: Parts Temporal can't hold, balanced from the milliseconds (`{ days: 1.5 }` is a day
+        // and 12 hours). A duration too long for Temporal throws again.
+        try {
+          return formatter.format(new Duration(ms, undefined, this.$locale).toTemporal());
+        } catch {}
+      }
     }
 
-    return formatterOf(this.$locale, options).format(this.toTemporal());
+    return (factory.locales[this.$locale] ?? factory.en).invalidDate ?? "Invalid Date";
   }
 }
 

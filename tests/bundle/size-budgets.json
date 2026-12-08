@@ -21,7 +21,7 @@
   "extension/to-array": 100,
   "extension/to-object": 110,
   "extension/weeks": 610,
-  "plugin/duration": 1800,
+  "plugin/duration": 2050,
   "plugin/locale-data": 450,
   "plugin/min-max": 270
 }

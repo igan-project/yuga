@@ -1,4 +1,4 @@
-// cspell:ignore heures heure dans hier
+// cspell:ignore heures heure dans hier mylocale
 import { relativeTime } from "@/extension/relative-time/index.js";
 import { Yuga, yuga } from "@/index.js";
 import { lengths } from "@/internal.js";
@@ -670,37 +670,47 @@ describe("instance add / subtract with a duration (against Day.js)", () => {
   });
 });
 
+/**
+ * The balanced parts of a number of milliseconds, from the getters (the fraction of a millisecond
+ * in microseconds).
+ */
+const balanced = (ms: number) => {
+  const one = yuga.duration(ms);
+
+  return {
+    years: one.years(),
+    months: one.months(),
+    days: one.days(),
+    hours: one.hours(),
+    minutes: one.minutes(),
+    seconds: one.seconds(),
+    milliseconds: Math.trunc(one.milliseconds()),
+    microseconds: Math.round((one.milliseconds() % 1) * 1e3),
+  };
+};
+
 describe("duration toLocaleString (against Intl.DurationFormat)", () => {
   const styles = ["long", "short", "narrow", "digital"] as const;
 
   /**
    * What `Intl.DurationFormat` writes for an input, its parts built here rather than by
-   * `toTemporal`: an object's as given, a string's through Temporal, a number's from the getters
-   * (the fraction of a millisecond in microseconds). `undefined` where `Intl` throws.
+   * `toTemporal`: an object's as given, a string's through Temporal, a number's balanced. Parts
+   * `Intl` rejects (different signs) are balanced from the total.
    */
   const expected = (input: Input, locale: string, style: (typeof styles)[number]) => {
-    const one = yuga.duration(input);
-    const record =
-      typeof input === "number"
-        ? {
-            years: one.years(),
-            months: one.months(),
-            days: one.days(),
-            hours: one.hours(),
-            minutes: one.minutes(),
-            seconds: one.seconds(),
-            milliseconds: Math.trunc(one.milliseconds()),
-            microseconds: Math.round((one.milliseconds() % 1) * 1e3),
-          }
-        : typeof input === "string"
-          ? Temporal.Duration.from(input)
-          : // NOTE: `Intl` needs a part, an empty object is a zero duration.
-            { nanoseconds: 0, ...input };
+    const format = new Intl.DurationFormat(locale, { style });
 
     try {
-      return new Intl.DurationFormat(locale, { style }).format(record);
+      return format.format(
+        typeof input === "number"
+          ? balanced(input)
+          : typeof input === "string"
+            ? Temporal.Duration.from(input)
+            : // NOTE: `Intl` needs a part, an empty object is a zero duration.
+              { nanoseconds: 0, ...input }
+      );
     } catch {
-      return undefined;
+      return format.format(balanced(yuga.duration(input).asMilliseconds()));
     }
   };
 
@@ -723,9 +733,7 @@ describe("duration toLocaleString (against Intl.DurationFormat)", () => {
 
     expect(one.locale()).toBe(locale);
 
-    // NOTE: An object with parts of different signs throws, the same as `Intl`.
-    if (result === undefined) expect(() => one.toLocaleString({ style })).toThrow(RangeError);
-    else expect(one.toLocaleString({ style })).toBe(result);
+    expect(one.toLocaleString({ style })).toBe(result);
   });
 
   it("Should write the documented examples", () => {
@@ -754,7 +762,6 @@ describe("duration toLocaleString (against Intl.DurationFormat)", () => {
     expect(yuga.duration(-5_400_000).toLocaleString({ style: "long" })).toBe("-1 hour, 30 minutes");
     expect(yuga.duration(-5_400_000).toLocaleString({ style: "digital" })).toBe("-1:30:00");
     expect(yuga.duration("-PT1H30M").toLocaleString()).toBe("-1 hr, 30 min");
-    expect(() => yuga.duration({ hours: 1, minutes: -30 }).toLocaleString()).toThrow(RangeError);
   });
 
   it("Should write a zero duration the same as Intl", () => {
@@ -768,9 +775,55 @@ describe("duration toLocaleString (against Intl.DurationFormat)", () => {
     expect(yuga.duration(1.5).toLocaleString()).toBe("1 ms, 500 μs");
     expect(yuga.duration({ hours: 1.5 }).toLocaleString()).toBe("1 hr, 30 min");
     expect(yuga.duration("PT0.5S").toLocaleString({ style: "long" })).toBe("500 milliseconds");
-    // NOTE: The same as `toTemporal`, Temporal needs whole years, months, weeks and days.
-    expect(() => yuga.duration({ days: 1.5 }).toLocaleString()).toThrow(RangeError);
-    expect(() => yuga.duration({ months: 0.5 }).toLocaleString()).toThrow(RangeError);
+  });
+
+  it("Should balance the parts Temporal can't hold from the milliseconds", () => {
+    const long = <const>{ style: "long" };
+
+    // NOTE: `toTemporal` throws for these, `format` and `humanize` don't.
+    expect(() => yuga.duration({ days: 1.5 }).toTemporal()).toThrow(RangeError);
+    expect(yuga.duration({ days: 1.5 }).toLocaleString(long)).toBe("1 day, 12 hours");
+    expect(yuga.duration("P1.5D").toLocaleString(long)).toBe("1 day, 12 hours");
+    expect(yuga.duration({ weeks: 1.5 }).toLocaleString(long)).toBe("10 days, 12 hours");
+    expect(yuga.duration({ hours: 1, minutes: -30 }).toLocaleString(long)).toBe("30 minutes");
+    expect(yuga.duration({ hours: -1, minutes: 30 }).toLocaleString(long)).toBe("-30 minutes");
+    expect(yuga.duration({ months: 1.5 }).toLocaleString(long)).toBe(
+      new Intl.DurationFormat("en", long).format({ months: 1, days: 15, hours: 5 })
+    );
+  });
+
+  it("Should be the locale's invalidDate for a duration out of range", () => {
+    const nope = { ...yuga.en, name: "nope-range", invalidDate: "Nope" };
+
+    for (const one of [
+      yuga.duration(Infinity),
+      yuga.duration(-Infinity),
+      yuga.duration(2 ** 32 * 365 * 864e5),
+      yuga.duration({ hours: 1e20 }),
+      yuga.duration({ days: Infinity }),
+    ]) {
+      expect(one.toLocaleString()).toBe("Invalid Date");
+      expect(one.locale(nope).toLocaleString({ style: "digital" })).toBe("Nope");
+    }
+  });
+
+  it("Should read string parts as numbers", () => {
+    const one = yuga.duration(<never>{ hours: "1", minutes: "30" });
+
+    expect(one.toLocaleString({ style: "long" })).toBe("1 hour, 30 minutes");
+    expect(one.toTemporal().toString()).toBe("PT1H30M");
+    expect(
+      yuga
+        .duration(<never>{ hours: "1" })
+        .toTemporal()
+        .toString()
+    ).toBe("PT1H");
+  });
+
+  it("Should keep the sub-millisecond parts of a Temporal.Duration as milliseconds", () => {
+    const one = yuga.duration(Temporal.Duration.from({ microseconds: 1500 }));
+
+    expect(one.toLocaleString()).toBe("1 ms, 500 μs");
   });
 
   it("Should keep the weeks of an object, a number has none", () => {
@@ -798,6 +851,40 @@ describe("duration toLocaleString (against Intl.DurationFormat)", () => {
 
     expect(one.locale()).toBe("x_duration");
     expect(one.toLocaleString({ style: "long" })).toBe("1 hour, 30 minutes");
+  });
+
+  it("Should fall back to English, not the host's locale, for tags Intl has no data for", () => {
+    const format = Intl.DurationFormat.prototype.format;
+    const resolved = Intl.DurationFormat.prototype.resolvedOptions;
+
+    for (const name of ["custom", "mylocale"]) {
+      const one = yuga.duration(5_400_000).locale({ ...yuga.en, name });
+
+      expect(Intl.DurationFormat.supportedLocalesOf(name)).toEqual([]);
+      expect(one.locale()).toBe(name);
+      expect(one.toLocaleString({ style: "long" })).toBe("1 hour, 30 minutes");
+    }
+
+    // NOTE: The host's default locale is what `Intl` would use, checked through the formatter.
+    const used: string[] = [];
+
+    Intl.DurationFormat.prototype.format = function (this: Intl.DurationFormat, value) {
+      used.push(resolved.call(this).locale);
+
+      return format.call(this, value);
+    };
+
+    try {
+      yuga
+        .duration(1000)
+        .locale({ ...yuga.en, name: "custom" })
+        .toLocaleString({ style: "narrow" });
+      yuga.duration(1000).locale("fr").toLocaleString({ style: "narrow" });
+    } finally {
+      Intl.DurationFormat.prototype.format = format;
+    }
+
+    expect(used).toEqual(["en", "fr"]);
   });
 
   describe("formatters", () => {
@@ -846,13 +933,49 @@ describe("duration toLocaleString (against Intl.DurationFormat)", () => {
 
       // NOTE: 300 other keys, the cache holds 256.
       for (let index = 0; index < 300; index++) {
-        // NOTE: `Intl` ignores the unknown option, the key is still another one.
-        one.toLocaleString(<Intl.DurationFormatOptions>{ style: "long", [`x${index}`]: 1 });
+        const display = (bit: number) => (Math.floor(index / 10) & bit ? "always" : "auto");
+
+        // NOTE: Every index is another combination of the options (10 digits, 32 displays).
+        one.toLocaleString({
+          style: "long",
+          fractionalDigits: <0>(index % 10),
+          daysDisplay: display(1),
+          hoursDisplay: display(2),
+          minutesDisplay: display(4),
+          secondsDisplay: display(8),
+          monthsDisplay: display(16),
+        });
       }
 
       expect(built).toBe(301);
       one.toLocaleString(first);
       expect(built).toBe(302);
+    });
+
+    it("Should key the options by their values, not their JSON", () => {
+      const one = yuga.duration(1500).locale("de");
+      const parts = { seconds: 1, milliseconds: 500 };
+      const digital = new original("de", { style: "digital" }).format(parts);
+      const inherited = Object.create({ style: "digital" });
+      const getter = Object.defineProperty({}, "style", { get: () => "digital" });
+
+      // NOTE: Both are `{}` to `JSON.stringify`.
+      expect(one.toLocaleString({})).toBe(new original("de").format(parts));
+      expect(one.toLocaleString(inherited)).toBe(digital);
+      expect(one.toLocaleString(getter)).toBe(digital);
+      expect(built).toBe(2);
+
+      // NOTE: `JSON.stringify` writes `NaN` and `Infinity` as `null`, `Intl` reads `null` as 0 and
+      // throws for the others.
+      one.toLocaleString({ fractionalDigits: <never>null });
+      expect(() => one.toLocaleString({ fractionalDigits: <never>NaN })).toThrow(RangeError);
+      expect(() => one.toLocaleString({ fractionalDigits: <never>Infinity })).toThrow(RangeError);
+      expect(built).toBe(3);
+
+      // NOTE: The order of the keys doesn't matter.
+      one.toLocaleString({ style: "narrow", fractionalDigits: 2 });
+      one.toLocaleString({ fractionalDigits: 2, style: "narrow" });
+      expect(built).toBe(4);
     });
 
     it("Should throw a TypeError where Intl.DurationFormat is missing", () => {
