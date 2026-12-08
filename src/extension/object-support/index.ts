@@ -7,9 +7,9 @@ declare module "yugajs" {
      * Values by unit, in the order they are applied. Inside a parsed object `day` and `d` are the
      * date of the month (`date` and `D` too), as in Day.js.
      */
-    type UnitValues = Partial<Record<yuga.Unit, number>>;
+    export type UnitValues = Partial<Record<yuga.Unit, number>>;
 
-    interface ExpandableParsable {
+    export interface ExpandableParsable {
       /**
        * A plain object of values by unit (`{ year: 2024, month: 4, date: 15, hour: 10 }`), read in
        * the instance's time zone. Missing parts are the start, except that the ones above the
@@ -20,7 +20,7 @@ declare module "yugajs" {
       object: yuga.UnitValues;
     }
 
-    interface Yuga {
+    export interface Yuga {
       /**
        * Sets several units in the order of the object's keys (`set({ hour: 1, minute: 2 })`, no
        * value).

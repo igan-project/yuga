@@ -19,6 +19,12 @@
       }
     },
     {
+      // NOTE: An extension's `import type { yuga }` and the `namespace yuga` it augments inside
+      // `declare module "yugajs"` are the same namespace, not a shadow (a value import isn't reported).
+      "files": ["src/extension/**"],
+      "rules": { "no-shadow": ["error", { "allow": ["yuga"] }] }
+    },
+    {
       "files": ["tests/**"],
       "rules": {
         "vitest/expect-expect": ["error", { "assertFunctionNames": ["expect", "check*"] }],

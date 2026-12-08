@@ -1,8 +1,8 @@
-import { Yuga, type yuga as yugaType, yuga } from "yugajs";
+import { Yuga, yuga } from "yugajs";
 
 declare module "yugajs" {
   export namespace yuga {
-    interface ExpandableParsable {
+    export interface ExpandableParsable {
       /**
        * The wall-clock values `[year, month, date, hour, minute, second, millisecond]`, the same
        * order as the `Date` constructor's arguments (the month is 0-indexed), read in the
@@ -41,7 +41,7 @@ export const wallToEpoch = (wall: readonly number[], timeZone: string | undefine
  * same as the `Date` constructor. A single value (`[2024]`) is January 1st of the year, the same as
  * the string `"2024"`.
  */
-export const arraySupport: yugaType.Extension<void> = () => {
+export const arraySupport: yuga.Extension<void> = () => {
   yuga.$.handlers.set(Array, {
     parse(config, timeZone) {
       const parsable = <readonly number[]>config.parsable;

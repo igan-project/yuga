@@ -2,7 +2,7 @@ import { Yuga, yuga } from "yugajs";
 
 declare module "yugajs" {
   export namespace yuga {
-    interface Utils {
+    export interface Utils {
       /**
        * The regex of each built-in format parsing token, every token has a single capturing group.
        * The order of the keys is the order of the alternation, longer tokens come first (`YYYY`

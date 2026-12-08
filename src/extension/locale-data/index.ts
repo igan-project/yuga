@@ -59,7 +59,7 @@ declare module "yugajs" {
       ordinal(number: number, token?: string): string | number;
     }
 
-    interface Yuga {
+    export interface Yuga {
       /**
        * The data of the instance's locale: names, first day of the week, formats, meridiem and
        * ordinal. `months(instance)` and its siblings return the name for that instance.
