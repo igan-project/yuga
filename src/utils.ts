@@ -69,6 +69,11 @@ export const utils: yuga.Utils = <yuga.Utils>{
     return utc ? "UTC" : defaultZone;
   },
   handlers: new Map(),
+  // NOTE: The hooks stay plain properties (core reads `this.preparse`…), this only assigns one. The
+  // previous one is bound, a hook can call `this.parse` and `this.zone`.
+  hook(name, wrap) {
+    this[name] = <never>wrap(<never>this[name]?.bind(this));
+  },
   parse(config, timeZone) {
     let { parsable, format } = config;
 
