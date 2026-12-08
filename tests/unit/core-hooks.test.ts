@@ -317,7 +317,7 @@ describe("core hooks", () => {
   });
 });
 
-const installIso = (): void => iso(undefined, Yuga);
+const installIso = (): void => iso(undefined, Yuga, yuga);
 
 const identity: NonNullable<yuga.Utils["preparse"]> = (input) => input;
 

@@ -71,7 +71,7 @@ describe("creating from a number, a Date or nothing", () => {
 
   it.each(creators)("%s follows the default time zone with iso installed", (_, create) => {
     // NOTE: Called directly, `yuga.extend` installs once (and the hooks are removed after each test).
-    iso(undefined, Yuga);
+    iso(undefined, Yuga, yuga);
     const zoneOf = vi.spyOn(yuga.$, "zoneOf");
 
     yuga.tz.setDefault("Asia/Tokyo");
