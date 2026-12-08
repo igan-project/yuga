@@ -190,20 +190,11 @@ const isAfternoon = (input: string, localeData: yuga.Locale): boolean | undefine
 };
 
 /**
- * A locale with the month names used in a date (`Intl` locales have them when they differ from the
- * standalone names, Russian's "мая" next to "май"), not enumerable.
- */
-type Formats = yuga.Locale & {
-  $months?: readonly string[] | undefined;
-  $monthsShort?: readonly string[] | undefined;
-};
-
-/**
  * The index of a month name, case-insensitively, among the names of the token first and the other
  * names second (`MMM` also reads "May" and "September"), then the names used in a date (Russian's
  * "мая" next to "май"), the same as Day.js's `customParseFormat`. `-1` when unknown.
  */
-const monthIndexOf = (name: string, token: string, localeData: Formats) => {
+const monthIndexOf = (name: string, token: string, localeData: yuga.Locale) => {
   const { months, monthsShort } = localeData;
   const lower = name.toLowerCase();
   // NOTE: Locales without short names read the first 3 letters of the names, the same as `MMM`.

@@ -1,7 +1,7 @@
 import { customParseFormat } from "@/extension/custom-parse-format/index.js";
 // cspell:disable -- Month, weekday and meridiem names in other languages.
 import { yuga } from "@/index.js";
-import { en, locale, locales, type Formats } from "@/locale.js";
+import { en, locale, locales } from "@/locale.js";
 import dayjs from "dayjs";
 import ar from "dayjs/locale/ar.js";
 import cs from "dayjs/locale/cs.js";
@@ -331,7 +331,7 @@ describe("month names in a date", () => {
     ["cs", "ledna", "leden", undefined, "led"],
     ["uk", "січня", "січень", undefined, "січ."],
   ])("should read the names of %s out of Intl", (name, inDate, standalone, shortInDate, short) => {
-    const resolved = <Formats>locales[locale(name, undefined, true) ?? ""];
+    const resolved = locales[locale(name, undefined, true) ?? ""]!;
 
     expect(resolved.$months?.[0]).toBe(inDate);
     expect(resolved.months[0]).toBe(standalone);
@@ -342,7 +342,7 @@ describe("month names in a date", () => {
   it.each(["en-us", "fr", "de", "ja", "he"])(
     "should only keep the names in a date of %s when they differ (and aren't numbers)",
     (name) => {
-      const resolved = <Formats>locales[locale(name, undefined, true) ?? ""];
+      const resolved = locales[locale(name, undefined, true) ?? ""]!;
 
       expect(resolved.$months).toBeUndefined();
       // NOTE: German's short months in a date have a period (`15. Jan.`), Japanese's are numbers.
@@ -374,6 +374,31 @@ describe("month names in a date", () => {
 
     expect(Object.keys(custom)).not.toContain("$months");
     expect(yuga("2024-05-15").locale(custom).format("D MMMM")).toBe("15 май");
+  });
+
+  it("should use the names in a date a custom locale supplies", () => {
+    const months = Array.from({ length: 12 }, (_, index) => `month${index + 1}`);
+    const custom: yuga.Locale = {
+      name: "custom-in-date",
+      months,
+      monthsShort: months.map((name) => name.replace("month", "m")),
+      $months: months.map((name) => `of ${name}`),
+      $monthsShort: months.map((name) => name.replace("month", "of m")),
+      weekdays: yuga.en.weekdays,
+      ordinal: String,
+    };
+
+    yuga.locale(custom, undefined, true);
+
+    const day = yuga("2024-05-15").locale("custom-in-date");
+
+    expect(day.format("D MMMM")).toBe("15 of month5");
+    expect(day.format("D MMM")).toBe("15 of m5");
+    // NOTE: The standalone names without a day before the month.
+    expect(day.format("MMMM YYYY")).toBe("month5 2024");
+    expect(day.format("MMM")).toBe("m5");
+    // NOTE: A custom locale's are its own properties, a spread keeps them.
+    expect(Object.keys({ ...custom })).toContain("$months");
   });
 
   const inDate = ["D MMMM YYYY", "DD MMMM", "D [г.] MMMM", "MMMM", "MMMM D", "MMMM YYYY"];

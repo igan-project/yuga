@@ -25,6 +25,24 @@ declare module "yugajs" {
       monthsShort?: readonly string[];
 
       /**
+       * Month names used inside a date (`MMMM` of templates with a day before the month, such as `D
+       * MMMM`), Russian's genitive "мая" next to the standalone "май" of `months`. `months` by
+       * default.
+       *
+       * NOTE: `Intl` locales have them when they differ from the standalone names, and there they
+       * aren't enumerable (spreading one into a custom locale doesn't keep them). A custom locale
+       * may supply its own. Day.js's `months.f` (its locale files make `months` a function for
+       * those).
+       */
+      $months?: readonly string[] | undefined;
+
+      /**
+       * Short month names used inside a date (`MMM` of templates with a day before the month),
+       * `monthsShort` by default. The same as `$months` otherwise.
+       */
+      $monthsShort?: readonly string[] | undefined;
+
+      /**
        * Weekday names, Sunday first (`dddd`).
        */
       weekdays: readonly string[];

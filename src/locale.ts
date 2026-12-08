@@ -32,17 +32,6 @@ const MIN_DAYS_4 =
   "ADANATAXBEBGCHCZDEDKEEESFIFJFOFRGBGFGGGIGPGRHUIEIMISITJELILTLUMCMQNLNOPLPTRERUSESJSKSMVA";
 
 /**
- * A locale with the month names used in a date (`$months`, `$monthsShort`), Russian's genitive
- * "мая" next to the standalone "май". Only `Intl` locales have them, and only when they differ.
- *
- * NOTE: Day.js's `months.f` (and `months.s`), its locale files make `months` a function for those.
- */
-export type Formats = yuga.Locale & {
-  $months?: readonly string[] | undefined;
-  $monthsShort?: readonly string[] | undefined;
-};
-
-/**
  * A part of a date as an `Intl` format writes it (the month name, the day period).
  */
 const partOf = (format: Intl.DateTimeFormat, date: Date | number, type: string): string =>
@@ -61,13 +50,13 @@ const getters: PropertyDescriptorMap = {};
 /**
  * Adds a getter that reads its value once, then replaces itself with it.
  */
-const lazy = (key: string, read: (locale: Formats) => unknown): void => {
+const lazy = (key: string, read: (locale: yuga.Locale) => unknown): void => {
   getters[key] = {
     configurable: true,
     // NOTE: The names in a date (`$months`) aren't enumerable, so spreading an `Intl` locale into a
     // custom one doesn't keep them.
     enumerable: key[0] !== "$",
-    get(this: Formats) {
+    get(this: yuga.Locale) {
       const value = read(this);
 
       Object.defineProperty(this, key, { value, writable: true });
@@ -160,8 +149,8 @@ locales["en"] = en;
  * Builds a locale out of `Intl`, `undefined` when the tag is invalid or unsupported.
  *
  * NOTE: Names are standalone forms (Russian's nominative "май"), plus the month names used in a
- * date where they differ (its genitive "мая", see `Formats`). There's no `Intl` API for ordinal
- * suffixes so only English has them.
+ * date where they differ (its genitive "мая", `$months` of `yuga.Locale`). There's no `Intl` API
+ * for ordinal suffixes so only English has them.
  */
 const fromIntl = (name: string): yuga.Locale | undefined => {
   try {
@@ -174,7 +163,7 @@ const fromIntl = (name: string): yuga.Locale | undefined => {
   let periods: string[] | undefined;
 
   return Object.defineProperties(
-    <Formats>{
+    <yuga.Locale>{
       name,
       meridiem: (hour, _, isLowercase) => {
         const period = (periods ??= ((format) =>

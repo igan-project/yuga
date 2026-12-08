@@ -1,5 +1,4 @@
 import type { yuga } from "./index.js";
-import type { Formats } from "./locale.js";
 
 type Token = (
   instance: yuga.Yuga,
@@ -110,7 +109,8 @@ for (const [token, value] of [
 
 /**
  * The month names of templates with a day before the month (`"D MMMM"`, `"Do [de] MMMM"`): the
- * names used in a date where the locale has them (Russian's genitive "15 мая", see `Formats`).
+ * names used in a date where the locale has them (Russian's genitive "15 мая", `$months` of
+ * `yuga.Locale`).
  *
  * NOTE: Day.js's (and Moment.js's) `MONTHS_IN_FORMAT` of its `ru` and `uk` locale files, with an
  * optional `.` or `,` before the space after the day (Czech's "15. května"); `DD.MMM` has no space
@@ -125,8 +125,8 @@ const MONTHS_IN_FORMAT = /D[oD]?(\[[^[\]]*]|[.,]?\s)+MMMM?/;
  */
 const inDate: Record<string, Token> = {
   MMM: ({ M }, locale) =>
-    (<Formats>locale).$monthsShort?.[M] ?? short(locale.monthsShort, locale.months, M, 3),
-  MMMM: ({ M }, locale) => ((<Formats>locale).$months ?? locale.months)[M] ?? "",
+    locale.$monthsShort?.[M] ?? short(locale.monthsShort, locale.months, M, 3),
+  MMMM: ({ M }, locale) => (locale.$months ?? locale.months)[M] ?? "",
 };
 
 /**

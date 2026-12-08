@@ -61,6 +61,9 @@ const locale: yuga.Locale = {
     "December",
   ],
   monthsShort: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+  // NOTE: The names used inside a date (`D MMMM`), a custom locale may supply them.
+  $months: ["of January"],
+  $monthsShort: undefined,
   weekdays: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
   weekdaysShort: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
   weekdaysMin: ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"],
@@ -71,6 +74,10 @@ const locale: yuga.Locale = {
   ordinal: (n, token) => (token === "W" ? n : `${n}.`),
   invalidDate: "Invalid",
 };
+
+const monthsInDate: readonly string[] | undefined = yuga.en.$months;
+// @ts-expect-error -- Names are strings.
+const notMonths: yuga.Locale["$monthsShort"] = [1];
 
 // `Fields` (declarations/fields.d.ts): an instance is the class, like Day.js's `Dayjs`, both ways.
 const day: Yuga = yuga("2024-05-15 10:20");
@@ -287,7 +294,9 @@ export {
   loose,
   ls,
   marker,
+  monthsInDate,
   mutators,
+  notMonths,
   notUnit,
   offset,
   offsetName,
