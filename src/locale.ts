@@ -49,87 +49,98 @@ const partOf = (format: Intl.DateTimeFormat, date: Date | number, type: string):
   format.formatToParts(date).find((part) => part.type === type)!.value;
 
 /**
- * The getters of `Intl` locales, shared by all of them (they read the locale's `name`). By index:
- * the long and short months, the long, short and narrow weekdays, the short and long months in a
- * date (the month part of a date with its day), then `weekStart`, `yearStart` and `ordinal`.
+ * The getters of `Intl` locales, shared by all of them (they read the locale's `name`), in the
+ * order of a locale's keys: the names (see `names`), then `weekStart`, `yearStart` and `ordinal`.
  *
  * NOTE: perf, building formatters and `Intl.Locale`s is slow, each part is built on its first read
  * (most locales are only used for a few tokens). It then replaces its getter, a plain property is
- * as fast to read as the parts of other locales. The names in a date aren't enumerable, so
- * spreading an `Intl` locale into a custom one doesn't keep them.
+ * as fast to read as the parts of other locales.
  */
 const getters: PropertyDescriptorMap = {};
 
-[
-  "months",
-  "monthsShort",
-  "weekdays",
-  "weekdaysShort",
-  "weekdaysMin",
-  "$monthsShort",
-  "$months",
-  "weekStart",
-  "yearStart",
-  "ordinal",
-].forEach((key, index) => {
+/**
+ * Adds a getter that reads its value once, then replaces itself with it.
+ */
+const lazy = (key: string, read: (locale: Formats) => unknown): void => {
   getters[key] = {
     configurable: true,
-    enumerable: index < 5 || index > 6,
+    // NOTE: The names in a date (`$months`) aren't enumerable, so spreading an `Intl` locale into a
+    // custom one doesn't keep them.
+    enumerable: key[0] !== "$",
     get(this: Formats) {
-      const { name } = this;
-      let value: unknown;
-
-      if (index > 6) {
-        const tag = <Intl.Locale & { getWeekInfo(): { firstDay: number } }>new Intl.Locale(name);
-
-        value =
-          index > 8
-            ? tag.language === "en"
-              ? ordinal
-              : String
-            : index > 7
-              ? // NOTE: Day.js's `yearStart`, the days of the new year the first week needs. Intl's
-                // `minimalDays` is gone in Node.js 26, so it is CLDR's territories whose first week
-                // needs 4 days, the rest need 1.
-                RegExp(`^(..)*${tag.maximize().region}`).test(MIN_DAYS_4)
-                ? 4
-                : 1
-              : // NOTE: Intl's `firstDay` is 1 (Monday) to 7 (Sunday), Day.js's `weekStart` is 0
-                // (Sunday) to 6.
-                tag.getWeekInfo().firstDay % 7;
-      } else {
-        // NOTE: Months of 2000 and the week starting on Sunday, January 2nd 2000.
-        const isMonth = index < 2 || index > 4;
-        const type = isMonth ? "month" : "weekday";
-        const format = new Intl.DateTimeFormat(name, {
-          [type]: index % 2 ? "short" : index === 4 ? "narrow" : "long",
-          day: index > 4 ? "numeric" : undefined,
-        });
-        const names = Array.from({ length: isMonth ? 12 : 7 }, (_, at) =>
-          partOf(format, isMonth ? new Date(2000, at) : new Date(2000, 0, at + 2), type)
-        );
-
-        value =
-          // NOTE: Narrow names are ambiguous in some languages ("S" is both Sunday and Saturday),
-          // those use the first 2 letters of the short names instead ("Su", "Sa"), the same as most
-          // Day.js locales.
-          index === 4 && new Set(names).size < 7
-            ? this.weekdaysShort!.map((short) => short.slice(0, 2))
-            : // NOTE: The names in a date are only kept when they differ from the standalone ones,
-              // and aren't numbers (Czech's short month in a date is "1", Japanese's long one too).
-              index > 4 &&
-                (/\d/.test(names.join()) ||
-                  names.join() === this[index > 5 ? "months" : "monthsShort"]!.join())
-              ? undefined
-              : names;
-      }
+      const value = read(this);
 
       Object.defineProperty(this, key, { value, writable: true });
 
       return value;
     },
   };
-});
+};
+
+/**
+ * The lists of names of a locale: the key, what is named and the `Intl` style of the names. A key
+ * that starts with `$` has the names used in a date (the month part of a date with its day) of the
+ * key after the `$`.
+ */
+const names: [key: string, type: "month" | "weekday", style: "long" | "short" | "narrow"][] = [
+  ["months", "month", "long"],
+  ["monthsShort", "month", "short"],
+  ["weekdays", "weekday", "long"],
+  ["weekdaysShort", "weekday", "short"],
+  ["weekdaysMin", "weekday", "narrow"],
+  ["$monthsShort", "month", "short"],
+  ["$months", "month", "long"],
+];
+
+names.forEach(([key, type, style]) =>
+  lazy(key, (locale) => {
+    const isMonth = type === "month";
+    const inDate = key[0] === "$";
+    const format = new Intl.DateTimeFormat(locale.name, {
+      [type]: style,
+      day: inDate ? "numeric" : undefined,
+    });
+    // NOTE: Months of 2000 and the week starting on Sunday, January 2nd 2000.
+    const list = Array.from({ length: isMonth ? 12 : 7 }, (_, at) =>
+      partOf(format, isMonth ? new Date(2000, at) : new Date(2000, 0, at + 2), type)
+    );
+
+    // NOTE: Narrow names are ambiguous in some languages ("S" is both Sunday and Saturday), those
+    // use the first 2 letters of the short names instead ("Su", "Sa"), the same as most Day.js
+    // locales.
+    return style === "narrow" && new Set(list).size < 7
+      ? locale.weekdaysShort!.map((short) => short.slice(0, 2))
+      : // NOTE: The names in a date are only kept when they differ from the standalone ones, and
+        // aren't numbers (Czech's short month in a date is "1", Japanese's long one too).
+        inDate &&
+          (/\d/.test(list.join()) ||
+            list.join() === locale[<"months" | "monthsShort">key.slice(1)]!.join())
+        ? undefined
+        : list;
+  })
+);
+
+/**
+ * An `Intl.Locale` with its week (`getWeekInfo` isn't in TypeScript's library yet).
+ */
+type Tag = Intl.Locale & { getWeekInfo(): { firstDay: number } };
+
+/**
+ * The parts of a locale read off its `Intl.Locale`.
+ */
+const parts: Record<string, (tag: Tag) => unknown> = {
+  // NOTE: Intl's `firstDay` is 1 (Monday) to 7 (Sunday), Day.js's `weekStart` is 0 (Sunday) to 6.
+  weekStart: (tag) => tag.getWeekInfo().firstDay % 7,
+  // NOTE: Day.js's `yearStart`, the days of the new year the first week needs. Intl's `minimalDays`
+  // is gone in Node.js 26, so it is CLDR's territories whose first week needs 4 days, the rest need
+  // 1.
+  yearStart: (tag) => (RegExp(`^(..)*${tag.maximize().region}`).test(MIN_DAYS_4) ? 4 : 1),
+  // NOTE: There's no `Intl` API for ordinal suffixes, only English has them.
+  ordinal: (tag) => (tag.language === "en" ? ordinal : String),
+};
+
+// NOTE: After the names, a locale's keys are in the order of `getters`.
+for (const key in parts) lazy(key, ({ name }) => parts[key]!(<Tag>new Intl.Locale(name)));
 
 /**
  * The built-in English locale, the same as Day.js's `en`: the short names are sliced off the long
