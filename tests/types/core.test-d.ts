@@ -244,7 +244,22 @@ void yuga.$.short;
 yuga.$.formatToken("QQ", (instance, tokenLocale, format) => format(instance, "Q", tokenLocale));
 const parsed: number = yuga.$.parse(config, undefined);
 const parsedZone: string | undefined = yuga.$.zone(config);
+// @ts-expect-error -- Removed, the unit fields are computed by the instance.
 yuga.$.cascade(mutable);
+const epochOfParsable: number = yuga.$.epoch("2024-05-15");
+yuga.$.hook(
+  "preparse",
+  (previous) => (input, hookConfig) => previous?.(input, hookConfig) ?? input
+);
+yuga.$.hook("parseString", (previous) => (input, hookConfig, timeZone) => {
+  const result: number | undefined = previous?.(input, hookConfig, timeZone);
+
+  return result;
+});
+// @ts-expect-error -- `parse` isn't a hook, it is wrapped by assigning it.
+yuga.$.hook("parse", (previous: yuga.Utils["parse"]) => previous);
+// @ts-expect-error -- A `postformat` returns a string.
+yuga.$.hook("postformat", () => () => 1);
 yuga.$.handlers.set(Map, {
   parse: (handlerConfig, timeZone) => yuga.$.parse(handlerConfig, timeZone),
 });
@@ -278,6 +293,7 @@ export {
   diffs,
   en,
   epoch,
+  epochOfParsable,
   expandable,
   factory,
   fields,

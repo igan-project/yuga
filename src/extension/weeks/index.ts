@@ -94,7 +94,7 @@ const parseWeek = (wall: number[], raw: string, locale: yuga.Locale): void => {
  */
 export const weeks: yuga.Extension<undefined> = (_, Yuga) => {
   const { prototype } = Yuga;
-  // NOTE: `ww` before `w`, it shares its prefix.
+  // NOTE: Any order, tokens are read longest first (`ww` before `w`).
   const parseTokens = (yuga.$.parseTokens ??= {});
 
   yuga.$.formatToken("w", localeWeek);

@@ -1,5 +1,6 @@
 import { arraySupport } from "@/extension/array-support/index.js";
 import { customParseFormat } from "@/extension/custom-parse-format/index.js";
+import { iso } from "@/extension/iso/index.js";
 import { localizedFormat } from "@/extension/localized-format/index.js";
 import { objectSupport } from "@/extension/object-support/index.js";
 import { preParsePostFormat } from "@/extension/pre-parse-post-format/index.js";
@@ -19,23 +20,20 @@ const names = [
 
 type Name = (typeof names)[number];
 
-const { set } = Yuga.prototype;
-
 /**
  * Each extension's install, called directly: `yuga.extend` installs once.
  */
 const installers: Record<Name, () => void> = {
-  arraySupport: () => arraySupport(undefined, Yuga),
-  objectSupport: () => objectSupport(undefined, Yuga),
-  preParsePostFormat: () => preParsePostFormat(undefined, Yuga),
-  localizedFormat: () => localizedFormat(),
-  duration: () => duration(undefined, yuga),
-  customParseFormat: () => customParseFormat(undefined, Yuga),
+  arraySupport: () => arraySupport(undefined, Yuga, yuga),
+  objectSupport: () => objectSupport(undefined, Yuga, yuga),
+  preParsePostFormat: () => preParsePostFormat(undefined, Yuga, yuga),
+  localizedFormat: () => localizedFormat(undefined, Yuga, yuga),
+  duration: () => duration(undefined, yuga, Yuga),
+  customParseFormat: () => customParseFormat(undefined, Yuga, yuga),
 };
 
 /**
- * Removes every hook the extensions set (and object-support's `set`), then installs the extensions
- * in `order`.
+ * Removes every hook the extensions set, then installs the extensions in `order`.
  *
  * NOTE: The same module instance throughout, `vi.resetModules` doesn't run modules again in the
  * browser project.
@@ -46,10 +44,11 @@ const install = (order: readonly Name[]): void => {
   delete yuga.$.parseFormat;
   delete yuga.$.postformat;
   delete yuga.$.parseFormatted;
+  delete yuga.$.parseString;
+  delete yuga.$.zoneOf;
   delete yuga.$.parseTokens;
   delete (<{ tokensMap?: unknown }>yuga.$).tokensMap;
   delete (<Partial<typeof yuga.$>>yuga.$).parseTwoDigitYear;
-  Yuga.prototype.set = set;
 
   for (const name of order) installers[name]();
 };
@@ -64,14 +63,12 @@ const permutations = <T>(list: readonly T[]): T[][] =>
       )
     : [[]];
 
+const arabic = "٠١٢٣٤٥٦٧٨٩";
+
 /**
- * What each extension changes, as plain values, with the extensions installed in `order`.
+ * Registers the `hooks` locale, whose `preparse` and `postformat` read and write Arabic digits.
  */
-const results = (order: readonly Name[]) => {
-  install(order);
-
-  const arabic = "٠١٢٣٤٥٦٧٨٩";
-
+const registerLocale = (): string | undefined =>
   yuga.locale(
     {
       name: "hooks",
@@ -84,6 +81,13 @@ const results = (order: readonly Name[]) => {
     undefined,
     true
   );
+
+/**
+ * What each extension changes, as plain values, with the extensions installed in `order`.
+ */
+const results = (order: readonly Name[]) => {
+  install(order);
+  registerLocale();
 
   const base = yuga("2024-01-30T10:00:00");
 
@@ -106,6 +110,9 @@ const results = (order: readonly Name[]) => {
     yuga("05/15/2024 10:20 AM", "L LT").valueOf(),
     yuga("٠٥/١٥/٢٠٢٤", "L", "hooks").valueOf(),
     base.locale("hooks").format("LLL"),
+    base.set({ year: 2023, month: 1, hour: 5 }).valueOf(),
+    base.set({ hour: 5, month: 1, year: 2023 }).valueOf(),
+    base.set("hour", 5).valueOf(),
   ];
 };
 
@@ -147,6 +154,13 @@ describe("core hooks", () => {
     instance.subtract(2, "hours");
     instance.add(1);
     instance.format();
+    instance.set("hour", 3);
+    instance.set("month", 1);
+    instance.set("day", 0);
+    instance.hour(3);
+    instance.date(31);
+    instance.year(2020);
+    yuga(NaN).set(<never>{ hour: 1 });
 
     expect(handlers).not.toHaveBeenCalled();
 
@@ -156,6 +170,7 @@ describe("core hooks", () => {
     yuga(Temporal.PlainDate.from("2024-05-15"));
     instance.add({ days: 1 });
     instance.subtract(yuga.duration(1, "day"));
+    instance.set({ hour: 1 });
 
     expect(handlers.mock.calls.map(([key]) => key)).toEqual([
       Array,
@@ -164,7 +179,90 @@ describe("core hooks", () => {
       Temporal.PlainDate,
       Object,
       yuga.duration().constructor,
+      Object,
     ]);
+  });
+
+  it("should leave the class's `set` as it is, objects are set by a handler", () => {
+    install([]);
+    const { set } = Yuga.prototype;
+
+    install(names);
+
+    expect(Yuga.prototype.set).toBe(set);
+    expect(yuga.$.handlers.get(Object)?.set).toBeTypeOf("function");
+    expect(yuga("2024-05-15T10:20:30").set({ hour: 1, minute: 2 }).format("HH:mm:ss")).toBe(
+      "01:02:30"
+    );
+  });
+
+  it("should set by the handler of an object's class", () => {
+    install([]);
+
+    class Time {
+      constructor(
+        readonly hour: number,
+        readonly minute: number
+      ) {}
+    }
+
+    const handler = vi.fn<(instance: yuga.Yuga, time: Time) => yuga.Yuga>((instance, time) =>
+      instance.set("hour", time.hour).set("minute", time.minute)
+    );
+    const instance = yuga("2024-05-15T10:20:30");
+    const time = new Time(7, 45);
+
+    yuga.$.handlers.set(Time, { set: handler });
+
+    expect(instance.set(<never>time).format("YYYY-MM-DD HH:mm:ss")).toBe("2024-05-15 07:45:30");
+    expect(handler).toHaveBeenCalledExactlyOnceWith(instance, time);
+    // NOTE: An invalid instance stays as it is, the handler isn't asked.
+    expect(
+      yuga(NaN)
+        .set(<never>time)
+        .isValid()
+    ).toBe(false);
+    expect(handler).toHaveBeenCalledTimes(1);
+    // NOTE: By the value's own class: a plain object isn't a `Time`, and `add` has no handler here.
+    expect(instance.set(<never>{ hour: 7 }).valueOf()).toBe(instance.valueOf());
+    expect(instance.add(<never>time).isValid()).toBe(false);
+    expect(handler).toHaveBeenCalledTimes(1);
+  });
+
+  it("should read an object given to `set` as a unit without a handler, as before", () => {
+    install([]);
+    const instance = yuga("2024-05-15T10:20:30");
+    const handlers = vi.spyOn(yuga.$.handlers, "get");
+
+    // NOTE: No unit is named `[object Object]` (or `null`), so nothing is set: the same instance
+    // values as before core looked for a handler.
+    for (const values of [{ hour: 1 }, {}, null, [1], new Date(0)]) {
+      expect(instance.set(<never>values).valueOf()).toBe(instance.valueOf());
+      expect(instance.set(<never>values, 5).valueOf()).toBe(instance.valueOf());
+    }
+
+    expect(handlers.mock.calls.map(([key]) => key)).toEqual([
+      Object,
+      Object,
+      Object,
+      Object,
+      undefined,
+      undefined,
+      Array,
+      Array,
+      Date,
+      Date,
+    ]);
+
+    // NOTE: An object that reads as a unit still is one (`String` of it). With `object-support` a
+    // plain object is values by unit, as it was with its wrapper of `set`.
+    const unit = { toString: () => "hour" };
+
+    expect(instance.set(<never>unit, 3).hour()).toBe(3);
+    install(names);
+    expect(instance.set(<never>unit, 3).hour()).toBe(10);
+    expect(instance.set(<never>null).valueOf()).toBe(instance.valueOf());
+    expect(instance.set(<never>[1]).valueOf()).toBe(instance.valueOf());
   });
 
   it("should read other values as before without the extensions", () => {
@@ -216,5 +314,195 @@ describe("core hooks", () => {
 
     expect(yuga("2024-05-15").format("NESTED-MM")).toBe("(2024-05)");
     expect(postformat).toHaveBeenCalledTimes(1);
+  });
+});
+
+const installIso = (): void => iso(undefined, Yuga, yuga);
+
+const identity: NonNullable<yuga.Utils["preparse"]> = (input) => input;
+
+/**
+ * An extension of the test's own that reads and writes dates with slashes, on top of the hooks
+ * already set.
+ */
+const slashes = (): void => {
+  yuga.$.hook(
+    "preparse",
+    (previous) => (input, config) => (previous?.(input, config) ?? input).replaceAll("/", "-")
+  );
+  yuga.$.hook(
+    "postformat",
+    (previous) => (output, instance) =>
+      (previous?.(output, instance) ?? output).replaceAll("-", "/")
+  );
+};
+
+/**
+ * An extension of the test's own that reads the format `short` as `L`, on top of the hook already
+ * set.
+ */
+const short = (): void =>
+  yuga.$.hook(
+    "parseFormat",
+    (previous) => (format, config) => (previous?.(format, config) ?? format).replace("short", "L")
+  );
+
+describe("yuga.$.hook", () => {
+  const { parse } = yuga.$;
+  const seen: unknown[] = [];
+
+  /**
+   * An extension of the test's own that reads `"tokyo <date>"` as a date in Tokyo, with both of the
+   * hooks `iso` sets. It calls `this.parse` the same as `iso` does.
+   */
+  const tokyo = (): void => {
+    yuga.$.hook(
+      "parseString",
+      (previous) =>
+        function (this: yuga.Utils, input, config, timeZone) {
+          seen.push(this);
+
+          return input.startsWith("tokyo ")
+            ? this.parse({ ...config, parsable: input.slice(6) }, timeZone)
+            : previous?.(input, config, timeZone);
+        }
+    );
+    yuga.$.hook("zoneOf", (previous) => (config) => {
+      const { parsable } = config;
+
+      return typeof parsable === "string" && parsable.startsWith("tokyo ")
+        ? "Asia/Tokyo"
+        : previous?.(config);
+    });
+  };
+
+  afterEach(() => {
+    seen.length = 0;
+    yuga.tz.setDefault(undefined);
+  });
+
+  it("should pass undefined as the previous hook when none is set", () => {
+    const wrap = vi.fn<(previous: yuga.Utils["preparse"]) => typeof identity>(() => identity);
+
+    yuga.$.hook("preparse", wrap);
+
+    expect(wrap).toHaveBeenCalledExactlyOnceWith(undefined);
+    expect(yuga.$.preparse).toBe(identity);
+  });
+
+  it.each([
+    ["iso first", [installIso, tokyo]],
+    ["iso last", [tokyo, installIso]],
+  ])("should chain parseString and zoneOf with iso's, %s", (_, order) => {
+    for (const add of order) add();
+
+    // NOTE: `iso`'s own strings: a week date (it calls `this.parse`), an annotation (`zoneOf` calls
+    // `this.zone`), a date that doesn't exist, an unknown time zone.
+    expect(yuga("2024-W20-3").format("YYYY-MM-DD")).toBe("2024-05-15");
+    expect(yuga("2024-05-15T10:20:30+02:00[Europe/Paris]").tz()).toBe("Europe/Paris");
+    expect(yuga("2024-05-15T10:20:30+02:00[Europe/Paris]").valueOf()).toBe(
+      Date.parse("2024-05-15T08:20:30Z")
+    );
+    expect(yuga("2024-W54-1").isValid()).toBe(false);
+    expect(yuga("2024-05-15T10:20:30[Nowhere/Land]").isValid()).toBe(false);
+    // NOTE: The other extension's.
+    expect(yuga("tokyo 2024-05-15 10:00").toISOString()).toBe("2024-05-15T01:00:00.000Z");
+    expect(yuga("tokyo 2024-05-15 10:00").tz()).toBe("Asia/Tokyo");
+    expect(yuga("tokyo 2024-W20-3").format("YYYY-MM-DD Z")).toBe("2024-05-15 +09:00");
+    // NOTE: Strings neither reads are left to `Date`, in the default time zone.
+    expect(yuga("May 15, 2024 10:20").valueOf()).toBe(Date.parse("May 15, 2024 10:20"));
+    yuga.tz.setDefault("Asia/Kolkata");
+    expect(yuga("2024-136").format("YYYY-MM-DD Z")).toBe("2024-05-15 +05:30");
+    // NOTE: A hook is called on `yuga.$` wherever it is in the chain.
+    expect(seen.length).toBeGreaterThan(0);
+    expect(seen.every((self) => self === yuga.$)).toBe(true);
+    // NOTE: Hooks are plain properties, the fast path only looks at `parse` and `zone`.
+    expect(yuga.$.parse).toBe(parse);
+  });
+
+  it("should replace the hooks of others when one is assigned directly", () => {
+    installIso();
+    yuga.$.parseString = () => undefined;
+
+    expect(yuga("2024-W20-3").format("YYYY-MM-DD")).not.toBe("2024-05-15");
+
+    yuga.$.hook("postformat", () => (output) => `${output}a`);
+    yuga.$.postformat = (output) => `${output}!`;
+
+    expect(yuga("2024-05-15").format("YYYY")).toBe("2024!");
+  });
+
+  it("should compose preparse, the newest reads the output of the previous one", () => {
+    const given: unknown[] = [];
+
+    yuga.$.hook("preparse", (previous) => (input, config) => {
+      given.push(previous, config.parsable);
+
+      return input.replace("first", "second");
+    });
+    yuga.$.hook(
+      "preparse",
+      (previous) => (input, config) =>
+        (previous?.(input, config) ?? input).replace("second", "2024-05-15")
+    );
+
+    // NOTE: The other way around "first" would only become "second", an invalid date.
+    expect(yuga("first").format("YYYY-MM-DD")).toBe("2024-05-15");
+    expect(yuga("2024-05-16").format("YYYY-MM-DD")).toBe("2024-05-16");
+    // NOTE: The first hook has no previous one, and the config keeps the string as given.
+    expect(given).toEqual([undefined, "first", undefined, "2024-05-16"]);
+  });
+
+  it("should compose postformat, the newest rewrites the output of the previous one", () => {
+    yuga.$.hook("postformat", (previous) => (output, instance) => {
+      expect(previous).toBeUndefined();
+      expect(instance.year()).toBe(2024);
+
+      return `${output}a`;
+    });
+    yuga.$.hook(
+      "postformat",
+      (previous) => (output, instance) => `[${previous?.(output, instance) ?? output}]`
+    );
+
+    expect(yuga("2024-05-15").format("YYYY")).toBe("[2024a]");
+  });
+
+  it.each(["first", "last"])(
+    "should compose with pre-parse-post-format installed %s",
+    (position) => {
+      registerLocale();
+
+      if (position === "first") installers.preParsePostFormat();
+
+      slashes();
+
+      if (position === "last") installers.preParsePostFormat();
+
+      const instance = yuga("٢٠٢٤/٠٥/١٥", { locale: "hooks" });
+
+      expect(instance.valueOf()).toBe(new Date(2024, 4, 15).getTime());
+      expect(instance.format("YYYY-MM-DD")).toBe("٢٠٢٤/٠٥/١٥");
+      expect(yuga("2024/05/16 10:20").format("YYYY-MM-DD HH:mm")).toBe("2024/05/16 10:20");
+    }
+  );
+
+  it("should compose parseFormat, localized-format expands the format of the previous hook", () => {
+    installers.customParseFormat();
+    short();
+    installers.localizedFormat();
+
+    expect(yuga("05/15/2024", "short").valueOf()).toBe(new Date(2024, 4, 15).getTime());
+    expect(yuga("05/15/2024 10:20 AM", "L LT").valueOf()).toBe(
+      new Date(2024, 4, 15, 10, 20).getTime()
+    );
+
+    // NOTE: The other way around nothing expands the `L` it writes, the order is the caller's.
+    delete yuga.$.parseFormat;
+    installers.localizedFormat();
+    short();
+
+    expect(yuga("05/15/2024", "short").isValid()).toBe(false);
+    expect(yuga("05/15/2024", "L").valueOf()).toBe(new Date(2024, 4, 15).getTime());
   });
 });

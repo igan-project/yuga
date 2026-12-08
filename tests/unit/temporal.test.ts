@@ -586,7 +586,7 @@ describe("Temporal", () => {
       yuga.plug(plugin);
 
       expect(plugin).toHaveBeenCalledTimes(1);
-      expect(plugin).toHaveBeenCalledWith(undefined, yuga);
+      expect(plugin).toHaveBeenCalledWith(undefined, yuga, Yuga);
     });
 
     it("should extend with the class and config", () => {
@@ -594,7 +594,7 @@ describe("Temporal", () => {
 
       yuga.extend(extension, { option: true });
 
-      expect(extension).toHaveBeenCalledWith({ option: true }, Yuga);
+      expect(extension).toHaveBeenCalledWith({ option: true }, Yuga, yuga);
     });
   });
 });

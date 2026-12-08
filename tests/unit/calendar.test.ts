@@ -16,6 +16,7 @@ beforeAll(() => {
 
 afterEach(() => {
   vi.useRealTimers();
+  yuga.tz.setDefault(undefined);
 });
 
 const reference = "2024-05-15T10:20:30";
@@ -154,6 +155,18 @@ describe("calendar (time zones)", () => {
 
     expect(yuga.tz(at, "America/New_York").calendar(ref)).toBe("Today at 10:00 PM");
     expect(yuga.tz(at, "Asia/Tokyo").calendar(ref)).toBe("Tomorrow at 11:00 AM");
+  });
+
+  it("Should read a string reference in the default time zone", () => {
+    yuga.tz.setDefault("Pacific/Kiritimati");
+    const date = yuga("2024-05-15 12:00");
+
+    // NOTE: 23:00 on the 14th in Kiritimati (UTC+14) is the 14th there, and 05:00 on the 14th in
+    // New York.
+    expect(date.calendar("2024-05-14 23:00")).toBe("Tomorrow at 12:00 PM");
+    expect(date.calendar("2024-05-15 01:00")).toBe("Today at 12:00 PM");
+    expect(date.calendar(yuga("2024-05-16 01:00"))).toBe("Yesterday at 12:00 PM");
+    expect(date.tz("America/New_York").calendar("2024-05-15 01:00")).toBe("Today at 6:00 PM");
   });
 });
 

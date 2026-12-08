@@ -41,7 +41,7 @@ export const wallToEpoch = (wall: readonly number[], timeZone: string | undefine
  * same as the `Date` constructor. A single value (`[2024]`) is January 1st of the year, the same as
  * the string `"2024"`.
  */
-export const arraySupport: yuga.Extension<void> = () => {
+export const arraySupport: yuga.Extension<undefined> = () => {
   yuga.$.handlers.set(Array, {
     parse(config, timeZone) {
       const parsable = <readonly number[]>config.parsable;

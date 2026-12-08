@@ -135,9 +135,13 @@ export const templateFor = (locale: yuga.Locale, token: string): string => {
 };
 
 /**
- * The formats already expanded, by locale.
+ * The formats already expanded, by locale: at most 256 each, when full every format of the locale
+ * is dropped.
+ *
+ * NOTE: A `Map`, a format can have the name of a property of `Object.prototype` (`"toLocaleString"`
+ * has an `l`).
  */
-const expanded = new WeakMap<yuga.Locale, Record<string, string>>();
+const expanded = new WeakMap<yuga.Locale, Map<string, string>>();
 
 const REGEX_TOKEN = /(\[[^\]]{1,256}])|(LTS?|l{1,4}|L{1,4})/g;
 
@@ -159,26 +163,42 @@ const REGEX_TOKEN = /(\[[^\]]{1,256}])|(LTS?|l{1,4}|L{1,4})/g;
  * yuga("2024-05-15T10:20").format("LLL"); // "May 15, 2024 10:20 AM"
  * ```
  */
-export const localizedFormat = (): void => {
+export const localizedFormat: yuga.Extension<undefined> = () => {
   ["LT", "LTS", "L", "LL", "LLL", "LLLL", "l", "ll", "lll", "llll"].forEach((token) =>
     yuga.$.formatToken(token, (instance, locale, format) =>
       format(instance, templateFor(locale, token), locale)
     )
   );
 
-  // NOTE: Most formats have no localized token, they skip the locale.
-  yuga.$.parseFormat = (format, { locale: preset }) => {
+  // NOTE: Composes with the hooks of other extensions (`hook`): it expands the format the one set
+  // before returns. Most formats have no localized token, they skip the locale.
+  yuga.$.hook("parseFormat", (previous) => (format, config) => {
+    const { locale: preset } = config;
+
+    format = previous?.(format, config) ?? format;
+
     if (!/l/i.test(format)) return format;
 
     // NOTE: The locale of a string parsable is the same as core's (`localeNameOf`).
     const locale =
       yuga.locales[(preset && yuga.locale(preset, undefined, true)) || yuga.locale()] ?? yuga.en;
-    const formats = expanded.get(locale) ?? {};
+    let formats = expanded.get(locale);
 
-    expanded.set(locale, formats);
+    if (!formats) expanded.set(locale, (formats = new Map()));
 
-    return (formats[format] ??= format.replace(REGEX_TOKEN, (token, text?: string) =>
-      text ? token : templateFor(locale, token)
-    ));
-  };
+    let result = formats.get(format);
+
+    if (result === undefined) {
+      if (formats.size > 255) formats.clear();
+
+      formats.set(
+        format,
+        (result = format.replace(REGEX_TOKEN, (token, text?: string) =>
+          text ? token : templateFor(locale, token)
+        ))
+      );
+    }
+
+    return result;
+  });
 };

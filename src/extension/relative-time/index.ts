@@ -149,6 +149,7 @@ const intlUnits: Record<string, Intl.RelativeTimeFormatUnit> = {
 };
 
 // NOTE: perf, building `Intl` formatters is slow, they're built on first use and cached.
+// NOTE: Bounded by the names of the registered locales (core builds at most 512 out of `Intl`).
 const cache: Record<string, Intl.RelativeTimeFormat | Intl.NumberFormat> = Object.create(null);
 
 /**

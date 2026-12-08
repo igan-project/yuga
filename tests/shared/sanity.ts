@@ -185,8 +185,10 @@ export const describeSanity = (module: typeof Module): void => {
       expect(yuga.Ls).toBe(yuga.locales);
       expect(yuga.locales["en"]).toBe(yuga.en);
       expect(yuga.$.parse).toBeTypeOf("function");
-      expect(yuga.$.cascade).toBeTypeOf("function");
+      expect(yuga.$).not.toHaveProperty("cascade");
       expect(yuga.$.zone).toBeTypeOf("function");
+      expect(yuga.$.epoch).toBeTypeOf("function");
+      expect(yuga.$.hook).toBeTypeOf("function");
       expect(yuga.$.format).toBe("YYYY-MM-DDTHH:mm:ssZ");
     });
 
@@ -521,7 +523,7 @@ export const describeSanity = (module: typeof Module): void => {
       yuga.extend(extension, { option: 2 });
 
       expect(extension).toHaveBeenCalledTimes(1);
-      expect(extension).toHaveBeenCalledWith({ option: 1 }, Yuga);
+      expect(extension).toHaveBeenCalledWith({ option: 1 }, Yuga, yuga);
     });
 
     it("should install a plugin once, with its config and the factory", () => {
@@ -531,7 +533,7 @@ export const describeSanity = (module: typeof Module): void => {
       yuga.plug(plugin, "second");
 
       expect(plugin).toHaveBeenCalledTimes(1);
-      expect(plugin).toHaveBeenCalledWith("first", yuga);
+      expect(plugin).toHaveBeenCalledWith("first", yuga, Yuga);
     });
 
     it("should install different functions separately", () => {

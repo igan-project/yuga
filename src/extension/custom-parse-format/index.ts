@@ -5,10 +5,10 @@ declare module "yugajs" {
     export interface Utils {
       /**
        * The regex of each built-in format parsing token, every token has a single capturing group.
-       * The order of the keys is the order of the alternation, longer tokens come first (`YYYY`
-       * before `YY`). Extensions add tokens with `parseTokens` instead.
+       * A longer token is read before a shorter one that shares its prefix (`YYYY` before `YY`),
+       * whatever the order of the keys. Extensions add tokens with `parseTokens` instead.
        *
-       * NOTE: Formats are compiled once, changes only apply to formats not used yet.
+       * NOTE: Formats are compiled once and cached, changes only apply to formats not used yet.
        *
        * Available with `yugajs/extension/custom-parse-format`.
        */
@@ -51,12 +51,26 @@ const { create } = Yuga;
 const PARSE_ONLY = /^(?:S|SS|Y|X|x)$/;
 
 /**
+ * The characters with a meaning in a regex, escaped in literal text and in the names of tokens.
+ */
+const REGEX_SPECIAL = /[.*+?^${}()|[\]\\]/g;
+
+/**
  * Compiled formats, the prototype is `null` so formats such as "constructor" are safe to use.
  *
  * NOTE: Formats are compiled once, changes to `tokensMap` and `parseTokens` don't apply to formats
- * already used.
+ * already used (until the cache is full, see `compiled`).
  */
 const parsers: Record<string, Parser> = Object.create(null);
+
+/**
+ * How many formats are compiled, at most 1000: when full every format is dropped, the ones still in
+ * use are compiled again (the same as core's templates).
+ *
+ * NOTE: perf, counted in `compile` so a cached format costs nothing more, and the formats are
+ * deleted rather than replaced: `parsers` stays a constant, which is faster to read.
+ */
+let compiled = 0;
 
 /**
  * A word in a parsed string (a month name), and words separated by spaces (a meridiem: `Intl`'s
@@ -65,8 +79,8 @@ const parsers: Record<string, Parser> = Object.create(null);
 const word = "([^\\d\\s\\-_:/,()]+)";
 const words = "([^\\d\\s\\-_:/,()]+(?:\\s[^\\d\\s\\-_:/,()]+)*)";
 
-// NOTE: Longer tokens must come before shorter tokens that share their prefix (`YYYY` before `YY`),
-// the order of the keys is the order of the alternation in the tokens regex.
+// NOTE: The order of the keys is for reading only, `compile` sorts the names longest first (`YYYY`
+// before `YY`).
 const tokensMap: Record<string, string> = {
   YYYY: "([+-]\\d{6}|\\d{4})",
   YY: "(\\d{2})",
@@ -104,7 +118,8 @@ const tokensMap: Record<string, string> = {
 
 /**
  * Compiles a format into the regex used to match it, text in brackets is literal (`"[at] HH:mm"`).
- * The tokens of `parseTokens` come before the built-in ones.
+ * The tokens of `parseTokens` and the built-in ones are read longest first, whatever order they
+ * were added in (`EE` before `E`, and `YYYY` before a custom `YYY`).
  *
  * NOTE: Text after the format is ignored, the same as Day.js and Moment.js (`"2024-05-15 extra"`).
  */
@@ -114,10 +129,22 @@ const compile = (format: string): Parser => {
   const tokens: string[] = [];
   const applies: Parser[3] = [];
   let strict = "";
+
+  if (++compiled > 1000) {
+    for (const key in parsers) delete parsers[key];
+    compiled = 1;
+  }
+
   // NOTE: Each bracket, token or other character in turn, tokens come before single characters.
   const source = format.replace(
     new RegExp(
-      `\\[([^\\]]{0,256})]|${[...Object.keys(custom), ...Object.keys(map)].join("|")}|[^]`,
+      `\\[([^\\]]{0,256})]|${[...Object.keys(custom), ...Object.keys(map)]
+        // NOTE: Sorted before escaping, an escaped name is longer. Empty names would match
+        // everywhere.
+        .filter(Boolean)
+        .toSorted((a, b) => b.length - a.length)
+        .map((name) => name.replace(REGEX_SPECIAL, "\\$&"))
+        .join("|")}|[^]`,
       "g"
     ),
     (part, literal?: string) => {
@@ -128,7 +155,7 @@ const compile = (format: string): Parser => {
       // NOTE: The format for the strict check, the tokens `format` can't write are placeholders.
       strict += PARSE_ONLY.test(part) ? "[\0]" : part;
 
-      if (pattern === undefined) return (literal ?? part).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      if (pattern === undefined) return (literal ?? part).replace(REGEX_SPECIAL, "\\$&");
 
       tokens.push(part);
       applies.push(own?.[1]);

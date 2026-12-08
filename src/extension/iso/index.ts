@@ -61,52 +61,65 @@ const calendar = (input: string): string | undefined => {
  * `ISO` matches are read by Temporal (`ZonedDateTime`, `Instant`, or a `PlainDateTime` that core
  * reads in the instance's time zone). Strings it doesn't match are left to `Date`.
  */
-export const iso: yugaType.Extension<void> = () => {
-  yuga.$.parseString = function (this: yugaType.Utils, input, config, timeZone) {
-    const date = calendar(input);
+export const iso: yugaType.Extension<undefined> = () => {
+  // NOTE: Added with `hook`, on top of the hooks of other extensions: a string that isn't ISO 8601
+  // (or has no annotation) is left to the one set before, a date that doesn't exist is invalid.
+  yuga.$.hook(
+    "parseString",
+    (previous) =>
+      function (this: yugaType.Utils, input, config, timeZone) {
+        const date = calendar(input);
 
-    if (date === undefined) return NaN;
-    if (date !== input) return this.parse({ ...config, parsable: date }, timeZone);
+        if (date === undefined) return NaN;
+        if (date !== input) return this.parse({ ...config, parsable: date }, timeZone);
 
-    const match = ISO.exec(input);
+        const match = ISO.exec(input);
 
-    if (!match) return undefined;
-    if (/u-ca=(?!iso8601])/i.test(match[5]!)) return NaN;
+        if (!match) return previous?.(input, config, timeZone);
+        if (/u-ca=(?!iso8601])/i.test(match[5]!)) return NaN;
 
-    try {
-      return match[4]
-        ? Temporal.ZonedDateTime.from(input).epochMilliseconds
-        : match[3]
-          ? Temporal.Instant.from(input).epochMilliseconds
-          : // NOTE: Normalized (basic format, a `,` fraction, annotations) for core's wall-clock
-            // regex, which reads it in the instance's time zone. 3 digits, it reads `.5` as 5 ms.
-            this.parse(
-              {
-                ...config,
-                parsable: Temporal.PlainDateTime.from(input).toString({
-                  fractionalSecondDigits: 3,
-                }),
-              },
-              timeZone
-            );
-    } catch {
-      // NOTE: An unknown time zone, or an offset it doesn't have.
-      return NaN;
-    }
-  };
+        try {
+          return match[4]
+            ? Temporal.ZonedDateTime.from(input).epochMilliseconds
+            : match[3]
+              ? Temporal.Instant.from(input).epochMilliseconds
+              : // NOTE: Normalized (basic format, a `,` fraction, annotations) for core's wall-clock
+                // regex, which reads it in the instance's time zone. 3 digits, it reads `.5` as 5 ms.
+                this.parse(
+                  {
+                    ...config,
+                    parsable: Temporal.PlainDateTime.from(input).toString({
+                      fractionalSecondDigits: 3,
+                    }),
+                  },
+                  timeZone
+                );
+        } catch {
+          // NOTE: An unknown time zone, or an offset it doesn't have.
+          return NaN;
+        }
+      }
+  );
 
   // NOTE: The time zone of an annotation, `zone` asks only when the config sets none (`zone`, `utc`).
-  yuga.$.zoneOf = function (this: yugaType.Utils, { parsable, format }) {
-    const name =
-      !format && typeof parsable === "string" && parsable.endsWith("]")
-        ? ISO.exec(calendar(parsable) ?? "")?.[4]
-        : undefined;
+  yuga.$.hook(
+    "zoneOf",
+    (previous) =>
+      function (this: yugaType.Utils, config) {
+        const { parsable, format } = config;
+        const name =
+          !format && typeof parsable === "string" && parsable.endsWith("]")
+            ? ISO.exec(calendar(parsable) ?? "")?.[4]
+            : undefined;
 
-    try {
-      return name && this.zone({ zone: name });
-    } catch {
-      // NOTE: An unknown time zone, the string is invalid.
-      return undefined;
-    }
-  };
+        if (!name) return previous?.(config);
+
+        try {
+          return this.zone({ zone: name });
+        } catch {
+          // NOTE: An unknown time zone, the string is invalid.
+          return undefined;
+        }
+      }
+  );
 };

@@ -13,7 +13,8 @@ export const read = (path: string) => readFileSync(fromRoot(path), "utf8");
 
 export const packageJson = <
   {
-    exports: Record<string, string | Record<string, string | Record<string, string>>>;
+    name: string;
+    exports: Record<string, string | Record<string, string>>;
     sideEffects?: boolean;
   }
 >JSON.parse(read("package.json"));
@@ -54,7 +55,7 @@ export const entryScripts = () =>
  */
 export const resolveExport = (
   subpath: string,
-  condition: "import" | "types"
+  condition: "default" | "types"
 ): string | undefined => {
   for (const [key, target] of Object.entries(packageJson.exports)) {
     const [prefix, suffix] = key.split("*");
@@ -66,13 +67,13 @@ export const resolveExport = (
           subpath.length > prefix!.length + suffix.length;
     if (!matches) continue;
 
-    // NOTE: `"."` nests its conditions under `import` (`types` and `default`), the others have `types`
-    // and `import` at the top.
-    const nested = typeof target === "object" ? target["import"] : undefined;
-    const conditions = <Record<string, string | undefined>>(
-      (typeof nested === "object" ? { import: nested["default"], types: nested["types"] } : target)
-    );
-    const path = conditions[condition];
+    // NOTE: A string target (`./package.json`) is the file for every condition but `types`.
+    const path =
+      typeof target === "string"
+        ? condition === "default"
+          ? target
+          : undefined
+        : target[condition];
 
     // NOTE: Node.js replaces every `*` of the target with the match, not only the first.
     return suffix === undefined
@@ -82,12 +83,17 @@ export const resolveExport = (
 };
 
 /**
- * Runs an ES module script in a new Node.js process from the root (so `yugajs` resolves to the
- * package itself, the way an app resolves it) and returns what it printed. The script prints one
- * JSON line.
+ * Runs a script in a new Node.js process from the root (so `yugajs` resolves to the package itself,
+ * the way an app resolves it) and returns what it printed. The script prints one JSON line. It's an
+ * ES module, or a CommonJS one (which has `require`) with `type`.
  */
-export const run = (script: string, flags: string[] = [], env: Record<string, string> = {}) => {
-  const result = spawnSync(process.execPath, [...flags, "--input-type=module", "-e", script], {
+export const run = (
+  script: string,
+  flags: string[] = [],
+  env: Record<string, string> = {},
+  type: "module" | "commonjs" = "module"
+) => {
+  const result = spawnSync(process.execPath, [...flags, `--input-type=${type}`, "-e", script], {
     cwd: root,
     encoding: "utf8",
     env: { ...process.env, ...env },
