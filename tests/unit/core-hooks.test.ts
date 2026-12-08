@@ -25,12 +25,12 @@ const { set } = Yuga.prototype;
  * Each extension's install, called directly: `yuga.extend` installs once.
  */
 const installers: Record<Name, () => void> = {
-  arraySupport: () => arraySupport(undefined, Yuga),
-  objectSupport: () => objectSupport(undefined, Yuga),
-  preParsePostFormat: () => preParsePostFormat(undefined, Yuga),
-  localizedFormat: () => localizedFormat(undefined, Yuga),
-  duration: () => duration(undefined, yuga),
-  customParseFormat: () => customParseFormat(undefined, Yuga),
+  arraySupport: () => arraySupport(undefined, Yuga, yuga),
+  objectSupport: () => objectSupport(undefined, Yuga, yuga),
+  preParsePostFormat: () => preParsePostFormat(undefined, Yuga, yuga),
+  localizedFormat: () => localizedFormat(undefined, Yuga, yuga),
+  duration: () => duration(undefined, yuga, Yuga),
+  customParseFormat: () => customParseFormat(undefined, Yuga, yuga),
 };
 
 /**

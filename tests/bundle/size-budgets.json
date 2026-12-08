@@ -9,7 +9,7 @@
   "extension/day-of-year": 200,
   "extension/is-between": 230,
   "extension/is-leap-year": 120,
-  "extension/is-today": 260,
+  "extension/is-today": 230,
   "extension/iso": 680,
   "extension/locale-data": 500,
   "extension/localized-format": 850,

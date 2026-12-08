@@ -23,10 +23,27 @@ const optional = defineExtension<Config | undefined>((config, Yuga) => {
   void suffix;
   void proto;
 });
+// NOTE: An extension is given the class, then the factory: it needs no import of `yugajs`.
+const targets = defineExtension<undefined>((_, yugaClass, factory) => {
+  const created: yuga.Yuga = yugaClass.create(0, undefined);
+  const zoned: yuga.Yuga = yugaClass.create(0, "UTC", "en", null);
+  const built: yuga.Yuga = new yugaClass({ parsable: 0 });
+  const proto: yuga.Yuga = yugaClass.prototype;
+  const same: yuga.Factory = factory;
+  const now: yuga.Yuga = factory();
+
+  // @ts-expect-error the class's internal constructor (an epoch and a zone) isn't part of its type
+  void new yugaClass(0, "UTC");
+  // @ts-expect-error the time zone is required, `undefined` is the system's
+  yugaClass.create(0);
+
+  void [created, zoned, built, proto, same, now];
+});
 const typed: yuga.Extension<Config> = configured;
 
 yuga.extend(configured, { suffix: "!" });
 yuga.extend(plain);
+yuga.extend(targets);
 yuga.extend(typed, { suffix: "?" });
 yuga.extend(optional);
 yuga.extend(optional, { suffix: "!" });

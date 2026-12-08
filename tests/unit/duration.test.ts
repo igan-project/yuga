@@ -415,12 +415,12 @@ describe("duration humanize (against Day.js)", () => {
 
     expect(value.humanize()).toBe("an hour");
 
-    relativeTime({ thresholds: [...thresholds] }, Yuga);
+    relativeTime({ thresholds: [...thresholds] }, Yuga, yuga);
 
     try {
       expect(value.humanize()).toBe("50 minutes");
     } finally {
-      relativeTime(undefined, Yuga);
+      relativeTime(undefined, Yuga, yuga);
     }
   });
 

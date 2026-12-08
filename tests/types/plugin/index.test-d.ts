@@ -23,10 +23,19 @@ const optional = definePlugin<Config | undefined>((config, factory) => {
   void prefix;
   void now;
 });
+// NOTE: A plugin is given the factory, then the class.
+const targets = definePlugin<undefined>((_, factory, yugaClass) => {
+  const created: yuga.Yuga = yugaClass.create(0, undefined);
+  const same: yuga.YugaClass = yugaClass;
+  const now: yuga.Yuga = factory();
+
+  void [created, same, now];
+});
 const typed: yuga.Plugin<Config> = configured;
 
 yuga.plug(configured, { prefix: "!" });
 yuga.plug(plain);
+yuga.plug(targets);
 yuga.plug(typed, { prefix: "?" });
 // NOTE: An optional config can be left out, the same as `yuga.extend`.
 yuga.plug(optional);
