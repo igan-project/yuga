@@ -15,34 +15,41 @@ declare module "yugajs" {
        * The time from now to the instance in words (`"2 hours ago"`, `"in a day"`), Day.js's
        * `relativeTime` plugin. Past is "ago", future is "in".
        *
-       * @param withoutSuffix - Drop the "ago" / "in" (`"2 hours"`).
+       * @param withoutSuffix - Drop the "ago" / "in" (`"2 hours"`), or the options.
        */
-      fromNow(withoutSuffix?: boolean): string;
+      fromNow(withoutSuffix?: boolean | RelativeTimeOptions): string;
       /**
        * The time from a date to the instance in words, `yuga("2024-01-01").from("2024-01-03")` is
        * `"2 days ago"`.
        */
-      from(date?: yuga.Parsable, withoutSuffix?: boolean): string;
+      from(date?: yuga.Parsable, withoutSuffix?: boolean | RelativeTimeOptions): string;
       /**
        * The time from the instance to now in words (`"in 2 hours"` for an instance in the past).
        */
-      toNow(withoutSuffix?: boolean): string;
+      toNow(withoutSuffix?: boolean | RelativeTimeOptions): string;
       /**
        * The time from the instance to a date in words, `yuga("2024-01-01").to("2024-01-03")` is
        * `"in 2 days"`.
        */
-      to(date?: yuga.Parsable, withoutSuffix?: boolean): string;
+      to(date?: yuga.Parsable, withoutSuffix?: boolean | RelativeTimeOptions): string;
     }
   }
 }
 
 /**
  * A word of a locale's `relativeTime`, `%d` is the count. A function gets the count,
- * `withoutSuffix`, the key (`"mm"`) and whether it's the future.
+ * `withoutSuffix`, the key (`"mm"`), whether it's the future and the `numeric` asked for (`"never"`
+ * is words without the count).
  */
 export type RelativeTimeFormatter =
   | string
-  | ((count: number, withoutSuffix: boolean | undefined, key: string, isFuture: boolean) => string);
+  | ((
+      count: number,
+      withoutSuffix: boolean | undefined,
+      key: string,
+      isFuture: boolean,
+      numeric: RelativeTimeNumeric | undefined
+    ) => string);
 
 /**
  * What `future` and `past` wrap the words with, `%s` is the words (`"in %s"`). A function gets the
@@ -70,6 +77,41 @@ export interface RelativeTimeStrings {
   y?: RelativeTimeFormatter;
   yy?: RelativeTimeFormatter;
   [key: string]: RelativeTimeFormatter | RelativeTimeWrapper | undefined;
+}
+
+/**
+ * Whether the words show a count, `Intl.RelativeTimeFormat`'s `numeric` with `"never"`:
+ *
+ * - `"auto"`: words for a single unit, `"a minute ago"` and `"a day ago"` in `en` (Day.js's),
+ *   `"yesterday"` and `"last month"` from `Intl` (which only has words for a day, a month, a year
+ *   and "now": other units stay counts, `"il y a 1 minute"`, and so does the text without the
+ *   suffix).
+ * - `"always"`: counts, `"1 minute ago"`, `"1 day ago"`. A locale with its own `relativeTime` gets
+ *   the plural key with a count of 1 (`"mm"` for `"m"`, `"ss"` for `"s"`), its singular key when it
+ *   has none.
+ * - `"never"`: no counts, `"auto"`'s words for a single unit and the unit alone for more, `"minutes
+ *   ago"`, `"in days"`. A locale's own strings drop their `%d` (`"%d mins"` is `"mins"`), a
+ *   function gets `"never"` and words it itself. `Intl` can't name a unit without its count:
+ *   locales built from it are `"auto"`.
+ *
+ * Omitted, the locale's own: words for `en` and locales with a `relativeTime` object, counts from
+ * `Intl` for the others.
+ */
+export type RelativeTimeNumeric = "auto" | "always" | "never";
+
+/**
+ * The options of `fromNow`, `from`, `toNow` and `to`.
+ */
+export interface RelativeTimeOptions {
+  /**
+   * Drop the "ago" / "in" (`"2 hours"`).
+   */
+  withoutSuffix?: boolean;
+  /**
+   * Words or counts (`"a minute ago"`, `"1 minute ago"` or `"minutes ago"`), the one `relativeTime`
+   * was installed with when omitted (see `RelativeTimeNumeric`).
+   */
+  numeric?: RelativeTimeNumeric;
 }
 
 /**
@@ -101,6 +143,11 @@ export interface RelativeTimeConfig {
    * Rounds the count of a step, `Math.round` by default.
    */
   rounding?: (value: number) => number;
+  /**
+   * Words or counts (`"a minute ago"`, `"1 minute ago"` or `"minutes ago"`), the locale's own by
+   * default (see `RelativeTimeNumeric`).
+   */
+  numeric?: RelativeTimeNumeric;
 }
 
 const defaultThresholds: readonly RelativeTimeThreshold[] = [
@@ -118,22 +165,33 @@ const defaultThresholds: readonly RelativeTimeThreshold[] = [
 ];
 
 /**
- * Day.js's English strings, used by `en` and by locales `Intl` can't build.
+ * A count of an English unit, `"1 minute"` and `"2 minutes"`, `"minutes"` for `"never"`.
+ */
+const counted =
+  (unit: string): RelativeTimeFormatter =>
+  (count, _withoutSuffix, _key, _isFuture, numeric) =>
+    numeric === "never" ? `${unit}s` : `${count} ${unit}${count === 1 ? "" : "s"}`;
+
+/**
+ * Day.js's English strings, used by `en` and by locales `Intl` can't build. The counts are words
+ * for 1 (`"1 minute"`), what `numeric: "always"` and `humanize({ round: false })` give, and the
+ * unit alone for `"never"` (`"minutes"`).
  */
 const english: RelativeTimeStrings = {
   future: "in %s",
   past: "%s ago",
   s: "a few seconds",
+  ss: counted("second"),
   m: "a minute",
-  mm: "%d minutes",
+  mm: counted("minute"),
   h: "an hour",
-  hh: "%d hours",
+  hh: counted("hour"),
   d: "a day",
-  dd: "%d days",
+  dd: counted("day"),
   M: "a month",
-  MM: "%d months",
+  MM: counted("month"),
   y: "a year",
-  yy: "%d years",
+  yy: counted("year"),
 };
 
 /**
@@ -176,21 +234,33 @@ const wordsOf = (
   key: string,
   count: number,
   isFuture: boolean,
-  withoutSuffix: boolean | undefined
+  withoutSuffix: boolean | undefined,
+  numeric: RelativeTimeNumeric | undefined
 ): string => {
-  if (strings) {
-    const format = <RelativeTimeFormatter>strings[key];
-
-    return typeof format === "string"
-      ? format.replace("%d", String(count))
-      : format(count, withoutSuffix, key, isFuture);
-  }
-
-  const unit = intlUnits[key[0]!]!;
   // NOTE: Singular keys ("a minute") are a count of 1, `"s"` (a few seconds) keeps its count.
   const amount = key.length > 1 || key === "s" ? count : 1;
 
-  if (!withoutSuffix) return rtfOf(name).format(isFuture ? amount : -amount, unit);
+  if (strings) {
+    if (numeric === "always" && key.length === 1 && strings[key + key]) {
+      key += key;
+      count = amount;
+    }
+
+    // NOTE: A plural key the locale doesn't have (`"ss"`) is its singular one.
+    const format = <RelativeTimeFormatter>(strings[key] ?? strings[key[0]!]);
+
+    if (typeof format !== "string") return format(count, withoutSuffix, key, isFuture, numeric);
+
+    return numeric === "never"
+      ? format.replace(/\s*%d\s*/, " ").trim()
+      : format.replace("%d", String(count));
+  }
+
+  const unit = intlUnits[key[0]!]!;
+
+  if (!withoutSuffix) {
+    return rtfOf(name, !!numeric && numeric !== "always").format(isFuture ? amount : -amount, unit);
+  }
 
   const id = `n ${name} ${unit}`;
 
@@ -216,8 +286,58 @@ const stringsOf = (locale: yuga.Locale): RelativeTimeStrings | undefined => {
   }
 };
 
-// NOTE: The options of the installed extension, what `relativeWords` uses without a `config`.
+// NOTE: The options of the installed extension, what `relativeWords` uses for what `config` omits.
 let options: RelativeTimeConfig = {};
+
+/**
+ * The words of a key and count with the "ago" / "in", what `relativeWords` ends with.
+ */
+const phrase = (
+  locale: yuga.Locale,
+  key: string,
+  count: number,
+  isFuture: boolean,
+  withoutSuffix: boolean | undefined,
+  numeric: RelativeTimeNumeric | undefined
+): string => {
+  const strings = stringsOf(locale);
+  const words = wordsOf(locale.name, strings, key, count, isFuture, withoutSuffix, numeric);
+
+  if (withoutSuffix || !strings) return words;
+
+  const wrap = <RelativeTimeWrapper>(isFuture ? strings.future : strings.past);
+
+  return typeof wrap === "function" ? wrap(words) : wrap.replace("%s", words);
+};
+
+/**
+ * The words of an exact count of a key, without the thresholds (`"45 minutes"`), what a duration's
+ * `humanize({ round: false })` uses.
+ *
+ * @param key - The key of the words, `"s"`, `"m"`, `"mm"`, `"ss"` and so on. Singular keys ("a
+ *   minute") never show their count, unless `numeric` is `"always"`.
+ * @param count - The count, positive.
+ * @param isFuture - "in" rather than "ago".
+ * @param localeName - A registered locale (an unknown one is English).
+ * @param withoutSuffix - Drop the "ago" / "in".
+ * @param numeric - Words or counts for a single unit, the installed one when omitted.
+ */
+export const unitWords = (
+  key: string,
+  count: number,
+  isFuture: boolean,
+  localeName: string,
+  withoutSuffix?: boolean,
+  numeric?: RelativeTimeNumeric
+): string =>
+  phrase(
+    yuga.locales[localeName] ?? yuga.en,
+    key,
+    count,
+    isFuture,
+    withoutSuffix,
+    numeric ?? options.numeric
+  );
 
 /**
  * A difference in words, what `fromNow`, `from`, `toNow` and `to` use (and what a duration's
@@ -228,8 +348,8 @@ let options: RelativeTimeConfig = {};
  *   only called for the units the steps reach.
  * @param localeName - A registered locale (an unknown one is English).
  * @param withoutSuffix - Drop the "ago" / "in".
- * @param config - The thresholds and rounding, the ones `relativeTime` was installed with when
- *   omitted (Day.js's defaults without them).
+ * @param config - The thresholds, rounding and `numeric`, each the one `relativeTime` was installed
+ *   with when omitted (Day.js's defaults without them).
  * @returns The words, or the locale's `invalidDate` when the difference is `NaN`. NOTE: The same as
  *   Day.js's `fromToBase`, including a step without a unit reusing the previous count, and a count
  *   of 1 or less using the previous step ("1 minute" is "a minute").
@@ -241,10 +361,8 @@ export const relativeWords = (
   config?: RelativeTimeConfig
 ): string => {
   const locale = yuga.locales[localeName] ?? yuga.en;
-  const strings = stringsOf(locale);
-  const used = config ?? options;
-  const thresholds = used.thresholds ?? defaultThresholds;
-  const round = used.rounding ?? Math.round;
+  const thresholds = config?.thresholds ?? options.thresholds ?? defaultThresholds;
+  const round = config?.rounding ?? options.rounding ?? Math.round;
   let result = 0;
   let step = thresholds[0]!;
   let count = 0;
@@ -268,14 +386,14 @@ export const relativeWords = (
     }
   }
 
-  const isFuture = result > 0;
-  const words = wordsOf(locale.name, strings, step.l, count, isFuture, withoutSuffix);
-
-  if (withoutSuffix || !strings) return words;
-
-  const wrap = <RelativeTimeWrapper>(isFuture ? strings.future : strings.past);
-
-  return typeof wrap === "function" ? wrap(words) : wrap.replace("%s", words);
+  return phrase(
+    locale,
+    step.l,
+    count,
+    result > 0,
+    withoutSuffix,
+    config?.numeric ?? options.numeric
+  );
 };
 
 /**
@@ -288,9 +406,10 @@ const wordsBetween = (
   from: yuga.Yuga,
   to: yuga.Yuga,
   locale: string,
-  withoutSuffix: boolean | undefined
+  withoutSuffix: boolean | RelativeTimeOptions | undefined
 ): string => {
   const ms = from.$e - to.$e;
+  const settings = typeof withoutSuffix === "object" && withoutSuffix ? withoutSuffix : undefined;
   let months: number | undefined;
 
   return relativeWords(
@@ -307,8 +426,8 @@ const wordsBetween = (
                 ? (months ??= from.diff(to, "month", true)) / 12
                 : from.diff(to, unit, true),
     locale,
-    withoutSuffix,
-    options
+    settings ? settings.withoutSuffix : <boolean | undefined>withoutSuffix,
+    settings
   );
 };
 
@@ -323,7 +442,8 @@ const now = (instance: yuga.Yuga): yuga.Yuga => Yuga.create(Date.now(), instance
  * ```
  *
  * NOTE: `en` is Day.js's English ("a few seconds ago"), other locales use `Intl.RelativeTimeFormat`
- * ("il y a 2 heures") unless they have a `relativeTime` object.
+ * ("il y a 2 heures") unless they have a `relativeTime` object. `numeric` picks words or counts in
+ * every locale (`"a minute ago"`, `"1 minute ago"` or `"minutes ago"`).
  */
 export const relativeTime: yuga.Extension<RelativeTimeConfig | undefined> = (config) => {
   options = config ?? {};

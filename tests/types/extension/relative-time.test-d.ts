@@ -4,6 +4,7 @@ import {
   relativeTime,
   relativeWords,
   rtfOf,
+  unitWords,
   type RelativeTimeConfig,
   type RelativeTimeFormatter,
   type RelativeTimeStrings,
@@ -35,6 +36,11 @@ const locale: yuga.Locale = { ...yuga.en, name: "en-relative", relativeTime: str
 
 yuga.extend(relativeTime);
 yuga.extend(relativeTime, config);
+yuga.extend(relativeTime, { numeric: "always" });
+
+yuga().fromNow({ numeric: "never" });
+// @ts-expect-error `numeric` is "auto", "always" or "never"
+yuga().fromNow({ numeric: "sometimes" });
 
 export const text: string[] = [
   yuga().fromNow(),
@@ -42,6 +48,11 @@ export const text: string[] = [
   yuga().from("2024-05-15", true),
   yuga().toNow(),
   yuga().to(yuga(), false),
+  yuga().fromNow({ numeric: "always" }),
+  yuga().from("2024-05-15", { withoutSuffix: true, numeric: "auto" }),
+  yuga().toNow({}),
+  yuga().to(yuga(), { numeric: "always" }),
+  unitWords("mm", 45, false, "en", true, "always"),
   relativeWords((unit) => yuga().diff(undefined, unit), "en", false, config),
 ];
 export const rtf: Intl.RelativeTimeFormat = rtfOf("fr", true);
