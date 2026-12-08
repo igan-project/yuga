@@ -45,13 +45,6 @@ const calendar = (input: string): string | undefined => {
 };
 
 /**
- * The minutes east of UTC of an offset (`Z`, `+02`, `+0200`, `+02:00`, `+05:30:15`), see
- * `yuga.$.offset`. Seconds are dropped, an offset time zone is whole minutes.
- */
-const minutesOf = (offset: string): number =>
-  (offset[0] === "-" ? -1 : 1) * (+offset.slice(1, 3) * 60 + +offset.replace(":", "").slice(3, 5));
-
-/**
  * Reads the ISO 8601 and RFC 9557 strings core doesn't (`yuga()` keeps reading the rest the same):
  *
  * - RFC 9557 annotations, Temporal's `toString` (`2024-05-15T10:20:30+02:00[Europe/Paris]`): the
@@ -89,8 +82,8 @@ export const iso: yugaType.Extension<undefined> = () => {
           return match[4]
             ? Temporal.ZonedDateTime.from(input).epochMilliseconds
             : match[3]
-              ? ((this.offset = minutesOf(match[3])),
-                Temporal.Instant.from(input).epochMilliseconds)
+              ? // NOTE: The offset as written, see `yuga.$.offset`.
+                ((this.offset = match[3]), Temporal.Instant.from(input).epochMilliseconds)
               : // NOTE: Normalized (basic format, a `,` fraction, annotations) for core's wall-clock
                 // regex, which reads it in the instance's time zone. 3 digits, it reads `.5` as 5 ms.
                 this.parse(

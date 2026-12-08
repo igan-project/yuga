@@ -209,6 +209,39 @@ describe("parseZone", () => {
     }
   );
 
+  it("should keep the offsets of strings only Date reads", () => {
+    for (const input of [
+      "Mon Jan 01 2024 10:00:00 GMT+0530 (India Standard Time)",
+      "Mon Jan 01 2024 10:00:00 GMT-0330",
+      "Mon, 01 Jan 2024 10:00:00 EST",
+      "Mon, 01 Jan 2024 10:00:00 EDT",
+      "Mon, 01 Jan 2024 10:00:00 CST",
+      "Mon, 01 Jan 2024 10:00:00 CDT",
+      "Mon, 01 Jan 2024 10:00:00 MST",
+      "Mon, 01 Jan 2024 10:00:00 MDT",
+      "Mon, 01 Jan 2024 10:00:00 PST",
+      "Mon, 01 Jan 2024 10:00:00 PDT",
+      "Mon, 01 Jan 2024 10:00:00 GMT",
+      "Mon, 01 Jan 2024 10:00:00 UT",
+      "Mon, 01 Jan 2024 10:00:00 Z",
+      "Mon, 01 Jan 2024 10:00:00 +0530",
+    ]) {
+      checkMoment(input);
+    }
+    expect(yuga.parseZone("Mon, 01 Jan 2024 10:00:00 EST").format()).toBe(
+      "2024-01-01T10:00:00-05:00"
+    );
+    expect(yuga.parseZone("Jan 01 2024 10:00:00 UTC").isUTC()).toBe(true);
+  });
+
+  it("should read a wall clock without an offset only Date reads in UTC", () => {
+    // NOTE: `Date` reads it in the system's time zone, the wall clock is kept.
+    for (const input of ["May 15 2024 10:00", "Mon, 01 Jan 2024 10:00:00", "2024/01/01 10:00"]) {
+      checkMoment(input);
+    }
+    expect(yuga.parseZone("May 15 2024 10:00").format()).toBe("2024-05-15T10:00:00Z");
+  });
+
   it("should read a wall clock without an offset as written, in UTC", () => {
     // NOTE: 02:30 doesn't exist in New York on 2024-03-10 (the system's time zone of the tests),
     // Moment.js reads it there first (03:30) and then keeps that wall clock in UTC.
@@ -243,11 +276,51 @@ describe("parseZone with custom-parse-format", () => {
     expect(
       yuga.parseZone("2024-01-01 10:00 +0500", "YYYY-MM-DD HH:mm ZZ", "fr", true).locale()
     ).toBe("fr");
+    // NOTE: Strict `Z` and `-00:00` are invalid, `format` writes `+00:00` in UTC (the strict check
+    // of `custom-parse-format`, `yuga.utc` is the same). Moment.js reads them.
     expect(yuga.parseZone("2024-01-01 10:00 Z", "YYYY-MM-DD HH:mm Z", true).isValid()).toBe(false);
+    expect(yuga.parseZone("2024-01-01 10:00 -00:00", "YYYY-MM-DD HH:mm Z", true).isValid()).toBe(
+      false
+    );
+    expect(moment.parseZone("2024-01-01 10:00 Z", "YYYY-MM-DD HH:mm Z", true).isValid()).toBe(true);
+    expect(
+      yuga
+        .parseZone("2024-01-01 10:00 +05:00", ["YYYY-MM-DD HH:mm", "YYYY-MM-DD HH:mm Z"], true)
+        .format()
+    ).toBe("2024-01-01T10:00:00+05:00");
     expect(yuga.parseZone("2024-02-30 10:00 +05:00", "YYYY-MM-DD HH:mm Z", true).isValid()).toBe(
       false
     );
     expect(yuga.parseZone("2024-01-01 10:00", "YYYY-MM-DD HH:mm", true).isUTC()).toBe(true);
+  });
+
+  it("should keep only the offset of the format that parsed", () => {
+    // NOTE: The first format reads the offset and then fails on its name, the second has none: the
+    // string is read in UTC.
+    for (const name of ["MMMM", "dddd"]) {
+      const input = "2024-01-01 10:00 +05:00 Foo";
+      const formats = [`YYYY-MM-DD HH:mm Z ${name}`, "YYYY-MM-DD HH:mm"];
+
+      expect(yuga.parseZone(input, formats).format()).toBe("2024-01-01T10:00:00Z");
+      // NOTE: Moment.js finds the offset in the string again (`+05:00`) and moves its wall clock of
+      // UTC by it (20:00), a wall clock that isn't in the string either.
+      expect(moment.parseZone(input, formats).format()).toBe("2024-01-01T20:00:00+05:00");
+    }
+  });
+
+  it("should read an offset after X and x", () => {
+    for (const [input, format] of [
+      ["1704103200 +05:00", "X Z"],
+      ["+05:00 1704103200", "Z X"],
+      ["1704103200000 +0500", "x ZZ"],
+    ] as const) {
+      expect([input, yuga.parseZone(input, format).format()]).toEqual([
+        input,
+        "2024-01-01T15:00:00+05:00",
+      ]);
+      expect(yuga.parseZone(input, format).format()).toBe(moment.parseZone(input, format).format());
+    }
+    expect(yuga.parseZone("1704103200 Foo", "X MMMM").isValid()).toBe(false);
   });
 
   it("should be invalid for an offset of a day or more", () => {
@@ -289,8 +362,16 @@ describe("parseZone with iso", () => {
     expect(yuga.parseZone("2024-01-01T10:00:00,5+05:30").format("HH:mm:ss.SSS Z")).toBe(
       "10:00:00.500 +05:30"
     );
-    // NOTE: An offset time zone is whole minutes, the seconds are dropped.
-    expect(yuga.parseZone("2024-01-01T10:00:00+05:30:15").tz()).toBe("+05:30");
+    // NOTE: An offset time zone is whole minutes, an offset with seconds is invalid (Moment.js
+    // doesn't read it either).
+    for (const input of ["2024-01-01T10:00:00+05:30:15", "20240101T100000+053015"]) {
+      expect([input, yuga.parseZone(input).isValid(), yuga.parseZone(input).format()]).toEqual([
+        input,
+        false,
+        "Invalid Date",
+      ]);
+    }
+    expect(moment.parseZone("2024-01-01T10:00:00+05:30:15").isValid()).toBe(false);
     expect(yuga.parseZone("2024-W01-1T10:00-02:00").format()).toBe("2024-01-01T10:00:00-02:00");
     expect(yuga.parseZone("2024-001T10:00z").isUTC()).toBe(true);
     expect(yuga.parseZone("2024-01-01T10:00:00").isUTC()).toBe(true);

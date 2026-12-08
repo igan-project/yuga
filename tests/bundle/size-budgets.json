@@ -10,7 +10,7 @@
   "extension/is-between": 200,
   "extension/is-leap-year": 120,
   "extension/is-today": 230,
-  "extension/iso": 760,
+  "extension/iso": 680,
   "extension/locale-data": 500,
   "extension/localized-format": 850,
   "extension/object-support": 410,
@@ -24,5 +24,5 @@
   "plugin/duration": 1750,
   "plugin/locale-data": 450,
   "plugin/min-max": 270,
-  "plugin/parse-zone": 310
+  "plugin/parse-zone": 420
 }

@@ -20,8 +20,8 @@ export const results: yuga.Yuga[] = [
 
 export const offset: number = yuga.parseZone("2024-01-01T10:00:00+05:00").utcOffset();
 
-// NOTE: Core's offset of the last string it parsed.
-export const parsed: number | undefined = yuga.$.offset;
+// NOTE: Core's offset of the last string it parsed, the text as written.
+export const parsed: string | undefined = yuga.$.offset;
 
 // @ts-expect-error -- not an options object, the arguments are Moment.js's.
 yuga.parseZone("2024-01-01", { utc: true });

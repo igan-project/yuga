@@ -1,5 +1,9 @@
 import { yuga } from "@/index.js";
+import { parseZone } from "@/plugin/parse-zone/index.js";
+import moment from "moment";
 import { afterEach, describe, expect, it } from "vitest";
+
+yuga.plug(parseZone);
 
 // NOTE: Node.js only, excluded from the browser project (see `vitest.config.ts`): browsers can't
 // change their time zone at runtime.
@@ -60,5 +64,26 @@ describe("System time zone", () => {
     expect(after.tz()).toBe("Asia/Tokyo");
     // NOTE: The names and the string of an existing instance aren't cached either.
     expect(before.offsetName("long")).toBe("Japan Standard Time");
+  });
+
+  it("should read a parseZone wall clock only Date reads in UTC, whatever the system's zone", () => {
+    for (const timeZone of ["America/New_York", "Asia/Jerusalem", "Asia/Kolkata"]) {
+      env["TZ"] = timeZone;
+
+      for (const input of ["May 15 2024 10:00", "Mon, 01 Jan 2024 10:00:00"]) {
+        const instance = yuga.parseZone(input);
+
+        expect([timeZone, input, instance.format(), instance.isUTC()]).toEqual([
+          timeZone,
+          input,
+          moment.parseZone(input).format(),
+          true,
+        ]);
+      }
+      expect(yuga.parseZone("May 15 2024 10:00").format()).toBe("2024-05-15T10:00:00Z");
+      expect(yuga.parseZone("May 15 2024 10:00 GMT+0530").format()).toBe(
+        "2024-05-15T10:00:00+05:30"
+      );
+    }
   });
 });

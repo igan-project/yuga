@@ -266,16 +266,24 @@ declare module "yugajs" {
       zoneOf?: (config: Config) => string | undefined;
 
       /**
-       * The offset written in the last string `parse` read, in minutes east of UTC (`Z` is 0, the
-       * same as `utcOffset()`). `parse` sets it when it reads an offset (`Z`, `+05:00`, `+0500`),
-       * and so do `parseString` and `parseFormatted` (`yugajs/extension/iso`'s `+05`,
-       * `yugajs/extension/custom-parse-format`'s `Z` and `ZZ`). Nothing resets it: clear it before
-       * a `parse` and read it right after, a string without an offset leaves it `undefined`.
-       * `yugajs/plugin/parse-zone` reads it.
+       * The offset of the last string `parse` read, the text as written in it: `"Z"` (or `"z"`), or
+       * a sign and hours with optional minutes (`"+05"`, `"+0530"`, `"+05:30"`, and with
+       * `yugajs/extension/iso` seconds, `"+05:30:15"`).
+       *
+       * - `parse` sets it when it reads an offset itself (a string ending in `Z` or `±HH:mm` /
+       *   `±HHmm`, `"Z"` for the former), and to `""` when it leaves the string to `Date` as a last
+       *   resort: `Date` reads it in the system's time zone, unless the string names one `Date`
+       *   knows (`GMT+0530`, `EST`).
+       * - `yugajs/extension/iso`'s `parseString` sets it to the offset of the strings it reads with
+       *   one, `yugajs/extension/custom-parse-format` to the text of the `Z` / `ZZ` token of the
+       *   format that parsed (`undefined` when that format has none).
+       * - A string without an offset doesn't set it, and nothing resets it: clear it before a `parse`
+       *   and read it right after. `yugajs/plugin/parse-zone` reads it.
        *
        * NOTE: Not a hook, it's set rather than called, so reading an offset costs no second parse.
+       * perf, the text as written: converting it costs every parse, only its reader does.
        */
-      offset?: number | undefined;
+      offset?: string | undefined;
 
       /**
        * Rewrites a string parsable before `parse` reads it (Day.js's `preparse`), unset by default.
