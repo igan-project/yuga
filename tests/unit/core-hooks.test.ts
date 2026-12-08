@@ -19,8 +19,6 @@ const names = [
 
 type Name = (typeof names)[number];
 
-const { set } = Yuga.prototype;
-
 /**
  * Each extension's install, called directly: `yuga.extend` installs once.
  */
@@ -34,8 +32,7 @@ const installers: Record<Name, () => void> = {
 };
 
 /**
- * Removes every hook the extensions set (and object-support's `set`), then installs the extensions
- * in `order`.
+ * Removes every hook the extensions set, then installs the extensions in `order`.
  *
  * NOTE: The same module instance throughout, `vi.resetModules` doesn't run modules again in the
  * browser project.
@@ -49,7 +46,6 @@ const install = (order: readonly Name[]): void => {
   delete yuga.$.parseTokens;
   delete (<{ tokensMap?: unknown }>yuga.$).tokensMap;
   delete (<Partial<typeof yuga.$>>yuga.$).parseTwoDigitYear;
-  Yuga.prototype.set = set;
 
   for (const name of order) installers[name]();
 };
@@ -106,6 +102,9 @@ const results = (order: readonly Name[]) => {
     yuga("05/15/2024 10:20 AM", "L LT").valueOf(),
     yuga("٠٥/١٥/٢٠٢٤", "L", "hooks").valueOf(),
     base.locale("hooks").format("LLL"),
+    base.set({ year: 2023, month: 1, hour: 5 }).valueOf(),
+    base.set({ hour: 5, month: 1, year: 2023 }).valueOf(),
+    base.set("hour", 5).valueOf(),
   ];
 };
 
@@ -147,6 +146,13 @@ describe("core hooks", () => {
     instance.subtract(2, "hours");
     instance.add(1);
     instance.format();
+    instance.set("hour", 3);
+    instance.set("month", 1);
+    instance.set("day", 0);
+    instance.hour(3);
+    instance.date(31);
+    instance.year(2020);
+    yuga(NaN).set(<never>{ hour: 1 });
 
     expect(handlers).not.toHaveBeenCalled();
 
@@ -156,6 +162,7 @@ describe("core hooks", () => {
     yuga(Temporal.PlainDate.from("2024-05-15"));
     instance.add({ days: 1 });
     instance.subtract(yuga.duration(1, "day"));
+    instance.set({ hour: 1 });
 
     expect(handlers.mock.calls.map(([key]) => key)).toEqual([
       Array,
@@ -164,7 +171,90 @@ describe("core hooks", () => {
       Temporal.PlainDate,
       Object,
       yuga.duration().constructor,
+      Object,
     ]);
+  });
+
+  it("should leave the class's `set` as it is, objects are set by a handler", () => {
+    install([]);
+    const { set } = Yuga.prototype;
+
+    install(names);
+
+    expect(Yuga.prototype.set).toBe(set);
+    expect(yuga.$.handlers.get(Object)?.set).toBeTypeOf("function");
+    expect(yuga("2024-05-15T10:20:30").set({ hour: 1, minute: 2 }).format("HH:mm:ss")).toBe(
+      "01:02:30"
+    );
+  });
+
+  it("should set by the handler of an object's class", () => {
+    install([]);
+
+    class Time {
+      constructor(
+        readonly hour: number,
+        readonly minute: number
+      ) {}
+    }
+
+    const handler = vi.fn<(instance: yuga.Yuga, time: Time) => yuga.Yuga>((instance, time) =>
+      instance.set("hour", time.hour).set("minute", time.minute)
+    );
+    const instance = yuga("2024-05-15T10:20:30");
+    const time = new Time(7, 45);
+
+    yuga.$.handlers.set(Time, { set: handler });
+
+    expect(instance.set(<never>time).format("YYYY-MM-DD HH:mm:ss")).toBe("2024-05-15 07:45:30");
+    expect(handler).toHaveBeenCalledExactlyOnceWith(instance, time);
+    // NOTE: An invalid instance stays as it is, the handler isn't asked.
+    expect(
+      yuga(NaN)
+        .set(<never>time)
+        .isValid()
+    ).toBe(false);
+    expect(handler).toHaveBeenCalledTimes(1);
+    // NOTE: By the value's own class: a plain object isn't a `Time`, and `add` has no handler here.
+    expect(instance.set(<never>{ hour: 7 }).valueOf()).toBe(instance.valueOf());
+    expect(instance.add(<never>time).isValid()).toBe(false);
+    expect(handler).toHaveBeenCalledTimes(1);
+  });
+
+  it("should read an object given to `set` as a unit without a handler, as before", () => {
+    install([]);
+    const instance = yuga("2024-05-15T10:20:30");
+    const handlers = vi.spyOn(yuga.$.handlers, "get");
+
+    // NOTE: No unit is named `[object Object]` (or `null`), so nothing is set: the same instance
+    // values as before core looked for a handler.
+    for (const values of [{ hour: 1 }, {}, null, [1], new Date(0)]) {
+      expect(instance.set(<never>values).valueOf()).toBe(instance.valueOf());
+      expect(instance.set(<never>values, 5).valueOf()).toBe(instance.valueOf());
+    }
+
+    expect(handlers.mock.calls.map(([key]) => key)).toEqual([
+      Object,
+      Object,
+      Object,
+      Object,
+      undefined,
+      undefined,
+      Array,
+      Array,
+      Date,
+      Date,
+    ]);
+
+    // NOTE: An object that reads as a unit still is one (`String` of it). With `object-support` a
+    // plain object is values by unit, as it was with its wrapper of `set`.
+    const unit = { toString: () => "hour" };
+
+    expect(instance.set(<never>unit, 3).hour()).toBe(3);
+    install(names);
+    expect(instance.set(<never>unit, 3).hour()).toBe(10);
+    expect(instance.set(<never>null).valueOf()).toBe(instance.valueOf());
+    expect(instance.set(<never>[1]).valueOf()).toBe(instance.valueOf());
   });
 
   it("should read other values as before without the extensions", () => {

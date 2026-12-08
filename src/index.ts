@@ -254,6 +254,16 @@ const shiftBy = (
   yuga.$.handlers.get(<object>value?.constructor)?.add?.(instance, <never>value, sign) ??
   instance.add(Number(value) * sign, unit);
 
+/**
+ * Sets an instance by an object (or `null`) with its `set` handler when an extension added one (see
+ * `yuga.$.handlers`), nothing without one: `set` then reads it as a unit, the same as before.
+ *
+ * NOTE: perf, out of `set` for the same reason as `shiftBy`: the handlers call `set` again, inlined
+ * into it V8 would run out of its inlining budget (and `set` is behind every unit setter).
+ */
+const setBy = (instance: yuga.Yuga, values: object | null): yuga.Yuga | undefined =>
+  yuga.$.handlers.get(<object>values?.constructor)?.set?.(instance, <never>values);
+
 // NOTE: Extensions add methods to `yuga.Yuga` (see `yuga.extend`), which the class itself doesn't
 // have, so the class merges with the interface instead of implementing it.
 // oxlint-disable-next-line typescript/no-unsafe-declaration-merging
@@ -459,6 +469,12 @@ export class Yuga {
   // must stay assignable to the interface once they add overloads.
   set(uglyUnit: yuga.Unit, value?: number): yuga.Yuga {
     if (!this.$v) return this;
+
+    // NOTE: perf, units pay one `typeof`, objects go through `setBy` (the same as `add`). An object
+    // without a handler is read as a unit below, as it was.
+    const handled = typeof uglyUnit === "object" && setBy(this, uglyUnit);
+
+    if (handled) return handled;
 
     const unit = shortUnit(uglyUnit);
 

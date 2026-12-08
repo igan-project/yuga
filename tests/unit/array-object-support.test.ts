@@ -380,4 +380,31 @@ describe("objectSupport methods", () => {
     expect(yuga(NaN).add({ days: 1 }).isValid()).toBe(false);
     expect(yuga(NaN).set({ hour: 1 }).isValid()).toBe(false);
   });
+
+  it("applies set in the order of the keys, each on the result of the one before", () => {
+    const start = yuga("2024-01-31T10:00:00");
+
+    // NOTE: The date is clamped by the month set before it (February has no 31st), not after.
+    expect(start.set({ month: 1, date: 31 }).format("YYYY-MM-DD")).toBe(
+      dayjs("2024-01-31T10:00:00").set({ month: 1, date: 31 }).format("YYYY-MM-DD")
+    );
+    expect(start.set({ month: 1, date: 31 }).format("YYYY-MM-DD")).toBe("2024-03-02");
+    expect(start.set({ date: 15, month: 1 }).format("YYYY-MM-DD")).toBe("2024-02-15");
+    expect(start.set({}).valueOf()).toBe(start.valueOf());
+    expect(start.set({ Hours: 3, MINUTE: 4 } as never).format("HH:mm")).toBe("03:04");
+    expect(start.format("YYYY-MM-DD HH:mm")).toBe("2024-01-31 10:00");
+  });
+
+  it("sets plain objects only, the same as before the handler", () => {
+    const start = yuga("2024-01-31T10:00:00");
+
+    class Values {
+      hour = 1;
+    }
+
+    expect(start.set(<never>new Values()).valueOf()).toBe(start.valueOf());
+    expect(start.set(<never>null).valueOf()).toBe(start.valueOf());
+    expect(start.set(<never>[1]).valueOf()).toBe(start.valueOf());
+    expect(start.hour(3).minute(4).format("HH:mm")).toBe("03:04");
+  });
 });
