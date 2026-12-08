@@ -3,6 +3,7 @@ import { yuga } from "yugajs";
 /**
  * The week of the year in the instance's locale (`w` of `yugajs/extension/weeks`).
  */
+// NOTE: The same as `localeWeek` of `yugajs/extension/weeks`, duplicated the same as `weekYear` below.
 const localeWeek = (instance: yuga.Yuga, { weekStart, yearStart }: yuga.Locale): number =>
   yuga.$.weekOfYear(instance, weekStart ?? 0, yearStart ?? 1);
 
@@ -10,7 +11,9 @@ const localeWeek = (instance: yuga.Yuga, { weekStart, yearStart }: yuga.Locale):
  * The year a week belongs to, derived from its number: week 1 in December is the next year's, a
  * week of 52 or more in January the previous year's.
  */
-// NOTE: The same as `weekYear` of `yugajs/extension/weeks`, kept here so extensions stay independent.
+// NOTE: The same as `weekYear` of `yugajs/extension/weeks`, duplicated because importing that module
+// would load the whole extension for two small functions (see the helper policy in
+// `src/extension/index.ts`).
 const weekYear = ({ y, M }: yuga.Yuga, week: number): number =>
   M === 11 && week === 1 ? y + 1 : M === 0 && week > 51 ? y - 1 : y;
 

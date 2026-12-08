@@ -1,8 +1,8 @@
-import type { yuga as core } from "yugajs";
+import type { yuga } from "yugajs";
 
 declare module "yugajs" {
   export namespace yuga {
-    interface Yuga {
+    export interface Yuga {
       /**
        * An alias of `millisecond()`.
        */
@@ -82,7 +82,7 @@ const singulars = [
  * Adds the plural getters and setters, aliases of the singular ones (Day.js's `pluralGetSet`
  * plugin). `yugajs/extension/plural-get-set`.
  */
-export const pluralGetSet: core.Extension<undefined> = (_, Yuga) => {
+export const pluralGetSet: yuga.Extension<undefined> = (_, Yuga) => {
   const proto = Yuga.prototype as unknown as Record<string, unknown>;
 
   for (const singular of singulars) proto[`${singular}s`] = proto[singular];

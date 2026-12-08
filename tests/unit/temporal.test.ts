@@ -1088,3 +1088,59 @@ describe("Other calendars", () => {
     expect(instance.toTemporal().equals(zoned)).toBe(true);
   });
 });
+
+/**
+ * Checks the unit fields and the formatted wall clock of an epoch in a time zone against Temporal.
+ */
+const checkFields = (epoch: number, zone: string) => {
+  const instance = Yuga.create(epoch, zone);
+  const expected = Temporal.Instant.fromEpochMilliseconds(epoch).toZonedDateTimeISO(zone);
+
+  expect([epoch, zone, fieldsOf(instance)]).toEqual([epoch, zone, temporalFieldsOf(expected)]);
+  expect([epoch, zone, instance.format("YYYY-MM-DD[T]HH:mm:ss.SSS")]).toEqual([
+    epoch,
+    zone,
+    expected.toPlainDateTime().toString({ fractionalSecondDigits: 3 }),
+  ]);
+};
+
+describe("offsets of several time zones in turn", () => {
+  // NOTE: Each time zone keeps the window of its last lookup (see `offsetWindowOf`), so a lookup in
+  // one must not answer for another: New York and Berlin change on different days, Tokyo never
+  // does, and Casablanca changes four times a year around Ramadan (transition-dense buckets).
+  const turns = ["America/New_York", "Asia/Tokyo", "Africa/Casablanca", "Europe/Berlin"];
+  const lookup = fc.tuple(
+    fc.oneof(
+      arb.epoch({ edges: false }),
+      fc.integer({ min: Date.UTC(1900, 0, 1), max: Date.UTC(2100, 0, 1) }),
+      // NOTE: Around Casablanca's changes of 2024 (out of +01:00 on March 10th, back on April 14th).
+      fc.integer({ min: Date.UTC(2024, 2, 9), max: Date.UTC(2024, 3, 16) })
+    ),
+    fc.constantFrom(...turns)
+  );
+  test.prop([fc.array(lookup, { minLength: 2, maxLength: 40 })], { numRuns: 200 })(
+    "should read the fields of every lookup the same as Temporal",
+    (lookups) => {
+      for (const [epoch, zone] of lookups) checkFields(epoch, zone);
+      // NOTE: Again backwards, every window is cached now and each lookup follows another zone's.
+      for (const [epoch, zone] of lookups.toReversed()) checkFields(epoch, zone);
+    }
+  );
+
+  test.prop([arb.epoch({ edges: false })], { numRuns: 200 })(
+    "should read the same epoch in every time zone, one after the other",
+    (epoch) => {
+      for (const zone of [...turns, ...turns.toReversed()]) checkFields(epoch, zone);
+    }
+  );
+
+  it("should keep each time zone's last window apart around a change of one of them", () => {
+    // NOTE: An hour either side of New York's spring forward (2024-03-10T07:00Z), Berlin and
+    // Casablanca (which changed the same day, at 02:00Z) between each.
+    const change = Date.UTC(2024, 2, 10, 7);
+
+    for (const epoch of [change - 36e5, change - 1, change, change + 36e5, change - 1, change]) {
+      for (const zone of turns) checkFields(epoch, zone);
+    }
+  });
+});

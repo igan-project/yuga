@@ -2,7 +2,7 @@ import { yuga } from "yugajs";
 
 declare module "yugajs" {
   export namespace yuga {
-    interface Locale {
+    export interface Locale {
       /**
        * The templates of the localized formats (`LT`, `LTS`, `L`, `LL`, `LLL`, `LLLL`), the same as
        * Day.js's locales' `formats`. They win over the ones derived from `Intl`. A short form (`l`,

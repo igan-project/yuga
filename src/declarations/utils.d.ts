@@ -8,42 +8,6 @@ declare module "yugajs" {
 
     export interface Utils {
       /**
-       * Converts any unit into the short variation of it.
-       */
-      readonly short: {
-        ms: "ms";
-        millisecond: "ms";
-        milliseconds: "ms";
-        s: "s";
-        second: "s";
-        seconds: "s";
-        m: "m";
-        minute: "m";
-        minutes: "m";
-        h: "h";
-        hour: "h";
-        hours: "h";
-        d: "d";
-        day: "d";
-        days: "d";
-        w: "w";
-        week: "w";
-        weeks: "w";
-        D: "D";
-        date: "D";
-        dates: "D";
-        M: "M";
-        month: "M";
-        months: "M";
-        q: "q";
-        quarter: "q";
-        quarters: "q";
-        y: "y";
-        year: "y";
-        years: "y";
-      };
-
-      /**
        * The index of each settable unit in the wall-clock values `[y, M, D, h, m, s, ms]`, the same
        * order as the `Date` constructor's arguments (the month is 0-indexed).
        */
@@ -59,8 +23,8 @@ declare module "yugajs" {
 
       /**
        * The short unit of any unit spelling, case-insensitively (`"Days"` is `"d"`, `"M"` is
-       * `"M"`), `undefined` when unknown. The same normalization as `add`, `startOf`, `get`… (see
-       * `short`).
+       * `"M"`), `undefined` when unknown. The same normalization as `add`, `startOf`, `get`…, and
+       * the one way to resolve a unit (`"hours"`, `"hour"` and `"h"` are all `"h"`).
        */
       readonly unit: (name: string) => Unit.Short | undefined;
 

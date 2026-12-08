@@ -10,7 +10,7 @@ declare module "yugajs" {
        */
       export type Marker = "$isYugaClass";
 
-      /*
+      /**
        * A boolean that marks the Yuga class and valid (not "Invalid Date").
        */
       export type Valid = "$v";

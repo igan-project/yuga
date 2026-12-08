@@ -128,8 +128,10 @@ export default defineConfig({
           name: "browser",
           include: unitTests,
           // NOTE: Node.js only: `inspect.test.ts` reads `util.inspect` (`process.getBuiltinModule`),
-          // `system-zone.test.ts` and `dst-system.test.ts` change `TZ` at runtime.
+          // `system-zone.test.ts` and `dst-system.test.ts` change `TZ` at runtime, and the snapshot of
+          // `locale-getters.test.ts` has the names of Node.js's ICU.
           exclude: [
+            "tests/unit/locale-getters.test.ts",
             "tests/unit/inspect.test.ts",
             "tests/unit/system-zone.test.ts",
             "tests/unit/dst-system.test.ts",

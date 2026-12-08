@@ -1,10 +1,10 @@
-import { yuga as core } from "yugajs";
+import { yuga } from "yugajs";
 
-type Instance = core.Yuga;
+type Instance = yuga.Yuga;
 
 declare module "yugajs" {
   export namespace yuga {
-    interface Yuga {
+    export interface Yuga {
       /**
        * The day of the week by the locale's `weekStart`, 0 is the first day of the locale's week
        * (Sunday in `en`, Monday in `en-gb`). The setter moves within the week the same as
@@ -47,7 +47,7 @@ declare module "yugajs" {
 /**
  * The year the week of an instance belongs to, for weeks starting on `weekStart` (0 is Sunday)
  * whose first week of the year has at least `yearStart` days in it (the same arguments as
- * `core.$.weekOfYear`, ISO weeks are 1 and 4). `NaN` when invalid.
+ * `yuga.$.weekOfYear`, ISO weeks are 1 and 4). `NaN` when invalid.
  *
  * NOTE: Derived from the week number, so the week and its year can't disagree: the first week of
  * January that is numbered 52 or 53 belongs to the previous year, and week 1 in December to the
@@ -55,7 +55,7 @@ declare module "yugajs" {
  */
 export const weekYear = (instance: Instance, weekStart: number, yearStart: number): number => {
   const { y, M } = instance;
-  const week = core.$.weekOfYear(instance, weekStart, yearStart);
+  const week = yuga.$.weekOfYear(instance, weekStart, yearStart);
 
   return M === 11 && week === 1 ? y + 1 : M === 0 && week > 51 ? y - 1 : y;
 };
@@ -64,13 +64,13 @@ export const weekYear = (instance: Instance, weekStart: number, yearStart: numbe
  * The first day of the week of an instance's locale (0 is Sunday).
  */
 const weekStartOf = (instance: Instance): number =>
-  (core.locales[instance.locale()] ?? core.en).weekStart ?? 0;
+  (yuga.locales[instance.locale()] ?? yuga.en).weekStart ?? 0;
 
 /**
  * The week of the year of an instance in a locale's weeks (its `weekStart` and `yearStart`).
  */
-const localeWeek = (instance: Instance, { weekStart, yearStart }: core.Locale): number =>
-  core.$.weekOfYear(instance, weekStart ?? 0, yearStart ?? 1);
+const localeWeek = (instance: Instance, { weekStart, yearStart }: yuga.Locale): number =>
+  yuga.$.weekOfYear(instance, weekStart ?? 0, yearStart ?? 1);
 
 const pad = (value: number): string => String(value).padStart(2, "0");
 
@@ -78,12 +78,12 @@ const pad = (value: number): string => String(value).padStart(2, "0");
  * Parses `w` and `ww`: moves the date to that week of the year, within the year of the date, in the
  * locale's weeks.
  */
-const parseWeek = (wall: number[], raw: string, locale: core.Locale): void => {
+const parseWeek = (wall: number[], raw: string, locale: yuga.Locale): void => {
   // NOTE: `setUTCFullYear` keeps years 0-99 as written, and the date can overflow its month.
   const date = new Date(0);
 
   date.setUTCFullYear(wall[0]!, wall[1]!, wall[2]!);
-  wall[2] = wall[2]! + (+raw - localeWeek(core.utc(+date), locale)) * 7;
+  wall[2] = wall[2]! + (+raw - localeWeek(yuga.utc(+date), locale)) * 7;
 };
 
 /**
@@ -92,15 +92,15 @@ const parseWeek = (wall: number[], raw: string, locale: core.Locale): void => {
  * locale's week, Moment.js's `w`, also parsed with `custom-parse-format`) and `W` and `WW` (the ISO
  * week, `week()`). `yugajs/extension/weeks`.
  */
-export const weeks: core.Extension<undefined> = (_, Yuga) => {
+export const weeks: yuga.Extension<undefined> = (_, Yuga) => {
   const { prototype } = Yuga;
   // NOTE: Any order, tokens are read longest first (`ww` before `w`).
-  const parseTokens = (core.$.parseTokens ??= {});
+  const parseTokens = (yuga.$.parseTokens ??= {});
 
-  core.$.formatToken("w", localeWeek);
-  core.$.formatToken("ww", (instance, locale) => pad(localeWeek(instance, locale)));
-  core.$.formatToken("W", ({ w }) => w);
-  core.$.formatToken("WW", ({ w }) => pad(w));
+  yuga.$.formatToken("w", localeWeek);
+  yuga.$.formatToken("ww", (instance, locale) => pad(localeWeek(instance, locale)));
+  yuga.$.formatToken("W", ({ w }) => w);
+  yuga.$.formatToken("WW", ({ w }) => pad(w));
   parseTokens["ww"] = ["(\\d{2})", parseWeek];
   parseTokens["w"] = ["(\\d{1,2})", parseWeek];
 
@@ -125,13 +125,14 @@ export const weeks: core.Extension<undefined> = (_, Yuga) => {
   };
 
   prototype.weekYear = function (this: Instance): number {
-    const { weekStart, yearStart } = core.locales[this.locale()] ?? core.en;
+    const { weekStart, yearStart } = yuga.locales[this.locale()] ?? yuga.en;
 
     return weekYear(this, weekStart ?? 0, yearStart ?? 1);
   };
 
   prototype.isoWeeksInYear = function (this: Instance): 52 | 53 {
-    // NOTE: A year has 53 ISO weeks when it ends on a Thursday, or on a Friday in a leap year.
+    // NOTE: A year has 53 ISO weeks when it ends on a Thursday, or on a Friday in a leap year (the
+    // same test as `yugajs/extension/is-leap-year`'s, see the helper policy in `src/extension/index.ts`).
     const { y } = this;
     const last = this.endOf("year").d;
 

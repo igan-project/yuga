@@ -48,7 +48,8 @@ export const isYuga = (that: unknown): that is yuga.Yuga =>
   !!that && typeof that === "object" && ("$isYugaClass" satisfies yuga.Fields.Marker) in that;
 
 /**
- * Every short unit and its long name, used to generate `short` (and Temporal's units in `diff`).
+ * Every short unit and its long name, used to generate `shortUnits` (and Temporal's units in
+ * `diff`).
  */
 export const longUnits: yuga.Unit.Map = {
   ms: "millisecond",
@@ -64,8 +65,10 @@ export const longUnits: yuga.Unit.Map = {
 };
 
 /**
- * Every unit spelling and its short unit, exposed as `yuga.$.short`. The prototype is `null` so
- * names such as "constructor" are unknown units.
+ * Every unit spelling and its short unit, read through `shortUnit` (`yuga.$.unit`). The prototype
+ * is `null` so names such as "constructor" are unknown units.
+ *
+ * NOTE: Not public: it also gains the mixed-case spellings `shortUnit` caches at runtime.
  */
 export const shortUnits: Record<string, yuga.Unit.Short> = Object.create(null);
 
@@ -180,17 +183,19 @@ type OffsetWindow = [start: number, end: number, offset: number];
 export type Fields = [...Wall, d: number];
 
 /**
- * The offsets each time zone had and the epochs they apply to (between two transitions), by the
- * bucket of 2^31 ms (about 25 days) of the epochs they were looked up for. A bucket with a
- * transition has a window on each side.
+ * The offsets a time zone had and the epochs they apply to (between two transitions), by the bucket
+ * of 2^31 ms (about 25 days) of the epochs they were looked up for. A bucket with a transition has
+ * a window on each side. `last` is the window of the last lookup in the time zone.
  */
-const offsetWindows = new Map<string, Map<number, OffsetWindow[]>>();
+type ZoneWindows = { last: OffsetWindow; buckets: Map<number, OffsetWindow[]> };
+
+const offsetWindows = new Map<string, ZoneWindows>();
 
 /**
- * The time zone and window of the last lookup, most lookups are in the same window.
+ * The time zone of the last lookup and its windows, most lookups are in the same time zone.
  */
 let lastZone: string | undefined;
-let lastWindow: OffsetWindow = [0, 0, 0];
+let lastWindows: ZoneWindows;
 
 /**
  * The UTC offset in milliseconds of valid epoch milliseconds in a time zone (not the system's),
@@ -198,17 +203,35 @@ let lastWindow: OffsetWindow = [0, 0, 0];
  *
  * NOTE: Up to 4096 buckets (about 280 years) are cached per time zone, so most lookups skip
  * Temporal however far apart the epochs of an application are.
+ *
+ * NOTE: perf, most lookups are in the last window of their time zone, which each time zone keeps:
+ * an application that reads several time zones in turn pays one `Map` lookup for the time zone, and
+ * nothing for the last one again.
  */
 const offsetWindowOf = (epoch: number, timeZone: string): OffsetWindow => {
-  if (timeZone === lastZone && epoch >= lastWindow[0] && epoch < lastWindow[1]) return lastWindow;
+  if (timeZone !== lastZone) {
+    lastWindows = offsetWindows.get(timeZone)!;
 
-  let buckets = offsetWindows.get(timeZone);
+    // NOTE: A window no epoch is in, until the first lookup.
+    if (!lastWindows)
+      offsetWindows.set(timeZone, (lastWindows = { last: [0, 0, 0], buckets: new Map() }));
 
-  if (!buckets) offsetWindows.set(timeZone, (buckets = new Map()));
+    lastZone = timeZone;
+  }
+
+  const { last, buckets } = lastWindows;
+
+  if (epoch >= last[0] && epoch < last[1]) return last;
 
   const bucket = Math.floor(epoch / 2 ** 31);
   let windows = buckets.get(bucket);
-  let window = windows?.find(([start, end]) => epoch >= start && epoch < end);
+  let window: OffsetWindow | undefined;
+  let index = 0;
+
+  // NOTE: perf, a plain loop (`find` creates a closure a call). It ends on the window of the epoch,
+  // or on `undefined` after the last one.
+  do window = windows?.[index++];
+  while (window && (epoch < window[0] || epoch >= window[1]));
 
   if (!window) {
     // NOTE: The previous transition is strictly before, a nanosecond later it includes a transition
@@ -231,9 +254,7 @@ const offsetWindowOf = (epoch: number, timeZone: string): OffsetWindow => {
     );
   }
 
-  lastZone = timeZone;
-
-  return (lastWindow = window);
+  return (lastWindows.last = window);
 };
 
 /**

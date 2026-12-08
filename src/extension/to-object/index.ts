@@ -1,8 +1,8 @@
-import type { yuga as core } from "yugajs";
+import type { yuga } from "yugajs";
 
 declare module "yugajs" {
   export namespace yuga {
-    interface Yuga {
+    export interface Yuga {
       /**
        * The date and time fields in the instance's time zone, the month is 0-based (Day.js's
        * `toObject` plugin).
@@ -23,8 +23,8 @@ declare module "yugajs" {
 /**
  * Adds `toObject()`. `yugajs/extension/to-object`.
  */
-export const toObject: core.Extension<undefined> = (_, Yuga) => {
-  Yuga.prototype.toObject = function (this: core.Yuga) {
+export const toObject: yuga.Extension<undefined> = (_, Yuga) => {
+  Yuga.prototype.toObject = function (this: yuga.Yuga) {
     return {
       years: this.y,
       months: this.M,

@@ -5,7 +5,6 @@ import {
   shortUnit,
   isUndefined,
   offsetMinutes,
-  shortUnits,
   timeClip,
   weekOfYear,
   zoneIdOf,
@@ -39,7 +38,6 @@ const REGEX_PARSE =
 
 // NOTE: Extensions add their own members to `yuga.Utils` (`tokensMap`…), core has the rest.
 export const utils: yuga.Utils = <yuga.Utils>{
-  short: <yuga.Utils["short"]>(<unknown>shortUnits),
   unit: shortUnit,
   localeOf: (that) => locales[isYuga(that) ? that.$l : localeNameOf(that)] ?? en,
   wall: wallIndex,
