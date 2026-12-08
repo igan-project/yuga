@@ -97,6 +97,8 @@ const localeOf = ({ $l }: yuga.Yuga): yuga.Locale => locales[$l] ?? en;
 /**
  * The formatters of the time zone names (`toString`, `offsetName`) by time zone and length (short,
  * long).
+ *
+ * NOTE: Bounded by the time zones, an instance's is a canonical id (see `zoneIdOf`).
  */
 const zoneNames: Record<string, [short?: Intl.DateTimeFormat, long?: Intl.DateTimeFormat]> =
   Object.create(null);
@@ -1318,11 +1320,14 @@ declare namespace yuga {
      * tag (built out of `Intl`, lowercased: `"en-GB"` is `"en-gb"`) or registered locales, a name
      * with an object registers the object (overriding `Intl`), and a locale object registers it
      * under its own name. Unknown locales keep the global one.
+     *
+     * NOTE: At most 512 tags are built out of `Intl` (every valid tag is a locale, `en-x-u123`
+     * too), another tag is unknown after that. Locales registered with an object aren't limited.
      */
     locale(preset: string | Locale, object?: Locale): string;
     /**
      * Resolve (and register) a locale without setting the global one, its name or `undefined` when
-     * unknown.
+     * unknown (an invalid or unsupported tag, or one past the 512 built out of `Intl`).
      */
     locale(preset: string | Locale, object: Locale | undefined, isLocal: true): string | undefined;
 

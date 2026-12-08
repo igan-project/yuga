@@ -1,0 +1,82 @@
+import { yuga } from "@/index.js";
+import { describe, expect, it } from "vitest";
+
+/**
+ * How many locales were built out of `Intl` is module state, and the limit is reached for good, so
+ * these tests have a file of their own (and run in order).
+ */
+describe("the limit of locales built out of Intl", () => {
+  const pirate: yuga.Locale = { ...yuga.en, name: "pirate", weekStart: 1 };
+  const tags = Array.from({ length: 600 }, (_, index) => `en-x-u${index}`);
+  let before: yuga.Yuga;
+
+  it("should build at most 512 locales, later tags are unknown", () => {
+    before = yuga("2024-05-15").locale("fr");
+
+    expect(yuga.locale("de", undefined, true)).toBe("de");
+
+    const names = tags.map((tag) => yuga.locale(tag, undefined, true));
+
+    // NOTE: `fr` and `de` are 2 of the 512, `en` is built in.
+    expect(names.slice(0, 510)).toEqual(tags.slice(0, 510));
+    expect(names.slice(510)).toEqual(Array.from({ length: 90 }, () => undefined));
+    expect(Object.keys(yuga.locales)).toHaveLength(513);
+    expect(yuga.locales["en-x-u509"]?.name).toBe("en-x-u509");
+    expect(yuga.locales["en-x-u510"]).toBeUndefined();
+  });
+
+  it("should treat a tag past the limit the same as an invalid one", () => {
+    expect(yuga.locale("es", undefined, true)).toBeUndefined();
+    expect(yuga.locale("en_US", undefined, true)).toBeUndefined();
+
+    // NOTE: The global locale is kept, and so is an instance's.
+    expect(yuga.locale("de")).toBe("de");
+    expect(yuga.locale("es")).toBe("de");
+    expect(yuga.locale("en_US")).toBe("de");
+    expect(yuga("2024-05-15").locale("es").locale()).toBe("de");
+    expect(yuga("2024-05-15", { locale: "es" }).format("MMMM")).toBe("Mai");
+    expect(yuga.locale("en")).toBe("en");
+    expect(Object.keys(yuga.locales)).toHaveLength(513);
+  });
+
+  it("should keep resolving the locales already registered, by any casing", () => {
+    expect(yuga.locale("FR", undefined, true)).toBe("fr");
+    expect(yuga.locale("EN-X-U509", undefined, true)).toBe("en-x-u509");
+    expect(yuga("2024-05-15").locale("fr").format("dddd D MMMM")).toBe("mercredi 15 mai");
+    expect(yuga("2024-05-15").locale("en-x-u0").format("MMMM")).toBe("May");
+  });
+
+  it("should build a locale deleted from the locales again", () => {
+    const { fr } = yuga.locales;
+
+    delete yuga.locales["fr"];
+
+    expect(yuga("2024-05-15").locale("fr").format("MMMM")).toBe("mai");
+    expect(yuga.locales["fr"]).not.toBe(fr);
+    // NOTE: A tag that wasn't built stays unknown, a deleted locale doesn't make room for it.
+    expect(yuga.locale("it", undefined, true)).toBeUndefined();
+  });
+
+  it("should keep the locale of instances created before the limit", () => {
+    expect(before.locale()).toBe("fr");
+    expect(before.format("MMMM")).toBe("mai");
+    expect(before.add(1, "day").format("D MMMM")).toBe("16 mai");
+  });
+
+  it("should still register a locale with an object, without limit", () => {
+    expect(yuga.locale("pirate", pirate, true)).toBe("pirate");
+    expect(yuga.locale({ ...pirate, name: "corsair" })).toBe("corsair");
+    expect(yuga.locale("en")).toBe("en");
+    // NOTE: An object under a tag `Intl` would have built, past the limit.
+    expect(yuga.locale("es", { ...pirate, name: "es" }, true)).toBe("es");
+    expect(yuga("2024-05-15").locale("pirate").startOf("week").format("YYYY-MM-DD")).toBe(
+      "2024-05-13"
+    );
+    expect(yuga("2024-05-15").locale("es").locale()).toBe("es");
+
+    for (let index = 0; index < 100; index += 1)
+      expect(yuga.locale(`custom-${index}`, pirate, true)).toBe(`custom-${index}`);
+
+    expect(Object.keys(yuga.locales)).toHaveLength(616);
+  });
+});
