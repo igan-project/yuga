@@ -35,30 +35,29 @@
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
-      "import": {
-        "types": "./dist/index.d.ts",
-        "default": "./dist/index.js"
-      }
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
     },
     "./plugin": {
       "types": "./dist/plugin/index.d.ts",
-      "import": "./dist/plugin/index.js"
+      "default": "./dist/plugin/index.js"
     },
     "./extension": {
       "types": "./dist/extension/index.d.ts",
-      "import": "./dist/extension/index.js"
+      "default": "./dist/extension/index.js"
     },
     "./plugin/*": {
       "types": "./dist/plugin/*/index.d.ts",
-      "import": "./dist/plugin/*/index.js"
+      "default": "./dist/plugin/*/index.js"
     },
     "./extension/*": {
       "types": "./dist/extension/*/index.d.ts",
-      "import": "./dist/extension/*/index.js"
+      "default": "./dist/extension/*/index.js"
     },
     "./declarations/*": {
       "types": "./dist/declarations/*.d.ts"
-    }
+    },
+    "./package.json": "./package.json"
   },
   "scripts": {
     "size": "size-limit",

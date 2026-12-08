@@ -9,6 +9,7 @@ import {
   plugins,
   resolveExport,
   root,
+  run,
 } from "./helpers.js";
 
 // NOTE: What `npm publish` would upload, `--ignore-scripts` keeps `npm` from building or running
@@ -43,7 +44,7 @@ const declarations = distFiles("dist/declarations/*.d.ts");
 describe("Package contents", () => {
   it("should ship the files of every export, scripts and types", () => {
     for (const subpath of subpaths) {
-      for (const condition of <const>["import", "types"]) {
+      for (const condition of <const>["default", "types"]) {
         const path = resolveExport(subpath, condition);
 
         expect(path, `${subpath} ${condition}`).toBeTypeOf("string");
@@ -54,7 +55,6 @@ describe("Package contents", () => {
 
   it("should ship the literal targets of the exports", () => {
     const targets = Object.values(packageJson.exports)
-      .flatMap((value) => (typeof value === "string" ? [value] : Object.values(value)))
       .flatMap((value) => (typeof value === "string" ? [value] : Object.values(value)))
       .filter((path) => !path.includes("*"));
 
@@ -81,7 +81,7 @@ describe("Package contents", () => {
     const expected = new Set<string>(["README.md", "LICENSE", "package.json", ...declarations]);
 
     for (const subpath of subpaths) {
-      for (const condition of <const>["import", "types"])
+      for (const condition of <const>["default", "types"])
         expected.add(resolveExport(subpath, condition)!.slice(2));
     }
 
@@ -106,7 +106,7 @@ describe("Exports", () => {
     expect(plugins).toHaveLength(3);
 
     for (const subpath of subpaths) {
-      for (const condition of <const>["import", "types"]) {
+      for (const condition of <const>["default", "types"]) {
         const path = resolveExport(subpath, condition);
 
         expect(path, `${subpath} ${condition}`).toMatch(/^\.\/dist\//);
@@ -127,5 +127,96 @@ describe("Exports", () => {
         ...plugins.map((name) => `plugin/${name}`),
       ].toSorted()
     );
+  });
+});
+
+describe("Conditions", () => {
+  // NOTE: `require("yugajs")` threw `ERR_PACKAGE_PATH_NOT_EXPORTED` when the scripts were under the
+  // `import` condition only. The build is ES modules only, `default` lets Node.js `require` them
+  // (`require(esm)`) and every bundler resolve them, whatever conditions it sets.
+  it("should resolve scripts by `default`, after `types`, and never by `import`", () => {
+    for (const [key, target] of Object.entries(packageJson.exports)) {
+      if (typeof target === "string") continue;
+
+      const conditions = Object.keys(target);
+
+      expect(conditions, `${key}`).not.toContain("import");
+      expect(conditions, `${key}`).not.toContain("require");
+      // NOTE: Conditions match in order, `types` after `default` would never be read.
+      expect(conditions[0], `${key}`).toBe("types");
+      expect(conditions, `${key}`).toEqual(
+        key.startsWith("./declarations/") ? ["types"] : ["types", "default"]
+      );
+    }
+  });
+
+  it("should export its manifest", () => {
+    expect(packageJson.exports["./package.json"]).toBe("./package.json");
+    expect(resolveExport("./package.json", "default")).toBe("./package.json");
+  });
+});
+
+// NOTE: In a CommonJS script at the root, where `yugajs` is the package itself (a self-reference
+// through `exports`), the way an app's `require` resolves it. A module with a top-level `await`
+// can't be required (`ERR_REQUIRE_ASYNC_MODULE`), so this also checks the build has none.
+const required = (script: string) => run(script, [], {}, "commonjs");
+
+describe("require", () => {
+  it("should load core with the same exports as `import`", () => {
+    const names = <string[]>(
+      required(`console.log(JSON.stringify(Object.keys(require("yugajs")).sort()))`)
+    );
+    const imported = <string[]>(
+      run(`import * as core from "yugajs"; console.log(JSON.stringify(Object.keys(core).sort()))`)
+    );
+
+    expect(names).toEqual(imported);
+    expect(names).toEqual(expect.arrayContaining(["Yuga", "yuga"]));
+    expect(
+      required(
+        `const { yuga, Yuga } = require("yugajs");
+         console.log(JSON.stringify([yuga.utc("2024-05-15").format("YYYY-MM-DD"), yuga() instanceof Yuga]))`
+      )
+    ).toEqual(["2024-05-15", true]);
+  });
+
+  it("should load every subpath, with the same exports as `import`", () => {
+    const specifiers = subpaths.map((subpath) => `yugajs${subpath.slice(1)}`);
+    const list = JSON.stringify(specifiers);
+
+    const names = required(
+      `console.log(JSON.stringify(${list}.map((name) => Object.keys(require(name)).sort())))`
+    );
+    const imported = run(
+      `const names = [];
+       for (const name of ${list}) names.push(Object.keys(await import(name)).sort());
+       console.log(JSON.stringify(names))`
+    );
+
+    expect(names).toEqual(imported);
+    expect(<string[][]>names).toHaveLength(specifiers.length);
+    for (const [index, exported] of (<string[][]>names).entries())
+      expect(exported.length, `${specifiers[index]}`).toBeGreaterThan(0);
+  });
+
+  it("should share one core between `require` and `import`", () => {
+    // NOTE: No dual package hazard, there is one build: an extension installed through `require` is
+    // installed on the core `import` gives.
+    expect(
+      required(
+        `const { yuga } = require("yugajs");
+         yuga.extend(require("yugajs/extension/is-leap-year").isLeapYear);
+         import("yugajs").then((core) =>
+           console.log(JSON.stringify([core.yuga === yuga, core.yuga.utc("2024-01-01").isLeapYear()]))
+         )`
+      )
+    ).toEqual([true, true]);
+  });
+
+  it("should load the manifest", () => {
+    expect(required(`console.log(JSON.stringify(require("yugajs/package.json").name))`)).toBe(
+      "yugajs"
+    );
+    expect(packageJson.name).toBe("yugajs");
   });
 });
