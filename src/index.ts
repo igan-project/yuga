@@ -43,8 +43,9 @@ const { parse: coreParse, zone: coreZone } = utils;
  * locale, `undefined` for anything else.
  *
  * NOTE: perf, skips the config object (and 3 function calls) a parsable like this doesn't need.
- * Only while `yuga.$.parse`, `yuga.$.zone` and `zoneOf` (the only hook that sees such a parsable,
- * string hooks never do) are the core's, otherwise it takes the way a hook can see.
+ * Only while `yuga.$.parse` and `yuga.$.zone` are the core's, otherwise it takes the way a wrapped
+ * one can see. The hooks (`zoneOf`, `parseString`…) only see strings, they never see such a
+ * parsable.
  */
 const plain = (parsable: yuga.Parsable | undefined): yuga.Yuga | undefined => {
   const epoch = plainEpoch(parsable);
@@ -53,7 +54,7 @@ const plain = (parsable: yuga.Parsable | undefined): yuga.Yuga | undefined => {
 };
 
 const plainEpoch = (parsable: yuga.Parsable | undefined): number | undefined =>
-  yuga.$.parse === coreParse && yuga.$.zone === coreZone && !yuga.$.zoneOf
+  yuga.$.parse === coreParse && yuga.$.zone === coreZone
     ? typeof parsable === "number"
       ? timeClip(parsable)
       : parsable instanceof Date
@@ -178,10 +179,11 @@ let isoDay = NaN;
 let isoDate = "";
 
 /**
- * The cached unit fields of an instance and its offset (see `fieldsAt`), computed on first access.
+ * The cached unit fields of an instance and its offset (see `fieldsAt`), all of them computed
+ * together on the first read of any (the cascade).
  */
 const fieldsOf = (instance: yuga.Yuga): number[] =>
-  (<Writable>instance).$c ?? (<Writable>yuga.$.cascade(<Writable>instance)).$c!;
+  ((<Writable>instance).$c ??= fieldsAt(instance.$e, instance.$z));
 
 /**
  * The index of a cached unit in the fields of an instance (the wall clock, then the day of the
@@ -238,6 +240,9 @@ const epochOf = (that: yuga.Parsable): number =>
     ? that.$e
     : (plainEpoch(that) ?? yuga.$.parse({ parsable: that }, yuga.$.zone({ parsable: that })));
 
+// NOTE: The same for extensions (`yuga.$.epoch`), core calls its own.
+yuga.$.epoch = epochOf;
+
 /**
  * Moves an instance by an object (or `null`): by its `add` handler when an extension added one (see
  * `yuga.$.handlers`), otherwise read as a number the same as before.
@@ -279,7 +284,7 @@ export class Yuga {
 
   /**
    * Milliseconds since the Unix Epoch, `NaN` when invalid. Along with `$z` it is the whole state of
-   * the instance, the unit fields below are derived from both by `yuga.$.cascade`.
+   * the instance, the unit fields below are derived from both (see `fieldsOf`).
    */
   declare readonly $e: number;
 
@@ -303,8 +308,8 @@ export class Yuga {
     return ((<Writable>(<unknown>this)).$d ??= fromEpoch(this.$e, this.$z));
   }
 
-  // NOTE: The unit fields are computed together by `yuga.$.cascade` on the first read of any of
-  // them, most instances are created and compared or formatted without reading every unit.
+  // NOTE: The unit fields are computed together (`fieldsOf`) on the first read of any of them,
+  // most instances are created and compared or formatted without reading every unit.
   //
   // NOTE: perf, every accessor is its own function literal. Closures of one literal (created in a
   // loop) share their type feedback and optimized code, reading one unit slowed the others (3x on

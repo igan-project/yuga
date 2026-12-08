@@ -2,7 +2,7 @@ import { isBetween } from "@/extension/is-between/index.js";
 import { yuga } from "@/index.js";
 import dayjs from "dayjs";
 import dayjsIsBetween from "dayjs/plugin/isBetween.js";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
 yuga.extend(isBetween);
 dayjs.extend(dayjsIsBetween);
@@ -94,5 +94,53 @@ describe("isBetween", () => {
   it("should be false for an invalid instance unless inclusive on both sides (as Day.js)", () => {
     expect(yuga("garbage").isBetween("2024-01-01", "2024-12-31")).toBe(false);
     expect(yuga("garbage").isBetween("2024-01-01", "2024-12-31", undefined, "[)")).toBe(false);
+  });
+});
+
+describe("isBetween (default time zone)", () => {
+  afterEach(() => {
+    yuga.tz.setDefault(undefined);
+  });
+
+  it("should read string bounds in the default time zone, the same as isAfter and isBefore", () => {
+    yuga.tz.setDefault("Pacific/Kiritimati");
+    const date = yuga("2024-05-15 12:00");
+
+    expect(date.isAfter("2024-05-15 11:00")).toBe(true);
+    expect(date.isBefore("2024-05-15 13:00")).toBe(true);
+    expect(date.isBetween("2024-05-15 11:00", "2024-05-15 13:00")).toBe(true);
+    expect(date.isBetween("2024-05-15 13:00", "2024-05-15 11:00")).toBe(true);
+    expect(date.isBetween("2024-05-15 12:00", "2024-05-15 13:00")).toBe(false);
+    expect(date.isBetween("2024-05-15 12:00", "2024-05-15 13:00", undefined, "[)")).toBe(true);
+    expect(date.isBetween("2024-05-15 13:00", "2024-05-15 14:00")).toBe(false);
+  });
+
+  it("should compare by unit with string bounds in the default time zone", () => {
+    yuga.tz.setDefault("Pacific/Kiritimati");
+    const date = yuga("2024-05-15 12:00");
+
+    expect(date.isBetween("2024-05-14 23:00", "2024-05-16 01:00", "day")).toBe(true);
+    expect(date.isBetween("2024-05-16 01:00", "2024-05-14 23:00", "day")).toBe(true);
+    expect(date.isBetween("2024-05-15 01:00", "2024-05-16 01:00", "day")).toBe(false);
+    expect(date.isBetween("2024-05-15 01:00", "2024-05-16 01:00", "day", "[)")).toBe(true);
+  });
+
+  it("should keep the moment of instances, dates and numbers", () => {
+    yuga.tz.setDefault("Pacific/Kiritimati");
+    const date = yuga("2024-05-15 12:00");
+    const from = date.subtract(1, "hour");
+    const to = date.add(1, "hour");
+
+    expect(date.isBetween(from, to)).toBe(true);
+    expect(date.isBetween(to.tz("America/New_York"), from.utc())).toBe(true);
+    expect(date.isBetween(from.toDate(), to.toDate())).toBe(true);
+    expect(date.isBetween(from.valueOf(), to.valueOf())).toBe(true);
+    expect(date.isBetween(to.valueOf(), to.toDate())).toBe(false);
+  });
+
+  it("should read string bounds in the system time zone without a default", () => {
+    const date = yuga("2024-05-15 12:00");
+
+    expect(date.isBetween("2024-05-15 11:00", "2024-05-15 13:00")).toBe(true);
   });
 });

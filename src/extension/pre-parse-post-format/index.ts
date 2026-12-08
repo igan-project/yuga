@@ -27,7 +27,16 @@ declare module "yugajs" {
  * `postformat`.
  */
 export const preParsePostFormat: yuga.Extension<undefined> = () => {
-  yuga.$.preparse = (input, config) => yuga.$.localeOf(config).preparse?.(input) ?? input;
-  yuga.$.postformat = (output, instance) =>
-    yuga.$.localeOf(instance).postformat?.(output) ?? output;
+  // NOTE: Both compose with the hooks of other extensions (`hook`), the locale's rewrites what the
+  // one set before returns.
+  yuga.$.hook("preparse", (previous) => (input, config) => {
+    input = previous?.(input, config) ?? input;
+
+    return yuga.$.localeOf(config).preparse?.(input) ?? input;
+  });
+  yuga.$.hook("postformat", (previous) => (output, instance) => {
+    output = previous?.(output, instance) ?? output;
+
+    return yuga.$.localeOf(instance).postformat?.(output) ?? output;
+  });
 };
