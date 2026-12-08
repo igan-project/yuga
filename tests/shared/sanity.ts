@@ -185,8 +185,10 @@ export const describeSanity = (module: typeof Module): void => {
       expect(yuga.Ls).toBe(yuga.locales);
       expect(yuga.locales["en"]).toBe(yuga.en);
       expect(yuga.$.parse).toBeTypeOf("function");
-      expect(yuga.$.cascade).toBeTypeOf("function");
+      expect(yuga.$).not.toHaveProperty("cascade");
       expect(yuga.$.zone).toBeTypeOf("function");
+      expect(yuga.$.epoch).toBeTypeOf("function");
+      expect(yuga.$.hook).toBeTypeOf("function");
       expect(yuga.$.format).toBe("YYYY-MM-DDTHH:mm:ssZ");
     });
 

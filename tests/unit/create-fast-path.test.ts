@@ -1,9 +1,11 @@
-import { yuga } from "@/index.js";
+import { iso } from "@/extension/iso/index.js";
+import { Yuga, yuga } from "@/index.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 /**
  * `yuga(number)`, `yuga(Date)`, `yuga()`, `yuga.unix` and `isBefore(Date)` skip the config object
- * while the core's hooks are in place, they must still reach the hooks an extension installs.
+ * while the core's `parse` and `zone` are in place, they must still reach a wrapped one. The string
+ * hooks (`zoneOf`) never see them, so an extension that sets one (`iso`) keeps the fast path.
  */
 describe("creating from a number, a Date or nothing", () => {
   const { parse, zone } = yuga.$;
@@ -12,8 +14,10 @@ describe("creating from a number, a Date or nothing", () => {
     yuga.$.parse = parse;
     yuga.$.zone = zone;
     delete yuga.$.zoneOf;
+    delete yuga.$.parseString;
     yuga.tz.setDefault(undefined);
     vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
   const creators: [string, () => yuga.Yuga][] = [
@@ -45,11 +49,39 @@ describe("creating from a number, a Date or nothing", () => {
     expect(yuga.$.zone).toHaveBeenCalledTimes(1);
   });
 
-  it.each(creators)("%s goes through a zoneOf hook", (_, create) => {
+  it.each(creators)("%s doesn't reach a zoneOf hook", (_, create) => {
     yuga.$.zoneOf = vi.fn<typeof zone>(() => "Asia/Tokyo");
+    yuga.tz.setDefault("Asia/Kolkata");
 
-    expect(create().utcOffset()).toBe(540);
+    expect(create().utcOffset()).toBe(330);
+    expect(yuga.$.zoneOf).not.toHaveBeenCalled();
+  });
+
+  it("a string goes through a zoneOf hook once", () => {
+    yuga.$.zoneOf = vi.fn<typeof zone>(() => "Asia/Tokyo");
+    yuga.tz.setDefault("Asia/Kolkata");
+
+    expect(yuga("2024-05-15 10:20").utcOffset()).toBe(540);
     expect(yuga.$.zoneOf).toHaveBeenCalledTimes(1);
+    // NOTE: `utc` and a `zone` of the config come first.
+    expect(yuga.utc("2024-05-15 10:20").utcOffset()).toBe(0);
+    expect(yuga("2024-05-15 10:20", { zone: "Europe/Paris" }).utcOffset()).toBe(120);
+    expect(yuga.$.zoneOf).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(creators)("%s follows the default time zone with iso installed", (_, create) => {
+    // NOTE: Called directly, `yuga.extend` installs once (and the hooks are removed after each test).
+    iso(undefined, Yuga);
+    const zoneOf = vi.spyOn(yuga.$, "zoneOf");
+
+    yuga.tz.setDefault("Asia/Tokyo");
+    expect(create().utcOffset()).toBe(540);
+    expect(create().tz()).toBe("Asia/Tokyo");
+    yuga.tz.setDefault(undefined);
+    expect(create().utcOffset()).toBe(create().local().utcOffset());
+    expect(zoneOf).not.toHaveBeenCalled();
+    expect(yuga("2024-05-15T10:20:30+02:00[Europe/Paris]").tz()).toBe("Europe/Paris");
+    expect(zoneOf).toHaveBeenCalledTimes(1);
   });
 
   it("compares with a Date through a wrapped yuga.$.parse", () => {

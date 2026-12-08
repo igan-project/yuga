@@ -170,8 +170,13 @@ export const localizedFormat = (): void => {
     )
   );
 
-  // NOTE: Most formats have no localized token, they skip the locale.
-  yuga.$.parseFormat = (format, { locale: preset }) => {
+  // NOTE: Composes with the hooks of other extensions (`hook`): it expands the format the one set
+  // before returns. Most formats have no localized token, they skip the locale.
+  yuga.$.hook("parseFormat", (previous) => (format, config) => {
+    const { locale: preset } = config;
+
+    format = previous?.(format, config) ?? format;
+
     if (!/l/i.test(format)) return format;
 
     // NOTE: The locale of a string parsable is the same as core's (`localeNameOf`).
@@ -195,5 +200,5 @@ export const localizedFormat = (): void => {
     }
 
     return result;
-  };
+  });
 };
