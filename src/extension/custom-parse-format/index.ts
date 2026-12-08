@@ -8,7 +8,7 @@ declare module "yugajs" {
        * A longer token is read before a shorter one that shares its prefix (`YYYY` before `YY`),
        * whatever the order of the keys. Extensions add tokens with `parseTokens` instead.
        *
-       * NOTE: Formats are compiled once, changes only apply to formats not used yet.
+       * NOTE: Formats are compiled once and cached, changes only apply to formats not used yet.
        *
        * Available with `yugajs/extension/custom-parse-format`.
        */
@@ -59,9 +59,18 @@ const REGEX_SPECIAL = /[.*+?^${}()|[\]\\]/g;
  * Compiled formats, the prototype is `null` so formats such as "constructor" are safe to use.
  *
  * NOTE: Formats are compiled once, changes to `tokensMap` and `parseTokens` don't apply to formats
- * already used.
+ * already used (until the cache is full, see `compiled`).
  */
 const parsers: Record<string, Parser> = Object.create(null);
+
+/**
+ * How many formats are compiled, at most 1000: when full every format is dropped, the ones still in
+ * use are compiled again (the same as core's templates).
+ *
+ * NOTE: perf, counted in `compile` so a cached format costs nothing more, and the formats are
+ * deleted rather than replaced: `parsers` stays a constant, which is faster to read.
+ */
+let compiled = 0;
 
 /**
  * A word in a parsed string (a month name), and words separated by spaces (a meridiem: `Intl`'s
@@ -120,6 +129,12 @@ const compile = (format: string): Parser => {
   const tokens: string[] = [];
   const applies: Parser[3] = [];
   let strict = "";
+
+  if (++compiled > 1000) {
+    for (const key in parsers) delete parsers[key];
+    compiled = 1;
+  }
+
   // NOTE: Each bracket, token or other character in turn, tokens come before single characters.
   const source = format.replace(
     new RegExp(

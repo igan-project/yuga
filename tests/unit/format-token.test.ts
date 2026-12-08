@@ -100,6 +100,23 @@ describe("yuga.$.formatToken", () => {
     expect(instance.format("kkk")).toBe("three");
   });
 
+  it("should drop every template for a new token, however many were compiled", () => {
+    // NOTE: More than the cache holds (1000), so the token is added to a cache filled twice over.
+    for (let index = 0; index < 1500; index += 1)
+      expect(instance.format(`[${index}] J`)).toBe(`${index} J`);
+
+    yuga.$.formatToken("J", ({ D }) => `day ${D}`);
+
+    for (let index = 0; index < 1500; index += 1)
+      expect(instance.format(`[${index}] J`)).toBe(`${index} day 15`);
+
+    // NOTE: And again once those filled it.
+    yuga.$.formatToken("J", () => "replaced");
+
+    for (let index = 1500; index--;)
+      expect(instance.format(`[${index}] J`)).toBe(`${index} replaced`);
+  });
+
   it("should work from an extension", () => {
     yuga.extend(() => yuga.$.formatToken("TEST", ({ y }) => `year ${y}`));
 

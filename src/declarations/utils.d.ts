@@ -109,7 +109,7 @@ declare module "yugajs" {
        * ];
        * ```
        *
-       * NOTE: Formats are compiled once, tokens only apply to formats not used yet.
+       * NOTE: Formats are compiled once and cached, tokens only apply to formats not used yet.
        */
       parseTokens?: Record<
         string,

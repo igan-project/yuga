@@ -153,6 +153,12 @@ let REGEX_FORMAT = tokenRegex(Object.keys(tokens));
 let templates: Record<string, (string | Token)[]> = Object.create(null);
 
 /**
+ * How many templates are compiled, at most 1000: an application that formats with templates without
+ * end (`"[order 123] HH:mm"`) would otherwise keep every one of them.
+ */
+let compiled = 0;
+
+/**
  * Adds (or replaces) a format token, see `yuga.$.formatToken`. Templates compiled before it are
  * dropped, they may have read the token as literal text. Throws a `RangeError` for an empty name,
  * it would match everywhere.
@@ -165,27 +171,36 @@ export const formatToken = (token: string, formatter: Token): void => {
   REGEX_FORMAT = tokenRegex([...Object.keys(tokens), token]);
   tokens[token] = formatter;
   templates = Object.create(null);
+  compiled = 0;
 };
 
 /**
- * Splits a template into literal text and the tokens' formatters.
+ * Splits a template into literal text and the tokens' formatters, and caches them.
  *
  * NOTE: perf, a function of its own so `format` doesn't capture `template` in a closure.
+ *
+ * NOTE: When the cache is full every template is dropped, the ones still in use are compiled again
+ * (the same as `offsetWindows`). Counted here, a cached template costs `format` nothing more.
  */
 const compile = (template: string): (string | Token)[] => {
   const isInDate = MONTHS_IN_FORMAT.test(template);
 
-  return template
+  if (++compiled > 1000) {
+    templates = Object.create(null);
+    compiled = 1;
+  }
+
+  return (templates[template] = template
     .split(REGEX_FORMAT)
     .map((part, index) =>
       index % 2 ? (isInDate && inDate[part]) || tokens[part] || part.slice(1, -1) : part
-    );
+    ));
 };
 
 /**
  * Formats an instance with a template in a locale, Day.js's `format` (see `Yuga#format`).
  *
- * NOTE: Templates are compiled once and cached.
+ * NOTE: Templates are compiled once and cached (see `compile`).
  */
 export const format = (instance: yuga.Yuga, template: string, locale: yuga.Locale): string => {
   if (!instance.$v) return locale.invalidDate || "Invalid Date";
@@ -197,7 +212,7 @@ export const format = (instance: yuga.Yuga, template: string, locale: yuga.Local
     return `${isoYear(y)}-${pad(M + 1)}-${pad(D)}T${pad(h)}:${pad(m)}:${pad(s)}${template[19] === "Z" ? offset(instance, ":") : "Z"}`;
   }
 
-  const parts = (templates[template] ??= compile(template));
+  const parts = templates[template] ?? compile(template);
   let result = "";
 
   for (const part of parts)

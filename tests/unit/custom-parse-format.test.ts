@@ -183,6 +183,26 @@ describe("core with custom-parse-format", () => {
     for (const name of ["+", "(", "*q", "q.", "q|"]) delete yuga.$.parseTokens![name];
   });
 
+  it("should parse more formats than it caches", () => {
+    const expected = new Date(2024, 4, 15, 10, 20).getTime();
+
+    // NOTE: 1000 formats are cached, a full cache drops all of them.
+    expect(yuga("first 15/05/2024", "[first] DD/MM/YYYY").valueOf()).toBe(expected - 372e5);
+
+    for (let pass = 0; pass < 2; pass += 1) {
+      for (let index = 0; index < 2500; index += 1) {
+        expect(
+          yuga(`order ${index} 2024-05-15 10:20`, `[order ${index}] YYYY-MM-DD HH:mm`).valueOf()
+        ).toBe(expected);
+        // NOTE: Used while the cache fills, it's dropped and compiled again.
+        expect(yuga("15 May 2024 10:20", "D MMMM YYYY HH:mm").valueOf()).toBe(expected);
+      }
+    }
+
+    expect(yuga("first 15/05/2024", "[first] DD/MM/YYYY").valueOf()).toBe(expected - 372e5);
+    expect(yuga("2024-05-15", "YYYY-MM-DD", true).isValid()).toBe(true);
+  });
+
   it("should read the week tokens of weeks, installed after it", () => {
     yuga.extend(weeks);
 
