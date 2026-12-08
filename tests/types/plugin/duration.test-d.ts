@@ -87,4 +87,74 @@ export const added: yuga.Yuga[] = [
   yuga().subtract(1000),
 ];
 
+// NOTE: Every spelling of a unit a duration has, as a key and as a unit.
+const spellings = <const>[
+  [
+    "ms",
+    "millisecond",
+    "milliseconds",
+    "Millisecond",
+    "Milliseconds",
+    "MILLISECOND",
+    "MILLISECONDS",
+  ],
+  ["s", "second", "seconds", "Second", "Seconds", "SECOND", "SECONDS"],
+  ["m", "minute", "minutes", "Minute", "Minutes", "MINUTE", "MINUTES"],
+  ["h", "hour", "hours", "Hour", "Hours", "HOUR", "HOURS"],
+  ["d", "day", "days", "Day", "Days", "DAY", "DAYS"],
+  ["w", "week", "weeks", "Week", "Weeks", "WEEK", "WEEKS"],
+  ["M", "month", "months", "Month", "Months", "MONTH", "MONTHS"],
+  ["y", "year", "years", "Year", "Years", "YEAR", "YEARS"],
+];
+
+export const everyUnit: yuga.DurationUnit[] = spellings.flat();
+export const everyKey: yuga.DurationObject[] = spellings.flat().map((unit) => ({ [unit]: 1 }));
+export const byUnit: yuga.Duration[] = spellings
+  .flat()
+  .flatMap((unit) => [yuga.duration(1, unit), other.add(1, unit), other.subtract(1, unit)]);
+export const inUnit: number[] = spellings
+  .flat()
+  .flatMap((unit) => [other.as(unit), other.get(unit)]);
+
+// NOTE: A duration unit is a unit, and only the quarter and the date spellings are left out.
+export const unit: yuga.Unit = <yuga.DurationUnit>"hours";
+export const leftOut: Exclude<yuga.Unit, yuga.DurationUnit>[] = [
+  "q",
+  "Q",
+  "quarter",
+  "quarters",
+  "Quarter",
+  "Quarters",
+  "QUARTER",
+  "QUARTERS",
+  "D",
+  "date",
+  "dates",
+  "Date",
+  "Dates",
+  "DATE",
+  "DATES",
+];
+
+// @ts-expect-error a duration has no quarters (`NaN` at runtime, the same as Day.js)
+yuga.duration({ quarters: 1 });
+// @ts-expect-error nor the short quarter
+yuga.duration({ q: 1 });
+// @ts-expect-error `D` is the date, days are `d`
+yuga.duration({ D: 1 });
+// @ts-expect-error a duration has no date
+yuga.duration({ date: 1 });
+// @ts-expect-error a quarter has no length
+yuga.duration(1, "quarter");
+// @ts-expect-error a date has no length
+yuga.duration(1, "date");
+// @ts-expect-error the same for `add`
+other.add(1, "quarter");
+// @ts-expect-error and `subtract`
+other.subtract(1, "Q");
+// @ts-expect-error and `as`
+other.as("quarters");
+// @ts-expect-error and `get`
+other.get("D");
+
 test("plugin/duration types", () => {});
