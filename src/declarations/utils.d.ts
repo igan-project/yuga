@@ -209,6 +209,9 @@ declare module "yugajs" {
        * - `add` moves an instance by an object value of `add` (`sign` 1) and `subtract` (`sign` -1),
        *   by the value's `constructor` (`Object` for plain objects, a class). Numbers never get
        *   here, and objects without one are read as numbers.
+       * - `set` sets an instance by an object given to `set` in place of a unit (`set({ hour: 1 })`),
+       *   by the value's `constructor` too. Units (strings) never get here, objects without one are
+       *   read as a unit, and invalid instances stay as they are without calling it.
        *
        * ```ts
        * yuga.$.handlers.set(Array, {
@@ -224,6 +227,7 @@ declare module "yugajs" {
         {
           parse?: (config: Config, timeZone: string | undefined) => number;
           add?: (instance: Yuga, value: never, sign: 1 | -1) => Yuga;
+          set?: (instance: Yuga, values: never) => Yuga;
         }
       >;
 

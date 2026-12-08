@@ -261,6 +261,16 @@ const shiftBy = (
   yuga.$.handlers.get(<object>value?.constructor)?.add?.(instance, <never>value, sign) ??
   instance.add(Number(value) * sign, unit);
 
+/**
+ * Sets an instance by an object (or `null`) with its `set` handler when an extension added one (see
+ * `yuga.$.handlers`), nothing without one: `set` then reads it as a unit, the same as before.
+ *
+ * NOTE: perf, out of `set` for the same reason as `shiftBy`: the handlers call `set` again, inlined
+ * into it V8 would run out of its inlining budget (and `set` is behind every unit setter).
+ */
+const setBy = (instance: yuga.Yuga, values: object | null): yuga.Yuga | undefined =>
+  yuga.$.handlers.get(<object>values?.constructor)?.set?.(instance, <never>values);
+
 // NOTE: Extensions add methods to `yuga.Yuga` (see `yuga.extend`), which the class itself doesn't
 // have, so the class merges with the interface instead of implementing it.
 // oxlint-disable-next-line typescript/no-unsafe-declaration-merging
@@ -466,6 +476,12 @@ export class Yuga {
   // must stay assignable to the interface once they add overloads.
   set(uglyUnit: yuga.Unit, value?: number): yuga.Yuga {
     if (!this.$v) return this;
+
+    // NOTE: perf, units pay one `typeof`, objects go through `setBy` (the same as `add`). An object
+    // without a handler is read as a unit below, as it was.
+    const handled = typeof uglyUnit === "object" && setBy(this, uglyUnit);
+
+    if (handled) return handled;
 
     const unit = shortUnit(uglyUnit);
 
@@ -765,26 +781,33 @@ prototype.year = function (this: yuga.Yuga, value?: number) {
 const installed = Symbol();
 
 /**
- * Installs an extension or a plugin once, with its config and target (the class or the factory).
+ * Installs an extension or a plugin once, with its config and targets: its own first (the class for
+ * an extension, the factory for a plugin), then the other.
+ *
+ * NOTE: Once, the first config wins: installing it again does nothing and its config is ignored
+ * (without a warning, which every app would pay for in bytes). It can't be run again with another
+ * config, extensions patch the prototype and keep the methods they replace.
  *
  * NOTE: perf, the arguments are passed on rather than closed over, no closure per call.
  */
-const install = <T, U>(
-  installable: (config: T, target: U) => void,
+const install = <T, U, V>(
+  installable: (config: T, target: U, other: V) => void,
   config: T | undefined,
-  target: U
+  target: U,
+  other: V
 ) => {
   const marked = <{ [installed]?: true }>installable;
 
   if (!marked[installed]) {
     marked[installed] = true;
-    installable(config as T, target);
+    installable(config as T, target, other);
   }
 };
 
-yuga.extend = <T>(extension: yuga.Extension<T>, config?: T) => install(extension, config, Yuga);
+yuga.extend = <T>(extension: yuga.Extension<T>, config?: T) =>
+  install(extension, config, Yuga, yuga);
 
-yuga.plug = <T>(plugin: yuga.Plugin<T>, config?: T) => install(plugin, config, yuga);
+yuga.plug = <T>(plugin: yuga.Plugin<T>, config?: T) => install(plugin, config, yuga, Yuga);
 
 // NOTE: `Number()` first, a BigInt (Day.js's `bigIntSupport`) can't be multiplied by a number. It
 // stays in core: without it `yuga.unix(1n)` would throw, and `yuga(1n)` needs `big-int-support`.
@@ -1160,7 +1183,32 @@ declare namespace yuga {
     valueOf(): number;
   }
 
-  export type YugaClass = new (config: yuga.Config) => yuga.Yuga;
+  /**
+   * The class of every instance, what an extension patches (`yugaClass.prototype`) and creates
+   * instances with (`yugaClass.create`). Extensions and plugins are given it, they don't have to
+   * import it.
+   */
+  export interface YugaClass {
+    new (config: yuga.Config): yuga.Yuga;
+
+    readonly prototype: yuga.Yuga;
+
+    /**
+     * Creates an instance straight from epoch milliseconds (`NaN` for invalid) in a time zone
+     * (`undefined` for the system's), skipping parsing. This is how every method that returns a new
+     * instance creates it.
+     *
+     * @param localeName - The name of a registered locale, the global locale by default.
+     * @param temporal - The zoned date time of the same epoch and time zone if one was already
+     *   built, it becomes the instance's `$T`.
+     */
+    create(
+      epoch: number,
+      zone: string | undefined,
+      localeName?: string,
+      temporal?: Temporal.ZonedDateTime | null
+    ): yuga.Yuga;
+  }
 
   export interface Config {
     parsable?: Parsable;
@@ -1353,27 +1401,38 @@ declare namespace yuga {
 
     /**
      * Extend an extension into the yuga class.
+     *
+     * NOTE: An extension is installed once, with the config of the first call. Extending it again
+     * does nothing, a later config is ignored (`yuga.extend(relativeTime)` then
+     * `yuga.extend(relativeTime, { rounding: Math.floor })` keeps the default rounding), so give
+     * the config where the extension is first extended.
      */
-
-    extend<T = never>(
-      extension: yuga.Extension<T>,
-      ...args: [T] extends [never]
-        ? []
-        : [T] extends [undefined]
-          ? []
-          : undefined extends T
-            ? [config?: T]
-            : [config: T]
-    ): void;
+    extend<T = never>(extension: yuga.Extension<T>, ...args: yuga.ConfigArgs<T>): void;
 
     /**
      * Plug a plugin into the yuga factory.
+     *
+     * NOTE: A plugin is installed once, with the config of the first call. Plugging it again does
+     * nothing, a later config is ignored (the same as `extend`).
      */
-    plug<T = never>(
-      extension: yuga.Plugin<T>,
-      ...args: [T] extends [never] ? [] : [T] extends [undefined] ? [] : [config: T]
-    ): void;
+    plug<T = never>(plugin: yuga.Plugin<T>, ...args: yuga.ConfigArgs<T>): void;
   }
+
+  /**
+   * The config argument of `yuga.extend` and `yuga.plug` for an extension or a plugin with a config
+   * of `T`: none for `undefined` (`Extension<undefined>` takes no config), optional when `T`
+   * includes `undefined` (`Plugin<Config | undefined>`), required otherwise.
+   *
+   * NOTE: "No config" is `undefined`, not `void`: `undefined extends void`, so a config of `void`
+   * would be optional rather than refused.
+   */
+  export type ConfigArgs<T> = [T] extends [never]
+    ? []
+    : [T] extends [undefined]
+      ? []
+      : undefined extends T
+        ? [config?: T]
+        : [config: T];
 
   /**
    * Every value `yuga()` can parse, see `yuga.$.parse` for how each is read.

@@ -24,7 +24,7 @@ const weekYear = ({ y, M }: yuga.Yuga, week: number): number =>
  * - `gggg` the year of the locale's week, `GGGG` the year of the ISO week.
  * - `z` the short time zone name, `zzz` the long one (always in `en-US`).
  */
-export const advancedFormat: yuga.Extension<void> = () => {
+export const advancedFormat: yuga.Extension<undefined> = () => {
   yuga.$.formatToken("X", ({ $e }) => Math.floor($e / 1e3));
   yuga.$.formatToken("x", ({ $e }) => $e);
   yuga.$.formatToken("k", ({ h }) => h || 24);

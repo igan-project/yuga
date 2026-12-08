@@ -49,7 +49,7 @@ const parse = ({ parsable }: yugaType.Config, timeZone: string | undefined): num
  * zone (any calendar). Without it they are invalid. `Temporal.ZonedDateTime` and `Temporal.Instant`
  * are read by core.
  */
-export const plainDateSupport: yugaType.Extension<void> = () => {
+export const plainDateSupport: yugaType.Extension<undefined> = () => {
   yuga.$.handlers.set(Temporal.PlainDateTime, { parse });
   yuga.$.handlers.set(Temporal.PlainDate, { parse });
 };

@@ -80,7 +80,7 @@ const english: Record<Bucket, string> = {
  * yuga("2024-05-15T10:20").calendar("2024-05-14"); // "Tomorrow at 10:20 AM"
  * ```
  */
-export const calendar: yuga.Extension<void> = () => {
+export const calendar: yuga.Extension<undefined> = () => {
   (<yuga.Mutable>Yuga.prototype).calendar = function (referenceTime, formats) {
     // NOTE: perf, the day difference is wall-clock math (`Date.UTC` of the fields) against the
     // start of the reference's day in the instance's zone, not `startOf` and `diff`. A falsy

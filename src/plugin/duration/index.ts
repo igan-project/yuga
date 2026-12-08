@@ -4,11 +4,37 @@ import { relativeWords } from "yugajs/extension/relative-time";
 declare module "yugajs" {
   export namespace yuga {
     /**
+     * Every spelling of the units a duration has: `Unit` without the quarter and the date (the day
+     * of the month), in any of its forms (`"h"`, `"hour"`, `"hours"`, `"Hours"`, `"HOURS"`).
+     *
+     * NOTE: A duration has no length for a quarter or a date, `yuga.duration(1, "quarter")` and
+     * `yuga.duration({ quarters: 1 })` are `NaN` milliseconds (the same as Day.js), so the types
+     * leave them out. Days are `d`, `day` or `days`.
+     */
+    export type DurationUnit =
+      | DurationUnit.Short
+      | DurationUnit.Long
+      | DurationUnit.Plural
+      | Capitalize<DurationUnit.Long | DurationUnit.Plural>
+      | Uppercase<DurationUnit.Long | DurationUnit.Plural>;
+
+    export namespace DurationUnit {
+      export type Short = Exclude<yugaType.Unit.Short, "q" | "D">;
+
+      export type Long = yugaType.Unit.Map[Short];
+
+      export type Plural = `${Long}s`;
+    }
+
+    /**
      * The parts of a duration by unit (`{ hours: 1, minutes: 30 }`), any spelling of a unit
      * (`hours`, `hour`, `h`) the same as Day.js.
+     *
+     * NOTE: Without the quarter and the date spellings (`quarters`, `q`, `date`, `D`), a duration
+     * with one is `NaN` milliseconds at runtime, the same as Day.js (see `DurationUnit`).
      */
     export type DurationObject = {
-      [K in yugaType.Unit.Short | yugaType.Unit.Long | yugaType.Unit.Plural]?: number;
+      [K in DurationUnit]?: number;
     };
 
     /**
@@ -30,7 +56,7 @@ declare module "yugajs" {
        * @example
        *   yuga.duration({ hours: 1, minutes: 30 }).asMinutes(); // 90
        */
-      duration(value?: DurationInput, unit?: yugaType.Unit): Duration;
+      duration(value?: DurationInput, unit?: DurationUnit): Duration;
 
       /**
        * Whether a value is a duration.
@@ -64,7 +90,7 @@ declare module "yugajs" {
        * by 7 days (truncated), others are the part (balanced for a number, as given for an
        * object).
        */
-      get(unit: yugaType.Unit): number;
+      get(unit: DurationUnit): number;
       milliseconds(): number;
       seconds(): number;
       minutes(): number;
@@ -77,7 +103,7 @@ declare module "yugajs" {
       /**
        * The whole duration in a unit (`duration(90, "minutes").as("hours")` is 1.5).
        */
-      as(unit: yugaType.Unit): number;
+      as(unit: DurationUnit): number;
       asMilliseconds(): number;
       asSeconds(): number;
       asMinutes(): number;
@@ -95,8 +121,8 @@ declare module "yugajs" {
        * A new duration with a value added (a number of the unit, an object, a string or a
        * duration), balanced like a number.
        */
-      add(value: DurationInput, unit?: yugaType.Unit): Duration;
-      subtract(value: DurationInput, unit?: yugaType.Unit): Duration;
+      add(value: DurationInput, unit?: DurationUnit): Duration;
+      subtract(value: DurationInput, unit?: DurationUnit): Duration;
 
       /**
        * The duration with tokens `Y YY YYYY M MM D DD H HH m mm s ss SSS` and `[escaped text]`,
@@ -258,11 +284,11 @@ class Duration {
     this.$d = { y, M, d, h, m, s, ms: ms % 1e3 };
   }
 
-  get(unit: yugaType.Unit): number {
+  get(unit: yugaType.DurationUnit): number {
     return part(this, <string>factory.$.unit(unit));
   }
 
-  as(unit: yugaType.Unit): number {
+  as(unit: yugaType.DurationUnit): number {
     return this.$ms / lengthOf(unit);
   }
 
@@ -270,7 +296,7 @@ class Duration {
     return this.$ms;
   }
 
-  add(input: yugaType.DurationInput, unit?: yugaType.Unit, isSubtract?: boolean): Duration {
+  add(input: yugaType.DurationInput, unit?: yugaType.DurationUnit, isSubtract?: boolean): Duration {
     const another = unit
       ? <number>input * lengthOf(unit)
       : new Duration(input, undefined, this.$locale).$ms;
@@ -278,7 +304,7 @@ class Duration {
     return new Duration(this.$ms + another * (isSubtract ? -1 : 1), undefined, this.$locale);
   }
 
-  subtract(input: yugaType.DurationInput, unit?: yugaType.Unit): Duration {
+  subtract(input: yugaType.DurationInput, unit?: yugaType.DurationUnit): Duration {
     return this.add(input, unit, true);
   }
 

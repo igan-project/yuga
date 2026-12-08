@@ -16,7 +16,7 @@ dayjs.extend(dayjsDuration);
 dayjs.extend(dayjsRelativeTime);
 
 type Input = string | number | Record<string, number>;
-type Unit = yuga.Unit;
+type Unit = yuga.DurationUnit;
 
 // NOTE: Day.js's types are narrower than what it accepts at runtime.
 const dj = (input?: Input, unit?: Unit) => dayjs.duration(<never>input, <never>unit);
@@ -169,6 +169,25 @@ describe("duration constructors, getters and totals (against Day.js)", () => {
       expect(value.asMilliseconds()).toBeNaN();
       expect(value.hours()).toBe(0);
       expect(value.toISOString()).toBe("P0D");
+    }
+  });
+
+  it("Should be NaN for the quarter and the date, which have no length (the same as Day.js)", () => {
+    // NOTE: The types leave these units out (`yuga.DurationUnit`), the runtime stays Day.js's.
+    for (const unit of ["quarter", "quarters", "q", "Q", "date", "dates", "D"] as never[]) {
+      expect(yuga.duration(1, unit).asMilliseconds()).toBeNaN();
+      expect(dayjs.duration(1, unit).asMilliseconds()).toBeNaN();
+      expect(yuga.duration({ [<string>unit]: 1 }).asMilliseconds()).toBeNaN();
+      expect(dayjs.duration({ [<string>unit]: 1 }).asMilliseconds()).toBeNaN();
+      expect(yuga.duration(1, "hour").as(unit)).toBeNaN();
+      expect(dayjs.duration(1, "hour").as(unit)).toBeNaN();
+      expect(yuga.duration(1, "hour").add(1, unit).asMilliseconds()).toBeNaN();
+      expect(dayjs.duration(1, "hour").add(1, unit).asMilliseconds()).toBeNaN();
+      expect(yuga.duration(1, "hour").subtract(1, unit).asMilliseconds()).toBeNaN();
+      expect(dayjs.duration(1, "hour").subtract(1, unit).asMilliseconds()).toBeNaN();
+      // NOTE: `get` isn't `NaN`: a duration has no such part.
+      expect(yuga.duration(1, "day").get(unit)).toBe(0);
+      expect(dayjs.duration(1, "day").get(unit)).toBe(0);
     }
   });
 
@@ -396,12 +415,12 @@ describe("duration humanize (against Day.js)", () => {
 
     expect(value.humanize()).toBe("an hour");
 
-    relativeTime({ thresholds: [...thresholds] }, Yuga);
+    relativeTime({ thresholds: [...thresholds] }, Yuga, yuga);
 
     try {
       expect(value.humanize()).toBe("50 minutes");
     } finally {
-      relativeTime(undefined, Yuga);
+      relativeTime(undefined, Yuga, yuga);
     }
   });
 

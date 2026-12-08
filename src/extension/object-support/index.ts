@@ -48,12 +48,6 @@ declare module "yugajs" {
 }
 
 /**
- * The same as Day.js: plain objects only, `Temporal` values, dates and instances aren't.
- */
-const isObject = (value: unknown): value is yugaType.UnitValues =>
-  typeof value === "object" && value !== null && value.constructor === Object;
-
-/**
  * Applies a method for each key of the object in order, on the result of the previous one.
  */
 const each = (
@@ -75,13 +69,14 @@ const each = (
  * Adds plain objects of values by unit: as parsables, and for `set`, `add` and `subtract`. Day.js's
  * `objectSupport` plugin.
  *
+ * NOTE: Plain objects only, the same as Day.js (the handlers of `Object`): `Temporal` values, dates
+ * and instances aren't.
+ *
  * NOTE: Inside a parsed object `day` is the date of the month, while `set({ day })` is the weekday,
  * the same as Day.js. Years 0-99 stay as written, Day.js reads them as 19xx (but `year: 0` is the
  * current year, also the same).
  */
-export const objectSupport: yugaType.Extension<void> = () => {
-  const { set } = Yuga.prototype;
-
+export const objectSupport: yugaType.Extension<undefined> = () => {
   yuga.$.handlers.set(Object, {
     parse(config, timeZone) {
       const parsable = <yugaType.UnitValues>config.parsable;
@@ -120,16 +115,9 @@ export const objectSupport: yugaType.Extension<void> = () => {
     // NOTE: Day.js adds the negated values to subtract, the same as `subtract` of a number.
     add: (instance, values: yugaType.UnitValues, sign) =>
       each(instance, values, (chain, number, key) => chain.add(number, key), sign),
+    // NOTE: A handler rather than a wrapper of `Yuga.prototype.set`: a `set` of a unit (and every
+    // unit setter) doesn't pay for objects, and the order extensions are installed in can't matter.
+    set: (instance, values: yugaType.UnitValues) =>
+      each(instance, values, (chain, number, key) => chain.set(key, number), 1),
   });
-
-  // NOTE: perf, `set` only checks for an object first and delegates to the one installed before.
-  Yuga.prototype.set = function (
-    this: yugaType.Yuga,
-    unit: yugaType.Unit | yugaType.UnitValues,
-    value?: number
-  ) {
-    return isObject(unit)
-      ? each(this, unit, (instance, number, key) => set.call(instance, key, number), 1)
-      : set.call(this, unit, value!);
-  };
 };

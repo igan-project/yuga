@@ -17,7 +17,7 @@ declare module "yugajs" {
  * Adds BigInt epoch milliseconds as parsables, Day.js's `bigIntSupport` plugin. Without it a BigInt
  * is invalid. `yuga.unix(1715767200n)` works without it.
  */
-export const bigIntSupport: yugaType.Extension<void> = () => {
+export const bigIntSupport: yugaType.Extension<undefined> = () => {
   yuga.$.handlers.set(BigInt, {
     // NOTE: Read as the number it is (out of range is invalid).
     parse: ({ parsable }, timeZone) => yuga.$.parse({ parsable: Number(parsable) }, timeZone),

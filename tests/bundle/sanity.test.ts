@@ -114,7 +114,7 @@ describe("Subpath exports", () => {
     yuga.extend(defineExtension(extension), 1);
     yuga.plug(definePlugin(plugin), 2);
 
-    expect(extension).toHaveBeenCalledWith(1, Yuga);
-    expect(plugin).toHaveBeenCalledWith(2, yuga);
+    expect(extension).toHaveBeenCalledWith(1, Yuga, yuga);
+    expect(plugin).toHaveBeenCalledWith(2, yuga, Yuga);
   });
 });

@@ -9,7 +9,7 @@ import { yuga } from "yugajs";
  * NOTE: Day.js rewrites the template before formatting, here they are format tokens (the same
  * output, and brackets still escape them).
  */
-export const buddhistEra: yuga.Extension<void> = () => {
+export const buddhistEra: yuga.Extension<undefined> = () => {
   yuga.$.formatToken("BBBB", ({ y }) => String(y + 543).padStart(4, "0"));
   yuga.$.formatToken("BB", ({ y }) =>
     String(y + 543)
