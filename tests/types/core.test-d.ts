@@ -235,6 +235,7 @@ const shortUnit: "M" = yuga.$.short.months;
 yuga.$.formatToken("QQ", (instance, tokenLocale, format) => format(instance, "Q", tokenLocale));
 const parsed: number = yuga.$.parse(config, undefined);
 const parsedZone: string | undefined = yuga.$.zone(config);
+// @ts-expect-error -- Removed, the unit fields are computed by the instance.
 yuga.$.cascade(mutable);
 const epochOfParsable: number = yuga.$.epoch("2024-05-15");
 yuga.$.handlers.set(Map, {

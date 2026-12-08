@@ -264,16 +264,6 @@ declare module "yugajs" {
        * outermost result goes through it.
        */
       postformat?: (output: string, instance: Yuga) => string;
-
-      /**
-       * Computes every cached unit field (`y M D d h m s ms`, then the UTC offset in minutes) from
-       * the instance's `$e` in its `$z`, all of them are `NaN` when invalid. Instances call it on
-       * the first read of any of them, it returns the instance.
-       *
-       * NOTE: The system's time zone and UTC are read off a `Date`, other time zones add their
-       * offset (cached between transitions) without building `$T`.
-       */
-      cascade(yuga: Mutable): Yuga;
     }
   }
 }

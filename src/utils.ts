@@ -1,6 +1,5 @@
 import type { yuga } from "./index.js";
 import {
-  fieldsAt,
   fromWall,
   isYuga,
   shortUnit,
@@ -12,7 +11,6 @@ import {
   zoneIdOf,
   utcNames,
   wallIndex,
-  type Writable,
 } from "./internal.js";
 import { formatToken } from "./format.js";
 import { current, en, locale, locales } from "./locale.js";
@@ -49,11 +47,6 @@ export const utils: yuga.Utils = <yuga.Utils>{
   fromWall: <yuga.Utils["fromWall"]>fromWall,
   format: "YYYY-MM-DDTHH:mm:ssZ",
   formatToken,
-  cascade(yugaClass) {
-    (<Writable>yugaClass).$c = fieldsAt(yugaClass.$e, yugaClass.$z);
-
-    return yugaClass;
-  },
   zone(config) {
     const { parsable, utc, zone } = config;
 

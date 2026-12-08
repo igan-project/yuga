@@ -179,10 +179,11 @@ let isoDay = NaN;
 let isoDate = "";
 
 /**
- * The cached unit fields of an instance and its offset (see `fieldsAt`), computed on first access.
+ * The cached unit fields of an instance and its offset (see `fieldsAt`), all of them computed
+ * together on the first read of any (the cascade).
  */
 const fieldsOf = (instance: yuga.Yuga): number[] =>
-  (<Writable>instance).$c ?? (<Writable>yuga.$.cascade(<Writable>instance)).$c!;
+  ((<Writable>instance).$c ??= fieldsAt(instance.$e, instance.$z));
 
 /**
  * The index of a cached unit in the fields of an instance (the wall clock, then the day of the
@@ -273,7 +274,7 @@ export class Yuga {
 
   /**
    * Milliseconds since the Unix Epoch, `NaN` when invalid. Along with `$z` it is the whole state of
-   * the instance, the unit fields below are derived from both by `yuga.$.cascade`.
+   * the instance, the unit fields below are derived from both (see `fieldsOf`).
    */
   declare readonly $e: number;
 
@@ -297,8 +298,8 @@ export class Yuga {
     return ((<Writable>(<unknown>this)).$d ??= fromEpoch(this.$e, this.$z));
   }
 
-  // NOTE: The unit fields are computed together by `yuga.$.cascade` on the first read of any of
-  // them, most instances are created and compared or formatted without reading every unit.
+  // NOTE: The unit fields are computed together (`fieldsOf`) on the first read of any of them,
+  // most instances are created and compared or formatted without reading every unit.
   //
   // NOTE: perf, every accessor is its own function literal. Closures of one literal (created in a
   // loop) share their type feedback and optimized code, reading one unit slowed the others (3x on
