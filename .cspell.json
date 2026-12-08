@@ -15,6 +15,7 @@
     "package.json",
     ".words.txt",
     ".vitest",
+    "**/__snapshots__",
     "site"
   ]
 }
