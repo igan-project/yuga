@@ -19,6 +19,7 @@ import { plainDateSupport } from "yugajs/extension/plain-date-support";
 import { pluralGetSet } from "yugajs/extension/plural-get-set";
 import { preParsePostFormat } from "yugajs/extension/pre-parse-post-format";
 import { relativeTime, type RelativeTimeStrings } from "yugajs/extension/relative-time";
+import { round } from "yugajs/extension/round";
 import { toArray } from "yugajs/extension/to-array";
 import { toObject } from "yugajs/extension/to-object";
 import { weeks } from "yugajs/extension/weeks";
@@ -48,6 +49,7 @@ yuga.extend(plainDateSupport);
 yuga.extend(pluralGetSet);
 yuga.extend(preParsePostFormat);
 yuga.extend(relativeTime);
+yuga.extend(round);
 yuga.extend(toArray);
 yuga.extend(toObject);
 yuga.extend(weeks);
@@ -181,6 +183,12 @@ export const others: (yuga.Yuga | null)[] = [
   yuga.median(day),
   yuga.parseZone("2024-01-01T10:00:00+05:00"),
   yuga.parseZone("2024-01-01 10:00 +05:00", "YYYY-MM-DD HH:mm Z", true),
+];
+// round, floor and ceil (extension) next to core's startOf
+export const rounded: yuga.Yuga[] = [
+  day.round(15, "minute"),
+  day.floor("day").startOf("hour"),
+  day.ceil(1, "month").add(span),
 ];
 // an interval's duration is the duration plugin's, its ends have every extension's methods
 export const week: yuga.Interval = yuga.interval({ start: day, duration: span.add({ days: 6 }) });

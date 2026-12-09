@@ -241,6 +241,22 @@ describe("Extensions", () => {
     ]);
   });
 
+  it("round: round, floor and ceil to increments of units", async () => {
+    await extension("round", "round");
+
+    const date = utc("2024-05-15T10:07:30");
+
+    expect(date.round(15, "minute").toISOString()).toBe("2024-05-15T10:15:00.000Z");
+    expect(date.round(15, "minutes", "floor").toISOString()).toBe("2024-05-15T10:00:00.000Z");
+    expect(date.round("hour").toISOString()).toBe("2024-05-15T10:00:00.000Z");
+    expect(date.floor("month").toISOString()).toBe("2024-05-01T00:00:00.000Z");
+    expect(date.ceil(6, "h").toISOString()).toBe("2024-05-15T12:00:00.000Z");
+    expect(yuga.tz("2024-03-10 01:50", "America/New_York").round("hour").format()).toBe(
+      "2024-03-10T03:00:00-04:00"
+    );
+    expect(() => date.round(7, "minute")).toThrow(RangeError);
+  });
+
   it("to-array", async () => {
     await extension("to-array", "toArray");
 

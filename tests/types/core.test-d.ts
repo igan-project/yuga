@@ -279,6 +279,12 @@ day.fromNow();
 day.isoWeekday();
 // @ts-expect-error -- yugajs/extension/is-today.
 day.isToday();
+// @ts-expect-error -- yugajs/extension/round.
+day.round("hour");
+// @ts-expect-error -- yugajs/extension/round.
+day.floor("hour");
+// @ts-expect-error -- yugajs/extension/round.
+day.ceil("hour");
 // @ts-expect-error -- yugajs/extension/is-dst.
 day.isDST();
 // @ts-expect-error -- yugajs/plugin/duration.

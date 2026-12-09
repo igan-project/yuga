@@ -1,6 +1,7 @@
 import { yuga } from "yugajs";
 import { relativeTime } from "yugajs/extension/relative-time";
 import { isToday } from "yugajs/extension/is-today";
+import { round } from "yugajs/extension/round";
 import { durationFormat } from "yugajs/plugin/duration-format";
 import { interval } from "yugajs/plugin/interval";
 import { isDST } from "yugajs/extension/is-dst";
@@ -12,6 +13,7 @@ if (!native) await import("temporal-polyfill/global");
 
 yuga.extend(relativeTime);
 yuga.extend(isToday);
+yuga.extend(round);
 yuga.plug(durationFormat);
 yuga.plug(interval);
 yuga.extend(isDST);
@@ -68,6 +70,8 @@ show(
   yuga().subtract(2, "day").locale("de").fromNow()
 );
 show("yuga().isToday()", yuga().isToday());
+show('date.round(15, "minute")', date.round(15, "minute").format("HH:mm"));
+show('date.ceil("hour")', date.ceil("hour").format("HH:mm"));
 show(
   'yuga.tz("2024-07-01", "Europe/Paris").isDST()',
   yuga.tz("2024-07-01", "Europe/Paris").isDST()
