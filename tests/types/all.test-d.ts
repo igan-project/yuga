@@ -24,6 +24,7 @@ import { toObject } from "yugajs/extension/to-object";
 import { weeks } from "yugajs/extension/weeks";
 import { duration } from "yugajs/plugin/duration";
 import { durationFormat } from "yugajs/plugin/duration-format";
+import { interval } from "yugajs/plugin/interval";
 import { localeData } from "yugajs/plugin/locale-data";
 import { minMax } from "yugajs/plugin/min-max";
 import { parseZone } from "yugajs/plugin/parse-zone";
@@ -61,6 +62,7 @@ yuga.extend(localizedFormat, undefined);
 yuga.extend(objectSupport, {});
 yuga.plug(duration);
 yuga.plug(durationFormat);
+yuga.plug(interval);
 yuga.plug(localeData);
 yuga.plug(minMax);
 yuga.plug(parseZone);
@@ -179,6 +181,14 @@ export const others: (yuga.Yuga | null)[] = [
   yuga.median(day),
   yuga.parseZone("2024-01-01T10:00:00+05:00"),
   yuga.parseZone("2024-01-01 10:00 +05:00", "YYYY-MM-DD HH:mm Z", true),
+];
+// an interval's duration is the duration plugin's, its ends have every extension's methods
+export const week: yuga.Interval = yuga.interval({ start: day, duration: span.add({ days: 6 }) });
+export const intervalValues: (number | boolean | string)[] = [
+  week.duration().asDays(),
+  week.start.isToday(),
+  week.end.fromNow(),
+  week.splitBy(1, "day")[0]!.start.isoWeek(),
 ];
 export const formatted: string[] = [
   day.format("Q Do X x k"),

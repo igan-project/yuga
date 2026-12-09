@@ -224,6 +224,9 @@ importers:
       dayjs:
         specifier: 1.11.23
         version: 1.11.23
+      dayjs-plugin-time-interval:
+        specifier: 0.0.2
+        version: 0.0.2(dayjs@1.11.23)
       fast-check:
         specifier: 4.11.0
         version: 4.11.0
@@ -1608,6 +1611,11 @@ packages:
 
   date-fns@4.4.0:
     resolution: {integrity: sha512-+1UMbeh68lH1SegH83CGWwpb6OHHbpSgr3+s5Eww5M4CAgswBpoWS0AjTOfEJ33HiYKz1hdj/KTFprzXHmq/6w==}
+
+  dayjs-plugin-time-interval@0.0.2:
+    resolution: {integrity: sha512-eji6x0geRRhB7Agdw7Gi6kkr+/ItzoCYHVDOmatLNf23MLb+B80SIjg+Gw5NQ4E2KyleXPDib6gdXGT6D5xB/g==}
+    peerDependencies:
+      dayjs: ^1
 
   dayjs@1.11.23:
     resolution: {integrity: sha512-QDTCU0M0MxR3hQfnlDJfwekQiaanm1ubOD231u73WBckQ/fsamwRLiE2GBz6D3a/xF1NgfiDLJjXBa1hYOYTtQ==}
@@ -3327,6 +3335,10 @@ snapshots:
       tinyglobby: 0.2.17
 
   date-fns@4.4.0: {}
+
+  dayjs-plugin-time-interval@0.0.2(dayjs@1.11.23):
+    dependencies:
+      dayjs: 1.11.23
 
   dayjs@1.11.23: {}
 

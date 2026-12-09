@@ -95,6 +95,7 @@
     "cspell": "10.7.0",
     "date-fns": "^4.4.0",
     "dayjs": "1.11.23",
+    "dayjs-plugin-time-interval": "0.0.2",
     "fast-check": "4.11.0",
     "knip": "6.53.0",
     "luxon": "3.7.2",

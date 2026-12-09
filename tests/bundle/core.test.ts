@@ -36,7 +36,7 @@ const imports = (from: string) =>
 
 describe("One copy of core", () => {
   it("should import core and other entries by their package subpath only", () => {
-    expect(dependents).toHaveLength(27);
+    expect(dependents).toHaveLength(28);
 
     for (const file of dependents) {
       const specifiers = importsOf(file);
@@ -62,6 +62,9 @@ describe("One copy of core", () => {
     expect(imports("plugin/duration-format")).toEqual(["yugajs/plugin/duration"]);
     // NOTE: And doesn't copy it, the duration's methods stay in its own file.
     expect(read("dist/plugin/duration-format/index.js")).not.toMatch(/humanize|asMilliseconds/);
+    expect(imports("plugin/interval")).toContain("yugajs/plugin/duration");
+    // NOTE: And doesn't copy it, the duration's methods stay in its own file.
+    expect(read("dist/plugin/interval/index.js")).not.toMatch(/humanize|asMilliseconds/);
   });
 
   it("should not inline core's code", () => {

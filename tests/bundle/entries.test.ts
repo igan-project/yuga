@@ -292,6 +292,26 @@ describe("Plugins", () => {
     expect(yuga.duration("nonsense").toLocaleString()).toBe("Invalid Date");
   });
 
+  it("interval: ISO intervals, set operations and ranges", async () => {
+    await plugin("interval", "interval");
+
+    const value = yuga.interval("2024-05-15T10:00Z/PT2H");
+
+    expect(value.toISOString()).toBe("2024-05-15T10:00:00.000Z/2024-05-15T12:00:00.000Z");
+    expect(yuga.isInterval(value)).toBe(true);
+    expect(value.contains(utc("2024-05-15T11:00"))).toBe(true);
+    expect(yuga.interval("2024-01-31", "2024-02-01").count("month")).toBe(1);
+    expect(
+      yuga.interval
+        .merge([value, yuga.interval("2024-05-15T12:00Z/PT1H")])
+        .map((part) => part.toISOString())
+    ).toEqual(["2024-05-15T10:00:00.000Z/2024-05-15T13:00:00.000Z"]);
+    expect(value.splitBy({ hours: 1 })).toHaveLength(2);
+    expect(value.utc().format("HH:mm", "-")).toBe("10:00-12:00");
+    expect(value.utc().formatRange({ hour: "numeric", hourCycle: "h23" })).toMatch(/^10\D+12$/);
+    expect(value.duration().asHours()).toBe(2);
+  });
+
   it("locale-data: months, weekdays and meridiems", async () => {
     await plugin("locale-data", "localeData");
 
