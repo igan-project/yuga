@@ -81,6 +81,11 @@ export const valueOfAdd = (
  * NOTE: A floor that doesn't move back ends the search: when the transition skips the wall-clock
  * unit itself, its floor moves forward to the next one (America/Creston jumped from 00:01 to 01:01
  * on 1944-04-01, 01:00 is 02:00), the same instant again.
+ *
+ * NOTE: When the transition skips the start of the instant's own unit, the unit starts at the
+ * transition, its first instant (the same as a day whose midnight is skipped). Temporal moves the
+ * skipped start forward by the whole gap instead: Africa/Abidjan went from 00:00:00 to 00:16:08 on
+ * 1912-01-01, and the floor of 00:16:08 to the minute, 00:16:00, would be 00:32:08.
  */
 const wallBoundsOf = (
   epoch: number,
@@ -89,11 +94,20 @@ const wallBoundsOf = (
 ): [number, number] => {
   const round = (at: number, roundingMode: "floor" | "ceil") =>
     fromEpoch(at, timeZone)!.round({ smallestUnit, roundingMode }).epochMilliseconds;
+  const instant = fromEpoch(epoch, timeZone)!;
+  const start = instant.round({ smallestUnit, roundingMode: "floor" });
   let next = round(epoch + 1, "ceil");
 
   for (let floor; (floor = round(next - 1, "floor")) > epoch && floor < next;) next = floor;
 
-  return [round(epoch, "floor"), next - 1];
+  return [
+    start
+      .toPlainDateTime()
+      .equals(instant.toPlainDateTime().round({ smallestUnit, roundingMode: "floor" }))
+      ? start.epochMilliseconds
+      : fromEpoch(epoch + 1, timeZone)!.getTimeZoneTransition("previous")!.epochMilliseconds,
+    next - 1,
+  ];
 };
 
 /**

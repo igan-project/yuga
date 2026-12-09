@@ -113,6 +113,24 @@ describe("DST regressions", () => {
     expect(instance.isSame(instance.add(30, "minute"), "hour")).toBe(true);
   });
 
+  it("should start a unit whose start is skipped at the transition (Abidjan)", () => {
+    // NOTE: Africa/Abidjan went from 00:00:00 (LMT, -00:16:08) to 00:16:08 (GMT) on 1912-01-01: the
+    // minute and the hour of 00:16:30 start at 00:16:08, not 16 minutes after the instance.
+    const zone = "Africa/Abidjan";
+    const instance = yuga.tz(Date.parse("1912-01-01T00:16:30.500Z"), zone);
+    const before = yuga.tz(Date.parse("1912-01-01T00:15:00Z"), zone);
+
+    expect(instance.startOf("minute").format(full)).toBe("1912-01-01T00:16:08.000+00:00");
+    expect(instance.endOf("minute").format(full)).toBe("1912-01-01T00:16:59.999+00:00");
+    expect(instance.startOf("hour").format(full)).toBe("1912-01-01T00:16:08.000+00:00");
+    expect(instance.endOf("hour").format(full)).toBe("1912-01-01T00:59:59.999+00:00");
+    expect(yuga.tz(Date.parse("1912-01-01T00:16:08Z"), zone).startOf("minute").valueOf()).toBe(
+      Date.parse("1912-01-01T00:16:08Z")
+    );
+    expect(before.endOf("hour").valueOf()).toBe(Date.parse("1912-01-01T00:16:07.999Z"));
+    expect(instance.isSame(before, "hour")).toBe(false);
+  });
+
   it("should start the day at 01:00 where midnight is skipped (Havana, Santiago)", () => {
     expect(yuga.tz("2015-03-08", "America/Havana").format()).toBe("2015-03-08T01:00:00-04:00");
     expect(yuga.tz("2015-03-08 12:00", "America/Havana").startOf("day").format()).toBe(
