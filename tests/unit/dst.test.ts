@@ -101,6 +101,18 @@ describe("DST regressions", () => {
     );
   });
 
+  it("should end the hour before a transition that skips the next hour's start (Creston)", () => {
+    // NOTE: America/Creston jumped from 00:01 to 01:01 on 1944-04-01, 01:00 never happened: the
+    // hour of 00:00 ends at 02:00, an hour later.
+    const instance = yuga.tz(Date.parse("1944-04-01T07:00:00.123Z"), "America/Creston");
+
+    expect(instance.format(full)).toBe("1944-04-01T00:00:00.123-07:00");
+    expect(instance.startOf("hour").format(full)).toBe("1944-04-01T00:00:00.000-07:00");
+    expect(instance.endOf("hour").format(full)).toBe("1944-04-01T01:59:59.999-06:00");
+    expect(instance.endOf("hour").diff(instance.startOf("hour"), "minute")).toBe(59);
+    expect(instance.isSame(instance.add(30, "minute"), "hour")).toBe(true);
+  });
+
   it("should start the day at 01:00 where midnight is skipped (Havana, Santiago)", () => {
     expect(yuga.tz("2015-03-08", "America/Havana").format()).toBe("2015-03-08T01:00:00-04:00");
     expect(yuga.tz("2015-03-08 12:00", "America/Havana").startOf("day").format()).toBe(

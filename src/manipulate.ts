@@ -77,6 +77,10 @@ export const valueOfAdd = (
  * The `[start, end]` of a unit shorter than a day as wall-clock units: Temporal's `round` with
  * `"floor"` (the instance's offset when it's valid), and the end is before the first instant after
  * the epoch that is its own floor (the next wall-clock unit, or a repeated one before it).
+ *
+ * NOTE: A floor that doesn't move back ends the search: when the transition skips the wall-clock
+ * unit itself, its floor moves forward to the next one (America/Creston jumped from 00:01 to 01:01
+ * on 1944-04-01, 01:00 is 02:00), the same instant again.
  */
 const wallBoundsOf = (
   epoch: number,
@@ -87,7 +91,7 @@ const wallBoundsOf = (
     fromEpoch(at, timeZone)!.round({ smallestUnit, roundingMode }).epochMilliseconds;
   let next = round(epoch + 1, "ceil");
 
-  for (let floor; (floor = round(next - 1, "floor")) > epoch;) next = floor;
+  for (let floor; (floor = round(next - 1, "floor")) > epoch && floor < next;) next = floor;
 
   return [round(epoch, "floor"), next - 1];
 };
