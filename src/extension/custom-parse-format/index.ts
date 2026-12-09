@@ -275,6 +275,12 @@ const tokenIndexes: Record<string, number> = {
 };
 
 /**
+ * The text of the offset (`Z` / `ZZ`) of the last format `fromMatch` read, `undefined` when it has
+ * none (see `yuga.$.offset`).
+ */
+let written: string | undefined;
+
+/**
  * Reads the epoch milliseconds out of a matched format, `NaN` when a value is invalid.
  *
  * Fields the format doesn't have default the same as Day.js's `customParseFormat` (and Moment.js):
@@ -288,9 +294,13 @@ const fromMatch = (
   config: yuga.Config
 ): number => {
   const wall: (number | undefined)[] = [];
+
+  written = undefined;
+
   let later: [apply: NonNullable<Parser[3][number]>, raw: string][] | undefined;
   let pm: boolean | undefined;
   let offset: number | undefined;
+  let stamp: number | undefined;
   // NOTE: perf, resolved once for every name of the locale (the weekday, the month, the meridiem),
   // and not at all for formats of numbers.
   let locale: yuga.Locale | undefined;
@@ -307,13 +317,15 @@ const fromMatch = (
     } else if (at !== undefined) {
       wall[at] = at === 1 ? value - 1 : value;
     } else if (token === "X" || token === "x") {
-      // NOTE: Epoch milliseconds out of range are invalid, the same as a number parsable.
-      return $.parse({ parsable: +raw * (token === "X" ? 1e3 : 1) }, timeZone);
+      // NOTE: Epoch milliseconds out of range are invalid, the same as a number parsable. The other
+      // tokens are still read, an offset after it (`X Z`) is kept.
+      stamp = $.parse({ parsable: +raw * (token === "X" ? 1e3 : 1) }, timeZone);
     } else if (token === "A" || token === "a") {
       pm = isAfternoon(raw, (locale ??= $.localeOf(config)));
 
       if (pm === undefined) return NaN;
     } else if (token === "Z" || token === "ZZ") {
+      written = raw;
       offset = (raw[0] === "-" ? -1 : 1) * (+raw.slice(1, 3) * 60 + +raw.slice(3).slice(-2));
     } else if (token === "MMM" || token === "MMMM") {
       const month = monthIndexOf(raw, token, (locale ??= $.localeOf(config)));
@@ -332,6 +344,8 @@ const fromMatch = (
       wall[1] = (value - 1) * 3;
     }
   }
+
+  if (stamp !== undefined) return stamp;
 
   const [year, month, date] = wall;
   // NOTE: Only read without a year, the rest default to the start of the year (or month).
@@ -385,6 +399,9 @@ const parseOne = (
 
   const epoch = fromMatch(parser, match, timeZone, config);
 
+  // NOTE: The offset of a format that read a date, a format that fails on a name after its `Z`
+  // leaves none. Set before the strict check: `yugajs/plugin/parse-zone` checks again at it.
+  if (epoch === epoch) $.offset = written;
   if (!config.strict || epoch !== epoch) return epoch;
 
   let at = 0;

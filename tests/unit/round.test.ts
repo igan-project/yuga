@@ -47,12 +47,12 @@ const unitAndIncrement = fc
  * Temporal's `ZonedDateTime#round` of an instance (the system's time zone is New York in tests).
  *
  * NOTE: Rounding to the day an instant at or after the next day's start (St. John's fell back from
- * 00:01 to 23:01 until 2010) isn't specified: the spec asserts it doesn't happen, so engines differ.
- * Node.js 26.13's V8 throws "outside the expected day bounds", 26.14's rounds the time since the
- * start by a 24-hour day past it, to the next day's start, before the instant. Such an instant isn't
- * given to `round` here: yugajs floors to the start of the day and ceils to the first start of a
- * day at or after the instant (found with Temporal's `startOfDay`, which is specified), and rounds
- * to one of them.
+ * 00:01 to 23:01 until 2010) isn't specified: the spec asserts it doesn't happen, so engines
+ * differ. Node.js 26.13's V8 throws "outside the expected day bounds", 26.14's rounds the time
+ * since the start by a 24-hour day past it, to the next day's start, before the instant. Such an
+ * instant isn't given to `round` here: yugajs floors to the start of the day and ceils to the first
+ * start of a day at or after the instant (found with Temporal's `startOfDay`, which is specified),
+ * and rounds to one of them.
  */
 const temporal = (
   instance: yuga.Yuga,

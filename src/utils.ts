@@ -117,7 +117,7 @@ export const utils: yuga.Utils = <yuga.Utils>{
                 ~~(<string>match[7]?.padEnd(match[8] ? 3 : 0, "0").slice(0, 3)),
               ],
               match[8] ? "UTC" : timeZone
-            ) - (match[8] ? offsetMinutes(match[8]) * 6e4 : 0)
+            ) - (match[8] ? offsetMinutes((this.offset = match[8])) * 6e4 : 0)
           );
         }
       }
@@ -131,6 +131,8 @@ export const utils: yuga.Utils = <yuga.Utils>{
         input = input.toUpperCase();
       }
       if (input.charCodeAt(17) === 54) input = input.replace(":60", ":59");
+      // NOTE: The offset as written (see `yuga.$.offset`), perf, the text without converting it.
+      if (!local) this.offset = offset?.[0] ?? "Z";
 
       // NOTE: Strings the regex doesn't read go to `parseString` first (`Date` reads some ISO 8601
       // week and ordinal dates as years), strings in UTC or with an offset only when `Date` can't
@@ -143,7 +145,7 @@ export const utils: yuga.Utils = <yuga.Utils>{
       return epoch === epoch
         ? epoch
         : (this.parseString?.(parsable, config, timeZone) ??
-            (local && /\d/.test(input) ? Date.parse(input) : NaN));
+            (local && /\d/.test(input) ? ((this.offset = ""), Date.parse(input)) : NaN));
     }
     if (parsable instanceof Date) return parsable.getTime();
     if (isYuga(parsable)) return parsable.$e;

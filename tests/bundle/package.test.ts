@@ -103,7 +103,7 @@ describe("Package contents", () => {
 describe("Exports", () => {
   it("should resolve every extension and plugin of the source in `dist`", () => {
     expect(extensions).toHaveLength(23);
-    expect(plugins).toHaveLength(3);
+    expect(plugins).toHaveLength(4);
 
     for (const subpath of subpaths) {
       for (const condition of <const>["default", "types"]) {
