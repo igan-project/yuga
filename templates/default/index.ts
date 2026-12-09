@@ -1,6 +1,9 @@
 import { yuga } from "yugajs";
 import { relativeTime } from "yugajs/extension/relative-time";
 import { isToday } from "yugajs/extension/is-today";
+import { round } from "yugajs/extension/round";
+import { durationFormat } from "yugajs/plugin/duration-format";
+import { interval } from "yugajs/plugin/interval";
 import { isDST } from "yugajs/extension/is-dst";
 import { recurrence } from "yugajs/plugin/recurrence";
 
@@ -11,6 +14,9 @@ if (!native) await import("temporal-polyfill/global");
 
 yuga.extend(relativeTime);
 yuga.extend(isToday);
+yuga.extend(round);
+yuga.plug(durationFormat);
+yuga.plug(interval);
 yuga.extend(isDST);
 yuga.plug(recurrence);
 
@@ -66,9 +72,31 @@ show(
   yuga().subtract(2, "day").locale("de").fromNow()
 );
 show("yuga().isToday()", yuga().isToday());
+show('date.round(15, "minute")', date.round(15, "minute").format("HH:mm"));
+show('date.ceil("hour")', date.ceil("hour").format("HH:mm"));
 show(
   'yuga.tz("2024-07-01", "Europe/Paris").isDST()',
   yuga.tz("2024-07-01", "Europe/Paris").isDST()
+);
+
+// Plugins: `yuga.plug(…)` adds to the factory. `duration-format` installs `duration` too.
+const trip = yuga.duration({ days: 2, hours: 2, minutes: 30 });
+
+show("yuga.duration({ days: 2, hours: 2, minutes: 30 })", trip.toISOString());
+show("trip.humanize()", trip.humanize());
+show('trip.toLocaleString({ style: "long" })', trip.toLocaleString({ style: "long" }));
+show('trip.locale("fr").toLocaleString()', trip.locale("fr").toLocaleString());
+
+// Plugins: `yuga.plug(…)` adds to the factory. An interval contains its start but not its end.
+const stay = yuga.interval("2024-05-15T10:00/P2DT2H");
+
+show('yuga.interval("2024-05-15T10:00/P2DT2H")', stay.toISOString());
+show("stay.formatRange()", stay.formatRange());
+show('stay.locale("fr").formatRange()', stay.locale("fr").formatRange());
+show('stay.count("day")', stay.count("day"));
+show(
+  'stay.splitBy(1, "day")',
+  stay.splitBy(1, "day").map((part) => part.format("ddd HH:mm", " – "))
 );
 
 // Plugins: `yuga.plug(…)` adds to the factory, here RFC 5545 recurrence rules.

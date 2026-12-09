@@ -19,12 +19,16 @@ import { plainDateSupport } from "yugajs/extension/plain-date-support";
 import { pluralGetSet } from "yugajs/extension/plural-get-set";
 import { preParsePostFormat } from "yugajs/extension/pre-parse-post-format";
 import { relativeTime, type RelativeTimeStrings } from "yugajs/extension/relative-time";
+import { round } from "yugajs/extension/round";
 import { toArray } from "yugajs/extension/to-array";
 import { toObject } from "yugajs/extension/to-object";
 import { weeks } from "yugajs/extension/weeks";
 import { duration } from "yugajs/plugin/duration";
+import { durationFormat } from "yugajs/plugin/duration-format";
+import { interval } from "yugajs/plugin/interval";
 import { localeData } from "yugajs/plugin/locale-data";
 import { minMax } from "yugajs/plugin/min-max";
+import { parseZone } from "yugajs/plugin/parse-zone";
 import { recurrence } from "yugajs/plugin/recurrence";
 
 yuga.extend(advancedFormat);
@@ -46,6 +50,7 @@ yuga.extend(plainDateSupport);
 yuga.extend(pluralGetSet);
 yuga.extend(preParsePostFormat);
 yuga.extend(relativeTime);
+yuga.extend(round);
 yuga.extend(toArray);
 yuga.extend(toObject);
 yuga.extend(weeks);
@@ -59,8 +64,11 @@ yuga.extend(localizedFormat, undefined);
 // @ts-expect-error there is no config to give
 yuga.extend(objectSupport, {});
 yuga.plug(duration);
+yuga.plug(durationFormat);
+yuga.plug(interval);
 yuga.plug(localeData);
 yuga.plug(minMax);
+yuga.plug(parseZone);
 yuga.plug(recurrence);
 
 const day = yuga();
@@ -167,6 +175,7 @@ export const localized: string[] = [
   day.locale("en-all").calendar(),
   day.locale("en-all").fromNow(),
   span.locale("en-all").humanize(true),
+  span.locale("en-all").toLocaleString({ style: "long" }),
 ];
 
 // everything else still works together
@@ -175,6 +184,22 @@ export const others: (yuga.Yuga | null)[] = [
   yuga.max([day, day.add(span)]),
   yuga.median(day),
   yuga.recurrence({ freq: "weekly", byDay: "MO" }, day).next(),
+  yuga.parseZone("2024-01-01T10:00:00+05:00"),
+  yuga.parseZone("2024-01-01 10:00 +05:00", "YYYY-MM-DD HH:mm Z", true),
+];
+// round, floor and ceil (extension) next to core's startOf
+export const rounded: yuga.Yuga[] = [
+  day.round(15, "minute"),
+  day.floor("day").startOf("hour"),
+  day.ceil(1, "month").add(span),
+];
+// an interval's duration is the duration plugin's, its ends have every extension's methods
+export const week: yuga.Interval = yuga.interval({ start: day, duration: span.add({ days: 6 }) });
+export const intervalValues: (number | boolean | string)[] = [
+  week.duration().asDays(),
+  week.start.isToday(),
+  week.end.fromNow(),
+  week.splitBy(1, "day")[0]!.start.isoWeek(),
 ];
 export const formatted: string[] = [
   day.format("Q Do X x k"),

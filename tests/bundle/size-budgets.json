@@ -19,11 +19,15 @@
   "extension/plural-get-set": 180,
   "extension/pre-parse-post-format": 150,
   "extension/relative-time": 1150,
+  "extension/round": 530,
   "extension/to-array": 100,
   "extension/to-object": 110,
   "extension/weeks": 610,
   "plugin/duration": 1750,
+  "plugin/duration-format": 520,
+  "plugin/interval": 2050,
   "plugin/locale-data": 450,
   "plugin/min-max": 270,
+  "plugin/parse-zone": 420,
   "plugin/recurrence": 4900
 }
