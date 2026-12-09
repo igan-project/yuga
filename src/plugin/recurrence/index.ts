@@ -115,8 +115,12 @@ declare module "yugajs" {
        */
       includeStart?: boolean;
       /**
-       * The dates are all-day ones (RFC 5545's `VALUE=DATE`): `toString` writes them without a
-       * time. Set when the text has `VALUE=DATE`.
+       * The dates are all-day ones (RFC 5545's `VALUE=DATE`): each one is its start of day (later
+       * where the time zone skips midnight), and `toString` writes them without a time. Set when
+       * the text has `VALUE=DATE`.
+       *
+       * NOTE: `DTSTART;VALUE=DATE;TZID=…` is read and written, though RFC 5545 (3.2.19) has no
+       * `TZID` on a date: it is the time zone of the days.
        */
       allDay?: boolean;
       /**
@@ -129,6 +133,11 @@ declare module "yugajs" {
        * 1,000,000 by default (rrule-temporal's `maxCandidateEvaluations`).
        */
       maxCandidates?: number;
+      /**
+       * How many occurrences `all()` and `count()` list at most, 100,000 by default: they stop
+       * there, rather than running out of memory (`FREQ=SECONDLY;COUNT=999999999`).
+       */
+      maxOccurrences?: number;
     }
 
     /**
@@ -157,19 +166,26 @@ declare module "yugajs" {
       readonly allDay: boolean;
       readonly maxIterations: number;
       readonly maxCandidates: number;
+      readonly maxOccurrences: number;
     }
 
     /**
      * A recurrence rule (RFC 5545's `RRULE`, `RDATE` and `EXDATE`), immutable. Its occurrences are
      * instances in the time zone and locale of its start, in order and without duplicates.
      *
-     * - The rule expands in wall-clock time: a weekly 09:00 rule stays at 09:00 across DST.
+     * - The rule expands in wall-clock time (the same as rrule.js), at every frequency: a weekly
+     *   09:00 rule stays at 09:00 across DST, and an "every 30 minutes" rule has the hour a time
+     *   zone repeats once (at a fall back).
      * - Dates that don't exist are left out and don't count toward `count`: the 31st of a shorter
      *   month, February 29 in other years, a time the time zone skips. A time it repeats is the
-     *   earlier one.
-     * - The safety caps (`maxIterations`, `maxCandidates`) stop a query that finds nothing for that
-     *   long, rather than hanging on a rule that never matches (`BYMONTHDAY=31;BYMONTH=2`): it
-     *   ends, as if the rule had no more occurrences.
+     *   earlier one. A start in a time the time zone skips moved forward (02:30 is 03:30), and the
+     *   rule with it.
+     * - A start at the later of a time the time zone repeats keeps its offset, but `toString`'s
+     *   `DTSTART;TZID=…` has no offset: read back, it is the earlier one.
+     * - The safety caps (`maxIterations`, `maxCandidates`, `maxOccurrences`) stop a query rather than
+     *   hang on a rule that never matches (`BYMONTHDAY=31;BYMONTH=2`) or run out of memory: it
+     *   ends, as if the rule had no more occurrences. The same query on the same rule always ends
+     *   at the same place.
      * - Text or options it can't read make an invalid rule (`isValid()` is `false`, `toString()` is
      *   `"Invalid Recurrence"`), the same as an invalid date: it has no occurrences, and a rule
      *   from it (`with`, `tz`, `locale`) is invalid too. Nothing throws.
@@ -207,8 +223,8 @@ declare module "yugajs" {
        */
       between(from: yugaType.Parsable, to: yugaType.Parsable, inclusive?: boolean): yugaType.Yuga[];
       /**
-       * Every occurrence, or the first `limit` ones. None for a rule without `count` or `until` and
-       * no limit (it has no end).
+       * Every occurrence, or the first `limit` ones, `maxOccurrences` at most. None for a rule
+       * without `count` or `until` and no limit (it has no end).
        */
       all(limit?: number): yugaType.Yuga[];
       /**
@@ -225,7 +241,8 @@ declare module "yugajs" {
        */
       includes(date: yugaType.Parsable): boolean;
       /**
-       * The number of occurrences, `Infinity` for a rule without `count` or `until`.
+       * The number of occurrences (`maxOccurrences` at most), `Infinity` for a rule without `count`
+       * or `until`.
        */
       count(): number;
 
@@ -235,7 +252,7 @@ declare module "yugajs" {
       with(options: Partial<RecurrenceOptions>): Recurrence;
       /**
        * The same rule in another time zone: the same moments (`start.tz(zone)`), so a 09:00 rule in
-       * New York is a 15:00 rule in Paris.
+       * New York is a 15:00 rule in Paris. An all-day rule keeps its dates.
        *
        * @param keepLocalTime - Keep the wall clock of every date (a 09:00 rule stays at 09:00).
        */
@@ -361,6 +378,7 @@ type Compiled = {
   // rule).
   times: number[][];
   includeStart: boolean;
+  allDay: boolean;
   maxIterations: number;
   maxCandidates: number;
   startInstance: yugaType.Yuga;
@@ -598,26 +616,13 @@ function* expand(
 
     if (f < 3) {
       const year = rule.year + (f ? 0 : index * interval);
-      const month = rule.month + (f === 1 ? index * interval : 0);
+      // NOTE: A yearly rule's period starts in January.
+      const month = f ? rule.month + index * interval : 0;
 
-      // NOTE: A yearly rule with `byWeekNo` expands the weeks of the year, from the week of January
-      // 4th (the first one with 4 days of the year) to the week before next year's.
-      first =
-        f === 2
-          ? rule.week + index * interval * 7
-          : f === 1
-            ? dayNumber(year, month, 1)
-            : rule.byWeekNo
-              ? weekOf(dayNumber(year, 0, 4), rule.weekStart)
-              : dayNumber(year, 0, 1);
-      last =
-        f === 2
-          ? first + 6
-          : f === 1
-            ? dayNumber(year, month + 1, 0)
-            : rule.byWeekNo
-              ? weekOf(dayNumber(year + 1, 0, 4), rule.weekStart) - 1
-              : dayNumber(year + 1, 0, 0);
+      // NOTE: A yearly rule with `byWeekNo` expands the days of the calendar year in those weeks
+      // (rrule.js's reading): a week across New Year has days in both years.
+      first = f === 2 ? rule.week + index * interval * 7 : dayNumber(year, month, 1);
+      last = f === 2 ? first + 6 : dayNumber(year, month + (f ? 1 : 12), 0);
       scanned[0]++;
     } else {
       const perPeriod = 86400 / perDay[f]!;
@@ -681,21 +686,11 @@ function* expand(
 
     scanned[1] += walls.length;
 
-    let selected = walls;
+    // NOTE: The instances of the wall clocks, without the ones the time zone skips, before
+    // `bySetPos` picks among them (the same as a date that doesn't exist).
+    const instances: yugaType.Yuga[] = [];
 
-    if (bySetPos) {
-      const positions: number[] = [];
-
-      for (const position of bySetPos) {
-        const at = position > 0 ? position - 1 : walls.length + position;
-
-        if (at >= 0 && at < walls.length && !positions.includes(at)) positions.push(at);
-      }
-
-      selected = positions.toSorted(ascending).map((at) => walls[at]!);
-    }
-
-    for (const wall of selected) {
+    for (const wall of walls) {
       let epoch = factory.$.fromWall(wall, zone);
 
       // NOTE: The start keeps its offset, at a wall clock the time zone repeats it may be the later.
@@ -703,13 +698,35 @@ function* expand(
         epoch = rule.start;
       }
 
-      // NOTE: Past the range of dates (±8.64e15) there is none left.
-      if (epoch !== epoch) return;
-
       const instance = Yuga.create(epoch, zone, rule.locale);
 
-      // NOTE: A wall clock the time zone skips moved forward, it isn't an occurrence.
-      if (instance.D !== wall[2] || instance.h !== wall[3] || instance.m !== wall[4]) continue;
+      // NOTE: A wall clock the time zone skips moved forward, it isn't an occurrence. An all-day
+      // date is its start of day, moved forward where the time zone skips midnight.
+      if (
+        rule.allDay ||
+        (instance.D === wall[2] && instance.h === wall[3] && instance.m === wall[4])
+      ) {
+        instances.push(instance);
+      }
+    }
+
+    let selected = instances;
+
+    if (bySetPos) {
+      const positions: number[] = [];
+
+      for (const position of bySetPos) {
+        const at = position > 0 ? position - 1 : instances.length + position;
+
+        if (at >= 0 && at < instances.length && !positions.includes(at)) positions.push(at);
+      }
+
+      selected = positions.toSorted(ascending).map((at) => instances[at]!);
+    }
+
+    for (const instance of selected) {
+      const epoch = instance.$e;
+
       if (epoch < rule.start) continue;
       if (epoch > rule.until) return;
 
@@ -855,9 +872,16 @@ const normalize = (
   if (!base.isValid()) fail();
 
   const { $z: zone, $l: locale } = base;
-  // NOTE: Every date is in the rule's time zone and locale, to the second.
-  const instance = (parsable: yugaType.Parsable) =>
-    Yuga.create(toSecond(epochOf(parsable)), zone, locale);
+  // NOTE: Every date is in the rule's time zone and locale, to the second (at its start of day in an
+  // all-day rule).
+  const instance = (parsable: yugaType.Parsable) => {
+    const date = Yuga.create(toSecond(epochOf(parsable)), zone, locale);
+
+    // NOTE: RFC 5545 writes the years 0000 to 9999.
+    if (date.y < 0 || date.y > 9999) fail();
+
+    return input.allDay ? date.startOf("day") : date;
+  };
   const start = instance(base);
   const options = <Mutable<yugaType.RecurrenceRule>>{
     freq: frequencies[f],
@@ -881,7 +905,15 @@ const normalize = (
     dayCode(input.weekStart ?? "MO")
   ));
 
-  if (weekStart.length > 2) fail();
+  // NOTE: RFC 5545 has no rule with both `COUNT` and `UNTIL`, nor with an nth weekday along with
+  // `BYWEEKNO` (a week has one of each weekday).
+  if (
+    weekStart.length > 2 ||
+    (options.count && options.until) ||
+    (options.byWeekNo && options.byDay?.some((code) => code.length > 2))
+  ) {
+    fail();
+  }
 
   options.dates = sortDates((input.dates ?? []).map(instance));
   options.except = sortDates((input.except ?? []).map(instance));
@@ -889,6 +921,7 @@ const normalize = (
   options.allDay = !!input.allDay;
   options.maxIterations = positive(input.maxIterations, 1e4)!;
   options.maxCandidates = positive(input.maxCandidates, 1e6)!;
+  options.maxOccurrences = positive(input.maxOccurrences, 1e5)!;
 
   return [options, f];
 };
@@ -896,8 +929,7 @@ const normalize = (
 /**
  * Whether a valid rule has no end: no `count` and no `until`.
  */
-const endless = ({ $r }: Recurrence): boolean =>
-  !!$r && $r.count === undefined && $r.until === Infinity;
+const endless = ({ $r, options }: Recurrence): boolean => !!$r && !options.count && !options.until;
 
 // oxlint-disable-next-line typescript/no-unsafe-declaration-merging
 interface Recurrence extends yugaType.Recurrence {}
@@ -981,12 +1013,14 @@ class Recurrence {
 
   all(limit?: number): yugaType.Yuga[] {
     const result: yugaType.Yuga[] = [];
+    // NOTE: `NaN` for an invalid rule.
+    const most = Math.min(limit ?? Infinity, this.options.maxOccurrences);
 
     // NOTE: A rule without an end has no list of all its occurrences.
-    if (limit === 0 || (limit === undefined && endless(this))) return result;
+    if (!(most > 0) || (limit === undefined && endless(this))) return result;
 
     for (const instance of stream(this, -Infinity)) {
-      if (result.push(instance) === limit) break;
+      if (result.push(instance) >= most) break;
     }
 
     return result;
@@ -1022,8 +1056,9 @@ class Recurrence {
   tz(zone: string, keepLocalTime?: boolean): Recurrence {
     if (!this.$r) return this;
 
-    const { start, until, dates, except } = this.options;
-    const move = (date: yugaType.Yuga) => date.tz(zone, keepLocalTime);
+    const { start, until, dates, except, allDay } = this.options;
+    // NOTE: An all-day rule keeps its dates.
+    const move = (date: yugaType.Yuga) => date.tz(zone, keepLocalTime || allDay);
 
     return this.with({
       start: move(start),
@@ -1083,7 +1118,10 @@ class Recurrence {
  */
 const compile = (options: yugaType.RecurrenceRule, f: number): Compiled => {
   const { start, byWeekNo, byYearDay, byMonthDay, byDay, byHour, byMinute, bySecond } = options;
-  const { y, M, D, h, m, s, d } = start;
+  const { y, M, D, d } = start;
+  // NOTE: An all-day rule is at midnight, even when its start moved forward (a time zone that skips
+  // midnight).
+  const [h, m, s] = options.allDay ? [0, 0, 0] : [start.h, start.m, start.s];
   const day = dayNumber(y, M, D);
   const weekStart = weekdays.indexOf(options.weekStart);
   const dates = !byWeekNo && !byYearDay && !byMonthDay && !byDay;
@@ -1093,7 +1131,8 @@ const compile = (options: yugaType.RecurrenceRule, f: number): Compiled => {
     zone: start.$z,
     locale: start.$l,
     start: start.$e,
-    until: options.until?.$e ?? Infinity,
+    // NOTE: RFC 5545 writes the years up to 9999, the rule ends there.
+    until: Math.min(options.until?.$e ?? Infinity, 253402300799999),
     count: options.count,
     year: y,
     month: M,
@@ -1115,6 +1154,7 @@ const compile = (options: yugaType.RecurrenceRule, f: number): Compiled => {
     byMinute,
     bySecond,
     includeStart: options.includeStart,
+    allDay: options.allDay,
     maxIterations: options.maxIterations,
     maxCandidates: options.maxCandidates,
     startInstance: start,
@@ -1275,10 +1315,12 @@ function* stream(recurrence: Recurrence, from: number): Generator<yugaType.Yuga,
  * The rule's own last occurrence before an epoch (excluded), with the start of `includeStart`.
  *
  * NOTE: perf, a rule without a `count` expands the periods before the epoch's, back from it in
- * windows 4 times as long each time, rather than from its start.
+ * windows 4 times as long each time (up to `maxIterations`), rather than from its start. A daily or
+ * faster one steps back over the days that don't match, and its windows stay within a day.
  */
 const rulePrevious = (recurrence: Recurrence, to: number): yugaType.Yuga | undefined => {
   const rule = recurrence.$r;
+  const { f, interval } = rule;
   let result: yugaType.Yuga | undefined;
 
   if (rule.count !== undefined) {
@@ -1294,13 +1336,31 @@ const rulePrevious = (recurrence: Recurrence, to: number): yugaType.Yuga | undef
     // NOTE: The periods and candidates scanned back, the safety caps end the search. A window is at
     // most `maxIterations` periods, so its own scan doesn't stop before its last occurrence.
     const scanned: [number, number] = [0, 0];
+    let size = 1;
 
-    for (
-      let size = 1;
-      !result && end > 0 && scanned[0] <= rule.maxIterations && scanned[1] <= rule.maxCandidates;
-      size = Math.min(size * 4, rule.maxIterations)
+    while (
+      !result &&
+      end > 0 &&
+      scanned[0] <= rule.maxIterations &&
+      scanned[1] <= rule.maxCandidates
     ) {
-      const index = Math.max(0, end - size);
+      let index = Math.max(0, end - size);
+
+      if (f > 2) {
+        // NOTE: The day of the window's last period, and its first period.
+        const day = Math.floor((rule.period + (end - 1) * interval) / perDay[f]!);
+        const first = Math.max(0, Math.ceil((day * perDay[f]! - rule.period) / interval));
+
+        if (!matches(rule, day)) {
+          scanned[1]++;
+          end = first;
+          size = 1;
+          continue;
+        }
+
+        index = Math.max(index, first);
+      }
+
       const window: [number, number] = [0, 0];
 
       for (const instance of expand(rule, index, end, window)) {
@@ -1310,6 +1370,7 @@ const rulePrevious = (recurrence: Recurrence, to: number): yugaType.Yuga | undef
 
       scanned[0] += window[0];
       scanned[1] += window[1];
+      size = Math.min(size * 4, rule.maxIterations);
       end = index;
     }
 
@@ -1353,6 +1414,9 @@ const parse = (text: string, start?: yugaType.Parsable): yugaType.RecurrenceOpti
       line,
     ];
     const name = match[1]!.toUpperCase();
+
+    // NOTE: Experimental lines (`X-…`) are left out, the same as experimental parts.
+    if (name.startsWith("X-")) continue;
     const params: Record<string, string> = {};
 
     for (const param of match[2]!.split(";").slice(1)) {

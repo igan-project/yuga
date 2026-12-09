@@ -36,6 +36,18 @@ const nth = (options: Partial<yuga.RecurrenceOptions>) =>
     .all()
     .map((date) => date.format("YYYY-MM-DD"));
 
+const allDay = (text: string, count = 4) =>
+  yuga
+    .recurrence(text)
+    .all(count)
+    .map((date) => date.format("YYYY-MM-DD HH:mm"));
+
+const yearly = (start: string, rule: string) =>
+  yuga
+    .recurrence(`DTSTART:${start}\nRRULE:FREQ=YEARLY;${rule};COUNT=3`)
+    .all()
+    .map((date) => date.format("YYYY-MM-DD"));
+
 /**
  * An invalid rule, the same as an invalid date: no occurrences, and the rules from it invalid too.
  */
@@ -158,6 +170,7 @@ describe("Creating", () => {
     expect(options.allDay).toBe(false);
     expect(options.maxIterations).toBe(1e4);
     expect(options.maxCandidates).toBe(1e6);
+    expect(options.maxOccurrences).toBe(1e5);
   });
 
   it("should be invalid for invalid options", () => {
@@ -191,6 +204,9 @@ describe("Creating", () => {
       { until: "garbage" },
       { dates: [null] },
       { maxIterations: 0 },
+      { maxOccurrences: 0 },
+      { count: 2, until: "2025-01-01" },
+      { freq: "yearly", byWeekNo: 1, byDay: "-1MO" },
     ]) {
       expectInvalid(make(options));
     }
@@ -297,6 +313,8 @@ describe("Parsing", () => {
       "DTSTART;TZID=Nowhere/Never:20240101T090000\nRRULE:FREQ=DAILY",
       "RDATE;VALUE=PERIOD:20240101T090000Z/PT1H\nRRULE:FREQ=DAILY",
       "BEGIN:VEVENT\nRRULE:FREQ=DAILY",
+      "FREQ=DAILY;COUNT=3;UNTIL=20250101T000000Z",
+      "FREQ=YEARLY;BYWEEKNO=1;BYDAY=1MO",
     ]) {
       expectInvalid(yuga.recurrence(text, yuga.utc("2024-01-01")));
     }
@@ -304,6 +322,14 @@ describe("Parsing", () => {
     expectInvalid(yuga.recurrence("DTSTART:2024-01-01\nRRULE:FREQ=DAILY"));
     expect(yuga.recurrence("FREQ=NEVER").options).toMatchObject({ freq: "NEVER" });
     expect(yuga.recurrence("BEGIN:VEVENT").options).toEqual({});
+  });
+
+  it("should leave out experimental lines and parts", () => {
+    const rule = yuga.recurrence(
+      "DTSTART:20240101T090000Z\nX-WR-TIMEZONE:Europe/Paris\nRRULE:FREQ=DAILY;X-NAME=a;COUNT=2"
+    );
+
+    expect(rule.toString()).toBe("DTSTART:20240101T090000Z\nRRULE:FREQ=DAILY;COUNT=2");
   });
 });
 
@@ -651,9 +677,159 @@ describe("Semantics", () => {
     ).toBeNull();
   });
 
-  it("should stop past the range of dates", () => {
-    const end = yuga.utc("+275760-09-01T00:00");
+  it("should end in the year 9999, the last one RFC 5545 writes", () => {
+    const rule = yuga.recurrence({ freq: "yearly" }, yuga.utc("9998-06-01"));
 
-    expect(yuga.recurrence({ freq: "monthly", maxIterations: 50 }, end).all(2)).toHaveLength(1);
+    expect(iso(rule.all(5))).toEqual(["9998-06-01T00:00:00+00:00", "9999-06-01T00:00:00+00:00"]);
+    expect(rule.next("9999-07-01")).toBeNull();
+    expect(rule.previous("+010001-01-01")!.year()).toBe(9999);
+    expect(rule.all()).toEqual([]);
+    expect(rule.count()).toBe(Infinity);
+    expectInvalid(yuga.recurrence({ freq: "monthly" }, yuga.utc("+275760-09-01T00:00")));
+    expectInvalid(yuga.recurrence({ freq: "monthly" }, yuga.utc("-000001-01-01")));
+    expectInvalid(yuga.recurrence({ freq: "monthly", until: "+010000-01-01" }, "2024-01-01"));
+  });
+
+  it("should stop at the same place each time a cap stops it", () => {
+    const rule = yuga.recurrence(
+      { freq: "yearly", byMonth: 2, byMonthDay: 29, count: 5, maxIterations: 2 },
+      yuga.utc("2024-01-01")
+    );
+    const first = local(rule.all());
+
+    expect(first).toEqual(["2024-02-29 00:00"]);
+    expect(local(rule.all())).toEqual(first);
+    expect(rule.count()).toBe(1);
+    expect(rule.next("2024-03-01")).toBeNull();
+    expect(local(rule.with({ maxIterations: 4 }).all())).toEqual([
+      "2024-02-29 00:00",
+      "2028-02-29 00:00",
+      "2032-02-29 00:00",
+      "2036-02-29 00:00",
+      "2040-02-29 00:00",
+    ]);
+  });
+
+  it("should list and count `maxOccurrences` at most", () => {
+    const start = yuga.utc("2024-01-01");
+    const rule = yuga.recurrence(
+      { freq: "secondly", until: "9999-12-31", maxOccurrences: 5 },
+      start
+    );
+
+    expect(rule.options.maxOccurrences).toBe(5);
+    expect(rule.all()).toHaveLength(5);
+    expect(rule.all(3)).toHaveLength(3);
+    expect(rule.count()).toBe(5);
+    expect(rule.between(start, start.add(10, "second"))).toHaveLength(9);
+    expect(yuga.recurrence({ freq: "secondly", count: 999_999_999 }, start).count()).toBe(1e5);
+  });
+
+  it("should find the previous occurrence of a sparse rule faster than daily quickly", () => {
+    const rule = yuga.recurrence(
+      { freq: "secondly", byMonth: [1, 2, 3, 4, 5, 6, 7, 8] },
+      yuga.utc("2000-01-01")
+    );
+
+    expect(rule.previous("2024-11-15")!.toISOString()).toBe("2024-08-31T23:59:59.000Z");
+    expect(
+      yuga
+        .recurrence({ freq: "hourly", byMonth: 2, byMonthDay: 29 }, yuga.utc("2000-01-01"))
+        .previous("2027-01-01")!
+        .toISOString()
+    ).toBe("2024-02-29T23:00:00.000Z");
+    expect(
+      yuga
+        .recurrence({ freq: "minutely", byHour: 3, byMinute: 0 }, yuga.utc("2000-01-01"))
+        .previous("2024-06-01T12:00")!
+        .toISOString()
+    ).toBe("2024-06-01T03:00:00.000Z");
+  });
+});
+
+describe("Time zones and all-day rules", () => {
+  it("should keep the days a time zone starts after midnight", () => {
+    expect(
+      allDay("DTSTART;VALUE=DATE;TZID=America/Santiago:20240906\nRRULE:FREQ=DAILY;COUNT=4")
+    ).toEqual(["2024-09-06 00:00", "2024-09-07 00:00", "2024-09-08 01:00", "2024-09-09 00:00"]);
+    expect(
+      allDay("DTSTART;VALUE=DATE;TZID=Asia/Beirut:20240330\nRRULE:FREQ=DAILY;COUNT=3")
+    ).toEqual(["2024-03-30 00:00", "2024-03-31 01:00", "2024-04-01 00:00"]);
+    expect(
+      allDay("DTSTART;VALUE=DATE;TZID=America/Sao_Paulo:20181103\nRRULE:FREQ=DAILY;COUNT=3")
+    ).toEqual(["2018-11-03 00:00", "2018-11-04 01:00", "2018-11-05 00:00"]);
+    // NOTE: A start on such a day, the next ones are at midnight.
+    expect(
+      allDay("DTSTART;VALUE=DATE;TZID=America/Santiago:20240908\nRRULE:FREQ=YEARLY;COUNT=3", 3)
+    ).toEqual(["2024-09-08 01:00", "2025-09-08 00:00", "2026-09-08 00:00"]);
+  });
+
+  it("should put the dates of an all-day rule at their start of day", () => {
+    const rule = yuga.recurrence(
+      {
+        freq: "daily",
+        count: 2,
+        allDay: true,
+        dates: [paris("2024-01-10 10:30")],
+        except: [paris("2024-01-02 23:00")],
+      },
+      paris("2024-01-01 10:30")
+    );
+
+    expect(local(rule.all())).toEqual(["2024-01-01 00:00", "2024-01-10 00:00"]);
+    expect(rule.toString()).toBe(
+      "DTSTART;VALUE=DATE;TZID=Europe/Paris:20240101\n" +
+        "RRULE:FREQ=DAILY;COUNT=2\n" +
+        "RDATE;VALUE=DATE;TZID=Europe/Paris:20240110\n" +
+        "EXDATE;VALUE=DATE;TZID=Europe/Paris:20240102"
+    );
+  });
+
+  it("should keep the dates of an all-day rule in another time zone", () => {
+    const rule = yuga
+      .recurrence("DTSTART;VALUE=DATE;TZID=Europe/Paris:20240101\nRRULE:FREQ=DAILY;COUNT=2")
+      .tz("America/New_York");
+
+    expect(local(rule.all())).toEqual(["2024-01-01 00:00", "2024-01-02 00:00"]);
+    expect(rule.toString()).toBe(
+      "DTSTART;VALUE=DATE;TZID=America/New_York:20240101\nRRULE:FREQ=DAILY;COUNT=2"
+    );
+  });
+
+  it("should leave out the times a time zone skips before `bySetPos`", () => {
+    const sundays = yuga.recurrence(
+      "DTSTART;TZID=America/New_York:20240101T020000\n" +
+        "RRULE:FREQ=MONTHLY;BYDAY=SU;BYSETPOS=2;COUNT=3"
+    );
+
+    // NOTE: March 10 at 02:00 doesn't exist, the second Sunday of March is the 17th.
+    expect(local(sundays.all())).toEqual([
+      "2024-01-14 02:00",
+      "2024-02-11 02:00",
+      "2024-03-17 02:00",
+    ]);
+
+    // NOTE: Samoa skipped December 30, 2011.
+    const ends = yuga.recurrence(
+      "DTSTART;TZID=Pacific/Apia:20111101T090000\n" +
+        "RRULE:FREQ=MONTHLY;BYMONTHDAY=29,30,31;BYSETPOS=2;COUNT=3"
+    );
+
+    expect(local(ends.all())).toEqual(["2011-11-30 09:00", "2011-12-31 09:00", "2012-01-30 09:00"]);
+  });
+
+  it("should expand `byWeekNo` in the days of the calendar year", () => {
+    // NOTE: December 30, 2019 is in the first week of 2020.
+    expect(yearly("20191230T090000Z", "INTERVAL=2;BYWEEKNO=1;BYDAY=MO")).toEqual([
+      "2019-12-30",
+      "2021-01-04",
+      "2023-01-02",
+    ]);
+    // NOTE: January 1, 2021 is in the 53rd week of 2020.
+    expect(yearly("20210101T090000Z", "BYWEEKNO=53;BYDAY=FR")).toEqual([
+      "2021-01-01",
+      "2027-01-01",
+      "2032-12-31",
+    ]);
   });
 });

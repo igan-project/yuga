@@ -26,6 +26,7 @@ const options: yuga.RecurrenceOptions = {
   allDay: false,
   maxIterations: 100,
   maxCandidates: 1000,
+  maxOccurrences: 500,
 };
 const rule: yuga.Recurrence = yuga.recurrence(options, start);
 const fromText: yuga.Recurrence = yuga.recurrence(
