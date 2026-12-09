@@ -23,9 +23,11 @@ import { toArray } from "yugajs/extension/to-array";
 import { toObject } from "yugajs/extension/to-object";
 import { weeks } from "yugajs/extension/weeks";
 import { duration } from "yugajs/plugin/duration";
+import { durationFormat } from "yugajs/plugin/duration-format";
 import { interval } from "yugajs/plugin/interval";
 import { localeData } from "yugajs/plugin/locale-data";
 import { minMax } from "yugajs/plugin/min-max";
+import { parseZone } from "yugajs/plugin/parse-zone";
 
 yuga.extend(advancedFormat);
 yuga.extend(arraySupport);
@@ -59,9 +61,11 @@ yuga.extend(localizedFormat, undefined);
 // @ts-expect-error there is no config to give
 yuga.extend(objectSupport, {});
 yuga.plug(duration);
+yuga.plug(durationFormat);
 yuga.plug(interval);
 yuga.plug(localeData);
 yuga.plug(minMax);
+yuga.plug(parseZone);
 
 const day = yuga();
 const span = yuga.duration({ days: 1, hours: 2 });
@@ -167,6 +171,7 @@ export const localized: string[] = [
   day.locale("en-all").calendar(),
   day.locale("en-all").fromNow(),
   span.locale("en-all").humanize(true),
+  span.locale("en-all").toLocaleString({ style: "long" }),
 ];
 
 // everything else still works together
@@ -174,6 +179,8 @@ export const others: (yuga.Yuga | null)[] = [
   yuga.min(day, "2024-01-01"),
   yuga.max([day, day.add(span)]),
   yuga.median(day),
+  yuga.parseZone("2024-01-01T10:00:00+05:00"),
+  yuga.parseZone("2024-01-01 10:00 +05:00", "YYYY-MM-DD HH:mm Z", true),
 ];
 // an interval's duration is the duration plugin's, its ends have every extension's methods
 export const week: yuga.Interval = yuga.interval({ start: day, duration: span.add({ days: 6 }) });

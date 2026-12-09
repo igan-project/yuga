@@ -281,6 +281,17 @@ describe("Plugins", () => {
     expect(yuga.duration(90, "minutes").humanize()).toBe("2 hours");
   });
 
+  it("duration-format: a duration in words with Intl.DurationFormat", async () => {
+    await plugin("duration-format", "durationFormat");
+
+    expect(yuga.duration({ hours: 1, minutes: 30 }).toLocaleString({ style: "long" })).toBe(
+      "1 hour, 30 minutes"
+    );
+    expect(yuga.duration(5_400_000).toLocaleString({ style: "digital" })).toBe("1:30:00");
+    expect(yuga.duration({ days: 1.5 }).toLocaleString()).toBe("1 day, 12 hr");
+    expect(yuga.duration("nonsense").toLocaleString()).toBe("Invalid Date");
+  });
+
   it("interval: ISO intervals, set operations and ranges", async () => {
     await plugin("interval", "interval");
 
@@ -314,6 +325,18 @@ describe("Plugins", () => {
 
     expect(yuga.max(utc("2024-05-15"), utc("2024-05-16")).format("YYYY-MM-DD")).toBe("2024-05-16");
     expect(yuga.min(utc("2024-05-15"), utc("2024-05-16")).format("YYYY-MM-DD")).toBe("2024-05-15");
+  });
+
+  it("parse-zone: the offset of the string", async () => {
+    await plugin("parse-zone", "parseZone");
+
+    expect(yuga.parseZone("2024-05-15T10:20:00+05:30").format()).toBe("2024-05-15T10:20:00+05:30");
+    expect(yuga.parseZone("2024-05-15T10:20:00").isUTC()).toBe(true);
+    expect(yuga.parseZone("2024-05-15 10:20 -0330", "YYYY-MM-DD HH:mm ZZ").utcOffset()).toBe(-210);
+    expect(yuga.parseZone("2024-05-15T10:20+05").utcOffset()).toBe(300);
+    expect(yuga.parseZone("2024-05-15T10:20:00-04:00[America/New_York]").tz()).toBe(
+      "America/New_York"
+    );
   });
 });
 

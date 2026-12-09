@@ -1,6 +1,7 @@
 import { yuga } from "yugajs";
 import { relativeTime } from "yugajs/extension/relative-time";
 import { isToday } from "yugajs/extension/is-today";
+import { durationFormat } from "yugajs/plugin/duration-format";
 import { interval } from "yugajs/plugin/interval";
 import { isDST } from "yugajs/extension/is-dst";
 
@@ -11,6 +12,7 @@ if (!native) await import("temporal-polyfill/global");
 
 yuga.extend(relativeTime);
 yuga.extend(isToday);
+yuga.plug(durationFormat);
 yuga.plug(interval);
 yuga.extend(isDST);
 
@@ -70,6 +72,14 @@ show(
   'yuga.tz("2024-07-01", "Europe/Paris").isDST()',
   yuga.tz("2024-07-01", "Europe/Paris").isDST()
 );
+
+// Plugins: `yuga.plug(…)` adds to the factory. `duration-format` installs `duration` too.
+const trip = yuga.duration({ days: 2, hours: 2, minutes: 30 });
+
+show("yuga.duration({ days: 2, hours: 2, minutes: 30 })", trip.toISOString());
+show("trip.humanize()", trip.humanize());
+show('trip.toLocaleString({ style: "long" })', trip.toLocaleString({ style: "long" }));
+show('trip.locale("fr").toLocaleString()', trip.locale("fr").toLocaleString());
 
 // Plugins: `yuga.plug(…)` adds to the factory. An interval contains its start but not its end.
 const stay = yuga.interval("2024-05-15T10:00/P2DT2H");

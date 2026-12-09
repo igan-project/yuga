@@ -339,6 +339,20 @@ describe("duration toTemporal", () => {
     expect(Temporal.Duration.compare(yuga.duration(original).toTemporal(), original)).toBe(0);
   });
 
+  // NOTE: A string part was concatenated with the spill (`{ hours: "1" }` was `PT10H`).
+  it("Should read string parts as numbers", () => {
+    expect(
+      yd(<never>{ hours: "1", minutes: "30" })
+        .toTemporal()
+        .toString()
+    ).toBe("PT1H30M");
+    expect(
+      yd(<never>{ seconds: "1.5" })
+        .toTemporal()
+        .toString()
+    ).toBe("PT1.5S");
+  });
+
   it("Should throw what Temporal throws for fractions it can't hold", () => {
     expect(() => yuga.duration({ days: 1.5 }).toTemporal()).toThrow(RangeError);
     expect(yuga.duration("nonsense").toTemporal().toString()).toBe("PT0S");

@@ -418,7 +418,8 @@ class Duration {
 
   toTemporal(): Temporal.Duration {
     const { $d: d } = this;
-    const time = [d["h"], d["m"], d["s"], d["ms"]].map((value) => value || 0);
+    // NOTE: Numbers, a string part (`{ hours: "1" }`) would be concatenated with the spill.
+    const time = [d["h"], d["m"], d["s"], d["ms"]].map((value) => +value! || 0);
     // NOTE: A fraction of hours, minutes, seconds or milliseconds spills into the next smaller part
     // (a microsecond, then a nanosecond), rounded to kill floating point noise.
     const factors = [60, 60, 1e3, 1e3, 1e3];
