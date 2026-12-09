@@ -24,6 +24,7 @@ import { weeks } from "yugajs/extension/weeks";
 import { duration } from "yugajs/plugin/duration";
 import { localeData } from "yugajs/plugin/locale-data";
 import { minMax } from "yugajs/plugin/min-max";
+import { recurrence } from "yugajs/plugin/recurrence";
 
 yuga.extend(advancedFormat);
 yuga.extend(arraySupport);
@@ -58,6 +59,7 @@ yuga.extend(objectSupport, {});
 yuga.plug(duration);
 yuga.plug(localeData);
 yuga.plug(minMax);
+yuga.plug(recurrence);
 
 const day = yuga();
 const span = yuga.duration({ days: 1, hours: 2 });
@@ -170,6 +172,7 @@ export const others: (yuga.Yuga | null)[] = [
   yuga.min(day, "2024-01-01"),
   yuga.max([day, day.add(span)]),
   yuga.median(day),
+  yuga.recurrence({ freq: "weekly", byDay: "MO" }, day).next(),
 ];
 export const formatted: string[] = [
   day.format("Q Do X x k"),
@@ -182,6 +185,7 @@ export const flags: boolean[] = [
   day.isLeapYear(),
   day.isBetween(day, day),
   yuga.isDuration(span),
+  yuga.isRecurrence(span),
 ];
 
 test("all types", () => {});
