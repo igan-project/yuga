@@ -114,6 +114,15 @@ describe("Extensions", () => {
     expect(date.isBetween(utc("2024-04-30"), utc("2024-09-01"), "quarter", "[]")).toBe(true);
   });
 
+  it("is-dst: summer, winter and fixed offsets", async () => {
+    await extension("is-dst", "isDST");
+
+    expect(yuga.tz("2024-07-01T12:00", "America/New_York").isDST()).toBe(true);
+    expect(yuga.tz("2024-01-01T12:00", "America/New_York").isDST()).toBe(false);
+    expect(yuga.tz("2024-01-15T12:00", "Australia/Sydney").isDST()).toBe(true);
+    expect(yuga.tz("2024-07-01T12:00", "+05:00").isDST()).toBe(false);
+  });
+
   it("is-leap-year", async () => {
     await extension("is-leap-year", "isLeapYear");
 
