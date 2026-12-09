@@ -272,6 +272,17 @@ describe("Plugins", () => {
     expect(yuga.duration(90, "minutes").humanize()).toBe("2 hours");
   });
 
+  it("duration-format: a duration in words with Intl.DurationFormat", async () => {
+    await plugin("duration-format", "durationFormat");
+
+    expect(yuga.duration({ hours: 1, minutes: 30 }).toLocaleString({ style: "long" })).toBe(
+      "1 hour, 30 minutes"
+    );
+    expect(yuga.duration(5_400_000).toLocaleString({ style: "digital" })).toBe("1:30:00");
+    expect(yuga.duration({ days: 1.5 }).toLocaleString()).toBe("1 day, 12 hr");
+    expect(yuga.duration("nonsense").toLocaleString()).toBe("Invalid Date");
+  });
+
   it("locale-data: months, weekdays and meridiems", async () => {
     await plugin("locale-data", "localeData");
 

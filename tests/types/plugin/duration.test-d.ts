@@ -82,29 +82,6 @@ export const strings: string[] = [
 ];
 export const asTemporal: Temporal.Duration = other.toTemporal();
 
-// NOTE: `Intl.DurationFormat`'s options, every style and the per-unit ones.
-const options: Intl.DurationFormatOptions = {
-  style: "digital",
-  hours: "2-digit",
-  minutesDisplay: "always",
-  fractionalDigits: 3,
-};
-
-export const localized: string[] = [
-  other.toLocaleString(),
-  other.toLocaleString({ style: "long" }),
-  other.toLocaleString({ style: "short" }),
-  other.toLocaleString({ style: "narrow" }),
-  other.toLocaleString({ style: "digital", fractionalDigits: 2 }),
-  other.toLocaleString({ hoursDisplay: "always", seconds: "numeric" }),
-  other.toLocaleString(options),
-];
-
-// @ts-expect-error not a style of `Intl.DurationFormat`
-other.toLocaleString({ style: "full" });
-// @ts-expect-error the locale is the duration's (`duration.locale("fr")`)
-other.toLocaleString("fr");
-
 export const added: yuga.Yuga[] = [
   yuga().add(other),
   yuga().add(1000),
@@ -181,5 +158,7 @@ other.subtract(1, "Q");
 other.as("quarters");
 // @ts-expect-error and `get`
 other.get("D");
+// @ts-expect-error `toLocaleString` with options is `yugajs/plugin/duration-format`'s
+other.toLocaleString({ style: "long" });
 
 test("plugin/duration types", () => {});
