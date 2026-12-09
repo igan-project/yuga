@@ -31,17 +31,16 @@ describe("Recurrence", () => {
     })
   );
 
+  // NOTE: A fresh rule with `COUNT` each time: rrule-temporal caches `all()` on a rule with an end, and
+  // its `all(iterator)` (the way to stop a rule without one) is a slow path, about 9 times `between`.
   for (const [name, rule] of Object.entries(rules)) {
-    const ours = yuga.recurrence(`${zoned}${rule}`);
-    const theirs = new RRuleTemporal({ rruleString: `${zoned}${rule}` });
-    const rruleJs = rrulestr(`${utc}${rule}`);
-
     test(
-      `the first 100 occurrences, ${name}`,
+      `the first 100 occurrences of a new rule, ${name}`,
       compare({
-        yugajs: () => ours.all(100),
-        "rrule-temporal": () => theirs.all((_, index) => index < 100),
-        rrule: () => rruleJs.all((_, index) => index < 100),
+        yugajs: () => yuga.recurrence(`${zoned}${rule};COUNT=100`).all(),
+        "rrule-temporal": () =>
+          new RRuleTemporal({ rruleString: `${zoned}${rule};COUNT=100` }).all(),
+        rrule: () => rrulestr(`${utc}${rule};COUNT=100`).all(),
       })
     );
   }
