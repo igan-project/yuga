@@ -25,5 +25,6 @@
   "plugin/duration": 1750,
   "plugin/duration-format": 520,
   "plugin/locale-data": 450,
-  "plugin/min-max": 270
+  "plugin/min-max": 270,
+  "plugin/parse-zone": 420
 }

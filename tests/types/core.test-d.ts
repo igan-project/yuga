@@ -287,6 +287,8 @@ yuga.duration(1);
 yuga.duration(1).toLocaleString({ style: "long" });
 // @ts-expect-error -- yugajs/plugin/min-max.
 yuga.max(day);
+// @ts-expect-error -- yugajs/plugin/parse-zone.
+yuga.parseZone("2024-01-01T10:00:00+05:00");
 
 export type { Checks };
 export {
