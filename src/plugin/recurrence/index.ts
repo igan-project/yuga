@@ -370,6 +370,7 @@ type Compiled = {
   // NOTE: `byDay`, the weekdays (0 is Sunday) and the nth ones (`[weekday, n]`).
   weekdays: number[] | undefined;
   ordinals: number[][] | undefined;
+  skips: number[];
   byHour: readonly number[] | undefined;
   byMinute: readonly number[] | undefined;
   bySecond: readonly number[] | undefined;
@@ -474,13 +475,18 @@ const has = (list: readonly number[], index: number, length: number): boolean =>
 
 /**
  * Whether a day (since the Unix Epoch) matches the date parts of a rule.
+ *
+ * @param ymd - The day's year, month and date, when the caller has them.
  */
-const matches = (rule: Compiled, day: number): boolean => {
-  const [year, month, date] = dateOf(day);
+const matches = (rule: Compiled, day: number, [year, month, date] = dateOf(day)): boolean => {
   const { byWeekNo, byYearDay, byMonthDay, weekdays: plain, ordinals } = rule;
   const monthLength = daysInMonth(year, month);
+  // NOTE: perf, the day of the year only when a part needs it. The nth weekday is of the month (a
+  // monthly rule, a yearly one with `byMonth`) or of the year.
+  const inMonth = rule.f === 1 || !!rule.byMonth;
+  const inYear = byYearDay || (ordinals && !inMonth);
   const yearLength = 365 + leapDay(year);
-  const dayOfYear = day - dayNumber(year, 0, 1) + 1;
+  const dayOfYear = inYear ? day - dayNumber(year, 0, 1) + 1 : 0;
 
   if (rule.byMonth && !rule.byMonth.includes(month + 1)) return false;
   if (byMonthDay && !has(byMonthDay, date, monthLength)) return false;
@@ -502,9 +508,7 @@ const matches = (rule: Compiled, day: number): boolean => {
 
     if (plain?.includes(weekday)) return true;
 
-    // NOTE: The nth weekday of the month (a monthly rule, a yearly one with `byMonth`) or of the
-    // year, counted in weeks from either end.
-    const inMonth = rule.f === 1 || !!rule.byMonth;
+    // NOTE: The nth weekday, counted in weeks from either end.
     const before = inMonth ? date - 1 : dayOfYear - 1;
     const after = inMonth ? monthLength - date : yearLength - dayOfYear;
 
@@ -579,6 +583,41 @@ const sameWall = ({ y, M, D, h, m, s }: yugaType.Yuga, wall: Wall): boolean =>
   s === wall[5];
 
 /**
+ * The instances of wall clocks in the rule's time zone, without the ones it skips (the same as a
+ * date that doesn't exist).
+ *
+ * @param from - Leave out the ones before it.
+ */
+const instancesOf = (rule: Compiled, walls: Wall[], from: number): yugaType.Yuga[] => {
+  const instances: yugaType.Yuga[] = [];
+
+  for (const wall of walls) {
+    let epoch = factory.$.fromWall(wall, rule.zone);
+
+    // NOTE: The start keeps its offset, at a wall clock the time zone repeats it may be the later.
+    if (epoch < rule.start && epoch + 864e5 > rule.start && sameWall(rule.startInstance, wall)) {
+      epoch = rule.start;
+    }
+
+    // NOTE: perf, no instance for a wall clock before `from`.
+    if (epoch < from) continue;
+
+    const instance = Yuga.create(epoch, rule.zone, rule.locale);
+
+    // NOTE: A wall clock the time zone skips moved forward, it isn't an occurrence. An all-day date
+    // is its start of day, moved forward where the time zone skips midnight.
+    if (
+      rule.allDay ||
+      (instance.D === wall[2] && instance.h === wall[3] && instance.m === wall[4])
+    ) {
+      instances.push(instance);
+    }
+  }
+
+  return instances;
+};
+
+/**
  * The rule's occurrences in its periods `index` to `end` (excluded), from its start and up to its
  * `until`, without `count`, `dates` and `except`.
  *
@@ -590,15 +629,22 @@ const sameWall = ({ y, M, D, h, m, s }: yugaType.Yuga, wall: Wall): boolean =>
  *
  * @param scanned - The periods and the candidates (days and times) scanned since the last
  *   occurrence. Past `maxIterations` or `maxCandidates` the expansion ends.
+ * @param from - An epoch the caller wants the occurrences at or after, some before it may be left
+ *   out.
  * @yields The occurrences, in order.
  */
 function* expand(
   rule: Compiled,
   index: number,
   end = Infinity,
-  scanned: [periods: number, candidates: number] = [0, 0]
+  scanned: [periods: number, candidates: number] = [0, 0],
+  from = -Infinity
 ): Generator<yugaType.Yuga, void, undefined> {
-  const { f, interval, zone, times, bySetPos } = rule;
+  const { f, interval, times, bySetPos } = rule;
+
+  // NOTE: `bySetPos` counts the occurrences before `from`.
+  if (bySetPos) from = -Infinity;
+
   // NOTE: Faster than daily, the last day checked (a day has many periods).
   let checked = NaN;
   let matched = false;
@@ -672,11 +718,23 @@ function* expand(
 
     const walls: Wall[] = [];
 
-    for (let day = first; day <= last; day++) {
-      scanned[1] += +(f < 3);
+    if (f < 3) scanned[1] += last - first + 1;
 
-      if (f > 2 || matches(rule, day)) {
-        const [y, M, D] = dateOf(day);
+    // NOTE: perf, a day that ends over a day before `from` has none at or after it (offsets are
+    // under 24 hours).
+    for (let day = Math.max(first, Math.floor(from / 864e5) - 1); day <= last; day++) {
+      // NOTE: perf, a day on a weekday the rule can't be on jumps to the next one it can.
+      const skip = rule.skips[mod(day + 4, 7)]!;
+
+      if (skip) {
+        day += skip - 1;
+        continue;
+      }
+
+      const ymd = dateOf(day);
+
+      if (f > 2 || matches(rule, day, ymd)) {
+        const [y, M, D] = ymd;
 
         for (const [h, m, s] of times) {
           walls.push([y, M, D, h! < 0 ? hour : h!, m! < 0 ? minute : m!, s! < 0 ? second : s!, 0]);
@@ -686,30 +744,7 @@ function* expand(
 
     scanned[1] += walls.length;
 
-    // NOTE: The instances of the wall clocks, without the ones the time zone skips, before
-    // `bySetPos` picks among them (the same as a date that doesn't exist).
-    const instances: yugaType.Yuga[] = [];
-
-    for (const wall of walls) {
-      let epoch = factory.$.fromWall(wall, zone);
-
-      // NOTE: The start keeps its offset, at a wall clock the time zone repeats it may be the later.
-      if (epoch < rule.start && epoch + 864e5 > rule.start && sameWall(rule.startInstance, wall)) {
-        epoch = rule.start;
-      }
-
-      const instance = Yuga.create(epoch, zone, rule.locale);
-
-      // NOTE: A wall clock the time zone skips moved forward, it isn't an occurrence. An all-day
-      // date is its start of day, moved forward where the time zone skips midnight.
-      if (
-        rule.allDay ||
-        (instance.D === wall[2] && instance.h === wall[3] && instance.m === wall[4])
-      ) {
-        instances.push(instance);
-      }
-    }
-
+    const instances = instancesOf(rule, walls, from);
     let selected = instances;
 
     if (bySetPos) {
@@ -1125,15 +1160,15 @@ const compile = (options: yugaType.RecurrenceRule, f: number): Compiled => {
   const day = dayNumber(y, M, D);
   const weekStart = weekdays.indexOf(options.weekStart);
   const dates = !byWeekNo && !byYearDay && !byMonthDay && !byDay;
-  const rule = <Compiled>{
+  // NOTE: The options as they are (`interval`, `count`, the parts…), and in numbers.
+  const rule = <Compiled>(<unknown>{
+    ...options,
     f,
-    interval: options.interval,
     zone: start.$z,
     locale: start.$l,
     start: start.$e,
     // NOTE: RFC 5545 writes the years up to 9999, the rule ends there.
     until: Math.min(options.until?.$e ?? Infinity, 253402300799999),
-    count: options.count,
     year: y,
     month: M,
     day,
@@ -1141,26 +1176,15 @@ const compile = (options: yugaType.RecurrenceRule, f: number): Compiled => {
     period: periodOf(f, day, h, m, s),
     weekStart,
     byMonth: options.byMonth ?? (f || !dates ? undefined : [M + 1]),
-    byWeekNo,
-    byYearDay,
     byMonthDay: byMonthDay ?? (f < 2 && dates ? [D] : undefined),
     // NOTE: A yearly rule with only `byWeekNo` is on the start's weekday (rrule-temporal's reading).
     weekdays:
       (f === 2 && dates) || (!f && byWeekNo && !byYearDay && !byMonthDay && !byDay)
         ? [d]
         : undefined,
-    bySetPos: options.bySetPos,
-    byHour,
-    byMinute,
-    bySecond,
-    includeStart: options.includeStart,
-    allDay: options.allDay,
-    maxIterations: options.maxIterations,
-    maxCandidates: options.maxCandidates,
     startInstance: start,
-    dates: options.dates,
     except: new Set(options.except.map((date) => date.$e)),
-  };
+  });
 
   // NOTE: The nth weekday is of the month or the year, faster rules read it as any weekday.
   for (const code of byDay ?? []) {
@@ -1170,6 +1194,19 @@ const compile = (options: yugaType.RecurrenceRule, f: number): Compiled => {
     if (n) (rule.ordinals ??= []).push([weekday, n]);
     else (rule.weekdays ??= []).push(weekday);
   }
+
+  // NOTE: perf, from each weekday the days to the next one a day can be on (0 when it can, or when
+  // any can). Faster than weekly, `matches` rules a day out.
+  const days =
+    f < 3 ? [...(rule.weekdays ?? []), ...(rule.ordinals ?? []).map(([nth]) => nth)] : [];
+
+  rule.skips = weekdays.map((_, weekday) => {
+    let skip = 0;
+
+    while (skip < (days.length && 7) && !days.includes((weekday + skip) % 7)) skip++;
+
+    return skip % 7;
+  });
 
   // NOTE: The hours, minutes and seconds of the time of a day are expanded up to the frequency,
   // the period sets the others (`-1`).
@@ -1270,7 +1307,7 @@ function* ruleFrom(
     yield rule.startInstance;
   }
 
-  for (const instance of expand(rule, indexAt(rule, from))) {
+  for (const instance of expand(rule, indexAt(rule, from), Infinity, undefined, from)) {
     if (instance.$e >= from && instance.$e > last) yield instance;
   }
 }

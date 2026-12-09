@@ -747,6 +747,34 @@ describe("Semantics", () => {
   });
 });
 
+describe("Skipping ahead", () => {
+  // NOTE: `next` without `count` skips the days and times before its date and the weekdays a rule
+  // can't be on, `all` with `count` expands from the start: both find the same occurrences.
+  it.each([
+    ["FREQ=MONTHLY;BYDAY=-1FR"],
+    ["FREQ=WEEKLY;BYDAY=MO,WE,FR"],
+    ["FREQ=MONTHLY;BYDAY=MO,TU;BYSETPOS=-1,1"],
+    ["FREQ=YEARLY;BYDAY=20MO,-1SU"],
+    ["FREQ=YEARLY;BYMONTH=3,11;BYDAY=SU;BYHOUR=1,2"],
+    ["FREQ=MONTHLY;BYMONTHDAY=31,-31"],
+    ["FREQ=WEEKLY;INTERVAL=3;BYDAY=SA,SU;WKST=SU"],
+    ["FREQ=DAILY;BYDAY=TU;BYMONTH=2"],
+  ])("should find the same occurrences either way, %s", (rule) => {
+    const text = `DTSTART;TZID=America/New_York:20240101T013000\nRRULE:${rule}`;
+    const counted = yuga.recurrence(`${text};COUNT=40`).all();
+    const open = yuga.recurrence(text);
+
+    for (let at = 1; at < counted.length; at++) {
+      const before = counted[at - 1]!;
+
+      expect(open.next(before)!.valueOf()).toBe(counted[at]!.valueOf());
+      expect(open.next(before.add(1, "minute"))!.valueOf()).toBe(counted[at]!.valueOf());
+      expect(open.next(counted[at]!, true)!.valueOf()).toBe(counted[at]!.valueOf());
+      expect(open.previous(counted[at])!.valueOf()).toBe(before.valueOf());
+    }
+  });
+});
+
 describe("Time zones and all-day rules", () => {
   it("should keep the days a time zone starts after midnight", () => {
     expect(
