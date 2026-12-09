@@ -223,7 +223,6 @@ describe("parseZone", () => {
       "Mon, 01 Jan 2024 10:00:00 PDT",
       "Mon, 01 Jan 2024 10:00:00 GMT",
       "Mon, 01 Jan 2024 10:00:00 UT",
-      "Mon, 01 Jan 2024 10:00:00 Z",
       "Mon, 01 Jan 2024 10:00:00 +0530",
     ]) {
       checkMoment(input);
@@ -232,6 +231,22 @@ describe("parseZone", () => {
       "2024-01-01T10:00:00-05:00"
     );
     expect(yuga.parseZone("Jan 01 2024 10:00:00 UTC").isUTC()).toBe(true);
+  });
+
+  it("should read the RFC 2822 zone Z when Date does", () => {
+    // NOTE: A string ending in `Z` is read by `Date`, the same as `yuga()`. V8 and SpiderMonkey read
+    // the RFC 2822 `Z` zone, WebKit's `Date` doesn't (`NaN`): the string is invalid there, in
+    // `yuga()` too. Moment.js reads RFC 2822 itself, it's valid in every engine.
+    const input = "Mon, 01 Jan 2024 10:00:00 Z";
+    const read = !Number.isNaN(Date.parse(input));
+    const instance = yuga.parseZone(input);
+
+    expect([instance.isValid(), instance.format()]).toEqual([
+      read,
+      read ? "2024-01-01T10:00:00Z" : "Invalid Date",
+    ]);
+    expect(instance.isValid()).toBe(yuga(input).isValid());
+    expect(moment.parseZone(input).format()).toBe("2024-01-01T10:00:00Z");
   });
 
   it("should read a wall clock without an offset only Date reads in UTC", () => {
