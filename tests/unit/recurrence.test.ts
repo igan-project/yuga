@@ -448,9 +448,27 @@ describe("Querying", () => {
     expect(rule.with({ count: 1 }).includes("2030-01-01")).toBe(false);
   });
 
-  it("should need an end or a limit for all and count", () => {
-    expect(rule.all()).toEqual([]);
+  it("should list the first `maxOccurrences` of a rule without an end", () => {
+    expect(local(rule.with({ maxOccurrences: 3 }).all())).toEqual([
+      "2024-01-01 09:00",
+      "2024-01-03 12:00",
+      "2024-01-05 09:00",
+    ]);
+    expect(rule.with({ maxOccurrences: 3 }).all(2)).toHaveLength(2);
     expect(rule.count()).toBe(Infinity);
+    expect(rule.with({ maxOccurrences: 3 }).count()).toBe(Infinity);
+  });
+
+  it("should list 100,000 occurrences of a rule without an end by default", () => {
+    const all = rule.all();
+
+    expect(all).toHaveLength(1e5);
+    expect(local([all.at(-1)!])).toEqual([
+      rule.next(all.at(-2), false)!.format("YYYY-MM-DD HH:mm"),
+    ]);
+  });
+
+  it("should limit all and count", () => {
     expect(rule.all(0)).toEqual([]);
     expect(local(rule.all(3))).toEqual([
       "2024-01-01 09:00",
@@ -683,7 +701,7 @@ describe("Semantics", () => {
     expect(iso(rule.all(5))).toEqual(["9998-06-01T00:00:00+00:00", "9999-06-01T00:00:00+00:00"]);
     expect(rule.next("9999-07-01")).toBeNull();
     expect(rule.previous("+010001-01-01")!.year()).toBe(9999);
-    expect(rule.all()).toEqual([]);
+    expect(rule.all()).toHaveLength(2);
     expect(rule.count()).toBe(Infinity);
     expectInvalid(yuga.recurrence({ freq: "monthly" }, yuga.utc("+275760-09-01T00:00")));
     expectInvalid(yuga.recurrence({ freq: "monthly" }, yuga.utc("-000001-01-01")));
@@ -721,8 +739,13 @@ describe("Semantics", () => {
     expect(rule.all()).toHaveLength(5);
     expect(rule.all(3)).toHaveLength(3);
     expect(rule.count()).toBe(5);
+    expect(rule.count()).toBe(rule.all().length);
     expect(rule.between(start, start.add(10, "second"))).toHaveLength(9);
-    expect(yuga.recurrence({ freq: "secondly", count: 999_999_999 }, start).count()).toBe(1e5);
+
+    const huge = yuga.recurrence({ freq: "secondly", count: 999_999_999 }, start);
+
+    expect(huge.count()).toBe(1e5);
+    expect(huge.count()).toBe(huge.all().length);
   });
 
   it("should find the previous occurrence of a sparse rule faster than daily quickly", () => {

@@ -125,7 +125,9 @@ declare module "yugajs" {
       allDay?: boolean;
       /**
        * How many periods in a row a query scans without an occurrence before it stops, 10,000 by
-       * default (rrule-temporal's `maxIterations`).
+       * default (rrule-temporal's `maxIterations`). A rule whose next occurrence is further away
+       * than that (in periods: years of a yearly rule, days of a daily one) reads as if it had no
+       * more: `next()` is `null` and iteration ends. Raise `maxIterations` for such a sparse rule.
        */
       maxIterations?: number;
       /**
@@ -135,7 +137,8 @@ declare module "yugajs" {
       maxCandidates?: number;
       /**
        * How many occurrences `all()` and `count()` list at most, 100,000 by default: they stop
-       * there, rather than running out of memory (`FREQ=SECONDLY;COUNT=999999999`).
+       * there, rather than running out of memory (`FREQ=SECONDLY;COUNT=999999999` counts 100,000).
+       * `all()` of a rule without an end is its first `maxOccurrences`.
        */
       maxOccurrences?: number;
     }
@@ -185,7 +188,8 @@ declare module "yugajs" {
      * - The safety caps (`maxIterations`, `maxCandidates`, `maxOccurrences`) stop a query rather than
      *   hang on a rule that never matches (`BYMONTHDAY=31;BYMONTH=2`) or run out of memory: it
      *   ends, as if the rule had no more occurrences. The same query on the same rule always ends
-     *   at the same place.
+     *   at the same place. A rule whose next occurrence is more than `maxIterations` periods away
+     *   reads as finished, raise it for a sparse rule.
      * - Text or options it can't read make an invalid rule (`isValid()` is `false`, `toString()` is
      *   `"Invalid Recurrence"`), the same as an invalid date: it has no occurrences, and a rule
      *   from it (`with`, `tz`, `locale`) is invalid too. Nothing throws.
@@ -223,8 +227,8 @@ declare module "yugajs" {
        */
       between(from: yugaType.Parsable, to: yugaType.Parsable, inclusive?: boolean): yugaType.Yuga[];
       /**
-       * Every occurrence, or the first `limit` ones, `maxOccurrences` at most. None for a rule
-       * without `count` or `until` and no limit (it has no end).
+       * Every occurrence, or the first `limit` ones, `maxOccurrences` at most (100,000 by default):
+       * a rule without `count` or `until` gives its first `maxOccurrences`.
        */
       all(limit?: number): yugaType.Yuga[];
       /**
@@ -241,8 +245,9 @@ declare module "yugajs" {
        */
       includes(date: yugaType.Parsable): boolean;
       /**
-       * The number of occurrences (`maxOccurrences` at most), `Infinity` for a rule without `count`
-       * or `until`.
+       * The number of occurrences, `all().length`: `maxOccurrences` at most (`COUNT=999999999`
+       * counts 100,000 by default). `Infinity` for a rule without `count` or `until`, it has no
+       * end.
        */
       count(): number;
 
@@ -1051,8 +1056,7 @@ class Recurrence {
     // NOTE: `NaN` for an invalid rule.
     const most = Math.min(limit ?? Infinity, this.options.maxOccurrences);
 
-    // NOTE: A rule without an end has no list of all its occurrences.
-    if (!(most > 0) || (limit === undefined && endless(this))) return result;
+    if (!(most > 0)) return result;
 
     for (const instance of stream(this, -Infinity)) {
       if (result.push(instance) >= most) break;
