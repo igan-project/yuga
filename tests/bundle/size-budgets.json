@@ -8,6 +8,7 @@
   "extension/custom-parse-format": 1750,
   "extension/day-of-year": 200,
   "extension/is-between": 200,
+  "extension/is-dst": 230,
   "extension/is-leap-year": 120,
   "extension/is-today": 230,
   "extension/iso": 680,
