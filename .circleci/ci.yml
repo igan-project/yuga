@@ -8,6 +8,12 @@ executors:
   node:
     docker:
       - image: cimg/node:26.14.0
+  # NOTE: Playwright's image has the browsers and every library they need (WebKit's too), so the job
+  # runs no `apt-get`: Ubuntu's mirrors failed it mid-sync. It has Node 26, and Renovate bumps its tag
+  # with `playwright` (`group:all`).
+  playwright:
+    docker:
+      - image: mcr.microsoft.com/playwright:v1.65.2-noble
 
 commands:
   install:
@@ -80,21 +86,22 @@ jobs:
       - post
 
   test-browser:
-    executor: node
+    executor: playwright
     steps:
-      # NOTE: No Turbo, `test:browser` runs Vitest directly.
-      - install
-      - restore_cache:
-          keys:
-            - playwright-{{ checksum "pnpm-lock.yaml" }}
+      # NOTE: No Turbo, `test:browser` runs Vitest directly. Node 26 has no corepack and the image
+      # no sudo (the node orb's install), npm installs the PNPM of `packageManager`.
+      - checkout
+      - run:
+          name: Install PNPM 📦
+          command: npm install -g "$(node -p 'require("./package.json").packageManager.split("+")[0]')"
+      - run:
+          name: Install Packages 📦
+          command: pnpm install --frozen-lockfile
       - run:
           name: Install Browsers 🌐
-          # NOTE: `--with-deps` installs the system libraries (with sudo), the browsers are cached.
-          command: pnpm exec playwright install --with-deps chromium firefox webkit
-      - save_cache:
-          key: playwright-{{ checksum "pnpm-lock.yaml" }}
-          paths:
-            - ~/.cache/ms-playwright
+          # NOTE: Nothing to do while the image's tag matches `playwright`, otherwise it downloads the
+          # browsers (no system libraries).
+          command: pnpm exec playwright install chromium firefox webkit
       - run:
           name: Test Browsers (Chromium, Firefox, WebKit) 🧭
           command: pnpm test:browser
