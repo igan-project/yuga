@@ -285,6 +285,8 @@ day.round("hour");
 day.floor("hour");
 // @ts-expect-error -- yugajs/extension/round.
 day.ceil("hour");
+// @ts-expect-error -- yugajs/extension/is-dst.
+day.isDST();
 // @ts-expect-error -- yugajs/plugin/duration.
 yuga.duration(1);
 // @ts-expect-error -- yugajs/plugin/min-max.
