@@ -103,7 +103,7 @@ describe("Package contents", () => {
 describe("Exports", () => {
   it("should resolve every extension and plugin of the source in `dist`", () => {
     expect(extensions).toHaveLength(22);
-    expect(plugins).toHaveLength(4);
+    expect(plugins).toHaveLength(5);
 
     for (const subpath of subpaths) {
       for (const condition of <const>["default", "types"]) {
@@ -116,12 +116,13 @@ describe("Exports", () => {
   });
 
   it("should not export anything `dist` doesn't build", () => {
-    // NOTE: The reverse of the above, a directory of `dist` without a source directory is stale.
+    // NOTE: The reverse of the above, a directory of `dist` without a source directory is stale. Both
+    // sorted, the glob orders `duration-format/index.js` before `duration/index.js`.
     const built = distFiles("dist/{extension,plugin}/*/index.js").map((file) =>
       file.split("/").slice(1, 3).join("/")
     );
 
-    expect(built).toEqual(
+    expect(built.toSorted()).toEqual(
       [
         ...extensions.map((name) => `extension/${name}`),
         ...plugins.map((name) => `plugin/${name}`),

@@ -1,6 +1,7 @@
 import { yuga } from "yugajs";
 import { relativeTime } from "yugajs/extension/relative-time";
 import { isToday } from "yugajs/extension/is-today";
+import { durationFormat } from "yugajs/plugin/duration-format";
 import { isDST } from "yugajs/extension/is-dst";
 
 // NOTE: Node.js 26 has `Temporal` built in (see `.nvmrc`). Elsewhere, such as StackBlitz's in-browser
@@ -10,6 +11,7 @@ if (!native) await import("temporal-polyfill/global");
 
 yuga.extend(relativeTime);
 yuga.extend(isToday);
+yuga.plug(durationFormat);
 yuga.extend(isDST);
 
 const show = (label: string, value: unknown) => console.log(label.padEnd(48), value);
@@ -68,3 +70,11 @@ show(
   'yuga.tz("2024-07-01", "Europe/Paris").isDST()',
   yuga.tz("2024-07-01", "Europe/Paris").isDST()
 );
+
+// Plugins: `yuga.plug(…)` adds to the factory. `duration-format` installs `duration` too.
+const stay = yuga.duration({ days: 2, hours: 2, minutes: 30 });
+
+show("yuga.duration({ days: 2, hours: 2, minutes: 30 })", stay.toISOString());
+show("stay.humanize()", stay.humanize());
+show('stay.toLocaleString({ style: "long" })', stay.toLocaleString({ style: "long" }));
+show('stay.locale("fr").toLocaleString()', stay.locale("fr").toLocaleString());

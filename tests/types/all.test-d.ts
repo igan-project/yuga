@@ -23,6 +23,7 @@ import { toArray } from "yugajs/extension/to-array";
 import { toObject } from "yugajs/extension/to-object";
 import { weeks } from "yugajs/extension/weeks";
 import { duration } from "yugajs/plugin/duration";
+import { durationFormat } from "yugajs/plugin/duration-format";
 import { localeData } from "yugajs/plugin/locale-data";
 import { minMax } from "yugajs/plugin/min-max";
 import { parseZone } from "yugajs/plugin/parse-zone";
@@ -59,6 +60,7 @@ yuga.extend(localizedFormat, undefined);
 // @ts-expect-error there is no config to give
 yuga.extend(objectSupport, {});
 yuga.plug(duration);
+yuga.plug(durationFormat);
 yuga.plug(localeData);
 yuga.plug(minMax);
 yuga.plug(parseZone);
@@ -167,6 +169,7 @@ export const localized: string[] = [
   day.locale("en-all").calendar(),
   day.locale("en-all").fromNow(),
   span.locale("en-all").humanize(true),
+  span.locale("en-all").toLocaleString({ style: "long" }),
 ];
 
 // everything else still works together
