@@ -354,6 +354,23 @@ describe("Plugins", () => {
       "America/New_York"
     );
   });
+
+  it("recurrence: RFC 5545 rules", async () => {
+    await plugin("recurrence", "recurrence");
+
+    const rule = yuga.recurrence(
+      "DTSTART;TZID=America/New_York:19970902T090000\nRRULE:FREQ=MONTHLY;BYDAY=-2MO;COUNT=2"
+    );
+
+    expect(rule.all().map((date) => date.format("YYYY-MM-DD HH:mm Z"))).toEqual([
+      "1997-09-22 09:00 -04:00",
+      "1997-10-20 09:00 -04:00",
+    ]);
+    expect(rule.next("1997-09-22T13:00:00Z")!.format("YYYY-MM-DD")).toBe("1997-10-20");
+    expect(yuga.recurrence(rule.toString()).count()).toBe(2);
+    expect(yuga.isRecurrence(rule)).toBe(true);
+    expect(rule.constructor.name).toBe("Recurrence");
+  });
 });
 
 describe("Coverage", () => {

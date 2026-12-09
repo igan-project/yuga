@@ -107,6 +107,8 @@
     "oxlint": "1.97.0",
     "pkg-pr-new": "0.0.95",
     "playwright": "1.65.2",
+    "rrule": "2.8.1",
+    "rrule-temporal": "2.3.1",
     "size-limit": "14.3.0",
     "temporal-polyfill": "1.0.9",
     "tsdown": "0.23.8",
