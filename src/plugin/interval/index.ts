@@ -294,7 +294,8 @@ const shift = (instance: yugaType.Yuga, parts: Parts | undefined, n: number): yu
     time += (value - whole) * lengths[key]!;
   }
 
-  return result.add(Math.round(time));
+  // NOTE: perf, a whole number of calendar units has no time left to add (`NaN` is added).
+  return time === 0 ? result : result.add(Math.round(time));
 };
 
 /**
