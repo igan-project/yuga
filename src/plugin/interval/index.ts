@@ -19,8 +19,10 @@ declare module "yugajs" {
        * `"2024-05-15T10:00Z/PT2H"`, `"PT2H/2024-05-15T12:00Z"`, or `"2024-05-15T10:00/12:00"` where
        * the end's missing parts come from the start).
        *
-       * A duration is added to the start (or subtracted from the end) as wall-clock time in its
-       * time zone, the same as `instance.add(duration)`.
+       * A duration is added to the start (or subtracted from the end) the same as Luxon's `plus`:
+       * whole years, months, weeks and days on the wall clock in its time zone, then the rest as
+       * time (half a day is 12 hours, a fraction of a month counts 30 days). A number is exact
+       * milliseconds.
        *
        * NOTE: The interval is in the time zone and locale of its start, the end is moved into them.
        *
@@ -71,7 +73,8 @@ declare module "yugajs" {
        */
       length(unit?: yugaType.Unit, float?: boolean): number;
       /**
-       * The length as a duration of milliseconds (an invalid one when the interval is).
+       * The length as a duration of milliseconds (`{ ms }`, so it adds back exactly), an invalid
+       * one when the interval is.
        */
       duration(): yugaType.Duration;
       /**
@@ -132,8 +135,10 @@ declare module "yugajs" {
 
       /**
        * Consecutive intervals of an amount of a unit (milliseconds by default), the last one cut at
-       * the end. The n-th one starts at `start.add(n * value, unit)`, so months keep their end (Jan
-       * 31, Feb 29, Mar 31). An amount that doesn't move forward is none.
+       * the end. The n-th one starts at the start plus n times the amount, so months keep their end
+       * (Jan 31, Feb 29, Mar 31), and a fraction of a calendar unit is time (half a day is 12
+       * hours), the same as Luxon. A step that lands on the previous one (a day the time zone
+       * skips) is left out. An amount that doesn't move forward is none.
        */
       splitBy(value: number, unit?: yugaType.Unit): Interval[];
       /**
@@ -146,12 +151,15 @@ declare module "yugajs" {
        */
       splitAt(...dates: yugaType.Parsable[]): Interval[];
       /**
-       * The interval cut into equal parts (to the millisecond), none when empty or invalid.
+       * The interval cut into equal parts (to the millisecond, at most one per millisecond), none
+       * when empty or invalid or for a count that isn't finite.
+       *
+       * NOTE: Every part is created at once, a huge count (millions) takes as much memory.
        */
       divideEqually(parts: number): Interval[];
       /**
-       * The moments from the start at each step (`start.add(n * value, unit)`, or n times a
-       * duration) up to the end, without it. Lazy, for long intervals.
+       * The moments from the start at each step (n times the amount or the duration, see `splitBy`)
+       * up to the end, without it. Lazy, for long intervals.
        */
       iterate(value: number, unit?: yugaType.Unit): Generator<yugaType.Yuga, void>;
       iterate(duration: yugaType.DurationInput): Generator<yugaType.Yuga, void>;
@@ -230,28 +238,63 @@ const at = ({ $z, $l }: yugaType.Yuga, epoch: number): yugaType.Yuga =>
 const instanceOf = (value: unknown): yugaType.Yuga =>
   factory.isYuga(value) ? value : factory(<yugaType.Parsable>value);
 
+const day = 864e5;
+
 /**
- * A duration of any input of `yuga.duration`.
+ * The length of each part of a duration, in the order they're added. A fraction of a year, a month,
+ * a week or a day is added as time with Luxon's lengths (365 days, 30 days, 7 days, 24 hours).
+ */
+const lengths: Parts = {
+  y: day * 365,
+  M: day * 30,
+  w: day * 7,
+  d: day,
+  h: 36e5,
+  m: 6e4,
+  s: 1e3,
+  ms: 1,
+};
+
+/**
+ * The parts of an amount of a unit (milliseconds by default) or of a duration (any input of
+ * `yuga.duration`, a number is milliseconds), `undefined` when invalid or missing.
  *
  * NOTE: A duration is kept as is, `yuga.duration(duration)` would rebalance it from its
- * milliseconds (a month would be 30.4 days).
+ * milliseconds, and so would `yuga.duration(number)` (a month would be 30.4 days).
  */
-const durationOf = (value: unknown): yugaType.Duration =>
-  factory.isDuration(value) ? value : factory.duration(<yugaType.DurationInput>value);
+const partsOf = (value: unknown, unit?: yugaType.Unit): Parts | undefined => {
+  if (typeof value === "number") {
+    const key = unit === undefined ? "ms" : factory.$.unit(unit);
+
+    // NOTE: A quarter is 3 months, a date a day (Day.js's `add`).
+    return key === "q" ? { M: value * 3 } : { [key === "D" ? "d" : (key ?? "ms")]: value };
+  }
+  if (value === undefined) return;
+
+  const span = factory.isDuration(value) ? value : factory.duration(<yugaType.DurationInput>value);
+
+  // NOTE: `NaN` is the only value not equal to itself. The raw parts of the duration plugin
+  // (`yuga.Duration` doesn't expose them).
+  return +span === +span ? (<{ $d: Parts }>(<unknown>span)).$d : undefined;
+};
 
 /**
- * An instance moved by n times a duration (each part multiplied, `-1` subtracts it), invalid when
- * the duration is.
+ * An instance moved by n times the parts (`-1` subtracts them): the whole years, months, weeks and
+ * days on the wall clock, then the rest as time, Luxon's `plus`. Invalid without parts.
  */
-const shift = (instance: yugaType.Yuga, span: yugaType.Duration, n: number): yugaType.Yuga => {
-  // NOTE: The raw parts of the duration plugin (`yuga.Duration` doesn't expose them).
-  const parts = (<{ $d: Parts }>(<unknown>span)).$d;
-  const scaled: Parts = {};
+const shift = (instance: yugaType.Yuga, parts: Parts | undefined, n: number): yugaType.Yuga => {
+  let result = parts ? instance : at(instance, NaN);
+  let time = 0;
 
-  for (const key in parts) scaled[key] = parts[key]! * n;
+  for (const key in lengths) {
+    const value = (parts?.[key] ?? 0) * n;
+    const whole = lengths[key]! < day ? 0 : Math.trunc(value);
 
-  // NOTE: `NaN` is the only value not equal to itself.
-  return +span === +span ? instance.add(factory.duration(scaled)) : at(instance, NaN);
+    if (whole) result = result.add(whole, <yugaType.Unit>key);
+    time += (value - whole) * lengths[key]!;
+  }
+
+  return result.add(Math.round(time));
 };
 
 /**
@@ -259,17 +302,15 @@ const shift = (instance: yugaType.Yuga, span: yugaType.Duration, n: number): yug
  */
 const fromParts = (start: unknown, end: unknown, span?: unknown): Interval => {
   if (start === undefined) {
-    const last = instanceOf(end);
+    // NOTE: A duration alone is invalid (`yuga(undefined)` would be now).
+    const last = instanceOf(end ?? null);
 
-    return new Interval(shift(last, durationOf(span), -1), last);
+    return new Interval(shift(last, partsOf(span), -1), last);
   }
 
   const first = instanceOf(start);
 
-  return new Interval(
-    first,
-    end === undefined ? shift(first, durationOf(span), 1) : instanceOf(end)
-  );
+  return new Interval(first, end === undefined ? shift(first, partsOf(span), 1) : instanceOf(end));
 };
 
 // NOTE: The offset at the end of an ISO 8601 time (`Z`, `+02`, `-05:00`).
@@ -282,10 +323,11 @@ const offsetPattern = /(z|[+-]\d\d(:?\d\d)?)$/i;
 const complete = (start: string, end: string): string => {
   if (/^([+-]\d{6}|\d{4})/.test(end)) return end;
 
-  const [date = "", time] = start.split(/t/i);
+  // NOTE: The date and the time are apart by a `T` or a space, the same as core's parsing.
+  const [date = "", time] = start.split(/[t ]/i);
   // NOTE: A time alone (`12:00`) has no date, a date alone (`17`, `05-17`) has the start's time.
   let [endDate = "", endTime = time] =
-    /t/i.test(end) || !end.includes(":") ? end.split(/t/i) : ["", end];
+    /[t ]/i.test(end) || !end.includes(":") ? end.split(/[t ]/i) : ["", end];
 
   if (endTime && time && !offsetPattern.test(endTime)) {
     endTime += offsetPattern.exec(time)?.[0] ?? "";
@@ -374,6 +416,8 @@ class Interval {
   constructor(start: yugaType.Yuga, end: yugaType.Yuga) {
     this.start = start;
     this.end = end.$z === start.$z && end.$l === start.$l ? end : at(start, end.$e);
+    // NOTE: Immutable at runtime too, not only in the types.
+    Object.freeze(this);
   }
 
   length(unit?: yugaType.Unit, float?: boolean): number {
@@ -381,7 +425,9 @@ class Interval {
   }
 
   duration(): yugaType.Duration {
-    return factory.duration(this.length());
+    // NOTE: An object keeps its milliseconds, a number would be balanced into months. `NaN` in an
+    // object is a part of 0, the invalid duration is `NaN` itself.
+    return factory.duration(this.isValid() ? { ms: this.length() } : NaN);
   }
 
   isValid(): boolean {
@@ -395,14 +441,12 @@ class Interval {
 
   count(unit?: yugaType.Unit | "isoWeek"): number {
     const [start, end] = bounds(this, unit);
+    // NOTE: The only unit core doesn't know is the ISO week, a week long. The date's is a day.
+    const key = factory.$.unit(<yugaType.Unit>(unit ?? "ms")) ?? "w";
 
     // NOTE: Both are starts of the unit, the difference is whole (rounded for floating point).
     return Math.round(
-      at(this.start, end).diff(
-        at(this.start, start),
-        <yugaType.Unit>(/^isoWeeks?$/i.test(<string>unit) ? "w" : unit),
-        true
-      )
+      at(this.start, end).diff(at(this.start, start), key === "D" ? "d" : key, true)
     );
   }
 
@@ -460,9 +504,9 @@ class Interval {
   }
 
   difference(...others: Interval[]): Interval[] {
-    // NOTE: Luxon's way, the time covered once by this one and the others (merged first, so two of
-    // them that overlap don't cancel each other out), inside this one.
-    return xor([this, ...merge(others)])
+    // NOTE: Luxon's way, the time covered once by this one and the others (`xor` keeps exactly once,
+    // not an odd number of times), inside this one.
+    return xor([this, ...others])
       .map((part) => this.intersection(part))
       .filter((part) => part !== null);
   }
@@ -488,8 +532,8 @@ class Interval {
 
   divideEqually(parts: number): Interval[] {
     const [start, end] = bounds(this);
-    // NOTE: At most one part per millisecond, so none is empty.
-    const count = Math.min(Math.floor(parts), end - start);
+    // NOTE: At most one part per millisecond, so none is empty, and none for `Infinity` (or `NaN`).
+    const count = parts < Infinity ? Math.min(Math.floor(parts), end - start) : 0;
 
     return count >= 1
       ? chain(
@@ -503,35 +547,50 @@ class Interval {
   *iterate(value: unknown, unit?: yugaType.Unit): Generator<yugaType.Yuga, void> {
     const { start } = this;
     const end = this.end.$e;
-    const span = typeof value === "number" ? value : durationOf(value);
+    const parts = partsOf(value, unit);
     let current = start;
+    let total = 0;
 
-    // NOTE: perf, the n-th step is from the start (`add(n * value, unit)`, or the duration with each
-    // part multiplied) rather than from the last one, so month ends don't drift (Jan 31, Feb 29,
-    // Mar 31 rather than Mar 29). The loop is `false` with `NaN` and from a start after the end.
+    for (const key in parts) total += parts[key]! * (lengths[key] ?? NaN);
+
+    // NOTE: A step that doesn't move forward (zero, negative or invalid) would never reach the end.
+    if (!(total > 0)) return;
+
+    // NOTE: perf, the n-th step is from the start (the parts multiplied by n) rather than from the
+    // last one, so month ends don't drift (Jan 31, Feb 29, Mar 31 rather than Mar 29). The loop is
+    // `false` with `NaN` and from a start after the end.
     for (let n = 1; current.$e < end; n++) {
-      const next = typeof span === "number" ? start.add(n * span, unit) : shift(start, span, n);
+      const next = shift(start, parts, n);
 
-      // NOTE: A step that doesn't move forward (a zero, negative or invalid amount) would never
-      // reach the end.
-      if (!(next.$e > current.$e)) return;
-
-      yield current;
-      current = next;
+      // NOTE: Past the range of dates the steps are invalid, the last one goes to the end.
+      if (next.$e !== next.$e) {
+        yield current;
+        return;
+      }
+      // NOTE: A step that lands where the last one did (a day a time zone skipped, Apia's
+      // 2011-12-30) is left out, the next one moves on.
+      if (next.$e > current.$e) {
+        yield current;
+        current = next;
+      }
     }
   }
 
   withStart(value: unknown): Interval {
-    return fromParts(
-      typeof value === "function" ? (<(start: yugaType.Yuga) => unknown>value)(this.start) : value,
+    return new Interval(
+      instanceOf(
+        typeof value === "function" ? (<(start: yugaType.Yuga) => unknown>value)(this.start) : value
+      ),
       this.end
     );
   }
 
   withEnd(value: unknown): Interval {
-    return fromParts(
+    return new Interval(
       this.start,
-      typeof value === "function" ? (<(end: yugaType.Yuga) => unknown>value)(this.end) : value
+      instanceOf(
+        typeof value === "function" ? (<(end: yugaType.Yuga) => unknown>value)(this.end) : value
+      )
     );
   }
 
@@ -566,7 +625,7 @@ class Interval {
   }
 
   toString(): string {
-    return this.isValid() ? this.toISOString() : invalid;
+    return this.toJSON() ?? invalid;
   }
 
   format(template?: string, separator = " – "): string {

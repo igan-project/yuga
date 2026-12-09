@@ -483,7 +483,9 @@ const partsOf = (input: unknown): Parts | undefined => {
 
   // NOTE: A leading `-` negates every part (Day.js ignores it, `-P1D` is a day there).
   const sign = match[1] === "-" ? -1 : 1;
-  const at = (index: number): number => (match[index] ? Number(match[index]) * sign + 0 : 0);
+  // NOTE: ISO 8601's decimal comma is a point (Day.js reads `0,5` as `NaN`).
+  const at = (index: number): number =>
+    match[index] ? Number(match[index].replace(",", ".")) * sign + 0 : 0;
 
   // NOTE: perf, one object literal (one shape, no keyed stores).
   return { y: at(2), M: at(3), w: at(4), d: at(5), h: at(6), m: at(7), s: at(8) };

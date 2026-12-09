@@ -109,6 +109,35 @@ describe("Creating", () => {
     }
   });
 
+  it("should add a number of milliseconds exactly, the same as Luxon", () => {
+    const start = "2024-01-31T00:00:00Z";
+
+    for (const ms of [5e9, 1, 40 * day + 1, 400 * day]) {
+      expect(ends(yuga.interval({ start, duration: ms }))).toEqual(
+        ends(Interval.after(DateTime.fromISO(start), ms))
+      );
+    }
+    expect(yuga.interval({ start, duration: 5e9 }).length()).toBe(5e9);
+  });
+
+  it("should round-trip its duration", () => {
+    const value = yuga.interval("2024-01-31T00:00Z/2024-03-02T00:00Z");
+
+    expect(yuga.interval({ start: value.start, duration: value.duration() }).isSame(value)).toBe(
+      true
+    );
+    expect(yuga.interval({ duration: value.duration(), end: value.end }).isSame(value)).toBe(true);
+  });
+
+  it("should be invalid without a duration or an end", () => {
+    const end = "2024-05-15";
+
+    expect(yuga.interval(<never>{ end }).isValid()).toBe(false);
+    expect(yuga.interval(<never>{ start: end, duration: undefined }).isValid()).toBe(false);
+    expect(yuga.interval(<never>{ start: end }).isValid()).toBe(false);
+    expect(yuga.interval(<never>{ duration: { hours: 1 } }).isValid()).toBe(false);
+  });
+
   it("should subtract the duration from the end (the original plugin adds it)", () => {
     expect(
       yuga.interval({ duration: { hours: 2 }, end: "2024-05-15T12:00:00Z" }).toISOString()
@@ -132,6 +161,9 @@ describe("Creating", () => {
       "PT2H/2024-05-15T12:00Z",
       "P1M/2024-03-31T12:00",
       "2024-05-15/2024-06-15",
+      "2024-05-15T10:00Z/PT0.5H",
+      "2024-05-15T10:00Z/P0.5D",
+      "2024-05-15T10:00Z/P1.5W",
     ];
 
     for (const form of forms) {
@@ -151,6 +183,11 @@ describe("Creating", () => {
       ["2024-05-15/17", "2024-05-15T04:00:00.000Z/2024-05-17T04:00:00.000Z"],
       ["2024-05-15/06-17", "2024-05-15T04:00:00.000Z/2024-06-17T04:00:00.000Z"],
       ["2024-05-15T10:00/12:00", "2024-05-15T14:00:00.000Z/2024-05-15T16:00:00.000Z"],
+      // NOTE: ISO 8601's decimal comma, which Luxon doesn't read.
+      ["2024-05-15T10:00Z/PT0,5H", "2024-05-15T10:00:00.000Z/2024-05-15T10:30:00.000Z"],
+      ["P0,5D/2024-05-15T12:00Z", "2024-05-15T00:00:00.000Z/2024-05-15T12:00:00.000Z"],
+      ["2024-05-15 10:00/12:00", "2024-05-15T14:00:00.000Z/2024-05-15T16:00:00.000Z"],
+      ["2024-05-15 10:00Z/17 08:00", "2024-05-15T10:00:00.000Z/2024-05-17T08:00:00.000Z"],
     ];
 
     for (const [form, expected] of cases)
@@ -197,6 +234,11 @@ describe("Reading", () => {
   it("should count the units it touches", () => {
     // NOTE: The end isn't in the interval, it doesn't touch February (the issue's example said 2).
     expect(yuga.interval("2024-01-31", "2024-02-01").count("month")).toBe(1);
+    expect(yuga.interval("2024-01-31T10:00/2024-02-02T10:00").count("date")).toBe(3);
+    expect(yuga.interval("2024-01-31T10:00/2024-02-02T10:00").count("D")).toBe(3);
+    expect(yuga.interval("2024-01-31T10:00/2024-02-02T10:00").count("Days")).toBe(3);
+    expect(yuga.interval("2024-01-31/2024-07-01").count("quarter")).toBe(2);
+    expect(yuga.interval("2024-05-13", "2024-05-20").count(<never>"isoWeeks")).toBe(1);
     expect(yuga.interval("2024-01-31", "2024-02-01T00:00:00.001").count("month")).toBe(2);
     expect(yuga.interval("2024-01-31T10:00", "2024-02-02T10:00").count("day")).toBe(3);
     expect(yuga.interval("2024-03-10", "2024-03-11").count("hour")).toBe(23);
@@ -421,8 +463,9 @@ describe("Combining", () => {
 });
 
 describe("Splitting", () => {
-  test.prop([spanOf(400 * day), zoneArbitrary, fc.integer({ min: 1, max: 3 })], {
-    numRuns: 200,
+  // NOTE: Fractions of a unit are time (half a day is 12 hours, a month is 30 days), Luxon's.
+  test.prop([spanOf(200 * day), zoneArbitrary, fc.constantFrom(1, 2, 3, 0.5, 1.5, 0.25)], {
+    numRuns: 100,
   })("should split by a duration the same as Luxon", ([start, end], zone, amount) => {
     const value = between(start, end, zone);
     const theirs = luxon(value);
@@ -466,6 +509,53 @@ describe("Splitting", () => {
       expect(endsOf(value.divideEqually(parts))).toEqual(theirs);
     }
   );
+
+  it("should split by fractions of a unit, the same as Luxon", () => {
+    const value = yuga.interval("2024-05-15T00:00Z/2024-05-17T00:00Z");
+    const theirs = luxon(value);
+
+    for (const amount of [0.5, 0.25, 1.5, 0.3]) {
+      const expected = endsOf(theirs.splitBy({ days: amount }));
+
+      expect(endsOf(value.splitBy(amount, "day"))).toEqual(expected);
+      expect(endsOf(value.splitBy({ days: amount }))).toEqual(expected);
+    }
+    expect(value.splitBy(0.5, "day").map((part) => part.length("hour"))).toEqual([12, 12, 12, 12]);
+    expect(value.splitBy(1.5, "day").map((part) => part.length("hour"))).toEqual([36, 12]);
+    expect(value.splitBy(1, "date")).toHaveLength(2);
+    expect(value.splitBy(1, "quarter")).toHaveLength(1);
+  });
+
+  it("should split across a day a time zone skips, the same as Luxon", () => {
+    // NOTE: Apia skipped 2011-12-30 (UTC-10 to UTC+14), Kwajalein 1993-08-21 (UTC-12 to UTC+12).
+    for (const [zone, start, end] of [
+      ["Pacific/Apia", "2011-12-28T12:00", "2012-01-03T12:00"],
+      ["Pacific/Kwajalein", "1993-08-18T12:00", "1993-08-24T12:00"],
+    ] as const) {
+      const value = yuga.interval(yuga.tz(start, zone), yuga.tz(end, zone));
+      const parts = value.splitBy(1, "day");
+
+      // NOTE: Luxon has an empty piece where the skipped day was.
+      expect(endsOf(parts)).toEqual(
+        endsOf(
+          luxon(value)
+            .splitBy({ days: 1 })
+            .filter((part) => !part.isEmpty())
+        )
+      );
+      expect(parts.map((part) => part.length("hour"))).toEqual([24, 24, 24, 24, 24]);
+      expect([...value.iterate({ days: 1 })]).toHaveLength(5);
+    }
+  });
+
+  it("should end at the end of the range of dates", () => {
+    const value = yuga.interval(8.64e15 - day * 1.5, 8.64e15);
+
+    expect(endsOf(value.splitBy(1, "day"))).toEqual([
+      [8.64e15 - day * 1.5, 8.64e15 - day / 2],
+      [8.64e15 - day / 2, 8.64e15],
+    ]);
+  });
 
   it("should keep month ends", () => {
     const value = yuga.interval("2024-01-31", "2024-06-01");
@@ -512,6 +602,10 @@ describe("Splitting", () => {
       [2, 3],
     ]);
     expect(yuga.interval(0, 10).divideEqually(2.9)).toHaveLength(2);
+    expect(yuga.interval(0, 10).divideEqually(1e9)).toHaveLength(10);
+    // NOTE: Luxon gives none for `Infinity` too, a whole hour would be 3.6 million parts.
+    expect(yuga.interval(0, hour).divideEqually(Infinity)).toEqual([]);
+    expect(yuga.interval(0, hour).divideEqually(-Infinity)).toEqual([]);
   });
 
   it("should iterate lazily", () => {
@@ -537,6 +631,18 @@ describe("Changing", () => {
     expect(value.withEnd("2024-05-15T11:00").length("hour")).toBe(1);
     expect(value.withEnd((end) => end.add(1, "day")).length("hour")).toBe(26);
     expect(value.withEnd("2024-05-15T09:00").isValid()).toBe(false);
+  });
+
+  it("should be frozen", () => {
+    expect(Object.isFrozen(value)).toBe(true);
+    expect(() => {
+      (<{ start: unknown }>value).start = null;
+    }).toThrow(TypeError);
+  });
+
+  it("should take any parsable as a new end, now when undefined", () => {
+    expect(value.withEnd(undefined).end.isAfter("2026-01-01")).toBe(true);
+    expect(value.withStart(undefined).isValid()).toBe(false);
   });
 
   it("should change the time zone and locale", () => {
