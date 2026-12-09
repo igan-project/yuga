@@ -158,5 +158,7 @@ other.subtract(1, "Q");
 other.as("quarters");
 // @ts-expect-error and `get`
 other.get("D");
+// @ts-expect-error `toLocaleString` with options is `yugajs/plugin/duration-format`'s
+other.toLocaleString({ style: "long" });
 
 test("plugin/duration types", () => {});

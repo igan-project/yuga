@@ -418,7 +418,8 @@ class Duration {
 
   toTemporal(): Temporal.Duration {
     const { $d: d } = this;
-    const time = [d["h"], d["m"], d["s"], d["ms"]].map((value) => value || 0);
+    // NOTE: Numbers, a string part (`{ hours: "1" }`) would be concatenated with the spill.
+    const time = [d["h"], d["m"], d["s"], d["ms"]].map((value) => +value! || 0);
     // NOTE: A fraction of hours, minutes, seconds or milliseconds spills into the next smaller part
     // (a microsecond, then a nanosecond), rounded to kill floating point noise.
     const factors = [60, 60, 1e3, 1e3, 1e3];
@@ -483,7 +484,9 @@ const partsOf = (input: unknown): Parts | undefined => {
 
   // NOTE: A leading `-` negates every part (Day.js ignores it, `-P1D` is a day there).
   const sign = match[1] === "-" ? -1 : 1;
-  const at = (index: number): number => (match[index] ? Number(match[index]) * sign + 0 : 0);
+  // NOTE: ISO 8601's decimal comma is a point (Day.js reads `0,5` as `NaN`).
+  const at = (index: number): number =>
+    match[index] ? Number(match[index].replace(",", ".")) * sign + 0 : 0;
 
   // NOTE: perf, one object literal (one shape, no keyed stores).
   return { y: at(2), M: at(3), w: at(4), d: at(5), h: at(6), m: at(7), s: at(8) };

@@ -24,6 +24,8 @@
   "extension/to-object": 110,
   "extension/weeks": 610,
   "plugin/duration": 1750,
+  "plugin/duration-format": 520,
+  "plugin/interval": 2050,
   "plugin/locale-data": 450,
   "plugin/min-max": 270,
   "plugin/parse-zone": 420
