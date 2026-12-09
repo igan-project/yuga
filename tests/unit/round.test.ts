@@ -47,8 +47,9 @@ const unitAndIncrement = fc
  * Temporal's `ZonedDateTime#round` of an instance (the system's time zone is New York in tests).
  *
  * NOTE: Temporal throws when the instant is outside of the day of its wall-clock date, after the
- * next day's start (St. John's fell back from 00:01 to 23:01 in 1987). yugajs rounds the day of the
- * wall clock from its start to the start of the next one, then the result is either.
+ * next day's start (St. John's fell back from 00:01 to 23:01 until 2010). yugajs floors to the
+ * start of the day and ceils to the first start of a day at or after the instant (two days later),
+ * found here with Temporal's `startOfDay`; rounding is one of them.
  */
 const temporal = (
   instance: yuga.Yuga,
@@ -56,13 +57,21 @@ const temporal = (
   roundingIncrement: number,
   roundingMode: string
 ): number | [number, number] => {
+  const dateTime = instance.toTemporal();
+
   try {
-    return instance.toTemporal().round(<never>{ smallestUnit, roundingIncrement, roundingMode })
+    return dateTime.round(<never>{ smallestUnit, roundingIncrement, roundingMode })
       .epochMilliseconds;
   } catch (error) {
     expect(String(error)).toMatch(/day bounds/);
 
-    return [+instance.startOf("day"), +instance.endOf("day") + 1];
+    const date = dateTime.toPlainDate();
+    const floor = dateTime.startOfDay().epochMilliseconds;
+    const ceil = [1, 2, 3]
+      .map((days) => date.add({ days }).toZonedDateTime(dateTime.timeZoneId).epochMilliseconds)
+      .find((start) => start >= instance.valueOf())!;
+
+    return roundingMode === "floor" ? floor : roundingMode === "ceil" ? ceil : [floor, ceil];
   }
 };
 
@@ -91,6 +100,25 @@ const nearTransition = (zone: string) =>
 
       return (next ? next.epochMilliseconds : epoch) + shift;
     });
+
+/**
+ * Checks that `floor` is at or before the instance, `ceil` at or after it and `round` one of them,
+ * and that a start of the unit stays where it is.
+ *
+ * NOTE: Days and longer units only. Shorter units round the wall clock the same as Temporal
+ * (checked against it above), which doesn't keep this order: on Chatham's spring forward (02:45 to
+ * 03:45) the floor of 03:45 to the hour is 03:00, skipped, so 04:00.
+ */
+const expectBetween = (instance: yuga.Yuga, unit: yuga.Unit | "isoWeek") => {
+  const floor = +instance.floor(unit);
+  const ceil = +instance.ceil(unit);
+
+  expect(floor).toBeLessThanOrEqual(+instance);
+  expect(ceil).toBeGreaterThanOrEqual(+instance);
+  expect([floor, ceil]).toContain(+instance.round(unit));
+  expect(+instance.floor(unit).ceil(unit)).toBe(floor);
+  expect(+instance.ceil(unit).floor(unit)).toBe(ceil);
+};
 
 const at = (epoch: number, zone: string | undefined) => (zone ? yuga.tz(epoch, zone) : yuga(epoch));
 
@@ -201,7 +229,39 @@ describe("round", () => {
     expect(yuga.tz(8.64e15, "+05:30").ceil("hour").isValid()).toBe(false);
     expect(yuga.tz(8.64e15, "+05:30").ceil("month").isValid()).toBe(false);
     expect(yuga.tz(-8.64e15, "-08:00").floor("day").isValid()).toBe(false);
-    expect(yuga.tz(-8.64e15, "-08:00").round("day").isValid()).toBe(false);
+    // NOTE: At the top, past a half goes up to the next start, which is past the range.
+    expect(yuga.utc(8.64e15).round("quarter").isValid()).toBe(false);
+    expect(yuga.utc(8.64e15).round("year").isValid()).toBe(false);
+    expect(yuga.tz(8.64e15, "-08:00").round("day").isValid()).toBe(false);
+    // NOTE: Before a half it goes down (the middle of September 275760 is after its 13th).
+    expect(yuga.utc(8.64e15).round("month").toISOString()).toBe("+275760-09-01T00:00:00.000Z");
+    expect(yuga.tz(8.64e15, "-08:00").floor("day").format()).toBe("+275760-09-12T00:00:00-08:00");
+    // NOTE: At the bottom the start is past the range, the next one isn't (16:00 is past noon).
+    const bottom = yuga.tz(-8.64e15 + 1, "-08:00");
+
+    expect(bottom.ceil("day").format()).toBe("-271821-04-20T00:00:00-08:00");
+    expect(bottom.round("day").format()).toBe("-271821-04-20T00:00:00-08:00");
+    expect(bottom.floor("day").isValid()).toBe(false);
+    expect(+bottom.ceil("month")).toBe(+bottom.add(1, "month").startOf("month"));
+    expect(bottom.round("month").isValid()).toBe(true);
+    // NOTE: The week started on the 18th, its middle is the 21st at noon.
+    expect(bottom.round("week").isValid()).toBe(false);
+    expect(bottom.ceil("week").format("YYYY-MM-DD")).toBe("-271821-04-25");
+    expect(bottom.round("year").isValid()).toBe(false);
+  });
+
+  it("should ceil a repeated hour after the next day's start to the start after it", () => {
+    // NOTE: St. John's fell back from 00:01 to 23:01 (1987 to 2010): 23:30 at the second offset is
+    // after the start of the 25th. Temporal throws there.
+    const zone = "America/St_Johns";
+    const instance = yuga.tz(Date.parse("1987-10-24T23:30:00-03:30"), zone);
+
+    expect(() => instance.toTemporal().round("day")).toThrow(RangeError);
+    expect(instance.floor("day").format()).toBe("1987-10-24T00:00:00-02:30");
+    expect(instance.ceil("day").format()).toBe("1987-10-26T00:00:00-03:30");
+    expect(+instance.ceil("day")).toBeGreaterThan(+instance);
+    expect([+instance.floor("day"), +instance.ceil("day")]).toContain(+instance.round("day"));
+    expect(+instance.ceil("week")).toBeGreaterThanOrEqual(+instance);
   });
 
   describe("Days, weeks, months, quarters and years", () => {
@@ -224,6 +284,17 @@ describe("round", () => {
       );
       expect(date.ceil("month").toISOString()).toBe("2024-06-01T00:00:00.000Z");
       expect(date.floor("year").toISOString()).toBe("2024-01-01T00:00:00.000Z");
+    });
+
+    it("should round ISO weeks from Monday", () => {
+      const date = yuga.utc("2024-05-15T10:00");
+
+      expect(date.floor("isoWeek").format("ddd D")).toBe("Mon 13");
+      expect(date.ceil("isoWeek").format("ddd D")).toBe("Mon 20");
+      expect(date.round("isoWeek").format("ddd D")).toBe("Mon 13");
+      expect(yuga.utc("2024-05-16T12:00").round(1, "isoWeek").format("ddd D")).toBe("Mon 20");
+      expect(+date.floor("isoWeek")).toBe(+date.startOf("isoWeek"));
+      expect(() => date.round(2, "isoWeek")).toThrow(RangeError);
     });
 
     it("should start weeks on the locale's first day", () => {
@@ -301,7 +372,6 @@ describe("round", () => {
     it("should throw a RangeError for unknown units and directions", () => {
       const date = yuga.utc("2024-05-15T10:07:30");
 
-      expect(() => date.round(<never>"isoWeek")).toThrow(RangeError);
       expect(() => date.round(<never>"fortnight")).toThrow(RangeError);
       expect(() => date.floor(<never>undefined)).toThrow(RangeError);
       expect(() => date.round(1, "hour", <never>"up")).toThrow(RangeError);
@@ -313,6 +383,57 @@ describe("round", () => {
   });
 
   describe("Properties", () => {
+    const anyUnit = arb.unit(["d", "D", "w", "isoWeek", "M", "q", "y"]);
+
+    it("should round shorter units the same as Temporal, even after the instance", () => {
+      const instance = yuga.tz(152632800000, "Pacific/Chatham");
+
+      expect(instance.format()).toBe("1974-11-03T03:45:00+13:45");
+      expect(instance.floor("hour").format()).toBe("1974-11-03T04:00:00+13:45");
+      expect(+instance.floor("hour")).toBe(
+        instance.toTemporal().round({ smallestUnit: "hour", roundingMode: "floor" })
+          .epochMilliseconds
+      );
+    });
+
+    test.prop([arb.epoch({ edges: false }), fc.option(arb.zone, { nil: undefined }), anyUnit], {
+      numRuns: 2000,
+    })("should floor before, ceil after and round to one of them", (epoch, zone, unit) => {
+      expectBetween(at(epoch, zone), unit);
+    });
+
+    // NOTE: St. John's repeated 23:01-00:01 every fall from 1987 to 2010, on the last Sunday of
+    // October until 2006 and the first Sunday of November after: two hours around each.
+    test.prop(
+      [fc.integer({ min: 1987, max: 2010 }), fc.integer({ min: -36e5, max: 36e5 }), anyUnit],
+      { numRuns: 2000 }
+    )(
+      "should floor before, ceil after and round to one of them in St. John's",
+      (year, shift, unit) => {
+        const zone = "America/St_Johns";
+        const transition = Temporal.Instant.fromEpochMilliseconds(Date.UTC(year, 9, 20))
+          .toZonedDateTimeISO(zone)
+          .getTimeZoneTransition("next")!.epochMilliseconds;
+
+        expectBetween(yuga.tz(transition + shift, zone), unit);
+      }
+    );
+
+    test.prop(
+      [
+        arb.zone
+          .filter((zone) => !/^(UTC|Etc\/|[+-])/.test(zone))
+          .chain((zone) => fc.tuple(fc.constant(zone), nearTransition(zone))),
+        anyUnit,
+      ],
+      { numRuns: 2000 }
+    )(
+      "should floor before, ceil after and round to one of them close to a transition",
+      ([zone, epoch], unit) => {
+        expectBetween(yuga.tz(epoch, zone), unit);
+      }
+    );
+
     test.prop(
       [
         arb.epoch({ edges: false }),
