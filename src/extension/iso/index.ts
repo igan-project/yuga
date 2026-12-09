@@ -82,7 +82,8 @@ export const iso: yugaType.Extension<undefined> = () => {
           return match[4]
             ? Temporal.ZonedDateTime.from(input).epochMilliseconds
             : match[3]
-              ? Temporal.Instant.from(input).epochMilliseconds
+              ? // NOTE: The offset as written, see `yuga.$.offset`.
+                ((this.offset = match[3]), Temporal.Instant.from(input).epochMilliseconds)
               : // NOTE: Normalized (basic format, a `,` fraction, annotations) for core's wall-clock
                 // regex, which reads it in the instance's time zone. 3 digits, it reads `.5` as 5 ms.
                 this.parse(
