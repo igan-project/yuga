@@ -1,3 +1,4 @@
+import { isDST } from "@/extension/is-dst/index.js";
 import { yuga } from "@/index.js";
 import { parseZone } from "@/plugin/parse-zone/index.js";
 import moment from "moment";
@@ -85,5 +86,19 @@ describe("System time zone", () => {
         "2024-05-15T10:00:00+05:30"
       );
     }
+  });
+
+  it("should follow runtime changes to TZ in isDST", () => {
+    yuga.extend(isDST);
+    env["TZ"] = "America/New_York";
+
+    expect(yuga("2024-07-01T12:00").isDST()).toBe(true);
+    expect(yuga("2024-01-15T12:00").isDST()).toBe(false);
+
+    // NOTE: The standard offsets are cached by the id of the system's time zone, not by `undefined`.
+    env["TZ"] = "Australia/Sydney";
+
+    expect(yuga("2024-07-01T12:00").isDST()).toBe(false);
+    expect(yuga("2024-01-15T12:00").isDST()).toBe(true);
   });
 });

@@ -1,6 +1,7 @@
 import { yuga } from "yugajs";
 import { relativeTime } from "yugajs/extension/relative-time";
 import { isToday } from "yugajs/extension/is-today";
+import { isDST } from "yugajs/extension/is-dst";
 
 // NOTE: Node.js 26 has `Temporal` built in (see `.nvmrc`). Elsewhere, such as StackBlitz's in-browser
 // Node.js, load the polyfill before creating any date.
@@ -9,6 +10,7 @@ if (!native) await import("temporal-polyfill/global");
 
 yuga.extend(relativeTime);
 yuga.extend(isToday);
+yuga.extend(isDST);
 
 const show = (label: string, value: unknown) => console.log(label.padEnd(48), value);
 
@@ -62,3 +64,7 @@ show(
   yuga().subtract(2, "day").locale("de").fromNow()
 );
 show("yuga().isToday()", yuga().isToday());
+show(
+  'yuga.tz("2024-07-01", "Europe/Paris").isDST()',
+  yuga.tz("2024-07-01", "Europe/Paris").isDST()
+);

@@ -279,6 +279,8 @@ day.fromNow();
 day.isoWeekday();
 // @ts-expect-error -- yugajs/extension/is-today.
 day.isToday();
+// @ts-expect-error -- yugajs/extension/is-dst.
+day.isDST();
 // @ts-expect-error -- yugajs/plugin/duration.
 yuga.duration(1);
 // @ts-expect-error -- yugajs/plugin/min-max.
