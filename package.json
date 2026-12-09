@@ -69,7 +69,7 @@
     "test:browser": "vitest run --project=browser",
     "test:watch": "vitest watch --project=unit --project=bundle",
     "test:ui": "vitest --ui --project=unit --project=bundle",
-    "spell": "cspell .",
+    "spell": "cspell . \".changeset/**\"",
     "lint": "oxlint",
     "lint:fix": "oxlint --fix",
     "knip": "knip",
