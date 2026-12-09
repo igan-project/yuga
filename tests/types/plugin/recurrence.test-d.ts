@@ -40,7 +40,8 @@ export const many: yuga.Yuga[][] = [
   [...rule],
   [...rule.occurrences(start)],
 ];
-export const facts: (boolean | number | string)[] = [
+export const facts: (boolean | number | string | null)[] = [
+  rule.isValid(),
   rule.includes(start),
   rule.count(),
   rule.toString(),
@@ -64,6 +65,8 @@ export const weekStart: yuga.RecurrenceWeekday = rule.options.weekStart;
 yuga.recurrence({ count: 1 });
 // @ts-expect-error not a weekday
 yuga.recurrence({ freq: "weekly", weekStart: "XX" });
+// @ts-expect-error `toJSON` is `null` for an invalid rule
+export const json: string = rule.toJSON();
 // @ts-expect-error the options are read-only
 rule.options.count = 1;
 

@@ -36,6 +36,30 @@ const nth = (options: Partial<yuga.RecurrenceOptions>) =>
     .all()
     .map((date) => date.format("YYYY-MM-DD"));
 
+/**
+ * An invalid rule, the same as an invalid date: no occurrences, and the rules from it invalid too.
+ */
+const expectInvalid = (rule: yuga.Recurrence) => {
+  expect(rule.isValid()).toBe(false);
+  expect(yuga.isRecurrence(rule)).toBe(true);
+  expect(rule.toString()).toBe("Invalid Recurrence");
+  expect(rule.toJSON()).toBeNull();
+  expect(JSON.stringify({ rule })).toBe('{"rule":null}');
+  expect([...rule]).toEqual([]);
+  expect(rule.all()).toEqual([]);
+  expect(rule.all(5)).toEqual([]);
+  expect(rule.between("2000-01-01", "2100-01-01", true)).toEqual([]);
+  expect(rule.occurrences("2024-01-01").toArray()).toEqual([]);
+  expect(rule.next("2000-01-01")).toBeNull();
+  expect(rule.previous("2100-01-01")).toBeNull();
+  expect(rule.includes("2024-01-01")).toBe(false);
+  expect(rule.count()).toBe(0);
+  expect(rule.locale()).toBe(yuga.locale());
+  expect(rule.locale("fr")).toBe(rule);
+  expect(rule.tz("Europe/Paris")).toBe(rule);
+  expect(rule.with({ freq: "daily", start: "2024-01-01" }).isValid()).toBe(false);
+};
+
 describe("Creating", () => {
   it("should read options with a start", () => {
     const rule = yuga.recurrence(
@@ -80,11 +104,10 @@ describe("Creating", () => {
     expect(second("hour")).toBe("2024-01-31T11:20:30.000Z");
     expect(second("m")).toBe("2024-01-31T10:21:30.000Z");
     expect(second("secondly")).toBe("2024-01-31T10:20:31.000Z");
-    expect(() => second("quarter")).toThrow(RangeError);
-    expect(() => second("date")).toThrow(RangeError);
-    expect(() => second("ms")).toThrow(RangeError);
-    expect(() => second("nope")).toThrow(RangeError);
-    expect(() => yuga.recurrence(<never>{ freq: 1 })).toThrow(RangeError);
+
+    for (const freq of ["quarter", "date", "ms", "nope", 1]) {
+      expectInvalid(yuga.recurrence(<never>{ freq, count: 2 }, start));
+    }
   });
 
   it("should start now by default, to the second", () => {
@@ -137,9 +160,9 @@ describe("Creating", () => {
     expect(options.maxCandidates).toBe(1e6);
   });
 
-  it("should throw for invalid options", () => {
+  it("should be invalid for invalid options", () => {
     const start = yuga.utc("2024-01-01");
-    const make = (options: object) => () =>
+    const make = (options: object) =>
       yuga.recurrence(<yuga.RecurrenceOptions>{ freq: "daily", ...options }, start);
 
     for (const options of [
@@ -169,10 +192,11 @@ describe("Creating", () => {
       { dates: [null] },
       { maxIterations: 0 },
     ]) {
-      expect(make(options)).toThrow(RangeError);
+      expectInvalid(make(options));
     }
 
-    expect(() => yuga.recurrence({ freq: "daily" }, "garbage")).toThrow(RangeError);
+    expectInvalid(yuga.recurrence({ freq: "daily" }, "garbage"));
+    expect(make({ interval: 0 }).options).toEqual({ freq: "daily", interval: 0, start });
   });
 });
 
@@ -260,7 +284,7 @@ describe("Parsing", () => {
     ]);
   });
 
-  it("should throw for text it can't read", () => {
+  it("should be invalid for text it can't read", () => {
     for (const text of [
       "",
       "DTSTART:20240101T090000Z",
@@ -274,10 +298,12 @@ describe("Parsing", () => {
       "RDATE;VALUE=PERIOD:20240101T090000Z/PT1H\nRRULE:FREQ=DAILY",
       "BEGIN:VEVENT\nRRULE:FREQ=DAILY",
     ]) {
-      expect(() => yuga.recurrence(text, yuga.utc("2024-01-01"))).toThrow(RangeError);
+      expectInvalid(yuga.recurrence(text, yuga.utc("2024-01-01")));
     }
 
-    expect(() => yuga.recurrence("DTSTART:2024-01-01\nRRULE:FREQ=DAILY")).toThrow(RangeError);
+    expectInvalid(yuga.recurrence("DTSTART:2024-01-01\nRRULE:FREQ=DAILY"));
+    expect(yuga.recurrence("FREQ=NEVER").options).toMatchObject({ freq: "NEVER" });
+    expect(yuga.recurrence("BEGIN:VEVENT").options).toEqual({});
   });
 });
 
@@ -346,7 +372,12 @@ describe("Querying", () => {
     expect(local([rule.previous("2030-06-01")!])).toEqual(["2030-05-31 09:00"]);
     expect(rule.previous("2024-01-01 09:00")).toBeNull();
     expect(rule.previous("2023-01-01")).toBeNull();
-    expect(() => rule.next("garbage")).toThrow(RangeError);
+    expect(rule.next("garbage")).toBeNull();
+    expect(rule.previous("garbage")).toBeNull();
+    expect(rule.between("garbage", "2024-02-01")).toEqual([]);
+    expect(rule.between("2024-01-01", "garbage")).toEqual([]);
+    expect(rule.occurrences("garbage").toArray()).toEqual([]);
+    expect(rule.includes("garbage")).toBe(false);
   });
 
   it("should list the occurrences between two dates", () => {
@@ -392,8 +423,8 @@ describe("Querying", () => {
   });
 
   it("should need an end or a limit for all and count", () => {
-    expect(() => rule.all()).toThrow(RangeError);
-    expect(() => rule.count()).toThrow(RangeError);
+    expect(rule.all()).toEqual([]);
+    expect(rule.count()).toBe(Infinity);
     expect(rule.all(0)).toEqual([]);
     expect(local(rule.all(3))).toEqual([
       "2024-01-01 09:00",
@@ -595,27 +626,29 @@ describe("Semantics", () => {
     ).toEqual(["09:30", "10:30"]);
   });
 
-  it("should throw for a rule that never matches", () => {
+  it("should stop for a rule that never matches", () => {
     const start = yuga.utc("2024-01-01");
+    const never = yuga.recurrence({ freq: "yearly", byMonth: 2, byMonthDay: 31 }, start);
 
-    expect(() =>
-      yuga.recurrence({ freq: "yearly", byMonth: 2, byMonthDay: 31 }, start).next()
-    ).toThrow(RangeError);
-    expect(() =>
+    expect(never.isValid()).toBe(true);
+    expect(never.next()).toBeNull();
+    expect(never.previous("+200000-01-01")).toBeNull();
+    expect(never.with({ count: 3 }).all()).toEqual([]);
+    expect(
       yuga
         .recurrence({ freq: "hourly", byMonth: 2, byMonthDay: 31, maxCandidates: 1e4 }, start)
         .next()
-    ).toThrow(RangeError);
-    expect(() =>
+    ).toBeNull();
+    expect(
       yuga
         .recurrence({ freq: "minutely", interval: 120, byHour: 1, maxIterations: 100 }, start)
         .next()
-    ).toThrow(RangeError);
-    expect(() =>
+    ).toBeNull();
+    expect(
       yuga
         .recurrence({ freq: "yearly", byMonth: 2, byMonthDay: 31, maxIterations: 500 }, start)
         .previous("+200000-01-01")
-    ).toThrow(RangeError);
+    ).toBeNull();
   });
 
   it("should stop past the range of dates", () => {

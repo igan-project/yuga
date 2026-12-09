@@ -120,12 +120,12 @@ declare module "yugajs" {
        */
       allDay?: boolean;
       /**
-       * How many periods in a row a query scans without an occurrence before it throws, 10,000 by
+       * How many periods in a row a query scans without an occurrence before it stops, 10,000 by
        * default (rrule-temporal's `maxIterations`).
        */
       maxIterations?: number;
       /**
-       * How many days and times in a row a query evaluates without an occurrence before it throws,
+       * How many days and times in a row a query evaluates without an occurrence before it stops,
        * 1,000,000 by default (rrule-temporal's `maxCandidateEvaluations`).
        */
       maxCandidates?: number;
@@ -167,23 +167,35 @@ declare module "yugajs" {
      * - Dates that don't exist are left out and don't count toward `count`: the 31st of a shorter
      *   month, February 29 in other years, a time the time zone skips. A time it repeats is the
      *   earlier one.
-     * - The safety caps (`maxIterations`, `maxCandidates`) throw a `RangeError` for a rule that never
-     *   matches (`BYMONTHDAY=31;BYMONTH=2`), rather than hanging.
+     * - The safety caps (`maxIterations`, `maxCandidates`) stop a query that finds nothing for that
+     *   long, rather than hanging on a rule that never matches (`BYMONTHDAY=31;BYMONTH=2`): it
+     *   ends, as if the rule had no more occurrences.
+     * - Text or options it can't read make an invalid rule (`isValid()` is `false`, `toString()` is
+     *   `"Invalid Recurrence"`), the same as an invalid date: it has no occurrences, and a rule
+     *   from it (`with`, `tz`, `locale`) is invalid too. Nothing throws.
      */
     export interface Recurrence extends Iterable<yugaType.Yuga> {
       /**
-       * The normalized options, `with` takes them.
+       * The normalized options, `with` takes them. An invalid rule's are the options as given (as
+       * read from text, none when it can't be read).
        */
       readonly options: RecurrenceRule;
 
       /**
-       * The first occurrence after a date (now by default), `null` when there is none.
+       * Whether the text or the options are valid, opposite of "Invalid Recurrence".
+       */
+      isValid(): boolean;
+
+      /**
+       * The first occurrence after a date (now by default), `null` when there is none (or the date
+       * is invalid).
        *
        * @param inclusive - An occurrence at the date itself counts.
        */
       next(after?: yugaType.Parsable, inclusive?: boolean): yugaType.Yuga | null;
       /**
-       * The last occurrence before a date (now by default), `null` when there is none.
+       * The last occurrence before a date (now by default), `null` when there is none (or the date
+       * is invalid).
        *
        * @param inclusive - An occurrence at the date itself counts.
        */
@@ -195,9 +207,8 @@ declare module "yugajs" {
        */
       between(from: yugaType.Parsable, to: yugaType.Parsable, inclusive?: boolean): yugaType.Yuga[];
       /**
-       * Every occurrence, or the first `limit` ones.
-       *
-       * @throws { RangeError } For a rule without `count` or `until` and no limit.
+       * Every occurrence, or the first `limit` ones. None for a rule without `count` or `until` and
+       * no limit (it has no end).
        */
       all(limit?: number): yugaType.Yuga[];
       /**
@@ -214,9 +225,7 @@ declare module "yugajs" {
        */
       includes(date: yugaType.Parsable): boolean;
       /**
-       * The number of occurrences.
-       *
-       * @throws { RangeError } For a rule without `count` or `until`.
+       * The number of occurrences, `Infinity` for a rule without `count` or `until`.
        */
       count(): number;
 
@@ -242,13 +251,14 @@ declare module "yugajs" {
 
       /**
        * The iCalendar lines (`DTSTART`, `RRULE`, `RDATE`, `EXDATE`), which `yuga.recurrence` reads
-       * back. A time zone is a `TZID` (none for the system's, `Z` for UTC).
+       * back. A time zone is a `TZID` (none for the system's, `Z` for UTC). `"Invalid Recurrence"`
+       * for an invalid rule.
        */
       toString(): string;
       /**
-       * The same as `toString`.
+       * The same as `toString`, `null` for an invalid rule (the same as an invalid date).
        */
-      toJSON(): string;
+      toJSON(): string | null;
     }
 
     export interface Factory {
@@ -261,8 +271,10 @@ declare module "yugajs" {
        * @example
        *   yuga.recurrence("FREQ=MONTHLY;BYDAY=-1FR;COUNT=3", "2024-01-01 09:00").all();
        *
+       *   An invalid rule (`isValid()` is `false`) when the text or an option isn't valid: an
+       *   unknown line or part, `RSCALE` and `SKIP` (RFC 7529), a `PERIOD`, a second `RRULE`…
+       *
        * @param start - The start, in place of the text's `DTSTART`.
-       * @throws { RangeError } When the text or an option isn't valid.
        */
       recurrence(text: string, start?: yugaType.Parsable): Recurrence;
       /**
@@ -271,8 +283,9 @@ declare module "yugajs" {
        * @example
        *   yuga.recurrence({ freq: "weekly", byDay: ["MO", "WE"] }, "2024-01-01 09:00").next();
        *
+       *   An invalid rule (`isValid()` is `false`) when an option isn't valid.
+       *
        * @param start - The start, in place of `options.start`.
-       * @throws { RangeError } When an option isn't valid.
        */
       recurrence(options: RecurrenceOptions, start?: yugaType.Parsable): Recurrence;
       /**
@@ -557,26 +570,24 @@ const sameWall = ({ y, M, D, h, m, s }: yugaType.Yuga, wall: Wall): boolean =>
  * NOTE: perf, a period faster than daily that a date or time part rules out jumps to the first
  * period of the next day (or hour, or minute) that can match.
  *
+ * @param scanned - The periods and the candidates (days and times) scanned since the last
+ *   occurrence. Past `maxIterations` or `maxCandidates` the expansion ends.
  * @yields The occurrences, in order.
  */
 function* expand(
   rule: Compiled,
   index: number,
-  end = Infinity
+  end = Infinity,
+  scanned: [periods: number, candidates: number] = [0, 0]
 ): Generator<yugaType.Yuga, void, undefined> {
   const { f, interval, zone, times, bySetPos } = rule;
-  let periods = 0;
-  let candidates = 0;
   // NOTE: Faster than daily, the last day checked (a day has many periods).
   let checked = NaN;
   let matched = false;
 
   while (index < end) {
-    if (periods > rule.maxIterations || candidates > rule.maxCandidates) {
-      throw new RangeError(
-        `No occurrence within ${rule.maxIterations} periods or ${rule.maxCandidates} candidates`
-      );
-    }
+    // NOTE: The safety caps end a search that finds nothing (a rule that never matches).
+    if (scanned[0] > rule.maxIterations || scanned[1] > rule.maxCandidates) return;
 
     let first: number;
     let last: number;
@@ -607,7 +618,7 @@ function* expand(
             : rule.byWeekNo
               ? weekOf(dayNumber(year + 1, 0, 4), rule.weekStart) - 1
               : dayNumber(year + 1, 0, 0);
-      periods++;
+      scanned[0]++;
     } else {
       const perPeriod = 86400 / perDay[f]!;
       const period = rule.period + index * interval;
@@ -624,7 +635,7 @@ function* expand(
       if (day !== checked) {
         checked = day;
         matched = matches(rule, day);
-        candidates++;
+        scanned[1]++;
       }
 
       // NOTE: The first period of the next day, hour or minute where a part doesn't match. A day
@@ -640,7 +651,7 @@ function* expand(
               ? time + 1
               : -1;
 
-      periods += +matched;
+      scanned[0] += +matched;
 
       if (skip >= 0) {
         index = Math.max(
@@ -657,7 +668,7 @@ function* expand(
     const walls: Wall[] = [];
 
     for (let day = first; day <= last; day++) {
-      candidates += +(f < 3);
+      scanned[1] += +(f < 3);
 
       if (f > 2 || matches(rule, day)) {
         const [y, M, D] = dateOf(day);
@@ -668,7 +679,7 @@ function* expand(
       }
     }
 
-    candidates += walls.length;
+    scanned[1] += walls.length;
 
     let selected = walls;
 
@@ -702,7 +713,7 @@ function* expand(
       if (epoch < rule.start) continue;
       if (epoch > rule.until) return;
 
-      periods = candidates = 0;
+      scanned[0] = scanned[1] = 0;
 
       yield instance;
     }
@@ -717,6 +728,15 @@ function* expand(
 const toSecond = (epoch: number): number => epoch - mod(epoch, 1e3);
 
 /**
+ * Ends the reading of a rule: it is invalid (an "Invalid Recurrence").
+ *
+ * @throws { RangeError } Always, the constructor catches it.
+ */
+const fail = (): never => {
+  throw new RangeError("Invalid Recurrence");
+};
+
+/**
  * The epoch milliseconds of a parsable, read the same as `isBefore` reads its argument.
  *
  * @throws { RangeError } When it is invalid.
@@ -724,9 +744,7 @@ const toSecond = (epoch: number): number => epoch - mod(epoch, 1e3);
 const epochOf = (parsable: yugaType.Parsable): number => {
   const epoch = factory.$.epoch(parsable);
 
-  if (epoch !== epoch) throw new RangeError("Invalid date");
-
-  return epoch;
+  return epoch === epoch ? epoch : fail();
 };
 
 /**
@@ -736,7 +754,6 @@ const epochOf = (parsable: yugaType.Parsable): number => {
  *   negative, when `signed`).
  */
 const numbers = (
-  name: string,
   value: number | readonly number[] | undefined,
   min: number,
   max: number,
@@ -748,7 +765,7 @@ const numbers = (
     const size = signed ? Math.abs(item) : item;
 
     if (!Number.isInteger(item) || size < min || size > max) {
-      throw new RangeError(`Invalid ${name}: ${item}`);
+      fail();
     }
   }
 
@@ -774,7 +791,7 @@ const dayCode = (item: yugaType.RecurrenceDay): string => {
     Math.abs(n) > 53 ||
     (match![1] && !n)
   ) {
-    throw new RangeError(`Invalid byDay: ${JSON.stringify(item)}`);
+    fail();
   }
 
   return n ? `${n}${code}` : code!;
@@ -783,11 +800,9 @@ const dayCode = (item: yugaType.RecurrenceDay): string => {
 /**
  * A positive integer option, `fallback` when unset.
  */
-const positive = (name: string, value: number | undefined, fallback?: number) => {
+const positive = (value: number | undefined, fallback?: number) => {
   if (value === undefined) return fallback;
-  if (!Number.isInteger(value) || value < 1) throw new RangeError(`Invalid ${name}: ${value}`);
-
-  return value;
+  return Number.isInteger(value) && value > 0 ? value : fail();
 };
 
 const pad = (value: number, length = 2) => String(value).padStart(length, "0");
@@ -811,9 +826,7 @@ const icsDate = (instance: yugaType.Yuga, date?: boolean): string =>
  * @throws { RangeError } When it isn't one.
  */
 const readDate = (text: string, zone: string | undefined, end?: boolean): number => {
-  const match = /^(\d{4})(\d\d)(\d\d)(?:T(\d\d)(\d\d)(\d\d)(Z)?)?$/i.exec(text.trim());
-
-  if (!match) throw new RangeError(`Invalid date: ${text}`);
+  const match = /^(\d{4})(\d\d)(\d\d)(?:T(\d\d)(\d\d)(\d\d)(Z)?)?$/i.exec(text.trim()) ?? fail();
 
   const [, y, M, D, h, m, s, utc] = match;
   const wall: Wall = [+y!, +M! - 1, +D! + +(!h && !!end), ~~h!, ~~m!, ~~s!, 0];
@@ -822,70 +835,106 @@ const readDate = (text: string, zone: string | undefined, end?: boolean): number
   return h ? epoch : epoch - +!!end * 1e3;
 };
 
+/**
+ * The normalized options of a rule, and the index of its frequency.
+ *
+ * @throws { RangeError } When they aren't valid.
+ */
+const normalize = (
+  input: yugaType.RecurrenceOptions
+): [options: yugaType.RecurrenceRule, f: number] => {
+  const { freq } = input;
+  const name = typeof freq === "string" ? freq.toLowerCase() : "";
+  let f = frequencies.indexOf(<never>name);
+
+  if (f < 0) f = frequencyUnits.indexOf(<string>factory.$.unit(<string>freq));
+  if (f < 0) fail();
+
+  const base = factory.isYuga(input.start) ? input.start : factory(input.start);
+
+  if (!base.isValid()) fail();
+
+  const { $z: zone, $l: locale } = base;
+  // NOTE: Every date is in the rule's time zone and locale, to the second.
+  const instance = (parsable: yugaType.Parsable) =>
+    Yuga.create(toSecond(epochOf(parsable)), zone, locale);
+  const start = instance(base);
+  const options = <Mutable<yugaType.RecurrenceRule>>{
+    freq: frequencies[f],
+    start,
+    interval: positive(input.interval, 1),
+    count: positive(input.count),
+    until: input.until === undefined ? undefined : instance(input.until),
+  };
+
+  for (const [key, , min, max, signed] of lists) {
+    options[key] = <never>(
+      (key === "byDay"
+        ? input.byDay === undefined
+          ? undefined
+          : [...new Set([input.byDay].flat().map(dayCode))]
+        : numbers(<number[]>input[key], min, max, signed))
+    );
+  }
+
+  const weekStart = (options.weekStart = <yugaType.RecurrenceWeekday>(
+    dayCode(input.weekStart ?? "MO")
+  ));
+
+  if (weekStart.length > 2) fail();
+
+  options.dates = sortDates((input.dates ?? []).map(instance));
+  options.except = sortDates((input.except ?? []).map(instance));
+  options.includeStart = !!input.includeStart;
+  options.allDay = !!input.allDay;
+  options.maxIterations = positive(input.maxIterations, 1e4)!;
+  options.maxCandidates = positive(input.maxCandidates, 1e6)!;
+
+  return [options, f];
+};
+
+/**
+ * Whether a valid rule has no end: no `count` and no `until`.
+ */
+const endless = ({ $r }: Recurrence): boolean =>
+  !!$r && $r.count === undefined && $r.until === Infinity;
+
 // oxlint-disable-next-line typescript/no-unsafe-declaration-merging
 interface Recurrence extends yugaType.Recurrence {}
 // oxlint-disable-next-line typescript/no-unsafe-declaration-merging
 class Recurrence {
   declare readonly options: yugaType.RecurrenceRule;
-  // NOTE: The compiled rule, and the occurrences of a rule with a `count` (from its start, expanded
-  // as far as a query needs them, `$g` is what's left to expand).
+  // NOTE: The compiled rule (`undefined` when invalid), and the occurrences of a rule with a `count`
+  // (from its start, expanded as far as a query needs them, `$g` is what's left to expand).
   declare $r: Compiled;
   declare $c: yugaType.Yuga[] | undefined;
   declare $g: Iterator<yugaType.Yuga, void> | undefined;
 
-  constructor(input: yugaType.RecurrenceOptions) {
-    const { freq } = input;
-    const name = typeof freq === "string" ? freq.toLowerCase() : "";
-    let f = frequencies.indexOf(<never>name);
+  constructor(text: string | yugaType.RecurrenceOptions, at?: yugaType.Parsable) {
+    // NOTE: An invalid rule (RFC 5545 text or options it can't read) has the options as given and
+    // no compiled rule, the same as an invalid date: every query finds nothing.
+    let input = <yugaType.RecurrenceOptions>(
+      (typeof text === "string" ? {} : at === undefined ? text : { ...text, start: at })
+    );
 
-    if (f < 0) f = frequencyUnits.indexOf(<string>factory.$.unit(<string>freq));
-    if (f < 0) throw new RangeError(`Invalid freq: ${freq}`);
+    try {
+      if (typeof text === "string") input = parse(text, at);
 
-    const base = factory.isYuga(input.start) ? input.start : factory(input.start);
+      const [options, f] = normalize(input);
 
-    if (!base.isValid()) throw new RangeError("Invalid start");
-
-    const { $z: zone, $l: locale } = base;
-    // NOTE: Every date is in the rule's time zone and locale, to the second.
-    const instance = (parsable: yugaType.Parsable) =>
-      Yuga.create(toSecond(epochOf(parsable)), zone, locale);
-    const start = instance(base);
-    const options = <Mutable<yugaType.RecurrenceRule>>{
-      freq: frequencies[f],
-      start,
-      interval: positive("interval", input.interval, 1),
-      count: positive("count", input.count),
-      until: input.until === undefined ? undefined : instance(input.until),
-    };
-
-    for (const [key, , min, max, signed] of lists) {
-      options[key] = <never>(
-        (key === "byDay"
-          ? input.byDay === undefined
-            ? undefined
-            : [...new Set([input.byDay].flat().map(dayCode))]
-          : numbers(key, <number[]>input[key], min, max, signed))
-      );
+      this.options = options;
+      this.$r = compile(options, f);
+    } catch {
+      this.options = <never>input;
     }
+  }
 
-    const weekStart = (options.weekStart = <yugaType.RecurrenceWeekday>(
-      dayCode(input.weekStart ?? "MO")
-    ));
-
-    if (weekStart.length > 2) throw new RangeError(`Invalid weekStart: ${weekStart}`);
-
-    options.dates = sortDates((input.dates ?? []).map(instance));
-    options.except = sortDates((input.except ?? []).map(instance));
-    options.includeStart = !!input.includeStart;
-    options.allDay = !!input.allDay;
-    options.maxIterations = positive("maxIterations", input.maxIterations, 1e4)!;
-    options.maxCandidates = positive("maxCandidates", input.maxCandidates, 1e6)!;
-    this.options = options;
-    this.$r = compile(options, f);
+  isValid(): boolean {
+    return !!this.$r;
   }
 
   next(after?: yugaType.Parsable, inclusive?: boolean): yugaType.Yuga | null {
-    const from = epochOf(after);
+    const from = factory.$.epoch(after);
 
     for (const instance of stream(this, inclusive ? from : from + 1)) return instance;
 
@@ -894,7 +943,10 @@ class Recurrence {
 
   previous(before?: yugaType.Parsable, inclusive?: boolean): yugaType.Yuga | null {
     // NOTE: The last occurrence before `to` (excluded).
-    const to = epochOf(before) + +!!inclusive;
+    const to = factory.$.epoch(before) + +!!inclusive;
+
+    if (!this.$r || to !== to) return null;
+
     const { dates, except } = this.$r;
     let result = rulePrevious(this, to);
 
@@ -914,12 +966,13 @@ class Recurrence {
   }
 
   between(from: yugaType.Parsable, to: yugaType.Parsable, inclusive?: boolean): yugaType.Yuga[] {
-    const start = epochOf(from);
-    const end = epochOf(to);
+    const start = factory.$.epoch(from);
+    const end = factory.$.epoch(to);
     const result: yugaType.Yuga[] = [];
 
     for (const instance of stream(this, inclusive ? start : start + 1)) {
-      if (instance.$e > end || (instance.$e === end && !inclusive)) break;
+      // NOTE: An invalid `to` (`NaN`) ends it too.
+      if (!(instance.$e < end || (inclusive && instance.$e === end))) break;
       result.push(instance);
     }
 
@@ -927,15 +980,10 @@ class Recurrence {
   }
 
   all(limit?: number): yugaType.Yuga[] {
-    const { count, until } = this.$r;
-
-    if (limit === undefined && count === undefined && until === Infinity) {
-      throw new RangeError("The rule has no end, all() needs a limit");
-    }
-
     const result: yugaType.Yuga[] = [];
 
-    if (limit === 0) return result;
+    // NOTE: A rule without an end has no list of all its occurrences.
+    if (limit === 0 || (limit === undefined && endless(this))) return result;
 
     for (const instance of stream(this, -Infinity)) {
       if (result.push(instance) === limit) break;
@@ -945,7 +993,7 @@ class Recurrence {
   }
 
   occurrences(from?: yugaType.Parsable): Generator<yugaType.Yuga, void, undefined> {
-    return stream(this, from === undefined ? -Infinity : epochOf(from));
+    return stream(this, from === undefined ? -Infinity : factory.$.epoch(from));
   }
 
   [Symbol.iterator](): Generator<yugaType.Yuga, void, undefined> {
@@ -953,7 +1001,7 @@ class Recurrence {
   }
 
   includes(date: yugaType.Parsable): boolean {
-    const epoch = epochOf(date);
+    const epoch = factory.$.epoch(date);
 
     for (const instance of stream(this, epoch)) return instance.$e === epoch;
 
@@ -961,20 +1009,19 @@ class Recurrence {
   }
 
   count(): number {
-    const { count, until } = this.$r;
-
-    if (count === undefined && until === Infinity) {
-      throw new RangeError("The rule has no end, it has no count");
-    }
-
-    return this.all().length;
+    return endless(this) ? Infinity : this.all().length;
   }
 
   with(options: Partial<yugaType.RecurrenceOptions>): Recurrence {
-    return new Recurrence(<yugaType.RecurrenceOptions>{ ...this.options, ...options });
+    // NOTE: An invalid rule stays invalid, the same as an invalid date.
+    return this.$r
+      ? new Recurrence(<yugaType.RecurrenceOptions>{ ...this.options, ...options })
+      : this;
   }
 
   tz(zone: string, keepLocalTime?: boolean): Recurrence {
+    if (!this.$r) return this;
+
     const { start, until, dates, except } = this.options;
     const move = (date: yugaType.Yuga) => date.tz(zone, keepLocalTime);
 
@@ -991,10 +1038,14 @@ class Recurrence {
   locale(preset?: string | yugaType.Locale): string | Recurrence {
     const { start } = this.options;
 
+    if (!this.$r) return preset ? this : factory.locale();
+
     return preset ? this.with({ start: start.locale(preset) }) : start.$l;
   }
 
   toString(): string {
+    if (!this.$r) return "Invalid Recurrence";
+
     const { options } = this;
     const { start, until, allDay, freq, interval, count, weekStart, dates, except } = options;
     const zone = start.$z;
@@ -1020,8 +1071,8 @@ class Recurrence {
     return `${line("DTSTART", [start]).slice(1)}\nRRULE:${rule}${line("RDATE", dates)}${line("EXDATE", except)}`;
   }
 
-  toJSON(): string {
-    return this.toString();
+  toJSON(): string | null {
+    return this.$r ? this.toString() : null;
   }
 }
 
@@ -1191,6 +1242,9 @@ function* ruleFrom(
  * @yields The occurrences, in order.
  */
 function* stream(recurrence: Recurrence, from: number): Generator<yugaType.Yuga, void, undefined> {
+  // NOTE: An invalid rule or date (`NaN`) has none.
+  if (!recurrence.$r || from !== from) return;
+
   const { dates, except } = recurrence.$r;
   let at = 0;
   let last = -Infinity;
@@ -1237,15 +1291,25 @@ const rulePrevious = (recurrence: Recurrence, to: number): yugaType.Yuga | undef
 
   if (to > rule.start) {
     let end = indexAt(rule, Math.min(to, rule.until + 1)) + 1;
+    // NOTE: The periods and candidates scanned back, the safety caps end the search. A window is at
+    // most `maxIterations` periods, so its own scan doesn't stop before its last occurrence.
+    const scanned: [number, number] = [0, 0];
 
-    for (let size = 1; !result && end > 0; size *= 4) {
+    for (
+      let size = 1;
+      !result && end > 0 && scanned[0] <= rule.maxIterations && scanned[1] <= rule.maxCandidates;
+      size = Math.min(size * 4, rule.maxIterations)
+    ) {
       const index = Math.max(0, end - size);
+      const window: [number, number] = [0, 0];
 
-      for (const instance of expand(rule, index, end)) {
+      for (const instance of expand(rule, index, end, window)) {
         if (instance.$e >= to) break;
         result = instance;
       }
 
+      scanned[0] += window[0];
+      scanned[1] += window[1];
       end = index;
     }
 
@@ -1298,7 +1362,7 @@ const parse = (text: string, start?: yugaType.Parsable): yugaType.RecurrenceOpti
     }
 
     if (name === "RRULE") {
-      if ("freq" in options) throw new RangeError("Only one RRULE is supported");
+      if ("freq" in options) fail();
 
       for (const part of match[3]!.split(";")) {
         const [key = "", value = ""] = part.split("=");
@@ -1314,7 +1378,7 @@ const parse = (text: string, start?: yugaType.Parsable): yugaType.RecurrenceOpti
               : value.split(",").map((item) => (/^[+-]?\d+$/.test(item) ? +item : NaN));
         } else if (parts[upper]) {
           options[parts[upper]] = /^\d+$/.test(value) ? +value : value;
-        } else throw new RangeError(`Unsupported RRULE part: ${key}`);
+        } else fail();
       }
     } else if (
       /^(DTSTART|RDATE|EXDATE)$/.test(name) &&
@@ -1327,10 +1391,10 @@ const parse = (text: string, start?: yugaType.Parsable): yugaType.RecurrenceOpti
         match[3]!,
         params["TZID"] === undefined ? undefined : factory.$.zone({ zone: params["TZID"] }),
       ]);
-    } else throw new RangeError(`Unsupported line: ${line}`);
+    } else fail();
   }
 
-  if (!("freq" in options)) throw new RangeError("No RRULE");
+  if (!("freq" in options)) fail();
 
   // NOTE: Floating times are in the default time zone, the same as strings without an offset.
   const floating = factory.$.zone({});
@@ -1376,12 +1440,6 @@ export const recurrence: yugaType.Plugin<undefined> = (_, yuga, yugaClass) => {
   factory = yuga;
   Yuga = yugaClass;
   yuga.recurrence = (input: string | yugaType.RecurrenceOptions, start?: yugaType.Parsable) =>
-    new Recurrence(
-      typeof input === "string"
-        ? parse(input, start)
-        : start === undefined
-          ? input
-          : { ...input, start }
-    );
+    new Recurrence(input, start);
   yuga.isRecurrence = (value): value is yugaType.Recurrence => value instanceof Recurrence;
 };

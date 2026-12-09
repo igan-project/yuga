@@ -102,15 +102,10 @@ const caps = { maxIterations: 2000 };
 const toTemporal = (date: yuga.Yuga) => date.toTemporal();
 
 /**
- * Our occurrences as ISO strings, `undefined` when the rule throws (a cap).
+ * Our occurrences as ISO strings. A safety cap ends them early, it doesn't throw.
  */
-const ours = (read: () => (yuga.Yuga | null)[]): string[] | undefined => {
-  try {
-    return read().map((date) => (date ? date.toISOString() : "null"));
-  } catch {
-    return undefined;
-  }
-};
+const ours = (read: () => (yuga.Yuga | null)[]): string[] =>
+  read().map((date) => (date ? date.toISOString() : "null"));
 
 /**
  * Rrule-temporal's occurrences as ISO strings, `undefined` when it throws (a cap).
@@ -131,9 +126,9 @@ describe("Against rrule-temporal", () => {
       const recurrenceRule = yuga.recurrence(text).with(caps);
       const actual = ours(() => recurrenceRule.all());
 
-      // NOTE: A rule that never matches throws here, where rrule-temporal can find it has nothing.
-      // Its scan of those can take minutes, it isn't asked.
-      if (!actual) return;
+      // NOTE: Fewer than `count` is a rule a cap stopped (one that never matches), where
+      // rrule-temporal can find it has nothing. Its scan of those can take minutes, it isn't asked.
+      if (actual.length < count) return;
 
       const expected = theirs(() => new RRuleTemporal({ rruleString: text, ...caps }).all());
 
@@ -149,7 +144,7 @@ describe("Against rrule-temporal", () => {
       const text = `${start}\nRRULE:${rule}`;
       const first = ours(() => yuga.recurrence(text).with(caps).all(3));
 
-      if (!first?.length) return;
+      if (first.length < 3) return;
 
       const span = (freq > 3 ? 3 : 900) * 864e5;
       const from = new Date(Date.parse(first.at(-1)!) + span / 3);
@@ -167,9 +162,7 @@ describe("Against rrule-temporal", () => {
         theirRule.previous(to),
       ]);
 
-      if (actual && expected) {
-        expect(actual).toEqual(expected);
-      }
+      if (expected) expect(actual).toEqual(expected);
     },
     60_000
   );
@@ -190,7 +183,7 @@ describe("Against rrule-temporal", () => {
       const base = yuga.recurrence(`${start}\nRRULE:${rule};COUNT=12`).with(caps);
       const occurrences = ours(() => base.all());
 
-      if (!occurrences?.length) return;
+      if (occurrences.length < 12) return;
 
       const origin = base.options.start;
       // NOTE: Added dates days after the start (at its time), excluded ones among the occurrences.
@@ -246,7 +239,8 @@ describe("Against rrule.js", () => {
 
       const actual = ours(() => yuga.recurrence(text).with(caps).all());
 
-      if (actual) {
+      // NOTE: Fewer than `count` is a rule a cap stopped, rrule.js can scan it for minutes.
+      if (actual.length === count) {
         expect(actual).toEqual(
           rrulestr(text)
             .all()
