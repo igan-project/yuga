@@ -46,10 +46,13 @@ const unitAndIncrement = fc
 /**
  * Temporal's `ZonedDateTime#round` of an instance (the system's time zone is New York in tests).
  *
- * NOTE: Temporal throws when the instant is outside of the day of its wall-clock date, after the
- * next day's start (St. John's fell back from 00:01 to 23:01 until 2010). yugajs floors to the
- * start of the day and ceils to the first start of a day at or after the instant (two days later),
- * found here with Temporal's `startOfDay`; rounding is one of them.
+ * NOTE: Rounding to the day an instant at or after the next day's start (St. John's fell back from
+ * 00:01 to 23:01 until 2010) isn't specified: the spec asserts it doesn't happen, so engines differ.
+ * Node.js 26.13's V8 throws "outside the expected day bounds", 26.14's rounds the time since the
+ * start by a 24-hour day past it, to the next day's start, before the instant. Such an instant isn't
+ * given to `round` here: yugajs floors to the start of the day and ceils to the first start of a
+ * day at or after the instant (found with Temporal's `startOfDay`, which is specified), and rounds
+ * to one of them.
  */
 const temporal = (
   instance: yuga.Yuga,
@@ -58,21 +61,20 @@ const temporal = (
   roundingMode: string
 ): number | [number, number] => {
   const dateTime = instance.toTemporal();
+  const date = dateTime.toPlainDate();
+  const starts = [1, 2, 3].map(
+    (days) => date.add({ days }).toZonedDateTime(dateTime.timeZoneId).epochMilliseconds
+  );
 
-  try {
+  if (smallestUnit !== "day" || starts[0]! > instance.valueOf()) {
     return dateTime.round(<never>{ smallestUnit, roundingIncrement, roundingMode })
       .epochMilliseconds;
-  } catch (error) {
-    expect(String(error)).toMatch(/day bounds/);
-
-    const date = dateTime.toPlainDate();
-    const floor = dateTime.startOfDay().epochMilliseconds;
-    const ceil = [1, 2, 3]
-      .map((days) => date.add({ days }).toZonedDateTime(dateTime.timeZoneId).epochMilliseconds)
-      .find((start) => start >= instance.valueOf())!;
-
-    return roundingMode === "floor" ? floor : roundingMode === "ceil" ? ceil : [floor, ceil];
   }
+
+  const floor = dateTime.startOfDay().epochMilliseconds;
+  const ceil = starts.find((start) => start >= instance.valueOf())!;
+
+  return roundingMode === "floor" ? floor : roundingMode === "ceil" ? ceil : [floor, ceil];
 };
 
 /**
@@ -252,11 +254,13 @@ describe("round", () => {
 
   it("should ceil a repeated hour after the next day's start to the start after it", () => {
     // NOTE: St. John's fell back from 00:01 to 23:01 (1987 to 2010): 23:30 at the second offset is
-    // after the start of the 25th. Temporal throws there.
+    // after the start of the 25th. Temporal's `round` isn't specified there (see `temporal`), its
+    // `startOfDay` is.
     const zone = "America/St_Johns";
     const instance = yuga.tz(Date.parse("1987-10-24T23:30:00-03:30"), zone);
+    const next = instance.toTemporal().toPlainDate().add({ days: 1 }).toZonedDateTime(zone);
 
-    expect(() => instance.toTemporal().round("day")).toThrow(RangeError);
+    expect(next.epochMilliseconds).toBeLessThan(+instance);
     expect(instance.floor("day").format()).toBe("1987-10-24T00:00:00-02:30");
     expect(instance.ceil("day").format()).toBe("1987-10-26T00:00:00-03:30");
     expect(+instance.ceil("day")).toBeGreaterThan(+instance);
