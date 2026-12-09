@@ -1,0 +1,74 @@
+import { test } from "vitest";
+import { yuga } from "yugajs";
+import { recurrence } from "yugajs/plugin/recurrence";
+
+yuga.plug(recurrence);
+
+const start = yuga.tz("2024-01-01 09:00", "Europe/Paris");
+const options: yuga.RecurrenceOptions = {
+  freq: "weekly",
+  interval: 2,
+  count: 10,
+  until: "2025-01-01",
+  byMonth: [1, 2],
+  byWeekNo: -1,
+  byYearDay: [1, -1],
+  byMonthDay: 15,
+  byDay: ["MO", "-1FR", { weekday: 5, n: -1 }],
+  byHour: 9,
+  byMinute: [0, 30],
+  bySecond: 0,
+  bySetPos: -1,
+  weekStart: "SU",
+  dates: ["2024-02-01", start],
+  except: [new Date()],
+  includeStart: true,
+  allDay: false,
+  maxIterations: 100,
+  maxCandidates: 1000,
+  maxOccurrences: 500,
+};
+const rule: yuga.Recurrence = yuga.recurrence(options, start);
+const fromText: yuga.Recurrence = yuga.recurrence(
+  "DTSTART;TZID=Europe/Paris:20240101T090000\nRRULE:FREQ=WEEKLY"
+);
+
+export const one: (yuga.Yuga | null)[] = [rule.next(), rule.previous(start, true), rule.next(0)];
+export const many: yuga.Yuga[][] = [
+  rule.all(),
+  rule.all(5),
+  rule.between(start, "2024-06-01", true),
+  [...rule],
+  [...rule.occurrences(start)],
+];
+export const facts: (boolean | number | string | null)[] = [
+  rule.isValid(),
+  rule.includes(start),
+  rule.count(),
+  rule.toString(),
+  rule.toJSON(),
+  rule.locale(),
+  yuga.isRecurrence(rule),
+];
+export const rules: yuga.Recurrence[] = [
+  fromText.with({ count: 3 }),
+  rule.tz("Asia/Tokyo"),
+  rule.tz("Asia/Tokyo", true),
+  rule.locale("fr"),
+  yuga.recurrence({ freq: "day" }),
+  yuga.recurrence("FREQ=DAILY", start),
+];
+export const normalized: yuga.RecurrenceRule = rule.options;
+export const frequency: yuga.RecurrenceFrequency = rule.options.freq;
+export const weekStart: yuga.RecurrenceWeekday = rule.options.weekStart;
+
+// @ts-expect-error a frequency is required
+yuga.recurrence({ count: 1 });
+// @ts-expect-error not a weekday
+yuga.recurrence({ freq: "weekly", weekStart: "XX" });
+// @ts-expect-error `toJSON` is `null` for an invalid rule
+export const json: string = rule.toJSON();
+// @ts-expect-error the options are read-only
+rule.options.count = 1;
+
+test("plugin/recurrence types", () => {});

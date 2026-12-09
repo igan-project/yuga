@@ -1,0 +1,264 @@
+// cspell:ignore rrulestr WEEKNO SETPOS
+import { yuga } from "@/index.js";
+import { recurrence } from "@/plugin/recurrence/index.js";
+import { fc, test } from "@fast-check/vitest";
+import { rrulestr } from "rrule";
+import { RRuleTemporal } from "rrule-temporal";
+import { describe, expect } from "vitest";
+
+yuga.plug(recurrence);
+
+// NOTE: Random rules against rrule-temporal (and rrule.js in UTC): every frequency and `BY*` part,
+// `COUNT`, time zones with DST, negative indices, `BYSETPOS` and leap years. Only the combinations
+// RFC 5545 allows (`BYWEEKNO` in yearly rules, `BYYEARDAY` neither in monthly, weekly nor daily ones,
+// `BYMONTHDAY` not in weekly ones, nth weekdays in monthly and yearly ones): rrule-temporal reads the
+// others its own way.
+//
+// NOTE: Rules faster than daily are in time zones without DST (UTC and Asia/Kolkata): yugajs counts
+// their hours, minutes and seconds in wall-clock time, rrule-temporal in exact time, so the two differ
+// on the days of a DST change (and all along in a time zone with a half-hour DST, Lord Howe).
+//
+// NOTE: `BYWEEKNO` is against rrule.js only: yugajs expands the days of the calendar year in those
+// weeks (rrule.js's reading), rrule-temporal the weeks of the week-numbering year.
+
+const weekdays = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"];
+const frequencies = ["YEARLY", "MONTHLY", "WEEKLY", "DAILY", "HOURLY", "MINUTELY", "SECONDLY"];
+const zones = ["UTC", "America/New_York", "Europe/Paris", "Australia/Lord_Howe", "Asia/Kolkata"];
+
+const list = <T>(item: fc.Arbitrary<T>, maxLength = 3) =>
+  fc.option(fc.uniqueArray(item, { minLength: 1, maxLength }), { freq: 2 });
+const signed = (max: number) =>
+  fc.oneof(fc.integer({ min: 1, max }), fc.integer({ min: -max, max: -1 }));
+const pad = (value: number) => String(value).padStart(2, "0");
+
+/**
+ * A random rule as iCalendar text (`DTSTART` and `RRULE`), its `COUNT` left to the caller.
+ */
+const ruleText = fc
+  .record({
+    freq: fc.integer({ min: 0, max: 6 }),
+    interval: fc.oneof(fc.constant(1), fc.integer({ min: 1, max: 5 })),
+    zone: fc.constantFrom(...zones),
+    // NOTE: Half of the starts in the early hours DST changes happen in.
+    start: fc.tuple(
+      fc.integer({ min: 1995, max: 2030 }),
+      fc.integer({ min: 1, max: 12 }),
+      fc.integer({ min: 1, max: 28 }),
+      fc.oneof(fc.integer({ min: 0, max: 3 }), fc.integer({ min: 0, max: 23 })),
+      fc.constantFrom(0, 15, 30, 59),
+      fc.constantFrom(0, 30)
+    ),
+    byMonth: list(fc.integer({ min: 1, max: 12 })),
+    byWeekNo: list(signed(53)),
+    byYearDay: list(signed(366)),
+    byMonthDay: list(signed(31)),
+    byDay: list(
+      fc.oneof(
+        fc.constantFrom(...weekdays),
+        fc.tuple(signed(5), fc.constantFrom(...weekdays)).map(([n, day]) => `${n}${day}`)
+      )
+    ),
+    byHour: list(fc.integer({ min: 0, max: 23 })),
+    byMinute: list(fc.constantFrom(0, 15, 30, 45, 59)),
+    bySecond: list(fc.constantFrom(0, 30)),
+    bySetPos: list(signed(5), 2),
+    weekStart: fc.constantFrom("MO", "SU", "WE"),
+  })
+  .map((rule) => {
+    const { freq } = rule;
+    const zone = freq > 3 && rule.zone !== "UTC" ? "Asia/Kolkata" : rule.zone;
+    const [y, M, D, h, m, s] = rule.start;
+    const time = `${y}${pad(M)}${pad(D)}T${pad(h)}${pad(m)}${pad(s)}`;
+    const byWeekNo = freq ? null : rule.byWeekNo;
+    const byDay =
+      rule.byDay &&
+      [...new Set(freq > 1 || byWeekNo ? rule.byDay.map((day) => day.slice(-2)) : rule.byDay)].join(
+        ","
+      );
+    const parts: [string, unknown][] = [
+      ["INTERVAL", rule.interval > 1 && rule.interval],
+      ["BYMONTH", rule.byMonth],
+      ["BYWEEKNO", byWeekNo],
+      ["BYYEARDAY", freq && freq < 4 ? null : rule.byYearDay],
+      ["BYMONTHDAY", freq === 2 ? null : rule.byMonthDay],
+      ["BYDAY", byDay],
+      ["BYHOUR", rule.byHour],
+      ["BYMINUTE", rule.byMinute],
+      ["BYSECOND", rule.bySecond],
+      ["BYSETPOS", rule.bySetPos],
+      ["WKST", rule.weekStart !== "MO" && rule.weekStart],
+    ];
+
+    return {
+      freq,
+      zone,
+      start: zone === "UTC" ? `DTSTART:${time}Z` : `DTSTART;TZID=${zone}:${time}`,
+      rule: `FREQ=${frequencies[freq]}${parts
+        .filter(([, value]) => value)
+        .map(([name, value]) => `;${name}=${String(value)}`)
+        .join("")}`,
+    };
+  });
+
+const caps = { maxIterations: 2000 };
+
+const toTemporal = (date: yuga.Yuga) => date.toTemporal();
+
+/**
+ * Our occurrences as ISO strings. A safety cap ends them early, it doesn't throw.
+ */
+const ours = (read: () => (yuga.Yuga | null)[]): string[] =>
+  read().map((date) => (date ? date.toISOString() : "null"));
+
+/**
+ * Rrule-temporal's occurrences as ISO strings, `undefined` when it throws (a cap).
+ */
+const theirs = (read: () => ({ epochMilliseconds: number } | null)[]): string[] | undefined => {
+  try {
+    return read().map((date) => (date ? new Date(date.epochMilliseconds).toISOString() : "null"));
+  } catch {
+    return undefined;
+  }
+};
+
+describe("Against rrule-temporal", () => {
+  test.prop([ruleText, fc.integer({ min: 1, max: 20 })], { numRuns: 200 })(
+    "all() with a COUNT, and its toString read back",
+    ({ start, rule }, count) => {
+      if (rule.includes("BYWEEKNO")) return;
+
+      const text = `${start}\nRRULE:${rule};COUNT=${count}`;
+      const recurrenceRule = yuga.recurrence(text).with(caps);
+      const actual = ours(() => recurrenceRule.all());
+
+      // NOTE: Fewer than `count` is a rule a cap stopped (one that never matches), where
+      // rrule-temporal can find it has nothing. Its scan of those can take minutes, it isn't asked.
+      if (actual.length < count) return;
+
+      const expected = theirs(() => new RRuleTemporal({ rruleString: text, ...caps }).all());
+
+      if (expected) expect(actual).toEqual(expected);
+      expect(ours(() => yuga.recurrence(recurrenceRule.toString()).all())).toEqual(actual);
+    },
+    60_000
+  );
+
+  test.prop([ruleText, fc.boolean()], { numRuns: 100 })(
+    "between, next and previous far from the start of a rule without an end",
+    ({ freq, start, rule }, inclusive) => {
+      if (rule.includes("BYWEEKNO")) return;
+
+      const text = `${start}\nRRULE:${rule}`;
+      const first = ours(() => yuga.recurrence(text).with(caps).all(3));
+
+      if (first.length < 3) return;
+
+      const span = (freq > 3 ? 3 : 900) * 864e5;
+      const from = new Date(Date.parse(first.at(-1)!) + span / 3);
+      const to = new Date(Date.parse(first.at(-1)!) + span);
+      const ourRule = yuga.recurrence(text).with(caps);
+      const actual = ours(() => [
+        ...ourRule.between(from, to, inclusive),
+        ourRule.next(from),
+        ourRule.previous(to),
+      ]);
+      const theirRule = new RRuleTemporal({ rruleString: text, ...caps });
+      const expected = theirs(() => [
+        ...theirRule.between(from, to, inclusive),
+        theirRule.next(from),
+        theirRule.previous(to),
+      ]);
+
+      if (expected) expect(actual).toEqual(expected);
+    },
+    60_000
+  );
+
+  test.prop(
+    [
+      ruleText,
+      fc.uniqueArray(fc.integer({ min: 0, max: 400 }), { maxLength: 4 }),
+      fc.uniqueArray(fc.integer({ min: 0, max: 30 }), { maxLength: 4 }),
+      fc.boolean(),
+    ],
+    { numRuns: 150 }
+  )(
+    "RDATE, EXDATE and includeStart",
+    ({ freq, start, rule }, added, excluded, includeStart) => {
+      if (freq > 3 || rule.includes("BYWEEKNO")) return;
+
+      const base = yuga.recurrence(`${start}\nRRULE:${rule};COUNT=12`).with(caps);
+      const occurrences = ours(() => base.all());
+
+      if (occurrences.length < 12) return;
+
+      const origin = base.options.start;
+      // NOTE: Added dates days after the start (at its time), excluded ones among the occurrences.
+      const dates = added.map((days) => origin.add(days, "day"));
+      const except = excluded.map((at) => yuga(occurrences[at % occurrences.length]));
+      const recurrenceRule = base.with({ dates, except, includeStart });
+      const text = recurrenceRule.toString();
+
+      const expected = theirs(() =>
+        new RRuleTemporal({
+          rruleString: `${start}\nRRULE:${rule};COUNT=12`,
+          rDate: dates.map(toTemporal),
+          exDate: except.map(toTemporal),
+          includeDtstart: includeStart,
+          ...caps,
+        }).all()
+      );
+
+      // NOTE: `undefined` is a rule rrule-temporal's cap stopped (a sparse daily one, where yugajs
+      // counts the days that match).
+      if (expected) expect(ours(() => recurrenceRule.all())).toEqual(expected);
+
+      if (!includeStart)
+        expect(ours(() => yuga.recurrence(text).all())).toEqual(ours(() => recurrenceRule.all()));
+    },
+    60_000
+  );
+});
+
+describe("Against rrule.js", () => {
+  // NOTE: In UTC, without `BYSETPOS` (rrule.js cuts the first week of a weekly rule at its start),
+  // without `BYWEEKNO` alone (rrule.js expands every day of the weeks, yugajs the start's weekday,
+  // the same as rrule-temporal) and without weekdays along with nth weekdays (rrule.js needs a day
+  // to be both). Daily rules and slower: rrule.js scans a sparse faster rule one period at a time,
+  // for minutes.
+  test.prop([ruleText, fc.integer({ min: 1, max: 20 })], { numRuns: 200 })(
+    "all() with a COUNT",
+    ({ freq, start, rule }, count) => {
+      if (freq > 3) return;
+
+      const utc = start.replace(/;TZID=[^:]+:(.*)$/, ":$1Z");
+      // NOTE: Sorted lists, rrule.js expands times in the order given.
+      const sorted = rule.replace(/;BYSETPOS=[^;]*/g, "").replace(
+        /(BY(?:HOUR|MINUTE|SECOND))=([^;]*)/g,
+        (_, name: string, values: string) =>
+          `${name}=${values
+            .split(",")
+            .map(Number)
+            .toSorted((a, b) => a - b)
+            .join(",")}`
+      );
+      const text = `${utc}\nRRULE:${sorted};COUNT=${count}`;
+      const byDay = /BYDAY=([^;]*)/.exec(text)?.[1]?.split(",") ?? [];
+
+      if (byDay.some((day) => day.length > 2) && byDay.some((day) => day.length === 2)) return;
+      if (text.includes("BYWEEKNO") && !byDay.length) return;
+
+      const actual = ours(() => yuga.recurrence(text).with(caps).all());
+
+      // NOTE: Fewer than `count` is a rule a cap stopped, rrule.js can scan it for minutes.
+      if (actual.length === count) {
+        expect(actual).toEqual(
+          rrulestr(text)
+            .all()
+            .map((date) => date.toISOString())
+        );
+      }
+    },
+    60_000
+  );
+});

@@ -5,6 +5,7 @@ import { round } from "yugajs/extension/round";
 import { durationFormat } from "yugajs/plugin/duration-format";
 import { interval } from "yugajs/plugin/interval";
 import { isDST } from "yugajs/extension/is-dst";
+import { recurrence } from "yugajs/plugin/recurrence";
 
 // NOTE: Node.js 26 has `Temporal` built in (see `.nvmrc`). Elsewhere, such as StackBlitz's in-browser
 // Node.js, load the polyfill before creating any date.
@@ -17,6 +18,7 @@ yuga.extend(round);
 yuga.plug(durationFormat);
 yuga.plug(interval);
 yuga.extend(isDST);
+yuga.plug(recurrence);
 
 const show = (label: string, value: unknown) => console.log(label.padEnd(48), value);
 
@@ -96,3 +98,15 @@ show(
   'stay.splitBy(1, "day")',
   stay.splitBy(1, "day").map((part) => part.format("ddd HH:mm", " – "))
 );
+
+// Plugins: `yuga.plug(…)` adds to the factory, here RFC 5545 recurrence rules.
+const meetings = yuga.recurrence(
+  { freq: "monthly", byDay: "-1FR", count: 3 },
+  yuga.tz("2024-05-01 09:00", "Europe/Paris")
+);
+
+show(
+  'recurrence({ freq: "monthly", byDay: "-1FR" })',
+  meetings.all().map((meeting) => meeting.format("D MMM"))
+);
+show("meetings.toString()", meetings.toString());

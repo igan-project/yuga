@@ -464,23 +464,29 @@ describe("Combining", () => {
 
 describe("Splitting", () => {
   // NOTE: Fractions of a unit are time (half a day is 12 hours, a month is 30 days), Luxon's.
+  // The 30 s timeout is headroom: it takes about 300 ms here, and once took 5.6 s on a GitHub runner
+  // under coverage, past the default 5 s.
   test.prop([spanOf(200 * day), zoneArbitrary, fc.constantFrom(1, 2, 3, 0.5, 1.5, 0.25)], {
     numRuns: 100,
-  })("should split by a duration the same as Luxon", ([start, end], zone, amount) => {
-    const value = between(start, end, zone);
-    const theirs = luxon(value);
+  })(
+    "should split by a duration the same as Luxon",
+    ([start, end], zone, amount) => {
+      const value = between(start, end, zone);
+      const theirs = luxon(value);
 
-    for (const unit of <const>["hours", "days", "weeks", "months"]) {
-      if (unit === "hours" && end - start > 20 * day) continue;
+      for (const unit of <const>["hours", "days", "weeks", "months"]) {
+        if (unit === "hours" && end - start > 20 * day) continue;
 
-      expect(endsOf(value.splitBy({ [unit]: amount }))).toEqual(
-        endsOf(theirs.splitBy({ [unit]: amount }))
-      );
-      expect(endsOf(value.splitBy(amount, unit))).toEqual(
-        endsOf(theirs.splitBy({ [unit]: amount }))
-      );
-    }
-  });
+        expect(endsOf(value.splitBy({ [unit]: amount }))).toEqual(
+          endsOf(theirs.splitBy({ [unit]: amount }))
+        );
+        expect(endsOf(value.splitBy(amount, unit))).toEqual(
+          endsOf(theirs.splitBy({ [unit]: amount }))
+        );
+      }
+    },
+    30_000
+  );
 
   test.prop([spanOf(), fc.array(fc.integer({ min: -10 * day, max: 130 * day }), { maxLength: 5 })])(
     "should split at moments the same as Luxon, without its empty intervals",
