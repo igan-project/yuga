@@ -6,13 +6,19 @@ import utc from "dayjs/plugin/utc.js";
 import roundPlugin from "dayjs-plugin-round";
 import fc from "fast-check";
 import moment from "moment";
-import "moment-round";
+// @ts-expect-error -- Vite's `?raw` text import has no types here.
+import momentRound from "moment-round/src/moment-round.js?raw";
 import { beforeAll, describe, expect, it } from "vitest";
 import * as arb from "./arbitraries.js";
 import { temporalCache, zoned } from "./helpers.js";
 
 dayjs.extend(utc);
 dayjs.extend(roundPlugin);
+
+// NOTE: moment-round is a script that `require`s Moment.js. In a browser, the `moment` Vite serves
+// is the ESM build (see `vitest.config.ts`) and its `require` gets a namespace without `fn`, so the
+// script is run here with the Moment.js the tests import.
+new Function("require", <string>momentRound)(() => moment);
 
 beforeAll(() => {
   yuga.extend(round);
