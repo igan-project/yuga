@@ -79,10 +79,9 @@ declare module "yugajs" {
        * into it), from the earlier of the two, time units are exact. A month end follows Temporal
        * (January 31 plus 1 month is the last day of February, the same as `add`): the earlier
        * instance plus the duration is the later, and `a.preciseDiff(b)` is `b.preciseDiff(a)`
-       * negated. (The `duration` plugin's `add` clamps the years and then the months, which differs
-       * from Temporal for a day past the 28th.) Invalid instances give an invalid duration, and so
-       * do valid ones when Temporal can't count calendar units without leaving the range of dates
-       * (`largest: "hour"` or less always can, the same as `diff` gives `NaN`).
+       * negated. Invalid instances give an invalid duration, and so do valid ones when Temporal
+       * can't count calendar units without leaving the range of dates (`largest: "hour"` or less
+       * always can, the same as `diff` gives `NaN`).
        *
        * @example
        *   yuga("2025-03-01").preciseDiff("2024-01-31", { smallest: "day" }); // 1 year 1 month 1 day

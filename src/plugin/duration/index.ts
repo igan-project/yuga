@@ -89,9 +89,12 @@ declare module "yugajs" {
     export interface Yuga {
       /**
        * Adds a duration: years and months, then weeks and days, then the time, the same as adding
-       * each part.
+       * each part, except that the end of a month is clamped once, after the years and the months,
+       * as Temporal does.
        *
-       * NOTE: Day.js drops a duration's weeks, yugajs adds them.
+       * NOTE: Day.js drops a duration's weeks, yugajs adds them. Day.js also clamps after the years
+       * and again after the months: February 29, 2020 plus 1 year and 1 month is March 28, 2021
+       * there, March 29 here.
        */
       // NOTE: `number | Duration` rather than a second overload, the class's own `add` takes a number
       // (parameters of methods are bivariant) and would stop being assignable to this interface.
@@ -548,6 +551,12 @@ export const duration: yugaType.Plugin<undefined> = (_, yuga) => {
 
       if (d["y"]) result = result.add(d["y"] * sign, "y");
       if (d["M"]) result = result.add(d["M"] * sign, "M");
+      // NOTE: The end of a month clamped once, as Temporal: February 29 minus 5 years and 1 month is
+      // January 29 (Day.js's January 28 clamps after the years too).
+      if (d["y"] && d["M"]) {
+        const date = instance.date();
+        if (result.date() < date) result = result.date(Math.min(date, result.daysInMonth()));
+      }
       if (d["w"]) result = result.add(d["w"] * sign, "w");
       if (d["d"]) result = result.add(d["d"] * sign, "d");
 

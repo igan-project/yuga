@@ -484,19 +484,15 @@ describe("preciseDiff", () => {
       30_000
     );
 
-    // NOTE: The duration plugin adds the years, then the months, each clamped to the end of the
-    // month: from February 29 plus 5 years and 1 month it is March 28, Temporal's one step is
-    // March 29. Without a day past the 28th, they are the same.
     test.prop([arb.epoch({ edges: false }), arb.epoch({ edges: false }), zone, range], {
       numRuns: 2000,
     })(
-      "should add to the earlier instance to give the later one when no day is past the 28th",
+      "should add to the earlier instance to give the later one",
       (first, second, tz, [largest]) => {
         const a = at(first, tz);
         const b = at(second, tz);
         const [early, late] = a.$e > b.$e ? [b, a] : [a, b];
 
-        fc.pre(early.date() <= 28);
         expect(+early.add(yuga.duration(a.preciseDiff(b, { largest }).toTemporal().abs()))).toBe(
           +late
         );

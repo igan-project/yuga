@@ -7,6 +7,7 @@ import dayjs from "dayjs";
 import dayjsDuration from "dayjs/plugin/duration.js";
 import dayjsRelativeTime from "dayjs/plugin/relativeTime.js";
 import { test } from "@fast-check/vitest";
+import fc from "fast-check";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { durationInput, durationObject, wallClock } from "./arbitraries.js";
 
@@ -575,6 +576,10 @@ describe("instance add / subtract with a duration (against Day.js)", () => {
   for (const input of inputs) {
     it(`Should match Day.js for ${label([input])}`, () => {
       for (const base of bases) {
+        // NOTE: Day.js clamps after the years and again after the months (tested below).
+        const parts = yuga.duration(input);
+        if (base.startsWith("2020-02-29") && parts.years() && parts.months()) continue;
+
         const one = yuga(base);
         const other = dayjs(base);
 
@@ -599,6 +604,58 @@ describe("instance add / subtract with a duration (against Day.js)", () => {
     expect(yuga(base).subtract(yuga.duration(input)).format()).toBe(
       dayjs(base).subtract(dj(input)).format()
     );
+  });
+
+  it("Should clamp the end of a month once, after the years and the months, as Temporal", () => {
+    const clamps: [string, Input, string][] = [
+      ["1976-02-29", { years: -5, months: -1 }, "1971-01-29"],
+      ["2020-02-29", { years: 1, months: 1 }, "2021-03-29"],
+      ["2020-02-29", { years: 1, months: 14, days: 40 }, "2022-06-08"],
+      ["2024-01-31", { years: 1, months: 1 }, "2025-02-28"],
+      ["2020-02-29", { years: 1 }, "2021-02-28"],
+    ];
+
+    for (const [base, input, expected] of clamps) {
+      expect([base, input, yuga.utc(base).add(yuga.duration(input)).format("YYYY-MM-DD")]).toEqual([
+        base,
+        input,
+        expected,
+      ]);
+    }
+
+    expect(
+      yuga
+        .utc("1976-02-29T10:20:30")
+        .subtract(yuga.duration({ years: 5, months: 1 }))
+        .format()
+    ).toBe("1971-01-29T10:20:30Z");
+  });
+
+  // NOTE: Temporal needs every part with the same sign.
+  test.prop(
+    [
+      fc.integer({ min: Date.UTC(1900, 0, 1), max: Date.UTC(2100, 0, 1) }),
+      fc.boolean(),
+      fc.record({
+        years: fc.nat(60),
+        months: fc.nat(40),
+        weeks: fc.nat(10),
+        days: fc.nat(60),
+        hours: fc.nat(48),
+        minutes: fc.nat(120),
+      }),
+    ],
+    { numRuns: 500 }
+  )("Should add any duration the way Temporal does in UTC", (epoch, negative, parts) => {
+    const sign = negative ? -1 : 1;
+    const input = Object.fromEntries(
+      Object.entries(parts).map(([key, value]) => [key, value * sign + 0])
+    );
+    const expected = Temporal.Instant.fromEpochMilliseconds(epoch)
+      .toZonedDateTimeISO("UTC")
+      .add(input).epochMilliseconds;
+
+    expect(+yuga.utc(epoch).add(yuga.duration(input))).toBe(expected);
   });
 
   it("Should be immutable and keep the zone and locale", () => {
