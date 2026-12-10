@@ -5,6 +5,7 @@ import {
   fromEpoch,
   fromWall,
   hasCalendar,
+  isoWallOf,
   lengths,
   sameWindow,
   shortUnit,
@@ -55,11 +56,11 @@ export const valueOfAdd = (
     if (sameWindow(instance, epoch, epoch, 1.728e8)) return epoch;
   }
 
-  // NOTE: Months and years (and days across a transition) in another calendar (see
-  // `yuga.$.calendar`), a day is the same in every calendar.
-  if (hasCalendar(instance)) return calendar.add!(instance, number, unit, prefer);
+  // NOTE: Months and years in another calendar (see `yuga.$.calendar`). A day is the same in every
+  // calendar: days move the wall clock with the ISO date.
+  if (!isDays && hasCalendar(instance)) return calendar.add!(instance, number, unit, prefer);
 
-  const wall = wallOf(instance);
+  const wall = isoWallOf(instance);
   const [year, month, date] = wall;
 
   if (isDays) {

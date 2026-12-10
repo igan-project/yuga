@@ -293,17 +293,24 @@ export const systemWindowOf = (instance: yuga.Yuga): OffsetWindow => {
 };
 
 /**
- * The offset of an instance in milliseconds: its wall clock as UTC less its epoch. In another
- * calendar the wall clock has the ISO date (indexes 10 to 12 of the fields), not the calendar's.
+ * The wall clock of an instance with its ISO date: in another calendar, the indexes 10 to 12 of the
+ * fields rather than the calendar's date (see `wallOf`).
  */
-const offsetOf = (instance: yuga.Yuga): number => {
+export const isoWallOf = (instance: yuga.Yuga): Wall => {
   const wall = wallOf(instance);
   const c = (<Writable>instance).$c!;
 
   if (c.length > 10) wall.splice(0, 3, ...c.slice(10, 13));
 
-  return fromWall(wall, "UTC") - instance.$e;
+  return wall;
 };
+
+/**
+ * The offset of an instance in milliseconds: its wall clock (with the ISO date) as UTC less its
+ * epoch.
+ */
+const offsetOf = (instance: yuga.Yuga): number =>
+  fromWall(isoWallOf(instance), "UTC") - instance.$e;
 
 /**
  * Whether epochs `from` and `to` (valid, from the instance's arithmetic) are in the offset window
