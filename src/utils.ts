@@ -211,40 +211,51 @@ export const utils: yuga.Utils = <yuga.Utils>{
         // NOTE: Same as Day.js, local time, "00" is a valid (overflowing) date and only the first
         // 3 digits of the fraction are read as is ("5" is 5ms), with an offset as ISO 8601 (500ms).
         if (match && (!match[8] || parsable.charCodeAt(0) < 48)) {
-          return (
-            fromWall(
-              [
-                +match[1]!,
-                +(match[2] ?? 1) - 1,
-                +(match[3] || 1),
-                ~~match[4]!,
-                ~~match[5]!,
-                // NOTE: A leap second (`:60`) is `:59`, the same as Temporal.
-                ~~match[6]! - +(match[6] === "60"),
-                ~~(<string>match[7]?.padEnd(match[8] ? 3 : 0, "0").slice(0, 3)),
-              ],
-              match[8] ? "UTC" : timeZone
-            ) - (match[8] ? offsetMinutes((this.offset = match[8])) * 6e4 : 0)
+          return fromWall(
+            [
+              +match[1]!,
+              +(match[2] ?? 1) - 1,
+              +(match[3] || 1),
+              ~~match[4]!,
+              // NOTE: The offset moves the wall clock, so an instant in range is read even when its wall
+              // clock isn't (`+275760-09-13T01:00:00+01:00`).
+              ~~match[5]! - (match[8] ? offsetMinutes((this.offset = match[8])) : 0),
+              // NOTE: A leap second (`:60`) is `:59`, the same as Temporal.
+              ~~match[6]! - +(match[6] === "60"),
+              ~~(<string>match[7]?.padEnd(match[8] ? 3 : 0, "0").slice(0, 3)),
+            ],
+            match[8] ? "UTC" : timeZone
           );
         }
       }
 
-      // NOTE: The same in every engine: Firefox's and WebKit's `Date` reject a lowercase `t` (after
-      // the date) or `z`, WebKit's reads a leap second (`23:59:60Z`) as the next minute. perf,
-      // checked at their place.
+      // NOTE: Made the same in every engine for the ISO 8601 shapes (`YYYY-MM-DDTHH:mm:ss[.SSS]` with `Z` or
+      // an offset): Firefox's and WebKit's `Date` reject a lowercase `t` (after the date) or `z`, WebKit's
+      // reads a leap second (`23:59:60Z`) as the next minute and rounds a fraction past 3 digits (the
+      // others truncate it). perf, checked at their place. Other shapes `Date` reads (`2024-05-15Z`,
+      // `2024-05-15 10:20:30 +01:00`) are its own, they differ by engine.
       let input = parsable;
 
       if (input.charCodeAt(10) === 116 || input.charCodeAt(input.length - 1) === 122) {
         input = input.toUpperCase();
       }
       if (input.charCodeAt(17) === 54) input = input.replace(":60", ":59");
+      if (input.charCodeAt(19) === 46 && (input.charCodeAt(23) ^ 48) < 10) {
+        input = input.replace(/(:\d\d\.\d{3})\d+/, "$1");
+      }
       // NOTE: The offset as written (see `yuga.$.offset`), perf, the text without converting it.
       if (!local) this.offset = offset?.[0] ?? "Z";
 
       // NOTE: Strings the regex doesn't read go to `parseString` first (`Date` reads some ISO 8601
       // week and ordinal dates as years), strings in UTC or with an offset only when `Date` can't
       // read them (perf, they're the most common).
-      const epoch = local ? NaN : Date.parse(input);
+      let epoch = local ? NaN : Date.parse(input);
+
+      // NOTE: A nonexistent day (`02-30`) overflows to the next month like in V8 and Firefox, WebKit
+      // rejects it: read as the 28th and moved by the days after it.
+      const day = epoch !== epoch && !local && /^\d{4}-\d\d-(29|3[01])/.exec(input)?.[1];
+
+      if (day) epoch = Date.parse(input.slice(0, 8) + 28 + input.slice(10)) + (+day - 28) * 864e5;
 
       // NOTE: perf, `Date` reads no date without a digit ("May" and "now" are invalid in every
       // engine), and is slow to reject a string (about 70 ns). Strings in UTC or with an offset
