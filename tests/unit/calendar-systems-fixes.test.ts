@@ -178,6 +178,36 @@ describe("Recurrence", () => {
   });
 });
 
+describe("Preferred offset", () => {
+  // NOTE: The second 01:30 of the 2024 fall back in New York (the tests' system time zone).
+  const second = "2024-11-03T06:30:00Z";
+
+  it.each([
+    ["a time zone", { zone: "America/New_York" }],
+    ["the system's time zone", {}],
+  ])("should keep the offset of a repeated hour in %s", (_, config) => {
+    const persian = yuga(second, { ...config, calendar: "persian" });
+    const iso = yuga(second, config);
+
+    expect(persian.set("hour", 1.5).toISOString()).toBe("2024-11-03T06:30:00.000Z");
+    expect(persian.set("minute", 0.5).toISOString()).toBe("2024-11-03T06:00:00.000Z");
+    expect(persian.set("hour", 1.5).valueOf()).toBe(iso.set("hour", 1.5).valueOf());
+    expect(persian.set("minute", 0.5).valueOf()).toBe(iso.set("minute", 0.5).valueOf());
+  });
+
+  it.each([
+    ["a time zone", { zone: "America/New_York" }],
+    ["the system's time zone", {}],
+  ])("should keep it setting the year and month in %s", (_, config) => {
+    const persian = yuga(second, { ...config, calendar: "persian" });
+
+    // NOTE: The 13th of the 8th month of 1397 is 2018-11-04, the second 01:30 of that fall back too.
+    expect(persian.set("year", 1397).toISOString()).toBe("2018-11-04T06:30:00.000Z");
+    expect(persian.set("year", 1403.5).toISOString()).toBe(second.replace(":00Z", ":00.000Z"));
+    expect(persian.set("month", 7.5).toISOString()).toBe("2024-11-03T06:30:00.000Z");
+  });
+});
+
 describe("Format tokens", () => {
   it("should keep a token added for dates only, and read other templates literally", () => {
     const date = yuga.utc("2024-05-15");

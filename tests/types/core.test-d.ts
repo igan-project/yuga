@@ -132,6 +132,7 @@ yuga.tz.setDefault("Europe/Paris");
 yuga.tz.setDefault();
 yuga.utc();
 yuga.utc("2024-05-15", "YYYY-MM-DD", "en", true);
+yuga.utc("15/05/2024", ["DD/MM/YYYY", "YYYY-MM-DD"], "en", true);
 const global: string = yuga.locale();
 const set: string = yuga.locale("en-work", locale);
 const local: string | undefined = yuga.locale("en-work", undefined, true);
