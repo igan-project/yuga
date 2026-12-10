@@ -71,20 +71,27 @@ export const longUnits: yuga.Unit.Map = {
 };
 
 /**
- * Every unit spelling and its short unit, read through `shortUnit` (`yuga.$.unit`). The prototype
- * is `null` so names such as "constructor" are unknown units.
- *
- * NOTE: Not public: it also gains the mixed-case spellings `shortUnit` caches at runtime.
+ * The unit spellings: every known one, then the mixed-case ones `shortUnit` caches at runtime. The
+ * prototype is `null` so names such as "constructor" are unknown units.
  */
-export const shortUnits: Record<string, yuga.Unit.Short> = Object.create(null);
+export const spellings: Record<string, yuga.Unit.Short> = Object.create(null);
 
 for (const [unit, name] of <[yuga.Unit.Short, yuga.Unit.Long][]>Object.entries(longUnits)) {
-  shortUnits[unit] = shortUnits[name] = shortUnits[`${name}s`] = unit;
+  spellings[unit] = spellings[name] = spellings[`${name}s`] = unit;
 }
 
 /**
- * The number of mixed-case spellings cached in `shortUnits` (see `shortUnit`).
+ * Every known unit spelling and its short unit, read through `shortUnit` (`yuga.$.unit`).
+ *
+ * NOTE: perf, a copy: filled one key at a time, `spellings` is a hash table in V8 (dictionary
+ * mode), its copy has fast properties and a known unit is a plain field load (`get("hour")` is as
+ * fast as a getter). It is never written to, a new key would turn it back.
  */
+export const shortUnits: Record<string, yuga.Unit.Short> = Object.setPrototypeOf(
+  { ...spellings },
+  null
+);
+
 let cached = 0;
 
 /**
@@ -94,17 +101,17 @@ let cached = 0;
  * to. Unknown units return `undefined`.
  *
  * NOTE: perf, `toLowerCase` allocates, the known mixed-case spellings (`Hour`, `DAYS`) are cached
- * in `shortUnits` once. Units can be user input, so unknown ones are never cached and the memo is
+ * in `spellings` once. Units can be user input, so unknown ones are never cached and the memo is
  * capped.
  */
 export const shortUnit = (uglyUnit: string): yuga.Unit.Short => {
-  let unit: yuga.Unit.Short | undefined = shortUnits[uglyUnit];
+  let unit: yuga.Unit.Short | undefined = shortUnits[uglyUnit] ?? spellings[uglyUnit];
 
   if (unit === undefined) {
     unit = shortUnits[String(uglyUnit).toLowerCase()];
 
     if (unit !== undefined && cached < 64 && typeof uglyUnit === "string") {
-      shortUnits[uglyUnit] = unit;
+      spellings[uglyUnit] = unit;
       cached++;
     }
   }
