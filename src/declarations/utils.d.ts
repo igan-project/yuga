@@ -60,6 +60,19 @@ declare module "yugajs" {
       readonly fromWall: (wall: number[], timeZone: string | undefined) => number;
 
       /**
+       * The wall-clock values `[y, M, D, h, m, s, ms]` of an instance (see `wall`) with its ISO
+       * date: in another calendar (`yugajs/extension/calendar-systems`), the ISO date rather than
+       * the calendar's. Every value is `NaN` when invalid.
+       */
+      readonly isoWallOf: (instance: yuga.Yuga) => number[];
+
+      /**
+       * The days in an ISO month (0-indexed, overflowing: `M: 12` is January of the next year) of a
+       * whole year, years 0-99 and negative ones as written.
+       */
+      readonly daysInMonth: (year: number, month: number) => number;
+
+      /**
        * The format parsing tokens of extensions, read by `yugajs/extension/custom-parse-format`,
        * unset until one adds a token (`yugajs/extension/weeks` adds `w` and `ww`). Each token has
        * the regex of its single capturing group, and how the text it matched changes the parsed

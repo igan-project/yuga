@@ -634,31 +634,9 @@ class Interval {
   }
 
   formatRange(options?: Intl.DateTimeFormatOptions): string {
-    const { start } = this;
-
-    if (!this.isValid()) return invalid;
-
-    // NOTE: perf, building a formatter takes about 40 µs, they are kept by locale and the options
-    // `Intl` reads (`formatter`'s, own properties over the time zone). Each value is keyed with its
-    // type, an `undefined` one (the system's time zone) isn't a missing one. Objects and symbols
-    // (`Intl` converts them, or throws) are read every time.
-    const settings = options ?? { dateStyle: "medium" };
-    const entries = Object.entries({ timeZone: start.$z, ...settings });
-    const key = entries.every(([, value]) => primitives.has(typeof value))
-      ? `${start.$l} ${JSON.stringify(entries.map(([name, value]) => [name, typeof value, value]))}`
-      : undefined;
-    let format = key === undefined ? undefined : formats.get(key);
-
-    if (!format) {
-      format = formatter(start, settings);
-
-      if (key !== undefined) {
-        if (formats.size > 999) formats.clear();
-        formats.set(key, format);
-      }
-    }
-
-    return format.formatRange(start.$e, this.end.$e);
+    return this.isValid()
+      ? formatter(this.start, options).formatRange(this.start.$e, this.end.$e)
+      : invalid;
   }
 }
 
@@ -675,20 +653,41 @@ const primitives = new Set(["boolean", "number", "string", "undefined"]);
 const formats = new Map<string, Intl.DateTimeFormat>();
 
 /**
- * A formatter in the locale and time zone of an instance, in English (the built-in locale) when the
- * locale's name isn't a BCP 47 tag (a custom locale's).
+ * The formatter of `formatRange` in the locale and time zone of an instance, in English (the
+ * built-in locale) when the locale's name isn't a BCP 47 tag (a custom locale's).
+ *
+ * NOTE: perf, building a formatter takes about 40 µs, they are kept by locale and the settings
+ * `Intl` reads (own properties over the time zone), the default ones by locale and time zone. Each
+ * value is keyed with its type, an `undefined` one (the system's time zone) isn't a missing one.
+ * Objects and symbols (`Intl` converts them, or throws) are read every time.
  */
 const formatter = (
   { $l, $z }: yugaType.Yuga,
-  options: Intl.DateTimeFormatOptions
+  options: Intl.DateTimeFormatOptions | undefined
 ): Intl.DateTimeFormat => {
-  const settings = { timeZone: $z, ...options };
+  const settings = { timeZone: $z, ...(options ?? { dateStyle: "medium" }) };
+  const entries = options == null ? undefined : Object.entries(settings);
+  const key = !entries
+    ? `${$l} ${$z}`
+    : entries.every(([, value]) => primitives.has(typeof value))
+      ? `${$l} ${JSON.stringify(entries.map(([name, value]) => [name, typeof value, value]))}`
+      : undefined;
+  let format = key === undefined ? undefined : formats.get(key);
 
-  try {
-    return new Intl.DateTimeFormat($l, settings);
-  } catch {
-    return new Intl.DateTimeFormat("en", settings);
+  if (!format) {
+    try {
+      format = new Intl.DateTimeFormat($l, settings);
+    } catch {
+      format = new Intl.DateTimeFormat("en", settings);
+    }
+
+    if (key !== undefined) {
+      if (formats.size > 999) formats.clear();
+      formats.set(key, format);
+    }
   }
+
+  return format;
 };
 
 /**
