@@ -101,16 +101,43 @@ describe("DST regressions", () => {
     );
   });
 
-  it("should end the hour before a transition that skips the next hour's start (Creston)", () => {
-    // NOTE: America/Creston jumped from 00:01 to 01:01 on 1944-04-01, 01:00 never happened: the
-    // hour of 00:00 ends at 02:00, an hour later.
-    const instance = yuga.tz(Date.parse("1944-04-01T07:00:00.123Z"), "America/Creston");
+  it("should end the hour at a transition that skips the next hour's start (Creston)", () => {
+    // NOTE: America/Creston jumped from 00:01 to 01:01 on 1944-04-01, 01:00 never happened: the hour
+    // of 00:00 ends at the jump, where the hour of 01:00 starts.
+    const zone = "America/Creston";
+    const instance = yuga.tz(Date.parse("1944-04-01T07:00:00.123Z"), zone);
+    const after = instance.add(30, "minute");
 
     expect(instance.format(full)).toBe("1944-04-01T00:00:00.123-07:00");
     expect(instance.startOf("hour").format(full)).toBe("1944-04-01T00:00:00.000-07:00");
-    expect(instance.endOf("hour").format(full)).toBe("1944-04-01T01:59:59.999-06:00");
-    expect(instance.endOf("hour").diff(instance.startOf("hour"), "minute")).toBe(59);
-    expect(instance.isSame(instance.add(30, "minute"), "hour")).toBe(true);
+    expect(instance.endOf("hour").format(full)).toBe("1944-04-01T00:00:59.999-07:00");
+    expect(after.format(full)).toBe("1944-04-01T01:30:00.123-06:00");
+    expect(after.startOf("hour").format(full)).toBe("1944-04-01T01:01:00.000-06:00");
+    expect(after.endOf("hour").format(full)).toBe("1944-04-01T01:59:59.999-06:00");
+    expect(instance.isSame(after, "hour")).toBe(false);
+  });
+
+  it("should end a unit at a transition back into the middle of another (Algiers)", () => {
+    // NOTE: Africa/Algiers went back from 00:00:00 to 23:57:09 on 1891-03-16 (LMT to PMT): the minute
+    // of 23:59 ends there, and the minute of 23:57 after it starts there, not at the 23:57:00 before.
+    const zone = "Africa/Algiers";
+    const transition = Date.parse("1891-03-15T23:47:48Z");
+    const before = yuga.tz(transition - 1, zone);
+    const after = yuga.tz(transition + 30_000, zone);
+
+    // NOTE: Epochs, not strings: `Z` rounds the offsets in seconds (+00:12:12 and +00:09:21).
+    expect(before.format("HH:mm:ss.SSS")).toBe("23:59:59.999");
+    expect(before.startOf("minute").valueOf()).toBe(transition - 60_000);
+    expect(before.endOf("minute").valueOf()).toBe(transition - 1);
+    expect(after.format("HH:mm:ss.SSS")).toBe("23:57:39.000");
+    expect(after.startOf("minute").valueOf()).toBe(transition);
+    // NOTE: The second 23:57 ends 51 seconds after the transition (from 23:57:09).
+    expect(after.endOf("minute").valueOf()).toBe(transition + 50_999);
+    expect(after.startOf("minute").endOf("minute").valueOf()).toBe(after.endOf("minute").valueOf());
+    // NOTE: The hour doesn't change: from 23:00 to the end of the second 23:59, 2 min 51 s longer.
+    expect(after.startOf("hour").valueOf()).toBe(transition - 3_600_000);
+    expect(after.endOf("hour").valueOf()).toBe(transition + 170_999);
+    expect(before.startOf("hour").valueOf()).toBe(after.startOf("hour").valueOf());
   });
 
   it("should start a unit whose start is skipped at the transition (Abidjan)", () => {
