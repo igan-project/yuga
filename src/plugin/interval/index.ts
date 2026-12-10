@@ -638,15 +638,24 @@ class Interval {
 
     if (!this.isValid()) return invalid;
 
-    // NOTE: perf, building a formatter takes about 40 µs, they are kept by locale, time zone and
-    // options (the values `Intl` reads, an `undefined` one is the same as none).
-    const key = `${start.$l} ${start.$z} ${options ? JSON.stringify(options) : ""}`;
-    let format = formats.get(key);
+    // NOTE: perf, building a formatter takes about 40 µs, they are kept by locale and the options
+    // `Intl` reads (`formatter`'s, own properties over the time zone). Each value is keyed with its
+    // type, an `undefined` one (the system's time zone) isn't a missing one. Objects and symbols
+    // (`Intl` converts them, or throws) are read every time.
+    const settings = options ?? { dateStyle: "medium" };
+    const entries = Object.entries({ timeZone: start.$z, ...settings });
+    const key = entries.every(([, value]) => primitives.has(typeof value))
+      ? `${start.$l} ${JSON.stringify(entries.map(([name, value]) => [name, typeof value, value]))}`
+      : undefined;
+    let format = key === undefined ? undefined : formats.get(key);
 
     if (!format) {
-      format = formatter(start, options ?? { dateStyle: "medium" });
-      if (formats.size > 999) formats.clear();
-      formats.set(key, format);
+      format = formatter(start, settings);
+
+      if (key !== undefined) {
+        if (formats.size > 999) formats.clear();
+        formats.set(key, format);
+      }
     }
 
     return format.formatRange(start.$e, this.end.$e);
@@ -654,6 +663,11 @@ class Interval {
 }
 
 const invalid = "Invalid Interval";
+
+/**
+ * The types of the option values `formatRange` keeps its formatters by.
+ */
+const primitives = new Set(["boolean", "number", "string", "undefined"]);
 
 /**
  * The formatters of `formatRange`, by locale, time zone and options, at most 1000.

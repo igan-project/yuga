@@ -522,7 +522,9 @@ const monthName = (
     // NOTE: A month of the last year can be past the range of dates (`Intl` throws), its own name
     // is read.
     for (let month = 0; month < months; month++) {
-      const day = monthAt(calendar, first + month)![0]!;
+      // NOTE: The 15th of the month, an engine whose calendar is a day off from the rules (WebKit's
+      // Hebrew years on Linux) still names the month.
+      const day = monthAt(calendar, first + month)![0]! + 14;
 
       if (!(Math.abs(day) <= 1e8)) return instancePartOf(instance, locale, "month", style, withDay);
 

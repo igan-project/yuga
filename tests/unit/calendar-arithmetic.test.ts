@@ -430,4 +430,36 @@ describe("Month names", () => {
       )
     ).toEqual(["Adar I", "Adar II", "Adar"]);
   });
+
+  // NOTE: In every engine, WebKit's too (see `webkit`): the middle of a month is the same month
+  // where its calendar is a day off (its Hebrew years on Linux, 5805 has 354 days there).
+  it("should name the middle of every Hebrew month of 5780 to 5810 as Intl does", () => {
+    const mismatches: unknown[] = [];
+    let count = 0;
+
+    for (const locale of ["en", "he"]) {
+      const names = new Intl.DateTimeFormat(`${locale}-u-ca-hebrew`, {
+        month: "long",
+        timeZone: "UTC",
+      });
+
+      for (let year = 5780; year <= 5810; year++) {
+        const first = yuga
+          .utc(Date.UTC(2000, 0, 1))
+          .locale(locale)
+          .calendar("hebrew")
+          .set("year", year);
+
+        for (let month = 0; month < (first.isLeapYear() ? 13 : 12); month++) {
+          const date = first.set("month", month).set("date", 15);
+
+          count++;
+          if (date.format("MMMM") !== names.format(+date))
+            mismatches.push([locale, year, month, date.format("MMMM"), names.format(+date)]);
+        }
+      }
+    }
+
+    expect([count, mismatches]).toEqual([2 * (31 * 12 + 11), []]);
+  });
 });
