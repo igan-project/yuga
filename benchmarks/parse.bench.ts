@@ -4,7 +4,7 @@ import timezone from "dayjs/plugin/timezone.js";
 import { customParseFormat as yugaCustomParseFormat } from "yugajs/extension/custom-parse-format";
 import { describe, test } from "vitest";
 import { plainDateSupport } from "yugajs/extension/plain-date-support";
-import { batch, compare, dateFns, fixtures, libraries } from "./libraries.js";
+import { batch, compare, dateFns, fixtures, libraries, settle } from "./libraries.js";
 
 const { yuga, DateTime, dayjs, moment } = libraries;
 const { TZDate, fr, fromUnixTime, parse, parseISO, toDate, tz } = dateFns;
@@ -17,12 +17,12 @@ yuga.extend(yugaCustomParseFormat);
 describe("Parsing", () => {
   test("now", async ({ bench }) => {
     await bench.compare(
-      bench("yugajs", () => yuga()),
-      bench("dayjs", () => dayjs()),
-      bench("luxon", () => DateTime.now()),
-      bench("moment", () => moment()),
+      bench("yugajs", () => settle(yuga())),
+      bench("dayjs", () => settle(dayjs())),
+      bench("luxon", () => settle(DateTime.now())),
+      bench("moment", () => settle(moment())),
       // NOTE: date-fns has no function for this, its dates are native `Date`s.
-      bench("date-fns", () => new Date())
+      bench("date-fns", () => settle(new Date()))
     );
   });
 
@@ -53,11 +53,11 @@ describe("Parsing", () => {
 
   test("ISO 8601 string", async ({ bench }) => {
     await bench.compare(
-      bench("yugajs", () => yuga(iso)),
-      bench("dayjs", () => dayjs(iso)),
-      bench("luxon", () => DateTime.fromISO(iso)),
-      bench("moment", () => moment(iso)),
-      bench("date-fns", () => parseISO(iso))
+      bench("yugajs", () => settle(yuga(iso))),
+      bench("dayjs", () => settle(dayjs(iso))),
+      bench("luxon", () => settle(DateTime.fromISO(iso))),
+      bench("moment", () => settle(moment(iso))),
+      bench("date-fns", () => settle(parseISO(iso)))
     );
   });
 
@@ -65,12 +65,12 @@ describe("Parsing", () => {
     const value = "2024-05-15 03:15 PM";
 
     await bench.compare(
-      bench("yugajs", () => yuga(value, "YYYY-MM-DD hh:mm A")),
-      bench("dayjs", () => dayjs(value, "YYYY-MM-DD hh:mm A")),
-      bench("luxon", () => DateTime.fromFormat(value, "yyyy-MM-dd hh:mm a")),
-      bench("moment", () => moment(value, "YYYY-MM-DD hh:mm A")),
+      bench("yugajs", () => settle(yuga(value, "YYYY-MM-DD hh:mm A"))),
+      bench("dayjs", () => settle(dayjs(value, "YYYY-MM-DD hh:mm A"))),
+      bench("luxon", () => settle(DateTime.fromFormat(value, "yyyy-MM-dd hh:mm a"))),
+      bench("moment", () => settle(moment(value, "YYYY-MM-DD hh:mm A"))),
       // NOTE: date-fns takes the fields missing from the string from a reference date (none here).
-      bench("date-fns", () => parse(value, "yyyy-MM-dd hh:mm a", date))
+      bench("date-fns", () => settle(parse(value, "yyyy-MM-dd hh:mm a", date)))
     );
   });
 

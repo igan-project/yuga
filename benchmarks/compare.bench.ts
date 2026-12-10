@@ -4,7 +4,7 @@ import isoWeek from "dayjs/plugin/isoWeek.js";
 import isSameOrBefore from "dayjs/plugin/isSameOrBefore.js";
 import isSameOrAfter from "dayjs/plugin/isSameOrAfter.js";
 import { describe, test } from "vitest";
-import { batch, compare, dateFns, fixtures, libraries } from "./libraries.js";
+import { batch, compare, dateFns, fixtures, libraries, settle } from "./libraries.js";
 
 const { yuga, DateTime, dayjs, moment } = libraries;
 const {
@@ -50,11 +50,11 @@ describe("Comparison", () => {
 
   test("isSame by unit", async ({ bench }) => {
     await bench.compare(
-      bench("yugajs", () => yugaDate.isSame(yugaLater, "month")),
-      bench("dayjs", () => dayjsDate.isSame(dayjsLater, "month")),
-      bench("luxon", () => luxonDate.hasSame(luxonLater, "month")),
-      bench("moment", () => momentDate.isSame(momentLater, "month")),
-      bench("date-fns", () => isSameMonth(date, later))
+      bench("yugajs", () => settle(yugaDate.isSame(yugaLater, "month"))),
+      bench("dayjs", () => settle(dayjsDate.isSame(dayjsLater, "month"))),
+      bench("luxon", () => settle(luxonDate.hasSame(luxonLater, "month"))),
+      bench("moment", () => settle(momentDate.isSame(momentLater, "month"))),
+      bench("date-fns", () => settle(isSameMonth(date, later)))
     );
   });
 

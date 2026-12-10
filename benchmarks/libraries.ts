@@ -248,14 +248,37 @@ export const fixtures: {
 };
 
 /**
+ * Reads one field of a benchmark's result, so the work a library defers is timed for every library:
+ * yugajs builds the fields of a new instance when one is read (Moment.js reads its `Date`'s getters
+ * then), Day.js and luxon when the instance is created. A result nobody reads would leave yugajs's
+ * work out and charge the others for theirs. A date of any library reads its day of the month,
+ * anything else (a string, a number, a duration) is returned as it is.
+ */
+export const settle = (result: unknown): unknown => {
+  if (typeof result !== "object" || result === null) return result;
+  // NOTE: date-fns's native `Date`s and `@date-fns/tz`'s `TZDate`s.
+  if (result instanceof Date) return result.getDate();
+  // NOTE: yugajs, Day.js and Moment.js.
+  if (typeof (<{ date?: unknown }>result).date === "function") {
+    return (<{ date: () => number }>result).date();
+  }
+  // NOTE: luxon's `DateTime`.
+  if (result instanceof DateTime) return result.day;
+
+  return result;
+};
+
+/**
  * A benchmark comparing the libraries that have an equivalent (keyed by name: yugajs, dayjs, luxon,
- * moment and date-fns), in a short time so the whole suite stays fast. Libraries without an
- * equivalent are left out, a single one runs on its own.
+ * moment and date-fns), in a short time so the whole suite stays fast. Each result is read (see
+ * `settle`). Libraries without an equivalent are left out, a single one runs on its own.
  */
 export const compare =
   (fns: Record<string, () => unknown>, time = 50) =>
   async ({ bench }: TestContext): Promise<void> => {
-    const [first, ...rest] = Object.entries(fns).map(([name, fn]) => bench(name, fn));
+    const [first, ...rest] = Object.entries(fns).map(([name, fn]) =>
+      bench(name, () => settle(fn()))
+    );
 
     if (!first) return;
     if (rest.length) await bench.compare(first, ...rest, { time });
@@ -279,7 +302,7 @@ const repeat =
   () => {
     let result: unknown;
 
-    for (let index = 0; index < calls; index++) result = fn();
+    for (let index = 0; index < calls; index++) result = settle(fn());
 
     return result;
   };
