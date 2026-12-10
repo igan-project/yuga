@@ -110,6 +110,22 @@ describe("Format", () => {
     expect(yuga.utc("2021-01-01").calendar("hebrew").isoWeekYear()).toBe(2020);
   });
 
+  it("should keep the offset and the ISO weeks in the system's time zone", () => {
+    // NOTE: The system's time zone reads its offset after the fields are built.
+    for (const input of ["2024-03-10T10:00:00", "2024-07-01T12:00:00", "2024-12-30T00:30:00"]) {
+      const iso = yuga(input);
+
+      for (const calendar of ["persian", "hebrew"]) {
+        const other = iso.calendar(calendar);
+
+        expect([input, calendar, other.utcOffset(), other.week(), other.format("HH:mm Z")]).toEqual(
+          [input, calendar, iso.utcOffset(), iso.week(), iso.format("HH:mm Z")]
+        );
+        expect(+other.locale("en")).toBe(+iso);
+      }
+    }
+  });
+
   it("should count the ISO weeks of the ISO year", () => {
     // NOTE: 2020 has 53 ISO weeks, 2021 has 52.
     expect(yuga.utc("2020-06-01").calendar("persian").isoWeeksInYear()).toBe(53);

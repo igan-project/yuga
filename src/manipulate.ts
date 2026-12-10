@@ -5,6 +5,7 @@ import {
   daysInYear,
   fromEpoch,
   fromWall,
+  hasCalendar,
   isUndefined,
   lengths,
   sameWindow,
@@ -77,12 +78,6 @@ export const valueOfAdd = (
     ? instance.$e
     : fromWall(wall, instance.$z, prefer ? instance : undefined);
 };
-
-/**
- * Whether an instance is in another calendar than the ISO one: its fields were built when it was
- * created and have the ISO date after the calendar's (see `yuga.$.calendar`).
- */
-const hasCalendar = (instance: yuga.Yuga): boolean => ((<Writable>instance).$c?.length ?? 0) > 10;
 
 /**
  * The `[start, end]` of a unit shorter than a day as wall-clock units: Temporal's `round` with

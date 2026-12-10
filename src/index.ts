@@ -4,6 +4,7 @@ import {
   calendar,
   fieldsAt,
   fromEpoch,
+  hasCalendar,
   integer,
   isYuga,
   isUndefined,
@@ -574,10 +575,12 @@ export class Yuga {
   diff(that?: yuga.Parsable, unit?: yuga.Unit, options?: boolean | yuga.DiffOptions): number {
     const other = isYuga(that) ? that : yuga(that);
 
-    // NOTE: In the zone and calendar (the locale) of this one.
+    // NOTE: In the zone and calendar (the locale) of this one, ISO fields are the same in any locale.
     return diff(
       this,
-      other.$z === this.$z && other.$l === this.$l ? other : derive(this, other.$e),
+      other.$z === this.$z && (other.$l === this.$l || !(hasCalendar(this) || hasCalendar(other)))
+        ? other
+        : derive(this, other.$e),
       unit,
       options
     );
@@ -606,10 +609,7 @@ export class Yuga {
     // NOTE: An unknown locale keeps the current one, the same as Day.js.
     instance.$l = locale(preset, object, true) ?? this.$l;
     // NOTE: The fields are in the calendar of the locale.
-    if (calendar.fields) {
-      instance.$c = undefined;
-      instance.$c = calendar.fields(instance);
-    }
+    if (calendar.fields) instance.$c = calendar.fields(instance);
 
     return instance;
   }
