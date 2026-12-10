@@ -1218,8 +1218,8 @@ exports[`The lazy getters of Intl locales > fa should keep its keys, flags and v
   "values": {
     "$months": undefined,
     "$monthsShort": undefined,
-    "months": "12: دی | بهمن | اسفند | فروردین | اردیبهشت | خرداد | تیر | مرداد | شهریور | مهر | آبان | آذر",
-    "monthsShort": "12: دی | بهمن | اسفند | فروردین | اردیبهشت | خرداد | تیر | مرداد | شهریور | مهر | آبان | آذر",
+    "months": "12: ژانویه | فوریه | مارس | آوریل | مه | ژوئن | ژوئیه | اوت | سپتامبر | اکتبر | نوامبر | دسامبر",
+    "monthsShort": "12: ژانویه | فوریه | مارس | آوریل | مه | ژوئن | ژوئیه | اوت | سپتامبر | اکتبر | نوامبر | دسامبر",
     "ordinal": {
       "isString": true,
       "ordinals": [
@@ -1841,8 +1841,8 @@ exports[`The lazy getters of Intl locales > ja should keep its keys, flags and v
   "values": {
     "$months": undefined,
     "$monthsShort": undefined,
-    "months": "12: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12",
-    "monthsShort": "12: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12",
+    "months": "12: 1月 | 2月 | 3月 | 4月 | 5月 | 6月 | 7月 | 8月 | 9月 | 10月 | 11月 | 12月",
+    "monthsShort": "12: 1月 | 2月 | 3月 | 4月 | 5月 | 6月 | 7月 | 8月 | 9月 | 10月 | 11月 | 12月",
     "ordinal": {
       "isString": true,
       "ordinals": [

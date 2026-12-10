@@ -85,14 +85,19 @@ names.forEach(([key, type, style]) =>
   lazy(key, (locale) => {
     const isMonth = type === "month";
     const inDate = key[0] === "$";
+    // NOTE: The Gregorian calendar, some locales (fa, ps) default to another one.
     const format = new Intl.DateTimeFormat(locale.name, {
+      calendar: "gregory",
       [type]: style,
       day: inDate ? "numeric" : undefined,
     });
     // NOTE: Months of 2000 and the week starting on Sunday, January 2nd 2000.
-    const list = Array.from({ length: isMonth ? 12 : 7 }, (_, at) =>
-      partOf(format, isMonth ? new Date(2000, at) : new Date(2000, 0, at + 2), type)
-    );
+    // NOTE: A name alone is the whole output (Japanese's "5月" has a literal after the part).
+    const list = Array.from({ length: isMonth ? 12 : 7 }, (_, at) => {
+      const date = isMonth ? new Date(2000, at) : new Date(2000, 0, at + 2);
+
+      return inDate ? partOf(format, date, type) : format.format(date);
+    });
 
     // NOTE: Narrow names are ambiguous in some languages ("S" is both Sunday and Saturday), those
     // use the first 2 letters of the short names instead ("Su", "Sa"), the same as most Day.js
