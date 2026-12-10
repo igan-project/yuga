@@ -1,5 +1,6 @@
 import { calendarSystems } from "@/extension/calendar-systems/index.js";
 import { customParseFormat } from "@/extension/custom-parse-format/index.js";
+import { localizedFormat } from "@/extension/localized-format/index.js";
 import { weeks } from "@/extension/weeks/index.js";
 import { yuga } from "@/index.js";
 import { recurrence } from "@/plugin/recurrence/index.js";
@@ -189,5 +190,39 @@ describe("Format tokens", () => {
     expect(date.format("YYYY XYZ")).toBe("2024 in date");
     expect(yuga.$.formatToken("constructor", () => "a")).toBeUndefined();
     expect(yuga.$.formatToken("toString", () => "b")).toBeUndefined();
+  });
+});
+
+// NOTE: Not literal names, the ICU data of an engine may lack `dz`.
+const part = (month: "long" | "short") =>
+  new Intl.DateTimeFormat("dz", { calendar: "gregory", month })
+    .formatToParts(new Date(2024, 0, 15))
+    .find(({ type }) => type === "month")!.value;
+
+describe("Intl names", () => {
+  it("should not repeat the prefix of a Dzongkha month", () => {
+    expect(yuga("2024-01-15").locale("dz").format("MMMM")).toBe(part("long"));
+    expect(yuga("2024-01-15").locale("dz").format("MMM")).toBe(part("short"));
+  });
+
+  it("should keep the literal of a month in another calendar", () => {
+    expect(yuga("2024-05-15").locale("ja").calendar("japanese").format("MMMM")).toBe("5月");
+    expect(yuga("2024-05-15").locale("ja").calendar("japanese").format("MMM")).toBe("5月");
+  });
+
+  it("should write localized templates in the Gregorian calendar", () => {
+    yuga.extend(localizedFormat);
+
+    for (const name of ["ps", "fa", "fa-AF", "ckb-IR"]) {
+      const text = yuga("2024-05-15").locale(name).format("LL");
+
+      expect(text).not.toMatch(/AP|١٤٠٣|۱۴۰۳/);
+      expect(text).toMatch(/2024|۲۰۲۴|٢٠٢٤/);
+    }
+  });
+
+  it("should parse a Japanese month name", () => {
+    expect(yuga("5月", "MMMM", "ja").month()).toBe(4);
+    expect(yuga("2024年5月15日", "YYYY年MMMMD日", "ja").format("YYYY-MM-DD")).toBe("2024-05-15");
   });
 });

@@ -32,10 +32,21 @@ const MIN_DAYS_4 =
   "ADANATAXBEBGCHCZDEDKEEESFIFJFOFRGBGFGGGIGPGRHUIEIMISITJELILTLUMCMQNLNOPLPTRERUSESJSKSMVA";
 
 /**
- * A part of a date as an `Intl` format writes it (the month name, the day period).
+ * A part of a date as an `Intl` format writes it (the month name, the day period). With `rest`,
+ * what comes after it too (Japanese's "月" in "5月"), not what comes before (Dzongkha's "སྤྱི་" is a
+ * literal before the month part, that has it too).
  */
-const partOf = (format: Intl.DateTimeFormat, date: Date | number, type: string): string =>
-  format.formatToParts(date).find((part) => part.type === type)!.value;
+const partOf = (
+  format: Intl.DateTimeFormat,
+  date: Date | number,
+  type: string,
+  rest?: boolean
+): string => {
+  const parts = format.formatToParts(date);
+  const at = parts.findIndex((part) => part.type === type);
+
+  return (rest ? parts.slice(at) : [parts[at]!]).map((part) => part.value).join("");
+};
 
 /**
  * The getters of `Intl` locales, shared by all of them (they read the locale's `name`), in the
@@ -92,11 +103,11 @@ names.forEach(([key, type, style]) =>
       day: inDate ? "numeric" : undefined,
     });
     // NOTE: Months of 2000 and the week starting on Sunday, January 2nd 2000.
-    // NOTE: A name alone is the whole output (Japanese's "5月" has a literal after the part).
+    // NOTE: A name alone has what follows the part (Japanese's "5月").
     const list = Array.from({ length: isMonth ? 12 : 7 }, (_, at) => {
       const date = isMonth ? new Date(2000, at) : new Date(2000, 0, at + 2);
 
-      return inDate ? partOf(format, date, type) : format.format(date);
+      return partOf(format, date, type, !inDate);
     });
 
     // NOTE: Narrow names are ambiguous in some languages ("S" is both Sunday and Saturday), those

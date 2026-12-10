@@ -61,7 +61,11 @@ const derive = (name: string, token: string): string => {
   let parts: Intl.DateTimeFormatPart[];
 
   try {
-    parts = new Intl.DateTimeFormat(name, { dateStyle, timeStyle }).formatToParts(sample);
+    parts = new Intl.DateTimeFormat(name, {
+      calendar: "gregory",
+      dateStyle,
+      timeStyle,
+    }).formatToParts(sample);
   } catch {
     // NOTE: Names `Intl` rejects (a custom locale's "x_y") use `en`'s templates, the same as Day.js.
     return english[token]!;

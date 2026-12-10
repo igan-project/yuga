@@ -84,3 +84,6 @@ YYYYMMDDT
 ינואר
 понедельник
 trunc
+Dzongkha
+MMMMD
+اسفند
