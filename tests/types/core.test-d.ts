@@ -287,6 +287,12 @@ day.floor("hour");
 day.ceil("hour");
 // @ts-expect-error -- yugajs/extension/is-dst.
 day.isDST();
+// @ts-expect-error -- yugajs/extension/business-days.
+day.isBusinessDay();
+// @ts-expect-error -- yugajs/extension/business-days.
+day.businessAdd(1);
+// @ts-expect-error -- yugajs/extension/business-days.
+day.monthBusinessWeeks();
 // @ts-expect-error -- yugajs/plugin/duration.
 yuga.duration(1);
 // @ts-expect-error -- yugajs/plugin/duration-format (and yugajs/plugin/duration).

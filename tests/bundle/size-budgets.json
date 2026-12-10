@@ -4,6 +4,7 @@
   "extension/array-support": 330,
   "extension/big-int-support": 130,
   "extension/buddhist-era": 150,
+  "extension/business-days": 1350,
   "extension/calendar": 570,
   "extension/custom-parse-format": 1750,
   "extension/day-of-year": 200,

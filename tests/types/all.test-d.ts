@@ -4,6 +4,7 @@ import { advancedFormat } from "yugajs/extension/advanced-format";
 import { arraySupport } from "yugajs/extension/array-support";
 import { bigIntSupport } from "yugajs/extension/big-int-support";
 import { buddhistEra } from "yugajs/extension/buddhist-era";
+import { businessDays } from "yugajs/extension/business-days";
 import { calendar, type CalendarFormats } from "yugajs/extension/calendar";
 import { customParseFormat } from "yugajs/extension/custom-parse-format";
 import { dayOfYear } from "yugajs/extension/day-of-year";
@@ -35,6 +36,7 @@ yuga.extend(advancedFormat);
 yuga.extend(arraySupport);
 yuga.extend(bigIntSupport);
 yuga.extend(buddhistEra);
+yuga.extend(businessDays, { workingDays: [1, 2], holidays: ["2024-12-25"] });
 yuga.extend(calendar);
 yuga.extend(customParseFormat);
 yuga.extend(dayOfYear);
@@ -192,6 +194,16 @@ export const rounded: yuga.Yuga[] = [
   day.round(15, "minute"),
   day.floor("day").startOf("hour"),
   day.ceil(1, "month").add(span),
+];
+// business days (extension) next to core's add and diff
+export const business: (yuga.Yuga | number | boolean)[] = [
+  day.businessAdd(5),
+  day.businessSubtract(1, "week").nextBusinessDay().prevBusinessDay(),
+  day.businessDiff(day.add(1, "month"), true),
+  day.isBusinessDay() && day.isHoliday(),
+  day.businessDaysIntoMonth(),
+  ...day.monthBusinessDays(),
+  ...day.monthBusinessWeeks().flat(),
 ];
 // an interval's duration is the duration plugin's, its ends have every extension's methods
 export const week: yuga.Interval = yuga.interval({ start: day, duration: span.add({ days: 6 }) });

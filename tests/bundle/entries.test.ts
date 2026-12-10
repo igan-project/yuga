@@ -71,6 +71,18 @@ describe("Extensions", () => {
     expect(utc("2024-05-15").format("BBBB BB")).toBe("2567 67");
   });
 
+  it("business-days: working days, the locale's weekend and holidays", async () => {
+    await extension("business-days", "businessDays");
+
+    expect(utc("2024-05-17T10:00").businessAdd(1).toISOString()).toBe("2024-05-20T10:00:00.000Z");
+    expect(utc("2024-05-17").locale("he-IL").businessAdd(1).format("YYYY-MM-DD")).toBe(
+      "2024-05-19"
+    );
+    expect(utc("2024-05-20").businessDiff("2024-05-13")).toBe(5);
+    expect(utc("2024-05-18").isBusinessDay()).toBe(false);
+    expect(utc("2024-05-15").monthBusinessDays()).toHaveLength(23);
+  });
+
   it("calendar: relative days", async () => {
     await extension("calendar", "calendar");
 
