@@ -1,7 +1,7 @@
 import { customParseFormat } from "@/extension/custom-parse-format/index.js";
 import { plainDateSupport } from "@/extension/plain-date-support/index.js";
 import { yuga } from "@/index.js";
-import { shortUnits } from "@/internal.js";
+import { shortUnits, spellings as memo } from "@/internal.js";
 import dayjs from "dayjs";
 import isoWeek from "dayjs/plugin/isoWeek.js";
 import quarterOfYear from "dayjs/plugin/quarterOfYear.js";
@@ -145,13 +145,14 @@ describe("Units", () => {
   });
 
   it("should bound the memo and never memoise unknown units", () => {
-    expect(shortUnits["Nope"]).toBeUndefined();
+    expect(memo["Nope"]).toBeUndefined();
     expect(yuga.$.unit(<yuga.Unit>"Nope")).toBeUndefined();
-    expect(shortUnits["Nope"]).toBeUndefined();
+    expect(memo["Nope"]).toBeUndefined();
 
     // NOTE: Every case of `milliseconds` is a known spelling, only the first ones are memoised.
     const name = "milliseconds";
-    const before = Object.keys(shortUnits).length;
+    const before = Object.keys(memo).length;
+    const known = Object.keys(shortUnits).length;
 
     for (let mask = 1; mask < 1024; mask++) {
       const spelling = [...name].map((c, i) => (mask & (1 << i) ? c.toUpperCase() : c)).join("");
@@ -159,7 +160,8 @@ describe("Units", () => {
       expect(yuga.$.unit(<yuga.Unit>spelling)).toBe("ms");
     }
 
-    expect(Object.keys(shortUnits).length - before).toBeLessThanOrEqual(64);
+    expect(Object.keys(memo).length - before).toBeLessThanOrEqual(64);
+    expect(Object.keys(shortUnits)).toHaveLength(known);
   });
 
   it("should be valid", () => {
