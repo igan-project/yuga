@@ -391,6 +391,86 @@ describe("preciseDiff", () => {
       30_000
     );
 
+    // NOTE: Without rounding (to the millisecond, the default) the parts are computed rather than
+    // Temporal's: pairs anywhere, close ones (hours to months apart, on DST days and month ends)
+    // and at the ends of the range, in DST zones and in the system's.
+    const pair = fc.oneof(
+      fc.tuple(arb.epoch(), arb.epoch()),
+      fc
+        .tuple(
+          arb.epoch({ edges: false }),
+          fc.oneof(
+            fc.integer({ min: -864e5 * 3, max: 864e5 * 3 }),
+            fc.integer({ min: -864e5 * 800, max: 864e5 * 800 }),
+            fc.constantFrom(0, 1, -1, 36e5, -36e5, 864e5, -864e5)
+          )
+        )
+        .map(([epoch, delta]) => [epoch, epoch + delta] as const),
+      fc
+        .tuple(arb.edge, fc.integer({ min: -864e5 * 400, max: 864e5 * 400 }))
+        .map(
+          ([edge, delta]) => [edge, Math.max(-8.64e15, Math.min(8.64e15, edge + delta))] as const
+        )
+    );
+    const dstZone = fc.constantFrom(
+      undefined,
+      "UTC",
+      "America/New_York",
+      "Australia/Lord_Howe",
+      "Pacific/Apia",
+      "Europe/Dublin",
+      "America/Sao_Paulo"
+    );
+
+    test.prop(
+      [pair, fc.oneof(dstZone, zone), fc.constantFrom(...unitNames), fc.constantFrom(...modes)],
+      {
+        numRuns: 3000,
+      }
+    )(
+      "should be Temporal's duration to the millisecond, and its parts to the second",
+      ([first, second], tz, largest, mode) => {
+        const a = at(first, tz);
+        const b = at(second, tz);
+        let expected: number[] | undefined;
+
+        try {
+          expected = temporalParts(temporal(a, b, largest, "millisecond", mode));
+        } catch {
+          // NOTE: Temporal steps past the range of dates.
+        }
+
+        if (expected) {
+          expect(parts(a.preciseDiff(b, { largest, roundingMode: mode }))).toEqual(expected);
+        } else {
+          expect(a.preciseDiff(b, { largest, roundingMode: mode }).asMilliseconds()).toBeNaN();
+        }
+
+        if (largest !== "year") return;
+
+        // NOTE: The object, to the second (truncated) and without a sign.
+        const object = a.preciseDiff(b, true);
+        let seconds: number[] = [NaN, NaN, NaN, NaN, NaN, NaN];
+
+        try {
+          const span = temporal(a, b, "year", "second", "trunc").abs();
+
+          seconds = [span.years, span.months, span.days, span.hours, span.minutes, span.seconds];
+        } catch {
+          // NOTE: Every part is `NaN`.
+        }
+
+        expect([
+          object.years,
+          object.months,
+          object.days,
+          object.hours,
+          object.minutes,
+          object.seconds,
+        ]).toEqual(seconds);
+      }
+    );
+
     const rounders = {
       trunc: Math.trunc,
       expand: (q: number) => Math.sign(q) * Math.ceil(Math.abs(q)),

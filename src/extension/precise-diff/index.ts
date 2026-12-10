@@ -132,12 +132,43 @@ const reverse: Record<string, string> = {
 };
 
 /**
+ * Temporal's rounding modes, any of them leaves whole milliseconds as they are.
+ */
+const modes = /^(ceil|floor|expand|trunc|half(Ceil|Floor|Expand|Trunc|Even))$/;
+
+/**
+ * The time units of a duration (Temporal's names) and their milliseconds.
+ */
+const timeUnits = ["hour", "minute", "second", "millisecond"];
+const sizes = [36e5, 6e4, 1e3, 1];
+
+/**
+ * The wall clock of an instance with its ISO date (in another calendar, the indexes 10 to 12 of its
+ * fields, see `yuga.$.calendar`).
+ */
+const isoWallOf = (instance: yuga.Yuga): number[] => {
+  const writable = <{ $c?: number[] }>(<unknown>instance);
+  const fields = writable.$c ?? (instance.year(), writable.$c!);
+  const at = fields.length > 10 ? 10 : 0;
+
+  return [fields[at]!, fields[at + 1]!, fields[at + 2]!, ...fields.slice(3, 7)];
+};
+
+/**
+ * The time of the day of a wall clock in milliseconds.
+ */
+const timeOf = (wall: number[]): number =>
+  ((wall[3]! * 60 + wall[4]!) * 60 + wall[5]!) * 1e3 + wall[6]!;
+
+/**
  * Adds `preciseDiff()` and `yuga.preciseDiff()`. `yugajs/extension/precise-diff`.
  *
  * NOTE: Installs the `duration` plugin (`yugajs/plugin/duration`) for durations.
  */
 export const preciseDiff: yuga.Extension<undefined> = (_, { prototype }, factory) => {
   factory.plug(duration);
+
+  const { fromWall } = factory.$;
 
   const named = (unit: yuga.Unit): string => {
     const name = names[<yuga.Unit.Short>factory.$.unit(unit)];
@@ -148,9 +179,103 @@ export const preciseDiff: yuga.Extension<undefined> = (_, { prototype }, factory
   };
 
   /**
+   * The epoch milliseconds of a date in UTC (`fromWall` has the years 0-99, and overflows).
+   */
+  const utc = (year: number, month: number, date: number): number =>
+    fromWall([year, month, date, 0, 0, 0, 0], "UTC");
+
+  /**
+   * The duration from the earlier of `a` and `b` to the later in parts, `[years, months, weeks,
+   * days, hours, minutes, seconds, milliseconds]` up to the largest unit (Temporal's name), the
+   * same as Temporal's `until` to the millisecond. `undefined` for instances in two time zones, and
+   * near the ends of the range (Temporal is asked instead).
+   *
+   * - The date part is Temporal's `DifferenceZonedDateTime`: from the date of the earlier to the date
+   *   of the later at the time of the earlier, a day back (two in a DST change) while that is past
+   *   the later. A month needs the date of the earlier as it is (Jan 31 to Apr 30 is 2 months and
+   *   30 days), the days are counted from the months added to it (clamped to the end of the month:
+   *   from Jan 31, 2025 to Mar 1 is 1 month, to Feb 28, and 1 day).
+   * - The time part is exact time, from that wall clock to the later.
+   *
+   * NOTE: perf, Temporal took 2 µs for its objects.
+   */
+  const parts = (a: yuga.Yuga, b: yuga.Yuga, largest: string): number[] | undefined => {
+    const [from, to] = a.$e > b.$e ? [b, a] : [a, b];
+    const result = [0, 0, 0, 0, 0, 0, 0, 0];
+    let time = to.$e - from.$e;
+
+    // NOTE: Milliseconds past 2^53 (across most of the range) aren't exact.
+    if (!Number.isSafeInteger(time)) return undefined;
+
+    if (!timeUnits.includes(largest)) {
+      const start = isoWallOf(from);
+      const wall = isoWallOf(to);
+
+      if (a.$z !== b.$z) return undefined;
+
+      const date = [...start];
+
+      if (start[0] !== wall[0] || start[1] !== wall[1] || start[2] !== wall[2]) {
+        date[0] = wall[0]!;
+        date[1] = wall[1]!;
+
+        let back = timeOf(wall) < timeOf(start) ? 1 : 0;
+        let epoch;
+
+        do date[2] = wall[2]! - back++;
+        while (to.$e < (epoch = fromWall(date, from.$z)));
+
+        // NOTE: The date of the earlier clamped to the end of a (0-indexed, overflowing) month.
+        const clamped = (year: number, month: number) =>
+          Math.min(start[2]!, (utc(year, month + 1, 1) - utc(year, month, 1)) / 864e5);
+        const end = utc(date[0]!, date[1]!, date[2]!);
+        // NOTE: A day or two back can be in the month before.
+        const last = new Date(end);
+        const year = last.getUTCFullYear();
+        const month = last.getUTCMonth();
+        let days = (end - utc(start[0]!, start[1]!, start[2]!)) / 864e5;
+
+        time = to.$e - epoch;
+
+        if (largest === "week") {
+          days -= (result[2] = Math.floor(days / 7)) * 7;
+        } else if (largest !== "day") {
+          const months =
+            (year - start[0]!) * 12 + month - start[1]! - +(start[2]! > last.getUTCDate());
+
+          result[0] = largest === "year" ? Math.floor(months / 12) : 0;
+          result[1] = months - result[0] * 12;
+          days =
+            (end -
+              utc(
+                start[0]! + result[0],
+                start[1]! + result[1],
+                clamped(start[0]! + result[0], start[1]! + result[1])
+              )) /
+            864e5;
+        }
+
+        result[3] = days;
+      }
+
+      // NOTE: Temporal reads the length of the day after (to round the time, by nothing here),
+      // past the range of dates it throws.
+      date[2]!++;
+      if (Number.isNaN(fromWall(date, from.$z))) return undefined;
+    }
+
+    // NOTE: The time is balanced up to the hour, or to the largest time unit.
+    for (let at = Math.max(0, timeUnits.indexOf(largest)); at < 4; at++)
+      time -= (result[at + 4] = Math.floor(time / sizes[at]!)) * sizes[at]!;
+
+    return result.every(Number.isFinite) ? result : undefined;
+  };
+
+  /**
    * Temporal's duration from `b` to `a` (negative when `a` is the earlier), counted from the
-   * earlier of the two in the time zone of `a` and negated when needed. `undefined` when either is
-   * invalid, or when Temporal can't count the calendar units without leaving the range of dates.
+   * earlier of the two in the time zone of `a` and negated when needed: its parts (see `parts`)
+   * when nothing is rounded (to the millisecond). `undefined` when either is invalid, or when
+   * Temporal can't count the calendar units without leaving the range of dates.
    *
    * NOTE: The options are checked first, for invalid instances too: a zero difference throws the
    * same `RangeError`s (an unknown unit, a smallest unit larger than the largest, an unknown mode).
@@ -162,7 +287,7 @@ export const preciseDiff: yuga.Extension<undefined> = (_, { prototype }, factory
     a: yuga.Yuga,
     b: yuga.Yuga,
     { largest = "year", smallest = "millisecond", roundingMode = "trunc" }: yuga.PreciseDiffOptions
-  ): Temporal.Duration | undefined => {
+  ): Temporal.Duration | number[] | undefined => {
     const later = a.$e > b.$e;
     const options = {
       largestUnit: <"year">named(largest),
@@ -171,6 +296,16 @@ export const preciseDiff: yuga.Extension<undefined> = (_, { prototype }, factory
         ((!later && reverse[roundingMode]) || roundingMode)
       ),
     };
+
+    // NOTE: perf, the options are valid (any largest unit is at least a millisecond).
+    if (<string>options.smallestUnit === "millisecond" && modes.test(roundingMode)) {
+      if (!a.$v || !b.$v) return undefined;
+
+      const span = parts(a, b, options.largestUnit);
+
+      if (span) return span.map((part) => (later ? part : -part) + 0);
+    }
+
     const zero = new Temporal.ZonedDateTime(0n, "UTC");
     const id = a.$T?.timeZoneId;
 
@@ -198,17 +333,48 @@ export const preciseDiff: yuga.Extension<undefined> = (_, { prototype }, factory
   ): never {
     const that = factory(other);
 
-    // NOTE: `never` for both overloads.
-    if (options !== true) return <never>factory.duration(until(this, that, options) ?? NaN);
+    if (options !== true) {
+      const span = until(this, that, options);
 
-    const {
-      years = NaN,
-      months = NaN,
-      days = NaN,
-      hours = NaN,
-      minutes = NaN,
-      seconds = NaN,
-    } = until(this, that, { smallest: "s" })?.abs() ?? {};
+      // NOTE: `never` for both overloads.
+      return <never>factory.duration(
+        Array.isArray(span)
+          ? {
+              y: span[0],
+              M: span[1],
+              w: span[2],
+              d: span[3],
+              h: span[4],
+              m: span[5],
+              s: span[6],
+              ms: span[7],
+            }
+          : (span ?? NaN)
+      );
+    }
+
+    // NOTE: The parts to the second (the rest cut off) from the earlier of the two, computed (see
+    // `parts`) or Temporal's.
+    let span = this.$v && that.$v ? parts(this, that, "year") : [];
+
+    if (!span) {
+      const duration = <Temporal.Duration | undefined>until(this, that, { smallest: "s" });
+
+      span = duration
+        ? [
+            duration.years,
+            duration.months,
+            0,
+            duration.days,
+            duration.hours,
+            duration.minutes,
+            duration.seconds,
+          ].map(Math.abs)
+        : [];
+    }
+
+    const [years = NaN, months = NaN, , days = NaN, hours = NaN, minutes = NaN, seconds = NaN] =
+      span;
 
     return <never>{
       years,
