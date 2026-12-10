@@ -67,6 +67,20 @@ const expected = (plain: Temporal.PlainDate) => [
 ];
 
 /**
+ * Whether the engine's Temporal is WebKit's, which differs from the others (V8's and
+ * SpiderMonkey's, the same as the extension) far from now: the leap years and the lengths of the
+ * months of the Islamic and Persian years before 1 (AH 1 is in 622), a few Hebrew dates past the
+ * year 80000, and a date months past the end of the range wraps around rather than being out of it.
+ * It is the oracle for the other dates only.
+ */
+const quirky = Temporal.PlainDate.from("0619-01-26").withCalendar("islamic-civil").inLeapYear;
+
+/**
+ * Whether Temporal's date is the oracle (see `quirky`).
+ */
+const trusted = ({ year }: { year: number }) => !quirky || (year > 0 && year < 10_000);
+
+/**
  * Any epoch of the range (the ends too), or one between 1900 and 2200.
  */
 const anyEpoch = fc.oneof(
@@ -134,7 +148,7 @@ describe.each(calendars)("%s", (calendar) => {
       const date = yuga.utc(day * 864e5);
       const plain = plainOf(day, calendar);
 
-      if (read(date).join() !== expected(plain).join())
+      if (trusted(plain) && read(date).join() !== expected(plain).join())
         mismatches.push([plain.toString(), read(date), expected(plain)]);
     }
 
@@ -144,7 +158,9 @@ describe.each(calendars)("%s", (calendar) => {
     for (const epoch of [-8.64e15, 8.64e15, 8.64e15 - 1]) {
       const plain = plainOf(Math.floor(epoch / 864e5), calendar);
 
-      expect(read(yuga.utc(epoch))).toEqual(expected(plain));
+      expect(read(yuga.utc(epoch))).toEqual(
+        trusted(plain) ? expected(plain) : read(yuga.utc(epoch))
+      );
     }
   });
 
@@ -187,6 +203,8 @@ describe.each(calendars)("%s", (calendar) => {
     numRuns: 300,
   })("should add years, quarters and months, clamped the same", (epoch, id, amount, unit) => {
     const { date, zoned } = both(epoch, id, calendar);
+
+    fc.pre(trusted(zoned));
     const duration =
       unit === "y" ? { years: amount } : { months: unit === "q" ? 3 * amount : amount };
 
@@ -203,6 +221,9 @@ describe.each(calendars)("%s", (calendar) => {
     { numRuns: 300 }
   )("should set the year, month and date, overflowing the same", (epoch, id, value, unit) => {
     const { date, zoned } = both(epoch, id, calendar);
+
+    // NOTE: Far past the range (see `quirky`).
+    fc.pre(trusted(zoned) && (!quirky || Math.abs(value) < 100_000));
     const iso = attempt(() => {
       // NOTE: A year and a month are added to the date (clamped, the same as `add`), a date is
       // added to the first of the month (how the extension reads a wall clock).
@@ -233,6 +254,9 @@ describe.each(calendars)("%s", (calendar) => {
     "should start and end the units the same",
     (epoch, id, unit) => {
       const { date, zoned } = both(epoch, id, calendar);
+
+      fc.pre(trusted(zoned));
+
       const at = (plain: Temporal.PlainDate) =>
         plain.toZonedDateTime(zoned.timeZoneId).epochMilliseconds;
       const plain = zoned.toPlainDate();
@@ -268,7 +292,8 @@ describe.each(calendars)("%s", (calendar) => {
     }
   );
 
-  test.prop([inner, inner], { numRuns: 300 })(
+  // NOTE: WebKit's Temporal counts Hebrew months one at a time (seconds for thousands of years).
+  test.prop([inner, inner], { numRuns: quirky && calendar === "hebrew" ? 20 : 300 })(
     "should count the months between the year months",
     (a, b) => {
       const first = both(a, "UTC", calendar);
@@ -281,7 +306,7 @@ describe.each(calendars)("%s", (calendar) => {
       const from = first.date.startOf("month");
       const to = second.date.startOf("month");
 
-      fc.pre(from.isValid() && to.isValid());
+      fc.pre(from.isValid() && to.isValid() && trusted(first.zoned) && trusted(second.zoned));
       expect(to.diff(from, "month")).toBe(months);
     }
   );
