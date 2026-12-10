@@ -78,22 +78,68 @@ export const valueOfAdd = (
  * `"floor"` (the instance's offset when it's valid), and the end is before the first instant after
  * the epoch that is its own floor (the next wall-clock unit, or a repeated one before it).
  *
- * NOTE: A floor that doesn't move back ends the search: when the transition skips the wall-clock
- * unit itself, its floor moves forward to the next one (America/Creston jumped from 00:01 to 01:01
- * on 1944-04-01, 01:00 is 02:00), the same instant again.
+ * A transition where the unit of the wall clock changes is a bound too, the unit's first instant:
+ *
+ * - When it skips the start of a unit (the same as a day whose midnight is skipped). Temporal moves
+ *   the skipped start forward by the whole gap instead: Africa/Abidjan went from 00:00:00 to
+ *   00:16:08 on 1912-01-01, the floor of 00:16:30 to the minute, 00:16:00, would be 00:32:08, and
+ *   America/Creston's hour of 00:00 ends at its jump from 00:01 to 01:01 on 1944-04-01.
+ * - When it goes back to the middle of another unit (Africa/Algiers went back from 00:00:00 to
+ *   23:57:09 on 1891-03-16): the minute before it ends there, and the floor of the one after it,
+ *   23:57:00, is before the transition, three minutes earlier.
+ *
+ * A transition back that stays in the unit isn't one: 01:30+10:30 on Lord Howe (back from
+ * 02:00+11:00) is in the hour of 01:00+11:00.
+ *
+ * NOTE: A floor that doesn't move back ends the search: when a transition skips the wall-clock
+ * unit, its floor moves forward to the next one, the same instant again.
  */
 const wallBoundsOf = (
   epoch: number,
   timeZone: string | undefined,
-  smallestUnit: "hour" | "minute" | "second"
+  size: number
 ): [number, number] => {
-  const round = (at: number, roundingMode: "floor" | "ceil") =>
-    fromEpoch(at, timeZone)!.round({ smallestUnit, roundingMode }).epochMilliseconds;
-  let next = round(epoch + 1, "ceil");
+  const smallestUnit = size > 6e4 ? "hour" : size > 1e3 ? "minute" : "second";
+  const at = (ms: number) => fromEpoch(ms, timeZone)!;
+  const floorOf = (instant: Temporal.ZonedDateTime) =>
+    instant.round({ smallestUnit, roundingMode: "floor" });
+  // NOTE: The wall clock truncated to the unit, as a number of units (the offsets are in seconds and
+  // the units divide a day, the same as the fields).
+  const unitOf = (instant: Temporal.ZonedDateTime) =>
+    Math.floor((instant.epochMilliseconds + instant.offsetNanoseconds / 1e6) / size);
+  // NOTE: A transition where the unit of the wall clock changes, `NaN` for any other.
+  const bound = (transition: Temporal.ZonedDateTime | null) =>
+    transition && unitOf(at(transition.epochMilliseconds - 1)) !== unitOf(transition)
+      ? transition.epochMilliseconds
+      : NaN;
+  const instant = at(epoch);
+  const floor = floorOf(instant);
+  const skipped = unitOf(floor) !== unitOf(instant);
+  let start = floor.epochMilliseconds;
+  let next = at(epoch + 1).round({ smallestUnit, roundingMode: "ceil" }).epochMilliseconds;
+  let before;
 
-  for (let floor; (floor = round(next - 1, "floor")) > epoch && floor < next;) next = floor;
+  while ((start = floorOf((before = at(next - 1))).epochMilliseconds) > epoch && start < next) {
+    next = start;
+  }
 
-  return [round(epoch, "floor"), next - 1];
+  start = floor.epochMilliseconds;
+
+  // NOTE: perf, the transitions are only looked up when the offset changes within the unit. `NaN`
+  // compares false, a transition that isn't a bound changes nothing.
+  const first =
+    skipped || floor.offsetNanoseconds !== instant.offsetNanoseconds
+      ? bound(at(epoch + 1).getTimeZoneTransition("previous"))
+      : NaN;
+  const last =
+    before.offsetNanoseconds === instant.offsetNanoseconds
+      ? NaN
+      : bound(instant.getTimeZoneTransition("next"));
+
+  return [
+    first > start || (skipped && first === first) ? first : start,
+    (last < next ? last : next) - 1,
+  ];
 };
 
 /**
@@ -136,7 +182,7 @@ export const boundsOf = (
         ? (<Writable>instance).$c![9]
         : epoch === epoch &&
           ((window = systemWindowOf(instance)), start < window[0] || next >= window[1]))
-      ? wallBoundsOf(epoch, $z, size > 6e4 ? "hour" : size > 1e3 ? "minute" : "second")
+      ? wallBoundsOf(epoch, $z, size)
       : start < -8.64e15 || next > 8.64e15
         ? [timeClip(start), timeClip(next - 1)]
         : [start, next - 1];
