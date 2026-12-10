@@ -1,5 +1,5 @@
 import type { yuga } from "./index.js";
-import { lengths, longUnits, shortUnit } from "./internal.js";
+import { calendar, lengths, longUnits, shortUnit } from "./internal.js";
 import { valueOfAdd } from "./manipulate.js";
 
 /**
@@ -9,7 +9,7 @@ import { valueOfAdd } from "./manipulate.js";
 const monthDiff = (a: yuga.Yuga, b: yuga.Yuga): number => {
   if (a.D < b.D) return -monthDiff(b, a);
 
-  const whole = (b.y - a.y) * 12 + (b.M - a.M);
+  const whole = calendar.months?.(a, b) ?? (b.y - a.y) * 12 + (b.M - a.M);
   const anchorOf = (months: number) => valueOfAdd(a, months, "M");
   const anchor = anchorOf(whole);
   const behind = b.$e < anchor;

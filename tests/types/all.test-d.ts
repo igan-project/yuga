@@ -6,6 +6,7 @@ import { bigIntSupport } from "yugajs/extension/big-int-support";
 import { buddhistEra } from "yugajs/extension/buddhist-era";
 import { businessDays } from "yugajs/extension/business-days";
 import { calendar, type CalendarFormats } from "yugajs/extension/calendar";
+import { calendarSystems } from "yugajs/extension/calendar-systems";
 import { customParseFormat } from "yugajs/extension/custom-parse-format";
 import { dayOfYear } from "yugajs/extension/day-of-year";
 import { fiscal, type FiscalQuarter } from "yugajs/extension/fiscal";
@@ -41,6 +42,7 @@ yuga.extend(bigIntSupport);
 yuga.extend(buddhistEra);
 yuga.extend(businessDays, { workingDays: [1, 2], holidays: ["2024-12-25"] });
 yuga.extend(calendar);
+yuga.extend(calendarSystems);
 yuga.extend(customParseFormat);
 yuga.extend(dayOfYear);
 yuga.extend(isBetween);
@@ -194,6 +196,15 @@ export const others: (yuga.Yuga | null)[] = [
   yuga.recurrence({ freq: "weekly", byDay: "MO" }, day).next(),
   yuga.parseZone("2024-01-01T10:00:00+05:00"),
   yuga.parseZone("2024-01-01 10:00 +05:00", "YYYY-MM-DD HH:mm Z", true),
+];
+// calendar systems (extension) next to the calendar words of `calendar()`: a known id is the instance
+export const calendars: (yuga.Yuga | string | number)[] = [
+  day.calendar("persian").add(1, "month"),
+  day.calendar("hebrew").monthCode(),
+  day.calendar("islamic-umalqura").year(),
+  day.calendar(),
+  yuga.calendar("persian"),
+  yuga("2024-05-15", { calendar: "persian" }),
 ];
 // fiscal years and quarters (extension) next to core's units
 export const fiscalValues: (number | yuga.Yuga | FiscalQuarter)[] = [

@@ -8,6 +8,7 @@ import { businessDays } from "yugajs/extension/business-days";
 import { durationFormat } from "yugajs/plugin/duration-format";
 import { interval } from "yugajs/plugin/interval";
 import { isDST } from "yugajs/extension/is-dst";
+import { calendarSystems } from "yugajs/extension/calendar-systems";
 import { recurrence } from "yugajs/plugin/recurrence";
 
 // NOTE: Node.js 26 has `Temporal` built in (see `.nvmrc`). Elsewhere, such as StackBlitz's in-browser
@@ -24,6 +25,7 @@ yuga.extend(businessDays, { holidays: ["2024-12-25"] });
 yuga.plug(durationFormat);
 yuga.plug(interval);
 yuga.extend(isDST);
+yuga.extend(calendarSystems);
 yuga.plug(recurrence);
 
 const show = (label: string, value: unknown) => console.log(label.padEnd(48), value);
@@ -89,6 +91,10 @@ show(
 show(
   'yuga.tz("2024-07-01", "Europe/Paris").isDST()',
   yuga.tz("2024-07-01", "Europe/Paris").isDST()
+);
+show(
+  'yuga("2024-03-20").calendar("persian").format("D MMMM YYYY")',
+  yuga("2024-03-20").calendar("persian").format("D MMMM YYYY")
 );
 
 // Plugins: `yuga.plug(…)` adds to the factory. `duration-format` installs `duration` too.

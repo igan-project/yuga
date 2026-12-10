@@ -117,6 +117,37 @@ describe("yuga.$.formatToken", () => {
       expect(instance.format(`[${index}] J`)).toBe(`${index} replaced`);
   });
 
+  it("should return the formatter it replaced", () => {
+    expect(yuga.$.formatToken("previous", () => "first")).toBeUndefined();
+
+    const first = yuga.$.formatToken("previous", () => "second")!;
+
+    expect(first(instance, yuga.en, <never>undefined)).toBe("first");
+    expect(instance.format("[a] previous")).toBe("a second");
+    // NOTE: A formatter can fall back to the one it replaced for the instances it leaves alone.
+    const month = yuga.$.formatToken("MMMM", (that, locale, format) =>
+      that.year() === 1999 ? "millennium" : month!(that, locale, format)
+    );
+
+    expect(instance.format("MMMM")).toBe("May");
+    expect(yuga("1999-05-15").format("MMMM")).toBe("millennium");
+  });
+
+  it("should set the month names of a template with a day before the month apart", () => {
+    const russian = yuga("2024-05-15").locale("ru");
+
+    expect(russian.format("D MMMM")).toBe("15 мая");
+
+    const inDate = yuga.$.formatToken("MMMM", () => "in a date", true);
+
+    expect(inDate!(russian, yuga.locales["ru"]!, <never>undefined)).toBe("мая");
+    expect(russian.format("D MMMM")).toBe("15 in a date");
+    // NOTE: The standalone one is the locale's.
+    expect(russian.format("MMMM")).toBe("май");
+    expect(yuga.$.formatToken("MMM", () => "short", true)).toBeTypeOf("function");
+    expect(russian.format("D MMM MMMM")).toBe("15 short in a date");
+  });
+
   it("should work from an extension", () => {
     yuga.extend(() => yuga.$.formatToken("TEST", ({ y }) => `year ${y}`));
 

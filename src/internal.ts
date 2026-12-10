@@ -7,6 +7,13 @@ import type { yuga } from "./index.js";
  */
 
 /**
+ * The hooks of `yugajs/extension/calendar-systems` (`yuga.$.calendar`), each unset until it is
+ * installed. They are the only places core steps on the calendar's fields (see `fieldsOf`,
+ * `wallEpoch`, `valueOfAdd`, `boundsOf`) and take an `undefined` answer for the ISO calendar.
+ */
+export const calendar: yuga.Utils["calendar"] = {};
+
+/**
  * Checks if the provided value is undefined.
  */
 export const isUndefined = (value: unknown): value is undefined => value === undefined;
@@ -468,6 +475,16 @@ export const fromWall = (wall: Wall, timeZone: string | undefined, prefer?: yuga
 };
 
 /**
+ * `fromWall` of an instance's wall clock (`wallOf`, in the instance's calendar), in a time zone.
+ */
+export const wallEpoch = (
+  instance: yuga.Yuga,
+  wall: Wall,
+  zone: string | undefined,
+  prefer?: yuga.Yuga
+): number => calendar.fromWall?.(instance, wall, zone, prefer) ?? fromWall(wall, zone, prefer);
+
+/**
  * The number of days in a (0-indexed, overflowing) month, `NaN` when either value isn't finite.
  */
 export const daysInMonth = (year: number, month: number): number => {
@@ -513,8 +530,10 @@ export const leapDay = (year: number): number =>
 export const weekOfYear = (instance: yuga.Yuga, weekStart: number, minimalDays: number): number => {
   const writable = <Writable>instance;
   const fields = writable.$c ?? (instance.year(), writable.$c!);
-  const y = fields[0]!;
-  const M = fields[1]!;
+  // NOTE: In another calendar the ISO date is after the calendar's (see `yuga.$.calendar`).
+  const at = fields.length > 10 ? 10 : 0;
+  const y = fields[at]!;
+  const M = fields[at + 1]!;
 
   if (y !== y) return NaN;
 
@@ -525,7 +544,7 @@ export const weekOfYear = (instance: yuga.Yuga, weekStart: number, minimalDays: 
   let day =
     (((367 * M + 5) / 12) | 0) +
     (M > 1 ? days - 367 : 0) +
-    fields[2]! -
+    fields[at + 2]! -
     ((fields[7]! - weekStart + 7) % 7) +
     6 -
     minimalDays;

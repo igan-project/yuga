@@ -37,8 +37,8 @@ describe("Runtime exports match the types", () => {
   const entries = distScripts().filter((file) => file.endsWith("/index.js"));
 
   it("should find every entry", () => {
-    // NOTE: Core, the two helper entries, 26 extensions and 8 plugins.
-    expect(entries).toHaveLength(1 + 2 + 26 + 8);
+    // NOTE: Core, the two helper entries, 27 extensions and 8 plugins.
+    expect(entries).toHaveLength(1 + 2 + 27 + 8);
   });
 
   it("should read the forms of the exports", () => {

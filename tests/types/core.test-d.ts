@@ -295,6 +295,10 @@ day.preciseDiff("2024-01-31");
 yuga.preciseDiff("2024-01-31", "2025-03-01");
 // @ts-expect-error -- yugajs/extension/is-dst.
 day.isDST();
+// @ts-expect-error -- yugajs/extension/calendar-systems.
+day.monthCode();
+// @ts-expect-error -- yugajs/extension/calendar-systems.
+yuga.calendar("persian");
 // @ts-expect-error -- yugajs/extension/business-days.
 day.isBusinessDay();
 // @ts-expect-error -- yugajs/extension/business-days.

@@ -236,6 +236,9 @@ importers:
       fast-check:
         specifier: 4.11.0
         version: 4.11.0
+      jalali-plugin-dayjs:
+        specifier: 1.1.4
+        version: 1.1.4
       knip:
         specifier: 6.54.0
         version: 6.54.0(@clack/prompts@1.9.0)
@@ -254,6 +257,9 @@ importers:
       moment-fquarter:
         specifier: 1.0.0
         version: 1.0.0
+      moment-hijri:
+        specifier: 3.0.0
+        version: 3.0.0
       moment-parseformat:
         specifier: 4.0.0
         version: 4.0.0
@@ -1888,6 +1894,9 @@ packages:
     resolution: {integrity: sha512-4SrR7AdnY11LHfDKTZY1u6Ga3RuxZdl3YKWWShO5iyuG5h8QS4GD2tOb04peBJ5I7pXbR+CGBNEhTcwK+FzN3g==}
     engines: {node: '>=20'}
 
+  jalali-plugin-dayjs@1.1.4:
+    resolution: {integrity: sha512-d62QGMTufGQ1TSov4a85gBU58PA8aL6wVQs9BnC3+d/VA+v4Sq0OqM3o6RoY+/VZjliYJroGIPwlSVf7uLnZ3w==}
+
   jiti@2.7.0:
     resolution: {integrity: sha512-AC/7JofJvZGrrneWNaEnJeOLUx+JlGt7tNa0wZiRPT4MY1wmfKjt2+6O2p2uz2+skll8OZZmJMNqeke7kKbNgQ==}
     hasBin: true
@@ -2007,6 +2016,9 @@ packages:
 
   moment-fquarter@1.0.0:
     resolution: {integrity: sha512-ZmWG9xRHz2FcJt+tm+KB8gPevsS7t9FiyBfjz/io6DYqz2YmC0QRaKfGRYUbo6dIh7fLoKlwU361TTkS3AndtQ==}
+
+  moment-hijri@3.0.0:
+    resolution: {integrity: sha512-UcBcbHDA8ToVcKjY+vBEa/hI3GZYraueavWUSLY2TdrHDHhx+wUpRw96rssAqsbT4xo/TMimwQVBP4KhJ3EN5A==}
 
   moment-parseformat@4.0.0:
     resolution: {integrity: sha512-0V4ICKnI1npglqrMSDK2y8WxOdN79DkMoIexzY3P+jr2wNfbB4J81BgjFfHsj18wBsV7FdKCWyCHcezzH0xlyg==}
@@ -3669,6 +3681,8 @@ snapshots:
 
   is-safe-filename@0.1.1: {}
 
+  jalali-plugin-dayjs@1.1.4: {}
+
   jiti@2.7.0: {}
 
   jju@1.4.0: {}
@@ -3768,6 +3782,10 @@ snapshots:
   moment-duration-format@2.3.2: {}
 
   moment-fquarter@1.0.0: {}
+
+  moment-hijri@3.0.0:
+    dependencies:
+      moment: 2.31.0
 
   moment-parseformat@4.0.0: {}
 

@@ -1,0 +1,177 @@
+import { calendarSystems } from "@/extension/calendar-systems/index.js";
+import { customParseFormat } from "@/extension/custom-parse-format/index.js";
+import { weeks } from "@/extension/weeks/index.js";
+import { yuga } from "@/index.js";
+import { recurrence } from "@/plugin/recurrence/index.js";
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
+
+beforeAll(() => {
+  yuga.extend(weeks);
+  yuga.extend(customParseFormat);
+  yuga.extend(calendarSystems);
+  yuga.plug(recurrence);
+});
+
+afterEach(() => {
+  yuga.locale("en");
+});
+
+const strict = (text: string) =>
+  yuga(text, { format: "YYYY/MM/DD", calendar: "persian", strict: true }).isValid();
+
+describe("Calendar changes", () => {
+  it("should read the fields again when the locale changes the calendar", () => {
+    const persian = yuga.utc("2024-03-20").calendar("persian");
+
+    expect(persian.year()).toBe(1403);
+    expect(persian.locale("en").year()).toBe(2024);
+    expect(persian.locale("en").startOf("month").format("YYYY-MM-DD")).toBe("2024-03-01");
+
+    const iso = yuga.utc("2024-03-20");
+
+    expect(iso.year()).toBe(2024);
+    expect(iso.locale("en-u-ca-persian").year()).toBe(1403);
+  });
+
+  it("should measure the difference in the calendar of the instance", () => {
+    const persian = yuga.utc("2024-03-20").calendar("persian");
+
+    const later = persian.add(3, "month");
+
+    expect(persian.diff(later.format(), "month")).toBe(-3);
+    expect(persian.diff(yuga.utc(later.format()), "month")).toBe(-3);
+    expect(yuga.utc(later.format()).diff(persian, "month")).toBe(3);
+
+    // NOTE: A leap year of the Hebrew calendar has 13 months: 19 years are 235 months.
+    const hebrew = yuga.utc("2024-03-20").calendar("hebrew");
+
+    expect(hebrew.diff(hebrew.add(19, "year"), "month")).toBe(-235);
+    expect(hebrew.add(19, "year").diff(hebrew, "month")).toBe(235);
+    expect(hebrew.add(19, "year").diff(hebrew, "quarter")).toBe(78);
+  });
+});
+
+describe("Month codes", () => {
+  it("should name the month in the ISO calendar, and be empty when invalid", () => {
+    expect(yuga.utc("2024-03-20").monthCode()).toBe("M03");
+    expect(yuga.utc("2024-03-20").calendar("hebrew").monthCode()).toBe("M06");
+    expect(yuga("x").monthCode()).toBe("");
+    expect(yuga("x").calendar("hebrew").monthCode()).toBe("");
+  });
+});
+
+describe("Parsing", () => {
+  it("should default the missing parts of a date to today in the calendar", () => {
+    const now = yuga().calendar("persian");
+
+    // NOTE: The system's time zone, UTC and another one.
+    const times = [
+      yuga("10:30", { format: "HH:mm", calendar: "persian" }),
+      yuga.utc("10:30", "HH:mm", "fa-u-ca-persian"),
+    ];
+
+    yuga.calendar("persian");
+    times.push(yuga.tz("10:30", "HH:mm", "Asia/Tehran"));
+
+    for (const time of times) {
+      expect(time.year()).toBe(now.year());
+      expect(time.format("HH:mm")).toBe("10:30");
+    }
+
+    expect(yuga("10:30", "HH:mm", "fa-u-ca-persian").year()).toBe(now.year());
+    expect(yuga("10:30", "HH:mm").year()).toBe(yuga().year());
+  });
+
+  it("should parse strictly with the calendar option", () => {
+    expect(strict("1403/01/01")).toBe(true);
+    expect(strict("1403/13/01")).toBe(false);
+  });
+
+  it("should ignore an unknown calendar option", () => {
+    const date = yuga("2024-03-20", { calendar: "bogus", utc: true });
+
+    expect([date.year(), date.calendar()]).toEqual([2024, "iso8601"]);
+  });
+});
+
+describe("Format", () => {
+  it("should have ISO weeks in any calendar", () => {
+    const date = yuga.utc("2024-03-20");
+
+    for (const calendar of ["persian", "hebrew", "islamic-umalqura", "chinese"]) {
+      const other = date.calendar(calendar);
+
+      expect([calendar, other.week(), other.format("W")]).toEqual([calendar, 12, "12"]);
+      expect([calendar, other.isoWeekYear()]).toEqual([calendar, 2024]);
+    }
+
+    // NOTE: The last days of 2024 are in week 1 of 2025, and the first of 2021 in week 53 of 2020.
+    expect(yuga.utc("2024-12-30").calendar("persian").isoWeekYear()).toBe(2025);
+    expect(yuga.utc("2021-01-01").calendar("hebrew").isoWeekYear()).toBe(2020);
+  });
+
+  it("should count the ISO weeks of the ISO year", () => {
+    // NOTE: 2020 has 53 ISO weeks, 2021 has 52.
+    expect(yuga.utc("2020-06-01").calendar("persian").isoWeeksInYear()).toBe(53);
+    expect(yuga.utc("2021-06-01").calendar("hebrew").isoWeeksInYear()).toBe(52);
+  });
+
+  it("should format the default template in the ISO calendar", () => {
+    const date = yuga.utc("2024-03-20T10:20:30").calendar("persian");
+
+    expect(date.format()).toBe("2024-03-20T10:20:30Z");
+    expect(+yuga(date.format())).toBe(+date);
+    expect(yuga.tz("2024-03-20T10:20:30", "Asia/Tehran").calendar("persian").format()).toBe(
+      "2024-03-20T10:20:30+03:30"
+    );
+    expect(date.format("YYYY-MM-DD")).toBe("1403-01-01");
+    expect(yuga.utc("2024-03-20T10:20:30").format()).toBe("2024-03-20T10:20:30Z");
+  });
+});
+
+describe("Recurrence", () => {
+  it("should recur in the ISO calendar with a calendar set", () => {
+    yuga.calendar("persian");
+
+    const rule = yuga.recurrence({ freq: "daily", count: 3 }, yuga.utc("2024-03-20T10:00:00"));
+
+    expect(rule.all().map((date) => date.toISOString())).toEqual([
+      "2024-03-20T10:00:00.000Z",
+      "2024-03-21T10:00:00.000Z",
+      "2024-03-22T10:00:00.000Z",
+    ]);
+    expect(rule.toString()).toContain("DTSTART:20240320T100000");
+    expect(rule.next("2024-03-20T11:00:00Z")?.toISOString()).toBe("2024-03-21T10:00:00.000Z");
+    expect(rule.previous("2024-03-22T00:00:00Z")?.toISOString()).toBe("2024-03-21T10:00:00.000Z");
+
+    const monthly = yuga.recurrence({
+      freq: "monthly",
+      count: 3,
+      start: yuga.utc("2024-01-31T10:00:00").calendar("hebrew"),
+    });
+
+    expect(monthly.all().map((date) => date.toISOString())).toEqual([
+      "2024-01-31T10:00:00.000Z",
+      "2024-03-31T10:00:00.000Z",
+      "2024-05-31T10:00:00.000Z",
+    ]);
+    expect(
+      yuga.recurrence("DTSTART:20240320T100000Z\nRRULE:FREQ=DAILY;COUNT=2").all()
+    ).toHaveLength(2);
+  });
+});
+
+describe("Format tokens", () => {
+  it("should keep a token added for dates only, and read other templates literally", () => {
+    const date = yuga.utc("2024-05-15");
+
+    yuga.$.formatToken("XYZ", () => "in date", true);
+    yuga.$.formatToken("OTHER", () => "other");
+
+    expect(date.format("OTHER")).toBe("other");
+    expect(date.format("D XYZ")).toBe("15 in date");
+    expect(date.format("YYYY XYZ")).toBe("2024 in date");
+    expect(yuga.$.formatToken("constructor", () => "a")).toBeUndefined();
+    expect(yuga.$.formatToken("toString", () => "b")).toBeUndefined();
+  });
+});

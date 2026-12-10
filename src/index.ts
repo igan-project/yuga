@@ -1,9 +1,9 @@
 import { diff } from "./diff.js";
 import { format, isoYear, offsetString, pad } from "./format.js";
 import {
+  calendar,
   fieldsAt,
   fromEpoch,
-  fromWall,
   integer,
   isYuga,
   isUndefined,
@@ -12,6 +12,7 @@ import {
   sameWindow,
   shortUnit,
   timeClip,
+  wallEpoch,
   wallOf,
   leapDay,
   weekOfYear,
@@ -169,7 +170,7 @@ const withOffset = (
  */
 const move = (instance: yuga.Yuga, zone: string | undefined, keepLocalTime?: boolean): yuga.Yuga =>
   Yuga.create(
-    keepLocalTime && instance.$v ? fromWall(wallOf(instance), zone) : instance.$e,
+    keepLocalTime && instance.$v ? wallEpoch(instance, wallOf(instance), zone) : instance.$e,
     zone,
     instance.$l
   );
@@ -403,7 +404,7 @@ export class Yuga {
       instance.$z = zone;
       instance.$l = localeName ?? current;
       instance.$d = temporal;
-      instance.$c = undefined;
+      instance.$c = calendar.fields?.(instance);
 
       return;
     }
@@ -428,7 +429,7 @@ export class Yuga {
           !parsable.nanosecond
         ? parsable
         : undefined;
-    instance.$c = undefined;
+    instance.$c = calendar.fields?.(instance);
   }
 
   /**
@@ -519,7 +520,7 @@ export class Yuga {
       return this;
     }
 
-    return derive(this, fromWall(wall, this.$z, this));
+    return derive(this, wallEpoch(this, wall, this.$z, this));
   }
 
   // NOTE: perf, numbers pay one `typeof`, objects go through `shiftBy`.
@@ -573,7 +574,13 @@ export class Yuga {
   diff(that?: yuga.Parsable, unit?: yuga.Unit, options?: boolean | yuga.DiffOptions): number {
     const other = isYuga(that) ? that : yuga(that);
 
-    return diff(this, other.$z === this.$z ? other : derive(this, other.$e), unit, options);
+    // NOTE: In the zone and calendar (the locale) of this one.
+    return diff(
+      this,
+      other.$z === this.$z && other.$l === this.$l ? other : derive(this, other.$e),
+      unit,
+      options
+    );
   }
 
   format(template?: string): string {
@@ -598,6 +605,11 @@ export class Yuga {
 
     // NOTE: An unknown locale keeps the current one, the same as Day.js.
     instance.$l = locale(preset, object, true) ?? this.$l;
+    // NOTE: The fields are in the calendar of the locale.
+    if (calendar.fields) {
+      instance.$c = undefined;
+      instance.$c = calendar.fields(instance);
+    }
 
     return instance;
   }
@@ -1237,6 +1249,11 @@ declare namespace yuga {
      * locale by default, or the locale of a parsed instance.
      */
     locale?: string | Locale;
+    /**
+     * The calendar of the instance (`"persian"`, `"hebrew"`…), its locale gets it
+     * (`"en-u-ca-persian"`). Needs `yugajs/extension/calendar-systems`, it is ignored without it.
+     */
+    calendar?: string;
   }
 
   /**

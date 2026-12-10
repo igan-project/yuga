@@ -81,7 +81,11 @@ const english: Record<Bucket, string> = {
  * ```
  */
 export const calendar: yuga.Extension<undefined> = () => {
-  (<yuga.Mutable>Yuga.prototype).calendar = function (referenceTime, formats) {
+  (<yuga.Mutable>Yuga.prototype).calendar = function (
+    this: yuga.Yuga,
+    referenceTime?: yuga.Parsable,
+    formats?: CalendarFormats
+  ) {
     // NOTE: perf, the day difference is wall-clock math (`Date.UTC` of the fields) against the
     // start of the reference's day in the instance's zone, not `startOf` and `diff`. A falsy
     // reference is now, the same as Day.js's `referenceTime || undefined`.
@@ -131,5 +135,5 @@ export const calendar: yuga.Extension<undefined> = () => {
     const word = rtf.format(Math.floor(diff), "day");
 
     return `${word.charAt(0).toLocaleUpperCase(locale.name)}${word.slice(1)} ${this.format(time)}`;
-  };
+  } as never;
 };
