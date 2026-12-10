@@ -87,3 +87,11 @@ trunc
 Dzongkha
 MMMMD
 اسفند
+Alem
+Amete
+Chaitra
+Dershowitz
+Hinnant
+molad
+Reingold
+Tishrei
