@@ -330,6 +330,46 @@ export const sameWindow = (
 };
 
 /**
+ * The epoch of a wall clock read as UTC (`epoch`) close to a transition of a time zone, from the
+ * offset window of `epoch` and its neighbors, `undefined` for two transitions within a day of it.
+ *
+ * NOTE: Offsets are less than a day, every epoch of the wall clock is within a day of it (the same
+ * bounds as Temporal's disambiguation). With one transition there, the offset before it gives the
+ * earlier epoch when it's valid (the only one, or the first of a repeated time) and moves a skipped
+ * time forward by the gap, the offset after it gives the only epoch otherwise. A repeated time
+ * keeps the offset after the transition when the instance has it (see `fromWall`).
+ *
+ * NOTE: perf, two offset lookups (cached) rather than Temporal, which took about 7 times as long.
+ * It's a function of its own: written in `fromWall`, setting a month in a time zone away from any
+ * transition was a third slower.
+ */
+const acrossTransition = (
+  epoch: number,
+  timeZone: string,
+  window: OffsetWindow,
+  prefer: yuga.Yuga | undefined
+): number | undefined => {
+  const before = epoch - 864e5 < window[0] ? offsetWindowOf(window[0] - 1, timeZone) : window;
+  const after = epoch + 864e5 < window[1] ? window : offsetWindowOf(window[1], timeZone);
+  const earlier = epoch - before[2];
+  const later = epoch - after[2];
+
+  // NOTE: The windows are the same or next to each other, and cover a day on either side.
+  if (epoch - 864e5 >= before[0] && epoch + 864e5 < after[1] && before[1] >= after[0])
+    return timeClip(
+      earlier < before[1]
+        ? later >= after[0] && prefer && fromWall(wallOf(prefer), "UTC") - prefer.$e === after[2]
+          ? later
+          : earlier
+        : later < after[0]
+          ? earlier
+          : later
+    );
+
+  return undefined;
+};
+
+/**
  * Converts wall-clock values in a time zone into epoch milliseconds, `NaN` when invalid. An
  * `undefined` time zone is the system's.
  *
@@ -337,8 +377,8 @@ export const sameWindow = (
  * 0, 32]` is February 1st), times the time zone skips move forward and repeated times use the
  * earlier offset (the same as `Date`, and Temporal's `"compatible"` disambiguation).
  *
- * NOTE: Only time zones other than the system's and UTC build a Temporal value, and only close to
- * their transitions (see `offsetWindowOf`).
+ * NOTE: Only time zones other than the system's and UTC build a Temporal value, and only for two
+ * transitions within a day of the wall clock (see `offsetWindowOf` and `acrossTransition`).
  *
  * @param prefer - An instance whose offset is kept when the time zone has it for the wall clock,
  *   Temporal's `offset: "prefer"` (the minute 0 of the second 01:30 of a DST fall back is the
@@ -385,9 +425,14 @@ export const fromWall = (wall: Wall, timeZone: string | undefined, prefer?: yuga
 
   if (timeZone) {
     // NOTE: Two days away from any transition (more than any offset) the wall clock has one epoch.
-    const [start, end, offset] = offsetWindowOf(epoch, timeZone);
+    const window = offsetWindowOf(epoch, timeZone);
 
-    if (epoch - 1.728e8 >= start && epoch + 1.728e8 < end) return timeClip(epoch - offset);
+    if (epoch - 1.728e8 >= window[0] && epoch + 1.728e8 < window[1])
+      return timeClip(epoch - window[2]);
+
+    const resolved = acrossTransition(epoch, timeZone, window, prefer);
+
+    if (!isUndefined(resolved)) return resolved;
   }
 
   if (prefer) {
