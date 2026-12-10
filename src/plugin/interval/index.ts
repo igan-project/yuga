@@ -635,24 +635,44 @@ class Interval {
 
   formatRange(options?: Intl.DateTimeFormatOptions): string {
     const { start } = this;
-    const key = `${start.$l} ${start.$z}`;
 
-    // NOTE: perf, building a formatter is slow, the default ones are kept by locale and time zone.
-    return this.isValid()
-      ? (options
-          ? formatter(start, options)
-          : (formats[key] ??= formatter(start, { dateStyle: "medium" }))
-        ).formatRange(start.$e, this.end.$e)
-      : invalid;
+    if (!this.isValid()) return invalid;
+
+    // NOTE: perf, building a formatter takes about 40 µs, they are kept by locale and the options
+    // `Intl` reads (`formatter`'s, own properties over the time zone). Each value is keyed with its
+    // type, an `undefined` one (the system's time zone) isn't a missing one. Objects and symbols
+    // (`Intl` converts them, or throws) are read every time.
+    const settings = options ?? { dateStyle: "medium" };
+    const entries = Object.entries({ timeZone: start.$z, ...settings });
+    const key = entries.every(([, value]) => primitives.has(typeof value))
+      ? `${start.$l} ${JSON.stringify(entries.map(([name, value]) => [name, typeof value, value]))}`
+      : undefined;
+    let format = key === undefined ? undefined : formats.get(key);
+
+    if (!format) {
+      format = formatter(start, settings);
+
+      if (key !== undefined) {
+        if (formats.size > 999) formats.clear();
+        formats.set(key, format);
+      }
+    }
+
+    return format.formatRange(start.$e, this.end.$e);
   }
 }
 
 const invalid = "Invalid Interval";
 
 /**
- * The formatters of `formatRange` without options, by locale and time zone.
+ * The types of the option values `formatRange` keeps its formatters by.
  */
-const formats: Record<string, Intl.DateTimeFormat> = Object.create(null);
+const primitives = new Set(["boolean", "number", "string", "undefined"]);
+
+/**
+ * The formatters of `formatRange`, by locale, time zone and options, at most 1000.
+ */
+const formats = new Map<string, Intl.DateTimeFormat>();
 
 /**
  * A formatter in the locale and time zone of an instance, in English (the built-in locale) when the

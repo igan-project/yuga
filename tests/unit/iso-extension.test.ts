@@ -227,6 +227,25 @@ describe("ISO 8601 and RFC 9557 with yugajs/extension/iso", () => {
   );
 });
 
+// NOTE: The dates of Temporal's fields, `undefined` when they don't exist (week 53 of a year
+// with 52, day 366 of a common year).
+const weekDate = (year: number, week: number, weekday: number) => {
+  const start = new Temporal.PlainDate(year, 1, 4);
+  const date = start.add({ days: (week - 1) * 7 + weekday - start.dayOfWeek });
+
+  return date.yearOfWeek === year && date.weekOfYear === week ? String(date) : undefined;
+};
+const ordinalDate = (year: number, ordinal: number) => {
+  const date = new Temporal.PlainDate(year, 1, 1).add({ days: ordinal - 1 });
+
+  return date.year === year && ordinal > 0 ? String(date) : undefined;
+};
+const read = (input: string) => {
+  const date = yuga.utc(input);
+
+  return date.isValid() ? date.toISOString().split("T")[0] : undefined;
+};
+
 describe("yugajs/extension/iso", () => {
   it.each([
     ["2024-W20-3", "2024-05-15"],
@@ -287,6 +306,34 @@ describe("yugajs/extension/iso", () => {
     "2024-136T25:00X",
   ])("should be invalid for %s", (input) => {
     expect(yuga(input).isValid()).toBe(false);
+  });
+
+  it("should read every week and ordinal date the same as Temporal, and the dates that don't exist", () => {
+    const years = [
+      0, 1, 2, 3, 4, 99, 100, 1582, 1600, 1899, 1900, 1970, 2000, 2020, 2024, 9998, 9999,
+    ];
+
+    for (let year = 2000; year < 2030; year++) years.push(year);
+
+    for (const year of years) {
+      const y = String(year).padStart(4, "0");
+
+      for (let week = 0; week < 56; week++)
+        for (let weekday = 1; weekday < 8; weekday++)
+          expect([
+            y,
+            week,
+            weekday,
+            read(`${y}-W${String(week).padStart(2, "0")}-${weekday}`),
+          ]).toEqual([y, week, weekday, weekDate(year, week, weekday)]);
+
+      for (let ordinal = 0; ordinal < 368; ordinal++)
+        expect([y, ordinal, read(`${y}-${String(ordinal).padStart(3, "0")}`)]).toEqual([
+          y,
+          ordinal,
+          ordinalDate(year, ordinal),
+        ]);
+    }
   });
 
   it("should leave other strings to core, and formats to custom-parse-format", () => {

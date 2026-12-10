@@ -730,6 +730,36 @@ describe("Output", () => {
     expect(invalid.formatRange()).toBe("Invalid Interval");
   });
 
+  // NOTE: The formatters are kept by the options `Intl` reads: an `undefined` time zone is the
+  // system's, inherited options are ignored (the options are spread), each in any order of calls.
+  it("should keep apart options that only differ by an undefined or inherited value", () => {
+    const tokyo = value.tz("Asia/Tokyo");
+    const expected = (options: Intl.DateTimeFormatOptions) =>
+      new Intl.DateTimeFormat("en", options).formatRange(+value.start, +value.end);
+    const system = expected({ hour: "numeric", timeZone: undefined });
+    const inTokyo = expected({ hour: "numeric", timeZone: "Asia/Tokyo" });
+    const inherited = <Intl.DateTimeFormatOptions>Object.create({ dateStyle: "full" });
+
+    expect(system).not.toBe(inTokyo);
+
+    for (let round = 0; round < 2; round++) {
+      expect(tokyo.formatRange({ hour: "numeric", timeZone: undefined })).toBe(system);
+      expect(tokyo.formatRange({ hour: "numeric" })).toBe(inTokyo);
+      expect(tokyo.formatRange({ hour: "numeric", timeZone: undefined })).toBe(system);
+      expect(tokyo.formatRange(inherited)).toBe(expected({ timeZone: "Asia/Tokyo" }));
+      expect(tokyo.formatRange({})).toBe(expected({ timeZone: "Asia/Tokyo" }));
+      expect(tokyo.formatRange({ dateStyle: "full" })).toBe(
+        expected({ timeZone: "Asia/Tokyo", dateStyle: "full" })
+      );
+      expect(tokyo.formatRange({ hour: <"numeric">(<unknown>{ toString: () => "numeric" }) })).toBe(
+        inTokyo
+      );
+      expect(() => tokyo.formatRange({ hour: <"numeric">(<unknown>Symbol("hour")) })).toThrow(
+        TypeError
+      );
+    }
+  });
+
   it("should format a range in the system's time zone", () => {
     expect(spaces(yuga.interval(0, hour).formatRange({ timeStyle: "short" }))).toBe(
       "7:00 – 8:00 PM"

@@ -268,7 +268,14 @@ describe("Leap months", () => {
   test.prop([fc.integer({ min: Date.UTC(1900, 0, 1), max: Date.UTC(2100, 0, 1) })], {
     numRuns: 200,
   })("should add months across the leap months of Hebrew and Chinese years", (instant) => {
-    for (const calendar of ["hebrew", "chinese"]) {
+    // NOTE: WebKit's Hebrew years on Linux aren't V8's and SpiderMonkey's (5805 has 354 days rather
+    // than 355), the extension computes the calendar the same as the others.
+    const webkit =
+      typeof navigator !== "undefined" &&
+      /AppleWebKit/.test(navigator.userAgent) &&
+      !/Chrome/.test(navigator.userAgent);
+
+    for (const calendar of webkit ? ["chinese"] : ["hebrew", "chinese"]) {
       const date = yuga.utc(instant).calendar(calendar);
       const zoned = zonedOf(instant, "UTC", calendar);
 
@@ -531,6 +538,64 @@ describe("calendar()", () => {
     expect(yuga().locale("fa-IR-u-ca-persian").calendar()).toBe("persian");
     expect(yuga().locale("en-u-ca-bogus").calendar()).toBe("iso8601");
   });
+
+  // NOTE: Ids Temporal returns as they are skip it (see `canonical`), the others are Temporal's:
+  // every id of `Intl`, aliases, other cases and unknown ids, on an instance, globally, in a locale
+  // name and in a config.
+  const ids = [
+    ...Intl.supportedValuesOf("calendar"),
+    "islamicc",
+    "ethiopic-amete-alem",
+    "gregorian",
+    "Persian",
+    "HEBREW",
+    "Islamic-Civil",
+    "ISO8601",
+    "islamic-xyz",
+    "bogus",
+    "",
+    "persian ",
+    "u-ca-persian",
+  ].map((id): [string, string | undefined] => {
+    try {
+      return [id, new Temporal.PlainDate(1970, 1, 1, id).calendarId];
+    } catch {
+      // NOTE: An unknown calendar throws (a `RangeError`).
+      return [id, undefined];
+    }
+  });
+
+  it.each(ids.filter(([, expected]) => expected !== undefined))(
+    "should name the calendar %j %j, the same as Temporal",
+    (id, expected) => {
+      const date = yuga.utc("2024-03-20").locale("fa").calendar(id);
+      const iso = expected === "iso8601";
+
+      expect([date.calendar(), date.locale()]).toEqual([
+        expected,
+        iso ? "fa" : `fa-u-ca-${expected}`,
+      ]);
+      expect(date.calendar(id).locale()).toBe(date.locale());
+      expect(yuga.utc("2024-03-20").locale("de-u-nu-latn").calendar(id).locale()).toBe(
+        iso ? "de-u-nu-latn" : `de-u-nu-latn-ca-${expected}`
+      );
+      expect(yuga("2024-01-01", { calendar: id }).calendar()).toBe(expected);
+      expect(yuga.calendar(id)).toBe(expected);
+      expect(yuga.calendar()).toBe(expected);
+      yuga.calendar("iso8601");
+      expect(yuga.locale()).toBe("en");
+    }
+  );
+
+  it.each(ids.filter(([, expected]) => expected === undefined).map(([id]) => id))(
+    "should throw for the calendar %j, the same as Temporal",
+    (id) => {
+      expect(() => yuga().locale("fa").calendar(id)).toThrow(RangeError);
+      expect(() => yuga.calendar(id || "bogus")).toThrow(RangeError);
+      expect(yuga("2024-01-01", { calendar: id }).calendar()).toBe("iso8601");
+      expect(yuga().locale(`en-u-ca-${id}`).calendar()).toBe("iso8601");
+    }
+  );
 
   it("should throw for an unknown calendar", () => {
     expect(() => yuga().calendar("bogus")).toThrow(RangeError);

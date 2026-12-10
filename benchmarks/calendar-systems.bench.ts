@@ -7,10 +7,11 @@ const { yuga, dayjs } = libraries;
 const { date, zone } = fixtures;
 
 // NOTE: yugajs's `calendar-systems` extension against Temporal's `withCalendar` (the same results)
-// and the Persian plugin of Day.js (it has the tables of one calendar).
-// An instance in another calendar reads its fields through Temporal, an ISO one only pays a check of
-// its locale name when the extension is installed: the ISO benchmarks below (same as `display` and
-// `manipulate` without it) don't move.
+// and the Persian plugin of Day.js (it has the tables of one calendar). Each library does the same
+// work in a row: the first creates the date, the others start from dates created beforehand.
+// The extension computes the Persian and Hebrew calendars (others, such as the Chinese, are
+// Temporal's), an ISO instance only pays a check of its locale name when the extension is
+// installed: the ISO benchmarks below (same as `display` and `manipulate` without it) don't move.
 yuga.extend(calendarSystems);
 dayjs.extend(jalaliday);
 
@@ -22,14 +23,23 @@ describe("Calendar systems", () => {
     (<unknown>dayjs(date))
   )).calendar("jalali");
   const temporal = persian.toTemporal().withCalendar("persian");
+  const temporalZoned = persianZoned.toTemporal().withCalendar("persian");
+  const temporalHebrew = hebrew.toTemporal().withCalendar("hebrew");
+  const systemZone = Temporal.Now.timeZoneId();
   const iso = yuga(date);
 
   test(
-    "the year of a Persian date",
+    "the year of a Persian date, creating the date",
     compare({
       yugajs: () => yuga(date).calendar("persian").year(),
-      dayjs: () => jalali.year(),
-      temporal: () => temporal.year,
+      dayjs: () =>
+        (<{ calendar(id: string): ReturnType<typeof dayjs> }>(<unknown>dayjs(date)))
+          .calendar("jalali")
+          .year(),
+      temporal: () =>
+        Temporal.Instant.fromEpochMilliseconds(date.getTime())
+          .toZonedDateTimeISO(systemZone)
+          .withCalendar("persian").year,
     })
   );
 
@@ -55,7 +65,7 @@ describe("Calendar systems", () => {
     "the start of a Persian month in a time zone",
     compare({
       yugajs: () => persianZoned.startOf("month"),
-      temporal: () => temporal.with({ day: 1 }).startOfDay(),
+      temporal: () => temporalZoned.with({ day: 1 }).startOfDay(),
     })
   );
 
@@ -71,7 +81,7 @@ describe("Calendar systems", () => {
     "add a month to a Hebrew date",
     compare({
       yugajs: () => hebrew.add(1, "month"),
-      temporal: () => hebrew.toTemporal().withCalendar("hebrew").add({ months: 1 }),
+      temporal: () => temporalHebrew.add({ months: 1 }),
     })
   );
 

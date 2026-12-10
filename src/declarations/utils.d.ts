@@ -122,8 +122,9 @@ declare module "yugajs" {
         ) => number | undefined;
 
         /**
-         * The epoch milliseconds of an instance with an amount of a day, week, month, quarter or
-         * year added (`"D"` is the date, the unit is short, see `unit`), `NaN` when invalid.
+         * The epoch milliseconds of an instance with an amount of a month, quarter or year added
+         * (the unit is short, see `unit`), `NaN` when invalid. Days and weeks are added to the ISO
+         * wall clock (indexes 10 to 12 of the fields) by core, the same in every calendar.
          */
         add?: (instance: Yuga, value: number, unit: Unit.Short, prefer?: boolean) => number;
 
