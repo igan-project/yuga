@@ -834,7 +834,7 @@ yuga.tz = Object.assign(
 
 yuga.utc = (
   parsable?: yuga.Parsable,
-  template?: string,
+  template?: string | readonly string[],
   preset?: string | yuga.Locale | boolean,
   strict?: boolean
 ) => build(parsable, template, preset, strict, true);
@@ -1042,13 +1042,15 @@ declare namespace yuga {
      * - `yugajs/extension/weeks` adds `w ww` (the week of the locale, its `weekStart` and
      *   `yearStart`) and `W WW` (the ISO week), without it they are literal text.
      * - `yugajs/extension/advanced-format` adds `X x k kk wo gggg GGGG z zzz`, and
-     *   `yugajs/extension/localized-format` adds `LT LTS L LL LLL LLLL`.
+     *   `yugajs/extension/localized-format` adds `LT LTS L LL LLL LLLL` and the short `l ll lll
+     *   llll`.
      *
      * NOTE: With no template it is ISO 8601 with the offset (`"2024-05-15T06:00:00-04:00"`, and
      * `"…Z"` in UTC), invalid instances are the locale's `invalidDate` (`"Invalid Date"`).
      *
      * NOTE: A bracket literal of more than 256 characters isn't literal, its text is formatted as
-     * tokens (Day.js keeps it).
+     * tokens (Day.js keeps it), and the `[` and `]` stay in the output as literal characters:
+     * `format("[" + "a".repeat(300) + "]")` keeps the brackets and formats each `a` as `am`/`pm`.
      *
      * @example
      *   yuga("2024-05-15").format("dddd, MMMM Do YYYY"); // "Wednesday, May 15th 2024"
