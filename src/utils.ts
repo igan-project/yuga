@@ -37,12 +37,33 @@ const REGEX_PARSE =
   /^([+-]\d{6}|\d{4})(?!-?\d{3}(?!\d))[-/]?(\d{1,2})?[-/]?(\d{0,2})[t\s]*(\d{1,2})?:?(\d{1,2})?:?(\d{1,2})?[.:]?(\d+)?(Z|[+-]\d\d:?\d\d)?$/i;
 
 /**
- * RFC 2822 (and RFC 5322) dates, lowercased, comments already removed: `[ddd, ]D MMM YYYY
- * HH:mm[:ss]` and a zone, `±hhmm`, `ut`, `gmt`, a US name (`est`…) or a military letter (not `j`).
- * A two-digit year is the obsolete form, the three-digit one isn't read.
+ * RFC 2822 (and RFC 5322) dates, as `rfcText` returns them: `[ddd, ]D MMM YYYY HH:mm[:ss]` and a
+ * zone, `±hhmm`, `ut`, `gmt`, a US name (`est`…) or a military letter (not `j`). A two-digit year
+ * is the obsolete form, the three-digit one isn't read.
  */
 const REGEX_RFC =
-  /^\s*(?:([a-z]{3})(?:,\s*|\s+))?(\d{1,2})\s+([a-z]{3})\s+(\d\d(?:\d\d)?)\s+(\d\d):(\d\d)(?::(\d\d))?\s+(?:([ecmp])([sd])t|ut|gmt|[a-ik-z]|([+-])(\d\d)(\d\d))\s*$/;
+  /^ *(?:([a-z]{3})(?:, *| +))?(\d{1,2}) +([a-z]{3}) +(\d\d(?:\d\d)?) +(\d\d):(\d\d)(?::(\d\d))? +(?:([ecmp])([sd])t|ut|gmt|[a-ik-z]|([+-])(\d\d)(\d\d)) *$/;
+
+/**
+ * The text of an RFC 2822 date to match: comments removed (nested, with quoted pairs, in one linear
+ * pass), folding whitespace as spaces and ASCII letters lowercased (not Unicode ones, the Kelvin
+ * sign isn't a `k`). A comment left open is no date (`""`), a stray `)` stays and fails the match.
+ */
+const rfcText = (text: string): string => {
+  let out = "";
+  let depth = 0;
+  let quoted = false;
+
+  for (const c of text) {
+    if (quoted) quoted = false;
+    else if (depth && c === "\\") quoted = true;
+    else if (c === "(") out += depth++ ? "" : " ";
+    else if (c === ")" && depth) depth--;
+    else if (!depth) out += c < "!" ? " " : c > "@" && c < "{" ? c.toLowerCase() : c;
+  }
+
+  return depth ? "" : out;
+};
 
 // NOTE: Extensions add their own members to `yuga.Utils` (`tokensMap`…), core has the rest.
 export const utils: yuga.Utils = <yuga.Utils>{
@@ -94,10 +115,15 @@ export const utils: yuga.Utils = <yuga.Utils>{
       if (format) return this.parseFormatted?.(parsable, config, timeZone) ?? NaN;
       // NOTE: RFC 2822, English names whatever the locale. `Date` reads it differently by engine (WebKit's
       // doesn't read the zone `Z`, V8's ignores a wrong weekday). perf, ISO 8601 has a digit at its fourth
-      // character (the year), RFC 2822 a letter or a space (or starts with a space): only these are tried.
-      if ((parsable.charCodeAt(3) - 48) >>> 0 > 9 || parsable.charCodeAt(0) < 41) {
-        // NOTE: Comments are removed first, [^)(] keeps it linear on runs of "(" (a nested one stays, invalid).
-        const rfc = REGEX_RFC.exec(parsable.toLowerCase().replace(/\([^)(]*\)/g, " "));
+      // character (the year), RFC 2822 a letter or a space (or starts with a space or a comment), or a comment
+      // right after the day (an ISO 8601 year has no parenthesis): only these are tried.
+      if (
+        (parsable.charCodeAt(3) - 48) >>> 0 > 9 ||
+        parsable.charCodeAt(0) < 41 ||
+        parsable.charCodeAt(1) === 40 ||
+        parsable.charCodeAt(2) === 40
+      ) {
+        const rfc = REGEX_RFC.exec(rfcText(parsable));
 
         if (rfc) {
           const [

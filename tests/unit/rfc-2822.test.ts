@@ -152,6 +152,11 @@ describe("RFC 2822 parsing", () => {
       "Mon,01 Jan 2024 10:00:00 Z",
       "(a comment) Mon, 01 Jan 2024 10:00:00 Z",
       "(x)1 Jan 2024 10:00 GMT",
+      "1(23)Jan 2024 10:00 Z",
+      "01(2) Jan 2024 10:00 GMT",
+      "01 Jan 2024 10:00 GMT (a (b) c)",
+      "01 Jan 2024 10:00 GMT (a \\) b)",
+      "01 Jan 2024 10:00 GMT (a (b (c)) \\( d)",
     ]) {
       expect([input, yuga(input).valueOf()]).toEqual([input, epoch]);
     }
@@ -183,6 +188,9 @@ describe("RFC 2822 parsing", () => {
       "01 Jan 2024 10:00:61 GMT",
       "32 Jan 2024 10:00 GMT",
       "00 Jan 2024 10:00 GMT",
+      "Tue, 01 Jan 2024 10:00:00 GMT (a (b) c)",
+      "01 Jan 2024 10:00 GMT)",
+      "01 Jan 2024 10:00 \u212a",
       "01 Jan 2024 10:00 +9999",
       "01 Jan 2024 10:00 +2400",
       "01 Jan 2024 10:00 +0560",
@@ -220,6 +228,8 @@ describe("RFC 2822 parsing", () => {
       `Mon,${" ".repeat(5e4)}x`,
       "(".repeat(5e4),
       `1 Jan 2024 10:00 GMT${"(".repeat(5e4)}`,
+      "(".repeat(2e4) + ")".repeat(2e4),
+      `${"(a\\".repeat(2e4)}`,
       `1${" ".repeat(5e4)}Jan${" ".repeat(5e4)}2024${" ".repeat(5e4)}10:00${" ".repeat(5e4)}`,
     ]) {
       yuga(input);

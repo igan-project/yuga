@@ -247,11 +247,11 @@ declare module "yugajs" {
        * Reads a string `parse` can't read itself (`yugajs/extension/iso`'s RFC 9557 strings, week
        * dates…), unset by default. Strings that don't match Day.js's loose regex get here before
        * `Date` reads them, strings in UTC or with an offset only when `Date` finds them invalid.
-       * RFC 2822 strings (`Mon, 01 Jan 2024 10:00:00 GMT`) never get here, core reads them, and
-       * rejects the ones with a field out of range or a wrong weekday itself. It returns the epoch
-       * milliseconds (`NaN` when invalid), or `undefined` to leave the string to `Date`, and can
-       * call `yuga.$.parse` with another parsable. Set it with `hook`, another extension may read
-       * other strings.
+       * Strings in the RFC 2822 grammar (`Mon, 01 Jan 2024 10:00:00 GMT`) never get here, core
+       * reads them, and rejects the ones with a field out of range or a wrong weekday itself (the
+       * others are left to `Date`). It returns the epoch milliseconds (`NaN` when invalid), or
+       * `undefined` to leave the string to `Date`, and can call `yuga.$.parse` with another
+       * parsable. Set it with `hook`, another extension may read other strings.
        */
       parseString?: (
         input: string,

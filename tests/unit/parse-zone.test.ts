@@ -213,6 +213,29 @@ describe("parseZone", () => {
     for (const input of [
       "Mon Jan 01 2024 10:00:00 GMT+0530 (India Standard Time)",
       "Mon Jan 01 2024 10:00:00 GMT-0330",
+    ]) {
+      checkMoment(input);
+    }
+    // NOTE: Moment.js doesn't read the US zone names of these (it's local time), `Date` does.
+    for (const [zone, offset] of [
+      ["EST", "-05:00"],
+      ["EDT", "-04:00"],
+      ["CST", "-06:00"],
+      ["CDT", "-05:00"],
+      ["MST", "-07:00"],
+      ["MDT", "-06:00"],
+      ["PST", "-08:00"],
+      ["PDT", "-07:00"],
+    ]) {
+      expect(yuga.parseZone(`Mon Jan 01 2024 10:00:00 ${zone}`).format()).toBe(
+        `2024-01-01T10:00:00${offset}`
+      );
+    }
+    expect(yuga.parseZone("Jan 01 2024 10:00:00 UTC").isUTC()).toBe(true);
+  });
+
+  it("should keep the offsets of RFC 2822 strings", () => {
+    for (const input of [
       "Mon, 01 Jan 2024 10:00:00 EST",
       "Mon, 01 Jan 2024 10:00:00 EDT",
       "Mon, 01 Jan 2024 10:00:00 CST",
@@ -230,7 +253,7 @@ describe("parseZone", () => {
     expect(yuga.parseZone("Mon, 01 Jan 2024 10:00:00 EST").format()).toBe(
       "2024-01-01T10:00:00-05:00"
     );
-    expect(yuga.parseZone("Jan 01 2024 10:00:00 UTC").isUTC()).toBe(true);
+    expect(yuga.parseZone("01 Jan 2024 10:00 +9999").isValid()).toBe(false);
   });
 
   it("should read the RFC 2822 zone Z in every engine", () => {
