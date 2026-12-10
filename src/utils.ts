@@ -211,20 +211,20 @@ export const utils: yuga.Utils = <yuga.Utils>{
         // NOTE: Same as Day.js, local time, "00" is a valid (overflowing) date and only the first
         // 3 digits of the fraction are read as is ("5" is 5ms), with an offset as ISO 8601 (500ms).
         if (match && (!match[8] || parsable.charCodeAt(0) < 48)) {
-          return timeClip(
-            fromWall(
-              [
-                +match[1]!,
-                +(match[2] ?? 1) - 1,
-                +(match[3] || 1),
-                ~~match[4]!,
-                ~~match[5]!,
-                // NOTE: A leap second (`:60`) is `:59`, the same as Temporal.
-                ~~match[6]! - +(match[6] === "60"),
-                ~~(<string>match[7]?.padEnd(match[8] ? 3 : 0, "0").slice(0, 3)),
-              ],
-              match[8] ? "UTC" : timeZone
-            ) - (match[8] ? offsetMinutes((this.offset = match[8])) * 6e4 : 0)
+          return fromWall(
+            [
+              +match[1]!,
+              +(match[2] ?? 1) - 1,
+              +(match[3] || 1),
+              ~~match[4]!,
+              // NOTE: The offset moves the wall clock, so an instant in range is read even when its wall
+              // clock isn't (`+275760-09-13T01:00:00+01:00`).
+              ~~match[5]! - (match[8] ? offsetMinutes((this.offset = match[8])) : 0),
+              // NOTE: A leap second (`:60`) is `:59`, the same as Temporal.
+              ~~match[6]! - +(match[6] === "60"),
+              ~~(<string>match[7]?.padEnd(match[8] ? 3 : 0, "0").slice(0, 3)),
+            ],
+            match[8] ? "UTC" : timeZone
           );
         }
       }
@@ -240,7 +240,9 @@ export const utils: yuga.Utils = <yuga.Utils>{
         input = input.toUpperCase();
       }
       if (input.charCodeAt(17) === 54) input = input.replace(":60", ":59");
-      if ((input.charCodeAt(23) ^ 48) < 10) input = input.replace(/(\.\d{3})\d+/, "$1");
+      if (input.charCodeAt(19) === 46 && (input.charCodeAt(23) ^ 48) < 10) {
+        input = input.replace(/(:\d\d\.\d{3})\d+/, "$1");
+      }
       // NOTE: The offset as written (see `yuga.$.offset`), perf, the text without converting it.
       if (!local) this.offset = offset?.[0] ?? "Z";
 
@@ -251,10 +253,9 @@ export const utils: yuga.Utils = <yuga.Utils>{
 
       // NOTE: A nonexistent day (`02-30`) overflows to the next month like in V8 and Firefox, WebKit
       // rejects it: read as the 28th and moved by the days after it.
-      if (epoch !== epoch && !local && (+input.slice(8, 10) - 29) >>> 0 < 3 && input[7] === "-") {
-        epoch =
-          Date.parse(input.slice(0, 8) + 28 + input.slice(10)) + (+input.slice(8, 10) - 28) * 864e5;
-      }
+      const day = epoch !== epoch && !local && /^\d{4}-\d\d-(29|3[01])/.exec(input)?.[1];
+
+      if (day) epoch = Date.parse(input.slice(0, 8) + 28 + input.slice(10)) + (+day - 28) * 864e5;
 
       // NOTE: perf, `Date` reads no date without a digit ("May" and "now" are invalid in every
       // engine), and is slow to reject a string (about 70 ns). Strings in UTC or with an offset

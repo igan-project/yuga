@@ -32,6 +32,30 @@ describe("fractions in UTC or with an offset", () => {
   });
 });
 
+describe("strings with dots", () => {
+  it.each([
+    "05.15.2024 10:20:30+0100",
+    "05.15.2024 10:20:30.5+0100",
+    "05.15.2024 10:20:30.1239999+0100",
+  ])("should not truncate the date of %s", (value) => {
+    // NOTE: Not every engine reads these, none reads them as another date (the year 202).
+    expect(yuga(value).$e).toBe(new Date(value).getTime());
+  });
+});
+
+describe("expanded years at the limits of the range", () => {
+  it.each([
+    ["+275760-09-13T01:00:00+01:00", 8.64e15],
+    ["+275760-09-13T00:00:00.000+00:00", 8.64e15],
+    ["-271821-04-19T23:00:00-01:00", -8.64e15],
+    ["-271821-04-20T00:00:00+00:00", -8.64e15],
+    ["+275760-09-13T01:00:00+00:59", NaN],
+    ["-271821-04-19T23:00:00-00:59", NaN],
+  ])("should read the instant of %s", (value, expected) => {
+    expect(yuga(value).$e).toBe(expected);
+  });
+});
+
 describe("nonexistent days in UTC or with an offset", () => {
   it.each([
     ["2024-02-30T00:00:00Z", Date.UTC(2024, 2, 1)],
