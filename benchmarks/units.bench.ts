@@ -3,7 +3,7 @@ import timezone from "dayjs/plugin/timezone.js";
 import isoWeek from "dayjs/plugin/isoWeek.js";
 import quarterOfYear from "dayjs/plugin/quarterOfYear.js";
 import { describe, test } from "vitest";
-import { batch, compare, compile, dateFns, fixtures, libraries } from "./libraries.js";
+import { batch, compare, compile, dateFns, fixtures, libraries, settle } from "./libraries.js";
 
 const { yuga, DateTime, dayjs, moment } = libraries;
 const {
@@ -55,12 +55,12 @@ describe("Units", () => {
 
   test("set", async ({ bench }) => {
     await bench.compare(
-      bench("yugajs", () => yugaDate.month(0)),
-      bench("dayjs", () => dayjsDate.month(0)),
-      bench("luxon", () => luxonDate.set({ month: 1 })),
+      bench("yugajs", () => settle(yugaDate.month(0))),
+      bench("dayjs", () => settle(dayjsDate.month(0))),
+      bench("luxon", () => settle(luxonDate.set({ month: 1 }))),
       // NOTE: moment is mutable, clone to match the immutable libraries.
-      bench("moment", () => momentDate.clone().month(0)),
-      bench("date-fns", () => setMonth(date, 0))
+      bench("moment", () => settle(momentDate.clone().month(0))),
+      bench("date-fns", () => settle(setMonth(date, 0)))
     );
   });
 
@@ -77,12 +77,12 @@ describe("Units", () => {
 
   test("toISOString", async ({ bench }) => {
     await bench.compare(
-      bench("yugajs", () => yugaDate.toISOString()),
-      bench("dayjs", () => dayjsDate.toISOString()),
-      bench("luxon", () => luxonDate.toUTC().toISO()),
-      bench("moment", () => momentDate.toISOString()),
+      bench("yugajs", () => settle(yugaDate.toISOString())),
+      bench("dayjs", () => settle(dayjsDate.toISOString())),
+      bench("luxon", () => settle(luxonDate.toUTC().toISO())),
+      bench("moment", () => settle(momentDate.toISOString())),
       // NOTE: date-fns has no function for this, its dates are native `Date`s with their own.
-      bench("date-fns", () => date.toISOString())
+      bench("date-fns", () => settle(date.toISOString()))
     );
   });
 
