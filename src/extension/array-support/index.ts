@@ -16,16 +16,6 @@ declare module "yugajs" {
 }
 
 /**
- * The epoch milliseconds of the wall clock `[year, month, date, hour, minute, second, millisecond]`
- * (overflowing values carry, `month: 13` is January of the next year) in a time zone (`undefined`
- * is the system's), `NaN` when it is invalid.
- *
- * @deprecated Use `yuga.$.fromWall`, which this is.
- */
-export const wallToEpoch = (wall: readonly number[], timeZone: string | undefined): number =>
-  yuga.$.fromWall([...wall], timeZone);
-
-/**
  * Adds arrays of wall-clock values as parsables, Day.js's `arraySupport` plugin.
  *
  * NOTE: Years 0-99 stay as written (`[50, 0, 1]` is the year 50), Day.js reads them as 1950, the

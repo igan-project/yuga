@@ -53,7 +53,8 @@ describe("Extensions", () => {
     const module = await extension("array-support", "arraySupport");
 
     expect(yuga.utc(<never>[2024, 4, 15, 10, 20]).toISOString()).toBe("2024-05-15T10:20:00.000Z");
-    expect(module["wallToEpoch"]).toBeTypeOf("function");
+    // NOTE: It exports the extension only, a wall clock is read with `yuga.$.fromWall`.
+    expect(Object.keys(module)).toEqual(["arraySupport"]);
   });
 
   it("big-int-support: bigint timestamps", async () => {

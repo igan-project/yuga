@@ -1,5 +1,5 @@
 import { customParseFormat } from "@/extension/custom-parse-format/index.js";
-import { arraySupport, wallToEpoch } from "@/extension/array-support/index.js";
+import { arraySupport } from "@/extension/array-support/index.js";
 import { objectSupport } from "@/extension/object-support/index.js";
 import { yuga } from "@/index.js";
 import dayjs from "dayjs";
@@ -121,7 +121,7 @@ describe("arraySupport", () => {
 
   it("reads the wall clock of the first day of the range, the same as core", () => {
     // NOTE: The first valid epoch is -271821-04-20T00:00Z, 19:03:58 of the 19th in New York (its
-    // offset is LMT, -4:56:02). `wallToEpoch` was NaN here: it read the wall clock in UTC first,
+    // offset is LMT, -4:56:02). array-support was NaN here: it read the wall clock in UTC first,
     // before the range.
     const wall = [-271821, 3, 19, 23];
     const date = yuga.tz(wall, "America/New_York");
@@ -132,7 +132,6 @@ describe("arraySupport", () => {
     expect(
       yuga.tz({ year: -271821, month: 3, date: 19, hour: 23 }, "America/New_York").valueOf()
     ).toBe(date.valueOf());
-    expect(wallToEpoch([...wall, 0, 0, 0], "America/New_York")).toBe(date.valueOf());
     expect(yuga.tz([-271821, 3, 19, 18], "America/New_York").isValid()).toBe(false);
   });
 
