@@ -352,7 +352,7 @@ const fromMatch = (
   // NOTE: perf, the system's time zone reads a `Date` (`Date.now` so fake timers apply).
   const now =
     year === undefined
-      ? timeZone === undefined && !$.calendar.fields
+      ? timeZone === undefined && !$.calendar.id
         ? ((today) => [today.getFullYear(), today.getMonth(), today.getDate()])(
             new Date(Date.now())
           )
@@ -379,7 +379,7 @@ const fromMatch = (
 
   // NOTE: In the config's calendar with `yugajs/extension/calendar-systems`.
   const toEpoch = (zone: string | undefined) =>
-    $.calendar.fromWall?.(config, values, zone) ?? $.fromWall(values, zone);
+    $.calendar.fromWall?.($.localeOf(config).name, values, zone) ?? $.fromWall(values, zone);
 
   return offset === undefined ? toEpoch(timeZone) : toEpoch("UTC") - offset * 6e4;
 };

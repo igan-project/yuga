@@ -45,6 +45,12 @@ declare module "yugajs" {
 }
 
 /**
+ * The index of the ISO date in the fields of an instance: after the calendar's in another calendar
+ * (see `yuga.$.calendar`), the weeks are the same in every calendar.
+ */
+const isoAt = (instance: Instance): 0 | 10 => (yuga.$.calendar.id?.(instance.$l) ? 10 : 0);
+
+/**
  * The year the week of an instance belongs to, for weeks starting on `weekStart` (0 is Sunday)
  * whose first week of the year has at least `yearStart` days in it (the same arguments as
  * `yuga.$.weekOfYear`, ISO weeks are 1 and 4). `NaN` when invalid.
@@ -58,7 +64,7 @@ export const weekYear = (instance: Instance, weekStart: number, yearStart: numbe
   // NOTE: The ISO year and month (after the calendar's in another calendar, see `yuga.$.calendar`),
   // the weeks are the same in every calendar. The fields are cached by now.
   const fields = (<{ $c: number[] }>(<unknown>instance)).$c;
-  const at = fields.length > 10 ? 10 : 0;
+  const at = isoAt(instance);
   const y = fields[at]!;
   const M = fields[at + 1]!;
 
@@ -140,7 +146,7 @@ export const weeks: yuga.Extension<undefined> = (_, Yuga) => {
     // same test as `yugajs/extension/is-leap-year`'s, see the helper policy in `src/extension/index.ts`).
     // NOTE: The ISO year, after a calendar's (see `weekYear`).
     const fields = (this.year(), (<{ $c: number[] }>(<unknown>this)).$c);
-    const y = fields[fields.length > 10 ? 10 : 0]!;
+    const y = fields[isoAt(this)]!;
     const end = new Date(0);
 
     end.setUTCFullYear(y, 11, 31);

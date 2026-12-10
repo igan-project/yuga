@@ -202,8 +202,7 @@ export const boundsOf = (
     weekStart = 1;
   }
 
-  // NOTE: Days and longer units in another calendar (see `yuga.$.calendar`): their fields were built
-  // when the instance was created, with the ISO date after the calendar's.
+  // NOTE: Days and longer units in another calendar (see `yuga.$.calendar`).
   if (hasCalendar(instance)) return calendar.bounds!(instance, unit, weekStart, which);
 
   // NOTE: perf, inside one offset window the start of a day, week or month is the epoch minus the

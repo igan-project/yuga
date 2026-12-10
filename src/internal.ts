@@ -481,7 +481,7 @@ export const wallEpoch = (
   wall: Wall,
   zone: string | undefined,
   prefer?: yuga.Yuga
-): number => calendar.fromWall?.(instance, wall, zone, prefer) ?? fromWall(wall, zone, prefer);
+): number => calendar.fromWall?.(instance.$l, wall, zone, prefer) ?? fromWall(wall, zone, prefer);
 
 /**
  * The number of days in a (0-indexed, overflowing) month, `NaN` when either value isn't finite.
@@ -513,11 +513,10 @@ export const leapDay = (year: number): number =>
   +(!(year & 3) && (year % 100 !== 0 || year % 400 === 0));
 
 /**
- * Whether an instance is in another calendar than the ISO one: its fields were built when it was
- * created and have the ISO date after the calendar's at indexes 10 to 12 (see `yuga.$.calendar`).
+ * Whether an instance is in another calendar than the ISO one (the calendar of its locale, see
+ * `yuga.$.calendar`): its fields have the ISO date after the calendar's, at indexes 10 to 12.
  */
-export const hasCalendar = (instance: yuga.Yuga): boolean =>
-  ((<Writable>instance).$c?.length ?? 0) > 10;
+export const hasCalendar = (instance: yuga.Yuga): string | undefined => calendar.id?.(instance.$l);
 
 /**
  * The week of the year of a date, for weeks starting on `weekStart` (0 is Sunday) where the first

@@ -187,7 +187,9 @@ let isoDate = "";
  * together on the first read of any (the cascade).
  */
 const fieldsOf = (instance: yuga.Yuga): number[] =>
-  ((<Writable>instance).$c ??= fieldsAt(instance.$e, instance.$z));
+  ((<Writable>instance).$c ??= calendar.fields
+    ? calendar.fields(instance, fieldsAt(instance.$e, instance.$z))
+    : fieldsAt(instance.$e, instance.$z));
 
 /**
  * The index of a cached unit in the fields of an instance (the wall clock, then the day of the
@@ -405,7 +407,7 @@ export class Yuga {
       instance.$z = zone;
       instance.$l = localeName ?? current;
       instance.$d = temporal;
-      instance.$c = calendar.fields?.(instance);
+      instance.$c = undefined;
 
       return;
     }
@@ -430,7 +432,7 @@ export class Yuga {
           !parsable.nanosecond
         ? parsable
         : undefined;
-    instance.$c = calendar.fields?.(instance);
+    instance.$c = undefined;
   }
 
   /**
@@ -575,12 +577,10 @@ export class Yuga {
   diff(that?: yuga.Parsable, unit?: yuga.Unit, options?: boolean | yuga.DiffOptions): number {
     const other = isYuga(that) ? that : yuga(that);
 
-    // NOTE: In the zone and calendar (the locale) of this one, ISO fields are the same in any locale.
+    // NOTE: In the zone and calendar (the locale) of this one.
     return diff(
       this,
-      other.$z === this.$z && (other.$l === this.$l || !(hasCalendar(this) || hasCalendar(other)))
-        ? other
-        : derive(this, other.$e),
+      other.$z === this.$z && other.$l === this.$l ? other : derive(this, other.$e),
       unit,
       options
     );
@@ -608,8 +608,8 @@ export class Yuga {
 
     // NOTE: An unknown locale keeps the current one, the same as Day.js.
     instance.$l = locale(preset, object, true) ?? this.$l;
-    // NOTE: The fields are in the calendar of the locale.
-    if (calendar.fields) instance.$c = calendar.fields(instance);
+    // NOTE: The fields are in the calendar of the locale, ISO ones are the same in any locale.
+    if (hasCalendar(this) || hasCalendar(instance)) instance.$c = undefined;
 
     return instance;
   }

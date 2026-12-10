@@ -92,30 +92,36 @@ declare module "yugajs" {
       /**
        * The hooks of `yugajs/extension/calendar-systems`, where core's steps on the wall clock (the
        * fields, the epoch of a wall clock, adding and the bounds of a unit) work on another
-       * calendar's years, months and dates. Each is unset until the extension is installed. `add`
-       * and `bounds` only run for an instance whose fields `fields` set, the others answer
-       * `undefined` for the ISO calendar (core then goes on as if they weren't set).
+       * calendar's years, months and dates. Each is unset until the extension is installed (but
+       * `fields`, ISO's). `add` and `bounds` only run for an instance in another calendar (see
+       * `id`), `fromWall` and `months` answer `undefined` for the ISO calendar (core then goes on
+       * as if they weren't set).
        *
        * NOTE: An instance's fields (`year()`, `month()`, `date()`, and the wall clock of `set`) are
        * the calendar's, the rest (the time, the day of the week) is the same in every calendar.
        */
       readonly calendar: {
         /**
-         * The unit fields of an instance in its calendar, `[y, M, D, h, m, s, ms, d, offset,
-         * window]` (the ISO calendar's, see `fieldsAt`, are built by reading one of them): called
-         * when an instance is created (and by `locale`), it sets and returns the fields to use,
-         * with the ISO year, month and date at indexes 10 to 12 (the week of the year is ISO's).
-         * For the ISO calendar the fields it was given, or `undefined` to build them when read.
+         * The calendar of a locale name (`"persian"`…), `""` for the ISO calendar. The one place
+         * that decides it: core takes an instance for being in another calendar when its locale has
+         * one, `add`, `bounds` and `months` only run for those.
          */
-        fields?: (instance: Yuga) => number[] | undefined;
+        id?: (name: string) => string;
 
         /**
-         * The epoch milliseconds of a wall clock `[y, M, D, h, m, s, ms]` in the calendar of an
-         * instance (or of a config's locale, for the parsing of `custom-parse-format`) and a time
-         * zone (see `fromWall`), `prefer` keeps its offset when valid.
+         * The unit fields of an instance in its calendar, `[y, M, D, h, m, s, ms, d, offset,
+         * window]`, given the ISO ones (see `fieldsAt`): called when they are first read, it gives
+         * the fields to use, with the ISO year, month and date at indexes 10 to 12 (the week of the
+         * year is ISO's). For the ISO calendar the fields it was given.
+         */
+        fields?: (instance: Yuga, fields: number[]) => number[];
+
+        /**
+         * The epoch milliseconds of a wall clock `[y, M, D, h, m, s, ms]` in the calendar of a
+         * locale name and a time zone (see `fromWall`), `prefer` keeps its offset when valid.
          */
         fromWall?: (
-          instance: Yuga | Config,
+          name: string,
           wall: number[],
           timeZone: string | undefined,
           prefer?: Yuga

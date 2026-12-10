@@ -216,44 +216,36 @@ export const calendarSystems: yuga.Extension<undefined> = (_, Yuga, factory) => 
     }
   };
 
-  // NOTE: Called when an instance is created, with the fields of the ISO calendar built first.
-  hooks.fields = (instance) => {
+  // NOTE: The one place that decides the calendar of an instance, core asks it of the locale.
+  hooks.id = idOf;
+
+  // NOTE: Called when the fields are first read, with the ISO calendar's.
+  hooks.fields = (instance, fields) => {
     const id = idOf(instance.$l);
 
-    if (id && instance.$v) {
-      const writable = <{ $c?: number[] }>(<unknown>instance);
-
-      // NOTE: A call builds the fields, the ISO ones (the wall clock), not a clone's cache.
-      writable.$c = undefined;
-      instance.year();
-
-      const fields = writable.$c!;
-
+    if (id) {
       // NOTE: The ISO date at indexes 10 to 12, after the offset and its window (the system's
       // time zone has neither until they are read).
       fields[10] = fields[0]!;
       fields[11] = fields[1]!;
       fields[12] = fields[2]!;
 
-      // NOTE: The ISO fields are the wall clock, a date in another calendar needs no time zone (and
-      // the ends of the range of epochs are inside the range of dates, in any calendar).
-      const date = new Temporal.PlainDate(fields[0]!, fields[1]! + 1, fields[2]!, id);
+      if (instance.$v) {
+        // NOTE: The ISO fields are the wall clock, a date in another calendar needs no time zone
+        // (and the ends of the range of epochs are inside the range of dates, in any calendar).
+        const date = new Temporal.PlainDate(fields[0]!, fields[1]! + 1, fields[2]!, id);
 
-      fields[0] = date.year;
-      fields[1] = date.month - 1;
-      fields[2] = date.day;
-
-      return fields;
+        fields[0] = date.year;
+        fields[1] = date.month - 1;
+        fields[2] = date.day;
+      }
     }
 
-    // NOTE: perf, ISO fields (a clone's in `locale`) are kept, another calendar's are dropped.
-    const fields = (<{ $c?: number[] }>(<unknown>instance)).$c;
-
-    return fields && fields.length > 10 ? undefined : fields;
+    return fields;
   };
 
-  hooks.fromWall = (of, wall, zone, prefer) => {
-    const id = idOf((<Instance>of).$l ?? factory.$.localeOf(<yuga.Config>(<unknown>of)).name);
+  hooks.fromWall = (name, wall, zone, prefer) => {
+    const id = idOf(name);
 
     if (!id) return undefined;
 
