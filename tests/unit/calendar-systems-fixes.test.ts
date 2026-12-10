@@ -177,6 +177,24 @@ describe("Recurrence", () => {
   });
 });
 
+describe("Preferred offset", () => {
+  // NOTE: The second 01:30 of the 2024 fall back in New York (the tests' system time zone).
+  const second = "2024-11-03T06:30:00Z";
+
+  it.each([
+    ["a time zone", { zone: "America/New_York" }],
+    ["the system's time zone", {}],
+  ])("should keep the offset of a repeated hour in %s", (_, config) => {
+    const persian = yuga(second, { ...config, calendar: "persian" });
+    const iso = yuga(second, config);
+
+    expect(persian.set("hour", 1.5).toISOString()).toBe("2024-11-03T06:30:00.000Z");
+    expect(persian.set("minute", 0.5).toISOString()).toBe("2024-11-03T06:00:00.000Z");
+    expect(persian.set("hour", 1.5).valueOf()).toBe(iso.set("hour", 1.5).valueOf());
+    expect(persian.set("minute", 0.5).valueOf()).toBe(iso.set("minute", 0.5).valueOf());
+  });
+});
+
 describe("Format tokens", () => {
   it("should keep a token added for dates only, and read other templates literally", () => {
     const date = yuga.utc("2024-05-15");

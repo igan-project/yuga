@@ -292,6 +292,19 @@ export const systemWindowOf = ({ $e, h, m, s, ms }: yuga.Yuga): OffsetWindow => 
 };
 
 /**
+ * The offset of an instance in milliseconds: its wall clock as UTC less its epoch. In another
+ * calendar the wall clock has the ISO date (indexes 10 to 12 of the fields), not the calendar's.
+ */
+const offsetOf = (instance: yuga.Yuga): number => {
+  const wall = wallOf(instance);
+  const c = (<Writable>instance).$c!;
+
+  if (c.length > 10) wall.splice(0, 3, ...c.slice(10, 13));
+
+  return fromWall(wall, "UTC") - instance.$e;
+};
+
+/**
  * Whether epochs `from` and `to` (valid, from the instance's arithmetic) are in the offset window
  * of an instance, so the wall clock moved by the same amount as the epoch and no wall-clock value
  * is skipped. `margin` keeps `from` that far from the start of the window, a wall clock repeated by
@@ -364,7 +377,7 @@ const acrossTransition = (
   if (epoch - 864e5 >= before[0] && epoch + 864e5 < after[1] && before[1] >= after[0])
     return timeClip(
       earlier < before[1]
-        ? later >= after[0] && prefer && fromWall(wallOf(prefer), "UTC") - prefer.$e === after[2]
+        ? later >= after[0] && prefer && offsetOf(prefer) === after[2]
           ? later
           : earlier
         : later < after[0]
@@ -442,7 +455,7 @@ export const fromWall = (wall: Wall, timeZone: string | undefined, prefer?: yuga
   }
 
   if (prefer) {
-    const offset = fromWall(wallOf(prefer), "UTC") - prefer.$e;
+    const offset = offsetOf(prefer);
     const preferred = timeClip(epoch - offset);
 
     // NOTE: The system's time zone reads the offset off `Date` (perf, cheaper than its
