@@ -17,10 +17,15 @@ export interface BusinessDaysConfig {
   workingDays?: readonly number[];
 
   /**
-   * The days that are never working days: parsables (`"2024-12-25"`, read as UTC calendar days, a
-   * Yuga instance keeps its own), sorted once, or a function of an instance for rules ("the fourth
-   * Thursday of November") or a library such as `date-holidays`. The function is given an instance
-   * in the time zone of the one asked about, at its wall clock.
+   * The days that are never working days, compared by calendar day in the time zone of the instance
+   * asked about.
+   *
+   * - A list of parsables, sorted once. Each is read the same as `yuga(holiday)`: a date
+   *   (`"2024-12-25"`) is that calendar day, a `Date` or a number is its calendar day in the
+   *   system's time zone, and a Yuga instance keeps its own time zone. The list is read once per
+   *   locale, so the system's time zone is the one of the first use.
+   * - A function of an instance, for rules ("the fourth Thursday of November") or a library such as
+   *   `date-holidays`. The instance is in the time zone of the one asked about, at its wall clock.
    */
   holidays?: readonly yuga.Parsable[] | ((instance: yuga.Yuga) => boolean);
 }
@@ -227,13 +232,7 @@ export const businessDays: yuga.Extension<BusinessDaysConfig | undefined> = (
           fn,
           days: fn
             ? []
-            : [
-                ...new Set(
-                  (<yuga.Parsable[]>holidays).map((holiday) =>
-                    dayOf(holiday instanceof Yuga ? <Instance>holiday : factory.utc(holiday))
-                  )
-                ),
-              ]
+            : [...new Set((<yuga.Parsable[]>holidays).map((holiday) => dayOf(factory(holiday))))]
                 .filter(isFinite)
                 .toSorted((a, b) => a - b),
         })
@@ -304,12 +303,18 @@ export const businessDays: yuga.Extension<BusinessDaysConfig | undefined> = (
 
     const sign = n < 0 ? -1 : 1;
     const wanted = Math.abs(n);
+    const result = resolve(this);
+    const now = dayOf(this);
+    const unit = uglyUnit && $.unit(uglyUnit);
 
-    if (uglyUnit && $.unit(uglyUnit) !== "d") {
-      let moved = this.clone();
+    if (uglyUnit && unit !== "d") {
+      // NOTE: A week keeps the weekday, from a non-working one it never lands on a working day.
+      let moved = unit === "w" && !working(result, now) ? this.add(NaN, "day") : this;
 
-      for (let left = wanted; left && moved.isValid();) {
-        moved = moved.add(sign, uglyUnit);
+      // NOTE: The steps are capped (from a Saturday, `1, "ms"` is 1.7e8 of them), `add(NaN)` is
+      // invalid.
+      for (let left = wanted, budget = 1e5; left && moved.isValid();) {
+        moved = moved.add(budget-- > 0 ? sign : NaN, uglyUnit);
 
         if (isWorking(moved)) left--;
       }
@@ -317,28 +322,34 @@ export const businessDays: yuga.Extension<BusinessDaysConfig | undefined> = (
       return moved;
     }
 
-    const result = resolve(this);
-    const now = dayOf(this);
     let day = now;
-    let need = wanted;
+    let have = 0;
+    // NOTE: The days from the instance's up to the end of the range of dates.
+    let limit = 1e8;
 
-    // NOTE: Whole weeks, then the days left to the next working weekdays, then what the holidays
-    // in between took: the result's days are `wanted` working days from the instance's when no more
-    // are needed. A holiday it lands on is counted as missing, so it ends on a working day.
-    while (need) {
+    // NOTE: Whole weeks, then the days left to the next working weekdays, then what the holidays in
+    // the days just passed took: the result's days are `wanted` working days from the instance's
+    // when no more are needed. A holiday it lands on is counted as missing, so it ends on a working
+    // day. Each day is counted once, the holidays' function is called once for each.
+    for (let need = wanted; need; need = wanted - have) {
+      const before = day;
       const weeks = Math.floor((need - 1) / result.weekdays);
 
       day += sign * 7 * weeks;
+
+      // NOTE: Past the range of dates, and past the holidays that the first pass found (a function
+      // that holds every day after one would go on to the end of the range), it is invalid.
+      if (Math.abs(day - now) > limit) return this.add(NaN, "day");
 
       for (let steps = need - weeks * result.weekdays; steps; steps--)
         do day += sign;
         while (!working(result, day));
 
-      need =
-        wanted -
-        (sign > 0
-          ? count(result, this, now, now + 1, day + 1)
-          : count(result, this, now, day, now));
+      limit = Math.min(limit, Math.abs(day - now) + 1e5);
+      have +=
+        sign > 0
+          ? count(result, this, now, before + 1, day + 1)
+          : count(result, this, now, day, before);
     }
 
     return this.add(day - now, "day");
@@ -391,36 +402,45 @@ export const businessDays: yuga.Extension<BusinessDaysConfig | undefined> = (
     return count(resolve(this), this, now, now - this.D + 1, now + 1);
   };
 
-  prototype.monthBusinessDays = function (this: Instance): Instance[] {
-    if (!this.isValid()) return [];
+  /**
+   * The working days of an instance's month, and their day numbers.
+   *
+   * NOTE: Each day's number is its own, in a time zone that skipped a day (Apia's 2011-12-30) the
+   * days after it aren't `first + at`.
+   */
+  const monthDays = (instance: Instance): [Instance, number][] => {
+    if (!instance.isValid()) return [];
 
-    const result = resolve(this);
-    const start = this.startOf("month");
-    const first = dayOf(start);
-    const days: Instance[] = [];
+    const result = resolve(instance);
+    const start = instance.startOf("month");
+    const days: [Instance, number][] = [];
 
-    for (let at = 0, last = this.endOf("month").D; at < last; at++) {
-      const day = start.add(at, "day");
+    for (let at = 0, day = start; day.M === start.M; day = start.add(++at, "day")) {
+      const number = dayOf(day);
 
-      if (isBusinessDay(result, day, first + at)) days.push(day);
+      if (isBusinessDay(result, day, number)) days.push([day, number]);
     }
 
     return days;
   };
 
+  prototype.monthBusinessDays = function (this: Instance): Instance[] {
+    return monthDays(this).map(([day]) => day);
+  };
+
   prototype.monthBusinessWeeks = function (this: Instance): Instance[][] {
     const first = $.localeOf(this).weekStart ?? 0;
     const weeks: Instance[][] = [];
-    let last = 7;
+    let last = NaN;
 
-    for (const day of this.monthBusinessDays()) {
-      // NOTE: Days of a month only go forward, a weekday that doesn't is the start of a new week.
-      const at = (day.d - first + 7) % 7;
+    for (const [day, number] of monthDays(this)) {
+      // NOTE: The week of a day, counted from the first day of a week (1970-01-01 was a Thursday).
+      const week = Math.floor((number + 4 - first) / 7);
 
-      if (at <= last) weeks.push([]);
+      if (week !== last) weeks.push([]);
 
       weeks[weeks.length - 1]!.push(day);
-      last = at;
+      last = week;
     }
 
     return weeks;

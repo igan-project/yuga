@@ -1,9 +1,16 @@
 import { businessDays } from "@/extension/business-days/index.js";
 import { yuga } from "@/index.js";
 import { fc, test } from "@fast-check/vitest";
-import moment from "moment-business-days";
+import moment from "moment";
+// @ts-expect-error -- Vite's `?raw` text import has no types here.
+import momentBusinessDays from "moment-business-days/index.js?raw";
 import { beforeAll, describe, expect, it } from "vitest";
 import * as arb from "./arbitraries.js";
+
+// NOTE: moment-business-days is a script that `require`s Moment.js (and its `module`). In a browser,
+// the `moment` Vite serves has no `fn` for that `require` to find, so the script is run here with
+// the Moment.js the tests import, the same as `moment-round` (see `round.test.ts`).
+new Function("require", "module", <string>momentBusinessDays)(() => moment);
 
 // NOTE: The extension's own config is a holiday for every locale without its own: Christmas 2024,
 // given as a string and as an instance (the instance keeps its own calendar day).
@@ -609,5 +616,97 @@ describe("The month", () => {
         .monthBusinessWeeks()
         .map((value) => value.length)
     ).toEqual([1, 1, 1, 1, 1]);
+  });
+});
+
+/**
+ * A locale where every day from a year on is a holiday.
+ */
+const after = (year: number) => withConfig({ holidays: (instance) => instance.year() >= year });
+
+describe("Holidays as dates in any form", () => {
+  it("should be the calendar day of a Date or a number in the system's time zone", () => {
+    // NOTE: Local midnight of the 25th (New York in tests) is the 26th in UTC and the 25th in Tokyo.
+    const locale = withConfig({
+      holidays: [new Date(2024, 11, 25), new Date(2024, 11, 27, 23, 30).getTime()],
+    });
+
+    expect(yuga.tz("2024-12-25T12:00", "Asia/Tokyo").locale(locale).isHoliday()).toBe(true);
+    expect(yuga.tz("2024-12-24T12:00", "Asia/Tokyo").locale(locale).isHoliday()).toBe(false);
+    expect(yuga.utc("2024-12-27").locale(locale).isHoliday()).toBe(true);
+    expect(yuga.utc("2024-12-28").locale(locale).isHoliday()).toBe(false);
+  });
+});
+
+describe("Holidays as a function, and units, are bounded", () => {
+  it("should call the function once for each day, and stop at the end of the range", () => {
+    const seen: string[] = [];
+    const locale = withConfig({
+      holidays: (instance) => {
+        seen.push(instance.format("YYYY-MM-DD"));
+
+        return instance.date() % 5 === 0;
+      },
+    });
+
+    yuga.utc("2024-05-01").locale(locale).businessAdd(30);
+
+    expect(seen.length).toBeGreaterThan(30);
+    expect(new Set(seen).size).toBe(seen.length);
+    expect(yuga.utc("2024-05-01").locale(after(1e5)).businessAdd(1e15).isValid()).toBe(false);
+    expect(yuga.utc("2024-05-01").locale(after(1e5)).businessAdd(-1e15).isValid()).toBe(false);
+  });
+
+  it("should be invalid when every day after the first ones is a holiday", () => {
+    expect(yuga.utc("2024-12-30").locale(after(2025)).businessAdd(10).isValid()).toBe(false);
+    expect(yuga.utc("2024-12-30").locale(after(2025)).businessAdd(-1).format("YYYY-MM-DD")).toBe(
+      "2024-12-27"
+    );
+  });
+
+  it("should be invalid at once for a unit that keeps the weekday from a non-working day", () => {
+    const saturday = yuga.utc("2024-05-18");
+
+    expect(saturday.businessAdd(1, "week").isValid()).toBe(false);
+    expect(saturday.businessAdd(-3, "weeks").isValid()).toBe(false);
+    expect(yuga.utc("2024-05-17").businessAdd(1, "week").format("YYYY-MM-DD")).toBe("2024-05-24");
+  });
+
+  it("should cap the steps of the small units", () => {
+    const saturday = yuga.utc("2024-05-18");
+
+    expect(saturday.businessAdd(1, "ms").isValid()).toBe(false);
+    expect(saturday.businessAdd(1, "second").isValid()).toBe(false);
+    expect(saturday.add(10, "hour").businessAdd(1, "hour").format("YYYY-MM-DDTHH:mm")).toBe(
+      "2024-05-20T00:00"
+    );
+  });
+});
+
+describe("The month in a zone that skipped a day, and weeks", () => {
+  it("should list each working day once, and not the missing one", () => {
+    // NOTE: Apia went from Thursday the 29th to Saturday the 31st of December 2011.
+    const list = yuga.tz("2011-12-15", "Pacific/Apia").monthBusinessDays();
+    const dates = list.map((value) => value.format("D"));
+
+    expect(new Set(dates).size).toBe(dates.length);
+    expect(dates.at(-1)).toBe("29");
+    expect(list.every((value) => value.isBusinessDay())).toBe(true);
+    expect(dates).toHaveLength(21);
+  });
+
+  it("should start a week when a week or more passes between two working days", () => {
+    const locale = withConfig({
+      workingDays: [1, 2, 3, 4, 5],
+      holidays: Array.from({ length: 7 }, (_, at) => iso(20074 + at)),
+    });
+    const weeks = yuga
+      .utc("2024-12-15")
+      .locale(locale)
+      .monthBusinessWeeks()
+      .map((group) => group.map((value) => value.format("D")).join(" "));
+
+    // NOTE: 20074 is 2024-12-17, the holidays run to Monday the 23rd.
+    expect(weeks).toEqual(["2 3 4 5 6", "9 10 11 12 13", "16", "24 25 26 27", "30 31"]);
   });
 });
