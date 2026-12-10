@@ -129,7 +129,7 @@ describe("RFC 2822 parsing", () => {
       // NOTE: The military letters are read as `-0000`, unknown (RFC 2822).
       ["A", 0],
       ["M", 0],
-      ["j", 0],
+      ["k", 0],
     ] as const) {
       const instance = yuga(`${base} ${zone}`);
 
@@ -149,6 +149,9 @@ describe("RFC 2822 parsing", () => {
       "mon,\r\n 01 jan 2024\t10:00:00 +0000 (UTC)",
       "  Mon 01 Jan 2024 10:00:00 GMT  ",
       "Mon, 01 Jan 2024 (a comment) 10:00:00 GMT",
+      "Mon,01 Jan 2024 10:00:00 Z",
+      "(a comment) Mon, 01 Jan 2024 10:00:00 Z",
+      "(x)1 Jan 2024 10:00 GMT",
     ]) {
       expect([input, yuga(input).valueOf()]).toEqual([input, epoch]);
     }
@@ -180,6 +183,10 @@ describe("RFC 2822 parsing", () => {
       "01 Jan 2024 10:00:61 GMT",
       "32 Jan 2024 10:00 GMT",
       "00 Jan 2024 10:00 GMT",
+      "01 Jan 2024 10:00 +9999",
+      "01 Jan 2024 10:00 +2400",
+      "01 Jan 2024 10:00 +0560",
+      "01 Jan 2024 10:00 J",
       // NOTE: Out of the grammar these go to `Date`, which reads some (`10:00` alone, an unknown zone).
     ]) {
       expect([input, yuga(input).isValid()]).toEqual([input, false]);
@@ -211,6 +218,8 @@ describe("RFC 2822 parsing", () => {
     for (const input of [
       `${" ".repeat(5e4)}x`,
       `Mon,${" ".repeat(5e4)}x`,
+      "(".repeat(5e4),
+      `1 Jan 2024 10:00 GMT${"(".repeat(5e4)}`,
       `1${" ".repeat(5e4)}Jan${" ".repeat(5e4)}2024${" ".repeat(5e4)}10:00${" ".repeat(5e4)}`,
     ]) {
       yuga(input);

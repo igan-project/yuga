@@ -38,11 +38,11 @@ const REGEX_PARSE =
 
 /**
  * RFC 2822 (and RFC 5322) dates, lowercased, comments already removed: `[ddd, ]D MMM YYYY
- * HH:mm[:ss]` and a zone, `±hhmm`, `ut`, `gmt`, a US name (`est`…) or a military letter. A
- * two-digit year is the obsolete form, the three-digit one isn't read.
+ * HH:mm[:ss]` and a zone, `±hhmm`, `ut`, `gmt`, a US name (`est`…) or a military letter (not `j`).
+ * A two-digit year is the obsolete form, the three-digit one isn't read.
  */
 const REGEX_RFC =
-  /^\s*(?:([a-z]{3}),?\s+)?(\d{1,2})\s+([a-z]{3})\s+(\d\d(?:\d\d)?)\s+(\d\d):(\d\d)(?::(\d\d))?\s+(?:([ecmp])([sd])t|ut|gmt|[a-z]|([+-]\d{4}))\s*$/;
+  /^\s*(?:([a-z]{3})(?:,\s*|\s+))?(\d{1,2})\s+([a-z]{3})\s+(\d\d(?:\d\d)?)\s+(\d\d):(\d\d)(?::(\d\d))?\s+(?:([ecmp])([sd])t|ut|gmt|[a-ik-z]|([+-])(\d\d)(\d\d))\s*$/;
 
 // NOTE: Extensions add their own members to `yuga.Utils` (`tokensMap`…), core has the rest.
 export const utils: yuga.Utils = <yuga.Utils>{
@@ -95,14 +95,27 @@ export const utils: yuga.Utils = <yuga.Utils>{
       // NOTE: RFC 2822, English names whatever the locale. `Date` reads it differently by engine (WebKit's
       // doesn't read the zone `Z`, V8's ignores a wrong weekday). perf, ISO 8601 has a digit at its fourth
       // character (the year), RFC 2822 a letter or a space (or starts with a space): only these are tried.
-      if ((parsable.charCodeAt(3) - 48) >>> 0 > 9 || parsable.charCodeAt(0) < 33) {
-        const rfc = REGEX_RFC.exec(parsable.toLowerCase().replace(/\([^)]*\)/g, " "));
+      if ((parsable.charCodeAt(3) - 48) >>> 0 > 9 || parsable.charCodeAt(0) < 41) {
+        // NOTE: Comments are removed first, [^)(] keeps it linear on runs of "(" (a nested one stays, invalid).
+        const rfc = REGEX_RFC.exec(parsable.toLowerCase().replace(/\([^)(]*\)/g, " "));
 
         if (rfc) {
-          const [, day, date, month, year, hour, minute, second = "0", zone, daylight, numeric] =
-            rfc;
+          const [
+            ,
+            day,
+            date,
+            month,
+            year,
+            hour,
+            minute,
+            second = "0",
+            zone,
+            daylight,
+            sign,
+            zh,
+            zm,
+          ] = rfc;
           const m = " jan feb mar apr may jun jul aug sep oct nov dec".indexOf(" " + month);
-          const w = day ? " sun mon tue wed thu fri sat".indexOf(" " + day) : 0;
           const epoch = fromWall(
             [
               // NOTE: 00-49 is 2000-2049 and 50-99 is 1950-1999 (RFC 2822's obsolete two-digit year).
@@ -117,19 +130,26 @@ export const utils: yuga.Utils = <yuga.Utils>{
             ],
             "UTC"
           );
+          const at = new Date(epoch);
           // NOTE: The offset as written (see `yuga.$.offset`): the US names are `-0500`…`-0800`, the
           // military letters are `-0000` (unknown, RFC 2822) like `ut` and `gmt`: `Z`.
-          const text =
-            numeric ?? (zone ? `-0${5 + "ecmp".indexOf(zone) - +(daylight === "d")}00` : "Z");
+          const text = sign
+            ? sign + zh + zm
+            : zone
+              ? `-0${5 + "ecmp".indexOf(zone) - +(daylight === "d")}00`
+              : "Z";
 
-          // NOTE: Invalid when a field is out of its range (`31 Feb`, hour `24`) or the weekday isn't the
-          // date's (as written), the same as Moment.js.
+          // NOTE: Invalid when a field is out of its range (`31 Feb`, hour `24`, offset `+2400`) or the weekday isn't
+          // the date's (as written), the same as Moment.js. The date and time are read back from the epoch (an overflow
+          // changes them), the offset's two digits compare as strings.
           return m < 0 ||
-            +hour! > 23 ||
-            +minute! > 59 ||
-            +second > 60 ||
-            new Date(epoch).getUTCDate() !== +date! ||
-            (day && new Date(epoch).getUTCDay() !== w / 4)
+            hour! > "23" ||
+            minute! > "59" ||
+            second > "60" ||
+            zh! > "23" ||
+            zm! > "59" ||
+            at.getUTCDate() !== +date! ||
+            (day && " sun mon tue wed thu fri sat".indexOf(" " + day) !== at.getUTCDay() * 4)
             ? NaN
             : epoch - offsetMinutes((this.offset = text)) * 6e4;
         }
