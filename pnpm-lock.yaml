@@ -230,6 +230,9 @@ importers:
       dayjs-plugin-time-interval:
         specifier: 0.0.2
         version: 0.0.2(dayjs@1.11.23)
+      dayjs-precise-range:
+        specifier: 1.0.1
+        version: 1.0.1
       fast-check:
         specifier: 4.11.0
         version: 4.11.0
@@ -245,6 +248,15 @@ importers:
       moment-business-days:
         specifier: 1.2.0
         version: 1.2.0(moment@2.31.0)
+      moment-duration-format:
+        specifier: 2.3.2
+        version: 2.3.2
+      moment-fquarter:
+        specifier: 1.0.0
+        version: 1.0.0
+      moment-precise-range-plugin:
+        specifier: 1.3.0
+        version: 1.3.0(moment@2.31.0)
       moment-round:
         specifier: 1.0.1
         version: 1.0.1(moment@2.31.0)
@@ -1738,6 +1750,9 @@ packages:
     peerDependencies:
       dayjs: ^1
 
+  dayjs-precise-range@1.0.1:
+    resolution: {integrity: sha512-d2Af99ennTt+DykEDt4aZHk6roMJA2Zb6KmI5pQnvei/4quCJwFqVsYKOKE3c5ZjjJasAUVm2xLoCewKJ/4Vgg==}
+
   dayjs@1.11.23:
     resolution: {integrity: sha512-QDTCU0M0MxR3hQfnlDJfwekQiaanm1ubOD231u73WBckQ/fsamwRLiE2GBz6D3a/xF1NgfiDLJjXBa1hYOYTtQ==}
 
@@ -1983,6 +1998,17 @@ packages:
     resolution: {integrity: sha512-QJlceLfMSxy/jZSOgJYCKeKw+qGYHj8W0jMa/fYruyoJ85+bJuLRiYv5DIaflyuRipmYRfD4kDlSwVYteLN+Jw==}
     peerDependencies:
       moment: 2.x.x
+
+  moment-duration-format@2.3.2:
+    resolution: {integrity: sha512-cBMXjSW+fjOb4tyaVHuaVE/A5TqkukDWiOfxxAjY+PEqmmBQlLwn+8OzwPiG3brouXKY5Un4pBjAeB6UToXHaQ==}
+
+  moment-fquarter@1.0.0:
+    resolution: {integrity: sha512-ZmWG9xRHz2FcJt+tm+KB8gPevsS7t9FiyBfjz/io6DYqz2YmC0QRaKfGRYUbo6dIh7fLoKlwU361TTkS3AndtQ==}
+
+  moment-precise-range-plugin@1.3.0:
+    resolution: {integrity: sha512-JZiuEK3XqsBQ6W2eoDhZSpc3bPZqMW4OMPmZId24oyngkHD5ixvgKFBicO6wgfYeURWaISOpGU27KFRMl1qN+Q==}
+    peerDependencies:
+      moment: '>=2.9.0'
 
   moment-round@1.0.1:
     resolution: {integrity: sha512-UXGqmPCOM1pCtD3RXTAgQkmTYLELDYw/u/hJerNssB4H2lqJvMT9ov1D//NXzsGkCZcUHnAEMzRCOtb67sU5PA==}
@@ -3536,6 +3562,8 @@ snapshots:
     dependencies:
       dayjs: 1.11.23
 
+  dayjs-precise-range@1.0.1: {}
+
   dayjs@1.11.23: {}
 
   defu@6.1.7: {}
@@ -3728,6 +3756,14 @@ snapshots:
       source-map-js: 1.3.0
 
   moment-business-days@1.2.0(moment@2.31.0):
+    dependencies:
+      moment: 2.31.0
+
+  moment-duration-format@2.3.2: {}
+
+  moment-fquarter@1.0.0: {}
+
+  moment-precise-range-plugin@1.3.0(moment@2.31.0):
     dependencies:
       moment: 2.31.0
 

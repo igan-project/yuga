@@ -1,6 +1,8 @@
 import { yuga } from "yugajs";
 import { relativeTime } from "yugajs/extension/relative-time";
 import { isToday } from "yugajs/extension/is-today";
+import { fiscal } from "yugajs/extension/fiscal";
+import { preciseDiff } from "yugajs/extension/precise-diff";
 import { round } from "yugajs/extension/round";
 import { businessDays } from "yugajs/extension/business-days";
 import { durationFormat } from "yugajs/plugin/duration-format";
@@ -15,7 +17,9 @@ if (!native) await import("temporal-polyfill/global");
 
 yuga.extend(relativeTime);
 yuga.extend(isToday);
+yuga.extend(preciseDiff);
 yuga.extend(round);
+yuga.extend(fiscal, { startMonth: 3 });
 yuga.extend(businessDays, { holidays: ["2024-12-25"] });
 yuga.plug(durationFormat);
 yuga.plug(interval);
@@ -74,6 +78,7 @@ show(
   yuga().subtract(2, "day").locale("de").fromNow()
 );
 show("yuga().isToday()", yuga().isToday());
+show('date.format("[FY]FY [Q]FQ")', date.format("[FY]FY [Q]FQ"));
 show('date.round(15, "minute")', date.round(15, "minute").format("HH:mm"));
 show('date.ceil("hour")', date.ceil("hour").format("HH:mm"));
 show("date.businessAdd(5)", date.businessAdd(5).format("YYYY-MM-DD"));

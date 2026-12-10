@@ -8,6 +8,7 @@ import { businessDays } from "yugajs/extension/business-days";
 import { calendar, type CalendarFormats } from "yugajs/extension/calendar";
 import { customParseFormat } from "yugajs/extension/custom-parse-format";
 import { dayOfYear } from "yugajs/extension/day-of-year";
+import { fiscal, type FiscalQuarter } from "yugajs/extension/fiscal";
 import { isBetween } from "yugajs/extension/is-between";
 import { isDST } from "yugajs/extension/is-dst";
 import { isLeapYear } from "yugajs/extension/is-leap-year";
@@ -19,6 +20,7 @@ import { objectSupport } from "yugajs/extension/object-support";
 import { plainDateSupport } from "yugajs/extension/plain-date-support";
 import { pluralGetSet } from "yugajs/extension/plural-get-set";
 import { preParsePostFormat } from "yugajs/extension/pre-parse-post-format";
+import { preciseDiff } from "yugajs/extension/precise-diff";
 import { relativeTime, type RelativeTimeStrings } from "yugajs/extension/relative-time";
 import { round } from "yugajs/extension/round";
 import { toArray } from "yugajs/extension/to-array";
@@ -41,6 +43,7 @@ yuga.extend(calendar);
 yuga.extend(customParseFormat);
 yuga.extend(dayOfYear);
 yuga.extend(isBetween);
+yuga.extend(fiscal);
 yuga.extend(isDST);
 yuga.extend(isLeapYear);
 yuga.extend(iso);
@@ -51,6 +54,7 @@ yuga.extend(objectSupport);
 yuga.extend(plainDateSupport);
 yuga.extend(pluralGetSet);
 yuga.extend(preParsePostFormat);
+yuga.extend(preciseDiff);
 yuga.extend(relativeTime);
 yuga.extend(round);
 yuga.extend(toArray);
@@ -189,6 +193,13 @@ export const others: (yuga.Yuga | null)[] = [
   yuga.parseZone("2024-01-01T10:00:00+05:00"),
   yuga.parseZone("2024-01-01 10:00 +05:00", "YYYY-MM-DD HH:mm Z", true),
 ];
+// fiscal years and quarters (extension) next to core's units
+export const fiscalValues: (number | yuga.Yuga | FiscalQuarter)[] = [
+  day.fiscalYear(),
+  day.fiscalQuarter(3),
+  day.fquarter(4),
+  day.startOf("fiscalYear").endOf("fiscalQuarter").add(1, "fiscalQuarter"),
+];
 // round, floor and ceil (extension) next to core's startOf
 export const rounded: yuga.Yuga[] = [
   day.round(15, "minute"),
@@ -204,6 +215,14 @@ export const business: (yuga.Yuga | number | boolean)[] = [
   day.businessDaysIntoMonth(),
   ...day.monthBusinessDays(),
   ...day.monthBusinessWeeks().flat(),
+];
+// preciseDiff (extension): a duration, the object form and the string form
+export const precise: [yuga.Duration, yuga.PreciseDiffObject, string] = [
+  day
+    .preciseDiff("2024-01-31", { largest: "year", smallest: "day", roundingMode: "ceil" })
+    .add(span),
+  day.preciseDiff("2024-01-31", true),
+  yuga.preciseDiff(day, "2024-01-31"),
 ];
 // an interval's duration is the duration plugin's, its ends have every extension's methods
 export const week: yuga.Interval = yuga.interval({ start: day, duration: span.add({ days: 6 }) });
