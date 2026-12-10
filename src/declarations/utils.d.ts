@@ -321,10 +321,12 @@ declare module "yugajs" {
       /**
        * Reads a string `parse` can't read itself (`yugajs/extension/iso`'s RFC 9557 strings, week
        * dates…), unset by default. Strings that don't match Day.js's loose regex get here before
-       * `Date` reads them, strings in UTC or with an offset only when `Date` finds them invalid. It
-       * returns the epoch milliseconds (`NaN` when invalid), or `undefined` to leave the string to
-       * `Date`, and can call `yuga.$.parse` with another parsable. Set it with `hook`, another
-       * extension may read other strings.
+       * `Date` reads them, strings in UTC or with an offset only when `Date` finds them invalid.
+       * Strings in the RFC 2822 grammar (`Mon, 01 Jan 2024 10:00:00 GMT`) never get here, core
+       * reads them, and rejects the ones with a field out of range or a wrong weekday itself (the
+       * others are left to `Date`). It returns the epoch milliseconds (`NaN` when invalid), or
+       * `undefined` to leave the string to `Date`, and can call `yuga.$.parse` with another
+       * parsable. Set it with `hook`, another extension may read other strings.
        */
       parseString?: (
         input: string,
@@ -343,7 +345,9 @@ declare module "yugajs" {
       /**
        * The offset of the last string `parse` read, the text as written in it: `"Z"` (or `"z"`), or
        * a sign and hours with optional minutes (`"+05"`, `"+0530"`, `"+05:30"`, and with
-       * `yugajs/extension/iso` seconds, `"+05:30:15"`).
+       * `yugajs/extension/iso` seconds, `"+05:30:15"`). The RFC 2822 path records its US zone names
+       * as `"-0500"`…`"-0800"` (`EST` to `PDT`), and `UT`, `GMT` and the military letters as
+       * `"Z"`.
        *
        * - `parse` sets it when it reads an offset itself (a string ending in `Z` or `±HH:mm` /
        *   `±HHmm`, `"Z"` for the former), and to `""` when it leaves the string to `Date` as a last

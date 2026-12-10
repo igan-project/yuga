@@ -46,15 +46,16 @@ export default defineConfig({
       await writeFile(path, `${declarations}\n${await readFile(path, "utf8")}`);
 
       // NOTE: The plugins use types another entry declares (`locale-data` returns `yuga.LocaleData`,
-      // `duration-format` adds to `yuga.Duration`, `interval` takes `yuga.DurationInput`). The import
+      // `duration-format` adds to `yuga.Duration`, `interval` takes `yuga.DurationInput`, `precise-diff` returns `yuga.Duration`). The import
       // is only for types, so the bundler drops it from the declaration.
       await Promise.all(
         [
-          ["locale-data", "extension/locale-data"],
-          ["duration-format", "plugin/duration"],
-          ["interval", "plugin/duration"],
+          ["plugin/locale-data", "extension/locale-data"],
+          ["plugin/duration-format", "plugin/duration"],
+          ["plugin/interval", "plugin/duration"],
+          ["extension/precise-diff", "plugin/duration"],
         ].map(async ([plugin, dependency]) => {
-          const file = `dist/plugin/${plugin}/index.d.ts`;
+          const file = `dist/${plugin}/index.d.ts`;
 
           await writeFile(file, `import "yugajs/${dependency}";\n${await readFile(file, "utf8")}`);
         })

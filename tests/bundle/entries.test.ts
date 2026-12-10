@@ -71,6 +71,18 @@ describe("Extensions", () => {
     expect(utc("2024-05-15").format("BBBB BB")).toBe("2567 67");
   });
 
+  it("business-days: working days, the locale's weekend and holidays", async () => {
+    await extension("business-days", "businessDays");
+
+    expect(utc("2024-05-17T10:00").businessAdd(1).toISOString()).toBe("2024-05-20T10:00:00.000Z");
+    expect(utc("2024-05-17").locale("he-IL").businessAdd(1).format("YYYY-MM-DD")).toBe(
+      "2024-05-19"
+    );
+    expect(utc("2024-05-20").businessDiff("2024-05-13")).toBe(5);
+    expect(utc("2024-05-18").isBusinessDay()).toBe(false);
+    expect(utc("2024-05-15").monthBusinessDays()).toHaveLength(23);
+  });
+
   it("calendar: relative days", async () => {
     await extension("calendar", "calendar");
 
@@ -126,6 +138,22 @@ describe("Extensions", () => {
 
     expect(utc("2024-12-31").dayOfYear()).toBe(366);
     expect(utc("2024-05-15").dayOfYear(100).format("YYYY-MM-DD")).toBe("2024-04-09");
+  });
+
+  it("fiscal: fiscal years and quarters", async () => {
+    await extension("fiscal", "fiscal");
+
+    const date = utc("2024-10-01T10:00:00").locale(
+      "fiscal-us",
+      Object.assign(Object.create(yuga.en), { name: "fiscal-us", fiscalStartMonth: 9 })
+    );
+
+    expect([date.fiscalYear(), date.fiscalQuarter()]).toEqual([2025, 1]);
+    expect(date.startOf("fiscalQuarter").toISOString()).toBe("2024-10-01T00:00:00.000Z");
+    expect(date.endOf("fiscalYear").toISOString()).toBe("2025-09-30T23:59:59.999Z");
+    expect(date.add(1, "fiscalYear").toISOString()).toBe("2025-10-01T10:00:00.000Z");
+    expect(date.format("[FY]FY FQ")).toBe("FY2025 1");
+    expect(date.fquarter(10).toString()).toBe("Q1 2024/25");
   });
 
   it("is-between: units and inclusivity", async () => {
@@ -283,6 +311,30 @@ describe("Extensions", () => {
     expect(() => date.round(7, "minute")).toThrow(RangeError);
   });
 
+  it("precise-diff: calendar aware durations, an object and words", async () => {
+    await extension("precise-diff", "preciseDiff");
+
+    const date = utc("2025-03-01T10:00:00");
+
+    expect(date.preciseDiff(utc("2024-01-31T08:30:15"), { smallest: "second" }).toISOString()).toBe(
+      "P1Y1M1DT1H29M45S"
+    );
+    expect(
+      utc("2024-01-31").preciseDiff(utc("2024-03-01"), { smallest: "day" }).toISOString()
+    ).toBe("-P1M1D");
+    expect(date.preciseDiff(utc("2024-01-31T08:30:15"), true)).toEqual({
+      years: 1,
+      months: 1,
+      days: 1,
+      hours: 1,
+      minutes: 29,
+      seconds: 45,
+      firstDateWasLater: true,
+    });
+    expect(yuga.preciseDiff(utc("2024-01-31"), utc("2025-03-01"))).toBe("1 year 1 month 1 day");
+    expect(() => date.preciseDiff("2024-01-31", { largest: <never>"quarter" })).toThrow(RangeError);
+  });
+
   it("to-array", async () => {
     await extension("to-array", "toArray");
 
@@ -379,6 +431,18 @@ describe("Plugins", () => {
     expect(yuga.parseZone("2024-05-15T10:20:00-04:00[America/New_York]").tz()).toBe(
       "America/New_York"
     );
+  });
+
+  it("parse-format: the format of a string", async () => {
+    await plugin("parse-format", "parseFormat");
+
+    expect(yuga.parseFormat("Thursday, February 6th, 2014 9:20pm")).toBe(
+      "dddd, MMMM Do, YYYY h:mma"
+    );
+    expect(yuga.parseFormat("04/03/2024", { preferredOrder: "DMY" })).toBe("DD/MM/YYYY");
+    expect(yuga.parseFormat("2014-09-04T01:20:28+02:00")).toBe("YYYY-MM-DDTHH:mm:ssZ");
+    expect(yuga.parseFormat("15 janvier 2024", { locale: "fr" })).toBe("D MMMM YYYY");
+    expect(yuga.parseFormat("hello")).toBeUndefined();
   });
 
   it("recurrence: RFC 5545 rules", async () => {

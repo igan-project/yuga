@@ -285,12 +285,26 @@ day.round("hour");
 day.floor("hour");
 // @ts-expect-error -- yugajs/extension/round.
 day.ceil("hour");
+// @ts-expect-error -- yugajs/extension/fiscal.
+day.fiscalYear();
+// @ts-expect-error -- yugajs/extension/fiscal.
+day.startOf("fiscalYear");
+// @ts-expect-error -- yugajs/extension/precise-diff.
+day.preciseDiff("2024-01-31");
+// @ts-expect-error -- yugajs/extension/precise-diff.
+yuga.preciseDiff("2024-01-31", "2025-03-01");
 // @ts-expect-error -- yugajs/extension/is-dst.
 day.isDST();
 // @ts-expect-error -- yugajs/extension/calendar-systems.
 day.monthCode();
 // @ts-expect-error -- yugajs/extension/calendar-systems.
 yuga.calendar("persian");
+// @ts-expect-error -- yugajs/extension/business-days.
+day.isBusinessDay();
+// @ts-expect-error -- yugajs/extension/business-days.
+day.businessAdd(1);
+// @ts-expect-error -- yugajs/extension/business-days.
+day.monthBusinessWeeks();
 // @ts-expect-error -- yugajs/plugin/duration.
 yuga.duration(1);
 // @ts-expect-error -- yugajs/plugin/duration-format (and yugajs/plugin/duration).
@@ -299,6 +313,8 @@ yuga.duration(1).toLocaleString({ style: "long" });
 yuga.interval("2024-05-15T10:00Z/PT2H");
 // @ts-expect-error -- yugajs/plugin/min-max.
 yuga.max(day);
+// @ts-expect-error -- yugajs/plugin/parse-format.
+yuga.parseFormat("2024-01-01");
 // @ts-expect-error -- yugajs/plugin/parse-zone.
 yuga.parseZone("2024-01-01T10:00:00+05:00");
 
