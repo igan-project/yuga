@@ -309,6 +309,8 @@ yuga.duration(1).toLocaleString({ style: "long" });
 yuga.interval("2024-05-15T10:00Z/PT2H");
 // @ts-expect-error -- yugajs/plugin/min-max.
 yuga.max(day);
+// @ts-expect-error -- yugajs/plugin/parse-format.
+yuga.parseFormat("2024-01-01");
 // @ts-expect-error -- yugajs/plugin/parse-zone.
 yuga.parseZone("2024-01-01T10:00:00+05:00");
 

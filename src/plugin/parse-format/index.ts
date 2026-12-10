@@ -1,0 +1,395 @@
+import type { yuga as yugaType } from "yugajs";
+
+declare module "yugajs" {
+  export namespace yuga {
+    export interface ParseFormatOptions {
+      /**
+       * How to read the ambiguous numeric dates (`"03/04/2024"`): the order of the day, month and
+       * year. The locale's own order by default (`Intl.DateTimeFormat#formatToParts`).
+       */
+      preferredOrder?: "MDY" | "DMY" | "YMD";
+
+      /**
+       * The locale of the month, weekday and meridiem names, a registered locale or any BCP 47 tag.
+       * The global locale by default.
+       */
+      locale?: string | yuga.Locale;
+    }
+
+    export interface Factory {
+      /**
+       * Guess the format of a date string (moment-parseformat's `parseFormat`): the tokens of
+       * core's `format`, which `yugajs/extension/custom-parse-format` reads, so that `yuga(text,
+       * format).format(format)` gives `text` back. `undefined` when nothing in the string is
+       * date-like.
+       *
+       * - Month, weekday and meridiem names are read in the locale (`options.locale`, the global one
+       *   by default), ordinals too (`6th`).
+       * - Numbers are guessed from their size and place, `"2014-09-04"` is `YYYY-MM-DD` and
+       *   `"31/12/2013"` is `DD/MM/YYYY`. Dates that could be either order (`"03/04/2024"`) follow
+       *   `options.preferredOrder`, the locale's order by default.
+       * - Other words are literals in brackets (`"Thursday at 9:20pm"` is `dddd [at] h:mma`), `T`
+       *   between a date and a time stays as is.
+       * - A number of 10 or 13 digits (with its `-`) is `X` or `x`, which
+       *   `yugajs/extension/advanced-format` writes, core's `format` does not.
+       * - A fraction of 1 or 2 digits is `S` or `SS`: `custom-parse-format` reads them, but `format`
+       *   only writes `SSS`, so those strings do not round-trip.
+       * - Leftover numbers after a date are the hour, minutes and seconds in turn (`14h30` is
+       *   `H[h]mm`).
+       *
+       * @example
+       *   yuga.parseFormat("Thursday, February 6th, 2014 9:20pm"); // "dddd, MMMM Do, YYYY h:mma"
+       *
+       * @example
+       *   yuga.parseFormat("04/03/2024", { preferredOrder: "DMY" }); // "DD/MM/YYYY"
+       */
+      parseFormat(text: string | number, options?: yugaType.ParseFormatOptions): string | undefined;
+    }
+  }
+}
+
+/**
+ * One regex for the whole string, each alternative a kind of part (the capturing groups are in the
+ * order of the destructuring in `parseFormat`): an epoch, a date of 3 numbers with the same
+ * separator, a time (`h:mm`, `:ss`, `.SSS`), a date of 2 numbers that starts the text, of 8 digits,
+ * a time with a dot after a space (`9.20`), an offset, any other number, and a word.
+ */
+const PARTS =
+  /(?<!\d)(-?(?:\d{13}|\d{10}))(?!\d)|(?<!\d)(\d{1,4})([/.-])(\d{1,2})\3(\d{1,4})(?!\d)|(?<!\d)(\d{1,2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3}))?)?|^(\d{1,2})([/. -])(\d{1,4})(?=\s|$)|(?<!\d)(\d{4})(\d{2})(\d{2})(?!\d)|(?<=\s)(\d{1,2})\.(\d{2})(?!\d)|[+-](?:0\d|1[0-4])(:?)[0-5]\d(?!\d)|\d+|\p{L}+/gu;
+
+/**
+ * Text between the parts, a `[` is a literal in brackets (`"[[]"`), the format has no other way.
+ */
+const literal = (text: string) => text.replace(/\[/g, "[[]");
+
+/**
+ * `D` for `4`, `DD` for `04` (`D` for `15`, it formats the same).
+ */
+const pad = (digits: string, token: string, long?: boolean) =>
+  digits.length > 1 && (long || digits[0] === "0") ? token + token : token;
+
+/**
+ * The tokens of the numbers of a date, in the order of the letters (`"DMY"`): `YYYY` or `YY`, or
+ * `M` and `D` in the size of the digits. Moment-parseformat's inference too: a number of 2 digits
+ * next to one of 1 digit (`4/12`) is unpadded, the format reads `4/1` as well.
+ */
+const dateOf = (letters: string, numbers: string[], separator: string) =>
+  numbers
+    .map((digits, at) => {
+      const other = numbers.find((_, index) => index !== at && letters[index] !== "Y") ?? "00";
+
+      return letters[at] === "Y"
+        ? digits.length > 2
+          ? "YYYY"
+          : "YY"
+        : digits.length < 2 || (other.length < 2 && digits[0] !== "0" && other !== "0")
+          ? letters[at]!
+          : letters[at]! + letters[at]!;
+    })
+    .join(separator);
+
+/**
+ * Moment.js's `moment.parseFormat` plugin: `yuga.parseFormat("Thursday, February 6th, 2014
+ * 9:20pm")` is `"dddd, MMMM Do, YYYY h:mma"`.
+ *
+ * ```ts
+ * import { parseFormat } from "yugajs/plugin/parse-format";
+ *
+ * yuga.plug(parseFormat);
+ * yuga.parseFormat("2014-09-04T01:20:28+02:00"); // "YYYY-MM-DDTHH:mm:ssZ"
+ * ```
+ */
+export const parseFormat: yugaType.Plugin<undefined> = (_, yuga) => {
+  yuga.parseFormat = (input, { preferredOrder, locale } = {}) => {
+    const text = `${input}`;
+    const data = yuga.locales[yuga.locale(<string>locale, undefined, true) ?? yuga.locale()]!;
+    const regex = new RegExp(PARTS);
+    // NOTE: The parts of the format and the text between them. The numbers that can't be placed
+    // yet (by their index in `parts`) are placed when all the text is read.
+    const parts: string[] = [];
+    const free: number[] = [];
+    let order: string | undefined = preferredOrder;
+    let names: Map<string, string> | undefined;
+    let longest: string[] = [];
+    let named = -1;
+    let year = -1;
+    let day = false;
+    let dated = false;
+    // NOTE: Whether an offset (or `Z`) can follow: a time, an hour or a time zone name
+    // (`GMT-0700`), right after it.
+    let after = false;
+    // NOTE: Whether a meridiem came before the time (Japanese "午後9:20").
+    let before = false;
+    let last = 0;
+    let match;
+
+    // NOTE: perf, the order of the locale is only built for the dates that need it.
+    const orderOf = (): string =>
+      (order ??= (() => {
+        try {
+          return new Intl.DateTimeFormat(data.name)
+            .formatToParts(0)
+            .map(({ type }) => ({ year: "Y", month: "M", day: "D" })[<"day">type] ?? "")
+            .join("");
+        } catch {
+          return "MDY";
+        }
+      })());
+    // NOTE: The token and length of the name (of a month, a weekday or a meridiem) the text has at
+    // a position, case-insensitive. The locale's names are built once, longest first: a name has
+    // the first token it's given (Spanish "mar" is a month), names with spaces ("a. m.", Hebrew's
+    // "יום א׳") and dots ("janv.") are read whole, and a name is not the start of a longer word.
+    const nameAt = (at: number): [token: string, length: number] | undefined => {
+      if (!names) {
+        const map = (names = new Map<string, string>());
+        const add = (list: readonly string[] | undefined, token: string, length?: number) => {
+          // NOTE: The first letters of long weekdays are common words ("we", "sun"), a name of
+          // them is only read next to a date part.
+          if (length && token[0] === "d") token += "?";
+
+          for (const name of list ?? []) {
+            const key = name.slice(0, length).toLowerCase().replace(/\s/g, " ");
+
+            if (key && !map.has(key)) map.set(key, token);
+          }
+        };
+        const { months, monthsShort, $months, $monthsShort } = data;
+        const { weekdays, weekdaysShort, weekdaysMin } = data;
+
+        add(months, "MMMM");
+        add($months, "MMMM");
+        add(weekdays, "dddd");
+        add(monthsShort ?? months, "MMM", monthsShort ? undefined : 3);
+        add($monthsShort, "MMM");
+        add(weekdaysShort ?? weekdays, "ddd", weekdaysShort ? undefined : 3);
+        add(weekdaysMin ?? weekdays, "dd", weekdaysMin ? undefined : 2);
+        for (let hour = 24; hour--;) {
+          for (const lowercase of [false, true]) {
+            add(
+              [
+                data.meridiem
+                  ? data.meridiem(hour, 0, lowercase)
+                  : (hour < 12 ? "AM" : "PM")[lowercase ? "toLowerCase" : "toUpperCase"](),
+              ],
+              "A"
+            );
+          }
+        }
+        longest = [...map.keys()].toSorted((a, b) => b.length - a.length);
+      }
+
+      // NOTE: Every kind of space is the same (`Intl` writes "p.\u00A0m." and "9:20\u202Fpm").
+      const rest = text.slice(at).toLowerCase().replace(/\s/g, " ");
+      const key = longest.find(
+        (name) => rest.startsWith(name) && !/\p{L}/u.test(rest[name.length] ?? "")
+      );
+
+      return key === undefined ? undefined : [names.get(key)!, key.length];
+    };
+    // NOTE: Whether a number or a month name is right after a name (or a number right before it).
+    const near = (at: number, length: number) =>
+      /\d[\s,.]*$/.test(text.slice(0, at)) ||
+      /^[\s,.]*\d/.test(text.slice(at + length)) ||
+      nameAt(at + length + (/^[\s,.]*/.exec(text.slice(at + length))?.[0].length ?? 0))?.[0][0] ===
+        "M";
+    // NOTE: The meridiem after a position (and the space before it): what it is in the format and
+    // how much text it takes. `A` is the locale's name for the afternoon in capitals, `a` in
+    // lowercase (they're the same where the locale has no case).
+    const meridiem = (at: number): [string, number] | undefined => {
+      const rest = text.slice(at);
+      const space = rest.length - rest.trimStart().length;
+      const found = nameAt(at + space);
+      const name = rest.slice(space, space + (found?.[1] ?? 0));
+
+      return found?.[0] === "A"
+        ? [
+            rest.slice(0, space) +
+              (name === name.toLowerCase() && name !== name.toUpperCase() ? "a" : "A"),
+            space + found[1],
+          ]
+        : undefined;
+    };
+
+    while ((match = regex.exec(text))) {
+      const [
+        all,
+        epoch,
+        a,
+        separator,
+        b,
+        c,
+        h,
+        ,
+        s,
+        ms,
+        p,
+        divider,
+        q,
+        y,
+        month,
+        date,
+        dh,
+        ,
+        zone,
+      ] = <string[]>match;
+      const end = match.index + all!.length;
+      // NOTE: Right after the previous part, with only space between.
+      const around = after && !text.slice(last, match.index).trim();
+      let part = all!;
+
+      parts.push(literal(text.slice(last, match.index)));
+      after = false;
+
+      if (epoch) {
+        part = /\d{13}/.test(epoch) ? "x" : "X";
+      } else if (b) {
+        // NOTE: A year first (past 31 or more than 2 digits) is `YMD`, a day first (past 12) is
+        // `DMY`, a day second is `MDY`. The order says for the rest, with a year last the month is
+        // first only for `MDY` (moment-parseformat's).
+        part = dateOf(
+          a!.length > 2 ||
+            +a! > 31 ||
+            (+b < 13 && +c! < 32 && c!.length < 3 && orderOf()[0] === "Y")
+            ? "YMD"
+            : +a! > 12
+              ? "DMY"
+              : +b > 12
+                ? "MDY"
+                : c!.length > 2 || +c! > 31
+                  ? orderOf()[0] === "M"
+                    ? "MDY"
+                    : "DMY"
+                  : orderOf(),
+          [a!, b, c!],
+          separator!
+        );
+        dated = true;
+        year = parts.length;
+      } else if (q) {
+        // NOTE: A month and a year ("03/15", "12-83"), a day first (past 12) is a day and a month.
+        const letters =
+          q.length > 2 || (+p! < 13 && +q > 12)
+            ? "MY"
+            : +p! > 12
+              ? "DM"
+              : orderOf().replace("Y", "");
+
+        part = dateOf(letters, [p!, q], divider!);
+        dated = true;
+        if (letters === "MY") year = parts.length;
+      } else if (y) {
+        // NOTE: 8 digits are a date only when they could be one.
+        if (+month! > 0 && +month! < 13 && +date! > 0 && +date! < 32) {
+          part = "YYYYMMDD";
+          dated = true;
+        }
+      } else if (h) {
+        const meridian = meridiem(end);
+
+        // NOTE: ISO's hours (after a `T`, or with a fraction of a second) have 2 digits.
+        part = `${pad(h, meridian || before ? "h" : "H", !!ms || text[match.index - 1] === "T")}:mm${s ? ":ss" : ""}${ms ? ".SSS".slice(0, ms.length + 1) : ""}${meridian?.[0] ?? ""}`;
+        regex.lastIndex = end + (meridian?.[1] ?? 0);
+        before = false;
+        after = true;
+      } else if (dh) {
+        part = `${pad(dh, "H")}.mm`;
+        after = true;
+      } else if (zone !== undefined) {
+        // NOTE: Not right after a time, it's the sign of a number (`-2018`), read again from there.
+        if (around) {
+          part = zone ? "Z" : "ZZ";
+        } else {
+          part = all![0]!;
+          regex.lastIndex = match.index + 1;
+        }
+      } else if (/^\d/.test(all!)) {
+        const quote = text[match.index - 1] === "'";
+        const ordinal = `${data.ordinal(+all!)}`.replace(/^\[|]$/g, "");
+        const suffix = ordinal.slice(`${+all!}`.length);
+        const meridian = meridiem(end);
+
+        if (all!.length === 4 || (quote && all!.length === 2)) {
+          part = all!.length === 4 ? "YYYY" : "YY";
+          year = parts.length;
+        } else if (
+          all!.length < 3 &&
+          all![0] !== "0" &&
+          /\p{L}/u.test(suffix) &&
+          text.slice(end, end + suffix.length).toLowerCase() === suffix.toLowerCase()
+        ) {
+          part = "Do";
+          day = true;
+          regex.lastIndex = end + suffix.length;
+        } else if (all!.length < 3 && meridian) {
+          part = pad(all!, "h") + meridian[0];
+          regex.lastIndex = end + meridian[1];
+          after = true;
+        } else if (all!.length < 3) {
+          free.push(parts.length);
+          after = true;
+        }
+      } else {
+        // NOTE: A name right after a number is a unit (Japanese "5月", "15日"), not a name.
+        const found = /\d/.test(text[match.index - 1] ?? "") ? undefined : nameAt(match.index);
+
+        if (found && found[0] !== "A" && (found[0].at(-1) !== "?" || near(match.index, found[1]))) {
+          part = found[0].replace("?", "");
+          regex.lastIndex = match.index + found[1];
+          if (part[0] === "M" && named < 0) named = parts.length;
+        } else if (found && /^\s*\d/.test(text.slice(match.index + found[1]))) {
+          part = meridiem(match.index)![0];
+          regex.lastIndex = match.index + found[1];
+          before = true;
+        } else if (all === "Z" && around) {
+          part = "Z";
+        } else if (all === "T" && /\d/.test(text[end] ?? "")) {
+          part = "T";
+        } else {
+          part = `[${all}]`;
+          after = true;
+        }
+      }
+
+      parts.push(part);
+      last = regex.lastIndex;
+    }
+
+    parts.push(literal(text.slice(last)));
+
+    // NOTE: The numbers left, with what is known now. After a complete date, an hour. With a month
+    // name the day (before it, or the first after it when more follows, a year or not), then the
+    // year, and an hour for the rest. Without one, a year with the month (`05 2015`) and an hour.
+    let clock = 0;
+
+    for (const [n, at] of free.entries()) {
+      const digits = parts[at]!;
+      let letter: string | undefined;
+
+      if (dated || (named > -1 && day && year > -1)) {
+        letter = "Hms"[clock++];
+      } else if (named > -1) {
+        if (!day && (at < named || n < free.length - 1 || year > at || digits.length < 2)) {
+          letter = "D";
+          day = true;
+        } else if (year < 0 && digits.length > 1) {
+          letter = "Y";
+          year = at;
+        } else {
+          letter = "Hms"[clock++];
+        }
+      } else if (year > -1) {
+        letter = (free.length > 1 ? orderOf().replace("Y", "") : +digits > 12 ? "D" : "M")[n];
+      } else {
+        letter = "Hms"[clock++];
+      }
+
+      // NOTE: Minutes and seconds have 2 digits.
+      if (letter) parts[at] = letter === "Y" ? "YY" : pad(digits, letter, letter > "a");
+    }
+
+    const format = parts.join("");
+
+    // NOTE: Brackets and `T` don't make a date.
+    return /[A-Za-z]/.test(format.replace(/\[[^\]]*]|T/g, "")) ? format : undefined;
+  };
+};

@@ -407,6 +407,18 @@ describe("Plugins", () => {
     );
   });
 
+  it("parse-format: the format of a string", async () => {
+    await plugin("parse-format", "parseFormat");
+
+    expect(yuga.parseFormat("Thursday, February 6th, 2014 9:20pm")).toBe(
+      "dddd, MMMM Do, YYYY h:mma"
+    );
+    expect(yuga.parseFormat("04/03/2024", { preferredOrder: "DMY" })).toBe("DD/MM/YYYY");
+    expect(yuga.parseFormat("2014-09-04T01:20:28+02:00")).toBe("YYYY-MM-DDTHH:mm:ssZ");
+    expect(yuga.parseFormat("15 janvier 2024", { locale: "fr" })).toBe("D MMMM YYYY");
+    expect(yuga.parseFormat("hello")).toBeUndefined();
+  });
+
   it("recurrence: RFC 5545 rules", async () => {
     await plugin("recurrence", "recurrence");
 

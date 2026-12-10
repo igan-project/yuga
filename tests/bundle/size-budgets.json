@@ -31,6 +31,7 @@
   "plugin/interval": 2050,
   "plugin/locale-data": 450,
   "plugin/min-max": 270,
+  "plugin/parse-format": 2000,
   "plugin/parse-zone": 420,
   "plugin/recurrence": 4900
 }

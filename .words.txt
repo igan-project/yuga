@@ -61,4 +61,11 @@ RSCALE
 TZID
 WKST
 Creston
+maja
+lundi
+parseformat
+unpadded
+YYYYMMDDT
+ינואר
+понедельник
 trunc
