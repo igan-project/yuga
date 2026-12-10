@@ -1,0 +1,1511 @@
+import { diff } from "./diff.js";
+import { format, isoYear, offsetString, pad } from "./format.js";
+import {
+  calendar,
+  fieldsAt,
+  fromEpoch,
+  hasCalendar,
+  integer,
+  isYuga,
+  isUndefined,
+  lengths,
+  offsetMinutes,
+  sameWindow,
+  shortUnit,
+  timeClip,
+  wallEpoch,
+  wallOf,
+  leapDay,
+  weekOfYear,
+  zoneIdOf,
+  type Fields,
+  type Writable,
+} from "./internal.js";
+import { current, en, locale, locales } from "./locale.js";
+import { boundsOf, valueOfAdd } from "./manipulate.js";
+import { defaultZone, localeNameOf, setDefaultZone, utils } from "./utils.js";
+
+const yuga = <yuga.Factory>(
+  ((
+    parsable?: yuga.Parsable,
+    options?: string | readonly string[] | yuga.Options,
+    preset?: string | yuga.Locale | boolean,
+    strict?: boolean
+  ): yuga.Yuga =>
+    typeof options === "object" && !Array.isArray(options)
+      ? new Yuga({ ...options, parsable })
+      : ((isUndefined(options) && isUndefined(preset) ? plain(parsable) : undefined) ??
+        build(parsable, options, preset, strict)))
+);
+
+const { parse: coreParse, zone: coreZone } = utils;
+
+/**
+ * The instance of a number, a `Date` or nothing (now) in the default time zone and the global
+ * locale, `undefined` for anything else.
+ *
+ * NOTE: perf, skips the config object (and 3 function calls) a parsable like this doesn't need.
+ * Only while `yuga.$.parse` and `yuga.$.zone` are the core's, otherwise it takes the way a wrapped
+ * one can see. The hooks (`zoneOf`, `parseString`…) only see strings, they never see such a
+ * parsable.
+ */
+const plain = (parsable: yuga.Parsable | undefined): yuga.Yuga | undefined => {
+  const epoch = plainEpoch(parsable);
+
+  return isUndefined(epoch) ? epoch : new Yuga(epoch, defaultZone);
+};
+
+const plainEpoch = (parsable: yuga.Parsable | undefined): number | undefined =>
+  yuga.$.parse === coreParse && yuga.$.zone === coreZone
+    ? typeof parsable === "number"
+      ? timeClip(parsable)
+      : parsable instanceof Date
+        ? parsable.getTime()
+        : isUndefined(parsable)
+          ? Date.now()
+          : undefined
+    : undefined;
+
+/**
+ * An instance of a format (`yuga(value, format, locale?, strict?)`), in UTC for `yuga.utc`. The
+ * format (or list of formats) and strictness are read by `yuga.$.parseFormatted`
+ * (`yugajs/extension/custom-parse-format`), strings with a format are invalid without it.
+ *
+ * NOTE: `yuga(value, format, strict)` has no locale.
+ */
+const build = (
+  parsable: yuga.Parsable | undefined,
+  template: string | readonly string[] | undefined,
+  preset: string | yuga.Locale | boolean | undefined,
+  strict: boolean | undefined,
+  utc?: boolean
+): yuga.Yuga =>
+  new Yuga({
+    parsable,
+    format: template,
+    locale: typeof preset === "boolean" ? undefined : preset,
+    strict: preset === true || strict,
+    utc,
+  });
+
+yuga.$ = utils;
+
+yuga.isYuga = isYuga;
+
+/**
+ * The locale object of an instance, `en` when its name isn't registered.
+ */
+const localeOf = ({ $l }: yuga.Yuga): yuga.Locale => locales[$l] ?? en;
+
+/**
+ * The formatters of the time zone names (`toString`, `offsetName`) by time zone and length (short,
+ * long).
+ *
+ * NOTE: Bounded by the time zones, an instance's is a canonical id (see `zoneIdOf`).
+ */
+const zoneNames: Record<string, [short?: Intl.DateTimeFormat, long?: Intl.DateTimeFormat]> =
+  Object.create(null);
+
+/**
+ * The name of an instance's time zone at its moment in `en-US` (`"EDT"`, or `"Eastern Daylight
+ * Time"` when long). Throws a `RangeError` when invalid.
+ *
+ * NOTE: perf, a formatter per time zone and length (building one is slow). Names are never cached
+ * since ICU can change one on any date, even without a transition. The narrow weekday is the
+ * cheapest field to format alongside the name (1.5x the default date's speed), with the same
+ * names.
+ */
+const zoneNameOf = (instance: yuga.Yuga, long: boolean): string => {
+  // NOTE: The system's time zone is looked up on every call, it follows runtime changes to `TZ` the
+  // same as `Date`.
+  const zone = instance.$z ?? Temporal.Now.timeZoneId();
+  const text = ((zoneNames[zone] ??= [])[+long] ??= new Intl.DateTimeFormat("en-US", {
+    timeZone: zone,
+    timeZoneName: long ? "long" : "short",
+    weekday: "narrow",
+  })).format(instance.$e);
+
+  // NOTE: perf, `format` is twice as fast as `formatToParts`. The name follows the weekday and its
+  // comma ("W, Central European Summer Time"), the weekday has no space.
+  return text.slice(text.indexOf(" ") + 1);
+};
+
+/**
+ * The offset of an instance in seconds east of UTC, cached along with its fields.
+ *
+ * NOTE: The cascade of other time zones computes it anyway, the system's is added on first use
+ * (`getTimezoneOffset` slows the cascade).
+ */
+const secondsOf = (instance: yuga.Yuga): number =>
+  (fieldsOf(instance)[8] ??= integer(-new Date(instance.$e).getTimezoneOffset() * 60));
+
+/**
+ * An instance at a fixed offset (see `Yuga#utcOffset`).
+ */
+const withOffset = (
+  instance: yuga.Yuga,
+  offset: number | string,
+  keepLocalTime: boolean | undefined
+): yuga.Yuga => {
+  // NOTE: The same as Day.js, the first `±HH`, `±HHmm` or `±HH:mm` of a string (anything else keeps
+  // the instance), and a number is hours when it's 16 or less in absolute value.
+  if (typeof offset === "string") {
+    const text = /[+-]\d\d(?::?\d\d)?/.exec(offset)?.[0];
+
+    if (!text) return instance;
+
+    offset = offsetMinutes(text);
+  }
+
+  // NOTE: A fixed offset is a time zone of its own ("-04:00"), so DST doesn't apply to it, and
+  // "+00:00" is UTC.
+  return instance.tz(
+    offsetString(Math.round(Math.abs(offset) <= 16 ? offset * 60 : offset), ":"),
+    keepLocalTime
+  );
+};
+
+/**
+ * The same moment, or wall clock, in a time zone (`undefined` is the system's) and the locale of an
+ * instance.
+ */
+const move = (instance: yuga.Yuga, zone: string | undefined, keepLocalTime?: boolean): yuga.Yuga =>
+  Yuga.create(
+    keepLocalTime && instance.$v ? wallEpoch(instance, wallOf(instance), zone) : instance.$e,
+    zone,
+    instance.$l
+  );
+
+/**
+ * The days since the Unix Epoch of the last `toISOString`, and its `YYYY-MM-DD`.
+ */
+let isoDay = NaN;
+let isoDate = "";
+
+/**
+ * The cached unit fields of an instance and its offset (see `fieldsAt`), all of them computed
+ * together on the first read of any (the cascade).
+ */
+const fieldsOf = (instance: yuga.Yuga): number[] =>
+  ((<Writable>instance).$c ??= fieldsAt(instance.$e, instance.$z));
+
+/**
+ * The index of a cached unit in the fields of an instance (the wall clock, then the day of the
+ * week), -1 for the others.
+ *
+ * NOTE: perf, a `switch` is several times faster than a lookup in an object or a list.
+ */
+const fieldIndex = (unit: yuga.Unit.Short): number => {
+  switch (unit) {
+    case "y":
+      return 0;
+    case "M":
+      return 1;
+    case "D":
+      return 2;
+    case "h":
+      return 3;
+    case "m":
+      return 4;
+    case "s":
+      return 5;
+    case "ms":
+      return 6;
+    case "d":
+      return 7;
+    default:
+      return -1;
+  }
+};
+
+/**
+ * A new instance at an epoch, in the time zone and locale of another.
+ */
+const derive = ({ $z, $l }: yuga.Yuga, epoch: number): yuga.Yuga => Yuga.create(epoch, $z, $l);
+
+/**
+ * The start (`which` 1), the end (2) or both (3) of a unit of an instance, in its time zone and
+ * locale. Without a unit both are the epoch itself.
+ */
+const boundsOfUnit = (
+  instance: yuga.Yuga,
+  unit: yuga.Unit | "isoWeek" | undefined,
+  which: 1 | 2 | 3
+): [number, number] =>
+  isUndefined(unit)
+    ? [instance.$e, instance.$e]
+    : boundsOf(instance, unit, localeOf(instance).weekStart ?? 0, which);
+
+/**
+ * The epoch of a parsable, without creating an instance.
+ */
+const epochOf = (that: yuga.Parsable): number =>
+  isYuga(that)
+    ? that.$e
+    : (plainEpoch(that) ?? yuga.$.parse({ parsable: that }, yuga.$.zone({ parsable: that })));
+
+// NOTE: The same for extensions (`yuga.$.epoch`), core calls its own.
+yuga.$.epoch = epochOf;
+
+/**
+ * Moves an instance by an object (or `null`): by its `add` handler when an extension added one (see
+ * `yuga.$.handlers`), otherwise read as a number the same as before.
+ *
+ * NOTE: perf, out of `add` and `subtract` so the handlers (which call `add` again) aren't inlined
+ * into them, V8 would run out of its inlining budget.
+ */
+const shiftBy = (
+  instance: yuga.Yuga,
+  value: object | null,
+  unit: yuga.Unit | undefined,
+  sign: 1 | -1
+): yuga.Yuga =>
+  yuga.$.handlers.get(<object>value?.constructor)?.add?.(instance, <never>value, sign) ??
+  instance.add(Number(value) * sign, unit);
+
+/**
+ * Sets an instance by an object (or `null`) with its `set` handler when an extension added one (see
+ * `yuga.$.handlers`), nothing without one: `set` then reads it as a unit, the same as before.
+ *
+ * NOTE: perf, out of `set` for the same reason as `shiftBy`: the handlers call `set` again, inlined
+ * into it V8 would run out of its inlining budget (and `set` is behind every unit setter).
+ */
+const setBy = (instance: yuga.Yuga, values: object | null): yuga.Yuga | undefined =>
+  yuga.$.handlers.get(<object>values?.constructor)?.set?.(instance, <never>values);
+
+// NOTE: Extensions add methods to `yuga.Yuga` (see `yuga.extend`), which the class itself doesn't
+// have, so the class merges with the interface instead of implementing it.
+// oxlint-disable-next-line typescript/no-unsafe-declaration-merging
+export interface Yuga extends yuga.Yuga {}
+// oxlint-disable-next-line typescript/no-unsafe-declaration-merging
+export class Yuga {
+  declare readonly $isYugaClass: true;
+
+  get $v(): boolean {
+    // NOTE: `NaN` is the only value not equal to itself.
+    return this.$e === this.$e;
+  }
+
+  /**
+   * Milliseconds since the Unix Epoch, `NaN` when invalid. Along with `$z` it is the whole state of
+   * the instance, the unit fields below are derived from both (see `fieldsOf`).
+   */
+  declare readonly $e: number;
+
+  /**
+   * The IANA time zone of the instance, `undefined` is the system's (which `Date` follows).
+   */
+  declare readonly $z: string | undefined;
+
+  /**
+   * The name of the instance's locale (`"en"`), the global locale when it was created.
+   */
+  declare readonly $l: string;
+
+  /**
+   * The zoned date time of the instance, `null` when invalid.
+   *
+   * NOTE: Built on first access and cached, the hot paths (parsing, getters, comparisons and most
+   * setters in the system's time zone or UTC) don't need it.
+   */
+  get $T(): Temporal.ZonedDateTime | null {
+    return ((<Writable>(<unknown>this)).$d ??= fromEpoch(this.$e, this.$z));
+  }
+
+  // NOTE: The unit fields are computed together (`fieldsOf`) on the first read of any of them,
+  // most instances are created and compared or formatted without reading every unit.
+  //
+  // NOTE: perf, every accessor is its own function literal. Closures of one literal (created in a
+  // loop) share their type feedback and optimized code, reading one unit slowed the others (3x on
+  // `quarter`).
+  get y(): number {
+    return fieldsOf(this)[0]!;
+  }
+
+  get M(): number {
+    return fieldsOf(this)[1]!;
+  }
+
+  get D(): number {
+    return fieldsOf(this)[2]!;
+  }
+
+  get h(): number {
+    return fieldsOf(this)[3]!;
+  }
+
+  get m(): number {
+    return fieldsOf(this)[4]!;
+  }
+
+  get s(): number {
+    return fieldsOf(this)[5]!;
+  }
+
+  get ms(): number {
+    return fieldsOf(this)[6]!;
+  }
+
+  get d(): number {
+    return fieldsOf(this)[7]!;
+  }
+
+  // NOTE: The unit accessors are generated onto the prototype below the class.
+  declare readonly millisecond: yuga.Yuga["millisecond"];
+  declare readonly second: yuga.Yuga["second"];
+  declare readonly minute: yuga.Yuga["minute"];
+  declare readonly hour: yuga.Yuga["hour"];
+  declare readonly day: yuga.Yuga["day"];
+  declare readonly week: yuga.Yuga["week"];
+  declare readonly date: yuga.Yuga["date"];
+  declare readonly month: yuga.Yuga["month"];
+  declare readonly quarter: yuga.Yuga["quarter"];
+  declare readonly year: yuga.Yuga["year"];
+
+  /**
+   * NOTE: The quarter and week are computed on access since they are rarely used.
+   */
+  get q(): number {
+    const M = fieldsOf(this)[1]!;
+
+    // NOTE: perf, integer arithmetic (see `weekOfYear`), `NaN` stays `NaN` when invalid.
+    return (M - (M % 3)) / 3 + 1;
+  }
+
+  /**
+   * The ISO week of the year (weeks start on Monday, the first week contains January 4th).
+   */
+  get w(): number {
+    return weekOfYear(this, 1, 4);
+  }
+
+  // NOTE: perf, `create` builds instances with this constructor too (an epoch instead of a config):
+  // instances from `new` and from `Object.create` have different hidden classes, which turns every
+  // property load on them polymorphic.
+  constructor(config: yuga.Config);
+  /**
+   * @internal
+   */
+  constructor(
+    epoch: number,
+    zone: string | undefined,
+    localeName?: string,
+    temporal?: Temporal.ZonedDateTime | null
+  );
+  constructor(
+    config: yuga.Config | number,
+    zone?: string,
+    localeName?: string,
+    temporal?: Temporal.ZonedDateTime | null
+  ) {
+    const instance = <Writable>(<unknown>this);
+
+    if (typeof config === "number") {
+      instance.$e = config;
+      instance.$z = zone;
+      instance.$l = localeName ?? current;
+      instance.$d = temporal;
+      instance.$c = calendar.fields?.(instance);
+
+      return;
+    }
+
+    zone = yuga.$.zone(config);
+    const { parsable } = config;
+
+    // NOTE: The fields are assigned in the same order everywhere, instances share a single shape.
+    instance.$e = yuga.$.parse(config, zone);
+    instance.$z = zone;
+    instance.$l = localeNameOf(config);
+    // NOTE: A parsed zoned date time in the same time zone is its own cache, when it's the same
+    // value the cache would hold: ISO calendar, whole milliseconds.
+    instance.$d = isYuga(parsable)
+      ? parsable.$z === zone
+        ? (<Writable>parsable).$d
+        : undefined
+      : parsable instanceof Temporal.ZonedDateTime &&
+          parsable.timeZoneId === zone &&
+          parsable.calendarId === "iso8601" &&
+          !parsable.microsecond &&
+          !parsable.nanosecond
+        ? parsable
+        : undefined;
+    instance.$c = calendar.fields?.(instance);
+  }
+
+  /**
+   * Creates an instance straight from epoch milliseconds (`NaN` for invalid) in a time zone
+   * (`undefined` for the system's), skipping parsing. This is how every method that returns a new
+   * instance creates it.
+   *
+   * @param localeName - The name of a registered locale, the global locale by default.
+   * @param temporal - The zoned date time of the same epoch and time zone if one was already built,
+   *   it becomes the `$T` cache.
+   */
+  static create(
+    epoch: number,
+    zone: string | undefined,
+    localeName?: string,
+    temporal?: Temporal.ZonedDateTime | null
+  ): yuga.Yuga {
+    return new Yuga(epoch, zone, localeName, temporal);
+  }
+
+  clone(): yuga.Yuga {
+    // NOTE: Copying the caches skips the cascade, instances are immutable so they still match.
+    const { $e, $z, $l, $d, $c } = <Writable>(<unknown>this);
+    const instance = <Writable>Yuga.create($e, $z, $l, $d);
+
+    instance.$c = $c;
+
+    return instance;
+  }
+
+  get(): string;
+  get(unit: yuga.Unit): number;
+  get(uglyUnit?: yuga.Unit): string | number {
+    if (isUndefined(uglyUnit)) return this.toString();
+
+    const unit = shortUnit(uglyUnit);
+    const index = fieldIndex(unit);
+
+    // NOTE: perf, a keyed load of an accessor with a varying key is slow, the cached fields are read
+    // by index. Anything else (`w`, `q`, units extensions add) goes through its property.
+    return index < 0 ? this[unit] : fieldsOf(this)[index]!;
+  }
+
+  // NOTE: The value is optional for the object form extensions add (`set({ hour: 1 })`), the class
+  // must stay assignable to the interface once they add overloads.
+  set(uglyUnit: yuga.Unit, value?: number): yuga.Yuga {
+    if (!this.$v) return this;
+
+    // NOTE: perf, units pay one `typeof`, objects go through `setBy` (the same as `add`). An object
+    // without a handler is read as a unit below, as it was.
+    const handled = typeof uglyUnit === "object" && setBy(this, uglyUnit);
+
+    if (handled) return handled;
+
+    const unit = shortUnit(uglyUnit);
+
+    // NOTE: Moving by the difference is the same as setting: fractional weeks are rounded the same
+    // as Day.js's `add` (and Moment.js's above 0), months and years are truncated the same as
+    // `Date#setMonth` and `Date#setFullYear` and clamp the date to the end of the month
+    // (Jan 31 -> Feb 29). A quarter keeps the month within it, the same as Day.js's `quarterOfYear`
+    // and Moment.js.
+    //
+    // The wall clock keeps the instance's offset when it is still valid (Temporal's `with`), see
+    // `fromWall`.
+    if (unit === "w" || unit === "M" || unit === "y" || unit === "q") {
+      return derive(this, valueOfAdd(this, value! - this[unit], unit, true));
+    }
+
+    // NOTE: perf, whole numbers of a unit shorter than a month inside one offset window move the
+    // epoch by the difference, the same as the wall clock (the instance's offset is kept).
+    const size = unit === "D" ? 864e5 : lengths[unit];
+
+    if (size && Number.isInteger(value)) {
+      const epoch = this.$e + (value! - this[unit]) * size;
+
+      if (sameWindow(this, epoch, epoch, 0)) return derive(this, epoch);
+    }
+
+    const wall = wallOf(this);
+
+    if (unit === "d") {
+      // NOTE: Moves within the current Sunday to Saturday week.
+      wall[2] += value! - this.d;
+    } else if (unit in yuga.$.wall) {
+      // NOTE: Out of range values overflow the same as `Date`'s setters (`date(32)`, `hour(25)`).
+      wall[yuga.$.wall[<keyof yuga.Utils["wall"]>unit]] = value!;
+    } else {
+      return this;
+    }
+
+    return derive(this, wallEpoch(this, wall, this.$z, this));
+  }
+
+  // NOTE: perf, numbers pay one `typeof`, objects go through `shiftBy`.
+  add(value: number, unit?: yuga.Unit): yuga.Yuga {
+    return typeof value === "object"
+      ? shiftBy(this, value, unit, 1)
+      : derive(this, valueOfAdd(this, value, unit));
+  }
+
+  subtract(value: number, unit?: yuga.Unit): yuga.Yuga {
+    return typeof value === "object"
+      ? shiftBy(this, value, unit, -1)
+      : derive(this, valueOfAdd(this, -value, unit));
+  }
+
+  startOf(unit: yuga.Unit | "isoWeek"): yuga.Yuga {
+    return derive(this, boundsOfUnit(this, unit, 1)[0]);
+  }
+
+  endOf(unit: yuga.Unit | "isoWeek"): yuga.Yuga {
+    return derive(this, boundsOfUnit(this, unit, 2)[1]);
+  }
+
+  isBefore(that: yuga.Parsable, unit?: yuga.Unit | "isoWeek"): boolean {
+    return boundsOfUnit(this, unit, 2)[1] < epochOf(that);
+  }
+
+  isSameOrBefore(that: yuga.Parsable, unit?: yuga.Unit | "isoWeek"): boolean {
+    return boundsOfUnit(this, unit, 1)[0] <= epochOf(that);
+  }
+
+  isSame(that: yuga.Parsable, unit?: yuga.Unit | "isoWeek"): boolean {
+    const epoch = epochOf(that);
+    const [start, end] = boundsOfUnit(this, unit, 3);
+
+    return start <= epoch && epoch <= end;
+  }
+
+  isSameOrAfter(that: yuga.Parsable, unit?: yuga.Unit | "isoWeek"): boolean {
+    return epochOf(that) <= boundsOfUnit(this, unit, 2)[1];
+  }
+
+  isAfter(that: yuga.Parsable, unit?: yuga.Unit | "isoWeek"): boolean {
+    return epochOf(that) < boundsOfUnit(this, unit, 1)[0];
+  }
+
+  isValid(): boolean {
+    return this.$v;
+  }
+
+  diff(that?: yuga.Parsable, unit?: yuga.Unit, options?: boolean | yuga.DiffOptions): number {
+    const other = isYuga(that) ? that : yuga(that);
+
+    // NOTE: In the zone and calendar (the locale) of this one, ISO fields are the same in any locale.
+    return diff(
+      this,
+      other.$z === this.$z && (other.$l === this.$l || !(hasCalendar(this) || hasCalendar(other)))
+        ? other
+        : derive(this, other.$e),
+      unit,
+      options
+    );
+  }
+
+  format(template?: string): string {
+    // NOTE: The same as Day.js's `utc` plugin and Moment.js, UTC is "Z" rather than "+00:00".
+    const result = format(
+      this,
+      template || (this.$z === "UTC" ? "YYYY-MM-DDTHH:mm:ss[Z]" : yuga.$.format),
+      localeOf(this)
+    );
+
+    // NOTE: Tokens that format again (`LT`, `L`…) use the formatter they're given, not this method,
+    // so only the outermost result goes through `postformat`.
+    return yuga.$.postformat?.(result, this) ?? result;
+  }
+
+  locale(): string;
+  locale(preset: string | yuga.Locale, object?: yuga.Locale): yuga.Yuga;
+  locale(preset?: string | yuga.Locale, object?: yuga.Locale): string | yuga.Yuga {
+    if (!preset) return this.$l;
+
+    const instance = <Writable>this.clone();
+
+    // NOTE: An unknown locale keeps the current one, the same as Day.js.
+    instance.$l = locale(preset, object, true) ?? this.$l;
+    // NOTE: The fields are in the calendar of the locale.
+    if (calendar.fields) instance.$c = calendar.fields(instance);
+
+    return instance;
+  }
+
+  tz(): string;
+  tz(zone: string, keepLocalTime?: boolean): yuga.Yuga;
+  tz(zone?: string, keepLocalTime?: boolean): string | yuga.Yuga {
+    if (isUndefined(zone)) return this.$z ?? Temporal.Now.timeZoneId();
+
+    return move(this, zoneIdOf(zone), keepLocalTime);
+  }
+
+  utc(keepLocalTime?: boolean): yuga.Yuga {
+    return this.tz("UTC", keepLocalTime);
+  }
+
+  local(keepLocalTime?: boolean): yuga.Yuga {
+    return move(this, undefined, keepLocalTime);
+  }
+
+  isUTC(): boolean {
+    return this.$z === "UTC";
+  }
+
+  offsetName(type?: "short" | "long"): string {
+    return zoneNameOf(this, type === "long");
+  }
+
+  daysInMonth(): number {
+    const fields = fieldsOf(this);
+    const M = fields[1]!;
+
+    // NOTE: perf, integer arithmetic on the cached month (see `weekOfYear`), `NaN` when invalid. Months
+    // alternate between 31 and 30 days, restarting in August.
+    return M === 1 ? 28 + leapDay(fields[0]!) : 31 - ((M % 7) % 2);
+  }
+
+  utcOffset(): number;
+  utcOffset(offset: number | string, keepLocalTime?: boolean): yuga.Yuga;
+  utcOffset(offset?: number | string, keepLocalTime?: boolean): number | yuga.Yuga {
+    // NOTE: Rounded to 15 minutes the same as Day.js, `+ 0` turns the `-0` of UTC into `0`. perf, the
+    // setter is apart so the getter stays small enough for V8 to inline.
+    return isUndefined(offset)
+      ? -Math.round(-secondsOf(this) / 900) * 15 + 0
+      : withOffset(this, offset, keepLocalTime);
+  }
+
+  unix(): number {
+    return Math.floor(this.valueOf() / 1e3);
+  }
+
+  toDate(): Date {
+    return new Date(this.valueOf());
+  }
+
+  toTemporal(): Temporal.ZonedDateTime {
+    const zoned = this.$T;
+
+    if (!zoned) throw new RangeError("Invalid Date");
+
+    return zoned;
+  }
+
+  toInstant(): Temporal.Instant {
+    // NOTE: Throws a `RangeError` when invalid (`NaN`).
+    return Temporal.Instant.fromEpochMilliseconds(this.$e);
+  }
+
+  toPlainDate(): Temporal.PlainDate {
+    // NOTE: Throws a `RangeError` when invalid (`NaN` fields).
+    return new Temporal.PlainDate(this.y, this.M + 1, this.D);
+  }
+
+  toJSON(): string | null {
+    return this.$v ? this.toISOString() : null;
+  }
+
+  toISOString(keepOffset?: boolean): string {
+    // NOTE: At the offset in whole minutes, the wall clock moves by it so the string is the same
+    // moment (Moment.js's). Apart from the UTC string, which is the hot path.
+    if (keepOffset) {
+      const minutes = Math.trunc(secondsOf(this) / 60);
+
+      return (
+        Yuga.create(this.$e + minutes * 6e4, "UTC")
+          .toISOString()
+          .slice(0, -1) + offsetString(minutes, ":")
+      );
+    }
+
+    const epoch = this.$e;
+    const day = Math.floor(epoch / 864e5);
+    const time = epoch - day * 864e5;
+
+    // NOTE: perf, `Date#toISOString` is slow in V8. The date of the last day is cached and the time
+    // is plain arithmetic. Years past 4 digits (`+010000`) and invalid instances (a `RangeError`,
+    // the same as Day.js) are left to `Date`.
+    if (day !== isoDay) {
+      const [year, month, date] = <Fields>fieldsAt(epoch, "UTC");
+
+      if (year !== year) return this.toDate().toISOString();
+
+      isoDay = day;
+      isoDate = `${isoYear(year)}-${pad(month + 1)}-${pad(date)}`;
+    }
+
+    return `${isoDate}T${pad(~~(time / 36e5))}:${pad(~~(time / 6e4) % 60)}:${pad(~~(time / 1e3) % 60)}.${pad(time % 1e3, 3)}Z`;
+  }
+
+  toString(): string {
+    const zone = this.$z;
+
+    // NOTE: `Date` already formats the system's time zone (and "Invalid Date").
+    if (isUndefined(zone) || !this.$v) return this.toDate().toString();
+
+    const [y, M, D, h, m, s, , d, seconds] = fieldsOf(this);
+
+    // NOTE: Built from the cached fields and offset, a `Date` shifted by the offset can leave its
+    // range near the ends (±8.64e15). Years are signed and padded the same as `Date#toString`.
+    return `${en.weekdays[d!]!.slice(0, 3)} ${en.months[M!]!.slice(0, 3)} ${pad(D!)} ${y! < 0 ? "-" : ""}${pad(Math.abs(y!), 4)} ${pad(h!)}:${pad(m!)}:${pad(s!)} GMT${offsetString(seconds! / 60, "")} (${zoneNameOf(this, true)})`;
+  }
+
+  toUTCString(): string {
+    return this.toDate().toUTCString();
+  }
+
+  valueOf(): number {
+    return this.$e;
+  }
+}
+
+const prototype: yuga.Mutable = Yuga.prototype;
+
+prototype.$isYugaClass = true;
+
+// NOTE: How `console.log` and `util.inspect` print instances in Node.js (`Yuga<2024-05-15T10:20:30.040-04:00
+// America/New_York>`), assigned here since the key isn't a `unique symbol` TypeScript can declare.
+(<Record<symbol, unknown>>prototype)[Symbol.for("nodejs.util.inspect.custom")] = function (
+  this: yuga.Yuga
+) {
+  return `Yuga<${this.$v ? format(this, "YYYY-MM-DDTHH:mm:ss.SSSZ", en) : "Invalid Date"} ${this.tz()}>`;
+};
+
+prototype.millisecond = function (this: yuga.Yuga, value?: number) {
+  return isUndefined(value) ? fieldsOf(this)[6] : this.set("ms", value);
+} as never;
+prototype.second = function (this: yuga.Yuga, value?: number) {
+  return isUndefined(value) ? fieldsOf(this)[5] : this.set("s", value);
+} as never;
+prototype.minute = function (this: yuga.Yuga, value?: number) {
+  return isUndefined(value) ? fieldsOf(this)[4] : this.set("m", value);
+} as never;
+prototype.hour = function (this: yuga.Yuga, value?: number) {
+  return isUndefined(value) ? fieldsOf(this)[3] : this.set("h", value);
+} as never;
+prototype.day = function (this: yuga.Yuga, value?: number) {
+  return isUndefined(value) ? fieldsOf(this)[7] : this.set("d", value);
+} as never;
+prototype.week = function (this: yuga.Yuga, value?: number) {
+  return isUndefined(value) ? this.w : this.set("w", value);
+} as never;
+prototype.date = function (this: yuga.Yuga, value?: number) {
+  return isUndefined(value) ? fieldsOf(this)[2] : this.set("D", value);
+} as never;
+prototype.month = function (this: yuga.Yuga, value?: number) {
+  return isUndefined(value) ? fieldsOf(this)[1] : this.set("M", value);
+} as never;
+prototype.quarter = function (this: yuga.Yuga, value?: number) {
+  return isUndefined(value) ? this.q : this.set("q", value);
+} as never;
+prototype.year = function (this: yuga.Yuga, value?: number) {
+  return isUndefined(value) ? fieldsOf(this)[0] : this.set("y", value);
+} as never;
+
+/**
+ * Marks extensions and plugins already installed, each is installed once.
+ *
+ * NOTE: perf, a marker property (like Day.js's `$i`) is much faster to add than a `WeakSet` entry.
+ * A symbol keeps it apart from Day.js's own marker.
+ */
+const installed = Symbol();
+
+/**
+ * Installs an extension or a plugin once, with its config and targets: its own first (the class for
+ * an extension, the factory for a plugin), then the other.
+ *
+ * NOTE: Once, the first config wins: installing it again does nothing and its config is ignored
+ * (without a warning, which every app would pay for in bytes). It can't be run again with another
+ * config, extensions patch the prototype and keep the methods they replace.
+ *
+ * NOTE: perf, the arguments are passed on rather than closed over, no closure per call.
+ */
+const install = <T, U, V>(
+  installable: (config: T, target: U, other: V) => void,
+  config: T | undefined,
+  target: U,
+  other: V
+) => {
+  const marked = <{ [installed]?: true }>installable;
+
+  if (!marked[installed]) {
+    marked[installed] = true;
+    installable(config as T, target, other);
+  }
+};
+
+yuga.extend = <T>(extension: yuga.Extension<T>, config?: T) =>
+  install(extension, config, Yuga, yuga);
+
+yuga.plug = <T>(plugin: yuga.Plugin<T>, config?: T) => install(plugin, config, yuga, Yuga);
+
+// NOTE: `Number()` first, a BigInt (Day.js's `bigIntSupport`) can't be multiplied by a number. It
+// stays in core: without it `yuga.unix(1n)` would throw, and `yuga(1n)` needs `big-int-support`.
+yuga.unix = (timestamp: number | bigint) =>
+  plain(Number(timestamp) * 1e3) ?? new Yuga({ parsable: Number(timestamp) * 1e3 });
+
+yuga.tz = Object.assign(
+  (parsable: yuga.Parsable, formatOrZone?: string, zone?: string) =>
+    new Yuga({ parsable, format: zone && formatOrZone, zone: zone ?? formatOrZone }),
+  { guess: () => Temporal.Now.timeZoneId(), setDefault: setDefaultZone }
+) as yuga.Factory["tz"];
+
+yuga.utc = (
+  parsable?: yuga.Parsable,
+  template?: string,
+  preset?: string | yuga.Locale | boolean,
+  strict?: boolean
+) => build(parsable, template, preset, strict, true);
+
+yuga.locale = <yuga.Factory["locale"]>locale;
+
+yuga.locales = yuga.Ls = locales;
+
+yuga.en = en;
+
+declare namespace yuga {
+  export interface Yuga {
+    /**
+     * Get the current millisecond.
+     */
+    millisecond(): number;
+    millisecond(value: number): yuga.Yuga;
+
+    second(): number;
+    second(value: number): yuga.Yuga;
+
+    minute(): number;
+    minute(value: number): yuga.Yuga;
+
+    hour(): number;
+    hour(value: number): yuga.Yuga;
+
+    day(): number;
+    day(value: number): yuga.Yuga;
+
+    week(): number;
+    week(value: number): yuga.Yuga;
+
+    date(): number;
+    date(value: number): yuga.Yuga;
+
+    month(): number;
+    month(value: number): yuga.Yuga;
+
+    quarter(): number;
+    quarter(value: number): yuga.Yuga;
+
+    year(): number;
+    year(value: number): yuga.Yuga;
+
+    /**
+     * Creates a clone of the current `Yuga` class.
+     *
+     * NOTE: Yuga doesn't support mutability, this function is ported from `Moment.js` & `Day.js`.
+     * While `Day.js` does default to immutability, plugins such as `badMutable` allow it, `Yuga`
+     * does not provide such plugins.
+     */
+    clone(): Yuga;
+
+    /**
+     * Get the string value of the class.
+     *
+     * Equivalent to yuga().toString()
+     */
+    get(): string;
+    /**
+     * Get the numeric value of the provided unit.
+     *
+     * NOTE: Equivalent to yuga()[unit]().
+     *
+     * @param { Unit } unit - The unit of the desired value to get.
+     */
+    get(unit: Unit): number;
+
+    /**
+     * Set the numeric value of the provided unit.
+     *
+     * NOTE: Equivalent to `yuga()[unit](value)`.
+     *
+     * In the repeated hour of a DST fall back the instance's offset is kept when it's valid for the
+     * new wall clock (`set("minute", 0)` of the second 01:30 is the second 01:00), the same as
+     * Temporal's `with` and Luxon. Other wall clocks the time zone repeats are the earlier offset,
+     * and ones it skips move forward.
+     *
+     * @param { Unit } unit - The unit of the desired value to set.
+     * @param { Number } value - The new value.
+     */
+    set(unit: Unit, value: number): Yuga;
+
+    /**
+     * Adds an amount of a unit (milliseconds by default), Day.js's `add`.
+     *
+     * - `y`, `Q` and `M` move the wall clock and clamp the date to the end of the month (Jan 31 + 1
+     *   month is Feb 29 in 2024), fractions are truncated.
+     * - `w` and `d` (or `D`) move the wall clock by whole days (fractions are rounded), keeping the
+     *   time of day across DST.
+     * - `h`, `m`, `s` and `ms` are absolute time (an hour across DST is 60 minutes later).
+     *
+     * NOTE: Units are case-insensitive. Lowercase `q` is a quarter (Day.js adds milliseconds).
+     *
+     * @example
+     *   yuga("2024-01-31").add(1, "month"); // 2024-02-29
+     */
+    add(value: number, unit?: Unit): Yuga;
+
+    /**
+     * Subtracts an amount of a unit, `add` with the value negated.
+     *
+     * @example
+     *   yuga("2024-03-31").subtract(1, "M"); // 2024-02-29
+     */
+    subtract(value: number, unit?: Unit): Yuga;
+
+    /**
+     * The start of a unit in the instance's time zone (`startOf("month")` is the 1st at 00:00).
+     *
+     * - `"week"` starts on the `weekStart` of the instance's locale (Sunday for `en`, Monday for
+     *   `en-gb`), `"isoWeek"` always starts on Monday.
+     * - Calendar units are wall-clock midnights, a midnight the time zone skips moves forward.
+     * - `h`, `m` and `s` round the wall clock down, Temporal's `round` with `"floor"`: they keep the
+     *   instance's offset when it's valid (the repeated hour of a DST fall back starts at its own
+     *   01:00, the same as Moment.js), and start at the top of the wall-clock hour across a
+     *   30-minute offset change (Lord Howe).
+     *
+     * NOTE: Milliseconds, unknown and missing units return the same moment.
+     */
+    startOf(unit: Unit | "isoWeek"): Yuga;
+
+    /**
+     * The end of a unit, the start of the next one minus 1 ms (`endOf("day")` is 23:59:59.999).
+     *
+     * @see startOf
+     */
+    endOf(unit: Unit | "isoWeek"): Yuga;
+
+    /**
+     * Checks if the instance is before a parsable, with a unit: if the end of the instance's unit
+     * is before it (`isBefore(x, "day")` is true when `x` is on a later day).
+     *
+     * NOTE: The unit is in the instance's time zone and locale (see `startOf`).
+     */
+    isBefore(that: Parsable, unit?: Unit | "isoWeek"): boolean;
+
+    /**
+     * Checks if the instance is the same as or before a parsable (by unit, see `isBefore`).
+     */
+    isSameOrBefore(that: Parsable, unit?: Unit | "isoWeek"): boolean;
+
+    /**
+     * Checks if the instance is the same moment as a parsable, with a unit: if the parsable is
+     * within the instance's unit (`isSame(x, "week")` is the same Sunday to Saturday week in
+     * `en`).
+     *
+     * NOTE: The unit is in the instance's time zone and locale (see `startOf`).
+     */
+    isSame(that: Parsable, unit?: Unit | "isoWeek"): boolean;
+
+    /**
+     * Checks if the instance is the same as or after a parsable (by unit, see `isAfter`).
+     */
+    isSameOrAfter(that: Parsable, unit?: Unit | "isoWeek"): boolean;
+
+    /**
+     * Checks if the instance is after a parsable, with a unit: if the parsable is before the start
+     * of the instance's unit.
+     *
+     * NOTE: The unit is in the instance's time zone and locale (see `startOf`).
+     */
+    isAfter(that: Parsable, unit?: Unit | "isoWeek"): boolean;
+
+    /**
+     * Get the validity of the class, opposite of "Invalid Date" in the JS `Date` object.
+     *
+     * NOTE: Equivalent to `!isNaN(yuga().$e)`.
+     */
+    isValid(): boolean;
+
+    /**
+     * The difference from a parsable (now when omitted) to the instance in a unit, milliseconds by
+     * default. `NaN` when either is invalid (for every unit, Day.js gives `0` for months).
+     *
+     * By default it matches Day.js: months, quarters and years use Moment.js's month difference
+     * (`2024-05-15` to `2024-01-31` is 3.48 months), days and weeks discount the change of the UTC
+     * offset, and the result is truncated toward zero.
+     *
+     * NOTE: The parsable is compared in the instance's time zone, the same as Moment.js.
+     *
+     * @example
+     *   yuga("2024-05-15").diff("2024-01-31", "month", true); // 3.48…
+     *
+     * @param options - `true` keeps the fraction (Day.js's `float`), see `DiffOptions`.
+     */
+    diff(that?: Parsable, unit?: Unit, options?: boolean | DiffOptions): number;
+
+    /**
+     * Formats with a template, Day.js's `format` and its `advancedFormat` tokens, in the instance's
+     * locale. Text in brackets is escaped (`"[Today is] dddd"`).
+     *
+     * - `YY YYYY M MM MMM MMMM D DD Do d dd ddd dddd H HH h hh a A m mm s ss SSS Z ZZ Q`
+     * - `w ww` the week of the locale (its `weekStart` and `yearStart`), `W WW` the ISO week.
+     *
+     * NOTE: With no template it is ISO 8601 with the offset (`"2024-05-15T06:00:00-04:00"`, and
+     * `"…Z"` in UTC), invalid instances are the locale's `invalidDate` (`"Invalid Date"`).
+     *
+     * @example
+     *   yuga("2024-05-15").format("dddd, MMMM Do YYYY"); // "Wednesday, May 15th 2024"
+     */
+    format(template?: string): string;
+
+    /**
+     * Get the name of the instance's locale (`"en"`).
+     */
+    locale(): string;
+    /**
+     * A clone in another locale, Day.js's `locale`. Names are any BCP 47 tag (built out of `Intl`)
+     * or registered locales, an object registers it under the name. An unknown locale keeps the
+     * current one.
+     *
+     * NOTE: The global locale stays as is, see `yuga.locale`.
+     *
+     * @example
+     *   yuga("2024-05-15").locale("fr").format("dddd D MMMM"); // "mercredi 15 mai"
+     */
+    locale(preset: string | Locale, object?: Locale): Yuga;
+
+    /**
+     * Get the IANA time zone of the instance (the system's when it has none of its own).
+     */
+    tz(): string;
+    /**
+     * The same moment in another time zone (an IANA name, or an offset such as `"+05:30"`).
+     *
+     * @example
+     *   yuga("2024-05-15T10:00:00Z").tz("Asia/Tokyo").hour(); // 19
+     *
+     * @param keepLocalTime - Keep the wall clock rather than the moment (`10:00` in New York
+     *   becomes `10:00` in Tokyo).
+     * @throws { RangeError } When the time zone is unknown.
+     */
+    tz(zone: string, keepLocalTime?: boolean): Yuga;
+
+    /**
+     * The same moment in UTC, `tz("UTC")`.
+     */
+    utc(keepLocalTime?: boolean): Yuga;
+
+    /**
+     * The same moment in the system's time zone.
+     *
+     * @param keepLocalTime - Keep the wall clock rather than the moment. NOTE: A yugajs addition,
+     *   mirroring `utc(true)` and `tz(zone, true)`.
+     */
+    local(keepLocalTime?: boolean): Yuga;
+
+    /**
+     * Check if the instance is in UTC (the `"UTC"` time zone, and its names `"Etc/UTC"`,
+     * `"Etc/GMT"` and `"+00:00"`).
+     */
+    isUTC(): boolean;
+
+    /**
+     * The name of the instance's time zone at its moment, always in `en-US` like Day.js: `"EDT"`
+     * (`"short"`, the default) or `"Eastern Daylight Time"` (`"long"`).
+     *
+     * NOTE: Throws a `RangeError` when invalid, the same as Day.js. UTC instances are `"UTC"`
+     * (Day.js gives the system's name).
+     */
+    offsetName(type?: "short" | "long"): string;
+
+    /**
+     * Get the number of days in the current month.
+     *
+     * NOTE: `NaN` when invalid.
+     */
+    daysInMonth(): number;
+
+    /**
+     * Get the offset from UTC in minutes, rounded to 15 minutes like Day.js (`-240` for New York in
+     * summer).
+     *
+     * NOTE: `NaN` when invalid.
+     */
+    utcOffset(): number;
+    /**
+     * The same moment in a fixed offset from UTC, DST doesn't apply to it.
+     *
+     * @example
+     *   yuga("2024-05-15T10:00:00Z").utcOffset(-240).format(); // "2024-05-15T06:00:00-04:00"
+     *
+     * @param offset - Minutes (`-240`), hours when 16 or less in absolute value (`-4`), or a string
+     *   (`"-04:00"`, `"+0530"`, an unparsable one returns the same instance). `0` is `utc()`.
+     * @param keepLocalTime - Keep the wall clock rather than the moment.
+     */
+    utcOffset(offset: number | string, keepLocalTime?: boolean): Yuga;
+
+    /**
+     * Get the number of seconds since the Unix Epoch, floored.
+     *
+     * NOTE: Equivalent to `Math.floor(yuga().valueOf() / 1000)`.
+     */
+    unix(): number;
+
+    /**
+     * Formats to a Date class equivalent value of the class.
+     */
+    toDate(): Date;
+
+    /**
+     * The `Temporal.ZonedDateTime` of the instance (its time zone, the system's when it has none).
+     *
+     * NOTE: The same object as `$T`, built once. Throws a `RangeError` when invalid.
+     */
+    toTemporal(): Temporal.ZonedDateTime;
+
+    /**
+     * The `Temporal.Instant` of the instance, throws a `RangeError` when invalid.
+     */
+    toInstant(): Temporal.Instant;
+
+    /**
+     * The `Temporal.PlainDate` of the instance's date in its time zone, throws a `RangeError` when
+     * invalid.
+     */
+    toPlainDate(): Temporal.PlainDate;
+
+    /**
+     * Serializes to the ISO 8601 string, or `null` when invalid (used by `JSON.stringify`).
+     */
+    toJSON(): string | null;
+
+    /**
+     * Formats to an ISO 8601 string in UTC with milliseconds (`"2024-05-15T10:00:00.000Z"`), or at
+     * the instance's own offset with `keepOffset` (`"2024-05-15T12:00:00.000+02:00"`, Moment.js's
+     * `toISOString(true)`).
+     *
+     * NOTE: Equivalent to `yuga().toDate().toISOString()`, throws a `RangeError` when invalid. For
+     * the time zone too, RFC 9557's `"2024-05-15T12:00:00+02:00[Europe/Paris]"`, use
+     * `toTemporal().toString()`: `yuga()` parses it back to the same instance.
+     */
+    toISOString(keepOffset?: boolean): string;
+
+    /**
+     * Formats to a string in the instance's time zone (`"Wed May 15 2024 06:00:00 GMT-0400 (Eastern
+     * Daylight Time)"`), "Invalid Date" when invalid.
+     *
+     * NOTE: Equivalent to `yuga().toDate().toString()` in the system's time zone. Day.js returns
+     * the UTC string instead, see `toUTCString`.
+     */
+    toString(): string;
+
+    /**
+     * Formats to a UTC string (`"Wed, 15 May 2024 10:00:00 GMT"`), "Invalid Date" when invalid.
+     *
+     * NOTE: Equivalent to `yuga().toDate().toUTCString()` and Day.js's `toString()`.
+     */
+    toUTCString(): string;
+
+    /**
+     * Get the number of milliseconds since the Unix Epoch of the Yuga class.
+     *
+     * NOTE: Equivalent to `yuga().toDate().valueOf()`, `NaN` when invalid.
+     */
+    valueOf(): number;
+  }
+
+  /**
+   * The class of every instance, what an extension patches (`yugaClass.prototype`) and creates
+   * instances with (`yugaClass.create`). Extensions and plugins are given it, they don't have to
+   * import it.
+   */
+  export interface YugaClass {
+    new (config: yuga.Config): yuga.Yuga;
+
+    readonly prototype: yuga.Yuga;
+
+    /**
+     * Creates an instance straight from epoch milliseconds (`NaN` for invalid) in a time zone
+     * (`undefined` for the system's), skipping parsing. This is how every method that returns a new
+     * instance creates it.
+     *
+     * @param localeName - The name of a registered locale, the global locale by default.
+     * @param temporal - The zoned date time of the same epoch and time zone if one was already
+     *   built, it becomes the instance's `$T`.
+     */
+    create(
+      epoch: number,
+      zone: string | undefined,
+      localeName?: string,
+      temporal?: Temporal.ZonedDateTime | null
+    ): yuga.Yuga;
+  }
+
+  export interface Config {
+    parsable?: Parsable;
+    /**
+     * The format of a string parsable (`"DD/MM/YYYY HH:mm"`), or a list of formats where the first
+     * that parses wins. Needs `yugajs/extension/custom-parse-format`, strings with a format are
+     * invalid without it (see `yuga.$.parseFormatted`).
+     */
+    format?: string | readonly string[];
+    /**
+     * Strict format parsing, a string that doesn't format back to itself is invalid (see `format`).
+     */
+    strict?: boolean;
+    /**
+     * Use the `"UTC"` time zone instead of the system's, parsables that have a time zone of their
+     * own (Yuga instances, `Temporal.ZonedDateTime`) keep it.
+     */
+    utc?: boolean;
+    /**
+     * The time zone of the instance (an IANA name, or an offset such as `"+05:30"`), it takes
+     * precedence over `utc` and the time zone of the parsable. Wall-clock values are read in it.
+     */
+    zone?: string;
+    /**
+     * The locale of the instance, a name or an object to register (see `yuga.locale`). The global
+     * locale by default, or the locale of a parsed instance.
+     */
+    locale?: string | Locale;
+    /**
+     * The calendar of the instance (`"persian"`, `"hebrew"`…), its locale gets it
+     * (`"en-u-ca-persian"`). Needs `yugajs/extension/calendar-systems`, it is ignored without it.
+     */
+    calendar?: string;
+  }
+
+  /**
+   * The options of `yuga(parsable, options)`, a config without the parsable.
+   */
+  export type Options = Omit<Config, "parsable">;
+
+  /**
+   * The options of `diff`, a boolean is the same as `{ float }` (Day.js's third argument).
+   */
+  export interface DiffOptions {
+    /**
+     * Keep the fraction instead of truncating toward zero.
+     */
+    float?: boolean;
+    /**
+     * Use Temporal's calendar arithmetic (`ZonedDateTime#until` totaled in the unit) instead of
+     * Day.js's algorithm: Jan 31 to Feb 29 is exactly 1 month.
+     */
+    exact?: boolean;
+  }
+
+  export interface Factory {
+    /**
+     * Create an instance, now by default (see `Parsable`). Strings without a format are ISO 8601
+     * and Day.js's loose `YYYY-MM-DD HH:mm:ss.SSS` in the system's time zone.
+     *
+     * @example
+     *   yuga("2024-05-15 10:20");
+     */
+    (parsable?: Parsable): Yuga;
+    /**
+     * Create an instance from a string in a format (Day.js's `customParseFormat`), and optionally
+     * in a locale (for the names of months and weekdays, and the instance's locale).
+     *
+     * Needs `yugajs/extension/custom-parse-format` (`yuga.extend(customParseFormat)`), strings with
+     * a format are invalid without it.
+     *
+     * Tokens: `Y YYYY YY M MM MMM MMMM D DD Do d dd ddd dddd w ww H HH h hh m mm s ss S SS SSS A a
+     * Q Z ZZ X x`, text in brackets is literal. Missing fields default the same as Day.js (the
+     * current year, the 1st of the month, midnight), strings that don't match are invalid, and so
+     * are unknown weekday and month names.
+     *
+     * A list of formats tries each in order and keeps the first valid result. Strict parsing
+     * (`true` as the last argument) makes strings that don't format back to themselves invalid:
+     * overflowing values (`"2024-02-30"`) and weekdays that don't match the date.
+     *
+     * @example
+     *   yuga("15/05/2024", "DD/MM/YYYY");
+     *
+     * @example
+     *   yuga("15 mai 2024", "D MMMM YYYY", "fr");
+     *
+     * @example
+     *   yuga("2024-02-30", "YYYY-MM-DD", true).isValid(); // false
+     *
+     * @example
+     *   yuga("2024-05-15", ["DD/MM/YYYY", "YYYY-MM-DD"]);
+     */
+    (
+      parsable: Parsable,
+      format: string | readonly string[],
+      locale?: string | Locale,
+      strict?: boolean
+    ): Yuga;
+    (parsable: Parsable, format: string | readonly string[], strict: boolean): Yuga;
+    /**
+     * Create an instance with options, Day.js's `dayjs(date, { utc, locale })`.
+     *
+     * @example
+     *   yuga("2024-05-15 10:20", { utc: true });
+     *
+     * @example
+     *   yuga("2024-05-15", { locale: "es" });
+     */
+    (parsable: Parsable, options: Options): Yuga;
+
+    /**
+     * Check if a value is an `Yuga` class.
+     */
+    isYuga(that: unknown): that is Yuga;
+
+    /**
+     * Create a Yuga object from a Unix timestamp, 10 digits, seconds since the Unix Epoch.
+     */
+    unix(value: number | bigint): Yuga;
+
+    /**
+     * Create an instance in a time zone (Day.js's `dayjs.tz`): wall-clock values (strings without
+     * an offset, plain Temporal values) are read in it, moments (numbers, dates, instants, strings
+     * with an offset) keep their moment.
+     *
+     * @example
+     *   yuga.tz("2024-05-15 10:20", "Asia/Tokyo").toISOString(); // "2024-05-15T01:20:00.000Z"
+     *
+     * @throws { RangeError } When the time zone is unknown.
+     */
+    tz: {
+      (parsable: Parsable, zone?: string): Yuga;
+      /**
+       * A string in a format, read in the time zone. Needs `yugajs/extension/custom-parse-format`.
+       */
+      (parsable: Parsable, format: string, zone: string): Yuga;
+      /**
+       * The system's time zone id (`"America/New_York"`).
+       */
+      guess(): string;
+      /**
+       * The time zone of new instances that don't set one (`undefined` resets to the system's). A
+       * zone is kept even when it is the system's, it doesn't follow runtime changes to `TZ`.
+       *
+       * @throws { RangeError } When the time zone is unknown.
+       */
+      setDefault(zone?: string): void;
+    };
+
+    /**
+     * Create an instance in UTC, the same as `yuga(parsable, format, locale, strict)` with `utc:
+     * true` (Day.js's `dayjs.utc`). A format needs `yugajs/extension/custom-parse-format`.
+     */
+    utc(
+      parsable?: Parsable,
+      format?: string,
+      locale?: string | Locale | boolean,
+      strict?: boolean
+    ): Yuga;
+
+    /**
+     * Get the global locale's name (`"en"`).
+     */
+    locale(): string;
+    /**
+     * Set the global locale (the one new instances use) and return its name. Names are any BCP 47
+     * tag (built out of `Intl`, lowercased: `"en-GB"` is `"en-gb"`) or registered locales, a name
+     * with an object registers the object (overriding `Intl`), and a locale object registers it
+     * under its own name. Unknown locales keep the global one.
+     *
+     * NOTE: At most 512 tags are built out of `Intl` (every valid tag is a locale, `en-x-u123`
+     * too), another tag is unknown after that. Locales registered with an object aren't limited.
+     */
+    locale(preset: string | Locale, object?: Locale): string;
+    /**
+     * Resolve (and register) a locale without setting the global one, its name or `undefined` when
+     * unknown (an invalid or unsupported tag, or one past the 512 built out of `Intl`).
+     */
+    locale(preset: string | Locale, object: Locale | undefined, isLocal: true): string | undefined;
+
+    /**
+     * Every registered locale, keyed by name (built-in `en`, and every locale resolved so far).
+     */
+    locales: Record<string, Locale>;
+
+    /**
+     * Day.js's name of `locales`.
+     */
+    Ls: Record<string, Locale>;
+
+    /**
+     * The built-in English locale (Day.js's `en`).
+     */
+    en: Locale;
+
+    /**
+     * Extend an extension into the yuga class.
+     *
+     * NOTE: An extension is installed once, with the config of the first call. Extending it again
+     * does nothing, a later config is ignored (`yuga.extend(relativeTime)` then
+     * `yuga.extend(relativeTime, { rounding: Math.floor })` keeps the default rounding), so give
+     * the config where the extension is first extended.
+     */
+    extend<T = never>(extension: yuga.Extension<T>, ...args: yuga.ConfigArgs<T>): void;
+
+    /**
+     * Plug a plugin into the yuga factory.
+     *
+     * NOTE: A plugin is installed once, with the config of the first call. Plugging it again does
+     * nothing, a later config is ignored (the same as `extend`).
+     */
+    plug<T = never>(plugin: yuga.Plugin<T>, ...args: yuga.ConfigArgs<T>): void;
+  }
+
+  /**
+   * The config argument of `yuga.extend` and `yuga.plug` for an extension or a plugin with a config
+   * of `T`: none for `undefined` (`Extension<undefined>` takes no config), optional when `T`
+   * includes `undefined` (`Plugin<Config | undefined>`), required otherwise.
+   *
+   * NOTE: "No config" is `undefined`, not `void`: `undefined extends void`, so a config of `void`
+   * would be optional rather than refused.
+   */
+  export type ConfigArgs<T> = [T] extends [never]
+    ? []
+    : [T] extends [undefined]
+      ? []
+      : undefined extends T
+        ? [config?: T]
+        : [config: T];
+
+  /**
+   * Every value `yuga()` can parse, see `yuga.$.parse` for how each is read.
+   */
+  export interface ExpandableParsable {
+    /**
+     * Returns yuga representation of `now` equivalent to `yuga(new Date())`.
+     */
+    undefined: undefined;
+    /**
+     * Returns yuga representation of an `Invalid Date` equivalent to `yuga(new Date(NaN))`.
+     *
+     * NOTE: `null` is invalid, the same as Day.js and Moment.js (`dayjs(null).isValid()` is
+     * `false`), unlike `undefined`, which is now.
+     */
+    null: null;
+    /**
+     * Can be used to parse custom strings.
+     */
+    dateString: string;
+    timestamp: number;
+    dateClass: Date;
+    itself: Yuga;
+    zonedDateTime: Temporal.ZonedDateTime;
+    instant: Temporal.Instant;
+  }
+
+  export type Parsable = ExpandableParsable[keyof ExpandableParsable];
+
+  /**
+   * Units are case-insensitive (`"Year"`, `"MONTHS"`), except the short `D` (date) and `M` (month).
+   */
+  export type Unit = Unit.Short | Unit.Long | Unit.Plural | Unit.Loose;
+
+  export namespace Unit {
+    export interface Map {
+      ms: "millisecond";
+      s: "second";
+      m: "minute";
+      h: "hour";
+      d: "day";
+      D: "date";
+      w: "week";
+      M: "month";
+      q: "quarter";
+      y: "year";
+    }
+
+    export type Short = keyof Map;
+
+    export type Long = Map[keyof Map];
+
+    export type Plural = `${Long}s`;
+
+    export type Loose = Capitalize<Long | Plural> | Uppercase<Long | Plural> | "Q";
+  }
+}
+
+export { yuga };
