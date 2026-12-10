@@ -304,12 +304,11 @@ export const systemWindowOf = (instance: yuga.Yuga): OffsetWindow => {
  * fields rather than the calendar's date (see `wallOf`).
  */
 export const isoWallOf = (instance: yuga.Yuga): Wall => {
-  const wall = wallOf(instance);
-  const c = (<Writable>instance).$c!;
+  const writable = <Writable>instance;
+  const c = writable.$c ?? (instance.year(), writable.$c!);
+  const at = c.length > 10 ? 10 : 0;
 
-  if (c.length > 10) wall.splice(0, 3, ...c.slice(10, 13));
-
-  return wall;
+  return [c[at]!, c[at + 1]!, c[at + 2]!, c[3]!, c[4]!, c[5]!, c[6]!];
 };
 
 /**

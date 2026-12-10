@@ -19,8 +19,10 @@ declare module "yugajs" {
 
 // NOTE: The helper policy of extensions, what is shared and what is duplicated:
 //
-// - `yuga.$` carries only what needs core's private state (its caches, its parser, its tokens). A
-//   helper that is pure arithmetic on public fields is not added to it, each one is public API.
+// - `yuga.$` carries only what needs core's private state (its caches, its parser, its tokens, the
+//   ISO date of `isoWallOf`), and `daysInMonth`, which core has for itself and two extensions would
+//   otherwise copy. A helper that is pure arithmetic on public fields is not added to it, each one
+//   is public API.
 // - An extension imports another only when the exporter owns shared state or behavior that must not
 //   fork: `templateFor` (localized-format), `rtfOf` and `relativeWords` (relative-time) and
 //   `wallToEpoch` (array-support).

@@ -143,18 +143,6 @@ const timeUnits = ["hour", "minute", "second", "millisecond"];
 const sizes = [36e5, 6e4, 1e3, 1];
 
 /**
- * The wall clock of an instance with its ISO date (in another calendar, the indexes 10 to 12 of its
- * fields, see `yuga.$.calendar`).
- */
-const isoWallOf = (instance: yuga.Yuga): number[] => {
-  const writable = <{ $c?: number[] }>(<unknown>instance);
-  const fields = writable.$c ?? (instance.year(), writable.$c!);
-  const at = fields.length > 10 ? 10 : 0;
-
-  return [fields[at]!, fields[at + 1]!, fields[at + 2]!, ...fields.slice(3, 7)];
-};
-
-/**
  * The time of the day of a wall clock in milliseconds.
  */
 const timeOf = (wall: number[]): number =>
@@ -168,7 +156,7 @@ const timeOf = (wall: number[]): number =>
 export const preciseDiff: yuga.Extension<undefined> = (_, { prototype }, factory) => {
   factory.plug(duration);
 
-  const { fromWall } = factory.$;
+  const { fromWall, isoWallOf, daysInMonth } = factory.$;
 
   const named = (unit: yuga.Unit): string => {
     const name = names[<yuga.Unit.Short>factory.$.unit(unit)];
@@ -210,6 +198,9 @@ export const preciseDiff: yuga.Extension<undefined> = (_, { prototype }, factory
     if (!timeUnits.includes(largest)) {
       const start = isoWallOf(from);
       const wall = isoWallOf(to);
+      // NOTE: Within 460 days of the ends of the range of epochs, a date it reads can be past the
+      // range of dates (Temporal throws there, the arithmetic doesn't).
+      const edge = Math.abs(from.$e) > 8.6e15 || Math.abs(to.$e) > 8.6e15;
 
       if (a.$z !== b.$z) return undefined;
 
@@ -225,34 +216,39 @@ export const preciseDiff: yuga.Extension<undefined> = (_, { prototype }, factory
         do date[2] = wall[2]! - back++;
         while (to.$e < (epoch = fromWall(date, from.$z)));
 
-        // NOTE: The date of the earlier clamped to the end of a (0-indexed, overflowing) month.
-        const clamped = (year: number, month: number) =>
-          Math.min(start[2]!, (utc(year, month + 1, 1) - utc(year, month, 1)) / 864e5);
-        const end = utc(date[0]!, date[1]!, date[2]!);
-        // NOTE: A day or two back can be in the month before.
-        const last = new Date(end);
-        const year = last.getUTCFullYear();
-        const month = last.getUTCMonth();
-        let days = (end - utc(start[0]!, start[1]!, start[2]!)) / 864e5;
+        // NOTE: A day or two back can be in the month before (`month` overflows).
+        let [year, month, day] = <[number, number, number]>date;
+
+        if (day < 1) day += daysInMonth(year, --month);
+
+        let days;
 
         time = to.$e - epoch;
 
-        if (largest === "week") {
-          days -= (result[2] = Math.floor(days / 7)) * 7;
-        } else if (largest !== "day") {
-          const months =
-            (year - start[0]!) * 12 + month - start[1]! - +(start[2]! > last.getUTCDate());
+        if (largest === "week" || largest === "day") {
+          days = (utc(year, month, day) - utc(start[0]!, start[1]!, start[2]!)) / 864e5;
+
+          if (largest === "week") days -= (result[2] = Math.floor(days / 7)) * 7;
+        } else {
+          const months = (year - start[0]!) * 12 + month - start[1]! - +(start[2]! > day);
+          // NOTE: The date of the earlier that many months later, clamped to the end of the month,
+          // is in the month of the later or the one before.
+          const length = daysInMonth(start[0]!, start[1]! + months);
 
           result[0] = largest === "year" ? Math.floor(months / 12) : 0;
           result[1] = months - result[0] * 12;
-          days =
-            (end -
-              utc(
-                start[0]! + result[0],
-                start[1]! + result[1],
-                clamped(start[0]! + result[0], start[1]! + result[1])
-              )) /
-            864e5;
+          days = start[2]! > day ? day + length - Math.min(start[2]!, length) : day - start[2]!;
+
+          // NOTE: That month, the next one and the later start within the range of dates.
+          if (
+            edge &&
+            Number.isNaN(
+              utc(year, month, day) +
+                utc(start[0]!, start[1]! + months, 1) +
+                utc(start[0]!, start[1]! + months + 1, 1)
+            )
+          )
+            return undefined;
         }
 
         result[3] = days;
@@ -261,7 +257,7 @@ export const preciseDiff: yuga.Extension<undefined> = (_, { prototype }, factory
       // NOTE: Temporal reads the length of the day after (to round the time, by nothing here),
       // past the range of dates it throws.
       date[2]!++;
-      if (Number.isNaN(fromWall(date, from.$z))) return undefined;
+      if (edge && Number.isNaN(fromWall(date, from.$z))) return undefined;
     }
 
     // NOTE: The time is balanced up to the hour, or to the largest time unit.

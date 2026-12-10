@@ -395,6 +395,45 @@ describe("Persian years after 1501", () => {
     expect(last.startOf("year").add(1, "year").format("YYYY-MM-DD")).toBe("1503-01-01");
     expect(+last.subtract(1, "year").endOf("year")).toBe(Date.UTC(2123, 2, 21) - 1);
   });
+
+  it("should end the last month of 1501 where Temporal's 1502 starts", () => {
+    // NOTE: The month's end is its first day and its length, the rules' last year included.
+    const esfand = yuga.utc("2123-03-10").calendar("persian");
+    const first = Temporal.PlainDate.from({ calendar: "persian", year: 1501, month: 12, day: 1 });
+
+    expect([esfand.year(), esfand.month()]).toEqual([1501, 11]);
+    expect(+esfand.startOf("month")).toBe(first.toZonedDateTime("UTC").epochMilliseconds);
+    expect(+esfand.endOf("month")).toBe(Date.UTC(2123, 2, 21) - 1);
+    expect(esfand.daysInMonth()).toBe(first.daysInMonth);
+  });
+});
+
+describe("yuga.$", () => {
+  it("should read the ISO wall clock of an instance in any calendar", () => {
+    const iso = yuga.utc("2024-03-10T12:34:56.789");
+
+    expect(yuga.$.isoWallOf(iso)).toEqual([2024, 2, 10, 12, 34, 56, 789]);
+    expect(yuga.$.isoWallOf(iso.calendar("persian"))).toEqual([2024, 2, 10, 12, 34, 56, 789]);
+    expect(yuga.$.isoWallOf(iso.calendar("hebrew"))).toEqual([2024, 2, 10, 12, 34, 56, 789]);
+    expect(yuga.$.isoWallOf(yuga(null))).toEqual([NaN, NaN, NaN, NaN, NaN, NaN, NaN]);
+  });
+
+  it("should count the days of an overflowing ISO month", () => {
+    expect(
+      [
+        [2024, 1],
+        [2023, 13],
+        [2023, 1],
+        [1900, 1],
+        [2000, 1],
+        [0, 1],
+        [-1, 1],
+        [-4, 1],
+        [2024, -1],
+        [2024, 3],
+      ].map(([year, month]) => yuga.$.daysInMonth(year!, month!))
+    ).toEqual([29, 29, 28, 28, 29, 29, 28, 29, 31, 30]);
+  });
 });
 
 describe("Month names", () => {

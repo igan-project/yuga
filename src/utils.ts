@@ -3,6 +3,7 @@ import {
   calendar,
   daysInMonth,
   fromWall,
+  isoWallOf,
   isYuga,
   shortUnit,
   isUndefined,
@@ -75,6 +76,7 @@ export const utils: yuga.Utils = <yuga.Utils>{
   localeOf: (that) => locales[isYuga(that) ? that.$l : localeNameOf(that)] ?? en,
   wall: wallIndex,
   weekOfYear,
+  daysInMonth,
   fromWall: <yuga.Utils["fromWall"]>fromWall,
   format: "YYYY-MM-DDTHH:mm:ssZ",
   formatToken,
@@ -100,6 +102,7 @@ export const utils: yuga.Utils = <yuga.Utils>{
     return utc ? "UTC" : defaultZone;
   },
   calendar,
+  isoWallOf: <yuga.Utils["isoWallOf"]>isoWallOf,
   handlers: new Map(),
   // NOTE: The hooks stay plain properties (core reads `this.preparse`…), this only assigns one. The
   // previous one is bound, a hook can call `this.parse` and `this.zone`.
