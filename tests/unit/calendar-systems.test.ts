@@ -268,7 +268,14 @@ describe("Leap months", () => {
   test.prop([fc.integer({ min: Date.UTC(1900, 0, 1), max: Date.UTC(2100, 0, 1) })], {
     numRuns: 200,
   })("should add months across the leap months of Hebrew and Chinese years", (instant) => {
-    for (const calendar of ["hebrew", "chinese"]) {
+    // NOTE: WebKit's Hebrew years on Linux aren't V8's and SpiderMonkey's (5805 has 354 days rather
+    // than 355), the extension computes the calendar the same as the others.
+    const webkit =
+      typeof navigator !== "undefined" &&
+      /AppleWebKit/.test(navigator.userAgent) &&
+      !/Chrome/.test(navigator.userAgent);
+
+    for (const calendar of webkit ? ["chinese"] : ["hebrew", "chinese"]) {
       const date = yuga.utc(instant).calendar(calendar);
       const zoned = zonedOf(instant, "UTC", calendar);
 
