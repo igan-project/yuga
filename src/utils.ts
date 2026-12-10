@@ -36,6 +36,14 @@ export const setDefaultZone = (zone: string | undefined): void => {
 const REGEX_PARSE =
   /^([+-]\d{6}|\d{4})(?!-?\d{3}(?!\d))[-/]?(\d{1,2})?[-/]?(\d{0,2})[t\s]*(\d{1,2})?:?(\d{1,2})?:?(\d{1,2})?[.:]?(\d+)?(Z|[+-]\d\d:?\d\d)?$/i;
 
+/**
+ * RFC 2822 (and RFC 5322) dates, lowercased, comments already removed: `[ddd, ]D MMM YYYY
+ * HH:mm[:ss]` and a zone, `±hhmm`, `ut`, `gmt`, a US name (`est`…) or a military letter. A
+ * two-digit year is the obsolete form, the three-digit one isn't read.
+ */
+const REGEX_RFC =
+  /^\s*(?:([a-z]{3}),?\s+)?(\d{1,2})\s+([a-z]{3})\s+(\d\d(?:\d\d)?)\s+(\d\d):(\d\d)(?::(\d\d))?\s+(?:([ecmp])([sd])t|ut|gmt|[a-z]|([+-]\d{4}))\s*$/;
+
 // NOTE: Extensions add their own members to `yuga.Utils` (`tokensMap`…), core has the rest.
 export const utils: yuga.Utils = <yuga.Utils>{
   unit: shortUnit,
@@ -84,6 +92,48 @@ export const utils: yuga.Utils = <yuga.Utils>{
       if (this.preparse) parsable = this.preparse(parsable, config);
       // NOTE: Formats are read by `yugajs/extension/custom-parse-format`, invalid without it.
       if (format) return this.parseFormatted?.(parsable, config, timeZone) ?? NaN;
+      // NOTE: RFC 2822, English names whatever the locale. `Date` reads it differently by engine (WebKit's
+      // doesn't read the zone `Z`, V8's ignores a wrong weekday). perf, ISO 8601 has a digit at its fourth
+      // character (the year), RFC 2822 a letter or a space (or starts with a space): only these are tried.
+      if ((parsable.charCodeAt(3) - 48) >>> 0 > 9 || parsable.charCodeAt(0) < 33) {
+        const rfc = REGEX_RFC.exec(parsable.toLowerCase().replace(/\([^)]*\)/g, " "));
+
+        if (rfc) {
+          const [, day, date, month, year, hour, minute, second = "0", zone, daylight, numeric] =
+            rfc;
+          const m = " jan feb mar apr may jun jul aug sep oct nov dec".indexOf(" " + month);
+          const w = day ? " sun mon tue wed thu fri sat".indexOf(" " + day) : 0;
+          const epoch = fromWall(
+            [
+              // NOTE: 00-49 is 2000-2049 and 50-99 is 1950-1999 (RFC 2822's obsolete two-digit year).
+              +year! + (year!.length < 4 ? (+year! < 50 ? 2000 : 1900) : 0),
+              m / 4,
+              +date!,
+              +hour!,
+              +minute!,
+              // NOTE: A leap second (`:60`) is `:59`, the same as ISO 8601 above.
+              +second - +(second === "60"),
+              0,
+            ],
+            "UTC"
+          );
+          // NOTE: The offset as written (see `yuga.$.offset`): the US names are `-0500`…`-0800`, the
+          // military letters are `-0000` (unknown, RFC 2822) like `ut` and `gmt`: `Z`.
+          const text =
+            numeric ?? (zone ? `-0${5 + "ecmp".indexOf(zone) - +(daylight === "d")}00` : "Z");
+
+          // NOTE: Invalid when a field is out of its range (`31 Feb`, hour `24`) or the weekday isn't the
+          // date's (as written), the same as Moment.js.
+          return m < 0 ||
+            +hour! > 23 ||
+            +minute! > 59 ||
+            +second > 60 ||
+            new Date(epoch).getUTCDate() !== +date! ||
+            (day && new Date(epoch).getUTCDay() !== w / 4)
+            ? NaN
+            : epoch - offsetMinutes((this.offset = text)) * 6e4;
+        }
+      }
       // NOTE: Strings in UTC or with an offset skip the regex, it can't match a `+` or a `-` after
       // the time separator (and backtracks a lot to find out). The offset and the separator are
       // found apart, as one regex (`[t\s].*<offset>$`) is quadratic on long runs of whitespace.

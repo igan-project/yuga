@@ -13,8 +13,10 @@ declare module "yugajs" {
        *   `yugajs/extension/iso`) keeps the named time zone, so later changes follow its DST.
        * - `yugajs/extension/iso` adds hour-only offsets (`+05`), and
        *   `yugajs/extension/custom-parse-format` the `Z` and `ZZ` tokens of a format.
-       * - Strings only `Date` reads keep a `GMT+0530` / `UTC+0530` offset, or an RFC 2822 zone (`UT`,
-       *   `GMT`, `Z`, `EST`, `EDT`, `CST`, `CDT`, `MST`, `MDT`, `PST`, `PDT`).
+       * - RFC 2822 (`"Mon, 01 Jan 2024 10:00:00 EST"`, read by core in every engine) keeps its zone's
+       *   offset.
+       * - Strings only `Date` reads keep a `GMT+0530` / `UTC+0530` offset, or a US zone name (`EST`,
+       *   `EDT`…).
        * - Anything other than a string has no offset to keep, it's the same as `yuga(parsable)`.
        *
        * NOTE: A fixed offset has no DST, `add` keeps it (the same as Moment.js). An offset with
@@ -37,7 +39,8 @@ declare module "yugajs" {
 }
 
 /**
- * The offset of a string `Date` reads: `GMT` or `UTC` and an offset, or an RFC 2822 zone name.
+ * The offset of a string `Date` reads (core reads RFC 2822 itself): `GMT` or `UTC` and an offset,
+ * or a zone name.
  */
 const DATE_ZONE = /(?:GMT|UTC)([+-]\d\d:?\d\d)|\b(?:([ECMP])([SD])T|UTC?|GMT|Z)\b/;
 
