@@ -49,6 +49,12 @@ const both = (
 };
 
 const hour = 36e5;
+
+/**
+ * A text without the sign of a zero (`"-0.0"`): moment-duration-format writes it for a negative
+ * duration under the last decimal, yuga looks at the value that is printed.
+ */
+const unsigned = (text: string): string => text.replaceAll(/-(0+(?:\.0+)?)(?![\d.])/g, "$1");
 const day = 864e5;
 
 /**
@@ -65,6 +71,75 @@ const calm = (ms: number, template: string | undefined, digits?: number, options
       ? ms % day
       : ms
     : ms;
+
+/**
+ * The length of the smallest unit a template writes in milliseconds (a duration that is a multiple
+ * of it has nothing to round), the default template's choice by the size of the duration without
+ * one.
+ */
+const exact = (ms: number, template: string | undefined): number => {
+  const letters = template?.replaceAll(/\[.*?]/g, "").match(/[wWdDhHmsS]/g);
+  const lengths: Record<string, number> = { w: 7 * day, d: day, h: hour, m: 6e4, s: 1e3, S: 1 };
+  const length = letters
+    ? Math.min(
+        ...letters.map((letter) => lengths["sS".includes(letter) ? letter : letter.toLowerCase()]!)
+      )
+    : Math.abs(ms) < 1000
+      ? 1
+      : Math.abs(ms) < day
+        ? 1e3
+        : hour;
+
+  return Math.round(ms / length) * length;
+};
+
+// NOTE: These trims keep the last unit whatever it rounds to. The others look at the value the
+// last unit prints, moment-duration-format looks at its floor (`duration(50, "minutes")` in
+// `"h [h]"` with `trim: "final"` is `""` there, `"1 h"` here), so they're only tested with a
+// duration that has nothing to round (`exact`).
+const keepsLast = new Set([undefined, null, false, true, "large", "mid", "large mid", "large,mid"]);
+
+/**
+ * The settings with a trim that keeps the last unit (`largest`, `maxValue` and significant digits
+ * trim all by default).
+ */
+const keeping = (options: Record<string, unknown>): Record<string, unknown> => {
+  const result = { ...options };
+
+  if (
+    !keepsLast.has(<string>(Array.isArray(result["trim"]) ? result["trim"].join() : result["trim"]))
+  )
+    delete result["trim"];
+
+  if (
+    result["trim"] == null &&
+    (result["largest"] || result["maxValue"] || result["useSignificantDigits"])
+  )
+    result["trim"] = "large";
+
+  return result;
+};
+
+/**
+ * The precision without a negative one when the template has milliseconds: moment-duration-format
+ * doesn't carry them (`1.9996` seconds in `"s.SSS"` is `"1.1,000"` there, `"2.000"` here).
+ */
+const withoutCarry = (
+  options: Record<string, unknown>,
+  template: string | undefined
+): Record<string, unknown> => {
+  const result = { ...options };
+
+  // NOTE: Digits that round the milliseconds up to a second (55000 in 1 digit is 60000) carry in yuga.
+  if (/S/.test(template?.replaceAll(/\[.*?]/g, "") ?? "")) delete result["useSignificantDigits"];
+
+  return result;
+};
+
+const carrying = (digits: number | undefined, template: string | undefined): number | undefined =>
+  digits !== undefined && digits < 0 && /S/.test(template?.replaceAll(/\[.*?]/g, "") ?? "")
+    ? 0
+    : digits;
 
 describe("duration format (moment-duration-format's templates)", () => {
   describe("against moment-duration-format", () => {
@@ -172,86 +247,166 @@ describe("duration format (moment-duration-format's templates)", () => {
       fc.constantFrom(0, 59_999, 59_500, 3_599_500, 86_399_500, 1, -1)
     );
 
-    test.prop(
-      [
-        short,
-        fc.option(shortTemplate, { nil: undefined }),
-        fc.option(precision, { nil: undefined }),
-        settings,
-      ],
-      {
-        numRuns: 1500,
-      }
-    )(
-      "Should format a short duration the same as moment-duration-format",
-      (ms, tpl, digits, options) => {
-        const args: Args = [tpl, digits, options];
-        const { expected, actual } = both(calm(ms, tpl, digits, options), undefined, args);
-
-        expect(actual).toBe(expected);
-      }
-    );
-
+    const digitsOf = fc.option(precision, { nil: undefined });
     const noMonths = template.filter((value) => !/[yYM]/.test(value.replaceAll(/\[.*?]/g, "")));
 
-    test.prop([long, noMonths, fc.option(precision, { nil: undefined }), settings], {
+    // NOTE: Durations with something to round (milliseconds, a fraction of a unit) and trims that
+    // keep the last unit, then durations that are a multiple of the smallest unit (`exact`, nothing
+    // to round) with every trim.
+    test.prop([short, fc.option(shortTemplate, { nil: undefined }), digitsOf, settings], {
       numRuns: 1500,
     })(
-      "Should format a long duration without years and months the same",
+      "Should format a short duration the same as moment-duration-format",
       (ms, tpl, digits, options) => {
+        // NOTE: A negative duration that rounds to zero has its sign where the oracle puts it only
+        // by luck (`"-0.0-0"` and `"0.0--0"`), the exact tests below have negative decimals.
+        fc.pre(!(ms < 0 && (digits ?? 0) > 0));
+
         const { expected, actual } = both(calm(ms, tpl, digits, options), undefined, [
           tpl,
-          digits,
-          options,
+          carrying(digits, tpl),
+          keeping(withoutCarry(options, tpl)),
         ]);
 
-        expect(actual).toBe(expected);
+        expect(unsigned(actual)).toBe(unsigned(expected));
+      }
+    );
+
+    test.prop([short, fc.option(shortTemplate, { nil: undefined }), digitsOf, settings], {
+      numRuns: 1500,
+    })(
+      "Should format a short duration without rounding the same, with every trim",
+      (ms, tpl, digits, options) => {
+        const { expected, actual } = both(exact(ms, tpl), undefined, [
+          tpl,
+          digits === undefined ? undefined : Math.max(digits, 0),
+          withoutCarry(options, tpl),
+        ]);
+
+        expect(unsigned(actual)).toBe(unsigned(expected));
+      }
+    );
+
+    test.prop([long, noMonths, digitsOf, settings], { numRuns: 1500 })(
+      "Should format a long duration without years and months the same",
+      (ms, tpl, digits, options) => {
+        fc.pre(!(ms < 0 && (digits ?? 0) > 0));
+
+        const { expected, actual } = both(calm(ms, tpl, digits, options), undefined, [
+          tpl,
+          carrying(digits, tpl),
+          keeping(withoutCarry(options, tpl)),
+        ]);
+
+        expect(unsigned(actual)).toBe(unsigned(expected));
+      }
+    );
+
+    test.prop([long, noMonths, digitsOf, settings], { numRuns: 1500 })(
+      "Should format a long duration without rounding the same, with every trim",
+      (ms, tpl, digits, options) => {
+        const { expected, actual } = both(exact(ms, tpl), undefined, [
+          tpl,
+          digits === undefined ? undefined : Math.max(digits, 0),
+          withoutCarry(options, tpl),
+        ]);
+
+        expect(unsigned(actual)).toBe(unsigned(expected));
       }
     );
 
     test.prop(
       [
-        fc.integer({ min: 0, max: 99 * 3600e3 }),
+        fc.integer({ min: 0, max: 99 * 3600 }).map((seconds) => seconds * 1000),
         fc.constantFrom("_HMS_", "_HM_", "_MS_", "*_MS_ __", "d __ _HMS_"),
         settings,
       ],
-      {
-        numRuns: 300,
-      }
+      { numRuns: 300 }
     )("Should write the time templates the same", (ms, tpl, options) => {
       const { expected, actual } = both(ms, undefined, [tpl, undefined, options]);
 
-      expect(actual).toBe(expected);
+      expect(unsigned(actual)).toBe(unsigned(expected));
     });
 
     // NOTE: Not with days: moment subtracts them from its own days and then sums floating point
     // numbers (a day and 26.7664 minutes has 26.766399999999976 of them, which `trunc` cuts to
-    // 26.7663), yuga's remainder is exact.
+    // 26.7663), yuga's remainder is exact. And no decimals: moment floors a float for them
+    // (4.35 hours with 2 decimals is `"4.34"` there), see the exact tests below.
     const timeOnly = template.filter((value) => !/[yYMwWdD]/.test(value.replaceAll(/\[.*?]/g, "")));
 
     test.prop(
       [
         fc.integer({ min: -day + 1, max: day - 1 }),
         timeOnly,
-        fc.option(precision, { nil: undefined }),
+        fc.option(fc.integer({ min: -2, max: 0 }), { nil: undefined }),
         settings,
       ],
       { numRuns: 800 }
     )("Should truncate the same", (ms, tpl, digits, options) => {
-      const { expected, actual } = both(ms, undefined, [tpl, digits, { ...options, trunc: true }]);
+      const { expected, actual } = both(ms, undefined, [
+        tpl,
+        carrying(digits, tpl),
+        { ...keeping(withoutCarry(options, tpl)), trunc: true },
+      ]);
 
-      expect(actual).toBe(expected);
+      expect(unsigned(actual)).toBe(unsigned(expected));
     });
 
     test.prop(
       [fc.oneof(short, fc.constantFrom(Number.NaN, 0, 1, 1e3, 6e4, hour, day, 7 * day)), settings],
-      {
-        numRuns: 600,
-      }
+      { numRuns: 600 }
     )("Should write the default template the same", (ms, options) => {
-      const { expected, actual } = both(calm(ms, undefined, 0, options), undefined, [options]);
+      // NOTE: A day or more has the last unit trimmed (`"both"`) by the template, so it's in hours.
+      const whole = Math.abs(ms) >= day ? Math.round(ms / hour) * hour : ms;
+      const { expected, actual } = both(calm(whole, undefined, 0, options), undefined, [
+        keeping(options),
+      ]);
 
-      expect(actual).toBe(expected);
+      expect(unsigned(actual)).toBe(unsigned(expected));
+    });
+
+    test.prop([short, settings], { numRuns: 600 })(
+      "Should write the default template without rounding the same, with every trim",
+      (ms, options) => {
+        const { expected, actual } = both(exact(ms, undefined), undefined, [options]);
+
+        expect(unsigned(actual)).toBe(unsigned(expected));
+      }
+    );
+  });
+
+  describe("truncation and rounding of decimals", () => {
+    // NOTE: Exact: the whole and decimal digits of `ms / length` by integer division, cut (or
+    // rounded half up) at the decimals.
+    const lengths = [1e3, 6e4, hour, day] as const;
+    const names = ["s", "m", "h", "d"] as const;
+
+    test.prop(
+      [
+        fc.integer({ min: 0, max: 1e10 }),
+        fc.integer({ min: 0, max: 3 }),
+        fc.integer({ min: 1, max: 5 }),
+        fc.boolean(),
+      ],
+      { numRuns: 1000 }
+    )("Should cut and round the decimals exactly", (ms, which, places, trunc) => {
+      const length = BigInt(lengths[which]!);
+      const scale = 10n ** BigInt(places);
+      const scaled = (BigInt(ms) * scale * 2n) / length;
+      // NOTE: Twice the scaled value, so the half is an integer: the digit after the cut is odd.
+      const cut = scaled / 2n;
+      const value = trunc ? cut : (scaled + 1n) / 2n;
+      const text = `${value / scale}.${String(value % scale).padStart(places, "0")}`;
+
+      expect(yuga.duration(ms).format(names[which], places, { trunc, useGrouping: false })).toBe(
+        text
+      );
+    });
+
+    it("Should cut the decimals of a float exactly", () => {
+      expect(yuga.duration(4.35, "hours").format("h", 2, { trunc: true })).toBe("4.35");
+      expect(yuga.duration(1001).format("s [s]", 3, { trunc: true })).toBe("1.001 s");
+      expect(yuga.duration(1999).format("s [s]", 3, { trunc: true })).toBe("1.999 s");
     });
   });
 });

@@ -89,11 +89,20 @@ declare module "yugajs" {
        * of 2 hours is `"120"`), and the last one is rounded to `precision` decimals. Without a
        * template it is the largest units the duration has (`"2:03:00"`, `"10 years, 3 months"`).
        *
+       * NOTE: Installing the plugin replaces the `duration` plugin's `format` (Day.js's tokens
+       * `YYYY MM DD HH mm ss SSS`, `"YYYY-MM-DDTHH:mm:ss"` by default) for every duration: the same
+       * template means something else (`format("HH:mm:ss")` of 30 seconds is `"30"`, not
+       * `"00:00:30"`), as the plugin is meant to.
+       *
        * NOTE: A year is 365 days and a month 365 / 12 days as everywhere in `duration`
        * (moment-duration-format has moment's 365.2425 and 30.436875). Numbers and unit names are
        * `Intl`'s: `_` is its short name ("hr", "min") and not moment-duration-format's ("hrs",
        * "mins"). An invalid duration is a zero one. The settings of its own number formatter
        * (`useToLocaleString`, `groupingSeparator`, `decimalSeparator`, `grouping`) are left out.
+       * Where moment-duration-format is wrong, this isn't: `trunc` cuts the decimals exactly,
+       * `trim` looks at the value that is printed (not its floor), milliseconds carry into seconds,
+       * a padded number isn't grouped, `undefined` settings are not set, and every `__` and `_` of
+       * a text is a name.
        *
        * @example
        *   yuga.duration(3661, "seconds").format("h [hrs], m [min]"); // "1 hr, 1 min"
@@ -331,12 +340,17 @@ const numberFormat = (locale: string, options: Intl.NumberFormatOptions): Intl.N
   if (!formatter) {
     if (numbers.size > 255) numbers.clear();
 
+    let tag = "en";
+
     try {
-      formatter = new Intl.NumberFormat(locale, options);
+      if (Intl.NumberFormat.supportedLocalesOf(locale).length) tag = locale;
     } catch {
-      // NOTE: A malformed locale (`"x_y"`) is English, the same as `toLocaleString`.
-      formatter = new Intl.NumberFormat("en", options);
+      // NOTE: A malformed tag (`"x_y"`) throws a `RangeError`.
     }
+
+    // NOTE: A locale `Intl` has no data for (`"custom"`) is English rather than the host's, the same
+    // as `toLocaleString`.
+    formatter = new Intl.NumberFormat(tag, options);
 
     numbers.set(key, formatter);
   }
@@ -400,8 +414,12 @@ function format(
   // NOTE: The arguments by type, in any order.
   for (const argument of [template, precision, settings]) {
     if (typeof argument === "number") o.precision = argument;
-    else if (typeof argument === "object") Object.assign(o, argument);
-    else if (argument !== undefined) o.template = argument;
+    else if (typeof argument === "object") {
+      // NOTE: A setting that is `undefined` is not set (it doesn't replace the default).
+      for (const [key, value] of Object.entries(argument ?? {})) {
+        if (value !== undefined) (<Record<string, unknown>>o)[key] = value;
+      }
+    } else if (argument !== undefined) o.template = argument;
   }
 
   const locale = o.userLocale || this.locale();
@@ -437,6 +455,11 @@ function format(
 
   const mode = trim === false ? "" : <string>trim;
   const has = (word: RegExp): boolean => word.test(mode) || all.test(mode);
+  // NOTE: Whether trim sees a unit as more than zero: what it prints (50 minutes in `"h"` is 1),
+  // or its whole, with significant digits (a unit with no digits left prints its tiny fraction) and
+  // for the limit of `minValue` and `maxValue`.
+  const some = (item: Item): number =>
+    significant || (!bubbled && (isMax || isMin)) ? item.w : +item.e || 0;
   let forceLength = o.forceLength;
   let digits = significant ? places : 0;
   let isMax = false;
@@ -474,9 +497,11 @@ function format(
     return item;
   });
   const reduce = (value: number, decimals: number): number => {
-    const factor = 10 ** decimals;
+    const factor = 10 ** Math.abs(decimals);
+    const round = trunc ? Math.floor : Math.round;
 
-    return (trunc ? Math.floor : Math.round)(value * factor) / factor;
+    // NOTE: Dividing by a power of ten, not multiplying by a fraction of one (exact for integers).
+    return decimals < 0 ? round(value / factor) * factor : round(value * factor) / factor;
   };
   const digitsOf = (item: Item): number => String(item.w).length;
   const value = (item: Item): void => {
@@ -505,11 +530,11 @@ function format(
       if (places < 0) item.v = reduce(item.w, places);
       else if (!places) item.v = reduce(item.w + item.d, 0);
       else if (significant) {
-        item.v = trunc ? reduce(item.r, digits - size) : item.r;
+        item.v = item.r;
         if (item.w) digits -= size;
       } else {
         fraction = places;
-        item.v = item.w + (trunc ? reduce(item.d, places) : item.d);
+        item.v = item.w + item.d;
       }
     } else if (significant && item.w) {
       item.v = Math.round(reduce(item.w, item.s - size));
@@ -523,13 +548,13 @@ function format(
       if (bubbled && maximum < item.n) maximum = 0;
     }
 
-    if (!found && (item.v > 0 || mode === "" || stop[item.u])) found = true;
-
     // NOTE: The text in English without separators: its number is for the carry and the plural.
     const options: Intl.NumberFormatOptions = { minimumIntegerDigits: minimum };
 
     if (fraction) options.minimumFractionDigits = options.maximumFractionDigits = fraction;
     if (maximum && item.v > 0) options.maximumSignificantDigits = maximum;
+    // NOTE: `Intl` cuts the decimals, exactly (a float would floor 4.35 `* 100` to 434).
+    if (trunc) options.roundingMode = "trunc";
 
     item.o = options;
     // NOTE: Not grouped when padded (`"0,015"` of 15 seconds in `ssss`, moment-duration-format's).
@@ -538,6 +563,8 @@ function format(
       useGrouping: o.useGrouping && String(Math.trunc(item.v)).length >= minimum,
     }).format(item.v);
     item.e = numberFormat("en", { ...options, useGrouping: false }).format(item.v);
+
+    if (!found && (+item.e > 0 || mode === "" || stop[item.u])) found = true;
   };
 
   for (const item of items) value(item);
@@ -549,7 +576,7 @@ function format(
 
     for (const item of items) byUnit[item.u] = item;
 
-    for (const small of [6, 5, 4, 3, 1]) {
+    for (const small of [7, 6, 5, 4, 3, 1]) {
       const from = byUnit[small];
 
       if (!from) continue;
@@ -579,7 +606,7 @@ function format(
   let kept = items;
 
   if (largest || has(/large|both/)) {
-    const index = kept.findIndex((item) => item.l || item.w || stop[item.u]);
+    const index = kept.findIndex((item) => item.l || some(item) || stop[item.u]);
 
     kept = index < 0 ? [] : kept.slice(index);
   }
@@ -587,17 +614,17 @@ function format(
   if (largest && kept.length) kept = kept.slice(0, largest);
 
   if (has(/small|both/) && kept.length > 1) {
-    kept = kept.slice(0, kept.findLastIndex((item) => item.w || stop[item.u] || item.f) + 1);
+    kept = kept.slice(0, kept.findLastIndex((item) => some(item) || stop[item.u] || item.f) + 1);
   }
 
   if (has(/mid/)) {
-    kept = kept.filter((item, index) => !index || index === kept.length - 1 || item.w);
+    kept = kept.filter((item, index) => !index || index === kept.length - 1 || some(item));
   }
 
   if (
     has(/final/) &&
     kept.length === 1 &&
-    !kept[0]!.w &&
+    !some(kept[0]!) &&
     !(!trunc && kept[0]!.l && kept[0]!.r < <number>minValue)
   ) {
     kept = [];
@@ -630,8 +657,7 @@ function format(
           .formatToParts(item.v)
           .find((part) => part.type === "unit")!.value;
 
-      unit = unit.replace("__", () => label("long"));
-      unit = unit.replace("_", () => label("short"));
+      unit = unit.replace(/__?/g, (match) => label(match === "__" ? "long" : "short"));
     } else if (o.usePlural) {
       // NOTE: A name written in the template, in English (a name of another unit is left).
       const plural = parseInt(item.e, 10) !== 1 || item.e.includes(".");
@@ -646,7 +672,7 @@ function format(
       isMax = isMin = false;
     }
 
-    if (sign && (item.v > 0 || mode === "" || stop[item.u])) {
+    if (sign && (+item.e > 0 || mode === "" || stop[item.u])) {
       result += "-";
       sign = false;
     }

@@ -1,7 +1,7 @@
-// cspell:ignore hrs mins часов
+// cspell:ignore hrs mins часов customlocale mylocalx
 import { yuga } from "@/index.js";
 import { durationFormat } from "@/plugin/duration-format/index.js";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 yuga.plug(durationFormat);
 
@@ -313,6 +313,78 @@ describe("duration format", () => {
 
     expect(format(hour, "h [hrs]")).toBe("1 hr");
     expect(format(hour, "h [hrs]")).toBe("1 hr");
+  });
+
+  it("Should use English for a well-formed locale Intl has no data for", () => {
+    // NOTE: Not the host's, the formatter is made for "en" (`Intl` takes the host's for "custom").
+    const original = Intl.NumberFormat;
+    const tags: unknown[] = [];
+    const spy = vi.spyOn(Intl, "NumberFormat").mockImplementation(function (
+      this: unknown,
+      locales?: string | string[],
+      options?: Intl.NumberFormatOptions
+    ) {
+      tags.push(locales);
+
+      return new original(locales, options);
+    } as never);
+
+    try {
+      expect(format(1_234_567_000, "s", 0, { userLocale: "customlocale" })).toBe("1,234,567");
+      expect(format(2 * hour, "h __", 0, { userLocale: "mylocalx" })).toBe("2 hours");
+    } finally {
+      spy.mockRestore();
+    }
+
+    expect(tags).not.toContain("customlocale");
+    expect(tags).not.toContain("mylocalx");
+    expect(tags).toContain("en");
+  });
+
+  it("Should cut and round the decimals exactly", () => {
+    expect(format(4.35 * hour, "h", 2, { trunc: true })).toBe("4.35");
+    expect(format(1001, "s [s]", 3, { trunc: true })).toBe("1.001 s");
+    expect(format(4.35 * hour, "h", 1, { trunc: true })).toBe("4.3");
+    expect(format(4.35 * hour, "h", 1)).toBe("4.4");
+    expect(format(2 * hour + 3 * 6e4 + 30_500, "h m", 2, { trunc: true, trim: false })).toBe(
+      "2 3.50"
+    );
+    expect(format(250 * 6e4, "m [min]", -2, { trunc: true })).toBe("200 mins");
+  });
+
+  it("Should trim by the value that is printed", () => {
+    expect(format(50 * 6e4, "h [h]", 0, { trim: "final" })).toBe("1 h");
+    expect(format(2 * day + 0.6 * hour, "d [d] h [h]", 0, { trim: "small" })).toBe("2 d 1 h");
+    expect(format(2 * day + 0.6 * hour, "d [d] h [h]", 0, { trim: "both" })).toBe("2 d 1 h");
+    expect(format(2 * day + 0.6 * hour, "d [d] h [h]", 0, { trim: "all" })).toBe("2 d 1 h");
+    expect(format(2 * day + 0.4 * hour, "d [d] h [h]", 0, { trim: "all" })).toBe("2 d");
+    expect(format(0.4 * hour, "h [h]", 0, { trim: "final" })).toBe("");
+    expect(format(0.0004 * hour, "h [h]", 2, { trim: "final" })).toBe("");
+    // NOTE: No sign for a zero that is printed.
+    expect(format(-1, "h", 1)).toBe("0.0");
+  });
+
+  it("Should carry the milliseconds", () => {
+    expect(format(1999.6, "s.SSS")).toBe("2.000");
+    expect(format(59_999.6, "m:ss.SSS", undefined, { trim: false })).toBe("1:00.000");
+    expect(format(1999.6, "s S")).toBe("2 0");
+  });
+
+  it("Should skip a setting that is undefined", () => {
+    expect(format(hour, { template: undefined, precision: 1 })).toBe("1:00:00.0");
+    expect(format(2 * hour, "h [hrs]", undefined, { usePlural: undefined })).toBe("2 hrs");
+    expect(format(hour, "h [hrs]", undefined, { usePlural: undefined })).toBe("1 hr");
+    expect(format(hour, "h [h]", undefined, { precision: undefined, userLocale: undefined })).toBe(
+      "1 h"
+    );
+  });
+
+  it("Should write every unit name with __ and _", () => {
+    expect(format(2 * hour, "h __ (__)")).toBe("2 hours (hours)");
+    expect(format(2 * hour, "h __ _ _")).toBe(
+      `2 hours ${unitName("en", "hour", 2, "short")} ${unitName("en", "hour", 2, "short")}`
+    );
+    expect(format(2 * hour, "h ___")).toBe(`2 hours${unitName("en", "hour", 2, "short")}`);
   });
 
   it("Should not change the duration", () => {
