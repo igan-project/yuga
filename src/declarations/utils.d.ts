@@ -166,6 +166,9 @@ declare module "yugajs" {
        * yuga.$.formatToken("k", ({ h }) => h || 24);
        * ```
        *
+       * NOTE: The default template (`format()` without a template, and the UTC one) doesn't read
+       * the tokens, so replacing `YYYY`, `HH` and the like doesn't change it.
+       *
        * Templates already used are compiled again, they may have read the token as literal text.
        * Parsing doesn't read the token (see `parseTokens`).
        *
