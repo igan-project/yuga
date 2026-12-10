@@ -1,6 +1,7 @@
 import type { yuga } from "./index.js";
 import {
   calendar,
+  daysInMonth,
   fromWall,
   isYuga,
   shortUnit,
@@ -38,19 +39,21 @@ const REGEX_PARSE =
   /^([+-]\d{6}|\d{4})(?!-?\d{3}(?!\d))[-/]?(\d{1,2})?[-/]?(\d{0,2})[t\s]*(\d{1,2})?:?(\d{1,2})?:?(\d{1,2})?[.:]?(\d+)?(Z|[+-]\d\d:?\d\d)?$/i;
 
 /**
- * RFC 2822 (and RFC 5322) dates, as `rfcText` returns them: `[ddd, ]D MMM YYYY HH:mm[:ss]` and a
- * zone, `±hhmm`, `ut`, `gmt`, a US name (`est`…) or a military letter (not `j`). A two-digit year
- * is the obsolete form, the three-digit one isn't read.
+ * RFC 2822 (and RFC 5322) dates, without comments (see `uncomment`): `[ddd, ]D MMM YYYY HH:mm[:ss]`
+ * and a zone, `±hhmm`, `ut`, `gmt`, a US name (`est`…) or a military letter (not `j`), in any case
+ * and with folding whitespace (`[\0- ]`). A two-digit year is the obsolete form, the three-digit
+ * one isn't read.
+ *
+ * NOTE: `i` without `u` is ASCII only, the Kelvin sign isn't a `k`.
  */
 const REGEX_RFC =
-  /^ *(?:([a-z]{3})(?:, *| +))?(\d{1,2}) +([a-z]{3}) +(\d\d(?:\d\d)?) +(\d\d):(\d\d)(?::(\d\d))? +(?:([ecmp])([sd])t|ut|gmt|[a-ik-z]|([+-])(\d\d)(\d\d)) *$/;
+  /^[\0- ]*(?:([a-z]{3})(?:,[\0- ]*|[\0- ]+))?(\d{1,2})[\0- ]+([a-z]{3})[\0- ]+(\d\d(?:\d\d)?)[\0- ]+(\d\d):(\d\d)(?::(\d\d))?[\0- ]+(?:([ecmp])([sd])t|ut|gmt|[a-ik-z]|([+-])(\d\d)(\d\d))[\0- ]*$/i;
 
 /**
- * The text of an RFC 2822 date to match: comments removed (nested, with quoted pairs, in one linear
- * pass), folding whitespace as spaces and ASCII letters lowercased (not Unicode ones, the Kelvin
- * sign isn't a `k`). A comment left open is no date (`""`), a stray `)` stays and fails the match.
+ * An RFC 2822 date without its comments (nested, with quoted pairs, in one linear pass), each one a
+ * space. A comment left open is no date (`""`), a stray `)` stays and fails the match.
  */
-const rfcText = (text: string): string => {
+const uncomment = (text: string): string => {
   let out = "";
   let depth = 0;
   let quoted = false;
@@ -60,7 +63,7 @@ const rfcText = (text: string): string => {
     else if (depth && c === "\\") quoted = true;
     else if (c === "(") out += depth++ ? "" : " ";
     else if (c === ")" && depth) depth--;
-    else if (!depth) out += c < "!" ? " " : c > "@" && c < "{" ? c.toLowerCase() : c;
+    else if (!depth) out += c;
   }
 
   return depth ? "" : out;
@@ -125,7 +128,8 @@ export const utils: yuga.Utils = <yuga.Utils>{
         parsable.charCodeAt(1) === 40 ||
         parsable.charCodeAt(2) === 40
       ) {
-        const rfc = REGEX_RFC.exec(rfcText(parsable));
+        // NOTE: perf, only a string with a comment is copied.
+        const rfc = REGEX_RFC.exec(parsable.includes("(") ? uncomment(parsable) : parsable);
 
         if (rfc) {
           const [
@@ -143,11 +147,14 @@ export const utils: yuga.Utils = <yuga.Utils>{
             zh,
             zm,
           ] = rfc;
-          const m = " jan feb mar apr may jun jul aug sep oct nov dec".indexOf(" " + month);
+          const m = " jan feb mar apr may jun jul aug sep oct nov dec".indexOf(
+            " " + month!.toLowerCase()
+          );
+          // NOTE: 00-49 is 2000-2049 and 50-99 is 1950-1999 (RFC 2822's obsolete two-digit year).
+          const y = +year! + (year!.length < 4 ? (+year! < 50 ? 2000 : 1900) : 0);
           const epoch = fromWall(
             [
-              // NOTE: 00-49 is 2000-2049 and 50-99 is 1950-1999 (RFC 2822's obsolete two-digit year).
-              +year! + (year!.length < 4 ? (+year! < 50 ? 2000 : 1900) : 0),
+              y,
               m / 4,
               +date!,
               +hour!,
@@ -158,26 +165,28 @@ export const utils: yuga.Utils = <yuga.Utils>{
             ],
             "UTC"
           );
-          const at = new Date(epoch);
           // NOTE: The offset as written (see `yuga.$.offset`): the US names are `-0500`…`-0800`, the
           // military letters are `-0000` (unknown, RFC 2822) like `ut` and `gmt`: `Z`.
           const text = sign
             ? sign + zh + zm
             : zone
-              ? `-0${5 + "ecmp".indexOf(zone) - +(daylight === "d")}00`
+              ? `-0${5 + "ecmp".indexOf(zone.toLowerCase()) - +"dD".includes(daylight!)}00`
               : "Z";
 
           // NOTE: Invalid when a field is out of its range (`31 Feb`, hour `24`, offset `+2400`) or the weekday isn't
-          // the date's (as written), the same as Moment.js. The date and time are read back from the epoch (an overflow
-          // changes them), the offset's two digits compare as strings.
+          // the date's (as written), the same as Moment.js. The two digits of a time or an offset compare as strings,
+          // the weekday is counted from the epoch (January 1, 1970 is a Thursday).
           return m < 0 ||
             hour! > "23" ||
             minute! > "59" ||
             second > "60" ||
             zh! > "23" ||
             zm! > "59" ||
-            at.getUTCDate() !== +date! ||
-            (day && " sun mon tue wed thu fri sat".indexOf(" " + day) !== at.getUTCDay() * 4)
+            !+date! ||
+            +date! > daysInMonth(y, m / 4) ||
+            (day &&
+              " sun mon tue wed thu fri sat".indexOf(" " + day.toLowerCase()) !==
+                (((Math.floor(epoch / 864e5) % 7) + 11) % 7) * 4)
             ? NaN
             : epoch - offsetMinutes((this.offset = text)) * 6e4;
         }

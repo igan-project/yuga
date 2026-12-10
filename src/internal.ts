@@ -8,8 +8,7 @@ import type { yuga } from "./index.js";
 
 /**
  * The hooks of `yugajs/extension/calendar-systems` (`yuga.$.calendar`), each unset until it is
- * installed. They are the only places core steps on the calendar's fields (see `fieldsOf`,
- * `wallEpoch`, `valueOfAdd`, `boundsOf`) and take an `undefined` answer for the ISO calendar.
+ * installed, see their declaration.
  */
 export const calendar: yuga.Utils["calendar"] = {};
 
@@ -514,6 +513,13 @@ export const leapDay = (year: number): number =>
   +(!(year & 3) && (year % 100 !== 0 || year % 400 === 0));
 
 /**
+ * Whether an instance is in another calendar than the ISO one: its fields were built when it was
+ * created and have the ISO date after the calendar's at indexes 10 to 12 (see `yuga.$.calendar`).
+ */
+export const hasCalendar = (instance: yuga.Yuga): boolean =>
+  ((<Writable>instance).$c?.length ?? 0) > 10;
+
+/**
  * The week of the year of a date, for weeks starting on `weekStart` (0 is Sunday) where the first
  * week is the first one with at least `minimalDays` days in the year (Moment.js's `w`, Day.js's
  * `weekOfYear` with its `yearStart`). ISO weeks start on Monday with 4 minimal days.
@@ -530,8 +536,8 @@ export const leapDay = (year: number): number =>
 export const weekOfYear = (instance: yuga.Yuga, weekStart: number, minimalDays: number): number => {
   const writable = <Writable>instance;
   const fields = writable.$c ?? (instance.year(), writable.$c!);
-  // NOTE: In another calendar the ISO date is after the calendar's (see `yuga.$.calendar`).
-  const at = fields.length > 10 ? 10 : 0;
+  // NOTE: In another calendar the ISO date is after the calendar's.
+  const at = hasCalendar(instance) ? 10 : 0;
   const y = fields[at]!;
   const M = fields[at + 1]!;
 

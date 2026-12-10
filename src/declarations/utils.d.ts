@@ -92,11 +92,9 @@ declare module "yugajs" {
       /**
        * The hooks of `yugajs/extension/calendar-systems`, where core's steps on the wall clock (the
        * fields, the epoch of a wall clock, adding and the bounds of a unit) work on another
-       * calendar's years, months and dates. Each is unset until the extension is installed.
-       * `fields` runs for every instance and answers `undefined` for the ISO calendar (core then
-       * goes on as if it wasn't set), the others (`add`, `bounds`) only run for an instance whose
-       * fields it set (more than 10), and `months`, `fromWall` and `locale` answer `undefined` for
-       * the ISO calendar.
+       * calendar's years, months and dates. Each is unset until the extension is installed. `add`
+       * and `bounds` only run for an instance whose fields `fields` set, the others answer
+       * `undefined` for the ISO calendar (core then goes on as if they weren't set).
        *
        * NOTE: An instance's fields (`year()`, `month()`, `date()`, and the wall clock of `set`) are
        * the calendar's, the rest (the time, the day of the week) is the same in every calendar.
@@ -105,9 +103,9 @@ declare module "yugajs" {
         /**
          * The unit fields of an instance in its calendar, `[y, M, D, h, m, s, ms, d, offset,
          * window]` (the ISO calendar's, see `fieldsAt`, are built by reading one of them): called
-         * when an instance is created, it sets and returns the fields to use, with the ISO year,
-         * month and date after them (indexes 10 to 12, the week of the year is ISO's). `undefined`
-         * for the ISO calendar (the fields are built when read).
+         * when an instance is created (and by `locale`), it sets and returns the fields to use,
+         * with the ISO year, month and date at indexes 10 to 12 (the week of the year is ISO's).
+         * For the ISO calendar the fields it was given, or `undefined` to build them when read.
          */
         fields?: (instance: Yuga) => number[] | undefined;
 
@@ -323,10 +321,10 @@ declare module "yugajs" {
        * dates…), unset by default. Strings that don't match Day.js's loose regex get here before
        * `Date` reads them, strings in UTC or with an offset only when `Date` finds them invalid.
        * Strings in the RFC 2822 grammar (`Mon, 01 Jan 2024 10:00:00 GMT`) never get here, core
-       * reads them, and rejects the ones with a field out of range or a wrong weekday itself (the
-       * others are left to `Date`). It returns the epoch milliseconds (`NaN` when invalid), or
-       * `undefined` to leave the string to `Date`, and can call `yuga.$.parse` with another
-       * parsable. Set it with `hook`, another extension may read other strings.
+       * reads them, `NaN` for a field out of range or a wrong weekday. It returns the epoch
+       * milliseconds (`NaN` when invalid), or `undefined` to leave the string to `Date`, and can
+       * call `yuga.$.parse` with another parsable. Set it with `hook`, another extension may read
+       * other strings.
        */
       parseString?: (
         input: string,

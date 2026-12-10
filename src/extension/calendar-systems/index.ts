@@ -221,13 +221,19 @@ export const calendarSystems: yuga.Extension<undefined> = (_, Yuga, factory) => 
     const id = idOf(instance.$l);
 
     if (id && instance.$v) {
-      // NOTE: A call builds the fields, the ISO ones (the wall clock).
+      const writable = <{ $c?: number[] }>(<unknown>instance);
+
+      // NOTE: A call builds the fields, the ISO ones (the wall clock), not a clone's cache.
+      writable.$c = undefined;
       instance.year();
 
-      const fields = (<{ $c: number[] }>(<unknown>instance)).$c;
+      const fields = writable.$c!;
 
-      // NOTE: The ISO date, after the calendar's.
-      fields.push(fields[0]!, fields[1]!, fields[2]!);
+      // NOTE: The ISO date at indexes 10 to 12, after the offset and its window (the system's
+      // time zone has neither until they are read).
+      fields[10] = fields[0]!;
+      fields[11] = fields[1]!;
+      fields[12] = fields[2]!;
 
       // NOTE: The ISO fields are the wall clock, a date in another calendar needs no time zone (and
       // the ends of the range of epochs are inside the range of dates, in any calendar).
@@ -240,7 +246,10 @@ export const calendarSystems: yuga.Extension<undefined> = (_, Yuga, factory) => 
       return fields;
     }
 
-    return undefined;
+    // NOTE: perf, ISO fields (a clone's in `locale`) are kept, another calendar's are dropped.
+    const fields = (<{ $c?: number[] }>(<unknown>instance)).$c;
+
+    return fields && fields.length > 10 ? undefined : fields;
   };
 
   hooks.fromWall = (of, wall, zone, prefer) => {
