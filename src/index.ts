@@ -2,6 +2,7 @@ import { diff } from "./diff.js";
 import { format, isoYear, offsetString, pad } from "./format.js";
 import {
   calendar,
+  daysInMonth,
   fieldsAt,
   fromEpoch,
   hasCalendar,
@@ -15,7 +16,6 @@ import {
   timeClip,
   wallEpoch,
   wallOf,
-  leapDay,
   weekOfYear,
   zoneIdOf,
   type Fields,
@@ -640,11 +640,9 @@ export class Yuga {
 
   daysInMonth(): number {
     const fields = fieldsOf(this);
-    const M = fields[1]!;
 
-    // NOTE: perf, integer arithmetic on the cached month (see `weekOfYear`), `NaN` when invalid. Months
-    // alternate between 31 and 30 days, restarting in August.
-    return M === 1 ? 28 + leapDay(fields[0]!) : 31 - ((M % 7) % 2);
+    // NOTE: `NaN` when invalid.
+    return daysInMonth(fields[0]!, fields[1]!);
   }
 
   utcOffset(): number;

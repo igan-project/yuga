@@ -280,10 +280,11 @@ const probe = new Date(0);
  * NOTE: The id of the system's time zone is cached (perf, reading it takes 150 ns), a runtime
  * change of `TZ` reads it again unless the previous time zone had the same offset at the instance.
  */
-export const systemWindowOf = ({ $e, h, m, s, ms }: yuga.Yuga): OffsetWindow => {
+export const systemWindowOf = (instance: yuga.Yuga): OffsetWindow => {
+  const $e = instance.$e;
   let window = offsetWindowOf($e, (systemZone ??= Temporal.Now.timeZoneId()));
   // NOTE: perf, a division rather than `%`, which is slow on doubles.
-  const days = ($e + window[2] - ((h * 60 + m) * 60 + s) * 1e3 - ms) / 864e5;
+  const days = ($e + window[2] - timeOf(instance)) / 864e5;
 
   if (days !== Math.floor(days))
     window = offsetWindowOf($e, (systemZone = Temporal.Now.timeZoneId()));
@@ -484,33 +485,27 @@ export const wallEpoch = (
 ): number => calendar.fromWall?.(instance, wall, zone, prefer) ?? fromWall(wall, zone, prefer);
 
 /**
- * The number of days in a (0-indexed, overflowing) month, `NaN` when either value isn't finite.
- */
-export const daysInMonth = (year: number, month: number): number => {
-  const index = month - Math.floor(month / 12) * 12;
-  const fullYear = year + (month - index) / 12;
-
-  // NOTE: Months alternate between 31 and 30 days, restarting in August.
-  return index === 1
-    ? fullYear % 4 || (!(fullYear % 100) && fullYear % 400)
-      ? 28
-      : 29
-    : 31 - ((index % 7) % 2);
-};
-
-/**
- * The number of days in a year (any year, 0-99 and negative ones included).
- */
-export const daysInYear = (year: number): number => daysInMonth(year, 1) + 337;
-
-/**
  * 1 in a leap year, 0 in a common one, for a whole year (any year, 0-99 and negative ones
  * included).
  *
  * NOTE: perf, integer arithmetic (see `weekOfYear`), `daysInMonth` takes any value.
  */
-export const leapDay = (year: number): number =>
-  +(!(year & 3) && (year % 100 !== 0 || year % 400 === 0));
+const leapDay = (year: number): number => +(!(year & 3) && (year % 100 !== 0 || year % 400 === 0));
+
+/**
+ * The number of days in a (0-indexed, overflowing) month, `NaN` when either value isn't finite.
+ */
+export const daysInMonth = (year: number, month: number): number => {
+  const index = month - Math.floor(month / 12) * 12;
+
+  // NOTE: Months alternate between 31 and 30 days, restarting in August.
+  return index === 1 ? 28 + leapDay(year + (month - index) / 12) : 31 - ((index % 7) % 2);
+};
+
+/**
+ * The time of the day in milliseconds, from the fields.
+ */
+export const timeOf = ({ h, m, s, ms }: yuga.Yuga): number => ((h * 60 + m) * 60 + s) * 1e3 + ms;
 
 /**
  * Whether an instance is in another calendar than the ISO one: its fields were built when it was
