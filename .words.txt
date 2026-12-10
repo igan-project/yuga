@@ -58,3 +58,4 @@ RSCALE
 TZID
 WKST
 Creston
+trunc
