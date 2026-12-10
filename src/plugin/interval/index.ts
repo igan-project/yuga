@@ -635,24 +635,30 @@ class Interval {
 
   formatRange(options?: Intl.DateTimeFormatOptions): string {
     const { start } = this;
-    const key = `${start.$l} ${start.$z}`;
 
-    // NOTE: perf, building a formatter is slow, the default ones are kept by locale and time zone.
-    return this.isValid()
-      ? (options
-          ? formatter(start, options)
-          : (formats[key] ??= formatter(start, { dateStyle: "medium" }))
-        ).formatRange(start.$e, this.end.$e)
-      : invalid;
+    if (!this.isValid()) return invalid;
+
+    // NOTE: perf, building a formatter takes about 40 µs, they are kept by locale, time zone and
+    // options (the values `Intl` reads, an `undefined` one is the same as none).
+    const key = `${start.$l} ${start.$z} ${options ? JSON.stringify(options) : ""}`;
+    let format = formats.get(key);
+
+    if (!format) {
+      format = formatter(start, options ?? { dateStyle: "medium" });
+      if (formats.size > 999) formats.clear();
+      formats.set(key, format);
+    }
+
+    return format.formatRange(start.$e, this.end.$e);
   }
 }
 
 const invalid = "Invalid Interval";
 
 /**
- * The formatters of `formatRange` without options, by locale and time zone.
+ * The formatters of `formatRange`, by locale, time zone and options, at most 1000.
  */
-const formats: Record<string, Intl.DateTimeFormat> = Object.create(null);
+const formats = new Map<string, Intl.DateTimeFormat>();
 
 /**
  * A formatter in the locale and time zone of an instance, in English (the built-in locale) when the

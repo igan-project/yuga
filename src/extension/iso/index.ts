@@ -32,16 +32,22 @@ const calendar = (input: string): string | undefined => {
 
   const [, y, , week, weekday = 1, ordinal, rest = ""] = match;
   const year = +y!;
-  // NOTE: Week 1 is the week of January 4th, weeks start on Monday (day 1).
-  const start = new Temporal.PlainDate(year, 1, week ? 4 : 1);
-  const date = start.add({
-    days: week ? (+week - 1) * 7 + +weekday - start.dayOfWeek : +ordinal! - 1,
-  });
-  const exists = week
-    ? date.yearOfWeek === year && date.weekOfYear === +week
-    : date.year === year && +ordinal! > 0;
+  // NOTE: perf, a `Date` in UTC rather than Temporal (150 ns an object), `setUTCFullYear` has the
+  // years 0-99. A day of January (overflowing) and whether it is in the year.
+  const date = new Date(0);
+  const at = (days: number) => (date.setUTCFullYear(year, 0, days), date.getUTCFullYear() === year);
 
-  return exists ? `${date}${rest}` : undefined;
+  at(4);
+
+  // NOTE: Week 1 is the week of January 4th, weeks start on Monday (day 1, Sunday is 7). The
+  // Monday of the week as a day of January, a week is of its year when its Thursday is.
+  const monday = 5 - (date.getUTCDay() || 7) + (+week! - 1) * 7;
+  const exists = week ? at(monday + 3) : +ordinal! > 0 && at(+ordinal!);
+
+  if (week) at(monday + +weekday - 1);
+
+  // NOTE: Temporal's date string (6 digits and a sign outside of the years 0-9999).
+  return exists ? `${date.toISOString().split("T")[0]}${rest}` : undefined;
 };
 
 /**
