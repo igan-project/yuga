@@ -76,16 +76,19 @@ declare module "yugajs" {
        * instance is before `other`.
        *
        * Calendar units are measured on the wall clock in the instance's time zone (`other` is moved
-       * into it), time units are exact. A month end follows Temporal (January 31 plus 1 month is
-       * the last day of February, the same as `add`), so
-       * `a.toTemporal().subtract(a.preciseDiff(b).toTemporal())` is `b` when nothing is rounded
-       * (the `duration` plugin's `subtract` clamps the years and then the months, which differs
-       * from Temporal for a day past the 28th). Invalid instances give an invalid duration.
+       * into it), from the earlier of the two, time units are exact. A month end follows Temporal
+       * (January 31 plus 1 month is the last day of February, the same as `add`): the earlier
+       * instance plus the duration is the later, and `a.preciseDiff(b)` is `b.preciseDiff(a)`
+       * negated. (The `duration` plugin's `add` clamps the years and then the months, which differs
+       * from Temporal for a day past the 28th.) Invalid instances give an invalid duration, and so
+       * do valid ones when Temporal can't count calendar units without leaving the range of dates
+       * (`largest: "hour"` or less always can, the same as `diff` gives `NaN`).
        *
        * @example
        *   yuga("2025-03-01").preciseDiff("2024-01-31", { smallest: "day" }); // 1 year 1 month 1 day
        *
-       * @throws { RangeError } When a unit is unknown or the smallest is larger than the largest.
+       * @throws { RangeError } When a unit is unknown or the smallest is larger than the largest,
+       *   or the rounding mode is unknown, even for invalid instances.
        */
       preciseDiff(other: yuga.Parsable, options?: yuga.PreciseDiffOptions): yuga.Duration;
 
@@ -146,33 +149,47 @@ export const preciseDiff: yuga.Extension<undefined> = (_, { prototype }, factory
   };
 
   /**
-   * Temporal's duration from `from` to `to`, `undefined` when either is invalid. Both are measured
-   * on the wall clock in the time zone of `zone` (an instance), the same instants moved into it.
-   * Temporal throws a `RangeError` when the smallest unit is larger than the largest.
+   * Temporal's duration from `b` to `a` (negative when `a` is the earlier), counted from the
+   * earlier of the two in the time zone of `a` and negated when needed. `undefined` when either is
+   * invalid, or when Temporal can't count the calendar units without leaving the range of dates.
    *
-   * NOTE: `withTimeZone` keeps the exact instant, `to.$e - from.$e` as milliseconds would round at
-   * the ends of the range.
+   * NOTE: The options are checked first, for invalid instances too: a zero difference throws the
+   * same `RangeError`s (an unknown unit, a smallest unit larger than the largest, an unknown mode).
+   * The mode is the one of the sign of the result, so it is reversed for a negated one.
+   * `withTimeZone` keeps the exact instant, milliseconds between the instances would round near the
+   * ends of the range.
    */
   const until = (
-    from: yuga.Yuga,
-    to: yuga.Yuga,
-    zone: yuga.Yuga,
-    { largest = "year", smallest = "ms", roundingMode = "trunc" }: yuga.PreciseDiffOptions,
-    negate?: boolean
+    a: yuga.Yuga,
+    b: yuga.Yuga,
+    { largest = "year", smallest = "millisecond", roundingMode = "trunc" }: yuga.PreciseDiffOptions
   ): Temporal.Duration | undefined => {
-    const id = zone.$T?.timeZoneId;
-
-    if (!from.$T || !to.$T || !id) return;
-
-    const result = from.$T.withTimeZone(id).until(to.$T.withTimeZone(id), {
+    const later = a.$e > b.$e;
+    const options = {
       largestUnit: <"year">named(largest),
       smallestUnit: <"year">named(smallest),
       roundingMode: <yuga.PreciseDiffOptions["roundingMode"]>(
-        ((negate && reverse[roundingMode]) || roundingMode)
+        ((!later && reverse[roundingMode]) || roundingMode)
       ),
-    });
+    };
+    const zero = new Temporal.ZonedDateTime(0n, "UTC");
+    const id = a.$T?.timeZoneId;
 
-    return negate ? result.negated() : result;
+    zero.until(zero, options);
+
+    if (!id || !b.$T) return;
+
+    const [from, to] = later ? [b, a] : [a, b];
+
+    try {
+      const span = from.$T!.withTimeZone(id).until(to.$T!.withTimeZone(id), options);
+
+      return later ? span : span.negated();
+    } catch {
+      // NOTE: Temporal steps past the range of dates to count the calendar units (`diff` is `NaN`
+      // there too).
+      return;
+    }
   };
 
   prototype.preciseDiff = function (
@@ -183,24 +200,26 @@ export const preciseDiff: yuga.Extension<undefined> = (_, { prototype }, factory
     const that = factory(other);
 
     // NOTE: `never` for both overloads.
-    if (options === true) {
-      const firstDateWasLater = this.$e > that.$e;
-      const second: yuga.PreciseDiffOptions = { smallest: "s" };
-      // NOTE: Measured from the earlier of the two, the same as the plugin, in this instance's zone.
-      const {
-        years = NaN,
-        months = NaN,
-        days = NaN,
-        hours = NaN,
-        minutes = NaN,
-        seconds = NaN,
-      } = (firstDateWasLater ? until(that, this, this, second) : until(this, that, this, second)) ??
-      {};
+    if (options !== true) return <never>factory.duration(until(this, that, options) ?? NaN);
 
-      return <never>{ years, months, days, hours, minutes, seconds, firstDateWasLater };
-    }
+    const {
+      years = NaN,
+      months = NaN,
+      days = NaN,
+      hours = NaN,
+      minutes = NaN,
+      seconds = NaN,
+    } = until(this, that, { smallest: "s" })?.abs() ?? {};
 
-    return <never>factory.duration(until(this, that, this, options, true) ?? NaN);
+    return <never>{
+      years,
+      months,
+      days,
+      hours,
+      minutes,
+      seconds,
+      firstDateWasLater: this.$e > that.$e,
+    };
   };
 
   factory.preciseDiff = (a, b) =>

@@ -59,7 +59,14 @@ const zone = fc.option(arb.zone, { nil: undefined });
 const at = (epoch: number, tz?: string) => (tz ? yuga.tz(epoch, tz) : yuga(epoch));
 
 /**
- * The same difference from Temporal: `from.until(to)` negated, its rounding mode the other way.
+ * The modes that don't depend on the sign of the result (the others are checked against the
+ * arithmetic of the rounding, see "rounding modes").
+ */
+const symmetric = ["expand", "trunc", "halfExpand", "halfTrunc", "halfEven"] as const;
+
+/**
+ * The same difference from Temporal: from the earlier instance to the later in the time zone of
+ * `a`, negated when `a` is the earlier.
  */
 const temporal = (
   a: yuga.Yuga,
@@ -68,21 +75,18 @@ const temporal = (
   smallestUnit: string,
   roundingMode: string
 ) => {
-  const reverse: Record<string, string> = {
-    ceil: "floor",
-    floor: "ceil",
-    halfCeil: "halfFloor",
-    halfFloor: "halfCeil",
-  };
-  const from = a.toTemporal();
-
-  return from
-    .until(b.toTemporal().withTimeZone(from.timeZoneId), {
+  const first = a.toTemporal();
+  const [from, to] = a.$e > b.$e ? [b, a] : [a, b];
+  const span = from
+    .toTemporal()
+    .withTimeZone(first.timeZoneId)
+    .until(to.toTemporal().withTimeZone(first.timeZoneId), {
       largestUnit: largestUnit as Temporal.PluralizeUnit<Temporal.DateUnit>,
       smallestUnit: smallestUnit as Temporal.PluralizeUnit<Temporal.DateUnit | Temporal.TimeUnit>,
-      roundingMode: (reverse[roundingMode] ?? roundingMode) as "trunc",
-    })
-    .negated();
+      roundingMode: roundingMode as "trunc",
+    });
+
+  return a.$e > b.$e ? span : span.negated();
 };
 
 const parts = (span: yuga.Duration) => {
@@ -213,6 +217,49 @@ describe("preciseDiff", () => {
       );
     });
 
+    it("should be invalid near the end of the range where Temporal can't count calendar units", () => {
+      const first = yuga.utc(-8.64e15);
+      const last = yuga.utc(8.64e15 - 1);
+      const before = last.subtract(40, "d");
+
+      // NOTE: Counting from the earlier instance forward, Temporal steps past the last date.
+      expect(first.add(40, "d").preciseDiff(first).toISOString()).toBe("P1M10D");
+      expect(first.preciseDiff(first.add(40, "d")).toISOString()).toBe("-P1M10D");
+      expect(last.preciseDiff(first).asMilliseconds()).toBeGreaterThan(0);
+      expect(last.preciseDiff(before).asMilliseconds()).toBeNaN();
+      expect(before.preciseDiff(last).asMilliseconds()).toBeNaN();
+      expect(last.preciseDiff(before, { largest: "day" }).asMilliseconds()).toBeNaN();
+      expect(last.preciseDiff(before, true).days).toBeNaN();
+      expect(yuga.preciseDiff(last, before)).toBe("");
+      // NOTE: Time units are exact.
+      expect(last.preciseDiff(before, { largest: "hour" }).asHours()).toBe(960);
+      expect(parts(last.preciseDiff(first, { largest: "hour" }))).toEqual([
+        0, 0, 0, 0, 4799999999, 59, 59, 999,
+      ]);
+    });
+
+    it("should check the options for invalid instances too", () => {
+      const date = yuga.utc("2024-05-15");
+
+      for (const options of [
+        { largest: <never>"quarter" },
+        { largest: "day", smallest: "year" },
+        { roundingMode: <never>"up" },
+      ] as const) {
+        expect(() => yuga("nope").preciseDiff(date, options)).toThrow(RangeError);
+        expect(() => date.preciseDiff("nope", options)).toThrow(RangeError);
+      }
+    });
+
+    it("should be antisymmetric and the same as the object and the words", () => {
+      const a = yuga.utc("2025-03-31");
+      const b = yuga.utc("2025-02-28");
+
+      expect(a.preciseDiff(b).toISOString()).toBe("P1M3D");
+      expect(b.preciseDiff(a).toISOString()).toBe("-P1M3D");
+      expect(yuga.preciseDiff(a, b)).toBe("1 month 3 days");
+    });
+
     it("should accept the spellings of units of the rest of yuga", () => {
       const a = yuga.utc("2025-03-02T13:45:30.500");
       const b = yuga.utc("2024-01-01");
@@ -317,28 +364,75 @@ describe("preciseDiff", () => {
   });
 
   describe("against Temporal", () => {
-    test.prop([arb.epoch(), arb.epoch(), zone, range, fc.constantFrom(...modes)], {
+    test.prop([arb.epoch(), arb.epoch(), zone, range, fc.constantFrom(...symmetric)], {
       numRuns: 2000,
     })(
-      "should be ZonedDateTime#until, negated",
+      "should be ZonedDateTime#until from the earlier instance, negated",
       (first, second, tz, [largest, smallest], mode) => {
         const a = at(first, tz);
         const b = at(second, tz === "UTC" ? undefined : tz);
-        const options = { largest, smallest, roundingMode: mode };
-        let expected: Temporal.Duration | undefined;
+        const span = a.preciseDiff(b, { largest, smallest, roundingMode: mode });
 
         try {
-          expected = temporal(a, b, largest, smallest, mode);
-        } catch {
-          // NOTE: The range of dates (Temporal throws, yugajs's instances are invalid there).
+          expect(parts(span)).toEqual(temporalParts(temporal(a, b, largest, smallest, mode)));
+        } catch (error) {
+          // NOTE: Near the ends of the range Temporal can't count the calendar units, and the
+          // duration is invalid.
+          if (!(error instanceof RangeError)) throw error;
+
+          expect(span.asMilliseconds()).toBeNaN();
         }
-
-        if (!expected) return;
-
-        expect(parts(a.preciseDiff(b, options))).toEqual(temporalParts(expected));
       },
       30_000
     );
+
+    const rounders = {
+      trunc: Math.trunc,
+      expand: (q: number) => Math.sign(q) * Math.ceil(Math.abs(q)),
+      ceil: Math.ceil,
+      floor: Math.floor,
+    };
+
+    // NOTE: The arithmetic of each mode, on exact time (hours, minutes and seconds), without
+    // Temporal. Ties are half of the unit.
+    test.prop(
+      [
+        fc.constantFrom(...modes),
+        fc.constantFrom(["hour", 36e5], ["minute", 6e4], ["second", 1e3]),
+        fc.integer({ min: -50, max: 50 }),
+        fc.constantFrom(0, 0, 1, -1, 17),
+      ],
+      { numRuns: 1000 }
+    )("should round by the signed difference", (mode, [smallest, size], halves, extra) => {
+      const difference = (halves * size) / 2 + extra;
+      const quotient = difference / size;
+      const [low, high] = [Math.floor(quotient), Math.ceil(quotient)];
+      const near = quotient - low < 0.5 ? low : high;
+      const tie = quotient - low === 0.5;
+      const expected =
+        mode in rounders
+          ? rounders[<keyof typeof rounders>mode](quotient)
+          : !tie
+            ? near
+            : mode === "halfCeil"
+              ? high
+              : mode === "halfFloor"
+                ? low
+                : mode === "halfEven"
+                  ? low % 2
+                    ? high
+                    : low
+                  : (mode === "halfExpand") === quotient > 0
+                    ? high
+                    : low;
+      const span = yuga
+        .utc(difference)
+        .preciseDiff(yuga.utc(0), { largest: "hour", smallest, roundingMode: mode });
+
+      expect(span.asMilliseconds()).toBe(expected * size + 0);
+      // NOTE: The other way round is the same amount, rounded toward the other side.
+      expect(yuga.utc(0).preciseDiff(yuga.utc(difference)).asMilliseconds()).toBe(-difference + 0);
+    });
 
     test.prop([arb.epoch({ edges: false }), arb.epoch({ edges: false }), zone, arb.zone], {
       numRuns: 1000,
@@ -358,30 +452,49 @@ describe("preciseDiff", () => {
     test.prop([arb.epoch({ edges: false }), arb.epoch({ edges: false }), zone, range], {
       numRuns: 2000,
     })(
-      "should add back to the other instance with Temporal",
+      "should add to the earlier instance to give the later one with Temporal",
       (first, second, tz, [largest]) => {
         const a = at(first, tz);
         const b = at(second, tz);
         const span = a.preciseDiff(b, { largest }).toTemporal();
+        const [early, late] = a.$e > b.$e ? [b, a] : [a, b];
 
-        expect(a.toTemporal().subtract(span).epochMilliseconds).toBe(b.$e);
+        expect(early.toTemporal().add(span.abs()).epochMilliseconds).toBe(late.$e);
+      },
+      30_000
+    );
+
+    test.prop([arb.epoch({ edges: false }), arb.epoch({ edges: false }), zone, range], {
+      numRuns: 1000,
+    })(
+      "should be the other one negated",
+      (first, second, tz, [largest]) => {
+        const a = at(first, tz);
+        const b = at(second, tz);
+
+        expect(parts(a.preciseDiff(b, { largest }))).toEqual(
+          parts(b.preciseDiff(a, { largest })).map((part) => -part + 0)
+        );
       },
       30_000
     );
 
     // NOTE: The duration plugin adds the years, then the months, each clamped to the end of the
-    // month: from February 29 minus 5 years and 1 month it is January 28, Temporal's one step is
-    // January 29. Without a day past the 28th, they are the same.
+    // month: from February 29 plus 5 years and 1 month it is March 28, Temporal's one step is
+    // March 29. Without a day past the 28th, they are the same.
     test.prop([arb.epoch({ edges: false }), arb.epoch({ edges: false }), zone, range], {
       numRuns: 2000,
     })(
-      "should subtract back to the other instance when no day is past the 28th",
+      "should add to the earlier instance to give the later one when no day is past the 28th",
       (first, second, tz, [largest]) => {
         const a = at(first, tz);
         const b = at(second, tz);
+        const [early, late] = a.$e > b.$e ? [b, a] : [a, b];
 
-        fc.pre(a.date() <= 28);
-        expect(+a.subtract(a.preciseDiff(b, { largest }))).toBe(+b);
+        fc.pre(early.date() <= 28);
+        expect(+early.add(yuga.duration(a.preciseDiff(b, { largest }).toTemporal().abs()))).toBe(
+          +late
+        );
       },
       30_000
     );
