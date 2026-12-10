@@ -3,8 +3,8 @@ import type { yuga } from "yugajs";
 type Instance = yuga.Yuga;
 
 /**
- * The fiscal units `startOf`, `endOf`, `add`, `subtract` and `diff` read, case-insensitive like the
- * core's.
+ * The fiscal units `startOf`, `endOf`, `add`, `subtract`, `diff` and the comparisons read,
+ * case-insensitive like the core's.
  */
 type FiscalUnit = "fiscalYear" | "fiscalYears" | "fiscalQuarter" | "fiscalQuarters";
 
@@ -25,6 +25,14 @@ export interface FiscalQuarter {
    */
   nextYear: number | null;
   /**
+   * The first day of the quarter, `"2024-04-01"`.
+   */
+  start: string;
+  /**
+   * The last day of the quarter, `"2024-06-30"`.
+   */
+  end: string;
+  /**
    * `"Q3 2024/25"`, or `"Q3 2024"` for a calendar year.
    */
   toString(): string;
@@ -35,8 +43,8 @@ export interface FiscalQuarter {
  */
 export interface FiscalConfig {
   /**
-   * The first month of the fiscal year, 0 is January (the default) and 3 is April. A locale's
-   * `fiscalStartMonth` comes first.
+   * The first month of the fiscal year, an integer from 0 to 11: 0 is January (the default) and 3
+   * is April. A locale's `fiscalStartMonth` comes first.
    */
   startMonth?: number;
   /**
@@ -51,8 +59,8 @@ declare module "yugajs" {
   export namespace yuga {
     export interface Locale {
       /**
-       * The first month of the fiscal year in the locale, 0 is January and 3 is April. It comes
-       * before the `startMonth` the `fiscal` extension was given.
+       * The first month of the fiscal year in the locale, an integer from 0 (January) to 11. It
+       * comes before the `startMonth` the `fiscal` extension was given.
        */
       fiscalStartMonth?: number;
     }
@@ -75,9 +83,11 @@ declare module "yugajs" {
       /**
        * The fiscal quarter in the shape of moment-fquarter's `fquarter`, for code moving from it.
        *
-       * NOTE: `startMonth` is 1 for January, 4 for April (moment-fquarter's), and the extension's
-       * (or the locale's) start month when omitted, not moment-fquarter's April. `year` is the
-       * calendar year the fiscal year starts in, whatever `yearNamedBy` is.
+       * NOTE: `startMonth` is 1 for January, 4 for April (moment-fquarter's), a negative one counts
+       * from December (-3 is October) and names the year by the one it ends in, the same as
+       * moment-fquarter. It is the extension's (or the locale's) start month when omitted, not
+       * moment-fquarter's April. `year` is the calendar year the fiscal year starts in, whatever
+       * `yearNamedBy` is.
        *
        * @example
        *   yuga("2024-05-15").fquarter(4).toString(); // "Q1 2024/25"
@@ -90,7 +100,8 @@ declare module "yugajs" {
        *
        * `"fiscalYear"` and `"fiscalQuarter"` (and their plurals) are the start of the fiscal year
        * or quarter, and its last millisecond. In `add`, `subtract` and `diff` they are the
-       * calendar's years and quarters, which a fiscal one is as long as.
+       * calendar's years and quarters, which a fiscal one is as long as. `isSame`, `isBefore`,
+       * `isAfter`, `isSameOrBefore` and `isSameOrAfter` take them the same as the core's units.
        */
       startOf(unit: yuga.Unit | "isoWeek" | FiscalUnit): yuga.Yuga;
       endOf(unit: yuga.Unit | "isoWeek" | FiscalUnit): yuga.Yuga;
@@ -101,6 +112,11 @@ declare module "yugajs" {
         unit?: yuga.Unit | FiscalUnit,
         options?: boolean | yuga.DiffOptions
       ): number;
+      isBefore(that: yuga.Parsable, unit?: yuga.Unit | "isoWeek" | FiscalUnit): boolean;
+      isSameOrBefore(that: yuga.Parsable, unit?: yuga.Unit | "isoWeek" | FiscalUnit): boolean;
+      isSame(that: yuga.Parsable, unit?: yuga.Unit | "isoWeek" | FiscalUnit): boolean;
+      isSameOrAfter(that: yuga.Parsable, unit?: yuga.Unit | "isoWeek" | FiscalUnit): boolean;
+      isAfter(that: yuga.Parsable, unit?: yuga.Unit | "isoWeek" | FiscalUnit): boolean;
     }
   }
 }
@@ -108,32 +124,54 @@ declare module "yugajs" {
 /**
  * The year or quarter of a fiscal unit (`fiscalYear` is a `year`, `fiscalQuarter` a `quarter`),
  * undefined for any other unit.
+ *
+ * NOTE: perf, the pattern only runs for a unit that starts with an `f`.
  */
 const kindOf = (unit?: string): string | undefined =>
-  /^fiscal(year|quarter)s?$/i.exec(<string>unit)?.[1]!.toLowerCase();
+  "fF".includes(<string>unit?.[0])
+    ? /^fiscal(year|quarter)s?$/i.exec(unit!)?.[1]!.toLowerCase()
+    : undefined;
 
 /**
- * The fiscal quarter of an instance in a fiscal year starting in a month ( when invalid).
+ * The fiscal quarter of an instance in a fiscal year starting in a month (`NaN` when invalid).
  */
 const quarterOf = ({ M }: Instance, month: number): number =>
   Math.floor(((M - month + 12) % 12) / 3) + 1;
 
 /**
+ * A first month of a fiscal year: an integer from 0 to 11.
+ *
+ * @throws { RangeError } Otherwise.
+ */
+const checked = (month: number): number => {
+  if (!(month >= 0 && month < 12 && !(month % 1)))
+    throw new RangeError("Invalid fiscal start month");
+
+  return month;
+};
+
+/**
  * Fiscal years and quarters: `fiscalYear` and `fiscalQuarter`, moment-fquarter's `fquarter`, the
  * `FY` and `FQ` format tokens, and the units `fiscalYear` and `fiscalQuarter`.
  * `yugajs/extension/fiscal`.
+ *
+ * @throws { RangeError } When `startMonth` isn't an integer from 0 to 11 (a locale's
+ *   `fiscalStartMonth` too, when it is read).
  */
 export const fiscal: yuga.Extension<FiscalConfig | undefined> = (
   config,
   { prototype },
   factory
 ) => {
-  const { startMonth = 0, yearNamedBy = "end" } = config ?? {};
+  const { yearNamedBy = "end" } = config ?? {};
+  const startMonth = checked(config?.startMonth ?? 0);
   const proto = <Record<string, (...args: unknown[]) => unknown>>(<unknown>prototype);
 
   // NOTE: The locale's first, then the extension's.
-  const monthIn = ({ fiscalStartMonth }: yuga.Locale): number => fiscalStartMonth ?? startMonth;
-  const monthOf = (instance: Instance): number => monthIn(factory.locales[instance.locale()]!);
+  const monthIn = ({ fiscalStartMonth }: yuga.Locale): number =>
+    checked(fiscalStartMonth ?? startMonth);
+  // NOTE: Core's `localeOf` falls back to `en`, a locale can be deleted.
+  const monthOf = (instance: Instance): number => monthIn(factory.$.localeOf(instance));
 
   // NOTE: An invalid instance reads `NaN` throughout.
   const yearOf = ({ y, M }: Instance, month: number): number =>
@@ -141,29 +179,38 @@ export const fiscal: yuga.Extension<FiscalConfig | undefined> = (
 
   /**
    * The start, or the end (the start of the next unit minus 1 ms), of the fiscal year (12 months)
-   * or the fiscal quarter (3) of an instance.
+   * or the fiscal quarter (3) of an instance, for a fiscal year starting in a month.
+   *
+   * NOTE: The start of the month comes first, then months move: moving by months keeps the date and
+   * time, which can be a day the time zone skipped (Manila's December 31st 1844) that lands in the
+   * next month, or a skipped midnight (Casablanca on August 1st 1976). The start of the month is
+   * looked up again after.
    */
-  const bounds = (instance: Instance, size: number, end?: boolean): Instance =>
-    end
-      ? // NOTE: The start of the next one, minus 1 ms.
-        bounds(instance.add(size, "month"), size).add(-1)
-      : // NOTE: The unit starts at the start of a month, some months back. Moving by months clamps
-        // the date and keeps the time, which a skipped midnight moved (Casablanca on August 1st
-        // 1976): the start of the month is looked up again.
-        instance
-          .add(-(((instance.M - monthOf(instance) + 12) % 12) % size), "month")
-          .startOf("month");
+  const bounds = (instance: Instance, size: number, month: number, end?: boolean): Instance => {
+    const first = instance.startOf("month");
 
-  // NOTE: Core doesn't know the units, so its methods are wrapped. `startOf` and `endOf` (the unit
-  // is the first argument) find the bounds, `add`, `subtract` and `diff` (the second) only map the
-  // units to the same months of a year or a quarter. No hook in core: both are public methods, and
-  // the other units pay one pattern test.
-  for (const [name, at] of <const>[
+    return end
+      ? bounds(first.add(size, "month"), size, month).add(-1)
+      : first.add(-(((instance.M - month + 12) % 12) % size), "month").startOf("month");
+  };
+
+  // NOTE: Core doesn't know the units, so its methods are wrapped, no hook in core: both are public
+  // methods, and the other units pay a check of their first letter. `startOf` and `endOf` find the
+  // bounds. `add`, `subtract` and `diff` only map the units to the same months of a year or a
+  // quarter. A comparison is the core's in milliseconds, of the start or the end of the unit (the
+  // ones `isSameOrBefore` and `isSameOrAfter` read in core), `isSame` is both. The unit is the
+  // first argument of `startOf` and `endOf`, the second of the others.
+  for (const [name, at, side] of <const>[
     ["startOf", 0],
     ["endOf", 0],
     ["add", 1],
     ["subtract", 1],
     ["diff", 1],
+    ["isBefore", 1, "endOf"],
+    ["isSameOrBefore", 1, "startOf"],
+    ["isAfter", 1, "startOf"],
+    ["isSameOrAfter", 1, "endOf"],
+    ["isSame", 1, ""],
   ]) {
     const original = proto[name]!;
 
@@ -171,8 +218,15 @@ export const fiscal: yuga.Extension<FiscalConfig | undefined> = (
       const kind = kindOf(<string>args[at]);
 
       if (kind) {
-        if (at) args[at] = kind;
-        else return bounds(this, kind < "r" ? 3 : 12, name === "endOf");
+        if (!at) return bounds(this, kind < "r" ? 3 : 12, monthOf(this), name === "endOf");
+        if (side) return original.call(this[side](<FiscalUnit>args[1]), args[0]);
+        if (side === "") {
+          const [that, unit] = <[yuga.Parsable, FiscalUnit]>args;
+
+          return this.isSameOrBefore(that, unit) && this.isSameOrAfter(that, unit);
+        }
+
+        args[at] = kind;
       }
 
       return original.apply(this, args);
@@ -192,16 +246,22 @@ export const fiscal: yuga.Extension<FiscalConfig | undefined> = (
   }
 
   prototype.fquarter = function (this: Instance, month?: number): FiscalQuarter {
-    // NOTE: moment-fquarter's months start at 1, and 0 is its default.
-    const first = month ? month - 1 : monthOf(this);
-    const year = this.y - +(this.M < first);
+    // NOTE: moment-fquarter's months start at 1, 0 is its default and a negative one counts from
+    // the end (-1 is December) and names the year by the one it ends in.
+    const back = +(month! < 0);
+    const first = month ? (back ? 12 + month : month - 1) : monthOf(this);
+    const year = this.y - +(this.M < first) + back;
+    const nextYear = first || back ? year + 1 : null;
     const quarter = quarterOf(this, first);
+    const day = (end?: boolean) => bounds(this, 3, first, end).format("YYYY-MM-DD");
 
     return {
       quarter,
       year,
-      nextYear: first ? year + 1 : null,
-      toString: () => `Q${quarter} ${year}` + (first ? `/${String(year + 1).slice(-2)}` : ""),
+      nextYear,
+      start: day(),
+      end: day(true),
+      toString: () => `Q${quarter} ${year}` + (nextYear ? `/${String(nextYear).slice(-2)}` : ""),
     };
   };
 };

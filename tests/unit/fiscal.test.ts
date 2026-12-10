@@ -47,8 +47,10 @@ describe("moment-fquarter", () => {
     yuga.extend(fiscal);
   });
 
-  test.prop([arb.epoch({ edges: false }), fc.integer({ min: 1, max: 12 })], { numRuns: 3000 })(
-    "should match fquarter for every start month",
+  test.prop([arb.epoch({ edges: false }), fc.integer({ min: -12, max: 12 }).filter(Boolean)], {
+    numRuns: 4000,
+  })(
+    "should match fquarter for every start month, counted from the end when negative",
     (epoch, startMonth) => {
       const expected = (<{ fquarter(month: number): Record<string, unknown> }>(
         (<unknown>moment(epoch))
@@ -58,9 +60,13 @@ describe("moment-fquarter", () => {
       expect(actual.quarter).toBe(expected["quarter"]);
       expect(actual.year).toBe(expected["year"]);
       expect(actual.nextYear).toBe(expected["nextYear"]);
+      expect(actual.start).toBe(expected["start"]);
+      expect(actual.end).toBe(expected["end"]);
       expect(String(actual)).toBe(String(expected));
       // NOTE: The same as moment-fquarter's quarter, with the month as the locale's.
-      expect(at(epoch, startMonth - 1).fiscalQuarter()).toBe(expected["quarter"]);
+      expect(at(epoch, startMonth > 0 ? startMonth - 1 : 12 + startMonth).fiscalQuarter()).toBe(
+        expected["quarter"]
+      );
     }
   );
 
@@ -332,5 +338,91 @@ describe("config", () => {
     expect(invalid.diff(day, "fiscalYear")).toBeNaN();
     expect(invalid.format("FY FQ")).toBe("Invalid Date");
     expect(invalid.fiscalYear(2024).isValid()).toBe(false);
+  });
+});
+
+describe("edge cases", () => {
+  beforeAll(() => {
+    fiscal(undefined, Yuga, yuga);
+  });
+
+  it("should find the bounds around a day the time zone skipped", () => {
+    // NOTE: Asia/Manila skipped 1844-12-31, the first day of its calendar moved across the date line.
+    const end = yuga.tz("1843-12-31T12:00", "Asia/Manila").locale(localeOf(0));
+
+    expect(end.endOf("fiscalYear").format(format)).toBe("1843-12-31 23:59:59.999");
+    expect(end.startOf("fiscalYear").format(format)).toBe("1843-01-01 00:00:00.000");
+
+    const start = yuga.tz("1845-01-31T12:00", "Asia/Manila").locale(localeOf(11));
+
+    expect(start.startOf("fiscalQuarter").format("YYYY-MM-DD")).toBe("1844-12-01");
+    expect(start.endOf("fiscalQuarter").format("YYYY-MM-DD")).toBe("1845-02-28");
+    expect(start.startOf("fiscalYear").format("YYYY-MM-DD")).toBe("1844-12-01");
+    expect(start.endOf("fiscalYear").format("YYYY-MM-DD")).toBe("1845-11-30");
+  });
+
+  it("should not throw for a locale that was deleted", () => {
+    const day = yuga("2024-05-15").locale("fr");
+
+    delete yuga.locales["fr"];
+
+    expect(day.fiscalYear()).toBe(2024);
+    expect(day.startOf("fiscalYear").format("YYYY-MM-DD")).toBe("2024-01-01");
+  });
+
+  it("should throw for a start month that isn't an integer from 0 to 11", () => {
+    for (const startMonth of [12, 13, -1, 1.5, NaN, Infinity])
+      expect(() => fiscal({ startMonth }, Yuga, yuga)).toThrow(RangeError);
+
+    const day = yuga("2024-05-15");
+
+    for (const month of [12, 13, -1, 2.5]) {
+      const locale = Object.assign(Object.create(yuga.en), {
+        name: "fiscal-bad",
+        fiscalStartMonth: month,
+      });
+
+      expect(() => day.locale("fiscal-bad", locale).fiscalYear()).toThrow(RangeError);
+      expect(() => day.locale("fiscal-bad", locale).startOf("fiscalQuarter")).toThrow(RangeError);
+      expect(() => day.locale("fiscal-bad", locale).format("FQ")).toThrow(RangeError);
+    }
+  });
+
+  it("should give moment-fquarter's start and end", () => {
+    expect(yuga("2024-05-15").fquarter(4)).toMatchObject({
+      start: "2024-04-01",
+      end: "2024-06-30",
+    });
+    expect(yuga("2024-02-15").fquarter(-3)).toMatchObject({
+      quarter: 2,
+      year: 2024,
+      nextYear: 2025,
+    });
+  });
+
+  it("should compare by fiscal units the same as the core's units", () => {
+    const day = yuga.utc("2024-11-15T10:00:00").locale(localeOf(9));
+
+    for (const unit of <const>["fiscalYear", "fiscalQuarter"]) {
+      const start = day.startOf(unit);
+      const end = day.endOf(unit);
+
+      for (const that of [start, end, start.add(-1), end.add(1), day]) {
+        expect(day.isSame(that, unit)).toBe(start <= that && that <= end);
+        expect(day.isBefore(that, unit)).toBe(end < that);
+        expect(day.isAfter(that, unit)).toBe(that < start);
+        expect(day.isSameOrBefore(that, unit)).toBe(start <= that);
+        expect(day.isSameOrAfter(that, unit)).toBe(that <= end);
+      }
+    }
+
+    // NOTE: In a locale starting in January they are the calendar's.
+    const calendar = day.locale(localeOf(0));
+
+    expect(calendar.isSame("2024-12-31T23:59:59.999Z", "fiscalYear")).toBe(true);
+    expect(calendar.isSame("2025-01-01", "fiscalYear")).toBe(false);
+    expect(day.isSame("2024-11-20", "day")).toBe(false);
+    expect(day.isBefore("2024-11-20", "month")).toBe(false);
+    expect(yuga(null).isSame(day, "fiscalYear")).toBe(false);
   });
 });
