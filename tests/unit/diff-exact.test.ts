@@ -104,17 +104,19 @@ describe("diff(…, { exact: true })", () => {
       ["2023-02-28T00:00", "2024-02-29T00:00", "UTC"],
     ];
 
-    for (const [a, b, zone] of cases)
+    for (const [a, b, timeZone] of cases)
       for (const unit of units) {
         const epoch = (text: string) =>
-          Temporal.PlainDateTime.from(text).toZonedDateTime(zone).epochMilliseconds;
+          Temporal.PlainDateTime.from(text).toZonedDateTime(timeZone).epochMilliseconds;
 
         expect([
           a,
           b,
           unit,
-          yuga.tz(epoch(a), zone).diff(yuga.tz(epoch(b), zone), unit, { exact: true, float: true }),
-        ]).toEqual([a, b, unit, oracle(epoch(a), epoch(b), zone, unit)]);
+          yuga
+            .tz(epoch(a), timeZone)
+            .diff(yuga.tz(epoch(b), timeZone), unit, { exact: true, float: true }),
+        ]).toEqual([a, b, unit, oracle(epoch(a), epoch(b), timeZone, unit)]);
       }
   });
 

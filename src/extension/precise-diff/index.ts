@@ -358,17 +358,17 @@ export const preciseDiff: yuga.Extension<undefined> = (_, { prototype }, factory
     let span = this.$v && that.$v ? parts(this, that, "year") : [];
 
     if (!span) {
-      const duration = <Temporal.Duration | undefined>until(this, that, { smallest: "s" });
+      const temporal = <Temporal.Duration | undefined>until(this, that, { smallest: "s" });
 
-      span = duration
+      span = temporal
         ? [
-            duration.years,
-            duration.months,
+            temporal.years,
+            temporal.months,
             0,
-            duration.days,
-            duration.hours,
-            duration.minutes,
-            duration.seconds,
+            temporal.days,
+            temporal.hours,
+            temporal.minutes,
+            temporal.seconds,
           ].map(Math.abs)
         : [];
     }

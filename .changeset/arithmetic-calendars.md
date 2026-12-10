@@ -1,0 +1,5 @@
+---
+"yugajs": patch
+---
+
+Faster calendars and differences, with the same results. The `calendar-systems` extension computes the Japanese, Buddhist, ROC, Coptic, Ethiopic, Islamic (`islamic-civil`, `islamic-tbla`), Persian (to the year 1501), Indian and Hebrew calendars with their own arithmetic instead of building a `Temporal` date for every instance, setter, `add`, `startOf`, `endOf`, `diff`, `daysInMonth`, `dayOfYear`, `isLeapYear` and `monthCode`, and reads month names from lists built once per locale and calendar. The Chinese, Dangi and `islamic-umalqura` calendars still use `Temporal`. Core adds days and weeks to the ISO date in every calendar, `diff(…, unit, true)` by day, week, month, quarter and year is computed rather than asked of `Temporal` (which is still used past the range of safe integers), `preciseDiff` computes its duration when nothing is rounded, the `iso` extension reads week and ordinal dates without `Temporal`, and the `interval` plugin keeps the formatters of `formatRange` for the options it was given.

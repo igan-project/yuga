@@ -197,8 +197,8 @@ const define = (
   lengths: Arithmetic[1],
   mean: number,
   months = 12,
-  last = Infinity
-): Arithmetic => [start, lengths, mean, months, last, start(1)];
+  until = Infinity
+): Arithmetic => [start, lengths, mean, months, until, start(1)];
 
 /**
  * The ISO calendar's months, with years `offset` after ISO's (the Japanese year is the ISO year,

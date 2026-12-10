@@ -110,6 +110,7 @@ describe.each(calendars)("%s", (calendar) => {
   it("should read Temporal's date every day from 1800 to 2200", () => {
     const from = Date.UTC(1800, 0, 1) / 864e5;
     const to = Date.UTC(2200, 0, 1) / 864e5;
+    const mismatches: unknown[] = [];
     let plain = plainOf(from, calendar);
 
     yuga.calendar(calendar);
@@ -118,11 +119,15 @@ describe.each(calendars)("%s", (calendar) => {
       const date = yuga.utc(day * 864e5);
 
       if (read(date).join() !== expected(plain).join())
-        expect([plain.toString(), read(date)]).toEqual([plain.toString(), expected(plain)]);
+        mismatches.push([plain.toString(), read(date), expected(plain)]);
     }
+
+    expect(mismatches).toEqual([]);
   });
 
   it("should read Temporal's date across the range of dates", () => {
+    const mismatches: unknown[] = [];
+
     yuga.calendar(calendar);
 
     for (let day = -1e8; day <= 1e8; day += 2477) {
@@ -130,8 +135,10 @@ describe.each(calendars)("%s", (calendar) => {
       const plain = plainOf(day, calendar);
 
       if (read(date).join() !== expected(plain).join())
-        expect([plain.toString(), read(date)]).toEqual([plain.toString(), expected(plain)]);
+        mismatches.push([plain.toString(), read(date), expected(plain)]);
     }
+
+    expect(mismatches).toEqual([]);
 
     // NOTE: The first and last dates, and the last instant (its date is the next one in UTC).
     for (const epoch of [-8.64e15, 8.64e15, 8.64e15 - 1]) {
@@ -280,9 +287,38 @@ describe.each(calendars)("%s", (calendar) => {
   );
 });
 
+/**
+ * An instant in UTC in the Hebrew calendar.
+ */
+const hebrew = (text: string) => yuga.utc(text).calendar("hebrew");
+
+/**
+ * The month of an instant as `Intl` writes it in its own formatter (the name of a month alone has
+ * what follows it, Japanese's "5月", not what comes before it).
+ */
+const intl = (
+  epoch: number,
+  locale: string,
+  calendar: string,
+  style: "long" | "short",
+  day: boolean
+) => {
+  const parts = new Intl.DateTimeFormat(locale, {
+    calendar,
+    timeZone: "America/New_York",
+    month: style,
+    day: day ? "numeric" : undefined,
+  }).formatToParts(epoch);
+  const from = parts.findIndex((part) => part.type === "month");
+
+  return parts
+    .filter((_, at) => at === from || (!day && at > from))
+    .map((part) => part.value)
+    .join("");
+};
+
 describe("Hebrew leap years", () => {
   it("should keep the month code adding years, Adar I is Adar in a common year", () => {
-    const hebrew = (text: string) => yuga.utc(text).calendar("hebrew");
     // NOTE: 5784 is a leap year (Adar I is its 6th month), 5785 isn't, 5787 is.
     const adarI = hebrew("2024-02-20");
     const adarII = hebrew("2024-03-20");
@@ -328,31 +364,6 @@ describe("Persian years after 1501", () => {
 });
 
 describe("Month names", () => {
-  /**
-   * The month of an instant as `Intl` writes it in its own formatter (the name of a month alone has
-   * what follows it, Japanese's "5月", not what comes before it).
-   */
-  const intl = (
-    epoch: number,
-    locale: string,
-    calendar: string,
-    style: "long" | "short",
-    day: boolean
-  ) => {
-    const parts = new Intl.DateTimeFormat(locale, {
-      calendar,
-      timeZone: "America/New_York",
-      month: style,
-      day: day ? "numeric" : undefined,
-    }).formatToParts(epoch);
-    const from = parts.findIndex((part) => part.type === "month");
-
-    return parts
-      .filter((_, at) => at === from || (!day && at > from))
-      .map((part) => part.value)
-      .join("");
-  };
-
   test.prop(
     [
       fc.oneof(
@@ -379,12 +390,10 @@ describe("Month names", () => {
   });
 
   it("should name Adar I, Adar II and Adar", () => {
-    const hebrew = (text: string) => yuga.utc(text).calendar("hebrew").format("MMMM");
-
-    expect([hebrew("2024-02-20"), hebrew("2024-03-20"), hebrew("2025-03-20")]).toEqual([
-      "Adar I",
-      "Adar II",
-      "Adar",
-    ]);
+    expect(
+      [hebrew("2024-02-20"), hebrew("2024-03-20"), hebrew("2025-03-20")].map((date) =>
+        date.format("MMMM")
+      )
+    ).toEqual(["Adar I", "Adar II", "Adar"]);
   });
 });
