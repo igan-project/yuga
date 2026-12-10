@@ -18,6 +18,7 @@ import { objectSupport } from "yugajs/extension/object-support";
 import { plainDateSupport } from "yugajs/extension/plain-date-support";
 import { pluralGetSet } from "yugajs/extension/plural-get-set";
 import { preParsePostFormat } from "yugajs/extension/pre-parse-post-format";
+import { preciseDiff } from "yugajs/extension/precise-diff";
 import { relativeTime, type RelativeTimeStrings } from "yugajs/extension/relative-time";
 import { round } from "yugajs/extension/round";
 import { toArray } from "yugajs/extension/to-array";
@@ -49,6 +50,7 @@ yuga.extend(objectSupport);
 yuga.extend(plainDateSupport);
 yuga.extend(pluralGetSet);
 yuga.extend(preParsePostFormat);
+yuga.extend(preciseDiff);
 yuga.extend(relativeTime);
 yuga.extend(round);
 yuga.extend(toArray);
@@ -192,6 +194,14 @@ export const rounded: yuga.Yuga[] = [
   day.round(15, "minute"),
   day.floor("day").startOf("hour"),
   day.ceil(1, "month").add(span),
+];
+// preciseDiff (extension): a duration, the object form and the string form
+export const precise: [yuga.Duration, yuga.PreciseDiffObject, string] = [
+  day
+    .preciseDiff("2024-01-31", { largest: "year", smallest: "day", roundingMode: "ceil" })
+    .add(span),
+  day.preciseDiff("2024-01-31", true),
+  yuga.preciseDiff(day, "2024-01-31"),
 ];
 // an interval's duration is the duration plugin's, its ends have every extension's methods
 export const week: yuga.Interval = yuga.interval({ start: day, duration: span.add({ days: 6 }) });

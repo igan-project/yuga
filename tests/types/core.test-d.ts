@@ -285,6 +285,10 @@ day.round("hour");
 day.floor("hour");
 // @ts-expect-error -- yugajs/extension/round.
 day.ceil("hour");
+// @ts-expect-error -- yugajs/extension/precise-diff.
+day.preciseDiff("2024-01-31");
+// @ts-expect-error -- yugajs/extension/precise-diff.
+yuga.preciseDiff("2024-01-31", "2025-03-01");
 // @ts-expect-error -- yugajs/extension/is-dst.
 day.isDST();
 // @ts-expect-error -- yugajs/plugin/duration.

@@ -257,6 +257,30 @@ describe("Extensions", () => {
     expect(() => date.round(7, "minute")).toThrow(RangeError);
   });
 
+  it("precise-diff: calendar aware durations, an object and words", async () => {
+    await extension("precise-diff", "preciseDiff");
+
+    const date = utc("2025-03-01T10:00:00");
+
+    expect(date.preciseDiff(utc("2024-01-31T08:30:15"), { smallest: "second" }).toISOString()).toBe(
+      "P1Y1M1DT1H29M45S"
+    );
+    expect(
+      utc("2024-01-31").preciseDiff(utc("2024-03-01"), { smallest: "day" }).toISOString()
+    ).toBe("-P1M1D");
+    expect(date.preciseDiff(utc("2024-01-31T08:30:15"), true)).toEqual({
+      years: 1,
+      months: 1,
+      days: 1,
+      hours: 1,
+      minutes: 29,
+      seconds: 45,
+      firstDateWasLater: true,
+    });
+    expect(yuga.preciseDiff(utc("2024-01-31"), utc("2025-03-01"))).toBe("1 year 1 month 1 day");
+    expect(() => date.preciseDiff("2024-01-31", { largest: <never>"quarter" })).toThrow(RangeError);
+  });
+
   it("to-array", async () => {
     await extension("to-array", "toArray");
 

@@ -230,6 +230,9 @@ importers:
       dayjs-plugin-time-interval:
         specifier: 0.0.2
         version: 0.0.2(dayjs@1.11.23)
+      dayjs-precise-range:
+        specifier: 1.0.1
+        version: 1.0.1
       fast-check:
         specifier: 4.11.0
         version: 4.11.0
@@ -242,6 +245,9 @@ importers:
       moment:
         specifier: 2.31.0
         version: 2.31.0
+      moment-precise-range-plugin:
+        specifier: 1.3.0
+        version: 1.3.0(moment@2.31.0)
       moment-round:
         specifier: 1.0.1
         version: 1.0.1(moment@2.31.0)
@@ -1735,6 +1741,9 @@ packages:
     peerDependencies:
       dayjs: ^1
 
+  dayjs-precise-range@1.0.1:
+    resolution: {integrity: sha512-d2Af99ennTt+DykEDt4aZHk6roMJA2Zb6KmI5pQnvei/4quCJwFqVsYKOKE3c5ZjjJasAUVm2xLoCewKJ/4Vgg==}
+
   dayjs@1.11.23:
     resolution: {integrity: sha512-QDTCU0M0MxR3hQfnlDJfwekQiaanm1ubOD231u73WBckQ/fsamwRLiE2GBz6D3a/xF1NgfiDLJjXBa1hYOYTtQ==}
 
@@ -1975,6 +1984,11 @@ packages:
 
   magicast@0.5.5:
     resolution: {integrity: sha512-UicdXN8zQ3JHlxVq+28afMXPr1z7WNY6+7EJnzTdQWkTAlMLF5fNCCKxJHBQwGaNGR11581EiQmQzx73+MvszA==}
+
+  moment-precise-range-plugin@1.3.0:
+    resolution: {integrity: sha512-JZiuEK3XqsBQ6W2eoDhZSpc3bPZqMW4OMPmZId24oyngkHD5ixvgKFBicO6wgfYeURWaISOpGU27KFRMl1qN+Q==}
+    peerDependencies:
+      moment: '>=2.9.0'
 
   moment-round@1.0.1:
     resolution: {integrity: sha512-UXGqmPCOM1pCtD3RXTAgQkmTYLELDYw/u/hJerNssB4H2lqJvMT9ov1D//NXzsGkCZcUHnAEMzRCOtb67sU5PA==}
@@ -3528,6 +3542,8 @@ snapshots:
     dependencies:
       dayjs: 1.11.23
 
+  dayjs-precise-range@1.0.1: {}
+
   dayjs@1.11.23: {}
 
   defu@6.1.7: {}
@@ -3718,6 +3734,10 @@ snapshots:
       '@babel/parser': 7.29.15
       '@babel/types': 7.29.15
       source-map-js: 1.3.0
+
+  moment-precise-range-plugin@1.3.0(moment@2.31.0):
+    dependencies:
+      moment: 2.31.0
 
   moment-round@1.0.1(moment@2.31.0):
     dependencies:
