@@ -249,6 +249,23 @@ describe("Units", () => {
   );
 
   test(
+    "set the hour across a DST change",
+    (() => {
+      // NOTE: 01:50 on the day Berlin springs forward, 02:50 is skipped (03:50 +02:00): the new wall
+      // clock is in another offset window, it's resolved with the offsets around the transition.
+      const yugaTransition = yuga.tz("2024-03-31 01:50", zone);
+      const luxonTransition = DateTime.fromISO("2024-03-31T01:50", { zone });
+      const temporalTransition = yugaTransition.toTemporal();
+
+      return compare({
+        yugajs: () => yugaTransition.hour(2),
+        luxon: () => luxonTransition.set({ hour: 2 }),
+        temporal: () => temporalTransition.with({ hour: 2 }),
+      });
+    })()
+  );
+
+  test(
     "set the week",
     compare({
       yugajs: () => yugaDate.week(2),
