@@ -285,8 +285,22 @@ day.round("hour");
 day.floor("hour");
 // @ts-expect-error -- yugajs/extension/round.
 day.ceil("hour");
+// @ts-expect-error -- yugajs/extension/fiscal.
+day.fiscalYear();
+// @ts-expect-error -- yugajs/extension/fiscal.
+day.startOf("fiscalYear");
+// @ts-expect-error -- yugajs/extension/precise-diff.
+day.preciseDiff("2024-01-31");
+// @ts-expect-error -- yugajs/extension/precise-diff.
+yuga.preciseDiff("2024-01-31", "2025-03-01");
 // @ts-expect-error -- yugajs/extension/is-dst.
 day.isDST();
+// @ts-expect-error -- yugajs/extension/business-days.
+day.isBusinessDay();
+// @ts-expect-error -- yugajs/extension/business-days.
+day.businessAdd(1);
+// @ts-expect-error -- yugajs/extension/business-days.
+day.monthBusinessWeeks();
 // @ts-expect-error -- yugajs/plugin/duration.
 yuga.duration(1);
 // @ts-expect-error -- yugajs/plugin/duration-format (and yugajs/plugin/duration).
