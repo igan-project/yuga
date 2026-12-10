@@ -456,7 +456,7 @@ describe("parseFormat", () => {
       ["2024 5", "YYYY M"],
       ["05 2024 23", "MM YYYY H"],
       ["1 2 3", "M D H"],
-      ["Thursday 23", "dddd 23"],
+      ["Thursday 23", "dddd H"],
       ["2024 5 6 7", "YYYY M D 7"],
     ]) {
       const guess = yuga.parseFormat(input, { preferredOrder: "MDY" });
@@ -584,6 +584,45 @@ describe("parseFormat", () => {
     } finally {
       yuga.locale("en");
     }
+  });
+
+  it("should keep the text around the date as literals", () => {
+    for (const [input, format, locale] of <[string, string, string?][]>[
+      ["[2024-01-15 10:30:00] ERROR", "[[]YYYY-MM-DD H:mm:ss] [ERROR]"],
+      ["a[]b 2024-01-15", "[a][[]][b] YYYY-MM-DD"],
+      ["14h30", "H[h]mm", "fr"],
+      ["12h05", "H[h]mm", "fr"],
+      ["3月15", "H[月]mm", "ja"],
+      ["2024-01-15 14 30", "YYYY-MM-DD H mm"],
+      ["2024-01-15 14 05 09", "YYYY-MM-DD H mm ss"],
+      ["2024-01-15 1 2 3 4", "YYYY-MM-DD H m s 4"],
+      ["15 janvier 2024 14h30", "D MMMM YYYY H[h]mm", "fr"],
+      ["2024-01-15 20241399 10", "YYYY-MM-DD 20241399 H"],
+      ["24/05/06", "YY/MM/DD", "ja"],
+      ["06th March 2024", "DD[th] MMMM YYYY"],
+      ["6th March 2024", "Do MMMM YYYY"],
+      ["We meet on 2024-01-15 at 10:30", "[We] [meet] [on] YYYY-MM-DD [at] H:mm"],
+      ["Sun is up at 2024-01-15", "[Sun] [is] [up] [at] YYYY-MM-DD"],
+      ["Sun 2024-01-15", "ddd YYYY-MM-DD"],
+      ["2024-01-15 Mon", "YYYY-MM-DD ddd"],
+      ["Wed, Jan 7", "ddd, MMM D"],
+      ["Fr 2024-01-15", "dd YYYY-MM-DD"],
+      ["12:30 p. m.", "h:mm a", "es"],
+      ["12:30 p. m.", "h:mm a", "es"],
+      ["12:30 pm", "h:mm a"],
+      ["-1397418578", "X"],
+      ["-1318781876406", "x"],
+    ]) {
+      expect([input, yuga.parseFormat(input, { locale, preferredOrder: undefined })]).toEqual([
+        input,
+        format,
+      ]);
+    }
+
+    expect(yuga.parseFormat("24/05/06", { preferredOrder: "YMD" })).toBe("YY/MM/DD");
+    expect(yuga.parseFormat("24/05/06", { preferredOrder: "DMY" })).toBe("DD/MM/YY");
+    expect(yuga.parseFormat("24/05/06", { preferredOrder: "MDY" })).toBe("DD/MM/YY");
+    expect(yuga.parseFormat("31/13/06", { preferredOrder: "YMD" })).toBe("DD/MM/YY");
   });
 
   it("should ignore text around the date", () => {
