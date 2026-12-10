@@ -116,7 +116,8 @@ export const calendar: yuga.Extension<undefined> = () => {
     if (typeof own === "function") return own.call(this, yuga());
     if (own !== undefined) return this.format(own);
 
-    // NOTE: A locale `Intl` has no data for (a custom locale's "x_y") uses English, the same as Day.js.
+    // NOTE: A locale `Intl` has no data for (a custom locale's "x_y") uses English, the same as Day.js,
+    // and so does `en` in any calendar (`"en-u-ca-hebrew"`, see `intlNameOf`).
     const name = intlNameOf(locale.name);
 
     if (name === "en") return this.format(english[bucket]);

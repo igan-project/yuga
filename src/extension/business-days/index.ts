@@ -209,10 +209,10 @@ export const businessDays: yuga.Extension<BusinessDaysConfig | undefined> = (
 
         try {
           weekend = (<{ getWeekInfo(): { weekend: number[] } }>(
-            (<unknown>new Intl.Locale(locale.name))
+            (<unknown>new Intl.Locale($.intlName(locale.name)))
           )).getWeekInfo().weekend;
         } catch {
-          // NOTE: A custom locale with a name that isn't a tag has Saturday and Sunday.
+          // NOTE: An engine without `getWeekInfo` has Saturday and Sunday (a custom locale is `en`).
           weekend = [6, 7];
         }
 

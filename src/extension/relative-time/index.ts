@@ -212,12 +212,19 @@ const cache: Record<string, Intl.RelativeTimeFormat | Intl.NumberFormat | string
   Object.create(null);
 
 /**
- * The cached `yuga.$.intlName` of a locale name (`"en"` for one `Intl` has no data for).
+ * The name `Intl.RelativeTimeFormat` writes a locale's words in, cached (`yuga.$.intlName`): `"en"`
+ * for a locale it has no data for. Without the calendar of the name (`"en-u-ca-hebrew"` is `"en"`),
+ * the words are the same in every calendar.
  *
- * NOTE: perf, `Intl.DateTimeFormat.supportedLocalesOf` takes about 700 ns.
+ * NOTE: perf, `supportedLocalesOf` takes about 700 ns.
  */
 export const intlNameOf = (name: string): string =>
-  <string>(cache[`i ${name}`] ??= yuga.$.intlName(name));
+  <string>(
+    (cache[`i ${name}`] ??= yuga.$.intlName(
+      name.replace(/(-u(?:-[\da-z]+)*?)-ca(?:-[\da-z]{3,8})+/i, "$1").replace(/-u$/i, ""),
+      Intl.RelativeTimeFormat
+    ))
+  );
 
 /**
  * The cached `Intl.RelativeTimeFormat` of a locale, `auto` says "yesterday" and "tomorrow" for a
@@ -301,7 +308,15 @@ const phrase = (
   numeric: RelativeTimeNumeric | undefined
 ): string => {
   const strings = stringsOf(locale);
-  const words = wordsOf(locale.name, strings, key, count, isFuture, withoutSuffix, numeric);
+  const words = wordsOf(
+    intlNameOf(locale.name),
+    strings,
+    key,
+    count,
+    isFuture,
+    withoutSuffix,
+    numeric
+  );
 
   if (withoutSuffix || !strings) return words;
 

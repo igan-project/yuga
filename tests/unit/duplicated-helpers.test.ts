@@ -1,10 +1,11 @@
 import { advancedFormat } from "@/extension/advanced-format/index.js";
-import { calendarSystems, dayOf, isoOf } from "@/extension/calendar-systems/index.js";
+import { dayOf, isoOf } from "@/extension/calendar-systems/days.js";
+import { calendarSystems } from "@/extension/calendar-systems/index.js";
 import { dayOfYear } from "@/extension/day-of-year/index.js";
 import { isLeapYear } from "@/extension/is-leap-year/index.js";
 import { weeks } from "@/extension/weeks/index.js";
 import { yuga } from "@/index.js";
-import { dateOf, dayNumber } from "@/plugin/recurrence/index.js";
+import { dateOf, dayNumber } from "@/plugin/recurrence/days.js";
 import { describe, expect, it } from "vitest";
 
 yuga.extend(advancedFormat);

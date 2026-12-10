@@ -77,13 +77,18 @@ const pad = (value: number): string => String(value).padStart(2, "0");
 /**
  * Parses `w` and `ww`: moves the date to that week of the year, within the year of the date, in the
  * locale's weeks.
+ *
+ * NOTE: The wall clock is in the locale's calendar (`yugajs/extension/calendar-systems`), its ISO
+ * date has the week: the weeks are ISO's in every calendar. `fromWall` keeps years 0-99 as written,
+ * and the date can overflow its month.
  */
 const parseWeek = (wall: number[], raw: string, locale: yuga.Locale): void => {
-  // NOTE: `setUTCFullYear` keeps years 0-99 as written, and the date can overflow its month.
-  const date = new Date(0);
+  const date = [wall[0]!, wall[1]!, wall[2]!, 0, 0, 0, 0];
+  const epoch =
+    yuga.$.calendar.fromWall?.(<yuga.Config>{ locale: locale.name }, date, "UTC") ??
+    yuga.$.fromWall(date, "UTC");
 
-  date.setUTCFullYear(wall[0]!, wall[1]!, wall[2]!);
-  wall[2] = wall[2]! + (+raw - localeWeek(yuga.utc(+date), locale)) * 7;
+  wall[2] = wall[2]! + (+raw - localeWeek(yuga.utc(epoch), locale)) * 7;
 };
 
 /**

@@ -2,6 +2,7 @@
 // NOTE: The locale every extension and plugin gives `Intl` (`yuga.$.intlName`): a custom locale `Intl`
 // has no data for is English everywhere, not the host's locale (what `Intl` falls back to for a
 // well-formed tag) in some places and English in others.
+import { businessDays } from "@/extension/business-days/index.js";
 import { calendarSystems } from "@/extension/calendar-systems/index.js";
 import { calendar } from "@/extension/calendar/index.js";
 import { localizedFormat } from "@/extension/localized-format/index.js";
@@ -14,6 +15,7 @@ import { parseFormat } from "@/plugin/parse-format/index.js";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 beforeAll(() => {
+  yuga.extend(businessDays);
   yuga.extend(calendarSystems);
   yuga.extend(calendar);
   yuga.extend(localizedFormat);
@@ -90,6 +92,14 @@ describe("yuga.$.intlName", () => {
     expect(yuga.locale("customz", undefined, true)).toBeUndefined();
     expect(yuga.locale("x_y", undefined, true)).toBeUndefined();
   });
+
+  it("should check the data of the constructor it is given", () => {
+    const none = { supportedLocalesOf: (): string[] => [] };
+
+    expect(yuga.$.intlName("fr", none)).toBe("en");
+    expect(yuga.$.intlName("fr", Intl.NumberFormat)).toBe("fr");
+    expect(yuga.$.intlName("custom", Intl.RelativeTimeFormat)).toBe("en");
+  });
 });
 
 describe("a custom locale in every extension and plugin", () => {
@@ -127,4 +137,50 @@ describe("a custom locale in every extension and plugin", () => {
       expect(outputs).toEqual(english);
     });
   }
+
+  it("should ask each constructor for its own data", () => {
+    // NOTE: An engine (or a polyfill) whose `DurationFormat`, `NumberFormat` or `RelativeTimeFormat`
+    // has fewer locales than `DateTimeFormat`: a locale only `DateTimeFormat` has is English there.
+    const name = custom("custom");
+    const french = { ...yuga.en, name: `fr-x-${name}` };
+
+    yuga.locale(french, undefined, true);
+    for (const constructor of ["DurationFormat", "NumberFormat", "RelativeTimeFormat"] as const) {
+      vi.spyOn(
+        <{ supportedLocalesOf: (locales: unknown) => string[] }>Intl[constructor],
+        "supportedLocalesOf"
+      ).mockImplementation((locales) =>
+        [locales].flat().filter((tag): tag is string => tag === "en")
+      );
+    }
+
+    const tags = tagsOf(() => {
+      yuga.duration(5_400_000).locale(french.name).toLocaleString({ style: "long" });
+      yuga.duration(1_234_567_000).locale(french.name).format("s", 0);
+      yuga.utc("2024-05-15").locale(french.name).from(yuga.utc("2024-05-16"));
+    });
+
+    expect(tags).not.toContain(french.name);
+    expect(yuga.utc("2024-05-15").locale(french.name).from(yuga.utc("2024-05-16"))).toBe(
+      "a day ago"
+    );
+  });
+
+  it("should read the weekend of a custom locale as en's", () => {
+    const tags: unknown[] = [];
+    const original = Intl.Locale;
+
+    vi.spyOn(Intl, "Locale").mockImplementation(function (tag: unknown) {
+      tags.push(tag);
+
+      return new original(<string>tag);
+    } as never);
+
+    const name = custom("x_");
+
+    expect(yuga.utc("2024-05-18").locale(name).isBusinessDay()).toBe(false);
+    expect(yuga.utc("2024-05-17").locale(name).isBusinessDay()).toBe(true);
+    expect(tags).toContain("en");
+    expect(tags).not.toContain(name);
+  });
 });

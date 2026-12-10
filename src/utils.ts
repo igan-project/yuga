@@ -73,6 +73,7 @@ const uncomment = (text: string): string => {
 // NOTE: Extensions add their own members to `yuga.Utils` (`tokensMap`…), core has the rest.
 export const utils: yuga.Utils = <yuga.Utils>{
   unit: shortUnit,
+  intlName,
   localeOf: (that) => locales[isYuga(that) ? that.$l : localeNameOf(that)] ?? en,
   wall: wallIndex,
   weekOfYear,
@@ -102,7 +103,6 @@ export const utils: yuga.Utils = <yuga.Utils>{
     return utc ? "UTC" : defaultZone;
   },
   calendar,
-  intlName,
   isoWallOf: <yuga.Utils["isoWallOf"]>isoWallOf,
   handlers: new Map(),
   // NOTE: The hooks stay plain properties (core reads `this.preparse`…), this only assigns one. The

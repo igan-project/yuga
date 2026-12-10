@@ -48,9 +48,13 @@ declare module "yugajs" {
        * The locale name to give `Intl`: the name when `Intl` has data for it, otherwise `"en"`. A
        * custom locale (`"custom"`) or a malformed name (`"x_y"`, which `Intl` throws for) is
        * English everywhere, rather than the host's locale where `Intl` falls back to it. Extensions
-       * and plugins pass it to every `Intl` constructor.
+       * and plugins pass it to every `Intl` constructor. `of` is the constructor whose data is
+       * checked (`Intl.DurationFormat`…), `Intl.DateTimeFormat` by default.
        */
-      readonly intlName: (name: string) => string;
+      readonly intlName: (
+        name: string,
+        of?: { supportedLocalesOf(name: string): string[] }
+      ) => string;
 
       /**
        * The week of the year of an instance, for weeks starting on `weekStart` (0 is Sunday) whose

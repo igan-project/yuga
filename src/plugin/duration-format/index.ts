@@ -194,7 +194,10 @@ const formatterOf = (name: string, options?: Intl.DurationFormatOptions): Intl.D
     if (!Intl.DurationFormat) throw new TypeError("Intl.DurationFormat is not supported");
     if (formatters.size > 255) formatters.clear();
 
-    formatters.set(key, (formatter = new Intl.DurationFormat(factory.$.intlName(name), options)));
+    formatters.set(
+      key,
+      (formatter = new Intl.DurationFormat(factory.$.intlName(name, Intl.DurationFormat), options))
+    );
   }
 
   return formatter;
@@ -334,7 +337,7 @@ const numberFormat = (locale: string, options: Intl.NumberFormatOptions): Intl.N
 
     // NOTE: A locale `Intl` has no data for (`"custom"`) is English rather than the host's, the same
     // as `toLocaleString` (`yuga.$.intlName`).
-    formatter = new Intl.NumberFormat(factory.$.intlName(locale), options);
+    formatter = new Intl.NumberFormat(factory.$.intlName(locale, Intl.NumberFormat), options);
 
     numbers.set(key, formatter);
   }
