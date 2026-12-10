@@ -150,7 +150,10 @@ declare module "yugajs" {
        * The duration with tokens `Y YY YYYY M MM D DD H HH m mm s ss SSS` and `[escaped text]`,
        * `"YYYY-MM-DDTHH:mm:ss"` by default.
        *
-       * NOTE: A part the duration doesn't have is `0` (Day.js prints "undefined").
+       * NOTE: A part the duration doesn't have is `0` (Day.js prints "undefined"). Installing the
+       * `duration-format` plugin replaces this method for every duration with
+       * moment-duration-format's templates (`y M w d h m s S`, no `YYYY`, `HH`, `SSS`...):
+       * `"HH:mm:ss"` is `"30"` of 30 seconds there, not `"00:00:30"`.
        */
       format(template?: string): string;
       /**

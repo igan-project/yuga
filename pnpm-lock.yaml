@@ -245,6 +245,9 @@ importers:
       moment:
         specifier: 2.31.0
         version: 2.31.0
+      moment-duration-format:
+        specifier: 2.3.2
+        version: 2.3.2
       moment-precise-range-plugin:
         specifier: 1.3.0
         version: 1.3.0(moment@2.31.0)
@@ -1984,6 +1987,9 @@ packages:
 
   magicast@0.5.5:
     resolution: {integrity: sha512-UicdXN8zQ3JHlxVq+28afMXPr1z7WNY6+7EJnzTdQWkTAlMLF5fNCCKxJHBQwGaNGR11581EiQmQzx73+MvszA==}
+
+  moment-duration-format@2.3.2:
+    resolution: {integrity: sha512-cBMXjSW+fjOb4tyaVHuaVE/A5TqkukDWiOfxxAjY+PEqmmBQlLwn+8OzwPiG3brouXKY5Un4pBjAeB6UToXHaQ==}
 
   moment-precise-range-plugin@1.3.0:
     resolution: {integrity: sha512-JZiuEK3XqsBQ6W2eoDhZSpc3bPZqMW4OMPmZId24oyngkHD5ixvgKFBicO6wgfYeURWaISOpGU27KFRMl1qN+Q==}
@@ -3734,6 +3740,8 @@ snapshots:
       '@babel/parser': 7.29.15
       '@babel/types': 7.29.15
       source-map-js: 1.3.0
+
+  moment-duration-format@2.3.2: {}
 
   moment-precise-range-plugin@1.3.0(moment@2.31.0):
     dependencies:
