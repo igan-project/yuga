@@ -530,8 +530,10 @@ export const leapDay = (year: number): number =>
 export const weekOfYear = (instance: yuga.Yuga, weekStart: number, minimalDays: number): number => {
   const writable = <Writable>instance;
   const fields = writable.$c ?? (instance.year(), writable.$c!);
-  const y = fields[0]!;
-  const M = fields[1]!;
+  // NOTE: In another calendar the ISO date is after the calendar's (see `yuga.$.calendar`).
+  const at = fields.length > 10 ? 10 : 0;
+  const y = fields[at]!;
+  const M = fields[at + 1]!;
 
   if (y !== y) return NaN;
 
@@ -542,7 +544,7 @@ export const weekOfYear = (instance: yuga.Yuga, weekStart: number, minimalDays: 
   let day =
     (((367 * M + 5) / 12) | 0) +
     (M > 1 ? days - 367 : 0) +
-    fields[2]! -
+    fields[at + 2]! -
     ((fields[7]! - weekStart + 7) % 7) +
     6 -
     minimalDays;

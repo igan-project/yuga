@@ -92,19 +92,24 @@ declare module "yugajs" {
       /**
        * The hooks of `yugajs/extension/calendar-systems`, where core's steps on the wall clock (the
        * fields, the epoch of a wall clock, adding and the bounds of a unit) work on another
-       * calendar's years, months and dates. Each is unset until the extension is installed, and
-       * answers `undefined` for the ISO calendar (core then goes on as if it wasn't set).
+       * calendar's years, months and dates. Each is unset until the extension is installed.
+       * `fields` runs for every instance and answers `undefined` for the ISO calendar (core then
+       * goes on as if it wasn't set), the others (`add`, `bounds`) only run for an instance whose
+       * fields it set (more than 10), and `months`, `fromWall` and `locale` answer `undefined` for
+       * the ISO calendar.
        *
        * NOTE: An instance's fields (`year()`, `month()`, `date()`, and the wall clock of `set`) are
        * the calendar's, the rest (the time, the day of the week) is the same in every calendar.
        */
       readonly calendar: {
         /**
-         * The unit fields of an instance, `[y, M, D, h, m, s, ms, d, offset, window]` (the fields
-         * `fieldsAt` computes in the ISO calendar, which are given), called once for each instance
-         * on its first read. Returns the fields to use.
+         * The unit fields of an instance in its calendar, `[y, M, D, h, m, s, ms, d, offset,
+         * window]` (the ISO calendar's, see `fieldsAt`, are built by reading one of them): called
+         * when an instance is created, it sets and returns the fields to use, with the ISO year,
+         * month and date after them (indexes 10 to 12, the week of the year is ISO's). `undefined`
+         * for the ISO calendar (the fields are built when read).
          */
-        fields?: (instance: Yuga, fields: number[]) => number[] | undefined;
+        fields?: (instance: Yuga) => number[] | undefined;
 
         /**
          * The epoch milliseconds of a wall clock `[y, M, D, h, m, s, ms]` in the calendar of an
@@ -122,12 +127,7 @@ declare module "yugajs" {
          * The epoch milliseconds of an instance with an amount of a day, week, month, quarter or
          * year added (`"D"` is the date, the unit is short, see `unit`), `NaN` when invalid.
          */
-        add?: (
-          instance: Yuga,
-          value: number,
-          unit: Unit.Short,
-          prefer?: boolean
-        ) => number | undefined;
+        add?: (instance: Yuga, value: number, unit: Unit.Short, prefer?: boolean) => number;
 
         /**
          * The `[start, end]` of a day, week, month, quarter or year (see `startOf`), `which` is 1
@@ -138,10 +138,17 @@ declare module "yugajs" {
           unit: Unit.Short,
           weekStart: number,
           which: 1 | 2 | 3
-        ) => [number, number] | undefined;
+        ) => [number, number];
 
         /**
-         * The name of a locale with a calendar, for the `calendar` of a config.
+         * The whole months from the month of `a` to the one of `b` (their years and months), for
+         * the difference in months.
+         */
+        months?: (a: Yuga, b: Yuga) => number | undefined;
+
+        /**
+         * The name of a locale with a calendar, for the `calendar` of a config. `"iso8601"` gives
+         * the name without one. Undefined for an unknown calendar.
          */
         locale?: (name: string, calendar: string) => string | undefined;
       };

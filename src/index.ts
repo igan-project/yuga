@@ -185,16 +185,8 @@ let isoDate = "";
  * The cached unit fields of an instance and its offset (see `fieldsAt`), all of them computed
  * together on the first read of any (the cascade).
  */
-const fieldsOf = (instance: yuga.Yuga): number[] => ((<Writable>instance).$c ??= cascade(instance));
-
-/**
- * The fields of an instance, in its calendar (see `yuga.$.calendar`).
- */
-const cascade = (instance: yuga.Yuga): number[] => {
-  const fields = fieldsAt(instance.$e, instance.$z);
-
-  return calendar.fields?.(instance, fields) ?? fields;
-};
+const fieldsOf = (instance: yuga.Yuga): number[] =>
+  ((<Writable>instance).$c ??= fieldsAt(instance.$e, instance.$z));
 
 /**
  * The index of a cached unit in the fields of an instance (the wall clock, then the day of the
@@ -412,7 +404,7 @@ export class Yuga {
       instance.$z = zone;
       instance.$l = localeName ?? current;
       instance.$d = temporal;
-      instance.$c = undefined;
+      instance.$c = calendar.fields?.(instance);
 
       return;
     }
@@ -437,7 +429,7 @@ export class Yuga {
           !parsable.nanosecond
         ? parsable
         : undefined;
-    instance.$c = undefined;
+    instance.$c = calendar.fields?.(instance);
   }
 
   /**
@@ -582,7 +574,13 @@ export class Yuga {
   diff(that?: yuga.Parsable, unit?: yuga.Unit, options?: boolean | yuga.DiffOptions): number {
     const other = isYuga(that) ? that : yuga(that);
 
-    return diff(this, other.$z === this.$z ? other : derive(this, other.$e), unit, options);
+    // NOTE: In the zone and calendar (the locale) of this one.
+    return diff(
+      this,
+      other.$z === this.$z && other.$l === this.$l ? other : derive(this, other.$e),
+      unit,
+      options
+    );
   }
 
   format(template?: string): string {
@@ -607,6 +605,11 @@ export class Yuga {
 
     // NOTE: An unknown locale keeps the current one, the same as Day.js.
     instance.$l = locale(preset, object, true) ?? this.$l;
+    // NOTE: The fields are in the calendar of the locale.
+    if (calendar.fields) {
+      instance.$c = undefined;
+      instance.$c = calendar.fields(instance);
+    }
 
     return instance;
   }

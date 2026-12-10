@@ -168,10 +168,10 @@ export const formatToken = (token: string, formatter: Token, isInDate?: boolean)
 
   // NOTE: The regex is built before the token is stored, a name that can't be compiled leaves the
   // tokens as they were (a replaced token is in the alternation twice, the same match).
-  REGEX_FORMAT = tokenRegex([...Object.keys(tokens), token]);
+  REGEX_FORMAT = tokenRegex([...Object.keys(tokens), ...Object.keys(inDate), token]);
 
   const map = isInDate ? inDate : tokens;
-  const previous = map[token];
+  const previous = Object.hasOwn(map, token) ? map[token] : undefined;
 
   map[token] = formatter;
   templates = Object.create(null);
@@ -199,7 +199,9 @@ const compile = (template: string): (string | Token)[] => {
   return (templates[template] = template
     .split(REGEX_FORMAT)
     .map((part, index) =>
-      index % 2 ? (isInDate && inDate[part]) || tokens[part] || part.slice(1, -1) : part
+      index % 2
+        ? (isInDate && inDate[part]) || tokens[part] || inDate[part] || part.slice(1, -1)
+        : part
     ));
 };
 

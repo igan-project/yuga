@@ -45,11 +45,6 @@ export const valueOfAdd = (
   if (!isDays && unit !== "y" && unit !== "q" && unit !== "M")
     return timeClip(instance.$e + number * (lengths[unit] ?? 1));
 
-  // NOTE: Days, weeks, months and years in another calendar (see `yuga.$.calendar`).
-  const moved = calendar.add?.(instance, number, unit, prefer);
-
-  if (!isUndefined(moved)) return moved;
-
   const days = Math.round(number * (unit === "w" ? 7 : 1));
 
   if (isDays) {
@@ -59,6 +54,10 @@ export const valueOfAdd = (
     if (days === 0) return instance.$e;
     if (sameWindow(instance, epoch, epoch, 1.728e8)) return epoch;
   }
+
+  // NOTE: Months and years (and days across a transition) in another calendar (see
+  // `yuga.$.calendar`), a day is the same in every calendar.
+  if (hasCalendar(instance)) return calendar.add!(instance, number, unit, prefer);
 
   const wall = wallOf(instance);
   const [year, month, date] = wall;
@@ -78,6 +77,12 @@ export const valueOfAdd = (
     ? instance.$e
     : fromWall(wall, instance.$z, prefer ? instance : undefined);
 };
+
+/**
+ * Whether an instance is in another calendar than the ISO one: its fields were built when it was
+ * created and have the ISO date after the calendar's (see `yuga.$.calendar`).
+ */
+const hasCalendar = (instance: yuga.Yuga): boolean => ((<Writable>instance).$c?.length ?? 0) > 10;
 
 /**
  * The `[start, end]` of a unit shorter than a day as wall-clock units: Temporal's `round` with
@@ -202,10 +207,9 @@ export const boundsOf = (
     weekStart = 1;
   }
 
-  // NOTE: Days and longer units in another calendar (see `yuga.$.calendar`).
-  const other = calendar.bounds?.(instance, unit, weekStart, which);
-
-  if (other) return other;
+  // NOTE: Days and longer units in another calendar (see `yuga.$.calendar`): their fields were built
+  // when the instance was created, with the ISO date after the calendar's.
+  if (hasCalendar(instance)) return calendar.bounds!(instance, unit, weekStart, which);
 
   // NOTE: perf, inside one offset window the start of a day, week or month is the epoch minus the
   // time since it (and the end the next start minus 1 ms), without `Date`. The wall clock of the
@@ -222,6 +226,7 @@ export const boundsOf = (
   }
 
   const wall = wallOf(instance);
+
   // NOTE: The end steps the index of the unit by its size.
   let index: 0 | 1 | 2 = 2;
   let step = 1;

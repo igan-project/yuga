@@ -446,9 +446,10 @@ describe("format", () => {
     // NOTE: `Intl`'s long date has the era in the Persian calendar.
     expect(date.format("LL")).toMatch(/^Farvardin 0?1, 1403/);
     expect(date.format("YYYY-MM-DD HH:mm")).toBe("1403-01-01 10:20");
-    expect(date.format()).toBe("1403-01-01T10:20:30Z");
+    // NOTE: The default template is ISO 8601, in the ISO calendar.
+    expect(date.format()).toBe("2024-03-20T10:20:30Z");
     expect(yuga.tz("2024-03-20T10:20:30", "Asia/Tokyo").calendar("persian").format()).toBe(
-      "1403-01-01T10:20:30+09:00"
+      "2024-03-20T10:20:30+09:00"
     );
   });
 
@@ -524,7 +525,8 @@ describe("calendar()", () => {
   it("should throw for an unknown calendar", () => {
     expect(() => yuga().calendar("bogus")).toThrow(RangeError);
     expect(() => yuga.calendar("bogus")).toThrow(RangeError);
-    expect(() => yuga("2024-01-01", { calendar: "bogus" })).toThrow(RangeError);
+    // NOTE: The option of a config is ignored.
+    expect(yuga("2024-01-01", { calendar: "bogus" }).calendar()).toBe("iso8601");
   });
 
   it("should name the calendar in the locale, and keep the locale's other parts", () => {

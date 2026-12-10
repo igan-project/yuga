@@ -552,7 +552,7 @@ const indexAt = (rule: Compiled, epoch: number): number => {
   if (!(epoch > rule.start)) return 0;
 
   const { f, interval } = rule;
-  const { y, M, D, h, m, s } = Yuga.create(epoch, rule.zone);
+  const { y, M, D, h, m, s } = Yuga.create(epoch, rule.zone, rule.locale);
   const day = dayNumber(y, M, D);
   const distance =
     f === 0
@@ -911,7 +911,10 @@ const normalize = (
 
   if (!base.isValid()) fail();
 
-  const { $z: zone, $l: locale } = base;
+  const { $z: zone } = base;
+  // NOTE: RFC 5545's calendar is the ISO one, a calendar of the locale is dropped
+  // (`yugajs/extension/calendar-systems`).
+  const locale = factory.$.calendar.locale?.(base.$l, "iso8601") ?? base.$l;
   // NOTE: Every date is in the rule's time zone and locale, to the second (at its start of day in an
   // all-day rule).
   const instance = (parsable: yugaType.Parsable) => {

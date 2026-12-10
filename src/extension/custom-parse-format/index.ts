@@ -352,11 +352,14 @@ const fromMatch = (
   // NOTE: perf, the system's time zone reads a `Date` (`Date.now` so fake timers apply).
   const now =
     year === undefined
-      ? timeZone === undefined
+      ? timeZone === undefined && !$.calendar.fields
         ? ((today) => [today.getFullYear(), today.getMonth(), today.getDate()])(
             new Date(Date.now())
           )
-        : ((today) => [today.y, today.M, today.D])(create(Date.now(), timeZone))
+        : // NOTE: In the calendar of the config (see `yuga.$.calendar`).
+          ((today) => [today.y, today.M, today.D])(
+            create(Date.now(), timeZone, $.localeOf(config).name)
+          )
       : [];
   const values = [
     year ?? now[0]!,
@@ -411,10 +414,10 @@ const parseOne = (
     PARSE_ONLY.test(token) ? match[index + 1]! : []
   );
   const strict = parser[2].replace(/\0/g, () => raws[at++]!);
-  // NOTE: The same locale as the instance's (core's `localeNameOf` for a string).
-  const name = (config.locale && yuga.locale(config.locale, undefined, true)) || yuga.locale();
 
-  return String(config.parsable) === create(epoch, timeZone, name).format(strict) ? epoch : NaN;
+  return String(config.parsable) === create(epoch, timeZone, $.localeOf(config).name).format(strict)
+    ? epoch
+    : NaN;
 };
 
 /**

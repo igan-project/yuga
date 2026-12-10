@@ -54,8 +54,13 @@ declare module "yugajs" {
  * next.
  */
 export const weekYear = (instance: Instance, weekStart: number, yearStart: number): number => {
-  const { y, M } = instance;
   const week = yuga.$.weekOfYear(instance, weekStart, yearStart);
+  // NOTE: The ISO year and month (after the calendar's in another calendar, see `yuga.$.calendar`),
+  // the weeks are the same in every calendar. The fields are cached by now.
+  const fields = (<{ $c: number[] }>(<unknown>instance)).$c;
+  const at = fields.length > 10 ? 10 : 0;
+  const y = fields[at]!;
+  const M = fields[at + 1]!;
 
   return M === 11 && week === 1 ? y + 1 : M === 0 && week > 51 ? y - 1 : y;
 };
@@ -133,8 +138,14 @@ export const weeks: yuga.Extension<undefined> = (_, Yuga) => {
   prototype.isoWeeksInYear = function (this: Instance): 52 | 53 {
     // NOTE: A year has 53 ISO weeks when it ends on a Thursday, or on a Friday in a leap year (the
     // same test as `yugajs/extension/is-leap-year`'s, see the helper policy in `src/extension/index.ts`).
-    const { y } = this;
-    const last = this.endOf("year").d;
+    // NOTE: The ISO year, after a calendar's (see `weekYear`).
+    const fields = (this.year(), (<{ $c: number[] }>(<unknown>this)).$c);
+    const y = fields[fields.length > 10 ? 10 : 0]!;
+    const end = new Date(0);
+
+    end.setUTCFullYear(y, 11, 31);
+
+    const last = end.getUTCDay();
 
     return last === 4 || (last === 5 && !(y % 4) && (y % 100 || !(y % 400))) ? 53 : 52;
   };

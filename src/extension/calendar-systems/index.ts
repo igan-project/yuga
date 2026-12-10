@@ -18,10 +18,13 @@ declare module "yugajs" {
        *
        * NOTE: Months are 0-based like the core's, `month()` is the ordinal month of the year (the
        * Hebrew Adar I is 5 in a leap year) and `monthCode()` names it. The time and the day of the
-       * week are the same in every calendar. These are ISO's: the weeks (`week()`, `weekday()`…),
-       * `toPlainDate()` and `toTemporal()`, `diff(…, "year")` is whole months over 12, and `exact:
-       * true` counts ISO months. In the repeated hour of a fall back, setting a date keeps the
-       * earlier offset.
+       * week are the same in every calendar. These are ISO's: the weeks (`week()`, `isoWeek()`,
+       * `weekYear()`, the `W` and `w` tokens), `toPlainDate()`, `toTemporal()`, `toString()`, the
+       * default `format()` and the recurrences of `yugajs/plugin/recurrence` (RFC 5545 has the ISO
+       * calendar only), `diff(…, "year")` is whole months over 12 (the months are the calendar's),
+       * and `exact: true` counts ISO months. In the repeated hour of a fall back, setting a date
+       * keeps the earlier offset. A two-digit `YY` of a parsed format is read as a year of the ISO
+       * century (`"03"` is the year 2003 of the calendar), use `YYYY`.
        *
        * NOTE: `yugajs/extension/calendar` has a `calendar()` of its own, whichever is installed
        * last is the one.
@@ -50,7 +53,8 @@ declare module "yugajs" {
 
       /**
        * The code of the instance's month (`"M05L"` is a leap month), the same in every year, where
-       * `month()` is the position in the year. `"M01"` to `"M12"` in the ISO calendar.
+       * `month()` is the position in the year. `"M01"` to `"M12"` in the ISO calendar, empty when
+       * invalid.
        */
       monthCode(): string;
     }
@@ -183,7 +187,7 @@ const partOf = (
 export const calendarSystems: yuga.Extension<undefined> = (_, Yuga, factory) => {
   const { prototype } = Yuga;
   const { calendar: hooks, formatToken } = factory.$;
-  const { toString, daysInMonth, toPlainDate } = prototype;
+  const { daysInMonth } = prototype;
 
   /**
    * The name of a locale with a calendar (the same locale without it for ISO), registered: a locale
@@ -203,23 +207,35 @@ export const calendarSystems: yuga.Extension<undefined> = (_, Yuga, factory) => 
         ) ?? name);
   };
 
-  hooks.locale = (name, id) => named(name, canonical(id));
+  // NOTE: An unknown calendar is ignored (the `calendar` option of a config).
+  hooks.locale = (name, id) => {
+    try {
+      return named(name, canonical(id));
+    } catch {
+      return undefined;
+    }
+  };
 
-  hooks.fields = (instance, fields) => {
+  // NOTE: Called when an instance is created, with the fields of the ISO calendar built first.
+  hooks.fields = (instance) => {
     const id = idOf(instance.$l);
 
-    if (id && fields[0] === fields[0]) {
-      try {
-        // NOTE: The ISO fields are the wall clock, a date in another calendar needs no time zone.
-        const date = new Temporal.PlainDate(fields[0]!, fields[1]! + 1, fields[2]!, id);
+    if (id && instance.$v) {
+      // NOTE: A call builds the fields, the ISO ones (the wall clock).
+      instance.year();
 
-        fields[0] = date.year;
-        fields[1] = date.month - 1;
-        fields[2] = date.day;
-      } catch {
-        // NOTE: Past the range of `Temporal`'s dates.
-        fields.fill(NaN, 0, 3);
-      }
+      const fields = (<{ $c: number[] }>(<unknown>instance)).$c;
+
+      // NOTE: The ISO date, after the calendar's.
+      fields.push(fields[0]!, fields[1]!, fields[2]!);
+
+      // NOTE: The ISO fields are the wall clock, a date in another calendar needs no time zone (and
+      // the ends of the range of epochs are inside the range of dates, in any calendar).
+      const date = new Temporal.PlainDate(fields[0]!, fields[1]! + 1, fields[2]!, id);
+
+      fields[0] = date.year;
+      fields[1] = date.month - 1;
+      fields[2] = date.day;
 
       return fields;
     }
@@ -257,10 +273,27 @@ export const calendarSystems: yuga.Extension<undefined> = (_, Yuga, factory) => 
     }
   };
 
+  // NOTE: The months between their year months, whatever the dates.
+  hooks.months = (a, b) => {
+    const id = idOf(a.$l);
+
+    return id
+      ? zonedOf(<Instance>a, id)
+          .toPlainDate()
+          .toPlainYearMonth()
+          .until(
+            zonedOf(<Instance>b, id)
+              .toPlainDate()
+              .toPlainYearMonth(),
+            {
+              largestUnit: "month",
+            }
+          ).months
+      : undefined;
+  };
+
   hooks.add = (instance, value, unit) => {
     const id = idOf(instance.$l);
-
-    if (!id) return undefined;
 
     try {
       // NOTE: Truncated the same as core (`Date`'s setters): the year and month it lands on.
@@ -280,8 +313,6 @@ export const calendarSystems: yuga.Extension<undefined> = (_, Yuga, factory) => 
 
   hooks.bounds = (instance, unit, weekStart, which) => {
     const id = idOf(instance.$l);
-
-    if (!id) return undefined;
 
     try {
       const zoned = zonedOf(instance, id);
@@ -326,9 +357,7 @@ export const calendarSystems: yuga.Extension<undefined> = (_, Yuga, factory) => 
   };
 
   prototype.monthCode = function (this: Instance) {
-    const id = idOf(this.$l);
-
-    return id && this.$v ? zonedOf(this, id).monthCode : `M${String(this.M + 1).padStart(2, "0")}`;
+    return this.$v ? zonedOf(this, idOf(this.$l) || "iso8601").monthCode : "";
   };
 
   prototype.daysInMonth = function (this: Instance) {
@@ -337,15 +366,21 @@ export const calendarSystems: yuga.Extension<undefined> = (_, Yuga, factory) => 
     return id ? (this.$v ? zonedOf(this, id).daysInMonth : NaN) : daysInMonth.call(this);
   };
 
-  // NOTE: The ISO date, the fields are the calendar's.
-  prototype.toPlainDate = function (this: Instance) {
-    return idOf(this.$l) ? this.toTemporal().toPlainDate() : toPlainDate.call(this);
-  };
+  // NOTE: The ISO date, `Date`'s string and the default format (ISO 8601) are in the ISO calendar,
+  // the fields are the calendar's.
+  for (const name of <("toPlainDate" | "toString" | "format")[]>[
+    "toPlainDate",
+    "toString",
+    "format",
+  ]) {
+    const method = <Function>prototype[name];
 
-  // NOTE: `Date`'s string, in the ISO calendar (the fields are the calendar's).
-  prototype.toString = function (this: Instance) {
-    return idOf(this.$l) ? Yuga.create(this.$e, this.$z, "en").toString() : toString.call(this);
-  };
+    prototype[name] = <never>function (this: Instance, template?: string) {
+      return idOf(this.$l) && !template
+        ? Yuga.create(this.$e, this.$z, named(this.$l, "iso8601"))[name]()
+        : method.call(this, template);
+    };
+  }
 
   // NOTE: Only when the extensions are installed before this one.
   const { dayOfYear, isLeapYear } = <{ dayOfYear?: Function; isLeapYear?: Function }>prototype;
@@ -377,7 +412,7 @@ export const calendarSystems: yuga.Extension<undefined> = (_, Yuga, factory) => 
         (instance, locale, format) =>
           idOf(instance.$l)
             ? partOf(instance, locale, "month", style, inDate)
-            : (other?.(instance, locale, format) ?? ""),
+            : other!(instance, locale, format),
         inDate
       );
     }
