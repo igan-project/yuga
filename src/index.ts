@@ -867,7 +867,7 @@ declare namespace yuga {
 
     /**
      * Get the ISO week of the year (weeks start on Monday, the first week contains January 4th), or
-     * set it, keeping the weekday.
+     * set it.
      *
      * NOTE: Not Day.js's `weekOfYear`, which is the week of the locale
      * (`dayjs("2023-01-01").week()` is 1, `yuga("2023-01-01").week()` is 52). With
