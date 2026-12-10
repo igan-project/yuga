@@ -16,9 +16,9 @@ yuga.extend(calendarSystems);
 dayjs.extend(jalaliday);
 
 describe("Calendar systems", () => {
-  const persian = yuga(date).calendar("persian");
-  const persianZoned = yuga.tz(date, zone).calendar("persian");
-  const hebrew = yuga(date).calendar("hebrew");
+  const persian = yuga(date).withCalendar("persian");
+  const persianZoned = yuga.tz(date, zone).withCalendar("persian");
+  const hebrew = yuga(date).withCalendar("hebrew");
   const jalali = (<{ calendar(id: string): ReturnType<typeof dayjs> }>(
     (<unknown>dayjs(date))
   )).calendar("jalali");
@@ -31,7 +31,7 @@ describe("Calendar systems", () => {
   test(
     "the year of a Persian date, creating the date",
     compare({
-      yugajs: () => yuga(date).calendar("persian").year(),
+      yugajs: () => yuga(date).withCalendar("persian").year(),
       dayjs: () =>
         (<{ calendar(id: string): ReturnType<typeof dayjs> }>(<unknown>dayjs(date)))
           .calendar("jalali")

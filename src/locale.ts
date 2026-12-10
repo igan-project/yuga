@@ -162,6 +162,19 @@ en.ordinal = ordinal;
 locales["en"] = en;
 
 /**
+ * The name `Intl` formats a locale in (`yuga.$.intlName`): the name when `Intl` has data for it,
+ * otherwise `"en"` (rather than the host's locale, what `Intl` falls back to).
+ */
+export const intlName = (name: string): string => {
+  try {
+    return Intl.DateTimeFormat.supportedLocalesOf(name)[0] ? name : "en";
+  } catch {
+    // NOTE: Malformed tags (`"en_US"`) throw a `RangeError`.
+    return "en";
+  }
+};
+
+/**
  * The tags of the locales built out of `Intl`, at most 512: every valid tag is a locale,
  * private-use ones too (`en-x-u123`), an application that reads tags from its users would otherwise
  * register them without end.
@@ -180,16 +193,7 @@ const built = new Set<string>();
  * for ordinal suffixes so only English has them.
  */
 const fromIntl = (name: string): yuga.Locale | undefined => {
-  try {
-    if (
-      (built.size > 511 && !built.has(name)) ||
-      !Intl.DateTimeFormat.supportedLocalesOf(name).length
-    )
-      return undefined;
-  } catch {
-    // NOTE: Malformed tags (`"en_US"`) throw a `RangeError`.
-    return undefined;
-  }
+  if ((built.size > 511 && !built.has(name)) || intlName(name) !== name) return undefined;
 
   let periods: string[] | undefined;
 

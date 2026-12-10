@@ -1,4 +1,3 @@
-import { wallToEpoch } from "yugajs/extension/array-support";
 import { Yuga, type yuga as yugaType, yuga } from "yugajs";
 
 declare module "yugajs" {
@@ -99,7 +98,7 @@ export const objectSupport: yugaType.Extension<undefined> = () => {
       // other.
       const now = (): yugaType.Yuga => Yuga.create(Date.now(), timeZone);
       const { y: year, M: month, D: day } = values;
-      return wallToEpoch(
+      return yuga.$.fromWall(
         [
           year || now().year(),
           month! >= 0 ? month! : !year && !day ? now().month() : 0,

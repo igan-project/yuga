@@ -126,7 +126,7 @@ describe("diff(…, { exact: true })", () => {
       numRuns: 300,
     }
   )("should count ISO units for an instance in another calendar", ([a, b], id, unit, calendar) => {
-    const of = (epoch: number) => (id ? yuga.tz(epoch, id) : yuga(epoch)).calendar(calendar);
+    const of = (epoch: number) => (id ? yuga.tz(epoch, id) : yuga(epoch)).withCalendar(calendar);
 
     expect(of(a).diff(of(b), unit, { exact: true, float: true })).toBe(
       oracle(a, b, id ?? "America/New_York", unit) + 0

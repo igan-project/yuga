@@ -208,11 +208,20 @@ const intlUnits: Record<string, Intl.RelativeTimeFormatUnit> = {
 
 // NOTE: perf, building `Intl` formatters is slow, they're built on first use and cached.
 // NOTE: Bounded by the names of the registered locales (core builds at most 512 out of `Intl`).
-const cache: Record<string, Intl.RelativeTimeFormat | Intl.NumberFormat> = Object.create(null);
+const cache: Record<string, Intl.RelativeTimeFormat | Intl.NumberFormat | string> =
+  Object.create(null);
+
+/**
+ * The cached `yuga.$.intlName` of a locale name (`"en"` for one `Intl` has no data for).
+ *
+ * NOTE: perf, `Intl.DateTimeFormat.supportedLocalesOf` takes about 700 ns.
+ */
+export const intlNameOf = (name: string): string =>
+  <string>(cache[`i ${name}`] ??= yuga.$.intlName(name));
 
 /**
  * The cached `Intl.RelativeTimeFormat` of a locale, `auto` says "yesterday" and "tomorrow" for a
- * day (`numeric: "auto"`). Throws for a name `Intl` rejects.
+ * day (`numeric: "auto"`). Throws for a name `Intl` rejects, see `intlNameOf`.
  */
 export const rtfOf = (name: string, auto?: boolean): Intl.RelativeTimeFormat =>
   <Intl.RelativeTimeFormat>(
@@ -271,20 +280,11 @@ const wordsOf = (
 
 /**
  * The strings a locale uses: its own `relativeTime`, Day.js's English for `en`, otherwise
- * `undefined` for `Intl`. A locale `Intl` doesn't know (a custom name) falls back to English.
+ * `undefined` for `Intl`. A locale `Intl` has no data for (a custom name) falls back to English
+ * (`yuga.$.intlName`).
  */
-const stringsOf = (locale: yuga.Locale): RelativeTimeStrings | undefined => {
-  if (locale.relativeTime) return locale.relativeTime;
-  if (locale.name === "en") return english;
-
-  try {
-    rtfOf(locale.name);
-
-    return undefined;
-  } catch {
-    return english;
-  }
-};
+const stringsOf = (locale: yuga.Locale): RelativeTimeStrings | undefined =>
+  locale.relativeTime ?? (intlNameOf(locale.name) === "en" ? english : undefined);
 
 // NOTE: The options of the installed extension, what `relativeWords` uses for what `config` omits.
 let options: RelativeTimeConfig = {};

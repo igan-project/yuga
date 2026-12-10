@@ -402,25 +402,14 @@ const mod = (value: number, divisor: number): number =>
   value - Math.floor(value / divisor) * divisor;
 
 /**
- * 1 in a leap year, 0 in a common one.
- */
-const leapDay = (year: number): number => +(!(year & 3) && (year % 100 !== 0 || year % 400 === 0));
-
-/**
- * The days in a month (0-indexed).
- *
- * NOTE: Months alternate between 31 and 30 days, restarting in August (the core's `daysInMonth`).
- */
-const daysInMonth = (year: number, month: number): number =>
-  month === 1 ? 28 + leapDay(year) : 31 - ((month % 7) % 2);
-
-/**
  * The days since the Unix Epoch of a date (the month 0-indexed, it may overflow into the year).
  *
  * NOTE: perf, integer arithmetic rather than `Date` (and its reading of years 0-99): years start in
- * March (the leap day last), in 400-year eras of 146,097 days.
+ * March (the leap day last), in 400-year eras of 146,097 days. The same as `dayOf` of
+ * `yugajs/extension/calendar-systems` (Hinnant's `days_from_civil`), exported for
+ * `tests/unit/duplicated-helpers.test.ts` to pin the copies.
  */
-const dayNumber = (year: number, month: number, date: number): number => {
+export const dayNumber = (year: number, month: number, date: number): number => {
   year += Math.floor(month / 12);
   month = mod(month, 12);
 
@@ -440,9 +429,10 @@ const dayNumber = (year: number, month: number, date: number): number => {
 };
 
 /**
- * The year, month (0-indexed) and date of a day since the Unix Epoch, the reverse of `dayNumber`.
+ * The year, month (0-indexed) and date of a day since the Unix Epoch, the reverse of `dayNumber`
+ * (`civil_from_days`, the same as `isoOf` of `yugajs/extension/calendar-systems`).
  */
-const dateOf = (day: number): [number, number, number] => {
+export const dateOf = (day: number): [number, number, number] => {
   const sinceMarch = day + 719468;
   const era = Math.floor(sinceMarch / 146097);
   const dayOfEra = sinceMarch - era * 146097;
@@ -485,12 +475,13 @@ const has = (list: readonly number[], index: number, length: number): boolean =>
  */
 const matches = (rule: Compiled, day: number, [year, month, date] = dateOf(day)): boolean => {
   const { byWeekNo, byYearDay, byMonthDay, weekdays: plain, ordinals } = rule;
-  const monthLength = daysInMonth(year, month);
+  const monthLength = factory.$.daysInMonth(year, month);
   // NOTE: perf, the day of the year only when a part needs it. The nth weekday is of the month (a
   // monthly rule, a yearly one with `byMonth`) or of the year.
   const inMonth = rule.f === 1 || !!rule.byMonth;
   const inYear = byYearDay || (ordinals && !inMonth);
-  const yearLength = 365 + leapDay(year);
+  // NOTE: A year is 337 days and its February.
+  const yearLength = 337 + factory.$.daysInMonth(year, 1);
   const dayOfYear = inYear ? day - dayNumber(year, 0, 1) + 1 : 0;
 
   if (rule.byMonth && !rule.byMonth.includes(month + 1)) return false;

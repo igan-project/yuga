@@ -197,12 +197,12 @@ export const others: (yuga.Yuga | null)[] = [
   yuga.parseZone("2024-01-01T10:00:00+05:00"),
   yuga.parseZone("2024-01-01 10:00 +05:00", "YYYY-MM-DD HH:mm Z", true),
 ];
-// calendar systems (extension) next to the calendar words of `calendar()`: a known id is the instance
+// calendar systems (extension) next to the calendar words of `calendar()`, each with its own methods
 export const calendars: (yuga.Yuga | string | number)[] = [
-  day.calendar("persian").add(1, "month"),
-  day.calendar("hebrew").monthCode(),
-  day.calendar("islamic-umalqura").year(),
-  day.calendar(),
+  day.withCalendar("persian").add(1, "month"),
+  day.withCalendar("hebrew").monthCode(),
+  day.withCalendar("islamic-umalqura").year(),
+  day.calendarId(),
   yuga.calendar("persian"),
   yuga("2024-05-15", { calendar: "persian" }),
 ];

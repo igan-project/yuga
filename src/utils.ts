@@ -15,7 +15,7 @@ import {
   wallIndex,
 } from "./internal.js";
 import { formatToken } from "./format.js";
-import { current, en, locale, locales } from "./locale.js";
+import { current, en, intlName, locale, locales } from "./locale.js";
 
 /**
  * The time zone of new instances that don't set one, `undefined` is the system's.
@@ -102,6 +102,7 @@ export const utils: yuga.Utils = <yuga.Utils>{
     return utc ? "UTC" : defaultZone;
   },
   calendar,
+  intlName,
   isoWallOf: <yuga.Utils["isoWallOf"]>isoWallOf,
   handlers: new Map(),
   // NOTE: The hooks stay plain properties (core reads `this.preparse`…), this only assigns one. The

@@ -55,12 +55,8 @@ declare module "yugajs" {
  */
 export const weekYear = (instance: Instance, weekStart: number, yearStart: number): number => {
   const week = yuga.$.weekOfYear(instance, weekStart, yearStart);
-  // NOTE: The ISO year and month (after the calendar's in another calendar, see `yuga.$.calendar`),
-  // the weeks are the same in every calendar. The fields are cached by now.
-  const fields = (<{ $c: number[] }>(<unknown>instance)).$c;
-  const at = fields.length > 10 ? 10 : 0;
-  const y = fields[at]!;
-  const M = fields[at + 1]!;
+  // NOTE: The ISO year and month, the weeks are the same in every calendar.
+  const [y, M] = <[number, number]>yuga.$.isoWallOf(instance);
 
   return M === 11 && week === 1 ? y + 1 : M === 0 && week > 51 ? y - 1 : y;
 };
@@ -68,8 +64,7 @@ export const weekYear = (instance: Instance, weekStart: number, yearStart: numbe
 /**
  * The first day of the week of an instance's locale (0 is Sunday).
  */
-const weekStartOf = (instance: Instance): number =>
-  (yuga.locales[instance.locale()] ?? yuga.en).weekStart ?? 0;
+const weekStartOf = (instance: Instance): number => yuga.$.localeOf(instance).weekStart ?? 0;
 
 /**
  * The week of the year of an instance in a locale's weeks (its `weekStart` and `yearStart`).
@@ -130,7 +125,7 @@ export const weeks: yuga.Extension<undefined> = (_, Yuga) => {
   };
 
   prototype.weekYear = function (this: Instance): number {
-    const { weekStart, yearStart } = yuga.locales[this.locale()] ?? yuga.en;
+    const { weekStart, yearStart } = yuga.$.localeOf(this);
 
     return weekYear(this, weekStart ?? 0, yearStart ?? 1);
   };
@@ -138,9 +133,8 @@ export const weeks: yuga.Extension<undefined> = (_, Yuga) => {
   prototype.isoWeeksInYear = function (this: Instance): 52 | 53 {
     // NOTE: A year has 53 ISO weeks when it ends on a Thursday, or on a Friday in a leap year (the
     // same test as `yugajs/extension/is-leap-year`'s, see the helper policy in `src/extension/index.ts`).
-    // NOTE: The ISO year, after a calendar's (see `weekYear`).
-    const fields = (this.year(), (<{ $c: number[] }>(<unknown>this)).$c);
-    const y = fields[fields.length > 10 ? 10 : 0]!;
+    // NOTE: The ISO year (see `weekYear`).
+    const y = yuga.$.isoWallOf(this)[0]!;
     const end = new Date(0);
 
     end.setUTCFullYear(y, 11, 31);

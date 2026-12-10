@@ -654,7 +654,8 @@ const formats = new Map<string, Intl.DateTimeFormat>();
 
 /**
  * The formatter of `formatRange` in the locale and time zone of an instance, in English (the
- * built-in locale) when the locale's name isn't a BCP 47 tag (a custom locale's).
+ * built-in locale) when `Intl` has no data for the locale's name (a custom locale's, see
+ * `yuga.$.intlName`).
  *
  * NOTE: perf, building a formatter takes about 40 µs, they are kept by locale and the settings
  * `Intl` reads (own properties over the time zone), the default ones by locale and time zone. Each
@@ -675,11 +676,7 @@ const formatter = (
   let format = key === undefined ? undefined : formats.get(key);
 
   if (!format) {
-    try {
-      format = new Intl.DateTimeFormat($l, settings);
-    } catch {
-      format = new Intl.DateTimeFormat("en", settings);
-    }
+    format = new Intl.DateTimeFormat(factory.$.intlName($l), settings);
 
     if (key !== undefined) {
       if (formats.size > 999) formats.clear();
