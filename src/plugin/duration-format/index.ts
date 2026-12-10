@@ -3,7 +3,112 @@ import { duration } from "yugajs/plugin/duration";
 
 declare module "yugajs" {
   export namespace yuga {
+    /**
+     * The settings of `duration.format(template, precision, settings)`, moment-duration-format's.
+     */
+    export interface DurationFormatSettings {
+      /**
+       * The template (when it isn't the first argument), or a function that returns it, called with
+       * the settings as `this` (`this.duration` is the duration).
+       */
+      template?: string | ((this: DurationFormatSettings) => string);
+      /**
+       * Decimal places of the last unit, rounded; a negative one rounds the integer digits (`-2` is
+       * hundreds). `0` by default.
+       */
+      precision?: number;
+      /**
+       * Which zero units to drop: `"large"` (the leading ones, the default), `"small"` (the
+       * trailing ones), `"both"`, `"mid"` (the ones between), `"final"` (the last one, when it is
+       * the only one), `"all"` (all of them), `false` for none, or several (`"large mid"`, an
+       * array). `"all"` by default with `largest`, `maxValue` or `useSignificantDigits`.
+       */
+      trim?: boolean | string | string[] | null;
+      /**
+       * Tokens (`"h"`, `"d m"`) trimming stops at, the same as a `*` before them in the template.
+       */
+      stopTrim?: string | string[] | null;
+      /**
+       * Only the largest units: `largest: 2` of `"1 day, 2 hours, 3 minutes"` is `"1 day, 2
+       * hours"`.
+       */
+      largest?: number | null;
+      /**
+       * A duration under it is `"< 1 min"`: the value in the smallest unit.
+       */
+      minValue?: number | null;
+      /**
+       * A duration over it is `"> 2 hrs"`: the value in the largest unit.
+       */
+      maxValue?: number | null;
+      /**
+       * The thousands separators of the locale. `true` by default.
+       */
+      useGrouping?: boolean;
+      /**
+       * A unit name written in the template (`"[hrs]"`) agrees with the value (`"hr"` for one).
+       * `true` by default.
+       */
+      usePlural?: boolean;
+      /**
+       * The text on the left of a token is its unit (`"hours: h"`), on the right by default.
+       */
+      useLeftUnits?: boolean;
+      /**
+       * `precision` is the number of significant digits rather than of decimals.
+       */
+      useSignificantDigits?: boolean;
+      /**
+       * Pads the largest unit to the length of its token. By default it is its value's length,
+       * unless the token is longer than one character.
+       */
+      forceLength?: boolean | null;
+      /**
+       * Rounds down rather than to the nearest.
+       */
+      trunc?: boolean;
+      /**
+       * The locale of the numbers and the unit names, the duration's by default.
+       */
+      userLocale?: string | null;
+      /**
+       * The duration, set for a template function.
+       */
+      readonly duration?: Duration;
+    }
+
     export interface Duration {
+      /**
+       * The duration with a template, moment-duration-format's `format` (`"h [hrs], m [min]"` is
+       * `"1 hr, 1 min"`), the `duration-format` plugin. It replaces the plain `format`.
+       *
+       * The tokens are `y M w d h m s S` (repeated to pad, `hh`), `[escaped text]` and a `*` before
+       * a token to stop trimming at it. `__` and `_` in the text are the unit's name in the
+       * duration's locale, the long and the short one (`"h __"` is `"1 hour"`, `"2 hours"`). The
+       * units in the template are the only ones shown, the rest is carried into them (`format("m")`
+       * of 2 hours is `"120"`), and the last one is rounded to `precision` decimals. Without a
+       * template it is the largest units the duration has (`"2:03:00"`, `"10 years, 3 months"`).
+       *
+       * NOTE: A year is 365 days and a month 365 / 12 days as everywhere in `duration`
+       * (moment-duration-format has moment's 365.2425 and 30.436875). Numbers and unit names are
+       * `Intl`'s: `_` is its short name ("hr", "min") and not moment-duration-format's ("hrs",
+       * "mins"). An invalid duration is a zero one. The settings of its own number formatter
+       * (`useToLocaleString`, `groupingSeparator`, `decimalSeparator`, `grouping`) are left out.
+       *
+       * @example
+       *   yuga.duration(3661, "seconds").format("h [hrs], m [min]"); // "1 hr, 1 min"
+       *   yuga.duration(123, "minutes").format("h [hrs]", 2); // "2.05 hrs"
+       *   yuga.duration(2, "hours").format("m"); // "120"
+       *
+       * @param template - By the size of the duration when omitted.
+       * @param precision - Decimal places of the last unit.
+       * @param settings - See `DurationFormatSettings`.
+       */
+      format(
+        template?: string | DurationFormatSettings | ((this: DurationFormatSettings) => string),
+        precision?: number | DurationFormatSettings,
+        settings?: DurationFormatSettings
+      ): string;
       /**
        * The whole duration in words, every part, in the duration's locale with
        * `Intl.DurationFormat` (`"1 hr, 30 min"`, `"2 heures et 30 minutes"`, `"1:30:00"`), the
@@ -118,9 +223,453 @@ function toLocaleString(this: yugaType.Duration, options?: Intl.DurationFormatOp
   return (factory.locales[name] ?? factory.en).invalidDate ?? "Invalid Date";
 }
 
+type Settings = yugaType.DurationFormatSettings;
+
+// NOTE: By unit (`y M w d h m s S`, the order of a template's groups): the length in milliseconds
+// (fixed, the same as `duration`), the long and the short English name (`usePlural` swaps the
+// ones written in a template, `_` and `__` are `Intl`'s).
+const units = <const>[
+  [31536e6, "year", "yr"],
+  [2628e6, "month", "mo"],
+  [6048e5, "week", "wk"],
+  [864e5, "day", "dy"],
+  [36e5, "hour", "hr"],
+  [6e4, "minute", "min"],
+  [1e3, "second", "sec"],
+  [1, "millisecond", "msec"],
+];
+const names = units.map(([, long, short]) => RegExp(`(${long}|${short})s?`));
+// NOTE: The same order as `units`, then a general character. `*` stops trimming at the token.
+const pattern =
+  /\[(.+?)]|(\*?[Yy]+)|(\*?M+)|(\*?[Ww]+)|(\*?[Dd]+)|(\*?[Hh]+)|(\*?m+)|(\*?s+)|(\*?S+)|(.)/g;
+const timeTemplates: Record<string, string> = { HMS: "h:mm:ss", HM: "h:mm", MS: "m:ss" };
+// NOTE: What trim keeps for `"all"`, not the "all" of `"small"`.
+const all = /^all|[^sm]all/;
+
+// NOTE: A unit's token (`u` is -1 for text) with the text on its right (or left) and its length.
+interface Token {
+  u: number;
+  n: number;
+  s: boolean;
+  x: string;
+}
+
+// NOTE: A unit of the output (the names are short, the minifier keeps them): its unit and token
+// length, whether it is the first and the last one, the amount (`r`), its whole and decimal parts,
+// the significant digits left (`s`), the value (`v`) as a number, as text (`t`) and in English
+// (`e`, no separators) and the options of the number.
+interface Item {
+  u: number;
+  n: number;
+  f: boolean;
+  l: boolean;
+  r: number;
+  w: number;
+  d: number;
+  s: number;
+  o: Intl.NumberFormatOptions;
+  v: number;
+  t: string;
+  e: string;
+}
+
+// NOTE: perf, templates are parsed once and cached (the same as the core's, a full cache is
+// dropped), so are the number formatters.
+const parsed = new Map<string, Token[]>();
+const numbers = new Map<string, Intl.NumberFormat>();
+
+const parse = (template: string, left?: boolean): Token[] => {
+  const key = (left ? "<" : ">") + template;
+  let tokens = parsed.get(key);
+
+  if (!tokens) {
+    const raw: Token[] = [];
+    let current: Token = { u: -1, n: 0, s: false, x: "" };
+
+    tokens = [];
+
+    for (const match of template.matchAll(pattern)) {
+      const group = match.findIndex((value, index) => index && value);
+      const text = match[group]!;
+      const typed = group > 1 && group < 10;
+      const star = typed && text.startsWith("*");
+
+      raw.push(
+        typed
+          ? { u: group - 2, n: text.length - +star, s: star, x: "" }
+          : { u: -1, n: 0, s: false, x: text }
+      );
+    }
+
+    // NOTE: Text belongs to the unit before it (after it with `useLeftUnits`), the first (last)
+    // text is a token of its own.
+    for (const token of left ? raw.toReversed() : raw) {
+      if (token.u < 0) {
+        current.x = left ? token.x + current.x : current.x + token.x;
+        continue;
+      }
+
+      if (current.u >= 0 || current.x) tokens.push(current);
+
+      current = token;
+    }
+
+    if (current.u >= 0 || current.x) tokens.push(current);
+    if (left) tokens.reverse();
+    if (parsed.size > 255) parsed.clear();
+
+    parsed.set(key, tokens);
+  }
+
+  return tokens;
+};
+
+const numberFormat = (locale: string, options: Intl.NumberFormatOptions): Intl.NumberFormat => {
+  const key = locale + JSON.stringify(options);
+  let formatter = numbers.get(key);
+
+  if (!formatter) {
+    if (numbers.size > 255) numbers.clear();
+
+    try {
+      formatter = new Intl.NumberFormat(locale, options);
+    } catch {
+      // NOTE: A malformed locale (`"x_y"`) is English, the same as `toLocaleString`.
+      formatter = new Intl.NumberFormat("en", options);
+    }
+
+    numbers.set(key, formatter);
+  }
+
+  return formatter;
+};
+
 /**
- * Formats durations, `duration.toLocaleString(options)` with `Intl.DurationFormat`. Installs the
- * `duration` plugin.
+ * The template without one: the largest units the duration has (moment-duration-format's), it trims
+ * both sides when the duration has several.
+ */
+function defaultTemplate(this: Settings): string {
+  const one = factory.duration(Math.abs(this.duration!.valueOf()));
+  // NOTE: The balanced parts, the smallest and the largest one that isn't zero (no weeks).
+  const parts = [
+    one.years(),
+    one.months(),
+    0,
+    one.days(),
+    one.hours(),
+    one.minutes(),
+    one.seconds(),
+    one.milliseconds(),
+  ];
+  const first = parts.findIndex(Boolean);
+  const same = first === parts.findLastIndex(Boolean);
+
+  if (first === 7) return "S __";
+  if (first > 4) return "*_MS_";
+  if (first === 4) return "_HMS_";
+  if (same && first === 3) return "d __";
+  if (same && first === 1) return "M __";
+  if (same && first === 0) return "y __";
+
+  this.trim ??= "both";
+
+  return first === 3
+    ? "w __, d __, h __"
+    : first < 0
+      ? "y __, d __, h __, m __, s __"
+      : "y __, M __, d __";
+}
+
+/**
+ * `Duration#format` (see `yuga.Duration`), moment-duration-format's.
+ */
+function format(
+  this: yugaType.Duration,
+  template?: string | Settings | ((this: Settings) => string),
+  precision?: number | Settings,
+  settings?: Settings
+): string {
+  // NOTE: The rest of the settings are nothing by default.
+  const o: Settings = {
+    template: defaultTemplate,
+    usePlural: true,
+    useGrouping: true,
+    duration: this,
+  };
+
+  // NOTE: The arguments by type, in any order.
+  for (const argument of [template, precision, settings]) {
+    if (typeof argument === "number") o.precision = argument;
+    else if (typeof argument === "object") Object.assign(o, argument);
+    else if (argument !== undefined) o.template = argument;
+  }
+
+  const locale = o.userLocale || this.locale();
+  const ms = this.valueOf();
+  // NOTE: An invalid duration is zero.
+  const total = ms - ms === 0 ? ms : 0;
+  const negative = total < 0;
+  const left = o.useLeftUnits;
+  const { largest, maxValue, minValue, trunc } = o;
+  const places = o.precision || 0;
+  const significant = o.useSignificantDigits && places > 0;
+  // NOTE: Before trim, a template function may set it.
+  const text = typeof o.template === "function" ? o.template() : o.template!;
+  const tokens = parse(
+    text.replace(/_(HMS|HM|MS)_/g, (_, name: string) => <string>timeTemplates[name]),
+    left
+  );
+  const stop: boolean[] = [];
+  let trim: unknown = o.trim;
+
+  for (const token of tokens) if (token.s) stop[token.u] = true;
+  if (o.stopTrim) {
+    for (const token of parse([o.stopTrim].flat().join(""))) if (token.u >= 0) stop[token.u] = true;
+  }
+
+  const present = [...new Set(tokens.map((token) => token.u))].filter((u) => u >= 0).toSorted();
+
+  if (!present.length) return tokens.map((token) => token.x).join("");
+
+  if (Array.isArray(trim)) trim = trim.join(" ");
+  if (trim == null && (largest || maxValue || significant)) trim = "all";
+  if (trim == null || trim === true) trim = "large";
+
+  const mode = trim === false ? "" : <string>trim;
+  const has = (word: RegExp): boolean => word.test(mode) || all.test(mode);
+  let forceLength = o.forceLength;
+  let digits = significant ? places : 0;
+  let isMax = false;
+  let isMin = false;
+  let found = false;
+  let bubbled = false;
+  let rest = Math.abs(total);
+
+  const items = present.map((u, index): Item => {
+    const length = units[u]![0];
+    const raw = rest / length;
+    const whole = Math.floor(raw);
+    const last = index === present.length - 1;
+    const item: Item = {
+      u,
+      n: tokens.find((token) => token.u === u)!.n,
+      f: !index,
+      l: last,
+      r: raw,
+      w: whole,
+      d: last ? raw - whole : 0,
+      s: 0,
+      o: {},
+      v: 0,
+      t: "",
+      e: "",
+    };
+
+    if (!index && maxValue && raw > maxValue) isMax = true;
+    if (last && minValue && Math.abs(ms / length) < minValue) isMin = true;
+    if (!index && forceLength == null && item.n > 1) forceLength = true;
+
+    rest -= whole * length;
+
+    return item;
+  });
+  const reduce = (value: number, decimals: number): number => {
+    const factor = 10 ** decimals;
+
+    return (trunc ? Math.floor : Math.round)(value * factor) / factor;
+  };
+  const digitsOf = (item: Item): number => String(item.w).length;
+  const value = (item: Item): void => {
+    let minimum = 1;
+    let fraction = 0;
+    let maximum = 0;
+
+    if (significant) {
+      if (digits <= 0) item.r = item.w = item.d = 0;
+      else item.s = maximum = digits;
+    }
+
+    if (isMax && !bubbled) {
+      item.w = item.f ? maxValue! : 0;
+      item.d = 0;
+    }
+
+    if (isMin && !bubbled) {
+      item.w = item.l ? minValue! : 0;
+      item.d = 0;
+    }
+
+    const size = digitsOf(item);
+
+    if (item.l || (item.s && item.s - size <= 0)) {
+      if (places < 0) item.v = reduce(item.w, places);
+      else if (!places) item.v = reduce(item.w + item.d, 0);
+      else if (significant) {
+        item.v = trunc ? reduce(item.r, digits - size) : item.r;
+        if (item.w) digits -= size;
+      } else {
+        fraction = places;
+        item.v = item.w + (trunc ? reduce(item.d, places) : item.d);
+      }
+    } else if (significant && item.w) {
+      item.v = Math.round(reduce(item.w, item.s - size));
+      digits -= size;
+    } else {
+      item.v = item.w;
+    }
+
+    if (item.n > 1 && (forceLength || found)) {
+      minimum = item.n;
+      if (bubbled && maximum < item.n) maximum = 0;
+    }
+
+    if (!found && (item.v > 0 || mode === "" || stop[item.u])) found = true;
+
+    // NOTE: The text in English without separators: its number is for the carry and the plural.
+    const options: Intl.NumberFormatOptions = { minimumIntegerDigits: minimum };
+
+    if (fraction) options.minimumFractionDigits = options.maximumFractionDigits = fraction;
+    if (maximum && item.v > 0) options.maximumSignificantDigits = maximum;
+
+    item.o = options;
+    // NOTE: Not grouped when padded (`"0,015"` of 15 seconds in `ssss`, moment-duration-format's).
+    item.t = numberFormat(locale, {
+      ...options,
+      useGrouping: o.useGrouping && String(Math.trunc(item.v)).length >= minimum,
+    }).format(item.v);
+    item.e = numberFormat("en", { ...options, useGrouping: false }).format(item.v);
+  };
+
+  for (const item of items) value(item);
+
+  // NOTE: A rounded value that is a whole larger unit (59.6 seconds are `60`, a minute) is carried
+  // into it, when the template has it.
+  if (items.length > 1) {
+    const byUnit: Item[] = [];
+
+    for (const item of items) byUnit[item.u] = item;
+
+    for (const small of [6, 5, 4, 3, 1]) {
+      const from = byUnit[small];
+
+      if (!from) continue;
+
+      for (let u = small - 1; u >= 0; u--) {
+        const to = byUnit[u];
+
+        if (to && parseInt(from.e, 10) === Math.ceil(units[u]![0] / units[small]![0])) {
+          from.r = from.w = from.d = 0;
+          to.r++;
+          to.w++;
+          to.d = 0;
+          to.e = String(to.w);
+          bubbled = true;
+        }
+      }
+    }
+  }
+
+  if (bubbled) {
+    found = false;
+    digits = significant ? places : 0;
+
+    for (const item of items) value(item);
+  }
+
+  let kept = items;
+
+  if (largest || has(/large|both/)) {
+    const index = kept.findIndex((item) => item.l || item.w || stop[item.u]);
+
+    kept = index < 0 ? [] : kept.slice(index);
+  }
+
+  if (largest && kept.length) kept = kept.slice(0, largest);
+
+  if (has(/small|both/) && kept.length > 1) {
+    kept = kept.slice(0, kept.findLastIndex((item) => item.w || stop[item.u] || item.f) + 1);
+  }
+
+  if (has(/mid/)) {
+    kept = kept.filter((item, index) => !index || index === kept.length - 1 || item.w);
+  }
+
+  if (
+    has(/final/) &&
+    kept.length === 1 &&
+    !kept[0]!.w &&
+    !(!trunc && kept[0]!.l && kept[0]!.r < <number>minValue)
+  ) {
+    kept = [];
+  }
+
+  const shown: Item[] = [];
+
+  for (const item of kept) shown[item.u] = item;
+
+  let sign = negative;
+  const output = tokens.map((token) => {
+    if (token.u < 0) return token.x;
+
+    const item = shown[token.u];
+
+    if (!item) return "";
+
+    let unit = token.x;
+    let result = "";
+
+    // NOTE: `__` and `_` are the unit's long and short names, `Intl` picks the plural.
+    if (unit.includes("_")) {
+      const label = (display: "long" | "short"): string =>
+        numberFormat(locale, {
+          ...item.o,
+          style: "unit",
+          unit: units[item.u]![1],
+          unitDisplay: display,
+        })
+          .formatToParts(item.v)
+          .find((part) => part.type === "unit")!.value;
+
+      unit = unit.replace("__", () => label("long"));
+      unit = unit.replace("_", () => label("short"));
+    } else if (o.usePlural) {
+      // NOTE: A name written in the template, in English (a name of another unit is left).
+      const plural = parseInt(item.e, 10) !== 1 || item.e.includes(".");
+
+      unit = unit.replace(names[item.u]!, (_, name: string) => name + (plural ? "s" : ""));
+    }
+
+    if (left) result += unit;
+
+    if (isMax || isMin) {
+      result += (negative ? isMax : isMin) ? "< " : "> ";
+      isMax = isMin = false;
+    }
+
+    if (sign && (item.v > 0 || mode === "" || stop[item.u])) {
+      result += "-";
+      sign = false;
+    }
+
+    // NOTE: Two digits of milliseconds are the first two of three (`9` is `00`, `999` is `99`).
+    result +=
+      token.u === 7 && item.n === 2
+        ? String(Math.round(item.v)).padStart(3, "0").slice(0, 2)
+        : item.t;
+
+    return left ? result : result + unit;
+  });
+
+  return output
+    .join("")
+    .replace(/[, :.]+$/, "")
+    .replace(/^[, :.]+/, "");
+}
+
+/**
+ * Formats durations, `duration.toLocaleString(options)` with `Intl.DurationFormat` and
+ * `duration.format(template)` with moment-duration-format's templates. Installs the `duration`
+ * plugin.
  *
  * ```ts
  * import { durationFormat } from "yugajs/plugin/duration-format";
@@ -131,5 +680,8 @@ export const durationFormat: yugaType.Plugin<undefined> = (_, yuga) => {
   yuga.plug(duration);
   factory = yuga;
   // NOTE: The duration's own prototype, the plugin doesn't export its class.
-  (<Record<string, unknown>>Object.getPrototypeOf(yuga.duration())).toLocaleString = toLocaleString;
+  const prototype = <Record<string, unknown>>Object.getPrototypeOf(yuga.duration());
+
+  prototype["toLocaleString"] = toLocaleString;
+  prototype["format"] = format;
 };
