@@ -2,6 +2,7 @@ import { yuga } from "yugajs";
 import { relativeTime } from "yugajs/extension/relative-time";
 import { isToday } from "yugajs/extension/is-today";
 import { fiscal } from "yugajs/extension/fiscal";
+import { preciseDiff } from "yugajs/extension/precise-diff";
 import { round } from "yugajs/extension/round";
 import { durationFormat } from "yugajs/plugin/duration-format";
 import { interval } from "yugajs/plugin/interval";
@@ -15,6 +16,7 @@ if (!native) await import("temporal-polyfill/global");
 
 yuga.extend(relativeTime);
 yuga.extend(isToday);
+yuga.extend(preciseDiff);
 yuga.extend(round);
 yuga.extend(fiscal, { startMonth: 3 });
 yuga.plug(durationFormat);

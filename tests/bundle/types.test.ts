@@ -38,7 +38,7 @@ describe("Runtime exports match the types", () => {
 
   it("should find every entry", () => {
     // NOTE: Core, the two helper entries, 24 extensions and 7 plugins.
-    expect(entries).toHaveLength(1 + 2 + 24 + 7);
+    expect(entries).toHaveLength(1 + 2 + 25 + 7);
   });
 
   it("should read the forms of the exports", () => {
