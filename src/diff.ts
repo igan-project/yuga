@@ -1,6 +1,101 @@
 import type { yuga } from "./index.js";
-import { calendar, lengths, longUnits, shortUnit } from "./internal.js";
+import {
+  calendar,
+  daysInMonth,
+  fromWall,
+  isoWallOf,
+  lengths,
+  longUnits,
+  shortUnit,
+  type Wall,
+} from "./internal.js";
 import { valueOfAdd } from "./manipulate.js";
+
+/**
+ * The time of the day of a wall clock in milliseconds.
+ */
+const timeOfWall = (wall: Wall): number =>
+  ((wall[3] * 60 + wall[4]) * 60 + wall[5]) * 1e3 + wall[6];
+
+/**
+ * Temporal's `until(…).total({ unit, relativeTo })` from `other` to `instance` in days, weeks,
+ * months or years (a quarter is 3 months), on the ISO wall clock of `other`'s time zone. `NaN` when
+ * an epoch it needs is out of the range (Temporal throws there, or doesn't).
+ *
+ * - The whole units are the dates' (Temporal's `DifferenceZonedDateTime`): from the date of `other`
+ *   to the date of `instance` at the time of `other`, a day or two back toward `other` until it
+ *   isn't past `instance`. A month needs the date of `other` clamped to the end of the month: Jan
+ *   31 to Feb 29, 2024 is a month, to Feb 28 none.
+ * - The fraction is the part of the next unit, between the epochs of its bounds (Temporal's
+ *   `NudgeToCalendarUnit`): the wall clock of `other` that many units later (the date clamped to
+ *   the end of the month), `other` itself for none. A day across DST isn't 24 hours.
+ *
+ * NOTE: perf, Temporal took 700 ns for its objects.
+ */
+const total = (instance: yuga.Yuga, other: yuga.Yuga, unit: yuga.Unit.Short): number => {
+  const start = isoWallOf(other);
+  const wall = isoWallOf(instance);
+  const end = instance.$e;
+  const sign = end < other.$e ? -1 : 1;
+  const zone = other.$z;
+  const days = unit === "w" ? 7 : unit === "d" ? 1 : 0;
+  const bound = (count: number): number => {
+    const moved: Wall = [...start];
+
+    if (days) {
+      moved[2] += count * days;
+    } else {
+      moved[unit === "y" ? 0 : 1] += count;
+      moved[2] = Math.min(moved[2], daysInMonth(moved[0], moved[1]));
+    }
+
+    return count ? fromWall(moved, zone) : other.$e;
+  };
+  let whole = 0;
+
+  if (start[0] !== wall[0] || start[1] !== wall[1] || start[2] !== wall[2]) {
+    const date: Wall = [wall[0], wall[1], wall[2], start[3], start[4], start[5], start[6]];
+    let back = (timeOfWall(wall) - timeOfWall(start)) * sign < 0 ? 1 : 0;
+    let epoch;
+
+    do date[2] = wall[2] - back++ * sign;
+    while ((end - (epoch = fromWall(date, zone))) * sign < 0);
+
+    if (epoch !== epoch) return NaN;
+
+    if (days) {
+      whole = Math.trunc(
+        (fromWall([date[0], date[1], date[2], 0, 0, 0, 0], "UTC") -
+          fromWall([start[0], start[1], start[2], 0, 0, 0, 0], "UTC")) /
+          864e5 /
+          days
+      );
+    } else {
+      // NOTE: The date a day or two back can be in the month before or after.
+      let [year, month, day] = date;
+
+      if (day < 1) day += daysInMonth(year, --month);
+      else if (day > daysInMonth(year, month)) day -= daysInMonth(year, month++);
+
+      // NOTE: A month less when the date of `other` (clamped to the end of the month) is past it.
+      const months =
+        (year - start[0]) * 12 +
+        month -
+        start[1] -
+        ((Math.min(start[2], daysInMonth(year, month)) - day) * sign > 0 ? sign : 0);
+
+      whole = unit === "y" ? Math.trunc(months / 12) : months;
+    }
+  }
+
+  const from = bound(whole);
+  const span = bound(whole + sign) - from;
+  const exact = whole * span + sign * (end - from);
+
+  // NOTE: Temporal's total is the exact quotient, rounded once (`whole + fraction` would round
+  // twice): it is when its numerator is a safe integer (spans under 285,000 years).
+  return Number.isSafeInteger(exact) ? exact / span : NaN;
+};
 
 /**
  * Moment's (and Day.js's) month difference: whole months from `a` to `b` plus the fraction of the
@@ -38,20 +133,23 @@ export const diff = (
   // NOTE: Calendar units are measured in Temporal's units (the quarter in months), time units are
   // exact time.
   if (exact && unit && "dwMqy".includes(unit)) {
-    const temporalUnit = <Temporal.DateUnit>(unit === "q" ? "month" : longUnits[unit]);
-    // NOTE: Both are valid, so both are built.
-    const start = <Temporal.ZonedDateTime>other.$T;
-    const end = <Temporal.ZonedDateTime>instance.$T;
+    result = total(instance, other, unit);
 
-    try {
-      // NOTE: perf, whole units are rounded by `until` itself, `total` would do the calendar math again.
-      result =
-        start.until(end).total({ unit: temporalUnit, relativeTo: start }) / (unit === "q" ? 3 : 1);
-    } catch {
-      // NOTE: At the very ends of the range, the unit after the whole ones can end past it and
-      // Temporal throws, the difference is `NaN` instead.
-      return NaN;
+    if (result !== result) {
+      const temporalUnit = <Temporal.DateUnit>(unit === "q" ? "month" : longUnits[unit]);
+      // NOTE: Both are valid, so both are built.
+      const start = <Temporal.ZonedDateTime>other.$T;
+
+      try {
+        result = start.until(instance.$T!).total({ unit: temporalUnit, relativeTo: start });
+      } catch {
+        // NOTE: At the very ends of the range, the unit after the whole ones can end past it and
+        // Temporal throws, the difference is `NaN` instead.
+        return NaN;
+      }
     }
+
+    result /= unit === "q" ? 3 : 1;
   } else if (exact) {
     // NOTE: Time units (and a missing or unknown unit, milliseconds) are exact time, no Temporal needed.
     result = (instance.$e - other.$e) / ((unit && lengths[unit]) || 1);

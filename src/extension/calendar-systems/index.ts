@@ -72,7 +72,6 @@ declare module "yugajs" {
   }
 }
 
-
 /**
  * The calendar of a locale name (`-u-ca-persian`, with the values of other keywords before it), the
  * part before it, and the one after.
@@ -171,14 +170,18 @@ const isoOf = (day: number): number[] => {
   const march = floor((5 * dayOfYear + 2) / 153);
   const month = march < 10 ? march + 3 : march - 9;
 
-  return [yearOfEra + era * 400 + +(month < 3), month, dayOfYear - floor((153 * march + 2) / 5) + 1];
+  return [
+    yearOfEra + era * 400 + +(month < 3),
+    month,
+    dayOfYear - floor((153 * march + 2) / 5) + 1,
+  ];
 };
 
 /**
  * A calendar of arithmetic rules: the day (since 1970-01-01) a year starts on, the lengths of the
  * months of a year of so many days, the mean length of a year, its months (0 for the Hebrew
- * calendar's 12 or 13, see `monthsBefore`), the last year the rules are Temporal's and the day
- * the year 1 starts on.
+ * calendar's 12 or 13, see `monthsBefore`), the last year the rules are Temporal's and the day the
+ * year 1 starts on.
  */
 type Arithmetic = [
   start: (year: number) => number,
@@ -198,8 +201,8 @@ const define = (
 ): Arithmetic => [start, lengths, mean, months, last, start(1)];
 
 /**
- * The ISO calendar's months, with years `offset` after ISO's (the Japanese year is the ISO year, its
- * eras are apart).
+ * The ISO calendar's months, with years `offset` after ISO's (the Japanese year is the ISO year,
+ * its eras are apart).
  */
 const gregorian = (offset: number): Arithmetic =>
   define(
@@ -244,8 +247,8 @@ const elapsed = (year: number): number => {
 
 /**
  * The calendars computed with arithmetic (from Calendrical Calculations, Reingold and Dershowitz),
- * the same dates as Temporal's (see the tests). The others are Temporal's: Chinese, Dangi and
- * Umm al-Qura are astronomical, and the Persian years after 1501, where Temporal corrects the 33-year
+ * the same dates as Temporal's (see the tests). The others are Temporal's: Chinese, Dangi and Umm
+ * al-Qura are astronomical, and the Persian years after 1501, where Temporal corrects the 33-year
  * rule (1502 ends on 2124-03-19, a day before the rule's).
  *
  * NOTE: perf, Temporal takes about 150 ns to build any object (an ISO `PlainDate` too), the
@@ -286,7 +289,20 @@ const arithmetic: Record<string, Arithmetic | undefined> = {
     },
     (days) => {
       const kind = days % 10;
-      const lengths = [30, kind > 4 ? 30 : 29, kind > 3 ? 30 : 29, 29, 30, 29, 30, 29, 30, 29, 30, 29];
+      const lengths = [
+        30,
+        kind > 4 ? 30 : 29,
+        kind > 3 ? 30 : 29,
+        29,
+        30,
+        29,
+        30,
+        29,
+        30,
+        29,
+        30,
+        29,
+      ];
 
       if (days > 380) lengths.splice(5, 0, 30);
 
@@ -452,10 +468,10 @@ const names = new Map<string, string[]>();
 /**
  * The name of an instance's month in its locale and calendar.
  *
- * NOTE: perf, `formatToParts` takes about 800 ns. The names of an arithmetic calendar are the
- * same every year with the same months, they are written once (from the dates of the instance's
- * year) and read by the month. Before 1583, `Intl` has Julian dates in the Gregorian calendars
- * (its Japanese months aren't Temporal's), the names are read off the instance.
+ * NOTE: perf, `formatToParts` takes about 800 ns. The names of an arithmetic calendar are the same
+ * every year with the same months, they are written once (from the dates of the instance's year)
+ * and read by the month. Before 1583, `Intl` has Julian dates in the Gregorian calendars (its
+ * Japanese months aren't Temporal's), the names are read off the instance.
  */
 const monthName = (
   instance: Instance,
@@ -476,21 +492,20 @@ const monthName = (
   let list = names.get(key);
 
   if (!list) {
-    if (names.size > 999) names.clear();
-    names.set(key, (list = []));
+    list = [];
 
-    for (let month = 0; month < months; month++)
-      list.push(
-        partOf(
-          locale,
-          id,
-          "UTC",
-          monthAt(calendar, first + month)![0]! * 864e5 + 432e5,
-          "month",
-          style,
-          withDay
-        )
-      );
+    // NOTE: A month of the last year can be past the range of dates (`Intl` throws), its own name
+    // is read.
+    for (let month = 0; month < months; month++) {
+      const day = monthAt(calendar, first + month)![0]!;
+
+      if (!(Math.abs(day) <= 1e8)) return instancePartOf(instance, locale, "month", style, withDay);
+
+      list.push(partOf(locale, id, "UTC", day * 864e5, "month", style, withDay));
+    }
+
+    if (names.size > 999) names.clear();
+    names.set(key, list);
   }
 
   return list[M]!;
@@ -549,7 +564,6 @@ export const calendarSystems: yuga.Extension<undefined> = (_, Yuga, factory) => 
       return undefined;
     }
   };
-
 
   // NOTE: Called when an instance is created, with the fields of the ISO calendar built first.
   hooks.fields = (instance) => {
@@ -644,9 +658,14 @@ export const calendarSystems: yuga.Extension<undefined> = (_, Yuga, factory) => 
       : zonedOf(<Instance>a, id)
           .toPlainDate()
           .toPlainYearMonth()
-          .until(zonedOf(<Instance>b, id).toPlainDate().toPlainYearMonth(), {
-            largestUnit: "month",
-          }).months;
+          .until(
+            zonedOf(<Instance>b, id)
+              .toPlainDate()
+              .toPlainYearMonth(),
+            {
+              largestUnit: "month",
+            }
+          ).months;
   };
 
   // NOTE: Years, quarters and months, core moves the days (the same in every calendar).
