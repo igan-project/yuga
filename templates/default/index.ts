@@ -1,6 +1,7 @@
 import { yuga } from "yugajs";
 import { relativeTime } from "yugajs/extension/relative-time";
 import { isToday } from "yugajs/extension/is-today";
+import { fiscal } from "yugajs/extension/fiscal";
 import { round } from "yugajs/extension/round";
 import { durationFormat } from "yugajs/plugin/duration-format";
 import { interval } from "yugajs/plugin/interval";
@@ -15,6 +16,7 @@ if (!native) await import("temporal-polyfill/global");
 yuga.extend(relativeTime);
 yuga.extend(isToday);
 yuga.extend(round);
+yuga.extend(fiscal, { startMonth: 3 });
 yuga.plug(durationFormat);
 yuga.plug(interval);
 yuga.extend(isDST);
@@ -72,6 +74,7 @@ show(
   yuga().subtract(2, "day").locale("de").fromNow()
 );
 show("yuga().isToday()", yuga().isToday());
+show("date.fiscalYear()", `FY${date.fiscalYear()} Q${date.fiscalQuarter()}`);
 show('date.round(15, "minute")', date.round(15, "minute").format("HH:mm"));
 show('date.ceil("hour")', date.ceil("hour").format("HH:mm"));
 show(

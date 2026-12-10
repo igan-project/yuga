@@ -285,6 +285,10 @@ day.round("hour");
 day.floor("hour");
 // @ts-expect-error -- yugajs/extension/round.
 day.ceil("hour");
+// @ts-expect-error -- yugajs/extension/fiscal.
+day.fiscalYear();
+// @ts-expect-error -- yugajs/extension/fiscal.
+day.startOf("fiscalYear");
 // @ts-expect-error -- yugajs/extension/is-dst.
 day.isDST();
 // @ts-expect-error -- yugajs/plugin/duration.

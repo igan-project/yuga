@@ -242,6 +242,9 @@ importers:
       moment:
         specifier: 2.31.0
         version: 2.31.0
+      moment-fquarter:
+        specifier: 1.0.0
+        version: 1.0.0
       moment-round:
         specifier: 1.0.1
         version: 1.0.1(moment@2.31.0)
@@ -1975,6 +1978,9 @@ packages:
 
   magicast@0.5.5:
     resolution: {integrity: sha512-UicdXN8zQ3JHlxVq+28afMXPr1z7WNY6+7EJnzTdQWkTAlMLF5fNCCKxJHBQwGaNGR11581EiQmQzx73+MvszA==}
+
+  moment-fquarter@1.0.0:
+    resolution: {integrity: sha512-ZmWG9xRHz2FcJt+tm+KB8gPevsS7t9FiyBfjz/io6DYqz2YmC0QRaKfGRYUbo6dIh7fLoKlwU361TTkS3AndtQ==}
 
   moment-round@1.0.1:
     resolution: {integrity: sha512-UXGqmPCOM1pCtD3RXTAgQkmTYLELDYw/u/hJerNssB4H2lqJvMT9ov1D//NXzsGkCZcUHnAEMzRCOtb67sU5PA==}
@@ -3718,6 +3724,8 @@ snapshots:
       '@babel/parser': 7.29.15
       '@babel/types': 7.29.15
       source-map-js: 1.3.0
+
+  moment-fquarter@1.0.0: {}
 
   moment-round@1.0.1(moment@2.31.0):
     dependencies:
