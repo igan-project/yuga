@@ -7,6 +7,7 @@ import { buddhistEra } from "yugajs/extension/buddhist-era";
 import { calendar, type CalendarFormats } from "yugajs/extension/calendar";
 import { customParseFormat } from "yugajs/extension/custom-parse-format";
 import { dayOfYear } from "yugajs/extension/day-of-year";
+import { fiscal, type FiscalQuarter } from "yugajs/extension/fiscal";
 import { isBetween } from "yugajs/extension/is-between";
 import { isDST } from "yugajs/extension/is-dst";
 import { isLeapYear } from "yugajs/extension/is-leap-year";
@@ -40,6 +41,7 @@ yuga.extend(calendar);
 yuga.extend(customParseFormat);
 yuga.extend(dayOfYear);
 yuga.extend(isBetween);
+yuga.extend(fiscal);
 yuga.extend(isDST);
 yuga.extend(isLeapYear);
 yuga.extend(iso);
@@ -188,6 +190,13 @@ export const others: (yuga.Yuga | null)[] = [
   yuga.recurrence({ freq: "weekly", byDay: "MO" }, day).next(),
   yuga.parseZone("2024-01-01T10:00:00+05:00"),
   yuga.parseZone("2024-01-01 10:00 +05:00", "YYYY-MM-DD HH:mm Z", true),
+];
+// fiscal years and quarters (extension) next to core's units
+export const fiscalValues: (number | yuga.Yuga | FiscalQuarter)[] = [
+  day.fiscalYear(),
+  day.fiscalQuarter(3),
+  day.fquarter(4),
+  day.startOf("fiscalYear").endOf("fiscalQuarter").add(1, "fiscalQuarter"),
 ];
 // round, floor and ceil (extension) next to core's startOf
 export const rounded: yuga.Yuga[] = [

@@ -102,6 +102,22 @@ describe("Extensions", () => {
     expect(utc("2024-05-15").dayOfYear(100).format("YYYY-MM-DD")).toBe("2024-04-09");
   });
 
+  it("fiscal: fiscal years and quarters", async () => {
+    await extension("fiscal", "fiscal");
+
+    const date = utc("2024-10-01T10:00:00").locale(
+      "fiscal-us",
+      Object.assign(Object.create(yuga.en), { name: "fiscal-us", fiscalStartMonth: 9 })
+    );
+
+    expect([date.fiscalYear(), date.fiscalQuarter()]).toEqual([2025, 1]);
+    expect(date.startOf("fiscalQuarter").toISOString()).toBe("2024-10-01T00:00:00.000Z");
+    expect(date.endOf("fiscalYear").toISOString()).toBe("2025-09-30T23:59:59.999Z");
+    expect(date.add(1, "fiscalYear").toISOString()).toBe("2025-10-01T10:00:00.000Z");
+    expect(date.format("[FY]FY FQ")).toBe("FY2025 1");
+    expect(date.fquarter(10).toString()).toBe("Q1 2024/25");
+  });
+
   it("is-between: units and inclusivity", async () => {
     await extension("is-between", "isBetween");
 
