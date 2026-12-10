@@ -735,3 +735,18 @@ describe("meridiems in parsing", () => {
     delete locales["en-periods"];
   });
 });
+
+describe("Intl month names", () => {
+  it("should name the Gregorian months in locales whose default calendar is another", () => {
+    // NOTE: `fa` defaults to the Persian calendar, where January is "Dey".
+    expect(yuga("2024-01-15").locale("fa").format("MMMM")).toBe("ژانویه");
+    expect(yuga("2024-12-15").locale("fa").format("MMMM")).toBe("دسامبر");
+  });
+
+  it("should keep the literal that is part of a month name", () => {
+    expect(yuga("2024-05-15").locale("ja").format("MMMM")).toBe("5月");
+    expect(yuga("2024-05-15").locale("ja").format("MMM")).toBe("5月");
+    expect(yuga("2024-05-15").locale("zh").format("MMMM")).toBe("五月");
+    expect(yuga("2024-05-15").locale("ko").format("MMMM")).toBe("5월");
+  });
+});

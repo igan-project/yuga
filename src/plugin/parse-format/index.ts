@@ -127,7 +127,7 @@ export const parseFormat: yugaType.Plugin<undefined> = (_, yuga) => {
     const orderOf = (): string =>
       (order ??= (() => {
         try {
-          return new Intl.DateTimeFormat(data.name)
+          return new Intl.DateTimeFormat(data.name, { calendar: "gregory" })
             .formatToParts(0)
             .map(({ type }) => ({ year: "Y", month: "M", day: "D" })[<"day">type] ?? "")
             .join("");

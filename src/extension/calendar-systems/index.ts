@@ -169,7 +169,15 @@ const partOf = (
     );
   }
 
-  return formatter.formatToParts(instance.$e).find((part) => part.type === type)?.value ?? "";
+  const parts = formatter.formatToParts(instance.$e);
+
+  // NOTE: A month alone has what follows it (Japanese's "5月").
+  const from = parts.findIndex((part) => part.type === type);
+
+  return parts
+    .filter((_, at) => at === from || (type === "month" && !withDay && at > from))
+    .map((part) => part.value)
+    .join("");
 };
 
 /**
