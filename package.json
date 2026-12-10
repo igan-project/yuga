@@ -101,6 +101,7 @@
     "knip": "6.54.0",
     "luxon": "3.7.2",
     "moment": "2.31.0",
+    "moment-parseformat": "4.0.0",
     "moment-round": "1.0.1",
     "moment-timezone": "0.6.6",
     "oxfmt": "0.82.0",

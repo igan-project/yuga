@@ -28,6 +28,7 @@ import { durationFormat } from "yugajs/plugin/duration-format";
 import { interval } from "yugajs/plugin/interval";
 import { localeData } from "yugajs/plugin/locale-data";
 import { minMax } from "yugajs/plugin/min-max";
+import { parseFormat } from "yugajs/plugin/parse-format";
 import { parseZone } from "yugajs/plugin/parse-zone";
 import { recurrence } from "yugajs/plugin/recurrence";
 
@@ -68,6 +69,7 @@ yuga.plug(durationFormat);
 yuga.plug(interval);
 yuga.plug(localeData);
 yuga.plug(minMax);
+yuga.plug(parseFormat);
 yuga.plug(parseZone);
 yuga.plug(recurrence);
 
@@ -200,6 +202,12 @@ export const intervalValues: (number | boolean | string)[] = [
   week.start.isToday(),
   week.end.fromNow(),
   week.splitBy(1, "day")[0]!.start.isoWeek(),
+];
+// a guessed format is a format of core's (and `custom-parse-format`'s) tokens
+export const guessed: (string | undefined)[] = [
+  yuga.parseFormat("Thursday, February 6th, 2014 9:20pm"),
+  yuga.parseFormat("04/03/2024", { preferredOrder: "DMY", locale: "fr" }),
+  yuga.parseFormat(1397418578),
 ];
 export const formatted: string[] = [
   day.format("Q Do X x k"),
