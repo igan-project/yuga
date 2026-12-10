@@ -488,12 +488,14 @@ export const wallEpoch = (
  * 1 in a leap year, 0 in a common one, for a whole year (any year, 0-99 and negative ones
  * included).
  *
- * NOTE: perf, integer arithmetic (see `weekOfYear`), `daysInMonth` takes any value.
+ * NOTE: perf, integer arithmetic (see `weekOfYear`). It is meant for whole years, as `daysInMonth`
+ * and `weekOfYear` call it: a fraction is truncated (`leapDay(2024.5)` is 1).
  */
 const leapDay = (year: number): number => +(!(year & 3) && (year % 100 !== 0 || year % 400 === 0));
 
 /**
- * The number of days in a (0-indexed, overflowing) month, `NaN` when either value isn't finite.
+ * The number of days in a (0-indexed, overflowing) month, `NaN` when the month isn't finite (the
+ * year is assumed to be a whole one).
  */
 export const daysInMonth = (year: number, month: number): number => {
   const index = month - Math.floor(month / 12) * 12;
