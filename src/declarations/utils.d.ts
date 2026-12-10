@@ -6,6 +6,15 @@ declare module "yugajs" {
       $: Utils;
     }
 
+    /**
+     * How a format token formats an instance (see `Utils.formatToken`).
+     */
+    export type TokenFormatter = (
+      instance: Yuga,
+      locale: Locale,
+      format: (instance: Yuga, template: string, locale: Locale) => string
+    ) => string | number;
+
     export interface Utils {
       /**
        * The index of each settable unit in the wall-clock values `[y, M, D, h, m, s, ms]`, the same
@@ -81,6 +90,63 @@ declare module "yugajs" {
       >;
 
       /**
+       * The hooks of `yugajs/extension/calendar-systems`, where core's steps on the wall clock (the
+       * fields, the epoch of a wall clock, adding and the bounds of a unit) work on another
+       * calendar's years, months and dates. Each is unset until the extension is installed, and
+       * answers `undefined` for the ISO calendar (core then goes on as if it wasn't set).
+       *
+       * NOTE: An instance's fields (`year()`, `month()`, `date()`, and the wall clock of `set`) are
+       * the calendar's, the rest (the time, the day of the week) is the same in every calendar.
+       */
+      readonly calendar: {
+        /**
+         * The unit fields of an instance, `[y, M, D, h, m, s, ms, d, offset, window]` (the fields
+         * `fieldsAt` computes in the ISO calendar, which are given), called once for each instance
+         * on its first read. Returns the fields to use.
+         */
+        fields?: (instance: Yuga, fields: number[]) => number[] | undefined;
+
+        /**
+         * The epoch milliseconds of a wall clock `[y, M, D, h, m, s, ms]` in the calendar of an
+         * instance (or of a config's locale, for the parsing of `custom-parse-format`) and a time
+         * zone (see `fromWall`), `prefer` keeps its offset when valid.
+         */
+        fromWall?: (
+          instance: Yuga | Config,
+          wall: number[],
+          timeZone: string | undefined,
+          prefer?: Yuga
+        ) => number | undefined;
+
+        /**
+         * The epoch milliseconds of an instance with an amount of a day, week, month, quarter or
+         * year added (`"D"` is the date, the unit is short, see `unit`), `NaN` when invalid.
+         */
+        add?: (
+          instance: Yuga,
+          value: number,
+          unit: Unit.Short,
+          prefer?: boolean
+        ) => number | undefined;
+
+        /**
+         * The `[start, end]` of a day, week, month, quarter or year (see `startOf`), `which` is 1
+         * for the start only (the end is `NaN`), 2 for the end only and 3 for both.
+         */
+        bounds?: (
+          instance: Yuga,
+          unit: Unit.Short,
+          weekStart: number,
+          which: 1 | 2 | 3
+        ) => [number, number] | undefined;
+
+        /**
+         * The name of a locale with a calendar, for the `calendar` of a config.
+         */
+        locale?: (name: string, calendar: string) => string | undefined;
+      };
+
+      /**
        * The default display format, ISO 8601 with the local offset (the same as Day.js).
        *
        * @constant "YYYY-MM-DDTHH:mm:ssZ"
@@ -104,6 +170,11 @@ declare module "yugajs" {
        * stays the literal `k`), only a token named as the whole bracket (`"[k]"`) replaces it. An
        * empty name throws a `RangeError`.
        *
+       * It returns the formatter it replaced (`undefined` for a new token), so a formatter can
+       * leave the instances it doesn't format to it. `inDate` sets the formatter of a month name
+       * (`MMM`, `MMMM`) in a template with a day before the month (`D MMMM`), core keeps those
+       * apart (the names a locale's `$months` has).
+       *
        * A token that stands for a template in each locale (`LT` is `h:mm A` in `en`) formats it
        * with the `format` it's given (`instance.format` would apply `postformat` to the inner
        * result):
@@ -116,12 +187,9 @@ declare module "yugajs" {
        */
       formatToken(
         token: string,
-        formatter: (
-          instance: Yuga,
-          locale: Locale,
-          format: (instance: Yuga, template: string, locale: Locale) => string
-        ) => string | number
-      ): void;
+        formatter: TokenFormatter,
+        inDate?: boolean
+      ): TokenFormatter | undefined;
 
       /**
        * The time zone an instance of the config is in, `undefined` is the system's.

@@ -84,6 +84,32 @@ describe("Extensions", () => {
     expect(utc("2024-05-16T09:00:00").locale("fr").calendar(reference)).toBe("Demain 09:00");
   });
 
+  it("calendar-systems: Persian, Hebrew and Islamic fields, moves and names", async () => {
+    await extension("calendar-systems", "calendarSystems");
+
+    const persian = utc("2024-03-20T10:20:30").calendar("persian");
+
+    expect([persian.year(), persian.month(), persian.date(), persian.daysInMonth()]).toEqual([
+      1403, 0, 1, 31,
+    ]);
+    expect(persian.format("D MMMM YYYY N")).toBe("1 Farvardin 1403 AP");
+    expect(persian.add(1, "month").format("YYYY-MM-DD")).toBe("1403-02-01");
+    expect(persian.endOf("year").format("YYYY-MM-DD HH:mm:ss")).toBe("1403-12-30 23:59:59");
+    expect(persian.startOf("month").toISOString()).toBe("2024-03-20T00:00:00.000Z");
+    expect(persian.date(30).toISOString()).toBe("2024-04-18T10:20:30.000Z");
+    expect(persian.locale()).toBe("en-u-ca-persian");
+    expect(yuga.utc("2024-03-20").locale("fa-IR-u-ca-persian").calendar()).toBe("persian");
+    expect(yuga("2024-03-20", { calendar: "hebrew", utc: true }).format("YYYY MMMM D")).toBe(
+      "5784 Adar II 10"
+    );
+    expect(yuga.utc("2024-02-20").calendar("hebrew").monthCode()).toBe("M05L");
+    expect(yuga.calendar("islamic-umalqura")).toBe("islamic-umalqura");
+    expect(utc("2024-03-20").format("YYYY-MM-DD")).toBe("1445-09-10");
+    expect(yuga.calendar("iso8601")).toBe("iso8601");
+    expect(utc("2024-03-20").format("YYYY-MM-DD")).toBe("2024-03-20");
+    expect(utc("2024-03-20").format("MMMM N yyyy")).toBe("March AD 2024");
+  });
+
   it("custom-parse-format: formats, locales and strict parsing", async () => {
     await extension("custom-parse-format", "customParseFormat");
 

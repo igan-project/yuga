@@ -1,5 +1,6 @@
 import type { yuga } from "./index.js";
 import {
+  calendar,
   daysInMonth,
   daysInYear,
   fromEpoch,
@@ -43,6 +44,11 @@ export const valueOfAdd = (
 
   if (!isDays && unit !== "y" && unit !== "q" && unit !== "M")
     return timeClip(instance.$e + number * (lengths[unit] ?? 1));
+
+  // NOTE: Days, weeks, months and years in another calendar (see `yuga.$.calendar`).
+  const moved = calendar.add?.(instance, number, unit, prefer);
+
+  if (!isUndefined(moved)) return moved;
 
   const days = Math.round(number * (unit === "w" ? 7 : 1));
 
@@ -195,6 +201,11 @@ export const boundsOf = (
     unit = "w";
     weekStart = 1;
   }
+
+  // NOTE: Days and longer units in another calendar (see `yuga.$.calendar`).
+  const other = calendar.bounds?.(instance, unit, weekStart, which);
+
+  if (other) return other;
 
   // NOTE: perf, inside one offset window the start of a day, week or month is the epoch minus the
   // time since it (and the end the next start minus 1 ms), without `Date`. The wall clock of the

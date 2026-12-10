@@ -7,6 +7,13 @@ import type { yuga } from "./index.js";
  */
 
 /**
+ * The hooks of `yugajs/extension/calendar-systems` (`yuga.$.calendar`), each unset until it is
+ * installed. They are the only places core steps on the calendar's fields (see `fieldsOf`,
+ * `wallEpoch`, `valueOfAdd`, `boundsOf`) and take an `undefined` answer for the ISO calendar.
+ */
+export const calendar: yuga.Utils["calendar"] = {};
+
+/**
  * Checks if the provided value is undefined.
  */
 export const isUndefined = (value: unknown): value is undefined => value === undefined;
@@ -466,6 +473,16 @@ export const fromWall = (wall: Wall, timeZone: string | undefined, prefer?: yuga
     return NaN;
   }
 };
+
+/**
+ * `fromWall` of an instance's wall clock (`wallOf`, in the instance's calendar), in a time zone.
+ */
+export const wallEpoch = (
+  instance: yuga.Yuga,
+  wall: Wall,
+  zone: string | undefined,
+  prefer?: yuga.Yuga
+): number => calendar.fromWall?.(instance, wall, zone, prefer) ?? fromWall(wall, zone, prefer);
 
 /**
  * The number of days in a (0-indexed, overflowing) month, `NaN` when either value isn't finite.

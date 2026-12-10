@@ -1,9 +1,9 @@
 import { diff } from "./diff.js";
 import { format, isoYear, offsetString, pad } from "./format.js";
 import {
+  calendar,
   fieldsAt,
   fromEpoch,
-  fromWall,
   integer,
   isYuga,
   isUndefined,
@@ -12,6 +12,7 @@ import {
   sameWindow,
   shortUnit,
   timeClip,
+  wallEpoch,
   wallOf,
   leapDay,
   weekOfYear,
@@ -169,7 +170,7 @@ const withOffset = (
  */
 const move = (instance: yuga.Yuga, zone: string | undefined, keepLocalTime?: boolean): yuga.Yuga =>
   Yuga.create(
-    keepLocalTime && instance.$v ? fromWall(wallOf(instance), zone) : instance.$e,
+    keepLocalTime && instance.$v ? wallEpoch(instance, wallOf(instance), zone) : instance.$e,
     zone,
     instance.$l
   );
@@ -184,8 +185,16 @@ let isoDate = "";
  * The cached unit fields of an instance and its offset (see `fieldsAt`), all of them computed
  * together on the first read of any (the cascade).
  */
-const fieldsOf = (instance: yuga.Yuga): number[] =>
-  ((<Writable>instance).$c ??= fieldsAt(instance.$e, instance.$z));
+const fieldsOf = (instance: yuga.Yuga): number[] => ((<Writable>instance).$c ??= cascade(instance));
+
+/**
+ * The fields of an instance, in its calendar (see `yuga.$.calendar`).
+ */
+const cascade = (instance: yuga.Yuga): number[] => {
+  const fields = fieldsAt(instance.$e, instance.$z);
+
+  return calendar.fields?.(instance, fields) ?? fields;
+};
 
 /**
  * The index of a cached unit in the fields of an instance (the wall clock, then the day of the
@@ -519,7 +528,7 @@ export class Yuga {
       return this;
     }
 
-    return derive(this, fromWall(wall, this.$z, this));
+    return derive(this, wallEpoch(this, wall, this.$z, this));
   }
 
   // NOTE: perf, numbers pay one `typeof`, objects go through `shiftBy`.
@@ -1237,6 +1246,11 @@ declare namespace yuga {
      * locale by default, or the locale of a parsed instance.
      */
     locale?: string | Locale;
+    /**
+     * The calendar of the instance (`"persian"`, `"hebrew"`…), its locale gets it
+     * (`"en-u-ca-persian"`). Needs `yugajs/extension/calendar-systems`, it is ignored without it.
+     */
+    calendar?: string;
   }
 
   /**

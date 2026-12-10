@@ -5,6 +5,7 @@ import { arraySupport } from "yugajs/extension/array-support";
 import { bigIntSupport } from "yugajs/extension/big-int-support";
 import { buddhistEra } from "yugajs/extension/buddhist-era";
 import { calendar, type CalendarFormats } from "yugajs/extension/calendar";
+import { calendarSystems } from "yugajs/extension/calendar-systems";
 import { customParseFormat } from "yugajs/extension/custom-parse-format";
 import { dayOfYear } from "yugajs/extension/day-of-year";
 import { isBetween } from "yugajs/extension/is-between";
@@ -36,6 +37,7 @@ yuga.extend(arraySupport);
 yuga.extend(bigIntSupport);
 yuga.extend(buddhistEra);
 yuga.extend(calendar);
+yuga.extend(calendarSystems);
 yuga.extend(customParseFormat);
 yuga.extend(dayOfYear);
 yuga.extend(isBetween);
@@ -186,6 +188,15 @@ export const others: (yuga.Yuga | null)[] = [
   yuga.recurrence({ freq: "weekly", byDay: "MO" }, day).next(),
   yuga.parseZone("2024-01-01T10:00:00+05:00"),
   yuga.parseZone("2024-01-01 10:00 +05:00", "YYYY-MM-DD HH:mm Z", true),
+];
+// calendar systems (extension) next to the calendar words of `calendar()`: a known id is the instance
+export const calendars: (yuga.Yuga | string | number)[] = [
+  day.calendar("persian").add(1, "month"),
+  day.calendar("hebrew").monthCode(),
+  day.calendar("islamic-umalqura").year(),
+  day.calendar(),
+  yuga.calendar("persian"),
+  yuga("2024-05-15", { calendar: "persian" }),
 ];
 // round, floor and ceil (extension) next to core's startOf
 export const rounded: yuga.Yuga[] = [

@@ -1,0 +1,84 @@
+import jalaliday from "jalali-plugin-dayjs";
+import { describe, test } from "vitest";
+import { calendarSystems } from "yugajs/extension/calendar-systems";
+import { compare, fixtures, libraries } from "./libraries.js";
+
+const { yuga, dayjs } = libraries;
+const { date, zone } = fixtures;
+
+// NOTE: yugajs's `calendar-systems` extension against Temporal's `withCalendar` (the same results)
+// and the Persian plugin of Day.js (it has the tables of one calendar).
+// An instance in another calendar reads its fields through Temporal, an ISO one only pays a check of
+// its locale name when the extension is installed: the ISO benchmarks below (same as `display` and
+// `manipulate` without it) don't move.
+yuga.extend(calendarSystems);
+dayjs.extend(jalaliday);
+
+describe("Calendar systems", () => {
+  const persian = yuga(date).calendar("persian");
+  const persianZoned = yuga.tz(date, zone).calendar("persian");
+  const hebrew = yuga(date).calendar("hebrew");
+  const jalali = (<{ calendar(id: string): ReturnType<typeof dayjs> }>(
+    (<unknown>dayjs(date))
+  )).calendar("jalali");
+  const temporal = persian.toTemporal().withCalendar("persian");
+  const iso = yuga(date);
+
+  test(
+    "the year of a Persian date",
+    compare({
+      yugajs: () => yuga(date).calendar("persian").year(),
+      dayjs: () => jalali.year(),
+      temporal: () => temporal.year,
+    })
+  );
+
+  test(
+    "the month of a Persian date, fields cached",
+    compare({
+      yugajs: () => persian.month(),
+      dayjs: () => jalali.month(),
+      temporal: () => temporal.month - 1,
+    })
+  );
+
+  test(
+    "add a month to a Persian date",
+    compare({
+      yugajs: () => persian.add(1, "month"),
+      dayjs: () => jalali.add(1, "month"),
+      temporal: () => temporal.add({ months: 1 }),
+    })
+  );
+
+  test(
+    "the start of a Persian month in a time zone",
+    compare({
+      yugajs: () => persianZoned.startOf("month"),
+      temporal: () => temporal.with({ day: 1 }).startOfDay(),
+    })
+  );
+
+  test(
+    "format a Persian date",
+    compare({
+      yugajs: () => persian.format("YYYY/MM/DD MMMM"),
+      dayjs: () => jalali.format("YYYY/MM/DD MMMM"),
+    })
+  );
+
+  test(
+    "add a month to a Hebrew date",
+    compare({
+      yugajs: () => hebrew.add(1, "month"),
+      temporal: () => hebrew.toTemporal().withCalendar("hebrew").add({ months: 1 }),
+    })
+  );
+
+  test(
+    "ISO: the year, add a month and the start of a month, with the extension installed",
+    compare({
+      yugajs: () => iso.add(1, "month").startOf("month").year(),
+    })
+  );
+});

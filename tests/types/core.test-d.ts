@@ -287,6 +287,10 @@ day.floor("hour");
 day.ceil("hour");
 // @ts-expect-error -- yugajs/extension/is-dst.
 day.isDST();
+// @ts-expect-error -- yugajs/extension/calendar-systems.
+day.monthCode();
+// @ts-expect-error -- yugajs/extension/calendar-systems.
+yuga.calendar("persian");
 // @ts-expect-error -- yugajs/plugin/duration.
 yuga.duration(1);
 // @ts-expect-error -- yugajs/plugin/duration-format (and yugajs/plugin/duration).

@@ -374,9 +374,11 @@ const fromMatch = (
   // NOTE: 12 AM is midnight and 12 PM is noon, hours past 12 are already 24-hour (Day.js, Moment.js).
   if (pm !== undefined && values[3]! < 13) values[3] = (values[3]! % 12) + (pm ? 12 : 0);
 
-  return offset === undefined
-    ? $.fromWall(values, timeZone)
-    : $.fromWall(values, "UTC") - offset * 6e4;
+  // NOTE: In the config's calendar with `yugajs/extension/calendar-systems`.
+  const toEpoch = (zone: string | undefined) =>
+    $.calendar.fromWall?.(config, values, zone) ?? $.fromWall(values, zone);
+
+  return offset === undefined ? toEpoch(timeZone) : toEpoch("UTC") - offset * 6e4;
 };
 
 /**
