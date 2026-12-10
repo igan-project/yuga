@@ -77,7 +77,7 @@ const temporal = (
   const from = a.toTemporal();
 
   return from
-    .until(from.add({ milliseconds: b.$e - a.$e }), {
+    .until(b.toTemporal().withTimeZone(from.timeZoneId), {
       largestUnit: largestUnit as Temporal.PluralizeUnit<Temporal.DateUnit>,
       smallestUnit: smallestUnit as Temporal.PluralizeUnit<Temporal.DateUnit | Temporal.TimeUnit>,
       roundingMode: (reverse[roundingMode] ?? roundingMode) as "trunc",
@@ -185,6 +185,52 @@ describe("preciseDiff", () => {
       // NOTE: `other` is moved into the zone of the first instance.
       expect(a.preciseDiff(yuga.utc("2024-03-30T23:00")).toISOString()).toBe("P1D");
       expect(yuga.utc("2024-03-30T23:00").preciseDiff(a).toISOString()).toBe("-PT23H");
+    });
+
+    it("should count calendar units in the first instance's zone in every form", () => {
+      const a = yuga.tz("2024-04-01T00:00", "Europe/Berlin");
+      const b = yuga.utc("2024-03-30T23:00");
+
+      expect(a.preciseDiff(b).toISOString()).toBe("P1D");
+      expect(a.preciseDiff(b, true)).toMatchObject({ days: 1, hours: 0, firstDateWasLater: true });
+      expect(yuga.preciseDiff(a, b)).toBe("1 day");
+      expect(yuga.preciseDiff(b, a)).toBe("23 hours");
+      expect(b.preciseDiff(a, true)).toMatchObject({
+        days: 0,
+        hours: 23,
+        firstDateWasLater: false,
+      });
+    });
+
+    it("should be exact at the ends of the range", () => {
+      const first = yuga.utc(-8.64e15);
+      const last = yuga.utc(8.64e15 - 1);
+      const span = last.preciseDiff(first, { largest: "hour" });
+
+      expect(parts(span)).toEqual([0, 0, 0, 0, 4799999999, 59, 59, 999]);
+      expect(parts(first.preciseDiff(last, { largest: "hour" }))).toEqual(
+        parts(span).map((part) => -part + 0)
+      );
+    });
+
+    it("should accept the spellings of units of the rest of yuga", () => {
+      const a = yuga.utc("2025-03-02T13:45:30.500");
+      const b = yuga.utc("2024-01-01");
+      const longer = a.preciseDiff(b, { largest: "years", smallest: "second" });
+
+      for (const [largest, smallest] of [
+        ["y", "s"],
+        ["Years", "Seconds"],
+        ["YEAR" as "year", "SECOND" as "second"],
+      ] as const)
+        expect(parts(a.preciseDiff(b, { largest, smallest }))).toEqual(parts(longer));
+
+      expect(a.preciseDiff(b, { largest: "M", smallest: "d" }).toISOString()).toBe("P14M1D");
+      expect(parts(a.preciseDiff(b, { largest: "w", smallest: "D" }))).toEqual([
+        0, 0, 60, 6, 0, 0, 0, 0,
+      ]);
+      expect(a.preciseDiff(b, { largest: "h", smallest: "m" }).toISOString()).toBe("PT10237H45M");
+      expect(a.preciseDiff(b, { largest: "s", smallest: "ms" }).asMilliseconds()).toBe(+a - +b);
     });
 
     it("should accept parsables and an instance in the system's zone", () => {

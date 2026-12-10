@@ -8,16 +8,16 @@ declare module "yugajs" {
      */
     export interface PreciseDiffOptions {
       /**
-       * The largest unit of the duration, `"year"` by default (Temporal's names, `"month"` or
-       * `"months"`, there is no quarter).
+       * The largest unit of the duration, `"year"` by default: any spelling of a unit (`"M"`,
+       * `"months"`) but the quarter, which Temporal doesn't have.
        */
-      largest?: "auto" | Temporal.PluralizeUnit<Temporal.DateUnit | Temporal.TimeUnit>;
+      largest?: yuga.Unit;
 
       /**
        * The smallest unit, `"millisecond"` by default: the rest is rounded by `roundingMode`
        * (`"day"` for "1 year 2 months 3 days").
        */
-      smallest?: Temporal.PluralizeUnit<Temporal.DateUnit | Temporal.TimeUnit>;
+      smallest?: yuga.Unit;
 
       /**
        * How the smallest unit is rounded, Temporal's rounding modes of the signed duration:
@@ -77,8 +77,10 @@ declare module "yugajs" {
        *
        * Calendar units are measured on the wall clock in the instance's time zone (`other` is moved
        * into it), time units are exact. A month end follows Temporal (January 31 plus 1 month is
-       * the last day of February, the same as `add`), so `a.subtract(a.preciseDiff(b))` is `b` when
-       * nothing is rounded. Invalid instances give an invalid duration.
+       * the last day of February, the same as `add`), so
+       * `a.toTemporal().subtract(a.preciseDiff(b).toTemporal())` is `b` when nothing is rounded
+       * (the `duration` plugin's `subtract` clamps the years and then the months, which differs
+       * from Temporal for a day past the 28th). Invalid instances give an invalid duration.
        *
        * @example
        *   yuga("2025-03-01").preciseDiff("2024-01-31", { smallest: "day" }); // 1 year 1 month 1 day
@@ -102,9 +104,19 @@ declare module "yugajs" {
 }
 
 /**
- * The options of the plugins' object, down to the second.
+ * Temporal's names of the units by short unit (`yuga.$.unit`), the date is a day.
  */
-const second: yuga.PreciseDiffOptions = { smallest: "second" };
+const names: Partial<Record<yuga.Unit.Short, string>> = {
+  y: "year",
+  M: "month",
+  w: "week",
+  d: "day",
+  D: "day",
+  h: "hour",
+  m: "minute",
+  s: "second",
+  ms: "millisecond",
+};
 
 /**
  * The modes of the other direction, the duration is the difference from the instance to `other`
@@ -118,39 +130,50 @@ const reverse: Record<string, string> = {
 };
 
 /**
- * Temporal's duration from `from` to `to`, measured in the time zone of `from`, `undefined` when
- * either is invalid. Temporal throws a `RangeError` for a unit it doesn't know.
- *
- * NOTE: `to` is `from` moved by the exact time between them: the same instant in its zone.
- */
-const until = (
-  from: yuga.Yuga,
-  to: yuga.Yuga,
-  { largest = "year", smallest = "millisecond", roundingMode = "trunc" }: yuga.PreciseDiffOptions,
-  negate?: boolean
-): Temporal.Duration | undefined => {
-  const start = from.$T;
-
-  if (!start || !to.$T) return;
-
-  const result = start.until(start.add({ milliseconds: to.$e - from.$e }), {
-    largestUnit: largest,
-    smallestUnit: smallest,
-    roundingMode: <yuga.PreciseDiffOptions["roundingMode"]>(
-      ((negate && reverse[roundingMode]) || roundingMode)
-    ),
-  });
-
-  return negate ? result.negated() : result;
-};
-
-/**
  * Adds `preciseDiff()` and `yuga.preciseDiff()`. `yugajs/extension/precise-diff`.
  *
  * NOTE: Installs the `duration` plugin (`yugajs/plugin/duration`) for durations.
  */
 export const preciseDiff: yuga.Extension<undefined> = (_, { prototype }, factory) => {
   factory.plug(duration);
+
+  const named = (unit: yuga.Unit): string => {
+    const name = names[<yuga.Unit.Short>factory.$.unit(unit)];
+
+    if (!name) throw new RangeError("Invalid unit");
+
+    return name;
+  };
+
+  /**
+   * Temporal's duration from `from` to `to`, `undefined` when either is invalid. Both are measured
+   * on the wall clock in the time zone of `zone` (an instance), the same instants moved into it.
+   * Temporal throws a `RangeError` when the smallest unit is larger than the largest.
+   *
+   * NOTE: `withTimeZone` keeps the exact instant, `to.$e - from.$e` as milliseconds would round at
+   * the ends of the range.
+   */
+  const until = (
+    from: yuga.Yuga,
+    to: yuga.Yuga,
+    zone: yuga.Yuga,
+    { largest = "year", smallest = "ms", roundingMode = "trunc" }: yuga.PreciseDiffOptions,
+    negate?: boolean
+  ): Temporal.Duration | undefined => {
+    const id = zone.$T?.timeZoneId;
+
+    if (!from.$T || !to.$T || !id) return;
+
+    const result = from.$T.withTimeZone(id).until(to.$T.withTimeZone(id), {
+      largestUnit: <"year">named(largest),
+      smallestUnit: <"year">named(smallest),
+      roundingMode: <yuga.PreciseDiffOptions["roundingMode"]>(
+        ((negate && reverse[roundingMode]) || roundingMode)
+      ),
+    });
+
+    return negate ? result.negated() : result;
+  };
 
   prototype.preciseDiff = function (
     this: yuga.Yuga,
@@ -162,7 +185,8 @@ export const preciseDiff: yuga.Extension<undefined> = (_, { prototype }, factory
     // NOTE: `never` for both overloads.
     if (options === true) {
       const firstDateWasLater = this.$e > that.$e;
-      // NOTE: Measured from the earlier of the two, the same as the plugin.
+      const second: yuga.PreciseDiffOptions = { smallest: "s" };
+      // NOTE: Measured from the earlier of the two, the same as the plugin, in this instance's zone.
       const {
         years = NaN,
         months = NaN,
@@ -170,12 +194,13 @@ export const preciseDiff: yuga.Extension<undefined> = (_, { prototype }, factory
         hours = NaN,
         minutes = NaN,
         seconds = NaN,
-      } = (firstDateWasLater ? until(that, this, second) : until(this, that, second)) ?? {};
+      } = (firstDateWasLater ? until(that, this, this, second) : until(this, that, this, second)) ??
+      {};
 
       return <never>{ years, months, days, hours, minutes, seconds, firstDateWasLater };
     }
 
-    return <never>factory.duration(until(this, that, options, true) ?? NaN);
+    return <never>factory.duration(until(this, that, this, options, true) ?? NaN);
   };
 
   factory.preciseDiff = (a, b) =>
