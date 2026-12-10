@@ -89,14 +89,39 @@ const ids = new Map<string, string>();
  *
  * @throws { RangeError } When the calendar is unknown.
  */
-const canonical = (id: string): string => new Temporal.PlainDate(1970, 1, 1, id).calendarId;
+const canonical = (id: string): string =>
+  (canonicals ??= new Set(
+    Intl.supportedValuesOf("calendar").filter((value) => {
+      try {
+        return new Temporal.PlainDate(1970, 1, 1, value).calendarId === value;
+      } catch {
+        return false;
+      }
+    })
+  )).has(id)
+    ? id
+    : new Temporal.PlainDate(1970, 1, 1, id).calendarId;
+
+/**
+ * The calendar ids that are Temporal's own (`Intl`'s that Temporal returns as they are), built
+ * once: `canonical` returns them without a Temporal date, others (aliases such as `"islamicc"`,
+ * other cases, unknown ids) are Temporal's.
+ *
+ * NOTE: perf, a Temporal date took 165 ns of the 400 of `calendar(id)`.
+ */
+let canonicals: Set<string> | undefined;
 
 /**
  * The calendar of a locale name, `undefined` for none or an unknown one (`Intl` ignores those).
  */
 const known = (name: string): string | undefined => {
+  const id = CA.exec(name)?.[2]!.slice(1);
+
+  // NOTE: perf, a name without a calendar doesn't throw (2 µs).
+  if (id === undefined) return undefined;
+
   try {
-    return canonical(CA.exec(name)![2]!.slice(1));
+    return canonical(id);
   } catch {
     return undefined;
   }
@@ -539,21 +564,43 @@ export const calendarSystems: yuga.Extension<undefined> = (_, Yuga, factory) => 
   };
 
   /**
+   * The names of `named` by locale name and calendar, bounded by the locales (at most 512 built out
+   * of `Intl`, and the registered ones) and the calendars.
+   *
+   * NOTE: perf, building and registering a name took 160 ns of `calendar(id)` (new strings to look
+   * up), the same name is the same locale.
+   */
+  const localeNames = new Map<string, Map<string, string>>();
+
+  /**
    * The name of a locale with a calendar (the same locale without it for ISO), registered: a locale
    * of its own that has the data of the one it is made of.
    */
   const named = (base: string, calendar: string): string => {
-    const stripped = base.replace(CA, "$1").replace(/-u$/, "");
-    const name = `${stripped}${/-u-/.test(stripped) ? "" : "-u"}-ca-${calendar}`;
+    let byCalendar = localeNames.get(base);
+    let name = byCalendar?.get(calendar);
 
-    return calendar === "iso8601"
-      ? stripped
-      : (factory.locale(
-          name,
-          factory.locales[name] ??
-            Object.create(factory.locales[stripped] ?? factory.en, { name: { value: name } }),
-          true
-        ) ?? name);
+    if (name === undefined) {
+      // NOTE: Most names have no extension ("en", "fa"), nothing to strip.
+      const plain = !base.includes("-u");
+      const stripped = plain ? base : base.replace(CA, "$1").replace(/-u$/, "");
+      const full = `${stripped}${!plain && /-u-/.test(stripped) ? "" : "-u"}-ca-${calendar}`;
+
+      name =
+        calendar === "iso8601"
+          ? stripped
+          : (factory.locale(
+              full,
+              factory.locales[full] ??
+                Object.create(factory.locales[stripped] ?? factory.en, { name: { value: full } }),
+              true
+            ) ?? full);
+
+      if (!byCalendar) localeNames.set(base, (byCalendar = new Map()));
+      byCalendar.set(calendar, name);
+    }
+
+    return name;
   };
 
   // NOTE: An unknown calendar is ignored (the `calendar` option of a config).
