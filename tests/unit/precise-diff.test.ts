@@ -7,9 +7,14 @@ import utc from "dayjs/plugin/utc.js";
 import dayjsPreciseRange from "dayjs-precise-range";
 import fc from "fast-check";
 import moment from "moment";
-import "moment-precise-range-plugin";
+// @ts-expect-error -- Vite's `?raw` text import has no types here.
+import momentPreciseRange from "moment-precise-range-plugin/moment-precise-range.js?raw";
 import { beforeAll, describe, expect, it } from "vitest";
 import * as arb from "./arbitraries.js";
+
+// NOTE: The plugin is a script that `require`s Moment.js, in a browser the one Vite serves has no
+// `fn` (see `round.test.ts`): it is run with the Moment.js the tests import.
+new Function("require", <string>momentPreciseRange)(() => moment);
 
 dayjs.extend(utc);
 dayjs.extend(dayjsPreciseRange);
