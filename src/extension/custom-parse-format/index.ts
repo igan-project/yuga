@@ -73,10 +73,11 @@ const parsers: Record<string, Parser> = Object.create(null);
 let compiled = 0;
 
 /**
- * A word in a parsed string (a month name), and words separated by spaces (a meridiem: `Intl`'s
- * aren't 2 Latin letters, "ДП", "午後", "a. m.", Hebrew's "יום א׳" weekdays).
+ * A word in a parsed string (a month name, it can start with a digit: Japanese "5月"), and words
+ * separated by spaces (a meridiem: `Intl`'s aren't 2 Latin letters, "ДП", "午後", "a. m.", Hebrew's
+ * "יום א׳" weekdays).
  */
-const word = "([^\\d\\s\\-_:/,()]+)";
+const word = "(\\d?[^\\d\\s\\-_:/,()]+)";
 const words = "([^\\d\\s\\-_:/,()]+(?:\\s[^\\d\\s\\-_:/,()]+)*)";
 
 // NOTE: The order of the keys is for reading only, `compile` sorts the names longest first (`YYYY`
@@ -222,6 +223,8 @@ const isAfternoon = (input: string, localeData: yuga.Locale): boolean | undefine
  * "мая" next to "май"), the same as Day.js's `customParseFormat`. `-1` when unknown.
  */
 const monthIndexOf = (name: string, token: string, localeData: yuga.Locale) => {
+  // NOTE: Limit, the names are the locale's Gregorian ones. The names of another calendar's months
+  // (`fa-u-ca-persian`'s "اسفند") aren't read, use numbers (`D M YYYY`) with `calendar`.
   const { months, monthsShort } = localeData;
   const lower = name.toLowerCase();
   // NOTE: Locales without short names read the first 3 letters of the names, the same as `MMM`.

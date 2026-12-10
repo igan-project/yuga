@@ -280,15 +280,29 @@ const probe = new Date(0);
  * NOTE: The id of the system's time zone is cached (perf, reading it takes 150 ns), a runtime
  * change of `TZ` reads it again unless the previous time zone had the same offset at the instance.
  */
-export const systemWindowOf = ({ $e, h, m, s, ms }: yuga.Yuga): OffsetWindow => {
+export const systemWindowOf = (instance: yuga.Yuga): OffsetWindow => {
+  const $e = instance.$e;
   let window = offsetWindowOf($e, (systemZone ??= Temporal.Now.timeZoneId()));
   // NOTE: perf, a division rather than `%`, which is slow on doubles.
-  const days = ($e + window[2] - ((h * 60 + m) * 60 + s) * 1e3 - ms) / 864e5;
+  const days = ($e + window[2] - timeOf(instance)) / 864e5;
 
   if (days !== Math.floor(days))
     window = offsetWindowOf($e, (systemZone = Temporal.Now.timeZoneId()));
 
   return window;
+};
+
+/**
+ * The offset of an instance in milliseconds: its wall clock as UTC less its epoch. In another
+ * calendar the wall clock has the ISO date (indexes 10 to 12 of the fields), not the calendar's.
+ */
+const offsetOf = (instance: yuga.Yuga): number => {
+  const wall = wallOf(instance);
+  const c = (<Writable>instance).$c!;
+
+  if (c.length > 10) wall.splice(0, 3, ...c.slice(10, 13));
+
+  return fromWall(wall, "UTC") - instance.$e;
 };
 
 /**
@@ -364,7 +378,7 @@ const acrossTransition = (
   if (epoch - 864e5 >= before[0] && epoch + 864e5 < after[1] && before[1] >= after[0])
     return timeClip(
       earlier < before[1]
-        ? later >= after[0] && prefer && fromWall(wallOf(prefer), "UTC") - prefer.$e === after[2]
+        ? later >= after[0] && prefer && offsetOf(prefer) === after[2]
           ? later
           : earlier
         : later < after[0]
@@ -396,7 +410,21 @@ export const fromWall = (wall: Wall, timeZone: string | undefined, prefer?: yuga
   const short = year > -1 && year < 100;
 
   if (isUndefined(timeZone) && !prefer) {
-    if (!short) return new Date(year, month, date, hour, minute, second, millisecond).getTime();
+    if (!short) {
+      // NOTE: perf, `Date`'s local constructor takes 90 ns. Two days away from any transition of
+      // the cached system zone, the wall clock less its offset, checked against `Date` (its id may
+      // be stale after a runtime change of `TZ`, see `systemWindowOf`).
+      const utc = Date.UTC(year, month, date, hour, minute, second, millisecond);
+      const window =
+        Math.abs(utc) < 8.63e15 && offsetWindowOf(utc, (systemZone ??= Temporal.Now.timeZoneId()));
+
+      if (window && utc - 1.728e8 >= window[0] && utc + 1.728e8 < window[1]) {
+        probe.setTime(utc - window[2]);
+        if (probe.getTimezoneOffset() * -6e4 === window[2]) return utc - window[2];
+      }
+
+      return new Date(year, month, date, hour, minute, second, millisecond).getTime();
+    }
 
     const local = new Date(0);
     local.setFullYear(year, month, date);
@@ -442,7 +470,7 @@ export const fromWall = (wall: Wall, timeZone: string | undefined, prefer?: yuga
   }
 
   if (prefer) {
-    const offset = fromWall(wallOf(prefer), "UTC") - prefer.$e;
+    const offset = offsetOf(prefer);
     const preferred = timeClip(epoch - offset);
 
     // NOTE: The system's time zone reads the offset off `Date` (perf, cheaper than its
@@ -484,33 +512,29 @@ export const wallEpoch = (
 ): number => calendar.fromWall?.(instance, wall, zone, prefer) ?? fromWall(wall, zone, prefer);
 
 /**
- * The number of days in a (0-indexed, overflowing) month, `NaN` when either value isn't finite.
- */
-export const daysInMonth = (year: number, month: number): number => {
-  const index = month - Math.floor(month / 12) * 12;
-  const fullYear = year + (month - index) / 12;
-
-  // NOTE: Months alternate between 31 and 30 days, restarting in August.
-  return index === 1
-    ? fullYear % 4 || (!(fullYear % 100) && fullYear % 400)
-      ? 28
-      : 29
-    : 31 - ((index % 7) % 2);
-};
-
-/**
- * The number of days in a year (any year, 0-99 and negative ones included).
- */
-export const daysInYear = (year: number): number => daysInMonth(year, 1) + 337;
-
-/**
  * 1 in a leap year, 0 in a common one, for a whole year (any year, 0-99 and negative ones
  * included).
  *
- * NOTE: perf, integer arithmetic (see `weekOfYear`), `daysInMonth` takes any value.
+ * NOTE: perf, integer arithmetic (see `weekOfYear`). It is meant for whole years, as `daysInMonth`
+ * and `weekOfYear` call it: a fraction is truncated (`leapDay(2024.5)` is 1).
  */
-export const leapDay = (year: number): number =>
-  +(!(year & 3) && (year % 100 !== 0 || year % 400 === 0));
+const leapDay = (year: number): number => +(!(year & 3) && (year % 100 !== 0 || year % 400 === 0));
+
+/**
+ * The number of days in a (0-indexed, overflowing) month, `NaN` when the month isn't finite (the
+ * year is assumed to be a whole one).
+ */
+export const daysInMonth = (year: number, month: number): number => {
+  const index = month - Math.floor(month / 12) * 12;
+
+  // NOTE: Months alternate between 31 and 30 days, restarting in August.
+  return index === 1 ? 28 + leapDay(year + (month - index) / 12) : 31 - ((index % 7) % 2);
+};
+
+/**
+ * The time of the day in milliseconds, from the fields.
+ */
+export const timeOf = ({ h, m, s, ms }: yuga.Yuga): number => ((h * 60 + m) * 60 + s) * 1e3 + ms;
 
 /**
  * Whether an instance is in another calendar than the ISO one: its fields were built when it was

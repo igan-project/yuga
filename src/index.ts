@@ -2,6 +2,7 @@ import { diff } from "./diff.js";
 import { format, isoYear, offsetString, pad } from "./format.js";
 import {
   calendar,
+  daysInMonth,
   fieldsAt,
   fromEpoch,
   hasCalendar,
@@ -15,7 +16,6 @@ import {
   timeClip,
   wallEpoch,
   wallOf,
-  leapDay,
   weekOfYear,
   zoneIdOf,
   type Fields,
@@ -555,6 +555,17 @@ export class Yuga {
 
   isSame(that: yuga.Parsable, unit?: yuga.Unit | "isoWeek"): boolean {
     const epoch = epochOf(that);
+    const short = unit && shortUnit(unit);
+
+    // NOTE: perf, years and quarters compare the fields of the epoch in the instance's time zone:
+    // their bounds are two wall clocks to resolve, across a transition half of the time. Near the
+    // ends of the range a bound can be past it (invalid, so nothing is the same), as below.
+    if ((short === "y" || short === "q") && Math.abs(this.$e) < 8.6e15 && !hasCalendar(this)) {
+      const [year, month] = fieldsAt(epoch, this.$z);
+
+      return year === this.y && (short === "y" || ~~(month! / 3) === ~~(this.M / 3));
+    }
+
     const [start, end] = boundsOfUnit(this, unit, 3);
 
     return start <= epoch && epoch <= end;
@@ -640,11 +651,9 @@ export class Yuga {
 
   daysInMonth(): number {
     const fields = fieldsOf(this);
-    const M = fields[1]!;
 
-    // NOTE: perf, integer arithmetic on the cached month (see `weekOfYear`), `NaN` when invalid. Months
-    // alternate between 31 and 30 days, restarting in August.
-    return M === 1 ? 28 + leapDay(fields[0]!) : 31 - ((M % 7) % 2);
+    // NOTE: `NaN` when invalid.
+    return daysInMonth(fields[0]!, fields[1]!);
   }
 
   utcOffset(): number;
@@ -834,7 +843,7 @@ yuga.tz = Object.assign(
 
 yuga.utc = (
   parsable?: yuga.Parsable,
-  template?: string,
+  template?: string | readonly string[],
   preset?: string | yuga.Locale | boolean,
   strict?: boolean
 ) => build(parsable, template, preset, strict, true);
@@ -865,6 +874,15 @@ declare namespace yuga {
     day(): number;
     day(value: number): yuga.Yuga;
 
+    /**
+     * Get the ISO week of the year (weeks start on Monday, the first week contains January 4th), or
+     * set it.
+     *
+     * NOTE: Not Day.js's `weekOfYear`, which is the week of the locale
+     * (`dayjs("2023-01-01").week()` is 1, `yuga("2023-01-01").week()` is 52). With
+     * `yugajs/extension/weeks`, `format("w")` is the locale's week while `week()` stays the ISO
+     * week, the same as `format("W")`.
+     */
     week(): number;
     week(value: number): yuga.Yuga;
 
@@ -1025,14 +1043,23 @@ declare namespace yuga {
     diff(that?: Parsable, unit?: Unit, options?: boolean | DiffOptions): number;
 
     /**
-     * Formats with a template, Day.js's `format` and its `advancedFormat` tokens, in the instance's
-     * locale. Text in brackets is escaped (`"[Today is] dddd"`).
+     * Formats with a template, Day.js's `format` and the `Do` and `Q` tokens of its
+     * `advancedFormat`, in the instance's locale. Text in brackets is escaped (`"[Today is]
+     * dddd"`).
      *
      * - `YY YYYY M MM MMM MMMM D DD Do d dd ddd dddd H HH h hh a A m mm s ss SSS Z ZZ Q`
-     * - `w ww` the week of the locale (its `weekStart` and `yearStart`), `W WW` the ISO week.
+     * - `yugajs/extension/weeks` adds `w ww` (the week of the locale, its `weekStart` and
+     *   `yearStart`) and `W WW` (the ISO week), without it they are literal text.
+     * - `yugajs/extension/advanced-format` adds `X x k kk wo gggg GGGG z zzz`, and
+     *   `yugajs/extension/localized-format` adds `LT LTS L LL LLL LLLL` and the short `l ll lll
+     *   llll`.
      *
      * NOTE: With no template it is ISO 8601 with the offset (`"2024-05-15T06:00:00-04:00"`, and
      * `"…Z"` in UTC), invalid instances are the locale's `invalidDate` (`"Invalid Date"`).
+     *
+     * NOTE: A bracket literal of more than 256 characters isn't literal, its text is formatted as
+     * tokens (Day.js keeps it), and the `[` and `]` stay in the output as literal characters:
+     * `format("[" + "a".repeat(300) + "]")` keeps the brackets and formats each `a` as `am`/`pm`.
      *
      * @example
      *   yuga("2024-05-15").format("dddd, MMMM Do YYYY"); // "Wednesday, May 15th 2024"
@@ -1371,12 +1398,14 @@ declare namespace yuga {
     };
 
     /**
-     * Create an instance in UTC, the same as `yuga(parsable, format, locale, strict)` with `utc:
-     * true` (Day.js's `dayjs.utc`). A format needs `yugajs/extension/custom-parse-format`.
+     * Create an instance, the same as `yuga(parsable, format, locale, strict)` with `utc: true`
+     * (Day.js's `dayjs.utc`): in the `"UTC"` time zone, except a parsable that has a time zone of
+     * its own (a Yuga instance, `Temporal.ZonedDateTime`), which keeps it. A format, or a list of
+     * formats, needs `yugajs/extension/custom-parse-format`.
      */
     utc(
       parsable?: Parsable,
-      format?: string,
+      format?: string | readonly string[],
       locale?: string | Locale | boolean,
       strict?: boolean
     ): Yuga;

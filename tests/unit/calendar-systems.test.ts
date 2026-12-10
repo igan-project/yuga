@@ -96,10 +96,20 @@ const intl = (
   calendar: string,
   type: Intl.DateTimeFormatPartTypes,
   options: Intl.DateTimeFormatOptions
-) =>
-  new Intl.DateTimeFormat(locale, { calendar, timeZone: "UTC", ...options })
-    .formatToParts(instant)
-    .find((part) => part.type === type)?.value ?? "";
+) => {
+  const parts = new Intl.DateTimeFormat(locale, {
+    calendar,
+    timeZone: "UTC",
+    ...options,
+  }).formatToParts(instant);
+  const from = parts.findIndex((part) => part.type === type);
+
+  // NOTE: A month alone has what follows it (Japanese's "5月").
+  return parts
+    .filter((_, at) => at === from || (type === "month" && !options.day && at > from))
+    .map((part) => part.value)
+    .join("");
+};
 
 describe("calendarSystems", () => {
   it("should list the calendars of the engine", () => {

@@ -1,5 +1,6 @@
 import { calendarSystems } from "@/extension/calendar-systems/index.js";
 import { customParseFormat } from "@/extension/custom-parse-format/index.js";
+import { localizedFormat } from "@/extension/localized-format/index.js";
 import { weeks } from "@/extension/weeks/index.js";
 import { yuga } from "@/index.js";
 import { recurrence } from "@/plugin/recurrence/index.js";
@@ -177,6 +178,36 @@ describe("Recurrence", () => {
   });
 });
 
+describe("Preferred offset", () => {
+  // NOTE: The second 01:30 of the 2024 fall back in New York (the tests' system time zone).
+  const second = "2024-11-03T06:30:00Z";
+
+  it.each([
+    ["a time zone", { zone: "America/New_York" }],
+    ["the system's time zone", {}],
+  ])("should keep the offset of a repeated hour in %s", (_, config) => {
+    const persian = yuga(second, { ...config, calendar: "persian" });
+    const iso = yuga(second, config);
+
+    expect(persian.set("hour", 1.5).toISOString()).toBe("2024-11-03T06:30:00.000Z");
+    expect(persian.set("minute", 0.5).toISOString()).toBe("2024-11-03T06:00:00.000Z");
+    expect(persian.set("hour", 1.5).valueOf()).toBe(iso.set("hour", 1.5).valueOf());
+    expect(persian.set("minute", 0.5).valueOf()).toBe(iso.set("minute", 0.5).valueOf());
+  });
+
+  it.each([
+    ["a time zone", { zone: "America/New_York" }],
+    ["the system's time zone", {}],
+  ])("should keep it setting the year and month in %s", (_, config) => {
+    const persian = yuga(second, { ...config, calendar: "persian" });
+
+    // NOTE: The 13th of the 8th month of 1397 is 2018-11-04, the second 01:30 of that fall back too.
+    expect(persian.set("year", 1397).toISOString()).toBe("2018-11-04T06:30:00.000Z");
+    expect(persian.set("year", 1403.5).toISOString()).toBe(second.replace(":00Z", ":00.000Z"));
+    expect(persian.set("month", 7.5).toISOString()).toBe("2024-11-03T06:30:00.000Z");
+  });
+});
+
 describe("Format tokens", () => {
   it("should keep a token added for dates only, and read other templates literally", () => {
     const date = yuga.utc("2024-05-15");
@@ -189,5 +220,39 @@ describe("Format tokens", () => {
     expect(date.format("YYYY XYZ")).toBe("2024 in date");
     expect(yuga.$.formatToken("constructor", () => "a")).toBeUndefined();
     expect(yuga.$.formatToken("toString", () => "b")).toBeUndefined();
+  });
+});
+
+// NOTE: Not literal names, the ICU data of an engine may lack `dz`.
+const part = (month: "long" | "short") =>
+  new Intl.DateTimeFormat("dz", { calendar: "gregory", month })
+    .formatToParts(new Date(2024, 0, 15))
+    .find(({ type }) => type === "month")!.value;
+
+describe("Intl names", () => {
+  it("should not repeat the prefix of a Dzongkha month", () => {
+    expect(yuga("2024-01-15").locale("dz").format("MMMM")).toBe(part("long"));
+    expect(yuga("2024-01-15").locale("dz").format("MMM")).toBe(part("short"));
+  });
+
+  it("should keep the literal of a month in another calendar", () => {
+    expect(yuga("2024-05-15").locale("ja").calendar("japanese").format("MMMM")).toBe("5月");
+    expect(yuga("2024-05-15").locale("ja").calendar("japanese").format("MMM")).toBe("5月");
+  });
+
+  it("should write localized templates in the Gregorian calendar", () => {
+    yuga.extend(localizedFormat);
+
+    for (const name of ["ps", "fa", "fa-AF", "ckb-IR"]) {
+      const text = yuga("2024-05-15").locale(name).format("LL");
+
+      expect(text).not.toMatch(/AP|١٤٠٣|۱۴۰۳/);
+      expect(text).toMatch(/2024|۲۰۲۴|٢٠٢٤/);
+    }
+  });
+
+  it("should parse a Japanese month name", () => {
+    expect(yuga("5月", "MMMM", "ja").month()).toBe(4);
+    expect(yuga("2024年5月15日", "YYYY年MMMMD日", "ja").format("YYYY-MM-DD")).toBe("2024-05-15");
   });
 });

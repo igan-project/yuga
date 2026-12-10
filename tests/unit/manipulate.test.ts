@@ -3,7 +3,7 @@ import { boundsOf } from "@/manipulate.js";
 import dayjs from "dayjs";
 import moment from "moment";
 import utc from "dayjs/plugin/utc.js";
-import { test } from "@fast-check/vitest";
+import { fc, test } from "@fast-check/vitest";
 import { describe, expect, it } from "vitest";
 import * as arb from "./arbitraries.js";
 import { zoned } from "./helpers.js";
@@ -566,6 +566,34 @@ describe("Manipulate", () => {
       // NOTE: The second has no end in the range, the same as Day.js and Moment.js (and `"d"`).
       expect(yuga(8.64e15).isSame(8.64e15, "s")).toBe(false);
       expect(yuga(8.64e15).isSameOrBefore(8.64e15, "s")).toBe(true);
+    });
+  });
+
+  // NOTE: Years and quarters compare fields rather than bounds (see `isSame`).
+  describe("isSame by year or quarter", () => {
+    test.prop(
+      [
+        arb.epoch(),
+        arb.epoch(),
+        fc.constantFrom(undefined, "UTC", ...arb.zones),
+        arb.unit(["y", "year", "Q", "quarter"]),
+      ],
+      { numRuns: 3000 }
+    )("should be within the bounds of the unit", (epoch, that, zone, unit) => {
+      const instance = zone ? yuga(epoch).tz(zone) : yuga(epoch);
+      const start = +instance.startOf(unit);
+      const end = +instance.endOf(unit);
+
+      for (const other of [that, start, end, start - 1, end + 1]) {
+        expect(instance.isSame(other, unit)).toBe(start <= other && other <= end);
+      }
+    });
+
+    it("should be false at the ends of the range and for invalid instances", () => {
+      expect(yuga(8.64e15).isSame(8.64e15, "y")).toBe(false);
+      expect(yuga(-8.64e15).isSame(-8.64e15, "Q")).toBe(false);
+      expect(yuga(NaN).isSame(0, "y")).toBe(false);
+      expect(yuga(0).isSame(NaN, "Q")).toBe(false);
     });
   });
 });

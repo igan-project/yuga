@@ -169,7 +169,15 @@ const partOf = (
     );
   }
 
-  return formatter.formatToParts(instance.$e).find((part) => part.type === type)?.value ?? "";
+  const parts = formatter.formatToParts(instance.$e);
+
+  // NOTE: A month alone has what follows it (Japanese's "5月").
+  const from = parts.findIndex((part) => part.type === type);
+
+  return parts
+    .filter((_, at) => at === from || (type === "month" && !withDay && at > from))
+    .map((part) => part.value)
+    .join("");
 };
 
 /**
@@ -301,20 +309,31 @@ export const calendarSystems: yuga.Extension<undefined> = (_, Yuga, factory) => 
       : undefined;
   };
 
-  hooks.add = (instance, value, unit) => {
+  hooks.add = (instance, value, unit, prefer) => {
     const id = idOf(instance.$l);
 
     try {
       // NOTE: Truncated the same as core (`Date`'s setters): the year and month it lands on.
       const by = (current: number, times: number) => Math.trunc(current + value * times) - current;
 
-      return zonedOf(instance, id).add(
+      const zoned = zonedOf(instance, id);
+      const duration =
         unit === "y"
           ? { years: by(instance.y, 1) }
           : unit === "M" || unit === "q"
             ? { months: by(instance.M, unit === "q" ? 3 : 1) }
-            : { days: Math.round(value * (unit === "w" ? 7 : 1)) }
-      ).epochMilliseconds;
+            : { days: Math.round(value * (unit === "w" ? 7 : 1)) };
+
+      // NOTE: A set keeps the offset of the instance in a repeated hour (`fromWall`'s `prefer`).
+      if (!prefer) return zoned.add(duration).epochMilliseconds;
+
+      const iso = zoned.toPlainDate().add(duration).withCalendar("iso8601");
+
+      return (<(wall: number[], zone?: string, prefer?: Instance) => number>factory.$.fromWall)(
+        [iso.year, iso.month - 1, iso.day, instance.h, instance.m, instance.s, instance.ms],
+        instance.$z,
+        instance
+      );
     } catch {
       return NaN;
     }

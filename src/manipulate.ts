@@ -2,15 +2,14 @@ import type { yuga } from "./index.js";
 import {
   calendar,
   daysInMonth,
-  daysInYear,
   fromEpoch,
   fromWall,
   hasCalendar,
-  isUndefined,
   lengths,
   sameWindow,
   shortUnit,
   timeClip,
+  timeOf,
   wallOf,
   systemWindowOf,
   type Writable,
@@ -175,8 +174,8 @@ export const boundsOf = (
 
   // NOTE: Units shorter than a day are absolute time while the offset doesn't change.
   if (size < 864e5) {
-    const { h, m, s, ms, $z } = instance;
-    let start = epoch - ((((h * 60 + m) * 60 + s) * 1e3 + ms) % size);
+    const $z = instance.$z;
+    let start = epoch - (timeOf(instance) % size);
     let next = start + size;
     let window;
 
@@ -211,9 +210,9 @@ export const boundsOf = (
   // start must not be repeated by a fall back, see `sameWindow`. Quarters and years start in
   // another window half of the time, they take the path below.
   if (unit === "d" || unit === "D" || unit === "w" || unit === "M") {
-    const { y, M, D, d, h, m, s, ms } = instance;
+    const { y, M, D, d } = instance;
     const days = unit === "w" ? (d - weekStart + 7) % 7 : unit === "M" ? D - 1 : 0;
-    const begin = epoch - days * 864e5 - (((h * 60 + m) * 60 + s) * 1e3 + ms);
+    const begin = epoch - days * 864e5 - timeOf(instance);
     const until = begin + 864e5 * (unit === "w" ? 7 : unit === "M" ? daysInMonth(y, M) : 1);
 
     if (sameWindow(instance, begin, which === 1 ? begin : until, 1.728e8))
@@ -243,28 +242,6 @@ export const boundsOf = (
   const start = which === 2 ? NaN : fromWall(wall, instance.$z);
 
   if (which === 1) return [start, NaN];
-
-  if (which === 3 && isUndefined(instance.$z)) {
-    // NOTE: In the system's time zone, the start plus the days of the unit is cheaper than another
-    // `Date` from fields. It is the end (plus 1 ms) when it lands on the expected local midnight,
-    // otherwise the offset changed (DST) and the next start is built from the wall clock below.
-    const [year, month, date] = wall;
-    const days =
-      index === 2
-        ? step
-        : index === 1
-          ? daysInMonth(year, month) +
-            (step === 3 ? daysInMonth(year, month + 1) + daysInMonth(year, month + 2) : 0)
-          : daysInYear(year);
-    const next = new Date(start + days * 864e5);
-    const expected =
-      index === 2
-        ? date + step - (date + step > daysInMonth(year, month) ? daysInMonth(year, month) : 0)
-        : 1;
-
-    if (!(next.getHours() || next.getMinutes() || next.getSeconds()) && next.getDate() === expected)
-      return [start, next.getTime() - 1];
-  }
 
   wall[index] += step;
 
