@@ -555,6 +555,17 @@ export class Yuga {
 
   isSame(that: yuga.Parsable, unit?: yuga.Unit | "isoWeek"): boolean {
     const epoch = epochOf(that);
+    const short = unit && shortUnit(unit);
+
+    // NOTE: perf, years and quarters compare the fields of the epoch in the instance's time zone:
+    // their bounds are two wall clocks to resolve, across a transition half of the time. Near the
+    // ends of the range a bound can be past it (invalid, so nothing is the same), as below.
+    if ((short === "y" || short === "q") && Math.abs(this.$e) < 8.6e15 && !hasCalendar(this)) {
+      const [year, month] = fieldsAt(epoch, this.$z);
+
+      return year === this.y && (short === "y" || ~~(month! / 3) === ~~(this.M / 3));
+    }
+
     const [start, end] = boundsOfUnit(this, unit, 3);
 
     return start <= epoch && epoch <= end;

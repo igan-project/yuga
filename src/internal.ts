@@ -397,7 +397,21 @@ export const fromWall = (wall: Wall, timeZone: string | undefined, prefer?: yuga
   const short = year > -1 && year < 100;
 
   if (isUndefined(timeZone) && !prefer) {
-    if (!short) return new Date(year, month, date, hour, minute, second, millisecond).getTime();
+    if (!short) {
+      // NOTE: perf, `Date`'s local constructor takes 90 ns. Two days away from any transition of
+      // the cached system zone, the wall clock less its offset, checked against `Date` (its id may
+      // be stale after a runtime change of `TZ`, see `systemWindowOf`).
+      const utc = Date.UTC(year, month, date, hour, minute, second, millisecond);
+      const window =
+        Math.abs(utc) < 8.63e15 && offsetWindowOf(utc, (systemZone ??= Temporal.Now.timeZoneId()));
+
+      if (window && utc - 1.728e8 >= window[0] && utc + 1.728e8 < window[1]) {
+        probe.setTime(utc - window[2]);
+        if (probe.getTimezoneOffset() * -6e4 === window[2]) return utc - window[2];
+      }
+
+      return new Date(year, month, date, hour, minute, second, millisecond).getTime();
+    }
 
     const local = new Date(0);
     local.setFullYear(year, month, date);
