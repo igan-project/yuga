@@ -87,10 +87,14 @@ declare module "yugajs" {
        * from December (-3 is October) and names the year by the one it ends in, the same as
        * moment-fquarter. It is the extension's (or the locale's) start month when omitted, not
        * moment-fquarter's April. `year` is the calendar year the fiscal year starts in, whatever
-       * `yearNamedBy` is.
+       * `yearNamedBy` is. `start` and `end` are `format("YYYY-MM-DD")`'s, which writes the years
+       * below 1000 and above 9999 its own way (`"+010000-01-01"`, moment-fquarter's is
+       * `"10000-01-01"`).
        *
        * @example
        *   yuga("2024-05-15").fquarter(4).toString(); // "Q1 2024/25"
+       *
+       * @throws { RangeError } When `startMonth` isn't an integer from -12 to 12.
        */
       fquarter(startMonth?: number): FiscalQuarter;
 
@@ -139,12 +143,12 @@ const quarterOf = ({ M }: Instance, month: number): number =>
   Math.floor(((M - month + 12) % 12) / 3) + 1;
 
 /**
- * A first month of a fiscal year: an integer from 0 to 11.
+ * A first month of a fiscal year: an integer from 0 to 11 (`fquarter`'s from -12 to 12).
  *
  * @throws { RangeError } Otherwise.
  */
-const checked = (month: number): number => {
-  if (!(month >= 0 && month < 12 && !(month % 1)))
+const checked = (month: number, min = 0, max = 11): number => {
+  if (!(month >= min && month <= max && !(month % 1)))
     throw new RangeError("Invalid fiscal start month");
 
   return month;
@@ -164,6 +168,9 @@ export const fiscal: yuga.Extension<FiscalConfig | undefined> = (
   factory
 ) => {
   const { yearNamedBy = "end" } = config ?? {};
+
+  if (!["start", "end"].includes(yearNamedBy)) throw new RangeError("Invalid fiscal year naming");
+
   const startMonth = checked(config?.startMonth ?? 0);
   const proto = <Record<string, (...args: unknown[]) => unknown>>(<unknown>prototype);
 
@@ -239,8 +246,10 @@ export const fiscal: yuga.Extension<FiscalConfig | undefined> = (
   ]) {
     proto[name] = <never>function (this: Instance, value?: number) {
       const current = read(this, monthOf(this));
+      const core = <Record<string, (value?: number) => number>>(<unknown>this);
 
-      return value === undefined ? current : this.add(value - current, unit);
+      // NOTE: Through core's setter, which keeps the offset of a repeated DST hour (`add` doesn't).
+      return value === undefined ? current : core[unit]!(core[unit]!() + value - current);
     };
     factory.$.formatToken(token, (instance, locale) => read(instance, monthIn(locale)));
   }
@@ -248,7 +257,9 @@ export const fiscal: yuga.Extension<FiscalConfig | undefined> = (
   prototype.fquarter = function (this: Instance, month?: number): FiscalQuarter {
     // NOTE: moment-fquarter's months start at 1, 0 is its default and a negative one counts from
     // the end (-1 is December) and names the year by the one it ends in.
-    const back = +(month! < 0);
+    month = checked(month ?? 0, -12, 12);
+
+    const back = +(month < 0);
     const first = month ? (back ? 12 + month : month - 1) : monthOf(this);
     const year = this.y - +(this.M < first) + back;
     const nextYear = first || back ? year + 1 : null;
@@ -261,7 +272,8 @@ export const fiscal: yuga.Extension<FiscalConfig | undefined> = (
       nextYear,
       start: day(),
       end: day(true),
-      toString: () => `Q${quarter} ${year}` + (nextYear ? `/${String(nextYear).slice(-2)}` : ""),
+      toString: () =>
+        `Q${quarter} ${year}` + (nextYear ? `/${String(nextYear % 100).padStart(2, "0")}` : ""),
     };
   };
 };

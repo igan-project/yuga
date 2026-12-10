@@ -244,7 +244,7 @@ describe.each(<const>["end", "start"])("named by the %s", (yearNamedBy) => {
       expect(set.fiscalYear()).toBe(year);
       expect(set.fiscalQuarter()).toBe(day.fiscalQuarter());
       expect(set.month()).toBe(day.month());
-      expect(set.valueOf()).toBe(day.add(year - day.fiscalYear(), "year").valueOf());
+      expect(set.valueOf()).toBe(day.year(day.year() + year - day.fiscalYear()).valueOf());
       expect(set.locale()).toBe(day.locale());
     });
 
@@ -260,7 +260,9 @@ describe.each(<const>["end", "start"])("named by the %s", (yearNamedBy) => {
       expect(set.fiscalQuarter()).toBe(quarter);
       expect(set.fiscalYear()).toBe(day.fiscalYear());
       expect((set.month() - day.month() + 12) % 3).toBe(0);
-      expect(set.valueOf()).toBe(day.add(quarter - day.fiscalQuarter(), "quarter").valueOf());
+      expect(set.valueOf()).toBe(
+        day.quarter(day.quarter() + quarter - day.fiscalQuarter()).valueOf()
+      );
     });
 
     it("should move whole years and quarters", () => {
@@ -386,6 +388,34 @@ describe("edge cases", () => {
       expect(() => day.locale("fiscal-bad", locale).startOf("fiscalQuarter")).toThrow(RangeError);
       expect(() => day.locale("fiscal-bad", locale).format("FQ")).toThrow(RangeError);
     }
+  });
+
+  it("should set the same as year() and quarter() in a repeated DST hour", () => {
+    // NOTE: The system's time zone is New York, 01:30 happened twice on 2023-11-05.
+    const second = yuga("2023-11-05T01:30:00-05:00").locale(localeOf(0));
+
+    expect(second.format("Z")).toBe("-05:00");
+    expect(second.fiscalYear(2024).valueOf()).toBe(second.year(2024).valueOf());
+    expect(second.fiscalQuarter(1).valueOf()).toBe(second.quarter(1).valueOf());
+    expect(second.fiscalQuarter(2).valueOf()).toBe(second.quarter(2).valueOf());
+  });
+
+  it("should throw for an argument or a naming that isn't allowed", () => {
+    for (const month of [13, -13, 2.5, NaN, Infinity])
+      expect(() => yuga("2024-05-15").fquarter(month)).toThrow(RangeError);
+
+    expect(yuga("2024-05-15").fquarter(0).quarter).toBe(2);
+    expect(yuga("2024-05-15").fquarter(-12).quarter).toBe(2);
+    expect(() => fiscal({ yearNamedBy: <"end">"End" }, Yuga, yuga)).toThrow(RangeError);
+  });
+
+  it("should pad the two digits of the next year", () => {
+    const date = new Date(0);
+
+    date.setUTCFullYear(5, 5, 15);
+
+    expect(yuga.utc(+date).fquarter(4).toString()).toBe("Q1 5/06");
+    expect(yuga("2099-06-15").fquarter(4).toString()).toBe("Q1 2099/00");
   });
 
   it("should give moment-fquarter's start and end", () => {

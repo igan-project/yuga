@@ -74,7 +74,7 @@ show(
   yuga().subtract(2, "day").locale("de").fromNow()
 );
 show("yuga().isToday()", yuga().isToday());
-show("date.fiscalYear()", `FY${date.fiscalYear()} Q${date.fiscalQuarter()}`);
+show('date.format("[FY]FY [Q]FQ")', date.format("[FY]FY [Q]FQ"));
 show('date.round(15, "minute")', date.round(15, "minute").format("HH:mm"));
 show('date.ceil("hour")', date.ceil("hour").format("HH:mm"));
 show(
