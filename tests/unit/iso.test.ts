@@ -113,7 +113,7 @@ describe("toISOString(keepOffset)", () => {
     expect(yuga.tz(Date.UTC(12345, 0, 1), "+02:00").toISOString(true)).toBe(
       "+012345-01-01T02:00:00.000+02:00"
     );
-    expect(() => yuga(null).toISOString(true)).toThrow(RangeError);
+    expect(yuga(null).toISOString(true)).toBe("Invalid Date");
   });
 
   test.prop([epochs, arb.zone])(

@@ -224,21 +224,21 @@ describe("core hooks", () => {
     ).toBe(false);
     expect(handler).toHaveBeenCalledTimes(1);
     // NOTE: By the value's own class: a plain object isn't a `Time`, and `add` has no handler here.
-    expect(instance.set(<never>{ hour: 7 }).valueOf()).toBe(instance.valueOf());
+    expect(instance.set(<never>{ hour: 7 }).isValid()).toBe(false);
     expect(instance.add(<never>time).isValid()).toBe(false);
     expect(handler).toHaveBeenCalledTimes(1);
   });
 
-  it("should read an object given to `set` as a unit without a handler, as before", () => {
+  it("should read an object given to `set` as a unit without a handler, an unknown one", () => {
     install([]);
     const instance = yuga("2024-05-15T10:20:30");
     const handlers = vi.spyOn(yuga.$.handlers, "get");
 
-    // NOTE: No unit is named `[object Object]` (or `null`), so nothing is set: the same instance
-    // values as before core looked for a handler.
+    // NOTE: No unit is an object (or `null`), so the instance is invalid, the same as any unknown
+    // unit.
     for (const values of [{ hour: 1 }, {}, null, [1], new Date(0)]) {
-      expect(instance.set(<never>values).valueOf()).toBe(instance.valueOf());
-      expect(instance.set(<never>values, 5).valueOf()).toBe(instance.valueOf());
+      expect(instance.set(<never>values).isValid()).toBe(false);
+      expect(instance.set(<never>values, 5).isValid()).toBe(false);
     }
 
     expect(handlers.mock.calls.map(([key]) => key)).toEqual([
@@ -255,14 +255,15 @@ describe("core hooks", () => {
     ]);
 
     // NOTE: An object that reads as a unit still is one (`String` of it). With `object-support` a
-    // plain object is values by unit, as it was with its wrapper of `set`.
+    // plain object is values by unit, as it was with its wrapper of `set`: its key `toString` is
+    // an unknown unit.
     const unit = { toString: () => "hour" };
 
     expect(instance.set(<never>unit, 3).hour()).toBe(3);
     install(names);
-    expect(instance.set(<never>unit, 3).hour()).toBe(10);
-    expect(instance.set(<never>null).valueOf()).toBe(instance.valueOf());
-    expect(instance.set(<never>[1]).valueOf()).toBe(instance.valueOf());
+    expect(instance.set(<never>unit, 3).isValid()).toBe(false);
+    expect(instance.set(<never>null).isValid()).toBe(false);
+    expect(instance.set(<never>[1]).isValid()).toBe(false);
   });
 
   it("should read other values as before without the extensions", () => {

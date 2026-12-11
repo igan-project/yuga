@@ -549,9 +549,9 @@ describe("Time zones", () => {
     expect(instance.local().format()).toBe(expected.local().format());
   });
 
-  it("should throw a RangeError for unknown time zones, the same as Temporal", () => {
-    expect(() => yuga.tz("2024-05-15", "Mars/Olympus")).toThrow(RangeError);
-    expect(() => yuga().tz("Mars/Olympus")).toThrow(RangeError);
+  it("should be invalid for unknown time zones, where Temporal throws", () => {
+    expect(yuga.tz("2024-05-15", "Mars/Olympus").isValid()).toBe(false);
+    expect(yuga().tz("Mars/Olympus").isValid()).toBe(false);
     expect(() => Temporal.Now.zonedDateTimeISO("Mars/Olympus")).toThrow(RangeError);
   });
 
@@ -594,10 +594,10 @@ describe("Temporal conversions", () => {
     expect(yuga("0050-01-31").toPlainDate().toString()).toBe("0050-01-31");
   });
 
-  it("should throw a RangeError when invalid", () => {
-    expect(() => yuga(null).toTemporal()).toThrow(RangeError);
-    expect(() => yuga(null).toInstant()).toThrow(RangeError);
-    expect(() => yuga(null).toPlainDate()).toThrow(RangeError);
+  it("should be null when invalid", () => {
+    expect(yuga(null).toTemporal()).toBeNull();
+    expect(yuga(null).toInstant()).toBeNull();
+    expect(yuga(null).toPlainDate()).toBeNull();
   });
 
   it("should round trip through Temporal", () => {

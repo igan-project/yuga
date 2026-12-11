@@ -6,11 +6,13 @@ import {
   fromWall,
   hasCalendar,
   isoWallOf,
+  isoWeek,
   lengths,
   sameWindow,
   shortUnit,
   timeClip,
   timeOf,
+  toNumber,
   wallOf,
   systemWindowOf,
   type Writable,
@@ -23,7 +25,8 @@ import {
  * - `y`, `q` and `M` move the wall clock and clamp the date to the end of the month (Jan 31 + 1 month
  *   is Feb 29 in 2024), fractions of the resulting month or year are truncated.
  * - `w` and `d` (or `D`) move the wall clock by whole days (rounded), keeping the time across DST.
- * - `h`, `m`, `s` and `ms` (or a missing or unknown unit) are absolute time.
+ * - `h`, `m`, `s` and `ms` (or a missing unit) are absolute time.
+ * - An unknown unit, or a value that isn't a number (a bigint is its number), is `NaN`.
  *
  * Adding no days is the instance itself, the same as Temporal (the second 01:30 of a DST fall back
  * isn't the first one).
@@ -37,14 +40,14 @@ export const valueOfAdd = (
   uglyUnit?: yuga.Unit,
   prefer?: boolean
 ): number => {
-  const number = Number(value);
+  const number = toNumber(value);
   const unit = shortUnit(<yuga.Unit>uglyUnit);
-  // NOTE: Hours, minutes, seconds and milliseconds (or a missing or unknown unit) are absolute time,
-  // the same as Day.js. perf, comparing the unit is faster than looking it up in `lengths`.
+  // NOTE: Hours, minutes, seconds and milliseconds (or a missing unit) are absolute time, the same
+  // as Day.js. perf, comparing the unit is faster than looking it up in `lengths`.
   const isDays = unit === "w" || unit === "d" || unit === "D";
 
   if (!isDays && unit !== "y" && unit !== "q" && unit !== "M")
-    return timeClip(instance.$e + number * (lengths[unit] ?? 1));
+    return timeClip(instance.$e + number * (lengths[unit] ?? (uglyUnit == null ? 1 : NaN)));
 
   const days = Math.round(number * (unit === "w" ? 7 : 1));
 
@@ -150,8 +153,8 @@ const wallBoundsOf = (
 
 /**
  * The `[start, end]` of a unit (the end is the start of the next unit minus 1 ms) in the instance's
- * time zone: only the start (`which` 1), only the end (2, the start is `NaN`) or both (3). Unknown
- * units, `ms` and a missing unit are the epoch.
+ * time zone: only the start (`which` 1), only the end (2, the start is `NaN`) or both (3). `ms` and
+ * a missing unit are the epoch, an unknown unit is `NaN`.
  *
  * - `y`, `q`, `M`, `w` and `d` (or `D`) are wall-clock midnights, a midnight the time zone skips
  *   moves forward.
@@ -169,7 +172,7 @@ export const boundsOf = (
   weekStart: number,
   which: 1 | 2 | 3
 ): [number, number] => {
-  let unit = shortUnit(<yuga.Unit>uglyUnit);
+  const unit = shortUnit(<yuga.Unit>uglyUnit);
   const epoch = instance.$e;
   const size = lengths[unit]!;
 
@@ -194,13 +197,11 @@ export const boundsOf = (
         : [start, next - 1];
   }
 
-  if (!unit) {
-    // NOTE: Unknown units are the epoch, without reading the fields.
-    if (!/^isoWeeks?$/i.test(<string>uglyUnit)) return [epoch, epoch];
+  // NOTE: A missing unit is the epoch and an unknown one `NaN` (nothing is in it), without reading
+  // the fields.
+  if (!unit) return uglyUnit == null ? [epoch, epoch] : [NaN, NaN];
 
-    unit = "w";
-    weekStart = 1;
-  }
+  if (unit === "w" && isoWeek(uglyUnit)) weekStart = 1;
 
   // NOTE: Days and longer units in another calendar (see `yuga.$.calendar`): their fields were built
   // when the instance was created, with the ISO date after the calendar's.

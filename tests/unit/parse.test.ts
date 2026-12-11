@@ -825,7 +825,8 @@ describe("Options", () => {
     expect(yuga("2024-05-15 10:20", { zone: "+05:30" }).toISOString()).toBe(
       "2024-05-15T04:50:00.000Z"
     );
-    expect(() => yuga("2024-05-15", { zone: "Mars/Olympus_Mons" })).toThrow(RangeError);
+    expect(yuga("2024-05-15", { zone: "Mars/Olympus_Mons" }).isValid()).toBe(false);
+    expect(yuga("2024-05-15", { zone: "Mars/Olympus_Mons" }).$z).toBeUndefined();
   });
 
   it("should set the locale, by name or by object", () => {

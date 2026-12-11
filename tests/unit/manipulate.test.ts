@@ -91,12 +91,14 @@ describe("Manipulate", () => {
       expect(+yuga("2024-10-31").add(4, "M")).toBe(+dayjs("2024-10-31").add(4, "M"));
     });
 
-    it("should treat a missing or unknown unit as milliseconds", () => {
+    it("should treat a missing unit as milliseconds, an unknown one is invalid", () => {
       const instance = yuga("2024-05-15");
       const expected = dayjs("2024-05-15");
 
       expect(+instance.add(5)).toBe(+expected.add(5));
-      expect(+instance.add(5, "foo" as yuga.Unit)).toBe(+expected.add(5, loose("foo")));
+      // NOTE: Day.js adds milliseconds.
+      expect(instance.add(5, "foo" as yuga.Unit).isValid()).toBe(false);
+      expect(instance.subtract(5, "foo" as yuga.Unit).isValid()).toBe(false);
       expect(+instance.add(1.9)).toBe(+expected.add(1.9));
       expect(+instance.add(-1.9)).toBe(+expected.add(-1.9));
     });
@@ -209,7 +211,6 @@ describe("Manipulate", () => {
       "s",
       "second",
       "ms",
-      "foo",
     ];
 
     it.each(values.flatMap((value) => units.map((unit) => [value, unit] as const)))(
@@ -430,12 +431,20 @@ describe("Manipulate", () => {
       expect(+instance.endOf("IsoWeeks" as "isoWeek")).toBe(+moment(instance.$e).endOf("isoWeek"));
     });
 
-    it("should return the instance for milliseconds and unknown units", () => {
+    it("should return the instance for milliseconds, an unknown unit is invalid", () => {
       const instance = yuga("2024-05-15 10:20:30.040");
 
-      for (const unit of ["ms", "millisecond", "foo"]) {
+      for (const unit of ["ms", "millisecond"]) {
         expect(+instance.startOf(unit as yuga.Unit)).toBe(+instance);
         expect(+instance.endOf(unit as yuga.Unit)).toBe(+instance);
+      }
+
+      // NOTE: Day.js returns the same moment.
+      for (const unit of ["foo", "", Symbol(), {}]) {
+        expect(instance.startOf(unit as yuga.Unit).isValid()).toBe(false);
+        expect(instance.endOf(unit as yuga.Unit).isValid()).toBe(false);
+        expect(instance.isSame(instance, unit as yuga.Unit)).toBe(false);
+        expect(instance.isSameOrBefore(instance, unit as yuga.Unit)).toBe(false);
       }
     });
 

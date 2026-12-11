@@ -9,6 +9,7 @@ import {
   isUndefined,
   offsetMinutes,
   timeClip,
+  toNumber,
   weekOfYear,
   zoneIdOf,
   utcNames,
@@ -26,8 +27,9 @@ export let defaultZone: string | undefined;
  * Sets the time zone of new instances that don't set one (see `yuga.tz.setDefault`).
  */
 export const setDefaultZone = (zone: string | undefined): void => {
-  // NOTE: A zone is kept even when it is the system's, it stays put when `TZ` changes at runtime.
-  defaultZone = isUndefined(zone) ? zone : zoneIdOf(zone);
+  // NOTE: A zone is kept even when it is the system's, it stays put when `TZ` changes at runtime. An
+  // unknown one is ignored.
+  defaultZone = isUndefined(zone) ? zone : zoneIdOf(zone) || defaultZone;
 };
 
 /**
@@ -73,6 +75,7 @@ const uncomment = (text: string): string => {
 // NOTE: Extensions add their own members to `yuga.Utils` (`tokensMap`…), core has the rest.
 export const utils: yuga.Utils = <yuga.Utils>{
   unit: shortUnit,
+  number: toNumber,
   intlName,
   localeOf: (that) => locales[isYuga(that) ? that.$l : localeNameOf(that)] ?? en,
   wall: wallIndex,
@@ -84,7 +87,8 @@ export const utils: yuga.Utils = <yuga.Utils>{
   zone(config) {
     const { parsable, utc, zone } = config;
 
-    // NOTE: An empty time zone throws like any unknown one, only `undefined` is the system's.
+    // NOTE: An unknown time zone (an empty one too, only `undefined` is the system's) is `""`, the
+    // instance is invalid.
     if (!isUndefined(zone)) return zoneIdOf(zone);
     // NOTE: Most parsables have no time zone of their own, skip the checks for them. Only a string
     // can (`zoneOf`, an RFC 9557 annotation with `yugajs/extension/iso`), the others never reach the

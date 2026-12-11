@@ -32,10 +32,20 @@ declare module "yugajs" {
 
       /**
        * The short unit of any unit spelling, case-insensitively (`"Days"` is `"d"`, `"M"` is
-       * `"M"`), `undefined` when unknown. The same normalization as `add`, `startOf`, `get`…, and
-       * the one way to resolve a unit (`"hours"`, `"hour"` and `"h"` are all `"h"`).
+       * `"M"`), `undefined` when unknown (or not a string). The same normalization as `add`,
+       * `startOf`, `get`…, and the one way to resolve a unit (`"hours"`, `"hour"` and `"h"` are all
+       * `"h"`). `"isoWeek"` is `"w"`: a week, whose bounds start on Monday (`startOf("isoWeek")`).
+       * Every unit-taking method follows the rule of `Unit` for an unknown unit.
        */
       readonly unit: (name: string) => Unit.Short | undefined;
+
+      /**
+       * Any value as a number, `NaN` where `Number` throws (a symbol, an object without a
+       * primitive, a `Temporal` value): a bigint is its number (`1n` is 1). Extensions read every
+       * numeric argument with it, so a value that isn't a number is `NaN` (an invalid instance)
+       * rather than a throw.
+       */
+      readonly number: (value: unknown) => number;
 
       /**
        * The locale of an instance, or of a config (its `locale`, the locale of the instance it
@@ -217,7 +227,8 @@ declare module "yugajs" {
        * and a longer token wins over a shorter one that shares its prefix, whichever was added
        * first. Text in brackets is matched before tokens, a token is never read inside it (`[k]`
        * stays the literal `k`), only a token named as the whole bracket (`"[k]"`) replaces it. An
-       * empty name throws a `RangeError`.
+       * empty name (it would match everywhere), one that isn't a string or a formatter that isn't a
+       * function adds nothing.
        *
        * It returns the formatter it replaced (`undefined` for a new token), so a formatter can
        * leave the instances it doesn't format to it. `inDate` sets the formatter of a month name
@@ -243,8 +254,9 @@ declare module "yugajs" {
       /**
        * The time zone an instance of the config is in, `undefined` is the system's.
        *
-       * `config.zone` comes first (validated, a `RangeError` when unknown), then Yuga instances and
-       * `Temporal.ZonedDateTime`s keep theirs, and `config.utc` is `"UTC"`.
+       * `config.zone` comes first (validated, `""` when unknown: the instance is invalid, in the
+       * default time zone), then Yuga instances and `Temporal.ZonedDateTime`s keep theirs, and
+       * `config.utc` is `"UTC"`.
        */
       zone(config: Config): string | undefined;
 

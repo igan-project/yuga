@@ -626,16 +626,16 @@ describe("Conversions", () => {
     expect(yuga(epoch, { zone: "Etc/GMT+12" }).toPlainDate().toString()).toBe("2024-05-15");
   });
 
-  it("should throw a RangeError when invalid", () => {
+  it("should be null when invalid", () => {
     for (const invalid of [
       yuga(null),
       yuga(Number.NaN, { utc: true }),
       yuga("garbage", { zone: "Europe/Berlin" }),
       yuga("2024-05-15").year(300_000),
     ]) {
-      expect(() => invalid.toTemporal()).toThrow(RangeError);
-      expect(() => invalid.toInstant()).toThrow(RangeError);
-      expect(() => invalid.toPlainDate()).toThrow(RangeError);
+      expect(invalid.toTemporal()).toBeNull();
+      expect(invalid.toInstant()).toBeNull();
+      expect(invalid.toPlainDate()).toBeNull();
       expect(invalid.$T).toBeNull();
     }
   });
@@ -754,24 +754,24 @@ describe("Time zone conversions", () => {
     }
   });
 
-  it("should throw a RangeError for unknown time zones", () => {
-    const instance = yuga("2024-05-15");
+  it("should be invalid for unknown time zones (Temporal throws a RangeError)", () => {
+    const instance = yuga("2024-05-15").tz("Asia/Tokyo");
 
-    for (const zone of ["Mars/Olympus_Mons", "America/Nowhere", "+25:00", "EST5EDT6"]) {
-      expect(() => instance.tz(zone)).toThrow(RangeError);
-      expect(() => instance.tz(zone, true)).toThrow(RangeError);
-      expect(() => yuga.tz("2024-05-15", zone)).toThrow(RangeError);
-      expect(() => yuga.tz("2024-05-15", "YYYY-MM-DD", zone)).toThrow(RangeError);
-      expect(() => yuga(null).tz(zone)).toThrow(RangeError);
-      expect(() => yuga("2024-05-15", { zone })).toThrow(RangeError);
+    for (const zone of ["Mars/Olympus_Mons", "America/Nowhere", "+25:00", "EST5EDT6", ""]) {
+      expect(instance.tz(zone).isValid()).toBe(false);
+      expect(instance.tz(zone).tz()).toBe("Asia/Tokyo");
+      expect(instance.tz(zone, true).isValid()).toBe(false);
+      expect(yuga.tz("2024-05-15", zone).isValid()).toBe(false);
+      expect(yuga.tz("2024-05-15", "YYYY-MM-DD", zone).isValid()).toBe(false);
+      expect(yuga(null).tz(zone).isValid()).toBe(false);
+      expect(yuga("2024-05-15", { zone }).isValid()).toBe(false);
     }
-    expect(() => instance.tz("")).toThrow(RangeError);
   });
 
-  it("should throw a RangeError for an empty time zone, only undefined is the system's", () => {
-    expect(() => yuga.tz("2024-05-15", "")).toThrow(RangeError);
-    expect(() => yuga.tz("2024-05-15", "YYYY-MM-DD", "")).toThrow(RangeError);
-    expect(() => yuga("2024-05-15", { zone: "" })).toThrow(RangeError);
+  it("should be invalid for an empty time zone, only undefined is the system's", () => {
+    expect(yuga.tz("2024-05-15", "").isValid()).toBe(false);
+    expect(yuga.tz("2024-05-15", "YYYY-MM-DD", "").isValid()).toBe(false);
+    expect(yuga("2024-05-15", { zone: "" }).isValid()).toBe(false);
     expect(yuga("2024-05-15", { zone: undefined }).$z).toBeUndefined();
   });
 
@@ -972,9 +972,10 @@ describe("Fast paths", () => {
     }
   });
 
-  it("should throw toISOString of invalid instances the same as Date", () => {
+  it("should write toISOString of invalid instances as Invalid Date (Date throws)", () => {
     for (const instance of instancesOf(NaN)) {
-      expect(() => instance.toISOString()).toThrow(RangeError);
+      expect(instance.toISOString()).toBe("Invalid Date");
+      expect(instance.toISOString(true)).toBe("Invalid Date");
       expect(instance.toJSON()).toBeNull();
     }
   });

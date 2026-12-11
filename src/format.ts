@@ -160,15 +160,21 @@ let compiled = 0;
 
 /**
  * Adds (or replaces) a format token, see `yuga.$.formatToken`, and returns the one it replaced.
- * Templates compiled before it are dropped, they may have read the token as literal text. Throws a
- * `RangeError` for an empty name, it would match everywhere.
+ * Templates compiled before it are dropped, they may have read the token as literal text. An empty
+ * name (it would match everywhere), one that isn't a string or a formatter that isn't a function
+ * adds nothing.
  */
 export const formatToken = (token: string, formatter: Token, isInDate?: boolean): Token | void => {
-  if (!token) throw new RangeError("Invalid token");
+  if (!token || typeof token !== "string" || typeof formatter !== "function") return;
 
-  // NOTE: The regex is built before the token is stored, a name that can't be compiled leaves the
-  // tokens as they were (a replaced token is in the alternation twice, the same match).
-  REGEX_FORMAT = tokenRegex([...Object.keys(tokens), ...Object.keys(inDate), token]);
+  // NOTE: The regex is built before the token is stored, a name that can't be compiled (too long
+  // for a regex) leaves the tokens as they were (a replaced token is in the alternation twice, the
+  // same match).
+  try {
+    REGEX_FORMAT = tokenRegex([...Object.keys(tokens), ...Object.keys(inDate), token]);
+  } catch {
+    return;
+  }
 
   const map = isInDate ? inDate : tokens;
   const previous = Object.hasOwn(map, token) ? map[token] : undefined;

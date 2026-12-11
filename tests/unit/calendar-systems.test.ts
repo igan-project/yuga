@@ -734,7 +734,7 @@ describe("ISO instances", () => {
       expect(invalid.isLeapYear()).toBe(false);
       expect(invalid.dayOfYear()).toBe(NaN);
       expect(invalid.format()).toBe("Invalid Date");
-      expect(() => invalid.toPlainDate()).toThrow(RangeError);
+      expect(invalid.toPlainDate()).toBeNull();
     }
   });
 });
