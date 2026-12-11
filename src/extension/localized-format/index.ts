@@ -58,18 +58,11 @@ const sample = new Date(2000, 2, 5, 9, 7, 3);
  */
 const derive = (name: string, token: string): string => {
   const [dateStyle, timeStyle] = styles[token]!;
-  let parts: Intl.DateTimeFormatPart[];
-
-  try {
-    parts = new Intl.DateTimeFormat(name, {
-      calendar: "gregory",
-      dateStyle,
-      timeStyle,
-    }).formatToParts(sample);
-  } catch {
-    // NOTE: Names `Intl` rejects (a custom locale's "x_y") use `en`'s templates, the same as Day.js.
-    return english[token]!;
-  }
+  const parts = new Intl.DateTimeFormat(name, {
+    calendar: "gregory",
+    dateStyle,
+    timeStyle,
+  }).formatToParts(sample);
 
   const hours12 = parts.some(({ type }) => type === "dayPeriod");
 
@@ -122,12 +115,16 @@ export const templateFor = (locale: yuga.Locale, token: string): string => {
 
   if (cached) return cached;
 
-  const { formats, name } = locale;
+  const { formats } = locale;
   const long = token.toUpperCase();
   const own = formats?.[token];
 
   if (own) return (templates[token] = own);
   if (token === long) {
+    // NOTE: A locale `Intl` has no data for (a custom locale's "x_y") uses `en`'s templates, the
+    // same as Day.js.
+    const name = yuga.$.intlName(locale.name);
+
     return (templates[token] =
       formats?.[long] ?? (name === "en" ? english[long]! : derive(name, long)));
   }
@@ -177,15 +174,11 @@ export const localizedFormat: yuga.Extension<undefined> = () => {
   // NOTE: Composes with the hooks of other extensions (`hook`): it expands the format the one set
   // before returns. Most formats have no localized token, they skip the locale.
   yuga.$.hook("parseFormat", (previous) => (format, config) => {
-    const { locale: preset } = config;
-
     format = previous?.(format, config) ?? format;
 
     if (!/l/i.test(format)) return format;
 
-    // NOTE: The locale of a string parsable is the same as core's (`localeNameOf`).
-    const locale =
-      yuga.locales[(preset && yuga.locale(preset, undefined, true)) || yuga.locale()] ?? yuga.en;
+    const locale = yuga.$.localeOf(config);
     let formats = expanded.get(locale);
 
     if (!formats) expanded.set(locale, (formats = new Map()));

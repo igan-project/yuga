@@ -15,7 +15,7 @@ import {
   wallIndex,
 } from "./internal.js";
 import { formatToken } from "./format.js";
-import { current, en, locale, locales } from "./locale.js";
+import { current, en, intlName, locale, locales } from "./locale.js";
 
 /**
  * The time zone of new instances that don't set one, `undefined` is the system's.
@@ -73,6 +73,7 @@ const uncomment = (text: string): string => {
 // NOTE: Extensions add their own members to `yuga.Utils` (`tokensMap`…), core has the rest.
 export const utils: yuga.Utils = <yuga.Utils>{
   unit: shortUnit,
+  intlName,
   localeOf: (that) => locales[isYuga(that) ? that.$l : localeNameOf(that)] ?? en,
   wall: wallIndex,
   weekOfYear,

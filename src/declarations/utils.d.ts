@@ -45,6 +45,18 @@ declare module "yugajs" {
       readonly localeOf: (that: Yuga | Config) => Locale;
 
       /**
+       * The locale name to give `Intl`: the name when `Intl` has data for it, otherwise `"en"`. A
+       * custom locale (`"custom"`) or a malformed name (`"x_y"`, which `Intl` throws for) is
+       * English everywhere, rather than the host's locale where `Intl` falls back to it. Extensions
+       * and plugins pass it to every `Intl` constructor. `of` is the constructor whose data is
+       * checked (`Intl.DurationFormat`…), `Intl.DateTimeFormat` by default.
+       */
+      readonly intlName: (
+        name: string,
+        of?: { supportedLocalesOf(name: string): string[] }
+      ) => string;
+
+      /**
        * The week of the year of an instance, for weeks starting on `weekStart` (0 is Sunday) whose
        * first week of the year has at least `yearStart` days in it (a locale's `weekStart` and
        * `yearStart`, ISO weeks are 1 and 4). `NaN` when invalid.
@@ -163,6 +175,19 @@ declare module "yugajs" {
          * the name without one. Undefined for an unknown calendar.
          */
         locale?: (name: string, calendar: string) => string | undefined;
+
+        /**
+         * The day of the year of an instance in its calendar (1 for the first day), for
+         * `yugajs/extension/day-of-year`. `undefined` for the ISO calendar.
+         */
+        dayOfYear?: (instance: Yuga) => number | undefined;
+
+        /**
+         * Whether the year of an instance is a leap year in its calendar (a 13th month in the
+         * Hebrew calendar, a longer year in the others), for `yugajs/extension/is-leap-year`.
+         * `undefined` for the ISO calendar.
+         */
+        inLeapYear?: (instance: Yuga) => boolean | undefined;
       };
 
       /**

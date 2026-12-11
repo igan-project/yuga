@@ -1,4 +1,5 @@
 import type { yuga as yugaType } from "yugajs";
+import { dateOf, dayNumber, mod } from "./days.js";
 
 declare module "yugajs" {
   export namespace yuga {
@@ -396,76 +397,6 @@ let factory: yugaType.Factory;
 let Yuga: yugaType.YugaClass;
 
 /**
- * The remainder of a division, of the sign of the divisor.
- */
-const mod = (value: number, divisor: number): number =>
-  value - Math.floor(value / divisor) * divisor;
-
-/**
- * 1 in a leap year, 0 in a common one.
- */
-const leapDay = (year: number): number => +(!(year & 3) && (year % 100 !== 0 || year % 400 === 0));
-
-/**
- * The days in a month (0-indexed).
- *
- * NOTE: Months alternate between 31 and 30 days, restarting in August (the core's `daysInMonth`).
- */
-const daysInMonth = (year: number, month: number): number =>
-  month === 1 ? 28 + leapDay(year) : 31 - ((month % 7) % 2);
-
-/**
- * The days since the Unix Epoch of a date (the month 0-indexed, it may overflow into the year).
- *
- * NOTE: perf, integer arithmetic rather than `Date` (and its reading of years 0-99): years start in
- * March (the leap day last), in 400-year eras of 146,097 days.
- */
-const dayNumber = (year: number, month: number, date: number): number => {
-  year += Math.floor(month / 12);
-  month = mod(month, 12);
-
-  const y = year - +(month < 2);
-  const era = Math.floor(y / 400);
-  const yearOfEra = y - era * 400;
-
-  return (
-    era * 146097 +
-    yearOfEra * 365 +
-    Math.floor(yearOfEra / 4) -
-    Math.floor(yearOfEra / 100) +
-    Math.floor((153 * (month < 2 ? month + 10 : month - 2) + 2) / 5) +
-    date -
-    719469
-  );
-};
-
-/**
- * The year, month (0-indexed) and date of a day since the Unix Epoch, the reverse of `dayNumber`.
- */
-const dateOf = (day: number): [number, number, number] => {
-  const sinceMarch = day + 719468;
-  const era = Math.floor(sinceMarch / 146097);
-  const dayOfEra = sinceMarch - era * 146097;
-  const yearOfEra = Math.floor(
-    (dayOfEra -
-      Math.floor(dayOfEra / 1460) +
-      Math.floor(dayOfEra / 36524) -
-      Math.floor(dayOfEra / 146096)) /
-      365
-  );
-  const dayOfYear =
-    dayOfEra - 365 * yearOfEra - Math.floor(yearOfEra / 4) + Math.floor(yearOfEra / 100);
-  const marchMonth = Math.floor((5 * dayOfYear + 2) / 153);
-  const month = marchMonth < 10 ? marchMonth + 2 : marchMonth - 10;
-
-  return [
-    yearOfEra + era * 400 + +(month < 2),
-    month,
-    dayOfYear - Math.floor((153 * marchMonth + 2) / 5) + 1,
-  ];
-};
-
-/**
  * The first day of the week of a day (since the Unix Epoch, a Thursday), for weeks starting on
  * `weekStart` (0 is Sunday).
  */
@@ -485,12 +416,13 @@ const has = (list: readonly number[], index: number, length: number): boolean =>
  */
 const matches = (rule: Compiled, day: number, [year, month, date] = dateOf(day)): boolean => {
   const { byWeekNo, byYearDay, byMonthDay, weekdays: plain, ordinals } = rule;
-  const monthLength = daysInMonth(year, month);
+  const monthLength = factory.$.daysInMonth(year, month);
   // NOTE: perf, the day of the year only when a part needs it. The nth weekday is of the month (a
   // monthly rule, a yearly one with `byMonth`) or of the year.
   const inMonth = rule.f === 1 || !!rule.byMonth;
   const inYear = byYearDay || (ordinals && !inMonth);
-  const yearLength = 365 + leapDay(year);
+  // NOTE: A year is 337 days and its February.
+  const yearLength = 337 + factory.$.daysInMonth(year, 1);
   const dayOfYear = inYear ? day - dayNumber(year, 0, 1) + 1 : 0;
 
   if (rule.byMonth && !rule.byMonth.includes(month + 1)) return false;

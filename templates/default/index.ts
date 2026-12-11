@@ -93,8 +93,8 @@ show(
   yuga.tz("2024-07-01", "Europe/Paris").isDST()
 );
 show(
-  'yuga("2024-03-20").calendar("persian").format("D MMMM YYYY")',
-  yuga("2024-03-20").calendar("persian").format("D MMMM YYYY")
+  'yuga("2024-03-20").withCalendar("persian").format("D MMMM YYYY")',
+  yuga("2024-03-20").withCalendar("persian").format("D MMMM YYYY")
 );
 
 // Plugins: `yuga.plug(…)` adds to the factory. `duration-format` installs `duration` too.

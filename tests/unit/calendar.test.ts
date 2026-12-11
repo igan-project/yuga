@@ -168,6 +168,17 @@ describe("calendar (time zones)", () => {
     expect(date.calendar(yuga("2024-05-16 01:00"))).toBe("Yesterday at 12:00 PM");
     expect(date.tz("America/New_York").calendar("2024-05-15 01:00")).toBe("Today at 6:00 PM");
   });
+
+  it("Should count the days of the years 0-99 as written", () => {
+    // NOTE: `Date.UTC` reads the years 0-99 as 1900-1999, the last day of 99 was 1900 years after
+    // the year 100.
+    const newYear = yuga.utc("0100-01-01T12:00");
+
+    expect(yuga.utc("0099-12-31T10:00").calendar(newYear)).toBe("Yesterday at 10:00 AM");
+    expect(yuga.utc("0100-01-02T10:00").calendar(newYear)).toBe("Tomorrow at 10:00 AM");
+    expect(yuga.utc("0099-12-27T10:00").calendar(newYear)).toBe("Last Sunday at 10:00 AM");
+    expect(yuga.utc("0000-01-01T10:00").calendar(yuga.utc("0000-01-01"))).toBe("Today at 10:00 AM");
+  });
 });
 
 const word = (name: string, offset: number) => {

@@ -53,7 +53,8 @@ describe("Extensions", () => {
     const module = await extension("array-support", "arraySupport");
 
     expect(yuga.utc(<never>[2024, 4, 15, 10, 20]).toISOString()).toBe("2024-05-15T10:20:00.000Z");
-    expect(module["wallToEpoch"]).toBeTypeOf("function");
+    // NOTE: It exports the extension only, a wall clock is read with `yuga.$.fromWall`.
+    expect(Object.keys(module)).toEqual(["arraySupport"]);
   });
 
   it("big-int-support: bigint timestamps", async () => {
@@ -99,7 +100,7 @@ describe("Extensions", () => {
   it("calendar-systems: Persian, Hebrew and Islamic fields, moves and names", async () => {
     await extension("calendar-systems", "calendarSystems");
 
-    const persian = utc("2024-03-20T10:20:30").calendar("persian");
+    const persian = utc("2024-03-20T10:20:30").withCalendar("persian");
 
     expect([persian.year(), persian.month(), persian.date(), persian.daysInMonth()]).toEqual([
       1403, 0, 1, 31,
@@ -110,11 +111,11 @@ describe("Extensions", () => {
     expect(persian.startOf("month").toISOString()).toBe("2024-03-20T00:00:00.000Z");
     expect(persian.date(30).toISOString()).toBe("2024-04-18T10:20:30.000Z");
     expect(persian.locale()).toBe("en-u-ca-persian");
-    expect(yuga.utc("2024-03-20").locale("fa-IR-u-ca-persian").calendar()).toBe("persian");
+    expect(yuga.utc("2024-03-20").locale("fa-IR-u-ca-persian").calendarId()).toBe("persian");
     expect(yuga("2024-03-20", { calendar: "hebrew", utc: true }).format("YYYY MMMM D")).toBe(
       "5784 Adar II 10"
     );
-    expect(yuga.utc("2024-02-20").calendar("hebrew").monthCode()).toBe("M05L");
+    expect(yuga.utc("2024-02-20").withCalendar("hebrew").monthCode()).toBe("M05L");
     expect(yuga.calendar("islamic-umalqura")).toBe("islamic-umalqura");
     expect(utc("2024-03-20").format("YYYY-MM-DD")).toBe("1445-09-10");
     expect(yuga.calendar("iso8601")).toBe("iso8601");

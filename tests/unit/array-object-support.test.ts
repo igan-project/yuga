@@ -119,6 +119,22 @@ describe("arraySupport", () => {
     expect(yuga.tz([275760, 8, 14], "Asia/Tokyo").isValid()).toBe(false);
   });
 
+  it("reads the wall clock of the first day of the range, the same as core", () => {
+    // NOTE: The first valid epoch is -271821-04-20T00:00Z, 19:03:58 of the 19th in New York (its
+    // offset is LMT, -4:56:02). array-support was NaN here: it read the wall clock in UTC first,
+    // before the range.
+    const wall = [-271821, 3, 19, 23];
+    const date = yuga.tz(wall, "America/New_York");
+
+    expect(date.isValid()).toBe(true);
+    expect(date.valueOf()).toBe(yuga.$.fromWall([...wall, 0, 0, 0], "America/New_York"));
+    expect(date.format("YYYY-MM-DD HH:mm")).toBe("-271821-04-19 23:00");
+    expect(
+      yuga.tz({ year: -271821, month: 3, date: 19, hour: 23 }, "America/New_York").valueOf()
+    ).toBe(date.valueOf());
+    expect(yuga.tz([-271821, 3, 19, 18], "America/New_York").isValid()).toBe(false);
+  });
+
   it("leaves other parsables alone", () => {
     expect(yuga("2024-05-15").valueOf()).toBe(dayjs("2024-05-15").valueOf());
     expect(yuga(now).valueOf()).toBe(now.getTime());

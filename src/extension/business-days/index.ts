@@ -183,10 +183,11 @@ export const businessDays: yuga.Extension<BusinessDaysConfig | undefined> = (
   const resolved = new WeakMap<yuga.Locale, Resolved>();
 
   /**
-   * The calendar day of an instance, in days since the epoch.
+   * The calendar day of an instance, in days since the epoch: its ISO date, the same in every
+   * calendar (`yugajs/extension/calendar-systems`).
    */
   const dayOf = (instance: Instance): number =>
-    $.fromWall([instance.y, instance.M, instance.D, 0, 0, 0, 0], "UTC") / 864e5;
+    $.fromWall($.isoWallOf(instance).fill(0, 3), "UTC") / 864e5;
 
   /**
    * The working days and holidays of an instance's locale.
@@ -208,10 +209,10 @@ export const businessDays: yuga.Extension<BusinessDaysConfig | undefined> = (
 
         try {
           weekend = (<{ getWeekInfo(): { weekend: number[] } }>(
-            (<unknown>new Intl.Locale(locale.name))
+            (<unknown>new Intl.Locale($.intlName(locale.name)))
           )).getWeekInfo().weekend;
         } catch {
-          // NOTE: A custom locale with a name that isn't a tag has Saturday and Sunday.
+          // NOTE: An engine without `getWeekInfo` has Saturday and Sunday (a custom locale is `en`).
           weekend = [6, 7];
         }
 

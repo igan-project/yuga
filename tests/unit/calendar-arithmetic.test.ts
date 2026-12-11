@@ -105,7 +105,7 @@ const zone = fc.oneof(fc.constant(undefined), arb.zone);
  * moment in Temporal.
  */
 const both = (epoch: number, id: string | undefined, calendar: string) => {
-  const date = (id ? yuga.tz(epoch, id) : yuga(epoch)).calendar(calendar);
+  const date = (id ? yuga.tz(epoch, id) : yuga(epoch)).withCalendar(calendar);
   const zoned = Temporal.Instant.fromEpochMilliseconds(epoch)
     .toZonedDateTimeISO(id ?? "America/New_York")
     .withCalendar(calendar);
@@ -188,7 +188,7 @@ describe.each(calendars.filter((calendar) => !webkit || calendar !== "hebrew"))(
               const iso = plain.with({ day }).withCalendar("iso8601");
               const date = yuga
                 .utc(Date.UTC(2000, 0, 1))
-                .calendar(calendar)
+                .withCalendar(calendar)
                 .set("year", year)
                 .set("month", month - 1)
                 .set("date", day);
@@ -323,7 +323,7 @@ describe.each(calendars.filter((calendar) => !webkit || calendar !== "hebrew"))(
 /**
  * An instant in UTC in the Hebrew calendar.
  */
-const hebrew = (text: string) => yuga.utc(text).calendar("hebrew");
+const hebrew = (text: string) => yuga.utc(text).withCalendar("hebrew");
 
 /**
  * The month of an instant as `Intl` writes it in its own formatter (the name of a month alone has
@@ -373,7 +373,7 @@ describe("Hebrew leap years", () => {
 
   it("should count 235 months in 19 years", () => {
     // NOTE: Tishrei 5784, adding years keeps the month (M01).
-    const start = yuga.utc("2023-09-20").calendar("hebrew");
+    const start = yuga.utc("2023-09-20").withCalendar("hebrew");
 
     for (let years = 0; years < 40; years++)
       expect(start.add(years, "year").diff(start, "month")).toBe(
@@ -386,7 +386,7 @@ describe("Persian years after 1501", () => {
   // NOTE: WebKit's 1502 follows the rule (see `webkit`), the extension asks its Temporal too.
   it.skipIf(webkit)("should be Temporal's, which corrects the 33-year rule", () => {
     // NOTE: 1502 has 365 days in Temporal, the rule gives it 366.
-    const last = yuga.utc("2124-03-19").calendar("persian");
+    const last = yuga.utc("2124-03-19").withCalendar("persian");
 
     expect([last.year(), last.month(), last.date(), last.daysInMonth()]).toEqual([
       1502, 11, 29, 29,
@@ -398,7 +398,7 @@ describe("Persian years after 1501", () => {
 
   it("should end the last month of 1501 where Temporal's 1502 starts", () => {
     // NOTE: The month's end is its first day and its length, the rules' last year included.
-    const esfand = yuga.utc("2123-03-10").calendar("persian");
+    const esfand = yuga.utc("2123-03-10").withCalendar("persian");
     const first = Temporal.PlainDate.from({ calendar: "persian", year: 1501, month: 12, day: 1 });
 
     expect([esfand.year(), esfand.month()]).toEqual([1501, 11]);
@@ -413,8 +413,8 @@ describe("yuga.$", () => {
     const iso = yuga.utc("2024-03-10T12:34:56.789");
 
     expect(yuga.$.isoWallOf(iso)).toEqual([2024, 2, 10, 12, 34, 56, 789]);
-    expect(yuga.$.isoWallOf(iso.calendar("persian"))).toEqual([2024, 2, 10, 12, 34, 56, 789]);
-    expect(yuga.$.isoWallOf(iso.calendar("hebrew"))).toEqual([2024, 2, 10, 12, 34, 56, 789]);
+    expect(yuga.$.isoWallOf(iso.withCalendar("persian"))).toEqual([2024, 2, 10, 12, 34, 56, 789]);
+    expect(yuga.$.isoWallOf(iso.withCalendar("hebrew"))).toEqual([2024, 2, 10, 12, 34, 56, 789]);
     expect(yuga.$.isoWallOf(yuga(null))).toEqual([NaN, NaN, NaN, NaN, NaN, NaN, NaN]);
   });
 
@@ -448,7 +448,7 @@ describe("Month names", () => {
     ],
     { numRuns: 400 }
   )("should be Intl's names of the instance's month", (epoch, calendar, locale) => {
-    const date = yuga(epoch).locale(locale).calendar(calendar);
+    const date = yuga(epoch).locale(locale).withCalendar(calendar);
 
     // NOTE: The tokens of a date (`D MMMM`) have the name of a date, `D` is the calendar's date.
     for (const [token, style, day] of [
@@ -486,7 +486,7 @@ describe("Month names", () => {
         const first = yuga
           .utc(Date.UTC(2000, 0, 1))
           .locale(locale)
-          .calendar("hebrew")
+          .withCalendar("hebrew")
           .set("year", year);
 
         for (let month = 0; month < (first.isLeapYear() ? 13 : 12); month++) {

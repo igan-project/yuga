@@ -194,15 +194,10 @@ const formatterOf = (name: string, options?: Intl.DurationFormatOptions): Intl.D
     if (!Intl.DurationFormat) throw new TypeError("Intl.DurationFormat is not supported");
     if (formatters.size > 255) formatters.clear();
 
-    let locale = "en";
-
-    try {
-      if (Intl.DurationFormat.supportedLocalesOf(name).length) locale = name;
-    } catch {
-      // NOTE: A malformed tag (`"x_y"`) throws a `RangeError`.
-    }
-
-    formatters.set(key, (formatter = new Intl.DurationFormat(locale, options)));
+    formatters.set(
+      key,
+      (formatter = new Intl.DurationFormat(factory.$.intlName(name, Intl.DurationFormat), options))
+    );
   }
 
   return formatter;
@@ -340,17 +335,9 @@ const numberFormat = (locale: string, options: Intl.NumberFormatOptions): Intl.N
   if (!formatter) {
     if (numbers.size > 255) numbers.clear();
 
-    let tag = "en";
-
-    try {
-      if (Intl.NumberFormat.supportedLocalesOf(locale).length) tag = locale;
-    } catch {
-      // NOTE: A malformed tag (`"x_y"`) throws a `RangeError`.
-    }
-
     // NOTE: A locale `Intl` has no data for (`"custom"`) is English rather than the host's, the same
-    // as `toLocaleString`.
-    formatter = new Intl.NumberFormat(tag, options);
+    // as `toLocaleString` (`yuga.$.intlName`).
+    formatter = new Intl.NumberFormat(factory.$.intlName(locale, Intl.NumberFormat), options);
 
     numbers.set(key, formatter);
   }

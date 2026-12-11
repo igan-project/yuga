@@ -56,7 +56,8 @@ describe("One copy of core", () => {
       ])
     );
     expect(imports("extension/locale-data")).toContain("yugajs/extension/localized-format");
-    expect(imports("extension/object-support")).toContain("yugajs/extension/array-support");
+    // NOTE: It reads a wall clock with `yuga.$.fromWall`, not with array-support.
+    expect(imports("extension/object-support")).not.toContain("yugajs/extension/array-support");
     expect(imports("plugin/locale-data")).toContain("yugajs/extension/locale-data");
     expect(imports("plugin/duration")).toContain("yugajs/extension/relative-time");
     expect(imports("plugin/duration-format")).toEqual(["yugajs/plugin/duration"]);

@@ -102,7 +102,7 @@ const dateOf = (letters: string, numbers: string[], separator: string) =>
 export const parseFormat: yugaType.Plugin<undefined> = (_, yuga) => {
   yuga.parseFormat = (input, { preferredOrder, locale } = {}) => {
     const text = `${input}`;
-    const data = yuga.locales[yuga.locale(<string>locale, undefined, true) ?? yuga.locale()]!;
+    const data = yuga.$.localeOf(<yugaType.Config>{ locale });
     const regex = new RegExp(PARTS);
     // NOTE: The parts of the format and the text between them. The numbers that can't be placed
     // yet (by their index in `parts`) are placed when all the text is read.
@@ -125,16 +125,10 @@ export const parseFormat: yugaType.Plugin<undefined> = (_, yuga) => {
 
     // NOTE: perf, the order of the locale is only built for the dates that need it.
     const orderOf = (): string =>
-      (order ??= (() => {
-        try {
-          return new Intl.DateTimeFormat(data.name, { calendar: "gregory" })
-            .formatToParts(0)
-            .map(({ type }) => ({ year: "Y", month: "M", day: "D" })[<"day">type] ?? "")
-            .join("");
-        } catch {
-          return "MDY";
-        }
-      })());
+      (order ??= new Intl.DateTimeFormat(yuga.$.intlName(data.name), { calendar: "gregory" })
+        .formatToParts(0)
+        .map(({ type }) => ({ year: "Y", month: "M", day: "D" })[<"day">type] ?? "")
+        .join(""));
     // NOTE: The token and length of the name (of a month, a weekday or a meridiem) the text has at
     // a position, case-insensitive. The locale's names are built once, longest first: a name has
     // the first token it's given (Spanish "mar" is a month), names with spaces ("a. m.", Hebrew's

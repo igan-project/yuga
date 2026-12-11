@@ -1,4 +1,4 @@
-import { Yuga, yuga } from "yugajs";
+import { yuga } from "yugajs";
 
 declare module "yugajs" {
   export namespace yuga {
@@ -14,25 +14,6 @@ declare module "yugajs" {
     }
   }
 }
-
-/**
- * The epoch milliseconds of the wall clock `[year, month, date, hour, minute, second, millisecond]`
- * (overflowing values carry, `month: 13` is January of the next year) in a time zone (`undefined`
- * is the system's), `NaN` when it is invalid. Used by object-support too.
- *
- * NOTE: The wall clock is normalized as the UTC fields of a `Date`, which reads years 0-99 as
- * written with `setUTCFullYear` (the constructor and `Date.UTC` read them as 19xx), then moved to
- * the time zone keeping it, which knows its offsets and gaps.
- */
-export const wallToEpoch = (wall: readonly number[], timeZone: string | undefined): number => {
-  const date = new Date(0);
-
-  date.setUTCFullYear(wall[0]!, wall[1], wall[2]);
-
-  const instance = Yuga.create(date.setUTCHours(wall[3]!, wall[4], wall[5], wall[6]), "UTC");
-
-  return (timeZone ? instance.tz(timeZone, true) : instance.local(true)).valueOf();
-};
 
 /**
  * Adds arrays of wall-clock values as parsables, Day.js's `arraySupport` plugin.
@@ -54,7 +35,7 @@ export const arraySupport: yuga.Extension<undefined> = () => {
         index < parsable.length ? <number>parsable[index] : start
       );
 
-      return wallToEpoch(wall, timeZone);
+      return yuga.$.fromWall(wall, timeZone);
     },
   });
 };

@@ -1,4 +1,5 @@
 import type { yuga } from "yugajs";
+import { dayOf, isoOf } from "./days.js";
 
 type Instance = yuga.Yuga;
 
@@ -7,14 +8,19 @@ declare module "yugajs" {
     export interface Yuga {
       /**
        * The calendar of the instance (`"persian"`, `"islamic-umalqura"`, `"hebrew"`, `"gregory"`,
-       * `"iso8601"`…, every calendar `Temporal` has), `"iso8601"` by default.
-       *
-       * With an id, the same moment in that calendar: its years, months and dates are the
-       * calendar's (`year()`, `month()`, `date()`, `daysInMonth()`, their setters, `startOf`,
-       * `endOf`, `add`, `subtract`, `diff`, `format` and the parsing of `custom-parse-format`). The
-       * calendar is part of the instance's locale (`"en-u-ca-persian"`, which `locale()` returns),
-       * a locale such as `"fa-IR-u-ca-persian"` has it too, and setting another locale replaces
-       * it.
+       * `"iso8601"`…, every calendar `Temporal` has), `"iso8601"` by default. Temporal's
+       * `calendarId`, see `withCalendar` to change it.
+       */
+      calendarId(): string;
+
+      /**
+       * The same moment in another calendar (`"persian"`, `"islamic-umalqura"`, `"hebrew"`,
+       * `"gregory"`, `"iso8601"`…, every calendar `Temporal` has), Temporal's `withCalendar`: its
+       * years, months and dates are the calendar's (`year()`, `month()`, `date()`, `daysInMonth()`,
+       * their setters, `startOf`, `endOf`, `add`, `subtract`, `diff`, `format` and the parsing of
+       * `custom-parse-format`). The calendar is part of the instance's locale (`"en-u-ca-persian"`,
+       * which `locale()` returns), a locale such as `"fa-IR-u-ca-persian"` has it too, and setting
+       * another locale replaces it.
        *
        * NOTE: Months are 0-based like the core's, `month()` is the ordinal month of the year (the
        * Hebrew Adar I is 5 in a leap year) and `monthCode()` names it. The time and the day of the
@@ -26,30 +32,29 @@ declare module "yugajs" {
        * keeps the earlier offset. A two-digit `YY` of a parsed format is read as a year of the ISO
        * century (`"03"` is the year 2003 of the calendar), use `YYYY`.
        *
-       * NOTE: `yugajs/extension/calendar` has a `calendar()` of its own, whichever is installed
-       * last is the one.
+       * NOTE: Not named `calendar(id)`: that is the calendar time of `yugajs/extension/calendar`
+       * ("Tomorrow at 10:20 AM"), both extensions can be installed together.
        *
        * @throws { RangeError } When the calendar is unknown.
        */
-      calendar(): string;
-      calendar(id: "iso8601"): yuga.Yuga;
-      calendar(id: "gregory"): yuga.Yuga;
-      calendar(id: "persian"): yuga.Yuga;
-      calendar(id: "islamic"): yuga.Yuga;
-      calendar(id: "islamic-civil"): yuga.Yuga;
-      calendar(id: "islamic-tbla"): yuga.Yuga;
-      calendar(id: "islamic-umalqura"): yuga.Yuga;
-      calendar(id: "hebrew"): yuga.Yuga;
-      calendar(id: "chinese"): yuga.Yuga;
-      calendar(id: "dangi"): yuga.Yuga;
-      calendar(id: "japanese"): yuga.Yuga;
-      calendar(id: "buddhist"): yuga.Yuga;
-      calendar(id: "roc"): yuga.Yuga;
-      calendar(id: "coptic"): yuga.Yuga;
-      calendar(id: "ethiopic"): yuga.Yuga;
-      calendar(id: "ethioaa"): yuga.Yuga;
-      calendar(id: "indian"): yuga.Yuga;
-      calendar(id: string): yuga.Yuga;
+      withCalendar(id: "iso8601"): yuga.Yuga;
+      withCalendar(id: "gregory"): yuga.Yuga;
+      withCalendar(id: "persian"): yuga.Yuga;
+      withCalendar(id: "islamic"): yuga.Yuga;
+      withCalendar(id: "islamic-civil"): yuga.Yuga;
+      withCalendar(id: "islamic-tbla"): yuga.Yuga;
+      withCalendar(id: "islamic-umalqura"): yuga.Yuga;
+      withCalendar(id: "hebrew"): yuga.Yuga;
+      withCalendar(id: "chinese"): yuga.Yuga;
+      withCalendar(id: "dangi"): yuga.Yuga;
+      withCalendar(id: "japanese"): yuga.Yuga;
+      withCalendar(id: "buddhist"): yuga.Yuga;
+      withCalendar(id: "roc"): yuga.Yuga;
+      withCalendar(id: "coptic"): yuga.Yuga;
+      withCalendar(id: "ethiopic"): yuga.Yuga;
+      withCalendar(id: "ethioaa"): yuga.Yuga;
+      withCalendar(id: "indian"): yuga.Yuga;
+      withCalendar(id: string): yuga.Yuga;
 
       /**
        * The code of the instance's month (`"M05L"` is a leap month), the same in every year, where
@@ -103,7 +108,7 @@ const cached = <T>(cache: Map<string, T>, key: string, build: () => T): T => {
 /**
  * Temporal's ids of the calendar ids read (`"islamicc"` is `"islamic-civil"`), at most 1000.
  *
- * NOTE: perf, a Temporal date took 165 ns of the 400 of `calendar(id)`.
+ * NOTE: perf, a Temporal date took 165 ns of the 400 of `withCalendar(id)`.
  */
 const canonicals = new Map<string, string>();
 
@@ -163,48 +168,6 @@ const zonedOf = (instance: Instance, id: string): Temporal.ZonedDateTime =>
   instance.$T!.withCalendar(id);
 
 const { floor } = Math;
-
-/**
- * The days since 1970-01-01 of an ISO date (the month from 1), in any year: `days_from_civil` of
- * Howard Hinnant's date algorithms, on 400-year eras whose years start in March.
- */
-const dayOf = (year: number, month: number, date: number): number => {
-  const y = year - +(month < 3);
-  const era = floor(y / 400);
-  const yearOfEra = y - era * 400;
-
-  return (
-    era * 146097 +
-    yearOfEra * 365 +
-    floor(yearOfEra / 4) -
-    floor(yearOfEra / 100) +
-    floor((153 * (month + (month > 2 ? -3 : 9)) + 2) / 5) +
-    date -
-    719469
-  );
-};
-
-/**
- * The ISO date `[year, month, date]` (the month from 1) of days since 1970-01-01, `dayOf` reversed
- * (`civil_from_days`).
- */
-const isoOf = (day: number): number[] => {
-  const shifted = day + 719468;
-  const era = floor(shifted / 146097);
-  const dayOfEra = shifted - era * 146097;
-  const yearOfEra = floor(
-    (dayOfEra - floor(dayOfEra / 1460) + floor(dayOfEra / 36524) - floor(dayOfEra / 146096)) / 365
-  );
-  const dayOfYear = dayOfEra - 365 * yearOfEra - floor(yearOfEra / 4) + floor(yearOfEra / 100);
-  const march = floor((5 * dayOfYear + 2) / 153);
-  const month = march < 10 ? march + 3 : march - 9;
-
-  return [
-    yearOfEra + era * 400 + +(month < 3),
-    month,
-    dayOfYear - floor((153 * march + 2) / 5) + 1,
-  ];
-};
 
 /**
  * A calendar of arithmetic rules: the day (since 1970-01-01) a year starts on, the lengths of the
@@ -432,6 +395,11 @@ const rulesOf = (id: string, year: number): Arithmetic | undefined => {
 const formatters = new Map<string, Intl.DateTimeFormat>();
 
 /**
+ * `yuga.$.intlName`, set when the extension is installed.
+ */
+let intlName: yuga.Utils["intlName"];
+
+/**
  * A part of the date of epoch milliseconds as `Intl` writes it in a locale, calendar and time zone.
  *
  * NOTE: The names come from `Intl`, a formatter for each locale, calendar, time zone and style.
@@ -449,7 +417,7 @@ const partOf = (
     formatters,
     `${locale.name}|${calendar}|${zone}|${type}|${style}|${withDay}`,
     () =>
-      new Intl.DateTimeFormat(locale.name, {
+      new Intl.DateTimeFormat(intlName(locale.name), {
         calendar,
         timeZone: zone,
         [type]: style,
@@ -540,20 +508,24 @@ const monthName = (
 };
 
 /**
- * Adds the `calendar()` of an instance, the calendars of every `Temporal` calendar, and what
- * `month`, `date` and `year` need to work in them. `yugajs/extension/calendar-systems`.
+ * Adds `withCalendar(id)` and `calendarId()` to instances, the calendars of every `Temporal`
+ * calendar, and what `month`, `date` and `year` need to work in them.
+ * `yugajs/extension/calendar-systems`.
  *
  * Core reads and writes the wall clock through `yuga.$.calendar`, the hooks it has for another
  * calendar's fields, so the methods that move through years, months and dates (`set`, `add`,
  * `startOf`…) are core's. An instance in another calendar keeps it in its locale (`"fa-u-ca-
  * persian"`), so every method that returns an instance keeps it too.
  *
- * Install it after `yugajs/extension/day-of-year` and `yugajs/extension/is-leap-year` for their
- * `dayOfYear()` and `isLeapYear()` to be the calendar's.
+ * `dayOfYear()` of `yugajs/extension/day-of-year` and `isLeapYear()` of
+ * `yugajs/extension/is-leap-year` are the calendar's (through `yuga.$.calendar`), whichever order
+ * the extensions are installed in.
  */
 export const calendarSystems: yuga.Extension<undefined> = (_, Yuga, factory) => {
   const { prototype } = Yuga;
   const { calendar: hooks, formatToken, isoWallOf } = factory.$;
+
+  intlName = factory.$.intlName;
   const { daysInMonth } = prototype;
   const fromWall = <(wall: number[], zone?: string, prefer?: Instance) => number>factory.$.fromWall;
 
@@ -582,8 +554,8 @@ export const calendarSystems: yuga.Extension<undefined> = (_, Yuga, factory) => 
    * The names of `named` by locale name and calendar, bounded by the locales (at most 512 built out
    * of `Intl`, and the registered ones) and the calendars.
    *
-   * NOTE: perf, building and registering a name took 160 ns of `calendar(id)` (new strings to look
-   * up), the same name is the same locale.
+   * NOTE: perf, building and registering a name took 160 ns of `withCalendar(id)` (new strings to
+   * look up), the same name is the same locale.
    */
   const localeNames = new Map<string, Map<string, string>>();
 
@@ -852,11 +824,13 @@ export const calendarSystems: yuga.Extension<undefined> = (_, Yuga, factory) => 
     }
   };
 
-  prototype.calendar = function (this: Instance, id?: string) {
-    return id === undefined
-      ? (known(this.$l) ?? "iso8601")
-      : Yuga.create(this.$e, this.$z, named(this.$l, canonical(id)));
-  } as Instance["calendar"];
+  prototype.calendarId = function (this: Instance) {
+    return known(this.$l) ?? "iso8601";
+  };
+
+  prototype.withCalendar = function (this: Instance, id: string) {
+    return Yuga.create(this.$e, this.$z, named(this.$l, canonical(id)));
+  } as Instance["withCalendar"];
 
   factory.calendar = (id?: string) => {
     if (id) factory.locale(named(factory.locale()!, canonical(id)));
@@ -912,43 +886,36 @@ export const calendarSystems: yuga.Extension<undefined> = (_, Yuga, factory) => 
     };
   }
 
-  // NOTE: Only when the extensions are installed before this one.
-  const { dayOfYear, isLeapYear } = <{ dayOfYear?: Function; isLeapYear?: Function }>prototype;
+  // NOTE: Hooks rather than wrappers of `dayOfYear()` and `isLeapYear()`, read when they are called,
+  // so the extensions can be installed in any order.
+  hooks.dayOfYear = (instance) => {
+    const id = idOf(instance.$l);
 
-  if (dayOfYear)
-    prototype.dayOfYear = function (this: Instance, value?: number) {
-      const id = idOf(this.$l);
+    if (!id) return undefined;
+    if (!instance.$v) return NaN;
 
-      if (!id) return dayOfYear.call(this, value);
+    const { y } = instance;
+    const calendar = rulesOf(id, y);
 
-      const { y } = this;
-      const calendar = rulesOf(id, y);
-      const day = !this.$v
-        ? NaN
-        : calendar
-          ? isoDayOf(this) - calendar[0](y) + 1
-          : zonedOf(this, id).dayOfYear;
+    return calendar ? isoDayOf(instance) - calendar[0](y) + 1 : zonedOf(instance, id).dayOfYear;
+  };
+  hooks.inLeapYear = (instance) => {
+    const id = idOf(instance.$l);
 
-      return value == null ? day : this.add(value - day, "day");
-    } as Instance["dayOfYear"];
-  if (isLeapYear)
-    prototype.isLeapYear = function (this: Instance) {
-      const id = idOf(this.$l);
+    if (!id) return undefined;
+    if (!instance.$v) return false;
 
-      if (!id) return isLeapYear.call(this);
-      if (!this.$v) return false;
+    const { y } = instance;
+    const calendar = rulesOf(id, y);
 
-      const { y } = this;
-      const calendar = rulesOf(id, y);
+    if (!calendar) return zonedOf(instance, id).inLeapYear;
+    // NOTE: A leap year has a 13th month in the Hebrew calendar, a day more in the others.
+    if (!calendar[3]) return monthsIn(calendar, y) > 12;
 
-      if (!calendar) return zonedOf(this, id).inLeapYear;
-      // NOTE: A leap year has a 13th month in the Hebrew calendar, a day more in the others.
-      if (!calendar[3]) return monthsIn(calendar, y) > 12;
+    const days = calendar[0](y + 1) - calendar[0](y);
 
-      const days = calendar[0](y + 1) - calendar[0](y);
-
-      return days === 355 || days === 366;
-    };
+    return days === 355 || days === 366;
+  };
 
   // NOTE: The month names of each template form (`D MMMM` has the names used in a date), for
   // instances in another calendar. The others are the token's own (`formatToken` returns it).

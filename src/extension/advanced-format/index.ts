@@ -14,8 +14,12 @@ const localeWeek = (instance: yuga.Yuga, { weekStart, yearStart }: yuga.Locale):
 // NOTE: The same as `weekYear` of `yugajs/extension/weeks`, duplicated because importing that module
 // would load the whole extension for two small functions (see the helper policy in
 // `src/extension/index.ts`).
-const weekYear = ({ y, M }: yuga.Yuga, week: number): number =>
-  M === 11 && week === 1 ? y + 1 : M === 0 && week > 51 ? y - 1 : y;
+const weekYear = (instance: yuga.Yuga, week: number): number => {
+  // NOTE: The ISO year and month, the weeks are the same in every calendar.
+  const [y, M] = <[number, number]>yuga.$.isoWallOf(instance);
+
+  return M === 11 && week === 1 ? y + 1 : M === 0 && week > 51 ? y - 1 : y;
+};
 
 /**
  * Day.js's `advancedFormat` tokens that the core doesn't format (`Q` and `Do` are in the core, `w`,

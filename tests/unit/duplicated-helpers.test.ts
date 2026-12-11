@@ -1,19 +1,23 @@
 import { advancedFormat } from "@/extension/advanced-format/index.js";
+import { dayOf, isoOf } from "@/extension/calendar-systems/days.js";
+import { calendarSystems } from "@/extension/calendar-systems/index.js";
 import { dayOfYear } from "@/extension/day-of-year/index.js";
 import { isLeapYear } from "@/extension/is-leap-year/index.js";
 import { weeks } from "@/extension/weeks/index.js";
 import { yuga } from "@/index.js";
+import { dateOf, dayNumber } from "@/plugin/recurrence/days.js";
 import { describe, expect, it } from "vitest";
 
 yuga.extend(advancedFormat);
 yuga.extend(dayOfYear);
 yuga.extend(isLeapYear);
 yuga.extend(weeks);
+yuga.extend(calendarSystems);
 
 /**
  * Pins the helpers extensions duplicate rather than import (see the helper policy in
- * `src/extension/index.ts`): every copy of the leap-year test and of `weekYear` gives the same as
- * the others, and as Temporal.
+ * `src/extension/index.ts`): every copy of the leap-year test, of `weekYear` and of Hinnant's day
+ * numbers gives the same as the others, and as Temporal.
  */
 
 /**
@@ -88,5 +92,79 @@ describe("the year of a week", () => {
         ]);
       }
     }
+  });
+
+  it("should be the ISO week's year in another calendar", () => {
+    // NOTE: The weeks are ISO's in every calendar (`yugajs/extension/calendar-systems`), the year of
+    // a week too, not the calendar's year.
+    for (const calendar of ["buddhist", "hebrew", "persian", "islamic-umalqura", "ethiopic"]) {
+      for (const name of ["en", "en-gb", "ar"]) {
+        for (let year = 2020; year <= 2030; year += 1) {
+          for (let day = -8; day <= 8; day += 1) {
+            const iso = utc(year, 1, 1).add(day, "day").locale(name);
+            const instance = iso.withCalendar(calendar);
+
+            expect({
+              calendar,
+              name,
+              date: instance.toISOString(),
+              values: instance.format("gggg GGGG"),
+            }).toEqual({
+              calendar,
+              name,
+              date: instance.toISOString(),
+              values: `${instance.weekYear()} ${instance.isoWeekYear()}`,
+            });
+            expect(instance.format("gggg GGGG")).toBe(iso.format("gggg GGGG"));
+          }
+        }
+      }
+    }
+
+    expect(utc(2027, 1, 1).withCalendar("buddhist").format("GGGG")).toBe("2026");
+  });
+});
+
+describe("the day numbers of calendar-systems and recurrence", () => {
+  // NOTE: Hinnant's `days_from_civil` and `civil_from_days`, `dayOf` and `isoOf` (months from 1) and
+  // `dayNumber` and `dateOf` (months from 0). Every day of two 400-year eras around the epoch and
+  // the year 0, then samples across Temporal's whole range of dates.
+  const days: number[] = [];
+
+  for (let day = -719_528 - 146_097; day <= 146_097; day += 1) days.push(day);
+  for (let day = -100_000_001; day <= 100_000_001; day += 9973) days.push(day);
+
+  it("should agree with each other", () => {
+    const mismatches: number[] = [];
+
+    for (const day of days) {
+      const [year, month, date] = dateOf(day);
+
+      // NOTE: The mismatches only, `expect` for every day is slow.
+      if (
+        dayNumber(year, month, date) !== day ||
+        dayOf(year, month + 1, date) !== day ||
+        isoOf(day).join() !== [year, month + 1, date].join()
+      )
+        mismatches.push(day);
+    }
+
+    expect(mismatches).toEqual([]);
+  });
+
+  it("should be Temporal's dates", () => {
+    const epoch = Temporal.PlainDate.from("1970-01-01");
+
+    for (const day of days.filter((_, index) => index % 97 === 0)) {
+      const plain = epoch.add({ days: day });
+
+      expect([day, isoOf(day)]).toEqual([day, [plain.year, plain.month, plain.day]]);
+      expect([day, dayNumber(plain.year, plain.month - 1, plain.day)]).toEqual([day, day]);
+    }
+  });
+
+  it("should carry an overflowing month of recurrence's", () => {
+    expect(dayNumber(2023, 12, 1)).toBe(dayOf(2024, 1, 1));
+    expect(dayNumber(2024, -1, 31)).toBe(dayOf(2023, 12, 31));
   });
 });
