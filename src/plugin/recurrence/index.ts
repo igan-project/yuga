@@ -388,6 +388,7 @@ type Compiled = {
   allDay: boolean;
   maxIterations: number;
   maxCandidates: number;
+  maxOccurrences: number;
   startInstance: yugaType.Yuga;
   dates: yugaType.Yuga[];
   except: Set<number>;
@@ -520,13 +521,18 @@ const sameWall = ({ y, M, D, h, m, s }: yugaType.Yuga, wall: Wall): boolean =>
   s === wall[5];
 
 /**
- * The instances of wall clocks in the rule's time zone, without the ones it skips (the same as a
- * date that doesn't exist).
+ * The instances of wall clocks in the rule's time zone, without duplicates (at the same moment).
+ *
+ * NOTE: A wall clock the time zone skips moves forward by the length of the gap (RFC 5545 3.3.5,
+ * the same as core's `fromWall`): 02:30 on a spring forward of New York is 03:30. It can be the
+ * moment of a later wall clock (an hourly rule's 02:00 is 03:00), which is then there once. An
+ * all-day date is its start of day, moved forward where the time zone skips midnight.
  *
  * @param from - Leave out the ones before it.
  */
 const instancesOf = (rule: Compiled, walls: Wall[], from: number): yugaType.Yuga[] => {
   const instances: yugaType.Yuga[] = [];
+  let last = NaN;
 
   for (const wall of walls) {
     let epoch = factory.$.fromWall(wall, rule.zone);
@@ -536,19 +542,10 @@ const instancesOf = (rule: Compiled, walls: Wall[], from: number): yugaType.Yuga
       epoch = rule.start;
     }
 
-    // NOTE: perf, no instance for a wall clock before `from`.
-    if (epoch < from) continue;
+    // NOTE: perf, no instance for a wall clock before `from`. Not a number past the range.
+    if (!(epoch >= from) || epoch === last) continue;
 
-    const instance = Yuga.create(epoch, rule.zone, rule.locale);
-
-    // NOTE: A wall clock the time zone skips moved forward, it isn't an occurrence. An all-day date
-    // is its start of day, moved forward where the time zone skips midnight.
-    if (
-      rule.allDay ||
-      (instance.D === wall[2] && instance.h === wall[3] && instance.m === wall[4])
-    ) {
-      instances.push(instance);
-    }
+    instances.push(Yuga.create((last = epoch), rule.zone, rule.locale));
   }
 
   return instances;
@@ -978,9 +975,12 @@ class Recurrence {
     const result: yugaType.Yuga[] = [];
 
     for (const instance of stream(this, inclusive ? start : start + 1)) {
-      // NOTE: An invalid `to` (`NaN`) ends it too.
-      if (!(instance.$e < end || (inclusive && instance.$e === end))) break;
-      result.push(instance);
+      // NOTE: An invalid `to` (`NaN`) ends it too, and so does `maxOccurrences` (the same as `all`).
+      if (
+        !(instance.$e < end || (inclusive && instance.$e === end)) ||
+        result.push(instance) >= this.options.maxOccurrences
+      )
+        break;
     }
 
     return result;
@@ -988,8 +988,8 @@ class Recurrence {
 
   all(limit?: number): yugaType.Yuga[] {
     const result: yugaType.Yuga[] = [];
-    // NOTE: `NaN` for an invalid rule.
-    const most = Math.min(limit ?? Infinity, this.options.maxOccurrences);
+    // NOTE: `NaN` for an invalid rule, and for a limit that isn't a number.
+    const most = Math.min(factory.$.number(limit ?? Infinity), this.options.maxOccurrences);
 
     if (!(most > 0)) return result;
 
@@ -1170,7 +1170,8 @@ const compile = (options: yugaType.RecurrenceRule, f: number): Compiled => {
  */
 function* counted(rule: Compiled): Generator<yugaType.Yuga, void, undefined> {
   const occurrences = expand(rule, 0);
-  let left = rule.count!;
+  // NOTE: The occurrences are cached (see `cachedAt`), `maxOccurrences` at most.
+  let left = Math.min(rule.count!, rule.maxOccurrences);
   let last = -Infinity;
 
   if (rule.includeStart) {
@@ -1429,7 +1430,8 @@ const parse = (text: string, start?: yugaType.Parsable): yugaType.RecurrenceOpti
       lines.push([
         name,
         match[3]!,
-        params["TZID"] === undefined ? undefined : factory.$.zone({ zone: params["TZID"] }),
+        // NOTE: An unknown time zone is `""`, the rule is invalid.
+        params["TZID"] === undefined ? undefined : factory.$.zone({ zone: params["TZID"] }) || fail(),
       ]);
     } else fail();
   }

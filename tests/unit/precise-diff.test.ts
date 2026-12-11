@@ -243,7 +243,7 @@ describe("preciseDiff", () => {
       ]);
     });
 
-    it("should check the options for invalid instances too", () => {
+    it("should be an invalid duration for invalid options or instances", () => {
       const date = yuga.utc("2024-05-15");
 
       for (const options of [
@@ -251,8 +251,8 @@ describe("preciseDiff", () => {
         { largest: "day", smallest: "year" },
         { roundingMode: <never>"up" },
       ] as const) {
-        expect(() => yuga("nope").preciseDiff(date, options)).toThrow(RangeError);
-        expect(() => date.preciseDiff("nope", options)).toThrow(RangeError);
+        expect(yuga("nope").preciseDiff(date, options).isValid()).toBe(false);
+        expect(date.preciseDiff("nope", options).isValid()).toBe(false);
       }
     });
 
@@ -328,21 +328,18 @@ describe("preciseDiff", () => {
       ]);
     });
 
-    it("should throw for units Temporal doesn't have", () => {
+    it("should be invalid for units Temporal doesn't have (Temporal throws)", () => {
       const date = yuga.utc("2024-05-15");
 
-      expect(() => date.preciseDiff("2024-01-01", { largest: <never>"quarter" })).toThrow(
-        RangeError
-      );
-      expect(() => date.preciseDiff("2024-01-01", { smallest: <never>"fortnight" })).toThrow(
-        RangeError
-      );
-      expect(() => date.preciseDiff("2024-01-01", { largest: "day", smallest: "year" })).toThrow(
-        RangeError
-      );
-      expect(() => date.preciseDiff("2024-01-01", { roundingMode: <never>"up" })).toThrow(
-        RangeError
-      );
+      for (const options of [
+        { largest: <never>"quarter" },
+        { smallest: <never>"fortnight" },
+        { largest: "day", smallest: "year" },
+        { roundingMode: <never>"up" },
+        { roundingMode: <never>Symbol() },
+        { largest: <never>Object.create(null) },
+      ] as const)
+        expect(date.preciseDiff("2024-01-01", options).isValid()).toBe(false);
     });
 
     it("should install the duration plugin", () => {

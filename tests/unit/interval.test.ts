@@ -682,7 +682,7 @@ describe("Output", () => {
     expect(yuga.interval(value.toISOString()).isSame(value)).toBe(true);
     expect(invalid.toJSON()).toBeNull();
     expect(String(invalid)).toBe("Invalid Interval");
-    expect(() => yuga.interval(null, "2024-05-15").toISOString()).toThrow(RangeError);
+    expect(yuga.interval(null, "2024-05-15").toISOString()).toBe("Invalid Date");
   });
 
   it("should format both ends (the original plugin returns an object)", () => {
@@ -754,8 +754,9 @@ describe("Output", () => {
       expect(tokyo.formatRange({ hour: <"numeric">(<unknown>{ toString: () => "numeric" }) })).toBe(
         inTokyo
       );
-      expect(() => tokyo.formatRange({ hour: <"numeric">(<unknown>Symbol("hour")) })).toThrow(
-        TypeError
+      // NOTE: Options `Intl` throws for are the default ones.
+      expect(tokyo.formatRange({ hour: <"numeric">(<unknown>Symbol("hour")) })).toBe(
+        tokyo.formatRange()
       );
     }
   });
@@ -772,7 +773,7 @@ describe("Output", () => {
     expect(custom.locale()).toBe("x_interval");
     expect(spaces(custom.formatRange())).toBe("May 15 – 17, 2024");
     expect(spaces(custom.formatRange({ month: "long" }))).toBe("May");
-    expect(() => value.formatRange({ timeZone: "Nowhere/Nope" })).toThrow(RangeError);
+    expect(value.formatRange({ timeZone: "Nowhere/Nope" })).toBe(value.formatRange());
   });
 });
 

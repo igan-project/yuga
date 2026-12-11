@@ -35,7 +35,7 @@ declare module "yugajs" {
        * NOTE: Not named `calendar(id)`: that is the calendar time of `yugajs/extension/calendar`
        * ("Tomorrow at 10:20 AM"), both extensions can be installed together.
        *
-       * @throws { RangeError } When the calendar is unknown.
+       * NOTE: An unknown calendar is an invalid instance (Temporal throws a `RangeError`).
        */
       withCalendar(id: "iso8601"): yuga.Yuga;
       withCalendar(id: "gregory"): yuga.Yuga;
@@ -68,9 +68,7 @@ declare module "yugajs" {
       /**
        * The calendar of new instances, ISO by default (the same as the global `locale`, which it
        * sets: `yuga.calendar("persian")` is `yuga.locale("en-u-ca-persian")` in `en`). Returns the
-       * calendar in use.
-       *
-       * @throws { RangeError } When the calendar is unknown.
+       * calendar in use. An unknown calendar is ignored.
        */
       calendar(id?: string): string;
     }
@@ -113,12 +111,16 @@ const cached = <T>(cache: Map<string, T>, key: string, build: () => T): T => {
 const canonicals = new Map<string, string>();
 
 /**
- * Temporal's id of a calendar (`"islamicc"` is `"islamic-civil"`).
- *
- * @throws { RangeError } When the calendar is unknown.
+ * Temporal's id of a calendar (`"islamicc"` is `"islamic-civil"`), `""` for an unknown one (or
+ * anything but a string, where Temporal throws). Unknown ids aren't kept.
  */
-const canonical = (id: string): string =>
-  cached(canonicals, id, () => new Temporal.PlainDate(1970, 1, 1, id).calendarId);
+const canonical = (id: string): string => {
+  try {
+    return cached(canonicals, id, () => new Temporal.PlainDate(1970, 1, 1, id).calendarId);
+  } catch {
+    return "";
+  }
+};
 
 /**
  * The calendar of a locale name, `undefined` for none or an unknown one (`Intl` ignores those).
@@ -126,14 +128,8 @@ const canonical = (id: string): string =>
 const known = (name: string): string | undefined => {
   const id = CA.exec(name)?.[2]!.slice(1);
 
-  // NOTE: perf, a name without a calendar doesn't throw (2 µs).
-  if (id === undefined) return undefined;
-
-  try {
-    return canonical(id);
-  } catch {
-    return undefined;
-  }
+  // NOTE: perf, a name without a calendar isn't looked up (2 µs).
+  return (id && canonical(id)) || undefined;
 };
 
 /**
@@ -400,7 +396,8 @@ const formatters = new Map<string, Intl.DateTimeFormat>();
 let intlName: yuga.Utils["intlName"];
 
 /**
- * A part of the date of epoch milliseconds as `Intl` writes it in a locale, calendar and time zone.
+ * A part of the date of epoch milliseconds as `Intl` writes it in a locale, calendar and time zone,
+ * `undefined` where `Intl` can't (ICU's Chinese calendar throws near the end of the range).
  *
  * NOTE: The names come from `Intl`, a formatter for each locale, calendar, time zone and style.
  */
@@ -412,18 +409,24 @@ const partOf = (
   type: "month" | "era",
   style: "long" | "short" | "narrow",
   withDay?: boolean
-): string => {
-  const parts = cached(
-    formatters,
-    `${locale.name}|${calendar}|${zone}|${type}|${style}|${withDay}`,
-    () =>
-      new Intl.DateTimeFormat(intlName(locale.name), {
-        calendar,
-        timeZone: zone,
-        [type]: style,
-        day: withDay ? "numeric" : undefined,
-      })
-  ).formatToParts(epoch);
+): string | undefined => {
+  let parts: Intl.DateTimeFormatPart[];
+
+  try {
+    parts = cached(
+      formatters,
+      `${locale.name}|${calendar}|${zone}|${type}|${style}|${withDay}`,
+      () =>
+        new Intl.DateTimeFormat(intlName(locale.name), {
+          calendar,
+          timeZone: zone,
+          [type]: style,
+          day: withDay ? "numeric" : undefined,
+        })
+    ).formatToParts(epoch);
+  } catch {
+    return undefined;
+  }
 
   // NOTE: A month alone has what follows it (Japanese's "5月").
   const from = parts.findIndex((part) => part.type === type);
@@ -435,7 +438,8 @@ const partOf = (
 };
 
 /**
- * A part of an instance's date in its locale and calendar, see `partOf`.
+ * A part of an instance's date in its locale and calendar, see `partOf`. Where `Intl` can't write
+ * it, the month is its number (from 1) and the era is empty.
  */
 const instancePartOf = (
   instance: Instance,
@@ -452,7 +456,7 @@ const instancePartOf = (
     type,
     style,
     withDay
-  );
+  ) ?? (type === "month" ? String(instance.M + 1) : "");
 
 /**
  * The month names of a locale and an arithmetic calendar, by style and template form and by the
@@ -494,10 +498,12 @@ const monthName = (
       // NOTE: The 15th of the month, an engine whose calendar is a day off from the rules (WebKit's
       // Hebrew years on Linux) still names the month.
       const day = monthAt(calendar, monthsBefore(calendar, y) + month)![0]! + 14;
+      const name =
+        Math.abs(day) <= 1e8 && partOf(locale, id, "UTC", day * 864e5, "month", style, withDay);
 
-      if (!(Math.abs(day) <= 1e8)) return instancePartOf(instance, locale, "month", style, withDay);
+      if (typeof name !== "string") return instancePartOf(instance, locale, "month", style, withDay);
 
-      list.push(partOf(locale, id, "UTC", day * 864e5, "month", style, withDay));
+      list.push(name);
     }
 
     if (names.size > 999) names.clear();
@@ -590,11 +596,9 @@ export const calendarSystems: yuga.Extension<undefined> = (_, Yuga, factory) => 
 
   // NOTE: An unknown calendar is ignored (the `calendar` option of a config).
   hooks.locale = (name, id) => {
-    try {
-      return named(name, canonical(id));
-    } catch {
-      return undefined;
-    }
+    const calendar = canonical(id);
+
+    return calendar ? named(name, calendar) : undefined;
   };
 
   // NOTE: Called when an instance is created, with the fields of the ISO calendar built first.
@@ -688,19 +692,15 @@ export const calendarSystems: yuga.Extension<undefined> = (_, Yuga, factory) => 
     const from = calendar && dateOf(calendar, isoDayOf(<Instance>a));
     const to = calendar && dateOf(calendar, isoDayOf(<Instance>b));
 
+    // NOTE: Not Temporal's `until`, whose time grows with the square of the span (a second for
+    // 20,000 Chinese years). The other calendars have 12 months a year. A Chinese (and Dangi) month
+    // starts on a new moon: the days between the first days of the months over the mean synodic
+    // month are within 0.04 of a whole number of months, in the whole range of dates.
     return from && to
       ? monthsBefore(calendar!, to[0]!) + to[1]! - monthsBefore(calendar!, from[0]!) - from[1]!
-      : zonedOf(<Instance>a, id)
-          .toPlainDate()
-          .toPlainYearMonth()
-          .until(
-            zonedOf(<Instance>b, id)
-              .toPlainDate()
-              .toPlainYearMonth(),
-            {
-              largestUnit: "month",
-            }
-          ).months;
+      : id === "chinese" || id === "dangi"
+        ? Math.round((isoDayOf(b) - b.D - isoDayOf(a) + a.D) / 29.530588853)
+        : (b.y - a.y) * 12 + b.M - a.M;
   };
 
   // NOTE: Years, quarters and months, core moves the days (the same in every calendar).
@@ -828,12 +828,20 @@ export const calendarSystems: yuga.Extension<undefined> = (_, Yuga, factory) => 
     return known(this.$l) ?? "iso8601";
   };
 
+  // NOTE: An unknown calendar is an invalid instance (Temporal throws a `RangeError`).
   prototype.withCalendar = function (this: Instance, id: string) {
-    return Yuga.create(this.$e, this.$z, named(this.$l, canonical(id)));
+    const calendar = canonical(id);
+
+    return calendar
+      ? Yuga.create(this.$e, this.$z, named(this.$l, calendar))
+      : Yuga.create(NaN, this.$z, this.$l);
   } as Instance["withCalendar"];
 
+  // NOTE: An unknown calendar is ignored, the calendar in use stays.
   factory.calendar = (id?: string) => {
-    if (id) factory.locale(named(factory.locale()!, canonical(id)));
+    const calendar = id && canonical(id);
+
+    if (calendar) factory.locale(named(factory.locale()!, calendar));
 
     return known(factory.locale()!) ?? "iso8601";
   };
@@ -879,10 +887,13 @@ export const calendarSystems: yuga.Extension<undefined> = (_, Yuga, factory) => 
   ]) {
     const method = <Function>prototype[name];
 
+    // NOTE: Only `format` takes an argument, a template (one that isn't a string is the default).
     prototype[name] = <never>function (this: Instance, template?: string) {
-      return idOf(this.$l) && !template
+      const own = name === "format" && typeof template === "string" ? template : "";
+
+      return idOf(this.$l) && !own
         ? Yuga.create(this.$e, this.$z, named(this.$l, "iso8601"))[name]()
-        : method.call(this, template);
+        : method.call(this, own || undefined);
     };
   }
 

@@ -32,8 +32,9 @@ declare module "yugajs" {
        *
        * @param direction - `"ceil"` is `ceil` and `"floor"` is `floor` (`moment-round`'s third
        *   argument).
-       * @throws { RangeError } When the unit is unknown, the direction isn't one of the three or
-       *   the increment isn't allowed for the unit (the same as Temporal).
+       *
+       *   NOTE: An unknown unit, a direction that isn't one of the three or an increment the unit
+       *   doesn't allow is an invalid instance (Temporal throws a `RangeError`).
        */
       round(unit: yuga.Unit | "isoWeek"): yuga.Yuga;
       round(
@@ -44,9 +45,7 @@ declare module "yugajs" {
 
       /**
        * Rounds down to a unit, or to an increment of a unit (`floor(15, "minute")`), see `round`.
-       * `floor(unit)` is `startOf(unit)`.
-       *
-       * @throws { RangeError } The same as `round`.
+       * `floor(unit)` is `startOf(unit)`. Invalid for the arguments `round` is invalid for.
        */
       floor(unit: yuga.Unit | "isoWeek"): yuga.Yuga;
       floor(increment: number, unit: yuga.Unit | "isoWeek"): yuga.Yuga;
@@ -55,9 +54,7 @@ declare module "yugajs" {
        * Rounds up to a unit, or to an increment of a unit (`ceil(15, "minute")`), see `round`: the
        * first start of the unit at or after the instance. An instance at the start of the unit
        * stays where it is, `ceil("day")` of midnight is that midnight (`endOf` is the last
-       * millisecond of the unit).
-       *
-       * @throws { RangeError } The same as `round`.
+       * millisecond of the unit). Invalid for the arguments `round` is invalid for.
        */
       ceil(unit: yuga.Unit | "isoWeek"): yuga.Yuga;
       ceil(increment: number, unit: yuga.Unit | "isoWeek"): yuga.Yuga;
@@ -110,20 +107,21 @@ export const round: yuga.Extension<undefined> = (_, { prototype }, { $ }) => {
     uglyUnit: yuga.Unit | "isoWeek",
     direction = "round"
   ): Instance => {
-    // NOTE: `isoWeek` isn't a unit of `add`, `startOf` and `endOf` read it.
-    const unit = $.unit(uglyUnit) || (/^isoWeeks?$/i.test(uglyUnit) && "isoWeek");
-    const short = unit && clock[<yuga.Unit.Short>unit];
-    // NOTE: Truncated the same as Temporal's `roundingIncrement` (`NaN` and infinities throw).
-    const step = Math.trunc(increment);
+    // NOTE: `startOf` and `endOf` read the unit as given (`isoWeek` starts on Monday).
+    const unit = $.unit(uglyUnit);
+    const short = unit && clock[unit];
+    // NOTE: Truncated the same as Temporal's `roundingIncrement`.
+    const step = Math.trunc($.number(increment));
     // NOTE: 0 is up, 1 down and 2 to the nearest.
     const how = ["ceil", "floor", "round"].indexOf(direction);
 
+    // NOTE: An invalid instance where Temporal throws.
     if (
       !unit ||
       how < 0 ||
       !(short ? step > 0 && step < short[1] && !(short[1] % step) : step === 1)
     )
-      throw new RangeError("Invalid rounding");
+      return instance.add(NaN);
 
     const { $e, h, m, s, ms } = instance;
     let rest: number;
@@ -138,12 +136,12 @@ export const round: yuga.Extension<undefined> = (_, { prototype }, { $ }) => {
     } else {
       // NOTE: The elapsed time between the start of the unit and the next one's, the same as
       // Temporal's days (23 or 25 hours on a DST day).
-      [start, next, rest, size] = boundsOf(instance, unit);
+      [start, next, rest, size] = boundsOf(instance, uglyUnit);
 
       // NOTE: At the ends of the range one of them is invalid, both times are measured 400 years
       // toward the epoch (the calendar and the weeks repeat, and the offsets there are fixed). An
       // invalid instance stays invalid.
-      if (size !== size) [, , rest, size] = boundsOf(instance.add($e > 0 ? -400 : 400, "y"), unit);
+      if (size !== size) [, , rest, size] = boundsOf(instance.add($e > 0 ? -400 : 400, "y"), uglyUnit);
     }
 
     // NOTE: Up from any rest, or from a half.

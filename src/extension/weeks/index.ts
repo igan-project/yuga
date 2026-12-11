@@ -112,14 +112,15 @@ export const weeks: yuga.Extension<undefined> = (_, Yuga) => {
   prototype.weekday = function (this: Instance, value?: number): number | Instance {
     const weekday = (this.d - weekStartOf(this) + 7) % 7;
 
-    return value === undefined ? weekday : this.add(value - weekday, "day");
+    // NOTE: A value that isn't a number (a bigint is its number) is an invalid instance.
+    return value === undefined ? weekday : this.add(yuga.$.number(value) - weekday, "day");
   } as Instance["weekday"];
 
   prototype.isoWeekday = function (this: Instance, value?: number): number | Instance {
     // NOTE: Invalid is `NaN` (Day.js's `day() || 7` reads it as Sunday).
     const weekday = this.d || (this.isValid() ? 7 : NaN);
 
-    return value === undefined ? weekday : this.add(value - weekday, "day");
+    return value === undefined ? weekday : this.add(yuga.$.number(value) - weekday, "day");
   } as Instance["isoWeekday"];
 
   // NOTE: Core's `week()` is the ISO week and has the same setter.

@@ -399,7 +399,15 @@ const parseOne = (
   timeZone: string | undefined
 ): number => {
   const format = $.parseFormat?.(template, config) ?? template;
-  const parser = (parsers[format] ??= compile(format));
+  let parser: Parser;
+
+  try {
+    parser = parsers[format] ??= compile(format);
+  } catch {
+    // NOTE: A format too long for a regex (a megabyte of tokens) reads nothing.
+    return NaN;
+  }
+
   const match = parser[0].exec(input);
 
   // NOTE: Strings that don't start with the format are invalid, the same as `customParseFormat`.
@@ -456,11 +464,14 @@ export const customParseFormat: yuga.Extension<undefined> = () => {
       if (typeof format === "string") return parseOne(input, format, config, timeZone);
 
       // NOTE: The first format that parses (strictly, when asked), none is invalid (an empty list
-      // too).
-      for (const item of format!) {
-        const epoch = parseOne(input, item, config, timeZone);
+      // too). A format that isn't a string or a list (`true`, a number) reads nothing, the same as
+      // core without the extension, and so does an item that isn't a string.
+      if (Array.isArray(format)) {
+        for (const item of format) {
+          const epoch = typeof item === "string" ? parseOne(input, item, config, timeZone) : NaN;
 
-        if (epoch === epoch) return epoch;
+          if (epoch === epoch) return epoch;
+        }
       }
 
       return NaN;

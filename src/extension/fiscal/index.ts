@@ -43,14 +43,15 @@ export interface FiscalQuarter {
  */
 export interface FiscalConfig {
   /**
-   * The first month of the fiscal year, an integer from 0 to 11: 0 is January (the default) and 3
-   * is April. A locale's `fiscalStartMonth` comes first.
+   * The first month of the fiscal year, an integer from 0 to 11 (0-indexed, the same as `month()`):
+   * 0 is January (the default) and 3 is April. A locale's `fiscalStartMonth` comes first. Another
+   * value makes every fiscal value `NaN` (an invalid instance for the setters and units).
    */
   startMonth?: number;
   /**
    * The calendar year that names the fiscal year: the one it ends in (the default, the US federal
    * "FY2025" starts in October 2024) or the one it starts in. It makes no difference when the
-   * fiscal year starts in January.
+   * fiscal year starts in January. Any other value is `"end"`.
    */
   yearNamedBy?: "start" | "end";
 }
@@ -83,18 +84,18 @@ declare module "yugajs" {
       /**
        * The fiscal quarter in the shape of moment-fquarter's `fquarter`, for code moving from it.
        *
-       * NOTE: `startMonth` is 1 for January, 4 for April (moment-fquarter's), a negative one counts
-       * from December (-3 is October) and names the year by the one it ends in, the same as
-       * moment-fquarter. It is the extension's (or the locale's) start month when omitted, not
-       * moment-fquarter's April. `year` is the calendar year the fiscal year starts in, whatever
+       * NOTE: `startMonth` is 0-indexed like every month of yugajs (`month()`, the config's
+       * `startMonth`): 0 is January, 3 is April (moment-fquarter's are 1 and 4). A negative one
+       * counts from December (-1 is December, -3 is October) and names the year by the one it ends
+       * in, the same as moment-fquarter. It is the extension's (or the locale's) start month when
+       * omitted, not moment-fquarter's April. Another value (12, 1.5) makes every field `NaN` and
+       * `start` and `end` "Invalid Date". `year` is the calendar year the fiscal year starts in, whatever
        * `yearNamedBy` is. `start` and `end` are `format("YYYY-MM-DD")`'s, which writes the years
        * below 1000 and above 9999 its own way (`"+010000-01-01"`, moment-fquarter's is
        * `"10000-01-01"`).
        *
        * @example
-       *   yuga("2024-05-15").fquarter(4).toString(); // "Q1 2024/25"
-       *
-       * @throws { RangeError } When `startMonth` isn't an integer from -12 to 12.
+       *   yuga("2024-05-15").fquarter(3).toString(); // "Q1 2024/25"
        */
       fquarter(startMonth?: number): FiscalQuarter;
 
@@ -143,34 +144,28 @@ const quarterOf = ({ M }: Instance, month: number): number =>
   Math.floor(((M - month + 12) % 12) / 3) + 1;
 
 /**
- * A first month of a fiscal year: an integer from 0 to 11 (`fquarter`'s from -12 to 12).
- *
- * @throws { RangeError } Otherwise.
- */
-const checked = (month: number, min = 0, max = 11): number => {
-  if (!(month >= min && month <= max && !(month % 1)))
-    throw new RangeError("Invalid fiscal start month");
-
-  return month;
-};
-
-/**
  * Fiscal years and quarters: `fiscalYear` and `fiscalQuarter`, moment-fquarter's `fquarter`, the
  * `FY` and `FQ` format tokens, and the units `fiscalYear` and `fiscalQuarter`.
  * `yugajs/extension/fiscal`.
  *
- * @throws { RangeError } When `startMonth` isn't an integer from 0 to 11 (a locale's
- *   `fiscalStartMonth` too, when it is read).
+ * NOTE: A `startMonth` that isn't an integer from 0 to 11 (a locale's `fiscalStartMonth` too) makes
+ * the fiscal values `NaN`.
  */
 export const fiscal: yuga.Extension<FiscalConfig | undefined> = (
   config,
   { prototype },
   factory
 ) => {
-  const { yearNamedBy = "end" } = config ?? {};
+  /**
+   * A first month of a fiscal year: an integer from 0 to 11 (`fquarter`'s from -12 to 11), `NaN`
+   * otherwise.
+   */
+  const checked = (value: unknown, min = 0): number => {
+    const month = factory.$.number(value);
 
-  if (!["start", "end"].includes(yearNamedBy)) throw new RangeError("Invalid fiscal year naming");
-
+    return month >= min && month < 12 && !(month % 1) ? month : NaN;
+  };
+  const byEnd = config?.yearNamedBy !== "start";
   const startMonth = checked(config?.startMonth ?? 0);
   const proto = <Record<string, (...args: unknown[]) => unknown>>(<unknown>prototype);
 
@@ -180,9 +175,9 @@ export const fiscal: yuga.Extension<FiscalConfig | undefined> = (
   // NOTE: Core's `localeOf` falls back to `en`, a locale can be deleted.
   const monthOf = (instance: Instance): number => monthIn(factory.$.localeOf(instance));
 
-  // NOTE: An invalid instance reads `NaN` throughout.
+  // NOTE: An invalid instance (or start month) reads `NaN` throughout, `0 * month` too.
   const yearOf = ({ y, M }: Instance, month: number): number =>
-    y - +(M < month) + +(month > 0 && yearNamedBy === "end");
+    y - +(M < month) + +(month > 0 && byEnd) + 0 * month;
 
   /**
    * The start, or the end (the start of the next unit minus 1 ms), of the fiscal year (12 months)
@@ -249,19 +244,20 @@ export const fiscal: yuga.Extension<FiscalConfig | undefined> = (
       const core = <Record<string, (value?: number) => number>>(<unknown>this);
 
       // NOTE: Through core's setter, which keeps the offset of a repeated DST hour (`add` doesn't).
-      return value === undefined ? current : core[unit]!(core[unit]!() + value - current);
+      return value === undefined
+        ? current
+        : core[unit]!(core[unit]!() + factory.$.number(value) - current);
     };
     factory.$.formatToken(token, (instance, locale) => read(instance, monthIn(locale)));
   }
 
   prototype.fquarter = function (this: Instance, month?: number): FiscalQuarter {
-    // NOTE: moment-fquarter's months start at 1, 0 is its default and a negative one counts from
-    // the end (-1 is December) and names the year by the one it ends in.
-    month = checked(month ?? 0, -12, 12);
-
-    const back = +(month < 0);
-    const first = month ? (back ? 12 + month : month - 1) : monthOf(this);
-    const year = this.y - +(this.M < first) + back;
+    // NOTE: A negative month counts from the end (-1 is December) and names the year by the one it
+    // ends in, moment-fquarter's.
+    const at = month == null ? undefined : checked(month, -12);
+    const back = +(at! < 0);
+    const first = at === undefined ? monthOf(this) : back ? 12 + at : at;
+    const year = this.y - +(this.M < first) + back + 0 * first;
     const nextYear = first || back ? year + 1 : null;
     const quarter = quarterOf(this, first);
     const day = (end?: boolean) => bounds(this, 3, first, end).format("YYYY-MM-DD");

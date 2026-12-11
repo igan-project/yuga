@@ -39,7 +39,9 @@ declare module "yugajs" {
       /**
        * Merges a partial locale into a loaded locale (a locale already used, registered, or `en`),
        * so instances in it (new or existing) see the change, and returns it. Does nothing (and
-       * returns `undefined`) for a locale that isn't loaded, the same as Day.js.
+       * returns `undefined`) for a locale that isn't loaded, the same as Day.js, and for an update
+       * that leaves no locale (`months` that aren't a list): the locale stays as it was. No partial
+       * changes nothing.
        *
        * Objects (`formats`) are merged, anything else is replaced. Names of `Intl` locales are
        * replaced too, with plain properties.
@@ -84,7 +86,7 @@ export const localeData: yugaType.Plugin<undefined> = (_, yuga) => {
   );
 
   yuga.updateLocale = (name, partial) => {
-    const key = name.toLowerCase();
+    const key = typeof name === "string" ? name.toLowerCase() : "";
     const locale = yuga.locales[key];
 
     if (!locale) return undefined;
@@ -95,7 +97,8 @@ export const localeData: yugaType.Plugin<undefined> = (_, yuga) => {
     // by the update, so a name list is never assigned.
     const updated = Object.defineProperties({}, Object.getOwnPropertyDescriptors(locale));
 
-    for (const [property, value] of Object.entries(partial)) {
+    // NOTE: No partial (or one that isn't an object) updates nothing.
+    for (const [property, value] of Object.entries(partial ?? {})) {
       const own = (<Record<string, unknown>>(<unknown>locale))[property];
 
       Object.defineProperty(updated, property, {
@@ -119,6 +122,7 @@ export const localeData: yugaType.Plugin<undefined> = (_, yuga) => {
       }
     }
 
-    return (yuga.locales[key] = <yugaType.Locale>updated);
+    // NOTE: An update that leaves no locale (`months: 1`) is ignored, the registered one stays.
+    return yuga.locale(key, <yugaType.Locale>updated, true) ? updated : undefined;
   };
 };

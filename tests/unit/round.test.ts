@@ -304,7 +304,7 @@ describe("round", () => {
       expect(date.round("isoWeek").format("ddd D")).toBe("Mon 13");
       expect(yuga.utc("2024-05-16T12:00").round(1, "isoWeek").format("ddd D")).toBe("Mon 20");
       expect(+date.floor("isoWeek")).toBe(+date.startOf("isoWeek"));
-      expect(() => date.round(2, "isoWeek")).toThrow(RangeError);
+      expect(date.round(2, "isoWeek").isValid()).toBe(false);
     });
 
     it("should start weeks on the locale's first day", () => {
@@ -370,25 +370,28 @@ describe("round", () => {
         expect(() => instant.round({ smallestUnit: unit, roundingIncrement: increment })).toThrow(
           RangeError
         );
-        expect(() => date.round(increment, unit)).toThrow(RangeError);
-        expect(() => date.floor(increment, unit)).toThrow(RangeError);
-        expect(() => date.ceil(increment, unit)).toThrow(RangeError);
+        expect(date.round(increment, unit).isValid()).toBe(false);
+        expect(date.floor(increment, unit).isValid()).toBe(false);
+        expect(date.ceil(increment, unit).isValid()).toBe(false);
       }
       for (const unit of ["week", "month", "quarter", "year"] as const) {
-        expect(() => date.round(2, unit)).toThrow(RangeError);
+        expect(date.round(2, unit).isValid()).toBe(false);
       }
     });
 
-    it("should throw a RangeError for unknown units and directions", () => {
+    it("should be invalid for unknown units and directions (Temporal throws)", () => {
       const date = yuga.utc("2024-05-15T10:07:30");
 
-      expect(() => date.round(<never>"fortnight")).toThrow(RangeError);
-      expect(() => date.floor(<never>undefined)).toThrow(RangeError);
-      expect(() => date.round(1, "hour", <never>"up")).toThrow(RangeError);
+      expect(date.round(<never>"fortnight").isValid()).toBe(false);
+      expect(date.floor(<never>undefined).isValid()).toBe(false);
+      expect(date.round(1, "hour", <never>"up").isValid()).toBe(false);
       // NOTE: Temporal's other rounding modes aren't directions.
-      expect(() => date.round(1, "hour", <never>"halfEven")).toThrow(RangeError);
-      // NOTE: Even when invalid, the same as Temporal's options.
-      expect(() => yuga(null).round(7, "minute")).toThrow(RangeError);
+      expect(date.round(1, "hour", <never>"halfEven").isValid()).toBe(false);
+      expect(yuga(null).round(7, "minute").isValid()).toBe(false);
+      for (const value of [0n, Symbol(), Object.create(null), Temporal.Now.instant(), null])
+        expect(date.round(<never>value, <never>true).isValid()).toBe(false);
+      expect(date.round(<never>Symbol()).isValid()).toBe(false);
+      expect(date.round(1n as never, "hour").format("HH:mm")).toBe("10:00");
     });
   });
 
@@ -618,8 +621,8 @@ describe("round", () => {
       expect(date.ceil(3, "minutes").format("HH:mm:ss")).toBe("15:33:00");
       // NOTE: 16, 20 and 21 hours don't divide a day, Temporal refuses them (moment-round takes them).
       expect(date.floor(12, "hours").format("YYYY-MM-DD HH:mm")).toBe("2015-06-18 12:00");
-      expect(() => date.floor(16, "hours")).toThrow(RangeError);
-      expect(() => date.ceil(21, "hours")).toThrow(RangeError);
+      expect(date.floor(16, "hours").isValid()).toBe(false);
+      expect(date.ceil(21, "hours").isValid()).toBe(false);
       expect(rounded(+date, "floor", 16, "hours")).toBe(+yuga("2015-06-18T00:00"));
     });
 

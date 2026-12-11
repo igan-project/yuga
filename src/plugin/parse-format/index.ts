@@ -21,7 +21,7 @@ declare module "yugajs" {
        * Guess the format of a date string (moment-parseformat's `parseFormat`): the tokens of
        * core's `format`, which `yugajs/extension/custom-parse-format` reads, so that `yuga(text,
        * format).format(format)` gives `text` back. `undefined` when nothing in the string is
-       * date-like.
+       * date-like (and for text that isn't a string or a number).
        *
        * - Month, weekday and meridiem names are read in the locale (`options.locale`, the global one
        *   by default), ordinals too (`6th`).
@@ -100,15 +100,17 @@ const dateOf = (letters: string, numbers: string[], separator: string) =>
  * ```
  */
 export const parseFormat: yugaType.Plugin<undefined> = (_, yuga) => {
-  yuga.parseFormat = (input, { preferredOrder, locale } = {}) => {
-    const text = `${input}`;
+  yuga.parseFormat = (input, options) => {
+    // NOTE: `null` options are none, and text that isn't a string or a number is empty.
+    const { preferredOrder, locale } = options ?? {};
+    const text = typeof input === "number" ? `${input}` : typeof input === "string" ? input : "";
     const data = yuga.$.localeOf(<yugaType.Config>{ locale });
     const regex = new RegExp(PARTS);
     // NOTE: The parts of the format and the text between them. The numbers that can't be placed
     // yet (by their index in `parts`) are placed when all the text is read.
     const parts: string[] = [];
     const free: number[] = [];
-    let order: string | undefined = preferredOrder;
+    let order = typeof preferredOrder === "string" ? preferredOrder : undefined;
     let names: Map<string, string> | undefined;
     let longest: string[] = [];
     let named = -1;

@@ -219,12 +219,15 @@ const cache: Record<string, Intl.RelativeTimeFormat | Intl.NumberFormat | string
  * NOTE: perf, `supportedLocalesOf` takes about 700 ns.
  */
 export const intlNameOf = (name: string): string =>
-  <string>(
-    (cache[`i ${name}`] ??= yuga.$.intlName(
-      name.replace(/(-u(?:-[\da-z]+)*?)-ca(?:-[\da-z]{3,8})+/i, "$1").replace(/-u$/i, ""),
-      Intl.RelativeTimeFormat
-    ))
-  );
+  // NOTE: A locale registered without a name (or with one that isn't a string) is English.
+  typeof name === "string"
+    ? <string>(
+        (cache[`i ${name}`] ??= yuga.$.intlName(
+          name.replace(/(-u(?:-[\da-z]+)*?)-ca(?:-[\da-z]{3,8})+/i, "$1").replace(/-u$/i, ""),
+          Intl.RelativeTimeFormat
+        ))
+      )
+    : "en";
 
 /**
  * The cached `Intl.RelativeTimeFormat` of a locale, `auto` says "yesterday" and "tomorrow" for a
@@ -262,14 +265,17 @@ const wordsOf = (
       count = amount;
     }
 
-    // NOTE: A plural key the locale doesn't have (`"ss"`) is its singular one.
-    const format = <RelativeTimeFormatter>(strings[key] ?? strings[key[0]!]);
+    // NOTE: A plural key the locale doesn't have (`"ss"`) is its singular one, a key it has neither
+    // of is English's.
+    const format = <RelativeTimeFormatter>(
+      (strings[key] ?? strings[key[0]!] ?? english[key] ?? english[key[0]!])
+    );
 
-    if (typeof format !== "string") return format(count, withoutSuffix, key, isFuture, numeric);
+    if (typeof format === "function") return format(count, withoutSuffix, key, isFuture, numeric);
 
     return numeric === "never"
-      ? format.replace(/\s*%d\s*/, " ").trim()
-      : format.replace("%d", String(count));
+      ? `${format}`.replace(/\s*%d\s*/, " ").trim()
+      : `${format}`.replace("%d", String(count));
   }
 
   const unit = intlUnits[key[0]!]!;
@@ -297,6 +303,30 @@ const stringsOf = (locale: yuga.Locale): RelativeTimeStrings | undefined =>
 let options: RelativeTimeConfig = {};
 
 /**
+ * The units of the thresholds' `d`, `Intl`'s.
+ */
+const stepUnits = Object.values(intlUnits);
+
+/**
+ * Thresholds when they are ones: a list of steps, each with a key of the words (`"mm"`) and, when
+ * it has one, a unit `relativeTime` measures (`"minute"`). `undefined` for anything else (`{}`, a
+ * step `{ l: "x" }`), the defaults are used instead.
+ */
+const thresholdsOf = (
+  thresholds: unknown
+): readonly RelativeTimeThreshold[] | undefined =>
+  Array.isArray(thresholds) &&
+  thresholds.length &&
+  thresholds.every(
+    (step: RelativeTimeThreshold | null) =>
+      typeof step?.l === "string" &&
+      intlUnits[step.l[0]!] &&
+      (step.d === undefined || stepUnits.includes(step.d))
+  )
+    ? thresholds
+    : undefined;
+
+/**
  * The words of a key and count with the "ago" / "in", what `relativeWords` ends with.
  */
 const phrase = (
@@ -307,6 +337,10 @@ const phrase = (
   withoutSuffix: boolean | undefined,
   numeric: RelativeTimeNumeric | undefined
 ): string => {
+  // NOTE: A count `Intl` can't format (an infinite duration, a rounding that isn't finite) is the
+  // locale's invalid text, the same as `NaN`.
+  if (!Number.isFinite(count)) return locale.invalidDate ?? "Invalid Date";
+
   const strings = stringsOf(locale);
   const words = wordsOf(
     intlNameOf(locale.name),
@@ -320,9 +354,9 @@ const phrase = (
 
   if (withoutSuffix || !strings) return words;
 
-  const wrap = <RelativeTimeWrapper>(isFuture ? strings.future : strings.past);
+  const wrap = <RelativeTimeWrapper | undefined>(isFuture ? strings.future : strings.past);
 
-  return typeof wrap === "function" ? wrap(words) : wrap.replace("%s", words);
+  return typeof wrap === "function" ? wrap(words) : `${wrap ?? "%s"}`.replace("%s", words);
 };
 
 /**
@@ -376,8 +410,9 @@ export const relativeWords = (
   config?: RelativeTimeConfig
 ): string => {
   const locale = yuga.locales[localeName] ?? yuga.en;
-  const thresholds = config?.thresholds ?? options.thresholds ?? defaultThresholds;
-  const round = config?.rounding ?? options.rounding ?? Math.round;
+  const thresholds = thresholdsOf(config?.thresholds) ?? options.thresholds ?? defaultThresholds;
+  const rounding = config?.rounding;
+  const round = typeof rounding === "function" ? rounding : (options.rounding ?? Math.round);
   let result = 0;
   let step = thresholds[0]!;
   let count = 0;
@@ -461,7 +496,15 @@ const now = (instance: yuga.Yuga): yuga.Yuga => Yuga.create(Date.now(), instance
  * every locale (`"a minute ago"`, `"1 minute ago"` or `"minutes ago"`).
  */
 export const relativeTime: yuga.Extension<RelativeTimeConfig | undefined> = (config) => {
-  options = config ?? {};
+  const rounding = config?.rounding;
+
+  // NOTE: Thresholds and a rounding that aren't ones (`{}`, a step with an unknown key) are the
+  // defaults.
+  options = {
+    thresholds: thresholdsOf(config?.thresholds),
+    rounding: typeof rounding === "function" ? rounding : undefined,
+    numeric: config?.numeric,
+  };
 
   const prototype = <yuga.Mutable>Yuga.prototype;
   prototype.fromNow = function (withoutSuffix) {

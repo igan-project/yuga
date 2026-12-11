@@ -429,13 +429,17 @@ describe("The weekend of the locale", () => {
     );
   });
 
-  it("should have no working days to throw for", () => {
-    expect(() =>
-      yuga
-        .utc("2024-05-12")
-        .locale(withConfig({ workingDays: [] }))
-        .isBusinessDay()
-    ).toThrow(RangeError);
+  it("should have no business day without working days", () => {
+    for (const workingDays of [[], [-1], [Number.NaN], <never>"x", <never>5]) {
+      const day = yuga.utc("2024-05-12").locale(withConfig({ workingDays }));
+
+      expect(day.isBusinessDay()).toBe(false);
+      expect(day.businessAdd(1).isValid()).toBe(false);
+      expect(day.businessAdd(2, "hour").isValid()).toBe(false);
+      expect(+day.businessAdd(0)).toBe(+day);
+      expect(day.businessDiff(day.add(30, "day"))).toBe(0);
+      expect(day.monthBusinessDays()).toEqual([]);
+    }
   });
 
   it("should take the holidays of the locale over the config's", () => {

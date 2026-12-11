@@ -55,7 +55,9 @@ describe("moment-fquarter", () => {
       const expected = (<{ fquarter(month: number): Record<string, unknown> }>(
         (<unknown>moment(epoch))
       )).fquarter(startMonth);
-      const actual = yuga(epoch).fquarter(startMonth);
+      // NOTE: yugajs's months are 0-indexed, moment-fquarter's start at 1 (the negative ones are the
+      // same).
+      const actual = yuga(epoch).fquarter(startMonth > 0 ? startMonth - 1 : startMonth);
 
       expect(actual.quarter).toBe(expected["quarter"]);
       expect(actual.year).toBe(expected["year"]);
@@ -73,13 +75,14 @@ describe("moment-fquarter", () => {
   it("should be the extension's start month when omitted", () => {
     expect(yuga("2024-05-15").fquarter().toString()).toBe("Q2 2024");
     expect(yuga("2024-05-15").locale(localeOf(3)).fquarter().toString()).toBe("Q1 2024/25");
-    expect(yuga("2024-02-15").fquarter(4).toString()).toBe("Q4 2023/24");
-    expect(yuga("2024-02-15").fquarter(4)).toMatchObject({
+    expect(yuga("2024-02-15").fquarter(3).toString()).toBe("Q4 2023/24");
+    expect(yuga("2024-02-15").fquarter(3)).toMatchObject({
       quarter: 4,
       year: 2023,
       nextYear: 2024,
     });
-    expect(yuga("2024-02-15").fquarter(1).nextYear).toBeNull();
+    expect(yuga("2024-02-15").fquarter(0).nextYear).toBeNull();
+    expect(yuga("2024-02-15").fquarter(null!).toString()).toBe("Q1 2024");
   });
 });
 
@@ -372,21 +375,25 @@ describe("edge cases", () => {
     expect(day.startOf("fiscalYear").format("YYYY-MM-DD")).toBe("2024-01-01");
   });
 
-  it("should throw for a start month that isn't an integer from 0 to 11", () => {
-    for (const startMonth of [12, 13, -1, 1.5, NaN, Infinity])
-      expect(() => fiscal({ startMonth }, Yuga, yuga)).toThrow(RangeError);
+  it("should be NaN for a start month that isn't an integer from 0 to 11", () => {
+    for (const startMonth of [12, 13, -1, 1.5, NaN, Infinity, <never>1n, <never>Symbol()])
+      expect(() => fiscal({ startMonth }, Yuga, yuga)).not.toThrow();
 
     const day = yuga("2024-05-15");
 
-    for (const month of [12, 13, -1, 2.5]) {
+    for (const month of [12, 13, -1, 2.5, <never>Symbol(), <never>Object.create(null)]) {
       const locale = Object.assign(Object.create(yuga.en), {
         name: "fiscal-bad",
         fiscalStartMonth: month,
       });
+      const bad = day.locale("fiscal-bad", locale);
 
-      expect(() => day.locale("fiscal-bad", locale).fiscalYear()).toThrow(RangeError);
-      expect(() => day.locale("fiscal-bad", locale).startOf("fiscalQuarter")).toThrow(RangeError);
-      expect(() => day.locale("fiscal-bad", locale).format("FQ")).toThrow(RangeError);
+      expect(bad.fiscalYear()).toBeNaN();
+      expect(bad.fiscalQuarter()).toBeNaN();
+      expect(bad.fiscalQuarter(1).isValid()).toBe(false);
+      expect(bad.startOf("fiscalQuarter").isValid()).toBe(false);
+      expect(bad.isSame(day, "fiscalYear")).toBe(false);
+      expect(bad.format("FQ")).toBe("NaN");
     }
   });
 
@@ -400,13 +407,22 @@ describe("edge cases", () => {
     expect(second.fiscalQuarter(2).valueOf()).toBe(second.quarter(2).valueOf());
   });
 
-  it("should throw for an argument or a naming that isn't allowed", () => {
-    for (const month of [13, -13, 2.5, NaN, Infinity])
-      expect(() => yuga("2024-05-15").fquarter(month)).toThrow(RangeError);
+  it("should be NaN for an argument that isn't allowed, another naming is the end", () => {
+    for (const month of [12, 13, -13, 2.5, NaN, Infinity, <never>Symbol(), <never>"x"]) {
+      const quarter = yuga("2024-05-15").fquarter(month);
 
+      expect([quarter.quarter, quarter.year, quarter.start, quarter.end]).toEqual([
+        NaN,
+        NaN,
+        "Invalid Date",
+        "Invalid Date",
+      ]);
+    }
+
+    expect(yuga("2024-05-15").fquarter(<never>0n).quarter).toBe(2);
     expect(yuga("2024-05-15").fquarter(0).quarter).toBe(2);
     expect(yuga("2024-05-15").fquarter(-12).quarter).toBe(2);
-    expect(() => fiscal({ yearNamedBy: <"end">"End" }, Yuga, yuga)).toThrow(RangeError);
+    expect(() => fiscal({ yearNamedBy: <"end">"End" }, Yuga, yuga)).not.toThrow();
   });
 
   it("should pad the two digits of the next year", () => {
@@ -414,12 +430,12 @@ describe("edge cases", () => {
 
     date.setUTCFullYear(5, 5, 15);
 
-    expect(yuga.utc(+date).fquarter(4).toString()).toBe("Q1 5/06");
-    expect(yuga("2099-06-15").fquarter(4).toString()).toBe("Q1 2099/00");
+    expect(yuga.utc(+date).fquarter(3).toString()).toBe("Q1 5/06");
+    expect(yuga("2099-06-15").fquarter(3).toString()).toBe("Q1 2099/00");
   });
 
   it("should give moment-fquarter's start and end", () => {
-    expect(yuga("2024-05-15").fquarter(4)).toMatchObject({
+    expect(yuga("2024-05-15").fquarter(3)).toMatchObject({
       start: "2024-04-01",
       end: "2024-06-30",
     });
