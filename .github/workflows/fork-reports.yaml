@@ -31,18 +31,23 @@ jobs:
           NUMBER: ${{ github.event.pull_request.number }}
           SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          # NOTE: The fork can't change how CircleCI runs or deploys (`deploy-reports` runs the
-          # commit's own `.circleci/`), nor this repository's workflows.
-          files="$(gh api "repos/${REPOSITORY}/pulls/${NUMBER}/files" --paginate --jq '.[].filename')"
-          if grep -E '^\.(circleci|github)/' <<< "${files}"; then
-            echo "::error::The pull request changes .circleci/ or .github/, its reports aren't published."
-            exit 1
-          fi
           git init -q
           remote="https://x-access-token:${GH_TOKEN}@github.com/${REPOSITORY}"
           # NOTE: Only the commit that was approved is fetched, by its sha rather than the pull
           # request's ref, so a push after the label can't swap it. A later push needs the label again.
-          git fetch -q --no-tags --depth 1 "${remote}" "${SHA}"
+          git fetch -q --no-tags --depth 1 "${remote}" "${SHA}" "+refs/heads/main:refs/remotes/origin/main"
+          # NOTE: The fork can't change how CircleCI runs or deploys (`deploy-reports` runs the
+          # commit's own `.circleci/`), nor this repository's workflows: the commit's own trees must
+          # be main's. Its own trees rather than the pull request's file list, which the API cuts at
+          # 3000 files. Both commits must be there (`-e`), an empty tree on both sides would pass.
+          git rev-parse -q --verify "${SHA}^{commit}" > /dev/null
+          git rev-parse -q --verify "origin/main:.github" > /dev/null
+          for folder in .circleci .github; do
+            if [ "$(git rev-parse -q --verify "${SHA}:${folder}")" != "$(git rev-parse -q --verify "origin/main:${folder}")" ]; then
+              echo "::error::The commit's ${folder}/ isn't main's (changed, or behind main: merge main), its reports aren't published."
+              exit 1
+            fi
+          done
           git push -q --force "${remote}" "${SHA}:refs/heads/reports/pr-${NUMBER}"
           echo "Publishing at https://vitest.igan.dev/yuga/${SHA}/ once CircleCI finishes." >> "${GITHUB_STEP_SUMMARY}"
 
