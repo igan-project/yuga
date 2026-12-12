@@ -80,22 +80,29 @@ const temporal = (
   smallestUnit: string,
   roundingMode: string
 ) => {
-  const first = a.toTemporal();
-  const [from, to] = a.$e > b.$e ? [b, a] : [a, b];
-  const span = from
-    .toTemporal()
-    .withTimeZone(first.timeZoneId)
-    .until(to.toTemporal().withTimeZone(first.timeZoneId), {
-      largestUnit: largestUnit as Temporal.PluralizeUnit<Temporal.DateUnit>,
-      smallestUnit: smallestUnit as Temporal.PluralizeUnit<Temporal.DateUnit | Temporal.TimeUnit>,
-      roundingMode: roundingMode as "trunc",
-    });
+  const id = a.toTemporal()!.timeZoneId;
+  const [from, to] = (a.$e > b.$e ? [b, a] : [a, b]).map((x) => x.toTemporal()!.withTimeZone(id));
+  const options = {
+    largestUnit: largestUnit as Temporal.PluralizeUnit<Temporal.DateUnit>,
+    smallestUnit: smallestUnit as Temporal.PluralizeUnit<Temporal.DateUnit | Temporal.TimeUnit>,
+    roundingMode: roundingMode as "trunc",
+  };
 
-  return a.$e > b.$e ? span : span.negated();
+  try {
+    const span = from!.until(to!, options);
+
+    return a.$e > b.$e ? span : span.negated();
+  } catch {
+    // NOTE: Past the range of dates counting forward, back from the later one (the modes the tests
+    // round by are the same both ways).
+    const span = to!.until(from!, options);
+
+    return a.$e > b.$e ? span.negated() : span;
+  }
 };
 
 const parts = (span: yuga.Duration) => {
-  const { years, months, weeks, days, hours, minutes, seconds, milliseconds } = span.toTemporal();
+  const { years, months, weeks, days, hours, minutes, seconds, milliseconds } = span.toTemporal()!;
 
   return [years, months, weeks, days, hours, minutes, seconds, milliseconds];
 };
@@ -222,20 +229,23 @@ describe("preciseDiff", () => {
       );
     });
 
-    it("should be invalid near the end of the range where Temporal can't count calendar units", () => {
+    it("should count back from the later one where Temporal can't count forward", () => {
       const first = yuga.utc(-8.64e15);
       const last = yuga.utc(8.64e15 - 1);
       const before = last.subtract(40, "d");
+      const top = yuga.utc(8.64e15);
 
-      // NOTE: Counting from the earlier instance forward, Temporal steps past the last date.
       expect(first.add(40, "d").preciseDiff(first).toISOString()).toBe("P1M10D");
       expect(first.preciseDiff(first.add(40, "d")).toISOString()).toBe("-P1M10D");
       expect(last.preciseDiff(first).asMilliseconds()).toBeGreaterThan(0);
-      expect(last.preciseDiff(before).asMilliseconds()).toBeNaN();
-      expect(before.preciseDiff(last).asMilliseconds()).toBeNaN();
-      expect(last.preciseDiff(before, { largest: "day" }).asMilliseconds()).toBeNaN();
-      expect(last.preciseDiff(before, true).days).toBeNaN();
-      expect(yuga.preciseDiff(last, before)).toBe("");
+      // NOTE: Counting from the earlier instance forward, Temporal steps past the last date.
+      expect(last.preciseDiff(before).toISOString()).toBe("P1M9D");
+      expect(before.preciseDiff(last).toISOString()).toBe("-P1M9D");
+      expect(last.preciseDiff(before, { largest: "day" }).asDays()).toBe(40);
+      expect(last.preciseDiff(before, true).days).toBe(9);
+      expect(yuga.preciseDiff(last, before)).toBe("1 month 9 days");
+      expect(top.preciseDiff(top.subtract(1, "y")).toISOString()).toBe("P1Y");
+      expect(yuga.preciseDiff(top, top.subtract(1, "y"))).toBe("1 year");
       // NOTE: Time units are exact.
       expect(last.preciseDiff(before, { largest: "hour" }).asHours()).toBe(960);
       expect(parts(last.preciseDiff(first, { largest: "hour" }))).toEqual([
@@ -243,7 +253,7 @@ describe("preciseDiff", () => {
       ]);
     });
 
-    it("should check the options for invalid instances too", () => {
+    it("should be an invalid duration for invalid options or instances", () => {
       const date = yuga.utc("2024-05-15");
 
       for (const options of [
@@ -251,8 +261,8 @@ describe("preciseDiff", () => {
         { largest: "day", smallest: "year" },
         { roundingMode: <never>"up" },
       ] as const) {
-        expect(() => yuga("nope").preciseDiff(date, options)).toThrow(RangeError);
-        expect(() => date.preciseDiff("nope", options)).toThrow(RangeError);
+        expect(yuga("nope").preciseDiff(date, options).asMilliseconds()).toBeNaN();
+        expect(date.preciseDiff("nope", options).asMilliseconds()).toBeNaN();
       }
     });
 
@@ -328,25 +338,45 @@ describe("preciseDiff", () => {
       ]);
     });
 
-    it("should throw for units Temporal doesn't have", () => {
+    it("should be invalid for units Temporal doesn't have (Temporal throws)", () => {
       const date = yuga.utc("2024-05-15");
 
-      expect(() => date.preciseDiff("2024-01-01", { largest: <never>"quarter" })).toThrow(
-        RangeError
-      );
-      expect(() => date.preciseDiff("2024-01-01", { smallest: <never>"fortnight" })).toThrow(
-        RangeError
-      );
-      expect(() => date.preciseDiff("2024-01-01", { largest: "day", smallest: "year" })).toThrow(
-        RangeError
-      );
-      expect(() => date.preciseDiff("2024-01-01", { roundingMode: <never>"up" })).toThrow(
-        RangeError
-      );
+      for (const options of [
+        { largest: <never>"quarter" },
+        { smallest: <never>"fortnight" },
+        { largest: "day", smallest: "year" },
+        { roundingMode: <never>"up" },
+        { roundingMode: <never>Symbol() },
+        { largest: <never>Object.create(null) },
+      ] as const)
+        expect(date.preciseDiff("2024-01-01", options).asMilliseconds()).toBeNaN();
     });
 
     it("should install the duration plugin", () => {
       expect(yuga.isDuration(yuga.utc("2024-05-15").preciseDiff("2024-05-14"))).toBe(true);
+    });
+
+    it("should be in the instance's locale, with the parts as they are", () => {
+      const span = yuga.utc("2025-03-02").locale("fr").preciseDiff("2024-01-01", {
+        largest: "month",
+      });
+
+      expect(span.locale()).toBe("fr");
+      expect(span.toISOString()).toBe("P14MT19H");
+      expect(yuga.utc("2025-03-02").preciseDiff("2024-01-01").locale()).toBe("en");
+    });
+
+    it("should take any options", () => {
+      const date = yuga.utc("2025-03-02");
+
+      expect(
+        date.preciseDiff("2024-01-01", <yuga.PreciseDiffOptions>(<unknown>null)).toISOString()
+      ).toBe("P1Y2MT19H");
+      expect(
+        date.preciseDiff("2024-01-01", <yuga.PreciseDiffOptions>(<unknown>0)).toISOString()
+      ).toBe("P1Y2MT19H");
+      expect(date.preciseDiff("2024-01-01", { largest: <never>"isoWeek" }).weeks()).toBe(60);
+      expect(date.preciseDiff("2024-01-01", { smallest: <never>1n }).asMilliseconds()).toBeNaN();
     });
 
     it("should be the object and the string of the plugins down to the second", () => {
@@ -541,10 +571,10 @@ describe("preciseDiff", () => {
       (first, second, tz, [largest]) => {
         const a = at(first, tz);
         const b = at(second, tz);
-        const span = a.preciseDiff(b, { largest }).toTemporal();
+        const span = a.preciseDiff(b, { largest }).toTemporal()!;
         const [early, late] = a.$e > b.$e ? [b, a] : [a, b];
 
-        expect(early.toTemporal().add(span.abs()).epochMilliseconds).toBe(late.$e);
+        expect(early.toTemporal()!.add(span.abs()).epochMilliseconds).toBe(late.$e);
       },
       30_000
     );
@@ -573,7 +603,7 @@ describe("preciseDiff", () => {
         const b = at(second, tz);
         const [early, late] = a.$e > b.$e ? [b, a] : [a, b];
 
-        expect(+early.add(yuga.duration(a.preciseDiff(b, { largest }).toTemporal().abs()))).toBe(
+        expect(+early.add(yuga.duration(a.preciseDiff(b, { largest }).toTemporal()!.abs()))).toBe(
           +late
         );
       },

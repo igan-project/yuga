@@ -202,7 +202,8 @@ describe("Day.js parity", () => {
       expect(instance.toUTCString()).toBe(expected.toString());
       expect(instance.daysInMonth()).toBe(expected.daysInMonth());
       expect(instance.utcOffset()).toBe(expected.utcOffset());
-      expect(() => instance.toISOString()).toThrow(RangeError);
+      // NOTE: Day.js throws a `RangeError`.
+      expect(instance.toISOString()).toBe("Invalid Date");
       expect(() => expected.toISOString()).toThrow(RangeError);
     });
 

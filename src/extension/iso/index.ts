@@ -119,14 +119,8 @@ export const iso: yugaType.Extension<undefined> = () => {
             ? ISO.exec(calendar(parsable) ?? "")?.[4]
             : undefined;
 
-        if (!name) return previous?.(config);
-
-        try {
-          return this.zone({ zone: name });
-        } catch {
-          // NOTE: An unknown time zone, the string is invalid.
-          return undefined;
-        }
+        // NOTE: An unknown time zone (`""`) is the default one, the string is invalid.
+        return name ? this.zone({ zone: name }) || undefined : previous?.(config);
       }
   );
 };

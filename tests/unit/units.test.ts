@@ -140,13 +140,14 @@ describe("Units", () => {
     expect(wednesday.get("ms")).toBe(wednesday.millisecond());
     expect(wednesday.get("w")).toBe(wednesday.week());
     expect(wednesday.get("Quarter")).toBe(wednesday.quarter());
-    expect(wednesday.get(<yuga.Unit>"nope")).toBeUndefined();
+    expect(wednesday.get(<yuga.Unit>"nope")).toBeNaN();
+    expect(wednesday.get("isoWeek")).toBe(wednesday.week());
     expect(yuga(null).get("year")).toBeNaN();
   });
 
   it("should bound the memo and never memoise unknown units", () => {
     expect(memo["Nope"]).toBeUndefined();
-    expect(yuga.$.unit(<yuga.Unit>"Nope")).toBeUndefined();
+    expect(yuga.$.unit(<yuga.Unit>"Nope")).toBeNull();
     expect(memo["Nope"]).toBeUndefined();
 
     // NOTE: Every case of `milliseconds` is a known spelling, only the first ones are memoised.
@@ -356,14 +357,21 @@ describe("Unit spellings", () => {
     }
   });
 
-  it("should ignore unknown units", () => {
-    for (const spelling of ["foo", "", "constructor", "toString", "__proto__", "isoWeek"]) {
+  it("should be NaN or invalid for unknown units (Day.js ignores them)", () => {
+    for (const spelling of ["foo", "", "constructor", "toString", "__proto__"]) {
       const unit = spelling as yuga.Unit;
 
-      expect(instance.get(unit)).toBeUndefined();
-      expect(+instance.set(unit, 1)).toBe(+instance);
+      expect(instance.get(unit)).toBeNaN();
+      expect(instance.set(unit, 1).isValid()).toBe(false);
       expect(+expected.set(spelling as dayjs.UnitType, 1)).toBe(+instance);
     }
+  });
+
+  it("should read isoWeek as the ISO week", () => {
+    expect(instance.get("isoWeek")).toBe(instance.week());
+    expect(+instance.set("isoWeeks", 3)).toBe(+instance.week(3));
+    expect(+instance.add(1, "isoWeek")).toBe(+instance.add(1, "week"));
+    expect(instance.diff(instance.add(2, "w"), "isoWeek")).toBe(-2);
   });
 });
 
@@ -673,7 +681,7 @@ describe("ISO weeks and quarters (Moment.js)", () => {
 
       expect(instance.week()).toBe(zoned.weekOfYear);
       expect(instance.quarter()).toBe(Math.ceil(zoned.month / 3));
-      expect(instance.week(10).toTemporal().weekOfYear).toBe(10);
+      expect(instance.week(10).toTemporal()!.weekOfYear).toBe(10);
       expect(instance.week(10).day()).toBe(instance.day());
     }
   );
@@ -801,12 +809,12 @@ describe("Ends of the range", () => {
       instance.hour(),
       instance.minute(),
     ]).toEqual([
-      temporal.year,
-      temporal.month,
-      temporal.day,
-      temporal.dayOfWeek % 7,
-      temporal.hour,
-      temporal.minute,
+      temporal!.year,
+      temporal!.month,
+      temporal!.day,
+      temporal!.dayOfWeek % 7,
+      temporal!.hour,
+      temporal!.minute,
     ]);
   });
 });

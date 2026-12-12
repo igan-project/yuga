@@ -96,8 +96,10 @@ names.forEach(([key, type, style]) =>
   lazy(key, (locale) => {
     const isMonth = type === "month";
     const inDate = key[0] === "$";
-    // NOTE: The Gregorian calendar, some locales (fa, ps) default to another one.
-    const format = new Intl.DateTimeFormat(locale.name, {
+    // NOTE: The Gregorian calendar, some locales (fa, ps) default to another one. A custom locale
+    // that inherits these getters (`Object.create(yuga.en)`) has `en`'s names when `Intl` has no
+    // data for its name.
+    const format = new Intl.DateTimeFormat(intlName(locale.name), {
       calendar: "gregory",
       [type]: style,
       day: inDate ? "numeric" : undefined,
@@ -220,36 +222,48 @@ const fromIntl = (name: string): yuga.Locale | undefined => {
 };
 
 /**
+ * Whether an object has what `format` reads of a locale: its `months` and `weekdays`, and its
+ * `ordinal`. Anything else (a number, a partial object) is an unknown locale.
+ */
+const isLocale = (object: unknown): object is yuga.Locale =>
+  Array.isArray((<yuga.Locale>object)?.months) &&
+  Array.isArray((<yuga.Locale>object).weekdays) &&
+  typeof (<yuga.Locale>object).ordinal === "function";
+
+/**
  * Gets the global locale's name, or sets it (Day.js's `dayjs.locale`).
  *
  * - A name resolves a registered locale, otherwise it is built out of `Intl` (any BCP 47 tag) and
  *   registered. Names are lowercase (`"en-GB"` is `"en-gb"`).
  * - A name with an object registers the object under that name, overriding `Intl`.
  * - A locale object registers it under its own `name`.
+ * - An object without `months` and `weekdays` lists and an `ordinal` function (a partial one, or
+ *   anything else: a number) is unknown, it registers nothing.
  * - At most 512 tags are built out of `Intl`, another tag is unknown after that. The locales
  *   registered with an object aren't counted or limited, and a registered name always resolves.
  *
  * @param isLocal - Only resolve (and register) the locale, keep the global one as is. This is what
  *   instances use for `.locale(preset)`.
  * @returns The name of the resolved locale. An unknown locale (an invalid or unsupported tag, or
- *   one past the 512 built out of `Intl`) keeps the global locale and returns its name, or
- *   `undefined` when `isLocal`.
+ *   one past the 512 built out of `Intl`) keeps the global locale and returns its name, or `null`
+ *   when `isLocal`.
  */
 export const locale = (
   preset?: string | yuga.Locale,
   object?: yuga.Locale,
   isLocal?: boolean
-): string | undefined => {
+): string | null => {
   if (!preset) return current;
 
-  let name: string | undefined;
+  let name: string | null = null;
 
   if (typeof preset === "string") {
     const key = preset.toLowerCase();
-    const resolved = object ?? locales[key] ?? fromIntl(key);
+    // NOTE: An object that isn't a locale is unknown, the registered one stays.
+    const resolved = object == null ? (locales[key] ?? fromIntl(key)) : isLocale(object) && object;
 
     if (resolved) locales[(name = key)] = resolved;
-  } else {
+  } else if (isLocale(preset) && typeof preset.name === "string") {
     // NOTE: Registered lowercase, the same as names, so it's found by any casing.
     locales[(name = preset.name.toLowerCase())] = preset;
   }

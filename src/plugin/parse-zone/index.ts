@@ -92,21 +92,21 @@ export const parseZone: yugaType.Plugin<undefined> = (_, yuga, { create }) => {
           match?.[1] ?? (match?.[2] && `-0${5 + "ECMP".indexOf(match[2]) - +(match[3] === "D")}`);
       }
 
-      try {
-        // NOTE: `+05`, `+0530` and `+05:30` are time zones, `zone` validates them (an offset with
-        // seconds or of a day or more throws) and makes them canonical (`+00:00` is UTC). `Z` and
-        // names of UTC are after the digits.
-        zone = $.zone({ zone: text && text < "0" ? text : "UTC" });
-        // NOTE: Strict parsing formats the result back in the time zone it read the string in (the
-        // `Z` token too), so a string at another offset than UTC is read again at its own.
-        if (config.strict && zone !== "UTC") epoch = $.parse(config, zone);
-      } catch {
+      // NOTE: `+05`, `+0530` and `+05:30` are time zones, `zone` validates them (an offset with
+      // seconds or of a day or more is unknown, `""`) and makes them canonical (`+00:00` is UTC).
+      // `Z` and names of UTC are after the digits.
+      zone = $.zone({ zone: text && text < "0" ? text : "UTC" });
+
+      if (!zone) {
         zone = "UTC";
         epoch = NaN;
       }
+      // NOTE: Strict parsing formats the result back in the time zone it read the string in (the
+      // `Z` token too), so a string at another offset than UTC is read again at its own.
+      else if (config.strict && zone !== "UTC") epoch = $.parse(config, zone);
     }
 
     // NOTE: The locale of the config, or the global one (unknown locales are the global one too).
-    return create(epoch, zone, yuga.locale(<string>config.locale, undefined, true));
+    return create(epoch, zone, <string>yuga.locale(<string>config.locale, undefined, true));
   };
 };

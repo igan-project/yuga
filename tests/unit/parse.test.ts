@@ -825,7 +825,8 @@ describe("Options", () => {
     expect(yuga("2024-05-15 10:20", { zone: "+05:30" }).toISOString()).toBe(
       "2024-05-15T04:50:00.000Z"
     );
-    expect(() => yuga("2024-05-15", { zone: "Mars/Olympus_Mons" })).toThrow(RangeError);
+    expect(yuga("2024-05-15", { zone: "Mars/Olympus_Mons" }).isValid()).toBe(false);
+    expect(yuga("2024-05-15", { zone: "Mars/Olympus_Mons" }).$z).toBeUndefined();
   });
 
   it("should set the locale, by name or by object", () => {
@@ -908,5 +909,19 @@ describe("DST when parsing wall clocks", () => {
     expect(yuga.tz(value, zone).format("YYYY-MM-DD HH:mm Z")).toBe(
       `${expected.toPlainDate()} ${expected.toPlainTime().toString().slice(0, 5)} ${expected.offset}`
     );
+  });
+});
+
+describe("Bad input", () => {
+  it("should not throw for a second argument that isn't a format", () => {
+    for (const format of [true, 1, [2020], Symbol("s"), 1n]) {
+      expect(() => yuga("2024-05-15", <never>format).format()).not.toThrow();
+    }
+  });
+
+  it("should be invalid for an unknown time zone, not throw", () => {
+    expect(yuga("2024-05-15", { zone: "Mars/Olympus" }).isValid()).toBe(false);
+    expect(yuga.tz("2024-05-15", "Mars/Olympus").isValid()).toBe(false);
+    expect(yuga("2024-05-15").tz("Mars/Olympus").isValid()).toBe(false);
   });
 });

@@ -102,7 +102,7 @@ const ruleText = fc
 
 const caps = { maxIterations: 2000 };
 
-const toTemporal = (date: yuga.Yuga) => date.toTemporal();
+const toTemporal = (date: yuga.Yuga) => date.toTemporal()!;
 
 /**
  * Our occurrences as ISO strings. A safety cap ends them early, it doesn't throw.

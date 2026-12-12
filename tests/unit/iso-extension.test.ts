@@ -218,11 +218,11 @@ describe("ISO 8601 and RFC 9557 with yugajs/extension/iso", () => {
     "should read toTemporal().toString() back to the same instance",
     (epoch, zone) => {
       const instance = yuga.tz(epoch, zone);
-      const parsed = yuga(instance.toTemporal().toString());
+      const parsed = yuga(instance.toTemporal()!.toString());
 
       expect(parsed.valueOf()).toBe(instance.valueOf());
       expect(parsed.tz()).toBe(instance.tz());
-      expect(yuga(yuga(epoch).toTemporal().toString()).tz()).toBe("America/New_York");
+      expect(yuga(yuga(epoch).toTemporal()!.toString()).tz()).toBe("America/New_York");
     }
   );
 });

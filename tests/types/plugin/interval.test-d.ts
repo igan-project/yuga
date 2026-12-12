@@ -101,4 +101,12 @@ value.start = start;
 // @ts-expect-error `divideEqually` takes a number of parts
 value.divideEqually("3");
 
+// `isValid()` narrows: the ends are valid instances and `toJSON` isn't `null`.
+export const checkedJson: string | undefined = value.isValid() ? value.toJSON() : undefined;
+export const checkedStart: Temporal.ZonedDateTime | undefined = value.isValid()
+  ? value.start.toTemporal()
+  : undefined;
+// @ts-expect-error -- Without the check the start can be invalid.
+export const uncheckedStart: Temporal.ZonedDateTime = value.start.toTemporal();
+
 test("plugin/interval types", () => {});

@@ -146,7 +146,7 @@ export const data: yuga.LocaleData = day.localeData();
 export const factoryData: yuga.LocaleData = yuga.localeData();
 export const fromBoth: string[][] = [data.months(), factoryData.weekdays(), data.weekdaysMin()];
 export const monthName: string | string[] = data.months(day);
-export const updated: yuga.Locale | undefined = yuga.updateLocale("en", {
+export const updated: yuga.Locale | null = yuga.updateLocale("en", {
   months: ["Jan."],
   formats: { LT: "H:mm" },
 });
@@ -246,7 +246,7 @@ export const intervalValues: (number | boolean | string)[] = [
   week.splitBy(1, "day")[0]!.start.isoWeek(),
 ];
 // a guessed format is a format of core's (and `custom-parse-format`'s) tokens
-export const guessed: (string | undefined)[] = [
+export const guessed: (string | null)[] = [
   yuga.parseFormat("Thursday, February 6th, 2014 9:20pm"),
   yuga.parseFormat("04/03/2024", { preferredOrder: "DMY", locale: "fr" }),
   yuga.parseFormat(1397418578),

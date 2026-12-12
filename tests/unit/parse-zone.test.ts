@@ -79,9 +79,9 @@ describe("parseZone", () => {
   it("should be the same as utcOffset", () => {
     const input = "2024-05-15T10:20:30.400+09:30";
 
-    expect(yuga.parseZone(input).toTemporal().equals(yuga(input).utcOffset(570).toTemporal())).toBe(
-      true
-    );
+    expect(
+      yuga.parseZone(input).toTemporal()!.equals(yuga(input).utcOffset(570).toTemporal()!)
+    ).toBe(true);
   });
 
   it("should be in UTC for Z, +00:00 and strings without an offset", () => {

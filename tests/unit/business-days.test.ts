@@ -1,4 +1,5 @@
 import { businessDays } from "@/extension/business-days/index.js";
+import { calendarSystems } from "@/extension/calendar-systems/index.js";
 import { yuga } from "@/index.js";
 import { fc, test } from "@fast-check/vitest";
 import moment from "moment";
@@ -429,13 +430,17 @@ describe("The weekend of the locale", () => {
     );
   });
 
-  it("should have no working days to throw for", () => {
-    expect(() =>
-      yuga
-        .utc("2024-05-12")
-        .locale(withConfig({ workingDays: [] }))
-        .isBusinessDay()
-    ).toThrow(RangeError);
+  it("should have no business day without working days", () => {
+    for (const workingDays of [[], [-1], [Number.NaN], <never>"x", <never>5]) {
+      const sample = yuga.utc("2024-05-12").locale(withConfig({ workingDays }));
+
+      expect(sample.isBusinessDay()).toBe(false);
+      expect(sample.businessAdd(1).isValid()).toBe(false);
+      expect(sample.businessAdd(2, "hour").isValid()).toBe(false);
+      expect(+sample.businessAdd(0)).toBe(+sample);
+      expect(sample.businessDiff(sample.add(30, "day"))).toBe(0);
+      expect(sample.monthBusinessDays()).toEqual([]);
+    }
   });
 
   it("should take the holidays of the locale over the config's", () => {
@@ -708,5 +713,71 @@ describe("The month in a zone that skipped a day, and weeks", () => {
 
     // NOTE: 20074 is 2024-12-17, the holidays run to Monday the 23rd.
     expect(weeks).toEqual(["2 3 4 5 6", "9 10 11 12 13", "16", "24 25 26 27", "30 31"]);
+  });
+});
+
+describe("never throws", () => {
+  beforeAll(() => {
+    yuga.extend(calendarSystems);
+  });
+
+  it("should end at the ends of the range", () => {
+    const first = yuga(-8.64e15).tz("America/New_York");
+    const last = yuga.utc(8.64e15).withCalendar("islamic-umalqura");
+
+    expect(first.nextBusinessDay().isValid()).toBe(true);
+    expect(first.prevBusinessDay().isValid()).toBe(false);
+    expect(last.businessAdd(1).isValid()).toBe(false);
+    expect(yuga.utc(8.64e15).businessAdd(-1).isValid()).toBe(true);
+    expect(yuga.utc(8.64e15).businessDiff(yuga.utc(-8.64e15))).toBe(142857142);
+  });
+
+  it("should take any count and unit", () => {
+    const sample = yuga.utc("2024-05-15");
+
+    expect(sample.businessAdd(<never>0n).valueOf()).toBe(sample.valueOf());
+    expect(sample.businessAdd(<never>2n).format("YYYY-MM-DD")).toBe("2024-05-17");
+    expect(sample.businessSubtract(<never>Temporal.PlainDate.from("2024-01-01")).isValid()).toBe(
+      false
+    );
+    expect(sample.businessSubtract(<never>Symbol()).isValid()).toBe(false);
+    expect(sample.businessAdd(1, <never>"fortnight").isValid()).toBe(false);
+    expect(sample.businessAdd(1, <never>Symbol()).isValid()).toBe(false);
+    expect(sample.businessAdd(1, <never>"isoWeek").valueOf()).toBe(
+      sample.businessAdd(1, "week").valueOf()
+    );
+  });
+
+  it("should take any config", () => {
+    const sample = yuga.utc("2024-05-15");
+
+    for (const config of <yuga.Locale["businessDays"][]>[
+      { holidays: <never>5 },
+      { holidays: <never>"2024-05-15" },
+      { workingDays: <never>[Symbol(), 1n, "x"] },
+    ])
+      expect(() => sample.locale(withConfig(config)).businessAdd(3)).not.toThrow();
+
+    // NOTE: The function is called for every day, `NaN` past 100,000 days.
+    const fn = sample.locale(withConfig({ holidays: () => false }));
+
+    expect(fn.businessDiff(fn.add(1000, "year"))).toBeNaN();
+    expect(fn.businessAdd(1, "year").isValid()).toBe(true);
+  });
+
+  it("should be invalid at once for more units than the range of dates has", () => {
+    const sample = yuga.utc("2024-05-15");
+
+    for (const [amount, unit] of <[number, yuga.Unit][]>[
+      [1e21, "year"],
+      [8.64e15, "year"],
+      [-1e8, "year"],
+      [1e12, "month"],
+    ]) {
+      const start = performance.now();
+
+      expect(sample.businessAdd(amount, unit).isValid()).toBe(false);
+      expect(performance.now() - start).toBeLessThan(1000);
+    }
   });
 });

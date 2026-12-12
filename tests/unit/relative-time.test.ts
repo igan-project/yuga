@@ -319,3 +319,30 @@ describe("relativeTime numeric", () => {
     expect(unitWords("mm", 2, false, "nope")).toBe("2 minutes ago");
   });
 });
+
+describe("relativeTime never throws", () => {
+  const start = yuga("2024-05-15T10:20:30");
+  const after = start.add(2, "hour");
+  const expected = start.from(after);
+
+  afterEach(() => {
+    relativeTime(undefined, Yuga, yuga);
+  });
+
+  it("Should use the default thresholds and rounding for ones that aren't", () => {
+    for (const thresholds of [{}, [], [{ l: "x" }], [{ l: "s", d: "bogus" }], null, 1, Symbol()]) {
+      const options = <never>{ thresholds, rounding: thresholds };
+
+      expect(start.from(after, options)).toBe(expected);
+      expect(start.to(after, options)).toBe(after.from(start));
+      expect(typeof start.fromNow(options)).toBe("string");
+      expect(typeof start.toNow(options)).toBe("string");
+    }
+  });
+
+  it("Should use the defaults when installed with ones that aren't", () => {
+    relativeTime(<never>{ thresholds: {}, rounding: 1 }, Yuga, yuga);
+
+    expect(start.from(after)).toBe(expected);
+  });
+});

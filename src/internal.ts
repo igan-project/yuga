@@ -81,6 +81,13 @@ for (const [unit, name] of <[yuga.Unit.Short, yuga.Unit.Long][]>Object.entries(l
 }
 
 /**
+ * Whether a unit that `shortUnit` reads as a week is an ISO week (`"isoWeek"`), whose bounds start
+ * on Monday rather than on the locale's `weekStart`.
+ */
+export const isoWeek = (uglyUnit: unknown): boolean =>
+  typeof uglyUnit === "string" && /^iso/i.test(uglyUnit);
+
+/**
  * Every known unit spelling and its short unit, read through `shortUnit` (`yuga.$.unit`).
  *
  * NOTE: perf, a copy: filled one key at a time, `spellings` is a hash table in V8 (dictionary
@@ -92,31 +99,62 @@ export const shortUnits: Record<string, yuga.Unit.Short> = Object.setPrototypeOf
   null
 );
 
+/**
+ * Any value as a string, `""` where `String` throws (an object without a primitive).
+ */
+const stringOf = (value: unknown): string => {
+  try {
+    return String(value);
+  } catch {
+    return "";
+  }
+};
+
 let cached = 0;
 
 /**
  * Normalizes any unit into its short variation, case-insensitively like Day.js's `prettyUnit`.
  *
  * NOTE: `D` (date) and `M` (month) are exact matches, `d` and `m` are what their lowercase resolves
- * to. Unknown units return `undefined`.
+ * to. Unknown and missing units return `null` (it is `yuga.$.unit`). `"isoWeek"` is a week (`"w"`),
+ * see `isoWeek`.
+ *
+ * NOTE: perf, small enough to inline: the spellings read before (any casing) are one load, the
+ * others go through `slowUnit`.
+ */
+export const shortUnit = (uglyUnit: string): yuga.Unit.Short => {
+  // NOTE: perf, statements: as one expression it is 10% slower where it is inlined.
+  if (typeof uglyUnit === "string") {
+    const unit = shortUnits[uglyUnit] ?? spellings[uglyUnit];
+
+    if (unit !== undefined) return unit;
+  }
+
+  return slowUnit(uglyUnit);
+};
+
+/**
+ * `shortUnit` of a unit that isn't one of the spellings read before. Anything that isn't a string
+ * is read as its string, the same as Day.js (`""` where `String` throws), no unit is none.
  *
  * NOTE: perf, `toLowerCase` allocates, the known mixed-case spellings (`Hour`, `DAYS`) are cached
  * in `spellings` once. Units can be user input, so unknown ones are never cached and the memo is
  * capped.
  */
-export const shortUnit = (uglyUnit: string): yuga.Unit.Short => {
-  let unit: yuga.Unit.Short | undefined = shortUnits[uglyUnit] ?? spellings[uglyUnit];
+const slowUnit = (uglyUnit: unknown): yuga.Unit.Short => {
+  if (uglyUnit == null) return <yuga.Unit.Short>(<unknown>null);
 
-  if (unit === undefined) {
-    unit = shortUnits[String(uglyUnit).toLowerCase()];
+  const lower = stringOf(uglyUnit).toLowerCase();
+  // NOTE: An ISO week is a week: the same length, its bounds start on Monday (see `isoWeek`).
+  // perf, not in `shortUnits`: more keys there make every lookup slower.
+  const unit = shortUnits[lower] ?? (lower === "isoweek" || lower === "isoweeks" ? "w" : undefined);
 
-    if (unit !== undefined && cached < 64 && typeof uglyUnit === "string") {
-      spellings[uglyUnit] = unit;
-      cached++;
-    }
+  if (unit && cached < 64 && typeof uglyUnit === "string") {
+    spellings[uglyUnit] = unit;
+    cached++;
   }
 
-  return <yuga.Unit.Short>unit;
+  return <yuga.Unit.Short>(unit ?? null);
 };
 
 /**
@@ -145,20 +183,42 @@ export const utcNames: RegExp = /^(Etc\/)?(UTC|UCT|Zulu|Universal|Greenwich|GMT[
 
 /**
  * The canonical id of a time zone (an IANA name or an offset such as `"+05:30"`), `"UTC"` for the
- * names of UTC (`"Etc/UTC"`, `"Etc/GMT"`, `"+00:00"`).
+ * names of UTC (`"Etc/UTC"`, `"Etc/GMT"`, `"+00:00"`). `""` when the time zone is unknown (or not a
+ * string), where `Temporal` and `Intl` throw: callers make an invalid instance of it.
  *
- * @throws { RangeError } When the time zone is unknown, the same as `Temporal` and `Intl`.
+ * NOTE: Only known time zones are cached, unknown ones can be user input.
  */
 export const zoneIdOf = (timeZone: string): string => {
   let id = zoneIds.get(timeZone);
 
   if (isUndefined(id)) {
-    id = new Temporal.ZonedDateTime(0n, timeZone).timeZoneId;
+    try {
+      id = new Temporal.ZonedDateTime(0n, timeZone).timeZoneId;
+    } catch {
+      return "";
+    }
     // NOTE: The names of UTC are all "UTC", so `isUTC` and the `Z` default format apply to them.
     zoneIds.set(timeZone, (id = utcNames.test(id) ? "UTC" : id));
   }
 
   return id;
+};
+
+/**
+ * Any value as a number, `NaN` where `Number` throws (a symbol, an object without a primitive, a
+ * `Temporal` value). A bigint is its number (`1n` is 1), the same as `add`.
+ *
+ * NOTE: perf, numbers return at once, the `try` is apart.
+ */
+export const toNumber = (value: unknown): number =>
+  typeof value === "number" ? value : coerce(value);
+
+const coerce = (value: unknown): number => {
+  try {
+    return Number(value);
+  } catch {
+    return NaN;
+  }
 };
 
 /**

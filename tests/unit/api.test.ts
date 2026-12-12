@@ -164,7 +164,7 @@ describe("Factory", () => {
       expect(yuga.$.unit("M")).toBe("M");
       expect(yuga.$.unit("month")).toBe("M");
       expect(yuga.$.unit("ms")).toBe("ms");
-      expect(yuga.$.unit("fortnight")).toBeUndefined();
+      expect(yuga.$.unit("fortnight")).toBeNull();
     });
 
     it("should find the locale of instances and configs", () => {
@@ -496,7 +496,7 @@ describe("Time zones", () => {
       const instance = yuga.tz(value, zone);
 
       expect(+instance).toBe(+yuga(value));
-      expect(instance.$T?.equals(yuga(value).toTemporal().withTimeZone(zone))).toBe(true);
+      expect(instance.$T?.equals(yuga(value).toTemporal()!.withTimeZone(zone))).toBe(true);
     }
   });
 
@@ -517,7 +517,7 @@ describe("Time zones", () => {
         instance.hour(),
         instance.minute(),
       ]).toEqual([expected.year, expected.month - 1, expected.day, expected.hour, expected.minute]);
-      expect(instance.toTemporal().equals(expected)).toBe(true);
+      expect(instance.toTemporal()!.equals(expected)).toBe(true);
     }
   });
 
@@ -549,9 +549,9 @@ describe("Time zones", () => {
     expect(instance.local().format()).toBe(expected.local().format());
   });
 
-  it("should throw a RangeError for unknown time zones, the same as Temporal", () => {
-    expect(() => yuga.tz("2024-05-15", "Mars/Olympus")).toThrow(RangeError);
-    expect(() => yuga().tz("Mars/Olympus")).toThrow(RangeError);
+  it("should be invalid for unknown time zones, where Temporal throws", () => {
+    expect(yuga.tz("2024-05-15", "Mars/Olympus").isValid()).toBe(false);
+    expect(yuga().tz("Mars/Olympus").isValid()).toBe(false);
     expect(() => Temporal.Now.zonedDateTimeISO("Mars/Olympus")).toThrow(RangeError);
   });
 
@@ -576,28 +576,28 @@ describe("Temporal conversions", () => {
 
   it("should convert to a zoned date time", () => {
     expect(yuga(zoned).toTemporal()).toBe(zoned);
-    expect(yuga("2024-05-15 10:20").toTemporal().toString()).toBe(
+    expect(yuga("2024-05-15 10:20").toTemporal()!.toString()).toBe(
       "2024-05-15T10:20:00-04:00[America/New_York]"
     );
-    expect(yuga("2024-05-15 10:20", { utc: true }).toTemporal().timeZoneId).toBe("UTC");
+    expect(yuga("2024-05-15 10:20", { utc: true }).toTemporal()!.timeZoneId).toBe("UTC");
   });
 
   it("should convert to an instant", () => {
-    expect(yuga(zoned).toInstant().equals(zoned.toInstant())).toBe(true);
-    expect(yuga(1715767230040).toInstant().epochMilliseconds).toBe(1715767230040);
+    expect(yuga(zoned).toInstant()!.equals(zoned.toInstant())).toBe(true);
+    expect(yuga(1715767230040).toInstant()!.epochMilliseconds).toBe(1715767230040);
   });
 
   it("should convert to a plain date in the instance's time zone", () => {
-    expect(yuga(zoned).toPlainDate().equals(zoned.toPlainDate())).toBe(true);
+    expect(yuga(zoned).toPlainDate()!.equals(zoned.toPlainDate())).toBe(true);
     // NOTE: 2024-05-15T01:00Z is still May 14th in New York.
-    expect(yuga("2024-05-15T01:00:00Z").toPlainDate().toString()).toBe("2024-05-14");
-    expect(yuga("0050-01-31").toPlainDate().toString()).toBe("0050-01-31");
+    expect(yuga("2024-05-15T01:00:00Z").toPlainDate()!.toString()).toBe("2024-05-14");
+    expect(yuga("0050-01-31").toPlainDate()!.toString()).toBe("0050-01-31");
   });
 
-  it("should throw a RangeError when invalid", () => {
-    expect(() => yuga(null).toTemporal()).toThrow(RangeError);
-    expect(() => yuga(null).toInstant()).toThrow(RangeError);
-    expect(() => yuga(null).toPlainDate()).toThrow(RangeError);
+  it("should be null when invalid", () => {
+    expect(yuga(null).toTemporal()).toBeNull();
+    expect(yuga(null).toInstant()).toBeNull();
+    expect(yuga(null).toPlainDate()).toBeNull();
   });
 
   it("should round trip through Temporal", () => {

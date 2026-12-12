@@ -13,6 +13,9 @@ export interface BusinessDaysConfig {
   /**
    * The weekdays that are working days (0 is Sunday). The locale's non-weekend days by default
    * (`Intl.Locale#getWeekInfo()`: Monday to Friday in `en`, Sunday to Thursday in `he-IL`).
+   *
+   * NOTE: A value that isn't a weekday (`-1`, `"x"`) is ignored. Without any working day nothing is
+   * a business day: `businessAdd` is invalid (but for 0) and the counts are 0.
    */
   workingDays?: readonly number[];
 
@@ -26,6 +29,8 @@ export interface BusinessDaysConfig {
    *   locale, so the system's time zone is the one of the first use.
    * - A function of an instance, for rules ("the fourth Thursday of November") or a library such as
    *   `date-holidays`. The instance is in the time zone of the one asked about, at its wall clock.
+   *   It is called for every day counted, so a span of more than 100,000 days (about 270 years) is
+   *   `NaN` (an invalid instance for `businessAdd`).
    */
   holidays?: readonly yuga.Parsable[] | ((instance: yuga.Yuga) => boolean);
 }
@@ -186,8 +191,16 @@ export const businessDays: yuga.Extension<BusinessDaysConfig | undefined> = (
    * The calendar day of an instance, in days since the epoch: its ISO date, the same in every
    * calendar (`yugajs/extension/calendar-systems`).
    */
-  const dayOf = (instance: Instance): number =>
-    $.fromWall($.isoWallOf(instance).fill(0, 3), "UTC") / 864e5;
+  const dayOf = (instance: Instance): number => {
+    const wall = $.isoWallOf(instance).fill(0, 3);
+    // NOTE: 400 years toward the epoch (146,097 days), the midnight of a day at the ends of the
+    // range can be out of it.
+    const shift = wall[0]! > 0 ? -400 : 400;
+
+    wall[0]! += shift;
+
+    return $.fromWall(wall, "UTC") / 864e5 - (shift / 400) * 146097;
+  };
 
   /**
    * The working days and holidays of an instance's locale.
@@ -202,7 +215,7 @@ export const businessDays: yuga.Extension<BusinessDaysConfig | undefined> = (
     if (!result) {
       const own = locale.businessDays;
       let workingDays = own?.workingDays ?? config?.workingDays;
-      const holidays = own?.holidays ?? config?.holidays ?? [];
+      const holidays = own?.holidays ?? config?.holidays;
 
       if (!workingDays) {
         let weekend: number[];
@@ -219,10 +232,11 @@ export const businessDays: yuga.Extension<BusinessDaysConfig | undefined> = (
         workingDays = [0, 1, 2, 3, 4, 5, 6].filter((day) => !weekend.includes(day || 7));
       }
 
-      const mask = workingDays.reduce((bits, day) => bits | (1 << (day % 7)), 0);
-
-      if (!mask) throw new RangeError("No working days");
-
+      // NOTE: Anything but a weekday is ignored, the mask can be empty.
+      const mask = (Array.isArray(workingDays) ? workingDays : []).reduce(
+        (bits: number, day) => bits | ((day = $.number(day)) >= 0 ? 1 << (day % 7) : 0),
+        0
+      );
       const fn = typeof holidays === "function" ? holidays : undefined;
 
       resolved.set(
@@ -233,7 +247,13 @@ export const businessDays: yuga.Extension<BusinessDaysConfig | undefined> = (
           fn,
           days: fn
             ? []
-            : [...new Set((<yuga.Parsable[]>holidays).map((holiday) => dayOf(factory(holiday))))]
+            : [
+                ...new Set(
+                  (Array.isArray(holidays) ? holidays : []).map((holiday) =>
+                    dayOf(factory(holiday))
+                  )
+                ),
+              ]
                 .filter(isFinite)
                 .toSorted((a, b) => a - b),
         })
@@ -266,6 +286,9 @@ export const businessDays: yuga.Extension<BusinessDaysConfig | undefined> = (
     const weeks = Math.floor((to - from) / 7);
     let total = weeks * result.weekdays;
 
+    // NOTE: The function is called for every day, a longer span is `NaN`.
+    if (result.fn && to - from > 1e5) return NaN;
+
     for (let day = from + weeks * 7; day < to; day++) total += working(result, day);
 
     if (result.fn) {
@@ -297,7 +320,7 @@ export const businessDays: yuga.Extension<BusinessDaysConfig | undefined> = (
   };
 
   prototype.businessAdd = function (this: Instance, amount: number, uglyUnit?: yuga.Unit) {
-    const n = Math.trunc(amount);
+    const n = Math.trunc($.number(amount));
 
     // NOTE: Invalid, and a count that isn't a number, are `add`'s.
     if (!this.isValid() || !isFinite(n)) return this.add(n, "day");
@@ -306,11 +329,19 @@ export const businessDays: yuga.Extension<BusinessDaysConfig | undefined> = (
     const wanted = Math.abs(n);
     const result = resolve(this);
     const now = dayOf(this);
-    const unit = uglyUnit && $.unit(uglyUnit);
+    // NOTE: An unknown unit is invalid (`add`'s), a missing one is a day.
+    const unit = uglyUnit == null ? "d" : $.unit(uglyUnit);
 
-    if (uglyUnit && unit !== "d") {
+    // NOTE: Without working days no other day is one.
+    if (!result.mask && wanted) return this.add(NaN, "day");
+
+    if (unit !== "d") {
       // NOTE: A week keeps the weekday, from a non-working one it never lands on a working day.
-      let moved = unit === "w" && !working(result, now) ? this.add(NaN, "day") : this;
+      // NOTE: `n` steps go at least `n` units away, past the range of dates they're invalid at once.
+      let moved =
+        (unit === "w" && !working(result, now)) || !this.add(n, uglyUnit).isValid()
+          ? this.add(NaN, "day")
+          : this;
 
       // NOTE: The steps are capped (from a Saturday, `1, "ms"` is 1.7e8 of them), `add(NaN)` is
       // invalid.
@@ -344,7 +375,7 @@ export const businessDays: yuga.Extension<BusinessDaysConfig | undefined> = (
 
       for (let steps = need - weeks * result.weekdays; steps; steps--)
         do day += sign;
-        while (!working(result, day));
+        while (!working(result, day) && day === day);
 
       limit = Math.min(limit, Math.abs(day - now) + 1e5);
       have +=
@@ -357,7 +388,7 @@ export const businessDays: yuga.Extension<BusinessDaysConfig | undefined> = (
   };
 
   prototype.businessSubtract = function (this: Instance, n, unit) {
-    return this.businessAdd(-n, unit);
+    return this.businessAdd(-$.number(n), unit);
   };
 
   prototype.nextBusinessDay = function (this: Instance) {

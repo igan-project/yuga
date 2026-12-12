@@ -314,49 +314,53 @@ describe("duration format and toISOString (against Day.js)", () => {
 
 describe("duration toTemporal", () => {
   it("Should have the parts of the duration", () => {
-    expect(yuga.duration({ years: 1, days: 2, hours: 3 }).toTemporal().toString()).toBe("P1Y2DT3H");
-    expect(yuga.duration({ weeks: 2 }).toTemporal().weeks).toBe(2);
-    expect(yuga.duration("P1Y2M3W4DT5H6M7S").toTemporal().toString()).toBe("P1Y2M3W4DT5H6M7S");
+    expect(yuga.duration({ years: 1, days: 2, hours: 3 }).toTemporal()!.toString()).toBe(
+      "P1Y2DT3H"
+    );
+    expect(yuga.duration({ weeks: 2 }).toTemporal()!.weeks).toBe(2);
+    expect(yuga.duration("P1Y2M3W4DT5H6M7S").toTemporal()!.toString()).toBe("P1Y2M3W4DT5H6M7S");
   });
 
   it("Should keep numbers balanced, positive or negative", () => {
-    expect(yuga.duration(90_061_001).toTemporal().toString()).toBe("P1DT1H1M1.001S");
-    expect(yuga.duration(-90_061_001).toTemporal().toString()).toBe("-P1DT1H1M1.001S");
-    expect(yuga.duration(1, "month").toTemporal().toString()).toBe("P1M");
+    expect(yuga.duration(90_061_001).toTemporal()!.toString()).toBe("P1DT1H1M1.001S");
+    expect(yuga.duration(-90_061_001).toTemporal()!.toString()).toBe("-P1DT1H1M1.001S");
+    expect(yuga.duration(1, "month").toTemporal()!.toString()).toBe("P1M");
   });
 
   it("Should spill fractions of the time parts into smaller parts", () => {
-    const temporal = yuga.duration({ hours: 1.5, seconds: 0.25 }).toTemporal();
+    const temporal = yuga.duration({ hours: 1.5, seconds: 0.25 }).toTemporal()!;
 
     expect(temporal.hours).toBe(1);
     expect(temporal.minutes).toBe(30);
     expect(temporal.milliseconds).toBe(250);
-    expect(yuga.duration(1.5).toTemporal().microseconds).toBe(500);
+    expect(yuga.duration(1.5).toTemporal()!.microseconds).toBe(500);
   });
 
   it("Should round trip a Temporal.Duration", () => {
     const original = Temporal.Duration.from({ days: 3, hours: 5, milliseconds: 20 });
 
-    expect(Temporal.Duration.compare(yuga.duration(original).toTemporal(), original)).toBe(0);
+    expect(Temporal.Duration.compare(yuga.duration(original).toTemporal()!, original)).toBe(0);
   });
 
   // NOTE: A string part was concatenated with the spill (`{ hours: "1" }` was `PT10H`).
   it("Should read string parts as numbers", () => {
     expect(
       yd(<never>{ hours: "1", minutes: "30" })
-        .toTemporal()
+        .toTemporal()!
         .toString()
     ).toBe("PT1H30M");
     expect(
       yd(<never>{ seconds: "1.5" })
-        .toTemporal()
+        .toTemporal()!
         .toString()
     ).toBe("PT1.5S");
   });
 
-  it("Should throw what Temporal throws for fractions it can't hold", () => {
-    expect(() => yuga.duration({ days: 1.5 }).toTemporal()).toThrow(RangeError);
-    expect(yuga.duration("nonsense").toTemporal().toString()).toBe("PT0S");
+  it("Should be null for fractions Temporal can't hold", () => {
+    expect(yuga.duration({ days: 1.5 }).toTemporal()).toBeNull();
+    expect(yuga.duration({ days: 1, hours: -1 }).toTemporal()).toBeNull();
+    expect(yuga.duration(1e21).toTemporal()).toBeNull();
+    expect(yuga.duration("nonsense").toTemporal()?.toString()).toBe("PT0S");
   });
 });
 
@@ -737,5 +741,128 @@ describe("instance add / subtract with a duration (against Day.js)", () => {
 
     yuga.plug(duration);
     expect(yuga("2024-01-01").add).toBe(add);
+  });
+});
+
+// NOTE: Arguments of every kind a caller can pass by mistake.
+const badArguments: unknown[] = [
+  0n,
+  10n ** 30n,
+  Symbol("x"),
+  Object.create(null),
+  null,
+  undefined,
+  NaN,
+  Infinity,
+  -Infinity,
+  1e21,
+  8.64e15,
+  -8.64e15,
+  "x".repeat(1e6),
+  "P".repeat(1e5),
+  () => 1,
+  {},
+  [],
+  [{ l: "x" }],
+  Temporal.Duration.from({ hours: 1 }),
+  Temporal.Now.instant(),
+  yuga(),
+];
+
+/**
+ * The milliseconds a call takes.
+ */
+const elapsed = (run: () => void): number => {
+  const start = performance.now();
+
+  run();
+
+  return performance.now() - start;
+};
+
+describe("duration never throws", () => {
+  it("Should not throw for any argument of any method", () => {
+    for (const value of [...badArguments, yuga.duration(1, "hour"), yuga.duration(NaN)]) {
+      for (const subject of [yuga.duration(5_400_000), yuga.duration(NaN), yuga.duration(1e21)]) {
+        expect(
+          elapsed(() => {
+            yuga.duration(<never>value);
+            yuga.duration(<never>value, "day");
+            yuga.duration(1, <never>value);
+            yuga.duration("2020-01-01", <never>value);
+            yuga.duration(<never>{ hours: value });
+            subject.add(<never>value);
+            subject.add(<never>value, <never>true);
+            subject.add(1, <never>value);
+            subject.subtract(<never>value, "hour");
+            subject.as(<never>value);
+            subject.get(<never>value);
+            subject.locale(<never>value);
+            subject.humanize(<never>value);
+            subject.format(<never>value);
+            subject.toTemporal();
+            subject.toISOString();
+            subject.toJSON();
+            yuga().add(subject);
+          })
+        ).toBeLessThan(1000);
+      }
+    }
+  });
+
+  it("Should be an invalid duration for values that aren't numbers", () => {
+    for (const one of [
+      yuga.duration(<never>Symbol("x"), "day"),
+      yuga.duration(<never>0n, <never>true),
+      yuga.duration("2020-01-01", Object.create(null)),
+      yuga.duration(1, Object.create(null)),
+      yuga.duration(1, <never>""),
+      yuga.duration(1, "hour").add(1, Object.create(null)),
+      yuga.duration(1, "hour").add(<never>0n, <never>true),
+    ]) {
+      expect(one.valueOf()).toBeNaN();
+      // NOTE: Day.js's, kept.
+      expect(one.toJSON()).toBe("P0D");
+    }
+  });
+
+  it("Should read a bigint as its number", () => {
+    expect(yuga.duration(<never>5n).valueOf()).toBe(5);
+    expect(yuga.duration(<never>2n, "hour").as("hours")).toBe(2);
+    expect(yuga.duration(<never>{ hours: 2n }).as("hours")).toBe(2);
+    expect(
+      yuga
+        .duration(1, "hour")
+        .add(<never>1n, "hour")
+        .as("hours")
+    ).toBe(2);
+  });
+
+  it("Should keep the locale for a locale that isn't one", () => {
+    expect(
+      yuga
+        .duration(1, "day")
+        .locale(<never>1)
+        .locale()
+    ).toBe("en");
+  });
+
+  it("Should be NaN or invalid for an unknown unit", () => {
+    const one = yuga.duration(1, "hour");
+
+    expect(yuga.duration(1, <never>"bogus").valueOf()).toBeNaN();
+    expect(one.as(<never>"bogus")).toBeNaN();
+    expect(one.get(<never>"bogus")).toBeNaN();
+    expect(one.add(1, <never>"bogus").valueOf()).toBeNaN();
+    expect(one.subtract(1, <never>"bogus").valueOf()).toBeNaN();
+    // NOTE: An ISO week is a week.
+    expect(yuga.duration(1, <never>"isoWeek").as("days")).toBe(7);
+    expect(one.add(1, <never>"isoWeeks").as("hours")).toBe(169);
+  });
+
+  it("Should humanize an invalid or a huge duration", () => {
+    expect(yuga.duration(NaN).humanize()).toBe("Invalid Date");
+    expect(yuga.duration(Infinity).humanize()).toBe("Invalid Date");
+    expect(typeof yuga.duration(1e21).humanize(true)).toBe("string");
   });
 });

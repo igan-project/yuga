@@ -19,15 +19,15 @@ describe("the limit of locales built out of Intl", () => {
 
     // NOTE: `fr` and `de` are 2 of the 512, `en` is built in.
     expect(names.slice(0, 510)).toEqual(tags.slice(0, 510));
-    expect(names.slice(510)).toEqual(Array.from({ length: 90 }, () => undefined));
+    expect(names.slice(510)).toEqual(Array.from({ length: 90 }, () => null));
     expect(Object.keys(yuga.locales)).toHaveLength(513);
     expect(yuga.locales["en-x-u509"]?.name).toBe("en-x-u509");
     expect(yuga.locales["en-x-u510"]).toBeUndefined();
   });
 
   it("should treat a tag past the limit the same as an invalid one", () => {
-    expect(yuga.locale("es", undefined, true)).toBeUndefined();
-    expect(yuga.locale("en_US", undefined, true)).toBeUndefined();
+    expect(yuga.locale("es", undefined, true)).toBeNull();
+    expect(yuga.locale("en_US", undefined, true)).toBeNull();
 
     // NOTE: The global locale is kept, and so is an instance's.
     expect(yuga.locale("de")).toBe("de");
@@ -54,7 +54,7 @@ describe("the limit of locales built out of Intl", () => {
     expect(yuga("2024-05-15").locale("fr").format("MMMM")).toBe("mai");
     expect(yuga.locales["fr"]).not.toBe(fr);
     // NOTE: A tag that wasn't built stays unknown, a deleted locale doesn't make room for it.
-    expect(yuga.locale("it", undefined, true)).toBeUndefined();
+    expect(yuga.locale("it", undefined, true)).toBeNull();
   });
 
   it("should keep the locale of instances created before the limit", () => {

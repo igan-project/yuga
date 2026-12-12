@@ -52,7 +52,7 @@ describe("System time zone", () => {
     expect(before.offsetName()).toBe("EDT");
     expect(before.offsetName("long")).toBe("Eastern Daylight Time");
     expect(before.toString()).toBe("Wed May 15 2024 06:00:00 GMT-0400 (Eastern Daylight Time)");
-    expect(before.toTemporal().timeZoneId).toBe("America/New_York");
+    expect(before.toTemporal()!.timeZoneId).toBe("America/New_York");
 
     env["TZ"] = "Asia/Tokyo";
 
@@ -61,7 +61,7 @@ describe("System time zone", () => {
     expect(after.offsetName()).toBe("GMT+9");
     expect(after.offsetName("long")).toBe("Japan Standard Time");
     expect(after.toString()).toBe("Wed May 15 2024 19:00:00 GMT+0900 (Japan Standard Time)");
-    expect(after.toTemporal().timeZoneId).toBe("Asia/Tokyo");
+    expect(after.toTemporal()!.timeZoneId).toBe("Asia/Tokyo");
     expect(after.tz()).toBe("Asia/Tokyo");
     // NOTE: The names and the string of an existing instance aren't cached either.
     expect(before.offsetName("long")).toBe("Japan Standard Time");

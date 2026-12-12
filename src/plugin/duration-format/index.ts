@@ -14,7 +14,8 @@ declare module "yugajs" {
       template?: string | ((this: DurationFormatSettings) => string);
       /**
        * Decimal places of the last unit, rounded; a negative one rounds the integer digits (`-2` is
-       * hundreds). `0` by default.
+       * hundreds). `0` by default. A negative duration rounds its size, the same as a positive one
+       * (`-1.5` seconds is `-2`, half away from zero), and `trunc` cuts toward zero.
        */
       precision?: number;
       /**
@@ -31,6 +32,9 @@ declare module "yugajs" {
       /**
        * Only the largest units: `largest: 2` of `"1 day, 2 hours, 3 minutes"` is `"1 day, 2
        * hours"`.
+       *
+       * NOTE: A count of units, moment-duration-format's. `largest` of `preciseDiff`
+       * (`yugajs/extension/precise-diff`) is a unit instead (`"month"`).
        */
       largest?: number | null;
       /**
@@ -109,6 +113,11 @@ declare module "yugajs" {
        *   yuga.duration(123, "minutes").format("h [hrs]", 2); // "2.05 hrs"
        *   yuga.duration(2, "hours").format("m"); // "120"
        *
+       *   NOTE: Arguments that aren't what they should be are the defaults (a template that isn't a
+       *   string or a function, a setting of the wrong type), and the numbers are clamped to what
+       *   `Intl` takes: a precision of -100 to 100 (21 significant digits), a token of at most 21
+       *   digits.
+       *
        * @param template - By the size of the duration when omitted.
        * @param precision - Decimal places of the last unit.
        * @param settings - See `DurationFormatSettings`.
@@ -129,9 +138,10 @@ declare module "yugajs" {
        * milliseconds instead, the fixed lengths of `as`. An invalid duration, and one too long for
        * `Intl`, is the locale's `invalidDate`.
        *
-       * NOTE: Throws a `TypeError` where `Intl.DurationFormat` is missing (Node 23+, Chrome 129+,
-       * Safari 16.4+, Firefox 136+), and what `Intl` throws for invalid options. A zero duration is
-       * `""` in every style but `digital`, the same as `Intl` (`{ secondsDisplay: "always" }` is
+       * NOTE: Where `Intl.DurationFormat` is missing (before Node 23, Chrome 129, Safari 16.4,
+       * Firefox 136) it is `format()` (the largest units, `"1:30:00"`), and options `Intl` rejects
+       * (`{ style: "bogus" }`, anything that isn't an object) are the default ones. A zero duration
+       * is `""` in every style but `digital`, the same as `Intl` (`{ secondsDisplay: "always" }` is
        * `"0 sec"`). The microseconds and nanoseconds of a `Temporal.Duration` are kept as a
        * fraction of its milliseconds, `{ microseconds: 1500 }` is `"1 ms, 500 μs"`.
        *
@@ -172,35 +182,38 @@ for (const unit of [
 }
 
 /**
- * The cached `Intl.DurationFormat` of a locale and options. A locale `Intl` has no data for (a
- * custom one, `"x_y"` or `"custom"`) is English rather than the host's.
+ * The cached `Intl.DurationFormat` of a locale and options, `undefined` for options `Intl` rejects
+ * (or can't read). A locale `Intl` has no data for (a custom one, `"x_y"` or `"custom"`) is English
+ * rather than the host's.
  */
-const formatterOf = (name: string, options?: Intl.DurationFormatOptions): Intl.DurationFormat => {
+const formatterOf = (
+  name: string,
+  options?: Intl.DurationFormatOptions
+): Intl.DurationFormat | undefined => {
   let key = name;
 
-  // NOTE: A value has its `=`, a missing option isn't the string "undefined".
-  if (options) {
-    for (const option of optionNames) {
-      const value = (<Record<string, unknown>>options)[option];
+  try {
+    // NOTE: A value has its `=`, a missing option isn't the string "undefined".
+    if (options) {
+      for (const option of optionNames) {
+        const value = (<Record<string, unknown>>options)[option];
 
-      key += `\0${value === undefined ? "" : `=${<string>value}`}`;
+        key += `\0${value === undefined ? "" : `=${<string>value}`}`;
+      }
     }
+
+    let formatter = formatters.get(key);
+
+    if (!formatter) {
+      formatter = new Intl.DurationFormat(factory.$.intlName(name, Intl.DurationFormat), options);
+      if (formatters.size > 255) formatters.clear();
+      formatters.set(key, formatter);
+    }
+
+    return formatter;
+  } catch {
+    return undefined;
   }
-
-  let formatter = formatters.get(key);
-
-  if (!formatter) {
-    // NOTE: Not a fallback, the error says what's missing (rather than "not a constructor").
-    if (!Intl.DurationFormat) throw new TypeError("Intl.DurationFormat is not supported");
-    if (formatters.size > 255) formatters.clear();
-
-    formatters.set(
-      key,
-      (formatter = new Intl.DurationFormat(factory.$.intlName(name, Intl.DurationFormat), options))
-    );
-  }
-
-  return formatter;
 };
 
 /**
@@ -208,18 +221,23 @@ const formatterOf = (name: string, options?: Intl.DurationFormatOptions): Intl.D
  */
 function toLocaleString(this: yugaType.Duration, options?: Intl.DurationFormatOptions): string {
   const name = this.locale();
-  const formatter = formatterOf(name, options);
   const ms = this.valueOf();
 
   // NOTE: `NaN` (the same as `humanize`) and infinite milliseconds have no parts.
   if (ms - ms === 0) {
+    // NOTE: Without `Intl.DurationFormat`, the largest units of `format`.
+    if (!Intl.DurationFormat) return this.format();
+
+    // NOTE: Options `Intl` rejects are the default ones.
+    const formatter = formatterOf(name, options) ?? formatterOf(name)!;
+
     try {
-      return formatter.format(this.toTemporal());
+      return formatter.format(this.toTemporal()!);
     } catch {
-      // NOTE: Parts Temporal can't hold, balanced from the milliseconds (`{ days: 1.5 }` is a day
-      // and 12 hours). A duration too long for Temporal throws again.
+      // NOTE: Parts Temporal can't hold (`null`), balanced from the milliseconds (`{ days: 1.5 }`
+      // is a day and 12 hours). A duration too long for Temporal throws again.
       try {
-        return formatter.format(factory.duration(ms).toTemporal());
+        return formatter.format(factory.duration(ms).toTemporal()!);
       } catch {}
     }
   }
@@ -328,6 +346,12 @@ const parse = (template: string, left?: boolean): Token[] => {
   return tokens;
 };
 
+/**
+ * The strings of a setting that is one or a list of them, the rest is left out.
+ */
+const strings = (value: unknown): string[] =>
+  [value].flat().filter((item): item is string => typeof item === "string");
+
 const numberFormat = (locale: string, options: Intl.NumberFormatOptions): Intl.NumberFormat => {
   const key = locale + JSON.stringify(options);
   let formatter = numbers.get(key);
@@ -406,22 +430,35 @@ function format(
       for (const [key, value] of Object.entries(argument ?? {})) {
         if (value !== undefined) (<Record<string, unknown>>o)[key] = value;
       }
-    } else if (argument !== undefined) o.template = argument;
+    } else if (typeof argument === "string" || typeof argument === "function") {
+      o.template = argument;
+    }
   }
 
-  const locale = o.userLocale || this.locale();
+  const locale = (typeof o.userLocale === "string" && o.userLocale) || this.locale();
   const ms = this.valueOf();
   // NOTE: An invalid duration is zero.
   const total = ms - ms === 0 ? ms : 0;
   const negative = total < 0;
   const left = o.useLeftUnits;
-  const { largest, maxValue, minValue, trunc } = o;
-  const places = o.precision || 0;
-  const significant = o.useSignificantDigits && places > 0;
-  // NOTE: Before trim, a template function may set it.
-  const text = typeof o.template === "function" ? o.template() : o.template!;
+  const { trunc } = o;
+  // NOTE: The numbers as numbers (`NaN` is none, the same as a missing one).
+  const largest = factory.$.number(o.largest);
+  const maxValue = factory.$.number(o.maxValue);
+  const minValue = factory.$.number(o.minValue);
+  const wanted = factory.$.number(o.precision);
+  const significant = o.useSignificantDigits && wanted > 0;
+  // NOTE: What `Intl` takes: 100 decimals, 21 significant digits.
+  const places = Math.trunc(Math.max(-100, Math.min(significant ? 21 : 100, wanted || 0)));
+  // NOTE: Before trim, a template function may set it. A template that isn't a string is the
+  // default one.
+  let text: unknown = o.template;
+
+  if (typeof text === "function") text = (<() => unknown>text).call(o);
+  if (typeof text !== "string") text = defaultTemplate.call(o);
+
   const tokens = parse(
-    text.replace(/_(HMS|HM|MS)_/g, (_, name: string) => <string>timeTemplates[name]),
+    (<string>text).replace(/_(HMS|HM|MS)_/g, (_, name: string) => <string>timeTemplates[name]),
     left
   );
   const stop: boolean[] = [];
@@ -429,18 +466,19 @@ function format(
 
   for (const token of tokens) if (token.s) stop[token.u] = true;
   if (o.stopTrim) {
-    for (const token of parse([o.stopTrim].flat().join(""))) if (token.u >= 0) stop[token.u] = true;
+    for (const token of parse(strings(o.stopTrim).join(""))) if (token.u >= 0) stop[token.u] = true;
   }
 
   const present = [...new Set(tokens.map((token) => token.u))].filter((u) => u >= 0).toSorted();
 
   if (!present.length) return tokens.map((token) => token.x).join("");
 
-  if (Array.isArray(trim)) trim = trim.join(" ");
+  if (Array.isArray(trim)) trim = strings(trim).join(" ");
   if (trim == null && (largest || maxValue || significant)) trim = "all";
   if (trim == null || trim === true) trim = "large";
 
-  const mode = trim === false ? "" : <string>trim;
+  // NOTE: A trim that isn't a string (`false`, a number) is none.
+  const mode = typeof trim === "string" ? trim : "";
   const has = (word: RegExp): boolean => word.test(mode) || all.test(mode);
   // NOTE: Whether trim sees a unit as more than zero: what it prints (50 minutes in `"h"` is 1),
   // or its whole, with significant digits (a unit with no digits left prints its tiny fraction) and
@@ -531,7 +569,8 @@ function format(
     }
 
     if (item.n > 1 && (forceLength || found)) {
-      minimum = item.n;
+      // NOTE: `Intl` pads to 21 digits at most.
+      minimum = Math.min(item.n, 21);
       if (bubbled && maximum < item.n) maximum = 0;
     }
 

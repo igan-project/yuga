@@ -20,8 +20,8 @@ declare module "yugajs" {
       /**
        * Guess the format of a date string (moment-parseformat's `parseFormat`): the tokens of
        * core's `format`, which `yugajs/extension/custom-parse-format` reads, so that `yuga(text,
-       * format).format(format)` gives `text` back. `undefined` when nothing in the string is
-       * date-like.
+       * format).format(format)` gives `text` back. `null` when nothing in the string is date-like
+       * (and for text that isn't a string or a number).
        *
        * - Month, weekday and meridiem names are read in the locale (`options.locale`, the global one
        *   by default), ordinals too (`6th`).
@@ -43,7 +43,7 @@ declare module "yugajs" {
        * @example
        *   yuga.parseFormat("04/03/2024", { preferredOrder: "DMY" }); // "DD/MM/YYYY"
        */
-      parseFormat(text: string | number, options?: yugaType.ParseFormatOptions): string | undefined;
+      parseFormat(text: string | number, options?: yugaType.ParseFormatOptions): string | null;
     }
   }
 }
@@ -100,15 +100,17 @@ const dateOf = (letters: string, numbers: string[], separator: string) =>
  * ```
  */
 export const parseFormat: yugaType.Plugin<undefined> = (_, yuga) => {
-  yuga.parseFormat = (input, { preferredOrder, locale } = {}) => {
-    const text = `${input}`;
+  yuga.parseFormat = (input, options) => {
+    // NOTE: `null` options are none, and text that isn't a string or a number is empty.
+    const { preferredOrder, locale } = options ?? {};
+    const text = typeof input === "number" ? `${input}` : typeof input === "string" ? input : "";
     const data = yuga.$.localeOf(<yugaType.Config>{ locale });
     const regex = new RegExp(PARTS);
     // NOTE: The parts of the format and the text between them. The numbers that can't be placed
     // yet (by their index in `parts`) are placed when all the text is read.
     const parts: string[] = [];
     const free: number[] = [];
-    let order: string | undefined = preferredOrder;
+    let order: string | undefined = typeof preferredOrder === "string" ? preferredOrder : undefined;
     let names: Map<string, string> | undefined;
     let longest: string[] = [];
     let named = -1;
@@ -384,6 +386,6 @@ export const parseFormat: yugaType.Plugin<undefined> = (_, yuga) => {
     const format = parts.join("");
 
     // NOTE: Brackets and `T` don't make a date.
-    return /[A-Za-z]/.test(format.replace(/\[[^\]]*]|T/g, "")) ? format : undefined;
+    return /[A-Za-z]/.test(format.replace(/\[[^\]]*]|T/g, "")) ? format : null;
   };
 };

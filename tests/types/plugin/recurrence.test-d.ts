@@ -61,6 +61,14 @@ export const rules: yuga.Recurrence[] = [
 export const normalized: yuga.RecurrenceRule = rule.options;
 export const frequency: yuga.RecurrenceFrequency = rule.options.freq;
 export const weekStart: yuga.RecurrenceWeekday = rule.options.weekStart;
+// NOTE: An unset option is `null`, and the options read back.
+export const unset: [number | null, yuga.Yuga | null, readonly yuga.RecurrenceDay[] | null] = [
+  rule.options.count,
+  rule.options.until,
+  rule.options.byDay,
+];
+export const readBack: yuga.Recurrence = yuga.recurrence(rule.options);
+export const nulls: yuga.Recurrence = yuga.recurrence({ freq: "daily", count: null, byDay: null });
 
 // @ts-expect-error a frequency is required
 yuga.recurrence({ count: 1 });
@@ -70,5 +78,8 @@ yuga.recurrence({ freq: "weekly", weekStart: "XX" });
 export const json: string = rule.toJSON();
 // @ts-expect-error the options are read-only
 rule.options.count = 1;
+
+// `isValid()` narrows: `toJSON` isn't `null` after it.
+export const checkedJson: string | null = rule.isValid() ? rule.toJSON() : null;
 
 test("plugin/recurrence types", () => {});

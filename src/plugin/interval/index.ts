@@ -36,13 +36,14 @@ declare module "yugajs" {
 
         /**
          * The valid intervals sorted by start, the ones that overlap or abut joined into one.
-         * Invalid intervals are left out.
+         * Invalid intervals are left out, other values are read with `yuga.interval(value)`, and
+         * anything but a list is none.
          */
         merge(intervals: readonly Interval[]): Interval[];
 
         /**
          * The time covered by exactly one of the intervals, merged (see `merge`). Invalid intervals
-         * are left out.
+         * are left out, the same values as `merge`.
          */
         xor(intervals: readonly Interval[]): Interval[];
       };
@@ -59,7 +60,15 @@ declare module "yugajs" {
      *
      * Methods with a unit compare whole units in the interval's time zone and locale (see
      * `startOf`): the units it touches, from the one of its start up to the one before its end (or
-     * the end's own when the end isn't at the start of one).
+     * the end's own when the end isn't at the start of one). An unknown unit is `NaN`, `false` or
+     * none (see `yuga.Unit`).
+     *
+     * Methods that take another interval read anything else with `yuga.interval(value)` (an ISO
+     * 8601 string, a parsable up to now), an invalid one is `false`, `null` or none.
+     *
+     * NOTE: `splitBy` and `divideEqually` make none past 100,000 parts (millions would take seconds
+     * and as much memory), `iterate` is lazy. A step under a millisecond is none (instances are
+     * whole milliseconds).
      */
     export interface Interval {
       readonly start: yugaType.Yuga;
@@ -78,9 +87,10 @@ declare module "yugajs" {
        */
       duration(): yugaType.Duration;
       /**
-       * Both ends are valid and the start isn't after the end. An empty interval is valid.
+       * Both ends are valid and the start isn't after the end. An empty interval is valid. A type
+       * guard: after it, the ends are valid and `toJSON` isn't `null` (see `Interval.Valid`).
        */
-      isValid(): boolean;
+      isValid(): this is Interval.Valid;
       /**
        * The start and the end are the same moment.
        */
@@ -152,9 +162,7 @@ declare module "yugajs" {
       splitAt(...dates: yugaType.Parsable[]): Interval[];
       /**
        * The interval cut into equal parts (to the millisecond, at most one per millisecond), none
-       * when empty or invalid or for a count that isn't finite.
-       *
-       * NOTE: Every part is created at once, a huge count (millions) takes as much memory.
+       * when empty or invalid, for a count that isn't finite or past 100,000 parts.
        */
       divideEqually(parts: number): Interval[];
       /**
@@ -192,8 +200,8 @@ declare module "yugajs" {
       locale(preset: string | yugaType.Locale): Interval;
 
       /**
-       * ISO 8601, `"start/end"` with both ends' `toISOString()`. Throws a `RangeError` when an end
-       * is invalid, the same as `Yuga#toISOString`.
+       * ISO 8601, `"start/end"` with both ends' `toISOString()`. `"Invalid Date"` when an end is
+       * invalid, the same as `Yuga#toISOString`.
        */
       toISOString(): string;
       /**
@@ -214,9 +222,20 @@ declare module "yugajs" {
        * dateStyle: "medium" }` by default, `"Invalid Interval"` when invalid.
        *
        * NOTE: A custom locale whose name isn't a BCP 47 tag formats in English. Invalid options
-       * throw, the same as `Intl`.
+       * (`Intl` throws) are the default ones.
        */
       formatRange(options?: Intl.DateTimeFormatOptions): string;
+    }
+
+    export namespace Interval {
+      /**
+       * A valid interval (`isValid()` narrows to it).
+       */
+      export interface Valid extends Interval {
+        readonly start: yugaType.Yuga.Valid;
+        readonly end: yugaType.Yuga.Valid;
+        toJSON(): string;
+      }
     }
   }
 }
@@ -241,6 +260,25 @@ const instanceOf = (value: unknown): yugaType.Yuga =>
 const day = 864e5;
 
 /**
+ * The most parts `splitBy` and `divideEqually` make, beyond it they make none (millions of
+ * instances would take seconds and as much memory).
+ */
+const maxParts = 1e5;
+
+/**
+ * An interval of any value `yuga.interval(value)` reads (an ISO 8601 string, a parsable up to
+ * now…), so the methods that take another interval never fail on one.
+ */
+const intervalOf = (value: unknown): Interval =>
+  value instanceof Interval ? value : <Interval>factory.interval(<string>value);
+
+/**
+ * The intervals of a list (see `intervalOf`), none for anything else.
+ */
+const listOf = (values: unknown): Interval[] =>
+  Array.isArray(values) ? values.map(intervalOf) : [];
+
+/**
  * The length of each part of a duration, in the order they're added. A fraction of a year, a month,
  * a week or a day is added as time with Luxon's lengths (365 days, 30 days, 7 days, 24 hours).
  */
@@ -263,11 +301,16 @@ const lengths: Parts = {
  * milliseconds, and so would `yuga.duration(number)` (a month would be 30.4 days).
  */
 const partsOf = (value: unknown, unit?: yugaType.Unit): Parts | undefined => {
-  if (typeof value === "number") {
-    const key = unit === undefined ? "ms" : factory.$.unit(unit);
+  if (typeof value === "number" || typeof value === "bigint") {
+    const key = unit == null ? "ms" : factory.$.unit(unit);
+    const number = factory.$.number(value);
 
-    // NOTE: A quarter is 3 months, a date a day (Day.js's `add`).
-    return key === "q" ? { M: value * 3 } : { [key === "D" ? "d" : (key ?? "ms")]: value };
+    // NOTE: A quarter is 3 months, a date a day (Day.js's `add`). An unknown unit is none.
+    return key
+      ? key === "q"
+        ? { M: number * 3 }
+        : { [key === "D" ? "d" : key]: number }
+      : undefined;
   }
   if (value === undefined) return;
 
@@ -365,7 +408,7 @@ const bounds = (
   reference = start
 ): Bounds => {
   if (!(start.$e <= end.$e)) return [NaN, NaN];
-  if (!unit) return [start.$e, end.$e];
+  if (unit == null) return [start.$e, end.$e];
 
   // NOTE: Units are in the zone and locale of the interval compared against, the same as `isSame`.
   if (reference.$z !== start.$z || reference.$l !== start.$l) {
@@ -385,7 +428,10 @@ const boundsOfBoth = (
   interval: Interval,
   other: Interval,
   unit?: yugaType.Unit | "isoWeek"
-): [...Bounds, ...Bounds] => [...bounds(interval, unit), ...bounds(other, unit, interval.start)];
+): [...Bounds, ...Bounds] => [
+  ...bounds(interval, unit),
+  ...bounds(intervalOf(other), unit, interval.start),
+];
 
 /**
  * An interval between two epochs in the time zone and locale of an instance.
@@ -431,7 +477,7 @@ class Interval {
     return factory.duration(this.isValid() ? { ms: this.length() } : NaN);
   }
 
-  isValid(): boolean {
+  isValid(): this is yugaType.Interval.Valid {
     // NOTE: `false` with `NaN` on either side.
     return this.start.$e <= this.end.$e;
   }
@@ -442,12 +488,12 @@ class Interval {
 
   count(unit?: yugaType.Unit | "isoWeek"): number {
     const [start, end] = bounds(this, unit);
-    // NOTE: The only unit core doesn't know is the ISO week, a week long. The date's is a day.
-    const key = factory.$.unit(<yugaType.Unit>(unit ?? "ms")) ?? "w";
+    // NOTE: The ISO week is a week long, the date's is a day. An unknown unit has `NaN` bounds.
+    const key = factory.$.unit(<yugaType.Unit>(unit ?? "ms"));
 
     // NOTE: Both are starts of the unit, the difference is whole (rounded for floating point).
     return Math.round(
-      at(this.start, end).diff(at(this.start, start), key === "D" ? "d" : key, true)
+      at(this.start, end).diff(at(this.start, start), key === "D" ? "d" : <yugaType.Unit>key, true)
     );
   }
 
@@ -507,13 +553,17 @@ class Interval {
   difference(...others: Interval[]): Interval[] {
     // NOTE: Luxon's way, the time covered once by this one and the others (`xor` keeps exactly once,
     // not an odd number of times), inside this one.
-    return xor([this, ...others])
+    return xor([this, ...others.map(intervalOf)])
       .map((part) => this.intersection(part))
       .filter((part) => part !== null);
   }
 
   splitBy(value: unknown, unit?: yugaType.Unit): Interval[] {
-    const points = [...this.iterate(<number>value, unit)];
+    const points: yugaType.Yuga[] = [];
+
+    // NOTE: None past `maxParts`, the steps after it aren't taken.
+    for (const point of this.iterate(<number>value, unit))
+      if (points.push(point) > maxParts) return [];
 
     return points.length ? chain([...points, this.end]) : [];
   }
@@ -533,10 +583,12 @@ class Interval {
 
   divideEqually(parts: number): Interval[] {
     const [start, end] = bounds(this);
-    // NOTE: At most one part per millisecond, so none is empty, and none for `Infinity` (or `NaN`).
-    const count = parts < Infinity ? Math.min(Math.floor(parts), end - start) : 0;
+    const number = factory.$.number(parts);
+    // NOTE: At most one part per millisecond, so none is empty, and none for `Infinity` (or `NaN`)
+    // or past `maxParts`.
+    const count = number < Infinity ? Math.min(Math.floor(number), end - start) : 0;
 
-    return count >= 1
+    return count >= 1 && count <= maxParts
       ? chain(
           Array.from({ length: count + 1 }, (_, index) =>
             at(this.start, start + Math.round(((end - start) * index) / count))
@@ -554,8 +606,10 @@ class Interval {
 
     for (const key in parts) total += parts[key]! * (lengths[key] ?? NaN);
 
-    // NOTE: A step that doesn't move forward (zero, negative or invalid) would never reach the end.
-    if (!(total > 0)) return;
+    // NOTE: A step that doesn't move forward a millisecond (zero, negative or invalid) would land on
+    // the same instant (or never reach the end). Each step is then about `total`, every moment
+    // comes after a few loops.
+    if (!(total >= 1)) return;
 
     // NOTE: perf, the n-th step is from the start (the parts multiplied by n) rather than from the
     // last one, so month ends don't drift (Jan 31, Feb 29, Mar 31 rather than Mar 29). The loop is
@@ -618,7 +672,11 @@ class Interval {
   }
 
   toISOString(): string {
-    return `${this.start.toISOString()}/${this.end.toISOString()}`;
+    const { start, end } = this;
+
+    return start.isValid() && end.isValid()
+      ? `${start.toISOString()}/${end.toISOString()}`
+      : "Invalid Date";
   }
 
   toJSON(): string | null {
@@ -629,14 +687,27 @@ class Interval {
     return this.toJSON() ?? invalid;
   }
 
-  format(template?: string, separator = " – "): string {
-    return this.start.format(template) + separator + this.end.format(template);
+  format(template?: string, separator?: string): string {
+    return (
+      this.start.format(template) +
+      (typeof separator === "string" ? separator : " – ") +
+      this.end.format(template)
+    );
   }
 
   formatRange(options?: Intl.DateTimeFormatOptions): string {
-    return this.isValid()
-      ? formatter(this.start, options).formatRange(this.start.$e, this.end.$e)
-      : invalid;
+    let format;
+
+    if (!this.isValid()) return invalid;
+
+    try {
+      format = formatter(this.start, options);
+    } catch {
+      // NOTE: Options `Intl` doesn't take (a symbol, an unknown time zone) are the default ones.
+      format = formatter(this.start, undefined);
+    }
+
+    return format.formatRange(this.start.$e, this.end.$e);
   }
 }
 
@@ -698,7 +769,7 @@ const merge = (intervals: readonly Interval[]): Interval[] => {
   let first: Interval | undefined;
   let end = 0;
 
-  for (const item of intervals
+  for (const item of listOf(intervals)
     .filter((value) => value.isValid())
     .toSorted((a, b) => a.start.$e - b.start.$e)) {
     if (first && item.start.$e <= end) {
@@ -723,7 +794,7 @@ const merge = (intervals: readonly Interval[]): Interval[] => {
  */
 const xor = (intervals: readonly Interval[]): Interval[] => {
   const result: Interval[] = [];
-  const events = intervals
+  const events = listOf(intervals)
     .flatMap((item) =>
       item.isValid() ? [<const>[item.start.$e, 1, item], <const>[item.end.$e, -1, item]] : []
     )

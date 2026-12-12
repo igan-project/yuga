@@ -44,9 +44,9 @@ declare module "yugajs" {
 
       /**
        * The template of a localized format (`"LT"`, `"LTS"`, `"L"`, `"LL"`, `"LLL"`, `"LLLL"`, and
-       * their short forms), `undefined` for any other token.
+       * their short forms), `null` for any other token.
        */
-      longDateFormat(token: string): string | undefined;
+      longDateFormat(token: string): string | null;
 
       /**
        * The meridiem of an hour (`"AM"` / `"PM"` by default).
@@ -100,11 +100,17 @@ class Data implements yuga.LocaleData {
     return this.$locale.weekStart ?? 0;
   }
 
-  longDateFormat(token: string): string | undefined {
-    return /^(LTS?|L{1,4})$/i.test(token) ? templateFor(this.$locale, token) : undefined;
+  longDateFormat(token: string): string | null {
+    return typeof token === "string" && /^(LTS?|L{1,4})$/i.test(token)
+      ? templateFor(this.$locale, token)
+      : null;
   }
 
   meridiem(hour: number, minute: number, isLowercase: boolean): string {
+    // NOTE: Numbers, a value that isn't one is `NaN` (PM).
+    hour = yuga.$.number(hour);
+    minute = yuga.$.number(minute);
+
     const period = hour < 12 ? "AM" : "PM";
 
     return this.$locale.meridiem
@@ -115,7 +121,7 @@ class Data implements yuga.LocaleData {
   }
 
   ordinal(number: number, token?: string): string | number {
-    return this.$locale.ordinal(number, token);
+    return this.$locale.ordinal(yuga.$.number(number), token);
   }
 }
 
@@ -125,12 +131,15 @@ Object.entries(accessors).forEach(([name, [own, long, length, token]]) => {
     instance?: yuga.Yuga
   ) {
     // NOTE: Day.js's global `months(instance)` ignores the instance, the same as `yuga.months`.
-    if (instance && !this.$global) return instance.format(token);
+    // Anything but an instance is no instance.
+    if (yuga.isYuga(instance) && !this.$global) return instance.format(token);
 
     const names = this.$locale[own];
 
     // NOTE: Always a copy, a locale's list isn't handed out.
-    return names ? [...names] : this.$locale[long].map((full) => full.slice(0, length));
+    return Array.isArray(names)
+      ? [...names]
+      : this.$locale[long].map((full) => String(full).slice(0, length));
   };
 });
 

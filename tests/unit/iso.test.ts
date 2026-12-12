@@ -113,7 +113,7 @@ describe("toISOString(keepOffset)", () => {
     expect(yuga.tz(Date.UTC(12345, 0, 1), "+02:00").toISOString(true)).toBe(
       "+012345-01-01T02:00:00.000+02:00"
     );
-    expect(() => yuga(null).toISOString(true)).toThrow(RangeError);
+    expect(yuga(null).toISOString(true)).toBe("Invalid Date");
   });
 
   test.prop([epochs, arb.zone])(
@@ -126,7 +126,7 @@ describe("toISOString(keepOffset)", () => {
       expect(Temporal.Instant.from(output).epochMilliseconds).toBe(epoch);
       // NOTE: The `Z` token rounds offsets to 15 minutes (Day.js), `toISOString(true)` cuts them to
       // the minute (seconds of LMT offsets) and the wall clock moves with them.
-      if (instance.toTemporal().offsetNanoseconds % 9e11 === 0) {
+      if (instance.toTemporal()!.offsetNanoseconds % 9e11 === 0) {
         expect(output).toBe(instance.format("YYYY-MM-DDTHH:mm:ss.SSSZ"));
       }
     }

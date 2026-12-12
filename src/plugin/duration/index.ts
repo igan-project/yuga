@@ -73,7 +73,9 @@ declare module "yugajs" {
        * A number is balanced into parts (`duration(90, "minutes")` is 1 hour 30 minutes), an object
        * or string keeps its parts as given (`duration({ minutes: 90 }).minutes()` is 90).
        *
-       * NOTE: Passing a duration is a yugajs addition (Day.js gives `NaN`).
+       * NOTE: Passing a duration is a yugajs addition (Day.js gives `NaN`). An unknown unit, or a
+       * value that isn't a number (a bigint is its number), is an invalid duration: `NaN`
+       * milliseconds (its `toJSON` and `toISOString` stay `"P0D"`, the same as Day.js).
        *
        * @example
        *   yuga.duration({ hours: 1, minutes: 30 }).asMinutes(); // 90
@@ -112,8 +114,8 @@ declare module "yugajs" {
     export interface Duration {
       /**
        * A part of the duration: `milliseconds` is the total modulo 1000, `weeks` the total divided
-       * by 7 days (truncated), others are the part (balanced for a number, as given for an
-       * object).
+       * by 7 days (truncated), others are the part (balanced for a number, as given for an object).
+       * `NaN` for an unknown unit, 0 for the quarter and the date (Day.js's).
        */
       get(unit: DurationUnit): number;
       milliseconds(): number;
@@ -126,7 +128,8 @@ declare module "yugajs" {
       years(): number;
 
       /**
-       * The whole duration in a unit (`duration(90, "minutes").as("hours")` is 1.5).
+       * The whole duration in a unit (`duration(90, "minutes").as("hours")` is 1.5), `NaN` for an
+       * unknown unit.
        */
       as(unit: DurationUnit): number;
       asMilliseconds(): number;
@@ -144,7 +147,7 @@ declare module "yugajs" {
 
       /**
        * A new duration with a value added (a number of the unit, an object, a string or a
-       * duration), balanced like a number.
+       * duration), balanced like a number. An unknown unit is an invalid duration.
        */
       add(value: DurationInput, unit?: DurationUnit): Duration;
       subtract(value: DurationInput, unit?: DurationUnit): Duration;
@@ -176,7 +179,7 @@ declare module "yugajs" {
       humanize(withSuffix?: boolean | HumanizeOptions): string;
       /**
        * The locale name of the duration (`humanize` uses it), the global locale when it was
-       * created.
+       * created. An unknown locale keeps the current one.
        */
       locale(): string;
       locale(preset: string | yugaType.Locale): Duration;
@@ -185,11 +188,11 @@ declare module "yugajs" {
        * A `Temporal.Duration` with the same parts. A number's balanced parts are all of the same
        * sign.
        *
-       * NOTE: Temporal needs whole years, months, weeks and days (a `RangeError` otherwise, as it
-       * is for parts of different signs, an invalid duration is empty); fractions of hours, minutes
-       * and seconds go to the smaller parts.
+       * NOTE: Temporal needs whole years, months, weeks and days, parts of one sign and in its
+       * range: `null` otherwise (Temporal throws a `RangeError`), an invalid duration is empty.
+       * Fractions of hours, minutes and seconds go to the smaller parts.
        */
-      toTemporal(): Temporal.Duration;
+      toTemporal(): Temporal.Duration | null;
     }
   }
 }
@@ -251,6 +254,14 @@ let factory: yugaType.Factory;
 // NOTE: The length of any spelling of a unit, normalized the same as the methods' (`"Days"`).
 const lengthOf = (unit: string): number => lengths[<string>factory.$.unit(unit)]!;
 
+/**
+ * The milliseconds of a number of a unit (`NaN` for an unknown unit, a bigint is its number).
+ *
+ * NOTE: perf, out of the constructor, which stays small enough to inline.
+ */
+const scaled = (value: unknown, unit: string): number =>
+  (typeof value === "number" ? value : factory.$.number(value)) * lengthOf(unit);
+
 // oxlint-disable-next-line typescript/no-unsafe-declaration-merging
 interface Duration extends yugaType.Duration {}
 // oxlint-disable-next-line typescript/no-unsafe-declaration-merging
@@ -263,58 +274,24 @@ class Duration {
   constructor(input: unknown, unit: string | undefined, locale: string) {
     this.$locale = locale;
 
-    // NOTE: A number of a unit is a number of milliseconds.
-    if (unit) input = <number>input * lengthOf(unit);
+    // NOTE: A number of a unit is a number of milliseconds (`NaN` for an unknown unit), so is a
+    // bigint.
+    if (unit != null) input = scaled(input, unit);
     // NOTE: A duration is rebalanced from its milliseconds, the same as Day.js's `clone`.
     else if (input instanceof Duration) input = input.$ms;
+    else if (typeof input === "bigint") input = Number(input);
 
     // NOTE: perf, the other inputs are parsed outside, a small constructor is inlined (and its
     // object optimized away when unused).
     if (input === undefined || typeof input === "number")
-      this.balance(input === undefined ? 0 : <number>input);
-    else this.assign(partsOf(input));
-  }
-
-  /**
-   * Sets the parts as given, the total is each part's length (`NaN` for an unknown unit). No parts
-   * is an invalid duration: `NaN` milliseconds.
-   */
-  private assign(parts: Parts | undefined): void {
-    let total = parts ? 0 : NaN;
-
-    for (const key in parts) total += (parts[key] || 0) * <number>lengths[key];
-
-    // NOTE: perf, `$ms` before `$d` the same as `balance`, one shape for every duration.
-    this.$ms = total;
-    this.$d = parts ?? {};
-  }
-
-  /**
-   * Splits milliseconds into years, months, days, hours, minutes, seconds and milliseconds, each
-   * rounded toward zero.
-   *
-   * NOTE: perf, unrolled with one object shape.
-   */
-  private balance(ms: number): void {
-    this.$ms = ms;
-
-    const y = truncate(ms / <number>lengths["y"]);
-    ms %= <number>lengths["y"];
-    const M = truncate(ms / <number>lengths["M"]);
-    ms %= <number>lengths["M"];
-    const d = truncate(ms / day);
-    ms %= day;
-    const h = truncate(ms / 36e5);
-    ms %= 36e5;
-    const m = truncate(ms / 6e4);
-    ms %= 6e4;
-    const s = truncate(ms / 1e3);
-
-    this.$d = { y, M, d, h, m, s, ms: ms % 1e3 };
+      balance(this, input === undefined ? 0 : <number>input);
+    else assign(this, partsOf(input));
   }
 
   get(unit: yugaType.DurationUnit): number {
-    return part(this, <string>factory.$.unit(unit));
+    const key = <string>factory.$.unit(unit);
+
+    return key ? part(this, key) : NaN;
   }
 
   as(unit: yugaType.DurationUnit): number {
@@ -326,9 +303,8 @@ class Duration {
   }
 
   add(input: yugaType.DurationInput, unit?: yugaType.DurationUnit, isSubtract?: boolean): Duration {
-    const another = unit
-      ? <number>input * lengthOf(unit)
-      : new Duration(input, undefined, this.$locale).$ms;
+    const another =
+      unit != null ? scaled(input, unit) : new Duration(input, undefined, this.$locale).$ms;
 
     return new Duration(this.$ms + another * (isSubtract ? -1 : 1), undefined, this.$locale);
   }
@@ -338,13 +314,17 @@ class Duration {
   }
 
   format(template?: string): string {
-    return (template || "YYYY-MM-DDTHH:mm:ss").replace(formatPattern, (match, escaped) => {
-      if (escaped) return <string>escaped;
+    // NOTE: A template that isn't a string is the default.
+    return ((typeof template === "string" && template) || "YYYY-MM-DDTHH:mm:ss").replace(
+      formatPattern,
+      (match, escaped) => {
+        if (escaped) return <string>escaped;
 
-      const [key, width] = tokens[match]!;
+        const [key, width] = tokens[match]!;
 
-      return String(this.$d[key] ?? 0).padStart(width, "0");
-    });
+        return String(this.$d[key] ?? 0).padStart(width, "0");
+      }
+    );
   }
 
   toISOString(): string {
@@ -422,7 +402,7 @@ class Duration {
     return new Duration(this.$ms, undefined, this.$locale);
   }
 
-  toTemporal(): Temporal.Duration {
+  toTemporal(): Temporal.Duration | null {
     const { $d: d } = this;
     // NOTE: Numbers, a string part (`{ hours: "1" }`) would be concatenated with the spill.
     const time = [d["h"], d["m"], d["s"], d["ms"]].map((value) => +value! || 0);
@@ -440,20 +420,64 @@ class Duration {
       spill = Math.round((value - whole) * factors[index]! * 1e6) / 1e6;
     }
 
-    return Temporal.Duration.from({
-      years: d["y"] || 0,
-      months: d["M"] || 0,
-      weeks: d["w"] || 0,
-      days: d["d"] || 0,
-      hours: result[0]!,
-      minutes: result[1]!,
-      seconds: result[2]!,
-      milliseconds: result[3]!,
-      microseconds: result[4]!,
-      nanoseconds: result[5]!,
-    });
+    try {
+      return Temporal.Duration.from({
+        years: d["y"] || 0,
+        months: d["M"] || 0,
+        weeks: d["w"] || 0,
+        days: d["d"] || 0,
+        hours: result[0]!,
+        minutes: result[1]!,
+        seconds: result[2]!,
+        milliseconds: result[3]!,
+        microseconds: result[4]!,
+        nanoseconds: result[5]!,
+      });
+    } catch {
+      // NOTE: Fractions of days or longer, parts of different signs or past Temporal's range.
+      return null;
+    }
   }
 }
+
+/**
+ * Sets the parts as given, the total is each part's length (`NaN` for an unknown unit). No parts is
+ * an invalid duration: `NaN` milliseconds.
+ */
+const assign = (duration: Duration, parts: Parts | undefined): void => {
+  let total = parts ? 0 : NaN;
+
+  for (const key in parts) total += (parts[key] || 0) * <number>lengths[key];
+
+  // NOTE: perf, `$ms` before `$d` the same as `balance`, one shape for every duration.
+  duration.$ms = total;
+  duration.$d = parts ?? {};
+};
+
+/**
+ * Splits milliseconds into years, months, days, hours, minutes, seconds and milliseconds, each
+ * rounded toward zero.
+ *
+ * NOTE: perf, unrolled with one object shape. Functions, not methods: only numbers and parts reach
+ * them.
+ */
+const balance = (duration: Duration, ms: number): void => {
+  duration.$ms = ms;
+
+  const y = truncate(ms / <number>lengths["y"]);
+  ms %= <number>lengths["y"];
+  const M = truncate(ms / <number>lengths["M"]);
+  ms %= <number>lengths["M"];
+  const d = truncate(ms / day);
+  ms %= day;
+  const h = truncate(ms / 36e5);
+  ms %= 36e5;
+  const m = truncate(ms / 6e4);
+  ms %= 6e4;
+  const s = truncate(ms / 1e3);
+
+  duration.$d = { y, M, d, h, m, s, ms: ms % 1e3 };
+};
 
 /**
  * The parts of an object, an ISO 8601 string or a `Temporal.Duration`, nothing for anything else.
@@ -476,8 +500,11 @@ const partsOf = (input: unknown): Parts | undefined => {
   if (typeof input === "object" && input) {
     const parts: Parts = {};
 
+    // NOTE: Each value as a number (a bigint is its number, a symbol `NaN`), a missing one stays.
     for (const key of Object.keys(input)) {
-      parts[factory.$.unit(key) ?? key] = (<Parts>input)[key]!;
+      const value = (<Parts>input)[key];
+
+      parts[factory.$.unit(key) ?? key] = value === undefined ? value : factory.$.number(value);
     }
 
     return parts;
