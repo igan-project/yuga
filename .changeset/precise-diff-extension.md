@@ -1,5 +1,0 @@
----
-"yugajs": minor
----
-
-New `yugajs/extension/precise-diff` extension: `preciseDiff(other, options?)` is the difference between two instances in several units at once, a duration of "1 year 2 months 3 days", which `diff` (one unit) and adding units up by hand (month ends, DST) get wrong. Temporal's `until` does the counting, so January 31 to March 1, 2025 is 1 month and 1 day. `options.largest` (`"year"` by default), `options.smallest` (`"millisecond"`) and `options.roundingMode` (Temporal's, `"trunc"`) pick the parts. It is signed like `diff`, calendar units are measured on the wall clock in the first instance's time zone and time units are exact. `preciseDiff(other, true)` is moment-precise-range-plugin's object (`{ years, months, days, hours, minutes, seconds, firstDateWasLater }`) and `yuga.preciseDiff(a, b)` its English string (`"1 year 2 months 3 days"`). The plugins count the days of the month before the later date and Temporal adds the months to the earlier date first, so they differ in 58 of 300,000 random pairs, always when the earlier day of the month is past the end of a month in between. The extension installs the `duration` plugin itself.
