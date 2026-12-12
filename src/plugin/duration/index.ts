@@ -284,46 +284,8 @@ class Duration {
     // NOTE: perf, the other inputs are parsed outside, a small constructor is inlined (and its
     // object optimized away when unused).
     if (input === undefined || typeof input === "number")
-      this.balance(input === undefined ? 0 : <number>input);
-    else this.assign(partsOf(input));
-  }
-
-  /**
-   * Sets the parts as given, the total is each part's length (`NaN` for an unknown unit). No parts
-   * is an invalid duration: `NaN` milliseconds.
-   */
-  private assign(parts: Parts | undefined): void {
-    let total = parts ? 0 : NaN;
-
-    for (const key in parts) total += (parts[key] || 0) * <number>lengths[key];
-
-    // NOTE: perf, `$ms` before `$d` the same as `balance`, one shape for every duration.
-    this.$ms = total;
-    this.$d = parts ?? {};
-  }
-
-  /**
-   * Splits milliseconds into years, months, days, hours, minutes, seconds and milliseconds, each
-   * rounded toward zero.
-   *
-   * NOTE: perf, unrolled with one object shape.
-   */
-  private balance(ms: number): void {
-    this.$ms = ms;
-
-    const y = truncate(ms / <number>lengths["y"]);
-    ms %= <number>lengths["y"];
-    const M = truncate(ms / <number>lengths["M"]);
-    ms %= <number>lengths["M"];
-    const d = truncate(ms / day);
-    ms %= day;
-    const h = truncate(ms / 36e5);
-    ms %= 36e5;
-    const m = truncate(ms / 6e4);
-    ms %= 6e4;
-    const s = truncate(ms / 1e3);
-
-    this.$d = { y, M, d, h, m, s, ms: ms % 1e3 };
+      balance(this, input === undefined ? 0 : <number>input);
+    else assign(this, partsOf(input));
   }
 
   get(unit: yugaType.DurationUnit): number {
@@ -477,6 +439,45 @@ class Duration {
     }
   }
 }
+
+/**
+ * Sets the parts as given, the total is each part's length (`NaN` for an unknown unit). No parts is
+ * an invalid duration: `NaN` milliseconds.
+ */
+const assign = (duration: Duration, parts: Parts | undefined): void => {
+  let total = parts ? 0 : NaN;
+
+  for (const key in parts) total += (parts[key] || 0) * <number>lengths[key];
+
+  // NOTE: perf, `$ms` before `$d` the same as `balance`, one shape for every duration.
+  duration.$ms = total;
+  duration.$d = parts ?? {};
+};
+
+/**
+ * Splits milliseconds into years, months, days, hours, minutes, seconds and milliseconds, each
+ * rounded toward zero.
+ *
+ * NOTE: perf, unrolled with one object shape. Functions, not methods: only numbers and parts reach
+ * them.
+ */
+const balance = (duration: Duration, ms: number): void => {
+  duration.$ms = ms;
+
+  const y = truncate(ms / <number>lengths["y"]);
+  ms %= <number>lengths["y"];
+  const M = truncate(ms / <number>lengths["M"]);
+  ms %= <number>lengths["M"];
+  const d = truncate(ms / day);
+  ms %= day;
+  const h = truncate(ms / 36e5);
+  ms %= 36e5;
+  const m = truncate(ms / 6e4);
+  ms %= 6e4;
+  const s = truncate(ms / 1e3);
+
+  duration.$d = { y, M, d, h, m, s, ms: ms % 1e3 };
+};
 
 /**
  * The parts of an object, an ISO 8601 string or a `Temporal.Duration`, nothing for anything else.
