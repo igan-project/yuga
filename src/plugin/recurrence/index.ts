@@ -188,7 +188,7 @@ declare module "yugajs" {
      *   rule, and a rule ends in 9999.
      * - A start at the later of a time the time zone repeats keeps its offset, but `toString`'s
      *   `DTSTART;TZID=…` has no offset: read back, it is the earlier one.
-     * - The safety caps (`maxIterations`, `maxCandidates`, `maxOccurrences`, each 10 times its
+     * - The safety caps (`maxIterations`, `maxCandidates`, `maxOccurrences`, each twice its
      *   default at most) stop a query rather than hang on a rule that never matches
      *   (`BYMONTHDAY=31;BYMONTH=2`) or run out of memory: it ends, as if the rule had no more
      *   occurrences. The same query on the same rule always ends at the same place. A rule whose
@@ -907,11 +907,11 @@ const normalize = (
   options.except = sortDates((input.except ?? []).map(instance));
   options.includeStart = !!input.includeStart;
   options.allDay = !!input.allDay;
-  // NOTE: Each cap at most 10 times its default, so a query ends fast (and fits in memory) however
-  // high it is set.
-  options.maxIterations = Math.min(positive(input.maxIterations, 1e4)!, 1e5);
-  options.maxCandidates = Math.min(positive(input.maxCandidates, 1e6)!, 1e7);
-  options.maxOccurrences = Math.min(positive(input.maxOccurrences, 1e5)!, 1e6);
+  // NOTE: Each cap at most twice its default, so a query ends within a second (and fits in memory)
+  // however high it is set.
+  options.maxIterations = Math.min(positive(input.maxIterations, 1e4)!, 2e4);
+  options.maxCandidates = Math.min(positive(input.maxCandidates, 1e6)!, 2e6);
+  options.maxOccurrences = Math.min(positive(input.maxOccurrences, 1e5)!, 2e5);
 
   return [options, f];
 };

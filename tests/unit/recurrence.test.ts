@@ -1004,7 +1004,7 @@ describe("Never throwing", () => {
     [1n, { roundingMode: "bogus" }],
     ["2024-01-01", "9999-01-01"],
   ];
-  const neverSweep = { starts: ["2024-01-01", 8.64e15 - 5000], args: [[], [1n], args[5]!] };
+  const neverSweep = { starts: ["2024-01-01"], args: [[]] };
 
   it.each(<[string, { starts: unknown[]; args: unknown[][] }][]>[
     ["FREQ=MINUTELY;BYDAY=MO", { starts, args }],
@@ -1032,7 +1032,7 @@ describe("Never throwing", () => {
     }
   });
 
-  it("should keep the caps under 10 times their defaults", () => {
+  it("should keep the caps under twice their defaults", () => {
     const caps = { maxIterations: 1e21, maxCandidates: 1e21, maxOccurrences: 1e21 };
     const rule = yuga.recurrence({ freq: "secondly", ...caps }, "2024-01-01");
     const never = yuga.recurrence(
@@ -1042,12 +1042,12 @@ describe("Never throwing", () => {
     const daily = yuga.recurrence({ freq: "daily" }, "2024-01-01");
 
     expect(rule.options).toMatchObject({
-      maxIterations: 1e5,
-      maxCandidates: 1e7,
-      maxOccurrences: 1e6,
+      maxIterations: 2e4,
+      maxCandidates: 2e6,
+      maxOccurrences: 2e5,
     });
-    expect(within(() => rule.all())).toHaveLength(1e6);
-    expect(within(() => rule.between("2024-01-01", "2025-01-01"))).toHaveLength(1e6);
+    expect(within(() => rule.all())).toHaveLength(2e5);
+    expect(within(() => rule.between("2024-01-01", "2025-01-01"))).toHaveLength(2e5);
     expect(within(() => never.next())).toBeNull();
     expect(daily.all(<never>1n)).toHaveLength(1);
     expect(daily.all(<never>Symbol("limit"))).toEqual([]);

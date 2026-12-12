@@ -9,7 +9,7 @@
 - One rule for units everywhere: an unknown unit is an invalid instance, `NaN`, `false` or `[]` (`add(1, "foo")` added milliseconds, `isBetween` and interval's `count` used other units), a missing one is the method's default, and `"isoWeek"` is a week that starts on Monday.
 - A locale that isn't one (`locale(1)`, `locale("x", {})`) keeps the current locale and registers nothing; `updateLocale` ignores an update that leaves no locale.
 - Values that aren't numbers go through `yuga.$.number` (new): a bigint is its number, anything `Number` throws for is `NaN`.
-- Unbounded work is capped: interval `splitBy` and `divideEqually` make at most 100,000 parts, recurrence `between` returns at most `maxOccurrences` and its caps are at most 10 times their defaults, duration-format's precision is at most 100.
+- Unbounded work is capped: interval `splitBy` and `divideEqually` make at most 100,000 parts, recurrence `between` returns at most `maxOccurrences` and its caps are at most twice their defaults, duration-format's precision is at most 100.
 - `tz(zone, true)` keeps the instance's offset in a repeated hour (the earlier one was always picked).
 - `fquarter(startMonth)` is 0-based like every other month (moment-fquarter's `4` is `3`).
 - `preciseDiff` counts back from the later date at the end of the range (it was invalid there), and its duration is in the instance's locale.
