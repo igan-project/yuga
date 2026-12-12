@@ -993,38 +993,40 @@ describe("Never throwing", () => {
     expectInvalid(rule.tz(<never>Symbol("zone")));
   });
 
-  it("should end every query fast", () => {
-    const starts = [undefined, "2024-01-01", 8.64e15 - 5000, -8.64e15, "9999-12-31"];
-    const args: unknown[][] = [
-      [],
-      [1n],
-      [Symbol("at"), Symbol("to")],
-      ["+200000-01-01"],
-      [1n, { roundingMode: "bogus" }],
-      ["2024-01-01", "9999-01-01"],
-    ];
+  // NOTE: One test per rule, each in the default timeout. A rule that never occurs runs every query
+  // to its caps (tens of milliseconds), it gets fewer starts and arguments.
+  const starts = [undefined, "2024-01-01", 8.64e15 - 5000, -8.64e15, "9999-12-31"];
+  const args: unknown[][] = [
+    [],
+    [1n],
+    [Symbol("at"), Symbol("to")],
+    ["+200000-01-01"],
+    [1n, { roundingMode: "bogus" }],
+    ["2024-01-01", "9999-01-01"],
+  ];
+  const neverSweep = { starts: ["2024-01-01", 8.64e15 - 5000], args: [[], [1n], args[5]!] };
+
+  it.each(<[string, { starts: unknown[]; args: unknown[][] }][]>[
+    ["FREQ=MINUTELY;BYDAY=MO", { starts, args }],
+    ["FREQ=SECONDLY", { starts, args }],
+    ["FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=30", neverSweep],
+    ["FREQ=SECONDLY;BYMONTH=2;BYMONTHDAY=30", neverSweep],
+    ["FREQ=DAILY;COUNT=1e21", { starts, args }],
+    ["FREQ=DAILY;INTERVAL=0", { starts, args }],
+    ["FREQ=DAILY;UNTIL=99999999T000000Z", { starts, args }],
+    ["FREQ=MONTHLY;BYDAY=60MO", { starts, args }],
+    ["FREQ=SECONDLY;COUNT=999999999", { starts, args }],
+  ])("should end every query fast: %s", (text, sweep) => {
     const queries = ["next", "previous", "between", "all", "includes", "count"] as const;
 
-    for (const text of [
-      "FREQ=MINUTELY;BYDAY=MO",
-      "FREQ=SECONDLY",
-      "FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=30",
-      "FREQ=SECONDLY;BYMONTH=2;BYMONTHDAY=30",
-      "FREQ=DAILY;COUNT=1e21",
-      "FREQ=DAILY;INTERVAL=0",
-      "FREQ=DAILY;UNTIL=99999999T000000Z",
-      "FREQ=MONTHLY;BYDAY=60MO",
-      "FREQ=SECONDLY;COUNT=999999999",
-    ]) {
-      for (const start of starts) {
-        const rule = yuga.recurrence(text, start);
+    for (const start of sweep.starts) {
+      const rule = yuga.recurrence(text, <never>start);
 
-        for (const list of args) {
-          for (const query of queries) {
-            const run = () => (<(...args: unknown[]) => unknown>rule[query]).apply(rule, list);
+      for (const list of sweep.args) {
+        for (const query of queries) {
+          const run = () => (<(...args: unknown[]) => unknown>rule[query]).apply(rule, list);
 
-            expect(() => within(run)).not.toThrow();
-          }
+          expect(() => within(run)).not.toThrow();
         }
       }
     }

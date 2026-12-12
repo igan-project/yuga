@@ -206,9 +206,10 @@ declare module "yugajs" {
       readonly options: RecurrenceRule;
 
       /**
-       * Whether the text or the options are valid, opposite of "Invalid Recurrence".
+       * Whether the text or the options are valid, opposite of "Invalid Recurrence". A type guard:
+       * after it, `toJSON` isn't `null` (see `Recurrence.Valid`).
        */
-      isValid(): boolean;
+      isValid(): this is Recurrence.Valid;
 
       /**
        * The first occurrence after a date (now by default), `null` when there is none (or the date
@@ -318,6 +319,15 @@ declare module "yugajs" {
        * Whether a value is a recurrence rule.
        */
       isRecurrence(value: unknown): value is Recurrence;
+    }
+
+    export namespace Recurrence {
+      /**
+       * A valid rule (`isValid()` narrows to it).
+       */
+      export interface Valid extends Recurrence {
+        toJSON(): string;
+      }
     }
   }
 }
@@ -942,7 +952,7 @@ class Recurrence {
     }
   }
 
-  isValid(): boolean {
+  isValid(): this is yugaType.Recurrence.Valid {
     return !!this.$r;
   }
 

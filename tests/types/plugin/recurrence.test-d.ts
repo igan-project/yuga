@@ -71,4 +71,7 @@ export const json: string = rule.toJSON();
 // @ts-expect-error the options are read-only
 rule.options.count = 1;
 
+// `isValid()` narrows: `toJSON` isn't `null` after it.
+export const checkedJson: string | undefined = rule.isValid() ? rule.toJSON() : undefined;
+
 test("plugin/recurrence types", () => {});

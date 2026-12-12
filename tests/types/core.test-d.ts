@@ -376,4 +376,30 @@ export {
   zone,
 };
 
+// `isValid()` narrows: the conversions aren't `null` after it, and are without it (or after a
+// call that returns another instance).
+if (day.isValid()) {
+  const zoned: Temporal.ZonedDateTime = day.toTemporal();
+  const instant: Temporal.Instant = day.toInstant();
+  const date: Temporal.PlainDate = day.toPlainDate();
+  const json: string = day.toJSON();
+
+  // @ts-expect-error -- Another instance isn't checked.
+  const moved: Temporal.ZonedDateTime = day.add(1, "day").toTemporal();
+
+  void [zoned, instant, date, json, moved];
+} else {
+  // @ts-expect-error -- `null` when invalid.
+  const unchecked: Temporal.ZonedDateTime = day.toTemporal();
+
+  void unchecked;
+}
+export const checked: Temporal.PlainDate | undefined = day.isValid()
+  ? day.toPlainDate()
+  : undefined;
+// @ts-expect-error -- Without the check it can be `null`.
+export const plain: Temporal.PlainDate = day.toPlainDate();
+// @ts-expect-error -- Without the check it can be `null`.
+export const instantUnchecked: Temporal.Instant = day.toInstant();
+
 test("core types", () => {});

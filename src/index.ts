@@ -591,7 +591,7 @@ export class Yuga {
     return epochOf(that) < boundsOfUnit(this, unit, 1)[0];
   }
 
-  isValid(): boolean {
+  isValid(): this is yuga.Yuga.Valid {
     return this.$v;
   }
 
@@ -1041,9 +1041,10 @@ declare namespace yuga {
     /**
      * Get the validity of the class, opposite of "Invalid Date" in the JS `Date` object.
      *
-     * NOTE: Equivalent to `!isNaN(yuga().$e)`.
+     * NOTE: Equivalent to `!isNaN(yuga().$e)`. A type guard: after it, the Temporal conversions and
+     * `toJSON` aren't `null` (see `Yuga.Valid`).
      */
-    isValid(): boolean;
+    isValid(): this is Yuga.Valid;
 
     /**
      * The difference from a parsable (now when omitted) to the instance in a unit, milliseconds by
@@ -1245,6 +1246,19 @@ declare namespace yuga {
      * NOTE: Equivalent to `yuga().toDate().valueOf()`, `NaN` when invalid.
      */
     valueOf(): number;
+  }
+
+  export namespace Yuga {
+    /**
+     * A valid instance (`isValid()` narrows to it): the methods that are `null` only when invalid
+     * aren't.
+     */
+    export interface Valid extends Yuga {
+      toTemporal(): Temporal.ZonedDateTime;
+      toInstant(): Temporal.Instant;
+      toPlainDate(): Temporal.PlainDate;
+      toJSON(): string;
+    }
   }
 
   /**

@@ -87,9 +87,10 @@ declare module "yugajs" {
        */
       duration(): yugaType.Duration;
       /**
-       * Both ends are valid and the start isn't after the end. An empty interval is valid.
+       * Both ends are valid and the start isn't after the end. An empty interval is valid. A type
+       * guard: after it, the ends are valid and `toJSON` isn't `null` (see `Interval.Valid`).
        */
-      isValid(): boolean;
+      isValid(): this is Interval.Valid;
       /**
        * The start and the end are the same moment.
        */
@@ -224,6 +225,17 @@ declare module "yugajs" {
        * (`Intl` throws) are the default ones.
        */
       formatRange(options?: Intl.DateTimeFormatOptions): string;
+    }
+
+    export namespace Interval {
+      /**
+       * A valid interval (`isValid()` narrows to it).
+       */
+      export interface Valid extends Interval {
+        readonly start: yugaType.Yuga.Valid;
+        readonly end: yugaType.Yuga.Valid;
+        toJSON(): string;
+      }
     }
   }
 }
@@ -461,7 +473,7 @@ class Interval {
     return factory.duration(this.isValid() ? { ms: this.length() } : NaN);
   }
 
-  isValid(): boolean {
+  isValid(): this is yugaType.Interval.Valid {
     // NOTE: `false` with `NaN` on either side.
     return this.start.$e <= this.end.$e;
   }
