@@ -14,7 +14,8 @@ declare module "yugajs" {
       template?: string | ((this: DurationFormatSettings) => string);
       /**
        * Decimal places of the last unit, rounded; a negative one rounds the integer digits (`-2` is
-       * hundreds). `0` by default.
+       * hundreds). `0` by default. A negative duration rounds its size, the same as a positive one
+       * (`-1.5` seconds is `-2`, half away from zero), and `trunc` cuts toward zero.
        */
       precision?: number;
       /**

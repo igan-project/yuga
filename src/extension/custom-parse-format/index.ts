@@ -400,15 +400,16 @@ const parseOne = (
 ): number => {
   const format = $.parseFormat?.(template, config) ?? template;
   let parser: Parser;
+  let match: RegExpExecArray | null;
 
   try {
     parser = parsers[format] ??= compile(format);
+    match = parser[0].exec(input);
   } catch {
-    // NOTE: A format too long for a regex (a megabyte of tokens) reads nothing.
+    // NOTE: A format too long for a regex (a megabyte of tokens) reads nothing. The engine compiles
+    // a regex when it first runs, so that throws in `exec`.
     return NaN;
   }
-
-  const match = parser[0].exec(input);
 
   // NOTE: Strings that don't start with the format are invalid, the same as `customParseFormat`.
   if (!match) return NaN;

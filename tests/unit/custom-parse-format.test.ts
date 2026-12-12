@@ -230,5 +230,7 @@ describe("Bad input", () => {
 
   it("should be invalid for a format too long to compile", () => {
     expect(yuga("2024", "Y".repeat(1e6)).isValid()).toBe(false);
+    // NOTE: The engine compiles a regex when it first runs it.
+    expect(yuga("2020-01-01", "YYYY-MM-DD".repeat(5e4)).isValid()).toBe(false);
   });
 });

@@ -1,0 +1,16 @@
+---
+"yugajs": minor
+---
+
+**Breaking:** yugajs never throws, hangs or runs out of memory on bad input. Where it threw, it now returns a value: an invalid instance (or duration, interval or rule) for the methods that return one, `NaN` for numbers, `"Invalid Date"` for strings, `false` for predicates and `[]` or `null` for lists and searches.
+
+- `toTemporal()`, `toInstant()` and `toPlainDate()` are `null` for an invalid instance, and so is a duration's `toTemporal()` when Temporal can't hold it. `toISOString()` is `"Invalid Date"`.
+- An unknown time zone (`tz`, `yuga.tz`, `{ zone }`) is an invalid instance, `yuga.setDefault` ignores it, and an unknown calendar (`withCalendar`) is an invalid instance too.
+- One rule for units everywhere: an unknown unit is an invalid instance, `NaN`, `false` or `[]` (`add(1, "foo")` added milliseconds, `isBetween` and interval's `count` used other units), a missing one is the method's default, and `"isoWeek"` is a week that starts on Monday.
+- A locale that isn't one (`locale(1)`, `locale("x", {})`) keeps the current locale and registers nothing; `updateLocale` ignores an update that leaves no locale.
+- Values that aren't numbers go through `yuga.$.number` (new): a bigint is its number, anything `Number` throws for is `NaN`.
+- Unbounded work is capped: interval `splitBy` and `divideEqually` make at most 100,000 parts, recurrence `between` returns at most `maxOccurrences` and its caps are at most 10 times their defaults, duration-format's precision is at most 100.
+- `tz(zone, true)` keeps the instance's offset in a repeated hour (the earlier one was always picked).
+- `fquarter(startMonth)` is 0-based like every other month (moment-fquarter's `4` is `3`).
+- `preciseDiff` counts back from the later date at the end of the range (it was invalid there), and its duration is in the instance's locale.
+- Recurrence moves an occurrence in a skipped hour forward by the gap (RFC 5545 §3.3.5), it was left out.

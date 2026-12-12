@@ -1,3 +1,4 @@
+// cspell:ignore rgsa Pago
 import { calendarSystems } from "@/extension/calendar-systems/index.js";
 import { customParseFormat } from "@/extension/custom-parse-format/index.js";
 import { dayOfYear } from "@/extension/day-of-year/index.js";
@@ -1069,7 +1070,7 @@ describe("Never throws", () => {
             "function"
       )
     );
-    const argsets: unknown[][] = [
+    const argumentSets: unknown[][] = [
       [],
       [1],
       [-1],
@@ -1098,7 +1099,7 @@ describe("Never throws", () => {
           instance = instance.withCalendar(id);
 
           for (const method of methods)
-            for (const args of argsets) {
+            for (const args of argumentSets) {
               try {
                 (<(...args: unknown[]) => unknown>instance[method])(...args);
               } catch (error) {

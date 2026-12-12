@@ -81,7 +81,7 @@ for (const [unit, name] of <[yuga.Unit.Short, yuga.Unit.Long][]>Object.entries(l
 }
 
 // NOTE: An ISO week is a week: the same length, and its bounds start on Monday (see `isoWeek`).
-spellings["isoWeek"] = spellings["isoWeeks"] = spellings["isoweek"] = spellings["isoweeks"] = "w";
+for (const name of ["isoWeek", "isoWeeks"]) spellings[name] = spellings[name.toLowerCase()] = "w";
 
 /**
  * Whether a unit that `shortUnit` reads as a week is an ISO week (`"isoWeek"`), whose bounds start
@@ -101,6 +101,17 @@ export const shortUnits: Record<string, yuga.Unit.Short> = Object.setPrototypeOf
   { ...spellings },
   null
 );
+
+/**
+ * Any value as a string, `""` where `String` throws (an object without a primitive).
+ */
+const stringOf = (value: unknown): string => {
+  try {
+    return String(value);
+  } catch {
+    return "";
+  }
+};
 
 let cached = 0;
 
@@ -193,17 +204,6 @@ const coerce = (value: unknown): number => {
     return Number(value);
   } catch {
     return NaN;
-  }
-};
-
-/**
- * Any value as a string, `""` where `String` throws (an object without a primitive).
- */
-export const stringOf = (value: unknown): string => {
-  try {
-    return String(value);
-  } catch {
-    return "";
   }
 };
 

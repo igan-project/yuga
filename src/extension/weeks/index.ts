@@ -33,11 +33,16 @@ declare module "yugajs" {
 
       /**
        * The year the week belongs to by the locale's `weekStart` and `yearStart`.
+       *
+       * NOTE: There are two week rules. ISO weeks start on Monday and the first one has January 4
+       * (`week()`, `isoWeek()`, `isoWeekYear()`, `W`), the locale's weeks start on its `weekStart`
+       * and the first one has January `yearStart` (`weekYear()`, `w`).
        */
       weekYear(): number;
 
       /**
-       * The number of ISO weeks in the year, 52 or 53.
+       * The number of ISO weeks in the year, 52 or 53. 52 for an invalid instance (it is always a
+       * number of weeks, never `NaN`).
        */
       isoWeeksInYear(): 52 | 53;
     }
