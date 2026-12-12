@@ -323,15 +323,18 @@ describe.each(
   );
 });
 
+/**
+ * The date of days since 1970-01-01 in a calendar.
+ */
+const dateIn = (day: number, calendar: string) =>
+  yuga
+    .utc(day * 864e5)
+    .withCalendar(calendar)
+    .format("YYYY-MM-DD");
+
 describe("islamic-umalqura", () => {
   it("should have civil years outside its table (1300 to 1600)", () => {
     const mismatches: unknown[] = [];
-    const civil = (day: number, calendar: string) =>
-      yuga
-        .utc(day * 864e5)
-        .withCalendar(calendar)
-        .format("YYYY-MM-DD");
-
     // NOTE: Every day of the years next to the table, and a day every 997 across the range.
     const days = [
       ...Array.from({ length: 1500 }, (_, i) => Date.UTC(1881, 0, 1) / 864e5 + i),
@@ -347,9 +350,9 @@ describe("islamic-umalqura", () => {
         .year();
 
       if (year < 1300 || year > 1601) {
-        const [umalqura, expected] = [civil(day, "islamic-umalqura"), civil(day, "islamic-civil")];
+        const [umalqura, years] = [dateIn(day, "islamic-umalqura"), dateIn(day, "islamic-civil")];
 
-        if (umalqura !== expected) mismatches.push([day, umalqura, expected]);
+        if (umalqura !== years) mismatches.push([day, umalqura, years]);
       }
     }
 
