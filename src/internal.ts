@@ -80,9 +80,6 @@ for (const [unit, name] of <[yuga.Unit.Short, yuga.Unit.Long][]>Object.entries(l
   spellings[unit] = spellings[name] = spellings[`${name}s`] = unit;
 }
 
-// NOTE: An ISO week is a week: the same length, and its bounds start on Monday (see `isoWeek`).
-for (const name of ["isoWeek", "isoWeeks"]) spellings[name] = spellings[name.toLowerCase()] = "w";
-
 /**
  * Whether a unit that `shortUnit` reads as a week is an ISO week (`"isoWeek"`), whose bounds start
  * on Monday rather than on the locale's `weekStart`.
@@ -126,13 +123,20 @@ let cached = 0;
  * capped.
  */
 export const shortUnit = (uglyUnit: string): yuga.Unit.Short => {
-  // NOTE: Anything else is read as its string, the same as Day.js (`""` where `String` throws).
-  if (typeof uglyUnit !== "string") uglyUnit = stringOf(uglyUnit);
+  // NOTE: No unit is none. Anything else is read as its string, the same as Day.js (`""` where
+  // `String` throws). perf, apart: the loads below only ever see strings.
+  if (typeof uglyUnit !== "string") {
+    return <yuga.Unit.Short>(uglyUnit == null ? undefined : shortUnit(stringOf(uglyUnit)));
+  }
 
   let unit: yuga.Unit.Short | undefined = shortUnits[uglyUnit] ?? spellings[uglyUnit];
 
   if (unit === undefined) {
-    unit = shortUnits[uglyUnit.toLowerCase()];
+    const lower = uglyUnit.toLowerCase();
+
+    // NOTE: An ISO week is a week: the same length, its bounds start on Monday (see `isoWeek`).
+    // perf, not in `shortUnits`: more keys there make every lookup slower.
+    unit = shortUnits[lower] ?? (lower === "isoweek" || lower === "isoweeks" ? "w" : undefined);
 
     if (unit !== undefined && cached < 64) {
       spellings[uglyUnit] = unit;

@@ -187,9 +187,9 @@ day.utcOffset(-300);
 const outputs: [
   number,
   Date,
-  Temporal.ZonedDateTime,
-  Temporal.Instant,
-  Temporal.PlainDate,
+  Temporal.ZonedDateTime | null,
+  Temporal.Instant | null,
+  Temporal.PlainDate | null,
   string | null,
   string,
   string,
@@ -267,7 +267,7 @@ yuga.$.handlers.set(Map, {
 
 type Checks = [
   Assert<Equal<ReturnType<typeof yuga.tz.guess>, string>>,
-  Assert<Equal<ReturnType<Yuga["toTemporal"]>, Temporal.ZonedDateTime>>,
+  Assert<Equal<ReturnType<Yuga["toTemporal"]>, Temporal.ZonedDateTime | null>>,
   Assert<Equal<Parameters<typeof day.startOf>[0], yuga.Unit | "isoWeek">>,
 ];
 

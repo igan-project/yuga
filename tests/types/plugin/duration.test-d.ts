@@ -80,7 +80,7 @@ export const strings: string[] = [
   other.humanize({}),
   other.locale(),
 ];
-export const asTemporal: Temporal.Duration = other.toTemporal();
+export const asTemporal: Temporal.Duration | null = other.toTemporal();
 
 export const added: yuga.Yuga[] = [
   yuga().add(other),

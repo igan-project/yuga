@@ -337,7 +337,11 @@ export const businessDays: yuga.Extension<BusinessDaysConfig | undefined> = (
 
     if (unit !== "d") {
       // NOTE: A week keeps the weekday, from a non-working one it never lands on a working day.
-      let moved = unit === "w" && !working(result, now) ? this.add(NaN, "day") : this;
+      // NOTE: `n` steps go at least `n` units away, past the range of dates they're invalid at once.
+      let moved =
+        (unit === "w" && !working(result, now)) || !this.add(n, uglyUnit).isValid()
+          ? this.add(NaN, "day")
+          : this;
 
       // NOTE: The steps are capped (from a Saturday, `1, "ms"` is 1.7e8 of them), `add(NaN)` is
       // invalid.

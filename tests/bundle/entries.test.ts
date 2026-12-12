@@ -333,7 +333,9 @@ describe("Extensions", () => {
       firstDateWasLater: true,
     });
     expect(yuga.preciseDiff(utc("2024-01-31"), utc("2025-03-01"))).toBe("1 year 1 month 1 day");
-    expect(date.preciseDiff("2024-01-31", { largest: <never>"quarter" }).isValid()).toBe(false);
+    expect(
+      date.preciseDiff("2024-01-31", { largest: <never>"quarter" }).asMilliseconds()
+    ).toBeNaN();
   });
 
   it("to-array", async () => {

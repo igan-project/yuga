@@ -764,4 +764,20 @@ describe("never throws", () => {
     expect(fn.businessDiff(fn.add(1000, "year"))).toBeNaN();
     expect(fn.businessAdd(1, "year").isValid()).toBe(true);
   });
+
+  it("should be invalid at once for more units than the range of dates has", () => {
+    const sample = yuga.utc("2024-05-15");
+
+    for (const [amount, unit] of <[number, yuga.Unit][]>[
+      [1e21, "year"],
+      [8.64e15, "year"],
+      [-1e8, "year"],
+      [1e12, "month"],
+    ]) {
+      const start = performance.now();
+
+      expect(sample.businessAdd(amount, unit).isValid()).toBe(false);
+      expect(performance.now() - start).toBeLessThan(1000);
+    }
+  });
 });
