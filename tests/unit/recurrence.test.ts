@@ -170,12 +170,12 @@ describe("Creating", () => {
 
     expect(options.freq).toBe("monthly");
     expect(options.interval).toBe(1);
-    expect(options.count).toBeUndefined();
+    expect(options.count).toBeNull();
     expect(options.byMonthDay).toEqual([-1, 15]);
     expect(options.byMonth).toEqual([3]);
     expect(options.byDay).toEqual(["MO", "-1FR", "SU", "2TU"]);
     expect(options.byHour).toEqual([9, 10]);
-    expect(options.byWeekNo).toBeUndefined();
+    expect(options.byWeekNo).toBeNull();
     expect(options.weekStart).toBe("MO");
     expect(options.start.millisecond()).toBe(0);
     expect(options.until!.tz()).toBe("Europe/Paris");
@@ -186,6 +186,25 @@ describe("Creating", () => {
     expect(options.maxIterations).toBe(1e4);
     expect(options.maxCandidates).toBe(1e6);
     expect(options.maxOccurrences).toBe(1e5);
+  });
+
+  it("should have null for the options that are unset, and read them back", () => {
+    const rule = yuga.recurrence({ freq: "weekly", count: 3 }, yuga.utc("2024-01-01"));
+    const { options } = rule;
+
+    expect([options.until, options.byMonth, options.byDay, options.bySetPos]).toEqual([
+      null,
+      null,
+      null,
+      null,
+    ]);
+    expect(yuga.recurrence(options).toString()).toBe(rule.toString());
+    expect(
+      yuga
+        .recurrence({ freq: "daily", count: null, until: null, byDay: null, byMonth: null })
+        .isValid()
+    ).toBe(true);
+    expect(rule.with({ count: null }).options.count).toBeNull();
   });
 
   it("should be invalid for invalid options", () => {

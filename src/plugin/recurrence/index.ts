@@ -51,53 +51,54 @@ declare module "yugajs" {
        */
       interval?: number;
       /**
-       * How many occurrences the rule has, RFC 5545's `COUNT`.
+       * How many occurrences the rule has, RFC 5545's `COUNT` (`null` is none, the same as unset).
        */
-      count?: number;
+      count?: number | null;
       /**
-       * The last moment an occurrence can be at (inclusive), RFC 5545's `UNTIL`.
+       * The last moment an occurrence can be at (inclusive), RFC 5545's `UNTIL` (`null` is none,
+       * the same as unset).
        */
       until?: yugaType.Parsable;
       /**
        * The months (1 to 12).
        */
-      byMonth?: number | readonly number[];
+      byMonth?: number | readonly number[] | null;
       /**
        * The weeks of the year (1 to 53, -1 is the last one), weeks starting on `weekStart` whose
        * first week has at least 4 days of the year (ISO weeks with `"MO"`).
        */
-      byWeekNo?: number | readonly number[];
+      byWeekNo?: number | readonly number[] | null;
       /**
        * The days of the year (1 to 366, -1 is the last one).
        */
-      byYearDay?: number | readonly number[];
+      byYearDay?: number | readonly number[] | null;
       /**
        * The days of the month (1 to 31, -1 is the last one).
        */
-      byMonthDay?: number | readonly number[];
+      byMonthDay?: number | readonly number[] | null;
       /**
        * The days of the week (`["MO", "-1FR"]`). The nth weekday is of the month in a monthly rule
        * (and in a yearly one with `byMonth`), of the year in a yearly one, faster rules ignore the
        * n.
        */
-      byDay?: RecurrenceDay | readonly RecurrenceDay[];
+      byDay?: RecurrenceDay | readonly RecurrenceDay[] | null;
       /**
        * The hours (0 to 23).
        */
-      byHour?: number | readonly number[];
+      byHour?: number | readonly number[] | null;
       /**
        * The minutes (0 to 59).
        */
-      byMinute?: number | readonly number[];
+      byMinute?: number | readonly number[] | null;
       /**
        * The seconds (0 to 59).
        */
-      bySecond?: number | readonly number[];
+      bySecond?: number | readonly number[] | null;
       /**
        * The occurrences to keep within each period, once the other parts are applied (1 is the
        * first, -1 the last).
        */
-      bySetPos?: number | readonly number[];
+      bySetPos?: number | readonly number[] | null;
       /**
        * The first day of the week, `"MO"` by default (RFC 5545's, not the locale's).
        */
@@ -146,23 +147,24 @@ declare module "yugajs" {
 
     /**
      * The normalized options of a rule: lists sorted and without duplicates (`byDay` as strings),
-     * every date an instance in the rule's time zone and locale.
+     * every date an instance in the rule's time zone and locale, `null` for an option that is
+     * unset.
      */
     export interface RecurrenceRule {
       readonly freq: RecurrenceFrequency;
       readonly start: yugaType.Yuga;
       readonly interval: number;
-      readonly count: number | undefined;
-      readonly until: yugaType.Yuga | undefined;
-      readonly byMonth: readonly number[] | undefined;
-      readonly byWeekNo: readonly number[] | undefined;
-      readonly byYearDay: readonly number[] | undefined;
-      readonly byMonthDay: readonly number[] | undefined;
-      readonly byDay: readonly string[] | undefined;
-      readonly byHour: readonly number[] | undefined;
-      readonly byMinute: readonly number[] | undefined;
-      readonly bySecond: readonly number[] | undefined;
-      readonly bySetPos: readonly number[] | undefined;
+      readonly count: number | null;
+      readonly until: yugaType.Yuga | null;
+      readonly byMonth: readonly number[] | null;
+      readonly byWeekNo: readonly number[] | null;
+      readonly byYearDay: readonly number[] | null;
+      readonly byMonthDay: readonly number[] | null;
+      readonly byDay: readonly (RecurrenceWeekday | `${number}${RecurrenceWeekday}`)[] | null;
+      readonly byHour: readonly number[] | null;
+      readonly byMinute: readonly number[] | null;
+      readonly bySecond: readonly number[] | null;
+      readonly bySetPos: readonly number[] | null;
       readonly weekStart: RecurrenceWeekday;
       readonly dates: readonly yugaType.Yuga[];
       readonly except: readonly yugaType.Yuga[];
@@ -257,7 +259,7 @@ declare module "yugajs" {
       count(): number;
 
       /**
-       * A new rule with some options changed (`undefined` removes one).
+       * A new rule with some options changed (`undefined` or `null` removes one).
        */
       with(options: Partial<RecurrenceOptions>): Recurrence;
       /**
@@ -373,7 +375,7 @@ type Compiled = {
   locale: string;
   start: number;
   until: number;
-  count: number | undefined;
+  count: number | null;
   // NOTE: The start's year, month, day (since the Unix Epoch), the first day of its week and its
   // period in a frequency faster than daily (hours, minutes or seconds since the Unix Epoch).
   year: number;
@@ -382,18 +384,18 @@ type Compiled = {
   week: number;
   period: number;
   weekStart: number;
-  byMonth: readonly number[] | undefined;
-  byWeekNo: readonly number[] | undefined;
-  byYearDay: readonly number[] | undefined;
-  byMonthDay: readonly number[] | undefined;
+  byMonth: readonly number[] | null;
+  byWeekNo: readonly number[] | null;
+  byYearDay: readonly number[] | null;
+  byMonthDay: readonly number[] | null;
   // NOTE: `byDay`, the weekdays (0 is Sunday) and the nth ones (`[weekday, n]`).
   weekdays: number[] | undefined;
   ordinals: number[][] | undefined;
   skips: number[];
-  byHour: readonly number[] | undefined;
-  byMinute: readonly number[] | undefined;
-  bySecond: readonly number[] | undefined;
-  bySetPos: readonly number[] | undefined;
+  byHour: readonly number[] | null;
+  byMinute: readonly number[] | null;
+  bySecond: readonly number[] | null;
+  bySetPos: readonly number[] | null;
   // NOTE: The times of a day `[h, m, s]`, `-1` where the period sets it (the hour of an hourly
   // rule).
   times: number[][];
@@ -750,18 +752,19 @@ const epochOf = (parsable: yugaType.Parsable): number => {
 };
 
 /**
- * A list option as sorted numbers without duplicates, `undefined` when unset or empty.
+ * A list option as sorted numbers without duplicates, `null` when unset (`undefined` or `null`) or
+ * empty.
  *
  * @throws { RangeError } For a value that isn't an integer between `min` and `max` (or its
  *   negative, when `signed`).
  */
 const numbers = (
-  value: number | readonly number[] | undefined,
+  value: number | readonly number[] | null | undefined,
   min: number,
   max: number,
   signed: boolean
-): number[] | undefined => {
-  const list = value === undefined ? [] : [value].flat();
+): number[] | null => {
+  const list = value == null ? [] : [value].flat();
 
   for (const item of list) {
     const size = signed ? Math.abs(item) : item;
@@ -771,7 +774,7 @@ const numbers = (
     }
   }
 
-  return list.length ? [...new Set(list)].toSorted(ascending) : undefined;
+  return list.length ? [...new Set(list)].toSorted(ascending) : null;
 };
 
 /**
@@ -800,10 +803,10 @@ const dayCode = (item: yugaType.RecurrenceDay): string => {
 };
 
 /**
- * A positive integer option, `fallback` when unset.
+ * A positive integer option, `fallback` when unset (`undefined` or `null`).
  */
-const positive = (value: number | undefined, fallback?: number) => {
-  if (value === undefined) return fallback;
+const positive = (value: number | null | undefined, fallback: number | null = null) => {
+  if (value == null) return fallback;
   return Number.isInteger(value) && value > 0 ? value : fail();
 };
 
@@ -876,14 +879,14 @@ const normalize = (
     start,
     interval: positive(input.interval, 1),
     count: positive(input.count),
-    until: input.until === undefined ? undefined : instance(input.until),
+    until: input.until == null ? null : instance(input.until),
   };
 
   for (const [key, , min, max, signed] of lists) {
     options[key] = <never>(
       (key === "byDay"
-        ? input.byDay === undefined
-          ? undefined
+        ? input.byDay == null
+          ? null
           : [...new Set([input.byDay].flat().map(dayCode))]
         : numbers(<number[]>input[key], min, max, signed))
     );
@@ -1133,8 +1136,8 @@ const compile = (options: yugaType.RecurrenceRule, f: number): Compiled => {
     week: weekOf(day, weekStart),
     period: periodOf(f, day, h, m, s),
     weekStart,
-    byMonth: options.byMonth ?? (f || !dates ? undefined : [M + 1]),
-    byMonthDay: byMonthDay ?? (f < 2 && dates ? [D] : undefined),
+    byMonth: options.byMonth ?? (f || !dates ? null : [M + 1]),
+    byMonthDay: byMonthDay ?? (f < 2 && dates ? [D] : null),
     // NOTE: A yearly rule with only `byWeekNo` is on the start's weekday (rrule-temporal's reading).
     weekdays:
       (f === 2 && dates) || (!f && byWeekNo && !byYearDay && !byMonthDay && !byDay)
@@ -1250,7 +1253,7 @@ function* ruleFrom(
 ): Generator<yugaType.Yuga, void, undefined> {
   const rule = recurrence.$r;
 
-  if (rule.count !== undefined) {
+  if (rule.count !== null) {
     for (let at = 0, instance; (instance = cachedAt(recurrence, at)); at++) {
       if (instance.$e >= from) yield instance;
     }
@@ -1319,7 +1322,7 @@ const rulePrevious = (recurrence: Recurrence, to: number): yugaType.Yuga | undef
   const { f, interval } = rule;
   let result: yugaType.Yuga | undefined;
 
-  if (rule.count !== undefined) {
+  if (rule.count !== null) {
     for (let at = 0, instance; (instance = cachedAt(recurrence, at)) && instance.$e < to; at++) {
       result = instance;
     }

@@ -246,7 +246,7 @@ export const intervalValues: (number | boolean | string)[] = [
   week.splitBy(1, "day")[0]!.start.isoWeek(),
 ];
 // a guessed format is a format of core's (and `custom-parse-format`'s) tokens
-export const guessed: (string | undefined)[] = [
+export const guessed: (string | null)[] = [
   yuga.parseFormat("Thursday, February 6th, 2014 9:20pm"),
   yuga.parseFormat("04/03/2024", { preferredOrder: "DMY", locale: "fr" }),
   yuga.parseFormat(1397418578),

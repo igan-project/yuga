@@ -651,7 +651,8 @@ export class Yuga {
   }
 
   utc(keepLocalTime?: boolean): yuga.Yuga {
-    return this.tz("UTC", keepLocalTime);
+    // NOTE: perf, a known time zone, not looked up.
+    return move(this, "UTC", keepLocalTime);
   }
 
   local(keepLocalTime?: boolean): yuga.Yuga {

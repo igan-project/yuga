@@ -168,8 +168,8 @@ const { floor } = Math;
 /**
  * A calendar of arithmetic rules: the day (since 1970-01-01) a year starts on, the lengths of the
  * months of a year of so many days, the mean length of a year, its months (0 for the Hebrew
- * calendar's 12 or 13, see `monthsBefore`), the last year the rules are Temporal's and the day the
- * year 1 starts on.
+ * calendar's 12 or 13, see `monthsBefore`), the last year the rules are Temporal's, the day the
+ * year 1 starts on and the first year they are Temporal's again.
  */
 type Arithmetic = [
   start: (year: number) => number,
@@ -178,6 +178,7 @@ type Arithmetic = [
   months: number,
   last: number,
   epoch: number,
+  resume: number,
 ];
 
 const define = (
@@ -185,13 +186,20 @@ const define = (
   lengths: Arithmetic[1],
   mean: number,
   months = 12,
-  until = Infinity
+  until = Infinity,
+  resume = Infinity
 ): Arithmetic => {
   // NOTE: perf, the lengths of a year of so many days are built once (a calendar has 2, Hebrew 6).
   const built: number[][] = [];
 
-  return [start, (days) => (built[days] ??= lengths(days)), mean, months, until, start(1)];
+  return [start, (days) => (built[days] ??= lengths(days)), mean, months, until, start(1), resume];
 };
+
+/**
+ * Whether a year of a calendar is Temporal's rather than the rules' (between `last` and `resume`).
+ */
+const outside = (calendar: Arithmetic, year: number): boolean =>
+  year > calendar[4] && year < calendar[6];
 
 /**
  * The ISO calendar's months, with years `offset` after ISO's (the Japanese year is the ISO year,
@@ -218,13 +226,17 @@ const coptic = (epoch: number, offset = 0): Arithmetic =>
 
 /**
  * The tabular Islamic calendar: months of 30 and 29 days, 11 leap years in 30 (the last month has
- * 30), from the day of the epoch (a Friday for civil, a Thursday for `tbla`).
+ * 30), from the day of the epoch (a Friday for civil, a Thursday for `tbla`), Temporal's from the
+ * year after `until` to the one before `resume`.
  */
-const islamic = (epoch: number): Arithmetic =>
+const islamic = (epoch: number, until?: number, resume?: number): Arithmetic =>
   define(
     (year) => epoch + 354 * (year - 1) + floor((3 + 11 * year) / 30),
     (days) => [30, 29, 30, 29, 30, 29, 30, 29, 30, 29, 30, days - 325],
-    10631 / 30
+    10631 / 30,
+    12,
+    until,
+    resume
   );
 
 /**
@@ -240,9 +252,9 @@ const elapsed = (year: number): number => {
 
 /**
  * The calendars computed with arithmetic (from Calendrical Calculations, Reingold and Dershowitz),
- * the same dates as Temporal's (see the tests). The others are Temporal's: Chinese, Dangi and Umm
- * al-Qura are astronomical, and the Persian years after 1501, where Temporal corrects the 33-year
- * rule (1502 ends on 2124-03-19, a day before the rule's).
+ * the same dates as Temporal's (see the tests). The others are Temporal's: Chinese and Dangi are
+ * astronomical, Umm al-Qura's years 1300 to 1600 are a table, and in the Persian years after 1501
+ * Temporal corrects the 33-year rule (1502 ends on 2124-03-19, a day before the rule's).
  *
  * NOTE: perf, Temporal takes about 150 ns to build any object (an ISO `PlainDate` too), the
  * arithmetic a few.
@@ -256,6 +268,10 @@ const arithmetic: Record<string, Arithmetic | undefined> = {
   ethioaa: coptic(-716367, 5500),
   "islamic-civil": islamic(-492148),
   "islamic-tbla": islamic(-492149),
+  // NOTE: Outside its table (the years 1300 to 1600), Umm al-Qura's years are civil ones, the rules
+  // stop a year short of it on each side. WebKit on Linux counts the years from 1 to find a date
+  // after the table, 50 ms a date at the end of the range.
+  "islamic-umalqura": islamic(-492148, 1299, 1602),
   persian: define(
     (year) => -492268 + 365 * (year - 1) + floor((8 * year + 21) / 33),
     (days) => [31, 31, 31, 31, 31, 31, 30, 30, 30, 30, 30, days - 336],
@@ -324,7 +340,7 @@ const monthsIn = (calendar: Arithmetic, year: number): number =>
  * year of the rules.
  */
 const dateOf = (calendar: Arithmetic, day: number): number[] | undefined => {
-  const [startOf, lengthsOf, mean, , lastYear, epoch] = calendar;
+  const [startOf, lengthsOf, mean, , , epoch] = calendar;
   let year = floor((day - epoch) / mean) + 1;
   let start = startOf(year);
   let next = startOf(year + 1);
@@ -339,7 +355,7 @@ const dateOf = (calendar: Arithmetic, day: number): number[] | undefined => {
     next = startOf(++year + 1);
   }
 
-  if (year > lastYear) return undefined;
+  if (outside(calendar, year)) return undefined;
 
   const lengths = lengthsOf(next - start);
   let rest = day - start;
@@ -355,12 +371,12 @@ const dateOf = (calendar: Arithmetic, day: number): number[] | undefined => {
  * `monthsBefore`), `undefined` past the last year of the rules.
  */
 const monthAt = (calendar: Arithmetic, index: number): number[] | undefined => {
-  const [startOf, lengthsOf, , months, lastYear] = calendar;
+  const [startOf, lengthsOf, , months] = calendar;
   const year = floor(months ? index / months : (19 * index + 252) / 235);
 
   // NOTE: Far past the range of dates (about 7 million months), the months of a year are lost to
   // the precision of doubles and the loop below would never end.
-  if (year > lastYear || !(Math.abs(index) < 1e8)) return undefined;
+  if (outside(calendar, year) || !(Math.abs(index) < 1e8)) return undefined;
 
   let day = startOf(year);
   const lengths = lengthsOf(startOf(year + 1) - day);
@@ -384,7 +400,7 @@ const inRange = (day: number): boolean => day >= -100000001 && day <= 1e8;
 const rulesOf = (id: string, year: number): Arithmetic | undefined => {
   const calendar = arithmetic[id];
 
-  return calendar && !(year > calendar[4]) ? calendar : undefined;
+  return calendar && !outside(calendar, year) ? calendar : undefined;
 };
 
 /**
@@ -497,9 +513,11 @@ const monthName = (
     // NOTE: A month of the last year can be past the range of dates (`Intl` throws), its own name
     // is read.
     for (let month = 0; month < months; month++) {
-      // NOTE: The 15th of the month, an engine whose calendar is a day off from the rules (WebKit's
-      // Hebrew years on Linux) still names the month.
-      const day = monthAt(calendar, monthsBefore(calendar, y) + month)![0]! + 14;
+      // NOTE: The middle of the month, an engine whose calendar is a day off from the rules
+      // (WebKit's Hebrew years on Linux) still names the month, and the 5 or 6 days of the Coptic
+      // and Ethiopic 13th month are its own (their 15th was the next year's first month).
+      const [first, length] = monthAt(calendar, monthsBefore(calendar, y) + month)!;
+      const day = first! + (length! >> 1);
       const name =
         Math.abs(day) <= 1e8 && partOf(locale, id, "UTC", day * 864e5, "month", style, withDay);
 

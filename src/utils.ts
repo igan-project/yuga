@@ -74,7 +74,7 @@ const uncomment = (text: string): string => {
 
 // NOTE: Extensions add their own members to `yuga.Utils` (`tokensMap`…), core has the rest.
 export const utils: yuga.Utils = <yuga.Utils>{
-  unit: (name) => shortUnit(name) ?? null,
+  unit: <yuga.Utils["unit"]>shortUnit,
   number: toNumber,
   intlName,
   localeOf: (that) => locales[isYuga(that) ? that.$l : localeNameOf(that)] ?? en,

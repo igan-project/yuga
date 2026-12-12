@@ -1,12 +1,12 @@
 {
-  "index": 8800,
+  "index": 8850,
   "extension/advanced-format": 340,
   "extension/array-support": 200,
   "extension/big-int-support": 130,
   "extension/buddhist-era": 150,
   "extension/business-days": 1450,
   "extension/calendar": 570,
-  "extension/calendar-systems": 3350,
+  "extension/calendar-systems": 3400,
   "extension/custom-parse-format": 1800,
   "extension/day-of-year": 220,
   "extension/fiscal": 790,
@@ -34,5 +34,5 @@
   "plugin/min-max": 270,
   "plugin/parse-format": 2000,
   "plugin/parse-zone": 410,
-  "plugin/recurrence": 4900
+  "plugin/recurrence": 4950
 }

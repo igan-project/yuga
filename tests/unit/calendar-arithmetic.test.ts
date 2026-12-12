@@ -22,7 +22,7 @@ afterEach(() => {
 
 /**
  * The calendars the extension computes, the others are Temporal's (and the Persian years after
- * 1501).
+ * 1501, Umm al-Qura's 1300 to 1600).
  */
 const calendars = [
   "japanese",
@@ -33,6 +33,7 @@ const calendars = [
   "ethioaa",
   "islamic-civil",
   "islamic-tbla",
+  "islamic-umalqura",
   "persian",
   "hebrew",
   "indian",
@@ -460,6 +461,16 @@ describe("Month names", () => {
       expect(date.format(day ? `D${token}` : token)).toBe(
         (day ? `${date.date()}|` : "") + intl(epoch, date.locale(), calendar, style, day)
       );
+  });
+
+  it("should name the 13th month of the Coptic and Ethiopic years", () => {
+    for (const calendar of ["coptic", "ethiopic", "ethioaa"]) {
+      const epoch = Date.UTC(2023, 8, 7);
+
+      expect(yuga.utc(epoch).withCalendar(calendar).format("MMMM")).toBe(
+        intl(epoch, "en", calendar, "long", false)
+      );
+    }
   });
 
   it("should name Adar I, Adar II and Adar", () => {

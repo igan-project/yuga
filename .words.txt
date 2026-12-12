@@ -69,6 +69,7 @@ Hijri
 tbla
 Esfand
 Farvardin
+Nasie
 islamicc
 isoweek
 isoweeks

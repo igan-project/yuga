@@ -254,6 +254,14 @@ let factory: yugaType.Factory;
 // NOTE: The length of any spelling of a unit, normalized the same as the methods' (`"Days"`).
 const lengthOf = (unit: string): number => lengths[<string>factory.$.unit(unit)]!;
 
+/**
+ * The milliseconds of a number of a unit (`NaN` for an unknown unit, a bigint is its number).
+ *
+ * NOTE: perf, out of the constructor, which stays small enough to inline.
+ */
+const scaled = (value: unknown, unit: string): number =>
+  (typeof value === "number" ? value : factory.$.number(value)) * lengthOf(unit);
+
 // oxlint-disable-next-line typescript/no-unsafe-declaration-merging
 interface Duration extends yugaType.Duration {}
 // oxlint-disable-next-line typescript/no-unsafe-declaration-merging
@@ -268,7 +276,7 @@ class Duration {
 
     // NOTE: A number of a unit is a number of milliseconds (`NaN` for an unknown unit), so is a
     // bigint.
-    if (unit != null) input = factory.$.number(input) * lengthOf(unit);
+    if (unit != null) input = scaled(input, unit);
     // NOTE: A duration is rebalanced from its milliseconds, the same as Day.js's `clone`.
     else if (input instanceof Duration) input = input.$ms;
     else if (typeof input === "bigint") input = Number(input);
@@ -301,7 +309,7 @@ class Duration {
    * NOTE: perf, unrolled with one object shape.
    */
   private balance(ms: number): void {
-    this.$ms = ms = factory.$.number(ms);
+    this.$ms = ms;
 
     const y = truncate(ms / <number>lengths["y"]);
     ms %= <number>lengths["y"];
@@ -334,9 +342,7 @@ class Duration {
 
   add(input: yugaType.DurationInput, unit?: yugaType.DurationUnit, isSubtract?: boolean): Duration {
     const another =
-      unit != null
-        ? factory.$.number(input) * lengthOf(unit)
-        : new Duration(input, undefined, this.$locale).$ms;
+      unit != null ? scaled(input, unit) : new Duration(input, undefined, this.$locale).$ms;
 
     return new Duration(this.$ms + another * (isSubtract ? -1 : 1), undefined, this.$locale);
   }

@@ -135,7 +135,7 @@ yuga.utc("2024-05-15", "YYYY-MM-DD", "en", true);
 yuga.utc("15/05/2024", ["DD/MM/YYYY", "YYYY-MM-DD"], "en", true);
 const global: string = yuga.locale();
 const set: string = yuga.locale("en-work", locale);
-const local: string | undefined = yuga.locale("en-work", undefined, true);
+const local: string | null = yuga.locale("en-work", undefined, true);
 const locales: Record<string, yuga.Locale> = yuga.locales;
 const ls: Record<string, yuga.Locale> = yuga.Ls;
 const en: yuga.Locale = yuga.en;
@@ -394,9 +394,7 @@ if (day.isValid()) {
 
   void unchecked;
 }
-export const checked: Temporal.PlainDate | undefined = day.isValid()
-  ? day.toPlainDate()
-  : undefined;
+export const checked: Temporal.PlainDate | null = day.isValid() ? day.toPlainDate() : null;
 // @ts-expect-error -- Without the check it can be `null`.
 export const plain: Temporal.PlainDate = day.toPlainDate();
 // @ts-expect-error -- Without the check it can be `null`.

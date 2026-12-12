@@ -245,8 +245,8 @@ const isLocale = (object: unknown): object is yuga.Locale =>
  * @param isLocal - Only resolve (and register) the locale, keep the global one as is. This is what
  *   instances use for `.locale(preset)`.
  * @returns The name of the resolved locale. An unknown locale (an invalid or unsupported tag, or
- *   one past the 512 built out of `Intl`) keeps the global locale and returns its name, or
- *   `undefined` when `isLocal`.
+ *   one past the 512 built out of `Intl`) keeps the global locale and returns its name, or `null`
+ *   when `isLocal`.
  */
 export const locale = (
   preset?: string | yuga.Locale,
