@@ -144,3 +144,18 @@ describe("isBetween (default time zone)", () => {
     expect(date.isBetween("2024-05-15 11:00", "2024-05-15 13:00")).toBe(true);
   });
 });
+
+describe("Bad input", () => {
+  const date = yuga("2024-05-15");
+
+  it("should be false for an unknown unit, with any inclusivity", () => {
+    expect(date.isBetween("2024-01-01", "2024-12-31", <never>"foo")).toBe(false);
+    expect(date.isBetween("2024-01-01", "2024-12-31", <never>"foo", "[]")).toBe(false);
+    expect(date.isBetween("2024-01-01", "2024-12-31", <never>Symbol("s"), "[]")).toBe(false);
+  });
+
+  it('should read an inclusivity that isn\'t a string as "()"', () => {
+    expect(date.isBetween("2024-05-15", "2024-12-31", undefined, <never>1)).toBe(false);
+    expect(date.isBetween("2024-01-01", "2024-12-31", undefined, <never>null)).toBe(true);
+  });
+});

@@ -48,6 +48,21 @@ const yearly = (start: string, rule: string) =>
     .all()
     .map((date) => date.format("YYYY-MM-DD"));
 
+const dailyIn = (start: string, zone: string, options: Partial<yuga.RecurrenceOptions> = {}) =>
+  iso(yuga.recurrence({ freq: "daily", count: 3, ...options }, yuga.tz(start, zone)).all());
+
+/**
+ * The result of a call that ends in under a second.
+ */
+const within = <T>(run: () => T): T => {
+  const at = performance.now();
+  const result = run();
+
+  expect(performance.now() - at).toBeLessThan(1000);
+
+  return result;
+};
+
 /**
  * An invalid rule, the same as an invalid date: no occurrences, and the rules from it invalid too.
  */
@@ -576,12 +591,13 @@ describe("Semantics", () => {
     ]);
   });
 
-  it("should leave out times the time zone skips, without counting them", () => {
+  it("should move times the time zone skips forward by the gap (RFC 5545 3.3.5)", () => {
     expect(iso(ny("2024-03-08 02:30", { count: 3 }).all())).toEqual([
       "2024-03-08T02:30:00-05:00",
       "2024-03-09T02:30:00-05:00",
-      "2024-03-11T02:30:00-04:00",
+      "2024-03-10T03:30:00-04:00",
     ]);
+    // NOTE: The hour 02:00 is 03:00, there once.
     expect(iso(ny("2024-03-10 00:00", { freq: "hourly", count: 3 }).all())).toEqual([
       "2024-03-10T00:00:00-05:00",
       "2024-03-10T01:00:00-05:00",
@@ -740,7 +756,7 @@ describe("Semantics", () => {
     expect(rule.all(3)).toHaveLength(3);
     expect(rule.count()).toBe(5);
     expect(rule.count()).toBe(rule.all().length);
-    expect(rule.between(start, start.add(10, "second"))).toHaveLength(9);
+    expect(rule.between(start, start.add(10, "second"))).toHaveLength(5);
 
     const huge = yuga.recurrence({ freq: "secondly", count: 999_999_999 }, start);
 
@@ -847,20 +863,20 @@ describe("Time zones and all-day rules", () => {
     );
   });
 
-  it("should leave out the times a time zone skips before `bySetPos`", () => {
+  it("should move the times a time zone skips forward before `bySetPos`", () => {
     const sundays = yuga.recurrence(
       "DTSTART;TZID=America/New_York:20240101T020000\n" +
         "RRULE:FREQ=MONTHLY;BYDAY=SU;BYSETPOS=2;COUNT=3"
     );
 
-    // NOTE: March 10 at 02:00 doesn't exist, the second Sunday of March is the 17th.
+    // NOTE: March 10 at 02:00 doesn't exist, it is 03:00.
     expect(local(sundays.all())).toEqual([
       "2024-01-14 02:00",
       "2024-02-11 02:00",
-      "2024-03-17 02:00",
+      "2024-03-10 03:00",
     ]);
 
-    // NOTE: Samoa skipped December 30, 2011.
+    // NOTE: Samoa skipped December 30, 2011: it is the 31st, there once.
     const ends = yuga.recurrence(
       "DTSTART;TZID=Pacific/Apia:20111101T090000\n" +
         "RRULE:FREQ=MONTHLY;BYMONTHDAY=29,30,31;BYSETPOS=2;COUNT=3"
@@ -882,5 +898,156 @@ describe("Time zones and all-day rules", () => {
       "2027-01-01",
       "2032-12-31",
     ]);
+  });
+});
+
+describe("Times a time zone skips (RFC 5545 3.3.5)", () => {
+  it("should move them forward by the length of the gap", () => {
+    expect(dailyIn("2024-03-30 02:30", "Europe/Berlin")).toEqual([
+      "2024-03-30T02:30:00+01:00",
+      "2024-03-31T03:30:00+02:00",
+      "2024-04-01T02:30:00+02:00",
+    ]);
+    // NOTE: Lord Howe skips 30 minutes.
+    expect(dailyIn("2024-10-05 02:15", "Australia/Lord_Howe")).toEqual([
+      "2024-10-05T02:15:00+10:30",
+      "2024-10-06T02:45:00+11:00",
+      "2024-10-07T02:15:00+11:00",
+    ]);
+  });
+
+  it("should have a moment once, in order", () => {
+    // NOTE: Samoa skipped December 30, 2011: its 09:00 is the 31st's.
+    expect(dailyIn("2011-12-29 09:00", "Pacific/Apia")).toEqual([
+      "2011-12-29T09:00:00-10:00",
+      "2011-12-31T09:00:00+14:00",
+      "2012-01-01T09:00:00+14:00",
+    ]);
+    // NOTE: 02:00 to 02:29 are 02:30 to 02:59.
+    const howe = yuga.tz("2024-10-06 01:58", "Australia/Lord_Howe");
+
+    expect(iso(yuga.recurrence({ freq: "minutely", count: 4 }, howe).all())).toEqual([
+      "2024-10-06T01:58:00+10:30",
+      "2024-10-06T01:59:00+10:30",
+      "2024-10-06T02:30:00+11:00",
+      "2024-10-06T02:31:00+11:00",
+    ]);
+
+    const times = { byHour: [2, 3], byMinute: [0, 30] };
+
+    expect(dailyIn("2024-03-09 00:00", "America/New_York", { ...times, count: 6 })).toEqual([
+      "2024-03-09T02:00:00-05:00",
+      "2024-03-09T02:30:00-05:00",
+      "2024-03-09T03:00:00-05:00",
+      "2024-03-09T03:30:00-05:00",
+      "2024-03-10T03:00:00-04:00",
+      "2024-03-10T03:30:00-04:00",
+    ]);
+    expect(
+      dailyIn("2024-03-09 00:00", "America/New_York", { ...times, bySetPos: [1, -1], count: 4 })
+    ).toEqual([
+      "2024-03-09T02:00:00-05:00",
+      "2024-03-09T03:30:00-05:00",
+      "2024-03-10T03:00:00-04:00",
+      "2024-03-10T03:30:00-04:00",
+    ]);
+  });
+});
+
+describe("Never throwing", () => {
+  it("should read a frequency the same as a unit, an unknown one is invalid", () => {
+    expect(yuga.recurrence({ freq: <never>"isoWeek" }, "2024-01-01").options.freq).toBe("weekly");
+    expect(yuga.recurrence({ freq: <never>"day" }, "2024-01-01").options.freq).toBe("daily");
+
+    for (const freq of ["fortnightly", "", 5, null, Symbol("daily"), 1n, {}, []]) {
+      expectInvalid(yuga.recurrence({ freq: <never>freq }, "2024-01-01"));
+    }
+
+    expectInvalid(yuga.recurrence("DTSTART:20240101T090000Z\nRRULE:FREQ=FORTNIGHTLY"));
+  });
+
+  it("should make an invalid rule from options it can't read", () => {
+    const { Temporal } = <{ Temporal?: { Now: { instant: () => unknown } } }>globalThis;
+
+    for (const input of [
+      undefined,
+      null,
+      5,
+      Symbol("rule"),
+      Object.create(null),
+      { freq: "daily", count: 5n },
+      { freq: "daily", interval: 0 },
+      { freq: "daily", byMonth: [2n] },
+      { freq: "daily", byDay: Symbol("MO") },
+      { freq: "daily", dates: 5 },
+      { freq: "daily", start: Symbol("start") },
+      { freq: "daily", start: Temporal?.Now.instant() ?? Symbol("instant"), until: {} },
+    ]) {
+      expectInvalid(within(() => yuga.recurrence(<never>input)));
+    }
+
+    const rule = yuga.recurrence({ freq: "daily" }, "2024-01-01");
+
+    expect(rule.isValid()).toBe(true);
+    expectInvalid(rule.tz("Nowhere/Never"));
+    expectInvalid(rule.tz(<never>Symbol("zone")));
+  });
+
+  it("should end every query fast", () => {
+    const starts = [undefined, "2024-01-01", 8.64e15 - 5000, -8.64e15, "9999-12-31"];
+    const args: unknown[][] = [
+      [],
+      [1n],
+      [Symbol("at"), Symbol("to")],
+      ["+200000-01-01"],
+      [1n, { roundingMode: "bogus" }],
+      ["2024-01-01", "9999-01-01"],
+    ];
+    const queries = ["next", "previous", "between", "all", "includes", "count"] as const;
+
+    for (const text of [
+      "FREQ=MINUTELY;BYDAY=MO",
+      "FREQ=SECONDLY",
+      "FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=30",
+      "FREQ=SECONDLY;BYMONTH=2;BYMONTHDAY=30",
+      "FREQ=DAILY;COUNT=1e21",
+      "FREQ=DAILY;INTERVAL=0",
+      "FREQ=DAILY;UNTIL=99999999T000000Z",
+      "FREQ=MONTHLY;BYDAY=60MO",
+      "FREQ=SECONDLY;COUNT=999999999",
+    ]) {
+      for (const start of starts) {
+        const rule = yuga.recurrence(text, start);
+
+        for (const list of args) {
+          for (const query of queries) {
+            const run = () => (<(...args: unknown[]) => unknown>rule[query]).apply(rule, list);
+
+            expect(() => within(run)).not.toThrow();
+          }
+        }
+      }
+    }
+  });
+
+  it("should keep the caps under 10 times their defaults", () => {
+    const caps = { maxIterations: 1e21, maxCandidates: 1e21, maxOccurrences: 1e21 };
+    const rule = yuga.recurrence({ freq: "secondly", ...caps }, "2024-01-01");
+    const never = yuga.recurrence(
+      { freq: "daily", byMonth: 2, byMonthDay: 30, ...caps },
+      "2024-01-01"
+    );
+    const daily = yuga.recurrence({ freq: "daily" }, "2024-01-01");
+
+    expect(rule.options).toMatchObject({
+      maxIterations: 1e5,
+      maxCandidates: 1e7,
+      maxOccurrences: 1e6,
+    });
+    expect(within(() => rule.all())).toHaveLength(1e6);
+    expect(within(() => rule.between("2024-01-01", "2025-01-01"))).toHaveLength(1e6);
+    expect(within(() => never.next())).toBeNull();
+    expect(daily.all(<never>1n)).toHaveLength(1);
+    expect(daily.all(<never>Symbol("limit"))).toEqual([]);
   });
 });

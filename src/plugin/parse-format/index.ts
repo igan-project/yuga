@@ -110,7 +110,7 @@ export const parseFormat: yugaType.Plugin<undefined> = (_, yuga) => {
     // yet (by their index in `parts`) are placed when all the text is read.
     const parts: string[] = [];
     const free: number[] = [];
-    let order = typeof preferredOrder === "string" ? preferredOrder : undefined;
+    let order: string | undefined = typeof preferredOrder === "string" ? preferredOrder : undefined;
     let names: Map<string, string> | undefined;
     let longest: string[] = [];
     let named = -1;

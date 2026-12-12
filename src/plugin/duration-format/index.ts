@@ -112,10 +112,10 @@ declare module "yugajs" {
        *   yuga.duration(123, "minutes").format("h [hrs]", 2); // "2.05 hrs"
        *   yuga.duration(2, "hours").format("m"); // "120"
        *
-       * NOTE: Arguments that aren't what they should be are the defaults (a template that isn't a
-       * string or a function, a setting of the wrong type), and the numbers are clamped to what
-       * `Intl` takes: a precision of -100 to 100 (21 significant digits), a token of at most 21
-       * digits.
+       *   NOTE: Arguments that aren't what they should be are the defaults (a template that isn't a
+       *   string or a function, a setting of the wrong type), and the numbers are clamped to what
+       *   `Intl` takes: a precision of -100 to 100 (21 significant digits), a token of at most 21
+       *   digits.
        *
        * @param template - By the size of the duration when omitted.
        * @param precision - Decimal places of the last unit.
@@ -139,8 +139,8 @@ declare module "yugajs" {
        *
        * NOTE: Where `Intl.DurationFormat` is missing (before Node 23, Chrome 129, Safari 16.4,
        * Firefox 136) it is `format()` (the largest units, `"1:30:00"`), and options `Intl` rejects
-       * (`{ style: "bogus" }`, anything that isn't an object) are the default ones. A zero duration is
-       * `""` in every style but `digital`, the same as `Intl` (`{ secondsDisplay: "always" }` is
+       * (`{ style: "bogus" }`, anything that isn't an object) are the default ones. A zero duration
+       * is `""` in every style but `digital`, the same as `Intl` (`{ secondsDisplay: "always" }` is
        * `"0 sec"`). The microseconds and nanoseconds of a `Temporal.Duration` are kept as a
        * fraction of its milliseconds, `{ microseconds: 1500 }` is `"1 ms, 500 μs"`.
        *
@@ -445,10 +445,10 @@ function format(
   const largest = factory.$.number(o.largest);
   const maxValue = factory.$.number(o.maxValue);
   const minValue = factory.$.number(o.minValue);
-  const precision = factory.$.number(o.precision);
-  const significant = o.useSignificantDigits && precision > 0;
+  const wanted = factory.$.number(o.precision);
+  const significant = o.useSignificantDigits && wanted > 0;
   // NOTE: What `Intl` takes: 100 decimals, 21 significant digits.
-  const places = Math.trunc(Math.max(-100, Math.min(significant ? 21 : 100, precision || 0)));
+  const places = Math.trunc(Math.max(-100, Math.min(significant ? 21 : 100, wanted || 0)));
   // NOTE: Before trim, a template function may set it. A template that isn't a string is the
   // default one.
   let text: unknown = o.template;

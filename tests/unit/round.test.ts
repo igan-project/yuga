@@ -66,7 +66,7 @@ const temporal = (
   roundingIncrement: number,
   roundingMode: string
 ): number | [number, number] => {
-  const dateTime = instance.toTemporal();
+  const dateTime = instance.toTemporal()!;
   const date = dateTime.toPlainDate();
   const starts = [1, 2, 3].map(
     (days) => date.add({ days }).toZonedDateTime(dateTime.timeZoneId).epochMilliseconds
@@ -264,7 +264,7 @@ describe("round", () => {
     // `startOfDay` is.
     const zone = "America/St_Johns";
     const instance = yuga.tz(Date.parse("1987-10-24T23:30:00-03:30"), zone);
-    const next = instance.toTemporal().toPlainDate().add({ days: 1 }).toZonedDateTime(zone);
+    const next = instance.toTemporal()!.toPlainDate().add({ days: 1 }).toZonedDateTime(zone);
 
     expect(next.epochMilliseconds).toBeLessThan(+instance);
     expect(instance.floor("day").format()).toBe("1987-10-24T00:00:00-02:30");
@@ -351,7 +351,7 @@ describe("round", () => {
   describe("Errors", () => {
     it("should throw a RangeError for the increments Temporal refuses", () => {
       const date = yuga.utc("2024-05-15T10:07:30");
-      const instant = date.toTemporal();
+      const instant = date.toTemporal()!;
 
       for (const [unit, increment] of [
         ["minute", 7],
@@ -391,6 +391,9 @@ describe("round", () => {
       for (const value of [0n, Symbol(), Object.create(null), Temporal.Now.instant(), null])
         expect(date.round(<never>value, <never>true).isValid()).toBe(false);
       expect(date.round(<never>Symbol()).isValid()).toBe(false);
+      expect((<(...args: unknown[]) => yuga.Yuga>date.round).call(date).isValid()).toBe(false);
+      expect(date.ceil(1, <never>Symbol()).isValid()).toBe(false);
+      expect(date.round(Number.NaN, "hour").isValid()).toBe(false);
       expect(date.round(1n as never, "hour").format("HH:mm")).toBe("10:00");
     });
   });
@@ -404,7 +407,7 @@ describe("round", () => {
       expect(instance.format()).toBe("1974-11-03T03:45:00+13:45");
       expect(instance.floor("hour").format()).toBe("1974-11-03T04:00:00+13:45");
       expect(+instance.floor("hour")).toBe(
-        instance.toTemporal().round({ smallestUnit: "hour", roundingMode: "floor" })
+        instance.toTemporal()!.round({ smallestUnit: "hour", roundingMode: "floor" })
           .epochMilliseconds
       );
     });

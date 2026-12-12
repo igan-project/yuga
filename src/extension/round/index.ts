@@ -141,7 +141,8 @@ export const round: yuga.Extension<undefined> = (_, { prototype }, { $ }) => {
       // NOTE: At the ends of the range one of them is invalid, both times are measured 400 years
       // toward the epoch (the calendar and the weeks repeat, and the offsets there are fixed). An
       // invalid instance stays invalid.
-      if (size !== size) [, , rest, size] = boundsOf(instance.add($e > 0 ? -400 : 400, "y"), uglyUnit);
+      if (size !== size)
+        [, , rest, size] = boundsOf(instance.add($e > 0 ? -400 : 400, "y"), uglyUnit);
     }
 
     // NOTE: Up from any rest, or from a half.

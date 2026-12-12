@@ -425,6 +425,20 @@ describe("edge cases", () => {
     expect(() => fiscal({ yearNamedBy: <"end">"End" }, Yuga, yuga)).not.toThrow();
   });
 
+  it("should take any value in the setters and any unit", () => {
+    const day = yuga("2024-05-15");
+
+    expect(day.fiscalQuarter(<never>0n).isValid()).toBe(true);
+    expect(day.fiscalYear(<never>2025n).fiscalYear()).toBe(2025);
+    expect(day.fiscalQuarter(<never>Symbol()).isValid()).toBe(false);
+    expect(day.fiscalYear(<never>Temporal.Now.instant()).isValid()).toBe(false);
+    expect(day.startOf(<never>"fiscalWeek").isValid()).toBe(false);
+    expect(day.add(1, <never>"fiscalWeek").isValid()).toBe(false);
+    expect(day.diff(day, <never>"fiscalWeek")).toBeNaN();
+    expect(day.isSame(day, <never>"fiscalWeek")).toBe(false);
+    expect(day.startOf(<never>Symbol()).isValid()).toBe(false);
+  });
+
   it("should pad the two digits of the next year", () => {
     const date = new Date(0);
 

@@ -83,8 +83,8 @@ declare module "yugajs" {
        * can't count calendar units without leaving the range of dates (`largest: "hour"` or less
        * always can, the same as `diff` gives `NaN`).
        *
-       * The duration is in the instance's locale (`toLocaleString()` of `duration-format`). Near the
-       * end of the range of dates, where Temporal can't count forward from the earlier one, the
+       * The duration is in the instance's locale (`toLocaleString()` of `duration-format`). Near
+       * the end of the range of dates, where Temporal can't count forward from the earlier one, the
        * duration is counted back from the later one.
        *
        * NOTE: An unknown unit (the quarter too), a smallest unit larger than the largest or an
@@ -167,7 +167,6 @@ export const preciseDiff: yuga.Extension<undefined> = (_, { prototype }, factory
   factory.plug(duration);
 
   const { fromWall, isoWallOf, daysInMonth } = factory.$;
-
 
   /**
    * The epoch milliseconds of a date in UTC (`fromWall` has the years 0-99, and overflows).
@@ -287,21 +286,24 @@ export const preciseDiff: yuga.Extension<undefined> = (_, { prototype }, factory
     { largest = "year", smallest = "millisecond", roundingMode = "trunc" }: yuga.PreciseDiffOptions
   ): Temporal.Duration | number[] | undefined => {
     const later = a.$e > b.$e;
-    const largestUnit = <"year">names[factory.$.unit(largest)!];
-    const smallestUnit = <"year">names[factory.$.unit(smallest)!];
-    const mode = typeof roundingMode === "string" && modes.test(roundingMode) && roundingMode;
+    type Mode = yuga.PreciseDiffOptions["roundingMode"];
+
+    const largestUnit = names[factory.$.unit(largest)!]!;
+    const smallestUnit = names[factory.$.unit(smallest)!]!;
+    const mode = typeof roundingMode === "string" && modes.test(roundingMode) ? roundingMode : "";
     const options = {
-      largestUnit,
-      smallestUnit,
-      roundingMode: <yuga.PreciseDiffOptions["roundingMode"]>((!later && reverse[mode]) || mode),
+      largestUnit: <"year">largestUnit,
+      smallestUnit: <"year">smallestUnit,
+      roundingMode: <Mode>((!later && reverse[mode]) || mode),
     };
 
+    // NOTE: Where Temporal throws (an unknown unit is -1).
     if (
       !a.$v ||
       !b.$v ||
       !mode ||
-      !(order.indexOf(largestUnit) <= order.indexOf(smallestUnit)) ||
-      !largestUnit
+      !largestUnit ||
+      !(order.indexOf(largestUnit) <= order.indexOf(smallestUnit))
     )
       return undefined;
 
@@ -327,7 +329,7 @@ export const preciseDiff: yuga.Extension<undefined> = (_, { prototype }, factory
       try {
         const span = end.until(start, {
           ...options,
-          roundingMode: reverse[options.roundingMode!] ?? options.roundingMode,
+          roundingMode: <Mode>(reverse[options.roundingMode!] ?? options.roundingMode),
         });
 
         return later ? span.negated() : span;
@@ -347,23 +349,25 @@ export const preciseDiff: yuga.Extension<undefined> = (_, { prototype }, factory
     if (options !== true) {
       const span = until(this, that, options || {});
 
-      // NOTE: `never` for both overloads. In the instance's locale.
-      return <never>factory
-        .duration(
-        Array.isArray(span)
-          ? {
-              y: span[0],
-              M: span[1],
-              w: span[2],
-              d: span[3],
-              h: span[4],
-              m: span[5],
-              s: span[6],
-              ms: span[7],
-            }
-          : (span ?? NaN)
-        )
-        .locale(this.$l);
+      // NOTE: `never` for both overloads. In the instance's locale, set as is (`locale()` would
+      // rebalance the parts from the milliseconds).
+      return <never>Object.assign(
+        factory.duration(
+          Array.isArray(span)
+            ? {
+                y: span[0],
+                M: span[1],
+                w: span[2],
+                d: span[3],
+                h: span[4],
+                m: span[5],
+                s: span[6],
+                ms: span[7],
+              }
+            : (span ?? NaN)
+        ),
+        { $locale: this.$l }
+      );
     }
 
     // NOTE: The parts to the second (the rest cut off) from the earlier of the two, computed (see

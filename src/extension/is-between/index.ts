@@ -44,10 +44,10 @@ export const isBetween: yugaType.Extension<undefined> = (_, Yuga) => {
     const openFrom = text[0] === "(";
     const openTo = text[1] === ")";
 
-    // NOTE: An unknown unit is false (its bounds are `NaN`, `!isBefore` would be true), checked on
-    // a valid instance: an invalid one passes a closed bound, the same as Day.js.
+    // NOTE: An unknown unit is false (its bounds are `NaN`, `!isBefore` would be true). An invalid
+    // instance passes a closed bound, the same as Day.js.
     return (
-      (unit == null || Yuga.create(0, "UTC").startOf(unit).isValid()) &&
+      (unit == null || !!yuga.$.unit(unit)) &&
       ((above(from, openFrom) && below(to, openTo)) || (below(from, openFrom) && above(to, openTo)))
     );
   };

@@ -121,33 +121,17 @@ describe("Names the minifier keeps", () => {
 });
 
 describe("Errors", () => {
-  it("should throw `Invalid Date` from an invalid instance's Temporal", () => {
+  it("should give null, not throw, for an invalid instance's Temporal", () => {
     const invalid = yuga("garbage");
 
-    expect(() => invalid.toTemporal()).toThrow(new RangeError("Invalid Date"));
-    expect(() => invalid.toTemporal()).toThrow(RangeError);
-    expect(() => invalid.toISOString()).toThrow(RangeError);
-    expect(() => invalid.toInstant()).toThrow(RangeError);
-    expect(() => invalid.toPlainDate()).toThrow(RangeError);
+    expect(invalid.toTemporal()).toBeNull();
+    expect(invalid.toInstant()).toBeNull();
+    expect(invalid.toPlainDate()).toBeNull();
+    expect(invalid.toISOString()).toBe("Invalid Date");
   });
 
-  it("should throw the platform's RangeError for an unknown time zone", () => {
-    expect(() => yuga.tz("2024-05-15", "Not/AZone")).toThrow(RangeError);
-    expect(() => yuga.tz("2024-05-15", "Not/AZone")).toThrow(/time zone/i);
-    expect(() => yuga().tz("Not/AZone")).toThrow(RangeError);
-  });
-
-  it("should not name the minifier's variables in a stack", () => {
-    const error = (() => {
-      try {
-        yuga("garbage").toTemporal();
-      } catch (thrown) {
-        return <Error>thrown;
-      }
-    })()!;
-
-    expect(error.name).toBe("RangeError");
-    expect(error.message).toBe("Invalid Date");
-    expect(error.stack).toMatch(/^RangeError: Invalid Date\n/);
+  it("should be invalid, not throw, for an unknown time zone", () => {
+    expect(yuga.tz("2024-05-15", "Not/AZone").isValid()).toBe(false);
+    expect(yuga().tz("Not/AZone").isValid()).toBe(false);
   });
 });

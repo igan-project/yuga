@@ -358,7 +358,9 @@ const monthAt = (calendar: Arithmetic, index: number): number[] | undefined => {
   const [startOf, lengthsOf, , months, lastYear] = calendar;
   const year = floor(months ? index / months : (19 * index + 252) / 235);
 
-  if (year > lastYear) return undefined;
+  // NOTE: Far past the range of dates (about 7 million months), the months of a year are lost to
+  // the precision of doubles and the loop below would never end.
+  if (year > lastYear || !(Math.abs(index) < 1e8)) return undefined;
 
   let day = startOf(year);
   const lengths = lengthsOf(startOf(year + 1) - day);
@@ -501,7 +503,8 @@ const monthName = (
       const name =
         Math.abs(day) <= 1e8 && partOf(locale, id, "UTC", day * 864e5, "month", style, withDay);
 
-      if (typeof name !== "string") return instancePartOf(instance, locale, "month", style, withDay);
+      if (typeof name !== "string")
+        return instancePartOf(instance, locale, "month", style, withDay);
 
       list.push(name);
     }
@@ -713,8 +716,10 @@ export const calendarSystems: yuga.Extension<undefined> = (_, Yuga, factory) => 
     const years = unit === "y" ? by(y, 1) : 0;
     const months = unit === "y" ? 0 : by(M, unit === "q" ? 3 : 1);
 
-    // NOTE: Nothing added is the instance itself (the second 01:30 of a DST fall back too).
+    // NOTE: Nothing added is the instance itself (the second 01:30 of a DST fall back too), and far
+    // past the range of dates (or `NaN`) is invalid without Temporal.
     if (years === 0 && months === 0) return instance.$e;
+    if (!(Math.abs(years * 12 + months) < 1e8)) return NaN;
 
     if (calendar) {
       const year = y + years;

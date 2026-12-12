@@ -171,8 +171,8 @@ const withOffset = (
 
 /**
  * The same moment, or wall clock, in a time zone (`undefined` is the system's) and the locale of an
- * instance. The wall clock keeps the instance's offset when the time zone has it there (the same
- * as `set`), so its own time zone is a no-op in the repeated hour of a DST fall back.
+ * instance. The wall clock keeps the instance's offset when the time zone has it there (the same as
+ * `set`), so its own time zone is a no-op in the repeated hour of a DST fall back.
  */
 const move = (instance: yuga.Yuga, zone: string | undefined, keepLocalTime?: boolean): yuga.Yuga =>
   Yuga.create(
@@ -1047,8 +1047,8 @@ declare namespace yuga {
 
     /**
      * The difference from a parsable (now when omitted) to the instance in a unit, milliseconds by
-     * default. `NaN` when either is invalid (for every unit, Day.js gives `0` for months) and for an
-     * unknown unit (Day.js gives milliseconds).
+     * default. `NaN` when either is invalid (for every unit, Day.js gives `0` for months) and for
+     * an unknown unit (Day.js gives milliseconds).
      *
      * By default it matches Day.js: months, quarters and years use Moment.js's month difference
      * (`2024-05-15` to `2024-01-31` is 3.48 months), days and weeks discount the change of the UTC
@@ -1114,7 +1114,7 @@ declare namespace yuga {
      * @example
      *   yuga("2024-05-15T10:00:00Z").tz("Asia/Tokyo").hour(); // 19
      *
-     * NOTE: An unknown time zone is an invalid instance (Day.js and Temporal throw a `RangeError`).
+     *   NOTE: An unknown time zone is an invalid instance (Day.js and Temporal throw a `RangeError`).
      *
      * @param keepLocalTime - Keep the wall clock rather than the moment (`10:00` in New York
      *   becomes `10:00` in Tokyo). In a wall clock the time zone repeats, the instance's offset is
@@ -1293,8 +1293,8 @@ declare namespace yuga {
     utc?: boolean;
     /**
      * The time zone of the instance (an IANA name, or an offset such as `"+05:30"`), it takes
-     * precedence over `utc` and the time zone of the parsable. Wall-clock values are read in it.
-     * An unknown time zone is an invalid instance (in the default time zone).
+     * precedence over `utc` and the time zone of the parsable. Wall-clock values are read in it. An
+     * unknown time zone is an invalid instance (in the default time zone).
      */
     zone?: string;
     /**
@@ -1402,8 +1402,8 @@ declare namespace yuga {
      * @example
      *   yuga.tz("2024-05-15 10:20", "Asia/Tokyo").toISOString(); // "2024-05-15T01:20:00.000Z"
      *
-     * NOTE: An unknown time zone is an invalid instance (Day.js throws a `RangeError`), the same
-     * as the `zone` option.
+     *   NOTE: An unknown time zone is an invalid instance (Day.js throws a `RangeError`), the same
+     *   as the `zone` option.
      */
     tz: {
       (parsable: Parsable, zone?: string): Yuga;

@@ -713,3 +713,23 @@ describe("round trip", () => {
     { numRuns: 1000 }
   )("should read back the names of a date format writes", roundTrip);
 });
+
+describe("Bad input", () => {
+  it("should read null options as none", () => {
+    expect(yuga.parseFormat("2014-09-04", <never>null)).toBe("YYYY-MM-DD");
+    expect(yuga.parseFormat("03/04/2024", <never>{ preferredOrder: 1 })).toBe(
+      yuga.parseFormat("03/04/2024")
+    );
+  });
+
+  it("should be undefined for text that isn't a string or a number", () => {
+    for (const text of [null, undefined, {}, [], Symbol("s"), 1n, yuga()]) {
+      expect(yuga.parseFormat(<never>text)).toBeUndefined();
+    }
+  });
+
+  it("should not throw for an instance or an object as options", () => {
+    expect(() => yuga.parseFormat("6th May 2024", <never>yuga())).not.toThrow();
+    expect(() => yuga.parseFormat("6th May 2024", <never>Object.create(null))).not.toThrow();
+  });
+});

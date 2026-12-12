@@ -89,9 +89,9 @@ declare module "yugajs" {
        * counts from December (-1 is December, -3 is October) and names the year by the one it ends
        * in, the same as moment-fquarter. It is the extension's (or the locale's) start month when
        * omitted, not moment-fquarter's April. Another value (12, 1.5) makes every field `NaN` and
-       * `start` and `end` "Invalid Date". `year` is the calendar year the fiscal year starts in, whatever
-       * `yearNamedBy` is. `start` and `end` are `format("YYYY-MM-DD")`'s, which writes the years
-       * below 1000 and above 9999 its own way (`"+010000-01-01"`, moment-fquarter's is
+       * `start` and `end` "Invalid Date". `year` is the calendar year the fiscal year starts in,
+       * whatever `yearNamedBy` is. `start` and `end` are `format("YYYY-MM-DD")`'s, which writes the
+       * years below 1000 and above 9999 its own way (`"+010000-01-01"`, moment-fquarter's is
        * `"10000-01-01"`).
        *
        * @example
@@ -175,9 +175,9 @@ export const fiscal: yuga.Extension<FiscalConfig | undefined> = (
   // NOTE: Core's `localeOf` falls back to `en`, a locale can be deleted.
   const monthOf = (instance: Instance): number => monthIn(factory.$.localeOf(instance));
 
-  // NOTE: An invalid instance (or start month) reads `NaN` throughout, `0 * month` too.
+  // NOTE: An invalid instance (or start month) reads `NaN` throughout (`month - month` too).
   const yearOf = ({ y, M }: Instance, month: number): number =>
-    y - +(M < month) + +(month > 0 && byEnd) + 0 * month;
+    y - +(M < month) + +(month > 0 && byEnd) + month - month;
 
   /**
    * The start, or the end (the start of the next unit minus 1 ms), of the fiscal year (12 months)
@@ -257,7 +257,7 @@ export const fiscal: yuga.Extension<FiscalConfig | undefined> = (
     const at = month == null ? undefined : checked(month, -12);
     const back = +(at! < 0);
     const first = at === undefined ? monthOf(this) : back ? 12 + at : at;
-    const year = this.y - +(this.M < first) + back + 0 * first;
+    const year = this.y - +(this.M < first) + back + first - first;
     const nextYear = first || back ? year + 1 : null;
     const quarter = quarterOf(this, first);
     const day = (end?: boolean) => bounds(this, 3, first, end).format("YYYY-MM-DD");

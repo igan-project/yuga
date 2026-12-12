@@ -314,3 +314,35 @@ describe("updateLocale against Day.js", () => {
     expect(yuga(date).locale("de").localeData().longDateFormat("L")).toBe("YYYY/MM/DD");
   });
 });
+
+describe("Bad input", () => {
+  it("should read anything but an instance as no instance", () => {
+    const data = yuga("2024-05-15").localeData();
+
+    expect(data.months(<never>1)).toEqual(yuga.months());
+    expect(data.weekdaysShort(<never>"garbage")).toEqual(yuga.weekdaysShort());
+    expect(
+      yuga("garbage")
+        .localeData()
+        .months(<never>{})
+    ).toEqual(yuga.months());
+  });
+
+  it("should read the numbers of ordinal and meridiem", () => {
+    const data = yuga.localeData();
+
+    expect(data.ordinal(<never>1n)).toBe("1st");
+    expect(data.ordinal(<never>Symbol("s"))).toBe(data.ordinal(Number.NaN));
+    expect(data.meridiem(<never>{}, <never>Symbol("s"), false)).toBeTypeOf("string");
+    expect(data.longDateFormat(<never>Object.create(null))).toBeUndefined();
+  });
+
+  it("should change nothing for no partial, or an update that leaves no locale", () => {
+    const months = yuga.months();
+
+    expect(yuga.updateLocale("en", <never>undefined)?.months).toEqual(months);
+    expect(yuga.updateLocale("en", <never>{ months: 1 })).toBeUndefined();
+    expect(yuga.months()).toEqual(months);
+    expect(yuga.updateLocale(<never>1, {})).toBeUndefined();
+  });
+});

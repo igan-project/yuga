@@ -114,8 +114,8 @@ declare module "yugajs" {
     export interface Duration {
       /**
        * A part of the duration: `milliseconds` is the total modulo 1000, `weeks` the total divided
-       * by 7 days (truncated), others are the part (balanced for a number, as given for an
-       * object). `NaN` for an unknown unit (the quarter and the date too).
+       * by 7 days (truncated), others are the part (balanced for a number, as given for an object).
+       * `NaN` for an unknown unit, 0 for the quarter and the date (Day.js's).
        */
       get(unit: DurationUnit): number;
       milliseconds(): number;
@@ -321,7 +321,7 @@ class Duration {
   get(unit: yugaType.DurationUnit): number {
     const key = <string>factory.$.unit(unit);
 
-    return lengths[key] ? part(this, key) : NaN;
+    return key ? part(this, key) : NaN;
   }
 
   as(unit: yugaType.DurationUnit): number {
@@ -336,7 +336,7 @@ class Duration {
     const another =
       unit != null
         ? factory.$.number(input) * lengthOf(unit)
-      : new Duration(input, undefined, this.$locale).$ms;
+        : new Duration(input, undefined, this.$locale).$ms;
 
     return new Duration(this.$ms + another * (isSubtract ? -1 : 1), undefined, this.$locale);
   }
@@ -347,13 +347,16 @@ class Duration {
 
   format(template?: string): string {
     // NOTE: A template that isn't a string is the default.
-    return ((typeof template === "string" && template) || "YYYY-MM-DDTHH:mm:ss").replace(formatPattern, (match, escaped) => {
-      if (escaped) return <string>escaped;
+    return ((typeof template === "string" && template) || "YYYY-MM-DDTHH:mm:ss").replace(
+      formatPattern,
+      (match, escaped) => {
+        if (escaped) return <string>escaped;
 
-      const [key, width] = tokens[match]!;
+        const [key, width] = tokens[match]!;
 
-      return String(this.$d[key] ?? 0).padStart(width, "0");
-    });
+        return String(this.$d[key] ?? 0).padStart(width, "0");
+      }
+    );
   }
 
   toISOString(): string {

@@ -274,8 +274,10 @@ const wordsOf = (
     if (typeof format === "function") return format(count, withoutSuffix, key, isFuture, numeric);
 
     return numeric === "never"
-      ? `${format}`.replace(/\s*%d\s*/, " ").trim()
-      : `${format}`.replace("%d", String(count));
+      ? String(format)
+          .replace(/\s*%d\s*/, " ")
+          .trim()
+      : String(format).replace("%d", String(count));
   }
 
   const unit = intlUnits[key[0]!]!;
@@ -303,25 +305,18 @@ const stringsOf = (locale: yuga.Locale): RelativeTimeStrings | undefined =>
 let options: RelativeTimeConfig = {};
 
 /**
- * The units of the thresholds' `d`, `Intl`'s.
- */
-const stepUnits = Object.values(intlUnits);
-
-/**
  * Thresholds when they are ones: a list of steps, each with a key of the words (`"mm"`) and, when
- * it has one, a unit `relativeTime` measures (`"minute"`). `undefined` for anything else (`{}`, a
- * step `{ l: "x" }`), the defaults are used instead.
+ * it has one, a known unit (`"minute"`). `undefined` for anything else (`{}`, a step `{ l: "x" }`),
+ * the defaults are used instead.
  */
-const thresholdsOf = (
-  thresholds: unknown
-): readonly RelativeTimeThreshold[] | undefined =>
+const thresholdsOf = (thresholds: unknown): readonly RelativeTimeThreshold[] | undefined =>
   Array.isArray(thresholds) &&
   thresholds.length &&
   thresholds.every(
     (step: RelativeTimeThreshold | null) =>
       typeof step?.l === "string" &&
       intlUnits[step.l[0]!] &&
-      (step.d === undefined || stepUnits.includes(step.d))
+      (step.d === undefined || yuga.$.unit(step.d) !== undefined)
   )
     ? thresholds
     : undefined;
@@ -356,7 +351,7 @@ const phrase = (
 
   const wrap = <RelativeTimeWrapper | undefined>(isFuture ? strings.future : strings.past);
 
-  return typeof wrap === "function" ? wrap(words) : `${wrap ?? "%s"}`.replace("%s", words);
+  return typeof wrap === "function" ? wrap(words) : String(wrap ?? "%s").replace("%s", words);
 };
 
 /**

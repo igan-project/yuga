@@ -911,3 +911,17 @@ describe("DST when parsing wall clocks", () => {
     );
   });
 });
+
+describe("Bad input", () => {
+  it("should not throw for a second argument that isn't a format", () => {
+    for (const format of [true, 1, [2020], Symbol("s"), 1n]) {
+      expect(() => yuga("2024-05-15", <never>format).format()).not.toThrow();
+    }
+  });
+
+  it("should be invalid for an unknown time zone, not throw", () => {
+    expect(yuga("2024-05-15", { zone: "Mars/Olympus" }).isValid()).toBe(false);
+    expect(yuga.tz("2024-05-15", "Mars/Olympus").isValid()).toBe(false);
+    expect(yuga("2024-05-15").tz("Mars/Olympus").isValid()).toBe(false);
+  });
+});

@@ -181,16 +181,19 @@ declare module "yugajs" {
      *   09:00 rule stays at 09:00 across DST, and an "every 30 minutes" rule has the hour a time
      *   zone repeats once (at a fall back).
      * - Dates that don't exist are left out and don't count toward `count`: the 31st of a shorter
-     *   month, February 29 in other years, a time the time zone skips. A time it repeats is the
-     *   earlier one. A start in a time the time zone skips moved forward (02:30 is 03:30), and the
-     *   rule with it.
+     *   month, February 29 in other years. A time the time zone skips moves forward by the length
+     *   of the gap (RFC 5545 3.3.5, the same as `yuga.tz`): 02:30 on a spring forward is 03:30, an
+     *   occurrence there once if the rule has 03:30 too. A time it repeats is the earlier one.
+     * - The years are 0 to 9999, the ones RFC 5545 writes: a start or `until` past them is an invalid
+     *   rule, and a rule ends in 9999.
      * - A start at the later of a time the time zone repeats keeps its offset, but `toString`'s
      *   `DTSTART;TZID=…` has no offset: read back, it is the earlier one.
-     * - The safety caps (`maxIterations`, `maxCandidates`, `maxOccurrences`) stop a query rather than
-     *   hang on a rule that never matches (`BYMONTHDAY=31;BYMONTH=2`) or run out of memory: it
-     *   ends, as if the rule had no more occurrences. The same query on the same rule always ends
-     *   at the same place. A rule whose next occurrence is more than `maxIterations` periods away
-     *   reads as finished, raise it for a sparse rule.
+     * - The safety caps (`maxIterations`, `maxCandidates`, `maxOccurrences`, each 10 times its
+     *   default at most) stop a query rather than hang on a rule that never matches
+     *   (`BYMONTHDAY=31;BYMONTH=2`) or run out of memory: it ends, as if the rule had no more
+     *   occurrences. The same query on the same rule always ends at the same place. A rule whose
+     *   next occurrence is more than `maxIterations` periods away reads as finished, raise it for a
+     *   sparse rule.
      * - Text or options it can't read make an invalid rule (`isValid()` is `false`, `toString()` is
      *   `"Invalid Recurrence"`), the same as an invalid date: it has no occurrences, and a rule
      *   from it (`with`, `tz`, `locale`) is invalid too. Nothing throws.
@@ -222,7 +225,7 @@ declare module "yugajs" {
        */
       previous(before?: yugaType.Parsable, inclusive?: boolean): yugaType.Yuga | null;
       /**
-       * The occurrences between two dates.
+       * The occurrences between two dates, `maxOccurrences` at most. None for a date it can't read.
        *
        * @param inclusive - Occurrences at either date count.
        */
@@ -531,8 +534,7 @@ const sameWall = ({ y, M, D, h, m, s }: yugaType.Yuga, wall: Wall): boolean =>
  * @param from - Leave out the ones before it.
  */
 const instancesOf = (rule: Compiled, walls: Wall[], from: number): yugaType.Yuga[] => {
-  const instances: yugaType.Yuga[] = [];
-  let last = NaN;
+  const epochs = new Set<number>();
 
   for (const wall of walls) {
     let epoch = factory.$.fromWall(wall, rule.zone);
@@ -543,12 +545,11 @@ const instancesOf = (rule: Compiled, walls: Wall[], from: number): yugaType.Yuga
     }
 
     // NOTE: perf, no instance for a wall clock before `from`. Not a number past the range.
-    if (!(epoch >= from) || epoch === last) continue;
-
-    instances.push(Yuga.create((last = epoch), rule.zone, rule.locale));
+    if (epoch >= from) epochs.add(epoch);
   }
 
-  return instances;
+  // NOTE: In order, a moved wall clock can be after the next one (02:30 is 03:30, after 03:00).
+  return [...epochs].toSorted(ascending).map((epoch) => Yuga.create(epoch, rule.zone, rule.locale));
 };
 
 /**
@@ -556,7 +557,8 @@ const instancesOf = (rule: Compiled, walls: Wall[], from: number): yugaType.Yuga
  * `until`, without `count`, `dates` and `except`.
  *
  * Each period is expanded on its own (a year, a month, a week…): its days that match the date
- * parts, at each time of `times`, then `bySetPos`. Wall clocks the time zone skips are left out.
+ * parts, at each time of `times`, then `bySetPos`. Wall clocks the time zone skips move forward, an
+ * occurrence at the moment of an earlier one is left out.
  *
  * NOTE: perf, a period faster than daily that a date or time part rules out jumps to the first
  * period of the next day (or hour, or minute) that can match.
@@ -582,6 +584,9 @@ function* expand(
   // NOTE: Faster than daily, the last day checked (a day has many periods).
   let checked = NaN;
   let matched = false;
+  // NOTE: The last occurrence, a moved wall clock can be at its moment or before it (the minutes of
+  // a 30-minute gap are the next 30).
+  let yielded = -Infinity;
 
   while (index < end) {
     // NOTE: The safety caps end a search that finds nothing (a rule that never matches).
@@ -696,10 +701,11 @@ function* expand(
     for (const instance of selected) {
       const epoch = instance.$e;
 
-      if (epoch < rule.start) continue;
+      if (epoch < rule.start || epoch <= yielded) continue;
       if (epoch > rule.until) return;
 
       scanned[0] = scanned[1] = 0;
+      yielded = epoch;
 
       yield instance;
     }
@@ -891,9 +897,11 @@ const normalize = (
   options.except = sortDates((input.except ?? []).map(instance));
   options.includeStart = !!input.includeStart;
   options.allDay = !!input.allDay;
-  options.maxIterations = positive(input.maxIterations, 1e4)!;
-  options.maxCandidates = positive(input.maxCandidates, 1e6)!;
-  options.maxOccurrences = positive(input.maxOccurrences, 1e5)!;
+  // NOTE: Each cap at most 10 times its default, so a query ends fast (and fits in memory) however
+  // high it is set.
+  options.maxIterations = Math.min(positive(input.maxIterations, 1e4)!, 1e5);
+  options.maxCandidates = Math.min(positive(input.maxCandidates, 1e6)!, 1e7);
+  options.maxOccurrences = Math.min(positive(input.maxOccurrences, 1e5)!, 1e6);
 
   return [options, f];
 };
@@ -929,7 +937,8 @@ class Recurrence {
       this.options = options;
       this.$r = compile(options, f);
     } catch {
-      this.options = <never>input;
+      // NOTE: An object, so reading an option of an invalid rule doesn't throw.
+      this.options = <never>(input ?? {});
     }
   }
 
@@ -978,7 +987,7 @@ class Recurrence {
       // NOTE: An invalid `to` (`NaN`) ends it too, and so does `maxOccurrences` (the same as `all`).
       if (
         !(instance.$e < end || (inclusive && instance.$e === end)) ||
-        result.push(instance) >= this.options.maxOccurrences
+        result.push(instance) >= this.$r.maxOccurrences
       )
         break;
     }
@@ -989,7 +998,7 @@ class Recurrence {
   all(limit?: number): yugaType.Yuga[] {
     const result: yugaType.Yuga[] = [];
     // NOTE: `NaN` for an invalid rule, and for a limit that isn't a number.
-    const most = Math.min(factory.$.number(limit ?? Infinity), this.options.maxOccurrences);
+    const most = Math.min(factory.$.number(limit ?? Infinity), this.$r?.maxOccurrences);
 
     if (!(most > 0)) return result;
 
@@ -1431,7 +1440,9 @@ const parse = (text: string, start?: yugaType.Parsable): yugaType.RecurrenceOpti
         name,
         match[3]!,
         // NOTE: An unknown time zone is `""`, the rule is invalid.
-        params["TZID"] === undefined ? undefined : factory.$.zone({ zone: params["TZID"] }) || fail(),
+        params["TZID"] === undefined
+          ? undefined
+          : factory.$.zone({ zone: params["TZID"] }) || fail(),
       ]);
     } else fail();
   }

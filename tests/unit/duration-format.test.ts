@@ -111,7 +111,7 @@ describe("duration toLocaleString (against Intl.DurationFormat)", () => {
     expect(one.toLocaleString(options)).toBe(
       new Intl.DurationFormat("en", options).format({ hours: 1, seconds: 1, milliseconds: 500 })
     );
-    expect(() => one.toLocaleString({ style: <never>"bogus" })).toThrow(RangeError);
+    expect(one.toLocaleString({ style: <never>"bogus" })).toBe(one.toLocaleString());
   });
 
   it("Should write a negative duration with one sign", () => {
@@ -136,8 +136,8 @@ describe("duration toLocaleString (against Intl.DurationFormat)", () => {
   it("Should balance the parts Temporal can't hold from the milliseconds", () => {
     const long = <const>{ style: "long" };
 
-    // NOTE: `toTemporal` throws for these, `format` and `humanize` don't.
-    expect(() => yuga.duration({ days: 1.5 }).toTemporal()).toThrow(RangeError);
+    // NOTE: `toTemporal` is null for these.
+    expect(yuga.duration({ days: 1.5 }).toTemporal()).toBeNull();
     expect(yuga.duration({ days: 1.5 }).toLocaleString(long)).toBe("1 day, 12 hours");
     expect(yuga.duration("P1.5D").toLocaleString(long)).toBe("1 day, 12 hours");
     expect(yuga.duration({ weeks: 1.5 }).toLocaleString(long)).toBe("10 days, 12 hours");
@@ -167,11 +167,11 @@ describe("duration toLocaleString (against Intl.DurationFormat)", () => {
     const one = yuga.duration(<never>{ hours: "1", minutes: "30" });
 
     expect(one.toLocaleString({ style: "long" })).toBe("1 hour, 30 minutes");
-    expect(one.toTemporal().toString()).toBe("PT1H30M");
+    expect(one.toTemporal()!.toString()).toBe("PT1H30M");
     expect(
       yuga
         .duration(<never>{ hours: "1" })
-        .toTemporal()
+        .toTemporal()!
         .toString()
     ).toBe("PT1H");
   });
@@ -322,24 +322,109 @@ describe("duration toLocaleString (against Intl.DurationFormat)", () => {
       expect(built).toBe(2);
 
       // NOTE: `JSON.stringify` writes `NaN` and `Infinity` as `null`, `Intl` reads `null` as 0 and
-      // throws for the others.
+      // rejects the others (the default options instead).
       one.toLocaleString({ fractionalDigits: <never>null });
-      expect(() => one.toLocaleString({ fractionalDigits: <never>NaN })).toThrow(RangeError);
-      expect(() => one.toLocaleString({ fractionalDigits: <never>Infinity })).toThrow(RangeError);
-      expect(built).toBe(3);
+      expect(one.toLocaleString({ fractionalDigits: <never>NaN })).toBe(one.toLocaleString());
+      expect(one.toLocaleString({ fractionalDigits: <never>Infinity })).toBe(one.toLocaleString());
+      // NOTE: The default options' formatter is built once.
+      expect(built).toBe(4);
 
       // NOTE: The order of the keys doesn't matter.
       one.toLocaleString({ style: "narrow", fractionalDigits: 2 });
       one.toLocaleString({ fractionalDigits: 2, style: "narrow" });
-      expect(built).toBe(4);
+      expect(built).toBe(5);
     });
 
-    it("Should throw a TypeError where Intl.DurationFormat is missing", () => {
+    it("Should be format() where Intl.DurationFormat is missing", () => {
       Reflect.deleteProperty(Intl, "DurationFormat");
 
-      expect(() => yuga.duration(1000).locale("ko").toLocaleString()).toThrow(
-        new TypeError("Intl.DurationFormat is not supported")
-      );
+      expect(yuga.duration(5_400_000).locale("ko").toLocaleString()).toBe("1:30:00");
+      expect(yuga.duration(NaN).toLocaleString()).toBe("Invalid Date");
     });
+  });
+});
+
+// NOTE: Arguments of every kind a caller can pass by mistake.
+const badArguments: unknown[] = [
+  0n,
+  10n ** 30n,
+  Symbol("x"),
+  Object.create(null),
+  null,
+  undefined,
+  NaN,
+  Infinity,
+  -Infinity,
+  1e21,
+  8.64e15,
+  -8.64e15,
+  "x".repeat(1e6),
+  "P".repeat(1e5),
+  () => 1,
+  {},
+  [],
+  [{ l: "x" }],
+  Temporal.Duration.from({ hours: 1 }),
+  Temporal.Now.instant(),
+  yuga(),
+];
+
+/**
+ * The milliseconds a call takes.
+ */
+const elapsed = (run: () => void): number => {
+  const start = performance.now();
+
+  run();
+
+  return performance.now() - start;
+};
+
+describe("duration-format never throws", () => {
+  it("Should not throw for any argument of format and toLocaleString", () => {
+    for (const value of [...badArguments, yuga.duration(1, "hour")]) {
+      for (const subject of [yuga.duration(5_400_000), yuga.duration(NaN), yuga.duration(1e21)]) {
+        expect(
+          elapsed(() => {
+            subject.format(<never>value);
+            subject.format("h", <never>value);
+            subject.format("h", 1, <never>{ largest: value, maxValue: value, minValue: value });
+            subject.format(<never>{ trim: value, stopTrim: value, userLocale: value });
+            subject.format(<never>{ template: value, precision: value });
+            subject.toLocaleString(<never>value);
+          })
+        ).toBeLessThan(1000);
+      }
+    }
+  });
+
+  it("Should be the default options for options Intl rejects", () => {
+    const one = yuga.duration(5_400_000);
+    const fallback = one.toLocaleString();
+
+    for (const options of [
+      one,
+      yuga(),
+      Temporal.Duration.from({ hours: 1 }),
+      1,
+      { style: "bogus" },
+      { fractionalDigits: Infinity },
+    ]) {
+      expect(one.toLocaleString(<never>options)).toBe(fallback);
+    }
+
+    expect(yuga.duration(1e21).toLocaleString()).toBe("Invalid Date");
+  });
+
+  it("Should clamp the precision to Intl's", () => {
+    const one = yuga.duration(5_400_000);
+
+    expect(one.format("h", 101)).toBe(`1.${"5".padEnd(100, "0")}`);
+    expect(one.format("h", 366)).toBe(one.format("h", 100));
+    expect(one.format(<never>101)).toBe(one.format(<never>100));
+    expect(one.format(<never>0n)).toBe(one.format());
+    expect(one.format("h", -366)).toBe("0");
+    expect(one.format("h", 50, { useSignificantDigits: true })).toBe("1.5");
+    expect(one.format("h".repeat(30))).toBe("2".padStart(21, "0"));
   });
 });

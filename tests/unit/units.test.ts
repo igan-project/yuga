@@ -681,7 +681,7 @@ describe("ISO weeks and quarters (Moment.js)", () => {
 
       expect(instance.week()).toBe(zoned.weekOfYear);
       expect(instance.quarter()).toBe(Math.ceil(zoned.month / 3));
-      expect(instance.week(10).toTemporal().weekOfYear).toBe(10);
+      expect(instance.week(10).toTemporal()!.weekOfYear).toBe(10);
       expect(instance.week(10).day()).toBe(instance.day());
     }
   );
@@ -809,12 +809,12 @@ describe("Ends of the range", () => {
       instance.hour(),
       instance.minute(),
     ]).toEqual([
-      temporal.year,
-      temporal.month,
-      temporal.day,
-      temporal.dayOfWeek % 7,
-      temporal.hour,
-      temporal.minute,
+      temporal!.year,
+      temporal!.month,
+      temporal!.day,
+      temporal!.dayOfWeek % 7,
+      temporal!.hour,
+      temporal!.minute,
     ]);
   });
 });
