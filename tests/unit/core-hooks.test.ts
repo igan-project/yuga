@@ -68,7 +68,7 @@ const arabic = "٠١٢٣٤٥٦٧٨٩";
 /**
  * Registers the `hooks` locale, whose `preparse` and `postformat` read and write Arabic digits.
  */
-const registerLocale = (): string | undefined =>
+const registerLocale = (): string | null =>
   yuga.locale(
     {
       name: "hooks",

@@ -252,10 +252,10 @@ export const locale = (
   preset?: string | yuga.Locale,
   object?: yuga.Locale,
   isLocal?: boolean
-): string | undefined => {
+): string | null => {
   if (!preset) return current;
 
-  let name: string | undefined;
+  let name: string | null = null;
 
   if (typeof preset === "string") {
     const key = preset.toLowerCase();

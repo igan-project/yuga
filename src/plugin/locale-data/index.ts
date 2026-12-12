@@ -39,9 +39,9 @@ declare module "yugajs" {
       /**
        * Merges a partial locale into a loaded locale (a locale already used, registered, or `en`),
        * so instances in it (new or existing) see the change, and returns it. Does nothing (and
-       * returns `undefined`) for a locale that isn't loaded, the same as Day.js, and for an update
-       * that leaves no locale (`months` that aren't a list): the locale stays as it was. No partial
-       * changes nothing.
+       * returns `null`, where Day.js returns `undefined`) for a locale that isn't loaded, and for
+       * an update that leaves no locale (`months` that aren't a list): the locale stays as it was.
+       * No partial changes nothing.
        *
        * Objects (`formats`) are merged, anything else is replaced. Names of `Intl` locales are
        * replaced too, with plain properties.
@@ -50,7 +50,7 @@ declare module "yugajs" {
        * yuga.updateLocale("en", { months: ["Jan.", "Feb.", …] });
        * ```
        */
-      updateLocale(name: string, partial: Partial<Locale>): Locale | undefined;
+      updateLocale(name: string, partial: Partial<Locale>): Locale | null;
     }
   }
 }
@@ -89,7 +89,7 @@ export const localeData: yugaType.Plugin<undefined> = (_, yuga) => {
     const key = typeof name === "string" ? name.toLowerCase() : "";
     const locale = yuga.locales[key];
 
-    if (!locale) return undefined;
+    if (!locale) return null;
 
     // NOTE: A new locale object replaces the old one (instances look it up by name), so the caches
     // keyed by the locale (localized formats, meridiems) start over. Its own properties are copied
@@ -123,6 +123,6 @@ export const localeData: yugaType.Plugin<undefined> = (_, yuga) => {
     }
 
     // NOTE: An update that leaves no locale (`months: 1`) is ignored, the registered one stays.
-    return yuga.locale(key, <yugaType.Locale>updated, true) ? <yugaType.Locale>updated : undefined;
+    return yuga.locale(key, <yugaType.Locale>updated, true) ? <yugaType.Locale>updated : null;
   };
 };

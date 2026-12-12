@@ -188,8 +188,8 @@ declare module "yugajs" {
      *   rule, and a rule ends in 9999.
      * - A start at the later of a time the time zone repeats keeps its offset, but `toString`'s
      *   `DTSTART;TZID=…` has no offset: read back, it is the earlier one.
-     * - The safety caps (`maxIterations`, `maxCandidates`, `maxOccurrences`, each twice its
-     *   default at most) stop a query rather than hang on a rule that never matches
+     * - The safety caps (`maxIterations`, `maxCandidates`, `maxOccurrences`, each twice its default
+     *   at most) stop a query rather than hang on a rule that never matches
      *   (`BYMONTHDAY=31;BYMONTH=2`) or run out of memory: it ends, as if the rule had no more
      *   occurrences. The same query on the same rule always ends at the same place. A rule whose
      *   next occurrence is more than `maxIterations` periods away reads as finished, raise it for a

@@ -239,7 +239,7 @@ Yuga.create(0, undefined);
 
 // `Utils` (declarations/utils.d.ts).
 const utils: yuga.Utils = yuga.$;
-const shortUnit: yuga.Unit.Short | undefined = yuga.$.unit("months");
+const shortUnit: yuga.Unit.Short | null = yuga.$.unit("months");
 // @ts-expect-error -- Removed, `yuga.$.unit(name)` resolves a unit.
 void yuga.$.short;
 yuga.$.formatToken("QQ", (instance, tokenLocale, format) => format(instance, "Q", tokenLocale));

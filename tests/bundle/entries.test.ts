@@ -445,7 +445,7 @@ describe("Plugins", () => {
     expect(yuga.parseFormat("04/03/2024", { preferredOrder: "DMY" })).toBe("DD/MM/YYYY");
     expect(yuga.parseFormat("2014-09-04T01:20:28+02:00")).toBe("YYYY-MM-DDTHH:mm:ssZ");
     expect(yuga.parseFormat("15 janvier 2024", { locale: "fr" })).toBe("D MMMM YYYY");
-    expect(yuga.parseFormat("hello")).toBeUndefined();
+    expect(yuga.parseFormat("hello")).toBeNull();
   });
 
   it("recurrence: RFC 5545 rules", async () => {

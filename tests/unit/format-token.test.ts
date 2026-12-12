@@ -94,9 +94,9 @@ describe("yuga.$.formatToken", () => {
   });
 
   it("should ignore an empty name and keep the tokens as they were", () => {
-    expect(yuga.$.formatToken("", () => "empty")).toBeUndefined();
-    expect(yuga.$.formatToken(<never>1, () => "number")).toBeUndefined();
-    expect(yuga.$.formatToken("kkkk", <never>1)).toBeUndefined();
+    expect(yuga.$.formatToken("", () => "empty")).toBeNull();
+    expect(yuga.$.formatToken(<never>1, () => "number")).toBeNull();
+    expect(yuga.$.formatToken("kkkk", <never>1)).toBeNull();
     expect(instance.format("YYYY-MM-DD k")).toBe("2024-05-15 24");
     expect(() => yuga.$.formatToken("kkk", () => "three")).not.toThrow();
     expect(instance.format("kkk")).toBe("three");
@@ -120,7 +120,7 @@ describe("yuga.$.formatToken", () => {
   });
 
   it("should return the formatter it replaced", () => {
-    expect(yuga.$.formatToken("previous", () => "first")).toBeUndefined();
+    expect(yuga.$.formatToken("previous", () => "first")).toBeNull();
 
     const first = yuga.$.formatToken("previous", () => "second")!;
 

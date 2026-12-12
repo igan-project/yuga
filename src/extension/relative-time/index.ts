@@ -316,7 +316,7 @@ const thresholdsOf = (thresholds: unknown): readonly RelativeTimeThreshold[] | u
     (step: RelativeTimeThreshold | null) =>
       typeof step?.l === "string" &&
       intlUnits[step.l[0]!] &&
-      (step.d === undefined || yuga.$.unit(step.d) !== undefined)
+      (step.d === undefined || !!yuga.$.unit(step.d))
   )
     ? thresholds
     : undefined;

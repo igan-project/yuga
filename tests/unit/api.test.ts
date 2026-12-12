@@ -164,7 +164,7 @@ describe("Factory", () => {
       expect(yuga.$.unit("M")).toBe("M");
       expect(yuga.$.unit("month")).toBe("M");
       expect(yuga.$.unit("ms")).toBe("ms");
-      expect(yuga.$.unit("fortnight")).toBeUndefined();
+      expect(yuga.$.unit("fortnight")).toBeNull();
     });
 
     it("should find the locale of instances and configs", () => {

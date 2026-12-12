@@ -22,7 +22,7 @@ export const name: string[] = [
   data.meridiem(10, 20, true),
 ];
 export const first: number = data.firstDayOfWeek();
-export const template: string | undefined = data.longDateFormat("LT");
+export const template: string | null = data.longDateFormat("LT");
 export const ordinal: string | number = data.ordinal(1, "D");
 
 test("extension/locale-data types", () => {});

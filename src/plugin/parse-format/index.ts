@@ -20,8 +20,8 @@ declare module "yugajs" {
       /**
        * Guess the format of a date string (moment-parseformat's `parseFormat`): the tokens of
        * core's `format`, which `yugajs/extension/custom-parse-format` reads, so that `yuga(text,
-       * format).format(format)` gives `text` back. `undefined` when nothing in the string is
-       * date-like (and for text that isn't a string or a number).
+       * format).format(format)` gives `text` back. `null` when nothing in the string is date-like
+       * (and for text that isn't a string or a number).
        *
        * - Month, weekday and meridiem names are read in the locale (`options.locale`, the global one
        *   by default), ordinals too (`6th`).
@@ -43,7 +43,7 @@ declare module "yugajs" {
        * @example
        *   yuga.parseFormat("04/03/2024", { preferredOrder: "DMY" }); // "DD/MM/YYYY"
        */
-      parseFormat(text: string | number, options?: yugaType.ParseFormatOptions): string | undefined;
+      parseFormat(text: string | number, options?: yugaType.ParseFormatOptions): string | null;
     }
   }
 }
@@ -386,6 +386,6 @@ export const parseFormat: yugaType.Plugin<undefined> = (_, yuga) => {
     const format = parts.join("");
 
     // NOTE: Brackets and `T` don't make a date.
-    return /[A-Za-z]/.test(format.replace(/\[[^\]]*]|T/g, "")) ? format : undefined;
+    return /[A-Za-z]/.test(format.replace(/\[[^\]]*]|T/g, "")) ? format : null;
   };
 };

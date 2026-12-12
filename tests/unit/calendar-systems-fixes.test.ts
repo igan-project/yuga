@@ -218,8 +218,8 @@ describe("Format tokens", () => {
     expect(date.format("OTHER")).toBe("other");
     expect(date.format("D XYZ")).toBe("15 in date");
     expect(date.format("YYYY XYZ")).toBe("2024 in date");
-    expect(yuga.$.formatToken("constructor", () => "a")).toBeUndefined();
-    expect(yuga.$.formatToken("toString", () => "b")).toBeUndefined();
+    expect(yuga.$.formatToken("constructor", () => "a")).toBeNull();
+    expect(yuga.$.formatToken("toString", () => "b")).toBeNull();
   });
 });
 

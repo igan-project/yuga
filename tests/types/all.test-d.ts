@@ -146,7 +146,7 @@ export const data: yuga.LocaleData = day.localeData();
 export const factoryData: yuga.LocaleData = yuga.localeData();
 export const fromBoth: string[][] = [data.months(), factoryData.weekdays(), data.weekdaysMin()];
 export const monthName: string | string[] = data.months(day);
-export const updated: yuga.Locale | undefined = yuga.updateLocale("en", {
+export const updated: yuga.Locale | null = yuga.updateLocale("en", {
   months: ["Jan."],
   formats: { LT: "H:mm" },
 });

@@ -44,9 +44,9 @@ declare module "yugajs" {
 
       /**
        * The template of a localized format (`"LT"`, `"LTS"`, `"L"`, `"LL"`, `"LLL"`, `"LLLL"`, and
-       * their short forms), `undefined` for any other token.
+       * their short forms), `null` for any other token.
        */
-      longDateFormat(token: string): string | undefined;
+      longDateFormat(token: string): string | null;
 
       /**
        * The meridiem of an hour (`"AM"` / `"PM"` by default).
@@ -100,10 +100,10 @@ class Data implements yuga.LocaleData {
     return this.$locale.weekStart ?? 0;
   }
 
-  longDateFormat(token: string): string | undefined {
+  longDateFormat(token: string): string | null {
     return typeof token === "string" && /^(LTS?|L{1,4})$/i.test(token)
       ? templateFor(this.$locale, token)
-      : undefined;
+      : null;
   }
 
   meridiem(hour: number, minute: number, isLowercase: boolean): string {

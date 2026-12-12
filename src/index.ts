@@ -1465,10 +1465,10 @@ declare namespace yuga {
      */
     locale(preset: string | Locale, object?: Locale): string;
     /**
-     * Resolve (and register) a locale without setting the global one, its name or `undefined` when
+     * Resolve (and register) a locale without setting the global one, its name or `null` when
      * unknown (an invalid or unsupported tag, or one past the 512 built out of `Intl`).
      */
-    locale(preset: string | Locale, object: Locale | undefined, isLocal: true): string | undefined;
+    locale(preset: string | Locale, object: Locale | undefined, isLocal: true): string | null;
 
     /**
      * Every registered locale, keyed by name (built-in `en`, and every locale resolved so far).

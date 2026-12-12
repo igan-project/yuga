@@ -32,12 +32,12 @@ declare module "yugajs" {
 
       /**
        * The short unit of any unit spelling, case-insensitively (`"Days"` is `"d"`, `"M"` is
-       * `"M"`), `undefined` when unknown (or not a string). The same normalization as `add`,
-       * `startOf`, `get`…, and the one way to resolve a unit (`"hours"`, `"hour"` and `"h"` are all
-       * `"h"`). `"isoWeek"` is `"w"`: a week, whose bounds start on Monday (`startOf("isoWeek")`).
-       * Every unit-taking method follows the rule of `Unit` for an unknown unit.
+       * `"M"`), `null` when unknown (or not a string). The same normalization as `add`, `startOf`,
+       * `get`…, and the one way to resolve a unit (`"hours"`, `"hour"` and `"h"` are all `"h"`).
+       * `"isoWeek"` is `"w"`: a week, whose bounds start on Monday (`startOf("isoWeek")`). Every
+       * unit-taking method follows the rule of `Unit` for an unknown unit.
        */
-      readonly unit: (name: string) => Unit.Short | undefined;
+      readonly unit: (name: string) => Unit.Short | null;
 
       /**
        * Any value as a number, `NaN` where `Number` throws (a symbol, an object without a
@@ -230,10 +230,10 @@ declare module "yugajs" {
        * empty name (it would match everywhere), one that isn't a string or a formatter that isn't a
        * function adds nothing.
        *
-       * It returns the formatter it replaced (`undefined` for a new token), so a formatter can
-       * leave the instances it doesn't format to it. `inDate` sets the formatter of a month name
-       * (`MMM`, `MMMM`) in a template with a day before the month (`D MMMM`), core keeps those
-       * apart (the names a locale's `$months` has).
+       * It returns the formatter it replaced (`null` for a new token), so a formatter can leave the
+       * instances it doesn't format to it. `inDate` sets the formatter of a month name (`MMM`,
+       * `MMMM`) in a template with a day before the month (`D MMMM`), core keeps those apart (the
+       * names a locale's `$months` has).
        *
        * A token that stands for a template in each locale (`LT` is `h:mm A` in `en`) formats it
        * with the `format` it's given (`instance.format` would apply `postformat` to the inner
@@ -249,7 +249,7 @@ declare module "yugajs" {
         token: string,
         formatter: TokenFormatter,
         inDate?: boolean
-      ): TokenFormatter | undefined;
+      ): TokenFormatter | null;
 
       /**
        * The time zone an instance of the config is in, `undefined` is the system's.

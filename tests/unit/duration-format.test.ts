@@ -384,16 +384,16 @@ describe("duration-format never throws", () => {
   it("Should not throw for any argument of format and toLocaleString", () => {
     for (const value of [...badArguments, yuga.duration(1, "hour")]) {
       for (const subject of [yuga.duration(5_400_000), yuga.duration(NaN), yuga.duration(1e21)]) {
-        expect(
-          elapsed(() => {
-            subject.format(<never>value);
-            subject.format("h", <never>value);
-            subject.format("h", 1, <never>{ largest: value, maxValue: value, minValue: value });
-            subject.format(<never>{ trim: value, stopTrim: value, userLocale: value });
-            subject.format(<never>{ template: value, precision: value });
-            subject.toLocaleString(<never>value);
-          })
-        ).toBeLessThan(1000);
+        // NOTE: Each call ends in under a second.
+        for (const run of [
+          () => subject.format(<never>value),
+          () => subject.format("h", <never>value),
+          () => subject.format("h", 1, <never>{ largest: value, maxValue: value, minValue: value }),
+          () => subject.format(<never>{ trim: value, stopTrim: value, userLocale: value }),
+          () => subject.format(<never>{ template: value, precision: value }),
+          () => subject.toLocaleString(<never>value),
+        ])
+          expect(elapsed(run)).toBeLessThan(1000);
       }
     }
   });

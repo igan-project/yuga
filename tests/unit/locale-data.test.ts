@@ -106,7 +106,7 @@ describe("instance locale data in en against Day.js", () => {
   });
 
   it("should have no template for other tokens", () => {
-    expect(yuga().localeData().longDateFormat("YYYY")).toBeUndefined();
+    expect(yuga().localeData().longDateFormat("YYYY")).toBeNull();
   });
 });
 
@@ -266,10 +266,10 @@ describe("updateLocale against Day.js", () => {
   });
 
   it("should do nothing for a locale that isn't loaded, like Day.js", () => {
-    expect(yuga.updateLocale("xx-not-loaded", { months: custom.months })).toBeUndefined();
+    expect(yuga.updateLocale("xx-not-loaded", { months: custom.months })).toBeNull();
     expect(dayjs.updateLocale("xx-not-loaded", { months: custom.months })).toBeUndefined();
     expect(yuga.locales["xx-not-loaded"]).toBeUndefined();
-    expect(yuga.updateLocale("it", { months: custom.months })).toBeUndefined();
+    expect(yuga.updateLocale("it", { months: custom.months })).toBeNull();
     expect(yuga("2024-05-15").locale("it").format("MMMM")).toBe("maggio");
   });
 
@@ -334,15 +334,15 @@ describe("Bad input", () => {
     expect(data.ordinal(<never>1n)).toBe("1st");
     expect(data.ordinal(<never>Symbol("s"))).toBe(data.ordinal(Number.NaN));
     expect(data.meridiem(<never>{}, <never>Symbol("s"), false)).toBeTypeOf("string");
-    expect(data.longDateFormat(<never>Object.create(null))).toBeUndefined();
+    expect(data.longDateFormat(<never>Object.create(null))).toBeNull();
   });
 
   it("should change nothing for no partial, or an update that leaves no locale", () => {
     const months = yuga.months();
 
     expect(yuga.updateLocale("en", <never>undefined)?.months).toEqual(months);
-    expect(yuga.updateLocale("en", <never>{ months: 1 })).toBeUndefined();
+    expect(yuga.updateLocale("en", <never>{ months: 1 })).toBeNull();
     expect(yuga.months()).toEqual(months);
-    expect(yuga.updateLocale(<never>1, {})).toBeUndefined();
+    expect(yuga.updateLocale(<never>1, {})).toBeNull();
   });
 });

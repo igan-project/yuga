@@ -107,6 +107,6 @@ export const parseZone: yugaType.Plugin<undefined> = (_, yuga, { create }) => {
     }
 
     // NOTE: The locale of the config, or the global one (unknown locales are the global one too).
-    return create(epoch, zone, yuga.locale(<string>config.locale, undefined, true));
+    return create(epoch, zone, <string>yuga.locale(<string>config.locale, undefined, true));
   };
 };

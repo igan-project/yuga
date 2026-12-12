@@ -306,7 +306,11 @@ const partsOf = (value: unknown, unit?: yugaType.Unit): Parts | undefined => {
     const number = factory.$.number(value);
 
     // NOTE: A quarter is 3 months, a date a day (Day.js's `add`). An unknown unit is none.
-    return key && (key === "q" ? { M: number * 3 } : { [key === "D" ? "d" : key]: number });
+    return key
+      ? key === "q"
+        ? { M: number * 3 }
+        : { [key === "D" ? "d" : key]: number }
+      : undefined;
   }
   if (value === undefined) return;
 
@@ -489,7 +493,7 @@ class Interval {
 
     // NOTE: Both are starts of the unit, the difference is whole (rounded for floating point).
     return Math.round(
-      at(this.start, end).diff(at(this.start, start), key === "D" ? "d" : key, true)
+      at(this.start, end).diff(at(this.start, start), key === "D" ? "d" : <yugaType.Unit>key, true)
     );
   }
 

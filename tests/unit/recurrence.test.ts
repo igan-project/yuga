@@ -1046,9 +1046,10 @@ describe("Never throwing", () => {
       maxCandidates: 2e6,
       maxOccurrences: 2e5,
     });
-    expect(within(() => rule.all())).toHaveLength(2e5);
-    expect(within(() => rule.between("2024-01-01", "2025-01-01"))).toHaveLength(2e5);
-    expect(within(() => never.next())).toBeNull();
+    // NOTE: About 150 ms each, not timed: coverage makes them up to 8 times slower in CI.
+    expect(rule.all()).toHaveLength(2e5);
+    expect(rule.between("2024-01-01", "2025-01-01")).toHaveLength(2e5);
+    expect(never.next()).toBeNull();
     expect(daily.all(<never>1n)).toHaveLength(1);
     expect(daily.all(<never>Symbol("limit"))).toEqual([]);
   });

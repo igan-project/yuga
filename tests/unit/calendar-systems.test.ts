@@ -1061,21 +1061,23 @@ describe("Never throws", () => {
   });
 
   // NOTE: One test per calendar, end and time zone, each in the default timeout. The Chinese and
-  // Dangi calendars are slow in `Intl` (a millisecond a call at the ends), they get fewer arguments.
+  // Dangi calendars are slow in `Intl` (a millisecond a call at the ends), they get fewer arguments
+  // and two tests, each with half of the methods.
   it.each(
     everyCalendar.flatMap((id) =>
       [8.64e15, -8.64e15].flatMap((at) =>
-        [undefined, "Pacific/Kiritimati", "Pacific/Pago_Pago"].map(
-          (zoneId) => <const>[id, at, zoneId]
+        [undefined, "Pacific/Kiritimati", "Pacific/Pago_Pago"].flatMap((zoneId) =>
+          (/chinese|dangi/.test(id) ? [0, 1] : [-1]).map((half) => <const>[id, at, zoneId, half])
         )
       )
     )
-  )("should never throw at the ends of the range: %s at %d in %s", (id, at, zoneId) => {
+  )("should never throw at the ends of the range: %s at %d in %s (%d)", (id, at, zoneId, half) => {
     const units = ["year", "quarter", "month", "week", "isoWeek", "day", "date", "hour"] as const;
     const methods = <(keyof yuga.Yuga)[]>(
       Object.getOwnPropertyNames(Object.getPrototypeOf(yuga())).filter(
-        (name) =>
+        (name, index) =>
           name !== "constructor" &&
+          (half < 0 || index % 2 === half) &&
           typeof Object.getOwnPropertyDescriptor(Object.getPrototypeOf(yuga()), name)!.value ===
             "function"
       )
