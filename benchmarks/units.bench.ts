@@ -9,6 +9,7 @@ import {
   compile,
   dateFns,
   fixtures,
+  inUTC,
   instances,
   libraries,
   settle,
@@ -46,7 +47,8 @@ const { date, later, monthEnd, zone } = fixtures;
 for (const plugin of [utc, timezone, isoWeek, quarterOfYear]) dayjs.extend(plugin);
 
 describe("Units", () => {
-  const [yugaDate, dayjsDate, luxonDate, momentDate] = instances(date);
+  const dateInstances = instances(date);
+  const [yugaDate, dayjsDate, luxonDate, momentDate] = dateInstances;
 
   test(
     "get (×100)",
@@ -118,10 +120,7 @@ describe("Units", () => {
   const yugaZoned = yuga.tz(date, zone);
   const dayjsZoned = dayjs(date).tz(zone);
   const luxonZoned = luxonDate.setZone(zone);
-  const yugaUTC = yuga(date).utc();
-  const dayjsUTC = dayjs(date).utc();
-  const luxonUTC = luxonDate.toUTC();
-  const momentUTC = moment(date).utc();
+  const [yugaUTC, dayjsUTC, luxonUTC, momentUTC] = inUTC(dateInstances);
   const [yugaEnd, dayjsEnd, luxonEnd, momentEnd] = instances(monthEnd);
   const yugaInvalid = yuga(null);
   const dayjsInvalid = dayjs(null);
