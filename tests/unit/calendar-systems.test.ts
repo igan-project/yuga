@@ -14,7 +14,7 @@ import fc from "fast-check";
 import moment from "moment";
 // @ts-expect-error -- moment-hijri has no types, it extends the `moment` it is given.
 import momentHijri from "moment-hijri";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import * as arb from "./arbitraries.js";
 
 dayjs.extend(jalaliday);
@@ -1209,8 +1209,8 @@ describe("Never throws", () => {
 
   it("should measure and move long spans in every calendar without Temporal's, Chinese months by the moon", () => {
     // NOTE: The calendars that call Temporal's for a long span, all of them named. WebKit's
-    // Chinese and Dangi months are ISO's past about 10,000 years, its `add` is Temporal's (and
-    // takes no time there).
+    // Chinese and Dangi months are ISO's past about 10,000 years, they are its own `add` and
+    // `until`'s (which take no time there, see the next test).
     const long = everyCalendar.flatMap((id) => {
       if (/chinese|dangi/.test(id) && !isLunar(id)) return [];
 
@@ -1246,6 +1246,73 @@ describe("Never throws", () => {
       ["2033-12-01", "1700-04-04"],
     ] as const) {
       expect(yuga.$.calendar.months!(chinese(a), chinese(b))).toBe(until(a, b));
+    }
+  });
+
+  // NOTE: In every engine, WebKit's months that are ISO's too: the months from the start are
+  // whole between the month added and the next one (`monthDiff` anchors on them).
+  it("should count the whole months across the range in the Chinese and Dangi calendars", () => {
+    for (const id of ["chinese", "dangi"]) {
+      const [bottom, now, top] = [-8.64e15, Date.now(), 8.64e15].map((at) =>
+        yuga(at).withCalendar(id)
+      );
+
+      // NOTE: From the ends to now (from one end to the other, the month after is past the range
+      // and the fraction is `NaN`).
+      for (const [from, to] of <[yuga.Yuga, yuga.Yuga][]>[
+        [bottom, now],
+        [now, top],
+      ]) {
+        const whole = to.diff(from, "month");
+
+        expect([
+          id,
+          +from,
+          Number.isInteger(whole),
+          +from.add(whole, "month") <= +to,
+          !(+from.add(whole + 1, "month") <= +to),
+        ]).toEqual([id, +from, true, true, true]);
+      }
+    }
+  });
+
+  it("should add and count months with Temporal when the engine can't build the dates at the ends", async () => {
+    const { PlainDate } = Temporal;
+    // NOTE: A fresh extension, whose check of the engine's months hasn't run, in WebKit's way of
+    // failing past about 80,000 years ("Failed to read calendar fields from ICU").
+    const throwing = new Proxy(PlainDate, {
+      construct(target, args: ConstructorParameters<typeof PlainDate>) {
+        if (Math.abs(args[0]) > 200_000) throw new RangeError("Failed to read calendar fields");
+
+        return new target(...args);
+      },
+    });
+
+    vi.resetModules();
+
+    const { yuga: fresh } = await import("@/index.js");
+    const { calendarSystems: extension } = await import("@/extension/calendar-systems/index.js");
+
+    fresh.extend(extension);
+    Temporal.PlainDate = throwing;
+
+    try {
+      const date = fresh.utc("2024-05-15T10:00:00").withCalendar("chinese");
+      const zoned = zonedOf(+date, "UTC", "chinese");
+
+      for (const months of [1, 1, 13, -40])
+        expect(+date.add(months, "month")).toBe(zoned.add({ months }).epochMilliseconds);
+      expect(date.add(1, "month").diff(date, "month")).toBe(1);
+
+      // NOTE: The months are Temporal's then, from a date later in its month too.
+      const [late, early] = [date.date(20), date.add(1, "month").date(5)];
+
+      expect([
+        fresh.$.calendar.months!(late, early),
+        fresh.$.calendar.months!(early, late),
+      ]).toEqual([1, -1]);
+    } finally {
+      Temporal.PlainDate = PlainDate;
     }
   });
 

@@ -389,10 +389,22 @@ const monthAt = (calendar: Arithmetic, index: number): number[] | undefined => {
 };
 
 /**
- * Whether the engine's Chinese and Dangi months are lunar to the ends of the range. WebKit's are
- * ISO's past about 10,000 years (its `add` doesn't count lunar months there).
+ * Whether the engine's months of the Chinese (or Dangi) calendar are lunar to both ends of the
+ * range, by calendar. WebKit's are ISO's past about 10,000 years, its `add` and `until` count those
+ * (and take no time there). An engine that can't build the dates isn't counted on either.
  */
-let lunar: boolean | undefined;
+const lunar: Record<string, boolean> = {};
+
+const isLunar = (id: string): boolean =>
+  (lunar[id] ??= (() => {
+    try {
+      return [-271820, 275759].every(
+        (year) => new Temporal.PlainDate(year, 1, 15, id).daysInMonth < 31
+      );
+    } catch {
+      return false;
+    }
+  })());
 
 /**
  * Whether days since 1970-01-01 are a date of Temporal's range (-271821-04-19 to 275760-09-13).
@@ -719,15 +731,42 @@ export const calendarSystems: yuga.Extension<undefined> = (_, Yuga, factory) => 
     const from = calendar && dateOf(calendar, isoDayOf(<Instance>a));
     const to = calendar && dateOf(calendar, isoDayOf(<Instance>b));
 
+    if (from && to)
+      return (
+        monthsBefore(calendar!, to[0]!) + to[1]! - monthsBefore(calendar!, from[0]!) - from[1]!
+      );
+
+    if (id !== "chinese" && id !== "dangi") return (b.y - a.y) * 12 + b.M - a.M;
+
     // NOTE: Not Temporal's `until`, whose time grows with the square of the span (a second for
     // 20,000 Chinese years). The other calendars have 12 months a year. A Chinese (and Dangi) month
     // starts on a new moon: the days between the first days of the months over the mean synodic
-    // month are within 0.04 of a whole number of months, in the whole range of dates.
-    return from && to
-      ? monthsBefore(calendar!, to[0]!) + to[1]! - monthsBefore(calendar!, from[0]!) - from[1]!
-      : id === "chinese" || id === "dangi"
-        ? Math.round((isoDayOf(b) - b.D - isoDayOf(a) + a.D) / 29.530588853)
-        : (b.y - a.y) * 12 + b.M - a.M;
+    // month are within 0.04 of a whole number of months, in the whole range of dates. An engine
+    // whose months aren't lunar (WebKit's ISO ones) counts its own, `hooks.add` adds them.
+    if (!isLunar(id)) {
+      try {
+        // NOTE: Temporal's whole months between the dates, or one more to the month of `b` (a date
+        // later in its month than `b`'s). Not the first days of the months, which can be past the
+        // range of dates.
+        const start = zonedOf(<Instance>a, id).toPlainDate();
+        const end = zonedOf(<Instance>b, id).toPlainDate();
+        const { months } = start.until(end, { largestUnit: "months" });
+        const sign = end.until(start).sign < 0 ? 1 : -1;
+        let next: Temporal.PlainDate | undefined;
+
+        try {
+          next = start.add({ months: months + sign });
+        } catch {
+          // NOTE: Past the range of dates, the month of `b` is `months` on.
+        }
+
+        return next?.year === end.year && next.monthCode === end.monthCode ? months + sign : months;
+      } catch {
+        // NOTE: The engine can't (WebKit's dates about 80,000 years on), the moon still can.
+      }
+    }
+
+    return Math.round((isoDayOf(b) - b.D - isoDayOf(a) + a.D) / 29.530588853);
   };
 
   /**
@@ -795,11 +834,7 @@ export const calendarSystems: yuga.Extension<undefined> = (_, Yuga, factory) => 
           month: index - 12 * year + 1,
           day: D,
         });
-      } else if (
-        months &&
-        (id === "chinese" || id === "dangi") &&
-        (lunar ??= new Temporal.PlainDate(275759, 1, 15, id).daysInMonth < 31)
-      ) {
+      } else if (months && (id === "chinese" || id === "dangi") && isLunar(id)) {
         // NOTE: perf, Temporal's `add` of Chinese (and Dangi) months takes time that grows with
         // them (30 ms for 6.77 million in V8). A month starts on a new moon (see `hooks.months`):
         // the first day of the month so many months on is within 2 days of the mean synodic
