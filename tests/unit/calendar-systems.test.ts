@@ -1126,3 +1126,42 @@ describe("Never throws", () => {
     expect([...thrown].slice(0, 20)).toEqual([]);
   });
 });
+
+describe("The calendar of a locale name with other parts", () => {
+  const date = yuga.utc("2024-03-20");
+
+  it.each([
+    // NOTE: A `-u` left without keys goes, and so does the calendar before the private use part.
+    ["de-u-ca-hebrew-x-foo", "hebrew", "de-x-foo", "de-u-ca-persian-x-foo"],
+    ["de-u-ca-hebrew-t-en", "hebrew", "de-t-en", "de-t-en-u-ca-persian"],
+    [
+      "de-u-ca-hebrew-nu-latn-x-foo",
+      "hebrew",
+      "de-u-nu-latn-x-foo",
+      "de-u-nu-latn-ca-persian-x-foo",
+    ],
+    // NOTE: Names are lowercase.
+    ["de-U-CA-hebrew", "hebrew", "de", "de-u-ca-persian"],
+    // NOTE: A `-u-ca` in the private use part isn't a calendar.
+    ["de-x-u-ca-hebrew", "iso8601", "de-x-u-ca-hebrew", "de-u-ca-persian-x-u-ca-hebrew"],
+    ["de-x-foo", "iso8601", "de-x-foo", "de-u-ca-persian-x-foo"],
+    // NOTE: The same as before.
+    ["de-u-ca-hebrew", "hebrew", "de", "de-u-ca-persian"],
+    ["fa-IR-u-ca-persian", "persian", "fa-ir", "fa-ir-u-ca-persian"],
+    ["de-u-nu-latn-ca-hebrew", "hebrew", "de-u-nu-latn", "de-u-nu-latn-ca-persian"],
+    ["de-u-ca-hebrew-nu-latn", "hebrew", "de-u-nu-latn", "de-u-nu-latn-ca-persian"],
+    ["de-u-nu-latn", "iso8601", "de-u-nu-latn", "de-u-nu-latn-ca-persian"],
+    ["de", "iso8601", "de", "de-u-ca-persian"],
+  ])("should read %j as %j, without it %j and in Persian %j", (name, id, iso, persian) => {
+    const instance = date.locale(name);
+
+    expect(instance.calendarId()).toBe(id);
+    expect(instance.withCalendar("iso8601").locale()).toBe(iso);
+    expect(instance.withCalendar("persian").locale()).toBe(persian);
+    // NOTE: Names `Intl` accepts, the month names are its own (not English's).
+    expect(Intl.getCanonicalLocales([iso, persian])).toHaveLength(2);
+    expect(instance.withCalendar("persian").format("MMMM")).toBe(
+      intl(date.valueOf(), name.slice(0, 2), "persian", "month", { month: "long" })
+    );
+  });
+});
