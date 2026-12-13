@@ -399,15 +399,22 @@ const monthAt = (calendar: Arithmetic, index: number): number[] | undefined => {
 };
 
 /**
+ * Whether a calendar (`idOf`) is Chinese or Dangi, lunisolar: its months start on new moons, a year
+ * has 12 or 13 (see `hooks.months` and `hooks.add`), and they are read once a year (see
+ * `lunarYearOf`). Whether the engine's months are lunar to the end of the range is `isLunar`.
+ */
+const lunar = (id: string): boolean => id === "chinese" || id === "dangi";
+
+/**
  * Whether the engine's months of the Chinese (or Dangi) calendar are lunar to the end of the range,
  * by calendar. WebKit's (macOS and Linux) are ISO's past about 10,000 years, its `add` and `until`
  * count those (and take no time there). An engine that can't build the date isn't counted on
  * either.
  */
-const lunar: Record<string, boolean> = {};
+const lunarEngine: Record<string, boolean> = {};
 
 const isLunar = (id: string): boolean =>
-  (lunar[id] ??= (() => {
+  (lunarEngine[id] ??= (() => {
     try {
       return new Temporal.PlainDate(275759, 1, 15, id).daysInMonth < 31;
     } catch {
@@ -437,6 +444,113 @@ const rulesOf = (id: string, year: number): Arithmetic | undefined => {
   const calendar = arithmetic[id];
 
   return calendar && !outside(calendar, year) ? calendar : undefined;
+};
+
+/**
+ * The months of the Chinese and Dangi years read so far, by calendar and year (at most 500): the
+ * year, then the first day (since 1970-01-01) of each of its months and of the next year (only the
+ * first and the next for a year whose months are Temporal's, see `lunarYearOf`).
+ *
+ * NOTE: perf, WebKit reads a Chinese date's `month` in 340 µs and its `year` in 160 µs far from
+ * 2024 (45 and 20 µs in 2024), its `day` and `dayOfYear` in 17 µs. A year's months are read once,
+ * with `year` once and `day` once or twice a month (about 500 µs, what a date took), then a date of
+ * the year is a lookup.
+ */
+const lunarYears = new Map<string, number[]>();
+
+/**
+ * The months (see `lunarYears`) of the Chinese or Dangi year that has a day (since 1970-01-01),
+ * looked up in `year` and the one before it, `undefined` where Temporal can't read them (past the
+ * range of dates).
+ */
+const lunarYearOf = (id: string, day: number, year: number): number[] | undefined => {
+  for (const kept of [lunarYears.get(id + year), lunarYears.get(id + (year - 1))])
+    if (kept && day >= kept[1]! && day < kept[kept.length - 1]!)
+      return kept.length > 3 ? kept : undefined;
+
+  const at = (of: number) => {
+    const [isoYear, isoMonth, isoDate] = isoOf(of);
+
+    return new Temporal.PlainDate(isoYear!, isoMonth!, isoDate!, id);
+  };
+  let months: number[] = [];
+  let start = NaN;
+  let end = NaN;
+
+  try {
+    const date = at(day);
+
+    start = day - date.dayOfYear + 1;
+    end = start + date.daysInYear;
+    months = [date.year, start];
+
+    // NOTE: A month has 29 or 30 days: its 30th day is the next month's first, or its own 30th and
+    // the next day a first. Otherwise the year's months are Temporal's: far from now WebKit's months
+    // are the ISO ones (where `isLunar` is false, its years near now are still lunar and kept), and
+    // a few of its months have a day 0 (2057-09-28 is the Chinese M09 0).
+    while (start < end) {
+      const thirtieth = at(start + 29).day;
+      const length = thirtieth === 1 ? 29 : thirtieth === 30 && at(start + 30).day === 1 ? 30 : NaN;
+
+      months.push((start += length));
+    }
+  } catch {
+    // NOTE: A month past the range of dates (the ends of the range), the year is Temporal's.
+    start = NaN;
+  }
+
+  if (!months.length) return undefined;
+  if (lunarYears.size > 499) lunarYears.clear();
+  // NOTE: perf, a year whose months aren't kept is known too (its first and next first days), it
+  // isn't read again.
+  lunarYears.set(id + months[0], start === end ? months : [months[0]!, months[1]!, end]);
+
+  return start === end ? months : undefined;
+};
+
+/**
+ * The `[year, month, date]` (the month from 1) of a day (since 1970-01-01) in the ISO year `year`,
+ * in the Chinese or Dangi calendar `id`, `undefined` where Temporal can't read the year (see
+ * `lunarYearOf`).
+ */
+const lunarDateOf = (id: string, day: number, year: number): number[] | undefined => {
+  const months = lunarYearOf(id, day, year);
+  let month = 1;
+
+  if (!months) return undefined;
+  while (months[month + 1]! <= day) month++;
+
+  return [months[0]!, month, day - months[month]! + 1];
+};
+
+/**
+ * The first day (since 1970-01-01) of a month counted from the first of a Chinese or Dangi year
+ * (from 0, past the year's months it is the next year's), `undefined` 1200 months away or more (or
+ * `NaN`) or where Temporal can't read the years (see `lunarYearOf`).
+ *
+ * NOTE: The year is the one July of the same ISO year is in (or it is Temporal's).
+ */
+const lunarMonthAt = (id: string, year: number, index: number): number | undefined => {
+  const step = (months: number[], by: number) =>
+    lunarYearOf(id, by > 0 ? months[months.length - 1]! : months[1]! - 1, months[0]! + by);
+  // NOTE: More than 100 years away (or `NaN`) is Temporal's, without reading the years between.
+  let months = Math.abs(index) < 1200 ? lunarYearOf(id, dayOf(year, 7, 1), year) : undefined;
+
+  if (months?.[0] === year)
+    for (let steps = 0; months && steps < 100; steps++) {
+      const count = months.length - 2;
+
+      if (index >= 0 && index < count) return months[index + 1];
+      if (index < 0) {
+        months = step(months, -1);
+        index += months ? months.length - 2 : 0;
+      } else {
+        index -= count;
+        months = step(months, 1);
+      }
+    }
+
+  return undefined;
 };
 
 /**
@@ -694,8 +808,10 @@ export const calendarSystems: yuga.Extension<undefined> = (_, Yuga, factory) => 
 
       // NOTE: The ISO fields are the wall clock, a date in another calendar needs no time zone (and
       // the ends of the range of epochs are inside the range of dates, in any calendar).
+      const isoDay = dayOf(fields[0]!, fields[1]! + 1, fields[2]!);
       const [year, month, date] =
-        (calendar && dateOf(calendar, dayOf(fields[0]!, fields[1]! + 1, fields[2]!))) ||
+        (calendar && dateOf(calendar, isoDay)) ||
+        (lunar(id) && lunarDateOf(id, isoDay, fields[0]!)) ||
         (({ year: y, month: M, day }) => [y, M, day])(
           new Temporal.PlainDate(fields[0]!, fields[1]! + 1, fields[2]!, id)
         );
@@ -736,6 +852,10 @@ export const calendarSystems: yuga.Extension<undefined> = (_, Yuga, factory) => 
         ? epochOf(day + Math.trunc(date!) - 1, time, zone, prefer)
         : NaN;
 
+    const first = lunar(id) ? lunarMonthAt(id, whole, Math.trunc(month!)) : undefined;
+
+    if (first !== undefined) return epochOf(first + Math.trunc(date!) - 1, time, zone, prefer);
+
     try {
       const iso = Temporal.PlainDate.from({
         calendar: id,
@@ -768,7 +888,7 @@ export const calendarSystems: yuga.Extension<undefined> = (_, Yuga, factory) => 
         monthsBefore(calendar!, to[0]!) + to[1]! - monthsBefore(calendar!, from[0]!) - from[1]!
       );
 
-    if (id !== "chinese" && id !== "dangi") return (b.y - a.y) * 12 + b.M - a.M;
+    if (!lunar(id)) return (b.y - a.y) * 12 + b.M - a.M;
 
     // NOTE: Not Temporal's `until`, whose time grows with the square of the span (a second for
     // 20,000 Chinese years). The other calendars have 12 months a year. A Chinese (and Dangi) month
@@ -878,7 +998,7 @@ export const calendarSystems: yuga.Extension<undefined> = (_, Yuga, factory) => 
           month: index - 12 * year + 1,
           day: D,
         });
-      } else if (months && (id === "chinese" || id === "dangi") && isLunar(id)) {
+      } else if (months && lunar(id) && isLunar(id)) {
         // NOTE: perf, Temporal's `add` of Chinese (and Dangi) months takes time that grows with
         // them (30 ms for 6.77 million in V8). A month starts on a new moon (see `hooks.months`):
         // the first day of the month so many months on is within 2 days of the mean synodic
@@ -930,6 +1050,17 @@ export const calendarSystems: yuga.Extension<undefined> = (_, Yuga, factory) => 
         unit === "M"
           ? day! + length!
           : monthAt(calendar, unit === "y" ? monthsBefore(calendar, y + 1) : first + 3)?.[0];
+    } else if (lunar(id)) {
+      // NOTE: perf, Temporal's Chinese and Dangi months are slow in WebKit (see `lunarYears`).
+      const first = unit === "y" ? 0 : M - (unit === "q" ? M % 3 : 0);
+
+      start = lunarMonthAt(id, y, first);
+      end =
+        start === undefined
+          ? undefined
+          : unit === "y"
+            ? lunarMonthAt(id, y + 1, 0)
+            : lunarMonthAt(id, y, first + (unit === "M" ? 1 : 3));
     }
 
     // NOTE: Temporal's dates are within its range (the first day, then the next first day when
