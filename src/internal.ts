@@ -359,8 +359,7 @@ export const systemWindowOf = (instance: yuga.Yuga): OffsetWindow => {
  * fields rather than the calendar's date (see `wallOf`).
  */
 export const isoWallOf = (instance: yuga.Yuga): Wall => {
-  const writable = <Writable>instance;
-  const c = writable.$c ?? (instance.year(), writable.$c!);
+  const c = fieldsOf(instance);
   const at = c.length > 10 ? 10 : 0;
 
   return [c[at]!, c[at + 1]!, c[at + 2]!, c[3]!, c[4]!, c[5]!, c[6]!];
@@ -626,8 +625,7 @@ export const hasCalendar = (instance: yuga.Yuga): boolean =>
  * (CI's Xeon). Invalid fields are all `NaN`.
  */
 export const weekOfYear = (instance: yuga.Yuga, weekStart: number, minimalDays: number): number => {
-  const writable = <Writable>instance;
-  const fields = writable.$c ?? (instance.year(), writable.$c!);
+  const fields = fieldsOf(instance);
   // NOTE: In another calendar the ISO date is after the calendar's.
   const at = hasCalendar(instance) ? 10 : 0;
   const y = fields[at]!;
@@ -749,14 +747,19 @@ export const fieldsAt = (epoch: number, timeZone: string | undefined): number[] 
 const utcWindow: OffsetWindow = [-Infinity, Infinity, 0];
 
 /**
+ * The cached unit fields of an instance and its offset (see `fieldsAt`), all of them computed
+ * together on the first read of any (the cascade).
+ */
+export const fieldsOf = (instance: yuga.Yuga): number[] =>
+  ((<Writable>instance).$c ??= fieldsAt(instance.$e, instance.$z));
+
+/**
  * The wall-clock values of an instance.
  */
 export const wallOf = (instance: yuga.Yuga): Wall => {
   // NOTE: perf, reads the fields cache rather than going through seven accessors, and copies it
-  // into an array literal (faster than `slice`). A call builds the cache (a property read could be
-  // dropped by the minifier).
-  const writable = <Writable>instance;
-  const c = writable.$c ?? (instance.year(), writable.$c!);
+  // into an array literal (faster than `slice`).
+  const c = fieldsOf(instance);
 
   return [c[0]!, c[1]!, c[2]!, c[3]!, c[4]!, c[5]!, c[6]!];
 };
