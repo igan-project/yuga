@@ -863,8 +863,8 @@ const addedByTemporal = (instance: yuga.Yuga, months: number): number[] => {
 };
 
 /**
- * Whether the engine's Chinese (or Dangi) months are lunar to the end of the range (WebKit's on
- * macOS are ISO's past about 10,000 years), the extension's check.
+ * Whether the engine's Chinese (or Dangi) months are lunar to the end of the range (WebKit's are
+ * ISO's past about 10,000 years), the extension's check.
  */
 const isLunar = (id: string): boolean => {
   try {
