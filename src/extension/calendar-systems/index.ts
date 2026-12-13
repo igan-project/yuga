@@ -77,15 +77,19 @@ declare module "yugajs" {
 
 /**
  * The calendar of a locale name (`-u-ca-persian`, with the values of other keywords before it), the
- * part before it, and the one after. Read in the part before `privateUse` only.
+ * part before it, and the one after. Read in the part before `beforePrivateUse` only.
  */
 const CA = /(-u(?:-[a-z\d]{2,8})*?)-ca((?:-[a-z\d]{3,8})+)/;
 
 /**
- * Where the private use part of a locale name starts (`-x-`, its `-u-ca` isn't an extension), the
- * length of the name without one.
+ * The part of a locale name before its private use part (`-x-`, its `-u-ca` isn't an extension).
  */
-const privateUse = (name: string): number => (name + "-x-").search(/-x-/);
+const beforePrivateUse = (name: string): string => {
+  const at = name.indexOf("-x-");
+
+  // NOTE: perf, a name without one (most) isn't copied.
+  return at < 0 ? name : name.slice(0, at);
+};
 
 /**
  * The calendar ids of locale names for the hooks, `""` for the ISO calendar (and Gregorian, whose
@@ -132,7 +136,7 @@ const canonical = (id: string): string => {
  * The calendar of a locale name, `undefined` for none or an unknown one (`Intl` ignores those).
  */
 const known = (name: string): string | undefined => {
-  const id = CA.exec(name.slice(0, privateUse(name)))?.[2]!.slice(1);
+  const id = CA.exec(beforePrivateUse(name))?.[2]!.slice(1);
 
   // NOTE: perf, a name without a calendar isn't looked up (2 µs).
   return (id && canonical(id)) || undefined;
@@ -601,19 +605,22 @@ export const calendarSystems: yuga.Extension<undefined> = (_, Yuga, factory) => 
     let name = byCalendar?.get(calendar);
 
     if (name === undefined) {
-      // NOTE: A `-u` left without keys (at the end or before another singleton) goes too, `Intl`
-      // rejects it. The calendar goes after the `-u` keys (or in a `-u` of its own), before the
-      // private use part.
-      const at = privateUse(base);
-      const head = base
-        .slice(0, at)
-        .replace(CA, "$1")
-        .replace(/-u(?=$|-[a-z\d]-)/, "");
-      const stripped = head + base.slice(at);
+      // NOTE: Every `ca` key of the `-u` extension goes (with or without a value), and so does a
+      // `-u` left without keys, `Intl` rejects it. The calendar goes after the `-u` keys (or in a
+      // `-u` of its own), before the private use part.
+      const before = beforePrivateUse(base);
+      const rest = base.slice(before.length);
+      const head = before.replace(/-u(?![^-])((?:-[a-z\d]{2,8})*)/, (_match, keys: string) => {
+        const kept = keys.replace(/-ca(?![^-])(?:-[a-z\d]{3,8}(?![^-]))*/g, "");
+
+        return kept && `-u${kept}`;
+      });
+      // NOTE: The locale without the calendar is resolved (built out of `Intl` when it's a tag),
+      // the one of the calendar has its data.
+      const stripped = factory.locale(head + rest, undefined, true) ?? head + rest;
       const full =
-        (/-u-/.test(head)
-          ? head.replace(/-u(?:-[a-z\d]{2,8})+/, `$&-ca-${calendar}`)
-          : `${head}-u-ca-${calendar}`) + base.slice(at);
+        head.replace(/-u(?![^-])(?:-[a-z\d]{2,8})*|$/, (keys) => `${keys || "-u"}-ca-${calendar}`) +
+        rest;
 
       name =
         calendar === "iso8601"

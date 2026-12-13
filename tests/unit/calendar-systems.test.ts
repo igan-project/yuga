@@ -1130,38 +1130,59 @@ describe("Never throws", () => {
 describe("The calendar of a locale name with other parts", () => {
   const date = yuga.utc("2024-03-20");
 
+  /**
+   * A part of the date in `Intl`, in the Gregorian calendar.
+   */
+  const gregorian = (locale: string, options: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat(locale, { calendar: "gregory", timeZone: "UTC", ...options }).format(
+      date.valueOf()
+    );
+
+  // NOTE: A language of its own for each, not built yet: a locale without the calendar is resolved
+  // (not English).
   it.each([
     // NOTE: A `-u` left without keys goes, and so does the calendar before the private use part.
-    ["de-u-ca-hebrew-x-foo", "hebrew", "de-x-foo", "de-u-ca-persian-x-foo"],
-    ["de-u-ca-hebrew-t-en", "hebrew", "de-t-en", "de-t-en-u-ca-persian"],
+    ["it-u-ca-hebrew-x-foo", "hebrew", "it-x-foo", "it-u-ca-persian-x-foo"],
+    ["nl-u-ca-hebrew-t-en", "hebrew", "nl-t-en", "nl-t-en-u-ca-persian"],
     [
-      "de-u-ca-hebrew-nu-latn-x-foo",
+      "pt-u-ca-hebrew-nu-latn-x-foo",
       "hebrew",
-      "de-u-nu-latn-x-foo",
-      "de-u-nu-latn-ca-persian-x-foo",
+      "pt-u-nu-latn-x-foo",
+      "pt-u-nu-latn-ca-persian-x-foo",
     ],
     // NOTE: Names are lowercase.
-    ["de-U-CA-hebrew", "hebrew", "de", "de-u-ca-persian"],
+    ["sv-U-CA-hebrew", "hebrew", "sv", "sv-u-ca-persian"],
     // NOTE: A `-u-ca` in the private use part isn't a calendar.
-    ["de-x-u-ca-hebrew", "iso8601", "de-x-u-ca-hebrew", "de-u-ca-persian-x-u-ca-hebrew"],
-    ["de-x-foo", "iso8601", "de-x-foo", "de-u-ca-persian-x-foo"],
+    ["da-x-u-ca-hebrew", "iso8601", "da-x-u-ca-hebrew", "da-u-ca-persian-x-u-ca-hebrew"],
+    ["pl-x-foo", "iso8601", "pl-x-foo", "pl-u-ca-persian-x-foo"],
+    // NOTE: Every `ca` key goes, with or without a value, and only in the `-u` extension (`-ca`
+    // is a region, Canada).
+    ["tr-u-ca-hebrew-ca-buddhist", "hebrew", "tr", "tr-u-ca-persian"],
+    ["uk-u-ca", "iso8601", "uk", "uk-u-ca-persian"],
+    ["ro-u-ca-nu-latn", "iso8601", "ro-u-nu-latn", "ro-u-nu-latn-ca-persian"],
+    ["es-ca-u-ca-hebrew", "hebrew", "es-ca", "es-ca-u-ca-persian"],
     // NOTE: The same as before.
-    ["de-u-ca-hebrew", "hebrew", "de", "de-u-ca-persian"],
+    ["fi-u-ca-hebrew", "hebrew", "fi", "fi-u-ca-persian"],
     ["fa-IR-u-ca-persian", "persian", "fa-ir", "fa-ir-u-ca-persian"],
-    ["de-u-nu-latn-ca-hebrew", "hebrew", "de-u-nu-latn", "de-u-nu-latn-ca-persian"],
-    ["de-u-ca-hebrew-nu-latn", "hebrew", "de-u-nu-latn", "de-u-nu-latn-ca-persian"],
-    ["de-u-nu-latn", "iso8601", "de-u-nu-latn", "de-u-nu-latn-ca-persian"],
+    ["nb-u-nu-latn-ca-hebrew", "hebrew", "nb-u-nu-latn", "nb-u-nu-latn-ca-persian"],
+    ["hu-u-ca-hebrew-nu-latn", "hebrew", "hu-u-nu-latn", "hu-u-nu-latn-ca-persian"],
+    ["el-u-nu-latn", "iso8601", "el-u-nu-latn", "el-u-nu-latn-ca-persian"],
     ["de", "iso8601", "de", "de-u-ca-persian"],
   ])("should read %j as %j, without it %j and in Persian %j", (name, id, iso, persian) => {
     const instance = date.locale(name);
+    const language = name.slice(0, 2);
 
     expect(instance.calendarId()).toBe(id);
     expect(instance.withCalendar("iso8601").locale()).toBe(iso);
     expect(instance.withCalendar("persian").locale()).toBe(persian);
-    // NOTE: Names `Intl` accepts, the month names are its own (not English's).
+    // NOTE: Names `Intl` accepts, with the names of the language (not English's).
     expect(Intl.getCanonicalLocales([iso, persian])).toHaveLength(2);
-    expect(instance.withCalendar("persian").format("MMMM")).toBe(
-      intl(date.valueOf(), name.slice(0, 2), "persian", "month", { month: "long" })
+    expect(instance.withCalendar("iso8601").format("dddd MMMM")).toBe(
+      `${gregorian(language, { weekday: "long" })} ${gregorian(language, { month: "long" })}`
     );
+    expect(instance.withCalendar("persian").format("dddd MMMM")).toBe(
+      `${gregorian(language, { weekday: "long" })} ${intl(date.valueOf(), language, "persian", "month", { month: "long" })}`
+    );
+    expect(instance.withCalendar("iso8601").format("Do")).toBe(date.locale(language).format("Do"));
   });
 });
