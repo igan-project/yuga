@@ -370,7 +370,7 @@ export class Yuga {
   declare readonly year: yuga.Yuga["year"];
 
   /**
-   * NOTE: The quarter and week are computed on access since they are rarely used.
+   * NOTE: The quarter is computed on access since it is rarely used (the week is cached, see `w`).
    */
   get q(): number {
     // NOTE: perf, no `%`: once it has seen the `NaN` of an invalid instance, V8 computes it on
@@ -385,7 +385,7 @@ export class Yuga {
   get w(): number {
     // NOTE: perf, cached on first read (luxon's `possiblyCachedWeekData`), the arithmetic costs
     // more than a getter. It's the ISO week of the ISO date, so it holds in every locale and
-    // calendar. Instances are immutable, every new one (a clone too) starts without it.
+    // calendar. Every new instance starts without it, a clone too (see `clone`).
     return ((<Writable>(<unknown>this)).$w ??= weekOfYear(this, 1, 4));
   }
 
@@ -466,6 +466,8 @@ export class Yuga {
 
   clone(): yuga.Yuga {
     // NOTE: Copying the caches skips the cascade, instances are immutable so they still match.
+    // NOTE: The week isn't copied (`$w`), it costs `clone` and `locale` a load and a store for a
+    // rare second read.
     const { $e, $z, $l, $d, $c } = <Writable>(<unknown>this);
     const instance = <Writable>Yuga.create($e, $z, $l, $d);
 

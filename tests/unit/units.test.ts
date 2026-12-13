@@ -116,17 +116,25 @@ describe("Units", () => {
   it("should cache the week of each instance only", () => {
     // NOTE: The week is cached on first read, the instances made from one compute their own.
     const sunday = yuga(new Date(2024, 4, 19));
+    const cached = (instance: object) => (<{ $w?: number }>instance).$w;
 
+    expect(cached(sunday)).toBeUndefined();
     expect(sunday.week()).toBe(20);
+    expect(cached(sunday)).toBe(20);
     expect(sunday.week()).toBe(20);
+    expect(cached(sunday.clone())).toBeUndefined();
+    expect(cached(sunday.locale("en-gb"))).toBeUndefined();
     expect(sunday.clone().add(1, "day").week()).toBe(21);
     expect(sunday.set("date", 26).week()).toBe(21);
     expect(sunday.week(30).week()).toBe(30);
     expect(sunday.locale("en-gb").week()).toBe(20);
     expect(sunday.utc().startOf("year").week()).toBe(1);
     expect(sunday.week()).toBe(20);
-    expect(yuga(null).week()).toBeNaN();
-    expect(yuga(null).week()).toBeNaN();
+    const invalid = yuga(null);
+
+    expect(invalid.week()).toBeNaN();
+    expect(cached(invalid)).toBeNaN();
+    expect(invalid.week()).toBeNaN();
   });
 
   it("should use ISO weeks", () => {
