@@ -254,12 +254,11 @@ describe("core hooks", () => {
       Date,
     ]);
 
-    // NOTE: An object that reads as a unit still is one (`String` of it). With `object-support` a
-    // plain object is values by unit, as it was with its wrapper of `set`: its key `toString` is
-    // an unknown unit.
+    // NOTE: A unit is a string, an object that reads as one (`String` of it, Day.js's) is unknown.
+    // With `object-support` a plain object is values by unit: its key `toString` is unknown too.
     const unit = { toString: () => "hour" };
 
-    expect(instance.set(<never>unit, 3).hour()).toBe(3);
+    expect(instance.set(<never>unit, 3).isValid()).toBe(false);
     install(names);
     expect(instance.set(<never>unit, 3).isValid()).toBe(false);
     expect(instance.set(<never>null).isValid()).toBe(false);

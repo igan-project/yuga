@@ -99,17 +99,6 @@ export const shortUnits: Record<string, yuga.Unit.Short> = Object.setPrototypeOf
   null
 );
 
-/**
- * Any value as a string, `""` where `String` throws (an object without a primitive).
- */
-const stringOf = (value: unknown): string => {
-  try {
-    return String(value);
-  } catch {
-    return "";
-  }
-};
-
 let cached = 0;
 
 /**
@@ -135,21 +124,21 @@ export const shortUnit = (uglyUnit: string): yuga.Unit.Short => {
 
 /**
  * `shortUnit` of a unit that isn't one of the spellings read before. Anything that isn't a string
- * is read as its string, the same as Day.js (`""` where `String` throws), no unit is none.
+ * is none (Day.js reads its string: `["day"]` is a day there), so is no unit.
  *
  * NOTE: perf, `toLowerCase` allocates, the known mixed-case spellings (`Hour`, `DAYS`) are cached
  * in `spellings` once. Units can be user input, so unknown ones are never cached and the memo is
  * capped.
  */
 const slowUnit = (uglyUnit: unknown): yuga.Unit.Short => {
-  if (uglyUnit == null) return <yuga.Unit.Short>(<unknown>null);
+  if (typeof uglyUnit !== "string") return <yuga.Unit.Short>(<unknown>null);
 
-  const lower = stringOf(uglyUnit).toLowerCase();
+  const lower = uglyUnit.toLowerCase();
   // NOTE: An ISO week is a week: the same length, its bounds start on Monday (see `isoWeek`).
   // perf, not in `shortUnits`: more keys there make every lookup slower.
   const unit = shortUnits[lower] ?? (lower === "isoweek" || lower === "isoweeks" ? "w" : undefined);
 
-  if (unit && cached < 64 && typeof uglyUnit === "string") {
+  if (unit && cached < 64) {
     spellings[uglyUnit] = unit;
     cached++;
   }

@@ -14,8 +14,9 @@ export interface BusinessDaysConfig {
    * The weekdays that are working days (0 is Sunday). The locale's non-weekend days by default
    * (`Intl.Locale#getWeekInfo()`: Monday to Friday in `en`, Sunday to Thursday in `he-IL`).
    *
-   * NOTE: A value that isn't a weekday (`-1`, `"x"`) is ignored. Without any working day nothing is
-   * a business day: `businessAdd` is invalid (but for 0) and the counts are 0.
+   * NOTE: A value that isn't a weekday (`-1`, `7`, `1.5`, `Infinity`, `"x"`) is ignored. Without
+   * any working day nothing is a business day: `businessAdd` is invalid (but for 0) and the counts
+   * are 0.
    */
   workingDays?: readonly number[];
 
@@ -232,9 +233,10 @@ export const businessDays: yuga.Extension<BusinessDaysConfig | undefined> = (
         workingDays = [0, 1, 2, 3, 4, 5, 6].filter((day) => !weekend.includes(day || 7));
       }
 
-      // NOTE: Anything but a weekday is ignored, the mask can be empty.
+      // NOTE: Anything but a weekday (an integer from 0 to 6) is ignored, the mask can be empty.
       const mask = (Array.isArray(workingDays) ? workingDays : []).reduce(
-        (bits: number, day) => bits | ((day = $.number(day)) >= 0 ? 1 << (day % 7) : 0),
+        (bits: number, day) =>
+          bits | (Number.isInteger((day = $.number(day))) && day >= 0 && day < 7 ? 1 << day : 0),
         0
       );
       const fn = typeof holidays === "function" ? holidays : undefined;
@@ -382,6 +384,9 @@ export const businessDays: yuga.Extension<BusinessDaysConfig | undefined> = (
         sign > 0
           ? count(result, this, now, before + 1, day + 1)
           : count(result, this, now, day, before);
+
+      // NOTE: A span the holidays' function can't be called for (see `count`) is invalid.
+      if (have !== have) return this.add(NaN, "day");
     }
 
     return this.add(day - now, "day");

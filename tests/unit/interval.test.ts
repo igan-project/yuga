@@ -1,4 +1,5 @@
 // cspell:ignore mai juin
+import { fiscal } from "@/extension/fiscal/index.js";
 import { yuga } from "@/index.js";
 import { interval } from "@/plugin/interval/index.js";
 import { test } from "@fast-check/vitest";
@@ -8,6 +9,7 @@ import { describe, expect, it } from "vitest";
 import { zones } from "./arbitraries.js";
 
 yuga.plug(interval);
+yuga.extend(fiscal, { startMonth: 3 });
 
 type YugaInterval = yuga.Interval;
 
@@ -238,6 +240,10 @@ describe("Reading", () => {
     expect(yuga.interval("2024-01-31T10:00/2024-02-02T10:00").count("D")).toBe(3);
     expect(yuga.interval("2024-01-31T10:00/2024-02-02T10:00").count("Days")).toBe(3);
     expect(yuga.interval("2024-01-31/2024-07-01").count("quarter")).toBe(2);
+    // NOTE: An extension's units are `diff`'s (fiscal years from April), unknown ones `NaN`.
+    expect(yuga.interval("2024-01-31/2024-07-01").count(<never>"fiscalYear")).toBe(2);
+    expect(yuga.interval("2024-01-31/2024-07-01").count(<never>"fiscalQuarter")).toBe(2);
+    expect(yuga.interval("2024-01-31/2024-07-01").count(<never>"bogus")).toBeNaN();
     expect(yuga.interval("2024-05-13", "2024-05-20").count(<never>"isoWeeks")).toBe(1);
     expect(yuga.interval("2024-01-31", "2024-02-01T00:00:00.001").count("month")).toBe(2);
     expect(yuga.interval("2024-01-31T10:00", "2024-02-02T10:00").count("day")).toBe(3);

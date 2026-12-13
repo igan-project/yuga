@@ -1,3 +1,4 @@
+import { calendarSystems } from "@/extension/calendar-systems/index.js";
 import { customParseFormat } from "@/extension/custom-parse-format/index.js";
 import { iso } from "@/extension/iso/index.js";
 import { yuga } from "@/index.js";
@@ -135,6 +136,16 @@ describe("parseZone", () => {
     expect(yuga.parseZone("2024-01-01T10:00:00+05:00", undefined, "not a locale").locale()).toBe(
       "en"
     );
+  });
+
+  it("should have the global locale's name for an unknown one, not null", () => {
+    yuga.extend(calendarSystems);
+
+    const unknown = yuga.parseZone("2024-01-01T10:00:00+05:00", undefined, "not a locale");
+
+    expect((<{ $l: unknown }>(<unknown>unknown)).$l).toBe("en");
+    // NOTE: The calendar's locale is named after it (`null` threw a `TypeError`).
+    expect(unknown.withCalendar("persian").format("YYYY-MM-DD")).toBe("1402-10-11");
   });
 
   it("should keep the offset through add (a fixed offset has no DST)", () => {

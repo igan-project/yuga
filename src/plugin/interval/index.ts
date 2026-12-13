@@ -489,8 +489,9 @@ class Interval {
 
   count(unit?: yugaType.Unit | "isoWeek"): number {
     const [start, end] = bounds(this, unit);
-    // NOTE: The ISO week is a week long, the date's is a day. An unknown unit has `NaN` bounds.
-    const key = factory.$.unit(<yugaType.Unit>(unit ?? "ms"));
+    // NOTE: The ISO week is a week long, the date's is a day. A unit the core doesn't know is
+    // `diff`'s (an extension's `"fiscalYear"`), an unknown one is `NaN` there.
+    const key = factory.$.unit(<yugaType.Unit>(unit ?? "ms")) ?? unit;
 
     // NOTE: Both are starts of the unit, the difference is whole (rounded for floating point).
     return Math.round(

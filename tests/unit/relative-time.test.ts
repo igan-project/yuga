@@ -1,5 +1,10 @@
-// cspell:ignore heures heure Stunden dans mois demain hier dernier gestern
-import { relativeTime, relativeWords, unitWords } from "@/extension/relative-time/index.js";
+// cspell:ignore heures heure Stunden dans mois demain hier dernier gestern Wochen
+import {
+  relativeTime,
+  relativeWords,
+  unitWords,
+  type RelativeTimeThreshold,
+} from "@/extension/relative-time/index.js";
 import { Yuga, yuga } from "@/index.js";
 import dayjs from "dayjs";
 import dayjsRelativeTime from "dayjs/plugin/relativeTime.js";
@@ -330,7 +335,7 @@ describe("relativeTime never throws", () => {
   });
 
   it("Should use the default thresholds and rounding for ones that aren't", () => {
-    for (const thresholds of [{}, [], [{ l: "x" }], [{ l: "s", d: "bogus" }], null, 1, Symbol()]) {
+    for (const thresholds of [{}, [], [{ l: "x" }], [{ l: "ww", d: "week" }], null, 1, Symbol()]) {
       const options = <never>{ thresholds, rounding: thresholds };
 
       expect(start.from(after, options)).toBe(expected);
@@ -338,6 +343,48 @@ describe("relativeTime never throws", () => {
       expect(typeof start.fromNow(options)).toBe("string");
       expect(typeof start.toNow(options)).toBe("string");
     }
+  });
+
+  it("Should be invalid for a step in a unit that isn't one", () => {
+    expect(start.from(after, <never>{ thresholds: [{ l: "s", d: "bogus" }] })).toBe("Invalid Date");
+  });
+
+  it("Should use the steps of the keys a locale has, weeks too", () => {
+    const thresholds: RelativeTimeThreshold[] = [
+      { l: "s", r: 44, d: "second" },
+      { l: "m", r: 89 },
+      { l: "mm", r: 44, d: "minute" },
+      { l: "h", r: 89 },
+      { l: "hh", r: 21, d: "hour" },
+      { l: "d", r: 35 },
+      { l: "dd", r: 6, d: "day" },
+      { l: "w", r: 10 },
+      { l: "ww", r: 4, d: "week" },
+      { l: "M", r: 45, d: "day" },
+      { l: "MM", r: 10, d: "month" },
+      { l: "y", r: 17 },
+      { l: "yy", d: "year" },
+    ];
+    const weeks = yuga.locale(
+      {
+        ...yuga.en,
+        name: "en-weeks",
+        relativeTime: { future: "in %s", past: "%s ago", w: "a week", ww: "%d weeks" },
+      },
+      undefined,
+      true
+    )!;
+    const from = yuga("2024-05-01").locale(weeks);
+
+    expect(from.from(yuga("2024-05-22"), <never>{ thresholds })).toBe("3 weeks ago");
+    expect(from.from(yuga("2024-05-09"), <never>{ thresholds })).toBe("a week ago");
+    // NOTE: Installed, and with Intl's words (a locale without its own).
+    relativeTime({ thresholds }, Yuga, yuga);
+
+    expect(from.from(yuga("2024-05-22"))).toBe("3 weeks ago");
+    expect(yuga("2024-05-01").locale("de").from(yuga("2024-05-22"))).toBe("vor 3 Wochen");
+    // NOTE: English has no week words, its steps are the defaults.
+    expect(yuga("2024-05-01").from(yuga("2024-05-22"))).toMatch(/^21 days/);
   });
 
   it("Should use the defaults when installed with ones that aren't", () => {

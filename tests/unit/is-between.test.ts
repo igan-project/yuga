@@ -1,3 +1,4 @@
+import { fiscal } from "@/extension/fiscal/index.js";
 import { isBetween } from "@/extension/is-between/index.js";
 import { yuga } from "@/index.js";
 import dayjs from "dayjs";
@@ -5,6 +6,7 @@ import dayjsIsBetween from "dayjs/plugin/isBetween.js";
 import { afterEach, describe, expect, it } from "vitest";
 
 yuga.extend(isBetween);
+yuga.extend(fiscal, { startMonth: 3 });
 dayjs.extend(dayjsIsBetween);
 
 const inclusivities = [undefined, "()", "[]", "[)", "(]"] as const;
@@ -152,6 +154,15 @@ describe("Bad input", () => {
     expect(date.isBetween("2024-01-01", "2024-12-31", <never>"foo")).toBe(false);
     expect(date.isBetween("2024-01-01", "2024-12-31", <never>"foo", "[]")).toBe(false);
     expect(date.isBetween("2024-01-01", "2024-12-31", <never>Symbol("s"), "[]")).toBe(false);
+  });
+
+  it("should take the units an extension compares by (fiscal's)", () => {
+    // NOTE: The fiscal year from April 2024 to March 2025.
+    expect(date.isBetween("2024-04-01", "2025-03-31", <never>"fiscalYear", "[]")).toBe(true);
+    expect(date.isBetween("2024-01-01", "2024-12-31", <never>"fiscalYear", "[]")).toBe(true);
+    expect(date.isBetween("2024-01-01", "2024-03-31", <never>"fiscalYear", "[]")).toBe(false);
+    expect(date.isBetween("2024-04-01", "2024-06-30", <never>"fiscalQuarter", "()")).toBe(false);
+    expect(date.isBetween("2024-04-01", "2024-06-30", <never>"fiscalQuarter", "[]")).toBe(true);
   });
 
   it('should read an inclusivity that isn\'t a string as "()"', () => {

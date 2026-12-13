@@ -119,8 +119,10 @@ export interface RelativeTimeOptions {
  */
 export interface RelativeTimeThreshold {
   /**
-   * The key of the words, `"s"`, `"m"`, `"mm"`, `"h"`, `"hh"`, `"d"`, `"dd"`, `"M"`, `"MM"`, `"y"`
-   * or `"yy"`. Singular keys ("a minute") never show their count.
+   * The key of the words, `"s"`, `"m"`, `"mm"`, `"h"`, `"hh"`, `"d"`, `"dd"`, `"w"`, `"ww"`, `"M"`,
+   * `"MM"`, `"y"` or `"yy"`, or any other the locale's `relativeTime` has. Singular keys ("a
+   * minute") never show their count. A key the locale has no words for makes every step the default
+   * ones.
    */
   l: string;
   /**
@@ -195,13 +197,15 @@ const english: RelativeTimeStrings = {
 };
 
 /**
- * The `Intl` unit of a key's first letter, `"mm"` and `"m"` are minutes, `"M"` and `"MM"` months.
+ * The `Intl` unit of a key's first letter, `"mm"` and `"m"` are minutes, `"M"` and `"MM"` months,
+ * `"w"` and `"ww"` weeks.
  */
 const intlUnits: Record<string, Intl.RelativeTimeFormatUnit> = {
   s: "second",
   m: "minute",
   h: "hour",
   d: "day",
+  w: "week",
   M: "month",
   y: "year",
 };
@@ -305,18 +309,31 @@ const stringsOf = (locale: yuga.Locale): RelativeTimeStrings | undefined =>
 let options: RelativeTimeConfig = {};
 
 /**
- * Thresholds when they are ones: a list of steps, each with a key of the words (`"mm"`) and, when
- * it has one, a known unit (`"minute"`). `undefined` for anything else (`{}`, a step `{ l: "x" }`),
- * the defaults are used instead.
+ * Whether a locale has words for a key: its strings (or English's) when it has them, otherwise
+ * `Intl`'s units.
  */
-const thresholdsOf = (thresholds: unknown): readonly RelativeTimeThreshold[] | undefined =>
+const writes = (locale: yuga.Locale, key: string): boolean => {
+  const strings = stringsOf(locale);
+
+  return strings
+    ? (strings[key] ?? strings[key[0]!] ?? english[key] ?? english[key[0]!]) != null
+    : !!intlUnits[key[0]!];
+};
+
+/**
+ * Thresholds when they are ones: a list of steps, each with a key of the words (`"mm"`) the locale
+ * has (any string without a locale). `undefined` for anything else (`{}`, a step `{ l: "x" }`), the
+ * defaults are used instead. A step's unit is `diff`'s, an unknown one makes the words invalid.
+ */
+const thresholdsOf = (
+  thresholds: unknown,
+  locale?: yuga.Locale
+): readonly RelativeTimeThreshold[] | undefined =>
   Array.isArray(thresholds) &&
   thresholds.length &&
   thresholds.every(
     (step: RelativeTimeThreshold | null) =>
-      typeof step?.l === "string" &&
-      intlUnits[step.l[0]!] &&
-      (step.d === undefined || !!yuga.$.unit(step.d))
+      typeof step?.l === "string" && (!locale || writes(locale, step.l))
   )
     ? thresholds
     : undefined;
@@ -405,7 +422,10 @@ export const relativeWords = (
   config?: RelativeTimeConfig
 ): string => {
   const locale = yuga.locales[localeName] ?? yuga.en;
-  const thresholds = thresholdsOf(config?.thresholds) ?? options.thresholds ?? defaultThresholds;
+  const thresholds =
+    thresholdsOf(config?.thresholds, locale) ??
+    thresholdsOf(options.thresholds, locale) ??
+    defaultThresholds;
   const rounding = config?.rounding;
   const round = typeof rounding === "function" ? rounding : (options.rounding ?? Math.round);
   let result = 0;

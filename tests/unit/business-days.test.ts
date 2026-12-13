@@ -431,7 +431,17 @@ describe("The weekend of the locale", () => {
   });
 
   it("should have no business day without working days", () => {
-    for (const workingDays of [[], [-1], [Number.NaN], <never>"x", <never>5]) {
+    // NOTE: Only integers from 0 to 6 are weekdays (`1 << Infinity` is Sunday's bit, 1.5 Monday's).
+    for (const workingDays of [
+      [],
+      [-1],
+      [Number.NaN],
+      [7],
+      [1.5],
+      [Infinity],
+      <never>"x",
+      <never>5,
+    ]) {
       const sample = yuga.utc("2024-05-12").locale(withConfig({ workingDays }));
 
       expect(sample.isBusinessDay()).toBe(false);
@@ -660,6 +670,17 @@ describe("Holidays as a function, and units, are bounded", () => {
     expect(new Set(seen).size).toBe(seen.length);
     expect(yuga.utc("2024-05-01").locale(after(1e5)).businessAdd(1e15).isValid()).toBe(false);
     expect(yuga.utc("2024-05-01").locale(after(1e5)).businessAdd(-1e15).isValid()).toBe(false);
+  });
+
+  it("should be invalid for a span the function isn't called for", () => {
+    // NOTE: 80,000 working days are more than 100,000 days.
+    const locale = withConfig({
+      holidays: (instance) => instance.month() === 0 && instance.date() === 1,
+    });
+
+    expect(yuga.utc("2024-01-02").locale(locale).businessAdd(80_000).isValid()).toBe(false);
+    expect(yuga.utc("2024-01-02").locale(locale).businessAdd(-80_000).isValid()).toBe(false);
+    expect(yuga.utc("2024-01-02").locale(locale).businessAdd(60_000).isValid()).toBe(true);
   });
 
   it("should be invalid when every day after the first ones is a holiday", () => {

@@ -1,5 +1,5 @@
 {
-  "index": 8850,
+  "index": 8800,
   "extension/advanced-format": 340,
   "extension/array-support": 200,
   "extension/big-int-support": 130,
@@ -33,6 +33,6 @@
   "plugin/locale-data": 450,
   "plugin/min-max": 270,
   "plugin/parse-format": 2000,
-  "plugin/parse-zone": 410,
+  "plugin/parse-zone": 420,
   "plugin/recurrence": 4950
 }
