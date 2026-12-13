@@ -12,6 +12,7 @@
 - An API with no value to return gives `null`, never `undefined`: `yuga.$.unit(name)` for an unknown unit, `yuga.$.formatToken` when it replaced no token, `yuga.locale(name, undefined, true)` for an unknown locale, `localeData().longDateFormat(token)` for an unknown token and `yuga.updateLocale` for a locale that isn't loaded (Day.js returns `undefined`) were `undefined`. `=== undefined` checks of them need `== null`. The time zone `undefined` (the system's) and the hooks on `yuga.$` that answer `undefined` for "not handled" stay as they are.
 - Values that aren't numbers go through `yuga.$.number` (new): a bigint is its number, anything `Number` throws for is `NaN`.
 - Unbounded work is capped: interval `splitBy` and `divideEqually` make at most 100,000 parts, recurrence `between` returns at most `maxOccurrences` and its caps are at most twice their defaults, duration-format's precision is at most 100.
+- Interval's `formatRange` writes dates ICU can't write in the locale's calendar (Chinese ones past the year 80,000 in V8) in the Gregorian calendar, it threw.
 - `tz(zone, true)` keeps the instance's offset in a repeated hour (the earlier one was always picked).
 - `fquarter(startMonth)` is 0-based like every other month (moment-fquarter's `4` is `3`).
 - `preciseDiff` counts back from the later date at the end of the range (it was invalid there), and its duration is in the instance's locale.
