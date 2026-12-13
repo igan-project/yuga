@@ -416,6 +416,16 @@ describe("duration-format never throws", () => {
     expect(one.format("[]]h [[h]] [a][b]h [] [h]*h")).toBe("]2 [h] ab2 ] [h2");
   });
 
+  it("Should keep the line terminators of a template", () => {
+    const one = yuga.duration(5_400_000);
+
+    // NOTE: `.` matches none of them, they used to be dropped, and to end a literal.
+    expect(one.format("h\nmm")).toBe("1\n30");
+    expect(one.format("h\r\n\u2028\u2029m")).toBe("1\r\n\u2028\u202930");
+    expect(one.format("[a\nb] h")).toBe("a\nb 2");
+    expect(one.format("[\n]h")).toBe("\n2");
+  });
+
   it("Should be the default options for options Intl rejects", () => {
     const one = yuga.duration(5_400_000);
     const fallback = one.toLocaleString();
