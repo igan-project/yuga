@@ -631,8 +631,11 @@ export class Yuga {
 
     const instance = <Writable>this.clone();
 
-    // NOTE: An unknown locale keeps the current one, the same as Day.js.
-    instance.$l = locale(preset, object, true) ?? this.$l;
+    const name = locale(preset, object, true);
+
+    // NOTE: An unknown locale keeps the current one, the same as Day.js. A known one without a
+    // calendar keeps this one's (`yugajs/extension/calendar-systems`).
+    instance.$l = name ? (calendar.carry?.(name, this.$l) ?? name) : this.$l;
     // NOTE: The fields are in the calendar of the locale.
     if (calendar.fields) instance.$c = calendar.fields(instance);
 

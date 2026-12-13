@@ -300,8 +300,10 @@ export const utils: yuga.Utils = <yuga.Utils>{
  * instance it parses, or the global one. Unknown locales are the global one, the same as Day.js.
  */
 export const localeNameOf = ({ locale: preset, calendar: id, parsable }: yuga.Config): string => {
-  const name =
-    (preset && locale(preset, undefined, true)) || (isYuga(parsable) ? parsable.$l : current);
+  const from = isYuga(parsable) ? parsable.$l : current;
+  const named = preset && locale(preset, undefined, true);
+  // NOTE: A locale without a calendar keeps the parsable's, or the global one.
+  const name = named ? (calendar.carry?.(named, from) ?? named) : from;
 
   return (id && calendar.locale?.(name, id)) || name;
 };

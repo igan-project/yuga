@@ -14,6 +14,8 @@ beforeAll(() => {
 });
 
 afterEach(() => {
+  // NOTE: The calendar first: a locale without one keeps the global calendar.
+  yuga.calendar("iso8601");
   yuga.locale("en");
 });
 
@@ -25,8 +27,10 @@ describe("Calendar changes", () => {
     const persian = yuga.utc("2024-03-20").withCalendar("persian");
 
     expect(persian.year()).toBe(1403);
-    expect(persian.locale("en").year()).toBe(2024);
-    expect(persian.locale("en").startOf("month").format("YYYY-MM-DD")).toBe("2024-03-01");
+    expect(persian.locale("en-u-ca-iso8601").year()).toBe(2024);
+    expect(persian.locale("en-u-ca-iso8601").startOf("month").format("YYYY-MM-DD")).toBe(
+      "2024-03-01"
+    );
 
     const iso = yuga.utc("2024-03-20");
 

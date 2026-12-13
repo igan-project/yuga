@@ -61,6 +61,9 @@ const calendars = [
 
 afterEach(() => {
   vi.useRealTimers();
+  // NOTE: The calendar first: a locale without one keeps the global calendar. Only once the
+  // calendar-systems extension is installed.
+  yuga.calendar?.("iso8601");
   yuga.locale("en");
 });
 

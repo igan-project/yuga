@@ -187,6 +187,13 @@ declare module "yugajs" {
         locale?: (name: string, calendar: string) => string | undefined;
 
         /**
+         * The name of a locale set over another (by `locale()`, `yuga.locale()` or the `locale` of
+         * a config): `name` with the calendar of `from` when it names none of its own, so setting
+         * only the language keeps the calendar. `name` as given otherwise.
+         */
+        carry?: (name: string, from: string) => string;
+
+        /**
          * The day of the year of an instance in its calendar (1 for the first day), for
          * `yugajs/extension/day-of-year`. `undefined` for the ISO calendar.
          */

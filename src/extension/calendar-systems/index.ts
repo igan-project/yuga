@@ -19,8 +19,9 @@ declare module "yugajs" {
        * years, months and dates are the calendar's (`year()`, `month()`, `date()`, `daysInMonth()`,
        * their setters, `startOf`, `endOf`, `add`, `subtract`, `diff`, `format` and the parsing of
        * `custom-parse-format`). The calendar is part of the instance's locale (`"en-u-ca-persian"`,
-       * which `locale()` returns), a locale such as `"fa-IR-u-ca-persian"` has it too, and setting
-       * another locale replaces it.
+       * which `locale()` returns), and a locale such as `"fa-IR-u-ca-persian"` sets it. A locale
+       * without a calendar keeps the instance's: `withCalendar("hebrew").locale("he")` is
+       * `"he-u-ca-hebrew"`, use `withCalendar("iso8601")` (or `"he-u-ca-iso8601"`) to leave it.
        *
        * NOTE: Months are 0-based like the core's, `month()` is the ordinal month of the year (the
        * Hebrew Adar I is 5 in a leap year) and `monthCode()` names it. The time and the day of the
@@ -622,6 +623,15 @@ export const calendarSystems: yuga.Extension<undefined> = (_, Yuga, factory) => 
     return calendar ? named(name, calendar) : undefined;
   };
 
+  // NOTE: Setting only the language keeps the calendar: `withCalendar("hebrew").locale("he")` is
+  // `he-u-ca-hebrew`. A name with a calendar of its own (`-u-ca-gregory`, `-u-ca-iso8601`) sets it.
+  hooks.carry = (name, from) => {
+    // NOTE: perf, an ISO locale (most of them) has nothing to carry, one lookup of its last name.
+    const id = idOf(from) && !CA.test(name) && known(from);
+
+    return id ? named(name, id) : name;
+  };
+
   // NOTE: Called when an instance is created, with the fields of the ISO calendar built first.
   hooks.fields = (instance) => {
     const id = idOf(instance.$l);
@@ -863,8 +873,12 @@ export const calendarSystems: yuga.Extension<undefined> = (_, Yuga, factory) => 
   // NOTE: An unknown calendar is ignored, the calendar in use stays.
   factory.calendar = (id?: string) => {
     const calendar = id && canonical(id);
+    const { carry } = hooks;
 
+    // NOTE: The ISO calendar is the name without one, which `carry` would give the old calendar.
+    hooks.carry = undefined;
     if (calendar) factory.locale(named(factory.locale()!, calendar));
+    hooks.carry = carry;
 
     return known(factory.locale()!) ?? "iso8601";
   };

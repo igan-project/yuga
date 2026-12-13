@@ -17,6 +17,8 @@ beforeAll(() => {
 });
 
 afterEach(() => {
+  // NOTE: The calendar first: a locale without one keeps the global calendar.
+  yuga.calendar("iso8601");
   yuga.locale("en");
 });
 

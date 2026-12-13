@@ -1,4 +1,5 @@
 import type { yuga } from "./index.js";
+import { calendar } from "./internal.js";
 
 /**
  * English ordinals ("1st", "2nd", "3rd", "11th"), the same suffixes as Day.js's `en` (without the
@@ -241,6 +242,8 @@ const isLocale = (object: unknown): object is yuga.Locale =>
  *   anything else: a number) is unknown, it registers nothing.
  * - At most 512 tags are built out of `Intl`, another tag is unknown after that. The locales
  *   registered with an object aren't counted or limited, and a registered name always resolves.
+ * - With `yugajs/extension/calendar-systems`, a name without a calendar (`-u-ca-`) set as the global
+ *   locale keeps the global calendar (see `yuga.$.calendar.carry`).
  *
  * @param isLocal - Only resolve (and register) the locale, keep the global one as is. This is what
  *   instances use for `.locale(preset)`.
@@ -268,5 +271,7 @@ export const locale = (
     locales[(name = preset.name.toLowerCase())] = preset;
   }
 
-  return isLocal ? name : (current = name ?? current);
+  if (isLocal) return name;
+
+  return (current = name ? (calendar.carry?.(name, current) ?? name) : current);
 };

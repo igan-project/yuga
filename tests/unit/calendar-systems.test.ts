@@ -1,4 +1,4 @@
-// cspell:ignore rgsa Pago
+// cspell:ignore rgsa Pago אייר
 import { calendarSystems } from "@/extension/calendar-systems/index.js";
 import { customParseFormat } from "@/extension/custom-parse-format/index.js";
 import { dayOfYear } from "@/extension/day-of-year/index.js";
@@ -52,6 +52,8 @@ beforeAll(() => {
 });
 
 afterEach(() => {
+  // NOTE: The calendar first: a locale without one keeps the global calendar.
+  yuga.calendar("iso8601");
   yuga.locale("en");
 });
 
@@ -685,8 +687,82 @@ describe("calendarId() and withCalendar()", () => {
     expect(date.locale()).toBe("fr-u-ca-persian");
     expect(yuga(date).calendarId()).toBe("persian");
     expect(yuga(date, { calendar: "hebrew" }).calendarId()).toBe("hebrew");
-    expect(yuga(date, { locale: "en" }).calendarId()).toBe("iso8601");
+    expect(yuga(date, { locale: "en" }).locale()).toBe("en-u-ca-persian");
+    expect(yuga(date, { locale: "en-u-ca-iso8601" }).calendarId()).toBe("iso8601");
     expect(yuga("2024-03-20", { calendar: "iso8601", utc: true }).calendarId()).toBe("iso8601");
+  });
+});
+
+describe("A locale without a calendar keeps the calendar", () => {
+  it("should keep the calendar of an instance, in either order", () => {
+    const date = yuga.utc("2024-05-15").withCalendar("hebrew");
+    const he = date.locale("he");
+
+    expect(he.locale()).toBe("he-u-ca-hebrew");
+    expect(he.format("D MMMM YYYY")).toBe("7 אייר 5784");
+    expect(he.valueOf()).toBe(date.valueOf());
+    expect(yuga.utc("2024-05-15").locale("he").withCalendar("hebrew").locale()).toBe(he.locale());
+    expect(date.locale("fr").locale("de").locale()).toBe("de-u-ca-hebrew");
+    expect(date.locale("de-u-nu-latn").locale()).toBe("de-u-nu-latn-ca-hebrew");
+    expect(date.locale("fa").format("YYYY-MM-DD")).toBe("5784-09-07");
+  });
+
+  it("should set the calendar a locale names, and leave it with the ISO one", () => {
+    const date = yuga.utc("2024-05-15").withCalendar("hebrew");
+
+    expect(date.locale("he-u-ca-persian").calendarId()).toBe("persian");
+    expect(date.locale("he-u-ca-gregory").calendarId()).toBe("gregory");
+    expect(date.locale("he-u-ca-iso8601").calendarId()).toBe("iso8601");
+    expect(date.withCalendar("iso8601").locale("he").locale()).toBe("he");
+    // NOTE: The Gregorian calendar has the ISO fields, there is nothing to keep.
+    expect(date.withCalendar("gregory").locale("he").locale()).toBe("he");
+  });
+
+  it("should keep the calendar for a custom locale and an unknown one", () => {
+    const date = yuga.utc("2024-03-20").withCalendar("persian");
+
+    // NOTE: Registering a locale object makes it the global one too, after `date` was made.
+    yuga.locale({
+      name: "custom-kept",
+      months: "a_b_c_d_e_f_g_h_i_j_k_l".split("_"),
+      weekdays: "s_m_t_w_t_f_s".split("_"),
+      ordinal: String,
+    });
+
+    expect(date.locale("custom-kept").locale()).toBe("custom-kept-u-ca-persian");
+    expect(date.locale("custom-kept").format("YYYY-MM-DD")).toBe("1403-01-01");
+    // NOTE: An unknown locale keeps the instance's, calendar and all.
+    expect(date.locale("x-bogus-!").locale()).toBe("en-u-ca-persian");
+  });
+
+  it("should keep the global calendar", () => {
+    yuga.calendar("persian");
+
+    expect(yuga.utc("2024-03-20").locale("fa").locale()).toBe("fa-u-ca-persian");
+    expect(yuga("2024-03-20", { locale: "fa", utc: true }).format("YYYY-MM-DD")).toBe("1403-01-01");
+    expect(yuga.locale("fr")).toBe("fr-u-ca-persian");
+    expect(yuga.calendar()).toBe("persian");
+    expect(yuga.locale("de-u-ca-hebrew")).toBe("de-u-ca-hebrew");
+    expect(yuga.calendar("iso8601")).toBe("iso8601");
+    expect(yuga.locale()).toBe("de");
+    expect(yuga.locale("fr")).toBe("fr");
+  });
+
+  it("should keep the calendar of a parsed instance over the global one", () => {
+    const date = yuga.utc("2024-05-15").withCalendar("hebrew");
+
+    yuga.calendar("persian");
+
+    expect(yuga(date, { locale: "he" }).locale()).toBe("he-u-ca-hebrew");
+    expect(yuga(date, { locale: "he", calendar: "persian" }).locale()).toBe("he-u-ca-persian");
+    expect(yuga("2024-05-15", { locale: "he" }).locale()).toBe("he-u-ca-persian");
+  });
+
+  it("should leave ISO instances as they were", () => {
+    expect(yuga().locale("he").locale()).toBe("he");
+    expect(yuga().locale("fa").calendarId()).toBe("iso8601");
+    expect(yuga("2024-05-15", { locale: "fr" }).locale()).toBe("fr");
+    expect(yuga.locale("de")).toBe("de");
   });
 });
 
