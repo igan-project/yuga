@@ -714,8 +714,11 @@ class Interval {
       // NOTE: ICU can't write the dates of some calendars far from now (Chinese ones past the year
       // 80,000), the Gregorian calendar can, and the ends formatted apart are the last resort.
       try {
-        return new Intl.DateTimeFormat(format.resolvedOptions().locale, {
-          ...format.resolvedOptions(),
+        const resolved = format.resolvedOptions();
+
+        // NOTE: The resolved options are the ones it was made with, typed as strings.
+        return new Intl.DateTimeFormat(resolved.locale, <Intl.DateTimeFormatOptions>{
+          ...resolved,
           calendar: "gregory",
         }).formatRange(this.start.$e, this.end.$e);
       } catch {
