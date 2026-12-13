@@ -110,8 +110,10 @@ describe("Extensions", () => {
     expect(persian.endOf("year").format("YYYY-MM-DD HH:mm:ss")).toBe("1403-12-30 23:59:59");
     expect(persian.startOf("month").toISOString()).toBe("2024-03-20T00:00:00.000Z");
     expect(persian.date(30).toISOString()).toBe("2024-04-18T10:20:30.000Z");
-    expect(persian.locale()).toBe("en-u-ca-persian");
+    expect([persian.locale(), persian.chronology()]).toEqual(["en", "persian"]);
+    expect(persian.locale("he").chronology()).toBe("persian");
     expect(yuga.utc("2024-03-20").locale("fa-IR-u-ca-persian").chronology()).toBe("persian");
+    expect(yuga.utc("2024-03-20").locale("fa-IR-u-ca-persian").locale()).toBe("fa-ir");
     expect(yuga("2024-03-20", { chronology: "hebrew", utc: true }).format("YYYY MMMM D")).toBe(
       "5784 Adar II 10"
     );
