@@ -1,9 +1,9 @@
 import utc from "dayjs/plugin/utc.js";
 import timezone from "dayjs/plugin/timezone.js";
 import { describe, test } from "vitest";
-import { batch, compare, dateFns, fixtures, libraries } from "./libraries.js";
+import { batch, compare, dateFns, fixtures, instances, inUTC, libraries } from "./libraries.js";
 
-const { yuga, DateTime, dayjs, moment } = libraries;
+const { yuga, DateTime, dayjs } = libraries;
 const { TZDate, getHours, parseISO, tz } = dateFns;
 const { date, zone } = fixtures;
 
@@ -13,16 +13,11 @@ const { date, zone } = fixtures;
 for (const plugin of [utc, timezone]) dayjs.extend(plugin);
 
 describe("Time zones & Temporal", () => {
-  const yugaDate = yuga(date);
-  const dayjsDate = dayjs(date);
-  const luxonDate = DateTime.fromJSDate(date);
-  const momentDate = moment(date);
+  const dates = instances(date);
+  const [yugaDate, dayjsDate, luxonDate, momentDate] = dates;
   const yugaZoned = yuga.tz(date, zone);
   const luxonZoned = luxonDate.setZone(zone);
-  const yugaUTC = yugaDate.utc();
-  const dayjsUTC = dayjsDate.utc();
-  const luxonUTC = luxonDate.toUTC();
-  const momentUTC = momentDate.clone().utc();
+  const [yugaUTC, dayjsUTC, luxonUTC, momentUTC] = inUTC(dates);
   const timestamp = +date;
   const dayjsZoned = dayjsDate.tz(zone);
   const dateFnsZoned = new TZDate(timestamp, zone);

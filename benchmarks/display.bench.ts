@@ -1,5 +1,5 @@
 import { describe, test } from "vitest";
-import { batch, compare, dateFns, fixtures, libraries } from "./libraries.js";
+import { batch, compare, dateFns, fixtures, inFrench, instances, libraries } from "./libraries.js";
 
 const { yuga, DateTime, dayjs, moment } = libraries;
 const { format, fr, getTime, getUnixTime, toDate } = dateFns;
@@ -9,10 +9,8 @@ const { date } = fixtures;
 // `utc`, `timezone`) are in `display-plugins.bench.ts`: a plugin wraps `format`, it would slow the
 // Day.js cases of this whole file.
 describe("Display", () => {
-  const yugaDate = yuga(date);
-  const dayjsDate = dayjs(date);
-  const luxonDate = DateTime.fromJSDate(date);
-  const momentDate = moment(date);
+  const dates = instances(date);
+  const [yugaDate, dayjsDate, luxonDate, momentDate] = dates;
   const timestamp = +date;
   // NOTE: `xxx` is the offset as `+00:00` (yugajs's in the system's time zone, even at UTC).
   const isoFormat = "yyyy-MM-dd'T'HH:mm:ssxxx";
@@ -53,10 +51,7 @@ describe("Display", () => {
   test(
     "format names in a locale (fr)",
     (() => {
-      const yugaFrench = yugaDate.locale("fr");
-      const dayjsFrench = dayjsDate.locale("fr");
-      const luxonFrench = luxonDate.setLocale("fr");
-      const momentFrench = momentDate.clone().locale("fr");
+      const [yugaFrench, dayjsFrench, luxonFrench, momentFrench] = inFrench(dates);
 
       return compare({
         yugajs: () => yugaFrench.format("dddd D MMMM YYYY"),
