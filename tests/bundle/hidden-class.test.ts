@@ -83,15 +83,28 @@ describe("One hidden class", () => {
   });
 });
 
-// NOTE: The fields cache (`$c`) holds small integers. An invalid instance's is all `NaN`: if it were
-// an array of doubles, a getter that has read it would turn the caches it reads next into doubles
-// too, and every `%` on a field would become a call into C. `%HasDoubleElements` tells them apart.
+// NOTE: The fields cache (`$c`) holds small integers, an invalid instance's is all `NaN`. When a
+// getter has read caches of two elements kinds, V8 moves the ones it reads next to the more general
+// kind in place. If invalid caches were arrays of doubles (as on main), every valid cache would end up
+// one, and every `%` on a field would be a call into C (`week()` 14 ns instead of 5). Invalid caches
+// are plain ("tagged") values instead: valid caches a getter reads alongside them move to tagged
+// too, which still hold small integers and cost little (`week()` 5.8 ns, `hour()` and `quarter()`
+// 4.0 ns, the same as small integers). Frozen invalid caches would leave them small integers, but
+// make every getter's read polymorphic (`week()` 12 ns, `hour()` 6.2 ns), so they aren't used.
+// `$c` is read directly: the minifier keeps the `$`-prefixed names (see the note at the top).
 describe("Fields cache elements", () => {
   const result = <Record<"existing" | "fresh" | "invalid", string[]>>run(
     `
       import { yuga } from "yugajs";
 
-      const kind = (instance) => (instance.year(), %HasSmiElements(instance.$c) ? "smi" : %HasDoubleElements(instance.$c) ? "double" : "tagged");
+      const kind = (instance) => {
+        // NOTE: \`year()\` fills the lazy cache.
+        instance.year();
+
+        if (%HasSmiElements(instance.$c)) return "smi";
+
+        return %HasDoubleElements(instance.$c) ? "double" : "tagged";
+      };
       const valid = () => [yuga("2024-05-15T10:20:30"), yuga.tz("2024-05-15 10:20", "Asia/Tokyo"), yuga.utc("2024-05-15T10:20:30")];
       const existing = valid();
       const invalid = [yuga(null), yuga("garbage"), yuga.tz("garbage", "Asia/Tokyo"), yuga.utc("garbage")];
@@ -109,11 +122,17 @@ describe("Fields cache elements", () => {
     ["--allow-natives-syntax"]
   );
 
-  it("should give invalid instances a cache that isn't an array of doubles", () => {
-    expect(result.invalid).not.toContain("double");
+  it("should give invalid instances a cache of plain values, not of doubles", () => {
+    expect(result.invalid, "invalid caches").toEqual(Array(4).fill("tagged"));
   });
 
-  it("should keep valid caches out of doubles after reading invalid ones", () => {
-    expect([...result.existing, ...result.fresh]).not.toContain("double");
+  it("should keep the caches of new valid instances small integers", () => {
+    expect(result.fresh, "new valid caches").toEqual(Array(3).fill("smi"));
+  });
+
+  it("should move valid caches read alongside invalid ones to plain values, not to doubles", () => {
+    expect(result.existing, "valid caches read alongside invalid ones").toEqual(
+      Array(3).fill("tagged")
+    );
   });
 });
