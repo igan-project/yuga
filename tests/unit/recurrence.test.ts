@@ -674,10 +674,13 @@ describe("Semantics", () => {
     const start = yuga.utc("2024-01-01");
     const never = yuga.recurrence({ freq: "yearly", byMonth: 2, byMonthDay: 31 }, start);
 
+    // NOTE: One search runs to the default caps; the others stop sooner, as each would scan as far.
+    const capped = never.with({ maxIterations: 500 });
+
     expect(never.isValid()).toBe(true);
     expect(never.next()).toBeNull();
-    expect(never.previous("+200000-01-01")).toBeNull();
-    expect(never.with({ count: 3 }).all()).toEqual([]);
+    expect(capped.previous("+200000-01-01")).toBeNull();
+    expect(capped.with({ count: 3 }).all()).toEqual([]);
     expect(
       yuga
         .recurrence({ freq: "hourly", byMonth: 2, byMonthDay: 31, maxCandidates: 1e4 }, start)
@@ -687,11 +690,6 @@ describe("Semantics", () => {
       yuga
         .recurrence({ freq: "minutely", interval: 120, byHour: 1, maxIterations: 100 }, start)
         .next()
-    ).toBeNull();
-    expect(
-      yuga
-        .recurrence({ freq: "yearly", byMonth: 2, byMonthDay: 31, maxIterations: 500 }, start)
-        .previous("+200000-01-01")
     ).toBeNull();
   });
 
