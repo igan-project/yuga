@@ -161,9 +161,9 @@ export const lengths: Partial<Record<yuga.Unit.Short, number>> = {
 };
 
 /**
- * Validated time zones and their canonical ids (`"asia/tokyo"` is `"Asia/Tokyo"`).
+ * Validated time zones and their canonical ids (`"asia/tokyo"` is `"Asia/Tokyo"`), at most 1000.
  */
-const zoneIds = new Map<string, string>();
+export const zoneIds: Map<string, string> = new Map();
 
 /**
  * The ids Temporal keeps as written (case-normalized) that are UTC (`"Etc/GMT+0"`, `"GMT0"`,
@@ -176,20 +176,27 @@ export const utcNames: RegExp = /^(Etc\/)?(UTC|UCT|Zulu|Universal|Greenwich|GMT[
  * names of UTC (`"Etc/UTC"`, `"Etc/GMT"`, `"+00:00"`). `""` when the time zone is unknown (or not a
  * string), where `Temporal` and `Intl` throw: callers make an invalid instance of it.
  *
- * NOTE: Only known time zones are cached, unknown ones can be user input.
+ * NOTE: Only known time zones are cached. Known ones can be user input too, in any casing
+ * (`"aSiA/tOkYo"`): when the cache is full every id is dropped (the same as core's templates).
  */
-export const zoneIdOf = (timeZone: string): string => {
-  let id = zoneIds.get(timeZone);
+export const zoneIdOf = (timeZone: string): string => zoneIds.get(timeZone) ?? newZoneId(timeZone);
 
-  if (isUndefined(id)) {
-    try {
-      id = new Temporal.ZonedDateTime(0n, timeZone).timeZoneId;
-    } catch {
-      return "";
-    }
-    // NOTE: The names of UTC are all "UTC", so `isUTC` and the `Z` default format apply to them.
-    zoneIds.set(timeZone, (id = utcNames.test(id) ? "UTC" : id));
+/**
+ * `zoneIdOf` of a time zone that isn't cached.
+ *
+ * NOTE: perf, apart so `zoneIdOf` stays small enough to inline.
+ */
+const newZoneId = (timeZone: string): string => {
+  let id: string;
+
+  try {
+    id = new Temporal.ZonedDateTime(0n, timeZone).timeZoneId;
+  } catch {
+    return "";
   }
+  if (zoneIds.size > 999) zoneIds.clear();
+  // NOTE: The names of UTC are all "UTC", so `isUTC` and the `Z` default format apply to them.
+  zoneIds.set(timeZone, (id = utcNames.test(id) ? "UTC" : id));
 
   return id;
 };
@@ -271,14 +278,11 @@ let lastWindows: ZoneWindows;
  * an application that reads several time zones in turn pays one `Map` lookup for the time zone, and
  * nothing for the last one again.
  */
-const offsetWindowOf = (epoch: number, timeZone: string): OffsetWindow => {
+export const offsetWindowOf = (epoch: number, timeZone: string): OffsetWindow => {
   if (timeZone !== lastZone) {
-    lastWindows = offsetWindows.get(timeZone)!;
-
-    // NOTE: A window no epoch is in, until the first lookup.
-    if (!lastWindows)
-      offsetWindows.set(timeZone, (lastWindows = { last: [0, 0, 0], buckets: new Map() }));
-
+    // NOTE: A window no epoch is in, until the first lookup. A time zone is kept after its first
+    // lookup succeeds (an invalid one throws before), so invalid ones don't grow the cache.
+    lastWindows = offsetWindows.get(timeZone) ?? { last: [0, 0, 0], buckets: new Map() };
     lastZone = timeZone;
   }
 
@@ -305,6 +309,7 @@ const offsetWindowOf = (epoch: number, timeZone: string): OffsetWindow => {
     );
 
     if (!windows) {
+      if (!buckets.size) offsetWindows.set(timeZone, lastWindows);
       if (buckets.size > 4095) buckets.clear();
       buckets.set(bucket, (windows = []));
     }

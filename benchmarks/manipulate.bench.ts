@@ -3,9 +3,9 @@ import timezone from "dayjs/plugin/timezone.js";
 import isoWeek from "dayjs/plugin/isoWeek.js";
 import quarterOfYear from "dayjs/plugin/quarterOfYear.js";
 import { describe, test } from "vitest";
-import { compare, dateFns, fixtures, libraries } from "./libraries.js";
+import { compare, dateFns, fixtures, inFrench, instances, inUTC, libraries } from "./libraries.js";
 
-const { yuga, DateTime, dayjs, moment } = libraries;
+const { yuga, dayjs, moment } = libraries;
 const {
   TZDate,
   addDays,
@@ -30,21 +30,13 @@ const { date, dstDay, monthEnd, zone } = fixtures;
 for (const plugin of [utc, timezone, isoWeek, quarterOfYear]) dayjs.extend(plugin);
 
 describe("Manipulate", () => {
-  const yugaDate = yuga(date);
-  const dayjsDate = dayjs(date);
-  const luxonDate = DateTime.fromJSDate(date);
-  const momentDate = moment(date);
-  const yugaUTC = yugaDate.utc();
-  const dayjsUTC = dayjsDate.utc();
-  const luxonUTC = luxonDate.toUTC();
-  const momentUTC = momentDate.clone().utc();
+  const dates = instances(date);
+  const [yugaDate, dayjsDate, luxonDate, momentDate] = dates;
+  const [yugaUTC, dayjsUTC, luxonUTC, momentUTC] = inUTC(dates);
   const yugaZoned = yuga.tz(date, zone);
   const dayjsZoned = dayjsDate.tz(zone);
   const luxonZoned = luxonDate.setZone(zone);
-  const yugaFrench = yugaDate.locale("fr");
-  const dayjsFrench = dayjsDate.locale("fr");
-  const luxonFrench = luxonDate.setLocale("fr");
-  const momentFrench = momentDate.clone().locale("fr");
+  const [yugaFrench, dayjsFrench, luxonFrench, momentFrench] = inFrench(dates);
   const dateFnsUTC = new TZDate(+date, "UTC");
   const dateFnsZoned = new TZDate(+date, zone);
 
@@ -71,10 +63,7 @@ describe("Manipulate", () => {
   test(
     "add a month at the end of the month",
     (() => {
-      const yugaEnd = yuga(monthEnd);
-      const dayjsEnd = dayjs(monthEnd);
-      const luxonEnd = DateTime.fromJSDate(monthEnd);
-      const momentEnd = moment(monthEnd);
+      const [yugaEnd, dayjsEnd, luxonEnd, momentEnd] = instances(monthEnd);
 
       return compare({
         yugajs: () => yugaEnd.add(1, "M"),
@@ -89,10 +78,7 @@ describe("Manipulate", () => {
   test(
     "add a day across DST",
     (() => {
-      const yugaDST = yuga(dstDay);
-      const dayjsDST = dayjs(dstDay);
-      const luxonDST = DateTime.fromJSDate(dstDay);
-      const momentDST = moment(dstDay);
+      const [yugaDST, dayjsDST, luxonDST, momentDST] = instances(dstDay);
 
       return compare({
         yugajs: () => yugaDST.add(1, "d"),
