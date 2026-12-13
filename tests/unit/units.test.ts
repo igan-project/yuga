@@ -88,6 +88,11 @@ const unitsOf = (instance: yuga.Yuga) => ({
   quarter: instance.quarter(),
 });
 
+/**
+ * The cached ISO week of an instance (see `Yuga#w`).
+ */
+const cached = (instance: object) => (<{ $w?: number }>instance).$w;
+
 describe("Units", () => {
   // NOTE: 2024-05-15 is a Wednesday in ISO week 20, quarter 2.
   const wednesday = yuga(new Date(2024, 4, 15, 10, 20, 30, 40));
@@ -116,7 +121,6 @@ describe("Units", () => {
   it("should cache the week of each instance only", () => {
     // NOTE: The week is cached on first read, the instances made from one compute their own.
     const sunday = yuga(new Date(2024, 4, 19));
-    const cached = (instance: object) => (<{ $w?: number }>instance).$w;
 
     expect(cached(sunday)).toBeUndefined();
     expect(sunday.week()).toBe(20);
