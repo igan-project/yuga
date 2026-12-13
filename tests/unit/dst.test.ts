@@ -1,6 +1,6 @@
 import { customParseFormat } from "@/extension/custom-parse-format/index.js";
 import { yuga } from "@/index.js";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { defineDstSuite } from "./dst-checks.js";
 
 yuga.extend(customParseFormat);
@@ -234,5 +234,29 @@ describe("yuga.$.offsetWindow", () => {
     expect(yuga.$.offsetWindow(8.64e15 + 1, "Europe/Paris")).toEqual([NaN, NaN, NaN]);
     expect(yuga.$.offsetWindow(NaN, "Europe/Paris")).toEqual([NaN, NaN, NaN]);
     expect(yuga.$.offsetWindow(0, "Mars/Olympus_Mons")).toEqual([NaN, NaN, NaN]);
+  });
+
+  it("should read the whole milliseconds of an epoch, the same in a time zone read or not", () => {
+    const window = yuga.$.offsetWindow(-0.5, "Asia/Kathmandu");
+
+    expect(window).toEqual(yuga.$.offsetWindow(0, "Asia/Kathmandu"));
+    expect(yuga.$.offsetWindow(0.5, "Asia/Kathmandu")).toEqual(window);
+    expect(window[2]).toBe(5.5 * 36e5);
+  });
+
+  it("should give a copy, core's offsets stay the same", () => {
+    const window = <number[]>(<unknown>yuga.$.offsetWindow(Date.UTC(2024, 5, 1), "Europe/Paris"));
+
+    window[2] = 0;
+    expect(yuga.tz("2024-06-01 12:00", "Europe/Paris").utcOffset()).toBe(120);
+    expect(yuga.$.offsetWindow(Date.UTC(2024, 5, 1), "Europe/Paris")[2]).toBe(2 * 36e5);
+  });
+
+  it("should not keep invalid time zones", () => {
+    const set = vi.spyOn(Map.prototype, "set");
+
+    for (let index = 0; index < 10; index++) yuga.$.offsetWindow(0, `Mars/${index}`);
+    expect(set.mock.calls.filter(([key]) => String(key).startsWith("Mars/"))).toEqual([]);
+    set.mockRestore();
   });
 });

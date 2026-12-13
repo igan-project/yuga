@@ -111,7 +111,8 @@ export const utils: yuga.Utils = <yuga.Utils>{
   isoWallOf: <yuga.Utils["isoWallOf"]>isoWallOf,
   offsetWindow(epoch: number, timeZone: string): readonly [number, number, number] {
     try {
-      return offsetWindowOf(epoch, timeZone);
+      // NOTE: A copy, core's windows are cached. Whole milliseconds, as core's epochs.
+      return [...offsetWindowOf(Math.trunc(epoch), timeZone)];
     } catch {
       return [NaN, NaN, NaN];
     }
