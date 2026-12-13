@@ -4,9 +4,18 @@ import isoWeek from "dayjs/plugin/isoWeek.js";
 import isSameOrBefore from "dayjs/plugin/isSameOrBefore.js";
 import isSameOrAfter from "dayjs/plugin/isSameOrAfter.js";
 import { describe, test } from "vitest";
-import { batch, compare, dateFns, fixtures, libraries, settle } from "./libraries.js";
+import {
+  batch,
+  compare,
+  dateFns,
+  fixtures,
+  inFrench,
+  instances,
+  libraries,
+  settle,
+} from "./libraries.js";
 
-const { yuga, DateTime, dayjs, moment } = libraries;
+const { yuga, DateTime, dayjs } = libraries;
 const {
   TZDate,
   endOfMonth,
@@ -28,14 +37,9 @@ const { date, later, zone } = fixtures;
 for (const plugin of [utc, timezone, isoWeek, isSameOrBefore, isSameOrAfter]) dayjs.extend(plugin);
 
 describe("Comparison", () => {
-  const yugaDate = yuga(date);
-  const yugaLater = yuga(later);
-  const dayjsDate = dayjs(date);
-  const dayjsLater = dayjs(later);
-  const luxonDate = DateTime.fromJSDate(date);
-  const luxonLater = DateTime.fromJSDate(later);
-  const momentDate = moment(date);
-  const momentLater = moment(later);
+  const dates = instances(date);
+  const [yugaDate, dayjsDate, luxonDate, momentDate] = dates;
+  const [yugaLater, dayjsLater, luxonLater, momentLater] = instances(later);
 
   test(
     "isBefore (×100)",
@@ -61,10 +65,7 @@ describe("Comparison", () => {
   const yugaZoned = yuga.tz(date, zone);
   const dayjsZoned = dayjs(date).tz(zone);
   const luxonZoned = luxonDate.setZone(zone);
-  const yugaFrench = yugaDate.locale("fr");
-  const dayjsFrench = dayjsDate.locale("fr");
-  const luxonFrench = luxonDate.setLocale("fr");
-  const momentFrench = momentDate.clone().locale("fr");
+  const [yugaFrench, dayjsFrench, luxonFrench, momentFrench] = inFrench(dates);
   const dateFnsZoned = new TZDate(+date, zone);
 
   test(
