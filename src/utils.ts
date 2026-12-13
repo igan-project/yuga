@@ -308,9 +308,5 @@ export const utils: yuga.Utils = <yuga.Utils>{
  * The name of the locale of a config: its `locale` (resolved and registered), the locale of the
  * instance it parses, or the global one. Unknown locales are the global one, the same as Day.js.
  */
-export const localeNameOf = ({ locale: preset, calendar: id, parsable }: yuga.Config): string => {
-  const name =
-    (preset && locale(preset, undefined, true)) || (isYuga(parsable) ? parsable.$l : current);
-
-  return (id && calendar.locale?.(name, id)) || name;
-};
+export const localeNameOf = ({ locale: preset, parsable }: yuga.Config): string =>
+  (preset && locale(preset, undefined, true)) || (isYuga(parsable) ? parsable.$l : current);

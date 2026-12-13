@@ -234,9 +234,9 @@ describe("Temporal", () => {
       expect(yuga.isYuga(instance)).toBe(true);
       expect(instance.hour()).toBe(10);
       expect(instance.$T?.equals(zoned)).toBe(true);
-      expect(Yuga.create(zoned.epochMilliseconds, zoned.timeZoneId, undefined, zoned).$T).toBe(
-        zoned
-      );
+      expect(
+        Yuga.create(zoned.epochMilliseconds, zoned.timeZoneId, undefined, undefined, zoned).$T
+      ).toBe(zoned);
       expect(Yuga.create(Number.NaN, undefined).isValid()).toBe(false);
     });
 

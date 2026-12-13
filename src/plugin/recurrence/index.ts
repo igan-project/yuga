@@ -1034,13 +1034,13 @@ const normalize = (
   if (!base.isValid()) fail();
 
   const { $z: zone } = base;
-  // NOTE: RFC 5545's calendar is the ISO one, a calendar of the locale is dropped
-  // (`yugajs/extension/calendar-systems`).
-  const locale = factory.$.calendar.locale?.(base.$l, "iso8601") ?? base.$l;
+  const locale = base.$l;
   // NOTE: Every date is in the rule's time zone and locale, to the second (at its start of day in an
   // all-day rule).
   const instance = (parsable: yugaType.Parsable) => {
-    const date = Yuga.create(toSecond(epochOf(parsable)), zone, locale);
+    // NOTE: RFC 5545's calendar is the ISO one, the chronology of the start is dropped
+    // (`yugajs/extension/chronology`).
+    const date = Yuga.create(toSecond(epochOf(parsable)), zone, locale, "iso8601");
 
     // NOTE: RFC 5545 writes the years 0000 to 9999.
     if (date.y < 0 || date.y > 9999) fail();

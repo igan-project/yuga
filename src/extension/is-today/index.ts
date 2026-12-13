@@ -35,7 +35,7 @@ const isDayFromToday = (
 ): boolean => {
   // NOTE: perf, "now" is built straight in the instance's zone (`undefined` is the system's, no
   // `Temporal.Now` lookup). The days are the ISO dates (the same in every calendar, see
-  // `yugajs/extension/calendar-systems`) as UTC midnights, a 23 or 25 hour day is still one day.
+  // `yugajs/extension/chronology`) as UTC midnights, a 23 or 25 hour day is still one day.
   const day = (instance: yugaType.Yuga): number => fromWall(isoWallOf(instance).fill(0, 3), "UTC");
 
   return day(that) - day(yugaClass.create(Date.now(), that.$z)) === offset * 864e5;

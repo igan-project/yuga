@@ -170,9 +170,10 @@ const withOffset = (
 };
 
 /**
- * The same moment, or wall clock, in a time zone (`undefined` is the system's) and the locale of an
- * instance. The wall clock keeps the instance's offset when the time zone has it there (the same as
- * `set`), so its own time zone is a no-op in the repeated hour of a DST fall back.
+ * The same moment, or wall clock, in a time zone (`undefined` is the system's) and the locale and
+ * chronology of an instance. The wall clock keeps the instance's offset when the time zone has it
+ * there (the same as `set`), so its own time zone is a no-op in the repeated hour of a DST fall
+ * back.
  */
 const move = (instance: yuga.Yuga, zone: string | undefined, keepLocalTime?: boolean): yuga.Yuga =>
   Yuga.create(
@@ -180,7 +181,8 @@ const move = (instance: yuga.Yuga, zone: string | undefined, keepLocalTime?: boo
       ? wallEpoch(instance, wallOf(instance), zone, instance)
       : instance.$e,
     zone,
-    instance.$l
+    instance.$l,
+    instance.$k
   );
 
 /**
@@ -226,9 +228,10 @@ const fieldIndex = (unit: yuga.Unit.Short): number => {
 };
 
 /**
- * A new instance at an epoch, in the time zone and locale of another.
+ * A new instance at an epoch, in the time zone, locale and chronology of another.
  */
-const derive = ({ $z, $l }: yuga.Yuga, epoch: number): yuga.Yuga => Yuga.create(epoch, $z, $l);
+const derive = (instance: yuga.Yuga, epoch: number): yuga.Yuga =>
+  Yuga.create(epoch, instance.$z, instance.$l, instance.$k);
 
 /**
  * The start (`which` 1), the end (2) or both (3) of a unit of an instance, in its time zone and
@@ -305,9 +308,17 @@ export class Yuga {
   declare readonly $z: string | undefined;
 
   /**
-   * The name of the instance's locale (`"en"`), the global locale when it was created.
+   * The name of the instance's locale (`"en"`), the global locale when it was created. Its language
+   * only, the calendar is the chronology.
    */
   declare readonly $l: string;
+
+  /**
+   * The calendar of the instance, its chronology (`"iso8601"`, the global one when it was created).
+   * Core only keeps it and passes it on, `yugajs/extension/chronology` reads and sets it (see
+   * `yuga.$.calendar`).
+   */
+  declare readonly $k: string;
 
   /**
    * The zoned date time of the instance, `null` when invalid.
@@ -400,12 +411,14 @@ export class Yuga {
     epoch: number,
     zone: string | undefined,
     localeName?: string,
+    chronology?: string,
     temporal?: Temporal.ZonedDateTime | null
   );
   constructor(
     config: yuga.Config | number,
     zone?: string,
     localeName?: string,
+    chronology?: string,
     temporal?: Temporal.ZonedDateTime | null
   ) {
     const instance = <Writable>(<unknown>this);
@@ -414,6 +427,7 @@ export class Yuga {
       instance.$e = config;
       instance.$z = zone;
       instance.$l = localeName ?? current;
+      instance.$k = chronology ?? calendar.id;
       instance.$d = temporal;
       instance.$c = calendar.fields?.(instance);
       instance.$w = undefined;
@@ -429,6 +443,9 @@ export class Yuga {
     instance.$e = zone === "" ? NaN : yuga.$.parse(config, zone);
     instance.$z = zone === "" ? defaultZone : zone;
     instance.$l = localeNameOf(config);
+    // NOTE: The global chronology, ISO without `yugajs/extension/chronology`, whose `fields` hook
+    // reads the config's (see `yuga.$.calendar`).
+    instance.$k = calendar.id;
     // NOTE: A parsed zoned date time in the same time zone is its own cache, when it's the same
     // value the cache would hold: ISO calendar, whole milliseconds.
     instance.$d = isYuga(parsable)
@@ -442,7 +459,7 @@ export class Yuga {
           !parsable.nanosecond
         ? parsable
         : undefined;
-    instance.$c = calendar.fields?.(instance);
+    instance.$c = calendar.fields?.(instance, config);
     instance.$w = undefined;
   }
 
@@ -452,6 +469,8 @@ export class Yuga {
    * instance creates it.
    *
    * @param localeName - The name of a registered locale, the global locale by default.
+   * @param chronology - The calendar (Temporal's id), the global chronology by default (ISO without
+   *   `yugajs/extension/chronology`).
    * @param temporal - The zoned date time of the same epoch and time zone if one was already built,
    *   it becomes the `$T` cache.
    */
@@ -459,19 +478,21 @@ export class Yuga {
     epoch: number,
     zone: string | undefined,
     localeName?: string,
+    chronology?: string,
     temporal?: Temporal.ZonedDateTime | null
   ): yuga.Yuga {
-    return new Yuga(epoch, zone, localeName, temporal);
+    return new Yuga(epoch, zone, localeName, chronology, temporal);
   }
 
   clone(): yuga.Yuga {
     // NOTE: Copying the caches skips the cascade, instances are immutable so they still match.
     // NOTE: The week isn't copied (`$w`), it costs `clone` and `locale` a load and a store for a
     // rare second read.
-    const { $e, $z, $l, $d, $c } = <Writable>(<unknown>this);
-    const instance = <Writable>Yuga.create($e, $z, $l, $d);
+    const instance = <Writable>(
+      Yuga.create(this.$e, this.$z, this.$l, this.$k, (<Writable>(<unknown>this)).$d)
+    );
 
-    instance.$c = $c;
+    instance.$c = (<Writable>(<unknown>this)).$c;
 
     return instance;
   }
@@ -605,12 +626,10 @@ export class Yuga {
   diff(that?: yuga.Parsable, unit?: yuga.Unit, options?: boolean | yuga.DiffOptions): number {
     const other = isYuga(that) ? that : yuga(that);
 
-    // NOTE: In the zone and calendar (the locale) of this one, ISO fields are the same in any locale.
+    // NOTE: In the zone and chronology of this one.
     return diff(
       this,
-      other.$z === this.$z && (other.$l === this.$l || !(hasCalendar(this) || hasCalendar(other)))
-        ? other
-        : derive(this, other.$e),
+      other.$z === this.$z && other.$k === this.$k ? other : derive(this, other.$e),
       unit,
       options
     );
@@ -638,10 +657,9 @@ export class Yuga {
 
     const instance = <Writable>this.clone();
 
-    // NOTE: An unknown locale keeps the current one, the same as Day.js.
+    // NOTE: An unknown locale keeps the current one, the same as Day.js. The language only, the
+    // chronology (and the fields in it) stays.
     instance.$l = locale(preset, object, true) ?? this.$l;
-    // NOTE: The fields are in the calendar of the locale.
-    if (calendar.fields) instance.$c = calendar.fields(instance);
 
     return instance;
   }
@@ -1104,7 +1122,8 @@ declare namespace yuga {
     /**
      * A clone in another locale, Day.js's `locale`. Names are any BCP 47 tag (built out of `Intl`)
      * or registered locales, an object registers it under the name. An unknown locale keeps the
-     * current one.
+     * current one. The language only: a calendar in the name (`"he-u-ca-hebrew"` is `"he"`) is the
+     * chronology of `yugajs/extension/chronology`, ignored without it.
      *
      * NOTE: The global locale stays as is, see `yuga.locale`.
      *
@@ -1285,6 +1304,8 @@ declare namespace yuga {
      * instance creates it.
      *
      * @param localeName - The name of a registered locale, the global locale by default.
+     * @param chronology - The calendar (Temporal's id, see `yugajs/extension/chronology`), the
+     *   global chronology by default.
      * @param temporal - The zoned date time of the same epoch and time zone if one was already
      *   built, it becomes the instance's `$T`.
      */
@@ -1292,6 +1313,7 @@ declare namespace yuga {
       epoch: number,
       zone: string | undefined,
       localeName?: string,
+      chronology?: string,
       temporal?: Temporal.ZonedDateTime | null
     ): yuga.Yuga;
   }
@@ -1321,14 +1343,10 @@ declare namespace yuga {
     zone?: string;
     /**
      * The locale of the instance, a name or an object to register (see `yuga.locale`). The global
-     * locale by default, or the locale of a parsed instance.
+     * locale by default, or the locale of a parsed instance. A calendar in the name
+     * (`"he-u-ca-hebrew"`) is the chronology of `yugajs/extension/chronology`, ignored without it.
      */
     locale?: string | Locale;
-    /**
-     * The calendar of the instance (`"persian"`, `"hebrew"`…), its locale gets it
-     * (`"en-u-ca-persian"`). Needs `yugajs/extension/calendar-systems`, it is ignored without it.
-     */
-    calendar?: string;
   }
 
   /**
@@ -1466,7 +1484,9 @@ declare namespace yuga {
      * Set the global locale (the one new instances use) and return its name. Names are any BCP 47
      * tag (built out of `Intl`, lowercased: `"en-GB"` is `"en-gb"`) or registered locales, a name
      * with an object registers the object (overriding `Intl`), and a locale object registers it
-     * under its own name. Unknown locales keep the global one.
+     * under its own name. Unknown locales keep the global one. A calendar in the name
+     * (`"he-u-ca-hebrew"` is `"he"`) is the chronology of `yugajs/extension/chronology`, ignored
+     * without it.
      *
      * NOTE: At most 512 tags are built out of `Intl` (every valid tag is a locale, `en-x-u123`
      * too), another tag is unknown after that. Locales registered with an object aren't limited.

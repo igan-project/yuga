@@ -83,8 +83,8 @@ declare module "yugajs" {
 
       /**
        * The wall-clock values `[y, M, D, h, m, s, ms]` of an instance (see `wall`) with its ISO
-       * date: in another calendar (`yugajs/extension/calendar-systems`), the ISO date rather than
-       * the calendar's. Every value is `NaN` when invalid.
+       * date: in another calendar (`yugajs/extension/chronology`), the ISO date rather than the
+       * calendar's. Every value is `NaN` when invalid.
        */
       readonly isoWallOf: (instance: yuga.Yuga) => number[];
 
@@ -111,8 +111,8 @@ declare module "yugajs" {
        * unset until one adds a token (`yugajs/extension/weeks` adds `w` and `ww`). Each token has
        * the regex of its single capturing group, and how the text it matched changes the parsed
        * wall-clock values (`[y, M, D, h, m, s, ms]`, see `wall`), once the format's own fields and
-       * their defaults are read (before `A` / `a` moves the hour). Either extension can be
-       * installed first.
+       * their defaults are read (before `A` / `a` moves the hour), with the locale and the config
+       * parsed. Either extension can be installed first.
        *
        * - Tokens are read longest first, among these and the built-in ones (`tokensMap`), whatever
        *   order they were added in: `EE` is read before `E`, and `YYYY` before a custom `YYY`.
@@ -133,33 +133,53 @@ declare module "yugajs" {
        */
       parseTokens?: Record<
         string,
-        [pattern: string, apply: (wall: number[], raw: string, locale: Locale) => void]
+        [
+          pattern: string,
+          apply: (wall: number[], raw: string, locale: Locale, config: Config) => void,
+        ]
       >;
 
       /**
-       * The hooks of `yugajs/extension/calendar-systems`, where core's steps on the wall clock (the
+       * The hooks of `yugajs/extension/chronology`, where core's steps on the wall clock (the
        * fields, the epoch of a wall clock, adding and the bounds of a unit) work on another
-       * calendar's years, months and dates. Each is unset until the extension is installed. `add`
-       * and `bounds` only run for an instance whose fields `fields` set, the others answer
-       * `undefined` for the ISO calendar (core then goes on as if they weren't set).
+       * calendar's years, months and dates, and the global chronology. Each hook is unset until the
+       * extension is installed. `add` and `bounds` only run for an instance whose fields `fields`
+       * set, the others answer `undefined` for the ISO calendar (core then goes on as if they
+       * weren't set).
        *
        * NOTE: An instance's fields (`year()`, `month()`, `date()`, and the wall clock of `set`) are
-       * the calendar's, the rest (the time, the day of the week) is the same in every calendar.
+       * the calendar's (its chronology, `$k`), the rest (the time, the day of the week) is the same
+       * in every calendar.
        */
       readonly calendar: {
         /**
+         * The chronology of new instances that don't name one (`Yuga.create` without one),
+         * `"iso8601"` until `yuga.chronology(id)` sets another.
+         */
+        id: string;
+
+        /**
+         * The chronology of a config: its `chronology`, the calendar its `locale` names, the
+         * chronology of the instance it parses, or the global one (`id`). Set by the extension for
+         * the others (`custom-parse-format`), core passes the config to `fields`.
+         */
+        chronology?: (config: Config) => string;
+
+        /**
          * The unit fields of an instance in its calendar, `[y, M, D, h, m, s, ms, d, offset,
          * window]` (the ISO calendar's, see `fieldsAt`, are built by reading one of them): called
-         * when an instance is created (and by `locale`), it sets and returns the fields to use,
-         * with the ISO year, month and date at indexes 10 to 12 (the week of the year is ISO's).
-         * For the ISO calendar the fields it was given, or `undefined` to build them when read.
+         * when an instance is created, it sets and returns the fields to use, with the ISO year,
+         * month and date at indexes 10 to 12 (the week of the year is ISO's). For the ISO calendar
+         * the fields it was given, or `undefined` to build them when read. An instance parsed from
+         * a config (`new Yuga(config)`) has the global chronology until this sets the config's
+         * (`chronology`), first.
          */
-        fields?: (instance: Yuga) => number[] | undefined;
+        fields?: (instance: Yuga, config?: Config) => number[] | undefined;
 
         /**
          * The epoch milliseconds of a wall clock `[y, M, D, h, m, s, ms]` in the calendar of an
-         * instance (or of a config's locale, for the parsing of `custom-parse-format`) and a time
-         * zone (see `fromWall`), `prefer` keeps its offset when valid.
+         * instance (or of a config, see `chronology`, for the parsing of `custom-parse-format`) and
+         * a time zone (see `fromWall`), `prefer` keeps its offset when valid.
          */
         fromWall?: (
           instance: Yuga | Config,
@@ -191,12 +211,6 @@ declare module "yugajs" {
          * the difference in months.
          */
         months?: (a: Yuga, b: Yuga) => number | undefined;
-
-        /**
-         * The name of a locale with a calendar, for the `calendar` of a config. `"iso8601"` gives
-         * the name without one. Undefined for an unknown calendar.
-         */
-        locale?: (name: string, calendar: string) => string | undefined;
 
         /**
          * The day of the year of an instance in its calendar (1 for the first day), for

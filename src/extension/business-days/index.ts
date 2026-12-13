@@ -190,7 +190,7 @@ export const businessDays: yuga.Extension<BusinessDaysConfig | undefined> = (
 
   /**
    * The calendar day of an instance, in days since the epoch: its ISO date, the same in every
-   * calendar (`yugajs/extension/calendar-systems`).
+   * calendar (`yugajs/extension/chronology`).
    */
   const dayOf = (instance: Instance): number => {
     const wall = $.isoWallOf(instance).fill(0, 3);
@@ -409,7 +409,7 @@ export const businessDays: yuga.Extension<BusinessDaysConfig | undefined> = (
 
     if (!this.isValid() || !other.isValid()) return NaN;
 
-    const there = Yuga.create(other.$e, this.$z, this.$l);
+    const there = Yuga.create(other.$e, this.$z, this.$l, this.$k);
     const result = resolve(this);
     const now = dayOf(this);
     const at = dayOf(there);

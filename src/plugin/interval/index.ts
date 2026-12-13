@@ -24,7 +24,8 @@ declare module "yugajs" {
        * time (half a day is 12 hours, a fraction of a month counts 30 days). A number is exact
        * milliseconds.
        *
-       * NOTE: The interval is in the time zone and locale of its start, the end is moved into them.
+       * NOTE: The interval is in the time zone, locale and chronology of its start, the end is
+       * moved into them.
        *
        * @example
        *   yuga.interval({ start: "2024-05-15", duration: { days: 2 } }).formatRange(); // "May 15 – 17, 2024"
@@ -73,7 +74,7 @@ declare module "yugajs" {
     export interface Interval {
       readonly start: yugaType.Yuga;
       /**
-       * The end, in the time zone and locale of the start.
+       * The end, in the time zone, locale and chronology of the start.
        */
       readonly end: yugaType.Yuga;
 
@@ -250,10 +251,10 @@ let factory: yugaType.Factory;
 let yugaClass: yugaType.YugaClass;
 
 /**
- * An instance at an epoch in the time zone and locale of another.
+ * An instance at an epoch in the time zone, locale and chronology of another.
  */
-const at = ({ $z, $l }: yugaType.Yuga, epoch: number): yugaType.Yuga =>
-  yugaClass.create(epoch, $z, $l);
+const at = ({ $z, $l, $k }: yugaType.Yuga, epoch: number): yugaType.Yuga =>
+  yugaClass.create(epoch, $z, $l, $k);
 
 const instanceOf = (value: unknown): yugaType.Yuga =>
   factory.isYuga(value) ? value : factory(<yugaType.Parsable>value);
@@ -412,7 +413,7 @@ const bounds = (
   if (unit == null) return [start.$e, end.$e];
 
   // NOTE: Units are in the zone and locale of the interval compared against, the same as `isSame`.
-  if (reference.$z !== start.$z || reference.$l !== start.$l) {
+  if (reference.$z !== start.$z || reference.$l !== start.$l || reference.$k !== start.$k) {
     start = at(reference, start.$e);
     end = at(reference, end.$e);
   }
@@ -463,7 +464,8 @@ class Interval {
 
   constructor(start: yugaType.Yuga, end: yugaType.Yuga) {
     this.start = start;
-    this.end = end.$z === start.$z && end.$l === start.$l ? end : at(start, end.$e);
+    this.end =
+      end.$z === start.$z && end.$l === start.$l && end.$k === start.$k ? end : at(start, end.$e);
     // NOTE: Immutable at runtime too, not only in the types.
     Object.freeze(this);
   }
@@ -752,13 +754,19 @@ const formats = new Map<string, Intl.DateTimeFormat>();
  * Objects and symbols (`Intl` converts them, or throws) are read every time.
  */
 const formatter = (
-  { $l, $z }: yugaType.Yuga,
+  { $l, $z, $k }: yugaType.Yuga,
   options: Intl.DateTimeFormatOptions | undefined
 ): Intl.DateTimeFormat => {
-  const settings = { timeZone: $z, ...(options ?? { dateStyle: "medium" }) };
+  // NOTE: The calendar is the instance's chronology (`yugajs/extension/chronology`), the locale's
+  // own in the ISO one (`fa` writes Persian dates), the same as a `-u-ca-` of the locale.
+  const settings = {
+    timeZone: $z,
+    calendar: $k === "iso8601" ? undefined : $k,
+    ...(options ?? { dateStyle: "medium" }),
+  };
   const entries = options == null ? undefined : Object.entries(settings);
   const key = !entries
-    ? `${$l} ${$z}`
+    ? `${$l} ${$k} ${$z}`
     : entries.every(([, value]) => primitives.has(typeof value))
       ? `${$l} ${JSON.stringify(entries.map(([name, value]) => [name, typeof value, value]))}`
       : undefined;

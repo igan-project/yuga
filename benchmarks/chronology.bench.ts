@@ -1,24 +1,24 @@
 import jalaliday from "jalali-plugin-dayjs";
 import { describe, test } from "vitest";
-import { calendarSystems } from "yugajs/extension/calendar-systems";
+import { chronology } from "yugajs/extension/chronology";
 import { compare, fixtures, libraries } from "./libraries.js";
 
 const { yuga, dayjs } = libraries;
 const { date, zone } = fixtures;
 
-// NOTE: yugajs's `calendar-systems` extension against Temporal's `withCalendar` (the same results)
+// NOTE: yugajs's `chronology` extension against Temporal's `withCalendar` (the same results)
 // and the Persian plugin of Day.js (it has the tables of one calendar). Each library does the same
 // work in a row: the first creates the date, the others start from dates created beforehand.
 // The extension computes the Persian and Hebrew calendars (others, such as the Chinese, are
 // Temporal's), an ISO instance only pays a check of its locale name when the extension is
 // installed: the ISO benchmarks below (same as `display` and `manipulate` without it) don't move.
-yuga.extend(calendarSystems);
+yuga.extend(chronology);
 dayjs.extend(jalaliday);
 
 describe("Calendar systems", () => {
-  const persian = yuga(date).withCalendar("persian");
-  const persianZoned = yuga.tz(date, zone).withCalendar("persian");
-  const hebrew = yuga(date).withCalendar("hebrew");
+  const persian = yuga(date).chronology("persian");
+  const persianZoned = yuga.tz(date, zone).chronology("persian");
+  const hebrew = yuga(date).chronology("hebrew");
   const jalali = (<{ calendar(id: string): ReturnType<typeof dayjs> }>(
     (<unknown>dayjs(date))
   )).calendar("jalali");
@@ -31,7 +31,7 @@ describe("Calendar systems", () => {
   test(
     "the year of a Persian date, creating the date",
     compare({
-      yugajs: () => yuga(date).withCalendar("persian").year(),
+      yugajs: () => yuga(date).chronology("persian").year(),
       dayjs: () =>
         (<{ calendar(id: string): ReturnType<typeof dayjs> }>(<unknown>dayjs(date)))
           .calendar("jalali")

@@ -1,7 +1,7 @@
-// NOTE: The arithmetic calendars of `yugajs/extension/calendar-systems` against Temporal, the
+// NOTE: The arithmetic calendars of `yugajs/extension/chronology` against Temporal, the
 // oracle: every day of three centuries, samples across the whole range of dates, and properties of
 // what moves through months and years (add, set, startOf, endOf, diff) anywhere in the range.
-import { calendarSystems } from "@/extension/calendar-systems/index.js";
+import { chronology } from "@/extension/chronology/index.js";
 import { dayOfYear } from "@/extension/day-of-year/index.js";
 import { isLeapYear } from "@/extension/is-leap-year/index.js";
 import { yuga } from "@/index.js";
@@ -13,10 +13,11 @@ import * as arb from "./arbitraries.js";
 beforeAll(() => {
   yuga.extend(dayOfYear);
   yuga.extend(isLeapYear);
-  yuga.extend(calendarSystems);
+  yuga.extend(chronology);
 });
 
 afterEach(() => {
+  yuga.chronology("iso8601");
   yuga.locale("en");
 });
 
@@ -24,7 +25,7 @@ afterEach(() => {
  * The calendars the extension computes, the others are Temporal's (and the Persian years after
  * 1501, Umm al-Qura's 1300 to 1600).
  */
-const calendars = [
+const calendars: yuga.Chronology[] = [
   "japanese",
   "buddhist",
   "roc",
@@ -42,7 +43,7 @@ const calendars = [
 /**
  * The ISO date of days since 1970-01-01 as a Temporal date in a calendar.
  */
-const plainOf = (day: number, calendar: string) =>
+const plainOf = (day: number, calendar: yuga.Chronology) =>
   Temporal.PlainDate.from("1970-01-01").add({ days: day }).withCalendar(calendar);
 
 /**
@@ -105,8 +106,8 @@ const zone = fc.oneof(fc.constant(undefined), arb.zone);
  * An instance of an epoch in a time zone (`undefined` is the system's) and a calendar, and the same
  * moment in Temporal.
  */
-const both = (epoch: number, id: string | undefined, calendar: string) => {
-  const date = (id ? yuga.tz(epoch, id) : yuga(epoch)).withCalendar(calendar);
+const both = (epoch: number, id: string | undefined, calendar: yuga.Chronology) => {
+  const date = (id ? yuga.tz(epoch, id) : yuga(epoch)).chronology(calendar);
   const zoned = Temporal.Instant.fromEpochMilliseconds(epoch)
     .toZonedDateTimeISO(id ?? "America/New_York")
     .withCalendar(calendar);
@@ -138,7 +139,7 @@ describe.each(
     const mismatches: unknown[] = [];
     let plain = plainOf(from, calendar);
 
-    yuga.calendar(calendar);
+    yuga.chronology(calendar);
 
     for (let day = from; day < to; day++, plain = plain.add({ days: 1 })) {
       const date = yuga.utc(day * 864e5);
@@ -153,7 +154,7 @@ describe.each(
   it("should read Temporal's date across the range of dates", () => {
     const mismatches: unknown[] = [];
 
-    yuga.calendar(calendar);
+    yuga.chronology(calendar);
 
     for (let day = -1e8; day <= 1e8; day += 2477) {
       const date = yuga.utc(day * 864e5);
@@ -192,7 +193,7 @@ describe.each(
             const iso = plain.with({ day }).withCalendar("iso8601");
             const date = yuga
               .utc(Date.UTC(2000, 0, 1))
-              .withCalendar(calendar)
+              .chronology(calendar)
               .set("year", year)
               .set("month", month - 1)
               .set("date", day);
@@ -326,10 +327,10 @@ describe.each(
 /**
  * The date of days since 1970-01-01 in a calendar.
  */
-const dateIn = (day: number, calendar: string) =>
+const dateIn = (day: number, calendar: yuga.Chronology) =>
   yuga
     .utc(day * 864e5)
-    .withCalendar(calendar)
+    .chronology(calendar)
     .format("YYYY-MM-DD");
 
 describe("islamic-umalqura", () => {
@@ -346,7 +347,7 @@ describe("islamic-umalqura", () => {
     for (const day of days) {
       const year = yuga
         .utc(day * 864e5)
-        .withCalendar("islamic-civil")
+        .chronology("islamic-civil")
         .year();
 
       if (year < 1300 || year > 1601) {
@@ -363,7 +364,7 @@ describe("islamic-umalqura", () => {
 /**
  * An instant in UTC in the Hebrew calendar.
  */
-const hebrew = (text: string) => yuga.utc(text).withCalendar("hebrew");
+const hebrew = (text: string) => yuga.utc(text).chronology("hebrew");
 
 /**
  * The month of an instant as `Intl` writes it in its own formatter (the name of a month alone has
@@ -372,7 +373,7 @@ const hebrew = (text: string) => yuga.utc(text).withCalendar("hebrew");
 const intl = (
   epoch: number,
   locale: string,
-  calendar: string,
+  calendar: yuga.Chronology,
   style: "long" | "short",
   day: boolean
 ) => {
@@ -413,7 +414,7 @@ describe("Hebrew leap years", () => {
 
   it("should count 235 months in 19 years", () => {
     // NOTE: Tishrei 5784, adding years keeps the month (M01).
-    const start = yuga.utc("2023-09-20").withCalendar("hebrew");
+    const start = yuga.utc("2023-09-20").chronology("hebrew");
 
     for (let years = 0; years < 40; years++)
       expect(start.add(years, "year").diff(start, "month")).toBe(
@@ -426,7 +427,7 @@ describe("Persian years after 1501", () => {
   // NOTE: WebKit's 1502 follows the rule (see `webkit`), the extension asks its Temporal too.
   it.skipIf(webkit)("should be Temporal's, which corrects the 33-year rule", () => {
     // NOTE: 1502 has 365 days in Temporal, the rule gives it 366.
-    const last = yuga.utc("2124-03-19").withCalendar("persian");
+    const last = yuga.utc("2124-03-19").chronology("persian");
 
     expect([last.year(), last.month(), last.date(), last.daysInMonth()]).toEqual([
       1502, 11, 29, 29,
@@ -438,7 +439,7 @@ describe("Persian years after 1501", () => {
 
   it("should end the last month of 1501 where Temporal's 1502 starts", () => {
     // NOTE: The month's end is its first day and its length, the rules' last year included.
-    const esfand = yuga.utc("2123-03-10").withCalendar("persian");
+    const esfand = yuga.utc("2123-03-10").chronology("persian");
     const first = Temporal.PlainDate.from({ calendar: "persian", year: 1501, month: 12, day: 1 });
 
     expect([esfand.year(), esfand.month()]).toEqual([1501, 11]);
@@ -453,8 +454,8 @@ describe("yuga.$", () => {
     const iso = yuga.utc("2024-03-10T12:34:56.789");
 
     expect(yuga.$.isoWallOf(iso)).toEqual([2024, 2, 10, 12, 34, 56, 789]);
-    expect(yuga.$.isoWallOf(iso.withCalendar("persian"))).toEqual([2024, 2, 10, 12, 34, 56, 789]);
-    expect(yuga.$.isoWallOf(iso.withCalendar("hebrew"))).toEqual([2024, 2, 10, 12, 34, 56, 789]);
+    expect(yuga.$.isoWallOf(iso.chronology("persian"))).toEqual([2024, 2, 10, 12, 34, 56, 789]);
+    expect(yuga.$.isoWallOf(iso.chronology("hebrew"))).toEqual([2024, 2, 10, 12, 34, 56, 789]);
     expect(yuga.$.isoWallOf(yuga(null))).toEqual([NaN, NaN, NaN, NaN, NaN, NaN, NaN]);
   });
 
@@ -488,7 +489,7 @@ describe("Month names", () => {
     ],
     { numRuns: 400 }
   )("should be Intl's names of the instance's month", (epoch, calendar, locale) => {
-    const date = yuga(epoch).locale(locale).withCalendar(calendar);
+    const date = yuga(epoch).locale(locale).chronology(calendar);
 
     // NOTE: The tokens of a date (`D MMMM`) have the name of a date, `D` is the calendar's date.
     for (const [token, style, day] of [
@@ -503,10 +504,10 @@ describe("Month names", () => {
   });
 
   it("should name the 13th month of the Coptic and Ethiopic years", () => {
-    for (const calendar of ["coptic", "ethiopic", "ethioaa"]) {
+    for (const calendar of <const>["coptic", "ethiopic", "ethioaa"]) {
       const epoch = Date.UTC(2023, 8, 7);
 
-      expect(yuga.utc(epoch).withCalendar(calendar).format("MMMM")).toBe(
+      expect(yuga.utc(epoch).chronology(calendar).format("MMMM")).toBe(
         intl(epoch, "en", calendar, "long", false)
       );
     }
@@ -536,7 +537,7 @@ describe("Month names", () => {
         const first = yuga
           .utc(Date.UTC(2000, 0, 1))
           .locale(locale)
-          .withCalendar("hebrew")
+          .chronology("hebrew")
           .set("year", year);
 
         for (let month = 0; month < (first.isLeapYear() ? 13 : 12); month++) {

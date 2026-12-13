@@ -96,7 +96,7 @@ export const objectSupport: yugaType.Extension<undefined> = () => {
       // NOTE: The same quirks as Day.js: the current values come from the instance's time zone, and
       // falsy values are missing (`year: 0` is the current year), the date and month depend on each
       // other. The values are ISO's, the current ones too (the ISO date in another calendar, see
-      // `yugajs/extension/calendar-systems`).
+      // `yugajs/extension/chronology`).
       const now = (): number[] => yuga.$.isoWallOf(Yuga.create(Date.now(), timeZone));
       const { y: year, M: month, D: day } = values;
       return yuga.$.fromWall(

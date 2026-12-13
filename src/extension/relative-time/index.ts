@@ -216,34 +216,16 @@ const cache: Record<string, Intl.RelativeTimeFormat | Intl.NumberFormat | string
   Object.create(null);
 
 /**
- * A locale name without its calendar (`-u-ca-…`), not in the private use part (`-x-`, its `-u-ca`
- * isn't an extension). A `-u` left without keys (at the end or before another singleton) goes too,
- * `Intl` rejects it.
- */
-const withoutCalendar = (name: string): string => {
-  const at = (name + "-x-").search(/-x-/i);
-
-  return (
-    name
-      .slice(0, at)
-      .replace(/(-u(?:-[\da-z]{2,8})*?)-ca(?:-[\da-z]{3,8})+/i, "$1")
-      .replace(/-u(?=$|-[\da-z]-)/i, "") + name.slice(at)
-  );
-};
-
-/**
  * The name `Intl.RelativeTimeFormat` writes a locale's words in, cached (`yuga.$.intlName`): `"en"`
- * for a locale it has no data for. Without the calendar of the name (`"en-u-ca-hebrew"` is `"en"`),
- * the words are the same in every calendar.
+ * for a locale it has no data for. The words are the same in every calendar, a locale's name has
+ * none (the chronology is apart, `yugajs/extension/chronology`).
  *
  * NOTE: perf, `supportedLocalesOf` takes about 700 ns.
  */
 export const intlNameOf = (name: string): string =>
   // NOTE: A locale registered without a name (or with one that isn't a string) is English.
   typeof name === "string"
-    ? <string>(
-        (cache[`i ${name}`] ??= yuga.$.intlName(withoutCalendar(name), Intl.RelativeTimeFormat))
-      )
+    ? <string>(cache[`i ${name}`] ??= yuga.$.intlName(name, Intl.RelativeTimeFormat))
     : "en";
 
 /**
@@ -509,8 +491,10 @@ const wordsBetween = (
   );
 };
 
-// NOTE: Now in the instance's zone and locale, so its month difference needs no conversion.
-const now = (instance: yuga.Yuga): yuga.Yuga => Yuga.create(Date.now(), instance.$z, instance.$l);
+// NOTE: Now in the instance's zone, locale and chronology, so its month difference needs no
+// conversion.
+const now = (instance: yuga.Yuga): yuga.Yuga =>
+  Yuga.create(Date.now(), instance.$z, instance.$l, instance.$k);
 
 /**
  * Relative time, Day.js's `relativeTime` plugin: `fromNow`, `from`, `toNow` and `to`.

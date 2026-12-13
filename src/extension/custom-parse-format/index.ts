@@ -235,7 +235,7 @@ const isAfternoon = (input: string, localeData: yuga.Locale): boolean | undefine
  */
 const monthIndexOf = (name: string, token: string, localeData: yuga.Locale) => {
   // NOTE: Limit, the names are the locale's Gregorian ones. The names of another calendar's months
-  // (`fa-u-ca-persian`'s "اسفند") aren't read, use numbers (`D M YYYY`) with `calendar`.
+  // (the Persian "اسفند") aren't read, use numbers (`D M YYYY`) with a `chronology`.
   const { months, monthsShort } = localeData;
   const lower = name.toLowerCase();
   // NOTE: Locales without short names read the first 3 letters of the names, the same as `MMM`.
@@ -400,9 +400,9 @@ const fromMatch = (
         ? ((today) => [today.getFullYear(), today.getMonth(), today.getDate()])(
             new Date(Date.now())
           )
-        : // NOTE: In the calendar of the config (see `yuga.$.calendar`).
+        : // NOTE: In the chronology of the config (see `yuga.$.calendar`).
           ((today) => [today.y, today.M, today.D])(
-            create(Date.now(), timeZone, $.localeOf(config).name)
+            create(Date.now(), timeZone, $.localeOf(config).name, $.calendar.chronology?.(config))
           )
       : [];
   const values = [
@@ -417,11 +417,12 @@ const fromMatch = (
 
   // NOTE: A weekday name alone doesn't say which date.
   if (tokens[0] && tokens.every((token) => token[0] === "d")) return NaN;
-  if (later) for (const [apply, raw] of later) apply(values, raw, (locale ??= $.localeOf(config)));
+  if (later)
+    for (const [apply, raw] of later) apply(values, raw, (locale ??= $.localeOf(config)), config);
   // NOTE: 12 AM is midnight and 12 PM is noon, hours past 12 are already 24-hour (Day.js, Moment.js).
   if (pm !== undefined && values[3]! < 13) values[3] = (values[3]! % 12) + (pm ? 12 : 0);
 
-  // NOTE: In the config's calendar with `yugajs/extension/calendar-systems`.
+  // NOTE: In the config's chronology with `yugajs/extension/chronology`.
   const toEpoch = (zone: string | undefined) =>
     $.calendar.fromWall?.(config, values, zone) ?? $.fromWall(values, zone);
 
@@ -468,7 +469,8 @@ const parseOne = (
   );
   const strict = parser[2].replace(/\0/g, () => raws[at++]!);
 
-  return String(config.parsable) === create(epoch, timeZone, $.localeOf(config).name).format(strict)
+  return String(config.parsable) ===
+    create(epoch, timeZone, $.localeOf(config).name, $.calendar.chronology?.(config)).format(strict)
     ? epoch
     : NaN;
 };

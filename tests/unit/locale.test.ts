@@ -158,6 +158,55 @@ describe("locale", () => {
     expect(locales["en-gb"]?.name).toBe("en-gb");
   });
 
+  // NOTE: The calendar of a tag is the chronology of `yugajs/extension/chronology`, apart from
+  // the language. Without it the calendar is ignored (only ISO exists), the name has none.
+  it.each([
+    ["he-u-ca-hebrew", "he"],
+    ["de-u-nu-arab-ca-hebrew", "de-u-nu-arab"],
+    ["de-u-ca-hebrew-nu-latn", "de-u-nu-latn"],
+    ["de-u-ca-islamic-umalqura", "de"],
+    ["SV-U-CA-HEBREW", "sv"],
+    // NOTE: Every `ca` key, with or without a value, and the `-u` left without keys.
+    ["tr-u-ca-hebrew-ca-buddhist", "tr"],
+    ["uk-u-ca", "uk"],
+    ["ro-u-ca-nu-latn", "ro-u-nu-latn"],
+    ["en-u-cabc-ca-roc", "en-u-cabc"],
+    ["de-u-ca-hebrew-t-en", "de-t-en"],
+    // NOTE: Not in the private use part (`-x-`), and `-ca` out of `-u` is a region (Canada).
+    ["de-u-ca-hebrew-x-foo", "de-x-foo"],
+    ["de-x-u-ca-hebrew", "de-x-u-ca-hebrew"],
+    ["de-ch-u-nu-latn-ca-hebrew-x-ca-foo", "de-ch-u-nu-latn-x-ca-foo"],
+    ["fr-ca", "fr-ca"],
+    ["fr-ca-u-ca-roc", "fr-ca"],
+    ["en-x-u", "en-x-u"],
+  ])("should take the calendar out of %j, the language %j", (tag, name) => {
+    expect(locale(tag, undefined, true)).toBe(name);
+    // NOTE: Only the name without the calendar is registered.
+    expect(locales[tag.toLowerCase()]).toBe(name === tag.toLowerCase() ? locales[name] : undefined);
+    expect(new Intl.Locale(name).calendar).toBeUndefined();
+    expect(yuga().locale(tag).locale()).toBe(name);
+    expect(yuga("2024-05-15", { locale: tag }).locale()).toBe(name);
+    expect(locale(tag)).toBe(name);
+    // NOTE: The ISO calendar, Gregorian names.
+    expect(yuga.utc("2024-05-15").locale(tag).format("YYYY-MM-DD")).toBe("2024-05-15");
+    locale("en");
+  });
+
+  it("should take the calendar out of a tag in linear time", () => {
+    const start = performance.now();
+
+    // NOTE: Each `-u` (or `-ca`) used to scan the whole name, quadratic: seconds here.
+    for (const tag of [
+      `en${"-u".repeat(1e5)}`,
+      `en-x${"-u".repeat(1e5)}`,
+      `en-u${"-ca".repeat(1e5)}`,
+      `en-u${"-ab".repeat(1e5)}-ca-hebrew`,
+    ])
+      locale(tag, undefined, true);
+
+    expect(performance.now() - start).toBeLessThan(1000);
+  });
+
   it("should cache resolved locales", () => {
     locale("de", undefined, true);
     const resolved = locales["de"];

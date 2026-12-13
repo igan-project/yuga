@@ -233,7 +233,7 @@ const setters: yuga.Yuga[] = [
 ];
 export const created: Yuga[] = [
   new Yuga({ parsable: "2024-05-15" }),
-  new Yuga(0, "UTC", "en", null),
+  new Yuga(0, "UTC", "en", "iso8601", null),
 ];
 Yuga.create(0, undefined);
 
@@ -296,10 +296,10 @@ day.preciseDiff("2024-01-31");
 yuga.preciseDiff("2024-01-31", "2025-03-01");
 // @ts-expect-error -- yugajs/extension/is-dst.
 day.isDST();
-// @ts-expect-error -- yugajs/extension/calendar-systems.
+// @ts-expect-error -- yugajs/extension/chronology.
 day.monthCode();
-// @ts-expect-error -- yugajs/extension/calendar-systems.
-yuga.calendar("persian");
+// @ts-expect-error -- yugajs/extension/chronology.
+yuga.chronology("persian");
 // @ts-expect-error -- yugajs/extension/business-days.
 day.isBusinessDay();
 // @ts-expect-error -- yugajs/extension/business-days.

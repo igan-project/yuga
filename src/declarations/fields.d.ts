@@ -31,6 +31,13 @@ declare module "yugajs" {
       export type Locale = "$l";
 
       /**
+       * The calendar of the instance, its chronology (`"iso8601"`, `"hebrew"`…): the global one
+       * when the instance was created, ISO without `yugajs/extension/chronology`. Apart from the
+       * locale, which is the language only.
+       */
+      export type Chronology = "$k";
+
+      /**
        * The zoned date time of `$e` in `$z`, `null` when invalid. Built on first access and cached.
        */
       export type Temporal = "$T";
@@ -49,6 +56,7 @@ declare module "yugajs" {
         Record<Fields.Epoch, number> &
         Record<Fields.Zone, string | undefined> &
         Record<Fields.Locale, string> &
+        Record<Fields.Chronology, string> &
         Record<Fields.Temporal, globalThis.Temporal.ZonedDateTime | null> &
         Record<Fields.Valid, boolean> &
         Fields.Values &
