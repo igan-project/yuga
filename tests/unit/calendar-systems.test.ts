@@ -835,6 +835,134 @@ describe("Setting and moving", () => {
   });
 });
 
+/**
+ * The epochs of Temporal's `add` of months to an instance in a calendar (`"constrain"`), and of the
+ * same date set with the instance's offset preferred (`with`), `NaN` where Temporal throws.
+ *
+ * NOTE: At the start of the range, V8's `with` throws for a date whose offset it would prefer
+ * (-271821-04-19T19:03:58-04:56:02 in New York, -8.64e15), the date without it is valid.
+ */
+const addedByTemporal = (instance: yuga.Yuga, months: number): number[] => {
+  try {
+    const zoned = zonedOf(+instance, instance.tz(), instance.calendarId());
+    const { year, month, day } = zoned.toPlainDate().add({ months });
+    const at = (offset: "ignore" | "prefer") => {
+      try {
+        return zoned.with({ year, month, day }, { offset }).epochMilliseconds;
+      } catch {
+        return NaN;
+      }
+    };
+    const added = at("ignore");
+    const set = at("prefer");
+
+    return [added, set === set ? set : added];
+  } catch {
+    return [NaN, NaN];
+  }
+};
+
+/**
+ * Whether the engine's Chinese (or Dangi) months are lunar to the ends of the range (WebKit's are
+ * ISO's past about 10,000 years).
+ */
+const isLunar = (id: string): boolean => new Temporal.PlainDate(275759, 1, 15, id).daysInMonth < 31;
+
+/**
+ * The same day of the next leap month (Temporal's), the instance itself past the range of dates.
+ */
+const inLeapMonth = (instance: yuga.Yuga): yuga.Yuga => {
+  try {
+    const zoned = zonedOf(+instance, instance.tz(), instance.calendarId());
+
+    for (let months = 0; months < 40; months++) {
+      const moved = zoned.add({ months });
+
+      if (moved.monthCode.endsWith("L"))
+        return yuga(moved.epochMilliseconds).tz(instance.tz()!).withCalendar(instance.calendarId());
+    }
+  } catch {
+    // NOTE: Past the range of dates.
+  }
+
+  return instance;
+};
+
+describe.each(["chinese", "dangi", "islamic-umalqura", "persian"])(
+  "Adding months in %s the same as Temporal",
+  (id) => {
+    // NOTE: Any number of months, up to past the range of dates (6.77 million lunar months). The
+    // instants are anywhere in the range, on the 1st, the 29th or the 30th (the last day of a
+    // Chinese month), in leap months.
+    test.prop(
+      [
+        fc.oneof(arb.edge, fc.integer({ min: -8.64e15, max: 8.64e15 }), epoch),
+        arb.zone,
+        fc.constantFrom(0, 1, 29, 30),
+        fc.boolean(),
+        fc.oneof(
+          fc.integer({ min: -30, max: 30 }),
+          fc.integer({ min: -1e4, max: 1e4 }),
+          fc.integer({ min: -1e6, max: 1e6 }),
+          fc.integer({ min: -7e6, max: 7e6 })
+        ),
+        fc.constantFrom("month", "quarter", "set"),
+      ],
+      { numRuns: 150 }
+    )("should be Temporal's", (at, zoneId, day, leap, value, how) => {
+      let instance = yuga(at).tz(zoneId).withCalendar(id);
+
+      if (leap && /chinese|dangi/.test(id)) instance = inLeapMonth(instance);
+      if (day) instance = instance.date(Math.min(day, instance.daysInMonth()));
+
+      const months = how === "quarter" ? value * 3 : value;
+      const moved =
+        how === "set" ? instance.month(instance.month() + value) : instance.add(value, how);
+
+      expect(+moved).toBe(addedByTemporal(instance, months)[+(how === "set")]);
+    });
+
+    // NOTE: From the ends of the range (and the days of their months inside it) to the months at
+    // the other end and next to it, the first and last month of the range start or end past it.
+    it.each(["UTC", "Pacific/Kiritimati", "Pacific/Pago_Pago"])(
+      "should be Temporal's at the ends of the range in %s",
+      (zoneId) => {
+        // NOTE: The mean month (Umm al-Qura's are lunar too).
+        const iso = /chinese|dangi/.test(id) && !isLunar(id);
+        const mean = id === "persian" || iso ? 30.436875 : 29.530588853;
+        let valid = 0;
+
+        for (const at of [-8.64e15, 8.64e15]) {
+          const start = yuga(at).tz(zoneId).withCalendar(id);
+          const far = Math.round((-2 * at) / 864e5 / mean);
+
+          for (const instance of [1, 15, 29, 30].map((day) => start.date(day)).concat(start)) {
+            if (!instance.isValid()) continue;
+
+            for (const months of [-1, 1, far - 1, far, far + 1]) {
+              const moved = [
+                +instance.add(months, "month"),
+                +instance.month(instance.month() + months),
+              ];
+
+              expect([+instance, months, ...moved]).toEqual([
+                +instance,
+                months,
+                ...addedByTemporal(instance, months),
+              ]);
+              valid += +(moved[0] === moved[0]);
+            }
+          }
+        }
+
+        // NOTE: The first and last months of the range, from the other end too (WebKit's Chinese
+        // and Dangi months are lunar ones between ISO ones, the other end is elsewhere).
+        expect(valid).toBeGreaterThan(iso ? 5 : 9);
+      }
+    );
+  }
+);
+
 describe("Differences", () => {
   test.prop([epoch, epoch, arb.unit(["M", "q", "y", "d", "w", "h"])], { numRuns: 100 })(
     "should count the calendar's months",
@@ -906,9 +1034,22 @@ const timed = (call: () => unknown): number => {
 };
 
 /**
- * The calendars of the Temporal `until` and `since` calls a function makes outside the ISO
- * calendar. Temporal's own time for those grows with the square of the span (a second for 20,000
- * Chinese years), the extension counts spans itself.
+ * Whether a Temporal call takes time that grows with the span (see `spansInCalendars`).
+ */
+const isLong = (name: string, duration: unknown): boolean => {
+  if (name === "until" || name === "since") return true;
+
+  const { months, years } = Temporal.Duration.from(<Temporal.DurationLike>duration);
+
+  return Math.abs(months) > 1000 || Math.abs(years) > 100;
+};
+
+/**
+ * The calendars of the Temporal calls a function makes outside the ISO calendar whose time grows
+ * with the span: `until` and `since` (with the square of the span, a second for 20,000 Chinese
+ * years), and `add` and `subtract` of more than 1,000 months or 100 years (with the months, 30 ms
+ * for 6.77 million Chinese months). The extension counts and moves long spans itself, a few months
+ * or years (a correction) are Temporal's.
  */
 const spansInCalendars = (call: () => unknown): string[] => {
   const outside: string[] = [];
@@ -920,15 +1061,15 @@ const spansInCalendars = (call: () => unknown): string[] => {
     Temporal.PlainYearMonth,
     Temporal.ZonedDateTime,
   ]) {
-    const prototype = <Record<"until" | "since", (...args: unknown[]) => unknown>>(
-      (<unknown>type.prototype)
-    );
+    const prototype = <
+      Record<"until" | "since" | "add" | "subtract", (...args: unknown[]) => unknown>
+    >(<unknown>type.prototype);
 
-    for (const name of <const>["until", "since"]) {
+    for (const name of <const>["until", "since", "add", "subtract"]) {
       const original = prototype[name];
 
       prototype[name] = function (this: { calendarId: string }, ...args: unknown[]) {
-        if (this.calendarId !== "iso8601") outside.push(this.calendarId);
+        if (this.calendarId !== "iso8601" && isLong(name, args[0])) outside.push(this.calendarId);
 
         return original.apply(this, args);
       };
@@ -1066,30 +1207,37 @@ describe("Never throws", () => {
     expect(+instance.add(1, "isoWeek")).toBe(+instance.add(1, "week"));
   });
 
-  it("should measure long spans in every calendar without Temporal's, Chinese months by the moon", () => {
-    for (const id of everyCalendar) {
+  it("should measure and move long spans in every calendar without Temporal's, Chinese months by the moon", () => {
+    // NOTE: The calendars that call Temporal's for a long span, all of them named. WebKit's
+    // Chinese and Dangi months are ISO's past about 10,000 years, its `add` is Temporal's (and
+    // takes no time there).
+    const long = everyCalendar.flatMap((id) => {
+      if (/chinese|dangi/.test(id) && !isLunar(id)) return [];
+
       const top = yuga(8.64e15).withCalendar(id);
       const bottom = yuga(-8.64e15).withCalendar(id);
 
-      for (const [a, b] of [
+      return (<const>[
         [top, bottom],
         [bottom, top],
         [top, yuga().withCalendar(id)],
-      ] as const) {
-        expect([
-          id,
-          spansInCalendars(() => {
-            a.diff(b, "month");
-            a.diff(b, "year", true);
-            a.diff(b, "quarter", { exact: true });
-            a.from(b);
-            a.fromNow();
-            a.toNow();
-            a.preciseDiff(b);
-          }),
-        ]).toEqual([id, []]);
-      }
-    }
+      ]).flatMap(([a, b]) =>
+        spansInCalendars(() => {
+          a.diff(b, "month");
+          a.diff(b, "year", true);
+          a.diff(b, "quarter", { exact: true });
+          a.from(b);
+          a.fromNow();
+          a.toNow();
+          a.preciseDiff(b);
+          a.add(b.diff(a, "month"), "month");
+          a.subtract(a.diff(b, "quarter"), "quarter");
+          a.month(a.month() + b.diff(a, "month"));
+        })
+      );
+    });
+
+    expect([...new Set(long)]).toEqual([]);
 
     // NOTE: Temporal's count of months.
     for (const [a, b] of [

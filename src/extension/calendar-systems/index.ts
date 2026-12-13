@@ -389,6 +389,12 @@ const monthAt = (calendar: Arithmetic, index: number): number[] | undefined => {
 };
 
 /**
+ * Whether the engine's Chinese and Dangi months are lunar to the ends of the range. WebKit's are
+ * ISO's past about 10,000 years (its `add` doesn't count lunar months there).
+ */
+let lunar: boolean | undefined;
+
+/**
  * Whether days since 1970-01-01 are a date of Temporal's range (-271821-04-19 to 275760-09-13).
  */
 const inRange = (day: number): boolean => day >= -100000001 && day <= 1e8;
@@ -724,11 +730,26 @@ export const calendarSystems: yuga.Extension<undefined> = (_, Yuga, factory) => 
         : (b.y - a.y) * 12 + b.M - a.M;
   };
 
+  /**
+   * The epoch of an instance's time on a day (since 1970-01-01), the date of `hooks.add` clamped to
+   * the end of the month (Temporal's `"constrain"`). A set keeps the offset of the instance in a
+   * repeated hour (`fromWall`'s `prefer`), `add` is Temporal's `"compatible"`.
+   */
+  const onDay = (instance: Instance, day: number, prefer?: boolean): number =>
+    epochOf(
+      day,
+      [instance.h, instance.m, instance.s, instance.ms],
+      instance.$z,
+      prefer ? instance : undefined
+    );
+
   // NOTE: Years, quarters and months, core moves the days (the same in every calendar).
   hooks.add = (instance, value, unit, prefer) => {
     const id = idOf(instance.$l);
-    const { y, M } = instance;
-    const calendar = rulesOf(id, y);
+    const { y, M, D } = instance;
+    // NOTE: The rules of a year that is Temporal's still count its months (12, Hebrew's are always
+    // the rules').
+    const calendar = arithmetic[id];
     // NOTE: Truncated the same as core (`Date`'s setters): the year and month it lands on.
     const by = (current: number, times: number) => Math.trunc(current + value * times) - current;
     const years = unit === "y" ? by(y, 1) : 0;
@@ -753,32 +774,54 @@ export const calendarSystems: yuga.Extension<undefined> = (_, Yuga, factory) => 
         else if (!leap && to && M > 4) month++;
       }
 
-      const at = monthAt(calendar, monthsBefore(calendar, year) + month + months);
+      const found = monthAt(calendar, monthsBefore(calendar, year) + month + months);
 
-      // NOTE: The date is clamped to the end of the month, a set keeps the offset of the instance
-      // in a repeated hour (`fromWall`'s `prefer`), `add` is Temporal's `"compatible"`.
-      if (at)
-        return epochOf(
-          at[0]! + Math.min(instance.D, at[1]!) - 1,
-          [instance.h, instance.m, instance.s, instance.ms],
-          instance.$z,
-          prefer ? instance : undefined
-        );
+      if (found) return onDay(instance, found[0]! + Math.min(D, found[1]!) - 1, prefer);
     }
 
     try {
-      const zoned = zonedOf(instance, id);
-      const duration = unit === "y" ? { years } : { months };
+      let date: Temporal.PlainDate;
 
-      if (!prefer) return zoned.add(duration).epochMilliseconds;
+      if (calendar) {
+        // NOTE: perf, the month of a year that is Temporal's (Umm al-Qura's table, the Persian years
+        // after 1501) is built from its fields, not Temporal's `add` (whose time grows with the
+        // months, half a millisecond for 3 million Umm al-Qura months in V8). A year has 12 months.
+        const index = 12 * (y + years) + M + months;
+        const year = floor(index / 12);
 
-      const iso = zoned.toPlainDate().add(duration).withCalendar("iso8601");
+        date = Temporal.PlainDate.from({
+          calendar: id,
+          year,
+          month: index - 12 * year + 1,
+          day: D,
+        });
+      } else if (
+        months &&
+        (id === "chinese" || id === "dangi") &&
+        (lunar ??= new Temporal.PlainDate(275759, 1, 15, id).daysInMonth < 31)
+      ) {
+        // NOTE: perf, Temporal's `add` of Chinese (and Dangi) months takes time that grows with
+        // them (30 ms for 6.77 million in V8). A month starts on a new moon (see `hooks.months`):
+        // the first day of the month so many months on is within 2 days of the mean synodic
+        // month's, its 16th day is in it (or the month is past the range of dates). A leap month is
+        // a month, the same as Temporal's.
+        const estimate = isoDayOf(instance) - D + 1 + Math.round(months * 29.530588853);
+        const middle = Math.min(Math.max(estimate + 15, -1e8), 1e8);
+        const [year, month, day] = isoOf(middle);
+        const read = new Temporal.PlainDate(year!, month!, day!, id);
+        const first = middle - read.day + 1;
 
-      return fromWall(
-        [iso.year, iso.month - 1, iso.day, instance.h, instance.m, instance.s, instance.ms],
-        instance.$z,
-        instance
-      );
+        return Math.abs(first - estimate) < 9
+          ? onDay(instance, first + Math.min(D, read.daysInMonth) - 1, prefer)
+          : NaN;
+      } else
+        date = zonedOf(instance, id)
+          .toPlainDate()
+          .add(unit === "y" ? { years } : { months });
+
+      const { year, month, day } = date.withCalendar("iso8601");
+
+      return onDay(instance, dayOf(year, month, day), prefer);
     } catch {
       return NaN;
     }
