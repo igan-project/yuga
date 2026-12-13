@@ -261,9 +261,12 @@ const units = <const>[
   [1, "millisecond", "msec"],
 ];
 const names = units.map(([, long, short]) => RegExp(`(${long}|${short})s?`));
-// NOTE: The same order as `units`, then a general character. `*` stops trimming at the token.
+// NOTE: The same order as `units`, then a general character. `*` stops trimming at the token. A
+// literal is moment-duration-format's (the shortest, `]` can be its first character) up to 256
+// characters, the core's bound: unbounded, an unclosed `[` scanned to the end (quadratic). `[^]`,
+// not `.`, keeps the line terminators.
 const pattern =
-  /\[(.+?)]|(\*?[Yy]+)|(\*?M+)|(\*?[Ww]+)|(\*?[Dd]+)|(\*?[Hh]+)|(\*?m+)|(\*?s+)|(\*?S+)|(.)/g;
+  /\[([^]{1,256}?)]|(\*?[Yy]+)|(\*?M+)|(\*?[Ww]+)|(\*?[Dd]+)|(\*?[Hh]+)|(\*?m+)|(\*?s+)|(\*?S+)|([^])/g;
 const timeTemplates: Record<string, string> = { HMS: "h:mm:ss", HM: "h:mm", MS: "m:ss" };
 // NOTE: What trim keeps for `"all"`, not the "all" of `"small"`.
 const all = /^all|[^sm]all/;
@@ -712,10 +715,9 @@ function format(
     return left ? result : result + unit;
   });
 
-  return output
-    .join("")
-    .replace(/[, :.]+$/, "")
-    .replace(/^[, :.]+/, "");
+  // NOTE: The trailing separators are the ones after the last other character, `/[, :.]+$/`
+  // scanned to the end from each separator (quadratic). Only separators are the leading ones.
+  return output.join("").replace(/^[, :.]+|([^, :.])[, :.]+$/g, "$1");
 }
 
 /**
