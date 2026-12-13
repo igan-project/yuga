@@ -607,6 +607,18 @@ export const weekOfYear = (instance: yuga.Yuga, weekStart: number, minimalDays: 
 export const integer = (value: number): number => value | 0 || (value === value ? 0 : NaN);
 
 /**
+ * The fields cache of every invalid instance (see `fieldsAt`), shared: nothing writes to it (its
+ * offset is already there, see `Yuga#utcOffset`, and other calendars only extend valid caches).
+ *
+ * NOTE: perf, not an array of doubles. Once a getter has read an array of `NaN`, V8 turns the
+ * small-integer caches it reads into doubles in place, and every `%` on a field becomes a call into
+ * C (`week()` goes from 5 to 14 ns). The last value, near a transition (see `boundsOf`), is `false`
+ * rather than `0`: V8 then keeps the array as plain values, and moves the caches it meets to plain
+ * values too, which still hold small integers.
+ */
+const invalidFields = <number[]>(<unknown>[NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, false]);
+
+/**
  * The unit fields of epoch milliseconds in a time zone (`undefined` is the system's), in the order
  * year, month, date, hour, minute, second, millisecond (the wall clock, see `Wall`) and day of the
  * week (`y M D h m s ms d`), followed by the UTC offset in seconds (east of UTC) in time zones
@@ -616,6 +628,8 @@ export const integer = (value: number): number => value | 0 || (value === value 
  * (cached between transitions) without building a `Temporal` value.
  */
 export const fieldsAt = (epoch: number, timeZone: string | undefined): number[] => {
+  if (epoch !== epoch) return invalidFields;
+
   // NOTE: Direct calls are much faster than looping.
   if (isUndefined(timeZone)) {
     const date = new Date(epoch);
@@ -632,10 +646,7 @@ export const fieldsAt = (epoch: number, timeZone: string | undefined): number[] 
     ];
   }
 
-  // NOTE: Every field is a 32-bit integer (`| 0`) so the cache stays an array of small integers,
-  // invalid instances have an array of their own.
-  if (epoch !== epoch) return [NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, 0];
-
+  // NOTE: Every field is a 32-bit integer (`| 0`) so the cache stays an array of small integers.
   // NOTE: Shifted by the offset, the UTC fields are the wall clock.
   const [start, end, offset] = timeZone === "UTC" ? utcWindow : offsetWindowOf(epoch, timeZone);
   const shifted = epoch + offset;

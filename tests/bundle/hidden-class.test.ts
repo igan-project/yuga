@@ -82,3 +82,38 @@ describe("One hidden class", () => {
     expect(result.read).toEqual([]);
   });
 });
+
+// NOTE: The fields cache (`$c`) holds small integers. An invalid instance's is all `NaN`: if it were
+// an array of doubles, a getter that has read it would turn the caches it reads next into doubles
+// too, and every `%` on a field would become a call into C. `%HasDoubleElements` tells them apart.
+describe("Fields cache elements", () => {
+  const result = <Record<"existing" | "fresh" | "invalid", string[]>>run(
+    `
+      import { yuga } from "yugajs";
+
+      const kind = (instance) => (instance.year(), %HasSmiElements(instance.$c) ? "smi" : %HasDoubleElements(instance.$c) ? "double" : "tagged");
+      const valid = () => [yuga("2024-05-15T10:20:30"), yuga.tz("2024-05-15 10:20", "Asia/Tokyo"), yuga.utc("2024-05-15T10:20:30")];
+      const existing = valid();
+      const invalid = [yuga(null), yuga("garbage"), yuga.tz("garbage", "Asia/Tokyo"), yuga.utc("garbage")];
+
+      // NOTE: Valid ones before and after invalid ones, through the same getters, a few times (V8
+      // records what a function reads after its first few calls).
+      for (let round = 0; round < 20; round++) {
+        for (const instance of [...existing, ...invalid, ...existing]) {
+          instance.date(); instance.week(); instance.hour(); instance.quarter(); instance.utcOffset();
+        }
+      }
+
+      console.log(JSON.stringify({ existing: existing.map(kind), fresh: valid().map(kind), invalid: invalid.map(kind) }));
+    `,
+    ["--allow-natives-syntax"]
+  );
+
+  it("should give invalid instances a cache that isn't an array of doubles", () => {
+    expect(result.invalid).not.toContain("double");
+  });
+
+  it("should keep valid caches out of doubles after reading invalid ones", () => {
+    expect([...result.existing, ...result.fresh]).not.toContain("double");
+  });
+});

@@ -366,9 +366,9 @@ export class Yuga {
    * NOTE: The quarter and week are computed on access since they are rarely used.
    */
   get q(): number {
-    // NOTE: perf, no `%`: once the fields cache is an array of doubles (V8 turns it into one in
-    // place after a getter reads an invalid instance's), `%` is a call into C (~3 ns), a
-    // division and a floor stay a couple of instructions. `NaN` stays `NaN` when invalid.
+    // NOTE: perf, no `%`: once it has seen the `NaN` of an invalid instance, V8 computes it on
+    // doubles, a call into C (~2 ns). A division and a floor stay a couple of instructions.
+    // `NaN` stays `NaN` when invalid.
     return Math.floor(fieldsOf(this)[1]! / 3) + 1;
   }
 
