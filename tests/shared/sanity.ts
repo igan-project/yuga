@@ -68,9 +68,9 @@ export const describeSanity = (module: typeof Module): void => {
     string: "string",
     boolean: "false",
     Date: "invalid",
-    ZonedDateTime: "RangeError",
-    Instant: "RangeError",
-    PlainDate: "RangeError",
+    ZonedDateTime: "null",
+    Instant: "null",
+    PlainDate: "null",
   };
 
   /**
@@ -290,11 +290,8 @@ export const describeSanity = (module: typeof Module): void => {
         const before = snapshot(instance);
         const global = yuga.locale();
 
-        try {
-          call(instance);
-        } catch {
-          // NOTE: Invalid instances throw from the Temporal conversions and `toISOString`.
-        }
+        // NOTE: Nothing throws, invalid instances too.
+        call(instance);
 
         expect(snapshot(instance)).toEqual(before);
         expect(yuga.locale()).toBe(global);
@@ -461,9 +458,9 @@ export const describeSanity = (module: typeof Module): void => {
   describe("Invalid instances", () => {
     // NOTE: Invalid instances answer every method the same way, whatever their time zone.
     it.each(calls)("should answer %s consistently", (name, call, kind) => {
-      // NOTE: `toISOString` throws the same as `Date`, `toJSON` is `null` (both the same as Day.js).
-      const expected =
-        { "toISOString()": "RangeError", "toJSON()": "null" }[name] ?? invalidAnswers[kind];
+      // NOTE: `toJSON` is `null` (the same as Day.js), `toISOString` is "Invalid Date" (`Date` and
+      // Day.js throw).
+      const expected = { "toJSON()": "null" }[name] ?? invalidAnswers[kind];
 
       for (const invalid of [...invalids(), yuga(Number.NaN, { utc: true })]) {
         if (name === "utcOffset()" && invalid.$z === "UTC") continue;
@@ -482,7 +479,7 @@ export const describeSanity = (module: typeof Module): void => {
         expect(invalid.toUTCString()).toBe("Invalid Date");
         expect(invalid.toJSON()).toBe(expected.toJSON());
         expect(invalid.toJSON()).toBeNull();
-        expect(() => invalid.toISOString()).toThrow(RangeError);
+        expect(invalid.toISOString()).toBe("Invalid Date");
         expect(() => expected.toISOString()).toThrow(RangeError);
         expect(invalid.get()).toBe("Invalid Date");
         expect(invalid.locale()).toBe("en");

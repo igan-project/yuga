@@ -2,7 +2,7 @@ import { customParseFormat } from "@/extension/custom-parse-format/index.js";
 import { weeks } from "@/extension/weeks/index.js";
 import { localizedFormat } from "@/extension/localized-format/index.js";
 import { yuga } from "@/index.js";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 // NOTE: Every other test file that parses formats installs the extension. This one starts with
 // core only, the last block installs the extension.
@@ -208,5 +208,29 @@ describe("core with custom-parse-format", () => {
 
     expect(yuga("2024 W20", "YYYY [W]ww").valueOf()).toBe(new Date(2024, 4, 13).getTime());
     expect(yuga("2024 20", "YYYY w", "en-gb").format("YYYY-MM-DD")).toBe("2024-05-13");
+  });
+});
+
+describe("Bad input", () => {
+  beforeAll(() => {
+    yuga.extend(customParseFormat);
+  });
+
+  it("should be invalid for a format that isn't a string, or a list of them", () => {
+    for (const format of [Symbol("s"), 1n, () => 0]) {
+      expect(yuga("2024-05-15", <never>format).isValid()).toBe(false);
+    }
+  });
+
+  it("should skip the items of a list that aren't strings", () => {
+    expect(yuga("15/05/2024", <never>[1, null, "DD/MM/YYYY"]).format("YYYY-MM-DD")).toBe(
+      "2024-05-15"
+    );
+  });
+
+  it("should be invalid for a format too long to compile", () => {
+    expect(yuga("2024", "Y".repeat(1e6)).isValid()).toBe(false);
+    // NOTE: The engine compiles a regex when it first runs it.
+    expect(yuga("2020-01-01", "YYYY-MM-DD".repeat(5e4)).isValid()).toBe(false);
   });
 });

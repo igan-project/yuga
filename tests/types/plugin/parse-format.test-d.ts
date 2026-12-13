@@ -4,7 +4,7 @@ import { parseFormat } from "yugajs/plugin/parse-format";
 
 yuga.plug(parseFormat);
 
-export const formats: (string | undefined)[] = [
+export const formats: (string | null)[] = [
   yuga.parseFormat("Thursday, February 6th, 2014 9:20pm"),
   yuga.parseFormat(1397418578),
   yuga.parseFormat("03/04/2024", { preferredOrder: "DMY" }),

@@ -411,16 +411,16 @@ describe("objectSupport methods", () => {
     expect(start.format("YYYY-MM-DD HH:mm")).toBe("2024-01-31 10:00");
   });
 
-  it("sets plain objects only, the same as before the handler", () => {
+  it("sets plain objects only, anything else is an unknown unit", () => {
     const start = yuga("2024-01-31T10:00:00");
 
     class Values {
       hour = 1;
     }
 
-    expect(start.set(<never>new Values()).valueOf()).toBe(start.valueOf());
-    expect(start.set(<never>null).valueOf()).toBe(start.valueOf());
-    expect(start.set(<never>[1]).valueOf()).toBe(start.valueOf());
+    expect(start.set(<never>new Values()).isValid()).toBe(false);
+    expect(start.set(<never>null).isValid()).toBe(false);
+    expect(start.set(<never>[1]).isValid()).toBe(false);
     expect(start.hour(3).minute(4).format("HH:mm")).toBe("03:04");
   });
 });

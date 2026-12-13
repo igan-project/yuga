@@ -35,7 +35,7 @@ declare module "yugajs" {
        * NOTE: Not named `calendar(id)`: that is the calendar time of `yugajs/extension/calendar`
        * ("Tomorrow at 10:20 AM"), both extensions can be installed together.
        *
-       * @throws { RangeError } When the calendar is unknown.
+       * NOTE: An unknown calendar is an invalid instance (Temporal throws a `RangeError`).
        */
       withCalendar(id: "iso8601"): yuga.Yuga;
       withCalendar(id: "gregory"): yuga.Yuga;
@@ -68,9 +68,7 @@ declare module "yugajs" {
       /**
        * The calendar of new instances, ISO by default (the same as the global `locale`, which it
        * sets: `yuga.calendar("persian")` is `yuga.locale("en-u-ca-persian")` in `en`). Returns the
-       * calendar in use.
-       *
-       * @throws { RangeError } When the calendar is unknown.
+       * calendar in use. An unknown calendar is ignored.
        */
       calendar(id?: string): string;
     }
@@ -113,12 +111,16 @@ const cached = <T>(cache: Map<string, T>, key: string, build: () => T): T => {
 const canonicals = new Map<string, string>();
 
 /**
- * Temporal's id of a calendar (`"islamicc"` is `"islamic-civil"`).
- *
- * @throws { RangeError } When the calendar is unknown.
+ * Temporal's id of a calendar (`"islamicc"` is `"islamic-civil"`), `""` for an unknown one (or
+ * anything but a string, where Temporal throws). Unknown ids aren't kept.
  */
-const canonical = (id: string): string =>
-  cached(canonicals, id, () => new Temporal.PlainDate(1970, 1, 1, id).calendarId);
+const canonical = (id: string): string => {
+  try {
+    return cached(canonicals, id, () => new Temporal.PlainDate(1970, 1, 1, id).calendarId);
+  } catch {
+    return "";
+  }
+};
 
 /**
  * The calendar of a locale name, `undefined` for none or an unknown one (`Intl` ignores those).
@@ -126,14 +128,8 @@ const canonical = (id: string): string =>
 const known = (name: string): string | undefined => {
   const id = CA.exec(name)?.[2]!.slice(1);
 
-  // NOTE: perf, a name without a calendar doesn't throw (2 µs).
-  if (id === undefined) return undefined;
-
-  try {
-    return canonical(id);
-  } catch {
-    return undefined;
-  }
+  // NOTE: perf, a name without a calendar isn't looked up (2 µs).
+  return (id && canonical(id)) || undefined;
 };
 
 /**
@@ -172,8 +168,8 @@ const { floor } = Math;
 /**
  * A calendar of arithmetic rules: the day (since 1970-01-01) a year starts on, the lengths of the
  * months of a year of so many days, the mean length of a year, its months (0 for the Hebrew
- * calendar's 12 or 13, see `monthsBefore`), the last year the rules are Temporal's and the day the
- * year 1 starts on.
+ * calendar's 12 or 13, see `monthsBefore`), the last year the rules are Temporal's, the day the
+ * year 1 starts on and the first year they are Temporal's again.
  */
 type Arithmetic = [
   start: (year: number) => number,
@@ -182,6 +178,7 @@ type Arithmetic = [
   months: number,
   last: number,
   epoch: number,
+  resume: number,
 ];
 
 const define = (
@@ -189,13 +186,20 @@ const define = (
   lengths: Arithmetic[1],
   mean: number,
   months = 12,
-  until = Infinity
+  until = Infinity,
+  resume = Infinity
 ): Arithmetic => {
   // NOTE: perf, the lengths of a year of so many days are built once (a calendar has 2, Hebrew 6).
   const built: number[][] = [];
 
-  return [start, (days) => (built[days] ??= lengths(days)), mean, months, until, start(1)];
+  return [start, (days) => (built[days] ??= lengths(days)), mean, months, until, start(1), resume];
 };
+
+/**
+ * Whether a year of a calendar is Temporal's rather than the rules' (between `last` and `resume`).
+ */
+const outside = (calendar: Arithmetic, year: number): boolean =>
+  year > calendar[4] && year < calendar[6];
 
 /**
  * The ISO calendar's months, with years `offset` after ISO's (the Japanese year is the ISO year,
@@ -222,13 +226,17 @@ const coptic = (epoch: number, offset = 0): Arithmetic =>
 
 /**
  * The tabular Islamic calendar: months of 30 and 29 days, 11 leap years in 30 (the last month has
- * 30), from the day of the epoch (a Friday for civil, a Thursday for `tbla`).
+ * 30), from the day of the epoch (a Friday for civil, a Thursday for `tbla`), Temporal's from the
+ * year after `until` to the one before `resume`.
  */
-const islamic = (epoch: number): Arithmetic =>
+const islamic = (epoch: number, until?: number, resume?: number): Arithmetic =>
   define(
     (year) => epoch + 354 * (year - 1) + floor((3 + 11 * year) / 30),
     (days) => [30, 29, 30, 29, 30, 29, 30, 29, 30, 29, 30, days - 325],
-    10631 / 30
+    10631 / 30,
+    12,
+    until,
+    resume
   );
 
 /**
@@ -244,9 +252,9 @@ const elapsed = (year: number): number => {
 
 /**
  * The calendars computed with arithmetic (from Calendrical Calculations, Reingold and Dershowitz),
- * the same dates as Temporal's (see the tests). The others are Temporal's: Chinese, Dangi and Umm
- * al-Qura are astronomical, and the Persian years after 1501, where Temporal corrects the 33-year
- * rule (1502 ends on 2124-03-19, a day before the rule's).
+ * the same dates as Temporal's (see the tests). The others are Temporal's: Chinese and Dangi are
+ * astronomical, Umm al-Qura's years 1300 to 1600 are a table, and in the Persian years after 1501
+ * Temporal corrects the 33-year rule (1502 ends on 2124-03-19, a day before the rule's).
  *
  * NOTE: perf, Temporal takes about 150 ns to build any object (an ISO `PlainDate` too), the
  * arithmetic a few.
@@ -260,6 +268,10 @@ const arithmetic: Record<string, Arithmetic | undefined> = {
   ethioaa: coptic(-716367, 5500),
   "islamic-civil": islamic(-492148),
   "islamic-tbla": islamic(-492149),
+  // NOTE: Outside its table (the years 1300 to 1600), Umm al-Qura's years are civil ones, the rules
+  // stop a year short of it on each side. WebKit on Linux counts the years from 1 to find a date
+  // after the table, 50 ms a date at the end of the range.
+  "islamic-umalqura": islamic(-492148, 1299, 1602),
   persian: define(
     (year) => -492268 + 365 * (year - 1) + floor((8 * year + 21) / 33),
     (days) => [31, 31, 31, 31, 31, 31, 30, 30, 30, 30, 30, days - 336],
@@ -328,7 +340,7 @@ const monthsIn = (calendar: Arithmetic, year: number): number =>
  * year of the rules.
  */
 const dateOf = (calendar: Arithmetic, day: number): number[] | undefined => {
-  const [startOf, lengthsOf, mean, , lastYear, epoch] = calendar;
+  const [startOf, lengthsOf, mean, , , epoch] = calendar;
   let year = floor((day - epoch) / mean) + 1;
   let start = startOf(year);
   let next = startOf(year + 1);
@@ -343,7 +355,7 @@ const dateOf = (calendar: Arithmetic, day: number): number[] | undefined => {
     next = startOf(++year + 1);
   }
 
-  if (year > lastYear) return undefined;
+  if (outside(calendar, year)) return undefined;
 
   const lengths = lengthsOf(next - start);
   let rest = day - start;
@@ -359,10 +371,12 @@ const dateOf = (calendar: Arithmetic, day: number): number[] | undefined => {
  * `monthsBefore`), `undefined` past the last year of the rules.
  */
 const monthAt = (calendar: Arithmetic, index: number): number[] | undefined => {
-  const [startOf, lengthsOf, , months, lastYear] = calendar;
+  const [startOf, lengthsOf, , months] = calendar;
   const year = floor(months ? index / months : (19 * index + 252) / 235);
 
-  if (year > lastYear) return undefined;
+  // NOTE: Far past the range of dates (about 7 million months), the months of a year are lost to
+  // the precision of doubles and the loop below would never end.
+  if (outside(calendar, year) || !(Math.abs(index) < 1e8)) return undefined;
 
   let day = startOf(year);
   const lengths = lengthsOf(startOf(year + 1) - day);
@@ -386,7 +400,7 @@ const inRange = (day: number): boolean => day >= -100000001 && day <= 1e8;
 const rulesOf = (id: string, year: number): Arithmetic | undefined => {
   const calendar = arithmetic[id];
 
-  return calendar && !(year > calendar[4]) ? calendar : undefined;
+  return calendar && !outside(calendar, year) ? calendar : undefined;
 };
 
 /**
@@ -400,7 +414,8 @@ const formatters = new Map<string, Intl.DateTimeFormat>();
 let intlName: yuga.Utils["intlName"];
 
 /**
- * A part of the date of epoch milliseconds as `Intl` writes it in a locale, calendar and time zone.
+ * A part of the date of epoch milliseconds as `Intl` writes it in a locale, calendar and time zone,
+ * `undefined` where `Intl` can't (ICU's Chinese calendar throws near the end of the range).
  *
  * NOTE: The names come from `Intl`, a formatter for each locale, calendar, time zone and style.
  */
@@ -412,18 +427,24 @@ const partOf = (
   type: "month" | "era",
   style: "long" | "short" | "narrow",
   withDay?: boolean
-): string => {
-  const parts = cached(
-    formatters,
-    `${locale.name}|${calendar}|${zone}|${type}|${style}|${withDay}`,
-    () =>
-      new Intl.DateTimeFormat(intlName(locale.name), {
-        calendar,
-        timeZone: zone,
-        [type]: style,
-        day: withDay ? "numeric" : undefined,
-      })
-  ).formatToParts(epoch);
+): string | undefined => {
+  let parts: Intl.DateTimeFormatPart[];
+
+  try {
+    parts = cached(
+      formatters,
+      `${locale.name}|${calendar}|${zone}|${type}|${style}|${withDay}`,
+      () =>
+        new Intl.DateTimeFormat(intlName(locale.name), {
+          calendar,
+          timeZone: zone,
+          [type]: style,
+          day: withDay ? "numeric" : undefined,
+        })
+    ).formatToParts(epoch);
+  } catch {
+    return undefined;
+  }
 
   // NOTE: A month alone has what follows it (Japanese's "5月").
   const from = parts.findIndex((part) => part.type === type);
@@ -435,7 +456,8 @@ const partOf = (
 };
 
 /**
- * A part of an instance's date in its locale and calendar, see `partOf`.
+ * A part of an instance's date in its locale and calendar, see `partOf`. Where `Intl` can't write
+ * it, the month is its number (from 1) and the era is empty.
  */
 const instancePartOf = (
   instance: Instance,
@@ -452,7 +474,7 @@ const instancePartOf = (
     type,
     style,
     withDay
-  );
+  ) ?? (type === "month" ? String(instance.M + 1) : "");
 
 /**
  * The month names of a locale and an arithmetic calendar, by style and template form and by the
@@ -491,13 +513,18 @@ const monthName = (
     // NOTE: A month of the last year can be past the range of dates (`Intl` throws), its own name
     // is read.
     for (let month = 0; month < months; month++) {
-      // NOTE: The 15th of the month, an engine whose calendar is a day off from the rules (WebKit's
-      // Hebrew years on Linux) still names the month.
-      const day = monthAt(calendar, monthsBefore(calendar, y) + month)![0]! + 14;
+      // NOTE: The middle of the month, an engine whose calendar is a day off from the rules
+      // (WebKit's Hebrew years on Linux) still names the month, and the 5 or 6 days of the Coptic
+      // and Ethiopic 13th month are its own (their 15th was the next year's first month).
+      const [first, length] = monthAt(calendar, monthsBefore(calendar, y) + month)!;
+      const day = first! + (length! >> 1);
+      const name =
+        Math.abs(day) <= 1e8 && partOf(locale, id, "UTC", day * 864e5, "month", style, withDay);
 
-      if (!(Math.abs(day) <= 1e8)) return instancePartOf(instance, locale, "month", style, withDay);
+      if (typeof name !== "string")
+        return instancePartOf(instance, locale, "month", style, withDay);
 
-      list.push(partOf(locale, id, "UTC", day * 864e5, "month", style, withDay));
+      list.push(name);
     }
 
     if (names.size > 999) names.clear();
@@ -590,11 +617,9 @@ export const calendarSystems: yuga.Extension<undefined> = (_, Yuga, factory) => 
 
   // NOTE: An unknown calendar is ignored (the `calendar` option of a config).
   hooks.locale = (name, id) => {
-    try {
-      return named(name, canonical(id));
-    } catch {
-      return undefined;
-    }
+    const calendar = canonical(id);
+
+    return calendar ? named(name, calendar) : undefined;
   };
 
   // NOTE: Called when an instance is created, with the fields of the ISO calendar built first.
@@ -688,19 +713,15 @@ export const calendarSystems: yuga.Extension<undefined> = (_, Yuga, factory) => 
     const from = calendar && dateOf(calendar, isoDayOf(<Instance>a));
     const to = calendar && dateOf(calendar, isoDayOf(<Instance>b));
 
+    // NOTE: Not Temporal's `until`, whose time grows with the square of the span (a second for
+    // 20,000 Chinese years). The other calendars have 12 months a year. A Chinese (and Dangi) month
+    // starts on a new moon: the days between the first days of the months over the mean synodic
+    // month are within 0.04 of a whole number of months, in the whole range of dates.
     return from && to
       ? monthsBefore(calendar!, to[0]!) + to[1]! - monthsBefore(calendar!, from[0]!) - from[1]!
-      : zonedOf(<Instance>a, id)
-          .toPlainDate()
-          .toPlainYearMonth()
-          .until(
-            zonedOf(<Instance>b, id)
-              .toPlainDate()
-              .toPlainYearMonth(),
-            {
-              largestUnit: "month",
-            }
-          ).months;
+      : id === "chinese" || id === "dangi"
+        ? Math.round((isoDayOf(b) - b.D - isoDayOf(a) + a.D) / 29.530588853)
+        : (b.y - a.y) * 12 + b.M - a.M;
   };
 
   // NOTE: Years, quarters and months, core moves the days (the same in every calendar).
@@ -713,8 +734,10 @@ export const calendarSystems: yuga.Extension<undefined> = (_, Yuga, factory) => 
     const years = unit === "y" ? by(y, 1) : 0;
     const months = unit === "y" ? 0 : by(M, unit === "q" ? 3 : 1);
 
-    // NOTE: Nothing added is the instance itself (the second 01:30 of a DST fall back too).
+    // NOTE: Nothing added is the instance itself (the second 01:30 of a DST fall back too), and far
+    // past the range of dates (or `NaN`) is invalid without Temporal.
     if (years === 0 && months === 0) return instance.$e;
+    if (!(Math.abs(years * 12 + months) < 1e8)) return NaN;
 
     if (calendar) {
       const year = y + years;
@@ -828,12 +851,20 @@ export const calendarSystems: yuga.Extension<undefined> = (_, Yuga, factory) => 
     return known(this.$l) ?? "iso8601";
   };
 
+  // NOTE: An unknown calendar is an invalid instance (Temporal throws a `RangeError`).
   prototype.withCalendar = function (this: Instance, id: string) {
-    return Yuga.create(this.$e, this.$z, named(this.$l, canonical(id)));
+    const calendar = canonical(id);
+
+    return calendar
+      ? Yuga.create(this.$e, this.$z, named(this.$l, calendar))
+      : Yuga.create(NaN, this.$z, this.$l);
   } as Instance["withCalendar"];
 
+  // NOTE: An unknown calendar is ignored, the calendar in use stays.
   factory.calendar = (id?: string) => {
-    if (id) factory.locale(named(factory.locale()!, canonical(id)));
+    const calendar = id && canonical(id);
+
+    if (calendar) factory.locale(named(factory.locale()!, calendar));
 
     return known(factory.locale()!) ?? "iso8601";
   };
@@ -879,10 +910,13 @@ export const calendarSystems: yuga.Extension<undefined> = (_, Yuga, factory) => 
   ]) {
     const method = <Function>prototype[name];
 
+    // NOTE: Only `format` takes an argument, a template (one that isn't a string is the default).
     prototype[name] = <never>function (this: Instance, template?: string) {
-      return idOf(this.$l) && !template
+      const own = name === "format" && typeof template === "string" ? template : "";
+
+      return idOf(this.$l) && !own
         ? Yuga.create(this.$e, this.$z, named(this.$l, "iso8601"))[name]()
-        : method.call(this, template);
+        : method.call(this, own || undefined);
     };
   }
 

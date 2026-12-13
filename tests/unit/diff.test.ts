@@ -349,11 +349,12 @@ describe("diff", () => {
       );
     });
 
-    it("should diff dates and unknown units in milliseconds", () => {
-      // NOTE: "D" (date) and unknown units aren't Temporal units, they fall back to milliseconds the
-      // same as the default mode.
+    it("should diff dates in milliseconds, unknown units are NaN", () => {
+      // NOTE: "D" (date) isn't a Temporal unit, it falls back to milliseconds the same as the
+      // default mode. An unknown unit is `NaN` in both.
       expect(exact("2024-05-15", "2024-05-14", "D")).toBe(864e5);
-      expect(exact("2024-05-15", "2024-05-14", "foo" as yuga.Unit)).toBe(864e5);
+      expect(exact("2024-05-15", "2024-05-14", "foo" as yuga.Unit)).toBeNaN();
+      expect(yuga("2024-05-15").diff("2024-05-14", "foo" as yuga.Unit)).toBeNaN();
       expect(exact("2024-03-11", "2024-03-10", "D")).toBe(23 * 36e5);
       expect(exact("2024-05-15", "2024-05-14", undefined, true)).toBe(864e5);
     });

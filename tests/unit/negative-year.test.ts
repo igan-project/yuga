@@ -107,7 +107,7 @@ describe("negativeYear", () => {
       expect(instance.format()).toBe(iso.replace(".000Z", "Z"));
       expect(instance.format("YYYY-MM-DDTHH:mm:ss.SSS[Z]")).toBe(iso);
       expect(instance.toJSON()).toBe(iso);
-      expect(iso).toBe(instance.toInstant().toString().replace("Z", ".000Z"));
+      expect(iso).toBe(instance.toInstant()!.toString().replace("Z", ".000Z"));
     }
   });
 

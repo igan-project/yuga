@@ -31,7 +31,7 @@ describe("Round", () => {
     compare({
       yugajs: () => yugaUTC.round("hour"),
       dayjs: () => dayjsUTC.round("hour"),
-      temporal: () => temporalUTC.round("hour"),
+      temporal: () => temporalUTC!.round("hour"),
     })
   );
 
@@ -39,7 +39,7 @@ describe("Round", () => {
     "round to 15 minutes in a time zone",
     compare({
       yugajs: () => yugaZoned.round(15, "minute"),
-      temporal: () => temporalZoned.round({ smallestUnit: "minute", roundingIncrement: 15 }),
+      temporal: () => temporalZoned!.round({ smallestUnit: "minute", roundingIncrement: 15 }),
     })
   );
 
@@ -54,7 +54,7 @@ describe("Round", () => {
     "round to the hour across a DST change",
     compare({
       yugajs: () => yugaTransition.round("hour"),
-      temporal: () => temporalTransition.round("hour"),
+      temporal: () => temporalTransition!.round("hour"),
     })
   );
 
@@ -62,7 +62,7 @@ describe("Round", () => {
     "round to the day in a time zone",
     compare({
       yugajs: () => yugaZoned.round("day"),
-      temporal: () => temporalZoned.round("day"),
+      temporal: () => temporalZoned!.round("day"),
     })
   );
 });

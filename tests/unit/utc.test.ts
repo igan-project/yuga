@@ -279,9 +279,13 @@ describe("UTC and time zones", () => {
       expect(yuga(0).$z).toBeUndefined();
     });
 
-    it("should throw for unknown time zones, keeping the default", () => {
-      expect(() => yuga.tz.setDefault("Nope/Nowhere")).toThrow(RangeError);
+    it("should ignore unknown time zones, keeping the default", () => {
+      yuga.tz.setDefault("Nope/Nowhere");
       expect(yuga(0).$z).toBeUndefined();
+      yuga.tz.setDefault("Asia/Tokyo");
+      yuga.tz.setDefault(<never>1);
+      expect(yuga(0).$z).toBe("Asia/Tokyo");
+      yuga.tz.setDefault();
     });
   });
 
@@ -339,8 +343,9 @@ describe("UTC and time zones", () => {
       );
     });
 
-    it("should throw when invalid, the same as Day.js", () => {
-      expect(() => yuga(NaN).offsetName()).toThrow(RangeError);
+    it("should be Invalid Date when invalid (Day.js throws)", () => {
+      expect(yuga(NaN).offsetName()).toBe("Invalid Date");
+      expect(yuga(NaN).offsetName("long")).toBe("Invalid Date");
     });
   });
 });

@@ -135,7 +135,7 @@ yuga.utc("2024-05-15", "YYYY-MM-DD", "en", true);
 yuga.utc("15/05/2024", ["DD/MM/YYYY", "YYYY-MM-DD"], "en", true);
 const global: string = yuga.locale();
 const set: string = yuga.locale("en-work", locale);
-const local: string | undefined = yuga.locale("en-work", undefined, true);
+const local: string | null = yuga.locale("en-work", undefined, true);
 const locales: Record<string, yuga.Locale> = yuga.locales;
 const ls: Record<string, yuga.Locale> = yuga.Ls;
 const en: yuga.Locale = yuga.en;
@@ -187,9 +187,9 @@ day.utcOffset(-300);
 const outputs: [
   number,
   Date,
-  Temporal.ZonedDateTime,
-  Temporal.Instant,
-  Temporal.PlainDate,
+  Temporal.ZonedDateTime | null,
+  Temporal.Instant | null,
+  Temporal.PlainDate | null,
   string | null,
   string,
   string,
@@ -239,7 +239,7 @@ Yuga.create(0, undefined);
 
 // `Utils` (declarations/utils.d.ts).
 const utils: yuga.Utils = yuga.$;
-const shortUnit: yuga.Unit.Short | undefined = yuga.$.unit("months");
+const shortUnit: yuga.Unit.Short | null = yuga.$.unit("months");
 // @ts-expect-error -- Removed, `yuga.$.unit(name)` resolves a unit.
 void yuga.$.short;
 yuga.$.formatToken("QQ", (instance, tokenLocale, format) => format(instance, "Q", tokenLocale));
@@ -267,7 +267,7 @@ yuga.$.handlers.set(Map, {
 
 type Checks = [
   Assert<Equal<ReturnType<typeof yuga.tz.guess>, string>>,
-  Assert<Equal<ReturnType<Yuga["toTemporal"]>, Temporal.ZonedDateTime>>,
+  Assert<Equal<ReturnType<Yuga["toTemporal"]>, Temporal.ZonedDateTime | null>>,
   Assert<Equal<Parameters<typeof day.startOf>[0], yuga.Unit | "isoWeek">>,
 ];
 
@@ -375,5 +375,29 @@ export {
   yugaClass,
   zone,
 };
+
+// `isValid()` narrows: the conversions aren't `null` after it, and are without it (or after a
+// call that returns another instance).
+if (day.isValid()) {
+  const zoned: Temporal.ZonedDateTime = day.toTemporal();
+  const instant: Temporal.Instant = day.toInstant();
+  const date: Temporal.PlainDate = day.toPlainDate();
+  const json: string = day.toJSON();
+
+  // @ts-expect-error -- Another instance isn't checked.
+  const moved: Temporal.ZonedDateTime = day.add(1, "day").toTemporal();
+
+  void [zoned, instant, date, json, moved];
+} else {
+  // @ts-expect-error -- `null` when invalid.
+  const unchecked: Temporal.ZonedDateTime = day.toTemporal();
+
+  void unchecked;
+}
+export const checked: Temporal.PlainDate | null = day.isValid() ? day.toPlainDate() : null;
+// @ts-expect-error -- Without the check it can be `null`.
+export const plain: Temporal.PlainDate = day.toPlainDate();
+// @ts-expect-error -- Without the check it can be `null`.
+export const instantUnchecked: Temporal.Instant = day.toInstant();
 
 test("core types", () => {});

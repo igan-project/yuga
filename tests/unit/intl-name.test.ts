@@ -89,8 +89,8 @@ describe("yuga.$.intlName", () => {
 
   it("should still build locales out of Intl, and not the ones it has no data for", () => {
     expect(yuga.locale("de-at", undefined, true)).toBe("de-at");
-    expect(yuga.locale("customz", undefined, true)).toBeUndefined();
-    expect(yuga.locale("x_y", undefined, true)).toBeUndefined();
+    expect(yuga.locale("customz", undefined, true)).toBeNull();
+    expect(yuga.locale("x_y", undefined, true)).toBeNull();
   });
 
   it("should check the data of the constructor it is given", () => {

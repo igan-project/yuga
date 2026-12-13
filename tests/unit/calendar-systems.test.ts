@@ -1,8 +1,11 @@
+// cspell:ignore rgsa Pago
 import { calendarSystems } from "@/extension/calendar-systems/index.js";
 import { customParseFormat } from "@/extension/custom-parse-format/index.js";
 import { dayOfYear } from "@/extension/day-of-year/index.js";
 import { isLeapYear } from "@/extension/is-leap-year/index.js";
 import { localizedFormat } from "@/extension/localized-format/index.js";
+import { preciseDiff } from "@/extension/precise-diff/index.js";
+import { relativeTime } from "@/extension/relative-time/index.js";
 import { yuga } from "@/index.js";
 import { test } from "@fast-check/vitest";
 import dayjs from "dayjs";
@@ -44,6 +47,8 @@ beforeAll(() => {
   yuga.extend(localizedFormat);
   yuga.extend(customParseFormat);
   yuga.extend(calendarSystems);
+  yuga.extend(relativeTime);
+  yuga.extend(preciseDiff);
 });
 
 afterEach(() => {
@@ -477,7 +482,7 @@ describe("format", () => {
       String(yuga("2024-03-20T10:20:30"))
     );
     expect(date.withCalendar("persian").toISOString()).toBe(date.toISOString());
-    expect(date.withCalendar("persian").toPlainDate().toString()).toBe("2024-03-20");
+    expect(date.withCalendar("persian").toPlainDate()!.toString()).toBe("2024-03-20");
   });
 });
 
@@ -587,18 +592,18 @@ describe("calendarId() and withCalendar()", () => {
   );
 
   it.each(ids.filter(([, expected]) => expected === undefined).map(([id]) => id))(
-    "should throw for the calendar %j, the same as Temporal",
+    "should be invalid for the calendar %j, where Temporal throws",
     (id) => {
-      expect(() => yuga().locale("fa").withCalendar(id)).toThrow(RangeError);
-      expect(() => yuga.calendar(id || "bogus")).toThrow(RangeError);
+      expect(yuga().locale("fa").withCalendar(id).isValid()).toBe(false);
+      expect(yuga.calendar(id || "bogus")).toBe("iso8601");
       expect(yuga("2024-01-01", { calendar: id }).calendarId()).toBe("iso8601");
       expect(yuga().locale(`en-u-ca-${id}`).calendarId()).toBe("iso8601");
     }
   );
 
-  it("should throw for an unknown calendar", () => {
-    expect(() => yuga().withCalendar("bogus")).toThrow(RangeError);
-    expect(() => yuga.calendar("bogus")).toThrow(RangeError);
+  it("should be invalid for an unknown calendar, the factory ignores it", () => {
+    expect(yuga().withCalendar("bogus").isValid()).toBe(false);
+    expect(yuga.calendar("bogus")).toBe("iso8601");
     // NOTE: The option of a config is ignored.
     expect(yuga("2024-01-01", { calendar: "bogus" }).calendarId()).toBe("iso8601");
   });
@@ -707,7 +712,7 @@ describe("ISO instances", () => {
         expect(+other.startOf(unit)).toBe(+date.startOf(unit));
         expect(+other.endOf(unit)).toBe(+date.endOf(unit));
         expect(+other.set("month", 3)).toBe(+date.set("month", 3));
-        expect(other.toPlainDate().toString()).toBe(date.toPlainDate().toString());
+        expect(other.toPlainDate()!.toString()).toBe(date.toPlainDate()!.toString());
         expect(String(other)).toBe(String(date));
       }
     }
@@ -734,7 +739,7 @@ describe("ISO instances", () => {
       expect(invalid.isLeapYear()).toBe(false);
       expect(invalid.dayOfYear()).toBe(NaN);
       expect(invalid.format()).toBe("Invalid Date");
-      expect(() => invalid.toPlainDate()).toThrow(RangeError);
+      expect(invalid.toPlainDate()).toBeNull();
     }
   });
 });
@@ -868,5 +873,256 @@ describe("Locale data", () => {
     expect(date.format("dddd")).toBe(
       new Intl.DateTimeFormat("fa", { weekday: "long", timeZone: "UTC" }).format(date.toDate())
     );
+  });
+});
+
+/**
+ * Every calendar `Intl` has, and the ones Temporal doesn't (`islamic` and `islamic-rgsa` are
+ * unknown in some engines).
+ */
+const everyCalendar = [
+  ...new Set([...Intl.supportedValuesOf("calendar"), "islamic", "islamic-rgsa", "ethioaa"]),
+];
+
+/**
+ * A Chinese instance of an ISO date, and Temporal's count of Chinese months between ISO dates.
+ */
+const chinese = (iso: string) => yuga(iso).withCalendar("chinese");
+const until = (a: string, b: string) =>
+  Temporal.PlainYearMonth.from(Temporal.PlainDate.from(a).withCalendar("chinese")).until(
+    Temporal.PlainYearMonth.from(Temporal.PlainDate.from(b).withCalendar("chinese")),
+    { largestUnit: "month" }
+  ).months;
+
+/**
+ * Calls a function, its time in milliseconds (it must not throw).
+ */
+const timed = (call: () => unknown): number => {
+  const start = performance.now();
+
+  call();
+
+  return performance.now() - start;
+};
+
+describe("Never throws", () => {
+  it.each([
+    "",
+    "year",
+    "bogus",
+    "DTSTART:garbage\nRRULE:FREQ=DAILY",
+    "x".repeat(1e6),
+    0,
+    1n,
+    NaN,
+    null,
+    {},
+    Object.create(null),
+    Symbol("s"),
+    () => 1,
+  ])("should be invalid for the unknown calendar %s", (id) => {
+    const calendar = <string>(<unknown>id);
+    const instance = yuga("2024-05-15T10:00:00").tz("Asia/Tokyo").locale("fr");
+
+    expect(instance.withCalendar(calendar).isValid()).toBe(false);
+    expect(instance.withCalendar(calendar).tz()).toBe("Asia/Tokyo");
+    expect(instance.withCalendar(calendar).locale()).toBe("fr");
+    expect(yuga.calendar(calendar)).toBe("iso8601");
+    expect(yuga.calendar("persian")).toBe("persian");
+    expect(yuga.calendar(calendar)).toBe("persian");
+    expect(yuga("2024-01-01", { calendar }).calendarId()).toBe("persian");
+    yuga.calendar("iso8601");
+    expect(yuga("2024-01-01", { calendar }).calendarId()).toBe("iso8601");
+    expect(yuga("2024-01-01", { calendar }).isValid()).toBe(true);
+  });
+
+  it("should ignore the argument of toPlainDate and toString", () => {
+    for (const id of ["chinese", "islamic-umalqura", "hebrew"]) {
+      for (const at of [Date.UTC(2024, 4, 15), -8.64e15, 8.64e15]) {
+        const instance = yuga(at).withCalendar(id);
+
+        expect(instance.toPlainDate(...(<[]>(<unknown[]>[1])))?.toString()).toBe(
+          yuga(at).toPlainDate()?.toString()
+        );
+        expect(instance.toString(...(<[]>(<unknown[]>[1])))).toBe(yuga(at).toString());
+        expect(instance.format(<string>(<unknown>1))).toBe(yuga(at).format());
+      }
+    }
+  });
+
+  it("should be null or Invalid Date for invalid instances", () => {
+    const invalid = yuga(NaN).withCalendar("hebrew");
+
+    expect(invalid.toPlainDate()).toBeNull();
+    expect(invalid.toTemporal()).toBeNull();
+    expect(invalid.toString()).toBe("Invalid Date");
+    expect(invalid.format("MMMM N yyyy")).toBe("Invalid Date");
+    expect(invalid.monthCode()).toBe("");
+    expect(invalid.daysInMonth()).toBeNaN();
+  });
+
+  it("should read a bigint, and be invalid for a symbol, in the setters", () => {
+    const instance = yuga("2024-01-15").withCalendar("hebrew");
+
+    expect(+instance.date(<number>(<unknown>1n))).toBe(+instance.date(1));
+    expect(+instance.month(<number>(<unknown>2n))).toBe(+instance.month(2));
+    expect(+instance.year(<number>(<unknown>5785n))).toBe(+instance.year(5785));
+    expect(+instance.date(<number>(<unknown>0n))).toBe(+instance.date(0));
+    expect(instance.date(<number>(<unknown>Symbol())).isValid()).toBe(false);
+    expect(instance.add(<number>(<unknown>Symbol()), "month").isValid()).toBe(false);
+    expect(instance.add(1e21, "month").isValid()).toBe(false);
+    expect(instance.add(Infinity, "year").isValid()).toBe(false);
+  });
+
+  it("should be invalid at once for values far past the range, in every calendar", () => {
+    for (const id of everyCalendar) {
+      const instance = yuga("2024-01-15").withCalendar(id);
+      const huge = <number>(<unknown>-(10n ** 30n));
+
+      expect(
+        timed(() => {
+          for (const result of [
+            instance.month(huge),
+            instance.month(1e21),
+            instance.month(-1e21),
+            instance.year(-1e30),
+            instance.year(1e21),
+            instance.date(1e21),
+            instance.add(1e21, "month"),
+            instance.add(-1e30, "year"),
+            instance.add(1e21, "quarter"),
+          ])
+            expect([id, result.isValid()]).toEqual([id, false]);
+        })
+      ).toBeLessThan(1000);
+    }
+  });
+
+  it("should name a month of a custom locale in English", () => {
+    yuga.locale("de_custom", { ...yuga.en, name: "de_custom" });
+
+    expect(yuga("2024-05-15").locale("de_custom").withCalendar("hebrew").format("MMMM")).toBe(
+      "Iyar"
+    );
+  });
+
+  it("should write the month as a number where Intl can't name it", () => {
+    const instance = yuga(8.64e15).withCalendar("chinese");
+
+    for (const template of ["MMM", "MMMM", "LLLL", "N", "NNNN", "millisecond", "D MMMM"])
+      expect(instance.format(template)).toBeTypeOf("string");
+  });
+
+  it("should follow the rule of unknown units", () => {
+    const instance = yuga("2024-05-15T10:00:00").withCalendar("hebrew");
+
+    expect(instance.add(1, <never>"bogus").isValid()).toBe(false);
+    expect(instance.startOf(<never>"bogus").isValid()).toBe(false);
+    expect(instance.endOf(<never>"bogus").isValid()).toBe(false);
+    expect(instance.get(<never>"bogus")).toBeNaN();
+    expect(instance.diff(yuga(), <never>"bogus")).toBeNaN();
+    expect(instance.isSame(instance, <never>"bogus")).toBe(false);
+    expect(+instance.startOf("isoWeek")).toBe(+yuga("2024-05-13T00:00:00"));
+    expect(+instance.add(1, "isoWeek")).toBe(+instance.add(1, "week"));
+  });
+
+  it("should measure long spans in every calendar in time, Chinese months by the moon", () => {
+    for (const id of everyCalendar) {
+      const top = yuga(8.64e15).withCalendar(id);
+      const bottom = yuga(-8.64e15).withCalendar(id);
+
+      for (const [a, b] of [
+        [top, bottom],
+        [bottom, top],
+        [top, yuga().withCalendar(id)],
+      ] as const) {
+        expect(
+          timed(() => {
+            a.diff(b, "month");
+            a.diff(b, "year", true);
+            a.diff(b, "quarter", { exact: true });
+            a.from(b);
+            a.fromNow();
+            a.toNow();
+            a.preciseDiff(b);
+          })
+        ).toBeLessThan(1000);
+      }
+    }
+
+    // NOTE: Temporal's count of months.
+    for (const [a, b] of [
+      ["2024-01-01", "2124-06-30"],
+      ["1900-02-10", "2024-05-15"],
+      ["2033-12-01", "1700-04-04"],
+    ] as const) {
+      expect(yuga.$.calendar.months!(chinese(a), chinese(b))).toBe(until(a, b));
+    }
+  });
+
+  // NOTE: One test per calendar, end and time zone, each in the default timeout. The Chinese and
+  // Dangi calendars are slow in `Intl` (a millisecond a call at the ends), they get fewer arguments
+  // and two tests, each with half of the methods.
+  it.each(
+    everyCalendar.flatMap((id) =>
+      [8.64e15, -8.64e15].flatMap((at) =>
+        [undefined, "Pacific/Kiritimati", "Pacific/Pago_Pago"].flatMap((zoneId) =>
+          (/chinese|dangi/.test(id) ? [0, 1] : [-1]).map((half) => <const>[id, at, zoneId, half])
+        )
+      )
+    )
+  )("should never throw at the ends of the range: %s at %d in %s (%d)", (id, at, zoneId, half) => {
+    const units = ["year", "quarter", "month", "week", "isoWeek", "day", "date", "hour"] as const;
+    const methods = <(keyof yuga.Yuga)[]>(
+      Object.getOwnPropertyNames(Object.getPrototypeOf(yuga())).filter(
+        (name, index) =>
+          name !== "constructor" &&
+          (half < 0 || index % 2 === half) &&
+          typeof Object.getOwnPropertyDescriptor(Object.getPrototypeOf(yuga()), name)!.value ===
+            "function"
+      )
+    );
+    const argumentSets: unknown[][] = [
+      [],
+      [1],
+      [-1],
+      [0],
+      [13],
+      [400],
+      [1n],
+      ...units.map((unit) => [unit]),
+      ...units.flatMap((unit) =>
+        /chinese|dangi/.test(id)
+          ? [
+              [1, unit],
+              [yuga(), unit],
+            ]
+          : [
+              [1, unit],
+              [-100, unit],
+              [yuga(), unit],
+              [yuga(), unit, true],
+            ]
+      ),
+      ["MMMM MMM Do dddd YYYY YY Q LLLL l N NN NNNN yyyy w W gggg GGGG"],
+    ];
+
+    const thrown = new Set<string>();
+
+    let instance = yuga(at);
+
+    if (zoneId) instance = instance.tz(zoneId);
+    instance = instance.withCalendar(id);
+
+    for (const method of methods)
+      for (const args of argumentSets) {
+        try {
+          (<(...args: unknown[]) => unknown>instance[method])(...args);
+        } catch (error) {
+          thrown.add(`${id} ${at} ${zoneId} ${method}(${args.map(String)}): ${error}`);
+        }
+      }
+
+    expect([...thrown].slice(0, 20)).toEqual([]);
   });
 });

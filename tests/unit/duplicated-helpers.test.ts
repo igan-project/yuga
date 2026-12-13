@@ -88,7 +88,7 @@ describe("the year of a week", () => {
 
         expect([instance.toISOString(), instance.format("GGGG")]).toEqual([
           instance.toISOString(),
-          String(instance.toPlainDate().yearOfWeek),
+          String(instance.toPlainDate()!.yearOfWeek),
         ]);
       }
     }

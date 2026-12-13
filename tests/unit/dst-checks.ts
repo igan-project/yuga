@@ -149,8 +149,23 @@ const checkInstant = (context: Context, zone: Zone, epoch: number, other: Zone):
   expect(instance.format("Z")).toBe(
     `${minutes < 0 ? "-" : "+"}${String(Math.floor(absolute / 60)).padStart(2, "0")}:${String(absolute % 60).padStart(2, "0")}`
   );
+  // NOTE: The wall clock keeps the instance's offset when the other time zone has it there,
+  // Temporal's `offset: "prefer"` (the same time zone is a no-op in a repeated hour).
   expect(instance.tz(other, true).valueOf()).toBe(
-    zoned.toPlainDateTime().toZonedDateTime(other).epochMilliseconds
+    Temporal.ZonedDateTime.from(
+      {
+        year: zoned.year,
+        month: zoned.month,
+        day: zoned.day,
+        hour: zoned.hour,
+        minute: zoned.minute,
+        second: zoned.second,
+        millisecond: zoned.millisecond,
+        timeZone: other,
+        offset: zoned.offset,
+      },
+      { offset: "prefer" }
+    ).epochMilliseconds
   );
 
   const back = context.back(instance, zone);

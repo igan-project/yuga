@@ -93,8 +93,10 @@ describe("yuga.$.formatToken", () => {
     expect(instance.format("[k] [kk] [kkk]")).toBe("k whole kkk");
   });
 
-  it("should throw for an empty name and keep the tokens as they were", () => {
-    expect(() => yuga.$.formatToken("", () => "empty")).toThrow(new RangeError("Invalid token"));
+  it("should ignore an empty name and keep the tokens as they were", () => {
+    expect(yuga.$.formatToken("", () => "empty")).toBeNull();
+    expect(yuga.$.formatToken(<never>1, () => "number")).toBeNull();
+    expect(yuga.$.formatToken("kkkk", <never>1)).toBeNull();
     expect(instance.format("YYYY-MM-DD k")).toBe("2024-05-15 24");
     expect(() => yuga.$.formatToken("kkk", () => "three")).not.toThrow();
     expect(instance.format("kkk")).toBe("three");
@@ -118,7 +120,7 @@ describe("yuga.$.formatToken", () => {
   });
 
   it("should return the formatter it replaced", () => {
-    expect(yuga.$.formatToken("previous", () => "first")).toBeUndefined();
+    expect(yuga.$.formatToken("previous", () => "first")).toBeNull();
 
     const first = yuga.$.formatToken("previous", () => "second")!;
 
