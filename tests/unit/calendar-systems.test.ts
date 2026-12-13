@@ -1271,13 +1271,27 @@ describe("Never throws", () => {
       ]) {
         const whole = to.diff(from, "month");
 
+        // NOTE: What the engine has, written out when the months aren't whole.
+        const facts = [
+          isLunar(id),
+          whole,
+          from.add(whole, "month"),
+          from.add(whole + 1, "month"),
+          to,
+        ].map((value) =>
+          typeof value === "object"
+            ? value.format("YYYY-MM-DD [ISO] ") + value.toISOString()
+            : value
+        );
+
         expect([
           id,
           +from,
+          ...facts,
           Number.isInteger(whole),
           +from.add(whole, "month") <= +to,
           !(+from.add(whole + 1, "month") <= +to),
-        ]).toEqual([id, +from, true, true, true]);
+        ]).toEqual([id, +from, ...facts, true, true, true]);
       }
     }
   });
