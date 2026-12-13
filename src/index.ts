@@ -373,10 +373,10 @@ export class Yuga {
    * NOTE: The quarter and week are computed on access since they are rarely used.
    */
   get q(): number {
-    const M = fieldsOf(this)[1]!;
-
-    // NOTE: perf, integer arithmetic (see `weekOfYear`), `NaN` stays `NaN` when invalid.
-    return (M - (M % 3)) / 3 + 1;
+    // NOTE: perf, no `%`: once it has seen the `NaN` of an invalid instance, V8 computes it on
+    // doubles, a call into C (~2 ns). A division and a floor stay a couple of instructions.
+    // `NaN` stays `NaN` when invalid.
+    return Math.floor(fieldsOf(this)[1]! / 3) + 1;
   }
 
   /**
