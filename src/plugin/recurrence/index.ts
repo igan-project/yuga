@@ -431,17 +431,20 @@ const has = (list: readonly number[], index: number, length: number): boolean =>
  * @param ymd - The day's year, month and date, when the caller has them.
  */
 const matches = (rule: Compiled, day: number, [year, month, date] = dateOf(day)): boolean => {
-  const { byWeekNo, byYearDay, byMonthDay, weekdays: plain, ordinals } = rule;
+  const { byMonth, byWeekNo, byYearDay, byMonthDay, weekdays: plain, ordinals } = rule;
+
+  // NOTE: perf, before the lengths of the month and the year.
+  if (byMonth && !byMonth.includes(month + 1)) return false;
+
   const monthLength = factory.$.daysInMonth(year, month);
   // NOTE: perf, the day of the year only when a part needs it. The nth weekday is of the month (a
   // monthly rule, a yearly one with `byMonth`) or of the year.
-  const inMonth = rule.f === 1 || !!rule.byMonth;
+  const inMonth = rule.f === 1 || !!byMonth;
   const inYear = byYearDay || (ordinals && !inMonth);
   // NOTE: A year is 337 days and its February.
   const yearLength = 337 + factory.$.daysInMonth(year, 1);
   const dayOfYear = inYear ? day - dayNumber(year, 0, 1) + 1 : 0;
 
-  if (rule.byMonth && !rule.byMonth.includes(month + 1)) return false;
   if (byMonthDay && !has(byMonthDay, date, monthLength)) return false;
   if (byYearDay && !has(byYearDay, dayOfYear, yearLength)) return false;
   if (byWeekNo) {
@@ -516,6 +519,9 @@ const indexAt = (rule: Compiled, epoch: number): number => {
 
 const ascending = (a: number, b: number) => a - b;
 
+// NOTE: perf, the wall clocks of a day that doesn't match (see `expand`), no array each time.
+const none: number[] = [];
+
 /**
  * Instances by time, without duplicates (at the same moment).
  */
@@ -536,12 +542,37 @@ const sameWall = ({ y, M, D, h, m, s }: yugaType.Yuga, wall: Wall): boolean =>
   s === wall[5];
 
 /**
- * The instances of wall clocks in the rule's time zone, without duplicates (at the same moment).
+ * The epoch of a wall clock in the rule's time zone.
  *
  * NOTE: A wall clock the time zone skips moves forward by the length of the gap (RFC 5545 3.3.5,
  * the same as core's `fromWall`): 02:30 on a spring forward of New York is 03:30. It can be the
- * moment of a later wall clock (an hourly rule's 02:00 is 03:00), which is then there once. An
- * all-day date is its start of day, moved forward where the time zone skips midnight.
+ * moment of a later wall clock (an hourly rule's 02:00 is 03:00). An all-day date is its start of
+ * day, moved forward where the time zone skips midnight.
+ */
+const epochAt = (rule: Compiled, wall: Wall): number => {
+  const epoch = factory.$.fromWall(wall, rule.zone);
+
+  // NOTE: The start keeps its offset, at a wall clock the time zone repeats it may be the later.
+  return epoch < rule.start && epoch + 864e5 > rule.start && sameWall(rule.startInstance, wall)
+    ? rule.start
+    : epoch;
+};
+
+/**
+ * The wall clock of UTC epoch milliseconds (see `wallsOn`).
+ */
+const wallOf = (naive: number): Wall => {
+  const day = Math.floor(naive / 864e5);
+  const [y, M, D] = dateOf(day);
+  // NOTE: perf, integers (small ones in V8, as the wall clocks of `expand`).
+  const time = ((naive - day * 864e5) / 1e3) | 0;
+
+  return [y, M, D, Math.floor(time / 3600), Math.floor(time / 60) % 60, time % 60, 0];
+};
+
+/**
+ * The instances of wall clocks in the rule's time zone, without duplicates (at the same moment), in
+ * order: a moved wall clock can be after the next one (02:30 is 03:30, after 03:00).
  *
  * @param from - Leave out the ones before it.
  */
@@ -549,19 +580,148 @@ const instancesOf = (rule: Compiled, walls: Wall[], from: number): yugaType.Yuga
   const epochs = new Set<number>();
 
   for (const wall of walls) {
-    let epoch = factory.$.fromWall(wall, rule.zone);
-
-    // NOTE: The start keeps its offset, at a wall clock the time zone repeats it may be the later.
-    if (epoch < rule.start && epoch + 864e5 > rule.start && sameWall(rule.startInstance, wall)) {
-      epoch = rule.start;
-    }
+    const epoch = epochAt(rule, wall);
 
     // NOTE: perf, no instance for a wall clock before `from`. Not a number past the range.
     if (epoch >= from) epochs.add(epoch);
   }
 
-  // NOTE: In order, a moved wall clock can be after the next one (02:30 is 03:30, after 03:00).
   return [...epochs].toSorted(ascending).map((epoch) => Yuga.create(epoch, rule.zone, rule.locale));
+};
+
+/**
+ * The time around a transition (3 days, as UTC epoch milliseconds of the wall clocks) where a wall
+ * clock may be moved by a gap, repeated, or out of the order of the wall clocks. Offsets and gaps
+ * are under a day: further from any transition, a wall clock has the offset of its side of them.
+ */
+const margin = 2.592e8;
+
+/**
+ * The wall clocks of a day as UTC epoch milliseconds in order, none when it doesn't match. Faster
+ * than daily, the hour, minute and second of the period are the ones the rule leaves to it (and the
+ * day matches).
+ */
+const wallsOn = (
+  rule: Compiled,
+  day: number,
+  hour: number,
+  minute: number,
+  second: number
+): number[] =>
+  rule.f > 2 || matches(rule, day)
+    ? rule.times.map(
+        ([h, m, s]) =>
+          day * 864e5 +
+          (h! < 0 ? hour : h!) * 36e5 +
+          (m! < 0 ? minute : m!) * 6e4 +
+          (s! < 0 ? second : s!) * 1e3
+      )
+    : none;
+
+/**
+ * The instances at the positions of `bySetPos` in the days `first` to `last` of a period, and the
+ * number of its wall clocks (not a number when they weren't all read).
+ *
+ * The positions count the instances of the wall clocks, in order and without duplicates. Away from
+ * the transitions of the time zone (`margin`) a wall clock has an instance of its own, in the order
+ * of the wall clocks. So the wall clocks are read from either end of the period up to the furthest
+ * position (`1` reads the first day that matches, `-1` the last one), and only the ones around a
+ * transition are converted to place them (a start at the later of a repeated time is one), the
+ * others once picked.
+ *
+ * NOTE: perf, a period can have hundreds of wall clocks (the weekdays of a yearly rule) and a few
+ * positions.
+ *
+ * @param zone - The time zone of the rule, the system's id when it has none.
+ * @param hour - The hour, minute and second of a period faster than daily (see `wallsOn`).
+ */
+const positionsOf = (
+  rule: Compiled,
+  zone: string,
+  first: number,
+  last: number,
+  hour: number,
+  minute: number,
+  second: number
+): [yugaType.Yuga[], number] => {
+  const near: number[] = [];
+  const epochs: number[] = [];
+  let walls = NaN;
+
+  // NOTE: The transitions within `margin` of the period (the ends of the offset windows of core).
+  for (
+    let window = factory.$.offsetWindow(first * 864e5 - margin, zone);
+    window[1] < last * 864e5 + 864e5 + margin;
+    window = factory.$.offsetWindow(window[1], zone)
+  )
+    near.push(window[1]);
+
+  // NOTE: From the start of the period (`direction` 1), then from its end.
+  for (const direction of [1, -1]) {
+    const furthest = Math.max(...rule.bySetPos!.map((position) => position * direction));
+    // NOTE: The wall clocks in order, and the epochs of the ones converted (`exact`, their indexes).
+    const values: number[] = [];
+    const exact: number[] = [];
+    let around: number[] = [];
+    let previous = NaN;
+    let count = 0;
+    let day = direction > 0 ? first : last;
+
+    // NOTE: The epochs around a transition in order and without duplicates, all after the wall
+    // clocks before them and before the ones after them.
+    const flush = () => {
+      for (const epoch of around.length ? around.toSorted((a, b) => (a - b) * direction) : none) {
+        // NOTE: Against the last epoch only (a wall clock as UTC can equal an epoch by chance).
+        if (epoch !== previous && epoch === epoch) {
+          exact.push(values.length);
+          values.push((previous = epoch));
+        }
+      }
+
+      around = [];
+    };
+
+    for (; values.length < furthest && day >= first && day <= last; day += direction) {
+      const list = wallsOn(rule, day, hour, minute, second);
+
+      count += list.length;
+
+      // NOTE: perf, a loop rather than `toReversed` (a day that doesn't match has none).
+      for (
+        let at = direction > 0 ? 0 : list.length - 1;
+        at >= 0 && at < list.length;
+        at += direction
+      ) {
+        const wall = list[at]!;
+
+        if (near.some((transition) => Math.abs(transition - wall) < margin)) {
+          around.push(epochAt(rule, wallOf(wall)));
+        } else {
+          flush();
+          values.push(wall);
+        }
+      }
+    }
+
+    flush();
+
+    if (day < first || day > last) walls = count;
+
+    for (const position of rule.bySetPos!) {
+      const at = position * direction - 1;
+
+      if (at >= 0 && at < values.length) {
+        epochs.push(exact.includes(at) ? values[at]! : epochAt(rule, wallOf(values[at]!)));
+      }
+    }
+  }
+
+  return [
+    [...new Set(epochs)]
+      .toSorted(ascending)
+      .map((epoch) => Yuga.create(epoch, rule.zone, rule.locale)),
+    walls,
+  ];
 };
 
 /**
@@ -592,6 +752,10 @@ function* expand(
 
   // NOTE: `bySetPos` counts the occurrences before `from`.
   if (bySetPos) from = -Infinity;
+
+  // NOTE: The transitions of the system's time zone are its id's, the same as core's offsets (read
+  // once, a secondly rule has thousands of periods).
+  const zone = rule.zone ?? Temporal.Now.timeZoneId();
 
   // NOTE: Faster than daily, the last day checked (a day has many periods).
   let checked = NaN;
@@ -667,60 +831,70 @@ function* expand(
     // NOTE: A day starts within a day of its epoch in any time zone (offsets are under 24 hours).
     if (first * 864e5 - 864e5 > rule.until) return;
 
-    const walls: Wall[] = [];
-
     if (f < 3) scanned[1] += last - first + 1;
 
-    // NOTE: perf, a day that ends over a day before `from` has none at or after it (offsets are
-    // under 24 hours).
-    for (let day = Math.max(first, Math.floor(from / 864e5) - 1); day <= last; day++) {
-      // NOTE: perf, a day on a weekday the rule can't be on jumps to the next one it can.
-      const skip = rule.skips[mod(day + 4, 7)]!;
+    let selected: yugaType.Yuga[];
+    // NOTE: With `bySetPos`, the wall clocks of the period, not a number when `positionsOf` didn't
+    // read them all.
+    let walls = 0;
+    let found = false;
+    let ended = false;
 
-      if (skip) {
-        day += skip - 1;
-        continue;
-      }
+    if (bySetPos) [selected, walls] = positionsOf(rule, zone, first, last, hour, minute, second);
+    else {
+      const list: Wall[] = [];
 
-      const ymd = dateOf(day);
+      // NOTE: perf, a day that ends over a day before `from` has none at or after it (offsets are
+      // under 24 hours).
+      for (let day = Math.max(first, Math.floor(from / 864e5) - 1); day <= last; day++) {
+        // NOTE: perf, a day on a weekday the rule can't be on jumps to the next one it can.
+        const skip = rule.skips[mod(day + 4, 7)]!;
 
-      if (f > 2 || matches(rule, day, ymd)) {
-        const [y, M, D] = ymd;
+        if (skip) {
+          day += skip - 1;
+          continue;
+        }
 
-        for (const [h, m, s] of times) {
-          walls.push([y, M, D, h! < 0 ? hour : h!, m! < 0 ? minute : m!, s! < 0 ? second : s!, 0]);
+        const ymd = dateOf(day);
+
+        if (f > 2 || matches(rule, day, ymd)) {
+          const [y, M, D] = ymd;
+
+          for (const [h, m, s] of times) {
+            list.push([y, M, D, h! < 0 ? hour : h!, m! < 0 ? minute : m!, s! < 0 ? second : s!, 0]);
+          }
         }
       }
-    }
 
-    scanned[1] += walls.length;
-
-    const instances = instancesOf(rule, walls, from);
-    let selected = instances;
-
-    if (bySetPos) {
-      const positions: number[] = [];
-
-      for (const position of bySetPos) {
-        const at = position > 0 ? position - 1 : instances.length + position;
-
-        if (at >= 0 && at < instances.length && !positions.includes(at)) positions.push(at);
-      }
-
-      selected = positions.toSorted(ascending).map((at) => instances[at]!);
+      scanned[1] += list.length;
+      selected = instancesOf(rule, list, from);
     }
 
     for (const instance of selected) {
       const epoch = instance.$e;
 
       if (epoch < rule.start || epoch <= yielded) continue;
-      if (epoch > rule.until) return;
+      if ((ended = epoch > rule.until)) break;
 
       scanned[0] = scanned[1] = 0;
       yielded = epoch;
+      found = true;
 
       yield instance;
     }
+
+    // NOTE: A period without an occurrence counts its wall clocks, the ones `positionsOf` didn't
+    // read too.
+    if (!found) {
+      if (walls !== walls) {
+        walls = 0;
+        for (let day = first; day <= last; day++) walls += wallsOn(rule, day, 0, 0, 0).length;
+      }
+
+      scanned[1] += walls;
+    }
+
+    if (ended) return;
 
     index = next;
   }

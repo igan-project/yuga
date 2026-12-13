@@ -277,14 +277,11 @@ let lastWindows: ZoneWindows;
  * an application that reads several time zones in turn pays one `Map` lookup for the time zone, and
  * nothing for the last one again.
  */
-const offsetWindowOf = (epoch: number, timeZone: string): OffsetWindow => {
+export const offsetWindowOf = (epoch: number, timeZone: string): OffsetWindow => {
   if (timeZone !== lastZone) {
-    lastWindows = offsetWindows.get(timeZone)!;
-
-    // NOTE: A window no epoch is in, until the first lookup.
-    if (!lastWindows)
-      offsetWindows.set(timeZone, (lastWindows = { last: [0, 0, 0], buckets: new Map() }));
-
+    // NOTE: A window no epoch is in, until the first lookup. A time zone is kept after its first
+    // lookup succeeds (an invalid one throws before), so invalid ones don't grow the cache.
+    lastWindows = offsetWindows.get(timeZone) ?? { last: [0, 0, 0], buckets: new Map() };
     lastZone = timeZone;
   }
 
@@ -311,6 +308,7 @@ const offsetWindowOf = (epoch: number, timeZone: string): OffsetWindow => {
     );
 
     if (!windows) {
+      if (!buckets.size) offsetWindows.set(timeZone, lastWindows);
       if (buckets.size > 4095) buckets.clear();
       buckets.set(bucket, (windows = []));
     }
