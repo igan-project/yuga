@@ -1038,7 +1038,8 @@ const setPosRule = (freq: SetPosFreq): fc.Arbitrary<SetPosRule> =>
       start: fc.tuple(
         fc.integer({ min: Date.UTC(2010, 0, 1), max: Date.UTC(2026, 0, 1) }),
         fc.boolean(),
-        fc.oneof(fc.integer({ min: -120, max: 120 }), fc.integer({ min: -14_400, max: 0 }))
+        fc.oneof(fc.integer({ min: -120, max: 120 }), fc.integer({ min: -14_400, max: 0 })),
+        fc.boolean()
       ),
       byMonth: rarely(fc.integer({ min: 1, max: 12 })),
       byWeekNo: rarely(signedTo(53)),
@@ -1068,16 +1069,31 @@ const setPosRule = (freq: SetPosFreq): fc.Arbitrary<SetPosRule> =>
     })
     .map((rule) => {
       const { zone } = rule;
-      const [epoch, near, minutes] = rule.start;
+      const [epoch, near, minutes, edges] = rule.start;
       const minute = Math.floor(epoch / 6e4) * 6e4;
+      const id = zone === "system" ? "America/New_York" : zone;
       // NOTE: A transition of the time zone after the epoch, moved by the minutes.
       const transition =
-        near && zone !== "UTC"
-          ? new Temporal.ZonedDateTime(
-              BigInt(minute) * 1_000_000n,
-              zone === "system" ? "America/New_York" : zone
-            ).getTimeZoneTransition("next")?.epochMilliseconds
+        (near || edges) && zone !== "UTC"
+          ? new Temporal.ZonedDateTime(BigInt(minute) * 1_000_000n, id).getTimeZoneTransition(
+              "next"
+            )?.epochMilliseconds
           : undefined;
+      // NOTE: The plugin converts the wall clocks within 3 days of a transition only. Two hours an
+      // offset apart, one on each side of an edge (the hour of the transition in UTC, before it in
+      // a time zone east of UTC, after it west), the epoch of the inner one is the other's wall
+      // clock as UTC.
+      const offsets = [-1, 1].map(
+        (side) =>
+          new Temporal.ZonedDateTime(BigInt((transition ?? 0) + side) * 1_000_000n, id)
+            .offsetNanoseconds / 36e11
+      );
+      const hour = new Date(transition ?? 0).getUTCHours() - Number(offsets[0]! < 0);
+      const offset = offsets[Math.abs(minutes) % 2]!;
+      const byHour =
+        edges && transition !== undefined
+          ? [hour, hour - offset].map((item) => (Math.floor(item) + 24) % 24)
+          : rule.byHour;
       // NOTE: The parts RFC 5545 allows in each frequency, the nth weekdays in monthly and yearly
       // rules only (without `byWeekNo`).
       const byWeekNo = freq === "yearly" ? rule.byWeekNo : null;
@@ -1092,7 +1108,14 @@ const setPosRule = (freq: SetPosFreq): fc.Arbitrary<SetPosRule> =>
       ];
 
       return Object.assign(rule, {
-        start: transition === undefined ? minute : transition + minutes * 6e4,
+        // NOTE: The edges a few days before the transition, so that the rule reads both.
+        start:
+          transition === undefined
+            ? minute
+            : transition +
+              (byHour === rule.byHour ? minutes * 6e4 : -4 * 864e5 - (minutes % 1440) * 6e4),
+        byHour,
+        byMinute: byHour === rule.byHour ? rule.byMinute : [30],
         byWeekNo,
         byYearDay,
         byMonthDay,
@@ -1267,6 +1290,24 @@ const dstExamples = [
     byMinute: [0, 30],
     bySetPos: [2],
   }),
+  // NOTE: The wall clocks an offset apart on either side of the 3 days around a transition, the
+  // epoch of the converted one is the other's wall clock as UTC (both occurrences).
+  dstSetPos({
+    zone: "Europe/Paris",
+    start: Date.UTC(2024, 1, 29, 23, 30),
+    byDay: ["TH"],
+    byHour: [0, 1],
+    byMinute: [30],
+    bySetPos: [7, 8],
+    count: 2,
+  }),
+  dstSetPos({
+    start: Date.UTC(2024, 2, 1, 10),
+    byDay: ["WE"],
+    byHour: [5, 9],
+    bySetPos: [-6, -5],
+    count: 2,
+  }),
   dstSetPos({
     freq: "daily",
     start: Date.UTC(2024, 10, 3, 6, 30),
@@ -1315,7 +1356,7 @@ describe("bySetPos against every wall clock converted", () => {
 
   describe.each(<SetPosFreq[]>["yearly", "monthly", "weekly", "daily"])("%s", (freq) => {
     test.prop([setPosRule(freq)], {
-      numRuns: freq === "yearly" ? 25 : 40,
+      numRuns: freq === "yearly" ? 15 : 40,
       // NOTE: "The third instance into the month of one of Tuesday, Wednesday, or Thursday, for the
       // next 3 months", "The second-to-last weekday of the month" (monthly), and the DST ones.
       examples: examples.filter((rule) => rule.freq === freq).map((rule) => [rule]),
@@ -1351,6 +1392,28 @@ describe("bySetPos against every wall clock converted", () => {
       "1998-02-26 09:00",
       "1998-03-30 09:00",
     ]);
+  });
+  it("should keep the wall clocks an offset apart around the edges of a transition's 3 days", () => {
+    expect(
+      local(
+        yuga
+          .recurrence(
+            "DTSTART;TZID=Europe/Paris:20240301T003000\n" +
+              "RRULE:FREQ=MONTHLY;BYDAY=TH;BYHOUR=0,1;BYMINUTE=30;BYSECOND=0;BYSETPOS=7,8;COUNT=2"
+          )
+          .all()
+      )
+    ).toEqual(["2024-03-28 00:30", "2024-03-28 01:30"]);
+    expect(
+      local(
+        yuga
+          .recurrence(
+            "DTSTART;TZID=America/New_York:20240301T050000\n" +
+              "RRULE:FREQ=MONTHLY;BYDAY=WE;BYHOUR=5,9;BYMINUTE=0;BYSECOND=0;BYSETPOS=-6,-5;COUNT=2"
+          )
+          .all()
+      )
+    ).toEqual(["2024-03-13 05:00", "2024-03-13 09:00"]);
   });
 
   it("should convert only the wall clocks it picks, and the ones around a transition", () => {

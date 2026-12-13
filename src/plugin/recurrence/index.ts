@@ -632,18 +632,18 @@ const wallsOn = (
  * NOTE: perf, a period can have hundreds of wall clocks (the weekdays of a yearly rule) and a few
  * positions.
  *
+ * @param zone - The time zone of the rule, the system's id when it has none.
  * @param hour - The hour, minute and second of a period faster than daily (see `wallsOn`).
  */
 const positionsOf = (
   rule: Compiled,
+  zone: string,
   first: number,
   last: number,
   hour: number,
   minute: number,
   second: number
 ): [yugaType.Yuga[], number] => {
-  // NOTE: The transitions of the system's time zone are its id's, the same as core's offsets.
-  const zone = rule.zone ?? Temporal.Now.timeZoneId();
   const near: number[] = [];
   const epochs: number[] = [];
   let walls = NaN;
@@ -663,6 +663,7 @@ const positionsOf = (
     const values: number[] = [];
     const exact: number[] = [];
     let around: number[] = [];
+    let previous = NaN;
     let count = 0;
     let day = direction > 0 ? first : last;
 
@@ -670,9 +671,10 @@ const positionsOf = (
     // clocks before them and before the ones after them.
     const flush = () => {
       for (const epoch of around.length ? around.toSorted((a, b) => (a - b) * direction) : none) {
-        if (epoch !== values[values.length - 1] && epoch === epoch) {
+        // NOTE: Against the last epoch only (a wall clock as UTC can equal an epoch by chance).
+        if (epoch !== previous && epoch === epoch) {
           exact.push(values.length);
-          values.push(epoch);
+          values.push((previous = epoch));
         }
       }
 
@@ -750,6 +752,10 @@ function* expand(
 
   // NOTE: `bySetPos` counts the occurrences before `from`.
   if (bySetPos) from = -Infinity;
+
+  // NOTE: The transitions of the system's time zone are its id's, the same as core's offsets (read
+  // once, a secondly rule has thousands of periods).
+  const zone = rule.zone ?? Temporal.Now.timeZoneId();
 
   // NOTE: Faster than daily, the last day checked (a day has many periods).
   let checked = NaN;
@@ -834,7 +840,7 @@ function* expand(
     let found = false;
     let ended = false;
 
-    if (bySetPos) [selected, walls] = positionsOf(rule, first, last, hour, minute, second);
+    if (bySetPos) [selected, walls] = positionsOf(rule, zone, first, last, hour, minute, second);
     else {
       const list: Wall[] = [];
 
