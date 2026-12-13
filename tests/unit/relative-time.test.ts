@@ -343,6 +343,15 @@ describe("relativeTime numeric", () => {
     );
   });
 
+  it("Should drop the calendar of a locale name, not its private use part", () => {
+    // NOTE: A `-u` left without keys, and a `-u-ca` after `-x-` (private use, not an extension),
+    // used to leave a name `Intl` rejects ("de-u-x-foo", "de-x"), so English.
+    expect(intlNameOf("de-u-ca-hebrew-x-foo")).toBe("de-x-foo");
+    expect(intlNameOf("de-x-u-ca-hebrew")).toBe("de-x-u-ca-hebrew");
+    expect(intlNameOf("de-u-ca-hebrew-t-en")).toBe("de-t-en");
+    expect(intlNameOf("de-CH-u-nu-latn-ca-hebrew-x-ca-foo")).toBe("de-CH-u-nu-latn-x-ca-foo");
+  });
+
   it("Should give the words of an exact count with unitWords", () => {
     expect(unitWords("mm", 45, false, "en")).toBe("45 minutes ago");
     expect(unitWords("m", 1, true, "en", true)).toBe("a minute");
