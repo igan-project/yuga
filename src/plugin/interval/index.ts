@@ -222,7 +222,8 @@ declare module "yugajs" {
        * dateStyle: "medium" }` by default, `"Invalid Interval"` when invalid.
        *
        * NOTE: A custom locale whose name isn't a BCP 47 tag formats in English. Invalid options
-       * (`Intl` throws) are the default ones.
+       * (`Intl` throws) are the default ones. Dates ICU can't write in the calendar (Chinese ones
+       * past the year 80,000) are Gregorian.
        */
       formatRange(options?: Intl.DateTimeFormatOptions): string;
     }
@@ -707,7 +708,20 @@ class Interval {
       format = formatter(this.start, undefined);
     }
 
-    return format.formatRange(this.start.$e, this.end.$e);
+    try {
+      return format.formatRange(this.start.$e, this.end.$e);
+    } catch {
+      // NOTE: ICU can't write the dates of some calendars far from now (Chinese ones past the year
+      // 80,000), the Gregorian calendar can, and the ends formatted apart are the last resort.
+      try {
+        return new Intl.DateTimeFormat(format.resolvedOptions().locale, {
+          ...format.resolvedOptions(),
+          calendar: "gregory",
+        }).formatRange(this.start.$e, this.end.$e);
+      } catch {
+        return this.format();
+      }
+    }
   }
 }
 

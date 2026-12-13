@@ -775,6 +775,27 @@ describe("Output", () => {
     expect(spaces(custom.formatRange({ month: "long" }))).toBe("May");
     expect(value.formatRange({ timeZone: "Nowhere/Nope" })).toBe(value.formatRange());
   });
+
+  it("should format the dates ICU can't write in a calendar in the Gregorian one", () => {
+    // NOTE: V8's ICU throws an "Icu error" for Chinese dates past the year 80,000, others may not.
+    const [start, end] = [Date.UTC(81_653, 10, 1), Date.UTC(81_654, 9, 15)];
+    const far = yuga
+      .interval(start, end)
+      .tz("UTC")
+      .locale({ ...yuga.en, name: "en-u-ca-chinese" });
+    let expected: string;
+
+    try {
+      expected = new Intl.DateTimeFormat("en-u-ca-chinese", {
+        timeZone: "UTC",
+        dateStyle: "medium",
+      }).formatRange(start, end);
+    } catch {
+      expected = "Nov 1, 81653 – Oct 15, 81654";
+    }
+
+    expect(spaces(far.formatRange())).toBe(spaces(expected));
+  });
 });
 
 describe("Durations", () => {
