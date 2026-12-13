@@ -1255,8 +1255,9 @@ describe("Never throws", () => {
     }
   });
 
-  // NOTE: In every engine, WebKit's months that are ISO's too: the months from the start are
-  // whole between the month added and the next one (`monthDiff` anchors on them).
+  // NOTE: In every engine, WebKit's months that are ISO's too: the months are whole between the
+  // month added and the next one, from the instance `diff` anchors on (Moment.js's, the one later
+  // in its month). WebKit on Linux doesn't come back with its `add` to the month it left from.
   it("should count the whole months across the range in the Chinese and Dangi calendars", () => {
     for (const id of ["chinese", "dangi"]) {
       const [bottom, now, top] = [-8.64e15, Date.now(), 8.64e15].map((at) =>
@@ -1270,28 +1271,15 @@ describe("Never throws", () => {
         [now, top],
       ]) {
         const whole = to.diff(from, "month");
-
-        // NOTE: What the engine has, written out when the months aren't whole.
-        const facts = [
-          isLunar(id),
-          whole,
-          from.add(whole, "month"),
-          from.add(whole + 1, "month"),
-          to,
-        ].map((value) =>
-          typeof value === "object"
-            ? value.format("YYYY-MM-DD [ISO] ") + value.toISOString()
-            : value
-        );
+        const [anchor, sign, other] = to.date() < from.date() ? [from, 1, to] : [to, -1, from];
 
         expect([
           id,
           +from,
-          ...facts,
           Number.isInteger(whole),
-          +from.add(whole, "month") <= +to,
-          !(+from.add(whole + 1, "month") <= +to),
-        ]).toEqual([id, +from, ...facts, true, true, true]);
+          (+anchor.add(sign * whole, "month") - +other) * sign <= 0,
+          !((+anchor.add(sign * (whole + 1), "month") - +other) * sign <= 0),
+        ]).toEqual([id, +from, true, true, true]);
       }
     }
   });

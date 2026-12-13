@@ -408,6 +408,15 @@ const isLunar = (id: string): boolean =>
   })());
 
 /**
+ * The days since 1970-01-01 of a Temporal date.
+ */
+const daysOf = (date: Temporal.PlainDate): number => {
+  const { year, month, day } = date.withCalendar("iso8601");
+
+  return dayOf(year, month, day);
+};
+
+/**
  * Whether days since 1970-01-01 are a date of Temporal's range (-271821-04-19 to 275760-09-13).
  */
 const inRange = (day: number): boolean => day >= -100000001 && day <= 1e8;
@@ -742,32 +751,44 @@ export const calendarSystems: yuga.Extension<undefined> = (_, Yuga, factory) => 
     // NOTE: Not Temporal's `until`, whose time grows with the square of the span (a second for
     // 20,000 Chinese years). The other calendars have 12 months a year. A Chinese (and Dangi) month
     // starts on a new moon: the days between the first days of the months over the mean synodic
-    // month are within 0.04 of a whole number of months, in the whole range of dates. An engine
-    // whose months aren't lunar (WebKit's ISO ones) counts its own, `hooks.add` adds them.
+    // month are within 0.04 of a whole number of months, in the whole range of dates.
+    const lunarCount = Math.round((isoDayOf(b) - b.D - isoDayOf(a) + a.D) / 29.530588853);
+
+    // NOTE: An engine whose months aren't lunar (WebKit's ISO ones past about 10,000 years) has
+    // them in `hooks.add` (Temporal's): the count is the months its `add` takes to the month of `b`.
+    // A month has at most 31 days, the days left over 31 are months that don't pass it (nor the
+    // end of the range), a few steps. Not its `until`, which WebKit on Linux doesn't count the same
+    // as its `add` (8,000 years short from now to the end of the range), and whose time grows with
+    // the square of the span where its months are lunar.
     if (!isLunar(id)) {
       try {
-        // NOTE: Temporal's whole months between the dates, or one more to the month of `b` (a date
-        // later in its month than `b`'s). Not the first days of the months, which can be past the
-        // range of dates.
         const start = zonedOf(<Instance>a, id).toPlainDate();
         const end = zonedOf(<Instance>b, id).toPlainDate();
-        const { months } = start.until(end, { largestUnit: "months" });
-        const sign = end.until(start).sign < 0 ? 1 : -1;
-        let next: Temporal.PlainDate | undefined;
+        let count = 0;
 
-        try {
-          next = start.add({ months: months + sign });
-        } catch {
-          // NOTE: Past the range of dates, the month of `b` is `months` on.
+        for (let tries = 0; tries < 99; tries++) {
+          let moved: Temporal.PlainDate;
+
+          try {
+            moved = start.add({ months: count });
+          } catch {
+            // NOTE: The date is past the range: the steps don't pass the month of `b`, only its
+            // month can be (with a date later than `b`'s at an end of the range).
+            return count;
+          }
+
+          if (moved.year === end.year && moved.monthCode === end.monthCode) return count;
+
+          const days = daysOf(end) - daysOf(moved);
+
+          count += Math.trunc(days / 31) || Math.sign(days);
         }
-
-        return next?.year === end.year && next.monthCode === end.monthCode ? months + sign : months;
       } catch {
         // NOTE: The engine can't (WebKit's dates about 80,000 years on), the moon still can.
       }
     }
 
-    return Math.round((isoDayOf(b) - b.D - isoDayOf(a) + a.D) / 29.530588853);
+    return lunarCount;
   };
 
   /**
