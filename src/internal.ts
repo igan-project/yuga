@@ -226,6 +226,11 @@ export const timeClip = (epoch: number): number =>
   Math.abs(epoch) <= 8.64e15 ? Math.trunc(epoch) + 0 : NaN;
 
 /**
+ * The system's time zone.
+ */
+export const systemZoneId = (): string => Temporal.Now.timeZoneId();
+
+/**
  * Builds the zoned date time of epoch milliseconds, `null` when invalid. An `undefined` time zone
  * is the system's (`Temporal.Now.timeZoneId()`).
  *
@@ -236,7 +241,7 @@ export const fromEpoch = (
   timeZone: string | undefined
 ): Temporal.ZonedDateTime | null =>
   epoch === epoch
-    ? new Temporal.ZonedDateTime(BigInt(epoch) * 1_000_000n, timeZone ?? Temporal.Now.timeZoneId())
+    ? new Temporal.ZonedDateTime(BigInt(epoch) * 1_000_000n, timeZone ?? systemZoneId())
     : null;
 
 /**
@@ -344,12 +349,12 @@ const probe = new Date(0);
  */
 export const systemWindowOf = (instance: yuga.Yuga): OffsetWindow => {
   const $e = instance.$e;
-  let window = offsetWindowOf($e, (systemZone ??= Temporal.Now.timeZoneId()));
+  let window = offsetWindowOf($e, (systemZone ??= systemZoneId()));
   // NOTE: perf, a division rather than `%`, which is slow on doubles.
   const days = ($e + window[2] - timeOf(instance)) / 864e5;
 
   if (days !== Math.floor(days))
-    window = offsetWindowOf($e, (systemZone = Temporal.Now.timeZoneId()));
+    window = offsetWindowOf($e, (systemZone = systemZoneId()));
 
   return window;
 };
@@ -483,7 +488,7 @@ export const fromWall = (wall: Wall, timeZone: string | undefined, prefer?: yuga
       // be stale after a runtime change of `TZ`, see `systemWindowOf`).
       const utc = Date.UTC(year, month, date, hour, minute, second, millisecond);
       const window =
-        Math.abs(utc) < 8.63e15 && offsetWindowOf(utc, (systemZone ??= Temporal.Now.timeZoneId()));
+        Math.abs(utc) < 8.63e15 && offsetWindowOf(utc, (systemZone ??= systemZoneId()));
 
       if (window && utc - 1.728e8 >= window[0] && utc + 1.728e8 < window[1]) {
         probe.setTime(utc - window[2]);

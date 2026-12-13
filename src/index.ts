@@ -14,6 +14,7 @@ import {
   offsetMinutes,
   sameWindow,
   shortUnit,
+  systemZoneId,
   timeClip,
   toNumber,
   wallEpoch,
@@ -120,7 +121,7 @@ const zoneNames: Record<string, [short?: Intl.DateTimeFormat, long?: Intl.DateTi
 const zoneNameOf = (instance: yuga.Yuga, long: boolean): string => {
   // NOTE: The system's time zone is looked up on every call, it follows runtime changes to `TZ` the
   // same as `Date`.
-  const zone = instance.$z ?? Temporal.Now.timeZoneId();
+  const zone = instance.$z ?? systemZoneId();
   const text = ((zoneNames[zone] ??= [])[+long] ??= new Intl.DateTimeFormat("en-US", {
     timeZone: zone,
     timeZoneName: long ? "long" : "short",
@@ -646,7 +647,7 @@ export class Yuga {
   tz(): string;
   tz(zone: string, keepLocalTime?: boolean): yuga.Yuga;
   tz(zone?: string, keepLocalTime?: boolean): string | yuga.Yuga {
-    if (isUndefined(zone)) return this.$z ?? Temporal.Now.timeZoneId();
+    if (isUndefined(zone)) return this.$z ?? systemZoneId();
 
     const id = zoneIdOf(zone);
 
@@ -856,7 +857,7 @@ yuga.unix = (timestamp: number | bigint) =>
 yuga.tz = Object.assign(
   (parsable: yuga.Parsable, formatOrZone?: string, zone?: string) =>
     new Yuga({ parsable, format: zone && formatOrZone, zone: zone ?? formatOrZone }),
-  { guess: () => Temporal.Now.timeZoneId(), setDefault: setDefaultZone }
+  { guess: systemZoneId, setDefault: setDefaultZone }
 ) as yuga.Factory["tz"];
 
 yuga.utc = (
