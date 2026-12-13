@@ -269,6 +269,154 @@ describe("Leap months", () => {
     expect(+leap.add(1, "month")).toBe(zoned.add({ months: 1 }).epochMilliseconds);
   });
 
+  // NOTE: The extension reads a Chinese or Dangi year's months once (see `lunarYearOf`), every
+  // month of a year (the leap one, 29 and 30 days) and its days are Temporal's, in the whole range.
+  for (const id of ["chinese", "dangi"])
+    test.prop(
+      [
+        fc.oneof(
+          fc.integer({ min: -271_821, max: 275_760 }),
+          fc.integer({ min: -1000, max: 3000 }),
+          fc.integer({ min: 1900, max: 2100 }),
+          fc.constantFrom(-271_821, -271_820, 275_759, 275_760)
+        ),
+        fc.oneof(fc.constant("UTC"), arb.zone),
+      ],
+      { numRuns: 30 }
+    )(`should have Temporal's ${id} months and dates, writing and reading them`, (year, zoneId) => {
+      const instance = yuga.tz(Date.UTC(2000, 0, 1), zoneId).withCalendar(id);
+      const time = [3, 4, 5, 6];
+      let first: Temporal.PlainDate | undefined;
+
+      try {
+        first = Temporal.PlainDate.from({ calendar: id, year, month: 1, day: 1 });
+      } catch {
+        // NOTE: Past the range of dates, the extension is invalid too.
+      }
+
+      for (let month = -1; month <= 13; month++) {
+        let start: Temporal.PlainDate | undefined;
+
+        try {
+          start = first?.add({ months: month });
+        } catch {
+          // NOTE: The same.
+        }
+
+        for (const date of [1, 29, 30, 31]) {
+          let expected = NaN;
+
+          try {
+            const iso = start!.add({ days: date - 1 }).withCalendar("iso8601");
+
+            expected = yuga.$.fromWall([iso.year, iso.month - 1, iso.day, ...time], zoneId);
+          } catch {
+            // NOTE: The same.
+          }
+
+          const written =
+            yuga.$.calendar.fromWall!(instance, [year, month, date, ...time], zoneId) ?? NaN;
+
+          expect([id, year, month, date, written]).toEqual([id, year, month, date, expected]);
+
+          if (written !== written) continue;
+
+          const zoned = zonedOf(written, zoneId, id);
+          const read = yuga.tz(written, zoneId).withCalendar(id);
+
+          expect([written, read.year(), read.month(), read.date()]).toEqual([
+            written,
+            zoned.year,
+            zoned.month - 1,
+            zoned.day,
+          ]);
+        }
+      }
+    });
+
+  for (const id of ["chinese", "dangi"])
+    test.prop(
+      [
+        fc.oneof(
+          fc.integer({ min: -8.64e15, max: 8.64e15 }),
+          fc.integer({ min: Date.UTC(-1000, 0, 1), max: Date.UTC(3000, 0, 1) }),
+          fc.integer({ min: Date.UTC(1900, 0, 1), max: Date.UTC(2100, 0, 1) }),
+          arb.edge
+        ),
+        fc.oneof(fc.constant("UTC"), arb.zone),
+      ],
+      { numRuns: 40 }
+    )(`should have Temporal's ${id} fields, starts and ends of a unit`, (instant, zoneId) => {
+      const instance = yuga.tz(instant, zoneId).withCalendar(id);
+      const zoned = zonedOf(instant, zoneId, id);
+      const date = zoned.toPlainDate();
+      const at = (day: Temporal.PlainDate) => day.toZonedDateTime(zoneId).epochMilliseconds;
+      // NOTE: An end past the range of dates is invalid (Temporal throws).
+      const ends = (first: () => Temporal.PlainDate, step: Temporal.DurationLike) =>
+        [() => at(first()), () => at(first().add(step)) - 1].map((end) => {
+          try {
+            return end();
+          } catch {
+            return NaN;
+          }
+        });
+
+      expect([
+        instance.year(),
+        instance.month(),
+        instance.date(),
+        instance.daysInMonth(),
+        ...[instance.startOf("month"), instance.endOf("month")].map(Number),
+        ...[instance.startOf("quarter"), instance.endOf("quarter")].map(Number),
+        ...[instance.startOf("year"), instance.endOf("year")].map(Number),
+      ]).toEqual([
+        zoned.year,
+        zoned.month - 1,
+        zoned.day,
+        zoned.daysInMonth,
+        ...ends(() => date.subtract({ days: date.day - 1 }), { months: 1 }),
+        ...ends(
+          () => date.subtract({ days: date.day - 1 }).subtract({ months: (date.month - 1) % 3 }),
+          { months: 3 }
+        ),
+        ...ends(() => date.subtract({ days: date.dayOfYear - 1 }), { years: 1 }),
+      ]);
+    });
+
+  it("should read every Chinese and Dangi month, the leap ones and both lengths", () => {
+    for (const id of ["chinese", "dangi"]) {
+      const seen = new Set<string>();
+
+      // NOTE: 2023 has a leap second month (M02L, 29 days), 2033 a leap eleventh (M11L), 2036 a
+      // leap sixth of 30 days.
+      for (const year of [2023, 2033, 2036, -2000, 5000]) {
+        const first = Temporal.PlainDate.from({ calendar: id, year, month: 1, day: 1 });
+
+        for (let month = 1; month <= first.monthsInYear; month++) {
+          const plain = first.with({ month });
+          const iso = plain.with({ day: plain.daysInMonth }).withCalendar("iso8601");
+          const set = yuga
+            .utc(Date.UTC(2000, 0, 1))
+            .withCalendar(id)
+            .set("year", year)
+            .set("month", month - 1)
+            .set("date", plain.daysInMonth);
+
+          expect([+set, set.year(), set.month(), set.date(), set.monthCode()]).toEqual([
+            iso.toZonedDateTime("UTC").epochMilliseconds,
+            year,
+            month - 1,
+            plain.daysInMonth,
+            plain.monthCode,
+          ]);
+          seen.add(`${plain.monthCode.endsWith("L")}|${plain.daysInMonth}`);
+        }
+      }
+
+      expect([...seen].toSorted()).toEqual(["false|29", "false|30", "true|29", "true|30"]);
+    }
+  });
+
   test.prop([fc.integer({ min: Date.UTC(1900, 0, 1), max: Date.UTC(2100, 0, 1) })], {
     numRuns: 200,
   })("should add months across the leap months of Hebrew and Chinese years", (instant) => {
