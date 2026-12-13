@@ -863,10 +863,16 @@ const addedByTemporal = (instance: yuga.Yuga, months: number): number[] => {
 };
 
 /**
- * Whether the engine's Chinese (or Dangi) months are lunar to the ends of the range (WebKit's are
- * ISO's past about 10,000 years).
+ * Whether the engine's Chinese (or Dangi) months are lunar to the end of the range (WebKit's on
+ * macOS are ISO's past about 10,000 years), the extension's check.
  */
-const isLunar = (id: string): boolean => new Temporal.PlainDate(275759, 1, 15, id).daysInMonth < 31;
+const isLunar = (id: string): boolean => {
+  try {
+    return new Temporal.PlainDate(275759, 1, 15, id).daysInMonth < 31;
+  } catch {
+    return false;
+  }
+};
 
 /**
  * The same day of the next leap month (Temporal's), the instance itself past the range of dates.

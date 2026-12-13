@@ -389,18 +389,19 @@ const monthAt = (calendar: Arithmetic, index: number): number[] | undefined => {
 };
 
 /**
- * Whether the engine's months of the Chinese (or Dangi) calendar are lunar to both ends of the
- * range, by calendar. WebKit's are ISO's past about 10,000 years, its `add` and `until` count those
- * (and take no time there). An engine that can't build the dates isn't counted on either.
+ * Whether the engine's months of the Chinese (or Dangi) calendar are lunar to the end of the range,
+ * by calendar. WebKit's on macOS are ISO's past about 10,000 years, its `add` and `until` count
+ * those (and take no time there). An engine that can't build the date isn't counted on either.
+ *
+ * NOTE: Not the start of the range: WebKit on Linux, whose months are lunar there too (its `add` is
+ * the same as the moon's in the tests), fails the same check at -271820.
  */
 const lunar: Record<string, boolean> = {};
 
 const isLunar = (id: string): boolean =>
   (lunar[id] ??= (() => {
     try {
-      return [-271820, 275759].every(
-        (year) => new Temporal.PlainDate(year, 1, 15, id).daysInMonth < 31
-      );
+      return new Temporal.PlainDate(275759, 1, 15, id).daysInMonth < 31;
     } catch {
       return false;
     }
