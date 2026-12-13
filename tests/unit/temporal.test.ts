@@ -1,6 +1,7 @@
 import { customParseFormat } from "@/extension/custom-parse-format/index.js";
 import { plainDateSupport } from "@/extension/plain-date-support/index.js";
 import { Yuga, yuga } from "@/index.js";
+import { zoneIds } from "@/internal.js";
 import dayjs from "dayjs";
 import utcPlugin from "dayjs/plugin/utc.js";
 import { test } from "@fast-check/vitest";
@@ -881,6 +882,27 @@ describe("Caches", () => {
     expect(yuga(zoned, { zone: "UTC" }).$T?.equals(zoned!.withTimeZone("UTC"))).toBe(true);
     // NOTE: Derived instances are new moments, they build their own.
     expect(cache(instance.add(1, "h"))).toBeUndefined();
+  });
+
+  it("should keep at most 1000 time zone ids, whatever their casing", () => {
+    const zone = "America/Argentina/Buenos_Aires";
+
+    // NOTE: Time zones can be user input, Temporal reads any casing: 5000 spellings of one zone.
+    for (let n = 0; n < 5000; n++) {
+      const spelling = [...zone]
+        .map((char, index) => ((n >> (index % 13)) & 1 ? char.toUpperCase() : char.toLowerCase()))
+        .join("");
+
+      expect(yuga.tz(0, spelling).tz()).toBe(zone);
+      expect(zoneIds.size).toBeLessThanOrEqual(1000);
+    }
+    expect(yuga.tz(0, "utc").tz()).toBe("UTC");
+    expect(yuga.tz(0, "ASIA/TOKYO").format("YYYY-MM-DD HH:mm Z")).toBe("1970-01-01 09:00 +09:00");
+    // NOTE: Unknown time zones are still invalid, and never kept.
+    for (let n = 0; n < 2000; n++) {
+      expect(yuga.tz(0, `Asia/Nowhere_${n}`).isValid()).toBe(false);
+      expect(zoneIds.has(`Asia/Nowhere_${n}`)).toBe(false);
+    }
   });
 
   // NOTE: Every transition of the zones between 2010 and 2030, a millisecond on either side of it.

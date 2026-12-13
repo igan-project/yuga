@@ -1,73 +1,11 @@
-import { yuga } from "yugajs";
+import { type Yuga, yuga } from "yugajs";
 import { TZDate, tz } from "@date-fns/tz";
-import {
-  add,
-  addDays,
-  addHours,
-  addMilliseconds,
-  addMonths,
-  addQuarters,
-  addYears,
-  differenceInDays,
-  differenceInHours,
-  differenceInMilliseconds,
-  differenceInMonths,
-  differenceInWeeks,
-  differenceInYears,
-  endOfHour,
-  endOfMonth,
-  format,
-  fromUnixTime,
-  getDate,
-  getDay,
-  getDaysInMonth,
-  getHours,
-  getISOWeek,
-  getMilliseconds,
-  getMinutes,
-  getMonth,
-  getQuarter,
-  getSeconds,
-  getTime,
-  getUnixTime,
-  getYear,
-  isAfter,
-  isBefore,
-  isEqual,
-  isSameDay,
-  isSameHour,
-  isSameISOWeek,
-  isSameMonth,
-  isSameWeek,
-  isSameYear,
-  isValid,
-  parse,
-  parseISO,
-  set,
-  setDate,
-  setDay,
-  setHours,
-  setISOWeek,
-  setMilliseconds,
-  setMinutes,
-  setMonth,
-  setQuarter,
-  setSeconds,
-  setYear,
-  startOfDay,
-  startOfHour,
-  startOfISOWeek,
-  startOfMonth,
-  startOfWeek,
-  startOfYear,
-  subMonths,
-  toDate,
-} from "date-fns";
+import * as dateFnsFunctions from "date-fns";
 import { fr } from "date-fns/locale";
-import dayjs from "dayjs";
+import dayjs, { type Dayjs } from "dayjs";
 import "dayjs/locale/fr.js";
 import { DateTime, Settings } from "luxon";
-import moment from "moment";
+import moment, { type Moment } from "moment";
 import "moment/locale/fr.js";
 import type { TestContext } from "vitest";
 
@@ -92,142 +30,16 @@ export const libraries: {
 } = { yuga, dayjs, DateTime, Settings, moment };
 
 /**
- * NOTE: date-fns is plain functions over native `Date`, imported one by one (no instance, nothing
- * to install). Time zones go through `@date-fns/tz`'s `TZDate`, a `Date` whose fields read in its
- * time zone, which every function accepts. Its benchmarks call these on the fixtures' own `Date`s,
- * or on a `new TZDate(+date, zone)`.
+ * NOTE: date-fns is plain functions over native `Date` (no instance, nothing to install), its whole
+ * package plus `@date-fns/tz` and the French locale. Time zones go through `@date-fns/tz`'s
+ * `TZDate`, a `Date` whose fields read in its time zone, which every function accepts. Its
+ * benchmarks call these on the fixtures' own `Date`s, or on a `new TZDate(+date, zone)`.
  */
-export const dateFns: {
-  add: typeof add;
-  addDays: typeof addDays;
-  addHours: typeof addHours;
-  addMilliseconds: typeof addMilliseconds;
-  addMonths: typeof addMonths;
-  addQuarters: typeof addQuarters;
-  addYears: typeof addYears;
-  differenceInDays: typeof differenceInDays;
-  differenceInHours: typeof differenceInHours;
-  differenceInMilliseconds: typeof differenceInMilliseconds;
-  differenceInMonths: typeof differenceInMonths;
-  differenceInWeeks: typeof differenceInWeeks;
-  differenceInYears: typeof differenceInYears;
-  endOfHour: typeof endOfHour;
-  endOfMonth: typeof endOfMonth;
-  format: typeof format;
-  fromUnixTime: typeof fromUnixTime;
-  getDate: typeof getDate;
-  getDay: typeof getDay;
-  getDaysInMonth: typeof getDaysInMonth;
-  getHours: typeof getHours;
-  getISOWeek: typeof getISOWeek;
-  getMilliseconds: typeof getMilliseconds;
-  getMinutes: typeof getMinutes;
-  getMonth: typeof getMonth;
-  getQuarter: typeof getQuarter;
-  getSeconds: typeof getSeconds;
-  getTime: typeof getTime;
-  getUnixTime: typeof getUnixTime;
-  getYear: typeof getYear;
-  isAfter: typeof isAfter;
-  isBefore: typeof isBefore;
-  isEqual: typeof isEqual;
-  isSameDay: typeof isSameDay;
-  isSameHour: typeof isSameHour;
-  isSameISOWeek: typeof isSameISOWeek;
-  isSameMonth: typeof isSameMonth;
-  isSameWeek: typeof isSameWeek;
-  isSameYear: typeof isSameYear;
-  isValid: typeof isValid;
-  parse: typeof parse;
-  parseISO: typeof parseISO;
-  set: typeof set;
-  setDate: typeof setDate;
-  setDay: typeof setDay;
-  setHours: typeof setHours;
-  setISOWeek: typeof setISOWeek;
-  setMilliseconds: typeof setMilliseconds;
-  setMinutes: typeof setMinutes;
-  setMonth: typeof setMonth;
-  setQuarter: typeof setQuarter;
-  setSeconds: typeof setSeconds;
-  setYear: typeof setYear;
-  startOfDay: typeof startOfDay;
-  startOfHour: typeof startOfHour;
-  startOfISOWeek: typeof startOfISOWeek;
-  startOfMonth: typeof startOfMonth;
-  startOfWeek: typeof startOfWeek;
-  startOfYear: typeof startOfYear;
-  subMonths: typeof subMonths;
-  toDate: typeof toDate;
+export const dateFns: typeof dateFnsFunctions & {
   TZDate: typeof TZDate;
   tz: typeof tz;
   fr: typeof fr;
-} = {
-  add,
-  addDays,
-  addHours,
-  addMilliseconds,
-  addMonths,
-  addQuarters,
-  addYears,
-  differenceInDays,
-  differenceInHours,
-  differenceInMilliseconds,
-  differenceInMonths,
-  differenceInWeeks,
-  differenceInYears,
-  endOfHour,
-  endOfMonth,
-  format,
-  fromUnixTime,
-  getDate,
-  getDay,
-  getDaysInMonth,
-  getHours,
-  getISOWeek,
-  getMilliseconds,
-  getMinutes,
-  getMonth,
-  getQuarter,
-  getSeconds,
-  getTime,
-  getUnixTime,
-  getYear,
-  isAfter,
-  isBefore,
-  isEqual,
-  isSameDay,
-  isSameHour,
-  isSameISOWeek,
-  isSameMonth,
-  isSameWeek,
-  isSameYear,
-  isValid,
-  parse,
-  parseISO,
-  set,
-  setDate,
-  setDay,
-  setHours,
-  setISOWeek,
-  setMilliseconds,
-  setMinutes,
-  setMonth,
-  setQuarter,
-  setSeconds,
-  setYear,
-  startOfDay,
-  startOfHour,
-  startOfISOWeek,
-  startOfMonth,
-  startOfWeek,
-  startOfYear,
-  subMonths,
-  toDate,
-  TZDate,
-  tz,
-  fr,
-};
+} = { ...dateFnsFunctions, TZDate, tz, fr };
 
 export const fixtures: {
   iso: string;
@@ -246,6 +58,42 @@ export const fixtures: {
   // NOTE: The day before the US springs forward, a DST day in the system time zone of the US.
   dstDay: new Date(2024, 2, 9, 2, 30),
 };
+
+/**
+ * A date as an instance of each library with instances: yugajs, Day.js, luxon and Moment.js.
+ */
+type Instances = [Yuga, Dayjs, DateTime, Moment];
+
+/**
+ * Each library's instance of a date, in the system's time zone, built once by a benchmark file
+ * outside of its benchmarked functions.
+ */
+export const instances = (value: Date): Instances => [
+  yuga(value),
+  dayjs(value),
+  DateTime.fromJSDate(value),
+  moment(value),
+];
+
+/**
+ * Each library's instance in UTC, from `instances` (Day.js needs its `utc` plugin).
+ */
+export const inUTC = ([yugaDate, dayjsDate, luxonDate, momentDate]: Instances): Instances => [
+  yugaDate.utc(),
+  dayjsDate.utc(),
+  luxonDate.toUTC(),
+  momentDate.clone().utc(),
+];
+
+/**
+ * Each library's instance in French, from `instances`.
+ */
+export const inFrench = ([yugaDate, dayjsDate, luxonDate, momentDate]: Instances): Instances => [
+  yugaDate.locale("fr"),
+  dayjsDate.locale("fr"),
+  luxonDate.setLocale("fr"),
+  momentDate.clone().locale("fr"),
+];
 
 /**
  * Reads one field of a benchmark's result, so the work a library defers is timed for every library:

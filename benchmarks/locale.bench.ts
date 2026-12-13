@@ -1,14 +1,11 @@
 import { describe, test } from "vitest";
-import { batch, compare, fixtures, libraries } from "./libraries.js";
+import { batch, compare, fixtures, instances, libraries } from "./libraries.js";
 
 const { yuga, DateTime, Settings, dayjs, moment } = libraries;
 const { date } = fixtures;
 
 describe("Locale", () => {
-  const yugaDate = yuga(date);
-  const dayjsDate = dayjs(date);
-  const luxonDate = DateTime.fromJSDate(date);
-  const momentDate = moment(date);
+  const [yugaDate, dayjsDate, luxonDate, momentDate] = instances(date);
 
   test(
     "get the instance's locale (×100)",

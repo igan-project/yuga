@@ -2,9 +2,9 @@ import advancedFormat from "dayjs/plugin/advancedFormat.js";
 import timezone from "dayjs/plugin/timezone.js";
 import utc from "dayjs/plugin/utc.js";
 import { describe, test } from "vitest";
-import { compare, dateFns, fixtures, libraries } from "./libraries.js";
+import { compare, dateFns, fixtures, instances, inUTC, libraries } from "./libraries.js";
 
-const { yuga, DateTime, dayjs, moment } = libraries;
+const { yuga, dayjs } = libraries;
 const { TZDate, format } = dateFns;
 const { date, zone } = fixtures;
 
@@ -13,10 +13,8 @@ const { date, zone } = fixtures;
 for (const plugin of [utc, timezone, advancedFormat]) dayjs.extend(plugin);
 
 describe("Display with Day.js plugins", () => {
-  const yugaDate = yuga(date);
-  const dayjsDate = dayjs(date);
-  const luxonDate = DateTime.fromJSDate(date);
-  const momentDate = moment(date);
+  const dates = instances(date);
+  const [yugaDate, dayjsDate, luxonDate, momentDate] = dates;
   const timestamp = +date;
   // NOTE: `xxx` is the offset as `+00:00` (yugajs's in a time zone), `XXX` writes `Z` for a zero
   // offset (yugajs's in UTC mode).
@@ -37,10 +35,7 @@ describe("Display with Day.js plugins", () => {
   test(
     "format in UTC",
     (() => {
-      const yugaUTC = yugaDate.utc();
-      const dayjsUTC = dayjsDate.utc();
-      const luxonUTC = luxonDate.toUTC();
-      const momentUTC = momentDate.clone().utc();
+      const [yugaUTC, dayjsUTC, luxonUTC, momentUTC] = inUTC(dates);
       const dateFnsUTC = new TZDate(timestamp, "UTC");
 
       return compare({

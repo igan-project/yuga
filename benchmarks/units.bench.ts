@@ -3,7 +3,17 @@ import timezone from "dayjs/plugin/timezone.js";
 import isoWeek from "dayjs/plugin/isoWeek.js";
 import quarterOfYear from "dayjs/plugin/quarterOfYear.js";
 import { describe, test } from "vitest";
-import { batch, compare, compile, dateFns, fixtures, libraries, settle } from "./libraries.js";
+import {
+  batch,
+  compare,
+  compile,
+  dateFns,
+  fixtures,
+  inUTC,
+  instances,
+  libraries,
+  settle,
+} from "./libraries.js";
 
 const { yuga, DateTime, dayjs, moment } = libraries;
 const {
@@ -37,10 +47,8 @@ const { date, later, monthEnd, zone } = fixtures;
 for (const plugin of [utc, timezone, isoWeek, quarterOfYear]) dayjs.extend(plugin);
 
 describe("Units", () => {
-  const yugaDate = yuga(date);
-  const dayjsDate = dayjs(date);
-  const luxonDate = DateTime.fromJSDate(date);
-  const momentDate = moment(date);
+  const dateInstances = instances(date);
+  const [yugaDate, dayjsDate, luxonDate, momentDate] = dateInstances;
 
   test(
     "get (×100)",
@@ -112,14 +120,8 @@ describe("Units", () => {
   const yugaZoned = yuga.tz(date, zone);
   const dayjsZoned = dayjs(date).tz(zone);
   const luxonZoned = luxonDate.setZone(zone);
-  const yugaUTC = yuga(date).utc();
-  const dayjsUTC = dayjs(date).utc();
-  const luxonUTC = luxonDate.toUTC();
-  const momentUTC = moment(date).utc();
-  const yugaEnd = yuga(monthEnd);
-  const dayjsEnd = dayjs(monthEnd);
-  const luxonEnd = DateTime.fromJSDate(monthEnd);
-  const momentEnd = moment(monthEnd);
+  const [yugaUTC, dayjsUTC, luxonUTC, momentUTC] = inUTC(dateInstances);
+  const [yugaEnd, dayjsEnd, luxonEnd, momentEnd] = instances(monthEnd);
   const yugaInvalid = yuga(null);
   const dayjsInvalid = dayjs(null);
   const momentInvalid = moment.invalid();
