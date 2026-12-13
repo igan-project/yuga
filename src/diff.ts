@@ -121,11 +121,12 @@ export const diff = (
   options?: boolean | yuga.DiffOptions
 ): number => {
   const { float, exact } = options && typeof options === "object" ? options : { float: options };
-  const unit = shortUnit(<yuga.Unit>uglyUnit);
+  // NOTE: perf, a missing unit isn't looked up.
+  const unit = uglyUnit == null ? undefined : shortUnit(uglyUnit);
   let result: number;
 
   // NOTE: An unknown unit is `NaN`, a missing one milliseconds.
-  if (!instance.$v || !other.$v || (!unit && uglyUnit != null)) return NaN;
+  if (!instance.$v || !other.$v || unit === null) return NaN;
 
   // NOTE: Calendar units are measured in Temporal's units (the quarter in months), time units are
   // exact time.

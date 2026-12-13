@@ -110,7 +110,7 @@ describe("Names the minifier keeps", () => {
     const value = yuga.duration(5000);
 
     expect(Object.getOwnPropertyNames(Object.getPrototypeOf(value)).toSorted()).toEqual(
-      `constructor assign balance get as valueOf add subtract format toISOString toJSON humanize
+      `constructor get as valueOf add subtract format toISOString toJSON humanize
         locale clone toTemporal
         years asYears months asMonths weeks asWeeks days asDays hours asHours
         minutes asMinutes seconds asSeconds milliseconds asMilliseconds`
