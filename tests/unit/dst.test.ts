@@ -211,3 +211,28 @@ describe("DST regressions", () => {
     expect(second.startOf("day").add(1, "day").diff(second.startOf("day"), "hour")).toBe(26);
   });
 });
+
+describe("yuga.$.offsetWindow", () => {
+  it("should give the offset of an epoch and the transitions around it", () => {
+    const spring = Date.UTC(2024, 2, 10, 7);
+    const fall = Date.UTC(2024, 10, 3, 6);
+
+    expect(yuga.$.offsetWindow(Date.UTC(2024, 5, 1), "America/New_York")).toEqual([
+      spring,
+      fall,
+      -4 * 36e5,
+    ]);
+    expect(yuga.$.offsetWindow(fall, "America/New_York")).toEqual([
+      fall,
+      Date.UTC(2025, 2, 9, 7),
+      -5 * 36e5,
+    ]);
+    expect(yuga.$.offsetWindow(0, "UTC")).toEqual([-Infinity, Infinity, 0]);
+  });
+
+  it("should never throw, every value is NaN for an invalid epoch or time zone", () => {
+    expect(yuga.$.offsetWindow(8.64e15 + 1, "Europe/Paris")).toEqual([NaN, NaN, NaN]);
+    expect(yuga.$.offsetWindow(NaN, "Europe/Paris")).toEqual([NaN, NaN, NaN]);
+    expect(yuga.$.offsetWindow(0, "Mars/Olympus_Mons")).toEqual([NaN, NaN, NaN]);
+  });
+});

@@ -270,7 +270,7 @@ let lastWindows: ZoneWindows;
  * an application that reads several time zones in turn pays one `Map` lookup for the time zone, and
  * nothing for the last one again.
  */
-const offsetWindowOf = (epoch: number, timeZone: string): OffsetWindow => {
+export const offsetWindowOf = (epoch: number, timeZone: string): OffsetWindow => {
   if (timeZone !== lastZone) {
     lastWindows = offsetWindows.get(timeZone)!;
 

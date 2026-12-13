@@ -8,6 +8,7 @@ import {
   shortUnit,
   isUndefined,
   offsetMinutes,
+  offsetWindowOf,
   timeClip,
   toNumber,
   weekOfYear,
@@ -108,6 +109,13 @@ export const utils: yuga.Utils = <yuga.Utils>{
   },
   calendar,
   isoWallOf: <yuga.Utils["isoWallOf"]>isoWallOf,
+  offsetWindow(epoch: number, timeZone: string): readonly [number, number, number] {
+    try {
+      return offsetWindowOf(epoch, timeZone);
+    } catch {
+      return [NaN, NaN, NaN];
+    }
+  },
   handlers: new Map(),
   // NOTE: The hooks stay plain properties (core reads `this.preparse`…), this only assigns one. The
   // previous one is bound, a hook can call `this.parse` and `this.zone`.

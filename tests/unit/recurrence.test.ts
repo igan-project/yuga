@@ -1,6 +1,7 @@
 // cspell:ignore BYEASTER VEVENT nrrule lundi
 import { yuga } from "@/index.js";
 import { recurrence } from "@/plugin/recurrence/index.js";
+import { fc, test } from "@fast-check/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 yuga.plug(recurrence);
@@ -968,6 +969,410 @@ describe("Times a time zone skips (RFC 5545 3.3.5)", () => {
       "2024-03-10T03:00:00-04:00",
       "2024-03-10T03:30:00-04:00",
     ]);
+  });
+});
+
+// NOTE: `bySetPos` picks its positions on the wall clocks of a period and converts only the ones it
+// picks (and the ones around a transition). The oracle is the expansion it replaced: every wall clock
+// of a period converted, in order and without duplicates, then the positions. It is built from the
+// occurrences of the same rule without `bySetPos` (which converts every wall clock), started at the
+// first moment of the rule's first period so none is left out, grouped by period.
+//
+// NOTE: Its parts are all explicit (the times, a day part slower than daily): the defaults from the
+// start would differ between the two starts. The time zones skip or repeat times within a day, so a
+// moved wall clock stays in its period.
+
+type SetPosFreq = "yearly" | "monthly" | "weekly" | "daily";
+
+type SetPosRule = {
+  freq: SetPosFreq;
+  interval: number;
+  zone: string;
+  start: number;
+  byMonth: number[] | null;
+  byWeekNo: number[] | null;
+  byYearDay: number[] | null;
+  byMonthDay: number[] | null;
+  byDay: string[] | null;
+  byHour: number[];
+  byMinute: number[];
+  bySecond: number[];
+  bySetPos: number[];
+  weekStart: yuga.RecurrenceWeekday;
+  count: number | null;
+  until: number | null;
+};
+
+const periodUnits = { yearly: "year", monthly: "month", weekly: "week", daily: "day" } as const;
+const horizons = { yearly: 2, monthly: 8, weekly: 8, daily: 12 };
+const weekdayCodes = <const>["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
+const wallFormat = "YYYY-MM-DD HH:mm:ss";
+
+const signedTo = (max: number) =>
+  fc.oneof(fc.integer({ min: 1, max }), fc.integer({ min: -max, max: -1 }));
+
+// NOTE: Mostly unset, a date part rules out most days of a transition.
+const rarely = <T>(item: fc.Arbitrary<T>, maxLength = 3) =>
+  fc.oneof(
+    { arbitrary: fc.constant(null), weight: 3 },
+    fc.uniqueArray(item, { minLength: 1, maxLength })
+  );
+
+/**
+ * A random rule with `bySetPos`, half of its starts within two hours of a transition of the time
+ * zone (either side of a time it skips or repeats, the later of a repeated time too) or up to 10
+ * days before it.
+ */
+const setPosRule = (freq: SetPosFreq): fc.Arbitrary<SetPosRule> =>
+  fc
+    .record({
+      freq: fc.constant(freq),
+      interval: fc.oneof(fc.constant(1), fc.integer({ min: 1, max: 3 })),
+      zone: fc.constantFrom(
+        "America/New_York",
+        "Australia/Lord_Howe",
+        "Europe/Paris",
+        "UTC",
+        "system"
+      ),
+      start: fc.tuple(
+        fc.integer({ min: Date.UTC(2010, 0, 1), max: Date.UTC(2026, 0, 1) }),
+        fc.boolean(),
+        fc.oneof(fc.integer({ min: -120, max: 120 }), fc.integer({ min: -14_400, max: 0 }))
+      ),
+      byMonth: rarely(fc.integer({ min: 1, max: 12 })),
+      byWeekNo: rarely(signedTo(53)),
+      byYearDay: rarely(signedTo(366)),
+      byMonthDay: rarely(signedTo(31)),
+      byDay: rarely(
+        fc.oneof(
+          fc.constantFrom(...weekdayCodes),
+          fc.tuple(signedTo(5), fc.constantFrom(...weekdayCodes)).map(([n, code]) => `${n}${code}`)
+        ),
+        5
+      ),
+      // NOTE: Mostly the hours and minutes DST changes happen in.
+      byHour: fc.uniqueArray(
+        fc.oneof(fc.integer({ min: 1, max: 3 }), fc.integer({ min: 0, max: 23 })),
+        { minLength: 1, maxLength: 3 }
+      ),
+      byMinute: fc.uniqueArray(fc.constantFrom(0, 30, 0, 30, 15, 45), {
+        minLength: 1,
+        maxLength: 2,
+      }),
+      bySecond: fc.constantFrom<number[]>([0], [0], [0, 30]),
+      bySetPos: fc.uniqueArray(fc.oneof(signedTo(3), signedTo(8)), { minLength: 1, maxLength: 3 }),
+      weekStart: fc.constantFrom<yuga.RecurrenceWeekday>("MO", "SU", "WE"),
+      count: fc.option(fc.integer({ min: 1, max: 20 })),
+      until: fc.option(fc.double({ min: 0, max: 1, noNaN: true })),
+    })
+    .map((rule) => {
+      const { zone } = rule;
+      const [epoch, near, minutes] = rule.start;
+      const minute = Math.floor(epoch / 6e4) * 6e4;
+      // NOTE: A transition of the time zone after the epoch, moved by the minutes.
+      const transition =
+        near && zone !== "UTC"
+          ? new Temporal.ZonedDateTime(
+              BigInt(minute) * 1_000_000n,
+              zone === "system" ? "America/New_York" : zone
+            ).getTimeZoneTransition("next")?.epochMilliseconds
+          : undefined;
+      // NOTE: The parts RFC 5545 allows in each frequency, the nth weekdays in monthly and yearly
+      // rules only (without `byWeekNo`).
+      const byWeekNo = freq === "yearly" ? rule.byWeekNo : null;
+      const byYearDay = freq === "yearly" ? rule.byYearDay : null;
+      const byMonthDay = freq === "weekly" ? null : rule.byMonthDay;
+      const byDay = rule.byDay && [
+        ...new Set(
+          freq === "weekly" || freq === "daily" || byWeekNo
+            ? rule.byDay.map((code) => code.slice(-2))
+            : rule.byDay
+        ),
+      ];
+
+      return Object.assign(rule, {
+        start: transition === undefined ? minute : transition + minutes * 6e4,
+        byWeekNo,
+        byYearDay,
+        byMonthDay,
+        // NOTE: A day part, the default would be the start's (`byWeekNo` alone is on its weekday).
+        byDay: byYearDay || byMonthDay || byDay || freq === "daily" ? byDay : ["SU", "WE"],
+      });
+    });
+
+/**
+ * An instance in a time zone (`"system"` is the system's).
+ */
+const inZone = (input: number | string, zone: string) =>
+  zone === "system" ? yuga(input) : yuga.tz(input, zone);
+
+/**
+ * The options of a rule and its start, and the end the oracle reads up to: the rule's `until`
+ * within the horizon of the frequency, or the horizon of a rule with a `count` (RFC 5545 has
+ * either).
+ */
+const setPosOptions = ({ zone, start: epoch, until: at, count, byDay, ...rule }: SetPosRule) => {
+  const first = inZone(epoch, zone);
+  const horizon = first.add(horizons[rule.freq], periodUnits[rule.freq]).valueOf();
+  const end = inZone(at === null ? horizon : epoch + Math.floor((horizon - epoch) * at), zone);
+  const options = {
+    ...rule,
+    byDay: <yuga.RecurrenceDay[] | null>byDay,
+    ...(count === null ? { until: end } : { count }),
+  };
+
+  return { options, first, end: count === null ? end : inZone(horizon, zone) };
+};
+
+/**
+ * The period of a date, a number in order.
+ */
+const periodKey = (date: yuga.Yuga, freq: SetPosFreq, weekStart: number) => {
+  const days = Date.UTC(date.year(), date.month(), date.date()) / 864e5;
+
+  return freq === "yearly"
+    ? date.year()
+    : freq === "monthly"
+      ? date.year() * 12 + date.month()
+      : freq === "weekly"
+        ? days - ((((days + 4 - weekStart) % 7) + 7) % 7)
+        : days;
+};
+
+/**
+ * The occurrences (epochs) of a rule up to `end` as it expanded before: every wall clock of a
+ * period converted, then the positions.
+ */
+const everyWallClock = (
+  options: yuga.RecurrenceOptions & { freq: SetPosFreq },
+  first: yuga.Yuga,
+  end: yuga.Yuga
+) => {
+  const { freq, bySetPos, count, until: _, ...rest } = options;
+  const zone = first.$z ?? "system";
+  const weekStart = weekdayCodes.indexOf(options.weekStart!);
+  // NOTE: The first moment of the start's period, and the end of the period of `end`.
+  const from =
+    freq === "yearly"
+      ? `${first.year()}-01-01`
+      : freq === "monthly"
+        ? first.format("YYYY-MM-01")
+        : yuga.utc(periodKey(first, freq, weekStart) * 864e5).format("YYYY-MM-DD");
+  const every = yuga.recurrence(
+    { freq, ...rest, until: end.add(1, periodUnits[freq]) },
+    inZone(from, zone)
+  );
+  const periods = new Map<number, number[]>();
+
+  for (const date of every.all()) {
+    // NOTE: The start keeps its offset at a time the time zone repeats, the later one.
+    const epoch =
+      date.valueOf() < first.valueOf() &&
+      date.valueOf() + 864e5 > first.valueOf() &&
+      date.format(wallFormat) === first.format(wallFormat)
+        ? first.valueOf()
+        : date.valueOf();
+    const period = periodKey(date, freq, weekStart);
+
+    periods.set(period, [...(periods.get(period) ?? []), epoch]);
+  }
+
+  const result: number[] = [];
+  let yielded = -Infinity;
+
+  for (const epochs of periods.values()) {
+    const sorted = [...new Set(epochs)].toSorted((a, b) => a - b);
+    const positions = new Set<number>();
+
+    for (const position of [bySetPos!].flat()) {
+      const index = position > 0 ? position - 1 : sorted.length + position;
+
+      if (index >= 0 && index < sorted.length) positions.add(index);
+    }
+
+    for (const index of [...positions].toSorted((a, b) => a - b)) {
+      const epoch = sorted[index]!;
+
+      if (epoch < first.valueOf() || epoch <= yielded) continue;
+      if (epoch > end.valueOf()) return result.slice(0, count ?? Infinity);
+
+      result.push((yielded = epoch));
+    }
+  }
+
+  return result.slice(0, count ?? Infinity);
+};
+
+/**
+ * An RFC 5545 example with `BYSETPOS` (3.8.5.3) in New York at 09:00, its times explicit.
+ */
+const rfcSetPos = (
+  byDay: string[],
+  bySetPos: number[],
+  date: number,
+  count: number | null
+): SetPosRule => ({
+  freq: "monthly",
+  interval: 1,
+  zone: "America/New_York",
+  start: Date.UTC(1997, 8, date, 13),
+  byMonth: null,
+  byWeekNo: null,
+  byYearDay: null,
+  byMonthDay: null,
+  byDay,
+  byHour: [9],
+  byMinute: [0],
+  bySecond: [0],
+  bySetPos,
+  weekStart: "MO",
+  count,
+  until: null,
+});
+
+/**
+ * A rule in New York with its times explicit, the rest of `rfcSetPos`'s.
+ */
+const dstSetPos = (rule: Partial<SetPosRule>): SetPosRule => ({
+  ...rfcSetPos([], [1], 1, null),
+  byDay: null,
+  ...rule,
+});
+
+// NOTE: The wall clocks a spring forward moves onto later ones (the first is a week before it), a
+// half-hour one (Lord Howe), and a start at the later of a repeated time.
+const dstExamples = [
+  dstSetPos({
+    freq: "weekly",
+    start: Date.UTC(2013, 2, 3, 12),
+    byDay: ["SU"],
+    byHour: [2, 3, 4],
+    byMinute: [0, 30],
+    bySetPos: [3],
+    count: 10,
+  }),
+  dstSetPos({
+    freq: "daily",
+    start: Date.UTC(2024, 2, 9, 12),
+    byHour: [2, 3],
+    byMinute: [0, 30],
+    bySetPos: [3, -1],
+  }),
+  dstSetPos({
+    freq: "daily",
+    zone: "Australia/Lord_Howe",
+    start: Date.UTC(2024, 9, 4),
+    byHour: [2],
+    byMinute: [0, 30],
+    bySetPos: [2],
+  }),
+  dstSetPos({
+    freq: "daily",
+    start: Date.UTC(2024, 10, 3, 6, 30),
+    byHour: [1],
+    byMinute: [30],
+    bySetPos: [1],
+    count: 3,
+  }),
+];
+
+const rfcThird = rfcSetPos(["TU", "WE", "TH"], [3], 4, 3);
+const rfcSecondToLast = rfcSetPos(["MO", "TU", "WE", "TH", "FR"], [-2], 29, null);
+
+/**
+ * The first 7 occurrences of an example.
+ */
+const rfcDates = (rule: SetPosRule) => {
+  const { options, first } = setPosOptions(rule);
+
+  return local(yuga.recurrence(options, first).all(7));
+};
+
+const firstAndLastWeekdays = (zone: string) =>
+  yuga.recurrence(
+    `DTSTART;TZID=${zone}:20240101T090000\n` +
+      "RRULE:FREQ=YEARLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=1,-1;COUNT=200"
+  );
+
+// NOTE: 2024 has 366 days and 12 wall clocks, its first is before the start: 378 candidates without
+// an occurrence. The position reads one of them.
+const firstOfQuarters = (maxCandidates: number) =>
+  yuga.recurrence(
+    {
+      freq: "yearly",
+      byMonth: [1, 4, 7, 10],
+      byMonthDay: [1, 15, -1],
+      bySetPos: 1,
+      maxCandidates,
+    },
+    yuga.utc("2024-06-01")
+  );
+
+describe("bySetPos against every wall clock converted", () => {
+  // NOTE: A property for each frequency, a yearly run expands the most wall clocks.
+  const examples = [rfcThird, rfcSecondToLast, ...dstExamples];
+
+  describe.each(<SetPosFreq[]>["yearly", "monthly", "weekly", "daily"])("%s", (freq) => {
+    test.prop([setPosRule(freq)], {
+      numRuns: freq === "yearly" ? 25 : 40,
+      // NOTE: "The third instance into the month of one of Tuesday, Wednesday, or Thursday, for the
+      // next 3 months", "The second-to-last weekday of the month" (monthly), and the DST ones.
+      examples: examples.filter((rule) => rule.freq === freq).map((rule) => [rule]),
+    })("should pick the same occurrences", (rule) => {
+      const { options, first, end } = setPosOptions(rule);
+      const occurrences = yuga.recurrence(options, first).all();
+      const expected = everyWallClock(options, first, end);
+
+      // NOTE: A rule with a `count` can go on past the horizon, the oracle lists the ones before it.
+      expect(
+        occurrences
+          .slice(0, rule.count === null ? Infinity : expected.length)
+          .map((date) => date.valueOf())
+      ).toEqual(expected);
+      expect(new Set(occurrences.map((date) => date.$z))).toEqual(
+        new Set(occurrences.length ? [first.$z] : [])
+      );
+    });
+  });
+
+  it("should list the RFC 5545 examples", () => {
+    expect(rfcDates(rfcThird)).toEqual([
+      "1997-09-04 09:00",
+      "1997-10-07 09:00",
+      "1997-11-06 09:00",
+    ]);
+    expect(rfcDates(rfcSecondToLast)).toEqual([
+      "1997-09-29 09:00",
+      "1997-10-30 09:00",
+      "1997-11-27 09:00",
+      "1997-12-30 09:00",
+      "1998-01-29 09:00",
+      "1998-02-26 09:00",
+      "1998-03-30 09:00",
+    ]);
+  });
+
+  it("should convert only the wall clocks it picks, and the ones around a transition", () => {
+    const fromWall = vi.spyOn(yuga.$, "fromWall");
+
+    try {
+      // NOTE: A year has 261 weekdays (more than 26,000 in 100 years), New York two transitions:
+      // the weekdays within 3 days of each, about 10.
+      expect(firstAndLastWeekdays("UTC").all()).toHaveLength(200);
+      // NOTE: The occurrences, and the start's `DTSTART`.
+      expect(fromWall.mock.calls.length).toBeLessThanOrEqual(201);
+      fromWall.mockClear();
+      expect(firstAndLastWeekdays("America/New_York").all()).toHaveLength(200);
+      expect(fromWall.mock.calls.length).toBeLessThan(100 * 16);
+    } finally {
+      fromWall.mockRestore();
+    }
+  });
+
+  it("should count the wall clocks it doesn't read toward `maxCandidates`", () => {
+    expect(firstOfQuarters(377).all(1)).toEqual([]);
+    expect(firstOfQuarters(378).all(1)[0]!.format("YYYY-MM-DD")).toBe("2025-01-01");
   });
 });
 
