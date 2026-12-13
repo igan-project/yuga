@@ -383,6 +383,46 @@ describe("Leap months", () => {
       ]);
     });
 
+  it("should read a Chinese year once, at the ends of the range and for a NaN month too", () => {
+    const { PlainDate } = Temporal;
+    let built = 0;
+
+    // NOTE: Counts the Temporal dates the extension builds (it reads a year's months from them).
+    Temporal.PlainDate = <typeof PlainDate>class extends PlainDate {
+      constructor(...args: ConstructorParameters<typeof PlainDate>) {
+        super(...args);
+        built++;
+      }
+    };
+
+    try {
+      const chinese = yuga.utc(Date.UTC(2024, 4, 15)).withCalendar("chinese");
+
+      built = 0;
+      expect(yuga.$.calendar.fromWall!(chinese, [2024, NaN, 1, 0, 0, 0, 0], "UTC")).toBeNaN();
+      expect(yuga.$.calendar.fromWall!(chinese, [2024, 1e9, 1, 0, 0, 0, 0], "UTC")).toBeNaN();
+      expect(built).toBe(0);
+
+      // NOTE: The months of the last and first years run past the range of dates, the years are
+      // Temporal's and known after the first date.
+      for (const at of [8.64e15, -8.64e15]) {
+        const first = yuga.utc(at).withCalendar("chinese");
+
+        built = 0;
+        const again = yuga.utc(at).withCalendar("chinese");
+
+        expect([again.year(), again.month(), again.date()]).toEqual([
+          first.year(),
+          first.month(),
+          first.date(),
+        ]);
+        expect(built).toBeLessThan(2);
+      }
+    } finally {
+      Temporal.PlainDate = PlainDate;
+    }
+  });
+
   it("should read every Chinese and Dangi month, the leap ones and both lengths", () => {
     for (const id of ["chinese", "dangi"]) {
       const seen = new Set<string>();

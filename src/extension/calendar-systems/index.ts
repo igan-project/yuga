@@ -425,36 +425,43 @@ const lunarYearOf = (id: string, day: number, year: number): number[] | undefine
     if (kept && day >= kept[1]! && day < kept[kept.length - 1]!)
       return kept.length > 3 ? kept : undefined;
 
-  try {
-    const at = (of: number) => {
-      const [isoYear, isoMonth, isoDate] = isoOf(of);
+  const at = (of: number) => {
+    const [isoYear, isoMonth, isoDate] = isoOf(of);
 
-      return new Temporal.PlainDate(isoYear!, isoMonth!, isoDate!, id);
-    };
+    return new Temporal.PlainDate(isoYear!, isoMonth!, isoDate!, id);
+  };
+  let months: number[] = [];
+  let start = NaN;
+  let end = NaN;
+
+  try {
     const date = at(day);
-    let start = day - date.dayOfYear + 1;
-    const end = start + date.daysInYear;
-    const months = [date.year, start];
+
+    start = day - date.dayOfYear + 1;
+    end = start + date.daysInYear;
+    months = [date.year, start];
 
     // NOTE: A month has 29 or 30 days: its 30th day is the next month's first, or its own 30th and
     // the next day a first. Otherwise the year's months are Temporal's: far from now WebKit's months
     // are the ISO ones, and a few of its months have a day 0 (2057-09-28 is the Chinese M09 0).
-    while (start < end && months.length < 16) {
+    while (start < end) {
       const thirtieth = at(start + 29).day;
       const length = thirtieth === 1 ? 29 : thirtieth === 30 && at(start + 30).day === 1 ? 30 : NaN;
 
       months.push((start += length));
     }
-
-    if (lunarYears.size > 499) lunarYears.clear();
-    // NOTE: perf, a year whose months aren't kept is known too (its first and next first days), it
-    // isn't read again.
-    lunarYears.set(id + months[0], start === end ? months : [months[0]!, months[1]!, end]);
-
-    return start === end ? months : undefined;
   } catch {
-    return undefined;
+    // NOTE: A month past the range of dates (the ends of the range), the year is Temporal's.
+    start = NaN;
   }
+
+  if (!months.length) return undefined;
+  if (lunarYears.size > 499) lunarYears.clear();
+  // NOTE: perf, a year whose months aren't kept is known too (its first and next first days), it
+  // isn't read again.
+  lunarYears.set(id + months[0], start === end ? months : [months[0]!, months[1]!, end]);
+
+  return start === end ? months : undefined;
 };
 
 /**
@@ -480,15 +487,16 @@ const lunarDateOf = (id: string, day: number, year: number): number[] | undefine
 
 /**
  * The first day (since 1970-01-01) of a month counted from the first of a Chinese or Dangi year
- * (from 0, past the year's months it is the next year's), `undefined` more than 100 years away or
- * where Temporal can't read the years (see `lunarYearOf`).
+ * (from 0, past the year's months it is the next year's), `undefined` 1200 months away or more (or
+ * `NaN`) or where Temporal can't read the years (see `lunarYearOf`).
  *
  * NOTE: The year is the one July of the same ISO year is in (or it is Temporal's).
  */
 const lunarMonthAt = (id: string, year: number, index: number): number | undefined => {
   const step = (months: number[], by: number) =>
     lunarYearOf(id, by > 0 ? months[months.length - 1]! : months[1]! - 1, months[0]! + by);
-  let months = lunarYearOf(id, dayOf(year, 7, 1), year);
+  // NOTE: More than 100 years away (or `NaN`) is Temporal's, without reading the years between.
+  let months = Math.abs(index) < 1200 ? lunarYearOf(id, dayOf(year, 7, 1), year) : undefined;
 
   if (months?.[0] === year)
     for (let steps = 0; months && steps < 100; steps++) {
