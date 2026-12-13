@@ -170,7 +170,7 @@ describe("locale", () => {
     "should ignore the unknown locale %j",
     (name) => {
       expect(locale(name)).toBe("en");
-      expect(locale(name, undefined, true)).toBeUndefined();
+      expect(locale(name, undefined, true)).toBeNull();
       expect(locale()).toBe("en");
       expect(Object.keys(locales)).not.toContain(name.toLowerCase());
     }

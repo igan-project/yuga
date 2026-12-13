@@ -361,7 +361,7 @@ describe("moment-parseformat", () => {
 describe("parseFormat", () => {
   it("should be undefined without a date", () => {
     for (const input of ["", "hello", "at", "[at]", "T", "Z", "20241315", "1234567", "-"]) {
-      expect([input, yuga.parseFormat(input)]).toEqual([input, undefined]);
+      expect([input, yuga.parseFormat(input)]).toEqual([input, null]);
     }
   });
 
@@ -679,7 +679,7 @@ const roundTrip = (
   const instance = yuga.utc(Date.UTC(...wall)).locale(locale);
   const text = instance.format(time ? `${date}${joiner}${time}` : date);
   const guess = yuga.parseFormat(text, { locale, preferredOrder });
-  const read = yuga.utc(text, guess, locale);
+  const read = yuga.utc(text, guess!, locale);
 
   // NOTE: The same moment, to the unit the template writes.
   expect([text, guess, read.valueOf()]).toEqual([
@@ -687,7 +687,7 @@ const roundTrip = (
     guess,
     instance.startOf(<"day">(time ? timeUnit : dateUnit)).valueOf(),
   ]);
-  expect(read.format(guess)).toBe(text);
+  expect(read.format(guess!)).toBe(text);
 };
 
 describe("round trip", () => {
@@ -712,4 +712,24 @@ describe("round trip", () => {
     ],
     { numRuns: 1000 }
   )("should read back the names of a date format writes", roundTrip);
+});
+
+describe("Bad input", () => {
+  it("should read null options as none", () => {
+    expect(yuga.parseFormat("2014-09-04", <never>null)).toBe("YYYY-MM-DD");
+    expect(yuga.parseFormat("03/04/2024", <never>{ preferredOrder: 1 })).toBe(
+      yuga.parseFormat("03/04/2024")
+    );
+  });
+
+  it("should be undefined for text that isn't a string or a number", () => {
+    for (const text of [null, undefined, {}, [], Symbol("s"), 1n, yuga()]) {
+      expect(yuga.parseFormat(<never>text)).toBeNull();
+    }
+  });
+
+  it("should not throw for an instance or an object as options", () => {
+    expect(() => yuga.parseFormat("6th May 2024", <never>yuga())).not.toThrow();
+    expect(() => yuga.parseFormat("6th May 2024", <never>Object.create(null))).not.toThrow();
+  });
 });
