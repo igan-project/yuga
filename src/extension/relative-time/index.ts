@@ -227,7 +227,7 @@ export const intlNameOf = (name: string): string =>
   typeof name === "string"
     ? <string>(
         (cache[`i ${name}`] ??= yuga.$.intlName(
-          name.replace(/(-u(?:-[\da-z]+)*?)-ca(?:-[\da-z]{3,8})+/i, "$1").replace(/-u$/i, ""),
+          name.replace(/(-u(?:-[\da-z]{2,8})*?)-ca(?:-[\da-z]{3,8})+/i, "$1").replace(/-u$/i, ""),
           Intl.RelativeTimeFormat
         ))
       )
@@ -279,7 +279,7 @@ const wordsOf = (
 
     return numeric === "never"
       ? String(format)
-          .replace(/\s*%d\s*/, " ")
+          .replace(/(?<!\s)\s*%d\s*/, " ")
           .trim()
       : String(format).replace("%d", String(count));
   }

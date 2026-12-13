@@ -398,6 +398,24 @@ describe("duration-format never throws", () => {
     }
   });
 
+  it("Should write unclosed brackets in linear time, and literals up to 256 characters", () => {
+    const one = yuga.duration(5_400_000);
+
+    const start = performance.now();
+
+    // NOTE: An unclosed bracket used to scan to the end from every `[`, and trimming from every
+    // separator to the end (quadratic, about 30 s here, 150 ms now). A literal is up to 256
+    // characters, the core's bound: the 257 below fail without it, whatever the machine's load.
+    expect(one.format("[a".repeat(2e5))).toBe("[a".repeat(2e5));
+    expect(one.format(`h${", ".repeat(1e5)}[x]`)).toBe(`2${", ".repeat(1e5)}x`);
+    expect(performance.now() - start).toBeLessThan(1000);
+    expect(one.format(`[${"a".repeat(256)}] h`)).toBe(`${"a".repeat(256)} 2`);
+    expect(one.format(`[${"a".repeat(257)}] h`)).toBe(`[${"a".repeat(257)}] 2`);
+    expect(one.format(`[${"h".repeat(257)}]`)).toBe(`[${"2".padStart(21, "0")}]`);
+    // NOTE: moment-duration-format's literals: the shortest, `]` can be the first character.
+    expect(one.format("[]]h [[h]] [a][b]h [] [h]*h")).toBe("]2 [h] ab2 ] [h2");
+  });
+
   it("Should be the default options for options Intl rejects", () => {
     const one = yuga.duration(5_400_000);
     const fallback = one.toLocaleString();

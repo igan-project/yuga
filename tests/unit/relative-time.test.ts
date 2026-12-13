@@ -1,5 +1,6 @@
 // cspell:ignore heures heure Stunden dans mois demain hier dernier gestern Wochen
 import {
+  intlNameOf,
   relativeTime,
   relativeWords,
   unitWords,
@@ -313,6 +314,33 @@ describe("relativeTime numeric", () => {
     expect(at("test-never").from(later(5, "hour"), { numeric: "never" })).toBe("hrs back");
     expect(at("test-never").from(later(5, "hour"))).toBe("5 hrs back");
     expect(at("test-never").from(later(60, "second"), { numeric: "never" })).toBe("one min back");
+  });
+
+  it("Should drop the %d and read locale names in linear time", () => {
+    const spaces = " ".repeat(1e5);
+
+    // NOTE: Each space used to scan to the end of its run (`/\s*%d\s*/`), and each `-u` to the
+    // end of the name (any part before `-ca`), quadratic: about 30 s here, milliseconds now.
+    yuga.locale({
+      name: "test-never-spaces",
+      months: yuga.en.months,
+      weekdays: yuga.en.weekdays,
+      ordinal: String,
+      relativeTime: { future: "in %s", past: "%s back", mm: `mins${spaces}x %d` },
+    });
+
+    const start = performance.now();
+
+    expect(at("test-never-spaces").from(later(10, "minute"), { numeric: "never" })).toBe(
+      `mins${spaces}x back`
+    );
+    expect(intlNameOf(`en${"-u".repeat(1e5)}`)).toBe("en");
+    expect(performance.now() - start).toBeLessThan(1000);
+    expect(intlNameOf("de-u-nu-latn-ca-hebrew")).toBe(yuga.$.intlName("de-u-nu-latn"));
+    // NOTE: A part of 1 character ends the `-u` extension, its `-ca` isn't the calendar.
+    expect(intlNameOf("de-u-nu-latn-x-ca-hebrew")).toBe(
+      yuga.$.intlName("de-u-nu-latn-x-ca-hebrew")
+    );
   });
 
   it("Should give the words of an exact count with unitWords", () => {
