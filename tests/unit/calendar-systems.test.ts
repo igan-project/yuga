@@ -905,6 +905,46 @@ const timed = (call: () => unknown): number => {
   return performance.now() - start;
 };
 
+/**
+ * The calendars of the Temporal `until` and `since` calls a function makes outside the ISO
+ * calendar. Temporal's own time for those grows with the square of the span (a second for 20,000
+ * Chinese years), the extension counts spans itself.
+ */
+const spansInCalendars = (call: () => unknown): string[] => {
+  const outside: string[] = [];
+  const restore: (() => void)[] = [];
+
+  for (const type of [
+    Temporal.PlainDate,
+    Temporal.PlainDateTime,
+    Temporal.PlainYearMonth,
+    Temporal.ZonedDateTime,
+  ]) {
+    const prototype = <Record<"until" | "since", (...args: unknown[]) => unknown>>(
+      (<unknown>type.prototype)
+    );
+
+    for (const name of <const>["until", "since"]) {
+      const original = prototype[name];
+
+      prototype[name] = function (this: { calendarId: string }, ...args: unknown[]) {
+        if (this.calendarId !== "iso8601") outside.push(this.calendarId);
+
+        return original.apply(this, args);
+      };
+      restore.push(() => (prototype[name] = original));
+    }
+  }
+
+  try {
+    call();
+  } finally {
+    for (const undo of restore) undo();
+  }
+
+  return outside;
+};
+
 describe("Never throws", () => {
   it.each([
     "",
@@ -1026,7 +1066,7 @@ describe("Never throws", () => {
     expect(+instance.add(1, "isoWeek")).toBe(+instance.add(1, "week"));
   });
 
-  it("should measure long spans in every calendar in time, Chinese months by the moon", () => {
+  it("should measure long spans in every calendar without Temporal's, Chinese months by the moon", () => {
     for (const id of everyCalendar) {
       const top = yuga(8.64e15).withCalendar(id);
       const bottom = yuga(-8.64e15).withCalendar(id);
@@ -1036,8 +1076,9 @@ describe("Never throws", () => {
         [bottom, top],
         [top, yuga().withCalendar(id)],
       ] as const) {
-        expect(
-          timed(() => {
+        expect([
+          id,
+          spansInCalendars(() => {
             a.diff(b, "month");
             a.diff(b, "year", true);
             a.diff(b, "quarter", { exact: true });
@@ -1045,8 +1086,8 @@ describe("Never throws", () => {
             a.fromNow();
             a.toNow();
             a.preciseDiff(b);
-          })
-        ).toBeLessThan(1000);
+          }),
+        ]).toEqual([id, []]);
       }
     }
 
