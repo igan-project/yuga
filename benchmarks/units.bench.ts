@@ -3,7 +3,16 @@ import timezone from "dayjs/plugin/timezone.js";
 import isoWeek from "dayjs/plugin/isoWeek.js";
 import quarterOfYear from "dayjs/plugin/quarterOfYear.js";
 import { describe, test } from "vitest";
-import { batch, compare, compile, dateFns, fixtures, libraries, settle } from "./libraries.js";
+import {
+  batch,
+  compare,
+  compile,
+  dateFns,
+  fixtures,
+  instances,
+  libraries,
+  settle,
+} from "./libraries.js";
 
 const { yuga, DateTime, dayjs, moment } = libraries;
 const {
@@ -37,10 +46,7 @@ const { date, later, monthEnd, zone } = fixtures;
 for (const plugin of [utc, timezone, isoWeek, quarterOfYear]) dayjs.extend(plugin);
 
 describe("Units", () => {
-  const yugaDate = yuga(date);
-  const dayjsDate = dayjs(date);
-  const luxonDate = DateTime.fromJSDate(date);
-  const momentDate = moment(date);
+  const [yugaDate, dayjsDate, luxonDate, momentDate] = instances(date);
 
   test(
     "get (×100)",
@@ -116,10 +122,7 @@ describe("Units", () => {
   const dayjsUTC = dayjs(date).utc();
   const luxonUTC = luxonDate.toUTC();
   const momentUTC = moment(date).utc();
-  const yugaEnd = yuga(monthEnd);
-  const dayjsEnd = dayjs(monthEnd);
-  const luxonEnd = DateTime.fromJSDate(monthEnd);
-  const momentEnd = moment(monthEnd);
+  const [yugaEnd, dayjsEnd, luxonEnd, momentEnd] = instances(monthEnd);
   const yugaInvalid = yuga(null);
   const dayjsInvalid = dayjs(null);
   const momentInvalid = moment.invalid();
