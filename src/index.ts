@@ -4,6 +4,7 @@ import {
   calendar,
   daysInMonth,
   fieldsAt,
+  fieldsOf,
   fromEpoch,
   hasCalendar,
   integer,
@@ -188,13 +189,6 @@ const move = (instance: yuga.Yuga, zone: string | undefined, keepLocalTime?: boo
  */
 let isoDay = NaN;
 let isoDate = "";
-
-/**
- * The cached unit fields of an instance and its offset (see `fieldsAt`), all of them computed
- * together on the first read of any (the cascade).
- */
-const fieldsOf = (instance: yuga.Yuga): number[] =>
-  ((<Writable>instance).$c ??= fieldsAt(instance.$e, instance.$z));
 
 /**
  * The index of a cached unit in the fields of an instance (the wall clock, then the day of the
