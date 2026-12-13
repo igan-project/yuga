@@ -2,6 +2,8 @@ import { customParseFormat } from "@/extension/custom-parse-format/index.js";
 import { weeks } from "@/extension/weeks/index.js";
 import { localizedFormat } from "@/extension/localized-format/index.js";
 import { yuga } from "@/index.js";
+import { test } from "@fast-check/vitest";
+import fc from "fast-check";
 import { beforeAll, describe, expect, it } from "vitest";
 
 // NOTE: Every other test file that parses formats installs the extension. This one starts with
@@ -232,5 +234,139 @@ describe("Bad input", () => {
     expect(yuga("2024", "Y".repeat(1e6)).isValid()).toBe(false);
     // NOTE: The engine compiles a regex when it first runs it.
     expect(yuga("2020-01-01", "YYYY-MM-DD".repeat(5e4)).isValid()).toBe(false);
+  });
+});
+
+describe("Names that don't match", () => {
+  beforeAll(() => {
+    yuga.extend(customParseFormat);
+  });
+
+  // NOTE: Unbounded, a format that failed backtracked through every way to share the words between
+  // its names: quadratic in the length of the string with two names, cubic with three (a second for
+  // 4000 words). These took minutes.
+  it("should be invalid at once for many words", () => {
+    expect(yuga("a ".repeat(1e5), "dddd A H").isValid()).toBe(false);
+    expect(yuga("a ".repeat(1e4), "dddd A dd H").isValid()).toBe(false);
+    expect(yuga("a".repeat(1e5), "MMMMMMMM YYYY").isValid()).toBe(false);
+    expect(yuga("a".repeat(1e5), "ddddA YYYY").isValid()).toBe(false);
+  });
+
+  it("should read names of more than one word", () => {
+    expect(yuga("lunes 3 p. m.", "dddd h A", "es").isValid()).toBe(true);
+    expect(yuga("יום א׳ 2024-05-12", "ddd YYYY-MM-DD", "he", true).format("YYYY-MM-DD")).toBe(
+      "2024-05-12"
+    );
+  });
+
+  /**
+   * A word of a name, and the names of a string, before they were bounded (the oracle).
+   */
+  const letters = "[^\\d\\s\\-_:/,()]";
+  const unbounded: Record<string, string> = {
+    MMMM: `(\\d?${letters}+)`,
+    MMM: `(\\d?${letters}+)`,
+    ...Object.fromEntries(
+      ["dddd", "ddd", "dd", "A", "a"].map((token) => [token, `(${letters}+(?:\\s${letters}+)*)`])
+    ),
+  };
+
+  /**
+   * The extension's `parseFormatted` with the unbounded names: from an instance of its own, the
+   * formats it compiles are cached apart.
+   */
+  let unboundedParse: yuga.Utils["parseFormatted"];
+
+  beforeAll(async () => {
+    const utils = <{ tokensMap: Record<string, string> }>yuga.$;
+    const { parseFormatted } = yuga.$;
+    const { tokensMap } = utils;
+    const own = <typeof import("@/extension/custom-parse-format/index.js")>(
+      await import(`../../src/extension/custom-parse-format/index.js?${"unbounded"}`)
+    );
+
+    yuga.extend(own.customParseFormat);
+    unboundedParse = yuga.$.parseFormatted;
+    Object.assign(yuga.$, { parseFormatted, tokensMap });
+  });
+
+  /**
+   * The epoch of a string in a format, with the unbounded names.
+   */
+  const before = (input: string, format: string, locale: string, strict: boolean) => {
+    const utils = <{ tokensMap: Record<string, string> }>yuga.$;
+    const { parseFormatted } = yuga.$;
+    const { tokensMap } = utils;
+
+    Object.assign(yuga.$, {
+      parseFormatted: unboundedParse,
+      tokensMap: { ...tokensMap, ...unbounded },
+    });
+
+    try {
+      return yuga(input, format, locale, strict).valueOf();
+    } finally {
+      Object.assign(yuga.$, { parseFormatted, tokensMap });
+    }
+  };
+
+  /**
+   * Whether a string is within the bounds: no word past 64 characters, no 6 words in a row.
+   */
+  const bounded = (input: string) =>
+    !RegExp(`${letters}{65}|(?:${letters}+\\s){5}${letters}`).test(input);
+
+  // NOTE: Noise put into a string that a date formats to: names, words of any length and spaces.
+  const noise = fc.oneof(
+    fc.constantFrom("Monday", "Mon", "sunday", "May", "jan", "AM", "pm", "a. m.", "יום א׳", "שבת"),
+    fc.constantFrom("15", " ", " ", "  ", ", ", "-", "\t"),
+    fc.string({ unit: fc.constantFrom("a", "Z", "é", ".", "1"), minLength: 1, maxLength: 70 }),
+    fc.string({ unit: fc.constantFrom("a", " "), maxLength: 30 })
+  );
+  const token = fc.constantFrom(
+    "dddd",
+    "ddd",
+    "dd",
+    "A",
+    "a",
+    "MMMM",
+    "MMM",
+    "YYYY",
+    "MM",
+    "DD",
+    "D",
+    "Do",
+    "H",
+    "h",
+    "mm"
+  );
+  const separator = fc.constantFrom("", " ", " ", ", ", "-", ":", "[de] ");
+
+  // NOTE: Every string reads the same as before when its names are within the bounds, and so does
+  // every string that was valid (a name past the bounds was never one of the locale's).
+  test.prop(
+    [
+      fc.array(fc.tuple(token, separator), { minLength: 1, maxLength: 4 }),
+      fc.integer({ min: -2e12, max: 4e12 }),
+      fc.array(fc.tuple(fc.nat(), noise), { maxLength: 3 }),
+      fc.constantFrom("en", "es", "he"),
+      fc.boolean(),
+    ],
+    { numRuns: 1000 }
+  )("should read every string the same as before", (parts, epoch, noises, locale, strict) => {
+    const format = parts.flat().join("");
+    let input = yuga(epoch).locale(locale).format(format);
+
+    for (const [at, text] of noises) {
+      const index = at % (input.length + 1);
+
+      input = input.slice(0, index) + text + input.slice(index);
+    }
+
+    const expected = before(input, format, locale, strict);
+
+    if (bounded(input) || expected === expected) {
+      expect(yuga(input, format, locale, strict).valueOf()).toBe(expected);
+    }
   });
 });

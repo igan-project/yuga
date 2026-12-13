@@ -76,9 +76,15 @@ let compiled = 0;
  * A word in a parsed string (a month name, it can start with a digit: Japanese "5月"), and words
  * separated by spaces (a meridiem: `Intl`'s aren't 2 Latin letters, "ДП", "午後", "a. m.", Hebrew's
  * "יום א׳" weekdays).
+ *
+ * NOTE: At most 64 characters a word and 5 words, the longest names are 24 and 3 (`Intl`'s and
+ * Day.js's): a name past them was never read. Unbounded, a format that fails backtracked through
+ * every way to share the words between its names, `"dddd A H"` was quadratic in the length of the
+ * string and three names cubic.
  */
-const word = "(\\d?[^\\d\\s\\-_:/,()]+)";
-const words = "([^\\d\\s\\-_:/,()]+(?:\\s[^\\d\\s\\-_:/,()]+)*)";
+const letters = "[^\\d\\s\\-_:/,()]{1,64}";
+const word = `(\\d?${letters})`;
+const words = `(${letters}(?:\\s${letters}){0,4})`;
 
 // NOTE: The order of the keys is for reading only, `compile` sorts the names longest first (`YYYY`
 // before `YY`).
