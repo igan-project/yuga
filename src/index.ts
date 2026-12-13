@@ -383,7 +383,10 @@ export class Yuga {
    * The ISO week of the year (weeks start on Monday, the first week contains January 4th).
    */
   get w(): number {
-    return weekOfYear(this, 1, 4);
+    // NOTE: perf, cached on first read (luxon's `possiblyCachedWeekData`), the arithmetic costs
+    // more than a getter. It's the ISO week of the ISO date, so it holds in every locale and
+    // calendar. Instances are immutable, every new one (a clone too) starts without it.
+    return ((<Writable>(<unknown>this)).$w ??= weekOfYear(this, 1, 4));
   }
 
   // NOTE: perf, `create` builds instances with this constructor too (an epoch instead of a config):
@@ -413,6 +416,7 @@ export class Yuga {
       instance.$l = localeName ?? current;
       instance.$d = temporal;
       instance.$c = calendar.fields?.(instance);
+      instance.$w = undefined;
 
       return;
     }
@@ -439,6 +443,7 @@ export class Yuga {
         ? parsable
         : undefined;
     instance.$c = calendar.fields?.(instance);
+    instance.$w = undefined;
   }
 
   /**

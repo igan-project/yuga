@@ -113,6 +113,22 @@ describe("Units", () => {
     expect(next.date()).toBe(29);
   });
 
+  it("should cache the week of each instance only", () => {
+    // NOTE: The week is cached on first read, the instances made from one compute their own.
+    const sunday = yuga(new Date(2024, 4, 19));
+
+    expect(sunday.week()).toBe(20);
+    expect(sunday.week()).toBe(20);
+    expect(sunday.clone().add(1, "day").week()).toBe(21);
+    expect(sunday.set("date", 26).week()).toBe(21);
+    expect(sunday.week(30).week()).toBe(30);
+    expect(sunday.locale("en-gb").week()).toBe(20);
+    expect(sunday.utc().startOf("year").week()).toBe(1);
+    expect(sunday.week()).toBe(20);
+    expect(yuga(null).week()).toBeNaN();
+    expect(yuga(null).week()).toBeNaN();
+  });
+
   it("should use ISO weeks", () => {
     // NOTE: Sunday belongs to the week starting on the previous Monday.
     expect(yuga(new Date(2024, 4, 19)).week()).toBe(20);

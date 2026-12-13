@@ -258,7 +258,7 @@ export const describeSanity = (module: typeof Module): void => {
     it("should keep the state in own fields, and nothing else enumerable", () => {
       const instance = yuga(0, { utc: true });
 
-      expect(Object.keys(instance)).toEqual(["$e", "$z", "$l", "$d", "$c"]);
+      expect(Object.keys(instance)).toEqual(["$e", "$z", "$l", "$d", "$c", "$w"]);
       expect(Object.getPrototypeOf(instance)).toBe(Yuga.prototype);
       expect(instance).toBeInstanceOf(Yuga);
       expect(Yuga.create(0, "UTC")).toBeInstanceOf(Yuga);

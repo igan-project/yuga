@@ -39,12 +39,13 @@ export type Wall = [
 export const wallIndex = { y: 0, M: 1, D: 2, h: 3, m: 4, s: 5, ms: 6 } as const;
 
 /**
- * An instance whose fields can be written, including the lazily built `Temporal` cache and the unit
- * fields cache (see `fieldsAt`).
+ * An instance whose fields can be written, including the lazily built `Temporal` cache, the unit
+ * fields cache (see `fieldsAt`) and the ISO week cache (see `Yuga#w`).
  */
 export type Writable = yuga.Mutable & {
   $d: Temporal.ZonedDateTime | null | undefined;
   $c: number[] | undefined;
+  $w: number | undefined;
 };
 
 /**
