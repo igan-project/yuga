@@ -94,14 +94,25 @@ const secondsOffset = (epoch: number) =>
   );
 
 /**
- * Whether the system's time zone has a transition within a day of an epoch.
+ * The fields below a unit and their values at its start (`en`'s weeks start on Sunday).
  */
-const nearTransition = (epoch: number) => {
-  const next = Temporal.Instant.fromEpochMilliseconds(epoch - 864e5)
-    .toZonedDateTimeISO(Temporal.Now.timeZoneId())
-    .getTimeZoneTransition("next");
+const boundaries: Record<string, [string, string]> = {
+  y: ["MM-DD HH:mm:ss.SSS", "01-01 00:00:00.000"],
+  M: ["DD HH:mm:ss.SSS", "01 00:00:00.000"],
+  w: ["d HH:mm:ss.SSS", "0 00:00:00.000"],
+  d: ["HH:mm:ss.SSS", "00:00:00.000"],
+  h: ["mm:ss.SSS", "00:00.000"],
+  m: ["ss.SSS", "00.000"],
+  s: ["SSS", "000"],
+};
 
-  return next !== null && next.epochMilliseconds <= epoch + 864e5;
+/**
+ * Whether a start of a unit has the wall clock of the unit's start, a DST gap didn't move it.
+ */
+const onBoundary = (start: yuga.Yuga, unit: string) => {
+  const [template, value] = boundaries[unit === "q" ? "M" : unit]!;
+
+  return start.format(template) === value && (unit !== "q" || start.month() % 3 === 0);
 };
 
 /**
@@ -660,23 +671,21 @@ describe("Manipulate", () => {
       "should end any unit 1 ms before the start of the next one",
       (epoch, unit) => {
         const instance = yuga(epoch);
-        // NOTE: The start of the next unit, a unit after this one's start and started again: a
-        // start a DST gap moved (Santiago skipped the midnight of 1976-10-10, the week starts at
-        // 01:00) moves the next one by as much, the next week starts at 00:00.
-        const after = instance.startOf(unit).add(1, unit);
-        const next = after.startOf(unit);
-        const reference = secondsOffset(epoch)
-          ? next
-          : moment(epoch)
-              .startOf(unit === "q" ? "Q" : unit)
-              .add(1, unit === "q" ? "Q" : unit)
-              .startOf(unit === "q" ? "Q" : unit);
+        const start = instance.startOf(unit);
+        const after = start.add(1, unit);
+        // NOTE: A start a DST gap moved (Santiago skipped the midnight of 1976-10-10, the week
+        // starts at 01:00) moves the one a unit after it by as much, the next week starts at 00:00:
+        // that start is started again. Otherwise (always in New York) a start plus a unit is the
+        // next start as is.
+        const moved = !onBoundary(start, unit);
+        const next = moved ? after.startOf(unit) : after;
+        const key = unit === "q" ? "Q" : unit;
+        const theirs = moment(epoch).startOf(key).add(1, key);
+        // NOTE: An offset in seconds is Moment's in minutes (`secondsOffset`).
+        const reference = secondsOffset(epoch) ? next : moved ? theirs.startOf(key) : theirs;
 
         expect(+instance.endOf(unit) + 1).toBe(+next);
-        // NOTE: Away from a transition, a start plus a unit is the next start as is.
-        expect(
-          nearTransition(+instance.startOf(unit)) || nearTransition(+after) || +next === +after
-        ).toBe(true);
+        expect(moved || +after.startOf(unit) === +after).toBe(true);
         expect(+next).toBe(+reference);
       }
     );
