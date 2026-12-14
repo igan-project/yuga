@@ -1021,7 +1021,8 @@ const rarely = <T>(item: fc.Arbitrary<T>, maxLength = 3) =>
 /**
  * A random rule with `bySetPos`, half of its starts within two hours of a transition of the time
  * zone (either side of a time it skips or repeats, the later of a repeated time too) or up to 10
- * days before it.
+ * days before it. Half of those, and of the pairs of hours around the edges of its 3 days, are on
+ * its days only, the transition's at the hours around it.
  */
 const setPosRule = (freq: SetPosFreq): fc.Arbitrary<SetPosRule> =>
   fc
@@ -1039,6 +1040,7 @@ const setPosRule = (freq: SetPosFreq): fc.Arbitrary<SetPosRule> =>
         fc.integer({ min: Date.UTC(2010, 0, 1), max: Date.UTC(2026, 0, 1) }),
         fc.boolean(),
         fc.oneof(fc.integer({ min: -120, max: 120 }), fc.integer({ min: -14_400, max: 0 })),
+        fc.boolean(),
         fc.boolean()
       ),
       byMonth: rarely(fc.integer({ min: 1, max: 12 })),
@@ -1065,11 +1067,13 @@ const setPosRule = (freq: SetPosFreq): fc.Arbitrary<SetPosRule> =>
       bySetPos: fc.uniqueArray(fc.oneof(signedTo(3), signedTo(8)), { minLength: 1, maxLength: 3 }),
       weekStart: fc.constantFrom<yuga.RecurrenceWeekday>("MO", "SU", "WE"),
       count: fc.option(fc.integer({ min: 1, max: 20 })),
-      until: fc.option(fc.double({ min: 0, max: 1, noNaN: true })),
+      // NOTE: The part of the horizon up to `until`, in eighths (a double is mostly near 0, a rule
+      // that ends at its start).
+      until: fc.option(fc.integer({ min: 1, max: 8 }).map((eighths) => eighths / 8)),
     })
     .map((rule) => {
       const { zone } = rule;
-      const [epoch, near, minutes, edges] = rule.start;
+      const [epoch, near, minutes, edges, around] = rule.start;
       const minute = Math.floor(epoch / 6e4) * 6e4;
       const id = zone === "system" ? "America/New_York" : zone;
       // NOTE: A transition of the time zone after the epoch, moved by the minutes.
@@ -1090,32 +1094,59 @@ const setPosRule = (freq: SetPosFreq): fc.Arbitrary<SetPosRule> =>
       );
       const hour = new Date(transition ?? 0).getUTCHours() - Number(offsets[0]! < 0);
       const offset = offsets[Math.abs(minutes) % 2]!;
+      // NOTE: The wall clocks a transition skips, repeats, or moves onto the next ones (`bySetPos`
+      // counts those once): the hour before it and the 2 after it.
+      const wall =
+        around && !edges && transition !== undefined
+          ? new Temporal.ZonedDateTime(BigInt(transition - 1) * 1_000_000n, id)
+          : undefined;
       const byHour =
         edges && transition !== undefined
           ? [hour, hour - offset].map((item) => (Math.floor(item) + 24) % 24)
-          : rule.byHour;
+          : wall
+            ? [0, 1, 2].map((item) => (wall.hour + item) % 24)
+            : rule.byHour;
+      // NOTE: Those hours on their days only (the edges', the transition's), so that the positions
+      // reach them: the months and days (yearly), the days (monthly), the weekdays (weekly).
+      const days =
+        around && transition !== undefined
+          ? (edges ? [-3, 3] : [0]).map((side) => {
+              const date = new Date(
+                transition + side * 864e5 + (wall?.offsetNanoseconds ?? 0) / 1e6
+              );
+
+              return <const>[date.getUTCMonth() + 1, date.getUTCDate(), date.getUTCDay()];
+            })
+          : undefined;
+      const pick = (at: 0 | 1 | 2) => [...new Set(days!.map((day) => day[at]))];
       // NOTE: The parts RFC 5545 allows in each frequency, the nth weekdays in monthly and yearly
       // rules only (without `byWeekNo`).
-      const byWeekNo = freq === "yearly" ? rule.byWeekNo : null;
-      const byYearDay = freq === "yearly" ? rule.byYearDay : null;
-      const byMonthDay = freq === "weekly" ? null : rule.byMonthDay;
-      const byDay = rule.byDay && [
-        ...new Set(
-          freq === "weekly" || freq === "daily" || byWeekNo
-            ? rule.byDay.map((code) => code.slice(-2))
-            : rule.byDay
-        ),
-      ];
+      const byWeekNo = freq === "yearly" && !days ? rule.byWeekNo : null;
+      const byYearDay = freq === "yearly" && !days ? rule.byYearDay : null;
+      const byMonthDay =
+        freq === "weekly" ? null : !days ? rule.byMonthDay : freq === "daily" ? null : pick(1);
+      const byDay = days
+        ? freq === "weekly"
+          ? pick(2).map((weekday) => weekdayCodes[weekday]!)
+          : null
+        : rule.byDay && [
+            ...new Set(
+              freq === "weekly" || freq === "daily" || byWeekNo
+                ? rule.byDay.map((code) => code.slice(-2))
+                : rule.byDay
+            ),
+          ];
 
       return Object.assign(rule, {
-        // NOTE: The edges a few days before the transition, so that the rule reads both.
+        // NOTE: The edges and the hours around a transition a few days before it, so that the rule
+        // reads them.
         start:
           transition === undefined
             ? minute
-            : transition +
-              (byHour === rule.byHour ? minutes * 6e4 : -4 * 864e5 - (minutes % 1440) * 6e4),
+            : transition + (edges || wall ? -4 * 864e5 - (minutes % 1440) * 6e4 : minutes * 6e4),
         byHour,
-        byMinute: byHour === rule.byHour ? rule.byMinute : [30],
+        byMinute: edges && transition !== undefined ? [30] : rule.byMinute,
+        byMonth: days ? (freq === "yearly" ? pick(0) : null) : rule.byMonth,
         byWeekNo,
         byYearDay,
         byMonthDay,
@@ -1351,18 +1382,24 @@ const firstOfQuarters = (maxCandidates: number) =>
   );
 
 describe("bySetPos against every wall clock converted", () => {
-  // NOTE: A property for each frequency, a yearly run expands the most wall clocks.
+  // NOTE: A property for each frequency.
   const examples = [rfcThird, rfcSecondToLast, ...dstExamples];
 
   describe.each(<SetPosFreq[]>["yearly", "monthly", "weekly", "daily"])("%s", (freq) => {
     test.prop([setPosRule(freq)], {
-      numRuns: freq === "yearly" ? 15 : 40,
+      numRuns: 100,
       // NOTE: "The third instance into the month of one of Tuesday, Wednesday, or Thursday, for the
       // next 3 months", "The second-to-last weekday of the month" (monthly), and the DST ones.
       examples: examples.filter((rule) => rule.freq === freq).map((rule) => [rule]),
     })("should pick the same occurrences", (rule) => {
       const { options, first, end } = setPosOptions(rule);
-      const occurrences = yuga.recurrence(options, first).all();
+      // NOTE: perf, a rule with a `count` that never occurs (its positions past a period's wall
+      // clocks, or parts that rule out every day) would scan to the caps, thousands of years. The
+      // start's period to the horizon's is `horizons[freq] + 1` periods, the cap ends a scan only
+      // past that many without an occurrence: it changes nothing the oracle lists.
+      const occurrences = yuga
+        .recurrence({ ...options, maxIterations: horizons[freq] + 1 }, first)
+        .all();
       const expected = everyWallClock(options, first, end);
 
       // NOTE: A rule with a `count` can go on past the horizon, the oracle lists the ones before it.
