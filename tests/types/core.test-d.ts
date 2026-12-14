@@ -138,6 +138,31 @@ const set: string = yuga.locale("en-work", locale);
 const local: string | null = yuga.locale("en-work", undefined, true);
 const locales: Record<string, yuga.Locale> = yuga.locales;
 const ls: Record<string, yuga.Locale> = yuga.Ls;
+// `weekStart` is a `Weekday` and `yearStart` 1 to 7: a literal out of range is a type error, a
+// `number` isn't (the runtime keeps integers in range and uses the default for anything else).
+const weekday: yuga.Weekday = 6;
+// @ts-expect-error -- 7 is not a weekday.
+export const notWeekday: yuga.Weekday = 7;
+const wide: number = Math.random() * 7;
+const base = { ...yuga.en, name: "en-wide" };
+yuga.locale({ ...base, weekStart: 1, yearStart: 4 });
+yuga.locale({ ...base, weekStart: wide, yearStart: wide });
+yuga.locale("en-wide", { ...base, weekStart: weekday, yearStart: 7 });
+yuga.locale("en-wide", { ...base, weekStart: wide }, true);
+day.locale({ ...base, weekStart: 6, yearStart: 1 });
+day.locale({ ...base, weekStart: wide });
+// @ts-expect-error -- weekStart is 0 to 6.
+yuga.locale({ ...base, weekStart: 9 });
+// @ts-expect-error -- weekStart is 0 to 6.
+yuga.locale({ ...base, weekStart: -1 });
+// @ts-expect-error -- yearStart is 1 to 7.
+yuga.locale({ ...base, yearStart: 0 });
+// @ts-expect-error -- yearStart is 1 to 7.
+yuga.locale("en-wide", { ...base, yearStart: 8 });
+// @ts-expect-error -- weekStart is 0 to 6.
+day.locale({ ...base, weekStart: 7 });
+// @ts-expect-error -- weekStart is a number.
+yuga.locale({ ...base, weekStart: "1" });
 const en: yuga.Locale = yuga.en;
 
 // Extensions and plugins of an app's own (extension/index.d.ts, plugin/index.d.ts).

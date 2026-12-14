@@ -69,13 +69,13 @@ export const weekYear = (instance: Instance, weekStart: number, yearStart: numbe
 /**
  * The first day of the week of an instance's locale (0 is Sunday).
  */
-const weekStartOf = (instance: Instance): number => yuga.$.localeOf(instance).weekStart ?? 0;
+const weekStartOf = (instance: Instance): number => yuga.$.weekStart(yuga.$.localeOf(instance));
 
 /**
  * The week of the year of an instance in a locale's weeks (its `weekStart` and `yearStart`).
  */
-const localeWeek = (instance: Instance, { weekStart, yearStart }: yuga.Locale): number =>
-  yuga.$.weekOfYear(instance, weekStart ?? 0, yearStart ?? 1);
+const localeWeek = (instance: Instance, locale: yuga.Locale): number =>
+  yuga.$.weekOfYear(instance, yuga.$.weekStart(locale), yuga.$.yearStart(locale));
 
 const pad = (value: number): string => String(value).padStart(2, "0");
 
@@ -134,9 +134,9 @@ export const weeks: yuga.Extension<undefined> = (_, Yuga) => {
   };
 
   prototype.weekYear = function (this: Instance): number {
-    const { weekStart, yearStart } = yuga.$.localeOf(this);
+    const locale = yuga.$.localeOf(this);
 
-    return weekYear(this, weekStart ?? 0, yearStart ?? 1);
+    return weekYear(this, yuga.$.weekStart(locale), yuga.$.yearStart(locale));
   };
 
   prototype.isoWeeksInYear = function (this: Instance): 52 | 53 {

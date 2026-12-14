@@ -4,8 +4,8 @@ import { yuga } from "yugajs";
  * The week of the year in the instance's locale (`w` of `yugajs/extension/weeks`).
  */
 // NOTE: The same as `localeWeek` of `yugajs/extension/weeks`, duplicated the same as `weekYear` below.
-const localeWeek = (instance: yuga.Yuga, { weekStart, yearStart }: yuga.Locale): number =>
-  yuga.$.weekOfYear(instance, weekStart ?? 0, yearStart ?? 1);
+const localeWeek = (instance: yuga.Yuga, locale: yuga.Locale): number =>
+  yuga.$.weekOfYear(instance, yuga.$.weekStart(locale), yuga.$.yearStart(locale));
 
 /**
  * The year a week belongs to, derived from its number: week 1 in December is the next year's, a

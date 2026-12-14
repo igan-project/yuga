@@ -67,6 +67,18 @@ declare module "yugajs" {
       ) => string;
 
       /**
+       * The first day of a locale's week (0 is Sunday): its `weekStart` when it is an integer from
+       * 0 to 6, otherwise 0. Extensions read it rather than the locale's own (unchecked) value.
+       */
+      readonly weekStart: (locale: Locale) => Weekday;
+
+      /**
+       * The days of the new year the first week of a locale needs: its `yearStart` when it is an
+       * integer from 1 to 7, otherwise 1.
+       */
+      readonly yearStart: (locale: Locale) => number;
+
+      /**
        * The week of the year of an instance, for weeks starting on `weekStart` (0 is Sunday) whose
        * first week of the year has at least `yearStart` days in it (a locale's `weekStart` and
        * `yearStart`, ISO weeks are 1 and 4). `NaN` when invalid.

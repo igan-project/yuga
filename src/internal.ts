@@ -631,6 +631,27 @@ export const hasCalendar = (instance: yuga.Yuga): boolean =>
   <number>(<Writable>instance).$c?.length > 10;
 
 /**
+ * An integer from `min` to `max`, otherwise `fallback`. `>>> 0` is the value only for integers from
+ * 0 up (a string, a fraction, `NaN` and negative numbers aren't).
+ */
+const inRange = (value: unknown, min: number, max: number, fallback: number): number =>
+  <number>value >>> 0 === value && <number>value >= min && <number>value <= max
+    ? <number>value
+    : fallback;
+
+/**
+ * The first day of a locale's week (0 is Sunday), `0` unless its `weekStart` is an integer from 0
+ * to 6 (`9`, `-1`, `1.5`, `NaN` and `"1"` are the default, rather than weeks that start nowhere).
+ */
+export const weekStartOf = ({ weekStart }: yuga.Locale): number => inRange(weekStart, 0, 6, 0);
+
+/**
+ * The days of the new year a locale's first week needs, `1` unless its `yearStart` is an integer
+ * from 1 to 7 (see `weekStartOf`).
+ */
+export const yearStartOf = ({ yearStart }: yuga.Locale): number => inRange(yearStart, 1, 7, 1);
+
+/**
  * The week of the year of a date, for weeks starting on `weekStart` (0 is Sunday) where the first
  * week is the first one with at least `minimalDays` days in the year (Moment.js's `w`, Day.js's
  * `weekOfYear` with its `yearStart`). ISO weeks start on Monday with 4 minimal days.
