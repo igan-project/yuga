@@ -389,6 +389,14 @@ describe("Manipulate", () => {
       expect(+fall.endOf("d") + 1 - +fall.startOf("d")).toBe(25 * 36e5);
     });
 
+    it("should start a millisecond at itself next to a DST change in the system zone", () => {
+      useSystemZone("America/New_York");
+
+      const date = yuga(Date.UTC(2024, 2, 10, 6, 59, 59, 999));
+
+      expect(date.startOf("ms").valueOf()).toBe(date.valueOf());
+    });
+
     it("should keep the offset of the repeated hour (Day.js moves to the first one)", () => {
       useSystemZone("America/New_York");
 

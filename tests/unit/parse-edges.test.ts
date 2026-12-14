@@ -27,6 +27,7 @@ describe("fractions in UTC or with an offset", () => {
     ["2024-06-30T12:00:30.1239+02:00", Date.UTC(2024, 5, 30, 10, 0, 30, 123)],
     ["2024-06-30 12:00:30.9999-05:00", Date.UTC(2024, 5, 30, 17, 0, 30, 999)],
     ["2024-06-30T12:00:30.123456789Z", Date.UTC(2024, 5, 30, 12, 0, 30, 123)],
+    ["2024-06-30T12:00:30.9999999999Z", Date.UTC(2024, 5, 30, 12, 0, 30, 999)],
   ])("should truncate the fraction of %s to the milliseconds", (value, expected) => {
     expect(yuga(value).$e).toBe(expected);
   });
