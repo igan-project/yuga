@@ -1,33 +1,44 @@
 import { yuga } from "@/index.js";
 import moment from "moment";
 import "moment/locale/fr.js";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 
 // NOTE: Loading a Moment.js locale makes it the global one.
 moment.locale("en");
 
 /**
- * Adding tokens changes every template, so these tests have a file of their own.
+ * Moment.js's `k`, the hour from 1 to 24.
+ */
+const k = ({ h }: { h: number }) => h || 24;
+
+/**
+ * Adding tokens changes every template, so these tests have a file of their own. A token can't be
+ * removed: each test adds the ones it reads (in any order, `--sequence.shuffle`), and sets back the
+ * built-in ones it replaces.
  */
 describe("yuga.$.formatToken", () => {
   const instance = yuga("2024-05-15T00:30:45");
 
   it("should format a token added after templates with it were used", () => {
-    expect(instance.format("k:mm")).toBe("k:30");
+    // NOTE: A name no other test adds, it isn't a token yet.
+    expect(instance.format("B:mm")).toBe("B:30");
 
-    yuga.$.formatToken("k", ({ h }) => h || 24);
+    yuga.$.formatToken("B", k);
 
-    expect(instance.format("k:mm")).toBe("24:30");
-    expect(yuga("2024-05-15T13:00").format("k")).toBe(moment("2024-05-15T13:00").format("k"));
+    expect(instance.format("B:mm")).toBe("24:30");
   });
 
   it("should prefer longer tokens that share a prefix", () => {
+    yuga.$.formatToken("k", k);
     yuga.$.formatToken("kk", ({ h }) => String(h || 24).padStart(2, "0"));
 
     expect(instance.format("kk k")).toBe(moment(instance.valueOf()).format("kk k"));
+    expect(yuga("2024-05-15T13:00").format("k")).toBe(moment("2024-05-15T13:00").format("k"));
   });
 
   it("should keep bracketed text", () => {
+    yuga.$.formatToken("k", k);
+
     expect(instance.format("[k] k")).toBe("k 24");
   });
 
@@ -72,15 +83,16 @@ describe("yuga.$.formatToken", () => {
     expect(instance.format("YYYY.MM-DD")).toBe("2024<.>05-15");
     expect(instance.format("a")).toBe("am");
     expect(instance.format("1+1 (x) [+]")).toBe("1<+>1 <(>x) +");
-    expect(() => yuga.$.formatToken("k", ({ h }) => h || 24)).not.toThrow();
+    expect(() => yuga.$.formatToken("k", k)).not.toThrow();
     expect(instance.format("k:mm")).toBe("24:30");
 
-    // NOTE: The tests after this one read `YYYY-MM-DD` and `(`-free templates only.
+    // NOTE: Written as they are again, for the other tests' templates.
     for (const name of ["+", "(", "*", ".", "|", "\\", "$", "a?"])
       yuga.$.formatToken(name, () => name);
   });
 
   it("should match text in brackets before tokens", () => {
+    yuga.$.formatToken("k", k);
     yuga.$.formatToken("[", () => "<");
     yuga.$.formatToken("]", () => ">");
 
@@ -94,6 +106,8 @@ describe("yuga.$.formatToken", () => {
   });
 
   it("should ignore an empty name and keep the tokens as they were", () => {
+    yuga.$.formatToken("k", k);
+
     expect(yuga.$.formatToken("", () => "empty")).toBeNull();
     expect(yuga.$.formatToken(<never>1, () => "number")).toBeNull();
     expect(yuga.$.formatToken("kkkk", <never>1)).toBeNull();
@@ -131,6 +145,10 @@ describe("yuga.$.formatToken", () => {
       that.year() === 1999 ? "millennium" : month!(that, locale, format)
     );
 
+    onTestFinished(() => {
+      yuga.$.formatToken("MMMM", month!);
+    });
+
     expect(instance.format("MMMM")).toBe("May");
     expect(yuga("1999-05-15").format("MMMM")).toBe("millennium");
   });
@@ -142,11 +160,20 @@ describe("yuga.$.formatToken", () => {
 
     const inDate = yuga.$.formatToken("MMMM", () => "in a date", true);
 
+    onTestFinished(() => {
+      yuga.$.formatToken("MMMM", inDate!, true);
+    });
+
     expect(inDate!(russian, yuga.locales["ru"]!, <never>undefined)).toBe("мая");
     expect(russian.format("D MMMM")).toBe("15 in a date");
     // NOTE: The standalone one is the locale's.
     expect(russian.format("MMMM")).toBe("май");
-    expect(yuga.$.formatToken("MMM", () => "short", true)).toBeTypeOf("function");
+    const short = yuga.$.formatToken("MMM", () => "short", true);
+
+    onTestFinished(() => {
+      yuga.$.formatToken("MMM", short!, true);
+    });
+    expect(short).toBeTypeOf("function");
     expect(russian.format("D MMM MMMM")).toBe("15 short in a date");
   });
 
