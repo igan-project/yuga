@@ -1,3 +1,4 @@
+// cspell:ignore truncx xtrunc
 import { preciseDiff } from "@/extension/precise-diff/index.js";
 import { yuga } from "@/index.js";
 import { test } from "@fast-check/vitest";
