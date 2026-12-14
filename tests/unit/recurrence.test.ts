@@ -13,6 +13,40 @@ const paris = (input: string) => yuga.tz(input, "Europe/Paris");
 const iso = (list: readonly yuga.Yuga[]) => list.map((date) => date.format("YYYY-MM-DDTHH:mm:ssZ"));
 const local = (list: readonly yuga.Yuga[]) => list.map((date) => date.format("YYYY-MM-DD HH:mm"));
 
+/**
+ * The work of `run`, counted rather than timed (a timed ratio of two different workloads differs by
+ * engine): the days it checks (each reads the length of its month, unless `byMonth` rules it out
+ * first) and the wall clocks it converts, both through `yuga.$`. Past `budget`, the next one
+ * throws, so a query past its caps ends there rather than at the end of the range of dates.
+ */
+const workOf = (run: () => unknown, budget = Infinity): number => {
+  const { daysInMonth, fromWall } = yuga.$;
+  const over = new Error("over budget");
+  let work = 0;
+  const count = () => {
+    if (++work > budget) throw over;
+  };
+  const months = vi.spyOn(yuga.$, "daysInMonth").mockImplementation((...values) => {
+    count();
+    return daysInMonth(...values);
+  });
+  const walls = vi.spyOn(yuga.$, "fromWall").mockImplementation((...values) => {
+    count();
+    return fromWall(...values);
+  });
+
+  try {
+    run();
+  } catch (error) {
+    if (error !== over) throw error;
+  } finally {
+    months.mockRestore();
+    walls.mockRestore();
+  }
+
+  return work;
+};
+
 const untilRule = (until: string) =>
   `DTSTART;TZID=Europe/Paris:20240101T090000\nRRULE:FREQ=DAILY;UNTIL=${until}`;
 
@@ -1610,19 +1644,26 @@ describe("Never throwing", () => {
       const rule = yuga.recurrence(text, <never>start);
 
       return sweep.args.flatMap((list) =>
-        queries.map(
-          (query) => () => (<(...args: unknown[]) => unknown>rule[query]).apply(rule, list)
-        )
+        queries.map((query) => ({
+          name: `${String(start)}: ${query}(${list.map(String).join(", ")})`,
+          run: () => (<(...args: unknown[]) => unknown>rule[query]).apply(rule, list),
+        }))
       );
     });
 
-    // NOTE: None throws, and none takes much longer than expanding 10,000 occurrences: a query that
-    // runs to its caps (or past them) takes many times as long.
-    checkRatio(
-      runs,
-      () => yuga.recurrence({ freq: "minutely", count: 1e4 }, "2024-01-01").all(),
-      50
+    // NOTE: None throws, and none does more than 20 times the work of expanding 10,000 occurrences
+    // (10,014). The most is a rule that never occurs, run to `maxCandidates` (1,000,000 days, the
+    // months of 154,656 of them), and `all()` of an endless rule (`maxOccurrences`, 100,000).
+    const base = workOf(() =>
+      yuga.recurrence({ freq: "minutely", count: 1e4 }, "2024-01-01").all()
     );
+
+    expect(base).toBeGreaterThanOrEqual(1e4);
+
+    // NOTE: The queries over it, by name.
+    expect(
+      runs.filter(({ run }) => workOf(run, 20 * base) > 20 * base).map(({ name }) => name)
+    ).toEqual([]);
   });
 
   it("should keep the caps under twice their defaults", () => {
