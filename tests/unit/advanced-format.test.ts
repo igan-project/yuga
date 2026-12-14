@@ -21,6 +21,13 @@ yuga.extend(advancedFormat);
 // NOTE: `w` and `W` (Day.js's `weekOfYear` and `isoWeek` plugins).
 yuga.extend(weeks);
 
+const custom = (ordinal: yuga.Locale["ordinal"]): yuga.Locale => ({
+  name: "wo-custom",
+  months: [],
+  weekdays: [],
+  ordinal,
+});
+
 const DAY = 864e5;
 const zones = [
   "America/New_York",
@@ -122,5 +129,12 @@ describe("advanced-format extension", () => {
 
   it("should format invalid instances as Invalid Date", () => {
     expect(yuga(null).format("X k z")).toBe("Invalid Date");
+  });
+
+  it("should pass W to the ordinal of wo, and strip only the outer brackets", () => {
+    const tokenized = custom((n, token) => (token === "W" ? `${n}w` : `${n}`));
+    expect(yuga("2024-05-15").locale(tokenized).format("wo")).toBe("20w");
+    const bracketed = custom((n) => `[${n}][w]`);
+    expect(yuga("2024-05-15").locale(bracketed).format("wo")).toBe("20][w");
   });
 });

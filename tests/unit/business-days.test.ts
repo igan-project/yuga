@@ -477,6 +477,70 @@ describe("The weekend of the locale", () => {
   });
 });
 
+describe("Mutation gaps of the caps and the fallbacks", () => {
+  it("should fall back to a Saturday and Sunday weekend without getWeekInfo", () => {
+    const proto = <{ getWeekInfo?: unknown }>Intl.Locale.prototype;
+    const saved = proto.getWeekInfo;
+    delete proto.getWeekInfo;
+    try {
+      const locale = withConfig(undefined);
+      expect(yuga.utc("2024-05-18").locale(locale).isBusinessDay()).toBe(false);
+      expect(yuga.utc("2024-05-17").locale(locale).isBusinessDay()).toBe(true);
+    } finally {
+      proto.getWeekInfo = saved;
+    }
+  });
+
+  it("should count a span of exactly 1e5 days", () => {
+    const locale = withConfig({ workingDays: [0, 1, 2, 3, 4, 5, 6], holidays: () => false });
+    const start = yuga.utc("2000-01-01").locale(locale);
+    expect(start.add(1e5, "day").businessDiff(start)).toBe(1e5);
+  });
+
+  it("should land exactly on the step budget", () => {
+    expect(yuga.utc("2024-01-06T20:13:20").businessAdd(1, "second").format()).toBe(
+      "2024-01-08T00:00:00Z"
+    );
+    expect(yuga.utc("2024-01-06T20:13:19").businessAdd(1, "second").isValid()).toBe(false);
+  });
+
+  it("should allow a later pass to land exactly on the limit", () => {
+    const start = yuga.utc("2000-01-01");
+    const locale = withConfig({
+      workingDays: [0, 1, 2, 3, 4, 5, 6],
+      holidays: (date) => {
+        const offset = Math.round(date.diff(start, "day", true));
+        return offset >= 1 && offset <= 100001;
+      },
+    });
+    expect(start.locale(locale).businessAdd(99993).diff(start, "day")).toBe(199994);
+  });
+
+  it("should skip days that aren't working days between passes", () => {
+    const start = yuga.utc("2024-01-01"); // a Monday
+    const locale = withConfig({
+      workingDays: [1],
+      holidays: (date) => {
+        const offset = Math.round(date.diff(start, "day", true));
+        return offset >= 7 && offset <= 1e5 + 2;
+      },
+    });
+    expect(start.locale(locale).businessAdd(1).diff(start, "day")).toBe(1e5 + 9);
+  });
+
+  it("should take the limit from the distance, not the sum", () => {
+    const start = yuga.utc("2024-01-01");
+    const locale = withConfig({
+      workingDays: [1],
+      holidays: (date) => {
+        const offset = Math.round(date.diff(start, "day", true));
+        return offset >= 7 && offset <= 1e5 + 50;
+      },
+    });
+    expect(start.locale(locale).businessAdd(1).isValid()).toBe(false);
+  });
+});
+
 describe("Holidays", () => {
   const thanksgiving = withConfig({ holidays: fourthThursday });
 
@@ -578,6 +642,37 @@ describe("businessDiff", () => {
 
   it("should be now without an argument", () => {
     expect(Math.abs(yuga().businessDiff())).toBeLessThanOrEqual(1);
+  });
+});
+
+describe("Mutation gaps of the float businessDiff and the week start", () => {
+  it("should add the minutes, seconds and milliseconds of the time", () => {
+    const locale = withConfig({ workingDays: [0, 1, 2, 3, 4, 5, 6] });
+    expect(
+      yuga.utc("2024-01-02T06:30:15.250").locale(locale).businessDiff("2024-01-01T00:00Z", true)
+    ).toBe(1 + (((6 * 60 + 30) * 60 + 15) * 1e3 + 250) / 864e5);
+  });
+
+  it("should sign the times of both dates around a holiday", () => {
+    const locale = withConfig({ workingDays: [0, 1, 2, 3, 4, 5, 6], holidays: ["2024-03-05"] });
+    expect(
+      yuga.utc("2024-03-06T21:36").locale(locale).businessDiff("2024-03-05T12:00Z", true)
+    ).toBeCloseTo(0.9);
+    expect(
+      yuga.utc("2024-03-05T14:24").locale(locale).businessDiff("2024-03-06T14:24Z", true)
+    ).toBeCloseTo(-0.6);
+  });
+
+  it("should split a month into weeks that start on a Monday", () => {
+    const locale = withConfig({ workingDays: [0, 1, 2, 3, 4, 5, 6] });
+    locale.weekStart = 1;
+    expect(
+      yuga
+        .utc("2024-01-15")
+        .locale(locale)
+        .monthBusinessWeeks()
+        .map((row) => row.length)
+    ).toEqual([7, 7, 7, 7, 3]);
   });
 });
 
