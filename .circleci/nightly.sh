@@ -27,12 +27,20 @@ out="test-results/nightly/${zone//\//-}"
 nows=()
 while read -r line; do nows+=("$line"); done < <(node -e '
   const [day, base] = process.argv.slice(1);
-  const start = Date.parse(`${day}T00:00:00Z`) + (Number(base) % 24) * 36e5 + (Number(base) % 60) * 6e4;
+  const start = Date.parse(`${day}T00:00:00Z`);
+  if (Number.isNaN(start)) process.exit(1);
+  const first = start + (Number(base) % 24) * 36e5 + (Number(base) % 60) * 6e4;
   const days = process.argv[3] === "America/New_York" ? 7 : 1;
-  for (let i = 0; i < days; i++) console.log(new Date(start + i * 864e5).toISOString());
+  for (let i = 0; i < days; i++) console.log(new Date(first + i * 864e5).toISOString());
   console.log("2028-02-29T12:00:00.000Z");
   console.log("2026-03-08T07:30:00.000Z");
 ' "$day" "$base" "$zone")
+
+# NOTE: A date Node.js can't read lists no "now" (and would run nothing, and pass).
+if [[ ! "$day" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || [ "${#nows[@]}" -lt 3 ]; then
+  echo "nightly.sh: \"$day\" isn't a date (YYYY-MM-DD)." >&2
+  exit 2
+fi
 
 failed=0
 

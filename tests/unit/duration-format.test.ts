@@ -436,11 +436,29 @@ const callsOf = (subject: yuga.Duration): ((value: unknown) => unknown)[] => [
 ];
 
 describe("duration-format never throws", () => {
-  it("Should not throw for any argument of format and toLocaleString", () => {
-    for (const value of [...badArguments, yuga.duration(1, "hour")])
-      for (const subject of [yuga.duration(5_400_000), yuga.duration(NaN), yuga.duration(1e21)])
-        for (const call of callsOf(subject)) expect(() => call(value)).not.toThrow();
-  });
+  const subjects = [yuga.duration(5_400_000), yuga.duration(NaN), yuga.duration(1e21)];
+  const [base] = subjects;
+
+  // NOTE: One test per argument, each in the default timeout. No call throws (`checkRatio`
+  // runs each one) or takes much longer than every
+  // call with an ordinary argument (`"h"`) on an ordinary duration (90 minutes): a loop as long as
+  // the argument or the duration (1e21) takes many times as long. A long string is compared with
+  // itself on the ordinary duration (its length is `linear in the length` below).
+  it.each([...badArguments, yuga.duration(1, "hour")].map((value, index) => [index, value]))(
+    "Should not throw, or take long, for any argument of format and toLocaleString (%i)",
+    (_, value) => {
+      const ordinary = typeof value === "string" && value.length > 1000 ? value : "h";
+      const runs = subjects.flatMap((subject) => callsOf(subject).map((call) => () => call(value)));
+
+      checkRatio(
+        runs,
+        () => {
+          for (const call of callsOf(base!)) call(ordinary);
+        },
+        5
+      );
+    }
+  );
 
   // NOTE: One test per call, each in the default timeout.
   it.each(callsOf(yuga.duration(5_400_000)).map((call, index) => [index, call] as const))(

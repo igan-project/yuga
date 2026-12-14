@@ -798,9 +798,12 @@ describe("never throws", () => {
       // NOTE: A step per unit would be `add` 100,000 times (its cap) before it gives up.
       const add = vi.spyOn(Object.getPrototypeOf(sample), "add");
 
-      expect(sample.businessAdd(amount, unit).isValid()).toBe(false);
-      expect(add.mock.calls.length).toBeLessThan(10);
-      add.mockRestore();
+      try {
+        expect(sample.businessAdd(amount, unit).isValid()).toBe(false);
+        expect(add.mock.calls.length).toBeLessThan(10);
+      } finally {
+        add.mockRestore();
+      }
     }
   });
 });

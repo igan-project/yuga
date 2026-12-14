@@ -791,17 +791,45 @@ const callsOf = (subject: yuga.Duration): ((value: unknown) => unknown)[] => [
   (value) => subject.format(<never>value),
 ];
 
+/**
+ * The methods of a duration that take no argument, and `add` of it to a date.
+ */
+const readsOf = (subject: yuga.Duration): (() => unknown)[] => [
+  () => subject.toTemporal(),
+  () => subject.toISOString(),
+  () => subject.toJSON(),
+  () => yuga().add(subject),
+];
+
 describe("duration never throws", () => {
-  it("Should not throw for any argument of any method", () => {
-    for (const value of [...badArguments, yuga.duration(1, "hour"), yuga.duration(NaN)]) {
-      for (const subject of [yuga.duration(5_400_000), yuga.duration(NaN), yuga.duration(1e21)]) {
-        for (const call of callsOf(subject)) expect(() => call(value)).not.toThrow();
-        subject.toTemporal();
-        subject.toISOString();
-        subject.toJSON();
-        yuga().add(subject);
-      }
-    }
+  const subjects = [yuga.duration(5_400_000), yuga.duration(NaN), yuga.duration(1e21)];
+  const [base] = subjects;
+
+  // NOTE: One test per argument, each in the default timeout. No call throws (`checkRatio`
+  // runs each one) or takes much longer than every
+  // call with an ordinary argument (`1`) on an ordinary duration (90 minutes): a loop as long as the
+  // argument or the duration (1e21) takes many times as long. A long string is compared with itself
+  // on the ordinary duration (its length is `linear in the length` below).
+  it.each(
+    [...badArguments, yuga.duration(1, "hour"), yuga.duration(NaN)].map((value, index) => [
+      index,
+      value,
+    ])
+  )("Should not throw, or take long, for any argument of any method (%i)", (_, value) => {
+    const ordinary = typeof value === "string" && value.length > 1000 ? value : 1;
+    const runs = [
+      ...subjects.flatMap((subject) => callsOf(subject).map((call) => () => call(value))),
+      ...subjects.slice(1).flatMap(readsOf),
+    ];
+
+    checkRatio(
+      runs,
+      () => {
+        for (const call of callsOf(base!)) call(ordinary);
+        for (const read of readsOf(base!)) read();
+      },
+      5
+    );
   });
 
   // NOTE: One test per call, each in the default timeout.

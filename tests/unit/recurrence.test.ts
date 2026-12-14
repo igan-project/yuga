@@ -1001,6 +1001,11 @@ const stats = !!(<{ process?: { env: Record<string, string> } }>globalThis).proc
   "FC_STATS"
 ];
 
+/**
+ * The time zone the tests run in (`TZ`, `YUGA_TZ` in the nightly run), the rules' `"system"`.
+ */
+const systemZone = Temporal.Now.timeZoneId();
+
 const periodUnits = { yearly: "year", monthly: "month", weekly: "week", daily: "day" } as const;
 const horizons = { yearly: 2, monthly: 8, weekly: 8, daily: 12 };
 const weekdayCodes = <const>["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
@@ -1073,7 +1078,7 @@ const setPosRule = (freq: SetPosFreq): fc.Arbitrary<SetPosRule> =>
       const { zone } = rule;
       const [epoch, near, minutes, edges, around] = rule.start;
       const minute = Math.floor(epoch / 6e4) * 6e4;
-      const id = zone === "system" ? "America/New_York" : zone;
+      const id = zone === "system" ? systemZone : zone;
       // NOTE: A transition of the time zone after the epoch, moved by the minutes.
       const transition =
         (near || edges) && zone !== "UTC"
@@ -1488,7 +1493,7 @@ describe.runIf(stats)("bySetPos edge cases (FC_STATS=1)", () => {
         setPosRule(freq),
         (rule) => {
           const { options, first } = setPosOptions(rule);
-          const id = rule.zone === "system" ? "America/New_York" : rule.zone;
+          const id = rule.zone === "system" ? systemZone : rule.zone;
           const occurrences = yuga
             .recurrence({ ...options, maxIterations: horizons[freq] + 1 }, first)
             .all();

@@ -10,11 +10,30 @@
 import { JUnitReporter, type TestModule } from "vitest/node";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
+import { stripVTControlCharacters } from "node:util";
 
 const template = "{displayName} > {filename}";
 
+/**
+ * Vitest's `escapeXML`, so a flaky test's name is the same as in the main report: no terminal
+ * codes, no characters XML 1.0 forbids or discourages (lone surrogates, noncharacters), and the
+ * five entities.
+ */
 const escape = (text: string): string =>
-  text.replace(/[<>&"]/g, (character) => `&#${character.charCodeAt(0)};`);
+  stripVTControlCharacters(text)
+    .replace(/&/g, "&amp;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(
+      // oxlint-disable-next-line no-control-regex -- the control characters XML 1.0 forbids.
+      /[\0-\x08\v\f\x0E-\x1F\x7F-\x84\x86-\x9F\uFDD0-\uFDEF\uFFFD-\uFFFF]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g,
+      ""
+    )
+    .replace(/[\uD800-\uDBFF][\uDFFE\uDFFF]/g, (pair) =>
+      (pair.charCodeAt(0) & 0x3f) === 0x3f ? "" : pair
+    );
 
 export default class Reporter extends JUnitReporter {
   constructor() {

@@ -57,7 +57,9 @@ export const checkRatio = (
 
     let worst = 0;
 
+    // NOTE: Past the ratio, the rest of the list isn't run (this try failed).
     for (const run of slows) {
+      if (worst > ratio) break;
       let taken = 0;
 
       start = now();

@@ -230,7 +230,8 @@ describe("RFC 2822 parsing", () => {
       (length) => `1 Jan 2024 10:00 GMT${"(".repeat(length)}`,
       (length) => "(".repeat(length) + ")".repeat(length),
       (length) => `${"(a\\".repeat(length)}`,
-      (length) => `1${" ".repeat(length)}Jan${" ".repeat(length)}2024${" ".repeat(length)}10:00`,
+      (length) =>
+        `1${" ".repeat(length)}Jan${" ".repeat(length)}2024${" ".repeat(length)}10:00${" ".repeat(length)}`,
     ]) {
       checkRatio(
         () => yuga(input(8e3)),
