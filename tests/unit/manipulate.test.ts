@@ -6,7 +6,7 @@ import utc from "dayjs/plugin/utc.js";
 import { fc, test } from "@fast-check/vitest";
 import { describe, expect, it } from "vitest";
 import * as arb from "./arbitraries.js";
-import { useSystemZone, zoned } from "./helpers.js";
+import { inNewYork, useSystemZone, zoned } from "./helpers.js";
 
 dayjs.extend(utc);
 
@@ -50,15 +50,24 @@ const offHour = (wall: Temporal.PlainDateTime) =>
 
 /**
  * Whether a DST gap only partly skips the wall-clock hour of an epoch in the system's time zone, or
- * the hour after it: a gap within an hour of the epoch that starts or ends off the hour.
+ * the hour after it: a gap within an hour of the epoch (at it included) that starts or ends off the
+ * hour.
  */
 const partlySkipped = (epoch: number) => {
   const instant = Temporal.Instant.fromEpochMilliseconds(epoch).toZonedDateTimeISO(
     Temporal.Now.timeZoneId()
   );
-  return (["previous", "next"] as const).some((direction) => {
-    const transition = instant.getTimeZoneTransition(direction);
+  // NOTE: Temporal's previous and next transitions leave out the instant itself.
+  const at =
+    instant.offsetNanoseconds === instant.subtract({ nanoseconds: 1 }).offsetNanoseconds
+      ? null
+      : instant;
 
+  return [
+    instant.getTimeZoneTransition("previous"),
+    instant.getTimeZoneTransition("next"),
+    at,
+  ].some((transition) => {
     if (!transition || Math.abs(transition.epochMilliseconds - epoch) > 72e5) return false;
 
     const before = transition.subtract({ nanoseconds: 1 });
@@ -70,6 +79,31 @@ const partlySkipped = (epoch: number) => {
         offHour(transition.toPlainDateTime()))
     );
   });
+};
+
+/**
+ * Whether the system's time zone has an offset in seconds within a day of an epoch (local mean
+ * time, Monrovia's -00:44:30 until 1972): `Date` truncates it to minutes, and so do Day.js and
+ * Moment.js.
+ */
+const secondsOffset = (epoch: number) =>
+  [epoch - 864e5, epoch, epoch + 864e5].some(
+    (near) =>
+      Temporal.Instant.fromEpochMilliseconds(near).toZonedDateTimeISO(Temporal.Now.timeZoneId())
+        .offsetNanoseconds %
+        6e10 !==
+      0
+  );
+
+/**
+ * Whether the system's time zone has a transition within a day of an epoch.
+ */
+const nearTransition = (epoch: number) => {
+  const next = Temporal.Instant.fromEpochMilliseconds(epoch - 864e5)
+    .toZonedDateTimeISO(Temporal.Now.timeZoneId())
+    .getTimeZoneTransition("next");
+
+  return next !== null && next.epochMilliseconds <= epoch + 864e5;
 };
 
 /**
@@ -117,15 +151,16 @@ describe("Manipulate", () => {
       "should add to %s in %s",
       (value, unit) => {
         const instance = yuga(value);
+        const dayjsIsRight = inNewYork();
 
         for (const amount of amounts) {
           // NOTE: Day.js's month setter goes through the 1st of the target month, so it moves a time
           // out of a DST gap there (see "Intentional deviations") and misses a day the system's
           // time zone skipped (Kiritimati's 1994-12-31, 1969-12-31 + 25 years is 1994-12-01 in
-          // Day.js). Moment adds whole months and years the same as yuga, and rounds fractions,
-          // which yuga and Day.js truncate.
+          // Day.js). Out of New York, Moment adds whole months and years the same as yuga (and
+          // rounds fractions, which yuga and Day.js truncate).
           const moved = (sign: number) =>
-            /^(M|month|y|Year)$/.test(unit) && Number.isInteger(amount)
+            !dayjsIsRight && /^(M|month|y|Year)$/.test(unit) && Number.isInteger(amount)
               ? +moment(value).add(sign * amount, <moment.unitOfTime.DurationConstructor>unit)
               : +dayjs(value).add(sign * amount, loose(unit));
 
@@ -599,7 +634,9 @@ describe("Manipulate", () => {
       // In an hour a DST gap only partly skips (Chatham's 02:45 to 03:45, Lord Howe's 30 minutes),
       // Moment's hour runs into the next one: those are checked for the instance alone, see #267
       // (https://github.com/igan-project/yuga/issues/267).
-      const oracle = unit === "h" && partlySkipped(epoch) ? null : moment(epoch);
+      // An offset in seconds is Moment's in minutes (`secondsOffset`), the same.
+      const oracle =
+        (unit === "h" && partlySkipped(epoch)) || secondsOffset(epoch) ? null : moment(epoch);
       const reference = (bound: "startOf" | "endOf", value: yuga.Yuga) =>
         oracle ? +oracle.clone()[bound](unit === "q" ? "Q" : unit) : +value;
 
@@ -609,6 +646,19 @@ describe("Manipulate", () => {
       expect(+end).toBe(reference("endOf", end));
     });
 
+    it("should contain an instance at a DST gap that partly skips its hour", () => {
+      // NOTE: Lord Howe skipped 02:00 to 02:30 on 2024-10-06, the instant of the change is 02:30.
+      useSystemZone("Australia/Lord_Howe");
+
+      const epoch = Date.parse("2024-10-06T02:30+11:00");
+
+      expect(partlySkipped(epoch)).toBe(true);
+      expect(yuga(epoch).startOf("h").valueOf()).toBeLessThanOrEqual(epoch);
+      expect(yuga(epoch).endOf("h").valueOf()).toBeGreaterThanOrEqual(epoch);
+      // NOTE: And an instant away from any, both ways.
+      expect(partlySkipped(Date.parse("2024-07-15T10:30+10:30"))).toBe(false);
+    });
+
     test.prop([inRange, arb.unit(["y", "q", "M", "w", "d", "h", "m", "s"])], { numRuns: 1500 })(
       "should end any unit 1 ms before the start of the next one",
       (epoch, unit) => {
@@ -616,14 +666,20 @@ describe("Manipulate", () => {
         // NOTE: The start of the next unit, a unit after this one's start and started again: a
         // start a DST gap moved (Santiago skipped the midnight of 1976-10-10, the week starts at
         // 01:00) moves the next one by as much, the next week starts at 00:00.
-        const next = instance.startOf(unit).add(1, unit).startOf(unit);
-        const reference = moment(epoch)
-          .startOf(unit === "q" ? "Q" : unit)
-          .add(1, unit === "q" ? "Q" : unit)
-          .startOf(unit === "q" ? "Q" : unit);
+        const after = instance.startOf(unit).add(1, unit);
+        const next = after.startOf(unit);
+        const reference = secondsOffset(epoch)
+          ? next
+          : moment(epoch)
+              .startOf(unit === "q" ? "Q" : unit)
+              .add(1, unit === "q" ? "Q" : unit)
+              .startOf(unit === "q" ? "Q" : unit);
 
         expect(+instance.endOf(unit) + 1).toBe(+next);
-        expect(+next.startOf(unit)).toBe(+next);
+        // NOTE: Away from a transition, a start plus a unit is the next start as is.
+        expect(
+          nearTransition(+instance.startOf(unit)) || nearTransition(+after) || +next === +after
+        ).toBe(true);
         expect(+next).toBe(+reference);
       }
     );
