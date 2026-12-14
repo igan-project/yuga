@@ -310,6 +310,16 @@ describe("parseTwoDigitYear", () => {
   });
 });
 
+describe("strict mode gaps", () => {
+  it("should check YYYY in strict mode", () => {
+    expect(yuga("+002024-05-15", "YYYY-MM-DD", true).isValid()).toBe(false);
+  });
+
+  it("should accept two parse-only tokens", () => {
+    expect(yuga("2024-05-15 1 23", "YYYY-MM-DD S SS", true).isValid()).toBe(true);
+  });
+});
+
 describe("the factory", () => {
   it("should not change plain construction", () => {
     expect(yuga("2024-05-15", { utc: true }).$z).toBe("UTC");
