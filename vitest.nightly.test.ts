@@ -1,26 +1,31 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { nightlyNows, parseNight, transitionsAround, zones } from "./vitest.nightly.js";
-import { timeZone } from "./vitest.unit.js";
+import { nightlyNows, parseNight, transitionsAround, zones } from "./vitest.nightly.ts";
+import { timeZone } from "./vitest.unit.ts";
 
 const night = Temporal.PlainDate.from("2026-12-14");
 const around = night.toZonedDateTime("UTC").toInstant();
 const names = Object.keys(zones);
 const year = 366 * 24 * 3_600_000;
 /**
- * The night's "now"s of a time zone, by kind (the name without its date).
+ * The "now"s of a time zone on a night: their names, and each one's instant in the time zone.
  */
-const zoned = (zone: string) => {
-  const nows = nightlyNows(zone, night).map(({ name, instant }) => ({
-    kind: name.slice(0, -"-YYYY-MM-DD".length),
+const zoned = (zone: string, on = night) => {
+  const nows = nightlyNows(zone, on).map(({ name, instant }) => ({
+    name,
     now: Temporal.Instant.from(instant).toZonedDateTimeISO(zone),
   }));
 
   return {
-    kinds: nows.map(({ kind }) => kind),
-    get: (kind: string) => nows.find((now) => now.kind === kind)?.now,
+    names: nows.map(({ name }) => name),
+    get: (name: string) => nows.find((now) => now.name === name)?.now,
   };
 };
+/**
+ * The names of the days a time zone runs: 7 in every other run's, the night only in the others.
+ */
+const days = (zone: string) =>
+  Array.from({ length: zone === timeZone ? 7 : 1 }, (_, index) => `day-${index}`);
 /**
  * How much the offset changes at a transition, in minutes.
  */
@@ -29,7 +34,8 @@ const change = (transition: Temporal.ZonedDateTime) =>
 /**
  * Whether the time zone changes its offset within a year of the night, either way.
  */
-const hasTransitions = (zone: string) => {
+const hasTransitions = (zone: string, on = night) => {
+  const around = on.toZonedDateTime("UTC").toInstant();
   const start = around.toZonedDateTimeISO(zone);
 
   const directions: ReadonlyArray<"previous" | "next"> = ["previous", "next"];
@@ -80,12 +86,12 @@ describe("nightlyNows", () => {
 
       expect({
         zone,
-        days: nows.kinds.filter((kind) => kind === "day").length,
+        days: nows.names.filter((name) => name.startsWith("day-")),
         yearEnd: nows.get("year-end")?.toPlainDateTime().toString(),
         leapDay: nows.get("leap-day")?.toPlainDateTime().toString(),
       }).toEqual({
         zone,
-        days: zone === timeZone ? 7 : 1,
+        days: days(zone),
         yearEnd: "2026-12-31T23:59:59.999",
         leapDay: "2028-02-29T12:00:00",
       });
@@ -93,7 +99,7 @@ describe("nightlyNows", () => {
   });
 
   it("should give a time zone with transitions a now just after a gap", () => {
-    for (const zone of names.filter(hasTransitions)) {
+    for (const zone of names.filter((zone) => hasTransitions(zone))) {
       const forward = zoned(zone).get("forward");
       const gap = forward?.add({ nanoseconds: 1 }).getTimeZoneTransition("previous");
 
@@ -106,7 +112,7 @@ describe("nightlyNows", () => {
   });
 
   it("should give a time zone with transitions a now inside a repeated hour, on its second pass", () => {
-    for (const zone of names.filter(hasTransitions)) {
+    for (const zone of names.filter((zone) => hasTransitions(zone))) {
       const back = zoned(zone).get("back");
       const local = back?.toPlainDateTime();
       const earlier = local?.toZonedDateTime(zone, { disambiguation: "earlier" });
@@ -122,16 +128,36 @@ describe("nightlyNows", () => {
 
   it("should give a time zone without transitions neither", () => {
     for (const zone of names.filter((name) => !hasTransitions(name)))
-      expect({ zone, kinds: zoned(zone).kinds }).toEqual({
+      expect({ zone, names: zoned(zone).names }).toEqual({
         zone,
-        kinds: ["day", "year-end", "leap-day"],
+        names: ["day-0", "year-end", "leap-day"],
       });
   });
 
   it("should take February 29 of the night's year when it has one", () => {
     expect(
-      nightlyNows("UTC", Temporal.PlainDate.from("2028-12-01")).map(({ name }) => name)
-    ).toContain("leap-day-2028-02-29");
+      zoned("UTC", Temporal.PlainDate.from("2028-12-01")).get("leap-day")?.toPlainDate().toString()
+    ).toBe("2028-02-29");
+  });
+
+  // NOTE: The names are the projects' and the JUnit reports' class names: a date in them would make
+  // every test a new one each night, and its history (failures, flakiness) would never build up.
+  it("should name the nows the same every night", () => {
+    for (const text of ["2026-06-01", "2026-12-14", "2027-02-28", "2028-02-29", "2031-07-15"]) {
+      const on = Temporal.PlainDate.from(text);
+
+      for (const zone of names)
+        expect({ text, zone, names: zoned(zone, on).names }).toEqual({
+          text,
+          zone,
+          names: [
+            ...days(zone),
+            "year-end",
+            "leap-day",
+            ...(hasTransitions(zone, on) ? ["forward", "back"] : []),
+          ],
+        });
+    }
   });
 });
 

@@ -1,6 +1,6 @@
 // NOTE: The time zones and "now"s of the nightly run (`vitest.nightly.config.ts`), from the night's
 // date alone, so a night is replayed by passing its date. Tested in `vitest.nightly.test.ts`.
-import { timeZone } from "./vitest.unit.js";
+import { timeZone } from "./vitest.unit.ts";
 
 /**
  * The time zones of the nightly run, and what each one covers.
@@ -20,7 +20,8 @@ export const zones: Readonly<Record<string, string>> = {
 };
 
 /**
- * A "now" of a run: its name (in the project's name) and its instant (`YUGA_NOW`).
+ * A "now" of a run: its name (in the project's name) and its instant (`YUGA_NOW`). The name is the
+ * same every night (no date), so the JUnit reports' history of each test builds up.
  */
 export interface Now {
   readonly name: string;
@@ -42,6 +43,13 @@ export interface Transitions {
 }
 
 const year = 366 * 24 * 3_600_000;
+
+/**
+ * The night as a number, `YYYYMMDD`: the seeds and the hour of the "now"s come from it.
+ */
+export function nightBase(night: Temporal.PlainDate): number {
+  return night.year * 10_000 + night.month * 100 + night.day;
+}
 
 /**
  * `YYYY-MM-DD`, an existing date, or null.
@@ -104,28 +112,28 @@ function change(transition: Temporal.ZonedDateTime): number {
 }
 
 /**
- * The "now"s of a time zone on a night:
+ * The "now"s of a time zone on a night, by name:
  *
- * - The night (7 days from it in `timeZone`, every other run's), at an hour and minute the night
- *   picks.
- * - 23:59:59.999 on December 31 of the night's year.
- * - Noon on February 29 of the night's year, or of the next leap year.
- * - Just after the nearest spring forward (a minute after the gap, or the start of the day when the
- *   gap is at midnight), and inside the repeated hour of the nearest fall back (halfway through its
- *   second pass). None in a time zone without transitions.
+ * - `day-0`: the night (`day-0` to `day-6`, 7 days from it, in `timeZone`, every other run's), at an
+ *   hour and minute the night picks.
+ * - `year-end`: 23:59:59.999 on December 31 of the night's year.
+ * - `leap-day`: noon on February 29 of the night's year, or of the next leap year.
+ * - `forward`: just after the nearest spring forward (a minute after the gap, or the start of the day
+ *   when the gap is at midnight), and `back`: inside the repeated hour of the nearest fall back
+ *   (halfway through its second pass). Neither in a time zone without transitions.
  */
 export function nightlyNows(zone: string, night: Temporal.PlainDate): Now[] {
-  const base = night.year * 10_000 + night.month * 100 + night.day;
+  const base = nightBase(night);
   const first = night
     .toZonedDateTime("UTC")
     .toInstant()
     .add({ hours: base % 24, minutes: base % 60 });
   const now = (name: string, instant: Temporal.Instant): Now => ({
-    name: `${name}-${instant.toZonedDateTimeISO(zone).toPlainDate()}`,
+    name,
     instant: instant.toString({ fractionalSecondDigits: 3 }),
   });
   const nows = Array.from({ length: zone === timeZone ? 7 : 1 }, (_, index) =>
-    now("day", first.add({ hours: 24 * index }))
+    now(`day-${index}`, first.add({ hours: 24 * index }))
   );
   const local = (date: Temporal.PlainDate, time: Temporal.PlainTime) =>
     date.toZonedDateTime({ timeZone: zone, plainTime: time }).toInstant();

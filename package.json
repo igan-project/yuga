@@ -77,7 +77,7 @@
     "knip": "knip",
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",
-    "typescript": "tsc",
+    "typescript": "tsc && tsc -p tsconfig.vitest.json",
     "typescript:dist": "vitest run --project=\"types*\"",
     "build": "tsdown",
     "check": "turbo run test test:coverage spell lint knip format:check typescript typescript:dist build",

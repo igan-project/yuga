@@ -35,8 +35,8 @@ commands:
 
 jobs:
   # NOTE: The unit tests on the night's "now"s, with its fast-check seeds, in a shuffled order, each
-  # failing test retried twice. One job per time zone (see `vitest.nightly.ts`), each with a JUnit
-  # report of its own.
+  # failing test retried twice. One job per time zone (`YUGA_ZONE`, see `vitest.nightly.ts`), each
+  # with an order and a JUnit report of its own.
   nightly:
     executor: node
     parameters:
@@ -46,11 +46,11 @@ jobs:
       - install
       - run:
           name: Nightly (<< parameters.zone >>) 🌙
+          # NOTE: The log's first lines are the run's instants, its seeds and the command to replay it.
           command: |
-            export YUGA_NIGHT="$(date -u +%F)"
-            echo "Replay: YUGA_NIGHT=$YUGA_NIGHT pnpm test:nightly --project 'nightly:<< parameters.zone >>:*'"
-            FLAKY_JUNIT_FILE="test-results/nightly/<< parameters.zone >>-flaky.xml" pnpm test:nightly \
-              --project "nightly:<< parameters.zone >>:*" --outputFile.junit="test-results/nightly/<< parameters.zone >>.xml"
+            YUGA_NIGHT="$(date -u +%F)" YUGA_ZONE="<< parameters.zone >>" \
+              FLAKY_JUNIT_FILE="test-results/nightly/<< parameters.zone >>-flaky.xml" \
+              pnpm test:nightly --outputFile.junit="test-results/nightly/<< parameters.zone >>.xml"
       - store_test_results:
           path: test-results
       - store_artifacts:
