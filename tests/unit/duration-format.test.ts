@@ -416,6 +416,26 @@ describe("duration-format never throws", () => {
     expect(one.format("[]]h [[h]] [a][b]h [] [h]*h")).toBe("]2 [h] ab2 ] [h2");
   });
 
+  it("Should read a run of text in one piece", () => {
+    const one = yuga.duration(5_400_000);
+    const text = "x".repeat(1e6);
+    const start = performance.now();
+
+    // NOTE: A match and a token per character took 1.3 s for these 20 here (3.5 s under coverage),
+    // 15 ms now. Each template is new, a cached one isn't read again.
+    for (let index = 0; index < 20; index++) {
+      expect(one.format(text + String(index))).toBe(text + String(index));
+    }
+
+    expect(performance.now() - start).toBeLessThan(1000);
+    // NOTE: A run ends at what may start a token, a literal or a `*`.
+    expect(one.format("ax h, bz*m [c]z")).toBe("ax 1, bz30 cz");
+    expect(one.format("a[b*c")).toBe("a[b*c");
+    expect(one.format("[hours]: h, [minutes]: m", { useLeftUnits: true })).toBe(
+      "hour: 1, minutes: 30"
+    );
+  });
+
   it("Should keep the line terminators of a template", () => {
     const one = yuga.duration(5_400_000);
 
