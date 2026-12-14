@@ -754,6 +754,28 @@ class Interval {
 const invalid = "Invalid Interval";
 
 /**
+ * An end in ISO 8601 with its offset (`2024-05-15T10:20:00.000-04:00`), in the ISO calendar
+ * whatever its chronology, the same as `toString`'s.
+ */
+const isoOf = (end: yugaType.Yuga): string | undefined =>
+  end.toTemporal()?.toString({
+    fractionalSecondDigits: 3,
+    timeZoneName: "never",
+    calendarName: "never",
+  });
+
+// NOTE: How `console.log` and `util.inspect` print intervals in Node.js
+// (`Interval<2024-05-15T10:20:00.000-04:00/2024-05-16T10:20:00.000-04:00 America/New_York>`),
+// assigned here since the key isn't a `unique symbol` TypeScript can declare. The ends have their
+// offsets where `toString` has UTC, and share the start's time zone.
+(<Record<symbol, unknown>>(<unknown>Interval.prototype))[Symbol.for("nodejs.util.inspect.custom")] =
+  function (this: Interval) {
+    const { start, end } = this;
+
+    return `Interval<${this.isValid() ? `${isoOf(start)}/${isoOf(end)} ${start.tz()}` : invalid}>`;
+  };
+
+/**
  * The types of the option values `formatRange` keeps its formatters by.
  */
 const primitives = new Set(["boolean", "number", "string", "undefined"]);
