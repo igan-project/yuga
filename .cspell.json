@@ -9,6 +9,7 @@
     }
   ],
   "dictionaries": ["words"],
+  "useGitignore": true,
   "ignorePaths": [
     "pnpm-lock.yaml",
     "pnpm-workspace.yaml",
