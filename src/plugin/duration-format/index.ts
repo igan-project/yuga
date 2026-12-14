@@ -261,12 +261,15 @@ const units = <const>[
   [1, "millisecond", "msec"],
 ];
 const names = units.map(([, long, short]) => RegExp(`(${long}|${short})s?`));
-// NOTE: The same order as `units`, then a general character. `*` stops trimming at the token. A
-// literal is moment-duration-format's (the shortest, `]` can be its first character) up to 256
-// characters, the core's bound: unbounded, an unclosed `[` scanned to the end (quadratic). `[^]`,
-// not `.`, keeps the line terminators.
+// NOTE: The same order as `units`, then text: a run of characters that can't start a token or a
+// literal, or any one character. `*` stops trimming at the token. A literal is
+// moment-duration-format's (the shortest, `]` can be its first character) up to 256 characters, the
+// core's bound: unbounded, an unclosed `[` scanned to the end (quadratic). `[^]`, not `.`, keeps the
+// line terminators.
+// NOTE: perf, a run is one match: a match, and a token, per character took about 180 ms for a
+// template of a million characters under coverage (under 1 ms now).
 const pattern =
-  /\[([^]{1,256}?)]|(\*?[Yy]+)|(\*?M+)|(\*?[Ww]+)|(\*?[Dd]+)|(\*?[Hh]+)|(\*?m+)|(\*?s+)|(\*?S+)|([^])/g;
+  /\[([^]{1,256}?)]|(\*?[Yy]+)|(\*?M+)|(\*?[Ww]+)|(\*?[Dd]+)|(\*?[Hh]+)|(\*?m+)|(\*?s+)|(\*?S+)|([^[*YyMWwDdHhmsS]+|[^])/g;
 const timeTemplates: Record<string, string> = { HMS: "h:mm:ss", HM: "h:mm", MS: "m:ss" };
 // NOTE: What trim keeps for `"all"`, not the "all" of `"small"`.
 const all = /^all|[^sm]all/;
