@@ -1,17 +1,8 @@
 import utc from "dayjs/plugin/utc.js";
 import timezone from "dayjs/plugin/timezone.js";
 import { describe, test } from "vitest";
-import {
-  batch,
-  compare,
-  dateFns,
-  fixtures,
-  instances,
-  inUTC,
-  jsJoda,
-  jsJodaInstance,
-  libraries,
-} from "./libraries.js";
+import { batch, compare, dateFns, fixtures, instances, inUTC, libraries } from "./libraries.js";
+import { jsJoda, jsJodaInstance } from "./js-joda.js";
 
 const { yuga, DateTime, dayjs } = libraries;
 const { TZDate, getHours, parseISO, tz } = dateFns;
@@ -172,7 +163,7 @@ describe("Time zones & Temporal", () => {
     })
   );
 
-  // NOTE: yugajs only from here, js-joda has no `Temporal` objects to convert to.
+  // NOTE: The two `toTemporal` cases are yugajs only, js-joda has no `Temporal` objects to convert to.
   test(
     "toTemporal (cold)",
     compare({
@@ -191,6 +182,7 @@ describe("Time zones & Temporal", () => {
     "toInstant",
     compare({
       yugajs: () => yugaDate.toInstant(),
+      "js-joda": () => jsJodaDate.toInstant(),
     })
   );
 
@@ -198,6 +190,7 @@ describe("Time zones & Temporal", () => {
     "toPlainDate",
     compare({
       yugajs: () => yugaDate.toPlainDate(),
+      "js-joda": () => jsJodaDate.toLocalDate(),
     })
   );
 });

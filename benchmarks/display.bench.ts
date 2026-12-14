@@ -1,15 +1,6 @@
 import { describe, test } from "vitest";
-import {
-  batch,
-  compare,
-  dateFns,
-  fixtures,
-  inFrench,
-  instances,
-  jsJoda,
-  jsJodaInstance,
-  libraries,
-} from "./libraries.js";
+import { batch, compare, dateFns, fixtures, inFrench, instances, libraries } from "./libraries.js";
+import { jsJoda, jsJodaInstance } from "./js-joda.js";
 
 const { yuga, DateTime, dayjs, moment } = libraries;
 const { format, fr, getTime, getUnixTime, toDate } = dateFns;
@@ -219,7 +210,7 @@ describe("Display", () => {
     })
   );
 
-  // NOTE: yugajs only, js-joda has no getter that returns the default string.
+  // NOTE: yugajs only, no other library has a `get()` accessor.
   test(
     "get the string (get())",
     compare({

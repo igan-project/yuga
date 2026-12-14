@@ -4,7 +4,8 @@ import timezone from "dayjs/plugin/timezone.js";
 import { customParseFormat as yugaCustomParseFormat } from "yugajs/extension/custom-parse-format";
 import { describe, test } from "vitest";
 import { plainDateSupport } from "yugajs/extension/plain-date-support";
-import { batch, compare, dateFns, fixtures, jsJoda, libraries, settle } from "./libraries.js";
+import { batch, compare, dateFns, fixtures, libraries, settle } from "./libraries.js";
+import { jsJoda } from "./js-joda.js";
 
 const { yuga, DateTime, dayjs, moment } = libraries;
 const { TZDate, fr, fromUnixTime, parse, parseISO, toDate, tz } = dateFns;
@@ -224,8 +225,9 @@ describe("Parsing", () => {
     compare({
       yugajs: () => yuga(plainDate),
       luxon: () => DateTime.fromObject({ year: 2024, month: 5, day: 15 }),
-      // NOTE: js-joda's `LocalDate` is a plain date, the same as `Temporal.PlainDate`.
-      "js-joda": () => LocalDate.of(plainDate.year, plainDate.month, plainDate.day),
+      // NOTE: The start of the day in the system's time zone, the date-time the others build.
+      "js-joda": () =>
+        LocalDate.of(plainDate.year, plainDate.month, plainDate.day).atStartOfDay(SYSTEM),
     })
   );
 
