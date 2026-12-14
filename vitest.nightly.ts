@@ -1,5 +1,6 @@
 // NOTE: The time zones and "now"s of the nightly run (`vitest.nightly.config.ts`), from the night's
 // date alone, so a night is replayed by passing its date. Tested in `vitest.nightly.test.ts`.
+import { timeZone } from "./vitest.unit.js";
 
 /**
  * The time zones of the nightly run, and what each one covers.
@@ -105,7 +106,8 @@ function change(transition: Temporal.ZonedDateTime): number {
 /**
  * The "now"s of a time zone on a night:
  *
- * - The night (7 days from it in New York), at an hour and minute the night picks.
+ * - The night (7 days from it in `timeZone`, every other run's), at an hour and minute the night
+ *   picks.
  * - 23:59:59.999 on December 31 of the night's year.
  * - Noon on February 29 of the night's year, or of the next leap year.
  * - Just after the nearest spring forward (a minute after the gap, or the start of the day when the
@@ -122,7 +124,7 @@ export function nightlyNows(zone: string, night: Temporal.PlainDate): Now[] {
     name: `${name}-${instant.toZonedDateTimeISO(zone).toPlainDate()}`,
     instant: instant.toString({ fractionalSecondDigits: 3 }),
   });
-  const nows = Array.from({ length: zone === "America/New_York" ? 7 : 1 }, (_, index) =>
+  const nows = Array.from({ length: zone === timeZone ? 7 : 1 }, (_, index) =>
     now("day", first.add({ hours: 24 * index }))
   );
   const local = (date: Temporal.PlainDate, time: Temporal.PlainTime) =>

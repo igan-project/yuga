@@ -1,18 +1,47 @@
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
 import { nightlyNows, parseNight, transitionsAround, zones } from "./vitest.nightly.js";
+import { timeZone } from "./vitest.unit.js";
 
 const night = Temporal.PlainDate.from("2026-12-14");
-const at = (text: string) => Temporal.Instant.from(text);
-const nows = (zone: string) =>
-  Object.fromEntries(
-    nightlyNows(zone, night).map(({ name, instant }) => [
-      name,
-      at(instant).toZonedDateTimeISO(zone).toString(),
-    ])
-  );
-const change = (transition: Temporal.ZonedDateTime | null) =>
-  transition &&
+const around = night.toZonedDateTime("UTC").toInstant();
+const names = Object.keys(zones);
+const year = 366 * 24 * 3_600_000;
+/**
+ * The night's "now"s of a time zone, by kind (the name without its date).
+ */
+const zoned = (zone: string) => {
+  const nows = nightlyNows(zone, night).map(({ name, instant }) => ({
+    kind: name.slice(0, -"-YYYY-MM-DD".length),
+    now: Temporal.Instant.from(instant).toZonedDateTimeISO(zone),
+  }));
+
+  return {
+    kinds: nows.map(({ kind }) => kind),
+    get: (kind: string) => nows.find((now) => now.kind === kind)?.now,
+  };
+};
+/**
+ * How much the offset changes at a transition, in minutes.
+ */
+const change = (transition: Temporal.ZonedDateTime) =>
   (transition.offsetNanoseconds - transition.subtract({ nanoseconds: 1 }).offsetNanoseconds) / 6e10;
+/**
+ * Whether the time zone changes its offset within a year of the night, either way.
+ */
+const hasTransitions = (zone: string) => {
+  const start = around.toZonedDateTimeISO(zone);
+
+  const directions: ReadonlyArray<"previous" | "next"> = ["previous", "next"];
+
+  return directions.some((direction) => {
+    const transition = start.getTimeZoneTransition(direction);
+
+    return (
+      !!transition && Math.abs(transition.epochMilliseconds - around.epochMilliseconds) <= year
+    );
+  });
+};
 
 describe("parseNight", () => {
   it("should read an existing YYYY-MM-DD date", () => {
@@ -25,92 +54,116 @@ describe("parseNight", () => {
   });
 });
 
-describe("transitionsAround", () => {
-  it("should find the spring forward at midnight in Santiago, the start of its day", () => {
-    const { forward, back } = transitionsAround("America/Santiago", at("2026-06-01T00:00Z"));
+describe("zones", () => {
+  it("should be the matrix of `.circleci/nightly.yml`, in the same order", () => {
+    const config = readFileSync(new URL(".circleci/nightly.yml", import.meta.url), "utf8");
+    // NOTE: The items indented as the first one, the job list's next item is not.
+    const matrix = /^ +zone:\n( +)- .+\n(?:\1- .+\n)*/m.exec(config)?.[0] ?? "";
 
-    expect(forward?.toString()).toBe("2026-09-06T01:00:00-03:00[America/Santiago]");
-    expect(forward?.equals(forward.startOfDay())).toBe(true);
-    expect(back?.toString()).toBe("2026-04-04T23:00:00-04:00[America/Santiago]");
+    expect([...matrix.matchAll(/^ +- (.+)$/gm)].map(([, zone]) => zone)).toEqual(names);
   });
 
-  it("should follow the offset in Dublin, whose DST is negative (in winter)", () => {
-    const { forward, back } = transitionsAround("Europe/Dublin", at("2026-12-14T00:00Z"));
-
-    expect(forward?.toString()).toBe("2027-03-28T02:00:00+01:00[Europe/Dublin]");
-    expect(back?.toString()).toBe("2026-10-25T01:00:00+00:00[Europe/Dublin]");
-  });
-
-  it("should find Troll's 2-hour change and Lord Howe's 30-minute one", () => {
-    const troll = transitionsAround("Antarctica/Troll", at("2026-12-14T00:00Z"));
-    const lordHowe = transitionsAround("Australia/Lord_Howe", at("2026-12-14T00:00Z"));
-
-    expect([change(troll.forward), change(troll.back)]).toEqual([120, -120]);
-    expect([change(lordHowe.forward), change(lordHowe.back)]).toEqual([30, -30]);
-  });
-
-  it("should find none in a time zone without transitions", () => {
-    for (const zone of ["UTC", "Asia/Kolkata", "Pacific/Kiritimati", "Pacific/Pago_Pago"])
-      expect(transitionsAround(zone, at("2026-12-14T00:00Z"))).toEqual({
-        forward: null,
-        back: null,
-      });
+  it("should have no transitions in exactly UTC, Kolkata, Kiritimati and Pago Pago", () => {
+    expect(names.filter((zone) => !hasTransitions(zone))).toEqual([
+      "UTC",
+      "Asia/Kolkata",
+      "Pacific/Kiritimati",
+      "Pacific/Pago_Pago",
+    ]);
   });
 });
 
 describe("nightlyNows", () => {
-  it("should give New York 7 days, the year's end, the leap day and both transitions", () => {
-    expect(nows("America/New_York")).toEqual({
-      "day-2026-12-14": "2026-12-14T01:54:00-05:00[America/New_York]",
-      "day-2026-12-15": "2026-12-15T01:54:00-05:00[America/New_York]",
-      "day-2026-12-16": "2026-12-16T01:54:00-05:00[America/New_York]",
-      "day-2026-12-17": "2026-12-17T01:54:00-05:00[America/New_York]",
-      "day-2026-12-18": "2026-12-18T01:54:00-05:00[America/New_York]",
-      "day-2026-12-19": "2026-12-19T01:54:00-05:00[America/New_York]",
-      "day-2026-12-20": "2026-12-20T01:54:00-05:00[America/New_York]",
-      "year-end-2026-12-31": "2026-12-31T23:59:59.999-05:00[America/New_York]",
-      "leap-day-2028-02-29": "2028-02-29T12:00:00-05:00[America/New_York]",
-      "forward-2027-03-14": "2027-03-14T03:01:00-04:00[America/New_York]",
-      "back-2026-11-01": "2026-11-01T01:30:00-05:00[America/New_York]",
-    });
-  });
+  it("should give every time zone the night, its year's end and its leap day", () => {
+    for (const zone of names) {
+      const nows = zoned(zone);
 
-  it("should take the start of the day after Santiago's midnight gap", () => {
-    expect(nows("America/Santiago")["forward-2026-09-06"]).toBe(
-      "2026-09-06T01:00:00-03:00[America/Santiago]"
-    );
-  });
-
-  it("should be inside the repeated hour of a fall back, on its second pass", () => {
-    for (const zone of Object.keys(zones)) {
-      const back = nightlyNows(zone, night).find(({ name }) => name.startsWith("back-"));
-
-      if (!back) continue;
-
-      const now = at(back.instant).toZonedDateTimeISO(zone);
-      const local = now.toPlainDateTime();
-      const earlier = local.toZonedDateTime(zone, { disambiguation: "earlier" });
-      const later = local.toZonedDateTime(zone, { disambiguation: "later" });
-
-      expect({ zone, repeated: !earlier.equals(later), second: later.equals(now) }).toEqual({
+      expect({
         zone,
-        repeated: true,
-        second: true,
+        days: nows.kinds.filter((kind) => kind === "day").length,
+        yearEnd: nows.get("year-end")?.toPlainDateTime().toString(),
+        leapDay: nows.get("leap-day")?.toPlainDateTime().toString(),
+      }).toEqual({
+        zone,
+        days: zone === timeZone ? 7 : 1,
+        yearEnd: "2026-12-31T23:59:59.999",
+        leapDay: "2028-02-29T12:00:00",
       });
     }
   });
 
-  it("should skip the transitions in a time zone without any", () => {
-    expect(Object.keys(nows("Asia/Kolkata"))).toEqual([
-      "day-2026-12-14",
-      "year-end-2026-12-31",
-      "leap-day-2028-02-29",
-    ]);
+  it("should give a time zone with transitions a now just after a gap", () => {
+    for (const zone of names.filter(hasTransitions)) {
+      const forward = zoned(zone).get("forward");
+      const gap = forward?.add({ nanoseconds: 1 }).getTimeZoneTransition("previous");
+
+      expect({
+        zone,
+        grows: gap && change(gap) > 0,
+        after: forward && gap && forward.since(gap).total("minutes"),
+      }).toEqual({ zone, grows: true, after: forward?.equals(forward.startOfDay()) ? 0 : 1 });
+    }
+  });
+
+  it("should give a time zone with transitions a now inside a repeated hour, on its second pass", () => {
+    for (const zone of names.filter(hasTransitions)) {
+      const back = zoned(zone).get("back");
+      const local = back?.toPlainDateTime();
+      const earlier = local?.toZonedDateTime(zone, { disambiguation: "earlier" });
+      const later = local?.toZonedDateTime(zone, { disambiguation: "later" });
+
+      expect({
+        zone,
+        repeated: !!earlier && !!later && !earlier.equals(later),
+        second: !!back && !!later?.equals(back),
+      }).toEqual({ zone, repeated: true, second: true });
+    }
+  });
+
+  it("should give a time zone without transitions neither", () => {
+    for (const zone of names.filter((name) => !hasTransitions(name)))
+      expect({ zone, kinds: zoned(zone).kinds }).toEqual({
+        zone,
+        kinds: ["day", "year-end", "leap-day"],
+      });
   });
 
   it("should take February 29 of the night's year when it has one", () => {
     expect(
       nightlyNows("UTC", Temporal.PlainDate.from("2028-12-01")).map(({ name }) => name)
     ).toContain("leap-day-2028-02-29");
+  });
+});
+
+// NOTE: Worked examples, the zones whose transitions are each a case of their own.
+describe("Worked examples", () => {
+  it("Santiago's gap is at midnight: the day starts at 01:00, and the now is its start", () => {
+    expect(zoned("America/Santiago").get("forward")?.toString()).toBe(
+      "2026-09-06T01:00:00-03:00[America/Santiago]"
+    );
+  });
+
+  it("Dublin's DST is negative, the offset still grows in March", () => {
+    const { forward, back } = transitionsAround("Europe/Dublin", around);
+
+    expect([forward?.toString(), back?.toString()]).toEqual([
+      "2027-03-28T02:00:00+01:00[Europe/Dublin]",
+      "2026-10-25T01:00:00+00:00[Europe/Dublin]",
+    ]);
+  });
+
+  it("Troll's DST is 2 hours, Lord Howe's 30 minutes", () => {
+    const troll = transitionsAround("Antarctica/Troll", around);
+    const lordHowe = transitionsAround("Australia/Lord_Howe", around);
+
+    expect(
+      [troll.forward, troll.back, lordHowe.forward, lordHowe.back].map((t) => t && change(t))
+    ).toEqual([120, -120, 30, -30]);
+  });
+
+  it("New York's fall back: 01:30 the second time, in EST", () => {
+    expect(zoned("America/New_York").get("back")?.toString()).toBe(
+      "2026-11-01T01:30:00-05:00[America/New_York]"
+    );
   });
 });

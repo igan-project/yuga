@@ -19,6 +19,6 @@
       "@/*": ["./src/*"]
     }
   },
-  "include": ["src", "tests", "benchmarks", "vitest.nightly.ts", "vitest.nightly.test.ts"],
+  "include": ["src", "tests", "benchmarks"],
   "exclude": ["node_modules", "dist", "tests/bundle", "tests/types"]
 }
