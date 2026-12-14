@@ -49,14 +49,12 @@ const offHour = (wall: Temporal.PlainDateTime) =>
   wall.minute !== 0 || wall.second !== 0 || wall.millisecond !== 0;
 
 /**
- * Whether a DST gap only partly skips the wall-clock hour of an epoch in the system's time zone, or
- * the hour after it: a gap within an hour of the epoch (at it included) that starts or ends off the
- * hour.
+ * Whether a DST gap only partly skips the wall-clock hour of an epoch in a time zone (the system's
+ * by default), or the hour after it: a gap within an hour of the epoch (at it included) that starts
+ * or ends off the hour.
  */
-const partlySkipped = (epoch: number) => {
-  const instant = Temporal.Instant.fromEpochMilliseconds(epoch).toZonedDateTimeISO(
-    Temporal.Now.timeZoneId()
-  );
+const partlySkipped = (epoch: number, zone = Temporal.Now.timeZoneId()) => {
+  const instant = Temporal.Instant.fromEpochMilliseconds(epoch).toZonedDateTimeISO(zone);
   // NOTE: Temporal's previous and next transitions leave out the instant itself.
   const at =
     instant.offsetNanoseconds === instant.subtract({ nanoseconds: 1 }).offsetNanoseconds
@@ -648,15 +646,14 @@ describe("Manipulate", () => {
 
     it("should contain an instance at a DST gap that partly skips its hour", () => {
       // NOTE: Lord Howe skipped 02:00 to 02:30 on 2024-10-06, the instant of the change is 02:30.
-      useSystemZone("Australia/Lord_Howe");
-
+      const zone = "Australia/Lord_Howe";
       const epoch = Date.parse("2024-10-06T02:30+11:00");
 
-      expect(partlySkipped(epoch)).toBe(true);
-      expect(yuga(epoch).startOf("h").valueOf()).toBeLessThanOrEqual(epoch);
-      expect(yuga(epoch).endOf("h").valueOf()).toBeGreaterThanOrEqual(epoch);
-      // NOTE: And an instant away from any, both ways.
-      expect(partlySkipped(Date.parse("2024-07-15T10:30+10:30"))).toBe(false);
+      expect(partlySkipped(epoch, zone)).toBe(true);
+      expect(yuga.tz(epoch, zone).startOf("h").valueOf()).toBeLessThanOrEqual(epoch);
+      expect(yuga.tz(epoch, zone).endOf("h").valueOf()).toBeGreaterThanOrEqual(epoch);
+      // NOTE: And an instant away from any.
+      expect(partlySkipped(Date.parse("2024-07-15T10:30+10:30"), zone)).toBe(false);
     });
 
     test.prop([inRange, arb.unit(["y", "q", "M", "w", "d", "h", "m", "s"])], { numRuns: 1500 })(
