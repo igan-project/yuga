@@ -599,16 +599,54 @@ describe("instance add / subtract with a duration (against Day.js)", () => {
     });
   }
 
-  // NOTE: Days up to the 28th and half past the hour, the same wall clock in every month.
+  // NOTE: Days up to the 28th and half past the hour, the same wall clock in every month. Day.js
+  // adds the parts one at a time, a date on the way whose time a DST gap skips moves its wall clock
+  // for the parts after it. yugajs resolves the wall clock once at the new date (Temporal's `add`):
+  // Day.js moves the date at noon (no gap), the wall clock is read at that date, then the time.
   test.prop([durationObject, wallClock({ minYear: 2010, maxYear: 2029, maxDay: 28 })], {
     numRuns: 300,
-  })("Should match Day.js for any duration", (input, [year, month, day, hour]) => {
+  })("Should match Day.js for any duration, the date moved at noon", (input, wall) => {
+    const [year, month, day, hour] = wall;
     // NOTE: "2024-05-15T10:30:00".
     const base = new Temporal.PlainDateTime(year, month + 1, day, hour, 30).toString();
+    const { hours = 0, minutes = 0, seconds = 0, ...dateParts } = input;
+    const time = dj({ hours, minutes, seconds });
+    const noon = dayjs(`${base.slice(0, 10)}T12:00`);
+    const at = (date: dayjs.Dayjs) => dayjs(`${date.format("YYYY-MM-DD")}${base.slice(10)}`);
 
-    expect(yuga(base).add(yuga.duration(input)).format()).toBe(dayjs(base).add(dj(input)).format());
+    expect(yuga(base).add(yuga.duration(input)).format()).toBe(
+      at(noon.add(dj(dateParts)))
+        .add(time)
+        .format()
+    );
     expect(yuga(base).subtract(yuga.duration(input)).format()).toBe(
-      dayjs(base).subtract(dj(input)).format()
+      at(noon.subtract(dj(dateParts)))
+        .subtract(time)
+        .format()
+    );
+  });
+
+  it("Should resolve the wall clock once, at the new date, as Temporal", () => {
+    // NOTE: Santiago skipped 1973-09-30 00:00 (to 01:00), on the way from 1971-01-30 to 1973-10-28.
+    const zone = "America/Santiago";
+    const start = yuga.tz("1971-01-30T00:00", zone);
+    const parts = { years: 2, months: 8, days: 28 };
+
+    expect(start.add(yuga.duration(parts)).format()).toBe("1973-10-28T00:00:00-03:00");
+    expect(+start.add(yuga.duration(parts))).toBe(
+      Temporal.ZonedDateTime.from("1971-01-30T00:00[America/Santiago]").add(parts).epochMilliseconds
+    );
+    // NOTE: Adding each part, 1973-09-30 00:00 is 01:00, and so is the 28th.
+    expect(start.add(2, "y").add(8, "M").add(28, "d").format()).toBe("1973-10-28T01:00:00-03:00");
+    // NOTE: A new date the gap skips moves forward, the same as Temporal.
+    expect(start.add(yuga.duration({ years: 2, months: 8 })).format()).toBe(
+      "1973-09-30T01:00:00-03:00"
+    );
+    // NOTE: Back from the 28th: 1971-02-28 less 28 days (Temporal's order, the largest part first).
+    expect(yuga.tz("1973-10-28T00:00", zone).subtract(yuga.duration(parts)).format()).toBe(
+      Temporal.ZonedDateTime.from("1973-10-28T00:00[America/Santiago]")
+        .subtract(parts)
+        .toString({ timeZoneName: "never" })
     );
   });
 

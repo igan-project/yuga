@@ -90,9 +90,12 @@ declare module "yugajs" {
 
     export interface Yuga {
       /**
-       * Adds a duration: years and months, then weeks and days, then the time, the same as adding
-       * each part, except that the end of a month is clamped once, after the years and the months,
-       * as Temporal does.
+       * Adds a duration the same as Temporal: years and months (the end of a month clamped once,
+       * after both), then weeks and days move the date, the wall clock is resolved once at the new
+       * date (a time the time zone skips moves forward, a repeated one is the earlier), then the
+       * time is added as absolute time. A date on the way that a DST gap skips doesn't move the
+       * result: Santiago's 1971-01-30 00:00 plus 2 years 8 months and 28 days is 1973-10-28 00:00,
+       * though 1973-09-30 00:00 was skipped.
        *
        * NOTE: Day.js drops a duration's weeks, yugajs adds them. Day.js also clamps after the years
        * and again after the months: February 29, 2020 plus 1 year and 1 month is March 28, 2021
@@ -575,30 +578,52 @@ export const duration: yugaType.Plugin<undefined> = (_, yuga) => {
   yuga.isDuration = (value): value is yugaType.Duration => value instanceof Duration;
 
   /**
-   * The instance moved by the parts of a duration, in order: years, months, weeks, days (wall
-   * clock), then the time as one absolute amount.
+   * The instance moved by the parts of a duration: the date by the years, months, weeks and days,
+   * the wall clock resolved once at the new date (Temporal's `add`), then the time as one absolute
+   * amount.
+   *
+   * NOTE: The years and months move a copy in UTC (the same wall clock, `utc(true)`), where no date
+   * is skipped: moved in the instance's time zone, a date whose time a DST gap skips would move the
+   * wall clock forward for the parts after it. The days between the two dates are then added to the
+   * instance, the one resolve.
    *
    * NOTE: Raw parts rather than the getters, `weeks()` is the total's weeks (a duration of 10 days
-   * has 1) and `milliseconds()` is the total modulo 1000. perf, no temporary arrays.
+   * has 1) and `milliseconds()` is the total modulo 1000. perf, no temporary arrays, and no copy
+   * without years or months.
    */
   yuga.$.handlers.set(Duration, {
     add(instance, { $d: d }: Duration, sign) {
-      let result = instance;
+      const time =
+        ((d["h"] || 0) * 36e5 + (d["m"] || 0) * 6e4 + (d["s"] || 0) * 1e3 + (d["ms"] || 0)) * sign;
+      // NOTE: Rounded each the same as `add(weeks, "w")` and `add(days, "d")`.
+      let days = Math.round((d["w"] || 0) * sign * 7) + Math.round((d["d"] || 0) * sign);
 
-      if (d["y"]) result = result.add(d["y"] * sign, "y");
-      if (d["M"]) result = result.add(d["M"] * sign, "M");
-      // NOTE: The end of a month clamped once, as Temporal: February 29 minus 5 years and 1 month is
-      // January 29 (Day.js's January 28 clamps after the years too).
-      if (d["y"] && d["M"]) {
-        const date = instance.date();
-        if (result.date() < date) result = result.date(Math.min(date, result.daysInMonth()));
+      // NOTE: perf, years or months alone are one move of the instance, already resolved once.
+      if (!days && !d["y"] !== !d["M"]) {
+        return (d["y"] ? instance.add(d["y"] * sign, "y") : instance.add(d["M"]! * sign, "M")).add(
+          time
+        );
       }
-      if (d["w"]) result = result.add(d["w"] * sign, "w");
-      if (d["d"]) result = result.add(d["d"] * sign, "d");
 
-      return result.add(
-        ((d["h"] || 0) * 36e5 + (d["m"] || 0) * 6e4 + (d["s"] || 0) * 1e3 + (d["ms"] || 0)) * sign
-      );
+      if (d["y"] || d["M"]) {
+        const wall = instance.utc(true);
+        let moved = wall;
+
+        if (d["y"]) moved = moved.add(d["y"] * sign, "y");
+        if (d["M"]) moved = moved.add(d["M"] * sign, "M");
+        // NOTE: The end of a month clamped once, as Temporal: February 29 minus 5 years and 1 month
+        // is January 29 (Day.js's January 28 clamps after the years too).
+        if (d["y"] && d["M"]) {
+          const date = wall.date();
+          if (moved.date() < date) moved = moved.date(Math.min(date, moved.daysInMonth()));
+        }
+
+        // NOTE: Whole days, the time of day is the same in UTC.
+        days += Math.round((moved.valueOf() - wall.valueOf()) / 864e5);
+      }
+
+      // NOTE: `NaN` days (a date out of the range) make the instance invalid.
+      return (days === 0 ? instance : instance.add(days, "d")).add(time);
     },
   });
 };
