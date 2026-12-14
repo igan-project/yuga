@@ -1,4 +1,4 @@
-// cspell:ignore hrs mins часов customlocale mylocalx
+// cspell:ignore HALFEXPAND hrs mins часов customlocale mylocalx
 import { yuga } from "@/index.js";
 import { durationFormat } from "@/plugin/duration-format/index.js";
 import { describe, expect, it, vi } from "vitest";
@@ -7,6 +7,9 @@ yuga.plug(durationFormat);
 
 const hour = 36e5;
 const day = 864e5;
+// NOTE: moment-duration-format's rounding (and `Math.round`'s for a positive duration); the default
+// cuts the last unit.
+const near = { roundingMode: "halfExpand" } as const;
 
 const format = (
   ms: number,
@@ -91,9 +94,12 @@ describe("duration format", () => {
       new Intl.NumberFormat("fr").format(seconds)
     );
     expect(format(seconds * 1000, "s", 0, { userLocale: "de-DE" })).toBe("1.234.567");
-    expect(format(seconds * 1000, "s", 0, { userLocale: "de-DE", useGrouping: false })).toBe(
-      "1234567"
-    );
+    expect(
+      format(seconds * 1000, "s", 0, {
+        userLocale: "de-DE",
+        useGrouping: false,
+      })
+    ).toBe("1234567");
     expect(format(7_380_000, "h [hrs]", 2, undefined, "de")).toBe("2,05 hrs");
     expect(format(100_000_100, "s", 2, { userLocale: "de-DE" })).toBe("100.000,10");
     // NOTE: The unit names follow it too.
@@ -106,8 +112,9 @@ describe("duration format", () => {
   });
 
   it("Should take the arguments in any order and the settings first", () => {
-    expect(format(7_380_000, { template: "h [hrs]", precision: 1 })).toBe("2.1 hrs");
-    expect(format(7_380_000, 1, "h [hrs]")).toBe("2.1 hrs");
+    expect(format(7_380_000, { template: "h [hrs]", precision: 1 })).toBe("2.0 hrs");
+    expect(format(7_380_000, 1, "h [hrs]")).toBe("2.0 hrs");
+    expect(format(7_380_000, 1, "h [hrs]", near)).toBe("2.1 hrs");
     expect(format(7_380_000, "h [hrs]", { precision: 2 })).toBe("2.05 hrs");
     expect(format(2 * day + 3 * hour, { trim: false })).toBe("0 weeks, 2 days, 3 hours");
     expect(format(7_380_000, undefined, undefined, { trim: "both" })).toBe("2:03");
@@ -116,7 +123,7 @@ describe("duration format", () => {
 
   it("Should call a template function with the settings and the duration", () => {
     expect(format(65_000, bySize, undefined, { trim: false })).toBe("00:01:05");
-    expect(format(1_347_840_000, bySize, undefined, { trim: false })).toBe("2 weeks, 2 days");
+    expect(format(1_347_840_000, bySize, undefined, { trim: false })).toBe("2 weeks, 1 day");
     expect(format(65_000, undefined, undefined, { template: bySize })).toBe("01:05");
   });
 
@@ -156,10 +163,12 @@ describe("duration format", () => {
     expect(format(10 * day)).toBe("10 days");
     expect(format(10 * day + hour)).toBe("1 week, 3 days, 1 hour");
     expect(format(36 * hour)).toBe("1 day, 12 hours");
-    expect(format(100 * day)).toBe("3 months, 9 days");
+    expect(format(100 * day)).toBe("3 months, 8 days");
+    expect(format(100 * day, undefined, undefined, near)).toBe("3 months, 9 days");
     expect(format(30 * day)).toBe("30 days");
     expect(format(365 * day)).toBe("1 year");
-    expect(format(400 * day)).toBe("1 year, 1 month, 5 days");
+    expect(format(400 * day)).toBe("1 year, 1 month, 4 days");
+    expect(format(400 * day, undefined, undefined, near)).toBe("1 year, 1 month, 5 days");
     expect(format(31 * 365 * (day / 12))).toBe("2 years, 7 months");
     expect(format(100 * 365 * (day / 12) + 1)).toBe("8 years, 4 months");
   });
@@ -196,54 +205,40 @@ describe("duration format", () => {
 
   it("Should show the largest units only", () => {
     expect(
-      format(2 * day + 3 * hour + 4 * 6e4, "d [d] h [h] m [m]", undefined, { largest: 2 })
+      format(2 * day + 3 * hour + 4 * 6e4, "d [d] h [h] m [m]", undefined, {
+        largest: 2,
+      })
     ).toBe("2 d 3 h");
     expect(format(0, "d [d] h [h] m [m]", undefined, { largest: 2 })).toBe("");
-    expect(format(2 * day, "d [d] h [h] m [m]", undefined, { largest: 5, trim: false })).toBe(
-      "2 d 0 h 0 m"
-    );
+    expect(
+      format(2 * day, "d [d] h [h] m [m]", undefined, {
+        largest: 5,
+        trim: false,
+      })
+    ).toBe("2 d 0 h 0 m");
   });
 
   it("Should show a duration out of the limits as the limit", () => {
     expect(format(30_000, "m [min]", undefined, { minValue: 1 })).toBe("< 1 min");
-    expect(format(30_000, "m [min]", undefined, { minValue: 1, trunc: true })).toBe("< 1 min");
+    expect(format(30_000, "m [min]", undefined, { minValue: 1, ...near })).toBe("< 1 min");
     expect(format(3 * hour, "h [hrs]", undefined, { maxValue: 2 })).toBe("> 2 hrs");
     expect(format(2 * hour, "h [hrs]", undefined, { maxValue: 2 })).toBe("2 hrs");
     expect(format(90_000, "m [m] s [s]", undefined, { minValue: 1 })).toBe("1 m 30 s");
     expect(format(3 * hour + 6e4, "h [h] m [m]", undefined, { maxValue: 2 })).toBe("> 2 h");
   });
 
-  it("Should round, truncate, and use integer digits", () => {
-    expect(format(223 * 6e4, "m [min]", -2)).toBe("200 mins");
-    expect(format(250 * 6e4, "m [min]", -2)).toBe("300 mins");
-    expect(format(250 * 6e4, "m [min]", -2, { trunc: true })).toBe("200 mins");
-    expect(format(59_600, "s [s]", 0)).toBe("60 s");
-    expect(format(59_600, "s [s]", 0, { trunc: true })).toBe("59 s");
+  it("Should cut the last unit by default and round it with roundingMode", () => {
+    expect(format(59_600, "s [s]")).toBe("59 s");
+    expect(format(59_600, "s [s]", 0, near)).toBe("60 s");
     expect(format(1500, "s [s]", 1)).toBe("1.5 s");
-    expect(format(1555, "s [s]", 2, { trunc: true })).toBe("1.55 s");
+    expect(format(1555, "s [s]", 2)).toBe("1.55 s");
+    expect(format(1555, "s [s]", 2, near)).toBe("1.56 s");
     // NOTE: A rounded value that is a whole of the larger unit goes into it.
-    expect(format(59_600, "m [m] s [s]")).toBe("1 m 0 s");
-    expect(format(3_599_600, "h [h] m [m] s [s]")).toBe("1 h 0 m 0 s");
-    expect(format(3_599_600, "h [h] s [s]")).toBe("1 h 0 s");
-    expect(format(86_399_600, "d [d] h [h]")).toBe("1 d 0 h");
-  });
-
-  it("Should use significant digits", () => {
-    expect(format(100_000_100, "s", 3, { useSignificantDigits: true })).toBe("100,000");
-    expect(format(1500, "s [s]", 3, { useSignificantDigits: true })).toBe("1.5 s");
-    expect(format(2 * hour + 3 * 6e4, "h [h] m [m]", 2, { useSignificantDigits: true })).toBe(
-      "2 h 3 m"
-    );
-    expect(
-      format(2 * hour + 3 * 6e4 + 30_000, "h [h] m [m]", 3, { useSignificantDigits: true })
-    ).toBe("2 h 3.5 m");
-    expect(
-      format(2 * hour + 3 * 6e4 + 30_000, "h [h] m [m]", 3, {
-        useSignificantDigits: true,
-        trunc: true,
-      })
-    ).toBe("2 h 3.5 m");
-    expect(format(1500, "s [s]", 0, { useSignificantDigits: true })).toBe("2 s");
+    expect(format(59_600, "m [m] s [s]")).toBe("59 s");
+    expect(format(59_600, "m [m] s [s]", near)).toBe("1 m 0 s");
+    expect(format(3_599_600, "h [h] m [m] s [s]", near)).toBe("1 h 0 m 0 s");
+    expect(format(3_599_600, "h [h] s [s]", near)).toBe("1 h 0 s");
+    expect(format(86_399_600, "d [d] h [h]", near)).toBe("1 d 0 h");
   });
 
   it("Should pad", () => {
@@ -262,15 +257,22 @@ describe("duration format", () => {
 
   it("Should write the unit before the number with useLeftUnits", () => {
     expect(
-      format(7322_000, "[hours:] h [minutes:] m [seconds:] s", undefined, { useLeftUnits: true })
+      format(7322_000, "[hours:] h [minutes:] m [seconds:] s", undefined, {
+        useLeftUnits: true,
+      })
     ).toBe("hours: 2 minutes: 2 seconds: 2");
-    expect(format(7322_000, "[hrs] h, [mins] m, [secs] s", undefined, { useLeftUnits: true })).toBe(
-      "hrs 2, mins 2, secs 2"
-    );
+    expect(
+      format(7322_000, "[hrs] h, [mins] m, [secs] s", undefined, {
+        useLeftUnits: true,
+      })
+    ).toBe("hrs 2, mins 2, secs 2");
     expect(format(hour, "x h", undefined, { useLeftUnits: true })).toBe("x 1");
     expect(format(hour, "[hour ]h y", undefined, { useLeftUnits: true })).toBe("hour 1");
     expect(
-      format(60_000, "[hr ]h [min ]m", undefined, { useLeftUnits: true, usePlural: true })
+      format(60_000, "[hr ]h [min ]m", undefined, {
+        useLeftUnits: true,
+        usePlural: true,
+      })
     ).toBe("min 1");
   });
 
@@ -342,21 +344,28 @@ describe("duration format", () => {
   });
 
   it("Should cut and round the decimals exactly", () => {
-    expect(format(4.35 * hour, "h", 2, { trunc: true })).toBe("4.35");
-    expect(format(1001, "s [s]", 3, { trunc: true })).toBe("1.001 s");
-    expect(format(4.35 * hour, "h", 1, { trunc: true })).toBe("4.3");
-    expect(format(4.35 * hour, "h", 1)).toBe("4.4");
-    expect(format(2 * hour + 3 * 6e4 + 30_500, "h m", 2, { trunc: true, trim: false })).toBe(
-      "2 3.50"
-    );
-    expect(format(250 * 6e4, "m [min]", -2, { trunc: true })).toBe("200 mins");
+    expect(format(4.35 * hour, "h", 2)).toBe("4.35");
+    expect(format(1001, "s [s]", 3)).toBe("1.001 s");
+    expect(format(4.35 * hour, "h", 1)).toBe("4.3");
+    expect(format(4.35 * hour, "h", 1, near)).toBe("4.4");
+    expect(format(2 * hour + 3 * 6e4 + 30_500, "h m", 2, { trim: false })).toBe("2 3.50");
   });
 
   it("Should trim by the value that is printed", () => {
-    expect(format(50 * 6e4, "h [h]", 0, { trim: "final" })).toBe("1 h");
-    expect(format(2 * day + 0.6 * hour, "d [d] h [h]", 0, { trim: "small" })).toBe("2 d 1 h");
-    expect(format(2 * day + 0.6 * hour, "d [d] h [h]", 0, { trim: "both" })).toBe("2 d 1 h");
-    expect(format(2 * day + 0.6 * hour, "d [d] h [h]", 0, { trim: "all" })).toBe("2 d 1 h");
+    expect(format(50 * 6e4, "h [h]", 0, { ...near, trim: "final" })).toBe("1 h");
+    expect(format(50 * 6e4, "h [h]", 0, { trim: "final" })).toBe("");
+    expect(
+      format(2 * day + 0.6 * hour, "d [d] h [h]", 0, {
+        ...near,
+        trim: "small",
+      })
+    ).toBe("2 d 1 h");
+    expect(format(2 * day + 0.6 * hour, "d [d] h [h]", 0, { ...near, trim: "both" })).toBe(
+      "2 d 1 h"
+    );
+    expect(format(2 * day + 0.6 * hour, "d [d] h [h]", 0, { ...near, trim: "all" })).toBe(
+      "2 d 1 h"
+    );
     expect(format(2 * day + 0.4 * hour, "d [d] h [h]", 0, { trim: "all" })).toBe("2 d");
     expect(format(0.4 * hour, "h [h]", 0, { trim: "final" })).toBe("");
     expect(format(0.0004 * hour, "h [h]", 2, { trim: "final" })).toBe("");
@@ -365,18 +374,22 @@ describe("duration format", () => {
   });
 
   it("Should carry the milliseconds", () => {
-    expect(format(1999.6, "s.SSS")).toBe("2.000");
-    expect(format(59_999.6, "m:ss.SSS", undefined, { trim: false })).toBe("1:00.000");
-    expect(format(1999.6, "s S")).toBe("2 0");
+    expect(format(1999.6, "s.SSS")).toBe("1.999");
+    expect(format(1999.6, "s.SSS", near)).toBe("2.000");
+    expect(format(59_999.6, "m:ss.SSS", undefined, { ...near, trim: false })).toBe("1:00.000");
+    expect(format(1999.6, "s S", near)).toBe("2 0");
   });
 
   it("Should skip a setting that is undefined", () => {
     expect(format(hour, { template: undefined, precision: 1 })).toBe("1:00:00.0");
     expect(format(2 * hour, "h [hrs]", undefined, { usePlural: undefined })).toBe("2 hrs");
     expect(format(hour, "h [hrs]", undefined, { usePlural: undefined })).toBe("1 hr");
-    expect(format(hour, "h [h]", undefined, { precision: undefined, userLocale: undefined })).toBe(
-      "1 h"
-    );
+    expect(
+      format(hour, "h [h]", undefined, {
+        precision: undefined,
+        userLocale: undefined,
+      })
+    ).toBe("1 h");
   });
 
   it("Should write every unit name with __ and _", () => {
@@ -396,33 +409,29 @@ describe("duration format", () => {
   });
 
   describe("carries and edges (mutation gaps)", () => {
-    const sig = { precision: 2, useSignificantDigits: true };
-
-    it("Should carry a significant-digits rounding as a whole value", () => {
+    it("Should carry a rounding as a whole value", () => {
       const d = yuga.duration(9999);
 
-      expect(d.format("s", sig)).toBe("10");
-      expect(d.format("ss SSS", sig)).toBe("10");
-      expect(d.format("h:mm:ss.SSS", { ...sig, trim: false })).toBe("0:00:10.000");
-      expect(
-        format(59_600, "h:mm:ss", undefined, { precision: 1, useSignificantDigits: true })
-      ).toBe("1");
+      expect(d.format("s", near)).toBe("10");
+      expect(d.format("s", 2, near)).toBe("10.00");
+      expect(d.format("s", 2)).toBe("9.99");
+      expect(d.format("s", 2, { roundingMode: "ceil" })).toBe("10.00");
+      expect(d.format("ss SSS", near)).toBe("09 999");
+      expect(d.format("h:mm:ss.SSS", { ...near, trim: false })).toBe("0:00:09.999");
+      expect(format(59_600, "h:mm:ss", undefined, near)).toBe("1:00");
     });
 
-    it("Should round the total once with significant digits, only the last unit has a fraction", () => {
-      const one = { precision: 1, useSignificantDigits: true };
+    it("Should round the total once, only the last unit has a fraction", () => {
       const minute = yuga.duration(59_600);
       const full = yuga.duration(3_599_600);
 
-      expect(minute.format("h:mm:ss", one)).toBe("1");
-      expect(minute.format("h:mm:ss", { ...one, trim: false })).toBe("0:01:00");
-      expect(minute.format("h:mm:ss", { ...one, trim: "large" })).toBe("1:00");
-      expect(minute.format("h:mm:ss", { precision: 2, useSignificantDigits: true })).toBe("1");
-      expect(minute.format("h:mm:ss", { precision: 3, useSignificantDigits: true })).toBe("59.6");
-      expect(yuga.duration(9999).format("h:mm:ss", { ...one, trim: false })).toBe("0:00:10");
-      expect(yuga.duration(125_600).format("h:mm:ss", one)).toBe("2");
-      expect(full.format("h:mm:ss", one)).toBe("1");
-      expect(full.format("h:mm:ss", { ...one, trim: false })).toBe("1:00:00");
+      expect(minute.format("h:mm:ss", near)).toBe("1:00");
+      expect(minute.format("h:mm:ss", { ...near, trim: false })).toBe("0:01:00");
+      expect(minute.format("h:mm:ss", 1)).toBe("59.6");
+      expect(minute.format("h:mm:ss", { precision: 1, trim: false })).toBe("0:00:59.6");
+      expect(yuga.duration(9999).format("h:mm:ss", { ...near, trim: false })).toBe("0:00:10");
+      expect(full.format("h:mm:ss", { ...near, trim: false })).toBe("1:00:00");
+      expect(full.format("h:mm:ss", { trim: false })).toBe("0:59:59");
     });
 
     it("Should read the left and right units apart from the plain template", () => {
@@ -447,8 +456,8 @@ describe("duration format", () => {
       ).toBe("0 1 30");
     });
 
-    it("Should trim with maxValue and a negative precision", () => {
-      expect(yuga.duration(5_400_000).format("m", { maxValue: 3, precision: -1 })).toBe("> 0");
+    it("Should trim with maxValue", () => {
+      expect(yuga.duration(5_400_000).format("m", { maxValue: 3 })).toBe("> 3");
     });
 
     it("Should show fraction digits under maxValue", () => {
@@ -462,8 +471,135 @@ describe("duration format", () => {
     });
 
     it("Should carry into a unit the template lacks, or into years", () => {
-      expect(yuga.duration(31_535_999_999).format("h:mm:ss", 2)).toBe("8,760:00:00.00");
-      expect(yuga.duration(31_535_999_999).format("y M", 2)).toBe("1 0.00");
+      const year = yuga.duration(31_535_999_999);
+
+      expect(year.format("h:mm:ss", 2)).toBe("8,759:59:59.99");
+      expect(year.format("h:mm:ss", 2, near)).toBe("8,760:00:00.00");
+      expect(year.format("y M", 2)).toBe("11.99");
+      expect(year.format("y M", 2, near)).toBe("1 0.00");
+    });
+  });
+
+  describe("roundingMode and precision", () => {
+    // NOTE: Temporal's rounding of the size at 0 decimals (a negative duration's floor is toward
+    // -Infinity): 0.4, 0.5, 0.6, 1.5 and 2.5 seconds, and the same negative.
+    const seconds = [400, 500, 600, 1500, 2500];
+    const modes: Record<string, [number[], number[]]> = {
+      ceil: [
+        [1, 1, 1, 2, 3],
+        [0, 0, 0, -1, -2],
+      ],
+      floor: [
+        [0, 0, 0, 1, 2],
+        [-1, -1, -1, -2, -3],
+      ],
+      expand: [
+        [1, 1, 1, 2, 3],
+        [-1, -1, -1, -2, -3],
+      ],
+      trunc: [
+        [0, 0, 0, 1, 2],
+        [0, 0, 0, -1, -2],
+      ],
+      halfCeil: [
+        [0, 1, 1, 2, 3],
+        [0, 0, -1, -1, -2],
+      ],
+      halfFloor: [
+        [0, 0, 1, 1, 2],
+        [0, -1, -1, -2, -3],
+      ],
+      halfExpand: [
+        [0, 1, 1, 2, 3],
+        [0, -1, -1, -2, -3],
+      ],
+      halfTrunc: [
+        [0, 0, 1, 1, 2],
+        [0, 0, -1, -1, -2],
+      ],
+      halfEven: [
+        [0, 0, 1, 2, 2],
+        [0, 0, -1, -2, -2],
+      ],
+    };
+
+    it.each(Object.entries(modes))("Should round with %s", (roundingMode, [up, down]) => {
+      expect(seconds.map((ms) => format(ms, "s", 0, { roundingMode }))).toEqual(up!.map(String));
+      expect(seconds.map((ms) => format(-ms, "s", 0, { roundingMode }))).toEqual(down!.map(String));
+    });
+
+    it("Should round the decimals with the mode", () => {
+      expect(format(1250, "s", 1, { roundingMode: "halfEven" })).toBe("1.2");
+      expect(format(1250, "s", 1, { roundingMode: "halfExpand" })).toBe("1.3");
+      expect(format(-1250, "s", 1, { roundingMode: "halfCeil" })).toBe("-1.2");
+      expect(format(-1250, "s", 1, { roundingMode: "halfFloor" })).toBe("-1.3");
+      expect(format(1251, "s", 1, { roundingMode: "ceil" })).toBe("1.3");
+      expect(format(-1251, "s", 1, { roundingMode: "ceil" })).toBe("-1.2");
+      expect(format(4.35 * hour, "h", 1, { roundingMode: "floor" })).toBe("4.3");
+    });
+
+    it("Should cut the last unit by default", () => {
+      expect(format(59_600, "m:ss", undefined, { trim: false })).toBe("0:59");
+      expect(format(59_600, "*m:ss")).toBe("0:59");
+      expect(format(59_600, "m:ss", 1, { trim: false })).toBe("0:59.6");
+      expect(format(59_600, "m:ss", undefined, { trim: false, roundingMode: "trunc" })).toBe(
+        "0:59"
+      );
+      expect(format(-59_600, "m:ss", undefined, { trim: false })).toBe("-0:59");
+      expect(format(3_599_600, "h:mm:ss", undefined, { trim: false })).toBe("0:59:59");
+      expect(format(1999, "s.SSS", undefined, { trim: false })).toBe("1.999");
+    });
+
+    it("Should carry a rounding into the higher units", () => {
+      for (const roundingMode of ["halfExpand", "ceil", "expand", "halfEven", "halfCeil"]) {
+        expect(format(59_600, "m:ss", undefined, { trim: false, roundingMode })).toBe("1:00");
+        expect(format(3_599_600, "h:mm:ss", undefined, { trim: false, roundingMode })).toBe(
+          "1:00:00"
+        );
+      }
+
+      expect(format(59_600, "m:ss", undefined, { trim: false, roundingMode: "floor" })).toBe(
+        "0:59"
+      );
+      expect(format(-59_600, "m:ss", undefined, { trim: false, roundingMode: "floor" })).toBe(
+        "-1:00"
+      );
+      expect(format(-59_600, "m:ss", undefined, { trim: false, roundingMode: "ceil" })).toBe(
+        "-0:59"
+      );
+      expect(
+        format(-3_599_600, "h:mm:ss", undefined, { trim: false, roundingMode: "expand" })
+      ).toBe("-1:00:00");
+      expect(format(59_960, "m:ss", 1, { trim: false, roundingMode: "halfExpand" })).toBe("1:00.0");
+    });
+
+    it("Should take a precision from 0 to 9", () => {
+      for (let precision = 0; precision <= 9; precision++) {
+        const fraction = precision ? `.${"3".repeat(precision)}` : "";
+
+        expect(format(1000 / 3, "S [ms]", precision)).toBe(`333${fraction} ms`);
+      }
+    });
+
+    it("Should take the default for a precision that is not an integer from 0 to 9", () => {
+      const expected = format(1500, "s");
+
+      for (const precision of [-1, 10, 1.5, Number.NaN, Infinity, -Infinity, 100, 1e21, null])
+        expect(format(1500, "s", precision)).toBe(expected);
+
+      for (const precision of [-1, 10, 1.5, Number.NaN, Infinity])
+        expect(format(1500, "s", undefined, { precision })).toBe(expected);
+
+      expect(format(1500, "s", 1)).toBe("1.5");
+    });
+
+    it("Should take the default for a rounding mode that is not one", () => {
+      const expected = format(59_600, "m:ss", undefined, { trim: false });
+
+      expect(expected).toBe("0:59");
+
+      for (const roundingMode of ["", "round", "HALFEXPAND", "half-expand", 1, null, {}, []])
+        expect(format(59_600, "m:ss", undefined, { trim: false, roundingMode })).toBe(expected);
     });
   });
 });

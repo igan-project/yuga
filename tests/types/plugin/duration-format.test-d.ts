@@ -32,4 +32,30 @@ other.toLocaleString({ style: "full" });
 // @ts-expect-error the locale is the duration's (`duration.locale("fr")`)
 other.toLocaleString("fr");
 
+export const formatted: string[] = [
+  other.format(),
+  other.format("h:mm", 2),
+  other.format("h:mm", { precision: 1, roundingMode: "halfExpand" }),
+  ...(
+    [
+      "ceil",
+      "floor",
+      "expand",
+      "trunc",
+      "halfCeil",
+      "halfFloor",
+      "halfExpand",
+      "halfTrunc",
+      "halfEven",
+    ] as const
+  ).map((roundingMode) => other.format("m", { roundingMode })),
+];
+
+// @ts-expect-error not a rounding mode of Temporal
+other.format("m", { roundingMode: "round" });
+// @ts-expect-error removed, `precision` is decimals only
+other.format("m", { precision: 3, useSignificantDigits: true });
+// @ts-expect-error removed, `roundingMode: "trunc"` is the default
+other.format("m", { trunc: true });
+
 test("plugin/duration-format types", () => {});
