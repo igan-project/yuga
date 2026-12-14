@@ -413,6 +413,10 @@ describe("Hebrew leap years", () => {
     expect(hebrew("2025-03-20").add(2, "year").month()).toBe(6);
   });
 
+  it("should land a Shevat date in Adar of a leap year, not Adar I", () => {
+    expect(yuga.utc("2023-02-01").chronology("hebrew").add(1, "year").monthCode()).toBe("M05");
+  });
+
   it("should count 235 months in 19 years", () => {
     // NOTE: Tishrei 5784, adding years keeps the month (M01).
     const start = yuga.utc("2023-09-20").chronology("hebrew");

@@ -580,6 +580,10 @@ describe("Islamic calendar against moment-hijri", () => {
 });
 
 describe("format", () => {
+  it("should write the ISO year 0 as 1 BCE", () => {
+    expect(yuga.utc("0000-06-01T00:00:00Z").format("yyyy")).toBe("0001");
+  });
+
   const locales = ["en", "fr", "fa", "ar-u-nu-latn", "he", "ru", "ja", "th", "zh", "es", "cs"];
   const names: yuga.Chronology[] = [
     "persian",
@@ -1060,6 +1064,25 @@ describe("The ends of the range of dates", () => {
       }
   });
 
+  it("should read a Chinese date from Temporal where the year can't be read in full", () => {
+    const first = yuga(-8.64e15).chronology("chinese");
+    const zoned = Temporal.Instant.fromEpochMilliseconds(-8.64e15)
+      .toZonedDateTimeISO("America/New_York")
+      .withCalendar("chinese");
+
+    expect([first.year(), first.month() + 1, first.date()]).toEqual([
+      zoned.year,
+      zoned.month,
+      zoned.day,
+    ]);
+  });
+
+  it("should write the month as its number and no era where Intl can't write the date", () => {
+    const last = yuga(8.64e15 - 1).chronology("chinese");
+
+    expect(last.format("MMMM|MMM|N|NNNN")).toBe(`${last.month() + 1}|${last.month() + 1}||`);
+  });
+
   it("should be invalid for years Temporal's calendars can't have", () => {
     expect(yuga.utc(8.64e15).chronology("persian").year(1e9).isValid()).toBe(false);
     expect(yuga.utc(0).chronology("persian").year(NaN).isValid()).toBe(false);
@@ -1069,6 +1092,21 @@ describe("The ends of the range of dates", () => {
 });
 
 describe("Setting and moving", () => {
+  it("should not move a fraction of a month or year that rounds to nothing, at the second 01:30", () => {
+    // NOTE: The fall-back of New York, 01:30 happens twice.
+    const second = yuga("2024-11-03T06:30:00Z").chronology("persian");
+
+    expect(+second.add(0.5, "month")).toBe(+second);
+    expect(+second.add(0.5, "year")).toBe(+second);
+  });
+
+  it("should start and end a date like a day in another calendar", () => {
+    const date = yuga.utc("2024-05-15T10:00:00").chronology("persian");
+
+    expect(+date.startOf("date")).toBe(+date.startOf("day"));
+    expect(+date.endOf("date")).toBe(+date.endOf("day"));
+  });
+
   it("should overflow dates, months and times the same as Date", () => {
     const date = yuga.utc("2024-03-20T10:20:30").chronology("persian");
 
@@ -1387,6 +1425,11 @@ const spansInCalendars = (call: () => unknown): string[] => {
 };
 
 describe("Never throws", () => {
+  it("should have no day of the year for an invalid Chinese instance", () => {
+    expect(yuga(NaN).chronology("chinese").dayOfYear()).toBeNaN();
+    expect(yuga("nope", { chronology: "chinese" }).dayOfYear()).toBeNaN();
+  });
+
   it.each([
     "",
     "year",
@@ -1711,6 +1754,12 @@ describe("Never throws", () => {
         fresh.$.calendar.months!(late, early),
         fresh.$.calendar.months!(early, late),
       ]).toEqual([1, -1]);
+
+      // NOTE: A year apart, the month code alone can't tell the years.
+      const year = date.add(1, "year");
+
+      expect(fresh.$.calendar.months!(date, year)).toBe(12);
+      expect(fresh.$.calendar.months!(year, date)).toBe(-12);
     } finally {
       Temporal.PlainDate = PlainDate;
     }
