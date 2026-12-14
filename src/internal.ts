@@ -232,7 +232,7 @@ export const systemZoneId = (): string => Temporal.Now.timeZoneId();
 
 /**
  * Builds the zoned date time of epoch milliseconds, `null` when invalid. An `undefined` time zone
- * is the system's (`Temporal.Now.timeZoneId()`).
+ * is the system's (`systemZoneId`).
  *
  * NOTE: This is the only place instances build a `Temporal.ZonedDateTime`, see `Yuga#$T`.
  */
