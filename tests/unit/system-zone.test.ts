@@ -1,5 +1,6 @@
 import { isDST } from "@/extension/is-dst/index.js";
 import { yuga } from "@/index.js";
+import { forgetSystemZone } from "@/internal.js";
 import { parseZone } from "@/plugin/parse-zone/index.js";
 import moment from "moment";
 import { afterEach, describe, expect, it } from "vitest";
@@ -92,6 +93,17 @@ describe("System time zone", () => {
     // NOTE: 02:00 happened twice, the earlier one is BST's (`Date` and Temporal's "compatible").
     expect(yuga("1971-10-31 02:00").toISOString()).toBe("1971-10-31T01:00:00.000Z");
     expect(new Date(1971, 9, 31, 2).toISOString()).toBe("1971-10-31T01:00:00.000Z");
+  });
+
+  it("should read a repeated wall clock after TZ changes once the cached id is forgotten", () => {
+    // NOTE: The steps of the `it.fails` above, with the cached id forgotten (what `useSystemZone`
+    // does in the tests).
+    env["TZ"] = "UTC";
+    yuga(Date.UTC(1971, 9, 30)).add(1, "day");
+    env["TZ"] = "Europe/London";
+    forgetSystemZone();
+
+    expect(yuga("1971-10-31 02:00").toISOString()).toBe("1971-10-31T01:00:00.000Z");
   });
 
   it("should read a parseZone wall clock only Date reads in UTC, whatever the system's zone", () => {
