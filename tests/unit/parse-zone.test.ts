@@ -301,6 +301,8 @@ describe("parseZone", () => {
       checkMoment(input);
     }
     expect(yuga.parseZone("May 15 2024 10:00").format()).toBe("2024-05-15T10:00:00Z");
+    // NOTE: only `Date` reads this one, and `UT` is a zero offset like `UTC`.
+    expect(yuga.parseZone("Jan 1 2024 10:00 UT").format()).toBe("2024-01-01T10:00:00Z");
   });
 
   it("should read a wall clock without an offset as written, in UTC", () => {

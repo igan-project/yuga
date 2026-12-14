@@ -303,6 +303,8 @@ describe("Creating", () => {
       { maxOccurrences: 0 },
       { count: 2, until: "2025-01-01" },
       { freq: "yearly", byWeekNo: 1, byDay: "-1MO" },
+      // NOTE: One nth weekday among plain ones is enough.
+      { freq: "yearly", byWeekNo: [20], byDay: ["MO", "2MO"] },
     ]) {
       expectInvalid(make(options));
     }
@@ -620,6 +622,155 @@ describe("Querying", () => {
 
     expect(local([ending.previous("2099-01-01")!])).toEqual(["2024-01-03 09:00"]);
     expect(ending.next("2024-01-03 09:00")).toBeNull();
+  });
+
+  it("should not return an RDATE equal to the start as previous when it is the query", () => {
+    const subject = yuga.recurrence(
+      "DTSTART:20240115T093000\nRRULE:FREQ=WEEKLY;BYDAY=TU\nRDATE:20240115T093000"
+    );
+
+    expect(subject.previous("2024-01-15T09:30")).toBeNull();
+  });
+
+  it("should read an nth weekday in a weekly subject as any weekday", () => {
+    expect(
+      local(yuga.recurrence("DTSTART:20240115T093000\nRRULE:FREQ=WEEKLY;BYDAY=1MO;COUNT=3").all())
+    ).toEqual(["2024-01-15 09:30", "2024-01-22 09:30", "2024-01-29 09:30"]);
+  });
+
+  it("should leave the start out of next and out of previous unless asked", () => {
+    const start = yuga("2024-01-15T09:30");
+    const subject = yuga.recurrence(
+      { freq: "daily", byDay: ["MO", "WE"], includeStart: true },
+      start
+    );
+    const other = yuga.recurrence(
+      { freq: "daily", byDay: ["TU"], until: "2024-01-31", includeStart: true },
+      start
+    );
+
+    expect(local([subject.next(start)!])).toEqual(["2024-01-17 09:30"]);
+    expect(local([subject.next(start, true)!])).toEqual(["2024-01-15 09:30"]);
+    expect(local([other.next(start, true)!])).toEqual(["2024-01-15 09:30"]);
+    expect(subject.previous(start)).toBeNull();
+    expect(local([subject.previous(start, true)!])).toEqual(["2024-01-15 09:30"]);
+  });
+
+  it("should yield a start that is also an occurrence once", () => {
+    const start = yuga("2024-01-15T09:30");
+    const subject = yuga.recurrence({ freq: "daily", byDay: ["MO"], includeStart: true }, start);
+
+    expect(local(subject.all(3))).toEqual([
+      "2024-01-15 09:30",
+      "2024-01-22 09:30",
+      "2024-01-29 09:30",
+    ]);
+    expect(local(subject.occurrences(start).take(2).toArray())).toEqual([
+      "2024-01-15 09:30",
+      "2024-01-22 09:30",
+    ]);
+  });
+
+  it("should handle dates after the subject ended", () => {
+    const start = "DTSTART:20240115T093000\n";
+    const counted = yuga.recurrence(
+      `${start}RRULE:FREQ=DAILY;COUNT=2\nRDATE:20240116T093000,20240120T093000,20240125T093000\nEXDATE:20240120T093000`
+    );
+    const ended = yuga.recurrence(
+      `${start}RRULE:FREQ=DAILY;UNTIL=20240116T093000\nRDATE:20240116T093000,20240120T093000\nEXDATE:20240120T093000`
+    );
+
+    // NOTE: An excluded one stays out, and one equal to the last occurrence is there once.
+    expect(local(counted.all())).toEqual([
+      "2024-01-15 09:30",
+      "2024-01-16 09:30",
+      "2024-01-25 09:30",
+    ]);
+    expect(local(ended.all())).toEqual(["2024-01-15 09:30", "2024-01-16 09:30"]);
+    expect(local(counted.between("2024-01-01", "2024-02-01"))).toEqual(local(counted.all()));
+  });
+
+  it("should end previous at an all-day UNTIL", () => {
+    const subject = yuga.recurrence(
+      "DTSTART;VALUE=DATE:20240115\nRRULE:FREQ=WEEKLY;UNTIL=20240205"
+    );
+
+    expect(subject.previous("2024-02-10")?.format("YYYY-MM-DD")).toBe("2024-02-05");
+  });
+
+  describe("previous across a far period", () => {
+    const start = yuga("2024-01-15T09:30");
+    const prev = (options: Partial<yuga.RecurrenceOptions>, at: string) =>
+      yuga
+        .recurrence(<yuga.RecurrenceOptions>options, start)
+        .previous(at)
+        ?.format("YYYY-MM-DD HH:mm") ?? null;
+
+    it("should step back over days that do not match under small caps", () => {
+      expect(
+        prev({ freq: "hourly", byDay: ["SU"], maxIterations: 10, maxCandidates: 10 }, "2024-02-10")
+      ).toBe("2024-02-04 23:30");
+      expect(
+        prev({ freq: "daily", byDay: ["SU"], maxIterations: 3, maxCandidates: 3 }, "2024-02-10")
+      ).toBe(null);
+    });
+
+    it("should give up where the caps say", () => {
+      const sparse = { freq: "monthly", byMonthDay: [31], maxIterations: 1, maxCandidates: 30 };
+
+      expect(
+        prev(
+          { freq: "hourly", byMonthDay: [1], byHour: [3], maxIterations: 10, maxCandidates: 10 },
+          "2025-01-02"
+        )
+      ).toBe(null);
+      expect(
+        prev(
+          { freq: "hourly", byMonthDay: [1], byHour: [3], maxIterations: 3, maxCandidates: 3 },
+          "2025-01-02"
+        )
+      ).toBe(null);
+      expect(
+        prev(
+          {
+            freq: "yearly",
+            byWeekNo: [-1],
+            maxIterations: 3,
+            maxCandidates: 3,
+            until: "2026-02-01",
+          },
+          "2026-01-02"
+        )
+      ).toBe(null);
+      expect(
+        prev(
+          { freq: "yearly", byWeekNo: [1], byDay: ["TH"], maxIterations: 3, maxCandidates: 3 },
+          "2026-01-02"
+        )
+      ).toBe("2026-01-01 09:30");
+      expect(
+        prev(
+          { freq: "yearly", byWeekNo: [1], byDay: ["TH"], maxIterations: 10, maxCandidates: 10 },
+          "2030-12-31"
+        )
+      ).toBe("2030-01-03 09:30");
+      expect(prev(<never>sparse, "2024-03-01")).toBe("2024-01-31 09:30");
+      expect(prev(<never>sparse, "2024-07-01")).toBe("2024-05-31 09:30");
+    });
+
+    it("should find a week-number subject far from the start", () => {
+      const subject = yuga.recurrence(
+        { freq: "yearly", byWeekNo: [20], byDay: ["MO"] },
+        yuga.tz("2024-01-15T09:30", "America/New_York")
+      );
+      const at = yuga.tz("2030-01-01", "America/New_York");
+
+      expect(subject.next(at)!.toISOString()).toBe("2030-05-13T13:30:00.000Z");
+      expect(subject.previous(at)!.toISOString()).toBe("2029-05-14T13:30:00.000Z");
+      expect(prev({ freq: "yearly", byWeekNo: [1], byDay: ["TH"] }, "2026-01-02")).toBe(
+        "2026-01-01 09:30"
+      );
+    });
   });
 });
 
