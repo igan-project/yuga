@@ -1,34 +1,70 @@
 name: Release 🚀
+# NOTE: CircleCI runs the checks (`.circleci/ci.yml`), this releases once they pass. Every status
+# CircleCI posts runs this, and the "CircleCI ✅" step goes on only once each job it requires is green
+# on `main`'s latest commit (the job finishing last releases).
 on:
-  push:
-    branches:
-      - main
-  # NOTE: By hand too, for when GitHub drops a push's run (a release then waits for the next push).
+  status:
+  # NOTE: By hand too, for when GitHub drops a status's run (a release then waits for the next one).
   workflow_dispatch:
 
-# NOTE: One release at a time, a newer push waits instead of racing the publish.
-concurrency: ${{ github.workflow }}-${{ github.ref }}
+# NOTE: One release at a time, a newer status waits instead of racing the publish.
+concurrency: ${{ github.workflow }}
 
 permissions:
   contents: write
+  statuses: read
   pull-requests: write
   # NOTE: npm trusted publishing (OIDC), no `NPM_TOKEN` secret. Also signs the provenance statement.
   id-token: write
 
 jobs:
   release:
+    # NOTE: Only CircleCI's green jobs, the reports' statuses don't gate a release.
+    if: >-
+      github.event_name == 'workflow_dispatch' || (
+        github.event.state == 'success' &&
+        contains(fromJSON('["ci/circleci: analyze", "ci/circleci: build", "ci/circleci: test", "ci/circleci: test-bundle", "ci/circleci: test-browser"]'), github.event.context)
+      )
     runs-on: ubuntu-latest
 
     steps:
+      # NOTE: The jobs of the `ci` workflow in `.circleci/ci.yml` that check the code, keep in sync with
+      # the list above. `pnpm check` runs the same tasks.
+      - name: CircleCI ✅
+        id: circleci
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          SHA: ${{ github.event.sha }}
+        run: |
+          head=$(gh api "repos/$REPOSITORY/commits/main" --jq .sha)
+          # NOTE: A status of another branch or an older commit of `main` releases nothing.
+          if [ -n "$SHA" ] && [ "$SHA" != "$head" ]; then
+            echo "Not the latest commit of main ($head), nothing to release."
+            exit 0
+          fi
+          states=$(gh api "repos/$REPOSITORY/commits/$head/status" --jq '[.statuses[] | select(.context | IN("ci/circleci: analyze", "ci/circleci: build", "ci/circleci: test", "ci/circleci: test-bundle", "ci/circleci: test-browser")) | .state]')
+          echo "CircleCI on $head: $states"
+          if [ "$(jq 'length' <<<"$states")" -eq 5 ] && [ "$(jq 'all(. == "success")' <<<"$states")" = true ]; then
+            echo "sha=$head" >> "$GITHUB_OUTPUT"
+          else
+            echo "Waiting for the rest of CircleCI's jobs, nothing to release yet."
+          fi
+
       - name: Checkout 📥
+        if: steps.circleci.outputs.sha
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.circleci.outputs.sha }}
 
       - name: Setup PNPM 🗃️
+        if: steps.circleci.outputs.sha
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           cache: true
 
       - name: Setup Node 🗄️
+        if: steps.circleci.outputs.sha
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: ".nvmrc"
@@ -36,14 +72,13 @@ jobs:
           registry-url: "https://registry.npmjs.org"
 
       - name: Install Dependencies 🗂️
+        if: steps.circleci.outputs.sha
         run: pnpm install
-
-      - name: Check ✅
-        run: pnpm check
 
       # NOTE: With pending changesets this opens (or updates) a "Version packages" pull request. Merging
       # that pull request bumps the version and changelog, and the next run publishes it to npm.
       - name: Version or Publish 📦
+        if: steps.circleci.outputs.sha
         uses: changesets/action@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
         with:
           version-script: pnpm changeset version

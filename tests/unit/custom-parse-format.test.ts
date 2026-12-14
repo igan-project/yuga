@@ -254,9 +254,11 @@ describe("Names that don't match", () => {
   });
 
   // NOTE: The names of the locale (`es`'s meridiem is "p. m." in some engines, "p.m." in others).
+  // Each format has a date: without one, the date is today's, and strict mode fails when today
+  // isn't the day the name says.
   it("should read names of more than one word", () => {
     for (const [locale, format] of [
-      ["es", "dddd h A"],
+      ["es", "dddd YYYY-MM-DD h A"],
       ["he", "ddd YYYY-MM-DD"],
     ] as const) {
       const date = yuga("2024-05-12T15:00").locale(locale);
