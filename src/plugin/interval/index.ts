@@ -20,9 +20,9 @@ declare module "yugajs" {
        * the end's missing parts come from the start).
        *
        * A duration is added to the start (or subtracted from the end) the same as Luxon's `plus`:
-       * whole years, months, weeks and days on the wall clock in its time zone, then the rest as
-       * time (half a day is 12 hours, a fraction of a month counts 30 days). A number is exact
-       * milliseconds.
+       * whole years, months, weeks and days on the wall clock in its time zone, resolved once at
+       * the new date (the same as `instance.add(duration)`), then the rest as time (half a day is
+       * 12 hours, a fraction of a month counts 30 days). A number is exact milliseconds.
        *
        * NOTE: The interval is in the time zone, locale and chronology of its start, the end is
        * moved into them.
@@ -330,19 +330,26 @@ const partsOf = (value: unknown, unit?: yugaType.Unit): Parts | undefined => {
 
 /**
  * An instance moved by n times the parts (`-1` subtracts them): the whole years, months, weeks and
- * days on the wall clock, then the rest as time, Luxon's `plus`. Invalid without parts.
+ * days on the wall clock, resolved once at the new date, then the rest as time, Luxon's `plus` (and
+ * `instance.add(duration)`). Invalid without parts.
  */
 const shift = (instance: yugaType.Yuga, parts: Parts | undefined, n: number): yugaType.Yuga => {
-  let result = parts ? instance : at(instance, NaN);
+  if (!parts) return at(instance, NaN);
+
   let time = 0;
+  let calendar: Parts | undefined;
 
   for (const key in lengths) {
-    const value = (parts?.[key] ?? 0) * n;
+    const value = (parts[key] ?? 0) * n;
     const whole = lengths[key]! < day ? 0 : Math.trunc(value);
 
-    if (whole) result = result.add(whole, <yugaType.Unit>key);
+    if (whole) (calendar ??= {})[key] = whole;
     time += (value - whole) * lengths[key]!;
   }
+
+  // NOTE: The calendar parts in one duration, its `add` moves the date once (a DST gap on the way
+  // doesn't move the wall clock for the parts after it).
+  const result = calendar ? instance.add(factory.duration(calendar)) : instance;
 
   // NOTE: perf, a whole number of calendar units has no time left to add (`NaN` is added).
   return time === 0 ? result : result.add(Math.round(time));
