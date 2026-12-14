@@ -3,7 +3,7 @@ import { brotliCompressSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { entryScripts, fromRoot } from "./helpers.js";
 
-// NOTE: The budgets are in `size-budgets.json`, in bytes of brotli (what a CDN or `size-limit` sends).
+// NOTE: The budgets are in `size-budgets.json`, in bytes of brotli (what a CDN sends).
 // Each is about 5% above the size when it was set, rounded up to 10 bytes (50 from 1 kB). A change that
 // grows a file past its budget fails here: either it's a regression, or its budget is raised on purpose
 // in the same pull request. A new extension or plugin needs a budget too.
