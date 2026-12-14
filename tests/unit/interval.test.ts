@@ -632,6 +632,65 @@ describe("Splitting", () => {
       )
     ).toEqual(["00", "07", "13", "19"]);
   });
+
+  it("should iterate by day", () => {
+    const week = yuga.interval("2024-05-13", "2024-05-20");
+    const days = [...week.iterate(1, "day")].map(String);
+    const looped: string[] = [];
+
+    for (const date of week) looped.push(String(date));
+
+    expect([...week].map((date) => date.format("ddd D"))).toEqual([
+      "Mon 13",
+      "Tue 14",
+      "Wed 15",
+      "Thu 16",
+      "Fri 17",
+      "Sat 18",
+      "Sun 19",
+    ]);
+    expect(looped).toEqual(days);
+    expect([...week].map(String)).toEqual(days);
+    expect(Array.from(week, String)).toEqual(days);
+
+    const [first, second] = week;
+
+    expect([String(first), String(second)]).toEqual(days.slice(0, 2));
+  });
+
+  it("should iterate by day across a DST change", () => {
+    const value = yuga.interval(
+      yuga.tz("2024-03-09", "America/New_York").locale("fr"),
+      yuga.tz("2024-03-12", "America/New_York")
+    );
+    const days = [...value];
+
+    expect(days.map(String)).toEqual([...value.iterate(1, "day")].map(String));
+    expect(days.map((date) => date.format("ddd YYYY-MM-DD HH:mm Z"))).toEqual([
+      "sam. 2024-03-09 00:00 -05:00",
+      "dim. 2024-03-10 00:00 -05:00",
+      "lun. 2024-03-11 00:00 -04:00",
+    ]);
+  });
+
+  it("should iterate nothing by day when invalid, empty or reversed", () => {
+    for (const value of [
+      yuga.interval("nope", "2024-05-15"),
+      yuga.interval("2024-05-15", "2024-05-15"),
+      yuga.interval("2024-05-16", "2024-05-15"),
+    ]) {
+      expect([...value]).toEqual([]);
+      expect(Array.from(value)).toEqual([]);
+    }
+  });
+
+  it("should iterate afresh each time", () => {
+    const value = yuga.interval("2024-05-13", "2024-05-16");
+
+    expect(value[Symbol.iterator]()).not.toBe(value[Symbol.iterator]());
+    expect([...value].map(String)).toEqual([...value].map(String));
+    expect([...value]).toHaveLength(3);
+  });
 });
 
 describe("Changing", () => {

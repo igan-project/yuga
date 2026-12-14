@@ -29,7 +29,7 @@
   "extension/weeks": 600,
   "plugin/duration": 1850,
   "plugin/duration-format": 2750,
-  "plugin/interval": 2350,
+  "plugin/interval": 2400,
   "plugin/locale-data": 450,
   "plugin/min-max": 270,
   "plugin/parse-format": 2000,

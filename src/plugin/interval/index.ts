@@ -172,6 +172,10 @@ declare module "yugajs" {
        */
       iterate(value: number, unit?: yugaType.Unit): Generator<yugaType.Yuga, void>;
       iterate(duration: yugaType.DurationInput): Generator<yugaType.Yuga, void>;
+      /**
+       * Each day up to the end, `iterate(1, "day")`, lazily (`for (const day of interval)`).
+       */
+      [Symbol.iterator](): Generator<yugaType.Yuga, void, undefined>;
 
       /**
        * A new interval from another start, or a function of the current one.
@@ -633,6 +637,10 @@ class Interval {
         current = next;
       }
     }
+  }
+
+  [Symbol.iterator](): Generator<yugaType.Yuga, void, undefined> {
+    return this.iterate(1, "day");
   }
 
   withStart(value: unknown): Interval {
