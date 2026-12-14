@@ -9,7 +9,6 @@ parameters:
 
 orbs:
   node: circleci/node@7.3.0
-  codecov: codecov/codecov@6.1.0
 
 executors:
   # NOTE: yugajs needs native `Temporal`, which ships unflagged from Node 26.
@@ -99,12 +98,11 @@ jobs:
           path: test-results
       - post
 
-  # NOTE: Kept apart from `test`, the release gate's job: the orb's scripts run with `bash -eo pipefail`,
-  # so a Codecov outage can fail the step even with `fail_on_error: false`, and then only this job is red.
-  # Informational only (see `codecov.yml`), a missing `CODECOV_TOKEN` (the `codecov` context) doesn't
-  # fail it either. It uploads the coverage and the JUnit reports of `test` and `test-browser` (Test
-  # Analytics: failed tests in the pull request's comment, flaky tests found across runs). Each upload
-  # runs `when: always` (the orb's default), so one that fails doesn't skip the others.
+  # NOTE: Kept apart from `test`, the release gate's job, so Codecov can never fail a release. It
+  # uploads the coverage and the JUnit reports of `test` and `test-browser` (Test Analytics: failed
+  # tests in the pull request's comment, flaky tests found across runs), see `codecov.sh`: one step
+  # per upload, each `when: always` and never failing on a Codecov error. Not the Codecov orb, its
+  # steps ignore its `when` and run under `bash -eo pipefail`, so a failed download skipped the rest.
   coverage:
     executor: node
     steps:
@@ -112,20 +110,21 @@ jobs:
       - checkout
       - attach_workspace:
           at: .
-      - codecov/upload:
-          files: coverage/lcov.info
-          disable_search: true
-          flags: unit
-      - codecov/upload:
-          report_type: test_results
-          files: test-results/unit.xml
-          disable_search: true
-          flags: unit
-      - codecov/upload:
-          report_type: test_results
-          files: test-results/browser.xml
-          disable_search: true
-          flags: browser
+      - run:
+          name: Install Codecov CLI 📥
+          command: .circleci/codecov.sh install
+      - run:
+          name: Upload Coverage ☂️
+          when: always
+          command: .circleci/codecov.sh upload coverage unit coverage/lcov.info
+      - run:
+          name: Upload Test Results (Unit) 🧪
+          when: always
+          command: .circleci/codecov.sh upload test_results unit test-results/unit.xml
+      - run:
+          name: Upload Test Results (Browsers) 🧭
+          when: always
+          command: .circleci/codecov.sh upload test_results browser test-results/browser.xml
 
   test-bundle:
     executor: node
@@ -318,13 +317,26 @@ workflows:
       # so the wait costs nothing. The `codecov` context holds `CODECOV_TOKEN`.
       - coverage:
           context: codecov
-          requires:
+          requires: &coverage-requires
             - test:
                 - success
                 - failed
             - test-browser:
                 - success
                 - failed
+          # NOTE: Not on a forked pull request (its branch is `pull/<number>`): CircleCI doesn't pass it
+          # secrets, and a job with a context then fails as unauthorized
+          # (https://support.circleci.com/en/articles/15090809-using-context-with-the-build-pull-requests-from-forked-repositories).
+          filters:
+            branches:
+              ignore: /pull\/[0-9]+/
+      # NOTE: A forked pull request's uploads, without the context or a token (see `codecov.sh`).
+      - coverage:
+          name: coverage-fork
+          requires: *coverage-requires
+          filters:
+            branches:
+              only: /pull\/[0-9]+/
       - test-bundle:
           requires:
             - build
