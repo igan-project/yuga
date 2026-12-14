@@ -742,7 +742,13 @@ const fresh = async (order: ("chronology" | "weeks" | "shift")[]) => {
   return core.yuga;
 };
 
-describe("Installing", () => {
+// NOTE: Node.js only: `vi.resetModules` doesn't run modules again in the browser project, `fresh` there
+// is the library the top of this file installed everything on, so no order or missing extension.
+const node = Boolean(
+  (<{ process?: { versions?: { node?: string } } }>globalThis).process?.versions?.node
+);
+
+describe.runIf(node)("Installing", () => {
   afterEach(() => {
     vi.resetModules();
   });
