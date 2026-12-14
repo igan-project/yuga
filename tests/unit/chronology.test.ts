@@ -1077,11 +1077,24 @@ describe("The ends of the range of dates", () => {
     ]);
   });
 
-  it("should write the month as its number and no era where Intl can't write the date", () => {
-    const last = yuga(8.64e15 - 1).chronology("chinese");
+  // NOTE: V8's Intl can't write the last date in the Chinese calendar, Firefox's and WebKit's can.
+  const intlThrows = (() => {
+    try {
+      new Intl.DateTimeFormat("en-u-ca-chinese", { month: "long" }).format(8.64e15 - 1);
+      return false;
+    } catch {
+      return true;
+    }
+  })();
 
-    expect(last.format("MMMM|MMM|N|NNNN")).toBe(`${last.month() + 1}|${last.month() + 1}||`);
-  });
+  it.runIf(intlThrows)(
+    "should write the month as its number and no era where Intl can't write the date",
+    () => {
+      const last = yuga(8.64e15 - 1).chronology("chinese");
+
+      expect(last.format("MMMM|MMM|N|NNNN")).toBe(`${last.month() + 1}|${last.month() + 1}||`);
+    }
+  );
 
   it("should be invalid for years Temporal's calendars can't have", () => {
     expect(yuga.utc(8.64e15).chronology("persian").year(1e9).isValid()).toBe(false);
