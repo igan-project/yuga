@@ -3,6 +3,7 @@ import { relativeTime } from "@/extension/relative-time/index.js";
 import { Yuga, yuga } from "@/index.js";
 import { lengths } from "@/internal.js";
 import { duration } from "@/plugin/duration/index.js";
+import { chronology } from "@/extension/chronology/index.js";
 import dayjs from "dayjs";
 import dayjsDuration from "dayjs/plugin/duration.js";
 import dayjsRelativeTime from "dayjs/plugin/relativeTime.js";
@@ -15,6 +16,7 @@ import { checkRatio } from "./helpers.js";
 
 yuga.plug(duration);
 yuga.extend(relativeTime);
+yuga.extend(chronology);
 dayjs.extend(dayjsDuration);
 dayjs.extend(dayjsRelativeTime);
 
@@ -758,6 +760,26 @@ describe("instance add / subtract with a duration (against Day.js)", () => {
     expect(+first.add(yuga.duration({ years: 1, months: 1, days: 1 }))).toBe(
       zoned(-8.64e15, "America/New_York").add({ years: 1, months: 1, days: 1 }).epochMilliseconds
     );
+  });
+
+  it("Should move the years and months of another calendar's date in that calendar, as Temporal", () => {
+    // NOTE: Hebrew months (a leap year has 13), and the end of a Japanese month clamped once.
+    const calendars = [
+      ["hebrew", "2024-05-15T10:00", { years: 1, months: 2, days: 3 }],
+      ["hebrew", "2024-02-09T10:00", { years: 1, months: 1 }],
+      ["japanese", "2024-01-31T10:00", { years: 1, months: 1, days: 1 }],
+      ["islamic-umalqura", "2024-05-15T10:00", { years: -1, months: -5, days: -2 }],
+    ] as const;
+
+    for (const [id, base, parts] of calendars) {
+      const date = yuga.tz(base, "UTC").chronology(id);
+
+      expect([id, base, +date.add(yuga.duration(parts))]).toEqual([
+        id,
+        base,
+        Temporal.ZonedDateTime.from(`${base}[UTC][u-ca=${id}]`).add(parts).epochMilliseconds,
+      ]);
+    }
   });
 
   it("Should clamp the end of a month once, after the years and the months, as Temporal", () => {
