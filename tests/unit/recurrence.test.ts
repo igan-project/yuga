@@ -808,6 +808,7 @@ describe("Semantics", () => {
       expect(rule.previous("9999-01-01")).toBeNull();
       expect(rule.all()).toEqual([]);
       expect(rule.with({ count: 3, bySetPos: 1 }).all()).toEqual([]);
+      expect(rule.count()).toBe(0);
       // NOTE: The rule is read when it's made, its queries do no work (see `workOf`, the reads of
       // its caps), rather than a million days or more each.
       expect(
@@ -817,13 +818,52 @@ describe("Semantics", () => {
           of.between("2024-01-01", "9999-01-01");
           of.count();
         })
-      ).toBeLessThanOrEqual(4);
+      ).toBeLessThanOrEqual(6);
       // NOTE: The start of `includeStart` and `dates` are still occurrences.
       expect(
         iso(rule.with({ includeStart: true, dates: [yuga.utc("2024-03-01")], count: 2 }).all())
       ).toEqual(["2024-01-01T00:00:00+00:00", "2024-03-01T00:00:00+00:00"]);
       expect(rule.with({ includeStart: true }).previous("2025-01-01")?.isSame(start)).toBe(true);
     }
+
+    expect(yuga.recurrence("FREQ=SECONDLY;BYMONTH=2;BYMONTHDAY=30", start).count()).toBe(0);
+
+    // NOTE: It's read up to `until`: the lengths of a few months, rather than of a 400-year cycle.
+    const impossible = { freq: "secondly", byYearDay: 1, byMonthDay: 2 } as const;
+    const near = (end: string) => () =>
+      yuga.recurrence({ ...impossible, until: yuga.utc(end) }, start);
+
+    expect(workOf(near("2024-02-01")(), near("2024-02-01"))).toBeLessThanOrEqual(100);
+    expect(near("2024-02-01")().next()).toBeNull();
+
+    // NOTE: A rule with a day before `until` (in its time zone) still has it, and one whose next
+    // day is after it has none.
+    const kiritimati = yuga.tz("2024-01-01", "Pacific/Kiritimati");
+
+    expect(
+      iso(
+        yuga
+          .recurrence(
+            { freq: "daily", byMonthDay: 15, until: yuga.tz("2024-01-15", "Pacific/Kiritimati") },
+            kiritimati
+          )
+          .all()
+      )
+    ).toEqual(["2024-01-15T00:00:00+14:00"]);
+    expect(
+      yuga
+        .recurrence(
+          {
+            freq: "hourly",
+            byMonth: 2,
+            byMonthDay: 29,
+            byDay: "MO",
+            until: yuga.utc("2040-01-01"),
+          },
+          start
+        )
+        .all()
+    ).toEqual([]);
 
     // NOTE: A rule with a day decades away isn't one.
     expect(
@@ -1703,7 +1743,8 @@ describe("Never throwing", () => {
   });
 
   // NOTE: One test per rule, each in the default timeout. A rule no day matches ends at once (see
-  // `compile`), the others run to their caps.
+  // `compile`), one with times it never lands on (`FREQ=HOURLY;INTERVAL=2;BYHOUR=1`, at even hours)
+  // runs to `maxIterations`, the others find occurrences or end with their range.
   // NOTE: These and the next test are skipped by mutation testing (`vitest.mutation.config.ts`),
   // Stryker's instrumentation makes a run to the caps slower than the timeout. Its own timeout still
   // catches a mutant that hangs.
@@ -1724,6 +1765,7 @@ describe("Never throwing", () => {
     ["FREQ=SECONDLY", { starts, args }],
     ["FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=30", { starts, args }],
     ["FREQ=SECONDLY;BYMONTH=2;BYMONTHDAY=30", { starts, args }],
+    ["FREQ=HOURLY;INTERVAL=2;BYHOUR=1", { starts, args }],
     ["FREQ=DAILY;COUNT=1e21", { starts, args }],
     ["FREQ=DAILY;INTERVAL=0", { starts, args }],
     ["FREQ=DAILY;UNTIL=99999999T000000Z", { starts, args }],
@@ -1768,8 +1810,15 @@ describe("Never throwing", () => {
   it.skipIf(import.meta.env["MUTATION"])("should keep the caps under twice their defaults", () => {
     const caps = { maxIterations: 1e21, maxCandidates: 1e21, maxOccurrences: 1e21 };
     const rule = yuga.recurrence({ freq: "secondly", ...caps }, "2024-01-01");
+    // NOTE: Both are at even hours and never at 1 AM: the first on every day, it runs to
+    // `maxIterations`, the next on the days of February 29 on a Monday (one every 28 years or so),
+    // it runs to `maxCandidates`.
+    const evenHours = yuga.recurrence(
+      { freq: "hourly", interval: 2, byHour: 1, ...caps },
+      "2024-01-01"
+    );
     const never = yuga.recurrence(
-      { freq: "daily", byMonth: 2, byMonthDay: 30, ...caps },
+      { freq: "hourly", interval: 2, byHour: 1, byMonth: 2, byMonthDay: 29, byDay: "MO", ...caps },
       "2024-01-01"
     );
     const daily = yuga.recurrence({ freq: "daily" }, "2024-01-01");
@@ -1782,6 +1831,7 @@ describe("Never throwing", () => {
     // NOTE: About 150 ms each, not timed: coverage makes them up to 8 times slower in CI.
     expect(rule.all()).toHaveLength(2e5);
     expect(rule.between("2024-01-01", "2025-01-01")).toHaveLength(2e5);
+    expect(evenHours.next()).toBeNull();
     expect(never.next()).toBeNull();
     expect(daily.all(<never>1n)).toHaveLength(1);
     expect(daily.all(<never>Symbol("limit"))).toEqual([]);

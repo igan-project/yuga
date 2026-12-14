@@ -1097,9 +1097,11 @@ const normalize = (
 };
 
 /**
- * Whether a valid rule has no end: no `count` and no `until`.
+ * Whether a valid rule has no end: no `count`, no `until`, and a day it matches (a rule no day
+ * matches has no occurrences, see `compile`).
  */
-const endless = ({ $r, options }: Recurrence): boolean => !!$r && !options.count && !options.until;
+const endless = ({ $r, options }: Recurrence): boolean =>
+  $r?.maxIterations >= 0 && !options.count && !options.until;
 
 // oxlint-disable-next-line typescript/no-unsafe-declaration-merging
 interface Recurrence extends yugaType.Recurrence {}
@@ -1344,14 +1346,15 @@ const compile = (options: yugaType.RecurrenceRule, f: number): Compiled => {
 
   // NOTE: perf, a rule no day matches (`BYMONTH=2;BYMONTHDAY=30`) has no occurrences: its search
   // ends at once (`maxIterations` is -1) rather than at its safety caps (a million days of a
-  // secondly rule, each query). None of the 146,097 days of a 400-year cycle matches, after which
-  // the calendar and the weekdays repeat (it's a whole number of weeks). Read from a cycle after the
-  // start's day back to the first day that matches.
-  let ahead = 146097;
+  // secondly rule, each query). Read from the start's day up to the first day that matches, for at
+  // most a 400-year cycle of 146,097 days (after which the calendar and the weekdays repeat, it's a
+  // whole number of weeks), or to the day after `until` (its day in any time zone) when sooner.
+  const span = Math.min(146097, Math.floor(rule.until / 864e5) - day + 2);
+  let ahead = 0;
 
-  while (ahead && !matches(rule, day + ahead)) ahead--;
+  while (ahead < span && !matches(rule, day + ahead)) ahead++;
 
-  if (!ahead) rule.maxIterations = -1;
+  if (ahead >= span) rule.maxIterations = -1;
 
   // NOTE: perf, from each weekday the days to the next one a day can be on (0 when it can, or when
   // any can). Faster than weekly, `matches` rules a day out.
