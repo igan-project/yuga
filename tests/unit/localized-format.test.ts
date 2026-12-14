@@ -6,7 +6,7 @@ import customParseFormatPlugin from "dayjs/plugin/customParseFormat.js";
 import dayjsLocalizedFormat from "dayjs/plugin/localizedFormat.js";
 import { test } from "@fast-check/vitest";
 import fc from "fast-check";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import * as arb from "./arbitraries.js";
 
 yuga.extend(customParseFormat);
@@ -188,7 +188,15 @@ describe("localized formats in other locales", () => {
     (epoch, name, token) => {
       const text = yuga(epoch).locale(name).format(token);
 
-      expect(yuga(text, token, name).format(token)).toBe(text);
+      // NOTE: A time alone is read on today's date, one without a DST transition (on a day that
+      // skips 2:00, "2:00 AM" reads as 3:00).
+      vi.useFakeTimers({ toFake: ["Date"], now: Date.UTC(2024, 4, 15, 12) });
+
+      try {
+        expect(yuga(text, token, name).format(token)).toBe(text);
+      } finally {
+        vi.useRealTimers();
+      }
     }
   );
 
