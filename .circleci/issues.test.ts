@@ -1,0 +1,424 @@
+import { describe, expect, it } from "vitest";
+import {
+  areaOf,
+  doneMarker,
+  doneOf,
+  failuresOf,
+  keyOf,
+  marker,
+  markersOf,
+  maxBody,
+  mutationIssue,
+  parseJUnit,
+  pickMilestone,
+  plan,
+  post,
+  remember,
+  summaryKey,
+  summaryMarker,
+  type Action,
+  type Failure,
+  type Job,
+} from "./issues.ts";
+
+const job: Job = {
+  meta: {
+    night: "2026-12-14",
+    seed: 2026121402,
+    replay: "YUGA_NIGHT=2026-12-14 YUGA_ZONE=UTC pnpm test:nightly",
+    projects: {
+      "nightly:UTC:day-0": { zone: "UTC", now: "2026-12-14T06:54:00.000Z", fcSeed: "2026121400" },
+      "nightly:UTC:leap-day": {
+        zone: "UTC",
+        now: "2028-02-29T12:00:00.000Z",
+        fcSeed: "2026121402",
+      },
+    },
+  },
+  url: "https://app.circleci.com/jobs/1",
+  commit: "abc123",
+  pipeline: 42,
+};
+const failure = (test: string, kind: Failure["kind"] = "failed"): Failure => ({
+  file: "tests/unit/diff.test.ts",
+  test,
+  project: "nightly:UTC:day-0",
+  kind,
+  message: "expected 24 to be 23",
+  zone: "UTC",
+  now: "2026-12-14T06:54:00.000Z",
+  fcSeed: "2026121400",
+  seed: 2026121402,
+  replay:
+    'YUGA_NIGHT=2026-12-14 YUGA_ZONE=UTC pnpm test:nightly --project "nightly:UTC:day-0" tests/unit/diff.test.ts',
+  job: job.url,
+  commit: job.commit,
+  pipeline: job.pipeline,
+});
+const area = () => "core";
+const exists = (path: string) =>
+  ["src/extension/chronology", "src/plugin/recurrence"].includes(path);
+const many = (count: number) =>
+  Array.from({ length: count }, (_, index) => failure(`test ${String(index).padStart(2, "0")}`));
+
+const zoned = (zone: string) => ({ ...failure("a"), zone, project: `nightly:${zone}:day-0` });
+const long = (test: string) => ({
+  ...failure(test),
+  message: `${"x".repeat(100_000)}\n${"y\n".repeat(50_000)}`,
+});
+const threeActions = (): Action[] =>
+  plan([failure("a"), failure("b"), failure("c")], new Map(), area);
+const titleIn = (zones: string[]) => {
+  const [action] = plan(zones.map(zoned), new Map(), area);
+
+  return action?.type === "create" && action.title;
+};
+const milestone = (title: string, due: string | null = null) => ({ title, due_on: due });
+
+describe("failuresOf", () => {
+  it("should keep the failures, flaky or not, with their run's facts", () => {
+    const failures = failuresOf(
+      [
+        {
+          classname: "nightly:UTC:day-0 > tests/unit/a.test.ts",
+          name: "a > b",
+          result: "failure",
+          message: "boom",
+        },
+        {
+          classname: "nightly:UTC:leap-day > tests/unit/a.test.ts",
+          name: "a > c",
+          result: "failure",
+          message: "Failed, then passed on retry 1",
+        },
+        {
+          classname: "nightly:UTC:day-0 > tests/unit/a.test.ts",
+          name: "a > d",
+          result: "success",
+          message: "",
+        },
+      ],
+      job
+    );
+
+    expect(failures.map(({ test, kind, now, fcSeed }) => ({ test, kind, now, fcSeed }))).toEqual([
+      { test: "a > b", kind: "failed", now: "2026-12-14T06:54:00.000Z", fcSeed: "2026121400" },
+      { test: "a > c", kind: "flaky", now: "2028-02-29T12:00:00.000Z", fcSeed: "2026121402" },
+    ]);
+    expect(failures[0]?.replay).toBe(
+      'YUGA_NIGHT=2026-12-14 YUGA_ZONE=UTC pnpm test:nightly --project "nightly:UTC:day-0" tests/unit/a.test.ts'
+    );
+  });
+
+  it("should take the browser job's, which pins no now", () => {
+    const [browser] = failuresOf(
+      [
+        {
+          classname: "browser (chromium) > tests/unit/a.test.ts",
+          name: "a",
+          result: "failure",
+          message: "x",
+        },
+      ],
+      {
+        ...job,
+        meta: { night: "2026-12-14", seed: 20261214, replay: "pnpm vitest run", projects: {} },
+      }
+    );
+
+    expect([browser?.zone, browser?.now, browser?.seed]).toEqual([
+      "browser (chromium)",
+      null,
+      20261214,
+    ]);
+  });
+});
+
+describe("parseJUnit", () => {
+  it("should read the cases of a report, escaped", () => {
+    expect(
+      parseJUnit(
+        `<testsuites><testsuite><testcase classname="nightly:UTC:day-0 &gt; tests/unit/a.test.ts" name="a &amp; &quot;b&quot;" time="0.1"><failure message="expected &lt;1&gt;" type="AssertionError">stack</failure></testcase><testcase classname="c" name="ok" time="0"/><testcase classname="c" name="skip"><skipped/></testcase></testsuite></testsuites>`
+      )
+    ).toEqual([
+      {
+        classname: "nightly:UTC:day-0 > tests/unit/a.test.ts",
+        name: 'a & "b"',
+        result: "failure",
+        message: "expected <1>",
+      },
+      { classname: "c", name: "ok", result: "success", message: "" },
+      { classname: "c", name: "skip", result: "skipped", message: "" },
+    ]);
+  });
+});
+
+describe("plan", () => {
+  it("should open one issue per failing test, with the repro first", () => {
+    const actions = plan(
+      [failure("a"), { ...failure("a"), project: "nightly:UTC:leap-day" }, failure("b", "flaky")],
+      new Map(),
+      area
+    );
+
+    expect(
+      actions.map((action) => action.type === "create" && [action.title, action.labels])
+    ).toEqual([
+      ["Nightly: diff.test.ts › a fails in UTC", ["bug", "core", "nightly"]],
+      ["Nightly: diff.test.ts › b is flaky in UTC", ["bug", "core", "nightly"]],
+    ]);
+
+    const body = actions[0]?.body ?? "";
+
+    expect(markersOf(body)).toEqual([keyOf("tests/unit/diff.test.ts", "a")]);
+    expect(doneOf(body)).toEqual([doneMarker(42, keyOf("tests/unit/diff.test.ts", "a"))]);
+    expect(body.split("\n").slice(2, 5)).toEqual(["```", failure("a").replay, "```"]);
+    expect(body).toContain("**Cause:** unknown");
+    expect(body).toContain("**Found by:** the nightly");
+    expect(body).toContain("nightly:UTC:leap-day");
+    expect(body).toContain("CircleCI pipeline 42");
+  });
+
+  it("should comment on the open issue of a test that fails again, not open another", () => {
+    const open = new Map([[keyOf("tests/unit/diff.test.ts", "a"), 7]]);
+    const actions = plan([failure("a"), failure("b")], open, area);
+
+    expect(actions.map(({ type }) => type)).toEqual(["comment", "create"]);
+    expect(actions[0]).toMatchObject({ type: "comment", issue: 7 });
+    expect(actions[0]?.body).toContain("CircleCI pipeline 42");
+  });
+
+  it("should open up to the limit, one issue each", () => {
+    expect(plan(many(10), new Map(), area).filter(({ type }) => type === "create")).toHaveLength(
+      10
+    );
+  });
+
+  it("should open one summary issue past the limit, and still comment on the open ones", () => {
+    const open = new Map([[keyOf("tests/unit/diff.test.ts", "test 00"), 3]]);
+    const actions = plan(many(12), open, area);
+
+    expect(actions.map(({ type }) => type)).toEqual(["comment", "create"]);
+
+    const summary = actions[1];
+
+    expect(summary?.type === "create" && summary.title).toBe("Nightly: 11 tests fail at once");
+    expect(markersOf(summary?.body ?? "")).toEqual([summaryKey]);
+    expect(summary?.body).toContain("test 11");
+  });
+
+  it("should comment on the open summary issue instead of opening another", () => {
+    expect(plan(many(11), new Map([[summaryKey, 9]]), area)).toEqual([
+      expect.objectContaining({ type: "comment", issue: 9 }),
+    ]);
+  });
+
+  it("should do nothing for a run without failures", () => {
+    expect(plan([], new Map(), area)).toEqual([]);
+  });
+
+  it("should name the zones of a test, or how many", () => {
+    expect(titleIn(["UTC", "Asia/Tokyo"])).toBe(
+      "Nightly: diff.test.ts › a fails in UTC, Asia/Tokyo"
+    );
+    expect(titleIn(["UTC", "Asia/Tokyo", "Asia/Kolkata", "Pacific/Chatham"])).toBe(
+      "Nightly: diff.test.ts › a fails in 4 zones"
+    );
+  });
+
+  it("should keep every body under GitHub's limit, with its pipeline and mark at the end", () => {
+    const bodies = [
+      ...plan([long("a")], new Map(), area),
+      ...plan([long("a")], new Map([[keyOf("tests/unit/diff.test.ts", "a"), 7]]), area),
+      ...plan(
+        Array.from({ length: 300 }, (_, index) => long(`${"t".repeat(5000)} ${index}`)),
+        new Map(),
+        area
+      ),
+      mutationIssue({
+        workflow: "mutation",
+        pipeline: 5,
+        commit: "def456",
+        jobs: Array.from({ length: 100 }, (_, index) => ({
+          name: `mutation-${index}`,
+          url: "https://app.circleci.com/jobs/3",
+          error: "e".repeat(10_000),
+        })),
+      }),
+    ].map(({ body }) => body);
+
+    for (const body of bodies) {
+      expect(body.length).toBeLessThan(maxBody);
+      expect(body.split("\n").filter((line) => line.startsWith("```")).length % 2).toBe(0);
+      expect(doneOf(body)).toHaveLength(1);
+      expect(body).toMatch(/CircleCI pipeline \d+\.\n<!-- nightly-run:\S* -->$/);
+    }
+
+    expect(bodies[2]).toContain("- and 250 more");
+  });
+
+  it("should list a summary's tests in inline code, which mentions nobody", () => {
+    const tests = Array.from({ length: 11 }, (_, index) => ({
+      ...failure(`@vitest \`${index}\` **bold**`),
+      message: "@someone broke it\nsecond line",
+    }));
+    const [summary] = plan(tests, new Map(), area);
+    const line = summary?.body.split("\n").find((text) => text.startsWith("- "));
+
+    expect(line).toMatch(/^- `Nightly: diff\.test\.ts › @vitest '0' \*\*bold\*\* fails in UTC`: `/);
+    expect(summary?.body).toContain("\n  `@someone broke it`\n");
+    expect(summary?.body).not.toContain("second line");
+  });
+
+  it("should plan a second run's comment on the issue the first run opened", () => {
+    const open = new Map<string, number>();
+    const [first] = plan([failure("a")], open, area);
+
+    remember(open, first!, 21);
+
+    const [second] = plan([{ ...failure("a"), pipeline: 43 }], open, area);
+
+    expect(second).toMatchObject({ type: "comment", issue: 21 });
+    expect(doneOf(second?.body ?? "")).toEqual([
+      doneMarker(43, keyOf("tests/unit/diff.test.ts", "a")),
+    ]);
+  });
+});
+
+describe("marker", () => {
+  it("should encode a test's name, and markersOf decode it", () => {
+    const test = "a --> b\nc <!-- d";
+    const body = `${marker("tests/unit/diff.test.ts", test)}\n\ntext`;
+
+    expect(body.split("\n")[0]).not.toMatch(/-->.*-->/);
+    expect(markersOf(body)).toEqual([keyOf("tests/unit/diff.test.ts", test)]);
+    expect(markersOf(summaryMarker)).toEqual([summaryKey]);
+  });
+
+  it("should skip a marker that isn't encoded right", () => {
+    expect(markersOf("<!-- nightly:%E0%A4%A -->")).toEqual([]);
+  });
+});
+
+describe("post", () => {
+  it("should post the others when one fails, and retry only that one next time", async () => {
+    const posted = new Set<string>();
+    const titles: string[] = [];
+    let number = 100;
+    const write = async (action: Action) => {
+      if (action.type === "create" && action.title.includes(" b ")) throw new Error("422");
+
+      for (const mark of doneOf(action.body)) posted.add(mark);
+      titles.push(action.type === "create" ? action.title : "");
+
+      return ++number;
+    };
+    const open = new Map<string, number>();
+
+    expect(await post(threeActions(), open, posted, write)).toBe(1);
+    expect(titles).toEqual([
+      "Nightly: diff.test.ts › a fails in UTC",
+      "Nightly: diff.test.ts › c fails in UTC",
+    ]);
+    expect([...open]).toEqual([
+      [keyOf("tests/unit/diff.test.ts", "a"), 101],
+      [keyOf("tests/unit/diff.test.ts", "c"), 102],
+    ]);
+
+    const retried: Action[] = [];
+
+    expect(
+      await post(threeActions(), new Map(), posted, async (action) => {
+        retried.push(action);
+
+        return 103;
+      })
+    ).toBe(0);
+    expect(retried.map((action) => action.type === "create" && action.title)).toEqual([
+      "Nightly: diff.test.ts › b fails in UTC",
+    ]);
+  });
+
+  it("should post a test's comment for each pipeline, once", async () => {
+    const open = new Map([[keyOf("tests/unit/diff.test.ts", "a"), 7]]);
+    const posted = new Set([doneMarker(42, keyOf("tests/unit/diff.test.ts", "a"))]);
+    const written: Action[] = [];
+    const write = async (action: Action) => {
+      written.push(action);
+
+      return 7;
+    };
+
+    await post(plan([failure("a")], open, area), open, posted, write);
+    await post(plan([{ ...failure("a"), pipeline: 43 }], open, area), open, posted, write);
+
+    expect(written.map((action) => doneOf(action.body))).toEqual([
+      [doneMarker(43, keyOf("tests/unit/diff.test.ts", "a"))],
+    ]);
+  });
+});
+
+describe("areaOf", () => {
+  it("should name the extension or plugin a test file tests, or core", () => {
+    expect(
+      [
+        "tests/unit/chronology.test.ts",
+        "tests/unit/recurrence.test.ts",
+        "tests/unit/diff.test.ts",
+      ].map((file) => areaOf(file, exists))
+    ).toEqual(["extension", "plugin", "core"]);
+  });
+});
+
+describe("mutationIssue", () => {
+  it("should open one issue for a failed run, with its jobs and errors", () => {
+    const action = mutationIssue({
+      workflow: "mutation-static",
+      pipeline: 5,
+      commit: "def456",
+      jobs: [
+        {
+          name: "mutation-static-3",
+          url: "https://app.circleci.com/jobs/3",
+          error: "ConfigError: boom",
+        },
+      ],
+    });
+
+    expect(action.type === "create" && [action.title, action.labels]).toEqual([
+      "Mutation: the mutation-static run failed",
+      ["bug", "mutation"],
+    ]);
+    expect(action.body).toContain("ConfigError: boom");
+    expect(action.body).toContain("CircleCI pipeline 5");
+    expect(doneOf(action.body)).toEqual([doneMarker(5, "mutation:mutation-static")]);
+  });
+});
+
+describe("pickMilestone", () => {
+  it("should take the open milestone due first", () => {
+    expect(
+      pickMilestone([
+        milestone("v0.4.0", "2027-03-01T00:00:00Z"),
+        milestone("v0.2.0"),
+        milestone("v0.5.0", "2027-01-01T00:00:00Z"),
+      ])?.title
+    ).toBe("v0.5.0");
+  });
+
+  it("should take the lowest version when none is due, or none", () => {
+    expect(
+      pickMilestone([milestone("v0.10.0"), milestone("v0.4.0"), milestone("v1.0.0")])?.title
+    ).toBe("v0.4.0");
+    expect(pickMilestone([])).toBeNull();
+  });
+
+  it("should skip pre-releases, due or not", () => {
+    expect(pickMilestone([milestone("v0.1.0-alpha.0"), milestone("v0.4.0")])?.title).toBe("v0.4.0");
+    expect(
+      pickMilestone([milestone("v0.5.0-beta.1", "2027-01-01T00:00:00Z"), milestone("v0.4.0")])
+        ?.title
+    ).toBe("v0.4.0");
+    expect(pickMilestone([milestone("v0.1.0-alpha.0")])).toBeNull();
+  });
+});

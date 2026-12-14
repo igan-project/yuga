@@ -11,7 +11,8 @@
 #      pnpm install --frozen-lockfile && pnpm vitest run --project="browser (webkit)"'
 #
 # (`-v /work/node_modules` keeps the Linux packages apart from this machine's. The image's tag is the
-# one in `ci.yml`.) The nightly run is `pnpm test:nightly` (see `nightly.sh`).
+# one in `ci.yml` and `nightly.yml`.) The nightly run is `pnpm test:nightly`, see
+# `vitest.nightly.config.ts`.
 set -euo pipefail
 
 pnpm exec turbo run test test:coverage spell lint knip format:check typescript typescript:dist build --force
