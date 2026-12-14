@@ -1,11 +1,12 @@
 import { yuga } from "@/index.js";
 import moment from "moment";
 import { describe, expect, it } from "vitest";
+import { useSystemZone } from "./helpers.js";
 
 /**
  * Compares yuga against Moment where yuga follows Moment or goes beyond Day.js core (quarters, ISO
- * weeks, cross-zone diffs, years 0-99, invalid diffs). `TZ` is pinned to "America/New_York" (see
- * `vitest.config.ts`). moment-timezone isn't installed, so other zones are fixed offsets
+ * weeks, cross-zone diffs, years 0-99, invalid diffs), both in the system's time zone (`TZ`, any
+ * one, see `vitest.config.ts`). moment-timezone isn't installed, so other zones are fixed offsets
  * (`moment.parseZone` against a Temporal `"+09:00"` time zone).
  */
 
@@ -20,7 +21,8 @@ const values = [
   "2024-08-31 12:00",
   "2024-11-30 18:45",
   "2023-12-31 12:00",
-  // NOTE: DST in New York, 02:00-03:00 is skipped on 2024-03-10 and 01:00-02:00 repeats on 2024-11-03.
+  // NOTE: DST in New York (the default time zone, see `vitest.config.ts`), 02:00-03:00 is skipped on
+  // 2024-03-10 and 01:00-02:00 repeats on 2024-11-03.
   "2024-03-09 02:30",
   "2024-03-10 01:30",
   "2024-03-10 12:00",
@@ -57,7 +59,10 @@ describe("Moment parity", () => {
       // nothing, and Day.js core adds 1 ms. yuga reads it as a quarter.
       expect(+moment("2024-05-15").add(1, loose("q"))).toBe(+moment("2024-05-15"));
       expect(+yuga("2024-05-15").add(1, "q")).toBe(+moment("2024-05-15").add(1, "Q"));
-      expect(yuga("2024-05-15").add(1, "q").toISOString()).toBe("2024-08-15T04:00:00.000Z");
+      expect(yuga("2024-05-15").add(1, "q").valueOf()).toBe(
+        Temporal.PlainDate.from("2024-08-15").toZonedDateTime(Temporal.Now.timeZoneId())
+          .epochMilliseconds
+      );
     });
 
     it("should truncate fractional quarters (Moment rounds them)", () => {
@@ -88,6 +93,7 @@ describe("Moment parity", () => {
     });
 
     it("should keep the offset of the repeated hour, the same as Moment", () => {
+      useSystemZone("America/New_York");
       // NOTE: Moment (since 2.25) truncates the epoch by the unit's size in the current offset, so
       // the second 01:30 of a fall back (EST) starts its hour at the second 01:00, the same as
       // yuga. Day.js rebuilds the wall clock and moves to the first one (EDT).
@@ -194,12 +200,16 @@ describe("Moment parity", () => {
         expect(+instance.startOf(unit)).toBe(+expected.clone().startOf(unit));
         expect(+instance.endOf(unit)).toBe(+expected.clone().endOf(unit));
       }
-      // NOTE: New York's offset before 1883 is its local mean time (-04:56:02). Moment truncates
-      // hours with the offset rounded to minutes (2 seconds off the wall clock), yuga starts the
-      // hour on the wall clock's 00:00.
+      // NOTE: Most time zones' offset in these years is their local mean time (New York's is
+      // -04:56:02). Moment truncates hours with the offset rounded to minutes (seconds off the wall
+      // clock when the offset has some), yuga starts the hour on the wall clock's 00:00.
+      const offset = Temporal.Instant.fromEpochMilliseconds(+instance).toZonedDateTimeISO(
+        Temporal.Now.timeZoneId()
+      ).offsetNanoseconds;
+
       expect(instance.startOf("h").minute()).toBe(0);
       expect(instance.startOf("h").second()).toBe(0);
-      expect(expected.clone().startOf("h").second()).not.toBe(0);
+      expect(expected.clone().startOf("h").second() !== 0).toBe(offset % 60e9 !== 0);
       for (const unit of ["d", "w", "M", "Q", "y"] as const) {
         expect(instance.diff("0100-06-15", unit, true)).toBe(
           expected.diff(moment("0100-06-15"), unit, true)

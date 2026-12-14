@@ -1,4 +1,4 @@
-import { expect } from "vitest";
+import { expect, onTestFinished } from "vitest";
 import { yuga } from "@/index.js";
 
 /**
@@ -86,6 +86,7 @@ type Inspect = (value: unknown) => string;
 const { process } = <
   {
     process?: {
+      env?: Record<string, string | undefined>;
       versions?: { node?: string };
       getBuiltinModule?(id: "node:util"): { inspect: Inspect };
     };
@@ -104,3 +105,26 @@ export const inspect: Inspect | null = process?.versions?.node
       throw new Error("util.inspect needs process.getBuiltinModule (Node.js 20.16 or 22.3)");
     }))
   : null;
+
+/**
+ * Sets the system's time zone for the rest of the test, for the tests of a time zone's transitions
+ * through the system's (an instance without a time zone of its own): the unit project runs in any
+ * (`YUGA_TZ`). Node.js reads a runtime change of `TZ` (`Date`, `Intl` and `Temporal.Now`), the
+ * test's end sets it back. A browser can't change its time zone (the browser project's context pins
+ * it), there the test fails unless it's already the one asked for.
+ */
+export const useSystemZone = (zone: string): void => {
+  const env = process?.env;
+
+  if (env) {
+    const before = env["TZ"];
+
+    env["TZ"] = zone;
+    onTestFinished(() => {
+      if (before === undefined) delete env["TZ"];
+      else env["TZ"] = before;
+    });
+  }
+
+  expect(Temporal.Now.timeZoneId(), "the system's time zone").toBe(zone);
+};

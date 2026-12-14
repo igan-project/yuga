@@ -170,7 +170,8 @@ describe("RFC 2822 parsing", () => {
       ["50", 1950],
       ["99", 1999],
     ] as const) {
-      expect(yuga(`01 Jan ${year} 10:00 GMT`).year()).toBe(expected);
+      // NOTE: The year in UTC, 10:00 GMT is still the year before west of -10:00 (American Samoa).
+      expect(yuga(`01 Jan ${year} 10:00 GMT`).utc().year()).toBe(expected);
       expect(yuga(`01 Jan ${year} 10:00 GMT`).valueOf()).toBe(
         rfc(`01 Jan ${year} 10:00 GMT`).valueOf()
       );
