@@ -707,8 +707,13 @@ class Interval {
     try {
       format = formatter(this.start, options);
     } catch {
-      // NOTE: Options `Intl` doesn't take (a symbol, an unknown time zone) are the default ones.
-      format = formatter(this.start, undefined);
+      // NOTE: Options `Intl` doesn't take (a symbol, an unknown time zone) are the default ones, and
+      // a calendar it doesn't know (`Yuga.create` takes any chronology) is the locale's own.
+      try {
+        format = formatter(this.start, undefined);
+      } catch {
+        format = formatter(<yugaType.Yuga>{ ...this.start, $k: "iso8601" }, undefined);
+      }
     }
 
     try {

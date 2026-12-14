@@ -497,13 +497,20 @@ const periodOf = (f: number, day: number, hour: number, minute: number, second: 
         : ((day * 24 + hour) * 60 + minute) * 60 + second;
 
 /**
+ * The date of a rule at an epoch, in its time zone and locale, in the ISO calendar (RFC 5545's,
+ * whatever the global chronology of `yugajs/extension/chronology`).
+ */
+const dateIn = (rule: Compiled, epoch: number): yugaType.Yuga =>
+  Yuga.create(epoch, rule.zone, rule.locale, "iso8601");
+
+/**
  * The index of the period (from the start's, 0) whose wall clock has an epoch, 0 before the start.
  */
 const indexAt = (rule: Compiled, epoch: number): number => {
   if (!(epoch > rule.start)) return 0;
 
   const { f, interval } = rule;
-  const { y, M, D, h, m, s } = Yuga.create(epoch, rule.zone, rule.locale);
+  const { y, M, D, h, m, s } = dateIn(rule, epoch);
   const day = dayNumber(y, M, D);
   const distance =
     f === 0
@@ -586,7 +593,7 @@ const instancesOf = (rule: Compiled, walls: Wall[], from: number): yugaType.Yuga
     if (epoch >= from) epochs.add(epoch);
   }
 
-  return [...epochs].toSorted(ascending).map((epoch) => Yuga.create(epoch, rule.zone, rule.locale));
+  return [...epochs].toSorted(ascending).map((epoch) => dateIn(rule, epoch));
 };
 
 /**
@@ -716,12 +723,7 @@ const positionsOf = (
     }
   }
 
-  return [
-    [...new Set(epochs)]
-      .toSorted(ascending)
-      .map((epoch) => Yuga.create(epoch, rule.zone, rule.locale)),
-    walls,
-  ];
+  return [[...new Set(epochs)].toSorted(ascending).map((epoch) => dateIn(rule, epoch)), walls];
 };
 
 /**

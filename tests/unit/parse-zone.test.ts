@@ -428,3 +428,32 @@ describe("parseZone with iso", () => {
     }
   );
 });
+
+describe("parseZone in another chronology", () => {
+  // NOTE: The chronology the string is read in, the same as `yuga(text, format, locale)`
+  // (`yugajs/extension/chronology`): the instance was ISO.
+  it("should keep the chronology of the config", () => {
+    const hebrew = yuga.parseZone(
+      "5784-08-07 10:00 +02:00",
+      "YYYY-MM-DD HH:mm Z",
+      "he-u-ca-hebrew"
+    );
+    const persian = yuga.parseZone(
+      "1403-02-10 10:00 +03:30",
+      "YYYY-MM-DD HH:mm Z",
+      "en-u-ca-persian"
+    );
+
+    expect([hebrew.chronology(), hebrew.locale(), hebrew.format("YYYY-MM-DD Z")]).toEqual([
+      "hebrew",
+      "he",
+      "5784-08-07 +02:00",
+    ]);
+    expect(+hebrew).toBe(+yuga("5784-08-07 10:00 +02:00", "YYYY-MM-DD HH:mm Z", "he-u-ca-hebrew"));
+    expect([persian.chronology(), persian.format("YYYY-MM-DD Z")]).toEqual([
+      "persian",
+      "1403-02-10 +03:30",
+    ]);
+    expect(yuga.parseZone("2024-05-15 +02:00", "YYYY-MM-DD Z").chronology()).toBe("iso8601");
+  });
+});

@@ -10,8 +10,9 @@ const { date, zone } = fixtures;
 // and the Persian plugin of Day.js (it has the tables of one calendar). Each library does the same
 // work in a row: the first creates the date, the others start from dates created beforehand.
 // The extension computes the Persian and Hebrew calendars (others, such as the Chinese, are
-// Temporal's), an ISO instance only pays a check of its locale name when the extension is
-// installed: the ISO benchmarks below (same as `display` and `manipulate` without it) don't move.
+// Temporal's), an ISO instance only pays a check of its chronology (`$k`, the last one read is
+// cached) when the extension is installed: the ISO benchmarks below (same as `display` and
+// `manipulate` without it) don't move.
 yuga.extend(chronology);
 dayjs.extend(jalaliday);
 

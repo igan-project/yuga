@@ -767,8 +767,18 @@ export const chronology: yuga.Extension<undefined> = (_, Yuga, factory) => {
    * The chronology of a config: its own, the calendar its locale names, the parsed instance's or
    * the global one (see `yuga.$.calendar.chronology`). An unknown calendar is the next one.
    */
+  const resolve = factory.locale;
+  /**
+   * The calendar of a locale tag core resolves, `""` for the others (an unknown locale keeps the
+   * locale, and the chronology too).
+   */
+  const resolvedTag = (tag: unknown, object?: yuga.Locale): string => {
+    const id = tagged(tag);
+
+    return id && resolve(<string>tag, object, true) ? id : "";
+  };
   const chronologyOf = ({ chronology: id, locale, parsable }: yuga.Config): string =>
-    canonical(id) || tagged(locale) || (factory.isYuga(parsable) ? parsable.$k : hooks.id);
+    canonical(id) || resolvedTag(locale) || (factory.isYuga(parsable) ? parsable.$k : hooks.id);
 
   hooks.chronology = chronologyOf;
 
@@ -1115,18 +1125,16 @@ export const chronology: yuga.Extension<undefined> = (_, Yuga, factory) => {
     object?: yuga.Locale
   ) {
     const result = localeOf.call(this, <string>preset, object);
-    const id = tagged(preset);
+    const id = resolvedTag(preset, object);
 
     return id && id !== this.$k ? Yuga.create(this.$e, this.$z, (<Instance>result).$l, id) : result;
   } as Instance["locale"];
 
-  const global = factory.locale;
-
   factory.locale = <yuga.Factory["locale"]>(
     ((preset?: string | yuga.Locale, object?: yuga.Locale, isLocal?: boolean) => {
-      if (!isLocal) hooks.id = tagged(preset) || hooks.id;
+      if (!isLocal) hooks.id = resolvedTag(preset, object) || hooks.id;
 
-      return global(<string>preset, object, <true>isLocal);
+      return resolve(<string>preset, object, <true>isLocal);
     })
   );
 

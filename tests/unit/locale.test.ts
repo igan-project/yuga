@@ -192,6 +192,20 @@ describe("locale", () => {
     locale("en");
   });
 
+  // NOTE: A locale object is registered under its name as given: `"en-u-ca-hebrew"` was `"en"`,
+  // replacing English for every instance.
+  it("should register a locale object under a tag with a calendar as given", () => {
+    const english = locales["en"];
+    const custom = { ...en, name: "custom", weekdays: [..."ABCDEFG"] };
+
+    expect(locale("en-u-ca-hebrew", custom, true)).toBe("en-u-ca-hebrew");
+    expect(locales["en"]).toBe(english);
+    expect(locales["en-u-ca-hebrew"]).toBe(custom);
+    expect(yuga.utc("2024-05-15").format("dddd")).toBe("Wednesday");
+    expect(yuga.utc("2024-05-15").locale("en-u-ca-hebrew").format("dddd")).toBe("D");
+    delete locales["en-u-ca-hebrew"];
+  });
+
   it("should take the calendar out of a tag in linear time", () => {
     const start = performance.now();
 

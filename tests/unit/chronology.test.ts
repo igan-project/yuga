@@ -1750,3 +1750,35 @@ describe("The calendar of a locale name with other parts", () => {
     expect(instance.chronology("iso8601").format("Do")).toBe(date.locale(base).format("Do"));
   });
 });
+
+describe("A rejected locale tag", () => {
+  afterEach(() => {
+    yuga.locale("en");
+    yuga.chronology("iso8601");
+  });
+
+  // NOTE: An unknown locale keeps the locale, and the chronology too: `"!!-u-ca-hebrew"` left the
+  // locale English and set the Hebrew calendar.
+  it.each<[string, yuga.Locale | undefined]>([
+    ["!!-u-ca-hebrew", undefined],
+    ["en-u-ca-persian", <yuga.Locale>(<unknown>{ notALocale: true })],
+    ["xx-u-ca-hebrew", undefined],
+  ])("should keep the chronology for %j", (tag, object) => {
+    const date = yuga.utc("2024-05-15").locale("de").chronology("roc");
+
+    expect(yuga.locale(tag, object)).toBe("en");
+    expect(yuga.chronology()).toBe("iso8601");
+    expect([date.locale(tag, object).locale(), date.locale(tag, object).chronology()]).toEqual([
+      "de",
+      "roc",
+    ]);
+    // NOTE: Without the object `"en-u-ca-persian"` resolves.
+    expect(yuga("2024-05-15", { locale: tag }).chronology()).toBe(object ? "persian" : "iso8601");
+  });
+
+  it("should set the chronology of a tag it resolves", () => {
+    expect(yuga.locale("de-u-ca-hebrew")).toBe("de");
+    expect(yuga.chronology()).toBe("hebrew");
+    expect(yuga.utc("2024-05-15").locale("fr-u-ca-persian").chronology()).toBe("persian");
+  });
+});
