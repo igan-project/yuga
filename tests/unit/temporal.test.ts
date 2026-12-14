@@ -1050,9 +1050,13 @@ describe("Fast paths", () => {
   it("should get utcOffset from the cached fields", () => {
     for (const epoch of epochs) {
       for (const instance of instancesOf(epoch)) {
-        const offset = Temporal.Instant.fromEpochMilliseconds(epoch).toZonedDateTimeISO(
+        const exact = Temporal.Instant.fromEpochMilliseconds(epoch).toZonedDateTimeISO(
           instance.tz()
         ).offsetNanoseconds;
+        // NOTE: The system's time zone reads the offset off `Date`, which truncates one in seconds
+        // to minutes (Los Angeles's local mean time, -07:52:58, is -07:52), then both are rounded
+        // to 15 minutes.
+        const offset = instance.$z ? exact : Math.trunc(exact / 6e10) * 6e10;
 
         expect(instance.utcOffset()).toBe(-Math.round(-offset / 9e11) * 15 + 0);
       }
