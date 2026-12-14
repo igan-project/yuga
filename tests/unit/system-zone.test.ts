@@ -3,7 +3,7 @@ import { yuga } from "@/index.js";
 import { forgetSystemZone } from "@/internal.js";
 import { parseZone } from "@/plugin/parse-zone/index.js";
 import moment from "moment";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished } from "vitest";
 
 yuga.plug(parseZone);
 
@@ -107,6 +107,15 @@ describe("System time zone", () => {
   });
 
   it("should read a parseZone wall clock only Date reads in UTC, whatever the system's zone", () => {
+    // NOTE: Moment.js falls back to `Date` for these, and warns about it once. The fallback is what
+    // the test compares against, the warning is only noise.
+    const { suppressDeprecationWarnings } = moment;
+
+    moment.suppressDeprecationWarnings = true;
+    onTestFinished(() => {
+      moment.suppressDeprecationWarnings = suppressDeprecationWarnings;
+    });
+
     for (const timeZone of ["America/New_York", "Asia/Jerusalem", "Asia/Kolkata"]) {
       env["TZ"] = timeZone;
 
