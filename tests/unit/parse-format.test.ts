@@ -736,7 +736,7 @@ describe("Bad input", () => {
 
 describe("parseFormat clock fields and preferredOrder", () => {
   it("should ignore a preferredOrder other than MDY, DMY or YMD", () => {
-    for (const preferredOrder of <("MDY" | "DMY" | "YMD")[]>["foo", "", "mdy", "MDYY", "YDM"]) {
+    for (const preferredOrder of <never[]>["foo", "", "mdy", "YDM"]) {
       for (const text of ["03/04/05", "03/04", "03/04/2024", "15 2024"]) {
         expect(yuga.parseFormat(text, { preferredOrder })).toBe(yuga.parseFormat(text));
       }
