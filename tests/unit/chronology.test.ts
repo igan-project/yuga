@@ -1850,49 +1850,50 @@ describe("Never throws", () => {
       }
     });
 
+    // NOTE: A browser doesn't load the module again (`vi.resetModules` only clears Node's), its
+    // years read before are kept: the dates here are in years no other test reads, and the real
+    // dates are read after (a year the engine can't read is Temporal's, the same dates).
     it("should use Temporal's date when a month has a day 0", async () => {
-      const real = yuga.utc("2057-09-28").chronology("chinese");
       const fresh = await load();
+      let calls = 0;
 
-      // NOTE: 2057-09-28 is the Chinese M09 0 in WebKit: the month's length isn't 29 or 30.
-      fake((args) => {
-        const date = new PlainDate(...args);
+      // NOTE: WebKit has months with a day 0 (2057-09-28 is the Chinese M09 0): not 29 or 30 days.
+      fake(([year, , , id]) => {
+        if (id !== "chinese" || year !== 1881 || ++calls !== 2) return undefined;
 
-        return args[0] === 2057 && args[1] === 9 && args[2] === 28
-          ? new Proxy(date, {
-              get: (target, key) =>
-                key === "day"
-                  ? 0
-                  : typeof target[key as keyof typeof target] === "function"
-                    ? (<(...a: unknown[]) => unknown>target[key as keyof typeof target]).bind(
-                        target
-                      )
-                    : target[key as keyof typeof target],
-            })
-          : date;
+        const date = new PlainDate(...(<ConstructorParameters<typeof PlainDate>>[1881, 1, 1, id]));
+
+        return new Proxy(date, {
+          get: (target, key) => (key === "day" ? 0 : Reflect.get(target, key)),
+        });
       });
 
-      const date = fresh.utc("2057-09-28").chronology("chinese");
+      const date = fresh.utc("1881-03-10").chronology("chinese");
+      const real = yuga.utc("1881-03-10").chronology("chinese");
 
-      expect([date.year(), date.month()]).toEqual([real.year(), real.month()]);
-      expect(date.date()).toBe(0);
+      expect(calls).toBeGreaterThan(1);
+      expect([date.year(), date.month(), date.date()]).toEqual([
+        real.year(),
+        real.month(),
+        real.date(),
+      ]);
       expect(date.isValid()).toBe(true);
     });
 
     it("should use Temporal's date when the engine can't read the first date of a year", async () => {
       const fresh = await load();
-      const real = yuga.utc("2024-02-20").chronology("chinese");
       let failed = false;
 
       // NOTE: The first read of the first day of a Chinese year fails: the year has no months.
       fake(([year, , , id]) => {
-        if (id === "chinese" && !failed && year === 2024) {
+        if (id === "chinese" && !failed && year === 1873) {
           failed = true;
           throw new RangeError("Failed to read calendar fields");
         }
       });
 
-      const date = fresh.utc("2024-02-20").chronology("chinese");
+      const date = fresh.utc("1873-03-10").chronology("chinese");
+      const real = yuga.utc("1873-03-10").chronology("chinese");
 
       expect(failed).toBe(true);
       expect([date.year(), date.month(), date.date()]).toEqual([
