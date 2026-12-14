@@ -6,7 +6,7 @@ import utc from "dayjs/plugin/utc.js";
 import { fc, test } from "@fast-check/vitest";
 import { describe, expect, it } from "vitest";
 import * as arb from "./arbitraries.js";
-import { zoned } from "./helpers.js";
+import { useSystemZone, zoned } from "./helpers.js";
 
 dayjs.extend(utc);
 
@@ -36,6 +36,54 @@ const weekStarting = (weekStart: number): yuga.Locale => ({
   name: `week-${weekStart}`,
   weekStart,
 });
+
+/**
+ * A wall clock in New York.
+ */
+const newYork = (value: string) => yuga.tz(value, "America/New_York");
+
+/**
+ * Whether a wall clock isn't on the hour.
+ */
+const offHour = (wall: Temporal.PlainDateTime) =>
+  wall.minute !== 0 || wall.second !== 0 || wall.millisecond !== 0;
+
+/**
+ * Whether a DST gap only partly skips the wall-clock hour of an epoch in the system's time zone, or
+ * the hour after it: a gap within an hour of the epoch that starts or ends off the hour.
+ */
+const partlySkipped = (epoch: number) => {
+  const instant = Temporal.Instant.fromEpochMilliseconds(epoch).toZonedDateTimeISO(
+    Temporal.Now.timeZoneId()
+  );
+  return (["previous", "next"] as const).some((direction) => {
+    const transition = instant.getTimeZoneTransition(direction);
+
+    if (!transition || Math.abs(transition.epochMilliseconds - epoch) > 72e5) return false;
+
+    const before = transition.subtract({ nanoseconds: 1 });
+
+    // NOTE: The skipped wall clocks run from the one after `before` to the transition's.
+    return (
+      transition.offsetNanoseconds > before.offsetNanoseconds &&
+      (offHour(before.toPlainDateTime().add({ nanoseconds: 1 })) ||
+        offHour(transition.toPlainDateTime()))
+    );
+  });
+};
+
+/**
+ * Whether the system's time zone has a wall clock once (not in a DST gap or repeated hour).
+ */
+const once = (wall: Temporal.PlainDateTime) => {
+  try {
+    wall.toZonedDateTime(Temporal.Now.timeZoneId(), { disambiguation: "reject" });
+
+    return true;
+  } catch {
+    return false;
+  }
+};
 
 /**
  * The ISO date of an instance (`YYYY-MM-DD`, years 0-99 included).
@@ -69,13 +117,20 @@ describe("Manipulate", () => {
       "should add to %s in %s",
       (value, unit) => {
         const instance = yuga(value);
-        const expected = dayjs(value);
 
         for (const amount of amounts) {
-          expect(+instance.add(amount, unit as yuga.Unit)).toBe(+expected.add(amount, loose(unit)));
-          expect(+instance.subtract(amount, unit as yuga.Unit)).toBe(
-            +expected.subtract(amount, loose(unit))
-          );
+          // NOTE: Day.js's month setter goes through the 1st of the target month, so it moves a time
+          // out of a DST gap there (see "Intentional deviations") and misses a day the system's
+          // time zone skipped (Kiritimati's 1994-12-31, 1969-12-31 + 25 years is 1994-12-01 in
+          // Day.js). Moment adds whole months and years the same as yuga, and rounds fractions,
+          // which yuga and Day.js truncate.
+          const moved = (sign: number) =>
+            /^(M|month|y|Year)$/.test(unit) && Number.isInteger(amount)
+              ? +moment(value).add(sign * amount, <moment.unitOfTime.DurationConstructor>unit)
+              : +dayjs(value).add(sign * amount, loose(unit));
+
+          expect(+instance.add(amount, unit as yuga.Unit)).toBe(moved(1));
+          expect(+instance.subtract(amount, unit as yuga.Unit)).toBe(moved(-1));
         }
       }
     );
@@ -127,6 +182,9 @@ describe("Manipulate", () => {
     });
 
     it("should keep the wall clock for days and the absolute time for hours across DST", () => {
+      // NOTE: DST starts on 2024-03-10 at 02:00 in New York.
+      useSystemZone("America/New_York");
+
       const instance = yuga("2024-03-09 12:00");
 
       expect(instance.add(1, "d").hour()).toBe(12);
@@ -273,6 +331,8 @@ describe("Manipulate", () => {
     });
 
     it("should handle DST days", () => {
+      useSystemZone("America/New_York");
+
       const spring = yuga("2024-03-10 12:00");
       const fall = yuga("2024-11-03 12:00");
 
@@ -286,6 +346,8 @@ describe("Manipulate", () => {
     });
 
     it("should keep the offset of the repeated hour (Day.js moves to the first one)", () => {
+      useSystemZone("America/New_York");
+
       // NOTE: The second 01:30 on 2024-11-03 (EST).
       const instance = yuga("2024-11-03T06:30:20.500Z");
 
@@ -366,10 +428,14 @@ describe("Manipulate", () => {
     it("should read lowercase q as a quarter", () => {
       // NOTE: Day.js core adds 1 ms for "q" (and "Q"), Moment ignores lowercase "q".
       expect(+dayjs("2024-05-15").add(1, loose("q"))).toBe(+dayjs("2024-05-15") + 1);
-      expect(yuga("2024-05-15 10:20").add(1, "q").toISOString()).toBe("2024-08-15T14:20:00.000Z");
-      expect(yuga("2024-11-30").add(-2, "q").toISOString()).toBe("2024-05-30T04:00:00.000Z");
-      expect(yuga("2024-05-15 10:20").startOf("q").toISOString()).toBe("2024-04-01T04:00:00.000Z");
-      expect(yuga("2024-02-15").endOf("q").toISOString()).toBe("2024-04-01T03:59:59.999Z");
+      expect(newYork("2024-05-15 10:20").add(1, "q").toISOString()).toBe(
+        "2024-08-15T14:20:00.000Z"
+      );
+      expect(newYork("2024-11-30").add(-2, "q").toISOString()).toBe("2024-05-30T04:00:00.000Z");
+      expect(newYork("2024-05-15 10:20").startOf("q").toISOString()).toBe(
+        "2024-04-01T04:00:00.000Z"
+      );
+      expect(newYork("2024-02-15").endOf("q").toISOString()).toBe("2024-04-01T03:59:59.999Z");
     });
 
     it("should truncate fractional months, quarters and years", () => {
@@ -407,6 +473,8 @@ describe("Manipulate", () => {
     });
 
     it("should add months into a DST gap on the 1st the same as Moment (Day.js moves forward)", () => {
+      useSystemZone("America/New_York");
+
       // NOTE: DST started on 1990-04-01 in New York, Day.js's month setter goes through the 1st of
       // the target month (`date(1)`), which moves 02:30 to 03:30 and keeps it on the 30th.
       const value = "1990-03-30 02:30";
@@ -492,10 +560,20 @@ describe("Manipulate", () => {
             : dayjs(epoch).add(amount, unit).subtract(amount, unit);
 
         // NOTE: Absolute units always round trip, calendar units unless the date is clamped
-        // (Jan 31 + 1 month is Feb 29) or the time is in a DST gap or repeated hour.
+        // (Jan 31 + 1 month is Feb 29) or the wall clock, before or after, is in a DST gap or
+        // repeated hour of the system's time zone.
+        const wall = instance.toTemporal()!.toPlainDateTime();
         const roundTrips =
           absolute.includes(unit as (typeof absolute)[number]) ||
-          (instance.date() <= 28 && instance.hour() !== 1 && instance.hour() !== 2);
+          (instance.date() <= 28 &&
+            once(wall) &&
+            once(
+              wall.add({
+                [{ d: "days", w: "weeks", M: "months", q: "months", y: "years" }[
+                  unit as (typeof calendar)[number] | "q"
+                ]]: unit === "q" ? amount * 3 : amount,
+              })
+            ));
 
         expect(+back).toBe(+expected);
         expect(+back).toBe(roundTrips ? epoch : +expected);
@@ -514,35 +592,35 @@ describe("Manipulate", () => {
       const start = instance.startOf(unit);
       const end = instance.endOf(unit);
 
-      // NOTE: Day.js core has no quarters (nor ISO weeks), and moves the second repeated hour
-      // of a fall back to the first one, Moment keeps it the same as yuga.
-      const [referenceStart, referenceEnd] =
-        unit === "q" || unit === "isoWeek" || unit === "h" || unit === "m" || unit === "s"
-          ? [
-              moment(epoch).startOf(unit === "q" ? "Q" : unit),
-              moment(epoch).endOf(unit === "q" ? "Q" : unit),
-            ]
-          : [dayjs(epoch).startOf(unit), dayjs(epoch).endOf(unit)];
+      // NOTE: Day.js core has no quarters (nor ISO weeks), moves the second repeated hour of a
+      // fall back to the first one (where DST ends at midnight, Santiago or Casablanca, the end of
+      // a day is in it) and ends a year in a day the time zone skipped (Kiritimati's 1994-12-31),
+      // Moment keeps them the same as yuga.
+      // In an hour a DST gap only partly skips (Chatham's 02:45 to 03:45, Lord Howe's 30 minutes),
+      // Moment's hour runs into the next one: those are checked for the instance alone, see #267
+      // (https://github.com/igan-project/yuga/issues/267).
+      const oracle = unit === "h" && partlySkipped(epoch) ? null : moment(epoch);
+      const reference = (bound: "startOf" | "endOf", value: yuga.Yuga) =>
+        oracle ? +oracle.clone()[bound](unit === "q" ? "Q" : unit) : +value;
 
       expect(+start).toBeLessThanOrEqual(epoch);
       expect(+end).toBeGreaterThanOrEqual(epoch);
-      expect(+start).toBe(+referenceStart);
-      expect(+end).toBe(+referenceEnd);
+      expect(+start).toBe(reference("startOf", start));
+      expect(+end).toBe(reference("endOf", end));
     });
 
     test.prop([inRange, arb.unit(["y", "q", "M", "w", "d", "h", "m", "s"])], { numRuns: 1500 })(
       "should end any unit 1 ms before the start of the next one",
       (epoch, unit) => {
         const instance = yuga(epoch);
-        const next = instance.startOf(unit).add(1, unit);
-
-        // NOTE: Moment for the units Day.js core lacks or moves (quarters, the repeated hour).
-        const reference =
-          unit === "q" || unit === "h" || unit === "m" || unit === "s"
-            ? moment(epoch)
-                .startOf(unit === "q" ? "Q" : unit)
-                .add(1, unit === "q" ? "Q" : unit)
-            : dayjs(epoch).startOf(unit).add(1, unit);
+        // NOTE: The start of the next unit, a unit after this one's start and started again: a
+        // start a DST gap moved (Santiago skipped the midnight of 1976-10-10, the week starts at
+        // 01:00) moves the next one by as much, the next week starts at 00:00.
+        const next = instance.startOf(unit).add(1, unit).startOf(unit);
+        const reference = moment(epoch)
+          .startOf(unit === "q" ? "Q" : unit)
+          .add(1, unit === "q" ? "Q" : unit)
+          .startOf(unit === "q" ? "Q" : unit);
 
         expect(+instance.endOf(unit) + 1).toBe(+next);
         expect(+next.startOf(unit)).toBe(+next);
@@ -568,8 +646,10 @@ describe("Manipulate", () => {
       expect(yuga(8.64e15).endOf("s").isValid()).toBe(false);
       expect(+yuga(8.64e15).startOf("s")).toBe(8.64e15);
       // NOTE: New York's offset is -04:56:02 at the start of the range, its minute starts before it.
-      expect(+yuga(-8.64e15).startOf("m")).toBeNaN();
-      expect(+yuga(-8.64e15).endOf("m")).toBe(-8.64e15 + 1999);
+      const first = yuga.tz(-8.64e15, "America/New_York");
+
+      expect(+first.startOf("m")).toBeNaN();
+      expect(+first.endOf("m")).toBe(-8.64e15 + 1999);
       expect(+yuga(-8.64e15, { utc: true }).startOf("h")).toBe(-8.64e15);
       expect(+yuga(8.64e15, { utc: true }).endOf("h")).toBeNaN();
       // NOTE: The second has no end in the range, the same as Day.js and Moment.js (and `"d"`).
