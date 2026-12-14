@@ -67,6 +67,20 @@ describe("System time zone", () => {
     expect(before.offsetName("long")).toBe("Japan Standard Time");
   });
 
+  it("should read a wall clock at the new offset after TZ changes to another", () => {
+    env["TZ"] = "America/New_York";
+    // NOTE: Arithmetic reads the id again when the cached one's offset is another (any earlier test's).
+    yuga(Date.UTC(2024, 4, 15)).add(1, "day");
+
+    expect(yuga("2024-05-15 10:30").toISOString()).toBe("2024-05-15T14:30:00.000Z");
+
+    // NOTE: The cached id is still New York's, `Date` has another offset for the wall clock.
+    env["TZ"] = "Asia/Kolkata";
+
+    expect(yuga("2024-05-15 10:30").toISOString()).toBe("2024-05-15T05:00:00.000Z");
+    expect(yuga("2024-05-15 10:30").utcOffset()).toBe(330);
+  });
+
   // NOTE: The cached id of the system's time zone stays UTC's, which has London's offset at that
   // instant: the repeated 02:00 is read at its later epoch. https://github.com/igan-project/yuga/issues/264
   it.fails("should read a repeated wall clock after TZ changes to a zone with the same offset", () => {
