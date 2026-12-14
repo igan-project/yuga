@@ -14,12 +14,24 @@ export const temporalCache = (instance: yuga.Yuga): unknown =>
 
 type Inspect = (value: unknown) => string;
 
+const { process } = <
+  {
+    process?: {
+      versions?: { node?: string };
+      getBuiltinModule?(id: "node:util"): { inspect: Inspect };
+    };
+  }
+>(<unknown>globalThis);
+
 /**
  * Node.js's `util.inspect` (what `console.log` prints), typed here since the project doesn't load
- * Node.js's types. `null` in a browser, which has no `process.getBuiltinModule`, so the tests that
- * read it run in Node.js only (`describe.runIf(inspect)`).
+ * Node.js's types. `null` in a browser, so the tests that read it run in Node.js only
+ * (`describe.runIf(inspect)`). In a Node.js without `process.getBuiltinModule` (before 20.16 and
+ * 22.3) they fail rather than skip.
  */
-export const inspect: Inspect | null =
-  (<{ process?: { getBuiltinModule?(id: "node:util"): { inspect: Inspect } } }>(
-    (<unknown>globalThis)
-  )).process?.getBuiltinModule?.("node:util").inspect ?? null;
+export const inspect: Inspect | null = process?.versions?.node
+  ? (process.getBuiltinModule?.("node:util").inspect ??
+    (() => {
+      throw new Error("util.inspect needs process.getBuiltinModule (Node.js 20.16 or 22.3)");
+    }))
+  : null;

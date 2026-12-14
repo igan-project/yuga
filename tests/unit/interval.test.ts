@@ -1068,6 +1068,30 @@ describe.runIf(inspect)("inspect", () => {
     expect(inspect!(create())).toBe(expected);
   });
 
+  it("should inspect the ends in the ISO calendar whatever the chronology", () => {
+    const start = Yuga.create(Date.UTC(2024, 4, 15), "UTC", "en", "hebrew");
+
+    expect(inspect!(yuga.interval(start, start.add(1, "day")))).toBe(
+      "Interval<2024-05-15T00:00:00.000+00:00/2024-05-16T00:00:00.000+00:00 UTC>"
+    );
+  });
+
+  // NOTE: An instance of another copy of yugajs may have no hook, or print another way.
+  it("should inspect without core's hook", () => {
+    const prototype = <Record<symbol, unknown>>(<unknown>Yuga.prototype);
+    const key = Symbol.for("nodejs.util.inspect.custom");
+    const hook = prototype[key];
+
+    try {
+      delete prototype[key];
+      expect(inspect!(yuga.interval("2024-05-15 10:20", "2024-05-16 10:20"))).toBe(
+        "Interval<2024-05-15T10:20:00.000-04:00/2024-05-16T10:20:00.000-04:00 America/New_York>"
+      );
+    } finally {
+      prototype[key] = hook;
+    }
+  });
+
   it("should inspect in English whatever the locale, and nested", () => {
     expect(inspect!(yuga.interval("2024-05-15", "2024-05-16").locale("ar"))).toBe(
       "Interval<2024-05-15T00:00:00.000-04:00/2024-05-16T00:00:00.000-04:00 America/New_York>"

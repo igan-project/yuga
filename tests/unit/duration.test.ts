@@ -878,6 +878,9 @@ describe.runIf(inspect)("inspect", () => {
     // NOTE: Its `toISOString` is "P0D" (Day.js's), inspecting tells it from an empty one.
     [() => yuga.duration(1, <never>"bogus"), "Duration<Invalid Duration>"],
     [() => yuga.duration(NaN), "Duration<Invalid Duration>"],
+    // NOTE: Invalid for `humanize` too, its `toISOString` is "PInfinityY".
+    [() => yuga.duration(Infinity), "Duration<Invalid Duration>"],
+    [() => yuga.duration(-Infinity, "days"), "Duration<Invalid Duration>"],
   ])("should inspect %s as %s", (create, expected) => {
     expect(inspect!(create())).toBe(expected);
   });

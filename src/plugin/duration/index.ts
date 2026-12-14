@@ -441,11 +441,12 @@ class Duration {
 }
 
 // NOTE: How `console.log` and `util.inspect` print durations in Node.js (`Duration<PT1H30M>`),
-// assigned here since the key isn't a `unique symbol` TypeScript can declare. `toISOString` is
-// `"P0D"` for an invalid duration (Day.js's), which isn't how one should look when debugging.
+// assigned here since the key isn't a `unique symbol` TypeScript can declare. An invalid (`NaN`) or
+// infinite duration is invalid, the same as for `humanize`, where `toISOString` is `"P0D"` (Day.js's)
+// or `"PInfinityY"`.
 (<Record<symbol, unknown>>(<unknown>Duration.prototype))[Symbol.for("nodejs.util.inspect.custom")] =
   function (this: Duration) {
-    return `Duration<${this.$ms === this.$ms ? this.toISOString() : "Invalid Duration"}>`;
+    return `Duration<${Number.isFinite(this.$ms) ? this.toISOString() : "Invalid Duration"}>`;
   };
 
 /**
