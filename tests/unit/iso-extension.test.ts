@@ -385,7 +385,8 @@ describe("yugajs/extension/iso", () => {
 
 describe("ISO strings, edge cases", () => {
   it("should hand text that isn't ISO to Date", () => {
-    expect(yuga("2024 May 15").format("YYYY-MM-DD")).toBe("2024-05-15");
+    // NOTE: Whatever Date makes of it, WebKit's Date reads no year-first text.
+    expect(+yuga("2024 May 15")).toBe(Date.parse("2024 May 15"));
   });
 
   it("should read an hour without minutes", () => {
