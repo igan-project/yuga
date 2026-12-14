@@ -280,4 +280,38 @@ describe("format", () => {
       ).toBe("1er");
     });
   });
+
+  describe("Locales with missing names", () => {
+    const short = {
+      ...en,
+      name: "short-names",
+      months: [],
+      weekdays: [],
+      monthsShort: undefined,
+      weekdaysShort: undefined,
+      weekdaysMin: undefined,
+    };
+
+    it("should format the missing names as empty", () => {
+      expect(yuga(0).locale(short).format("MMM")).toBe("");
+      expect(yuga(0).locale(short).format("MMMM")).toBe("");
+      expect(yuga(0).locale(short).format("dddd")).toBe("");
+      expect(yuga(0).locale(short).format("D MMMM")).toBe("31 ");
+    });
+  });
+
+  describe("Ordinals with a single bracket", () => {
+    it("should keep an opening or a closing bracket", () => {
+      expect(
+        yuga("2024-05-01")
+          .locale({ ...en, name: "ob", ordinal: (n) => `${n}[a` })
+          .format("Do")
+      ).toBe("1[a");
+      expect(
+        yuga("2024-05-01")
+          .locale({ ...en, name: "cb", ordinal: (n) => `${n}]a` })
+          .format("Do")
+      ).toBe("1]a");
+    });
+  });
 });
