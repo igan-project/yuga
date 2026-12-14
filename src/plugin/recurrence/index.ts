@@ -411,6 +411,8 @@ type Compiled = {
 };
 
 let factory: yugaType.Factory;
+// NOTE: The parts of the rules no day matches (see `compile`).
+const never = new Set<string | false>();
 let Yuga: yugaType.YugaClass;
 
 /**
@@ -1349,12 +1351,31 @@ const compile = (options: yugaType.RecurrenceRule, f: number): Compiled => {
   // secondly rule, each query). Read from the start's day up to the first day that matches, for at
   // most a 400-year cycle of 146,097 days (after which the calendar and the weekdays repeat, it's a
   // whole number of weeks), or to the day after `until` (its day in any time zone) when sooner.
+  // NOTE: perf, an endless rule no day of a cycle matches is kept by the parts `matches` reads (the
+  // last 100 or so), so a copy (`with`, `tz`, `locale`) isn't read again.
   const span = Math.min(146097, Math.floor(rule.until / 864e5) - day + 2);
-  let ahead = 0;
+  const key =
+    span > 146096 &&
+    JSON.stringify([
+      f === 1,
+      rule.byMonth,
+      byWeekNo,
+      byYearDay,
+      rule.byMonthDay,
+      rule.weekdays,
+      rule.ordinals,
+      weekStart,
+    ]);
+  let ahead = key && never.has(key) ? span : 0;
 
   while (ahead < span && !matches(rule, day + ahead)) ahead++;
 
-  if (ahead >= span) rule.maxIterations = -1;
+  if (ahead >= span) {
+    rule.maxIterations = -1;
+    // NOTE: At most 100 kept, the set starts over past them.
+    if (never.size > 99) never.clear();
+    never.add(key);
+  }
 
   // NOTE: perf, from each weekday the days to the next one a day can be on (0 when it can, or when
   // any can). Faster than weekly, `matches` rules a day out.

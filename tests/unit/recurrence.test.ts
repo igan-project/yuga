@@ -839,6 +839,32 @@ describe("Semantics", () => {
     expect(workOf(near("2024-02-01")(), near("2024-02-01"))).toBeLessThanOrEqual(100);
     expect(near("2024-02-01")().next()).toBeNull();
 
+    // NOTE: A copy (`with`, `tz`, `locale`) of an endless one isn't read again, its date parts are
+    // kept. A copy with days that match has occurrences.
+    const endlessRule = yuga.recurrence({ ...impossible, byMonth: [1, 3] }, start);
+
+    expect(
+      workOf(endlessRule, (of) => [of.with({ interval: 2 }), of.tz("Asia/Tokyo"), of.locale("fr")])
+    ).toBeLessThanOrEqual(4);
+    expect(iso(endlessRule.with({ byMonthDay: 1, count: 2 }).all())).toEqual([
+      "2024-01-01T00:00:00+00:00",
+      "2024-01-01T00:00:01+00:00",
+    ]);
+    expect(endlessRule.tz("Asia/Tokyo").with({ byYearDay: 62 }).next(start)?.toISOString()).toBe(
+      "2024-03-01T15:00:00.000Z"
+    );
+
+    // NOTE: At most 100 are kept: past them, the first is read again.
+    const december = (n: number) =>
+      yuga.recurrence({ freq: "daily", byMonth: 12, byYearDay: n }, start);
+    const first = december(1);
+
+    expect(workOf(first, (of) => of.with({ interval: 2 }))).toBeLessThanOrEqual(4);
+
+    for (let n = 2; n <= 101; n++) december(n);
+
+    expect(workOf(first, (of) => of.with({ interval: 2 }))).toBeGreaterThan(1e4);
+
     // NOTE: A rule with a day before `until` (in its time zone) still has it, and one whose next
     // day is after it has none.
     const kiritimati = yuga.tz("2024-01-01", "Pacific/Kiritimati");
