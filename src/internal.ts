@@ -226,8 +226,13 @@ export const timeClip = (epoch: number): number =>
   Math.abs(epoch) <= 8.64e15 ? Math.trunc(epoch) + 0 : NaN;
 
 /**
+ * The system's time zone.
+ */
+export const systemZoneId = (): string => Temporal.Now.timeZoneId();
+
+/**
  * Builds the zoned date time of epoch milliseconds, `null` when invalid. An `undefined` time zone
- * is the system's (`Temporal.Now.timeZoneId()`).
+ * is the system's (`systemZoneId`).
  *
  * NOTE: This is the only place instances build a `Temporal.ZonedDateTime`, see `Yuga#$T`.
  */
@@ -236,7 +241,7 @@ export const fromEpoch = (
   timeZone: string | undefined
 ): Temporal.ZonedDateTime | null =>
   epoch === epoch
-    ? new Temporal.ZonedDateTime(BigInt(epoch) * 1_000_000n, timeZone ?? Temporal.Now.timeZoneId())
+    ? new Temporal.ZonedDateTime(BigInt(epoch) * 1_000_000n, timeZone ?? systemZoneId())
     : null;
 
 /**
@@ -344,12 +349,11 @@ const probe = new Date(0);
  */
 export const systemWindowOf = (instance: yuga.Yuga): OffsetWindow => {
   const $e = instance.$e;
-  let window = offsetWindowOf($e, (systemZone ??= Temporal.Now.timeZoneId()));
+  let window = offsetWindowOf($e, (systemZone ??= systemZoneId()));
   // NOTE: perf, a division rather than `%`, which is slow on doubles.
   const days = ($e + window[2] - timeOf(instance)) / 864e5;
 
-  if (days !== Math.floor(days))
-    window = offsetWindowOf($e, (systemZone = Temporal.Now.timeZoneId()));
+  if (days !== Math.floor(days)) window = offsetWindowOf($e, (systemZone = systemZoneId()));
 
   return window;
 };
@@ -359,8 +363,7 @@ export const systemWindowOf = (instance: yuga.Yuga): OffsetWindow => {
  * fields rather than the calendar's date (see `wallOf`).
  */
 export const isoWallOf = (instance: yuga.Yuga): Wall => {
-  const writable = <Writable>instance;
-  const c = writable.$c ?? (instance.year(), writable.$c!);
+  const c = fieldsOf(instance);
   const at = c.length > 10 ? 10 : 0;
 
   return [c[at]!, c[at + 1]!, c[at + 2]!, c[3]!, c[4]!, c[5]!, c[6]!];
@@ -484,7 +487,7 @@ export const fromWall = (wall: Wall, timeZone: string | undefined, prefer?: yuga
       // be stale after a runtime change of `TZ`, see `systemWindowOf`).
       const utc = Date.UTC(year, month, date, hour, minute, second, millisecond);
       const window =
-        Math.abs(utc) < 8.63e15 && offsetWindowOf(utc, (systemZone ??= Temporal.Now.timeZoneId()));
+        Math.abs(utc) < 8.63e15 && offsetWindowOf(utc, (systemZone ??= systemZoneId()));
 
       if (window && utc - 1.728e8 >= window[0] && utc + 1.728e8 < window[1]) {
         probe.setTime(utc - window[2]);
@@ -626,8 +629,7 @@ export const hasCalendar = (instance: yuga.Yuga): boolean =>
  * (CI's Xeon). Invalid fields are all `NaN`.
  */
 export const weekOfYear = (instance: yuga.Yuga, weekStart: number, minimalDays: number): number => {
-  const writable = <Writable>instance;
-  const fields = writable.$c ?? (instance.year(), writable.$c!);
+  const fields = fieldsOf(instance);
   // NOTE: In another calendar the ISO date is after the calendar's.
   const at = hasCalendar(instance) ? 10 : 0;
   const y = fields[at]!;
@@ -749,14 +751,19 @@ export const fieldsAt = (epoch: number, timeZone: string | undefined): number[] 
 const utcWindow: OffsetWindow = [-Infinity, Infinity, 0];
 
 /**
+ * The cached unit fields of an instance and its offset (see `fieldsAt`), all of them computed
+ * together on the first read of any (the cascade).
+ */
+export const fieldsOf = (instance: yuga.Yuga): number[] =>
+  ((<Writable>instance).$c ??= fieldsAt(instance.$e, instance.$z));
+
+/**
  * The wall-clock values of an instance.
  */
 export const wallOf = (instance: yuga.Yuga): Wall => {
   // NOTE: perf, reads the fields cache rather than going through seven accessors, and copies it
-  // into an array literal (faster than `slice`). A call builds the cache (a property read could be
-  // dropped by the minifier).
-  const writable = <Writable>instance;
-  const c = writable.$c ?? (instance.year(), writable.$c!);
+  // into an array literal (faster than `slice`).
+  const c = fieldsOf(instance);
 
   return [c[0]!, c[1]!, c[2]!, c[3]!, c[4]!, c[5]!, c[6]!];
 };
