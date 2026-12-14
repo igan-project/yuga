@@ -112,14 +112,18 @@ export const settle = (result: unknown): unknown => {
   }
   // NOTE: luxon's `DateTime`.
   if (result instanceof DateTime) return result.day;
+  // NOTE: js-joda's `ZonedDateTime`, `LocalDateTime` and `LocalDate` (an `Instant` has no fields).
+  if (typeof (<{ dayOfMonth?: unknown }>result).dayOfMonth === "function") {
+    return (<{ dayOfMonth: () => number }>result).dayOfMonth();
+  }
 
   return result;
 };
 
 /**
  * A benchmark comparing the libraries that have an equivalent (keyed by name: yugajs, dayjs, luxon,
- * moment and date-fns), in a short time so the whole suite stays fast. Each result is read (see
- * `settle`). Libraries without an equivalent are left out, a single one runs on its own.
+ * moment, date-fns and js-joda), in a short time so the whole suite stays fast. Each result is read
+ * (see `settle`). Libraries without an equivalent are left out, a single one runs on its own.
  */
 export const compare =
   (fns: Record<string, () => unknown>, time = 50) =>

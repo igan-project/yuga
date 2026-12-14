@@ -10,6 +10,16 @@ import { describe, expect, it } from "vitest";
  */
 const epochs = fc.integer({ min: Date.UTC(1000, 0, 2), max: Date.UTC(9999, 11, 30) });
 
+/**
+ * The system's time zone, the one of an instance read without a time zone or an offset.
+ */
+const system = Temporal.Now.timeZoneId();
+
+/**
+ * A wall clock in the system's time zone, by Temporal.
+ */
+const local = (wall: string) => Temporal.PlainDateTime.from(wall).toZonedDateTime(system);
+
 // NOTE: Core alone, `iso-extension.test.ts` has the forms `yugajs/extension/iso` reads.
 describe("ISO 8601 in core", () => {
   it.each([
@@ -17,8 +27,8 @@ describe("ISO 8601 in core", () => {
     ["2024-06-30T23:59:60Z", "2024-06-30T23:59:59.000Z"],
     ["2024-06-30T23:59:60.5Z", "2024-06-30T23:59:59.500Z"],
     ["2024-06-30T23:59:60+02:00", "2024-06-30T21:59:59.000Z"],
-    ["2024-06-30T23:59:60", "2024-07-01T03:59:59.000Z"],
-    ["2024-06-30 23:59:60", "2024-07-01T03:59:59.000Z"],
+    ["2024-06-30T23:59:60", new Date(local("2024-06-30T23:59:59").epochMilliseconds).toISOString()],
+    ["2024-06-30 23:59:60", new Date(local("2024-06-30T23:59:59").epochMilliseconds).toISOString()],
     // NOTE: The same in every engine, Firefox's and WebKit's `Date` reject lowercase.
     ["2024-05-15t10:20:30z", "2024-05-15T10:20:30.000Z"],
     ["2024-05-15T10:20:30.040z", "2024-05-15T10:20:30.040Z"],
@@ -46,7 +56,7 @@ describe("ISO 8601 in core", () => {
     "2024-05-15T10:20:30+05:30:15",
   ])("should be invalid for %s", (input) => {
     expect(yuga(input).isValid()).toBe(false);
-    expect(yuga(input).tz()).toBe("America/New_York");
+    expect(yuga(input).tz()).toBe(system);
   });
 
   it("should keep the hot paths the same as Day.js", () => {
@@ -104,7 +114,9 @@ describe("toISOString(keepOffset)", () => {
     expect(yuga.tz("2024-05-15T10:20:30.04", "Europe/Paris").toISOString(true)).toBe(
       "2024-05-15T10:20:30.004+02:00"
     );
-    expect(yuga("2024-05-15T10:20:30").toISOString(true)).toBe("2024-05-15T10:20:30.000-04:00");
+    expect(yuga("2024-05-15T10:20:30").toISOString(true)).toBe(
+      `2024-05-15T10:20:30.000${local("2024-05-15T10:20:30").offset}`
+    );
     expect(yuga.utc("2024-05-15T10:20:30").toISOString(true)).toBe("2024-05-15T10:20:30.000+00:00");
     expect(yuga.tz("2024-05-15T10:20:30", "Asia/Kolkata").toISOString(true)).toBe(
       "2024-05-15T10:20:30.000+05:30"

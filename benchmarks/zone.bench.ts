@@ -2,10 +2,13 @@ import utc from "dayjs/plugin/utc.js";
 import timezone from "dayjs/plugin/timezone.js";
 import { describe, test } from "vitest";
 import { batch, compare, dateFns, fixtures, instances, inUTC, libraries } from "./libraries.js";
+import { jsJoda, jsJodaInstance } from "./js-joda.js";
 
 const { yuga, DateTime, dayjs } = libraries;
 const { TZDate, getHours, parseISO, tz } = dateFns;
 const { date, zone } = fixtures;
+const { DateTimeFormatter, Instant, LocalDateTime, Locale, ZoneId, ZoneOffset, ZonedDateTime } =
+  jsJoda;
 
 // NOTE: The cases that need more plugins (`customParseFormat`, `advancedFormat`) are in
 // `zone-plugins.bench.ts`: a plugin wraps parsing or `format`, it would slow the Day.js cases of
@@ -23,6 +26,13 @@ describe("Time zones & Temporal", () => {
   const dateFnsZoned = new TZDate(timestamp, zone);
   // NOTE: date-fns's `in` option, the time zone its functions return and read dates in.
   const inZone = tz(zone);
+  // NOTE: js-joda's zones and formatters, built once (see `jsJoda`).
+  const zoneId = ZoneId.of(zone);
+  const jsJodaDate = jsJodaInstance(date);
+  const jsJodaZoned = jsJodaDate.withZoneSameInstant(zoneId);
+  const jsJodaUTC = jsJodaDate.withZoneSameInstant(ZoneOffset.UTC);
+  const wallClockFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
+  const longNameFormatter = DateTimeFormatter.ofPattern("zzzz").withLocale(Locale.US);
   // NOTE: Epochs in the summer and the winter, every other lookup misses the cached offset.
   const winter = Date.UTC(2024, 0, 15, 10);
   let toggle = 0;
@@ -45,6 +55,7 @@ describe("Time zones & Temporal", () => {
       dayjs: () => dayjs.tz("2024-05-15 10:20", zone),
       luxon: () => DateTime.fromSQL("2024-05-15 10:20", { zone }),
       "date-fns": () => parseISO("2024-05-15 10:20", { in: inZone }),
+      "js-joda": () => LocalDateTime.parse("2024-05-15 10:20", wallClockFormatter).atZone(zoneId),
     })
   );
 
@@ -55,6 +66,7 @@ describe("Time zones & Temporal", () => {
       dayjs: () => dayjs.tz(timestamp, zone),
       luxon: () => DateTime.fromMillis(timestamp, { zone }),
       "date-fns": () => new TZDate(timestamp, zone),
+      "js-joda": () => ZonedDateTime.ofInstant(Instant.ofEpochMilli(timestamp), zoneId),
     })
   );
 
@@ -65,6 +77,7 @@ describe("Time zones & Temporal", () => {
       dayjs: () => dayjsDate.tz(zone),
       luxon: () => luxonDate.setZone(zone),
       "date-fns": () => new TZDate(+date, zone),
+      "js-joda": () => jsJodaDate.withZoneSameInstant(zoneId),
     })
   );
 
@@ -74,6 +87,7 @@ describe("Time zones & Temporal", () => {
       yugajs: () => yugaDate.tz(zone, true),
       dayjs: () => dayjsDate.tz(zone, true),
       luxon: () => luxonDate.setZone(zone, { keepLocalTime: true }),
+      "js-joda": () => jsJodaDate.withZoneSameLocal(zoneId),
     })
   );
 
@@ -83,6 +97,7 @@ describe("Time zones & Temporal", () => {
       yugajs: () => yugaZoned.tz(),
       luxon: () => luxonZoned.zoneName,
       "date-fns": () => dateFnsZoned.timeZone,
+      "js-joda": () => jsJodaZoned.zone().id(),
     })
   );
 
@@ -92,6 +107,7 @@ describe("Time zones & Temporal", () => {
       yugajs: () => yugaZoned.offsetName("long"),
       dayjs: () => dayjsZoned.offsetName("long"),
       luxon: () => luxonZoned.offsetNameLong,
+      "js-joda": () => jsJodaZoned.format(longNameFormatter),
     })
   );
 
@@ -103,6 +119,7 @@ describe("Time zones & Temporal", () => {
       luxon: () => luxonDate.toUTC(),
       moment: () => momentDate.clone().utc(),
       "date-fns": () => new TZDate(+date, "UTC"),
+      "js-joda": () => jsJodaDate.withZoneSameInstant(ZoneOffset.UTC),
     })
   );
 
@@ -114,6 +131,7 @@ describe("Time zones & Temporal", () => {
       dayjs: () => dayjsUTC.local(),
       luxon: () => luxonUTC.toLocal(),
       moment: () => momentUTC.clone().local(),
+      "js-joda": () => jsJodaUTC.withZoneSameInstant(ZoneId.SYSTEM),
     })
   );
 
@@ -124,9 +142,11 @@ describe("Time zones & Temporal", () => {
       dayjs: () => dayjs(next()).tz(zone).hour(),
       luxon: () => DateTime.fromMillis(next(), { zone }).hour,
       "date-fns": () => getHours(new TZDate(next(), zone)),
+      "js-joda": () => ZonedDateTime.ofInstant(Instant.ofEpochMilli(next()), zoneId).hour(),
     })
   );
 
+  // NOTE: yugajs only, this and the next case time its own offset cache (js-joda is in the case above).
   // NOTE: The same epoch in two time zones in turn, the other zone was the last one looked up.
   test(
     "fields in alternating time zones",
@@ -143,6 +163,7 @@ describe("Time zones & Temporal", () => {
     })
   );
 
+  // NOTE: The two `toTemporal` cases are yugajs only, js-joda has no `Temporal` objects to convert to.
   test(
     "toTemporal (cold)",
     compare({
@@ -161,6 +182,7 @@ describe("Time zones & Temporal", () => {
     "toInstant",
     compare({
       yugajs: () => yugaDate.toInstant(),
+      "js-joda": () => jsJodaDate.toInstant(),
     })
   );
 
@@ -168,6 +190,7 @@ describe("Time zones & Temporal", () => {
     "toPlainDate",
     compare({
       yugajs: () => yugaDate.toPlainDate(),
+      "js-joda": () => jsJodaDate.toLocalDate(),
     })
   );
 });

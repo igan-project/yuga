@@ -4,6 +4,7 @@ import { fc, test } from "@fast-check/vitest";
 import moment from "moment-timezone";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import * as arb from "./arbitraries.js";
+import { useSystemZone } from "./helpers.js";
 
 beforeAll(() => {
   yuga.extend(isDST);
@@ -52,7 +53,9 @@ describe("isDST", () => {
   });
 
   it("should follow the transitions of the system's time zone", () => {
-    // NOTE: New York in tests, 2024-03-10 at 02:00 and 2024-11-03 at 02:00.
+    // NOTE: New York's, 2024-03-10 at 02:00 and 2024-11-03 at 02:00.
+    useSystemZone("America/New_York");
+
     expect(yuga("2024-03-10T01:59:59.999").isDST()).toBe(false);
     expect(yuga("2024-03-10T03:00").isDST()).toBe(true);
     expect(yuga("2024-11-03T01:30").isDST()).toBe(true);

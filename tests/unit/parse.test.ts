@@ -10,7 +10,7 @@ import moment from "moment";
 import "moment/locale/es.js";
 import "moment/locale/fr.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { checkRatio } from "./helpers.js";
+import { checkRatio, useSystemZone } from "./helpers.js";
 
 yuga.extend(customParseFormat);
 
@@ -71,6 +71,25 @@ describe.concurrent("Parsing", () => {
 const NOW = Date.UTC(2026, 6, 4, 15, 30, 45, 678);
 
 /**
+ * The system's time zone (`TZ`, any one), the one of an instance without one of its own.
+ */
+const system = Temporal.Now.timeZoneId();
+
+/**
+ * `NOW` in the system's time zone, by Temporal.
+ */
+const localNow = Temporal.Instant.fromEpochMilliseconds(NOW).toZonedDateTimeISO(system);
+
+/**
+ * A date and time in the system's time zone, written as `format()` writes it.
+ */
+const local = (date: Temporal.PlainDate, hour = 0, minute = 0) => {
+  const zoned = date.toPlainDateTime({ hour, minute }).toZonedDateTime(system);
+
+  return `${zoned.toPlainDateTime().toString()}${zoned.offset}`;
+};
+
+/**
  * Freezes `Date.now` (which Day.js, Moment.js and yuga all read) at `NOW` for every test of the
  * enclosing `describe`.
  */
@@ -95,7 +114,7 @@ const stateOf = (value: yuga.Yuga | dayjs.Dayjs | moment.Moment) => [
 
 /**
  * Compares every input type against Day.js (core, `customParseFormat`, `utc`, `timezone`) and
- * Moment.js, and Temporal where neither has an equivalent. `TZ` is pinned to "America/New_York".
+ * Moment.js, and Temporal where neither has an equivalent, in the system's time zone (`TZ`).
  */
 describe("Plain inputs", () => {
   describe("undefined (now)", () => {
@@ -121,7 +140,7 @@ describe("Plain inputs", () => {
       expect(utcNow.$z).toBe("UTC");
       expect(utcNow.hour()).toBe(dayjs.utc().hour());
       expect(yuga(undefined, { zone: "Asia/Tokyo" }).date()).toBe(5);
-      expect(yuga().date()).toBe(4);
+      expect(yuga().date()).toBe(localNow.day);
     });
   });
 
@@ -310,7 +329,7 @@ describe("Plain inputs", () => {
       const date = Temporal.PlainDate.from("0050-01-01");
 
       expect(yuga(date).year()).toBe(50);
-      expect(+yuga(date)).toBe(date.toZonedDateTime("America/New_York").epochMilliseconds);
+      expect(+yuga(date)).toBe(date.toZonedDateTime(system).epochMilliseconds);
       expect(yuga(Temporal.PlainDateTime.from("0005-06-15T10:20"), { utc: true }).format()).toBe(
         "0005-06-15T10:20:00Z"
       );
@@ -464,7 +483,10 @@ describe("Strings", () => {
 
   it("should read loose strings as local wall clocks, unlike Date", () => {
     expect(+yuga("2024-05-15")).toBe(+new Date(2024, 4, 15));
-    expect(+yuga("2024-05-15")).not.toBe(Date.parse("2024-05-15"));
+    // NOTE: `Date` reads a date alone as UTC, yuga at the system's offset that day.
+    expect(+yuga("2024-05-15") - Date.parse("2024-05-15")).toBe(
+      -Temporal.PlainDate.from("2024-05-15").toZonedDateTime(system).offsetNanoseconds / 1e6 + 0
+    );
     expect(+yuga("2024-05-15", { utc: true })).toBe(Date.parse("2024-05-15"));
   });
 
@@ -596,6 +618,11 @@ describe("Custom formats", () => {
   });
 
   it.each(cases)("should parse %j as %j in UTC the same as Day.js", (value, format) => {
+    // NOTE: Day.js takes the missing date from the system's time zone, yuga from UTC (see "should
+    // default to now in the time zone of the instance"), a "now" on the same day in both.
+    const offset = localNow.offsetNanoseconds / 1e6;
+
+    vi.setSystemTime(Date.UTC(2026, 6, 4, 12) - offset / 2);
     expect(stateOf(yuga(value, { format, utc: true }))).toEqual(stateOf(dayjs.utc(value, format)));
   });
 
@@ -682,11 +709,14 @@ describe("Custom formats", () => {
   });
 
   it("should default the fields a format doesn't have to now", () => {
-    expect(yuga("10:20", "HH:mm").format()).toBe("2026-07-04T10:20:00-04:00");
-    expect(yuga("15", "DD").format()).toBe("2026-07-15T00:00:00-04:00");
-    expect(yuga("05", "MM").format()).toBe("2026-05-01T00:00:00-04:00");
-    expect(yuga("2024", "YYYY").format()).toBe("2024-01-01T00:00:00-05:00");
-    expect(yuga("2024 15", "YYYY DD").format()).toBe("2024-01-15T00:00:00-05:00");
+    // NOTE: Today in the system's time zone, written by Temporal.
+    const today = localNow.toPlainDate();
+
+    expect(yuga("10:20", "HH:mm").format()).toBe(local(today, 10, 20));
+    expect(yuga("15", "DD").format()).toBe(local(today.with({ day: 15 })));
+    expect(yuga("05", "MM").format()).toBe(local(today.with({ month: 5, day: 1 })));
+    expect(yuga("2024", "YYYY").format()).toBe(local(Temporal.PlainDate.from("2024-01-01")));
+    expect(yuga("2024 15", "YYYY DD").format()).toBe(local(Temporal.PlainDate.from("2024-01-15")));
   });
 
   it("should default to now in the time zone of the instance", () => {
@@ -873,7 +903,8 @@ describe("Options", () => {
 
 describe("DST when parsing wall clocks", () => {
   // NOTE: Skipped wall clocks move forward and repeated ones use the earlier offset, the same as
-  // `Date`, Day.js and Temporal's "compatible" disambiguation.
+  // `Date`, Day.js and Temporal's "compatible" disambiguation. New York's transitions, with New York
+  // as the system's time zone.
   const newYork = [
     "2024-03-10 01:59",
     "2024-03-10 02:00",
@@ -888,6 +919,8 @@ describe("DST when parsing wall clocks", () => {
   ];
 
   it.each(newYork)("should read %j the same as Day.js and Temporal", (value) => {
+    useSystemZone("America/New_York");
+
     const expected = Temporal.PlainDateTime.from(value.replace(" ", "T")).toZonedDateTime(
       "America/New_York"
     ).epochMilliseconds;

@@ -19,8 +19,8 @@ afterEach(() => {
 });
 
 /**
- * Nows in the system's time zone (New York in tests): around midnight and the DST days (2024-03-10
- * is 23 hours, 2024-11-03 is 25).
+ * Nows in the system's time zone: around midnight and New York's DST days (2024-03-10 is 23 hours,
+ * 2024-11-03 is 25).
  */
 const nows = [
   "2024-05-15T00:00:00",
@@ -92,7 +92,7 @@ describe("isToday, isTomorrow, isYesterday", () => {
     expect(yuga.tz("2024-05-17 00:00", "Asia/Tokyo").isTomorrow()).toBe(true);
 
     // NOTE: The same instant is tomorrow in New York (05-16 10:00) and today in Tokyo (05-16 23:00).
-    const later = yuga("2024-05-16T10:00:00-04:00");
+    const later = yuga("2024-05-16T10:00:00-04:00").tz("America/New_York");
 
     expect(later.isTomorrow()).toBe(true);
     expect(later.isToday()).toBe(false);

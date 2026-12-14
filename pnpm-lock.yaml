@@ -197,6 +197,21 @@ importers:
       '@igan/vitest-report':
         specifier: 0.2.0
         version: 0.2.0(vitest@5.1.2)
+      '@js-joda/core':
+        specifier: 6.3.2
+        version: 6.3.2
+      '@js-joda/locale':
+        specifier: 6.0.2
+        version: 6.0.2(@js-joda/core@6.3.2)(@js-joda/timezone@3.2.1(@js-joda/core@6.3.2))(cldrjs@0.5.5)
+      '@js-joda/locale_en-us':
+        specifier: 6.0.0
+        version: 6.0.0(@js-joda/core@6.3.2)(@js-joda/locale@6.0.2(@js-joda/core@6.3.2)(@js-joda/timezone@3.2.1(@js-joda/core@6.3.2))(cldrjs@0.5.5))(@js-joda/timezone@3.2.1(@js-joda/core@6.3.2))
+      '@js-joda/locale_fr':
+        specifier: 6.0.0
+        version: 6.0.0(@js-joda/core@6.3.2)(@js-joda/locale@6.0.2(@js-joda/core@6.3.2)(@js-joda/timezone@3.2.1(@js-joda/core@6.3.2))(cldrjs@0.5.5))(@js-joda/timezone@3.2.1(@js-joda/core@6.3.2))
+      '@js-joda/timezone':
+        specifier: 3.2.1
+        version: 3.2.1(@js-joda/core@6.3.2)
       '@stryker-mutator/core':
         specifier: 10.1.1
         version: 10.1.1(@types/node@26.6.12)
@@ -1002,6 +1017,47 @@ packages:
 
   '@jridgewell/trace-mapping@0.3.31':
     resolution: {integrity: sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==}
+
+  '@js-joda/core@6.3.2':
+    resolution: {integrity: sha512-BVsYu84Gut8YTNR1v5/PnifmqXv4SVcfA/hVIM/mXADZfIocip/DfNppBtv+4am5hGH1XuH6FSoU8OHkBvZMeA==}
+
+  '@js-joda/locale@6.0.2':
+    resolution: {integrity: sha512-63lO6i0IeZ8sLdw9Wu4qDR98Qy1CozFA9NBFeCOGJJEJgW+RErM3nI7qKwiI8tF8hkJFU+K4VUEaeK9CoXF0Cg==}
+    peerDependencies:
+      '@js-joda/core': '>=6.0.0'
+      '@js-joda/timezone': ^3.1.0
+      cldr-data: '*'
+      cldrjs: ^0.5.5
+    peerDependenciesMeta:
+      '@js-joda/timezone':
+        optional: true
+      cldr-data:
+        optional: true
+
+  '@js-joda/locale_en-us@6.0.0':
+    resolution: {integrity: sha512-bpB4AEg8snWi4hj98XGAqkSJLh6JtM+jIn4F19hIvE4rqYu0Ly9NEhAhtMqRkhQ8S3+Fiuynu/+Pb4JRKjHw7A==}
+    peerDependencies:
+      '@js-joda/core': '>=6.0.0'
+      '@js-joda/locale': '>=5.0.0'
+      '@js-joda/timezone': ^3.1.0
+    peerDependenciesMeta:
+      '@js-joda/timezone':
+        optional: true
+
+  '@js-joda/locale_fr@6.0.0':
+    resolution: {integrity: sha512-+n3z2bW7mh6ocCx706kkmmy1anMlLprzccmArM2AyNLtyP45/5PFtrzd58RMvmSiMOzuKSuaRcL7VxTxYuGWmA==}
+    peerDependencies:
+      '@js-joda/core': '>=6.0.0'
+      '@js-joda/locale': '>=5.0.0'
+      '@js-joda/timezone': ^3.1.0
+    peerDependenciesMeta:
+      '@js-joda/timezone':
+        optional: true
+
+  '@js-joda/timezone@3.2.1':
+    resolution: {integrity: sha512-0a0y7kcaIrbEGyOozsbqO25ac64PEDQNezXnOmmmrWww93LgKQrHERoey0Kt85LbEkjyLTfChOWM1pJ1fAVSfQ==}
+    peerDependencies:
+      '@js-joda/core': '>=5.7.0'
 
   '@manypkg/find-root@3.1.0':
     resolution: {integrity: sha512-BcSqCyKhBVZ5YkSzOiheMCV41kqAFptW6xGqYSTjkVTl9XQpr+pqHhwgGCOHQtjDCv7Is6EFyA14Sm5GVbVABA==}
@@ -2085,6 +2141,9 @@ packages:
 
   chardet@2.2.0:
     resolution: {integrity: sha512-rddelWYNPRrXq6PtNEN2S3f6t9ILzvqaN5pVgi4kqt9jHQaXIial9PznB5iSPVlQSLNaaH22ItWz3EJtQ10+OA==}
+
+  cldrjs@0.5.5:
+    resolution: {integrity: sha512-KDwzwbmLIPfCgd8JERVDpQKrUUM1U4KpFJJg2IROv89rF172lLufoJnqJ/Wea6fXL5bO6WjuLMzY8V52UWPvkA==}
 
   cli-width@4.1.0:
     resolution: {integrity: sha512-ouuZd4/dm2Sw5Gmqy6bGyNNNe1qt9RpmxveLSO7KcgsTnU7RXfsw+/bukWGo1abgBiMAic068rclZsO4IWmmxQ==}
@@ -3893,6 +3952,33 @@ snapshots:
       '@jridgewell/resolve-uri': 3.1.2
       '@jridgewell/sourcemap-codec': 1.6.0
 
+  '@js-joda/core@6.3.2': {}
+
+  '@js-joda/locale@6.0.2(@js-joda/core@6.3.2)(@js-joda/timezone@3.2.1(@js-joda/core@6.3.2))(cldrjs@0.5.5)':
+    dependencies:
+      '@js-joda/core': 6.3.2
+      cldrjs: 0.5.5
+    optionalDependencies:
+      '@js-joda/timezone': 3.2.1(@js-joda/core@6.3.2)
+
+  '@js-joda/locale_en-us@6.0.0(@js-joda/core@6.3.2)(@js-joda/locale@6.0.2(@js-joda/core@6.3.2)(@js-joda/timezone@3.2.1(@js-joda/core@6.3.2))(cldrjs@0.5.5))(@js-joda/timezone@3.2.1(@js-joda/core@6.3.2))':
+    dependencies:
+      '@js-joda/core': 6.3.2
+      '@js-joda/locale': 6.0.2(@js-joda/core@6.3.2)(@js-joda/timezone@3.2.1(@js-joda/core@6.3.2))(cldrjs@0.5.5)
+    optionalDependencies:
+      '@js-joda/timezone': 3.2.1(@js-joda/core@6.3.2)
+
+  '@js-joda/locale_fr@6.0.0(@js-joda/core@6.3.2)(@js-joda/locale@6.0.2(@js-joda/core@6.3.2)(@js-joda/timezone@3.2.1(@js-joda/core@6.3.2))(cldrjs@0.5.5))(@js-joda/timezone@3.2.1(@js-joda/core@6.3.2))':
+    dependencies:
+      '@js-joda/core': 6.3.2
+      '@js-joda/locale': 6.0.2(@js-joda/core@6.3.2)(@js-joda/timezone@3.2.1(@js-joda/core@6.3.2))(cldrjs@0.5.5)
+    optionalDependencies:
+      '@js-joda/timezone': 3.2.1(@js-joda/core@6.3.2)
+
+  '@js-joda/timezone@3.2.1(@js-joda/core@6.3.2)':
+    dependencies:
+      '@js-joda/core': 6.3.2
+
   '@manypkg/find-root@3.1.0':
     dependencies:
       '@manypkg/tools': 2.1.2
@@ -4603,6 +4689,8 @@ snapshots:
   chalk@6.0.1: {}
 
   chardet@2.2.0: {}
+
+  cldrjs@0.5.5: {}
 
   cli-width@4.1.0: {}
 

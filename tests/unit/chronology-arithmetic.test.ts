@@ -109,7 +109,7 @@ const zone = fc.oneof(fc.constant(undefined), arb.zone);
 const both = (epoch: number, id: string | undefined, calendar: yuga.Chronology) => {
   const date = (id ? yuga.tz(epoch, id) : yuga(epoch)).chronology(calendar);
   const zoned = Temporal.Instant.fromEpochMilliseconds(epoch)
-    .toZonedDateTimeISO(id ?? "America/New_York")
+    .toZonedDateTimeISO(id ?? Temporal.Now.timeZoneId())
     .withCalendar(calendar);
 
   return { date, zoned };
@@ -379,7 +379,8 @@ const intl = (
 ) => {
   const parts = new Intl.DateTimeFormat(locale, {
     calendar,
-    timeZone: "America/New_York",
+    // NOTE: The instance's time zone, the system's.
+    timeZone: Temporal.Now.timeZoneId(),
     month: style,
     day: day ? "numeric" : undefined,
   }).formatToParts(epoch);

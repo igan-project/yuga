@@ -153,27 +153,31 @@ describe("relativeTime other locales", () => {
   });
 
   it("Should use a custom relativeTime object", () => {
-    yuga.locale({
-      name: "test-rel",
-      months: yuga.en.months,
-      weekdays: yuga.en.weekdays,
-      ordinal: String,
-      relativeTime: {
-        future: "dans %s",
-        past: (words) => `il y a ${words}`,
-        s: "un instant",
-        m: "une minute",
-        mm: (count, _, key) => `${count}${key}`,
-        h: "une heure",
-        hh: "%d h",
-        d: "un jour",
-        dd: "%d j",
-        M: "un mois",
-        MM: "%d mois",
-        y: "un an",
-        yy: "%d ans",
+    yuga.locale(
+      {
+        name: "test-rel",
+        months: yuga.en.months,
+        weekdays: yuga.en.weekdays,
+        ordinal: String,
+        relativeTime: {
+          future: "dans %s",
+          past: (words) => `il y a ${words}`,
+          s: "un instant",
+          m: "une minute",
+          mm: (count, _, key) => `${count}${key}`,
+          h: "une heure",
+          hh: "%d h",
+          d: "un jour",
+          dd: "%d j",
+          M: "un mois",
+          MM: "%d mois",
+          y: "un an",
+          yy: "%d ans",
+        },
       },
-    });
+      undefined,
+      true
+    );
 
     expect(at("test-rel").from(yuga(base).add(10, "second"))).toBe("il y a un instant");
     expect(at("test-rel").to(yuga(base).add(10, "minute"))).toBe("dans 10mm");
@@ -182,12 +186,16 @@ describe("relativeTime other locales", () => {
   });
 
   it("Should fall back to English for locales Intl can't build", () => {
-    yuga.locale({
-      name: "x_y",
-      months: yuga.en.months,
-      weekdays: yuga.en.weekdays,
-      ordinal: String,
-    });
+    yuga.locale(
+      {
+        name: "x_y",
+        months: yuga.en.months,
+        weekdays: yuga.en.weekdays,
+        ordinal: String,
+      },
+      undefined,
+      true
+    );
 
     expect(at("x_y").from(yuga(base).add(2, "hour"))).toBe("2 hours ago");
   });
@@ -201,13 +209,17 @@ const later = (n: number, unit: Unit) => yuga(base).add(n, unit);
 const spacedWords = (count: number) => {
   const name = `test-never-spaces-${count}`;
 
-  yuga.locale({
-    name,
-    months: yuga.en.months,
-    weekdays: yuga.en.weekdays,
-    ordinal: String,
-    relativeTime: { future: "in %s", past: "%s back", mm: `mins${" ".repeat(count)}x %d` },
-  });
+  yuga.locale(
+    {
+      name,
+      months: yuga.en.months,
+      weekdays: yuga.en.weekdays,
+      ordinal: String,
+      relativeTime: { future: "in %s", past: "%s back", mm: `mins${" ".repeat(count)}x %d` },
+    },
+    undefined,
+    true
+  );
 
   return () => at(name).from(later(10, "minute"), { numeric: "never" });
 };
@@ -251,13 +263,23 @@ describe("relativeTime numeric", () => {
   });
 
   it("Should use the plural key of a custom locale with always, the singular one without it", () => {
-    yuga.locale({
-      name: "test-numeric",
-      months: yuga.en.months,
-      weekdays: yuga.en.weekdays,
-      ordinal: String,
-      relativeTime: { future: "in %s", past: "%s back", s: "moments", m: "one min", mm: "%d mins" },
-    });
+    yuga.locale(
+      {
+        name: "test-numeric",
+        months: yuga.en.months,
+        weekdays: yuga.en.weekdays,
+        ordinal: String,
+        relativeTime: {
+          future: "in %s",
+          past: "%s back",
+          s: "moments",
+          m: "one min",
+          mm: "%d mins",
+        },
+      },
+      undefined,
+      true
+    );
 
     expect(at("test-numeric").from(later(60, "second"))).toBe("one min back");
     expect(at("test-numeric").from(later(60, "second"), { numeric: "always" })).toBe("1 mins back");
@@ -312,21 +334,25 @@ describe("relativeTime numeric", () => {
   });
 
   it("Should drop the %d of a custom locale with never, and tell its functions", () => {
-    yuga.locale({
-      name: "test-never",
-      months: yuga.en.months,
-      weekdays: yuga.en.weekdays,
-      ordinal: String,
-      relativeTime: {
-        future: "in %s",
-        past: "%s back",
-        s: "moments",
-        m: "one min",
-        mm: "%d mins",
-        h: "one hr",
-        hh: (count, _, __, ___, numeric) => (numeric === "never" ? "hrs" : `${count} hrs`),
+    yuga.locale(
+      {
+        name: "test-never",
+        months: yuga.en.months,
+        weekdays: yuga.en.weekdays,
+        ordinal: String,
+        relativeTime: {
+          future: "in %s",
+          past: "%s back",
+          s: "moments",
+          m: "one min",
+          mm: "%d mins",
+          h: "one hr",
+          hh: (count, _, __, ___, numeric) => (numeric === "never" ? "hrs" : `${count} hrs`),
+        },
       },
-    });
+      undefined,
+      true
+    );
 
     expect(at("test-never").from(later(10, "minute"), { numeric: "never" })).toBe("mins back");
     expect(at("test-never").from(later(5, "hour"), { numeric: "never" })).toBe("hrs back");
