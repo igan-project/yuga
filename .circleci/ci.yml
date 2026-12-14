@@ -9,7 +9,6 @@ parameters:
 
 orbs:
   node: circleci/node@7.3.0
-  codecov: codecov/codecov@6.1.0
 
 executors:
   # NOTE: yugajs needs native `Temporal`, which ships unflagged from Node 26.
@@ -82,23 +81,28 @@ jobs:
           # NOTE: The reporters after `--` replace the config's (`REPORT` isn't set here), `default` keeps
           # the log. The JUnit report is a Turbo output, so a cached run restores it.
           command: pnpm turbo test:coverage -- --reporter=default --reporter=./.circleci/junit.ts --outputFile.junit=test-results/unit.xml
-          # NOTE: `coverage/` moves on to the `coverage` job even when the per-file thresholds fail the run
-          # (Vitest writes the report first), that's when a drop matters. Steps in `teardown` default to
-          # `when: always`. When Turbo replays the task from its cache it restores `coverage/` too
-          # (`outputs` in `turbo.json`).
+          # NOTE: `coverage/` and the JUnit report move on to the `coverage` job even when the run fails
+          # (the per-file thresholds, a failing test), that's when a drop or a failure matters. Steps in
+          # `teardown` default to `when: always`, one step each so a missing one doesn't keep the other.
+          # When Turbo replays the task from its cache it restores both (`outputs` in `turbo.json`).
           teardown:
             - persist_to_workspace:
                 root: .
                 paths:
                   - coverage
+            - persist_to_workspace:
+                root: .
+                paths:
+                  - test-results/unit.xml
       - store_test_results:
           path: test-results
       - post
 
-  # NOTE: Kept apart from `test`, the release gate's job: the orb's scripts run with `bash -eo pipefail`,
-  # so a Codecov outage can fail the step even with `fail_on_error: false`, and then only this job is red.
-  # Informational only (see `codecov.yml`), a missing `CODECOV_TOKEN` (the project's environment
-  # variables) doesn't fail it either.
+  # NOTE: Kept apart from `test`, the release gate's job, so Codecov can never fail a release. It
+  # uploads the coverage and the JUnit reports of `test` and `test-browser` (Test Analytics: failed
+  # tests in the pull request's comment, flaky tests found across runs), see `codecov.sh`: one step
+  # per upload, each `when: always` and never failing on a Codecov error. Not the Codecov orb, its
+  # steps ignore its `when` and run under `bash -eo pipefail`, so a failed download skipped the rest.
   coverage:
     executor: node
     steps:
@@ -106,10 +110,21 @@ jobs:
       - checkout
       - attach_workspace:
           at: .
-      - codecov/upload:
-          files: coverage/lcov.info
-          disable_search: true
-          flags: unit
+      - run:
+          name: Install Codecov CLI 📥
+          command: .circleci/codecov.sh install
+      - run:
+          name: Upload Coverage ☂️
+          when: always
+          command: .circleci/codecov.sh upload coverage unit coverage/lcov.info
+      - run:
+          name: Upload Test Results (Unit) 🧪
+          when: always
+          command: .circleci/codecov.sh upload test_results unit test-results/unit.xml
+      - run:
+          name: Upload Test Results (Browsers) 🧭
+          when: always
+          command: .circleci/codecov.sh upload test_results browser test-results/browser.xml
 
   test-bundle:
     executor: node
@@ -142,6 +157,12 @@ jobs:
       - run:
           name: Test Browsers (Chromium, Firefox, WebKit) 🧭
           command: pnpm test:browser --reporter=default --reporter=./.circleci/junit.ts --outputFile.junit=test-results/browser.xml
+          # NOTE: The JUnit report moves on to the `coverage` job (Codecov) even when a test fails.
+          teardown:
+            - persist_to_workspace:
+                root: .
+                paths:
+                  - test-results/browser.xml
       - store_test_results:
           path: test-results
 
@@ -291,12 +312,31 @@ workflows:
       - analyze
       - build
       - test
-      # NOTE: After a failed `test` too, a run that fails the thresholds is still uploaded.
+      # NOTE: After a failed `test` or `test-browser` too, a run that fails the thresholds or a test is
+      # still uploaded. `test-browser` ends about a minute after `test` and no job waits for `coverage`,
+      # so the wait costs nothing. The `codecov` context holds `CODECOV_TOKEN`.
       - coverage:
-          requires:
+          context: codecov
+          requires: &coverage-requires
             - test:
                 - success
                 - failed
+            - test-browser:
+                - success
+                - failed
+          # NOTE: Not on a forked pull request (its branch is `pull/<number>`): CircleCI doesn't pass it
+          # secrets, and a job with a context then fails as unauthorized
+          # (https://support.circleci.com/en/articles/15090809-using-context-with-the-build-pull-requests-from-forked-repositories).
+          filters:
+            branches:
+              ignore: /pull\/[0-9]+/
+      # NOTE: A forked pull request's uploads, without the context or a token (see `codecov.sh`).
+      - coverage:
+          name: coverage-fork
+          requires: *coverage-requires
+          filters:
+            branches:
+              only: /pull\/[0-9]+/
       - test-bundle:
           requires:
             - build

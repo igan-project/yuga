@@ -1,12 +1,15 @@
 // NOTE: The JUnit report of CI (`--reporter=./.circleci/junit.ts --outputFile.junit=…`), for CircleCI's
-// Test Insights (`store_test_results`). Vitest's `junit`, with two changes:
+// Test Insights (`store_test_results`) and Codecov's Test Analytics (the `coverage` job, see
+// `codecov.sh`). Vitest's `junit`, with two changes:
 //
 // - The class name is the project's and the file's (`browser (firefox) > tests/unit/x.test.ts`):
 //   the browser project runs every file once per browser, and a test that fails in one browser and
 //   passes in another, on the same commit, would read as flaky.
 // - A test that failed and then passed on a retry (`--retry`, the nightly run) is passed in the
 //   report. With `FLAKY_JUNIT_FILE` set, each one is written there again, failed: the test failed and
-//   passed on the same commit, which is what Test Insights counts as flaky.
+//   passed on the same commit, which is what Test Insights counts as flaky. It isn't uploaded to
+//   Codecov, which would count its failures as real ones: Codecov finds flaky tests itself, across
+//   runs (and only the nightly run, which uploads nothing to Codecov, writes it).
 import { JUnitReporter, type TestModule } from "vitest/node";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
