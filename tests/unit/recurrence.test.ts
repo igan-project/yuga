@@ -261,9 +261,9 @@ describe("Parsing", () => {
     expect(zoned.all()[0]!.toISOString()).toBe("2024-01-01T00:00:00.000Z");
     expect(utc.options.start.tz()).toBe("UTC");
     expect(utc.all()[0]!.toISOString()).toBe("2024-01-01T09:00:00.000Z");
-    // NOTE: The default time zone, the system's (New York in the tests).
+    // NOTE: The default time zone, the system's.
     expect(floating.options.start.$z).toBeUndefined();
-    expect(floating.all()[0]!.toISOString()).toBe("2024-01-01T14:00:00.000Z");
+    expect(floating.all()[0]!.toISOString()).toBe(new Date(2024, 0, 1, 9).toISOString());
   });
 
   it("should read folded lines, X- parts and empty parts", () => {
@@ -374,8 +374,9 @@ describe("Output", () => {
         bySecond: 15,
         bySetPos: [1, -1],
         weekStart: "SU",
-        dates: ["2024-02-14 12:00"],
-        except: ["2024-03-01 09:30:15"],
+        // NOTE: In New York, an hour ahead of Chicago.
+        dates: [yuga.tz("2024-02-14 12:00", "America/New_York")],
+        except: [yuga.tz("2024-03-01 09:30:15", "America/New_York")],
       },
       yuga.tz("2024-01-01 09:00", "America/Chicago")
     );
@@ -559,7 +560,9 @@ describe("Changing", () => {
   );
 
   it("should change options", () => {
-    expect(rule.with({ count: undefined, until: "2024-01-03 09:00" }).all()).toHaveLength(3);
+    expect(
+      rule.with({ count: undefined, until: yuga.tz("2024-01-03 09:00", "America/New_York") }).all()
+    ).toHaveLength(3);
     expect(rule.with({ freq: "weekly" }).all()[1]!.format("YYYY-MM-DD")).toBe("2024-01-08");
   });
 
@@ -779,17 +782,17 @@ describe("Semantics", () => {
       yuga.utc("2000-01-01")
     );
 
-    expect(rule.previous("2024-11-15")!.toISOString()).toBe("2024-08-31T23:59:59.000Z");
+    expect(rule.previous(yuga.utc("2024-11-15"))!.toISOString()).toBe("2024-08-31T23:59:59.000Z");
     expect(
       yuga
         .recurrence({ freq: "hourly", byMonth: 2, byMonthDay: 29 }, yuga.utc("2000-01-01"))
-        .previous("2027-01-01")!
+        .previous(yuga.utc("2027-01-01"))!
         .toISOString()
     ).toBe("2024-02-29T23:00:00.000Z");
     expect(
       yuga
         .recurrence({ freq: "minutely", byHour: 3, byMinute: 0 }, yuga.utc("2000-01-01"))
-        .previous("2024-06-01T12:00")!
+        .previous(yuga.utc("2024-06-01T12:00"))!
         .toISOString()
     ).toBe("2024-06-01T03:00:00.000Z");
   });

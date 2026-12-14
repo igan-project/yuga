@@ -717,16 +717,11 @@ describe("instance add / subtract with a duration (against Day.js)", () => {
   });
 
   it("Should keep the wall clock for days across DST", () => {
-    expect(
-      yuga("2024-03-09T12:00:00")
-        .add(yuga.duration({ days: 1 }))
-        .format("HH:mm")
-    ).toBe("12:00");
-    expect(
-      yuga("2024-03-09T12:00:00")
-        .add(yuga.duration({ hours: 24 }))
-        .format("HH:mm")
-    ).toBe("13:00");
+    // NOTE: New York's DST started on 2024-03-10.
+    const base = yuga.tz("2024-03-09T12:00:00", "America/New_York");
+
+    expect(base.add(yuga.duration({ days: 1 })).format("HH:mm")).toBe("12:00");
+    expect(base.add(yuga.duration({ hours: 24 })).format("HH:mm")).toBe("13:00");
   });
 
   // NOTE: The documented bug fix: Day.js's `add(duration({ weeks: 1 }))` adds nothing.
