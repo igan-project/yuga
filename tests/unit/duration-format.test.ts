@@ -434,15 +434,16 @@ describe("duration-format never throws", () => {
         })
       );
 
-    for (const unit of ["x", "[", "[x", "*"]) {
+    for (const unit of ["x", "[", "[x", "*", "[*", "x*"]) {
       const text = unit.repeat(1e5 / unit.length);
 
       // NOTE: A match and a token per character, and a scan of 256 characters per `[`, took 65 to
       // 370 ms for a million characters here (170 to 500 ms under coverage), about 1 ms now.
       expect(one.format(text)).toBe(text);
       // NOTE: 16 templates of 12,500 characters take about as long as one of 200,000 in linear
-      // time, a sixteenth of it in quadratic time.
-      expect(fastest(2e5, 1, unit)).toBeLessThan(8 * fastest(12_500, 16, unit));
+      // time, a sixteenth of it in quadratic time. The 10 ms are the browsers' coarse timers (both
+      // can be 0 ms).
+      expect(fastest(2e5, 1, unit)).toBeLessThan(8 * fastest(12_500, 16, unit) + 10);
     }
 
     // NOTE: A run ends at what may start a token, a literal or a `*` before a token.

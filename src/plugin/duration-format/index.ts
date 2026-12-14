@@ -262,14 +262,17 @@ const units = <const>[
 ];
 const names = units.map(([, long, short]) => RegExp(`(${long}|${short})s?`));
 // NOTE: The same order as `units`, then text: a run of characters that can't start a token or a
-// literal (a `*` before no token is text), or any one character. `*` stops trimming at the token.
-// `[^]`, not `.`, keeps the line terminators. Sticky, `parse` reads the literals.
+// literal (its `*`s before no token, not ending in one), a run of `*`s before no token, or any one
+// character. `*` stops trimming at the token. `[^]`, not `.`, keeps the line terminators. Sticky,
+// `parse` reads the literals.
 // NOTE: perf, a run is one match: a match, and a token, per character took about 180 ms for a
 // template of a million characters under coverage (under 1 ms now).
 const pattern =
-  /(\*?[Yy]+)|(\*?M+)|(\*?[Ww]+)|(\*?[Dd]+)|(\*?[Hh]+)|(\*?m+)|(\*?s+)|(\*?S+)|((?:[^[*YyMWwDdHhmsS]|\*(?![YyMWwDdHhmsS]))+|[^])/y;
+  /(\*?[Yy]+)|(\*?M+)|(\*?[Ww]+)|(\*?[Dd]+)|(\*?[Hh]+)|(\*?m+)|(\*?s+)|(\*?S+)|([^[YyMWwDdHhmsS]*[^[*YyMWwDdHhmsS]|\*+(?![YyMWwDdHhmsS])|[^])/y;
 // NOTE: Text with the `[`s that can't start a literal, the ones too far from a `]`.
-const unclosed = /(?:[^*YyMWwDdHhmsS]|\*(?![YyMWwDdHhmsS]))+/y;
+// NOTE: A run is one class repeated: JavaScriptCore gives up (`null`) on a group repeated a million
+// times.
+const unclosed = /[^YyMWwDdHhmsS]+/y;
 const timeTemplates: Record<string, string> = { HMS: "h:mm:ss", HM: "h:mm", MS: "m:ss" };
 // NOTE: What trim keeps for `"all"`, not the "all" of `"small"`.
 const all = /^all|[^sm]all/;
@@ -341,10 +344,12 @@ const parse = (template: string, left?: boolean): Token[] => {
         unclosed.lastIndex = index;
         unclosed.exec(template);
 
-        const end = Math.min(
-          unclosed.lastIndex,
-          close < template.length ? close - 257 : template.length
-        );
+        let end = unclosed.lastIndex;
+
+        // NOTE: A `*` before a token is the token's.
+        if (end < template.length && template[end - 1] === "*") end--;
+
+        end = Math.min(end, close < template.length ? close - 257 : template.length);
 
         raw.push({ u: -1, n: 0, s: false, x: template.slice(index, end) });
         index = end;
