@@ -228,17 +228,22 @@ describe("calendar (other locales)", () => {
   });
 
   it("Should use a custom locale's calendar object", () => {
-    yuga.locale({
-      name: "xx-cal",
-      months: yuga.en.months,
-      weekdays: yuga.en.weekdays,
-      ordinal: yuga.en.ordinal,
-      calendar: {
-        sameDay: "[Hoy] HH:mm",
-        nextDay: () => "mañana",
-        sameElse: "YYYY",
+    // NOTE: Registered only (`isLocal`), the global locale stays English for the other tests.
+    yuga.locale(
+      {
+        name: "xx-cal",
+        months: yuga.en.months,
+        weekdays: yuga.en.weekdays,
+        ordinal: yuga.en.ordinal,
+        calendar: {
+          sameDay: "[Hoy] HH:mm",
+          nextDay: () => "mañana",
+          sameElse: "YYYY",
+        },
       },
-    });
+      undefined,
+      true
+    );
 
     const at = yuga("2024-05-15T09:00").locale("xx-cal");
 
