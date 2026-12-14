@@ -11,7 +11,7 @@ import moment from "moment";
 import "moment/locale/fr.js";
 import { test } from "@fast-check/vitest";
 import fc from "fast-check";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { temporalCache as cache } from "./helpers.js";
 
 yuga.extend(customParseFormat);
@@ -235,6 +235,13 @@ describe("Format parsing", () => {
   it.each(cases)(
     "should parse %j as %j in UTC the same as Day.js and Moment.js",
     (value, format) => {
+      // NOTE: A frozen now, the dates the libraries read and the choice below are the same one.
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date("2024-05-15T12:00:00Z"));
+      onTestFinished(() => {
+        vi.useRealTimers();
+      });
+
       const now = new Date();
       const sameDate = now.getDate() === now.getUTCDate() && now.getMonth() === now.getUTCMonth();
 
