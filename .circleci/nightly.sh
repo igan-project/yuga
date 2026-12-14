@@ -8,9 +8,10 @@
 #
 # The time zone is `America/New_York` (the one of every other run) by default, the date today's (in
 # UTC). The date picks everything else, so a night is replayed by passing its date: the seeds and the
-# "now"s below, which are each run's first lines. The "now"s are the 7 days from the date (one of each
-# weekday, at an hour the date picks), a leap day and New York's spring forward (03:30, just after
-# 02:00 is skipped).
+# "now"s below, which are each run's first lines. In New York the "now"s are the 7 days from the date
+# (one of each weekday, at an hour the date picks), a leap day and New York's spring forward (03:30,
+# just after 02:00 is skipped). The other time zones run the first, the leap day and the spring
+# forward only (the matrix stays about 30 minutes in all).
 #
 # Every run writes JUnit to `test-results/nightly/` (`store_test_results`). The exit code is 1 when
 # a run failed (after its retries).
@@ -27,10 +28,11 @@ nows=()
 while read -r line; do nows+=("$line"); done < <(node -e '
   const [day, base] = process.argv.slice(1);
   const start = Date.parse(`${day}T00:00:00Z`) + (Number(base) % 24) * 36e5 + (Number(base) % 60) * 6e4;
-  for (let i = 0; i < 7; i++) console.log(new Date(start + i * 864e5).toISOString());
+  const days = process.argv[3] === "America/New_York" ? 7 : 1;
+  for (let i = 0; i < days; i++) console.log(new Date(start + i * 864e5).toISOString());
   console.log("2028-02-29T12:00:00.000Z");
   console.log("2026-03-08T07:30:00.000Z");
-' "$day" "$base")
+' "$day" "$base" "$zone")
 
 failed=0
 
