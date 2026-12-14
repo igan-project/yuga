@@ -7,10 +7,51 @@ type Hooks = yugaType.Utils["calendar"];
 declare module "yugajs" {
   export namespace yuga {
     /**
+     * A day of the month, 1 to 31 (`Shifts` `month`).
+     */
+    export type DayOfMonth =
+      | 1
+      | 2
+      | 3
+      | 4
+      | 5
+      | 6
+      | 7
+      | 8
+      | 9
+      | 10
+      | 11
+      | 12
+      | 13
+      | 14
+      | 15
+      | 16
+      | 17
+      | 18
+      | 19
+      | 20
+      | 21
+      | 22
+      | 23
+      | 24
+      | 25
+      | 26
+      | 27
+      | 28
+      | 29
+      | 30
+      | 31;
+
+    /**
      * The shifts of `yuga.shifted`: where the periods of an instance start, when that isn't where
      * the calendar's do. Every shift is optional, an omitted one is the calendar's boundary.
+     *
+     * The type parameters are the types of `month` and `week`, `number` (any number) by default.
+     * `yuga.shifted` infers them from a literal, so that one out of range (`month: 32`, `week: 7`)
+     * is a type error, while a wide `number` (a variable) type-checks and an invalid shift is an
+     * invalid instance at runtime.
      */
-    export interface Shifts {
+    export interface Shifts<M extends number = number, W extends number = number> {
       /**
        * The first day of the year, `"MM-DD"` (`"04-06"` is the UK tax year, `"10-01"` the US
        * federal fiscal year). A year is named by the calendar year it ends in: with `"08-01"`,
@@ -27,7 +68,7 @@ declare module "yugajs" {
        * line up with the `year`, the year starts on the first month start on or after it (`{ year:
        * "08-01", month: 11 }` starts on August 11th).
        */
-      month?: number;
+      month?: number extends M ? number : M extends DayOfMonth ? M : DayOfMonth;
 
       /**
        * The time of day a day starts at, `"HH:mm"` or `"HH:mm:ss"` (`"06:00"`).
@@ -38,7 +79,7 @@ declare module "yugajs" {
        * The weekday a week starts on, an integer from 0 (Sunday) to 6. The locale's `weekStart` by
        * default.
        */
-      week?: number;
+      week?: number extends W ? number : W extends Weekday ? W : Weekday;
     }
 
     export interface Factory {
@@ -78,9 +119,9 @@ declare module "yugajs" {
        * @example
        *   yuga.shifted("2024-08-12", { year: "08-01", month: 11 }).date(); // 2 (August 11th is 1)
        */
-      shifted(
+      shifted<M extends number = DayOfMonth, W extends number = Weekday>(
         parsable?: yugaType.Parsable,
-        shifts?: yugaType.Shifts,
+        shifts?: yugaType.Shifts<M, W>,
         options?: yugaType.Options
       ): yugaType.Yuga;
     }

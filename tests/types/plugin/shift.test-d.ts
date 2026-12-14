@@ -36,6 +36,29 @@ if (value.isValid()) {
   void [json, date];
 }
 
+// Literal ranges: `month` is 1 to 31 (`yuga.DayOfMonth`) and `week` a `yuga.Weekday`, 0 to 6. A wide
+// `number` passes, only a literal out of range is a type error.
+const wide: number = Math.random();
+export const ranged: yuga.Yuga[] = [
+  yuga.shifted("2024-08-12", { month: 1, week: 0 }),
+  yuga.shifted("2024-08-12", { month: 31, week: 6 }),
+  yuga.shifted("2024-08-12", { month: wide, week: wide }),
+  yuga.shifted("2024-08-12", { year: "08-01", month: wide }, { utc: true }),
+];
+export const wideShifts: yuga.Shifts = { month: 32, week: 7 };
+export const dayOfMonth: yuga.DayOfMonth = 31;
+export const weekday: yuga.Weekday = 6;
+// @ts-expect-error -- a month starts on the 1st to the 31st.
+yuga.shifted("2024-08-12", { month: 0 });
+// @ts-expect-error -- a month starts on the 1st to the 31st.
+yuga.shifted("2024-08-12", { month: 32 });
+// @ts-expect-error -- a week starts on 0 (Sunday) to 6.
+yuga.shifted("2024-08-12", { week: 7 });
+// @ts-expect-error -- a week starts on 0 (Sunday) to 6.
+yuga.shifted("2024-08-12", { week: -1 }, { utc: true });
+// @ts-expect-error -- 32 is not a day of the month.
+export const notDay: yuga.DayOfMonth = 32;
+
 // @ts-expect-error -- the year is "MM-DD" text.
 yuga.shifted("2024-08-12", { year: 801 });
 // @ts-expect-error -- the month is the day it starts on, a number.
