@@ -353,8 +353,7 @@ export const systemWindowOf = (instance: yuga.Yuga): OffsetWindow => {
   // NOTE: perf, a division rather than `%`, which is slow on doubles.
   const days = ($e + window[2] - timeOf(instance)) / 864e5;
 
-  if (days !== Math.floor(days))
-    window = offsetWindowOf($e, (systemZone = systemZoneId()));
+  if (days !== Math.floor(days)) window = offsetWindowOf($e, (systemZone = systemZoneId()));
 
   return window;
 };
