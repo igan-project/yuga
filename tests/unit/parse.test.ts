@@ -337,6 +337,11 @@ describe("Plain inputs", () => {
   });
 
   describe("Other values", () => {
+    it("should read a year starting with 0 and an offset, and only digits, as Date does", () => {
+      expect(yuga("0999-01-01+01:00").valueOf()).toBe(new Date("0999-01-01+01:00").getTime());
+      expect(yuga("123").valueOf()).toBe(new Date("123").getTime());
+    });
+
     // NOTE: Not parsables, both libraries fall back to the `Date` constructor.
     it.each([{}, true, false, [2024, 4, 15]])("should read %j the same as Day.js", (value) => {
       expect(stateOf(yuga(value as never))).toEqual(stateOf(dayjs(value as never)));
