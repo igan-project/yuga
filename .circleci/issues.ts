@@ -506,10 +506,12 @@ const compare = (a: string, b: string) => {
 
 /**
  * The milestone of new issues: the open one due first, or, when none is due, the lowest version.
+ * Pre-releases (`v0.1.0-alpha.0`) are skipped.
  */
 export function pickMilestone<T extends { readonly title: string; readonly due_on: string | null }>(
-  milestones: ReadonlyArray<T>
+  all: ReadonlyArray<T>
 ): T | null {
+  const milestones = all.filter(({ title }) => !/\d-/.test(title));
   const due = milestones
     .filter(({ due_on: on }) => on !== null)
     .toSorted((a, b) => Date.parse(a.due_on!) - Date.parse(b.due_on!));

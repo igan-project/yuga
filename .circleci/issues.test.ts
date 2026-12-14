@@ -412,4 +412,13 @@ describe("pickMilestone", () => {
     ).toBe("v0.4.0");
     expect(pickMilestone([])).toBeNull();
   });
+
+  it("should skip pre-releases, due or not", () => {
+    expect(pickMilestone([milestone("v0.1.0-alpha.0"), milestone("v0.4.0")])?.title).toBe("v0.4.0");
+    expect(
+      pickMilestone([milestone("v0.5.0-beta.1", "2027-01-01T00:00:00Z"), milestone("v0.4.0")])
+        ?.title
+    ).toBe("v0.4.0");
+    expect(pickMilestone([milestone("v0.1.0-alpha.0")])).toBeNull();
+  });
 });
