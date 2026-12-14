@@ -1,4 +1,6 @@
 import { defineConfig } from "vitest/config";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
 import { nightBase, nightlyNows, parseNight, zones } from "./vitest.nightly.ts";
 import { unit, unitTests } from "./vitest.unit.ts";
 
@@ -48,28 +50,49 @@ const projects = (only === undefined ? names : [only]).flatMap((zone) =>
   }))
 );
 
+const replay = `YUGA_NIGHT=${night}${only === undefined ? "" : ` YUGA_ZONE=${only}`} pnpm test:nightly`;
+
+/**
+ * The run's instants, seeds and replay command: printed first, and written to `YUGA_NIGHTLY_META`
+ * when it's set (each CircleCI job's, for the issues of `.circleci/issues.ts`).
+ */
+const meta = () => {
+  console.log(
+    [
+      `Nightly run of ${night}, --sequence.seed=${seed}. Replay: ${replay}`,
+      ...projects.map(
+        ({ test: { name, env } }) => `  ${name}: YUGA_NOW=${env.YUGA_NOW} FC_SEED=${env.FC_SEED}`
+      ),
+    ].join("\n")
+  );
+
+  const file = process.env["YUGA_NIGHTLY_META"];
+
+  if (!file) return;
+
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(
+    file,
+    JSON.stringify({
+      night: night.toString(),
+      seed,
+      replay,
+      projects: Object.fromEntries(
+        projects.map(({ test: { name, env } }) => [
+          name,
+          { zone: env.TZ, now: env.YUGA_NOW, fcSeed: env.FC_SEED },
+        ])
+      ),
+    })
+  );
+};
+
 export default defineConfig({
   test: {
     projects,
     sequence: { shuffle: { files: true, tests: true }, seed },
-    // NOTE: The run's instants, seeds and replay first, from a reporter so it's printed once (Vitest
-    // loads the config twice). CI passes `--outputFile.junit` (one report per time zone) and
-    // `FLAKY_JUNIT_FILE`.
-    reporters: [
-      {
-        onInit: () =>
-          console.log(
-            [
-              `Nightly run of ${night}, --sequence.seed=${seed}. Replay: YUGA_NIGHT=${night}${only === undefined ? "" : ` YUGA_ZONE=${only}`} pnpm test:nightly`,
-              ...projects.map(
-                ({ test: { name, env } }) =>
-                  `  ${name}: YUGA_NOW=${env.YUGA_NOW} FC_SEED=${env.FC_SEED}`
-              ),
-            ].join("\n")
-          ),
-      },
-      "default",
-      "./.circleci/junit.ts",
-    ],
+    // NOTE: `meta` from a reporter, so it runs once (Vitest loads the config twice). CI passes
+    // `--outputFile.junit` (one report per time zone) and `FLAKY_JUNIT_FILE`.
+    reporters: [{ onInit: meta }, "default", "./.circleci/junit.ts"],
   },
 });

@@ -6,6 +6,6 @@
     "declaration": false,
     "isolatedDeclarations": false
   },
-  "include": ["vitest.*.ts"],
+  "include": ["vitest.*.ts", ".circleci/*.ts"],
   "exclude": ["node_modules"]
 }

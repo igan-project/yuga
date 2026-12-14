@@ -49,6 +49,7 @@ jobs:
           # NOTE: The log's first lines are the run's instants, its seeds and the command to replay it.
           command: |
             YUGA_NIGHT="$(date -u +%F)" YUGA_ZONE="<< parameters.zone >>" \
+              YUGA_NIGHTLY_META="test-results/nightly/<< parameters.zone >>.json" \
               FLAKY_JUNIT_FILE="test-results/nightly/<< parameters.zone >>-flaky.xml" \
               pnpm test:nightly --outputFile.junit="test-results/nightly/<< parameters.zone >>.xml"
       - store_test_results:
@@ -74,9 +75,14 @@ jobs:
           command: pnpm exec playwright install chromium
       - run:
           name: Test Chromium, Shuffled 🧭
+          # NOTE: `chromium.json` is the run's night, seed and replay, for the issues of `issues.ts`.
           command: |
             seed="$(date -u +%Y%m%d)"
-            echo "Replay: pnpm vitest run --project='browser (chromium)' --sequence.shuffle.files --sequence.shuffle.tests --sequence.seed=$seed"
+            replay="pnpm vitest run --project='browser (chromium)' --sequence.shuffle.files --sequence.shuffle.tests --sequence.seed=$seed"
+            echo "Replay: $replay"
+            mkdir -p test-results
+            printf '{"night":"%s","seed":%s,"replay":"%s","projects":{}}\n' "$(date -u +%F)" "$seed" "$replay" \
+              > test-results/chromium.json
             FLAKY_JUNIT_FILE=test-results/chromium-flaky.xml pnpm vitest run --project="browser (chromium)" \
               --sequence.shuffle.files --sequence.shuffle.tests --sequence.seed="$seed" --retry=2 \
               --reporter=default --reporter=./.circleci/junit.ts --outputFile.junit=test-results/chromium.xml
@@ -85,6 +91,8 @@ jobs:
           when: always
           command: pnpm test:edge-cases
       - store_test_results:
+          path: test-results
+      - store_artifacts:
           path: test-results
 
 workflows:

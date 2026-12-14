@@ -1,0 +1,44 @@
+name: CircleCI Issues 🐛
+# NOTE: Opens issues for the scheduled CircleCI runs on `main`: the nightly's failing and flaky
+# tests, and the mutation runs that failed (see `.circleci/issues.ts`). It polls CircleCI's public
+# API every 3 hours instead of reacting to statuses, which CircleCI's docs don't promise for
+# scheduled pipelines, and needs no secret: CircleCI's API is public for this project, and
+# `GITHUB_TOKEN` opens the issues. Each run is handled once (its issues name its pipeline).
+on:
+  schedule:
+    - cron: "30 */3 * * *"
+  # NOTE: By hand too, `dry_run` prints the issues without opening them.
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Print the issues and comments, open none"
+        type: boolean
+        default: true
+
+# NOTE: One at a time, two runs would open the same issues.
+concurrency: ${{ github.workflow }}
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  issues:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout 📥
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node 🗄️
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: ".nvmrc"
+
+      # NOTE: Node.js's built-ins only, no packages to install. The milestone is the next release's.
+      - name: Open Issues 🐛
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          MILESTONE: v0.4.0
+          DRY_RUN: ${{ inputs.dry_run && '--dry-run' || '' }}
+        run: node .circleci/issues.ts $DRY_RUN
