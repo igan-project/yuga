@@ -2,29 +2,7 @@ import { benchmarkProfiler, vitestReport } from "@igan/vitest-report";
 import { playwright } from "@vitest/browser-playwright";
 import { defineConfig } from "vitest/config";
 import { globSync, mkdirSync, writeFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-
-const fromRoot = (path: string) => fileURLToPath(new URL(path, import.meta.url));
-const unitTests = ["tests/unit/**/*.{test,spec}.?(c|m)[jt]s?(x)"];
-// NOTE: A fixed time zone with DST keeps offset and DST transition tests deterministic. The nightly
-// run (`.circleci/nightly.sh`) sets `YUGA_TZ` to others, to find the tests that assume this one.
-const timeZone = process.env["YUGA_TZ"] || "America/New_York";
-const resolve = {
-  alias: [
-    // NOTE: Extensions and plugins import `yugajs`, the source (not `dist`) and the same instance the
-    // tests import through `@/`.
-    { find: /^yugajs$/, replacement: fromRoot("src/index.ts") },
-    // NOTE: Extensions and plugins can import each other (`yugajs/extension/localized-format`).
-    {
-      find: /^yugajs\/(extension|plugin)\/(.+)$/,
-      replacement: `${fromRoot("src")}/$1/$2/index.ts`,
-    },
-    {
-      find: /^@\/(.+)\.js$/,
-      replacement: `${fromRoot("src")}/$1`,
-    },
-  ],
-};
+import { fromRoot, resolve, timeZone, unit, unitTests } from "./vitest.unit.ts";
 
 // NOTE: An app's view of the built types (`pnpm build` first, see `tests/types/tsconfig.json`). One
 // project per file, with a tsconfig of its own that lists only that file: an extension's types are
@@ -87,15 +65,7 @@ export default defineConfig({
       thresholds: { perFile: true, statements: 98, branches: 92, functions: 93, lines: 98 },
     },
     projects: [
-      {
-        resolve,
-        test: {
-          name: "unit",
-          include: unitTests,
-          setupFiles: ["tests/unit/setup.ts"],
-          env: { TZ: timeZone },
-        },
-      },
+      unit,
       ...typeProjects,
       {
         test: {

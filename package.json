@@ -67,6 +67,7 @@
     "test:raw": "vitest run --project=unit",
     "test:coverage": "vitest run --project=unit --coverage",
     "test:browser": "vitest run --project=browser",
+    "mutation": "stryker run",
     "test:nightly": ".circleci/nightly.sh",
     "test:edge-cases": "FC_STATS=1 vitest run --project=unit tests/unit/recurrence.test.ts tests/unit/duration-format.test.ts -t \"edge cases\"",
     "test:watch": "vitest watch --project=unit --project=bundle",
@@ -90,6 +91,8 @@
     "@fast-check/vitest": "0.6.2",
     "@igan/vitest-report": "0.2.0",
     "@size-limit/preset-small-lib": "14.3.0",
+    "@stryker-mutator/core": "10.1.1",
+    "@stryker-mutator/vitest-runner": "10.1.1",
     "@types/luxon": "3.7.6",
     "@types/node": "26.6.12",
     "@vitest/browser-playwright": "5.1.2",
@@ -141,6 +144,12 @@
     ],
     "ignore": [
       "templates/**"
-    ]
+    ],
+    "vitest": {
+      "config": [
+        "vitest.config.ts",
+        "vitest.mutation.config.ts"
+      ]
+    }
   }
 }
