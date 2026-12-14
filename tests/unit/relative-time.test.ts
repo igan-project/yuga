@@ -118,6 +118,62 @@ describe("relativeTime thresholds and rounding", () => {
     expect(relativeWords(measure(7500), "en", true, { rounding: Math.ceil })).toBe("3 hours");
     expect(relativeWords(measure(7500), "en", true, {})).toBe("2 hours");
   });
+
+  it("Should use the keys only a locale has, and fall back to the defaults for steps that aren't", () => {
+    yuga.locale(
+      {
+        ...yuga.en,
+        name: "test-qq",
+        relativeTime: { future: "in %s", past: "%s ago", qq: "%d qs" },
+      },
+      undefined,
+      true
+    );
+
+    expect(
+      relativeWords(measure(-30), "test-qq", false, { thresholds: [{ l: "qq", d: "second" }] })
+    ).toBe("30 qs ago");
+
+    const defaults = relativeWords(measure(-30), "en", false);
+
+    for (const thresholds of [[{ r: 5, d: "second" }], [null], [{ l: "s", d: "second" }, null]]) {
+      expect(relativeWords(measure(-30), "en", false, <never>{ thresholds })).toBe(
+        thresholds.length === 2 ? "a few seconds ago" : defaults
+      );
+    }
+  });
+
+  it("Should end on the last custom step, and use the step before for a count of 1 or less", () => {
+    const last = [{ l: "s", r: 10, d: "second" as const }];
+    const two = [...last, { l: "mm", r: 5, d: "minute" as const }];
+
+    expect(relativeWords(measure(-30), "en", false, { thresholds: last })).toBe(
+      "a few seconds ago"
+    );
+    expect(relativeWords(measure(-30), "en", false, { thresholds: two })).toBe("a few seconds ago");
+    expect(relativeWords(measure(30), "en", false, { thresholds: two })).toBe("in a few seconds");
+  });
+
+  it("Should use rounding the extension was installed with", () => {
+    relativeTime({ rounding: Math.floor }, Yuga, yuga);
+
+    try {
+      expect(yuga(base).from(yuga(base).add(90, "second"))).toBe("a minute ago");
+      expect(relativeWords(measure(-90), "en")).toBe("a minute ago");
+    } finally {
+      relativeTime(undefined, Yuga, yuga);
+    }
+
+    expect(yuga(base).from(yuga(base).add(90, "second"))).toBe("2 minutes ago");
+  });
+
+  it("Should end a year-only step with years", () => {
+    const thresholds = [{ l: "yy", d: "year" as const }];
+
+    expect(yuga(base).from(yuga(base).add(30, "second"), <never>{ thresholds })).toBe(
+      "0 years ago"
+    );
+  });
 });
 
 const at = (locale: string) => yuga(base).locale(locale);
@@ -367,6 +423,91 @@ describe("relativeTime numeric", () => {
     expect(spacedWords(1e5)()).toBe(`mins${" ".repeat(1e5)}x back`);
   });
 
+  it("Should not reuse the auto words of Intl after always", () => {
+    expect(at("fr").from(later(1, "day"), { numeric: "auto" })).toBe("hier");
+    expect(at("fr").to(later(1, "day"), { numeric: "auto" })).toBe("demain");
+    expect(at("fr").from(later(1, "day"), { numeric: "always" })).toBe("il y a 1 jour");
+    expect(at("fr").to(later(1, "day"), { numeric: "always" })).toBe("dans 1 jour");
+  });
+
+  it("Should drop a %d glued to a word or in the middle of a phrase with never", () => {
+    yuga.locale(
+      {
+        name: "test-never-glued",
+        months: yuga.en.months,
+        weekdays: yuga.en.weekdays,
+        ordinal: String,
+        relativeTime: {
+          future: "in %s",
+          past: "%s back",
+          mm: "%dm",
+          hh: "about %d hours here",
+        },
+      },
+      undefined,
+      true
+    );
+
+    expect(at("test-never-glued").from(later(10, "minute"), { numeric: "never" })).toBe("m back");
+    expect(at("test-never-glued").from(later(5, "hour"), { numeric: "never" })).toBe(
+      "about hours here back"
+    );
+  });
+
+  it("Should not use a doubled plural key for another with always", () => {
+    yuga.locale(
+      {
+        name: "test-doubled",
+        months: yuga.en.months,
+        weekdays: yuga.en.weekdays,
+        ordinal: String,
+        relativeTime: {
+          future: "in %s",
+          past: "%s ago",
+          m: "a minute",
+          mm: "%d minutes",
+          mmmm: "%d mmmm",
+        },
+      },
+      undefined,
+      true
+    );
+
+    expect(at("test-doubled").from(later(10, "minute"), { numeric: "always" })).toBe(
+      "10 minutes ago"
+    );
+  });
+
+  it("Should give the English words of a key a locale lacks", () => {
+    yuga.locale(
+      {
+        ...yuga.en,
+        name: "test-zz1",
+        relativeTime: { future: "in %s", past: "%s ago", s: "x", m: "y" },
+      },
+      undefined,
+      true
+    );
+
+    expect(at("test-zz1").from(later(3, "hour"))).toBe("3 hours ago");
+    expect(at("test-zz1").from(later(30, "second"))).toBe("x ago");
+  });
+
+  it("Should write a locale's words without future or past as they are", () => {
+    yuga.locale(
+      { ...yuga.en, name: "test-bare", relativeTime: <never>{ s: "x", m: "y", mm: "%d mins" } },
+      undefined,
+      true
+    );
+
+    expect(at("test-bare").from(later(10, "minute"))).toBe("10 mins");
+    expect(at("test-bare").to(later(10, "minute"))).toBe("10 mins");
+  });
+
+  it("Should be English for an unregistered locale name", () => {
+    expect(relativeWords(() => -3, "no-such", false)).toBe("a few seconds ago");
+  });
+
   it("Should give the words of an exact count with unitWords", () => {
     expect(unitWords("mm", 45, false, "en")).toBe("45 minutes ago");
     expect(unitWords("m", 1, true, "en", true)).toBe("a minute");
@@ -395,6 +536,24 @@ describe("relativeTime never throws", () => {
       expect(typeof start.fromNow(options)).toBe("string");
       expect(typeof start.toNow(options)).toBe("string");
     }
+  });
+
+  it("Should be English for a locale whose name isn't a string", () => {
+    yuga.locales["test-name-num"] = <never>{ ...yuga.en, name: 5, relativeTime: undefined };
+    yuga.locales["test-name-list"] = <never>{ ...yuga.en, name: ["fr"], relativeTime: undefined };
+
+    expect(yuga("2024-01-01T00:00").locale("test-name-num").from(yuga("2024-01-01T02:00"))).toBe(
+      "2 hours ago"
+    );
+    expect(yuga("2024-01-01T00:00").locale("test-name-list").from(yuga("2024-01-01T02:00"))).toBe(
+      "2 hours ago"
+    );
+  });
+
+  it("Should be invalid when a rounding makes the difference finite", () => {
+    expect(
+      yuga("invalid").from(yuga("2024-01-01"), <never>{ rounding: (n: number) => n | 0 })
+    ).toBe("Invalid Date");
   });
 
   it("Should be invalid for a step in a unit that isn't one", () => {
