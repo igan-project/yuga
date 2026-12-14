@@ -1070,7 +1070,7 @@ const stats = !!(<{ process?: { env: Record<string, string> } }>globalThis).proc
 ];
 
 /**
- * The time zone the tests run in (`TZ`, `YUGA_TZ` in the nightly run), the rules' `"system"`.
+ * The time zone the tests run in (`TZ`, another in the nightly run), the rules' `"system"`.
  */
 const systemZone = Temporal.Now.timeZoneId();
 

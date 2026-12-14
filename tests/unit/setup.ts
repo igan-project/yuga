@@ -14,10 +14,10 @@
 // it then runs the counterexample alone. To explore other values, change the seed here (or pass
 // another `seed` to one property), and add what it finds to the property's `examples`.
 //
-// The nightly run (`.circleci/nightly.sh`) sets the environment variables below, pull requests
+// The nightly run (`vitest.nightly.config.ts`) sets the environment variables below, pull requests
 // don't:
 //
-// - `FC_SEED`: another seed (the night's), the run prints it to replay a failure.
+// - `FC_SEED`: another seed (the night's and the run's), replayed with the night's date.
 // - `YUGA_NOW`: today's date and time (an ISO 8601 string), for the tests that read now. Only `Date`
 //   is faked, timers and `performance` stay real. A test that fakes the timers itself replaces it,
 //   and the next test gets it back.
