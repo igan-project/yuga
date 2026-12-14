@@ -28,13 +28,15 @@ declare module "yugajs" {
 
 /**
  * A compiled format: the regex that matches it, the token of each capturing group, the format for
- * the strict check, and the `parseTokens` handler of each capturing group.
+ * the strict check, the `parseTokens` handler of each capturing group, and whether the format ends
+ * with its last token (nothing literal after it).
  */
 type Parser = [
   regex: RegExp,
   tokens: string[],
   strict: string,
   applies: (NonNullable<yuga.Utils["parseTokens"]>[string][1] | undefined)[],
+  ends: boolean,
 ];
 
 /**
@@ -76,9 +78,15 @@ let compiled = 0;
  * A word in a parsed string (a month name, it can start with a digit: Japanese "5月"), and words
  * separated by spaces (a meridiem: `Intl`'s aren't 2 Latin letters, "ДП", "午後", "a. m.", Hebrew's
  * "יום א׳" weekdays).
+ *
+ * NOTE: At most 64 characters a word and 5 words, the longest names are 24 and 3 (`Intl`'s and
+ * Day.js's): a name past them was never read. Unbounded, a format that fails backtracked through
+ * every way to share the words between its names, `"dddd A H"` was quadratic in the length of the
+ * string and three names cubic.
  */
-const word = "(\\d?[^\\d\\s\\-_:/,()]+)";
-const words = "([^\\d\\s\\-_:/,()]+(?:\\s[^\\d\\s\\-_:/,()]+)*)";
+const letters = "[^\\d\\s\\-_:/,()]{1,64}";
+const word = `(\\d?${letters})`;
+const words = `(${letters}(?:\\s${letters}){0,4})`;
 
 // NOTE: The order of the keys is for reading only, `compile` sorts the names longest first (`YYYY`
 // before `YY`).
@@ -130,6 +138,7 @@ const compile = (format: string): Parser => {
   const tokens: string[] = [];
   const applies: Parser[3] = [];
   let strict = "";
+  let ends = false;
 
   if (++compiled > 1000) {
     for (const key in parsers) delete parsers[key];
@@ -156,6 +165,8 @@ const compile = (format: string): Parser => {
       // NOTE: The format for the strict check, the tokens `format` can't write are placeholders.
       strict += PARSE_ONLY.test(part) ? "[\0]" : part;
 
+      ends = pattern !== undefined;
+
       if (pattern === undefined) return (literal ?? part).replace(REGEX_SPECIAL, "\\$&");
 
       tokens.push(part);
@@ -165,7 +176,7 @@ const compile = (format: string): Parser => {
     }
   );
 
-  return [new RegExp(`^${source}`), tokens, strict, applies];
+  return [new RegExp(`^${source}`), tokens, strict, applies, ends];
 };
 
 /**
@@ -256,6 +267,24 @@ const isWeekday = (name: string, { weekdays, weekdaysShort, weekdaysMin }: yuga.
 };
 
 /**
+ * The name a token read that `known` accepts: its words, or for the last token of a format fewer of
+ * them, the longest first (text after the format is ignored: "AM UTC" is "AM", "Monday morning" is
+ * "Monday"). `undefined` for none.
+ *
+ * NOTE: At most 4 shorter names of at most 5 words (see `words`).
+ */
+const nameOf = (
+  raw: string,
+  last: boolean,
+  known: (name: string) => boolean
+): string | undefined => {
+  for (let name = raw; ; name = name.replace(/\s\S*$/, "")) {
+    if (known(name)) return name;
+    if (!last || !/\s/.test(name)) return undefined;
+  }
+};
+
+/**
  * The index each numeric token writes to in the wall-clock values (see `yuga.$.wall`).
  */
 const tokenIndexes: Record<string, number> = {
@@ -291,7 +320,7 @@ let written: string | undefined;
  * otherwise the month and date are the first. The time defaults to midnight.
  */
 const fromMatch = (
-  [, tokens, , applies]: Parser,
+  [, tokens, , applies, ends]: Parser,
   match: RegExpExecArray,
   timeZone: string | undefined,
   config: yuga.Config
@@ -324,9 +353,15 @@ const fromMatch = (
       // tokens are still read, an offset after it (`X Z`) is kept.
       stamp = $.parse({ parsable: +raw * (token === "X" ? 1e3 : 1) }, timeZone);
     } else if (token === "A" || token === "a") {
-      pm = isAfternoon(raw, (locale ??= $.localeOf(config)));
+      const localeData = (locale ??= $.localeOf(config));
+      const name = nameOf(
+        raw,
+        ends && !tokens[index + 1],
+        (text) => isAfternoon(text, localeData) !== undefined
+      );
 
-      if (pm === undefined) return NaN;
+      if (name === undefined) return NaN;
+      pm = isAfternoon(name, localeData);
     } else if (token === "Z" || token === "ZZ") {
       written = raw;
       offset = (raw[0] === "-" ? -1 : 1) * (+raw.slice(1, 3) * 60 + +raw.slice(3).slice(-2));
@@ -337,7 +372,13 @@ const fromMatch = (
       wall[1] = month;
     } else if (token[0] === "d") {
       // NOTE: The weekday doesn't set the date, strict parsing checks it against the date.
-      if (token[1] && !isWeekday(raw, (locale ??= $.localeOf(config)))) return NaN;
+      const localeData = (locale ??= $.localeOf(config));
+
+      if (
+        token[1] &&
+        nameOf(raw, ends && !tokens[index + 1], (text) => isWeekday(text, localeData)) === undefined
+      )
+        return NaN;
     } else if (token === "S" || token === "SS") {
       // NOTE: "5" is 500ms and "05" is 50ms.
       wall[6] = value * (token === "S" ? 100 : 10);
@@ -440,6 +481,9 @@ const parseOne = (
  * - Tokens: `Y YYYY YY M MM MMM MMMM D DD Do d dd ddd dddd H HH h hh m mm s ss S SS SSS A a Q Z ZZ X
  *   x` (`w ww` with `yugajs/extension/weeks`), text in brackets is literal. Month, weekday and
  *   meridiem names are read in the locale, case-insensitively.
+ * - A name reads at most 5 words of at most 64 UTF-16 code units each (the longest of `Intl` and
+ *   Day.js are 3 words and 24 units): a registered locale with longer names doesn't parse them.
+ *   Text after the format is ignored, after a name too (`"10:00 AM UTC"` in `"hh:mm A"`).
  * - Missing fields default the same as Day.js (the current year, the 1st of the month, midnight),
  *   strings that don't match are invalid, and so are unknown weekday and month names.
  * - Strict parsing (`true` as the last argument) makes strings that don't format back to themselves

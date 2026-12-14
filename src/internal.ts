@@ -39,12 +39,13 @@ export type Wall = [
 export const wallIndex = { y: 0, M: 1, D: 2, h: 3, m: 4, s: 5, ms: 6 } as const;
 
 /**
- * An instance whose fields can be written, including the lazily built `Temporal` cache and the unit
- * fields cache (see `fieldsAt`).
+ * An instance whose fields can be written, including the lazily built `Temporal` cache, the unit
+ * fields cache (see `fieldsAt`) and the ISO week cache (see `Yuga#w`).
  */
 export type Writable = yuga.Mutable & {
   $d: Temporal.ZonedDateTime | null | undefined;
   $c: number[] | undefined;
+  $w: number | undefined;
 };
 
 /**
@@ -160,9 +161,9 @@ export const lengths: Partial<Record<yuga.Unit.Short, number>> = {
 };
 
 /**
- * Validated time zones and their canonical ids (`"asia/tokyo"` is `"Asia/Tokyo"`).
+ * Validated time zones and their canonical ids (`"asia/tokyo"` is `"Asia/Tokyo"`), at most 1000.
  */
-const zoneIds = new Map<string, string>();
+export const zoneIds: Map<string, string> = new Map();
 
 /**
  * The ids Temporal keeps as written (case-normalized) that are UTC (`"Etc/GMT+0"`, `"GMT0"`,
@@ -175,20 +176,27 @@ export const utcNames: RegExp = /^(Etc\/)?(UTC|UCT|Zulu|Universal|Greenwich|GMT[
  * names of UTC (`"Etc/UTC"`, `"Etc/GMT"`, `"+00:00"`). `""` when the time zone is unknown (or not a
  * string), where `Temporal` and `Intl` throw: callers make an invalid instance of it.
  *
- * NOTE: Only known time zones are cached, unknown ones can be user input.
+ * NOTE: Only known time zones are cached. Known ones can be user input too, in any casing
+ * (`"aSiA/tOkYo"`): when the cache is full every id is dropped (the same as core's templates).
  */
-export const zoneIdOf = (timeZone: string): string => {
-  let id = zoneIds.get(timeZone);
+export const zoneIdOf = (timeZone: string): string => zoneIds.get(timeZone) ?? newZoneId(timeZone);
 
-  if (isUndefined(id)) {
-    try {
-      id = new Temporal.ZonedDateTime(0n, timeZone).timeZoneId;
-    } catch {
-      return "";
-    }
-    // NOTE: The names of UTC are all "UTC", so `isUTC` and the `Z` default format apply to them.
-    zoneIds.set(timeZone, (id = utcNames.test(id) ? "UTC" : id));
+/**
+ * `zoneIdOf` of a time zone that isn't cached.
+ *
+ * NOTE: perf, apart so `zoneIdOf` stays small enough to inline.
+ */
+const newZoneId = (timeZone: string): string => {
+  let id: string;
+
+  try {
+    id = new Temporal.ZonedDateTime(0n, timeZone).timeZoneId;
+  } catch {
+    return "";
   }
+  if (zoneIds.size > 999) zoneIds.clear();
+  // NOTE: The names of UTC are all "UTC", so `isUTC` and the `Z` default format apply to them.
+  zoneIds.set(timeZone, (id = utcNames.test(id) ? "UTC" : id));
 
   return id;
 };
@@ -270,14 +278,11 @@ let lastWindows: ZoneWindows;
  * an application that reads several time zones in turn pays one `Map` lookup for the time zone, and
  * nothing for the last one again.
  */
-const offsetWindowOf = (epoch: number, timeZone: string): OffsetWindow => {
+export const offsetWindowOf = (epoch: number, timeZone: string): OffsetWindow => {
   if (timeZone !== lastZone) {
-    lastWindows = offsetWindows.get(timeZone)!;
-
-    // NOTE: A window no epoch is in, until the first lookup.
-    if (!lastWindows)
-      offsetWindows.set(timeZone, (lastWindows = { last: [0, 0, 0], buckets: new Map() }));
-
+    // NOTE: A window no epoch is in, until the first lookup. A time zone is kept after its first
+    // lookup succeeds (an invalid one throws before), so invalid ones don't grow the cache.
+    lastWindows = offsetWindows.get(timeZone) ?? { last: [0, 0, 0], buckets: new Map() };
     lastZone = timeZone;
   }
 
@@ -304,6 +309,7 @@ const offsetWindowOf = (epoch: number, timeZone: string): OffsetWindow => {
     );
 
     if (!windows) {
+      if (!buckets.size) offsetWindows.set(timeZone, lastWindows);
       if (buckets.size > 4095) buckets.clear();
       buckets.set(bucket, (windows = []));
     }
@@ -656,6 +662,18 @@ export const weekOfYear = (instance: yuga.Yuga, weekStart: number, minimalDays: 
 export const integer = (value: number): number => value | 0 || (value === value ? 0 : NaN);
 
 /**
+ * The fields cache of every invalid instance (see `fieldsAt`), shared: nothing writes to it (its
+ * offset is already there, see `Yuga#utcOffset`, and other calendars only extend valid caches).
+ *
+ * NOTE: perf, not an array of doubles. Once a getter has read an array of `NaN`, V8 turns the
+ * small-integer caches it reads into doubles in place, and every `%` on a field becomes a call into
+ * C (`week()` goes from 5 to 14 ns). The last value, near a transition (see `boundsOf`), is `false`
+ * rather than `0`: V8 then keeps the array as plain values, and moves the caches it meets to plain
+ * values too, which still hold small integers.
+ */
+const invalidFields = <number[]>(<unknown>[NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, false]);
+
+/**
  * The unit fields of epoch milliseconds in a time zone (`undefined` is the system's), in the order
  * year, month, date, hour, minute, second, millisecond (the wall clock, see `Wall`) and day of the
  * week (`y M D h m s ms d`), followed by the UTC offset in seconds (east of UTC) in time zones
@@ -665,6 +683,8 @@ export const integer = (value: number): number => value | 0 || (value === value 
  * (cached between transitions) without building a `Temporal` value.
  */
 export const fieldsAt = (epoch: number, timeZone: string | undefined): number[] => {
+  if (epoch !== epoch) return invalidFields;
+
   // NOTE: Direct calls are much faster than looping.
   if (isUndefined(timeZone)) {
     const date = new Date(epoch);
@@ -681,10 +701,7 @@ export const fieldsAt = (epoch: number, timeZone: string | undefined): number[] 
     ];
   }
 
-  // NOTE: Every field is a 32-bit integer (`| 0`) so the cache stays an array of small integers,
-  // invalid instances have an array of their own.
-  if (epoch !== epoch) return [NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, 0];
-
+  // NOTE: Every field is a 32-bit integer (`| 0`) so the cache stays an array of small integers.
   // NOTE: Shifted by the offset, the UTC fields are the wall clock.
   const [start, end, offset] = timeZone === "UTC" ? utcWindow : offsetWindowOf(epoch, timeZone);
   const shifted = epoch + offset;

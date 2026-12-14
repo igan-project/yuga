@@ -89,6 +89,18 @@ declare module "yugajs" {
       readonly isoWallOf: (instance: yuga.Yuga) => number[];
 
       /**
+       * The UTC offset in milliseconds of an epoch in a time zone (not `undefined`, the system's:
+       * pass its id), and the epochs `[start, end)` between the transitions around it that have it:
+       * `end` is the next transition, `-Infinity` and `Infinity` past the first and the last.
+       * Cached, the same as `fromWall` reads it. Every value is `NaN` for an invalid epoch or time
+       * zone.
+       */
+      readonly offsetWindow: (
+        epoch: number,
+        timeZone: string
+      ) => readonly [start: number, end: number, offset: number];
+
+      /**
        * The days in an ISO month (0-indexed, overflowing: `M: 12` is January of the next year) of a
        * whole year, years 0-99 and negative ones as written.
        */

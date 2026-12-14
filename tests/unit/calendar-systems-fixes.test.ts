@@ -115,6 +115,28 @@ describe("Format", () => {
     expect(yuga.utc("2021-01-01").withCalendar("hebrew").isoWeekYear()).toBe(2020);
   });
 
+  it("should keep the ISO week once it is cached, from a calendar and back", () => {
+    // NOTE: 2024-12-30 is in ISO week 1 of 2025.
+    const iso = yuga.utc("2024-12-30");
+
+    expect(iso.week()).toBe(1);
+
+    for (const calendar of ["persian", "hebrew"]) {
+      const other = iso.withCalendar(calendar);
+
+      expect([calendar, other.week(), (<{ $w?: number }>(<unknown>other)).$w]).toEqual([
+        calendar,
+        1,
+        1,
+      ]);
+      expect([calendar, other.locale("en").week(), other.add(7, "day").week()]).toEqual([
+        calendar,
+        1,
+        2,
+      ]);
+    }
+  });
+
   it("should keep the offset and the ISO weeks in the system's time zone", () => {
     // NOTE: The system's time zone reads its offset after the fields are built.
     for (const input of ["2024-03-10T10:00:00", "2024-07-01T12:00:00", "2024-12-30T00:30:00"]) {
