@@ -21,20 +21,144 @@ declare module "yugajs" {
     export type RecurrenceWeekday = "MO" | "TU" | "WE" | "TH" | "FR" | "SA" | "SU";
 
     /**
+     * A month of `byMonth`, 1 (January) to 12.
+     */
+    export type RecurrenceMonth = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
+
+    /**
+     * An hour of `byHour`, 0 to 23.
+     */
+    export type RecurrenceHour =
+      | 0
+      | 1
+      | 2
+      | 3
+      | 4
+      | 5
+      | 6
+      | 7
+      | 8
+      | 9
+      | 10
+      | 11
+      | 12
+      | 13
+      | 14
+      | 15
+      | 16
+      | 17
+      | 18
+      | 19
+      | 20
+      | 21
+      | 22
+      | 23;
+
+    /**
+     * A minute of `byMinute` or a second of `bySecond`, 0 to 59 (sixty values).
+     */
+    export type RecurrenceSixty =
+      | 0
+      | 1
+      | 2
+      | 3
+      | 4
+      | 5
+      | 6
+      | 7
+      | 8
+      | 9
+      | 10
+      | 11
+      | 12
+      | 13
+      | 14
+      | 15
+      | 16
+      | 17
+      | 18
+      | 19
+      | 20
+      | 21
+      | 22
+      | 23
+      | 24
+      | 25
+      | 26
+      | 27
+      | 28
+      | 29
+      | 30
+      | 31
+      | 32
+      | 33
+      | 34
+      | 35
+      | 36
+      | 37
+      | 38
+      | 39
+      | 40
+      | 41
+      | 42
+      | 43
+      | 44
+      | 45
+      | 46
+      | 47
+      | 48
+      | 49
+      | 50
+      | 51
+      | 52
+      | 53
+      | 54
+      | 55
+      | 56
+      | 57
+      | 58
+      | 59;
+
+    /**
+     * A number that has to be in a range when it is a literal: any `number` (a variable, a computed
+     * value) when `N` is `number`, otherwise `N` when it is in `Range` and `Range` when it isn't,
+     * so that a literal out of range is a type error. This is what the type parameters of
+     * `RecurrenceOptions` are checked with.
+     */
+    export type RecurrenceRanged<N extends number, Range extends number> = number extends N
+      ? number
+      : N extends Range
+        ? N
+        : Range;
+
+    /**
      * A day of `byDay`: a weekday (`"MO"`), or the nth one of the month or year (`"1MO"` is the
      * first Monday, `"-1FR"` the last Friday). As an object, `weekday` is a day of the week the
-     * same as `day()` (0 is Sunday) and `n` the nth one.
+     * same as `day()` (0 is Sunday, a `Weekday`) and `n` the nth one. The type parameter is the
+     * type of `weekday`, `number` (any number) by default.
      */
-    export type RecurrenceDay =
+    export type RecurrenceDay<D extends number = number> =
       | RecurrenceWeekday
       | `${number}${RecurrenceWeekday}`
-      | { weekday: number; n?: number };
+      | { weekday: RecurrenceRanged<D, Weekday>; n?: number };
 
     /**
      * The options of a recurrence rule, RFC 5545's `RRULE` parts and its `DTSTART`, `RDATE` and
      * `EXDATE`. A list of numbers can be a single number.
+     *
+     * The type parameters are the types of `byMonth`, `byHour`, `byMinute` and `bySecond`
+     * (together, both are 0 to 59), and of a `byDay` object's `weekday`. They are `number` (any
+     * number) by default, `yuga.recurrence(options)` infers them from a literal, so that one out of
+     * range (`byHour: 24`) is a type error. A wide `number` (a variable) is fine, and an invalid
+     * value is an invalid rule at runtime.
      */
-    export interface RecurrenceOptions {
+    export interface RecurrenceOptions<
+      M extends number = number,
+      H extends number = number,
+      I extends number = number,
+      S extends number = number,
+      D extends number = number,
+    > {
       /**
        * How often the rule repeats: a frequency (`"weekly"`, `"WEEKLY"`) or a unit (`"week"`,
        * `"w"`), any spelling `yuga.$.unit` reads.
@@ -62,7 +186,10 @@ declare module "yugajs" {
       /**
        * The months (1 to 12).
        */
-      byMonth?: number | readonly number[] | null;
+      byMonth?:
+        | RecurrenceRanged<M, RecurrenceMonth>
+        | readonly RecurrenceRanged<M, RecurrenceMonth>[]
+        | null;
       /**
        * The weeks of the year (1 to 53, -1 is the last one), weeks starting on `weekStart` whose
        * first week has at least 4 days of the year (ISO weeks with `"MO"`).
@@ -81,19 +208,28 @@ declare module "yugajs" {
        * (and in a yearly one with `byMonth`), of the year in a yearly one, faster rules ignore the
        * n.
        */
-      byDay?: RecurrenceDay | readonly RecurrenceDay[] | null;
+      byDay?: RecurrenceDay<D> | readonly RecurrenceDay<D>[] | null;
       /**
        * The hours (0 to 23).
        */
-      byHour?: number | readonly number[] | null;
+      byHour?:
+        | RecurrenceRanged<H, RecurrenceHour>
+        | readonly RecurrenceRanged<H, RecurrenceHour>[]
+        | null;
       /**
        * The minutes (0 to 59).
        */
-      byMinute?: number | readonly number[] | null;
+      byMinute?:
+        | RecurrenceRanged<I, RecurrenceSixty>
+        | readonly RecurrenceRanged<I, RecurrenceSixty>[]
+        | null;
       /**
        * The seconds (0 to 59).
        */
-      bySecond?: number | readonly number[] | null;
+      bySecond?:
+        | RecurrenceRanged<S, RecurrenceSixty>
+        | readonly RecurrenceRanged<S, RecurrenceSixty>[]
+        | null;
       /**
        * The occurrences to keep within each period, once the other parts are applied (1 is the
        * first, -1 the last).
@@ -263,7 +399,15 @@ declare module "yugajs" {
       /**
        * A new rule with some options changed (`undefined` or `null` removes one).
        */
-      with(options: Partial<RecurrenceOptions>): Recurrence;
+      with<
+        M extends number = RecurrenceMonth,
+        H extends number = RecurrenceHour,
+        I extends number = RecurrenceSixty,
+        S extends number = RecurrenceSixty,
+        D extends number = Weekday,
+      >(
+        options: Partial<RecurrenceOptions<M, H, I, S, D>>
+      ): Recurrence;
       /**
        * The same rule in another time zone: the same moments (`start.tz(zone)`), so a 09:00 rule in
        * New York is a 15:00 rule in Paris. An all-day rule keeps its dates.
@@ -318,7 +462,16 @@ declare module "yugajs" {
        *
        * @param start - The start, in place of `options.start`.
        */
-      recurrence(options: RecurrenceOptions, start?: yugaType.Parsable): Recurrence;
+      recurrence<
+        M extends number = RecurrenceMonth,
+        H extends number = RecurrenceHour,
+        I extends number = RecurrenceSixty,
+        S extends number = RecurrenceSixty,
+        D extends number = Weekday,
+      >(
+        options: RecurrenceOptions<M, H, I, S, D>,
+        start?: yugaType.Parsable
+      ): Recurrence;
       /**
        * Whether a value is a recurrence rule.
        */

@@ -45,3 +45,15 @@ yuga.extend(businessDays, { holidays: "2024-12-25" });
 yuga.extend(businessDays, { weekend: [6, 0] });
 
 test("extension/business-days types", () => {});
+
+// `workingDays` of a `BusinessDaysConfig<yuga.Weekday>` are weekdays; the default config takes any number.
+const wideDays: number[] = [1, 2, Math.random()];
+export const wideConfig: BusinessDaysConfig = { workingDays: wideDays };
+export const weekdayConfig: BusinessDaysConfig<yuga.Weekday> = {
+  workingDays: [0, 1, 2, 3, 4, 5, 6],
+};
+export const wideLiteral: BusinessDaysConfig = { workingDays: [7, -1] };
+// @ts-expect-error -- 7 is not a weekday.
+export const badDay: BusinessDaysConfig<yuga.Weekday> = { workingDays: [1, 7] };
+// @ts-expect-error -- a wide number is not a weekday.
+export const wideNotWeekday: BusinessDaysConfig<yuga.Weekday> = { workingDays: wideDays };
