@@ -105,8 +105,19 @@ const monthDiff = (a: yuga.Yuga, b: yuga.Yuga): number => {
   const anchor = anchorOf(whole);
   const behind = b.$e < anchor;
   const anchor2 = anchorOf(whole + (behind ? -1 : 1));
+  const result = -(whole + (b.$e - anchor) / (behind ? anchor - anchor2 : anchor2 - anchor)) + 0;
 
-  return -(whole + (b.$e - anchor) / (behind ? anchor - anchor2 : anchor2 - anchor)) + 0;
+  if (result === result) return result;
+
+  // NOTE: An anchor past an end of the range (#122), `b` is near that end. The months from `a` are
+  // `edge`, the anchor in the range next to `b` (`anchor`, or the one before it), plus the fraction
+  // toward the end over the month before `edge` (the one past the range can't be read), short of a
+  // month: the whole months are exact, a valid pair has a number. perf, only when it's `NaN`.
+  const out = b.$e > 0 ? 1 : -1;
+  const edge = anchor === anchor ? whole : whole - out;
+  const at = anchorOf(edge);
+
+  return -(edge + out * Math.min((b.$e - at) / (at - anchorOf(edge - out)), 0.999_999)) + 0;
 };
 
 /**

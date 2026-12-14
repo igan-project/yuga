@@ -1559,32 +1559,76 @@ describe("Never throws", () => {
 
   // NOTE: In every engine, WebKit's months that are ISO's too: the months are whole between the
   // month added and the next one, from the instance `diff` anchors on (Moment.js's, the one later
-  // in its month). WebKit on Linux doesn't come back with its `add` to the month it left from.
-  it("should count the whole months across the range in the Chinese and Dangi calendars", () => {
-    for (const id of <const>["chinese", "dangi"]) {
-      const [bottom, now, top] = [-8.64e15, Date.now(), 8.64e15].map((at) =>
-        yuga(at).chronology(id)
-      );
+  // in its month). WebKit on Linux doesn't come back with its `add` to the month it left from. "Now"
+  // is pinned on the 16th, 17th, 29th and 30th of a month (the first instant of the range is on
+  // the 17th of a month at 19:03:58, the last on the 29th), before and after that time, and in a
+  // leap month (M06L): the month next to the anchor is past the range, its fraction is still a
+  // number.
+  it.each([
+    "2026-12-24T12:00",
+    "2026-12-25T12:00",
+    "2026-12-25T23:00",
+    "2027-01-06T12:00",
+    "2027-01-06T23:00",
+    "2027-01-07T12:00",
+    "2025-08-10T12:00",
+  ])(
+    "should count the whole months across the range in the Chinese and Dangi calendars, now %s",
+    (at) => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date(at));
 
-      // NOTE: From the ends to now (from one end to the other, the month after is past the range
-      // and the fraction is `NaN`).
-      for (const [from, to] of <[yuga.Yuga, yuga.Yuga][]>[
-        [bottom, now],
-        [now, top],
-      ]) {
-        const whole = to.diff(from, "month");
-        const [anchor, sign, other] = to.date() < from.date() ? [from, 1, to] : [to, -1, from];
+      try {
+        for (const id of <const>["chinese", "dangi"]) {
+          const [bottom, now, top] = [-8.64e15, Date.now(), 8.64e15].map((value) =>
+            yuga(value).chronology(id)
+          );
 
-        expect([
-          id,
-          +from,
-          Number.isInteger(whole),
-          (+anchor.add(sign * whole, "month") - +other) * sign <= 0,
-          !((+anchor.add(sign * (whole + 1), "month") - +other) * sign <= 0),
-        ]).toEqual([id, +from, true, true, true]);
+          for (const [from, to] of <[yuga.Yuga, yuga.Yuga][]>[
+            [bottom, now],
+            [now, bottom],
+            [now, top],
+            [top, now],
+            [bottom, top],
+            [top, bottom],
+          ]) {
+            // NOTE: Moment.js's anchor, the one later in its month, moved to the other one, `whole`
+            // months don't pass it and one more does.
+            const whole = to.diff(from, "month");
+            const [anchor, other, months] =
+              to.date() < from.date() ? [from, to, whole] : [to, from, -whole];
+            const sign = Math.sign(+other - +anchor) || 1;
+            const passes = (by: number) =>
+              !((+anchor.add(months + by, "month") - +other) * sign <= 0);
+
+            expect([id, +from, +to, Number.isInteger(whole), passes(0), passes(sign)]).toEqual([
+              id,
+              +from,
+              +to,
+              true,
+              false,
+              true,
+            ]);
+
+            for (const unit of <const>["month", "quarter", "year", "week"]) {
+              const float = to.diff(from, unit, true);
+
+              expect([id, +from, +to, unit, Number.isFinite(float)]).toEqual([
+                id,
+                +from,
+                +to,
+                unit,
+                true,
+              ]);
+              expect(Math.trunc(float) + 0).toBe(to.diff(from, unit));
+            }
+          }
+        }
+      } finally {
+        vi.useRealTimers();
       }
     }
-  });
+  );
 
   it("should add and count months with Temporal when the engine can't build the dates at the ends", async () => {
     const { PlainDate } = Temporal;
