@@ -7,7 +7,6 @@ import {
   lengths,
   longUnits,
   shortUnit,
-  timeOf,
   type Wall,
 } from "./internal.js";
 import { valueOfAdd } from "./manipulate.js";
@@ -51,7 +50,7 @@ const total = (instance: yuga.Yuga, other: yuga.Yuga, unit: yuga.Unit.Short): nu
 
   if (start[0] !== wall[0] || start[1] !== wall[1] || start[2] !== wall[2]) {
     const date: Wall = [wall[0], wall[1], wall[2], start[3], start[4], start[5], start[6]];
-    let back = (timeOf(instance) - timeOf(other)) * sign < 0 ? 1 : 0;
+    let back = 0;
 
     do date[2] = wall[2] - back++ * sign;
     while ((end - (epoch = fromWall(date, zone))) * sign < 0);
@@ -85,7 +84,12 @@ const total = (instance: yuga.Yuga, other: yuga.Yuga, unit: yuga.Unit.Short): nu
 
   // NOTE: perf, the bound of whole days is the date found above.
   const from = unit === "d" && whole ? epoch : bound(whole);
-  const span = bound(whole + sign) - from;
+  let span = bound(whole + sign) - from;
+
+  // NOTE: A unit back from `from` in a day the zone skips (Apia's) is moved forward to `from`
+  // itself: the unit is measured on the other side of `from` instead (#282).
+  if (span === 0) span = from - bound(whole - sign);
+
   const exact = whole * span + sign * (end - from);
 
   // NOTE: Temporal's total is the exact quotient, rounded once (`whole + fraction` would round
