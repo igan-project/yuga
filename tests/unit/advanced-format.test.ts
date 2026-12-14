@@ -132,8 +132,8 @@ describe("advanced-format extension", () => {
   });
 
   it("should pass W to the ordinal of wo, and strip only the outer brackets", () => {
-    const tokenised = custom((n, token) => (token === "W" ? `${n}w` : `${n}`));
-    expect(yuga("2024-05-15").locale(tokenised).format("wo")).toBe("20w");
+    const tokenized = custom((n, token) => (token === "W" ? `${n}w` : `${n}`));
+    expect(yuga("2024-05-15").locale(tokenized).format("wo")).toBe("20w");
     const bracketed = custom((n) => `[${n}][w]`);
     expect(yuga("2024-05-15").locale(bracketed).format("wo")).toBe("20][w");
   });
