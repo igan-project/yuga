@@ -39,6 +39,10 @@ Thumbs.db
 *.tmp
 *.bak
 
+# Mutation testing (reports, incremental file, sandboxes)
+reports/
+.stryker-tmp/
+
 # Vitest UI / HTML reports
 .vitest/
 site/

@@ -40,6 +40,12 @@ export const checkRatio = (
   fast: (index: number) => unknown,
   ratio: number
 ): void => {
+  // NOTE: Not under mutation testing (`MUTATION`, see `vitest.mutation.config.ts`), the same as the
+  // cap sweeps of `recurrence.test.ts`: `mutation-setup.ts` freezes `performance.now` at 0, so `fast`
+  // would double its runs up to 2 ** 20 (seconds, synchronous, past Vitest's timeout) and the ratio
+  // would be 0 / 0, NaN. A mutant that makes a path slower is caught by Stryker's own timeout.
+  if (import.meta.env["MUTATION"]) return;
+
   const slows = Array.isArray(slow) ? slow : [slow];
   let index = 0;
   let best = Infinity;

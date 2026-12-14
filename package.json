@@ -60,14 +60,15 @@
     "./package.json": "./package.json"
   },
   "scripts": {
-    "size": "size-limit",
     "bench": "vitest bench --project=\"bundle (bench)\" --reporter=verbose",
     "test": "vitest run --project=unit --project=bundle",
     "test:bundle": "vitest run --project=bundle",
     "test:raw": "vitest run --project=unit",
     "test:coverage": "vitest run --project=unit --coverage",
     "test:browser": "vitest run --project=browser",
-    "test:nightly": ".circleci/nightly.sh",
+    "mutation": "stryker run",
+    "mutation:static": "stryker run stryker.static.config.mjs",
+    "test:nightly": "vitest run --config vitest.nightly.config.ts",
     "test:edge-cases": "FC_STATS=1 vitest run --project=unit tests/unit/recurrence.test.ts tests/unit/duration-format.test.ts -t \"edge cases\"",
     "test:watch": "vitest watch --project=unit --project=bundle",
     "test:ui": "vitest --ui --project=unit --project=bundle",
@@ -77,7 +78,7 @@
     "knip": "knip",
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",
-    "typescript": "tsc",
+    "typescript": "tsc && tsc -p tsconfig.vitest.json",
     "typescript:dist": "vitest run --project=\"types*\"",
     "build": "tsdown",
     "check": "turbo run test test:coverage spell lint knip format:check typescript typescript:dist build",
@@ -89,7 +90,8 @@
     "@date-fns/tz": "1.5.0",
     "@fast-check/vitest": "0.6.2",
     "@igan/vitest-report": "0.2.0",
-    "@size-limit/preset-small-lib": "14.3.0",
+    "@stryker-mutator/core": "10.1.1",
+    "@stryker-mutator/vitest-runner": "10.1.1",
     "@types/luxon": "3.7.6",
     "@types/node": "26.6.12",
     "@vitest/browser-playwright": "5.1.2",
@@ -103,7 +105,7 @@
     "dayjs-precise-range": "1.0.1",
     "fast-check": "4.11.0",
     "jalali-plugin-dayjs": "1.1.4",
-    "knip": "6.55.0",
+    "knip": "6.56.0",
     "luxon": "3.7.2",
     "moment": "2.31.0",
     "moment-business-days": "1.2.0",
@@ -120,27 +122,26 @@
     "playwright": "1.66.0",
     "rrule": "2.8.1",
     "rrule-temporal": "2.3.1",
-    "size-limit": "14.3.0",
     "temporal-polyfill": "1.0.9",
     "tsdown": "0.23.10",
     "turbo": "2.11.14",
     "typescript": "7.0.2",
     "vitest": "5.1.2"
   },
-  "size-limit": [
-    {
-      "path": "./dist/index.js",
-      "limit": "7.3 kB"
-    }
-  ],
   "packageManager": "pnpm@12.29.0+sha512.deae9ae2928a517c74b622f46829a861265c024d8a26f0900d551a894f026951b8c3a8bfa09cccda152d354adae29fdea33667f67ad6b19c079450a5239a2871",
   "knip": {
     "entry": [
-      "tests/types/**/*.test-d.ts",
-      ".circleci/junit.ts"
+      "tests/types/**/*.test-d.ts"
     ],
     "ignore": [
       "templates/**"
-    ]
+    ],
+    "vitest": {
+      "config": [
+        "vitest.config.ts",
+        "vitest.mutation.config.ts",
+        "vitest.nightly.config.ts"
+      ]
+    }
   }
 }
