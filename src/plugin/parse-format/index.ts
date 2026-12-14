@@ -110,7 +110,11 @@ export const parseFormat: yugaType.Plugin<undefined> = (_, yuga) => {
     // yet (by their index in `parts`) are placed when all the text is read.
     const parts: string[] = [];
     const free: number[] = [];
-    let order: string | undefined = typeof preferredOrder === "string" ? preferredOrder : undefined;
+    // NOTE: Any other string is no option.
+    let order: string | undefined =
+      preferredOrder === "MDY" || preferredOrder === "DMY" || preferredOrder === "YMD"
+        ? preferredOrder
+        : undefined;
     let names: Map<string, string> | undefined;
     let longest: string[] = [];
     let named = -1;
@@ -122,6 +126,8 @@ export const parseFormat: yugaType.Plugin<undefined> = (_, yuga) => {
     let after = false;
     // NOTE: Whether a meridiem came before the time (Japanese "午後9:20").
     let before = false;
+    // NOTE: How many of the clock fields `Hms` an explicit time has placed.
+    let clock = 0;
     let last = 0;
     let match;
 
@@ -287,9 +293,11 @@ export const parseFormat: yugaType.Plugin<undefined> = (_, yuga) => {
         regex.lastIndex = end + (meridian?.[1] ?? 0);
         before = false;
         after = true;
+        clock = Math.max(clock, s ? 3 : 2);
       } else if (dh) {
         part = `${pad(dh, "H")}.mm`;
         after = true;
+        clock = Math.max(clock, 2);
       } else if (zone !== undefined) {
         // NOTE: Not right after a time, it's the sign of a number (`-2018`), read again from there.
         if (around) {
@@ -355,8 +363,6 @@ export const parseFormat: yugaType.Plugin<undefined> = (_, yuga) => {
     // NOTE: The numbers left, with what is known now. After a complete date, an hour. With a month
     // name the day (before it, or the first after it when more follows, a year or not), then the
     // year, and an hour for the rest. Without one, a year with the month (`05 2015`) and an hour.
-    let clock = 0;
-
     for (const [n, at] of free.entries()) {
       const digits = parts[at]!;
       let letter: string | undefined;
