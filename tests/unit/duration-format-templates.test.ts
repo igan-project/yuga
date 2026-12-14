@@ -133,6 +133,13 @@ const withoutCarry = (
   // NOTE: Digits that round the milliseconds up to a second (55000 in 1 digit is 60000) carry in yuga.
   if (/S/.test(template?.replaceAll(/\[.*?]/g, "") ?? "")) delete result["useSignificantDigits"];
 
+  // NOTE: With more than one unit, moment-duration-format rounds every unit to the digits (a day is
+  // `"0.11"` in `"w D"` with 1 digit, `"0.000000000030.00000001"` for a millisecond in `"y d"`),
+  // yuga rounds the total once and only the last unit has a fraction (`"1"`, `"00.00000001"`).
+  const letters = new Set(template?.replaceAll(/\[.*?]/g, "").match(/[yYMwWdDhHmsS]/g));
+
+  if (letters.size > 1) delete result["useSignificantDigits"];
+
   return result;
 };
 

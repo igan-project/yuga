@@ -610,7 +610,7 @@ function format(
 
     const size = digitsOf(item);
 
-    if (item.l || (item.s && item.s - size <= 0)) {
+    if (item.l || (item.s && item.w && item.s - size <= 0)) {
       if (places < 0) item.v = reduce(item.w, places);
       else if (!places) item.v = reduce(item.w + item.d, 0);
       else if (significant) {
@@ -671,7 +671,7 @@ function format(
 
         if (to && parseInt(from.e, 10) === Math.ceil(units[u]![0] / units[small]![0])) {
           from.r = from.w = from.d = 0;
-          to.r++;
+          to.r = Math.trunc(to.r) + 1;
           to.w++;
           to.d = 0;
           to.e = String(to.w);
@@ -693,7 +693,7 @@ function format(
   if (largest || has(/large|both/)) {
     const index = kept.findIndex((item) => item.l || some(item) || stop[item.u]);
 
-    kept = index < 0 ? [] : kept.slice(index);
+    kept = kept.slice(index);
   }
 
   if (largest && kept.length) kept = kept.slice(0, largest);
