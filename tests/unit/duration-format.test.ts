@@ -215,6 +215,11 @@ describe("duration toLocaleString (against Intl.DurationFormat)", () => {
     ).toBe("Nope");
   });
 
+  it("Should be Invalid Date when the locale has no invalidDate", () => {
+    yuga.locales["zz3"] = { ...yuga.en, name: "zz3", invalidDate: undefined };
+    expect(yuga.duration(NaN).locale("zz3").toLocaleString()).toBe("Invalid Date");
+  });
+
   it("Should fall back to English for locales Intl can't build", () => {
     const one = yuga.duration(5_400_000).locale({ ...yuga.en, name: "x_duration" });
 
@@ -290,6 +295,42 @@ describe("duration toLocaleString (against Intl.DurationFormat)", () => {
       one.toLocaleString({ style: "narrow", fractionalDigits: 4 });
       one.locale("fr").toLocaleString({ style: "narrow", fractionalDigits: 3 });
       expect(built).toBe(3);
+    });
+
+    it("Should key the formatters by every option", () => {
+      const one = yuga.duration({ hours: 4, minutes: 5, seconds: 6, milliseconds: 7 }).locale("en");
+      const pairs: [object, object][] = [
+        [{ numberingSystem: "arab" }, { numberingSystem: "latn" }],
+        [{ years: "long" }, { years: "narrow" }],
+        [{ weeks: "long" }, { weeks: "narrow" }],
+        [{ milliseconds: "long" }, { milliseconds: "narrow" }],
+        [{ microseconds: "long" }, { microseconds: "narrow" }],
+        [{ nanoseconds: "long" }, { nanoseconds: "narrow" }],
+      ];
+
+      for (const [first, second] of pairs) {
+        built = 0;
+        one.toLocaleString(first);
+        one.toLocaleString(second);
+        expect(built).toBe(2);
+        expect(one.toLocaleString(second)).toBe(
+          new original("en", <never>second).format({
+            hours: 4,
+            minutes: 5,
+            seconds: 6,
+            milliseconds: 7,
+          })
+        );
+      }
+    });
+
+    it("Should not key a missing option as the string undefined", () => {
+      const one = yuga.duration({ hours: 4, minutes: 5, seconds: 6, milliseconds: 7 }).locale("en");
+
+      one.toLocaleString({ hours: "numeric" });
+      expect(one.toLocaleString(<never>{ style: "undefined", hours: "numeric" })).toBe(
+        one.toLocaleString()
+      );
     });
 
     it("Should drop every formatter when the cache is full", () => {

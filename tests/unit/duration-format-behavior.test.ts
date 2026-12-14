@@ -394,4 +394,60 @@ describe("duration format", () => {
     expect(one.valueOf()).toBe(7_380_000);
     expect(one.format()).toBe("2:03:00");
   });
+
+  describe("carries and edges (mutation gaps)", () => {
+    const sig = { precision: 2, useSignificantDigits: true };
+
+    it("Should carry a significant-digits rounding as a whole value", () => {
+      const d = yuga.duration(9999);
+
+      expect(d.format("s", sig)).toBe("10");
+      expect(d.format("ss SSS", sig)).toBe("10");
+      expect(d.format("h:mm:ss.SSS", { ...sig, trim: false })).toBe("0:00:10.000");
+      expect(
+        format(59_600, "h:mm:ss", undefined, { precision: 1, useSignificantDigits: true })
+      ).toBe("01");
+    });
+
+    it("Should read the left and right units apart from the plain template", () => {
+      const d = yuga.duration(2 * hour);
+
+      d.format("h");
+      expect(d.format(">h", { useLeftUnits: true })).toBe(">2");
+      expect(d.format("<h", { useLeftUnits: true })).toBe("<2");
+    });
+
+    it("Should keep a literal star before a starred token", () => {
+      expect(yuga.duration(5_400_000).format("**h m")).toBe("*1 30");
+    });
+
+    it("Should write a whole month by default", () => {
+      expect(yuga.duration(2628e6).format()).toBe("1 month");
+    });
+
+    it("Should stop trimming at years", () => {
+      expect(
+        yuga.duration(5_400_000).format("y M w d h m s S", { stopTrim: "y", trim: "all" })
+      ).toBe("0 1 30");
+    });
+
+    it("Should trim with maxValue and a negative precision", () => {
+      expect(yuga.duration(5_400_000).format("m", { maxValue: 3, precision: -1 })).toBe("> 0");
+    });
+
+    it("Should show fraction digits under maxValue", () => {
+      expect(yuga.duration(5_400_000).format("h m", { maxValue: 0.5, trim: "final" })).toBe(
+        "> 0.5 0"
+      );
+    });
+
+    it("Should group a value as long as its padding", () => {
+      expect(yuga.duration(1234).format("SSSS")).toBe("1,234");
+    });
+
+    it("Should carry into a unit the template lacks, or into years", () => {
+      expect(yuga.duration(31_535_999_999).format("h:mm:ss", 2)).toBe("8,760:00:00.00");
+      expect(yuga.duration(31_535_999_999).format("y M", 2)).toBe("1 0.00");
+    });
+  });
 });
