@@ -4,8 +4,9 @@ import { fc, test } from "@fast-check/vitest";
 import moment from "moment";
 // @ts-expect-error -- Vite's `?raw` text import has no types here.
 import momentFquarter from "moment-fquarter/moment-fquarter.js?raw";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import * as arb from "./arbitraries.js";
+import { useSystemZone } from "./helpers.js";
 
 // NOTE: moment-fquarter is a script that `require`s Moment.js and patches its `fn`. In a browser,
 // the `moment` Vite serves is the ESM build, so the script is run here with the Moment.js the tests
@@ -52,6 +53,11 @@ describe("moment-fquarter", () => {
   })(
     "should match fquarter for every start month, counted from the end when negative",
     (epoch, startMonth) => {
+      // NOTE: moment-fquarter reads the system's time zone (`local()`) and takes the next year a
+      // year after a day, which is the year after where that day was skipped: in Kiritimati
+      // 1993-12-31 plus a year is 1995-01-01 (1994-12-31 was skipped), its fiscal year 1993/95.
+      useSystemZone("America/New_York");
+
       const expected = (<{ fquarter(month: number): Record<string, unknown> }>(
         (<unknown>moment(epoch))
       )).fquarter(startMonth);
@@ -219,7 +225,11 @@ describe.each(<const>["end", "start"])("named by the %s", (yearNamedBy) => {
       ],
       { numRuns: 1500 }
     )("should add and diff the same amount of the unit", (epoch, first, count, unit) => {
-      const day = at(epoch, first);
+      // NOTE: In a time zone whose months all start at midnight. A start a DST gap moved
+      // (Kiritimati's 1979-10-01 starts at 00:40) moves the start it's added to by as much, which
+      // isn't a start, and one moved into a gap (Lord Howe's 1981-03-01 starts at 00:30) is less
+      // than the count from the other: the same as the core's months, quarters and years.
+      const day = at(epoch, first, "America/New_York");
       const start = day.startOf(<"fiscalYear">unit);
       const moved = start.add(count, <"fiscalYear">unit);
 
@@ -279,8 +289,8 @@ describe.each(<const>["end", "start"])("named by the %s", (yearNamedBy) => {
       );
       expect(day.add(1, "fiscalYear").format("YYYY-MM-DD")).toBe("2025-08-31");
       expect(day.add(-2, "fiscalQuarter").format("YYYY-MM-DD")).toBe("2024-02-29");
-      expect(day.diff("2022-08-31", "fiscalYear")).toBe(2);
-      expect(day.diff("2024-02-29", "fiscalQuarters")).toBe(2);
+      expect(day.diff(yuga.utc("2022-08-31"), "fiscalYear")).toBe(2);
+      expect(day.diff(yuga.utc("2024-02-29"), "fiscalQuarters")).toBe(2);
     });
   });
 
@@ -331,7 +341,7 @@ describe("config", () => {
     );
     expect(day.add(2, "month").toISOString()).toBe("2024-07-15T10:07:30.500Z");
     expect(day.add(1, "fiscalYear").locale()).toBe("fr");
-    expect(day.diff("2023-05-15", "year")).toBe(1);
+    expect(day.diff(yuga.utc("2023-05-15"), "year")).toBe(1);
 
     const invalid = yuga(null);
 
@@ -347,7 +357,8 @@ describe("config", () => {
 });
 
 describe("edge cases", () => {
-  beforeAll(() => {
+  // NOTE: Before each test, some install the extension again with configs that aren't allowed.
+  beforeEach(() => {
     fiscal(undefined, Yuga, yuga);
   });
 
@@ -398,7 +409,9 @@ describe("edge cases", () => {
   });
 
   it("should set the same as year() and quarter() in a repeated DST hour", () => {
-    // NOTE: The system's time zone is New York, 01:30 happened twice on 2023-11-05.
+    // NOTE: 01:30 happened twice on 2023-11-05 in New York.
+    useSystemZone("America/New_York");
+
     const second = yuga("2023-11-05T01:30:00-05:00").locale(localeOf(0));
 
     expect(second.format("Z")).toBe("-05:00");
@@ -480,9 +493,9 @@ describe("edge cases", () => {
     const calendar = day.locale(localeOf(0));
 
     expect(calendar.isSame("2024-12-31T23:59:59.999Z", "fiscalYear")).toBe(true);
-    expect(calendar.isSame("2025-01-01", "fiscalYear")).toBe(false);
-    expect(day.isSame("2024-11-20", "day")).toBe(false);
-    expect(day.isBefore("2024-11-20", "month")).toBe(false);
+    expect(calendar.isSame(yuga.utc("2025-01-01"), "fiscalYear")).toBe(false);
+    expect(day.isSame(yuga.utc("2024-11-20"), "day")).toBe(false);
+    expect(day.isBefore(yuga.utc("2024-11-20"), "month")).toBe(false);
     expect(yuga(null).isSame(day, "fiscalYear")).toBe(false);
   });
 });

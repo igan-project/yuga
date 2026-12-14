@@ -116,7 +116,8 @@ export const inspect: Inspect | null = process?.versions?.node
 export const useSystemZone = (zone: string): void => {
   const env = process?.env;
 
-  if (env) {
+  // NOTE: Already set (a property sets it in each run), the end of the test sets it back once.
+  if (env && env["TZ"] !== zone) {
     const before = env["TZ"];
 
     env["TZ"] = zone;
