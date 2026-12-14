@@ -190,12 +190,13 @@ declare module "yugajs" {
      *   rule, and a rule ends in 9999.
      * - A start at the later of a time the time zone repeats keeps its offset, but `toString`'s
      *   `DTSTART;TZID=…` has no offset: read back, it is the earlier one.
-     * - The safety caps (`maxIterations`, `maxCandidates`, `maxOccurrences`, each twice its default
-     *   at most) stop a query rather than hang on a rule that never matches
-     *   (`BYMONTHDAY=31;BYMONTH=2`) or run out of memory: it ends, as if the rule had no more
-     *   occurrences. The same query on the same rule always ends at the same place. A rule whose
-     *   next occurrence is more than `maxIterations` periods away reads as finished, raise it for a
-     *   sparse rule.
+     * - A rule no day matches (`BYMONTHDAY=31;BYMONTH=2`) has no occurrences, its queries end at
+     *   once. The safety caps (`maxIterations`, `maxCandidates`, `maxOccurrences`, each twice its
+     *   default at most) stop a query rather than hang on a rule that never reaches a day it
+     *   matches (`FREQ=DAILY;INTERVAL=7;BYDAY=TU` from a Monday) or run out of memory: it ends, as
+     *   if the rule had no more occurrences. The same query on the same rule always ends at the
+     *   same place. A rule whose next occurrence is more than `maxIterations` periods away reads as
+     *   finished, raise it for a sparse rule.
      * - Text or options it can't read make an invalid rule (`isValid()` is `false`, `toString()` is
      *   `"Invalid Recurrence"`), the same as an invalid date: it has no occurrences, and a rule
      *   from it (`with`, `tz`, `locale`) is invalid too. Nothing throws.
@@ -254,7 +255,8 @@ declare module "yugajs" {
       /**
        * The number of occurrences, `all().length`: `maxOccurrences` at most (`COUNT=999999999`
        * counts 100,000 by default). `Infinity` for a rule without `count` or `until`, it has no
-       * end.
+       * end, unless no day matches it (`BYMONTH=2;BYMONTHDAY=30`): it counts 0, and the start of
+       * `includeStart` and `dates`.
        */
       count(): number;
 
@@ -410,6 +412,8 @@ type Compiled = {
 };
 
 let factory: yugaType.Factory;
+// NOTE: The parts of the rules no day matches (see `compile`).
+const never = new Set<string>();
 let Yuga: yugaType.YugaClass;
 
 /**
@@ -1096,9 +1100,11 @@ const normalize = (
 };
 
 /**
- * Whether a valid rule has no end: no `count` and no `until`.
+ * Whether a valid rule has no end: no `count`, no `until`, and a day it matches (a rule no day
+ * matches has no occurrences, see `compile`).
  */
-const endless = ({ $r, options }: Recurrence): boolean => !!$r && !options.count && !options.until;
+const endless = ({ $r, options }: Recurrence): boolean =>
+  $r?.maxIterations >= 0 && !options.count && !options.until;
 
 // oxlint-disable-next-line typescript/no-unsafe-declaration-merging
 interface Recurrence extends yugaType.Recurrence {}
@@ -1339,6 +1345,37 @@ const compile = (options: yugaType.RecurrenceRule, f: number): Compiled => {
 
     if (n) (rule.ordinals ??= []).push([weekday, n]);
     else (rule.weekdays ??= []).push(weekday);
+  }
+
+  // NOTE: perf, a rule no day matches (`BYMONTH=2;BYMONTHDAY=30`) has no occurrences: its search
+  // ends at once (`maxIterations` is -1) rather than at its safety caps (a million days of a
+  // secondly rule, each query). Read from the start's day up to the first day that matches, for at
+  // most a 400-year cycle of 146,097 days (after which the calendar and the weekdays repeat, it's a
+  // whole number of weeks), or to the day after `until` (its day in any time zone) when sooner.
+  // NOTE: perf, the last 100 rules no day matches are kept by the parts `matches` reads (and the
+  // days read, for one that ends sooner than a cycle), so a copy (`with`, `tz`, `locale`) isn't read
+  // again.
+  const span = Math.min(146097, Math.floor(rule.until / 864e5) - day + 2);
+  const key = JSON.stringify([
+    f === 1,
+    rule.byMonth,
+    byWeekNo,
+    byYearDay,
+    rule.byMonthDay,
+    rule.weekdays,
+    rule.ordinals,
+    weekStart,
+    span < 146097 && [day, span],
+  ]);
+  let ahead = never.has(key) ? span : 0;
+
+  while (ahead < span && !matches(rule, day + ahead)) ahead++;
+
+  if (ahead >= span) {
+    rule.maxIterations = -1;
+    // NOTE: The last 100 kept, the oldest goes past them.
+    if (never.size > 99) never.delete(never.values().next().value!);
+    never.add(key);
   }
 
   // NOTE: perf, from each weekday the days to the next one a day can be on (0 when it can, or when
