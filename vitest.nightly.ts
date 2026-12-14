@@ -112,6 +112,13 @@ function change(transition: Temporal.ZonedDateTime): number {
 }
 
 /**
+ * A "now" from its name and instant.
+ */
+function now(name: string, instant: Temporal.Instant): Now {
+  return { name, instant: instant.toString({ fractionalSecondDigits: 3 }) };
+}
+
+/**
  * The "now"s of a time zone on a night, by name:
  *
  * - `day-0`: the night (`day-0` to `day-6`, 7 days from it, in `timeZone`, every other run's), at an
@@ -128,10 +135,6 @@ export function nightlyNows(zone: string, night: Temporal.PlainDate): Now[] {
     .toZonedDateTime("UTC")
     .toInstant()
     .add({ hours: base % 24, minutes: base % 60 });
-  const now = (name: string, instant: Temporal.Instant): Now => ({
-    name,
-    instant: instant.toString({ fractionalSecondDigits: 3 }),
-  });
   const nows = Array.from({ length: zone === timeZone ? 7 : 1 }, (_, index) =>
     now(`day-${index}`, first.add({ hours: 24 * index }))
   );

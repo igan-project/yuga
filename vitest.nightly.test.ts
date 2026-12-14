@@ -35,8 +35,8 @@ const change = (transition: Temporal.ZonedDateTime) =>
  * Whether the time zone changes its offset within a year of the night, either way.
  */
 const hasTransitions = (zone: string, on = night) => {
-  const around = on.toZonedDateTime("UTC").toInstant();
-  const start = around.toZonedDateTimeISO(zone);
+  const instant = on.toZonedDateTime("UTC").toInstant();
+  const start = instant.toZonedDateTimeISO(zone);
 
   const directions: ReadonlyArray<"previous" | "next"> = ["previous", "next"];
 
@@ -44,7 +44,7 @@ const hasTransitions = (zone: string, on = night) => {
     const transition = start.getTimeZoneTransition(direction);
 
     return (
-      !!transition && Math.abs(transition.epochMilliseconds - around.epochMilliseconds) <= year
+      !!transition && Math.abs(transition.epochMilliseconds - instant.epochMilliseconds) <= year
     );
   });
 };
@@ -99,7 +99,7 @@ describe("nightlyNows", () => {
   });
 
   it("should give a time zone with transitions a now just after a gap", () => {
-    for (const zone of names.filter((zone) => hasTransitions(zone))) {
+    for (const zone of names.filter((name) => hasTransitions(name))) {
       const forward = zoned(zone).get("forward");
       const gap = forward?.add({ nanoseconds: 1 }).getTimeZoneTransition("previous");
 
@@ -112,7 +112,7 @@ describe("nightlyNows", () => {
   });
 
   it("should give a time zone with transitions a now inside a repeated hour, on its second pass", () => {
-    for (const zone of names.filter((zone) => hasTransitions(zone))) {
+    for (const zone of names.filter((name) => hasTransitions(name))) {
       const back = zoned(zone).get("back");
       const local = back?.toPlainDateTime();
       const earlier = local?.toZonedDateTime(zone, { disambiguation: "earlier" });
