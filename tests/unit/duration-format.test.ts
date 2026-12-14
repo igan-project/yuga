@@ -4,7 +4,7 @@ import { durationFormat } from "@/plugin/duration-format/index.js";
 import { duration } from "@/plugin/duration/index.js";
 import { test } from "@fast-check/vitest";
 import fc from "fast-check";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { durationInput } from "./arbitraries.js";
 
 // NOTE: Installs the duration plugin too.
@@ -416,24 +416,67 @@ describe("duration-format never throws", () => {
     expect(one.format("[]]h [[h]] [a][b]h [] [h]*h")).toBe("]2 [h] ab2 ] [h2");
   });
 
-  it("Should read a run of text in one piece", () => {
+  it("Should read runs of text, unclosed brackets and stars in linear time", () => {
     const one = yuga.duration(5_400_000);
-    const text = "x".repeat(1e6);
-    const start = performance.now();
+    let count = 0;
+    // NOTE: The fastest of five, each with new templates (a cached one isn't read again).
+    const fastest = (size: number, times: number, unit: string): number =>
+      Math.min(
+        ...[0, 1, 2, 3, 4].map(() => {
+          const templates = Array.from(
+            { length: times },
+            () => unit.repeat(size / unit.length) + String(count++)
+          );
 
-    // NOTE: A match and a token per character took 1.3 s for these 20 here (3.5 s under coverage),
-    // 15 ms now. Each template is new, a cached one isn't read again.
-    for (let index = 0; index < 20; index++) {
-      expect(one.format(text + String(index))).toBe(text + String(index));
+          return elapsed(() => {
+            for (const template of templates) one.format(template);
+          });
+        })
+      );
+
+    for (const unit of ["x", "[", "[x", "*", "[*", "x*"]) {
+      const text = unit.repeat(1e5 / unit.length);
+
+      // NOTE: A match and a token per character, and a scan of 256 characters per `[`, took 65 to
+      // 370 ms for a million characters here (170 to 500 ms under coverage), about 1 ms now.
+      expect(one.format(text)).toBe(text);
+      // NOTE: 16 templates of 12,500 characters take about as long as one of 200,000 in linear
+      // time, a sixteenth of it in quadratic time. The 50 ms are the browsers' coarse timers (both
+      // can be 0 ms) and a loaded runner.
+      expect(fastest(2e5, 1, unit)).toBeLessThan(8 * fastest(12_500, 16, unit) + 50);
     }
 
-    expect(performance.now() - start).toBeLessThan(1000);
-    // NOTE: A run ends at what may start a token, a literal or a `*`.
+    // NOTE: A run ends at what may start a token, a literal or a `*` before a token.
     expect(one.format("ax h, bz*m [c]z")).toBe("ax 1, bz30 cz");
-    expect(one.format("a[b*c")).toBe("a[b*c");
+    expect(one.format("a[b*c**h")).toBe("a[b*c*2");
+    expect(one.format(`${"[".repeat(300)}]h [h] ${"[x".repeat(200)}]`)).toBe(
+      `${"[".repeat(299)}2 h ${"[x".repeat(72)}x${"[x".repeat(127)}`
+    );
     expect(one.format("[hours]: h, [minutes]: m", { useLeftUnits: true })).toBe(
       "hour: 1, minutes: 30"
     );
+  });
+
+  it("Should read the rest of a template as text when the engine gives up on it", () => {
+    const one = yuga.duration(5_400_000);
+    const exec = RegExp.prototype.exec;
+    // NOTE: The sticky expressions are the parser's, JavaScriptCore gives `null` on a group repeated
+    // a million times.
+    const spy = vi.spyOn(RegExp.prototype, "exec").mockImplementation(function (
+      this: RegExp,
+      text: string
+    ) {
+      return this.sticky ? null : exec.call(this, text);
+    });
+
+    try {
+      expect(one.format("h [hrs] (gave up)")).toBe("h [hrs] (gave up)");
+      expect(one.format(`[${"a".repeat(300)}] h (gave up)`)).toBe(
+        `[${"a".repeat(300)}] h (gave up)`
+      );
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it("Should keep the line terminators of a template", () => {

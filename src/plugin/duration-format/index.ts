@@ -262,14 +262,17 @@ const units = <const>[
 ];
 const names = units.map(([, long, short]) => RegExp(`(${long}|${short})s?`));
 // NOTE: The same order as `units`, then text: a run of characters that can't start a token or a
-// literal, or any one character. `*` stops trimming at the token. A literal is
-// moment-duration-format's (the shortest, `]` can be its first character) up to 256 characters, the
-// core's bound: unbounded, an unclosed `[` scanned to the end (quadratic). `[^]`, not `.`, keeps the
-// line terminators.
+// literal (its `*`s before no token, not ending in one), a run of `*`s before no token, or any one
+// character. `*` stops trimming at the token. `[^]`, not `.`, keeps the line terminators. Sticky,
+// `parse` reads the literals.
 // NOTE: perf, a run is one match: a match, and a token, per character took about 180 ms for a
 // template of a million characters under coverage (under 1 ms now).
 const pattern =
-  /\[([^]{1,256}?)]|(\*?[Yy]+)|(\*?M+)|(\*?[Ww]+)|(\*?[Dd]+)|(\*?[Hh]+)|(\*?m+)|(\*?s+)|(\*?S+)|([^[*YyMWwDdHhmsS]+|[^])/g;
+  /(\*?[Yy]+)|(\*?M+)|(\*?[Ww]+)|(\*?[Dd]+)|(\*?[Hh]+)|(\*?m+)|(\*?s+)|(\*?S+)|([^[YyMWwDdHhmsS]*[^[*YyMWwDdHhmsS]|\*+(?![YyMWwDdHhmsS])|[^])/y;
+// NOTE: Text with the `[`s that can't start a literal, the ones too far from a `]`.
+// NOTE: A run is one class repeated: JavaScriptCore gives up (`null`) on a group repeated a million
+// times.
+const unclosed = /[^YyMWwDdHhmsS]+/y;
 const timeTemplates: Record<string, string> = { HMS: "h:mm:ss", HM: "h:mm", MS: "m:ss" };
 // NOTE: What trim keeps for `"all"`, not the "all" of `"small"`.
 const all = /^all|[^sm]all/;
@@ -306,27 +309,77 @@ interface Item {
 const parsed = new Map<string, Token[]>();
 const numbers = new Map<string, Intl.NumberFormat>();
 
+/**
+ * A token of text.
+ */
+const textOf = (x: string): Token => ({ u: -1, n: 0, s: false, x });
+
 const parse = (template: string, left?: boolean): Token[] => {
   const key = (left ? "<" : ">") + template;
   let tokens = parsed.get(key);
 
   if (!tokens) {
     const raw: Token[] = [];
-    let current: Token = { u: -1, n: 0, s: false, x: "" };
+    let current = textOf("");
 
     tokens = [];
 
-    for (const match of template.matchAll(pattern)) {
-      const group = match.findIndex((value, index) => index && value);
+    // NOTE: The first `]` at least two characters after the last `[` (the length when there is
+    // none), found again only past it: each `[` used to scan up to 256 characters for it.
+    let close = 0;
+
+    for (let index = 0; index < template.length;) {
+      // NOTE: A literal is moment-duration-format's (the shortest, `]` can be its first character)
+      // up to 256 characters, the core's bound: unbounded, an unclosed `[` scanned to the end
+      // (quadratic).
+      if (template[index] === "[") {
+        if (close < index + 2) {
+          close = template.indexOf("]", index + 2);
+          if (close < 0) close = template.length;
+        }
+
+        if (close < template.length && close - index <= 257) {
+          raw.push(textOf(template.slice(index + 1, close)));
+          index = close + 1;
+          continue;
+        }
+
+        // NOTE: perf, the text up to the first `[` that can be a literal is one token (a token per
+        // `[` took 500 ms for a million of them under coverage).
+        unclosed.lastIndex = index;
+
+        // NOTE: A run the engine gives up on (`null`) is the rest of the text, the same as
+        // `pattern`'s.
+        let end = unclosed.exec(template) ? unclosed.lastIndex : template.length;
+
+        // NOTE: A `*` before a token is the token's.
+        if (end < template.length && template[end - 1] === "*") end--;
+
+        end = Math.min(end, close < template.length ? close - 257 : template.length);
+
+        raw.push(textOf(template.slice(index, end)));
+        index = end;
+        continue;
+      }
+
+      pattern.lastIndex = index;
+
+      const match = pattern.exec(template);
+
+      // NOTE: An engine that gives up (`null`, JavaScriptCore on a group repeated a million times)
+      // leaves the rest as text rather than throwing, or starting over at 0 (a hang).
+      if (!match) {
+        raw.push(textOf(template.slice(index)));
+        break;
+      }
+
+      const group = match.findIndex((value, at) => at && value);
       const text = match[group]!;
-      const typed = group > 1 && group < 10;
+      const typed = group < 9;
       const star = typed && text.startsWith("*");
 
-      raw.push(
-        typed
-          ? { u: group - 2, n: text.length - +star, s: star, x: "" }
-          : { u: -1, n: 0, s: false, x: text }
-      );
+      raw.push(typed ? { u: group - 1, n: text.length - +star, s: star, x: "" } : textOf(text));
+      index = pattern.lastIndex;
     }
 
     // NOTE: Text belongs to the unit before it (after it with `useLeftUnits`), the first (last)
