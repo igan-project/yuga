@@ -19,6 +19,8 @@ yuga.extend(chronology);
 
 const paris = (input: string) => yuga.tz(input, "Europe/Paris");
 const iso = (list: readonly yuga.Yuga[]) => list.map((date) => date.format("YYYY-MM-DDTHH:mm:ssZ"));
+// NOTE: A copy with the same date parts.
+const copy = (rule: yuga.Recurrence) => rule.with({ interval: 2 });
 const local = (list: readonly yuga.Yuga[]) => list.map((date) => date.format("YYYY-MM-DD HH:mm"));
 
 /**
@@ -812,6 +814,7 @@ describe("Semantics", () => {
       expect(rule.all()).toEqual([]);
       expect(rule.with({ count: 3, bySetPos: 1 }).all()).toEqual([]);
       expect(rule.count()).toBe(0);
+      expect(rule.with({ includeStart: true }).count()).toBe(1);
       // NOTE: The rule is read when it's made, its queries do no work (see `workOf`, the reads of
       // its caps), rather than a million days or more each.
       expect(
@@ -836,8 +839,13 @@ describe("Semantics", () => {
     const near = (end: string) => () =>
       yuga.recurrence({ ...impossible, until: yuga.utc(end) }, start);
 
-    expect(workOf(near("2024-02-01")(), near("2024-02-01"))).toBeLessThanOrEqual(100);
+    const work = workOf(near("2024-02-01")(), near("2024-02-02"));
+
+    expect(work).toBeGreaterThan(0);
+    expect(work).toBeLessThanOrEqual(100);
     expect(near("2024-02-01")().next()).toBeNull();
+    // NOTE: A copy over the same days isn't read again.
+    expect(workOf(near("2024-02-01")(), (of) => of.tz("Asia/Tokyo"))).toBeLessThanOrEqual(4);
 
     // NOTE: A copy (`with`, `tz`, `locale`) of an endless one isn't read again, its date parts are
     // kept. A copy with days that match has occurrences.
@@ -854,16 +862,19 @@ describe("Semantics", () => {
       "2024-03-01T15:00:00.000Z"
     );
 
-    // NOTE: At most 100 are kept: past them, the first is read again.
-    const december = (n: number) =>
-      yuga.recurrence({ freq: "daily", byMonth: 12, byYearDay: n }, start);
-    const first = december(1);
+    // NOTE: The last 100 are kept: past them, the oldest is read again (these are read up to
+    // `until`, a few weeks).
+    const bounded = (n: number) =>
+      yuga.recurrence({ ...impossible, until: start.add(40 + n, "day") }, start);
+    const first = bounded(0);
+    const second = bounded(1);
 
-    expect(workOf(first, (of) => of.with({ interval: 2 }))).toBeLessThanOrEqual(4);
+    expect(workOf(first, copy)).toBeLessThanOrEqual(4);
 
-    for (let n = 2; n <= 101; n++) december(n);
+    for (let n = 2; n <= 100; n++) bounded(n);
 
-    expect(workOf(first, (of) => of.with({ interval: 2 }))).toBeGreaterThan(1e4);
+    expect(workOf(second, copy)).toBeLessThanOrEqual(4);
+    expect(workOf(first, copy)).toBeGreaterThan(20);
 
     // NOTE: A rule with a day before `until` (in its time zone) still has it, and one whose next
     // day is after it has none.
