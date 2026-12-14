@@ -1,12 +1,29 @@
-import { fiscal } from "@/extension/fiscal/index.js";
 import { isBetween } from "@/extension/is-between/index.js";
-import { yuga } from "@/index.js";
+import { Yuga, yuga } from "@/index.js";
 import dayjs from "dayjs";
 import dayjsIsBetween from "dayjs/plugin/isBetween.js";
 import { afterEach, describe, expect, it } from "vitest";
 
 yuga.extend(isBetween);
-yuga.extend(fiscal, { startMonth: 3 });
+
+// NOTE: A unit only an extension knows, the decade of the year.
+const decade = (value: yuga.Parsable) => Math.floor(yuga(value).year() / 10);
+
+for (const [name, compare] of <const>[
+  ["isSame", (a: number, b: number) => a === b],
+  ["isBefore", (a: number, b: number) => a < b],
+  ["isAfter", (a: number, b: number) => a > b],
+  ["isSameOrBefore", (a: number, b: number) => a <= b],
+  ["isSameOrAfter", (a: number, b: number) => a >= b],
+]) {
+  const original = <Function>Yuga.prototype[name];
+
+  Yuga.prototype[name] = function (this: yuga.Yuga, that: yuga.Parsable, unit?: string) {
+    return unit === "decade"
+      ? compare(decade(this), decade(that))
+      : original.call(this, that, unit);
+  } as never;
+}
 dayjs.extend(dayjsIsBetween);
 
 const inclusivities = [undefined, "()", "[]", "[)", "(]"] as const;
@@ -156,13 +173,12 @@ describe("Bad input", () => {
     expect(date.isBetween("2024-01-01", "2024-12-31", <never>Symbol("s"), "[]")).toBe(false);
   });
 
-  it("should take the units an extension compares by (fiscal's)", () => {
-    // NOTE: The fiscal year from April 2024 to March 2025.
-    expect(date.isBetween("2024-04-01", "2025-03-31", <never>"fiscalYear", "[]")).toBe(true);
-    expect(date.isBetween("2024-01-01", "2024-12-31", <never>"fiscalYear", "[]")).toBe(true);
-    expect(date.isBetween("2024-01-01", "2024-03-31", <never>"fiscalYear", "[]")).toBe(false);
-    expect(date.isBetween("2024-04-01", "2024-06-30", <never>"fiscalQuarter", "()")).toBe(false);
-    expect(date.isBetween("2024-04-01", "2024-06-30", <never>"fiscalQuarter", "[]")).toBe(true);
+  it("should take the units an extension compares by", () => {
+    expect(date.isBetween("2010-01-01", "2029-12-31", <never>"decade", "[]")).toBe(true);
+    expect(date.isBetween("2020-01-01", "2029-12-31", <never>"decade", "()")).toBe(false);
+    expect(date.isBetween("2010-01-01", "2019-12-31", <never>"decade", "[]")).toBe(false);
+    expect(date.isBetween("2010-01-01", "2020-12-31", <never>"decade", "()")).toBe(false);
+    expect(date.isBetween("2010-01-01", "2020-12-31", <never>"decade", "[]")).toBe(true);
   });
 
   it('should read an inclusivity that isn\'t a string as "()"', () => {

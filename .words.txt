@@ -2,8 +2,6 @@ brotlied
 CLDR
 enero
 Eucla
-fiscalquarters
-fiscalyear
 fquarter
 formatjs
 geresh

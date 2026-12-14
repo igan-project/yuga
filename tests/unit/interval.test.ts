@@ -1,7 +1,6 @@
 // cspell:ignore mai juin
 import { chronology } from "@/extension/chronology/index.js";
 import { iso as isoExtension } from "@/extension/iso/index.js";
-import { fiscal } from "@/extension/fiscal/index.js";
 import { Yuga, yuga } from "@/index.js";
 import { interval } from "@/plugin/interval/index.js";
 import { test } from "@fast-check/vitest";
@@ -13,7 +12,27 @@ import { zones } from "./arbitraries.js";
 import { checkRatio, useSystemZone } from "./helpers.js";
 
 yuga.plug(interval);
-yuga.extend(fiscal, { startMonth: 3 });
+
+// NOTE: A unit only an extension knows, the decade of the year, by `startOf`, `endOf` and `diff`.
+const decade = (value: yuga.Yuga) => Math.floor(value.year() / 10);
+const proto = <Record<string, Function>>(<unknown>Yuga.prototype);
+const original = { startOf: proto["startOf"]!, endOf: proto["endOf"]!, diff: proto["diff"]! };
+
+proto["startOf"] = function (this: yuga.Yuga, unit: string) {
+  return unit === "decade"
+    ? this.year(decade(this) * 10).startOf("year")
+    : original.startOf.call(this, unit);
+};
+proto["endOf"] = function (this: yuga.Yuga, unit: string) {
+  return unit === "decade"
+    ? this.year(decade(this) * 10 + 9).endOf("year")
+    : original.endOf.call(this, unit);
+};
+proto["diff"] = function (this: yuga.Yuga, that: yuga.Yuga, unit: string, ...rest: unknown[]) {
+  return unit === "decade"
+    ? decade(this) - decade(yuga(that))
+    : original.diff.call(this, that, unit, ...rest);
+};
 yuga.extend(chronology);
 yuga.extend(isoExtension);
 
@@ -271,9 +290,9 @@ describe("Reading", () => {
     expect(yuga.interval("2024-01-31T10:00/2024-02-02T10:00").count("D")).toBe(3);
     expect(yuga.interval("2024-01-31T10:00/2024-02-02T10:00").count("Days")).toBe(3);
     expect(yuga.interval("2024-01-31/2024-07-01").count("quarter")).toBe(2);
-    // NOTE: An extension's units are `diff`'s (fiscal years from April), unknown ones `NaN`.
-    expect(yuga.interval("2024-01-31/2024-07-01").count(<never>"fiscalYear")).toBe(2);
-    expect(yuga.interval("2024-01-31/2024-07-01").count(<never>"fiscalQuarter")).toBe(2);
+    // NOTE: An extension's units are `diff`'s (decades), unknown ones `NaN`.
+    expect(yuga.interval("2019-12-31/2020-01-02").count(<never>"decade")).toBe(2);
+    expect(yuga.interval("2020-01-31/2024-07-01").count(<never>"decade")).toBe(1);
     expect(yuga.interval("2024-01-31/2024-07-01").count(<never>"bogus")).toBeNaN();
     expect(yuga.interval("2024-05-13", "2024-05-20").count(<never>"isoWeeks")).toBe(1);
     expect(yuga.interval("2024-01-31", "2024-02-01T00:00:00.001").count("month")).toBe(2);

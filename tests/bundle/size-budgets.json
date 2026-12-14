@@ -9,7 +9,6 @@
   "extension/chronology": 4200,
   "extension/custom-parse-format": 1950,
   "extension/day-of-year": 220,
-  "extension/fiscal": 790,
   "extension/is-between": 230,
   "extension/is-dst": 230,
   "extension/is-leap-year": 140,

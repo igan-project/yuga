@@ -115,7 +115,6 @@
     "moment": "2.31.0",
     "moment-business-days": "1.2.0",
     "moment-duration-format": "2.3.2",
-    "moment-fquarter": "1.0.0",
     "moment-hijri": "3.0.0",
     "moment-parseformat": "4.0.0",
     "moment-precise-range-plugin": "1.3.0",
