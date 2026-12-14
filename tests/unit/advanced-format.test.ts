@@ -99,7 +99,9 @@ describe("advanced-format extension", () => {
     expect(yuga("2024-05-15T12:00").format("z zzz")).toBe(
       dayjs("2024-05-15T12:00").format("z zzz")
     );
-    expect(yuga("2024-12-15T12:00").format("z")).toBe("EST");
+    expect(yuga("2024-12-15T12:00").format("z zzz")).toBe(
+      dayjs("2024-12-15T12:00").format("z zzz")
+    );
   });
 
   it("should keep bracketed text and other tokens", () => {

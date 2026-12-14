@@ -9,7 +9,7 @@ import "dayjs/locale/ru.js";
 import dayjsLocaleData from "dayjs/plugin/localeData.js";
 import dayjsLocalizedFormat from "dayjs/plugin/localizedFormat.js";
 import dayjsUpdateLocale from "dayjs/plugin/updateLocale.js";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 yuga.extend(customParseFormat);
 
@@ -26,7 +26,29 @@ beforeAll(() => {
   yuga.plug(localeData);
 });
 
+/**
+ * The registered locales of both libraries, set back after each test: `updateLocale` replaces
+ * yugajs's (a new object), and changes Day.js's in place. A locale built out of `Intl` during a
+ * test is deleted, the next test builds it again.
+ */
+let registered: { yuga: typeof yuga.locales; dayjs: typeof dayjs.Ls };
+
+beforeEach(() => {
+  registered = {
+    yuga: { ...yuga.locales },
+    dayjs: Object.fromEntries(Object.entries(dayjs.Ls).map(([name, data]) => [name, { ...data }])),
+  };
+});
+
 afterEach(() => {
+  for (const [before, now] of [
+    [registered.yuga, yuga.locales],
+    [registered.dayjs, dayjs.Ls],
+  ] as const) {
+    for (const name of Object.keys(now)) if (!(name in before)) delete now[name];
+    Object.assign(now, before);
+  }
+
   yuga.locale("en");
   dayjs.locale("en");
 });
@@ -183,21 +205,6 @@ describe("updateLocale against Day.js", () => {
     weekStart: 1,
     ordinal: (number: number) => `${number}!`,
   };
-
-  const original = {
-    months: [...yuga.en.months],
-    weekStart: undefined,
-    ordinal: yuga.en.ordinal,
-  };
-
-  afterEach(() => {
-    yuga.updateLocale("en", <never>original);
-    dayjs.updateLocale("en", <never>{
-      months: [...original.months],
-      weekStart: undefined,
-      ordinal: dayjs.Ls["en"]!.ordinal,
-    });
-  });
 
   it("should merge into en and return the locale", () => {
     const result = yuga.updateLocale("en", custom);

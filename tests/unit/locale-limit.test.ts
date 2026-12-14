@@ -2,10 +2,11 @@ import { yuga } from "@/index.js";
 import { describe, expect, it } from "vitest";
 
 /**
- * How many locales were built out of `Intl` is module state, and the limit is reached for good, so
- * these tests have a file of their own (and run in order).
+ * How many locales were built out of `Intl` is module state, and the limit is reached for good (it
+ * can't be set back), so these tests have a file of their own, and run in order even in a shuffled
+ * run (`--sequence.shuffle.tests`): each one reads the state the ones before it left.
  */
-describe("the limit of locales built out of Intl", () => {
+describe("the limit of locales built out of Intl", { shuffle: false }, () => {
   const pirate: yuga.Locale = { ...yuga.en, name: "pirate", weekStart: 1 };
   const tags = Array.from({ length: 600 }, (_, index) => `en-x-u${index}`);
   let before: yuga.Yuga;

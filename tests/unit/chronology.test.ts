@@ -16,7 +16,7 @@ import moment from "moment";
 import momentHijri from "moment-hijri";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import * as arb from "./arbitraries.js";
-import { checkRatio } from "./helpers.js";
+import { checkRatio, useSystemZone } from "./helpers.js";
 
 dayjs.extend(jalaliday);
 
@@ -79,11 +79,10 @@ const epoch = fc.oneof(
 );
 
 /**
- * The zone of an instance (`undefined` is the system's, New York in tests) and the zone `Temporal`
- * reads it in.
+ * The zone of an instance (`undefined` is the system's) and the zone `Temporal` reads it in.
  */
 const zone = fc.oneof(fc.constant(undefined), arb.zone);
-const zoneOf = (id: string | undefined) => id ?? "America/New_York";
+const zoneOf = (id: string | undefined) => id ?? Temporal.Now.timeZoneId();
 
 /**
  * The same moment in a calendar, read by `Temporal`.
@@ -487,6 +486,10 @@ describe("Persian calendar against jalali-plugin-dayjs", () => {
   test.prop([fc.integer({ min: Date.UTC(1900, 0, 1), max: Date.UTC(2100, 0, 1) })], {
     numRuns: 300,
   })("should have the same fields, formats and moves", (instant) => {
+    // NOTE: In New York, the zone the bounds above were checked in: in Moscow a date of theirs is a
+    // month off (1299/12/01 against 1300/01/01, seed 20261202).
+    useSystemZone("America/New_York");
+
     const mine = yuga(instant).chronology("persian");
     const theirs = jalali(instant);
 
@@ -1562,6 +1565,10 @@ describe("Never throws", () => {
   it.each(<const>["chinese", "dangi"])(
     "should count the whole months across the range in the %s calendar, now on the days of its ends",
     (id) => {
+      // NOTE: In New York, whose times of the ends are an hour away from a midnight (in UTC the first
+      // instant is at midnight, an hour on is another day).
+      useSystemZone("America/New_York");
+
       const [bottom, top] = <[yuga.Yuga, yuga.Yuga]>(
         [-8.64e15, 8.64e15].map((value) => yuga(value).chronology(id))
       );

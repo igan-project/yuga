@@ -8,7 +8,7 @@ import { DateTime, Duration, Interval } from "luxon";
 import { describe, expect, it } from "vitest";
 import { inspect } from "./helpers.js";
 import { zones } from "./arbitraries.js";
-import { checkRatio } from "./helpers.js";
+import { checkRatio, useSystemZone } from "./helpers.js";
 
 yuga.plug(interval);
 yuga.extend(fiscal, { startMonth: 3 });
@@ -34,6 +34,12 @@ const luxon = (value: YugaInterval, zone = value.tz()) =>
     DateTime.fromMillis(+value.start, { zone }),
     DateTime.fromMillis(+value.end, { zone })
   );
+
+/**
+ * An interval between two wall clocks in New York.
+ */
+const newYork = (start: string, end: string) =>
+  yuga.interval(yuga.tz(start, "America/New_York"), yuga.tz(end, "America/New_York"));
 
 const between = (start: number, end: number, zone?: string) =>
   zone ? yuga.interval(yuga.tz(start, zone), yuga.tz(end, zone)) : yuga.interval(start, end);
@@ -193,6 +199,8 @@ describe("Creating", () => {
   });
 
   it("should read a shortened end with the start's missing parts", () => {
+    useSystemZone("America/New_York");
+
     const cases: [string, string][] = [
       ["2024-05-15T10:00Z/12:00", "2024-05-15T10:00:00.000Z/2024-05-15T12:00:00.000Z"],
       ["2024-05-15T10:00+02:00/12:30", "2024-05-15T08:00:00.000Z/2024-05-15T10:30:00.000Z"],
@@ -266,7 +274,8 @@ describe("Reading", () => {
     expect(yuga.interval("2024-05-13", "2024-05-20").count(<never>"isoWeeks")).toBe(1);
     expect(yuga.interval("2024-01-31", "2024-02-01T00:00:00.001").count("month")).toBe(2);
     expect(yuga.interval("2024-01-31T10:00", "2024-02-02T10:00").count("day")).toBe(3);
-    expect(yuga.interval("2024-03-10", "2024-03-11").count("hour")).toBe(23);
+    // NOTE: DST started on 2024-03-10 in New York.
+    expect(newYork("2024-03-10", "2024-03-11").count("hour")).toBe(23);
     expect(yuga.interval("2024-05-15", "2024-05-16").count()).toBe(day);
     expect(yuga.interval("2024-05-13", "2024-05-20").count("isoWeek")).toBe(1);
     expect(yuga.interval("2024-05-13", "2024-05-20").count("week")).toBe(2);
@@ -370,8 +379,8 @@ describe("Comparing", () => {
 
   it("should compare by unit in the interval's time zone", () => {
     // NOTE: 23:00 to 23:30 in New York is the next day in Tokyo.
-    const value = yuga.interval("2024-05-15T10:00", "2024-05-15T11:00");
-    const other = yuga.interval("2024-05-15T23:00", "2024-05-15T23:30").tz("Asia/Tokyo");
+    const value = newYork("2024-05-15T10:00", "2024-05-15T11:00");
+    const other = newYork("2024-05-15T23:00", "2024-05-15T23:30").tz("Asia/Tokyo");
 
     expect(value.isSame(other, "day")).toBe(true);
     expect(value.overlaps(other, "day")).toBe(true);
@@ -645,8 +654,9 @@ describe("Splitting", () => {
 
     expect(steps.next().value?.format("YYYY-MM-DD")).toBe("2024-01-01");
     expect(steps.next().value?.format("YYYY-MM-DD")).toBe("2024-01-02");
+    // NOTE: DST started on 2024-03-10 in New York, its 23 hours.
     expect(
-      [...yuga.interval("2024-03-10", "2024-03-11").iterate({ hours: 6 })].map((date) =>
+      [...newYork("2024-03-10", "2024-03-11").iterate({ hours: 6 })].map((date) =>
         date.format("HH")
       )
     ).toEqual(["00", "07", "13", "19"]);
@@ -762,16 +772,21 @@ describe("Changing", () => {
   });
 
   it("should change the time zone and locale", () => {
-    expect(value.tz()).toBe("America/New_York");
-    expect(value.tz("Asia/Tokyo").format("HH:mm")).toBe("23:00 – 01:00");
-    expect(value.tz("Asia/Tokyo", true).format("HH:mm")).toBe("10:00 – 12:00");
-    expect(value.utc().format("HH:mm")).toBe("14:00 – 16:00");
-    expect(value.utc(true).toISOString()).toBe("2024-05-15T10:00:00.000Z/2024-05-15T12:00:00.000Z");
-    expect(value.utc().local().format("HH:mm")).toBe("10:00 – 12:00");
-    expect(value.utc().local(true).format("HH:mm")).toBe("14:00 – 16:00");
-    expect(value.locale()).toBe("en");
-    expect(value.locale("fr").format("dddd")).toBe("mercredi – mercredi");
-    expect(value.locale("fr").end.locale()).toBe("fr");
+    // NOTE: From and back to the system's time zone, New York.
+    useSystemZone("America/New_York");
+
+    const local = yuga.interval("2024-05-15T10:00", "2024-05-15T12:00");
+
+    expect(local.tz()).toBe("America/New_York");
+    expect(local.tz("Asia/Tokyo").format("HH:mm")).toBe("23:00 – 01:00");
+    expect(local.tz("Asia/Tokyo", true).format("HH:mm")).toBe("10:00 – 12:00");
+    expect(local.utc().format("HH:mm")).toBe("14:00 – 16:00");
+    expect(local.utc(true).toISOString()).toBe("2024-05-15T10:00:00.000Z/2024-05-15T12:00:00.000Z");
+    expect(local.utc().local().format("HH:mm")).toBe("10:00 – 12:00");
+    expect(local.utc().local(true).format("HH:mm")).toBe("14:00 – 16:00");
+    expect(local.locale()).toBe("en");
+    expect(local.locale("fr").format("dddd")).toBe("mercredi – mercredi");
+    expect(local.locale("fr").end.locale()).toBe("fr");
   });
 });
 
@@ -781,7 +796,7 @@ describe("Changing", () => {
 const spaces = (text: string) => text.replaceAll(/[\u2009\u202f\u00a0]/g, " ");
 
 describe("Output", () => {
-  const value = yuga.interval("2024-05-15T10:00", "2024-05-17T12:00");
+  const value = newYork("2024-05-15T10:00", "2024-05-17T12:00");
   const invalid = yuga.interval("2024-05-17", "2024-05-15");
 
   it("should write ISO 8601", () => {
@@ -834,46 +849,55 @@ describe("Output", () => {
 
     expect(spaces(value.formatRange())).toBe("May 15 – 17, 2024");
     expect(spaces(value.locale("fr").formatRange())).toBe("15–17 mai 2024");
-    expect(spaces(value.withEnd("2024-06-02").locale("fr").formatRange())).toBe(
-      "15 mai – 2 juin 2024"
-    );
+    expect(
+      spaces(value.withEnd(yuga.tz("2024-06-02", "America/New_York")).locale("fr").formatRange())
+    ).toBe("15 mai – 2 juin 2024");
     expect(invalid.formatRange()).toBe("Invalid Interval");
   });
 
   // NOTE: The formatters are kept by the options `Intl` reads: an `undefined` time zone is the
   // system's, inherited options are ignored (the options are spread), each in any order of calls.
   it("should keep apart options that only differ by an undefined or inherited value", () => {
-    const tokyo = value.tz("Asia/Tokyo");
+    // NOTE: A time zone hours away from the system's: Tokyo, or New York when the system's is east
+    // of UTC (Tokyo's own hours, or Adelaide's, would format the same).
+    const zone =
+      Temporal.Instant.fromEpochMilliseconds(+value.start).toZonedDateTimeISO(
+        Temporal.Now.timeZoneId()
+      ).offsetNanoseconds > 0
+        ? "America/New_York"
+        : "Asia/Tokyo";
+    const other = value.tz(zone);
     const expected = (options: Intl.DateTimeFormatOptions) =>
       new Intl.DateTimeFormat("en", options).formatRange(+value.start, +value.end);
     const system = expected({ hour: "numeric", timeZone: undefined });
-    const inTokyo = expected({ hour: "numeric", timeZone: "Asia/Tokyo" });
+    const inOther = expected({ hour: "numeric", timeZone: zone });
     const inherited = <Intl.DateTimeFormatOptions>Object.create({ dateStyle: "full" });
 
-    expect(system).not.toBe(inTokyo);
+    expect(system).not.toBe(inOther);
 
     for (let round = 0; round < 2; round++) {
-      expect(tokyo.formatRange({ hour: "numeric", timeZone: undefined })).toBe(system);
-      expect(tokyo.formatRange({ hour: "numeric" })).toBe(inTokyo);
-      expect(tokyo.formatRange({ hour: "numeric", timeZone: undefined })).toBe(system);
-      expect(tokyo.formatRange(inherited)).toBe(expected({ timeZone: "Asia/Tokyo" }));
-      expect(tokyo.formatRange({})).toBe(expected({ timeZone: "Asia/Tokyo" }));
-      expect(tokyo.formatRange({ dateStyle: "full" })).toBe(
-        expected({ timeZone: "Asia/Tokyo", dateStyle: "full" })
+      expect(other.formatRange({ hour: "numeric", timeZone: undefined })).toBe(system);
+      expect(other.formatRange({ hour: "numeric" })).toBe(inOther);
+      expect(other.formatRange({ hour: "numeric", timeZone: undefined })).toBe(system);
+      expect(other.formatRange(inherited)).toBe(expected({ timeZone: zone }));
+      expect(other.formatRange({})).toBe(expected({ timeZone: zone }));
+      expect(other.formatRange({ dateStyle: "full" })).toBe(
+        expected({ timeZone: zone, dateStyle: "full" })
       );
-      expect(tokyo.formatRange({ hour: <"numeric">(<unknown>{ toString: () => "numeric" }) })).toBe(
-        inTokyo
+      expect(other.formatRange({ hour: <"numeric">(<unknown>{ toString: () => "numeric" }) })).toBe(
+        inOther
       );
       // NOTE: Options `Intl` throws for are the default ones.
-      expect(tokyo.formatRange({ hour: <"numeric">(<unknown>Symbol("hour")) })).toBe(
-        tokyo.formatRange()
+      expect(other.formatRange({ hour: <"numeric">(<unknown>Symbol("hour")) })).toBe(
+        other.formatRange()
       );
     }
   });
 
   it("should format a range in the system's time zone", () => {
-    expect(spaces(yuga.interval(0, hour).formatRange({ timeStyle: "short" }))).toBe(
-      "7:00 – 8:00 PM"
+    // NOTE: `Intl` without a time zone is the system's (7:00 – 8:00 PM in New York).
+    expect(yuga.interval(0, hour).formatRange({ timeStyle: "short" })).toBe(
+      new Intl.DateTimeFormat("en", { timeStyle: "short" }).formatRange(0, hour)
     );
   });
 
@@ -1157,6 +1181,8 @@ describe.runIf(inspect)("inspect", () => {
     [() => yuga.interval(null, "2024-05-15"), "Interval<Invalid Interval>"],
     [() => yuga.interval("garbage"), "Interval<Invalid Interval>"],
   ])("should inspect %s as %s", (create, expected) => {
+    // NOTE: The system's time zone of the instances without one.
+    useSystemZone("America/New_York");
     expect(inspect!(create())).toBe(expected);
   });
 
@@ -1170,6 +1196,8 @@ describe.runIf(inspect)("inspect", () => {
 
   // NOTE: An instance of another copy of yugajs may have no hook, or print another way.
   it("should inspect without core's hook", () => {
+    useSystemZone("America/New_York");
+
     const prototype = <Record<symbol, unknown>>(<unknown>Yuga.prototype);
     const key = Symbol.for("nodejs.util.inspect.custom");
     const hook = prototype[key];
@@ -1185,6 +1213,8 @@ describe.runIf(inspect)("inspect", () => {
   });
 
   it("should inspect in English whatever the locale, and nested", () => {
+    useSystemZone("America/New_York");
+
     expect(inspect!(yuga.interval("2024-05-15", "2024-05-16").locale("ar"))).toBe(
       "Interval<2024-05-15T00:00:00.000-04:00/2024-05-16T00:00:00.000-04:00 America/New_York>"
     );

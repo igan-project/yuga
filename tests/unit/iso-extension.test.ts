@@ -61,6 +61,19 @@ const temporal = (input: string) =>
     ? Temporal.ZonedDateTime.from(input).epochMilliseconds
     : Temporal.Instant.from(input).epochMilliseconds;
 
+/**
+ * The system's time zone, the one of an instance read without a time zone or an offset.
+ */
+const system = Temporal.Now.timeZoneId();
+
+/**
+ * The ISO string (`toISOString`) of a wall clock in the system's time zone, by Temporal.
+ */
+const localISO = (wall: string) =>
+  new Date(
+    Temporal.PlainDateTime.from(wall).toZonedDateTime(system).epochMilliseconds
+  ).toISOString();
+
 describe("ISO 8601 and RFC 9557 with yugajs/extension/iso", () => {
   it("should reject many annotations in linear time (code scanning alert 8)", () => {
     // NOTE: Each `[!a=b]` matched two ways (the `!` as the critical flag or the name), a mismatch at
@@ -76,12 +89,12 @@ describe("ISO 8601 and RFC 9557 with yugajs/extension/iso", () => {
     );
   });
 
-  // NOTE: The table of #118, in America/New_York (the tests' time zone).
+  // NOTE: The table of #118, `system` is the system's time zone (an instance without one of its own).
   it.each([
     ["2024-05-15T10:20:30+02:00[Europe/Paris]", "2024-05-15T08:20:30.000Z", "Europe/Paris"],
     ["2024-05-15T10:20:30[Europe/Paris]", "2024-05-15T08:20:30.000Z", "Europe/Paris"],
-    ["2024-05-15T10:20:30Z[u-ca=iso8601]", "2024-05-15T10:20:30.000Z", "America/New_York"],
-    ["2024-05-15T10:20:30Z[!u-ca=iso8601]", "2024-05-15T10:20:30.000Z", "America/New_York"],
+    ["2024-05-15T10:20:30Z[u-ca=iso8601]", "2024-05-15T10:20:30.000Z", system],
+    ["2024-05-15T10:20:30Z[!u-ca=iso8601]", "2024-05-15T10:20:30.000Z", system],
     [
       "2024-05-15T10:20:30+02:00[!Europe/Paris][u-ca=iso8601]",
       "2024-05-15T08:20:30.000Z",
@@ -91,14 +104,14 @@ describe("ISO 8601 and RFC 9557 with yugajs/extension/iso", () => {
     ["2024-05-15T08:20:30Z[Europe/Paris]", "2024-05-15T08:20:30.000Z", "Europe/Paris"],
     ["2024-05-15T10:20:30[Etc/UTC]", "2024-05-15T10:20:30.000Z", "UTC"],
     ["2024-05-15[Europe/Paris]", "2024-05-14T22:00:00.000Z", "Europe/Paris"],
-    ["20240515T102030Z", "2024-05-15T10:20:30.000Z", "America/New_York"],
-    ["20240515T102030+0200", "2024-05-15T08:20:30.000Z", "America/New_York"],
-    ["2024-05-15T10:20:30+02", "2024-05-15T08:20:30.000Z", "America/New_York"],
-    ["2024-05-15T10:20:30,5Z", "2024-05-15T10:20:30.500Z", "America/New_York"],
-    ["2024-05-15T10:20:30,5", "2024-05-15T14:20:30.500Z", "America/New_York"],
-    ["2024-05-15T10:20:30+05:30:15", "2024-05-15T04:50:15.000Z", "America/New_York"],
-    ["20240515T102030,5+0200", "2024-05-15T08:20:30.500Z", "America/New_York"],
-    ["2024-06-30T23:59:60,5Z", "2024-06-30T23:59:59.500Z", "America/New_York"],
+    ["20240515T102030Z", "2024-05-15T10:20:30.000Z", system],
+    ["20240515T102030+0200", "2024-05-15T08:20:30.000Z", system],
+    ["2024-05-15T10:20:30+02", "2024-05-15T08:20:30.000Z", system],
+    ["2024-05-15T10:20:30,5Z", "2024-05-15T10:20:30.500Z", system],
+    ["2024-05-15T10:20:30,5", localISO("2024-05-15T10:20:30.5"), system],
+    ["2024-05-15T10:20:30+05:30:15", "2024-05-15T04:50:15.000Z", system],
+    ["20240515T102030,5+0200", "2024-05-15T08:20:30.500Z", system],
+    ["2024-06-30T23:59:60,5Z", "2024-06-30T23:59:59.500Z", system],
     ["2024-11-03T01:30:00-04:00[America/New_York]", "2024-11-03T05:30:00.000Z", "America/New_York"],
     ["2024-11-03T01:30:00-05:00[America/New_York]", "2024-11-03T06:30:00.000Z", "America/New_York"],
     // NOTE: Temporal writes LMT's -04:56:02 as -04:56.
@@ -139,7 +152,7 @@ describe("ISO 8601 and RFC 9557 with yugajs/extension/iso", () => {
       "2024-05-15T08:20:30.000Z"
     );
     // NOTE: A format reads the string, the annotation is text after it.
-    expect(yuga(`${input}`, "YYYY-MM-DDTHH:mm:ss").tz()).toBe("America/New_York");
+    expect(yuga(`${input}`, "YYYY-MM-DDTHH:mm:ss").tz()).toBe(system);
   });
 
   it("should compare with annotated strings", () => {
@@ -202,7 +215,7 @@ describe("ISO 8601 and RFC 9557 with yugajs/extension/iso", () => {
       const instance = yuga(input);
 
       expect(instance.valueOf()).toBe(temporal(input));
-      expect(instance.tz()).toBe(annotation ? yuga.tz(0, zone).tz() : "America/New_York");
+      expect(instance.tz()).toBe(annotation ? yuga.tz(0, zone).tz() : system);
     }
   );
 
@@ -225,7 +238,7 @@ describe("ISO 8601 and RFC 9557 with yugajs/extension/iso", () => {
 
       expect(parsed.valueOf()).toBe(instance.valueOf());
       expect(parsed.tz()).toBe(instance.tz());
-      expect(yuga(yuga(epoch).toTemporal()!.toString()).tz()).toBe("America/New_York");
+      expect(yuga(yuga(epoch).toTemporal()!.toString()).tz()).toBe(system);
     }
   );
 });
@@ -279,8 +292,8 @@ describe("yugajs/extension/iso", () => {
   });
 
   it.each([
-    ["2024-136T10:20", "2024-05-15T14:20:00.000Z"],
-    ["2024-W20-3 10:20:30", "2024-05-15T14:20:30.000Z"],
+    ["2024-136T10:20", localISO("2024-05-15T10:20")],
+    ["2024-W20-3 10:20:30", localISO("2024-05-15T10:20:30")],
     ["2024W203T102030Z", "2024-05-15T10:20:30.000Z"],
     ["2024-W20-3T10:20:30+02:00", "2024-05-15T08:20:30.000Z"],
     ["2024-136T10:20:30,5+02", "2024-05-15T08:20:30.500Z"],

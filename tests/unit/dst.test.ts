@@ -2,6 +2,7 @@ import { customParseFormat } from "@/extension/custom-parse-format/index.js";
 import { yuga } from "@/index.js";
 import { describe, expect, it, vi } from "vitest";
 import { defineDstSuite } from "./dst-checks.js";
+import { useSystemZone } from "./helpers.js";
 
 yuga.extend(customParseFormat);
 
@@ -51,7 +52,8 @@ describe("DST regressions", () => {
   });
 
   it("should keep the offset when setting a field in the system's time zone", () => {
-    // NOTE: The unit and browser projects run in New York.
+    useSystemZone("America/New_York");
+
     const second = yuga("2015-11-01T01:29:00-05:00");
 
     expect(second.minute(0).format()).toBe("2015-11-01T01:00:00-05:00");

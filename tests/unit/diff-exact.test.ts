@@ -32,8 +32,9 @@ const oracle = (a: number, b: number, zone: string, unit: (typeof units)[number]
 };
 
 /**
- * The zones of the properties: the system's (`undefined`, New York in tests), UTC, and DST zones
- * with odd transitions: Lord Howe's 30 minutes, the day Apia skipped, Dublin's negative DST.
+ * The zones of the properties: the system's (`undefined`, `Temporal.Now.timeZoneId()`), UTC, and
+ * DST zones with odd transitions: Lord Howe's 30 minutes, the day Apia skipped, Dublin's negative
+ * DST.
  */
 const zones = [
   undefined,
@@ -83,10 +84,10 @@ describe("diff(…, { exact: true })", () => {
       const of = (epoch: number) => (id ? yuga.tz(epoch, id) : yuga(epoch));
 
       expect(of(a).diff(of(b), unit, { exact: true, float: true })).toBe(
-        oracle(a, b, id ?? "America/New_York", unit) + 0
+        oracle(a, b, id ?? Temporal.Now.timeZoneId(), unit) + 0
       );
       expect(of(a).diff(of(b), unit, { exact: true })).toBe(
-        Math.trunc(oracle(a, b, id ?? "America/New_York", unit)) + 0
+        Math.trunc(oracle(a, b, id ?? Temporal.Now.timeZoneId(), unit)) + 0
       );
     }
   );
@@ -129,7 +130,7 @@ describe("diff(…, { exact: true })", () => {
     const of = (epoch: number) => (id ? yuga.tz(epoch, id) : yuga(epoch)).chronology(calendar);
 
     expect(of(a).diff(of(b), unit, { exact: true, float: true })).toBe(
-      oracle(a, b, id ?? "America/New_York", unit) + 0
+      oracle(a, b, id ?? Temporal.Now.timeZoneId(), unit) + 0
     );
   });
 });

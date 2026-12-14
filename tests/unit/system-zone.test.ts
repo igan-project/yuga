@@ -1,5 +1,6 @@
 import { isDST } from "@/extension/is-dst/index.js";
 import { yuga } from "@/index.js";
+import { forgetSystemZone } from "@/internal.js";
 import { parseZone } from "@/plugin/parse-zone/index.js";
 import moment from "moment";
 import { afterEach, describe, expect, it } from "vitest";
@@ -65,6 +66,44 @@ describe("System time zone", () => {
     expect(after.tz()).toBe("Asia/Tokyo");
     // NOTE: The names and the string of an existing instance aren't cached either.
     expect(before.offsetName("long")).toBe("Japan Standard Time");
+  });
+
+  it("should read a wall clock at the new offset after TZ changes to another", () => {
+    env["TZ"] = "America/New_York";
+    // NOTE: Arithmetic reads the id again when the cached one's offset is another (any earlier test's).
+    yuga(Date.UTC(2024, 4, 15)).add(1, "day");
+
+    expect(yuga("2024-05-15 10:30").toISOString()).toBe("2024-05-15T14:30:00.000Z");
+
+    // NOTE: The cached id is still New York's, `Date` has another offset for the wall clock.
+    env["TZ"] = "Asia/Kolkata";
+
+    expect(yuga("2024-05-15 10:30").toISOString()).toBe("2024-05-15T05:00:00.000Z");
+    expect(yuga("2024-05-15 10:30").utcOffset()).toBe(330);
+  });
+
+  // NOTE: The cached id of the system's time zone stays UTC's, which has London's offset at that
+  // instant: the repeated 02:00 is read at its later epoch. https://github.com/igan-project/yuga/issues/264
+  it.fails("should read a repeated wall clock after TZ changes to a zone with the same offset", () => {
+    env["TZ"] = "UTC";
+    // NOTE: Arithmetic reads the id again when the cached one's offset is another (any earlier test's).
+    yuga(Date.UTC(1971, 9, 30)).add(1, "day");
+    env["TZ"] = "Europe/London";
+
+    // NOTE: 02:00 happened twice, the earlier one is BST's (`Date` and Temporal's "compatible").
+    expect(yuga("1971-10-31 02:00").toISOString()).toBe("1971-10-31T01:00:00.000Z");
+    expect(new Date(1971, 9, 31, 2).toISOString()).toBe("1971-10-31T01:00:00.000Z");
+  });
+
+  it("should read a repeated wall clock after TZ changes once the cached id is forgotten", () => {
+    // NOTE: The steps of the `it.fails` above, with the cached id forgotten (what `useSystemZone`
+    // does in the tests).
+    env["TZ"] = "UTC";
+    yuga(Date.UTC(1971, 9, 30)).add(1, "day");
+    env["TZ"] = "Europe/London";
+    forgetSystemZone();
+
+    expect(yuga("1971-10-31 02:00").toISOString()).toBe("1971-10-31T01:00:00.000Z");
   });
 
   it("should read a parseZone wall clock only Date reads in UTC, whatever the system's zone", () => {

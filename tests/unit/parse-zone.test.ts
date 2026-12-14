@@ -8,6 +8,7 @@ import * as arb from "./arbitraries.js";
 import fc from "fast-check";
 import moment from "moment";
 import { beforeAll, describe, expect, it } from "vitest";
+import { useSystemZone } from "./helpers.js";
 
 yuga.plug(parseZone);
 
@@ -159,7 +160,13 @@ describe("parseZone", () => {
     expect(instance.add(1, "day").format()).toBe(expected.add(1, "day").format());
   });
 
+  // NOTE: Read while the file is collected, before "parseZone with iso" installs `iso` (it can't be
+  // removed, and a shuffled run can run that block first): core doesn't read an annotation.
+  const annotated = yuga.parseZone("2024-03-10T10:00:00-04:00[America/New_York]").isValid();
+
   it("should be invalid for invalid strings, never a throw", () => {
+    expect(annotated).toBe(false);
+
     for (const input of [
       "",
       "invalid",
@@ -167,7 +174,6 @@ describe("parseZone", () => {
       "2024-01-01T25:00:00+05:00",
       "2024-01-01T10:00:00+25:00",
       "+010000-01-01T10:00:00+25:00",
-      "2024-03-10T10:00:00-04:00[America/New_York]",
     ]) {
       expect([input, yuga.parseZone(input).isValid()]).toEqual([input, false]);
     }
@@ -285,8 +291,10 @@ describe("parseZone", () => {
   });
 
   it("should read a wall clock without an offset as written, in UTC", () => {
-    // NOTE: 02:30 doesn't exist in New York on 2024-03-10 (the system's time zone of the tests),
-    // Moment.js reads it there first (03:30) and then keeps that wall clock in UTC.
+    // NOTE: 02:30 doesn't exist in New York on 2024-03-10 (the system's time zone here), Moment.js
+    // reads it there first (03:30) and then keeps that wall clock in UTC.
+    useSystemZone("America/New_York");
+
     expect(yuga.parseZone("2024-03-10T02:30:00").format()).toBe("2024-03-10T02:30:00Z");
     expect(moment.parseZone("2024-03-10T02:30:00").format()).toBe("2024-03-10T03:30:00Z");
   });
@@ -339,13 +347,16 @@ describe("parseZone with custom-parse-format", () => {
   it("should keep only the offset of the format that parsed", () => {
     // NOTE: The first format reads the offset and then fails on its name, the second has none: the
     // string is read in UTC.
+    useSystemZone("America/New_York");
+
     for (const name of ["MMMM", "dddd"]) {
       const input = "2024-01-01 10:00 +05:00 Foo";
       const formats = [`YYYY-MM-DD HH:mm Z ${name}`, "YYYY-MM-DD HH:mm"];
 
       expect(yuga.parseZone(input, formats).format()).toBe("2024-01-01T10:00:00Z");
       // NOTE: Moment.js finds the offset in the string again (`+05:00`) and moves its wall clock of
-      // UTC by it (20:00), a wall clock that isn't in the string either.
+      // UTC by it (20:00 from 10:00 in New York, the system's time zone here), a wall clock that
+      // isn't in the string either.
       expect(moment.parseZone(input, formats).format()).toBe("2024-01-01T20:00:00+05:00");
     }
   });
@@ -430,6 +441,11 @@ describe("parseZone with iso", () => {
 });
 
 describe("parseZone in another chronology", () => {
+  beforeAll(() => {
+    yuga.extend(customParseFormat);
+    yuga.extend(chronology);
+  });
+
   // NOTE: The chronology the string is read in, the same as `yuga(text, format, locale)`
   // (`yugajs/extension/chronology`): the instance was ISO.
   it("should keep the chronology of the config", () => {

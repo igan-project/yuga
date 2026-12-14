@@ -8,10 +8,12 @@ import quarterOfYear from "dayjs/plugin/quarterOfYear.js";
 import timezone from "dayjs/plugin/timezone.js";
 import utc from "dayjs/plugin/utc.js";
 import moment from "moment";
+import momentTz from "moment-timezone";
 import { test } from "@fast-check/vitest";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import * as arb from "./arbitraries.js";
+import { inNewYork, useSystemZone } from "./helpers.js";
 
 yuga.extend(customParseFormat);
 
@@ -444,10 +446,15 @@ describe("Getters", () => {
       zones.map((zone): [number, (typeof zones)[number]] => [epoch, zone])
     ),
   })("should get every unit in any time zone the same as Day.js and Temporal", (epoch, zone) => {
-    const [instance, expected] = pairAt(epoch, zone);
+    const [instance, dayjsExpected] = pairAt(epoch, zone);
+    // NOTE: Day.js's `tz` reads the wall clock through a `Date` in the system's time zone, wrong
+    // where that one skips or repeats it (Berlin's 1994-12-31 11:00 in Kiritimati, which skipped
+    // that day, or 2024-03-31 01:00 in Dublin): Moment.js's is compared in Berlin out of New York.
+    const expected =
+      zone === "Europe/Berlin" && !inNewYork() ? momentTz.tz(epoch, zone) : dayjsExpected;
     const zoned = new Temporal.ZonedDateTime(
       BigInt(epoch) * 1_000_000n,
-      zone ?? "America/New_York"
+      zone ?? Temporal.Now.timeZoneId()
     );
 
     for (const unit of units) {
@@ -517,9 +524,13 @@ describe("Setters", () => {
     "2024-11-03 01:30",
   ];
 
+  // NOTE: In New York: elsewhere a value can land in a repeated hour, where `set` keeps the
+  // instance's offset and Day.js takes the earlier one (`day(-7)` of 2024-11-03 01:30 in Dublin).
   it.each(units.filter((unit) => unit !== "year"))(
     "should overflow and underflow the %s the same as Day.js",
     (unit) => {
+      useSystemZone("America/New_York");
+
       for (const zone of [undefined, "UTC"] as const) {
         for (const date of dates) {
           const instance = zone ? yuga(date, { utc: true }) : yuga(date);

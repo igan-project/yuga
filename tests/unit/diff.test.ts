@@ -5,7 +5,7 @@ import { test } from "@fast-check/vitest";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import * as arb from "./arbitraries.js";
-import { zoned } from "./helpers.js";
+import { inNewYork, zoned } from "./helpers.js";
 
 const units = ["ms", "s", "m", "h", "d", "w", "M", "Q", "y"] as const;
 
@@ -18,8 +18,15 @@ const exact = (a: string, b: string, unit?: yuga.Unit, float?: boolean) =>
   yuga(a).diff(b, unit, { exact: true, float });
 
 /**
- * Pairs of dates, both orders are tested. `TZ` is pinned to "America/New_York" (see
- * `vitest.config.ts`).
+ * `exact` with both dates in New York, for the differences its DST changes (2024-03-10 and
+ * 2024-11-03) and its offsets give.
+ */
+const exactInNewYork = (a: string, b: string, unit?: yuga.Unit, float?: boolean) =>
+  yuga.tz(a, "America/New_York").diff(yuga.tz(b, "America/New_York"), unit, { exact: true, float });
+
+/**
+ * Pairs of dates, both orders are tested, in the system's time zone (New York unless `YUGA_TZ` sets
+ * another, see `vitest.config.ts`).
  */
 const pairs: [string, string][] = [
   ["2024-05-15", "2024-01-31"],
@@ -164,7 +171,7 @@ describe("diff", () => {
     it("should compare in the instance's time zone", () => {
       // NOTE: Jan 31 22:00 in New York is Feb 1 12:00 in Tokyo.
       const tokyo = zoned("2024-03-01T12:00", "Asia/Tokyo");
-      const newYork = yuga("2024-01-31 22:00");
+      const newYork = zoned("2024-01-31T22:00", "America/New_York");
 
       expect(tokyo.diff(newYork, "M", true)).toBe(1);
       expect(tokyo.diff(newYork, "d")).toBe(29);
@@ -175,30 +182,30 @@ describe("diff", () => {
   describe("Exact", () => {
     it("should diff calendar months", () => {
       // NOTE: Jan 31 + 1 month is Feb 29.
-      expect(exact("2024-02-29", "2024-01-31", "M", true)).toBe(1);
-      // NOTE: Feb 29 + 1 month is Mar 29, 2 days short of Mar 31. Day.js anchors on Mar 31 - 1
-      // month (Feb 29) instead and gives exactly 1.
-      expect(exact("2024-03-31", "2024-02-29", "M", true)).toBe(1 + 2 / 31);
+      expect(exactInNewYork("2024-02-29", "2024-01-31", "M", true)).toBe(1);
+      // NOTE: Feb 29 + 1 month is Mar 29, 2 days short of Mar 31 (of the 31 days to Apr 29, no DST
+      // change in New York). Day.js anchors on Mar 31 - 1 month (Feb 29) instead and gives exactly 1.
+      expect(exactInNewYork("2024-03-31", "2024-02-29", "M", true)).toBe(1 + 2 / 31);
       expect(yuga("2024-03-31").diff("2024-02-29", "M", true)).toBe(1);
-      expect(exact("2024-02-28", "2024-01-31", "M")).toBe(0);
-      expect(exact("2024-05-15", "2024-01-31", "M")).toBe(3);
-      expect(exact("2024-05-15", "2024-01-31", "M", true)).toBeCloseTo(3 + 15 / 31, 10);
-      expect(exact("2024-01-31", "2024-05-15", "M")).toBe(-3);
+      expect(exactInNewYork("2024-02-28", "2024-01-31", "M")).toBe(0);
+      expect(exactInNewYork("2024-05-15", "2024-01-31", "M")).toBe(3);
+      expect(exactInNewYork("2024-05-15", "2024-01-31", "M", true)).toBeCloseTo(3 + 15 / 31, 10);
+      expect(exactInNewYork("2024-01-31", "2024-05-15", "M")).toBe(-3);
     });
 
     it("should diff calendar years and quarters", () => {
-      expect(exact("2025-02-28", "2024-02-29", "y", true)).toBe(1);
-      expect(exact("2024-02-29", "2023-02-28", "y", true)).toBeCloseTo(1 + 1 / 366, 10);
-      expect(exact("2024-07-31", "2024-01-31", "Q", true)).toBe(2);
-      expect(exact("2024-07-30", "2024-01-31", "quarter")).toBe(1);
+      expect(exactInNewYork("2025-02-28", "2024-02-29", "y", true)).toBe(1);
+      expect(exactInNewYork("2024-02-29", "2023-02-28", "y", true)).toBeCloseTo(1 + 1 / 366, 10);
+      expect(exactInNewYork("2024-07-31", "2024-01-31", "Q", true)).toBe(2);
+      expect(exactInNewYork("2024-07-30", "2024-01-31", "quarter")).toBe(1);
     });
 
     it("should diff calendar days and weeks across DST", () => {
       // NOTE: 2024-03-10 is 23 hours long in New York.
-      expect(exact("2024-03-11", "2024-03-10", "d", true)).toBe(1);
-      expect(exact("2024-03-11 12:00", "2024-03-10", "d", true)).toBe(1.5);
-      expect(exact("2024-03-17", "2024-03-10", "w", true)).toBe(1);
-      expect(exact("2024-03-11", "2024-03-10", "h")).toBe(23);
+      expect(exactInNewYork("2024-03-11", "2024-03-10", "d", true)).toBe(1);
+      expect(exactInNewYork("2024-03-11 12:00", "2024-03-10", "d", true)).toBe(1.5);
+      expect(exactInNewYork("2024-03-17", "2024-03-10", "w", true)).toBe(1);
+      expect(exactInNewYork("2024-03-11", "2024-03-10", "h")).toBe(23);
     });
 
     it("should match Day.js for time units", () => {
@@ -217,7 +224,9 @@ describe("diff", () => {
     it("should diff instances in different time zones", () => {
       const tokyo = zoned("2024-03-01T12:00", "Asia/Tokyo");
 
-      expect(tokyo.diff(yuga("2024-01-31 22:00"), "M", { exact: true })).toBe(1);
+      expect(tokyo.diff(zoned("2024-01-31T22:00", "America/New_York"), "M", { exact: true })).toBe(
+        1
+      );
     });
   });
 
@@ -313,11 +322,11 @@ describe("diff", () => {
       expect(yuga(8.64e15).diff(-8.64e15, "w", { exact: true })).toBeNaN();
       expect(yuga(-8.64e15).diff(0, "d", { exact: true, float: true })).toBeNaN();
       expect(yuga.utc(8.64e15).diff(yuga.utc(0), "M", { exact: true })).toBeNaN();
-      // NOTE: From the edge back to the epoch, Temporal's own total.
-      expect(yuga(0).diff(-8.64e15, "d", { exact: true, float: true })).toBeCloseTo(
-        99_999_999 + 86_162 / 86_400,
-        6
-      );
+      // NOTE: From the edge back to the epoch, Temporal's own total (New York's local mean time
+      // was -04:56:02 at the edge).
+      expect(
+        yuga.tz(0, "America/New_York").diff(-8.64e15, "d", { exact: true, float: true })
+      ).toBeCloseTo(99_999_999 + 86_162 / 86_400, 6);
       expect(yuga.utc(0).diff(yuga.utc(8.64e15), "M", { exact: true })).toBe(-3_285_488);
       // NOTE: Time units are exact time.
       expect(yuga(8.64e15).diff(-8.64e15, "h", { exact: true })).toBe(4_800_000_000);
@@ -326,7 +335,7 @@ describe("diff", () => {
     it("should diff the instance's time zone against another one's", () => {
       // NOTE: `that` is moved into the instance's time zone first, the same as the default mode.
       const tokyo = zoned("2024-03-31T12:00", "Asia/Tokyo");
-      const newYork = yuga("2024-02-29 22:00");
+      const newYork = zoned("2024-02-29T22:00", "America/New_York");
       const start = Temporal.ZonedDateTime.from("2024-02-29T22:00[America/New_York]").withTimeZone(
         "Asia/Tokyo"
       );
@@ -344,9 +353,7 @@ describe("diff", () => {
       }
       // NOTE: Mar 1 12:00 to Mar 31 12:00 in Tokyo.
       expect(tokyo.diff(newYork, "d", { exact: true })).toBe(30);
-      expect(tokyo.diff(yuga("2024-02-29 22:00").$e, "M", { exact: true, float: true })).toBe(
-        30 / 31
-      );
+      expect(tokyo.diff(newYork.$e, "M", { exact: true, float: true })).toBe(30 / 31);
     });
 
     it("should diff dates in milliseconds, unknown units are NaN", () => {
@@ -355,7 +362,7 @@ describe("diff", () => {
       expect(exact("2024-05-15", "2024-05-14", "D")).toBe(864e5);
       expect(exact("2024-05-15", "2024-05-14", "foo" as yuga.Unit)).toBeNaN();
       expect(yuga("2024-05-15").diff("2024-05-14", "foo" as yuga.Unit)).toBeNaN();
-      expect(exact("2024-03-11", "2024-03-10", "D")).toBe(23 * 36e5);
+      expect(exactInNewYork("2024-03-11", "2024-03-10", "D")).toBe(23 * 36e5);
       expect(exact("2024-05-15", "2024-05-14", undefined, true)).toBe(864e5);
     });
 
@@ -447,10 +454,24 @@ describe("diff", () => {
     // below).
     const inRange = arb.epoch({ edges: false });
 
-    test.prop([inRange, inRange], { numRuns: 400 })("should match Day.js on any pair", (a, b) => {
+    // NOTE: Day.js's month anchors are its own `add`, which is wrong in a day the system's time zone
+    // skipped (in Kiritimati, 1971-01-31 + 287 months is 1994-12-01, 1994-12-31 was skipped), Moment
+    // anchors the same way with its `add`, which isn't: it's the reference for months out of New
+    // York (`inNewYork`).
+    test.prop([inRange, inRange], {
+      numRuns: 400,
+      examples: [[786_189_660_000, 34_166_400_000]],
+    })("should match Day.js on any pair (Moment.js for months out of New York)", (a, b) => {
+      const months = !inNewYork();
+
       for (const unit of [...units, "q"] as const) {
-        expect(yuga(a).diff(b, unit, true)).toBe(dayjs(a).diff(b, dayjsUnit(unit), true));
-        expect(yuga(a).diff(b, unit)).toBe(dayjs(a).diff(b, dayjsUnit(unit)));
+        const reference = (float?: boolean) =>
+          months && (unit === "M" || unit === "Q" || unit === "q" || unit === "y")
+            ? moment(a).diff(b, unit === "q" ? "Q" : unit, float)
+            : dayjs(a).diff(b, dayjsUnit(unit), float);
+
+        expect(yuga(a).diff(b, unit, true)).toBe(reference(true));
+        expect(yuga(a).diff(b, unit)).toBe(reference());
       }
     });
 
