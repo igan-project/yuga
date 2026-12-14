@@ -1,9 +1,14 @@
 import { describe, test } from "vitest";
 import { batch, compare, dateFns, fixtures, inFrench, instances, libraries } from "./libraries.js";
+import { jsJoda, jsJodaInstance } from "./js-joda.js";
 
 const { yuga, DateTime, dayjs, moment } = libraries;
 const { format, fr, getTime, getUnixTime, toDate } = dateFns;
 const { date } = fixtures;
+const { DateTimeFormatter, Instant, Locale, ZoneId, ZonedDateTime, convert } = jsJoda;
+// NOTE: js-joda's formatters, built once (see `jsJoda`). Names need a locale.
+const ofPattern = (pattern: string, locale = Locale.US) =>
+  DateTimeFormatter.ofPattern(pattern).withLocale(locale);
 
 // NOTE: Day.js core formats every case here, the cases that need its plugins (`advancedFormat`,
 // `utc`, `timezone`) are in `display-plugins.bench.ts`: a plugin wraps `format`, it would slow the
@@ -14,6 +19,9 @@ describe("Display", () => {
   const timestamp = +date;
   // NOTE: `xxx` is the offset as `+00:00` (yugajs's in the system's time zone, even at UTC).
   const isoFormat = "yyyy-MM-dd'T'HH:mm:ssxxx";
+  const jsJodaDate = jsJodaInstance(date);
+
+  const isoFormatter = ofPattern(isoFormat);
 
   test(
     "format default",
@@ -23,8 +31,11 @@ describe("Display", () => {
       luxon: () => luxonDate.toISO({ suppressMilliseconds: true }),
       moment: () => momentDate.format(),
       "date-fns": () => format(date, isoFormat),
+      "js-joda": () => jsJodaDate.format(isoFormatter),
     })
   );
+
+  const numbersFormatter = ofPattern("yyyy-MM-dd HH:mm:ss.SSS");
 
   test(
     "format numbers",
@@ -34,8 +45,11 @@ describe("Display", () => {
       luxon: () => luxonDate.toFormat("yyyy-MM-dd HH:mm:ss.SSS"),
       moment: () => momentDate.format("YYYY-MM-DD HH:mm:ss.SSS"),
       "date-fns": () => format(date, "yyyy-MM-dd HH:mm:ss.SSS"),
+      "js-joda": () => jsJodaDate.format(numbersFormatter),
     })
   );
+
+  const namesFormatter = ofPattern("EEEE, MMMM d yyyy h:mm a");
 
   test(
     "format names",
@@ -45,6 +59,7 @@ describe("Display", () => {
       luxon: () => luxonDate.toFormat("cccc, MMMM d yyyy h:mm a"),
       moment: () => momentDate.format("dddd, MMMM D YYYY h:mm A"),
       "date-fns": () => format(date, "EEEE, MMMM d yyyy h:mm a"),
+      "js-joda": () => jsJodaDate.format(namesFormatter),
     })
   );
 
@@ -52,6 +67,7 @@ describe("Display", () => {
     "format names in a locale (fr)",
     (() => {
       const [yugaFrench, dayjsFrench, luxonFrench, momentFrench] = inFrench(dates);
+      const frenchFormatter = ofPattern("EEEE d MMMM yyyy", Locale.FRENCH);
 
       return compare({
         yugajs: () => yugaFrench.format("dddd D MMMM YYYY"),
@@ -59,9 +75,12 @@ describe("Display", () => {
         luxon: () => luxonFrench.toFormat("cccc d MMMM yyyy"),
         moment: () => momentFrench.format("dddd D MMMM YYYY"),
         "date-fns": () => format(date, "EEEE d MMMM yyyy", { locale: fr }),
+        "js-joda": () => jsJodaDate.format(frenchFormatter),
       });
     })()
   );
+
+  const escapedFormatter = ofPattern("'Today is' EEEE");
 
   test(
     "format escaped text",
@@ -71,8 +90,11 @@ describe("Display", () => {
       luxon: () => luxonDate.toFormat("'Today is' cccc"),
       moment: () => momentDate.format("[Today is] dddd"),
       "date-fns": () => format(date, "'Today is' EEEE"),
+      "js-joda": () => jsJodaDate.format(escapedFormatter),
     })
   );
+
+  const dayFormatter = ofPattern("yyyy-MM-dd");
 
   test(
     "format a new instance",
@@ -82,11 +104,15 @@ describe("Display", () => {
       luxon: () => DateTime.fromMillis(timestamp).toFormat("yyyy-MM-dd"),
       moment: () => moment(timestamp).format("YYYY-MM-DD"),
       "date-fns": () => format(timestamp, "yyyy-MM-dd"),
+      "js-joda": () =>
+        ZonedDateTime.ofInstant(Instant.ofEpochMilli(timestamp), ZoneId.SYSTEM).format(
+          dayFormatter
+        ),
     })
   );
 
   // NOTE: date-fns's `format` throws on an invalid date (the others write "Invalid Date"), it's left
-  // out.
+  // out. js-joda is left out too, it has no invalid instance.
   test(
     "format invalid (×100)",
     (() => {
@@ -105,7 +131,7 @@ describe("Display", () => {
   );
 
   // NOTE: Only yugajs and native `Date` write the time zone's name, which costs the most. dayjs's
-  // `toString` is `toUTCString`, luxon's is ISO 8601, moment's leaves out the name.
+  // `toString` is `toUTCString`, luxon's and js-joda's are ISO 8601, moment's leaves out the name.
   test(
     "toString",
     compare({
@@ -115,6 +141,7 @@ describe("Display", () => {
       moment: () => momentDate.toString(),
       // NOTE: date-fns has no function for this, its dates are native `Date`s with their own.
       "date-fns": () => date.toString(),
+      "js-joda": () => jsJodaDate.toString(),
     })
   );
 
@@ -127,6 +154,8 @@ describe("Display", () => {
       moment: () => momentDate.toDate().toUTCString(),
       // NOTE: date-fns has no function for this, its dates are native `Date`s with their own.
       "date-fns": () => date.toUTCString(),
+      // NOTE: js-joda's `RFC_1123_DATE_TIME` writes UTC as `Z`, not `GMT`, it goes through `Date`.
+      "js-joda": () => convert(jsJodaDate).toDate().toUTCString(),
     })
   );
 
@@ -139,6 +168,8 @@ describe("Display", () => {
       moment: () => momentDate.toJSON(),
       // NOTE: date-fns has no function for this, its dates are native `Date`s with their own.
       "date-fns": () => date.toJSON(),
+      // NOTE: js-joda's own `toJSON` is its `toString`, the instant's is the same as the others'.
+      "js-joda": () => jsJodaDate.toInstant().toJSON(),
     })
   );
 
@@ -151,6 +182,7 @@ describe("Display", () => {
       moment: () => momentDate.toDate(),
       // NOTE: `toDate` copies a `Date`.
       "date-fns": () => toDate(date),
+      "js-joda": () => convert(jsJodaDate).toDate(),
     })
   );
 
@@ -162,6 +194,7 @@ describe("Display", () => {
       luxon: () => luxonDate.valueOf(),
       moment: () => momentDate.valueOf(),
       "date-fns": () => getTime(date),
+      "js-joda": () => jsJodaDate.toInstant().toEpochMilli(),
     })
   );
 
@@ -173,9 +206,11 @@ describe("Display", () => {
       luxon: () => luxonDate.toUnixInteger(),
       moment: () => momentDate.unix(),
       "date-fns": () => getUnixTime(date),
+      "js-joda": () => jsJodaDate.toEpochSecond(),
     })
   );
 
+  // NOTE: yugajs only, no other library has a `get()` accessor.
   test(
     "get the string (get())",
     compare({
