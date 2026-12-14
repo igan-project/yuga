@@ -5,6 +5,7 @@ import moment from "moment";
 import { test } from "@fast-check/vitest";
 import { describe, expect, it } from "vitest";
 import * as arb from "./arbitraries.js";
+import { checkRatio } from "./helpers.js";
 
 /**
  * Compares `format` against Day.js core, `TZ` is pinned to "America/New_York" (see
@@ -12,11 +13,14 @@ import * as arb from "./arbitraries.js";
  */
 describe("format", () => {
   it("should format unclosed brackets in linear time, and literals up to 256 characters", () => {
-    const start = performance.now();
-
-    // NOTE: An unclosed bracket used to scan to the end from every `[` (quadratic, seconds here).
+    // NOTE: An unclosed bracket used to scan to the end from every `[` (quadratic, seconds here):
+    // 8 times the brackets took 64 times as long.
+    checkRatio(
+      (index) => yuga(0).format("[".repeat(8e3) + index),
+      (index) => yuga(0).format("[".repeat(1e3) + index),
+      24
+    );
     expect(yuga(0).format("[".repeat(1e5))).toBe("[".repeat(1e5));
-    expect(performance.now() - start).toBeLessThan(1000);
     expect(yuga(0).format(`[${"a".repeat(256)}]`)).toBe("a".repeat(256));
     expect(yuga(0).format(`[YYYY ${"a".repeat(200)}] YYYY`)).toBe(
       `YYYY ${"a".repeat(200)} ${dayjs(0).format("YYYY")}`

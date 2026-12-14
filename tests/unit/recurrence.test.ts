@@ -4,6 +4,7 @@ import { yuga } from "@/index.js";
 import { recurrence } from "@/plugin/recurrence/index.js";
 import { fc, test } from "@fast-check/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { checkRatio } from "./helpers.js";
 
 yuga.plug(recurrence);
 yuga.extend(chronology);
@@ -53,18 +54,6 @@ const yearly = (start: string, rule: string) =>
 
 const dailyIn = (start: string, zone: string, options: Partial<yuga.RecurrenceOptions> = {}) =>
   iso(yuga.recurrence({ freq: "daily", count: 3, ...options }, yuga.tz(start, zone)).all());
-
-/**
- * The result of a call that ends in under a second.
- */
-const within = <T>(run: () => T): T => {
-  const at = performance.now();
-  const result = run();
-
-  expect(performance.now() - at).toBeLessThan(1000);
-
-  return result;
-};
 
 /**
  * An invalid rule, the same as an invalid date: no occurrences, and the rules from it invalid too.
@@ -1507,7 +1496,14 @@ describe("Never throwing", () => {
       { freq: "daily", start: Symbol("start") },
       { freq: "daily", start: Temporal?.Now.instant() ?? Symbol("instant"), until: {} },
     ]) {
-      expectInvalid(within(() => yuga.recurrence(<never>input)));
+      expectInvalid(yuga.recurrence(<never>input));
+      // NOTE: About as fast as reading a valid rule and its occurrences, nothing is expanded (a
+      // `dates` that isn't a list is a caught `TypeError`, its stack is the slowest of these).
+      checkRatio(
+        () => yuga.recurrence(<never>input),
+        () => yuga.recurrence({ freq: "daily", count: 5 }, "2024-01-01").all(),
+        10
+      );
     }
 
     const rule = yuga.recurrence({ freq: "daily" }, "2024-01-01");
@@ -1542,18 +1538,23 @@ describe("Never throwing", () => {
     ["FREQ=SECONDLY;COUNT=999999999", { starts, args }],
   ])("should end every query fast: %s", (text, sweep) => {
     const queries = ["next", "previous", "between", "all", "includes", "count"] as const;
-
-    for (const start of sweep.starts) {
+    const runs = sweep.starts.flatMap((start) => {
       const rule = yuga.recurrence(text, <never>start);
 
-      for (const list of sweep.args) {
-        for (const query of queries) {
-          const run = () => (<(...args: unknown[]) => unknown>rule[query]).apply(rule, list);
+      return sweep.args.flatMap((list) =>
+        queries.map(
+          (query) => () => (<(...args: unknown[]) => unknown>rule[query]).apply(rule, list)
+        )
+      );
+    });
 
-          expect(() => within(run)).not.toThrow();
-        }
-      }
-    }
+    // NOTE: None throws, and none takes much longer than expanding 10,000 occurrences: a query that
+    // runs to its caps (or past them) takes many times as long.
+    checkRatio(
+      runs,
+      () => yuga.recurrence({ freq: "minutely", count: 1e4 }, "2024-01-01").all(),
+      50
+    );
   });
 
   it("should keep the caps under twice their defaults", () => {

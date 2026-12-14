@@ -10,6 +10,7 @@ import { test } from "@fast-check/vitest";
 import fc from "fast-check";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { durationInput, durationObject, wallClock } from "./arbitraries.js";
+import { checkRatio } from "./helpers.js";
 
 yuga.plug(duration);
 yuga.extend(relativeTime);
@@ -770,44 +771,47 @@ const badArguments: unknown[] = [
 ];
 
 /**
- * The milliseconds a call takes.
+ * Every way an argument reaches a method of a duration (or `yuga.duration`).
  */
-const elapsed = (run: () => void): number => {
-  const start = performance.now();
-
-  run();
-
-  return performance.now() - start;
-};
+const callsOf = (subject: yuga.Duration): ((value: unknown) => unknown)[] => [
+  (value) => yuga.duration(<never>value),
+  (value) => yuga.duration(<never>value, "day"),
+  (value) => yuga.duration(1, <never>value),
+  (value) => yuga.duration("2020-01-01", <never>value),
+  (value) => yuga.duration(<never>{ hours: value }),
+  (value) => subject.add(<never>value),
+  (value) => subject.add(<never>value, <never>true),
+  (value) => subject.add(1, <never>value),
+  (value) => subject.subtract(<never>value, "hour"),
+  (value) => subject.as(<never>value),
+  (value) => subject.get(<never>value),
+  (value) => subject.locale(<never>value),
+  (value) => subject.humanize(<never>value),
+  (value) => subject.format(<never>value),
+];
 
 describe("duration never throws", () => {
   it("Should not throw for any argument of any method", () => {
     for (const value of [...badArguments, yuga.duration(1, "hour"), yuga.duration(NaN)]) {
       for (const subject of [yuga.duration(5_400_000), yuga.duration(NaN), yuga.duration(1e21)]) {
-        expect(
-          elapsed(() => {
-            yuga.duration(<never>value);
-            yuga.duration(<never>value, "day");
-            yuga.duration(1, <never>value);
-            yuga.duration("2020-01-01", <never>value);
-            yuga.duration(<never>{ hours: value });
-            subject.add(<never>value);
-            subject.add(<never>value, <never>true);
-            subject.add(1, <never>value);
-            subject.subtract(<never>value, "hour");
-            subject.as(<never>value);
-            subject.get(<never>value);
-            subject.locale(<never>value);
-            subject.humanize(<never>value);
-            subject.format(<never>value);
-            subject.toTemporal();
-            subject.toISOString();
-            subject.toJSON();
-            yuga().add(subject);
-          })
-        ).toBeLessThan(1000);
+        for (const call of callsOf(subject)) expect(() => call(value)).not.toThrow();
+        subject.toTemporal();
+        subject.toISOString();
+        subject.toJSON();
+        yuga().add(subject);
       }
     }
+  });
+
+  it("Should take time linear in the length of a string argument", () => {
+    // NOTE: A string 8 times as long takes 8 times as long, a scan from each character 64.
+    for (const call of callsOf(yuga.duration(5_400_000)))
+      for (const unit of ["x", "P", "1"])
+        checkRatio(
+          (index) => call(unit.repeat(8e3) + index),
+          (index) => call(unit.repeat(1e3) + index),
+          24
+        );
   });
 
   it("Should be an invalid duration for values that aren't numbers", () => {

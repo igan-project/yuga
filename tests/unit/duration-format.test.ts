@@ -6,6 +6,7 @@ import { test } from "@fast-check/vitest";
 import fc from "fast-check";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { durationInput } from "./arbitraries.js";
+import { checkRatio } from "./helpers.js";
 
 // NOTE: Installs the duration plugin too.
 yuga.plug(durationFormat);
@@ -370,45 +371,55 @@ const badArguments: unknown[] = [
 ];
 
 /**
- * The milliseconds a call takes.
+ * Every way an argument reaches `format` and `toLocaleString`.
  */
-const elapsed = (run: () => void): number => {
-  const start = performance.now();
-
-  run();
-
-  return performance.now() - start;
-};
+const callsOf = (subject: yuga.Duration): ((value: unknown) => unknown)[] => [
+  (value) => subject.format(<never>value),
+  (value) => subject.format("h", <never>value),
+  (value) => subject.format("h", 1, <never>{ largest: value, maxValue: value, minValue: value }),
+  (value) => subject.format(<never>{ trim: value, stopTrim: value, userLocale: value }),
+  (value) => subject.format(<never>{ template: value, precision: value }),
+  (value) => subject.toLocaleString(<never>value),
+];
 
 describe("duration-format never throws", () => {
   it("Should not throw for any argument of format and toLocaleString", () => {
-    for (const value of [...badArguments, yuga.duration(1, "hour")]) {
-      for (const subject of [yuga.duration(5_400_000), yuga.duration(NaN), yuga.duration(1e21)]) {
-        // NOTE: Each call ends in under a second.
-        for (const run of [
-          () => subject.format(<never>value),
-          () => subject.format("h", <never>value),
-          () => subject.format("h", 1, <never>{ largest: value, maxValue: value, minValue: value }),
-          () => subject.format(<never>{ trim: value, stopTrim: value, userLocale: value }),
-          () => subject.format(<never>{ template: value, precision: value }),
-          () => subject.toLocaleString(<never>value),
-        ])
-          expect(elapsed(run)).toBeLessThan(1000);
-      }
-    }
+    for (const value of [...badArguments, yuga.duration(1, "hour")])
+      for (const subject of [yuga.duration(5_400_000), yuga.duration(NaN), yuga.duration(1e21)])
+        for (const call of callsOf(subject)) expect(() => call(value)).not.toThrow();
+  });
+
+  it("Should take time linear in the length of a string argument", () => {
+    // NOTE: A string 8 times as long takes 8 times as long, a scan from each character 64. A new
+    // string each time, a cached template isn't read again.
+    for (const call of callsOf(yuga.duration(5_400_000)))
+      for (const unit of ["x", "P"])
+        checkRatio(
+          (index) => call(unit.repeat(8e3) + index),
+          (index) => call(unit.repeat(1e3) + index),
+          24
+        );
   });
 
   it("Should write unclosed brackets in linear time, and literals up to 256 characters", () => {
     const one = yuga.duration(5_400_000);
 
-    const start = performance.now();
-
     // NOTE: An unclosed bracket used to scan to the end from every `[`, and trimming from every
-    // separator to the end (quadratic, about 30 s here, 150 ms now). A literal is up to 256
-    // characters, the core's bound: the 257 below fail without it, whatever the machine's load.
+    // separator to the end (quadratic, about 30 s here, 150 ms now): 8 times the template took 64
+    // times as long. A new template each time, a cached one isn't read again. A literal is up to
+    // 256 characters, the core's bound: the 257 below fail without it, whatever the machine's load.
+    for (const template of <((length: number) => string)[]>[
+      (length) => "[a".repeat(length),
+      (length) => `h${", ".repeat(length)}[x]`,
+    ])
+      checkRatio(
+        (index) => one.format(`${index}${template(1.6e4)}`),
+        (index) => one.format(`${index}${template(2e3)}`),
+        24
+      );
+
     expect(one.format("[a".repeat(2e5))).toBe("[a".repeat(2e5));
     expect(one.format(`h${", ".repeat(1e5)}[x]`)).toBe(`2${", ".repeat(1e5)}x`);
-    expect(performance.now() - start).toBeLessThan(1000);
     expect(one.format(`[${"a".repeat(256)}] h`)).toBe(`${"a".repeat(256)} 2`);
     expect(one.format(`[${"a".repeat(257)}] h`)).toBe(`[${"a".repeat(257)}] 2`);
     expect(one.format(`[${"h".repeat(257)}]`)).toBe(`[${"2".padStart(21, "0")}]`);
@@ -418,21 +429,11 @@ describe("duration-format never throws", () => {
 
   it("Should read runs of text, unclosed brackets and stars in linear time", () => {
     const one = yuga.duration(5_400_000);
-    let count = 0;
-    // NOTE: The fastest of five, each with new templates (a cached one isn't read again).
-    const fastest = (size: number, times: number, unit: string): number =>
-      Math.min(
-        ...[0, 1, 2, 3, 4].map(() => {
-          const templates = Array.from(
-            { length: times },
-            () => unit.repeat(size / unit.length) + String(count++)
-          );
-
-          return elapsed(() => {
-            for (const template of templates) one.format(template);
-          });
-        })
-      );
+    // NOTE: New templates each time, a cached one isn't read again.
+    const formats = (size: number, times: number, unit: string) => (index: number) => {
+      for (let time = 0; time < times; time++)
+        one.format(`${unit.repeat(size / unit.length)}${index}:${time}`);
+    };
 
     for (const unit of ["x", "[", "[x", "*", "[*", "x*"]) {
       const text = unit.repeat(1e5 / unit.length);
@@ -441,9 +442,8 @@ describe("duration-format never throws", () => {
       // 370 ms for a million characters here (170 to 500 ms under coverage), about 1 ms now.
       expect(one.format(text)).toBe(text);
       // NOTE: 16 templates of 12,500 characters take about as long as one of 200,000 in linear
-      // time, a sixteenth of it in quadratic time. The 50 ms are the browsers' coarse timers (both
-      // can be 0 ms) and a loaded runner.
-      expect(fastest(2e5, 1, unit)).toBeLessThan(8 * fastest(12_500, 16, unit) + 50);
+      // time, a sixteenth of it in quadratic time.
+      checkRatio(formats(2e5, 1, unit), formats(12_500, 16, unit), 8);
     }
 
     // NOTE: A run ends at what may start a token, a literal or a `*` before a token.

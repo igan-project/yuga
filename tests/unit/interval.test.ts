@@ -7,6 +7,7 @@ import fc from "fast-check";
 import { DateTime, Duration, Interval } from "luxon";
 import { describe, expect, it } from "vitest";
 import { zones } from "./arbitraries.js";
+import { checkRatio } from "./helpers.js";
 
 yuga.plug(interval);
 yuga.extend(fiscal, { startMonth: 3 });
@@ -76,7 +77,7 @@ describe("Creating", () => {
 
   it("should take an end of now when only one parsable is given", () => {
     // NOTE: Not in the types, a single string is an ISO 8601 interval.
-    const value = yuga.interval(<never>new Date(Date.now() - hour));
+    const value = yuga.interval(<never>new Date(+yuga() - hour));
 
     expect(value.length("minute")).toBe(60);
   });
@@ -818,17 +819,6 @@ describe("Durations", () => {
   });
 });
 
-/**
- * The time a call took, in milliseconds.
- */
-const timed = (call: () => unknown): number => {
-  const start = performance.now();
-
-  call();
-
-  return performance.now() - start;
-};
-
 // NOTE: Nothing throws, hangs or runs out of memory, whatever the arguments.
 describe("Bad input", () => {
   const value = yuga.interval("2020-01-01", "2020-03-01");
@@ -951,10 +941,10 @@ describe("Bad input", () => {
       ["divideEqually(1e8)", () => months.divideEqually(1e8)],
       ["divideEqually(yuga())", () => months.divideEqually(<never>yuga())],
     ])("should answer %s with no part, fast", (_, call) => {
-      let result: unknown;
-
-      expect(timed(() => (result = call()))).toBeLessThan(1000);
-      expect(result).toEqual([]);
+      expect(call()).toEqual([]);
+      // NOTE: No longer than the most parts it makes (it gives up at the cap, the steps after it
+      // aren't taken).
+      checkRatio(call, () => yuga.interval(0, 1e5).splitBy(1), 4);
     });
 
     it("should still make up to 100,000 parts", () => {

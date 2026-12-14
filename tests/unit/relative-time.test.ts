@@ -9,6 +9,7 @@ import { Yuga, yuga } from "@/index.js";
 import dayjs from "dayjs";
 import dayjsRelativeTime from "dayjs/plugin/relativeTime.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { checkRatio } from "./helpers.js";
 
 yuga.extend(relativeTime);
 dayjs.extend(dayjsRelativeTime);
@@ -52,12 +53,13 @@ describe("relativeTime (en, against Day.js)", () => {
 
   it("Should be relative to now", () => {
     // NOTE: Fake timers, 90 seconds is on a rounding boundary and both libraries read the clock.
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date("2024-05-15T10:20:30.250"));
+    const now = +new Date("2024-05-15T10:20:30.250");
+
+    vi.useFakeTimers({ now });
 
     for (const ms of [0, 1e3, 3e4, 9e4, 36e5, 2e8, 4e9, 4e10, 9e10]) {
       for (const sign of [-1, 1]) {
-        const at = Date.now() + sign * ms;
+        const at = now + sign * ms;
 
         expect(yuga(at).fromNow()).toBe(dayjs(at).fromNow());
         expect(yuga(at).toNow(true)).toBe(dayjs(at).toNow(true));
@@ -69,7 +71,7 @@ describe("relativeTime (en, against Day.js)", () => {
     expect(yuga("2024-01-01").from("2024-01-03")).toBe("2 days ago");
     expect(yuga("2024-01-01").to("2024-01-03")).toBe("in 2 days");
     expect(yuga("2024-01-01").to("2024-01-03", true)).toBe("2 days");
-    expect(yuga(Date.now() - 60 * 60 * 2e3).fromNow()).toBe("2 hours ago");
+    expect(yuga().subtract(2, "hour").fromNow()).toBe("2 hours ago");
   });
 
   it("Should be the locale's invalid text for invalid dates", () => {
@@ -192,6 +194,23 @@ describe("relativeTime other locales", () => {
 });
 
 const later = (n: number, unit: Unit) => yuga(base).add(n, unit);
+
+/**
+ * Ten minutes ago in a locale whose minutes have `count` spaces before the `%d`.
+ */
+const spacedWords = (count: number) => {
+  const name = `test-never-spaces-${count}`;
+
+  yuga.locale({
+    name,
+    months: yuga.en.months,
+    weekdays: yuga.en.weekdays,
+    ordinal: String,
+    relativeTime: { future: "in %s", past: "%s back", mm: `mins${" ".repeat(count)}x %d` },
+  });
+
+  return () => at(name).from(later(10, "minute"), { numeric: "never" });
+};
 
 describe("relativeTime numeric", () => {
   it("Should keep each locale's own wording without numeric", () => {
@@ -316,24 +335,10 @@ describe("relativeTime numeric", () => {
   });
 
   it("Should drop the %d in linear time", () => {
-    const spaces = " ".repeat(1e5);
-
     // NOTE: Each space used to scan to the end of its run (`/\s*%d\s*/`), quadratic: about 30 s
-    // here, milliseconds now.
-    yuga.locale({
-      name: "test-never-spaces",
-      months: yuga.en.months,
-      weekdays: yuga.en.weekdays,
-      ordinal: String,
-      relativeTime: { future: "in %s", past: "%s back", mm: `mins${spaces}x %d` },
-    });
-
-    const start = performance.now();
-
-    expect(at("test-never-spaces").from(later(10, "minute"), { numeric: "never" })).toBe(
-      `mins${spaces}x back`
-    );
-    expect(performance.now() - start).toBeLessThan(1000);
+    // for 100,000 spaces here, milliseconds now. 8 times the spaces took 64 times as long.
+    checkRatio(spacedWords(8e3), spacedWords(1e3), 24);
+    expect(spacedWords(1e5)()).toBe(`mins${" ".repeat(1e5)}x back`);
   });
 
   it("Should give the words of an exact count with unitWords", () => {
