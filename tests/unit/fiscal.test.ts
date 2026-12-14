@@ -43,6 +43,11 @@ const format = "YYYY-MM-DD HH:mm:ss.SSS";
  */
 const federal = (value: string): yuga.Yuga => yuga(value).locale(localeOf(9));
 
+/**
+ * Whether an instance's wall clock is midnight.
+ */
+const midnight = (instance: yuga.Yuga) => instance.format("HH:mm:ss.SSS") === "00:00:00.000";
+
 describe("moment-fquarter", () => {
   beforeAll(() => {
     yuga.extend(fiscal);
@@ -225,11 +230,17 @@ describe.each(<const>["end", "start"])("named by the %s", (yearNamedBy) => {
       ],
       { numRuns: 1500 }
     )("should add and diff the same amount of the unit", (epoch, first, count, unit) => {
-      // NOTE: In a time zone whose months all start at midnight. A start a DST gap moved
-      // (Kiritimati's 1979-10-01 starts at 00:40) moves the start it's added to by as much, which
-      // isn't a start, and one moved into a gap (Lord Howe's 1981-03-01 starts at 00:30) is less
-      // than the count from the other: the same as the core's months, quarters and years.
-      const day = at(epoch, first, "America/New_York");
+      // NOTE: Where both starts are at midnight, in the system's time zone, otherwise in New York's
+      // (its months all start at midnight). A start a DST gap moved (Kiritimati's 1979-10-01 starts
+      // at 00:40) moves the start it's added to by as much, which isn't a start, and one moved into
+      // a gap (Lord Howe's 1981-03-01 starts at 00:30) is less than the count from the other: the
+      // same as the core's months, quarters and years.
+      const system = at(epoch, first);
+      const systemStart = system.startOf(<"fiscalYear">unit);
+      const day =
+        midnight(systemStart) && midnight(systemStart.add(count, <"fiscalYear">unit))
+          ? system
+          : at(epoch, first, "America/New_York");
       const start = day.startOf(<"fiscalYear">unit);
       const moved = start.add(count, <"fiscalYear">unit);
 
