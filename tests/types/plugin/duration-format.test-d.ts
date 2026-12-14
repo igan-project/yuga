@@ -53,8 +53,27 @@ export const formatted: string[] = [
 
 // @ts-expect-error not a rounding mode of Temporal
 other.format("m", { roundingMode: "round" });
+declare const computed: number;
+const digits: yuga.DurationPrecision = 3;
+const settings: yuga.DurationFormatSettings = { precision: computed };
+
+// NOTE: A `number` is checked when formatting, only a literal has to be 0 to 9.
+export const precise: string[] = [
+  other.format("h:mm", computed),
+  other.format("h:mm", { precision: computed }),
+  other.format("h:mm", digits),
+  other.format("h:mm", settings),
+  other.format(settings),
+];
+
+// @ts-expect-error not a precision
+export const notDigits: yuga.DurationPrecision = 10;
 // @ts-expect-error `Intl.DurationFormat` takes 0 to 9 decimals
 other.format("h:mm", 10);
+// @ts-expect-error `Intl.DurationFormat` takes 0 to 9 decimals
+other.format("h:mm", 1.5);
+// @ts-expect-error `Intl.DurationFormat` takes 0 to 9 decimals
+other.format("h:mm", 2, { precision: 10 });
 // @ts-expect-error `Intl.DurationFormat` takes 0 to 9 decimals
 other.format("h:mm", { precision: -1 });
 // @ts-expect-error removed, `precision` is decimals only

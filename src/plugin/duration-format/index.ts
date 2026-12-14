@@ -4,9 +4,16 @@ import { duration } from "yugajs/plugin/duration";
 declare module "yugajs" {
   export namespace yuga {
     /**
-     * The settings of `duration.format(template, precision, settings)`, moment-duration-format's.
+     * The decimal places `duration.format` takes, `Intl.DurationFormat`'s `fractionalDigits`.
      */
-    export interface DurationFormatSettings {
+    export type DurationPrecision = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
+
+    /**
+     * The settings of `duration.format(template, precision, settings)`, moment-duration-format's.
+     * `P` is the precision's type: a `number` is taken (checked when formatting), a literal has to
+     * be a `DurationPrecision`.
+     */
+    export interface DurationFormatSettings<P extends number = number> {
       /**
        * The template (when it isn't the first argument), or a function that returns it, called with
        * the settings as `this` (`this.duration` is the duration).
@@ -17,7 +24,7 @@ declare module "yugajs" {
        * `fractionalDigits`), `0` by default; anything else is the default. Past them the number is
        * cut, or rounded by `roundingMode`.
        */
-      precision?: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
+      precision?: number extends P ? number : P extends DurationPrecision ? P : DurationPrecision;
       /**
        * How the last unit is rounded to `precision` (Temporal's): `"trunc"` (toward zero, the
        * default, `Intl.DurationFormat`'s), `"floor"` (toward -Infinity), `"ceil"` (toward
@@ -134,10 +141,10 @@ declare module "yugajs" {
        * @param precision - Decimal places of the last unit.
        * @param settings - See `DurationFormatSettings`.
        */
-      format(
-        template?: string | DurationFormatSettings | ((this: DurationFormatSettings) => string),
-        precision?: DurationFormatSettings["precision"] | DurationFormatSettings,
-        settings?: DurationFormatSettings
+      format<P extends number = DurationPrecision>(
+        template?: string | DurationFormatSettings<P> | ((this: DurationFormatSettings) => string),
+        precision?: DurationFormatSettings<P>["precision"] | DurationFormatSettings<P>,
+        settings?: DurationFormatSettings<P>
       ): string;
       /**
        * The whole duration in words, every part, in the duration's locale with
@@ -511,7 +518,7 @@ function format(
 
   // NOTE: The arguments by type, in any order.
   for (const argument of [template, precision, settings]) {
-    if (typeof argument === "number") o.precision = <Settings["precision"]>argument;
+    if (typeof argument === "number") o.precision = argument;
     else if (typeof argument === "object") {
       // NOTE: A setting that is `undefined` is not set (it doesn't replace the default).
       for (const [key, value] of Object.entries(argument ?? {})) {
