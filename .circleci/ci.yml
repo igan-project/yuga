@@ -1,5 +1,13 @@
 version: 2.1
 
+# NOTE: Unused: the nightly is its own pipeline (`nightly.yml`). The old schedule trigger still sends
+# `nightly: true`, which fails a pipeline whose config doesn't declare it: delete this once that
+# trigger is deleted (Project Settings, Triggers).
+parameters:
+  nightly:
+    type: boolean
+    default: false
+
 orbs:
   node: circleci/node@7.3.0
 

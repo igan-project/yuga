@@ -3,7 +3,7 @@ name: CircleCI Issues 🐛
 # tests, and the mutation runs that failed (see `.circleci/issues.ts`). It polls CircleCI's public
 # API every 3 hours instead of reacting to statuses, which CircleCI's docs don't promise for
 # scheduled pipelines, and needs no secret: CircleCI's API is public for this project, and
-# `GITHUB_TOKEN` opens the issues. Each run is handled once (its issues name its pipeline).
+# `GITHUB_TOKEN` opens the issues. Each issue and comment is posted once (its body marks it).
 on:
   schedule:
     - cron: "30 */3 * * *"
@@ -34,11 +34,11 @@ jobs:
         with:
           node-version-file: ".nvmrc"
 
-      # NOTE: Node.js's built-ins only, no packages to install. The milestone is the next release's.
+      # NOTE: Node.js's built-ins only, no packages to install. The milestone is the open one due
+      # first, or the lowest version (`pickMilestone`).
       - name: Open Issues 🐛
         env:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
-          MILESTONE: v0.4.0
           DRY_RUN: ${{ inputs.dry_run && '--dry-run' || '' }}
         run: node .circleci/issues.ts $DRY_RUN
