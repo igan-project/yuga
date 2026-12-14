@@ -221,7 +221,7 @@ describe("objectSupport", () => {
   it("uses the time zone of the instance, also for now", () => {
     vi.useFakeTimers();
     // NOTE: 2024-05-15 22:00 in New York, already the 16th in Tokyo.
-    vi.setSystemTime(new Date(2024, 4, 15, 22));
+    vi.setSystemTime(new Date("2024-05-15T22:00:00-04:00"));
 
     expect(yuga.tz({ hour: 1 }, "Asia/Tokyo").format("YYYY-MM-DD HH:mm Z")).toBe(
       "2024-05-16 01:00 +09:00"

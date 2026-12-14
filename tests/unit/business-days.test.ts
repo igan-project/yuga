@@ -385,9 +385,9 @@ describe("The weekend of the locale", () => {
     expect(yuga.utc("2024-05-16").locale("he-IL").businessAdd(1).format("YYYY-MM-DD")).toBe(
       "2024-05-19"
     );
-    expect(yuga.utc("2024-05-16").locale("he-IL").businessDiff("2024-05-12")).toBe(4);
-    expect(yuga.utc("2024-05-16").locale("en").businessDiff("2024-05-12")).toBe(3);
-    expect(yuga.utc("2024-05-19").locale("he-IL").businessDiff("2024-05-16")).toBe(1);
+    expect(yuga.utc("2024-05-16").locale("he-IL").businessDiff("2024-05-12T00:00Z")).toBe(4);
+    expect(yuga.utc("2024-05-16").locale("en").businessDiff("2024-05-12T00:00Z")).toBe(3);
+    expect(yuga.utc("2024-05-19").locale("he-IL").businessDiff("2024-05-16T00:00Z")).toBe(1);
   });
 
   it("should be read once per locale", () => {
@@ -543,9 +543,9 @@ describe("businessDiff", () => {
     expect(monday.businessDiff(friday)).toBe(1);
     expect(friday.businessDiff(friday)).toBe(0);
     expect(friday.businessDiff(friday.add(3, "hour"))).toBe(0);
-    expect(monday.businessDiff("2024-05-13T00:00")).toBe(5);
-    expect(yuga.utc("2024-05-20").businessDiff("2024-05-18")).toBe(0);
-    expect(yuga.utc("2024-05-21").businessDiff("2024-05-18")).toBe(1);
+    expect(monday.businessDiff("2024-05-13T00:00Z")).toBe(5);
+    expect(yuga.utc("2024-05-20").businessDiff("2024-05-18T00:00Z")).toBe(0);
+    expect(yuga.utc("2024-05-21").businessDiff("2024-05-18T00:00Z")).toBe(1);
   });
 
   it("should count the times of day on working days, for a float", () => {
@@ -563,7 +563,7 @@ describe("businessDiff", () => {
 
     expect(tokyo.businessDiff(yuga.tz("2024-05-17T12:00", "America/New_York"))).toBe(0);
     expect(tokyo.businessDiff("2024-05-17T00:00Z")).toBe(1);
-    expect(yuga.utc("2034-05-15").businessDiff("2024-05-15")).toBe(2606);
+    expect(yuga.utc("2034-05-15").businessDiff("2024-05-15T00:00Z")).toBe(2606);
   });
 
   it("should be NaN when invalid, as should businessDaysIntoMonth", () => {
