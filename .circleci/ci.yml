@@ -9,6 +9,7 @@ parameters:
 
 orbs:
   node: circleci/node@7.3.0
+  codecov: codecov/codecov@6.1.0
 
 executors:
   # NOTE: yugajs needs native `Temporal`, which ships unflagged from Node 26.
@@ -81,9 +82,34 @@ jobs:
           # NOTE: The reporters after `--` replace the config's (`REPORT` isn't set here), `default` keeps
           # the log. The JUnit report is a Turbo output, so a cached run restores it.
           command: pnpm turbo test:coverage -- --reporter=default --reporter=./.circleci/junit.ts --outputFile.junit=test-results/unit.xml
+          # NOTE: `coverage/` moves on to the `coverage` job even when the per-file thresholds fail the run
+          # (Vitest writes the report first), that's when a drop matters. Steps in `teardown` default to
+          # `when: always`. When Turbo replays the task from its cache it restores `coverage/` too
+          # (`outputs` in `turbo.json`).
+          teardown:
+            - persist_to_workspace:
+                root: .
+                paths:
+                  - coverage
       - store_test_results:
           path: test-results
       - post
+
+  # NOTE: Kept apart from `test`, the release gate's job: the orb's scripts run with `bash -eo pipefail`,
+  # so a Codecov outage can fail the step even with `fail_on_error: false`, and then only this job is red.
+  # Informational only (see `codecov.yml`), a missing `CODECOV_TOKEN` (the project's environment
+  # variables) doesn't fail it either.
+  coverage:
+    executor: node
+    steps:
+      # NOTE: The checkout is for the CLI, it lists the repository's files to match the report's paths.
+      - checkout
+      - attach_workspace:
+          at: .
+      - codecov/upload:
+          files: coverage/lcov.info
+          disable_search: true
+          flags: unit
 
   test-bundle:
     executor: node
@@ -265,6 +291,12 @@ workflows:
       - analyze
       - build
       - test
+      # NOTE: After a failed `test` too, a run that fails the thresholds is still uploaded.
+      - coverage:
+          requires:
+            - test:
+                - success
+                - failed
       - test-bundle:
           requires:
             - build
