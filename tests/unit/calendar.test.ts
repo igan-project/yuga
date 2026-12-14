@@ -5,6 +5,7 @@ import { yuga } from "@/index.js";
 import dayjs from "dayjs";
 import dayjsCalendar from "dayjs/plugin/calendar.js";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { useSystemZone } from "./helpers.js";
 
 dayjs.extend(dayjsCalendar);
 
@@ -39,7 +40,10 @@ describe("calendar (en, against Day.js)", () => {
   });
 
   it("Should match Day.js on and around the DST days", () => {
-    // NOTE: 2024-03-10 is 23 hours and 2024-11-03 is 25 in New York.
+    // NOTE: 2024-03-10 is 23 hours and 2024-11-03 is 25 in New York. Elsewhere a midnight can be
+    // skipped (Havana's 2024-03-10), and `new Date` at it reads another hour than New York's.
+    useSystemZone("America/New_York");
+
     for (const day of ["2024-03-10", "2024-03-09", "2024-03-11", "2024-11-03", "2024-11-02"]) {
       const base = new Date(`${day}T00:00:00`).getTime();
 
