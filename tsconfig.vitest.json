@@ -1,0 +1,11 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "allowImportingTsExtensions": true,
+    "declaration": false,
+    "isolatedDeclarations": false
+  },
+  "include": ["vitest.*.ts", ".circleci/*.ts"],
+  "exclude": ["node_modules"]
+}

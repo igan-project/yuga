@@ -1,0 +1,69 @@
+version: 2.1
+
+# NOTE: Weekly mutation testing, `pnpm mutation` (no static mutants, see `stryker.config.json`), a
+# pipeline of its own. Its setup (Project Settings, Project Setup):
+#
+# - A pipeline named `mutation`, config file `.circleci/mutation.yml`, no GitHub triggers.
+# - A schedule trigger on `main`: attribution "Scheduling system", no parameters, cron `0 2 * * 0`
+#   (Sundays, 02:00 UTC).
+#
+# Split in 4 parts (`mutation.ts`), each well within the Free plan's 1-hour job limit (about 30
+# minutes, estimated). The reports (HTML, JSON, and the costs that tune the split) are each job's
+# artifacts. A failed job (Stryker couldn't run) opens an issue (`.github/workflows/ci-issues.yaml`);
+# a low score doesn't fail it. The executor and command are `mutation-static.yml`'s too, keep them
+# in sync.
+
+orbs:
+  node: circleci/node@7.3.0
+
+executors:
+  # NOTE: yugajs needs native `Temporal`, which ships unflagged from Node 26. `large` (4 vCPUs): Stryker
+  # runs 3 test runners (`--concurrency 3`) next to its own process.
+  node:
+    docker:
+      - image: cimg/node:26.14.0
+    resource_class: large
+
+commands:
+  install:
+    description: "Checkout and install packages with PNPM"
+    steps:
+      - checkout
+      - node/install-packages:
+          pkg-manager: pnpm
+
+jobs:
+  # NOTE: One part of the mutants (see `mutation.ts`), its incremental file cached per branch and
+  # part: the mutants and tests that didn't change since the last run keep their results.
+  mutation:
+    executor: node
+    parameters:
+      part:
+        type: integer
+    steps:
+      - install
+      - restore_cache:
+          keys:
+            - mutation-v1-{{ .Branch }}-<< parameters.part >>-of-4-
+            - mutation-v1-main-<< parameters.part >>-of-4-
+      - run:
+          name: Mutation Testing (part << parameters.part >> of 4) 🧬
+          # NOTE: Stryker prints its progress every few seconds, a stuck run hits the job's limit.
+          command: node .circleci/mutation.ts default 3 4 << parameters.part >>
+      # NOTE: `{{ epoch }}`, a new key each run: a weekly run on the same commit saves its results too.
+      - save_cache:
+          when: always
+          key: mutation-v1-{{ .Branch }}-<< parameters.part >>-of-4-{{ epoch }}
+          paths:
+            - reports/stryker-incremental.json
+      - store_artifacts:
+          path: reports/mutation
+          destination: mutation/part-<< parameters.part >>
+
+workflows:
+  mutation:
+    jobs:
+      - mutation:
+          matrix:
+            parameters:
+              part: [1, 2, 3, 4]

@@ -14,6 +14,8 @@ permissions:
   contents: write
   statuses: read
   pull-requests: write
+  # NOTE: Closing the released version's milestone.
+  issues: write
   # NOTE: npm trusted publishing (OIDC), no `NPM_TOKEN` secret. Also signs the provenance statement.
   id-token: write
 
@@ -78,6 +80,7 @@ jobs:
       # NOTE: With pending changesets this opens (or updates) a "Version packages" pull request. Merging
       # that pull request bumps the version and changelog, and the next run publishes it to npm.
       - name: Version or Publish 📦
+        id: changesets
         if: steps.circleci.outputs.sha
         uses: changesets/action@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
         with:
@@ -88,3 +91,19 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NPM_CONFIG_PROVENANCE: true
+
+      # NOTE: A published version closes its milestone (`v0.4.0` for 0.4.0), if there is one open.
+      - name: Close Milestone 🏁
+        if: steps.changesets.outputs.published == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          PUBLISHED: ${{ steps.changesets.outputs.publishedPackages }}
+        run: |
+          version=$(jq -r '.[] | select(.name == "yugajs") | .version' <<<"$PUBLISHED")
+          number=$(gh api "repos/$REPOSITORY/milestones?state=open&per_page=100" --jq ".[] | select(.title == \"v$version\") | .number")
+          if [ -n "$number" ]; then
+            gh api --method PATCH "repos/$REPOSITORY/milestones/$number" -f state=closed --jq '"Closed milestone \(.title)"'
+          else
+            echo "No open milestone v$version."
+          fi

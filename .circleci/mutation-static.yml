@@ -1,0 +1,118 @@
+version: 2.1
+
+# NOTE: Monthly mutation testing, `pnpm mutation:static` (every mutant, the static ones too, see
+# `stryker.config.json`), a pipeline of its own. Its setup (Project Settings, Project Setup):
+#
+# - A pipeline named `mutation-static`, config file `.circleci/mutation-static.yml`, no GitHub
+#   triggers.
+# - A schedule trigger on `main`: attribution "Scheduling system", no parameters, cron `0 2 1 * *`
+#   (the 1st of each month, 02:00 UTC).
+#
+# Static mutants rerun the whole unit project each, about 27 job-hours on `large` in all (estimated),
+# so the run is split in 45 parts (`mutation.ts`) of about 35 minutes, under the Free plan's 1-hour
+# job limit. The Free plan runs 30 jobs at once, CircleCI queues the rest. The reports (HTML, JSON,
+# and the costs that tune the split) are each job's artifacts. A failed job (Stryker couldn't run)
+# opens an issue (`.github/workflows/ci-issues.yaml`); a low score doesn't fail it. The executor and
+# command are `mutation.yml`'s too, keep them in sync.
+
+orbs:
+  node: circleci/node@7.3.0
+
+executors:
+  # NOTE: yugajs needs native `Temporal`, which ships unflagged from Node 26. `large` (4 vCPUs): Stryker
+  # runs 3 test runners (`--concurrency 3`) next to its own process.
+  node:
+    docker:
+      - image: cimg/node:26.14.0
+    resource_class: large
+
+commands:
+  install:
+    description: "Checkout and install packages with PNPM"
+    steps:
+      - checkout
+      - node/install-packages:
+          pkg-manager: pnpm
+
+jobs:
+  # NOTE: One part of the mutants (see `mutation.ts`), its incremental file cached per branch and
+  # part: the mutants and tests that didn't change since the last run keep their results.
+  mutation-static:
+    executor: node
+    parameters:
+      part:
+        type: integer
+    steps:
+      - install
+      - restore_cache:
+          keys:
+            - mutation-static-v1-{{ .Branch }}-<< parameters.part >>-of-45-
+            - mutation-static-v1-main-<< parameters.part >>-of-45-
+      - run:
+          name: Mutation Testing (part << parameters.part >> of 45) 🧬
+          # NOTE: Stryker prints its progress every few seconds, a stuck run hits the job's limit.
+          command: node .circleci/mutation.ts static 3 45 << parameters.part >>
+      # NOTE: `{{ epoch }}`, a new key each run: a weekly run on the same commit saves its results too.
+      - save_cache:
+          when: always
+          key: mutation-static-v1-{{ .Branch }}-<< parameters.part >>-of-45-{{ epoch }}
+          paths:
+            - reports/stryker-incremental.json
+      - store_artifacts:
+          path: reports/mutation
+          destination: mutation/part-<< parameters.part >>
+
+workflows:
+  mutation-static:
+    jobs:
+      - mutation-static:
+          matrix:
+            parameters:
+              part:
+                [
+                  1,
+                  2,
+                  3,
+                  4,
+                  5,
+                  6,
+                  7,
+                  8,
+                  9,
+                  10,
+                  11,
+                  12,
+                  13,
+                  14,
+                  15,
+                  16,
+                  17,
+                  18,
+                  19,
+                  20,
+                  21,
+                  22,
+                  23,
+                  24,
+                  25,
+                  26,
+                  27,
+                  28,
+                  29,
+                  30,
+                  31,
+                  32,
+                  33,
+                  34,
+                  35,
+                  36,
+                  37,
+                  38,
+                  39,
+                  40,
+                  41,
+                  42,
+                  43,
+                  44,
+                  45,
+                ]
