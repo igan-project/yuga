@@ -79,11 +79,10 @@ const epoch = fc.oneof(
 );
 
 /**
- * The zone of an instance (`undefined` is the system's, New York in tests) and the zone `Temporal`
- * reads it in.
+ * The zone of an instance (`undefined` is the system's) and the zone `Temporal` reads it in.
  */
 const zone = fc.oneof(fc.constant(undefined), arb.zone);
-const zoneOf = (id: string | undefined) => id ?? "America/New_York";
+const zoneOf = (id: string | undefined) => id ?? Temporal.Now.timeZoneId();
 
 /**
  * The same moment in a calendar, read by `Temporal`.
