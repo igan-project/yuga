@@ -5,7 +5,7 @@ import { chronology } from "@/extension/chronology/index.js";
 import { yuga } from "@/index.js";
 import { test } from "@fast-check/vitest";
 import fc from "fast-check";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import * as arb from "./arbitraries.js";
 
 beforeAll(() => {
@@ -132,5 +132,56 @@ describe("diff(…, { exact: true })", () => {
     expect(of(a).diff(of(b), unit, { exact: true, float: true })).toBe(
       oracle(a, b, id ?? Temporal.Now.timeZoneId(), unit) + 0
     );
+  });
+
+  it("should measure a day over the day after when a day back is in a day the zone skips (#282)", () => {
+    const apia = "Pacific/Apia";
+    const a = yuga(1325239200000).tz(apia); // 2011-12-31T00:00:00+14:00, after the skipped 12-30
+    const at = (ms: number) => yuga(1325239200000 + ms).tz(apia);
+
+    expect(a.diff(at(1), "d", { exact: true })).toBe(0);
+    expect(a.diff(at(1), "d", { exact: true, float: true })).toBe(-1.1574074074074074e-8);
+    expect(a.diff(at(36e5), "d", { exact: true })).toBe(0);
+    expect(a.diff(at(36e5), "d", { exact: true, float: true })).toBe(-0.041666666666666664);
+  });
+
+  it("should not jump by a day around the day Apia skipped (#282)", () => {
+    const apia = "Pacific/Apia";
+    const a = yuga(1325239200000).tz(apia);
+    let last = 0;
+
+    for (const k of [1, 2, 1000, 36e5, 432e5, 864e5 - 1, 864e5, 864e5 + 1, 9e7]) {
+      const value = a.diff(yuga(1325239200000 + k).tz(apia), "d", { exact: true, float: true });
+
+      expect(Math.abs(value)).toBeGreaterThanOrEqual(last);
+      expect(Math.abs(value) - last).toBeLessThan(1);
+      last = Math.abs(value);
+    }
+  });
+
+  it("should divide by a 24-hour day across a skipped wall time (#283)", () => {
+    const a = yuga(1710054000000).tz("America/New_York"); // 2024-03-10T03:00 EDT
+    const b = a.add(94608000007);
+
+    expect(a.diff(b, "d", { exact: true, float: true })).toBe(-1095.0000000810185);
+    expect(a.diff(b, "d", { exact: true })).toBe(-1095);
+  });
+
+  it("should answer without Temporal (#297)", () => {
+    const spy = vi.spyOn(Temporal.ZonedDateTime.prototype, "until");
+
+    try {
+      const a = yuga("2024-01-15T10:00:00").tz("America/New_York");
+      const b = yuga("2024-03-20T08:00:00").tz("America/New_York");
+
+      for (const unit of ["d", "w", "M", "y"] as const) {
+        a.diff(b, unit, { exact: true });
+        b.diff(a, unit, { exact: true });
+      }
+
+      expect(spy).not.toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+    }
   });
 });
