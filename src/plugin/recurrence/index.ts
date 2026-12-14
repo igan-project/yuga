@@ -190,12 +190,13 @@ declare module "yugajs" {
      *   rule, and a rule ends in 9999.
      * - A start at the later of a time the time zone repeats keeps its offset, but `toString`'s
      *   `DTSTART;TZID=…` has no offset: read back, it is the earlier one.
-     * - The safety caps (`maxIterations`, `maxCandidates`, `maxOccurrences`, each twice its default
-     *   at most) stop a query rather than hang on a rule that never matches
-     *   (`BYMONTHDAY=31;BYMONTH=2`) or run out of memory: it ends, as if the rule had no more
-     *   occurrences. The same query on the same rule always ends at the same place. A rule whose
-     *   next occurrence is more than `maxIterations` periods away reads as finished, raise it for a
-     *   sparse rule.
+     * - A rule no day matches (`BYMONTHDAY=31;BYMONTH=2`) has no occurrences, its queries end at
+     *   once. The safety caps (`maxIterations`, `maxCandidates`, `maxOccurrences`, each twice its
+     *   default at most) stop a query rather than hang on a rule that never reaches a day it
+     *   matches (`FREQ=DAILY;INTERVAL=7;BYDAY=TU` from a Monday) or run out of memory: it ends, as
+     *   if the rule had no more occurrences. The same query on the same rule always ends at the
+     *   same place. A rule whose next occurrence is more than `maxIterations` periods away reads as
+     *   finished, raise it for a sparse rule.
      * - Text or options it can't read make an invalid rule (`isValid()` is `false`, `toString()` is
      *   `"Invalid Recurrence"`), the same as an invalid date: it has no occurrences, and a rule
      *   from it (`with`, `tz`, `locale`) is invalid too. Nothing throws.
@@ -1340,6 +1341,17 @@ const compile = (options: yugaType.RecurrenceRule, f: number): Compiled => {
     if (n) (rule.ordinals ??= []).push([weekday, n]);
     else (rule.weekdays ??= []).push(weekday);
   }
+
+  // NOTE: perf, a rule no day matches (`BYMONTH=2;BYMONTHDAY=30`) has no occurrences: its search
+  // ends at once (`maxIterations` is -1) rather than at its safety caps (a million days of a
+  // secondly rule, each query). None of the 146,097 days of a 400-year cycle matches, after which
+  // the calendar and the weekdays repeat (it's a whole number of weeks). Read from a cycle after the
+  // start's day back to the first day that matches.
+  let ahead = 146097;
+
+  while (ahead && !matches(rule, day + ahead)) ahead--;
+
+  if (!ahead) rule.maxIterations = -1;
 
   // NOTE: perf, from each weekday the days to the next one a day can be on (0 when it can, or when
   // any can). Faster than weekly, `matches` rules a day out.
