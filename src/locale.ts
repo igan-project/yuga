@@ -278,7 +278,10 @@ export const locale = (
   let name: string | null = null;
 
   if (typeof preset === "string") {
-    const key = withoutCalendar(preset.toLowerCase());
+    let key = preset.toLowerCase();
+
+    // NOTE: perf, a registered name has no calendar, the regex is for the others.
+    if (!locales[key]) key = withoutCalendar(key);
     // NOTE: An object that isn't a locale is unknown, the registered one stays.
     const resolved = object == null ? (locales[key] ?? fromIntl(key)) : isLocale(object) && object;
 
