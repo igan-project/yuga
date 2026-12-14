@@ -6,8 +6,9 @@ import { fileURLToPath } from "node:url";
 
 const fromRoot = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 const unitTests = ["tests/unit/**/*.{test,spec}.?(c|m)[jt]s?(x)"];
-// NOTE: A fixed time zone with DST keeps offset and DST transition tests deterministic.
-const timeZone = "America/New_York";
+// NOTE: A fixed time zone with DST keeps offset and DST transition tests deterministic. The nightly
+// run (`.circleci/nightly.sh`) sets `YUGA_TZ` to others, to find the tests that assume this one.
+const timeZone = process.env["YUGA_TZ"] || "America/New_York";
 const resolve = {
   alias: [
     // NOTE: Extensions and plugins import `yugajs`, the source (not `dist`) and the same instance the

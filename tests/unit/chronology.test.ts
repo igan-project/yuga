@@ -16,6 +16,7 @@ import moment from "moment";
 import momentHijri from "moment-hijri";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import * as arb from "./arbitraries.js";
+import { checkRatio } from "./helpers.js";
 
 dayjs.extend(jalaliday);
 
@@ -1330,17 +1331,6 @@ const until = (a: string, b: string) =>
   ).months;
 
 /**
- * Calls a function, its time in milliseconds (it must not throw).
- */
-const timed = (call: () => unknown): number => {
-  const start = performance.now();
-
-  call();
-
-  return performance.now() - start;
-};
-
-/**
  * Whether a Temporal call takes time that grows with the span (see `spansInCalendars`).
  */
 const isLong = (name: string, duration: unknown): boolean => {
@@ -1469,23 +1459,28 @@ describe("Never throws", () => {
     for (const id of everyCalendar) {
       const instance = yuga("2024-01-15").chronology(id);
       const huge = <number>(<unknown>-(10n ** 30n));
+      const results = (far: number[]) => [
+        instance.month(far[0] ? huge : 4),
+        instance.month(far[1]!),
+        instance.month(-far[1]!),
+        instance.year(-far[2]!),
+        instance.year(far[1]!),
+        instance.date(far[1]!),
+        instance.add(far[1]!, "month"),
+        instance.add(-far[2]!, "year"),
+        instance.add(far[1]!, "quarter"),
+      ];
 
-      expect(
-        timed(() => {
-          for (const result of [
-            instance.month(huge),
-            instance.month(1e21),
-            instance.month(-1e21),
-            instance.year(-1e30),
-            instance.year(1e21),
-            instance.date(1e21),
-            instance.add(1e21, "month"),
-            instance.add(-1e30, "year"),
-            instance.add(1e21, "quarter"),
-          ])
-            expect([id, result.isValid()]).toEqual([id, false]);
-        })
-      ).toBeLessThan(1000);
+      for (const result of results([1, 1e21, 1e30]))
+        expect([id, result.isValid()]).toEqual([id, false]);
+
+      // NOTE: At once, as fast as a step of a few months or years: a step at a time past the range
+      // (or until a cap) takes many times as long.
+      checkRatio(
+        () => results([1, 1e21, 1e30]),
+        () => results([0, 5, 5]),
+        4
+      );
     }
   });
 
