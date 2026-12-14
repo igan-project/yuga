@@ -185,4 +185,8 @@ describe("isDST", () => {
       expect(instance.isDST()).toBe(expected.isDST());
     }
   );
+
+  it("should read a January 15th offset change (Khartoum moved from +2 to +3 on 2000-01-15)", () => {
+    expect(yuga.tz("2000-06-01T12:00", "Africa/Khartoum").isDST()).toBe(false);
+  });
 });

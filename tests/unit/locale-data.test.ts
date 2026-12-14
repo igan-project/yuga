@@ -412,3 +412,15 @@ describe("Bad input", () => {
     });
   });
 });
+
+describe("Mutation gaps of longDateFormat and meridiem", () => {
+  it("should anchor the long date format key", () => {
+    expect(yuga().localeData().longDateFormat("LTX")).toBeNull();
+    expect(yuga().localeData().longDateFormat("xLT")).toBeNull();
+  });
+
+  it("should give PM at noon on a locale without a meridiem", () => {
+    const locale: yuga.Locale = { name: "no-meridiem", months: [], weekdays: [], ordinal: String };
+    expect(yuga().locale(locale).localeData().meridiem(12, 0, false)).toBe("PM");
+  });
+});

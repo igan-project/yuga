@@ -41,4 +41,8 @@ describe("buddhistEra", () => {
   it("should stay invalid", () => {
     expect(yuga("nope").format("BBBB")).toBe(dayjs("nope").format("BBBB"));
   });
+
+  it("should pad a one-digit era year of BB and BBBB", () => {
+    expect(yuga.utc("-000540-06-01").format("BB BBBB")).toBe("03 0003");
+  });
 });
