@@ -5,7 +5,7 @@ import { test } from "@fast-check/vitest";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import * as arb from "./arbitraries.js";
-import { useSystemZone, zoned } from "./helpers.js";
+import { inNewYork, useSystemZone, zoned } from "./helpers.js";
 
 const units = ["ms", "s", "m", "h", "d", "w", "M", "Q", "y"] as const;
 
@@ -455,16 +455,19 @@ describe("diff", () => {
 
     // NOTE: Day.js's month anchors are its own `add`, which is wrong in a day the system's time zone
     // skipped (in Kiritimati, 1971-01-31 + 287 months is 1994-12-01, 1994-12-31 was skipped), Moment
-    // anchors the same way with its `add`, which isn't.
+    // anchors the same way with its `add`, which isn't: it's the reference for months out of New
+    // York (`inNewYork`).
     test.prop([inRange, inRange], {
       numRuns: 400,
       examples: [[786_189_660_000, 34_166_400_000]],
-    })("should match Day.js (Moment.js for months) on any pair", (a, b) => {
+    })("should match Day.js on any pair (Moment.js for months out of New York)", (a, b) => {
+      const months = !inNewYork();
+
       for (const unit of [...units, "q"] as const) {
         const reference = (float?: boolean) =>
-          unit === "M" || unit === "Q" || unit === "q" || unit === "y"
+          months && (unit === "M" || unit === "Q" || unit === "q" || unit === "y")
             ? moment(a).diff(b, unit === "q" ? "Q" : unit, float)
-            : dayjs(a).diff(b, unit, float);
+            : dayjs(a).diff(b, dayjsUnit(unit), float);
 
         expect(yuga(a).diff(b, unit, true)).toBe(reference(true));
         expect(yuga(a).diff(b, unit)).toBe(reference());

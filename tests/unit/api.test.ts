@@ -230,10 +230,20 @@ describe("Format parsing", () => {
   });
 
   // NOTE: The fields a format omits are now's in UTC, the same as Moment.js. Day.js reads them in the
-  // system's time zone, a day apart when the system's date isn't UTC's (Pago Pago's afternoon).
-  it.each(cases)("should parse %j as %j in UTC the same as Moment.js", (value, format) => {
-    expect(+yuga(value, { format, utc: true })).toBe(+moment.utc(value, format));
-  });
+  // system's time zone, a day apart when the system's date isn't UTC's (Pago Pago's afternoon, New
+  // York's evening): it's compared when they're the same.
+  it.each(cases)(
+    "should parse %j as %j in UTC the same as Day.js and Moment.js",
+    (value, format) => {
+      const now = new Date();
+      const sameDate = now.getDate() === now.getUTCDate() && now.getMonth() === now.getUTCMonth();
+
+      expect(+yuga(value, { format, utc: true })).toBe(+moment.utc(value, format));
+      expect(+yuga(value, { format, utc: true })).toBe(
+        sameDate ? +dayjs.utc(value, format) : +moment.utc(value, format)
+      );
+    }
+  );
 
   it("should parse the default format through the parser", () => {
     expect(+yuga("2024-05-15T10:20:30+02:00", yuga.$.format)).toBe(
