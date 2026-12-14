@@ -16,6 +16,8 @@
     ".words.txt",
     ".vitest",
     "**/__snapshots__",
-    "site"
+    "site",
+    "reports",
+    ".stryker-tmp"
   ]
 }

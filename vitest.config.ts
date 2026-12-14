@@ -25,6 +25,17 @@ const resolve = {
   ],
 };
 
+// NOTE: Also the project of mutation testing (`vitest.mutation.config.ts`).
+export const unit = {
+  resolve,
+  test: {
+    name: "unit",
+    include: unitTests,
+    setupFiles: ["tests/unit/setup.ts"],
+    env: { TZ: timeZone },
+  },
+};
+
 // NOTE: An app's view of the built types (`pnpm build` first, see `tests/types/tsconfig.json`). One
 // project per file, with a tsconfig of its own that lists only that file: an extension's types are
 // global, so in a program of several files one would see the types another imports. (Vitest passes
@@ -85,15 +96,7 @@ export default defineConfig({
       thresholds: { perFile: true, statements: 98, branches: 92, functions: 93, lines: 98 },
     },
     projects: [
-      {
-        resolve,
-        test: {
-          name: "unit",
-          include: unitTests,
-          setupFiles: ["tests/unit/setup.ts"],
-          env: { TZ: timeZone },
-        },
-      },
+      unit,
       ...typeProjects,
       {
         test: {

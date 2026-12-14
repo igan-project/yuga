@@ -1,0 +1,29 @@
+{
+  "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
+  "mutate_comment": "Mutation testing, `pnpm mutation` (one module: `pnpm mutation --mutate 'src/plugin/duration-format/**'`). The unit tests only, see `vitest.mutation.config.ts`. Reports and the incremental file are in `reports/` (gitignored).",
+  "plugins_comment": "pnpm's layout hides plugins from Stryker's search, they're listed.",
+  "plugins": ["@stryker-mutator/vitest-runner"],
+  "testRunner": "vitest",
+  "vitest": { "configFile": "vitest.mutation.config.ts", "pool": "forks" },
+  "coverageAnalysis": "perTest",
+  "tsconfigFile_comment": "No tsconfig to rewrite (it has no `extends` or `references`), and TypeScript 7 has no JavaScript API to read one. Vitest strips the types without checking them.",
+  "tsconfigFile": "",
+  "disableTypeChecks": false,
+  "mutate": ["src/**/*.ts", "!src/declarations/**", "!src/**/*.d.ts"],
+  "ignorePatterns": [
+    "dist",
+    "site",
+    "coverage",
+    ".turbo",
+    ".size",
+    "reports",
+    "benchmarks",
+    ".claude"
+  ],
+  "reporters": ["clear-text", "progress", "html", "json"],
+  "htmlReporter": { "fileName": "reports/mutation/mutation.html" },
+  "jsonReporter": { "fileName": "reports/mutation/mutation.json" },
+  "incremental": true,
+  "incrementalFile": "reports/stryker-incremental.json",
+  "thresholds": { "high": 80, "low": 60, "break": null }
+}
