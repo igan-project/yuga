@@ -156,6 +156,23 @@ describe("Creating", () => {
     ).toBe("2024-02-29");
   });
 
+  it("should end where the start plus the duration does, across a DST gap", () => {
+    // NOTE: Santiago skipped 1973-09-30 00:00 (to 01:00), on the way from 1971-01-30 to 1973-10-28.
+    const start = yuga.tz("1971-01-30T00:00", "America/Santiago");
+    const parts = { years: 2, months: 8, days: 28 };
+    const value = yuga.interval({ start, duration: parts });
+
+    expect(value.end.format()).toBe("1973-10-28T00:00:00-03:00");
+    expect(+value.end).toBe(+start.add(yuga.duration(parts)));
+    expect(+yuga.interval({ duration: parts, end: value.end }).start).toBe(
+      +value.end.subtract(yuga.duration(parts))
+    );
+    // NOTE: The steps of a split too.
+    expect(
+      yuga.interval({ start, end: "1980-01-01T00:00-03:00" }).splitBy(parts)[0]?.end.format()
+    ).toBe("1973-10-28T00:00:00-03:00");
+  });
+
   it("should read every ISO 8601 form, against Luxon", () => {
     const forms = [
       "2024-05-15T10:00Z/2024-05-15T12:00Z",
