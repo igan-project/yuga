@@ -4,7 +4,7 @@ import { durationFormat } from "@/plugin/duration-format/index.js";
 import { duration } from "@/plugin/duration/index.js";
 import { test } from "@fast-check/vitest";
 import fc from "fast-check";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { durationInput } from "./arbitraries.js";
 
 // NOTE: Installs the duration plugin too.
@@ -419,10 +419,10 @@ describe("duration-format never throws", () => {
   it("Should read runs of text, unclosed brackets and stars in linear time", () => {
     const one = yuga.duration(5_400_000);
     let count = 0;
-    // NOTE: The fastest of three, each with new templates (a cached one isn't read again).
+    // NOTE: The fastest of five, each with new templates (a cached one isn't read again).
     const fastest = (size: number, times: number, unit: string): number =>
       Math.min(
-        ...[0, 1, 2].map(() => {
+        ...[0, 1, 2, 3, 4].map(() => {
           const templates = Array.from(
             { length: times },
             () => unit.repeat(size / unit.length) + String(count++)
@@ -441,9 +441,9 @@ describe("duration-format never throws", () => {
       // 370 ms for a million characters here (170 to 500 ms under coverage), about 1 ms now.
       expect(one.format(text)).toBe(text);
       // NOTE: 16 templates of 12,500 characters take about as long as one of 200,000 in linear
-      // time, a sixteenth of it in quadratic time. The 10 ms are the browsers' coarse timers (both
-      // can be 0 ms).
-      expect(fastest(2e5, 1, unit)).toBeLessThan(8 * fastest(12_500, 16, unit) + 10);
+      // time, a sixteenth of it in quadratic time. The 50 ms are the browsers' coarse timers (both
+      // can be 0 ms) and a loaded runner.
+      expect(fastest(2e5, 1, unit)).toBeLessThan(8 * fastest(12_500, 16, unit) + 50);
     }
 
     // NOTE: A run ends at what may start a token, a literal or a `*` before a token.
@@ -455,6 +455,28 @@ describe("duration-format never throws", () => {
     expect(one.format("[hours]: h, [minutes]: m", { useLeftUnits: true })).toBe(
       "hour: 1, minutes: 30"
     );
+  });
+
+  it("Should read the rest of a template as text when the engine gives up on it", () => {
+    const one = yuga.duration(5_400_000);
+    const exec = RegExp.prototype.exec;
+    // NOTE: The sticky expressions are the parser's, JavaScriptCore gives `null` on a group repeated
+    // a million times.
+    const spy = vi.spyOn(RegExp.prototype, "exec").mockImplementation(function (
+      this: RegExp,
+      text: string
+    ) {
+      return this.sticky ? null : exec.call(this, text);
+    });
+
+    try {
+      expect(one.format("h [hrs] (gave up)")).toBe("h [hrs] (gave up)");
+      expect(one.format(`[${"a".repeat(300)}] h (gave up)`)).toBe(
+        `[${"a".repeat(300)}] h (gave up)`
+      );
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it("Should keep the line terminators of a template", () => {

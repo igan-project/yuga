@@ -309,13 +309,18 @@ interface Item {
 const parsed = new Map<string, Token[]>();
 const numbers = new Map<string, Intl.NumberFormat>();
 
+/**
+ * A token of text.
+ */
+const textOf = (x: string): Token => ({ u: -1, n: 0, s: false, x });
+
 const parse = (template: string, left?: boolean): Token[] => {
   const key = (left ? "<" : ">") + template;
   let tokens = parsed.get(key);
 
   if (!tokens) {
     const raw: Token[] = [];
-    let current: Token = { u: -1, n: 0, s: false, x: "" };
+    let current = textOf("");
 
     tokens = [];
 
@@ -334,7 +339,7 @@ const parse = (template: string, left?: boolean): Token[] => {
         }
 
         if (close < template.length && close - index <= 257) {
-          raw.push({ u: -1, n: 0, s: false, x: template.slice(index + 1, close) });
+          raw.push(textOf(template.slice(index + 1, close)));
           index = close + 1;
           continue;
         }
@@ -342,33 +347,38 @@ const parse = (template: string, left?: boolean): Token[] => {
         // NOTE: perf, the text up to the first `[` that can be a literal is one token (a token per
         // `[` took 500 ms for a million of them under coverage).
         unclosed.lastIndex = index;
-        unclosed.exec(template);
 
-        let end = unclosed.lastIndex;
+        // NOTE: A run the engine gives up on (`null`) is the rest of the text, the same as
+        // `pattern`'s.
+        let end = unclosed.exec(template) ? unclosed.lastIndex : template.length;
 
         // NOTE: A `*` before a token is the token's.
         if (end < template.length && template[end - 1] === "*") end--;
 
         end = Math.min(end, close < template.length ? close - 257 : template.length);
 
-        raw.push({ u: -1, n: 0, s: false, x: template.slice(index, end) });
+        raw.push(textOf(template.slice(index, end)));
         index = end;
         continue;
       }
 
       pattern.lastIndex = index;
 
-      const match = pattern.exec(template)!;
+      const match = pattern.exec(template);
+
+      // NOTE: An engine that gives up (`null`, JavaScriptCore on a group repeated a million times)
+      // leaves the rest as text rather than throwing, or starting over at 0 (a hang).
+      if (!match) {
+        raw.push(textOf(template.slice(index)));
+        break;
+      }
+
       const group = match.findIndex((value, at) => at && value);
       const text = match[group]!;
       const typed = group < 9;
       const star = typed && text.startsWith("*");
 
-      raw.push(
-        typed
-          ? { u: group - 1, n: text.length - +star, s: star, x: "" }
-          : { u: -1, n: 0, s: false, x: text }
-      );
+      raw.push(typed ? { u: group - 1, n: text.length - +star, s: star, x: "" } : textOf(text));
       index = pattern.lastIndex;
     }
 
