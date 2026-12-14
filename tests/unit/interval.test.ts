@@ -684,6 +684,25 @@ describe("Splitting", () => {
     }
   });
 
+  it("should iterate by day up to 100,000 days", () => {
+    const started = performance.now();
+
+    expect([...yuga.interval("-100000-01-01", "+100000-01-01")]).toEqual([]);
+    expect(Array.from(yuga.interval(-8.64e15, 8.64e15))).toEqual([]);
+    expect(performance.now() - started).toBeLessThan(1000);
+
+    expect([...yuga.interval(0, 1e5 * day).utc()]).toHaveLength(1e5);
+    expect([...yuga.interval(0, 1e5 * day + 1).utc()]).toEqual([]);
+
+    // NOTE: From summer to winter the span is an hour longer than its 100,000 days.
+    const summer = yuga.tz("2024-05-01", "America/New_York");
+    const winter = summer.add(1e5, "day");
+
+    expect(winter.utcOffset()).toBe(summer.utcOffset() - 60);
+    expect([...yuga.interval(summer, winter)]).toHaveLength(1e5);
+    expect([...yuga.interval(summer, winter.add(1, "ms"))]).toEqual([]);
+  });
+
   it("should iterate afresh each time", () => {
     const value = yuga.interval("2024-05-13", "2024-05-16");
 
