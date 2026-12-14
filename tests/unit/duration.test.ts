@@ -803,16 +803,19 @@ describe("duration never throws", () => {
     }
   });
 
-  it("Should take time linear in the length of a string argument", () => {
-    // NOTE: A string 8 times as long takes 8 times as long, a scan from each character 64.
-    for (const call of callsOf(yuga.duration(5_400_000)))
+  // NOTE: One test per call, each in the default timeout.
+  it.each(callsOf(yuga.duration(5_400_000)).map((call, index) => [index, call] as const))(
+    "Should take time linear in the length of a string argument (call %i)",
+    (_, call) => {
+      // NOTE: A string 8 times as long takes 8 times as long, a scan from each character 64.
       for (const unit of ["x", "P", "1"])
         checkRatio(
           (index) => call(unit.repeat(8e3) + index),
           (index) => call(unit.repeat(1e3) + index),
           24
         );
-  });
+    }
+  );
 
   it("Should be an invalid duration for values that aren't numbers", () => {
     for (const one of [

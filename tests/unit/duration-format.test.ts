@@ -442,17 +442,20 @@ describe("duration-format never throws", () => {
         for (const call of callsOf(subject)) expect(() => call(value)).not.toThrow();
   });
 
-  it("Should take time linear in the length of a string argument", () => {
-    // NOTE: A string 8 times as long takes 8 times as long, a scan from each character 64. A new
-    // string each time, a cached template isn't read again.
-    for (const call of callsOf(yuga.duration(5_400_000)))
+  // NOTE: One test per call, each in the default timeout.
+  it.each(callsOf(yuga.duration(5_400_000)).map((call, index) => [index, call] as const))(
+    "Should take time linear in the length of a string argument (call %i)",
+    (_, call) => {
+      // NOTE: A string 8 times as long takes 8 times as long, a scan from each character 64. A new
+      // string each time, a cached template isn't read again.
       for (const unit of ["x", "P"])
         checkRatio(
           (index) => call(unit.repeat(8e3) + index),
           (index) => call(unit.repeat(1e3) + index),
           24
         );
-  });
+    }
+  );
 
   it("Should write unclosed brackets in linear time, and literals up to 256 characters", () => {
     const one = yuga.duration(5_400_000);
