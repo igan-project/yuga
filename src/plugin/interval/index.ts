@@ -822,9 +822,14 @@ const formatter = (
     calendar: $k === "iso8601" ? undefined : $k,
     ...(options ?? { dateStyle: "medium" }),
   };
+
+  // NOTE: The system's time zone is read for each formatter (about 150 ns, against 40 µs to build
+  // one) and keyed by its id: `TZ` can change at runtime, a formatter of the old zone isn't reused
+  // (https://github.com/igan-project/yuga/issues/266).
+  settings.timeZone ??= factory.tz.guess();
   const entries = options == null ? undefined : Object.entries(settings);
   const key = !entries
-    ? `${$l} ${$k} ${$z}`
+    ? `${$l} ${$k} ${settings.timeZone}`
     : entries.every(([, value]) => primitives.has(typeof value))
       ? `${$l} ${JSON.stringify(entries.map(([name, value]) => [name, typeof value, value]))}`
       : undefined;

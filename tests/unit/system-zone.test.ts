@@ -82,9 +82,9 @@ describe("System time zone", () => {
     expect(yuga("2024-05-15 10:30").utcOffset()).toBe(330);
   });
 
-  // NOTE: The cached id of the system's time zone stays UTC's, which has London's offset at that
-  // instant: the repeated 02:00 is read at its later epoch. https://github.com/igan-project/yuga/issues/264
-  it.fails("should read a repeated wall clock after TZ changes to a zone with the same offset", () => {
+  // NOTE: The cached id of the system's time zone is UTC's, which has London's offset at that
+  // instant: `Date` a day and a half before has another. https://github.com/igan-project/yuga/issues/264
+  it("should read a repeated wall clock after TZ changes to a zone with the same offset", () => {
     env["TZ"] = "UTC";
     // NOTE: Arithmetic reads the id again when the cached one's offset is another (any earlier test's).
     yuga(Date.UTC(1971, 9, 30)).add(1, "day");
