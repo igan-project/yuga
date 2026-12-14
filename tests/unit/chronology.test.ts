@@ -1565,6 +1565,10 @@ describe("Never throws", () => {
   it.each(<const>["chinese", "dangi"])(
     "should count the whole months across the range in the %s calendar, now on the days of its ends",
     (id) => {
+      // NOTE: In New York, whose times of the ends are an hour away from a midnight (in UTC the first
+      // instant is at midnight, an hour on is another day).
+      useSystemZone("America/New_York");
+
       const [bottom, top] = <[yuga.Yuga, yuga.Yuga]>(
         [-8.64e15, 8.64e15].map((value) => yuga(value).chronology(id))
       );
