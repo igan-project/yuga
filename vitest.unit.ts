@@ -5,8 +5,9 @@ import { fileURLToPath } from "node:url";
 // setup (it writes their tsconfigs) or the browser and report plugins.
 export const fromRoot = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 export const unitTests = ["tests/unit/**/*.{test,spec}.?(c|m)[jt]s?(x)"];
-// NOTE: A fixed time zone with DST keeps offset and DST transition tests deterministic.
-export const timeZone = "America/New_York";
+// NOTE: A fixed time zone with DST keeps offset and DST transition tests deterministic. The nightly
+// run (`.circleci/nightly.sh`) sets `YUGA_TZ` to others, to find the tests that assume this one.
+export const timeZone = process.env["YUGA_TZ"] || "America/New_York";
 export const resolve = {
   alias: [
     // NOTE: Extensions and plugins import `yugajs`, the source (not `dist`) and the same instance the

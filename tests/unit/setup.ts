@@ -13,6 +13,30 @@
 // To replay it, pass both to that property, `test.prop([...], { seed: 20261202, path: "11:3:0" })`,
 // it then runs the counterexample alone. To explore other values, change the seed here (or pass
 // another `seed` to one property), and add what it finds to the property's `examples`.
+//
+// The nightly run (`.circleci/nightly.sh`) sets the environment variables below, pull requests
+// don't:
+//
+// - `FC_SEED`: another seed (the night's), the run prints it to replay a failure.
+// - `YUGA_NOW`: today's date and time (an ISO 8601 string), for the tests that read now. Only `Date`
+//   is faked, timers and `performance` stay real. A test that fakes the timers itself replaces it,
+//   and the next test gets it back.
 import fc from "fast-check";
+import { afterEach, beforeEach, vi } from "vitest";
 
-fc.configureGlobal({ seed: 20_261_202, numRuns: 100 });
+const env: Record<string, string | undefined> =
+  (<{ process?: { env: Record<string, string> } }>globalThis).process?.env ?? {};
+
+fc.configureGlobal({ seed: Number(env["FC_SEED"]) || 20_261_202, numRuns: 100 });
+
+const now = env["YUGA_NOW"] ? new Date(env["YUGA_NOW"]) : null;
+
+if (now && !Number.isNaN(+now)) {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"], now });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+}

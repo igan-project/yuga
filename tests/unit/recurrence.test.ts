@@ -4,6 +4,7 @@ import { yuga } from "@/index.js";
 import { recurrence } from "@/plugin/recurrence/index.js";
 import { fc, test } from "@fast-check/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { checkRatio, inspect } from "./helpers.js";
 
 yuga.plug(recurrence);
 
@@ -61,18 +62,6 @@ const yearly = (start: string, rule: string) =>
 
 const dailyIn = (start: string, zone: string, options: Partial<yuga.RecurrenceOptions> = {}) =>
   iso(yuga.recurrence({ freq: "daily", count: 3, ...options }, yuga.tz(start, zone)).all());
-
-/**
- * The result of a call that ends in under a second.
- */
-const within = <T>(run: () => T): T => {
-  const at = performance.now();
-  const result = run();
-
-  expect(performance.now() - at).toBeLessThan(1000);
-
-  return result;
-};
 
 /**
  * An invalid rule, the same as an invalid date: no occurrences, and the rules from it invalid too.
@@ -1013,6 +1002,18 @@ type SetPosRule = {
   until: number | null;
 };
 
+/**
+ * Whether to report how often the generators reach their edge cases (`FC_STATS=1`, opt-in).
+ */
+const stats = !!(<{ process?: { env: Record<string, string> } }>globalThis).process?.env[
+  "FC_STATS"
+];
+
+/**
+ * The time zone the tests run in (`TZ`, `YUGA_TZ` in the nightly run), the rules' `"system"`.
+ */
+const systemZone = Temporal.Now.timeZoneId();
+
 const periodUnits = { yearly: "year", monthly: "month", weekly: "week", daily: "day" } as const;
 const horizons = { yearly: 2, monthly: 8, weekly: 8, daily: 12 };
 const weekdayCodes = <const>["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
@@ -1085,7 +1086,7 @@ const setPosRule = (freq: SetPosFreq): fc.Arbitrary<SetPosRule> =>
       const { zone } = rule;
       const [epoch, near, minutes, edges, around] = rule.start;
       const minute = Math.floor(epoch / 6e4) * 6e4;
-      const id = zone === "system" ? "America/New_York" : zone;
+      const id = zone === "system" ? systemZone : zone;
       // NOTE: A transition of the time zone after the epoch, moved by the minutes.
       const transition =
         (near || edges) && zone !== "UTC"
@@ -1486,6 +1487,62 @@ describe("bySetPos against every wall clock converted", () => {
   });
 });
 
+// NOTE: Opt-in (`pnpm test:edge-cases`, and the nightly run): how often the generator above reaches
+// what it is shaped for, the occurrences next to a transition. A change to it that stops reaching
+// them passes every property on the fixed seed, this shows it.
+describe.runIf(stats)("bySetPos edge cases (FC_STATS=1)", () => {
+  it.each(<SetPosFreq[]>["yearly", "monthly", "weekly", "daily"])(
+    "should reach the occurrences next to a transition (%s)",
+    (freq) => {
+      const counts: Record<string, number> = {};
+      const runs = 300;
+
+      fc.statistics(
+        setPosRule(freq),
+        (rule) => {
+          const { options, first } = setPosOptions(rule);
+          const id = rule.zone === "system" ? systemZone : rule.zone;
+          const occurrences = yuga
+            .recurrence({ ...options, maxIterations: horizons[freq] + 1 }, first)
+            .all();
+          // NOTE: The transitions from the start to the last occurrence (and one after).
+          const transitions: number[] = [];
+
+          for (
+            let at: Temporal.ZonedDateTime | null = new Temporal.ZonedDateTime(
+              BigInt(first.valueOf()) * 1_000_000n,
+              id
+            );
+            (at = at.getTimeZoneTransition("next")) &&
+            transitions.length < 50 &&
+            !(transitions.at(-1)! > (occurrences.at(-1)?.valueOf() ?? first.valueOf()));
+          )
+            transitions.push(at.epochMilliseconds);
+
+          const near = (hours: number) =>
+            occurrences.some((date) =>
+              transitions.some((at) => Math.abs(date.valueOf() - at) <= hours * 36e5)
+            );
+          const label = !occurrences.length
+            ? "no occurrence"
+            : near(3)
+              ? "an occurrence within 3 hours of a transition"
+              : near(72)
+                ? "an occurrence within 3 days of a transition"
+                : "occurrences away from transitions";
+
+          counts[label] = (counts[label] ?? 0) + 1;
+
+          return label;
+        },
+        { numRuns: runs, logger: (line) => console.log(`bySetPos ${freq}: ${line}`) }
+      );
+
+      expect(counts["an occurrence within 3 hours of a transition"] ?? 0).toBeGreaterThan(0);
+    }
+  );
+});
+
 describe("Never throwing", () => {
   it("should read a frequency the same as a unit, an unknown one is invalid", () => {
     expect(yuga.recurrence({ freq: <never>"isoWeek" }, "2024-01-01").options.freq).toBe("weekly");
@@ -1515,7 +1572,14 @@ describe("Never throwing", () => {
       { freq: "daily", start: Symbol("start") },
       { freq: "daily", start: Temporal?.Now.instant() ?? Symbol("instant"), until: {} },
     ]) {
-      expectInvalid(within(() => yuga.recurrence(<never>input)));
+      expectInvalid(yuga.recurrence(<never>input));
+      // NOTE: About as fast as reading a valid rule and its occurrences, nothing is expanded (a
+      // `dates` that isn't a list is a caught `TypeError`, its stack is the slowest of these).
+      checkRatio(
+        () => yuga.recurrence(<never>input),
+        () => yuga.recurrence({ freq: "daily", count: 5 }, "2024-01-01").all(),
+        10
+      );
     }
 
     const rule = yuga.recurrence({ freq: "daily" }, "2024-01-01");
@@ -1555,18 +1619,23 @@ describe("Never throwing", () => {
     ["FREQ=SECONDLY;COUNT=999999999", { starts, args }],
   ])("should end every query fast: %s", (text, sweep) => {
     const queries = ["next", "previous", "between", "all", "includes", "count"] as const;
-
-    for (const start of sweep.starts) {
+    const runs = sweep.starts.flatMap((start) => {
       const rule = yuga.recurrence(text, <never>start);
 
-      for (const list of sweep.args) {
-        for (const query of queries) {
-          const run = () => (<(...args: unknown[]) => unknown>rule[query]).apply(rule, list);
+      return sweep.args.flatMap((list) =>
+        queries.map(
+          (query) => () => (<(...args: unknown[]) => unknown>rule[query]).apply(rule, list)
+        )
+      );
+    });
 
-          expect(() => within(run)).not.toThrow();
-        }
-      }
-    }
+    // NOTE: None throws, and none takes much longer than expanding 10,000 occurrences: a query that
+    // runs to its caps (or past them) takes many times as long.
+    checkRatio(
+      runs,
+      () => yuga.recurrence({ freq: "minutely", count: 1e4 }, "2024-01-01").all(),
+      50
+    );
   });
 
   it.skipIf(import.meta.env["MUTATION"])("should keep the caps under twice their defaults", () => {
@@ -1642,4 +1711,21 @@ describe("recurrence in another chronology", () => {
       );
     }
   );
+});
+
+describe.runIf(inspect)("inspect", () => {
+  it.each([
+    "DTSTART;TZID=Europe/Paris:20240101T090000\nRRULE:FREQ=DAILY;COUNT=3",
+    "DTSTART:20240101T090000Z\nRRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE\nEXDATE:20240103T090000Z",
+    "DTSTART;VALUE=DATE:20240101\nRRULE:FREQ=MONTHLY;BYMONTHDAY=-1",
+  ])("should inspect %j as its RFC 5545 text", (text) => {
+    expect(inspect!(yuga.recurrence(text))).toBe(`Recurrence<${text}>`);
+  });
+
+  it("should inspect an invalid rule", () => {
+    expect(inspect!(yuga.recurrence("garbage"))).toBe("Recurrence<Invalid Recurrence>");
+    expect(inspect!(yuga.recurrence(<never>{ freq: "never" }))).toBe(
+      "Recurrence<Invalid Recurrence>"
+    );
+  });
 });

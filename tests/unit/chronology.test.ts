@@ -16,6 +16,7 @@ import moment from "moment";
 import momentHijri from "moment-hijri";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import * as arb from "./arbitraries.js";
+import { checkRatio } from "./helpers.js";
 
 dayjs.extend(jalaliday);
 
@@ -1330,17 +1331,6 @@ const until = (a: string, b: string) =>
   ).months;
 
 /**
- * Calls a function, its time in milliseconds (it must not throw).
- */
-const timed = (call: () => unknown): number => {
-  const start = performance.now();
-
-  call();
-
-  return performance.now() - start;
-};
-
-/**
  * Whether a Temporal call takes time that grows with the span (see `spansInCalendars`).
  */
 const isLong = (name: string, duration: unknown): boolean => {
@@ -1469,23 +1459,28 @@ describe("Never throws", () => {
     for (const id of everyCalendar) {
       const instance = yuga("2024-01-15").chronology(id);
       const huge = <number>(<unknown>-(10n ** 30n));
+      const results = (far: number[]) => [
+        instance.month(far[0] ? huge : 4),
+        instance.month(far[1]!),
+        instance.month(-far[1]!),
+        instance.year(-far[2]!),
+        instance.year(far[1]!),
+        instance.date(far[1]!),
+        instance.add(far[1]!, "month"),
+        instance.add(-far[2]!, "year"),
+        instance.add(far[1]!, "quarter"),
+      ];
 
-      expect(
-        timed(() => {
-          for (const result of [
-            instance.month(huge),
-            instance.month(1e21),
-            instance.month(-1e21),
-            instance.year(-1e30),
-            instance.year(1e21),
-            instance.date(1e21),
-            instance.add(1e21, "month"),
-            instance.add(-1e30, "year"),
-            instance.add(1e21, "quarter"),
-          ])
-            expect([id, result.isValid()]).toEqual([id, false]);
-        })
-      ).toBeLessThan(1000);
+      for (const result of results([1, 1e21, 1e30]))
+        expect([id, result.isValid()]).toEqual([id, false]);
+
+      // NOTE: At once, as fast as a step of a few months or years: a step at a time past the range
+      // (or until a cap) takes many times as long.
+      checkRatio(
+        () => results([1, 1e21, 1e30]),
+        () => results([0, 5, 5]),
+        4
+      );
     }
   });
 
@@ -1559,32 +1554,120 @@ describe("Never throws", () => {
 
   // NOTE: In every engine, WebKit's months that are ISO's too: the months are whole between the
   // month added and the next one, from the instance `diff` anchors on (Moment.js's, the one later
-  // in its month). WebKit on Linux doesn't come back with its `add` to the month it left from.
-  it("should count the whole months across the range in the Chinese and Dangi calendars", () => {
-    for (const id of <const>["chinese", "dangi"]) {
-      const [bottom, now, top] = [-8.64e15, Date.now(), 8.64e15].map((at) =>
-        yuga(at).chronology(id)
+  // in its month). WebKit on Linux doesn't come back with its `add` to the month it left from. "Now"
+  // is pinned on the days of the ends of the range in the system's time zone (in New York the first
+  // instant is on the 17th of a month at 19:03:58, the last on the 29th at 20:00), the day before,
+  // an hour before and after their times, on the 30th, and in a leap month (M06L of 2025): the
+  // month next to the anchor is past the range, the difference is still a number.
+  it.each(<const>["chinese", "dangi"])(
+    "should count the whole months across the range in the %s calendar, now on the days of its ends",
+    (id) => {
+      const [bottom, top] = <[yuga.Yuga, yuga.Yuga]>(
+        [-8.64e15, 8.64e15].map((value) => yuga(value).chronology(id))
       );
+      // NOTE: A day of M11 of 2026 (30 days) or of a leap month at the time of an end, `hours` on.
+      const at = (month: string, day: number, end: yuga.Yuga, hours: number) =>
+        yuga(month)
+          .chronology(id)
+          .date(day)
+          .hour(end.hour())
+          .minute(end.minute())
+          .second(end.second())
+          .millisecond(end.millisecond())
+          .add(hours, "hour");
+      const nows = [
+        at("2026-12-10", bottom.date() - 1, bottom, 0),
+        at("2026-12-10", bottom.date(), bottom, -1),
+        at("2026-12-10", bottom.date(), bottom, 1),
+        at("2026-12-10", top.date(), top, -1),
+        at("2026-12-10", top.date(), top, 1),
+        at("2026-12-10", 30, top, 0),
+        at("2025-08-10", bottom.date(), bottom, 1),
+      ];
 
-      // NOTE: From the ends to now (from one end to the other, the month after is past the range
-      // and the fraction is `NaN`).
-      for (const [from, to] of <[yuga.Yuga, yuga.Yuga][]>[
-        [bottom, now],
-        [now, top],
-      ]) {
-        const whole = to.diff(from, "month");
-        const [anchor, sign, other] = to.date() < from.date() ? [from, 1, to] : [to, -1, from];
+      vi.useFakeTimers({ toFake: ["Date"] });
 
-        expect([
-          id,
-          +from,
-          Number.isInteger(whole),
-          (+anchor.add(sign * whole, "month") - +other) * sign <= 0,
-          !((+anchor.add(sign * (whole + 1), "month") - +other) * sign <= 0),
-        ]).toEqual([id, +from, true, true, true]);
+      try {
+        for (const pinned of nows) {
+          vi.setSystemTime(+pinned);
+
+          const now = yuga().chronology(id);
+
+          for (const [from, to] of <[yuga.Yuga, yuga.Yuga][]>[
+            [bottom, now],
+            [now, bottom],
+            [now, top],
+            [top, now],
+            [bottom, top],
+            [top, bottom],
+          ]) {
+            // NOTE: Moment.js's anchor, the one later in its month, moved to the other one, `whole`
+            // months don't pass it and one more does.
+            const whole = to.diff(from, "month");
+            const [anchor, other, months] =
+              to.date() < from.date() ? [from, to, whole] : [to, from, -whole];
+            const sign = Math.sign(+other - +anchor) || 1;
+            const passes = (by: number) =>
+              !((+anchor.add(months + by, "month") - +other) * sign <= 0);
+
+            expect([+from, +to, Number.isInteger(whole), passes(0), passes(sign)]).toEqual([
+              +from,
+              +to,
+              true,
+              false,
+              true,
+            ]);
+
+            for (const unit of <const>["month", "quarter", "year", "week"]) {
+              const float = to.diff(from, unit, true);
+
+              expect([+from, +to, unit, Number.isFinite(float)]).toEqual([+from, +to, unit, true]);
+              expect(Math.trunc(float) + 0).toBe(to.diff(from, unit));
+            }
+          }
+        }
+      } finally {
+        vi.useRealTimers();
+      }
+
+      // NOTE: The pinned days are the days of the ends.
+      expect(nows.map((now) => now.date())).toEqual([
+        bottom.date() - 1,
+        bottom.date(),
+        bottom.date(),
+        top.date(),
+        top.date(),
+        30,
+        bottom.date(),
+      ]);
+    }
+  );
+
+  // NOTE: Walking to the end of the range, the months from another date grow, across the switch to
+  // the month past the range (its length can't be read). In Tokyo the last 9 hours are on one day:
+  // a change of day is Moment.js's own jump (Day.js's too, its anchor moves).
+  it.each(<const>["chinese", "dangi", "islamic-civil", "persian"])(
+    "should grow the months to the end of the range in the %s calendar",
+    (id) => {
+      for (const day of [1, 15, 29, 30]) {
+        const other = yuga(Date.UTC(2024, 4, 15, 13))
+          .tz("Asia/Tokyo")
+          .chronology(id)
+          .date(day);
+        const months = Array.from({ length: 10 }, (_, hours) =>
+          yuga(8.64e15 - (9 - hours) * 36e5)
+            .tz("Asia/Tokyo")
+            .chronology(id)
+            .diff(other, "month", true)
+        );
+
+        expect(months.every((value, index) => index === 0 || value >= months[index - 1]!)).toBe(
+          true
+        );
+        expect(months.every(Number.isFinite)).toBe(true);
       }
     }
-  });
+  );
 
   it("should add and count months with Temporal when the engine can't build the dates at the ends", async () => {
     const { PlainDate } = Temporal;

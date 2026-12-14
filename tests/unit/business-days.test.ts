@@ -5,7 +5,7 @@ import { fc, test } from "@fast-check/vitest";
 import moment from "moment";
 // @ts-expect-error -- Vite's `?raw` text import has no types here.
 import momentBusinessDays from "moment-business-days/index.js?raw";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import * as arb from "./arbitraries.js";
 
 // NOTE: moment-business-days is a script that `require`s Moment.js (and its `module`). In a browser,
@@ -795,10 +795,15 @@ describe("never throws", () => {
       [-1e8, "year"],
       [1e12, "month"],
     ]) {
-      const start = performance.now();
+      // NOTE: A step per unit would be `add` 100,000 times (its cap) before it gives up.
+      const add = vi.spyOn(Object.getPrototypeOf(sample), "add");
 
-      expect(sample.businessAdd(amount, unit).isValid()).toBe(false);
-      expect(performance.now() - start).toBeLessThan(1000);
+      try {
+        expect(sample.businessAdd(amount, unit).isValid()).toBe(false);
+        expect(add.mock.calls.length).toBeLessThan(10);
+      } finally {
+        add.mockRestore();
+      }
     }
   });
 });

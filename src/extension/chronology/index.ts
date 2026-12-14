@@ -83,7 +83,7 @@ declare module "yugajs" {
        *
        * NOTE: An unknown calendar is ignored, the copy keeps the instance's.
        */
-      chronology(id: Chronology): Yuga;
+      chronology(id: Chronology): yuga.Yuga;
 
       /**
        * The code of the instance's month (`"M05L"` is a leap month), the same in every year, where

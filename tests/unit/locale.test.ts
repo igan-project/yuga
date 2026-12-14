@@ -26,6 +26,7 @@ import "moment/locale/pl.js";
 import "moment/locale/ru.js";
 import "moment/locale/uk.js";
 import { afterEach, describe, expect, it } from "vitest";
+import { checkRatio } from "./helpers.js";
 
 yuga.extend(customParseFormat);
 
@@ -207,18 +208,22 @@ describe("locale", () => {
   });
 
   it("should take the calendar out of a tag in linear time", () => {
-    const start = performance.now();
-
-    // NOTE: Each `-u` (or `-ca`) used to scan the whole name, quadratic: seconds here.
-    for (const tag of [
-      `en${"-u".repeat(1e5)}`,
-      `en-x${"-u".repeat(1e5)}`,
-      `en-u${"-ca".repeat(1e5)}`,
-      `en-u${"-ab".repeat(1e5)}-ca-hebrew`,
-    ])
-      locale(tag, undefined, true);
-
-    expect(performance.now() - start).toBeLessThan(1000);
+    // NOTE: Each `-u` (or `-ca`) used to scan the whole name, quadratic: seconds here, and 8 times
+    // the subtags took 64 times as long. A new tag each time (resolved ones are cached), and one
+    // `Intl` rejects (it builds at most 512).
+    for (const tag of <((count: number) => string)[]>[
+      (count) => `en${"-u".repeat(count)}`,
+      (count) => `en-x${"-u".repeat(count)}`,
+      (count) => `en-u${"-ca".repeat(count)}`,
+      (count) => `en-u${"-ab".repeat(count)}-ca-hebrew`,
+    ]) {
+      checkRatio(
+        (index) => locale(`${tag(1e3)}_${index}`, undefined, true),
+        (index) => locale(`${tag(125)}_${index}`, undefined, true),
+        24
+      );
+      locale(tag(1e5), undefined, true);
+    }
   });
 
   it("should cache resolved locales", () => {

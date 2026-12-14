@@ -4,6 +4,7 @@ import { test } from "@fast-check/vitest";
 import fc from "fast-check";
 import moment from "moment";
 import { describe, expect, it } from "vitest";
+import { checkRatio } from "./helpers.js";
 
 yuga.plug(parseZone);
 
@@ -221,19 +222,23 @@ describe("RFC 2822 parsing", () => {
   });
 
   it("should read long runs of whitespace in linear time", () => {
-    const start = performance.now();
-
-    for (const input of [
-      `${" ".repeat(5e4)}x`,
-      `Mon,${" ".repeat(5e4)}x`,
-      "(".repeat(5e4),
-      `1 Jan 2024 10:00 GMT${"(".repeat(5e4)}`,
-      "(".repeat(2e4) + ")".repeat(2e4),
-      `${"(a\\".repeat(2e4)}`,
-      `1${" ".repeat(5e4)}Jan${" ".repeat(5e4)}2024${" ".repeat(5e4)}10:00${" ".repeat(5e4)}`,
+    // NOTE: A run 8 times as long takes 8 times as long, 64 when each space or `(` scans to the end.
+    for (const input of <((length: number) => string)[]>[
+      (length) => `${" ".repeat(length)}x`,
+      (length) => `Mon,${" ".repeat(length)}x`,
+      (length) => "(".repeat(length),
+      (length) => `1 Jan 2024 10:00 GMT${"(".repeat(length)}`,
+      (length) => "(".repeat(length) + ")".repeat(length),
+      (length) => `${"(a\\".repeat(length)}`,
+      (length) =>
+        `1${" ".repeat(length)}Jan${" ".repeat(length)}2024${" ".repeat(length)}10:00${" ".repeat(length)}`,
     ]) {
-      yuga(input);
+      checkRatio(
+        () => yuga(input(8e3)),
+        () => yuga(input(1e3)),
+        24
+      );
+      yuga(input(5e4));
     }
-    expect(performance.now() - start).toBeLessThan(1000);
   });
 });

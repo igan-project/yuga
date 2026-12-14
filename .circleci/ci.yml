@@ -1,5 +1,12 @@
 version: 2.1
 
+# NOTE: Set to `true` by the nightly schedule (Project Settings, Project Setup, Schedule, see
+# `nightly.sh`). It runs the `nightly` workflow instead of `ci`.
+parameters:
+  nightly:
+    type: boolean
+    default: false
+
 orbs:
   node: circleci/node@7.3.0
 
@@ -71,8 +78,53 @@ jobs:
       - pre
       - run:
           name: Test Raw (Non-Bundle) 🧪
-          command: pnpm turbo test:coverage
+          # NOTE: The reporters after `--` replace the config's (`REPORT` isn't set here), `default` keeps
+          # the log. The JUnit report is a Turbo output, so a cached run restores it.
+          command: pnpm turbo test:coverage -- --reporter=default --reporter=./.circleci/junit.ts --outputFile.junit=test-results/unit.xml
+          # NOTE: `coverage/` and the JUnit report move on to the `coverage` job even when the run fails
+          # (the per-file thresholds, a failing test), that's when a drop or a failure matters. Steps in
+          # `teardown` default to `when: always`, one step each so a missing one doesn't keep the other.
+          # When Turbo replays the task from its cache it restores both (`outputs` in `turbo.json`).
+          teardown:
+            - persist_to_workspace:
+                root: .
+                paths:
+                  - coverage
+            - persist_to_workspace:
+                root: .
+                paths:
+                  - test-results/unit.xml
+      - store_test_results:
+          path: test-results
       - post
+
+  # NOTE: Kept apart from `test`, the release gate's job, so Codecov can never fail a release. It
+  # uploads the coverage and the JUnit reports of `test` and `test-browser` (Test Analytics: failed
+  # tests in the pull request's comment, flaky tests found across runs), see `codecov.sh`: one step
+  # per upload, each `when: always` and never failing on a Codecov error. Not the Codecov orb, its
+  # steps ignore its `when` and run under `bash -eo pipefail`, so a failed download skipped the rest.
+  coverage:
+    executor: node
+    steps:
+      # NOTE: The checkout is for the CLI, it lists the repository's files to match the report's paths.
+      - checkout
+      - attach_workspace:
+          at: .
+      - run:
+          name: Install Codecov CLI 📥
+          command: .circleci/codecov.sh install
+      - run:
+          name: Upload Coverage ☂️
+          when: always
+          command: .circleci/codecov.sh upload coverage unit coverage/lcov.info
+      - run:
+          name: Upload Test Results (Unit) 🧪
+          when: always
+          command: .circleci/codecov.sh upload test_results unit test-results/unit.xml
+      - run:
+          name: Upload Test Results (Browsers) 🧭
+          when: always
+          command: .circleci/codecov.sh upload test_results browser test-results/browser.xml
 
   test-bundle:
     executor: node
@@ -104,7 +156,64 @@ jobs:
           command: pnpm exec playwright install chromium firefox webkit
       - run:
           name: Test Browsers (Chromium, Firefox, WebKit) 🧭
-          command: pnpm test:browser
+          command: pnpm test:browser --reporter=default --reporter=./.circleci/junit.ts --outputFile.junit=test-results/browser.xml
+          # NOTE: The JUnit report moves on to the `coverage` job (Codecov) even when a test fails.
+          teardown:
+            - persist_to_workspace:
+                root: .
+                paths:
+                  - test-results/browser.xml
+      - store_test_results:
+          path: test-results
+
+  # NOTE: The nightly run (see `nightly.sh`): the unit tests on 9 days, with the night's fast-check
+  # seeds, in a shuffled order, each failing test retried twice. One job per time zone, New York's
+  # (every other run's) apart from the others.
+  nightly:
+    executor: node
+    parameters:
+      zone:
+        type: string
+    steps:
+      - install
+      - run:
+          name: Nightly (<< parameters.zone >>) 🌙
+          command: .circleci/nightly.sh "<< parameters.zone >>"
+      - store_test_results:
+          path: test-results
+      - store_artifacts:
+          path: test-results
+
+  # NOTE: Chromium once, with the night's seed and order (no pinned now: `YUGA_NOW` and `FC_SEED` are
+  # read from `process.env`, which the browser doesn't have). And how often the property generators
+  # reach their edge cases (`test:edge-cases`), in the log.
+  nightly-browser:
+    executor: playwright
+    steps:
+      - checkout
+      - run:
+          name: Install PNPM 📦
+          command: npm install -g "$(node -p 'require("./package.json").packageManager.split("+")[0]')"
+      - run:
+          name: Install Packages 📦
+          command: pnpm install --frozen-lockfile
+      - run:
+          name: Install Browsers 🌐
+          command: pnpm exec playwright install chromium
+      - run:
+          name: Test Chromium, Shuffled 🧭
+          command: |
+            seed="$(date -u +%Y%m%d)"
+            echo "Replay: pnpm vitest run --project='browser (chromium)' --sequence.shuffle.files --sequence.shuffle.tests --sequence.seed=$seed"
+            FLAKY_JUNIT_FILE=test-results/chromium-flaky.xml pnpm vitest run --project="browser (chromium)" \
+              --sequence.shuffle.files --sequence.shuffle.tests --sequence.seed="$seed" --retry=2 \
+              --reporter=default --reporter=./.circleci/junit.ts --outputFile.junit=test-results/chromium.xml
+      - run:
+          name: Edge Cases of the Generators 🎯
+          when: always
+          command: pnpm test:edge-cases
+      - store_test_results:
+          path: test-results
 
   reports:
     executor: node
@@ -197,10 +306,37 @@ jobs:
 
 workflows:
   ci:
+    when:
+      not: << pipeline.parameters.nightly >>
     jobs:
       - analyze
       - build
       - test
+      # NOTE: After a failed `test` or `test-browser` too, a run that fails the thresholds or a test is
+      # still uploaded. `test-browser` ends about a minute after `test` and no job waits for `coverage`,
+      # so the wait costs nothing. The `codecov` context holds `CODECOV_TOKEN`.
+      - coverage:
+          context: codecov
+          requires: &coverage-requires
+            - test:
+                - success
+                - failed
+            - test-browser:
+                - success
+                - failed
+          # NOTE: Not on a forked pull request (its branch is `pull/<number>`): CircleCI doesn't pass it
+          # secrets, and a job with a context then fails as unauthorized
+          # (https://support.circleci.com/en/articles/15090809-using-context-with-the-build-pull-requests-from-forked-repositories).
+          filters:
+            branches:
+              ignore: /pull\/[0-9]+/
+      # NOTE: A forked pull request's uploads, without the context or a token (see `codecov.sh`).
+      - coverage:
+          name: coverage-fork
+          requires: *coverage-requires
+          filters:
+            branches:
+              only: /pull\/[0-9]+/
       - test-bundle:
           requires:
             - build
@@ -216,3 +352,14 @@ workflows:
           context: igan-reports
           requires:
             - reports
+
+  # NOTE: Only from the nightly schedule (the `nightly` parameter), never on a push or a pull request:
+  # the retries hide nothing there, a test that fails and then passes is reported as flaky.
+  nightly:
+    when: << pipeline.parameters.nightly >>
+    jobs:
+      - nightly:
+          matrix:
+            parameters:
+              zone: [America/New_York, UTC, Asia/Kolkata, Australia/Lord_Howe]
+      - nightly-browser

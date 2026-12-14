@@ -55,12 +55,13 @@ export default defineConfig({
   test: {
     ...report,
     // NOTE: `pnpm test:coverage` (the unit project), the thresholds are per file so a new extension or
-    // plugin without tests fails the run.
+    // plugin without tests fails the run. `lcovonly` writes `coverage/lcov.info` (no HTML), which the
+    // `test` job uploads to Codecov.
     coverage: {
       provider: "v8",
       include: ["src/**/*.ts"],
       exclude: ["src/declarations/**", "src/**/*.d.ts"],
-      reporter: ["text", "text-summary"],
+      reporter: ["text", "text-summary", "lcovonly"],
       thresholds: { perFile: true, statements: 98, branches: 92, functions: 93, lines: 98 },
     },
     projects: [
