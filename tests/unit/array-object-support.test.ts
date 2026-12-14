@@ -154,11 +154,27 @@ const objects: Values[] = [
   { year: 2024 },
   { year: 2024, month: 4 },
   { year: 2024, month: 4, date: 15 },
-  { year: 2024, month: 4, date: 15, hour: 10, minute: 20, second: 30, millisecond: 40 },
+  {
+    year: 2024,
+    month: 4,
+    date: 15,
+    hour: 10,
+    minute: 20,
+    second: 30,
+    millisecond: 40,
+  },
   { year: 2024, month: 4, day: 15 },
   { year: 2024, month: 4, d: 15 },
   { y: 2024, M: 4, D: 15, h: 10, m: 20, s: 30, ms: 40 },
-  { years: 2024, months: 4, days: 15, hours: 10, minutes: 20, seconds: 30, milliseconds: 40 },
+  {
+    years: 2024,
+    months: 4,
+    days: 15,
+    hours: 10,
+    minutes: 20,
+    seconds: 30,
+    milliseconds: 40,
+  },
   { Year: 2024, Month: 4, Date: 15 },
   { month: 4 },
   { month: 0 },
@@ -422,5 +438,21 @@ describe("objectSupport methods", () => {
     expect(start.set(<never>null).isValid()).toBe(false);
     expect(start.set(<never>[1]).isValid()).toBe(false);
     expect(start.hour(3).minute(4).format("HH:mm")).toBe("03:04");
+  });
+
+  it("skips a key that isn't a unit", () => {
+    expect(yuga({ year: 2024, month: 4, foo: 5 } as never).toISOString()).toBe(
+      yuga({ year: 2024, month: 4 }).toISOString()
+    );
+    expect(yuga({ year: 2024, month: 4, foo: 5 } as never).format("YYYY-MM-DD")).toBe("2024-05-01");
+    expect(yuga({ year: 2024, month: 4, foo: 5 } as never).toISOString()).toBe(
+      dayjs({ year: 2024, month: 4, foo: 5 } as never).toISOString()
+    );
+    expect(yuga({ year: 2024, month: 4, day: 3, foo: 5 } as never).format("YYYY-MM-DD")).toBe(
+      "2024-05-03"
+    );
+    expect(yuga({ year: 2024, month: 4, day: 3, foo: 5 } as never).toISOString()).toBe(
+      dayjs({ year: 2024, month: 4, day: 3, foo: 5 } as never).toISOString()
+    );
   });
 });
