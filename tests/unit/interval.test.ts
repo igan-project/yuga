@@ -1440,3 +1440,33 @@ describe("interval mutation gaps (#285)", () => {
     );
   });
 });
+
+// NOTE: Node.js only, a browser can't change its time zone at runtime.
+const env = (<{ process?: { env: Record<string, string | undefined> } }>(<unknown>globalThis))
+  .process?.env;
+
+describe.runIf(env)("formatRange after a runtime TZ change", () => {
+  // https://github.com/igan-project/yuga/issues/266
+  it("should format in the new system time zone", () => {
+    const vars = env!;
+    const zone = vars["TZ"];
+
+    try {
+      vars["TZ"] = "UTC";
+      const value = yuga.interval(0, hour);
+      const options = { timeStyle: "short" } as const;
+
+      expect(value.formatRange(options)).toContain("12:00");
+      vars["TZ"] = "America/New_York";
+      expect(value.formatRange(options)).toBe(
+        new Intl.DateTimeFormat("en", { timeZone: "America/New_York", ...options }).formatRange(
+          0,
+          hour
+        )
+      );
+    } finally {
+      if (zone === undefined) delete vars["TZ"];
+      else vars["TZ"] = zone;
+    }
+  });
+});
