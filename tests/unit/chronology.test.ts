@@ -1562,7 +1562,9 @@ describe("Never throws", () => {
   it.each(<const>["chinese", "dangi"])(
     "should count the whole months across the range in the %s calendar, now on the days of its ends",
     (id) => {
-      const [bottom, top] = [-8.64e15, 8.64e15].map((value) => yuga(value).chronology(id));
+      const [bottom, top] = <[yuga.Yuga, yuga.Yuga]>(
+        [-8.64e15, 8.64e15].map((value) => yuga(value).chronology(id))
+      );
       // NOTE: A day of M11 of 2026 (30 days) or of a leap month at the time of an end, `hours` on.
       const at = (month: string, day: number, end: yuga.Yuga, hours: number) =>
         yuga(month)
