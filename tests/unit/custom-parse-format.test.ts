@@ -1,3 +1,4 @@
+// cspell:ignore pagi siang malam
 import { customParseFormat } from "@/extension/custom-parse-format/index.js";
 import { weeks } from "@/extension/weeks/index.js";
 import { localizedFormat } from "@/extension/localized-format/index.js";
