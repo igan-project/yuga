@@ -130,7 +130,7 @@ describe("nightlyNows", () => {
     for (const zone of names.filter((name) => !hasTransitions(name)))
       expect({ zone, names: zoned(zone).names }).toEqual({
         zone,
-        names: ["day-0", "year-end", "leap-day"],
+        names: [...days(zone), "year-end", "leap-day"],
       });
   });
 
