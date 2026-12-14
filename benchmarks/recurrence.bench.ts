@@ -6,6 +6,10 @@ import { describe, test } from "vitest";
 import { compare, libraries } from "./libraries.js";
 
 const { yuga } = libraries;
+// NOTE: Bound once, an import is a getter (see `libraries`), read on every call of a benchmarked
+// function.
+const TemporalRule = RRuleTemporal;
+const ruleFromString = rrulestr;
 
 yuga.plug(recurrence);
 
@@ -24,8 +28,8 @@ describe("Recurrence", () => {
     "parse a rule",
     compare({
       yugajs: () => yuga.recurrence(`${zoned}${rules.weekly}`),
-      "rrule-temporal": () => new RRuleTemporal({ rruleString: `${zoned}${rules.weekly}` }),
-      rrule: () => rrulestr(`${utc}${rules.weekly}`),
+      "rrule-temporal": () => new TemporalRule({ rruleString: `${zoned}${rules.weekly}` }),
+      rrule: () => ruleFromString(`${utc}${rules.weekly}`),
     })
   );
 
@@ -37,15 +41,15 @@ describe("Recurrence", () => {
       compare({
         yugajs: () => yuga.recurrence(`${zoned}${rule};COUNT=100`).all(),
         "rrule-temporal": () =>
-          new RRuleTemporal({ rruleString: `${zoned}${rule};COUNT=100` }).all(),
-        rrule: () => rrulestr(`${utc}${rule};COUNT=100`).all(),
+          new TemporalRule({ rruleString: `${zoned}${rule};COUNT=100` }).all(),
+        rrule: () => ruleFromString(`${utc}${rule};COUNT=100`).all(),
       })
     );
   }
 
   const ours = yuga.recurrence(`${zoned}${rules.weekly}`);
-  const theirs = new RRuleTemporal({ rruleString: `${zoned}${rules.weekly}` });
-  const rruleJs = rrulestr(`${utc}${rules.weekly}`);
+  const theirs = new TemporalRule({ rruleString: `${zoned}${rules.weekly}` });
+  const rruleJs = ruleFromString(`${utc}${rules.weekly}`);
 
   test(
     "between, a year 100 years after the start",

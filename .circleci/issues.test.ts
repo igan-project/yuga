@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   areaOf,
   doneMarker,
@@ -317,12 +317,15 @@ describe("post", () => {
     // NOTE: `post` reports the failure on stderr, silenced here and checked instead.
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
 
+    onTestFinished(() => {
+      error.mockRestore();
+    });
+
     expect(await post(threeActions(), open, posted, write)).toBe(1);
     expect(error).toHaveBeenCalledExactlyOnceWith(
       `Couldn't open "Nightly: diff.test.ts › b fails in UTC":`,
       new Error("422")
     );
-    error.mockRestore();
     expect(titles).toEqual([
       "Nightly: diff.test.ts › a fails in UTC",
       "Nightly: diff.test.ts › c fails in UTC",
