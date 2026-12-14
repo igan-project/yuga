@@ -7,6 +7,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { checkRatio, inspect } from "./helpers.js";
 
 yuga.plug(recurrence);
+
+declare global {
+  interface ImportMeta {
+    // NOTE: Vitest's `env` (`MUTATION` is set by `vitest.mutation.config.ts`), the tests have no Vite
+    // types.
+    readonly env: Record<string, string | undefined>;
+  }
+}
 yuga.extend(chronology);
 
 const paris = (input: string) => yuga.tz(input, "Europe/Paris");
@@ -1643,6 +1651,9 @@ describe("Never throwing", () => {
 
   // NOTE: One test per rule, each in the default timeout. A rule that never occurs runs every query
   // to its caps (tens of milliseconds), it gets fewer starts and arguments.
+  // NOTE: These and the next test are skipped by mutation testing (`vitest.mutation.config.ts`),
+  // Stryker's instrumentation makes a run to the caps slower than the timeout. Its own timeout still
+  // catches a mutant that hangs.
   const starts = [undefined, "2024-01-01", 8.64e15 - 5000, -8.64e15, "9999-12-31"];
   const args: unknown[][] = [
     [],
@@ -1654,7 +1665,9 @@ describe("Never throwing", () => {
   ];
   const neverSweep = { starts: ["2024-01-01"], args: [[]] };
 
-  it.each(<[string, { starts: unknown[]; args: unknown[][] }][]>[
+  it.skipIf(import.meta.env["MUTATION"]).each(<
+    [string, { starts: unknown[]; args: unknown[][] }][]
+  >[
     ["FREQ=MINUTELY;BYDAY=MO", { starts, args }],
     ["FREQ=SECONDLY", { starts, args }],
     ["FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=30", neverSweep],
@@ -1701,7 +1714,7 @@ describe("Never throwing", () => {
     expect(over).toEqual([]);
   });
 
-  it("should keep the caps under twice their defaults", () => {
+  it.skipIf(import.meta.env["MUTATION"])("should keep the caps under twice their defaults", () => {
     const caps = { maxIterations: 1e21, maxCandidates: 1e21, maxOccurrences: 1e21 };
     const rule = yuga.recurrence({ freq: "secondly", ...caps }, "2024-01-01");
     const never = yuga.recurrence(
