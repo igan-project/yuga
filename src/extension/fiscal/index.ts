@@ -134,7 +134,9 @@ declare module "yugajs" {
  */
 const kindOf = (unit?: string): string | undefined =>
   "fF".includes(<string>unit?.[0])
-    ? /^fiscal(year|quarter)s?$/i.exec(unit!)?.[1]!.toLowerCase()
+    ? // NOTE: `?.`, not `!.` (a match has the group): Stryker can't mutate a call after a `!.` in
+      // an optional chain.
+      /^fiscal(year|quarter)s?$/i.exec(unit!)?.[1]?.toLowerCase()
     : undefined;
 
 /**

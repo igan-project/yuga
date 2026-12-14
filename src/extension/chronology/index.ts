@@ -1134,6 +1134,7 @@ export const chronology: yuga.Extension<undefined> = (_, Yuga, factory) => {
     ((preset?: string | yuga.Locale, object?: yuga.Locale, isLocal?: boolean) => {
       if (!isLocal) hooks.id = resolvedTag(preset, object) || hooks.id;
 
+      // Stryker disable next-line BooleanLiteral: it can't place a mutant of the literal type `true`.
       return resolve(<string>preset, object, <true>isLocal);
     })
   );
