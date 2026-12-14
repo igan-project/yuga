@@ -9,8 +9,9 @@ import fc from "fast-check";
 import moment from "moment";
 // @ts-expect-error -- Vite's `?raw` text import has no types here.
 import momentPreciseRange from "moment-precise-range-plugin/moment-precise-range.js?raw";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import * as arb from "./arbitraries.js";
+import { useSystemZone } from "./helpers.js";
 
 // NOTE: The plugin is a script that `require`s Moment.js, in a browser the one Vite serves has no
 // `fn` (see `round.test.ts`): it is run with the Moment.js the tests import.
@@ -356,8 +357,11 @@ describe("preciseDiff", () => {
       expect(yuga.isDuration(yuga.utc("2024-05-15").preciseDiff("2024-05-14"))).toBe(true);
     });
 
+    // NOTE: Midnight in New York is 05:00 UTC, 19 hours before the UTC midnight of 2025-03-02.
+    const newYear = yuga.tz("2024-01-01", "America/New_York");
+
     it("should be in the instance's locale, with the parts as they are", () => {
-      const span = yuga.utc("2025-03-02").locale("fr").preciseDiff("2024-01-01", {
+      const span = yuga.utc("2025-03-02").locale("fr").preciseDiff(newYear, {
         largest: "month",
       });
 
@@ -370,11 +374,11 @@ describe("preciseDiff", () => {
       const date = yuga.utc("2025-03-02");
 
       expect(
-        date.preciseDiff("2024-01-01", <yuga.PreciseDiffOptions>(<unknown>null)).toISOString()
+        date.preciseDiff(newYear, <yuga.PreciseDiffOptions>(<unknown>null)).toISOString()
       ).toBe("P1Y2MT19H");
-      expect(
-        date.preciseDiff("2024-01-01", <yuga.PreciseDiffOptions>(<unknown>0)).toISOString()
-      ).toBe("P1Y2MT19H");
+      expect(date.preciseDiff(newYear, <yuga.PreciseDiffOptions>(<unknown>0)).toISOString()).toBe(
+        "P1Y2MT19H"
+      );
       expect(date.preciseDiff("2024-01-01", { largest: <never>"isoWeek" }).weeks()).toBe(60);
       expect(date.preciseDiff("2024-01-01", { smallest: <never>1n }).asMilliseconds()).toBeNaN();
     });
@@ -628,9 +632,16 @@ describe("preciseDiff", () => {
   });
 
   describe("against moment-precise-range-plugin and dayjs-precise-range", () => {
+    beforeEach(() => {
+      useSystemZone("America/New_York");
+    });
+
     // NOTE: Whole seconds (the plugins compare the seconds of the clock one by one, a fraction can
     // make one of them a second more than the exact difference) in UTC (the plugins read the wall
-    // clock of the system's zone, DST changes it by an hour).
+    // clock of the system's zone, DST changes it by an hour). dayjs-precise-range still reads the
+    // system's zone for UTC instances, wrong in a day it skipped: in Kiritimati (1994-12-31) it
+    // counts 0 days from 1971-01-28 to 1995-01-01, Moment.js's plugin and yugajs 3. The system's
+    // zone is New York (a browser can't change its own), which skipped none.
     const seconds = arb.epoch({ edges: false }).map((epoch) => Math.floor(epoch / 1e3) * 1e3);
 
     test.prop([seconds, seconds], { numRuns: 5000 })(
