@@ -11,8 +11,30 @@ dayjs.extend(utc);
 dayjs.extend(timezone);
 
 /**
- * The UTC and time zone API against Day.js's `utc` and `timezone` plugins, `TZ` is pinned to
- * "America/New_York" (see `vitest.config.ts`).
+ * The system's time zone (`TZ`, `YUGA_TZ` in the nightly run), as `Intl` reads it.
+ */
+const system = (): string => new Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+/**
+ * `format()` of a wall clock or an instant (`Z`) in the system's time zone, from Temporal.
+ */
+const systemFormat = (value: string): string =>
+  (value.endsWith("Z")
+    ? Temporal.Instant.from(value).toZonedDateTimeISO(system())
+    : Temporal.PlainDateTime.from(value).toZonedDateTime(system())
+  ).toString({ timeZoneName: "never" });
+
+/**
+ * The name of the system's time zone at an instant, in `Intl`'s en-US.
+ */
+const systemName = (value: string, timeZoneName: "short" | "long"): string | undefined =>
+  new Intl.DateTimeFormat("en-US", { timeZoneName })
+    .formatToParts(new Date(value))
+    .find(({ type }) => type === "timeZoneName")?.value;
+
+/**
+ * The UTC and time zone API against Day.js's `utc` and `timezone` plugins, in the system's time
+ * zone ("America/New_York", see `vitest.config.ts`, the nightly run sets others).
  */
 describe("UTC and time zones", () => {
   const moments = [
@@ -202,11 +224,17 @@ describe("UTC and time zones", () => {
       expect(yuga("2024-05-15T10:00:00Z").utc().utcOffset(-240, true).format()).toBe(
         "2024-05-15T10:00:00-04:00"
       );
-      expect(yuga("2024-05-15T10:00:00Z").utcOffset(0, true).format()).toBe("2024-05-15T06:00:00Z");
+      expect(yuga.tz("2024-05-15T10:00:00Z", "America/New_York").utcOffset(0, true).format()).toBe(
+        "2024-05-15T06:00:00Z"
+      );
     });
 
     it("should keep the getter", () => {
-      expect(yuga("2024-05-15T10:00:00Z").utcOffset()).toBe(-240);
+      expect(yuga("2024-05-15T10:00:00Z").utcOffset()).toBe(
+        Temporal.Instant.from("2024-05-15T10:00:00Z").toZonedDateTimeISO(system())
+          .offsetNanoseconds / 6e10
+      );
+      expect(yuga.tz("2024-05-15T10:00:00Z", "America/New_York").utcOffset()).toBe(-240);
       expect(yuga("2024-05-15T10:00:00Z").utc().utcOffset()).toBe(0);
       expect(yuga("2024-05-15T10:00:00Z").utcOffset(330).utcOffset()).toBe(330);
     });
@@ -227,14 +255,16 @@ describe("UTC and time zones", () => {
     it("should keep the wall clock with keepLocalTime", () => {
       const local = yuga("2024-05-15T10:00:00Z").utc().local(true);
 
-      expect(local.format()).toBe("2024-05-15T10:00:00-04:00");
-      expect(local.tz()).toBe("America/New_York");
+      expect(local.format()).toBe(systemFormat("2024-05-15T10:00:00"));
+      expect(local.tz()).toBe(system());
     });
 
     it("should ignore the default time zone", () => {
       yuga.tz.setDefault("Asia/Tokyo");
 
-      expect(yuga("2024-05-15T10:00:00Z").utc().local().format()).toBe("2024-05-15T06:00:00-04:00");
+      expect(yuga("2024-05-15T10:00:00Z").utc().local().format()).toBe(
+        systemFormat("2024-05-15T10:00:00Z")
+      );
     });
   });
 
@@ -243,7 +273,7 @@ describe("UTC and time zones", () => {
 
     it("should guess the system's time zone", () => {
       expect(yuga.tz.guess()).toBe(dayjs.tz.guess());
-      expect(yuga.tz.guess()).toBe("America/New_York");
+      expect(yuga.tz.guess()).toBe(system());
     });
 
     it("should set the time zone of new instances", () => {
@@ -269,10 +299,13 @@ describe("UTC and time zones", () => {
     });
 
     it("should keep the time zone when set to the system's", () => {
-      yuga.tz.setDefault("America/New_York");
+      yuga.tz.setDefault(system());
 
-      expect(yuga(0).$z).toBe("America/New_York");
-      expect(yuga("2024-05-15 10:00").format()).toBe("2024-05-15T10:00:00-04:00");
+      expect(yuga(0).$z).toBe(system());
+      // NOTE: `format()` would end in `Z` when the system's time zone is UTC (`yuga.utc`'s).
+      expect(yuga("2024-05-15 10:00").valueOf()).toBe(
+        Temporal.PlainDateTime.from("2024-05-15T10:00").toZonedDateTime(system()).epochMilliseconds
+      );
 
       yuga.tz.setDefault(undefined);
 
@@ -283,7 +316,7 @@ describe("UTC and time zones", () => {
       yuga.tz.setDefault("Asia/Tokyo");
       yuga.tz.setDefault();
 
-      expect(yuga("2024-05-15 10:00").format()).toBe("2024-05-15T10:00:00-04:00");
+      expect(yuga("2024-05-15 10:00").format()).toBe(systemFormat("2024-05-15T10:00"));
       expect(yuga(0).$z).toBeUndefined();
     });
 
@@ -334,14 +367,21 @@ describe("UTC and time zones", () => {
     });
 
     it("should name the system's time zone", () => {
-      expect(yuga("2024-05-15T10:00:00Z").offsetName()).toBe("EDT");
-      expect(yuga("2024-01-15T10:00:00Z").offsetName("long")).toBe("Eastern Standard Time");
+      expect(yuga("2024-05-15T10:00:00Z").offsetName()).toBe(
+        systemName("2024-05-15T10:00:00Z", "short")
+      );
+      expect(yuga("2024-01-15T10:00:00Z").offsetName("long")).toBe(
+        systemName("2024-01-15T10:00:00Z", "long")
+      );
     });
 
     it("should be in en-US whatever the locale", () => {
       expect(yuga("2024-05-15T10:00:00Z", { locale: "fr" }).offsetName("long")).toBe(
-        "Eastern Daylight Time"
+        systemName("2024-05-15T10:00:00Z", "long")
       );
+      expect(
+        yuga.tz("2024-05-15T10:00:00Z", "America/New_York").locale("fr").offsetName("long")
+      ).toBe("Eastern Daylight Time");
     });
 
     it("should name UTC", () => {

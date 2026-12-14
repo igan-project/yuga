@@ -3,6 +3,7 @@ import dayjs from "dayjs";
 import utc from "dayjs/plugin/utc.js";
 import moment from "moment";
 import { describe, expect, it, vi } from "vitest";
+import { useSystemZone } from "./helpers.js";
 
 dayjs.extend(utc);
 
@@ -10,12 +11,36 @@ dayjs.extend(utc);
 const loose = (unit: string) => unit as dayjs.UnitType;
 
 /**
- * Compares yuga against Day.js core directly, `TZ` is pinned to "America/New_York" (see
- * `vitest.config.ts`) so offsets and DST transitions are deterministic.
+ * Node.js's `TZ` (`YUGA_TZ`, New York by default, see `vitest.config.ts`), `undefined` in a browser
+ * (the context pins the time zone).
+ */
+const tz = (<{ process?: { env: Record<string, string | undefined> } }>globalThis).process?.env[
+  "TZ"
+];
+
+/**
+ * Compares yuga against Day.js core directly, both in the system's time zone (`TZ`, any one).
  */
 describe("Day.js parity", () => {
-  it("should run in the pinned time zone", () => {
-    expect(Temporal.Now.timeZoneId()).toBe("America/New_York");
+  it("should run in the pinned time zone, the same one for Date, Intl and Temporal", () => {
+    const zone = Temporal.Now.timeZoneId();
+    // NOTE: A zone can have other ids (`Asia/Calcutta` for `Asia/Kolkata`), Temporal's `equals`
+    // compares the zones.
+    const same = (id: string) =>
+      new Temporal.ZonedDateTime(0n, id).equals(new Temporal.ZonedDateTime(0n, zone));
+
+    // NOTE: A browser has no `TZ` (the context pins the time zone).
+    expect(tz === undefined || same(tz), `${zone} is ${tz}`).toBe(true);
+    expect(same(Intl.DateTimeFormat().resolvedOptions().timeZone)).toBe(true);
+    // NOTE: Day.js reads offsets with `Date`, yuga with Temporal. `Date` truncates an offset in
+    // seconds to minutes (Monrovia's -00:44:30 until 1972 is -00:44).
+    for (const iso of ["2024-01-15T12:00:00Z", "2024-07-15T12:00:00Z", "1969-12-31T23:59:59.5Z"]) {
+      const instant = Temporal.Instant.from(iso);
+
+      expect(-new Date(instant.epochMilliseconds).getTimezoneOffset() + 0).toBe(
+        Math.trunc(instant.toZonedDateTimeISO(zone).offsetNanoseconds / 6e10) + 0
+      );
+    }
   });
 
   describe("Parsing", () => {
@@ -121,6 +146,8 @@ describe("Day.js parity", () => {
     });
 
     it("should set across DST transitions", () => {
+      useSystemZone("America/New_York");
+
       const before = yuga("2024-03-10 01:30");
       const expectedBefore = dayjs("2024-03-10 01:30");
 
@@ -187,7 +214,8 @@ describe("Day.js parity", () => {
       expect(instance.toISOString()).toBe(expected.toISOString());
       expect(instance.toUTCString()).toBe(expected.toString());
       expect(instance.daysInMonth()).toBe(expected.daysInMonth());
-      expect(instance.utcOffset()).toBe(expected.utcOffset());
+      // NOTE: Intentional deviation, Day.js's offset of 0 is `-0` (`-getTimezoneOffset()`).
+      expect(instance.utcOffset()).toBe(expected.utcOffset() + 0);
       expect(+instance.toDate()).toBe(+expected.toDate());
       expect(JSON.stringify({ instance })).toBe(JSON.stringify({ instance: expected }));
     });

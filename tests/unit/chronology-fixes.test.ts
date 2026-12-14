@@ -5,6 +5,7 @@ import { weeks } from "@/extension/weeks/index.js";
 import { yuga } from "@/index.js";
 import { recurrence } from "@/plugin/recurrence/index.js";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { useSystemZone } from "./helpers.js";
 
 beforeAll(() => {
   yuga.extend(weeks);
@@ -206,13 +207,16 @@ describe("Recurrence", () => {
 });
 
 describe("Preferred offset", () => {
-  // NOTE: The second 01:30 of the 2024 fall back in New York (the tests' system time zone).
+  // NOTE: The second 01:30 of the 2024 fall back in New York, the system's time zone of these tests
+  // (an instance without a zone is in the system's).
   const second = "2024-11-03T06:30:00Z";
 
   it.each([
     ["a time zone", { zone: "America/New_York" }],
     ["the system's time zone", {}],
   ])("should keep the offset of a repeated hour in %s", (_, config) => {
+    useSystemZone("America/New_York");
+
     const persian = yuga(second, { ...config, chronology: "persian" });
     const iso = yuga(second, config);
 
@@ -226,6 +230,8 @@ describe("Preferred offset", () => {
     ["a time zone", { zone: "America/New_York" }],
     ["the system's time zone", {}],
   ])("should keep it setting the year and month in %s", (_, config) => {
+    useSystemZone("America/New_York");
+
     const persian = yuga(second, { ...config, chronology: "persian" });
 
     // NOTE: The 13th of the 8th month of 1397 is 2018-11-04, the second 01:30 of that fall back too.

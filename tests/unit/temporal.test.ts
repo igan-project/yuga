@@ -168,7 +168,7 @@ describe("Temporal", () => {
 
       expect(cache(instance)).toBeUndefined();
       expect(instance.$T).toBeInstanceOf(Temporal.ZonedDateTime);
-      expect(instance.$T?.timeZoneId).toBe("America/New_York");
+      expect(instance.$T?.timeZoneId).toBe(Temporal.Now.timeZoneId());
       expect(instance.$T?.epochMilliseconds).toBe(instance.$e);
       expect(cache(instance)).toBe(instance.$T);
       expect(instance.clone().$T).toBe(instance.$T);
@@ -194,10 +194,15 @@ describe("Temporal", () => {
         "number"
       );
       // NOTE: The unit is in the instance's time zone, the other is a moment (the same as Day.js).
+      const [dayjsLocal, dayjsUtc] = [
+        dayjs(new Date(2024, 4, 15, 10, 20)),
+        dayjs.utc("2024-05-15 10:20"),
+      ];
+
       expect([local.isBefore(utc), local.isSame(utc, "month"), utc.isAfter(local, "w")]).toEqual([
-        false,
-        true,
-        false,
+        dayjsLocal.isBefore(dayjsUtc),
+        dayjsLocal.isSame(dayjsUtc, "month"),
+        dayjsUtc.isAfter(dayjsLocal, "w"),
       ]);
       expect(
         local.format() + utc.format("Z") + local.diff(utc, "d") + local.add(1, "M").D
@@ -387,7 +392,7 @@ describe("Temporal", () => {
         Date.UTC(2024, 2, 10, 7),
         Date.UTC(12_345, 4, 15),
       ]) {
-        expect(yuga.tz(epoch, "America/New_York").toString().split(" (")[0]).toBe(
+        expect(yuga.tz(epoch, Temporal.Now.timeZoneId()).toString().split(" (")[0]).toBe(
           new Date(epoch).toString().split(" (")[0]
         );
       }
@@ -621,7 +626,12 @@ describe("Conversions", () => {
   it("should keep the date in the instance's time zone", () => {
     const epoch = Date.UTC(2024, 4, 15, 22);
 
-    expect(yuga(epoch).toPlainDate()!.toString()).toBe("2024-05-15");
+    expect(yuga(epoch).toPlainDate()!.toString()).toBe(
+      Temporal.Instant.fromEpochMilliseconds(epoch)
+        .toZonedDateTimeISO(Temporal.Now.timeZoneId())
+        .toPlainDate()
+        .toString()
+    );
     expect(yuga(epoch, { zone: "Asia/Tokyo" }).toPlainDate()!.toString()).toBe("2024-05-16");
     expect(yuga(epoch, { zone: "Pacific/Kiritimati" }).toPlainDate()!.toString()).toBe(
       "2024-05-16"
@@ -740,7 +750,7 @@ describe("Time zone conversions", () => {
   });
 
   it("should get the time zone of the instance", () => {
-    expect(yuga().tz()).toBe("America/New_York");
+    expect(yuga().tz()).toBe(Temporal.Now.timeZoneId());
     expect(yuga().utc().tz()).toBe("UTC");
     expect(yuga().tz("asia/tokyo").tz()).toBe("Asia/Tokyo");
     expect(yuga().tz("utc").tz()).toBe("UTC");
@@ -818,7 +828,12 @@ describe("UTC and local", () => {
     expect(tokyo.utc(true).toISOString()).toBe("2024-05-15T10:20:00.000Z");
     expect(tokyo.utc().toISOString()).toBe("2024-05-15T01:20:00.000Z");
     expect(tokyo.utc(false).$e).toBe(tokyo.$e);
-    expect(tokyo.local().format()).toBe("2024-05-14T21:20:00-04:00");
+    // NOTE: The system's time zone (`TZ`, `YUGA_TZ` in the nightly run).
+    expect(tokyo.local().format()).toBe(
+      Temporal.ZonedDateTime.from("2024-05-15T10:20[Asia/Tokyo]")
+        .withTimeZone(Temporal.Now.timeZoneId())
+        .toString({ timeZoneName: "never" })
+    );
     expect(tokyo.local().$e).toBe(tokyo.$e);
   });
 
@@ -831,7 +846,7 @@ describe("UTC and local", () => {
   });
 
   it("should treat UTC as a time zone of its own", () => {
-    const instance = yuga("2024-05-15 10:20").utc();
+    const instance = yuga("2024-05-15T10:20-04:00").utc();
 
     expect(instance.$z).toBe("UTC");
     expect(instance.utcOffset()).toBe(0);
@@ -1035,9 +1050,13 @@ describe("Fast paths", () => {
   it("should get utcOffset from the cached fields", () => {
     for (const epoch of epochs) {
       for (const instance of instancesOf(epoch)) {
-        const offset = Temporal.Instant.fromEpochMilliseconds(epoch).toZonedDateTimeISO(
+        const exact = Temporal.Instant.fromEpochMilliseconds(epoch).toZonedDateTimeISO(
           instance.tz()
         ).offsetNanoseconds;
+        // NOTE: The system's time zone reads the offset off `Date`, which truncates one in seconds
+        // to minutes (Los Angeles's local mean time, -07:52:58, is -07:52), then both are rounded
+        // to 15 minutes.
+        const offset = instance.$z ? exact : Math.trunc(exact / 6e10) * 6e10;
 
         expect(instance.utcOffset()).toBe(-Math.round(-offset / 9e11) * 15 + 0);
       }
@@ -1075,9 +1094,17 @@ describe("Fast paths", () => {
     expect(yuga.tz(Date.UTC(1930, 5, 1, 12), "Africa/Monrovia").toString()).toBe(
       "Sun Jun 01 1930 11:15:30 GMT-0044 (GMT-00:44:30)"
     );
-    // NOTE: The same as `Date` in the system's time zone (New York, see `vitest.config.ts`).
+    // NOTE: The same as `Date` in the system's time zone (`TZ`, `YUGA_TZ` in the nightly run), the
+    // epochs are New York's DST transitions. The name is `Intl`'s, which `Date` can name otherwise
+    // (Casablanca's "GMT+00:00" in 2024 is its "Western European Standard Time").
     for (const epoch of [Date.UTC(2024, 2, 10, 7), Date.UTC(2024, 10, 3, 6, 30), 0]) {
-      expect(yuga.tz(epoch, "America/New_York").toString()).toBe(new Date(epoch).toString());
+      const name = new Intl.DateTimeFormat("en-US", { timeZoneName: "long" })
+        .formatToParts(epoch)
+        .find(({ type }) => type === "timeZoneName")?.value;
+
+      expect(yuga.tz(epoch, Temporal.Now.timeZoneId()).toString()).toBe(
+        `${new Date(epoch).toString().split(" (")[0]} (${name})`
+      );
     }
     expect(yuga.tz(NaN, "Europe/Berlin").toString()).toBe("Invalid Date");
   });
