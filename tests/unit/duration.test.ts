@@ -610,18 +610,23 @@ describe("instance add / subtract with a duration (against Day.js)", () => {
     // NOTE: "2024-05-15T10:30:00".
     const base = new Temporal.PlainDateTime(year, month + 1, day, hour, 30).toString();
     const { hours = 0, minutes = 0, seconds = 0, ...dateParts } = input;
-    const time = dj({ hours, minutes, seconds });
+    // NOTE: Exact time, Day.js's `add(duration)` also moves the month (by 0) through the 1st, and
+    // out of a DST gap there (Chatham's 2000-10-01 02:45 to 03:45, see "Intentional deviations").
+    const time = (hours * 3600 + minutes * 60 + seconds) * 1000;
     const noon = dayjs(`${base.slice(0, 10)}T12:00`);
-    const at = (date: dayjs.Dayjs) => dayjs(`${date.format("YYYY-MM-DD")}${base.slice(10)}`);
+    // NOTE: The wall clock of the instance, a base in a DST gap is read later (Dublin's 01:30 on
+    // 2010-03-28 is 02:30), the same as Temporal.
+    const clock = dayjs(base).format("THH:mm:ss");
+    const at = (date: dayjs.Dayjs) => dayjs(`${date.format("YYYY-MM-DD")}${clock}`);
 
     expect(yuga(base).add(yuga.duration(input)).format()).toBe(
       at(noon.add(dj(dateParts)))
-        .add(time)
+        .add(time, "ms")
         .format()
     );
     expect(yuga(base).subtract(yuga.duration(input)).format()).toBe(
       at(noon.subtract(dj(dateParts)))
-        .subtract(time)
+        .subtract(time, "ms")
         .format()
     );
   });
