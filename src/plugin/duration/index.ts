@@ -213,13 +213,11 @@ const units = <const>[
   ["ms", "milliseconds", "millisecond", 1],
 ];
 const lengths: Record<string, number> = {};
-const longLengths: Record<string, number> = {};
 // NOTE: The width of each format token, `YYYY` and `SSS` are the longer ones.
 const tokens: Record<string, [string, number]> = { YYYY: ["y", 4], SSS: ["ms", 3] };
 
-for (const [key, , name, length] of units) {
+for (const [key, , , length] of units) {
   lengths[key] = length;
-  longLengths[name] = length;
 }
 
 for (const [key, letter] of <const>[
@@ -381,7 +379,7 @@ class Duration {
     // NOTE: perf, the duration is the difference, fixed lengths need no instances. The thresholds
     // are `relativeTime`'s.
     return relativeWords(
-      (unit) => ms / <number>longLengths[unit],
+      (unit) => ms / lengthOf(unit),
       this.$locale,
       !suffix,
       numeric ? { numeric } : undefined
