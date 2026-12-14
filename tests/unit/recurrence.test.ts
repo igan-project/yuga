@@ -665,7 +665,7 @@ describe("Querying", () => {
       "2024-01-22 09:30",
       "2024-01-29 09:30",
     ]);
-    expect(local([...subject.occurrences(start)].slice(0, 2))).toEqual([
+    expect(local(subject.occurrences(start).take(2).toArray())).toEqual([
       "2024-01-15 09:30",
       "2024-01-22 09:30",
     ]);
