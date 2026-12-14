@@ -71,11 +71,12 @@ describe("One copy of core", () => {
   it("should not inline core's code", () => {
     const core = read("dist/index.js");
     const normalized = normalize(core);
-    // NOTE: Strings only core has (the marker of an instance, its `util.inspect` hook, the UTC ids and the
-    // Temporal calls of its time zone cache).
+    // NOTE: Strings only core has (the marker of an instance, what its `util.inspect` hook prints, the
+    // UTC ids and the Temporal calls of its time zone cache). The hook's key isn't one, the plugins'
+    // classes have hooks of their own.
     const markers = [
       "$isYugaClass",
-      "nodejs.util.inspect.custom",
+      "Yuga<",
       "Etc\\/)?(UTC|UCT",
       "getTimeZoneTransition",
       "YYYY-MM-DDTHH:mm:ss.SSSZ",

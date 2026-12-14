@@ -9,6 +9,7 @@ import dayjsRelativeTime from "dayjs/plugin/relativeTime.js";
 import { test } from "@fast-check/vitest";
 import fc from "fast-check";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { inspect } from "./helpers.js";
 import { durationInput, durationObject, wallClock } from "./arbitraries.js";
 
 yuga.plug(duration);
@@ -864,5 +865,25 @@ describe("duration never throws", () => {
     expect(yuga.duration(NaN).humanize()).toBe("Invalid Date");
     expect(yuga.duration(Infinity).humanize()).toBe("Invalid Date");
     expect(typeof yuga.duration(1e21).humanize(true)).toBe("string");
+  });
+});
+
+describe.runIf(inspect)("inspect", () => {
+  it.each([
+    [() => yuga.duration({ hours: 1, minutes: 30 }), "Duration<PT1H30M>"],
+    [() => yuga.duration(-90, "minutes"), "Duration<-PT1H30M>"],
+    [() => yuga.duration(1500), "Duration<PT1.5S>"],
+    [() => yuga.duration("P1Y2M3W"), "Duration<P1Y2M21D>"],
+    [() => yuga.duration(0), "Duration<P0D>"],
+    // NOTE: Its `toISOString` is "P0D" (Day.js's), inspecting tells it from an empty one.
+    [() => yuga.duration(1, <never>"bogus"), "Duration<Invalid Duration>"],
+    [() => yuga.duration(NaN), "Duration<Invalid Duration>"],
+  ])("should inspect %s as %s", (create, expected) => {
+    expect(inspect!(create())).toBe(expected);
+  });
+
+  it("should inspect in English whatever the locale, and nested", () => {
+    expect(inspect!(yuga.duration(5000).locale("fr"))).toBe("Duration<PT5S>");
+    expect(inspect!({ wait: yuga.duration(5000) })).toBe("{ wait: Duration<PT5S> }");
   });
 });

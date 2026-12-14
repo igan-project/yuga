@@ -1283,6 +1283,15 @@ class Recurrence {
   }
 }
 
+// NOTE: How `console.log` and `util.inspect` print rules in Node.js (`Recurrence<DTSTART:…
+// RRULE:FREQ=DAILY>`, its RFC 5545 text), assigned here since the key isn't a `unique symbol`
+// TypeScript can declare.
+(<Record<symbol, unknown>>(<unknown>Recurrence.prototype))[
+  Symbol.for("nodejs.util.inspect.custom")
+] = function (this: Recurrence) {
+  return `Recurrence<${this.toString()}>`;
+};
+
 /**
  * The rule the normalized options describe, with RFC 5545's defaults: the parts the options leave
  * out are the start's (the time, the day of the month of a monthly rule, the weekday of a weekly

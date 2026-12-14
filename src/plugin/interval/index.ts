@@ -738,6 +738,27 @@ class Interval {
 
 const invalid = "Invalid Interval";
 
+const inspect = Symbol.for("nodejs.util.inspect.custom");
+
+/**
+ * What core's `util.inspect` hook prints for an end (`Yuga<2024-05-15T10:20:00.000-04:00
+ * America/New_York>`).
+ */
+const inspectEnd = (end: yugaType.Yuga): string =>
+  (<Record<symbol, () => string>>(<unknown>end))[inspect]!();
+
+// NOTE: How `console.log` and `util.inspect` print intervals in Node.js
+// (`Interval<2024-05-15T10:20:00.000-04:00/2024-05-16T10:20:00.000-04:00 America/New_York>`),
+// assigned here since the key isn't a `unique symbol` TypeScript can declare. The ends are core's,
+// with their offsets where `toString` has UTC, and the ends share a time zone.
+(<Record<symbol, unknown>>(<unknown>Interval.prototype))[inspect] = function (this: Interval) {
+  if (!this.isValid()) return `Interval<${invalid}>`;
+
+  const start = inspectEnd(this.start);
+
+  return `Interval<${start.slice(5, start.lastIndexOf(" "))}/${inspectEnd(this.end).slice(5)}`;
+};
+
 /**
  * The types of the option values `formatRange` keeps its formatters by.
  */

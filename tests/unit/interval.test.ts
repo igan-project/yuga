@@ -6,6 +6,7 @@ import { test } from "@fast-check/vitest";
 import fc from "fast-check";
 import { DateTime, Duration, Interval } from "luxon";
 import { describe, expect, it } from "vitest";
+import { inspect } from "./helpers.js";
 import { zones } from "./arbitraries.js";
 
 yuga.plug(interval);
@@ -1035,4 +1036,44 @@ describe("formatRange of an unknown chronology", () => {
       expect(range.formatRange(options)).toBe(expected);
     }
   );
+});
+
+describe.runIf(inspect)("inspect", () => {
+  it.each([
+    [
+      () => yuga.interval("2024-05-15 10:20", "2024-05-16 10:20"),
+      "Interval<2024-05-15T10:20:00.000-04:00/2024-05-16T10:20:00.000-04:00 America/New_York>",
+    ],
+    // NOTE: The end in the start's time zone, across a DST change.
+    [
+      () => yuga.interval("2024-03-09 12:00", yuga.tz("2024-03-10 20:00", "Asia/Kolkata")),
+      "Interval<2024-03-09T12:00:00.000-05:00/2024-03-10T10:30:00.000-04:00 America/New_York>",
+    ],
+    [
+      () => yuga.interval(yuga.utc("2024-05-15"), yuga.utc("2024-05-15")),
+      "Interval<2024-05-15T00:00:00.000+00:00/2024-05-15T00:00:00.000+00:00 UTC>",
+    ],
+    [
+      () =>
+        yuga.interval({
+          start: yuga.tz("2024-05-15 10:20", "Asia/Kathmandu"),
+          duration: { hours: 2 },
+        }),
+      "Interval<2024-05-15T10:20:00.000+05:45/2024-05-15T12:20:00.000+05:45 Asia/Kathmandu>",
+    ],
+    [() => yuga.interval("2024-05-16", "2024-05-15"), "Interval<Invalid Interval>"],
+    [() => yuga.interval(null, "2024-05-15"), "Interval<Invalid Interval>"],
+    [() => yuga.interval("garbage"), "Interval<Invalid Interval>"],
+  ])("should inspect %s as %s", (create, expected) => {
+    expect(inspect!(create())).toBe(expected);
+  });
+
+  it("should inspect in English whatever the locale, and nested", () => {
+    expect(inspect!(yuga.interval("2024-05-15", "2024-05-16").locale("ar"))).toBe(
+      "Interval<2024-05-15T00:00:00.000-04:00/2024-05-16T00:00:00.000-04:00 America/New_York>"
+    );
+    expect(inspect!([yuga.interval("2024-05-16", "2024-05-15")])).toBe(
+      "[ Interval<Invalid Interval> ]"
+    );
+  });
 });

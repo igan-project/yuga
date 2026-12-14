@@ -440,6 +440,14 @@ class Duration {
   }
 }
 
+// NOTE: How `console.log` and `util.inspect` print durations in Node.js (`Duration<PT1H30M>`),
+// assigned here since the key isn't a `unique symbol` TypeScript can declare. `toISOString` is
+// `"P0D"` for an invalid duration (Day.js's), which isn't how one should look when debugging.
+(<Record<symbol, unknown>>(<unknown>Duration.prototype))[Symbol.for("nodejs.util.inspect.custom")] =
+  function (this: Duration) {
+    return `Duration<${this.$ms === this.$ms ? this.toISOString() : "Invalid Duration"}>`;
+  };
+
 /**
  * Sets the parts as given, the total is each part's length (`NaN` for an unknown unit). No parts is
  * an invalid duration: `NaN` milliseconds.
