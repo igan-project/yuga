@@ -32,12 +32,13 @@ describe("Day.js parity", () => {
     // NOTE: A browser has no `TZ` (the context pins the time zone).
     expect(tz === undefined || same(tz), `${zone} is ${tz}`).toBe(true);
     expect(same(Intl.DateTimeFormat().resolvedOptions().timeZone)).toBe(true);
-    // NOTE: Day.js reads offsets with `Date`, yuga with Temporal.
+    // NOTE: Day.js reads offsets with `Date`, yuga with Temporal. `Date` truncates an offset in
+    // seconds to minutes (Monrovia's -00:44:30 until 1972 is -00:44).
     for (const iso of ["2024-01-15T12:00:00Z", "2024-07-15T12:00:00Z", "1969-12-31T23:59:59.5Z"]) {
       const instant = Temporal.Instant.from(iso);
 
       expect(-new Date(instant.epochMilliseconds).getTimezoneOffset() + 0).toBe(
-        instant.toZonedDateTimeISO(zone).offsetNanoseconds / 6e10
+        Math.trunc(instant.toZonedDateTimeISO(zone).offsetNanoseconds / 6e10) + 0
       );
     }
   });
