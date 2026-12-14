@@ -1,4 +1,6 @@
 // cspell:ignore mai juin
+import { chronology } from "@/extension/chronology/index.js";
+import { iso as isoExtension } from "@/extension/iso/index.js";
 import { fiscal } from "@/extension/fiscal/index.js";
 import { Yuga, yuga } from "@/index.js";
 import { interval } from "@/plugin/interval/index.js";
@@ -12,6 +14,8 @@ import { checkRatio, useSystemZone } from "./helpers.js";
 
 yuga.plug(interval);
 yuga.extend(fiscal, { startMonth: 3 });
+yuga.extend(chronology);
+yuga.extend(isoExtension);
 
 type YugaInterval = yuga.Interval;
 
@@ -1220,6 +1224,219 @@ describe.runIf(inspect)("inspect", () => {
     );
     expect(inspect!([yuga.interval("2024-05-16", "2024-05-15")])).toBe(
       "[ Interval<Invalid Interval> ]"
+    );
+  });
+});
+
+describe("xor zones (#281)", () => {
+  it("should give a part the zone of the interval it starts with", () => {
+    const a = yuga.interval(
+      yuga("2024-05-15T00:00:00Z").tz("Asia/Tokyo"),
+      yuga("2024-05-15T10:00:00Z")
+    );
+    const d = yuga.interval(
+      yuga("2024-05-15T05:00:00Z").tz("Europe/Paris"),
+      yuga("2024-05-15T20:00:00Z")
+    );
+
+    expect(yuga.interval.xor([a, d]).map((part) => part.start.tz())).toEqual([
+      "Asia/Tokyo",
+      "Europe/Paris",
+    ]);
+  });
+
+  it("should order the zones of three intervals", () => {
+    const tokyo = yuga.interval(
+      yuga("2024-05-15T00:00:00Z").tz("Asia/Tokyo"),
+      yuga("2024-05-15T10:00:00Z")
+    );
+    const paris = yuga.interval(
+      yuga("2024-05-15T05:00:00Z").tz("Europe/Paris"),
+      yuga("2024-05-15T10:00:00Z")
+    );
+    const berlin = yuga.interval(
+      yuga("2024-05-15T10:00:00Z").tz("Europe/Berlin"),
+      yuga("2024-05-15T20:00:00Z")
+    );
+
+    expect(yuga.interval.xor([tokyo, paris, berlin]).map((part) => part.start.tz())).toEqual([
+      "Asia/Tokyo",
+      "Europe/Berlin",
+    ]);
+  });
+
+  it("should skip an invalid interval in front", () => {
+    const v = yuga.interval("2024-05-15T00:00:00Z", "2024-05-16T00:00:00Z");
+
+    expect(yuga.interval.xor([yuga.interval("2024-05-17", "2024-05-16"), v]).map(String)).toEqual([
+      String(v),
+    ]);
+  });
+});
+
+describe("ISO strings with an RFC 9557 annotation (#279)", () => {
+  it("should carry the start's offset to a short end", () => {
+    useSystemZone("America/New_York");
+
+    expect(String(yuga.interval("2024-05-15T10:00:00+09:00[Japan]/12:00"))).toBe(
+      "2024-05-15T01:00:00.000Z/2024-05-15T03:00:00.000Z"
+    );
+  });
+
+  it("should put the offset before the end's annotation", () => {
+    expect(yuga.interval("2024-05-15T10:00:00+09:00/12:00+09:00[Japan]").isValid()).toBe(true);
+    expect(String(yuga.interval("2024-05-15T10:00:00+09:00[Japan]/12:00[Japan]"))).toBe(
+      "2024-05-15T01:00:00.000Z/2024-05-15T03:00:00.000Z"
+    );
+  });
+
+  it("should not split inside an annotation", () => {
+    const text = "2024-05-15T10:00:00+02:00[Europe/Paris]/2024-05-16T10:00:00+02:00[Europe/Paris]";
+
+    expect(yuga.interval(text).isValid()).toBe(true);
+    expect(String(yuga.interval(text))).toBe("2024-05-15T08:00:00.000Z/2024-05-16T08:00:00.000Z");
+  });
+
+  it("should not read an offset out of an annotation", () => {
+    useSystemZone("America/New_York");
+
+    expect(String(yuga.interval("2024-05-15T10:00:00[Zulu]/12:00"))).toBe(
+      String(yuga.interval("2024-05-15T10:00:00[Zulu]/2024-05-15T12:00:00-04:00"))
+    );
+  });
+});
+
+describe("interval mutation gaps (#285)", () => {
+  it("should read a fraction of a year", () => {
+    expect(String(yuga.interval({ start: "2024-01-01T00:00:00Z", duration: { years: 0.5 } }))).toBe(
+      "2024-01-01T00:00:00.000Z/2024-07-01T12:00:00.000Z"
+    );
+  });
+
+  it("should split by a bigint count of a unit", () => {
+    expect(
+      yuga.interval("2024-05-15T00:00:00Z/2024-05-18T00:00:00Z").splitBy(<never>1n, "day")
+    ).toHaveLength(3);
+  });
+
+  it("should split by quarters", () => {
+    expect(
+      yuga.interval("2024-01-01T00:00:00Z/2025-01-01T00:00:00Z").splitBy(1, "quarter")
+    ).toHaveLength(4);
+  });
+
+  it("should read the start's offset in the basic format or without minutes", () => {
+    expect(String(yuga.interval("2024-05-15T10:00:00+0200/12:00"))).toBe(
+      "2024-05-15T08:00:00.000Z/2024-05-15T10:00:00.000Z"
+    );
+    expect(String(yuga.interval("2024-05-15T10:00+02/12:00"))).toBe(
+      "2024-05-15T08:00:00.000Z/2024-05-15T10:00:00.000Z"
+    );
+  });
+
+  it("should complete an end from the left", () => {
+    useSystemZone("America/New_York");
+
+    expect(String(yuga.interval("2024-05-15T10:00:00Z/2024-05-17"))).toBe(
+      "2024-05-15T10:00:00.000Z/2024-05-17T04:00:00.000Z"
+    );
+    expect(String(yuga.interval("2024-05-15T10:00:00Z/16T10:00:00.1234"))).toBe(
+      "2024-05-15T10:00:00.000Z/2024-05-16T10:00:00.123Z"
+    );
+    expect(String(yuga.interval("2024-05-15T10:00:00Z/+002024-05-17T00:00:00Z"))).toBe(
+      "2024-05-15T10:00:00.000Z/2024-05-17T00:00:00.000Z"
+    );
+    expect(String(yuga.interval("2024-05-15T10:00:00Z/-05-17"))).toBe(
+      "2024-05-15T10:00:00.000Z/2024-05-17T10:00:00.000Z"
+    );
+  });
+
+  it("should keep the offset an end already has", () => {
+    expect(String(yuga.interval("2024-05-15T10:00:00Z/12:00+02:00"))).toBe(
+      "2024-05-15T10:00:00.000Z/2024-05-15T10:00:00.000Z"
+    );
+  });
+
+  it("should tell a duration from a month name", () => {
+    expect(yuga.interval("Mon, 15 Apr 2024 10:00:00 +0000/2024-04-16T10:00:00Z").isValid()).toBe(
+      true
+    );
+    expect(String(yuga.interval("2024-05-15T00:00:00Z/+P1D"))).toBe(
+      "2024-05-15T00:00:00.000Z/2024-05-16T00:00:00.000Z"
+    );
+  });
+
+  it("should be invalid for a string with no slash", () => {
+    expect(yuga.interval("2024-05-15").isValid()).toBe(false);
+  });
+
+  it("should read units in the locale and chronology of the other interval", () => {
+    const a = yuga.interval("2024-05-15T12:00:00Z/2024-05-15T13:00:00Z");
+    const hebrew = yuga.interval(
+      yuga("2024-05-01T12:00:00Z").chronology("hebrew"),
+      yuga("2024-05-01T13:00:00Z").chronology("hebrew")
+    );
+
+    expect(a.isSame(a.locale("en-gb"), "week")).toBe(true);
+    expect(yuga.interval("2024-05-01T12:00:00Z/2024-05-01T13:00:00Z").isSame(hebrew, "month")).toBe(
+      true
+    );
+  });
+
+  it("should move an end given as an instance into the start's zone, locale and chronology", () => {
+    expect(
+      yuga
+        .interval(yuga("2024-05-15T10:00:00Z").tz("Asia/Tokyo"), yuga("2024-05-16T10:00:00Z"))
+        .end.tz()
+    ).toBe("Asia/Tokyo");
+    expect(
+      yuga
+        .interval(yuga("2024-05-15T10:00:00Z").locale("fr"), yuga("2024-05-16T10:00:00Z"))
+        .end.locale()
+    ).toBe("fr");
+    expect(
+      yuga
+        .interval(yuga("2024-05-15T10:00:00Z").chronology("hebrew"), yuga("2024-05-16T10:00:00Z"))
+        .end.chronology()
+    ).toBe("hebrew");
+  });
+
+  it("should count days across an offset change of a fraction of an hour", () => {
+    expect(
+      yuga
+        .interval(yuga.tz("1919-06-01", "Asia/Kathmandu"), yuga.tz("1921-06-01", "Asia/Kathmandu"))
+        .count("day")
+    ).toBe(731);
+  });
+
+  it("should engulf itself", () => {
+    const v = yuga.interval("2024-05-15T00:00:00Z", "2024-05-16T00:00:00Z");
+
+    expect(v.engulfs(v)).toBe(true);
+  });
+
+  it("should divide equally with edge counts", () => {
+    expect(yuga.interval(0, 10).divideEqually(Infinity)).toEqual([]);
+    expect(yuga.interval(1e12, 1e12 + 10).divideEqually(20)).toHaveLength(10);
+  });
+
+  it("should format a range in the chronology", () => {
+    const start = yuga("2024-05-15T10:00:00Z").chronology("hebrew");
+    const v = yuga.interval(start, yuga("2024-05-16T10:00:00Z"));
+
+    expect(v.formatRange()).toBe(
+      new Intl.DateTimeFormat("en", { dateStyle: "medium", calendar: "hebrew" }).formatRange(
+        start.valueOf(),
+        v.end.valueOf()
+      )
+    );
+  });
+
+  it("should not share a formatter between options that hold objects", () => {
+    const v = yuga.interval("2024-05-15T22:00:00Z/2024-05-16T01:00:00Z");
+
+    expect(v.formatRange(<never>{ timeZone: { toString: () => "Asia/Tokyo" } })).not.toBe(
+      v.formatRange(<never>{ timeZone: { toString: () => "America/Los_Angeles" } })
     );
   });
 });
