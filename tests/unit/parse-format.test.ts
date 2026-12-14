@@ -733,3 +733,161 @@ describe("Bad input", () => {
     expect(() => yuga.parseFormat("6th May 2024", <never>Object.create(null))).not.toThrow();
   });
 });
+
+describe("parseFormat clock fields and preferredOrder", () => {
+  it("should ignore a preferredOrder other than MDY, DMY or YMD", () => {
+    for (const preferredOrder of <never[]>["foo", "", "mdy", "YDM"]) {
+      for (const text of ["03/04/05", "03/04", "03/04/2024", "15 2024"]) {
+        expect(yuga.parseFormat(text, { preferredOrder })).toBe(yuga.parseFormat(text));
+      }
+    }
+    expect(yuga.parseFormat("03/04/05", { preferredOrder: <"MDY">"foo" })).toBe("MM/DD/YY");
+    expect(yuga.parseFormat("03/04", { preferredOrder: <"MDY">"foo" })).toBe("MM/DD");
+  });
+
+  it("should place a number after an explicit time as the next clock field", () => {
+    const cases: [string, string][] = [
+      ["2024-01-15 10:20 30", "YYYY-MM-DD H:mm ss"],
+      ["2024-01-15 10:20:30 45", "YYYY-MM-DD H:mm:ss 45"],
+      ["February 6th, 2014 9.20 00", "MMMM Do, YYYY H.mm ss"],
+      ["May 4 2024 9.20 15", "MMMM D YYYY H.mm ss"],
+    ];
+
+    for (const [text, expected] of cases) {
+      const format = yuga.parseFormat(text)!;
+      expect(format).toBe(expected);
+      const date = yuga.utc(text, format);
+      expect(date.isValid()).toBe(true);
+      expect(date.format(format)).toBe(text);
+    }
+    expect(yuga.utc("2024-01-15 10:20 30", "YYYY-MM-DD H:mm ss").toISOString()).toBe(
+      "2024-01-15T10:20:30.000Z"
+    );
+    expect(yuga.utc("2024-01-15 10:20:30 45", "YYYY-MM-DD H:mm:ss 45").toISOString()).toBe(
+      "2024-01-15T10:20:30.000Z"
+    );
+    expect(yuga.parseFormat("10:20 11 12")).toBe("H:mm ss 12");
+  });
+});
+
+describe("parseFormat mutation gaps", () => {
+  const locale: yuga.Locale = {
+    name: "x-test",
+    months: [
+      "January",
+      "February",
+      "March",
+      "April",
+      "May",
+      "June",
+      "July",
+      "August",
+      "September",
+      "October",
+      "November",
+      "December",
+    ],
+    weekdays: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
+    ordinal: (number) => `${number}.`,
+  };
+
+  it("should read an epoch and an 8-digit date only between non-digits", () => {
+    expect(yuga.parseFormat("a1397418578")).toBe("[a]X");
+    expect(yuga.parseFormat("1434575583 9:20pm")).toBe("X h:mma");
+    expect(yuga.parseFormat("x 20240515")).toBe("[x] YYYYMMDD");
+  });
+
+  it("should read a dotted time after a month name", () => {
+    expect(yuga.parseFormat("May 9.20")).toBe("MMMM H.mm");
+    expect(yuga.parseFormat("May 10.20")).toBe("MMMM H.mm");
+    expect(yuga.parseFormat("May 9.20 x")).toBe("MMMM H.mm [x]");
+    expect(yuga.parseFormat("May 9.20 +0100")).toBe("MMMM H.mm ZZ");
+  });
+
+  it("should read an offset only as one", () => {
+    expect(yuga.parseFormat("10:20 +1000")).toBe("H:mm ZZ");
+    expect(yuga.parseFormat("10:20 +0100 x")).toBe("H:mm ZZ [x]");
+  });
+
+  it("should read the year of a YMD date with a short month and a long day", () => {
+    expect(yuga.parseFormat("2024-5-15")).toBe("YYYY-M-D");
+    expect(yuga.parseFormat("12/0/2024", { preferredOrder: "MDY" })).toBe("MM/D/YYYY");
+  });
+
+  it("should use the Gregorian calendar for the order of a locale", () => {
+    expect(yuga.parseFormat("03/04/2024", { locale: "fa-AF" })).toBe("MM/DD/YYYY");
+  });
+
+  it("should add no names for a missing list", () => {
+    expect(yuga.parseFormat("Stryker was here")).toBeNull();
+  });
+
+  it("should read a weekday name by its first letters near a number", () => {
+    expect(yuga.parseFormat("x Mo", { locale })).toBeNull();
+    expect(yuga.parseFormat("5 x Mo", { locale })).toBe("H [x] [Mo]");
+    expect(yuga.parseFormat("2024 , Mo", { locale })).toBe("YYYY , dd");
+  });
+
+  it("should read a mixed-case meridiem", () => {
+    expect(yuga.parseFormat("9:20 Pm")).toBe("h:mm A");
+  });
+
+  it("should read the order of 3 numbers by their sizes", () => {
+    expect(yuga.parseFormat("99/05/06", { preferredOrder: "MDY" })).toBe("YY/MM/DD");
+    expect(yuga.parseFormat("0012/05/06", { preferredOrder: "MDY" })).toBe("YYYY/MM/DD");
+    expect(yuga.parseFormat("03/04/32", { preferredOrder: "YMD" })).toBe("DD/MM/YY");
+    expect(yuga.parseFormat("03/04/024", { preferredOrder: "YMD" })).toBe("DD/MM/YYYY");
+  });
+
+  it("should read the order of 2 numbers by their sizes", () => {
+    expect(yuga.parseFormat("13/15", { preferredOrder: "MDY" })).toBe("DD/MM");
+    expect(yuga.parseFormat("12/05", { preferredOrder: "MDY" })).toBe("MM/DD");
+  });
+
+  it("should read 8 digits as a date only within the bounds", () => {
+    for (const input of ["20240015", "20240100", "20240132"]) {
+      expect(yuga.parseFormat(input)).toBeNull();
+    }
+    expect(yuga.parseFormat("20240515 May 5")).toBe("YYYYMMDD MMMM H");
+  });
+
+  it("should read two times in a row", () => {
+    expect(yuga.parseFormat("10:20 11:30")).toBe("H:mm H:mm");
+  });
+
+  it("should remove the brackets of an ordinal", () => {
+    expect(yuga.parseFormat("6th May", { locale: { ...locale, ordinal: (n) => `[${n}th]` } })).toBe(
+      "Do MMMM"
+    );
+    expect(yuga.parseFormat("6th May", { locale: { ...locale, ordinal: (n) => `${n}[th]` } })).toBe(
+      "D[th] MMMM"
+    );
+    expect(yuga.parseFormat("6th May", { locale: { ...locale, ordinal: (n) => `[${n}]th` } })).toBe(
+      "D[th] MMMM"
+    );
+  });
+
+  it("should not read a number of 3 digits as a year, day, hour or meridiem hour", () => {
+    expect(yuga.parseFormat("May '123")).toBe("MMMM '123");
+    expect(yuga.parseFormat("101st May")).toBe("101[st] MMMM");
+    expect(yuga.parseFormat("123 pm")).toBeNull();
+    expect(yuga.parseFormat("2024-01-15 123")).toBe("YYYY-MM-DD 123");
+  });
+
+  it("should read the first of two month names", () => {
+    expect(yuga.parseFormat("May 15 June")).toBe("MMMM YY MMMM");
+  });
+
+  it("should read a meridiem name only before a number", () => {
+    expect(yuga.parseFormat("pm-9:20")).toBe("[pm]-H:mm");
+    expect(yuga.parseFormat("2024 pm")).toBe("YYYY [pm]");
+  });
+
+  it("should read the numbers after a month name and a day as a clock", () => {
+    expect(yuga.parseFormat("May 4 1 2 3")).toBe("MMMM D H m s");
+  });
+
+  it("should read a 12 next to a year not at the start", () => {
+    expect(yuga.parseFormat("x 12 2024")).toBe("[x] M YYYY");
+  });
+});

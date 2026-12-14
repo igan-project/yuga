@@ -21,7 +21,10 @@ const dates = fc
 /**
  * Epoch milliseconds from 1000 to 9999 (4-digit years), DST transitions included.
  */
-const epochs = fc.integer({ min: Date.UTC(1000, 0, 2), max: Date.UTC(9999, 11, 30) });
+const epochs = fc.integer({
+  min: Date.UTC(1000, 0, 2),
+  max: Date.UTC(9999, 11, 30),
+});
 
 const pad = (value: number, length = 2) => String(value).padStart(length, "0");
 
@@ -378,4 +381,29 @@ describe("yugajs/extension/iso", () => {
       }
     }
   );
+});
+
+describe("ISO strings, edge cases", () => {
+  it("should hand text that isn't ISO to Date", () => {
+    // NOTE: Whatever Date makes of it, WebKit's Date reads no year-first text.
+    expect(+yuga("2024 May 15")).toBe(Date.parse("2024 May 15"));
+  });
+
+  it("should read an hour without minutes", () => {
+    expect(yuga("2024-05-15T10Z").toISOString()).toBe("2024-05-15T10:00:00.000Z");
+  });
+
+  it("should read an offset hour of 20 to 23", () => {
+    expect(yuga("20240515T1020+2300").toISOString()).toBe("2024-05-14T11:20:00.000Z");
+  });
+
+  it("should read an offset with seconds and no colon", () => {
+    expect(yuga("20240515T102030+053015").toISOString()).toBe("2024-05-15T04:50:15.000Z");
+  });
+
+  it("should not take the zone of an annotation when a format is given", () => {
+    expect(yuga("2024-05-15[Europe/Paris]", "YYYY-MM-DD").format("Z")).toBe(
+      yuga("2024-05-15").format("Z")
+    );
+  });
 });

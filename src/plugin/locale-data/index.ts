@@ -94,8 +94,13 @@ export const localeData: yugaType.Plugin<undefined> = (_, yuga) => {
     // NOTE: A new locale object replaces the old one (instances look it up by name), so the caches
     // keyed by the locale (localized formats, meridiems) start over. Its own properties are copied
     // as they are, `Intl` locales' lazy names stay lazy (getters), and their getters are replaced
-    // by the update, so a name list is never assigned.
-    const updated = Object.defineProperties({}, Object.getOwnPropertyDescriptors(locale));
+    // by the update, so a name list is never assigned. The copy is configurable, so a frozen locale
+    // (or one with fixed properties) can be updated.
+    const descriptors = Object.getOwnPropertyDescriptors(locale);
+
+    Object.values(descriptors).forEach((descriptor) => (descriptor.configurable = true));
+
+    const updated = Object.defineProperties({}, descriptors);
 
     // NOTE: No partial (or one that isn't an object) updates nothing.
     for (const [property, value] of Object.entries(partial ?? {})) {

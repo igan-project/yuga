@@ -201,31 +201,41 @@ const indexOfName = (lower: string, names: readonly string[] | undefined, length
 };
 
 /**
- * The lowercase meridiems of each locale and whether they're after noon, built once per locale from
- * what `format` gives for every hour (`AM` / `PM` without a `meridiem`).
+ * The meridiems of each locale and whether they're after noon, built once per locale from what
+ * `format` gives for every hour (`AM` / `PM` without a `meridiem`), for `A` (its `meridiem` with
+ * `lower` false) and for `a` (`lower` true), as Day.js does.
  */
-const meridiems = new WeakMap<yuga.Locale, Map<string, boolean>>();
+const meridiems = new WeakMap<
+  yuga.Locale,
+  [upper: Map<string, boolean>, lower: Map<string, boolean>]
+>();
 
 /**
  * Whether a meridiem is after noon in a locale, case-insensitively (Day.js's `customParseFormat`
  * matches the locale's `meridiem` too). `undefined` when it isn't one of the locale's.
  */
-const isAfternoon = (input: string, localeData: yuga.Locale): boolean | undefined => {
+const isAfternoon = (
+  input: string,
+  localeData: yuga.Locale,
+  lower: boolean
+): boolean | undefined => {
   let periods = meridiems.get(localeData);
 
   if (!periods) {
-    meridiems.set(localeData, (periods = new Map()));
+    meridiems.set(localeData, (periods = [new Map(), new Map()]));
     // NOTE: Some locales name more than two periods (Day.js's `ru` has times of day), the first
     // hour with a word decides it, so the hours go backwards.
     for (let hour = 24; hour--;) {
-      periods.set(
-        (localeData.meridiem?.(hour, 0, false) ?? (hour < 12 ? "am" : "pm")).toLowerCase(),
-        hour > 11
-      );
+      for (const isLower of [false, true]) {
+        periods[+isLower]!.set(
+          (localeData.meridiem?.(hour, 0, isLower) ?? (hour < 12 ? "am" : "pm")).toLowerCase(),
+          hour > 11
+        );
+      }
     }
   }
 
-  return periods.get(input.toLowerCase());
+  return periods[+lower]!.get(input.toLowerCase());
 };
 
 /**
@@ -357,11 +367,11 @@ const fromMatch = (
       const name = nameOf(
         raw,
         ends && !tokens[index + 1],
-        (text) => isAfternoon(text, localeData) !== undefined
+        (text) => isAfternoon(text, localeData, token === "a") !== undefined
       );
 
       if (name === undefined) return NaN;
-      pm = isAfternoon(name, localeData);
+      pm = isAfternoon(name, localeData, token === "a");
     } else if (token === "Z" || token === "ZZ") {
       written = raw;
       offset = (raw[0] === "-" ? -1 : 1) * (+raw.slice(1, 3) * 60 + +raw.slice(3).slice(-2));

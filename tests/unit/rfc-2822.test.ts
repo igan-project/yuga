@@ -139,6 +139,19 @@ describe("RFC 2822 parsing", () => {
     }
   });
 
+  it("should read a comment right before the zone", () => {
+    expect(yuga("Mon, 01 Jan 2024 10:00:00(c)GMT").valueOf()).toBe(Date.UTC(2024, 0, 1, 10));
+  });
+
+  it("should keep GMT as Z for the formatted offset", () => {
+    expect(yuga.parseZone("Mon, 01 Jan 2024 10:00:00 GMT").format()).toBe("2024-01-01T10:00:00Z");
+  });
+
+  it("should read the limits of the offset, +2300 and +0059", () => {
+    expect(yuga("Mon, 01 Jan 2024 10:00:00 +2300").valueOf()).toBe(Date.UTC(2023, 11, 31, 11));
+    expect(yuga("Mon, 01 Jan 2024 10:00:00 +0059").valueOf()).toBe(Date.UTC(2024, 0, 1, 9, 1));
+  });
+
   it("should read the optional parts", () => {
     const epoch = Date.UTC(2024, 0, 1, 10);
 

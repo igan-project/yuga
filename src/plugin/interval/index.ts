@@ -371,8 +371,9 @@ const fromParts = (start: unknown, end: unknown, span?: unknown): Interval => {
   return new Interval(first, end === undefined ? shift(first, partsOf(span), 1) : instanceOf(end));
 };
 
-// NOTE: The offset at the end of an ISO 8601 time (`Z`, `+02`, `-05:00`).
-const offsetPattern = /(z|[+-]\d\d(:?\d\d)?)$/i;
+// NOTE: The offset at the end of an ISO 8601 time (`Z`, `+02`, `-05:00`), before an RFC 9557
+// annotation (`[Europe/Paris]`) if there is one. Its first group is the offset.
+const offsetPattern = /(z|[+-]\d\d(:?\d\d)?)(\[[^\]]*\])?$/i;
 
 /**
  * The end of an ISO 8601 interval with its missing parts from the start: the date's from the left
@@ -387,8 +388,15 @@ const complete = (start: string, end: string): string => {
   let [endDate = "", endTime = time] =
     /[t ]/i.test(end) || !end.includes(":") ? end.split(/[t ]/i) : ["", end];
 
-  if (endTime && time && !offsetPattern.test(endTime)) {
-    endTime += offsetPattern.exec(time)?.[0] ?? "";
+  if (endTime && time) {
+    // NOTE: The offset goes before the end's annotation.
+    const note = endTime.indexOf("[");
+    const clock = note < 0 ? endTime : endTime.slice(0, note);
+
+    if (!offsetPattern.test(clock)) {
+      endTime =
+        clock + (offsetPattern.exec(time)?.[1] ?? "") + (note < 0 ? "" : endTime.slice(note));
+    }
   }
 
   return date.slice(0, date.length - endDate.length) + endDate + (endTime ? `T${endTime}` : "");
@@ -400,7 +408,8 @@ const isDuration = (part: string): boolean => /^[+-]?P/i.test(part);
  * An ISO 8601 interval, `start/end`, `start/duration` or `duration/end`.
  */
 const fromISO = (text: string): Interval => {
-  const [start = "", end, extra] = text.split("/");
+  // NOTE: A `/` in an annotation (`[Europe/Paris]`) is not the interval's.
+  const [start = "", end, extra] = text.split(/\/(?![^[]*\])/);
 
   return end === undefined || extra !== undefined
     ? fromParts(null, null)
@@ -813,9 +822,14 @@ const formatter = (
     calendar: $k === "iso8601" ? undefined : $k,
     ...(options ?? { dateStyle: "medium" }),
   };
+
+  // NOTE: The system's time zone is read for each formatter (about 150 ns, against 40 µs to build
+  // one) and keyed by its id: `TZ` can change at runtime, a formatter of the old zone isn't reused
+  // (https://github.com/igan-project/yuga/issues/266).
+  settings.timeZone ??= factory.tz.guess();
   const entries = options == null ? undefined : Object.entries(settings);
   const key = !entries
-    ? `${$l} ${$k} ${$z}`
+    ? `${$l} ${$k} ${settings.timeZone}`
     : entries.every(([, value]) => primitives.has(typeof value))
       ? `${$l} ${JSON.stringify(entries.map(([name, value]) => [name, typeof value, value]))}`
       : undefined;
@@ -874,18 +888,21 @@ const xor = (intervals: readonly Interval[]): Interval[] => {
       item.isValid() ? [<const>[item.start.$e, 1, item], <const>[item.end.$e, -1, item]] : []
     )
     .toSorted((a, b) => a[0] - b[0] || b[1] - a[1]);
-  let depth = 0;
-  let open: (typeof events)[number] | undefined;
+  const active: Interval[] = [];
+  let last = 0;
 
   for (const event of events) {
-    depth += event[1];
+    // NOTE: The interval left covering from the last event, not one that has just ended.
+    const [only] = active;
 
-    if (depth === 1) {
-      open = event;
-    } else {
-      if (open && open[0] < event[0]) result.push(between(open[2].start, open[0], event[0]));
-      open = undefined;
+    if (only && active.length === 1 && last < event[0]) {
+      result.push(between(only.start, last, event[0]));
     }
+
+    if (event[1] === 1) active.push(event[2]);
+    else active.splice(active.indexOf(event[2]), 1);
+
+    last = event[0];
   }
 
   return merge(result);

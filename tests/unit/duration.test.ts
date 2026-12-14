@@ -1090,3 +1090,80 @@ describe.runIf(inspect)("inspect", () => {
     expect(inspect!({ wait: yuga.duration(5000) })).toBe("{ wait: Duration<PT5S> }");
   });
 });
+
+const humanizeWith = (d: string) => {
+  relativeTime({ thresholds: [{ l: "dd", d: <yuga.Unit>d }] }, Yuga, yuga);
+  try {
+    return yuga.duration(21, "days").humanize();
+  } finally {
+    relativeTime(undefined, Yuga, yuga);
+  }
+};
+
+describe("duration humanize thresholds name their unit in any spelling", () => {
+  it.each([
+    ["day", ["day", "days", "d"]],
+    ["week", ["week", "weeks", "w"]],
+  ] as const)("Should read every spelling of %s like its long singular name", (name, spellings) => {
+    const expected = humanizeWith(name);
+    expect(expected).toBe(name === "day" ? "21 days" : "3 days");
+    for (const spelling of spellings) {
+      expect(humanizeWith(spelling)).toBe(expected);
+    }
+  });
+
+  it("Should read a week and a millisecond threshold", () => {
+    expect(humanizeWith("week")).toBe("3 days");
+    relativeTime(
+      {
+        thresholds: [
+          { l: "ss", r: 0.5, d: "millisecond" },
+          { l: "s", d: "second" },
+        ],
+      },
+      Yuga,
+      yuga
+    );
+    try {
+      expect(yuga.duration(0).humanize()).toBe("0 seconds");
+    } finally {
+      relativeTime(undefined, Yuga, yuga);
+    }
+  });
+});
+
+describe("duration mutation gaps", () => {
+  it("Should format SSS with milliseconds", () => {
+    expect(yuga.duration(1234).format("SSS")).toBe("234");
+  });
+
+  it("Should parse ISO strings strictly and with signs on every part", () => {
+    expect(yuga.duration("xP1D").asMilliseconds()).toBeNaN();
+    expect(yuga.duration("P10Y").years()).toBe(10);
+    expect(yuga.duration("P-1Y-1W-1DT-1H-1M-1S").toISOString()).toBe("-P1Y8DT1H1M1S");
+  });
+
+  it("Should print seconds with more than 3 decimals and the sign of a single part", () => {
+    expect(yuga.duration({ seconds: 1.0005 }).toISOString()).toBe("PT1.0005S");
+    expect(yuga.duration({ years: -1 }).toISOString()).toBe("-P1Y");
+    expect(yuga.duration({ months: -1 }).toISOString()).toBe("-P1M");
+    expect(yuga.duration({ minutes: -1 }).toISOString()).toBe("-PT1M");
+    expect(yuga.duration({ seconds: -1 }).toISOString()).toBe("-PT1S");
+  });
+
+  it("Should give the suffix of a duration under a second without rounding", () => {
+    expect(yuga.duration(-500).humanize({ round: false, withSuffix: true })).toBe(
+      "a few seconds ago"
+    );
+    expect(yuga.duration(0).humanize({ round: false, withSuffix: true })).toBe("a few seconds ago");
+  });
+
+  it("Should round nanoseconds in toTemporal and read them from a Temporal.Duration", () => {
+    expect(yuga.duration({ milliseconds: 0.0000016 }).toTemporal()!.nanoseconds).toBe(2);
+    expect(yuga.duration(Temporal.Duration.from({ nanoseconds: 2e6 })).asMilliseconds()).toBe(2);
+  });
+
+  it("Should fall back to 0 for an undefined part", () => {
+    expect(yuga.duration({ hours: undefined, minutes: 5 }).format("H:m")).toBe("0:5");
+  });
+});

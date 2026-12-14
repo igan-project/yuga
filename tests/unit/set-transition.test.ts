@@ -191,6 +191,38 @@ const nearTransition = fc
     return { zone, epoch: list[index % list.length]! + minutes * 6e4 + milliseconds };
   });
 
+/**
+ * Mocks the transitions of a zone: the nearest of the real one and a fake one every 12 hours (the
+ * offsets stay the real ones), `null` past the range of dates.
+ */
+const mockTransitions = (zone: string) => {
+  const step = 432e5;
+  const { prototype } = Temporal.ZonedDateTime;
+  const getTimeZoneTransition = <(this: Temporal.ZonedDateTime, direction: string) => unknown>(
+    prototype.getTimeZoneTransition
+  );
+
+  return vi.spyOn(prototype, "getTimeZoneTransition").mockImplementation(<
+    typeof prototype.getTimeZoneTransition
+  >function (this: Temporal.ZonedDateTime, direction: string) {
+    if (this.timeZoneId !== zone) return getTimeZoneTransition.call(this, direction);
+
+    const next = direction === "next";
+    const previous = Math.floor(this.epochMilliseconds / step) * step;
+    const fake = next ? previous + step : previous;
+    const real = <Temporal.ZonedDateTime | null>getTimeZoneTransition.call(this, direction);
+    const epoch = real
+      ? next
+        ? Math.min(real.epochMilliseconds, fake)
+        : Math.max(real.epochMilliseconds, fake)
+      : fake;
+
+    return Math.abs(epoch) > 8.64e15
+      ? null
+      : Temporal.Instant.fromEpochMilliseconds(epoch).toZonedDateTimeISO(zone);
+  });
+};
+
 describe("set across a change of offset", () => {
   test.prop([nearTransition, field], { numRuns: 3000 })(
     "the same as Temporal's with, and toZonedDateTime without the offset",
@@ -269,5 +301,41 @@ describe("set across a change of offset", () => {
     } finally {
       spy.mockRestore();
     }
+  });
+
+  describe("with a transition every 12 hours added to the real ones", () => {
+    it("should prefer the offset of the instance only when it's valid for the wall clock", () => {
+      // NOTE: Chicago falls back at 02:00 CDT on 2024-11-03. Not read anywhere else in this file.
+      const zone = "America/Chicago";
+      const spy = mockTransitions(zone);
+
+      try {
+        const second = yuga("2024-11-03T07:30:00Z").tz(zone);
+        const first = yuga("2024-11-03T06:30:00Z").tz(zone);
+
+        expect(fromWall([2024, 10, 3, 1, 30, 0, 0], zone, second)).toBe(
+          Date.parse("2024-11-03T01:30:00-06:00")
+        );
+        expect(fromWall([2024, 10, 3, 3, 0, 0, 0], zone, first)).toBe(
+          Date.parse("2024-11-03T03:00:00-06:00")
+        );
+      } finally {
+        spy.mockRestore();
+      }
+    });
+
+    it("should be NaN past the range of dates, with and without an instance", () => {
+      const zone = "Pacific/Honolulu";
+      const spy = mockTransitions(zone);
+
+      try {
+        const wall: Wall = [275760, 8, 13, 0, 0, 0, 0];
+
+        expect(fromWall(wall, zone)).toBeNaN();
+        expect(fromWall(wall, zone, yuga(8.6e15).tz("Pacific/Honolulu"))).toBeNaN();
+      } finally {
+        spy.mockRestore();
+      }
+    });
   });
 });

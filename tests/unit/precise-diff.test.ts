@@ -1,3 +1,4 @@
+// cspell:ignore truncx xtrunc
 import { preciseDiff } from "@/extension/precise-diff/index.js";
 import { yuga } from "@/index.js";
 import { test } from "@fast-check/vitest";
@@ -209,7 +210,11 @@ describe("preciseDiff", () => {
       const b = yuga.utc("2024-03-30T23:00");
 
       expect(a.preciseDiff(b).toISOString()).toBe("P1D");
-      expect(a.preciseDiff(b, true)).toMatchObject({ days: 1, hours: 0, firstDateWasLater: true });
+      expect(a.preciseDiff(b, true)).toMatchObject({
+        days: 1,
+        hours: 0,
+        firstDateWasLater: true,
+      });
       expect(yuga.preciseDiff(a, b)).toBe("1 day");
       expect(yuga.preciseDiff(b, a)).toBe("23 hours");
       expect(b.preciseDiff(a, true)).toMatchObject({
@@ -410,7 +415,11 @@ describe("preciseDiff", () => {
       (first, second, tz, [largest, smallest], mode) => {
         const a = at(first, tz);
         const b = at(second, tz === "UTC" ? undefined : tz);
-        const span = a.preciseDiff(b, { largest, smallest, roundingMode: mode });
+        const span = a.preciseDiff(b, {
+          largest,
+          smallest,
+          roundingMode: mode,
+        });
 
         try {
           expect(parts(span)).toEqual(temporalParts(temporal(a, b, largest, smallest, mode)));
@@ -544,9 +553,11 @@ describe("preciseDiff", () => {
                   : (mode === "halfExpand") === quotient > 0
                     ? high
                     : low;
-      const span = yuga
-        .utc(difference)
-        .preciseDiff(yuga.utc(0), { largest: "hour", smallest, roundingMode: mode });
+      const span = yuga.utc(difference).preciseDiff(yuga.utc(0), {
+        largest: "hour",
+        smallest,
+        roundingMode: mode,
+      });
 
       expect(span.asMilliseconds()).toBe(expected * size + 0);
       // NOTE: The other way round is the same amount, rounded toward the other side.
@@ -722,5 +733,27 @@ describe("preciseDiff", () => {
       expect(yuga.preciseDiff("2025-01-31", "2025-03-01")).toBe("1 month 1 day");
       expect(moments(moment.utc("2025-03-01"), moment.utc("2025-01-31"))).toBe("1 month 1 day");
     });
+  });
+});
+
+describe("preciseDiff, edge cases", () => {
+  it("should return NaN for an unknown rounding mode", () => {
+    for (const roundingMode of ["truncx", "xtrunc", "bogus"]) {
+      expect(
+        yuga("2025-03-01")
+          .preciseDiff("2024-01-31", { roundingMode: <never>roundingMode })
+          .asMilliseconds()
+      ).toBeNaN();
+    }
+  });
+
+  it("should step back twice when the earlier time of day falls in a DST gap", () => {
+    useSystemZone("America/New_York");
+
+    expect(yuga("2026-03-08T03:10").preciseDiff("2026-03-07T02:30").toISOString()).toBe("PT23H40M");
+  });
+
+  it("should be NaN in the object form when the span is out of range", () => {
+    expect(yuga.utc(-8.64e15).preciseDiff(yuga.utc(8.64e15), true).years).toBeNaN();
   });
 });

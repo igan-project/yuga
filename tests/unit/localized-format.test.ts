@@ -1,6 +1,7 @@
 import { customParseFormat } from "@/extension/custom-parse-format/index.js";
 import { localizedFormat } from "@/extension/localized-format/index.js";
 import { yuga } from "@/index.js";
+import { localeData } from "@/plugin/locale-data/index.js";
 import dayjs from "dayjs";
 import customParseFormatPlugin from "dayjs/plugin/customParseFormat.js";
 import dayjsLocalizedFormat from "dayjs/plugin/localizedFormat.js";
@@ -133,7 +134,10 @@ const intl = (name: string, token: string, date: string): string => {
   const [dateStyle, timeStyle] = styles[token]!;
   const weekday = new Intl.DateTimeFormat(name, { weekday: "long" }).format(new Date(date));
 
-  return new Intl.DateTimeFormat(name, <Intl.DateTimeFormatOptions>{ dateStyle, timeStyle })
+  return new Intl.DateTimeFormat(name, <Intl.DateTimeFormatOptions>{
+    dateStyle,
+    timeStyle,
+  })
     .formatToParts(new Date(date))
     .map(({ type, value }) =>
       type === "year" ? String(new Date(date).getFullYear()) : type === "weekday" ? weekday : value
@@ -213,7 +217,12 @@ describe("localized formats in other locales", () => {
     const custom = {
       ...yuga.en,
       name: "custom",
-      formats: { LT: "HH[h]mm", L: "YYYY.MM.DD", LL: "D MMMM YYYY", ll: "D/M/YY" },
+      formats: {
+        LT: "HH[h]mm",
+        L: "YYYY.MM.DD",
+        LL: "D MMMM YYYY",
+        ll: "D/M/YY",
+      },
     };
     const instance = yuga(dates[0]).locale(custom);
 
@@ -233,5 +242,42 @@ describe("localized formats in other locales", () => {
     expect(instance.format("LLL")).toBe(dayjs(dates[0]).format("LLL"));
     expect(instance.format("lll")).toBe(dayjs(dates[0]).format("lll"));
     expect(yuga("05/15/2024", "L", custom).format("YYYY-MM-DD")).toBe("2024-05-15");
+  });
+});
+
+describe("localized format, edge cases", () => {
+  it("should keep the digits of a short date in a locale with other digits", () => {
+    yuga.plug(localeData);
+
+    expect(yuga("2024-05-15").locale("fa").localeData().longDateFormat("L")).toBe("YYYY/M/D");
+  });
+
+  it("should keep brackets of a locale's long format in its short form", () => {
+    const locale: yuga.Locale = {
+      name: "bracketed-ll",
+      months: [
+        "January",
+        "February",
+        "March",
+        "April",
+        "May",
+        "June",
+        "July",
+        "August",
+        "September",
+        "October",
+        "November",
+        "December",
+      ],
+      weekdays: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
+      ordinal: String,
+      formats: { LL: "[MMMM] D MMMM YYYY" },
+    };
+
+    expect(yuga("2024-05-15").locale(locale).format("ll")).toBe("MMMM 15 May 2024");
+  });
+
+  it("should keep a bracketed long token literal when parsing", () => {
+    expect(yuga("LL May 15, 2024", "[LL] LL").format("YYYY-MM-DD")).toBe("2024-05-15");
   });
 });

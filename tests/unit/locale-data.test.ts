@@ -352,4 +352,75 @@ describe("Bad input", () => {
     expect(yuga.months()).toEqual(months);
     expect(yuga.updateLocale(<never>1, {})).toBeNull();
   });
+
+  it("should update a frozen locale, or one with a fixed property", () => {
+    const months = yuga.en.months.toReversed();
+
+    yuga.locale(<never>Object.freeze({ ...yuga.en, name: "xx-frozen" }), undefined, true);
+    expect(yuga.updateLocale("xx-frozen", { months })?.months).toEqual(months);
+    expect(yuga.updateLocale("xx-frozen", { weekStart: 3 })?.weekStart).toBe(3);
+
+    const fixed = { ...yuga.en, name: "xx-fixed" };
+    Object.defineProperty(fixed, "weekStart", { value: 2, writable: false, configurable: false });
+    yuga.locale(<never>fixed, undefined, true);
+    expect(yuga.updateLocale("xx-fixed", { months })?.weekStart).toBe(2);
+    expect(yuga.updateLocale("xx-fixed", { weekStart: 4 })?.weekStart).toBe(4);
+  });
+
+  it("should merge only objects into objects, and replace anything else", () => {
+    yuga.locale(
+      <never>{ ...yuga.en, name: "xx-merge", own: { a: 1 }, fn: () => "x", nul: null },
+      undefined,
+      true
+    );
+    const value = { b: 2 };
+    const updated = <Record<string, unknown>>(
+      (<unknown>(
+        yuga.updateLocale("xx-merge", <never>{ own: "text", fn: value, nul: value, fresh: value })
+      ))
+    );
+
+    expect(updated["own"]).toBe("text");
+    expect(updated["fn"]).toBe(value);
+    expect(updated["nul"]).toBe(value);
+    expect(updated["fresh"]).toBe(value);
+  });
+
+  it("should define updated properties as plain, writable ones", () => {
+    yuga.locale(<never>{ ...yuga.en, name: "xx-merge" }, undefined, true);
+
+    expect(
+      Object.getOwnPropertyDescriptor(yuga.updateLocale("xx-merge", { weekStart: 1 }), "weekStart")
+    ).toEqual({ value: 1, writable: true, enumerable: true, configurable: true });
+  });
+
+  it("should not define $months on a locale that had none", () => {
+    yuga.locale(<never>{ ...yuga.en, name: "xx-merge" }, undefined, true);
+    const upper = yuga.en.months.map((name) => name.toUpperCase());
+
+    yuga.updateLocale("xx-merge", { months: [...yuga.en.months] });
+    expect(yuga.updateLocale("xx-merge", <never>{ $months: upper })?.$months).toEqual(upper);
+  });
+
+  it("should leave $months of a locale that has it writable", () => {
+    yuga("2024-05-15").locale("ru");
+    const updated = yuga.updateLocale("ru", { months: [...yuga.en.months] })!;
+
+    expect(Object.getOwnPropertyDescriptor(updated, "$months")).toMatchObject({
+      value: undefined,
+      writable: true,
+    });
+  });
+});
+
+describe("Mutation gaps of longDateFormat and meridiem", () => {
+  it("should anchor the long date format key", () => {
+    expect(yuga().localeData().longDateFormat("LTX")).toBeNull();
+    expect(yuga().localeData().longDateFormat("xLT")).toBeNull();
+  });
+
+  it("should give PM at noon on a locale without a meridiem", () => {
+    const locale: yuga.Locale = { name: "no-meridiem", months: [], weekdays: [], ordinal: String };
+    expect(yuga().locale(locale).localeData().meridiem(12, 0, false)).toBe("PM");
+  });
 });

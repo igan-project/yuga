@@ -499,7 +499,14 @@ export const fromWall = (wall: Wall, timeZone: string | undefined, prefer?: yuga
 
       if (window && utc - 1.728e8 >= window[0] && utc + 1.728e8 < window[1]) {
         probe.setTime(utc - window[2]);
-        if (probe.getTimezoneOffset() * -6e4 === window[2]) return utc - window[2];
+        if (probe.getTimezoneOffset() * -6e4 === window[2]) {
+          // NOTE: A stale id of a time zone with this offset here but a transition nearby
+          // (https://github.com/igan-project/yuga/issues/264): `Date` a day and a half before has
+          // another offset, the cache is cleared and `Date` reads the wall clock.
+          probe.setTime(utc - window[2] - 1.2e8);
+          if (probe.getTimezoneOffset() * -6e4 === window[2]) return utc - window[2];
+          systemZone = undefined;
+        }
       }
 
       return new Date(year, month, date, hour, minute, second, millisecond).getTime();

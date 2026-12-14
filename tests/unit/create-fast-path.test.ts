@@ -95,6 +95,11 @@ describe("creating from a number, a Date or nothing", () => {
     expect(yuga.$.parse).toHaveBeenCalled();
   });
 
+  it("gives a wrapped yuga.$.parse the config of unix seconds", () => {
+    yuga.$.parse = (...args) => parse(...args);
+    expect(yuga.unix(1.7e9).valueOf()).toBe(1.7e12);
+  });
+
   it("keeps the epoch rules of the core", () => {
     expect(yuga(8.64e15 + 1).isValid()).toBe(false);
     expect(yuga(1.5).valueOf()).toBe(1);

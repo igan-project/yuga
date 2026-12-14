@@ -1,5 +1,5 @@
 {
-  "index": 8950,
+  "index": 9000,
   "extension/advanced-format": 340,
   "extension/array-support": 200,
   "extension/big-int-support": 130,
@@ -29,8 +29,8 @@
   "extension/weeks": 600,
   "plugin/duration": 2150,
   "plugin/duration-format": 2900,
-  "plugin/interval": 2550,
-  "plugin/locale-data": 450,
+  "plugin/interval": 2650,
+  "plugin/locale-data": 480,
   "plugin/min-max": 270,
   "plugin/parse-format": 2000,
   "plugin/parse-zone": 430,
