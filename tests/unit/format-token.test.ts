@@ -20,12 +20,17 @@ describe("yuga.$.formatToken", () => {
   const instance = yuga("2024-05-15T00:30:45");
 
   it("should format a token added after templates with it were used", () => {
-    // NOTE: A name no other test adds, it isn't a token yet.
-    expect(instance.format("B:mm")).toBe("B:30");
+    // NOTE: A capital letter from B to Z that isn't a token yet, its template is then used: another
+    // one on a retry, an attempt that failed may have added the first.
+    const name = Array.from({ length: 25 }, (_, index) => String.fromCodePoint(66 + index)).find(
+      (letter) => instance.format(`${letter}:mm`) === `${letter}:30`
+    );
 
-    yuga.$.formatToken("B", k);
+    expect(name).toBeDefined();
 
-    expect(instance.format("B:mm")).toBe("24:30");
+    yuga.$.formatToken(name!, k);
+
+    expect(instance.format(`${name}:mm`)).toBe("24:30");
   });
 
   it("should prefer longer tokens that share a prefix", () => {
