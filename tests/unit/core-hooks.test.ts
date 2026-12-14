@@ -122,6 +122,35 @@ afterEach(() => {
 });
 
 describe("core hooks", () => {
+  it("should add null as nothing, never a throw", () => {
+    expect(
+      yuga(0)
+        .add(<never>null, "day")
+        .valueOf()
+    ).toBe(0);
+    expect(
+      yuga(0)
+        .subtract(<never>null, "day")
+        .valueOf()
+    ).toBe(0);
+  });
+
+  it("should read a value whose class has a handler without parse as Date does", () => {
+    class Foo {
+      valueOf() {
+        return 5000;
+      }
+    }
+
+    yuga.$.handlers.set(Foo, { add: (instance) => instance });
+
+    try {
+      expect(yuga(<never>new Foo()).valueOf()).toBe(5000);
+    } finally {
+      yuga.$.handlers.delete(Foo);
+    }
+  });
+
   it("should read the extensions' values", () => {
     const values = results(names);
 
