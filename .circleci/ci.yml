@@ -82,23 +82,29 @@ jobs:
           # NOTE: The reporters after `--` replace the config's (`REPORT` isn't set here), `default` keeps
           # the log. The JUnit report is a Turbo output, so a cached run restores it.
           command: pnpm turbo test:coverage -- --reporter=default --reporter=./.circleci/junit.ts --outputFile.junit=test-results/unit.xml
-          # NOTE: `coverage/` moves on to the `coverage` job even when the per-file thresholds fail the run
-          # (Vitest writes the report first), that's when a drop matters. Steps in `teardown` default to
-          # `when: always`. When Turbo replays the task from its cache it restores `coverage/` too
-          # (`outputs` in `turbo.json`).
+          # NOTE: `coverage/` and the JUnit report move on to the `coverage` job even when the run fails
+          # (the per-file thresholds, a failing test), that's when a drop or a failure matters. Steps in
+          # `teardown` default to `when: always`, one step each so a missing one doesn't keep the other.
+          # When Turbo replays the task from its cache it restores both (`outputs` in `turbo.json`).
           teardown:
             - persist_to_workspace:
                 root: .
                 paths:
                   - coverage
+            - persist_to_workspace:
+                root: .
+                paths:
+                  - test-results/unit.xml
       - store_test_results:
           path: test-results
       - post
 
   # NOTE: Kept apart from `test`, the release gate's job: the orb's scripts run with `bash -eo pipefail`,
   # so a Codecov outage can fail the step even with `fail_on_error: false`, and then only this job is red.
-  # Informational only (see `codecov.yml`), a missing `CODECOV_TOKEN` (the project's environment
-  # variables) doesn't fail it either.
+  # Informational only (see `codecov.yml`), a missing `CODECOV_TOKEN` (the `codecov` context) doesn't
+  # fail it either. It uploads the coverage and the JUnit reports of `test` and `test-browser` (Test
+  # Analytics: failed tests in the pull request's comment, flaky tests found across runs). Each upload
+  # runs `when: always` (the orb's default), so one that fails doesn't skip the others.
   coverage:
     executor: node
     steps:
@@ -110,6 +116,16 @@ jobs:
           files: coverage/lcov.info
           disable_search: true
           flags: unit
+      - codecov/upload:
+          report_type: test_results
+          files: test-results/unit.xml
+          disable_search: true
+          flags: unit
+      - codecov/upload:
+          report_type: test_results
+          files: test-results/browser.xml
+          disable_search: true
+          flags: browser
 
   test-bundle:
     executor: node
@@ -142,6 +158,12 @@ jobs:
       - run:
           name: Test Browsers (Chromium, Firefox, WebKit) 🧭
           command: pnpm test:browser --reporter=default --reporter=./.circleci/junit.ts --outputFile.junit=test-results/browser.xml
+          # NOTE: The JUnit report moves on to the `coverage` job (Codecov) even when a test fails.
+          teardown:
+            - persist_to_workspace:
+                root: .
+                paths:
+                  - test-results/browser.xml
       - store_test_results:
           path: test-results
 
@@ -291,10 +313,16 @@ workflows:
       - analyze
       - build
       - test
-      # NOTE: After a failed `test` too, a run that fails the thresholds is still uploaded.
+      # NOTE: After a failed `test` or `test-browser` too, a run that fails the thresholds or a test is
+      # still uploaded. `test-browser` ends about a minute after `test` and no job waits for `coverage`,
+      # so the wait costs nothing. The `codecov` context holds `CODECOV_TOKEN`.
       - coverage:
+          context: codecov
           requires:
             - test:
+                - success
+                - failed
+            - test-browser:
                 - success
                 - failed
       - test-bundle:
