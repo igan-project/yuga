@@ -16,6 +16,7 @@
     ".words.txt",
     ".vitest",
     "**/__snapshots__",
-    "site"
+    "site",
+    "test-results"
   ]
 }
