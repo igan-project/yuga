@@ -106,11 +106,13 @@ export const parseZone: yugaType.Plugin<undefined> = (_, yuga, { create }) => {
       else if (config.strict && zone !== "UTC") epoch = $.parse(config, zone);
     }
 
-    // NOTE: The locale of the config, or the global one (unknown locales are the global one too).
+    // NOTE: The locale of the config, or the global one (unknown locales are the global one too),
+    // and the chronology the string was read in (`yugajs/extension/chronology`).
     return create(
       epoch,
       zone,
-      yuga.locale(<string>config.locale, undefined, true) ?? yuga.locale()
+      yuga.locale(<string>config.locale, undefined, true) ?? yuga.locale(),
+      $.calendar.chronology?.(config)
     );
   };
 };

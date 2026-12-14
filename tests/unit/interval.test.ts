@@ -1,6 +1,6 @@
 // cspell:ignore mai juin
 import { fiscal } from "@/extension/fiscal/index.js";
-import { yuga } from "@/index.js";
+import { Yuga, yuga } from "@/index.js";
 import { interval } from "@/plugin/interval/index.js";
 import { test } from "@fast-check/vitest";
 import fc from "fast-check";
@@ -1017,4 +1017,22 @@ describe("Bad input", () => {
       expect(value.count(<never>null)).toBe(value.length());
     });
   });
+});
+
+describe("formatRange of an unknown chronology", () => {
+  // NOTE: `Yuga.create` takes any chronology id: `Intl` rejects an unknown calendar, the range was
+  // written in the locale's own then (it threw a `RangeError`).
+  it.each([undefined, { dateStyle: "long" } as const, { timeZone: "Nowhere/Never" }])(
+    "should write the range in the locale's calendar with %j",
+    (options) => {
+      const start = Yuga.create(Date.UTC(2024, 4, 15), "UTC", "en", "x");
+      const range = yuga.interval(start, start.add(2, "day"));
+      const expected = yuga
+        .interval(yuga.utc("2024-05-15"), yuga.utc("2024-05-17"))
+        .formatRange(options);
+
+      expect(() => range.formatRange(options)).not.toThrow();
+      expect(range.formatRange(options)).toBe(expected);
+    }
+  );
 });

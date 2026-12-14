@@ -2,7 +2,7 @@ import { yuga } from "yugajs";
 
 /**
  * The year of the Buddhist Era of an instance: its ISO year plus 543, the same in every calendar
- * (`yugajs/extension/calendar-systems`).
+ * (`yugajs/extension/chronology`).
  */
 const year = (instance: yuga.Yuga): string => String(yuga.$.isoWallOf(instance)[0]! + 543);
 

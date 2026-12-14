@@ -1,7 +1,7 @@
 // NOTE: `diff(…, { exact: true })` in days, weeks, months, quarters and years against Temporal's
 // `until(…).total({ unit, relativeTo })`, the oracle: random pairs of epochs anywhere in the range,
 // pairs a few days or months apart, DST days, month ends, and the ends of the range.
-import { calendarSystems } from "@/extension/calendar-systems/index.js";
+import { chronology } from "@/extension/chronology/index.js";
 import { yuga } from "@/index.js";
 import { test } from "@fast-check/vitest";
 import fc from "fast-check";
@@ -9,7 +9,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import * as arb from "./arbitraries.js";
 
 beforeAll(() => {
-  yuga.extend(calendarSystems);
+  yuga.extend(chronology);
 });
 
 const units = ["day", "week", "month", "quarter", "year"] as const;
@@ -126,7 +126,7 @@ describe("diff(…, { exact: true })", () => {
       numRuns: 300,
     }
   )("should count ISO units for an instance in another calendar", ([a, b], id, unit, calendar) => {
-    const of = (epoch: number) => (id ? yuga.tz(epoch, id) : yuga(epoch)).withCalendar(calendar);
+    const of = (epoch: number) => (id ? yuga.tz(epoch, id) : yuga(epoch)).chronology(calendar);
 
     expect(of(a).diff(of(b), unit, { exact: true, float: true })).toBe(
       oracle(a, b, id ?? "America/New_York", unit) + 0

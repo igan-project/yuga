@@ -7,8 +7,8 @@ declare module "yugajs" {
     export interface Yuga {
       /**
        * The day of the year in the instance's time zone, 1 to 366 (Day.js's `dayOfYear` plugin), in
-       * its calendar with `yugajs/extension/calendar-systems`. The setter moves to that day of the
-       * year, the same as `add(n - dayOfYear(), "day")`.
+       * its calendar with `yugajs/extension/chronology`. The setter moves to that day of the year,
+       * the same as `add(n - dayOfYear(), "day")`.
        */
       dayOfYear(): number;
       dayOfYear(value: number): yuga.Yuga;
@@ -23,7 +23,7 @@ const monthStart = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
  * Adds `dayOfYear()` and its setter. `yugajs/extension/day-of-year`.
  *
  * NOTE: Another calendar's day of the year comes from `yuga.$.calendar.dayOfYear`, read when it's
- * called, so `yugajs/extension/calendar-systems` can be installed before or after.
+ * called, so `yugajs/extension/chronology` can be installed before or after.
  */
 export const dayOfYear: yuga.Extension<undefined> = (_, Yuga, { $ }) => {
   Yuga.prototype.dayOfYear = function (this: Instance, value?: number): number | Instance {

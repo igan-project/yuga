@@ -1,10 +1,11 @@
 import { advancedFormat } from "@/extension/advanced-format/index.js";
-import { dayOf, isoOf } from "@/extension/calendar-systems/days.js";
-import { calendarSystems } from "@/extension/calendar-systems/index.js";
+import { dayOf, isoOf } from "@/extension/chronology/days.js";
+import { chronology } from "@/extension/chronology/index.js";
 import { dayOfYear } from "@/extension/day-of-year/index.js";
 import { isLeapYear } from "@/extension/is-leap-year/index.js";
 import { weeks } from "@/extension/weeks/index.js";
 import { yuga } from "@/index.js";
+import fc from "fast-check";
 import { dateOf, dayNumber } from "@/plugin/recurrence/days.js";
 import { describe, expect, it } from "vitest";
 
@@ -12,12 +13,13 @@ yuga.extend(advancedFormat);
 yuga.extend(dayOfYear);
 yuga.extend(isLeapYear);
 yuga.extend(weeks);
-yuga.extend(calendarSystems);
+yuga.extend(chronology);
 
 /**
  * Pins the helpers extensions duplicate rather than import (see the helper policy in
  * `src/extension/index.ts`): every copy of the leap-year test, of `weekYear` and of Hinnant's day
- * numbers gives the same as the others, and as Temporal.
+ * numbers gives the same as the others, and as Temporal, and the regex of the `-u` extension of
+ * core's `locale` and of chronology's the same calendar as `Intl.Locale`.
  */
 
 /**
@@ -95,14 +97,20 @@ describe("the year of a week", () => {
   });
 
   it("should be the ISO week's year in another calendar", () => {
-    // NOTE: The weeks are ISO's in every calendar (`yugajs/extension/calendar-systems`), the year of
+    // NOTE: The weeks are ISO's in every calendar (`yugajs/extension/chronology`), the year of
     // a week too, not the calendar's year.
-    for (const calendar of ["buddhist", "hebrew", "persian", "islamic-umalqura", "ethiopic"]) {
+    for (const calendar of <const>[
+      "buddhist",
+      "hebrew",
+      "persian",
+      "islamic-umalqura",
+      "ethiopic",
+    ]) {
       for (const name of ["en", "en-gb", "ar"]) {
         for (let year = 2020; year <= 2030; year += 1) {
           for (let day = -8; day <= 8; day += 1) {
             const iso = utc(year, 1, 1).add(day, "day").locale(name);
-            const instance = iso.withCalendar(calendar);
+            const instance = iso.chronology(calendar);
 
             expect({
               calendar,
@@ -121,11 +129,11 @@ describe("the year of a week", () => {
       }
     }
 
-    expect(utc(2027, 1, 1).withCalendar("buddhist").format("GGGG")).toBe("2026");
+    expect(utc(2027, 1, 1).chronology("buddhist").format("GGGG")).toBe("2026");
   });
 });
 
-describe("the day numbers of calendar-systems and recurrence", () => {
+describe("the day numbers of chronology and recurrence", () => {
   // NOTE: Hinnant's `days_from_civil` and `civil_from_days`, `dayOf` and `isoOf` (months from 1) and
   // `dayNumber` and `dateOf` (months from 0). Every day of two 400-year eras around the epoch and
   // the year 0, then samples across Temporal's whole range of dates.
@@ -166,5 +174,47 @@ describe("the day numbers of calendar-systems and recurrence", () => {
   it("should carry an overflowing month of recurrence's", () => {
     expect(dayNumber(2023, 12, 1)).toBe(dayOf(2024, 1, 1));
     expect(dayNumber(2024, -1, 31)).toBe(dayOf(2023, 12, 31));
+  });
+});
+
+describe("the calendar of a locale tag in core and chronology", () => {
+  const calendar = fc.constantFrom("hebrew", "persian", "islamic-umalqura", "roc", "ethioaa");
+  const keys = fc.array(
+    fc.oneof(
+      fc.tuple(fc.constantFrom("nu", "hc", "fw", "ca"), fc.constantFrom("latn", "arab", "h23")),
+      fc.tuple(fc.constant("ca"), calendar)
+    ),
+    { maxLength: 3 }
+  );
+  const tag = fc
+    .tuple(
+      fc.constantFrom("de", "he", "fr-ca", "zh-hant-tw", "en"),
+      keys,
+      fc.option(fc.constantFrom("-t-en", "-x-u-ca-roc", "-x-foo", "-x-ca-hebrew"), { nil: "" })
+    )
+    .map(([language, extension, rest]) =>
+      extension.length ? `${language}-u-${extension.flat().join("-")}${rest}` : language + rest
+    );
+
+  it("should read the calendar of Intl.Locale, and leave the rest of the tag", () => {
+    fc.assert(
+      fc.property(tag, (name) => {
+        const expected = new Intl.Locale(name);
+        const language = yuga().locale(name).locale();
+        const id = yuga().locale(name).chronology();
+        // NOTE: `Intl.Locale` ignores a calendar it doesn't know ("latn"), chronology too.
+        const known =
+          expected.calendar && yuga.utc(0).chronology(<yuga.Chronology>expected.calendar);
+
+        expect(id).toBe(known ? known.chronology() : "iso8601");
+        expect(new Intl.Locale(language).calendar).toBeUndefined();
+        expect(new Intl.Locale(language).numberingSystem).toBe(expected.numberingSystem);
+        expect(new Intl.Locale(language).hourCycle).toBe(expected.hourCycle);
+        expect(new Intl.Locale(language).baseName.toLowerCase()).toBe(
+          expected.baseName.toLowerCase()
+        );
+      }),
+      { numRuns: 500 }
+    );
   });
 });

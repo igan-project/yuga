@@ -1,5 +1,5 @@
 import { businessDays } from "@/extension/business-days/index.js";
-import { calendarSystems } from "@/extension/calendar-systems/index.js";
+import { chronology } from "@/extension/chronology/index.js";
 import { yuga } from "@/index.js";
 import { fc, test } from "@fast-check/vitest";
 import moment from "moment";
@@ -739,12 +739,12 @@ describe("The month in a zone that skipped a day, and weeks", () => {
 
 describe("never throws", () => {
   beforeAll(() => {
-    yuga.extend(calendarSystems);
+    yuga.extend(chronology);
   });
 
   it("should end at the ends of the range", () => {
     const first = yuga(-8.64e15).tz("America/New_York");
-    const last = yuga.utc(8.64e15).withCalendar("islamic-umalqura");
+    const last = yuga.utc(8.64e15).chronology("islamic-umalqura");
 
     expect(first.nextBusinessDay().isValid()).toBe(true);
     expect(first.prevBusinessDay().isValid()).toBe(false);

@@ -7,10 +7,10 @@ import type { yuga } from "./index.js";
  */
 
 /**
- * The hooks of `yugajs/extension/calendar-systems` (`yuga.$.calendar`), each unset until it is
- * installed, see their declaration.
+ * The hooks of `yugajs/extension/chronology` (`yuga.$.calendar`), each unset until it is installed,
+ * see their declaration, and the global chronology (ISO until the extension sets another).
  */
-export const calendar: yuga.Utils["calendar"] = {};
+export const calendar: yuga.Utils["calendar"] = { id: "iso8601" };
 
 /**
  * Checks if the provided value is undefined.
@@ -612,7 +612,8 @@ export const timeOf = ({ h, m, s, ms }: yuga.Yuga): number => ((h * 60 + m) * 60
  * created and have the ISO date after the calendar's at indexes 10 to 12 (see `yuga.$.calendar`).
  */
 export const hasCalendar = (instance: yuga.Yuga): boolean =>
-  ((<Writable>instance).$c?.length ?? 0) > 10;
+  // NOTE: `undefined > 10` is false, no fields yet are ISO's.
+  <number>(<Writable>instance).$c?.length > 10;
 
 /**
  * The week of the year of a date, for weeks starting on `weekStart` (0 is Sunday) where the first

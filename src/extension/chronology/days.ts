@@ -1,4 +1,4 @@
-// NOTE: Hinnant's day numbers of `yugajs/extension/calendar-systems`, a module of their own (not an
+// NOTE: Hinnant's day numbers of `yugajs/extension/chronology`, a module of their own (not an
 // entry point, bundled into the entry) so `tests/unit/duplicated-helpers.test.ts` can pin them
 // against `yugajs/plugin/recurrence`'s copy without exporting them from the extension.
 

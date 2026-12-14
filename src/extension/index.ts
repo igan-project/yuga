@@ -25,7 +25,7 @@ declare module "yugajs" {
 //   constructor, given the constructor whose data it checks (a locale `Intl` has no data for is
 //   English everywhere). A helper that is pure
 //   arithmetic on public fields is not added to it, each one is public API.
-// - Another calendar's fields are the calendar's (`yugajs/extension/calendar-systems`): what works on
+// - Another calendar's fields are the calendar's (`yugajs/extension/chronology`): what works on
 //   ISO dates (weeks, business days, day counts, the Buddhist Era) reads `isoWallOf`, not `y`, `M` and `D`. What
 //   differs by calendar is a hook on `yuga.$.calendar` read when called (`dayOfYear`, `inLeapYear`),
 //   not a wrapper, so the order extensions are installed in never matters.
@@ -33,10 +33,11 @@ declare module "yugajs" {
 //   fork: `templateFor` (localized-format), `rtfOf`, `intlNameOf` and `relativeWords`
 //   (relative-time).
 // - Tiny pure helpers (`pad`, the leap-year test, `weekYear`, `localeWeek`, Hinnant's day numbers of
-//   calendar-systems and recurrence) stay duplicated, importing one would load the whole extension
-//   it lives in. Each copy has a NOTE naming the original, and `tests/unit/duplicated-helpers.test.ts`
-//   pins the copies against each other (Hinnant's copies live in a `days.ts` next to each entry,
-//   not exported from it).
+//   chronology and recurrence, the regex of a locale tag's calendar of core's `withoutCalendar` and
+//   chronology's `CA`) stay duplicated, importing one would load the whole extension it lives in.
+//   Each copy has a NOTE naming the original, and `tests/unit/duplicated-helpers.test.ts` pins the
+//   copies against each other (Hinnant's copies live in a `days.ts` next to each entry, not
+//   exported from it).
 export const defineExtension = <TConfig>(
   extension: yugaType.Extension<TConfig>
 ): yugaType.Extension<TConfig> => extension;

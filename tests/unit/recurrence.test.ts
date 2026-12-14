@@ -1,10 +1,12 @@
 // cspell:ignore BYEASTER VEVENT nrrule lundi
+import { chronology } from "@/extension/chronology/index.js";
 import { yuga } from "@/index.js";
 import { recurrence } from "@/plugin/recurrence/index.js";
 import { fc, test } from "@fast-check/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 yuga.plug(recurrence);
+yuga.extend(chronology);
 
 const paris = (input: string) => yuga.tz(input, "Europe/Paris");
 const iso = (list: readonly yuga.Yuga[]) => list.map((date) => date.format("YYYY-MM-DDTHH:mm:ssZ"));
@@ -1575,4 +1577,56 @@ describe("Never throwing", () => {
     expect(daily.all(<never>1n)).toHaveLength(1);
     expect(daily.all(<never>Symbol("limit"))).toEqual([]);
   });
+});
+
+/**
+ * Monthly and yearly rules from an ISO start, built after the global chronology changes.
+ */
+const monthlyFrom = () =>
+  yuga.recurrence({ freq: "monthly", count: 4 }, yuga.utc("2024-01-31T10:00:00"));
+const yearlyFrom = () => yuga.recurrence({ freq: "yearly" }, yuga.utc("2024-01-31T10:00:00"));
+
+describe("recurrence in another chronology", () => {
+  afterEach(() => {
+    yuga.chronology("iso8601");
+    yuga.locale("en");
+  });
+
+  // NOTE: RFC 5545's calendar is the ISO one: a global chronology (`yugajs/extension/chronology`)
+  // read the periods of a rule in Persian years and months against its ISO start.
+  it.each([() => yuga.chronology("persian"), () => yuga.locale("fa-u-ca-persian")])(
+    "should expand the ISO periods with another global chronology (%#)",
+    (set) => {
+      const expected = monthlyFrom().all().map(String);
+      const between = monthlyFrom()
+        .between(yuga.utc("2024-03-01"), yuga.utc("2024-12-31"))
+        .map(String);
+      const after = String(monthlyFrom().next(yuga.utc("2024-04-01")));
+
+      set();
+
+      expect(monthlyFrom().all().map(String)).toEqual(expected);
+      expect(
+        monthlyFrom().between(yuga.utc("2024-03-01"), yuga.utc("2024-12-31")).map(String)
+      ).toEqual(between);
+      expect(String(monthlyFrom().next(yuga.utc("2024-04-01")))).toBe(after);
+      expect(
+        monthlyFrom()
+          .all()
+          .map((date) => date.chronology())
+      ).toEqual(Array(4).fill("iso8601"));
+
+      // NOTE: A period far from the start is found from its index (the ISO year and month).
+      expect(yearlyFrom().next(yuga.utc("2090-06-01"))?.toISOString()).toBe(
+        "2091-01-31T10:00:00.000Z"
+      );
+      expect(
+        yearlyFrom().between(yuga.utc("2090-01-01"), yuga.utc("2092-12-31")).map(String)
+      ).toEqual(
+        [2090, 2091, 2092].map((year) =>
+          String(yuga.utc(`${year}-01-31T10:00:00`).chronology("iso8601"))
+        )
+      );
+    }
+  );
 });

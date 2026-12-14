@@ -1,6 +1,6 @@
 // NOTE: Hinnant's day numbers of `yugajs/plugin/recurrence`, a module of their own (not an entry
 // point, bundled into the entry) so `tests/unit/duplicated-helpers.test.ts` can pin them against
-// `yugajs/extension/calendar-systems`'s copy without exporting them from the plugin.
+// `yugajs/extension/chronology`'s copy without exporting them from the plugin.
 
 /**
  * The remainder of a division, of the sign of the divisor.
@@ -13,7 +13,7 @@ export const mod = (value: number, divisor: number): number =>
  *
  * NOTE: perf, integer arithmetic rather than `Date` (and its reading of years 0-99): years start in
  * March (the leap day last), in 400-year eras of 146,097 days. The same as `dayOf` of
- * `yugajs/extension/calendar-systems` (Hinnant's `days_from_civil`)
+ * `yugajs/extension/chronology` (Hinnant's `days_from_civil`)
  * (`tests/unit/duplicated-helpers.test.ts` pins the copies).
  */
 export const dayNumber = (year: number, month: number, date: number): number => {
@@ -37,7 +37,7 @@ export const dayNumber = (year: number, month: number, date: number): number => 
 
 /**
  * The year, month (0-indexed) and date of a day since the Unix Epoch, the reverse of `dayNumber`
- * (`civil_from_days`, the same as `isoOf` of `yugajs/extension/calendar-systems`).
+ * (`civil_from_days`, the same as `isoOf` of `yugajs/extension/chronology`).
  */
 export const dateOf = (day: number): [number, number, number] => {
   const sinceMarch = day + 719468;

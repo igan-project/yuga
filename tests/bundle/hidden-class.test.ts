@@ -5,7 +5,7 @@ import { run } from "./helpers.js";
 // function per unit accessor, one hidden class for every instance"). Code that reads instances of
 // several maps is polymorphic, V8 stops inlining its property loads. `%HaveSameMap` (V8's natives, so
 // `--allow-natives-syntax`) compares two objects' maps, which the minifier's property names don't
-// change: `$e`, `$z`, `$l`, `$d`, `$c` and `$w` are set in the constructor, always in that order.
+// change: `$e`, `$z`, `$l`, `$k`, `$d`, `$c` and `$w` are set in the constructor, always in that order.
 
 const makers = {
   now: "yuga()",
@@ -25,6 +25,8 @@ const makers = {
   startOf: 'base.startOf("month")',
   endOf: 'base.endOf("week")',
   locale: 'base.locale("fr")',
+  localeWithCalendar: 'base.locale("he-u-ca-hebrew")',
+  optionsWithCalendar: 'yuga("2024-05-15", { locale: "he-u-ca-hebrew" })',
   utcOf: "base.utc()",
   tzOf: 'base.tz("Asia/Tokyo")',
   local: "base.utc().local()",

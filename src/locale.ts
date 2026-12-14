@@ -231,10 +231,30 @@ const isLocale = (object: unknown): object is yuga.Locale =>
   typeof (<yuga.Locale>object).ordinal === "function";
 
 /**
+ * A lowercase locale tag without its calendar: every `ca` key of its `-u` extension, with or
+ * without a value, and the `-u` when it had no other key (`Intl` rejects a `-u` alone).
+ * `"de-u-nu-arab-ca-hebrew"` is `"de-u-nu-arab"`. The calendar of a locale is the instance's
+ * chronology (`yugajs/extension/chronology` reads it with a copy of the regex of the extension),
+ * apart from its language.
+ *
+ * NOTE: The private use part (`-x-`) matches first when it comes first, it stays as it is: its `-u`
+ * isn't an extension. A `-ca` out of the `-u` extension is a region (Canada). Linear in the length
+ * of the tag, no lookbehind.
+ */
+const withoutCalendar = (tag: string): string =>
+  tag.replace(
+    /(-x-.*)|-u(-\w\w+)+/,
+    (keys, privateUse?: string) =>
+      privateUse || ((keys = keys.replace(/-ca(-\w{3,})*(?![^-])/g, "")) > "-u" ? keys : "")
+  );
+
+/**
  * Gets the global locale's name, or sets it (Day.js's `dayjs.locale`).
  *
  * - A name resolves a registered locale, otherwise it is built out of `Intl` (any BCP 47 tag) and
- *   registered. Names are lowercase (`"en-GB"` is `"en-gb"`).
+ *   registered. Names are lowercase (`"en-GB"` is `"en-gb"`) and without a calendar
+ *   (`"he-u-ca-hebrew"` is `"he"`, see `withoutCalendar`): the calendar is the chronology of
+ *   `yugajs/extension/chronology`, ignored without it.
  * - A name with an object registers the object under that name, overriding `Intl`.
  * - A locale object registers it under its own `name`.
  * - An object without `months` and `weekdays` lists and an `ordinal` function (a partial one, or
@@ -258,9 +278,14 @@ export const locale = (
   let name: string | null = null;
 
   if (typeof preset === "string") {
-    const key = preset.toLowerCase();
-    // NOTE: An object that isn't a locale is unknown, the registered one stays.
-    const resolved = object == null ? (locales[key] ?? fromIntl(key)) : isLocale(object) && object;
+    let key = preset.toLowerCase();
+    // NOTE: An object that isn't a locale is unknown, the registered one stays. A locale object is
+    // registered under its name as given (`"en-u-ca-hebrew"` isn't `"en"`), a name is looked up
+    // as given (perf, a registered name has no calendar), then without its calendar.
+    const resolved =
+      object == null
+        ? (locales[key] ?? locales[(key = withoutCalendar(key))] ?? fromIntl(key))
+        : isLocale(object) && object;
 
     if (resolved) locales[(name = key)] = resolved;
   } else if (isLocale(preset) && typeof preset.name === "string") {

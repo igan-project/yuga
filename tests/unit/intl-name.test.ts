@@ -3,7 +3,7 @@
 // has no data for is English everywhere, not the host's locale (what `Intl` falls back to for a
 // well-formed tag) in some places and English in others.
 import { businessDays } from "@/extension/business-days/index.js";
-import { calendarSystems } from "@/extension/calendar-systems/index.js";
+import { chronology } from "@/extension/chronology/index.js";
 import { calendar } from "@/extension/calendar/index.js";
 import { localizedFormat } from "@/extension/localized-format/index.js";
 import { relativeTime } from "@/extension/relative-time/index.js";
@@ -16,7 +16,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 beforeAll(() => {
   yuga.extend(businessDays);
-  yuga.extend(calendarSystems);
+  yuga.extend(chronology);
   yuga.extend(calendar);
   yuga.extend(localizedFormat);
   yuga.extend(relativeTime);
@@ -124,7 +124,7 @@ describe("a custom locale in every extension and plugin", () => {
         target["calendar"] = local.calendar(date.subtract(1, "day"));
         target["localized"] = local.format("LLLL");
         target["parsed"] = yuga.parseFormat("05/06/2024", { locale: name });
-        target["persian"] = local.withCalendar("persian").format("D MMMM YYYY N");
+        target["persian"] = local.chronology("persian").format("D MMMM YYYY N");
       };
 
       const name = custom(prefix);
