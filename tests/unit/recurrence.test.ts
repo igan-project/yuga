@@ -21,6 +21,66 @@ const paris = (input: string) => yuga.tz(input, "Europe/Paris");
 const iso = (list: readonly yuga.Yuga[]) => list.map((date) => date.format("YYYY-MM-DDTHH:mm:ssZ"));
 const local = (list: readonly yuga.Yuga[]) => list.map((date) => date.format("YYYY-MM-DD HH:mm"));
 
+/**
+ * The work of a query on `rule`, counted rather than timed (a timed ratio of two different
+ * workloads differs by engine). It counts the steps of the expansion and of the search back (each
+ * reads the rule's `until` or `maxIterations`), the reads of a month's length (`matches` reads two
+ * per day it doesn't rule out by `byMonth`), and the wall clocks converted to epochs (`yuga.$`).
+ * Past `budget`, the next one throws, so a query past its caps ends there rather than at the end of
+ * the range of dates.
+ */
+const workOf = (
+  rule: yuga.Recurrence,
+  query: (rule: yuga.Recurrence) => unknown,
+  budget = Infinity
+): number => {
+  const { daysInMonth, fromWall } = yuga.$;
+  const compiled = (<{ $r?: Record<string, unknown> }>(<unknown>rule)).$r;
+  const over = new Error("over budget");
+  let work = 0;
+  const count = () => {
+    if (++work > budget) throw over;
+  };
+
+  const months = vi.spyOn(yuga.$, "daysInMonth").mockImplementation((...values) => {
+    count();
+    return daysInMonth(...values);
+  });
+  const walls = vi.spyOn(yuga.$, "fromWall").mockImplementation((...values) => {
+    count();
+    return fromWall(...values);
+  });
+
+  // NOTE: An invalid rule has none.
+  const saved = compiled
+    ? (["until", "maxIterations"] as const).map((key) => [key, compiled[key]] as const)
+    : [];
+
+  for (const [key, value] of saved) {
+    Object.defineProperty(compiled, key, {
+      get: () => {
+        count();
+        return value;
+      },
+    });
+  }
+
+  try {
+    query(rule);
+  } catch (error) {
+    if (error !== over) throw error;
+  } finally {
+    months.mockRestore();
+    walls.mockRestore();
+
+    for (const [key, value] of saved) {
+      Object.defineProperty(compiled, key, { value, writable: true });
+    }
+  }
+
+  return work;
+};
+
 const untilRule = (until: string) =>
   `DTSTART;TZID=Europe/Paris:20240101T090000\nRRULE:FREQ=DAILY;UNTIL=${until}`;
 
@@ -1619,23 +1679,39 @@ describe("Never throwing", () => {
     ["FREQ=SECONDLY;COUNT=999999999", { starts, args }],
   ])("should end every query fast: %s", (text, sweep) => {
     const queries = ["next", "previous", "between", "all", "includes", "count"] as const;
-    const runs = sweep.starts.flatMap((start) => {
-      const rule = yuga.recurrence(text, <never>start);
-
-      return sweep.args.flatMap((list) =>
-        queries.map(
-          (query) => () => (<(...args: unknown[]) => unknown>rule[query]).apply(rule, list)
-        )
-      );
-    });
-
-    // NOTE: None throws, and none takes much longer than expanding 10,000 occurrences: a query that
-    // runs to its caps (or past them) takes many times as long.
-    checkRatio(
-      runs,
-      () => yuga.recurrence({ freq: "minutely", count: 1e4 }, "2024-01-01").all(),
-      50
+    // NOTE: None throws, and none does more than 60 times the work of expanding 10,000 occurrences.
+    // The most is a rule that never occurs, run to `maxCandidates`, and `all()` of an endless rule,
+    // run to `maxOccurrences`.
+    const base = workOf(yuga.recurrence({ freq: "minutely", count: 1e4 }, "2024-01-01"), (rule) =>
+      rule.all()
     );
+    const budget = 60 * base;
+    // NOTE: The queries over it, by name.
+    const over: string[] = [];
+
+    // NOTE: Every occurrence is counted 4 times or more (a step, `until`, a wall clock), the counts
+    // still reach the steps.
+    expect(base).toBeGreaterThanOrEqual(4e4);
+
+    for (const start of sweep.starts) {
+      let rule = yuga.recurrence(text, <never>start);
+
+      for (const list of sweep.args) {
+        for (const query of queries) {
+          const run = (of: yuga.Recurrence) =>
+            (<(...args: unknown[]) => unknown>of[query]).apply(of, list);
+
+          if (workOf(rule, run, budget) > budget) {
+            over.push(`${String(start)}: ${query}(${list.map(String).join(", ")})`);
+            // NOTE: A query stopped over budget leaves the rule's expansion half done, the next
+            // ones get a new rule.
+            rule = yuga.recurrence(text, <never>start);
+          }
+        }
+      }
+    }
+
+    expect(over).toEqual([]);
   });
 
   it.skipIf(import.meta.env["MUTATION"])("should keep the caps under twice their defaults", () => {
