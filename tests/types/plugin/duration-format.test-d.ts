@@ -81,4 +81,37 @@ other.format("m", { precision: 3, useSignificantDigits: true });
 // @ts-expect-error removed, `roundingMode: "trunc"` is the default
 other.format("m", { trunc: true });
 
+declare const wideTrim: string;
+declare const wideTrims: string[];
+const words: yuga.DurationTrim[] = ["large", "small", "both", "mid", "final", "all"];
+
+// NOTE: The words, a combination, an array, `false`, and any `string` are a `trim`.
+export const trims: string[] = [
+  ...words.map((word) => other.format("h:mm", { trim: word })),
+  other.format("h:mm", { trim: "large" }),
+  other.format("h:mm", { trim: "both" }),
+  other.format("h:mm", { trim: "large mid" }),
+  other.format("h:mm", { trim: "small,final" }),
+  other.format("h:mm", { trim: ["large", "mid"] }),
+  other.format("h:mm", { trim: false }),
+  other.format("h:mm", { trim: null }),
+  other.format("h:mm", { trim: wideTrim }),
+  other.format("h:mm", { trim: wideTrims }),
+  other.format("h:mm", 1, { trim: "small", stopTrim: "anything" }),
+  other.format({ trim: "all" }),
+  other.format({ trim: "large mid" }),
+];
+const trimSettings: yuga.DurationFormatSettings = { trim: wideTrim };
+
+export const trimmed = other.format("h:mm", trimSettings);
+
+// @ts-expect-error not a word
+other.format("h:mm", { trim: "trailing" });
+// @ts-expect-error a combination of words only
+other.format("h:mm", { trim: "large mdi" });
+// @ts-expect-error a combination of words only
+other.format("h:mm", { trim: "first mid" });
+// @ts-expect-error not a word
+other.format("h:mm", { trim: ["large", "mdi"] });
+
 test("plugin/duration-format types", () => {});

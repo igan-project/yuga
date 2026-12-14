@@ -1,6 +1,25 @@
 import type { yuga as yugaType } from "yugajs";
 import { duration } from "yugajs/plugin/duration";
 
+// NOTE: `T` when it is `DurationTrim` words split by spaces or commas, else `DurationTrim` (a wrong
+// literal is an error), and any `string` for a wide `T`.
+type TrimWords<T extends string> = T extends ""
+  ? T
+  : T extends yugaType.DurationTrim
+    ? T
+    : T extends `${infer A}${" " | ","}${infer B}`
+      ? A extends yugaType.DurationTrim | ""
+        ? TrimWords<B> extends never
+          ? never
+          : T
+        : never
+      : never;
+type TrimOf<T extends string> = string extends T
+  ? string
+  : [T] extends [TrimWords<T>]
+    ? T
+    : yugaType.DurationTrim;
+
 declare module "yugajs" {
   export namespace yuga {
     /**
@@ -9,11 +28,17 @@ declare module "yugajs" {
     export type DurationPrecision = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
 
     /**
+     * The words of `trim`: which zero units to drop.
+     */
+    export type DurationTrim = "large" | "small" | "both" | "mid" | "final" | "all";
+
+    /**
      * The settings of `duration.format(template, precision, settings)`, moment-duration-format's.
      * `P` is the precision's type: a `number` is taken (checked when formatting), a literal has to
-     * be a `DurationPrecision`.
+     * be a `DurationPrecision`. `T` is the `trim` string's type: a `string` is taken, a literal has
+     * to be `DurationTrim` words, split by spaces or commas (`"large mid"`).
      */
-    export interface DurationFormatSettings<P extends number = number> {
+    export interface DurationFormatSettings<P extends number = number, T extends string = string> {
       /**
        * The template (when it isn't the first argument), or a function that returns it, called with
        * the settings as `this` (`this.duration` is the duration).
@@ -48,11 +73,14 @@ declare module "yugajs" {
        * Which zero units to drop: `"large"` (the leading ones, the default), `"small"` (the
        * trailing ones), `"both"`, `"mid"` (the ones between), `"final"` (the last one, when it is
        * the only one), `"all"` (all of them), `false` for none, or several (`"large mid"`, an
-       * array). `"all"` by default with `largest` or `maxValue`.
+       * array). `"all"` by default with `largest` or `maxValue`. A literal has to be these words
+       * (`DurationTrim`), split by spaces or commas (not checked in the first argument of
+       * `format`); any `string` type-checks and an unknown word is none.
        */
-      trim?: boolean | string | string[] | null;
+      trim?: boolean | null | (T & TrimOf<T>) | readonly (T & TrimOf<T>)[];
       /**
        * Tokens (`"h"`, `"d m"`) trimming stops at, the same as a `*` before them in the template.
+       * Any string, as the tokens of a template are.
        */
       stopTrim?: string | string[] | null;
       /**
@@ -141,10 +169,13 @@ declare module "yugajs" {
        * @param precision - Decimal places of the last unit.
        * @param settings - See `DurationFormatSettings`.
        */
-      format<P extends number = DurationPrecision>(
-        template?: string | DurationFormatSettings<P> | ((this: DurationFormatSettings) => string),
-        precision?: DurationFormatSettings<P>["precision"] | DurationFormatSettings<P>,
-        settings?: DurationFormatSettings<P>
+      format<P extends number = DurationPrecision, T extends string = string>(
+        template?:
+          | string
+          | DurationFormatSettings<P, NoInfer<T>>
+          | ((this: DurationFormatSettings) => string),
+        precision?: DurationFormatSettings<P>["precision"] | DurationFormatSettings<P, T>,
+        settings?: DurationFormatSettings<P, T>
       ): string;
       /**
        * The whole duration in words, every part, in the duration's locale with
