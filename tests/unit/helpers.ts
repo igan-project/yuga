@@ -1,5 +1,6 @@
 import { expect, onTestFinished } from "vitest";
 import { yuga } from "@/index.js";
+import { forgetSystemZone } from "@/internal.js";
 
 /**
  * Wall-clock values in a time zone other than the system's.
@@ -109,9 +110,9 @@ export const inspect: Inspect | null = process?.versions?.node
 /**
  * Sets the system's time zone for the rest of the test, for the tests of a time zone's transitions
  * through the system's (an instance without a time zone of its own): the unit project runs in any
- * (`YUGA_TZ`). Node.js reads a runtime change of `TZ` (`Date`, `Intl` and `Temporal.Now`), the
- * test's end sets it back. A browser can't change its time zone (the browser project's context pins
- * it), there the test fails unless it's already the one asked for.
+ * (`YUGA_TZ`). Node.js reads a runtime change of `TZ` (`Date`, `Intl` and `Temporal.Now`), yugajs's
+ * cached id is forgotten, the test's end sets both back. A browser can't change its time zone (the
+ * browser project's context pins it), there the test fails unless it's already the one asked for.
  */
 export const useSystemZone = (zone: string): void => {
   const env = process?.env;
@@ -121,11 +122,23 @@ export const useSystemZone = (zone: string): void => {
     const before = env["TZ"];
 
     env["TZ"] = zone;
+    // NOTE: yugajs caches the id of the system's time zone, a stale one can read a wall clock at
+    // another epoch (#264, https://github.com/igan-project/yuga/issues/264).
+    forgetSystemZone();
     onTestFinished(() => {
       if (before === undefined) delete env["TZ"];
       else env["TZ"] = before;
+      forgetSystemZone();
     });
   }
 
   expect(Temporal.Now.timeZoneId(), "the system's time zone").toBe(zone);
 };
+
+/**
+ * Whether the system's time zone is New York's, the default one (see `vitest.config.ts`): Day.js
+ * parity holds there as is. In another one Day.js's month setter (through the 1st of the month, out
+ * of a DST gap there) and a day the zone skipped (Kiritimati's 1994-12-31) can make Day.js wrong,
+ * where Moment.js isn't.
+ */
+export const inNewYork = (): boolean => Temporal.Now.timeZoneId() === "America/New_York";

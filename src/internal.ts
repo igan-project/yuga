@@ -337,6 +337,14 @@ export const offsetWindowOf = (epoch: number, timeZone: string): OffsetWindow =>
 let systemZone: string | undefined;
 
 /**
+ * Forgets the cached id of the system's time zone, for tests that change `TZ` at runtime: a stale
+ * id can read a wall clock at another epoch (https://github.com/igan-project/yuga/issues/264).
+ */
+export const forgetSystemZone = (): void => {
+  systemZone = undefined;
+};
+
+/**
  * A `Date` reused to read offsets of the system's time zone.
  */
 const probe = new Date(0);
