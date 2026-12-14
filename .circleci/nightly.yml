@@ -1,0 +1,108 @@
+version: 2.1
+
+# NOTE: The nightly run (see `vitest.nightly.config.ts`), a pipeline of its own: never on a push or
+# a pull request, the retries hide nothing there, a test that fails and then passes is reported as
+# flaky. Its setup (Project Settings, Project Setup):
+#
+# - A pipeline named `nightly`, config file `.circleci/nightly.yml`, no GitHub triggers.
+# - A schedule trigger on `main`: attribution "Scheduling system", no parameters, cron `0 3 * * *`.
+#
+# `ci.yml` is the other pipeline's (pushes and pull requests). The executors and commands below are
+# copies of its own, keep them in sync.
+
+orbs:
+  node: circleci/node@7.3.0
+
+executors:
+  # NOTE: yugajs needs native `Temporal`, which ships unflagged from Node 26.
+  node:
+    docker:
+      - image: cimg/node:26.14.0
+  # NOTE: Playwright's image has the browsers and every library they need (WebKit's too), so the job
+  # runs no `apt-get`: Ubuntu's mirrors failed it mid-sync. It has Node 26, and Renovate bumps its tag
+  # with `playwright` (`group:all`).
+  playwright:
+    docker:
+      - image: mcr.microsoft.com/playwright:v1.66.0-noble
+
+commands:
+  install:
+    description: "Checkout and install packages with PNPM"
+    steps:
+      - checkout
+      - node/install-packages:
+          pkg-manager: pnpm
+
+jobs:
+  # NOTE: The unit tests on the night's "now"s, with its fast-check seeds, in a shuffled order, each
+  # failing test retried twice. One job per time zone (see `vitest.nightly.ts`), each with a JUnit
+  # report of its own.
+  nightly:
+    executor: node
+    parameters:
+      zone:
+        type: string
+    steps:
+      - install
+      - run:
+          name: Nightly (<< parameters.zone >>) 🌙
+          command: |
+            export YUGA_NIGHT="$(date -u +%F)"
+            echo "Replay: YUGA_NIGHT=$YUGA_NIGHT pnpm test:nightly --project 'nightly:<< parameters.zone >>:*'"
+            FLAKY_JUNIT_FILE="test-results/nightly/<< parameters.zone >>-flaky.xml" pnpm test:nightly \
+              --project "nightly:<< parameters.zone >>:*" --outputFile.junit="test-results/nightly/<< parameters.zone >>.xml"
+      - store_test_results:
+          path: test-results
+      - store_artifacts:
+          path: test-results
+
+  # NOTE: Chromium once, with the night's seed and order (no pinned now: `YUGA_NOW` and `FC_SEED` are
+  # read from `process.env`, which the browser doesn't have). And how often the property generators
+  # reach their edge cases (`test:edge-cases`), in the log.
+  nightly-browser:
+    executor: playwright
+    steps:
+      - checkout
+      - run:
+          name: Install PNPM 📦
+          command: npm install -g "$(node -p 'require("./package.json").packageManager.split("+")[0]')"
+      - run:
+          name: Install Packages 📦
+          command: pnpm install --frozen-lockfile
+      - run:
+          name: Install Browsers 🌐
+          command: pnpm exec playwright install chromium
+      - run:
+          name: Test Chromium, Shuffled 🧭
+          command: |
+            seed="$(date -u +%Y%m%d)"
+            echo "Replay: pnpm vitest run --project='browser (chromium)' --sequence.shuffle.files --sequence.shuffle.tests --sequence.seed=$seed"
+            FLAKY_JUNIT_FILE=test-results/chromium-flaky.xml pnpm vitest run --project="browser (chromium)" \
+              --sequence.shuffle.files --sequence.shuffle.tests --sequence.seed="$seed" --retry=2 \
+              --reporter=default --reporter=./.circleci/junit.ts --outputFile.junit=test-results/chromium.xml
+      - run:
+          name: Edge Cases of the Generators 🎯
+          when: always
+          command: pnpm test:edge-cases
+      - store_test_results:
+          path: test-results
+
+workflows:
+  nightly:
+    jobs:
+      - nightly:
+          matrix:
+            parameters:
+              zone:
+                - America/New_York
+                - UTC
+                - Asia/Kolkata
+                - Australia/Lord_Howe
+                - Pacific/Kiritimati
+                - Pacific/Pago_Pago
+                - America/Santiago
+                - Europe/Dublin
+                - Africa/Casablanca
+                - Pacific/Chatham
+                - Antarctica/Troll
+      - nightly-browser
