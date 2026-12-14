@@ -457,3 +457,57 @@ describe("Names that don't match", () => {
     }
   });
 });
+
+const loc = (meridiem: NonNullable<yuga.Locale["meridiem"]>): yuga.Locale => ({
+  name: "mx",
+  months: [],
+  weekdays: [],
+  ordinal: String,
+  meridiem,
+});
+describe("Meridiem and optional-token gaps", () => {
+  const mx = loc((hour, _, lower) =>
+    lower ? (hour < 12 ? "morn" : "eve") : hour < 12 ? "AM!" : "PM!"
+  );
+
+  it("should read the lowercase meridiem the locale writes for the a token", () => {
+    expect(yuga("2024-05-15T17:00").locale(mx).format("h a")).toBe("5 eve");
+    expect(yuga("5 eve", "h a", mx).isValid()).toBe(true);
+    expect(yuga("5 eve", "h a", mx).hour()).toBe(17);
+    expect(yuga("5 morn", "h a", mx).hour()).toBe(5);
+  });
+
+  it("should read the meridiem of the A token and keep the two cases apart", () => {
+    expect(yuga("5 PM!", "h A", mx).hour()).toBe(17);
+    expect(yuga("5 eve", "h A", mx).isValid()).toBe(false);
+    expect(yuga("5 PM!", "h a", mx).isValid()).toBe(false);
+  });
+
+  it("should treat a period that starts at 11 as the afternoon", () => {
+    const id = loc((hour) => (hour < 11 ? "pagi" : hour < 15 ? "siang" : "malam"));
+
+    expect(yuga("11 siang", "h A", id).hour()).toBe(11);
+  });
+
+  it("should read a two-word meridiem followed by more words", () => {
+    const es = loc((hour) => (hour < 12 ? "a. m." : "p. m."));
+
+    expect(yuga("5 p. m. foo bar", "h A", es).hour()).toBe(17);
+  });
+
+  it("should give an optional group of a parse token an empty string", () => {
+    const seen: string[] = [];
+
+    (yuga.$.parseTokens ??= {})["EEE"] = ["(\\d)?", (_word, raw) => void seen.push(raw)];
+    try {
+      expect(yuga("2024-05-15 ", "YYYY-MM-DD EEE").isValid()).toBe(true);
+      expect(seen).toEqual([""]);
+    } finally {
+      delete yuga.$.parseTokens!["EEE"];
+    }
+  });
+
+  it("should drop extra words only after the last token", () => {
+    expect(yuga("Monday foo at 5", "dddd [at] H").isValid()).toBe(false);
+  });
+});
