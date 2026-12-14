@@ -14,6 +14,18 @@ yuga.plug(durationFormat);
 type Input = string | number | Record<string, number>;
 
 /**
+ * Whether to report how often the generators reach their edge cases (`FC_STATS=1`, opt-in).
+ */
+const stats = !!(<{ process?: { env: Record<string, string> } }>globalThis).process?.env[
+  "FC_STATS"
+];
+
+/**
+ * The size of each clock unit in the next one, past it a part overflows.
+ */
+const limits: Record<string, number> = { milliseconds: 1000, seconds: 60, minutes: 60, hours: 24 };
+
+/**
  * The balanced parts of a number of milliseconds, from the getters (the fraction of a millisecond
  * in microseconds).
  */
@@ -342,6 +354,47 @@ describe("duration toLocaleString (against Intl.DurationFormat)", () => {
       expect(yuga.duration(5_400_000).locale("ko").toLocaleString()).toBe("1:30:00");
       expect(yuga.duration(NaN).toLocaleString()).toBe("Invalid Date");
     });
+  });
+});
+
+// NOTE: Opt-in (`pnpm test:edge-cases`, and the nightly run): how often `durationInput` reaches the
+// durations `toLocaleString` handles apart, which the property above reads on its fixed seed.
+describe.runIf(stats)("durationInput edge cases (FC_STATS=1)", () => {
+  it("Should reach zero, negative, mixed-sign and fractional durations", () => {
+    const counts: Record<string, number> = {};
+
+    fc.statistics(
+      durationInput,
+      (input) => {
+        const parts = typeof input === "object" ? input : {};
+        const ms = yuga.duration(input).asMilliseconds();
+        const values = Object.values(parts);
+        const labels = [
+          typeof input,
+          Number.isNaN(ms)
+            ? "invalid"
+            : ms === 0
+              ? `zero (${typeof input})`
+              : ms < 0
+                ? "negative"
+                : "positive",
+          values.some((part) => part < 0) && values.some((part) => part > 0) ? "mixed signs" : "",
+          Number.isInteger(ms) ? "" : "a fraction of a millisecond",
+          Math.abs(ms) >= 864e5 ? "a day or more" : "",
+          Object.entries(parts).some(([unit, part]) => Math.abs(part) >= (limits[unit] ?? Infinity))
+            ? "a part past its unit (90 minutes)"
+            : "",
+        ].filter(Boolean);
+
+        for (const label of labels) counts[label] = (counts[label] ?? 0) + 1;
+
+        return labels;
+      },
+      { numRuns: 1000, logger: (line) => console.log(`durationInput: ${line}`) }
+    );
+
+    for (const label of ["zero (number)", "negative", "mixed signs", "a fraction of a millisecond"])
+      expect([label, counts[label] ?? 0]).not.toEqual([label, 0]);
   });
 });
 

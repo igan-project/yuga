@@ -994,6 +994,13 @@ type SetPosRule = {
   until: number | null;
 };
 
+/**
+ * Whether to report how often the generators reach their edge cases (`FC_STATS=1`, opt-in).
+ */
+const stats = !!(<{ process?: { env: Record<string, string> } }>globalThis).process?.env[
+  "FC_STATS"
+];
+
 const periodUnits = { yearly: "year", monthly: "month", weekly: "week", daily: "day" } as const;
 const horizons = { yearly: 2, monthly: 8, weekly: 8, daily: 12 };
 const weekdayCodes = <const>["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
@@ -1465,6 +1472,62 @@ describe("bySetPos against every wall clock converted", () => {
     expect(firstOfQuarters(377).all(1)).toEqual([]);
     expect(firstOfQuarters(378).all(1)[0]!.format("YYYY-MM-DD")).toBe("2025-01-01");
   });
+});
+
+// NOTE: Opt-in (`pnpm test:edge-cases`, and the nightly run): how often the generator above reaches
+// what it is shaped for, the occurrences next to a transition. A change to it that stops reaching
+// them passes every property on the fixed seed, this shows it.
+describe.runIf(stats)("bySetPos edge cases (FC_STATS=1)", () => {
+  it.each(<SetPosFreq[]>["yearly", "monthly", "weekly", "daily"])(
+    "should reach the occurrences next to a transition (%s)",
+    (freq) => {
+      const counts: Record<string, number> = {};
+      const runs = 300;
+
+      fc.statistics(
+        setPosRule(freq),
+        (rule) => {
+          const { options, first } = setPosOptions(rule);
+          const id = rule.zone === "system" ? "America/New_York" : rule.zone;
+          const occurrences = yuga
+            .recurrence({ ...options, maxIterations: horizons[freq] + 1 }, first)
+            .all();
+          // NOTE: The transitions from the start to the last occurrence (and one after).
+          const transitions: number[] = [];
+
+          for (
+            let at: Temporal.ZonedDateTime | null = new Temporal.ZonedDateTime(
+              BigInt(first.valueOf()) * 1_000_000n,
+              id
+            );
+            (at = at.getTimeZoneTransition("next")) &&
+            transitions.length < 50 &&
+            !(transitions.at(-1)! > (occurrences.at(-1)?.valueOf() ?? first.valueOf()));
+          )
+            transitions.push(at.epochMilliseconds);
+
+          const near = (hours: number) =>
+            occurrences.some((date) =>
+              transitions.some((at) => Math.abs(date.valueOf() - at) <= hours * 36e5)
+            );
+          const label = !occurrences.length
+            ? "no occurrence"
+            : near(3)
+              ? "an occurrence within 3 hours of a transition"
+              : near(72)
+                ? "an occurrence within 3 days of a transition"
+                : "occurrences away from transitions";
+
+          counts[label] = (counts[label] ?? 0) + 1;
+
+          return label;
+        },
+        { numRuns: runs, logger: (line) => console.log(`bySetPos ${freq}: ${line}`) }
+      );
+
+      expect(counts["an occurrence within 3 hours of a transition"] ?? 0).toBeGreaterThan(0);
+    }
+  );
 });
 
 describe("Never throwing", () => {
