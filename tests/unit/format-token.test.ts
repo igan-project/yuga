@@ -182,6 +182,12 @@ describe("yuga.$.formatToken", () => {
     expect(russian.format("D MMM MMMM")).toBe("15 short in a date");
   });
 
+  it("should add nothing for a name too long for a regex, and keep formatting", () => {
+    // NOTE: V8 compiles a regex on its first use, 32,767 characters is the first length it can't.
+    expect(yuga.$.formatToken("x".repeat(32_767), () => "z")).toBeNull();
+    expect(instance.format("YYYY-MM-DD")).toBe("2024-05-15");
+  });
+
   it("should work from an extension", () => {
     yuga.extend(() => yuga.$.formatToken("TEST", ({ y }) => `year ${y}`));
 

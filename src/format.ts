@@ -171,7 +171,12 @@ export const formatToken = (token: string, formatter: Token, isInDate?: boolean)
   // for a regex) leaves the tokens as they were (a replaced token is in the alternation twice, the
   // same match).
   try {
-    REGEX_FORMAT = tokenRegex([...Object.keys(tokens), ...Object.keys(inDate), token]);
+    const next = tokenRegex([...Object.keys(tokens), ...Object.keys(inDate), token]);
+
+    // NOTE: V8 compiles a regex on its first use, so a name too long for it (32,767 characters)
+    // only throws here, not in the constructor.
+    next.test("");
+    REGEX_FORMAT = next;
   } catch {
     return null;
   }
