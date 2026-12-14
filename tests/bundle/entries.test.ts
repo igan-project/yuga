@@ -468,6 +468,32 @@ describe("Plugins", () => {
   });
 });
 
+describe("Loading", () => {
+  // NOTE: The bundle project externalizes `dist/` (see `vitest.config.ts`), so Node.js loads it as an
+  // app's import would: a native module's exports are values, the module runner's are getters that
+  // would add their cost to every call between the bundle's files in the benchmarks.
+  it("should load every entry in Node.js, outside of Vitest's module runner", async () => {
+    const entries = [
+      "yugajs",
+      ...extensions.map((name) => `yugajs/extension/${name}`),
+      ...plugins.map((name) => `yugajs/plugin/${name}`),
+    ];
+
+    const modules = await Promise.all(
+      entries.map(async (entry) => <Module>await import(/* @vite-ignore */ entry))
+    );
+
+    for (const [index, module] of modules.entries()) {
+      for (const name of Object.keys(module)) {
+        expect(
+          Object.getOwnPropertyDescriptor(module, name),
+          `${entries[index]} ${name}`
+        ).toHaveProperty("value");
+      }
+    }
+  });
+});
+
 describe("Coverage", () => {
   it("should test every extension and plugin of the source", () => {
     // NOTE: A new directory of `src/extension` or `src/plugin` needs a test above (the tests of a file

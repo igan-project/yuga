@@ -1,7 +1,7 @@
 import { benchmarkProfiler, vitestReport } from "@igan/vitest-report";
 import { playwright } from "@vitest/browser-playwright";
 import { defineConfig } from "vitest/config";
-import { globSync, mkdirSync, writeFileSync } from "node:fs";
+import { globSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
 import { fromRoot, resolve, timeZone, unit, unitTests } from "./vitest.unit.ts";
 
 // NOTE: An app's view of the built types (`pnpm build` first, see `tests/types/tsconfig.json`). One
@@ -51,6 +51,10 @@ const report = process.env["REPORT"]
     }
   : {};
 
+// NOTE: Vite's ids of the bundle's files: their real path (a symlinked checkout resolves) with
+// forward slashes (Windows too). From the root, which exists before `pnpm build` writes `dist`.
+const dist = `${realpathSync(fromRoot(".")).replaceAll("\\", "/")}/dist/`;
+
 export default defineConfig({
   test: {
     ...report,
@@ -83,6 +87,10 @@ export default defineConfig({
           // NOTE: The same time zone on every machine (CI's is UTC), so the system time zone has DST
           // and "add a day across DST" crosses it.
           env: { TZ: timeZone },
+          // NOTE: Node.js loads the built bundle itself, as it does for consumers. Vitest's module
+          // runner would turn every import between its files (an extension's `yuga`, the duration
+          // plugin's `relativeWords`) into a getter, and charge every call to the benchmarks.
+          server: { deps: { external: [new RegExp(`^${RegExp.escape(dist)}`)] } },
           // NOTE: Benchmarks run against the built bundle, the same code consumers import.
           benchmark: {
             include: ["benchmarks/**/*.bench.ts"],

@@ -7,7 +7,7 @@ import { test } from "@fast-check/vitest";
 import * as arb from "./arbitraries.js";
 import fc from "fast-check";
 import moment from "moment";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, onTestFinished } from "vitest";
 import { useSystemZone } from "./helpers.js";
 
 yuga.plug(parseZone);
@@ -227,6 +227,15 @@ describe("parseZone", () => {
   );
 
   it("should keep the offsets of strings only Date reads", () => {
+    // NOTE: Moment.js falls back to `Date` for these, and warns about it once. The fallback is what
+    // the test compares against, the warning is only noise.
+    const { suppressDeprecationWarnings } = moment;
+
+    moment.suppressDeprecationWarnings = true;
+    onTestFinished(() => {
+      moment.suppressDeprecationWarnings = suppressDeprecationWarnings;
+    });
+
     for (const input of [
       "Mon Jan 01 2024 10:00:00 GMT+0530 (India Standard Time)",
       "Mon Jan 01 2024 10:00:00 GMT-0330",

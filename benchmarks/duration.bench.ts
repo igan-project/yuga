@@ -1,13 +1,14 @@
 import dayjsDuration from "dayjs/plugin/duration.js";
 import dayjsRelativeTime from "dayjs/plugin/relativeTime.js";
 import { Duration } from "luxon";
-// NOTE: The source, not the package path: the types of `dist` would declare the plugin twice. It
-// imports `yugajs` (the built bundle here), the same instance as `libraries`.
-import { duration } from "../src/plugin/duration/index.js";
+import { duration } from "yugajs/plugin/duration";
 import { describe, test } from "vitest";
 import { batch, compare, dateFns, fixtures, libraries } from "./libraries.js";
 
 const { yuga, dayjs } = libraries;
+// NOTE: Bound once, an import is a getter (see `libraries`), read on every call of a benchmarked
+// function.
+const LuxonDuration = Duration;
 const { add } = dateFns;
 const { date } = fixtures;
 
@@ -18,7 +19,7 @@ dayjs.extend(dayjsRelativeTime);
 describe("Duration", () => {
   const yugaDuration = yuga.duration({ hours: 1, minutes: 30 });
   const dayjsValue = dayjs.duration({ hours: 1, minutes: 30 });
-  const luxonDuration = Duration.fromObject({ hours: 1, minutes: 30 });
+  const luxonDuration = LuxonDuration.fromObject({ hours: 1, minutes: 30 });
   const yugaDate = yuga(date);
   const dayjsDate = dayjs(date);
   // NOTE: date-fns's durations are plain objects, it has no functions on them that match these
@@ -31,7 +32,7 @@ describe("Duration", () => {
     batch({
       yugajs: () => yuga.duration(90_061_001),
       dayjs: () => dayjs.duration(90_061_001),
-      luxon: () => Duration.fromMillis(90_061_001),
+      luxon: () => LuxonDuration.fromMillis(90_061_001),
     })
   );
 
@@ -40,7 +41,7 @@ describe("Duration", () => {
     compare({
       yugajs: () => yuga.duration({ hours: 1, minutes: 30 }),
       dayjs: () => dayjs.duration({ hours: 1, minutes: 30 }),
-      luxon: () => Duration.fromObject({ hours: 1, minutes: 30 }),
+      luxon: () => LuxonDuration.fromObject({ hours: 1, minutes: 30 }),
     })
   );
 
@@ -49,7 +50,7 @@ describe("Duration", () => {
     compare({
       yugajs: () => yuga.duration("P1DT2H"),
       dayjs: () => dayjs.duration("P1DT2H"),
-      luxon: () => Duration.fromISO("P1DT2H"),
+      luxon: () => LuxonDuration.fromISO("P1DT2H"),
     })
   );
 

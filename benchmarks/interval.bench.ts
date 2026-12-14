@@ -1,8 +1,6 @@
 import type { ConfigType, Dayjs, OpUnitType, PluginFunc } from "dayjs";
 import { DateTime, Interval } from "luxon";
-// NOTE: The source, not the package path: the types of `dist` would declare the plugin twice. It
-// imports `yugajs` (the built bundle here), the same instance as `libraries`.
-import { interval } from "../src/plugin/interval/index.js";
+import { interval } from "yugajs/plugin/interval";
 import { describe, test } from "vitest";
 import { batch, compare, libraries } from "./libraries.js";
 
@@ -31,6 +29,10 @@ const { createRequire } = (<
 const require = createRequire(import.meta.url);
 const timeInterval = require("dayjs-plugin-time-interval").default;
 const { yuga } = libraries;
+// NOTE: Bound once, an import is a getter (see `libraries`), read on every call of a benchmarked
+// function.
+const LuxonDateTime = DateTime;
+const LuxonInterval = Interval;
 const dayjs = <
   typeof libraries.dayjs & {
     timeInterval(config: string | { start: ConfigType; end: ConfigType }): TimeInterval;
@@ -46,11 +48,14 @@ describe("Interval", () => {
   const start = "2024-05-15T10:00:00Z";
   const end = "2024-08-15T10:00:00Z";
   const yugaInterval = yuga.interval(start, end);
-  const luxonInterval = Interval.fromDateTimes(DateTime.fromISO(start), DateTime.fromISO(end));
+  const luxonInterval = LuxonInterval.fromDateTimes(
+    LuxonDateTime.fromISO(start),
+    LuxonDateTime.fromISO(end)
+  );
   const yugaOther = yuga.interval("2024-06-01T00:00:00Z", "2024-09-01T00:00:00Z");
-  const luxonOther = Interval.fromISO("2024-06-01T00:00:00Z/2024-09-01T00:00:00Z");
+  const luxonOther = LuxonInterval.fromISO("2024-06-01T00:00:00Z/2024-09-01T00:00:00Z");
   const yugaDate = yuga("2024-06-15T00:00:00Z");
-  const luxonDate = DateTime.fromISO("2024-06-15T00:00:00Z");
+  const luxonDate = LuxonDateTime.fromISO("2024-06-15T00:00:00Z");
   const dayjsInterval = dayjs.timeInterval({ start, end });
   const dayjsOther = dayjs.timeInterval("2024-06-01T00:00:00Z/2024-09-01T00:00:00Z");
   const dayjsDate = dayjs("2024-06-15T00:00:00Z");
@@ -59,14 +64,17 @@ describe("Interval", () => {
     yugaInterval.start.add(index * 3, "day").add(index, "hour")
   ).map((from) => yuga.interval(from, from.add(4, "day")));
   const luxonList = yugaList.map((value) =>
-    Interval.fromDateTimes(DateTime.fromMillis(+value.start), DateTime.fromMillis(+value.end))
+    LuxonInterval.fromDateTimes(
+      LuxonDateTime.fromMillis(+value.start),
+      LuxonDateTime.fromMillis(+value.end)
+    )
   );
 
   test(
     "from two instances",
     compare({
       yugajs: () => yuga.interval(yugaDate, yugaInterval.end),
-      luxon: () => Interval.fromDateTimes(luxonDate, luxonInterval.end!),
+      luxon: () => LuxonInterval.fromDateTimes(luxonDate, luxonInterval.end!),
       "dayjs-plugin-time-interval": () => dayjs.timeInterval({ start: dayjsDate, end: dayjsEnd }),
     })
   );
@@ -76,7 +84,7 @@ describe("Interval", () => {
     "from an ISO string of two dates",
     compare({
       yugajs: () => yuga.interval("2024-05-15T10:00:00Z/2024-06-15T10:00:00Z"),
-      luxon: () => Interval.fromISO("2024-05-15T10:00:00Z/2024-06-15T10:00:00Z"),
+      luxon: () => LuxonInterval.fromISO("2024-05-15T10:00:00Z/2024-06-15T10:00:00Z"),
       "dayjs-plugin-time-interval": () =>
         dayjs.timeInterval("2024-05-15T10:00:00Z/2024-06-15T10:00:00Z"),
     })
@@ -86,7 +94,7 @@ describe("Interval", () => {
     "from an ISO string with a duration",
     compare({
       yugajs: () => yuga.interval("2024-05-15T10:00:00Z/P1M2DT3H"),
-      luxon: () => Interval.fromISO("2024-05-15T10:00:00Z/P1M2DT3H"),
+      luxon: () => LuxonInterval.fromISO("2024-05-15T10:00:00Z/P1M2DT3H"),
     })
   );
 
@@ -144,7 +152,7 @@ describe("Interval", () => {
     "merge 50",
     compare({
       yugajs: () => yuga.interval.merge(yugaList),
-      luxon: () => Interval.merge(luxonList),
+      luxon: () => LuxonInterval.merge(luxonList),
     })
   );
 
@@ -152,7 +160,7 @@ describe("Interval", () => {
     "xor 50",
     compare({
       yugajs: () => yuga.interval.xor(yugaList),
-      luxon: () => Interval.xor(luxonList),
+      luxon: () => LuxonInterval.xor(luxonList),
     })
   );
 
@@ -170,7 +178,7 @@ describe("Interval", () => {
     "formatRange",
     compare({
       yugajs: () => yugaInterval.formatRange(),
-      luxon: () => luxonInterval.toLocaleString(DateTime.DATE_MED),
+      luxon: () => luxonInterval.toLocaleString(LuxonDateTime.DATE_MED),
     })
   );
 });

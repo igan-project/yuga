@@ -102,6 +102,9 @@ export const inFrench = ([yugaDate, dayjsDate, luxonDate, momentDate]: Instances
  * work out and charge the others for theirs. A date of any library reads its day of the month,
  * anything else (a string, a number, a duration) is returned as it is.
  */
+// NOTE: Bound once, `settle` runs in every benchmarked function (see `libraries`).
+const LuxonDateTime = DateTime;
+
 export const settle = (result: unknown): unknown => {
   if (typeof result !== "object" || result === null) return result;
   // NOTE: date-fns's native `Date`s and `@date-fns/tz`'s `TZDate`s.
@@ -111,7 +114,7 @@ export const settle = (result: unknown): unknown => {
     return (<{ date: () => number }>result).date();
   }
   // NOTE: luxon's `DateTime`.
-  if (result instanceof DateTime) return result.day;
+  if (result instanceof LuxonDateTime) return result.day;
   // NOTE: js-joda's `ZonedDateTime`, `LocalDateTime` and `LocalDate` (an `Instant` has no fields).
   if (typeof (<{ dayOfMonth?: unknown }>result).dayOfMonth === "function") {
     return (<{ dayOfMonth: () => number }>result).dayOfMonth();

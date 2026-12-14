@@ -3,7 +3,7 @@ import { minMax } from "@/plugin/min-max/index.js";
 import dayjs from "dayjs";
 import dayjsMinMax from "dayjs/plugin/minMax.js";
 import moment from "moment";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 
 yuga.plug(minMax);
 dayjs.extend(dayjsMinMax);
@@ -73,6 +73,15 @@ describe("min / max against Day.js minMax", () => {
   }
 
   it("should match Moment.js", () => {
+    // NOTE: Moment.js falls back to `Date` for these, and warns about it once. The fallback is what
+    // the test compares against, the warning is only noise.
+    const { suppressDeprecationWarnings } = moment;
+
+    moment.suppressDeprecationWarnings = true;
+    onTestFinished(() => {
+      moment.suppressDeprecationWarnings = suppressDeprecationWarnings;
+    });
+
     const list = values.slice(0, 3);
     const moments = list.map((value) => moment(value));
 
