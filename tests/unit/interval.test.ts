@@ -6,6 +6,7 @@ import { test } from "@fast-check/vitest";
 import fc from "fast-check";
 import { DateTime, Duration, Interval } from "luxon";
 import { describe, expect, it } from "vitest";
+import { inspect } from "./helpers.js";
 import { zones } from "./arbitraries.js";
 
 yuga.plug(interval);
@@ -632,6 +633,84 @@ describe("Splitting", () => {
       )
     ).toEqual(["00", "07", "13", "19"]);
   });
+
+  it("should iterate by day", () => {
+    const week = yuga.interval("2024-05-13", "2024-05-20");
+    const days = [...week.iterate(1, "day")].map(String);
+    const looped: string[] = [];
+
+    for (const date of week) looped.push(String(date));
+
+    expect([...week].map((date) => date.format("ddd D"))).toEqual([
+      "Mon 13",
+      "Tue 14",
+      "Wed 15",
+      "Thu 16",
+      "Fri 17",
+      "Sat 18",
+      "Sun 19",
+    ]);
+    expect(looped).toEqual(days);
+    expect([...week].map(String)).toEqual(days);
+    expect(Array.from(week, String)).toEqual(days);
+
+    const [first, second] = week;
+
+    expect([String(first), String(second)]).toEqual(days.slice(0, 2));
+  });
+
+  it("should iterate by day across a DST change", () => {
+    const value = yuga.interval(
+      yuga.tz("2024-03-09", "America/New_York").locale("fr"),
+      yuga.tz("2024-03-12", "America/New_York")
+    );
+    const days = [...value];
+
+    expect(days.map(String)).toEqual([...value.iterate(1, "day")].map(String));
+    expect(days.map((date) => date.format("ddd YYYY-MM-DD HH:mm Z"))).toEqual([
+      "sam. 2024-03-09 00:00 -05:00",
+      "dim. 2024-03-10 00:00 -05:00",
+      "lun. 2024-03-11 00:00 -04:00",
+    ]);
+  });
+
+  it("should iterate nothing by day when invalid, empty or reversed", () => {
+    for (const value of [
+      yuga.interval("nope", "2024-05-15"),
+      yuga.interval("2024-05-15", "2024-05-15"),
+      yuga.interval("2024-05-16", "2024-05-15"),
+    ]) {
+      expect([...value]).toEqual([]);
+      expect(Array.from(value)).toEqual([]);
+    }
+  });
+
+  it("should iterate by day up to 100,000 days", () => {
+    const started = performance.now();
+
+    expect([...yuga.interval("-100000-01-01", "+100000-01-01")]).toEqual([]);
+    expect(Array.from(yuga.interval(-8.64e15, 8.64e15))).toEqual([]);
+    expect(performance.now() - started).toBeLessThan(1000);
+
+    expect([...yuga.interval(0, 1e5 * day).utc()]).toHaveLength(1e5);
+    expect([...yuga.interval(0, 1e5 * day + 1).utc()]).toEqual([]);
+
+    // NOTE: From summer to winter the span is an hour longer than its 100,000 days.
+    const summer = yuga.tz("2024-05-01", "America/New_York");
+    const winter = summer.add(1e5, "day");
+
+    expect(winter.utcOffset()).toBe(summer.utcOffset() - 60);
+    expect([...yuga.interval(summer, winter)]).toHaveLength(1e5);
+    expect([...yuga.interval(summer, winter.add(1, "ms"))]).toEqual([]);
+  });
+
+  it("should iterate afresh each time", () => {
+    const value = yuga.interval("2024-05-13", "2024-05-16");
+
+    expect(value[Symbol.iterator]()).not.toBe(value[Symbol.iterator]());
+    expect([...value].map(String)).toEqual([...value].map(String));
+    expect([...value]).toHaveLength(3);
+  });
 });
 
 describe("Changing", () => {
@@ -1035,4 +1114,68 @@ describe("formatRange of an unknown chronology", () => {
       expect(range.formatRange(options)).toBe(expected);
     }
   );
+});
+
+describe.runIf(inspect)("inspect", () => {
+  it.each([
+    [
+      () => yuga.interval("2024-05-15 10:20", "2024-05-16 10:20"),
+      "Interval<2024-05-15T10:20:00.000-04:00/2024-05-16T10:20:00.000-04:00 America/New_York>",
+    ],
+    // NOTE: The end in the start's time zone, across a DST change.
+    [
+      () => yuga.interval("2024-03-09 12:00", yuga.tz("2024-03-10 20:00", "Asia/Kolkata")),
+      "Interval<2024-03-09T12:00:00.000-05:00/2024-03-10T10:30:00.000-04:00 America/New_York>",
+    ],
+    [
+      () => yuga.interval(yuga.utc("2024-05-15"), yuga.utc("2024-05-15")),
+      "Interval<2024-05-15T00:00:00.000+00:00/2024-05-15T00:00:00.000+00:00 UTC>",
+    ],
+    [
+      () =>
+        yuga.interval({
+          start: yuga.tz("2024-05-15 10:20", "Asia/Kathmandu"),
+          duration: { hours: 2 },
+        }),
+      "Interval<2024-05-15T10:20:00.000+05:45/2024-05-15T12:20:00.000+05:45 Asia/Kathmandu>",
+    ],
+    [() => yuga.interval("2024-05-16", "2024-05-15"), "Interval<Invalid Interval>"],
+    [() => yuga.interval(null, "2024-05-15"), "Interval<Invalid Interval>"],
+    [() => yuga.interval("garbage"), "Interval<Invalid Interval>"],
+  ])("should inspect %s as %s", (create, expected) => {
+    expect(inspect!(create())).toBe(expected);
+  });
+
+  it("should inspect the ends in the ISO calendar whatever the chronology", () => {
+    const start = Yuga.create(Date.UTC(2024, 4, 15), "UTC", "en", "hebrew");
+
+    expect(inspect!(yuga.interval(start, start.add(1, "day")))).toBe(
+      "Interval<2024-05-15T00:00:00.000+00:00/2024-05-16T00:00:00.000+00:00 UTC>"
+    );
+  });
+
+  // NOTE: An instance of another copy of yugajs may have no hook, or print another way.
+  it("should inspect without core's hook", () => {
+    const prototype = <Record<symbol, unknown>>(<unknown>Yuga.prototype);
+    const key = Symbol.for("nodejs.util.inspect.custom");
+    const hook = prototype[key];
+
+    try {
+      delete prototype[key];
+      expect(inspect!(yuga.interval("2024-05-15 10:20", "2024-05-16 10:20"))).toBe(
+        "Interval<2024-05-15T10:20:00.000-04:00/2024-05-16T10:20:00.000-04:00 America/New_York>"
+      );
+    } finally {
+      prototype[key] = hook;
+    }
+  });
+
+  it("should inspect in English whatever the locale, and nested", () => {
+    expect(inspect!(yuga.interval("2024-05-15", "2024-05-16").locale("ar"))).toBe(
+      "Interval<2024-05-15T00:00:00.000-04:00/2024-05-16T00:00:00.000-04:00 America/New_York>"
+    );
+    expect(inspect!([yuga.interval("2024-05-16", "2024-05-15")])).toBe(
+      "[ Interval<Invalid Interval> ]"
+    );
+  });
 });

@@ -4,6 +4,7 @@ import { yuga } from "@/index.js";
 import { recurrence } from "@/plugin/recurrence/index.js";
 import { fc, test } from "@fast-check/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { inspect } from "./helpers.js";
 
 yuga.plug(recurrence);
 yuga.extend(chronology);
@@ -1629,4 +1630,21 @@ describe("recurrence in another chronology", () => {
       );
     }
   );
+});
+
+describe.runIf(inspect)("inspect", () => {
+  it.each([
+    "DTSTART;TZID=Europe/Paris:20240101T090000\nRRULE:FREQ=DAILY;COUNT=3",
+    "DTSTART:20240101T090000Z\nRRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE\nEXDATE:20240103T090000Z",
+    "DTSTART;VALUE=DATE:20240101\nRRULE:FREQ=MONTHLY;BYMONTHDAY=-1",
+  ])("should inspect %j as its RFC 5545 text", (text) => {
+    expect(inspect!(yuga.recurrence(text))).toBe(`Recurrence<${text}>`);
+  });
+
+  it("should inspect an invalid rule", () => {
+    expect(inspect!(yuga.recurrence("garbage"))).toBe("Recurrence<Invalid Recurrence>");
+    expect(inspect!(yuga.recurrence(<never>{ freq: "never" }))).toBe(
+      "Recurrence<Invalid Recurrence>"
+    );
+  });
 });
