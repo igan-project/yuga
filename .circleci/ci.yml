@@ -2,6 +2,7 @@ version: 2.1
 
 orbs:
   node: circleci/node@7.3.0
+  codecov: codecov/codecov@6.1.0
 
 executors:
   # NOTE: yugajs needs native `Temporal`, which ships unflagged from Node 26.
@@ -72,6 +73,13 @@ jobs:
       - run:
           name: Test Raw (Non-Bundle) 🧪
           command: pnpm turbo test:coverage
+      # NOTE: Informational only (see `codecov.yml`), `fail_on_error` stays `false` so a Codecov outage or
+      # a missing `CODECOV_TOKEN` (the project's environment variables) never fails the build. When Turbo
+      # replays the task from its cache it restores `coverage/` too (`outputs` in `turbo.json`).
+      - codecov/upload:
+          files: coverage/lcov.info
+          disable_search: true
+          flags: unit
       - post
 
   test-bundle:

@@ -1,0 +1,13 @@
+# NOTE: Informational only, Vitest already enforces per-file thresholds (`vitest.config.ts`).
+coverage:
+  status:
+    project:
+      default:
+        informational: true
+    patch:
+      default:
+        informational: true
+
+comment:
+  layout: "condensed_header, condensed_files, condensed_footer"
+  require_changes: true
