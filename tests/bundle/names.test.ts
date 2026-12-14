@@ -55,7 +55,7 @@ describe("Names the minifier keeps", () => {
     const value = yuga.duration(5000);
 
     expect(value.constructor.name).toBe("Duration");
-    expect(inspect(value)).toMatch(/^Duration \{/);
+    expect(inspect(value)).toBe("Duration<PT5S>");
     expect(Object.prototype.toString.call(value)).toBe("[object Object]");
   });
 

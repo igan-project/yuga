@@ -172,6 +172,11 @@ declare module "yugajs" {
        */
       iterate(value: number, unit?: yugaType.Unit): Generator<yugaType.Yuga, void>;
       iterate(duration: yugaType.DurationInput): Generator<yugaType.Yuga, void>;
+      /**
+       * Each day up to the end, `iterate(1, "day")`, lazily (`for (const day of interval)`), none
+       * past 100,000 days (`[...interval]` would make millions of instances).
+       */
+      [Symbol.iterator](): Generator<yugaType.Yuga, void, undefined>;
 
       /**
        * A new interval from another start, or a function of the current one.
@@ -262,8 +267,8 @@ const instanceOf = (value: unknown): yugaType.Yuga =>
 const day = 864e5;
 
 /**
- * The most parts `splitBy` and `divideEqually` make, beyond it they make none (millions of
- * instances would take seconds and as much memory).
+ * The most parts `splitBy` and `divideEqually` make (and days an interval iterates), beyond it none
+ * (millions of instances would take seconds and as much memory).
  */
 const maxParts = 1e5;
 
@@ -635,6 +640,16 @@ class Interval {
     }
   }
 
+  [Symbol.iterator](): Generator<yugaType.Yuga, void, undefined> {
+    const { start, end } = this;
+
+    // NOTE: None past `maxParts` days, checked before any step: the span with the change of offset
+    // is the wall-clock time, so its whole days (rounded up) are the days `iterate` gives.
+    return end.$e - start.$e + (end.utcOffset() - start.utcOffset()) * 6e4 <= maxParts * day
+      ? this.iterate(1, "day")
+      : this.iterate(0);
+  }
+
   withStart(value: unknown): Interval {
     return new Interval(
       instanceOf(
@@ -737,6 +752,28 @@ class Interval {
 }
 
 const invalid = "Invalid Interval";
+
+/**
+ * An end in ISO 8601 with its offset (`2024-05-15T10:20:00.000-04:00`), in the ISO calendar
+ * whatever its chronology, the same as `toString`'s.
+ */
+const isoOf = (end: yugaType.Yuga): string | undefined =>
+  end.toTemporal()?.toString({
+    fractionalSecondDigits: 3,
+    timeZoneName: "never",
+    calendarName: "never",
+  });
+
+// NOTE: How `console.log` and `util.inspect` print intervals in Node.js
+// (`Interval<2024-05-15T10:20:00.000-04:00/2024-05-16T10:20:00.000-04:00 America/New_York>`),
+// assigned here since the key isn't a `unique symbol` TypeScript can declare. The ends have their
+// offsets where `toString` has UTC, and share the start's time zone.
+(<Record<symbol, unknown>>(<unknown>Interval.prototype))[Symbol.for("nodejs.util.inspect.custom")] =
+  function (this: Interval) {
+    const { start, end } = this;
+
+    return `Interval<${this.isValid() ? `${isoOf(start)}/${isoOf(end)} ${start.tz()}` : invalid}>`;
+  };
 
 /**
  * The types of the option values `formatRange` keeps its formatters by.
