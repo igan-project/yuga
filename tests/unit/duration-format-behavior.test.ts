@@ -406,7 +406,23 @@ describe("duration format", () => {
       expect(d.format("h:mm:ss.SSS", { ...sig, trim: false })).toBe("0:00:10.000");
       expect(
         format(59_600, "h:mm:ss", undefined, { precision: 1, useSignificantDigits: true })
-      ).toBe("01");
+      ).toBe("1");
+    });
+
+    it("Should round the total once with significant digits, only the last unit has a fraction", () => {
+      const one = { precision: 1, useSignificantDigits: true };
+      const minute = yuga.duration(59_600);
+      const full = yuga.duration(3_599_600);
+
+      expect(minute.format("h:mm:ss", one)).toBe("1");
+      expect(minute.format("h:mm:ss", { ...one, trim: false })).toBe("0:01:00");
+      expect(minute.format("h:mm:ss", { ...one, trim: "large" })).toBe("1:00");
+      expect(minute.format("h:mm:ss", { precision: 2, useSignificantDigits: true })).toBe("1");
+      expect(minute.format("h:mm:ss", { precision: 3, useSignificantDigits: true })).toBe("59.6");
+      expect(yuga.duration(9999).format("h:mm:ss", { ...one, trim: false })).toBe("0:00:10");
+      expect(yuga.duration(125_600).format("h:mm:ss", one)).toBe("2");
+      expect(full.format("h:mm:ss", one)).toBe("1");
+      expect(full.format("h:mm:ss", { ...one, trim: false })).toBe("1:00:00");
     });
 
     it("Should read the left and right units apart from the plain template", () => {

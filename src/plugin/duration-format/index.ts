@@ -610,7 +610,7 @@ function format(
 
     const size = digitsOf(item);
 
-    if (item.l || (item.s && item.s - size <= 0)) {
+    if (item.l || (item.s && item.w && item.s - size <= 0)) {
       if (places < 0) item.v = reduce(item.w, places);
       else if (!places) item.v = reduce(item.w + item.d, 0);
       else if (significant) {
