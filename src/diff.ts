@@ -110,14 +110,16 @@ const monthDiff = (a: yuga.Yuga, b: yuga.Yuga): number => {
   if (result === result) return result;
 
   // NOTE: An anchor past an end of the range (#122), `b` is near that end. The months from `a` are
-  // `edge`, the anchor in the range next to `b` (`anchor`, or the one before it), plus the fraction
-  // toward the end over the month before `edge` (the one past the range can't be read), short of a
-  // month: the whole months are exact, a valid pair has a number. perf, only when it's `NaN`.
+  // `edge`, the anchor in the range next to `b` (`anchor`, or the one before it), plus the part of
+  // the month toward the end, which can't be read past the range: it is measured over the longer of
+  // the two months before `edge`, kept inside a month (the whole months are exact, a valid pair has
+  // a number, and it grows with `b`). perf, only when it's `NaN`.
   const out = b.$e > 0 ? 1 : -1;
   const edge = anchor === anchor ? whole : whole - out;
-  const at = anchorOf(edge);
+  const [at, next, last] = [0, 1, 2].map((months) => anchorOf(edge - months * out));
+  const part = (out * (b.$e - at!)) / Math.max(out * (at! - next!), out * (next! - last!));
 
-  return -(edge + out * Math.min((b.$e - at) / (at - anchorOf(edge - out)), 0.999_999)) + 0;
+  return -(edge + out * Math.min(Math.max(part, 0), 0.999_999)) + 0;
 };
 
 /**

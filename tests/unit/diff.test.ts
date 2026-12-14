@@ -443,7 +443,8 @@ describe("diff", () => {
     });
 
     // NOTE: From the edges of the range (±8.64e15), Day.js (and Moment.js) give 0 months, quarters
-    // and years, which are out of the range of their anchors, yugajs Temporal's (see below).
+    // and years in New York, which are out of the range of their anchors, yugajs Temporal's (see
+    // below).
     const inRange = arb.epoch({ edges: false });
 
     test.prop([inRange, inRange], { numRuns: 400 })("should match Day.js on any pair", (a, b) => {
@@ -455,10 +456,7 @@ describe("diff", () => {
 
     it("should diff months, quarters and years from the edges of the range", () => {
       // NOTE: A month anchor past the range can't be built (#122): the whole months are Temporal's,
-      // and the fraction of the month past the range is measured over the month next to it. Day.js
-      // and Moment.js give 0.
-      expect(Math.abs(dayjs(8.64e15).diff(0, "M"))).toBe(0);
-      expect(Math.abs(moment(0).diff(8.64e15, "y"))).toBe(0);
+      // and the part of the month past the range is measured over the months next to it.
       expect(yuga(8.64e15).diff(0, "M")).toBe(3_285_488);
       expect(yuga(-8.64e15).diff(0, "M")).toBe(-3_285_488);
       expect(yuga(8.64e15).diff(-8.64e15, "M")).toBe(6_570_976);
