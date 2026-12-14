@@ -434,6 +434,24 @@ describe("Plugins", () => {
     expect(yuga.parseFormat("hello")).toBeNull();
   });
 
+  it("shift: years, months, days and weeks that start elsewhere", async () => {
+    await plugin("shift", "shift");
+
+    const date = yuga.shifted(
+      "2024-08-12T03:00:00",
+      { year: "08-01", month: 11, day: "06:00" },
+      { zone: "UTC" }
+    );
+
+    expect([date.year(), date.month(), date.date(), date.hour()]).toEqual([2025, 0, 1, 21]);
+    expect(date.format("MMMM")).toBe("August");
+    expect(date.startOf("year").toISOString()).toBe(
+      "2024-08-11T00:00:00.000Z".replace("00:00", "06:00")
+    );
+    expect(date.add(1, "month").toISOString()).toBe("2024-09-12T03:00:00.000Z");
+    expect(date.unshift().hour()).toBe(3);
+  });
+
   it("recurrence: RFC 5545 rules", async () => {
     await plugin("recurrence", "recurrence");
 

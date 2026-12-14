@@ -7,6 +7,7 @@ import { weeks } from "@/extension/weeks/index.js";
 import { yuga } from "@/index.js";
 import fc from "fast-check";
 import { dateOf, dayNumber } from "@/plugin/recurrence/days.js";
+import { dayOf as shiftDayOf, isoOf as shiftIsoOf } from "@/plugin/shift/days.js";
 import { describe, expect, it } from "vitest";
 
 yuga.extend(advancedFormat);
@@ -135,7 +136,7 @@ describe("the year of a week", () => {
 
 describe("the day numbers of chronology and recurrence", () => {
   // NOTE: Hinnant's `days_from_civil` and `civil_from_days`, `dayOf` and `isoOf` (months from 1) and
-  // `dayNumber` and `dateOf` (months from 0). Every day of two 400-year eras around the epoch and
+  // `dayNumber` and `dateOf` (months from 0), and the copy of `dayOf` and `isoOf` of `yugajs/plugin/shift`. Every day of two 400-year eras around the epoch and
   // the year 0, then samples across Temporal's whole range of dates.
   const days: number[] = [];
 
@@ -152,6 +153,8 @@ describe("the day numbers of chronology and recurrence", () => {
       if (
         dayNumber(year, month, date) !== day ||
         dayOf(year, month + 1, date) !== day ||
+        shiftDayOf(year, month + 1, date) !== day ||
+        shiftIsoOf(day).join() !== [year, month + 1, date].join() ||
         isoOf(day).join() !== [year, month + 1, date].join()
       )
         mismatches.push(day);

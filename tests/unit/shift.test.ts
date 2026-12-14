@@ -1,0 +1,827 @@
+// cspell:ignore août
+import { chronology } from "@/extension/chronology/index.js";
+import { dayOfYear } from "@/extension/day-of-year/index.js";
+import { isLeapYear } from "@/extension/is-leap-year/index.js";
+import { weeks } from "@/extension/weeks/index.js";
+import { Yuga, yuga } from "@/index.js";
+import { shift } from "@/plugin/shift/index.js";
+import { test } from "@fast-check/vitest";
+import fc from "fast-check";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+weeks(undefined, Yuga, yuga);
+dayOfYear(undefined, Yuga, yuga);
+isLeapYear(undefined, Yuga, yuga);
+chronology(undefined, Yuga, yuga);
+yuga.plug(shift);
+
+type Shifts = yuga.Shifts;
+
+/**
+ * A shifted instance at a wall clock in UTC (or another zone).
+ */
+const at = (input: string, shifts?: Shifts, zone = "UTC") => yuga.shifted(input, shifts, { zone });
+
+/**
+ * `[year, month, date, hour]` of an instance.
+ */
+const parts = (value: yuga.Yuga) => [value.year(), value.month(), value.date(), value.hour()];
+
+const iso = (value: yuga.Yuga) => value.toISOString();
+
+describe("Year", () => {
+  it("should name a year after the calendar year it ends in", () => {
+    const value = at("2024-08-12", { year: "08-01" });
+
+    expect(value.year()).toBe(2025);
+    expect(at("2024-07-31", { year: "08-01" }).year()).toBe(2024);
+    expect(iso(value.startOf("year"))).toBe("2024-08-01T00:00:00.000Z");
+    expect(iso(value.endOf("year"))).toBe("2025-07-31T23:59:59.999Z");
+    expect(at("2024-08-12", { year: "01-01" }).year()).toBe(2024);
+    expect(at("2024-08-12", {}).year()).toBe(2024);
+  });
+
+  it("should start the UK tax year on April 6", () => {
+    const shifts = { year: "04-06" };
+
+    expect(parts(at("2024-04-05", shifts))).toEqual([2024, 11, 31, 0]);
+    expect(parts(at("2024-04-06", shifts))).toEqual([2025, 0, 1, 0]);
+    expect(iso(at("2024-05-15", shifts).startOf("year"))).toBe("2024-04-06T00:00:00.000Z");
+    expect(iso(at("2024-05-15", shifts).endOf("year"))).toBe("2025-04-05T23:59:59.999Z");
+    expect(at("2024-05-15", shifts).quarter()).toBe(1);
+    expect(at("2024-07-05", shifts).quarter()).toBe(1);
+    expect(at("2024-07-06", shifts).quarter()).toBe(2);
+  });
+
+  it("should start the US federal fiscal year on October 1", () => {
+    const shifts = { year: "10-01" };
+
+    expect(parts(at("2024-10-01", shifts))).toEqual([2025, 0, 1, 0]);
+    expect(parts(at("2024-09-30", shifts))).toEqual([2024, 11, 30, 0]);
+    expect(at("2024-09-30", shifts).quarter()).toBe(4);
+    expect(at("2024-10-01", shifts).quarter()).toBe(1);
+    expect(at("2025-01-01", shifts).quarter()).toBe(2);
+    expect(iso(at("2025-02-10", shifts).startOf("quarter"))).toBe("2025-01-01T00:00:00.000Z");
+    expect(iso(at("2025-02-10", shifts).endOf("quarter"))).toBe("2025-03-31T23:59:59.999Z");
+  });
+
+  it("should start the year on the first month start on or after the year when they differ", () => {
+    const shifts = { year: "08-01", month: 11 };
+
+    expect(iso(at("2024-08-12", shifts).startOf("year"))).toBe("2024-08-11T00:00:00.000Z");
+    expect(iso(at("2024-08-12", shifts).endOf("year"))).toBe("2025-08-10T23:59:59.999Z");
+    expect(at("2024-08-12", shifts).year()).toBe(2025);
+    expect(at("2024-08-10", shifts).year()).toBe(2024);
+    expect(parts(at("2024-08-10", shifts))).toEqual([2024, 11, 31, 0]);
+    // NOTE: A year of 12 whole months, never 13 pieces.
+    expect(iso(at("2024-08-15", { year: "08-15", month: 11 }).startOf("year"))).toBe(
+      "2023-09-11T00:00:00.000Z"
+    );
+    expect(iso(at("2024-09-15", { year: "08-15", month: 11 }).startOf("year"))).toBe(
+      "2024-09-11T00:00:00.000Z"
+    );
+    expect(at("2024-12-31", { year: "12-31", month: 15 }).year()).toBe(2025);
+  });
+
+  it("should have the shifted year's day of the year and leap year", () => {
+    const shifts = { year: "08-01" };
+    const value = at("2024-08-12", shifts);
+
+    // NOTE: August 1st 2024 to July 31st 2025 has no February 29th.
+    expect(value.isLeapYear()).toBe(false);
+    expect(at("2024-02-10", shifts).isLeapYear()).toBe(true);
+    expect(at("2024-08-01", shifts).isLeapYear()).toBe(false);
+    expect(at("2023-08-01", shifts).isLeapYear()).toBe(true);
+    expect(value.dayOfYear()).toBe(12);
+    expect(at("2025-07-31", shifts).dayOfYear()).toBe(365);
+  });
+});
+
+describe("Month", () => {
+  it("should be the position in the shifted year, named after the month it starts in", () => {
+    const value = at("2024-08-12", { year: "08-01" });
+
+    expect(value.month()).toBe(0);
+    expect(value.format("MMMM MMM")).toBe("August Aug");
+    expect(value.format("D MMMM")).toBe("12 August");
+    expect(at("2025-07-31", { year: "08-01" }).month()).toBe(11);
+    expect(at("2025-07-31", { year: "08-01" }).format("MMMM")).toBe("July");
+  });
+
+  it("should count dates from the start of the shifted month", () => {
+    const shifts = { year: "08-01", month: 11 };
+    const value = at("2024-08-12", shifts);
+
+    expect(value.month()).toBe(0);
+    expect(value.date()).toBe(2);
+    expect(at("2024-08-11", shifts).date()).toBe(1);
+    expect(at("2024-08-10", shifts).format("MMMM")).toBe("July");
+    expect(at("2024-08-10", shifts).date()).toBe(31);
+    expect(value.format("MMMM")).toBe("August");
+    expect(value.daysInMonth()).toBe(31);
+    expect(at("2024-09-12", shifts).daysInMonth()).toBe(30);
+    expect(iso(value.startOf("month"))).toBe("2024-08-11T00:00:00.000Z");
+    expect(iso(value.endOf("month"))).toBe("2024-09-10T23:59:59.999Z");
+  });
+
+  it("should start a month on its last day when it is shorter than the start day", () => {
+    const shifts = { month: 31 };
+
+    expect(parts(at("2024-02-28", shifts))).toEqual([2025, 0, 29, 0]);
+    expect(at("2024-02-28", shifts).format("MMMM")).toBe("January");
+    expect(parts(at("2024-02-29", shifts))).toEqual([2025, 1, 1, 0]);
+    expect(at("2024-02-29", shifts).format("MMMM")).toBe("February");
+    // NOTE: The 28th in a common year.
+    expect(parts(at("2023-02-28", shifts))).toEqual([2024, 1, 1, 0]);
+    expect(iso(at("2023-03-10", shifts).startOf("month"))).toBe("2023-02-28T00:00:00.000Z");
+    expect(iso(at("2023-03-10", shifts).endOf("month"))).toBe("2023-03-30T23:59:59.999Z");
+    expect(at("2023-04-30", shifts).month()).toBe(3);
+    expect(at("2023-04-29", shifts).month()).toBe(2);
+  });
+
+  it("should set the shifted values", () => {
+    const value = at("2024-08-12", { year: "08-01", month: 11 });
+
+    expect(iso(value.month(0).date(1))).toBe("2024-08-11T00:00:00.000Z");
+    expect(iso(value.month(2).date(5))).toBe("2024-10-15T00:00:00.000Z");
+    expect(iso(value.year(2026))).toBe("2025-08-12T00:00:00.000Z");
+    expect(iso(value.quarter(3))).toBe("2025-02-12T00:00:00.000Z");
+    expect(iso(value.date(40))).toBe("2024-09-19T00:00:00.000Z");
+    expect(iso(value.month(14))).toBe("2025-10-12T00:00:00.000Z");
+  });
+
+  it("should add months, quarters and years in shifted terms", () => {
+    const value = at("2024-08-31", { year: "08-01", month: 11 });
+
+    // NOTE: August 31st is the 21st of the month, which has 30 days in September.
+    expect(parts(value)).toEqual([2025, 0, 21, 0]);
+    expect(iso(value.add(1, "month"))).toBe("2024-10-01T00:00:00.000Z");
+    expect(iso(value.add(1, "quarter"))).toBe("2024-12-01T00:00:00.000Z");
+    expect(iso(value.add(1, "year"))).toBe("2025-08-31T00:00:00.000Z");
+    expect(iso(value.subtract(1, "month"))).toBe("2024-07-31T00:00:00.000Z");
+    expect(iso(at("2024-08-30", { month: 31 }).add(1, "month"))).toBe("2024-09-29T00:00:00.000Z");
+    // NOTE: The date clamps to the month's length (a month from March 31st's start is 30 days).
+    expect(iso(at("2023-02-28", { month: 31 }).add(1, "month").startOf("month"))).toBe(
+      "2023-03-31T00:00:00.000Z"
+    );
+    expect(iso(at("2023-03-30", { month: 31 }).add(-1, "month"))).toBe("2023-02-27T00:00:00.000Z");
+  });
+
+  it("should measure the difference in shifted months", () => {
+    const shifts = { year: "08-01", month: 11 };
+
+    expect(at("2024-08-12", shifts).diff("2025-08-12T00:00:00Z", "month")).toBe(-12);
+    expect(at("2025-08-12", shifts).diff("2024-08-12T00:00:00Z", "year")).toBe(1);
+    expect(at("2024-08-12", shifts).diff("2024-07-12T00:00:00Z", "month")).toBe(1);
+    expect(at("2024-08-12", shifts).diff("2024-08-10T00:00:00Z", "month", true)).toBeGreaterThan(0);
+    expect(at("2024-08-12", shifts).diff("2024-08-10T00:00:00Z", "month", true)).toBeLessThan(0.1);
+    expect(at("2024-08-12", shifts).diff("2024-02-12T00:00:00Z", "quarter")).toBe(2);
+    expect(at("2024-08-12", shifts).diff("2024-08-10T00:00:00Z", "day")).toBe(2);
+  });
+});
+
+describe("Day", () => {
+  const shifts = { day: "06:00" };
+
+  it("should start the day at its time", () => {
+    const value = at("2024-01-02T03:00", shifts);
+
+    expect(value.hour()).toBe(21);
+    expect(value.date()).toBe(1);
+    expect(value.day()).toBe(1);
+    expect(parts(at("2024-01-02T06:00", shifts))).toEqual([2024, 0, 2, 0]);
+    expect(parts(at("2024-01-02T05:59:59.999", shifts))).toEqual([2024, 0, 1, 23]);
+    expect(iso(value.startOf("day"))).toBe("2024-01-01T06:00:00.000Z");
+    expect(iso(value.endOf("day"))).toBe("2024-01-02T05:59:59.999Z");
+    expect(value.format("YYYY-MM-DD HH:mm dddd")).toBe("2024-01-01 21:00 Monday");
+    expect(at("2024-01-01T03:00", shifts).year()).toBe(2023);
+    expect(at("2024-01-01T03:00", shifts).format("YYYY-MM-DD")).toBe("2023-12-31");
+  });
+
+  it("should set and add in shifted values", () => {
+    const value = at("2024-01-02T03:00", shifts);
+
+    expect(iso(value.hour(0))).toBe("2024-01-01T06:00:00.000Z");
+    expect(iso(value.date(5))).toBe("2024-01-06T03:00:00.000Z");
+    expect(iso(value.add(1, "day"))).toBe("2024-01-03T03:00:00.000Z");
+    expect(iso(value.subtract(1, "week"))).toBe("2023-12-26T03:00:00.000Z");
+    expect(iso(value.add(1, "month"))).toBe("2024-02-02T03:00:00.000Z");
+    expect(iso(value.hour(23).minute(59))).toBe("2024-01-02T05:59:00.000Z");
+    expect(iso(value.add(2, "hour"))).toBe("2024-01-02T05:00:00.000Z");
+    expect(iso(value.startOf("hour"))).toBe("2024-01-02T03:00:00.000Z");
+  });
+
+  it("should keep the start of a day across spring forward", () => {
+    const zone = "America/New_York";
+    const value = at("2024-03-10T12:00", shifts, zone);
+
+    // NOTE: The day of March 9th (from 06:00 EST) is 23 hours long.
+    expect(iso(at("2024-03-10T03:00", shifts, zone).startOf("day"))).toBe(
+      "2024-03-09T11:00:00.000Z"
+    );
+    expect(iso(at("2024-03-10T03:00", shifts, zone).endOf("day"))).toBe("2024-03-10T09:59:59.999Z");
+    expect(iso(value.startOf("day"))).toBe("2024-03-10T10:00:00.000Z");
+    expect(iso(value.endOf("day"))).toBe("2024-03-11T09:59:59.999Z");
+    expect(at("2024-03-10T03:00", shifts, zone).hour()).toBe(21);
+    expect(value.format("YYYY-MM-DD HH:mm Z")).toBe("2024-03-10 06:00 -04:00");
+    expect(value.add(1, "day").format("YYYY-MM-DD HH:mm Z")).toBe("2024-03-11 06:00 -04:00");
+    expect(iso(at("2024-03-09T12:00", shifts, zone).add(1, "day"))).toBe(
+      "2024-03-10T16:00:00.000Z"
+    );
+    expect(iso(at("2024-03-09T12:00", shifts, zone).add(1, "day").add(-1, "day"))).toBe(
+      iso(at("2024-03-09T12:00", shifts, zone))
+    );
+  });
+
+  it("should keep the start of a day across fall back", () => {
+    const zone = "America/New_York";
+
+    // NOTE: The day of November 2nd (from 06:00 EDT) is 25 hours long.
+    expect(iso(at("2024-11-03T03:00", shifts, zone).startOf("day"))).toBe(
+      "2024-11-02T10:00:00.000Z"
+    );
+    expect(iso(at("2024-11-03T03:00", shifts, zone).endOf("day"))).toBe("2024-11-03T10:59:59.999Z");
+    expect(iso(at("2024-11-03T12:00", shifts, zone).startOf("day"))).toBe(
+      "2024-11-03T11:00:00.000Z"
+    );
+    expect(at("2024-11-03T12:00", shifts, zone).add(1, "day").format("YYYY-MM-DD HH:mm Z")).toBe(
+      "2024-11-04 06:00 -05:00"
+    );
+    expect(at("2024-11-02T12:00", shifts, zone).add(1, "day").format("YYYY-MM-DD HH:mm Z")).toBe(
+      "2024-11-03 06:00 -05:00"
+    );
+    expect(at("2024-11-02T12:00", shifts, zone).diff("2024-11-01T12:00Z", "day")).toBe(1);
+    expect(at("2024-11-03T12:00", shifts, zone).isSame("2024-11-03T12:00Z", "day")).toBe(true);
+  });
+
+  it("should start a day that the time zone skips at the first moment after the gap", () => {
+    const zone = "America/New_York";
+    const skipped = { day: "02:30" };
+
+    expect(iso(at("2024-03-10T12:00", skipped, zone).startOf("day"))).toBe(
+      "2024-03-10T07:00:00.000Z"
+    );
+    expect(iso(at("2024-03-10T01:00", skipped, zone).endOf("day"))).toBe(
+      "2024-03-10T06:59:59.999Z"
+    );
+    expect(iso(at("2024-03-09T12:00", skipped, zone).endOf("day"))).toBe(
+      "2024-03-10T06:59:59.999Z"
+    );
+    expect(iso(at("2024-03-10T12:00", { day: "00:00" }, zone).startOf("day"))).toBe(
+      iso(yuga("2024-03-10T12:00", { zone }).startOf("day"))
+    );
+  });
+
+  it("should accept a day with seconds", () => {
+    expect(at("2024-01-02T06:00:30", { day: "06:00:30" }).hour()).toBe(0);
+    expect(at("2024-01-02T06:00:29", { day: "06:00:30" }).date()).toBe(1);
+  });
+});
+
+describe("Week", () => {
+  it("should start on the weekday of the shift", () => {
+    const value = at("2024-08-14", { week: 1 });
+
+    // NOTE: A Wednesday.
+    expect(iso(value.startOf("week"))).toBe("2024-08-12T00:00:00.000Z");
+    expect(iso(value.endOf("week"))).toBe("2024-08-18T23:59:59.999Z");
+    expect(iso(at("2024-08-14", { week: 3 }).startOf("week"))).toBe("2024-08-14T00:00:00.000Z");
+    expect(iso(at("2024-08-14", { week: 4 }).startOf("week"))).toBe("2024-08-08T00:00:00.000Z");
+    expect(iso(at("2024-08-14").startOf("week"))).toBe("2024-08-11T00:00:00.000Z");
+    expect(at("2024-08-14", { week: 6 }).isSame("2024-08-10T00:00:00Z", "week")).toBe(true);
+    expect(at("2024-08-14", { week: 1 }).isSame("2024-08-11T00:00:00Z", "week")).toBe(false);
+  });
+
+  it("should use the locale's week by default", () => {
+    const value = yuga.shifted("2024-08-14", {}, { zone: "UTC", locale: "en-gb" });
+
+    expect(iso(value.startOf("week"))).toBe("2024-08-12T00:00:00.000Z");
+    expect(iso(value.locale("en").startOf("week"))).toBe("2024-08-11T00:00:00.000Z");
+    expect(iso(value.startOf("isoWeek"))).toBe("2024-08-12T00:00:00.000Z");
+    expect(iso(at("2024-08-14", { week: 3 }).startOf("isoWeek"))).toBe("2024-08-12T00:00:00.000Z");
+  });
+
+  it("should number the weeks from the week of the first day of the year", () => {
+    const shifts = { year: "08-01", week: 1 };
+
+    // NOTE: August 1st 2024 is a Thursday, week 1 is Monday July 29th to Sunday August 4th.
+    expect(at("2024-08-01", shifts).week()).toBe(1);
+    expect(at("2024-08-04", shifts).week()).toBe(1);
+    expect(at("2024-08-05", shifts).week()).toBe(2);
+    expect(at("2025-07-31", shifts).week()).toBe(53);
+    expect(at("2024-08-12", { year: "08-01" }).week()).toBe(3);
+    expect(at("2024-08-12", shifts).format("w ww")).toBe("3 03");
+    expect(iso(at("2024-08-12", shifts).week(1))).toBe("2024-07-29T00:00:00.000Z");
+    expect(iso(at("2024-08-12", shifts).week(5))).toBe("2024-08-26T00:00:00.000Z");
+  });
+
+  it("should keep the ISO weeks", () => {
+    const value = at("2024-08-12", { year: "08-01", month: 11, week: 3 });
+    const normal = yuga("2024-08-12", { zone: "UTC" });
+
+    expect(value.format("W WW")).toBe(normal.format("W WW"));
+    expect(value.isoWeek()).toBe(normal.isoWeek());
+    expect(value.isoWeekday()).toBe(normal.isoWeekday());
+    expect(value.isoWeekYear()).toBe(normal.isoWeekYear());
+    expect(iso(value.endOf("isoWeek"))).toBe(iso(normal.endOf("isoWeek")));
+  });
+});
+
+describe("What is shifted", () => {
+  const shifts = { year: "08-01", month: 11, day: "06:00", week: 1 };
+
+  it("should format the shifted numbers and the real names", () => {
+    const value = at("2024-08-12T09:15:30.250", shifts);
+
+    expect(value.format("YYYY YY Q M MM D DD Do H HH h hh m s SSS")).toBe(
+      "2025 25 1 1 01 2 02 2nd 3 03 3 03 15 30 250"
+    );
+    expect(value.format("MMMM MMM dddd ddd dd d")).toBe("August Aug Monday Mon Mo 1");
+    expect(at("2024-08-12T02:00", shifts).format("dddd d")).toBe("Sunday 0");
+    expect(value.format("A a")).toBe("AM am");
+    expect(value.format("Z ZZ")).toBe("+00:00 +0000");
+  });
+
+  it("should output the real instant", () => {
+    const value = at("2024-08-12T09:15:30.250", shifts);
+    const real = yuga("2024-08-12T09:15:30.250", { zone: "UTC" });
+
+    expect(value.toISOString()).toBe("2024-08-12T09:15:30.250Z");
+    expect(value.toJSON()).toBe("2024-08-12T09:15:30.250Z");
+    expect(value.valueOf()).toBe(real.valueOf());
+    expect(value.toDate().getTime()).toBe(real.valueOf());
+    expect(value.unix()).toBe(real.unix());
+    expect(value.format()).toBe(real.format());
+    expect(value.toString()).toBe(real.toString());
+    expect(value.toPlainDate()?.toString()).toBe("2024-08-12");
+    expect(value.toTemporal()?.toString()).toBe(real.toTemporal()?.toString());
+    expect(value.toInstant()?.epochMilliseconds).toBe(real.valueOf());
+    expect(yuga.shifted("2025-01-02", { year: "08-01" }).toISOString()).toBe(
+      yuga("2025-01-02").toISOString()
+    );
+    expect(yuga.shifted(1e12, shifts).valueOf()).toBe(1e12);
+    expect(yuga.shifted(new Date(1e12), shifts).valueOf()).toBe(1e12);
+  });
+
+  it("should compare with normal instances by instants", () => {
+    const value = at("2024-08-12T03:00", shifts);
+
+    expect(value.isSame(yuga("2024-08-12T03:00", { zone: "UTC" }))).toBe(true);
+    expect(value.isBefore(yuga("2024-08-12T03:00:00.001", { zone: "UTC" }))).toBe(true);
+    expect(value.isAfter("2024-08-12T02:59Z")).toBe(true);
+    expect(value.diff(yuga("2024-08-12T02:00", { zone: "UTC" }), "hour")).toBe(1);
+    expect(value.isSame("2024-08-11T20:00Z", "day")).toBe(true);
+    expect(value.isSame("2024-08-12T20:00Z", "day")).toBe(false);
+    expect(value.isSame(yuga("2024-08-12T20:00", { zone: "UTC" }).unshift(), "month")).toBe(true);
+    expect(value.isSameOrBefore("2024-08-12T05:59Z", "day")).toBe(true);
+    expect(value.isSameOrAfter("2024-08-11T06:00Z", "day")).toBe(true);
+    expect(value.isBefore("2024-08-12T06:00Z", "day")).toBe(true);
+    expect(value.isAfter("2024-08-12T06:00Z", "day")).toBe(false);
+    expect(value.isSame(at("2024-08-12T03:00", { year: "04-06" }))).toBe(true);
+    expect(value.isSame(at("2024-08-12T20:00", { day: "21:00" }), "day")).toBe(false);
+  });
+
+  it("should keep the shifts through zones, UTC offsets and locales", () => {
+    const value = at("2024-08-12T03:00", shifts);
+
+    expect(value.tz("Asia/Tokyo").hour()).toBe(6);
+    expect(value.tz("Asia/Tokyo").year()).toBe(2025);
+    expect(value.tz("America/New_York").format("YYYY-MM-DD HH:mm")).toBe("2025-01-01 17:00");
+    expect(iso(value.tz("America/New_York").startOf("day"))).toBe("2024-08-11T10:00:00.000Z");
+    expect(value.utc().hour()).toBe(21);
+    expect(value.local().year()).toBe(yuga.shifted(value.valueOf(), shifts).year());
+    expect(value.utcOffset(180).hour()).toBe(0);
+    expect(value.tz("Asia/Tokyo", true).valueOf()).toBe(value.valueOf() - 9 * 36e5);
+    expect(value.locale("fr").format("MMMM")).toBe("août");
+    expect(value.locale("fr").year()).toBe(2025);
+    expect(value.locale("fr").hour()).toBe(21);
+    expect(value.clone().hour()).toBe(21);
+    expect(yuga(value).hour()).toBe(21);
+    expect(yuga.utc(value).hour()).toBe(21);
+    expect(yuga(value, { zone: "Asia/Tokyo" }).hour()).toBe(6);
+    expect(yuga.shifted(value, { year: "04-06" }).hour()).toBe(3);
+    expect(yuga.shifted(value, {}, { zone: "America/New_York" }).hour()).toBe(23);
+    expect(value.chronology()).toBe("iso8601");
+    expect(value.chronology("gregory").hour()).toBe(21);
+  });
+
+  it("should give an unshifted instance of the same moment", () => {
+    const value = at("2024-08-12T03:00", shifts);
+    const normal = value.unshift();
+
+    expect(normal.valueOf()).toBe(value.valueOf());
+    expect(normal.hour()).toBe(3);
+    expect(normal.year()).toBe(2024);
+    expect(normal.tz()).toBe("UTC");
+    expect(normal.unshift()).toBe(normal);
+    expect(normal.add(1, "day").hour()).toBe(3);
+    expect(normal.format("MMMM")).toBe("August");
+    expect(yuga("2024-08-12").unshift().valueOf()).toBe(yuga("2024-08-12").valueOf());
+    expect(yuga.shifted("x", shifts).unshift().isValid()).toBe(false);
+  });
+
+  it("should narrow with isValid", () => {
+    const value = at("2024-08-12", shifts);
+
+    const narrowed = value.isValid() ? value : null;
+    const real: Temporal.ZonedDateTime | undefined = narrowed?.toTemporal();
+    const unshifted: yuga.Yuga.Valid | undefined = narrowed?.unshift();
+
+    expect(real?.year).toBe(2024);
+    expect(unshifted?.toJSON()).toBe(value.toJSON());
+  });
+
+  it("should parse the input in the real calendar", () => {
+    const value = yuga.shifted("2025-01-02", { year: "08-01" }, { zone: "UTC" });
+
+    expect(value.toISOString()).toBe("2025-01-02T00:00:00.000Z");
+    expect([value.year(), value.month(), value.date()]).toEqual([2025, 5, 2]);
+    expect(yuga.shifted("02/01/2025", { year: "08-01" }, { zone: "UTC" }).isValid()).toBe(
+      yuga("02/01/2025").isValid()
+    );
+    expect(yuga.shifted(undefined, shifts).isValid()).toBe(true);
+    expect(Math.abs(yuga.shifted(undefined, shifts).diff(yuga(), "second"))).toBeLessThan(2);
+    expect(yuga.shifted(null, shifts).isValid()).toBe(false);
+  });
+
+  it("should show the shifted day in the system's zone too", () => {
+    const value = yuga.shifted(yuga("2024-08-12T03:00").valueOf(), shifts);
+
+    expect(value.hour()).toBe(21);
+    expect(iso(value.startOf("day"))).toBe(iso(yuga("2024-08-11T06:00")));
+    expect(iso(value.add(1, "day"))).toBe(iso(yuga("2024-08-13T03:00")));
+  });
+});
+
+describe("Never throwing", () => {
+  const bad: [string, unknown][] = [
+    ["a day of the year", { year: "02-30" }],
+    ["a month of the year", { year: "13-01" }],
+    ["a year in other words", { year: "August 1" }],
+    ["a short year", { year: "8-1" }],
+    ["a year that is a number", { year: 801 }],
+    ["month 0", { month: 0 }],
+    ["month 32", { month: 32 }],
+    ["a month that isn't an integer", { month: 1.5 }],
+    ["a month that is text", { month: "11" }],
+    ["a month of NaN", { month: NaN }],
+    ["a day of 25 hours", { day: "25:00" }],
+    ["a day of 60 minutes", { day: "06:60" }],
+    ["a day without minutes", { day: "6" }],
+    ["a day that is a number", { day: 6 }],
+    ["a week of 7", { week: 7 }],
+    ["a negative week", { week: -1 }],
+    ["a week that is text", { week: "1" }],
+    ["an unknown key", { quarter: 1 }],
+    ["an unknown key with a shift", { year: "08-01", fiscal: true }],
+    ["a string", "08-01"],
+    ["a number", 5],
+    ["null", null],
+    ["an array", ["08-01"]],
+    ["a function", () => ({})],
+  ];
+
+  it.each(bad)("should be an invalid instance for %s", (_, shifts) => {
+    const value = yuga.shifted("2024-08-12", <Shifts>shifts);
+
+    expect(value.isValid()).toBe(false);
+    expect(value.year()).toBeNaN();
+    expect(value.valueOf()).toBeNaN();
+    expect(value.format()).toBe("Invalid Date");
+    expect(value.format("YYYY MMMM")).toBe("Invalid Date");
+    expect(value.toJSON()).toBeNull();
+    expect(value.startOf("year").isValid()).toBe(false);
+    expect(value.add(1, "month").isValid()).toBe(false);
+    expect(value.diff("2024-01-01T00:00:00Z", "month")).toBeNaN();
+    expect(value.unshift().isValid()).toBe(false);
+  });
+
+  it("should treat omitted shifts as none", () => {
+    for (const shifts of [undefined, {}, { year: undefined, month: undefined }, { day: null }])
+      expect(yuga.shifted("2024-08-12", <Shifts>shifts).year()).toBe(2024);
+  });
+
+  it("should not read a throwing object", () => {
+    const hostile = {
+      get year(): string {
+        throw new Error("no");
+      },
+    };
+    const proxy = new Proxy(
+      {},
+      {
+        ownKeys() {
+          throw new Error("no");
+        },
+      }
+    );
+
+    expect(yuga.shifted("2024-08-12", hostile).isValid()).toBe(false);
+    expect(yuga.shifted("2024-08-12", <Shifts>proxy).isValid()).toBe(false);
+  });
+
+  it("should be invalid for invalid input and options", () => {
+    const shifts = { year: "08-01" };
+
+    expect(yuga.shifted("nope", shifts).isValid()).toBe(false);
+    expect(yuga.shifted("2024-08-12", shifts, { zone: "Not/AZone" }).isValid()).toBe(false);
+    expect(yuga.shifted(NaN, shifts).isValid()).toBe(false);
+    expect(yuga.shifted(8.64e15 + 1, shifts).isValid()).toBe(false);
+    expect(yuga.shifted("2024-08-12", shifts, <never>"YYYY").isValid()).toBe(false);
+    expect(at("2024-08-12", shifts).week(NaN).isValid()).toBe(false);
+    expect(at("2024-08-12", shifts).add(NaN, "day").isValid()).toBe(false);
+    expect(at("2024-08-12", shifts).add(Infinity, "week").isValid()).toBe(false);
+    expect(at("2024-08-12", shifts).add(1e300, "month").isValid()).toBe(false);
+    expect(
+      at("2024-08-12", shifts)
+        .add(1, <never>"nope")
+        .isValid()
+    ).toBe(false);
+    expect(at("2024-08-12", shifts).month(1e300).isValid()).toBe(false);
+    expect(at("2024-08-12", shifts).year(1e300).isValid()).toBe(false);
+    expect(at("2024-08-12", shifts).date(Infinity).isValid()).toBe(false);
+  });
+
+  it("should work at the ends of the range of dates", () => {
+    const shifts = { year: "08-01", month: 11, day: "06:00", week: 1 };
+
+    for (const epoch of [-8.64e15, 8.64e15, -8.64e15 + 1, 8.64e15 - 1]) {
+      const value = yuga.shifted(epoch, shifts, { zone: "UTC" });
+
+      expect(value.isValid()).toBe(true);
+      for (const unit of <const>["day", "week", "month", "quarter", "year"]) {
+        expect(() => [value.startOf(unit), value.endOf(unit), value.add(1, unit)]).not.toThrow();
+        expect(() => value.diff(yuga(0), unit)).not.toThrow();
+      }
+      expect(() => [value.format("YYYY MMMM w"), value.week(1), value.isLeapYear()]).not.toThrow();
+    }
+  });
+});
+
+describe("Calendars", () => {
+  it("should be invalid in another calendar", () => {
+    const shifts = { year: "08-01" };
+    const value = at("2024-08-12", shifts);
+
+    expect(yuga("2024-08-12").chronology("persian").isValid()).toBe(true);
+    expect(yuga.shifted(yuga("2024-08-12").chronology("persian"), shifts).isValid()).toBe(false);
+    expect(yuga.shifted("2024-08-12", shifts, { locale: "fa-u-ca-persian" }).isValid()).toBe(false);
+    expect(value.chronology("persian").isValid()).toBe(false);
+    expect(value.chronology("hebrew").year()).toBeNaN();
+    expect(value.locale("he-u-ca-hebrew").isValid()).toBe(false);
+    expect(yuga(value, { chronology: "hebrew" }).isValid()).toBe(false);
+    expect(yuga(value, { locale: "fa-u-ca-persian" }).isValid()).toBe(false);
+    expect(value.chronology(<never>"nope").year()).toBe(2025);
+    expect(value.chronology("iso8601").year()).toBe(2025);
+    expect(value.locale("he").year()).toBe(2025);
+  });
+
+  it("should leave other instances to the chronology", () => {
+    const persian = yuga("2024-08-12", { zone: "UTC" }).chronology("persian");
+
+    expect(persian.year()).toBe(1403);
+    expect(persian.add(1, "month").month()).toBe(persian.month() + 1);
+    expect(persian.startOf("year").format("YYYY-MM-DD")).toBe("1403-01-01");
+    expect(persian.dayOfYear()).toBe(146);
+    expect(at("2024-08-12", { year: "08-01" }).dayOfYear()).toBe(12);
+    expect(persian.isLeapYear()).toBe(true);
+    expect(persian.format("MMMM")).not.toBe("August");
+    expect(at("2024-08-12", { year: "08-01" }).format("MMMM")).toBe("August");
+  });
+});
+
+describe("Properties", () => {
+  const shiftsArb: fc.Arbitrary<Shifts> = fc.record(
+    {
+      year: fc
+        .tuple(fc.integer({ min: 1, max: 12 }), fc.integer({ min: 1, max: 28 }))
+        .map(([m, d]) => `${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`),
+      month: fc.integer({ min: 1, max: 31 }),
+      day: fc
+        .tuple(fc.integer({ min: 0, max: 23 }), fc.constantFrom(0, 15, 30, 45))
+        .map(([h, m]) => `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`),
+      week: fc.integer({ min: 0, max: 6 }),
+    },
+    { requiredKeys: [] }
+  );
+  const epochs = fc.integer({ min: Date.UTC(1900, 0, 1), max: Date.UTC(2100, 0, 1) });
+  const units = fc.constantFrom(...(<const>["day", "week", "month", "quarter", "year"]));
+  const zones = fc.constantFrom(
+    "UTC",
+    "America/New_York",
+    "Europe/London",
+    "Australia/Lord_Howe",
+    "Asia/Kolkata",
+    "Pacific/Apia"
+  );
+
+  test.prop([epochs, shiftsArb, zones, units], { numRuns: 400 })(
+    "should have units that contain the moment and follow each other",
+    (epoch, shifts, zone, unit) => {
+      const value = yuga.shifted(epoch, shifts, { zone });
+      const start = value.startOf(unit);
+      const end = value.endOf(unit);
+
+      expect(start.valueOf()).toBeLessThanOrEqual(epoch);
+      expect(end.valueOf()).toBeGreaterThanOrEqual(epoch);
+      expect(start.startOf(unit).valueOf()).toBe(start.valueOf());
+      expect(end.startOf(unit).valueOf()).toBe(start.valueOf());
+      expect(start.endOf(unit).valueOf()).toBe(end.valueOf());
+      expect(end.add(1, "millisecond").startOf(unit).valueOf()).toBe(end.valueOf() + 1);
+      expect(value.isSame(start, unit)).toBe(true);
+      expect(value.isSame(end, unit)).toBe(true);
+      expect(value.isSame(end.add(1, "millisecond"), unit)).toBe(false);
+      expect(value.isSame(start.add(-1, "millisecond"), unit)).toBe(false);
+    }
+  );
+
+  test.prop([epochs, shiftsArb, zones], { numRuns: 400 })(
+    "should set the values it reads",
+    (epoch, shifts, zone) => {
+      const value = yuga.shifted(epoch, shifts, { zone });
+
+      for (const unit of <const>["year", "quarter", "month", "date", "hour", "minute", "week"])
+        expect([unit, value[unit](value[unit]()).valueOf()]).toEqual([unit, epoch]);
+      expect(value.unshift().valueOf()).toBe(epoch);
+      expect(value.tz("Asia/Tokyo").valueOf()).toBe(epoch);
+      expect(value.startOf("year").year()).toBe(value.year());
+      expect(value.startOf("year").month()).toBe(0);
+      expect(value.startOf("year").date()).toBe(1);
+      expect(value.startOf("month").date()).toBe(1);
+      expect(value.startOf("quarter").month() % 3).toBe(0);
+      expect(value.startOf("day").hour()).toBeLessThanOrEqual(1);
+      expect(value.startOf("month").month()).toBe(value.month());
+      expect(value.endOf("year").month()).toBe(11);
+      expect(value.quarter()).toBe(Math.floor(value.month() / 3) + 1);
+    }
+  );
+
+  test.prop([epochs, shiftsArb, fc.integer({ min: -30, max: 30 })], { numRuns: 300 })(
+    "should move days one by one in UTC",
+    (epoch, shifts, days) => {
+      const value = yuga.shifted(epoch, shifts, { zone: "UTC" });
+
+      expect(value.add(days, "day").valueOf()).toBe(epoch + days * 864e5);
+      expect(value.add(days, "week").valueOf()).toBe(epoch + days * 7 * 864e5);
+      expect(value.add(days, "day").hour()).toBe(value.hour());
+      expect(value.add(days, "day").minute()).toBe(value.minute());
+      expect(value.add(days, "day").add(-days, "day").valueOf()).toBe(epoch);
+      expect(value.date(value.date() + days).valueOf()).toBe(epoch + days * 864e5);
+    }
+  );
+
+  test.prop([epochs, shiftsArb], { numRuns: 300 })(
+    "should read the fields of a calendar of shifted months",
+    (epoch, shifts) => {
+      const value = yuga.shifted(epoch, shifts, { zone: "UTC" });
+      const monthDate = shifts.month ?? Number(shifts.year?.slice(3) ?? 1);
+      const [yearMonth, yearDate] = (shifts.year ?? "01-01").split("-").map(Number) as [
+        number,
+        number,
+      ];
+      const time =
+        (shifts.day ? Number(shifts.day.slice(0, 2)) * 60 + Number(shifts.day.slice(3)) : 0) * 6e4;
+      // NOTE: Independent of the plugin: the start of the shifted month a day is in, by `Date`.
+      const dayOf = new Date(epoch - time);
+      const monthStart = (year: number, month: number) =>
+        Date.UTC(
+          year,
+          month,
+          Math.min(monthDate, new Date(Date.UTC(year, month + 1, 0)).getUTCDate())
+        );
+      const day = Date.UTC(dayOf.getUTCFullYear(), dayOf.getUTCMonth(), dayOf.getUTCDate());
+      const year = dayOf.getUTCFullYear();
+      let month = dayOf.getUTCMonth();
+
+      if (day < monthStart(year, month)) month--;
+
+      const start = monthStart(year, month);
+      // NOTE: The first month of the year, a month of the year shift or the one after it.
+      const first = monthDate >= yearDate ? yearMonth - 1 : yearMonth;
+      const index = year * 12 + month;
+      const position = (((index - first) % 12) + 12) % 12;
+
+      expect(value.month()).toBe(position);
+      expect(value.date()).toBe((day - start) / 864e5 + 1);
+      expect(value.hour()).toBe(Math.floor(((((epoch - time) % 864e5) + 864e5) % 864e5) / 36e5));
+      expect(value.format("MMMM")).toBe(
+        new Date(Date.UTC(2000, ((index % 12) + 12) % 12)).toLocaleString("en", {
+          month: "long",
+          timeZone: "UTC",
+        })
+      );
+      expect(value.startOf("month").valueOf()).toBe(start + time);
+    }
+  );
+});
+
+/**
+ * A new copy of the library with the extensions and the plugin installed in an order.
+ */
+const fresh = async (order: ("chronology" | "weeks" | "shift")[]) => {
+  vi.resetModules();
+
+  const core = await import("@/index.js");
+  const modules = await Promise.all(
+    order.map(
+      (name) => <Promise<Record<string, unknown>>>(<unknown>{
+          chronology: () => import("@/extension/chronology/index.js"),
+          weeks: () => import("@/extension/weeks/index.js"),
+          shift: () => import("@/plugin/shift/index.js"),
+        }[name]())
+    )
+  );
+
+  for (const [index, name] of order.entries()) {
+    const install = modules[index]![name];
+
+    if (name === "shift") core.yuga.plug(<yuga.Plugin<undefined>>install);
+    else core.yuga.extend(<yuga.Extension<undefined>>install);
+  }
+
+  return core.yuga;
+};
+
+describe("Installing", () => {
+  afterEach(() => {
+    vi.resetModules();
+  });
+
+  it.each([
+    ["chronology", "weeks", "shift"],
+    ["shift", "chronology", "weeks"],
+    ["shift", "weeks", "chronology"],
+    ["weeks", "shift", "chronology"],
+    ["weeks", "chronology", "shift"],
+    ["chronology", "shift", "weeks"],
+  ] as const)("should work with chronology and weeks in the order %s, %s, %s", async (...order) => {
+    const lib = await fresh([...order]);
+    const value = lib.shifted(
+      "2024-08-12T03:00",
+      { year: "08-01", month: 11, week: 1 },
+      { zone: "UTC" }
+    );
+    const persian = lib("2024-08-12", { zone: "UTC" }).chronology("persian");
+
+    expect(value.year()).toBe(2025);
+    expect(value.hour()).toBe(3);
+    expect(value.date()).toBe(2);
+    expect(value.startOf("month").toISOString()).toBe("2024-08-11T00:00:00.000Z");
+    expect(value.format("MMMM")).toBe("August");
+    expect(value.add(1, "month").month()).toBe(1);
+    expect(value.week()).toBe(2);
+    expect(value.isoWeek()).toBe(lib("2024-08-12T03:00", { zone: "UTC" }).isoWeek());
+    expect(persian.year()).toBe(1403);
+    expect(persian.startOf("month").format("YYYY-MM-DD")).toBe("1403-05-01");
+    expect(persian.format("MMMM")).not.toBe("August");
+    expect(persian.dayOfYear?.()).toBeUndefined();
+    expect(lib.shifted(persian, {}).isValid()).toBe(false);
+    expect(value.unshift().year()).toBe(2024);
+  });
+
+  it("should work without weeks and chronology", async () => {
+    const lib = await fresh(["shift"]);
+    const value = lib.shifted("2024-08-12", { year: "08-01", week: 1 }, { zone: "UTC" });
+
+    expect(value.week()).toBe(3);
+    expect(value.format("w [W]")).toBe("3 W");
+    expect(value.startOf("week").toISOString()).toBe("2024-08-12T00:00:00.000Z");
+    expect((<Record<string, unknown>>(<unknown>value))["isoWeek"]).toBeUndefined();
+    expect(lib("2024-08-12").week()).toBe(
+      lib("2024-08-12").isoWeek?.() ?? lib("2024-08-12").week()
+    );
+  });
+
+  it("should install once", async () => {
+    const lib = await fresh(["shift"]);
+    const module = await import("@/plugin/shift/index.js");
+
+    lib.plug(module.shift);
+    expect(lib.shifted("2024-08-12", { year: "08-01" }, { zone: "UTC" }).year()).toBe(2025);
+  });
+});
+
+describe("Skipped days", () => {
+  test.prop(
+    [
+      fc.integer({ min: Date.UTC(2011, 11, 28), max: Date.UTC(2012, 0, 3) }),
+      fc.constantFrom(
+        {},
+        { day: "06:00" },
+        { day: "00:00", month: 15 },
+        { week: 1, year: "12-30" }
+      ),
+      fc.constantFrom("day", "week", "month", "year"),
+    ],
+    { numRuns: 300 }
+  )(
+    "should contain the moment in Samoa, which skipped December 30th 2011",
+    (epoch, shifts, unit) => {
+      const value = yuga.shifted(epoch, shifts, { zone: "Pacific/Apia" });
+
+      expect(value.startOf(unit).valueOf()).toBeLessThanOrEqual(epoch);
+      expect(value.endOf(unit).valueOf()).toBeGreaterThanOrEqual(epoch);
+      expect(value.startOf(unit).startOf(unit).valueOf()).toBe(value.startOf(unit).valueOf());
+    }
+  );
+});

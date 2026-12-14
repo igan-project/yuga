@@ -1,0 +1,786 @@
+import type { yuga as yugaType } from "yugajs";
+import { dayOf, isoOf } from "./days.js";
+
+type Instance = yugaType.Yuga;
+type Hooks = yugaType.Utils["calendar"];
+
+declare module "yugajs" {
+  export namespace yuga {
+    /**
+     * The shifts of `yuga.shifted`: where the periods of an instance start, when that isn't where
+     * the calendar's do. Every shift is optional, an omitted one is the calendar's boundary.
+     */
+    export interface Shifts {
+      /**
+       * The first day of the year, `"MM-DD"` (`"04-06"` is the UK tax year, `"10-01"` the US
+       * federal fiscal year). A year is named by the calendar year it ends in: with `"08-01"`,
+       * August 1st 2024 to July 31st 2025 is the year 2025. `"02-29"` starts on February 28th in
+       * common years.
+       */
+      year?: string;
+
+      /**
+       * The day of the month a month starts on, an integer from 1 to 31 (`11` is the 11th to the
+       * 10th). A month with fewer days starts on its last day (`31` starts February on the 28th or
+       * 29th). The day the year starts on by default (the 1st without a `year`), so that `{ year:
+       * "04-06" }` is a year of whole months, from the 6th to the 5th. With a `month` that doesn't
+       * line up with the `year`, the year starts on the first month start on or after it (`{ year:
+       * "08-01", month: 11 }` starts on August 11th).
+       */
+      month?: number;
+
+      /**
+       * The time of day a day starts at, `"HH:mm"` or `"HH:mm:ss"` (`"06:00"`).
+       */
+      day?: string;
+
+      /**
+       * The weekday a week starts on, an integer from 0 (Sunday) to 6. The locale's `weekStart` by
+       * default.
+       */
+      week?: number;
+    }
+
+    export interface Factory {
+      /**
+       * Create an instance whose year, month, day and week start somewhere other than the
+       * calendar's boundaries (see `Shifts`), `options` is the same as `yuga(parsable,
+       * options)`'s.
+       *
+       * A shifted instance has the same API as any other: every unit-based method uses the shifted
+       * periods.
+       *
+       * - Getters and setters (`year()`, `quarter()`, `month()`, `date()`, `day()`, `hour()`,
+       *   `week()`, `get`, `set`…), `startOf`, `endOf`, `add`, `subtract`, `diff`, `daysInMonth`,
+       *   `dayOfYear` and `isLeapYear` (the shifted year's length), the comparisons with a unit and
+       *   the numeric format tokens (`YYYY`, `Q`, `MM`, `DD`, `HH`, `w`…) are shifted. `month()` is
+       *   the position in the shifted year (0 for the first month), `date()` counts from the start
+       *   of the shifted month and `hour()` from the start of the shifted day.
+       * - The names stay real: `MMMM` is the calendar month the shifted month starts in.
+       * - Input and output are the real instant: `toISOString()`, `toJSON()`, `valueOf()`,
+       *   `toDate()`, the Temporal methods, `toString()`, `toPlainDate()` and `format()` without a
+       *   template. The input is the real moment (`"2025-01-02"` is January 2nd), while setters and
+       *   `add` take shifted values (`.month(0).date(1)` goes to the first day of the shifted
+       *   year).
+       * - The ISO week (`W`, `WW`, `isoWeek()`, `isoWeekday()`) is the ISO week of the shifted day,
+       *   the shifts of the year, month and week don't change it. `week()` and the `w` tokens are
+       *   the shifted weeks.
+       * - `.tz()`, `.utc()` and `.locale()` keep the shift, `unshift()` drops it.
+       *
+       * Invalid shifts (`year: "02-30"`, `month: 0`, `month: 32`, `day: "25:00"`, a `week` that
+       * isn't 0 to 6, a key that isn't a shift, anything but an object) and an input in a non-ISO
+       * calendar (`yugajs/extension/chronology`) are an invalid instance.
+       *
+       * @example
+       *   // NOTE: The UK tax year, from April 6th.
+       *   yuga.shifted("2024-05-15", { year: "04-06" }).year(); // 2025
+       *
+       * @example
+       *   yuga.shifted("2024-08-12", { year: "08-01", month: 11 }).date(); // 2 (August 11th is 1)
+       */
+      shifted(
+        parsable?: yugaType.Parsable,
+        shifts?: yugaType.Shifts,
+        options?: yugaType.Options
+      ): yugaType.Yuga;
+    }
+
+    export interface Yuga {
+      /**
+       * The same moment as an instance without shifts (and in the ISO calendar), itself when it has
+       * none.
+       */
+      unshift(): yuga.Yuga;
+    }
+
+    export namespace Yuga {
+      export interface Valid {
+        unshift(): Yuga.Valid;
+      }
+    }
+  }
+}
+
+/**
+ * The shifts of an instance, checked and in the numbers the hooks use.
+ */
+interface Params {
+  /**
+   * The chronology id of the instance (`"shift:08-01|11|06:00|1"`), its shifts in the order year,
+   * month, day, week, an omitted one is empty.
+   */
+  id: string;
+  /**
+   * The month (0-11) and the date of the year shift (`"08-01"`).
+   */
+  yearMonth: number;
+  yearDate: number;
+  /**
+   * The day of the month a month starts on, the date of the year shift by default.
+   */
+  monthDate: number;
+  /**
+   * The start of a day in milliseconds since midnight.
+   */
+  dayTime: number;
+  /**
+   * The weekday a week starts on, -1 for the locale's.
+   */
+  weekDay: number;
+  /**
+   * The month index (of 12) the first month of a year is in: the year starts on the first month
+   * start on or after the year shift, in this calendar month or the next (it is 12 at the end of
+   * the year).
+   */
+  first: number;
+  /**
+   * The years from the calendar year a shifted year starts in to the one it ends in, which names it
+   * (0 or 1).
+   */
+  named: number;
+}
+
+const { floor, trunc } = Math;
+
+const PREFIX = "shift:";
+const YEAR = /^(\d\d)-(\d\d)$/;
+const DAY = /^(\d\d):(\d\d)(?::(\d\d))?$/;
+
+/**
+ * The days in a month of an ISO year (core's `yuga.$.daysInMonth`).
+ */
+let daysIn: (year: number, month: number) => number;
+
+/**
+ * The first day, in days since 1970-01-01, of the shifted month that starts in a calendar month.
+ * The shifted months are counted by the month index of the calendar month (`year * 12 + month`).
+ */
+const monthStart = (p: Params, index: number): number => {
+  const year = floor(index / 12);
+  const month = index - year * 12;
+
+  return dayOf(year, month + 1, Math.min(p.monthDate, daysIn(year, month)));
+};
+
+/**
+ * The calendar year that names the year that starts in a calendar year, the one it ends in.
+ */
+const nameOf = (p: Params, start: number): number =>
+  isoOf(monthStart(p, start * 12 + p.first + 12) - 1)[0]!;
+
+/**
+ * The index of the shifted month a day (days since 1970-01-01) is in.
+ */
+const monthOf = (p: Params, day: number): number => {
+  const [year, month] = isoOf(day);
+  const index = year! * 12 + month! - 1;
+
+  return day < monthStart(p, index) ? index - 1 : index;
+};
+
+/**
+ * The shifts, checked, `undefined` for any that isn't valid (and for anything that isn't an object
+ * of them).
+ */
+const read = (shifts: unknown): Params | undefined => {
+  try {
+    if (typeof shifts !== "object" || shifts === null || Array.isArray(shifts)) return undefined;
+
+    const { year, month, day, week, ...rest } = <Record<string, unknown>>shifts;
+
+    if (Object.keys(rest).length) return undefined;
+
+    let yearMonth = 0;
+    let yearDate = 1;
+    let monthDate = 0;
+    let dayTime = 0;
+    let weekDay = -1;
+
+    if (year != null) {
+      const match = typeof year === "string" && YEAR.exec(year);
+
+      yearMonth = match ? +match[1]! - 1 : -1;
+      yearDate = match ? +match[2]! : 0;
+
+      // NOTE: February 29th is valid (the leap year 2000 has it).
+      if (yearMonth < 0 || yearMonth > 11 || yearDate < 1 || yearDate > daysIn(2000, yearMonth))
+        return undefined;
+    }
+
+    if (month != null) {
+      if (!Number.isInteger(month) || <number>month < 1 || <number>month > 31) return undefined;
+      monthDate = <number>month;
+    } else {
+      // NOTE: Months start on the day the year does (the UK tax year's months run from the 6th), so
+      // a year is always whole months.
+      monthDate = yearDate;
+    }
+
+    if (day != null) {
+      const match = typeof day === "string" && DAY.exec(day);
+
+      if (!match || +match[1]! > 23 || +match[2]! > 59 || +(match[3] ?? 0) > 59) return undefined;
+      dayTime = ((+match[1]! * 60 + +match[2]!) * 60 + +(match[3] ?? 0)) * 1e3;
+    }
+
+    if (week != null) {
+      if (!Number.isInteger(week) || <number>week < 0 || <number>week > 6) return undefined;
+      weekDay = <number>week;
+    }
+
+    const p: Params = {
+      id: `${PREFIX}${year ?? ""}|${month ?? ""}|${day ?? ""}|${week ?? ""}`,
+      yearMonth,
+      yearDate,
+      monthDate,
+      dayTime,
+      weekDay,
+      // NOTE: Compared before the dates are clamped, so it is the same in every year.
+      first: monthDate >= yearDate ? yearMonth : yearMonth + 1,
+      named: 0,
+    };
+
+    p.named = nameOf(p, 2001) - 2001;
+
+    return p;
+  } catch {
+    return undefined;
+  }
+};
+
+/**
+ * The shifts of a chronology id, cached (at most 1000), `undefined` when it isn't one of a shifted
+ * instance.
+ */
+const cache = new Map<string, Params | undefined>();
+
+const paramsOf = (id: unknown): Params | undefined => {
+  if (typeof id !== "string" || !id.startsWith(PREFIX)) return undefined;
+
+  let params = cache.get(id);
+
+  if (params === undefined && !cache.has(id)) {
+    const [year, month, day, week] = id.slice(PREFIX.length).split("|");
+
+    params = read({
+      year: year || undefined,
+      month: month ? +month : undefined,
+      day: day || undefined,
+      week: week ? +week : undefined,
+    });
+    if (cache.size > 999) cache.clear();
+    cache.set(id, params);
+  }
+
+  return params;
+};
+
+type Writable = { $c?: number[]; $e: number; $k: string };
+
+/**
+ * The index of the shifted month in the fields of an instance, the month index of the calendar
+ * month it starts in is `% 12`.
+ */
+const MONTH = 14;
+
+/**
+ * Shifted periods: `yuga.shifted(input, { year: "08-01", month: 11, day: "06:00", week: 1 })`, an
+ * instance whose year starts on August 1st, months on the 11th, days at 06:00 and weeks on Monday.
+ * `yugajs/plugin/shift`.
+ *
+ * ```ts
+ * import { shift } from "yugajs/plugin/shift";
+ *
+ * yuga.plug(shift);
+ * yuga.shifted("2024-08-12", { year: "08-01" }).year(); // 2025
+ * ```
+ *
+ * NOTE: An instance carries its shifts in its chronology (`$k`, `"shift:08-01|11|06:00|1"`), so
+ * every method that creates an instance keeps them, and its fields are the shifted values (with the
+ * real ISO date of the shifted day at indexes 10 to 12, see `yuga.$.calendar`). The hooks wrap the
+ * ones `yugajs/extension/chronology` has, which can be installed in any order, though the
+ * chronology's `chronology(id)` method (and `locale`) is only wrapped when it is installed first.
+ * Install `weeks` before it too, for the shifted `w` and `ww` tokens.
+ */
+export const shift: yugaType.Plugin<undefined> = (_, factory, yugaClass) => {
+  const { prototype } = yugaClass;
+  const { calendar: hooks, formatToken, localeOf } = factory.$;
+  const fromWall = <(wall: number[], zone?: string, prefer?: Instance) => number>factory.$.fromWall;
+  const proto = <
+    Record<
+      | "add"
+      | "subtract"
+      | "diff"
+      | "daysInMonth"
+      | "locale"
+      | "toPlainDate"
+      | "toString"
+      | "format",
+      Function
+    > & { chronology?: Function }
+  >(<unknown>prototype);
+
+  daysIn = factory.$.daysInMonth;
+
+  /**
+   * Wraps a hook of the calendar: the one it had stays (it takes the others), and one installed
+   * later (`yugajs/extension/chronology`) takes its place.
+   */
+  const hook = <K extends keyof Hooks>(
+    name: K,
+    make: (previous: NonNullable<Hooks[K]>) => NonNullable<Hooks[K]>
+  ) => {
+    let previous = <Function | undefined>hooks[name];
+    const mine = make(<NonNullable<Hooks[K]>>((...args: unknown[]) => previous?.(...args)));
+
+    Object.defineProperty(hooks, name, {
+      configurable: true,
+      enumerable: true,
+      get: () => mine,
+      set: (next) => {
+        previous = next;
+      },
+    });
+  };
+
+  /**
+   * The fields of an instance, `undefined` for an invalid or a normal one.
+   */
+  const fieldsOf = (instance: Instance): number[] =>
+    (<Writable>(<unknown>instance)).$c ?? (instance.year(), (<Writable>(<unknown>instance)).$c!);
+
+  /**
+   * The shifts and the fields of a shifted instance.
+   */
+  const valid = (instance: Instance): Params | undefined =>
+    instance.$v ? paramsOf(instance.$k) : undefined;
+
+  /**
+   * An invalid instance in the zone and locale of another (it keeps its chronology, so it is still
+   * a shifted one).
+   */
+  const invalid = (instance: Instance): Instance =>
+    yugaClass.create(NaN, instance.$z, instance.$l, instance.$k);
+
+  /**
+   * The epoch of a time (milliseconds since the start of the day, overflowing) of a shifted day
+   * (days since 1970-01-01) in a time zone, see `fromWall`.
+   */
+  const epochOfDay = (
+    p: Params,
+    day: number,
+    time: number,
+    zone: string | undefined,
+    prefer?: Instance
+  ): number => {
+    const real = time + p.dayTime;
+    const extra = floor(real / 864e5);
+    const left = real - extra * 864e5;
+    const [year, month, date] = isoOf(day + extra);
+
+    return fromWall(
+      [
+        year!,
+        month! - 1,
+        date!,
+        floor(left / 36e5),
+        floor(left / 6e4) % 60,
+        floor(left / 1e3) % 60,
+        left % 1e3,
+      ],
+      zone,
+      prefer
+    );
+  };
+
+  /**
+   * The epoch a shifted day starts at. When the time zone skips the start of the day, it starts at
+   * the first moment after the gap (the transition), where `fromWall` moves the skipped time
+   * forward by the gap.
+   */
+  const dayStart = (p: Params, day: number, zone: string | undefined): number => {
+    const epoch = epochOfDay(p, day, 0, zone);
+
+    if (epoch !== epoch) return epoch;
+
+    const [start, , offset] = factory.$.offsetWindow(
+      epoch,
+      zone ?? new Intl.DateTimeFormat().resolvedOptions().timeZone
+    );
+
+    // NOTE: The wall clock of the epoch (as UTC) isn't the one asked for when the zone skipped it.
+    return offset === offset && epoch + offset !== epochOfDay(p, day, 0, "UTC") ? start : epoch;
+  };
+
+  /**
+   * The epoch of a shifted wall clock `[y, M, D, h, m, s, ms]` (overflowing the same as `Date`'s
+   * setters) in a time zone.
+   */
+  const epochOfWall = (
+    p: Params,
+    wall: number[],
+    zone: string | undefined,
+    prefer?: Instance
+  ): number => {
+    const [y, M, D, h, m, s, ms] = wall.map(trunc);
+    const index = (y! - p.named) * 12 + p.first + M!;
+
+    return Math.abs(index) < 1e8 && [D, h, m, s, ms].every(Number.isFinite)
+      ? epochOfDay(
+          p,
+          monthStart(p, index) + D! - 1,
+          ((h! * 60 + m!) * 60 + s!) * 1e3 + ms!,
+          zone,
+          prefer
+        )
+      : NaN;
+  };
+
+  // NOTE: The fields of a new instance, with the real fields built first: the shifted wall clock,
+  // the shifted weekday, the ISO date of the shifted day at 10 to 12 (`isoWallOf`, the date the ISO
+  // week and the days read) and the shifted month at 14, its calendar month at 13.
+  hook("fields", (previous) => (instance, config) => {
+    const writable = <Writable>(<unknown>instance);
+
+    if (config) {
+      const result = previous(instance, config);
+      const parsable = config.parsable;
+
+      if (!factory.isYuga(parsable) || !paramsOf(parsable.$k)) return result;
+
+      // NOTE: The shifts of an instance are kept, apart from a chronology of the config (the
+      // chronology extension reads it first): a shifted instance in another calendar is invalid.
+      if (!paramsOf(writable.$k)) {
+        if (writable.$k === "iso8601" || writable.$k === "gregory") writable.$k = parsable.$k;
+        else {
+          writable.$e = NaN;
+
+          return undefined;
+        }
+      }
+    } else if (!paramsOf(writable.$k)) return previous(instance);
+
+    const p = paramsOf(writable.$k)!;
+
+    // NOTE: An invalid instance has the invalid fields.
+    if (!instance.$v) return undefined;
+
+    writable.$c = undefined;
+    instance.year();
+
+    const f = writable.$c!;
+    const day = dayOf(f[0]!, f[1]! + 1, f[2]!);
+    let time = ((f[3]! * 60 + f[4]!) * 60 + f[5]!) * 1e3 + f[6]! - p.dayTime;
+    let start = day;
+
+    if (time < 0) {
+      time += 864e5;
+      start--;
+    }
+
+    const index = monthOf(p, start);
+    const year = floor((index - p.first) / 12);
+    const [y, M, D] = isoOf(start);
+
+    f[10] = y!;
+    f[11] = M! - 1;
+    f[12] = D!;
+    f[13] = index - floor(index / 12) * 12;
+    f[MONTH] = index;
+    f[0] = (year + p.named) | 0;
+    f[1] = (index - p.first - year * 12) | 0;
+    f[2] = (start - monthStart(p, index) + 1) | 0;
+    f[3] = floor(time / 36e5) | 0;
+    f[4] = (floor(time / 6e4) % 60) | 0;
+    f[5] = (floor(time / 1e3) % 60) | 0;
+    f[6] = (time % 1e3) | 0;
+    f[7] = (((start + 4) % 7) + 7) % 7;
+
+    return f;
+  });
+
+  hook("fromWall", (previous) => (of, wall, zone, prefer) => {
+    const p = paramsOf((<Instance>of).$k);
+
+    return p ? epochOfWall(p, wall, zone, prefer) : previous(of, wall, zone, prefer);
+  });
+
+  hook("add", (previous) => (instance, value, unit, prefer) => {
+    const p = valid(instance);
+
+    if (!p) return previous(instance, value, unit, prefer);
+
+    const { y, M, D } = instance;
+    // NOTE: Truncated the same as core: the year and month it lands on.
+    const by = (current: number, times: number) => trunc(current + value * times) - current;
+    const years = unit === "y" ? by(y, 1) : 0;
+    const months = unit === "y" ? 0 : by(M, unit === "q" ? 3 : 1);
+
+    if (years === 0 && months === 0) return instance.$e;
+    if (!(Math.abs(years * 12 + months) < 1e8)) return NaN;
+
+    // NOTE: The date clamps to the length of the month it lands on (Jan 31 + 1 month).
+    const index = fieldsOf(instance)[MONTH]! + years * 12 + months;
+    const start = monthStart(p, index);
+    const day = start + Math.min(D, monthStart(p, index + 1) - start) - 1;
+
+    return epochOfDay(
+      p,
+      day,
+      ((instance.h * 60 + instance.m) * 60 + instance.s) * 1e3 + instance.ms,
+      instance.$z,
+      prefer ? instance : undefined
+    );
+  });
+
+  hook("bounds", (previous) => (instance, unit, weekStart, which) => {
+    const p = valid(instance);
+
+    if (!p) return previous(instance, unit, weekStart, which);
+
+    const f = fieldsOf(instance);
+    const day = dayOf(f[10]!, f[11]! + 1, f[12]!);
+    const index = f[MONTH]!;
+    const position = f[1]!;
+    let start: number;
+    let end: number;
+
+    if (unit === "w") {
+      // NOTE: A week that isn't the locale's is `isoWeek`'s (Monday, whatever the shift).
+      const first =
+        p.weekDay >= 0 && weekStart === (localeOf(instance).weekStart ?? 0) ? p.weekDay : weekStart;
+
+      start = day - ((f[7]! - first + 7) % 7);
+      end = start + 7;
+    } else if (unit === "d" || unit === "D") {
+      start = day;
+      end = day + 1;
+    } else if (unit === "M") {
+      start = monthStart(p, index);
+      end = monthStart(p, index + 1);
+    } else {
+      const from = index - (unit === "q" ? position % 3 : position);
+
+      start = monthStart(p, from);
+      end = monthStart(p, from + (unit === "q" ? 3 : 12));
+    }
+
+    const zone = instance.$z;
+    const first = which === 2 ? NaN : dayStart(p, start, zone);
+    const last = which === 1 ? NaN : dayStart(p, end, zone) - 1;
+
+    return [first, last];
+  });
+
+  hook("months", (previous) => (a, b) => {
+    const p = valid(a);
+
+    if (!p) return previous(a, b);
+
+    return b.$k === a.$k && b.$v ? fieldsOf(b)[MONTH]! - fieldsOf(a)[MONTH]! : undefined;
+  });
+
+  hook("dayOfYear", (previous) => (instance) => {
+    const p = valid(instance);
+
+    if (!p) return previous(instance);
+
+    const f = fieldsOf(instance);
+
+    return dayOf(f[10]!, f[11]! + 1, f[12]!) - monthStart(p, f[MONTH]! - f[1]!) + 1;
+  });
+
+  hook("inLeapYear", (previous) => (instance) => {
+    const p = valid(instance);
+
+    if (!p) return previous(instance);
+
+    const from = fieldsOf(instance)[MONTH]! - instance.M;
+
+    return monthStart(p, from + 12) - monthStart(p, from) === 366;
+  });
+
+  // NOTE: The names of the months are the calendar months the shifted ones start in. The formatter
+  // that was there (core's, or the chronology's) formats the others.
+  for (const token of ["MMM", "MMMM"])
+    for (const inDate of [false, true]) {
+      const style = token === "MMM";
+      const other = formatToken(
+        token,
+        (instance, locale, format) => {
+          if (!valid(instance)) return other!(instance, locale, format);
+
+          const month = fieldsOf(instance)[13]!;
+          const long = inDate ? (locale.$months ?? locale.months) : locale.months;
+          const short = inDate ? (locale.$monthsShort ?? locale.monthsShort) : locale.monthsShort;
+
+          return style
+            ? (short?.[month] ?? locale.months[month]?.slice(0, 3) ?? "")
+            : (long[month] ?? "");
+        },
+        inDate
+      );
+    }
+
+  // NOTE: The week of the year of the shifted weeks: week 1 is the one with the first day of the
+  // shifted year.
+  const weekOf = (instance: Instance, p: Params): number => {
+    const f = fieldsOf(instance);
+    const first = p.weekDay >= 0 ? p.weekDay : (localeOf(instance).weekStart ?? 0);
+    const day = dayOf(f[10]!, f[11]! + 1, f[12]!);
+    const begin = monthStart(p, f[MONTH]! - f[1]!);
+    // NOTE: The weekday of the year's first day, 1970-01-01 was a Thursday.
+    const lead = (((begin + 4 - first) % 7) + 7) % 7;
+
+    return floor((day - begin + lead) / 7) + 1;
+  };
+
+  const week = <(value?: number) => number | Instance>prototype.week;
+
+  prototype.week = function (this: Instance, value?: number) {
+    const p = valid(this);
+
+    if (!p) return week.call(this, value);
+    if (value === undefined) return weekOf(this, p);
+
+    // NOTE: Moves by whole weeks, within the shifted year or out of it.
+    return this.add((factory.$.number(value) - weekOf(this, p)) * 7, "day");
+  } as Instance["week"];
+
+  // NOTE: `weeks` makes `isoWeek` the `week` it finds, whichever is installed first it stays core's.
+  if (!("isoWeek" in prototype)) {
+    let isoWeek: unknown;
+
+    Object.defineProperty(prototype, "isoWeek", {
+      configurable: true,
+      get: () => isoWeek,
+      set: () => {
+        isoWeek = week;
+      },
+    });
+  }
+
+  for (const name of ["w", "ww"]) {
+    const other = formatToken(name, (instance, locale, format) => {
+      const p = valid(instance);
+
+      if (!p) return other ? other(instance, locale, format) : name;
+
+      const value = weekOf(instance, p);
+
+      return name === "w" ? value : String(value).padStart(2, "0");
+    });
+  }
+
+  for (const name of <const>["add", "subtract"]) {
+    const original = <Function>proto[name];
+
+    proto[name] = function (this: Instance, value: unknown, unit?: string) {
+      const p = valid(this);
+      const short = typeof value === "object" ? null : factory.$.unit(String(unit));
+
+      // NOTE: Days and weeks are the same wall-clock time of another shifted day, core adds them to
+      // the ISO wall clock, whose time isn't the shifted one.
+      if (p && (short === "d" || short === "D" || short === "w")) {
+        const days = Math.round(
+          factory.$.number(value) * (name === "add" ? 1 : -1) * (short === "w" ? 7 : 1)
+        );
+
+        return days === 0
+          ? this
+          : yugaClass.create(
+              Number.isFinite(days)
+                ? epochOfWall(
+                    p,
+                    [this.y, this.M, this.D + days, this.h, this.m, this.s, this.ms],
+                    this.$z
+                  )
+                : NaN,
+              this.$z,
+              this.$l,
+              this.$k
+            );
+      }
+
+      return original.call(this, value, unit);
+    };
+  }
+
+  const diff = <Function>proto.diff;
+
+  proto.diff = function (this: Instance, that: unknown, unit: unknown, options: unknown) {
+    // NOTE: The exact difference counts the calendar's periods (the ISO ones).
+    return valid(this) &&
+      options &&
+      typeof options === "object" &&
+      (<{ exact?: boolean }>options).exact
+      ? this.unshift().diff(<never>that, <never>unit, <never>options)
+      : diff.call(this, that, unit, options);
+  };
+
+  const daysInMonth = <Function>proto.daysInMonth;
+
+  proto.daysInMonth = function (this: Instance) {
+    const p = valid(this);
+
+    if (!p) return daysInMonth.call(this);
+
+    const index = fieldsOf(this)[MONTH]!;
+
+    return monthStart(p, index + 1) - monthStart(p, index);
+  };
+
+  // NOTE: The ISO date, `Date`'s string and the default format are the real moment, the fields are
+  // the shifted ones.
+  for (const name of <const>["toPlainDate", "toString", "format"]) {
+    const original = <Function>proto[name];
+
+    proto[name] = function (this: Instance, template?: string) {
+      return valid(this) && !(name === "format" && typeof template === "string" && template)
+        ? (<Record<string, Function>>(<unknown>this.unshift()))[name]!()
+        : original.call(this, template);
+    };
+  }
+
+  // NOTE: The calendars are for the ISO calendar: a shifted instance in another one is invalid.
+  const chronology = <Function | undefined>proto.chronology;
+
+  if (chronology)
+    proto.chronology = function (this: Instance, id?: string) {
+      if (!paramsOf(this.$k)) return chronology.call(this, id);
+      if (id === undefined) return "iso8601";
+
+      const result = <Instance>chronology.call(this.unshift(), id);
+
+      return result.$k === "iso8601" || result.$k === "gregory" ? this : invalid(this);
+    };
+
+  const locale = <Function>proto.locale;
+
+  proto.locale = function (this: Instance, ...args: unknown[]) {
+    const result = locale.apply(this, args);
+
+    return paramsOf(this.$k) && typeof result === "object" && result.$k !== this.$k
+      ? invalid(this)
+      : result;
+  };
+
+  prototype.unshift = function (this: Instance) {
+    return paramsOf(this.$k) ? yugaClass.create(this.$e, this.$z, this.$l, "iso8601") : this;
+  };
+
+  factory.shifted = (parsable, shifts, options) => {
+    const p = shifts === undefined ? read({}) : read(shifts);
+    const base = factory(<yugaType.Parsable>parsable, <yugaType.Options>options);
+    // NOTE: A shifted instance (or a normal one in the ISO calendar) is at its epoch, in the
+    // chronology of the config.
+    const iso = paramsOf(base.$k) || base.$k === "iso8601" || base.$k === "gregory";
+    const result = yugaClass.create(p && iso ? base.$e : NaN, base.$z, base.$l, p?.id);
+
+    // NOTE: Without the hooks installed (a calendar hook of another extension replaced them) the
+    // fields would be the real ones, which isn't a shifted instance.
+    return !p || !iso || !result.$v || ((<Writable>(<unknown>result)).$c?.length ?? 0) > 10
+      ? result
+      : invalid(result);
+  };
+};

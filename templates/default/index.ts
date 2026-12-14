@@ -9,6 +9,7 @@ import { interval } from "yugajs/plugin/interval";
 import { isDST } from "yugajs/extension/is-dst";
 import { chronology } from "yugajs/extension/chronology";
 import { recurrence } from "yugajs/plugin/recurrence";
+import { shift } from "yugajs/plugin/shift";
 
 // NOTE: Node.js 26 has `Temporal` built in (see `.nvmrc`). Elsewhere, such as StackBlitz's in-browser
 // Node.js, load the polyfill before creating any date.
@@ -25,6 +26,7 @@ yuga.plug(interval);
 yuga.extend(isDST);
 yuga.extend(chronology);
 yuga.plug(recurrence);
+yuga.plug(shift);
 
 const show = (label: string, value: unknown) => console.log(label.padEnd(48), value);
 
@@ -44,6 +46,11 @@ show("yuga(Temporal.PlainDate)", yuga(Temporal.PlainDate.from("2024-05-15")).for
 // Get & set, manipulate: instances are immutable, every change returns a new one.
 show("date.month(1)", date.month(1).format("YYYY-MM-DD"));
 show('yuga("2024-01-31").add(1, "month")', yuga("2024-01-31").add(1, "month").format("YYYY-MM-DD"));
+// Shifted periods: the US federal fiscal year starts on October 1st and is named after the year it ends in.
+show(
+  'yuga.shifted("2024-10-01", { year: "10-01" }).year()',
+  yuga.shifted("2024-10-01", { year: "10-01" }).year()
+);
 show('date.startOf("week")', date.startOf("week").format("dddd YYYY-MM-DD"));
 show('date.endOf("month")', date.endOf("month").format());
 

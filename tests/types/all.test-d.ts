@@ -34,6 +34,7 @@ import { minMax } from "yugajs/plugin/min-max";
 import { parseFormat } from "yugajs/plugin/parse-format";
 import { parseZone } from "yugajs/plugin/parse-zone";
 import { recurrence } from "yugajs/plugin/recurrence";
+import { shift } from "yugajs/plugin/shift";
 
 yuga.extend(advancedFormat);
 yuga.extend(arraySupport);
@@ -78,6 +79,7 @@ yuga.plug(minMax);
 yuga.plug(parseFormat);
 yuga.plug(parseZone);
 yuga.plug(recurrence);
+yuga.plug(shift);
 
 const day = yuga();
 const span = yuga.duration({ days: 1, hours: 2 });
@@ -203,6 +205,12 @@ export const calendars: (yuga.Yuga | string | number)[] = [
   day.chronology(),
   yuga.chronology("persian"),
   yuga("2024-05-15", { chronology: "persian" }),
+];
+// shifted years, months, days and weeks (plugin) next to core's units
+export const shifted: (number | yuga.Yuga)[] = [
+  yuga.shifted(day, { year: "10-01" }).year(),
+  yuga.shifted("2024-05-15", { year: "08-01", month: 11, day: "06:00", week: 1 }, { utc: true }),
+  yuga.shifted().startOf("quarter").endOf("year").add(1, "month").unshift(),
 ];
 // round, floor and ceil (extension) next to core's startOf
 export const rounded: yuga.Yuga[] = [
