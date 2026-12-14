@@ -48,3 +48,6 @@ site/
 
 # Claude Code (agent worktrees, local settings)
 .claude/
+
+# JUnit (CI, nightly)
+test-results/

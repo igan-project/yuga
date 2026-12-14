@@ -11,6 +11,7 @@ import fc from "fast-check";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { inspect } from "./helpers.js";
 import { durationInput, durationObject, wallClock } from "./arbitraries.js";
+import { checkRatio } from "./helpers.js";
 
 yuga.plug(duration);
 yuga.extend(relativeTime);
@@ -771,45 +772,79 @@ const badArguments: unknown[] = [
 ];
 
 /**
- * The milliseconds a call takes.
+ * Every way an argument reaches a method of a duration (or `yuga.duration`).
  */
-const elapsed = (run: () => void): number => {
-  const start = performance.now();
+const callsOf = (subject: yuga.Duration): ((value: unknown) => unknown)[] => [
+  (value) => yuga.duration(<never>value),
+  (value) => yuga.duration(<never>value, "day"),
+  (value) => yuga.duration(1, <never>value),
+  (value) => yuga.duration("2020-01-01", <never>value),
+  (value) => yuga.duration(<never>{ hours: value }),
+  (value) => subject.add(<never>value),
+  (value) => subject.add(<never>value, <never>true),
+  (value) => subject.add(1, <never>value),
+  (value) => subject.subtract(<never>value, "hour"),
+  (value) => subject.as(<never>value),
+  (value) => subject.get(<never>value),
+  (value) => subject.locale(<never>value),
+  (value) => subject.humanize(<never>value),
+  (value) => subject.format(<never>value),
+];
 
-  run();
-
-  return performance.now() - start;
-};
+/**
+ * The methods of a duration that take no argument, and `add` of it to a date.
+ */
+const readsOf = (subject: yuga.Duration): (() => unknown)[] => [
+  () => subject.toTemporal(),
+  () => subject.toISOString(),
+  () => subject.toJSON(),
+  () => yuga().add(subject),
+];
 
 describe("duration never throws", () => {
-  it("Should not throw for any argument of any method", () => {
-    for (const value of [...badArguments, yuga.duration(1, "hour"), yuga.duration(NaN)]) {
-      for (const subject of [yuga.duration(5_400_000), yuga.duration(NaN), yuga.duration(1e21)]) {
-        expect(
-          elapsed(() => {
-            yuga.duration(<never>value);
-            yuga.duration(<never>value, "day");
-            yuga.duration(1, <never>value);
-            yuga.duration("2020-01-01", <never>value);
-            yuga.duration(<never>{ hours: value });
-            subject.add(<never>value);
-            subject.add(<never>value, <never>true);
-            subject.add(1, <never>value);
-            subject.subtract(<never>value, "hour");
-            subject.as(<never>value);
-            subject.get(<never>value);
-            subject.locale(<never>value);
-            subject.humanize(<never>value);
-            subject.format(<never>value);
-            subject.toTemporal();
-            subject.toISOString();
-            subject.toJSON();
-            yuga().add(subject);
-          })
-        ).toBeLessThan(1000);
-      }
-    }
+  const subjects = [yuga.duration(5_400_000), yuga.duration(NaN), yuga.duration(1e21)];
+  const [base] = subjects;
+
+  // NOTE: One test per argument, each in the default timeout. No call throws (`checkRatio`
+  // runs each one) or takes much longer than every
+  // call with an ordinary argument (`1`) on an ordinary duration (90 minutes): a loop as long as the
+  // argument or the duration (1e21) takes many times as long. A long string is compared with itself
+  // on the ordinary duration (its length is `linear in the length` below).
+  it.each(
+    [...badArguments, yuga.duration(1, "hour"), yuga.duration(NaN)].map((value, index) => [
+      index,
+      value,
+    ])
+  )("Should not throw, or take long, for any argument of any method (%i)", (_, value) => {
+    const ordinary = typeof value === "string" && value.length > 1000 ? value : 1;
+    const runs = [
+      ...subjects.flatMap((subject) => callsOf(subject).map((call) => () => call(value))),
+      ...subjects.slice(1).flatMap(readsOf),
+    ];
+
+    checkRatio(
+      runs,
+      () => {
+        for (const call of callsOf(base!)) call(ordinary);
+        for (const read of readsOf(base!)) read();
+      },
+      5
+    );
   });
+
+  // NOTE: One test per call, each in the default timeout.
+  it.each(callsOf(yuga.duration(5_400_000)).map((call, index) => [index, call] as const))(
+    "Should take time linear in the length of a string argument (call %i)",
+    (_, call) => {
+      // NOTE: A string 8 times as long takes 8 times as long, a scan from each character 64.
+      for (const unit of ["x", "P", "1"])
+        checkRatio(
+          (index) => call(unit.repeat(8e3) + index),
+          (index) => call(unit.repeat(1e3) + index),
+          24
+        );
+    }
+  );
 
   it("Should be an invalid duration for values that aren't numbers", () => {
     for (const one of [

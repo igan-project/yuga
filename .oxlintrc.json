@@ -27,6 +27,21 @@
     {
       "files": ["tests/**"],
       "rules": {
+        // NOTE: A test that reads the clock depends on the machine (a limit in milliseconds fails
+        // on a slower runner) or on the day it runs.
+        "no-restricted-properties": [
+          "error",
+          {
+            "object": "performance",
+            "property": "now",
+            "message": "Don't time tests in milliseconds: count calls (`vi.spyOn`) or compare two runs on the same machine (`checkRatio` in `tests/unit/helpers.ts`)."
+          },
+          {
+            "object": "Date",
+            "property": "now",
+            "message": "Don't read today's time: pin it (`vi.useFakeTimers({ toFake: [\"Date\"], now })`) and use the pinned value, or take now from `yuga()`. For timing, see `checkRatio` in `tests/unit/helpers.ts`."
+          }
+        ],
         "vitest/expect-expect": ["error", { "assertFunctionNames": ["expect", "check*"] }],
         "vitest/no-standalone-expect": [
           "error",

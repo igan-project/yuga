@@ -3,7 +3,7 @@ import { yuga } from "@/index.js";
 import dayjs from "dayjs";
 import timezone from "dayjs/plugin/timezone.js";
 import utc from "dayjs/plugin/utc.js";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 yuga.extend(customParseFormat);
 
@@ -40,8 +40,16 @@ describe("UTC and time zones", () => {
     });
 
     it("should be now with no arguments", () => {
-      expect(Math.abs(yuga.utc().valueOf() - Date.now())).toBeLessThan(1000);
-      expect(yuga.utc().isUTC()).toBe(true);
+      const now = Date.UTC(2024, 4, 15, 10, 20, 30, 40);
+
+      vi.useFakeTimers({ toFake: ["Date"], now });
+
+      try {
+        expect(yuga.utc().valueOf()).toBe(now);
+        expect(yuga.utc().isUTC()).toBe(true);
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it("should parse formats and locales", () => {

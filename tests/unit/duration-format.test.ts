@@ -6,11 +6,24 @@ import { test } from "@fast-check/vitest";
 import fc from "fast-check";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { durationInput } from "./arbitraries.js";
+import { checkRatio } from "./helpers.js";
 
 // NOTE: Installs the duration plugin too.
 yuga.plug(durationFormat);
 
 type Input = string | number | Record<string, number>;
+
+/**
+ * Whether to report how often the generators reach their edge cases (`FC_STATS=1`, opt-in).
+ */
+const stats = !!(<{ process?: { env: Record<string, string> } }>globalThis).process?.env[
+  "FC_STATS"
+];
+
+/**
+ * The size of each clock unit in the next one, past it a part overflows.
+ */
+const limits: Record<string, number> = { milliseconds: 1000, seconds: 60, minutes: 60, hours: 24 };
 
 /**
  * The balanced parts of a number of milliseconds, from the getters (the fraction of a millisecond
@@ -344,6 +357,47 @@ describe("duration toLocaleString (against Intl.DurationFormat)", () => {
   });
 });
 
+// NOTE: Opt-in (`pnpm test:edge-cases`, and the nightly run): how often `durationInput` reaches the
+// durations `toLocaleString` handles apart, which the property above reads on its fixed seed.
+describe.runIf(stats)("durationInput edge cases (FC_STATS=1)", () => {
+  it("Should reach zero, negative, mixed-sign and fractional durations", () => {
+    const counts: Record<string, number> = {};
+
+    fc.statistics(
+      durationInput,
+      (input) => {
+        const parts = typeof input === "object" ? input : {};
+        const ms = yuga.duration(input).asMilliseconds();
+        const values = Object.values(parts);
+        const labels = [
+          typeof input,
+          Number.isNaN(ms)
+            ? "invalid"
+            : ms === 0
+              ? `zero (${typeof input})`
+              : ms < 0
+                ? "negative"
+                : "positive",
+          values.some((part) => part < 0) && values.some((part) => part > 0) ? "mixed signs" : "",
+          Number.isInteger(ms) ? "" : "a fraction of a millisecond",
+          Math.abs(ms) >= 864e5 ? "a day or more" : "",
+          Object.entries(parts).some(([unit, part]) => Math.abs(part) >= (limits[unit] ?? Infinity))
+            ? "a part past its unit (90 minutes)"
+            : "",
+        ].filter(Boolean);
+
+        for (const label of labels) counts[label] = (counts[label] ?? 0) + 1;
+
+        return labels;
+      },
+      { numRuns: 1000, logger: (line) => console.log(`durationInput: ${line}`) }
+    );
+
+    for (const label of ["zero (number)", "negative", "mixed signs", "a fraction of a millisecond"])
+      expect([label, counts[label] ?? 0]).not.toEqual([label, 0]);
+  });
+});
+
 // NOTE: Arguments of every kind a caller can pass by mistake.
 const badArguments: unknown[] = [
   0n,
@@ -370,45 +424,76 @@ const badArguments: unknown[] = [
 ];
 
 /**
- * The milliseconds a call takes.
+ * Every way an argument reaches `format` and `toLocaleString`.
  */
-const elapsed = (run: () => void): number => {
-  const start = performance.now();
-
-  run();
-
-  return performance.now() - start;
-};
+const callsOf = (subject: yuga.Duration): ((value: unknown) => unknown)[] => [
+  (value) => subject.format(<never>value),
+  (value) => subject.format("h", <never>value),
+  (value) => subject.format("h", 1, <never>{ largest: value, maxValue: value, minValue: value }),
+  (value) => subject.format(<never>{ trim: value, stopTrim: value, userLocale: value }),
+  (value) => subject.format(<never>{ template: value, precision: value }),
+  (value) => subject.toLocaleString(<never>value),
+];
 
 describe("duration-format never throws", () => {
-  it("Should not throw for any argument of format and toLocaleString", () => {
-    for (const value of [...badArguments, yuga.duration(1, "hour")]) {
-      for (const subject of [yuga.duration(5_400_000), yuga.duration(NaN), yuga.duration(1e21)]) {
-        // NOTE: Each call ends in under a second.
-        for (const run of [
-          () => subject.format(<never>value),
-          () => subject.format("h", <never>value),
-          () => subject.format("h", 1, <never>{ largest: value, maxValue: value, minValue: value }),
-          () => subject.format(<never>{ trim: value, stopTrim: value, userLocale: value }),
-          () => subject.format(<never>{ template: value, precision: value }),
-          () => subject.toLocaleString(<never>value),
-        ])
-          expect(elapsed(run)).toBeLessThan(1000);
-      }
+  const subjects = [yuga.duration(5_400_000), yuga.duration(NaN), yuga.duration(1e21)];
+  const [base] = subjects;
+
+  // NOTE: One test per argument, each in the default timeout. No call throws (`checkRatio`
+  // runs each one) or takes much longer than every
+  // call with an ordinary argument (`"h"`) on an ordinary duration (90 minutes): a loop as long as
+  // the argument or the duration (1e21) takes many times as long. A long string is compared with
+  // itself on the ordinary duration (its length is `linear in the length` below).
+  it.each([...badArguments, yuga.duration(1, "hour")].map((value, index) => [index, value]))(
+    "Should not throw, or take long, for any argument of format and toLocaleString (%i)",
+    (_, value) => {
+      const ordinary = typeof value === "string" && value.length > 1000 ? value : "h";
+      const runs = subjects.flatMap((subject) => callsOf(subject).map((call) => () => call(value)));
+
+      checkRatio(
+        runs,
+        () => {
+          for (const call of callsOf(base!)) call(ordinary);
+        },
+        5
+      );
     }
-  });
+  );
+
+  // NOTE: One test per call, each in the default timeout.
+  it.each(callsOf(yuga.duration(5_400_000)).map((call, index) => [index, call] as const))(
+    "Should take time linear in the length of a string argument (call %i)",
+    (_, call) => {
+      // NOTE: A string 8 times as long takes 8 times as long, a scan from each character 64. A new
+      // string each time, a cached template isn't read again.
+      for (const unit of ["x", "P"])
+        checkRatio(
+          (index) => call(unit.repeat(8e3) + index),
+          (index) => call(unit.repeat(1e3) + index),
+          24
+        );
+    }
+  );
 
   it("Should write unclosed brackets in linear time, and literals up to 256 characters", () => {
     const one = yuga.duration(5_400_000);
 
-    const start = performance.now();
-
     // NOTE: An unclosed bracket used to scan to the end from every `[`, and trimming from every
-    // separator to the end (quadratic, about 30 s here, 150 ms now). A literal is up to 256
-    // characters, the core's bound: the 257 below fail without it, whatever the machine's load.
+    // separator to the end (quadratic, about 30 s here, 150 ms now): 8 times the template took 64
+    // times as long. A new template each time, a cached one isn't read again. A literal is up to
+    // 256 characters, the core's bound: the 257 below fail without it, whatever the machine's load.
+    for (const template of <((length: number) => string)[]>[
+      (length) => "[a".repeat(length),
+      (length) => `h${", ".repeat(length)}[x]`,
+    ])
+      checkRatio(
+        (index) => one.format(`${index}${template(1.6e4)}`),
+        (index) => one.format(`${index}${template(2e3)}`),
+        24
+      );
+
     expect(one.format("[a".repeat(2e5))).toBe("[a".repeat(2e5));
     expect(one.format(`h${", ".repeat(1e5)}[x]`)).toBe(`2${", ".repeat(1e5)}x`);
-    expect(performance.now() - start).toBeLessThan(1000);
     expect(one.format(`[${"a".repeat(256)}] h`)).toBe(`${"a".repeat(256)} 2`);
     expect(one.format(`[${"a".repeat(257)}] h`)).toBe(`[${"a".repeat(257)}] 2`);
     expect(one.format(`[${"h".repeat(257)}]`)).toBe(`[${"2".padStart(21, "0")}]`);
@@ -418,21 +503,11 @@ describe("duration-format never throws", () => {
 
   it("Should read runs of text, unclosed brackets and stars in linear time", () => {
     const one = yuga.duration(5_400_000);
-    let count = 0;
-    // NOTE: The fastest of five, each with new templates (a cached one isn't read again).
-    const fastest = (size: number, times: number, unit: string): number =>
-      Math.min(
-        ...[0, 1, 2, 3, 4].map(() => {
-          const templates = Array.from(
-            { length: times },
-            () => unit.repeat(size / unit.length) + String(count++)
-          );
-
-          return elapsed(() => {
-            for (const template of templates) one.format(template);
-          });
-        })
-      );
+    // NOTE: New templates each time, a cached one isn't read again.
+    const formats = (size: number, times: number, unit: string) => (index: number) => {
+      for (let time = 0; time < times; time++)
+        one.format(`${unit.repeat(size / unit.length)}${index}:${time}`);
+    };
 
     for (const unit of ["x", "[", "[x", "*", "[*", "x*"]) {
       const text = unit.repeat(1e5 / unit.length);
@@ -441,9 +516,8 @@ describe("duration-format never throws", () => {
       // 370 ms for a million characters here (170 to 500 ms under coverage), about 1 ms now.
       expect(one.format(text)).toBe(text);
       // NOTE: 16 templates of 12,500 characters take about as long as one of 200,000 in linear
-      // time, a sixteenth of it in quadratic time. The 50 ms are the browsers' coarse timers (both
-      // can be 0 ms) and a loaded runner.
-      expect(fastest(2e5, 1, unit)).toBeLessThan(8 * fastest(12_500, 16, unit) + 50);
+      // time, a sixteenth of it in quadratic time.
+      checkRatio(formats(2e5, 1, unit), formats(12_500, 16, unit), 8);
     }
 
     // NOTE: A run ends at what may start a token, a literal or a `*` before a token.
