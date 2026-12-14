@@ -83,6 +83,10 @@ export default defineConfig({
           // NOTE: The same time zone on every machine (CI's is UTC), so the system time zone has DST
           // and "add a day across DST" crosses it.
           env: { TZ: timeZone },
+          // NOTE: Node.js loads the built bundle itself, as it does for consumers. Vitest's module
+          // runner would turn every import between its files (an extension's `yuga`, the duration
+          // plugin's `relativeWords`) into a getter, and charge every call to the benchmarks.
+          server: { deps: { external: [new RegExp(`^${RegExp.escape(fromRoot("dist/"))}`)] } },
           // NOTE: Benchmarks run against the built bundle, the same code consumers import.
           benchmark: {
             include: ["benchmarks/**/*.bench.ts"],

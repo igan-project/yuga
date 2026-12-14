@@ -1,9 +1,7 @@
 import dayjsDuration from "dayjs/plugin/duration.js";
 import dayjsRelativeTime from "dayjs/plugin/relativeTime.js";
 import { Duration } from "luxon";
-// NOTE: The source, not the package path: the types of `dist` would declare the plugin twice. It
-// imports `yugajs` (the built bundle here), the same instance as `libraries`.
-import { duration } from "../src/plugin/duration/index.js";
+import { duration } from "yugajs/plugin/duration";
 import { describe, test } from "vitest";
 import { batch, compare, dateFns, fixtures, libraries } from "./libraries.js";
 

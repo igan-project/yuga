@@ -1,9 +1,7 @@
 // cspell:ignore rrulestr
 import { rrulestr } from "rrule";
 import { RRuleTemporal } from "rrule-temporal";
-// NOTE: The source, not the package path: the types of `dist` would declare the plugin twice. It
-// imports `yugajs` (the built bundle here), the same instance as `libraries`.
-import { recurrence } from "../src/plugin/recurrence/index.js";
+import { recurrence } from "yugajs/plugin/recurrence";
 import { describe, test } from "vitest";
 import { compare, libraries } from "./libraries.js";
 

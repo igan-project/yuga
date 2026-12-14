@@ -16,6 +16,9 @@ import {
 } from "./libraries.js";
 
 const { yuga, DateTime, dayjs, moment } = libraries;
+// NOTE: Bound once, the import is a getter (see `libraries`), read on every call of a benchmarked
+// function.
+const read = settle;
 const {
   TZDate,
   getDate,
@@ -63,12 +66,12 @@ describe("Units", () => {
 
   test("set", async ({ bench }) => {
     await bench.compare(
-      bench("yugajs", () => settle(yugaDate.month(0))),
-      bench("dayjs", () => settle(dayjsDate.month(0))),
-      bench("luxon", () => settle(luxonDate.set({ month: 1 }))),
+      bench("yugajs", () => read(yugaDate.month(0))),
+      bench("dayjs", () => read(dayjsDate.month(0))),
+      bench("luxon", () => read(luxonDate.set({ month: 1 }))),
       // NOTE: moment is mutable, clone to match the immutable libraries.
-      bench("moment", () => settle(momentDate.clone().month(0))),
-      bench("date-fns", () => settle(setMonth(date, 0)))
+      bench("moment", () => read(momentDate.clone().month(0))),
+      bench("date-fns", () => read(setMonth(date, 0)))
     );
   });
 
@@ -85,12 +88,12 @@ describe("Units", () => {
 
   test("toISOString", async ({ bench }) => {
     await bench.compare(
-      bench("yugajs", () => settle(yugaDate.toISOString())),
-      bench("dayjs", () => settle(dayjsDate.toISOString())),
-      bench("luxon", () => settle(luxonDate.toUTC().toISO())),
-      bench("moment", () => settle(momentDate.toISOString())),
+      bench("yugajs", () => read(yugaDate.toISOString())),
+      bench("dayjs", () => read(dayjsDate.toISOString())),
+      bench("luxon", () => read(luxonDate.toUTC().toISO())),
+      bench("moment", () => read(momentDate.toISOString())),
       // NOTE: date-fns has no function for this, its dates are native `Date`s with their own.
-      bench("date-fns", () => settle(date.toISOString()))
+      bench("date-fns", () => read(date.toISOString()))
     );
   });
 

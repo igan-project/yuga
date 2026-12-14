@@ -1,8 +1,6 @@
 import type { ConfigType, Dayjs, OpUnitType, PluginFunc } from "dayjs";
 import { DateTime, Interval } from "luxon";
-// NOTE: The source, not the package path: the types of `dist` would declare the plugin twice. It
-// imports `yugajs` (the built bundle here), the same instance as `libraries`.
-import { interval } from "../src/plugin/interval/index.js";
+import { interval } from "yugajs/plugin/interval";
 import { describe, test } from "vitest";
 import { batch, compare, libraries } from "./libraries.js";
 

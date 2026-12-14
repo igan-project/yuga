@@ -16,6 +16,9 @@ import {
 } from "./libraries.js";
 
 const { yuga, DateTime, dayjs } = libraries;
+// NOTE: Bound once, the import is a getter (see `libraries`), read on every call of a benchmarked
+// function.
+const read = settle;
 const {
   TZDate,
   endOfMonth,
@@ -54,11 +57,11 @@ describe("Comparison", () => {
 
   test("isSame by unit", async ({ bench }) => {
     await bench.compare(
-      bench("yugajs", () => settle(yugaDate.isSame(yugaLater, "month"))),
-      bench("dayjs", () => settle(dayjsDate.isSame(dayjsLater, "month"))),
-      bench("luxon", () => settle(luxonDate.hasSame(luxonLater, "month"))),
-      bench("moment", () => settle(momentDate.isSame(momentLater, "month"))),
-      bench("date-fns", () => settle(isSameMonth(date, later)))
+      bench("yugajs", () => read(yugaDate.isSame(yugaLater, "month"))),
+      bench("dayjs", () => read(dayjsDate.isSame(dayjsLater, "month"))),
+      bench("luxon", () => read(luxonDate.hasSame(luxonLater, "month"))),
+      bench("moment", () => read(momentDate.isSame(momentLater, "month"))),
+      bench("date-fns", () => read(isSameMonth(date, later)))
     );
   });
 

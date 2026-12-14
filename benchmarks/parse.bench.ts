@@ -8,6 +8,9 @@ import { batch, compare, dateFns, fixtures, libraries, settle } from "./librarie
 import { jsJoda } from "./js-joda.js";
 
 const { yuga, DateTime, dayjs, moment } = libraries;
+// NOTE: Bound once, the import is a getter (see `libraries`), read on every call of a benchmarked
+// function.
+const read = settle;
 const { TZDate, fr, fromUnixTime, parse, parseISO, toDate, tz } = dateFns;
 const { date, iso, zone } = fixtures;
 const {
@@ -33,13 +36,13 @@ yuga.extend(yugaCustomParseFormat);
 describe("Parsing", () => {
   test("now", async ({ bench }) => {
     await bench.compare(
-      bench("yugajs", () => settle(yuga())),
-      bench("dayjs", () => settle(dayjs())),
-      bench("luxon", () => settle(DateTime.now())),
-      bench("moment", () => settle(moment())),
+      bench("yugajs", () => read(yuga())),
+      bench("dayjs", () => read(dayjs())),
+      bench("luxon", () => read(DateTime.now())),
+      bench("moment", () => read(moment())),
       // NOTE: date-fns has no function for this, its dates are native `Date`s.
-      bench("date-fns", () => settle(new Date())),
-      bench("js-joda", () => settle(ZonedDateTime.now()))
+      bench("date-fns", () => read(new Date())),
+      bench("js-joda", () => read(ZonedDateTime.now()))
     );
   });
 
@@ -72,12 +75,12 @@ describe("Parsing", () => {
 
   test("ISO 8601 string", async ({ bench }) => {
     await bench.compare(
-      bench("yugajs", () => settle(yuga(iso))),
-      bench("dayjs", () => settle(dayjs(iso))),
-      bench("luxon", () => settle(DateTime.fromISO(iso))),
-      bench("moment", () => settle(moment(iso))),
-      bench("date-fns", () => settle(parseISO(iso))),
-      bench("js-joda", () => settle(Instant.parse(iso).atZone(SYSTEM)))
+      bench("yugajs", () => read(yuga(iso))),
+      bench("dayjs", () => read(dayjs(iso))),
+      bench("luxon", () => read(DateTime.fromISO(iso))),
+      bench("moment", () => read(moment(iso))),
+      bench("date-fns", () => read(parseISO(iso))),
+      bench("js-joda", () => read(Instant.parse(iso).atZone(SYSTEM)))
     );
   });
 
@@ -86,13 +89,13 @@ describe("Parsing", () => {
     const formatter = ofPattern("yyyy-MM-dd hh:mm a");
 
     await bench.compare(
-      bench("yugajs", () => settle(yuga(value, "YYYY-MM-DD hh:mm A"))),
-      bench("dayjs", () => settle(dayjs(value, "YYYY-MM-DD hh:mm A"))),
-      bench("luxon", () => settle(DateTime.fromFormat(value, "yyyy-MM-dd hh:mm a"))),
-      bench("moment", () => settle(moment(value, "YYYY-MM-DD hh:mm A"))),
+      bench("yugajs", () => read(yuga(value, "YYYY-MM-DD hh:mm A"))),
+      bench("dayjs", () => read(dayjs(value, "YYYY-MM-DD hh:mm A"))),
+      bench("luxon", () => read(DateTime.fromFormat(value, "yyyy-MM-dd hh:mm a"))),
+      bench("moment", () => read(moment(value, "YYYY-MM-DD hh:mm A"))),
       // NOTE: date-fns takes the fields missing from the string from a reference date (none here).
-      bench("date-fns", () => settle(parse(value, "yyyy-MM-dd hh:mm a", date))),
-      bench("js-joda", () => settle(LocalDateTime.parse(value, formatter).atZone(SYSTEM)))
+      bench("date-fns", () => read(parse(value, "yyyy-MM-dd hh:mm a", date))),
+      bench("js-joda", () => read(LocalDateTime.parse(value, formatter).atZone(SYSTEM)))
     );
   });
 
