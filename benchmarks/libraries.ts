@@ -2,6 +2,11 @@ import { type Yuga, yuga } from "yugajs";
 import { TZDate, tz } from "@date-fns/tz";
 import * as dateFnsFunctions from "date-fns";
 import { fr } from "date-fns/locale";
+import * as jsJodaCore from "@js-joda/core";
+import { Locale } from "@js-joda/locale";
+import "@js-joda/locale_en-us";
+import "@js-joda/locale_fr";
+import "@js-joda/timezone";
 import dayjs, { type Dayjs } from "dayjs";
 import "dayjs/locale/fr.js";
 import { DateTime, Settings } from "luxon";
@@ -40,6 +45,25 @@ export const dateFns: typeof dateFnsFunctions & {
   tz: typeof tz;
   fr: typeof fr;
 } = { ...dateFnsFunctions, TZDate, tz, fr };
+
+/**
+ * NOTE: js-joda is `@js-joda/core` with `@js-joda/timezone` for IANA time zones, and
+ * `@js-joda/locale` with the prebuilt data of only the locales the benchmarks use (en-US and
+ * French). Its date is a `ZonedDateTime`, in `ZoneId.SYSTEM` for the system's time zone. Its
+ * formatters, zones and locales are objects built once, the way its users keep them, its benchmarks
+ * build them outside of the benchmarked functions. It throws on bad input and has no invalid
+ * instance, its benchmarks leave those cases out.
+ */
+export const jsJoda: typeof jsJodaCore & { Locale: typeof Locale } = { ...jsJodaCore, Locale };
+
+/**
+ * Js-joda's `ZonedDateTime` of a date, in the system's time zone.
+ */
+export const jsJodaInstance = (value: Date): jsJodaCore.ZonedDateTime =>
+  jsJodaCore.ZonedDateTime.ofInstant(
+    jsJodaCore.Instant.ofEpochMilli(+value),
+    jsJodaCore.ZoneId.SYSTEM
+  );
 
 export const fixtures: {
   iso: string;
@@ -112,14 +136,18 @@ export const settle = (result: unknown): unknown => {
   }
   // NOTE: luxon's `DateTime`.
   if (result instanceof DateTime) return result.day;
+  // NOTE: js-joda's `ZonedDateTime`, `LocalDateTime` and `LocalDate` (an `Instant` has no fields).
+  if (typeof (<{ dayOfMonth?: unknown }>result).dayOfMonth === "function") {
+    return (<{ dayOfMonth: () => number }>result).dayOfMonth();
+  }
 
   return result;
 };
 
 /**
  * A benchmark comparing the libraries that have an equivalent (keyed by name: yugajs, dayjs, luxon,
- * moment and date-fns), in a short time so the whole suite stays fast. Each result is read (see
- * `settle`). Libraries without an equivalent are left out, a single one runs on its own.
+ * moment, date-fns and js-joda), in a short time so the whole suite stays fast. Each result is read
+ * (see `settle`). Libraries without an equivalent are left out, a single one runs on its own.
  */
 export const compare =
   (fns: Record<string, () => unknown>, time = 50) =>
