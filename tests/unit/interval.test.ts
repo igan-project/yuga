@@ -858,30 +858,38 @@ describe("Output", () => {
   // NOTE: The formatters are kept by the options `Intl` reads: an `undefined` time zone is the
   // system's, inherited options are ignored (the options are spread), each in any order of calls.
   it("should keep apart options that only differ by an undefined or inherited value", () => {
-    const tokyo = value.tz("Asia/Tokyo");
+    // NOTE: A time zone hours away from the system's: Tokyo, or New York when the system's is east
+    // of UTC (Tokyo's own hours, or Adelaide's, would format the same).
+    const zone =
+      Temporal.Instant.fromEpochMilliseconds(+value.start).toZonedDateTimeISO(
+        Temporal.Now.timeZoneId()
+      ).offsetNanoseconds > 0
+        ? "America/New_York"
+        : "Asia/Tokyo";
+    const other = value.tz(zone);
     const expected = (options: Intl.DateTimeFormatOptions) =>
       new Intl.DateTimeFormat("en", options).formatRange(+value.start, +value.end);
     const system = expected({ hour: "numeric", timeZone: undefined });
-    const inTokyo = expected({ hour: "numeric", timeZone: "Asia/Tokyo" });
+    const inOther = expected({ hour: "numeric", timeZone: zone });
     const inherited = <Intl.DateTimeFormatOptions>Object.create({ dateStyle: "full" });
 
-    expect(system).not.toBe(inTokyo);
+    expect(system).not.toBe(inOther);
 
     for (let round = 0; round < 2; round++) {
-      expect(tokyo.formatRange({ hour: "numeric", timeZone: undefined })).toBe(system);
-      expect(tokyo.formatRange({ hour: "numeric" })).toBe(inTokyo);
-      expect(tokyo.formatRange({ hour: "numeric", timeZone: undefined })).toBe(system);
-      expect(tokyo.formatRange(inherited)).toBe(expected({ timeZone: "Asia/Tokyo" }));
-      expect(tokyo.formatRange({})).toBe(expected({ timeZone: "Asia/Tokyo" }));
-      expect(tokyo.formatRange({ dateStyle: "full" })).toBe(
-        expected({ timeZone: "Asia/Tokyo", dateStyle: "full" })
+      expect(other.formatRange({ hour: "numeric", timeZone: undefined })).toBe(system);
+      expect(other.formatRange({ hour: "numeric" })).toBe(inOther);
+      expect(other.formatRange({ hour: "numeric", timeZone: undefined })).toBe(system);
+      expect(other.formatRange(inherited)).toBe(expected({ timeZone: zone }));
+      expect(other.formatRange({})).toBe(expected({ timeZone: zone }));
+      expect(other.formatRange({ dateStyle: "full" })).toBe(
+        expected({ timeZone: zone, dateStyle: "full" })
       );
-      expect(tokyo.formatRange({ hour: <"numeric">(<unknown>{ toString: () => "numeric" }) })).toBe(
-        inTokyo
+      expect(other.formatRange({ hour: <"numeric">(<unknown>{ toString: () => "numeric" }) })).toBe(
+        inOther
       );
       // NOTE: Options `Intl` throws for are the default ones.
-      expect(tokyo.formatRange({ hour: <"numeric">(<unknown>Symbol("hour")) })).toBe(
-        tokyo.formatRange()
+      expect(other.formatRange({ hour: <"numeric">(<unknown>Symbol("hour")) })).toBe(
+        other.formatRange()
       );
     }
   });
