@@ -65,7 +65,9 @@ export default defineConfig({
       thresholds: { perFile: true, statements: 98, branches: 92, functions: 93, lines: 98 },
     },
     projects: [
-      unit,
+      // NOTE: With the nightly run's own tests (`vitest.nightly.test.ts`), in Node.js only. The
+      // nightly and mutation projects run the library's tests alone.
+      { ...unit, test: { ...unit.test, include: [...unitTests, "vitest.nightly.test.ts"] } },
       ...typeProjects,
       {
         test: {

@@ -18,6 +18,8 @@
     ".vitest",
     "**/__snapshots__",
     "site",
+    "reports",
+    ".stryker-tmp",
     "test-results"
   ]
 }

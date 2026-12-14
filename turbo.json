@@ -14,6 +14,7 @@
     "test:raw": {},
     "test:coverage": { "outputs": ["coverage/**", "test-results/**"] },
     "test:bundle": { "dependsOn": ["build"] },
+    "mutation": { "cache": false },
     "size": { "dependsOn": ["build"] },
     "bench": { "dependsOn": ["build"], "cache": false },
     "build": { "outputs": ["dist"] }
