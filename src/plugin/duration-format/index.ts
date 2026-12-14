@@ -17,7 +17,7 @@ declare module "yugajs" {
        * `fractionalDigits`), `0` by default; anything else is the default. Past them the number is
        * cut, or rounded by `roundingMode`.
        */
-      precision?: number;
+      precision?: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
       /**
        * How the last unit is rounded to `precision` (Temporal's): `"trunc"` (toward zero, the
        * default, `Intl.DurationFormat`'s), `"floor"` (toward -Infinity), `"ceil"` (toward
@@ -136,7 +136,7 @@ declare module "yugajs" {
        */
       format(
         template?: string | DurationFormatSettings | ((this: DurationFormatSettings) => string),
-        precision?: number | DurationFormatSettings,
+        precision?: DurationFormatSettings["precision"] | DurationFormatSettings,
         settings?: DurationFormatSettings
       ): string;
       /**
@@ -511,7 +511,7 @@ function format(
 
   // NOTE: The arguments by type, in any order.
   for (const argument of [template, precision, settings]) {
-    if (typeof argument === "number") o.precision = argument;
+    if (typeof argument === "number") o.precision = <Settings["precision"]>argument;
     else if (typeof argument === "object") {
       // NOTE: A setting that is `undefined` is not set (it doesn't replace the default).
       for (const [key, value] of Object.entries(argument ?? {})) {

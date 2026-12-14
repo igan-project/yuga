@@ -53,6 +53,10 @@ export const formatted: string[] = [
 
 // @ts-expect-error not a rounding mode of Temporal
 other.format("m", { roundingMode: "round" });
+// @ts-expect-error `Intl.DurationFormat` takes 0 to 9 decimals
+other.format("h:mm", 10);
+// @ts-expect-error `Intl.DurationFormat` takes 0 to 9 decimals
+other.format("h:mm", { precision: -1 });
 // @ts-expect-error removed, `precision` is decimals only
 other.format("m", { precision: 3, useSignificantDigits: true });
 // @ts-expect-error removed, `roundingMode: "trunc"` is the default

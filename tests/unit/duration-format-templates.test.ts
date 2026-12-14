@@ -386,7 +386,7 @@ describe("duration format (moment-duration-format's templates)", () => {
       const text = `${value / scale}.${String(value % scale).padStart(places, "0")}`;
 
       expect(
-        yuga.duration(ms).format(names[which], places, { roundingMode, useGrouping: false })
+        yuga.duration(ms).format(names[which], <never>places, { roundingMode, useGrouping: false })
       ).toBe(text);
     });
 

@@ -656,7 +656,7 @@ describe("duration-format never throws", () => {
     expect(one.format("h", 0)).toBe("1");
     // NOTE: Only an integer from 0 to 9 is a precision, anything else is the default.
     for (const precision of [10, 101, 366, -1, -366, 1.5, Number.NaN, Infinity, -Infinity, 1e21])
-      expect(one.format("h", precision)).toBe(one.format("h"));
+      expect(one.format("h", <never>precision)).toBe(one.format("h"));
 
     expect(one.format(<never>101)).toBe(one.format());
     expect(one.format(<never>0n)).toBe(one.format());
