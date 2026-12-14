@@ -67,6 +67,19 @@ describe("System time zone", () => {
     expect(before.offsetName("long")).toBe("Japan Standard Time");
   });
 
+  // NOTE: The cached id of the system's time zone stays UTC's, which has London's offset at that
+  // instant: the repeated 02:00 is read at its later epoch. https://github.com/igan-project/yuga/issues/264
+  it.fails("should read a repeated wall clock after TZ changes to a zone with the same offset", () => {
+    env["TZ"] = "UTC";
+    // NOTE: Arithmetic reads the id again when the cached one's offset is another (any earlier test's).
+    yuga(Date.UTC(1971, 9, 30)).add(1, "day");
+    env["TZ"] = "Europe/London";
+
+    // NOTE: 02:00 happened twice, the earlier one is BST's (`Date` and Temporal's "compatible").
+    expect(yuga("1971-10-31 02:00").toISOString()).toBe("1971-10-31T01:00:00.000Z");
+    expect(new Date(1971, 9, 31, 2).toISOString()).toBe("1971-10-31T01:00:00.000Z");
+  });
+
   it("should read a parseZone wall clock only Date reads in UTC, whatever the system's zone", () => {
     for (const timeZone of ["America/New_York", "Asia/Jerusalem", "Asia/Kolkata"]) {
       env["TZ"] = timeZone;
