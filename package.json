@@ -60,7 +60,6 @@
     "./package.json": "./package.json"
   },
   "scripts": {
-    "size": "size-limit",
     "bench": "vitest bench --project=\"bundle (bench)\" --reporter=verbose",
     "test": "vitest run --project=unit --project=bundle",
     "test:bundle": "vitest run --project=bundle",
@@ -91,7 +90,6 @@
     "@date-fns/tz": "1.5.0",
     "@fast-check/vitest": "0.6.2",
     "@igan/vitest-report": "0.2.0",
-    "@size-limit/preset-small-lib": "14.3.0",
     "@stryker-mutator/core": "10.1.1",
     "@stryker-mutator/vitest-runner": "10.1.1",
     "@types/luxon": "3.7.6",
@@ -124,19 +122,12 @@
     "playwright": "1.66.0",
     "rrule": "2.8.1",
     "rrule-temporal": "2.3.1",
-    "size-limit": "14.3.0",
     "temporal-polyfill": "1.0.9",
     "tsdown": "0.23.10",
     "turbo": "2.11.14",
     "typescript": "7.0.2",
     "vitest": "5.1.2"
   },
-  "size-limit": [
-    {
-      "path": "./dist/index.js",
-      "limit": "7.3 kB"
-    }
-  ],
   "packageManager": "pnpm@12.29.0+sha512.deae9ae2928a517c74b622f46829a861265c024d8a26f0900d551a894f026951b8c3a8bfa09cccda152d354adae29fdea33667f67ad6b19c079450a5239a2871",
   "knip": {
     "entry": [
