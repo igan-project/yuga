@@ -443,7 +443,8 @@ describe("diff", () => {
     });
 
     // NOTE: From the edges of the range (±8.64e15), Day.js (and Moment.js) give 0 months, quarters
-    // and years, which are out of the range of their anchors, yugajs `NaN` (see below).
+    // and years in New York, which are out of the range of their anchors, yugajs Temporal's (see
+    // below).
     const inRange = arb.epoch({ edges: false });
 
     test.prop([inRange, inRange], { numRuns: 400 })("should match Day.js on any pair", (a, b) => {
@@ -454,13 +455,28 @@ describe("diff", () => {
     });
 
     it("should diff months, quarters and years from the edges of the range", () => {
-      // NOTE: A month anchor past the range is invalid, so the difference is `NaN` (#122), the same
-      // as an invalid date. Day.js and Moment.js give 0. Normal-range speed comes first: handling
-      // these anchors cost 5% on every month difference.
-      expect(Math.abs(dayjs(8.64e15).diff(0, "M"))).toBe(0);
-      expect(Math.abs(moment(0).diff(8.64e15, "y"))).toBe(0);
-      expect(yuga(8.64e15).diff(0, "M")).toBeNaN();
-      expect(yuga(0).diff(8.64e15, "y", true)).toBeNaN();
+      // NOTE: A month anchor past the range can't be built (#122): the whole months are Temporal's,
+      // and the part of the month past the range is measured over the months next to it.
+      expect(yuga(8.64e15).diff(0, "M")).toBe(3_285_488);
+      expect(yuga(-8.64e15).diff(0, "M")).toBe(-3_285_488);
+      expect(yuga(8.64e15).diff(-8.64e15, "M")).toBe(6_570_976);
+      expect(yuga(-8.64e15).diff(8.64e15, "q")).toBe(-2_190_325);
+      expect(yuga(0).diff(8.64e15, "y")).toBe(-273_790);
+
+      // NOTE: The fraction is inside its month, a valid pair is never `NaN`.
+      for (const [a, b] of [
+        [8.64e15, 0],
+        [0, 8.64e15],
+        [-8.64e15, 0],
+        [0, -8.64e15],
+        [8.64e15, -8.64e15],
+      ]) {
+        const months = yuga(a).diff(b, "M", true);
+
+        expect(Math.trunc(months)).toBe(yuga(a).diff(b, "M"));
+        expect(Math.abs(months % 1)).toBeGreaterThan(0);
+      }
+
       // NOTE: Anchors in the range have a number.
       expect(yuga(8.64e15).diff(8.64e15 - 864e5, "M", true)).toBeGreaterThan(0);
     });

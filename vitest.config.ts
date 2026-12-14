@@ -6,8 +6,9 @@ import { fileURLToPath } from "node:url";
 
 const fromRoot = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 const unitTests = ["tests/unit/**/*.{test,spec}.?(c|m)[jt]s?(x)"];
-// NOTE: A fixed time zone with DST keeps offset and DST transition tests deterministic.
-const timeZone = "America/New_York";
+// NOTE: A fixed time zone with DST keeps offset and DST transition tests deterministic. The nightly
+// run (`.circleci/nightly.sh`) sets `YUGA_TZ` to others, to find the tests that assume this one.
+const timeZone = process.env["YUGA_TZ"] || "America/New_York";
 const resolve = {
   alias: [
     // NOTE: Extensions and plugins import `yugajs`, the source (not `dist`) and the same instance the
@@ -76,12 +77,13 @@ export default defineConfig({
   test: {
     ...report,
     // NOTE: `pnpm test:coverage` (the unit project), the thresholds are per file so a new extension or
-    // plugin without tests fails the run.
+    // plugin without tests fails the run. `lcovonly` writes `coverage/lcov.info` (no HTML), which the
+    // `test` job uploads to Codecov.
     coverage: {
       provider: "v8",
       include: ["src/**/*.ts"],
       exclude: ["src/declarations/**", "src/**/*.d.ts"],
-      reporter: ["text", "text-summary"],
+      reporter: ["text", "text-summary", "lcovonly"],
       thresholds: { perFile: true, statements: 98, branches: 92, functions: 93, lines: 98 },
     },
     projects: [

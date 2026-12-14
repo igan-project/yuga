@@ -10,6 +10,7 @@ import moment from "moment";
 import "moment/locale/es.js";
 import "moment/locale/fr.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { checkRatio } from "./helpers.js";
 
 yuga.extend(customParseFormat);
 
@@ -22,10 +23,13 @@ moment.locale("en");
 
 describe.concurrent("Parsing", () => {
   it("should compile formats with unclosed brackets in linear time", () => {
-    const start = performance.now();
-
+    // NOTE: 8 times the brackets take 8 times as long, 64 when each `[` scans to the end.
+    checkRatio(
+      (index) => yuga("2024", `YYYY${"[".repeat(8e3)}${index}`),
+      (index) => yuga("2024", `YYYY${"[".repeat(1e3)}${index}`),
+      24
+    );
     expect(yuga("2024", `YYYY${"[".repeat(2e4)}`).isValid()).toBe(false);
-    expect(performance.now() - start).toBeLessThan(1000);
     expect(yuga("2024 at 10", "YYYY [at] HH").hour()).toBe(10);
   });
 
@@ -464,17 +468,19 @@ describe("Strings", () => {
     expect(+yuga("2024-05-15", { utc: true })).toBe(Date.parse("2024-05-15"));
   });
 
-  it.each([
-    "\t".repeat(100_000),
-    `${"\t".repeat(100_000)}x`,
-    `${" ".repeat(100_000)}+01:00x`,
-    `2024-05-15${"T".repeat(100_000)}`,
-  ])("should parse long runs of separators in linear time (%#)", (value) => {
-    const start = performance.now();
-    const valid = yuga(value).isValid();
-
-    expect(performance.now() - start).toBeLessThan(100);
-    expect(valid).toBe(dayjs(value).isValid());
+  it.each(<((length: number) => string)[]>[
+    (length) => "\t".repeat(length),
+    (length) => `${"\t".repeat(length)}x`,
+    (length) => `${" ".repeat(length)}+01:00x`,
+    (length) => `2024-05-15${"T".repeat(length)}`,
+  ])("should parse long runs of separators in linear time (%#)", (text) => {
+    // NOTE: A run 8 times as long takes 8 times as long, 64 when each separator scans to the end.
+    checkRatio(
+      () => yuga(text(8e4)),
+      () => yuga(text(1e4)),
+      24
+    );
+    expect(yuga(text(1e5)).isValid()).toBe(dayjs(text(1e5)).isValid());
   });
 
   // NOTE: Strings without a digit skip `Date.parse` (perf), which reads none of them in any engine.

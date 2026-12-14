@@ -236,7 +236,10 @@ describe("core hooks", () => {
 
     // NOTE: No unit is an object (or `null`), so the instance is invalid, the same as any unknown
     // unit.
-    for (const values of [{ hour: 1 }, {}, null, [1], new Date(0)]) {
+    // NOTE: The class of a date, not `Date`: a faked `Date` (`YUGA_NOW`) makes native dates.
+    const date = new Date(0);
+
+    for (const values of [{ hour: 1 }, {}, null, [1], date]) {
       expect(instance.set(<never>values).isValid()).toBe(false);
       expect(instance.set(<never>values, 5).isValid()).toBe(false);
     }
@@ -250,8 +253,8 @@ describe("core hooks", () => {
       undefined,
       Array,
       Array,
-      Date,
-      Date,
+      date.constructor,
+      date.constructor,
     ]);
 
     // NOTE: A unit is a string, an object that reads as one (`String` of it, Day.js's) is unknown.
