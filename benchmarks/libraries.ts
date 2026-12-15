@@ -125,7 +125,7 @@ export const settle = (result: unknown): unknown => {
 
 /**
  * Collects garbage when `gc` is exposed (it is in the benchmark project), so a group of benchmarks
- * starts without the garbage of the one before.
+ * starts without the garbage of the one before (its own warmup makes new garbage).
  */
 const collect = (): void => (<{ gc?: () => void }>globalThis).gc?.();
 
@@ -190,9 +190,11 @@ const baseline = repeat(() => undefined);
  * the timer's ~25 ns per sample): each sample makes `calls` calls, the times are per 100 calls.
  *
  * NOTE: The `baseline` runs first, after a garbage collection (`compare` makes it when `gc` is
- * exposed, as it is to the benchmark worker, `vitest.config.ts`), so it does not pay for the
- * garbage of the benchmark before. (A per-task `beforeAll` hook on it made tinybench time the loop
- * as nothing, ~0.03 ns per call.)
+ * exposed, as it is to the benchmark worker, `vitest.config.ts`), so the garbage of the benchmark
+ * before is collected. The group's warmup still runs every task before the baseline's samples, so
+ * their garbage can be collected during them, and the floor can read a little high. (A per-task
+ * `beforeAll` hook that collects right before the baseline made tinybench time the loop as nothing,
+ * ~0.03 ns per call.)
  */
 export const batch = (
   fns: Record<string, () => unknown>,
