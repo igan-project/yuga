@@ -636,15 +636,12 @@ export class Yuga {
   format(template?: string): string {
     // NOTE: The same as Day.js's `utc` plugin and Moment.js, UTC is "Z" rather than "+00:00". A
     // template that isn't a string is the default.
-    const lang = localeOf(this);
-    const result = this.$v
-      ? format(
-          this,
-          (typeof template === "string" && template) ||
-            (this.$z === "UTC" ? "YYYY-MM-DDTHH:mm:ss[Z]" : yuga.$.format),
-          lang
-        )
-      : lang.invalidDate || "Invalid Date";
+    const result = format(
+      this,
+      (typeof template === "string" && template) ||
+        (this.$z === "UTC" ? "YYYY-MM-DDTHH:mm:ss[Z]" : yuga.$.format),
+      localeOf(this)
+    );
 
     // NOTE: Tokens that format again (`LT`, `L`…) use the formatter they're given, not this method,
     // so only the outermost result goes through `postformat`.
