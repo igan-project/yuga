@@ -968,20 +968,26 @@ const wire = (rule: object): void => {
       const [from, to, inclusive] = rangeOf(a, b, c);
       const start = factory.$.epoch(<yugaType.Parsable>from);
       const end = factory.$.epoch(<yugaType.Parsable>to);
-      const { duration: span } = this;
+      const { $u: span } = <{ $u: [number, number] | null }>(<unknown>this);
       const result: Interval[] = [];
 
       // NOTE: An interval overlaps the range when it ends after its start (at or after, when
       // `inclusive`) and starts before its end, so the first occurrence that can is one duration
-      // before the range. `NaN` (a date it can't read) ends it at once.
-      if (span === null || !(start <= end)) return result;
+      // before the range, and a day more when it has days (they are nominal: a DST change or a
+      // skipped day makes them longer than 24 hours). `NaN` (a date it can't read) ends it at once.
+      if (!span || !(start <= end)) return result;
 
-      for (const instance of this.occurrences(start - span + +!inclusive)) {
+      const [days, ms] = span;
+      const least = start + +!inclusive;
+
+      for (const instance of this.occurrences(least - ms - (days ? (days + 1) * day : 0))) {
         if (instance.$e > end || (instance.$e === end && !inclusive)) break;
 
+        const finish = (days ? instance.add(days, "d") : instance).$e + ms;
+
         if (
-          result.push(new Interval(instance, at(instance, instance.$e + span))) >=
-          this.options.maxOccurrences
+          finish >= least &&
+          result.push(new Interval(instance, at(instance, finish))) >= this.options.maxOccurrences
         ) {
           break;
         }

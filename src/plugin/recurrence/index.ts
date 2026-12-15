@@ -281,15 +281,19 @@ declare module "yugajs" {
       maxOccurrences?: number;
       /**
        * How long each occurrence lasts (`null` is none, the same as unset): milliseconds, an ISO
-       * 8601 string (`"PT1H30M"`, `"P1DT2H"`, `"P2W"`) or a duration (`yuga.duration()`, read by
-       * its milliseconds). RFC 5545's `DURATION`, which `toString` writes as a line of its own.
+       * 8601 string (`"PT1H30M"`, `"P1DT2H"`, `"P2W"`) or a duration (`yuga.duration()` of the
+       * duration plugin, read by its weeks, days, hours, minutes, seconds and milliseconds). RFC
+       * 5545's `DURATION`, which `toString` writes as a line of its own, and `rule.duration` reads
+       * as its normal ISO 8601 string.
        *
-       * A duration is exact time, a day is 24 hours (the end of an occurrence is its start plus
-       * that many milliseconds, whatever DST does in between). Years and months have no fixed
-       * length, so they and a negative or invalid duration make an invalid rule. With the interval
+       * Days and weeks are nominal, as in RFC 5545: a day is a calendar day (the end of an
+       * occurrence is its start plus the days, then the time, so a day across a DST change is 23 or
+       * 25 hours), the rest is exact time. Durations are in whole milliseconds, a fraction is
+       * rounded. Years and months have no fixed length, so they, any other object (a date, an
+       * instance) and a negative or invalid duration make an invalid rule. With the interval
        * plugin, `intervals()` reads the occurrences as `Interval`s of this duration.
        */
-      duration?: number | string | { valueOf(): number } | null;
+      duration?: number | string | { asMilliseconds(): number } | null;
     }
 
     /**
@@ -320,7 +324,7 @@ declare module "yugajs" {
       readonly maxIterations: number;
       readonly maxCandidates: number;
       readonly maxOccurrences: number;
-      readonly duration: number | null;
+      readonly duration: string | null;
     }
 
     /**
@@ -357,10 +361,11 @@ declare module "yugajs" {
       readonly options: RecurrenceRule;
 
       /**
-       * How long each occurrence lasts, in milliseconds (`options.duration`): `null` when unset,
+       * How long each occurrence lasts (`options.duration`), as an ISO 8601 duration in its normal
+       * form (`"P1D"`, `"P2W"`, `"PT1H30M"`, `"P1DT2H"`, whole milliseconds): `null` when unset,
        * and for an invalid rule.
        */
-      readonly duration: number | null;
+      readonly duration: string | null;
 
       /**
        * Whether the text or the options are valid, opposite of "Invalid Recurrence". A type guard:
@@ -524,32 +529,36 @@ const weekdays = <const>["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
 const perDay = [0, 0, 0, 1, 24, 1440, 86400];
 
 /**
- * The length of an ISO 8601 duration (`PT1H30M`, `P1DT2H`, `P2W`) in milliseconds, `NaN` for text
- * it can't read: years and months have no fixed length, and a sign is `+` only. A day is 24 hours.
+ * The days and the milliseconds of an ISO 8601 duration (`PT1H30M`, `P1DT2H`, `P2W`), `null` for
+ * text it can't read: years and months have no fixed length, and a sign is `+` only. Days and weeks
+ * are nominal (days), the rest is time.
  */
-const readDuration = (text: string): number => {
+const readDuration = (text: string): [number, number] | null => {
   const parts =
     /^\+?P(?!$)(?:(\d+)W)?(?:(\d+)D)?(?:T(?!$)(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:[.,]\d+)?)S)?)?$/i.exec(
       text.trim()
     );
 
-  if (!parts) return NaN;
+  if (!parts) return null;
 
   const [w, d, h, m, s] = parts.slice(1).map((part) => parseFloat(part?.replace(",", ".") ?? "0"));
 
-  return ((((w! * 7 + d!) * 24 + h!) * 60 + m!) * 60 + s!) * 1e3;
+  return [w! * 7 + d!, Math.round((h! * 60 + m!) * 6e4 + s! * 1e3)];
 };
 
 /**
- * An ISO 8601 duration of milliseconds, in hours, minutes and seconds (`PT1H30M`).
+ * An ISO 8601 duration of days (weeks when they are whole) and milliseconds (`P1DT2H`).
  */
-const writeDuration = (ms: number): string => {
-  const seconds = ms / 1e3;
-  const h = Math.floor(seconds / 3600);
-  const m = Math.floor((seconds % 3600) / 60);
-  const s = +(seconds % 60).toFixed(3);
+const writeDuration = ([days, ms]: readonly [number, number]): string => {
+  const h = Math.floor(ms / 36e5);
+  const m = Math.floor((ms % 36e5) / 6e4);
+  const s = (ms % 6e4) / 1e3;
+  const time = `${h ? `${h}H` : ""}${m ? `${m}M` : ""}${s ? `${s}S` : ""}`;
 
-  return `PT${h ? `${h}H` : ""}${m ? `${m}M` : ""}${s || !(h || m) ? `${s}S` : ""}`;
+  // NOTE: Weeks only without a time, RFC 5545's `dur-week`.
+  const date = days ? (days % 7 || ms ? `${days}D` : `${days / 7}W`) : "";
+
+  return `P${date}${time ? `T${time}` : date ? "" : "T0S"}`;
 };
 
 const lists = <const>[
@@ -1386,17 +1395,33 @@ const normalize = (
   options.maxOccurrences = Math.min(positive(input.maxOccurrences, 1e5)!, 2e5);
 
   const { duration } = input;
-  // NOTE: An object is read by its `valueOf` (a duration is its milliseconds).
-  const ms =
-    typeof duration === "string"
-      ? readDuration(duration)
-      : typeof duration === "object" && duration
-        ? duration.valueOf()
-        : duration;
 
-  if (ms != null && !(typeof ms === "number" && ms >= 0 && ms < Infinity)) fail();
+  if (duration == null) options.duration = null;
+  else {
+    // NOTE: Only a duration of the duration plugin is read, by its parts (a number is a number of
+    // milliseconds). Whole milliseconds, so what it writes reads back the same.
+    const { $d: d, $ms: total } = <{ $d: Record<string, number | undefined>; $ms: number }>(
+      (<unknown>duration)
+    );
+    const [days, ms] = factory.isDuration?.(duration)
+      ? // NOTE: The raw parts, `weeks()` is the total's weeks and `milliseconds()` the total modulo
+        // 1000. A duration of years or months, or one that isn't a number, is invalid.
+        d["y"] || d["M"] || !(total === total)
+        ? [NaN, NaN]
+        : [
+            (d["w"] || 0) * 7 + (d["d"] || 0),
+            (d["h"] || 0) * 36e5 + (d["m"] || 0) * 6e4 + (d["s"] || 0) * 1e3 + (d["ms"] || 0),
+          ]
+      : typeof duration === "string"
+        ? (readDuration(duration) ?? [NaN, NaN])
+        : typeof duration === "number"
+          ? [0, duration]
+          : [NaN, NaN];
 
-  options.duration = ms ?? null;
+    if (!(days! >= 0 && ms! >= 0 && days! < Infinity && ms! < Infinity)) fail();
+
+    options.duration = writeDuration([Math.round(days!), Math.round(ms!)]);
+  }
 
   return [options, f];
 };
@@ -1413,7 +1438,9 @@ interface Recurrence extends yugaType.Recurrence {}
 // oxlint-disable-next-line typescript/no-unsafe-declaration-merging
 class Recurrence {
   declare readonly options: yugaType.RecurrenceRule;
-  declare readonly duration: number | null;
+  declare readonly duration: string | null;
+  // NOTE: The days and milliseconds of the duration, for the interval plugin.
+  declare $u: [number, number] | null;
   // NOTE: The compiled rule (`undefined` when invalid), and the occurrences of a rule with a `count`
   // (from its start, expanded as far as a query needs them, `$g` is what's left to expand).
   declare $r: Compiled;
@@ -1427,7 +1454,7 @@ class Recurrence {
       (typeof text === "string" ? {} : at === undefined ? text : { ...text, start: at })
     );
 
-    this.duration = null;
+    this.duration = this.$u = null;
 
     try {
       if (typeof text === "string") input = parse(text, at);
@@ -1436,6 +1463,7 @@ class Recurrence {
 
       this.options = options;
       this.duration = options.duration;
+      this.$u = options.duration ? readDuration(options.duration) : null;
       this.$r = compile(options, f);
     } catch {
       // NOTE: An object, so reading an option of an invalid rule doesn't throw.
@@ -1590,7 +1618,7 @@ class Recurrence {
 
     if (weekStart !== "MO") rule += `;WKST=${weekStart}`;
 
-    return `${line("DTSTART", [start]).slice(1)}\nRRULE:${rule}${line("RDATE", dates)}${line("EXDATE", except)}${duration === null ? "" : `\nDURATION:${writeDuration(duration)}`}`;
+    return `${line("DTSTART", [start]).slice(1)}\nRRULE:${rule}${line("RDATE", dates)}${line("EXDATE", except)}${duration === null ? "" : `\nDURATION:${duration}`}`;
   }
 
   toJSON(): string | null {

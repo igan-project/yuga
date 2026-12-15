@@ -1566,6 +1566,8 @@ const hours = (count: number) =>
     (_, at) => `2024-05-${15 + at}T09:00:00.000Z/2024-05-${15 + at}T11:00:00.000Z`
   );
 
+const format = (date: yuga.Yuga) => date.format("YYYY-MM-DD HH:mmZ");
+
 describe("Recurrence rules with durations (#302)", () => {
   const rule = yuga.recurrence(
     { freq: "daily", duration: "PT2H", start: "2024-05-15 09:00Z" },
@@ -1604,6 +1606,79 @@ describe("Recurrence rules with durations (#302)", () => {
     expect(gap.end.valueOf() - gap.start.valueOf()).toBe(36e5);
 
     for (const item of list) expect(item.end.valueOf() - item.start.valueOf()).toBe(36e5);
+  });
+
+  it("should end a day of a duration a calendar day later, in the rule's zone (RFC 5545)", () => {
+    const allDay = yuga.recurrence(
+      { freq: "daily", duration: "P1D", count: 4 },
+      yuga.tz("2024-03-30", "Europe/Paris")
+    );
+    const list = allDay.intervals("2024-03-29", "2024-04-05");
+
+    expect(list.map((item) => [format(item.start), format(item.end)])).toEqual([
+      ["2024-03-30 00:00+01:00", "2024-03-31 00:00+01:00"],
+      ["2024-03-31 00:00+01:00", "2024-04-01 00:00+02:00"],
+      ["2024-04-01 00:00+02:00", "2024-04-02 00:00+02:00"],
+      ["2024-04-02 00:00+02:00", "2024-04-03 00:00+02:00"],
+    ]);
+    // NOTE: 23 hours, not 24.
+    expect(list[1]!.end.valueOf() - list[1]!.start.valueOf()).toBe(23 * 36e5);
+
+    const week = yuga.recurrence(
+      { freq: "weekly", duration: "P1W", count: 2 },
+      yuga.tz("2024-03-25", "Europe/Paris")
+    );
+
+    expect(week.intervals("2024-03-20", "2024-04-30").map((item) => format(item.end))).toEqual([
+      "2024-04-01 00:00+02:00",
+      "2024-04-08 00:00+02:00",
+    ]);
+    // NOTE: A day and a half, of the day then of the time.
+    expect(
+      yuga
+        .recurrence(
+          { freq: "daily", duration: "P1DT12H", count: 1 },
+          yuga.tz("2024-03-31 00:00", "Europe/Paris")
+        )
+        .intervals("2024-03-31", "2024-04-02")
+        .map((item) => format(item.end))
+    ).toEqual(["2024-04-01 12:00+02:00"]);
+  });
+
+  it("should list an occurrence whose nominal days overlap the range", () => {
+    const allDay = yuga.recurrence(
+      { freq: "daily", duration: "P2D", count: 5 },
+      yuga.tz("2024-03-29", "Europe/Paris")
+    );
+
+    // NOTE: The 30th ends at 04-01 00:00 (local), where the range starts.
+    expect(
+      allDay
+        .intervals("2024-04-01T00:00+02:00", "2024-04-01T12:00+02:00")
+        .map((item) => item.start.format("MM-DD"))
+    ).toEqual(["03-31", "04-01"]);
+    expect(
+      allDay
+        .intervals("2024-04-01T00:00+02:00", "2024-04-01T12:00+02:00", true)
+        .map((item) => item.start.format("MM-DD"))
+    ).toEqual(["03-30", "03-31", "04-01"]);
+  });
+
+  it("should list an occurrence of a fractional duration that overlaps the range", () => {
+    const fraction = yuga.recurrence(
+      { freq: "daily", duration: 59999.9, count: 2 },
+      "2024-05-15 09:00Z"
+    );
+
+    expect(fraction.duration).toBe("PT1M");
+    // NOTE: A millisecond before the end, the lower bound used to be 59999.9 before the range.
+    expect(
+      fraction
+        .intervals("2024-05-15T09:00:59.999Z", "2024-05-15T09:05Z")
+        .map((item) => item.toISOString())
+    ).toEqual(["2024-05-15T09:00:00.000Z/2024-05-15T09:01:00.000Z"]);
+    expect(fraction.intervals("2024-05-15T09:01:00Z", "2024-05-15T09:05Z")).toEqual([]);
+    expect(fraction.intervals("2024-05-15T09:01:00Z", "2024-05-15T09:05Z", true)).toHaveLength(1);
   });
 
   it("should take an interval as the range of `between`, `inclusive` as for dates", () => {
