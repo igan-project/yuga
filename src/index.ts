@@ -1026,11 +1026,17 @@ declare namespace yuga {
      * NOTE: Milliseconds and a missing unit return the same moment, an unknown unit is an invalid
      * instance (Day.js returns the same moment), and the comparisons by unit (`isSame`…) are
      * `false` with one.
+     *
+     * NOTE: In an hour a DST gap only partly skips (Chatham, Lord Howe), the transition bounds the
+     * hour, so the hour is shorter: Moment.js and Day.js floor the wall clock and add an hour.
      */
     startOf(unit: Unit | "isoWeek"): Yuga;
 
     /**
      * The end of a unit, the start of the next one minus 1 ms (`endOf("day")` is 23:59:59.999).
+     *
+     * NOTE: In an hour a DST gap only partly skips (Chatham, Lord Howe), the transition bounds the
+     * hour, so the hour is shorter: Moment.js and Day.js floor the wall clock and add an hour.
      *
      * @see startOf
      */
