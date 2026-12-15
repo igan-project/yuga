@@ -67,7 +67,7 @@ interface State {
 /**
  * Adds the subscriptions to an instance, wrapping its methods the first time.
  */
-const attach = (states: WeakMap<object, State>, that: yuga.Yuga, entries: Entry[]): void => {
+const attach = (states: WeakMap<object, State>, that: yuga.Yuga, entries: Entry[]): State => {
   let state = states.get(that);
 
   if (!state) {
@@ -130,6 +130,8 @@ const attach = (states: WeakMap<object, State>, that: yuga.Yuga, entries: Entry[
   }
 
   state.entries.push(...entries);
+
+  return state;
 };
 
 /**
@@ -149,15 +151,13 @@ export const subscribable: yuga.Extension<undefined> = (_, yugaClass) => {
     ): Stop {
       const entry: Entry = { fn: toCallback(callback), deep: !!options?.deep, on: true };
 
-      attach(states, this, [entry]);
+      const state = attach(states, this, [entry]);
 
       return stopper(() => {
         entry.on = false;
         // NOTE: Dropped here so the subscribed instance lets go of it, the instances a deep
         // subscription reached skip it (`on`) and drop it at their next notification.
-        const state = states.get(this);
-
-        if (state) state.entries = state.entries.filter((other) => other.on);
+        state.entries = state.entries.filter((other) => other.on);
       });
     },
     [observableKey](this: yuga.Yuga) {
