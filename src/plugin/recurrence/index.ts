@@ -279,6 +279,17 @@ declare module "yugajs" {
        * `all()` of a rule without an end is its first `maxOccurrences`.
        */
       maxOccurrences?: number;
+      /**
+       * How long each occurrence lasts (`null` is none, the same as unset): milliseconds, an ISO
+       * 8601 string (`"PT1H30M"`, `"P1DT2H"`, `"P2W"`) or a duration (`yuga.duration()`, read by
+       * its milliseconds). RFC 5545's `DURATION`, which `toString` writes as a line of its own.
+       *
+       * A duration is exact time, a day is 24 hours (the end of an occurrence is its start plus
+       * that many milliseconds, whatever DST does in between). Years and months have no fixed
+       * length, so they and a negative or invalid duration make an invalid rule. With the interval
+       * plugin, `intervals()` reads the occurrences as `Interval`s of this duration.
+       */
+      duration?: number | string | { valueOf(): number } | null;
     }
 
     /**
@@ -309,6 +320,7 @@ declare module "yugajs" {
       readonly maxIterations: number;
       readonly maxCandidates: number;
       readonly maxOccurrences: number;
+      readonly duration: number | null;
     }
 
     /**
@@ -343,6 +355,12 @@ declare module "yugajs" {
        * read from text, none when it can't be read).
        */
       readonly options: RecurrenceRule;
+
+      /**
+       * How long each occurrence lasts, in milliseconds (`options.duration`): `null` when unset,
+       * and for an invalid rule.
+       */
+      readonly duration: number | null;
 
       /**
        * Whether the text or the options are valid, opposite of "Invalid Recurrence". A type guard:
@@ -425,9 +443,9 @@ declare module "yugajs" {
       locale(preset: string | yugaType.Locale): Recurrence;
 
       /**
-       * The iCalendar lines (`DTSTART`, `RRULE`, `RDATE`, `EXDATE`), which `yuga.recurrence` reads
-       * back. A time zone is a `TZID` (none for the system's, `Z` for UTC). `"Invalid Recurrence"`
-       * for an invalid rule.
+       * The iCalendar lines (`DTSTART`, `RRULE`, `RDATE`, `EXDATE` and `DURATION`, as `PT1H30M`),
+       * which `yuga.recurrence` reads back. A time zone is a `TZID` (none for the system's, `Z` for
+       * UTC). `"Invalid Recurrence"` for an invalid rule.
        */
       toString(): string;
       /**
@@ -504,6 +522,36 @@ const frequencyUnits = ["y", "M", "w", "d", "h", "m", "s"];
 const weekdays = <const>["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
 // NOTE: The periods a day has in each frequency faster than daily, and the seconds in one of them.
 const perDay = [0, 0, 0, 1, 24, 1440, 86400];
+
+/**
+ * The length of an ISO 8601 duration (`PT1H30M`, `P1DT2H`, `P2W`) in milliseconds, `NaN` for text
+ * it can't read: years and months have no fixed length, and a sign is `+` only. A day is 24 hours.
+ */
+const readDuration = (text: string): number => {
+  const parts =
+    /^\+?P(?!$)(?:(\d+)W)?(?:(\d+)D)?(?:T(?!$)(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:[.,]\d+)?)S)?)?$/i.exec(
+      text.trim()
+    );
+
+  if (!parts) return NaN;
+
+  const [w, d, h, m, s] = parts.slice(1).map((part) => parseFloat(part?.replace(",", ".") ?? "0"));
+
+  return ((((w! * 7 + d!) * 24 + h!) * 60 + m!) * 60 + s!) * 1e3;
+};
+
+/**
+ * An ISO 8601 duration of milliseconds, in hours, minutes and seconds (`PT1H30M`).
+ */
+const writeDuration = (ms: number): string => {
+  const seconds = ms / 1e3;
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  const s = +(seconds % 60).toFixed(3);
+
+  return `PT${h ? `${h}H` : ""}${m ? `${m}M` : ""}${s || !(h || m) ? `${s}S` : ""}`;
+};
+
 const lists = <const>[
   ["byMonth", "BYMONTH", 1, 12, false],
   ["byWeekNo", "BYWEEKNO", 1, 53, true],
@@ -1337,6 +1385,19 @@ const normalize = (
   options.maxCandidates = Math.min(positive(input.maxCandidates, 1e6)!, 2e6);
   options.maxOccurrences = Math.min(positive(input.maxOccurrences, 1e5)!, 2e5);
 
+  const { duration } = input;
+  // NOTE: An object is read by its `valueOf` (a duration is its milliseconds).
+  const ms =
+    typeof duration === "string"
+      ? readDuration(duration)
+      : typeof duration === "object" && duration
+        ? duration.valueOf()
+        : duration;
+
+  if (ms != null && !(typeof ms === "number" && ms >= 0 && ms < Infinity)) fail();
+
+  options.duration = ms ?? null;
+
   return [options, f];
 };
 
@@ -1352,6 +1413,7 @@ interface Recurrence extends yugaType.Recurrence {}
 // oxlint-disable-next-line typescript/no-unsafe-declaration-merging
 class Recurrence {
   declare readonly options: yugaType.RecurrenceRule;
+  declare readonly duration: number | null;
   // NOTE: The compiled rule (`undefined` when invalid), and the occurrences of a rule with a `count`
   // (from its start, expanded as far as a query needs them, `$g` is what's left to expand).
   declare $r: Compiled;
@@ -1365,12 +1427,15 @@ class Recurrence {
       (typeof text === "string" ? {} : at === undefined ? text : { ...text, start: at })
     );
 
+    this.duration = null;
+
     try {
       if (typeof text === "string") input = parse(text, at);
 
       const [options, f] = normalize(input);
 
       this.options = options;
+      this.duration = options.duration;
       this.$r = compile(options, f);
     } catch {
       // NOTE: An object, so reading an option of an invalid rule doesn't throw.
@@ -1414,9 +1479,11 @@ class Recurrence {
     return result ?? null;
   }
 
-  between(from: yugaType.Parsable, to: yugaType.Parsable, inclusive?: boolean): yugaType.Yuga[] {
-    const start = factory.$.epoch(from);
-    const end = factory.$.epoch(to);
+  // NOTE: The interval plugin adds `intervals`, and an interval as the range (see `wire` in it), the
+  // types of `from` and `to` are open for it.
+  between(from: unknown, to?: unknown, inclusive?: boolean): yugaType.Yuga[] {
+    const start = factory.$.epoch(<yugaType.Parsable>from);
+    const end = factory.$.epoch(<yugaType.Parsable>to);
     const result: yugaType.Yuga[] = [];
 
     for (const instance of stream(this, inclusive ? start : start + 1)) {
@@ -1501,7 +1568,8 @@ class Recurrence {
     if (!this.$r) return "Invalid Recurrence";
 
     const { options } = this;
-    const { start, until, allDay, freq, interval, count, weekStart, dates, except } = options;
+    const { start, until, allDay, freq, interval, count, weekStart, dates, except, duration } =
+      options;
     const zone = start.$z;
     // NOTE: A time zone is a `TZID`, except UTC (a `Z`) and the system's (floating times).
     const params = (allDay ? ";VALUE=DATE" : "") + (zone && zone !== "UTC" ? `;TZID=${zone}` : "");
@@ -1522,7 +1590,7 @@ class Recurrence {
 
     if (weekStart !== "MO") rule += `;WKST=${weekStart}`;
 
-    return `${line("DTSTART", [start]).slice(1)}\nRRULE:${rule}${line("RDATE", dates)}${line("EXDATE", except)}`;
+    return `${line("DTSTART", [start]).slice(1)}\nRRULE:${rule}${line("RDATE", dates)}${line("EXDATE", except)}${duration === null ? "" : `\nDURATION:${writeDuration(duration)}`}`;
   }
 
   toJSON(): string | null {
@@ -1977,6 +2045,10 @@ const parse = (text: string, start?: yugaType.Parsable): yugaType.RecurrenceOpti
           options[parts[upper]] = number === number ? number : item;
         } else fail();
       }
+    } else if (name === "DURATION") {
+      if ("duration" in options) fail();
+
+      options["duration"] = value;
     } else if (dated && kind?.toUpperCase() !== "PERIOD") {
       if (name === "DTSTART") {
         const day = value.trim();
@@ -2039,7 +2111,14 @@ const parse = (text: string, start?: yugaType.Parsable): yugaType.RecurrenceOpti
 export const recurrence: yugaType.Plugin<undefined> = (_, yuga, yugaClass) => {
   factory = yuga;
   Yuga = yugaClass;
-  yuga.recurrence = (input: string | yugaType.RecurrenceOptions, start?: yugaType.Parsable) =>
-    new Recurrence(input, start);
+  // NOTE: `$p` is for the interval plugin, which adds to the rules when it is installed second.
+  yuga.recurrence = Object.assign(
+    (input: string | yugaType.RecurrenceOptions, start?: yugaType.Parsable) =>
+      new Recurrence(input, start),
+    { $p: Recurrence.prototype }
+  );
   yuga.isRecurrence = (value): value is yugaType.Recurrence => value instanceof Recurrence;
+  (<{ interval?: { $w?: (rule: object) => void } }>(<unknown>yuga)).interval?.$w?.(
+    Recurrence.prototype
+  );
 };

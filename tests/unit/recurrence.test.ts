@@ -2323,3 +2323,178 @@ describe("The cached system time zone", () => {
     expect(rule.all().map((date) => date.format("HH:mm"))).toEqual(["09:00", "09:00", "09:00"]);
   });
 });
+
+describe("Durations (#302)", () => {
+  const weekly = { freq: "weekly", byDay: ["MO"] } as const;
+  const start = "2024-01-01 09:00";
+
+  it("should read milliseconds, ISO 8601 text and durations", () => {
+    expect(yuga.recurrence({ ...weekly, duration: 36e5 }, start).duration).toBe(36e5);
+    expect(yuga.recurrence({ ...weekly, duration: "PT1H" }, start).duration).toBe(36e5);
+    expect(yuga.recurrence({ ...weekly, duration: "PT1H30M" }, start).duration).toBe(54e5);
+    expect(yuga.recurrence({ ...weekly, duration: "P1DT2H" }, start).duration).toBe(26 * 36e5);
+    expect(yuga.recurrence({ ...weekly, duration: "P2W" }, start).duration).toBe(14 * 864e5);
+    expect(yuga.recurrence({ ...weekly, duration: "PT1.5S" }, start).duration).toBe(1500);
+    expect(yuga.recurrence({ ...weekly, duration: "pt0,5s" }, start).duration).toBe(500);
+    expect(yuga.recurrence({ ...weekly, duration: "+PT1M" }, start).duration).toBe(6e4);
+    expect(yuga.recurrence({ ...weekly, duration: 0 }, start).duration).toBe(0);
+    expect(yuga.recurrence({ ...weekly, duration: { valueOf: () => 5e3 } }, start).duration).toBe(
+      5e3
+    );
+  });
+
+  it("should have no duration unless it is set", () => {
+    const rule = yuga.recurrence(weekly, start);
+
+    expect(rule.duration).toBeNull();
+    expect(rule.options.duration).toBeNull();
+    expect(yuga.recurrence({ ...weekly, duration: null }, start).duration).toBeNull();
+    expect(yuga.recurrence(weekly, start).toString()).not.toContain("DURATION");
+  });
+
+  it("should make a rule with an invalid duration invalid", () => {
+    for (const duration of [
+      -1,
+      NaN,
+      Infinity,
+      "",
+      "1H",
+      "P",
+      "PT",
+      "P1D2H",
+      "P1Y",
+      "P1M",
+      "-PT1H",
+      "PT1H ago",
+      "PT-1H",
+      "soon",
+      true,
+      [],
+      {},
+      Symbol("ten"),
+      { valueOf: () => NaN },
+      {
+        valueOf: () => {
+          throw new Error("no");
+        },
+      },
+    ]) {
+      const rule = yuga.recurrence({ ...weekly, duration: <never>duration }, start);
+
+      expect(rule.isValid()).toBe(false);
+      expect(rule.duration).toBeNull();
+      expect(rule.all()).toEqual([]);
+    }
+
+    expect(yuga.recurrence("FREQ=DAILY\nDURATION:soon", start).isValid()).toBe(false);
+    expect(yuga.recurrence("FREQ=DAILY\nDURATION:PT1H\nDURATION:PT2H", start).isValid()).toBe(
+      false
+    );
+  });
+
+  it("should change the duration with `with`", () => {
+    const rule = yuga.recurrence({ ...weekly, duration: "PT1H" }, start);
+
+    expect(rule.with({ duration: "PT2H" }).duration).toBe(72e5);
+    expect(rule.with({ duration: 1e3 }).duration).toBe(1e3);
+    expect(rule.with({ duration: null }).duration).toBeNull();
+    expect(rule.with({ duration: undefined }).duration).toBeNull();
+    expect(rule.with({ interval: 2 }).duration).toBe(36e5);
+    expect(rule.with({ duration: "bogus" }).isValid()).toBe(false);
+    expect(rule.tz("Asia/Tokyo").duration).toBe(36e5);
+    expect(rule.duration).toBe(36e5);
+  });
+
+  it("should write a DURATION line and read it back", () => {
+    for (const [duration, text] of <const>[
+      [36e5, "PT1H"],
+      [54e5, "PT1H30M"],
+      [6e4, "PT1M"],
+      [1500, "PT1.5S"],
+      [0, "PT0S"],
+      [26 * 36e5, "PT26H"],
+      [90061001, "PT25H1M1.001S"],
+    ]) {
+      const rule = yuga.recurrence({ ...weekly, duration }, start);
+      const lines = rule.toString().split("\n");
+
+      expect(lines.at(-1)).toBe(`DURATION:${text}`);
+
+      const back = yuga.recurrence(rule.toString());
+
+      expect(back.duration).toBe(duration);
+      expect(back.toString()).toBe(rule.toString());
+    }
+  });
+
+  it("should read a DURATION line of any spelling", () => {
+    expect(yuga.recurrence("FREQ=DAILY\nduration:P1DT1H", start).duration).toBe(25 * 36e5);
+    expect(yuga.recurrence("DURATION;X-A=b:PT5M\nFREQ=DAILY", start).duration).toBe(3e5);
+    expect(yuga.recurrence("RRULE:FREQ=DAILY\r\nDURATION:PT5M\r\n", start).duration).toBe(3e5);
+  });
+
+  it("should round trip through JSON", () => {
+    const rule = yuga.recurrence(
+      { ...weekly, duration: "PT90M", count: 3, start: "2024-01-01T09:00:00Z" },
+      undefined
+    );
+    const back = yuga.recurrence(JSON.parse(JSON.stringify({ rule })).rule);
+
+    expect(rule.toJSON()).toBe(rule.toString());
+    expect(back.duration).toBe(54e5);
+    expect(back.toJSON()).toBe(rule.toJSON());
+    expect(iso(back.all())).toEqual(iso(rule.all()));
+    expect(yuga.recurrence({ ...weekly, duration: "bogus" }, start).toJSON()).toBeNull();
+  });
+
+  it("should not change the occurrences", () => {
+    const a = yuga.recurrence({ ...weekly, count: 3 }, start);
+    const b = a.with({ duration: "PT3H" });
+
+    expect(iso(b.all())).toEqual(iso(a.all()));
+    expect(b.includes("2024-01-01 11:00")).toBe(false);
+    expect(b.between("2023-12-31", "2024-01-08")).toHaveLength(1);
+  });
+
+  describe("without the interval plugin", () => {
+    it("should have no `intervals` and not throw", async () => {
+      vi.resetModules();
+
+      const { yuga: fresh } = await import("@/index.js");
+      const { recurrence: plugin } = await import("@/plugin/recurrence/index.js");
+
+      fresh.plug(plugin);
+
+      const rule = fresh.recurrence({ ...weekly, duration: "PT1H" }, start);
+
+      expect("intervals" in rule).toBe(false);
+      expect(rule.between("2024-01-01", "2024-01-31")).toHaveLength(5);
+      expect(rule.between(<never>{ start: 1, end: 2 }, <never>true)).toEqual([]);
+    });
+  });
+
+  describe.each(["recurrence then interval", "interval then recurrence"])("%s", (order) => {
+    it("should have `intervals` whichever is installed second", async () => {
+      vi.resetModules();
+
+      const { yuga: fresh } = await import("@/index.js");
+      const { recurrence: plugin } = await import("@/plugin/recurrence/index.js");
+      const { interval: other } = await import("@/plugin/interval/index.js");
+
+      for (const item of order.startsWith("recurrence") ? [plugin, other] : [other, plugin]) {
+        fresh.plug(item);
+      }
+
+      const rule = fresh.recurrence({ ...weekly, duration: "PT1H" }, start);
+      const [first] = rule.intervals("2024-01-01", "2024-01-31");
+
+      expect(rule.intervals("2024-01-01", "2024-01-31")).toHaveLength(5);
+      expect(first!.toISOString()).toBe(
+        `${fresh("2024-01-01 09:00").toISOString()}/${fresh("2024-01-01 10:00").toISOString()}`
+      );
+      expect(fresh.isInterval(first)).toBe(true);
+      expect(rule.between(fresh.interval("2024-01-01", "2024-01-31"))).toHaveLength(5);
+      expect(rule.next("2024-01-01")!.format("HH")).toBe("09");
+    });
+  });
+});

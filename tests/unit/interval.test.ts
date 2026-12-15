@@ -3,6 +3,7 @@ import { chronology } from "@/extension/chronology/index.js";
 import { iso as isoExtension } from "@/extension/iso/index.js";
 import { Yuga, yuga } from "@/index.js";
 import { interval } from "@/plugin/interval/index.js";
+import { recurrence } from "@/plugin/recurrence/index.js";
 import { test } from "@fast-check/vitest";
 import fc from "fast-check";
 import { DateTime, Duration, Interval } from "luxon";
@@ -12,6 +13,7 @@ import { zones } from "./arbitraries.js";
 import { checkRatio, useSystemZone } from "./helpers.js";
 
 yuga.plug(interval);
+yuga.plug(recurrence);
 
 // NOTE: A unit only an extension knows, the decade of the year, by `startOf`, `endOf` and `diff`.
 const decade = (value: yuga.Yuga) => Math.floor(value.year() / 10);
@@ -1551,5 +1553,121 @@ describe("interval mutation gaps (#285)", () => {
     expect(v.formatRange(<never>{ timeZone: { toString: () => "Asia/Tokyo" } })).not.toBe(
       v.formatRange(<never>{ timeZone: { toString: () => "America/Los_Angeles" } })
     );
+  });
+});
+
+const range = (from: string, to: string) => yuga.interval(from, to);
+const text = (list: readonly yuga.Interval[]) => list.map((item) => item.toISOString());
+const days = (list: readonly yuga.Yuga[]) => list.map((date) => date.format("DD"));
+// NOTE: The 09:00 to 11:00 interval of each of the first `count` days.
+const hours = (count: number) =>
+  Array.from(
+    { length: count },
+    (_, at) => `2024-05-${15 + at}T09:00:00.000Z/2024-05-${15 + at}T11:00:00.000Z`
+  );
+
+describe("Recurrence rules with durations (#302)", () => {
+  const rule = yuga.recurrence(
+    { freq: "daily", duration: "PT2H", start: "2024-05-15 09:00Z" },
+    "2024-05-15 09:00Z"
+  );
+  const touching = (from: string, to: string, inclusive?: boolean) =>
+    rule.intervals(range(from, to), inclusive).length;
+  it("should read the occurrences in a range as intervals of the duration", () => {
+    expect(text(rule.intervals("2024-05-15T00:00Z", "2024-05-18T00:00Z"))).toEqual(hours(3));
+    expect(text(rule.intervals(range("2024-05-15T00:00Z", "2024-05-18T00:00Z")))).toEqual(hours(3));
+  });
+
+  it("should have none without a duration, and for a range it can't read", () => {
+    const bare = rule.with({ duration: null });
+
+    expect(bare.intervals("2024-05-15", "2024-05-30")).toEqual([]);
+    expect(rule.intervals("nope", "2024-05-30")).toEqual([]);
+    expect(rule.intervals("2024-05-15", "nope")).toEqual([]);
+    expect(rule.intervals(yuga.interval("nope"))).toEqual([]);
+    expect(rule.intervals("2024-05-30", "2024-05-15")).toEqual([]);
+    expect(yuga.recurrence("nope").intervals("2024-05-15", "2024-05-30")).toEqual([]);
+  });
+
+  it("should end each interval a duration after its start across a DST change", () => {
+    const paris = yuga.recurrence(
+      { freq: "daily", duration: "PT1H", count: 3 },
+      yuga.tz("2024-03-30 01:30", "Europe/Paris")
+    );
+    const list = paris.intervals("2024-03-29", "2024-04-02");
+    const gap = list.find((item) => item.start.format("DD") === "31")!;
+
+    expect(list).toHaveLength(3);
+    expect(gap.start.format("YYYY-MM-DDTHH:mmZ")).toBe("2024-03-31T01:30+01:00");
+    // NOTE: 02:30 doesn't exist: one hour of time after 01:30 is 03:30.
+    expect(gap.end.format("YYYY-MM-DDTHH:mmZ")).toBe("2024-03-31T03:30+02:00");
+    expect(gap.end.valueOf() - gap.start.valueOf()).toBe(36e5);
+
+    for (const item of list) expect(item.end.valueOf() - item.start.valueOf()).toBe(36e5);
+  });
+
+  it("should take an interval as the range of `between`, `inclusive` as for dates", () => {
+    const week = range("2024-05-15T09:00Z", "2024-05-18T09:00Z");
+    expect(days(rule.between(week))).toEqual(["16", "17"]);
+    expect(days(rule.between(week, true))).toEqual(["15", "16", "17", "18"]);
+    expect(days(rule.between("2024-05-15T09:00Z", "2024-05-18T09:00Z"))).toEqual(["16", "17"]);
+    expect(rule.between(yuga.interval("nope"))).toEqual([]);
+  });
+
+  it("should count an occurrence that starts before the range and overlaps it", () => {
+    // NOTE: 09:00 to 11:00, the range starts at 10:00.
+    const late = range("2024-05-15T10:00Z", "2024-05-15T12:00Z");
+
+    expect(text(rule.intervals(late))).toEqual(hours(1));
+    expect(rule.intervals("2024-05-15T10:00Z", "2024-05-15T12:00Z")).toHaveLength(1);
+    // NOTE: `between` keeps the start-only meaning.
+    expect(rule.between(late, true)).toEqual([]);
+    expect(rule.between("2024-05-15T10:00Z", "2024-05-15T12:00Z", true)).toEqual([]);
+  });
+
+  it("should count an occurrence that starts at the range start, and not one that ends there", () => {
+    expect(touching("2024-05-15T09:00Z", "2024-05-15T10:00Z")).toBe(1);
+    // NOTE: Ends at 11:00, the range starts at 11:00: they touch (`Interval#overlaps`).
+    expect(touching("2024-05-15T11:00Z", "2024-05-15T12:00Z")).toBe(0);
+    expect(touching("2024-05-15T11:00Z", "2024-05-15T12:00Z", true)).toBe(1);
+    // NOTE: Starts at 09:00, the range ends at 09:00.
+    expect(touching("2024-05-15T08:00Z", "2024-05-15T09:00Z")).toBe(0);
+    expect(touching("2024-05-15T08:00Z", "2024-05-15T09:00Z", true)).toBe(1);
+
+    for (const [from, to] of [
+      ["2024-05-15T08:00Z", "2024-05-15T09:30Z"],
+      ["2024-05-15T10:59Z", "2024-05-15T11:00Z"],
+      ["2024-05-15T11:00Z", "2024-05-15T11:01Z"],
+      ["2024-05-15T09:30Z", "2024-05-16T09:30Z"],
+    ] as const) {
+      const wanted = rule
+        .intervals("2024-05-14", "2024-05-18")
+        .filter((item) => item.overlaps(range(from, to)));
+
+      expect(text(rule.intervals(range(from, to)))).toEqual(text(wanted));
+    }
+  });
+
+  it("should list a zero-length duration once, inside the range", () => {
+    const point = rule.with({ duration: 0 });
+
+    expect(point.intervals("2024-05-15T08:00Z", "2024-05-15T10:00Z")).toHaveLength(1);
+    expect(point.intervals("2024-05-15T09:00Z", "2024-05-15T10:00Z")).toHaveLength(0);
+    expect(point.intervals("2024-05-15T09:00Z", "2024-05-15T10:00Z", true)).toHaveLength(1);
+  });
+
+  it("should stop at `maxOccurrences`", () => {
+    const capped = rule.with({ maxOccurrences: 2 });
+
+    expect(capped.intervals("2024-05-15", "2025-05-15")).toHaveLength(2);
+  });
+
+  it("should keep the zone and locale of the rule", () => {
+    const tokyo = rule.tz("Asia/Tokyo").locale("fr");
+    const [first] = tokyo.intervals("2024-05-15", "2024-05-16");
+
+    expect(first!.tz()).toBe("Asia/Tokyo");
+    expect(first!.locale()).toBe("fr");
+    expect(first!.start.format("HH")).toBe("18");
   });
 });

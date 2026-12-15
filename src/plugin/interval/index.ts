@@ -234,6 +234,36 @@ declare module "yugajs" {
       formatRange(options?: Intl.DateTimeFormatOptions): string;
     }
 
+    /**
+     * With the recurrence plugin installed too (in either order), a rule reads its occurrences as
+     * intervals, and an interval is a range.
+     */
+    export interface Recurrence {
+      /**
+       * The occurrences in a range as intervals: each starts at the occurrence and lasts the rule's
+       * `duration`. None without a `duration`, and for a range it can't read.
+       *
+       * An occurrence is in when its interval overlaps the range, the same as `Interval#overlaps`
+       * (half-open: one that ends exactly where the range starts, or starts where it ends, is out),
+       * so a 2-hour occurrence that starts an hour before the range counts. This is wider than
+       * `between()`, which takes the occurrences that start in the range. `maxOccurrences` at
+       * most.
+       *
+       * @param inclusive - The ends count too (an interval that only touches the range is in).
+       */
+      intervals(from: yugaType.Parsable, to: yugaType.Parsable, inclusive?: boolean): Interval[];
+      /**
+       * The same, in an interval (its start and end).
+       */
+      intervals(range: Interval, inclusive?: boolean): Interval[];
+      /**
+       * The occurrences that start in an interval (its start and end), `inclusive` as for two
+       * dates. An occurrence that starts before the range and lasts into it isn't one, see
+       * `intervals()`.
+       */
+      between(range: Interval, inclusive?: boolean): yugaType.Yuga[];
+    }
+
     export namespace Interval {
       /**
        * A valid interval (`isValid()` narrows to it).
@@ -918,6 +948,51 @@ const xor = (intervals: readonly Interval[]): Interval[] => {
 };
 
 /**
+ * The dates and the `inclusive` of a range of a rule: an interval is its start and end.
+ */
+const rangeOf = (a: unknown, b: unknown, c: unknown): [unknown, unknown, unknown] =>
+  a instanceof Interval ? [a.start, a.end, b] : [a, b, c];
+
+/**
+ * Adds `intervals`, and an interval as the range of `between`, to the recurrence rules (their
+ * prototype), whichever plugin is installed second does it.
+ */
+const wire = (rule: object): void => {
+  const proto = <yugaType.Recurrence>rule;
+  const original = proto.between;
+  proto.between = <never>function (this: yugaType.Recurrence, a: unknown, b: unknown, c: unknown) {
+    return Reflect.apply(original, this, rangeOf(a, b, c));
+  };
+  proto.intervals = <never>(
+    function (this: yugaType.Recurrence, a: unknown, b: unknown, c: unknown) {
+      const [from, to, inclusive] = rangeOf(a, b, c);
+      const start = factory.$.epoch(<yugaType.Parsable>from);
+      const end = factory.$.epoch(<yugaType.Parsable>to);
+      const { duration: span } = this;
+      const result: Interval[] = [];
+
+      // NOTE: An interval overlaps the range when it ends after its start (at or after, when
+      // `inclusive`) and starts before its end, so the first occurrence that can is one duration
+      // before the range. `NaN` (a date it can't read) ends it at once.
+      if (span === null || !(start <= end)) return result;
+
+      for (const instance of this.occurrences(start - span + +!inclusive)) {
+        if (instance.$e > end || (instance.$e === end && !inclusive)) break;
+
+        if (
+          result.push(new Interval(instance, at(instance, instance.$e + span))) >=
+          this.options.maxOccurrences
+        ) {
+          break;
+        }
+      }
+
+      return result;
+    }
+  );
+};
+
+/**
  * Intervals, the time from a start up to an end: `yuga.interval()`, `yuga.interval.merge()`,
  * `yuga.interval.xor()` and `yuga.isInterval()`. Inspired by dayjs-plugin-time-interval (MIT), with
  * Luxon's set operations and `Intl` ranges.
@@ -927,7 +1002,9 @@ const xor = (intervals: readonly Interval[]): Interval[] => {
  * yuga.plug(interval);
  * ```
  *
- * NOTE: Installs the `duration` plugin (`yugajs/plugin/duration`) for durations.
+ * NOTE: Installs the `duration` plugin (`yugajs/plugin/duration`) for durations. With the
+ * recurrence plugin (`yugajs/plugin/recurrence`) installed too, in either order, a rule has
+ * `intervals()` and takes an interval as the range of `between()`.
  */
 export const interval: yugaType.Plugin<undefined> = (_, yuga, yugaClassArgument) => {
   yuga.plug(duration);
@@ -946,7 +1023,12 @@ export const interval: yugaType.Plugin<undefined> = (_, yuga, yugaClassArgument)
                 (<{ duration?: unknown }>start).duration
               )
             : new Interval(instanceOf(start), instanceOf(end)),
-    { merge, xor }
+    // NOTE: `$w` is for the recurrence plugin, which adds to the rules when it is installed second.
+    { merge, xor, $w: wire }
   );
   yuga.isInterval = (value): value is yugaType.Interval => value instanceof Interval;
+
+  const rule = (<{ recurrence?: { $p?: object } }>(<unknown>yuga)).recurrence?.$p;
+
+  if (rule) wire(rule);
 };
