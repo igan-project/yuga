@@ -165,11 +165,10 @@ const repeat =
 for (const fn of [() => 0, () => "", () => null, () => ({}), () => [], () => true]) repeat(fn)();
 
 /**
- * The harness's own cost, an empty function through the same loop as every batch, run in each
- * batch's group as the task named `baseline`. The report (`@igan/vitest-report`) takes it off every
- * other task's time per sample, so scenarios where all the libraries sit at the loop's floor read
- * as "at the harness floor" instead of "about as fast", and a real difference above it shows in
- * full.
+ * The harness's own cost, an empty function through the same loop as every batch, run as the task
+ * named `baseline` in each batch's group of two or more libraries (a single-library batch runs on
+ * its own, as `compare` documents). A report that knows the name can take it off the other tasks'
+ * times per sample (`@igan/vitest-report` after 0.2.0, which does not yet).
  */
 const baseline = repeat(() => undefined);
 
@@ -180,14 +179,10 @@ const baseline = repeat(() => undefined);
 export const batch = (
   fns: Record<string, () => unknown>,
   time?: number
-): ((context: TestContext) => Promise<void>) =>
-  compare(
-    {
-      ...Object.fromEntries(Object.entries(fns).map(([name, fn]) => [name, repeat(fn)])),
-      baseline,
-    },
-    time
-  );
+): ((context: TestContext) => Promise<void>) => {
+  const tasks = Object.fromEntries(Object.entries(fns).map(([name, fn]) => [name, repeat(fn)]));
+  return compare(Object.keys(tasks).length > 1 ? { ...tasks, baseline } : tasks, time);
+};
 
 /**
  * A benchmark function compiled from its own source, where `$` is the given value.
