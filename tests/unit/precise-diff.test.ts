@@ -12,7 +12,7 @@ import moment from "moment";
 import momentPreciseRange from "moment-precise-range-plugin/moment-precise-range.js?raw";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import * as arb from "./arbitraries.js";
-import { useSystemZone } from "./helpers.js";
+import { useDateBackedZone, useSystemZone } from "./helpers.js";
 
 // NOTE: The plugin is a script that `require`s Moment.js, in a browser the one Vite serves has no
 // `fn` (see `round.test.ts`): it is run with the Moment.js the tests import.
@@ -755,5 +755,25 @@ describe("preciseDiff, edge cases", () => {
 
   it("should be NaN in the object form when the span is out of range", () => {
     expect(yuga.utc(-8.64e15).preciseDiff(yuga.utc(8.64e15), true).years).toBeNaN();
+  });
+});
+
+describe("A Date-backed system time zone", () => {
+  it("should count the span at the offset Date has at the instants, like a named zone", () => {
+    // NOTE: Both in New York's summer, 07:15 UTC on July 1st and 04:00 UTC on June 1st: 03:15 and
+    // 00:00 there, a month and 3 h 15 min. At the winter offset Date has when the test runs it is
+    // 30 days.
+    const [later, earlier] = [1_719_818_100_000, 1_717_214_400_000];
+    // NOTE: Rounding to the minute leaves the fast path of whole milliseconds, Temporal counts.
+    const options = { smallest: "minute" } as const;
+    const named = yuga(later)
+      .tz("America/New_York")
+      .preciseDiff(yuga(earlier).tz("America/New_York"), options);
+
+    useDateBackedZone("America/New_York");
+
+    expect(yuga(later).preciseDiff(earlier, options).toISOString()).toBe(named.toISOString());
+    expect(named.toISOString()).toBe("P1MT3H15M");
+    expect(yuga(earlier).preciseDiff(later, options).toISOString()).toBe("-P1MT3H15M");
   });
 });

@@ -116,6 +116,10 @@ export const utils: yuga.Utils = <yuga.Utils>{
   offsetWindow(epoch: number, timeZone: string): readonly [number, number, number] {
     try {
       // NOTE: A copy, core's windows are cached. Whole milliseconds, as core's epochs.
+      // NOTE: Not an empty id, core's key for a system zone `Temporal` doesn't read, whose windows
+      // are one millisecond wide (a walk of transitions would never end).
+      if (!timeZone) return [NaN, NaN, NaN];
+
       return [...offsetWindowOf(Math.trunc(epoch), timeZone)];
     } catch {
       return [NaN, NaN, NaN];

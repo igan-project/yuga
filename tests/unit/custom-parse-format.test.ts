@@ -5,7 +5,8 @@ import { localizedFormat } from "@/extension/localized-format/index.js";
 import { yuga } from "@/index.js";
 import { test } from "@fast-check/vitest";
 import fc from "fast-check";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
+import { stubSystemZone } from "./helpers.js";
 
 // NOTE: Every other test file that parses formats installs the extension. This one starts with
 // core only, the later blocks install the extension ("Names that don't match" a second instance of
@@ -527,5 +528,22 @@ describe("Meridiem and optional-token gaps", () => {
 
   it("should drop extra words only after the last token", () => {
     expect(yuga("Monday foo at 5", "dddd [at] H").isValid()).toBe(false);
+  });
+});
+
+describe("The cached system time zone", () => {
+  beforeAll(() => {
+    yuga.extend(customParseFormat);
+  });
+
+  it("should default to today's date in the zone core cached, not the live one", () => {
+    stubSystemZone("Pacific/Kiritimati");
+    vi.useFakeTimers({ now: Date.UTC(2024, 5, 15, 12) });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+
+    // NOTE: It is already June 16th at +14:00.
+    expect(yuga("10:00", "HH:mm").format("YYYY-MM-DD HH:mm")).toBe("2024-06-16 10:00");
   });
 });

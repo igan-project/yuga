@@ -226,13 +226,54 @@ export const timeClip = (epoch: number): number =>
   Math.abs(epoch) <= 8.64e15 ? Math.trunc(epoch) + 0 : NaN;
 
 /**
- * The system's time zone.
+ * The system's time zone, read once on first use (perf, it takes 150 ns): a change of `TZ` at
+ * runtime isn't followed, set it before the process starts or use `.tz(zone)`.
+ *
+ * `systemZone` is the key the offsets are read by (`offsetWindowOf`): the id of a time zone
+ * `Temporal` knows and agrees with `Date` on, or `""` for one it doesn't (`Etc/Unknown`, a fixed
+ * `TZ` such as `EST5` that `Temporal` reads as UTC): the offsets and wall clocks then come from
+ * `Date`, right in every epoch. What only builds a `Temporal` value (`systemZoneId`) then gets the
+ * fixed offset `Date` has at the epoch (`"+05:30"`, to the minute), right in every epoch too.
+ *
+ * NOTE: Known gaps of `""`: in the repeated hour of a fall back, `endOf` of an hour, minute or
+ * second ends one unit late (`startOf` is right), and precise-diff and the recurrence, shift and
+ * interval plugins are exact only when both instants share an offset.
  */
-export const systemZoneId = (): string => Temporal.Now.timeZoneId();
+let systemZone: string | undefined;
+
+const systemKey = (): string => (systemZone ??= readSystemZone());
+
+/**
+ * Whether the system's time zone is read from `Date` (see `systemZone`).
+ */
+export const isDateBacked = (): boolean => !systemKey();
+
+/**
+ * The id of the system's time zone for `Temporal`: the time zone itself, or the offset `Date` has
+ * at `epoch` (valid, now when missing) as a fixed time zone for a system time zone `Temporal`
+ * doesn't have (see `systemZone`).
+ */
+export const systemZoneId = (epoch?: number): string => {
+  if (systemKey()) return systemZone!;
+
+  const minutes = Math.round(offsetWindowOf(epoch ?? Date.now(), "")[2] / 6e4) || 0;
+
+  return zoneIdOf(
+    `${minutes < 0 ? "-" : "+"}${String(Math.trunc(Math.abs(minutes) / 60)).padStart(2, "0")}:${String(Math.abs(minutes) % 60).padStart(2, "0")}`
+  );
+};
+
+const readSystemZone = (): string => {
+  const id = zoneIdOf(Temporal.Now.timeZoneId());
+  const agrees = (epoch: number) =>
+    Math.round(-new Date(epoch).getTimezoneOffset() * 6e4) === offsetWindowOf(epoch, id)[2];
+
+  return id && agrees(1.7672e12) && agrees(1.7829e12) ? id : "";
+};
 
 /**
  * Builds the zoned date time of epoch milliseconds, `null` when invalid. An `undefined` time zone
- * is the system's (`systemZoneId`).
+ * is the system's (`systemZoneId`, at the epoch).
  *
  * NOTE: This is the only place instances build a `Temporal.ZonedDateTime`, see `Yuga#$T`.
  */
@@ -241,7 +282,7 @@ export const fromEpoch = (
   timeZone: string | undefined
 ): Temporal.ZonedDateTime | null =>
   epoch === epoch
-    ? new Temporal.ZonedDateTime(BigInt(epoch) * 1_000_000n, timeZone ?? systemZoneId())
+    ? new Temporal.ZonedDateTime(BigInt(epoch) * 1_000_000n, timeZone ?? systemZoneId(epoch))
     : null;
 
 /**
@@ -273,6 +314,30 @@ let lastZone: string | undefined;
 let lastWindows: ZoneWindows;
 
 /**
+ * The offset of `Date` (the system's time zone) at valid epoch milliseconds, in milliseconds.
+ *
+ * NOTE: `Date`'s getters and constructor use the exact offset (seconds before 1883), where
+ * `getTimezoneOffset` has whole minutes: the wall clock as UTC, less the epoch. `setUTCFullYear`
+ * reads the years 0 to 99 as they are. The edges of the range have no wall clock.
+ */
+const dateOffsetAt = (at: number): number => {
+  const date = new Date(at);
+  const wall = new Date(0);
+
+  wall.setUTCFullYear(date.getFullYear(), date.getMonth(), date.getDate());
+
+  const offset =
+    wall.setUTCHours(
+      date.getHours(),
+      date.getMinutes(),
+      date.getSeconds(),
+      date.getMilliseconds()
+    ) - at;
+
+  return offset === offset ? offset : Math.round(-date.getTimezoneOffset() * 6e4);
+};
+
+/**
  * The UTC offset in milliseconds of valid epoch milliseconds in a time zone (not the system's),
  * along with the range of epochs `[start, end)` that share it.
  *
@@ -287,7 +352,10 @@ export const offsetWindowOf = (epoch: number, timeZone: string): OffsetWindow =>
   if (timeZone !== lastZone) {
     // NOTE: A window no epoch is in, until the first lookup. A time zone is kept after its first
     // lookup succeeds (an invalid one throws before), so invalid ones don't grow the cache.
-    lastWindows = offsetWindows.get(timeZone) ?? { last: [0, 0, 0], buckets: new Map() };
+    lastWindows = offsetWindows.get(timeZone) ?? {
+      last: [0, 0, 0],
+      buckets: new Map(),
+    };
     lastZone = timeZone;
   }
 
@@ -306,6 +374,18 @@ export const offsetWindowOf = (epoch: number, timeZone: string): OffsetWindow =>
   while (window && (epoch < window[0] || epoch >= window[1]));
 
   if (!window) {
+    // NOTE: The system's time zone when `Temporal` doesn't have it (see `systemZone`): `Date`'s
+    // offset. The window is the day either side of the epoch when `Date` has the same offset at both
+    // ends (no transition in it, and none of the offset's own seconds changing, see
+    // `wallBoundsOf`), and the epoch alone otherwise. Not cached.
+    if (!timeZone) {
+      const offset = dateOffsetAt(epoch);
+
+      return dateOffsetAt(epoch - 864e5) === offset && dateOffsetAt(epoch + 864e5) === offset
+        ? [epoch - 864e5, epoch + 864e5, offset]
+        : [epoch, epoch + 1, offset];
+    }
+
     // NOTE: The previous transition is strictly before, a nanosecond later it includes a transition
     // at the epoch itself and nothing else changes (transitions are whole seconds).
     const zoned = new Temporal.ZonedDateTime(
@@ -331,40 +411,18 @@ export const offsetWindowOf = (epoch: number, timeZone: string): OffsetWindow =>
 };
 
 /**
- * The id of the system's time zone, read again when its offsets don't give the wall clock of an
- * instance (see `systemWindowOf`).
- */
-let systemZone: string | undefined;
-
-/**
- * Forgets the cached id of the system's time zone, for tests that change `TZ` at runtime: a stale
- * id can read a wall clock at another epoch (https://github.com/igan-project/yuga/issues/264).
+ * Forgets the cached id of the system's time zone, for tests that set `TZ` for the length of a test
+ * (see `useSystemZone`).
  */
 export const forgetSystemZone = (): void => {
   systemZone = undefined;
 };
 
 /**
- * A `Date` reused to read offsets of the system's time zone.
- */
-const probe = new Date(0);
-
-/**
  * The offset window (see `offsetWindowOf`) of a valid instance in the system's time zone.
- *
- * NOTE: The id of the system's time zone is cached (perf, reading it takes 150 ns), a runtime
- * change of `TZ` reads it again unless the previous time zone had the same offset at the instance.
  */
-export const systemWindowOf = (instance: yuga.Yuga): OffsetWindow => {
-  const $e = instance.$e;
-  let window = offsetWindowOf($e, (systemZone ??= systemZoneId()));
-  // NOTE: perf, a division rather than `%`, which is slow on doubles.
-  const days = ($e + window[2] - timeOf(instance)) / 864e5;
-
-  if (days !== Math.floor(days)) window = offsetWindowOf($e, (systemZone = systemZoneId()));
-
-  return window;
-};
+export const systemWindowOf = (instance: yuga.Yuga): OffsetWindow =>
+  offsetWindowOf(instance.$e, systemKey());
 
 /**
  * The wall clock of an instance with its ISO date: in another calendar, the indexes 10 to 12 of the
@@ -409,23 +467,7 @@ export const sameWindow = (
         ? systemWindowOf(instance)
         : offsetWindowOf(instance.$e, $z);
 
-  // NOTE: The system's time zone is checked against `Date` at both epochs: its cached id may be
-  // stale after a runtime change of `TZ` (see `systemWindowOf`) and the window is then another
-  // zone's. It is read again by the next call.
-  const offset = Math.trunc(window[2] / -6e4);
-  const matches = (epoch: number) => (
-    probe.setTime(epoch),
-    Math.trunc(probe.getTimezoneOffset()) === offset
-  );
-
-  return (
-    from - margin >= window[0] &&
-    to < window[1] &&
-    // NOTE: perf, `set` and `add` check a single epoch (`Date` takes about 17 ns a call).
-    (!isUndefined($z) ||
-      (matches(from) && (to === from || matches(to))) ||
-      ((systemZone = undefined), false))
-  );
+  return from - margin >= window[0] && to < window[1];
 };
 
 /**
@@ -469,6 +511,26 @@ const acrossTransition = (
 };
 
 /**
+ * The epoch of a wall clock read as UTC (`epoch`) at the offset of `prefer`, `undefined` when
+ * there's no such instance or the time zone doesn't have that offset then.
+ */
+const keepOffset = (
+  epoch: number,
+  timeZone: string,
+  prefer: yuga.Yuga | undefined
+): number | undefined => {
+  if (prefer) {
+    const offset = offsetOf(prefer);
+    const preferred = timeClip(epoch - offset);
+
+    if (preferred === preferred && offsetWindowOf(preferred, timeZone)[2] === offset)
+      return preferred;
+  }
+
+  return undefined;
+};
+
+/**
  * Converts wall-clock values in a time zone into epoch milliseconds, `NaN` when invalid. An
  * `undefined` time zone is the system's.
  *
@@ -485,38 +547,8 @@ const acrossTransition = (
  */
 export const fromWall = (wall: Wall, timeZone: string | undefined, prefer?: yuga.Yuga): number => {
   const [year, month, date, hour, minute, second, millisecond] = wall;
-  // NOTE: The constructor and `Date.UTC` read years 0-99 as 1900-1999, those take a detour.
+  // NOTE: `Date.UTC` reads years 0-99 as 1900-1999, those take a detour.
   const short = year > -1 && year < 100;
-
-  if (isUndefined(timeZone) && !prefer) {
-    if (!short) {
-      // NOTE: perf, `Date`'s local constructor takes 90 ns. Two days away from any transition of
-      // the cached system zone, the wall clock less its offset, checked against `Date` (its id may
-      // be stale after a runtime change of `TZ`, see `systemWindowOf`).
-      const utc = Date.UTC(year, month, date, hour, minute, second, millisecond);
-      const window =
-        Math.abs(utc) < 8.63e15 && offsetWindowOf(utc, (systemZone ??= systemZoneId()));
-
-      if (window && utc - 1.728e8 >= window[0] && utc + 1.728e8 < window[1]) {
-        probe.setTime(utc - window[2]);
-        if (probe.getTimezoneOffset() * -6e4 === window[2]) {
-          // NOTE: A stale id of a time zone with this offset here but a transition nearby
-          // (https://github.com/igan-project/yuga/issues/264): `Date` a day and a half before has
-          // another offset, the cache is cleared and `Date` reads the wall clock.
-          probe.setTime(utc - window[2] - 1.2e8);
-          if (probe.getTimezoneOffset() * -6e4 === window[2]) return utc - window[2];
-          systemZone = undefined;
-        }
-      }
-
-      return new Date(year, month, date, hour, minute, second, millisecond).getTime();
-    }
-
-    const local = new Date(0);
-    local.setFullYear(year, month, date);
-
-    return local.setHours(hour, minute, second, millisecond);
-  }
 
   const epoch =
     Date.UTC(
@@ -541,45 +573,46 @@ export const fromWall = (wall: Wall, timeZone: string | undefined, prefer?: yuga
       : timeClip(fromWall(moved, timeZone) + cycles * cycle);
   }
 
-  if (timeZone === "UTC") return epoch;
+  // NOTE: The system's time zone is a named one, with its id read once (see `systemZone`).
+  const zone = timeZone ?? systemKey();
 
-  if (timeZone) {
-    // NOTE: Two days away from any transition (more than any offset) the wall clock has one epoch.
-    const window = offsetWindowOf(epoch, timeZone);
+  if (zone === "UTC") return epoch;
 
-    if (epoch - 1.728e8 >= window[0] && epoch + 1.728e8 < window[1])
-      return timeClip(epoch - window[2]);
+  // NOTE: Without a named time zone `Date` reads the wall clock (short years take the same detour),
+  // a repeated one keeps the offset of `prefer` when `Date` has it.
+  if (!zone)
+    return (
+      keepOffset(epoch, zone, prefer) ??
+      new Date(
+        short ? Math.trunc(year) + 400 : year,
+        month,
+        date,
+        hour,
+        minute,
+        second,
+        millisecond
+      ).getTime() - (short ? cycle : 0)
+    );
 
-    const resolved = acrossTransition(epoch, timeZone, window, prefer);
+  // NOTE: Two days away from any transition (more than any offset) the wall clock has one epoch.
+  const window = offsetWindowOf(epoch, zone);
 
-    if (!isUndefined(resolved)) return resolved;
-  }
+  if (epoch - 1.728e8 >= window[0] && epoch + 1.728e8 < window[1])
+    return timeClip(epoch - window[2]);
 
-  if (prefer) {
-    const offset = offsetOf(prefer);
-    const preferred = timeClip(epoch - offset);
+  const resolved = acrossTransition(epoch, zone, window, prefer);
 
-    // NOTE: The system's time zone reads the offset off `Date` (perf, cheaper than its
-    // constructor): whole minutes (V8 truncates LMT offsets in seconds) and the wall clock's seconds.
-    probe.setTime(preferred);
+  if (!isUndefined(resolved)) return resolved;
 
-    if (
-      preferred === preferred &&
-      (timeZone
-        ? offsetWindowOf(preferred, timeZone)[2] === offset
-        : Math.trunc(probe.getTimezoneOffset()) === Math.trunc(offset / -6e4) &&
-          probe.getSeconds() === Math.floor(epoch / 1e3) - Math.floor(epoch / 6e4) * 60)
-    )
-      return preferred;
-  }
+  const preferred = keepOffset(epoch, zone, prefer);
 
-  if (!timeZone) return fromWall(wall, timeZone);
+  if (!isUndefined(preferred)) return preferred;
 
   try {
     // NOTE: The UTC fields of the epoch are the wall clock (`Date` is faster than a UTC Temporal).
     const [y, M, D, h, m, s, ms] = <Fields>fieldsAt(epoch, "UTC");
 
-    return new Temporal.PlainDateTime(y, M + 1, D, h, m, s, ms).toZonedDateTime(timeZone)
+    return new Temporal.PlainDateTime(y, M + 1, D, h, m, s, ms).toZonedDateTime(zone)
       .epochMilliseconds;
   } catch {
     // NOTE: The edges of the range can be out of it once the offset is applied.
@@ -693,15 +726,6 @@ export const weekOfYear = (instance: yuga.Yuga, weekStart: number, minimalDays: 
 };
 
 /**
- * A finite whole number as a 32-bit integer (`-0` is `0`). Offsets are finite: an epoch out of
- * `Date`'s range is an invalid instance, which has the shared fields cache of `invalidFields`.
- *
- * NOTE: perf, a single non-integer value (`120` out of a division, `-0`) turns the fields cache
- * into an array of doubles, which makes every getter slower.
- */
-export const integer = (value: number): number => value | 0;
-
-/**
  * The fields cache of every invalid instance (see `fieldsAt`), shared: nothing writes to it (its
  * offset is already there, see `Yuga#utcOffset`, and other calendars only extend valid caches).
  *
@@ -716,34 +740,19 @@ const invalidFields = <number[]>(<unknown>[NaN, NaN, NaN, NaN, NaN, NaN, NaN, Na
 /**
  * The unit fields of epoch milliseconds in a time zone (`undefined` is the system's), in the order
  * year, month, date, hour, minute, second, millisecond (the wall clock, see `Wall`) and day of the
- * week (`y M D h m s ms d`), followed by the UTC offset in seconds (east of UTC) in time zones
- * other than the system's (see `Yuga#utcOffset`). Every value is `NaN` when invalid.
+ * week (`y M D h m s ms d`), followed by the UTC offset in seconds (east of UTC) in time zones (see
+ * `Yuga#utcOffset`). Every value is `NaN` when invalid.
  *
- * NOTE: The system's time zone and UTC are read off a `Date`, other time zones add their offset
- * (cached between transitions) without building a `Temporal` value.
+ * NOTE: Every time zone adds its offset (cached between transitions) without building a `Date` or a
+ * `Temporal` value.
  */
 export const fieldsAt = (epoch: number, timeZone: string | undefined): number[] => {
   if (epoch !== epoch) return invalidFields;
 
-  // NOTE: Direct calls are much faster than looping.
-  if (isUndefined(timeZone)) {
-    const date = new Date(epoch);
-
-    return [
-      date.getFullYear(),
-      date.getMonth(),
-      date.getDate(),
-      date.getHours(),
-      date.getMinutes(),
-      date.getSeconds(),
-      date.getMilliseconds(),
-      date.getDay(),
-    ];
-  }
-
   // NOTE: Every field is a 32-bit integer (`| 0`) so the cache stays an array of small integers.
   // NOTE: Shifted by the offset, the UTC fields are the wall clock.
-  const [start, end, offset] = timeZone === "UTC" ? utcWindow : offsetWindowOf(epoch, timeZone);
+  const [start, end, offset] =
+    timeZone === "UTC" ? utcWindow : offsetWindowOf(epoch, timeZone ?? systemKey());
   const shifted = epoch + offset;
   // NOTE: perf, plain arithmetic is faster than a `Date` and its eight getters, and it has no
   // range to leave (shifting passes ±8.64e15 near the ends). Divisions rather than `%`, which is
@@ -779,7 +788,7 @@ export const fieldsAt = (epoch: number, timeZone: string | undefined): number[] 
     (time - seconds * 1e3) | 0,
     // NOTE: The Unix Epoch was a Thursday.
     (days + 4 - Math.floor((days + 4) / 7) * 7) | 0,
-    integer(offset / 1e3),
+    (offset / 1e3) | 0,
     // NOTE: Within an hour of a transition units shorter than a day may not be absolute time (see
     // `boundsOf`).
     +(epoch - start < 36e5 || end - epoch <= 36e5),

@@ -3,8 +3,11 @@ import {
   calendar,
   daysInMonth,
   fromEpoch,
+  fieldsAt,
+  fieldsOf,
   fromWall,
   hasCalendar,
+  isDateBacked,
   isoWallOf,
   isoWeek,
   lengths,
@@ -15,6 +18,7 @@ import {
   toNumber,
   wallOf,
   systemWindowOf,
+  type Wall,
   type Writable,
 } from "./internal.js";
 
@@ -152,6 +156,21 @@ const wallBoundsOf = (
 };
 
 /**
+ * The bounds of a unit shorter than a day close to a transition of a system time zone `Temporal`
+ * doesn't have, from `Date`'s offsets: the wall-clock unit of the instance (floored) and the next
+ * one, each with the offset of the instance when `Date` has it (see `fromWall`), the same bounds as
+ * `wallBoundsOf`.
+ */
+const dateBoundsOf = (instance: yuga.Yuga, size: number): [number, number] => {
+  const floor = Math.floor((instance.$e + fieldsOf(instance)[8]! * 1e3) / size) * size;
+  // NOTE: The fields of UTC are the wall clock as it is.
+  const epochOf = (wall: number) =>
+    fromWall(<Wall>(<unknown>fieldsAt(wall, "UTC")), undefined, instance);
+
+  return [epochOf(floor), epochOf(floor + size) - 1];
+};
+
+/**
  * The `[start, end]` of a unit (the end is the start of the next unit minus 1 ms) in the instance's
  * time zone: only the start (`which` 1), only the end (2, the start is `NaN`) or both (3). `ms` and
  * a missing unit are the epoch, an unknown unit is `NaN`.
@@ -191,7 +210,9 @@ export const boundsOf = (
         ? (<Writable>instance).$c![9]
         : epoch === epoch &&
           ((window = systemWindowOf(instance)), start < window[0] || next >= window[1]))
-      ? wallBoundsOf(epoch, $z, size)
+      ? $z || !isDateBacked()
+        ? wallBoundsOf(epoch, $z, size)
+        : dateBoundsOf(instance, size)
       : start < -8.64e15 || next > 8.64e15
         ? [timeClip(start), timeClip(next - 1)]
         : [start, next - 1];

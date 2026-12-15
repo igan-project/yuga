@@ -1,5 +1,5 @@
 {
-  "index": 9000,
+  "index": 9100,
   "extension/advanced-format": 340,
   "extension/array-support": 200,
   "extension/big-int-support": 130,
@@ -10,7 +10,7 @@
   "extension/custom-parse-format": 1950,
   "extension/day-of-year": 220,
   "extension/is-between": 230,
-  "extension/is-dst": 230,
+  "extension/is-dst": 250,
   "extension/is-leap-year": 140,
   "extension/is-today": 210,
   "extension/iso": 700,

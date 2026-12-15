@@ -434,6 +434,16 @@ export const shift: yugaType.Plugin<undefined> = (_, factory, yugaClass) => {
   };
 
   /**
+   * The offset in milliseconds of an epoch in the system's time zone, from the wall clock core
+   * reads for it (`NaN` for an invalid one).
+   */
+  const systemOffset = (epoch: number): number =>
+    factory.$.fromWall(
+      <never>factory.$.isoWallOf(yugaClass.create(epoch, undefined, undefined, "iso8601")),
+      "UTC"
+    ) - epoch;
+
+  /**
    * The epoch a shifted day starts at. When the time zone skips the start of the day, it starts at
    * the first moment after the gap (the transition), where `fromWall` moves the skipped time
    * forward by the gap.
@@ -443,13 +453,35 @@ export const shift: yugaType.Plugin<undefined> = (_, factory, yugaClass) => {
 
     if (epoch !== epoch) return epoch;
 
-    const [start, , offset] = factory.$.offsetWindow(
-      epoch,
-      zone ?? new Intl.DateTimeFormat().resolvedOptions().timeZone
-    );
+    if (zone === undefined) {
+      // NOTE: The system's time zone is read the way core reads it (its fields), also when `Date`
+      // backs it and its offset windows are one millisecond wide: the first millisecond with the
+      // offset the moved epoch has. `fromWall` moved the skipped wall clock forward by the gap, so
+      // the transition is after `epoch - gap` (still the offset before it) and at or before
+      // `epoch`, whatever other transitions are near.
+      const offset = systemOffset(epoch);
+      const gap = epoch + offset - epochOfDay(p, day, 0, "UTC");
+
+      if (offset !== offset || !gap) return epoch;
+
+      let [low, high] = [epoch - gap, epoch];
+
+      while (high - low > 1) {
+        const middle = low + Math.floor((high - low) / 2);
+
+        if (systemOffset(middle) === offset) high = middle;
+        else low = middle;
+      }
+
+      return high;
+    }
+
+    const [start, , offset] = factory.$.offsetWindow(epoch, zone);
+    const utc = epochOfDay(p, day, 0, "UTC");
 
     // NOTE: The wall clock of the epoch (as UTC) isn't the one asked for when the zone skipped it.
-    return offset === offset && epoch + offset !== epochOfDay(p, day, 0, "UTC") ? start : epoch;
+    // As UTC it can be out of range where the epoch isn't (east of UTC at the end of the range).
+    return utc === utc && epoch + offset !== utc ? start : epoch;
   };
 
   /**
