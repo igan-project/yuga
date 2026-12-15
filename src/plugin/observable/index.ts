@@ -50,7 +50,7 @@ declare module "yugajs" {
       /**
        * The interop key of `Symbol.observable` libraries (RxJS's `from(clock)`): returns the
        * source, which is the observable. The method is installed under `"@@observable"`, and under
-       * `Symbol.observable` too when it exists as the module loads.
+       * `Symbol.observable` too when it exists as the source is made.
        */
       "@@observable"(): {
         subscribe(observer: Observer<T>): (() => void) & { unsubscribe(): void };
@@ -174,21 +174,6 @@ interface Entry<T> {
 const nothing = () => {};
 
 /**
- * The keys a source answers to: the string `"@@observable"`, the fallback RxJS uses, and
- * `Symbol.observable` when a polyfill defined it. Read once, when the module loads.
- *
- * NOTE: A copy of `observableKeys` of `src/observe.ts`, which the `subscribable` extension uses.
- * Importing it would make the bundler emit a chunk both entries share, and every entry has to be
- * self-contained (tiny helpers stay duplicated, see the helper policy in
- * `src/extension/index.ts`).
- */
-const observableKeys: (string | symbol)[] = ["@@observable"];
-
-const symbol = (Symbol as unknown as { observable?: symbol }).observable;
-
-if (symbol) observableKeys.push(symbol);
-
-/**
  * A function that stops something, once, disposable (`using`) when the runtime has
  * `Symbol.dispose`.
  */
@@ -287,6 +272,9 @@ const makeSource = <T>(
   let entries: Entry<T>[] = [];
   let timer: ReturnType<typeof setTimeout> | undefined;
   let done = !!signal?.aborted;
+  // NOTE: What the timer waits for, kept after the last subscriber leaves (the timer doesn't) to
+  // tell, when the next one arrives, that a boundary passed meanwhile.
+  let pending: Plan<T> | undefined;
 
   const arm = (): void => {
     if (timer !== undefined || done || !entries.length) return;
@@ -294,16 +282,20 @@ const makeSource = <T>(
     const planned = plan();
 
     if (!planned || !Number.isFinite(planned.at)) finish();
-    else
+    else {
+      pending = planned;
       timer = setTimeout(
         () => {
           timer = undefined;
 
-          if (Date.now() >= planned.at) emit(planned.make());
-          else arm();
+          if (Date.now() >= planned.at) {
+            pending = undefined;
+            emit(planned.make());
+          } else arm();
         },
         Math.min(Math.max(planned.at - Date.now(), 0), maxDelay)
       );
+    }
   };
   const emit = (value: T): void => {
     source.current = value;
@@ -364,12 +356,20 @@ const makeSource = <T>(
       return stopper(nothing);
     }
 
+    // NOTE: With no timer running, `current` may be a boundary behind: catch it up first.
+    if (timer === undefined && pending && Date.now() >= pending.at) source.current = pending.make();
+
     const stop = add(next, complete);
 
-    // NOTE: A source that ends at once completes without the immediate value.
+    // NOTE: A source that ends at once completes without the immediate value. `current` changes
+    // for everyone, so everyone is told, not only the new subscriber (`useSyncExternalStore` reads
+    // `current` for all of them).
     if (fresh && plan()) {
       source.current = fresh();
-      notify([next], source.current);
+      notify(
+        entries.map((entry) => entry.next),
+        source.current
+      );
     }
 
     arm();
@@ -395,12 +395,15 @@ const makeSource = <T>(
       }),
     [Symbol.asyncIterator]: () => {
       const waiting: ((result: IteratorResult<T>) => void)[] = [];
-      // NOTE: The latest emission nobody has asked for, or the end, which stays.
+      const over: IteratorResult<T> = { done: true, value: undefined };
+      // NOTE: The latest emission nobody has asked for. The end doesn't replace it: it is served
+      // before the end, which then stays.
       let latest: IteratorResult<T> | undefined;
+      let ended = false;
       const end = () => {
-        latest = { done: true, value: undefined };
+        ended = true;
 
-        for (const wake of waiting.splice(0)) wake(latest);
+        for (const wake of waiting.splice(0)) wake(over);
       };
       const stop = subscribe({
         next(value) {
@@ -412,9 +415,9 @@ const makeSource = <T>(
       });
       const iterator = {
         next: () => {
-          const result = latest;
+          const result = latest ?? (ended ? over : undefined);
 
-          if (!result?.done) latest = undefined;
+          latest = undefined;
 
           return result
             ? Promise.resolve(result)
@@ -422,9 +425,10 @@ const makeSource = <T>(
         },
         return: () => {
           stop();
+          latest = undefined;
           end();
 
-          return Promise.resolve(latest);
+          return Promise.resolve(over);
         },
         [Symbol.asyncIterator]: () => iterator,
       };
@@ -435,7 +439,12 @@ const makeSource = <T>(
 
   signal?.addEventListener("abort", finish, { once: true });
 
-  for (const key of observableKeys) source[key] = () => source;
+  // NOTE: `Symbol.observable` is read as the source is made, not when the module loads, so a
+  // polyfill that arrives later is still honoured. A copy of `observableKeys` of `src/observe.ts`.
+  const symbol = (Symbol as unknown as { observable?: symbol }).observable;
+
+  for (const key of symbol ? ["@@observable", symbol] : ["@@observable"])
+    source[key] = () => source;
 
   return <yugaType.Source<T, T>>(<unknown>source);
 };

@@ -458,6 +458,25 @@ describe("observable", () => {
   });
 
   describe("async iteration", () => {
+    it("should serve the last occurrence a busy loop hadn't read before the end", async () => {
+      at("2024-05-14T12:00:00Z");
+
+      const seen: string[] = [];
+      const loop = (async () => {
+        for await (const occurrence of daily(3).observe()) {
+          seen.push(occurrence.format("DD"));
+
+          // Busy through the third occurrence, which is also the last: the end follows it at once.
+          if (seen.length === 2) await new Promise((resolve) => setTimeout(resolve, 36 * 3600_000));
+        }
+      })();
+
+      await vi.advanceTimersByTimeAsync(4 * 24 * 3600_000);
+      await loop;
+
+      expect(seen).toEqual(["15", "16", "17"]);
+    });
+
     it("should iterate the emissions, and unsubscribe on break", async () => {
       at("2024-05-15T10:20:30.500Z");
 
@@ -556,6 +575,53 @@ describe("observable", () => {
     });
   });
 
+  describe("current while nothing subscribes", () => {
+    it("should catch up when a boundary passed since the last subscriber left", async () => {
+      at("2024-05-15T10:00:00Z");
+
+      const clock = yuga.every("day", { zone: "UTC" });
+      const stop = clock.subscribe(() => {});
+
+      stop();
+      await vi.advanceTimersByTimeAsync(2 * 24 * 3600_000);
+      expect(clock.current.format("YYYY-MM-DD")).toBe("2024-05-15");
+
+      const next = vi.fn<() => void>();
+      const again = clock.subscribe(next);
+
+      expect(clock.current.format("YYYY-MM-DD")).toBe("2024-05-17");
+      expect(next).not.toHaveBeenCalled();
+      again();
+    });
+
+    it("should keep current when no boundary passed", async () => {
+      at("2024-05-15T10:00:00Z");
+
+      const clock = yuga.every("day", { zone: "UTC" });
+      const made = clock.current;
+
+      clock.subscribe(() => {})();
+      await vi.advanceTimersByTimeAsync(3600_000);
+      clock.subscribe(() => {})();
+
+      expect(clock.current).toBe(made);
+    });
+
+    it("should tell every subscriber when immediate changes current", () => {
+      at("2024-05-15T10:20:00Z");
+
+      const clock = yuga.every("minute", { zone: "UTC", immediate: true });
+      const first: yuga.Yuga[] = [];
+
+      clock.subscribe((now) => first.push(now));
+      vi.advanceTimersByTime(15_000);
+      clock.subscribe(() => {});
+
+      expect(first).toHaveLength(2);
+      expect(first.at(-1)).toBe(clock.current);
+    });
+  });
+
   describe("immediate on a source that ends at once", () => {
     it.each([
       ["an unknown zone", () => yuga.every("minute", { zone: "Nowhere/Land", immediate: true })],
@@ -635,6 +701,21 @@ describe("observable", () => {
 
       expect(clock["@@observable"]!()).toBe(clock);
       expect(Object.getOwnPropertySymbols(clock)).toEqual([Symbol.asyncIterator]);
+    });
+
+    it("should read Symbol.observable as the source is made, not as the module loads", async () => {
+      const fresh = await load("observable");
+      const symbol = Symbol("observable");
+
+      Object.defineProperty(Symbol, "observable", { value: symbol, configurable: true });
+
+      try {
+        const clock = fresh.every("second");
+
+        expect((<Record<symbol, () => unknown>>(<unknown>clock))[symbol]!()).toBe(clock);
+      } finally {
+        delete (Symbol as unknown as { observable?: unknown }).observable;
+      }
     });
 
     // NOTE: A browser doesn't load the module again (`vi.resetModules` only clears Node's), so it
