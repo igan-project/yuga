@@ -195,8 +195,8 @@ importers:
         specifier: 0.6.2
         version: 0.6.2(vitest@5.1.2)
       '@igan/vitest-report':
-        specifier: 0.2.0
-        version: 0.2.0(vitest@5.1.2)
+        specifier: 0.4.0
+        version: 0.4.0(vitest@5.1.2)
       '@js-joda/core':
         specifier: 6.3.2
         version: 6.3.2
@@ -861,8 +861,8 @@ packages:
     peerDependencies:
       vitest: ^4.1.0 || ^5.0.0
 
-  '@igan/vitest-report@0.2.0':
-    resolution: {integrity: sha512-/LHxi2zzFVjtgMPJT0Uo7nZ6Wc0EA+lMUSb2jFvkZdyOe+xfse5HoBHP3hd4tKqAO5XUjwlZoKfSMkwZc32+aQ==}
+  '@igan/vitest-report@0.4.0':
+    resolution: {integrity: sha512-v9NwG/TlWiWOvn33iEiYhpmgDb4XebzD5g425jL9Cil9CVH5I5ed+Ddgps77TVqYcLGf6MzeaH0dD9VgPRsXbA==}
     engines: {node: ^22.12.0 || ^24.0.0 || >=26.0.0}
     hasBin: true
     peerDependencies:
@@ -3807,7 +3807,7 @@ snapshots:
       fast-check: 4.11.0
       vitest: 5.1.2(@types/node@26.6.12)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(vite@8.4.1(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))
 
-  '@igan/vitest-report@0.2.0(vitest@5.1.2)':
+  '@igan/vitest-report@0.4.0(vitest@5.1.2)':
     dependencies:
       tinybench: 6.2.5
       vitest: 5.1.2(@types/node@26.6.12)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(vite@8.4.1(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))
