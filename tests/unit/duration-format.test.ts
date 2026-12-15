@@ -237,6 +237,16 @@ describe("duration toLocaleString (against Intl.DurationFormat)", () => {
     expect(yuga.duration(NaN).locale("zz3").toLocaleString()).toBe("Invalid Date");
   });
 
+  it("Should be Invalid Date when the locale is no longer registered", () => {
+    const gone = yuga.duration(NaN).locale({ ...yuga.en, name: "zz-gone", invalidDate: "Gone" });
+
+    expect(gone.toLocaleString()).toBe("Gone");
+
+    delete yuga.locales["zz-gone"];
+
+    expect(gone.toLocaleString()).toBe("Invalid Date");
+  });
+
   it("Should fall back to English for locales Intl can't build", () => {
     const one = yuga.duration(5_400_000).locale({ ...yuga.en, name: "x_duration" });
 

@@ -192,8 +192,7 @@ export const parseFormat: yugaType.Plugin<undefined> = (_, yuga) => {
     const near = (at: number, length: number) =>
       /\d[\s,.]*$/.test(text.slice(0, at)) ||
       /^[\s,.]*\d/.test(text.slice(at + length)) ||
-      nameAt(at + length + (/^[\s,.]*/.exec(text.slice(at + length))?.[0].length ?? 0))?.[0][0] ===
-        "M";
+      nameAt(at + length + /^[\s,.]*/.exec(text.slice(at + length))![0].length)?.[0][0] === "M";
     // NOTE: The meridiem after a position (and the space before it): what it is in the format and
     // how much text it takes. `A` is the locale's name for the afternoon in capitals, `a` in
     // lowercase (they're the same where the locale has no case).

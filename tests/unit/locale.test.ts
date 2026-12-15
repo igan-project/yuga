@@ -139,6 +139,19 @@ describe("en", () => {
 });
 
 describe("locale", () => {
+  it("should be English for an instance whose locale is no longer registered", () => {
+    const instance = yuga("2024-05-15T10:00:00Z")
+      .utc()
+      .locale({ ...en, name: "zz-gone", weekStart: 1 });
+
+    expect(instance.startOf("week").date()).toBe(13);
+
+    delete locales["zz-gone"];
+
+    expect(instance.startOf("week").date()).toBe(12);
+    expect(yuga.$.localeOf(instance)).toBe(en);
+  });
+
   it("should get the global locale", () => {
     expect(locale()).toBe("en");
   });

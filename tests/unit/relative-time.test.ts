@@ -516,6 +516,16 @@ describe("relativeTime numeric", () => {
     expect(unitWords("d", 1, false, "fr", false, "auto")).toBe("hier");
     expect(unitWords("mm", 2, false, "nope")).toBe("2 minutes ago");
   });
+
+  it("Should use English's first letter for a key neither the locale nor English has", () => {
+    yuga.locale(
+      { ...yuga.en, name: "test-no-m", relativeTime: { future: "in %s", past: "%s ago" } },
+      undefined,
+      true
+    );
+
+    expect(unitWords("mx", 3, false, "test-no-m")).toBe("a minute ago");
+  });
 });
 
 describe("relativeTime never throws", () => {
