@@ -478,6 +478,12 @@ const loc = (meridiem: NonNullable<yuga.Locale["meridiem"]>): yuga.Locale => ({
   meridiem,
 });
 describe("Meridiem and optional-token gaps", () => {
+  // NOTE: Installed here too, the nightly run shuffles the order of the describes and this one
+  // can run before the one that installs it (Casablanca's seed does).
+  beforeAll(() => {
+    yuga.extend(customParseFormat);
+  });
+
   const mx = loc((hour, _, lower) =>
     lower ? (hour < 12 ? "morn" : "eve") : hour < 12 ? "AM!" : "PM!"
   );
