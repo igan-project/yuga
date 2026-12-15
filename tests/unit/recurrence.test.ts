@@ -2517,6 +2517,8 @@ describe("Durations (#302)", () => {
       0.5,
       0.4,
       1500,
+      1500.5,
+      yuga.duration(1500.5),
       yuga.duration({ milliseconds: 1.6 }),
       yuga.duration({ seconds: 1.5 }),
       yuga.duration("PT0.5S"),
@@ -2531,10 +2533,9 @@ describe("Durations (#302)", () => {
       expect(rule.toString()).not.toContain("DURATION:PT");
     }
 
-    // NOTE: A float error of a fraction of a day isn't a fraction of a second.
-    expect(units(make(yuga.duration({ days: 1 / 3 })))).toEqual([0, 288e5]);
-    expect(units(make(yuga.duration({ days: 1 / 7 })))).toBeNull();
-    expect(units(make(yuga.duration({ days: 1.5 })))).toEqual([1, 432e5]);
+    // NOTE: A float error of a fraction of a millisecond isn't a fraction of a second.
+    expect(make({ hours: 0.1 }).options.duration).toBe("PT6M");
+    expect(make(yuga.duration({ hours: 0.1 })).options.duration).toBe("PT6M");
     expect(make("PT1.0S").options.duration).toBe("PT1S");
     expect(make(yuga.duration({ seconds: 1.5 }).add(500, "ms")).options.duration).toBe("PT2S");
     expect(yuga.recurrence("FREQ=DAILY\nDURATION:PT1.5S", start).isValid()).toBe(false);
@@ -2640,20 +2641,30 @@ describe("Durations (#302)", () => {
     expect(units(make(yuga.duration(31, "d")))).toEqual([31, 0]);
     expect(units(make(yuga.duration(31, "days")))).toEqual([31, 0]);
     expect(units(make(yuga.duration(5, "weeks")))).toEqual([35, 0]);
-    expect(units(make(yuga.duration(1.5, "d")))).toEqual([1, 432e5]);
     expect(make(yuga.duration(31, "d")).options.duration).toBe("P31D");
+    expect(make(yuga.duration(2, "w")).options.duration).toBe("P2W");
     expect(make(yuga.duration(5, "w")).options.duration).toBe("P5W");
-    // NOTE: Added to or subtracted from, the days stay nominal (not exact) unless both are exact.
+    // NOTE: Added, subtracted, copied: the days stay days, exact time stays exact.
     expect(make(yuga.duration("P1D").add(1, "h")).options.duration).toBe("P1DT1H");
     expect(make(yuga.duration(36e5).add(1, "d")).options.duration).toBe("P1DT1H");
     expect(make(yuga.duration(2, "d").subtract(1, "d")).options.duration).toBe("P1D");
-    expect(make(yuga.duration(48 * 36e5).add("P1D")).options.duration).toBe("P3D");
+    expect(make(yuga.duration(48 * 36e5).add("P1D")).options.duration).toBe("P1DT48H");
     expect(make(yuga.duration(2, "d").clone()).options.duration).toBe("P2D");
-    // NOTE: Parts are exact after a copy (its parts are balanced from the total).
-    expect(units(make(yuga.duration(yuga.duration({ days: 1, hours: 2 }))))).toEqual([
-      0,
-      26 * 36e5,
-    ]);
+    expect(make(yuga.duration(365, "d").add(1, "h")).options.duration).toBe("P365DT1H");
+    expect(make(yuga.duration("PT36H").add(0)).options.duration).toBe("PT36H");
+    expect(make(yuga.duration(36, "h")).options.duration).toBe("PT36H");
+    expect(make(36 * 36e5).options.duration).toBe("PT36H");
+    for (const same of [
+      yuga.duration("P1D"),
+      yuga.duration("P1D").clone(),
+      yuga.duration("P1D").locale("fr"),
+      yuga.duration("P1D").add(0),
+      yuga.duration(yuga.duration("P1D")),
+    ]) {
+      expect(make(same).options.duration).toBe("P1D");
+    }
+
+    expect(units(make(yuga.duration(yuga.duration({ days: 1, hours: 2 }))))).toEqual([1, 72e5]);
   });
 
   it("should make a rule with a duration of months or years invalid, also as a unit", () => {
@@ -2670,6 +2681,9 @@ describe("Durations (#302)", () => {
       yuga.duration(1, "y").subtract(1, "d"),
       yuga.duration(1, "y").add(1, "month"),
       yuga.duration({ months: 1 }),
+      yuga.duration({ months: 1 }).add(0),
+      yuga.duration({ months: 1 }).clone(),
+      yuga.duration(1, "M").subtract(1, "M"),
       yuga.duration(1, <never>"foo"),
     ]) {
       const rule = make(duration);
@@ -2679,19 +2693,31 @@ describe("Durations (#302)", () => {
     }
   });
 
-  it("should combine fractional and mixed-sign parts by their total", () => {
-    expect(units(make(yuga.duration({ days: 1.5 })))).toEqual([1, 432e5]);
-    expect(units(make(yuga.duration({ weeks: 0.5 })))).toEqual([3, 432e5]);
-    expect(units(make(yuga.duration({ days: 2, hours: -1 })))).toEqual([1, 23 * 36e5]);
-    expect(units(make(yuga.duration({ days: 1, hours: -25 })))).toBeNull();
-    expect(units(make(yuga.duration({ days: 3, hours: -49 })))).toEqual([0, 23 * 36e5]);
-    expect(units(make(yuga.duration({ days: -1, hours: 30 })))).toEqual([0, 6 * 36e5]);
-    expect(units(make(yuga.duration({ days: -0.5, hours: 13 })))).toEqual([0, 36e5]);
-    expect(units(make(yuga.duration({ days: 2, hours: -1 })))).toEqual([1, 23 * 36e5]);
-    expect(make(yuga.duration({ days: 1.5 })).options.duration).toBe("P1DT12H");
-    expect(make(yuga.duration({ days: 2, hours: -1 })).options.duration).toBe("P1DT23H");
-    expect(make(yuga.duration({ days: 0, hours: -1 })).isValid()).toBe(false);
-    expect(make(yuga.duration({ days: 1, hours: -24 })).options.duration).toBe("PT0S");
+  it("should make a duration of a fraction of a day or of mixed signs invalid, without borrowing", () => {
+    for (const duration of [
+      { days: 1.5 },
+      yuga.duration({ days: 1.5 }),
+      yuga.duration(1.5, "d"),
+      { weeks: 0.5 },
+      { days: 2, hours: -1 },
+      yuga.duration({ days: 2, hours: -1 }),
+      yuga.duration(2, "d").subtract(1, "h"),
+      { days: -1, hours: 30 },
+      { days: 1, hours: -24 },
+      { days: 1, months: 1 },
+      { years: 1 },
+    ]) {
+      const rule = make(<never>duration);
+
+      expect(rule.isValid()).toBe(false);
+      expect(rule.duration).toBeNull();
+    }
+
+    expect(make({ hours: 1, minutes: 30 }).options.duration).toBe("PT1H30M");
+    expect(make({ Days: 1, hour: 2 }).options.duration).toBe("P1DT2H");
+    expect(make({ weeks: 2 }).options.duration).toBe("P2W");
+    expect(make({}).isValid()).toBe(false);
+    expect(make(<never>{ days: "1" }).isValid()).toBe(false);
   });
 
   it("should make a rule with a duration past the dates' range invalid", () => {
@@ -2843,6 +2869,25 @@ describe("Durations (#302)", () => {
     // NOTE: Another component is still a line it can't read.
     expect(yuga.recurrence("FREQ=DAILY\nBEGIN:VTODO\nEND:VTODO", start).isValid()).toBe(false);
     expect(yuga.recurrence("FREQ=DAILY\nEND:VALARM", start).isValid()).toBe(false);
+    // NOTE: An alarm that is never closed would swallow the rest.
+    expect(yuga.recurrence("FREQ=DAILY\nBEGIN:VALARM\nTRIGGER:-PT15M", start).isValid()).toBe(
+      false
+    );
+    expect(
+      yuga.recurrence("FREQ=DAILY\nBEGIN:VALARM\nDURATION:PT15M\nDURATION:PT1H", start).isValid()
+    ).toBe(false);
+  });
+
+  it("should keep the text of a rule's duration through `with`", () => {
+    for (const text of ["P1D", "PT24H", "P2W", "P1DT2H"]) {
+      const rule = make(text);
+
+      expect(rule.with({ duration: rule.duration }).duration?.toString()).toBe(
+        rule.duration?.toString()
+      );
+      expect(rule.with({ duration: rule.duration }).options.duration).toBe(text);
+      expect(yuga.recurrence(rule.toString()).options.duration).toBe(text);
+    }
   });
 
   it("should round trip through JSON", () => {
@@ -2866,6 +2911,46 @@ describe("Durations (#302)", () => {
     expect(iso(b.all())).toEqual(iso(a.all()));
     expect(b.includes("2024-01-01 11:00")).toBe(false);
     expect(b.between("2023-12-31", "2024-01-08")).toHaveLength(1);
+  });
+
+  describe("without the duration plugin", () => {
+    it("should read the same inputs as the same ISO text", async () => {
+      vi.resetModules();
+
+      const { yuga: fresh } = await import("@/index.js");
+      const { recurrence: plugin } = await import("@/plugin/recurrence/index.js");
+
+      fresh.plug(plugin);
+
+      const text = (duration: unknown) =>
+        fresh.recurrence({ ...weekly, duration: <never>duration }, start).options.duration;
+
+      expect(text({ hours: 1, minutes: 30 })).toBe("PT1H30M");
+      expect(text({ hours: 0.1 })).toBe("PT6M");
+      expect(text({ weeks: 2 })).toBe("P2W");
+      expect(text({ days: 1, hours: 2 })).toBe("P1DT2H");
+
+      for (const input of ["P1D", "PT24H", "P2W", "P1DT2H"]) {
+        const rule = fresh.recurrence({ ...weekly, duration: input }, start);
+        const back = fresh.recurrence(rule.toString());
+
+        expect(rule.options.duration).toBe(input);
+        expect(rule.duration).toBe(input);
+        expect(back.options.duration).toBe(input);
+        expect(back.toString()).toBe(rule.toString());
+        expect(yuga.recurrence({ ...weekly, duration: input }, start).options.duration).toBe(input);
+      }
+
+      for (const bad of [
+        { days: 1.5 },
+        { days: 2, hours: -1 },
+        { months: 1 },
+        { hours: "1" },
+        {},
+      ]) {
+        expect(fresh.recurrence({ ...weekly, duration: <never>bad }, start).isValid()).toBe(false);
+      }
+    });
   });
 
   describe("without the interval plugin", () => {

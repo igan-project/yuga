@@ -1752,6 +1752,40 @@ describe("Recurrence rules with durations (#302)", () => {
     expect(rule.between(yuga.interval("nope"))).toEqual([]);
   });
 
+  it("should take an interval from the earliest date as the range of `between`", () => {
+    const daily = yuga.recurrence({ freq: "daily", count: 3 }, "2024-01-01 09:00Z");
+    const first = (date: string) => daily.between(yuga.interval(-8.64e15, date)).length;
+
+    expect(first("2025-01-01")).toBe(3);
+    expect(daily.between(yuga.interval(-8.64e15, 8.64e15))).toHaveLength(3);
+    // NOTE: The start is in and the end out.
+    expect(first("2024-01-01T09:00Z")).toBe(0);
+    expect(first("2024-01-01T09:00:00.001Z")).toBe(1);
+    expect(daily.between(yuga.interval("2024-01-01T09:00Z", "2024-01-03T09:00Z"))).toHaveLength(2);
+    expect(daily.between(yuga.interval(-8.64e15, "2024-01-01T09:00Z"), true)).toHaveLength(1);
+    // NOTE: The latest date works, as a range and as an end.
+    expect(daily.between(yuga.interval(8.64e15 - 1, 8.64e15))).toEqual([]);
+    expect(daily.between(8.64e15, 8.64e15, true)).toEqual([]);
+    expect(daily.between(-8.64e15, 8.64e15, true)).toHaveLength(3);
+    expect(daily.between(yuga.interval(-8.64e15, 8.64e15), true)).toHaveLength(3);
+    expect(daily.intervals(8.64e15, 8.64e15, true)).toEqual([]);
+  });
+
+  it("should end each interval at the start plus the rule's duration across a DST change", () => {
+    for (const duration of ["P1D", "PT24H", "P2DT1H"]) {
+      const daily = yuga.recurrence(
+        { freq: "daily", duration },
+        yuga.tz("2024-03-08 12:00", "America/New_York")
+      );
+      const list = daily.intervals("2024-03-08", "2024-03-15");
+
+      expect(list).toHaveLength(7);
+      for (const item of list) {
+        expect(item.end.valueOf()).toBe(item.start.add(<yuga.Duration>daily.duration).valueOf());
+      }
+    }
+  });
+
   it("should count an occurrence that starts before the range and overlaps it", () => {
     // NOTE: 09:00 to 11:00, the range starts at 10:00.
     const late = range("2024-05-15T10:00Z", "2024-05-15T12:00Z");

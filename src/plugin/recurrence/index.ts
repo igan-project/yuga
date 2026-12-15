@@ -290,16 +290,23 @@ declare module "yugajs" {
        * Days and weeks are nominal, as in RFC 5545: a day is a calendar day (the end of an
        * occurrence is its start plus the days, then the time, so a day across a DST change is 23 or
        * 25 hours), the rest is exact time. A duration built from milliseconds or a unit of fixed
-       * length (`yuga.duration(90, "minutes")`) is exact time, one of days or weeks
-       * (`yuga.duration(31, "d")`), parts or ISO text keeps its days. RFC 5545 has whole seconds
-       * only: a fraction of a second (`"PT1.5S"`, `1500.5`), years and months (no fixed length,
-       * also as a unit: `yuga.duration(1, "month")`), any other object (a date, an instance), a
-       * negative or invalid duration and one longer than the dates' range (8.64e15 milliseconds)
-       * make an invalid rule. Parts of opposite signs combine by their total (`{ days: 2, hours: -1
-       * }` is 1 day 23 hours). With the interval plugin, `intervals()` reads the occurrences as
-       * `Interval`s of this duration.
+       * length (`yuga.duration(36, "h")` is `PT36H`) is exact time, one of days or weeks
+       * (`yuga.duration(31, "d")` is `P31D`), parts or ISO text keeps its days. Parts can also be a
+       * plain object (`{ days: 1, hours: 2 }`, with or without the duration plugin).
+       *
+       * RFC 5545 has whole seconds and whole days only, so these make an invalid rule: a fraction
+       * of a second (`"PT1.5S"`, `1500.5`) or of a day (`{ days: 1.5 }`), years and months (no
+       * fixed length, also as a unit), parts of opposite signs (`{ days: 2, hours: -1 }`, no
+       * borrowing between days and time), a negative or invalid duration, any other object (a date,
+       * an instance) and one longer than the dates' range (8.64e15 milliseconds). With the interval
+       * plugin, `intervals()` reads the occurrences as `Interval`s of this duration.
        */
-      duration?: number | string | { asMilliseconds(): number } | null;
+      duration?:
+        | number
+        | string
+        | { asMilliseconds(): number }
+        | Readonly<Record<string, number>>
+        | null;
     }
 
     /**
@@ -549,9 +556,9 @@ const weekdays = <const>["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
 const perDay = [0, 0, 0, 1, 24, 1440, 86400];
 
 /**
- * The days and the milliseconds of an ISO 8601 duration (`PT1H30M`, `P1DT2H`, `P2W`), `null` for
- * text it can't read: years and months have no fixed length, and a sign is `+` only. Days and weeks
- * are nominal (days), the rest is time.
+ * The nominal days and the total milliseconds (days included) of an ISO 8601 duration (`PT1H30M`,
+ * `P1DT2H`, `P2W`), `null` for text it can't read: years and months have no fixed length, and a
+ * sign is `+` only.
  */
 const readDuration = (text: string): [number, number] | null => {
   const parts =
@@ -562,8 +569,85 @@ const readDuration = (text: string): [number, number] | null => {
   if (!parts) return null;
 
   const [w, d, h, m, s] = parts.slice(1).map((part) => parseFloat(part?.replace(",", ".") ?? "0"));
+  const days = w! * 7 + d!;
 
-  return [w! * 7 + d!, Math.round((h! * 60 + m!) * 6e4 + s! * 1e3)];
+  return [days, days * 864e5 + Math.round((h! * 60 + m!) * 6e4 + s! * 1e3)];
+};
+
+/**
+ * The days and the milliseconds of the text `durationOf` wrote.
+ */
+const unpack = (text: string): [number, number] => {
+  const [days, total] = readDuration(text)!;
+
+  return [days, total - days * 864e5];
+};
+
+// NOTE: The milliseconds of a part of a duration object, by its short unit (none for years, months
+// and any other, which are `NaN`).
+const partLengths: Record<string, number> = { w: 6048e5, d: 864e5, h: 36e5, m: 6e4, s: 1e3, ms: 1 };
+
+/**
+ * The nominal days and the total milliseconds of a duration: a duration of the duration plugin (its
+ * `$n` and `$ms`), a number of milliseconds, an ISO 8601 string or an object of parts (with or
+ * without the plugin). `NaN` for anything else, and for years and months.
+ */
+const split = (input: unknown): [number, number] => {
+  if (typeof input === "number") return [0, input];
+
+  if (typeof input === "string") return readDuration(input) ?? [NaN, NaN];
+
+  if (factory.isDuration?.(input)) {
+    const { $n, $ms } = <{ $n: number; $ms: number }>(<unknown>input);
+
+    return [$n, $ms];
+  }
+
+  const prototype = typeof input === "object" && input ? Object.getPrototypeOf(input) : 0;
+
+  if (prototype !== Object.prototype && prototype !== null) return [NaN, NaN];
+
+  const entries = Object.entries(<Record<string, unknown>>input);
+  let days = 0;
+  let total = entries.length ? 0 : NaN;
+
+  for (const [key, value] of entries) {
+    const unit = <string>factory.$.unit(key);
+
+    if (typeof value !== "number") return [NaN, NaN];
+
+    total += value * (partLengths[unit] ?? NaN);
+    if (unit === "w") days += value * 7;
+    else if (unit === "d") days += value;
+  }
+
+  return [days, total];
+};
+
+/**
+ * The ISO 8601 text of a duration (see `split`) as days and milliseconds, both whole and not
+ * negative, the milliseconds in whole seconds and the total within the dates' range (8.64e15
+ * milliseconds): days don't lend to the time, and a fraction of a day is invalid.
+ *
+ * @throws { RangeError } When it is none of them, the constructor catches it.
+ */
+const durationOf = (input: unknown): string => {
+  const [days, total] = split(input);
+  // NOTE: A rounding error of a fraction of a millisecond isn't one.
+  let ms = total - days * 864e5;
+
+  if (Math.abs(ms - Math.round(ms)) <= 1e-3) ms = Math.round(ms);
+
+  if (!(
+    Number.isInteger(days) &&
+    days >= 0 &&
+    ms >= 0 &&
+    ms % 1e3 === 0 &&
+    days * 864e5 + ms <= 8.64e15
+  ))
+    fail();
+
+  return writeDuration([days, ms]);
 };
 
 /**
@@ -1414,67 +1498,7 @@ const normalize = (
   options.maxCandidates = Math.min(positive(input.maxCandidates, 1e6)!, 2e6);
   options.maxOccurrences = Math.min(positive(input.maxOccurrences, 1e5)!, 2e5);
 
-  const { duration } = input;
-
-  if (duration == null) options.duration = null;
-  else {
-    // NOTE: Only a duration of the duration plugin is read (a number is a number of milliseconds),
-    // by how its length was given (`$x`, set by the plugin): exact time (milliseconds, or a unit of
-    // fixed length) by its total; days or weeks by their total in days; parts or ISO text by their
-    // parts, with days nominal (`weeks()` is the total's weeks and `milliseconds()` the total
-    // modulo 1000 there, so they aren't used). A duration of years or months, or one that isn't a
-    // number, is invalid.
-    const { $d: d, $ms: total, $x: kind } = <
-      {
-        $d: Record<string, number | undefined>;
-        $ms: number;
-        $x: number;
-      }
-    >(<unknown>duration);
-    let [days, ms] = factory.isDuration?.(duration)
-      ? total !== total || kind === 3 || (kind === 1 && (d["y"] || d["M"]))
-        ? [NaN, NaN]
-        : kind === 0
-          ? [0, total]
-          : kind === 2
-            ? [total / 864e5, 0]
-            : [
-                (d["w"] || 0) * 7 + (d["d"] || 0),
-                (d["h"] || 0) * 36e5 + (d["m"] || 0) * 6e4 + (d["s"] || 0) * 1e3 + (d["ms"] || 0),
-              ]
-      : typeof duration === "string"
-        ? (readDuration(duration) ?? [NaN, NaN])
-        : typeof duration === "number"
-          ? [0, duration]
-          : [NaN, NaN];
-    const whole = Math.trunc(days!);
-
-    // NOTE: A fraction of a day is time. Days and time of opposite signs combine by their total:
-    // negative days are time, and positive days lend whole days to make the time not negative
-    // (`{ days: 2, hours: -1 }` is 1 day 23 hours). RFC 5545 has whole seconds only, so any other
-    // time is invalid (a rounding error of a fraction of a day isn't one), and so is a total past
-    // the dates' range (8.64e15 milliseconds).
-    ms! += (days! - whole) * 864e5;
-
-    if (Math.abs(ms! - Math.round(ms! / 1e3) * 1e3) > 1e-6) fail();
-
-    ms = Math.round(ms!);
-    days = whole;
-
-    if (days < 0) {
-      ms += days * 864e5;
-      days = 0;
-    } else if (days && ms < 0) {
-      const borrow = Math.min(days, Math.ceil(-ms / 864e5));
-
-      days -= borrow;
-      ms += borrow * 864e5;
-    }
-
-    if (!(ms >= 0 && days * 864e5 + ms <= 8.64e15)) fail();
-
-    options.duration = writeDuration([days, ms]);
-  }
+  options.duration = input.duration == null ? null : durationOf(input.duration);
 
   return [options, f];
 };
@@ -1514,7 +1538,7 @@ class Recurrence {
       const [options, f] = normalize(input);
 
       this.options = options;
-      this.$u = options.duration ? readDuration(options.duration) : null;
+      this.$u = options.duration ? unpack(options.duration) : null;
       this.$r = compile(options, f);
     } catch {
       // NOTE: An object, so reading an option of an invalid rule doesn't throw.
@@ -1567,17 +1591,23 @@ class Recurrence {
     return result ?? null;
   }
 
-  // NOTE: The interval plugin adds `intervals`, and an interval as the range (see `wire` in it), the
-  // types of `from` and `to` are open for it.
+  // NOTE: The types of `from` and `to` are open for the interval plugin's range.
   between(from: unknown, to?: unknown, inclusive?: boolean): yugaType.Yuga[] {
+    return this.$b(from, to, !!inclusive, !!inclusive);
+  }
+
+  // NOTE: For the interval plugin (see `wire` in it), which reads an interval as the range of
+  // `between` (its start in, its end out) and adds `intervals`.
+  $b(from: unknown, to: unknown, startIncluded: boolean, endIncluded: boolean): yugaType.Yuga[] {
     const start = factory.$.epoch(<yugaType.Parsable>from);
     const end = factory.$.epoch(<yugaType.Parsable>to);
     const result: yugaType.Yuga[] = [];
 
-    for (const instance of stream(this, inclusive ? start : start + 1)) {
+    // NOTE: A number the stream only compares, never read as a date (one past the latest is fine).
+    for (const instance of stream(this, startIncluded ? start : start + 1)) {
       // NOTE: An invalid `to` (`NaN`) ends it too, and so does `maxOccurrences` (the same as `all`).
       if (
-        !(instance.$e < end || (inclusive && instance.$e === end)) ||
+        !(instance.$e < end || (endIncluded && instance.$e === end)) ||
         result.push(instance) >= this.$r.maxOccurrences
       )
         break;
@@ -2161,7 +2191,8 @@ const parse = (text: string, start?: yugaType.Parsable): yugaType.RecurrenceOpti
     } else fail();
   }
 
-  if (!("freq" in options)) fail();
+  // NOTE: An alarm that never ends would swallow the rest of the lines.
+  if (alarm || !("freq" in options)) fail();
 
   // NOTE: Floating times are in the default time zone, the same as strings without an offset.
   const floating = factory.$.zone({});

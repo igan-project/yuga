@@ -958,21 +958,22 @@ const rangeOf = (a: unknown, b: unknown, c: unknown): [unknown, unknown, unknown
  * Adds `intervals`, and an interval as the range of `between`, to the recurrence rules (their
  * prototype), whichever plugin is installed second does it.
  */
+type Bounded = (a: unknown, b: unknown, start: boolean, end: boolean) => yugaType.Yuga[];
+
 const wire = (rule: object): void => {
   const proto = <yugaType.Recurrence>rule;
-  const original = proto.between;
   proto.between = <never>function (this: yugaType.Recurrence, a: unknown, b: unknown, c: unknown) {
     const [from, to, inclusive] = rangeOf(a, b, c);
-
     // NOTE: An interval is half-open (`contains`) unless `inclusive` is given: its start is in, its
-    // end is out. The start is in by a millisecond before it, as a range of dates leaves it out.
-    return Reflect.apply(original, this, [
-      a instanceof Interval && b === undefined
-        ? factory.$.epoch(<yugaType.Parsable>from) - 1
-        : from,
+    // end is out.
+    const half = a instanceof Interval && inclusive === undefined;
+
+    return (<{ $b: Bounded }>(<unknown>this)).$b(
+      from,
       to,
-      inclusive,
-    ]);
+      half || !!inclusive,
+      !half && !!inclusive
+    );
   };
   proto.intervals = <never>(
     function (this: yugaType.Recurrence, a: unknown, b: unknown, c: unknown) {
@@ -989,11 +990,12 @@ const wire = (rule: object): void => {
       if (!span || !(start <= end)) return result;
 
       const [days, ms] = span;
+      // NOTE: Only compared with the end of an interval, never read as a date.
       const least = start + +!inclusive;
 
       // NOTE: Not before the earliest date, a look-back of the longest duration would be unreadable.
       for (const instance of this.occurrences(
-        Math.max(-8.64e15, least - ms - (days ? (days + 1) * day : 0))
+        Math.max(-8.64e15, start - ms - (days ? (days + 1) * day : 0))
       )) {
         if (instance.$e > end || (instance.$e === end && !inclusive)) break;
 
