@@ -5,7 +5,7 @@ import { test } from "@fast-check/vitest";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import * as arb from "./arbitraries.js";
-import { inNewYork, zoned } from "./helpers.js";
+import { zoned } from "./helpers.js";
 
 const units = ["ms", "s", "m", "h", "d", "w", "M", "Q", "y"] as const;
 
@@ -463,17 +463,22 @@ describe("diff", () => {
 
     // NOTE: Day.js's month anchors are its own `add`, which is wrong in a day the system's time zone
     // skipped (in Kiritimati, 1971-01-31 + 287 months is 1994-12-01, 1994-12-31 was skipped), Moment
-    // anchors the same way with its `add`, which isn't: it's the reference for months out of New
-    // York (`inNewYork`).
+    // anchors the same way with its `add`, which isn't: it's the reference for months. It's wrong
+    // in New York too, when the 1st of the anchor's month is the day DST starts (2001-04-01): its
+    // 2001-04-29 02:00 is 03:00, 1 hour (0.0013 of a month) off.
     test.prop([inRange, inRange], {
       numRuns: 400,
-      examples: [[786_189_660_000, 34_166_400_000]],
-    })("should match Day.js on any pair (Moment.js for months out of New York)", (a, b) => {
-      const months = !inNewYork();
-
+      examples: [
+        [786_189_660_000, 34_166_400_000],
+        // NOTE: Day.js anchors 1971-01-29 02:00 + 363 months on 2001-04-29 03:00, not 02:00.
+        [988_430_400_000, 33_980_400_000],
+        // NOTE: Day.js's anchors, 1 hour off, make the fraction differ in the 13th digit.
+        [33_894_000_000, 638_607_600_001],
+      ],
+    })("should match Day.js on any pair (Moment.js for months)", (a, b) => {
       for (const unit of [...units, "q"] as const) {
         const reference = (float?: boolean) =>
-          months && (unit === "M" || unit === "Q" || unit === "q" || unit === "y")
+          unit === "M" || unit === "Q" || unit === "q" || unit === "y"
             ? moment(a).diff(b, unit === "q" ? "Q" : unit, float)
             : dayjs(a).diff(b, dayjsUnit(unit), float);
 
