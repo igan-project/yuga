@@ -532,6 +532,10 @@ describe("Meridiem and optional-token gaps", () => {
 });
 
 describe("The cached system time zone", () => {
+  beforeAll(() => {
+    yuga.extend(customParseFormat);
+  });
+
   it("should default to today's date in the zone core cached, not the live one", () => {
     stubSystemZone("Pacific/Kiritimati");
     vi.useFakeTimers({ now: Date.UTC(2024, 5, 15, 12) });

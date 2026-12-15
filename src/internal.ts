@@ -238,7 +238,7 @@ export const timeClip = (epoch: number): number =>
 let systemZone: string | undefined;
 let systemFixed = "";
 
-export const systemKey = (): string => (systemZone ??= readSystemZone());
+const systemKey = (): string => (systemZone ??= readSystemZone());
 
 export const systemZoneId = (): string => systemKey() || systemFixed;
 

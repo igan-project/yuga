@@ -2,6 +2,7 @@ import { yuga } from "@/index.js";
 import { isDST } from "@/extension/is-dst/index.js";
 import { forgetSystemZone, fromWall } from "@/internal.js";
 import { parseZone } from "@/plugin/parse-zone/index.js";
+import { recurrence } from "@/plugin/recurrence/index.js";
 import { shift } from "@/plugin/shift/index.js";
 import moment from "moment";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
@@ -9,6 +10,7 @@ import { stubSystemZone, useSystemZone } from "./helpers.js";
 
 yuga.plug(parseZone);
 yuga.plug(shift);
+yuga.plug(recurrence);
 yuga.extend(isDST);
 
 // NOTE: Node.js only, excluded from the browser project (see `vitest.config.ts`): browsers can't
@@ -311,6 +313,36 @@ describe("A system time zone Date has the rules of", () => {
           offsetAt(Date.UTC(2024, Number(month) - 1, 15, 12)) * 6e4
       );
     }
+  });
+
+  it.each(["Etc/Unknown", "America/New_York"])(
+    "should start a shifted day a transition skips at the transition (%j)",
+    (id) => {
+      dstDate(id);
+
+      // NOTE: 02:30 on March 10th 2024 doesn't exist, the day starts at the transition (03:00 EDT).
+      expect(yuga.shifted("2024-03-10T12:00", { day: "02:30" }).startOf("day").valueOf()).toBe(
+        Date.UTC(2024, 2, 10, 7)
+      );
+      expect(yuga.shifted("2024-03-11T12:00", { day: "02:30" }).startOf("day").valueOf()).toBe(
+        Date.UTC(2024, 2, 11, 6, 30)
+      );
+    }
+  );
+
+  // NOTE: A walk over one-millisecond windows would hit the test's timeout.
+  it("should give no offset window for an empty id, and not walk Date's one-millisecond windows", () => {
+    dstDate("Etc/Unknown");
+
+    expect(yuga.$.offsetWindow(Date.UTC(2024, 0, 15), "")).toEqual([NaN, NaN, NaN]);
+
+    const rule = yuga.recurrence(
+      { freq: "monthly", byDay: ["MO", "TU", "WE", "TH", "FR"], bySetPos: [-1] },
+      yuga("2024-01-01T09:00")
+    );
+    const dates = rule.between("2024-01-01", "2025-01-01");
+
+    expect(dates.length).toBe(12);
   });
 
   it("should keep the standard offset of the system zone apart from an explicit fixed offset", () => {

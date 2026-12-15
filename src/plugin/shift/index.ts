@@ -434,6 +434,16 @@ export const shift: yugaType.Plugin<undefined> = (_, factory, yugaClass) => {
   };
 
   /**
+   * The offset in milliseconds of an epoch in the system's time zone, from the wall clock core
+   * reads for it (`NaN` for an invalid one).
+   */
+  const systemOffset = (epoch: number): number =>
+    factory.$.fromWall(
+      <never>factory.$.isoWallOf(yugaClass.create(epoch, undefined, undefined, "iso8601")),
+      "UTC"
+    ) - epoch;
+
+  /**
    * The epoch a shifted day starts at. When the time zone skips the start of the day, it starts at
    * the first moment after the gap (the transition), where `fromWall` moves the skipped time
    * forward by the gap.
@@ -443,8 +453,27 @@ export const shift: yugaType.Plugin<undefined> = (_, factory, yugaClass) => {
 
     if (epoch !== epoch) return epoch;
 
-    // NOTE: An empty id is the system's time zone, read the way core read it for the epoch.
-    const [start, , offset] = factory.$.offsetWindow(epoch, zone ?? "");
+    if (zone === undefined) {
+      // NOTE: The system's time zone is read the way core reads it (its fields), also when `Date`
+      // backs it and its offset windows are one millisecond wide: the first millisecond with the
+      // offset the moved epoch has, within a day before it (a transition is the only change).
+      const offset = systemOffset(epoch);
+
+      if (offset !== offset || epoch + offset === epochOfDay(p, day, 0, "UTC")) return epoch;
+
+      let [low, high] = [epoch - 864e5, epoch];
+
+      while (high - low > 1) {
+        const middle = low + Math.floor((high - low) / 2);
+
+        if (systemOffset(middle) === offset) high = middle;
+        else low = middle;
+      }
+
+      return systemOffset(low) === offset ? low : high;
+    }
+
+    const [start, , offset] = factory.$.offsetWindow(epoch, zone);
 
     // NOTE: The wall clock of the epoch (as UTC) isn't the one asked for when the zone skipped it.
     return offset === offset && epoch + offset !== epochOfDay(p, day, 0, "UTC") ? start : epoch;
