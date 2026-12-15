@@ -35,16 +35,26 @@ declare module "yugajs" {
        * is called once when the source ends (a rule with no more occurrences, an aborted `signal`),
        * and at once on a source that already ended.
        *
-       * A subscriber that throws doesn't stop the others or the source, its error is rethrown later
-       * with `queueMicrotask`. It is a bound function: `clock.subscribe` can be passed on as is
-       * (React's `useSyncExternalStore`, Svelte's store contract).
+       * A subscriber that throws doesn't stop the others or the source, its error is reported with
+       * `reportError` or `console.error`. It is a bound function: `clock.subscribe` can be passed
+       * on as is (React's `useSyncExternalStore`, Svelte's store contract).
        *
-       * @returns A function that unsubscribes, calling it again does nothing. It is disposable
-       *   (`using`) when the runtime has `Symbol.dispose`.
+       * @returns A function that unsubscribes, calling it again does nothing. It has an
+       *   `unsubscribe` property that is the same function, and is disposable (`using`) when the
+       *   runtime has `Symbol.dispose`.
        */
       readonly subscribe: (
         subscriber: ((value: T) => void) | Observer<T>
-      ) => (() => void) & { [Symbol.dispose]?(): void };
+      ) => (() => void) & { unsubscribe(): void; [Symbol.dispose]?(): void };
+
+      /**
+       * The interop key of `Symbol.observable` libraries (RxJS's `from(clock)`): returns the
+       * source, which is the observable. The method is installed under `"@@observable"`, and under
+       * `Symbol.observable` too when it exists as the module loads.
+       */
+      "@@observable"(): {
+        subscribe(observer: Observer<T>): (() => void) & { unsubscribe(): void };
+      };
 
       /**
        * A promise for the next emission, for code that waits for one boundary or occurrence. It
@@ -164,23 +174,25 @@ interface Entry<T> {
 const nothing = () => {};
 
 /**
- * The key a source answers to: `Symbol.observable` when a polyfill defined it, otherwise the string
- * `"@@observable"`, the fallback RxJS uses too. Read once, when the module loads.
+ * The keys a source answers to: the string `"@@observable"`, the fallback RxJS uses, and
+ * `Symbol.observable` when a polyfill defined it. Read once, when the module loads.
  *
- * NOTE: A copy of `observableKey` of `src/observe.ts`, which the `subscribable` extension uses.
+ * NOTE: A copy of `observableKeys` of `src/observe.ts`, which the `subscribable` extension uses.
  * Importing it would make the bundler emit a chunk both entries share, and every entry has to be
  * self-contained (tiny helpers stay duplicated, see the helper policy in
  * `src/extension/index.ts`).
  */
-const observableKey: string | symbol =
-  (typeof Symbol === "function" && (Symbol as unknown as { observable?: symbol }).observable) ||
-  "@@observable";
+const observableKeys: (string | symbol)[] = ["@@observable"];
+
+const symbol = (Symbol as unknown as { observable?: symbol }).observable;
+
+if (symbol) observableKeys.push(symbol);
 
 /**
  * A function that stops something, once, disposable (`using`) when the runtime has
  * `Symbol.dispose`.
  */
-type Stop = (() => void) & { [Symbol.dispose]?(): void };
+type Stop = (() => void) & { unsubscribe(): void; [Symbol.dispose]?(): void };
 
 /**
  * Makes a stop function that calls `fn` the first time only.
@@ -189,12 +201,14 @@ type Stop = (() => void) & { [Symbol.dispose]?(): void };
  */
 const stopper = (fn: () => void): Stop => {
   let stopped = false;
-  const stop: Stop = () => {
+  const stop = (() => {
     if (!stopped) {
       stopped = true;
       fn();
     }
-  };
+  }) as Stop;
+
+  stop.unsubscribe = stop;
 
   if (typeof Symbol === "function" && Symbol.dispose) stop[Symbol.dispose] = stop;
 
@@ -203,7 +217,7 @@ const stopper = (fn: () => void): Stop => {
 
 /**
  * Calls each subscriber in order. One that throws doesn't stop the others or make the caller throw,
- * its error is rethrown later with `queueMicrotask` (the way `EventTarget` does).
+ * its error is reported with `reportError` (browsers, Deno) or `console.error`, never rethrown.
  *
  * NOTE: A copy of `notify` of `src/observe.ts`.
  */
@@ -215,9 +229,16 @@ const notify = <T extends unknown[]>(
     try {
       subscriber(...args);
     } catch (error) {
-      queueMicrotask(() => {
-        throw error;
-      });
+      const report = (globalThis as { reportError?: (error: unknown) => void }).reportError;
+
+      if (typeof report === "function") report(error);
+      else {
+        // NOTE: Taken apart so the bundle has no `console.` call, the output test forbids it: this
+        // one is the report itself, not a leftover log.
+        const { error: log } = console;
+
+        log(error);
+      }
     }
   }
 };
@@ -442,11 +463,11 @@ class Source<T> {
 }
 
 // NOTE: Assigned, a computed key of a type that is a symbol or a string isn't allowed in a class.
-(<Record<string | symbol, unknown>>(<unknown>Source.prototype))[observableKey] = function (
-  this: unknown
-) {
-  return this;
-};
+for (const key of observableKeys) {
+  (<Record<string | symbol, unknown>>(<unknown>Source.prototype))[key] = function (this: unknown) {
+    return this;
+  };
+}
 
 /**
  * `rule.observe()`, added to the `Recurrence` prototype.

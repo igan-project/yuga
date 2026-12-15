@@ -301,11 +301,11 @@ describe("observable", () => {
       expect(vi.getTimerCount()).toBe(0);
     });
 
-    it("should call a subscriber on every emission, and rethrow a throwing one later", () => {
-      const queued: (() => void)[] = [];
+    it("should call every subscriber on every emission, and report a throwing one with reportError", () => {
+      const report = vi.fn<(error: unknown) => void>();
       const failure = new Error("failure");
 
-      vi.stubGlobal("queueMicrotask", (task: () => void) => queued.push(task));
+      vi.stubGlobal("reportError", report);
 
       const clock = yuga.every("second");
       const second = vi.fn<() => void>();
@@ -317,9 +317,57 @@ describe("observable", () => {
       vi.advanceTimersByTime(2000);
 
       expect(second).toHaveBeenCalledTimes(2);
-      expect(queued).toHaveLength(2);
-      expect(() => queued[0]!()).toThrow(failure);
+      expect(report).toHaveBeenCalledTimes(2);
+      expect(report).toHaveBeenNthCalledWith(1, failure);
       expect(vi.getTimerCount()).toBe(1);
+    });
+
+    it("should fall back to console.error without reportError, and never rethrow", async () => {
+      const error = vi.spyOn(console, "error").mockImplementation(() => {});
+      const queue = vi.fn<(task: () => void) => void>();
+      const failure = new Error("failure");
+
+      vi.stubGlobal("reportError", undefined);
+      vi.stubGlobal("queueMicrotask", queue);
+
+      const clock = yuga.every("second");
+      const second = vi.fn<() => void>();
+
+      clock.subscribe(() => {
+        throw failure;
+      });
+      clock.subscribe(second);
+
+      expect(() => vi.advanceTimersByTime(1000)).not.toThrow();
+
+      await Promise.resolve();
+
+      expect(second).toHaveBeenCalledOnce();
+      expect(error).toHaveBeenCalledExactlyOnceWith(failure);
+      expect(queue).not.toHaveBeenCalled();
+    });
+
+    it("should have unsubscribe, the same function as the stop", () => {
+      const clock = yuga.every("second");
+      const stop = clock.subscribe(() => {});
+
+      expect(stop.unsubscribe).toBe(stop);
+
+      stop.unsubscribe();
+      expect(vi.getTimerCount()).toBe(0);
+      stop.unsubscribe();
+      expect(vi.getTimerCount()).toBe(0);
+      expect(clock.subscribe(() => {}).unsubscribe).toBeTypeOf("function");
+    });
+
+    it("should have unsubscribe on the stop of an ended source too", () => {
+      const controller = new AbortController();
+
+      controller.abort();
+
+      const stop = yuga.every("second", { signal: controller.signal }).subscribe(() => {});
+
+      expect(stop.unsubscribe).toBe(stop);
     });
 
     it("should emit once on subscribe with immediate, and update current", () => {
@@ -532,28 +580,45 @@ describe("observable", () => {
       expect(received).toHaveLength(2);
     });
 
-    // NOTE: A browser doesn't load the module again (`vi.resetModules` only clears Node's), so it
-    // keeps the key it read first.
-    it.skipIf(browser)("should use the real symbol when Symbol.observable is present", async () => {
-      const symbol = Symbol("observable");
+    it("should answer to @@observable when Symbol.observable is absent", async () => {
+      expect((Symbol as unknown as { observable?: unknown }).observable).toBeUndefined();
 
-      Object.defineProperty(Symbol, "observable", {
-        value: symbol,
-        configurable: true,
-      });
+      const fresh = await load("observable");
+      const clock = fresh.every("second");
+      const prototype = Object.getPrototypeOf(clock);
 
-      try {
-        const fresh = await load("observable");
-        const clock = fresh.every("second");
-        const prototype = Object.getPrototypeOf(clock);
-
-        expect(prototype[symbol]).toBeTypeOf("function");
-        expect(prototype["@@observable"]).toBeUndefined();
-        expect(prototype[symbol].call(clock)).toBe(clock);
-      } finally {
-        delete (Symbol as unknown as { observable?: unknown }).observable;
-      }
+      expect(
+        Object.getOwnPropertySymbols(prototype).filter((key) => key !== Symbol.asyncIterator)
+      ).toEqual([]);
+      expect(prototype["@@observable"].call(clock)).toBe(clock);
     });
+
+    // NOTE: A browser doesn't load the module again (`vi.resetModules` only clears Node's), so it
+    // keeps the keys it read first.
+    it.skipIf(browser)(
+      "should answer to both the real symbol and @@observable when it is present",
+      async () => {
+        const symbol = Symbol("observable");
+
+        Object.defineProperty(Symbol, "observable", {
+          value: symbol,
+          configurable: true,
+        });
+
+        try {
+          const fresh = await load("observable");
+          const clock = fresh.every("second");
+          const prototype = Object.getPrototypeOf(clock);
+
+          expect(prototype[symbol]).toBeTypeOf("function");
+          expect(prototype["@@observable"]).toBeTypeOf("function");
+          expect(prototype[symbol].call(clock)).toBe(clock);
+          expect(prototype["@@observable"].call(clock)).toBe(clock);
+        } finally {
+          delete (Symbol as unknown as { observable?: unknown }).observable;
+        }
+      }
+    );
   });
 
   describe("once()", () => {
