@@ -629,7 +629,8 @@ class Interval {
     let current = start;
     let total = 0;
 
-    for (const key in parts) total += parts[key]! * (lengths[key] ?? NaN);
+    // NOTE: An unknown key is a `NaN` duration, `partsOf` has none of it.
+    for (const key in parts) total += parts[key]! * lengths[key]!;
 
     // NOTE: A step that doesn't move forward a millisecond (zero, negative or invalid) would land on
     // the same instant (or never reach the end). Each step is then about `total`, every moment

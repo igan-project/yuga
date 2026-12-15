@@ -6,7 +6,7 @@ import { interval } from "@/plugin/interval/index.js";
 import { test } from "@fast-check/vitest";
 import fc from "fast-check";
 import { DateTime, Duration, Interval } from "luxon";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { inspect } from "./helpers.js";
 import { zones } from "./arbitraries.js";
 import { checkRatio, useSystemZone } from "./helpers.js";
@@ -952,6 +952,44 @@ describe("Output", () => {
     }
 
     expect(spaces(far.formatRange())).toBe(spaces(expected));
+  });
+
+  it("should format the interval itself when no calendar can write its dates", () => {
+    const spy = vi.spyOn(Intl.DateTimeFormat.prototype, "formatRange").mockImplementation(() => {
+      throw new RangeError("Icu error");
+    });
+
+    try {
+      const range = yuga.interval("2024-05-15T00:00:00Z", "2024-05-17T00:00:00Z");
+
+      expect(range.formatRange()).toBe(range.format());
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("should keep formatting once more than 1000 formatters were built", () => {
+    const range = yuga.interval("2024-05-15T00:00:00Z", "2024-05-17T00:00:00Z").tz("UTC");
+    const expected = spaces(range.formatRange({ dateStyle: "long" }));
+
+    // NOTE: A name `Intl` doesn't read is still a formatter of its own.
+    for (let index = 0; index < 1100; index += 1) {
+      range.formatRange(<Intl.DateTimeFormatOptions>{ dateStyle: "long", [`x${index}`]: index });
+    }
+
+    expect(spaces(range.formatRange({ dateStyle: "long" }))).toBe(expected);
+  });
+
+  it("should not reuse a formatter of options Intl converts", () => {
+    const range = yuga.interval("2024-05-15T00:00:00Z", "2024-05-17T00:00:00Z").tz("UTC");
+    const expected = spaces(range.formatRange({ dateStyle: "long" }));
+
+    // NOTE: An object isn't one of the kinds of value a formatter is kept by, `Intl` ignores the
+    // option it doesn't read.
+    const options = <Intl.DateTimeFormatOptions>{ dateStyle: "long", x: {} };
+
+    expect(spaces(range.formatRange(options))).toBe(expected);
+    expect(spaces(range.formatRange(options))).toBe(expected);
   });
 });
 

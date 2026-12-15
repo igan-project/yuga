@@ -141,6 +141,9 @@ describe("ISO 8601 and RFC 9557 with yugajs/extension/iso", () => {
     "2024-05-32T10:20Z",
     "2024-05-15T10:20:30+24:00",
     "2024-05-15T10:20:30+2:00",
+    // NOTE: A week or ordinal date that doesn't exist, with a time zone.
+    "2023-W53-1T10:00[Europe/Paris]",
+    "2023-366T10:00[Europe/Paris]",
   ])("should be invalid for %s", (input) => {
     expect(yuga(input).isValid()).toBe(false);
   });

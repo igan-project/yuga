@@ -95,6 +95,21 @@ describe("System time zone", () => {
     expect(new Date(1971, 9, 31, 2).toISOString()).toBe("1971-10-31T01:00:00.000Z");
   });
 
+  it("should check the epochs against Date when the cached id is another zone's", () => {
+    env["TZ"] = "UTC";
+    // NOTE: The cached id is UTC's, which has London's offset at the instance but not a day before.
+    yuga(Date.UTC(1971, 9, 31, 5)).add(1, "day");
+    env["TZ"] = "Europe/London";
+
+    // NOTE: The start of the day is still BST's (`+01:00`), UTC's window doesn't have it.
+    expect(
+      yuga(Date.UTC(1971, 9, 31, 5))
+        .startOf("day")
+        .toISOString()
+    ).toBe("1971-10-30T23:00:00.000Z");
+    expect(new Date(1971, 9, 31).toISOString()).toBe("1971-10-30T23:00:00.000Z");
+  });
+
   it("should read a repeated wall clock after TZ changes once the cached id is forgotten", () => {
     // NOTE: The steps of the `it.fails` above, with the cached id forgotten (what `useSystemZone`
     // does in the tests).

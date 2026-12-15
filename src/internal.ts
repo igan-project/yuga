@@ -693,12 +693,13 @@ export const weekOfYear = (instance: yuga.Yuga, weekStart: number, minimalDays: 
 };
 
 /**
- * A whole number as a 32-bit integer (`-0` is `0`, `NaN` stays as is).
+ * A finite whole number as a 32-bit integer (`-0` is `0`). Offsets are finite: an epoch out of
+ * `Date`'s range is an invalid instance, which has the shared fields cache of `invalidFields`.
  *
  * NOTE: perf, a single non-integer value (`120` out of a division, `-0`) turns the fields cache
  * into an array of doubles, which makes every getter slower.
  */
-export const integer = (value: number): number => value | 0 || (value === value ? 0 : NaN);
+export const integer = (value: number): number => value | 0;
 
 /**
  * The fields cache of every invalid instance (see `fieldsAt`), shared: nothing writes to it (its

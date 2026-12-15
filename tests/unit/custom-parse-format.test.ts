@@ -147,6 +147,17 @@ describe("core with custom-parse-format", () => {
     delete yuga.$.parseTokens!["MM"];
   });
 
+  it("should match a token added to tokensMap and read nothing out of it", () => {
+    const tokensMap = <Record<string, string>>yuga.$.tokensMap;
+
+    tokensMap["R"] = "(\\d)";
+
+    // NOTE: The text is matched, no field is written (the same as `ddd`'s date).
+    expect(yuga("2024 5 3", "YYYY R M").valueOf()).toBe(new Date(2024, 2, 1).getTime());
+
+    delete tokensMap["R"];
+  });
+
   it("should read longer tokens first, whatever order they were added in", () => {
     const expected = new Date(2024, 0, 1 + 14 * 7).getTime();
     const parseTokens = (yuga.$.parseTokens ??= {});
