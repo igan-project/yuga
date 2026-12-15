@@ -255,6 +255,8 @@ class Source<T> {
   private timer: ReturnType<typeof setTimeout> | undefined;
   private done: boolean;
   private readonly plan: () => Plan<T> | null;
+  private readonly abort: () => void;
+  private readonly signal: AbortSignal | undefined;
 
   constructor(
     plan: () => Plan<T> | null,
@@ -265,7 +267,9 @@ class Source<T> {
     this.plan = plan;
     this.current = current;
     this.done = !!signal?.aborted;
-    signal?.addEventListener("abort", () => this.finish(), { once: true });
+    this.abort = () => this.finish();
+    this.signal = signal;
+    signal?.addEventListener("abort", this.abort, { once: true });
 
     this.subscribe = (subscriber) => {
       const observer = typeof subscriber === "function" ? undefined : subscriber;
@@ -288,7 +292,8 @@ class Source<T> {
 
       this.entries.push(entry);
 
-      if (fresh) {
+      // NOTE: A source that ends at once completes without the immediate value.
+      if (fresh && this.plan()) {
         this.current = fresh();
         notify([entry.next], this.current);
       }
@@ -313,20 +318,25 @@ class Source<T> {
   }
 
   [Symbol.asyncIterator](): AsyncIterableIterator<T> {
-    let wake: ((result: IteratorResult<T>) => void) | undefined;
+    let waiting: ((result: IteratorResult<T>) => void)[] = [];
     let latest: { value: T } | undefined;
     let ended = false;
 
     const end = () => {
+      const wakes = waiting;
+
       ended = true;
-      wake?.({ done: true, value: undefined });
-      wake = undefined;
+      latest = undefined;
+      waiting = [];
+
+      for (const wake of wakes) wake({ done: true, value: undefined });
     };
     const stop = this.subscribe({
       next(value) {
+        const wake = waiting.shift();
+
         if (wake) {
           wake({ done: false, value });
-          wake = undefined;
         } else {
           latest = { value };
         }
@@ -346,7 +356,7 @@ class Source<T> {
 
         if (ended) return Promise.resolve({ done: true, value: undefined });
 
-        return new Promise((resolve) => (wake = resolve));
+        return new Promise((resolve) => waiting.push(resolve));
       },
       return() {
         stop();
@@ -419,6 +429,7 @@ class Source<T> {
     const { entries, waiters } = this;
 
     this.done = true;
+    this.signal?.removeEventListener("abort", this.abort);
     this.entries = [];
     this.waiters = [];
     clearTimeout(this.timer);

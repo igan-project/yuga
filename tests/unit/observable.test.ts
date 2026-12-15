@@ -417,6 +417,39 @@ describe("observable", () => {
       expect(vi.getTimerCount()).toBe(0);
     });
 
+    it("should settle two pending next() calls in order, one per emission", async () => {
+      at("2024-05-15T10:20:30.000Z");
+
+      const iterator = yuga.every("second", { zone: "UTC" })[Symbol.asyncIterator]();
+      const [a, b] = [iterator.next(), iterator.next()];
+
+      await vi.advanceTimersByTimeAsync(1000);
+      expect((<yuga.Yuga>(await a).value).format("ss")).toBe("31");
+      await vi.advanceTimersByTimeAsync(1000);
+      expect((<yuga.Yuga>(await b).value).format("ss")).toBe("32");
+      await iterator.return!();
+    });
+
+    it("should resolve every pending next() as done after return()", async () => {
+      const iterator = yuga.every("second")[Symbol.asyncIterator]();
+      const pending = [iterator.next(), iterator.next(), iterator.next()];
+
+      await iterator.return!();
+
+      expect(await Promise.all(pending)).toEqual(
+        Array.from({ length: 3 }, () => ({ done: true, value: undefined }))
+      );
+    });
+
+    it("should not give a value kept before return() afterwards", async () => {
+      const iterator = yuga.every("second")[Symbol.asyncIterator]();
+
+      await vi.advanceTimersByTimeAsync(1000);
+      await iterator.return!();
+
+      expect(await iterator.next()).toEqual({ done: true, value: undefined });
+    });
+
     it("should start with the immediate value", async () => {
       at("2024-05-15T10:20:30.000Z");
 
@@ -425,6 +458,49 @@ describe("observable", () => {
 
       expect((<yuga.Yuga>(await iterator.next()).value).format("ss")).toBe("30");
       await iterator.return!();
+    });
+  });
+
+  describe("immediate on a source that ends at once", () => {
+    it.each([
+      ["an unknown zone", () => yuga.every("minute", { zone: "Nowhere/Land", immediate: true })],
+      ["an unknown unit", () => yuga.every(<never>"fortnight", { zone: "UTC", immediate: true })],
+    ])("should complete without emitting for %s", (_, make) => {
+      const next = vi.fn<() => void>();
+      const complete = vi.fn<() => void>();
+
+      make().subscribe({ next, complete });
+
+      expect(next).not.toHaveBeenCalled();
+      expect(complete).toHaveBeenCalledTimes(1);
+      expect(vi.getTimerCount()).toBe(0);
+    });
+  });
+
+  describe("a runtime without Symbol.dispose", () => {
+    it("should still stop without the disposable method", async () => {
+      const { dispose: _, ...rest } = Object.getOwnPropertyDescriptors(Symbol);
+      const real = Symbol;
+      const stub = Object.defineProperties((description?: string) => real(description), rest);
+
+      vi.stubGlobal("Symbol", stub);
+
+      const fresh = await load("observable");
+      const stop = fresh.every("second").subscribe(() => {});
+
+      expect(stop[Symbol.dispose]).toBeUndefined();
+      stop();
+      expect(vi.getTimerCount()).toBe(0);
+    });
+  });
+
+  describe("subscribing to an ended source", () => {
+    it("should accept a plain function without calling anything", () => {
+      const next = vi.fn<() => void>();
+
+      yuga.every("second", { signal: AbortSignal.abort() }).subscribe(next)();
+
+      expect(next).not.toHaveBeenCalled();
     });
   });
 
@@ -552,6 +628,34 @@ describe("observable", () => {
       await vi.advanceTimersByTimeAsync(5000);
       expect(next).toHaveBeenCalledTimes(1);
       expect(seen).toHaveLength(1);
+    });
+
+    it("should remove the abort listener when the source ends on its own", async () => {
+      at("2024-05-15T09:00:00.000Z");
+
+      const controller = new AbortController();
+      const remove = vi.spyOn(controller.signal, "removeEventListener");
+      const complete = vi.fn<() => void>();
+
+      daily(1).observe({ signal: controller.signal }).subscribe({ complete });
+      expect(remove).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(2 * 86400000);
+
+      expect(complete).toHaveBeenCalledTimes(1);
+      expect(remove).toHaveBeenCalledTimes(1);
+      expect(remove).toHaveBeenCalledWith("abort", expect.any(Function));
+    });
+
+    it("should keep the listener while the source can be reused, and remove it on abort", () => {
+      const controller = new AbortController();
+      const remove = vi.spyOn(controller.signal, "removeEventListener");
+      const clock = yuga.every("second", { signal: controller.signal });
+
+      clock.subscribe(() => {})();
+      expect(remove).not.toHaveBeenCalled();
+
+      controller.abort();
+      expect(remove).toHaveBeenCalledTimes(1);
     });
 
     it("should make a source that never emits for an already aborted signal", async () => {
