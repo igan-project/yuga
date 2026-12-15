@@ -835,6 +835,26 @@ describe("observable", () => {
       expect(remove).toHaveBeenCalledTimes(1);
     });
 
+    it("should ignore a signal that is not one, as if none was given", () => {
+      const bad = [new AbortController(), {}, { aborted: true }, "x", 1];
+
+      for (const signal of bad) {
+        const next = vi.fn<() => void>();
+        const clock = yuga.every("second", <never>{ signal });
+        const stop = clock.subscribe(next);
+
+        vi.advanceTimersByTime(1000);
+        expect(next).toHaveBeenCalledTimes(1);
+        stop();
+
+        const once = daily(5).observe(<never>{ signal });
+        const stopOnce = once.subscribe(() => {});
+
+        stopOnce();
+      }
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
     it("should make a source that never emits for an already aborted signal", async () => {
       const clock = yuga.every("second", { signal: AbortSignal.abort() });
       const next = vi.fn<() => void>();

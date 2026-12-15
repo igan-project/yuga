@@ -280,8 +280,10 @@ const makeSource = <T>(
   plan: () => Plan<T> | null,
   current: T | null,
   fresh?: () => T,
-  signal?: AbortSignal
+  input?: AbortSignal
 ): yugaType.Source<T, T> => {
+  // NOTE: Anything that isn't a signal (an `AbortController`, `{}`) is ignored, never thrown at.
+  const signal = typeof input?.addEventListener === "function" ? input : undefined;
   let entries: Entry<T>[] = [];
   let timer: ReturnType<typeof setTimeout> | undefined;
   let done = !!signal?.aborted;
