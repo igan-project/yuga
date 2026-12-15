@@ -152,6 +152,11 @@ const cached = <T>(cache: Map<string, T>, key: string, build: () => T): T => {
 const canonicals = new Map<string, string>();
 
 /**
+ * `yuga.$.calendar`, set when the extension is installed (`known` and `names` are read from it).
+ */
+let calendars: yuga.Utils["calendar"] = { id: "" };
+
+/**
  * Temporal's id of a calendar (`"islamicc"` is `"islamic-civil"`), `""` for an unknown one (or
  * anything but a string, where Temporal throws). Unknown ids aren't kept.
  */
@@ -159,11 +164,13 @@ const canonical = (id: unknown): string => {
   try {
     // NOTE: perf, nothing (most configs) isn't looked up, Temporal throws for it.
     return id
-      ? cached(
-          canonicals,
-          <string>id,
-          () => new Temporal.PlainDate(1970, 1, 1, <string>id).calendarId
-        )
+      ? calendars.known?.(<string>id)
+        ? <string>id
+        : cached(
+            canonicals,
+            <string>id,
+            () => new Temporal.PlainDate(1970, 1, 1, <string>id).calendarId
+          )
       : "";
   } catch {
     return "";
@@ -699,6 +706,7 @@ const instancePartOf = (
   style: "long" | "short",
   withDay?: boolean
 ): string =>
+  calendars.names?.(instance, type, style, withDay, locale.name) ??
   partOf(
     locale,
     idOf(instance.$k) || "gregory",
@@ -707,7 +715,8 @@ const instancePartOf = (
     type,
     style,
     withDay
-  ) ?? (type === "month" ? String(instance.M + 1) : "");
+  ) ??
+  (type === "month" ? String(instance.M + 1) : "");
 
 /**
  * The month names of a locale and an arithmetic calendar, by style and template form and by the
@@ -786,6 +795,7 @@ export const chronology: yuga.Extension<undefined> = (_, Yuga, factory) => {
   const { prototype } = Yuga;
   const { calendar: hooks, formatToken, isoWallOf } = factory.$;
 
+  calendars = hooks;
   intlName = factory.$.intlName;
   guess = <typeof guess>factory.tz.guess;
   const { daysInMonth } = prototype;

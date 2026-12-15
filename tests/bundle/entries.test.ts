@@ -37,6 +37,16 @@ const plugin = async (name: string, install: string) => {
 // NOTE: `yuga.utc("…")` and `yuga.tz` instead of the system's zone.
 const utc = (input: string) => yuga.utc(input);
 
+// NOTE: A calendar of 10 days a month and 10 months a year, from 2000-01-01 (the years are 100
+// days, a leap one has no extra).
+const day = (year: number, month: number, date: number) =>
+  Date.UTC(2000, 0, 1) / 864e5 + (year - 1) * 100 + (month - 1) * 10 + date - 1;
+const iso = (days: number) => {
+  const date = new Date(days * 864e5);
+
+  return { year: date.getUTCFullYear(), month: date.getUTCMonth() + 1, day: date.getUTCDate() };
+};
+
 describe("Extensions", () => {
   it("advanced-format: week years, hours 1-24, Unix, zones and ordinals", async () => {
     await extension("weeks", "weeks");
@@ -123,6 +133,52 @@ describe("Extensions", () => {
     expect(yuga.chronology("iso8601")).toBe("iso8601");
     expect(utc("2024-03-20").format("YYYY-MM-DD")).toBe("2024-03-20");
     expect(utc("2024-03-20").format("MMMM N yyyy")).toBe("March AD 2024");
+  });
+
+  it("custom-chronology: a registered calendar's fields, names and arithmetic", async () => {
+    await extension("chronology", "chronology");
+
+    const module = <Module>await import(/* @vite-ignore */ "yugajs/extension/custom-chronology");
+
+    expect(module["customChronology"]).toBeTypeOf("function");
+    tested.add("extension/custom-chronology");
+
+    const calendar = {
+      fieldsOf: ({ year, month, day: date }: { year: number; month: number; day: number }) => {
+        const days = Date.UTC(year, month - 1, date) / 864e5 - day(1, 1, 1);
+
+        return {
+          year: Math.floor(days / 100) + 1,
+          month: Math.floor((days % 100) / 10) + 1,
+          day: (days % 10) + 1,
+        };
+      },
+      isoOf: ({ year, month, day: date }: { year: number; month: number; day: number }) =>
+        iso(day(year + Math.floor((month - 1) / 10), ((((month - 1) % 10) + 10) % 10) + 1, date)),
+      addMonths: (
+        { year, month, day: date }: { year: number; month: number; day: number },
+        months: number
+      ) => {
+        const index = year * 10 + month - 1 + months;
+
+        return { year: Math.floor(index / 10), month: (index % 10) + 1, day: date };
+      },
+      daysInMonth: () => 10,
+      monthsInYear: () => 10,
+      names: () => ({ months: Array.from({ length: 10 }, (_, at) => `Decade ${at + 1}`) }),
+    };
+
+    yuga.extend(<yuga.Extension<unknown>>module["customChronology"], {
+      calendars: { decimal: calendar },
+    });
+
+    const date = yuga.utc("2000-01-25").chronology(<never>"decimal");
+
+    expect(date.format("YYYY-MM-DD MMMM")).toBe("0001-03-05 Decade 3");
+    expect(date.add(1, "month").format("YYYY-MM-DD")).toBe("0001-04-05");
+    expect(date.endOf("month").format("YYYY-MM-DD")).toBe("0001-03-10");
+    expect(date.daysInMonth()).toBe(10);
+    expect(yuga.utc("2000-01-25").chronology("hebrew").format("YYYY MMMM")).toBe("5760 Shevat");
   });
 
   it("custom-parse-format: formats, locales and strict parsing", async () => {

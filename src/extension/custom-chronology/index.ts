@@ -1,0 +1,511 @@
+import type { yuga } from "yugajs";
+
+type Instance = yuga.Yuga;
+
+/**
+ * A date in a calendar (or an ISO one): its year, its month from 1 and its day from 1.
+ */
+export interface CalendarDate {
+  year: number;
+  month: number;
+  day: number;
+}
+
+/**
+ * The fields of a date in a custom calendar, what `fieldsOf` returns.
+ */
+export interface CalendarFields extends CalendarDate {
+  /**
+   * The code of the era (`"ce"`), the key of `names(locale).eras`. For the era token `N`.
+   */
+  era?: string;
+
+  /**
+   * The year within the era, for the era year token `yyyy` (the year by default).
+   */
+  eraYear?: number;
+
+  /**
+   * The code of the month (`"M01"`), the same in every year, for `monthCode()` (`"M"` and the
+   * month's number by default).
+   */
+  monthCode?: string;
+}
+
+/**
+ * The names of a calendar in a locale.
+ */
+export interface CalendarNames {
+  /**
+   * The names of the months, from the first month (`MMMM`).
+   */
+  months: string[];
+
+  /**
+   * The short names of the months (`MMM`), `months` by default.
+   */
+  monthsShort?: string[];
+
+  /**
+   * The names of the eras by the era code `fieldsOf` returns (`N` and `NNNN`).
+   */
+  eras?: Record<string, string>;
+}
+
+/**
+ * A calendar that `Temporal` and `Intl` don't know. Every function is called with whole numbers
+ * only, and must not depend on the time zone or the time of day: dates are the calendar's days. One
+ * that throws or returns anything but the type given makes the instance invalid.
+ */
+export interface Calendar {
+  /**
+   * The calendar's date of an ISO date (the proleptic Gregorian one, the month from 1).
+   */
+  fieldsOf(iso: CalendarDate): CalendarFields;
+
+  /**
+   * The ISO date of a date in the calendar. A month or a day past the end carries over to the next
+   * year or month, and one before the start to the previous (month 13 of a 12-month year is the
+   * first month of the next, month 0 is the last of the previous): `set` and the parsing of
+   * `yuga(text, { format, chronology })` rely on it.
+   */
+  isoOf(date: CalendarDate): CalendarDate;
+
+  /**
+   * The date `months` months after another (or before it when negative), its day kept when the new
+   * month has it and the month's last day otherwise (the clamping of `add`). The result is the
+   * calendar's date.
+   */
+  addMonths(date: CalendarDate, months: number): CalendarDate;
+
+  /**
+   * The days in a month of a year (the month from 1).
+   */
+  daysInMonth(year: number, month: number): number;
+
+  /**
+   * The months in a year.
+   */
+  monthsInYear(year: number): number;
+
+  /**
+   * Whether a year is a leap year, for `isLeapYear()`. By default a year is a leap year when it is
+   * longer than the year before it or the one after it.
+   */
+  inLeapYear?(year: number): boolean;
+
+  /**
+   * The names of the calendar in a locale (the locale's name, `"en"`), for the tokens `MMMM`,
+   * `MMM`, `N` and `NNNN` of `format`. A month is its number when there are none.
+   */
+  names?(locale: string): CalendarNames;
+}
+
+/**
+ * The options of `customChronology`.
+ */
+export interface CustomChronologyOptions {
+  /**
+   * The calendars by id. A calendar missing one of the functions `fieldsOf`, `isoOf`, `addMonths`,
+   * `daysInMonth` and `monthsInYear` isn't registered (its id is unknown, as any unknown id of
+   * `chronology()`).
+   */
+  calendars: Record<string, Calendar>;
+}
+
+/**
+ * The calendar's date of a call: whole numbers (and a positive day and month for a calendar's
+ * date), `undefined` for anything else or when it throws.
+ */
+const read = <T extends CalendarDate>(call: () => T, iso?: boolean): T | undefined => {
+  try {
+    const value = call();
+    const { year, month, day } = value;
+
+    return Number.isInteger(year) &&
+      Number.isInteger(month) &&
+      Number.isInteger(day) &&
+      (iso ? month >= 1 && month <= 12 && day >= 1 && day <= 31 : month >= 1 && day >= 1)
+      ? value
+      : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
+/**
+ * A whole number a calendar returned, `NaN` for anything else or when it throws.
+ */
+const count = (call: () => unknown): number => {
+  try {
+    const value = <number>call();
+
+    return Number.isInteger(value) ? value : NaN;
+  } catch {
+    return NaN;
+  }
+};
+
+/**
+ * The days since 1970-01-01 of an ISO date (the month from 1), `NaN` past the range of dates.
+ */
+const dayOf = ({ year, month, day }: CalendarDate): number => {
+  const date = new Date(0);
+
+  date.setUTCFullYear(year, month - 1, day);
+
+  return date.getTime() / 864e5;
+};
+
+/**
+ * Registers calendars that `Temporal` and `Intl` don't know (a fiscal 4-4-5 calendar, the Jalali
+ * calendar…), as chronologies of `yugajs/extension/chronology`, which must be installed first:
+ * `chronology(id)`, `yuga.chronology(id)` and the `chronology` of a config then read the calendar's
+ * years, months and dates, and `format`, `add`, `startOf`, `endOf`, `diff`, `set`, `daysInMonth()`,
+ * `dayOfYear()`, `isLeapYear()` and `monthCode()` work in it. Without `chronology` installed it
+ * does nothing. `yugajs/extension/custom-chronology`.
+ *
+ * ```ts
+ * yuga.extend(chronology);
+ * yuga.extend(customChronology, {
+ *   calendars: { "fiscal-445": { fieldsOf, isoOf, addMonths, daysInMonth, monthsInYear } },
+ * });
+ *
+ * yuga("2024-08-12").chronology("fiscal-445").format("YYYY-MM-DD");
+ * ```
+ *
+ * A registered id joins the `yuga.Chronology` type by declaration merging, in any module of the
+ * project: `{ "fiscal-445": true }` added to the interface `yuga.Chronologies` (a `declare module
+ * 'yugajs'` block with `export namespace yuga { export interface Chronologies { … } }`, the way the
+ * interface's own documentation shows).
+ *
+ * NOTE: It never throws. A calendar function that throws or returns something that isn't a date
+ * makes the instance invalid (`"Invalid Date"`, `NaN` getters), and a calendar missing a function
+ * isn't registered. The parsing of month names (`MMMM`) in other calendars is
+ * `custom-parse-format`'s limit, use numbers.
+ *
+ * NOTE: A registered id replaces a built-in calendar of the same id.
+ */
+export const customChronology: yuga.Extension<CustomChronologyOptions> = (
+  options,
+  Yuga,
+  factory
+) => {
+  const { prototype } = Yuga;
+  const { calendar: hooks, formatToken, isoWallOf } = factory.$;
+  const fromWall = <(wall: number[], zone?: string, prefer?: Instance) => number>factory.$.fromWall;
+  const calendars = new Map<string, Calendar>();
+
+  // NOTE: Without the chronology extension there are no hooks to take over.
+  if (!hooks.fields) return;
+
+  try {
+    for (const [id, calendar] of Object.entries(options.calendars))
+      if (
+        ["fieldsOf", "isoOf", "addMonths", "daysInMonth", "monthsInYear"].every(
+          (name) => typeof (<Record<string, unknown>>(<unknown>calendar))?.[name] === "function"
+        )
+      )
+        calendars.set(id, calendar);
+  } catch {
+    // NOTE: Options that aren't an object register nothing.
+  }
+
+  const before = { ...hooks };
+  const calendarOf = (instance: Instance | yuga.Config): Calendar | undefined =>
+    calendars.get((<Instance>instance).$k ?? hooks.chronology!(<yuga.Config>instance));
+
+  /**
+   * The calendar's fields of an instance, `undefined` when invalid.
+   */
+  const fieldsOf = (instance: Instance, calendar: Calendar): CalendarFields | undefined => {
+    const [year, month, day] = isoWallOf(instance);
+
+    return instance.$v
+      ? read(() => calendar.fieldsOf({ year: year!, month: month! + 1, day: day! }))
+      : undefined;
+  };
+
+  hooks.known = (id) => calendars.has(id) || before.known?.(id);
+
+  hooks.fields = (instance, config) => {
+    const id = config ? hooks.chronology!(config) : instance.$k;
+    const calendar = calendars.get(id);
+
+    if (!calendar) return before.fields!(instance, config);
+
+    const writable = <{ $k: string; $e: number; $c?: number[] }>(<unknown>instance);
+
+    writable.$k = id;
+
+    if (!instance.$v) return undefined;
+
+    // NOTE: The ISO fields are built first, as the chronology extension does.
+    writable.$c = undefined;
+    instance.year();
+
+    const fields = writable.$c!;
+    const date = read(() =>
+      calendar.fieldsOf({ year: fields[0]!, month: fields[1]! + 1, day: fields[2]! })
+    );
+
+    fields[10] = fields[0]!;
+    fields[11] = fields[1]!;
+    fields[12] = fields[2]!;
+
+    if (!date) {
+      // NOTE: A date the calendar can't give is an invalid instance.
+      writable.$e = NaN;
+      writable.$c = undefined;
+
+      return undefined;
+    }
+
+    fields[0] = date.year | 0;
+    fields[1] = (date.month - 1) | 0;
+    fields[2] = date.day | 0;
+
+    return fields;
+  };
+
+  hooks.fromWall = (of, wall, zone, prefer) => {
+    const calendar = calendarOf(of);
+
+    if (!calendar) return before.fromWall!(of, wall, zone, prefer);
+
+    const [year, month, day, ...time] = wall;
+    const iso =
+      Number.isFinite(year! + month! + day!) &&
+      read(
+        () =>
+          calendar.isoOf({
+            year: Math.trunc(year!),
+            month: Math.trunc(month!) + 1,
+            day: Math.trunc(day!),
+          }),
+        true
+      );
+
+    return iso ? fromWall([iso.year, iso.month - 1, iso.day, ...time], zone, prefer) : NaN;
+  };
+
+  /**
+   * The epoch of the start of an ISO date's day.
+   */
+  const startOfDay = (date: CalendarDate, zone: string | undefined, days = 0): number =>
+    (<(wall: number[], zone?: string) => number>fromWall)(
+      [date.year, date.month - 1, date.day + days, 0, 0, 0, 0],
+      zone
+    );
+
+  hooks.add = (instance, value, unit, prefer) => {
+    const calendar = calendars.get(instance.$k);
+
+    if (!calendar) return before.add!(instance, value, unit, prefer);
+
+    const own = fieldsOf(instance, calendar);
+    const whole = Math.trunc(value);
+    const months = unit === "y" ? 0 : whole * (unit === "q" ? 3 : 1);
+    const years = unit === "y" ? whole : 0;
+
+    if (!own || !(Math.abs(years * 12 + months) < 1e8)) return NaN;
+    if (!years && !months) return instance.$e;
+
+    let date: CalendarDate | undefined = own;
+
+    if (years) {
+      const year = own.year + years;
+      const month = Math.min(
+        own.month,
+        count(() => calendar.monthsInYear(year))
+      );
+
+      date = read(() => ({
+        year,
+        month,
+        day: Math.min(own.day, calendar.daysInMonth(year, month)),
+      }));
+    }
+
+    const moved = date && months ? read(() => calendar.addMonths(date!, months)) : date;
+    const iso = moved && read(() => calendar.isoOf(moved), true);
+
+    return iso
+      ? fromWall(
+          [iso.year, iso.month - 1, iso.day, instance.h, instance.m, instance.s, instance.ms],
+          instance.$z,
+          prefer ? instance : undefined
+        )
+      : NaN;
+  };
+
+  hooks.bounds = (instance, unit, weekStart, which) => {
+    const calendar = calendars.get(instance.$k);
+
+    if (!calendar) return before.bounds!(instance, unit, weekStart, which);
+
+    const own = fieldsOf(instance, calendar);
+    const [year, month, day] = isoWallOf(instance);
+    const today = { year: year!, month: month! + 1, day: day! };
+    let from: CalendarDate | undefined = today;
+    let to: CalendarDate | undefined;
+    let days = 1;
+
+    if (!own) return [NaN, NaN];
+
+    if (unit === "d" || unit === "D" || unit === "w") {
+      // NOTE: A day is the same in every calendar, the ISO date's.
+      if (unit === "w") {
+        days = 7;
+        from = { ...today, day: today.day - ((instance.d - weekStart + 7) % 7) };
+      }
+    } else {
+      // NOTE: Quarters are 3 months from the first of the year, by position.
+      const first = unit === "y" ? 1 : own.month - (unit === "q" ? (own.month - 1) % 3 : 0);
+      const length = unit === "y" ? 0 : unit === "q" ? 3 : 1;
+
+      from = read(() => calendar.isoOf({ year: own.year, month: first, day: 1 }), true);
+      to = read(
+        () =>
+          calendar.isoOf(
+            unit === "y"
+              ? { year: own.year + 1, month: 1, day: 1 }
+              : { year: own.year, month: first + length, day: 1 }
+          ),
+        true
+      );
+
+      if (!from || !to) return [NaN, NaN];
+    }
+
+    const start = which === 2 ? NaN : startOfDay(from!, instance.$z);
+    const end =
+      which === 1
+        ? NaN
+        : (to ? startOfDay(to, instance.$z) : startOfDay(from!, instance.$z, days)) - 1;
+
+    return [start, end];
+  };
+
+  hooks.months = (a, b) => {
+    const calendar = calendars.get(a.$k);
+
+    if (!calendar) return before.months!(a, b);
+
+    // NOTE: The months from the month of `a` to the one of `b`, by the years' months.
+    let total = b.M - a.M;
+
+    if (!a.$v || !b.$v) return NaN;
+
+    for (let year = Math.min(a.y, b.y); year < Math.max(a.y, b.y); year++)
+      total += (b.y > a.y ? 1 : -1) * count(() => calendar.monthsInYear(year));
+
+    return total;
+  };
+
+  /**
+   * The ISO date of the first day of a year.
+   */
+  const firstOf = (calendar: Calendar, year: number) =>
+    read(() => calendar.isoOf({ year, month: 1, day: 1 }), true);
+
+  hooks.dayOfYear = (instance) => {
+    const calendar = calendars.get(instance.$k);
+
+    if (!calendar) return before.dayOfYear!(instance);
+
+    const [year, month, day] = isoWallOf(instance);
+    const first = instance.$v && firstOf(calendar, instance.y);
+
+    return first
+      ? Math.round(dayOf({ year: year!, month: month! + 1, day: day! }) - dayOf(first)) + 1
+      : NaN;
+  };
+
+  hooks.inLeapYear = (instance) => {
+    const calendar = calendars.get(instance.$k);
+
+    if (!calendar) return before.inLeapYear!(instance);
+    if (!instance.$v) return false;
+
+    const { y } = instance;
+
+    try {
+      if (calendar.inLeapYear) return calendar.inLeapYear(y) === true;
+
+      const length = (year: number) => {
+        const first = firstOf(calendar, year);
+        const next = firstOf(calendar, year + 1);
+
+        return first && next ? dayOf(next) - dayOf(first) : NaN;
+      };
+      const days = length(y);
+
+      return days > length(y - 1) || days > length(y + 1);
+    } catch {
+      return false;
+    }
+  };
+
+  const { daysInMonth, monthCode } = prototype;
+
+  prototype.daysInMonth = function (this: Instance) {
+    const calendar = calendars.get(this.$k);
+
+    return calendar
+      ? this.$v
+        ? count(() => calendar.daysInMonth(this.y, this.M + 1))
+        : NaN
+      : daysInMonth.call(this);
+  };
+
+  prototype.monthCode = function (this: Instance) {
+    const calendar = calendars.get(this.$k);
+
+    if (!calendar) return monthCode.call(this);
+
+    const own = fieldsOf(this, calendar);
+    const code = own?.monthCode;
+
+    return own ? (typeof code === "string" ? code : `M${String(this.M + 1).padStart(2, "0")}`) : "";
+  };
+
+  hooks.names = (instance, type, style, withDay, locale) => {
+    const calendar = calendars.get(instance.$k);
+
+    if (!calendar) return before.names?.(instance, type, style, withDay, locale);
+
+    let name: unknown;
+
+    try {
+      const own = fieldsOf(instance, calendar);
+      const names = calendar.names?.(locale);
+
+      name =
+        type === "era"
+          ? names?.eras?.[own?.era ?? ""]
+          : (style === "short" && names?.monthsShort ? names.monthsShort : names?.months)?.[
+              instance.M
+            ];
+    } catch {
+      // NOTE: No name, below.
+    }
+
+    // NOTE: Never `Intl`'s, it ignores a calendar it doesn't know (the locale's own is used).
+    return typeof name === "string" ? name : type === "month" ? String(instance.M + 1) : "";
+  };
+
+  // NOTE: The era year, the year by default.
+  const other = formatToken("yyyy", (instance, locale, format) => {
+    const calendar = calendars.get(instance.$k);
+
+    if (!calendar) return other!(instance, locale, format);
+
+    const own = fieldsOf(instance, calendar);
+
+    return String(own ? (Number.isInteger(own.eraYear) ? own.eraYear : own.year) : NaN).padStart(
+      4,
+      "0"
+    );
+  });
+};

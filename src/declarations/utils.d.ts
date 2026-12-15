@@ -178,6 +178,28 @@ declare module "yugajs" {
         chronology?: (config: Config) => string;
 
         /**
+         * Whether a chronology id is valid although `Intl` and Temporal don't know it (a calendar
+         * `yugajs/extension/custom-chronology` registers): `true` makes it a chronology of
+         * `chronology()`, `yuga.chronology(id)` and the config. `false` or `undefined` leaves it to
+         * `Temporal`, which ignores an unknown one.
+         */
+        known?: (id: string) => boolean | undefined;
+
+        /**
+         * The name of an instance's month or era in a calendar that `Intl` doesn't know, for the
+         * tokens `MMMM`, `MMM`, `N` and `NNNN` (`style` is `"long"` or `"short"`, `withDay` is
+         * whether the month is written with its day, `D MMMM`): `undefined` goes on to `Intl`'s. It
+         * is asked for every instance in a calendar other than ISO's and Gregorian's.
+         */
+        names?: (
+          instance: Yuga,
+          type: "month" | "era",
+          style: "long" | "short",
+          withDay: boolean | undefined,
+          locale: string
+        ) => string | undefined;
+
+        /**
          * The unit fields of an instance in its calendar, `[y, M, D, h, m, s, ms, d, offset,
          * window]` (the ISO calendar's, see `fieldsAt`, are built by reading one of them): called
          * when an instance is created, it sets and returns the fields to use, with the ISO year,

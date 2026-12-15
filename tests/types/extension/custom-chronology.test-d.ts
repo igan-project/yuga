@@ -1,0 +1,46 @@
+import { test } from "vitest";
+import { yuga } from "yugajs";
+import { chronology } from "yugajs/extension/chronology";
+import {
+  customChronology,
+  type Calendar,
+  type CalendarDate,
+  type CustomChronologyOptions,
+} from "yugajs/extension/custom-chronology";
+
+// NOTE: A registered id joins `yuga.Chronology`, through declaration merging.
+declare module "yugajs" {
+  export namespace yuga {
+    export interface Chronologies {
+      "fiscal-445": true;
+    }
+  }
+}
+
+const calendar: Calendar = {
+  fieldsOf: ({ year, month, day }) => ({ year, month, day, era: "fy", eraYear: year }),
+  isoOf: (date) => date,
+  addMonths: (date: CalendarDate, months: number) => ({ ...date, month: date.month + months }),
+  daysInMonth: () => 28,
+  monthsInYear: () => 12,
+  inLeapYear: () => false,
+  names: () => ({ months: ["Period 1"], monthsShort: ["P1"], eras: { fy: "Fiscal Year" } }),
+};
+const options: CustomChronologyOptions = { calendars: { "fiscal-445": calendar } };
+
+yuga.extend(chronology);
+yuga.extend(customChronology, options);
+
+export const fiscal: yuga.Yuga = yuga("2024-08-12").chronology("fiscal-445");
+export const id: yuga.Chronology = "fiscal-445";
+export const config: yuga.Yuga = yuga("2024-08-12", { chronology: "fiscal-445" });
+export const global: string = yuga.chronology("fiscal-445");
+
+// @ts-expect-error -- an id nobody registered (or merged) isn't a chronology.
+yuga("2024-08-12").chronology("fiscal-454");
+// @ts-expect-error -- the calendars are required.
+yuga.extend(customChronology, {});
+// @ts-expect-error -- and so are the functions of a calendar.
+yuga.extend(customChronology, { calendars: { x: { fieldsOf: calendar.fieldsOf } } });
+
+test("extension/custom-chronology types", () => {});
