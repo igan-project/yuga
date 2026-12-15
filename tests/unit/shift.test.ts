@@ -791,6 +791,7 @@ describe.runIf(node)("Installing", () => {
 
     expect(value.week()).toBe(3);
     expect(value.format("w [W]")).toBe("3 W");
+    expect(lib("2024-08-12").format("w")).toBe("w");
     expect(value.startOf("week").toISOString()).toBe("2024-08-12T00:00:00.000Z");
     expect((<Record<string, unknown>>(<unknown>value))["isoWeek"]).toBeUndefined();
     expect(lib("2024-08-12").week()).toBe(
@@ -804,6 +805,89 @@ describe.runIf(node)("Installing", () => {
 
     lib.plug(module.shift);
     expect(lib.shifted("2024-08-12", { year: "08-01" }, { zone: "UTC" }).year()).toBe(2025);
+  });
+});
+
+/**
+ * A normal instance.
+ */
+const plain = () => yuga("2024-02-10T08:00", { zone: "UTC" });
+
+describe("Fallbacks", () => {
+  it("should leave a normal instance to core", () => {
+    expect(plain().daysInMonth()).toBe(29);
+    expect(plain().month(0).format("YYYY-MM-DD")).toBe("2024-01-10");
+    expect(plain().diff(yuga("2024-05-10T08:00", { zone: "UTC" }), "month")).toBe(-3);
+    expect(plain().format("w")).toBe(String(plain().week()));
+    expect(plain().hour(5.5).format("HH")).toBe("05");
+    expect(plain().add(1, "month").format("YYYY-MM-DD")).toBe("2024-03-10");
+    expect(plain().startOf("month").format("YYYY-MM-DD")).toBe("2024-02-01");
+  });
+
+  it("should count the months to a normal, an invalid and another shifted instance", () => {
+    const value = at("2024-08-12");
+
+    expect(Number.isFinite(value.diff(plain(), "month"))).toBe(true);
+    expect(Number.isNaN(value.diff(yuga.shifted("nope", {}), "month"))).toBe(true);
+    for (const [a, b] of [
+      [at("2024-08-12", { month: 5 }), at("2024-10-02", { month: 20 })],
+      [at("2024-10-02", { month: 20 }), at("2024-08-12", { month: 5 })],
+    ] as const)
+      expect(typeof a.diff(b, "month")).toBe("number");
+  });
+
+  it("should count the exact difference in the ISO calendar's periods", () => {
+    const value = at("2024-08-12", { year: "08-01" });
+    const later = at("2024-10-12", { year: "08-01" });
+
+    expect(value.diff(later, "month", { exact: true })).toBe(
+      value.unshift().diff(later.unshift(), "month", { exact: true })
+    );
+    expect(value.diff(later, "day", { exact: false })).toBe(-61);
+  });
+
+  it("should add an object as core does", () => {
+    const value = <never>{ days: 1 };
+
+    expect(String(at("2024-08-12", { year: "08-01" }).add(value))).toBe(String(plain().add(value)));
+  });
+
+  it("should keep the shifts of an instance read again in the ISO or the Gregorian calendar", () => {
+    const value = at("2024-08-12", { year: "08-01" });
+
+    expect(yuga(value, { chronology: "iso8601" }).year()).toBe(2025);
+    expect(yuga(value, { chronology: "gregory" }).year()).toBe(2025);
+    expect(yuga(value, { chronology: "persian" }).isValid()).toBe(false);
+  });
+
+  it("should forget the shifts it parsed after a thousand of them", () => {
+    for (let day = 1; day <= 28; day++)
+      for (let month = 1; month <= 31; month++)
+        for (const week of [0, 1, 2])
+          at("2024-08-12", { month, week, year: `01-${String(day).padStart(2, "0")}` });
+    expect(at("2024-08-12", { year: "08-01" }).year()).toBe(2025);
+  });
+
+  it("should name a month a locale doesn't have as an empty string", () => {
+    const empty = { ...yuga.en, name: "shift-empty", months: [], monthsShort: undefined };
+    const value = at("2024-08-12", { year: "08-01" }).locale(<never>empty);
+
+    expect(value.format("MMMM|MMM")).toBe("|");
+  });
+
+  it("should be invalid when the calendar's hooks were replaced", () => {
+    const hooks = <Record<string, PropertyDescriptor>>(
+      Object.getOwnPropertyDescriptors((<{ $: { calendar: object } }>(<unknown>yuga)).$.calendar)
+    );
+    const calendar = (<{ $: { calendar: object } }>(<unknown>yuga)).$.calendar;
+
+    try {
+      Object.defineProperty(calendar, "fields", { configurable: true, value: undefined });
+      expect(at("2024-08-12", { year: "08-01" }).isValid()).toBe(false);
+    } finally {
+      Object.defineProperty(calendar, "fields", hooks["fields"]!);
+    }
+    expect(at("2024-08-12", { year: "08-01" }).year()).toBe(2025);
   });
 });
 

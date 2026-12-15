@@ -387,8 +387,7 @@ export const shift: yugaType.Plugin<undefined> = (_, factory, yugaClass) => {
   /**
    * The fields of an instance, `undefined` for an invalid or a normal one.
    */
-  const fieldsOf = (instance: Instance): number[] =>
-    (<Writable>(<unknown>instance)).$c ?? (instance.year(), (<Writable>(<unknown>instance)).$c!);
+  const fieldsOf = (instance: Instance): number[] => (<Writable>(<unknown>instance)).$c!;
 
   /**
    * The shifts and the fields of a shifted instance.
@@ -618,7 +617,8 @@ export const shift: yugaType.Plugin<undefined> = (_, factory, yugaClass) => {
 
     if (!p) return previous(a, b);
 
-    return b.$k === a.$k && b.$v ? fieldsOf(b)[MONTH]! - fieldsOf(a)[MONTH]! : undefined;
+    // NOTE: `diff` moves the other instance into the chronology of the first and checks it is valid.
+    return fieldsOf(b)[MONTH]! - fieldsOf(a)[MONTH]!;
   });
 
   hook("dayOfYear", (previous) => (instance) => {
@@ -820,7 +820,7 @@ export const shift: yugaType.Plugin<undefined> = (_, factory, yugaClass) => {
 
     // NOTE: Without the hooks installed (a calendar hook of another extension replaced them) the
     // fields would be the real ones, which isn't a shifted instance.
-    return !p || !iso || !result.$v || ((<Writable>(<unknown>result)).$c?.length ?? 0) > 10
+    return !p || !iso || !result.$v || <number>(<Writable>(<unknown>result)).$c?.length > 10
       ? result
       : invalid(result);
   };
