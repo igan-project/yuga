@@ -210,7 +210,11 @@ const rounds = 3;
  * median of three: the typical round, as a task's is, that one hiccup of the machine (the CPU's
  * frequency, a neighbor on a shared runner) cannot move. The fastest of the rounds, kept before,
  * sat below where every task is measured: it made every net time too high, and a getter that costs
- * no more than the loop around it (luxon's) beat the floor by up to 10%.
+ * no more than the loop around it (luxon's) beat the floor by up to 10%. The rounds are ranked by
+ * `throughput.mean`, the number the report reads (`hz`) and takes the floor's time from (`1 / hz`),
+ * not by `latency.mean`, which can rank them differently. With fewer completed rounds (aborted or
+ * failed), the middle of what is left would be the slower of two, so there is no floor: the group
+ * runs without the baseline task and the report subtracts nothing.
  */
 const measure = async (fn: () => unknown, time: number, signal: AbortSignal) => {
   const results: Completed[] = [];
@@ -229,7 +233,9 @@ const measure = async (fn: () => unknown, time: number, signal: AbortSignal) => 
     if (timed?.result.state === "completed") results.push(timed.result);
   }
 
-  return results.toSorted((a, b) => a.latency.mean - b.latency.mean)[results.length >> 1];
+  return results.length === rounds
+    ? results.toSorted((a, b) => a.throughput.mean - b.throughput.mean)[rounds >> 1]
+    : undefined;
 };
 
 /**
