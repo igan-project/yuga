@@ -523,9 +523,7 @@ describe("Splitting", () => {
   // NOTE: Fractions of a unit are time (half a day is 12 hours, a month is 30 days), Luxon's.
   // The 30 s timeout is headroom: it takes about 300 ms here, and once took 5.6 s on a GitHub runner
   // under coverage, past the default 5 s.
-  test.prop([spanOf(200 * day), zoneArbitrary, fc.constantFrom(1, 2, 3, 0.5, 1.5, 0.25)], {
-    numRuns: 100,
-  })(
+  test.prop([spanOf(200 * day), zoneArbitrary, fc.constantFrom(1, 2, 3, 0.5, 1.5, 0.25)], {})(
     "should split by a duration the same as Luxon",
     ([start, end], zone, amount) => {
       const value = between(start, end, zone);
@@ -994,11 +992,22 @@ describe("Output", () => {
 });
 
 describe("Durations", () => {
-  test.prop([spanOf(), zoneArbitrary])("should measure its length", ([start, end], zone) => {
+  test.prop([spanOf(), zoneArbitrary], {
+    // NOTE: The day Newfoundland springs forward in is 23 hours, the part of it is over 24 hours
+    // (Day.js's) and not over 23 (Luxon's and Temporal's `total`).
+    examples: [[[1672531200000, 1678579200994], "America/St_Johns"]],
+  })("should measure its length", ([start, end], zone) => {
     const value = between(start, end, zone);
+    // NOTE: `length` is `diff`, Day.js's: the difference of the wall clocks, a day is 24 hours
+    // whatever the offsets, as the wall clocks in UTC.
+    const wall = (epoch: number) =>
+      DateTime.fromObject(DateTime.fromMillis(epoch, { zone }).toObject(), { zone: "UTC" });
 
     expect(value.duration().asMilliseconds()).toBe(end - start);
-    expect(value.length("day", true)).toBeCloseTo(luxon(value).toDuration("days").as("days"), 6);
+    expect(value.length("day", true)).toBeCloseTo(
+      wall(end).diff(wall(start), "days").as("days"),
+      6
+    );
     // NOTE: An object keeps its parts, a number of milliseconds would be balanced into months.
     expect(
       yuga.interval({ start: value.start, duration: { ms: value.length() } }).isSame(value)
