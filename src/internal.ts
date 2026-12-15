@@ -238,7 +238,7 @@ export const timeClip = (epoch: number): number =>
 let systemZone: string | undefined;
 let systemFixed = "";
 
-const systemKey = (): string => (systemZone ??= readSystemZone());
+export const systemKey = (): string => (systemZone ??= readSystemZone());
 
 export const systemZoneId = (): string => systemKey() || systemFixed;
 
@@ -339,8 +339,29 @@ export const offsetWindowOf = (epoch: number, timeZone: string): OffsetWindow =>
   if (!window) {
     // NOTE: The system's time zone when `Temporal` doesn't have it (see `systemZone`): the offset
     // `Date` has at the epoch, for that epoch only (a window no other epoch is in, not cached).
-    if (!timeZone)
-      return [epoch, epoch + 1, Math.round(-new Date(epoch).getTimezoneOffset() * 6e4)];
+    if (!timeZone) {
+      // NOTE: `Date`'s getters and constructor use the exact offset (seconds before 1883), where
+      // `getTimezoneOffset` has whole minutes: the wall clock as UTC, less the epoch. `setUTCFullYear`
+      // reads the years 0 to 99 as they are. The edges of the range have no wall clock.
+      const date = new Date(epoch);
+      const wall = new Date(0);
+
+      wall.setUTCFullYear(date.getFullYear(), date.getMonth(), date.getDate());
+
+      const offset =
+        wall.setUTCHours(
+          date.getHours(),
+          date.getMinutes(),
+          date.getSeconds(),
+          date.getMilliseconds()
+        ) - epoch;
+
+      return [
+        epoch,
+        epoch + 1,
+        offset === offset ? offset : Math.round(-date.getTimezoneOffset() * 6e4),
+      ];
+    }
 
     // NOTE: The previous transition is strictly before, a nanosecond later it includes a transition
     // at the epoch itself and nothing else changes (transitions are whole seconds).
@@ -541,7 +562,7 @@ export const fromWall = (wall: Wall, timeZone: string | undefined, prefer?: yuga
     return (
       keepOffset(epoch, zone, prefer) ??
       new Date(
-        short ? year + 400 : year,
+        short ? Math.trunc(year) + 400 : year,
         month,
         date,
         hour,

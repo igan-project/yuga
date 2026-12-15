@@ -9,6 +9,7 @@ import {
   isUndefined,
   offsetMinutes,
   offsetWindowOf,
+  systemKey,
   timeClip,
   toNumber,
   weekOfYear,
@@ -116,7 +117,7 @@ export const utils: yuga.Utils = <yuga.Utils>{
   offsetWindow(epoch: number, timeZone: string): readonly [number, number, number] {
     try {
       // NOTE: A copy, core's windows are cached. Whole milliseconds, as core's epochs.
-      return [...offsetWindowOf(Math.trunc(epoch), timeZone)];
+      return [...offsetWindowOf(Math.trunc(epoch), timeZone || systemKey())];
     } catch {
       return [NaN, NaN, NaN];
     }

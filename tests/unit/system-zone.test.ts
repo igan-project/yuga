@@ -1,11 +1,15 @@
 import { yuga } from "@/index.js";
-import { forgetSystemZone } from "@/internal.js";
+import { isDST } from "@/extension/is-dst/index.js";
+import { forgetSystemZone, fromWall } from "@/internal.js";
 import { parseZone } from "@/plugin/parse-zone/index.js";
+import { shift } from "@/plugin/shift/index.js";
 import moment from "moment";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { stubSystemZone, useSystemZone } from "./helpers.js";
 
 yuga.plug(parseZone);
+yuga.plug(shift);
+yuga.extend(isDST);
 
 // NOTE: Node.js only, excluded from the browser project (see `vitest.config.ts`): browsers can't
 // change their time zone at runtime.
@@ -143,6 +147,12 @@ describe("System time zone fields", () => {
 const unknown = (id: string | undefined, offset: number) => {
   vi.spyOn(Temporal.Now, "timeZoneId").mockReturnValue(<string>id);
   vi.spyOn(Date.prototype, "getTimezoneOffset").mockReturnValue(offset);
+  // NOTE: The local getters of a fixed offset, core reads the wall clock from them.
+  for (const name of ["FullYear", "Month", "Date", "Hours", "Minutes", "Seconds", "Milliseconds"]) {
+    vi.spyOn(Date.prototype, <"getDate">`get${name}`).mockImplementation(function (this: Date) {
+      return new Date(this.getTime() - offset * 6e4)[<"getUTCDate">`getUTC${name}`]();
+    });
+  }
   forgetSystemZone();
   onTestFinished(() => {
     vi.restoreAllMocks();
@@ -253,18 +263,63 @@ describe("A system time zone Date has the rules of", () => {
     expect(second.minute(45).valueOf()).toBe(Date.UTC(2024, 10, 3, 6, 45));
   });
 
-  it("should round the offsets of Date in fractional minutes (before 1883) to milliseconds", () => {
+  it("should read the exact offset of Date (seconds before 1883), not its whole minutes", () => {
+    useSystemZone("America/New_York");
+    vi.spyOn(Temporal.Now, "timeZoneId").mockReturnValue("Etc/Unknown");
+    forgetSystemZone();
+    onTestFinished(() => {
+      vi.restoreAllMocks();
+      forgetSystemZone();
+    });
+
+    // NOTE: New York's local mean time, -4:56:02.
+    for (const epoch of [
+      Date.UTC(1850, 5, 15, 12, 30, 15, 123),
+      Date.UTC(1850, 0, 1, 0, 0, 59, 999),
+    ]) {
+      const date = new Date(epoch);
+      const instance = yuga(epoch);
+
+      expect([
+        instance.hour(),
+        instance.minute(),
+        instance.second(),
+        instance.millisecond(),
+      ]).toEqual([date.getHours(), date.getMinutes(), date.getSeconds(), date.getMilliseconds()]);
+      expect(instance.millisecond(instance.millisecond()).valueOf()).toBe(epoch);
+      expect(instance.set("millisecond", 7).valueOf()).toBe(new Date(date).setMilliseconds(7));
+      expect(instance.add(1, "second").valueOf()).toBe(epoch + 1e3);
+    }
+  });
+
+  it("should truncate a fractional year the same as the UTC path before adding the cycle", () => {
     dstDate("Etc/Unknown");
-    // NOTE: New York's local mean time, -4:56:02, as an engine that reports its seconds, to a few
-    // decimals.
-    vi.spyOn(Date.prototype, "getTimezoneOffset").mockReturnValue(296.03334);
 
-    const epoch = Date.UTC(1850, 5, 15, 12, 30, 15, 123);
-    const instance = yuga(epoch);
-
-    expect([instance.hour(), instance.minute(), instance.second(), instance.millisecond()]).toEqual(
-      [7, 34, 13, 123]
+    expect(fromWall([-0.5, 0, 1, 0, 0, 0, 0], undefined)).toBe(
+      fromWall([0, 0, 1, 0, 0, 0, 0], undefined)
     );
+  });
+
+  it("should start a day of the shift plugin in any month, with Date's offset", () => {
+    const { offsetAt } = dstDate("Etc/Unknown");
+
+    for (const month of ["01", "07"]) {
+      const start = yuga.shifted(`2024-${month}-15T12:00`, { day: "02:30" }).startOf("day");
+
+      expect(start.valueOf()).toBe(
+        Date.UTC(2024, Number(month) - 1, 15, 2, 30) +
+          offsetAt(Date.UTC(2024, Number(month) - 1, 15, 12)) * 6e4
+      );
+    }
+  });
+
+  it("should keep the standard offset of the system zone apart from an explicit fixed offset", () => {
+    dstDate("Etc/Unknown");
+
+    // NOTE: The system zone's `tz()` is "-05:00", the same as the explicit offset below.
+    expect(yuga("2024-07-15T12:00").isDST()).toBe(true);
+    expect(yuga("2024-07-15T12:00").tz("-05:00").isDST()).toBe(false);
+    expect(yuga("2024-07-15T12:00").isDST()).toBe(true);
   });
 
   it("should read the years 0 to 99 of a wall clock as they are", () => {

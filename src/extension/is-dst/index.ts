@@ -37,10 +37,10 @@ const standards = new Map<string, number>();
 export const isDST: yuga.Extension<undefined> = (_, Yuga) => {
   Yuga.prototype.isDST = function (this: yuga.Yuga): boolean {
     const { y, $z } = this;
-    // NOTE: The system's time zone is keyed by its id (`tz()`), so it follows runtime changes to
-    // `TZ` the same as core. perf, looking it up costs more than the rest of a cached call, and
-    // still less than computing the offsets of a `Date` every time.
-    const key = `${this.tz()} ${y}`;
+    // NOTE: The system's time zone is keyed apart (an empty id), its `tz()` can be a fixed offset
+    // (`"-04:00"`) that another instance has by its own. perf, looking it up costs more than the
+    // rest of a cached call, and still less than computing the offsets of a `Date` every time.
+    const key = `${$z === undefined ? "" : this.tz()} ${y}`;
     let standard = standards.get(key);
 
     // NOTE: perf, the offsets of January and June are computed once per time zone and year, a later

@@ -443,7 +443,8 @@ export const shift: yugaType.Plugin<undefined> = (_, factory, yugaClass) => {
 
     if (epoch !== epoch) return epoch;
 
-    const [start, , offset] = factory.$.offsetWindow(epoch, zone ?? factory.tz.guess());
+    // NOTE: An empty id is the system's time zone, read the way core read it for the epoch.
+    const [start, , offset] = factory.$.offsetWindow(epoch, zone ?? "");
 
     // NOTE: The wall clock of the epoch (as UTC) isn't the one asked for when the zone skipped it.
     return offset === offset && epoch + offset !== epochOfDay(p, day, 0, "UTC") ? start : epoch;
