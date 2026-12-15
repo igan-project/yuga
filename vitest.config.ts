@@ -70,14 +70,13 @@ export default defineConfig({
       thresholds: { perFile: true, statements: 98, branches: 92, functions: 93, lines: 98 },
     },
     projects: [
-      // NOTE: With the tests of the nightly run (`vitest.nightly.test.ts`) and of CircleCI's scripts
-      // (`.circleci/*.test.ts`), in Node.js only. The nightly and mutation projects run the
-      // library's tests alone.
+      // NOTE: With the tests of the nightly run and of CircleCI's scripts (`tests/ci`), in Node.js
+      // only. The nightly and mutation projects run the library's tests alone.
       {
         ...unit,
         test: {
           ...unit.test,
-          include: [...unitTests, "vitest.nightly.test.ts", ".circleci/*.test.ts"],
+          include: [...unitTests, "tests/ci/**/*.test.ts"],
         },
       },
       ...typeProjects,

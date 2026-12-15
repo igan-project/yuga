@@ -39,7 +39,7 @@ const projects = (only === undefined ? names : [only]).flatMap((zone) =>
   nightlyNows(zone, night).map(({ name, instant }, index) => ({
     resolve: unit.resolve,
     test: {
-      // NOTE: The library's tests only, not the nightly run's own (`vitest.nightly.test.ts`).
+      // NOTE: The library's tests only, not the nightly run's own (`tests/ci/nightly.test.ts`).
       include: unitTests,
       setupFiles: unit.test.setupFiles,
       name: `nightly:${zone}:${name}`,

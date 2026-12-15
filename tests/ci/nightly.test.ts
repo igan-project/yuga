@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { nightlyNows, parseNight, transitionsAround, zones } from "./vitest.nightly.ts";
-import { timeZone } from "./vitest.unit.ts";
+import { nightlyNows, parseNight, transitionsAround, zones } from "../../vitest.nightly.ts";
+import { timeZone } from "../../vitest.unit.ts";
 
 const night = Temporal.PlainDate.from("2026-12-14");
 const around = night.toZonedDateTime("UTC").toInstant();
@@ -62,7 +62,7 @@ describe("parseNight", () => {
 
 describe("zones", () => {
   it("should be the matrix of `.circleci/nightly.yml`, in the same order", () => {
-    const config = readFileSync(new URL(".circleci/nightly.yml", import.meta.url), "utf8");
+    const config = readFileSync(new URL("../../.circleci/nightly.yml", import.meta.url), "utf8");
     // NOTE: The items indented as the first one, the job list's next item is not.
     const matrix = /^ +zone:\n( +)- .+\n(?:\1- .+\n)*/m.exec(config)?.[0] ?? "";
 

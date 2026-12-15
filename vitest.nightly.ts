@@ -1,5 +1,5 @@
 // NOTE: The time zones and "now"s of the nightly run (`vitest.nightly.config.ts`), from the night's
-// date alone, so a night is replayed by passing its date. Tested in `vitest.nightly.test.ts`.
+// date alone, so a night is replayed by passing its date. Tested in `tests/ci/nightly.test.ts`.
 import { timeZone } from "./vitest.unit.ts";
 
 /**
