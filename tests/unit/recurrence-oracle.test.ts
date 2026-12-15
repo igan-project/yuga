@@ -105,6 +105,28 @@ const caps = { maxIterations: 2000 };
 const toTemporal = (date: yuga.Yuga) => date.toTemporal()!;
 
 /**
+ * An occurrence a DST gap may have moved: within the gap's length after a spring forward. RFC 5545
+ * reads a time in the gap with the offset before it (`BYHOUR=2` is 03:00 on the day Paris skips
+ * 02:00), yugajs does too, rrule-temporal skips the occurrence. A time just after the gap is caught
+ * as well, which only skips a few more rules.
+ */
+const nearGap = (occurrences: string[], zone: string): boolean =>
+  occurrences.some((iso) => {
+    if (iso === "null") return false;
+
+    const zoned = Temporal.Instant.from(iso).toZonedDateTimeISO(zone);
+    // NOTE: A nanosecond on, as an occurrence moved to the end of a gap is the transition itself.
+    const transition = zoned.add({ nanoseconds: 1 }).getTimeZoneTransition("previous");
+
+    if (!transition) return false;
+
+    const gap =
+      transition.offsetNanoseconds - transition.subtract({ nanoseconds: 1 }).offsetNanoseconds;
+
+    return gap > 0 && zoned.epochNanoseconds - transition.epochNanoseconds < BigInt(gap);
+  });
+
+/**
  * Our occurrences as ISO strings. A safety cap ends them early, it doesn't throw.
  */
 const ours = (read: () => (yuga.Yuga | null)[]): string[] =>
@@ -122,9 +144,23 @@ const theirs = (read: () => ({ epochMilliseconds: number } | null)[]): string[] 
 };
 
 describe("Against rrule-temporal", () => {
-  test.prop([ruleText, fc.integer({ min: 1, max: 20 })], { numRuns: 200 })(
+  test.prop([ruleText, fc.integer({ min: 1, max: 20 })], {
+    numRuns: 200,
+    // NOTE: 02:00 on the day Paris springs forward (1996-03-31), the first of the day's two hours.
+    examples: [
+      [
+        {
+          freq: 1,
+          zone: "Europe/Paris",
+          start: "DTSTART;TZID=Europe/Paris:19950101T000000",
+          rule: "FREQ=MONTHLY;BYMONTHDAY=-1;BYHOUR=2,4;BYSETPOS=1",
+        },
+        15,
+      ],
+    ],
+  })(
     "all() with a COUNT, and its toString read back",
-    ({ start, rule }, count) => {
+    ({ zone, start, rule }, count) => {
       if (rule.includes("BYWEEKNO")) return;
 
       const text = `${start}\nRRULE:${rule};COUNT=${count}`;
@@ -137,7 +173,7 @@ describe("Against rrule-temporal", () => {
 
       const expected = theirs(() => new RRuleTemporal({ rruleString: text, ...caps }).all());
 
-      if (expected) expect(actual).toEqual(expected);
+      if (expected && !nearGap(actual, zone)) expect(actual).toEqual(expected);
       expect(ours(() => yuga.recurrence(recurrenceRule.toString()).all())).toEqual(actual);
     },
     60_000
@@ -145,7 +181,7 @@ describe("Against rrule-temporal", () => {
 
   test.prop([ruleText, fc.boolean()], { numRuns: 100 })(
     "between, next and previous far from the start of a rule without an end",
-    ({ freq, start, rule }, inclusive) => {
+    ({ freq, zone, start, rule }, inclusive) => {
       if (rule.includes("BYWEEKNO")) return;
 
       const text = `${start}\nRRULE:${rule}`;
@@ -169,7 +205,7 @@ describe("Against rrule-temporal", () => {
         theirRule.previous(to),
       ]);
 
-      if (expected) expect(actual).toEqual(expected);
+      if (expected && !nearGap(actual, zone)) expect(actual).toEqual(expected);
     },
     60_000
   );
@@ -181,10 +217,26 @@ describe("Against rrule-temporal", () => {
       fc.uniqueArray(fc.integer({ min: 0, max: 30 }), { maxLength: 4 }),
       fc.boolean(),
     ],
-    { numRuns: 150 }
+    {
+      numRuns: 150,
+      // NOTE: 02:00 on the day Paris springs forward (1996-03-31), a Sunday and the end of March.
+      examples: [
+        [
+          {
+            freq: 0,
+            zone: "Europe/Paris",
+            start: "DTSTART;TZID=Europe/Paris:19950101T000000",
+            rule: "FREQ=YEARLY;BYMONTHDAY=-1;BYDAY=SU,MO;BYHOUR=2,4",
+          },
+          [],
+          [],
+          false,
+        ],
+      ],
+    }
   )(
     "RDATE, EXDATE and includeStart",
-    ({ freq, start, rule }, added, excluded, includeStart) => {
+    ({ freq, zone, start, rule }, added, excluded, includeStart) => {
       if (freq > 3 || rule.includes("BYWEEKNO")) return;
 
       const base = yuga.recurrence(`${start}\nRRULE:${rule};COUNT=12`).with(caps);
@@ -211,10 +263,11 @@ describe("Against rrule-temporal", () => {
 
       // NOTE: `undefined` is a rule rrule-temporal's cap stopped (a sparse daily one, where yugajs
       // counts the days that match).
-      if (expected) expect(ours(() => recurrenceRule.all())).toEqual(expected);
+      const actual = ours(() => recurrenceRule.all());
 
-      if (!includeStart)
-        expect(ours(() => yuga.recurrence(text).all())).toEqual(ours(() => recurrenceRule.all()));
+      if (expected && !nearGap(actual, zone)) expect(actual).toEqual(expected);
+
+      if (!includeStart) expect(ours(() => yuga.recurrence(text).all())).toEqual(actual);
     },
     60_000
   );

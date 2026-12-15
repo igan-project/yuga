@@ -770,7 +770,9 @@ describe("meridiems in parsing", () => {
   it.each(["en", "en-gb", "fr", "de", "es", "uk", "ru", "ja", "ko", "zh", "ar", "he", "hi", "el"])(
     "should read %s meridiems back",
     (name) => {
-      for (const template of ["hh:mm A", "h:mm a", "A h:mm"]) {
+      // NOTE: With the date: a time alone is read on today's date, which may skip midnight (the
+      // day Santiago springs forward).
+      for (const template of ["YYYY-MM-DD hh:mm A", "YYYY-MM-DD h:mm a", "YYYY-MM-DD A h:mm"]) {
         for (const time of times) {
           const instance = yuga(`2024-05-15T${time}`).locale(name);
           const parsed = yuga(instance.format(template), template, name);

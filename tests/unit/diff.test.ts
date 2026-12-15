@@ -442,11 +442,18 @@ describe("diff", () => {
           ? moment(a).diff(b, unit === "q" ? "Q" : unit)
           : dayjs(a).diff(b, unit);
 
+      // NOTE: A date that lands in a DST gap moves out of it (00:00 is 01:00 on the day Santiago
+      // skips midnight): less than the whole amount is then between them, the same as Temporal's
+      // `since`. Only a wall clock the add keeps is the amount back.
+      const whole =
+        /^(ms|s|m|h)$/.test(unit) ||
+        added.format("HH:mm:ss.SSS") === instance.format("HH:mm:ss.SSS");
+
       expect(+added).toBe(+expected);
-      expect(added.diff(instance, unit)).toBe(amount);
+      if (whole) expect(added.diff(instance, unit)).toBe(amount);
       expect(added.diff(instance, unit)).toBe(reference(+added, epoch));
       expect(instance.diff(added, unit)).toBe(reference(epoch, +added));
-      expect(instance.diff(added, unit)).toBe(-amount);
+      if (whole) expect(instance.diff(added, unit)).toBe(-amount);
     });
 
     // NOTE: From the edges of the range (±8.64e15), Day.js (and Moment.js) give 0 months, quarters

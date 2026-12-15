@@ -1090,7 +1090,7 @@ describe("The ends of the range of dates", () => {
   it("should read a Chinese date from Temporal where the year can't be read in full", () => {
     const first = yuga(-8.64e15).chronology("chinese");
     const zoned = Temporal.Instant.fromEpochMilliseconds(-8.64e15)
-      .toZonedDateTimeISO("America/New_York")
+      .toZonedDateTimeISO(zoneOf(undefined))
       .withCalendar("chinese");
 
     expect([first.year(), first.month() + 1, first.date()]).toEqual([

@@ -274,25 +274,26 @@ describe("Any weekend, holidays and time zone, against a day at a time", () => {
 
   // NOTE: `a.businessDiff(b)` is signed like `diff` (positive when `a` is later), so it is
   // subtracted: from a working day, or from a later day, the result is the first working day at or
-  // after `b`.
-  test.prop([weekend, days, hours, near, hours, zone], { numRuns: 150 })(
-    "businessAdd and businessDiff agree",
-    (config, from, fromTime, away, toTime, zoneName) => {
-      const start = make(config, from, fromTime, zoneName);
-      const end = make(config, from + away, toTime, zoneName);
+  // after `b`, or `a` itself when no working day comes between them (the difference is 0).
+  test.prop([weekend, days, hours, near, hours, zone], {
+    numRuns: 150,
+    // NOTE: From a Tuesday to the Monday before, Sunday the only working day.
+    examples: [[{ workingDays: [0], holidays: [] }, 12_332, 0, -1, 0, undefined]],
+  })("businessAdd and businessDiff agree", (config, from, fromTime, away, toTime, zoneName) => {
+    const start = make(config, from, fromTime, zoneName);
+    const end = make(config, from + away, toTime, zoneName);
 
-      if (!start.isBusinessDay() && start.format("YYYY-MM-DD") < end.format("YYYY-MM-DD")) return;
+    if (!start.isBusinessDay() && start.format("YYYY-MM-DD") < end.format("YYYY-MM-DD")) return;
 
-      const first = end.isBusinessDay() ? end : end.nextBusinessDay();
-      const result = start.businessSubtract(start.businessDiff(end));
+    const first = (end.isBusinessDay() ? end : end.nextBusinessDay()).format("YYYY-MM-DD");
+    const result = start.businessSubtract(start.businessDiff(end));
+    const startDay = start.format("YYYY-MM-DD");
+    const endDay = end.format("YYYY-MM-DD");
 
-      expect(result.format("YYYY-MM-DD")).toBe(
-        start.format("YYYY-MM-DD") === end.format("YYYY-MM-DD")
-          ? start.format("YYYY-MM-DD")
-          : first.format("YYYY-MM-DD")
-      );
-    }
-  );
+    expect(result.format("YYYY-MM-DD")).toBe(
+      startDay === endDay || (startDay > endDay && first > startDay) ? startDay : first
+    );
+  });
 });
 
 describe("businessAdd", () => {
