@@ -12,7 +12,7 @@
     "spell": {},
     "test": { "dependsOn": ["build"] },
     "test:raw": {},
-    "test:coverage": { "outputs": ["coverage/**", "test-results/**"] },
+    "test:coverage": { "outputs": ["coverage/**", "test-results/**", ".vitest-reports/**"] },
     "test:bundle": { "dependsOn": ["build"] },
     "mutation": { "cache": false },
     "bench": { "dependsOn": ["build"], "cache": false },

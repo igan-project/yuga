@@ -3,7 +3,9 @@
 # https://vitest.igan.dev/yuga/ by atmospherics' `igan-reports` Worker:
 #
 # - Every commit's reports at `/<sha>/`, and `/<short sha>/` redirects to them.
-# - main's latest reports at the root, as well.
+# - main's latest reports at the root, as well: `--latest-on-main`, given once the page is whole
+#   (`deploy-benchmarks`, see `ci.yml`). Without it (`deploy-reports`, the tests' page) the root keeps
+#   the last whole page.
 # - The Worker removes per-commit reports older than 30 days.
 set -euo pipefail
 
@@ -20,6 +22,6 @@ if [ -z "${R2_ACCESS_KEY_ID:-}" ]; then
 fi
 
 latest=""
-if [ "${CIRCLE_BRANCH:-}" = "main" ]; then latest="--latest"; fi
+if [ "${1-}" = "--latest-on-main" ] && [ "${CIRCLE_BRANCH:-}" = "main" ]; then latest="--latest"; fi
 
 "$(dirname "$0")/upload-reports.sh" yuga "${CIRCLE_SHA1:?}" site ${latest}
