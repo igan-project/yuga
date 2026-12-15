@@ -203,7 +203,7 @@ export const batch = (
   const tasks = Object.fromEntries(Object.entries(fns).map(([name, fn]) => [name, repeat(fn)]));
   // NOTE: Only the report (`REPORT=1`) knows the floor, other reporters would rank it as the
   // fastest task, and the profile pass would graph an empty function.
-  const floor = process.env["REPORT"] && !process.env["VITEST_REPORT_PROFILE"];
+  const floor = import.meta.env["REPORT"] && !import.meta.env["VITEST_REPORT_PROFILE"];
 
   return compare(floor && Object.keys(tasks).length > 1 ? { baseline, ...tasks } : tasks, time);
 };
