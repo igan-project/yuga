@@ -192,26 +192,28 @@ await warm.run();
 type Completed = Extract<Task["result"], { state: "completed" }>;
 
 /**
- * How many times `measure` times the floor, each after a garbage collection.
+ * How many times `measure` times the floor, each after a garbage collection (odd, for a median).
  */
 const rounds = 3;
 
 /**
  * Times a function on its own, as vitest's own provider would (a tinybench `Bench` with the same
- * clock), for a task measured apart from its group (`bench.from`), and keeps its fastest round.
+ * clock), for a task measured apart from its group (`bench.from`), and keeps the median of its
+ * rounds.
  *
  * NOTE: tinybench warms every task of a group before it times any, so a task timed in the group
  * also takes the garbage of the others' warmups. Timed here, after a garbage collection, the floor
  * only takes its own.
  *
- * NOTE: The floor is the least a task can take, so its fastest round is the one to keep: a task
- * that ties it (a getter that costs no more than the loop around it) is measured at a different
- * moment than the floor, and a single round of the floor is as slow as any hiccup of the machine in
- * it (the CPU's frequency, a neighbor on a shared runner), which let luxon's getters beat an empty
- * function by up to 10% and, in one report, by 50%.
+ * NOTE: The floor and the tasks must be measured by the same estimator, as the report takes the
+ * floor's time off every task's. Every task is one round, so the floor is one round too, but the
+ * median of three: the typical round, as a task's is, that one hiccup of the machine (the CPU's
+ * frequency, a neighbor on a shared runner) cannot move. The fastest of the rounds, kept before,
+ * sat below where every task is measured: it made every net time too high, and a getter that costs
+ * no more than the loop around it (luxon's) beat the floor by up to 10%.
  */
 const measure = async (fn: () => unknown, time: number, signal: AbortSignal) => {
-  let fastest: Completed | undefined;
+  const results: Completed[] = [];
 
   for (let round = 0; round < rounds; round++) {
     if (round) collect();
@@ -224,11 +226,10 @@ const measure = async (fn: () => unknown, time: number, signal: AbortSignal) => 
 
     const [timed] = floor.tasks;
 
-    if (timed?.result.state !== "completed") continue;
-    if (!fastest || timed.result.latency.mean < fastest.latency.mean) fastest = timed.result;
+    if (timed?.result.state === "completed") results.push(timed.result);
   }
 
-  return fastest;
+  return results.toSorted((a, b) => a.latency.mean - b.latency.mean)[results.length >> 1];
 };
 
 /**
@@ -281,11 +282,12 @@ const idle = (): undefined => undefined;
  *
  * NOTE: The `baseline` is timed on its own, three rounds each after a garbage collection (`compare`
  * makes them when `gc` is exposed, as it is to the benchmark worker, `vitest.config.ts`), before
- * the group's warmup, so no library's garbage is collected during its samples, and the fastest
- * round joins the group as a task measured apart (`bench.from`, see `measure`). A getter that costs
- * no more than the loop around it (luxon's) ties the baseline, within about 1%: no task is faster
- * than the floor, only measured at another moment. (A per-task `beforeAll` hook that collects right
- * before the baseline made tinybench time the loop as nothing, ~0.03 ns per call.)
+ * the group's warmup, so no library's garbage is collected during its samples, and the median round
+ * joins the group as a task measured apart (`bench.from`, see `measure`). A getter that costs no
+ * more than the loop around it (luxon's) ties the baseline within the noise of a round, above or
+ * below it: no task is faster than the floor, only measured at another moment. (A per-task
+ * `beforeAll` hook that collects right before the baseline made tinybench time the loop as nothing,
+ * ~0.03 ns per call.)
  */
 export const batch = (
   fns: Record<string, () => unknown>,
