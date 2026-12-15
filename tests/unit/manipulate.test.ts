@@ -241,6 +241,12 @@ describe("Manipulate", () => {
         expect(yuga(null).add(1, unit).isValid()).toBe(false);
         expect(yuga(null).subtract(1, unit).isValid()).toBe(false);
       }
+      const invalid = yuga(null);
+
+      expect(invalid.add(1, "d")).toBe(invalid);
+      expect(invalid.subtract(1, "d")).toBe(invalid);
+      expect(invalid.add({ days: 1 } as never)).toBe(invalid);
+      expect(invalid.subtract({ days: 1 } as never)).toBe(invalid);
       expect(yuga("2024-05-15").add(Number.NaN, "d").isValid()).toBe(
         dayjs("2024-05-15").add(Number.NaN, "d").isValid()
       );
