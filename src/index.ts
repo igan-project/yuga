@@ -97,8 +97,12 @@ yuga.isYuga = isYuga;
 
 /**
  * The locale object of an instance, `en` when its name isn't registered.
+ *
+ * NOTE: perf, `en` is read by name: a lookup by a name that varies (`en`, then `fr`…) is a slow
+ * keyed load once it has seen two, and the default is the one most instances have.
  */
-const localeOf = ({ $l }: yuga.Yuga): yuga.Locale => locales[$l] ?? en;
+const localeOf = ({ $l }: yuga.Yuga): yuga.Locale =>
+  ($l === "en" ? locales["en"] : locales[$l]) ?? en;
 
 /**
  * The formatters of the time zone names (`toString`, `offsetName`) by time zone and length (short,
