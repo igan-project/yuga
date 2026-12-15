@@ -508,14 +508,15 @@ describe("customChronology", () => {
           .chronology(["fiscal-445"] as never)
           .chronology()
       ).toBe("hebrew");
-      expect(
-        yuga
-          .interval({
-            start: date.chronology("FISCAL-445" as never),
-            end: date.add(2, "day").chronology("fiscal-445"),
-          })
-          .start.chronology()
-      ).toBe("fiscal-445");
+      const start = date.chronology("FISCAL-445" as never);
+      const end = date.add(2, "day").chronology("fiscal-445");
+      const range = yuga.interval({ start, end });
+
+      // NOTE: The same calendar, so the end is kept as it is, not moved into the start's.
+      expect(start.$k).toBe(end.$k);
+      expect(range.start.chronology()).toBe("fiscal-445");
+      expect(range.end.chronology()).toBe("fiscal-445");
+      expect(range.end.$e).toBe(end.$e);
     });
 
     it("should write the range of a custom calendar in its dates", () => {
