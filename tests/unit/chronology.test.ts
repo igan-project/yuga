@@ -1087,6 +1087,28 @@ describe("The ends of the range of dates", () => {
       }
   });
 
+  it("should set a date in the first month of the range, where the first of the month is out of it", () => {
+    // NOTE: The first of the month of the earliest date is before the range of dates, a date of the
+    // month is valid where the result is within the range (and not where it is before it).
+    for (const calendar of <yuga.Chronology[]>[
+      "buddhist",
+      "japanese",
+      "persian",
+      "hebrew",
+      "islamic-umalqura",
+      "indian",
+    ]) {
+      const date = yuga.tz(-8.64e15, "UTC").chronology(calendar);
+      const own = date.date();
+
+      expect(+date.set("date", own)).toBe(-8.64e15);
+      expect(+date.set("date", own + 1)).toBe(-8.64e15 + 864e5);
+      expect(+date.set("date", own + 115_763 - date.date())).toBe(+date.add(115_763 - own, "day"));
+      expect(date.set("date", own - 1).isValid()).toBe(false);
+      expect(date.set("date", 1).isValid()).toBe(false);
+    }
+  });
+
   it("should read a Chinese date from Temporal where the year can't be read in full", () => {
     const first = yuga(-8.64e15).chronology("chinese");
     const zoned = Temporal.Instant.fromEpochMilliseconds(-8.64e15)

@@ -842,13 +842,21 @@ export const chronology: yuga.Extension<undefined> = (_, Yuga, factory) => {
     const day =
       calendar && monthAt(calendar, monthsBefore(calendar, whole) + Math.trunc(month!))?.[0];
 
-    // NOTE: Temporal's dates are within its range on the way (the first of the year and of the
-    // month), the epoch is within the range of epochs.
-    if (day !== undefined && start !== undefined)
-      return inRange(start) && inRange(day)
-        ? epochOf(day + Math.trunc(date!) - 1, time, zone, prefer)
-        : NaN;
+    // NOTE: The first of the year and of the month are day numbers, not Temporal's dates, so they
+    // may be past the range (the first of the month of the earliest date is): only the date they
+    // add up to has to be within it, `epochOf` writes it out as an ISO date. The epoch is then
+    // within the range of epochs. This is what `set("date")` far from the ends gets from core's
+    // arithmetic, which skips `fromWall` there (see `sameWindow`).
+    if (day !== undefined && start !== undefined) {
+      const result = day + Math.trunc(date!) - 1;
 
+      return inRange(result) ? epochOf(result, time, zone, prefer) : NaN;
+    }
+
+    // NOTE: The Chinese and Dangi years that start before the range can't be read (see
+    // `lunarYearOf`), nor can Temporal's first of the year (it throws, the result is invalid), so
+    // a date of the earliest month is invalid except where core's arithmetic never asks (far from
+    // the end, see `sameWindow`).
     const first = lunar(id) ? lunarMonthAt(id, whole, Math.trunc(month!)) : undefined;
 
     if (first !== undefined) return epochOf(first + Math.trunc(date!) - 1, time, zone, prefer);

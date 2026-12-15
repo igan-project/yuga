@@ -230,7 +230,16 @@ describe.each(
       fc.oneof(fc.integer({ min: -30, max: 30 }), fc.integer()),
       arb.unit(["year", "month", "date"]),
     ],
-    { numRuns: 300 }
+    {
+      numRuns: 300,
+      // NOTE: The earliest date, whose first of the month is out of the range of dates: a date in
+      // the month is valid (here by core's arithmetic, far from the end, and by the extension's,
+      // at it).
+      examples: [
+        [-8.64e15, undefined, 115_763, "date"],
+        [-8.64e15, undefined, 19, "date"],
+      ],
+    }
   )("should set the year, month and date, overflowing the same", (epoch, id, value, unit) => {
     const { date, zoned } = both(epoch, id, calendar);
 
@@ -238,20 +247,23 @@ describe.each(
     fc.pre(trusted(zoned) && (!webkit || Math.abs(value) < 100_000));
     const iso = attempt(() => {
       // NOTE: A year and a month are added to the date (clamped, the same as `add`), a date is
-      // added to the first of the month (how the extension reads a wall clock).
-      const plain = (
-        unit === "date"
-          ? Temporal.PlainDate.from({ calendar, year: zoned.year, month: 1, day: 1 })
-              .add({ months: zoned.month - 1 })
-              .add({ days: value - 1 })
-          : zoned
-              .toPlainDate()
-              .add(
-                unit === "year"
-                  ? { years: value - zoned.year }
-                  : { months: value - zoned.month + 1 }
-              )
-      ).withCalendar("iso8601");
+      // added to the first of the month (how the extension reads a wall clock), which is the date
+      // moved by the difference without the first of the month: it is out of the range of dates at
+      // its earliest date.
+      const plain = zoned
+        .toPlainDate()
+        .add(
+          unit === "date"
+            ? { days: value - zoned.day }
+            : unit === "year"
+              ? { years: value - zoned.year }
+              : { months: value - zoned.month + 1 }
+        )
+        .withCalendar("iso8601");
+
+      // NOTE: Its own date is the instance, Temporal's `with` throws for the earliest date's wall
+      // clock in a zone west of UTC (the day before the range's first day at its end).
+      if (unit === "date" && value === zoned.day) return zoned.epochMilliseconds;
 
       // NOTE: `with` keeps the offset of the instance when it is valid, the same as `set`.
       return zoned
