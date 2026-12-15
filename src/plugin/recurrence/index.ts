@@ -735,22 +735,43 @@ const wallOf = (naive: number): Wall => {
 };
 
 /**
- * The instances of wall clocks in the rule's time zone, without duplicates (at the same moment), in
+ * The epochs of wall clocks in the rule's time zone, without duplicates (at the same moment), in
  * order: a moved wall clock can be after the next one (02:30 is 03:30, after 03:00).
  *
+ * NOTE: perf, the wall clocks of a period are UTC epoch milliseconds, and the offset window is read
+ * once for the ones in it (a period has one, or two around a transition): a wall clock two days or
+ * more within it (further than any offset from a transition, see `fromWall`) is the wall clock less
+ * the window's offset. The others take `epochAt`.
+ *
+ * @param clocks - The wall clocks as UTC epoch milliseconds.
  * @param from - Leave out the ones before it.
  */
-const instancesOf = (rule: Compiled, walls: Wall[], from: number): yugaType.Yuga[] => {
-  const epochs = new Set<number>();
+const instancesOf = (rule: Compiled, clocks: number[], from: number): number[] => {
+  const epochs: number[] = [];
+  // NOTE: perf, the epochs in order and without duplicates need no `Set` and no sort.
+  let ordered = true;
+  const { zone } = rule;
+  let window: readonly number[] = [NaN, NaN, NaN];
 
-  for (const wall of walls) {
-    const epoch = epochAt(rule, wall);
+  for (const naive of clocks) {
+    // NOTE: A system time zone rule (no `zone`) is core's to read, and the ends of the range too.
+    if (zone && Math.abs(naive) < 8.63e15 && !(naive >= window[0]! && naive < window[1]!)) {
+      window = factory.$.offsetWindow(naive, zone);
+    }
+
+    const epoch =
+      naive - 1.728e8 >= window[0]! && naive + 1.728e8 < window[1]!
+        ? naive - window[2]!
+        : epochAt(rule, wallOf(naive));
 
     // NOTE: perf, no instance for a wall clock before `from`. Not a number past the range.
-    if (epoch >= from) epochs.add(epoch);
+    if (epoch >= from) {
+      ordered &&= !(epoch <= epochs.at(-1)!);
+      epochs.push(epoch);
+    }
   }
 
-  return [...epochs].toSorted(ascending).map((epoch) => dateIn(rule, epoch));
+  return ordered ? epochs : [...new Set(epochs)].toSorted(ascending);
 };
 
 /**
@@ -783,8 +804,8 @@ const wallsOn = (
     : none;
 
 /**
- * The instances at the positions of `bySetPos` in the days `first` to `last` of a period, and the
- * number of its wall clocks (not a number when they weren't all read).
+ * The epochs of the instances at the positions of `bySetPos` in the days `first` to `last` of a
+ * period, and the number of its wall clocks (not a number when they weren't all read).
  *
  * The positions count the instances of the wall clocks, in order and without duplicates. Away from
  * the transitions of the time zone (`margin`) a wall clock has an instance of its own, in the order
@@ -807,7 +828,7 @@ const positionsOf = (
   hour: number,
   minute: number,
   second: number
-): [yugaType.Yuga[], number] => {
+): [epochs: number[], walls: number] => {
   const near: number[] = [];
   const epochs: number[] = [];
   let walls = NaN;
@@ -880,7 +901,7 @@ const positionsOf = (
     }
   }
 
-  return [[...new Set(epochs)].toSorted(ascending).map((epoch) => dateIn(rule, epoch)), walls];
+  return [[...new Set(epochs)].toSorted(ascending), walls];
 };
 
 /**
@@ -992,7 +1013,7 @@ function* expand(
 
     if (f < 3) scanned[1] += last - first + 1;
 
-    let selected: yugaType.Yuga[];
+    let selected: number[];
     // NOTE: With `bySetPos`, the wall clocks of the period, not a number when `positionsOf` didn't
     // read them all.
     let walls = 0;
@@ -1001,7 +1022,7 @@ function* expand(
 
     if (bySetPos) [selected, walls] = positionsOf(rule, zone, first, last, hour, minute, second);
     else {
-      const list: Wall[] = [];
+      const list: number[] = [];
 
       // NOTE: perf, a day that ends over a day before `from` has none at or after it (offsets are
       // under 24 hours).
@@ -1017,10 +1038,13 @@ function* expand(
         const ymd = dateOf(day);
 
         if (f > 2 || matches(rule, day, ymd)) {
-          const [y, M, D] = ymd;
-
           for (const [h, m, s] of times) {
-            list.push([y, M, D, h! < 0 ? hour : h!, m! < 0 ? minute : m!, s! < 0 ? second : s!, 0]);
+            list.push(
+              day * 864e5 +
+                (h! < 0 ? hour : h!) * 36e5 +
+                (m! < 0 ? minute : m!) * 6e4 +
+                (s! < 0 ? second : s!) * 1e3
+            );
           }
         }
       }
@@ -1029,9 +1053,7 @@ function* expand(
       selected = instancesOf(rule, list, from);
     }
 
-    for (const instance of selected) {
-      const epoch = instance.$e;
-
+    for (const epoch of selected) {
       if (epoch < rule.start || epoch <= yielded) continue;
       if ((ended = epoch > rule.until)) break;
 
@@ -1039,7 +1061,7 @@ function* expand(
       yielded = epoch;
       found = true;
 
-      yield instance;
+      yield dateIn(rule, epoch);
     }
 
     // NOTE: A period without an occurrence counts its wall clocks, the ones `positionsOf` didn't
@@ -1116,23 +1138,45 @@ const numbers = (
  * @throws { RangeError } When it isn't a weekday, or its n isn't between 1 and 53 (or -53 and -1).
  */
 const dayCode = (item: yugaType.RecurrenceDay): string => {
-  const match =
-    typeof item === "object"
-      ? [undefined, item.n === undefined ? "" : String(item.n), weekdays[item.weekday]]
-      : /^([+-]?\d{1,2})?([A-Z]{2})$/i.exec(item);
-  const n = match?.[1] ? +match[1] : 0;
-  const code = match?.[2]?.toUpperCase();
+  const object = typeof item === "object";
+  const raw = object ? "" : item.slice(-2);
+  const prefix = object ? (item.n === undefined ? "" : String(item.n)) : item.slice(0, -2);
+  // NOTE: Letters of ASCII only (`ſ` is an `S` in upper case).
+  const code = object
+    ? weekdays[item.weekday]
+    : raw.charCodeAt(0) < 128 && raw.charCodeAt(1) < 128
+      ? raw.toUpperCase()
+      : undefined;
+  const n = !prefix ? 0 : object ? +prefix : integer(prefix, 2);
 
   if (
     !weekdays.includes(<never>code) ||
     !Number.isInteger(n) ||
     Math.abs(n) > 53 ||
-    (match![1] && !n)
+    (prefix && !n)
   ) {
     fail();
   }
 
   return n ? `${n}${code}` : code!;
+};
+
+/**
+ * The integer of text of an optional sign and up to `digits` digits (`+5`, `-12`), `NaN` when it
+ * isn't one. It has no sign with `unsigned`.
+ */
+const integer = (text: string, digits = Infinity, unsigned?: boolean): number => {
+  const sign = +(!unsigned && (text.charCodeAt(0) === 43 || text.charCodeAt(0) === 45));
+
+  if (text.length === sign || text.length - sign > digits) return NaN;
+
+  for (let at = sign; at < text.length; at++) {
+    const code = text.charCodeAt(at);
+
+    if (code < 48 || code > 57) return NaN;
+  }
+
+  return +text;
 };
 
 /**
@@ -1158,19 +1202,63 @@ const icsDate = (instance: yugaType.Yuga, date?: boolean): string =>
     : `T${pad(instance.h)}${pad(instance.m)}${pad(instance.s)}${instance.$z === "UTC" ? "Z" : ""}`);
 
 /**
+ * The number of `size` digits of text at a position, `NaN` when one isn't a digit.
+ */
+const digitsAt = (text: string, at: number, size: number): number => {
+  let value = 0;
+
+  for (const end = at + size; at < end; at++) {
+    const digit = text.charCodeAt(at) - 48;
+
+    if (!(digit >= 0 && digit < 10)) return NaN;
+
+    value = value * 10 + digit;
+  }
+
+  return value;
+};
+
+/**
  * An RFC 5545 date or date-time to epoch milliseconds: in UTC with a `Z`, otherwise in `zone`. A
  * date is the start of its day, or the last second of it with `end` (an inclusive `UNTIL`).
  *
  * @throws { RangeError } When it isn't one.
  */
 const readDate = (text: string, zone: string | undefined, end?: boolean): number => {
-  const match = /^(\d{4})(\d\d)(\d\d)(?:T(\d\d)(\d\d)(\d\d)(Z)?)?$/i.exec(text.trim()) ?? fail();
+  const date = text.trim();
+  const { length } = date;
+  // NOTE: `20240101` or `20240101T090000`, with a `Z` for UTC (fixed positions, `T` and `Z` in
+  // either case).
+  const time = length > 8;
+  const utc = length === 16;
 
-  const [, y, M, D, h, m, s, utc] = match;
-  const wall: Wall = [+y!, +M! - 1, +D! + +(!h && !!end), ~~h!, ~~m!, ~~s!, 0];
-  const epoch = factory.$.fromWall(wall, utc ? "UTC" : zone);
+  if (
+    length !== 8 &&
+    !(
+      (length === 15 || utc) &&
+      (date.charCodeAt(8) | 32) === 116 &&
+      (!utc || (date.charCodeAt(15) | 32) === 122)
+    )
+  ) {
+    fail();
+  }
 
-  return h ? epoch : epoch - +!!end * 1e3;
+  const y = digitsAt(date, 0, 4);
+  const M = digitsAt(date, 4, 2);
+  const D = digitsAt(date, 6, 2);
+  const h = time ? digitsAt(date, 9, 2) : 0;
+  const m = time ? digitsAt(date, 11, 2) : 0;
+  const s = time ? digitsAt(date, 13, 2) : 0;
+
+  // NOTE: Not a number for a character that isn't a digit.
+  if (!(y + M + D + h + m + s >= 0)) fail();
+
+  const epoch = factory.$.fromWall(
+    [y, M - 1, D + +(!time && !!end), h, m, s, 0],
+    utc ? "UTC" : zone
+  );
+
+  return time ? epoch : epoch - +!!end * 1e3;
 };
 
 /**
@@ -1766,6 +1854,67 @@ const parts: Record<string, string> = {
 };
 
 /**
+ * The name and the value of text such as `FREQ=DAILY`, up to a second `=`.
+ */
+const pair = (text: string): [name: string, value: string] => {
+  const equals = text.indexOf("=");
+  const rest = text.slice(equals + 1);
+  const next = rest.indexOf("=");
+
+  return equals < 0 ? [text, ""] : [text.slice(0, equals), next < 0 ? rest : rest.slice(0, next)];
+};
+
+/**
+ * The content line of a line (RFC 5545 3.1): its name, its parameters as text (`;TZID=…`) and its
+ * value. A line with no name is a bare `RRULE` value.
+ */
+const contentLine = (line: string): [name: string, params: string, value: string] => {
+  const trimmed = line.trim();
+  let at = 0;
+
+  // NOTE: The name is letters and `-`, then `;` or `:`.
+  for (
+    let code;
+    (((code = trimmed.charCodeAt(at)) | 32) > 96 && (code | 32) < 123) || code === 45;
+  ) {
+    at++;
+  }
+
+  const colon = trimmed.indexOf(":", at);
+  const params = trimmed.slice(at, colon);
+  const value = trimmed.slice(colon + 1);
+
+  // NOTE: A name, parameters that aren't empty, and a value of one line.
+  return at &&
+    colon >= 0 &&
+    (!params || (params[0] === ";" && !params.includes(";;") && !params.endsWith(";"))) &&
+    !/[\n\r\u2028\u2029]/.test(value)
+    ? [trimmed.slice(0, at).toUpperCase(), params, value]
+    : ["RRULE", "", line];
+};
+
+/**
+ * The `TZID` and the `VALUE` in the text of the parameters (`;TZID="…"`), `undefined` for the ones
+ * it has none. The last one wins, the names are in any case, the values are without their quotes.
+ */
+const paramsOf = (params: string): [tzid?: string, kind?: string] => {
+  const result: [string?, string?] = [];
+
+  for (const param of params.split(";")) {
+    const [key, value] = pair(param);
+    const at = ["TZID", "VALUE"].indexOf(key.toUpperCase());
+
+    if (at >= 0) {
+      result[at] = value.charCodeAt(0) === 34 ? value.slice(1) : value;
+
+      if (result[at].charCodeAt(result[at].length - 1) === 34) result[at] = result[at].slice(0, -1);
+    }
+  }
+
+  return result;
+};
+
+/**
  * The options of iCalendar text, its dates read once the rule's time zone is known (the start's).
  *
  * @throws { RangeError } When a line, a part or a date can't be read.
@@ -1775,62 +1924,71 @@ const parse = (text: string, start?: yugaType.Parsable): yugaType.RecurrenceOpti
   // NOTE: The dates of `DTSTART`, `RDATE` and `EXDATE` with the `TZID` of their line.
   const lines: [name: string, value: string, zone: string | undefined][] = [];
   let until: string | undefined;
+  let line = "";
 
-  // NOTE: A folded line (RFC 5545 3.1) goes on after a line break and a space or a tab.
-  for (const line of text.replace(/\r?\n[ \t]/g, "").split(/\r?\n/)) {
-    if (!line.trim()) continue;
+  // NOTE: A folded line (RFC 5545 3.1) goes on after a line break and a space or a tab. The lines
+  // end with `\n` or `\r\n`.
+  for (let at = 0, last = false; !last;) {
+    let end = text.indexOf("\n", at);
 
-    // NOTE: A bare `RRULE` value has no name.
-    const match = /^([A-Z-]+)((?:;[^:;]+)*):(.*)$/i.exec(line.trim()) ?? [
-      undefined,
-      "RRULE",
-      "",
-      line,
-    ];
-    const name = match[1]!.toUpperCase();
+    last = end < 0;
+    if (last) end = text.length;
+
+    line += text.slice(at, end - +(!last && end > at && text.charCodeAt(end - 1) === 13));
+    at = end + 1;
+
+    const fold = text.charCodeAt(at);
+
+    if (!last && (fold === 32 || fold === 9)) {
+      at++;
+      continue;
+    }
+
+    const own = line;
+
+    line = "";
+
+    if (!own.trim()) continue;
+
+    const [name, paramText, value] = contentLine(own);
 
     // NOTE: Experimental lines (`X-…`) are left out, the same as experimental parts.
     if (name.startsWith("X-")) continue;
-    const params: Record<string, string> = {};
 
-    for (const param of match[2]!.split(";").slice(1)) {
-      const [key, value = ""] = param.split("=");
-
-      params[key!.toUpperCase()] = value.replace(/^"|"$/g, "");
-    }
+    const dated = name === "DTSTART" || name === "RDATE" || name === "EXDATE";
+    const [tzid, kind] = dated ? paramsOf(paramText) : [];
 
     if (name === "RRULE") {
       if ("freq" in options) fail();
 
-      for (const part of match[3]!.split(";")) {
-        const [key = "", value = ""] = part.split("=");
+      for (const part of value.split(";")) {
+        const [key, item] = pair(part);
         const upper = key.trim().toUpperCase();
-        const list = lists.find((item) => item[1] === upper);
+        const list = lists.find((entry) => entry[1] === upper);
 
         if (!upper || upper.startsWith("X-")) continue;
-        if (upper === "UNTIL") until = value;
+        if (upper === "UNTIL") until = item;
         else if (list) {
           options[list[0]] =
-            upper === "BYDAY"
-              ? value.split(",")
-              : value.split(",").map((item) => (/^[+-]?\d+$/.test(item) ? +item : NaN));
+            upper === "BYDAY" ? item.split(",") : item.split(",").map((number) => integer(number));
         } else if (parts[upper]) {
-          options[parts[upper]] = /^\d+$/.test(value) ? +value : value;
+          const number = integer(item, Infinity, true);
+
+          options[parts[upper]] = number === number ? number : item;
         } else fail();
       }
-    } else if (
-      /^(DTSTART|RDATE|EXDATE)$/.test(name) &&
-      params["VALUE"]?.toUpperCase() !== "PERIOD"
-    ) {
-      if (name === "DTSTART" && /^\d{8}$/.test(match[3]!.trim())) options["allDay"] = true;
+    } else if (dated && kind?.toUpperCase() !== "PERIOD") {
+      if (name === "DTSTART") {
+        const day = value.trim();
+
+        if (day.length === 8 && digitsAt(day, 0, 8) >= 0) options["allDay"] = true;
+      }
 
       lines.push([
         name,
-        match[3]!,
+        value,
         // NOTE: An unknown time zone is `""`, the rule is invalid.
-        params["TZID"] === undefined
-          ? undefined
-          : factory.$.zone({ zone: params["TZID"] }) || fail(),
+        tzid === undefined ? undefined : factory.$.zone({ zone: tzid }) || fail(),
       ]);
     } else fail();
   }
@@ -1843,7 +2001,8 @@ const parse = (text: string, start?: yugaType.Parsable): yugaType.RecurrenceOpti
   // NOTE: The rule's time zone is the start's: its `TZID`, UTC for a `Z`, or floating.
   const zone =
     start === undefined
-      ? (startLine?.[2] ?? (/z$/i.test(startLine?.[1].trim() ?? "") ? "UTC" : floating))
+      ? (startLine?.[2] ??
+        ((startLine?.[1].trim().slice(-1) ?? "").toLowerCase() === "z" ? "UTC" : floating))
       : factory(start).$z;
   const read = (wanted: string) =>
     lines

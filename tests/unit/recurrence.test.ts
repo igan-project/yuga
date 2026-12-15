@@ -314,6 +314,21 @@ describe("Creating", () => {
   });
 });
 
+const withParams = (params: string) =>
+  yuga.recurrence(`dtstart${params}:20240101T090000\nrrule:freq=daily;count=1`);
+
+const listOptions = (parts: string) =>
+  yuga.recurrence(`FREQ=MONTHLY;${parts};COUNT=1`, "2024-01-01").options;
+
+const byDays = (byDay: string, freq = "MONTHLY") =>
+  yuga.recurrence(`FREQ=${freq};BYDAY=${byDay}`, "2024-01-01");
+
+const dayOptions = (byDay: unknown) =>
+  yuga.recurrence({ freq: "monthly", start: "2024-01-01", byDay: <never>byDay });
+
+const dtstartAt = (date: string, zone = "") =>
+  yuga.recurrence(`DTSTART${zone}:${date}\nRRULE:FREQ=DAILY;COUNT=1`);
+
 describe("Parsing", () => {
   it("should read a bare RRULE with a start", () => {
     expect(iso(yuga.recurrence("FREQ=DAILY;COUNT=2", paris("2024-01-01 09:00")).all())).toEqual([
@@ -420,6 +435,191 @@ describe("Parsing", () => {
     expectInvalid(yuga.recurrence("DTSTART:2024-01-01\nRRULE:FREQ=DAILY"));
     expect(yuga.recurrence("FREQ=NEVER").options).toMatchObject({ freq: "NEVER" });
     expect(yuga.recurrence("BEGIN:VEVENT").options).toEqual({});
+  });
+
+  it("should read a line folded at any place, with a tab or a space, and a last line with a CR", () => {
+    const rule = yuga.recurrence(
+      "DTSTART;TZID=Europe/Paris:\r\n 2024010\r\n\t1T090000\nRRU\n LE:FREQ=WEEKLY;BYDAY=\r\n -1MO,\n +2TU;COUNT=2\r"
+    );
+
+    expect(rule.toString()).toBe(
+      "DTSTART;TZID=Europe/Paris:20240101T090000\nRRULE:FREQ=WEEKLY;COUNT=2;BYDAY=-1MO,2TU"
+    );
+  });
+
+  it("should read parameters in any case, quoted, with the last of a name winning", () => {
+    expect(withParams(';tzid="Asia/Tokyo"').options.start.tz()).toBe("Asia/Tokyo");
+    expect(withParams(";TzId=Asia/Tokyo;X-A=b").options.start.tz()).toBe("Asia/Tokyo");
+    expect(withParams(";TZID=Europe/Paris;TZID=Asia/Tokyo").options.start.tz()).toBe("Asia/Tokyo");
+    // NOTE: A second `=` ends a value, and so does the end of the quotes.
+    expect(withParams(";TZID=Asia/Tokyo=Paris").options.start.tz()).toBe("Asia/Tokyo");
+    expect(withParams(';X-NOTE="a;b";TZID=Asia/Tokyo').options.start.tz()).toBe("Asia/Tokyo");
+    expect(withParams(';X-NOTE="a=b=c";VALUE=DATE-TIME').options.start.$z).toBeUndefined();
+    expect(withParams(";VALUE=PERIOD").isValid()).toBe(false);
+    expect(withParams(";value=period").isValid()).toBe(false);
+    expect(withParams(";TZID").isValid()).toBe(false);
+    expect(withParams(";TZID=").isValid()).toBe(false);
+    expect(withParams(';TZID=""').isValid()).toBe(false);
+    expect(withParams(";TZID=Nowhere/Never").isValid()).toBe(false);
+    // NOTE: A parameter with no name, and a `:` inside a quoted value end the parameters.
+    expect(withParams(";").isValid()).toBe(false);
+    expect(withParams(";;TZID=Asia/Tokyo").isValid()).toBe(false);
+    expect(withParams(';TZID="Asia:Tokyo"').isValid()).toBe(false);
+  });
+
+  it("should read a bare RRULE value, even with a ':' or a line break in it", () => {
+    expect(yuga.recurrence("FREQ=DAILY;COUNT=1", "2024-01-01").isValid()).toBe(true);
+    expect(yuga.recurrence("freq=daily;count=1", "2024-01-01").isValid()).toBe(true);
+    expect(yuga.recurrence("FREQ=DAILY:x", "2024-01-01").isValid()).toBe(false);
+    expect(yuga.recurrence("FREQ=DAILY;COUNT=1\ru", "2024-01-01").isValid()).toBe(false);
+    expect(yuga.recurrence("RRULE:FREQ=DAILY;\u2028COUNT=1", "2024-01-01").isValid()).toBe(false);
+    expect(yuga.recurrence("RRULE;:FREQ=DAILY", "2024-01-01").isValid()).toBe(false);
+    expect(yuga.recurrence("  RRULE:FREQ=DAILY;COUNT=1  ", "2024-01-01").isValid()).toBe(true);
+    expect(yuga.recurrence("1RRULE:FREQ=DAILY", "2024-01-01").isValid()).toBe(false);
+  });
+
+  it("should read the numbers of the lists with a sign, and no other", () => {
+    expect(listOptions("BYMONTHDAY=+3,-1,05").byMonthDay).toEqual([-1, 3, 5]);
+    expect(listOptions("BYSETPOS=-1,+1").bySetPos).toEqual([-1, 1]);
+    expect(listOptions("bymonth=2,1").byMonth).toEqual([1, 2]);
+
+    for (const bad of [
+      "",
+      "+",
+      "-",
+      "1.0",
+      "1e1",
+      "0x1",
+      " 1",
+      "1 ",
+      "١",
+      "1,",
+      ",1",
+      "--1",
+      "+-1",
+    ]) {
+      expect(yuga.recurrence(`FREQ=MONTHLY;BYMONTHDAY=${bad}`, "2024-01-01").isValid()).toBe(false);
+    }
+
+    // NOTE: The numbers of the other parts have no sign.
+    expect(yuga.recurrence("FREQ=DAILY;INTERVAL=+2", "2024-01-01").isValid()).toBe(false);
+    expect(yuga.recurrence("FREQ=DAILY;INTERVAL=-2", "2024-01-01").isValid()).toBe(false);
+    expect(yuga.recurrence("FREQ=DAILY;INTERVAL=", "2024-01-01").isValid()).toBe(false);
+    expect(yuga.recurrence("FREQ=DAILY;INTERVAL=02;COUNT=1", "2024-01-01").options.interval).toBe(
+      2
+    );
+  });
+
+  it("should read BYDAY with signed ordinals, in any case", () => {
+    expect(byDays("-1SU,+2mo,3Th,fr").options.byDay).toEqual(["-1SU", "2MO", "3TH", "FR"]);
+    expect(byDays("01MO,+01TU").options.byDay).toEqual(["1MO", "1TU"]);
+    expect(byDays("53MO,-53SU").options.byDay).toEqual(["53MO", "-53SU"]);
+
+    for (const bad of [
+      "54MO",
+      "-54MO",
+      "0MO",
+      "+0MO",
+      "00MO",
+      "100MO",
+      "001MO",
+      "++1MO",
+      "1XX",
+      "1",
+      "M",
+      "",
+      "1 MO",
+      "MO ",
+      "ſU",
+      "ſA",
+      "1ſU",
+      "ǅO",
+    ]) {
+      expect(byDays(bad).isValid()).toBe(false);
+    }
+
+    // NOTE: Options give the weekday as an object, or a string.
+
+    expect(dayOptions([{ weekday: 0, n: -1 }, { weekday: 1 }, "WE"]).options.byDay).toEqual([
+      "-1SU",
+      "MO",
+      "WE",
+    ]);
+    expect(dayOptions({ weekday: 7 }).isValid()).toBe(false);
+    expect(dayOptions({ weekday: 1, n: 0 }).isValid()).toBe(false);
+    expect(dayOptions({ weekday: 1, n: 1.5 }).isValid()).toBe(false);
+    expect(dayOptions({ weekday: 1, n: NaN }).isValid()).toBe(false);
+    expect(dayOptions({ weekday: 1, n: 54 }).isValid()).toBe(false);
+    expect(dayOptions(5).isValid()).toBe(false);
+    expect(
+      yuga.recurrence({ freq: "weekly", start: "2024-01-01", weekStart: <never>"su" }).options
+        .weekStart
+    ).toBe("SU");
+    expect(
+      yuga.recurrence({ freq: "weekly", start: "2024-01-01", weekStart: <never>"1SU" }).isValid()
+    ).toBe(false);
+  });
+
+  it("should read dates with and without a Z, in either case", () => {
+    const tokyo = ";TZID=Asia/Tokyo";
+
+    expect(dtstartAt("20240101T090000Z", tokyo).all()[0]!.toISOString()).toBe(
+      "2024-01-01T09:00:00.000Z"
+    );
+    expect(dtstartAt("20240101t090000z", tokyo).all()[0]!.toISOString()).toBe(
+      "2024-01-01T09:00:00.000Z"
+    );
+    expect(dtstartAt("20240101T090000", tokyo).all()[0]!.toISOString()).toBe(
+      "2024-01-01T00:00:00.000Z"
+    );
+    expect(dtstartAt(" 20240101T090000Z ").all()[0]!.toISOString()).toBe(
+      "2024-01-01T09:00:00.000Z"
+    );
+    expect(dtstartAt("20240101", tokyo).options.allDay).toBe(true);
+    expect(dtstartAt(" 20240101 ", tokyo).options.allDay).toBe(true);
+    expect(dtstartAt("20240101T000000", tokyo).options.allDay).toBe(false);
+    expect(dtstartAt("20240101Z").isValid()).toBe(false);
+    // NOTE: A floating time ends in a `z`, its time zone is UTC (also in lower case).
+    expect(dtstartAt("20240101T090000z").options.start.tz()).toBe("UTC");
+
+    for (const bad of [
+      "",
+      "2024",
+      "2024010",
+      "202401011",
+      "20240101T",
+      "20240101T09000",
+      "20240101T0900000",
+      "20240101 090000",
+      "20240101T090000ZZ",
+      "20240101T090000Y",
+      "20240101X090000Z",
+      "2024-01-01",
+      "2024010a",
+      "a0240101",
+      "20240101T09000a",
+      "20240101Ta90000",
+      "20240101T090a00Z",
+      "٢٠٢٤٠١٠١",
+    ]) {
+      expectInvalid(dtstartAt(bad, tokyo));
+    }
+  });
+
+  it("should read an UNTIL date with and without a Z, and invalid ones", () => {
+    expect(yuga.recurrence(untilRule("20240103t080000z")).all()).toHaveLength(3);
+
+    for (const text of [
+      "2024010",
+      "20240103T0900",
+      "20240103T09000Z",
+      "x",
+      "",
+      "2024-01-03",
+      "20240103T090000ZZ",
+    ]) {
+      expectInvalid(yuga.recurrence(untilRule(text)));
+    }
   });
 
   it("should leave out experimental lines and parts", () => {

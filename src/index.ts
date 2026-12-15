@@ -562,15 +562,20 @@ export class Yuga {
 
   // NOTE: perf, numbers pay one `typeof`, objects go through `shiftBy`.
   add(value: number, unit?: yuga.Unit): yuga.Yuga {
-    return typeof value === "object"
-      ? shiftBy(this, value, unit, 1)
-      : derive(this, valueOfAdd(this, value, unit));
+    // NOTE: perf, an invalid instance is immutable and every result is invalid, the same as `set`.
+    return !this.$v
+      ? this
+      : typeof value === "object"
+        ? shiftBy(this, value, unit, 1)
+        : derive(this, valueOfAdd(this, value, unit));
   }
 
   subtract(value: number, unit?: yuga.Unit): yuga.Yuga {
-    return typeof value === "object"
-      ? shiftBy(this, value, unit, -1)
-      : derive(this, valueOfAdd(this, -toNumber(value), unit));
+    return !this.$v
+      ? this
+      : typeof value === "object"
+        ? shiftBy(this, value, unit, -1)
+        : derive(this, valueOfAdd(this, -toNumber(value), unit));
   }
 
   startOf(unit: yuga.Unit | "isoWeek"): yuga.Yuga {
