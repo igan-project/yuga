@@ -580,17 +580,14 @@ describe("observable", () => {
       expect(received).toHaveLength(2);
     });
 
-    it("should answer to @@observable when Symbol.observable is absent", async () => {
+    it("should answer to @@observable only when Symbol.observable is absent", async () => {
       expect((Symbol as unknown as { observable?: unknown }).observable).toBeUndefined();
 
       const fresh = await load("observable");
-      const clock = fresh.every("second");
-      const prototype = Object.getPrototypeOf(clock);
+      const clock = <Record<string, () => unknown>>(<unknown>fresh.every("second"));
 
-      expect(
-        Object.getOwnPropertySymbols(prototype).filter((key) => key !== Symbol.asyncIterator)
-      ).toEqual([]);
-      expect(prototype["@@observable"].call(clock)).toBe(clock);
+      expect(clock["@@observable"]!()).toBe(clock);
+      expect(Object.getOwnPropertySymbols(clock)).toEqual([Symbol.asyncIterator]);
     });
 
     // NOTE: A browser doesn't load the module again (`vi.resetModules` only clears Node's), so it
@@ -608,12 +605,10 @@ describe("observable", () => {
         try {
           const fresh = await load("observable");
           const clock = fresh.every("second");
-          const prototype = Object.getPrototypeOf(clock);
+          const keyed = <Record<string | symbol, () => unknown>>(<unknown>clock);
 
-          expect(prototype[symbol]).toBeTypeOf("function");
-          expect(prototype["@@observable"]).toBeTypeOf("function");
-          expect(prototype[symbol].call(clock)).toBe(clock);
-          expect(prototype["@@observable"].call(clock)).toBe(clock);
+          expect(keyed[symbol]!()).toBe(clock);
+          expect(keyed["@@observable"]!()).toBe(clock);
         } finally {
           delete (Symbol as unknown as { observable?: unknown }).observable;
         }

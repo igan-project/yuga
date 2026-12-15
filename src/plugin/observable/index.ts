@@ -263,217 +263,172 @@ const toCallback = <T extends unknown[]>(
  * A source of values that come as time goes by: it asks `plan` for the next one, waits with one
  * timer, emits, and plans again from the current time.
  *
- * NOTE: The timer exists only while something subscribes (or waits in `once()`), and is cleared
- * when the last of them leaves. It fires at or after the due epoch: earlier (a capped delay, a
- * clock that moved back) it plans again; later (a sleep, a clock that moved forward) it emits and
- * plans from the current time, so there is no drift and missed values aren't replayed.
+ * NOTE: The timer exists only while something subscribes (or waits in `once()`, which is a
+ * subscriber that leaves after one value), and is cleared when the last of them leaves. It fires at
+ * or after the due epoch: earlier (a capped delay, a clock that moved back) it plans again; later
+ * (a sleep, a clock that moved forward) it emits and plans from the current time, so there is no
+ * drift and missed values aren't replayed.
  */
-class Source<T> {
-  current: T | null;
-  readonly subscribe: (subscriber: ((value: T) => void) | yugaType.Observer<T>) => Stop;
-  private entries: Entry<T>[] = [];
-  private waiters: ((value: T | null) => void)[] = [];
-  private timer: ReturnType<typeof setTimeout> | undefined;
-  private done: boolean;
-  private readonly plan: () => Plan<T> | null;
-  private readonly abort: () => void;
-  private readonly signal: AbortSignal | undefined;
+const makeSource = <T>(
+  plan: () => Plan<T> | null,
+  current: T | null,
+  fresh?: () => T,
+  signal?: AbortSignal
+): yugaType.Source<T, T> => {
+  let entries: Entry<T>[] = [];
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let done = !!signal?.aborted;
 
-  constructor(
-    plan: () => Plan<T> | null,
-    current: T | null,
-    fresh?: () => T,
-    signal?: AbortSignal
-  ) {
-    this.plan = plan;
-    this.current = current;
-    this.done = !!signal?.aborted;
-    this.abort = () => this.finish();
-    this.signal = signal;
-    signal?.addEventListener("abort", this.abort, { once: true });
+  const arm = (): void => {
+    if (timer !== undefined || done || !entries.length) return;
 
-    this.subscribe = (subscriber) => {
-      const observer = typeof subscriber === "function" ? undefined : subscriber;
-      const next = toCallback<[T]>(subscriber);
-      const complete = observer?.complete;
+    const planned = plan();
 
-      if (this.done) {
-        if (typeof complete === "function") notify([() => complete.call(observer)]);
+    if (!planned || !Number.isFinite(planned.at)) finish();
+    else
+      timer = setTimeout(
+        () => {
+          timer = undefined;
 
-        return stopper(nothing);
-      }
-
-      // NOTE: Checked at the call, a subscriber stopped by an earlier one in the same round isn't
-      // called.
-      const entry: Entry<T> = {
-        next: (value) => entry.on && next(value),
-        complete: () => entry.on && typeof complete === "function" && complete.call(observer),
-        on: true,
-      };
-
-      this.entries.push(entry);
-
-      // NOTE: A source that ends at once completes without the immediate value.
-      if (fresh && this.plan()) {
-        this.current = fresh();
-        notify([entry.next], this.current);
-      }
-
-      this.arm();
-
-      return stopper(() => {
-        entry.on = false;
-        this.entries = this.entries.filter((other) => other !== entry);
-        this.release();
-      });
-    };
-  }
-
-  once(): Promise<T | null> {
-    return new Promise((resolve) => {
-      if (this.done) return resolve(null);
-
-      this.waiters.push(resolve);
-      this.arm();
-    });
-  }
-
-  [Symbol.asyncIterator](): AsyncIterableIterator<T> {
-    let waiting: ((result: IteratorResult<T>) => void)[] = [];
-    let latest: { value: T } | undefined;
-    let ended = false;
-
-    const end = () => {
-      const wakes = waiting;
-
-      ended = true;
-      latest = undefined;
-      waiting = [];
-
-      for (const wake of wakes) wake({ done: true, value: undefined });
-    };
-    const stop = this.subscribe({
-      next(value) {
-        const wake = waiting.shift();
-
-        if (wake) {
-          wake({ done: false, value });
-        } else {
-          latest = { value };
-        }
-      },
-      complete: end,
-    });
-
-    return {
-      next() {
-        if (latest) {
-          const { value } = latest;
-
-          latest = undefined;
-
-          return Promise.resolve({ done: false, value });
-        }
-
-        if (ended) return Promise.resolve({ done: true, value: undefined });
-
-        return new Promise((resolve) => waiting.push(resolve));
-      },
-      return() {
-        stop();
-        end();
-
-        return Promise.resolve({ done: true, value: undefined });
-      },
-      [Symbol.asyncIterator]() {
-        return this;
-      },
-    };
-  }
-
-  /**
-   * Sets the timer for the next value, when something is waiting for one and there is none set.
-   */
-  private arm(): void {
-    if (this.timer !== undefined || this.done || !(this.entries.length + this.waiters.length)) {
-      return;
-    }
-
-    const planned = this.plan();
-
-    if (!planned || !Number.isFinite(planned.at)) {
-      this.finish();
-
-      return;
-    }
-
-    this.timer = setTimeout(
-      () => {
-        this.timer = undefined;
-
-        if (Date.now() >= planned.at) this.emit(planned.make());
-        else this.arm();
-      },
-      Math.min(Math.max(planned.at - Date.now(), 0), maxDelay)
-    );
-  }
-
-  private emit(value: T): void {
-    const waiters = this.waiters;
-
-    this.current = value;
-    this.waiters = [];
-
-    for (const resolve of waiters) resolve(value);
-
+          if (Date.now() >= planned.at) emit(planned.make());
+          else arm();
+        },
+        Math.min(Math.max(planned.at - Date.now(), 0), maxDelay)
+      );
+  };
+  const emit = (value: T): void => {
+    source.current = value;
     notify(
-      this.entries.map((entry) => entry.next),
+      entries.map((entry) => entry.next),
       value
     );
-    this.arm();
-  }
-
-  /**
-   * Clears the timer when nothing is waiting any more.
-   */
-  private release(): void {
-    if (!this.entries.length && !this.waiters.length) {
-      clearTimeout(this.timer);
-      this.timer = undefined;
-    }
-  }
-
+    arm();
+  };
   /**
    * Ends the source: the timer is cleared, the observers complete and `once()` resolves to `null`.
    */
-  private finish(): void {
-    const { entries, waiters } = this;
+  const finish = (): void => {
+    const ended = entries;
 
-    this.done = true;
-    this.signal?.removeEventListener("abort", this.abort);
-    this.entries = [];
-    this.waiters = [];
-    clearTimeout(this.timer);
-    this.timer = undefined;
-
-    notify(entries.map((entry) => entry.complete));
-
-    for (const resolve of waiters) resolve(null);
-  }
-}
-
-// NOTE: Assigned, a computed key of a type that is a symbol or a string isn't allowed in a class.
-for (const key of observableKeys) {
-  (<Record<string | symbol, unknown>>(<unknown>Source.prototype))[key] = function (this: unknown) {
-    return this;
+    done = true;
+    signal?.removeEventListener("abort", finish);
+    entries = [];
+    clearTimeout(timer);
+    notify(ended.map((entry) => entry.complete));
   };
-}
+  const add = (next: (value: T) => unknown, complete: () => unknown): Stop => {
+    // NOTE: Checked at the call, a subscriber stopped by an earlier one in the same round isn't
+    // called.
+    const entry: Entry<T> = {
+      next: (value) => entry.on && next(value),
+      complete: () => entry.on && complete(),
+      on: true,
+    };
+
+    entries.push(entry);
+
+    return stopper(() => {
+      entry.on = false;
+      entries = entries.filter((other) => other !== entry);
+
+      if (!entries.length) {
+        clearTimeout(timer);
+        timer = undefined;
+      }
+    });
+  };
+  const subscribe = (subscriber: ((value: T) => void) | yugaType.Observer<T>): Stop => {
+    const observer = typeof subscriber === "function" ? undefined : subscriber;
+    const next = toCallback<[T]>(subscriber);
+    const complete = () => typeof observer?.complete === "function" && observer.complete();
+
+    if (done) {
+      notify([complete]);
+
+      return stopper(nothing);
+    }
+
+    const stop = add(next, complete);
+
+    // NOTE: A source that ends at once completes without the immediate value.
+    if (fresh && plan()) {
+      source.current = fresh();
+      notify([next], source.current);
+    }
+
+    arm();
+
+    return stop;
+  };
+  const source = <{ current: T | null } & Record<string | symbol, unknown>>{
+    current,
+    subscribe,
+    once: () =>
+      new Promise((resolve) => {
+        if (done) return resolve(null);
+
+        const stop = add(
+          (value) => {
+            stop();
+            resolve(value);
+          },
+          () => resolve(null)
+        );
+
+        arm();
+      }),
+    [Symbol.asyncIterator]: () => {
+      const waiting: ((result: IteratorResult<T>) => void)[] = [];
+      // NOTE: The latest emission nobody has asked for, or the end, which stays.
+      let latest: IteratorResult<T> | undefined;
+      const end = () => {
+        latest = { done: true, value: undefined };
+
+        for (const wake of waiting.splice(0)) wake(latest);
+      };
+      const stop = subscribe({
+        next(value) {
+          const result = { done: false, value };
+
+          (waiting.shift() ?? ((other) => (latest = other)))(result);
+        },
+        complete: end,
+      });
+      const iterator = {
+        next: () => {
+          const result = latest;
+
+          if (!result?.done) latest = undefined;
+
+          return result
+            ? Promise.resolve(result)
+            : new Promise<IteratorResult<T>>((resolve) => waiting.push(resolve));
+        },
+        return: () => {
+          stop();
+          end();
+
+          return Promise.resolve(latest);
+        },
+        [Symbol.asyncIterator]: () => iterator,
+      };
+
+      return iterator;
+    },
+  };
+
+  signal?.addEventListener("abort", finish, { once: true });
+
+  for (const key of observableKeys) source[key] = () => source;
+
+  return <yugaType.Source<T, T>>(<unknown>source);
+};
 
 /**
  * `rule.observe()`, added to the `Recurrence` prototype.
  */
 const observe = function (this: yugaType.Recurrence, options?: yugaType.ObserveOptions) {
-  const source = new Source<yugaType.Yuga>(
+  const source = makeSource<yugaType.Yuga>(
     () => {
       const occurrence = this.next(Date.now());
 
@@ -484,7 +439,7 @@ const observe = function (this: yugaType.Recurrence, options?: yugaType.ObserveO
     options?.signal
   );
 
-  return <yugaType.Source<yugaType.Yuga>>(<unknown>source);
+  return source;
 };
 
 /**
@@ -512,7 +467,7 @@ export const observable: yugaType.Plugin<undefined> = (_, yuga, yugaClass) => {
     const { zone, immediate, signal } = options ?? {};
     const origin = zone ? yuga.tz(Date.now(), zone) : yuga();
     const now = () => yugaClass.create(Date.now(), origin.$z, origin.$l, origin.$k);
-    const source = new Source<yugaType.Yuga>(
+    const source = makeSource<yugaType.Yuga>(
       () => {
         if (!origin.isValid() || !units.has(unit)) return null;
 
@@ -530,7 +485,7 @@ export const observable: yugaType.Plugin<undefined> = (_, yuga, yugaClass) => {
       signal
     );
 
-    return <yugaType.Source<yugaType.Yuga, yugaType.Yuga>>(<unknown>source);
+    return source;
   };
 
   const target = <{ recurrence?: (input: string) => object }>(<unknown>yuga);
