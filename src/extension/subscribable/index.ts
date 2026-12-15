@@ -122,8 +122,10 @@ const attach = (states: WeakMap<object, State>, that: yuga.Yuga, entries: Entry[
               const result = method.apply(this, args);
 
               if (result !== this && yuga.isYuga(result)) {
+                // NOTE: A snapshot, a subscriber added by a subscriber (it pushes onto the
+                // instance's list) is for the next notification, and can't make this one endless.
                 const active = own.entries.filter((entry) => entry.on);
-                own.entries = active;
+                own.entries = [...active];
 
                 // NOTE: Each one is checked just before it is called, so a subscriber that stops a
                 // later one during this notification keeps it from being called.
@@ -132,7 +134,8 @@ const attach = (states: WeakMap<object, State>, that: yuga.Yuga, entries: Entry[
                 const deep = active.filter((entry) => entry.on && entry.deep);
 
                 // NOTE: Without a deep subscription the result is left alone, with no wrappers.
-                if (deep.length) attach(states, result, deep);
+                // A frozen result can't take them.
+                if (deep.length && Object.isExtensible(result)) attach(states, result, deep);
               }
 
               return result;
@@ -145,7 +148,8 @@ const attach = (states: WeakMap<object, State>, that: yuga.Yuga, entries: Entry[
     }
   }
 
-  state.entries.push(...entries);
+  // NOTE: Not the ones it already has, a result returned again would call them once per time.
+  for (const entry of entries) if (!state.entries.includes(entry)) state.entries.push(entry);
 
   return state;
 };

@@ -47,6 +47,18 @@ const load = async () => {
   return fresh;
 };
 
+const addMax = () => {
+  yuga.extend((_, yugaClass) => {
+    Object.assign(yugaClass.prototype, {
+      clamp(this: yuga.Yuga, _min: yuga.Yuga, max: yuga.Yuga) {
+        return max;
+      },
+    });
+  });
+};
+
+type Clamp = { clamp(min: yuga.Yuga, max: yuga.Yuga): yuga.Yuga };
+
 describe("subscribable", () => {
   describe("what notifies", () => {
     it("should call the subscriber with (next, previous) for add, startOf and tz", () => {
@@ -407,6 +419,99 @@ describe("subscribable", () => {
     });
   });
 
+  describe("subscribing during a notification", () => {
+    it("should not give the notification in flight to a subscriber added by a subscriber", () => {
+      const day = base();
+      const added = vi.fn<(...args: unknown[]) => void>();
+      let once = true;
+
+      day.subscribe(() => {
+        if (!once) return;
+        once = false;
+        day.subscribe(added);
+      });
+
+      day.add(1, "day");
+
+      expect(added).not.toHaveBeenCalled();
+
+      day.add(1, "day");
+
+      expect(added).toHaveBeenCalledTimes(1);
+    });
+
+    it("should return when a subscriber subscribes itself again", () => {
+      const day = base();
+      let runs = 0;
+
+      day.subscribe(function again() {
+        runs++;
+        day.subscribe(again);
+      });
+
+      expect(() => day.add(1, "day")).not.toThrow();
+      expect(runs).toBe(1);
+
+      day.add(1, "day");
+
+      expect(runs).toBe(3);
+    });
+
+    it("should not follow a subscriber added during the notification with a deep one", () => {
+      const day = base();
+      const added = vi.fn<(...args: unknown[]) => void>();
+      let once = true;
+
+      day.subscribe(
+        () => {
+          if (!once) return;
+          once = false;
+          day.subscribe(added, { deep: true });
+        },
+        { deep: true }
+      );
+
+      day.add(1, "day").add(1, "day");
+
+      expect(added).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("a result that is frozen or already subscribed", () => {
+    it("should not throw for a frozen result with a deep subscription", () => {
+      addMax();
+
+      const day = base();
+      const fn = vi.fn<(...args: unknown[]) => void>();
+
+      day.subscribe(fn, { deep: true });
+
+      const max = Object.freeze(base().add(1, "day"));
+
+      expect(() => (day as unknown as Clamp).clamp(day, max)).not.toThrow();
+      expect(fn).toHaveBeenCalledTimes(1);
+    });
+
+    it("should notify once per call on a result that already has the subscription", () => {
+      addMax();
+
+      const day = base();
+      const max = base().add(1, "day");
+      const fn = vi.fn<(...args: unknown[]) => void>();
+
+      day.subscribe(fn, { deep: true });
+
+      for (let i = 0; i < 3; i++) (day as unknown as Clamp).clamp(day, max);
+
+      expect(fn).toHaveBeenCalledTimes(3);
+
+      fn.mockClear();
+      max.add(1, "day");
+
+      expect(fn).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe("a frozen instance", () => {
     it("should return a stop function that does nothing, and not break later subscriptions", () => {
       const day = Object.freeze(base());
@@ -441,6 +546,45 @@ describe("subscribable", () => {
       expect(value.isSame(yuga.interval(start.add(1, "day"), end), "day")).toBe(false);
       expect(calls).toHaveLength(1);
       expect(watched.calls).toHaveLength(0);
+    });
+  });
+
+  describe("interval and the instances it is given", () => {
+    it("should not notify when an interval is made of a duration or moved to another zone", () => {
+      const day = base();
+      const { calls } = watch(day);
+
+      expect(yuga.interval({ start: day, duration: "P1D" }).end.toISOString()).toBe(
+        "2024-05-16T10:00:00.000Z"
+      );
+      expect(yuga.interval({ start: day, duration: "P1M2DT3H" }).isValid()).toBe(true);
+      expect(yuga.interval({ duration: "P1D", end: day }).isValid()).toBe(true);
+      expect(calls).toHaveLength(0);
+
+      const end = base().add(1, "day");
+      const stopped = watch(end);
+      const value = yuga.interval(day, end);
+
+      value.tz("Asia/Tokyo");
+      value.utc();
+      value.local();
+      value.locale("en");
+
+      expect(calls).toHaveLength(0);
+      expect(stopped.calls).toHaveLength(0);
+    });
+
+    it("should read the end through its own prototype", () => {
+      const start = base();
+      const end = base().add(1, "day").add(1, "hour");
+      const proto = Object.create(Object.getPrototypeOf(end));
+      const endOf = vi.fn<(...args: unknown[]) => unknown>(proto.endOf);
+
+      proto.endOf = endOf;
+      Object.setPrototypeOf(end, proto);
+
+      expect(yuga.interval(start, end).isSame(yuga.interval(start, end), "day")).toBe(true);
+      expect(endOf).toHaveBeenCalled();
     });
   });
 
