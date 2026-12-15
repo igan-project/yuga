@@ -18,7 +18,11 @@ yuga.plug(recurrence);
 // NOTE: A unit only an extension knows, the decade of the year, by `startOf`, `endOf` and `diff`.
 const decade = (value: yuga.Yuga) => Math.floor(value.year() / 10);
 const proto = <Record<string, Function>>(<unknown>Yuga.prototype);
-const original = { startOf: proto["startOf"]!, endOf: proto["endOf"]!, diff: proto["diff"]! };
+const original = {
+  startOf: proto["startOf"]!,
+  endOf: proto["endOf"]!,
+  diff: proto["diff"]!,
+};
 
 proto["startOf"] = function (this: yuga.Yuga, unit: string) {
   return unit === "decade"
@@ -196,7 +200,10 @@ describe("Creating", () => {
   it("should keep a duration's months rather than rebalance it", () => {
     expect(
       yuga
-        .interval({ start: "2024-01-31", duration: yuga.duration({ months: 1 }) })
+        .interval({
+          start: "2024-01-31",
+          duration: yuga.duration({ months: 1 }),
+        })
         .end.format("YYYY-MM-DD")
     ).toBe("2024-02-29");
   });
@@ -900,18 +907,18 @@ describe("Output", () => {
         const local = value.tz(zone).locale(locale);
 
         expect(local.formatRange()).toBe(
-          new Intl.DateTimeFormat(locale, { timeZone: zone, dateStyle: "medium" }).formatRange(
-            +value.start,
-            +value.end
-          )
+          new Intl.DateTimeFormat(locale, {
+            timeZone: zone,
+            dateStyle: "medium",
+          }).formatRange(+value.start, +value.end)
         );
 
         for (const option of options) {
           expect(local.formatRange(option)).toBe(
-            new Intl.DateTimeFormat(locale, { timeZone: zone, ...option }).formatRange(
-              +value.start,
-              +value.end
-            )
+            new Intl.DateTimeFormat(locale, {
+              timeZone: zone,
+              ...option,
+            }).formatRange(+value.start, +value.end)
           );
         }
       }
@@ -954,9 +961,11 @@ describe("Output", () => {
       expect(other.formatRange({ dateStyle: "full" })).toBe(
         expected({ timeZone: zone, dateStyle: "full" })
       );
-      expect(other.formatRange({ hour: <"numeric">(<unknown>{ toString: () => "numeric" }) })).toBe(
-        inOther
-      );
+      expect(
+        other.formatRange({
+          hour: <"numeric">(<unknown>{ toString: () => "numeric" }),
+        })
+      ).toBe(inOther);
       // NOTE: Options `Intl` throws for are the default ones.
       expect(other.formatRange({ hour: <"numeric">(<unknown>Symbol("hour")) })).toBe(
         other.formatRange()
@@ -1021,7 +1030,10 @@ describe("Output", () => {
 
     // NOTE: A name `Intl` doesn't read is still a formatter of its own.
     for (let index = 0; index < 1100; index += 1) {
-      range.formatRange(<Intl.DateTimeFormatOptions>{ dateStyle: "long", [`x${index}`]: index });
+      range.formatRange(<Intl.DateTimeFormatOptions>{
+        dateStyle: "long",
+        [`x${index}`]: index,
+      });
     }
 
     expect(spaces(range.formatRange({ dateStyle: "long" }))).toBe(expected);
@@ -1050,7 +1062,9 @@ describe("Durations", () => {
     // NOTE: `length` is `diff`, Day.js's: the difference of the wall clocks, a day is 24 hours
     // whatever the offsets, as the wall clocks in UTC.
     const wall = (epoch: number) =>
-      DateTime.fromObject(DateTime.fromMillis(epoch, { zone }).toObject(), { zone: "UTC" });
+      DateTime.fromObject(DateTime.fromMillis(epoch, { zone }).toObject(), {
+        zone: "UTC",
+      });
 
     expect(value.duration().asMilliseconds()).toBe(end - start);
     expect(value.length("day", true)).toBeCloseTo(
@@ -1423,9 +1437,14 @@ describe("ISO strings with an RFC 9557 annotation (#279)", () => {
 
 describe("interval mutation gaps (#285)", () => {
   it("should read a fraction of a year", () => {
-    expect(String(yuga.interval({ start: "2024-01-01T00:00:00Z", duration: { years: 0.5 } }))).toBe(
-      "2024-01-01T00:00:00.000Z/2024-07-01T12:00:00.000Z"
-    );
+    expect(
+      String(
+        yuga.interval({
+          start: "2024-01-01T00:00:00Z",
+          duration: { years: 0.5 },
+        })
+      )
+    ).toBe("2024-01-01T00:00:00.000Z/2024-07-01T12:00:00.000Z");
   });
 
   it("should split by a bigint count of a unit", () => {
@@ -1540,10 +1559,10 @@ describe("interval mutation gaps (#285)", () => {
     const v = yuga.interval(start, yuga("2024-05-16T10:00:00Z"));
 
     expect(v.formatRange()).toBe(
-      new Intl.DateTimeFormat("en", { dateStyle: "medium", calendar: "hebrew" }).formatRange(
-        start.valueOf(),
-        v.end.valueOf()
-      )
+      new Intl.DateTimeFormat("en", {
+        dateStyle: "medium",
+        calendar: "hebrew",
+      }).formatRange(start.valueOf(), v.end.valueOf())
     );
   });
 
@@ -1551,7 +1570,9 @@ describe("interval mutation gaps (#285)", () => {
     const v = yuga.interval("2024-05-15T22:00:00Z/2024-05-16T01:00:00Z");
 
     expect(v.formatRange(<never>{ timeZone: { toString: () => "Asia/Tokyo" } })).not.toBe(
-      v.formatRange(<never>{ timeZone: { toString: () => "America/Los_Angeles" } })
+      v.formatRange(<never>{
+        timeZone: { toString: () => "America/Los_Angeles" },
+      })
     );
   });
 });
@@ -1664,21 +1685,61 @@ describe("Recurrence rules with durations (#302)", () => {
     ).toEqual(["03-30", "03-31", "04-01"]);
   });
 
-  it("should list an occurrence of a fractional duration that overlaps the range", () => {
+  it("should list nothing for a rule of a fractional duration, it is invalid", () => {
     const fraction = yuga.recurrence(
       { freq: "daily", duration: 59999.9, count: 2 },
       "2024-05-15 09:00Z"
     );
 
-    expect(fraction.options.duration).toBe("PT1M");
-    // NOTE: A millisecond before the end, the lower bound used to be 59999.9 before the range.
+    expect(fraction.isValid()).toBe(false);
+    expect(fraction.intervals("2024-05-15T09:00Z", "2024-05-15T09:05Z")).toEqual([]);
+
+    const whole = yuga.recurrence({ freq: "daily", duration: 6e4, count: 2 }, "2024-05-15 09:00Z");
+
+    // NOTE: A millisecond before the end of the first, the range starts inside it.
     expect(
-      fraction
+      whole
         .intervals("2024-05-15T09:00:59.999Z", "2024-05-15T09:05Z")
         .map((item) => item.toISOString())
     ).toEqual(["2024-05-15T09:00:00.000Z/2024-05-15T09:01:00.000Z"]);
-    expect(fraction.intervals("2024-05-15T09:01:00Z", "2024-05-15T09:05Z")).toEqual([]);
-    expect(fraction.intervals("2024-05-15T09:01:00Z", "2024-05-15T09:05Z", true)).toHaveLength(1);
+    expect(whole.intervals("2024-05-15T09:01:00Z", "2024-05-15T09:05Z")).toEqual([]);
+    expect(whole.intervals("2024-05-15T09:01:00Z", "2024-05-15T09:05Z", true)).toHaveLength(1);
+  });
+
+  it("should list the occurrences that overlap the range for the longest duration", () => {
+    // NOTE: 1e8 days, the dates' range. The look-back is clamped to the earliest date.
+    const longest = yuga.recurrence(
+      { freq: "daily", duration: "P100000000D", count: 3 },
+      "2024-05-15 09:00Z"
+    );
+
+    expect(longest.isValid()).toBe(true);
+    expect(
+      longest
+        .intervals("2024-05-16T00:00Z", "2024-05-16T12:00Z")
+        .map((item) => item.start.toISOString())
+    ).toEqual(["2024-05-15T09:00:00.000Z", "2024-05-16T09:00:00.000Z"]);
+    // NOTE: The ends are the end of time.
+    expect(longest.intervals("2024-05-16T00:00Z", "2024-05-16T12:00Z")[0]!.end.valueOf()).toBe(
+      8.64e15
+    );
+    expect(longest.intervals(-8.64e15, 8.64e15)).toHaveLength(3);
+    expect(longest.intervals(-8.64e15, -8.64e15 + 1)).toEqual([]);
+    expect(longest.intervals(8.64e15 - 1, 8.64e15)).toHaveLength(3);
+
+    const exact = yuga.recurrence(
+      { freq: "daily", duration: 8.64e15, count: 1 },
+      "2024-05-15 09:00Z"
+    );
+
+    expect(exact.intervals(-8.64e15, 8.64e15)).toHaveLength(1);
+    expect(exact.intervals(8.64e15 - 1, 8.64e15)).toHaveLength(1);
+    expect(exact.intervals(-8.64e15, -8.64e15 + 1)).toEqual([]);
+    expect(
+      yuga
+        .recurrence({ freq: "daily", duration: 8.64e15 + 1000 }, "2024-05-15 09:00Z")
+        .intervals(-8.64e15, 8.64e15)
+    ).toEqual([]);
   });
 
   it("should take an interval as the range of `between`, `inclusive` as for dates", () => {

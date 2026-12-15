@@ -257,6 +257,12 @@ type Parts = Partial<Record<string, number>>;
 let factory: yugaType.Factory;
 
 // NOTE: The length of any spelling of a unit, normalized the same as the methods' (`"Days"`).
+const kindOf = (unit: string): number => {
+  const key = factory.$.unit(unit);
+
+  return key === "y" || key === "M" ? 3 : key === "w" || key === "d" ? 2 : 0;
+};
+
 const lengthOf = (unit: string): number => lengths[<string>factory.$.unit(unit)]!;
 
 /**
@@ -274,23 +280,40 @@ class Duration {
   // NOTE: perf, set once by `balance` or `assign` (no initial empty object).
   declare $ms: number;
   declare $d: Parts;
+  // NOTE: How its length was given, for the recurrence plugin: 0 exact time (milliseconds, or a
+  // unit of fixed length), 1 parts (an object, ISO text), 2 days or weeks (a nominal total), 3
+  // calendar (years or months, no fixed length).
+  declare $x: number;
   $locale: string;
 
   constructor(input: unknown, unit: string | undefined, locale: string) {
     this.$locale = locale;
 
+    let kind = 0;
+
     // NOTE: A number of a unit is a number of milliseconds (`NaN` for an unknown unit), so is a
     // bigint.
-    if (unit != null) input = scaled(input, unit);
-    // NOTE: A duration is rebalanced from its milliseconds, the same as Day.js's `clone`.
-    else if (input instanceof Duration) input = input.$ms;
-    else if (typeof input === "bigint") input = Number(input);
+    if (unit != null) {
+      kind = kindOf(unit);
+      input = scaled(input, unit);
+    }
+    // NOTE: A duration is rebalanced from its milliseconds, the same as Day.js's `clone`, so parts
+    // are its total (exact).
+    else if (input instanceof Duration) {
+      kind = input.$x & 2 ? input.$x : 0;
+      input = input.$ms;
+    } else if (typeof input === "bigint") input = Number(input);
 
     // NOTE: perf, the other inputs are parsed outside, a small constructor is inlined (and its
     // object optimized away when unused).
     if (input === undefined || typeof input === "number")
       balance(this, input === undefined ? 0 : <number>input);
-    else assign(this, partsOf(input));
+    else {
+      assign(this, partsOf(input));
+      kind = 1;
+    }
+
+    this.$x = kind;
   }
 
   get(unit: yugaType.DurationUnit): number {
@@ -308,10 +331,19 @@ class Duration {
   }
 
   add(input: yugaType.DurationInput, unit?: yugaType.DurationUnit, isSubtract?: boolean): Duration {
-    const another =
-      unit != null ? scaled(input, unit) : new Duration(input, undefined, this.$locale).$ms;
+    const other = new Duration(input, unit, this.$locale);
+    const result = new Duration(
+      this.$ms + other.$ms * (isSubtract ? -1 : 1),
+      undefined,
+      this.$locale
+    );
 
-    return new Duration(this.$ms + another * (isSubtract ? -1 : 1), undefined, this.$locale);
+    // NOTE: Exact only when both are, calendar when either is, otherwise a nominal total of days.
+    const top = Math.max(this.$x, other.$x);
+
+    result.$x = top && top < 3 ? 2 : top;
+
+    return result;
   }
 
   subtract(input: yugaType.DurationInput, unit?: yugaType.DurationUnit): Duration {
@@ -396,15 +428,11 @@ class Duration {
     if (!preset) return this.$locale;
 
     // NOTE: Rebalanced from the milliseconds, the same as Day.js.
-    return new Duration(
-      this.$ms,
-      undefined,
-      factory.locale(preset, undefined, true) ?? this.$locale
-    );
+    return new Duration(this, undefined, factory.locale(preset, undefined, true) ?? this.$locale);
   }
 
   clone(): Duration {
-    return new Duration(this.$ms, undefined, this.$locale);
+    return new Duration(this, undefined, this.$locale);
   }
 
   toTemporal(): Temporal.Duration | null {

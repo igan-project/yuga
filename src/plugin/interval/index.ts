@@ -991,10 +991,15 @@ const wire = (rule: object): void => {
       const [days, ms] = span;
       const least = start + +!inclusive;
 
-      for (const instance of this.occurrences(least - ms - (days ? (days + 1) * day : 0))) {
+      // NOTE: Not before the earliest date, a look-back of the longest duration would be unreadable.
+      for (const instance of this.occurrences(
+        Math.max(-8.64e15, least - ms - (days ? (days + 1) * day : 0))
+      )) {
         if (instance.$e > end || (instance.$e === end && !inclusive)) break;
 
-        const finish = (days ? instance.add(days, "d") : instance).$e + ms;
+        const moved = (days ? instance.add(days, "d") : instance).$e;
+        // NOTE: Not past the latest date, the end of a long duration is the end of time.
+        const finish = Math.min((moved === moved ? moved : instance.$e + days * day) + ms, 8.64e15);
 
         if (
           finish >= least &&

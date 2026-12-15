@@ -1,3 +1,4 @@
+// cspell:ignore VALARM
 import type { yuga as yugaType } from "yugajs";
 import { dateOf, dayNumber, mod } from "./days.js";
 
@@ -288,12 +289,14 @@ declare module "yugajs" {
        *
        * Days and weeks are nominal, as in RFC 5545: a day is a calendar day (the end of an
        * occurrence is its start plus the days, then the time, so a day across a DST change is 23 or
-       * 25 hours), the rest is exact time. Durations are in whole milliseconds, a fraction is
-       * rounded, and parts of opposite signs combine by their total (`{ days: 2, hours: -1 }` is 1
-       * day 23 hours). A duration built from milliseconds or a unit (`yuga.duration(31, "d")`) is
-       * exact time. Years and months have no fixed length, so they, any other object (a date, an
-       * instance), a negative or invalid duration and one past the safe integers in milliseconds
-       * make an invalid rule. With the interval plugin, `intervals()` reads the occurrences as
+       * 25 hours), the rest is exact time. A duration built from milliseconds or a unit of fixed
+       * length (`yuga.duration(90, "minutes")`) is exact time, one of days or weeks
+       * (`yuga.duration(31, "d")`), parts or ISO text keeps its days. RFC 5545 has whole seconds
+       * only: a fraction of a second (`"PT1.5S"`, `1500.5`), years and months (no fixed length,
+       * also as a unit: `yuga.duration(1, "month")`), any other object (a date, an instance), a
+       * negative or invalid duration and one longer than the dates' range (8.64e15 milliseconds)
+       * make an invalid rule. Parts of opposite signs combine by their total (`{ days: 2, hours: -1
+       * }` is 1 day 23 hours). With the interval plugin, `intervals()` reads the occurrences as
        * `Interval`s of this duration.
        */
       duration?: number | string | { asMilliseconds(): number } | null;
@@ -1415,26 +1418,30 @@ const normalize = (
 
   if (duration == null) options.duration = null;
   else {
-    // NOTE: Only a duration of the duration plugin is read (a number is a number of milliseconds).
-    // One built from milliseconds or a unit has the balanced parts (all of `y M d h m s ms`, 365/12
-    // day months), so it is read by its total, exact time. One of parts or ISO text is read by its
-    // parts, with days nominal: `weeks()` is the total's weeks and `milliseconds()` the total modulo
-    // 1000 there, so they aren't used. A duration of years or months, or one that isn't a number,
-    // is invalid.
-    const { $d: d, $ms: total } = <{ $d: Record<string, number | undefined>; $ms: number }>(
-      (<unknown>duration)
-    );
-    const isDuration = factory.isDuration?.(duration);
-    const balanced = isDuration && Object.keys(d).join() === "y,M,d,h,m,s,ms";
-    let [days, ms] = isDuration
-      ? total !== total || (!balanced && (d["y"] || d["M"]))
+    // NOTE: Only a duration of the duration plugin is read (a number is a number of milliseconds),
+    // by how its length was given (`$x`, set by the plugin): exact time (milliseconds, or a unit of
+    // fixed length) by its total; days or weeks by their total in days; parts or ISO text by their
+    // parts, with days nominal (`weeks()` is the total's weeks and `milliseconds()` the total
+    // modulo 1000 there, so they aren't used). A duration of years or months, or one that isn't a
+    // number, is invalid.
+    const { $d: d, $ms: total, $x: kind } = <
+      {
+        $d: Record<string, number | undefined>;
+        $ms: number;
+        $x: number;
+      }
+    >(<unknown>duration);
+    let [days, ms] = factory.isDuration?.(duration)
+      ? total !== total || kind === 3 || (kind === 1 && (d["y"] || d["M"]))
         ? [NaN, NaN]
-        : balanced
+        : kind === 0
           ? [0, total]
-          : [
-              (d["w"] || 0) * 7 + (d["d"] || 0),
-              (d["h"] || 0) * 36e5 + (d["m"] || 0) * 6e4 + (d["s"] || 0) * 1e3 + (d["ms"] || 0),
-            ]
+          : kind === 2
+            ? [total / 864e5, 0]
+            : [
+                (d["w"] || 0) * 7 + (d["d"] || 0),
+                (d["h"] || 0) * 36e5 + (d["m"] || 0) * 6e4 + (d["s"] || 0) * 1e3 + (d["ms"] || 0),
+              ]
       : typeof duration === "string"
         ? (readDuration(duration) ?? [NaN, NaN])
         : typeof duration === "number"
@@ -1444,10 +1451,14 @@ const normalize = (
 
     // NOTE: A fraction of a day is time. Days and time of opposite signs combine by their total:
     // negative days are time, and positive days lend whole days to make the time not negative
-    // (`{ days: 2, hours: -1 }` is 1 day 23 hours). Whole milliseconds, so what it writes reads
-    // back the same, and a total past the safe integers (that `readDuration` can't read back) is
-    // invalid.
-    ms = Math.round(ms! + (days! - whole) * 864e5);
+    // (`{ days: 2, hours: -1 }` is 1 day 23 hours). RFC 5545 has whole seconds only, so any other
+    // time is invalid (a rounding error of a fraction of a day isn't one), and so is a total past
+    // the dates' range (8.64e15 milliseconds).
+    ms! += (days! - whole) * 864e5;
+
+    if (Math.abs(ms! - Math.round(ms! / 1e3) * 1e3) > 1e-6) fail();
+
+    ms = Math.round(ms!);
     days = whole;
 
     if (days < 0) {
@@ -1460,7 +1471,7 @@ const normalize = (
       ms += borrow * 864e5;
     }
 
-    if (!(ms >= 0 && days * 864e5 + ms <= Number.MAX_SAFE_INTEGER)) fail();
+    if (!(ms >= 0 && days * 864e5 + ms <= 8.64e15)) fail();
 
     options.duration = writeDuration([days, ms]);
   }
@@ -2070,6 +2081,7 @@ const parse = (text: string, start?: yugaType.Parsable): yugaType.RecurrenceOpti
   const lines: [name: string, value: string, zone: string | undefined][] = [];
   let until: string | undefined;
   let line = "";
+  let alarm = false;
 
   // NOTE: A folded line (RFC 5545 3.1) goes on after a line break and a space or a tab. The lines
   // end with `\n` or `\r\n`.
@@ -2099,6 +2111,13 @@ const parse = (text: string, start?: yugaType.Parsable): yugaType.RecurrenceOpti
 
     // NOTE: Experimental lines (`X-…`) are left out, the same as experimental parts.
     if (name.startsWith("X-")) continue;
+
+    // NOTE: The lines of an alarm (`BEGIN:VALARM` to `END:VALARM`) are its own, a `DURATION` there
+    // is the alarm's, not the event's. Any other component is a line it can't read.
+    if (alarm || (name === "BEGIN" && value.trim().toUpperCase() === "VALARM")) {
+      alarm = !(name === "END" && value.trim().toUpperCase() === "VALARM");
+      continue;
+    }
 
     const dated = name === "DTSTART" || name === "RDATE" || name === "EXDATE";
     const [tzid, kind] = dated ? paramsOf(paramText) : [];
