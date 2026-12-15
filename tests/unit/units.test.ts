@@ -13,7 +13,7 @@ import { test } from "@fast-check/vitest";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import * as arb from "./arbitraries.js";
-import { inNewYork, useSystemZone } from "./helpers.js";
+import { useSystemZone } from "./helpers.js";
 
 yuga.extend(customParseFormat);
 
@@ -438,6 +438,8 @@ describe("Getters", () => {
     Date.UTC(2024, 2, 31, 1) - 1,
     Date.UTC(2024, 9, 27, 1),
     Date.UTC(2024, 9, 27, 1) - 1,
+    // NOTE: 1985-04-28 02:00 in Berlin, which Day.js reads as 03:00 with "now" after New York's DST.
+    483_494_400_000,
   ];
 
   test.prop([epochs, fc.constantFrom(...zones)], {
@@ -449,9 +451,10 @@ describe("Getters", () => {
     const [instance, dayjsExpected] = pairAt(epoch, zone);
     // NOTE: Day.js's `tz` reads the wall clock through a `Date` in the system's time zone, wrong
     // where that one skips or repeats it (Berlin's 1994-12-31 11:00 in Kiritimati, which skipped
-    // that day, or 2024-03-31 01:00 in Dublin): Moment.js's is compared in Berlin out of New York.
-    const expected =
-      zone === "Europe/Berlin" && !inNewYork() ? momentTz.tz(epoch, zone) : dayjsExpected;
+    // that day, or 2024-03-31 01:00 in Dublin): Moment.js's is compared in Berlin. Day.js's also
+    // reads the hour of 1985-04-28 02:00 in Berlin as 03:00 with the date set just after New
+    // York's spring forward (the nightly run of 2026-12-15), while Moment.js and Temporal agree.
+    const expected = zone === "Europe/Berlin" ? momentTz.tz(epoch, zone) : dayjsExpected;
     const zoned = new Temporal.ZonedDateTime(
       BigInt(epoch) * 1_000_000n,
       zone ?? Temporal.Now.timeZoneId()

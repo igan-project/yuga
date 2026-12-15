@@ -318,6 +318,10 @@ describe("Leap months", () => {
         // NOTE: Past the range of dates, the extension is invalid too.
       }
 
+      // NOTE: The year of the earliest date starts before the range, Temporal can't read it: the
+      // extension places its months from the earliest date instead (see the ends of the range).
+      if (!first && year === -271_821) return;
+
       for (let month = -1; month <= 13; month++) {
         let start: Temporal.PlainDate | undefined;
 
@@ -1087,10 +1091,68 @@ describe("The ends of the range of dates", () => {
       }
   });
 
+  it("should set a date in the first month of the range, where the first of the month is out of it", () => {
+    // NOTE: The first of the month of the earliest date is before the range of dates, a date of the
+    // month is valid where the result is within the range (and not where it is before it).
+    for (const calendar of <yuga.Chronology[]>[
+      "buddhist",
+      "japanese",
+      "persian",
+      "hebrew",
+      "islamic-umalqura",
+      "indian",
+    ]) {
+      const date = yuga.tz(-8.64e15, "UTC").chronology(calendar);
+      const own = date.date();
+
+      expect(+date.set("date", own)).toBe(-8.64e15);
+      expect(+date.set("date", own + 1)).toBe(-8.64e15 + 864e5);
+      expect(+date.set("date", own + 115_763 - date.date())).toBe(+date.add(115_763 - own, "day"));
+      // A day before the earliest epoch.
+      expect(date.set("date", own - 1).isValid()).toBe(false);
+      expect(date.set("date", 1).isValid()).toBe(false);
+    }
+  });
+
+  it("should set a date in the first Chinese and Dangi month of the range, where the year starts before it", () => {
+    // NOTE: The year (and the month) of the earliest date starts before the range of dates, where
+    // Temporal can't read it: a date is valid where the result is within the range, as in the
+    // arithmetic calendars, and invalid where it is before it.
+    for (const calendar of <yuga.Chronology[]>["chinese", "dangi"]) {
+      const date = yuga.tz(-8.64e15, "UTC").chronology(calendar);
+      const own = date.date();
+
+      expect(+date.set("date", own)).toBe(-8.64e15);
+      expect(+date.set("date", own + 1)).toBe(-8.64e15 + 864e5);
+      expect(+date.set("date", 30)).toBe(-8.64e15 + (30 - own) * 864e5);
+      expect(+date.set("date", 1000)).toBe(+date.add(1000 - own, "day"));
+      expect(date.set("date", 1000).date()).toBe(date.add(1000 - own, "day").date());
+      // The first of the month is before the range (the day numbers of the earliest date and of the
+      // range's first day are 1 apart).
+      expect(date.set("date", 1).isValid()).toBe(-1e8 - (own - 1) >= -100000001);
+      // A day before the earliest epoch.
+      expect(date.set("date", own - 1).isValid()).toBe(false);
+      expect(+date.set("month", date.month())).toBe(-8.64e15);
+      expect(date.set("month", date.month()).date()).toBe(own);
+      expect(+date.set("year", date.year())).toBe(-8.64e15);
+      expect(date.set("month", date.month() - 1).isValid()).toBe(false);
+    }
+  });
+
+  it("should not set a date past the end of the range of dates in Chinese and Dangi", () => {
+    for (const calendar of <yuga.Chronology[]>["chinese", "dangi"]) {
+      const date = yuga.tz(8.64e15, "UTC").chronology(calendar);
+
+      expect(+date.set("date", date.date())).toBe(8.64e15);
+      expect(date.set("date", date.date() + 1).isValid()).toBe(false);
+      expect(date.set("month", date.month() + 1).isValid()).toBe(false);
+    }
+  });
+
   it("should read a Chinese date from Temporal where the year can't be read in full", () => {
     const first = yuga(-8.64e15).chronology("chinese");
     const zoned = Temporal.Instant.fromEpochMilliseconds(-8.64e15)
-      .toZonedDateTimeISO("America/New_York")
+      .toZonedDateTimeISO(zoneOf(undefined))
       .withCalendar("chinese");
 
     expect([first.year(), first.month() + 1, first.date()]).toEqual([

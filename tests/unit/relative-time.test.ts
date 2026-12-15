@@ -512,6 +512,11 @@ describe("relativeTime numeric", () => {
     expect(unitWords("mm", 45, false, "en")).toBe("45 minutes ago");
     expect(unitWords("m", 1, true, "en", true)).toBe("a minute");
     expect(unitWords("m", 1, true, "en", false, "always")).toBe("in 1 minute");
+
+    // NOTE: `unitWords` reads the registered locales, and "fr" registers on its first use, so the
+    // test uses it first instead of relying on an earlier test (the shuffled order).
+    at("fr");
+
     expect(unitWords("ss", 10, true, "fr")).toBe("dans 10 secondes");
     expect(unitWords("d", 1, false, "fr", false, "auto")).toBe("hier");
     expect(unitWords("mm", 2, false, "nope")).toBe("2 minutes ago");

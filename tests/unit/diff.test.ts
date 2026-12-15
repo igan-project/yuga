@@ -5,7 +5,7 @@ import { test } from "@fast-check/vitest";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import * as arb from "./arbitraries.js";
-import { inNewYork, zoned } from "./helpers.js";
+import { zoned } from "./helpers.js";
 
 const units = ["ms", "s", "m", "h", "d", "w", "M", "Q", "y"] as const;
 
@@ -442,11 +442,24 @@ describe("diff", () => {
           ? moment(a).diff(b, unit === "q" ? "Q" : unit)
           : dayjs(a).diff(b, unit);
 
+      // NOTE: A date that lands in a DST gap moves out of it (00:00 is 01:00 on the day Santiago
+      // skips midnight): less than the whole amount is then between them, the same as Temporal's
+      // `since`. Only a wall clock the add keeps is the amount back.
+      // NOTE: A start in the repeated hour of a DST end (Dublin, 1972-10-29 02:00 the second time,
+      // epoch 89172000000) keeps its wall clock a year later, but the anchor one year back is the
+      // first 02:00, an hour earlier: 1 year less an hour is between them (0.9999 years, and 0 whole
+      // ones, the same in Moment.js and Temporal's `since`). Only a start whose wall clock reads
+      // back as itself is the amount back.
+      const whole =
+        /^(ms|s|m|h)$/.test(unit) ||
+        (added.format("HH:mm:ss.SSS") === instance.format("HH:mm:ss.SSS") &&
+          +yuga(instance.format("YYYY-MM-DDTHH:mm:ss.SSS")) === epoch);
+
       expect(+added).toBe(+expected);
-      expect(added.diff(instance, unit)).toBe(amount);
+      if (whole) expect(added.diff(instance, unit)).toBe(amount);
       expect(added.diff(instance, unit)).toBe(reference(+added, epoch));
       expect(instance.diff(added, unit)).toBe(reference(epoch, +added));
-      expect(instance.diff(added, unit)).toBe(-amount);
+      if (whole) expect(instance.diff(added, unit)).toBe(-amount);
     });
 
     // NOTE: From the edges of the range (±8.64e15), Day.js (and Moment.js) give 0 months, quarters
@@ -456,17 +469,22 @@ describe("diff", () => {
 
     // NOTE: Day.js's month anchors are its own `add`, which is wrong in a day the system's time zone
     // skipped (in Kiritimati, 1971-01-31 + 287 months is 1994-12-01, 1994-12-31 was skipped), Moment
-    // anchors the same way with its `add`, which isn't: it's the reference for months out of New
-    // York (`inNewYork`).
+    // anchors the same way with its `add`, which isn't: it's the reference for months. It's wrong
+    // in New York too, when the 1st of the anchor's month is the day DST starts (2001-04-01): its
+    // 2001-04-29 02:00 is 03:00, 1 hour (0.0013 of a month) off.
     test.prop([inRange, inRange], {
       numRuns: 400,
-      examples: [[786_189_660_000, 34_166_400_000]],
-    })("should match Day.js on any pair (Moment.js for months out of New York)", (a, b) => {
-      const months = !inNewYork();
-
+      examples: [
+        [786_189_660_000, 34_166_400_000],
+        // NOTE: Day.js anchors 1971-01-29 02:00 + 363 months on 2001-04-29 03:00, not 02:00.
+        [988_430_400_000, 33_980_400_000],
+        // NOTE: Day.js's anchors, 1 hour off, make the fraction differ in the 13th digit.
+        [33_894_000_000, 638_607_600_001],
+      ],
+    })("should match Day.js on any pair (Moment.js for months)", (a, b) => {
       for (const unit of [...units, "q"] as const) {
         const reference = (float?: boolean) =>
-          months && (unit === "M" || unit === "Q" || unit === "q" || unit === "y")
+          unit === "M" || unit === "Q" || unit === "q" || unit === "y"
             ? moment(a).diff(b, unit === "q" ? "Q" : unit, float)
             : dayjs(a).diff(b, dayjsUnit(unit), float);
 

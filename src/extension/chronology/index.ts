@@ -494,6 +494,27 @@ const rulesOf = (id: string, year: number): Arithmetic | undefined => {
 const lunarYears = new Map<string, number[]>();
 
 /**
+ * The Temporal date of a day (since 1970-01-01) in the Chinese or Dangi calendar `id`, it throws
+ * past the range of dates.
+ */
+const lunarAt = (id: string, day: number): Temporal.PlainDate => {
+  const [isoYear, isoMonth, isoDate] = isoOf(day);
+
+  return new Temporal.PlainDate(isoYear!, isoMonth!, isoDate!, id);
+};
+
+/**
+ * The days of the Chinese or Dangi month that starts on a day (since 1970-01-01): its 30th day is
+ * the next month's first, or its own 30th and the next day a first, `NaN` for any other (see
+ * `lunarYearOf`). It throws where the month ends past the range of dates.
+ */
+const monthLength = (id: string, start: number): number => {
+  const thirtieth = lunarAt(id, start + 29).day;
+
+  return thirtieth === 1 ? 29 : thirtieth === 30 && lunarAt(id, start + 30).day === 1 ? 30 : NaN;
+};
+
+/**
  * The months (see `lunarYears`) of the Chinese or Dangi year that has a day (since 1970-01-01),
  * looked up in `year` and the one before it, `undefined` where Temporal can't read them (past the
  * range of dates).
@@ -503,11 +524,7 @@ const lunarYearOf = (id: string, day: number, year: number): number[] | undefine
     if (kept && day >= kept[1]! && day < kept[kept.length - 1]!)
       return kept.length > 3 ? kept : undefined;
 
-  const at = (of: number) => {
-    const [isoYear, isoMonth, isoDate] = isoOf(of);
-
-    return new Temporal.PlainDate(isoYear!, isoMonth!, isoDate!, id);
-  };
+  const at = (of: number) => lunarAt(id, of);
   let months: number[] = [];
   let start = NaN;
   let end = NaN;
@@ -524,8 +541,7 @@ const lunarYearOf = (id: string, day: number, year: number): number[] | undefine
     // are the ISO ones (where `isLunar` is false, its years near now are still lunar and kept), and
     // a few of its months have a day 0 (2057-09-28 is the Chinese M09 0).
     while (start < end) {
-      const thirtieth = at(start + 29).day;
-      const length = thirtieth === 1 ? 29 : thirtieth === 30 && at(start + 30).day === 1 ? 30 : NaN;
+      const length = monthLength(id, start);
 
       months.push((start += length));
     }
@@ -586,6 +602,33 @@ const lunarMonthAt = (id: string, year: number, index: number): number | undefin
     }
 
   return undefined;
+};
+
+/**
+ * The first day (since 1970-01-01) of a month counted from the first of the Chinese or Dangi year
+ * (from 0) of the earliest date of the range, `undefined` for any other year, a month before the
+ * one of the earliest date or more than 13 months after it.
+ *
+ * NOTE: That year starts before the range, where Temporal can't read it (see `lunarYearOf`). The
+ * first of the month of the earliest date is its day minus its date, the months after it follow
+ * from their lengths (read in the range). The first of a month can be before the range, as the
+ * arithmetic calendars' can: only the day it adds up to has to be within it.
+ */
+const lunarEarliest = (id: string, year: number, index: number): number | undefined => {
+  // NOTE: Nothing is built for an index far from the year's months (or `NaN`).
+  if (!(index >= 0 && index < 26)) return undefined;
+
+  try {
+    const { year: kept, month, day } = lunarAt(id, -100000001);
+    let first = -100000001 - day + 1;
+
+    if (year !== kept || index < month - 1 || index > month + 12) return undefined;
+    for (let ordinal = month - 1; ordinal < index; ordinal++) first += monthLength(id, first);
+
+    return first;
+  } catch {
+    return undefined;
+  }
 };
 
 /**
@@ -842,16 +885,31 @@ export const chronology: yuga.Extension<undefined> = (_, Yuga, factory) => {
     const day =
       calendar && monthAt(calendar, monthsBefore(calendar, whole) + Math.trunc(month!))?.[0];
 
-    // NOTE: Temporal's dates are within its range on the way (the first of the year and of the
-    // month), the epoch is within the range of epochs.
-    if (day !== undefined && start !== undefined)
-      return inRange(start) && inRange(day)
-        ? epochOf(day + Math.trunc(date!) - 1, time, zone, prefer)
-        : NaN;
+    // NOTE: The first of the year and of the month are day numbers, not Temporal's dates, so they
+    // may be past the range (the first of the month of the earliest date is): only the date they
+    // add up to has to be within it, `epochOf` writes it out as an ISO date. The epoch is then
+    // within the range of epochs. This is what `set("date")` far from the ends gets from core's
+    // arithmetic, which skips `fromWall` there (see `sameWindow`).
+    if (day !== undefined && start !== undefined) {
+      const result = day + Math.trunc(date!) - 1;
 
-    const first = lunar(id) ? lunarMonthAt(id, whole, Math.trunc(month!)) : undefined;
+      return inRange(result) ? epochOf(result, time, zone, prefer) : NaN;
+    }
 
-    if (first !== undefined) return epochOf(first + Math.trunc(date!) - 1, time, zone, prefer);
+    // NOTE: The Chinese and Dangi year of the earliest date starts before the range, where Temporal
+    // can't read it (see `lunarYearOf`), nor can its first of the year (it throws): the months come
+    // from the date of the earliest day instead (see `lunarEarliest`), and only the date they add
+    // up to has to be within the range, as in the arithmetic calendars'.
+    const index = Math.trunc(month!);
+    const first = lunar(id)
+      ? (lunarMonthAt(id, whole, index) ?? lunarEarliest(id, whole, index))
+      : undefined;
+
+    if (first !== undefined) {
+      const result = first + Math.trunc(date!) - 1;
+
+      return inRange(result) ? epochOf(result, time, zone, prefer) : NaN;
+    }
 
     try {
       const iso = Temporal.PlainDate.from({

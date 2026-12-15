@@ -296,7 +296,8 @@ describe("format", () => {
       expect(yuga(0).locale(short).format("MMM")).toBe("");
       expect(yuga(0).locale(short).format("MMMM")).toBe("");
       expect(yuga(0).locale(short).format("dddd")).toBe("");
-      expect(yuga(0).locale(short).format("D MMMM")).toBe("31 ");
+      // NOTE: The day of the epoch in the system's time zone (December 31 west of UTC).
+      expect(yuga(0).locale(short).format("D MMMM")).toBe(`${new Date(0).getDate()} `);
     });
   });
 

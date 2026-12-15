@@ -1459,6 +1459,16 @@ describe("Time zones and all-day rules", () => {
       "2027-01-01",
       "2032-12-31",
     ]);
+    // NOTE: January 2, 2011 is a Sunday in the 52nd week of 2010 (a 52-week year, ISO 8601), where
+    // rrule.js leaves it out (it counts 53 weeks in 2010).
+    expect(
+      yuga
+        .recurrence(
+          "DTSTART:19950101T000000Z\nRRULE:FREQ=YEARLY;BYWEEKNO=52;BYMONTHDAY=-30,-1;BYDAY=SU;COUNT=5"
+        )
+        .all()
+        .map((date) => date.format("YYYY-MM-DD"))
+    ).toEqual(["1995-12-31", "2000-01-02", "2000-12-31", "2006-12-31", "2011-01-02"]);
   });
 });
 
