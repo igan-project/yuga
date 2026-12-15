@@ -477,9 +477,11 @@ export const shift: yugaType.Plugin<undefined> = (_, factory, yugaClass) => {
     }
 
     const [start, , offset] = factory.$.offsetWindow(epoch, zone);
+    const utc = epochOfDay(p, day, 0, "UTC");
 
     // NOTE: The wall clock of the epoch (as UTC) isn't the one asked for when the zone skipped it.
-    return epoch + offset !== epochOfDay(p, day, 0, "UTC") ? start : epoch;
+    // As UTC it can be out of range where the epoch isn't (east of UTC at the end of the range).
+    return utc === utc && epoch + offset !== utc ? start : epoch;
   };
 
   /**

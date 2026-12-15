@@ -273,6 +273,20 @@ describe("Day", () => {
     );
   });
 
+  it("should start a day at its own start where the same wall clock as UTC is out of range", () => {
+    const value = yuga.shifted("+275760-09-13T06:00", { day: "05:00" }, { zone: "Asia/Tokyo" });
+
+    expect(iso(value.startOf("day"))).toBe("+275760-09-12T20:00:00.000Z");
+  });
+
+  it("should start a system day at its own start where the same wall clock as UTC is out of range", () => {
+    stubSystemZone("Asia/Tokyo");
+
+    const value = yuga.shifted("+275760-09-13T06:00", { day: "05:00" });
+
+    expect(iso(value.startOf("day"))).toBe("+275760-09-12T20:00:00.000Z");
+  });
+
   it("should accept a day with seconds", () => {
     expect(at("2024-01-02T06:00:30", { day: "06:00:30" }).hour()).toBe(0);
     expect(at("2024-01-02T06:00:29", { day: "06:00:30" }).date()).toBe(1);
