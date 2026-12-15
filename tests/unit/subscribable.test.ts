@@ -77,6 +77,21 @@ describe("subscribable", () => {
       expect(added.toISOString()).toBe("2024-05-16T10:00:00.000Z");
     });
 
+    it("should not notify, or recurse, for another receiver of a wrapped method", () => {
+      const day = base();
+      const { calls } = watch(day);
+      const child = Object.create(day) as typeof day;
+      const other = base();
+
+      expect(child.add(1, "day").toISOString()).toBe("2024-05-16T10:00:00.000Z");
+      expect(
+        (day.add as (this: typeof day, ...args: unknown[]) => typeof day)
+          .call(other, 2, "day")
+          .toISOString()
+      ).toBe("2024-05-17T10:00:00.000Z");
+      expect(calls).toEqual([]);
+    });
+
     it("should pass the instances themselves, and the method still returns its result", () => {
       const day = base();
       const received: yuga.Yuga[][] = [];

@@ -125,10 +125,12 @@ const attach = (states: WeakMap<object, State>, that: yuga.Yuga, entries: Entry[
           writable: true,
           value(this: yuga.Yuga, ...args: unknown[]) {
             // NOTE: Looked up when called, so a method an extension replaced after subscribing is
-            // the one that runs.
-            const method = Object.getPrototypeOf(this)[key];
+            // the one that runs. From the instance, not the receiver: an object made from this one
+            // (`Object.create(day)`) would find this wrapper again and never stop.
+            const method = Object.getPrototypeOf(that)[key];
 
-            if (own.busy) return method.apply(this, args);
+            // NOTE: Another receiver (`day.add.call(other, 1)`) isn't this instance changing.
+            if (own.busy || this !== that) return method.apply(this, args);
 
             // NOTE: Busy until the subscribers have run too, so one that calls a method of this
             // instance doesn't notify again.
