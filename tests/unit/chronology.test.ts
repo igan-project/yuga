@@ -1912,6 +1912,21 @@ describe("Never throws", () => {
       }
     });
 
+    it("should not set a date in the first Chinese month of the range when the engine can't read its earliest date", async () => {
+      const fresh = await load();
+      const date = fresh.tz(-8.64e15, "UTC").chronology("chinese");
+      const own = date.date();
+
+      // NOTE: The day before the earliest epoch (-271821-04-19), where the months of the year of the
+      // earliest date are counted from, fails: the date is invalid, it doesn't throw.
+      fake(([year, month, day, id]) => {
+        if (id === "chinese" && year === -271821 && month === 4 && day === 19)
+          throw new RangeError("past the range");
+      });
+
+      expect(date.set("date", own + 1).isValid()).toBe(false);
+    });
+
     // NOTE: A browser doesn't load the module again (`vi.resetModules` only clears Node's), its
     // years read before are kept: the dates here are in years no other test reads, and the real
     // dates are read after (a year the engine can't read is Temporal's, the same dates).
