@@ -823,10 +823,8 @@ export const chronology: yuga.Extension<undefined> = (_, Yuga, factory) => {
       return fields;
     }
 
-    // NOTE: perf, ISO fields (a clone's) are kept, another calendar's are dropped.
-    const fields = (<{ $c?: number[] }>(<unknown>instance)).$c;
-
-    return fields && fields.length > 10 ? undefined : fields;
+    // NOTE: Only the constructor calls this, before `$c` is set, so there are no fields to keep.
+    return undefined;
   };
 
   hooks.fromWall = (of, wall, zone, prefer) => {
