@@ -217,7 +217,9 @@ const stopper = (fn: () => void): Stop => {
 
 /**
  * Calls each subscriber in order. One that throws doesn't stop the others or make the caller throw,
- * its error is reported with `reportError` (browsers, Deno) or `console.error`, never rethrown.
+ * its error is reported with `reportError` where there is a `window` and a `document` (browsers; on
+ * Deno, which has the function, an unhandled one ends the process) or `console.error`, never
+ * rethrown.
  *
  * NOTE: A copy of `notify` of `src/observe.ts`.
  */
@@ -231,7 +233,12 @@ const notify = <T extends unknown[]>(
     } catch (error) {
       const report = (globalThis as { reportError?: (error: unknown) => void }).reportError;
 
-      if (typeof report === "function") report(error);
+      if (
+        typeof window === "object" &&
+        typeof document === "object" &&
+        typeof report === "function"
+      )
+        report(error);
       else {
         // NOTE: Taken apart so the bundle has no `console.` call, the output test forbids it: this
         // one is the report itself, not a leftover log.
@@ -310,6 +317,8 @@ const makeSource = <T>(
   const finish = (): void => {
     const ended = entries;
 
+    // NOTE: Each `complete` below switches its entry off, so a round of `emit` that is still
+    // walking its snapshot (a subscriber aborted the signal) doesn't call the ones after it.
     done = true;
     signal?.removeEventListener("abort", finish);
     entries = [];
@@ -321,7 +330,12 @@ const makeSource = <T>(
     // called.
     const entry: Entry<T> = {
       next: (value) => entry.on && next(value),
-      complete: () => entry.on && complete(),
+      complete: () => {
+        if (entry.on) {
+          entry.on = false;
+          complete();
+        }
+      },
       on: true,
     };
 
@@ -474,9 +488,10 @@ export const observable: yugaType.Plugin<undefined> = (_, yuga, yugaClass) => {
         const time = now();
 
         return {
-          // NOTE: Always after now, a boundary that isn't (a unit the date can't add) would make
+          // NOTE: Added first, then floored: a day that has no midnight (a DST gap) starts later,
+          // and adding to that start would land an hour late on the next day. Always after now, a boundary that isn't (a unit the date can't add) would make
           // the timer fire again at once, forever.
-          at: Math.max(time.startOf(unit).add(1, unit).valueOf(), time.valueOf() + 1),
+          at: Math.max(time.add(1, unit).startOf(unit).valueOf(), time.valueOf() + 1),
           make: now,
         };
       },

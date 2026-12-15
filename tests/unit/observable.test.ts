@@ -213,6 +213,26 @@ describe("observable", () => {
     });
   });
 
+  describe("a day without a midnight", () => {
+    it.each(["day", "week"] as const)(
+      "should have the %s boundary at local midnight after a DST gap day",
+      (unit) => {
+        // America/Santiago skips midnight on 2024-09-08 (the day starts at 01:00).
+        at("2024-09-08T12:00:00Z");
+
+        const seen: string[] = [];
+
+        yuga
+          .every(unit, { zone: "America/Santiago" })
+          .subscribe((now) => seen.push(now.format("YYYY-MM-DD HH:mm")));
+        vi.advanceTimersByTime(8 * 24 * 3600_000);
+
+        expect(seen[0]).toMatch(/^2024-09-\d\d 00:00$/);
+        expect(seen[0]).toBe(unit === "day" ? "2024-09-09 00:00" : seen[0]);
+      }
+    );
+  });
+
   describe("subscribing", () => {
     it("should hold no timer until the first subscriber, and clear it when the last leaves", () => {
       const clock = yuga.every("second");
@@ -306,6 +326,8 @@ describe("observable", () => {
       const failure = new Error("failure");
 
       vi.stubGlobal("reportError", report);
+      vi.stubGlobal("window", {});
+      vi.stubGlobal("document", {});
 
       const clock = yuga.every("second");
       const second = vi.fn<() => void>();
@@ -320,6 +342,24 @@ describe("observable", () => {
       expect(report).toHaveBeenCalledTimes(2);
       expect(report).toHaveBeenNthCalledWith(1, failure);
       expect(vi.getTimerCount()).toBe(1);
+    });
+
+    it("should not use reportError without a window and a document (Deno ends the process)", () => {
+      const report = vi.fn<(error: unknown) => void>();
+      const error = vi.spyOn(console, "error").mockImplementation(() => {});
+      const failure = new Error("failure");
+
+      vi.stubGlobal("reportError", report);
+      vi.stubGlobal("window", undefined);
+      vi.stubGlobal("document", undefined);
+
+      yuga.every("second").subscribe(() => {
+        throw failure;
+      });
+
+      expect(() => vi.advanceTimersByTime(1000)).not.toThrow();
+      expect(report).not.toHaveBeenCalled();
+      expect(error).toHaveBeenCalledExactlyOnceWith(failure);
     });
 
     it("should fall back to console.error without reportError, and never rethrow", async () => {
@@ -655,6 +695,76 @@ describe("observable", () => {
       expect(await promise).toBeNull();
       expect(await clock.once()).toBeNull();
       expect(vi.getTimerCount()).toBe(0);
+    });
+  });
+
+  describe("a source that ends during an emission", () => {
+    it("should not call the subscribers after it completed, and end the loop", async () => {
+      at("2024-05-15T10:00:00.500Z");
+
+      const controller = new AbortController();
+      const clock = yuga.every("second", {
+        zone: "UTC",
+        signal: controller.signal,
+      });
+      const calls: string[] = [];
+
+      clock.subscribe({
+        next: () => {
+          calls.push("a next");
+          controller.abort();
+        },
+        complete: () => calls.push("a complete"),
+      });
+      clock.subscribe({
+        next: () => calls.push("b next"),
+        complete: () => calls.push("b complete"),
+      });
+
+      const iterator = clock[Symbol.asyncIterator]();
+      const pending = (async () => {
+        const seen: string[] = [];
+
+        for await (const now of { [Symbol.asyncIterator]: () => iterator }) {
+          seen.push(now.toISOString());
+        }
+
+        return seen;
+      })();
+
+      vi.advanceTimersByTime(1000);
+
+      expect(calls).toEqual(["a next", "a complete", "b complete"]);
+      await expect(pending).resolves.toEqual([]);
+      expect(await iterator.next()).toEqual({ done: true, value: undefined });
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it("should not complete a subscriber another one stopped while the source ended", () => {
+      const controller = new AbortController();
+      const clock = yuga.every("second", { zone: "UTC", signal: controller.signal });
+      const complete = vi.fn<() => void>();
+      const stops: (() => void)[] = [];
+
+      clock.subscribe({ complete: () => stops[0]!() });
+      stops.push(clock.subscribe({ complete }));
+      controller.abort();
+
+      expect(complete).not.toHaveBeenCalled();
+    });
+
+    it("should not call a subscriber another one stopped in the same emission", () => {
+      at("2024-05-15T10:00:00.500Z");
+
+      const clock = yuga.every("second", { zone: "UTC" });
+      const second = vi.fn<() => void>();
+      const stops: (() => void)[] = [];
+
+      clock.subscribe(() => stops[0]!());
+      stops.push(clock.subscribe(second));
+      vi.advanceTimersByTime(1000);
+
+      expect(second).not.toHaveBeenCalled();
     });
   });
 
