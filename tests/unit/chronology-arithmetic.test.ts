@@ -263,7 +263,7 @@ describe.each(
 
       // NOTE: Its own date is the instance, Temporal's `with` throws for the earliest date's wall
       // clock in a zone west of UTC (the day before the range's first day at its end).
-      if (unit === "date" && value === zoned.day) return zoned.epochMilliseconds;
+      if (plain.equals(zoned.toPlainDate().withCalendar("iso8601"))) return zoned.epochMilliseconds;
 
       // NOTE: `with` keeps the offset of the instance when it is valid, the same as `set`.
       return zoned
