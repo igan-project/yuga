@@ -97,6 +97,17 @@ describe("DST regressions", () => {
     );
   });
 
+  it("should bound an hour a gap only partly skips by the transition (Chatham)", () => {
+    // NOTE: Moment.js and Day.js floor the wall clock instead, the hour of 02:00 then ends at 03:59.
+    const zone = "Pacific/Chatham";
+    const end = yuga.tz("2024-09-29 02:00", zone).endOf("hour");
+    const start = yuga.tz("2024-09-29 03:50", zone).startOf("hour");
+
+    expect(end.format(full)).toBe("2024-09-29T02:44:59.999+12:45");
+    expect(start.format(full)).toBe("2024-09-29T03:45:00.000+13:45");
+    expect(end.add(1, "ms").valueOf()).toBe(start.valueOf());
+  });
+
   it("should end the hour at a transition that skips the next hour's start (Creston)", () => {
     // NOTE: America/Creston jumped from 00:01 to 01:01 on 1944-04-01, 01:00 never happened: the hour
     // of 00:00 ends at the jump, where the hour of 01:00 starts.
