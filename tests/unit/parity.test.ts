@@ -235,6 +235,33 @@ describe("Day.js parity", () => {
       expect(() => expected.toISOString()).toThrow(RangeError);
     });
 
+    it("should format toUTCString the same as Date over many epochs", () => {
+      const edges = [
+        -8.64e15, -62198755200000, -62167219200001, -62167219200000, -1, 0, 253402300799999,
+        253402300800000, 8.64e15,
+      ];
+      // NOTE: A fixed generator, every run checks the same epochs (a spread of ±275,000 years, the
+      // DST days of New York among them).
+      let seed = 1;
+      const epochs = [...edges];
+
+      for (let index = 0; index < 5000; index += 1) {
+        seed = (seed * 16807) % 2147483647;
+        epochs.push(
+          Math.round(((seed / 2147483647) * 2 - 1) * 8.64e15),
+          Math.round(((seed / 2147483647) * 2 - 1) * 4e12)
+        );
+      }
+
+      epochs.push(Date.UTC(2024, 2, 10, 7), Date.UTC(2024, 10, 3, 6), Date.UTC(2026, 11, 15, 10));
+
+      for (const epoch of epochs) {
+        expect(yuga(epoch).toUTCString()).toBe(new Date(epoch).toUTCString());
+      }
+
+      expect(yuga(NaN).toUTCString()).toBe("Invalid Date");
+    });
+
     it("should get the days in every month", () => {
       for (let month = 0; month < 12; month += 1) {
         expect(yuga("2024-01-01").month(month).daysInMonth()).toBe(
