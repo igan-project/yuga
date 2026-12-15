@@ -120,8 +120,6 @@ const zoneNames: Record<string, [short?: Intl.DateTimeFormat, long?: Intl.DateTi
  * names.
  */
 const zoneNameOf = (instance: yuga.Yuga, long: boolean): string => {
-  // NOTE: The system's time zone is looked up on every call, it follows runtime changes to `TZ` the
-  // same as `Date`.
   const zone = instance.$z ?? systemZoneId();
   const text = ((zoneNames[zone] ??= [])[+long] ??= new Intl.DateTimeFormat("en-US", {
     timeZone: zone,
@@ -1459,7 +1457,9 @@ declare namespace yuga {
        */
       (parsable: Parsable, format: string, zone: string): Yuga;
       /**
-       * The system's time zone id (`"America/New_York"`).
+       * The system's time zone id (`"America/New_York"`). It is read once: a change of `TZ` at
+       * runtime isn't followed (Day.js and Luxon do follow it), set it before the process starts or
+       * use `.tz(zone)`.
        */
       guess(): string;
       /**
