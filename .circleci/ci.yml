@@ -102,7 +102,7 @@ jobs:
   # NOTE: Kept apart from `test`, the release gate's job, so Codecov can never fail a release. It
   # uploads the coverage and the JUnit reports of `test` and `test-browser` (Test Analytics: failed
   # tests in the pull request's comment, flaky tests found across runs), see `codecov.sh`: one step
-  # per upload, each `when: always` and never failing on a Codecov error. Not the Codecov orb, its
+  # per upload, each `when: always`, and a Codecov error fails the job. Not the Codecov orb, its
   # steps ignore its `when` and run under `bash -eo pipefail`, so a failed download skipped the rest.
   coverage:
     executor: node
