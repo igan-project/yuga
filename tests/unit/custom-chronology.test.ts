@@ -946,3 +946,86 @@ describe("customChronology years of a lunisolar calendar", () => {
     expect(date.add(2, "year").diff(date, "year")).toBe(2);
   });
 });
+
+describe("customChronology hardening", () => {
+  const lunar = lunisolar(true);
+  const code = (value: unknown): Calendar => ({
+    ...lunar,
+    fieldsOf: (iso) => ({ ...lunar.fieldsOf(iso), monthCode: <never>value }),
+  });
+
+  beforeAll(() => {
+    yuga.extend(chronology);
+    yuga.extend(customChronology, {
+      calendars: {
+        "Case-Id": fiscal,
+        "code-number": code(13),
+        "huge-year": broken({ monthsInYear: () => 1e12 }),
+        persian: fiscal,
+      },
+    });
+  });
+
+  it("should treat a month code that isn't a string as none", () => {
+    const date = utc("2024-08-12").chronology(<never>"code-number");
+
+    expect(() => date.add(1, "year")).not.toThrow();
+    expect(date.add(1, "year").isValid()).toBe(true);
+    expect(date.add(1, "year").month()).toBe(date.month());
+  });
+
+  it("should return invalid for a calendar of unbounded months", () => {
+    const date = utc("2024-08-12").chronology(<never>"huge-year");
+
+    expect(date.add(1, "year").isValid()).toBe(false);
+    expect(date.diff(utc("4000-08-12"), "month")).toBeNaN();
+    expect(date.diff(utc("-271821-04-20"), "month")).toBeNaN();
+  });
+
+  it("should read registered ids case-insensitively", () => {
+    expect(
+      utc("2024-08-12")
+        .chronology(<never>"CASE-id")
+        .format("YYYY-MM-DD")
+    ).toBe("2024-08-15");
+    expect(
+      utc("2024-08-12")
+        .chronology(<never>"Persian")
+        .format("YYYY-MM-DD")
+    ).toBe("2024-08-15");
+    expect(
+      utc("2024-08-12")
+        .chronology(<never>"persian")
+        .year()
+    ).toBe(2024);
+  });
+
+  it("should count years near the end of the range", () => {
+    for (const float of [false, true]) {
+      const end = yuga(8.64e15).chronology(<never>"Case-Id");
+      const result = end.diff(utc("2000-12-31").chronology(<never>"Case-Id"), "year", float);
+
+      expect(Number.isFinite(result)).toBe(true);
+    }
+  });
+
+  it.runIf(node)("should install in any order with chronology", async () => {
+    vi.resetModules();
+
+    const core = await import("@/index.js");
+    const custom = (await import("@/extension/custom-chronology/index.js")).customChronology;
+    const options = <never>{ calendars: { "fiscal-445": fiscal } };
+
+    core.yuga.extend(custom, options);
+    core.yuga.extend((await import("@/extension/chronology/index.js")).chronology);
+    expect(
+      core.yuga("2024-08-12", { zone: "UTC" }).chronology("fiscal-445").format("YYYY-MM-DD")
+    ).toBe("2024-08-12");
+
+    core.yuga.extend(custom, options);
+    expect(
+      core.yuga("2024-08-12", { zone: "UTC" }).chronology("fiscal-445").format("YYYY-MM-DD")
+    ).toBe("2024-08-15");
+    vi.resetModules();
+  });
+});

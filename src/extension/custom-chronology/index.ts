@@ -164,7 +164,8 @@ const dayOf = ({ year, month, day }: CalendarDate): number => {
  * `chronology(id)`, `yuga.chronology(id)` and the `chronology` of a config then read the calendar's
  * years, months and dates, and `format`, `add`, `startOf`, `endOf`, `diff`, `set`, `daysInMonth()`,
  * `dayOfYear()`, `isLeapYear()` and `monthCode()` work in it. Without `chronology` installed it
- * does nothing. `yugajs/extension/custom-chronology`.
+ * does nothing, and isn't installed: extend it again once `chronology` is (the order of the two
+ * calls doesn't otherwise matter). `yugajs/extension/custom-chronology`.
  *
  * ```ts
  * yuga.extend(chronology);
@@ -201,9 +202,17 @@ export const customChronology: yuga.Extension<CustomChronologyOptions> = (
   const { calendar: hooks, formatToken, isoWallOf } = factory.$;
   const fromWall = <(wall: number[], zone?: string, prefer?: Instance) => number>factory.$.fromWall;
   const calendars = new Map<string, Calendar>();
+  // NOTE: Ids are read case-insensitively, kept lowercase.
+  const pick = (id: string) => calendars.get(String(id).toLowerCase());
 
-  // NOTE: Without the chronology extension there are no hooks to take over.
-  if (!hooks.chronology) return;
+  // NOTE: Without the chronology extension there are no hooks to take over: not installed, so that
+  // extending it again once `chronology` is installed works.
+  if (!hooks.chronology) {
+    for (const mark of Object.getOwnPropertySymbols(customChronology))
+      delete (<Record<symbol, unknown>>(<unknown>customChronology))[mark];
+
+    return;
+  }
 
   try {
     for (const [id, calendar] of Object.entries(options.calendars))
@@ -215,7 +224,7 @@ export const customChronology: yuga.Extension<CustomChronologyOptions> = (
           (name) => typeof (<Record<string, unknown>>(<unknown>calendar))?.[name] === "function"
         )
       )
-        calendars.set(id, calendar);
+        calendars.set(id.toLowerCase(), calendar);
   } catch {
     // NOTE: Options that aren't an object register nothing.
   }
@@ -233,7 +242,7 @@ export const customChronology: yuga.Extension<CustomChronologyOptions> = (
     });
 
   const calendarOf = (instance: Instance | yuga.Config): Calendar | undefined =>
-    calendars.get((<Instance>instance).$k ?? hooks.chronology!(<yuga.Config>instance));
+    pick((<Instance>instance).$k ?? hooks.chronology!(<yuga.Config>instance));
 
   /**
    * The calendar's fields of an instance, `undefined` when invalid.
@@ -246,11 +255,11 @@ export const customChronology: yuga.Extension<CustomChronologyOptions> = (
       : undefined;
   };
 
-  hooks.known = (id) => calendars.has(id) || before.known?.(id);
+  hooks.known = (id) => !!pick(id) || before.known?.(id);
 
   hooks.fields = (instance, config) => {
     const id = config ? hooks.chronology!(config) : instance.$k;
-    const calendar = calendars.get(id);
+    const calendar = pick(id);
 
     if (!calendar) return before.fields!(instance, config);
 
@@ -338,7 +347,7 @@ export const customChronology: yuga.Extension<CustomChronologyOptions> = (
     );
 
   hooks.add = (instance, value, unit, prefer) => {
-    const calendar = calendars.get(instance.$k);
+    const calendar = pick(instance.$k);
 
     if (!calendar) return before.add!(instance, value, unit, prefer);
 
@@ -356,6 +365,10 @@ export const customChronology: yuga.Extension<CustomChronologyOptions> = (
     if (years) {
       const year = own.year + years;
       const length = count(() => calendar.monthsInYear(year));
+
+      // NOTE: A year of more than 1000 months is no year (a buggy calendar must not hang).
+      if (!(length <= 1000)) return NaN;
+
       // NOTE: The month keeps its code ("constrain"): a leap month the year lacks is its base month,
       // and a calendar without codes keeps the month's position.
       const find = (code: string): number | undefined => {
@@ -367,7 +380,8 @@ export const customChronology: yuga.Extension<CustomChronologyOptions> = (
 
         return undefined;
       };
-      const code = own.monthCode;
+      // NOTE: A code that isn't a string is none.
+      const code = typeof own.monthCode === "string" ? own.monthCode : "";
       const month =
         (code && (find(code) ?? find(code.replace(/L$/, "")))) || Math.min(own.month, length);
 
@@ -391,7 +405,7 @@ export const customChronology: yuga.Extension<CustomChronologyOptions> = (
   };
 
   hooks.bounds = (instance, unit, weekStart, which) => {
-    const calendar = calendars.get(instance.$k);
+    const calendar = pick(instance.$k);
 
     if (!calendar) return before.bounds!(instance, unit, weekStart, which);
 
@@ -443,15 +457,20 @@ export const customChronology: yuga.Extension<CustomChronologyOptions> = (
   };
 
   hooks.months = (a, b) => {
-    const calendar = calendars.get(a.$k);
+    const calendar = pick(a.$k);
 
     if (!calendar) return before.months!(a, b);
 
     // NOTE: The months from the month of `a` to the one of `b`, by the years' months.
     let total = b.M - a.M;
 
-    for (let year = Math.min(a.y, b.y); year < Math.max(a.y, b.y); year++)
-      total += (b.y > a.y ? 1 : -1) * count(() => calendar.monthsInYear(year));
+    for (let year = Math.min(a.y, b.y); year < Math.max(a.y, b.y); year++) {
+      const length = count(() => calendar.monthsInYear(year));
+
+      if (!(length <= 1000)) return NaN;
+
+      total += (b.y > a.y ? 1 : -1) * length;
+    }
 
     return total;
   };
@@ -463,7 +482,7 @@ export const customChronology: yuga.Extension<CustomChronologyOptions> = (
     read(() => calendar.isoOf({ year, month: 1, day: 1 }), true);
 
   hooks.dayOfYear = (instance) => {
-    const calendar = calendars.get(instance.$k);
+    const calendar = pick(instance.$k);
 
     if (!calendar) return before.dayOfYear!(instance);
 
@@ -476,7 +495,7 @@ export const customChronology: yuga.Extension<CustomChronologyOptions> = (
   };
 
   hooks.inLeapYear = (instance) => {
-    const calendar = calendars.get(instance.$k);
+    const calendar = pick(instance.$k);
 
     if (!calendar) return before.inLeapYear!(instance);
     if (!instance.$v) return false;
@@ -493,7 +512,7 @@ export const customChronology: yuga.Extension<CustomChronologyOptions> = (
   const { daysInMonth, monthCode } = prototype;
 
   prototype.daysInMonth = function (this: Instance) {
-    const calendar = calendars.get(this.$k);
+    const calendar = pick(this.$k);
 
     return calendar
       ? this.$v
@@ -503,7 +522,7 @@ export const customChronology: yuga.Extension<CustomChronologyOptions> = (
   };
 
   prototype.monthCode = function (this: Instance) {
-    const calendar = calendars.get(this.$k);
+    const calendar = pick(this.$k);
 
     if (!calendar) return monthCode.call(this);
 
@@ -514,7 +533,7 @@ export const customChronology: yuga.Extension<CustomChronologyOptions> = (
   };
 
   hooks.names = (instance, type, style, withDay, locale) => {
-    const calendar = calendars.get(instance.$k);
+    const calendar = pick(instance.$k);
 
     if (!calendar) return before.names?.(instance, type, style, withDay, locale);
 
@@ -540,7 +559,7 @@ export const customChronology: yuga.Extension<CustomChronologyOptions> = (
 
   // NOTE: The era year, the year by default.
   const other = formatToken("yyyy", (instance, locale, format) => {
-    const calendar = calendars.get(instance.$k);
+    const calendar = pick(instance.$k);
 
     if (!calendar) return other!(instance, locale, format);
 
@@ -559,7 +578,7 @@ export const customChronology: yuga.Extension<CustomChronologyOptions> = (
     const { float, exact } = how && typeof how === "object" ? how : { float: how };
     // NOTE: The milliseconds from the other instance, `NaN` for an invalid pair.
     const gap =
-      calendars.has(this.$k) && !exact && factory.$.unit(<string>unit) === "y"
+      !!pick(this.$k) && !exact && factory.$.unit(<string>unit) === "y"
         ? diff.call(this, that, "millisecond")
         : NaN;
 
@@ -576,9 +595,10 @@ export const customChronology: yuga.Extension<CustomChronologyOptions> = (
 
     const start = anchor(years);
 
-    if (start !== start) return NaN;
-
     const next = anchor(years + sign);
+
+    // NOTE: Past the range of dates, as core's `monthDiff` falls back.
+    if (start !== start || next !== next) return diff.call(this, that, unit, how);
 
     return (float ? years + (sign * (this.$e - start)) / (next - start) : years) + 0;
   };
