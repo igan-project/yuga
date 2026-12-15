@@ -165,6 +165,15 @@ const repeat =
 for (const fn of [() => 0, () => "", () => null, () => ({}), () => [], () => true]) repeat(fn)();
 
 /**
+ * The harness's own cost, an empty function through the same loop as every batch, run in each
+ * batch's group as the task named `baseline`. The report (`@igan/vitest-report`) takes it off every
+ * other task's time per sample, so scenarios where all the libraries sit at the loop's floor read
+ * as "at the harness floor" instead of "about as fast", and a real difference above it shows in
+ * full.
+ */
+const baseline = repeat(() => undefined);
+
+/**
  * The same as `compare`, for operations too fast to time one at a time (a few nanoseconds against
  * the timer's ~25 ns per sample): each sample makes `calls` calls, the times are per 100 calls.
  */
@@ -172,7 +181,13 @@ export const batch = (
   fns: Record<string, () => unknown>,
   time?: number
 ): ((context: TestContext) => Promise<void>) =>
-  compare(Object.fromEntries(Object.entries(fns).map(([name, fn]) => [name, repeat(fn)])), time);
+  compare(
+    {
+      ...Object.fromEntries(Object.entries(fns).map(([name, fn]) => [name, repeat(fn)])),
+      baseline,
+    },
+    time
+  );
 
 /**
  * A benchmark function compiled from its own source, where `$` is the given value.
