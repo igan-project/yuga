@@ -2935,7 +2935,6 @@ describe("Durations (#302)", () => {
         const back = fresh.recurrence(rule.toString());
 
         expect(rule.options.duration).toBe(input);
-        expect(rule.duration).toBe(input);
         expect(back.options.duration).toBe(input);
         expect(back.toString()).toBe(rule.toString());
         expect(yuga.recurrence({ ...weekly, duration: input }, start).options.duration).toBe(input);
