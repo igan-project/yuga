@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# NOTE: The `coverage` job's uploads to Codecov, informational only (see `codecov.yml`): a Codecov error
-# never fails the job.
+# NOTE: The `coverage` job's uploads to Codecov. A failed download or upload fails the job: Codecov's
+# `codecov/patch` and `codecov/project` statuses (100%, see `codecov.yml`) can only be trusted when the
+# report arrived.
 #
 #   codecov.sh install                       Downloads the Codecov CLI to `./codecov` and verifies it.
 #   codecov.sh upload <type> <flag> <file>   Uploads one report (`coverage` or `test_results`).
 #
 # Each upload is a step of its own with `when: always`, so one that fails doesn't skip the others.
-# Without a CLI (a failed download) or a report (a job that failed before writing it), it's skipped.
+# Without a report (a job that failed before writing it) it's skipped, that job fails on its own.
 #
 # NOTE: A forked pull request has no token (see `ci.yml`). Codecov takes a public repository's upload
 # without one when the branch is unprotected, a name with a `:`
@@ -23,7 +24,7 @@ case "${1-}" in
       || ! curl -fsSL --retry 5 --retry-all-errors -o codecov.asc https://keybase.io/codecovsecops/pgp_keys.asc; then
       echo "Couldn't download the Codecov CLI, nothing is uploaded."
       rm -f codecov
-      exit 0
+      exit 1
     fi
     # NOTE: A download that doesn't match its signature fails the job, that isn't an outage.
     if ! { gpg --no-default-keyring --keyring ./codecov.gpg --import codecov.asc \
@@ -38,9 +39,9 @@ case "${1-}" in
     ;;
   upload)
     type="$2" flag="$3" file="$4"
-    [ -x ./codecov ] || { echo "No Codecov CLI, $file isn't uploaded."; exit 0; }
+    [ -x ./codecov ] || { echo "No Codecov CLI, $file isn't uploaded."; exit 1; }
     [ -f "$file" ] || { echo "No $file, nothing to upload."; exit 0; }
-    args=(upload-coverage --disable-search --report-type "$type" --file "$file" --flag "$flag")
+    args=(upload-coverage --disable-search --report-type "$type" --file "$file" --flag "$flag" --fail-on-error)
     if [ -n "${CODECOV_TOKEN-}" ]; then
       echo "Uploading with the token."
       args+=(--token "$CODECOV_TOKEN")
@@ -50,7 +51,7 @@ case "${1-}" in
     else
       echo "No CODECOV_TOKEN, Codecov may refuse the upload."
     fi
-    ./codecov "${args[@]}" || echo "The upload of $file failed (informational, the job doesn't fail)."
+    ./codecov "${args[@]}" || { echo "The upload of $file failed."; exit 1; }
     ;;
   *)
     echo "Usage: codecov.sh install | upload <type> <flag> <file>" >&2

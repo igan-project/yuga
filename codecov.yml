@@ -1,12 +1,15 @@
-# NOTE: Informational only, Vitest already enforces per-file thresholds (`vitest.config.ts`).
+# NOTE: Not informational: `codecov/patch` and `codecov/project` fail below 100%, `main` is at 100%.
+# Vitest's thresholds (`vitest.config.ts`) are per file and lower, this is the stricter gate.
 coverage:
   status:
     project:
       default:
-        informational: true
+        target: 100%
+        threshold: 0%
     patch:
       default:
-        informational: true
+        target: 100%
+        threshold: 0%
 
 comment:
   layout: "condensed_header, condensed_files, condensed_footer"
