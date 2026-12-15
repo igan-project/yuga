@@ -97,7 +97,7 @@ class Data implements yuga.LocaleData {
   ) {}
 
   firstDayOfWeek(): number {
-    return this.$locale.weekStart ?? 0;
+    return yuga.$.weekStart(this.$locale);
   }
 
   longDateFormat(token: string): string | null {

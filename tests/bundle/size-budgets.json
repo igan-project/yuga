@@ -15,7 +15,7 @@
   "extension/is-leap-year": 140,
   "extension/is-today": 210,
   "extension/iso": 700,
-  "extension/locale-data": 510,
+  "extension/locale-data": 520,
   "extension/localized-format": 870,
   "extension/object-support": 380,
   "extension/plain-date-support": 230,

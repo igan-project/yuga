@@ -466,7 +466,7 @@ export const businessDays: yuga.Extension<BusinessDaysConfig | undefined> = (
   };
 
   prototype.monthBusinessWeeks = function (this: Instance): Instance[][] {
-    const first = $.localeOf(this).weekStart ?? 0;
+    const first = $.weekStart($.localeOf(this));
     const weeks: Instance[][] = [];
     let last = NaN;
 

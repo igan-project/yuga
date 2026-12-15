@@ -20,6 +20,7 @@ import {
   wallEpoch,
   wallOf,
   weekOfYear,
+  weekStartOf,
   zoneIdOf,
   type Fields,
   type Writable,
@@ -239,7 +240,7 @@ const boundsOfUnit = (
 ): [number, number] =>
   isUndefined(unit)
     ? [instance.$e, instance.$e]
-    : boundsOf(instance, unit, localeOf(instance).weekStart ?? 0, which);
+    : boundsOf(instance, unit, weekStartOf(localeOf(instance)), which);
 
 /**
  * The epoch of a parsable, without creating an instance.
@@ -646,7 +647,10 @@ export class Yuga {
   }
 
   locale(): string;
-  locale(preset: string | yuga.Locale, object?: yuga.Locale): yuga.Yuga;
+  locale<W extends number = yuga.Weekday, Y extends number = 1 | 2 | 3 | 4 | 5 | 6 | 7>(
+    preset: string | yuga.LocaleInput<W, Y>,
+    object?: yuga.LocaleInput<W, Y>
+  ): yuga.Yuga;
   locale(preset?: string | yuga.Locale, object?: yuga.Locale): string | yuga.Yuga {
     if (!preset) return this.$l;
 
@@ -1125,7 +1129,10 @@ declare namespace yuga {
      * @example
      *   yuga("2024-05-15").locale("fr").format("dddd D MMMM"); // "mercredi 15 mai"
      */
-    locale(preset: string | Locale, object?: Locale): Yuga;
+    locale<W extends number = Weekday, Y extends number = 1 | 2 | 3 | 4 | 5 | 6 | 7>(
+      preset: string | LocaleInput<W, Y>,
+      object?: LocaleInput<W, Y>
+    ): Yuga;
 
     /**
      * Get the IANA time zone of the instance (the system's when it has none of its own).
@@ -1486,12 +1493,19 @@ declare namespace yuga {
      * NOTE: At most 512 tags are built out of `Intl` (every valid tag is a locale, `en-x-u123`
      * too), another tag is unknown after that. Locales registered with an object aren't limited.
      */
-    locale(preset: string | Locale, object?: Locale): string;
+    locale<W extends number = Weekday, Y extends number = 1 | 2 | 3 | 4 | 5 | 6 | 7>(
+      preset: string | LocaleInput<W, Y>,
+      object?: LocaleInput<W, Y>
+    ): string;
     /**
      * Resolve (and register) a locale without setting the global one, its name or `null` when
      * unknown (an invalid or unsupported tag, or one past the 512 built out of `Intl`).
      */
-    locale(preset: string | Locale, object: Locale | undefined, isLocal: true): string | null;
+    locale<W extends number = Weekday, Y extends number = 1 | 2 | 3 | 4 | 5 | 6 | 7>(
+      preset: string | LocaleInput<W, Y>,
+      object: LocaleInput<W, Y> | undefined,
+      isLocal: true
+    ): string | null;
 
     /**
      * Every registered locale, keyed by name (built-in `en`, and every locale resolved so far).

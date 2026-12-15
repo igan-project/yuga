@@ -257,3 +257,56 @@ describe("weeks extension tokens", () => {
     expect(yuga("0050 01", "YYYY ww").format("ww")).toBe("01");
   });
 });
+
+/**
+ * The locale week and week year of January 3rd 2021 in a locale with these values.
+ */
+const weekOf = (weekStart: number, yearStart: number): string => {
+  const name = `xx-ok-${weekStart}-${yearStart}`;
+  const date = yuga("2021-01-03", { locale: { ...yuga.en, name, weekStart, yearStart } });
+
+  return `${date.format("w")} ${date.weekYear()}`;
+};
+
+describe("out-of-range weekStart and yearStart", () => {
+  // NOTE: A week that starts on day 9, or needs 9 days of the year, doesn't exist: the default is
+  // Sunday weeks that need 1 day (`en`'s), the same as no value.
+  const invalid: unknown[] = [9, -1, 7, 1.5, Number.NaN, "1", null, Infinity, [1]];
+
+  it.each(invalid)("should read the weeks of weekStart %j as Sunday's", (weekStart) => {
+    const name = `xx-bad-start-${String(weekStart)}`;
+    const bad = yuga("2024-05-15", { locale: { ...yuga.en, name, weekStart: <number>weekStart } });
+    const expected = yuga("2024-05-15");
+
+    expect(bad.startOf("week").format("YYYY-MM-DD")).toBe("2024-05-12");
+    expect(bad.endOf("week").format("YYYY-MM-DD")).toBe("2024-05-18");
+    expect(bad.weekday()).toBe(expected.weekday());
+    expect(bad.format("w ww")).toBe(expected.format("w ww"));
+    expect(bad.weekYear()).toBe(expected.weekYear());
+  });
+
+  it.each(invalid.filter((value) => value !== 7))(
+    "should read the weeks of yearStart %j as the ones that need 1 day",
+    (yearStart) => {
+      const name = `xx-bad-year-${String(yearStart)}`;
+      const bad = yuga("2021-01-03", {
+        locale: { ...yuga.en, name, yearStart: <number>yearStart },
+      });
+
+      expect(bad.format("w")).toBe("2");
+      expect(bad.weekYear()).toBe(2021);
+    }
+  );
+
+  it("should keep an integer in range", () => {
+    // NOTE: Monday weeks that need 4 days are ISO's, the last week of 2020 (53).
+    expect(weekOf(1, 4)).toBe("53 2020");
+    expect(weekOf(0, 1)).toBe("2 2021");
+
+    expect(
+      yuga("2024-05-15", { locale: { ...yuga.en, name: "xx-ok-6", weekStart: 6 } })
+        .startOf("week")
+        .format("YYYY-MM-DD")
+    ).toBe("2024-05-11");
+  });
+});

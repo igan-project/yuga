@@ -3,6 +3,30 @@ import "yugajs";
 declare module "yugajs" {
   export namespace yuga {
     /**
+     * A day of the week, 0 is Sunday and 6 is Saturday.
+     */
+    export type Weekday = 0 | 1 | 2 | 3 | 4 | 5 | 6;
+
+    /**
+     * A locale to register (`yuga.locale`): a `Locale` whose literal `weekStart` has to be a
+     * `Weekday` and whose literal `yearStart` has to be 1 to 7, a type error otherwise. A value of
+     * type `number` is fine, and an integer out of range is the default at runtime (0 and 1).
+     *
+     * NOTE: A type rather than type parameters of `Locale`, which extensions extend by declaration
+     * merging (every declaration of an interface needs the same parameters). The two type
+     * parameters are the types of `weekStart` and `yearStart`, inferred from the object. `number`
+     * (the default) accepts any number.
+     */
+    export type LocaleInput<W extends number = number, Y extends number = number> = Locale & {
+      weekStart?: number extends W ? number : W extends Weekday ? W : Weekday;
+      yearStart?: number extends Y
+        ? number
+        : Y extends 1 | 2 | 3 | 4 | 5 | 6 | 7
+          ? Y
+          : 1 | 2 | 3 | 4 | 5 | 6 | 7;
+    };
+
+    /**
      * A locale, the same shape as Day.js's locale objects (the parts `format` uses).
      *
      * Locales are built out of `Intl` for any BCP 47 tag, `en` is built in. Optional names fall
@@ -58,13 +82,15 @@ declare module "yugajs" {
       weekdaysMin?: readonly string[];
 
       /**
-       * The first day of the week, 0 is Sunday (the default) and 6 is Saturday.
+       * The first day of the week, 0 is Sunday (the default) and 6 is Saturday (see `Weekday`). An
+       * integer out of that range (or anything else) is Sunday.
        */
       weekStart?: number;
 
       /**
        * The days of the new year its first week needs (`w`), 1 (the week of January 1st) by
-       * default. ISO weeks need 4 (the week of January 4th).
+       * default. ISO weeks need 4 (the week of January 4th). An integer from 1 to 7 is kept,
+       * anything else is 1.
        *
        * NOTE: Day.js's `yearStart` (`weekOfYear` plugin), Moment.js's `7 + dow - doy`.
        */
