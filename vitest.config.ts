@@ -39,6 +39,7 @@ const report = process.env["REPORT"]
         "default",
         vitestReport({
           outDir: "site",
+          floor: "baseline",
           subject: "yugajs",
           repository: "https://github.com/igan-project/yuga",
           footer: "yugajs is part of igan, a set of libraries for calendars and scheduling.",

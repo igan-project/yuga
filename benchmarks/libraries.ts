@@ -167,8 +167,9 @@ for (const fn of [() => 0, () => "", () => null, () => ({}), () => [], () => tru
 /**
  * The harness's own cost, an empty function through the same loop as every batch, run as the task
  * named `baseline` in each batch's group of two or more libraries (a single-library batch runs on
- * its own, as `compare` documents). A report that knows the name can take it off the other tasks'
- * times per sample (`@igan/vitest-report` after 0.2.0, which does not yet).
+ * its own, as `compare` documents). `vitestReport({ floor: "baseline" })` (`vitest.config.ts`, a
+ * `@igan/vitest-report` option since 0.3.0, off by default) makes the report compare by net time,
+ * the task's time taken off every other task's.
  */
 const baseline = repeat(() => undefined);
 
