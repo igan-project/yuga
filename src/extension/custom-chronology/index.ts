@@ -89,8 +89,8 @@ export interface Calendar {
   monthsInYear(year: number): number;
 
   /**
-   * Whether a year is a leap year, for `isLeapYear()`. By default a year is a leap year when it is
-   * longer than the year before it or the one after it.
+   * Whether a year is a leap year, for `isLeapYear()`. Without it the calendar has no leap years
+   * and `isLeapYear()` is `false`: supply it for a calendar that has them.
    */
   inLeapYear?(year: number): boolean;
 
@@ -178,6 +178,9 @@ const dayOf = ({ year, month, day }: CalendarDate): number => {
  * project: `{ "fiscal-445": true }` added to the interface `yuga.Chronologies` (a `declare module
  * 'yugajs'` block with `export namespace yuga { export interface Chronologies { … } }`, the way the
  * interface's own documentation shows).
+ *
+ * A calendar without `inLeapYear` has no leap years, `isLeapYear()` is `false`: supply
+ * `inLeapYear(year)` for the calendar's leap years.
  *
  * NOTE: It never throws. A calendar function that throws or returns something that isn't a date
  * makes the instance invalid (`"Invalid Date"`, `NaN` getters), and a calendar missing a function
@@ -402,14 +405,15 @@ export const customChronology: yuga.Extension<CustomChronologyOptions> = (
       // NOTE: Quarters are 3 months from the first of the year, by position.
       const first = unit === "y" ? 1 : own.month - (unit === "q" ? (own.month - 1) % 3 : 0);
       const length = unit === "y" ? 0 : unit === "q" ? 3 : 1;
+      const next = first + length;
 
       from = read(() => calendar.isoOf({ year: own.year, month: first, day: 1 }), true);
       to = read(
         () =>
           calendar.isoOf(
-            unit === "y"
+            unit === "y" || next > calendar.monthsInYear(own.year)
               ? { year: own.year + 1, month: 1, day: 1 }
-              : { year: own.year, month: first + length, day: 1 }
+              : { year: own.year, month: next, day: 1 }
           ),
         true
       );
@@ -468,17 +472,7 @@ export const customChronology: yuga.Extension<CustomChronologyOptions> = (
     const { y } = instance;
 
     try {
-      if (calendar.inLeapYear) return calendar.inLeapYear(y) === true;
-
-      const length = (year: number) => {
-        const first = firstOf(calendar, year);
-        const next = firstOf(calendar, year + 1);
-
-        return first && next ? dayOf(next) - dayOf(first) : NaN;
-      };
-      const days = length(y);
-
-      return days > length(y - 1) || days > length(y + 1);
+      return calendar.inLeapYear?.(y) === true;
     } catch {
       return false;
     }

@@ -19,6 +19,7 @@ declare module "yugajs" {
       "fiscal-add": true;
       "fiscal-names": true;
       "fiscal-leap": true;
+      "fiscal-plain": true;
       "fiscal-leap-boom": true;
       "fiscal-bare": true;
       "fiscal-late": true;
@@ -113,6 +114,7 @@ const fiscal: Calendar = {
   },
   daysInMonth: lengthOf,
   monthsInYear: () => 12,
+  inLeapYear: (year) => year % 5 === 0,
   names: (locale) => ({
     months: Array.from({ length: 12 }, (_, at) => `Period ${at + 1}`),
     monthsShort: Array.from({ length: 12 }, (_, at) => `P${at + 1}`),
@@ -170,6 +172,7 @@ beforeAll(() => {
         }),
       }),
       "fiscal-leap": broken({ inLeapYear: (year: number) => year === 2024 }),
+      "fiscal-plain": broken({ inLeapYear: undefined }),
       "fiscal-leap-boom": broken({ inLeapYear: boom }),
       "fiscal-bare": broken({ names: undefined }),
       "fiscal-late": broken({
@@ -346,6 +349,9 @@ describe("customChronology", () => {
       expect(at("2024-12-29").isLeapYear()).toBe(false);
       expect(at("2024-08-12", "fiscal-leap").isLeapYear()).toBe(true);
       expect(at("2025-08-12", "fiscal-leap").isLeapYear()).toBe(false);
+      // NOTE: A calendar without `inLeapYear` has no leap years, whatever the lengths of its years.
+      expect(at("2025-01-05", "fiscal-plain").isLeapYear()).toBe(false);
+      expect(at("2024-08-12", "fiscal-plain").isLeapYear()).toBe(false);
     });
 
     it("should be the chronology of new instances and of a locale-less config", () => {
@@ -788,6 +794,25 @@ describe("customChronology registrations and years", () => {
     expect(date.diff(date.add(5, "month"), "year", { float: true })).toBeCloseTo(-0.5, 5);
     expect(date.add(1, "year").diff(date, "quarter")).toBe(3);
     expect(date.add(1, "year").diff(date, "month")).toBe(10);
+  });
+
+  it("should end the last, partial quarter of a year at the year's end", () => {
+    for (const [id, months, start] of [
+      ["decimal", 10, "2024-10-01"],
+      ["thirteen", 13, "2024-13-01"],
+    ] as const) {
+      const date = utc("2024-01-01")
+        .chronology(<never>id)
+        .month(months - 1);
+      const end = date.endOf("quarter");
+
+      expect(date.format("YYYY-MM-DD")).toBe(`2024-${months}-01`);
+      expect(date.startOf("quarter").format("YYYY-MM-DD")).toBe(start);
+      expect(end.year()).toBe(2024);
+      expect(end.month()).toBe(months - 1);
+      expect(end.toISOString()).toBe(date.endOf("year").toISOString());
+      expect(end.startOf("quarter").toISOString()).toBe(date.startOf("quarter").toISOString());
+    }
   });
 
   it("should count years of 13 months", () => {
