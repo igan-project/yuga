@@ -180,8 +180,8 @@ for (const fn of [() => 0, () => "", () => null, () => ({}), () => [], () => tru
  *
  * NOTE: The floor covers the batch loop, the call and `settle`'s first check (it returns nothing).
  * Each library's own result read is not subtracted and still differs by library, per call about
- * 1.3-3.7 ns for a number, `Date` or luxon result and about 5.3-5.9 ns for a Day.js, yugajs or
- * js-joda result, so the nets include that spread.
+ * 1.3-3.7 ns for a number, `Date` or luxon result and about 5.3-5.9 ns for a Day.js, Moment.js,
+ * yugajs or js-joda result, so the nets include that spread.
  */
 const baseline = repeat(() => undefined);
 
@@ -201,7 +201,11 @@ export const batch = (
   time?: number
 ): ((context: TestContext) => Promise<void>) => {
   const tasks = Object.fromEntries(Object.entries(fns).map(([name, fn]) => [name, repeat(fn)]));
-  return compare(Object.keys(tasks).length > 1 ? { baseline, ...tasks } : tasks, time);
+  // NOTE: Only the report (`REPORT=1`) knows the floor, other reporters would rank it as the
+  // fastest task, and the profile pass would graph an empty function.
+  const floor = process.env["REPORT"] && !process.env["VITEST_REPORT_PROFILE"];
+
+  return compare(floor && Object.keys(tasks).length > 1 ? { baseline, ...tasks } : tasks, time);
 };
 
 /**
