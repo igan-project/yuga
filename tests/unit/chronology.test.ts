@@ -32,6 +32,29 @@ const jalali = (value: dayjs.ConfigType, options?: object): dayjs.Dayjs =>
   );
 
 /**
+ * A fresh `yuga` with the chronology extension, its caches empty (modules loaded again).
+ */
+const load = async () => {
+  vi.resetModules();
+
+  const { yuga: fresh } = await import("@/index.js");
+  const { chronology: extension } = await import("@/extension/chronology/index.js");
+
+  fresh.extend(extension);
+
+  return fresh;
+};
+
+/**
+ * The name of the month of a date in the Persian calendar, in the custom locale `loc` + `n`.
+ */
+const persianMonth = (n: number) =>
+  yuga(1e12)
+    .locale({ ...yuga.en, name: `loc${n}` })
+    .chronology("persian")
+    .format("MMMM");
+
+/**
  * Whether a string is a date of the format in the locale, parsed strictly.
  */
 const isStrict = (text: string, format: string, locale: string): boolean =>
@@ -1776,6 +1799,139 @@ describe("Never throws", () => {
     } finally {
       Temporal.PlainDate = PlainDate;
     }
+  });
+
+  // NOTE: Engines that fail where Node's don't (WebKit's ISO months past about 10,000 years, a
+  // month with a day 0), faked in `Temporal.PlainDate`, on a fresh extension (the years read and the
+  // check of the engine's months are kept).
+  describe("with an engine that fails where Node's doesn't", () => {
+    const { PlainDate } = Temporal;
+    const fake = (construct: (args: ConstructorParameters<typeof PlainDate>) => unknown) => {
+      Temporal.PlainDate = new Proxy(PlainDate, {
+        construct: (target, args: ConstructorParameters<typeof PlainDate>) =>
+          construct(args) ?? new target(...args),
+      });
+    };
+
+    afterEach(() => {
+      Temporal.PlainDate = PlainDate;
+    });
+
+    it("should count the months to the end of the range when the engine's add fails there", async () => {
+      const { add } = PlainDate.prototype;
+      const fresh = await load();
+      const from = fresh.utc("2024-05-15").chronology("chinese");
+      const to = fresh(8.64e15).chronology("chinese");
+      const count = yuga.$.calendar.months!(
+        yuga.utc("2024-05-15").chronology("chinese"),
+        yuga(8.64e15).chronology("chinese")
+      );
+
+      // NOTE: The probe of the engine's months fails (not lunar), and its `add` fails where the
+      // months would pass the end of the range (here, a bit short of the 3,385,646 months).
+      fake(([year, month, day]) => {
+        if (year === 275759 && month === 1 && day === 15) throw new RangeError("not lunar");
+      });
+      PlainDate.prototype.add = function (duration, options) {
+        if (((<{ months?: number }>duration).months ?? 0) > 3.3e6)
+          throw new RangeError("past the range");
+
+        return add.call(this, duration, options);
+      };
+
+      try {
+        const counted = fresh.$.calendar.months!(from, to);
+
+        expect(counted).toBeGreaterThan(3.3e6 - 1);
+        expect(counted).toBeLessThanOrEqual(count!);
+        expect(Number.isInteger(counted!)).toBe(true);
+      } finally {
+        PlainDate.prototype.add = add;
+      }
+    });
+
+    // NOTE: A browser doesn't load the module again (`vi.resetModules` only clears Node's), its
+    // years read before are kept: the dates here are in years no other test reads, and the real
+    // dates are read after (a year the engine can't read is Temporal's, the same dates).
+    it("should use Temporal's date when a month has a day 0", async () => {
+      const fresh = await load();
+      let calls = 0;
+
+      // NOTE: WebKit has months with a day 0 (2057-09-28 is the Chinese M09 0): not 29 or 30 days.
+      fake(([year, , , id]) => {
+        if (id !== "chinese" || year !== 1881 || ++calls !== 2) return undefined;
+
+        const date = new PlainDate(...(<ConstructorParameters<typeof PlainDate>>[1881, 1, 1, id]));
+
+        return new Proxy(date, {
+          get: (target, key) => (key === "day" ? 0 : Reflect.get(target, key)),
+        });
+      });
+
+      const date = fresh.utc("1881-03-10").chronology("chinese");
+      const real = yuga.utc("1881-03-10").chronology("chinese");
+
+      expect(calls).toBeGreaterThan(1);
+      expect([date.year(), date.month(), date.date()]).toEqual([
+        real.year(),
+        real.month(),
+        real.date(),
+      ]);
+      expect(date.isValid()).toBe(true);
+    });
+
+    it("should use Temporal's date when the engine can't read the first date of a year", async () => {
+      const fresh = await load();
+      let failed = false;
+
+      // NOTE: The first read of the first day of a Chinese year fails: the year has no months.
+      fake(([year, , , id]) => {
+        if (id === "chinese" && !failed && year === 1873) {
+          failed = true;
+          throw new RangeError("Failed to read calendar fields");
+        }
+      });
+
+      const date = fresh.utc("1873-03-10").chronology("chinese");
+      const real = yuga.utc("1873-03-10").chronology("chinese");
+
+      expect(failed).toBe(true);
+      expect([date.year(), date.month(), date.date()]).toEqual([
+        real.year(),
+        real.month(),
+        real.date(),
+      ]);
+    });
+
+    it("should write a month before the first of a year the engine can't read the year before", async () => {
+      const fresh = await load();
+      const date = fresh.utc("2024-02-20").chronology("chinese");
+      const wall = [2024, -1, 1, 0, 0, 0, 0];
+      const real = yuga.$.calendar.fromWall!(
+        yuga.utc("2024-02-20").chronology("chinese"),
+        wall,
+        "UTC"
+      );
+
+      // NOTE: The year before (2023) can't be read: its months are Temporal's.
+      fake(([year, , , id]) => {
+        if (id === "chinese" && year === 2023)
+          throw new RangeError("Failed to read calendar fields");
+      });
+
+      expect(fresh.$.calendar.fromWall!(date, wall, "UTC")).toBe(real);
+      expect(real).not.toBeNaN();
+    });
+  });
+
+  // NOTE: A cache of at most 1000 clears when it is full, then builds again.
+  it("should format the same names after the caches of 1000 locales clear", () => {
+    const first = [0, 1, 2].map(persianMonth);
+
+    for (let n = 3; n < 1100; n++) persianMonth(n);
+
+    expect([0, 1, 2].map(persianMonth)).toEqual(first);
+    expect(first[0]).toBe(yuga(1e12).chronology("persian").format("MMMM"));
   });
 
   // NOTE: One test per calendar, end and time zone, each in the default timeout. The Chinese and
