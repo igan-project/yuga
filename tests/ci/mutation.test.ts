@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { partition, patterns, pieces, statements, weights, type Piece } from "./mutation.ts";
+import {
+  partition,
+  patterns,
+  pieces,
+  statements,
+  weights,
+  type Piece,
+} from "../../.circleci/mutation.ts";
 
 const source = [
   "import { a } from './a.ts';",
@@ -111,7 +118,7 @@ describe("CircleCI", () => {
   // NOTE: Each config's matrix runs every part of its run, `node .circleci/mutation.ts <mode> 3
   // <parts> <part>` with the parts 1 to `<parts>`.
   it.each(["mutation.yml", "mutation-static.yml"])("should run every part in %s", (name) => {
-    const config = readFileSync(new URL(name, import.meta.url), "utf8");
+    const config = readFileSync(new URL(`../../.circleci/${name}`, import.meta.url), "utf8");
     const count = Number(/mutation\.ts \w+ \d+ (\d+) /.exec(config)?.[1]);
     const matrix = /part:\s*\[([\d,\s]+)\]/
       .exec(config)?.[1]
