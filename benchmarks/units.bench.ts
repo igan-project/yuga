@@ -12,13 +12,9 @@ import {
   inUTC,
   instances,
   libraries,
-  settle,
 } from "./libraries.js";
 
 const { yuga, DateTime, dayjs, moment } = libraries;
-// NOTE: Bound once, the import is a getter (see `libraries`), read on every call of a benchmarked
-// function.
-const read = settle;
 const {
   TZDate,
   getDate,
@@ -64,16 +60,17 @@ describe("Units", () => {
     })
   );
 
-  test("set", async ({ bench }) => {
-    await bench.compare(
-      bench("yugajs", () => read(yugaDate.month(0))),
-      bench("dayjs", () => read(dayjsDate.month(0))),
-      bench("luxon", () => read(luxonDate.set({ month: 1 }))),
+  test(
+    "set",
+    compare({
+      yugajs: () => yugaDate.month(0),
+      dayjs: () => dayjsDate.month(0),
+      luxon: () => luxonDate.set({ month: 1 }),
       // NOTE: moment is mutable, clone to match the immutable libraries.
-      bench("moment", () => read(momentDate.clone().month(0))),
-      bench("date-fns", () => read(setMonth(date, 0)))
-    );
-  });
+      moment: () => momentDate.clone().month(0),
+      "date-fns": () => setMonth(date, 0),
+    })
+  );
 
   // NOTE: luxon is left out, it has no `clone` (its instances are immutable, there's nothing to
   // copy), and `set({})` would charge it for a whole `set`.
@@ -86,16 +83,17 @@ describe("Units", () => {
     })
   );
 
-  test("toISOString", async ({ bench }) => {
-    await bench.compare(
-      bench("yugajs", () => read(yugaDate.toISOString())),
-      bench("dayjs", () => read(dayjsDate.toISOString())),
-      bench("luxon", () => read(luxonDate.toUTC().toISO())),
-      bench("moment", () => read(momentDate.toISOString())),
+  test(
+    "toISOString",
+    compare({
+      yugajs: () => yugaDate.toISOString(),
+      dayjs: () => dayjsDate.toISOString(),
+      luxon: () => luxonDate.toUTC().toISO(),
+      moment: () => momentDate.toISOString(),
       // NOTE: date-fns has no function for this, its dates are native `Date`s with their own.
-      bench("date-fns", () => read(date.toISOString()))
-    );
-  });
+      "date-fns": () => date.toISOString(),
+    })
+  );
 
   // NOTE: yugajs caches the date of the last day it wrote, the case above always hits it. Two
   // instances a day apart miss it on every call.

@@ -4,13 +4,10 @@ import timezone from "dayjs/plugin/timezone.js";
 import { customParseFormat as yugaCustomParseFormat } from "yugajs/extension/custom-parse-format";
 import { describe, test } from "vitest";
 import { plainDateSupport } from "yugajs/extension/plain-date-support";
-import { batch, compare, dateFns, fixtures, libraries, settle } from "./libraries.js";
+import { batch, compare, dateFns, fixtures, libraries } from "./libraries.js";
 import { jsJoda } from "./js-joda.js";
 
 const { yuga, DateTime, dayjs, moment } = libraries;
-// NOTE: Bound once, the import is a getter (see `libraries`), read on every call of a benchmarked
-// function.
-const read = settle;
 const { TZDate, fr, fromUnixTime, parse, parseISO, toDate, tz } = dateFns;
 const { date, iso, zone } = fixtures;
 const {
@@ -34,17 +31,18 @@ for (const plugin of [customParseFormat, utc, timezone]) dayjs.extend(plugin);
 yuga.extend(yugaCustomParseFormat);
 
 describe("Parsing", () => {
-  test("now", async ({ bench }) => {
-    await bench.compare(
-      bench("yugajs", () => read(yuga())),
-      bench("dayjs", () => read(dayjs())),
-      bench("luxon", () => read(DateTime.now())),
-      bench("moment", () => read(moment())),
+  test(
+    "now",
+    compare({
+      yugajs: () => yuga(),
+      dayjs: () => dayjs(),
+      luxon: () => DateTime.now(),
+      moment: () => moment(),
       // NOTE: date-fns has no function for this, its dates are native `Date`s.
-      bench("date-fns", () => read(new Date())),
-      bench("js-joda", () => read(ZonedDateTime.now()))
-    );
-  });
+      "date-fns": () => new Date(),
+      "js-joda": () => ZonedDateTime.now(),
+    })
+  );
 
   test(
     "Date (×100)",
@@ -73,30 +71,31 @@ describe("Parsing", () => {
     })
   );
 
-  test("ISO 8601 string", async ({ bench }) => {
-    await bench.compare(
-      bench("yugajs", () => read(yuga(iso))),
-      bench("dayjs", () => read(dayjs(iso))),
-      bench("luxon", () => read(DateTime.fromISO(iso))),
-      bench("moment", () => read(moment(iso))),
-      bench("date-fns", () => read(parseISO(iso))),
-      bench("js-joda", () => read(Instant.parse(iso).atZone(SYSTEM)))
-    );
-  });
+  test(
+    "ISO 8601 string",
+    compare({
+      yugajs: () => yuga(iso),
+      dayjs: () => dayjs(iso),
+      luxon: () => DateTime.fromISO(iso),
+      moment: () => moment(iso),
+      "date-fns": () => parseISO(iso),
+      "js-joda": () => Instant.parse(iso).atZone(SYSTEM),
+    })
+  );
 
-  test("custom format", async ({ bench }) => {
+  test("custom format", async (context) => {
     const value = "2024-05-15 03:15 PM";
     const formatter = ofPattern("yyyy-MM-dd hh:mm a");
 
-    await bench.compare(
-      bench("yugajs", () => read(yuga(value, "YYYY-MM-DD hh:mm A"))),
-      bench("dayjs", () => read(dayjs(value, "YYYY-MM-DD hh:mm A"))),
-      bench("luxon", () => read(DateTime.fromFormat(value, "yyyy-MM-dd hh:mm a"))),
-      bench("moment", () => read(moment(value, "YYYY-MM-DD hh:mm A"))),
+    await compare({
+      yugajs: () => yuga(value, "YYYY-MM-DD hh:mm A"),
+      dayjs: () => dayjs(value, "YYYY-MM-DD hh:mm A"),
+      luxon: () => DateTime.fromFormat(value, "yyyy-MM-dd hh:mm a"),
+      moment: () => moment(value, "YYYY-MM-DD hh:mm A"),
       // NOTE: date-fns takes the fields missing from the string from a reference date (none here).
-      bench("date-fns", () => read(parse(value, "yyyy-MM-dd hh:mm a", date))),
-      bench("js-joda", () => read(LocalDateTime.parse(value, formatter).atZone(SYSTEM)))
-    );
+      "date-fns": () => parse(value, "yyyy-MM-dd hh:mm a", date),
+      "js-joda": () => LocalDateTime.parse(value, formatter).atZone(SYSTEM),
+    })(context);
   });
 
   const offset = "2024-05-15T12:20:30.000+02:00";
