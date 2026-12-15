@@ -5,6 +5,7 @@ import { lengths } from "@/internal.js";
 import { duration } from "@/plugin/duration/index.js";
 import { chronology } from "@/extension/chronology/index.js";
 import dayjs from "dayjs";
+import moment from "moment";
 import dayjsDuration from "dayjs/plugin/duration.js";
 import dayjsRelativeTime from "dayjs/plugin/relativeTime.js";
 import { test } from "@fast-check/vitest";
@@ -663,6 +664,9 @@ describe("instance add / subtract with a duration (against Day.js)", () => {
   // for the parts after it (see below). yugajs resolves the wall clock once at the new date
   // (Temporal's `add`): the oracle moves the date with Day.js at noon (no gap), reads the wall clock
   // at that date, then adds the time.
+  // NOTE: The date moves with Moment.js, not Day.js: Day.js's months are wrong around a day the
+  // system's zone skipped (Kiritimati skipped 1994-12-31, 2010-01-02 + 19 years - 47 months is
+  // 1994-12-01 in Day.js, 1994-12-02 in Moment.js, Temporal and yugajs), see diff.test.ts.
   test.prop([durationObject, wallClock({ minYear: 2010, maxYear: 2029, maxDay: 28 })], {
     numRuns: 300,
   })("Should move the date the same as Day.js, the wall clock read once", (input, wall) => {
@@ -674,21 +678,17 @@ describe("instance add / subtract with a duration (against Day.js)", () => {
     // 1st of the month, and a time a DST gap skips on the 1st moves forward (Chatham skipped 02:45
     // to 03:45 on 2000-10-01, 2000-10-02T03:30 plus a duration of 0 months is 04:30 in Day.js).
     const time = (hours * 3600 + minutes * 60 + seconds) * 1000;
-    const noon = dayjs(`${base.slice(0, 10)}T12:00`);
+    const noon = moment(`${base.slice(0, 10)}T12:00`);
     // NOTE: The wall clock of the instance, a base in a DST gap is read later (Dublin's 01:30 on
     // 2010-03-28 is 02:30), the same as Temporal.
     const clock = dayjs(base).format("THH:mm:ss");
-    const at = (date: dayjs.Dayjs) => dayjs(`${date.format("YYYY-MM-DD")}${clock}`);
+    const at = (date: moment.Moment) => dayjs(`${date.format("YYYY-MM-DD")}${clock}`);
 
     expect(yuga(base).add(yuga.duration(input)).format()).toBe(
-      at(noon.add(dj(dateParts)))
-        .add(time, "ms")
-        .format()
+      at(noon.clone().add(dateParts)).add(time, "ms").format()
     );
     expect(yuga(base).subtract(yuga.duration(input)).format()).toBe(
-      at(noon.subtract(dj(dateParts)))
-        .subtract(time, "ms")
-        .format()
+      at(noon.clone().subtract(dateParts)).subtract(time, "ms").format()
     );
   });
 
