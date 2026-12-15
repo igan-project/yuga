@@ -917,6 +917,15 @@ describe("Skipped days", () => {
   );
 });
 
+describe("A skipped start of the day in a named zone", () => {
+  it("should start the day at the transition", () => {
+    // NOTE: Sao Paulo's 2018-11-04 started at 01:00 (midnight was skipped), 03:00Z.
+    const value = yuga.shifted("2018-11-04T15:00:00Z", {}, { zone: "America/Sao_Paulo" });
+
+    expect(iso(value.startOf("day"))).toBe("2018-11-04T03:00:00.000Z");
+  });
+});
+
 describe("The cached system time zone", () => {
   it("should start a skipped day in the zone core cached, not the live one", () => {
     stubSystemZone("Europe/Berlin");

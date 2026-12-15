@@ -456,7 +456,7 @@ export const shift: yugaType.Plugin<undefined> = (_, factory, yugaClass) => {
     if (zone === undefined) {
       // NOTE: The system's time zone is read the way core reads it (its fields), also when `Date`
       // backs it and its offset windows are one millisecond wide: the first millisecond with the
-      // offset the moved epoch has, within a day before it (a transition is the only change).
+      // offset the moved epoch has, within a day before it (a transition is the only change), so `low` always has another offset.
       const offset = systemOffset(epoch);
 
       if (offset !== offset || epoch + offset === epochOfDay(p, day, 0, "UTC")) return epoch;
@@ -470,13 +470,13 @@ export const shift: yugaType.Plugin<undefined> = (_, factory, yugaClass) => {
         else low = middle;
       }
 
-      return systemOffset(low) === offset ? low : high;
+      return high;
     }
 
     const [start, , offset] = factory.$.offsetWindow(epoch, zone);
 
     // NOTE: The wall clock of the epoch (as UTC) isn't the one asked for when the zone skipped it.
-    return offset === offset && epoch + offset !== epochOfDay(p, day, 0, "UTC") ? start : epoch;
+    return epoch + offset !== epochOfDay(p, day, 0, "UTC") ? start : epoch;
   };
 
   /**

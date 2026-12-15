@@ -234,6 +234,10 @@ export const timeClip = (epoch: number): number =>
  * `TZ` such as `EST5` that `Temporal` reads as UTC): the offsets and wall clocks then come from
  * `Date`, right in every epoch. What only builds a `Temporal` value (`systemZoneId`) then gets the
  * fixed offset `Date` has at the epoch (`"+05:30"`, to the minute), right in every epoch too.
+ *
+ * NOTE: Known gaps of `""`: in the repeated hour of a fall back, `endOf` of an hour, minute or
+ * second ends one unit late (`startOf` is right), and precise-diff and the recurrence, shift and
+ * interval plugins are exact only when both instants share an offset.
  */
 let systemZone: string | undefined;
 
