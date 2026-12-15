@@ -316,11 +316,14 @@ describe("Names that don't match", () => {
       vi.useRealTimers();
     });
 
-    expect(yuga("martes 3 P. M.", "dddd h A", "es").format("YYYY-MM-DD HH:mm")).toBe(
-      "2026-12-14 15:00"
+    // NOTE: The names are the locale's, its meridiem differs between engines (see above).
+    const [monday, tuesday] = ["2026-12-14T15:00", "2026-12-15T15:00"].map((date) =>
+      yuga(date).locale("es").format("dddd h A")
     );
-    expect(yuga("martes 3 P. M.", "dddd h A", "es", true).isValid()).toBe(false);
-    expect(yuga("lunes 3 P. M.", "dddd h A", "es", true).format("YYYY-MM-DD HH:mm")).toBe(
+
+    expect(yuga(tuesday, "dddd h A", "es").format("YYYY-MM-DD HH:mm")).toBe("2026-12-14 15:00");
+    expect(yuga(tuesday, "dddd h A", "es", true).isValid()).toBe(false);
+    expect(yuga(monday, "dddd h A", "es", true).format("YYYY-MM-DD HH:mm")).toBe(
       "2026-12-14 15:00"
     );
   });
