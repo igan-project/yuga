@@ -258,7 +258,8 @@ declare module "yugajs" {
       intervals(range: Interval, inclusive?: boolean): Interval[];
       /**
        * The occurrences that start in an interval (its start and end), `inclusive` as for two
-       * dates. An occurrence that starts before the range and lasts into it isn't one, see
+       * dates. Without it the interval is half-open, as `contains`: one at its start is in, one at
+       * its end is out. An occurrence that starts before the range and lasts into it isn't one, see
        * `intervals()`.
        */
       between(range: Interval, inclusive?: boolean): yugaType.Yuga[];
@@ -961,7 +962,17 @@ const wire = (rule: object): void => {
   const proto = <yugaType.Recurrence>rule;
   const original = proto.between;
   proto.between = <never>function (this: yugaType.Recurrence, a: unknown, b: unknown, c: unknown) {
-    return Reflect.apply(original, this, rangeOf(a, b, c));
+    const [from, to, inclusive] = rangeOf(a, b, c);
+
+    // NOTE: An interval is half-open (`contains`) unless `inclusive` is given: its start is in, its
+    // end is out. The start is in by a millisecond before it, as a range of dates leaves it out.
+    return Reflect.apply(original, this, [
+      a instanceof Interval && b === undefined
+        ? factory.$.epoch(<yugaType.Parsable>from) - 1
+        : from,
+      to,
+      inclusive,
+    ]);
   };
   proto.intervals = <never>(
     function (this: yugaType.Recurrence, a: unknown, b: unknown, c: unknown) {

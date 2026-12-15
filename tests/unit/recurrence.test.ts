@@ -2445,6 +2445,52 @@ describe("Durations (#302)", () => {
     expect(yuga.recurrence(weekly, start).toString()).not.toContain("DURATION");
   });
 
+  it("should read a duration built from milliseconds or a unit as exact time", () => {
+    expect(make(yuga.duration(26 * 36e5)).options.duration).toBe("PT26H");
+    expect(make(yuga.duration(31, "d")).options.duration).toBe("PT744H");
+    expect(make(yuga.duration(5, "weeks")).options.duration).toBe("PT840H");
+    expect(make(yuga.duration(40 * 864e5)).options.duration).toBe("PT960H");
+    expect(make(yuga.duration(4e11)).options.duration).toBe("PT111111H6M40S");
+    expect(make(yuga.duration(36e5).add(25, "h")).options.duration).toBe("PT26H");
+    expect(make(yuga.duration("P1D").add(1, "h")).options.duration).toBe("PT25H");
+    expect(make(yuga.duration(48 * 36e5).subtract(1, "h")).options.duration).toBe("PT47H");
+    expect(units(make(yuga.duration(26 * 36e5)))).toEqual([0, 26 * 36e5]);
+    // NOTE: Parts and ISO text keep their nominal days.
+    expect(units(make(yuga.duration({ days: 1, hours: 2 })))).toEqual([1, 72e5]);
+    expect(units(make(yuga.duration("P31D")))).toEqual([31, 0]);
+    expect(units(make(yuga.duration({ days: 31 })))).toEqual([31, 0]);
+  });
+
+  it("should combine fractional and mixed-sign parts by their total", () => {
+    expect(units(make(yuga.duration({ days: 1.5 })))).toEqual([1, 432e5]);
+    expect(units(make(yuga.duration({ weeks: 0.5 })))).toEqual([3, 432e5]);
+    expect(units(make(yuga.duration({ days: 2, hours: -1 })))).toEqual([1, 23 * 36e5]);
+    expect(units(make(yuga.duration({ days: 1, hours: -25 })))).toBeNull();
+    expect(units(make(yuga.duration({ days: 3, hours: -49 })))).toEqual([0, 23 * 36e5]);
+    expect(units(make(yuga.duration({ days: -1, hours: 30 })))).toEqual([0, 6 * 36e5]);
+    expect(units(make(yuga.duration({ days: -0.5, hours: 13 })))).toEqual([0, 36e5]);
+    expect(units(make(yuga.duration({ days: 2, hours: -1 })))).toEqual([1, 23 * 36e5]);
+    expect(make(yuga.duration({ days: 1.5 })).options.duration).toBe("P1DT12H");
+    expect(make(yuga.duration({ days: 2, hours: -1 })).options.duration).toBe("P1DT23H");
+    expect(make(yuga.duration({ days: 0, hours: -1 })).isValid()).toBe(false);
+    expect(make(yuga.duration({ days: 1, hours: -24 })).options.duration).toBe("PT0S");
+  });
+
+  it("should make a rule with a duration past the safe integers invalid", () => {
+    const rule = make("PT9999999999999999999999H");
+
+    expect(rule.isValid()).toBe(false);
+    expect(rule.duration).toBeNull();
+    expect(make("PT2501999792H").isValid()).toBe(true);
+    expect(make("PT2501999793H").isValid()).toBe(false);
+    expect(make("P104249991D").options.duration).toBe("P104249991D");
+    expect(make("P104249992D").isValid()).toBe(false);
+    expect(make(Number.MAX_SAFE_INTEGER).options.duration).toBe("PT2501999792H59M0.991S");
+    // NOTE: What it writes reads back, without an exponent.
+    expect(yuga.recurrence(make(Number.MAX_SAFE_INTEGER).toString()).duration).not.toBeNull();
+    expect(make(Number.MAX_SAFE_INTEGER + 2).isValid()).toBe(false);
+  });
+
   it("should make a rule with an invalid duration invalid", () => {
     for (const duration of [
       -1,
@@ -2479,7 +2525,11 @@ describe("Durations (#302)", () => {
       yuga.duration("P1Y2M3D"),
       yuga.duration(-36e5),
       yuga.duration(NaN),
-      yuga.duration(4e11),
+      yuga.duration("PT9999999999999999999999H"),
+      yuga.duration({ days: 1, hours: -25 }),
+      "PT9999999999999999999999H",
+      "PT9007199254740992S",
+      { days: 1e300 },
     ]) {
       const rule = yuga.recurrence({ ...weekly, duration: <never>duration }, start);
 

@@ -1683,7 +1683,9 @@ describe("Recurrence rules with durations (#302)", () => {
 
   it("should take an interval as the range of `between`, `inclusive` as for dates", () => {
     const week = range("2024-05-15T09:00Z", "2024-05-18T09:00Z");
-    expect(days(rule.between(week))).toEqual(["16", "17"]);
+    // NOTE: Half-open as `contains` and `intervals`: the occurrence at the start is in, at the end out.
+    expect(days(rule.between(week))).toEqual(["15", "16", "17"]);
+    expect(days(rule.between(week, false))).toEqual(["16", "17"]);
     expect(days(rule.between(week, true))).toEqual(["15", "16", "17", "18"]);
     expect(days(rule.between("2024-05-15T09:00Z", "2024-05-18T09:00Z"))).toEqual(["16", "17"]);
     expect(rule.between(yuga.interval("nope"))).toEqual([]);
