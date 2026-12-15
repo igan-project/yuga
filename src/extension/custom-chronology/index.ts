@@ -197,7 +197,7 @@ export const customChronology: yuga.Extension<CustomChronologyOptions> = (
   const calendars = new Map<string, Calendar>();
 
   // NOTE: Without the chronology extension there are no hooks to take over.
-  if (!hooks.fields) return;
+  if (!hooks.chronology) return;
 
   try {
     for (const [id, calendar] of Object.entries(options.calendars))
@@ -211,7 +211,18 @@ export const customChronology: yuga.Extension<CustomChronologyOptions> = (
     // NOTE: Options that aren't an object register nothing.
   }
 
+  // NOTE: Each hook is read once (the shift plugin's are accessors, they chain what is assigned),
+  // then made a plain value, so what is assigned below goes first and calls what was there.
   const before = { ...hooks };
+
+  for (const name in before)
+    Object.defineProperty(hooks, name, {
+      value: before[<keyof typeof before>name],
+      writable: true,
+      enumerable: true,
+      configurable: true,
+    });
+
   const calendarOf = (instance: Instance | yuga.Config): Calendar | undefined =>
     calendars.get((<Instance>instance).$k ?? hooks.chronology!(<yuga.Config>instance));
 
@@ -234,7 +245,7 @@ export const customChronology: yuga.Extension<CustomChronologyOptions> = (
 
     if (!calendar) return before.fields!(instance, config);
 
-    const writable = <{ $k: string; $e: number; $c?: number[] }>(<unknown>instance);
+    const writable = <{ $k: string; $e: number; $c?: number[]; $d?: null }>(<unknown>instance);
 
     writable.$k = id;
 
@@ -246,7 +257,11 @@ export const customChronology: yuga.Extension<CustomChronologyOptions> = (
 
     const fields = writable.$c!;
     const date = read(() =>
-      calendar.fieldsOf({ year: fields[0]!, month: fields[1]! + 1, day: fields[2]! })
+      calendar.fieldsOf({
+        year: fields[0]!,
+        month: fields[1]! + 1,
+        day: fields[2]!,
+      })
     );
 
     fields[10] = fields[0]!;
@@ -257,6 +272,7 @@ export const customChronology: yuga.Extension<CustomChronologyOptions> = (
       // NOTE: A date the calendar can't give is an invalid instance.
       writable.$e = NaN;
       writable.$c = undefined;
+      writable.$d = null;
 
       return undefined;
     }
@@ -304,9 +320,10 @@ export const customChronology: yuga.Extension<CustomChronologyOptions> = (
     if (!calendar) return before.add!(instance, value, unit, prefer);
 
     const own = fieldsOf(instance, calendar);
-    const whole = Math.trunc(value);
-    const months = unit === "y" ? 0 : whole * (unit === "q" ? 3 : 1);
-    const years = unit === "y" ? whole : 0;
+    // NOTE: Truncated the same as core: the year and month it lands on.
+    const by = (current: number, times: number) => Math.trunc(current + value * times) - current;
+    const years = unit === "y" ? by(instance.y, 1) : 0;
+    const months = unit === "y" ? 0 : by(instance.M, unit === "q" ? 3 : 1);
 
     if (!own || !(Math.abs(years * 12 + months) < 1e8)) return NaN;
     if (!years && !months) return instance.$e;
@@ -357,7 +374,10 @@ export const customChronology: yuga.Extension<CustomChronologyOptions> = (
       // NOTE: A day is the same in every calendar, the ISO date's.
       if (unit === "w") {
         days = 7;
-        from = { ...today, day: today.day - ((instance.d - weekStart + 7) % 7) };
+        from = {
+          ...today,
+          day: today.day - ((instance.d - weekStart + 7) % 7),
+        };
       }
     } else {
       // NOTE: Quarters are 3 months from the first of the year, by position.
@@ -394,8 +414,6 @@ export const customChronology: yuga.Extension<CustomChronologyOptions> = (
 
     // NOTE: The months from the month of `a` to the one of `b`, by the years' months.
     let total = b.M - a.M;
-
-    if (!a.$v || !b.$v) return NaN;
 
     for (let year = Math.min(a.y, b.y); year < Math.max(a.y, b.y); year++)
       total += (b.y > a.y ? 1 : -1) * count(() => calendar.monthsInYear(year));

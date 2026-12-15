@@ -312,6 +312,8 @@ const elapsed = (year: number): number => {
  * arithmetic a few.
  */
 const arithmetic: Record<string, Arithmetic | undefined> = {
+  // NOTE: Own ids only (`valueOf` is a registered calendar's id too).
+  __proto__: <never>null,
   japanese: gregorian(0),
   buddhist: gregorian(543),
   roc: gregorian(-1911),
@@ -1301,9 +1303,11 @@ export const chronology: yuga.Extension<undefined> = (_, Yuga, factory) => {
       const other = formatToken(
         token,
         (instance, locale, format) =>
-          idOf(instance.$k)
+          // NOTE: A calendar with its own names (a registered one, built in or not) comes first.
+          calendars.names?.(instance, "month", style, inDate, locale.name) ??
+          (idOf(instance.$k)
             ? monthName(instance, locale, style, inDate)
-            : other!(instance, locale, format),
+            : other!(instance, locale, format)),
         inDate
       );
     }
