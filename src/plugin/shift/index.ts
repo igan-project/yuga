@@ -456,12 +456,15 @@ export const shift: yugaType.Plugin<undefined> = (_, factory, yugaClass) => {
     if (zone === undefined) {
       // NOTE: The system's time zone is read the way core reads it (its fields), also when `Date`
       // backs it and its offset windows are one millisecond wide: the first millisecond with the
-      // offset the moved epoch has, within a day before it (a transition is the only change), so `low` always has another offset.
+      // offset the moved epoch has. `fromWall` moved the skipped wall clock forward by the gap, so
+      // the transition is after `epoch - gap` (still the offset before it) and at or before
+      // `epoch`, whatever other transitions are near.
       const offset = systemOffset(epoch);
+      const gap = epoch + offset - epochOfDay(p, day, 0, "UTC");
 
-      if (offset !== offset || epoch + offset === epochOfDay(p, day, 0, "UTC")) return epoch;
+      if (offset !== offset || !gap) return epoch;
 
-      let [low, high] = [epoch - 864e5, epoch];
+      let [low, high] = [epoch - gap, epoch];
 
       while (high - low > 1) {
         const middle = low + Math.floor((high - low) / 2);
