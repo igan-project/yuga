@@ -124,6 +124,12 @@ export const settle = (result: unknown): unknown => {
 };
 
 /**
+ * Collects garbage when `gc` is exposed (it is in the benchmark project), so a group of benchmarks
+ * starts without the garbage of the one before.
+ */
+const collect = (): void => (<{ gc?: () => void }>globalThis).gc?.();
+
+/**
  * A benchmark comparing the libraries that have an equivalent (keyed by name: yugajs, dayjs, luxon,
  * moment, date-fns and js-joda), in a short time so the whole suite stays fast. Each result is read
  * (see `settle`). Libraries without an equivalent are left out, a single one runs on its own.
@@ -136,6 +142,7 @@ export const compare =
     );
 
     if (!first) return;
+    collect();
     if (rest.length) await bench.compare(first, ...rest, { time });
     else await first.run({ time });
   };
@@ -182,8 +189,10 @@ const baseline = repeat(() => undefined);
  * The same as `compare`, for operations too fast to time one at a time (a few nanoseconds against
  * the timer's ~25 ns per sample): each sample makes `calls` calls, the times are per 100 calls.
  *
- * NOTE: The `baseline` runs first, before the allocating tasks, so it does not pay for their
- * garbage collection.
+ * NOTE: The `baseline` runs first, after a garbage collection (`compare` makes it when `gc` is
+ * exposed, as it is to the benchmark worker, `vitest.config.ts`), so it does not pay for the
+ * garbage of the benchmark before. (A per-task `beforeAll` hook on it made tinybench time the loop
+ * as nothing, ~0.03 ns per call.)
  */
 export const batch = (
   fns: Record<string, () => unknown>,
