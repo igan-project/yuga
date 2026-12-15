@@ -282,6 +282,22 @@ describe("Extensions", () => {
     ]);
   });
 
+  it("subscribable: subscribers hear the instances made from an instance", async () => {
+    await extension("subscribable", "subscribable");
+
+    const calls: string[] = [];
+    const day = utc("2024-05-15");
+    const stop = day.subscribe((next, previous) =>
+      calls.push(`${previous.format()} ${next.format()}`)
+    );
+
+    day.add(1, "day");
+    stop();
+    day.add(1, "day");
+
+    expect(calls).toHaveLength(1);
+  });
+
   it("round: round, floor and ceil to increments of units", async () => {
     await extension("round", "round");
 
