@@ -77,6 +77,14 @@ describe("yuga.$.formatToken", () => {
     expect(yuga(null).format("k LL")).toBe("Invalid Date");
   });
 
+  it("should pass a formatter that formats an invalid instance as Invalid Date", () => {
+    yuga.$.formatToken("INNER", (date, locale, format) =>
+      format(date.add(Number.NaN, "day"), "zzz YYYY MMMM", locale)
+    );
+
+    expect(instance.format("INNER")).toBe("Invalid Date");
+  });
+
   it("should match names with regex characters as written", () => {
     for (const name of ["+", "(", "*", ".", "|", "\\", "$", "a?"]) {
       yuga.$.formatToken(name, () => `<${name}>`);
