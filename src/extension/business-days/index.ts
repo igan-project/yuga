@@ -8,8 +8,15 @@ type Instance = yuga.Yuga;
  *
  * NOTE: The shape leaves room for opening hours per weekday (dayjs-business-time's, Moment.js's
  * `moment-business-time`), another key beside these.
+ *
+ * The type parameter is the type of the items of `workingDays`, `number` (any number) by default.
+ * `BusinessDaysConfig<yuga.Weekday>` takes `yuga.Weekday`s only (0 to 6), a literal out of range or
+ * a wide `number[]` is a type error there. A value out of range is ignored at runtime either way.
+ *
+ * NOTE: `yuga.extend` and `locale.businessDays` take the default, any number, because their types
+ * are not generic.
  */
-export interface BusinessDaysConfig {
+export interface BusinessDaysConfig<W extends number = number> {
   /**
    * The weekdays that are working days (0 is Sunday). The locale's non-weekend days by default
    * (`Intl.Locale#getWeekInfo()`: Monday to Friday in `en`, Sunday to Thursday in `he-IL`).
@@ -18,7 +25,7 @@ export interface BusinessDaysConfig {
    * any working day nothing is a business day: `businessAdd` is invalid (but for 0) and the counts
    * are 0.
    */
-  workingDays?: readonly number[];
+  workingDays?: readonly (number extends W ? number : W extends yuga.Weekday ? W : yuga.Weekday)[];
 
   /**
    * The days that are never working days, compared by calendar day in the time zone of the instance

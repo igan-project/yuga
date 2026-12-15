@@ -79,6 +79,52 @@ export const json: string = rule.toJSON();
 // @ts-expect-error the options are read-only
 rule.options.count = 1;
 
+// Literal ranges: the months 1 to 12, hours 0 to 23, minutes and seconds 0 to 59, and the weekday of
+// a `byDay` object 0 to 6. A wide `number` passes, only a literal out of range is a type error.
+const wide: number = Math.random();
+const wides: number[] = [wide];
+export const ranged: yuga.Recurrence[] = [
+  yuga.recurrence({
+    freq: "yearly",
+    byMonth: [1, 12],
+    byHour: 23,
+    byMinute: [0, 59],
+    bySecond: 0,
+    byDay: [{ weekday: 0 }, { weekday: 6, n: -1 }],
+  }),
+  yuga.recurrence({ freq: "daily", byMonth: wide, byHour: wides, byMinute: wide, bySecond: wides }),
+  yuga.recurrence({ freq: "weekly", byDay: { weekday: wide } }),
+  yuga.recurrence({ freq: "daily", byMinute: [0, 30], bySecond: [0, 1] }),
+  yuga.recurrence({ freq: "daily" }).with({ byHour: [9, 17], byMonth: null }),
+  yuga.recurrence({ freq: "daily" }).with({ byHour: wide }),
+];
+export const wideOptions: yuga.RecurrenceOptions = { freq: "daily", byMonth: 13, byHour: wide };
+export const day: yuga.RecurrenceDay = { weekday: wide };
+// @ts-expect-error months are 1 to 12
+yuga.recurrence({ freq: "yearly", byMonth: 0 });
+// @ts-expect-error months are 1 to 12
+yuga.recurrence({ freq: "yearly", byMonth: [1, 13] });
+// @ts-expect-error hours are 0 to 23
+yuga.recurrence({ freq: "daily", byHour: 24 });
+// @ts-expect-error hours are 0 to 23
+yuga.recurrence({ freq: "daily", byHour: [9, -1] });
+// @ts-expect-error minutes are 0 to 59
+yuga.recurrence({ freq: "daily", byMinute: 60 });
+// @ts-expect-error seconds are 0 to 59
+yuga.recurrence({ freq: "daily", bySecond: [0, 60] });
+// @ts-expect-error minutes are checked apart from the seconds
+yuga.recurrence({ freq: "daily", byMinute: [60], bySecond: 0 });
+// @ts-expect-error a weekday is 0 to 6
+yuga.recurrence({ freq: "weekly", byDay: { weekday: 7 } });
+// @ts-expect-error a weekday is 0 to 6
+yuga.recurrence({ freq: "weekly", byDay: ["MO", { weekday: -1, n: 1 }] });
+// @ts-expect-error hours are 0 to 23
+yuga.recurrence({ freq: "daily" }).with({ byHour: 24 });
+// @ts-expect-error a month is a number
+yuga.recurrence({ freq: "yearly", byMonth: "1" });
+// Not ranged: the week numbers, days of the year and of the month, and set positions.
+yuga.recurrence({ freq: "yearly", byWeekNo: 60, byYearDay: 400, byMonthDay: 40, bySetPos: 9 });
+
 // `isValid()` narrows: `toJSON` isn't `null` after it.
 export const checkedJson: string | null = rule.isValid() ? rule.toJSON() : null;
 
