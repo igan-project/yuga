@@ -1,4 +1,4 @@
-import { expect, onTestFinished } from "vitest";
+import { expect, onTestFinished, vi } from "vitest";
 import { yuga } from "@/index.js";
 import { forgetSystemZone } from "@/internal.js";
 
@@ -148,3 +148,17 @@ export const useSystemZone = (zone: string): void => {
  * where Moment.js isn't.
  */
 export const inNewYork = (): boolean => Temporal.Now.timeZoneId() === "America/New_York";
+
+/**
+ * Makes yugajs's cached system time zone `zone` while the live one (`Date`, `Intl` and
+ * `Temporal.Now`) stays the runner's, by stubbing where the id is read from once. A module that
+ * still reads the live zone then disagrees with core.
+ */
+export const stubSystemZone = (zone: string | undefined): void => {
+  const stub = vi.spyOn(Temporal.Now, "timeZoneId").mockReturnValue(<string>zone);
+
+  forgetSystemZone();
+  yuga.tz.guess();
+  stub.mockRestore();
+  onTestFinished(forgetSystemZone);
+};

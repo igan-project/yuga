@@ -935,7 +935,7 @@ function* expand(
 
   // NOTE: The transitions of the system's time zone are its id's, the same as core's offsets (read
   // once, a secondly rule has thousands of periods).
-  const zone = rule.zone ?? Temporal.Now.timeZoneId();
+  const zone = rule.zone ?? factory.tz.guess();
 
   // NOTE: Faster than daily, the last day checked (a day has many periods).
   let checked = NaN;

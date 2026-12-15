@@ -642,6 +642,11 @@ const formatters = new Map<string, Intl.DateTimeFormat>();
 let intlName: yuga.Utils["intlName"];
 
 /**
+ * `yuga.tz.guess`, core's system time zone (read once), set when the extension is installed.
+ */
+let guess: () => string;
+
+/**
  * A part of the date of epoch milliseconds as `Intl` writes it in a locale, calendar and time zone,
  * `undefined` where `Intl` can't (ICU's Chinese calendar throws near the end of the range).
  *
@@ -697,7 +702,7 @@ const instancePartOf = (
   partOf(
     locale,
     idOf(instance.$k) || "gregory",
-    instance.$z ?? Temporal.Now.timeZoneId(),
+    instance.$z ?? guess(),
     instance.$e,
     type,
     style,
@@ -782,6 +787,7 @@ export const chronology: yuga.Extension<undefined> = (_, Yuga, factory) => {
   const { calendar: hooks, formatToken, isoWallOf } = factory.$;
 
   intlName = factory.$.intlName;
+  guess = factory.tz.guess;
   const { daysInMonth } = prototype;
   const fromWall = <(wall: number[], zone?: string, prefer?: Instance) => number>factory.$.fromWall;
 
@@ -858,7 +864,7 @@ export const chronology: yuga.Extension<undefined> = (_, Yuga, factory) => {
           new Temporal.PlainDate(fields[0]!, fields[1]! + 1, fields[2]!, id)
         );
 
-      // NOTE: perf, 32-bit integers keep the cache an array of small integers (see `integer`).
+      // NOTE: perf, 32-bit integers keep the cache an array of small integers.
       fields[0] = year! | 0;
       fields[1] = (month! - 1) | 0;
       fields[2] = date! | 0;

@@ -7,7 +7,6 @@ import {
   fieldsOf,
   fromEpoch,
   hasCalendar,
-  integer,
   isYuga,
   isUndefined,
   lengths,
@@ -134,12 +133,8 @@ const zoneNameOf = (instance: yuga.Yuga, long: boolean): string => {
 
 /**
  * The offset of an instance in seconds east of UTC, cached along with its fields.
- *
- * NOTE: The cascade of other time zones computes it anyway, the system's is added on first use
- * (`getTimezoneOffset` slows the cascade).
  */
-const secondsOf = (instance: yuga.Yuga): number =>
-  (fieldsOf(instance)[8] ??= integer(-new Date(instance.$e).getTimezoneOffset() * 60));
+const secondsOf = (instance: yuga.Yuga): number => fieldsOf(instance)[8]!;
 
 /**
  * An instance at a fixed offset (see `Yuga#utcOffset`).

@@ -2,7 +2,7 @@ import { yuga } from "@/index.js";
 import { forgetSystemZone } from "@/internal.js";
 import { parseZone } from "@/plugin/parse-zone/index.js";
 import moment from "moment";
-import { afterEach, describe, expect, it, onTestFinished } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 yuga.plug(parseZone);
 
@@ -136,5 +136,34 @@ describe("System time zone fields", () => {
         ]);
       }
     }
+  });
+});
+
+const unknown = (id: string | undefined, offset: number) => {
+  vi.spyOn(Temporal.Now, "timeZoneId").mockReturnValue(<string>id);
+  vi.spyOn(Date.prototype, "getTimezoneOffset").mockReturnValue(offset);
+  forgetSystemZone();
+  onTestFinished(() => {
+    vi.restoreAllMocks();
+    forgetSystemZone();
+  });
+};
+
+describe("An unknown system time zone", () => {
+  it.each([
+    ["Etc/Unknown", -330, "+05:30", "2024-05-15T15:30:00+05:30"],
+    [undefined, 300, "-05:00", "2024-05-15T05:00:00-05:00"],
+    ["Foo/Bar", 0, "UTC", "2024-05-15T10:00:00+00:00"],
+    ["", -45, "+00:45", "2024-05-15T10:45:00+00:45"],
+  ])("should fall back to a fixed offset for %j", (id, offset, expected, text) => {
+    unknown(id, offset);
+
+    expect(yuga.tz.guess()).toBe(expected);
+
+    const instance = yuga(Date.UTC(2024, 4, 15, 10));
+
+    expect(instance.hour()).toBe(+text.slice(11, 13));
+    expect(instance.format()).toBe(text);
+    expect(yuga("2024-05-15T10:00").utcOffset()).toBe(0 - offset);
   });
 });

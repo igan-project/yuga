@@ -8,6 +8,7 @@ import { shift } from "@/plugin/shift/index.js";
 import { test } from "@fast-check/vitest";
 import fc from "fast-check";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { stubSystemZone } from "./helpers.js";
 
 weeks(undefined, Yuga, yuga);
 dayOfYear(undefined, Yuga, yuga);
@@ -914,4 +915,14 @@ describe("Skipped days", () => {
       expect(value.startOf(unit).startOf(unit).valueOf()).toBe(value.startOf(unit).valueOf());
     }
   );
+});
+
+describe("The cached system time zone", () => {
+  it("should start a skipped day in the zone core cached, not the live one", () => {
+    stubSystemZone("Europe/Berlin");
+
+    expect(iso(yuga.shifted("2024-03-31T12:00", { day: "02:30" }).startOf("day"))).toBe(
+      "2024-03-31T01:00:00.000Z"
+    );
+  });
 });

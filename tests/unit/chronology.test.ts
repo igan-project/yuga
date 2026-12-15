@@ -16,7 +16,7 @@ import moment from "moment";
 import momentHijri from "moment-hijri";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import * as arb from "./arbitraries.js";
-import { checkRatio, useSystemZone } from "./helpers.js";
+import { checkRatio, stubSystemZone, useSystemZone } from "./helpers.js";
 
 dayjs.extend(jalaliday);
 
@@ -2165,5 +2165,19 @@ describe("A rejected locale tag", () => {
     expect(yuga.locale("de-u-ca-hebrew")).toBe("de");
     expect(yuga.chronology()).toBe("hebrew");
     expect(yuga.utc("2024-05-15").locale("fr-u-ca-persian").chronology()).toBe("persian");
+  });
+});
+
+describe("The cached system time zone", () => {
+  it("should write the era in the zone core cached, not the live one", () => {
+    stubSystemZone("Pacific/Kiritimati");
+    // NOTE: The era after Heisei started on May 1st 2019, it is already there at +14:00.
+    const instant = Date.UTC(2019, 3, 30, 12);
+
+    expect(yuga.utc(instant).chronology("japanese").format("N")).toBe("Heisei");
+    expect(yuga(instant).chronology("japanese").format("N")).toBe("Reiwa");
+    expect(yuga(instant).chronology("japanese").format("N")).toBe(
+      yuga(instant).tz("Pacific/Kiritimati").chronology("japanese").format("N")
+    );
   });
 });

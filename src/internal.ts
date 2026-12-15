@@ -231,7 +231,21 @@ export const timeClip = (epoch: number): number =>
  */
 let systemZone: string | undefined;
 
-export const systemZoneId = (): string => (systemZone ??= Temporal.Now.timeZoneId());
+export const systemZoneId = (): string => (systemZone ??= readSystemZone());
+
+/**
+ * The system's time zone, validated: `Temporal` rejects the ids of an unknown one (`Etc/Unknown` of
+ * an malformed `TZ`, `Intl`'s `undefined`), then it is the fixed offset `Date` has now
+ * (`"+05:30"`), whose local fields are right apart from daylight saving time.
+ */
+const readSystemZone = (): string =>
+  zoneIdOf(Temporal.Now.timeZoneId()) ||
+  zoneIdOf(
+    ((minutes) =>
+      `${minutes < 0 ? "-" : "+"}${String(Math.trunc(Math.abs(minutes) / 60)).padStart(2, "0")}:${String(Math.abs(minutes) % 60).padStart(2, "0")}`)(
+      -Math.round(new Date().getTimezoneOffset())
+    )
+  );
 
 /**
  * Builds the zoned date time of epoch milliseconds, `null` when invalid. An `undefined` time zone
@@ -616,15 +630,6 @@ export const weekOfYear = (instance: yuga.Yuga, weekStart: number, minimalDays: 
 };
 
 /**
- * A finite whole number as a 32-bit integer (`-0` is `0`). Offsets are finite: an epoch out of
- * `Date`'s range is an invalid instance, which has the shared fields cache of `invalidFields`.
- *
- * NOTE: perf, a single non-integer value (`120` out of a division, `-0`) turns the fields cache
- * into an array of doubles, which makes every getter slower.
- */
-export const integer = (value: number): number => value | 0;
-
-/**
  * The fields cache of every invalid instance (see `fieldsAt`), shared: nothing writes to it (its
  * offset is already there, see `Yuga#utcOffset`, and other calendars only extend valid caches).
  *
@@ -687,7 +692,7 @@ export const fieldsAt = (epoch: number, timeZone: string | undefined): number[] 
     (time - seconds * 1e3) | 0,
     // NOTE: The Unix Epoch was a Thursday.
     (days + 4 - Math.floor((days + 4) / 7) * 7) | 0,
-    integer(offset / 1e3),
+    (offset / 1e3) | 0,
     // NOTE: Within an hour of a transition units shorter than a day may not be absolute time (see
     // `boundsOf`).
     +(epoch - start < 36e5 || end - epoch <= 36e5),
