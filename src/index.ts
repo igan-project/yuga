@@ -778,7 +778,11 @@ export class Yuga {
   }
 
   toUTCString(): string {
-    return this.toDate().toUTCString();
+    if (!this.$v) return "Invalid Date";
+
+    const [y, M, D, h, m, s, , d] = fieldsAt(this.$e, "UTC");
+
+    return `${en.weekdays[d!]!.slice(0, 3)}, ${pad(D!)} ${en.months[M!]!.slice(0, 3)} ${y! < 0 ? "-" : ""}${pad(Math.abs(y!), 4)} ${pad(h!)}:${pad(m!)}:${pad(s!)} GMT`;
   }
 
   valueOf(): number {
@@ -875,7 +879,11 @@ yuga.unix = (timestamp: number | bigint) =>
 
 yuga.tz = Object.assign(
   (parsable: yuga.Parsable, formatOrZone?: string, zone?: string) =>
-    new Yuga({ parsable, format: zone && formatOrZone, zone: zone ?? formatOrZone }),
+    new Yuga({
+      parsable,
+      format: zone && formatOrZone,
+      zone: zone ?? formatOrZone,
+    }),
   { guess: systemZoneId, setDefault: setDefaultZone }
 ) as yuga.Factory["tz"];
 
