@@ -1452,9 +1452,11 @@ declare namespace yuga {
        */
       (parsable: Parsable, format: string, zone: string): Yuga;
       /**
-       * The system's time zone id (`"America/New_York"`). It is read once: a change of `TZ` at
-       * runtime isn't followed (Day.js and Luxon do follow it), set it before the process starts or
-       * use `.tz(zone)`.
+       * The system's time zone id (`"America/New_York"`). It is read once, and the fields of
+       * instances in the system's time zone come from it. Changing `TZ` at runtime isn't supported
+       * (Day.js and Luxon follow it): what still reads the live zone (`toString()`, parsing a
+       * non-ISO local string with `Date`) can then mix the old zone and the new one. Set `TZ`
+       * before the process starts, or use `.tz(zone)` for a time zone that changes.
        */
       guess(): string;
       /**

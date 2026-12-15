@@ -226,26 +226,37 @@ export const timeClip = (epoch: number): number =>
   Math.abs(epoch) <= 8.64e15 ? Math.trunc(epoch) + 0 : NaN;
 
 /**
- * The id of the system's time zone, read once on first use (perf, it takes 150 ns): a change of
- * `TZ` at runtime isn't followed, set it before the process starts or use `.tz(zone)`.
+ * The system's time zone, read once on first use (perf, it takes 150 ns): a change of `TZ` at
+ * runtime isn't followed, set it before the process starts or use `.tz(zone)`.
+ *
+ * `systemZone` is the key the offsets are read by (`offsetWindowOf`): the id of a time zone
+ * `Temporal` knows and agrees with `Date` on, or `""` for one it doesn't (`Etc/Unknown`, a fixed
+ * `TZ` such as `EST5` that `Temporal` reads as UTC): the offsets and wall clocks then come from
+ * `Date`, right in every epoch. `systemFixed` is then the offset `Date` has now (`"+05:30"`), the
+ * id for what only builds a `Temporal` value, right apart from daylight saving time.
  */
 let systemZone: string | undefined;
+let systemFixed = "";
 
-export const systemZoneId = (): string => (systemZone ??= readSystemZone());
+const systemKey = (): string => (systemZone ??= readSystemZone());
 
-/**
- * The system's time zone, validated: `Temporal` rejects the ids of an unknown one (`Etc/Unknown` of
- * an malformed `TZ`, `Intl`'s `undefined`), then it is the fixed offset `Date` has now
- * (`"+05:30"`), whose local fields are right apart from daylight saving time.
- */
-const readSystemZone = (): string =>
-  zoneIdOf(Temporal.Now.timeZoneId()) ||
-  zoneIdOf(
-    ((minutes) =>
-      `${minutes < 0 ? "-" : "+"}${String(Math.trunc(Math.abs(minutes) / 60)).padStart(2, "0")}:${String(Math.abs(minutes) % 60).padStart(2, "0")}`)(
-      -Math.round(new Date().getTimezoneOffset())
-    )
+export const systemZoneId = (): string => systemKey() || systemFixed;
+
+const readSystemZone = (): string => {
+  const id = zoneIdOf(Temporal.Now.timeZoneId());
+  const agrees = (epoch: number) =>
+    -new Date(epoch).getTimezoneOffset() * 6e4 === offsetWindowOf(epoch, id)[2];
+
+  if (id && agrees(1.7672e12) && agrees(1.7829e12)) return id;
+
+  const minutes = -Math.round(new Date().getTimezoneOffset());
+
+  systemFixed = zoneIdOf(
+    `${minutes < 0 ? "-" : "+"}${String(Math.trunc(Math.abs(minutes) / 60)).padStart(2, "0")}:${String(Math.abs(minutes) % 60).padStart(2, "0")}`
   );
+
+  return "";
+};
 
 /**
  * Builds the zoned date time of epoch milliseconds, `null` when invalid. An `undefined` time zone
@@ -304,7 +315,10 @@ export const offsetWindowOf = (epoch: number, timeZone: string): OffsetWindow =>
   if (timeZone !== lastZone) {
     // NOTE: A window no epoch is in, until the first lookup. A time zone is kept after its first
     // lookup succeeds (an invalid one throws before), so invalid ones don't grow the cache.
-    lastWindows = offsetWindows.get(timeZone) ?? { last: [0, 0, 0], buckets: new Map() };
+    lastWindows = offsetWindows.get(timeZone) ?? {
+      last: [0, 0, 0],
+      buckets: new Map(),
+    };
     lastZone = timeZone;
   }
 
@@ -323,6 +337,10 @@ export const offsetWindowOf = (epoch: number, timeZone: string): OffsetWindow =>
   while (window && (epoch < window[0] || epoch >= window[1]));
 
   if (!window) {
+    // NOTE: The system's time zone when `Temporal` doesn't have it (see `systemZone`): the offset
+    // `Date` has at the epoch, for that epoch only (a window no other epoch is in, not cached).
+    if (!timeZone) return [epoch, epoch + 1, -new Date(epoch).getTimezoneOffset() * 6e4];
+
     // NOTE: The previous transition is strictly before, a nanosecond later it includes a transition
     // at the epoch itself and nothing else changes (transitions are whole seconds).
     const zoned = new Temporal.ZonedDateTime(
@@ -353,13 +371,14 @@ export const offsetWindowOf = (epoch: number, timeZone: string): OffsetWindow =>
  */
 export const forgetSystemZone = (): void => {
   systemZone = undefined;
+  systemFixed = "";
 };
 
 /**
  * The offset window (see `offsetWindowOf`) of a valid instance in the system's time zone.
  */
 export const systemWindowOf = (instance: yuga.Yuga): OffsetWindow =>
-  offsetWindowOf(instance.$e, systemZoneId());
+  offsetWindowOf(instance.$e, systemKey());
 
 /**
  * The wall clock of an instance with its ISO date: in another calendar, the indexes 10 to 12 of the
@@ -490,10 +509,24 @@ export const fromWall = (wall: Wall, timeZone: string | undefined, prefer?: yuga
       : timeClip(fromWall(moved, timeZone) + cycles * cycle);
   }
 
-  // NOTE: The system's time zone is a named one, with its id read once (see `systemZoneId`).
-  const zone = timeZone ?? systemZoneId();
+  // NOTE: The system's time zone is a named one, with its id read once (see `systemZone`).
+  const zone = timeZone ?? systemKey();
 
   if (zone === "UTC") return epoch;
+
+  // NOTE: Without a named time zone `Date` reads the wall clock (short years take the same detour).
+  if (!zone)
+    return (
+      new Date(
+        short ? year + 400 : year,
+        month,
+        date,
+        hour,
+        minute,
+        second,
+        millisecond
+      ).getTime() - (short ? cycle : 0)
+    );
 
   // NOTE: Two days away from any transition (more than any offset) the wall clock has one epoch.
   const window = offsetWindowOf(epoch, zone);
@@ -656,7 +689,7 @@ export const fieldsAt = (epoch: number, timeZone: string | undefined): number[] 
   // NOTE: Every field is a 32-bit integer (`| 0`) so the cache stays an array of small integers.
   // NOTE: Shifted by the offset, the UTC fields are the wall clock.
   const [start, end, offset] =
-    timeZone === "UTC" ? utcWindow : offsetWindowOf(epoch, timeZone ?? systemZoneId());
+    timeZone === "UTC" ? utcWindow : offsetWindowOf(epoch, timeZone ?? systemKey());
   const shifted = epoch + offset;
   // NOTE: perf, plain arithmetic is faster than a `Date` and its eight getters, and it has no
   // range to leave (shifting passes ±8.64e15 near the ends). Divisions rather than `%`, which is

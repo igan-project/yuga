@@ -156,9 +156,19 @@ export const inNewYork = (): boolean => Temporal.Now.timeZoneId() === "America/N
  */
 export const stubSystemZone = (zone: string | undefined): void => {
   const stub = vi.spyOn(Temporal.Now, "timeZoneId").mockReturnValue(<string>zone);
+  // NOTE: core only trusts the id when `Date` has the same offsets, the stubbed `Date` has them.
+  const offset = vi.spyOn(Date.prototype, "getTimezoneOffset").mockImplementation(function (
+    this: Date
+  ) {
+    return (
+      -new Temporal.ZonedDateTime(BigInt(this.getTime()) * 1_000_000n, <string>zone)
+        .offsetNanoseconds / 6e10
+    );
+  });
 
   forgetSystemZone();
   yuga.tz.guess();
   stub.mockRestore();
+  offset.mockRestore();
   onTestFinished(forgetSystemZone);
 };

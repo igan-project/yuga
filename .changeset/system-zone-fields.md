@@ -2,6 +2,8 @@
 "yugajs": minor
 ---
 
-**Breaking:** the system time zone is read once, on first use, and a change of `process.env.TZ` at runtime is no longer followed (Day.js and Luxon follow it). Set `TZ` before the process starts, or use `.tz(zone)` for a time zone that changes. Instances in the system time zone are faster to create and read, and so are month, year and DST-day arithmetic, since their fields and wall-clock conversions no longer go through `Date`.
+**Breaking:** the system time zone is read once, on first use, and a change of `process.env.TZ` at runtime is no longer supported (Day.js and Luxon follow it). Fields and wall-clock conversions of instances in the system time zone come from the cached zone, not from `Date`, so they are faster to create and read, and so are month, year and DST-day arithmetic.
 
-Plugins and extensions use the same cached zone as core, and a system time zone `Temporal` rejects (an malformed `TZ`) falls back to the fixed offset `Date` has, rather than throwing.
+Not everything follows the cached zone: `toString()` (`toDate().toString()`) and the `Date` fallbacks for parsing a non-ISO local string still read the live zone. After a change of `TZ` at runtime, results can mix the old and the new zone. Set `TZ` before the process starts, or use `.tz(zone)` for a time zone that changes.
+
+Plugins and extensions use the same cached zone as core. A system time zone `Temporal` doesn't know (a malformed `TZ`) or reads differently from `Date` (a fixed `TZ` such as `EST5`, which `Temporal` reads as UTC) has its offsets and wall clocks read from `Date`, so they stay right in every epoch, with daylight saving time; `yuga.tz.guess()` is then the fixed offset `Date` has now.

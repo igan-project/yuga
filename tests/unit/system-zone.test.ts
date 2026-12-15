@@ -167,3 +167,113 @@ describe("An unknown system time zone", () => {
     expect(yuga("2024-05-15T10:00").utcOffset()).toBe(0 - offset);
   });
 });
+
+/**
+ * Stubs `Date`'s zone as New York's rules for 2024 (offset 300 minutes in winter, 240 between March
+ * 10th 07:00 UTC and November 3rd 06:00 UTC), the way a `TZ` with daylight saving time that
+ * `Temporal` doesn't read would be, apart from the id it gives.
+ */
+const dstDate = (id: string) => {
+  const start = Date.UTC(2024, 2, 10, 7);
+  const end = Date.UTC(2024, 10, 3, 6);
+  const offsetAt = (epoch: number) => (epoch >= start && epoch < end ? 240 : 300);
+
+  const live = Date.prototype.getTimezoneOffset;
+
+  vi.spyOn(Temporal.Now, "timeZoneId").mockReturnValue(id);
+  vi.spyOn(Date.prototype, "getTimezoneOffset").mockImplementation(function (this: Date) {
+    // NOTE: Only 2024 is stubbed, the rest is the runner's zone (the same rules, the wall clock
+    // constructor of `Date` still reads those).
+    return this.getUTCFullYear() === 2024 ? offsetAt(this.getTime()) : live.call(this);
+  });
+
+  forgetSystemZone();
+  onTestFinished(() => {
+    vi.restoreAllMocks();
+    forgetSystemZone();
+  });
+
+  return { offsetAt };
+};
+
+describe("A system time zone Date has the rules of", () => {
+  it.each(["Etc/Unknown", "UTC", ""])(
+    "should read the offset of Date in every epoch, whatever Temporal says (%j)",
+    (id) => {
+      const { offsetAt } = dstDate(id);
+
+      for (const epoch of [
+        Date.UTC(2024, 0, 15, 12),
+        Date.UTC(2024, 2, 10, 6, 59, 59, 999),
+        Date.UTC(2024, 2, 10, 7),
+        Date.UTC(2024, 6, 15, 12),
+        Date.UTC(2024, 10, 3, 5, 59, 59, 999),
+        Date.UTC(2024, 10, 3, 6),
+        Date.UTC(2024, 11, 15, 12),
+      ]) {
+        const instance = yuga(epoch);
+        const wall = new Date(epoch - offsetAt(epoch) * 6e4);
+
+        expect([epoch, instance.hour(), instance.date(), instance.utcOffset()], `${epoch}`).toEqual(
+          [epoch, wall.getUTCHours(), wall.getUTCDate(), -offsetAt(epoch)]
+        );
+      }
+    }
+  );
+
+  it("should read the same wall clock in both halves of the year", () => {
+    dstDate("Etc/Unknown");
+
+    expect(yuga(Date.UTC(2024, 0, 15, 17)).hour()).toBe(12);
+    expect(yuga(Date.UTC(2024, 6, 15, 16)).hour()).toBe(12);
+  });
+
+  it("should convert wall clocks with Date", () => {
+    dstDate("Etc/Unknown");
+
+    for (const month of [0, 5]) {
+      const instance = yuga(Date.UTC(2024, month, 15, 12));
+      const moved = instance.add(1, "month").subtract(1, "month");
+
+      expect(moved.valueOf()).toBe(instance.valueOf());
+      expect(moved.hour()).toBe(instance.hour());
+      expect(instance.startOf("day").hour()).toBe(0);
+    }
+  });
+
+  it("should read the years 0 to 99 of a wall clock as they are", () => {
+    dstDate("Etc/Unknown");
+
+    const instance = yuga(Date.UTC(2024, 0, 15, 12)).year(50);
+
+    expect([instance.year(), instance.month(), instance.date(), instance.hour()]).toEqual([
+      50, 0, 15, 7,
+    ]);
+  });
+
+  it("should keep the fixed offset as the id of what builds a Temporal value", () => {
+    dstDate("Etc/Unknown");
+
+    expect(yuga.tz.guess()).toBe("-05:00");
+    expect(yuga(Date.UTC(2024, 0, 15, 17)).toTemporal()?.hour).toBe(12);
+  });
+
+  it("should not trust a valid id whose offsets disagree with Date's (a fixed TZ read as UTC)", () => {
+    const { offsetAt } = dstDate("UTC");
+
+    expect(yuga(Date.UTC(2024, 6, 15, 12)).hour()).toBe(
+      12 - offsetAt(Date.UTC(2024, 6, 15, 12)) / 60
+    );
+  });
+
+  it("should trust a valid id whose offsets agree with Date's", () => {
+    vi.spyOn(Temporal.Now, "timeZoneId").mockReturnValue("America/New_York");
+    forgetSystemZone();
+    onTestFinished(() => {
+      vi.restoreAllMocks();
+      forgetSystemZone();
+    });
+
+    expect(yuga.tz.guess()).toBe("America/New_York");
+  });
+});
