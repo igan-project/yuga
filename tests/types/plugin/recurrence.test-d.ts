@@ -61,8 +61,8 @@ export const rules: yuga.Recurrence[] = [
   yuga.recurrence("FREQ=DAILY", start),
 ];
 export const normalized: yuga.RecurrenceRule = rule.options;
-// the duration is a number of milliseconds, ISO 8601 text or a duration, and reads as text
-export const lasts: (string | null)[] = [
+// the duration is a number of milliseconds, ISO 8601 text or a duration, and reads as a duration (the duration plugin is plugged here)
+export const lasts: (yuga.Duration | null)[] = [
   yuga.recurrence({ freq: "day", duration: 36e5 }).duration,
   yuga.recurrence({ freq: "day", duration: "P1D" }).duration,
   yuga.recurrence({ freq: "day", duration: yuga.duration({ hours: 1 }) }).duration,

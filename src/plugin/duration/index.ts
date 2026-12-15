@@ -65,6 +65,10 @@ declare module "yugajs" {
      */
     export type DurationInput = number | string | DurationObject | Temporal.Duration | Duration;
 
+    export interface RecurrenceDurations {
+      duration: Duration;
+    }
+
     export interface Factory {
       /**
        * A duration of a number of a unit (milliseconds by default), an object, an ISO 8601 string,

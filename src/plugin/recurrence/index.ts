@@ -328,6 +328,13 @@ declare module "yugajs" {
     }
 
     /**
+     * What `Recurrence#duration` reads as. Empty here: the duration plugin declares `duration:
+     * Duration` in it, and then the getter is typed as a duration (otherwise as text).
+     */
+    // oxlint-disable-next-line typescript/no-empty-interface
+    export interface RecurrenceDurations {}
+
+    /**
      * A recurrence rule (RFC 5545's `RRULE`, `RDATE` and `EXDATE`), immutable. Its occurrences are
      * instances in the time zone and locale of its start, in order and without duplicates.
      *
@@ -361,11 +368,18 @@ declare module "yugajs" {
       readonly options: RecurrenceRule;
 
       /**
-       * How long each occurrence lasts (`options.duration`), as an ISO 8601 duration in its normal
-       * form (`"P1D"`, `"P2W"`, `"PT1H30M"`, `"P1DT2H"`, whole milliseconds): `null` when unset,
-       * and for an invalid rule.
+       * How long each occurrence lasts (`options.duration`, whole milliseconds):
+       *
+       * - With the duration plugin installed (whichever is plugged first, it is checked when this is
+       *   read), a duration, `yuga.duration("P1DT2H")`, whose days stay days: `"P1D"` is 1 day, not
+       *   24 hours. A week count reads as days (`"P2W"` is `"P14D"`, the duration's own text);
+       * - Without it, the ISO 8601 text in its normal form (`"P1D"`, `"P2W"`, `"PT1H30M"`,
+       *   `"P1DT2H"`);
+       * - `null` when unset, and for an invalid rule.
+       *
+       * Typed as a duration when the duration plugin's types are loaded, as text otherwise.
        */
-      readonly duration: string | null;
+      readonly duration: (RecurrenceDurations extends { duration: infer D } ? D : string) | null;
 
       /**
        * Whether the text or the options are valid, opposite of "Invalid Recurrence". A type guard:
@@ -1438,7 +1452,6 @@ interface Recurrence extends yugaType.Recurrence {}
 // oxlint-disable-next-line typescript/no-unsafe-declaration-merging
 class Recurrence {
   declare readonly options: yugaType.RecurrenceRule;
-  declare readonly duration: string | null;
   // NOTE: The days and milliseconds of the duration, for the interval plugin.
   declare $u: [number, number] | null;
   // NOTE: The compiled rule (`undefined` when invalid), and the occurrences of a rule with a `count`
@@ -1454,7 +1467,7 @@ class Recurrence {
       (typeof text === "string" ? {} : at === undefined ? text : { ...text, start: at })
     );
 
-    this.duration = this.$u = null;
+    this.$u = null;
 
     try {
       if (typeof text === "string") input = parse(text, at);
@@ -1462,13 +1475,21 @@ class Recurrence {
       const [options, f] = normalize(input);
 
       this.options = options;
-      this.duration = options.duration;
       this.$u = options.duration ? readDuration(options.duration) : null;
       this.$r = compile(options, f);
     } catch {
       // NOTE: An object, so reading an option of an invalid rule doesn't throw.
       this.options = <never>(input ?? {});
     }
+  }
+
+  get duration(): yugaType.Recurrence["duration"] {
+    const text = this.$r && this.$u ? this.options.duration! : null;
+
+    // NOTE: Checked at the read, not at `plug`, so the order of the plugins doesn't matter.
+    return <never>(
+      (text && (<Partial<yugaType.Factory>>factory).duration ? factory.duration(text) : text)
+    );
   }
 
   isValid(): this is yugaType.Recurrence.Valid {

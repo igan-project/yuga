@@ -1670,7 +1670,7 @@ describe("Recurrence rules with durations (#302)", () => {
       "2024-05-15 09:00Z"
     );
 
-    expect(fraction.duration).toBe("PT1M");
+    expect(fraction.options.duration).toBe("PT1M");
     // NOTE: A millisecond before the end, the lower bound used to be 59999.9 before the range.
     expect(
       fraction
