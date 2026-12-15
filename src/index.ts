@@ -97,8 +97,12 @@ yuga.isYuga = isYuga;
 
 /**
  * The locale object of an instance, `en` when its name isn't registered.
+ *
+ * NOTE: perf, `en` is read by name: a lookup by a name that varies (`en`, then `fr`…) is a slow
+ * keyed load once it has seen two, and the default is the one most instances have.
  */
-const localeOf = ({ $l }: yuga.Yuga): yuga.Locale => locales[$l] ?? en;
+const localeOf = ({ $l }: yuga.Yuga): yuga.Locale =>
+  ($l === "en" ? locales["en"] : locales[$l]) ?? en;
 
 /**
  * The formatters of the time zone names (`toString`, `offsetName`) by time zone and length (short,
@@ -632,12 +636,15 @@ export class Yuga {
   format(template?: string): string {
     // NOTE: The same as Day.js's `utc` plugin and Moment.js, UTC is "Z" rather than "+00:00". A
     // template that isn't a string is the default.
-    const result = format(
-      this,
-      (typeof template === "string" && template) ||
-        (this.$z === "UTC" ? "YYYY-MM-DDTHH:mm:ss[Z]" : yuga.$.format),
-      localeOf(this)
-    );
+    const lang = localeOf(this);
+    const result = this.$v
+      ? format(
+          this,
+          (typeof template === "string" && template) ||
+            (this.$z === "UTC" ? "YYYY-MM-DDTHH:mm:ss[Z]" : yuga.$.format),
+          lang
+        )
+      : lang.invalidDate || "Invalid Date";
 
     // NOTE: Tokens that format again (`LT`, `L`…) use the formatter they're given, not this method,
     // so only the outermost result goes through `postformat`.

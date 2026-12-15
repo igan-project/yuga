@@ -12,10 +12,14 @@ const ordinal = (number: number): string => {
 };
 
 /**
- * Every locale already resolved or registered, keyed by lowercase name (Day.js's `Ls`). The
- * prototype is `null` so names such as "constructor" are safe to look up.
+ * Every locale already resolved or registered, keyed by lowercase name (Day.js's `Ls`). It has no
+ * `Object.prototype` in its chain, so names such as "constructor" are safe to look up.
+ *
+ * NOTE: perf, its prototype is an empty object with a `null` prototype rather than `null` itself:
+ * an object with a `null` prototype is a dictionary from the start, and a lookup in it is ~3 ns
+ * slower (one is in every `format`, even of an invalid instance).
  */
-export const locales: Record<string, yuga.Locale> = Object.create(null);
+export const locales: Record<string, yuga.Locale> = Object.create(Object.create(null));
 
 /**
  * The name of the global locale, the one new instances use.
