@@ -143,22 +143,6 @@ describe("Extensions", () => {
     expect(utc("2024-05-15").dayOfYear(100).format("YYYY-MM-DD")).toBe("2024-04-09");
   });
 
-  it("fiscal: fiscal years and quarters", async () => {
-    await extension("fiscal", "fiscal");
-
-    const date = utc("2024-10-01T10:00:00").locale(
-      "fiscal-us",
-      Object.assign(Object.create(yuga.en), { name: "fiscal-us", fiscalStartMonth: 9 })
-    );
-
-    expect([date.fiscalYear(), date.fiscalQuarter()]).toEqual([2025, 1]);
-    expect(date.startOf("fiscalQuarter").toISOString()).toBe("2024-10-01T00:00:00.000Z");
-    expect(date.endOf("fiscalYear").toISOString()).toBe("2025-09-30T23:59:59.999Z");
-    expect(date.add(1, "fiscalYear").toISOString()).toBe("2025-10-01T10:00:00.000Z");
-    expect(date.format("[FY]FY FQ")).toBe("FY2025 1");
-    expect(date.fquarter(9).toString()).toBe("Q1 2024/25");
-  });
-
   it("is-between: units and inclusivity", async () => {
     await extension("is-between", "isBetween");
 
@@ -448,6 +432,24 @@ describe("Plugins", () => {
     expect(yuga.parseFormat("2014-09-04T01:20:28+02:00")).toBe("YYYY-MM-DDTHH:mm:ssZ");
     expect(yuga.parseFormat("15 janvier 2024", { locale: "fr" })).toBe("D MMMM YYYY");
     expect(yuga.parseFormat("hello")).toBeNull();
+  });
+
+  it("shift: years, months, days and weeks that start elsewhere", async () => {
+    await plugin("shift", "shift");
+
+    const date = yuga.shifted(
+      "2024-08-12T03:00:00",
+      { year: "08-01", month: 11, day: "06:00" },
+      { zone: "UTC" }
+    );
+
+    expect([date.year(), date.month(), date.date(), date.hour()]).toEqual([2025, 0, 1, 21]);
+    expect(date.format("MMMM")).toBe("August");
+    expect(date.startOf("year").toISOString()).toBe(
+      "2024-08-11T00:00:00.000Z".replace("00:00", "06:00")
+    );
+    expect(date.add(1, "month").toISOString()).toBe("2024-09-12T03:00:00.000Z");
+    expect(date.unshift().hour()).toBe(3);
   });
 
   it("recurrence: RFC 5545 rules", async () => {

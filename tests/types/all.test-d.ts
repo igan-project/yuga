@@ -9,7 +9,6 @@ import { calendar, type CalendarFormats } from "yugajs/extension/calendar";
 import { chronology } from "yugajs/extension/chronology";
 import { customParseFormat } from "yugajs/extension/custom-parse-format";
 import { dayOfYear } from "yugajs/extension/day-of-year";
-import { fiscal, type FiscalQuarter } from "yugajs/extension/fiscal";
 import { isBetween } from "yugajs/extension/is-between";
 import { isDST } from "yugajs/extension/is-dst";
 import { isLeapYear } from "yugajs/extension/is-leap-year";
@@ -35,6 +34,7 @@ import { minMax } from "yugajs/plugin/min-max";
 import { parseFormat } from "yugajs/plugin/parse-format";
 import { parseZone } from "yugajs/plugin/parse-zone";
 import { recurrence } from "yugajs/plugin/recurrence";
+import { shift } from "yugajs/plugin/shift";
 
 yuga.extend(advancedFormat);
 yuga.extend(arraySupport);
@@ -46,7 +46,6 @@ yuga.extend(chronology);
 yuga.extend(customParseFormat);
 yuga.extend(dayOfYear);
 yuga.extend(isBetween);
-yuga.extend(fiscal);
 yuga.extend(isDST);
 yuga.extend(isLeapYear);
 yuga.extend(iso);
@@ -80,6 +79,7 @@ yuga.plug(minMax);
 yuga.plug(parseFormat);
 yuga.plug(parseZone);
 yuga.plug(recurrence);
+yuga.plug(shift);
 
 const day = yuga();
 const span = yuga.duration({ days: 1, hours: 2 });
@@ -206,12 +206,11 @@ export const calendars: (yuga.Yuga | string | number)[] = [
   yuga.chronology("persian"),
   yuga("2024-05-15", { chronology: "persian" }),
 ];
-// fiscal years and quarters (extension) next to core's units
-export const fiscalValues: (number | yuga.Yuga | FiscalQuarter)[] = [
-  day.fiscalYear(),
-  day.fiscalQuarter(3),
-  day.fquarter(4),
-  day.startOf("fiscalYear").endOf("fiscalQuarter").add(1, "fiscalQuarter"),
+// shifted years, months, days and weeks (plugin) next to core's units
+export const shifted: (number | yuga.Yuga)[] = [
+  yuga.shifted(day, { year: "10-01" }).year(),
+  yuga.shifted("2024-05-15", { year: "08-01", month: 11, day: "06:00", week: 1 }, { utc: true }),
+  yuga.shifted().startOf("quarter").endOf("year").add(1, "month").unshift(),
 ];
 // round, floor and ceil (extension) next to core's startOf
 export const rounded: yuga.Yuga[] = [

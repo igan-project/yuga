@@ -311,10 +311,10 @@ day.round("hour");
 day.floor("hour");
 // @ts-expect-error -- yugajs/extension/round.
 day.ceil("hour");
-// @ts-expect-error -- yugajs/extension/fiscal.
-day.fiscalYear();
-// @ts-expect-error -- yugajs/extension/fiscal.
-day.startOf("fiscalYear");
+// @ts-expect-error -- yugajs/plugin/shift.
+day.unshift();
+// @ts-expect-error -- yugajs/plugin/shift.
+yuga.shifted("2024-01-01", { year: "08-01" });
 // @ts-expect-error -- yugajs/extension/precise-diff.
 day.preciseDiff("2024-01-31");
 // @ts-expect-error -- yugajs/extension/precise-diff.
