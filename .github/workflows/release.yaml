@@ -25,7 +25,7 @@ jobs:
     if: >-
       github.event_name == 'workflow_dispatch' || (
         github.event.state == 'success' &&
-        contains(fromJSON('["ci/circleci: analyze", "ci/circleci: build", "ci/circleci: test", "ci/circleci: test-bundle", "ci/circleci: test-browser"]'), github.event.context)
+        contains(fromJSON('["ci/circleci: analyze", "ci/circleci: build", "ci/circleci: test", "ci/circleci: test-bundle", "ci/circleci: test-browser-chromium", "ci/circleci: test-browser-firefox", "ci/circleci: test-browser-webkit"]'), github.event.context)
       )
     runs-on: ubuntu-latest
 
@@ -45,9 +45,9 @@ jobs:
             echo "Not the latest commit of main ($head), nothing to release."
             exit 0
           fi
-          states=$(gh api "repos/$REPOSITORY/commits/$head/status" --jq '[.statuses[] | select(.context | IN("ci/circleci: analyze", "ci/circleci: build", "ci/circleci: test", "ci/circleci: test-bundle", "ci/circleci: test-browser")) | .state]')
+          states=$(gh api "repos/$REPOSITORY/commits/$head/status" --jq '[.statuses[] | select(.context | IN("ci/circleci: analyze", "ci/circleci: build", "ci/circleci: test", "ci/circleci: test-bundle", "ci/circleci: test-browser-chromium", "ci/circleci: test-browser-firefox", "ci/circleci: test-browser-webkit")) | .state]')
           echo "CircleCI on $head: $states"
-          if [ "$(jq 'length' <<<"$states")" -eq 5 ] && [ "$(jq 'all(. == "success")' <<<"$states")" = true ]; then
+          if [ "$(jq 'length' <<<"$states")" -eq 7 ] && [ "$(jq 'all(. == "success")' <<<"$states")" = true ]; then
             echo "sha=$head" >> "$GITHUB_OUTPUT"
           else
             echo "Waiting for the rest of CircleCI's jobs, nothing to release yet."

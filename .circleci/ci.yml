@@ -42,6 +42,25 @@ commands:
             - turbo-cache-{{ .Environment.CIRCLE_JOB }}-main-
             - turbo-cache-{{ .Environment.CIRCLE_JOB }}-
 
+  # NOTE: Vitest runs the files that took longest first, from the durations it keeps in
+  # `node_modules/.vite/vitest` (`results.json`). Without them (every CI run) it starts by size, and a
+  # slow small file left for last held up the run.
+  restore-vitest-results:
+    steps:
+      - restore_cache:
+          keys:
+            - vitest-results-v1-{{ .Environment.CIRCLE_JOB }}-{{ .Branch }}-
+            - vitest-results-v1-{{ .Environment.CIRCLE_JOB }}-main-
+            - vitest-results-v1-{{ .Environment.CIRCLE_JOB }}-
+
+  save-vitest-results:
+    steps:
+      - save_cache:
+          key: vitest-results-v1-{{ .Environment.CIRCLE_JOB }}-{{ .Branch }}-{{ .Revision }}
+          paths:
+            - node_modules/.vite/vitest
+          when: always
+
   post:
     description: "Save Turbo cache"
     steps:
@@ -77,11 +96,13 @@ jobs:
     executor: node
     steps:
       - pre
+      - restore-vitest-results
       - run:
           name: Test Raw (Non-Bundle) 🧪
           # NOTE: The reporters after `--` replace the config's (`REPORT` isn't set here), `default` keeps
-          # the log. The JUnit report is a Turbo output, so a cached run restores it.
-          command: pnpm turbo test:coverage -- --reporter=default --reporter=./.circleci/junit.ts --outputFile.junit=test-results/unit.xml
+          # the log. The JUnit and blob reports are Turbo outputs, so a cached run restores them. The
+          # blob is the `reports` job's unit tests, it doesn't run them again.
+          command: pnpm turbo test:coverage -- --reporter=default --reporter=./.circleci/junit.ts --outputFile.junit=test-results/unit.xml --reporter=blob --outputFile.blob=.vitest-reports/unit.json
           # NOTE: `coverage/` and the JUnit report move on to the `coverage` job even when the run fails
           # (the per-file thresholds, a failing test), that's when a drop or a failure matters. Steps in
           # `teardown` default to `when: always`, one step each so a missing one doesn't keep the other.
@@ -95,8 +116,13 @@ jobs:
                 root: .
                 paths:
                   - test-results/unit.xml
+            - persist_to_workspace:
+                root: .
+                paths:
+                  - .vitest-reports/unit.json
       - store_test_results:
           path: test-results
+      - save-vitest-results
       - post
 
   # NOTE: Kept apart from `test`, the release gate's job, so Codecov can never fail a release. It
@@ -123,9 +149,17 @@ jobs:
           when: always
           command: .circleci/codecov.sh upload test_results unit test-results/unit.xml
       - run:
-          name: Upload Test Results (Browsers) 🧭
+          name: Upload Test Results (Chromium) 🧭
           when: always
-          command: .circleci/codecov.sh upload test_results browser test-results/browser.xml
+          command: .circleci/codecov.sh upload test_results browser test-results/browser-chromium.xml
+      - run:
+          name: Upload Test Results (Firefox) 🧭
+          when: always
+          command: .circleci/codecov.sh upload test_results browser test-results/browser-firefox.xml
+      - run:
+          name: Upload Test Results (WebKit) 🧭
+          when: always
+          command: .circleci/codecov.sh upload test_results browser test-results/browser-webkit.xml
 
   test-bundle:
     executor: node
@@ -138,8 +172,14 @@ jobs:
           command: pnpm turbo test:bundle
       - post
 
+  # NOTE: One job per browser, each with the machine to itself: in one job the three shared 4 CPUs, and
+  # it was the slowest job of the workflow.
   test-browser:
     executor: playwright
+    parameters:
+      browser:
+        type: enum
+        enum: [chromium, firefox, webkit]
     steps:
       # NOTE: No Turbo, `test:browser` runs Vitest directly. Node 26 has no corepack and the image
       # no sudo (the node orb's install), npm installs the PNPM of `packageManager`.
@@ -154,19 +194,24 @@ jobs:
           name: Install Browsers 🌐
           # NOTE: Nothing to do while the image's tag matches `playwright`, otherwise it downloads the
           # browsers (no system libraries).
-          command: pnpm exec playwright install chromium firefox webkit
+          command: pnpm exec playwright install << parameters.browser >>
+      - restore-vitest-results
       - run:
-          name: Test Browsers (Chromium, Firefox, WebKit) 🧭
-          command: pnpm test:browser --reporter=default --reporter=./.circleci/junit.ts --outputFile.junit=test-results/browser.xml
+          name: Test Browser (<< parameters.browser >>) 🧭
+          command: pnpm vitest run --project="browser (<< parameters.browser >>)" --reporter=default --reporter=./.circleci/junit.ts --outputFile.junit=test-results/browser-<< parameters.browser >>.xml
           # NOTE: The JUnit report moves on to the `coverage` job (Codecov) even when a test fails.
           teardown:
             - persist_to_workspace:
                 root: .
                 paths:
-                  - test-results/browser.xml
+                  - test-results/browser-<< parameters.browser >>.xml
       - store_test_results:
           path: test-results
+      - save-vitest-results
 
+  # NOTE: The tests' report and the size map, published by `deploy-reports` as soon as they're ready.
+  # The benchmarks join the page later (`benchmarks`, `benchmarks-report`, `deploy-benchmarks`), the
+  # page shows what it has.
   reports:
     executor: node
     steps:
@@ -177,61 +222,13 @@ jobs:
       - run:
           name: Test Report 🧾
           # NOTE: `|| true` so failing tests are still published, the `test` and `build` jobs gate the
-          # build. `REPORT=1` adds `@igan/vitest-report` (see `vitest.config.ts`), which writes `site/`.
-          # The type tests (`types:*`, one project per file) check the built `dist` from the workspace.
-          command: REPORT=1 pnpm vitest run --project=unit --project=bundle --project="types:*" || true
-      - run:
-          name: Benchmark Inputs 🔑
-          # NOTE: Benchmarks only change with what they run: the bundle, the benchmarks, the libraries they
-          # compare against and Node.js. A commit that changes none of them (docs, tests, CI) reuses the
-          # reports of the last commit that measured them instead of spending about 10 minutes again.
+          # build. The unit tests aren't run again: `test` left their blob report in the workspace
+          # (none when it failed before writing it). The type tests (`types:*`, one project per file)
+          # check the built `dist` from the workspace. `REPORT=1` adds `@igan/vitest-report` (see
+          # `vitest.config.ts`), which writes `site/` from every blob.
           command: |
-            {
-              find dist -type f | sort | xargs sha256sum
-              git ls-files -s benchmarks vitest.config.ts pnpm-lock.yaml
-              node --version
-            } > .benchmarks-key
-      - restore_cache:
-          keys:
-            # NOTE: The exact inputs only, reports of other inputs would be wrong.
-            - benchmarks-v1-{{ checksum ".benchmarks-key" }}
-      - run:
-          name: Benchmark Report ⏱️
-          # NOTE: `|| true` so failed benchmarks are still published and listed on the page, a run with
-          # failures isn't cached.
-          command: |
-            if [ -d .benchmarks ]; then
-              echo "Reusing the benchmarks of $(node -p 'require("./.benchmarks/meta.json").sha')."
-              exit 0
-            fi
-            REPORT=1 pnpm vitest bench --project="bundle (bench)" && touch .benchmarks-passed || true
-      - run:
-          name: Benchmark Profiles 🔥
-          # NOTE: A pass of its own after the measured one (profiling slows the code down), it writes
-          # `site/profiles.json` and keeps `benchmarks.json`. The bundle is rebuilt with source maps so the
-          # flame graphs show yugajs's own names.
-          command: |
-            if [ -d .benchmarks ]; then
-              cp .benchmarks/benchmarks.json .benchmarks/profiles.json site/
-              # NOTE: `meta.json` keeps the time each kind of run was made, the reused ones are the cached times.
-              node -e '
-                const { readFileSync: read, writeFileSync: write } = require("node:fs");
-                const meta = JSON.parse(read("site/meta.json"));
-                const { runs } = JSON.parse(read(".benchmarks/meta.json"));
-                meta.runs = { ...meta.runs, benchmarks: runs.benchmarks, profiles: runs.profiles };
-                write("site/meta.json", JSON.stringify(meta));
-              '
-              exit 0
-            fi
-            pnpm tsdown --sourcemap && VITEST_REPORT_PROFILE=1 REPORT=1 pnpm vitest bench --project="bundle (bench)" || exit 0
-            if [ -f .benchmarks-passed ]; then
-              mkdir .benchmarks && cp site/benchmarks.json site/profiles.json site/meta.json .benchmarks/
-            fi
-      # NOTE: Skipped when `.benchmarks` doesn't exist (a failed run) or the key is already saved.
-      - save_cache:
-          key: benchmarks-v1-{{ checksum ".benchmarks-key" }}
-          paths:
-            - .benchmarks
+            pnpm vitest run --project=bundle --project="types:*" --reporter=blob --outputFile.blob=.vitest-reports/rest.json || true
+            REPORT=1 pnpm vitest run --merge-reports=.vitest-reports || true
       - run:
           name: Size Map 📦
           # NOTE: The same tsdown config as the published build, with a source map in a separate folder.
@@ -242,11 +239,66 @@ jobs:
           paths:
             - site
 
+  # NOTE: Each machine measures, then profiles, a share of the benchmark files (see `benchmarks.sh`),
+  # split by the times of the last runs so they end together.
+  benchmarks:
+    executor: node
+    parallelism: 4
+    steps:
+      - install
+      - attach_workspace:
+          at: .
+      - run:
+          name: Benchmark Inputs 🔑
+          command: .circleci/benchmarks.sh key
+      - restore_cache:
+          keys:
+            # NOTE: The exact inputs only, reports of other inputs would be wrong.
+            - benchmarks-v2-{{ checksum ".benchmarks-key" }}
+      - run:
+          name: Benchmarks & Profiles ⏱️
+          command: .circleci/benchmarks.sh run
+      # NOTE: Skipped when `.benchmarks-cache` doesn't exist (a failed run) or the key is already saved.
+      - save_cache:
+          key: benchmarks-v2-{{ checksum ".benchmarks-key" }}
+          paths:
+            - .benchmarks-cache
+      - run:
+          name: Benchmark Timings ⏲️
+          when: always
+          command: .circleci/benchmarks.sh timings
+      - store_test_results:
+          path: test-results
+      - persist_to_workspace:
+          root: .
+          paths:
+            - .benchmarks
+
+  # NOTE: The machines' benchmarks and profiles merged into the tests' page.
+  benchmarks-report:
+    executor: node
+    steps:
+      - install
+      - attach_workspace:
+          at: .
+      - run:
+          name: Benchmark Report ⏱️
+          command: pnpm vitest-report merge site .benchmarks/shard-* --out site
+      - persist_to_workspace:
+          root: .
+          paths:
+            - site
+
   # NOTE: Kept apart from `reports`: no packages are installed and no project code runs here, so a
   # compromised dependency (on an unreviewed branch, a Renovate update) never runs next to the R2
-  # credentials.
+  # credentials. `deploy-reports` publishes the tests' page, `deploy-benchmarks` the whole page again
+  # and, on main, makes it the latest.
   deploy-reports:
     executor: node
+    parameters:
+      latest:
+        type: boolean
+        default: false
     steps:
       - checkout
       - attach_workspace:
@@ -254,7 +306,7 @@ jobs:
       - run:
           name: Publish Reports 🚀
           # NOTE: Every commit's reports at https://vitest.igan.dev/yuga/<sha>/, main's at the root too.
-          command: .circleci/deploy-reports.sh
+          command: .circleci/deploy-reports.sh<<# parameters.latest >> --latest-on-main<</ parameters.latest >>
 
 workflows:
   ci:
@@ -262,16 +314,21 @@ workflows:
       - analyze
       - build
       - test
-      # NOTE: After a failed `test` or `test-browser` too, a run that fails the thresholds or a test is
-      # still uploaded. `test-browser` ends about a minute after `test` and no job waits for `coverage`,
-      # so the wait costs nothing. The `codecov` context holds `CODECOV_TOKEN`.
+      # NOTE: After a failed `test` or `test-browser-*` too, a run that fails the thresholds or a test
+      # is still uploaded. No job waits for `coverage`. The `codecov` context holds `CODECOV_TOKEN`.
       - coverage:
           context: codecov
           requires: &coverage-requires
             - test:
                 - success
                 - failed
-            - test-browser:
+            - test-browser-chromium:
+                - success
+                - failed
+            - test-browser-firefox:
+                - success
+                - failed
+            - test-browser-webkit:
                 - success
                 - failed
           # NOTE: Not on a forked pull request (its branch is `pull/<number>`): CircleCI doesn't pass it
@@ -290,15 +347,37 @@ workflows:
       - test-bundle:
           requires:
             - build
-      - test-browser
-      # NOTE: Every commit (pull requests too) publishes its reports, see `deploy-reports.sh`.
+      - test-browser:
+          name: test-browser-<< matrix.browser >>
+          matrix:
+            parameters:
+              browser: [chromium, firefox, webkit]
+      # NOTE: Every commit (pull requests too) publishes its reports, see `deploy-reports.sh`. After a
+      # failed `test` too, its failing tests are on the page.
       - reports:
           requires:
-            - test
-            - test-bundle
+            - build
+            - test:
+                - success
+                - failed
+      - benchmarks:
+          requires:
+            - build
+      - benchmarks-report:
+          requires:
+            - reports
+            - benchmarks
       # NOTE: The `igan-reports` context holds the R2 token (only the `igan-reports` bucket), see
       # `deploy-reports.sh`.
       - deploy-reports:
           context: igan-reports
           requires:
             - reports
+      - deploy-reports:
+          name: deploy-benchmarks
+          latest: true
+          context: igan-reports
+          requires:
+            - benchmarks-report
+            # NOTE: So the tests' page never lands over the whole one.
+            - deploy-reports
