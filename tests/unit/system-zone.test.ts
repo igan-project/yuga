@@ -3,6 +3,7 @@ import { forgetSystemZone } from "@/internal.js";
 import { parseZone } from "@/plugin/parse-zone/index.js";
 import moment from "moment";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { stubSystemZone, useSystemZone } from "./helpers.js";
 
 yuga.plug(parseZone);
 
@@ -169,26 +170,25 @@ describe("An unknown system time zone", () => {
 });
 
 /**
- * Stubs `Date`'s zone as New York's rules for 2024 (offset 300 minutes in winter, 240 between March
- * 10th 07:00 UTC and November 3rd 06:00 UTC), the way a `TZ` with daylight saving time that
- * `Temporal` doesn't read would be, apart from the id it gives.
+ * Sets the runner's zone to New York's (`Date`, `Intl` and `Temporal.Now`, whatever it is) with the
+ * clock at January 2024, and makes `Temporal` give another id: the way a `TZ` with daylight saving
+ * time that `Temporal` doesn't read would be, as `Date` still has the rules. `offsetAt` is the
+ * offset in 2024 (300 minutes in winter, 240 between March 10th 07:00 UTC and November 3rd 06:00
+ * UTC).
  */
 const dstDate = (id: string) => {
   const start = Date.UTC(2024, 2, 10, 7);
   const end = Date.UTC(2024, 10, 3, 6);
   const offsetAt = (epoch: number) => (epoch >= start && epoch < end ? 240 : 300);
 
-  const live = Date.prototype.getTimezoneOffset;
-
+  useSystemZone("America/New_York");
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(Date.UTC(2024, 0, 15, 17));
   vi.spyOn(Temporal.Now, "timeZoneId").mockReturnValue(id);
-  vi.spyOn(Date.prototype, "getTimezoneOffset").mockImplementation(function (this: Date) {
-    // NOTE: Only 2024 is stubbed, the rest is the runner's zone (the same rules, the wall clock
-    // constructor of `Date` still reads those).
-    return this.getUTCFullYear() === 2024 ? offsetAt(this.getTime()) : live.call(this);
-  });
 
   forgetSystemZone();
   onTestFinished(() => {
+    vi.useRealTimers();
     vi.restoreAllMocks();
     forgetSystemZone();
   });
@@ -241,6 +241,32 @@ describe("A system time zone Date has the rules of", () => {
     }
   });
 
+  it("should keep the offset of the instance in a repeated wall clock", () => {
+    dstDate("Etc/Unknown");
+
+    // NOTE: 01:30 twice on November 3rd 2024, EDT then EST.
+    const first = yuga(Date.UTC(2024, 10, 3, 5, 30));
+    const second = yuga(Date.UTC(2024, 10, 3, 6, 30));
+
+    expect(first.minute(0).valueOf()).toBe(Date.UTC(2024, 10, 3, 5));
+    expect(second.minute(0).valueOf()).toBe(Date.UTC(2024, 10, 3, 6));
+    expect(second.minute(45).valueOf()).toBe(Date.UTC(2024, 10, 3, 6, 45));
+  });
+
+  it("should round the offsets of Date in fractional minutes (before 1883) to milliseconds", () => {
+    dstDate("Etc/Unknown");
+    // NOTE: New York's local mean time, -4:56:02, as an engine that reports its seconds, to a few
+    // decimals.
+    vi.spyOn(Date.prototype, "getTimezoneOffset").mockReturnValue(296.03334);
+
+    const epoch = Date.UTC(1850, 5, 15, 12, 30, 15, 123);
+    const instance = yuga(epoch);
+
+    expect([instance.hour(), instance.minute(), instance.second(), instance.millisecond()]).toEqual(
+      [7, 34, 13, 123]
+    );
+  });
+
   it("should read the years 0 to 99 of a wall clock as they are", () => {
     dstDate("Etc/Unknown");
 
@@ -267,12 +293,7 @@ describe("A system time zone Date has the rules of", () => {
   });
 
   it("should trust a valid id whose offsets agree with Date's", () => {
-    vi.spyOn(Temporal.Now, "timeZoneId").mockReturnValue("America/New_York");
-    forgetSystemZone();
-    onTestFinished(() => {
-      vi.restoreAllMocks();
-      forgetSystemZone();
-    });
+    stubSystemZone("America/New_York");
 
     expect(yuga.tz.guess()).toBe("America/New_York");
   });
