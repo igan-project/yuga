@@ -62,14 +62,17 @@ describe("Units", () => {
 
   test(
     "set",
-    compare({
-      yugajs: () => yugaDate.month(0),
-      dayjs: () => dayjsDate.month(0),
-      luxon: () => luxonDate.set({ month: 1 }),
-      // NOTE: moment is mutable, clone to match the immutable libraries.
-      moment: () => momentDate.clone().month(0),
-      "date-fns": () => setMonth(date, 0),
-    })
+    compare(
+      {
+        yugajs: () => yugaDate.month(0),
+        dayjs: () => dayjsDate.month(0),
+        luxon: () => luxonDate.set({ month: 1 }),
+        // NOTE: moment is mutable, clone to match the immutable libraries.
+        moment: () => momentDate.clone().month(0),
+        "date-fns": () => setMonth(date, 0),
+      },
+      1000
+    )
   );
 
   // NOTE: luxon is left out, it has no `clone` (its instances are immutable, there's nothing to
@@ -85,14 +88,17 @@ describe("Units", () => {
 
   test(
     "toISOString",
-    compare({
-      yugajs: () => yugaDate.toISOString(),
-      dayjs: () => dayjsDate.toISOString(),
-      luxon: () => luxonDate.toUTC().toISO(),
-      moment: () => momentDate.toISOString(),
-      // NOTE: date-fns has no function for this, its dates are native `Date`s with their own.
-      "date-fns": () => date.toISOString(),
-    })
+    compare(
+      {
+        yugajs: () => yugaDate.toISOString(),
+        dayjs: () => dayjsDate.toISOString(),
+        luxon: () => luxonDate.toUTC().toISO(),
+        moment: () => momentDate.toISOString(),
+        // NOTE: date-fns has no function for this, its dates are native `Date`s with their own.
+        "date-fns": () => date.toISOString(),
+      },
+      1000
+    )
   );
 
   // NOTE: yugajs caches the date of the last day it wrote, the case above always hits it. Two

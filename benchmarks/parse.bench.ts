@@ -33,15 +33,18 @@ yuga.extend(yugaCustomParseFormat);
 describe("Parsing", () => {
   test(
     "now",
-    compare({
-      yugajs: () => yuga(),
-      dayjs: () => dayjs(),
-      luxon: () => DateTime.now(),
-      moment: () => moment(),
-      // NOTE: date-fns has no function for this, its dates are native `Date`s.
-      "date-fns": () => new Date(),
-      "js-joda": () => ZonedDateTime.now(),
-    })
+    compare(
+      {
+        yugajs: () => yuga(),
+        dayjs: () => dayjs(),
+        luxon: () => DateTime.now(),
+        moment: () => moment(),
+        // NOTE: date-fns has no function for this, its dates are native `Date`s.
+        "date-fns": () => new Date(),
+        "js-joda": () => ZonedDateTime.now(),
+      },
+      1000
+    )
   );
 
   test(
@@ -73,29 +76,35 @@ describe("Parsing", () => {
 
   test(
     "ISO 8601 string",
-    compare({
-      yugajs: () => yuga(iso),
-      dayjs: () => dayjs(iso),
-      luxon: () => DateTime.fromISO(iso),
-      moment: () => moment(iso),
-      "date-fns": () => parseISO(iso),
-      "js-joda": () => Instant.parse(iso).atZone(SYSTEM),
-    })
+    compare(
+      {
+        yugajs: () => yuga(iso),
+        dayjs: () => dayjs(iso),
+        luxon: () => DateTime.fromISO(iso),
+        moment: () => moment(iso),
+        "date-fns": () => parseISO(iso),
+        "js-joda": () => Instant.parse(iso).atZone(SYSTEM),
+      },
+      1000
+    )
   );
 
   test("custom format", async (context) => {
     const value = "2024-05-15 03:15 PM";
     const formatter = ofPattern("yyyy-MM-dd hh:mm a");
 
-    await compare({
-      yugajs: () => yuga(value, "YYYY-MM-DD hh:mm A"),
-      dayjs: () => dayjs(value, "YYYY-MM-DD hh:mm A"),
-      luxon: () => DateTime.fromFormat(value, "yyyy-MM-dd hh:mm a"),
-      moment: () => moment(value, "YYYY-MM-DD hh:mm A"),
-      // NOTE: date-fns takes the fields missing from the string from a reference date (none here).
-      "date-fns": () => parse(value, "yyyy-MM-dd hh:mm a", date),
-      "js-joda": () => LocalDateTime.parse(value, formatter).atZone(SYSTEM),
-    })(context);
+    await compare(
+      {
+        yugajs: () => yuga(value, "YYYY-MM-DD hh:mm A"),
+        dayjs: () => dayjs(value, "YYYY-MM-DD hh:mm A"),
+        luxon: () => DateTime.fromFormat(value, "yyyy-MM-dd hh:mm a"),
+        moment: () => moment(value, "YYYY-MM-DD hh:mm A"),
+        // NOTE: date-fns takes the fields missing from the string from a reference date (none here).
+        "date-fns": () => parse(value, "yyyy-MM-dd hh:mm a", date),
+        "js-joda": () => LocalDateTime.parse(value, formatter).atZone(SYSTEM),
+      },
+      1000
+    )(context);
   });
 
   const offset = "2024-05-15T12:20:30.000+02:00";

@@ -45,13 +45,16 @@ describe("Comparison", () => {
 
   test(
     "isSame by unit",
-    compare({
-      yugajs: () => yugaDate.isSame(yugaLater, "month"),
-      dayjs: () => dayjsDate.isSame(dayjsLater, "month"),
-      luxon: () => luxonDate.hasSame(luxonLater, "month"),
-      moment: () => momentDate.isSame(momentLater, "month"),
-      "date-fns": () => isSameMonth(date, later),
-    })
+    compare(
+      {
+        yugajs: () => yugaDate.isSame(yugaLater, "month"),
+        dayjs: () => dayjsDate.isSame(dayjsLater, "month"),
+        luxon: () => luxonDate.hasSame(luxonLater, "month"),
+        moment: () => momentDate.isSame(momentLater, "month"),
+        "date-fns": () => isSameMonth(date, later),
+      },
+      1000
+    )
   );
 
   const yugaZoned = yuga.tz(date, zone);
