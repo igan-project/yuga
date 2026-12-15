@@ -165,7 +165,9 @@ const canonical = (id: unknown): string => {
     // NOTE: perf, nothing (most configs) isn't looked up, Temporal throws for it.
     return id
       ? calendars.known?.(<string>id)
-        ? <string>id
+        ? typeof id === "string"
+          ? id.toLowerCase()
+          : ""
         : cached(
             canonicals,
             <string>id,

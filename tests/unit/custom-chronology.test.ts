@@ -8,6 +8,7 @@ import { customParseFormat } from "@/extension/custom-parse-format/index.js";
 import { dayOfYear } from "@/extension/day-of-year/index.js";
 import { isLeapYear } from "@/extension/is-leap-year/index.js";
 import { yuga } from "@/index.js";
+import { interval } from "@/plugin/interval/index.js";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 declare module "yugajs" {
@@ -154,6 +155,7 @@ beforeAll(() => {
   yuga.extend(isLeapYear);
   yuga.extend(customParseFormat);
   yuga.extend(chronology);
+  yuga.plug(interval);
   yuga.extend(customChronology, {
     calendars: {
       "fiscal-445": fiscal,
@@ -494,6 +496,36 @@ describe("customChronology", () => {
       expect(yuga.chronology("hebrew")).toBe("hebrew");
       expect(yuga.chronology("iso8601")).toBe("iso8601");
       expect(yuga.utc("2024-03-20").format("MMMM N yyyy")).toBe("March AD 2024");
+    });
+
+    it("should keep the id lowercase and ignore a non-string id", () => {
+      const date = yuga.utc("2024-03-20");
+
+      expect(date.chronology("FISCAL-445" as never).chronology()).toBe("fiscal-445");
+      expect(
+        date
+          .chronology("hebrew")
+          .chronology(["fiscal-445"] as never)
+          .chronology()
+      ).toBe("hebrew");
+      expect(
+        yuga
+          .interval({
+            start: date.chronology("FISCAL-445" as never),
+            end: date.add(2, "day").chronology("fiscal-445"),
+          })
+          .start.chronology()
+      ).toBe("fiscal-445");
+    });
+
+    it("should write the range of a custom calendar in its dates", () => {
+      const range = yuga.interval({
+        start: yuga.utc("2024-08-12").chronology("fiscal-445"),
+        end: yuga.utc("2024-08-14").chronology("fiscal-445"),
+      });
+
+      expect(range.formatRange()).toBe(range.format("YYYY-MM-DD"));
+      expect(range.formatRange({ dateStyle: "full" })).toContain("2024-08-15");
     });
 
     it("should keep an unknown calendar ignored and the ISO dates untouched", () => {
