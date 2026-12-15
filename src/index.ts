@@ -1462,8 +1462,10 @@ declare namespace yuga {
        * `Date`), core follows `Date` in every epoch, but this (and `tz()`) gives the fixed offset
        * (`"-05:00"`) `Date` has now, and a `Temporal` value is built with the fixed offset `Date`
        * has at its instant. So `endOf("hour" | "minute" | "second")` in the repeated hour of a fall
-       * back ends one unit late (`startOf` is right), and precise-diff and the recurrence, shift
-       * and interval plugins are exact only when both instants share an offset.
+       * back ends one unit late (`startOf` is right), precise-diff and the recurrence, shift and
+       * interval plugins are exact only when both instants share an offset, the interval plugin's
+       * `formatRange` and `tz()` use the offset `Date` has now, and two offset changes within two
+       * days that cancel out are missed.
        */
       guess(): string;
       /**
