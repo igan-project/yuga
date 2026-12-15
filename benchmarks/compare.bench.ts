@@ -4,21 +4,9 @@ import isoWeek from "dayjs/plugin/isoWeek.js";
 import isSameOrBefore from "dayjs/plugin/isSameOrBefore.js";
 import isSameOrAfter from "dayjs/plugin/isSameOrAfter.js";
 import { describe, test } from "vitest";
-import {
-  batch,
-  compare,
-  dateFns,
-  fixtures,
-  inFrench,
-  instances,
-  libraries,
-  settle,
-} from "./libraries.js";
+import { batch, compare, dateFns, fixtures, inFrench, instances, libraries } from "./libraries.js";
 
 const { yuga, DateTime, dayjs } = libraries;
-// NOTE: Bound once, the import is a getter (see `libraries`), read on every call of a benchmarked
-// function.
-const read = settle;
 const {
   TZDate,
   endOfMonth,
@@ -55,15 +43,19 @@ describe("Comparison", () => {
     })
   );
 
-  test("isSame by unit", async ({ bench }) => {
-    await bench.compare(
-      bench("yugajs", () => read(yugaDate.isSame(yugaLater, "month"))),
-      bench("dayjs", () => read(dayjsDate.isSame(dayjsLater, "month"))),
-      bench("luxon", () => read(luxonDate.hasSame(luxonLater, "month"))),
-      bench("moment", () => read(momentDate.isSame(momentLater, "month"))),
-      bench("date-fns", () => read(isSameMonth(date, later)))
-    );
-  });
+  test(
+    "isSame by unit",
+    compare(
+      {
+        yugajs: () => yugaDate.isSame(yugaLater, "month"),
+        dayjs: () => dayjsDate.isSame(dayjsLater, "month"),
+        luxon: () => luxonDate.hasSame(luxonLater, "month"),
+        moment: () => momentDate.isSame(momentLater, "month"),
+        "date-fns": () => isSameMonth(date, later),
+      },
+      1000
+    )
+  );
 
   const yugaZoned = yuga.tz(date, zone);
   const dayjsZoned = dayjs(date).tz(zone);

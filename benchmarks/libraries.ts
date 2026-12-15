@@ -106,7 +106,7 @@ export const inFrench = ([yugaDate, dayjsDate, luxonDate, momentDate]: Instances
 // NOTE: Bound once, `settle` runs in every benchmarked function (see `libraries`).
 const LuxonDateTime = DateTime;
 
-export const settle = (result: unknown): unknown => {
+const settle = (result: unknown): unknown => {
   if (typeof result !== "object" || result === null) return result;
   // NOTE: date-fns's native `Date`s and `@date-fns/tz`'s `TZDate`s.
   if (result instanceof Date) return result.getDate();
@@ -134,12 +134,26 @@ const collect = (): void => (<{ gc?: () => void }>globalThis).gc?.();
  * A benchmark comparing the libraries that have an equivalent (keyed by name: yugajs, dayjs, luxon,
  * moment, date-fns and js-joda), in a short time so the whole suite stays fast. Each result is read
  * (see `settle`). Libraries without an equivalent are left out, a single one runs on its own.
+ *
+ * NOTE: A group of two or more libraries also has the `baseline` floor (see `idle`), the given
+ * `floor` or, by default, one call of an empty function through the harness. Only the report
+ * (`REPORT=1`) knows the floor, other reporters would rank it as the fastest task, and the profile
+ * pass would graph an empty function.
  */
-export const compare =
-  (fns: Record<string, () => unknown>, time = 50, floor?: () => unknown) =>
-  async ({ bench, signal }: TestContext): Promise<void> => {
+export const compare = (
+  fns: Record<string, () => unknown>,
+  time = 50,
+  floor?: () => unknown
+): ((context: TestContext) => Promise<void>) => {
+  const floored =
+    import.meta.env["REPORT"] && !import.meta.env["VITEST_REPORT_PROFILE"]
+      ? Object.keys(fns).length > 1
+      : false;
+  const timed = floored ? (floor ?? idle) : undefined;
+
+  return async ({ bench, signal }) => {
     collect();
-    const measured = floor && (await measure(floor, time, signal));
+    const measured = timed && (await measure(timed, time, signal));
     const [first, ...rest] = [
       ...(measured ? [bench.from("baseline", () => measured)] : []),
       ...Object.entries(fns).map(([name, fn]) => bench(name, task(fn))),
@@ -150,6 +164,7 @@ export const compare =
     if (rest.length) await bench.compare(first, ...rest, { time });
     else await first.run({ time });
   };
+};
 
 /**
  * A benchmarked function: the call and the read of its result (see `settle`).
@@ -218,18 +233,24 @@ const repeat =
 for (const fn of [() => 0, () => "", () => null, () => ({}), () => [], () => true]) repeat(fn)();
 
 /**
- * The harness's own cost, an empty function through the same loop as every batch, run as the task
- * named `baseline` in each batch's group of two or more libraries (a single-library batch runs on
- * its own, as `compare` documents). `vitestReport({ floor: "baseline" })` (`vitest.config.ts`, a
+ * The harness's own cost, run as the task named `baseline` in the group of every scenario of two or
+ * more libraries (a single-library one runs on its own, as `compare` documents): one call of an
+ * empty function (`idle`) in a plain scenario, the same empty function through the loop of every
+ * batch (`baseline`) in a batch. `vitestReport({ floor: "baseline" })` (`vitest.config.ts`, a
  * `@igan/vitest-report` option, off by default) makes the report compare by net time, the task's
  * time taken off every other task's.
  *
- * NOTE: The floor covers the batch loop, the call and `settle`'s first check (it returns nothing).
- * Each library's own result read is not subtracted and still differs by library, per call about
- * 1.3-3.7 ns for a number, `Date` or luxon result and about 5.3-5.9 ns for a Day.js, Moment.js,
- * yugajs or js-joda result, so the nets include that spread.
+ * NOTE: A plain scenario's floor covers the call and `settle`'s first check (it returns nothing), a
+ * batch's the loop too. Each library's own result read is not subtracted and still differs by
+ * library, per call about 1.3-3.7 ns for a number, `Date` or luxon result and about 5.3-5.9 ns for
+ * a Day.js, Moment.js, yugajs or js-joda result, so the nets include that spread.
  */
 const baseline = repeat(() => undefined);
+
+/**
+ * A plain scenario's floor, see `baseline`.
+ */
+const idle = (): undefined => undefined;
 
 /**
  * The same as `compare`, for operations too fast to time one at a time (a few nanoseconds against
@@ -246,11 +267,8 @@ export const batch = (
   time?: number
 ): ((context: TestContext) => Promise<void>) => {
   const tasks = Object.fromEntries(Object.entries(fns).map(([name, fn]) => [name, repeat(fn)]));
-  // NOTE: Only the report (`REPORT=1`) knows the floor, other reporters would rank it as the
-  // fastest task, and the profile pass would graph an empty function.
-  const floor = import.meta.env["REPORT"] && !import.meta.env["VITEST_REPORT_PROFILE"];
 
-  return compare(tasks, time, floor && Object.keys(tasks).length > 1 ? baseline : undefined);
+  return compare(tasks, time, baseline);
 };
 
 /**
