@@ -1457,6 +1457,10 @@ declare namespace yuga {
        * (Day.js and Luxon follow it): what still reads the live zone (`toString()`, parsing a
        * non-ISO local string with `Date`) can then mix the old zone and the new one. Set `TZ`
        * before the process starts, or use `.tz(zone)` for a time zone that changes.
+       *
+       * NOTE: When `Temporal` can't read the system's time zone (or reads it differently from
+       * `Date`), core follows `Date`, but this and the plugins use a fixed offset (`"-05:00"`)
+       * taken when the zone is first read, right apart from daylight saving time.
        */
       guess(): string;
       /**

@@ -245,7 +245,7 @@ export const systemZoneId = (): string => systemKey() || systemFixed;
 const readSystemZone = (): string => {
   const id = zoneIdOf(Temporal.Now.timeZoneId());
   const agrees = (epoch: number) =>
-    -new Date(epoch).getTimezoneOffset() * 6e4 === offsetWindowOf(epoch, id)[2];
+    Math.round(-new Date(epoch).getTimezoneOffset() * 6e4) === offsetWindowOf(epoch, id)[2];
 
   if (id && agrees(1.7672e12) && agrees(1.7829e12)) return id;
 
@@ -339,7 +339,8 @@ export const offsetWindowOf = (epoch: number, timeZone: string): OffsetWindow =>
   if (!window) {
     // NOTE: The system's time zone when `Temporal` doesn't have it (see `systemZone`): the offset
     // `Date` has at the epoch, for that epoch only (a window no other epoch is in, not cached).
-    if (!timeZone) return [epoch, epoch + 1, -new Date(epoch).getTimezoneOffset() * 6e4];
+    if (!timeZone)
+      return [epoch, epoch + 1, Math.round(-new Date(epoch).getTimezoneOffset() * 6e4)];
 
     // NOTE: The previous transition is strictly before, a nanosecond later it includes a transition
     // at the epoch itself and nothing else changes (transitions are whole seconds).
@@ -467,6 +468,26 @@ const acrossTransition = (
 };
 
 /**
+ * The epoch of a wall clock read as UTC (`epoch`) at the offset of `prefer`, `undefined` when
+ * there's no such instance or the time zone doesn't have that offset then.
+ */
+const keepOffset = (
+  epoch: number,
+  timeZone: string,
+  prefer: yuga.Yuga | undefined
+): number | undefined => {
+  if (prefer) {
+    const offset = offsetOf(prefer);
+    const preferred = timeClip(epoch - offset);
+
+    if (preferred === preferred && offsetWindowOf(preferred, timeZone)[2] === offset)
+      return preferred;
+  }
+
+  return undefined;
+};
+
+/**
  * Converts wall-clock values in a time zone into epoch milliseconds, `NaN` when invalid. An
  * `undefined` time zone is the system's.
  *
@@ -514,9 +535,11 @@ export const fromWall = (wall: Wall, timeZone: string | undefined, prefer?: yuga
 
   if (zone === "UTC") return epoch;
 
-  // NOTE: Without a named time zone `Date` reads the wall clock (short years take the same detour).
+  // NOTE: Without a named time zone `Date` reads the wall clock (short years take the same detour),
+  // a repeated one keeps the offset of `prefer` when `Date` has it.
   if (!zone)
     return (
+      keepOffset(epoch, zone, prefer) ??
       new Date(
         short ? year + 400 : year,
         month,
@@ -538,12 +561,9 @@ export const fromWall = (wall: Wall, timeZone: string | undefined, prefer?: yuga
 
   if (!isUndefined(resolved)) return resolved;
 
-  if (prefer) {
-    const offset = offsetOf(prefer);
-    const preferred = timeClip(epoch - offset);
+  const preferred = keepOffset(epoch, zone, prefer);
 
-    if (preferred === preferred && offsetWindowOf(preferred, zone)[2] === offset) return preferred;
-  }
+  if (!isUndefined(preferred)) return preferred;
 
   try {
     // NOTE: The UTC fields of the epoch are the wall clock (`Date` is faster than a UTC Temporal).
