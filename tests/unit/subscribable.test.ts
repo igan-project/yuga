@@ -1,9 +1,11 @@
 import { subscribable } from "@/extension/subscribable/index.js";
 import { yuga } from "@/index.js";
+import { interval } from "@/plugin/interval/index.js";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 beforeAll(() => {
   yuga.extend(subscribable);
+  yuga.plug(interval);
 });
 
 afterEach(() => {
@@ -313,6 +315,12 @@ describe("subscribable", () => {
 
       vi.stubGlobal("reportError", report);
 
+      // NOTE: A page has these, Node and Deno don't.
+      if (!browser) {
+        vi.stubGlobal("window", {});
+        vi.stubGlobal("document", {});
+      }
+
       const day = base();
       const second = vi.fn<(...args: unknown[]) => void>();
 
@@ -346,6 +354,93 @@ describe("subscribable", () => {
       await Promise.resolve();
 
       expect(error).toHaveBeenCalledExactlyOnceWith(failure);
+    });
+  });
+
+  describe("a subscriber that throws outside a page", () => {
+    it.skipIf(browser)("should log with console.error even when reportError exists", () => {
+      const report = vi.fn<(error: unknown) => void>();
+      const error = vi.spyOn(console, "error").mockImplementation(() => {});
+      const failure = new Error("failure");
+
+      // NOTE: Deno has `reportError` and no `window`, where a reported error ends the process.
+      vi.stubGlobal("reportError", report);
+
+      const day = base();
+
+      day.subscribe(() => {
+        throw failure;
+      });
+
+      expect(() => day.add(1, "day")).not.toThrow();
+      expect(report).not.toHaveBeenCalled();
+      expect(error).toHaveBeenCalledExactlyOnceWith(failure);
+    });
+  });
+
+  describe("a subscriber stopped during a notification", () => {
+    it("should not call a later subscriber the one before it stopped", () => {
+      const day = base();
+      const later = vi.fn<(...args: unknown[]) => void>();
+      const stops: (() => void)[] = [];
+
+      day.subscribe(() => stops.forEach((stop) => stop()));
+      stops.push(day.subscribe(later));
+      day.add(1, "day");
+
+      expect(later).not.toHaveBeenCalled();
+    });
+
+    it("should not follow a stopped deep subscriber onto the result", () => {
+      const day = base();
+      const later = vi.fn<(...args: unknown[]) => void>();
+      const stops: (() => void)[] = [];
+
+      day.subscribe(() => stops.forEach((stop) => stop()));
+      stops.push(day.subscribe(later, { deep: true }));
+
+      const result = day.add(1, "day");
+
+      result.add(1, "day");
+
+      expect(later).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("a frozen instance", () => {
+    it("should return a stop function that does nothing, and not break later subscriptions", () => {
+      const day = Object.freeze(base());
+      const stop = day.subscribe(() => {});
+
+      expect(() => stop()).not.toThrow();
+      expect(stop.unsubscribe).toBe(stop);
+      expect(() => day.add(1, "day")).not.toThrow();
+
+      const sealed = Object.preventExtensions(base());
+
+      expect(() => sealed.subscribe(() => {})()).not.toThrow();
+
+      const other = base();
+      const { calls } = watch(other);
+
+      other.add(1, "day");
+
+      expect(calls).toHaveLength(1);
+    });
+  });
+
+  describe("internal calls", () => {
+    it("should not notify when an interval reads the bounds of a subscribed instance", () => {
+      const start = base();
+      const end = start.add(2, "day");
+      const { calls } = watch(start);
+      const watched = watch(end);
+      const value = yuga.interval(start, end);
+
+      expect(value.isSame(yuga.interval(start, end), "day")).toBe(true);
+      expect(value.isSame(yuga.interval(start.add(1, "day"), end), "day")).toBe(false);
+      expect(calls).toHaveLength(1);
+      expect(watched.calls).toHaveLength(0);
     });
   });
 
@@ -475,7 +570,10 @@ describe("subscribable", () => {
       async () => {
         const observable = Symbol("observable");
 
-        Object.defineProperty(Symbol, "observable", { value: observable, configurable: true });
+        Object.defineProperty(Symbol, "observable", {
+          value: observable,
+          configurable: true,
+        });
 
         try {
           const fresh = await load();
@@ -499,7 +597,9 @@ describe("subscribable", () => {
       // NOTE: What RxJS's `from` does: call the method under the key, then `subscribe` it with an
       // observer.
       const source = (<{ "@@observable"(): yuga.Yuga }>(<unknown>day))["@@observable"]();
-      const stop = source.subscribe({ next: (next) => received.push(next.toISOString()) });
+      const stop = source.subscribe({
+        next: (next) => received.push(next.toISOString()),
+      });
 
       day.add(1, "day");
       stop();

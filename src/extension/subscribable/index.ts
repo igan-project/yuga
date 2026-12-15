@@ -24,7 +24,13 @@ declare module "yugajs" {
        * true }` every instance made from a result carries the subscription too.
        *
        * A subscriber that throws doesn't stop the method or the other subscribers, its error is
-       * reported with `reportError` or `console.error`. An invalid date is passed like any other.
+       * reported with `reportError` (in a page) or `console.error`. An invalid date is passed like
+       * any other. A frozen or non-extensible instance can't be subscribed to: the returned
+       * function does nothing.
+       *
+       * Only the calls made on the subscribed instance notify. The `interval` plugin reads its
+       * bounds without notifying, but a plugin that calls these methods on an instance you passed
+       * it (for example `recurrence`) may.
        *
        * It also takes an observer object, `{ next }` (only `next` is used), so instances work with
        * `Symbol.observable` libraries such as RxJS's `from(day)`.
@@ -45,7 +51,9 @@ declare module "yugajs" {
        * The interop key of `Symbol.observable` libraries (RxJS's `from(day)`): returns this
        * instance, which is the observable.
        */
-      "@@observable"(): { subscribe(observer: { next?(next: yuga.Yuga): void }): Stop };
+      "@@observable"(): {
+        subscribe(observer: { next?(next: yuga.Yuga): void }): Stop;
+      };
     }
   }
 }
@@ -116,13 +124,12 @@ const attach = (states: WeakMap<object, State>, that: yuga.Yuga, entries: Entry[
               if (result !== this && yuga.isYuga(result)) {
                 const active = own.entries.filter((entry) => entry.on);
                 own.entries = active;
-                notify(
-                  active.map((entry) => entry.fn),
-                  result,
-                  this
-                );
 
-                const deep = active.filter((entry) => entry.deep);
+                // NOTE: Each one is checked just before it is called, so a subscriber that stops a
+                // later one during this notification keeps it from being called.
+                for (const entry of active) if (entry.on) notify([entry.fn], result, this);
+
+                const deep = active.filter((entry) => entry.on && entry.deep);
 
                 // NOTE: Without a deep subscription the result is left alone, with no wrappers.
                 if (deep.length) attach(states, result, deep);
@@ -165,7 +172,15 @@ export const subscribable: yuga.Extension<undefined> = (_, yugaClass) => {
       callback: Subscriber<[yuga.Yuga, yuga.Yuga]>,
       options?: { deep?: boolean }
     ): Stop {
-      const entry: Entry = { fn: toCallback(callback), deep: !!options?.deep, on: true };
+      const entry: Entry = {
+        fn: toCallback(callback),
+        deep: !!options?.deep,
+        on: true,
+      };
+
+      // NOTE: A frozen or sealed instance can't take the wrappers: nothing is registered and the
+      // stop function does nothing.
+      if (!Object.isExtensible(this)) return stopper(() => {});
 
       const state = attach(states, this, [entry]);
 

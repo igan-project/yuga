@@ -447,9 +447,15 @@ const bounds = (
     end = at(reference, end.$e);
   }
 
-  const last = end.startOf(unit).$e;
+  // NOTE: Through the prototype, so a `subscribable` instance the caller passed in isn't notified
+  // of values it never asked for.
+  const proto = Object.getPrototypeOf(start);
+  const last = proto.startOf.call(end, unit).$e;
 
-  return [start.startOf(unit).$e, last === end.$e ? last : end.endOf(unit).$e + 1];
+  return [
+    proto.startOf.call(start, unit).$e,
+    last === end.$e ? last : proto.endOf.call(end, unit).$e + 1,
+  ];
 };
 
 /**

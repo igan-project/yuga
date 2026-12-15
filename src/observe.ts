@@ -14,7 +14,10 @@ if (symbol) observableKeys.push(symbol);
 /**
  * A function that stops something, once.
  */
-export type Stop = (() => void) & { unsubscribe(): void; [Symbol.dispose]?(): void };
+export type Stop = (() => void) & {
+  unsubscribe(): void;
+  [Symbol.dispose]?(): void;
+};
 
 /**
  * Makes a stop function that calls `fn` the first time only, so stopping twice does nothing.
@@ -61,7 +64,7 @@ export const toCallback = <T extends unknown[]>(
 
 /**
  * Calls each subscriber in order with `args`. A subscriber that throws doesn't stop the others and
- * doesn't make the caller throw: its error is reported with `reportError` (browsers, Deno) or
+ * doesn't make the caller throw: its error is reported with `reportError` (in a page) or
  * `console.error`, so it still reaches the console and error trackers without ending a Node process
  * the way an uncaught exception does.
  */
@@ -73,10 +76,19 @@ export const notify = <T extends unknown[]>(
     try {
       subscriber(...args);
     } catch (error) {
-      const report = (globalThis as { reportError?: (error: unknown) => void }).reportError;
+      // NOTE: `reportError` only where there is a page: on Deno an unhandled reported error ends
+      // the process, and Node has none.
+      const { reportError: report } = globalThis as {
+        reportError?: (error: unknown) => void;
+      };
 
-      if (typeof report === "function") report(error);
-      else {
+      if (
+        typeof report === "function" &&
+        typeof window !== "undefined" &&
+        typeof document !== "undefined"
+      ) {
+        report(error);
+      } else {
         // NOTE: Taken apart so the bundle has no `console.` call, the output test forbids it:
         // this one is the report itself, not a leftover log.
         const { error: log } = console;
