@@ -734,6 +734,33 @@ describe("subscribable", () => {
       }
     );
 
+    // NOTE: A polyfill loaded after this library but before RxJS: the symbol is read when the
+    // extension is installed.
+    it.skipIf(browser)(
+      "should answer to a Symbol.observable defined after the module was imported",
+      async () => {
+        vi.resetModules();
+
+        const { yuga: fresh } = await import("@/index.js");
+        const { subscribable: fresher } = await import("@/extension/subscribable/index.js");
+        const observable = Symbol("observable");
+
+        Object.defineProperty(Symbol, "observable", { value: observable, configurable: true });
+
+        try {
+          fresh.extend(fresher);
+
+          const day = fresh.utc("2024-05-15");
+          const key = observable as unknown as "@@observable";
+
+          expect(day[key]()).toBe(day);
+          expect(Object.getPrototypeOf(day)["@@observable"]).toBeTypeOf("function");
+        } finally {
+          delete (Symbol as unknown as { observable?: unknown }).observable;
+        }
+      }
+    );
+
     it("should work as an observable source for a library that calls the key", async () => {
       const fresh = await load();
       const day = fresh.utc("2024-05-15");

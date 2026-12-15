@@ -1,15 +1,24 @@
 /**
  * The keys a source of observables answers to: the string `"@@observable"`, the fallback RxJS uses,
- * and `Symbol.observable` when a polyfill defined it.
+ * and `Symbol.observable` once a polyfill defined it (see `readObservableKeys`).
  *
- * NOTE: Read once, when the module loads. Nothing here ever defines `Symbol.observable`, a global
- * side effect a date library shouldn't have.
+ * NOTE: Nothing here ever defines `Symbol.observable`, a global side effect a date library
+ * shouldn't have.
  */
 export const observableKeys: (string | symbol)[] = ["@@observable"];
 
-const symbol = (Symbol as unknown as { observable?: symbol }).observable;
+/**
+ * Adds `Symbol.observable` to the keys if it exists now, and returns them. Read when the extension
+ * is installed, not when the module loads, so a polyfill loaded after this library (and before
+ * RxJS) is still found.
+ */
+export const readObservableKeys = (): (string | symbol)[] => {
+  const symbol = (Symbol as unknown as { observable?: symbol }).observable;
 
-if (symbol) observableKeys.push(symbol);
+  if (symbol && !observableKeys.includes(symbol)) observableKeys.push(symbol);
+
+  return observableKeys;
+};
 
 /**
  * A function that stops something, once.

@@ -276,7 +276,8 @@ const through = (instance: yugaType.Yuga, key: string, ...args: unknown[]): yuga
  * use on `this` (a duration's `add` reads and moves the instance) would notify a subscribed one.
  */
 const moved = (instance: yugaType.Yuga, key: string, ...args: unknown[]): yugaType.Yuga =>
-  through(through(instance, "clone"), key, ...args);
+  // NOTE: perf, only a subscribed instance has the method of its own (wrapped): the rest needs no copy.
+  through(Object.hasOwn(instance, key) ? through(instance, "clone") : instance, key, ...args);
 
 const day = 864e5;
 
@@ -366,7 +367,8 @@ const shift = (instance: yugaType.Yuga, parts: Parts | undefined, n: number): yu
   const result = calendar ? moved(instance, "add", factory.duration(calendar)) : instance;
 
   // NOTE: perf, a whole number of calendar units has no time left to add (`NaN` is added).
-  return time === 0 ? result : moved(result, "add", Math.round(time));
+  // NOTE: `result` made by the call above is a new instance nobody subscribed to.
+  return time === 0 ? result : (calendar ? through : moved)(result, "add", Math.round(time));
 };
 
 /**

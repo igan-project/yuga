@@ -23,3 +23,17 @@ test("extension/subscribable types", () => {
   expectTypeOf(day).toExtend<Subscribable>();
   expectTypeOf(day["@@observable"]()).toExtend<Subscribable>();
 });
+
+/**
+ * A copy of RxJS's `InteropObservable`, which `from(day)` takes.
+ */
+interface InteropObservable {
+  [Symbol.observable]: () => Subscribable;
+}
+
+test("extension/subscribable is an RxJS interop observable", () => {
+  const day = yuga();
+
+  expectTypeOf(day).toExtend<InteropObservable>();
+  expectTypeOf(day[Symbol.observable]()).toExtend<Subscribable>();
+});

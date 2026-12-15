@@ -2070,7 +2070,7 @@ describe("Never throws", () => {
         try {
           (<(...args: unknown[]) => unknown>instance[method])(...args);
         } catch (error) {
-          thrown.add(`${id} ${at} ${zoneId} ${method}(${args.map(String)}): ${error}`);
+          thrown.add(`${id} ${at} ${zoneId} ${String(method)}(${args.map(String)}): ${error}`);
         }
       }
 

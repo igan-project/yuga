@@ -2,11 +2,20 @@ import { yuga } from "yugajs";
 import {
   notify,
   observableKeys,
+  readObservableKeys,
   stopper,
   toCallback,
   type Stop,
   type Subscriber,
 } from "../../observe.js";
+
+// NOTE: The declaration RxJS and `symbol-observable` ship, type-only and compatible with theirs: it
+// makes `Symbol.observable` a known key without a project having either installed.
+declare global {
+  interface SymbolConstructor {
+    readonly observable: symbol;
+  }
+}
 
 declare module "yugajs" {
   export namespace yuga {
@@ -52,6 +61,13 @@ declare module "yugajs" {
        * instance, which is the observable.
        */
       "@@observable"(): {
+        subscribe(observer: { next?(next: yuga.Yuga): void }): Stop;
+      };
+      /**
+       * The same, under the key of `Symbol.observable` (RxJS's `InteropObservable`), where a
+       * polyfill defines it before the extension is installed.
+       */
+      [Symbol.observable](): {
         subscribe(observer: { next?(next: yuga.Yuga): void }): Stop;
       };
     }
@@ -197,5 +213,5 @@ export const subscribable: yuga.Extension<undefined> = (_, yugaClass) => {
     },
   });
 
-  for (const key of observableKeys) Object.assign(yugaClass.prototype, { [key]: observable });
+  for (const key of readObservableKeys()) Object.assign(yugaClass.prototype, { [key]: observable });
 };
