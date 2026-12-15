@@ -80,6 +80,28 @@ const partlySkipped = (epoch: number, zone = Temporal.Now.timeZoneId()) => {
 };
 
 /**
+ * Whether a DST fall back of a part of an hour repeats part of the wall-clock hour of an epoch in a
+ * time zone (the system's by default): a transition within two hours of the epoch (at it included)
+ * back by an offset that isn't whole hours (Lord Howe's 30 minutes).
+ */
+const partlyRepeated = (epoch: number, zone = Temporal.Now.timeZoneId()) => {
+  const instant = Temporal.Instant.fromEpochMilliseconds(epoch).toZonedDateTimeISO(zone);
+
+  return [
+    instant.getTimeZoneTransition("previous"),
+    instant.getTimeZoneTransition("next"),
+    instant,
+  ].some((transition) => {
+    if (!transition || Math.abs(transition.epochMilliseconds - epoch) > 144e5) return false;
+
+    const change =
+      transition.offsetNanoseconds - transition.subtract({ nanoseconds: 1 }).offsetNanoseconds;
+
+    return change < 0 && change % 36e11 !== 0;
+  });
+};
+
+/**
  * Whether the system's time zone has an offset in seconds within a day of an epoch (local mean
  * time, Monrovia's -00:44:30 until 1972): `Date` truncates it to minutes, and so do Day.js and
  * Moment.js.
@@ -650,10 +672,14 @@ describe("Manipulate", () => {
       // Moment keeps them the same as yuga.
       // In an hour a DST gap only partly skips (Chatham's 02:45 to 03:45, Lord Howe's 30 minutes),
       // Moment's hour runs into the next one: those are checked for the instance alone, see #267
-      // (https://github.com/igan-project/yuga/issues/267).
+      // (https://github.com/igan-project/yuga/issues/267). In an hour a fall back of 30 minutes
+      // repeats a part of (Lord Howe), yuga's hour is the whole wall-clock one, 90 minutes long
+      // (see `wallBoundsOf`), and Moment's ends at the first 01:59:59.999.
       // An offset in seconds is Moment's in minutes (`secondsOffset`), the same.
       const oracle =
-        (unit === "h" && partlySkipped(epoch)) || secondsOffset(epoch) ? null : moment(epoch);
+        (unit === "h" && (partlySkipped(epoch) || partlyRepeated(epoch))) || secondsOffset(epoch)
+          ? null
+          : moment(epoch);
       const reference = (bound: "startOf" | "endOf", value: yuga.Yuga) =>
         oracle ? +oracle.clone()[bound](unit === "q" ? "Q" : unit) : +value;
 
@@ -661,6 +687,29 @@ describe("Manipulate", () => {
       expect(+end).toBeGreaterThanOrEqual(epoch);
       expect(+start).toBe(reference("startOf", start));
       expect(+end).toBe(reference("endOf", end));
+    });
+
+    it("should end an hour a DST fall back of 30 minutes partly repeats at its last wall clock", () => {
+      // NOTE: Lord Howe went back from 02:00+11:00 to 01:30+10:30 on 2004-03-28 and 2035-04-01, the
+      // hour of 01:00+11:00 includes the repeated 01:30, it ends at 02:00+10:30 (see `wallBoundsOf`).
+      for (const wall of ["2004-03-28T01:00", "2035-04-01T01:00"]) {
+        const zone = "Australia/Lord_Howe";
+        const start = Temporal.PlainDateTime.from(wall).toZonedDateTime(zone);
+        const repeated = start.add({ hours: 1 });
+        const end = start.add({ minutes: 90 });
+
+        expect(partlyRepeated(start.epochMilliseconds, zone)).toBe(true);
+
+        for (const instance of [start, repeated.subtract({ minutes: 1 }), repeated]) {
+          const result = yuga.tz(instance.epochMilliseconds, zone);
+
+          expect(+result.startOf("h")).toBe(start.epochMilliseconds);
+          expect(+result.endOf("h")).toBe(end.epochMilliseconds - 1);
+          expect(result.endOf("h").format("HH:mm:ss.SSS Z")).toBe("01:59:59.999 +10:30");
+        }
+
+        expect(+yuga.tz(end.epochMilliseconds, zone).startOf("h")).toBe(end.epochMilliseconds);
+      }
     });
 
     it("should contain an instance at a DST gap that partly skips its hour", () => {
@@ -691,6 +740,17 @@ describe("Manipulate", () => {
         const theirs = moment(epoch).startOf(key).add(1, key);
         // NOTE: An offset in seconds is Moment's in minutes (`secondsOffset`).
         const reference = secondsOffset(epoch) ? next : moved ? theirs.startOf(key) : theirs;
+
+        // NOTE: An hour a fall back of 30 minutes partly repeats is longer than an hour (Lord Howe's
+        // 01:00+11:00 to 02:00+10:30), the next one starts at the end and not an hour after the start.
+        if (unit === "h" && partlyRepeated(epoch)) {
+          const following = yuga(+instance.endOf(unit) + 1);
+
+          expect(+following.startOf(unit)).toBe(+following);
+          expect(+following.endOf(unit)).toBeGreaterThan(+following);
+
+          return;
+        }
 
         expect(+instance.endOf(unit) + 1).toBe(+next);
         expect(moved || +after.startOf(unit) === +after).toBe(true);
