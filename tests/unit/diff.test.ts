@@ -445,9 +445,15 @@ describe("diff", () => {
       // NOTE: A date that lands in a DST gap moves out of it (00:00 is 01:00 on the day Santiago
       // skips midnight): less than the whole amount is then between them, the same as Temporal's
       // `since`. Only a wall clock the add keeps is the amount back.
+      // NOTE: A start in the repeated hour of a DST end (Dublin, 1972-10-29 02:00 the second time,
+      // epoch 89172000000) keeps its wall clock a year later, but the anchor one year back is the
+      // first 02:00, an hour earlier: 1 year less an hour is between them (0.9999 years, and 0 whole
+      // ones, the same in Moment.js and Temporal's `since`). Only a start whose wall clock reads
+      // back as itself is the amount back.
       const whole =
         /^(ms|s|m|h)$/.test(unit) ||
-        added.format("HH:mm:ss.SSS") === instance.format("HH:mm:ss.SSS");
+        (added.format("HH:mm:ss.SSS") === instance.format("HH:mm:ss.SSS") &&
+          +yuga(instance.format("YYYY-MM-DDTHH:mm:ss.SSS")) === epoch);
 
       expect(+added).toBe(+expected);
       if (whole) expect(added.diff(instance, unit)).toBe(amount);
