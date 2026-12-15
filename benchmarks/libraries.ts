@@ -7,7 +7,7 @@ import "dayjs/locale/fr.js";
 import { DateTime, Settings } from "luxon";
 import moment, { type Moment } from "moment";
 import "moment/locale/fr.js";
-import { Bench } from "tinybench";
+import { Bench, type Task } from "tinybench";
 import type { TestContext } from "vitest";
 
 // NOTE: Day.js's plugins and yugajs's extensions are installed by each benchmark file, only the
@@ -189,23 +189,53 @@ const warm = new Bench({ iterations: 16, time: 0, warmup: false });
 for (const [index, fn] of warmers.entries()) warm.add(String(index), task(fn));
 await warm.run();
 
+type Completed = Extract<Task["result"], { state: "completed" }>;
+
+/**
+ * How many times `measure` times the floor, each after a garbage collection (odd, for a median).
+ */
+const rounds = 3;
+
 /**
  * Times a function on its own, as vitest's own provider would (a tinybench `Bench` with the same
- * clock), for a task measured apart from its group (`bench.from`).
+ * clock), for a task measured apart from its group (`bench.from`), and keeps the median of its
+ * rounds.
  *
  * NOTE: tinybench warms every task of a group before it times any, so a task timed in the group
  * also takes the garbage of the others' warmups. Timed here, after a garbage collection, the floor
  * only takes its own.
+ *
+ * NOTE: The floor and the tasks must be measured by the same estimator, as the report takes the
+ * floor's time off every task's. Every task is one round, so the floor is one round too, but the
+ * median of three: the typical round, as a task's is, that one hiccup of the machine (the CPU's
+ * frequency, a neighbor on a shared runner) cannot move. The fastest of the rounds, kept before,
+ * sat below where every task is measured: it made every net time too high, and a getter that costs
+ * no more than the loop around it (luxon's) beat the floor by up to 10%. The rounds are ranked by
+ * `throughput.mean`, the number the report reads (`hz`) and takes the floor's time from (`1 / hz`),
+ * not by `latency.mean`, which can rank them differently. With fewer completed rounds (aborted or
+ * failed), the middle of what is left would be the slower of two, so there is no floor: the group
+ * runs without the baseline task and the report subtracts nothing.
  */
 const measure = async (fn: () => unknown, time: number, signal: AbortSignal) => {
-  const floor = new Bench({ now: performance.now.bind(performance), signal, time });
+  const results: Completed[] = [];
 
-  floor.add("baseline", task(fn));
-  await floor.run();
+  for (let round = 0; round < rounds; round++) {
+    if (round) collect();
 
-  const [timed] = floor.tasks;
+    const floor = new Bench({ now: performance.now.bind(performance), signal, time });
 
-  return timed?.result.state === "completed" ? timed.result : undefined;
+    floor.add("baseline", task(fn));
+    // oxlint-disable-next-line no-await-in-loop -- the rounds must not overlap
+    await floor.run();
+
+    const [timed] = floor.tasks;
+
+    if (timed?.result.state === "completed") results.push(timed.result);
+  }
+
+  return results.length === rounds
+    ? results.toSorted((a, b) => a.throughput.mean - b.throughput.mean)[rounds >> 1]
+    : undefined;
 };
 
 /**
@@ -256,11 +286,14 @@ const idle = (): undefined => undefined;
  * The same as `compare`, for operations too fast to time one at a time (a few nanoseconds against
  * the timer's ~25 ns per sample): each sample makes `calls` calls, the times are per 100 calls.
  *
- * NOTE: The `baseline` is timed on its own right after a garbage collection (`compare` makes it
- * when `gc` is exposed, as it is to the benchmark worker, `vitest.config.ts`), before the group's
- * warmup, so no library's garbage is collected during its samples, and joins the group as a task
- * measured apart (`bench.from`). (A per-task `beforeAll` hook that collects right before the
- * baseline made tinybench time the loop as nothing, ~0.03 ns per call.)
+ * NOTE: The `baseline` is timed on its own, three rounds each after a garbage collection (`compare`
+ * makes them when `gc` is exposed, as it is to the benchmark worker, `vitest.config.ts`), before
+ * the group's warmup, so no library's garbage is collected during its samples, and the median round
+ * joins the group as a task measured apart (`bench.from`, see `measure`). A getter that costs no
+ * more than the loop around it (luxon's) ties the baseline within the noise of a round, above or
+ * below it: no task is faster than the floor, only measured at another moment. (A per-task
+ * `beforeAll` hook that collects right before the baseline made tinybench time the loop as nothing,
+ * ~0.03 ns per call.)
  */
 export const batch = (
   fns: Record<string, () => unknown>,
