@@ -157,6 +157,8 @@ beforeAll(() => {
   yuga.extend(customChronology, {
     calendars: {
       "fiscal-445": fiscal,
+      "lunar-code": lunisolar(true),
+      "lunar-plain": lunisolar(false),
       "fiscal-boom": broken({ fieldsOf: boom }),
       "fiscal-nan": broken({
         isoOf: () => ({ year: NaN, month: NaN, day: NaN }),
@@ -840,5 +842,107 @@ describe("customChronology registrations and years", () => {
     ).toBeNaN();
     expect(broke.diff(utc("2024-08-12").chronology(<never>"fiscal-add"), "year")).toBeNaN();
     expect(utc("2025-08-12").diff(utc("2024-08-12"), "year")).toBe(1);
+  });
+});
+
+const leap = (year: number) => year % 2 === 0;
+
+const lunarCode = (year: number, month: number) =>
+  !leap(year) || month <= 5
+    ? `M${String(month).padStart(2, "0")}`
+    : month === 6
+      ? "M05L"
+      : `M${String(month - 1).padStart(2, "0")}`;
+
+const lunarStart = (year: number) => base + 360 * (year - 2024) + 30 * Math.ceil((year - 2024) / 2);
+
+const pad = (value: number) => String(value).padStart(2, "0");
+
+/**
+ * A lunisolar calendar of 30-day months, with a leap month "M05L" after the fifth in the even years
+ * (13 months), from 2024-01-01.
+ */
+function lunisolar(codes: boolean): Calendar {
+  return {
+    fieldsOf: (iso) => {
+      let year = 2024 + floor((dayOf(iso) - base) / 375);
+
+      while (lunarStart(year + 1) <= dayOf(iso)) year++;
+      while (lunarStart(year) > dayOf(iso)) year--;
+
+      const days = dayOf(iso) - lunarStart(year);
+      const month = floor(days / 30) + 1;
+
+      return {
+        year,
+        month,
+        day: days - 30 * (month - 1) + 1,
+        monthCode: codes ? lunarCode(year, month) : undefined,
+      };
+    },
+    isoOf: ({ year, month, day }) => isoDate(lunarStart(year) + 30 * (month - 1) + day - 1),
+    addMonths: ({ year, month, day }, by) => {
+      let at = month + by;
+      let current = year;
+
+      while (at > (leap(current) ? 13 : 12)) {
+        at -= leap(current) ? 13 : 12;
+        current++;
+      }
+
+      while (at < 1) {
+        current--;
+        at += leap(current) ? 13 : 12;
+      }
+
+      return { year: current, month: at, day };
+    },
+    daysInMonth: () => 30,
+    monthsInYear: (year) => (leap(year) ? 13 : 12),
+  };
+}
+
+describe("customChronology years of a lunisolar calendar", () => {
+  const lunar = { "lunar-code": lunisolar(true), "lunar-plain": lunisolar(false) };
+  const at = (id: "lunar-code" | "lunar-plain", year: number, month: number, day: number) => {
+    const iso = lunar[id].isoOf({ year, month, day });
+
+    return utc(`${iso.year}-${pad(iso.month)}-${pad(iso.day)}`).chronology(<never>id);
+  };
+  const fields = (date: ReturnType<typeof at>) => [date.year(), date.month() + 1, date.date()];
+
+  it("should keep the month by its code when adding years", () => {
+    // NOTE: Month 7 (M06) of the leap year 2024, the same month is 6 in 2025.
+    const date = at("lunar-code", 2024, 7, 15);
+
+    expect(date.monthCode()).toBe("M06");
+    expect(fields(date.add(1, "year"))).toEqual([2025, 6, 15]);
+    expect(fields(date.add(2, "year"))).toEqual([2026, 7, 15]);
+    expect(fields(date.add(-1, "year"))).toEqual([2023, 6, 15]);
+  });
+
+  it("should constrain a leap month the year lacks to its base month", () => {
+    const date = at("lunar-code", 2024, 6, 15);
+
+    expect(date.monthCode()).toBe("M05L");
+    expect(fields(date.add(1, "year"))).toEqual([2025, 5, 15]);
+    expect(fields(date.add(2, "year"))).toEqual([2026, 6, 15]);
+  });
+
+  it("should keep the position without month codes", () => {
+    const date = at("lunar-plain", 2024, 7, 15);
+
+    expect(fields(date.add(1, "year"))).toEqual([2025, 7, 15]);
+    expect(fields(at("lunar-plain", 2024, 13, 15).add(1, "year"))).toEqual([2025, 12, 15]);
+  });
+
+  it("should count whole years between dates of the same month code", () => {
+    const date = at("lunar-code", 2024, 7, 15);
+    const later = date.add(1, "year");
+
+    expect(later.diff(date, "year")).toBe(1);
+    expect(date.diff(later, "year")).toBe(-1);
+    expect(later.add(-1, "day").diff(date, "year")).toBe(0);
+    expect(date.add(2, "year").diff(date, "year")).toBe(2);
   });
 });

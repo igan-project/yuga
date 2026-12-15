@@ -27,7 +27,8 @@ export interface CalendarFields extends CalendarDate {
 
   /**
    * The code of the month (`"M01"`), the same in every year, for `monthCode()` (`"M"` and the
-   * month's number by default).
+   * month's number by default). `add` of years keeps the month by it (a month the year lacks is its
+   * base month, `"M05L"` is `"M05"`), and by its position without it.
    */
   monthCode?: string;
 }
@@ -354,10 +355,21 @@ export const customChronology: yuga.Extension<CustomChronologyOptions> = (
 
     if (years) {
       const year = own.year + years;
-      const month = Math.min(
-        own.month,
-        count(() => calendar.monthsInYear(year))
-      );
+      const length = count(() => calendar.monthsInYear(year));
+      // NOTE: The month keeps its code ("constrain"): a leap month the year lacks is its base month,
+      // and a calendar without codes keeps the month's position.
+      const find = (code: string): number | undefined => {
+        for (let at = 1; at <= length; at++) {
+          const iso = read(() => calendar.isoOf({ year, month: at, day: 1 }), true);
+
+          if (iso && read(() => calendar.fieldsOf(iso))?.monthCode === code) return at;
+        }
+
+        return undefined;
+      };
+      const code = own.monthCode;
+      const month =
+        (code && (find(code) ?? find(code.replace(/L$/, "")))) || Math.min(own.month, length);
 
       date = read(() => ({
         year,
