@@ -39,6 +39,7 @@ const report = process.env["REPORT"]
         "default",
         vitestReport({
           outDir: "site",
+          floor: "baseline",
           subject: "yugajs",
           repository: "https://github.com/igan-project/yuga",
           footer: "yugajs is part of igan, a set of libraries for calendars and scheduling.",
@@ -87,6 +88,9 @@ export default defineConfig({
           // NOTE: The same time zone on every machine (CI's is UTC), so the system time zone has DST
           // and "add a day across DST" crosses it.
           env: { TZ: timeZone },
+          // NOTE: Exposes `gc` to the worker, which the benchmarks' `baseline` calls before its
+          // samples (see `batch` in `benchmarks/libraries.ts`). Nothing else uses it.
+          execArgv: ["--expose-gc"],
           // NOTE: Node.js loads the built bundle itself, as it does for consumers. Vitest's module
           // runner would turn every import between its files (an extension's `yuga`, the duration
           // plugin's `relativeWords`) into a getter, and charge every call to the benchmarks.

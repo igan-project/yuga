@@ -7,6 +7,7 @@ import "dayjs/locale/fr.js";
 import { DateTime, Settings } from "luxon";
 import moment, { type Moment } from "moment";
 import "moment/locale/fr.js";
+import { Bench } from "tinybench";
 import type { TestContext } from "vitest";
 
 // NOTE: Day.js's plugins and yugajs's extensions are installed by each benchmark file, only the
@@ -124,21 +125,73 @@ export const settle = (result: unknown): unknown => {
 };
 
 /**
+ * Collects garbage when `gc` is exposed (it is in the benchmark project), so a group of benchmarks
+ * starts without the garbage of the one before (its own warmup makes new garbage).
+ */
+const collect = (): void => (<{ gc?: () => void }>globalThis).gc?.();
+
+/**
  * A benchmark comparing the libraries that have an equivalent (keyed by name: yugajs, dayjs, luxon,
  * moment, date-fns and js-joda), in a short time so the whole suite stays fast. Each result is read
  * (see `settle`). Libraries without an equivalent are left out, a single one runs on its own.
  */
 export const compare =
-  (fns: Record<string, () => unknown>, time = 50) =>
-  async ({ bench }: TestContext): Promise<void> => {
-    const [first, ...rest] = Object.entries(fns).map(([name, fn]) =>
-      bench(name, () => settle(fn()))
-    );
+  (fns: Record<string, () => unknown>, time = 50, floor?: () => unknown) =>
+  async ({ bench, signal }: TestContext): Promise<void> => {
+    collect();
+    const measured = floor && (await measure(floor, time, signal));
+    const [first, ...rest] = [
+      ...(measured ? [bench.from("baseline", () => measured)] : []),
+      ...Object.entries(fns).map(([name, fn]) => bench(name, task(fn))),
+    ];
 
     if (!first) return;
+    collect();
     if (rest.length) await bench.compare(first, ...rest, { time });
     else await first.run({ time });
   };
+
+/**
+ * A benchmarked function: the call and the read of its result (see `settle`).
+ *
+ * NOTE: Every task, the floor too, is called from this one site, warmed below with more functions
+ * than V8 can inline at a call site. A site that only ever saw the floor would inline its empty
+ * loop away (~0.4 ns per call, against ~4 ns through the shared site).
+ */
+const task =
+  (fn: () => unknown): (() => unknown) =>
+  () =>
+    settle(fn());
+
+const warmers = [() => 0, () => "", () => null, () => ({}), () => [], () => true];
+
+for (const fn of warmers) task(fn)();
+
+// NOTE: tinybench's own call of a task is warmed the same way, or the first floor, the only task
+// that site has seen, would be inlined away too.
+const warm = new Bench({ iterations: 16, time: 0, warmup: false });
+
+for (const [index, fn] of warmers.entries()) warm.add(String(index), task(fn));
+await warm.run();
+
+/**
+ * Times a function on its own, as vitest's own provider would (a tinybench `Bench` with the same
+ * clock), for a task measured apart from its group (`bench.from`).
+ *
+ * NOTE: tinybench warms every task of a group before it times any, so a task timed in the group
+ * also takes the garbage of the others' warmups. Timed here, after a garbage collection, the floor
+ * only takes its own.
+ */
+const measure = async (fn: () => unknown, time: number, signal: AbortSignal) => {
+  const floor = new Bench({ now: performance.now.bind(performance), signal, time });
+
+  floor.add("baseline", task(fn));
+  await floor.run();
+
+  const [timed] = floor.tasks;
+
+  return timed?.result.state === "completed" ? timed.result : undefined;
+};
 
 /**
  * The number of calls in each sample of a `batch` benchmark.
@@ -165,14 +218,40 @@ const repeat =
 for (const fn of [() => 0, () => "", () => null, () => ({}), () => [], () => true]) repeat(fn)();
 
 /**
+ * The harness's own cost, an empty function through the same loop as every batch, run as the task
+ * named `baseline` in each batch's group of two or more libraries (a single-library batch runs on
+ * its own, as `compare` documents). `vitestReport({ floor: "baseline" })` (`vitest.config.ts`, a
+ * `@igan/vitest-report` option, off by default) makes the report compare by net time, the task's
+ * time taken off every other task's.
+ *
+ * NOTE: The floor covers the batch loop, the call and `settle`'s first check (it returns nothing).
+ * Each library's own result read is not subtracted and still differs by library, per call about
+ * 1.3-3.7 ns for a number, `Date` or luxon result and about 5.3-5.9 ns for a Day.js, Moment.js,
+ * yugajs or js-joda result, so the nets include that spread.
+ */
+const baseline = repeat(() => undefined);
+
+/**
  * The same as `compare`, for operations too fast to time one at a time (a few nanoseconds against
  * the timer's ~25 ns per sample): each sample makes `calls` calls, the times are per 100 calls.
+ *
+ * NOTE: The `baseline` is timed on its own right after a garbage collection (`compare` makes it
+ * when `gc` is exposed, as it is to the benchmark worker, `vitest.config.ts`), before the group's
+ * warmup, so no library's garbage is collected during its samples, and joins the group as a task
+ * measured apart (`bench.from`). (A per-task `beforeAll` hook that collects right before the
+ * baseline made tinybench time the loop as nothing, ~0.03 ns per call.)
  */
 export const batch = (
   fns: Record<string, () => unknown>,
   time?: number
-): ((context: TestContext) => Promise<void>) =>
-  compare(Object.fromEntries(Object.entries(fns).map(([name, fn]) => [name, repeat(fn)])), time);
+): ((context: TestContext) => Promise<void>) => {
+  const tasks = Object.fromEntries(Object.entries(fns).map(([name, fn]) => [name, repeat(fn)]));
+  // NOTE: Only the report (`REPORT=1`) knows the floor, other reporters would rank it as the
+  // fastest task, and the profile pass would graph an empty function.
+  const floor = import.meta.env["REPORT"] && !import.meta.env["VITEST_REPORT_PROFILE"];
+
+  return compare(tasks, time, floor && Object.keys(tasks).length > 1 ? baseline : undefined);
+};
 
 /**
  * A benchmark function compiled from its own source, where `$` is the given value.
