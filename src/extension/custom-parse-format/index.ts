@@ -403,17 +403,13 @@ const fromMatch = (
 
   const [year, month, date] = wall;
   // NOTE: Only read without a year, the rest default to the start of the year (or month).
-  // NOTE: perf, the system's time zone reads a `Date` (`Date.now` so fake timers apply).
+  // NOTE: The system's time zone is core's (read once), in the chronology of the config (see
+  // `yuga.$.calendar`). `Date.now` so fake timers apply.
   const now =
     year === undefined
-      ? timeZone === undefined && !$.calendar.fields
-        ? ((today) => [today.getFullYear(), today.getMonth(), today.getDate()])(
-            new Date(Date.now())
-          )
-        : // NOTE: In the chronology of the config (see `yuga.$.calendar`).
-          ((today) => [today.y, today.M, today.D])(
-            create(Date.now(), timeZone, $.localeOf(config).name, $.calendar.chronology?.(config))
-          )
+      ? ((today) => [today.y, today.M, today.D])(
+          create(Date.now(), timeZone, $.localeOf(config).name, $.calendar.chronology?.(config))
+        )
       : [];
   const values = [
     year ?? now[0]!,

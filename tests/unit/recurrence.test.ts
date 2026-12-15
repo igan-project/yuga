@@ -4,7 +4,7 @@ import { yuga } from "@/index.js";
 import { recurrence } from "@/plugin/recurrence/index.js";
 import { fc, test } from "@fast-check/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { checkRatio, inspect } from "./helpers.js";
+import { checkRatio, inspect, stubSystemZone } from "./helpers.js";
 
 yuga.plug(recurrence);
 
@@ -2305,5 +2305,21 @@ describe.runIf(inspect)("inspect", () => {
     expect(inspect!(yuga.recurrence(<never>{ freq: "never" }))).toBe(
       "Recurrence<Invalid Recurrence>"
     );
+  });
+});
+
+describe("The cached system time zone", () => {
+  it("should repeat in the zone core cached, not the live one", () => {
+    stubSystemZone("Europe/Berlin");
+
+    const rule = yuga.recurrence({ freq: "daily", count: 3 }, yuga("2024-03-30T09:00"));
+
+    expect(rule.all().map(Number)).toEqual(
+      yuga
+        .recurrence({ freq: "daily", count: 3 }, yuga.tz("2024-03-30T09:00", "Europe/Berlin"))
+        .all()
+        .map(Number)
+    );
+    expect(rule.all().map((date) => date.format("HH:mm"))).toEqual(["09:00", "09:00", "09:00"]);
   });
 });

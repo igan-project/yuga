@@ -8,6 +8,7 @@ import { shift } from "@/plugin/shift/index.js";
 import { test } from "@fast-check/vitest";
 import fc from "fast-check";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { stubSystemZone } from "./helpers.js";
 
 weeks(undefined, Yuga, yuga);
 dayOfYear(undefined, Yuga, yuga);
@@ -270,6 +271,20 @@ describe("Day", () => {
     expect(iso(at("2024-03-10T12:00", { day: "00:00" }, zone).startOf("day"))).toBe(
       iso(yuga("2024-03-10T12:00", { zone }).startOf("day"))
     );
+  });
+
+  it("should start a day at its own start where the same wall clock as UTC is out of range", () => {
+    const value = yuga.shifted("+275760-09-13T06:00", { day: "05:00" }, { zone: "Asia/Tokyo" });
+
+    expect(iso(value.startOf("day"))).toBe("+275760-09-12T20:00:00.000Z");
+  });
+
+  it("should start a system day at its own start where the same wall clock as UTC is out of range", () => {
+    stubSystemZone("Asia/Tokyo");
+
+    const value = yuga.shifted("+275760-09-13T06:00", { day: "05:00" });
+
+    expect(iso(value.startOf("day"))).toBe("+275760-09-12T20:00:00.000Z");
   });
 
   it("should accept a day with seconds", () => {
@@ -914,4 +929,23 @@ describe("Skipped days", () => {
       expect(value.startOf(unit).startOf(unit).valueOf()).toBe(value.startOf(unit).valueOf());
     }
   );
+});
+
+describe("A skipped start of the day in a named zone", () => {
+  it("should start the day at the transition", () => {
+    // NOTE: Sao Paulo's 2018-11-04 started at 01:00 (midnight was skipped), 03:00Z.
+    const value = yuga.shifted("2018-11-04T15:00:00Z", {}, { zone: "America/Sao_Paulo" });
+
+    expect(iso(value.startOf("day"))).toBe("2018-11-04T03:00:00.000Z");
+  });
+});
+
+describe("The cached system time zone", () => {
+  it("should start a skipped day in the zone core cached, not the live one", () => {
+    stubSystemZone("Europe/Berlin");
+
+    expect(iso(yuga.shifted("2024-03-31T12:00", { day: "02:30" }).startOf("day"))).toBe(
+      "2024-03-31T01:00:00.000Z"
+    );
+  });
 });

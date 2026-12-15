@@ -7,7 +7,6 @@ import {
   fieldsOf,
   fromEpoch,
   hasCalendar,
-  integer,
   isYuga,
   isUndefined,
   lengths,
@@ -120,9 +119,7 @@ const zoneNames: Record<string, [short?: Intl.DateTimeFormat, long?: Intl.DateTi
  * names.
  */
 const zoneNameOf = (instance: yuga.Yuga, long: boolean): string => {
-  // NOTE: The system's time zone is looked up on every call, it follows runtime changes to `TZ` the
-  // same as `Date`.
-  const zone = instance.$z ?? systemZoneId();
+  const zone = instance.$z ?? systemZoneId(instance.$e);
   const text = ((zoneNames[zone] ??= [])[+long] ??= new Intl.DateTimeFormat("en-US", {
     timeZone: zone,
     timeZoneName: long ? "long" : "short",
@@ -136,12 +133,8 @@ const zoneNameOf = (instance: yuga.Yuga, long: boolean): string => {
 
 /**
  * The offset of an instance in seconds east of UTC, cached along with its fields.
- *
- * NOTE: The cascade of other time zones computes it anyway, the system's is added on first use
- * (`getTimezoneOffset` slows the cascade).
  */
-const secondsOf = (instance: yuga.Yuga): number =>
-  (fieldsOf(instance)[8] ??= integer(-new Date(instance.$e).getTimezoneOffset() * 60));
+const secondsOf = (instance: yuga.Yuga): number => fieldsOf(instance)[8]!;
 
 /**
  * An instance at a fixed offset (see `Yuga#utcOffset`).
@@ -1459,7 +1452,20 @@ declare namespace yuga {
        */
       (parsable: Parsable, format: string, zone: string): Yuga;
       /**
-       * The system's time zone id (`"America/New_York"`).
+       * The system's time zone id (`"America/New_York"`). It is read once, and the fields of
+       * instances in the system's time zone come from it. Changing `TZ` at runtime isn't supported
+       * (Day.js and Luxon follow it): what still reads the live zone (`toString()`, parsing a
+       * non-ISO local string with `Date`) can then mix the old zone and the new one. Set `TZ`
+       * before the process starts, or use `.tz(zone)` for a time zone that changes.
+       *
+       * NOTE: When `Temporal` can't read the system's time zone (or reads it differently from
+       * `Date`), core follows `Date` in every epoch, but this (and `tz()`) gives the fixed offset
+       * (`"-05:00"`) `Date` has now, and a `Temporal` value is built with the fixed offset `Date`
+       * has at its instant. So `endOf("hour" | "minute" | "second")` in the repeated hour of a fall
+       * back ends one unit late (`startOf` is right), precise-diff and the recurrence, shift and
+       * interval plugins are exact only when both instants share an offset, the interval plugin's
+       * `formatRange` and `tz()` use the offset `Date` has now, and two offset changes within two
+       * days that cancel out are missed.
        */
       guess(): string;
       /**

@@ -16,7 +16,7 @@ import moment from "moment";
 import momentHijri from "moment-hijri";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import * as arb from "./arbitraries.js";
-import { checkRatio, useSystemZone } from "./helpers.js";
+import { checkRatio, stubSystemZone, useDateBackedZone, useSystemZone } from "./helpers.js";
 
 dayjs.extend(jalaliday);
 
@@ -2165,5 +2165,40 @@ describe("A rejected locale tag", () => {
     expect(yuga.locale("de-u-ca-hebrew")).toBe("de");
     expect(yuga.chronology()).toBe("hebrew");
     expect(yuga.utc("2024-05-15").locale("fr-u-ca-persian").chronology()).toBe("persian");
+  });
+});
+
+describe("The cached system time zone", () => {
+  it("should write the era in the zone core cached, not the live one", () => {
+    stubSystemZone("Pacific/Kiritimati");
+    // NOTE: The era after Heisei started on May 1st 2019, it is already there at +14:00.
+    const instant = Date.UTC(2019, 3, 30, 12);
+
+    expect(yuga.utc(instant).chronology("japanese").format("N")).toBe("Heisei");
+    expect(yuga(instant).chronology("japanese").format("N")).toBe("Reiwa");
+    expect(yuga(instant).chronology("japanese").format("N")).toBe(
+      yuga(instant).tz("Pacific/Kiritimati").chronology("japanese").format("N")
+    );
+  });
+});
+
+describe("A Date-backed system time zone", () => {
+  it("should read the calendar date at the offset Date has at the instant, like a named zone", () => {
+    // NOTE: May 1st 2019 starts the era Reiwa: 00:30 in New York (EDT), April 30th 23:30 an hour
+    // earlier (the winter offset Date has when the test runs).
+    const instant = Date.UTC(2019, 4, 1, 4, 30);
+    const named = yuga(instant).tz("America/New_York").chronology("japanese");
+
+    useDateBackedZone("America/New_York");
+
+    const date = yuga(instant).chronology("japanese");
+
+    expect([date.format("N"), date.monthCode(), date.dayOfYear(), date.daysInMonth()]).toEqual([
+      named.format("N"),
+      named.monthCode(),
+      named.dayOfYear(),
+      named.daysInMonth(),
+    ]);
+    expect(date.format("N")).toBe("Reiwa");
   });
 });

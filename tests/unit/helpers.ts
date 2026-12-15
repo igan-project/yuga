@@ -1,4 +1,4 @@
-import { expect, onTestFinished } from "vitest";
+import { expect, onTestFinished, vi } from "vitest";
 import { yuga } from "@/index.js";
 import { forgetSystemZone } from "@/internal.js";
 
@@ -148,3 +148,44 @@ export const useSystemZone = (zone: string): void => {
  * where Moment.js isn't.
  */
 export const inNewYork = (): boolean => Temporal.Now.timeZoneId() === "America/New_York";
+
+/**
+ * Makes yugajs's cached system time zone `zone` while the live one (`Date`, `Intl` and
+ * `Temporal.Now`) stays the runner's, by stubbing where the id is read from once. A module that
+ * still reads the live zone then disagrees with core.
+ */
+export const stubSystemZone = (zone: string | undefined): void => {
+  const stub = vi.spyOn(Temporal.Now, "timeZoneId").mockReturnValue(<string>zone);
+  // NOTE: core only trusts the id when `Date` has the same offsets, the stubbed `Date` has them.
+  const offset = vi.spyOn(Date.prototype, "getTimezoneOffset").mockImplementation(function (
+    this: Date
+  ) {
+    return (
+      -new Temporal.ZonedDateTime(BigInt(this.getTime()) * 1_000_000n, <string>zone)
+        .offsetNanoseconds / 6e10
+    );
+  });
+
+  forgetSystemZone();
+  yuga.tz.guess();
+  stub.mockRestore();
+  offset.mockRestore();
+  onTestFinished(forgetSystemZone);
+};
+
+/**
+ * Makes the system's time zone `zone` for `Date` (and `Intl`) while `Temporal` doesn't know it
+ * (`Etc/Unknown`): core then reads every offset from `Date` (the Date-backed fallback), the same
+ * rules as a named `zone`. The test's end sets both back.
+ */
+export const useDateBackedZone = (zone: string): void => {
+  useSystemZone(zone);
+
+  const stub = vi.spyOn(Temporal.Now, "timeZoneId").mockReturnValue("Etc/Unknown");
+
+  forgetSystemZone();
+  onTestFinished(() => {
+    stub.mockRestore();
+    forgetSystemZone();
+  });
+};

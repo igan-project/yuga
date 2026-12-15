@@ -1,4 +1,5 @@
 import type { yuga } from "./index.js";
+import type { Wall } from "./internal.js";
 import {
   calendar,
   daysInMonth,
@@ -43,6 +44,45 @@ export const setDefaultZone = (zone: string | undefined): void => {
  */
 const REGEX_PARSE =
   /^([+-]\d{6}|\d{4})(?!-?\d{3}(?!\d))[-/]?(\d{1,2})?[-/]?(\d{0,2})[t\s]*(\d{1,2})?:?(\d{1,2})?:?(\d{1,2})?[.:]?(\d+)?(Z|[+-]\d\d:?\d\d)?$/i;
+
+/**
+ * Perf, a local `YYYY-MM-DD` or `YYYY-MM-DD[T ]HH:mm[:ss[.SSS]]` (`T` in upper case) is read by
+ * position: no regex, no substrings. Any other shape, and a field out of its range (`24:00`, month
+ * `13`, `:60` is read here as `:59`, a fraction of 1, 2 or 4+ digits…), is `undefined`: it's read
+ * the slow way, the same as ever.
+ */
+const scan = (text: string): Wall | undefined => {
+  const wall: number[] = [];
+  let value = 0;
+
+  // NOTE: Only the lengths of the shapes (10, 16, 19 and 23) go on, an ISO 8601 string in UTC (20 or 24)
+  // and most invalid ones end here.
+  // (a longer one passes the shift, and ends at the first character past the mask).
+  if (!((8979456 >> text.length) & 1)) return;
+
+  for (let at = 0; at < text.length; at++) {
+    const code = text.charCodeAt(at);
+    const mask = "0000-00-00T00:00:00.000".charCodeAt(at);
+
+    if (mask === 48) {
+      if ((code ^ 48) > 9) return;
+      value = value * 10 + (code ^ 48);
+    } else if (code === mask || (mask === 84 && code === 32)) {
+      wall.push(value);
+      value = 0;
+    } else return;
+  }
+
+  const [year, month, date, hour = 0, minute = 0, second = 0, millisecond = 0] = [...wall, value];
+
+  return (month! - 1) >>> 0 < 12 &&
+    (date! - 1) >>> 0 < 31 &&
+    hour < 24 &&
+    minute < 60 &&
+    second < 61
+    ? [year!, month! - 1, date!, hour, minute, second - +(second === 60), millisecond]
+    : undefined;
+};
 
 /**
  * RFC 2822 (and RFC 5322) dates, without comments (see `uncomment`): `[ddd, ]D MMM YYYY HH:mm[:ss]`
@@ -116,6 +156,10 @@ export const utils: yuga.Utils = <yuga.Utils>{
   offsetWindow(epoch: number, timeZone: string): readonly [number, number, number] {
     try {
       // NOTE: A copy, core's windows are cached. Whole milliseconds, as core's epochs.
+      // NOTE: Not an empty id, core's key for a system zone `Temporal` doesn't read, whose windows
+      // are one millisecond wide (a walk of transitions would never end).
+      if (!timeZone) return [NaN, NaN, NaN];
+
       return [...offsetWindowOf(Math.trunc(epoch), timeZone)];
     } catch {
       return [NaN, NaN, NaN];
@@ -212,6 +256,10 @@ export const utils: yuga.Utils = <yuga.Utils>{
             : epoch - offsetMinutes((this.offset = text)) * 6e4;
         }
       }
+      const wall = scan(parsable);
+
+      if (wall) return fromWall(wall, timeZone);
+
       // NOTE: Strings in UTC or with an offset skip the regex, it can't match a `+` or a `-` after
       // the time separator (and backtracks a lot to find out). The offset and the separator are
       // found apart, as one regex (`[t\s].*<offset>$`) is quadratic on long runs of whitespace.

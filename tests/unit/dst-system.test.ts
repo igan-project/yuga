@@ -10,11 +10,8 @@ const { env } = (globalThis as unknown as { process: { env: Record<string, strin
 const zone = env["TZ"];
 
 /**
- * A yugajs of each test's own (with custom-parse-format): its cached id of the system's time zone
- * starts empty, whatever time zone the test before it left. A stale id after a runtime change of
- * `TZ` reads a repeated wall clock at its later epoch (#264,
- * https://github.com/igan-project/yuga/issues/264), the checks of a test would then depend on the
- * order the tests run in (`--sequence.shuffle.tests`).
+ * A yugajs of each test's own (with custom-parse-format): it reads the system's time zone once, on
+ * first use, so each test sets `TZ` before its module reads it.
  */
 let yuga: typeof Yuga;
 
