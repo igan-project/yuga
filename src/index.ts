@@ -776,7 +776,13 @@ export class Yuga {
   }
 
   toUTCString(): string {
-    return this.toDate().toUTCString();
+    // NOTE: perf, built from the UTC fields instead of through a `Date`. Years are signed and padded
+    // the same as `Date#toUTCString`, and invalid instances are "Invalid Date".
+    const [y, M, D, h, m, s, , d] = fieldsAt(this.$e, "UTC");
+
+    if (y! !== y!) return "Invalid Date";
+
+    return `${en.weekdays[d!]!.substring(0, 3)}, ${pad(D!)} ${en.months[M!]!.substring(0, 3)} ${y! < 0 ? "-" : ""}${pad(Math.abs(y!), 4)} ${pad(h!)}:${pad(m!)}:${pad(s!)} GMT`;
   }
 
   valueOf(): number {
