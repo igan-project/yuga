@@ -23,6 +23,9 @@ declare module "yugajs" {
       "fiscal-bare": true;
       "fiscal-late": true;
       "fiscal-count": true;
+      "fiscal-neg": true;
+      decimal: true;
+      thirteen: true;
     }
   }
 }
@@ -139,6 +142,8 @@ const boom = (): never => {
  */
 const zones = [undefined, "America/New_York"] as const;
 
+const utc = (text: string) => yuga(text, { zone: "UTC" });
+
 const make = (text: string, zone: string | undefined, id = "fiscal-445") =>
   (zone ? yuga.tz(text, zone) : yuga(text)).chronology(<"fiscal-445">id);
 
@@ -171,6 +176,16 @@ beforeAll(() => {
         fieldsOf: (iso: CalendarDate) => (late.fail ? boom() : fiscal.fieldsOf(iso)),
       }),
       "fiscal-count": broken({ monthsInYear: () => 12.5, daysInMonth: () => 28.5 }),
+      "fiscal-neg": broken({
+        fieldsOf: (iso: CalendarDate) => ({ ...fiscal.fieldsOf(iso), eraYear: -5 }),
+      }),
+      decimal: regular(10, 36),
+      thirteen,
+      // NOTE: The ISO base isn't an alternate calendar, refused (it would be ignored by the chronology
+      // extension's wrappers), in any casing.
+      gregory: fiscal,
+      GREGORY: fiscal,
+      iso8601: fiscal,
       // NOTE: Missing `monthsInYear`, not registered.
       "fiscal-incomplete": <Calendar>(<unknown>{ ...fiscal, monthsInYear: undefined }),
     },
@@ -497,30 +512,38 @@ describe("customChronology", () => {
 /**
  * A calendar of 13 months of 28 days, a year is 364 days from 2024-01-01.
  */
-const thirteen: Calendar = {
-  fieldsOf: (iso) => {
-    const days = dayOf(iso) - base;
-    const month = floor(days / 28);
+const thirteen: Calendar = regular(13, 28);
 
-    return {
-      year: 2024 + floor(month / 13),
-      month: month - 13 * floor(month / 13) + 1,
-      day: days - 28 * month + 1,
-    };
-  },
-  isoOf: ({ year, month, day }) => isoDate(base + 28 * ((year - 2024) * 13 + month - 1) + day - 1),
-  addMonths: ({ year, month, day }, months) => {
-    const index = year * 13 + month - 1 + months;
-    const at = floor(index / 13);
+/**
+ * A calendar of years of `months` months of `length` days, from 2024-01-01.
+ */
+function regular(months: number, length: number): Calendar {
+  return {
+    fieldsOf: (iso) => {
+      const days = dayOf(iso) - base;
+      const month = floor(days / length);
 
-    return { year: at, month: index - at * 13 + 1, day };
-  },
-  daysInMonth: () => 28,
-  monthsInYear: () => 13,
-  names: () => ({
-    months: Array.from({ length: 12 }, (_, at) => `Month ${at + 1}`),
-  }),
-};
+      return {
+        year: 2024 + floor(month / months),
+        month: month - months * floor(month / months) + 1,
+        day: days - length * month + 1,
+      };
+    },
+    isoOf: ({ year, month, day }) =>
+      isoDate(base + length * ((year - 2024) * months + month - 1) + day - 1),
+    addMonths: ({ year, month, day }, by) => {
+      const index = year * months + month - 1 + by;
+      const at = floor(index / months);
+
+      return { year: at, month: index - at * months + 1, day };
+    },
+    daysInMonth: () => length,
+    monthsInYear: () => months,
+    names: () => ({
+      months: Array.from({ length: 12 }, (_, at) => `Month ${at + 1}`),
+    }),
+  };
+}
 
 /**
  * A new copy of the library with the extensions installed, in an order.
@@ -574,6 +597,31 @@ describe.runIf(node)("customChronology installed with others", () => {
     expect(shifted.unshift().year()).toBe(2024);
   });
 
+  it.each([
+    ["chronology", "shift", "custom"],
+    ["chronology", "custom", "shift"],
+  ] as const)(
+    "should make a shifted instance in another calendar invalid in the order %s, %s, %s",
+    async (...order) => {
+      const lib = await fresh([...order], { "fiscal-445": fiscal });
+      const shifted = lib.shifted("2024-08-12T03:00", { year: "08-01" }, { zone: "UTC" });
+      const plain = lib("2024-08-12", { zone: "UTC" });
+
+      // NOTE: The same as in a built-in calendar.
+      expect(lib(shifted, { chronology: "persian" }).isValid()).toBe(false);
+      expect(lib(shifted, { chronology: <never>"fiscal-445" }).isValid()).toBe(false);
+      expect(lib(shifted, { chronology: <never>"fiscal-445" }).format()).toBe("Invalid Date");
+      expect(lib(shifted, { chronology: <never>"fiscal-445" }).year()).toBeNaN();
+      // NOTE: An instance in the ISO or a custom calendar is fine.
+      expect(lib(plain, { chronology: <never>"fiscal-445" }).format("YYYY-MM-DD")).toBe(
+        "2024-08-15"
+      );
+      expect(
+        lib(plain.chronology(<never>"fiscal-445"), { chronology: <never>"fiscal-445" }).isValid()
+      ).toBe(true);
+    }
+  );
+
   it("should stay inert with the shift plugin and without chronology", async () => {
     const lib = await fresh(["shift", "custom"], { "fiscal-445": fiscal });
     const date = lib("2024-08-12", { zone: "UTC" });
@@ -613,16 +661,14 @@ describe.runIf(node)("customChronology installed with others", () => {
     const lib = await fresh(["chronology", "custom"], {
       persian: fiscal,
       coptic: fiscal,
-      gregory: fiscal,
       thirteen,
     });
     const date = lib("2024-08-12", { zone: "UTC" });
 
     expect(date.chronology("persian").format("MMMM MMM D MMMM")).toBe("Period 8 P8 15 Period 8");
     expect(date.chronology("persian").year()).toBe(2024);
-    // NOTE: Arithmetic (Coptic) and ISO-fielded (Gregorian) built-ins too.
+    // NOTE: Arithmetic built-ins (Coptic) too.
     expect(date.chronology("coptic").format("MMMM")).toBe("Period 8");
-    expect(date.chronology("gregory").format("MMMM")).toBe("Period 8");
 
     for (let day = 0; day < 364; day += 14) {
       const month = lib(base * 864e5 + day * 864e5, { zone: "UTC" }).chronology(<never>"thirteen");
@@ -698,5 +744,76 @@ describe("customChronology edge cases", () => {
     expect(own.add(0.5, "quarter").month() - own.month()).toBe(1);
     expect(own.add(-0.5, "month").month() - own.month()).toBe(-1);
     expect(own.add(-0.5, "year").year() - own.year()).toBe(-1);
+  });
+});
+
+describe("customChronology registrations and years", () => {
+  it("should refuse gregory and iso8601, in any casing", () => {
+    const date = utc("2024-08-12");
+
+    for (const id of ["gregory", "iso8601", "GREGORY"] as const) {
+      const copy = date.chronology(<never>id);
+
+      expect(copy.format("YYYY-MM-DD MMMM")).toBe("2024-08-12 August");
+      expect(copy.toPlainDate()?.toString()).toBe("2024-08-12");
+      expect(copy.toString()).toBe(date.toString());
+      expect(copy.add(1, "month").format("YYYY-MM-DD")).toBe("2024-09-12");
+    }
+
+    // NOTE: Month 13 of a 12-month calendar is the ISO one's, it must not throw.
+    expect(utc("2024-12-31").chronology("gregory").add(1, "month").format("YYYY-MM-DD")).toBe(
+      "2025-01-31"
+    );
+    // NOTE: Other built-in ids stay registrable (see "should name the months of a registered…").
+  });
+
+  it("should write the sign of a negative era year apart from its digits", () => {
+    const date = utc("2024-08-12").chronology(<never>"fiscal-neg");
+
+    expect(date.format("yyyy")).toBe("-0005");
+    expect(date.format("YYYY N")).toBe("2024 Fiscal Year");
+  });
+
+  it("should count years of 10 months", () => {
+    const date = utc("2024-08-12").chronology(<never>"decimal");
+
+    expect(date.add(1, "year").diff(date, "year")).toBe(1);
+    expect(date.add(10, "month").diff(date, "years")).toBe(1);
+    expect(date.add(9, "month").diff(date, "year")).toBe(0);
+    expect(date.add(25, "month").diff(date, "year")).toBe(2);
+    expect(date.diff(date.add(1, "year"), "year")).toBe(-1);
+    expect(date.diff(date.add(1, "year").add(-1, "day"), "year")).toBe(0);
+    expect(date.add(1, "year").add(-1, "day").diff(date, "year")).toBe(0);
+    expect(date.add(5, "month").diff(date, "year", true)).toBeCloseTo(0.5, 5);
+    expect(date.diff(date.add(5, "month"), "year", { float: true })).toBeCloseTo(-0.5, 5);
+    expect(date.add(1, "year").diff(date, "quarter")).toBe(3);
+    expect(date.add(1, "year").diff(date, "month")).toBe(10);
+  });
+
+  it("should count years of 13 months", () => {
+    const date = utc("2024-01-01").chronology(<never>"thirteen");
+
+    expect(date.add(12, "month").diff(date, "year")).toBe(0);
+    expect(date.add(12, "month").year()).toBe(2024);
+    expect(date.add(13, "month").diff(date, "year")).toBe(1);
+    expect(date.add(1, "year").diff(date, "year")).toBe(1);
+  });
+
+  it("should keep the other counts of the year difference", () => {
+    const date = utc("2024-08-12").chronology(<never>"decimal");
+    const broke = utc("2025-08-12").chronology(<never>"fiscal-add");
+
+    // NOTE: The exact one counts ISO years, a plain or invalid other is read, a broken calendar
+    // and an invalid instance are `NaN`.
+    expect(date.add(1, "year").diff(date, "year", { exact: true })).toBeLessThan(1);
+    expect(date.diff("2023-08-12", "year")).toBeGreaterThanOrEqual(0);
+    expect(date.diff(NaN, "year")).toBeNaN();
+    expect(
+      yuga(NaN)
+        .chronology(<never>"decimal")
+        .diff(date, "year")
+    ).toBeNaN();
+    expect(broke.diff(utc("2024-08-12").chronology(<never>"fiscal-add"), "year")).toBeNaN();
+    expect(utc("2025-08-12").diff(utc("2024-08-12"), "year")).toBe(1);
   });
 });

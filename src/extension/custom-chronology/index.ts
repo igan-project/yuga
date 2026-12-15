@@ -108,7 +108,7 @@ export interface CustomChronologyOptions {
   /**
    * The calendars by id. A calendar missing one of the functions `fieldsOf`, `isoOf`, `addMonths`,
    * `daysInMonth` and `monthsInYear` isn't registered (its id is unknown, as any unknown id of
-   * `chronology()`).
+   * `chronology()`), and neither is `"gregory"` or `"iso8601"`.
    */
   calendars: Record<string, Calendar>;
 }
@@ -184,7 +184,9 @@ const dayOf = ({ year, month, day }: CalendarDate): number => {
  * isn't registered. The parsing of month names (`MMMM`) in other calendars is
  * `custom-parse-format`'s limit, use numbers.
  *
- * NOTE: A registered id replaces a built-in calendar of the same id.
+ * NOTE: A registered id replaces a built-in calendar of the same id (`"persian"`, `"coptic"`…),
+ * except `"gregory"` and `"iso8601"` (in any casing), the ISO calendar the others are read from:
+ * those are refused, like any unusable registration.
  */
 export const customChronology: yuga.Extension<CustomChronologyOptions> = (
   options,
@@ -201,7 +203,10 @@ export const customChronology: yuga.Extension<CustomChronologyOptions> = (
 
   try {
     for (const [id, calendar] of Object.entries(options.calendars))
+      // NOTE: `gregory` and `iso8601` are the ISO base the chronology extension reads fields from,
+      // not alternate calendars: they are refused (any casing, ids are read case-insensitively).
       if (
+        !/^(gregory|iso8601)$/i.test(id) &&
         ["fieldsOf", "isoOf", "addMonths", "daysInMonth", "monthsInYear"].every(
           (name) => typeof (<Record<string, unknown>>(<unknown>calendar))?.[name] === "function"
         )
@@ -246,10 +251,24 @@ export const customChronology: yuga.Extension<CustomChronologyOptions> = (
     if (!calendar) return before.fields!(instance, config);
 
     const writable = <{ $k: string; $e: number; $c?: number[]; $d?: null }>(<unknown>instance);
+    const parsable = config?.parsable;
 
     writable.$k = id;
 
     if (!instance.$v) return undefined;
+
+    // NOTE: A parsable instance in a chronology that isn't a calendar (a shifted one) isn't in this
+    // one: invalid, as it is in a built-in calendar (the shift plugin's rule, in any order).
+    if (
+      factory.isYuga(parsable) &&
+      hooks.chronology!({ chronology: <yuga.Chronology>parsable.$k }) !== parsable.$k
+    ) {
+      writable.$e = NaN;
+      writable.$c = undefined;
+      writable.$d = null;
+
+      return undefined;
+    }
 
     // NOTE: The ISO fields are built first, as the chronology extension does.
     writable.$c = undefined;
@@ -521,9 +540,40 @@ export const customChronology: yuga.Extension<CustomChronologyOptions> = (
 
     const own = fieldsOf(instance, calendar);
 
-    return String(own ? (Number.isInteger(own.eraYear) ? own.eraYear : own.year) : NaN).padStart(
-      4,
-      "0"
-    );
+    const year = own ? (Number.isInteger(own.eraYear) ? own.eraYear! : own.year) : NaN;
+
+    // NOTE: The sign apart from the digits (`-0005`).
+    return (year < 0 ? "-" : "") + String(Math.abs(year)).padStart(4, "0");
   });
+
+  const { diff } = prototype;
+
+  // NOTE: Core counts years as months over 12, a calendar's years have their own months.
+  prototype.diff = function (this: Instance, that, unit, how) {
+    const { float, exact } = how && typeof how === "object" ? how : { float: how };
+    // NOTE: The milliseconds from the other instance, `NaN` for an invalid pair.
+    const gap =
+      calendars.has(this.$k) && !exact && factory.$.unit(<string>unit) === "y"
+        ? diff.call(this, that, "millisecond")
+        : NaN;
+
+    if (gap !== gap) return diff.call(this, that, unit, how);
+
+    const from = Yuga.create(this.$e - gap, this.$z, this.$l, this.$k);
+    const sign = gap < 0 ? -1 : 1;
+    const anchor = (years: number) => from.add(years, "year").$e;
+    // NOTE: The whole years elapsed: the calendar years apart, a year fewer when `other`'s date in
+    // that year is past this instance.
+    let years = this.y - from.y;
+
+    if (anchor(years) * sign > this.$e * sign) years -= sign;
+
+    const start = anchor(years);
+
+    if (start !== start) return NaN;
+
+    const next = anchor(years + sign);
+
+    return (float ? years + (sign * (this.$e - start)) / (next - start) : years) + 0;
+  };
 };
