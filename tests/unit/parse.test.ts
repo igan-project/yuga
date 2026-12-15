@@ -21,6 +21,10 @@ yuga.extend(plainDateSupport);
 // NOTE: Loading a Moment.js locale makes it the global one.
 moment.locale("en");
 
+// NOTE: The reference is the regex's own reading: a lowercase `t` is the same separator there and the
+// scanner leaves it alone (a date alone gets a trailing `t`, the regex ignores it).
+const slow = (value: string) => (/[T ]/.test(value) ? value.replace(/[T ]/, "t") : value + "t");
+
 describe.concurrent("Parsing", () => {
   it("should compile formats with unclosed brackets in linear time", () => {
     // NOTE: 8 times the brackets take 8 times as long, 64 when each `[` scans to the end.
@@ -484,6 +488,114 @@ describe("Strings", () => {
 
   it.each(others)("should parse %j the same as Day.js", (value) => {
     expect(stateOf(yuga(value))).toEqual(stateOf(dayjs(value)));
+  });
+
+  describe("The fixed-width scanner", () => {
+    const dates = [
+      "2024-05-15",
+      "2024-02-29",
+      "2023-02-29",
+      "2024-02-30",
+      "2024-02-31",
+      "2024-04-31",
+      "2024-12-31",
+      "2024-01-01",
+      "0000-01-01",
+      "0050-07-25",
+      "0099-12-31",
+      "0100-01-01",
+      "1969-12-31",
+      "1900-01-01",
+      "1970-01-01",
+      "9999-12-31",
+      "2024-00-15",
+      "2024-13-15",
+      "2024-05-00",
+      "2024-05-32",
+      "2024-5-15",
+      "2024-05-1",
+      "2024-05-1x",
+      "2024/05/15",
+      "20240515",
+      "x024-05-15",
+    ];
+    const times = [
+      "00:00",
+      "10:20",
+      "23:59",
+      "24:00",
+      "25:00",
+      "10:60",
+      "10:20:00",
+      "10:20:30",
+      "10:20:59",
+      "10:20:60",
+      "10:20:61",
+      "23:59:60",
+      "10:20:30.000",
+      "10:20:30.5",
+      "10:20:30.05",
+      "10:20:30.123",
+      "10:20:30.1234",
+      "10:20:30.123456789",
+      "10:20:60.999",
+      "02:30",
+      "1:20",
+      "10:2",
+      "10:20:3",
+      "10-20",
+      "10:20:30,123",
+      "10:20:30.12x",
+    ];
+    // NOTE: A date with a time, in each separator the scanner reads (and the ones it leaves to the
+    // regex, the lowercase `t` and two spaces).
+    const strings = [
+      ...dates,
+      ...dates.flatMap((date) => times.flatMap((time) => [`${date}T${time}`, `${date} ${time}`])),
+    ];
+
+    it("should read the same as the regex for every shape, in the system's time zone", () => {
+      for (const value of strings) {
+        const expected = yuga(slow(value));
+        const actual = yuga(value);
+
+        expect([value, Object.is(+actual, +expected), actual.isValid()]).toEqual([
+          value,
+          true,
+          expected.isValid(),
+        ]);
+      }
+    });
+
+    it("should read the same as the regex in a time zone", () => {
+      for (const value of strings.filter((_, index) => index % 7 === 0)) {
+        for (const zone of ["Asia/Kolkata", "America/New_York", "UTC"]) {
+          expect([value, +yuga.tz(value, zone)]).toEqual([value, +yuga.tz(slow(value), zone)]);
+        }
+      }
+    });
+
+    it("should read a leap second as the second before it", () => {
+      expect(yuga("2024-05-15T10:20:60").second()).toBe(59);
+      expect(yuga("2024-05-15 10:20:60.500").millisecond()).toBe(500);
+    });
+
+    it("should read a nonexistent day as the Date constructor does", () => {
+      expect(+yuga("2024-02-30")).toBe(+new Date(2024, 1, 30));
+      expect(+yuga("2023-02-29 10:20")).toBe(+new Date(2023, 1, 29, 10, 20));
+    });
+
+    it("should read the years 0 to 99 as the years themselves", () => {
+      expect(yuga("0050-07-25 08:48").year()).toBe(50);
+      expect(yuga("0000-01-01").year()).toBe(0);
+    });
+
+    it("should leave anything else to the regex and to Date", () => {
+      expect(yuga("2024-05-15t10:20:30").format()).toBe(yuga("2024-05-15T10:20:30").format());
+      expect(+yuga("2024-05-15T10:20:30+05:45")).toBe(Date.parse("2024-05-15T10:20:30+05:45"));
+      expect(+yuga("2024-05-15  10:20")).toBe(+new Date(2024, 4, 15, 10, 20));
+      expect(yuga("x".repeat(42)).isValid()).toBe(false);
+    });
   });
 
   it("should read loose strings as local wall clocks, unlike Date", () => {
