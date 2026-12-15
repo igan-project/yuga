@@ -961,6 +961,32 @@ describe("customChronology hardening", () => {
         "Case-Id": fiscal,
         "code-number": code(13),
         "huge-year": broken({ monthsInYear: () => 1e12 }),
+        "trap-proxy": broken({
+          fieldsOf: () =>
+            new Proxy(
+              {},
+              {
+                get() {
+                  throw new Error("trap");
+                },
+              }
+            ),
+        }),
+        "trap-code": {
+          ...lunar,
+          fieldsOf: (iso) => ({
+            ...lunar.fieldsOf(iso),
+            get monthCode(): string {
+              throw new Error("trap");
+            },
+          }),
+        },
+        "far-year": broken({ fieldsOf: (iso: { year: number }) => ({ ...iso, year: 2e9 }) }),
+        "wide-year": {
+          ...fiscal,
+          fieldsOf: (iso) => ({ ...iso, year: iso.year * 4 }),
+          isoOf: (date) => ({ ...date, year: Math.trunc(date.year / 4) }),
+        },
         persian: fiscal,
       },
     });
@@ -972,6 +998,44 @@ describe("customChronology hardening", () => {
     expect(() => date.add(1, "year")).not.toThrow();
     expect(date.add(1, "year").isValid()).toBe(true);
     expect(date.add(1, "year").month()).toBe(date.month());
+  });
+
+  it("should not read a calendar's object more than once, nor throw from it", () => {
+    for (const id of ["trap-proxy", "trap-code"]) {
+      const date = utc("2024-08-12").chronology(<never>id);
+
+      expect(() => date.add(1, "year")).not.toThrow();
+      expect(() => date.monthCode()).not.toThrow();
+      expect(() => date.format("yyyy N")).not.toThrow();
+    }
+
+    expect(
+      utc("2024-08-12")
+        .chronology(<never>"trap-proxy")
+        .isValid()
+    ).toBe(false);
+    expect(
+      utc("2024-08-12")
+        .chronology(<never>"trap-code")
+        .isValid()
+    ).toBe(false);
+  });
+
+  it("should treat a year past the limit as invalid", () => {
+    expect(
+      utc("2024-08-12")
+        .chronology(<never>"far-year")
+        .isValid()
+    ).toBe(false);
+  });
+
+  it("should count no months across more years than the limit", () => {
+    const start = utc("-240000-06-01").chronology(<never>"wide-year");
+    const end = utc("240000-06-01").chronology(<never>"wide-year");
+
+    expect(start.isValid()).toBe(true);
+    expect(start.diff(end, "month")).toBeNaN();
+    expect(end.diff(start, "month")).toBeNaN();
   });
 
   it("should return invalid for a calendar of unbounded months", () => {

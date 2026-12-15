@@ -115,19 +115,35 @@ export interface CustomChronologyOptions {
 }
 
 /**
- * The calendar's date of a call: whole numbers (and a positive day and month for a calendar's
- * date), `undefined` for anything else or when it throws.
+ * The years a calendar's date can be in (the range of dates is about 273,790 years each way from
+ * 1970, a margin for calendars that count years differently).
  */
-const read = <T extends CalendarDate>(call: () => T, iso?: boolean): T | undefined => {
+const LIMIT = 1e6;
+
+/**
+ * The calendar's date of a call, copied once into a plain object (nothing of the calendar's own
+ * object is read again): whole numbers (and a positive day and month for a calendar's date) and a
+ * year within the limit, `undefined` for anything else or when it throws. A month code or an era
+ * that isn't a string, or an era year that isn't a whole number, is none.
+ */
+const read = (call: () => CalendarFields, iso?: boolean): CalendarFields | undefined => {
   try {
     const value = call();
-    const { year, month, day } = value;
+    const { year, month, day, monthCode, era, eraYear } = value;
 
     return Number.isInteger(year) &&
+      Math.abs(year) <= LIMIT &&
       Number.isInteger(month) &&
       Number.isInteger(day) &&
       (iso ? month >= 1 && month <= 12 && day >= 1 && day <= 31 : month >= 1 && day >= 1)
-      ? value
+      ? {
+          year,
+          month,
+          day,
+          monthCode: typeof monthCode === "string" ? monthCode : undefined,
+          era: typeof era === "string" ? era : undefined,
+          eraYear: Number.isInteger(eraYear) ? eraYear : undefined,
+        }
       : undefined;
   } catch {
     return undefined;
@@ -463,6 +479,8 @@ export const customChronology: yuga.Extension<CustomChronologyOptions> = (
 
     // NOTE: The months from the month of `a` to the one of `b`, by the years' months.
     let total = b.M - a.M;
+
+    if (!(Math.abs(a.y - b.y) <= LIMIT)) return NaN;
 
     for (let year = Math.min(a.y, b.y); year < Math.max(a.y, b.y); year++) {
       const length = count(() => calendar.monthsInYear(year));
