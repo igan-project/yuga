@@ -32,6 +32,8 @@ const base = () => yuga.utc("2024-05-15T10:00:00.000Z");
 /**
  * Loads fresh copies of the modules, so the observable key is read again.
  */
+const browser = typeof window !== "undefined";
+
 const load = async () => {
   vi.resetModules();
 
@@ -402,7 +404,9 @@ describe("subscribable", () => {
       expect((<{ "@@observable"(): unknown }>(<unknown>day))["@@observable"]()).toBe(day);
     });
 
-    it("should use the real symbol when Symbol.observable is present", async () => {
+    // NOTE: A browser doesn't load the module again (`vi.resetModules` only clears Node's), so it
+    // keeps the key it read first.
+    it.skipIf(browser)("should use the real symbol when Symbol.observable is present", async () => {
       const observable = Symbol("observable");
 
       Object.defineProperty(Symbol, "observable", { value: observable, configurable: true });
