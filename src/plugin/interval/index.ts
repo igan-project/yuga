@@ -402,14 +402,22 @@ const complete = (start: string, end: string): string => {
   return date.slice(0, date.length - endDate.length) + endDate + (endTime ? `T${endTime}` : "");
 };
 
-const isDuration = (part: string): boolean => /^[+-]?P/i.test(part);
+const isDuration = (part: string): boolean => {
+  const code = part.charCodeAt(0);
+
+  // NOTE: perf, `[+-]?P` in any case, without a regex.
+  return ((code === 43 || code === 45 ? part.charCodeAt(1) : code) | 32) === 112;
+};
 
 /**
  * An ISO 8601 interval, `start/end`, `start/duration` or `duration/end`.
  */
 const fromISO = (text: string): Interval => {
   // NOTE: A `/` in an annotation (`[Europe/Paris]`) is not the interval's.
-  const [start = "", end, extra] = text.split(/\/(?![^[]*\])/);
+  // NOTE: perf, without a `]` no `/` is in an annotation, the split needs no regex.
+  const [start = "", end, extra] = text.includes("]")
+    ? text.split(/\/(?![^[]*\])/)
+    : text.split("/");
 
   return end === undefined || extra !== undefined
     ? fromParts(null, null)
