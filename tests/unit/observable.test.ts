@@ -326,8 +326,12 @@ describe("observable", () => {
       const failure = new Error("failure");
 
       vi.stubGlobal("reportError", report);
-      vi.stubGlobal("window", {});
-      vi.stubGlobal("document", {});
+
+      // NOTE: A browser has both, and its `window` can't be redefined.
+      if (!browser) {
+        vi.stubGlobal("window", {});
+        vi.stubGlobal("document", {});
+      }
 
       const clock = yuga.every("second");
       const second = vi.fn<() => void>();
@@ -344,23 +348,26 @@ describe("observable", () => {
       expect(vi.getTimerCount()).toBe(1);
     });
 
-    it("should not use reportError without a window and a document (Deno ends the process)", () => {
-      const report = vi.fn<(error: unknown) => void>();
-      const error = vi.spyOn(console, "error").mockImplementation(() => {});
-      const failure = new Error("failure");
+    it.skipIf(browser)(
+      "should not use reportError without a window and a document (Deno ends the process)",
+      () => {
+        const report = vi.fn<(error: unknown) => void>();
+        const error = vi.spyOn(console, "error").mockImplementation(() => {});
+        const failure = new Error("failure");
 
-      vi.stubGlobal("reportError", report);
-      vi.stubGlobal("window", undefined);
-      vi.stubGlobal("document", undefined);
+        vi.stubGlobal("reportError", report);
+        vi.stubGlobal("window", undefined);
+        vi.stubGlobal("document", undefined);
 
-      yuga.every("second").subscribe(() => {
-        throw failure;
-      });
+        yuga.every("second").subscribe(() => {
+          throw failure;
+        });
 
-      expect(() => vi.advanceTimersByTime(1000)).not.toThrow();
-      expect(report).not.toHaveBeenCalled();
-      expect(error).toHaveBeenCalledExactlyOnceWith(failure);
-    });
+        expect(() => vi.advanceTimersByTime(1000)).not.toThrow();
+        expect(report).not.toHaveBeenCalled();
+        expect(error).toHaveBeenCalledExactlyOnceWith(failure);
+      }
+    );
 
     it("should fall back to console.error without reportError, and never rethrow", async () => {
       const error = vi.spyOn(console, "error").mockImplementation(() => {});
