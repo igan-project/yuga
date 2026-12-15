@@ -172,3 +172,20 @@ export const stubSystemZone = (zone: string | undefined): void => {
   offset.mockRestore();
   onTestFinished(forgetSystemZone);
 };
+
+/**
+ * Makes the system's time zone `zone` for `Date` (and `Intl`) while `Temporal` doesn't know it
+ * (`Etc/Unknown`): core then reads every offset from `Date` (the Date-backed fallback), the same
+ * rules as a named `zone`. The test's end sets both back.
+ */
+export const useDateBackedZone = (zone: string): void => {
+  useSystemZone(zone);
+
+  const stub = vi.spyOn(Temporal.Now, "timeZoneId").mockReturnValue("Etc/Unknown");
+
+  forgetSystemZone();
+  onTestFinished(() => {
+    stub.mockRestore();
+    forgetSystemZone();
+  });
+};

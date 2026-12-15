@@ -119,7 +119,7 @@ const zoneNames: Record<string, [short?: Intl.DateTimeFormat, long?: Intl.DateTi
  * names.
  */
 const zoneNameOf = (instance: yuga.Yuga, long: boolean): string => {
-  const zone = instance.$z ?? systemZoneId();
+  const zone = instance.$z ?? systemZoneId(instance.$e);
   const text = ((zoneNames[zone] ??= [])[+long] ??= new Intl.DateTimeFormat("en-US", {
     timeZone: zone,
     timeZoneName: long ? "long" : "short",
@@ -1459,8 +1459,9 @@ declare namespace yuga {
        * before the process starts, or use `.tz(zone)` for a time zone that changes.
        *
        * NOTE: When `Temporal` can't read the system's time zone (or reads it differently from
-       * `Date`), core follows `Date`, but this and the plugins use a fixed offset (`"-05:00"`)
-       * taken when the zone is first read, right apart from daylight saving time.
+       * `Date`), core follows `Date` in every epoch, but this (and `tz()`) gives the fixed offset
+       * (`"-05:00"`) `Date` has now, and a `Temporal` value is built with the fixed offset `Date`
+       * has at its instant.
        */
       guess(): string;
       /**

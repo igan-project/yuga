@@ -644,7 +644,7 @@ let intlName: yuga.Utils["intlName"];
 /**
  * `yuga.tz.guess`, core's system time zone (read once), set when the extension is installed.
  */
-let guess: () => string;
+let guess: (epoch?: number) => string;
 
 /**
  * A part of the date of epoch milliseconds as `Intl` writes it in a locale, calendar and time zone,
@@ -702,7 +702,7 @@ const instancePartOf = (
   partOf(
     locale,
     idOf(instance.$k) || "gregory",
-    instance.$z ?? guess(),
+    instance.$z ?? guess(instance.$e),
     instance.$e,
     type,
     style,
@@ -787,7 +787,7 @@ export const chronology: yuga.Extension<undefined> = (_, Yuga, factory) => {
   const { calendar: hooks, formatToken, isoWallOf } = factory.$;
 
   intlName = factory.$.intlName;
-  guess = factory.tz.guess;
+  guess = <typeof guess>factory.tz.guess;
   const { daysInMonth } = prototype;
   const fromWall = <(wall: number[], zone?: string, prefer?: Instance) => number>factory.$.fromWall;
 

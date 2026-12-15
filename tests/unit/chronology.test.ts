@@ -16,7 +16,7 @@ import moment from "moment";
 import momentHijri from "moment-hijri";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import * as arb from "./arbitraries.js";
-import { checkRatio, stubSystemZone, useSystemZone } from "./helpers.js";
+import { checkRatio, stubSystemZone, useDateBackedZone, useSystemZone } from "./helpers.js";
 
 dayjs.extend(jalaliday);
 
@@ -2179,5 +2179,26 @@ describe("The cached system time zone", () => {
     expect(yuga(instant).chronology("japanese").format("N")).toBe(
       yuga(instant).tz("Pacific/Kiritimati").chronology("japanese").format("N")
     );
+  });
+});
+
+describe("A Date-backed system time zone", () => {
+  it("should read the calendar date at the offset Date has at the instant, like a named zone", () => {
+    // NOTE: May 1st 2019 starts the era Reiwa: 00:30 in New York (EDT), April 30th 23:30 an hour
+    // earlier (the winter offset Date has when the test runs).
+    const instant = Date.UTC(2019, 4, 1, 4, 30);
+    const named = yuga(instant).tz("America/New_York").chronology("japanese");
+
+    useDateBackedZone("America/New_York");
+
+    const date = yuga(instant).chronology("japanese");
+
+    expect([date.format("N"), date.monthCode(), date.dayOfYear(), date.daysInMonth()]).toEqual([
+      named.format("N"),
+      named.monthCode(),
+      named.dayOfYear(),
+      named.daysInMonth(),
+    ]);
+    expect(date.format("N")).toBe("Reiwa");
   });
 });

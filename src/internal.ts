@@ -232,35 +232,44 @@ export const timeClip = (epoch: number): number =>
  * `systemZone` is the key the offsets are read by (`offsetWindowOf`): the id of a time zone
  * `Temporal` knows and agrees with `Date` on, or `""` for one it doesn't (`Etc/Unknown`, a fixed
  * `TZ` such as `EST5` that `Temporal` reads as UTC): the offsets and wall clocks then come from
- * `Date`, right in every epoch. `systemFixed` is then the offset `Date` has now (`"+05:30"`), the
- * id for what only builds a `Temporal` value, right apart from daylight saving time.
+ * `Date`, right in every epoch. What only builds a `Temporal` value (`systemZoneId`) then gets the
+ * fixed offset `Date` has at the epoch (`"+05:30"`, to the minute), right in every epoch too.
  */
 let systemZone: string | undefined;
-let systemFixed = "";
 
 const systemKey = (): string => (systemZone ??= readSystemZone());
 
-export const systemZoneId = (): string => systemKey() || systemFixed;
+/**
+ * Whether the system's time zone is read from `Date` (see `systemZone`).
+ */
+export const isDateBacked = (): boolean => !systemKey();
+
+/**
+ * The id of the system's time zone for `Temporal`: the time zone itself, or the offset `Date` has
+ * at `epoch` (valid, now when missing) as a fixed time zone for a system time zone `Temporal`
+ * doesn't have (see `systemZone`).
+ */
+export const systemZoneId = (epoch?: number): string => {
+  if (systemKey()) return systemZone!;
+
+  const minutes = Math.round(offsetWindowOf(epoch ?? Date.now(), "")[2] / 6e4) || 0;
+
+  return zoneIdOf(
+    `${minutes < 0 ? "-" : "+"}${String(Math.trunc(Math.abs(minutes) / 60)).padStart(2, "0")}:${String(Math.abs(minutes) % 60).padStart(2, "0")}`
+  );
+};
 
 const readSystemZone = (): string => {
   const id = zoneIdOf(Temporal.Now.timeZoneId());
   const agrees = (epoch: number) =>
     Math.round(-new Date(epoch).getTimezoneOffset() * 6e4) === offsetWindowOf(epoch, id)[2];
 
-  if (id && agrees(1.7672e12) && agrees(1.7829e12)) return id;
-
-  const minutes = -Math.round(new Date().getTimezoneOffset());
-
-  systemFixed = zoneIdOf(
-    `${minutes < 0 ? "-" : "+"}${String(Math.trunc(Math.abs(minutes) / 60)).padStart(2, "0")}:${String(Math.abs(minutes) % 60).padStart(2, "0")}`
-  );
-
-  return "";
+  return id && agrees(1.7672e12) && agrees(1.7829e12) ? id : "";
 };
 
 /**
  * Builds the zoned date time of epoch milliseconds, `null` when invalid. An `undefined` time zone
- * is the system's (`systemZoneId`).
+ * is the system's (`systemZoneId`, at the epoch).
  *
  * NOTE: This is the only place instances build a `Temporal.ZonedDateTime`, see `Yuga#$T`.
  */
@@ -269,7 +278,7 @@ export const fromEpoch = (
   timeZone: string | undefined
 ): Temporal.ZonedDateTime | null =>
   epoch === epoch
-    ? new Temporal.ZonedDateTime(BigInt(epoch) * 1_000_000n, timeZone ?? systemZoneId())
+    ? new Temporal.ZonedDateTime(BigInt(epoch) * 1_000_000n, timeZone ?? systemZoneId(epoch))
     : null;
 
 /**
@@ -299,6 +308,30 @@ const offsetWindows = new Map<string, ZoneWindows>();
  */
 let lastZone: string | undefined;
 let lastWindows: ZoneWindows;
+
+/**
+ * The offset of `Date` (the system's time zone) at valid epoch milliseconds, in milliseconds.
+ *
+ * NOTE: `Date`'s getters and constructor use the exact offset (seconds before 1883), where
+ * `getTimezoneOffset` has whole minutes: the wall clock as UTC, less the epoch. `setUTCFullYear`
+ * reads the years 0 to 99 as they are. The edges of the range have no wall clock.
+ */
+const dateOffsetAt = (at: number): number => {
+  const date = new Date(at);
+  const wall = new Date(0);
+
+  wall.setUTCFullYear(date.getFullYear(), date.getMonth(), date.getDate());
+
+  const offset =
+    wall.setUTCHours(
+      date.getHours(),
+      date.getMinutes(),
+      date.getSeconds(),
+      date.getMilliseconds()
+    ) - at;
+
+  return offset === offset ? offset : Math.round(-date.getTimezoneOffset() * 6e4);
+};
 
 /**
  * The UTC offset in milliseconds of valid epoch milliseconds in a time zone (not the system's),
@@ -337,30 +370,16 @@ export const offsetWindowOf = (epoch: number, timeZone: string): OffsetWindow =>
   while (window && (epoch < window[0] || epoch >= window[1]));
 
   if (!window) {
-    // NOTE: The system's time zone when `Temporal` doesn't have it (see `systemZone`): the offset
-    // `Date` has at the epoch, for that epoch only (a window no other epoch is in, not cached).
+    // NOTE: The system's time zone when `Temporal` doesn't have it (see `systemZone`): `Date`'s
+    // offset. The window is the day either side of the epoch when `Date` has the same offset at both
+    // ends (no transition in it, and none of the offset's own seconds changing, see
+    // `wallBoundsOf`), and the epoch alone otherwise. Not cached.
     if (!timeZone) {
-      // NOTE: `Date`'s getters and constructor use the exact offset (seconds before 1883), where
-      // `getTimezoneOffset` has whole minutes: the wall clock as UTC, less the epoch. `setUTCFullYear`
-      // reads the years 0 to 99 as they are. The edges of the range have no wall clock.
-      const date = new Date(epoch);
-      const wall = new Date(0);
+      const offset = dateOffsetAt(epoch);
 
-      wall.setUTCFullYear(date.getFullYear(), date.getMonth(), date.getDate());
-
-      const offset =
-        wall.setUTCHours(
-          date.getHours(),
-          date.getMinutes(),
-          date.getSeconds(),
-          date.getMilliseconds()
-        ) - epoch;
-
-      return [
-        epoch,
-        epoch + 1,
-        offset === offset ? offset : Math.round(-date.getTimezoneOffset() * 6e4),
-      ];
+      return dateOffsetAt(epoch - 864e5) === offset && dateOffsetAt(epoch + 864e5) === offset
+        ? [epoch - 864e5, epoch + 864e5, offset]
+        : [epoch, epoch + 1, offset];
     }
 
     // NOTE: The previous transition is strictly before, a nanosecond later it includes a transition
@@ -393,7 +412,6 @@ export const offsetWindowOf = (epoch: number, timeZone: string): OffsetWindow =>
  */
 export const forgetSystemZone = (): void => {
   systemZone = undefined;
-  systemFixed = "";
 };
 
 /**

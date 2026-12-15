@@ -6,7 +6,7 @@ import { recurrence } from "@/plugin/recurrence/index.js";
 import { shift } from "@/plugin/shift/index.js";
 import moment from "moment";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import { stubSystemZone, useSystemZone } from "./helpers.js";
+import { stubSystemZone, useDateBackedZone, useSystemZone } from "./helpers.js";
 
 yuga.plug(parseZone);
 yuga.plug(shift);
@@ -383,5 +383,122 @@ describe("A system time zone Date has the rules of", () => {
     stubSystemZone("America/New_York");
 
     expect(yuga.tz.guess()).toBe("America/New_York");
+  });
+});
+
+describe("A Date-backed system time zone follows Date's offset at every epoch", () => {
+  // NOTE: The epochs and the units of each case: at New York's local mean time (seconds), in both
+  // halves of 2024, at its spring forward and fall back, and at Lord Howe's 30-minute changes.
+  const cases: [string, number[]][] = [
+    ["America/New_York", [Date.UTC(1850, 5, 15, 12, 30, 15, 123), Date.UTC(1850, 0, 1, 0, 0, 59)]],
+    ["America/New_York", [Date.UTC(2024, 0, 15, 12, 30, 15), Date.UTC(2024, 6, 15, 12, 30, 15)]],
+    [
+      "America/New_York",
+      [
+        Date.UTC(2024, 2, 10, 6, 59, 59, 999),
+        Date.UTC(2024, 2, 10, 7, 0, 0, 1),
+        Date.UTC(2024, 2, 10, 7, 30),
+        Date.UTC(2024, 10, 3, 6, 15, 30),
+        Date.UTC(2024, 10, 3, 6, 59, 59, 999),
+        Date.UTC(2024, 10, 3, 7, 0),
+      ],
+    ],
+    [
+      "Australia/Lord_Howe",
+      [
+        Date.UTC(2024, 0, 15, 2, 45, 12),
+        Date.UTC(2024, 6, 15, 2, 45, 12),
+        Date.UTC(2024, 3, 6, 14, 29, 59, 999),
+        Date.UTC(2024, 3, 6, 14, 30),
+        Date.UTC(2024, 3, 6, 14, 45),
+        Date.UTC(2024, 3, 6, 15, 29, 59),
+        Date.UTC(2024, 3, 6, 15, 30),
+        Date.UTC(2024, 9, 5, 15, 29, 59, 999),
+        Date.UTC(2024, 9, 5, 15, 30),
+        Date.UTC(2024, 9, 5, 16, 0),
+        Date.UTC(2024, 9, 5, 16, 30),
+      ],
+    ],
+  ];
+
+  it.each(cases)("should start and end the hour, minute and second like %s", (id, epochs) => {
+    const named = epochs.map((epoch) => yuga(epoch).tz(id));
+
+    useDateBackedZone(id);
+
+    for (const [index, epoch] of epochs.entries()) {
+      const instance = yuga(epoch);
+
+      for (const unit of ["hour", "minute", "second"] as const) {
+        expect(
+          [epoch, unit, instance.startOf(unit).valueOf(), instance.endOf(unit).valueOf()],
+          `${id} ${epoch}`
+        ).toEqual([
+          epoch,
+          unit,
+          named[index]!.startOf(unit).valueOf(),
+          named[index]!.endOf(unit).valueOf(),
+        ]);
+      }
+    }
+  });
+
+  it("should start the minute of New York's local mean time at its second 0", () => {
+    useDateBackedZone("America/New_York");
+
+    const start = yuga(Date.UTC(1850, 5, 15, 12, 30, 15)).startOf("minute");
+
+    expect([start.minute(), start.second()]).toEqual([34, 0]);
+  });
+
+  it("should start the hour of Lord Howe's summer at its 30 minutes", () => {
+    useDateBackedZone("Australia/Lord_Howe");
+
+    const instance = yuga(Date.UTC(2024, 0, 15, 2, 45));
+
+    expect(instance.format()).toBe("2024-01-15T13:45:00+11:00");
+    expect(instance.startOf("hour").format()).toBe("2024-01-15T13:00:00+11:00");
+    expect(instance.endOf("hour").format()).toBe("2024-01-15T13:59:59+11:00");
+  });
+
+  it("should name the offset it reads, as utcOffset does", () => {
+    useDateBackedZone("America/New_York");
+
+    expect([
+      yuga(Date.UTC(2024, 0, 15, 12)).offsetName(),
+      yuga(Date.UTC(2024, 6, 15, 12)).offsetName(),
+      yuga(Date.UTC(2024, 6, 15, 12)).offsetName("long"),
+      yuga(Date.UTC(1850, 5, 15, 12)).offsetName(),
+    ]).toEqual(["GMT-5", "GMT-4", "GMT-04:00", "GMT-4:56"]);
+  });
+
+  it.each(["day", "week", "month", "quarter", "year"] as const)(
+    "should count the %s of an exact diff at the summer offset like New York",
+    (unit) => {
+      // NOTE: Both in the summer, at 00:00 and 03:15 in New York (the winter offset is the fixed
+      // one Date has when the test runs, it puts the first on the day before).
+      const a = Date.UTC(2024, 5, 1, 4);
+      const b = Date.UTC(2024, 6, 1, 7, 15);
+      const named = [yuga(a).tz("America/New_York"), yuga(b).tz("America/New_York")];
+      const expected = [
+        named[1]!.diff(named[0]!, unit, { exact: true, float: true }),
+        named[0]!.diff(named[1]!, unit, { exact: true, float: true }),
+      ];
+
+      useDateBackedZone("America/New_York");
+
+      expect([
+        yuga(b).diff(yuga(a), unit, { exact: true, float: true }),
+        yuga(a).diff(yuga(b), unit, { exact: true, float: true }),
+      ]).toEqual(expected);
+    }
+  );
+
+  it("should give Temporal the offset of the instant", () => {
+    useDateBackedZone("America/New_York");
+
+    expect(yuga(Date.UTC(2024, 6, 15, 12)).toTemporal()?.hour).toBe(8);
+    expect(yuga(Date.UTC(2024, 0, 15, 12)).toTemporal()?.hour).toBe(7);
+    expect(yuga(Date.UTC(1850, 5, 15, 12)).toTemporal()?.hour).toBe(7);
   });
 });
