@@ -165,42 +165,18 @@ const repeat =
 for (const fn of [() => 0, () => "", () => null, () => ({}), () => [], () => true]) repeat(fn)();
 
 /**
- * The harness's own cost, run as the task named `baseline` in each batch's group of two or more
- * libraries (a single-library batch runs on its own, as `compare` documents). `vitestReport({
- * floor: "baseline" })` (`vitest.config.ts`, a `@igan/vitest-report` option, off by default) makes
- * the report compare by net time, the task's time taken off every other task's.
+ * The harness's own cost, an empty function through the same loop as every batch, run as the task
+ * named `baseline` in each batch's group of two or more libraries (a single-library batch runs on
+ * its own, as `compare` documents). `vitestReport({ floor: "baseline" })` (`vitest.config.ts`, a
+ * `@igan/vitest-report` option, off by default) makes the report compare by net time, the task's
+ * time taken off every other task's.
  *
- * It goes through the same loop and `settle` as every batch and returns a constant: the result of
- * the batch's subject (`yugajs`, else the first library), made once, so `settle` walks the same
- * chain for it as for the subject's own results. Measured per call (Node, polymorphic call site),
- * `settle` costs ~1.5 ns for `undefined` or a number, ~2 ns for a `Date`, ~3.5 ns for luxon's
- * `DateTime` and ~5.5-6 ns for a Day.js, Moment.js, yugajs or js-joda result (that includes the
- * field read). The floor of an empty function would miss that, 2-4 ns of a 100-call sample's tens
- * of nanoseconds per call. The other libraries' results can still walk a longer or shorter chain
- * than the subject's, a difference the floor cannot cover for all of them at once.
- *
- * NOTE: The constant is made on the first call (the warmup), not when the batch is defined, so it
- * sees the same state (time zone, locale) as the libraries' own first calls. It is read inside the
- * function the loop calls, not captured as a constant of its own: a function returning a constant
- * let V8 collapse the loop into ~1 ns per call, below the cost of a real call.
+ * NOTE: The floor covers the batch loop, the call and `settle`'s first check (it returns nothing).
+ * Each library's own result read is not subtracted and still differs by library, per call about
+ * 1.3-3.7 ns for a number, `Date` or luxon result and about 5.3-5.9 ns for a Day.js, yugajs or
+ * js-joda result, so the nets include that spread.
  */
-const baselineOf = (fns: Record<string, () => unknown>): (() => unknown) => {
-  const subject = fns["yugajs"] ?? Object.values(fns)[0];
-  let constant: unknown;
-  let made = false;
-  const make = (): unknown => {
-    made = true;
-    try {
-      constant = subject?.();
-    } catch {
-      constant = undefined;
-    }
-
-    return constant;
-  };
-
-  return repeat(() => (made ? constant : make()));
-};
+const baseline = repeat(() => undefined);
 
 /**
  * The same as `compare`, for operations too fast to time one at a time (a few nanoseconds against
@@ -214,10 +190,7 @@ export const batch = (
   time?: number
 ): ((context: TestContext) => Promise<void>) => {
   const tasks = Object.fromEntries(Object.entries(fns).map(([name, fn]) => [name, repeat(fn)]));
-  return compare(
-    Object.keys(tasks).length > 1 ? { baseline: baselineOf(fns), ...tasks } : tasks,
-    time
-  );
+  return compare(Object.keys(tasks).length > 1 ? { baseline, ...tasks } : tasks, time);
 };
 
 /**
