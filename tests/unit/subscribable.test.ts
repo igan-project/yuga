@@ -124,6 +124,41 @@ describe("subscribable", () => {
       expect(Object.getOwnPropertyNames(day).includes("add")).toBe(false);
     });
 
+    it("should leave the results of a stopped or non-deep subscription without wrappers", () => {
+      const day = base();
+      const stop = day.subscribe(() => {});
+
+      stop();
+
+      const stopped = day.add(1, "day").add(1, "day");
+      const shallow = base();
+
+      shallow.subscribe(() => {});
+
+      const derived = shallow.add(1, "day");
+
+      expect(Object.getOwnPropertyNames(stopped).includes("add")).toBe(false);
+      expect(Object.getOwnPropertyNames(derived).includes("add")).toBe(false);
+      expect(Object.getOwnPropertyNames(derived.add(1, "day")).includes("add")).toBe(false);
+    });
+
+    it("should notify once when a subscriber calls a method of the previous instance", () => {
+      const day = base();
+      const calls: string[] = [];
+
+      day.subscribe((next, previous) => {
+        calls.push(next.toISOString());
+        previous.startOf("day");
+      });
+
+      expect(() => day.add(1, "hour")).not.toThrow();
+      expect(calls).toEqual(["2024-05-15T11:00:00.000Z"]);
+
+      day.add(1, "hour");
+
+      expect(calls).toHaveLength(2);
+    });
+
     it("should not patch the prototype", () => {
       const before = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(base()), "add");
 
@@ -272,11 +307,11 @@ describe("subscribable", () => {
   });
 
   describe("a subscriber that throws", () => {
-    it("should let the method return, call the others, and rethrow in a microtask", () => {
-      const queued: (() => void)[] = [];
+    it("should let the method return, call the others, and report the error with reportError", () => {
+      const report = vi.fn<(error: unknown) => void>();
       const failure = new Error("failure");
 
-      vi.stubGlobal("queueMicrotask", (task: () => void) => queued.push(task));
+      vi.stubGlobal("reportError", report);
 
       const day = base();
       const second = vi.fn<(...args: unknown[]) => void>();
@@ -290,40 +325,69 @@ describe("subscribable", () => {
 
       expect(result.toISOString()).toBe("2024-05-16T10:00:00.000Z");
       expect(second).toHaveBeenCalledOnce();
-      expect(queued).toHaveLength(1);
-      expect(queued[0]).toThrow(failure);
+      expect(report).toHaveBeenCalledExactlyOnceWith(failure);
     });
 
-    it("should surface the error through a real microtask", async () => {
-      const day = base();
-      const errors: unknown[] = [];
-      const failure = new Error("real");
-      const queue = globalThis.queueMicrotask;
+    it("should fall back to console.error without reportError, and never throw", async () => {
+      const error = vi.spyOn(console, "error").mockImplementation(() => {});
+      const failure = new Error("failure");
 
-      vi.stubGlobal("queueMicrotask", (task: () => void) =>
-        queue(() => {
-          try {
-            task();
-          } catch (error) {
-            errors.push(error);
-          }
-        })
-      );
+      vi.stubGlobal("reportError", undefined);
+
+      const day = base();
 
       day.subscribe(() => {
         throw failure;
       });
-      day.add(1, "day");
 
-      expect(errors).toEqual([]);
+      expect(() => day.add(1, "day")).not.toThrow();
 
+      // NOTE: Nothing is rethrown later either, an uncaught error would end a Node process.
       await Promise.resolve();
 
-      expect(errors).toEqual([failure]);
+      expect(error).toHaveBeenCalledExactlyOnceWith(failure);
+    });
+  });
+
+  describe("extensions installed after subscribing", () => {
+    it("should run the implementation an extension installed after subscribing", () => {
+      const day = base();
+      const { calls } = watch(day);
+      const prototype = Object.getPrototypeOf(day);
+      const original = Object.getOwnPropertyDescriptor(prototype, "add")!;
+
+      try {
+        yuga.extend((_, yugaClass) => {
+          Object.assign(yugaClass.prototype, {
+            add(this: yuga.Yuga) {
+              return this.clone();
+            },
+          });
+        });
+
+        const result = day.add(1, "day");
+
+        expect(result.toISOString()).toBe("2024-05-15T10:00:00.000Z");
+        expect(calls).toEqual([["2024-05-15T10:00:00.000Z", "2024-05-15T10:00:00.000Z"]]);
+      } finally {
+        Object.defineProperty(prototype, "add", original);
+      }
     });
   });
 
   describe("stopping", () => {
+    it("should have unsubscribe, the same function as the stop", () => {
+      const day = base();
+      const { calls, stop } = watch(day);
+
+      expect(stop.unsubscribe).toBe(stop);
+
+      stop.unsubscribe();
+      day.add(1, "day");
+
+      expect(calls).toEqual([]);
+    });
+
     it("should stop notifying, and do nothing when called twice", () => {
       const day = base();
       const { calls, stop } = watch(day);
@@ -392,7 +456,7 @@ describe("subscribable", () => {
   });
 
   describe("the observable key", () => {
-    it("should use the string @@observable when Symbol.observable is absent", async () => {
+    it("should answer to @@observable when Symbol.observable is absent", async () => {
       expect((Symbol as unknown as { observable?: unknown }).observable).toBeUndefined();
 
       const fresh = await load();
@@ -406,23 +470,27 @@ describe("subscribable", () => {
 
     // NOTE: A browser doesn't load the module again (`vi.resetModules` only clears Node's), so it
     // keeps the key it read first.
-    it.skipIf(browser)("should use the real symbol when Symbol.observable is present", async () => {
-      const observable = Symbol("observable");
+    it.skipIf(browser)(
+      "should answer to both the real symbol and @@observable when it is present",
+      async () => {
+        const observable = Symbol("observable");
 
-      Object.defineProperty(Symbol, "observable", { value: observable, configurable: true });
+        Object.defineProperty(Symbol, "observable", { value: observable, configurable: true });
 
-      try {
-        const fresh = await load();
-        const day = fresh.utc("2024-05-15");
-        const prototype = Object.getPrototypeOf(day);
+        try {
+          const fresh = await load();
+          const day = fresh.utc("2024-05-15");
+          const prototype = Object.getPrototypeOf(day);
 
-        expect(prototype[observable]).toBeTypeOf("function");
-        expect(prototype["@@observable"]).toBeUndefined();
-        expect(prototype[observable].call(day)).toBe(day);
-      } finally {
-        delete (Symbol as unknown as { observable?: unknown }).observable;
+          expect(prototype[observable]).toBeTypeOf("function");
+          expect(prototype["@@observable"]).toBeTypeOf("function");
+          expect(prototype[observable].call(day)).toBe(day);
+          expect(prototype["@@observable"].call(day)).toBe(day);
+        } finally {
+          delete (Symbol as unknown as { observable?: unknown }).observable;
+        }
       }
-    });
+    );
 
     it("should work as an observable source for a library that calls the key", async () => {
       const fresh = await load();

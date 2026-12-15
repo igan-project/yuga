@@ -1,7 +1,7 @@
 import { yuga } from "yugajs";
 import {
   notify,
-  observableKey,
+  observableKeys,
   stopper,
   toCallback,
   type Stop,
@@ -24,22 +24,28 @@ declare module "yugajs" {
        * true }` every instance made from a result carries the subscription too.
        *
        * A subscriber that throws doesn't stop the method or the other subscribers, its error is
-       * rethrown later with `queueMicrotask`. An invalid date is passed like any other.
+       * reported with `reportError` or `console.error`. An invalid date is passed like any other.
        *
        * It also takes an observer object, `{ next }` (only `next` is used), so instances work with
        * `Symbol.observable` libraries such as RxJS's `from(day)`.
        *
        * @param callback Called with `(next, previous)`, or an observer object with a `next` method.
        * @param options `deep` follows the instances made from the results too.
-       * @returns A function that unsubscribes, calling it again does nothing. It is disposable
-       *   (`using`) when the runtime has `Symbol.dispose`.
+       * @returns A function that unsubscribes, calling it again does nothing. It has an
+       *   `unsubscribe` property that is the same function, and is disposable (`using`) when the
+       *   runtime has `Symbol.dispose`.
        */
       subscribe(
         callback:
           | ((next: yuga.Yuga, previous: yuga.Yuga) => void)
           | { next?(next: yuga.Yuga): void },
         options?: { deep?: boolean }
-      ): (() => void) & { [Symbol.dispose]?(): void };
+      ): Stop;
+      /**
+       * The interop key of `Symbol.observable` libraries (RxJS's `from(day)`): returns this
+       * instance, which is the observable.
+       */
+      "@@observable"(): { subscribe(observer: { next?(next: yuga.Yuga): void }): Stop };
     }
   }
 }
@@ -75,7 +81,7 @@ const attach = (states: WeakMap<object, State>, that: yuga.Yuga, entries: Entry[
     states.set(that, state);
 
     const own = state;
-    const seen = new Set<string>(["constructor", "subscribe", String(observableKey)]);
+    const seen = new Set<string>(["constructor", "subscribe", ...observableKeys.map(String)]);
 
     // NOTE: Own properties of this instance only, taken now so the methods of extensions installed
     // before the first subscription are covered, and the prototype is never patched.
@@ -88,41 +94,44 @@ const attach = (states: WeakMap<object, State>, that: yuga.Yuga, entries: Entry[
         if (seen.has(key)) continue;
         seen.add(key);
 
-        const method = Object.getOwnPropertyDescriptor(proto, key)?.value;
-
-        if (typeof method !== "function") continue;
+        if (typeof Object.getOwnPropertyDescriptor(proto, key)?.value !== "function") continue;
 
         Object.defineProperty(that, key, {
           configurable: true,
           writable: true,
           value(this: yuga.Yuga, ...args: unknown[]) {
+            // NOTE: Looked up when called, so a method an extension replaced after subscribing is
+            // the one that runs.
+            const method = Object.getPrototypeOf(this)[key];
+
             if (own.busy) return method.apply(this, args);
 
+            // NOTE: Busy until the subscribers have run too, so one that calls a method of this
+            // instance doesn't notify again.
             own.busy = true;
-            let result: unknown;
 
             try {
-              result = method.apply(this, args);
+              const result = method.apply(this, args);
+
+              if (result !== this && yuga.isYuga(result)) {
+                const active = own.entries.filter((entry) => entry.on);
+                own.entries = active;
+                notify(
+                  active.map((entry) => entry.fn),
+                  result,
+                  this
+                );
+
+                const deep = active.filter((entry) => entry.deep);
+
+                // NOTE: Without a deep subscription the result is left alone, with no wrappers.
+                if (deep.length) attach(states, result, deep);
+              }
+
+              return result;
             } finally {
               own.busy = false;
             }
-
-            if (result !== this && yuga.isYuga(result)) {
-              const active = own.entries.filter((entry) => entry.on);
-              own.entries = active;
-              notify(
-                active.map((entry) => entry.fn),
-                result,
-                this
-              );
-              attach(
-                states,
-                result,
-                active.filter((entry) => entry.deep)
-              );
-            }
-
-            return result;
           },
         });
       }
@@ -133,6 +142,13 @@ const attach = (states: WeakMap<object, State>, that: yuga.Yuga, entries: Entry[
 
   return state;
 };
+
+/**
+ * The method under the observable keys: the instance is its own observable.
+ */
+function observable(this: yuga.Yuga) {
+  return this;
+}
 
 /**
  * Adds `subscribe(callback, { deep })`, and the `observable` key libraries like RxJS look for.
@@ -160,8 +176,7 @@ export const subscribable: yuga.Extension<undefined> = (_, yugaClass) => {
         state.entries = state.entries.filter((other) => other.on);
       });
     },
-    [observableKey](this: yuga.Yuga) {
-      return this;
-    },
   });
+
+  for (const key of observableKeys) Object.assign(yugaClass.prototype, { [key]: observable });
 };
