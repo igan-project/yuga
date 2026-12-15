@@ -36,7 +36,7 @@ const imports = (from: string) =>
 
 describe("One copy of core", () => {
   it("should import core and other entries by their package subpath only", () => {
-    expect(dependents).toHaveLength(36);
+    expect(dependents).toHaveLength(37);
 
     for (const file of dependents) {
       const specifiers = importsOf(file);
@@ -151,6 +151,10 @@ describe("One copy of core", () => {
       console.log(JSON.stringify({ unresolved, different, extended }));
     `);
 
-    expect(result).toEqual({ unresolved: [], different: [], extended: [true, true, true] });
+    expect(result).toEqual({
+      unresolved: [],
+      different: [],
+      extended: [true, true, true],
+    });
   });
 });

@@ -53,6 +53,7 @@ export default defineConfig({
           ["plugin/locale-data", "extension/locale-data"],
           ["plugin/duration-format", "plugin/duration"],
           ["plugin/interval", "plugin/duration"],
+          ["plugin/observable", "plugin/recurrence"],
           ["extension/precise-diff", "plugin/duration"],
         ].map(async ([plugin, dependency]) => {
           const file = `dist/${plugin}/index.d.ts`;

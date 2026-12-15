@@ -1,0 +1,714 @@
+import { yuga } from "@/index.js";
+import { observable } from "@/plugin/observable/index.js";
+import { recurrence } from "@/plugin/recurrence/index.js";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+yuga.plug(recurrence);
+yuga.plug(observable);
+
+const browser = typeof window !== "undefined";
+const max = 2 ** 31 - 1;
+
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  // cspell:words unstub
+  vi.unstubAllGlobals();
+});
+
+const daily = (count: number) =>
+  yuga.recurrence({ freq: "daily", count }, yuga.tz("2024-05-15 10:00", "UTC"));
+
+const at = (iso: string) => vi.setSystemTime(new Date(iso));
+
+/**
+ * Subscribes to a source and collects what it emits as ISO strings.
+ */
+const collect = (source: yuga.Source<yuga.Yuga>) => {
+  const times: string[] = [];
+  const stop = source.subscribe((now) => times.push(now.toISOString()));
+
+  return { times, stop };
+};
+
+/**
+ * Loads fresh copies of the modules and installs the plugins in the order given.
+ */
+const load = async (...order: ("observable" | "recurrence")[]) => {
+  vi.resetModules();
+
+  const { yuga: fresh } = await import("@/index.js");
+  const modules = {
+    observable: (await import("@/plugin/observable/index.js")).observable,
+    recurrence: (await import("@/plugin/recurrence/index.js")).recurrence,
+  };
+
+  for (const name of order) fresh.plug(<yuga.Plugin<undefined>>modules[name]);
+
+  return fresh;
+};
+
+describe("observable", () => {
+  describe("yuga.every boundaries", () => {
+    it("should emit at the next second, not a second after subscribing", () => {
+      at("2024-05-15T10:20:30.500Z");
+
+      const { times } = collect(yuga.every("second", { zone: "UTC" }));
+
+      vi.advanceTimersByTime(499);
+      expect(times).toEqual([]);
+      vi.advanceTimersByTime(1);
+      expect(times).toEqual(["2024-05-15T10:20:31.000Z"]);
+      vi.advanceTimersByTime(2000);
+      expect(times).toEqual([
+        "2024-05-15T10:20:31.000Z",
+        "2024-05-15T10:20:32.000Z",
+        "2024-05-15T10:20:33.000Z",
+      ]);
+    });
+
+    it.each([
+      ["minute", "2024-05-15T10:20:30.500Z", 29_500, "2024-05-15T10:21:00.000Z"],
+      ["hour", "2024-05-15T10:20:30.500Z", 39 * 60_000 + 29_500, "2024-05-15T11:00:00.000Z"],
+      [
+        "day",
+        "2024-05-15T10:20:30.500Z",
+        13 * 3_600_000 + 39 * 60_000 + 29_500,
+        "2024-05-16T00:00:00.000Z",
+      ],
+      [
+        "week",
+        "2024-05-15T10:00:00.000Z",
+        3 * 86_400_000 + 14 * 3_600_000,
+        "2024-05-19T00:00:00.000Z",
+      ],
+    ] as const)("should emit at the boundary of a %s", (unit, now, wait, expected) => {
+      at(now);
+
+      const { times } = collect(yuga.every(unit, { zone: "UTC" }));
+
+      vi.advanceTimersByTime(wait - 1);
+      expect(times).toEqual([]);
+      vi.advanceTimersByTime(1);
+      expect(times).toEqual([expected]);
+    });
+
+    it("should emit instances in the zone of the source, with the global locale", () => {
+      at("2024-05-15T10:20:30.500Z");
+
+      const seen: yuga.Yuga[] = [];
+
+      yuga.every("minute", { zone: "Asia/Tokyo" }).subscribe((now) => seen.push(now));
+      vi.advanceTimersByTime(29_500);
+
+      expect(seen[0]!.format("YYYY-MM-DD HH:mm:ss Z")).toBe("2024-05-15 19:21:00 +09:00");
+      expect(seen[0]!.locale()).toBe(yuga().locale());
+    });
+
+    it("should follow the 23-hour day of a spring forward in Paris", () => {
+      // NOTE: 00:30 on 2024-03-31, the day lasts until 22:00 UTC on the same date.
+      at("2024-03-30T23:30:00.000Z");
+
+      const seen: yuga.Yuga[] = [];
+
+      yuga.every("day", { zone: "Europe/Paris" }).subscribe((now) => seen.push(now));
+      vi.advanceTimersByTime(22.5 * 3_600_000 - 1);
+      expect(seen).toHaveLength(0);
+      vi.advanceTimersByTime(1);
+
+      expect(seen.map((now) => now.format("YYYY-MM-DD HH:mm"))).toEqual(["2024-04-01 00:00"]);
+      expect(seen[0]!.toISOString()).toBe("2024-03-31T22:00:00.000Z");
+    });
+
+    it("should follow the 25-hour day of a fall back in Paris", () => {
+      at("2024-10-26T21:30:00.000Z");
+
+      const seen: yuga.Yuga[] = [];
+
+      yuga.every("day", { zone: "Europe/Paris" }).subscribe((now) => seen.push(now));
+      vi.advanceTimersByTime(30 * 60_000);
+      vi.advanceTimersByTime(25 * 3_600_000);
+
+      expect(seen.map((now) => now.toISOString())).toEqual([
+        "2024-10-26T22:00:00.000Z",
+        "2024-10-27T23:00:00.000Z",
+      ]);
+      expect(seen.map((now) => now.format("YYYY-MM-DD HH:mm"))).toEqual([
+        "2024-10-27 00:00",
+        "2024-10-28 00:00",
+      ]);
+    });
+
+    it("should emit the hour after a gap at its wall-clock time", () => {
+      // NOTE: 01:30 on 2024-03-31 in Paris, 02:00 does not exist and 03:00 comes an hour later.
+      at("2024-03-31T00:30:00.000Z");
+
+      const seen: yuga.Yuga[] = [];
+
+      yuga.every("hour", { zone: "Europe/Paris" }).subscribe((now) => seen.push(now));
+      vi.advanceTimersByTime(30 * 60_000);
+      vi.advanceTimersByTime(3_600_000);
+
+      expect(seen.map((now) => now.format("HH:mm"))).toEqual(["03:00", "04:00"]);
+    });
+
+    it("should re-arm a month and a year over setTimeout's limit", () => {
+      at("2024-01-01T00:00:01.000Z");
+
+      const timeout = vi.spyOn(globalThis, "setTimeout");
+      const month = collect(yuga.every("month", { zone: "UTC" }));
+      const year = collect(yuga.every("year", { zone: "UTC" }));
+
+      expect(timeout.mock.calls.map(([, delay]) => delay)).toEqual([max, max]);
+      vi.advanceTimersByTime(max);
+      expect(month.times).toEqual([]);
+      expect(vi.getTimerCount()).toBe(2);
+      vi.advanceTimersByTime(31 * 86_400_000 - 1000 - max);
+      expect(month.times).toEqual(["2024-02-01T00:00:00.000Z"]);
+      expect(year.times).toEqual([]);
+      vi.advanceTimersByTime(335 * 86_400_000);
+      expect(year.times).toEqual(["2025-01-01T00:00:00.000Z"]);
+      expect(month.times).toHaveLength(12);
+    });
+
+    it("should realign after the clock jumps forward, without replaying missed boundaries", () => {
+      at("2024-05-15T10:20:30.500Z");
+
+      const { times } = collect(yuga.every("minute", { zone: "UTC" }));
+
+      at("2024-05-15T10:25:10.000Z");
+      vi.advanceTimersByTime(29_500);
+      // NOTE: Late, the timer fires at 10:25:39.500 and the next boundary is 10:26.
+      expect(times).toEqual(["2024-05-15T10:25:39.500Z"]);
+      vi.advanceTimersByTime(20_500);
+      expect(times).toEqual(["2024-05-15T10:25:39.500Z", "2024-05-15T10:26:00.000Z"]);
+    });
+
+    it("should plan again when the clock jumps back", () => {
+      at("2024-05-15T10:20:30.500Z");
+
+      const { times } = collect(yuga.every("minute", { zone: "UTC" }));
+
+      at("2024-05-15T09:00:00.000Z");
+      vi.advanceTimersByTime(29_500);
+      expect(times).toEqual([]);
+      vi.advanceTimersByTime(30_500);
+      expect(times).toEqual(["2024-05-15T09:01:00.000Z"]);
+    });
+
+    it("should end at once for an unknown zone or unit, without a timer", () => {
+      const complete = vi.fn<() => void>();
+      const next = vi.fn<() => void>();
+
+      yuga.every("minute", { zone: "Nowhere/Land" }).subscribe({ next, complete });
+      yuga.every(<"minute">"fortnight").subscribe({ next, complete });
+
+      expect(complete).toHaveBeenCalledTimes(2);
+      expect(next).not.toHaveBeenCalled();
+      expect(vi.getTimerCount()).toBe(0);
+    });
+  });
+
+  describe("subscribing", () => {
+    it("should hold no timer until the first subscriber, and clear it when the last leaves", () => {
+      const clock = yuga.every("second");
+
+      expect(vi.getTimerCount()).toBe(0);
+
+      const first = clock.subscribe(() => {});
+      const second = clock.subscribe(() => {});
+
+      expect(vi.getTimerCount()).toBe(1);
+      first();
+      expect(vi.getTimerCount()).toBe(1);
+      second();
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it("should call the subscribers in the order they subscribed", () => {
+      const calls: string[] = [];
+      const clock = yuga.every("second");
+
+      clock.subscribe(() => calls.push("a"));
+      clock.subscribe({ next: () => calls.push("b") });
+      clock.subscribe(() => calls.push("c"));
+      vi.advanceTimersByTime(1000);
+
+      expect(calls).toEqual(["a", "b", "c"]);
+    });
+
+    it("should pass its subscribe on as is, and accept an observer without next", () => {
+      const { subscribe } = yuga.every("second");
+      const calls: number[] = [];
+
+      subscribe((now) => calls.push(now.valueOf()));
+      subscribe({});
+      subscribe(<never>null);
+      vi.advanceTimersByTime(1000);
+
+      expect(calls).toHaveLength(1);
+    });
+
+    it("should stop a subscriber stopped by an earlier one in the same round", () => {
+      const clock = yuga.every("second");
+      const second = vi.fn<() => void>();
+      const stops: (() => void)[] = [];
+
+      stops.push(clock.subscribe(() => stops[1]!()));
+      stops.push(clock.subscribe(second));
+      vi.advanceTimersByTime(1000);
+
+      expect(second).not.toHaveBeenCalled();
+    });
+
+    it("should call a subscriber that subscribes during a round from the next one", () => {
+      const clock = yuga.every("second");
+      const late = vi.fn<() => void>();
+      let added = false;
+
+      clock.subscribe(() => {
+        if (!added) clock.subscribe(late);
+
+        added = true;
+      });
+      vi.advanceTimersByTime(1000);
+      expect(late).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1000);
+      expect(late).toHaveBeenCalledTimes(1);
+    });
+
+    it("should do nothing when the stop function is called twice", () => {
+      const clock = yuga.every("second");
+      const other = clock.subscribe(() => {});
+      const stop = clock.subscribe(() => {});
+
+      stop();
+      stop();
+      expect(vi.getTimerCount()).toBe(1);
+      other();
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it.skipIf(typeof Symbol.dispose === "undefined")("should be disposable", () => {
+      const stop = yuga.every("second").subscribe(() => {});
+
+      expect(stop[Symbol.dispose]).toBeTypeOf("function");
+      stop[Symbol.dispose]!();
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it("should call a subscriber on every emission, and rethrow a throwing one later", () => {
+      const queued: (() => void)[] = [];
+      const failure = new Error("failure");
+
+      vi.stubGlobal("queueMicrotask", (task: () => void) => queued.push(task));
+
+      const clock = yuga.every("second");
+      const second = vi.fn<() => void>();
+
+      clock.subscribe(() => {
+        throw failure;
+      });
+      clock.subscribe(second);
+      vi.advanceTimersByTime(2000);
+
+      expect(second).toHaveBeenCalledTimes(2);
+      expect(queued).toHaveLength(2);
+      expect(() => queued[0]!()).toThrow(failure);
+      expect(vi.getTimerCount()).toBe(1);
+    });
+
+    it("should emit once on subscribe with immediate, and update current", () => {
+      at("2024-05-15T10:20:30.500Z");
+
+      const clock = yuga.every("minute", { zone: "UTC", immediate: true });
+      const times: string[] = [];
+
+      at("2024-05-15T10:20:40.000Z");
+      clock.subscribe((now) => times.push(now.toISOString()));
+
+      expect(times).toEqual(["2024-05-15T10:20:40.000Z"]);
+      expect(clock.current.toISOString()).toBe("2024-05-15T10:20:40.000Z");
+      vi.advanceTimersByTime(20_000);
+      expect(times).toEqual(["2024-05-15T10:20:40.000Z", "2024-05-15T10:21:00.000Z"]);
+    });
+  });
+
+  describe("current", () => {
+    it("should be the time the source was made, then the same instance until the next emission", () => {
+      at("2024-05-15T10:20:30.500Z");
+
+      const clock = yuga.every("minute", { zone: "UTC" });
+      const made = clock.current;
+
+      expect(made.toISOString()).toBe("2024-05-15T10:20:30.500Z");
+
+      vi.advanceTimersByTime(10_000);
+
+      const seen: yuga.Yuga[] = [];
+
+      clock.subscribe((now) => seen.push(now));
+      expect(clock.current).toBe(made);
+      vi.advanceTimersByTime(19_499);
+      expect(clock.current).toBe(made);
+      vi.advanceTimersByTime(1);
+      expect(clock.current).toBe(seen[0]);
+      expect(clock.current).toBe(clock.current);
+      expect(clock.current).not.toBe(made);
+    });
+  });
+
+  describe("async iteration", () => {
+    it("should iterate the emissions, and unsubscribe on break", async () => {
+      at("2024-05-15T10:20:30.500Z");
+
+      const clock = yuga.every("second", { zone: "UTC" });
+      const seen: string[] = [];
+      const loop = (async () => {
+        for await (const now of clock) {
+          seen.push(now.format("ss"));
+
+          if (seen.length === 2) break;
+        }
+      })();
+
+      await vi.advanceTimersByTimeAsync(500);
+      expect(vi.getTimerCount()).toBe(1);
+      await vi.advanceTimersByTimeAsync(1000);
+      await loop;
+
+      expect(seen).toEqual(["31", "32"]);
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it("should give the latest value only, without a queue", async () => {
+      at("2024-05-15T10:20:30.000Z");
+
+      const iterator = yuga.every("second", { zone: "UTC" })[Symbol.asyncIterator]();
+
+      await vi.advanceTimersByTimeAsync(3000);
+
+      const first = await iterator.next();
+
+      expect(first.done).toBe(false);
+      expect((<yuga.Yuga>first.value).format("ss")).toBe("33");
+
+      const waiting = iterator.next();
+
+      await vi.advanceTimersByTimeAsync(1000);
+      expect((<yuga.Yuga>(await waiting).value).format("ss")).toBe("34");
+      expect(iterator[Symbol.asyncIterator]()).toBe(iterator);
+    });
+
+    it("should end with return(), also while waiting", async () => {
+      const iterator = yuga.every("second")[Symbol.asyncIterator]();
+      const waiting = iterator.next();
+
+      expect(await iterator.return!()).toEqual({
+        done: true,
+        value: undefined,
+      });
+      expect(await waiting).toEqual({ done: true, value: undefined });
+      expect(await iterator.next()).toEqual({ done: true, value: undefined });
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it("should start with the immediate value", async () => {
+      at("2024-05-15T10:20:30.000Z");
+
+      const clock = yuga.every("second", { zone: "UTC", immediate: true });
+      const iterator = clock[Symbol.asyncIterator]();
+
+      expect((<yuga.Yuga>(await iterator.next()).value).format("ss")).toBe("30");
+      await iterator.return!();
+    });
+  });
+
+  describe("the observable key", () => {
+    it("should answer to @@observable with the source itself", () => {
+      const clock = yuga.every("second");
+      const key = <(this: unknown) => unknown>(
+        (<Record<string, unknown>>(<unknown>clock))["@@observable"]
+      );
+
+      expect(key.call(clock)).toBe(clock);
+    });
+
+    it("should work for a library that calls the key and subscribes with an observer", () => {
+      const clock = yuga.every("second");
+      const received: number[] = [];
+      const source = <{ subscribe(observer: { next(value: yuga.Yuga): void }): () => void }>(
+        (<Record<string, () => unknown>>(<unknown>clock))["@@observable"]!()
+      );
+
+      const stop = source.subscribe({
+        next: (now) => received.push(now.valueOf()),
+      });
+
+      vi.advanceTimersByTime(2000);
+      stop();
+      vi.advanceTimersByTime(2000);
+
+      expect(received).toHaveLength(2);
+    });
+
+    // NOTE: A browser doesn't load the module again (`vi.resetModules` only clears Node's), so it
+    // keeps the key it read first.
+    it.skipIf(browser)("should use the real symbol when Symbol.observable is present", async () => {
+      const symbol = Symbol("observable");
+
+      Object.defineProperty(Symbol, "observable", {
+        value: symbol,
+        configurable: true,
+      });
+
+      try {
+        const fresh = await load("observable");
+        const clock = fresh.every("second");
+        const prototype = Object.getPrototypeOf(clock);
+
+        expect(prototype[symbol]).toBeTypeOf("function");
+        expect(prototype["@@observable"]).toBeUndefined();
+        expect(prototype[symbol].call(clock)).toBe(clock);
+      } finally {
+        delete (Symbol as unknown as { observable?: unknown }).observable;
+      }
+    });
+  });
+
+  describe("once()", () => {
+    it("should resolve at the boundary and release the timer", async () => {
+      at("2024-05-15T10:20:30.500Z");
+
+      const clock = yuga.every("minute", { zone: "UTC" });
+      const promise = clock.once();
+
+      expect(vi.getTimerCount()).toBe(1);
+      await vi.advanceTimersByTimeAsync(29_500);
+
+      const now = await promise;
+
+      expect(now!.toISOString()).toBe("2024-05-15T10:21:00.000Z");
+      expect(clock.current).toBe(now);
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it("should count as a subscriber while pending", async () => {
+      const clock = yuga.every("second");
+      const stop = clock.subscribe(() => {});
+      const promise = clock.once();
+
+      stop();
+      expect(vi.getTimerCount()).toBe(1);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(await promise).not.toBeNull();
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it("should resolve to null, without a timer, on an aborted source", async () => {
+      const controller = new AbortController();
+      const clock = yuga.every("second", { signal: controller.signal });
+      const promise = clock.once();
+
+      controller.abort();
+
+      expect(await promise).toBeNull();
+      expect(await clock.once()).toBeNull();
+      expect(vi.getTimerCount()).toBe(0);
+    });
+  });
+
+  describe("signal", () => {
+    it("should stop subscribers, end loops and resolve a pending once() when aborted", async () => {
+      const controller = new AbortController();
+      const clock = yuga.every("second", { signal: controller.signal });
+      const next = vi.fn<() => void>();
+      const complete = vi.fn<() => void>();
+      const seen: string[] = [];
+      const loop = (async () => {
+        for await (const now of clock) seen.push(now.format("ss"));
+      })();
+
+      clock.subscribe({ next, complete });
+      const promise = clock.once();
+
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(seen).toHaveLength(1);
+      expect(await promise).not.toBeNull();
+
+      const pending = clock.once();
+
+      controller.abort();
+
+      expect(await pending).toBeNull();
+      await loop;
+      expect(complete).toHaveBeenCalledTimes(1);
+      expect(vi.getTimerCount()).toBe(0);
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(seen).toHaveLength(1);
+    });
+
+    it("should make a source that never emits for an already aborted signal", async () => {
+      const clock = yuga.every("second", { signal: AbortSignal.abort() });
+      const next = vi.fn<() => void>();
+      const complete = vi.fn<() => void>();
+      const stop = clock.subscribe({ next, complete });
+      const seen: unknown[] = [];
+
+      for await (const now of clock) seen.push(now);
+
+      expect(complete).toHaveBeenCalledTimes(1);
+      expect(seen).toEqual([]);
+      expect(await clock.once()).toBeNull();
+      expect(vi.getTimerCount()).toBe(0);
+      stop();
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(next).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("rule.observe()", () => {
+    it("should emit each future occurrence and complete when there are no more", async () => {
+      at("2024-05-14T00:00:00.000Z");
+
+      const source = daily(2).observe();
+      const times: string[] = [];
+      const complete = vi.fn<() => void>();
+
+      expect(source.current).toBeNull();
+      source.subscribe({
+        next: (now) => times.push(now.toISOString()),
+        complete,
+      });
+      expect(vi.getTimerCount()).toBe(1);
+
+      await vi.advanceTimersByTimeAsync(34 * 3_600_000 - 1);
+      expect(times).toEqual([]);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(times).toEqual(["2024-05-15T10:00:00.000Z"]);
+      expect(source.current).toBe(source.current);
+      expect(source.current!.toISOString()).toBe("2024-05-15T10:00:00.000Z");
+      expect(complete).not.toHaveBeenCalled();
+
+      await vi.advanceTimersByTimeAsync(24 * 3_600_000);
+      expect(times).toEqual(["2024-05-15T10:00:00.000Z", "2024-05-16T10:00:00.000Z"]);
+      expect(complete).toHaveBeenCalledTimes(1);
+      expect(vi.getTimerCount()).toBe(0);
+      expect(source.current!.toISOString()).toBe("2024-05-16T10:00:00.000Z");
+    });
+
+    it("should end loops and resolve once() to null when the rule ends", async () => {
+      at("2024-05-14T00:00:00.000Z");
+
+      const source = daily(2).observe();
+      const seen: string[] = [];
+      const loop = (async () => {
+        for await (const occurrence of source) seen.push(occurrence.format("DD HH:mm"));
+      })();
+
+      await vi.advanceTimersByTimeAsync(5 * 86_400_000);
+      await loop;
+
+      expect(seen).toEqual(["15 10:00", "16 10:00"]);
+      expect(await source.once()).toBeNull();
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it("should resolve once() to the next occurrence, then null after the last", async () => {
+      at("2024-05-15T09:00:00.000Z");
+
+      const source = daily(1).observe();
+      const first = source.once();
+
+      await vi.advanceTimersByTimeAsync(3_600_000);
+      expect((await first)!.toISOString()).toBe("2024-05-15T10:00:00.000Z");
+      expect(await source.once()).toBeNull();
+    });
+
+    it("should complete at once for a rule with no future occurrences or an invalid one", async () => {
+      at("2024-06-01T00:00:00.000Z");
+
+      const complete = vi.fn<() => void>();
+
+      daily(2).observe().subscribe({ complete });
+      yuga.recurrence("not a rule").observe().subscribe({ complete });
+
+      expect(complete).toHaveBeenCalledTimes(2);
+      expect(await daily(2).observe().once()).toBeNull();
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it("should re-arm an occurrence further than setTimeout's limit", async () => {
+      at("2024-01-01T00:00:00.000Z");
+
+      const timeout = vi.spyOn(globalThis, "setTimeout");
+      const source = yuga
+        .recurrence({ freq: "yearly" }, yuga.tz("2025-01-01 00:00", "UTC"))
+        .observe();
+      const promise = source.once();
+
+      expect(timeout.mock.calls[0]![1]).toBe(max);
+      await vi.advanceTimersByTimeAsync(366 * 86_400_000);
+      expect((await promise)!.toISOString()).toBe("2025-01-01T00:00:00.000Z");
+    });
+
+    it("should stop with its signal, an already aborted one never emits", async () => {
+      at("2024-05-14T00:00:00.000Z");
+
+      const controller = new AbortController();
+      const source = daily(5).observe({ signal: controller.signal });
+      const complete = vi.fn<() => void>();
+
+      source.subscribe({ complete });
+      controller.abort();
+      expect(complete).toHaveBeenCalledTimes(1);
+      expect(vi.getTimerCount()).toBe(0);
+      expect(await daily(5).observe({ signal: AbortSignal.abort() }).once()).toBeNull();
+    });
+  });
+
+  describe("installing", () => {
+    it("should add observe to rules when recurrence was plugged first", () => {
+      expect(yuga.recurrence("FREQ=DAILY").observe).toBeTypeOf("function");
+    });
+
+    it.skipIf(browser)("should add observe when recurrence is plugged after it", async () => {
+      // NOTE: A browser doesn't load the modules again (`vi.resetModules` only clears Node's).
+      const fresh = await load("observable", "recurrence");
+
+      expect(fresh.recurrence("FREQ=DAILY").observe).toBeTypeOf("function");
+      expect(fresh.isRecurrence(fresh.recurrence("FREQ=DAILY"))).toBe(true);
+      expect(fresh.every("second")).toBeDefined();
+    });
+
+    it.skipIf(browser)("should add observe when recurrence was plugged first", async () => {
+      const fresh = await load("recurrence", "observable");
+
+      expect(fresh.recurrence("FREQ=DAILY").observe).toBeTypeOf("function");
+    });
+
+    it.skipIf(browser)("should work without recurrence, and leave rules to it", async () => {
+      const fresh = await load("observable");
+
+      expect((<{ recurrence?: unknown }>(<unknown>fresh)).recurrence).toBeUndefined();
+      expect(fresh.every("second").current.isValid()).toBe(true);
+    });
+
+    it.skipIf(browser)(
+      "should leave rules without observe when the plugin isn't installed",
+      async () => {
+        const fresh = await load("recurrence");
+
+        expect(
+          (<{ observe?: unknown }>(<unknown>fresh.recurrence("FREQ=DAILY"))).observe
+        ).toBeUndefined();
+      }
+    );
+  });
+});
