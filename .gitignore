@@ -55,3 +55,10 @@ site/
 
 # JUnit (CI, nightly)
 test-results/
+
+# CI: blob reports and benchmark shards
+.vitest-reports/
+.benchmarks/
+.benchmarks-cache/
+.benchmarks-key
+.benchmarks-files
