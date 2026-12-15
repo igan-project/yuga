@@ -1262,14 +1262,17 @@ declare namespace yuga {
      * Daylight Time)"`), "Invalid Date" when invalid.
      *
      * NOTE: Equivalent to `yuga().toDate().toString()` in the system's time zone. Day.js returns
-     * the UTC string instead, see `toUTCString`.
+     * the UTC string instead, see `toUTCString`. The day and month names are `yuga.en`'s, so
+     * changing them changes this string too.
      */
     toString(): string;
 
     /**
      * Formats to a UTC string (`"Wed, 15 May 2024 10:00:00 GMT"`), "Invalid Date" when invalid.
      *
-     * NOTE: Equivalent to `yuga().toDate().toUTCString()` and Day.js's `toString()`.
+     * NOTE: Equivalent to `yuga().toDate().toUTCString()` and Day.js's `toString()`. The day and
+     * month names are `yuga.en`'s, so changing them changes this string too (and it's no longer an
+     * RFC 7231 date that `Date.parse` reads back).
      */
     toUTCString(): string;
 
