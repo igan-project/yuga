@@ -496,6 +496,8 @@ const parseOne = (
  *   strings that don't match are invalid, and so are unknown weekday and month names.
  * - Strict parsing (`true` as the last argument) makes strings that don't format back to themselves
  *   invalid: overflowing values (`"2024-02-30"`) and weekdays that don't match the date.
+ * - A weekday with no date doesn't move the date: it stays today, as in Day.js (Moment moves to that
+ *   weekday of the current week), and strict parsing rejects a weekday that isn't that date's.
  * - Extensions add tokens with `yuga.$.parseTokens` and rewrite formats with `yuga.$.parseFormat`
  *   (`yugajs/extension/localized-format`'s `L`, `LT`…).
  *
