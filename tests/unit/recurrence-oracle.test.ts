@@ -19,7 +19,11 @@ yuga.plug(recurrence);
 // on the days of a DST change (and all along in a time zone with a half-hour DST, Lord Howe).
 //
 // NOTE: `BYWEEKNO` is against rrule.js only: yugajs expands the days of the calendar year in those
-// weeks (rrule.js's reading), rrule-temporal the weeks of the week-numbering year.
+// weeks (rrule.js's reading), rrule-temporal the weeks of the week-numbering year. Not the week 52 or
+// 53, where rrule.js has a bug: the days of January in the last week of the year before (yugajs
+// follows RFC 5545 and ISO 8601 there) take that year's number of weeks from the length of the
+// current year and its first week, so 2010, a 52-week year, has 53 weeks to it when 2011 starts on
+// a Saturday, and 2011-01-02 (a Sunday in week 52 of 2010) is not in `BYWEEKNO=52`.
 
 const weekdays = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"];
 const frequencies = ["YEARLY", "MONTHLY", "WEEKLY", "DAILY", "HOURLY", "MINUTELY", "SECONDLY"];
@@ -300,6 +304,8 @@ describe("Against rrule.js", () => {
 
       if (byDay.some((day) => day.length > 2) && byDay.some((day) => day.length === 2)) return;
       if (text.includes("BYWEEKNO") && !byDay.length) return;
+      // NOTE: rrule.js's last week of the year before is wrong, see the notes on `BYWEEKNO`.
+      if (/BYWEEKNO=(?:[^;]*,)?5[23](?:,|;|$)/.test(text)) return;
 
       const actual = ours(() => yuga.recurrence(text).with(caps).all());
 
