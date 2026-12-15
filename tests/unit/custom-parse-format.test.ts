@@ -308,6 +308,26 @@ describe("Names that don't match", () => {
     }
   });
 
+  // NOTE: As in Day.js, a weekday with no date doesn't move the date (Moment moves it to that weekday
+  // of the current week): it stays today, and strict mode rejects a weekday that isn't today's.
+  it("should keep today's date for a weekday with no date", () => {
+    vi.useFakeTimers({ now: new Date(2026, 11, 14, 12) });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+
+    // NOTE: The names are the locale's, its meridiem differs between engines (see above).
+    const [monday, tuesday] = ["2026-12-14T15:00", "2026-12-15T15:00"].map((date) =>
+      yuga(date).locale("es").format("dddd h A")
+    );
+
+    expect(yuga(tuesday, "dddd h A", "es").format("YYYY-MM-DD HH:mm")).toBe("2026-12-14 15:00");
+    expect(yuga(tuesday, "dddd h A", "es", true).isValid()).toBe(false);
+    expect(yuga(monday, "dddd h A", "es", true).format("YYYY-MM-DD HH:mm")).toBe(
+      "2026-12-14 15:00"
+    );
+  });
+
   it("should ignore text after a name that ends the format", () => {
     expect(yuga("2024-05-15 10:00 PM UTC", "YYYY-MM-DD hh:mm A").format("YYYY-MM-DD HH:mm")).toBe(
       "2024-05-15 22:00"
