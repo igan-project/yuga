@@ -23,7 +23,12 @@ const stats = !!(<{ process?: { env: Record<string, string> } }>globalThis).proc
 /**
  * The size of each clock unit in the next one, past it a part overflows.
  */
-const limits: Record<string, number> = { milliseconds: 1000, seconds: 60, minutes: 60, hours: 24 };
+const limits: Record<string, number> = {
+  milliseconds: 1000,
+  seconds: 60,
+  minutes: 60,
+  hours: 24,
+};
 
 /**
  * The balanced parts of a number of milliseconds, from the getters (the fraction of a millisecond
@@ -118,11 +123,19 @@ describe("duration toLocaleString (against Intl.DurationFormat)", () => {
 
   it("Should pass the options to Intl", () => {
     const one = yuga.duration({ hours: 1, seconds: 1, milliseconds: 500 });
-    const options = <const>{ style: "long", hoursDisplay: "always", minutes: "numeric" };
+    const options = <const>{
+      style: "long",
+      hoursDisplay: "always",
+      minutes: "numeric",
+    };
 
     expect(one.toLocaleString({ style: "digital", fractionalDigits: 2 })).toBe("1:00:01.50");
     expect(one.toLocaleString(options)).toBe(
-      new Intl.DurationFormat("en", options).format({ hours: 1, seconds: 1, milliseconds: 500 })
+      new Intl.DurationFormat("en", options).format({
+        hours: 1,
+        seconds: 1,
+        milliseconds: 500,
+      })
     );
     expect(one.toLocaleString({ style: <never>"bogus" })).toBe(one.toLocaleString());
   });
@@ -157,7 +170,11 @@ describe("duration toLocaleString (against Intl.DurationFormat)", () => {
     expect(yuga.duration({ hours: 1, minutes: -30 }).toLocaleString(long)).toBe("30 minutes");
     expect(yuga.duration({ hours: -1, minutes: 30 }).toLocaleString(long)).toBe("-30 minutes");
     expect(yuga.duration({ months: 1.5 }).toLocaleString(long)).toBe(
-      new Intl.DurationFormat("en", long).format({ months: 1, days: 15, hours: 5 })
+      new Intl.DurationFormat("en", long).format({
+        months: 1,
+        days: 15,
+        hours: 5,
+      })
     );
   });
 
@@ -367,7 +384,9 @@ describe("duration toLocaleString (against Intl.DurationFormat)", () => {
       const parts = { seconds: 1, milliseconds: 500 };
       const digital = new original("de", { style: "digital" }).format(parts);
       const inherited = Object.create({ style: "digital" });
-      const getter = Object.defineProperty({}, "style", { get: () => "digital" });
+      const getter = Object.defineProperty({}, "style", {
+        get: () => "digital",
+      });
 
       // NOTE: Both are `{}` to `JSON.stringify`.
       expect(one.toLocaleString({})).toBe(new original("de").format(parts));
@@ -431,7 +450,10 @@ describe.runIf(stats)("durationInput edge cases (FC_STATS=1)", () => {
 
         return labels;
       },
-      { numRuns: 1000, logger: (line) => console.log(`durationInput: ${line}`) }
+      {
+        numRuns: 1000,
+        logger: (line) => console.log(`durationInput: ${line}`),
+      }
     );
 
     for (const label of ["zero (number)", "negative", "mixed signs", "a fraction of a millisecond"])
@@ -470,7 +492,12 @@ const badArguments: unknown[] = [
 const callsOf = (subject: yuga.Duration): ((value: unknown) => unknown)[] => [
   (value) => subject.format(<never>value),
   (value) => subject.format("h", <never>value),
-  (value) => subject.format("h", 1, <never>{ largest: value, maxValue: value, minValue: value }),
+  (value) =>
+    subject.format("h", 1, <never>{
+      largest: value,
+      maxValue: value,
+      minValue: value,
+    }),
   (value) => subject.format(<never>{ trim: value, stopTrim: value, userLocale: value }),
   (value) => subject.format(<never>{ template: value, precision: value }),
   (value) => subject.toLocaleString(<never>value),
@@ -534,12 +561,12 @@ describe("duration-format never throws", () => {
       );
 
     expect(one.format("[a".repeat(2e5))).toBe("[a".repeat(2e5));
-    expect(one.format(`h${", ".repeat(1e5)}[x]`)).toBe(`2${", ".repeat(1e5)}x`);
-    expect(one.format(`[${"a".repeat(256)}] h`)).toBe(`${"a".repeat(256)} 2`);
-    expect(one.format(`[${"a".repeat(257)}] h`)).toBe(`[${"a".repeat(257)}] 2`);
-    expect(one.format(`[${"h".repeat(257)}]`)).toBe(`[${"2".padStart(21, "0")}]`);
+    expect(one.format(`h${", ".repeat(1e5)}[x]`)).toBe(`1${", ".repeat(1e5)}x`);
+    expect(one.format(`[${"a".repeat(256)}] h`)).toBe(`${"a".repeat(256)} 1`);
+    expect(one.format(`[${"a".repeat(257)}] h`)).toBe(`[${"a".repeat(257)}] 1`);
+    expect(one.format(`[${"h".repeat(257)}]`)).toBe(`[${"1".padStart(21, "0")}]`);
     // NOTE: moment-duration-format's literals: the shortest, `]` can be the first character.
-    expect(one.format("[]]h [[h]] [a][b]h [] [h]*h")).toBe("]2 [h] ab2 ] [h2");
+    expect(one.format("[]]h [[h]] [a][b]h [] [h]*h")).toBe("]1 [h] ab1 ] [h1");
   });
 
   it("Should read runs of text, unclosed brackets and stars in linear time", () => {
@@ -563,9 +590,9 @@ describe("duration-format never throws", () => {
 
     // NOTE: A run ends at what may start a token, a literal or a `*` before a token.
     expect(one.format("ax h, bz*m [c]z")).toBe("ax 1, bz30 cz");
-    expect(one.format("a[b*c**h")).toBe("a[b*c*2");
+    expect(one.format("a[b*c**h")).toBe("a[b*c*1");
     expect(one.format(`${"[".repeat(300)}]h [h] ${"[x".repeat(200)}]`)).toBe(
-      `${"[".repeat(299)}2 h ${"[x".repeat(72)}x${"[x".repeat(127)}`
+      `${"[".repeat(299)}1 h ${"[x".repeat(72)}x${"[x".repeat(127)}`
     );
     expect(one.format("[hours]: h, [minutes]: m", { useLeftUnits: true })).toBe(
       "hour: 1, minutes: 30"
@@ -600,8 +627,8 @@ describe("duration-format never throws", () => {
     // NOTE: `.` matches none of them, they used to be dropped, and to end a literal.
     expect(one.format("h\nmm")).toBe("1\n30");
     expect(one.format("h\r\n\u2028\u2029m")).toBe("1\r\n\u2028\u202930");
-    expect(one.format("[a\nb] h")).toBe("a\nb 2");
-    expect(one.format("[\n]h")).toBe("\n2");
+    expect(one.format("[a\nb] h")).toBe("a\nb 1");
+    expect(one.format("[\n]h")).toBe("\n1");
   });
 
   it("Should be the default options for options Intl rejects", () => {
@@ -622,15 +649,17 @@ describe("duration-format never throws", () => {
     expect(yuga.duration(1e21).toLocaleString()).toBe("Invalid Date");
   });
 
-  it("Should clamp the precision to Intl's", () => {
+  it("Should take a precision of 0 to 9 only", () => {
     const one = yuga.duration(5_400_000);
 
-    expect(one.format("h", 101)).toBe(`1.${"5".padEnd(100, "0")}`);
-    expect(one.format("h", 366)).toBe(one.format("h", 100));
-    expect(one.format(<never>101)).toBe(one.format(<never>100));
+    expect(one.format("h", 9)).toBe("1.500000000");
+    expect(one.format("h", 0)).toBe("1");
+    // NOTE: Only an integer from 0 to 9 is a precision, anything else is the default.
+    for (const precision of [10, 101, 366, -1, -366, 1.5, Number.NaN, Infinity, -Infinity, 1e21])
+      expect(one.format("h", precision)).toBe(one.format("h"));
+
+    expect(one.format(<never>101)).toBe(one.format());
     expect(one.format(<never>0n)).toBe(one.format());
-    expect(one.format("h", -366)).toBe("0");
-    expect(one.format("h", 50, { useSignificantDigits: true })).toBe("1.5");
-    expect(one.format("h".repeat(30))).toBe("2".padStart(21, "0"));
+    expect(one.format("h".repeat(30))).toBe("1".padStart(21, "0"));
   });
 });

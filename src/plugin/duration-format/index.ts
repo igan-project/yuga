@@ -1,32 +1,86 @@
 import type { yuga as yugaType } from "yugajs";
 import { duration } from "yugajs/plugin/duration";
 
+// NOTE: `T` when it is `DurationTrim` words split by spaces or commas, else `DurationTrim` (a wrong
+// literal is an error), and any `string` for a wide `T`.
+type TrimWords<T extends string> = T extends ""
+  ? T
+  : T extends yugaType.DurationTrim
+    ? T
+    : T extends `${infer A}${" " | ","}${infer B}`
+      ? A extends yugaType.DurationTrim | ""
+        ? TrimWords<B> extends never
+          ? never
+          : T
+        : never
+      : never;
+type TrimOf<T extends string> = string extends T
+  ? string
+  : [T] extends [TrimWords<T>]
+    ? T
+    : yugaType.DurationTrim;
+
 declare module "yugajs" {
   export namespace yuga {
     /**
-     * The settings of `duration.format(template, precision, settings)`, moment-duration-format's.
+     * The decimal places `duration.format` takes, `Intl.DurationFormat`'s `fractionalDigits`.
      */
-    export interface DurationFormatSettings {
+    export type DurationPrecision = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
+
+    /**
+     * The words of `trim`: which zero units to drop.
+     */
+    export type DurationTrim = "large" | "small" | "both" | "mid" | "final" | "all";
+
+    /**
+     * The settings of `duration.format(template, precision, settings)`, moment-duration-format's.
+     * `P` is the precision's type: a `number` is taken (checked when formatting), a literal has to
+     * be a `DurationPrecision`. `T` is the `trim` string's type: a `string` is taken, a literal has
+     * to be `DurationTrim` words, split by spaces or commas (`"large mid"`).
+     */
+    export interface DurationFormatSettings<P extends number = number, T extends string = string> {
       /**
        * The template (when it isn't the first argument), or a function that returns it, called with
        * the settings as `this` (`this.duration` is the duration).
        */
       template?: string | ((this: DurationFormatSettings) => string);
       /**
-       * Decimal places of the last unit, rounded; a negative one rounds the integer digits (`-2` is
-       * hundreds). `0` by default. A negative duration rounds its size, the same as a positive one
-       * (`-1.5` seconds is `-2`, half away from zero), and `trunc` cuts toward zero.
+       * Decimal places of the last unit, an integer from 0 to 9 (`Intl.DurationFormat`'s
+       * `fractionalDigits`), `0` by default; anything else is the default. Past them the number is
+       * cut, or rounded by `roundingMode`.
        */
-      precision?: number;
+      precision?: number extends P ? number : P extends DurationPrecision ? P : DurationPrecision;
+      /**
+       * How the last unit is rounded to `precision` (Temporal's): `"trunc"` (toward zero, the
+       * default, `Intl.DurationFormat`'s), `"floor"` (toward -Infinity), `"ceil"` (toward
+       * +Infinity), `"expand"` (away from zero), or to the nearest with the tie going to
+       * `"halfTrunc"` (toward zero), `"halfFloor"`, `"halfCeil"`, `"halfExpand"` (away from zero,
+       * `Math.round`'s for a positive duration) or `"halfEven"`. A rounding up carries into the
+       * units above (59.6 seconds of `"m:ss"` is `"1:00"` with `"halfExpand"`, `"0:59"` by
+       * default). Anything else is the default.
+       */
+      roundingMode?:
+        | "ceil"
+        | "floor"
+        | "expand"
+        | "trunc"
+        | "halfCeil"
+        | "halfFloor"
+        | "halfExpand"
+        | "halfTrunc"
+        | "halfEven";
       /**
        * Which zero units to drop: `"large"` (the leading ones, the default), `"small"` (the
        * trailing ones), `"both"`, `"mid"` (the ones between), `"final"` (the last one, when it is
        * the only one), `"all"` (all of them), `false` for none, or several (`"large mid"`, an
-       * array). `"all"` by default with `largest`, `maxValue` or `useSignificantDigits`.
+       * array). `"all"` by default with `largest` or `maxValue`. A literal has to be these words
+       * (`DurationTrim`), split by spaces or commas (not checked in the first argument of
+       * `format`); any `string` type-checks and an unknown word is none.
        */
-      trim?: boolean | string | string[] | null;
+      trim?: boolean | null | (T & TrimOf<T>) | readonly (T & TrimOf<T>)[];
       /**
        * Tokens (`"h"`, `"d m"`) trimming stops at, the same as a `*` before them in the template.
+       * Any string, as the tokens of a template are.
        */
       stopTrim?: string | string[] | null;
       /**
@@ -59,18 +113,10 @@ declare module "yugajs" {
        */
       useLeftUnits?: boolean;
       /**
-       * `precision` is the number of significant digits rather than of decimals.
-       */
-      useSignificantDigits?: boolean;
-      /**
        * Pads the largest unit to the length of its token. By default it is its value's length,
        * unless the token is longer than one character.
        */
       forceLength?: boolean | null;
-      /**
-       * Rounds down rather than to the nearest.
-       */
-      trunc?: boolean;
       /**
        * The locale of the numbers and the unit names, the duration's by default.
        */
@@ -90,8 +136,9 @@ declare module "yugajs" {
        * a token to stop trimming at it. `__` and `_` in the text are the unit's name in the
        * duration's locale, the long and the short one (`"h __"` is `"1 hour"`, `"2 hours"`). The
        * units in the template are the only ones shown, the rest is carried into them (`format("m")`
-       * of 2 hours is `"120"`), and the last one is rounded to `precision` decimals. Without a
-       * template it is the largest units the duration has (`"2:03:00"`, `"10 years, 3 months"`).
+       * of 2 hours is `"120"`), and the last one is cut to `precision` decimals (`roundingMode`
+       * rounds it). Without a template it is the largest units the duration has (`"2:03:00"`, `"10
+       * years, 3 months"`).
        *
        * NOTE: Installing the plugin replaces the `duration` plugin's `format` (Day.js's tokens
        * `YYYY MM DD HH mm ss SSS`, `"YYYY-MM-DDTHH:mm:ss"` by default) for every duration: the same
@@ -103,7 +150,8 @@ declare module "yugajs" {
        * `Intl`'s: `_` is its short name ("hr", "min") and not moment-duration-format's ("hrs",
        * "mins"). An invalid duration is a zero one. The settings of its own number formatter
        * (`useToLocaleString`, `groupingSeparator`, `decimalSeparator`, `grouping`) are left out.
-       * Where moment-duration-format is wrong, this isn't: `trunc` cuts the decimals exactly,
+       * Where moment-duration-format is wrong, this isn't: the last unit is cut and not rounded by
+       * default (`"0:59"` for 59.6 seconds, as `Intl.DurationFormat`'s), the rounding is exact,
        * `trim` looks at the value that is printed (not its floor), milliseconds carry into seconds,
        * a padded number isn't grouped, `undefined` settings are not set, and every `__` and `_` of
        * a text is a name.
@@ -115,17 +163,19 @@ declare module "yugajs" {
        *
        *   NOTE: Arguments that aren't what they should be are the defaults (a template that isn't a
        *   string or a function, a setting of the wrong type), and the numbers are clamped to what
-       *   `Intl` takes: a precision of -100 to 100 (21 significant digits), a token of at most 21
-       *   digits.
+       *   `Intl` takes: a precision of 0 to 9, a token of at most 21 digits.
        *
        * @param template - By the size of the duration when omitted.
        * @param precision - Decimal places of the last unit.
        * @param settings - See `DurationFormatSettings`.
        */
-      format(
-        template?: string | DurationFormatSettings | ((this: DurationFormatSettings) => string),
-        precision?: number | DurationFormatSettings,
-        settings?: DurationFormatSettings
+      format<P extends number = DurationPrecision, T extends string = string>(
+        template?:
+          | string
+          | DurationFormatSettings<P, NoInfer<T>>
+          | ((this: DurationFormatSettings) => string),
+        precision?: DurationFormatSettings<P>["precision"] | DurationFormatSettings<P, T>,
+        settings?: DurationFormatSettings<P, T>
       ): string;
       /**
        * The whole duration in words, every part, in the duration's locale with
@@ -287,7 +337,7 @@ interface Token {
 
 // NOTE: A unit of the output (the names are short, the minifier keeps them): its unit and token
 // length, whether it is the first and the last one, the amount (`r`), its whole and decimal parts,
-// the significant digits left (`s`), the value (`v`) as a number, as text (`t`) and in English
+// the value (`v`) as a number, as text (`t`) and in English
 // (`e`, no separators) and the options of the number.
 interface Item {
   u: number;
@@ -297,13 +347,29 @@ interface Item {
   r: number;
   w: number;
   d: number;
-  s: number;
   o: Intl.NumberFormatOptions;
   v: number;
   t: string;
   e: string;
 }
 
+const roundingModes = new Set([
+  "ceil",
+  "floor",
+  "expand",
+  "trunc",
+  "halfCeil",
+  "halfFloor",
+  "halfExpand",
+  "halfTrunc",
+  "halfEven",
+]);
+const opposite: Record<string, string> = {
+  ceil: "floor",
+  floor: "ceil",
+  halfCeil: "halfFloor",
+  halfFloor: "halfCeil",
+};
 // NOTE: perf, templates are parsed once and cached (the same as the core's, a full cache is
 // dropped), so are the number formatters.
 const parsed = new Map<string, Token[]>();
@@ -500,15 +566,17 @@ function format(
   const total = ms - ms === 0 ? ms : 0;
   const negative = total < 0;
   const left = o.useLeftUnits;
-  const { trunc } = o;
   // NOTE: The numbers as numbers (`NaN` is none, the same as a missing one).
   const largest = factory.$.number(o.largest);
   const maxValue = factory.$.number(o.maxValue);
   const minValue = factory.$.number(o.minValue);
   const wanted = factory.$.number(o.precision);
-  const significant = o.useSignificantDigits && wanted > 0;
-  // NOTE: What `Intl` takes: 100 decimals, 21 significant digits.
-  const places = Math.trunc(Math.max(-100, Math.min(significant ? 21 : 100, wanted || 0)));
+  // NOTE: An integer from 0 to 9, anything else is the default (0).
+  const places = wanted >= 0 && wanted <= 9 && Number.isInteger(wanted) ? wanted : 0;
+  // NOTE: The rounding of the size, Temporal's by sign (a negative duration's floor is the size's
+  // ceil), the default (trunc) for an unknown one.
+  const named = roundingModes.has(<string>o.roundingMode) ? <string>o.roundingMode : "trunc";
+  const rounding = negative ? (opposite[named] ?? named) : named;
   // NOTE: Before trim, a template function may set it. A template that isn't a string is the
   // default one.
   let text: unknown = o.template;
@@ -533,19 +601,16 @@ function format(
   if (!present.length) return tokens.map((token) => token.x).join("");
 
   if (Array.isArray(trim)) trim = strings(trim).join(" ");
-  if (trim == null && (largest || maxValue || significant)) trim = "all";
+  if (trim == null && (largest || maxValue)) trim = "all";
   if (trim == null || trim === true) trim = "large";
 
   // NOTE: A trim that isn't a string (`false`, a number) is none.
   const mode = typeof trim === "string" ? trim : "";
   const has = (word: RegExp): boolean => word.test(mode) || all.test(mode);
   // NOTE: Whether trim sees a unit as more than zero: what it prints (50 minutes in `"h"` is 1),
-  // or its whole, with significant digits (a unit with no digits left prints its tiny fraction) and
-  // for the limit of `minValue` and `maxValue`.
-  const some = (item: Item): number =>
-    significant || (!bubbled && (isMax || isMin)) ? item.w : +item.e || 0;
+  // or its whole, for the limit of `minValue` and `maxValue`.
+  const some = (item: Item): number => (!bubbled && (isMax || isMin) ? item.w : +item.e || 0);
   let forceLength = o.forceLength;
-  let digits = significant ? places : 0;
   let isMax = false;
   let isMin = false;
   let found = false;
@@ -565,7 +630,6 @@ function format(
       r: raw,
       w: whole,
       d: last ? raw - whole : 0,
-      s: 0,
       o: {},
       v: 0,
       t: "",
@@ -580,23 +644,8 @@ function format(
 
     return item;
   });
-  const reduce = (value: number, decimals: number): number => {
-    const factor = 10 ** Math.abs(decimals);
-    const round = trunc ? Math.floor : Math.round;
-
-    // NOTE: Dividing by a power of ten, not multiplying by a fraction of one (exact for integers).
-    return decimals < 0 ? round(value / factor) * factor : round(value * factor) / factor;
-  };
-  const digitsOf = (item: Item): number => String(item.w).length;
   const value = (item: Item): void => {
     let minimum = 1;
-    let fraction = 0;
-    let maximum = 0;
-
-    if (significant) {
-      if (digits <= 0) item.r = item.w = item.d = 0;
-      else item.s = maximum = digits;
-    }
 
     if (isMax && !bubbled) {
       item.w = item.f ? maxValue! : 0;
@@ -608,46 +657,32 @@ function format(
       item.d = 0;
     }
 
-    const size = digitsOf(item);
-
-    if (item.l || (item.s && item.w && item.s - size <= 0)) {
-      if (places < 0) item.v = reduce(item.w, places);
-      else if (!places) item.v = reduce(item.w + item.d, 0);
-      else if (significant) {
-        item.v = item.r;
-        if (item.w) digits -= size;
-      } else {
-        fraction = places;
-        item.v = item.w + item.d;
-      }
-    } else if (significant && item.w) {
-      item.v = Math.round(reduce(item.w, item.s - size));
-      digits -= size;
-    } else {
-      item.v = item.w;
-    }
+    item.v = item.l ? item.w + item.d : item.w;
 
     if (item.n > 1 && (forceLength || found)) {
       // NOTE: `Intl` pads to 21 digits at most.
       minimum = Math.min(item.n, 21);
-      if (bubbled && maximum < item.n) maximum = 0;
     }
 
     // NOTE: The text in English without separators: its number is for the carry and the plural.
     const options: Intl.NumberFormatOptions = { minimumIntegerDigits: minimum };
 
-    if (fraction) options.minimumFractionDigits = options.maximumFractionDigits = fraction;
-    if (maximum && item.v > 0) options.maximumSignificantDigits = maximum;
-    // NOTE: `Intl` cuts the decimals, exactly (a float would floor 4.35 `* 100` to 434).
-    if (trunc) options.roundingMode = "trunc";
+    // NOTE: `Intl` rounds the last unit, exactly (a float would floor 4.35 `* 100` to 434).
+    if (item.l) {
+      options.minimumFractionDigits = options.maximumFractionDigits = places;
+      options.roundingMode = <Intl.NumberFormatOptions["roundingMode"]>rounding;
+    }
 
     item.o = options;
+    item.e = numberFormat("en", { ...options, useGrouping: false }).format(item.v);
+    // NOTE: The rounded value, for the text and the carry.
+    if (item.l) item.v = +item.e;
+
     // NOTE: Not grouped when padded (`"0,015"` of 15 seconds in `ssss`, moment-duration-format's).
     item.t = numberFormat(locale, {
       ...options,
       useGrouping: o.useGrouping && String(Math.trunc(item.v)).length >= minimum,
     }).format(item.v);
-    item.e = numberFormat("en", { ...options, useGrouping: false }).format(item.v);
 
     if (!found && (+item.e > 0 || mode === "" || stop[item.u])) found = true;
   };
@@ -683,7 +718,6 @@ function format(
 
   if (bubbled) {
     found = false;
-    digits = significant ? places : 0;
 
     for (const item of items) value(item);
   }
@@ -710,7 +744,7 @@ function format(
     has(/final/) &&
     kept.length === 1 &&
     !some(kept[0]!) &&
-    !(!trunc && kept[0]!.l && kept[0]!.r < <number>minValue)
+    !(rounding !== "trunc" && rounding !== "floor" && kept[0]!.l && kept[0]!.r < <number>minValue)
   ) {
     kept = [];
   }

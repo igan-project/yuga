@@ -22,7 +22,6 @@ export const examples: [[number | string | Record<string, number>, string?], unk
     [[100, "months"], [], "8 years, 4 months"],
     [[123, "minutes"], ["h [hrs]"], "2 hrs"],
     [[123, "minutes"], ["h [hrs]", 2], "2.05 hrs"],
-    [[223, "minutes"], ["m [min]", -2], "200 mins"],
     [[123, "minutes"], [{ template: "h [hrs]", precision: 2 }], "2.05 hrs"],
     [[123, "minutes"], ["d[d] h:mm:ss"], "2:03:00"],
     [
@@ -132,56 +131,6 @@ export const examples: [[number | string | Record<string, number>, string?], unk
     [[123, "seconds"], ["h:mm:ss"], "2:03"],
     [[123, "seconds"], ["hh:mm:ss"], "02:03"],
     [[123, "seconds"], ["h:mm:ss", { forceLength: true }], "02:03"],
-    [
-      [99999, "seconds"],
-      [
-        "d [days], h [hours], m [minutes], s [seconds]",
-        { useSignificantDigits: true, precision: 3 },
-      ],
-      "1 day, 3 hours, 50 minutes",
-    ],
-    [
-      [99999, "seconds"],
-      [
-        "d [days], h [hours], m [minutes], s [seconds]",
-        { useSignificantDigits: true, precision: 3, trunc: true },
-      ],
-      "1 day, 3 hours, 40 minutes",
-    ],
-    [
-      [99999, "seconds"],
-      [
-        "d [days], h [hours], m [minutes], s [seconds]",
-        { useSignificantDigits: true, precision: 5 },
-      ],
-      "1 day, 3 hours, 46 minutes, 40 seconds",
-    ],
-    [
-      [99999, "seconds"],
-      [
-        "d [days], h [hours], m [minutes], s [seconds]",
-        { useSignificantDigits: true, trunc: true, precision: 5 },
-      ],
-      "1 day, 3 hours, 46 minutes, 30 seconds",
-    ],
-    [
-      [99999, "seconds"],
-      [
-        "d [days], h [hours], m [minutes], s [seconds]",
-        { useSignificantDigits: true, precision: 6 },
-      ],
-      "1 day, 3 hours, 46 minutes, 39 seconds",
-    ],
-    [
-      [12.55, "hours"],
-      ["h:mm", { precision: 2, useSignificantDigits: true, trim: false }],
-      "13:00",
-    ],
-    [
-      [12.55, "hours"],
-      ["h:mm", { precision: 2, useSignificantDigits: true, trim: false, trunc: true }],
-      "12:00",
-    ],
     [[1234567, "seconds"], ["m [minutes]", 3], "20,576.117 minutes"],
     [[1234567, "seconds"], ["m [minutes]", 3, { userLocale: "de-DE" }], "20.576,117 minutes"],
     [[2, "minutes"], ["m _"], "2 mins"],
