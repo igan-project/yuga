@@ -1,4 +1,4 @@
-# @igan/yuga-codemod
+# yugajs-codemod
 
 A codemod that moves a codebase from [Day.js](https://day.js.org) to yugajs. It rewrites the imports,
 the plugin setup and the types, and leaves a `// TODO(yuga): ...` comment where yuga behaves
@@ -98,6 +98,6 @@ A comment is added once: running the codemod again changes nothing.
 
 ## Tests
 
-`pnpm test` at the root runs them (the `codemod` project), or `pnpm --filter @igan/yuga-codemod test`.
+`pnpm test` at the root runs them (the `codemod` project), or `pnpm --filter yugajs-codemod test`.
 The end to end test (`test/e2e.test.ts`) runs a snippet against Day.js and its output against the
 built bundle, so `pnpm build` first.

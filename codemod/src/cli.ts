@@ -5,7 +5,7 @@ import { parseArgs } from "node:util";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 
-const usage = `Usage: yuga-codemod <paths...> [--dry]
+const usage = `Usage: yugajs-codemod <paths...> [--dry]
 
 Moves Day.js code to yugajs: rewrites the imports, the plugin setup and the types, and leaves
 "// TODO(yuga): ..." where the behavior differs.
@@ -53,7 +53,7 @@ export const main = async (argv: string[]): Promise<number> => {
       options: Record<string, unknown>
     ) => Promise<{ ok: number; nochange: number; skip: number; error: number }>;
   };
-  const folder = mkdtempSync(`${tmpdir()}/yuga-codemod-`);
+  const folder = mkdtempSync(`${tmpdir()}/yugajs-codemod-`);
   const log = `${folder}/findings.jsonl`;
   appendFileSync(log, "");
   const result = await run(fileURLToPath(new URL("./transform.ts", import.meta.url)), positionals, {

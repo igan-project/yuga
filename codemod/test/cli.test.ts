@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, test } from "vitest";
 
 const cli = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
-const folder = mkdtempSync(`${tmpdir()}/yuga-codemod-`);
+const folder = mkdtempSync(`${tmpdir()}/yugajs-codemod-`);
 const source = `import dayjs from "dayjs";\nexport const s = dayjs().toString();\n`;
 
 const yugaCodemod = (...args: string[]): { stdout: string; status: number | null } => {
@@ -19,7 +19,7 @@ describe("cli", () => {
   test("prints the usage without paths", () => {
     const { stdout, status } = yugaCodemod();
     expect(status).toBe(1);
-    expect(stdout).toContain("Usage: yuga-codemod <paths...> [--dry]");
+    expect(stdout).toContain("Usage: yugajs-codemod <paths...> [--dry]");
   });
 
   test("--dry changes nothing, a run rewrites the files and reports the TODOs", () => {
