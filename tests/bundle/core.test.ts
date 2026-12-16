@@ -36,7 +36,7 @@ const imports = (from: string) =>
 
 describe("One copy of core", () => {
   it("should import core and other entries by their package subpath only", () => {
-    expect(dependents).toHaveLength(35);
+    expect(dependents).toHaveLength(36);
 
     for (const file of dependents) {
       const specifiers = importsOf(file);

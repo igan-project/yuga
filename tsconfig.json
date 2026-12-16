@@ -1,6 +1,6 @@
 {
   "compilerOptions": {
-    "lib": ["ES2025", "ESNext.Temporal", "DOM"],
+    "lib": ["ES2025", "ESNext.Temporal", "ESNext.Disposable", "DOM"],
     "module": "NodeNext",
     "noEmit": true,
     "declaration": true,

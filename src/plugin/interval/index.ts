@@ -264,6 +264,21 @@ const at = ({ $z, $l, $k }: yugaType.Yuga, epoch: number): yugaType.Yuga =>
 const instanceOf = (value: unknown): yugaType.Yuga =>
   factory.isYuga(value) ? value : factory(<yugaType.Parsable>value);
 
+/**
+ * A method called through the prototype of the instance, so a `subscribable` instance the caller
+ * passed in isn't notified of values it never asked for.
+ */
+const through = (instance: yugaType.Yuga, key: string, ...args: unknown[]): yugaType.Yuga =>
+  Object.getPrototypeOf(instance)[key].apply(instance, args);
+
+/**
+ * A method that moves an instance, called on a copy of it: the methods the prototype's own calls
+ * use on `this` (a duration's `add` reads and moves the instance) would notify a subscribed one.
+ */
+const moved = (instance: yugaType.Yuga, key: string, ...args: unknown[]): yugaType.Yuga =>
+  // NOTE: perf, only a subscribed instance has the method of its own (wrapped): the rest needs no copy.
+  through(Object.hasOwn(instance, key) ? through(instance, "clone") : instance, key, ...args);
+
 const day = 864e5;
 
 /**
@@ -349,10 +364,11 @@ const shift = (instance: yugaType.Yuga, parts: Parts | undefined, n: number): yu
 
   // NOTE: The calendar parts in one duration, its `add` moves the date once (a DST gap on the way
   // doesn't move the wall clock for the parts after it).
-  const result = calendar ? instance.add(factory.duration(calendar)) : instance;
+  const result = calendar ? moved(instance, "add", factory.duration(calendar)) : instance;
 
   // NOTE: perf, a whole number of calendar units has no time left to add (`NaN` is added).
-  return time === 0 ? result : result.add(Math.round(time));
+  // NOTE: `result` made by the call above is a new instance nobody subscribed to.
+  return time === 0 ? result : (calendar ? through : moved)(result, "add", Math.round(time));
 };
 
 /**
@@ -447,9 +463,14 @@ const bounds = (
     end = at(reference, end.$e);
   }
 
-  const last = end.startOf(unit).$e;
+  // NOTE: Through the prototype, so a `subscribable` instance the caller passed in isn't notified
+  // of values it never asked for.
+  const last = through(end, "startOf", unit).$e;
 
-  return [start.startOf(unit).$e, last === end.$e ? last : end.endOf(unit).$e + 1];
+  return [
+    through(start, "startOf", unit).$e,
+    last === end.$e ? last : through(end, "endOf", unit).$e + 1,
+  ];
 };
 
 /**
@@ -698,7 +719,7 @@ class Interval {
   tz(zone?: string, keepLocalTime?: boolean): string | Interval {
     return zone === undefined
       ? this.start.tz()
-      : both(this, (instance) => instance.tz(zone, keepLocalTime));
+      : both(this, (instance) => moved(instance, "tz", zone, keepLocalTime));
   }
 
   utc(keepLocalTime?: boolean): Interval {
@@ -706,13 +727,15 @@ class Interval {
   }
 
   local(keepLocalTime?: boolean): Interval {
-    return both(this, (instance) => instance.local(keepLocalTime));
+    return both(this, (instance) => moved(instance, "local", keepLocalTime));
   }
 
   locale(): string;
   locale(preset: string | yugaType.Locale): Interval;
   locale(preset?: string | yugaType.Locale): string | Interval {
-    return preset ? both(this, (instance) => instance.locale(preset)) : this.start.locale();
+    return preset
+      ? both(this, (instance) => moved(instance, "locale", preset))
+      : this.start.locale();
   }
 
   toISOString(): string {
