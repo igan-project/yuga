@@ -361,15 +361,12 @@ const makeSource = <T>(
 
     const stop = add(next, complete);
 
-    // NOTE: A source that ends at once completes without the immediate value. `current` changes
-    // for everyone, so everyone is told, not only the new subscriber (`useSyncExternalStore` reads
-    // `current` for all of them).
+    // NOTE: A source that ends at once completes without the immediate value. Only the new
+    // subscriber is given it: a pending `once()` or a running `for await` waits for a boundary, an
+    // extra value would end it early at a time that isn't one. `current` is fresh for all of them.
     if (fresh && plan()) {
       source.current = fresh();
-      notify(
-        entries.map((entry) => entry.next),
-        source.current
-      );
+      notify([next], source.current);
     }
 
     arm();
@@ -457,7 +454,14 @@ const observe = function (this: yugaType.Recurrence, options?: yugaType.ObserveO
     () => {
       const occurrence = this.next(Date.now());
 
-      return occurrence && { at: occurrence.valueOf(), make: () => occurrence };
+      // NOTE: `make` gives the latest occurrence at or before the time it is asked: after several
+      // passed with nobody listening, that is the one `current` should hold, not the first missed.
+      return (
+        occurrence && {
+          at: occurrence.valueOf(),
+          make: () => this.previous(Date.now(), true) ?? occurrence,
+        }
+      );
     },
     null,
     undefined,
@@ -484,8 +488,9 @@ const wire = (make: (input: string) => object) => {
  * ```
  *
  * NOTE: Recurrence is wired from this side, without it knowing: if `yuga.recurrence` exists the
- * `Recurrence` prototype gets `observe` right away, otherwise `yuga.recurrence` becomes an accessor
- * whose setter, run when the recurrence plugin assigns it, does the same.
+ * `Recurrence` prototype gets `observe` right away, otherwise `yuga.plug` is wrapped to do the same
+ * after each plugin installs (`yuga.recurrence` isn't there, not even as an empty property, until
+ * the recurrence plugin is).
  */
 export const observable: yugaType.Plugin<undefined> = (_, yuga, yugaClass) => {
   yuga.every = (unit, options) => {
@@ -515,20 +520,13 @@ export const observable: yugaType.Plugin<undefined> = (_, yuga, yugaClass) => {
   };
 
   const target = <{ recurrence?: (input: string) => object }>(<unknown>yuga);
+  const plug = yuga.plug;
+  const wired = () => !!target.recurrence && (wire(target.recurrence), true);
 
-  if (target.recurrence) {
-    wire(target.recurrence);
-  } else {
-    let value: ((input: string) => object) | undefined;
+  if (!wired())
+    yuga.plug = (plugin, ...config) => {
+      plug(plugin, ...config);
 
-    Object.defineProperty(yuga, "recurrence", {
-      configurable: true,
-      enumerable: true,
-      get: () => value,
-      set(make: (input: string) => object) {
-        value = make;
-        wire(make);
-      },
-    });
-  }
+      if (wired()) yuga.plug = plug;
+    };
 };

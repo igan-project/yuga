@@ -607,18 +607,39 @@ describe("observable", () => {
       expect(clock.current).toBe(made);
     });
 
-    it("should tell every subscriber when immediate changes current", () => {
+    it("should give the immediate value to the new subscriber only, current to all", () => {
       at("2024-05-15T10:20:00Z");
 
       const clock = yuga.every("minute", { zone: "UTC", immediate: true });
       const first: yuga.Yuga[] = [];
+      const second: yuga.Yuga[] = [];
 
       clock.subscribe((now) => first.push(now));
       vi.advanceTimersByTime(15_000);
-      clock.subscribe(() => {});
+      clock.subscribe((now) => second.push(now));
 
-      expect(first).toHaveLength(2);
-      expect(first.at(-1)).toBe(clock.current);
+      expect(first).toHaveLength(1);
+      expect(second).toHaveLength(1);
+      expect(second[0]).toBe(clock.current);
+    });
+
+    it("should not resolve a pending once() early when another subscribes with immediate", async () => {
+      at("2024-05-15T10:20:00Z");
+
+      const clock = yuga.every("minute", { zone: "UTC", immediate: true });
+      const settled = vi.fn<(value: yuga.Yuga | null) => void>();
+      const pending = clock.once().then(settled);
+
+      vi.advanceTimersByTime(15_000);
+      clock.subscribe(() => {});
+      await Promise.resolve();
+
+      expect(settled).not.toHaveBeenCalled();
+
+      await vi.advanceTimersByTimeAsync(45_000);
+      await pending;
+
+      expect(settled.mock.calls[0]?.[0]?.toISOString()).toBe("2024-05-15T10:21:00.000Z");
     });
   });
 
@@ -1055,6 +1076,21 @@ describe("observable", () => {
     });
   });
 
+  describe("a rule nobody listened to", () => {
+    it("should catch current up to the latest occurrence, not the first missed", async () => {
+      at("2024-05-15T09:00:00Z");
+
+      const rule = yuga.recurrence({ freq: "daily" }, yuga.tz("2024-05-15 10:00", "UTC"));
+      const source = rule.observe();
+
+      source.subscribe(() => {})();
+      await vi.advanceTimersByTimeAsync(5 * 24 * 3600_000);
+      source.subscribe(() => {})();
+
+      expect(source.current?.toISOString()).toBe("2024-05-19T10:00:00.000Z");
+    });
+  });
+
   describe("installing", () => {
     it("should add observe to rules when recurrence was plugged first", () => {
       expect(yuga.recurrence("FREQ=DAILY").observe).toBeTypeOf("function");
@@ -1078,7 +1114,8 @@ describe("observable", () => {
     it.skipIf(browser)("should work without recurrence, and leave rules to it", async () => {
       const fresh = await load("observable");
 
-      expect((<{ recurrence?: unknown }>(<unknown>fresh)).recurrence).toBeUndefined();
+      expect("recurrence" in fresh).toBe(false);
+      expect(Object.keys(fresh)).not.toContain("recurrence");
       expect(fresh.every("second").current.isValid()).toBe(true);
     });
 
