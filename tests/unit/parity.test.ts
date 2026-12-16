@@ -27,8 +27,10 @@ const atWall = (wall: Temporal.PlainDateTime) =>
   wall.toZonedDateTime(system, { disambiguation: "compatible" });
 
 /**
- * The wall clock of `date` in the system's time zone, with `unit` set to `value` the way a `Date`
- * setter does (it overflows, rather than clamps), from Temporal.
+ * The wall clock of `date` in the system's time zone, with `unit` set to `value`, from Temporal.
+ * The date, hours, minutes and milliseconds overflow into the next unit as a `Date` setter does,
+ * the month and the year clamp the day to the end of the month (Jan 31 to Feb 29), as Day.js does
+ * and Temporal's `with` does.
  */
 const setWall = (
   date: string,
@@ -180,7 +182,11 @@ describe("Day.js parity", () => {
       const before = yuga("2024-03-10 01:30");
 
       expect(+before.hour(2)).toBe(setWall("2024-03-10 01:30", "hour", 2));
-      expect(before.hour(2).hour()).toBe(new Date(+before.hour(2)).getHours());
+      expect(before.hour(2).hour()).toBe(
+        Temporal.Instant.fromEpochMilliseconds(
+          setWall("2024-03-10 01:30", "hour", 2)
+        ).toZonedDateTimeISO(system).hour
+      );
       expect(+yuga("2024-11-03 00:30").hour(1)).toBe(setWall("2024-11-03 00:30", "hour", 1));
       expect(+yuga("2024-03-09 02:30").date(10)).toBe(setWall("2024-03-09 02:30", "date", 10));
     });
@@ -470,6 +476,9 @@ describe("Optimized paths parity", () => {
         ["2024-11-02 01:30", "date", 3],
         ["2024-03-10 01:59:59.999", "millisecond", 1000],
         ["2024-11-03 00:59", "minute", 60],
+        // NOTE: A day the month doesn't have is clamped to its end, as Day.js does.
+        ["2024-01-31 12:00", "month", 1],
+        ["2024-02-29 12:00", "year", 2023],
       ] as const) {
         expect(+yuga(date).set(unit, value)).toBe(setWall(date, unit, value));
       }

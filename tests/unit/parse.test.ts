@@ -180,6 +180,8 @@ describe("Plain inputs", () => {
       -Infinity,
     ];
 
+    // NOTE: A number is a moment, `valueOf()` and validity don't depend on the system's time zone, so
+    // Day.js is the reference for all of it.
     it.each(numbers)("should parse %d the same as Day.js", (value) => {
       expect(stateOf(yuga(value))).toEqual(stateOf(dayjs(value)));
       expect(stateOf(yuga(value, { utc: true }))).toEqual(stateOf(dayjs.utc(value)));
@@ -210,6 +212,7 @@ describe("Plain inputs", () => {
       new Date("garbage"),
     ];
 
+    // NOTE: A date is a moment, nothing here depends on the system's time zone.
     it.each(dates)("should parse %s the same as Day.js", (date) => {
       expect(stateOf(yuga(date))).toEqual(stateOf(dayjs(date)));
       expect(stateOf(yuga(date, { utc: true }))).toEqual(stateOf(dayjs.utc(date)));
@@ -365,6 +368,20 @@ describe("Plain inputs", () => {
   });
 });
 
+/**
+ * The moment of a wall clock string in the system's time zone, from Temporal (a skipped one moved
+ * forward, a repeated one the earlier), or `undefined` where Temporal doesn't read it.
+ */
+const wallClock = (value: string) => {
+  try {
+    return Temporal.PlainDateTime.from(value).toZonedDateTime(system, {
+      disambiguation: "compatible",
+    }).epochMilliseconds;
+  } catch {
+    return undefined;
+  }
+};
+
 describe("Strings", () => {
   const loose = [
     "2024",
@@ -467,7 +484,13 @@ describe("Strings", () => {
     "2024-05-15T10:20:30.Z",
   ];
 
-  it.each(loose)("should parse the loose %j the same as Day.js", (value) => {
+  it.each(loose)("should parse the loose %j the same as Day.js and Temporal", (value) => {
+    // NOTE: Day.js is the reference for what's valid and for the strings Temporal doesn't read
+    // (loose or overflowing ones), a wall clock in the system's time zone is Temporal's.
+    const zoned = wallClock(value);
+
+    expect(yuga(value).isValid()).toBe(dayjs(value).isValid());
+    expect(+yuga(value)).toBe(zoned ?? +dayjs(value));
     expect(stateOf(yuga(value))).toEqual(stateOf(dayjs(value)));
     expect(stateOf(yuga(value, { utc: true }))).toEqual(stateOf(dayjs.utc(value)));
   });
@@ -487,6 +510,8 @@ describe("Strings", () => {
     expect(yuga("2024-05-15T10:20:30.123456789Z").millisecond()).toBe(123);
   });
 
+  // NOTE: Every one of them has a `Z` or an offset, so it's a moment whichever the system's time zone
+  // is, and Day.js is the reference for all of it.
   it.each(utcAndOffsets)("should parse %j the same as Day.js", (value) => {
     expect(stateOf(yuga(value))).toEqual(stateOf(dayjs(value)));
     expect(stateOf(yuga(value, { utc: true }))).toEqual(stateOf(dayjs.utc(value)));

@@ -324,8 +324,19 @@ describe("parseZone", () => {
   it("should read a wall clock without an offset as written, in UTC", () => {
     // NOTE: 02:30 doesn't exist in New York on 2024-03-10, Moment.js reads it in the system's time
     // zone first (03:30 where it's skipped) and keeps that wall clock in UTC, yugajs keeps the
-    // string's own.
-    expect(yuga.parseZone("2024-03-10T02:30:00").format()).toBe("2024-03-10T02:30:00Z");
+    // string's own. Temporal's reading of the wall clock in UTC is the string's own.
+    const input = "2024-03-10T02:30:00";
+    const plain = Temporal.PlainDateTime.from(input);
+    const system = plain.toZonedDateTime(Temporal.Now.timeZoneId(), {
+      disambiguation: "compatible",
+    });
+
+    expect(yuga.parseZone(input).format()).toBe("2024-03-10T02:30:00Z");
+    expect(yuga.parseZone(input).valueOf()).toBe(plain.toZonedDateTime("UTC").epochMilliseconds);
+    // NOTE: Moment.js's reading is the system's wall clock (moved forward where it's skipped).
+    expect(moment.parseZone(input).format()).toBe(
+      `${system.toPlainDateTime().toString({ smallestUnit: "second" })}Z`
+    );
   });
 });
 

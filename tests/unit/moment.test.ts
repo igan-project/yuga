@@ -55,6 +55,25 @@ const zonedAt = (value: string) =>
     disambiguation: "compatible",
   });
 
+/**
+ * The months from `other` to `zoned` the way Moment and Day.js count them, on Temporal's anchors:
+ * the whole months, plus the part of the month around `other`, where the months are added to the
+ * earlier one with the day clamped (Jan 31 plus a month is Feb 29).
+ */
+const monthsBetween = (zoned: Temporal.ZonedDateTime, other: Temporal.ZonedDateTime): number => {
+  if (zoned.day < other.day) return -monthsBetween(other, zoned);
+
+  const whole = (other.year - zoned.year) * 12 + other.month - zoned.month;
+  const anchor = zoned.add({ months: whole }).epochMilliseconds;
+  const behind = other.epochMilliseconds < anchor;
+  const anchor2 = zoned.add({ months: whole + (behind ? -1 : 1) }).epochMilliseconds;
+
+  return (
+    -(whole + (other.epochMilliseconds - anchor) / (behind ? anchor - anchor2 : anchor2 - anchor)) +
+    0
+  );
+};
+
 type Boundary = "M" | "Q" | "y" | "w" | "isoWeek" | "d";
 
 /**
@@ -112,21 +131,19 @@ describe("Moment parity", () => {
             moved.add({ months: 3 * amount }).epochMilliseconds,
             moved.subtract({ months: 3 * amount }).epochMilliseconds,
           ]);
-          expect(
-            references
-              ? null
-              : [
-                  +yuga(value).add(amount, unit as yuga.Unit),
-                  +yuga(value).subtract(amount, unit as yuga.Unit),
-                ]
-          ).toEqual(
-            references
-              ? null
-              : [
+          for (const reference of references
+            ? []
+            : [
+                [
                   +moment(value).add(amount, loose(unit)),
                   +moment(value).subtract(amount, loose(unit)),
-                ]
-          );
+                ],
+              ]) {
+            expect([
+              +yuga(value).add(amount, unit as yuga.Unit),
+              +yuga(value).subtract(amount, unit as yuga.Unit),
+            ]).toEqual(reference);
+          }
         }
       }
     });
@@ -164,11 +181,11 @@ describe("Moment parity", () => {
 
         expect(mine).toEqual([start, next - 1]);
         // NOTE: Moment is the second reference away from the zone-dependent values.
-        expect(
-          zoneDependent.has(value)
-            ? mine
-            : [+moment(value).startOf(loose(unit)), +moment(value).endOf(loose(unit))]
-        ).toEqual(mine);
+        for (const reference of zoneDependent.has(value)
+          ? []
+          : [[+moment(value).startOf(loose(unit)), +moment(value).endOf(loose(unit))]]) {
+          expect(reference).toEqual(mine);
+        }
       }
     });
 
@@ -227,23 +244,26 @@ describe("Moment parity", () => {
     ];
 
     // NOTE: Moment's month anchors clamp a day of the month that's missing (Jan 31 to Feb 29 is a month),
-    // Temporal's don't (29 days), so only the pairs that depend on the system's time zone (New York's
-    // DST day, local mean time of 1900, a moment before the epoch) take their whole months from Temporal.
+    // Temporal's `until` doesn't (29 days), so the months are Moment's (and Day.js's) algorithm on
+    // Temporal's anchors. Moment is the second reference, except where the pair depends on the
+    // system's time zone (New York's DST days, local mean time of 1900, a moment before the epoch).
     it.each(pairs)("should diff %s and %s in months, quarters and years", (a, b) => {
-      const dependent = [a, b].some((value) => /^(1900|1969|2024-11-03)/.test(value));
+      const dependent = [a, b].some((value) =>
+        /^(1900|1969|2024-11-03|2024-0[34]-(09|10))/.test(value)
+      );
 
       for (const [x, y] of <[string, string][]>[
         [a, b],
         [b, a],
       ]) {
-        const months = zonedAt(y).until(zonedAt(x), { largestUnit: "months" }).months;
-        const whole: Record<string, number> = {
+        const months = monthsBetween(zonedAt(x), zonedAt(y));
+        const exact: Record<string, number> = {
           M: months,
           months,
-          Q: Math.trunc(months / 3),
-          quarters: Math.trunc(months / 3),
-          y: Math.trunc(months / 12),
-          years: Math.trunc(months / 12),
+          Q: months / 3,
+          quarters: months / 3,
+          y: months / 12,
+          years: months / 12,
         };
 
         for (const unit of ["M", "months", "Q", "quarters", "y", "years"]) {
@@ -252,11 +272,12 @@ describe("Moment parity", () => {
             yuga(x).diff(y, unit as yuga.Unit),
           ];
 
-          expect(dependent ? [Math.trunc(mine[0]!) + 0, mine[1]! + 0] : mine).toEqual(
-            dependent
-              ? [whole[unit]! + 0, whole[unit]! + 0]
-              : [moment(x).diff(y, loose(unit), true), moment(x).diff(y, loose(unit))]
-          );
+          expect(mine).toEqual([exact[unit]! + 0, Math.trunc(exact[unit]!) + 0]);
+          for (const reference of dependent
+            ? []
+            : [[moment(x).diff(y, loose(unit), true), moment(x).diff(y, loose(unit))]]) {
+            expect(mine).toEqual(reference);
+          }
         }
       }
     });
@@ -343,19 +364,25 @@ describe("Moment parity", () => {
       expect(instance.startOf("h").minute()).toBe(0);
       expect(instance.startOf("h").second()).toBe(0);
       expect(expected.clone().startOf("h").second() !== 0).toBe(offset % 60e9 !== 0);
-      const until = zonedAt("0100-06-15").until(zoned, { largestUnit: "months" });
-      const days = zonedAt("0100-06-15").until(zoned, { largestUnit: "days" }).days;
-      const whole = {
-        d: days,
-        w: Math.trunc(days / 7),
-        M: until.months,
-        Q: Math.trunc(until.months / 3),
-        y: Math.trunc(until.months / 12),
+      const reference = zonedAt("0100-06-15");
+      const months = monthsBetween(zoned, reference);
+      // NOTE: Days and weeks are the exact time over the length of a day in the wall clock (the
+      // offsets of the two ends apart), the months are Moment's algorithm on Temporal's anchors.
+      const wallMs =
+        zoned.epochMilliseconds -
+        reference.epochMilliseconds -
+        (reference.offsetNanoseconds - zoned.offsetNanoseconds) / 1e6;
+      const exact = {
+        d: wallMs / 864e5,
+        w: wallMs / (7 * 864e5),
+        M: months,
+        Q: months / 3,
+        y: months / 12,
       };
 
       for (const unit of ["d", "w", "M", "Q", "y"] as const) {
-        expect(instance.diff("0100-06-15", unit) + 0).toBe(whole[unit] + 0);
-        expect(Math.trunc(instance.diff("0100-06-15", unit, true)) + 0).toBe(whole[unit] + 0);
+        expect(instance.diff("0100-06-15", unit, true)).toBe(exact[unit] + 0);
+        expect(instance.diff("0100-06-15", unit)).toBe(Math.trunc(exact[unit]) + 0);
       }
     });
   });
