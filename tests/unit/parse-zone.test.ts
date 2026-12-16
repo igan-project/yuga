@@ -8,6 +8,7 @@ import * as arb from "./arbitraries.js";
 import fc from "fast-check";
 import moment from "moment";
 import { beforeAll, describe, expect, it, onTestFinished } from "vitest";
+import { useSystemZone } from "./helpers.js";
 
 yuga.plug(parseZone);
 
@@ -325,6 +326,9 @@ describe("parseZone", () => {
     // NOTE: 02:30 doesn't exist in New York on 2024-03-10, Moment.js reads it in the system's time
     // zone first (03:30 where it's skipped) and keeps that wall clock in UTC, yugajs keeps the
     // string's own. Temporal's reading of the wall clock in UTC is the string's own.
+    // NOTE: The pin is for the data (the gap of 2024-03-10 exists in New York), not for Moment.js.
+    useSystemZone("America/New_York");
+
     const input = "2024-03-10T02:30:00";
     const plain = Temporal.PlainDateTime.from(input);
     const system = plain.toZonedDateTime(Temporal.Now.timeZoneId(), {
@@ -334,6 +338,7 @@ describe("parseZone", () => {
     expect(yuga.parseZone(input).format()).toBe("2024-03-10T02:30:00Z");
     expect(yuga.parseZone(input).valueOf()).toBe(plain.toZonedDateTime("UTC").epochMilliseconds);
     // NOTE: Moment.js's reading is the system's wall clock (moved forward where it's skipped).
+    expect(system.hour).toBe(3);
     expect(moment.parseZone(input).format()).toBe(
       `${system.toPlainDateTime().toString({ smallestUnit: "second" })}Z`
     );

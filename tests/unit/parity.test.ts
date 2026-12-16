@@ -3,6 +3,7 @@ import dayjs from "dayjs";
 import utc from "dayjs/plugin/utc.js";
 import moment from "moment";
 import { describe, expect, it, vi } from "vitest";
+import { useSystemZone } from "./helpers.js";
 
 dayjs.extend(utc);
 
@@ -17,14 +18,15 @@ const tz = (<{ process?: { env: Record<string, string | undefined> } }>globalThi
   "TZ"
 ];
 
-const system = Temporal.Now.timeZoneId();
+// NOTE: Read where it is used, a test can pin the zone with `useSystemZone`.
+const systemZone = () => Temporal.Now.timeZoneId();
 
 /**
  * A wall clock as the system's time zone reads it, a skipped one moved forward and a repeated one
  * the earlier, as `Date` and Temporal's "compatible" do.
  */
 const atWall = (wall: Temporal.PlainDateTime) =>
-  wall.toZonedDateTime(system, { disambiguation: "compatible" });
+  wall.toZonedDateTime(systemZone(), { disambiguation: "compatible" });
 
 /**
  * The wall clock of `date` in the system's time zone, with `unit` set to `value`, from Temporal.
@@ -178,14 +180,19 @@ describe("Day.js parity", () => {
     });
 
     it("should set across DST transitions", () => {
+      // NOTE: The pin is for the data (the gap of 2024-03-10 and the repeat of 2024-11-03 exist in
+      // New York), not for Day.js, Temporal is the reference in any zone.
+      useSystemZone("America/New_York");
+
       // NOTE: 02:30 doesn't exist on 2024-03-10 in New York, where the hour is 3 after setting it.
       const before = yuga("2024-03-10 01:30");
 
       expect(+before.hour(2)).toBe(setWall("2024-03-10 01:30", "hour", 2));
+      expect(before.hour(2).hour()).toBe(3);
       expect(before.hour(2).hour()).toBe(
         Temporal.Instant.fromEpochMilliseconds(
           setWall("2024-03-10 01:30", "hour", 2)
-        ).toZonedDateTimeISO(system).hour
+        ).toZonedDateTimeISO(systemZone()).hour
       );
       expect(+yuga("2024-11-03 00:30").hour(1)).toBe(setWall("2024-11-03 00:30", "hour", 1));
       expect(+yuga("2024-03-09 02:30").date(10)).toBe(setWall("2024-03-09 02:30", "date", 10));
@@ -251,8 +258,9 @@ describe("Day.js parity", () => {
       // as Day.js does (-10:40 is -10:45) with no `-0` for 0 (Day.js's is `-getTimezoneOffset()`).
       expect(instance.utcOffset()).toBe(
         Math.round(
-          Temporal.Instant.fromEpochMilliseconds(instance.valueOf()).toZonedDateTimeISO(system)
-            .offsetNanoseconds / 9e11
+          Temporal.Instant.fromEpochMilliseconds(instance.valueOf()).toZonedDateTimeISO(
+            systemZone()
+          ).offsetNanoseconds / 9e11
         ) *
           15 +
           0
@@ -369,7 +377,7 @@ describe("Optimized paths parity", () => {
       // NOTE: Temporal's fields in the system's time zone, Day.js's for an invalid epoch (NaN).
       const zoned = Number.isNaN(epoch)
         ? null
-        : Temporal.Instant.fromEpochMilliseconds(epoch).toZonedDateTimeISO(system);
+        : Temporal.Instant.fromEpochMilliseconds(epoch).toZonedDateTimeISO(systemZone());
       const expected = zoned
         ? {
             millisecond: () => zoned.millisecond,
@@ -469,6 +477,9 @@ describe("Optimized paths parity", () => {
     });
 
     it("should set across DST transitions in the system time zone", () => {
+      // NOTE: The pin is for the data (New York's transitions), Temporal is the reference.
+      useSystemZone("America/New_York");
+
       for (const [date, unit, value] of [
         ["2024-03-09 02:30", "date", 10],
         ["2024-02-10 02:30", "month", 2],

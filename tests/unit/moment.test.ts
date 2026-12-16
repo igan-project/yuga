@@ -1,6 +1,7 @@
 import { yuga } from "@/index.js";
 import moment from "moment";
 import { describe, expect, it } from "vitest";
+import { useSystemZone } from "./helpers.js";
 
 /**
  * Compares yuga against Moment where yuga follows Moment or goes beyond Day.js core (quarters, ISO
@@ -30,7 +31,8 @@ const values = [
   "1969-12-31 23:59:59.500",
 ];
 
-const system = Temporal.Now.timeZoneId();
+// NOTE: Read where it is used, a test can pin the zone with `useSystemZone`.
+const systemZone = () => Temporal.Now.timeZoneId();
 
 /**
  * Wall clocks of `values` that depend on the system's time zone: New York's DST days, and a moment
@@ -51,7 +53,7 @@ const zoneDependent = new Set([
  * earlier.
  */
 const zonedAt = (value: string) =>
-  Temporal.PlainDateTime.from(value.replace(" ", "T")).toZonedDateTime(system, {
+  Temporal.PlainDateTime.from(value.replace(" ", "T")).toZonedDateTime(systemZone(), {
     disambiguation: "compatible",
   });
 
@@ -102,8 +104,8 @@ const boundaries = (zoned: Temporal.ZonedDateTime, unit: Boundary) => {
   );
 
   return [
-    start.toZonedDateTime(system).epochMilliseconds,
-    next.toZonedDateTime(system).epochMilliseconds,
+    start.toZonedDateTime(systemZone()).epochMilliseconds,
+    next.toZonedDateTime(systemZone()).epochMilliseconds,
   ] as const;
 };
 
@@ -199,12 +201,15 @@ describe("Moment parity", () => {
     });
 
     it("should keep the offset of the repeated hour, the same as Moment and Temporal", () => {
+      // NOTE: The pin is for the data (the fall back of 2024-11-03 exists in New York), not for
+      // Moment or Day.js, Temporal is the reference in any zone.
+      useSystemZone("America/New_York");
       // NOTE: Moment (since 2.25) truncates the epoch by the unit's size in the current offset, so
       // the second 01:30 of a fall back in New York (EST) starts its hour at the second 01:00, the
       // same as yuga and Temporal. Day.js rebuilds the wall clock and moves to the first one (EDT).
       for (const iso of ["2024-11-03T05:30:20.500Z", "2024-11-03T06:30:20.500Z"]) {
         const instance = yuga(iso);
-        const zoned = Temporal.Instant.from(iso).toZonedDateTimeISO(system);
+        const zoned = Temporal.Instant.from(iso).toZonedDateTimeISO(systemZone());
 
         expect(instance.hour()).toBe(zoned.hour);
         for (const [unit, smallestUnit] of [

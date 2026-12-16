@@ -10,7 +10,7 @@ import moment from "moment";
 import "moment/locale/es.js";
 import "moment/locale/fr.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { checkRatio } from "./helpers.js";
+import { checkRatio, useSystemZone } from "./helpers.js";
 
 yuga.extend(customParseFormat);
 
@@ -1073,13 +1073,18 @@ describe("DST when parsing wall clocks", () => {
   ];
 
   it.each(newYork)("should read %j the same as Temporal", (value) => {
-    const expected = Temporal.PlainDateTime.from(value.replace(" ", "T")).toZonedDateTime(system, {
+    // NOTE: The pin is for the data (these transitions exist in New York), not for Day.js, Temporal
+    // is the reference in any zone.
+    useSystemZone("America/New_York");
+
+    const zone = Temporal.Now.timeZoneId();
+    const expected = Temporal.PlainDateTime.from(value.replace(" ", "T")).toZonedDateTime(zone, {
       disambiguation: "compatible",
     }).epochMilliseconds;
 
     expect(+yuga(value)).toBe(expected);
     expect(+yuga(value, "YYYY-MM-DD HH:mm")).toBe(
-      Temporal.PlainDateTime.from(value.slice(0, 16).replace(" ", "T")).toZonedDateTime(system, {
+      Temporal.PlainDateTime.from(value.slice(0, 16).replace(" ", "T")).toZonedDateTime(zone, {
         disambiguation: "compatible",
       }).epochMilliseconds
     );
