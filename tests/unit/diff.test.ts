@@ -17,12 +17,18 @@ const at = (value: string | number, zone: string = system) =>
     ? Temporal.Instant.fromEpochMilliseconds(value).toZonedDateTimeISO(zone)
     : Temporal.PlainDateTime.from(value).toZonedDateTime(zone);
 
-// NOTE: Day.js's days and weeks do not count the change of offset between the dates, it reads the
-// offset (Temporal's here) to a quarter of an hour, so local mean time with seconds is off by up to
-// 7.5 minutes, the same as yuga's `utcOffset`.
+// NOTE: Day.js's days and weeks do not count the change of offset between the dates, and it rounds
+// the offset to a quarter of an hour, yuga does it on purpose (`utcOffset`), so this is API
+// behaviour, not a mistake. Temporal's `until` keeps the exact offset, so for local mean time with
+// seconds (Dublin was -00:25:21 until 1916) the two differ by up to 7.5 minutes, for example the days
+// from 1900-01-01 to 2000-01-01 in Dublin are 36524.0032 here and exactly 36524 in `until`.
 const dayOffset = (value: Temporal.ZonedDateTime) =>
   Math.round(value.offsetNanoseconds / 6e10 / 15) * 15;
 
+// NOTE: Day.js's month algorithm is API behaviour too, 2024-02-29 and 2024-01-31 are 0 months in
+// Day.js and 1 in Temporal's `until`, so it is repeated here over Temporal's anchors. The literals of
+// `monthsExpected` and `tokyoMonthsExpected` check it is not only yuga's algorithm checked against a
+// copy of itself.
 /**
  * Day.js's months from its algorithm (the whole months by the fields, the fraction over the months
  * next to the anchor), with the anchors added by Temporal in the time zone, which moves a date out
@@ -72,8 +78,6 @@ const temporalDiff = (
   return (float ? result : Math.trunc(result)) + 0;
 };
 
-const lengthOf: Record<string, number> = { ms: 1, s: 1e3, m: 6e4, h: 36e5 };
-
 // NOTE: Day.js reads lowercase "q" as an unknown unit (milliseconds), yuga reads it as a quarter.
 const dayjsUnit = (unit: string) => (unit === "q" ? "Q" : unit) as dayjs.OpUnitType;
 
@@ -111,16 +115,216 @@ const pairs: [string, string][] = [
   ["2000-01-01", "1900-01-01"],
 ];
 
+/**
+ * `[M, Q, y]` as `[integer, float]` for each pair of `pairs` as `[a, b]` and `[b, a]`, from Day.js
+ * in America/New_York (not from yuga). The pairs with a DST change are not symmetric, as in
+ * Day.js.
+ */
+const monthsExpected: [number, number][][][] = [
+  [
+    [
+      [3, 3.4838709677419355],
+      [1, 1.1612903225806452],
+      [0, 0.2903225806451613],
+    ],
+    [
+      [-3, -3.4838709677419355],
+      [-1, -1.1612903225806452],
+      [0, -0.2903225806451613],
+    ],
+  ],
+  [
+    [
+      [0, 3.858024691358025e-10],
+      [0, 1.286008230452675e-10],
+      [0, 3.2150205761316875e-11],
+    ],
+    [
+      [0, -3.7335722819593786e-10],
+      [0, -1.2445240939864595e-10],
+      [0, -3.111310234966149e-11],
+    ],
+  ],
+  [
+    [
+      [12, 12],
+      [4, 4],
+      [1, 1],
+    ],
+    [
+      [-12, -12],
+      [-4, -4],
+      [-1, -1],
+    ],
+  ],
+  [
+    [
+      [1, 1],
+      [0, 0.3333333333333333],
+      [0, 0.08333333333333333],
+    ],
+    [
+      [-1, -1],
+      [0, -0.3333333333333333],
+      [0, -0.08333333333333333],
+    ],
+  ],
+  [
+    [
+      [1, 1],
+      [0, 0.3333333333333333],
+      [0, 0.08333333333333333],
+    ],
+    [
+      [-1, -1],
+      [0, -0.3333333333333333],
+      [0, -0.08333333333333333],
+    ],
+  ],
+  [
+    [
+      [12, 12],
+      [4, 4],
+      [1, 1],
+    ],
+    [
+      [-12, -12],
+      [-4, -4],
+      [-1, -1],
+    ],
+  ],
+  [
+    [
+      [13, 13.032301480484522],
+      [4, 4.344100493494841],
+      [1, 1.0860251233737102],
+    ],
+    [
+      [-13, -13.032301480484522],
+      [-4, -4.344100493494841],
+      [-1, -1.0860251233737102],
+    ],
+  ],
+  [
+    [
+      [11, 11.999999999626644],
+      [3, 3.999999999875548],
+      [0, 0.999999999968887],
+    ],
+    [
+      [-11, -11.999999999626644],
+      [-3, -3.999999999875548],
+      [0, -0.999999999968887],
+    ],
+  ],
+  [
+    [
+      [0, 0.9986541049798116],
+      [0, 0.33288470165993717],
+      [0, 0.08322117541498429],
+    ],
+    [
+      [0, -0.9986541049798116],
+      [0, -0.33288470165993717],
+      [0, -0.08322117541498429],
+    ],
+  ],
+  [
+    [
+      [0, 0.06762589928057554],
+      [0, 0.022541966426858514],
+      [0, 0.0056354916067146285],
+    ],
+    [
+      [0, -0.06762589928057554],
+      [0, -0.022541966426858514],
+      [0, -0.0056354916067146285],
+    ],
+  ],
+  [
+    [
+      [0, 0.0014388489208633094],
+      [0, 0.00047961630695443646],
+      [0, 0.00011990407673860912],
+    ],
+    [
+      [0, -0.0013458950201884253],
+      [0, -0.00044863167339614175],
+      [0, -0.00011215791834903544],
+    ],
+  ],
+  [
+    [
+      [0, 0.06577181208053691],
+      [0, 0.02192393736017897],
+      [0, 0.005480984340044743],
+    ],
+    [
+      [0, -0.06577181208053691],
+      [0, -0.02192393736017897],
+      [0, -0.005480984340044743],
+    ],
+  ],
+  [
+    [
+      [0, 0.002688172043010753],
+      [0, 0.000896057347670251],
+      [0, 0.00022401433691756275],
+    ],
+    [
+      [0, -0.002688172043010753],
+      [0, -0.000896057347670251],
+      [0, -0.00022401433691756275],
+    ],
+  ],
+  [
+    [
+      [1, 1.0158273381294964],
+      [0, 0.3386091127098321],
+      [0, 0.08465227817745803],
+    ],
+    [
+      [-1, -1.0166666666666666],
+      [0, -0.33888888888888885],
+      [0, -0.08472222222222221],
+    ],
+  ],
+  [
+    [
+      [0, -1.8667861412247078e-7],
+      [0, -6.222620470749025e-8],
+      [0, -1.5556551176872564e-8],
+    ],
+    [
+      [0, 1.8667861412247078e-7],
+      [0, 6.222620470749025e-8],
+      [0, 1.5556551176872564e-8],
+    ],
+  ],
+  [
+    [
+      [1200, 1200],
+      [400, 400],
+      [100, 100],
+    ],
+    [
+      [-1200, -1200],
+      [-400, -400],
+      [-100, -100],
+    ],
+  ],
+];
+
 describe("diff", () => {
   describe("Day.js parity", () => {
     // NOTE: The zone-dependent differences (offsets, DST changes, local mean time) are Temporal's in
     // the system's time zone, the units and rounding are Day.js's.
     describe.each(pairs)("%s and %s", (a, b) => {
       it.each(units)("should diff in %s", (unit) => {
-        for (const [x, y] of <[string, string][]>[
+        for (const [x, y] of [
           [a, b],
           [b, a],
-        ]) {
+        ] as [string, string][]) {
           const [from, to] = [at(x), at(y)];
 
           expect(yuga(x).diff(y, unit)).toBe(temporalDiff(from, to, unit));
@@ -129,6 +333,23 @@ describe("diff", () => {
         }
       });
     });
+
+    it.runIf(system === "America/New_York").each(pairs.map((pair, i) => [...pair, i] as const))(
+      "should diff %s and %s in months, quarters and years as Day.js does",
+      (a, b, i) => {
+        [
+          [a, b],
+          [b, a],
+        ].forEach(([x, y], order) => {
+          (["M", "Q", "y"] as const).forEach((unit, k) => {
+            const [whole, float] = monthsExpected[i]![order]![k]!;
+
+            expect(yuga(x!).diff(y!, unit)).toBe(whole);
+            expect(yuga(x!).diff(y!, unit, true)).toBe(float);
+          });
+        });
+      }
+    );
 
     it("should diff 2024-05-15 and 2024-01-31 by 3.48 months", () => {
       expect(yuga("2024-05-15").diff("2024-01-31", "M", true)).toBeCloseTo(3.48, 2);
@@ -202,7 +423,64 @@ describe("diff", () => {
       ["2024-02-01T00:00", "2024-01-01T00:00"],
     ];
 
-    it.each(walls)("should diff %s and %s in Asia/Tokyo", (a, b) => {
+    // NOTE: `[M, Q, y]` as `[integer, float]` for `[a, b]` and `[b, a]`, from Day.js in Asia/Tokyo.
+    const expected: [number, number][][][] = [
+      [
+        [
+          [0, 0.9971264367816092],
+          [0, 0.33237547892720304],
+          [0, 0.08309386973180076],
+        ],
+        [
+          [0, -0.9971264367816092],
+          [0, -0.33237547892720304],
+          [0, -0.08309386973180076],
+        ],
+      ],
+      [
+        [
+          [-1, -1.5483870964008364],
+          [0, -0.5161290321336122],
+          [0, -0.12903225803340304],
+        ],
+        [
+          [1, 1.5483870964008364],
+          [0, 0.5161290321336122],
+          [0, 0.12903225803340304],
+        ],
+      ],
+      [
+        [
+          [1, 1],
+          [0, 0.3333333333333333],
+          [0, 0.08333333333333333],
+        ],
+        [
+          [-1, -1],
+          [0, -0.3333333333333333],
+          [0, -0.08333333333333333],
+        ],
+      ],
+    ];
+
+    it.each(walls.map((wall, i) => [...wall, i] as const))(
+      "should diff %s and %s in Asia/Tokyo",
+      (a, b, i) => {
+        [
+          [a, b],
+          [b, a],
+        ].forEach(([x, y], order) => {
+          (["M", "Q", "y"] as const).forEach((unit, k) => {
+            const [whole, float] = expected[i]![order]![k]!;
+
+            expect(zoned(x!, "Asia/Tokyo").diff(zoned(y!, "Asia/Tokyo"), unit)).toBe(whole);
+            expect(zoned(x!, "Asia/Tokyo").diff(zoned(y!, "Asia/Tokyo"), unit, true)).toBe(float);
+          });
+        });
+      }
+    );
+
+    it.each(walls)("should diff %s and %s in Asia/Tokyo like Temporal", (a, b) => {
       for (const unit of units) {
         const [from, to] = [at(a, "Asia/Tokyo"), at(b, "Asia/Tokyo")];
 
@@ -364,7 +642,7 @@ describe("diff", () => {
         // NOTE: Time units are exact time, they never use Temporal (and always have a number).
         if (["ms", "s", "m", "h"].includes(unit)) {
           expect(a.diff(b, unit, { exact: true, float: true })).toBe(
-            (epoch - other) / lengthOf[unit]!
+            (epoch - other) / lengths[unit as "ms" | "s" | "m" | "h"]
           );
 
           return;
