@@ -2998,3 +2998,163 @@ describe("Durations (#302)", () => {
     });
   });
 });
+
+const makeRule = (options: yuga.RecurrenceOptions, start: string) =>
+  yuga.recurrence(options, start);
+
+describe("conflicts", () => {
+  it("should find the first Monday of a daily and a weekly rule at 09:00", () => {
+    const daily = makeRule({ freq: "daily" }, "2024-01-03 09:00");
+    const weekly = makeRule({ freq: "weekly", byDay: ["MO"] }, "2024-01-01 09:00");
+    const result = daily.conflicts(weekly);
+
+    expect(result.conflict).toBe(true);
+    expect(result.decided).toBe(true);
+    expect(result.at!.format("YYYY-MM-DD HH:mm")).toBe("2024-01-08 09:00");
+    expect(weekly.conflicts(daily).at!.format("YYYY-MM-DD HH:mm")).toBe("2024-01-08 09:00");
+  });
+
+  it("should decide that different hours never conflict once both rules end", () => {
+    const a = makeRule({ freq: "daily", count: 10 }, "2024-01-01 09:00");
+    const b = makeRule({ freq: "daily", until: "2024-02-01" }, "2024-01-01 10:00");
+
+    expect(a.conflicts(b)).toEqual({ conflict: false, decided: true, at: null });
+  });
+
+  it("should not decide when rules without an end never meet", () => {
+    const a = makeRule({ freq: "daily" }, "2024-01-01 09:00");
+    const b = makeRule({ freq: "daily" }, "2024-01-01 10:00");
+
+    expect(a.conflicts(b)).toEqual({ conflict: false, decided: false, at: null });
+  });
+
+  it("should decide when one rule ends and the other never does", () => {
+    const a = makeRule({ freq: "daily", count: 3 }, "2024-01-01 09:00");
+    const b = makeRule({ freq: "daily" }, "2024-01-01 10:00");
+
+    expect(a.conflicts(b).decided).toBe(true);
+    expect(b.conflicts(a).decided).toBe(true);
+  });
+
+  it("should stop at maxOccurrences", () => {
+    const a = makeRule({ freq: "daily", count: 50, maxOccurrences: 10 }, "2024-01-01 09:00");
+    const b = makeRule({ freq: "daily", count: 50 }, "2024-01-01 10:00");
+    const c = makeRule(
+      { freq: "daily", until: "2030-01-01", maxOccurrences: 10 },
+      "2024-01-01 09:00"
+    );
+
+    expect(a.conflicts(b)).toEqual({ conflict: false, decided: false, at: null });
+    expect(c.conflicts(b)).toEqual({ conflict: false, decided: false, at: null });
+  });
+
+  it("should respect until, count and different starts", () => {
+    const week = makeRule(
+      { freq: "weekly", byDay: ["MO"], until: "2024-01-07" },
+      "2024-01-01 09:00"
+    );
+    const later = makeRule({ freq: "daily", count: 5 }, "2024-01-02 09:00");
+    const early = makeRule({ freq: "daily", count: 5 }, "2023-12-30 09:00");
+
+    expect(week.conflicts(later)).toEqual({ conflict: false, decided: true, at: null });
+    expect(week.conflicts(early).at!.format("YYYY-MM-DD")).toBe("2024-01-01");
+    expect(
+      makeRule({ freq: "daily", count: 2 }, "2024-01-01 09:00").conflicts(
+        makeRule({ freq: "daily", count: 3 }, "2024-01-02 09:00")
+      ).conflict
+    ).toBe(true);
+    expect(
+      makeRule({ freq: "daily", count: 2 }, "2024-01-01 09:00").conflicts(
+        makeRule({ freq: "daily", count: 3 }, "2024-01-03 09:00")
+      ).conflict
+    ).toBe(false);
+  });
+
+  it("should use windows when both rules have a duration", () => {
+    const a = makeRule({ freq: "daily", duration: "PT2H" }, "2024-01-01 09:00");
+    const overlap = makeRule({ freq: "daily", duration: "PT2H", count: 3 }, "2024-01-02 10:59");
+    const touch = makeRule({ freq: "daily", duration: "PT2H", count: 3 }, "2024-01-02 11:00");
+    const before = makeRule({ freq: "daily", duration: "PT2H", count: 3 }, "2024-01-02 07:00");
+
+    expect(a.conflicts(overlap).at!.format("YYYY-MM-DD HH:mm")).toBe("2024-01-02 10:59");
+    expect(overlap.conflicts(a).at!.format("YYYY-MM-DD HH:mm")).toBe("2024-01-02 10:59");
+    expect(a.conflicts(touch).conflict).toBe(false);
+    // NOTE: Ends where the other starts, from either side.
+    expect(a.conflicts(before).conflict).toBe(false);
+    expect(
+      a.conflicts(makeRule({ freq: "daily", duration: "PT2H", count: 3 }, "2024-01-02 07:01"))
+        .conflict
+    ).toBe(true);
+  });
+
+  it("should find a long window that holds a short one", () => {
+    const long = makeRule({ freq: "weekly", duration: "P2D" }, "2024-01-01 09:00");
+    const short = makeRule({ freq: "daily", duration: "PT1H" }, "2024-01-02 12:00");
+
+    expect(long.conflicts(short).at!.format("YYYY-MM-DD HH:mm")).toBe("2024-01-02 12:00");
+  });
+
+  it("should compare instants when only one rule has a duration", () => {
+    const a = makeRule({ freq: "daily", duration: "PT2H" }, "2024-01-01 09:00");
+    const b = makeRule({ freq: "daily", count: 3 }, "2024-01-01 10:00");
+
+    expect(a.conflicts(b).conflict).toBe(false);
+    expect(a.conflicts(makeRule({ freq: "daily", count: 3 }, "2024-01-01 09:00")).conflict).toBe(
+      true
+    );
+  });
+
+  it("should walk rules with bySetPos", () => {
+    const lastFriday = makeRule(
+      { freq: "monthly", byDay: ["FR"], bySetPos: -1 },
+      "2024-01-01 09:00"
+    );
+    const thirtyFirst = makeRule({ freq: "monthly", byMonthDay: 29 }, "2024-01-01 09:00");
+
+    // NOTE: Friday 2024-03-29 is the last Friday of March and the 29th.
+    expect(lastFriday.conflicts(thirtyFirst).at!.format("YYYY-MM-DD")).toBe("2024-03-29");
+  });
+
+  it("should conflict across time zones and DST", () => {
+    const inParis = yuga.recurrence({ freq: "daily" }, yuga.tz("2024-03-01 09:00", "Europe/Paris"));
+    const newYork = yuga.recurrence(
+      { freq: "daily" },
+      yuga.tz("2024-03-01 03:00", "America/New_York")
+    );
+    const result = inParis.conflicts(newYork);
+
+    // NOTE: 09:00 Paris is 03:00 New York until the US changes, a week and a half before Europe.
+    expect(result.at!.format("YYYY-MM-DD")).toBe("2024-03-01");
+    // NOTE: Both are in daylight time from the end of March, 09:00 Paris is 03:00 New York again.
+    expect(
+      inParis
+        .conflicts(
+          yuga.recurrence({ freq: "daily" }, yuga.tz("2024-03-12 03:00", "America/New_York"))
+        )
+        .at!.format("YYYY-MM-DD")
+    ).toBe("2024-03-31");
+  });
+
+  it("should never throw on an invalid rule or argument", () => {
+    const good = makeRule({ freq: "daily" }, "2024-01-01 09:00");
+    const bad = yuga.recurrence("not a rule");
+    const empty = { conflict: false, decided: false, at: null };
+
+    expect(good.conflicts(bad)).toEqual(empty);
+    expect(bad.conflicts(good)).toEqual(empty);
+    expect(good.conflicts(<never>null)).toEqual(empty);
+    expect(good.conflicts(<never>undefined)).toEqual(empty);
+    expect(good.conflicts(<never>yuga("2024-01-01"))).toEqual(empty);
+    expect(good.conflicts(<never>{})).toEqual(empty);
+  });
+
+  it("should decide for a rule no day matches", () => {
+    const never = makeRule({ freq: "yearly", byMonth: [2], byMonthDay: [30] }, "2024-01-01");
+
+    expect(makeRule({ freq: "daily" }, "2024-01-01").conflicts(never)).toEqual({
+      conflict: false,
+      decided: true,
+      at: null,
+    });
+  });
+});

@@ -445,6 +445,28 @@ declare module "yugajs" {
        * `includeStart` and `dates`.
        */
       count(): number;
+      /**
+       * Whether this rule and another share an instant, decided by generating both and merging them
+       * (it needs no other plugin). With a `duration` on both rules the occurrences are windows,
+       * `[start, start + duration)`, and they conflict when the windows overlap: one that ends
+       * exactly where the other starts doesn't, as `Interval#overlaps` of the interval plugin.
+       * Without, they conflict when an occurrence of each is at the same moment. It works across
+       * time zones and never throws.
+       *
+       * `decided` is `false` when it stopped at the safety caps (`maxOccurrences`, or the end of
+       * the rule's search at `maxIterations`) before it reached the end of both rules, e.g. two
+       * rules without an end that never meet: then `conflict` is `false` and `at` is `null`, the
+       * rules may still conflict later. It is also `false` for an invalid rule, or an argument that
+       * isn't a rule.
+       *
+       * @returns `at` is the first shared instant, or the start of the first overlap (the later
+       *   start of the two windows), `null` without a conflict.
+       */
+      conflicts(other: Recurrence): {
+        conflict: boolean;
+        decided: boolean;
+        at: yugaType.Yuga | null;
+      };
 
       /**
        * A new rule with some options changed (`undefined` or `null` removes one).
@@ -1648,6 +1670,59 @@ class Recurrence {
 
   count(): number {
     return endless(this) ? Infinity : this.all().length;
+  }
+
+  conflicts(other: Recurrence): ReturnType<yugaType.Recurrence["conflicts"]> {
+    const result = { conflict: false, decided: false, at: null as yugaType.Yuga | null };
+
+    if (!this.$r || !(other instanceof Recurrence) || !other.$r) return result;
+
+    // NOTE: Windows only when both rules last, else the instants (a window of no length).
+    const windows = !!this.$u && !!other.$u;
+    const sides = [this, other].map((rule) => {
+      const [days, ms] = (windows && rule.$u) || [0, 0];
+      const { maxOccurrences } = rule.$r;
+      const iterator = stream(rule, -Infinity);
+      let seen = 0;
+      // NOTE: `capped` is a rule that stopped before its end.
+      const side = {
+        capped: false,
+        at: undefined as yugaType.Yuga | undefined,
+        end: 0,
+        next() {
+          const { done, value } = iterator.next();
+
+          if (done || ++seen > maxOccurrences) {
+            side.capped = !done || endless(rule) || (rule.$r.count ?? 0) > maxOccurrences;
+            side.at = undefined;
+          } else {
+            side.at = value;
+            side.end = (days ? value.add(days, "d").$e : value.$e) + ms;
+          }
+        },
+      };
+
+      side.next();
+
+      return side;
+    });
+    const [a, b] = sides as [(typeof sides)[0], (typeof sides)[0]];
+
+    while (a.at && b.at) {
+      if (a.at.$e < b.end + +!windows && b.at.$e < a.end + +!windows) {
+        result.conflict = result.decided = true;
+        result.at = a.at.$e > b.at.$e ? a.at : b.at;
+
+        return result;
+      }
+
+      // NOTE: The one that ends first can't meet a later one of the other.
+      (a.end <= b.end ? a : b).next();
+    }
+
+    result.decided = !a.capped && !b.capped;
+
+    return result;
   }
 
   with(options: Partial<yugaType.RecurrenceOptions>): Recurrence {
