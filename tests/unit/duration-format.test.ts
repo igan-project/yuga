@@ -390,16 +390,17 @@ describe("duration toLocaleString (against Intl.DurationFormat)", () => {
     });
 
     it("Should key the options by their values, not their JSON", () => {
-      const one = yuga.duration(1500).locale("de");
+      // NOTE: A locale no other test formats with, its formatters aren't in the cache already.
+      const one = yuga.duration(1500).locale("de-CH");
       const parts = { seconds: 1, milliseconds: 500 };
-      const digital = new original("de", { style: "digital" }).format(parts);
+      const digital = new original("de-CH", { style: "digital" }).format(parts);
       const inherited = Object.create({ style: "digital" });
       const getter = Object.defineProperty({}, "style", {
         get: () => "digital",
       });
 
       // NOTE: Both are `{}` to `JSON.stringify`.
-      expect(one.toLocaleString({})).toBe(new original("de").format(parts));
+      expect(one.toLocaleString({})).toBe(new original("de-CH").format(parts));
       expect(one.toLocaleString(inherited)).toBe(digital);
       expect(one.toLocaleString(getter)).toBe(digital);
       expect(built).toBe(2);

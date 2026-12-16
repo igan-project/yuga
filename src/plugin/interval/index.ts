@@ -236,6 +236,37 @@ declare module "yugajs" {
       formatRange(options?: Intl.DateTimeFormatOptions): string;
     }
 
+    /**
+     * With the recurrence plugin installed too (in either order), a rule reads its occurrences as
+     * intervals, and an interval is a range.
+     */
+    export interface Recurrence {
+      /**
+       * The occurrences in a range as intervals: each starts at the occurrence and lasts the rule's
+       * `duration`. None without a `duration`, and for a range it can't read.
+       *
+       * An occurrence is in when its interval overlaps the range, the same as `Interval#overlaps`
+       * (half-open: one that ends exactly where the range starts, or starts where it ends, is out),
+       * so a 2-hour occurrence that starts an hour before the range counts. This is wider than
+       * `between()`, which takes the occurrences that start in the range. `maxOccurrences` at
+       * most.
+       *
+       * @param inclusive - The ends count too (an interval that only touches the range is in).
+       */
+      intervals(from: yugaType.Parsable, to: yugaType.Parsable, inclusive?: boolean): Interval[];
+      /**
+       * The same, in an interval (its start and end).
+       */
+      intervals(range: Interval, inclusive?: boolean): Interval[];
+      /**
+       * The occurrences that start in an interval (its start and end), `inclusive` as for two
+       * dates. Without it the interval is half-open, as `contains`: one at its start is in, one at
+       * its end is out. An occurrence that starts before the range and lasts into it isn't one, see
+       * `intervals()`.
+       */
+      between(range: Interval, inclusive?: boolean): yugaType.Yuga[];
+    }
+
     export namespace Interval {
       /**
        * A valid interval (`isValid()` narrows to it).
@@ -265,6 +296,21 @@ const at = ({ $z, $l, $k }: yugaType.Yuga, epoch: number): yugaType.Yuga =>
 
 const instanceOf = (value: unknown): yugaType.Yuga =>
   factory.isYuga(value) ? value : factory(<yugaType.Parsable>value);
+
+/**
+ * A method called through the prototype of the instance, so a `subscribable` instance the caller
+ * passed in isn't notified of values it never asked for.
+ */
+const through = (instance: yugaType.Yuga, key: string, ...args: unknown[]): yugaType.Yuga =>
+  Object.getPrototypeOf(instance)[key].apply(instance, args);
+
+/**
+ * A method that moves an instance, called on a copy of it: the methods the prototype's own calls
+ * use on `this` (a duration's `add` reads and moves the instance) would notify a subscribed one.
+ */
+const moved = (instance: yugaType.Yuga, key: string, ...args: unknown[]): yugaType.Yuga =>
+  // NOTE: perf, only a subscribed instance has the method of its own (wrapped): the rest needs no copy.
+  through(Object.hasOwn(instance, key) ? through(instance, "clone") : instance, key, ...args);
 
 const day = 864e5;
 
@@ -351,10 +397,11 @@ const shift = (instance: yugaType.Yuga, parts: Parts | undefined, n: number): yu
 
   // NOTE: The calendar parts in one duration, its `add` moves the date once (a DST gap on the way
   // doesn't move the wall clock for the parts after it).
-  const result = calendar ? instance.add(factory.duration(calendar)) : instance;
+  const result = calendar ? moved(instance, "add", factory.duration(calendar)) : instance;
 
   // NOTE: perf, a whole number of calendar units has no time left to add (`NaN` is added).
-  return time === 0 ? result : result.add(Math.round(time));
+  // NOTE: `result` made by the call above is a new instance nobody subscribed to.
+  return time === 0 ? result : (calendar ? through : moved)(result, "add", Math.round(time));
 };
 
 /**
@@ -449,9 +496,14 @@ const bounds = (
     end = at(reference, end.$e);
   }
 
-  const last = end.startOf(unit).$e;
+  // NOTE: Through the prototype, so a `subscribable` instance the caller passed in isn't notified
+  // of values it never asked for.
+  const last = through(end, "startOf", unit).$e;
 
-  return [start.startOf(unit).$e, last === end.$e ? last : end.endOf(unit).$e + 1];
+  return [
+    through(start, "startOf", unit).$e,
+    last === end.$e ? last : through(end, "endOf", unit).$e + 1,
+  ];
 };
 
 /**
@@ -700,7 +752,7 @@ class Interval {
   tz(zone?: string, keepLocalTime?: boolean): string | Interval {
     return zone === undefined
       ? this.start.tz()
-      : both(this, (instance) => instance.tz(zone, keepLocalTime));
+      : both(this, (instance) => moved(instance, "tz", zone, keepLocalTime));
   }
 
   utc(keepLocalTime?: boolean): Interval {
@@ -708,13 +760,15 @@ class Interval {
   }
 
   local(keepLocalTime?: boolean): Interval {
-    return both(this, (instance) => instance.local(keepLocalTime));
+    return both(this, (instance) => moved(instance, "local", keepLocalTime));
   }
 
   locale(): string;
   locale(preset: string | yugaType.Locale): Interval;
   locale(preset?: string | yugaType.Locale): string | Interval {
-    return preset ? both(this, (instance) => instance.locale(preset)) : this.start.locale();
+    return preset
+      ? both(this, (instance) => moved(instance, "locale", preset))
+      : this.start.locale();
   }
 
   toISOString(): string {
@@ -924,6 +978,77 @@ const xor = (intervals: readonly Interval[]): Interval[] => {
 };
 
 /**
+ * The dates and the `inclusive` of a range of a rule: an interval is its start and end.
+ */
+const rangeOf = (a: unknown, b: unknown, c: unknown): [unknown, unknown, unknown] =>
+  a instanceof Interval ? [a.start, a.end, b] : [a, b, c];
+
+/**
+ * Adds `intervals`, and an interval as the range of `between`, to the recurrence rules (their
+ * prototype), whichever plugin is installed second does it.
+ */
+type Bounded = (a: unknown, b: unknown, start: boolean, end: boolean) => yugaType.Yuga[];
+
+const wire = (rule: object): void => {
+  const proto = <yugaType.Recurrence>rule;
+  proto.between = <never>function (this: yugaType.Recurrence, a: unknown, b: unknown, c: unknown) {
+    const [from, to, inclusive] = rangeOf(a, b, c);
+    // NOTE: An interval is half-open (`contains`) unless `inclusive` is given: its start is in, its
+    // end is out.
+    const half = a instanceof Interval && inclusive === undefined;
+
+    return (<{ $b: Bounded }>(<unknown>this)).$b(
+      from,
+      to,
+      half || !!inclusive,
+      !half && !!inclusive
+    );
+  };
+  proto.intervals = <never>(
+    function (this: yugaType.Recurrence, a: unknown, b: unknown, c: unknown) {
+      const [from, to, inclusive] = rangeOf(a, b, c);
+      const start = factory.$.epoch(<yugaType.Parsable>from);
+      const end = factory.$.epoch(<yugaType.Parsable>to);
+      const { $u: span } = <{ $u: [number, number] | null }>(<unknown>this);
+      const result: Interval[] = [];
+
+      // NOTE: An interval overlaps the range when it ends after its start (at or after, when
+      // `inclusive`) and starts before its end, so the first occurrence that can is one duration
+      // before the range, and a day more when it has days (they are nominal: a DST change or a
+      // skipped day makes them longer than 24 hours). `NaN` (a date it can't read) ends it at once.
+      if (!span || !(start <= end)) return result;
+
+      const [days, ms] = span;
+      // NOTE: Only compared with the end of an interval, never read as a date.
+      const least = start + +!inclusive;
+
+      // NOTE: Not before the earliest date, a look-back of the longest duration would be unreadable.
+      for (const instance of this.occurrences(
+        Math.max(-8.64e15, start - ms - (days ? (days + 1) * day : 0))
+      )) {
+        if (instance.$e > end || (instance.$e === end && !inclusive)) break;
+
+        const shifted = (days ? instance.add(days, "d") : instance).$e;
+        // NOTE: Not past the latest date, the end of a long duration is the end of time.
+        const finish = Math.min(
+          (shifted === shifted ? shifted : instance.$e + days * day) + ms,
+          8.64e15
+        );
+
+        if (
+          finish >= least &&
+          result.push(new Interval(instance, at(instance, finish))) >= this.options.maxOccurrences
+        ) {
+          break;
+        }
+      }
+
+      return result;
+    }
+  );
+};
+
+/**
  * Intervals, the time from a start up to an end: `yuga.interval()`, `yuga.interval.merge()`,
  * `yuga.interval.xor()` and `yuga.isInterval()`. Inspired by dayjs-plugin-time-interval (MIT), with
  * Luxon's set operations and `Intl` ranges.
@@ -933,7 +1058,9 @@ const xor = (intervals: readonly Interval[]): Interval[] => {
  * yuga.plug(interval);
  * ```
  *
- * NOTE: Installs the `duration` plugin (`yugajs/plugin/duration`) for durations.
+ * NOTE: Installs the `duration` plugin (`yugajs/plugin/duration`) for durations. With the
+ * recurrence plugin (`yugajs/plugin/recurrence`) installed too, in either order, a rule has
+ * `intervals()` and takes an interval as the range of `between()`.
  */
 export const interval: yugaType.Plugin<undefined> = (_, yuga, yugaClassArgument) => {
   yuga.plug(duration);
@@ -952,7 +1079,12 @@ export const interval: yugaType.Plugin<undefined> = (_, yuga, yugaClassArgument)
                 (<{ duration?: unknown }>start).duration
               )
             : new Interval(instanceOf(start), instanceOf(end)),
-    { merge, xor }
+    // NOTE: `$w` is for the recurrence plugin, which adds to the rules when it is installed second.
+    { merge, xor, $w: wire }
   );
   yuga.isInterval = (value): value is yugaType.Interval => value instanceof Interval;
+
+  const rule = (<{ recurrence?: { $p?: object } }>(<unknown>yuga)).recurrence?.$p;
+
+  if (rule) wire(rule);
 };
