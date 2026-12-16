@@ -3878,11 +3878,11 @@ describe("conflicts by calculation", () => {
       expect(hooks.work).toBe(0);
 
       // NOTE: A pair without an end is no oracle (generation stops at its caps), the rest is.
-      if (a.count() < Infinity && b.count() < Infinity) {
-        const [calculated, generated] = bothWays(a, b);
+      const oracle = a.count() < Infinity && b.count() < Infinity ? bothWays(a, b) : null;
 
-        expect(calculated.at?.$e ?? null).toBe(generated.at?.$e ?? null);
-      }
+      expect(oracle ? (oracle[0].at?.$e ?? null) : null).toBe(
+        oracle ? (oracle[1].at?.$e ?? null) : null
+      );
     }
   }, 60000);
 
