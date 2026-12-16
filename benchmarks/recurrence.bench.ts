@@ -98,6 +98,14 @@ describe("Recurrence conflicts", () => {
         `${utcLine}FREQ=HOURLY;BYDAY=MO,TU;BYHOUR=7,8`,
         "DTSTART:20240229T090000Z\nRRULE:FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=29",
       ],
+    "endless minutely in Paris against New York, never meeting at the hour": [
+      "DTSTART;TZID=Europe/Paris:20240101T000000\nRRULE:FREQ=MINUTELY;INTERVAL=60;BYMINUTE=0",
+      "DTSTART;TZID=America/New_York:20240101T000030\nRRULE:FREQ=HOURLY;INTERVAL=2",
+    ],
+    "last weekday of every 7th month (BYSETPOS) against a monthly rule, no end": [
+      `${utcLine}FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1;INTERVAL=7`,
+      "DTSTART:20240102T000000Z\nRRULE:FREQ=MONTHLY;BYDAY=2TU;INTERVAL=5",
+    ],
     "daily in Paris and New York, 100 years": [
       "DTSTART;TZID=Europe/Paris:20240101T090000\nRRULE:FREQ=DAILY;UNTIL=21240101T000000Z",
       "DTSTART;TZID=America/New_York:20240101T090000\nRRULE:FREQ=DAILY;UNTIL=21240101T000000Z",

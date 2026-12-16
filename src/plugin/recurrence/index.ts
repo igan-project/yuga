@@ -462,13 +462,16 @@ declare module "yugajs" {
        * monthly, weekly, daily, hourly, minutely and secondly rules with `INTERVAL`, `BYDAY` (nth
        * weekdays too), `BYMONTH`, `BYMONTHDAY` (negative too), `BYYEARDAY`, `BYWEEKNO`, `BYHOUR`,
        * `BYMINUTE` and `BYSECOND` (an hourly or faster rule's are filters of its steps), `until`,
-       * `count` (with `includeStart` too), all-day rules, `dates` and `except`, durations (of days
-       * too), in any time zone. The calendar's days are walked (a month or a year at a time, not
-       * occurrence by occurrence), and the occurrences of a few hours around each transition of a
-       * time zone, and a handful around each extra date, are generated, to get a gap and a repeated
-       * hour exactly as `all()`. `"generated"`: `BYSETPOS`, and an hourly or faster rule with a
-       * filter and windows whose moments are too many to walk, by generating both rules and merging
-       * them, up to the safety caps. A calculation ignores the safety caps (they are the
+       * `count` (with `includeStart` too), `BYSETPOS` (by the picks of each period), all-day rules,
+       * `dates` and `except`, durations (of days too), in any time zone. The calendar's days are
+       * walked (a month or a year at a time, not occurrence by occurrence), and the hours around
+       * each clock change of a time zone, and around each extra date, are resolved by arithmetic on
+       * the wall clocks, a gap and a repeated hour exactly as `all()` does. `"generated"`: a pair
+       * of finite rules of at most 32 occurrences together (generating is as fast), and what a
+       * calculation can't prove (an hourly or faster rule with `BYSETPOS`, a rule with `COUNT` and
+       * `UNTIL`, an hourly or faster rule with a filter and windows whose moments are too many to
+       * walk, a cycle of more than 3,200 years without a conflict), by generating both rules and
+       * merging them, up to the safety caps. A calculation ignores the safety caps (they are the
        * generator's).
        *
        * `decided` is `false` when it stopped at the safety caps (`maxOccurrences`, or the end of
@@ -1705,7 +1708,7 @@ class Recurrence {
 
     if (!this.$r || !(other instanceof Recurrence) || !other.$r) return result;
 
-    if (!hooks.force) {
+    if (!hooks.force && sizeOf(this) + sizeOf(other) > tiny) {
       const calculated = calculate(this, other);
 
       if (calculated) return calculated;
@@ -2201,7 +2204,7 @@ const windowsOf = (zones: string[], from: number, to: number, reach: number): nu
       const next = factory.$.offsetWindow(window[1]!, zone);
       const near = Math.abs(next[2]! - window[2]!) + 72e5 + reach;
 
-      if (found.push([window[1]! - near, window[1]! + near]) > 4000) return null;
+      if (found.push([window[1]! - near, window[1]! + near]) > 20000) return null;
 
       window = next;
     }
@@ -2651,7 +2654,7 @@ const calendarIn = (
  * or `count`), read from its wall clocks, resolved by a time zone's transitions exactly as the
  * generator does (`instancesOf`: a gap's wall clocks move forward, a repeated hour's earlier one
  * stays, a moved one that is out of order is passed). Arithmetic on numbers, no `Yuga`: this is how
- * the hours around a clock change, and an extra date's neighbours, are computed.
+ * the hours around a clock change, and the occurrences next to an extra date, are computed.
  */
 const patternIn = (recurrence: Recurrence, shape: Shape, from: number, to: number): number[] => {
   const rule = recurrence.$r;
@@ -3016,6 +3019,34 @@ const shapeOf = (recurrence: Recurrence): Shape | null => {
 const stationary = Date.UTC(2100, 0, 1);
 
 /**
+ * An upper bound of the number of occurrences of a rule: its `count`, or the periods up to its
+ * `until` (with the days of a period, and its times), `Infinity` for a rule without an end.
+ */
+const sizeOf = (recurrence: Recurrence): number => {
+  const rule = recurrence.$r;
+  const extra = rule.dates.length + +rule.includeStart;
+
+  if (rule.count !== null) return rule.count + extra;
+  if (!(rule.until < 253402300799999)) return Infinity;
+
+  const unit = [366 * 864e5, 31 * 864e5, 6048e5, 864e5, 36e5, 6e4, 1e3][rule.f]!;
+  const days = [366, 31, 7, 1, 1, 1, 1][rule.f]!;
+
+  return (
+    ((rule.until - rule.start) / (rule.interval * unit) + 1) * days * rule.times.length + extra
+  );
+};
+
+/**
+ * The most occurrences of two finite rules together that `conflicts` generates rather than
+ * calculates. Measured (daily rules with a `COUNT`, warm): generating a pair costs about 0.03 us an
+ * occurrence, a calculation 1.6 us in UTC and 15 us in a time zone with transitions, so up to about
+ * 32 occurrences (the break-even in UTC, the least) generating is as fast, and the pair is read in
+ * full (`benchmarks/recurrence.bench.ts` has the rows).
+ */
+const tiny = 32;
+
+/**
  * The first conflict of two rules by calculation (see `shapeOf`), `null` when it can't (the rules
  * are generated).
  */
@@ -3077,6 +3108,10 @@ const calculate = (a: Recurrence, b: Recurrence): Conflict | null => {
     }
   }
 
+  // NOTE: Whether a search of a rule without an end covered one cycle, `searched` the epoch it ends.
+  let proved = true;
+  let searched = Infinity;
+
   if (lo <= hi) {
     const open = hi === Infinity;
     let stop = open ? lo + horizon : hi + 1;
@@ -3095,9 +3130,13 @@ const calculate = (a: Recurrence, b: Recurrence): Conflict | null => {
         return (sum / gcd(sum, part)) * part;
       }, 1n);
 
-      if (cycle > 8n * 146097n * 864n * 100000n) return null;
+      // NOTE: A cycle longer than 8 of 400 years is searched as far, so a conflict in it is the
+      // first, and none in it is not proved (generated).
+      const most = 8n * 146097n * 864n * 100000n;
 
-      stop = (windows.length ? Math.max(lo, stationary) : lo) + Number(cycle);
+      proved = cycle <= most;
+      stop = (windows.length ? Math.max(lo, stationary) : lo) + Number(proved ? cycle : most);
+      searched = stop;
       windows = windowsOf(zones, lo, stop, reach);
 
       if (!windows) return null;
@@ -3182,8 +3221,12 @@ const calculate = (a: Recurrence, b: Recurrence): Conflict | null => {
     }
   }
 
+  if (!found.length && !proved) return null;
+
   if (found.length) {
-    const [, instance] = found.toSorted((x, y) => x[0] - y[0])[0]!;
+    const [at, instance] = found.toSorted((x, y) => x[0] - y[0])[0]!;
+
+    if (!proved && at > searched) return null;
 
     result.conflict = true;
     result.at = instance;

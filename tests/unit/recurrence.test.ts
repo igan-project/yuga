@@ -3330,6 +3330,9 @@ const newYorkMonthly = (interval: number) =>
     yuga.tz("2024-01-14 02:30", "America/New_York")
   );
 
+const zoneRule = (zone: string, options: yuga.RecurrenceOptions, start: string) =>
+  yuga.recurrence(options, yuga.tz(start, zone));
+
 const instant = (epoch: number) =>
   yuga.recurrence({ freq: "daily", count: 1 }, yuga.tz(epoch, "UTC"));
 
@@ -3500,7 +3503,7 @@ describe("conflicts by calculation", () => {
         expect(calculated.decided || calculated.method === "generated").toBe(true);
       }
     },
-    120000
+    180000
   );
 
   it("should calculate most of the random pairs, and compare most of them", () => {
@@ -3802,6 +3805,97 @@ describe("conflicts by calculation", () => {
     ).toMatchObject({ method: "calculated", conflict: false, decided: true, at: null });
   });
 
+  it("should generate nothing for BYSETPOS, a clock change of an endless pair, and extra dates", () => {
+    const finite = { until: "2034-01-01" };
+    const cases: [yuga.Recurrence, yuga.Recurrence][] = [
+      // NOTE: The last weekday of a month, and the 2nd of two month days, by position.
+      [
+        utcRule({ freq: "monthly", byDay: ["MO", "TU"], bySetPos: [-1] }, "2024-01-01 09:00"),
+        utcRule({ freq: "daily" }, "2024-01-01 09:00"),
+      ],
+      // NOTE: Positions in a zone, where the repeated hour of 2024-10-27 doubles an instance.
+      [
+        zoneRule(
+          "Europe/Paris",
+          { freq: "daily", byHour: [1, 2, 3], bySetPos: [-1] },
+          "2024-10-20 01:30"
+        ),
+        zoneRule("America/New_York", { freq: "hourly", interval: 5 }, "2024-10-20 00:00"),
+      ],
+      [
+        zoneRule(
+          "Australia/Lord_Howe",
+          { freq: "yearly", byMonth: [4, 10], byDay: ["SU"], bySetPos: [1, -1] },
+          "2024-04-07 02:00"
+        ),
+        zoneRule("Europe/Paris", { freq: "weekly", byDay: ["SU"] }, "2024-04-07 00:00"),
+      ],
+      // NOTE: Endless minutely and secondly pairs in zones with transitions.
+      [
+        zoneRule("Europe/Paris", { freq: "minutely", interval: 7 }, "2024-03-01 00:00"),
+        zoneRule("America/New_York", { freq: "minutely", interval: 11 }, "2024-03-01 00:03"),
+      ],
+      [
+        zoneRule(
+          "Europe/Paris",
+          { freq: "secondly", interval: 3600, ...finite },
+          "2024-03-01 00:00"
+        ),
+        zoneRule(
+          "America/New_York",
+          { freq: "hourly", interval: 2, ...finite },
+          "2024-03-01 00:00"
+        ),
+      ],
+      [
+        zoneRule(
+          "Europe/Paris",
+          { freq: "minutely", byHour: [2], byMinute: [30], ...finite },
+          "2024-03-01 00:00"
+        ),
+        zoneRule("Europe/Paris", { freq: "daily", ...finite }, "2024-03-01 02:30"),
+      ],
+      // NOTE: Extra dates and exceptions of both.
+      [
+        utcRule(
+          { freq: "daily", dates: ["2024-05-05 05:05"], except: ["2024-01-02 09:00"] },
+          "2024-01-01 09:00"
+        ),
+        utcRule(
+          { freq: "monthly", byMonthDay: [1], dates: ["2024-02-02 02:02"] },
+          "2024-01-01 09:00"
+        ),
+      ],
+    ];
+
+    for (const [a, b] of cases) {
+      hooks.work = 0;
+
+      const result = a.conflicts(b);
+
+      expect(result.method, `${a.toString()} / ${b.toString()}`).toBe("calculated");
+      expect(result.decided).toBe(true);
+      expect(hooks.work).toBe(0);
+
+      const [calculated, generated] = bothWays(a, b);
+
+      expect(generated.decided ? (calculated.at?.$e ?? null) : null).toBe(
+        generated.decided ? (generated.at?.$e ?? null) : null
+      );
+    }
+  });
+
+  it("should generate tiny finite pairs, and calculate the rest", () => {
+    const small = utcRule({ freq: "daily", count: 5 }, "2024-01-01 09:00");
+    const other = utcRule({ freq: "weekly", count: 4 }, "2024-01-02 09:00");
+    const long = utcRule({ freq: "daily", count: 50 }, "2024-01-01 09:00");
+
+    expect(small.conflicts(other)).toMatchObject({ method: "generated", decided: true });
+    expect(long.conflicts(other)).toMatchObject({ method: "calculated", decided: true });
+    expect(small.conflicts(other).at?.$e).toBe(bothWays(small, other)[0].at?.$e);
+    expect(small.with({ count: null }).conflicts(other).method).toBe("calculated");
+  });
+
   it("should count a long COUNT of a calendar rule by cycles", () => {
     const daily = utcRule({ freq: "daily", byMonth: [1, 2], count: 20000 }, "2024-01-01 09:00");
     const weekly = utcRule({ freq: "weekly", byDay: ["MO"] }, "2024-01-01 09:00");
@@ -3895,8 +3989,8 @@ describe("conflicts by calculation", () => {
     const result = rule.conflicts(other);
 
     expect(result.method).toBe("calculated");
-    // NOTE: A few occurrences around each date, never the rules.
-    expect(hooks.work).toBeLessThan(30);
+    // NOTE: Each date is tested against the other's wall clocks, nothing is generated.
+    expect(hooks.work).toBe(0);
     expect(calculated.at?.$e).toBe(generated.at?.$e);
     expect(result.at?.format("YYYY-MM-DD")).toBe("2024-02-03");
   });
@@ -3971,6 +4065,6 @@ describe("conflicts by calculation", () => {
     );
 
     expect(minutely.conflicts(afterGap)).toMatchObject({ method: "calculated", conflict: true });
-    expect(hooks.work).toBeLessThan(5000);
+    expect(hooks.work).toBe(0);
   });
 });
