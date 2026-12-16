@@ -1,17 +1,85 @@
 import { Yuga, yuga } from "@/index.js";
 import dayjs from "dayjs";
-import moment from "moment";
 import { test } from "@fast-check/vitest";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import * as arb from "./arbitraries.js";
-import { offsetHasSeconds, zoned } from "./helpers.js";
+import { zoned } from "./helpers.js";
 
 const units = ["ms", "s", "m", "h", "d", "w", "M", "Q", "y"] as const;
 
-const lengthOf: Record<string, number> = { ms: 1, s: 1e3, m: 6e4, h: 36e5 };
+const system = Temporal.Now.timeZoneId();
 
-// NOTE: Day.js reads lowercase "q" as an unknown unit (milliseconds), yuga reads it as a quarter.
+const lengths = { ms: 1, s: 1e3, m: 6e4, h: 36e5, d: 864e5, w: 6048e5 } as const;
+
+const at = (value: string | number, zone: string = system) =>
+  typeof value === "number"
+    ? Temporal.Instant.fromEpochMilliseconds(value).toZonedDateTimeISO(zone)
+    : Temporal.PlainDateTime.from(value).toZonedDateTime(zone);
+
+// NOTE: Day.js's days and weeks do not count the change of offset between the dates, and it rounds
+// the offset to a quarter of an hour, yuga does it on purpose (`utcOffset`), so this is API
+// behaviour, not a mistake. Temporal's `until` keeps the exact offset, so for local mean time with
+// seconds (Dublin was -00:25:21 until 1916) the two differ by up to 7.5 minutes, for example the days
+// from 1900-01-01 to 2000-01-01 in Dublin are 36524.0032 here and exactly 36524 in `until`.
+const dayOffset = (value: Temporal.ZonedDateTime) =>
+  -Math.round(-value.offsetNanoseconds / 9e11) * 15 + 0;
+
+// NOTE: Day.js's month algorithm is API behaviour too, 2024-02-29 and 2024-01-31 are 0 months in
+// Day.js and 1 in Temporal's `until`, so it is repeated here over Temporal's anchors. The literals of
+// `monthsExpected` and `tokyoMonthsExpected` check it is not only yuga's algorithm checked against a
+// copy of itself.
+/**
+ * Day.js's months from its algorithm (the whole months by the fields, the fraction over the months
+ * next to the anchor), with the anchors added by Temporal in the time zone, which moves a date out
+ * of a DST gap or a skipped day the Temporal way.
+ */
+const monthsBetween = (a: Temporal.ZonedDateTime, b: Temporal.ZonedDateTime): number => {
+  if (a.day < b.day) return -monthsBetween(b, a);
+
+  const whole = (b.year - a.year) * 12 + (b.month - a.month);
+  const anchor = a.add({ months: whole });
+  const before = b.epochMilliseconds < anchor.epochMilliseconds;
+  const other = a.add({ months: whole + (before ? -1 : 1) });
+  const span = Number(
+    before
+      ? anchor.epochMilliseconds - other.epochMilliseconds
+      : other.epochMilliseconds - anchor.epochMilliseconds
+  );
+
+  return -(whole + Number(b.epochMilliseconds - anchor.epochMilliseconds) / span) || 0;
+};
+
+/**
+ * The difference `a` - `b` in Day.js's units and rounding, but with Temporal's epochs, offsets and
+ * month anchors in the time zone (the system's by default). `q` reads as a quarter.
+ */
+const temporalDiff = (
+  a: Temporal.ZonedDateTime,
+  b: Temporal.ZonedDateTime,
+  unit: string,
+  float?: boolean
+): number => {
+  const key = unit === "q" ? "Q" : unit;
+  let result: number;
+
+  if (key === "ms" || key === "s" || key === "m" || key === "h") {
+    result = Number(a.epochMilliseconds - b.epochMilliseconds) / lengths[key];
+  } else if (key === "d" || key === "w") {
+    result =
+      (Number(a.epochMilliseconds - b.epochMilliseconds) - (dayOffset(b) - dayOffset(a)) * 6e4) /
+      lengths[key];
+  } else {
+    const months = monthsBetween(a, b);
+
+    result = key === "M" ? months : key === "Q" ? months / 3 : months / 12;
+  }
+
+  return (float ? result : Math.trunc(result)) + 0;
+};
+
+// NOTE: For the comparisons that still call Day.js. Day.js reads lowercase "q" as an unknown unit
+// (milliseconds), yuga reads it as a quarter, so `q` is passed as `Q`.
 const dayjsUnit = (unit: string) => (unit === "q" ? "Q" : unit) as dayjs.OpUnitType;
 
 const exact = (a: string, b: string, unit?: yuga.Unit, float?: boolean) =>
@@ -48,29 +116,241 @@ const pairs: [string, string][] = [
   ["2000-01-01", "1900-01-01"],
 ];
 
+/**
+ * `[M, Q, y]` as `[integer, float]` for each pair of `pairs` as `[a, b]` and `[b, a]`, from Day.js
+ * in America/New_York (not from yuga). The pairs with a DST change are not symmetric, as in
+ * Day.js.
+ */
+const monthsExpected: [number, number][][][] = [
+  [
+    [
+      [3, 3.4838709677419355],
+      [1, 1.1612903225806452],
+      [0, 0.2903225806451613],
+    ],
+    [
+      [-3, -3.4838709677419355],
+      [-1, -1.1612903225806452],
+      [0, -0.2903225806451613],
+    ],
+  ],
+  [
+    [
+      [0, 3.858024691358025e-10],
+      [0, 1.286008230452675e-10],
+      [0, 3.2150205761316875e-11],
+    ],
+    [
+      [0, -3.7335722819593786e-10],
+      [0, -1.2445240939864595e-10],
+      [0, -3.111310234966149e-11],
+    ],
+  ],
+  [
+    [
+      [12, 12],
+      [4, 4],
+      [1, 1],
+    ],
+    [
+      [-12, -12],
+      [-4, -4],
+      [-1, -1],
+    ],
+  ],
+  [
+    [
+      [1, 1],
+      [0, 0.3333333333333333],
+      [0, 0.08333333333333333],
+    ],
+    [
+      [-1, -1],
+      [0, -0.3333333333333333],
+      [0, -0.08333333333333333],
+    ],
+  ],
+  [
+    [
+      [1, 1],
+      [0, 0.3333333333333333],
+      [0, 0.08333333333333333],
+    ],
+    [
+      [-1, -1],
+      [0, -0.3333333333333333],
+      [0, -0.08333333333333333],
+    ],
+  ],
+  [
+    [
+      [12, 12],
+      [4, 4],
+      [1, 1],
+    ],
+    [
+      [-12, -12],
+      [-4, -4],
+      [-1, -1],
+    ],
+  ],
+  [
+    [
+      [13, 13.032301480484522],
+      [4, 4.344100493494841],
+      [1, 1.0860251233737102],
+    ],
+    [
+      [-13, -13.032301480484522],
+      [-4, -4.344100493494841],
+      [-1, -1.0860251233737102],
+    ],
+  ],
+  [
+    [
+      [11, 11.999999999626644],
+      [3, 3.999999999875548],
+      [0, 0.999999999968887],
+    ],
+    [
+      [-11, -11.999999999626644],
+      [-3, -3.999999999875548],
+      [0, -0.999999999968887],
+    ],
+  ],
+  [
+    [
+      [0, 0.9986541049798116],
+      [0, 0.33288470165993717],
+      [0, 0.08322117541498429],
+    ],
+    [
+      [0, -0.9986541049798116],
+      [0, -0.33288470165993717],
+      [0, -0.08322117541498429],
+    ],
+  ],
+  [
+    [
+      [0, 0.06762589928057554],
+      [0, 0.022541966426858514],
+      [0, 0.0056354916067146285],
+    ],
+    [
+      [0, -0.06762589928057554],
+      [0, -0.022541966426858514],
+      [0, -0.0056354916067146285],
+    ],
+  ],
+  [
+    [
+      [0, 0.0014388489208633094],
+      [0, 0.00047961630695443646],
+      [0, 0.00011990407673860912],
+    ],
+    [
+      [0, -0.0013458950201884253],
+      [0, -0.00044863167339614175],
+      [0, -0.00011215791834903544],
+    ],
+  ],
+  [
+    [
+      [0, 0.06577181208053691],
+      [0, 0.02192393736017897],
+      [0, 0.005480984340044743],
+    ],
+    [
+      [0, -0.06577181208053691],
+      [0, -0.02192393736017897],
+      [0, -0.005480984340044743],
+    ],
+  ],
+  [
+    [
+      [0, 0.002688172043010753],
+      [0, 0.000896057347670251],
+      [0, 0.00022401433691756275],
+    ],
+    [
+      [0, -0.002688172043010753],
+      [0, -0.000896057347670251],
+      [0, -0.00022401433691756275],
+    ],
+  ],
+  [
+    [
+      [1, 1.0158273381294964],
+      [0, 0.3386091127098321],
+      [0, 0.08465227817745803],
+    ],
+    [
+      [-1, -1.0166666666666666],
+      [0, -0.33888888888888885],
+      [0, -0.08472222222222221],
+    ],
+  ],
+  [
+    [
+      [0, -1.8667861412247078e-7],
+      [0, -6.222620470749025e-8],
+      [0, -1.5556551176872564e-8],
+    ],
+    [
+      [0, 1.8667861412247078e-7],
+      [0, 6.222620470749025e-8],
+      [0, 1.5556551176872564e-8],
+    ],
+  ],
+  [
+    [
+      [1200, 1200],
+      [400, 400],
+      [100, 100],
+    ],
+    [
+      [-1200, -1200],
+      [-400, -400],
+      [-100, -100],
+    ],
+  ],
+];
+
 describe("diff", () => {
-  describe("Day.js parity", () => {
+  describe("Day.js units over Temporal's zones", () => {
+    // NOTE: The zone-dependent differences (offsets, DST changes, local mean time) are Temporal's in
+    // the system's time zone, the units and rounding are Day.js's.
     describe.each(pairs)("%s and %s", (a, b) => {
       it.each(units)("should diff in %s", (unit) => {
-        // NOTE: Day.js's day and week diffs take out the difference of its offsets, which are off
-        // where the system zone's has seconds (see `offsetHasSeconds`).
-        if (
-          (unit === "d" || unit === "w") &&
-          [a, b].some((value) => offsetHasSeconds(+dayjs(value)))
-        ) {
-          return;
-        }
-
         for (const [x, y] of [
           [a, b],
           [b, a],
-        ]) {
-          expect(yuga(x).diff(y, unit)).toBe(dayjs(x).diff(y, unit));
-          expect(yuga(x).diff(y, unit, true)).toBe(dayjs(x).diff(y, unit, true));
-          expect(yuga(x).diff(y, unit, { float: true })).toBe(dayjs(x).diff(y, unit, true));
+        ] as [string, string][]) {
+          const [from, to] = [at(x), at(y)];
+
+          expect(yuga(x).diff(y, unit)).toBe(temporalDiff(from, to, unit));
+          expect(yuga(x).diff(y, unit, true)).toBe(temporalDiff(from, to, unit, true));
+          expect(yuga(x).diff(y, unit, { float: true })).toBe(temporalDiff(from, to, unit, true));
         }
       });
     });
+
+    it.runIf(system === "America/New_York").each(pairs.map((pair, i) => [...pair, i] as const))(
+      "should diff %s and %s in months, quarters and years as Day.js does",
+      (a, b, i) => {
+        [
+          [a, b],
+          [b, a],
+        ].forEach(([x, y], order) => {
+          (["M", "Q", "y"] as const).forEach((unit, k) => {
+            const [whole, float] = monthsExpected[i]![order]![k]!;
+
+            expect(yuga(x!).diff(y!, unit)).toBe(whole);
+            expect(yuga(x!).diff(y!, unit, true)).toBe(float);
+          });
+        });
+      }
+    );
 
     it("should diff 2024-05-15 and 2024-01-31 by 3.48 months", () => {
       expect(yuga("2024-05-15").diff("2024-01-31", "M", true)).toBeCloseTo(3.48, 2);
@@ -137,21 +417,79 @@ describe("diff", () => {
   });
 
   describe("Time zones", () => {
-    // NOTE: Neither Tokyo nor New York (in winter) change offsets in these ranges, so the walls
-    // diff the same as Day.js does in the system's time zone (its month anchors too).
+    // NOTE: Tokyo doesn't change offsets in these ranges.
     const walls: [string, string][] = [
       ["2024-02-29T10:00", "2024-01-31T12:00"],
       ["2023-11-30T00:00", "2024-01-15T23:59:59.999"],
       ["2024-02-01T00:00", "2024-01-01T00:00"],
     ];
 
-    it.each(walls)("should diff %s and %s in Asia/Tokyo", (a, b) => {
+    // NOTE: `[M, Q, y]` as `[integer, float]` for `[a, b]` and `[b, a]`, from Day.js in Asia/Tokyo.
+    const expected: [number, number][][][] = [
+      [
+        [
+          [0, 0.9971264367816092],
+          [0, 0.33237547892720304],
+          [0, 0.08309386973180076],
+        ],
+        [
+          [0, -0.9971264367816092],
+          [0, -0.33237547892720304],
+          [0, -0.08309386973180076],
+        ],
+      ],
+      [
+        [
+          [-1, -1.5483870964008364],
+          [0, -0.5161290321336122],
+          [0, -0.12903225803340304],
+        ],
+        [
+          [1, 1.5483870964008364],
+          [0, 0.5161290321336122],
+          [0, 0.12903225803340304],
+        ],
+      ],
+      [
+        [
+          [1, 1],
+          [0, 0.3333333333333333],
+          [0, 0.08333333333333333],
+        ],
+        [
+          [-1, -1],
+          [0, -0.3333333333333333],
+          [0, -0.08333333333333333],
+        ],
+      ],
+    ];
+
+    it.each(walls.map((wall, i) => [...wall, i] as const))(
+      "should diff %s and %s in Asia/Tokyo",
+      (a, b, i) => {
+        [
+          [a, b],
+          [b, a],
+        ].forEach(([x, y], order) => {
+          (["M", "Q", "y"] as const).forEach((unit, k) => {
+            const [whole, float] = expected[i]![order]![k]!;
+
+            expect(zoned(x!, "Asia/Tokyo").diff(zoned(y!, "Asia/Tokyo"), unit)).toBe(whole);
+            expect(zoned(x!, "Asia/Tokyo").diff(zoned(y!, "Asia/Tokyo"), unit, true)).toBe(float);
+          });
+        });
+      }
+    );
+
+    it.each(walls)("should diff %s and %s in Asia/Tokyo like Temporal", (a, b) => {
       for (const unit of units) {
+        const [from, to] = [at(a, "Asia/Tokyo"), at(b, "Asia/Tokyo")];
+
         expect(zoned(a, "Asia/Tokyo").diff(zoned(b, "Asia/Tokyo"), unit, true)).toBe(
-          dayjs(a).diff(b, unit, true)
+          temporalDiff(from, to, unit, true)
         );
         expect(zoned(a, "Asia/Tokyo").diff(zoned(b, "Asia/Tokyo"), unit)).toBe(
-          dayjs(a).diff(b, unit)
+          temporalDiff(from, to, unit)
         );
       }
     });
@@ -217,11 +555,11 @@ describe("diff", () => {
       expect(exactInNewYork("2024-03-11", "2024-03-10", "h")).toBe(23);
     });
 
-    it("should match Day.js for time units", () => {
+    it("should match the epoch difference for time units", () => {
       for (const [a, b] of pairs) {
         for (const unit of ["ms", "s", "m", "h"] as const) {
-          expect(exact(a, b, unit, true)).toBe(dayjs(a).diff(b, unit, true));
-          expect(exact(a, b, unit)).toBe(dayjs(a).diff(b, unit));
+          expect(exact(a, b, unit, true)).toBe(temporalDiff(at(a), at(b), unit, true));
+          expect(exact(a, b, unit)).toBe(temporalDiff(at(a), at(b), unit));
         }
       }
     });
@@ -305,7 +643,7 @@ describe("diff", () => {
         // NOTE: Time units are exact time, they never use Temporal (and always have a number).
         if (["ms", "s", "m", "h"].includes(unit)) {
           expect(a.diff(b, unit, { exact: true, float: true })).toBe(
-            (epoch - other) / lengthOf[unit]!
+            (epoch - other) / lengths[unit as "ms" | "s" | "m" | "h"]
           );
 
           return;
@@ -438,18 +776,20 @@ describe("diff", () => {
     })("should diff an added amount of any unit back to the amount", (epoch, amount, unit) => {
       const instance = yuga(epoch);
       const added = instance.add(amount, unit);
-      // NOTE: Day.js core doesn't add quarters, and its months move a time out of a DST gap on
-      // the 1st of the target month (see manipulate.test.ts), Moment adds them the same as yuga.
-      const expected =
-        unit === "M" || unit === "q" || unit === "y"
-          ? moment(epoch).add(amount, unit === "q" ? "Q" : unit)
-          : dayjs(epoch).add(amount, unit);
+      const duration = {
+        ms: { milliseconds: amount },
+        s: { seconds: amount },
+        m: { minutes: amount },
+        h: { hours: amount },
+        d: { days: amount },
+        w: { weeks: amount },
+        M: { months: amount },
+        q: { months: amount * 3 },
+        y: { years: amount },
+      }[unit];
+      const expected = at(epoch).add(duration);
 
-      // NOTE: Day.js's month difference anchors on its own `add`, so it inherits the DST gap too.
-      const reference = (a: number, b: number) =>
-        unit === "M" || unit === "q" || unit === "y"
-          ? moment(a).diff(b, unit === "q" ? "Q" : unit)
-          : dayjs(a).diff(b, unit);
+      const reference = (a: number, b: number) => temporalDiff(at(a), at(b), unit);
 
       // NOTE: A date that lands in a DST gap moves out of it (00:00 is 01:00 on the day Santiago
       // skips midnight): less than the whole amount is then between them, the same as Temporal's
@@ -457,48 +797,38 @@ describe("diff", () => {
       // NOTE: A start in the repeated hour of a DST end (Dublin, 1972-10-29 02:00 the second time,
       // epoch 89172000000) keeps its wall clock a year later, but the anchor one year back is the
       // first 02:00, an hour earlier: 1 year less an hour is between them (0.9999 years, and 0 whole
-      // ones, the same in Moment.js and Temporal's `since`). Only a start whose wall clock reads
+      // ones, the same in Temporal's `since`). Only a start whose wall clock reads
       // back as itself is the amount back.
       const whole =
         /^(ms|s|m|h)$/.test(unit) ||
         (added.format("HH:mm:ss.SSS") === instance.format("HH:mm:ss.SSS") &&
           +yuga(instance.format("YYYY-MM-DDTHH:mm:ss.SSS")) === epoch);
 
-      expect(+added).toBe(+expected);
+      expect(+added).toBe(Number(expected.epochMilliseconds));
       if (whole) expect(added.diff(instance, unit)).toBe(amount);
       expect(added.diff(instance, unit)).toBe(reference(+added, epoch));
       expect(instance.diff(added, unit)).toBe(reference(epoch, +added));
       if (whole) expect(instance.diff(added, unit)).toBe(-amount);
     });
 
-    // NOTE: From the edges of the range (±8.64e15), Day.js (and Moment.js) give 0 months, quarters
-    // and years in New York, which are out of the range of their anchors, yugajs Temporal's (see
-    // below).
+    // NOTE: From the edges of the range (±8.64e15) the month anchors are out of the range, yugajs
+    // uses Temporal's (see below).
     const inRange = arb.epoch({ edges: false });
 
-    // NOTE: Day.js's month anchors are its own `add`, which is wrong in a day the system's time zone
-    // skipped (in Kiritimati, 1971-01-31 + 287 months is 1994-12-01, 1994-12-31 was skipped), Moment
-    // anchors the same way with its `add`, which isn't: it's the reference for months. It's wrong
-    // in New York too, when the 1st of the anchor's month is the day DST starts (2001-04-01): its
-    // 2001-04-29 02:00 is 03:00, 1 hour (0.0013 of a month) off.
+    // NOTE: The anchors are Temporal's `add` in the system's time zone, which moves a date out of a
+    // day the zone skipped (in Kiritimati, 1971-01-31 + 287 months is 1994-12-01, 1994-12-31 was
+    // skipped) or a DST gap (2001-04-29 02:00 in New York) the Temporal way.
     test.prop([inRange, inRange], {
       numRuns: 400,
       examples: [
         [786_189_660_000, 34_166_400_000],
-        // NOTE: Day.js anchors 1971-01-29 02:00 + 363 months on 2001-04-29 03:00, not 02:00.
         [988_430_400_000, 33_980_400_000],
-        // NOTE: Day.js's anchors, 1 hour off, make the fraction differ in the 13th digit.
         [33_894_000_000, 638_607_600_001],
       ],
-    })("should match Day.js on any pair (Moment.js for months)", (a, b) => {
+    })("should match Temporal's anchors on any pair", (a, b) => {
       for (const unit of [...units, "q"] as const) {
-        const reference = (float?: boolean) =>
-          unit === "M" || unit === "Q" || unit === "q" || unit === "y"
-            ? moment(a).diff(b, unit === "q" ? "Q" : unit, float)
-            : dayjs(a).diff(b, dayjsUnit(unit), float);
-
-        expect(yuga(a).diff(b, unit, true)).toBe(reference(true));
-        expect(yuga(a).diff(b, unit)).toBe(reference());
+        expect(yuga(a).diff(b, unit, true)).toBe(temporalDiff(at(a), at(b), unit, true));
+        expect(yuga(a).diff(b, unit)).toBe(temporalDiff(at(a), at(b), unit));
       }
     });
 
