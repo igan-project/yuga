@@ -1024,7 +1024,10 @@ const wire = (rule: object): void => {
 
         const shifted = (days ? instance.add(days, "d") : instance).$e;
         // NOTE: Not past the latest date, the end of a long duration is the end of time.
-        const finish = Math.min((shifted === shifted ? shifted : instance.$e + days * day) + ms, 8.64e15);
+        const finish = Math.min(
+          (shifted === shifted ? shifted : instance.$e + days * day) + ms,
+          8.64e15
+        );
 
         if (
           finish >= least &&
