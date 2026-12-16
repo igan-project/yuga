@@ -139,7 +139,11 @@ describe("weeks extension", () => {
     expect(yuga("2024-03-09 12:00").isoWeekday(7).format("YYYY-MM-DD HH:mm")).toBe(
       "2024-03-10 12:00"
     );
-    expect(+yuga("2024-03-09 12:00").isoWeekday(7)).toBe(+dayjs("2024-03-09 12:00").isoWeekday(7));
+    expect(+yuga("2024-03-09 12:00").isoWeekday(7)).toBe(
+      Temporal.PlainDateTime.from("2024-03-09T12:00")
+        .add({ days: 1 })
+        .toZonedDateTime(Temporal.Now.timeZoneId()).epochMilliseconds
+    );
   });
 
   it("should know the New Year edge cases", () => {

@@ -5,10 +5,8 @@ import { shortUnits, spellings as memo } from "@/internal.js";
 import dayjs from "dayjs";
 import isoWeek from "dayjs/plugin/isoWeek.js";
 import quarterOfYear from "dayjs/plugin/quarterOfYear.js";
-import timezone from "dayjs/plugin/timezone.js";
 import utc from "dayjs/plugin/utc.js";
 import moment from "moment";
-import momentTz from "moment-timezone";
 import { test } from "@fast-check/vitest";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
@@ -20,7 +18,6 @@ yuga.extend(customParseFormat);
 dayjs.extend(isoWeek);
 dayjs.extend(quarterOfYear);
 dayjs.extend(utc);
-dayjs.extend(timezone);
 yuga.extend(plainDateSupport);
 
 /**
@@ -46,17 +43,33 @@ const capitalize = (value: string) => `${value[0]?.toUpperCase()}${value.slice(1
 const zones = [undefined, "UTC", "Europe/Berlin"] as const;
 
 /**
- * An instance at an epoch in a time zone, and the Day.js object of the same moment and zone.
+ * An instance at an epoch in a time zone.
  */
-const pairAt = (
-  epoch: number,
-  zone: (typeof zones)[number]
-): [instance: yuga.Yuga, expected: dayjs.Dayjs] =>
+const instanceAt = (epoch: number, zone: (typeof zones)[number]): yuga.Yuga =>
   zone === undefined
-    ? [yuga(epoch), dayjs(epoch)]
+    ? yuga(epoch)
     : zone === "UTC"
-      ? [yuga(epoch, { utc: true }), dayjs.utc(epoch)]
-      : [yuga(epoch, { zone }), dayjs(epoch).tz(zone)];
+      ? yuga(epoch, { utc: true })
+      : yuga(epoch, { zone });
+
+/**
+ * The wall clock Temporal reaches by setting a unit of a wall clock: out of range values overflow
+ * into the next unit, months and years clamp the date, fractions are truncated.
+ */
+const setWall = (wall: Temporal.PlainDateTime, unit: (typeof units)[number], value: number) => {
+  const whole = Math.trunc(value);
+
+  return {
+    millisecond: () => wall.with({ millisecond: 0 }).add({ milliseconds: whole }),
+    second: () => wall.with({ second: 0 }).add({ seconds: whole }),
+    minute: () => wall.with({ minute: 0 }).add({ minutes: whole }),
+    hour: () => wall.with({ hour: 0 }).add({ hours: whole }),
+    day: () => wall.add({ days: Math.trunc(wall.day - (wall.dayOfWeek % 7) + value) - wall.day }),
+    date: () => wall.with({ day: 1 }).add({ days: whole - 1 }),
+    month: () => wall.with({ month: 1, day: 1 }).add({ months: whole }).with({ day: wall.day }),
+    year: () => wall.with({ year: whole }),
+  }[unit]();
+};
 
 /**
  * The value of every unit of a zoned date time, in yuga's terms (0-indexed months, Sunday is 0).
@@ -447,22 +460,17 @@ describe("Getters", () => {
     examples: examples.flatMap((epoch) =>
       zones.map((zone): [number, (typeof zones)[number]] => [epoch, zone])
     ),
-  })("should get every unit in any time zone the same as Day.js and Temporal", (epoch, zone) => {
-    const [instance, dayjsExpected] = pairAt(epoch, zone);
-    // NOTE: Day.js's `tz` reads the wall clock through a `Date` in the system's time zone, wrong
-    // where that one skips or repeats it (Berlin's 1994-12-31 11:00 in Kiritimati, which skipped
-    // that day, or 2024-03-31 01:00 in Dublin): Moment.js's is compared in Berlin. Day.js's also
-    // reads the hour of 1985-04-28 02:00 in Berlin as 03:00 with the date set just after New
-    // York's spring forward (the nightly run of 2026-12-15), while Moment.js and Temporal agree.
-    const expected = zone === "Europe/Berlin" ? momentTz.tz(epoch, zone) : dayjsExpected;
+  })("should get every unit in any time zone the same as Temporal", (epoch, zone) => {
+    const instance = instanceAt(epoch, zone);
     const zoned = new Temporal.ZonedDateTime(
       BigInt(epoch) * 1_000_000n,
       zone ?? Temporal.Now.timeZoneId()
     );
+    const expected = temporalUnits(zoned);
 
     for (const unit of units) {
-      expect(instance[unit]()).toBe(expected[unit]());
-      expect(instance.get(unit)).toBe(expected.get(unit));
+      expect(instance[unit]()).toBe(expected[unit]);
+      expect(instance.get(unit)).toBe(expected[unit]);
     }
     expect(unitsOf(instance)).toEqual(temporalUnits(zoned));
   });
@@ -527,22 +535,37 @@ describe("Setters", () => {
     "2024-11-03 01:30",
   ];
 
-  // NOTE: In New York: elsewhere a value can land in a repeated hour, where `set` keeps the
-  // instance's offset and Day.js takes the earlier one (`day(-7)` of 2024-11-03 01:30 in Dublin).
   it.each(units.filter((unit) => unit !== "year"))(
-    "should overflow and underflow the %s the same as Day.js",
+    "should overflow and underflow the %s the same as Temporal, and as Day.js in UTC",
     (unit) => {
-      useSystemZone("America/New_York");
+      const zone = Temporal.Now.timeZoneId();
 
-      for (const zone of [undefined, "UTC"] as const) {
-        for (const date of dates) {
-          const instance = zone ? yuga(date, { utc: true }) : yuga(date);
-          const expected = zone ? dayjs.utc(date) : dayjs(date);
+      for (const date of dates) {
+        const wall = Temporal.PlainDateTime.from(date.replace(" ", "T"));
 
-          for (const value of values) {
-            expect(+instance[unit](value)).toBe(+expected[unit](value));
-            expect(+instance.set(unit, value)).toBe(+expected.set(unit, value));
-          }
+        for (const value of values) {
+          const moved = setWall(wall, unit, value);
+          // NOTE: Temporal's `with` keeps the offset of the instance where the wall clock allows
+          // it, in a repeated hour, the same as yuga (Day.js takes the earlier one).
+          const expected = wall.toZonedDateTime(zone).with(
+            {
+              year: moved.year,
+              month: moved.month,
+              day: moved.day,
+              hour: moved.hour,
+              minute: moved.minute,
+              second: moved.second,
+              millisecond: moved.millisecond,
+            },
+            { disambiguation: "compatible", offset: "prefer" }
+          ).epochMilliseconds;
+
+          expect(+yuga(date)[unit](value)).toBe(expected);
+          expect(+yuga(date).set(unit, value)).toBe(expected);
+          expect(+yuga(date, { utc: true })[unit](value)).toBe(+dayjs.utc(date)[unit](value));
+          expect(+yuga(date, { utc: true }).set(unit, value)).toBe(
+            +dayjs.utc(date).set(unit, value)
+          );
         }
       }
     }
@@ -575,19 +598,7 @@ describe("Setters", () => {
       const instance = yuga.tz(wall, "Europe/Berlin");
 
       for (const value of values) {
-        const whole = Math.trunc(value);
-        // NOTE: Out of range values overflow into the next unit, months and years clamp the date.
-        const moved = {
-          millisecond: () => wall.with({ millisecond: 0 }).add({ milliseconds: whole }),
-          second: () => wall.with({ second: 0 }).add({ seconds: whole }),
-          minute: () => wall.with({ minute: 0 }).add({ minutes: whole }),
-          hour: () => wall.with({ hour: 0 }).add({ hours: whole }),
-          day: () => wall.add({ days: Math.trunc(wall.day - instance.day() + value) - wall.day }),
-          date: () => wall.with({ day: 1 }).add({ days: whole - 1 }),
-          month: () =>
-            wall.with({ month: 1, day: 1 }).add({ months: whole }).with({ day: wall.day }),
-          year: () => wall.with({ year: whole }),
-        }[unit]();
+        const moved = setWall(wall, unit, value);
         const expected = moved.toZonedDateTime("Europe/Berlin");
 
         expect(instance[unit](value).$e).toBe(expected.epochMilliseconds);
@@ -775,7 +786,9 @@ describe("DST transition days", () => {
     }
   });
 
-  it("should set across the New York transitions the same as Day.js", () => {
+  it("should set across the New York transitions the same as Temporal", () => {
+    useSystemZone("America/New_York");
+
     for (const date of [
       "2024-03-10 00:00",
       "2024-11-03 00:00",
@@ -792,7 +805,11 @@ describe("DST transition days", () => {
         ["date", 10],
         ["date", 3],
       ] as const) {
-        expect(+yuga(date).set(unit, value)).toBe(+dayjs(date).set(unit, value));
+        const wall = Temporal.PlainDateTime.from(date.replace(" ", "T"));
+
+        expect(+yuga(date).set(unit, value)).toBe(
+          setWall(wall, unit, value).toZonedDateTime("America/New_York").epochMilliseconds
+        );
       }
     }
   });
@@ -832,7 +849,9 @@ describe("Invalid instances", () => {
 
   it("should become invalid when a value is out of range or not finite", () => {
     for (const zone of zones) {
-      const [instance, expected] = pairAt(Date.UTC(2024, 4, 15), zone);
+      const instance = instanceAt(Date.UTC(2024, 4, 15), zone);
+      const expected =
+        zone === undefined ? dayjs(Date.UTC(2024, 4, 15)) : dayjs.utc(Date.UTC(2024, 4, 15));
 
       for (const unit of units) {
         for (const value of [Number.NaN, Infinity, -Infinity, 1e20]) {
