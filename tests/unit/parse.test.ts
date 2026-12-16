@@ -180,6 +180,8 @@ describe("Plain inputs", () => {
       -Infinity,
     ];
 
+    // NOTE: A number is a moment, `valueOf()` and validity don't depend on the system's time zone, so
+    // Day.js is the reference for all of it.
     it.each(numbers)("should parse %d the same as Day.js", (value) => {
       expect(stateOf(yuga(value))).toEqual(stateOf(dayjs(value)));
       expect(stateOf(yuga(value, { utc: true }))).toEqual(stateOf(dayjs.utc(value)));
@@ -210,6 +212,7 @@ describe("Plain inputs", () => {
       new Date("garbage"),
     ];
 
+    // NOTE: A date is a moment, nothing here depends on the system's time zone.
     it.each(dates)("should parse %s the same as Day.js", (date) => {
       expect(stateOf(yuga(date))).toEqual(stateOf(dayjs(date)));
       expect(stateOf(yuga(date, { utc: true }))).toEqual(stateOf(dayjs.utc(date)));
@@ -276,7 +279,13 @@ describe("Plain inputs", () => {
     it("should read an instant as a moment in the system time zone", () => {
       const instant = Temporal.Instant.from("2024-05-15T10:20:30.040Z");
 
-      expect(stateOf(yuga(instant))).toEqual(stateOf(dayjs("2024-05-15T10:20:30.040Z")));
+      const zoned = instant.toZonedDateTimeISO(system);
+
+      expect(+yuga(instant)).toBe(instant.epochMilliseconds);
+      expect([yuga(instant).format("YYYY-MM-DD HH:mm:ss.SSS"), yuga(instant).utcOffset()]).toEqual([
+        `${zoned.toPlainDate()} ${zoned.toPlainTime().toString({ fractionalSecondDigits: 3 })}`,
+        zoned.offsetNanoseconds / 6e10,
+      ]);
       expect(yuga(instant).$z).toBeUndefined();
       expect(yuga(instant, { utc: true }).hour()).toBe(10);
       // NOTE: Nanoseconds are truncated to milliseconds.
@@ -284,7 +293,7 @@ describe("Plain inputs", () => {
       expect(+yuga(Temporal.Instant.fromEpochNanoseconds(-1n))).toBe(-1);
     });
 
-    it("should read plain date times as wall clocks the same as Day.js strings", () => {
+    it("should read plain date times as wall clocks in the system time zone, the same as Temporal", () => {
       for (const value of [
         "2024-05-15T10:20:30.040",
         "2024-05-15T10:20:30.123456789",
@@ -293,16 +302,22 @@ describe("Plain inputs", () => {
         "2024-03-10T02:30",
         "2024-11-03T01:30",
       ]) {
-        expect(stateOf(yuga(Temporal.PlainDateTime.from(value)))).toEqual(stateOf(dayjs(value)));
+        expect(+yuga(Temporal.PlainDateTime.from(value))).toBe(
+          Temporal.PlainDateTime.from(value).toZonedDateTime(system, {
+            disambiguation: "compatible",
+          }).epochMilliseconds
+        );
         expect(stateOf(yuga(Temporal.PlainDateTime.from(value), { utc: true }))).toEqual(
           stateOf(dayjs.utc(value))
         );
       }
     });
 
-    it("should read plain dates as midnight the same as Day.js strings", () => {
+    it("should read plain dates as midnight in the system time zone, the same as Temporal", () => {
       for (const value of ["2024-05-15", "2024-02-29", "1970-01-01", "2024-03-10", "2024-11-03"]) {
-        expect(stateOf(yuga(Temporal.PlainDate.from(value)))).toEqual(stateOf(dayjs(value)));
+        expect(+yuga(Temporal.PlainDate.from(value))).toBe(
+          Temporal.PlainDate.from(value).toZonedDateTime(system).epochMilliseconds
+        );
         expect(stateOf(yuga(Temporal.PlainDate.from(value), { utc: true }))).toEqual(
           stateOf(dayjs.utc(value))
         );
@@ -352,6 +367,20 @@ describe("Plain inputs", () => {
     });
   });
 });
+
+/**
+ * The moment of a wall clock string in the system's time zone, from Temporal (a skipped one moved
+ * forward, a repeated one the earlier), or `undefined` where Temporal doesn't read it.
+ */
+const wallClock = (value: string) => {
+  try {
+    return Temporal.PlainDateTime.from(value).toZonedDateTime(system, {
+      disambiguation: "compatible",
+    }).epochMilliseconds;
+  } catch {
+    return undefined;
+  }
+};
 
 describe("Strings", () => {
   const loose = [
@@ -455,7 +484,13 @@ describe("Strings", () => {
     "2024-05-15T10:20:30.Z",
   ];
 
-  it.each(loose)("should parse the loose %j the same as Day.js", (value) => {
+  it.each(loose)("should parse the loose %j the same as Day.js and Temporal", (value) => {
+    // NOTE: Day.js is the reference for what's valid and for the strings Temporal doesn't read
+    // (loose or overflowing ones), a wall clock in the system's time zone is Temporal's.
+    const zoned = wallClock(value);
+
+    expect(yuga(value).isValid()).toBe(dayjs(value).isValid());
+    expect(+yuga(value)).toBe(zoned ?? +dayjs(value));
     expect(stateOf(yuga(value))).toEqual(stateOf(dayjs(value)));
     expect(stateOf(yuga(value, { utc: true }))).toEqual(stateOf(dayjs.utc(value)));
   });
@@ -475,6 +510,8 @@ describe("Strings", () => {
     expect(yuga("2024-05-15T10:20:30.123456789Z").millisecond()).toBe(123);
   });
 
+  // NOTE: Every one of them has a `Z` or an offset, so it's a moment whichever the system's time zone
+  // is, and Day.js is the reference for all of it.
   it.each(utcAndOffsets)("should parse %j the same as Day.js", (value) => {
     expect(stateOf(yuga(value))).toEqual(stateOf(dayjs(value)));
     expect(stateOf(yuga(value, { utc: true }))).toEqual(stateOf(dayjs.utc(value)));
@@ -1020,8 +1057,8 @@ describe("Options", () => {
 
 describe("DST when parsing wall clocks", () => {
   // NOTE: Skipped wall clocks move forward and repeated ones use the earlier offset, the same as
-  // `Date`, Day.js and Temporal's "compatible" disambiguation. New York's transitions, with New York
-  // as the system's time zone.
+  // `Date`, Day.js and Temporal's "compatible" disambiguation. New York's transitions as wall clocks
+  // of the system's time zone, whichever it is (a gap or a repeat in some, none in others).
   const newYork = [
     "2024-03-10 01:59",
     "2024-03-10 02:00",
@@ -1035,16 +1072,22 @@ describe("DST when parsing wall clocks", () => {
     "2024-11-03 02:00",
   ];
 
-  it.each(newYork)("should read %j the same as Day.js and Temporal", (value) => {
+  it.each(newYork)("should read %j the same as Temporal", (value) => {
+    // NOTE: The pin is for the data (these transitions exist in New York), not for Day.js, Temporal
+    // is the reference in any zone.
     useSystemZone("America/New_York");
 
-    const expected = Temporal.PlainDateTime.from(value.replace(" ", "T")).toZonedDateTime(
-      "America/New_York"
-    ).epochMilliseconds;
+    const zone = Temporal.Now.timeZoneId();
+    const expected = Temporal.PlainDateTime.from(value.replace(" ", "T")).toZonedDateTime(zone, {
+      disambiguation: "compatible",
+    }).epochMilliseconds;
 
     expect(+yuga(value)).toBe(expected);
-    expect(+yuga(value)).toBe(+dayjs(value));
-    expect(+yuga(value, "YYYY-MM-DD HH:mm")).toBe(+dayjs(value, "YYYY-MM-DD HH:mm"));
+    expect(+yuga(value, "YYYY-MM-DD HH:mm")).toBe(
+      Temporal.PlainDateTime.from(value.slice(0, 16).replace(" ", "T")).toZonedDateTime(zone, {
+        disambiguation: "compatible",
+      }).epochMilliseconds
+    );
   });
 
   it.each([

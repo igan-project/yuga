@@ -183,7 +183,7 @@ describe("parseZone", () => {
     }
   });
 
-  it("should match Moment.js around DST transitions and without an offset", () => {
+  it("should match Moment.js around DST transitions", () => {
     for (const input of [
       "2024-03-10T01:59:59-05:00",
       "2024-03-10T03:00:00-04:00",
@@ -193,13 +193,30 @@ describe("parseZone", () => {
       "2024-03-31T03:00:00+02:00",
       "2024-10-27T02:30:00+02:00",
       "2024-10-27T02:30:00+01:00",
-      "2024-11-03T01:30:00",
-      "2024-01-01",
-      "2024-01-01 10:20",
       "2024-01-01T10:20:30.123Z",
       "1969-12-31T23:59:59.999-12:00",
     ]) {
       checkMoment(input);
+    }
+  });
+
+  it("should read a string without an offset as a wall clock in UTC", () => {
+    // NOTE: Temporal's UTC wall clock, not the system's time zone: the repeated 01:30 and the dates
+    // of the transitions are ordinary there.
+    for (const input of [
+      "2024-11-03T01:30:00",
+      "2024-03-10T02:30:00",
+      "2024-01-01",
+      "2024-01-01 10:20",
+    ]) {
+      const wall = Temporal.PlainDateTime.from(input.replace(" ", "T"));
+      const expected = wall.toZonedDateTime("UTC");
+
+      expect([input, +yuga.parseZone(input), yuga.parseZone(input).format()]).toEqual([
+        input,
+        expected.epochMilliseconds,
+        `${wall.toString({ smallestUnit: "second" })}Z`,
+      ]);
     }
   });
 
@@ -306,12 +323,25 @@ describe("parseZone", () => {
   });
 
   it("should read a wall clock without an offset as written, in UTC", () => {
-    // NOTE: 02:30 doesn't exist in New York on 2024-03-10 (the system's time zone here), Moment.js
-    // reads it there first (03:30) and then keeps that wall clock in UTC.
+    // NOTE: 02:30 doesn't exist in New York on 2024-03-10, Moment.js reads it in the system's time
+    // zone first (03:30 where it's skipped) and keeps that wall clock in UTC, yugajs keeps the
+    // string's own. Temporal's reading of the wall clock in UTC is the string's own.
+    // NOTE: The pin is for the data (the gap of 2024-03-10 exists in New York), not for Moment.js.
     useSystemZone("America/New_York");
 
-    expect(yuga.parseZone("2024-03-10T02:30:00").format()).toBe("2024-03-10T02:30:00Z");
-    expect(moment.parseZone("2024-03-10T02:30:00").format()).toBe("2024-03-10T03:30:00Z");
+    const input = "2024-03-10T02:30:00";
+    const plain = Temporal.PlainDateTime.from(input);
+    const system = plain.toZonedDateTime(Temporal.Now.timeZoneId(), {
+      disambiguation: "compatible",
+    });
+
+    expect(yuga.parseZone(input).format()).toBe("2024-03-10T02:30:00Z");
+    expect(yuga.parseZone(input).valueOf()).toBe(plain.toZonedDateTime("UTC").epochMilliseconds);
+    // NOTE: Moment.js's reading is the system's wall clock (moved forward where it's skipped).
+    expect(system.hour).toBe(3);
+    expect(moment.parseZone(input).format()).toBe(
+      `${system.toPlainDateTime().toString({ smallestUnit: "second" })}Z`
+    );
   });
 });
 
@@ -362,17 +392,19 @@ describe("parseZone with custom-parse-format", () => {
   it("should keep only the offset of the format that parsed", () => {
     // NOTE: The first format reads the offset and then fails on its name, the second has none: the
     // string is read in UTC.
-    useSystemZone("America/New_York");
-
     for (const name of ["MMMM", "dddd"]) {
       const input = "2024-01-01 10:00 +05:00 Foo";
       const formats = [`YYYY-MM-DD HH:mm Z ${name}`, "YYYY-MM-DD HH:mm"];
 
       expect(yuga.parseZone(input, formats).format()).toBe("2024-01-01T10:00:00Z");
-      // NOTE: Moment.js finds the offset in the string again (`+05:00`) and moves its wall clock of
-      // UTC by it (20:00 from 10:00 in New York, the system's time zone here), a wall clock that
-      // isn't in the string either.
-      expect(moment.parseZone(input, formats).format()).toBe("2024-01-01T20:00:00+05:00");
+      // NOTE: Moment.js finds the offset in the string again (`+05:00`) and moves the 10:00 it read
+      // in the system's time zone to it, a wall clock that isn't in the string either.
+      expect(moment.parseZone(input, formats).format()).toBe(
+        Temporal.PlainDateTime.from("2024-01-01T10:00")
+          .toZonedDateTime(Temporal.Now.timeZoneId())
+          .withTimeZone("+05:00")
+          .toString({ timeZoneName: "never", smallestUnit: "second" })
+      );
     }
   });
 
