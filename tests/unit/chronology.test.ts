@@ -1528,21 +1528,21 @@ describe("Never throws", () => {
     expect(yuga("nope", { chronology: "chinese" }).dayOfYear()).toBeNaN();
   });
 
-  it.each([
-    "",
-    "year",
-    "bogus",
-    "DTSTART:garbage\nRRULE:FREQ=DAILY",
-    "x".repeat(1e6),
-    0,
-    1n,
-    NaN,
-    null,
-    {},
-    Object.create(null),
-    Symbol("s"),
-    () => 1,
-  ])("should ignore the unknown calendar %s", (id) => {
+  it.each(<[string, unknown][]>[
+    ["an empty string", ""],
+    ["year", "year"],
+    ["bogus", "bogus"],
+    ["a recurrence rule", "DTSTART:garbage\nRRULE:FREQ=DAILY"],
+    ["a string of a million characters", "x".repeat(1e6)],
+    ["0", 0],
+    ["1n", 1n],
+    ["NaN", NaN],
+    ["null", null],
+    ["{}", {}],
+    ["an object without a prototype", Object.create(null)],
+    ["a symbol", Symbol("s")],
+    ["a function", () => 1],
+  ])("should ignore the unknown calendar %s", (_name, id) => {
     const calendar = <yuga.Chronology>(<unknown>id);
     const instance = yuga("2024-05-15T10:00:00").tz("Asia/Tokyo").locale("fr").chronology("hebrew");
 

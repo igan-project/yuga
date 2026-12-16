@@ -272,26 +272,35 @@ const weekOf = (weekStart: number, yearStart: number): string => {
   return `${date.format("w")} ${date.weekYear()}`;
 };
 
+// NOTE: `%j` prints `NaN`, `Infinity` and `null` the same.
+const named = (values: unknown[]) =>
+  values.map((value) => [typeof value === "number" ? String(value) : JSON.stringify(value), value]);
+
 describe("out-of-range weekStart and yearStart", () => {
   // NOTE: A week that starts on day 9, or needs 9 days of the year, doesn't exist: the default is
   // Sunday weeks that need 1 day (`en`'s), the same as no value.
   const invalid: unknown[] = [9, -1, 7, 1.5, Number.NaN, "1", null, Infinity, [1]];
 
-  it.each(invalid)("should read the weeks of weekStart %j as Sunday's", (weekStart) => {
-    const name = `xx-bad-start-${String(weekStart)}`;
-    const bad = yuga("2024-05-15", { locale: { ...yuga.en, name, weekStart: <number>weekStart } });
-    const expected = yuga("2024-05-15");
+  it.each(named(invalid))(
+    "should read the weeks of weekStart %s as Sunday's",
+    (_name, weekStart) => {
+      const name = `xx-bad-start-${String(weekStart)}`;
+      const bad = yuga("2024-05-15", {
+        locale: { ...yuga.en, name, weekStart: <number>weekStart },
+      });
+      const expected = yuga("2024-05-15");
 
-    expect(bad.startOf("week").format("YYYY-MM-DD")).toBe("2024-05-12");
-    expect(bad.endOf("week").format("YYYY-MM-DD")).toBe("2024-05-18");
-    expect(bad.weekday()).toBe(expected.weekday());
-    expect(bad.format("w ww")).toBe(expected.format("w ww"));
-    expect(bad.weekYear()).toBe(expected.weekYear());
-  });
+      expect(bad.startOf("week").format("YYYY-MM-DD")).toBe("2024-05-12");
+      expect(bad.endOf("week").format("YYYY-MM-DD")).toBe("2024-05-18");
+      expect(bad.weekday()).toBe(expected.weekday());
+      expect(bad.format("w ww")).toBe(expected.format("w ww"));
+      expect(bad.weekYear()).toBe(expected.weekYear());
+    }
+  );
 
-  it.each(invalid.filter((value) => value !== 7))(
-    "should read the weeks of yearStart %j as the ones that need 1 day",
-    (yearStart) => {
+  it.each(named(invalid.filter((value) => value !== 7)))(
+    "should read the weeks of yearStart %s as the ones that need 1 day",
+    (_name, yearStart) => {
       const name = `xx-bad-year-${String(yearStart)}`;
       const bad = yuga("2021-01-03", {
         locale: { ...yuga.en, name, yearStart: <number>yearStart },

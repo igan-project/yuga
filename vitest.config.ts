@@ -3,6 +3,7 @@ import { playwright } from "@vitest/browser-playwright";
 import { defineConfig } from "vitest/config";
 import { globSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
 import { fromRoot, resolve, timeZone, unit, unitTests } from "./vitest.unit.ts";
+import UniqueNames from "./tests/shared/unique-names.ts";
 
 // NOTE: An app's view of the built types (`pnpm build` first, see `tests/types/tsconfig.json`). One
 // project per file, with a tsconfig of its own that lists only that file: an extension's types are
@@ -31,12 +32,14 @@ const typeProjects = globSync("**/*.test-d.ts", { cwd: typesDir })
     };
   });
 
-// NOTE: `REPORT=1` writes the CI report page (tests, benchmarks, `meta.json`) to `site/`. Reporters
-// passed on the command line would replace these, so CI doesn't pass any.
-const report = process.env["REPORT"]
-  ? {
-      reporters: [
-        "default",
+// NOTE: `REPORT=1` also writes the CI report page (tests, benchmarks, `meta.json`) to `site/`.
+// Reporters passed on the command line would replace these, so CI doesn't pass any (but the
+// Flakiness.io one, which has the same check of names).
+const reporters = [
+  "default",
+  new UniqueNames(),
+  ...(process.env["REPORT"]
+    ? [
         vitestReport({
           outDir: "site",
           floor: "baseline",
@@ -48,9 +51,9 @@ const report = process.env["REPORT"]
               "Every square is one test, grouped by file. Most compare yugajs against Day.js and Moment directly; the rest check behavior neither library has.",
           },
         }),
-      ],
-    }
-  : {};
+      ]
+    : []),
+];
 
 // NOTE: Vite's ids of the bundle's files: their real path (a symlinked checkout resolves) with
 // forward slashes (Windows too). From the root, which exists before `pnpm build` writes `dist`.
@@ -58,7 +61,7 @@ const dist = `${realpathSync(fromRoot(".")).replaceAll("\\", "/")}/dist/`;
 
 export default defineConfig({
   test: {
-    ...report,
+    reporters,
     // NOTE: `pnpm test:coverage` (the unit project), the thresholds are per file so a new extension or
     // plugin without tests fails the run. `lcovonly` writes `coverage/lcov.info` (no HTML), which the
     // `test` job uploads to Codecov.

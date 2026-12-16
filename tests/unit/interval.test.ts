@@ -1187,13 +1187,22 @@ describe("Bad input", () => {
       }
     });
 
-    it.each([0, undefined, null, "x", {}, Symbol("s"), [0, value], [null, value], [yuga(), value]])(
-      "should merge and xor %s without a throw",
-      (intervals) => {
-        expect(Array.isArray(yuga.interval.merge(<never>intervals))).toBe(true);
-        expect(Array.isArray(yuga.interval.xor(<never>intervals))).toBe(true);
-      }
-    );
+    // NOTE: A row that is an array is spread into the arguments, so every row is a title and the
+    // argument.
+    it.each(<[string, unknown][]>[
+      ["0", 0],
+      ["undefined", undefined],
+      ["null", null],
+      ['"x"', "x"],
+      ["{}", {}],
+      ["a symbol", Symbol("s")],
+      ["[0, an interval]", [0, value]],
+      ["[null, an interval]", [null, value]],
+      ["[an instance, an interval]", [yuga(), value]],
+    ])("should merge and xor %s without a throw", (_name, intervals) => {
+      expect(Array.isArray(yuga.interval.merge(<never>intervals))).toBe(true);
+      expect(Array.isArray(yuga.interval.xor(<never>intervals))).toBe(true);
+    });
 
     it("should merge and xor no list as none", () => {
       expect(yuga.interval.merge(<never>0)).toEqual([]);

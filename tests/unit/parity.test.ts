@@ -112,7 +112,19 @@ describe("Day.js parity", () => {
       null,
     ];
 
-    it.each(parsables)("should parse %j", (parsable) => {
+    // NOTE: `%j` prints `NaN`, an invalid date and `null` the same.
+    const named = parsables.map((parsable) => [
+      typeof parsable === "number"
+        ? String(parsable)
+        : parsable instanceof Date
+          ? Number.isNaN(+parsable)
+            ? "Invalid Date"
+            : parsable.toISOString()
+          : JSON.stringify(parsable),
+      parsable,
+    ]);
+
+    it.each(named)("should parse %s", (_name, parsable) => {
       const instance = yuga(parsable);
       const expected = dayjs(parsable);
 

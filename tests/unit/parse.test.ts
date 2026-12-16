@@ -167,7 +167,6 @@ describe("Plain inputs", () => {
       1.5,
       -1.5,
       1715767230040,
-      Date.UTC(1969, 11, 31, 23, 59, 59, 999),
       8.64e15,
       -8.64e15,
       8.64e15 + 1,
@@ -182,10 +181,14 @@ describe("Plain inputs", () => {
 
     // NOTE: A number is a moment, `valueOf()` and validity don't depend on the system's time zone, so
     // Day.js is the reference for all of it.
-    it.each(numbers)("should parse %d the same as Day.js", (value) => {
-      expect(stateOf(yuga(value))).toEqual(stateOf(dayjs(value)));
-      expect(stateOf(yuga(value, { utc: true }))).toEqual(stateOf(dayjs.utc(value)));
-    });
+    // NOTE: `%d` prints some of them the same (`-0` and `0`, fractions).
+    it.each(numbers.map((value) => [Object.is(value, -0) ? "-0" : String(value), value]))(
+      "should parse %s the same as Day.js",
+      (_name, value) => {
+        expect(stateOf(yuga(value))).toEqual(stateOf(dayjs(value)));
+        expect(stateOf(yuga(value, { utc: true }))).toEqual(stateOf(dayjs.utc(value)));
+      }
+    );
 
     it("should truncate fractions toward zero and never keep -0", () => {
       expect(+yuga(1.9)).toBe(1);
@@ -208,8 +211,8 @@ describe("Plain inputs", () => {
       new Date(-1),
       new Date(8.64e15),
       new Date(-8.64e15),
+      // NOTE: `new Date("garbage")` is the same invalid date.
       new Date(Number.NaN),
-      new Date("garbage"),
     ];
 
     // NOTE: A date is a moment, nothing here depends on the system's time zone.
