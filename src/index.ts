@@ -227,6 +227,36 @@ const derive = (instance: yuga.Yuga, epoch: number): yuga.Yuga =>
   Yuga.create(epoch, instance.$z, instance.$l, instance.$k);
 
 /**
+ * `set` of a week, month, quarter or year: moving by the difference (see `set`).
+ */
+const shifted = (instance: yuga.Yuga, unit: "w" | "M" | "q" | "y", value?: number): yuga.Yuga =>
+  instance.$v
+    ? derive(instance, valueOfAdd(instance, toNumber(value)! - instance[unit], unit, true))
+    : instance;
+
+/**
+ * `set` of a whole number of a unit shorter than a month inside one offset window, moving the epoch
+ * by the difference. Nothing otherwise, for `set` to go on with the wall clock.
+ */
+const moveBy = (
+  instance: yuga.Yuga,
+  unit: "ms" | "s" | "m" | "h" | "d" | "D",
+  size: number,
+  value?: number
+): yuga.Yuga | undefined => {
+  if (!instance.$v) return instance;
+
+  const number = toNumber(value)!;
+  const epoch = instance.$e + (number - instance[unit]) * size;
+
+  if (Number.isInteger(number) && sameWindow(instance, epoch, epoch, 0)) {
+    return derive(instance, epoch);
+  }
+
+  return undefined;
+};
+
+/**
  * The start (`which` 1), the end (2) or both (3) of a unit of an instance, in its time zone and
  * locale. Without a unit both are the epoch itself.
  */
@@ -505,7 +535,7 @@ export class Yuga {
 
   // NOTE: The value is optional for the object form extensions add (`set({ hour: 1 })`), the class
   // must stay assignable to the interface once they add overloads.
-  set(uglyUnit: yuga.Unit, value?: number): yuga.Yuga {
+  set(uglyUnit: yuga.Unit, value?: number, moved?: boolean): yuga.Yuga {
     if (!this.$v) return this;
 
     // NOTE: perf, units pay one `typeof`, objects go through `setBy` (the same as `add`). An object
@@ -528,18 +558,16 @@ export class Yuga {
     // The wall clock keeps the instance's offset when it is still valid (Temporal's `with`), see
     // `fromWall`.
     if (unit === "w" || unit === "M" || unit === "y" || unit === "q") {
-      return derive(this, valueOfAdd(this, value! - this[unit], unit, true));
+      return shifted(this, unit, value);
     }
 
     // NOTE: perf, whole numbers of a unit shorter than a month inside one offset window move the
     // epoch by the difference, the same as the wall clock (the instance's offset is kept).
     const size = unit === "D" ? 864e5 : lengths[unit];
 
-    if (size && Number.isInteger(value)) {
-      const epoch = this.$e + (value! - this[unit]) * size;
+    const near = size && !moved && moveBy(this, unit, size, value);
 
-      if (sameWindow(this, epoch, epoch, 0)) return derive(this, epoch);
-    }
+    if (near) return near;
 
     const wall = wallOf(this);
 
@@ -806,35 +834,74 @@ prototype.$isYugaClass = true;
   return `Yuga<${this.$v ? format(this, "YYYY-MM-DDTHH:mm:ss.SSSZ", en) : "Invalid Date"} ${this.tz()}>`;
 };
 
+// NOTE: perf, the setter of every accessor is its own function, called from a slot of a list. V8
+// folds a call into the function that makes it, so `this.set(...)` made the accessors' optimized code
+// (recompiled once a setter ran) carry `set` and everything it calls, 800 bytes of bytecode. Callers
+// then stopped inlining the getters (`hour()` 20% slower in a loop, once `hour(5)` had run). A call through
+// a slot of a list has no known target, so the accessors keep to their own few bytes, and each setter
+// still folds `set` with its unit as a constant.
+const setters: Array<(this: Yuga, value?: number) => yuga.Yuga> = [
+  function (value) {
+    return this.set("ms", value);
+  },
+  function (value) {
+    return this.set("s", value);
+  },
+  function (value) {
+    return this.set("m", value);
+  },
+  function (value) {
+    return moveBy(this, "h", 36e5, value) ?? this.set("h", value, true);
+  },
+  function (value) {
+    return this.set("d", value);
+  },
+  function (value) {
+    return shifted(this, "w", value);
+  },
+  function (value) {
+    return this.set("D", value);
+  },
+  function (value) {
+    return shifted(this, "M", value);
+  },
+  function (value) {
+    return shifted(this, "q", value);
+  },
+  function (value) {
+    return shifted(this, "y", value);
+  },
+];
+
 prototype.millisecond = function (this: yuga.Yuga, value?: number) {
-  return isUndefined(value) ? fieldsOf(this)[6] : this.set("ms", value);
+  return isUndefined(value) ? fieldsOf(this)[6] : setters[0]!.call(this, value);
 } as never;
 prototype.second = function (this: yuga.Yuga, value?: number) {
-  return isUndefined(value) ? fieldsOf(this)[5] : this.set("s", value);
+  return isUndefined(value) ? fieldsOf(this)[5] : setters[1]!.call(this, value);
 } as never;
 prototype.minute = function (this: yuga.Yuga, value?: number) {
-  return isUndefined(value) ? fieldsOf(this)[4] : this.set("m", value);
+  return isUndefined(value) ? fieldsOf(this)[4] : setters[2]!.call(this, value);
 } as never;
 prototype.hour = function (this: yuga.Yuga, value?: number) {
-  return isUndefined(value) ? fieldsOf(this)[3] : this.set("h", value);
+  return isUndefined(value) ? fieldsOf(this)[3] : setters[3]!.call(this, value);
 } as never;
 prototype.day = function (this: yuga.Yuga, value?: number) {
-  return isUndefined(value) ? fieldsOf(this)[7] : this.set("d", value);
+  return isUndefined(value) ? fieldsOf(this)[7] : setters[4]!.call(this, value);
 } as never;
 prototype.week = function (this: yuga.Yuga, value?: number) {
-  return isUndefined(value) ? this.w : this.set("w", value);
+  return isUndefined(value) ? this.w : setters[5]!.call(this, value);
 } as never;
 prototype.date = function (this: yuga.Yuga, value?: number) {
-  return isUndefined(value) ? fieldsOf(this)[2] : this.set("D", value);
+  return isUndefined(value) ? fieldsOf(this)[2] : setters[6]!.call(this, value);
 } as never;
 prototype.month = function (this: yuga.Yuga, value?: number) {
-  return isUndefined(value) ? fieldsOf(this)[1] : this.set("M", value);
+  return isUndefined(value) ? fieldsOf(this)[1] : setters[7]!.call(this, value);
 } as never;
 prototype.quarter = function (this: yuga.Yuga, value?: number) {
-  return isUndefined(value) ? this.q : this.set("q", value);
+  return isUndefined(value) ? this.q : setters[8]!.call(this, value);
 } as never;
 prototype.year = function (this: yuga.Yuga, value?: number) {
-  return isUndefined(value) ? fieldsOf(this)[0] : this.set("y", value);
+  return isUndefined(value) ? fieldsOf(this)[0] : setters[9]!.call(this, value);
 } as never;
 
 /**

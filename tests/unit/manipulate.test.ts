@@ -1058,4 +1058,79 @@ describe("Manipulate", () => {
       expect(yuga(0).isSame(NaN, "Q")).toBe(false);
     });
   });
+  describe("Unit setters called as the accessors", () => {
+    // NOTE: Every accessor sets through its own function (the getters stay inlined), each one is
+    // the same as `set` with its unit, by Temporal and by Day.js's wall clock where it has one.
+    const at = "2024-05-15T10:20:30.040";
+
+    for (const zone of ["America/New_York", "Europe/Berlin", "UTC", "Pacific/Chatham"]) {
+      it(`should set the hour as Temporal does across a DST change in ${zone}`, () => {
+        for (const day of [
+          "2024-03-10",
+          "2024-03-31",
+          "2024-11-03",
+          "2024-10-27",
+          "2024-04-07",
+          "2024-09-29",
+        ]) {
+          for (const hour of [0, 1, 2, 3, 12, 23]) {
+            const instance = zoned(`${day}T10:20:30.040`, zone);
+            const result = instance.hour(hour);
+            const expected = Temporal.PlainDateTime.from(`${day}T10:20:30.040`)
+              .with({ hour })
+              .toZonedDateTime(zone, { disambiguation: "compatible" });
+
+            expect(result.valueOf()).toBe(instance.set("h", hour).valueOf());
+            // NOTE: A skipped hour moves forward, a repeated one keeps the instance's offset (the
+            // hour is the same, the offset can differ from Temporal's pick).
+            expect(result.hour()).toBe(expected.hour);
+          }
+
+          for (const hour of [24, 25, -1, 1.5]) {
+            const instance = zoned(`${day}T10:20:30.040`, zone);
+
+            expect(instance.hour(hour).valueOf()).toBe(instance.set("h", hour).valueOf());
+          }
+        }
+      });
+    }
+
+    it("should set each unit the same as `set` with its unit", () => {
+      const units = {
+        millisecond: "ms",
+        second: "s",
+        minute: "m",
+        hour: "h",
+        day: "d",
+        week: "w",
+        date: "D",
+        month: "M",
+        quarter: "q",
+        year: "y",
+      } as const;
+
+      for (const [name, unit] of Object.entries(units)) {
+        for (const value of [0, 1, 5, 11, 31, 59, 61, 100, 2020, -1, 1.5, NaN]) {
+          const instance = yuga(at);
+          const accessor = (<Record<string, (value: number) => yuga.Yuga>>(<unknown>instance))[
+            name
+          ]!;
+
+          expect(accessor.call(instance, value).valueOf()).toBe(
+            instance.set(unit, value).valueOf()
+          );
+        }
+      }
+    });
+
+    it("should read the unit after it was set, and keep an invalid instance invalid", () => {
+      const instance = yuga(at);
+
+      expect(instance.hour(5).hour()).toBe(5);
+      expect(instance.month(1).month()).toBe(1);
+      expect(instance.year(2020).year()).toBe(2020);
+      expect(yuga(NaN).hour(5).isValid()).toBe(false);
+      expect(yuga(NaN).month(5).isValid()).toBe(false);
+    });
+  });
 });
