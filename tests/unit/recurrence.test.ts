@@ -3307,7 +3307,7 @@ const calendarParts = (input: {
           ? { byMonth, ...(freq === "daily" ? { byMonthDay } : {}) }
           : {};
 
-  if ((freq === "monthly" || freq === "yearly") && setPos && shape === 1) {
+  if ((freq === "monthly" || freq === "yearly") && setPos) {
     options["bySetPos"] = [setPos];
   }
 
@@ -3435,7 +3435,14 @@ describe("conflicts by calculation", () => {
         interval: input.interval,
         maxOccurrences: 3000,
         ...(input.freq === "daily" || input.freq === "weekly"
-          ? { byDay: input.byDay, byHour: input.byHour }
+          ? {
+              byDay: input.byDay,
+              byHour: input.byHour,
+              // NOTE: Positions of the weekdays of a week, or of the hours of a day.
+              ...(input.setPos && (input.freq === "weekly" ? input.byDay : input.byHour)
+                ? { bySetPos: [input.setPos] }
+                : {}),
+            }
           : input.freq === "monthly" || input.freq === "yearly"
             ? { byHour: input.byHour }
             : {
@@ -3565,13 +3572,13 @@ describe("conflicts by calculation", () => {
     });
     expect(daily.conflicts(monthly).method).toBe("calculated");
     expect(daily.conflicts(monthly).at!.format("YYYY-MM-DD")).toBe("2024-01-01");
-    // NOTE: BYSETPOS is generated, its positions count the instances of a period.
+    // NOTE: BYSETPOS is calculated too, by the picks of each period.
     const setPos = utcRule(
       { freq: "monthly", byMonthDay: [1, 2], bySetPos: [1] },
       "2024-01-01 09:00"
     );
 
-    expect(daily.conflicts(setPos).method).toBe("generated");
+    expect(daily.conflicts(setPos).method).toBe("calculated");
     expect(daily.conflicts(setPos).at!.format("YYYY-MM-DD")).toBe("2024-01-01");
   });
 

@@ -2238,29 +2238,14 @@ const piecesOf = (windows: number[][], from: number, to: number): [number, numbe
   return pieces;
 };
 
-/**
- * The occurrences of a rule from an epoch up to another (excluded), generated (a window of a
- * transition, or the occurrences next to an extra date): `hooks.work` counts them.
- */
-const listIn = (rule: Recurrence, from: number, to: number): yugaType.Yuga[] => {
-  const list: yugaType.Yuga[] = [];
-
-  for (const instance of stream(rule, from)) {
-    if (!(instance.$e < to)) break;
-
-    hooks.work++;
-    list.push(instance);
-  }
-
-  return list;
-};
-
 type Span = [start: number, end: number];
 /**
- * How a rule's wall clocks are read: progressions (`[base, step]`, see `progressions`), or `true`
- * for a calendar rule, whose days `wallsOf` walks.
+ * How a rule's moments are read: progressions (`[base, step]`, see `progressions`), `true` for a
+ * calendar rule, whose days `wallsOf` walks, or `"periods"` for a rule with `BYSETPOS`, whose
+ * periods `picksIn` walks (a pick depends on the instances of its period, so on the time zone).
  */
-type Shape = Progressions | true;
+type Shape = Progressions | true | "periods";
+const isList = (shape: Shape): shape is Progressions => Array.isArray(shape);
 
 /**
  * The window of an occurrence of a rule (its duration's days are calendar days, `$u`).
@@ -2270,12 +2255,6 @@ const spanOf = (rule: Recurrence, instance: yugaType.Yuga): Span => {
 
   return [instance.$e, (days ? instance.add(days, "d").$e : instance.$e) + ms];
 };
-
-/**
- * The windows of the occurrences of a rule from an epoch up to another (excluded), generated.
- */
-const spansIn = (rule: Recurrence, from: number, to: number): Span[] =>
-  listIn(rule, from, to).map((instance) => spanOf(rule, instance));
 
 /**
  * The first two windows, one of each list, that conflict (the same moment, or overlapping windows),
@@ -2370,15 +2349,10 @@ const solve = (
 };
 
 /**
- * The wall clocks of a calendar rule (see `Shape`) in `[from, to)`, as UTC epoch milliseconds in
- * order: the days of its periods (years, months, weeks, or days, every `interval`) that `matches`,
- * at the rule's times. The days are read, never the instances (no time zone, no `Yuga`): a month or
- * a year is walked by one `matches` per day, far cheaper than expanding occurrences.
+ * The index of the first period of a calendar rule that can have a day at or after `low`.
  */
-const wallsOf = (rule: Compiled, from: number, to: number): number[] => {
+const periodStart = (rule: Compiled, low: number): number => {
   const { f, interval } = rule;
-  const list: number[] = [];
-  const low = Math.floor(from / 864e5) - 1;
   const [year, month] = dateOf(low);
   // NOTE: The first period that can have a day at or after `low` (one back for a week across a
   // year).
@@ -2391,20 +2365,45 @@ const wallsOf = (rule: Compiled, from: number, to: number): number[] => {
           ? (low - 7 - rule.week) / (7 * interval)
           : (low - rule.day) / interval;
 
-  for (let index = Math.max(0, Math.ceil(first)); ; index++) {
-    let start: number;
-    let end: number;
+  return Math.max(0, Math.ceil(first));
+};
 
-    if (f < 2) {
-      const y = rule.year + (f ? 0 : index * interval);
-      const m = f ? rule.month + index * interval : 0;
+/**
+ * The first and last day (since the Unix Epoch) of a period of a rule, by its index.
+ */
+const periodDays = (rule: Compiled, index: number): [number, number] => {
+  const { f, interval } = rule;
 
-      start = dayNumber(y, m, 1);
-      end = dayNumber(y, m + (f ? 1 : 12), 0);
-    } else if (f === 2) {
-      start = rule.week + index * interval * 7;
-      end = start + 6;
-    } else start = end = rule.day + index * interval;
+  if (f < 2) {
+    const y = rule.year + (f ? 0 : index * interval);
+    const m = f ? rule.month + index * interval : 0;
+
+    return [dayNumber(y, m, 1), dayNumber(y, m + (f ? 1 : 12), 0)];
+  }
+
+  if (f === 2) {
+    const start = rule.week + index * interval * 7;
+
+    return [start, start + 6];
+  }
+
+  const day = rule.day + index * interval;
+
+  return [day, day];
+};
+
+/**
+ * The wall clocks of a calendar rule (see `Shape`) in `[from, to)`, as UTC epoch milliseconds in
+ * order: the days of its periods (years, months, weeks, or days, every `interval`) that `matches`,
+ * at the rule's times. The days are read, never the instances (no time zone, no `Yuga`): a month or
+ * a year is walked by one `matches` per day, far cheaper than expanding occurrences.
+ */
+const wallsOf = (rule: Compiled, from: number, to: number): number[] => {
+  const list: number[] = [];
+  const low = Math.floor(from / 864e5) - 1;
+
+  for (let index = periodStart(rule, low); ; index++) {
+    const [start, end] = periodDays(rule, index);
 
     if (start * 864e5 >= to) return list;
 
@@ -2603,6 +2602,144 @@ const solveFiltered = (
 };
 
 /**
+ * The epochs of the occurrences of a rule with `BYSETPOS` (see `Shape`) in `[from, to)`: for each
+ * of its periods, the picks of `positionsOf` (the generator's own, so a repeated hour or a gap
+ * shifts the positions as `all()` does). The periods are walked, not the instances.
+ */
+const picksIn = (rule: Compiled, from: number, to: number): number[] => {
+  const zone = rule.zone ?? factory.tz.guess();
+  const list: number[] = [];
+  let yielded = -Infinity;
+
+  for (let index = periodStart(rule, Math.floor(from / 864e5) - 2); ; index++) {
+    const [first, last] = periodDays(rule, index);
+
+    // NOTE: A day starts within a day of its epoch in any time zone.
+    if (first * 864e5 - 864e5 >= to || first * 864e5 - 864e5 > rule.until) return list;
+    if (last * 864e5 + 1.728e8 < from) continue;
+    // NOTE: A daily period is one day, `positionsOf` leaves its match to the caller.
+    if (rule.f > 2 && !matches(rule, first)) continue;
+
+    for (const epoch of positionsOf(rule, zone, first, last, 0, 0, 0)[0]) {
+      if (epoch < rule.start || epoch <= yielded) continue;
+      if (epoch > rule.until) return list;
+
+      yielded = epoch;
+
+      if (epoch >= from && epoch < to) list.push(epoch);
+    }
+  }
+};
+
+/**
+ * The calendar rule's (`true` or `"periods"`) moments in `[from, to)` as epochs, in an offset of
+ * its wall clocks (`"periods"` are epochs already).
+ */
+const calendarIn = (
+  shape: Shape,
+  rule: Compiled,
+  offset: number,
+  from: number,
+  to: number
+): number[] =>
+  shape === "periods"
+    ? picksIn(rule, from, to)
+    : wallsOf(rule, from + offset, to + offset).map((wall) => wall - offset);
+
+/**
+ * The epochs in `[from, to)` of the occurrences of a rule's own pattern (not its `dates`, `except`
+ * or `count`), read from its wall clocks, resolved by a time zone's transitions exactly as the
+ * generator does (`instancesOf`: a gap's wall clocks move forward, a repeated hour's earlier one
+ * stays, a moved one that is out of order is passed). Arithmetic on numbers, no `Yuga`: this is how
+ * the hours around a clock change, and an extra date's neighbours, are computed.
+ */
+const patternIn = (recurrence: Recurrence, shape: Shape, from: number, to: number): number[] => {
+  const rule = recurrence.$r;
+
+  if (shape === "periods") return picksIn(rule, from, to);
+
+  const zone = rule.zone ?? factory.tz.guess();
+  let [low, high] = [Infinity, -Infinity];
+
+  // NOTE: The offsets of the range, and of 2 days around it (a gap moves a wall clock by the
+  // offset before it), say which wall clocks can be in it.
+  for (
+    let window = factory.$.offsetWindow(from - 1.728e8, zone);
+    ;
+    window = factory.$.offsetWindow(window[1]!, zone)
+  ) {
+    low = Math.min(low, window[2]!);
+    high = Math.max(high, window[2]!);
+
+    if (!(window[1]! < to + 1.728e8)) break;
+  }
+
+  const [lowWall, highWall] = [from + low - 1, to + high + 1];
+  let walls: number[];
+
+  if (shape === true) walls = wallsOf(rule, lowWall, highWall);
+  else if (shape.rule) {
+    walls = [];
+
+    for (let at = lowWall; (at = nextOk(shape, 0, at, highWall)) < Infinity; at++) walls.push(at);
+  } else {
+    walls = [];
+
+    for (const [base, step] of shape) {
+      for (let at = base + Math.max(0, Math.ceil((lowWall - base) / step)) * step; at < highWall;) {
+        walls.push(at);
+        at += step;
+      }
+    }
+
+    walls.sort(ascending);
+  }
+
+  // NOTE: Each period of an hourly or faster rule is a wall clock on its own, the ones of a day or
+  // a longer period are put in order together (a gap moves some out of order).
+  const epochs: number[] = [];
+  let yielded = -Infinity;
+
+  for (const epoch of rule.f > 3
+    ? walls.flatMap((wall) => instancesOf(rule, [wall], from))
+    : instancesOf(rule, walls, from)) {
+    if (epoch < rule.start || epoch <= yielded) continue;
+    if (epoch > rule.until) break;
+
+    yielded = epoch;
+
+    if (epoch >= from && epoch < to) epochs.push(epoch);
+  }
+
+  return epochs;
+};
+
+/**
+ * The windows `[start, end]` of a rule's occurrences in `[from, to)`: its pattern (`patternIn`, to
+ * its last one `last`) and its extra dates, less its `except`.
+ */
+const spansOf = (
+  recurrence: Recurrence,
+  shape: Shape,
+  last: number,
+  from: number,
+  to: number
+): Span[] => {
+  const rule = recurrence.$r;
+  const [days, ms] = recurrence.$u || [0, 0];
+  const epochs = new Set(patternIn(recurrence, shape, from, to).filter((epoch) => epoch <= last));
+
+  for (const { $e } of [...rule.dates, ...(rule.includeStart ? [rule.startInstance] : [])]) {
+    if ($e >= from && $e < to) epochs.add($e);
+  }
+
+  return [...epochs]
+    .filter((epoch) => !rule.except.has(epoch))
+    .toSorted(ascending)
+    .map((epoch) => [epoch, (days ? dateIn(rule, epoch).add(days, "d").$e : epoch) + ms]);
+};
+
+/**
  * The period of a rule's wall clocks in milliseconds (progressions repeat every step, and the
  * Gregorian calendar every 400 years: 146097 days, exactly 20871 weeks, 4800 months), a multiple of
  * 400 years for a calendar rule or a time zone's transitions.
@@ -2611,7 +2748,7 @@ const cycleOf = (shape: Shape, rule: Compiled): bigint => {
   const cycle = 146097n * 864n * 100000n;
   const lcm = (x: bigint, y: bigint) => (x / gcd(x, y)) * y;
 
-  if (shape !== true) return shape.reduce((sum, [, step]) => lcm(sum, BigInt(step)), cycle);
+  if (isList(shape)) return shape.reduce((sum, [, step]) => lcm(sum, BigInt(step)), cycle);
 
   const every = BigInt(rule.interval);
   // NOTE: Every `interval` periods, of the 4800 months, the 400 years, the 20871 weeks or the days
@@ -2636,7 +2773,8 @@ const solveWalls = (
   [from, to]: [number, number]
 ): [number, number, number] | null | false => {
   // NOTE: The one walked is the sparser: a calendar rule, then a filtered one.
-  const rank = (shape: Shape) => (shape === true ? 2 : shape.rule ? 1 : 0);
+  const rank = (shape: Shape) =>
+    shape === "periods" ? 3 : shape === true ? 2 : (<Progressions>shape).rule ? 1 : 0;
 
   if (rank(shapes[0]!) < rank(shapes[1]!)) {
     const flipped = solveWalls(
@@ -2663,9 +2801,8 @@ const solveWalls = (
     const stop = Math.min(c + chunk, highA);
     let walls: number[];
 
-    if (shapes[0] === true) {
-      walls = wallsOf(rules[0]!, c + offA, stop + offA).map((wall) => wall - offA);
-    } else {
+    if (!isList(shapes[0]!)) walls = calendarIn(shapes[0]!, rules[0]!, offA, c, stop);
+    else {
       walls = [];
 
       // NOTE: The moments of a filtered rule, each passed by arithmetic. Too many: generated.
@@ -2674,14 +2811,14 @@ const solveWalls = (
       }
     }
 
-    if (shapes[1] === true) {
-      const others = wallsOf(
+    if (!isList(shapes[1]!)) {
+      const others = calendarIn(
+        shapes[1]!,
         rules[1]!,
-        c - Math.max(lb, 1) + 1 + offB,
-        Math.min(stop + la, qb, to) + offB
-      )
-        .map((wall) => wall - offB)
-        .filter((wall) => wall >= pb);
+        offB,
+        c - Math.max(lb, 1) + 1,
+        Math.min(stop + la, qb, to)
+      ).filter((wall) => wall >= pb);
       const pair = meet(
         walls.map((wall) => [wall, wall + la]),
         others.map((wall) => [wall, wall + lb]),
@@ -2722,19 +2859,17 @@ const solveWalls = (
 /**
  * The number of the moments of a rule's wall clocks in `[from, to)`, in epochs of an offset.
  */
-const countIn = (shape: Shape, rule: Compiled, offset: number, from: number, to: number): number =>
-  shape === true
-    ? wallsOf(rule, from + offset, to + offset).length
-    : shape.reduce(
-        (sum, [base, step]) =>
-          sum +
-          Math.max(
-            0,
-            Math.ceil((to - base + offset) / step) -
-              Math.max(0, Math.ceil((from - base + offset) / step))
-          ),
-        0
-      );
+const countIn = (shape: Progressions, offset: number, from: number, to: number): number =>
+  shape.reduce(
+    (sum, [base, step]) =>
+      sum +
+      Math.max(
+        0,
+        Math.ceil((to - base + offset) / step) -
+          Math.max(0, Math.ceil((from - base + offset) / step))
+      ),
+    0
+  );
 
 /**
  * The epoch of the last occurrence of a rule with a `count`, by counting its wall clocks in each
@@ -2748,37 +2883,28 @@ const countIn = (shape: Shape, rule: Compiled, offset: number, from: number, to:
 const lastOf = (recurrence: Recurrence, shape: Shape): number | false => {
   const rule = recurrence.$r;
   const zone = rule.zone ?? factory.tz.guess();
-  const plain = recurrence.with({ count: null, dates: [], except: [], includeStart: false });
   const years = 50 * 365.25 * 864e5;
   // NOTE: `includeStart` counts the start first, then the occurrences after it.
   let left = rule.count! - +rule.includeStart;
   let base = rule.start;
-  // NOTE: The moments a filtered rule is counted one by one, up to here (then it is generated).
+  // NOTE: The days a filtered rule is counted by, up to here.
   let budget = 4e6;
 
   if (left <= 0) return rule.start;
 
   // NOTE: Counted from the start, less the start when it is an occurrence itself.
   if (rule.includeStart) {
-    const offset = factory.$.offsetWindow(rule.start, zone)[2]!;
-
-    left += (
-      shape === true
-        ? wallsOf(rule, rule.start + offset, rule.start + offset + 1).length
-        : nextOk(shape, offset, rule.start, rule.start + 1) === rule.start
-    )
-      ? 1
-      : 0;
+    left += patternIn(recurrence, shape, rule.start, rule.start + 1).length;
   }
 
-  if (shape === true) {
+  if (!isList(shape)) {
     const [, end, offset] = factory.$.offsetWindow(rule.start, zone);
     const cycle = cycleOf(shape, rule);
 
     if (cycle >= 1e15) return false;
 
     const whole = Number(cycle);
-    const per = wallsOf(rule, base + offset!, base + offset! + whole).length;
+    const per = calendarIn(shape, rule, offset!, base, base + whole).length;
 
     // NOTE: A rule that has none in a cycle never has one (an interval that skips its months).
     if (!per) return -Infinity;
@@ -2802,14 +2928,21 @@ const lastOf = (recurrence: Recurrence, shape: Shape): number | false => {
         // offset).
         if (shape === true && !wallsOf(rule, start - 1.728e8, end + 1.728e8).length) continue;
 
-        const found = listIn(plain, start, end);
+        const found = patternIn(recurrence, shape, start, end);
 
-        if (left <= found.length) return found[left - 1]!.$e;
+        if (left <= found.length) return found[left - 1]!;
 
         left -= found.length;
       } else {
         const offset = factory.$.offsetWindow((start + end) / 2, zone)[2]!;
-        if (shape !== true && shape.rule) {
+
+        if (!isList(shape)) {
+          const found = calendarIn(shape, rule, offset, start, end);
+
+          if (left <= found.length) return found[left - 1]!;
+
+          left -= found.length;
+        } else if (shape.rule) {
           // NOTE: A filtered rule is counted by the days that match (the moments of a day by
           // arithmetic, `countDay`), then the moments of the day that reaches the count.
           const [lowWall, highWall] = [start + offset, end + offset];
@@ -2831,30 +2964,25 @@ const lastOf = (recurrence: Recurrence, shape: Shape): number | false => {
               }
             }
           }
+        } else {
+          const here = countIn(shape, offset, start, end);
 
-          continue;
-        }
+          if (left <= here) {
+            let [low, high] = [start, end - 1];
 
-        const here = countIn(shape, rule, offset, start, end);
+            // NOTE: The first moment with `left` of them up to it.
+            while (low < high) {
+              const middle = Math.floor((low + high) / 2);
 
-        if (left <= here) {
-          if (shape === true)
-            return wallsOf(rule, start + offset, end + offset)[left - 1]! - offset;
+              if (countIn(shape, offset, start, middle + 1) >= left) high = middle;
+              else low = middle + 1;
+            }
 
-          let [low, high] = [start, end - 1];
-
-          // NOTE: The first moment with `left` of them up to it.
-          while (low < high) {
-            const middle = Math.floor((low + high) / 2);
-
-            if (countIn(shape, rule, offset, start, middle + 1) >= left) high = middle;
-            else low = middle + 1;
+            return low;
           }
 
-          return low;
+          left -= here;
         }
-
-        left -= here;
       }
     }
   }
@@ -2875,12 +3003,11 @@ const shapeOf = (recurrence: Recurrence): Shape | null => {
 
   return (
     progressions(recurrence) ??
-    (rule.bySetPos ||
-    rule.f > 3 ||
-    rule.maxIterations < 0 ||
-    (rule.count !== null && rule.until < 253402300799999)
+    (rule.f > 3 || rule.maxIterations < 0 || (rule.count !== null && rule.until < 253402300799999)
       ? null
-      : true)
+      : rule.bySetPos
+        ? "periods"
+        : true)
   );
 };
 
@@ -2904,7 +3031,7 @@ const calculate = (a: Recurrence, b: Recurrence): Conflict | null => {
   const totals: [number, number] = [daysA * 864e5 + la, daysB * 864e5 + lb];
   const exceptions = a.$r.except.size + b.$r.except.size;
   // NOTE: A filtered rule none of whose moments pass its hour parts has no occurrences.
-  const nothing = sets.map((shape) => shape !== true && neverOk(shape));
+  const nothing = sets.map((shape) => isList(shape) && neverOk(shape));
   const ends = rules.map((rule, at) =>
     nothing[at]
       ? -Infinity
@@ -2917,11 +3044,10 @@ const calculate = (a: Recurrence, b: Recurrence): Conflict | null => {
 
   if (ends.includes(false)) return null;
 
-  const plain = rules.map((rule, at) =>
-    rule.$r.count === null || ends[at] === -Infinity
-      ? rule
-      : rule.with({ count: null, until: dateIn(rule.$r, <number>ends[at]) })
-  );
+  // NOTE: The windows of a rule's occurrences in a range (its pattern to its last, and its dates).
+  const spans = (side: number, from: number, to: number) =>
+    nothing[side] ? [] : spansOf(rules[side]!, sets[side]!, <number>ends[side], from, to);
+  const cyclic = (shape: Shape) => !isList(shape) || !!shape.rule;
   const zones = rules.map(({ $r }) => $r.zone ?? factory.tz.guess());
   const result: Conflict = { conflict: false, decided: true, at: null, method: "calculated" };
   const found: [number, yugaType.Yuga][] = [];
@@ -2935,7 +3061,8 @@ const calculate = (a: Recurrence, b: Recurrence): Conflict | null => {
   ];
 
   // NOTE: The extra dates (and the start of `includeStart`) of each rule against the other's,
-  // one by one: the other's occurrences around a date are generated (a handful).
+  // one by one: whether an occurrence of the other is at the date, or in its window, by
+  // arithmetic on its wall clocks (`patternIn`).
   for (const side of [0, 1]) {
     const own = side ? b : a;
     const [reachMine, reachTheirs] = side ? [totals[1], totals[0]] : totals;
@@ -2943,9 +3070,7 @@ const calculate = (a: Recurrence, b: Recurrence): Conflict | null => {
     for (const date of [...own.$r.dates, ...(own.$r.includeStart ? [own.$r.startInstance] : [])]) {
       if (own.$r.except.has(date.$e)) continue;
 
-      const near = nothing[1 - side]
-        ? []
-        : spansIn(plain[1 - side]!, date.$e - reachTheirs, date.$e + reachMine + 1);
+      const near = spans(1 - side, date.$e - reachTheirs, date.$e + reachMine + 1);
       const pair = meet([spanOf(own, date)], near);
 
       if (pair) found.push(side ? pick(pair[1][0], date.$e) : pick(date.$e, pair[1][0]));
@@ -2963,7 +3088,7 @@ const calculate = (a: Recurrence, b: Recurrence): Conflict | null => {
     // and after the first transition of a time zone, the wall clocks and the offsets repeat), so
     // no conflict in it is none at all. The progressions alone in a zone without transitions
     // have their conflict by arithmetic, wherever it is.
-    if (open && (windows.length || sets.some((shape) => shape === true || shape.rule))) {
+    if (open && (windows.length || sets.some(cyclic))) {
       const cycle = sets.reduce((sum, shape, at) => {
         const part = cycleOf(shape, rules[at]!.$r);
 
@@ -2981,14 +3106,13 @@ const calculate = (a: Recurrence, b: Recurrence): Conflict | null => {
     for (const [start, end, near] of piecesOf(
       windows,
       lo,
-      open && !windows.length && !sets.some((shape) => shape === true || shape.rule)
-        ? farthest
-        : stop
+      open && !windows.length && !sets.some(cyclic) ? farthest : stop
     )) {
       let at: [number, number, number] | null | false = null;
 
       if (near) {
-        // NOTE: Generated where both have wall clocks (see `lastOf`).
+        // NOTE: The hours around a clock change: the wall clocks of both are resolved by the
+        // transitions arithmetically (`patternIn`), not generated.
         const empty = sets.some(
           (shape, side) =>
             shape === true &&
@@ -2996,7 +3120,7 @@ const calculate = (a: Recurrence, b: Recurrence): Conflict | null => {
         );
         const pair = empty
           ? null
-          : meet(spansIn(plain[0]!, start - reach, end), spansIn(plain[1]!, start - reach, end));
+          : meet(spans(0, start - reach, end), spans(1, start - reach, end));
 
         if (pair) at = [Math.max(pair[0][0], pair[1][0]), pair[0][0], pair[1][0]];
       } else {
@@ -3015,12 +3139,12 @@ const calculate = (a: Recurrence, b: Recurrence): Conflict | null => {
           const [listA, listB] = sets;
 
           at =
-            listA !== true && listB !== true
-              ? (listA!.rule || listB!.rule) && (totals[0] || totals[1])
+            isList(listA!) && isList(listB!)
+              ? (listA.rule || listB.rule) && (totals[0] || totals[1])
                 ? solveWalls(sets, [a.$r, b.$r], offsets, totals, ranges[0]!, ranges[1]!, range)
-                : (listA!.rule || listB!.rule ? solveFiltered : solve)(
-                    listA!,
-                    listB!,
+                : (listA.rule || listB.rule ? solveFiltered : solve)(
+                    listA,
+                    listB,
                     offsets,
                     totals,
                     ranges[0]!,
@@ -3032,11 +3156,11 @@ const calculate = (a: Recurrence, b: Recurrence): Conflict | null => {
           if (at === false) return null;
           if (!at || !(a.$r.except.has(at[1]) || b.$r.except.has(at[2]))) break;
 
-          // NOTE: An excluded pair: the pairs at most `reach` after it are generated (the other
+          // NOTE: An excluded pair: the pairs at most `reach` after it are read (the other
           // occurrences of the windows), and the search goes on past them.
           const pair = meet(
-            spansIn(plain[0]!, at[0] - reach, at[0] + reach + 1),
-            spansIn(plain[1]!, at[0] - reach, at[0] + reach + 1)
+            spans(0, at[0] - reach, at[0] + reach + 1),
+            spans(1, at[0] - reach, at[0] + reach + 1)
           );
 
           if (pair) {
