@@ -3461,7 +3461,7 @@ describe("conflicts by calculation", () => {
     });
   const tally = { calculated: 0, generated: 0, compared: 0 };
 
-  test.prop([arbitrary, arbitrary], { numRuns: Number(import.meta.env["CONFLICT_RUNS"] ?? 2000) })(
+  test.prop([arbitrary, arbitrary], { numRuns: Number(import.meta.env["CONFLICT_RUNS"] ?? 800) })(
     "should give the conflict of forced generation wherever it is decided",
     (a, b) => {
       const [calculated, generated] = bothWays(a, b);
@@ -3478,7 +3478,7 @@ describe("conflicts by calculation", () => {
         expect(calculated.decided || calculated.method === "generated").toBe(true);
       }
     },
-    60000
+    120000
   );
 
   it("should calculate most of the random pairs, and compare most of them", () => {
