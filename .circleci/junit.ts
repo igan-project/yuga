@@ -38,9 +38,10 @@ const escape = (text: string): string =>
       (pair.charCodeAt(0) & 0x3f) === 0x3f ? "" : pair
     );
 
+// NOTE: `addFileAttribute` gives each test case its file, which Smarter Testing matches to its atoms.
 export default class Reporter extends JUnitReporter {
   constructor() {
-    super({ classnameTemplate: template });
+    super({ classnameTemplate: template, addFileAttribute: true });
   }
 
   override async onTestRunEnd(...args: Parameters<JUnitReporter["onTestRunEnd"]>): Promise<void> {

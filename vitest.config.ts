@@ -2,7 +2,16 @@ import { benchmarkProfiler, vitestReport } from "@igan/vitest-report";
 import { playwright } from "@vitest/browser-playwright";
 import { defineConfig } from "vitest/config";
 import { globSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
-import { fromRoot, resolve, timeZone, unit, unitTests } from "./vitest.unit.ts";
+import {
+  coverageExclude,
+  coverageInclude,
+  coverageThresholds,
+  fromRoot,
+  resolve,
+  timeZone,
+  unit,
+  unitTests,
+} from "./vitest.unit.ts";
 
 // NOTE: An app's view of the built types (`pnpm build` first, see `tests/types/tsconfig.json`). One
 // project per file, with a tsconfig of its own that lists only that file: an extension's types are
@@ -61,13 +70,16 @@ export default defineConfig({
     ...report,
     // NOTE: `pnpm test:coverage` (the unit project), the thresholds are per file so a new extension or
     // plugin without tests fails the run. `lcovonly` writes `coverage/lcov.info` (no HTML), which the
-    // `test` job uploads to Codecov.
+    // `test` job uploads to Codecov. `json-summary` writes `coverage/coverage-summary.json`, which
+    // `.circleci/coverage.ts` checks. `COVERAGE_THRESHOLDS=0` turns Vitest's check off (CircleCI's
+    // Smarter Testing runs a subset of files on a rerun or a split, `coverage.ts` checks a full run).
     coverage: {
       provider: "v8",
-      include: ["src/**/*.ts"],
-      exclude: ["src/declarations/**", "src/**/*.d.ts"],
-      reporter: ["text", "text-summary", "lcovonly"],
-      thresholds: { perFile: true, statements: 98, branches: 92, functions: 93, lines: 98 },
+      include: coverageInclude,
+      exclude: coverageExclude,
+      reporter: ["text", "text-summary", "lcovonly", "json-summary"],
+      thresholds:
+        process.env["COVERAGE_THRESHOLDS"] === "0" ? {} : { perFile: true, ...coverageThresholds },
     },
     projects: [
       // NOTE: With the tests of the nightly run and of CircleCI's scripts (`tests/ci`), in Node.js

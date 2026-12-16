@@ -99,14 +99,14 @@ jobs:
       - restore-vitest-results
       - run:
           name: Test Raw (Non-Bundle) 🧪
-          # NOTE: The reporters after `--` replace the config's (`REPORT` isn't set here), `default` keeps
-          # the log. The JUnit and blob reports are Turbo outputs, so a cached run restores them. The
-          # blob is the `reports` job's unit tests, it doesn't run them again.
-          command: pnpm turbo test:coverage -- --reporter=default --reporter=./.circleci/junit.ts --outputFile.junit=test-results/unit.xml --reporter=blob --outputFile.blob=.vitest-reports/unit.json
+          # NOTE: Smarter Testing's suite (`.circleci/test-suites.yml`): one Vitest run of every unit test
+          # file, with its reporters and the thresholds off (a rerun of failed tests runs a subset). It
+          # uploads the JUnit report itself (`store-test-results`). The blob is the `reports` job's unit
+          # tests, it doesn't run them again. This isn't a Turbo task, so there is no cache for it.
+          command: circleci testsuite run "unit"
           # NOTE: `coverage/` and the JUnit report move on to the `coverage` job even when the run fails
           # (the per-file thresholds, a failing test), that's when a drop or a failure matters. Steps in
           # `teardown` default to `when: always`, one step each so a missing one doesn't keep the other.
-          # When Turbo replays the task from its cache it restores both (`outputs` in `turbo.json`).
           teardown:
             - persist_to_workspace:
                 root: .
@@ -120,8 +120,10 @@ jobs:
                 root: .
                 paths:
                   - .vitest-reports/unit.json
-      - store_test_results:
-          path: test-results
+      # NOTE: The per-file thresholds, on a full run only (`coverage.ts` skips a rerun's subset).
+      - run:
+          name: Coverage Thresholds 📏
+          command: node .circleci/coverage.ts
       - save-vitest-results
       - post
 

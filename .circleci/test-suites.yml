@@ -1,0 +1,19 @@
+# NOTE: The Smarter Testing suites of `ci.yml` (`circleci testsuite run "<name>"`), see
+# https://circleci.com/docs/guides/test/testsuite-configuration-reference/.
+---
+name: unit
+# NOTE: One test file per line, without Vitest's `[unit] ` project label.
+discover: pnpm exec vitest list --filesOnly --project=unit | sed 's/^\[unit\] //'
+# NOTE: The `test:coverage` run of before: `default` keeps the log, `junit.ts` is CI's JUnit report
+# (Test Insights and Codecov), the blob is the `reports` job's unit tests. One run of all the atoms
+# (CircleCI doesn't batch them), so the coverage, the blob and the report are written once. The
+# per-file thresholds are off, a rerun of failed tests or a split runs a subset of the files:
+# `.circleci/coverage.ts` checks them after a full run.
+run: >-
+  COVERAGE_THRESHOLDS=0 pnpm exec vitest run --project=unit --coverage --reporter=default --reporter=./.circleci/junit.ts
+  --outputFile.junit="<< outputs.junit >>" --reporter=blob --outputFile.blob=.vitest-reports/unit.json
+  << test.atoms >>
+outputs:
+  junit: test-results/unit.xml
+options:
+  store-test-results: true
