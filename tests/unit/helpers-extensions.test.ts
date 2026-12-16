@@ -16,7 +16,6 @@ import toArrayPlugin from "dayjs/plugin/toArray.js";
 import toObjectPlugin from "dayjs/plugin/toObject.js";
 import utc from "dayjs/plugin/utc.js";
 import { describe, expect, it } from "vitest";
-import { offsetHasSeconds } from "./helpers.js";
 
 dayjs.extend(utc);
 dayjs.extend(timezone);
@@ -50,11 +49,33 @@ const dates = [
 const wall = years.flatMap((year) => dates.map((date) => `${year}${date}`));
 // NOTE: DST days in New York, and an evening that is already the next year in Tokyo.
 const extra = ["2024-03-10T03:30:00", "2024-11-03T01:30:00", "2024-12-31T20:00:00"];
-// NOTE: Day.js's `tz` is wrong for local mean time (before 1900s) and for a wall time skipped by a
-// DST change, so zones are compared by converting the same instants, from 1999.
-const instants = [...wall, ...extra]
-  .filter((value) => +value.slice(0, 4) >= 1999)
-  .map((value) => +dayjs(value));
+// NOTE: The instants of the wall clocks in the system's time zone (a wall clock its DST skips
+// moves forward).
+const instants = [...wall, ...extra].map(
+  (value) =>
+    Temporal.PlainDateTime.from(value).toZonedDateTime(Temporal.Now.timeZoneId(), {
+      disambiguation: "compatible",
+    }).epochMilliseconds
+);
+/**
+ * The instant in a time zone, as Temporal reads it.
+ */
+const inZone = (epoch: number, zone: string) =>
+  Temporal.Instant.fromEpochMilliseconds(epoch).toZonedDateTimeISO(zone);
+/**
+ * The locale week of a zoned date in `en`: weeks start on Sunday and the one with January 1st is
+ * week 1 (the days of its December are in it), from the date's day of the week and of the year.
+ */
+const localeWeek = (zoned: Temporal.ZonedDateTime) => {
+  const sunday = zoned.dayOfYear - (zoned.dayOfWeek % 7);
+  // NOTE: The week's Saturday is in the next year.
+  if (sunday + 6 > zoned.daysInYear) return 1;
+
+  // NOTE: January 1st's day of the week (Sunday is 0) from the date's.
+  const first = ((((zoned.dayOfWeek % 7) - (zoned.dayOfYear - 1)) % 7) + 7) % 7;
+
+  return Math.floor((zoned.dayOfYear - 1 + first) / 7) + 1;
+};
 const zones = ["America/New_York", "UTC", "Asia/Tokyo", "Pacific/Honolulu", "Europe/London"];
 
 // NOTE: Day.js's `week()` needs `weekOfYear` (the locale's week), its ISO week is `isoWeek()`,
@@ -67,16 +88,25 @@ const dayjsOf = (date: dayjs.Dayjs, plural: string) =>
 describe("dayOfYear", () => {
   for (const value of [...wall, ...extra]) {
     it(`${value} getter and setter`, () => {
-      expect(yuga(value).dayOfYear()).toBe(dayjs(value).dayOfYear());
+      const plain = Temporal.PlainDateTime.from(value);
 
-      // NOTE: Day.js's offset is off where the system zone's has seconds (see `offsetHasSeconds`),
-      // the wall clock is compared there.
-      const template = offsetHasSeconds(+dayjs(value)) ? "YYYY-MM-DDTHH:mm:ss.SSS" : undefined;
+      expect(yuga(value).dayOfYear()).toBe(plain.dayOfYear);
 
+      // NOTE: The day of the year moves the date and keeps the time, in the system's time zone (a
+      // wall clock its DST skips moves forward) with the offset Temporal reads there, rounded to 15
+      // minutes the same as Day.js's API (see `utcOffset`).
       for (const day of [1, 60, 100, 365, 366, 0, -5, 400]) {
-        expect(yuga(value).dayOfYear(day).format(template)).toBe(
-          dayjs(value).dayOfYear(day).format(template)
-        );
+        const moved = plain.with({ month: 1, day: 1 }).add({ days: day - 1 });
+        const offset =
+          moved.toZonedDateTime(Temporal.Now.timeZoneId(), { disambiguation: "compatible" })
+            .offsetNanoseconds / 6e10;
+        const rounded = -Math.round(-offset / 15) * 15 + 0;
+        const sign = rounded < 0 ? "-" : "+";
+        const expected = `${moved.toString({ fractionalSecondDigits: 3 })}${sign}${String(
+          Math.floor(Math.abs(rounded) / 60)
+        ).padStart(2, "0")}:${String(Math.abs(rounded) % 60).padStart(2, "0")}`;
+
+        expect(yuga(value).dayOfYear(day).format("YYYY-MM-DDTHH:mm:ss.SSSZ")).toBe(expected);
       }
     });
   }
@@ -84,7 +114,7 @@ describe("dayOfYear", () => {
   for (const zone of zones) {
     it(`in ${zone}`, () => {
       for (const epoch of instants) {
-        expect(yuga.tz(epoch, zone).dayOfYear()).toBe(dayjs(epoch).tz(zone).dayOfYear());
+        expect(yuga.tz(epoch, zone).dayOfYear()).toBe(inZone(epoch, zone).dayOfYear);
       }
     });
   }
@@ -126,8 +156,19 @@ describe("toArray and toObject", () => {
   for (const zone of zones) {
     it(`in ${zone}`, () => {
       for (const epoch of instants) {
-        expect(yuga.tz(epoch, zone).toArray()).toEqual(dayjs(epoch).tz(zone).toArray());
-        expect(yuga.tz(epoch, zone).toObject()).toEqual(dayjs(epoch).tz(zone).toObject());
+        const them = inZone(epoch, zone);
+        const fields = {
+          years: them.year,
+          months: them.month - 1,
+          date: them.day,
+          hours: them.hour,
+          minutes: them.minute,
+          seconds: them.second,
+          milliseconds: them.millisecond,
+        };
+
+        expect(yuga.tz(epoch, zone).toArray()).toEqual(Object.values(fields));
+        expect(yuga.tz(epoch, zone).toObject()).toEqual(fields);
       }
     });
   }
@@ -193,11 +234,27 @@ describe("pluralGetSet", () => {
 
   it("in other time zones", () => {
     for (const zone of zones) {
-      const epoch = +dayjs("2024-12-31T23:30:00");
+      const epoch = Temporal.PlainDateTime.from("2024-12-31T23:30:00").toZonedDateTime(
+        Temporal.Now.timeZoneId(),
+        { disambiguation: "compatible" }
+      ).epochMilliseconds;
       const a = yuga.tz(epoch, zone);
-      const b = dayjs(epoch).tz(zone);
+      const b = inZone(epoch, zone);
+      const expected = {
+        milliseconds: b.millisecond,
+        seconds: b.second,
+        minutes: b.minute,
+        hours: b.hour,
+        days: b.dayOfWeek % 7,
+        weeks: localeWeek(b),
+        isoWeeks: b.weekOfYear!,
+        months: b.month - 1,
+        quarters: Math.ceil(b.month / 3),
+        years: b.year,
+        dates: b.day,
+      };
 
-      for (const plural of plurals) expect(a[plural]()).toBe(dayjsOf(b, plural)());
+      for (const plural of plurals) expect(a[plural]()).toBe(expected[plural]);
     }
   });
 });

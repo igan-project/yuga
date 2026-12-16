@@ -142,14 +142,6 @@ export const useSystemZone = (zone: string): void => {
 };
 
 /**
- * Whether the system's time zone is New York's, the default one (see `vitest.config.ts`): Day.js
- * parity holds there as is. In another one Day.js's month setter (through the 1st of the month, out
- * of a DST gap there) and a day the zone skipped (Kiritimati's 1994-12-31) can make Day.js wrong,
- * where Moment.js isn't.
- */
-export const inNewYork = (): boolean => Temporal.Now.timeZoneId() === "America/New_York";
-
-/**
  * Whether the system time zone's offset at `epoch` has seconds (local mean time, -11:22:48 in Pago
  * Pago in 1900). `getTimezoneOffset` drops them, so Day.js's offset there, rounded to 15 minutes,
  * can be a quarter of an hour from yugajs's, which reads the exact one.
