@@ -3627,4 +3627,229 @@ describe("conflicts by calculation", () => {
       )
     ).toMatchObject({ conflict: false, decided: true, method: "calculated" });
   });
+
+  it("should generate nothing for calendar pairs, and give what generation gives", () => {
+    const at = (day: string, time = "09:00") => `${day} ${time}`;
+    const cases: [yuga.Recurrence, yuga.Recurrence, string | null][] = [
+      // NOTE: The 2nd Monday of each month against every day at the same time.
+      [
+        utcRule({ freq: "monthly", byDay: ["2MO"] }, at("2024-01-08")),
+        utcRule({ freq: "daily" }, at("2024-01-01")),
+        "2024-01-08",
+      ],
+      // NOTE: The last day of each month (negative BYMONTHDAY) against Saturdays, a window apart.
+      [
+        utcRule({ freq: "monthly", byMonthDay: [-1], interval: 5 }, at("2024-01-31")),
+        utcRule({ freq: "weekly", byDay: ["SA"] }, at("2024-01-06")),
+        "2024-11-30",
+      ],
+      // NOTE: Yearly rules: BYMONTH with a month day, BYYEARDAY, BYWEEKNO, and a nth weekday.
+      [
+        utcRule({ freq: "yearly", byMonth: [2], byMonthDay: [29] }, at("2024-02-29")),
+        utcRule({ freq: "yearly", byYearDay: [60], interval: 2 }, at("2024-02-29")),
+        "2024-02-29",
+      ],
+      [
+        utcRule({ freq: "yearly", byWeekNo: [10], byDay: ["MO"] }, at("2024-03-04")),
+        utcRule({ freq: "monthly", byDay: ["-1MO"], byMonth: [3] }, at("2024-03-25")),
+        null,
+      ],
+      // NOTE: Every 5 months and every 3 years meet in February 2036 (the least common multiple).
+      [
+        utcRule({ freq: "monthly", interval: 5, byMonthDay: [1] }, at("2024-01-01")),
+        utcRule({ freq: "yearly", interval: 3, byMonth: [2], byMonthDay: [1] }, at("2024-02-01")),
+        "2036-02-01",
+      ],
+      [
+        utcRule({ freq: "daily", byMonth: [2, 3], byMonthDay: [29] }, at("2024-01-01")),
+        utcRule({ freq: "weekly", byDay: ["TH"], byMonth: [2] }, at("2024-01-04")),
+        "2024-02-29",
+      ],
+    ];
+
+    for (const [a, b, day] of cases) {
+      const [calculated, generated] = bothWays(a, b);
+
+      hooks.work = 0;
+
+      const result = a.conflicts(b);
+
+      expect(result.method, `${a.toString()} / ${b.toString()}`).toBe("calculated");
+      expect(hooks.work).toBe(0);
+      expect(result.at?.format("YYYY-MM-DD") ?? null).toBe(day);
+      expect(result.at?.$e ?? null).toBe(calculated.at?.$e ?? null);
+
+      if (generated.decided) expect(calculated.at?.$e ?? null).toBe(generated.at?.$e ?? null);
+      else expect(calculated.decided).toBe(true);
+    }
+  });
+
+  it("should count a long COUNT of a calendar rule by cycles", () => {
+    const daily = utcRule({ freq: "daily", byMonth: [1, 2], count: 20000 }, "2024-01-01 09:00");
+    const weekly = utcRule({ freq: "weekly", byDay: ["MO"] }, "2024-01-01 09:00");
+    const late = utcRule({ freq: "daily", count: 3 }, "2200-01-01 09:00");
+    const early = utcRule({ freq: "daily", count: 3 }, "2030-03-01 09:00");
+
+    hooks.work = 0;
+
+    // NOTE: 20000 days of January and February end in the year 3300: the weekly one is there too.
+    expect(daily.conflicts(weekly)).toMatchObject({ method: "calculated", conflict: true });
+    expect(daily.conflicts(late)).toMatchObject({ method: "calculated", conflict: true });
+    expect(hooks.work).toBe(0);
+
+    const [calculated, generated] = bothWays(
+      utcRule({ freq: "daily", byMonth: [1, 2], count: 500 }, "2024-01-01 09:00"),
+      early
+    );
+
+    expect(calculated).toMatchObject({ method: "calculated", conflict: false, decided: true });
+    expect(generated.conflict).toBe(false);
+  });
+
+  it("should calculate a rule that never has an occurrence, an interval skipping its months", () => {
+    const never = utcRule(
+      { freq: "monthly", interval: 4, byMonth: [12], count: 6 },
+      "2024-03-09 09:00"
+    );
+    const daily = utcRule({ freq: "daily" }, "2024-03-09 09:00");
+
+    hooks.work = 0;
+
+    expect(daily.conflicts(never).decided).toBe(true);
+    expect(never.with({ count: null }).conflicts(daily)).toMatchObject({
+      conflict: false,
+      decided: true,
+      method: "calculated",
+    });
+    expect(hooks.work).toBe(0);
+  });
+
+  it("should calculate windows of days, around midnight and longer than the other period", () => {
+    const hourly = utcRule({ freq: "hourly", interval: 5, duration: "PT90M" }, "2024-01-01 00:00");
+    const weekly = utcRule({ freq: "weekly", byDay: ["WE"], duration: "P2DT3H" }, "2024-01-03 22:00");
+    const monthly = utcRule({ freq: "monthly", byMonthDay: [31], duration: "P1D" }, "2024-01-31 23:30");
+    const instants = utcRule({ freq: "daily" }, "2024-01-02 01:00");
+
+    for (const [a, b] of [
+      [hourly, weekly],
+      [weekly, monthly],
+      [monthly, instants],
+      [instants, weekly],
+      [weekly, weekly.with({ duration: "P3D" })],
+    ] as const) {
+      const [calculated, generated] = bothWays(a, b);
+
+      hooks.work = 0;
+      a.conflicts(b);
+
+      expect(calculated.method).toBe("calculated");
+      expect(hooks.work).toBe(0);
+      expect(generated.decided).toBe(true);
+      expect(calculated).toMatchObject({ conflict: generated.conflict, decided: true });
+      expect(calculated.at?.$e ?? null).toBe(generated.at?.$e ?? null);
+    }
+  });
+
+  it("should check extra dates and exceptions one by one, staying calculated", () => {
+    const rule = utcRule(
+      {
+        freq: "monthly",
+        byDay: ["1MO"],
+        dates: ["2024-02-03 12:00", "2024-02-03 12:30"],
+        except: ["2024-02-05 09:00"],
+      },
+      "2024-01-02 09:00"
+    );
+    const other = utcRule(
+      { freq: "daily", except: ["2024-03-04 09:00"], dates: ["2024-02-03 12:00"] },
+      "2024-01-02 09:00"
+    );
+    const [calculated, generated] = bothWays(rule, other);
+
+    hooks.work = 0;
+
+    const result = rule.conflicts(other);
+
+    expect(result.method).toBe("calculated");
+    // NOTE: A few occurrences around each date, never the rules.
+    expect(hooks.work).toBeLessThan(30);
+    expect(calculated.at?.$e).toBe(generated.at?.$e);
+    expect(result.at?.format("YYYY-MM-DD")).toBe("2024-02-03");
+  });
+
+  it("should calculate in time zones by transitions, generating little", () => {
+    const paris = yuga.tz("2024-01-01 09:30", "Europe/Paris");
+    const lordHowe = yuga.tz("2024-01-01 20:00", "Australia/Lord_Howe");
+    const monthly = yuga.recurrence({ freq: "monthly", byDay: ["-1SU"], until: "2124-01-01" }, paris);
+    const hourly = yuga.recurrence(
+      { freq: "hourly", interval: 7, byMinute: undefined, until: "2124-01-01" },
+      lordHowe
+    );
+    const [calculated, generated] = bothWays(monthly, hourly);
+
+    hooks.work = 0;
+    monthly.conflicts(hourly);
+
+    const work = hooks.work;
+
+    hooks.force = true;
+    hooks.work = 0;
+    monthly.conflicts(hourly);
+    hooks.force = false;
+
+    expect(calculated.method).toBe("calculated");
+    expect(calculated.at?.$e ?? null).toBe(generated.at?.$e ?? null);
+    expect(work).toBeLessThan(hooks.work / 5);
+  });
+
+  it("should decide a rule without an end in a time zone, after the cycle of the calendar", () => {
+    const newYork = (interval: number) =>
+      yuga.recurrence(
+        { freq: "monthly", interval, byDay: ["2SU"] },
+        yuga.tz("2024-01-14 02:30", "America/New_York")
+      );
+
+    // NOTE: 02:30 on the 2nd Sunday of March doesn't exist (a gap), and one of November is repeated:
+    // the rules agree with themselves shifted, and never meet at other hours.
+    expect(newYork(1).conflicts(newYork(1).with({ interval: 2 }))).toMatchObject({
+      method: "calculated",
+      decided: true,
+    });
+    expect(
+      newYork(1).conflicts(
+        yuga.recurrence({ freq: "daily" }, yuga.tz("2024-01-14 03:45", "America/New_York"))
+      )
+    ).toMatchObject({ method: "calculated", conflict: false, decided: true, at: null });
+  });
+
+  it("should place a gap and a repeated hour as Temporal does, for sub-daily rules too", () => {
+    const zone = "America/New_York";
+    // NOTE: Temporal (the oracle of offsets) puts 02:30 of 2024-03-10 (a gap) at 03:30 EDT, and
+    // 01:30 of 2024-11-03 (repeated) at the first one, EDT.
+    const gap = Temporal.ZonedDateTime.from(`2024-03-10T02:30:00[${zone}]`).epochMilliseconds;
+    const repeated = Temporal.ZonedDateTime.from(`2024-11-03T01:30:00[${zone}]`).epochMilliseconds;
+    const daily = (day: string, time: string) =>
+      yuga.recurrence({ freq: "daily" }, yuga.tz(`${day} ${time}`, zone));
+    const instant = (epoch: number) =>
+      yuga.recurrence({ freq: "daily", count: 1 }, yuga.tz(epoch, "UTC"));
+
+    hooks.work = 0;
+
+    for (const [rule, epoch] of [
+      [daily("2024-03-01", "02:30"), gap],
+      [daily("2024-10-01", "01:30"), repeated],
+    ] as const) {
+      const result = rule.conflicts(instant(epoch));
+
+      expect(result).toMatchObject({ method: "calculated", conflict: true });
+      expect(result.at!.$e).toBe(epoch);
+    }
+
+    // NOTE: A minutely rule in the gap: the 30 minutes of 02:00 to 03:00 are the 30 of 03:00.
+    const minutely = yuga.recurrence({ freq: "minutely" }, yuga.tz("2024-03-10 00:00", zone));
+    const afterGap = instant(Temporal.ZonedDateTime.from(`2024-03-10T03:10:00[${zone}]`).epochMilliseconds);
+
+    expect(minutely.conflicts(afterGap)).toMatchObject({ method: "calculated", conflict: true });
+    expect(hooks.work).toBeLessThan(5000);
+  });
 });

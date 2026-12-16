@@ -456,16 +456,19 @@ declare module "yugajs" {
        * its start, not at its end) and with an occurrence at the same moment.
        *
        * The result tells how it was found, `method`. `"calculated"`: by arithmetic on the rules,
-       * without generating their occurrences (the steps of the two rules meet where a linear
+       * without generating their occurrences (the steps of two rules meet where a linear
        * congruence has a solution), so the cost doesn't grow with the distance to the conflict or
        * the `count` of a rule, and an endless rule that never meets the other is `decided`.
-       * Calculated: daily, weekly (`BYDAY` of weekdays), hourly, minutely and secondly rules, with
-       * `INTERVAL` and `BYHOUR`, `BYMINUTE` and `BYSECOND` sets, `until`, `count`, `dates` and
-       * `except` (of a rule with durations: not `except`, nor durations of days), in any time zone
-       * (around the transitions of a zone the occurrences of a few days are generated, to get a gap
-       * and a repeated hour exactly as `all()`). `"generated"`: anything else (monthly and yearly
-       * rules, `BYMONTH`, `BYMONTHDAY`, `BYYEARDAY`, `BYWEEKNO`, `BYSETPOS` and an nth weekday), by
-       * generating both rules and merging them, up to the safety caps.
+       * Calculated: yearly, monthly, weekly, daily, hourly, minutely and secondly rules with
+       * `INTERVAL`, `BYDAY` (nth weekdays too), `BYMONTH`, `BYMONTHDAY` (negative too),
+       * `BYYEARDAY`, `BYWEEKNO`, `BYHOUR`, `BYMINUTE` and `BYSECOND` sets, `until`, `count`,
+       * `dates` and `except`, durations (of days too), in any time zone. The calendar's days are
+       * walked (a month or a year at a time, not occurrence by occurrence), and the occurrences of a
+       * few hours around each transition of a time zone, and a handful around each extra date, are
+       * generated, to get a gap and a repeated hour exactly as `all()`. `"generated"`: an hourly or
+       * faster rule with a day part or an hour set, `BYSETPOS`, an all-day rule, and a `COUNT` with
+       * `includeStart`, by generating both rules and merging them, up to the safety caps. A
+       * calculation ignores the safety caps (they are the generator's).
        *
        * `decided` is `false` when it stopped at the safety caps (`maxOccurrences`, or the end of
        * the rule's search at `maxIterations`) before it reached the end of both rules, e.g. two
@@ -2538,8 +2541,9 @@ const countIn = (shape: Shape, rule: Compiled, offset: number, from: number, to:
 
 /**
  * The epoch of the last occurrence of a rule with a `count`, by counting its wall clocks in each
- * piece between the windows of its time zone's transitions, and generating in the windows. `false`
- * for a rule that doesn't end within the 9999 years RFC 5545 writes.
+ * piece between the windows of its time zone's transitions, and generating in the windows.
+ * `-Infinity` for a rule that never has an occurrence, `false` for one that doesn't end within the
+ * 9999 years RFC 5545 writes.
  *
  * NOTE: A calendar rule in a time zone without transitions counts whole cycles of 400 years or more
  * (`cycleOf`) at once, then the rest.
@@ -2562,7 +2566,7 @@ const lastOf = (recurrence: Recurrence, shape: Shape): number | false => {
     const per = wallsOf(rule, base + offset!, base + offset! + whole).length;
 
     // NOTE: A rule that has none in a cycle never has one (an interval that skips its months).
-    if (!per) return false;
+    if (!per) return -Infinity;
 
     if (end === Infinity && left > per) {
       const cycles = Math.floor((left - 1) / per);
@@ -2669,7 +2673,7 @@ const calculate = (a: Recurrence, b: Recurrence): Conflict | null => {
   if (ends.includes(false)) return null;
 
   const plain = rules.map((rule, at) =>
-    rule.$r.count === null
+    rule.$r.count === null || ends[at] === -Infinity
       ? rule
       : rule.with({ count: null, until: dateIn(rule.$r, <number>ends[at]) })
   );
