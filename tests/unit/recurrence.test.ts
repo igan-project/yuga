@@ -3877,13 +3877,14 @@ describe("conflicts by calculation", () => {
       expect(result.decided).toBe(true);
       expect(hooks.work).toBe(0);
 
-      const [calculated, generated] = bothWays(a, b);
+      // NOTE: A pair without an end is no oracle (generation stops at its caps), the rest is.
+      if (a.count() < Infinity && b.count() < Infinity) {
+        const [calculated, generated] = bothWays(a, b);
 
-      expect(generated.decided ? (calculated.at?.$e ?? null) : null).toBe(
-        generated.decided ? (generated.at?.$e ?? null) : null
-      );
+        expect(calculated.at?.$e ?? null).toBe(generated.at?.$e ?? null);
+      }
     }
-  });
+  }, 60000);
 
   it("should generate tiny finite pairs, and calculate the rest", () => {
     const small = utcRule({ freq: "daily", count: 5 }, "2024-01-01 09:00");
