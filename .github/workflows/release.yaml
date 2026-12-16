@@ -1,7 +1,9 @@
 name: Release 🚀
 # NOTE: CircleCI runs the checks (`.circleci/ci.yml`), this releases once they pass. Every status
 # CircleCI posts runs this, and the "CircleCI ✅" step goes on only once each job it requires is green
-# on `main`'s latest commit (the job finishing last releases).
+# on `main`'s latest commit (the job finishing last releases). Everything but npm is done as the Igaide
+# GitHub App (`IGAIDE_CLIENT_ID`, `IGAIDE_PRIVATE_KEY`), so the "Version packages" pull request it opens
+# runs CircleCI, which one `GITHUB_TOKEN` opened wouldn't.
 on:
   status:
   # NOTE: By hand too, for when GitHub drops a status's run (a release then waits for the next one).
@@ -10,12 +12,10 @@ on:
 # NOTE: One release at a time, a newer status waits instead of racing the publish.
 concurrency: ${{ github.workflow }}
 
+# NOTE: The app's token reads the statuses, pushes, opens the pull request and closes the milestone.
+# `GITHUB_TOKEN` only checks out.
 permissions:
-  contents: write
-  statuses: read
-  pull-requests: write
-  # NOTE: Closing the released version's milestone.
-  issues: write
+  contents: read
   # NOTE: npm trusted publishing (OIDC), no `NPM_TOKEN` secret. Also signs the provenance statement.
   id-token: write
 
@@ -30,12 +30,26 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+      # NOTE: The job's `if` already skips every status that isn't a green CircleCI job, so this only
+      # mints on runs that proceed. It comes first because the gate below reads the commit statuses
+      # with it, and the later steps only run once the gate passed, with the token minted.
+      - name: Igaide token 🔑
+        id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.IGAIDE_CLIENT_ID }}
+          private-key: ${{ secrets.IGAIDE_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-issues: write
+          permission-statuses: read
+
       # NOTE: The jobs of the `ci` workflow in `.circleci/ci.yml` that check the code, keep in sync with
       # the list above. `pnpm check` runs the same tasks.
       - name: CircleCI ✅
         id: circleci
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ steps.app.outputs.token }}
           REPOSITORY: ${{ github.repository }}
           SHA: ${{ github.event.sha }}
         run: |
@@ -86,19 +100,21 @@ jobs:
         if: steps.circleci.outputs.sha
         uses: changesets/action@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
         with:
+          # NOTE: The action ignores a `GITHUB_TOKEN` variable, the token goes in here. It pushes the
+          # version commit and the tags through the API, as the app.
+          github-token: ${{ steps.app.outputs.token }}
           version-script: pnpm changeset version
           publish-script: pnpm release
           pr-title: "chore: version packages"
           commit-message: "chore: version packages"
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NPM_CONFIG_PROVENANCE: true
 
       # NOTE: A published version closes its milestone (`v0.4.0` for 0.4.0), if there is one open.
       - name: Close Milestone 🏁
         if: steps.changesets.outputs.published == 'true'
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ steps.app.outputs.token }}
           REPOSITORY: ${{ github.repository }}
           PUBLISHED: ${{ steps.changesets.outputs.publishedPackages }}
         run: |

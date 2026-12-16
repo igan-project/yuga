@@ -2,8 +2,9 @@ name: CircleCI Issues 🐛
 # NOTE: Opens issues for the scheduled CircleCI runs on `main`: the nightly's failing and flaky
 # tests, and the mutation runs that failed (see `.circleci/issues.ts`). It polls CircleCI's public
 # API every 3 hours instead of reacting to statuses, which CircleCI's docs don't promise for
-# scheduled pipelines, and needs no secret: CircleCI's API is public for this project, and
-# `GITHUB_TOKEN` opens the issues. Each issue and comment is posted once (its body marks it).
+# scheduled pipelines, and needs no CircleCI secret: CircleCI's API is public for this project. The
+# issues are opened as the Igaide GitHub App (`IGAIDE_CLIENT_ID`, `IGAIDE_PRIVATE_KEY`). Each issue
+# and comment is posted once (its body marks it).
 on:
   schedule:
     - cron: "30 */3 * * *"
@@ -18,14 +19,22 @@ on:
 # NOTE: One at a time, two runs would open the same issues.
 concurrency: ${{ github.workflow }}
 
+# NOTE: Checkout's read only, the app's token opens the issues.
 permissions:
   contents: read
-  issues: write
 
 jobs:
   issues:
     runs-on: ubuntu-latest
     steps:
+      - name: Igaide token 🔑
+        id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.IGAIDE_CLIENT_ID }}
+          private-key: ${{ secrets.IGAIDE_PRIVATE_KEY }}
+          permission-issues: write
+
       - name: Checkout 📥
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -40,7 +49,7 @@ jobs:
       # first, or the lowest version (`pickMilestone`).
       - name: Open Issues 🐛
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ steps.app.outputs.token }}
           REPOSITORY: ${{ github.repository }}
           DRY_RUN: ${{ inputs.dry_run && '--dry-run' || '' }}
         run: node .circleci/issues.ts ${DRY_RUN:+"$DRY_RUN"}
