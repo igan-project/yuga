@@ -27,6 +27,8 @@ jobs:
     steps:
       - name: Checkout 📥
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup PNPM 🗃️
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -51,4 +53,5 @@ jobs:
         continue-on-error: true
         # NOTE: `templates/default` replaces pkg.pr.new's default StackBlitz template (a TypeScript
         # playground, see its README), with this build of yugajs as its dependency.
+        # zizmor: ignore[use-trusted-publishing] pkg.pr.new previews, not npm: it has no trusted publishing
         run: pnpm exec pkg-pr-new publish --commentWithSha --template "./templates/*"

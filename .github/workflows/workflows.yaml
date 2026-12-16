@@ -1,0 +1,46 @@
+name: Workflows 🔍
+# NOTE: Lints the workflows themselves: actionlint (syntax, expressions, `shellcheck` on the `run`
+# scripts) and zizmor (security: injection, permissions, unpinned actions, dangerous triggers). Plain
+# failing output, no SARIF upload: zizmor's `advanced-security: false` needs no `security-events`
+# permission. A finding that is intended carries an inline `# zizmor: ignore[rule]` and its reason.
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/**"
+      - ".github/actions/**"
+  pull_request:
+    paths:
+      - ".github/workflows/**"
+      - ".github/actions/**"
+
+permissions:
+  contents: read
+
+jobs:
+  actionlint:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout 📥
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Actionlint 🔎
+        uses: raven-actions/actionlint@b2c081142d48083ced1b35912160cab58b91b816 # v2.3.0
+
+  zizmor:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout 📥
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # NOTE: The online audits (known-vulnerable actions, impostor commits) call the API with the
+      # job's read-only `GITHUB_TOKEN`.
+      - name: Zizmor 🌈
+        uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
+        with:
+          advanced-security: false

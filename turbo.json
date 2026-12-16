@@ -9,6 +9,7 @@
     "format:check": {},
     "typescript": {},
     "typescript:dist": { "dependsOn": ["build"] },
+    "package:check": { "dependsOn": ["build"] },
     "spell": {},
     "test": { "dependsOn": ["build"] },
     "test:raw": {},

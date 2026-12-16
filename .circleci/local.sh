@@ -15,6 +15,6 @@
 # `vitest.nightly.config.ts`.
 set -euo pipefail
 
-pnpm exec turbo run test test:coverage spell lint knip format:check typescript typescript:dist build --force
+pnpm exec turbo run test test:coverage spell lint knip format:check typescript typescript:dist package:check build --force
 pnpm exec playwright install chromium firefox webkit
 pnpm test:browser
