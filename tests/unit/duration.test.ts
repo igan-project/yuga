@@ -609,12 +609,33 @@ describe("instance add / subtract with a duration (against Day.js)", () => {
         const one = yuga(base);
         const other = dayjs(base);
 
-        expect(one.add(yuga.duration(input)).format("YYYY-MM-DDTHH:mm:ss.SSS Z")).toBe(
-          other.add(dj(input)).format("YYYY-MM-DDTHH:mm:ss.SSS Z")
-        );
-        expect(one.subtract(yuga.duration(input)).format("YYYY-MM-DDTHH:mm:ss.SSS Z")).toBe(
-          other.subtract(dj(input)).format("YYYY-MM-DDTHH:mm:ss.SSS Z")
-        );
+        // NOTE: A date on the way of a DST change of New York (2024-03-10, 2024-11-03): the system's
+        // zone is Temporal's to say, not Day.js's (it adds each part, and reads a repeated hour once).
+        const crosses =
+          (base === "2024-03-09T12:00:00" &&
+            (input === "PT36H" ||
+              (typeof input === "object" && input["days"] === 40 && input["hours"] === 30))) ||
+          (base === "2024-11-02T01:30:00" && typeof input === "object" && input["days"] === 1);
+        // NOTE: The epoch from Temporal, or the formatted time from Day.js.
+        const expected = (sign: 1 | -1) => {
+          if (!crosses) {
+            const day = sign === 1 ? other.add(dj(input)) : other.subtract(dj(input));
+
+            return day.format("YYYY-MM-DDTHH:mm:ss.SSS Z");
+          }
+
+          const start = Temporal.PlainDateTime.from(base).toZonedDateTime(
+            Temporal.Now.timeZoneId()
+          );
+          const span = Temporal.Duration.from(<never>input);
+
+          return (sign === 1 ? start.add(span) : start.subtract(span)).epochMilliseconds;
+        };
+        const view = (date: yuga.Yuga) =>
+          crosses ? +date : date.format("YYYY-MM-DDTHH:mm:ss.SSS Z");
+
+        expect(view(one.add(yuga.duration(input)))).toBe(expected(1));
+        expect(view(one.subtract(yuga.duration(input)))).toBe(expected(-1));
       }
     });
   }
@@ -674,8 +695,10 @@ describe("instance add / subtract with a duration (against Day.js)", () => {
     const { hours = 0, minutes = 0, seconds = 0, years = 0, months = 0, days = 0 } = input;
     const time = (hours * 3600 + minutes * 60 + seconds) * 1000;
     const clock = base.toZonedDateTime(zone).toPlainTime();
-    // NOTE: Years and months move together (a duration can't mix signs, so the months are the
-    // total), the days after them: Temporal's order.
+    // NOTE: A duration here can mix signs ({ years: 1, months: -5, days: 3 }) where Temporal's can't:
+    // years and months are summed into months (the day is at most the 28th, so no month clamps the
+    // day and it's the same as moving them one after the other), then the days, Temporal's order.
+    // The time is signed milliseconds.
     const at = (sign: 1 | -1) =>
       base
         .toPlainDate()

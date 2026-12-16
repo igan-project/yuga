@@ -64,9 +64,13 @@ const temporal = (
   instance: yuga.Yuga,
   smallestUnit: string,
   roundingIncrement: number,
-  roundingMode: string
+  roundingMode: string,
+  zone?: string
 ): number | [number, number] => {
-  const dateTime = instance.toTemporal()!;
+  // NOTE: With a `zone`, the instant and the zone are Temporal's own (not read from the instance).
+  const dateTime = zone
+    ? Temporal.Instant.fromEpochMilliseconds(+instance).toZonedDateTimeISO(zone)
+    : instance.toTemporal()!;
   const date = dateTime.toPlainDate();
   const starts = [1, 2, 3].map(
     (days) => date.add({ days }).toZonedDateTime(dateTime.timeZoneId).epochMilliseconds
@@ -601,15 +605,19 @@ describe("round", () => {
       "should round, ceil and floor the same as Temporal, the units of moment-round",
       (epoch, [, increment, long], way) => {
         const instance = yuga(epoch);
+        const zone = Temporal.Now.timeZoneId();
 
         expectTemporal(
           instance.round(increment, long, way),
-          temporal(instance, long, increment, directions[way])
+          temporal(instance, long, increment, directions[way], zone)
         );
-        expectTemporal(instance.ceil(increment, long), temporal(instance, long, increment, "ceil"));
+        expectTemporal(
+          instance.ceil(increment, long),
+          temporal(instance, long, increment, "ceil", zone)
+        );
         expectTemporal(
           instance.floor(increment, long),
-          temporal(instance, long, increment, "floor")
+          temporal(instance, long, increment, "floor", zone)
         );
       }
     );
