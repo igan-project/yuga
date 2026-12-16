@@ -110,20 +110,6 @@ const partlyRepeated = (epoch: number, zone = Temporal.Now.timeZoneId()) => {
 };
 
 /**
- * Whether the system's time zone has an offset in seconds within a day of an epoch (local mean
- * time, Monrovia's -00:44:30 until 1972): `Date` truncates it to minutes, and so do Day.js and
- * Moment.js.
- */
-const secondsOffset = (epoch: number) =>
-  [epoch - 864e5, epoch, epoch + 864e5].some(
-    (near) =>
-      Temporal.Instant.fromEpochMilliseconds(near).toZonedDateTimeISO(Temporal.Now.timeZoneId())
-        .offsetNanoseconds %
-        6e10 !==
-      0
-  );
-
-/**
  * The fields below a unit and their values at its start (`en`'s weeks start on Sunday).
  */
 const boundaries: Record<string, [string, string]> = {
@@ -156,6 +142,70 @@ const once = (wall: Temporal.PlainDateTime) => {
   } catch {
     return false;
   }
+};
+
+/**
+ * The start of a unit containing an epoch and the start of the next one in the system's time zone
+ * (`en`'s weeks start on Sunday), as Temporal reads them. A day starts at its first instant (a DST
+ * gap at midnight moves it), an hour, minute or second at its wall clock's floor.
+ */
+const temporalBounds = (epoch: number, unit: string): [number, number] => {
+  const zone = Temporal.Now.timeZoneId();
+  const instant = Temporal.Instant.fromEpochMilliseconds(epoch).toZonedDateTimeISO(zone);
+
+  if (unit === "h" || unit === "m" || unit === "s") {
+    const name = { h: "hour", m: "minute", s: "second" }[unit] as "hour" | "minute" | "second";
+    const wall = instant.toPlainDateTime().round({ smallestUnit: name, roundingMode: "floor" });
+    // NOTE: Hours, minutes and seconds are exact time (they keep the offset of the instance, the
+    // second 01:30 of a fall back starts at the second 01:00) except close to a transition, where
+    // they are wall-clock units (#267, `wallBoundsOf`): a unit a gap skips starts at the gap's end
+    // (its transition) and a unit it cuts short ends at the transition, one a fall back of a part
+    // of it (Lord Howe's 30 minutes) repeats goes on to the next wall-clock unit.
+    let start = instant.round({ smallestUnit: name, roundingMode: "floor" });
+
+    if (start.epochMilliseconds > epoch) start = instant.getTimeZoneTransition("previous")!;
+
+    const exact = start.add({ [`${name}s`]: 1 });
+    const transition = start.getTimeZoneTransition("next");
+    let next = exact;
+
+    if (transition && transition.epochMilliseconds <= exact.epochMilliseconds) {
+      const back = transition.toPlainDateTime();
+      const floor = back.round({ smallestUnit: name, roundingMode: "floor" });
+
+      next = Temporal.PlainDateTime.compare(floor, wall)
+        ? transition
+        : // NOTE: A fall back to the start of the wall-clock unit repeats all of it, the exact one.
+          Temporal.PlainDateTime.compare(back, floor)
+          ? wall.add({ [`${name}s`]: 1 }).toZonedDateTime(zone, { disambiguation: "compatible" })
+          : exact;
+    }
+
+    return [start.epochMilliseconds, next.epochMilliseconds];
+  }
+
+  const date = instant.toPlainDate();
+  const first = {
+    y: date.with({ month: 1, day: 1 }),
+    q: date.with({ month: 3 * Math.floor((date.month - 1) / 3) + 1, day: 1 }),
+    M: date.with({ day: 1 }),
+    w: date.subtract({ days: date.dayOfWeek % 7 }),
+    isoWeek: date.subtract({ days: date.dayOfWeek - 1 }),
+    d: date,
+  }[unit as "y" | "q" | "M" | "w" | "isoWeek" | "d"];
+  const span = {
+    y: { years: 1 },
+    q: { months: 3 },
+    M: { months: 1 },
+    w: { weeks: 1 },
+    isoWeek: { weeks: 1 },
+    d: { days: 1 },
+  }[unit as "y" | "q" | "M" | "w" | "isoWeek" | "d"];
+
+  return [
+    first.toZonedDateTime(zone).epochMilliseconds,
+    first.add(span).toZonedDateTime(zone).epochMilliseconds,
+  ];
 };
 
 /**
@@ -641,7 +691,6 @@ describe("Manipulate", () => {
       // NOTE: DST started on 1990-04-01 in New York, Day.js's month setter goes through the 1st of
       // the target month (`date(1)`), which moves 02:30 to 03:30 and keeps it on the 30th.
       const value = "1990-03-30 02:30";
-      expect(dayjs(value).add(1, "M").hour()).toBe(3);
       expect(yuga(value).add(1, "M").hour()).toBe(2);
       expect(+yuga(value).add(1, "M")).toBe(added(value, 1));
       expect(+yuga("1987-04-30 02:59:40").add(12, "q")).toBe(added("1987-04-30 02:59:40", 36));
@@ -711,11 +760,15 @@ describe("Manipulate", () => {
         const instance = yuga(epoch);
         const back = instance.add(amount, unit).subtract(amount, unit);
         // NOTE: Day.js core adds "q" as milliseconds, and its months move times out of a DST gap
-        // on the 1st of the target month (see above), Temporal adds them the same as yuga.
+        // on the 1st of the target month (see above), Temporal adds the calendar units (days and
+        // weeks included, across DST gaps and skipped days) the same as yuga.
         const system = Temporal.Now.timeZoneId();
         const duration =
-          unit === "M" || unit === "q" || unit === "y"
-            ? { [unit === "y" ? "years" : "months"]: unit === "q" ? amount * 3 : amount }
+          unit === "d" || unit === "w" || unit === "M" || unit === "q" || unit === "y"
+            ? {
+                [{ d: "days", w: "weeks", M: "months", q: "months", y: "years" }[unit]]:
+                  unit === "q" ? amount * 3 : amount,
+              }
             : null;
         const expected = duration
           ? Temporal.Instant.fromEpochMilliseconds(epoch)
@@ -729,7 +782,9 @@ describe("Manipulate", () => {
         // NOTE: Absolute units always round trip, calendar units unless the date is clamped
         // (Jan 31 + 1 month is Feb 29) or the wall clock, before or after, is in a DST gap or
         // repeated hour of the system's time zone.
-        const wall = instance.toTemporal()!.toPlainDateTime();
+        const wall = Temporal.Instant.fromEpochMilliseconds(epoch)
+          .toZonedDateTimeISO(system)
+          .toPlainDateTime();
         const roundTrips =
           absolute.includes(unit as (typeof absolute)[number]) ||
           (instance.date() <= 28 &&
@@ -759,27 +814,14 @@ describe("Manipulate", () => {
       const start = instance.startOf(unit);
       const end = instance.endOf(unit);
 
-      // NOTE: Day.js core has no quarters (nor ISO weeks), moves the second repeated hour of a
-      // fall back to the first one (where DST ends at midnight, Santiago or Casablanca, the end of
-      // a day is in it) and ends a year in a day the time zone skipped (Kiritimati's 1994-12-31),
-      // Moment keeps them the same as yuga.
-      // In an hour a DST gap only partly skips (Chatham's 02:45 to 03:45, Lord Howe's 30 minutes),
-      // Moment's hour runs into the next one: those are checked for the instance alone, see #267
-      // (https://github.com/igan-project/yuga/issues/267). In an hour a fall back of 30 minutes
-      // repeats a part of (Lord Howe), yuga's hour is the whole wall-clock one, 90 minutes long
-      // (see `wallBoundsOf`), and Moment's ends at the first 01:59:59.999.
-      // An offset in seconds is Moment's in minutes (`secondsOffset`), the same.
-      const oracle =
-        (unit === "h" && (partlySkipped(epoch) || partlyRepeated(epoch))) || secondsOffset(epoch)
-          ? null
-          : moment(epoch);
-      const reference = (bound: "startOf" | "endOf", value: yuga.Yuga) =>
-        oracle ? +oracle.clone()[bound](unit === "q" ? "Q" : unit) : +value;
+      // NOTE: Temporal is the oracle: the unit's start and the start of the next one, as it reads
+      // them in the system's time zone.
+      const [first, next] = temporalBounds(epoch, unit);
 
       expect(+start).toBeLessThanOrEqual(epoch);
       expect(+end).toBeGreaterThanOrEqual(epoch);
-      expect(+start).toBe(reference("startOf", start));
-      expect(+end).toBe(reference("endOf", end));
+      expect(+start).toBe(first);
+      expect(+end).toBe(next - 1);
     });
 
     it("should end an hour a DST fall back of 30 minutes partly repeats at its last wall clock", () => {
@@ -829,10 +871,8 @@ describe("Manipulate", () => {
         // next start as is.
         const moved = !onBoundary(start, unit);
         const next = moved ? after.startOf(unit) : after;
-        const key = unit === "q" ? "Q" : unit;
-        const theirs = moment(epoch).startOf(key).add(1, key);
-        // NOTE: An offset in seconds is Moment's in minutes (`secondsOffset`).
-        const reference = secondsOffset(epoch) ? next : moved ? theirs.startOf(key) : theirs;
+        // NOTE: Temporal's start of the next unit.
+        const reference = temporalBounds(epoch, unit)[1];
 
         // NOTE: An hour a fall back of 30 minutes partly repeats is longer than an hour (Lord Howe's
         // 01:00+11:00 to 02:00+10:30), the next one starts at the end and not an hour after the start.
@@ -847,7 +887,7 @@ describe("Manipulate", () => {
 
         expect(+instance.endOf(unit) + 1).toBe(+next);
         expect(moved || +after.startOf(unit) === +after).toBe(true);
-        expect(+next).toBe(+reference);
+        expect(+next).toBe(reference);
       }
     );
 

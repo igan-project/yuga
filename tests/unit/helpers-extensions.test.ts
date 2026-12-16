@@ -62,6 +62,20 @@ const instants = [...wall, ...extra].map(
  */
 const inZone = (epoch: number, zone: string) =>
   Temporal.Instant.fromEpochMilliseconds(epoch).toZonedDateTimeISO(zone);
+/**
+ * The locale week of a zoned date in `en`: weeks start on Sunday and the one with January 1st is
+ * week 1 (the days of its December are in it), from the date's day of the week and of the year.
+ */
+const localeWeek = (zoned: Temporal.ZonedDateTime) => {
+  const sunday = zoned.dayOfYear - (zoned.dayOfWeek % 7);
+  // NOTE: The week's Saturday is in the next year.
+  if (sunday + 6 > zoned.daysInYear) return 1;
+
+  // NOTE: January 1st's day of the week (Sunday is 0) from the date's.
+  const first = ((((zoned.dayOfWeek % 7) - (zoned.dayOfYear - 1)) % 7) + 7) % 7;
+
+  return Math.floor((zoned.dayOfYear - 1 + first) / 7) + 1;
+};
 const zones = ["America/New_York", "UTC", "Asia/Tokyo", "Pacific/Honolulu", "Europe/London"];
 
 // NOTE: Day.js's `week()` needs `weekOfYear` (the locale's week), its ISO week is `isoWeek()`,
@@ -78,14 +92,21 @@ describe("dayOfYear", () => {
 
       expect(yuga(value).dayOfYear()).toBe(plain.dayOfYear);
 
-      // NOTE: The wall clock is compared, the day of the year moves the date and keeps the time.
+      // NOTE: The day of the year moves the date and keeps the time, in the system's time zone (a
+      // wall clock its DST skips moves forward) with the offset Temporal reads there, rounded to 15
+      // minutes the same as Day.js's API (see `utcOffset`).
       for (const day of [1, 60, 100, 365, 366, 0, -5, 400]) {
-        const expected = plain
-          .with({ month: 1, day: 1 })
-          .add({ days: day - 1 })
-          .toString({ fractionalSecondDigits: 3 });
+        const moved = plain.with({ month: 1, day: 1 }).add({ days: day - 1 });
+        const offset =
+          moved.toZonedDateTime(Temporal.Now.timeZoneId(), { disambiguation: "compatible" })
+            .offsetNanoseconds / 6e10;
+        const rounded = -Math.round(-offset / 15) * 15 + 0;
+        const sign = rounded < 0 ? "-" : "+";
+        const expected = `${moved.toString({ fractionalSecondDigits: 3 })}${sign}${String(
+          Math.floor(Math.abs(rounded) / 60)
+        ).padStart(2, "0")}:${String(Math.abs(rounded) % 60).padStart(2, "0")}`;
 
-        expect(yuga(value).dayOfYear(day).format("YYYY-MM-DDTHH:mm:ss.SSS")).toBe(expected);
+        expect(yuga(value).dayOfYear(day).format("YYYY-MM-DDTHH:mm:ss.SSSZ")).toBe(expected);
       }
     });
   }
@@ -225,7 +246,7 @@ describe("pluralGetSet", () => {
         minutes: b.minute,
         hours: b.hour,
         days: b.dayOfWeek % 7,
-        weeks: b.weekOfYear!,
+        weeks: localeWeek(b),
         isoWeeks: b.weekOfYear!,
         months: b.month - 1,
         quarters: Math.ceil(b.month / 3),
