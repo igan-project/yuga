@@ -62,4 +62,4 @@ Both return the factory, so installs chain: `yuga.extend(a).extend(b).plug(c)`. 
 - A question or an idea to talk through first: [start a discussion](https://github.com/igan-project/yuga/discussions) (Q&A or Ideas).
 - A security problem: report it [privately](https://github.com/igan-project/yuga/security/advisories/new), never in a public issue.
 
-New here? Pick an issue labelled [good first issue](https://github.com/igan-project/yuga/labels/good%20first%20issue).
+New here? Open a [discussion](https://github.com/igan-project/yuga/discussions) and say what you'd like to work on, and we'll point you at a good first change.

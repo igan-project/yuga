@@ -14,6 +14,13 @@ yuga is the [Day.js](https://day.js.org) API on the native [`Temporal`](https://
 pnpm add yugajs
 ```
 
+```ts
+import { yuga } from "yugajs";
+
+yuga("2024-01-31").add(1, "month").format("dddd, MMMM D"); // "Thursday, February 29"
+yuga().tz("Asia/Tokyo").locale("fr").format("dddd D MMMM, HH:mm");
+```
+
 ## Requirements
 
 yuga needs the native `Temporal` API: Node.js 26+, Chromium 159, Firefox 159 or Safari 27.2. It doesn't bundle a polyfill. Elsewhere, load [`temporal-polyfill`](https://www.npmjs.com/package/temporal-polyfill) once, before anything imports yugajs:
@@ -24,13 +31,6 @@ import { yuga } from "yugajs";
 ```
 
 Locales built from a language tag also read `Intl.Locale#getWeekInfo`, with the same minimums. See [Install](https://yuga.igan.dev/start/install/#requirements) for its polyfill.
-
-```ts
-import { yuga } from "yugajs";
-
-yuga("2024-01-31").add(1, "month").format("dddd, MMMM D"); // "Thursday, February 29"
-yuga().tz("Asia/Tokyo").locale("fr").format("dddd D MMMM, HH:mm");
-```
 
 **Why not just use Temporal?** Temporal has no format tokens, throws on loose strings, and its only start of a unit is `startOfDay()`. yuga adds those, makes calendars and durations easier to work with, and keeps the Day.js API, so moving from Day.js takes far less work than a rewrite. [More on when each fits](https://yuga.igan.dev/about/why-not-temporal/).
 
@@ -80,12 +80,10 @@ Brotli size of a typical import (a zoned `add` and `format`), each bundled and m
 
 yuga is the largest of the small three: it spends bytes on the Day.js API, zones and `Intl` locales. Sizes are for the versions in this repo's `devDependencies`; the live numbers for every module are on [vitest.igan.dev/yuga](https://vitest.igan.dev/yuga/). No speed claims here; the benchmarks are in `benchmarks/`.
 
-[Start here](https://yuga.igan.dev/start/install/), or [move from Day.js](https://yuga.igan.dev/migrate/from-dayjs/). Every push's tests, benchmarks and bundle size are on [vitest.igan.dev/yuga](https://vitest.igan.dev/yuga/).
+[Start here](https://yuga.igan.dev/start/install/), or [move from Day.js](https://yuga.igan.dev/migrate/from-dayjs/). Every push's tests, benchmarks and bundle size are on [vitest.igan.dev/yuga](https://vitest.igan.dev/yuga/). To help, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 <br>
 
 <a href="https://igan.dev"><img src="https://raw.githubusercontent.com/igan-project/atmospherics/main/brand/logo/igan-banner.svg" alt="igan" height="40"></a>
-
-Contributing: see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 yuga is an [igan](https://igan.dev) library, MIT licensed.
