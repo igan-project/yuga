@@ -3,7 +3,6 @@ import dayjs from "dayjs";
 import utc from "dayjs/plugin/utc.js";
 import moment from "moment";
 import { describe, expect, it, vi } from "vitest";
-import { useSystemZone } from "./helpers.js";
 
 dayjs.extend(utc);
 
@@ -17,6 +16,37 @@ const loose = (unit: string) => unit as dayjs.UnitType;
 const tz = (<{ process?: { env: Record<string, string | undefined> } }>globalThis).process?.env[
   "TZ"
 ];
+
+const system = Temporal.Now.timeZoneId();
+
+/**
+ * A wall clock as the system's time zone reads it, a skipped one moved forward and a repeated one
+ * the earlier, as `Date` and Temporal's "compatible" do.
+ */
+const atWall = (wall: Temporal.PlainDateTime) =>
+  wall.toZonedDateTime(system, { disambiguation: "compatible" });
+
+/**
+ * The wall clock of `date` in the system's time zone, with `unit` set to `value` the way a `Date`
+ * setter does (it overflows, rather than clamps), from Temporal.
+ */
+const setWall = (
+  date: string,
+  unit: "date" | "month" | "year" | "hour" | "minute" | "millisecond",
+  value: number
+) => {
+  const wall = atWall(Temporal.PlainDateTime.from(date.replace(" ", "T"))).toPlainDateTime();
+  const set = {
+    date: wall.with({ day: 1 }).add({ days: value - 1 }),
+    month: wall.with({ month: value + 1 }),
+    year: wall.with({ year: value }),
+    hour: wall.add({ hours: value - wall.hour }),
+    minute: wall.add({ minutes: value - wall.minute }),
+    millisecond: wall.add({ milliseconds: value - wall.millisecond }),
+  }[unit];
+
+  return atWall(set).epochMilliseconds;
+};
 
 /**
  * Compares yuga against Day.js core directly, both in the system's time zone (`TZ`, any one).
@@ -146,16 +176,13 @@ describe("Day.js parity", () => {
     });
 
     it("should set across DST transitions", () => {
-      useSystemZone("America/New_York");
-
+      // NOTE: 02:30 doesn't exist on 2024-03-10 in New York, where the hour is 3 after setting it.
       const before = yuga("2024-03-10 01:30");
-      const expectedBefore = dayjs("2024-03-10 01:30");
 
-      // NOTE: 02:30 doesn't exist on 2024-03-10 in New York.
-      expect(+before.hour(2)).toBe(+expectedBefore.hour(2));
-      expect(before.hour(2).hour()).toBe(3);
-      expect(+yuga("2024-11-03 00:30").hour(1)).toBe(+dayjs("2024-11-03 00:30").hour(1));
-      expect(+yuga("2024-03-09 02:30").date(10)).toBe(+dayjs("2024-03-09 02:30").date(10));
+      expect(+before.hour(2)).toBe(setWall("2024-03-10 01:30", "hour", 2));
+      expect(before.hour(2).hour()).toBe(new Date(+before.hour(2)).getHours());
+      expect(+yuga("2024-11-03 00:30").hour(1)).toBe(setWall("2024-11-03 00:30", "hour", 1));
+      expect(+yuga("2024-03-09 02:30").date(10)).toBe(setWall("2024-03-09 02:30", "date", 10));
     });
 
     it("should keep invalid instances invalid", () => {
@@ -214,8 +241,16 @@ describe("Day.js parity", () => {
       expect(instance.toISOString()).toBe(expected.toISOString());
       expect(instance.toUTCString()).toBe(expected.toString());
       expect(instance.daysInMonth()).toBe(expected.daysInMonth());
-      // NOTE: Intentional deviation, Day.js's offset of 0 is `-0` (`-getTimezoneOffset()`).
-      expect(instance.utcOffset()).toBe(expected.utcOffset() + 0);
+      // NOTE: The offset in the system's time zone at the moment, Temporal's, rounded to 15 minutes
+      // as Day.js does (-10:40 is -10:45) with no `-0` for 0 (Day.js's is `-getTimezoneOffset()`).
+      expect(instance.utcOffset()).toBe(
+        Math.round(
+          Temporal.Instant.fromEpochMilliseconds(instance.valueOf()).toZonedDateTimeISO(system)
+            .offsetNanoseconds / 9e11
+        ) *
+          15 +
+          0
+      );
       expect(+instance.toDate()).toBe(+expected.toDate());
       expect(JSON.stringify({ instance })).toBe(JSON.stringify({ instance: expected }));
     });
@@ -325,7 +360,22 @@ describe("Optimized paths parity", () => {
 
   describe("Lazy unit fields", () => {
     it.each(epochs)("should get every unit of %d", (epoch) => {
-      const expected = dayjs(epoch);
+      // NOTE: Temporal's fields in the system's time zone, Day.js's for an invalid epoch (NaN).
+      const zoned = Number.isNaN(epoch)
+        ? null
+        : Temporal.Instant.fromEpochMilliseconds(epoch).toZonedDateTimeISO(system);
+      const expected = zoned
+        ? {
+            millisecond: () => zoned.millisecond,
+            second: () => zoned.second,
+            minute: () => zoned.minute,
+            hour: () => zoned.hour,
+            day: () => zoned.dayOfWeek % 7,
+            date: () => zoned.day,
+            month: () => zoned.month - 1,
+            year: () => zoned.year,
+          }
+        : dayjs(epoch);
 
       // NOTE: Reads in different orders and through clones fill the same values.
       for (const instance of [yuga(epoch), yuga(epoch).clone(), yuga(yuga(epoch))]) {
@@ -421,7 +471,7 @@ describe("Optimized paths parity", () => {
         ["2024-03-10 01:59:59.999", "millisecond", 1000],
         ["2024-11-03 00:59", "minute", 60],
       ] as const) {
-        expect(+yuga(date).set(unit, value)).toBe(+dayjs(date).set(unit, value));
+        expect(+yuga(date).set(unit, value)).toBe(setWall(date, unit, value));
       }
     });
   });

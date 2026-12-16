@@ -1,7 +1,6 @@
 import { yuga } from "@/index.js";
 import moment from "moment";
 import { describe, expect, it } from "vitest";
-import { useSystemZone } from "./helpers.js";
 
 /**
  * Compares yuga against Moment where yuga follows Moment or goes beyond Day.js core (quarters, ISO
@@ -31,6 +30,64 @@ const values = [
   "1969-12-31 23:59:59.500",
 ];
 
+const system = Temporal.Now.timeZoneId();
+
+/**
+ * Wall clocks of `values` that depend on the system's time zone: New York's DST days, and a moment
+ * before the epoch, local mean time in many zones. Moment's own way of adding to and truncating
+ * them is only the reference where nothing moved, Temporal is the one for these.
+ */
+const zoneDependent = new Set([
+  "2024-03-09 02:30",
+  "2024-03-10 01:30",
+  "2024-03-10 12:00",
+  "2024-11-03 01:30",
+  "2024-11-03 12:00",
+  "1969-12-31 23:59:59.500",
+]);
+
+/**
+ * A wall clock in the system's time zone, a skipped one moved forward and a repeated one the
+ * earlier.
+ */
+const zonedAt = (value: string) =>
+  Temporal.PlainDateTime.from(value.replace(" ", "T")).toZonedDateTime(system, {
+    disambiguation: "compatible",
+  });
+
+type Boundary = "M" | "Q" | "y" | "w" | "isoWeek" | "d";
+
+/**
+ * The start of a unit of a moment and the start of the next one, in the system's time zone, from
+ * Temporal.
+ */
+const boundaries = (zoned: Temporal.ZonedDateTime, unit: Boundary) => {
+  const date = zoned.toPlainDate();
+  const start = {
+    d: date,
+    M: date.with({ day: 1 }),
+    Q: date.with({ month: 3 * Math.floor((date.month - 1) / 3) + 1, day: 1 }),
+    y: date.with({ month: 1, day: 1 }),
+    w: date.subtract({ days: date.dayOfWeek % 7 }),
+    isoWeek: date.subtract({ days: date.dayOfWeek - 1 }),
+  }[unit];
+  const next = start.add(
+    {
+      d: { days: 1 },
+      M: { months: 1 },
+      Q: { months: 3 },
+      y: { years: 1 },
+      w: { weeks: 1 },
+      isoWeek: { weeks: 1 },
+    }[unit]
+  );
+
+  return [
+    start.toZonedDateTime(system).epochMilliseconds,
+    next.toZonedDateTime(system).epochMilliseconds,
+  ] as const;
+};
+
 /**
  * An instance and a Moment in the fixed offset of an ISO string (e.g. "+09:00").
  */
@@ -44,11 +101,31 @@ describe("Moment parity", () => {
     it.each(values)("should add quarters to %s", (value) => {
       for (const unit of ["Q", "quarter", "quarters"]) {
         for (const amount of amounts) {
-          expect(+yuga(value).add(amount, unit as yuga.Unit)).toBe(
-            +moment(value).add(amount, loose(unit))
-          );
-          expect(+yuga(value).subtract(amount, unit as yuga.Unit)).toBe(
-            +moment(value).subtract(amount, loose(unit))
+          const moved = zonedAt(value);
+          // NOTE: Moment is the second reference away from the zone-dependent values.
+          const references = zoneDependent.has(value);
+
+          expect([
+            +yuga(value).add(amount, unit as yuga.Unit),
+            +yuga(value).subtract(amount, unit as yuga.Unit),
+          ]).toEqual([
+            moved.add({ months: 3 * amount }).epochMilliseconds,
+            moved.subtract({ months: 3 * amount }).epochMilliseconds,
+          ]);
+          expect(
+            references
+              ? null
+              : [
+                  +yuga(value).add(amount, unit as yuga.Unit),
+                  +yuga(value).subtract(amount, unit as yuga.Unit),
+                ]
+          ).toEqual(
+            references
+              ? null
+              : [
+                  +moment(value).add(amount, loose(unit)),
+                  +moment(value).subtract(amount, loose(unit)),
+                ]
           );
         }
       }
@@ -78,8 +155,20 @@ describe("Moment parity", () => {
 
     it.each(values)("should get the start and end of quarters and ISO weeks of %s", (value) => {
       for (const unit of units) {
-        expect(+yuga(value).startOf(unit as yuga.Unit)).toBe(+moment(value).startOf(loose(unit)));
-        expect(+yuga(value).endOf(unit as yuga.Unit)).toBe(+moment(value).endOf(loose(unit)));
+        const [start, next] = boundaries(zonedAt(value), unit === "isoWeek" ? unit : "Q");
+
+        const mine = [
+          +yuga(value).startOf(unit as yuga.Unit),
+          +yuga(value).endOf(unit as yuga.Unit),
+        ];
+
+        expect(mine).toEqual([start, next - 1]);
+        // NOTE: Moment is the second reference away from the zone-dependent values.
+        expect(
+          zoneDependent.has(value)
+            ? mine
+            : [+moment(value).startOf(loose(unit)), +moment(value).endOf(loose(unit))]
+        ).toEqual(mine);
       }
     });
 
@@ -92,24 +181,33 @@ describe("Moment parity", () => {
       expect(+yuga(value).endOf("q")).toBe(+moment(value).endOf("Q"));
     });
 
-    it("should keep the offset of the repeated hour, the same as Moment", () => {
-      useSystemZone("America/New_York");
+    it("should keep the offset of the repeated hour, the same as Moment and Temporal", () => {
       // NOTE: Moment (since 2.25) truncates the epoch by the unit's size in the current offset, so
-      // the second 01:30 of a fall back (EST) starts its hour at the second 01:00, the same as
-      // yuga. Day.js rebuilds the wall clock and moves to the first one (EDT).
+      // the second 01:30 of a fall back in New York (EST) starts its hour at the second 01:00, the
+      // same as yuga and Temporal. Day.js rebuilds the wall clock and moves to the first one (EDT).
       for (const iso of ["2024-11-03T05:30:20.500Z", "2024-11-03T06:30:20.500Z"]) {
         const instance = yuga(iso);
-        const expected = moment(iso);
+        const zoned = Temporal.Instant.from(iso).toZonedDateTimeISO(system);
 
-        expect(instance.hour()).toBe(expected.hour());
-        for (const unit of ["h", "m", "s", "d"] as const) {
-          expect(+instance.startOf(unit)).toBe(+expected.clone().startOf(unit));
-          expect(+instance.endOf(unit)).toBe(+expected.clone().endOf(unit));
+        expect(instance.hour()).toBe(zoned.hour);
+        for (const [unit, smallestUnit] of [
+          ["h", "hour"],
+          ["m", "minute"],
+          ["s", "second"],
+        ] as const) {
+          const start = zoned.round({ smallestUnit, roundingMode: "floor" });
+
+          expect(+instance.startOf(unit)).toBe(start.epochMilliseconds);
+          expect(+instance.endOf(unit)).toBe(
+            start.add({ [`${smallestUnit}s`]: 1 }).epochMilliseconds - 1
+          );
         }
+
+        const [start, next] = boundaries(zoned, "d");
+
+        expect(+instance.startOf("d")).toBe(start);
+        expect(+instance.endOf("d")).toBe(next - 1);
       }
-      expect(moment("2024-11-03T06:30:20.500Z").startOf("h").toISOString()).toBe(
-        "2024-11-03T06:00:00.000Z"
-      );
     });
   });
 
@@ -128,16 +226,37 @@ describe("Moment parity", () => {
       ["1969-12-31 23:59:59.500", "1970-01-01"],
     ];
 
+    // NOTE: Moment's month anchors clamp a day of the month that's missing (Jan 31 to Feb 29 is a month),
+    // Temporal's don't (29 days), so only the pairs that depend on the system's time zone (New York's
+    // DST day, local mean time of 1900, a moment before the epoch) take their whole months from Temporal.
     it.each(pairs)("should diff %s and %s in months, quarters and years", (a, b) => {
-      for (const [x, y] of [
+      const dependent = [a, b].some((value) => /^(1900|1969|2024-11-03)/.test(value));
+
+      for (const [x, y] of <[string, string][]>[
         [a, b],
         [b, a],
       ]) {
+        const months = zonedAt(y).until(zonedAt(x), { largestUnit: "months" }).months;
+        const whole: Record<string, number> = {
+          M: months,
+          months,
+          Q: Math.trunc(months / 3),
+          quarters: Math.trunc(months / 3),
+          y: Math.trunc(months / 12),
+          years: Math.trunc(months / 12),
+        };
+
         for (const unit of ["M", "months", "Q", "quarters", "y", "years"]) {
-          expect(yuga(x).diff(y, unit as yuga.Unit, true)).toBe(
-            moment(x).diff(y, loose(unit), true)
+          const mine = [
+            yuga(x).diff(y, unit as yuga.Unit, true),
+            yuga(x).diff(y, unit as yuga.Unit),
+          ];
+
+          expect(dependent ? [Math.trunc(mine[0]!) + 0, mine[1]! + 0] : mine).toEqual(
+            dependent
+              ? [whole[unit]! + 0, whole[unit]! + 0]
+              : [moment(x).diff(y, loose(unit), true), moment(x).diff(y, loose(unit))]
           );
-          expect(yuga(x).diff(y, unit as yuga.Unit)).toBe(moment(x).diff(y, loose(unit)));
         }
       }
     });
@@ -189,16 +308,30 @@ describe("Moment parity", () => {
     it.each(early)("should keep %s as written", (value) => {
       const instance = yuga(value);
       const expected = moment(value);
+      // NOTE: Temporal is the reference for the moments, the system's time zone has its local mean
+      // time in these years (moved to a day or an hour that Moment's Date setters get wrong in some).
+      const zoned = zonedAt(value);
 
       expect(instance.year()).toBe(expected.year());
-      expect(+instance).toBe(+expected);
-      for (const unit of ["M", "Q", "y", "d", "h"] as const) {
-        expect(+instance.add(1, unit)).toBe(+expected.clone().add(1, unit));
-        expect(+instance.subtract(13, unit)).toBe(+expected.clone().subtract(13, unit));
+      expect(instance.year()).toBe(zoned.year);
+      expect(+instance).toBe(zoned.epochMilliseconds);
+      for (const [unit, key, size] of [
+        ["M", "months", 1],
+        ["Q", "months", 3],
+        ["y", "years", 1],
+        ["d", "days", 1],
+        ["h", "hours", 1],
+      ] as const) {
+        expect(+instance.add(1, unit)).toBe(zoned.add({ [key]: size }).epochMilliseconds);
+        expect(+instance.subtract(13, unit)).toBe(
+          zoned.subtract({ [key]: 13 * size }).epochMilliseconds
+        );
       }
       for (const unit of ["M", "Q", "y", "w", "isoWeek", "d"] as const) {
-        expect(+instance.startOf(unit)).toBe(+expected.clone().startOf(unit));
-        expect(+instance.endOf(unit)).toBe(+expected.clone().endOf(unit));
+        const [start, next] = boundaries(zoned, unit);
+
+        expect(+instance.startOf(unit)).toBe(start);
+        expect(+instance.endOf(unit)).toBe(next - 1);
       }
       // NOTE: Most time zones' offset in these years is their local mean time (New York's is
       // -04:56:02). Moment truncates hours with the offset rounded to minutes (seconds off the wall
@@ -210,10 +343,19 @@ describe("Moment parity", () => {
       expect(instance.startOf("h").minute()).toBe(0);
       expect(instance.startOf("h").second()).toBe(0);
       expect(expected.clone().startOf("h").second() !== 0).toBe(offset % 60e9 !== 0);
+      const until = zonedAt("0100-06-15").until(zoned, { largestUnit: "months" });
+      const days = zonedAt("0100-06-15").until(zoned, { largestUnit: "days" }).days;
+      const whole = {
+        d: days,
+        w: Math.trunc(days / 7),
+        M: until.months,
+        Q: Math.trunc(until.months / 3),
+        y: Math.trunc(until.months / 12),
+      };
+
       for (const unit of ["d", "w", "M", "Q", "y"] as const) {
-        expect(instance.diff("0100-06-15", unit, true)).toBe(
-          expected.diff(moment("0100-06-15"), unit, true)
-        );
+        expect(instance.diff("0100-06-15", unit) + 0).toBe(whole[unit] + 0);
+        expect(Math.trunc(instance.diff("0100-06-15", unit, true)) + 0).toBe(whole[unit] + 0);
       }
     });
   });

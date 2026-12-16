@@ -25,6 +25,21 @@ const systemFormat = (value: string): string =>
   ).toString({ timeZoneName: "never" });
 
 /**
+ * `format()` of an instant at a fixed offset in minutes, from Temporal (`Z` for 0).
+ */
+const offsetFormat = (zoned: Temporal.ZonedDateTime): string =>
+  zoned.toString({ timeZoneName: "never", smallestUnit: "second" }).replace(/\+00:00$/, "Z");
+
+/**
+ * An offset in minutes as `±HH:mm`, a time zone of Temporal.
+ */
+const offsetZone = (minutes: number): string => {
+  const absolute = Math.abs(minutes);
+
+  return `${minutes < 0 ? "-" : "+"}${String(Math.floor(absolute / 60)).padStart(2, "0")}:${String(absolute % 60).padStart(2, "0")}`;
+};
+
+/**
  * The name of the system's time zone at an instant, in `Intl`'s en-US.
  */
 const systemName = (value: string, timeZoneName: "short" | "long"): string | undefined =>
@@ -93,10 +108,21 @@ describe("UTC and time zones", () => {
       expect(yuga.utc("garbage").isValid()).toBe(false);
     });
 
-    it.each(moments)("should keep the local time with utc(true) at %s", (value) => {
-      expect(yuga(value).utc(true).format()).toBe(dayjs(value).utc(true).format());
-      expect(yuga(value).utc().format()).toBe(dayjs(value).utc().format());
-    });
+    it.each(moments)(
+      "should keep the local time with utc(true) at %s, the same as Temporal",
+      (value) => {
+        const zoned = Temporal.Instant.from(value).toZonedDateTimeISO(system());
+
+        // NOTE: The wall clock of the system's time zone, written as UTC, and the instant itself.
+        expect(yuga(value).utc(true).format()).toBe(
+          `${zoned.toPlainDateTime().toString({ smallestUnit: "second" })}Z`
+        );
+        expect(yuga(value).utc().format()).toBe(
+          Temporal.Instant.from(value).toString({ smallestUnit: "second" })
+        );
+        expect(yuga(value).utc().format()).toBe(dayjs(value).utc().format());
+      }
+    );
   });
 
   describe("isUTC()", () => {
@@ -147,34 +173,39 @@ describe("UTC and time zones", () => {
   });
 
   describe("utcOffset(offset, keepLocalTime?)", () => {
-    // NOTE: Day.js is off by an hour for a non-kept offset when the system's DST changes in between
-    // (it adds the offset in local time), so it is compared away from the transitions.
-    const steady = moments.slice(0, 2);
-
+    // NOTE: Day.js is the reference for how an offset is read (hours below 16, minutes above, strings),
+    // Temporal for the moment and the wall clock it gives in the system's time zone, DST changes
+    // in between included.
     it.each([
-      [-240],
-      [-4],
-      [330],
-      [5.5],
-      [16],
-      [-16],
-      [60],
-      [0],
-      ["-04:00"],
-      ["+0530"],
-      ["-0930"],
-      ["+00:00"],
-      ["UTC+02:00"],
-    ])("should match Day.js for %j", (offset) => {
-      for (const value of steady) {
+      [-240, -240],
+      [-4, -240],
+      [330, 330],
+      [5.5, 330],
+      [16, 960],
+      [-16, -960],
+      [60, 60],
+      [0, 0],
+      ["-04:00", -240],
+      ["+0530", 330],
+      ["-0930", -570],
+      ["+00:00", 0],
+      ["UTC+02:00", 120],
+    ])("should read %j as %d minutes the same as Day.js", (offset, minutes) => {
+      for (const value of moments) {
         for (const keep of [undefined, true]) {
           const mine = yuga(value).utcOffset(offset, keep);
           const theirs = dayjs(value).utcOffset(offset as number, keep);
+          const zone = offsetZone(minutes);
+          const instant = Temporal.Instant.from(value);
+          const zoned = keep
+            ? instant.toZonedDateTimeISO(system()).toPlainDateTime().toZonedDateTime(zone)
+            : instant.toZonedDateTimeISO(zone);
 
-          expect(mine.format()).toBe(theirs.format());
-          expect(mine.valueOf()).toBe(theirs.valueOf());
-          expect(mine.utcOffset()).toBe(theirs.utcOffset());
+          expect([value, keep, mine.format()]).toEqual([value, keep, offsetFormat(zoned)]);
+          expect(mine.valueOf()).toBe(zoned.epochMilliseconds);
+          expect(mine.utcOffset()).toBe(minutes);
           expect(mine.isUTC()).toBe(theirs.isUTC());
+          expect(mine.utcOffset()).toBe(theirs.utcOffset());
         }
       }
     });
@@ -248,8 +279,12 @@ describe("UTC and time zones", () => {
   describe("local(keepLocalTime?)", () => {
     afterEach(() => yuga.tz.setDefault());
 
-    it.each(moments)("should match Day.js at %s", (value) => {
-      expect(yuga(value).utc().local().format()).toBe(dayjs(value).utc().local().format());
+    it.each(moments)("should give the system's time zone back at %s", (value) => {
+      expect(yuga(value).utc().local().format()).toBe(
+        Temporal.Instant.from(value)
+          .toZonedDateTimeISO(system())
+          .toString({ timeZoneName: "never", smallestUnit: "second" })
+      );
     });
 
     it("should keep the wall clock with keepLocalTime", () => {
