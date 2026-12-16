@@ -100,9 +100,14 @@ jobs:
       - run:
           name: Test Raw (Non-Bundle) 🧪
           # NOTE: The reporters after `--` replace the config's (`REPORT` isn't set here), `default` keeps
-          # the log. The JUnit and blob reports are Turbo outputs, so a cached run restores them. The
+          # the log and `unique-names.ts` (the config's check of full test names) fails a run with a
+          # duplicate, the Flakiness.io reporter only uploads (it marks the duplicates failed there, the
+          # job stays green). The JUnit and blob reports are Turbo outputs, so a cached run restores them. The
           # blob is the `reports` job's unit tests, it doesn't run them again.
-          command: pnpm turbo test:coverage -- --reporter=default --reporter=./.circleci/junit.ts --outputFile.junit=test-results/unit.xml --reporter=blob --outputFile.blob=.vitest-reports/unit.json
+          # NOTE: A Turbo cache hit replays the output without running the reporter, so a commit whose
+          # inputs didn't change uploads nothing to Flakiness (a failing run is never cached, it always
+          # reruns).
+          command: FLAKINESS_TITLE=unit pnpm turbo test:coverage -- --reporter=default --reporter=./.circleci/junit.ts --outputFile.junit=test-results/unit.xml --reporter=blob --outputFile.blob=.vitest-reports/unit.json --reporter=./tests/shared/unique-names.ts --reporter=./.circleci/flakiness.ts
           # NOTE: `coverage/` and the JUnit report move on to the `coverage` job even when the run fails
           # (the per-file thresholds, a failing test), that's when a drop or a failure matters. Steps in
           # `teardown` default to `when: always`, one step each so a missing one doesn't keep the other.
@@ -204,7 +209,7 @@ jobs:
       - restore-vitest-results
       - run:
           name: Test Browser (<< parameters.browser >>) 🧭
-          command: pnpm vitest run --project="browser (<< parameters.browser >>)" --reporter=default --reporter=./.circleci/junit.ts --outputFile.junit=test-results/browser-<< parameters.browser >>.xml
+          command: FLAKINESS_TITLE="browser (<< parameters.browser >>)" pnpm vitest run --project="browser (<< parameters.browser >>)" --reporter=default --reporter=./.circleci/junit.ts --outputFile.junit=test-results/browser-<< parameters.browser >>.xml --reporter=./tests/shared/unique-names.ts --reporter=./.circleci/flakiness.ts
           # NOTE: The JUnit report moves on to the `coverage` job (Codecov) even when a test fails.
           teardown:
             - persist_to_workspace:
@@ -315,16 +320,31 @@ jobs:
           command: .circleci/deploy-reports.sh<<# parameters.latest >> --latest-on-main<</ parameters.latest >>
 
 workflows:
+  # NOTE: `test` and `test-browser-*` upload to Flakiness.io (`flakiness.ts`), the `flakiness` context
+  # holds its token. A forked pull request (its branch is `pull/<number>`) gets no secrets and CircleCI
+  # fails a job with a context as unauthorized, unless a user with access to the contexts approves the
+  # workflow: the jobs after the approval run with the approver's permissions
+  # (https://support.circleci.com/hc/en-us/articles/15090809). So the forks' copy of the workflow,
+  # `ci-fork`, has the `approve-fork` job, every job with a context requires it, and its jobs and names
+  # are the same (`test` is a required check). Why not one workflow with `approve-fork` filtered to
+  # `pull/<number>`: on any other branch the filtered job doesn't exist, and a job that requires it is
+  # skipped, not run. Keep the two lists in sync (`tests/ci/flakiness.test.ts` compares them).
   ci:
+    when:
+      not:
+        matches:
+          pattern: "^pull/[0-9]+$"
+          value: << pipeline.git.branch >>
     jobs:
-      - analyze
-      - build
-      - test
+      - &analyze analyze
+      - &build build
+      - test:
+          context: flakiness
       # NOTE: After a failed `test` or `test-browser-*` too, a run that fails the thresholds or a test
       # is still uploaded. No job waits for `coverage`. The `codecov` context holds `CODECOV_TOKEN`.
       - coverage:
           context: codecov
-          requires: &coverage-requires
+          requires:
             - test:
                 - success
                 - failed
@@ -337,24 +357,13 @@ workflows:
             - test-browser-webkit:
                 - success
                 - failed
-          # NOTE: Not on a forked pull request (its branch is `pull/<number>`): CircleCI doesn't pass it
-          # secrets, and a job with a context then fails as unauthorized
-          # (https://support.circleci.com/en/articles/15090809-using-context-with-the-build-pull-requests-from-forked-repositories).
-          filters:
-            branches:
-              ignore: /pull\/[0-9]+/
-      # NOTE: A forked pull request's uploads, without the context or a token (see `codecov.sh`).
-      - coverage:
-          name: coverage-fork
-          requires: *coverage-requires
-          filters:
-            branches:
-              only: /pull\/[0-9]+/
-      - test-bundle:
+      - &test-bundle
+        test-bundle:
           requires:
             - build
       - test-browser:
           name: test-browser-<< matrix.browser >>
+          context: flakiness
           matrix:
             parameters:
               browser: [chromium, firefox, webkit]
@@ -366,10 +375,12 @@ workflows:
             - test:
                 - success
                 - failed
-      - benchmarks:
+      - &benchmarks
+        benchmarks:
           requires:
             - build
-      - benchmarks-report:
+      - &benchmarks-report
+        benchmarks-report:
           requires:
             - reports
             - benchmarks
@@ -379,7 +390,8 @@ workflows:
           context: igan-reports
           requires:
             - reports
-      - deploy-reports:
+      - &deploy-benchmarks
+        deploy-reports:
           name: deploy-benchmarks
           latest: true
           context: igan-reports
@@ -387,3 +399,61 @@ workflows:
             - benchmarks-report
             # NOTE: So the tests' page never lands over the whole one.
             - deploy-reports
+  # NOTE: The forked pull requests' copy of `ci`, see the note on `workflows`. A maintainer approves
+  # `approve-fork` in CircleCI (a member with access to the contexts: `flakiness`, `codecov` and
+  # `igan-reports`), after reading the fork's changes: the jobs after it run the fork's code with the
+  # contexts' secrets. The jobs without a context run right away. The aliases are the jobs the same in
+  # both workflows.
+  ci-fork:
+    when:
+      matches:
+        pattern: "^pull/[0-9]+$"
+        value: << pipeline.git.branch >>
+    jobs:
+      - approve-fork:
+          type: approval
+      - *analyze
+      - *build
+      - test:
+          context: flakiness
+          requires:
+            - approve-fork
+      - coverage:
+          context: codecov
+          requires:
+            - approve-fork
+            - test:
+                - success
+                - failed
+            - test-browser-chromium:
+                - success
+                - failed
+            - test-browser-firefox:
+                - success
+                - failed
+            - test-browser-webkit:
+                - success
+                - failed
+      - *test-bundle
+      - test-browser:
+          name: test-browser-<< matrix.browser >>
+          context: flakiness
+          requires:
+            - approve-fork
+          matrix:
+            parameters:
+              browser: [chromium, firefox, webkit]
+      - reports:
+          requires:
+            - build
+            - test:
+                - success
+                - failed
+      - *benchmarks
+      - *benchmarks-report
+      - deploy-reports:
+          context: igan-reports
+          requires:
+            - approve-fork
+            - reports
+      - *deploy-benchmarks

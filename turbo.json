@@ -13,7 +13,10 @@
     "spell": {},
     "test": { "dependsOn": ["build"] },
     "test:raw": {},
-    "test:coverage": { "outputs": ["coverage/**", "test-results/**", ".vitest-reports/**"] },
+    "test:coverage": {
+      "outputs": ["coverage/**", "test-results/**", ".vitest-reports/**"],
+      "passThroughEnv": ["FLAKINESS_ACCESS_TOKEN", "FLAKINESS_TITLE"]
+    },
     "test:bundle": { "dependsOn": ["build"] },
     "mutation": { "cache": false },
     "bench": { "dependsOn": ["build"], "cache": false },

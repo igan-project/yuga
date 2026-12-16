@@ -60,12 +60,14 @@ const arrays: number[][] = [
 ];
 
 describe("arraySupport", () => {
-  it.each(arrays)("%j is the same as Day.js", (...array) => {
+  // NOTE: Each array is one argument: a row that is an array is spread, `%j` would print only its
+  // first number and the arrays that start with 2024 would share a title.
+  it.each(arrays.map((array) => [array]))("%j is the same as Day.js", (array) => {
     expect(yuga(array).valueOf()).toBe(dayjs(array as never).valueOf());
     expect(yuga(array).isValid()).toBe(dayjs(array as never).isValid());
   });
 
-  it.each(arrays)("%j in UTC is the same as Day.js", (...array) => {
+  it.each(arrays.map((array) => [array]))("%j in UTC is the same as Day.js", (array) => {
     expect(yuga.utc(array).valueOf()).toBe(dayjs.utc(array as never).valueOf());
     expect(yuga(array, { utc: true }).valueOf()).toBe(dayjs.utc(array as never).valueOf());
   });

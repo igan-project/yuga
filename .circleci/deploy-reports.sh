@@ -9,9 +9,10 @@
 # - The Worker removes per-commit reports older than 30 days.
 set -euo pipefail
 
-# NOTE: The credentials come from the `igan-reports` context, which CircleCI doesn't pass to forked
-# pull requests. A maintainer approves a fork's commit with the `publish-reports` label (see
-# `.github/workflows/fork-reports.yaml`).
+# NOTE: The credentials come from the `igan-reports` context. A forked pull request's workflow waits
+# for a maintainer's approval (`approve-fork`, see `ci.yml`) and the job then has the approver's
+# permissions, so it has them too. Without them (the approval's permissions missed the context) the
+# reports aren't published, off main.
 if [ -z "${R2_ACCESS_KEY_ID:-}" ]; then
   if [ "${CIRCLE_BRANCH:-}" != "main" ]; then
     echo "No R2 credentials (a forked pull request?), the reports aren't published."

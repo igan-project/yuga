@@ -389,11 +389,20 @@ describe("A system time zone Date has the rules of", () => {
 describe("A Date-backed system time zone follows Date's offset at every epoch", () => {
   // NOTE: The epochs and the units of each case: at New York's local mean time (seconds), in both
   // halves of 2024, at its spring forward and fall back, and at Lord Howe's 30-minute changes.
-  const cases: [string, number[]][] = [
-    ["America/New_York", [Date.UTC(1850, 5, 15, 12, 30, 15, 123), Date.UTC(1850, 0, 1, 0, 0, 59)]],
-    ["America/New_York", [Date.UTC(2024, 0, 15, 12, 30, 15), Date.UTC(2024, 6, 15, 12, 30, 15)]],
+  const cases: [string, string, number[]][] = [
     [
       "America/New_York",
+      "at its local mean time",
+      [Date.UTC(1850, 5, 15, 12, 30, 15, 123), Date.UTC(1850, 0, 1, 0, 0, 59)],
+    ],
+    [
+      "America/New_York",
+      "in both halves of 2024",
+      [Date.UTC(2024, 0, 15, 12, 30, 15), Date.UTC(2024, 6, 15, 12, 30, 15)],
+    ],
+    [
+      "America/New_York",
+      "at its spring forward and fall back",
       [
         Date.UTC(2024, 2, 10, 6, 59, 59, 999),
         Date.UTC(2024, 2, 10, 7, 0, 0, 1),
@@ -405,6 +414,7 @@ describe("A Date-backed system time zone follows Date's offset at every epoch", 
     ],
     [
       "Australia/Lord_Howe",
+      "at its 30-minute changes",
       [
         Date.UTC(2024, 0, 15, 2, 45, 12),
         Date.UTC(2024, 6, 15, 2, 45, 12),
@@ -421,27 +431,30 @@ describe("A Date-backed system time zone follows Date's offset at every epoch", 
     ],
   ];
 
-  it.each(cases)("should start and end the hour, minute and second like %s", (id, epochs) => {
-    const named = epochs.map((epoch) => yuga(epoch).tz(id));
+  it.each(cases)(
+    "should start and end the hour, minute and second like %s %s",
+    (id, _when, epochs) => {
+      const named = epochs.map((epoch) => yuga(epoch).tz(id));
 
-    useDateBackedZone(id);
+      useDateBackedZone(id);
 
-    for (const [index, epoch] of epochs.entries()) {
-      const instance = yuga(epoch);
+      for (const [index, epoch] of epochs.entries()) {
+        const instance = yuga(epoch);
 
-      for (const unit of ["hour", "minute", "second"] as const) {
-        expect(
-          [epoch, unit, instance.startOf(unit).valueOf(), instance.endOf(unit).valueOf()],
-          `${id} ${epoch}`
-        ).toEqual([
-          epoch,
-          unit,
-          named[index]!.startOf(unit).valueOf(),
-          named[index]!.endOf(unit).valueOf(),
-        ]);
+        for (const unit of ["hour", "minute", "second"] as const) {
+          expect(
+            [epoch, unit, instance.startOf(unit).valueOf(), instance.endOf(unit).valueOf()],
+            `${id} ${epoch}`
+          ).toEqual([
+            epoch,
+            unit,
+            named[index]!.startOf(unit).valueOf(),
+            named[index]!.endOf(unit).valueOf(),
+          ]);
+        }
       }
     }
-  });
+  );
 
   it("should fall back to the whole-minute offset at the edges of Date's range", () => {
     useDateBackedZone("America/New_York");
