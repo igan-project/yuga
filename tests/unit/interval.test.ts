@@ -1199,6 +1199,7 @@ describe("Bad input", () => {
       ["[0, an interval]", [0, value]],
       ["[null, an interval]", [null, value]],
       ["[an instance, an interval]", [yuga(), value]],
+      ["a lone instance", yuga()],
     ])("should merge and xor %s without a throw", (_name, intervals) => {
       expect(Array.isArray(yuga.interval.merge(<never>intervals))).toBe(true);
       expect(Array.isArray(yuga.interval.xor(<never>intervals))).toBe(true);

@@ -98,6 +98,7 @@ export default defineConfig({
       { onInit: meta },
       "default",
       "./.circleci/junit.ts",
+      "./tests/shared/unique-names.ts",
       ...(process.env["CIRCLECI"] ? ["./.circleci/flakiness.ts"] : []),
     ],
   },

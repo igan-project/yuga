@@ -33,8 +33,8 @@ const typeProjects = globSync("**/*.test-d.ts", { cwd: typesDir })
   });
 
 // NOTE: `REPORT=1` also writes the CI report page (tests, benchmarks, `meta.json`) to `site/`.
-// Reporters passed on the command line would replace these, so CI doesn't pass any (but the
-// Flakiness.io one, which has the same check of names).
+// Reporters passed on the command line would replace these, so CI's commands pass `unique-names.ts`
+// again (the Flakiness.io reporter only uploads, it doesn't fail the job on a duplicate).
 const reporters = [
   "default",
   new UniqueNames(),

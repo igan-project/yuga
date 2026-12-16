@@ -87,7 +87,7 @@ jobs:
             FLAKINESS_TITLE="nightly (chromium)" FLAKY_JUNIT_FILE=test-results/chromium-flaky.xml pnpm vitest run --project="browser (chromium)" \
               --sequence.shuffle.files --sequence.shuffle.tests --sequence.seed="$seed" --retry=2 \
               --reporter=default --reporter=./.circleci/junit.ts --outputFile.junit=test-results/chromium.xml \
-              --reporter=./.circleci/flakiness.ts
+              --reporter=./tests/shared/unique-names.ts --reporter=./.circleci/flakiness.ts
       - run:
           name: Edge Cases of the Generators 🎯
           when: always

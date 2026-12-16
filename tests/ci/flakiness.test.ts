@@ -81,6 +81,14 @@ describe("CI wiring", () => {
     expect(commands(".circleci/nightly.yml")).toHaveLength(1);
   });
 
+  it("should check the full test names in every run that reports from the command line", () => {
+    // NOTE: A reporter on the command line replaces the config's, and the Flakiness.io one only
+    // uploads.
+    for (const file of [".circleci/ci.yml", ".circleci/nightly.yml"])
+      for (const command of commands(file))
+        expect(command).toContain("--reporter=./tests/shared/unique-names.ts");
+  });
+
   it("should report the nightly unit runs from the config, in CI only", () => {
     const source = read("vitest.nightly.config.ts");
 

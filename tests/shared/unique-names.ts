@@ -4,9 +4,18 @@ import type { Reporter, TestModule } from "vitest/node";
 // Flakiness.io marks one test of every such group as failed, and a title that prints the same for
 // different inputs (`%j` of `null` and `NaN`, a row that is an array and is spread) is one that
 // hides which input broke. Rename the test (show what differs), or drop an input that repeats.
-// Only runs where the config's reporters do: CI's `--reporter=./.circleci/flakiness.ts` replaces
-// them, and Flakiness.io reports the same groups there.
+// Reporters on the command line replace the config's, so CI's commands pass this one too (the
+// Flakiness.io reporter only uploads, it fails nothing). A watch run's next run starts clean.
 export default class UniqueNames implements Reporter {
+  #failed = false;
+
+  onTestRunStart(): void {
+    // NOTE: Only clears what this reporter set: a watch run fixed since stays green.
+    if (this.#failed && process.exitCode === 1) process.exitCode = undefined;
+
+    this.#failed = false;
+  }
+
   onTestRunEnd(testModules: ReadonlyArray<TestModule>): void {
     const counts = new Map<string, number>();
 
@@ -22,6 +31,7 @@ export default class UniqueNames implements Reporter {
     if (duplicates.length === 0) return;
 
     process.exitCode = 1;
+    this.#failed = true;
     console.error(
       [
         `${duplicates.length} full test names are not unique (Flakiness.io fails one test of each):`,

@@ -283,8 +283,8 @@ describe("out-of-range weekStart and yearStart", () => {
 
   it.each(named(invalid))(
     "should read the weeks of weekStart %s as Sunday's",
-    (_name, weekStart) => {
-      const name = `xx-bad-start-${String(weekStart)}`;
+    (title, weekStart) => {
+      const name = `xx-bad-start-${title}`;
       const bad = yuga("2024-05-15", {
         locale: { ...yuga.en, name, weekStart: <number>weekStart },
       });
@@ -300,8 +300,8 @@ describe("out-of-range weekStart and yearStart", () => {
 
   it.each(named(invalid.filter((value) => value !== 7)))(
     "should read the weeks of yearStart %s as the ones that need 1 day",
-    (_name, yearStart) => {
-      const name = `xx-bad-year-${String(yearStart)}`;
+    (title, yearStart) => {
+      const name = `xx-bad-year-${title}`;
       const bad = yuga("2021-01-03", {
         locale: { ...yuga.en, name, yearStart: <number>yearStart },
       });
