@@ -62,3 +62,6 @@ test-results/
 .benchmarks-cache/
 .benchmarks-key
 .benchmarks-files
+
+# Flakiness.io report (CI)
+flakiness-report/

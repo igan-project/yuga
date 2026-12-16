@@ -194,6 +194,9 @@ importers:
       '@fast-check/vitest':
         specifier: 0.6.2
         version: 0.6.2(vitest@5.1.2)
+      '@flakiness/vitest':
+        specifier: 1.13.0
+        version: 1.13.0
       '@igan/vitest-report':
         specifier: 0.4.0
         version: 0.4.0(vitest@5.1.2)
@@ -863,6 +866,10 @@ packages:
     resolution: {integrity: sha512-lk0e3xjMAZOJsuh9wO+wpmdgGJD+pc/JOZEs+NAWmNFazWeMooz/Vruyhtucj0fYc+rI9mF7DDu0051Ba6dXpw==}
     peerDependencies:
       vitest: ^4.1.0 || ^5.0.0
+
+  '@flakiness/vitest@1.13.0':
+    resolution: {integrity: sha512-BJ2rSO8lRjaL8eLEvFp3ga9zA+GAoAwEyS20puK5Tv7xI68M+8AMFM4w2agw2PqgYE8qtwgs1Mm5YIOrhb+iSw==}
+    engines: {node: ^20.17.0 || >=22.9.0}
 
   '@igan/vitest-report@0.4.0':
     resolution: {integrity: sha512-v9NwG/TlWiWOvn33iEiYhpmgDb4XebzD5g425jL9Cil9CVH5I5ed+Ddgps77TVqYcLGf6MzeaH0dD9VgPRsXbA==}
@@ -3809,6 +3816,8 @@ snapshots:
     dependencies:
       fast-check: 4.11.0
       vitest: 5.1.2(@types/node@26.6.12)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(vite@8.4.1(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))
+
+  '@flakiness/vitest@1.13.0': {}
 
   '@igan/vitest-report@0.4.0(vitest@5.1.2)':
     dependencies:

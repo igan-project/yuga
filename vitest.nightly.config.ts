@@ -92,7 +92,13 @@ export default defineConfig({
     projects,
     sequence: { shuffle: { files: true, tests: true }, seed },
     // NOTE: `meta` from a reporter, so it runs once (Vitest loads the config twice). CI passes
-    // `--outputFile.junit` (one report per time zone) and `FLAKY_JUNIT_FILE`.
-    reporters: [{ onInit: meta }, "default", "./.circleci/junit.ts"],
+    // `--outputFile.junit` (one report per time zone) and `FLAKY_JUNIT_FILE`. The Flakiness.io report
+    // is CI's only (`CIRCLECI`), a local run doesn't write it.
+    reporters: [
+      { onInit: meta },
+      "default",
+      "./.circleci/junit.ts",
+      ...(process.env["CIRCLECI"] ? ["./.circleci/flakiness.ts"] : []),
+    ],
   },
 });

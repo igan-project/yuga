@@ -51,6 +51,7 @@ jobs:
             YUGA_NIGHT="$(date -u +%F)" YUGA_ZONE="<< parameters.zone >>" \
               YUGA_NIGHTLY_META="test-results/nightly/<< parameters.zone >>.json" \
               FLAKY_JUNIT_FILE="test-results/nightly/<< parameters.zone >>-flaky.xml" \
+              FLAKINESS_TITLE="nightly (<< parameters.zone >>)" \
               pnpm test:nightly --outputFile.junit="test-results/nightly/<< parameters.zone >>.xml"
       - store_test_results:
           path: test-results
@@ -83,9 +84,10 @@ jobs:
             mkdir -p test-results
             printf '{"night":"%s","seed":%s,"replay":"%s","projects":{}}\n' "$(date -u +%F)" "$seed" "$replay" \
               > test-results/chromium.json
-            FLAKY_JUNIT_FILE=test-results/chromium-flaky.xml pnpm vitest run --project="browser (chromium)" \
+            FLAKINESS_TITLE="nightly (chromium)" FLAKY_JUNIT_FILE=test-results/chromium-flaky.xml pnpm vitest run --project="browser (chromium)" \
               --sequence.shuffle.files --sequence.shuffle.tests --sequence.seed="$seed" --retry=2 \
-              --reporter=default --reporter=./.circleci/junit.ts --outputFile.junit=test-results/chromium.xml
+              --reporter=default --reporter=./.circleci/junit.ts --outputFile.junit=test-results/chromium.xml \
+              --reporter=./.circleci/flakiness.ts
       - run:
           name: Edge Cases of the Generators 🎯
           when: always
@@ -98,7 +100,10 @@ jobs:
 workflows:
   nightly:
     jobs:
+      # NOTE: The `igaide` context holds `IGAIDE_ACCESS_TOKEN` (Flakiness.io, see `flakiness.ts`). No
+      # forked pull request builds this pipeline, so no job is left without its secrets.
       - nightly:
+          context: igaide
           matrix:
             parameters:
               zone:
@@ -113,4 +118,5 @@ workflows:
                 - Africa/Casablanca
                 - Pacific/Chatham
                 - Antarctica/Troll
-      - nightly-browser
+      - nightly-browser:
+          context: igaide
