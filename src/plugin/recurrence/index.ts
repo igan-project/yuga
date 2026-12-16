@@ -2094,7 +2094,7 @@ type Progression = [base: number, step: number];
  * The progressions of an hourly or faster rule with a day or an hour part: `rule` is the filter
  * (the days that `matches`, and the hours, minutes and seconds the parts set) its moments pass.
  */
-type Progressions = Progression[] & { rule?: Compiled };
+type Progressions = Progression[] & { rule?: Compiled; slots?: [number, number][] };
 type Conflict = ReturnType<yugaType.Recurrence["conflicts"]>;
 
 const gcd = (a: bigint, b: bigint): bigint => (b ? gcd(b, a % b) : a);
@@ -2429,6 +2429,13 @@ const wallsOf = (rule: Compiled, from: number, to: number): number[] => {
 };
 
 /**
+ * Whether a day matches a filtered rule (`matches`, a weekday filter first: the cheapest).
+ */
+const dayOk = (rule: Compiled, day: number): boolean =>
+  !(rule.weekdays && !rule.ordinals && !rule.weekdays.includes(mod(day + 4, 7))) &&
+  matches(rule, day);
+
+/**
  * The first moment of progressions (in epochs of an offset) in `[low, high)` that passes their
  * filter (see `Progressions`), `Infinity` for none.
  *
@@ -2452,10 +2459,10 @@ const nextOk = (list: Progressions, offset: number, low: number, high: number): 
     const day = Math.floor(wall / 864e5);
     const into = wall - day * 864e5;
 
-    if (!matches(rule, day)) {
+    if (!dayOk(rule, day)) {
       let next = day + 1;
 
-      while (!matches(rule, next) && next * 864e5 - offset < high) next++;
+      while (!dayOk(rule, next) && next * 864e5 - offset < high) next++;
 
       from = next * 864e5;
     } else if (rule.byHour && !rule.byHour.includes(Math.floor(into / 36e5))) {
@@ -2466,6 +2473,56 @@ const nextOk = (list: Progressions, offset: number, low: number, high: number): 
       from = wall - (into % 1e3) + 1e3;
     } else return wall - offset;
   }
+};
+
+/**
+ * The number of moments of progressions passing the hour, minute and second parts of their filter
+ * in the wall clocks `[low, high)` of one day (the day is known to match), by arithmetic on the
+ * ranges of the hours, minutes or seconds the parts keep.
+ */
+const countDay = (list: Progressions, day: number, low: number, high: number): number => {
+  const rule = list.rule!;
+  // NOTE: The ranges of a day (start, size) are the same each day: read once.
+  const slots = (list.slots ??= ((): [number, number][] => {
+    const [hours, minutes, seconds] = [
+      rule.byHour,
+      rule.f > 4 ? rule.byMinute : null,
+      rule.f > 5 ? rule.bySecond : null,
+    ];
+    const found: [number, number][] = [];
+
+    // NOTE: The levels a part keeps are walked, the ones below them are whole.
+    for (const h of hours ?? (minutes || seconds ? [...Array(24).keys()] : [-1])) {
+      for (const m of minutes ?? (seconds ? [...Array(60).keys()] : [-1])) {
+        for (const sec of seconds ?? [-1]) {
+          found.push([
+            (h < 0 ? 0 : h * 36e5) + (m < 0 ? 0 : m * 6e4) + (sec < 0 ? 0 : sec * 1e3),
+            sec >= 0 ? 1e3 : m >= 0 ? 6e4 : h >= 0 ? 36e5 : 864e5,
+          ]);
+        }
+      }
+    }
+
+    return found;
+  })());
+  const first = day * 864e5;
+  let count = 0;
+
+  for (const [offset, size] of slots) {
+    const from = Math.max(low, first + offset);
+    const to = Math.min(high, first + offset + size);
+
+    if (from < to) {
+      for (const [base, step] of list) {
+        count += Math.max(
+          0,
+          Math.ceil((to - base) / step) - Math.max(0, Math.ceil((from - base) / step))
+        );
+      }
+    }
+  }
+
+  return count;
 };
 
 /**
@@ -2697,7 +2754,7 @@ const lastOf = (recurrence: Recurrence, shape: Shape): number | false => {
   let left = rule.count! - +rule.includeStart;
   let base = rule.start;
   // NOTE: The moments a filtered rule is counted one by one, up to here (then it is generated).
-  let budget = 3e6;
+  let budget = 4e6;
 
   if (left <= 0) return rule.start;
 
@@ -2753,10 +2810,26 @@ const lastOf = (recurrence: Recurrence, shape: Shape): number | false => {
       } else {
         const offset = factory.$.offsetWindow((start + end) / 2, zone)[2]!;
         if (shape !== true && shape.rule) {
-          // NOTE: A filtered rule is counted by its moments (each a few operations), not generated.
-          for (let at = start; (at = nextOk(shape, offset, at, end)) < Infinity; at++) {
-            if (--left === 0) return at;
+          // NOTE: A filtered rule is counted by the days that match (the moments of a day by
+          // arithmetic, `countDay`), then the moments of the day that reaches the count.
+          const [lowWall, highWall] = [start + offset, end + offset];
+
+          for (let day = Math.floor(lowWall / 864e5); day * 864e5 < highWall; day++) {
             if (--budget < 0) return false;
+            if (!dayOk(shape.rule, day)) continue;
+
+            const here = countDay(shape, day, lowWall, highWall);
+
+            if (left > here) left -= here;
+            else {
+              for (
+                let at = Math.max(start, day * 864e5 - offset);
+                (at = nextOk(shape, offset, at, end)) < Infinity;
+                at++
+              ) {
+                if (--left === 0) return at;
+              }
+            }
           }
 
           continue;

@@ -93,10 +93,11 @@ describe("Recurrence conflicts", () => {
       "DTSTART:20240108T090000Z\nRRULE:FREQ=MONTHLY;BYDAY=2MO",
       "DTSTART:20240106T090000Z\nRRULE:FREQ=WEEKLY;BYDAY=SA;INTERVAL=3",
     ],
-    "hourly on Mondays at 07:00 and 08:00 with COUNT=100000 against weekly": [
-      `${utcLine}FREQ=HOURLY;BYDAY=MO;BYHOUR=7,8;COUNT=100000`,
-      "DTSTART:20240102T080000Z\nRRULE:FREQ=WEEKLY;BYDAY=TU",
-    ],
+    "hourly on Mondays and Tuesdays at 07:00 and 08:00, no end, against February 29 at 09:00 (never meeting)":
+      [
+        `${utcLine}FREQ=HOURLY;BYDAY=MO,TU;BYHOUR=7,8`,
+        "DTSTART:20240229T090000Z\nRRULE:FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=29",
+      ],
     "daily in Paris and New York, 100 years": [
       "DTSTART;TZID=Europe/Paris:20240101T090000\nRRULE:FREQ=DAILY;UNTIL=21240101T000000Z",
       "DTSTART;TZID=America/New_York:20240101T090000\nRRULE:FREQ=DAILY;UNTIL=21240101T000000Z",
