@@ -3394,6 +3394,8 @@ describe("conflicts by calculation", () => {
       }),
       setPos: fc.option(fc.constantFrom(1, -1), { nil: undefined }),
       shape: fc.integer({ min: 0, max: 3 }),
+      allDay: fc.boolean(),
+      includeStart: fc.boolean(),
       interval: fc.integer({ min: 1, max: 4 }),
       byDay: fc.option(fc.subarray([...weekdayCodes2], { minLength: 1, maxLength: 3 }), {
         nil: undefined,
@@ -3436,9 +3438,22 @@ describe("conflicts by calculation", () => {
           ? { byDay: input.byDay, byHour: input.byHour }
           : input.freq === "monthly" || input.freq === "yearly"
             ? { byHour: input.byHour }
-            : {}),
+            : {
+                // NOTE: Hourly and minutely rules with day and time parts (filters).
+                byDay: input.shape === 1 ? input.byDay : undefined,
+                byMonth: input.shape === 2 ? input.byMonth : undefined,
+                byMonthDay: input.shape === 3 ? input.byMonthDay : undefined,
+                byHour: input.shape === 0 ? undefined : input.byHour,
+                ...(input.freq === "minutely" && input.shape === 2
+                  ? { byMinute: input.byMinute }
+                  : {}),
+              }),
         ...(input.freq === "minutely" ? {} : { byMinute: input.byMinute }),
         ...(input.end === "count" ? { count: input.size } : {}),
+        ...(input.includeStart ? { includeStart: true } : {}),
+        ...(input.allDay && !["hourly", "minutely"].includes(input.freq)
+          ? { allDay: true, byHour: undefined, byMinute: undefined }
+          : {}),
         ...(input.end === "until"
           ? {
               until:
@@ -3525,8 +3540,8 @@ describe("conflicts by calculation", () => {
     const start = utcRule({ freq: "daily", count: 2, includeStart: true }, "2024-01-01 08:30");
     const other = utcRule({ freq: "daily", interval: 2 }, "2024-01-01 08:30");
 
-    // NOTE: A count with includeStart is generated, the same rule without one is calculated.
-    expect(start.conflicts(other).method).toBe("generated");
+    // NOTE: A count with includeStart is calculated too (the start counts first).
+    expect(start.conflicts(other)).toMatchObject({ method: "calculated", conflict: true });
     expect(start.with({ count: null, until: "2024-01-05" }).conflicts(other)).toMatchObject({
       method: "calculated",
       conflict: true,
@@ -3702,6 +3717,82 @@ describe("conflicts by calculation", () => {
         generated.decided ? (generated.at?.$e ?? null) : null
       );
     }
+  });
+
+  it("should calculate hourly and faster rules with day and hour parts, all-day rules and includeStart", () => {
+    const hourly = (options: Omit<yuga.RecurrenceOptions, "freq">, time = "00:00") =>
+      utcRule({ freq: "hourly", ...options }, dayAt("2024-01-01", time));
+    const cases: [yuga.Recurrence, yuga.Recurrence][] = [
+      // NOTE: A weekday filter, then a month day and month with an interval across days.
+      [hourly({ byDay: ["MO"] }), utcRule({ freq: "daily" }, dayAt("2024-01-01", "09:00"))],
+      [
+        hourly({ interval: 5, byMonth: [2], byMonthDay: [29] }),
+        utcRule({ freq: "daily", interval: 3 }, dayAt("2024-01-01", "04:00")),
+      ],
+      [
+        hourly({ count: 100000, byDay: ["MO", "TU"], byHour: [7, 8] }),
+        utcRule({ freq: "weekly", byDay: ["TU"] }, dayAt("2024-01-02", "08:00")),
+      ],
+      [
+        utcRule(
+          { freq: "minutely", interval: 7, byHour: [3], byMinute: [14, 15] },
+          "2024-01-01 00:00"
+        ),
+        utcRule({ freq: "monthly", byMonthDay: [-1] }, dayAt("2024-01-31", "03:14")),
+      ],
+      [
+        utcRule(
+          { freq: "secondly", interval: 90, byDay: ["FR"], bySecond: [0, 30] },
+          "2024-01-01 00:00"
+        ),
+        hourly({ byYearDay: [100] }, "00:00"),
+      ],
+      // NOTE: An all-day rule is at midnight.
+      [
+        utcRule({ freq: "daily", allDay: true }, "2024-01-01 00:00"),
+        utcRule(
+          { freq: "weekly", byDay: ["FR"], allDay: true, duration: "P1D" },
+          "2024-01-05 00:00"
+        ),
+      ],
+      [
+        utcRule({ freq: "monthly", byDay: ["2MO"], allDay: true }, "2024-01-08 00:00"),
+        hourly({ interval: 24 }),
+      ],
+      // NOTE: includeStart counts the start first, then the occurrences after it.
+      [
+        hourly({ count: 100000, includeStart: true }, "00:30"),
+        utcRule({ freq: "daily", count: 3 }, dayAt("2024-03-01", "09:30")),
+      ],
+      [
+        utcRule(
+          { freq: "monthly", count: 40, includeStart: true, byMonthDay: [5] },
+          "2024-01-01 09:00"
+        ),
+        utcRule({ freq: "yearly", byMonth: [3], byMonthDay: [5] }, "2025-03-05 09:00"),
+      ],
+    ];
+
+    for (const [a, b] of cases) {
+      const [calculated, generated] = bothWays(a, b);
+
+      hooks.work = 0;
+      a.conflicts(b);
+
+      expect(calculated.method, `${a.toString()} / ${b.toString()}`).toBe("calculated");
+      expect(hooks.work).toBe(0);
+      expect(calculated.decided).toBe(true);
+      expect(generated.decided ? (calculated.at?.$e ?? null) : null).toBe(
+        generated.decided ? (generated.at?.$e ?? null) : null
+      );
+    }
+
+    // NOTE: Every 2 hours from 23:00 is never at 12: no occurrence, a decided answer.
+    expect(
+      hourly({ interval: 2, byHour: [12] }, "23:00").conflicts(
+        utcRule({ freq: "daily" }, dayAt("2024-01-01", "12:00"))
+      )
+    ).toMatchObject({ method: "calculated", conflict: false, decided: true, at: null });
   });
 
   it("should count a long COUNT of a calendar rule by cycles", () => {
