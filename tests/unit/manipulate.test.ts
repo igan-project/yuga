@@ -4,7 +4,7 @@ import dayjs from "dayjs";
 import moment from "moment";
 import utc from "dayjs/plugin/utc.js";
 import { fc, test } from "@fast-check/vitest";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import * as arb from "./arbitraries.js";
 import { useSystemZone, zoned } from "./helpers.js";
 
@@ -1058,6 +1058,7 @@ describe("Manipulate", () => {
       expect(yuga(0).isSame(NaN, "Q")).toBe(false);
     });
   });
+
   describe("Unit setters called as the accessors", () => {
     // NOTE: Every accessor sets through its own function (the getters stay inlined), each one is
     // the same as `set` with its unit, by Temporal and by Day.js's wall clock where it has one.
@@ -1120,6 +1121,37 @@ describe("Manipulate", () => {
             instance.set(unit, value).valueOf()
           );
         }
+      }
+    });
+
+    it("should call `Yuga.prototype.set` with its unit from every accessor", () => {
+      const calls = [
+        ["millisecond", "ms"],
+        ["second", "s"],
+        ["minute", "m"],
+        ["hour", "h"],
+        ["day", "d"],
+        ["week", "w"],
+        ["date", "D"],
+        ["month", "M"],
+        ["quarter", "q"],
+        ["year", "y"],
+      ] as const;
+      const spy = vi.spyOn(Yuga.prototype, "set");
+
+      try {
+        for (const [name, unit] of calls) {
+          spy.mockClear();
+
+          const instance = yuga("2024-05-15T10:20:30.040Z");
+
+          (<Record<string, (value?: number) => unknown>>(<unknown>instance))[name]!(3);
+
+          expect(spy).toHaveBeenCalledTimes(1);
+          expect(spy).toHaveBeenCalledWith(unit, 3);
+        }
+      } finally {
+        spy.mockRestore();
       }
     });
 

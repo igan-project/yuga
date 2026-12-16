@@ -227,36 +227,6 @@ const derive = (instance: yuga.Yuga, epoch: number): yuga.Yuga =>
   Yuga.create(epoch, instance.$z, instance.$l, instance.$k);
 
 /**
- * `set` of a week, month, quarter or year: moving by the difference (see `set`).
- */
-const shifted = (instance: yuga.Yuga, unit: "w" | "M" | "q" | "y", value?: number): yuga.Yuga =>
-  instance.$v
-    ? derive(instance, valueOfAdd(instance, toNumber(value)! - instance[unit], unit, true))
-    : instance;
-
-/**
- * `set` of a whole number of a unit shorter than a month inside one offset window, moving the epoch
- * by the difference. Nothing otherwise, for `set` to go on with the wall clock.
- */
-const moveBy = (
-  instance: yuga.Yuga,
-  unit: "ms" | "s" | "m" | "h" | "d" | "D",
-  size: number,
-  value?: number
-): yuga.Yuga | undefined => {
-  if (!instance.$v) return instance;
-
-  const number = toNumber(value)!;
-  const epoch = instance.$e + (number - instance[unit]) * size;
-
-  if (Number.isInteger(number) && sameWindow(instance, epoch, epoch, 0)) {
-    return derive(instance, epoch);
-  }
-
-  return undefined;
-};
-
-/**
  * The start (`which` 1), the end (2) or both (3) of a unit of an instance, in its time zone and
  * locale. Without a unit both are the epoch itself.
  */
@@ -535,7 +505,7 @@ export class Yuga {
 
   // NOTE: The value is optional for the object form extensions add (`set({ hour: 1 })`), the class
   // must stay assignable to the interface once they add overloads.
-  set(uglyUnit: yuga.Unit, value?: number, moved?: boolean): yuga.Yuga {
+  set(uglyUnit: yuga.Unit, value?: number): yuga.Yuga {
     if (!this.$v) return this;
 
     // NOTE: perf, units pay one `typeof`, objects go through `setBy` (the same as `add`). An object
@@ -558,16 +528,18 @@ export class Yuga {
     // The wall clock keeps the instance's offset when it is still valid (Temporal's `with`), see
     // `fromWall`.
     if (unit === "w" || unit === "M" || unit === "y" || unit === "q") {
-      return shifted(this, unit, value);
+      return derive(this, valueOfAdd(this, value! - this[unit], unit, true));
     }
 
     // NOTE: perf, whole numbers of a unit shorter than a month inside one offset window move the
     // epoch by the difference, the same as the wall clock (the instance's offset is kept).
     const size = unit === "D" ? 864e5 : lengths[unit];
 
-    const near = size && !moved && moveBy(this, unit, size, value);
+    if (size && Number.isInteger(value)) {
+      const epoch = this.$e + (value! - this[unit]) * size;
 
-    if (near) return near;
+      if (sameWindow(this, epoch, epoch, 0)) return derive(this, epoch);
+    }
 
     const wall = wallOf(this);
 
@@ -851,25 +823,25 @@ const setters: Array<(this: Yuga, value?: number) => yuga.Yuga> = [
     return this.set("m", value);
   },
   function (value) {
-    return moveBy(this, "h", 36e5, value) ?? this.set("h", value, true);
+    return this.set("h", value);
   },
   function (value) {
     return this.set("d", value);
   },
   function (value) {
-    return shifted(this, "w", value);
+    return this.set("w", value);
   },
   function (value) {
     return this.set("D", value);
   },
   function (value) {
-    return shifted(this, "M", value);
+    return this.set("M", value);
   },
   function (value) {
-    return shifted(this, "q", value);
+    return this.set("q", value);
   },
   function (value) {
-    return shifted(this, "y", value);
+    return this.set("y", value);
   },
 ];
 
