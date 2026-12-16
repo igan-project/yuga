@@ -1696,12 +1696,16 @@ class Recurrence {
       // NOTE: `capped` is a rule that stopped before its end.
       const side = {
         capped: false,
+        // NOTE: Whether a search ended at a cap, the extra dates after it don't clear it.
+        cut: false,
         at: undefined as yugaType.Yuga | undefined,
         end: 0,
         next() {
           cut = false;
 
           const { done, value } = iterator.next();
+
+          side.cut ||= cut;
 
           if (done || ++seen > maxOccurrences) {
             // NOTE: Or a search that ended at `maxIterations` or `maxCandidates` (of a rule with
@@ -1710,7 +1714,7 @@ class Recurrence {
               !done ||
               endless(rule) ||
               (rule.$r.count ?? 0) > maxOccurrences ||
-              (rule.$r.maxIterations >= 0 && (rule.$r.count === null ? cut : !!rule.$k));
+              (rule.$r.maxIterations >= 0 && (rule.$r.count === null ? side.cut : !!rule.$k));
             side.at = undefined;
           } else {
             side.at = value;

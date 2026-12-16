@@ -3186,6 +3186,21 @@ describe("conflicts", () => {
     expect(utc.conflicts(france).at!.toISOString()).toBe("2024-10-28T01:30:00.000Z");
   });
 
+  it("should not decide when extra dates follow a search that stopped at maxIterations", () => {
+    const options = { freq: "yearly", byMonth: [2], byMonthDay: [29], byDay: ["MO"] } as const;
+    const late = makeRule({ freq: "daily", count: 20000 }, "2031-01-01 09:00");
+
+    for (const end of [{ until: "9000-01-01" }, { count: 3 }]) {
+      const capped = makeRule(
+        { ...options, ...end, maxIterations: 5, dates: ["2030-01-01 09:00"] },
+        "2024-01-01 09:00"
+      );
+
+      expect(capped.conflicts(late)).toEqual({ conflict: false, decided: false, at: null });
+      expect(late.conflicts(capped)).toEqual({ conflict: false, decided: false, at: null });
+    }
+  });
+
   it("should not decide when a search with an until or a count stops at maxIterations", () => {
     const options = { freq: "yearly", byMonth: [2], byMonthDay: [29], byDay: ["MO"] } as const;
     const long = makeRule({ freq: "daily", count: 20000 }, "2024-01-01 09:00");
