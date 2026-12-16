@@ -30,6 +30,9 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+      # NOTE: The job's `if` already skips every status that isn't a green CircleCI job, so this only
+      # mints on runs that proceed. It comes first because the gate below reads the commit statuses
+      # with it, and the later steps only run once the gate passed, with the token minted.
       - name: Igaide token 🔑
         id: app
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0

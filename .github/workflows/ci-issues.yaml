@@ -3,7 +3,8 @@ name: CircleCI Issues 🐛
 # tests, and the mutation runs that failed (see `.circleci/issues.ts`). It polls CircleCI's public
 # API every 3 hours instead of reacting to statuses, which CircleCI's docs don't promise for
 # scheduled pipelines, and needs no CircleCI secret: CircleCI's API is public for this project. The
-# issues are opened as the Igaide GitHub App (`IGAIDE_CLIENT_ID`, `IGAIDE_PRIVATE_KEY`). Each issue and comment is posted once (its body marks it).
+# issues are opened as the Igaide GitHub App (`IGAIDE_CLIENT_ID`, `IGAIDE_PRIVATE_KEY`). Each issue
+# and comment is posted once (its body marks it).
 on:
   schedule:
     - cron: "30 */3 * * *"

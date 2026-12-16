@@ -53,9 +53,10 @@ jobs:
           <sub>Reports are kept for 30 days.</sub>"
 
           for number in ${numbers}; do
-            # NOTE: The app's comments, and the ones `github-actions[bot]` wrote before the app.
+            # NOTE: Only the app's comments: an app can't edit one `github-actions[bot]` wrote before the
+            # migration (403), so a pull request with an old comment gets one new comment from the app.
             id="$(gh api "repos/${REPOSITORY}/issues/${number}/comments" --paginate \
-              --jq ".[] | select((.user.login == \"${APP_SLUG}[bot]\" or .user.login == \"github-actions[bot]\") and (.body | startswith(\"${marker}\"))) | .id" | head -n 1)"
+              --jq ".[] | select(.user.login == \"${APP_SLUG}[bot]\" and (.body | startswith(\"${marker}\"))) | .id" | head -n 1)"
             if [ -n "${id}" ]; then
               gh api -X PATCH "repos/${REPOSITORY}/issues/comments/${id}" -f body="${body}" > /dev/null
             else
