@@ -155,6 +155,11 @@ export default function transform(
 
   let dayjsLocal: string | undefined;
   /**
+   * Every Day.js binding of the file, `import a from "dayjs"` and `const b = require("dayjs")`
+   * alike.
+   */
+  const dayjsLocals = new Set<string>();
+  /**
    * The place of the first Day.js import: the yugajs import goes there.
    */
   let anchor: { path: Path; commonjs: boolean } | undefined;
@@ -230,6 +235,7 @@ export default function transform(
         specifier.type === "ImportNamespaceSpecifier"
       ) {
         dayjsLocal ??= specifier.local.name;
+        dayjsLocals.add(specifier.local.name);
       } else if (specifier.type === "ImportSpecifier") {
         namedTypes.set(specifier.local.name, specifier.imported.name);
       }
@@ -237,6 +243,7 @@ export default function transform(
   }
   for (const path of dayjsRequires) {
     dayjsLocal ??= path.node.id.name;
+    dayjsLocals.add(path.node.id.name);
   }
   const findAnchor = (): { path: Path; commonjs: boolean } | undefined => {
     const first = [...dayjsImports, ...dayjsRequires].toSorted((a, b) => lineOf(a) - lineOf(b))[0];
@@ -321,7 +328,7 @@ export default function transform(
   if (dayjsLocal !== undefined) {
     const qualified = (path: Path): void => {
       const { left, right } = path.node;
-      if (left.type !== "Identifier" || left.name !== dayjsLocal) {
+      if (left.type !== "Identifier" || !dayjsLocals.has(left.name)) {
         return;
       }
       const replacement = typeNode(right.name);
@@ -396,7 +403,9 @@ export default function transform(
       });
   };
   if (dayjsLocal !== undefined) {
-    unwrapDefault(dayjsLocal, programScope);
+    for (const local of dayjsLocals) {
+      unwrapDefault(local, programScope);
+    }
   }
 
   // A `require("dayjs")` in a function is rewritten where it is, its uses are renamed in its scope.
@@ -480,9 +489,14 @@ export default function transform(
       );
     });
 
-  if (renameMode) {
-    root.find(j.Identifier, { name: dayjsLocal }).forEach((path) => {
-      if (!isReference(path) || path.scope.lookup(dayjsLocal!) !== programScope) {
+  // NOTE: Every Day.js binding is the one yuga binding: the first one is renamed unless `ns` is its
+  // name (`alias`), the others always are.
+  const renamed = [...dayjsLocals].filter(
+    (local) => local !== ns && (local !== dayjsLocal || renameMode)
+  );
+  for (const local of renamed) {
+    root.find(j.Identifier, { name: local }).forEach((path) => {
+      if (!isReference(path) || path.scope.lookup(local) !== programScope) {
         return;
       }
       const parent = path.parent.node;
@@ -504,7 +518,8 @@ export default function transform(
       needYuga = true;
       changed = true;
     });
-  } else if (dayjsLocal !== undefined) {
+  }
+  if (renamed.length === 0 && dayjsLocal !== undefined) {
     needYuga = true;
   }
   // The name of the factory in calls and statements from here on.

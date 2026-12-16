@@ -646,4 +646,33 @@ dayjs();
     expect(output).toContain(`let yuga = require("yugajs").yuga;`);
     expect(stable(`var dayjs = require("dayjs");\ndayjs();\n`)).toContain(`var yuga = require`);
   });
+
+  test("every top-level require of dayjs is the one yuga binding", () => {
+    const output = stable(`var a = require("dayjs");\nvar d2 = require("dayjs");\nd2();\na();\n`);
+    expect(output).toContain(`var yuga = require("yugajs").yuga;`);
+    expect(output).toContain("yuga();");
+    expect(output).not.toMatch(/\b(a|d2)\b/);
+    expect(output.match(/require\("yugajs"\)/g)).toHaveLength(1);
+    const second = stable(
+      `const a = require("dayjs");\nconst b = require("dayjs").default;\nb();\n`
+    );
+    expect(second).toContain(`const yuga = require("yugajs").yuga;`);
+    expect(second).toContain("yuga();");
+    expect(second).not.toContain("b()");
+  });
+
+  test("every dayjs import is the one yuga binding", () => {
+    const output = stable(
+      `import a from "dayjs";\nimport * as b from "dayjs";\nimport c from "dayjs/esm";\na();\nb.utc();\nc.unix(1);\n`
+    );
+    expect(output).toBe(`import { yuga } from "yugajs";\nyuga();\nyuga.utc();\nyuga.unix(1);\n`);
+  });
+
+  test("duplicate bindings with a name conflict keep the first name", () => {
+    const output = stable(
+      `import a from "dayjs";\nimport b from "dayjs";\nimport { yuga } from "./mine";\na();\nb();\nyuga();\n`
+    );
+    expect(output).toContain(`import { yuga as a } from "yugajs";`);
+    expect(output).toContain("a();\na();\nyuga();");
+  });
 });
