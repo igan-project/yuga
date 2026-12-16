@@ -23,7 +23,10 @@ yuga.plug(recurrence);
 // 53, where rrule.js has a bug: the days of January in the last week of the year before (yugajs
 // follows RFC 5545 and ISO 8601 there) take that year's number of weeks from the length of the
 // current year and its first week, so 2010, a 52-week year, has 53 weeks to it when 2011 starts on
-// a Saturday, and 2011-01-02 (a Sunday in week 52 of 2010) is not in `BYWEEKNO=52`.
+// a Saturday, and 2011-01-02 (a Sunday in week 52 of 2010) is not in `BYWEEKNO=52`. Nor the week -52
+// or -53, the same bug the other way: the days of December in the first week of the next year count
+// back from the current year's number of weeks, so 1996-12-30 (week 1 of 1997, a 52-week year) is in
+// `BYWEEKNO=1` but not in `BYWEEKNO=-52`.
 
 const weekdays = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"];
 const frequencies = ["YEARLY", "MONTHLY", "WEEKLY", "DAILY", "HOURLY", "MINUTELY", "SECONDLY"];
@@ -131,6 +134,31 @@ const nearGap = (occurrences: string[], zone: string): boolean =>
   });
 
 /**
+ * Whether a rule with `BYSETPOS` has a time in a DST gap among the ones its positions pick from,
+ * between `from` and `to` and a period on either side. yugajs moves the time out of the gap and
+ * counts it, rrule-temporal skips it, so their positions can pick other times even where none they
+ * pick is near the gap (`BYDAY=SU,MO;BYHOUR=2;BYSETPOS=-2` in Paris, the Monday before
+ * 1996-03-31).
+ */
+const candidatesNearGap = (
+  text: string,
+  freq: number,
+  zone: string,
+  from: number,
+  to: number
+): boolean => {
+  if (!text.includes("BYSETPOS")) return false;
+
+  const period = [366, 31, 7, 1, 1 / 24, 1 / 1440, 1 / 86_400][freq]! * 864e5;
+  const all = yuga.recurrence(text.replace(/;(?:BYSETPOS|COUNT)=[^;\n]*/g, "")).with(caps);
+
+  return nearGap(
+    ours(() => all.between(new Date(from - period), new Date(to + period), true)),
+    zone
+  );
+};
+
+/**
  * Our occurrences as ISO strings. A safety cap ends them early, it doesn't throw.
  */
 const ours = (read: () => (yuga.Yuga | null)[]): string[] =>
@@ -209,7 +237,9 @@ describe("Against rrule-temporal", () => {
         theirRule.previous(to),
       ]);
 
-      if (expected && !nearGap(actual, zone)) expect(actual).toEqual(expected);
+      if (expected && !nearGap(actual, zone) && !candidatesNearGap(text, freq, zone, +from, +to)) {
+        expect(actual).toEqual(expected);
+      }
     },
     60_000
   );
@@ -269,7 +299,15 @@ describe("Against rrule-temporal", () => {
       // counts the days that match).
       const actual = ours(() => recurrenceRule.all());
 
-      if (expected && !nearGap(actual, zone)) expect(actual).toEqual(expected);
+      const [first, last] = [occurrences[0]!, occurrences.at(-1)!].map(Date.parse);
+
+      if (
+        expected &&
+        !nearGap(actual, zone) &&
+        !candidatesNearGap(`${start}\nRRULE:${rule}`, freq, zone, first!, last!)
+      ) {
+        expect(actual).toEqual(expected);
+      }
 
       if (!includeStart) expect(ours(() => yuga.recurrence(text).all())).toEqual(actual);
     },
@@ -304,8 +342,8 @@ describe("Against rrule.js", () => {
 
       if (byDay.some((day) => day.length > 2) && byDay.some((day) => day.length === 2)) return;
       if (text.includes("BYWEEKNO") && !byDay.length) return;
-      // NOTE: rrule.js's last week of the year before is wrong, see the notes on `BYWEEKNO`.
-      if (/BYWEEKNO=(?:[^;]*,)?5[23](?:,|;|$)/.test(text)) return;
+      // NOTE: rrule.js's weeks at the ends of a year are wrong, see the notes on `BYWEEKNO`.
+      if (/BYWEEKNO=(?:[^;]*,)?-?5[23](?:,|;|$)/.test(text)) return;
 
       const actual = ours(() => yuga.recurrence(text).with(caps).all());
 

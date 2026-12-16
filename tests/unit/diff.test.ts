@@ -5,7 +5,7 @@ import { test } from "@fast-check/vitest";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import * as arb from "./arbitraries.js";
-import { zoned } from "./helpers.js";
+import { offsetHasSeconds, zoned } from "./helpers.js";
 
 const units = ["ms", "s", "m", "h", "d", "w", "M", "Q", "y"] as const;
 
@@ -52,6 +52,15 @@ describe("diff", () => {
   describe("Day.js parity", () => {
     describe.each(pairs)("%s and %s", (a, b) => {
       it.each(units)("should diff in %s", (unit) => {
+        // NOTE: Day.js's day and week diffs take out the difference of its offsets, which are off
+        // where the system zone's has seconds (see `offsetHasSeconds`).
+        if (
+          (unit === "d" || unit === "w") &&
+          [a, b].some((value) => offsetHasSeconds(+dayjs(value)))
+        ) {
+          return;
+        }
+
         for (const [x, y] of [
           [a, b],
           [b, a],

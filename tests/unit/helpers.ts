@@ -150,6 +150,18 @@ export const useSystemZone = (zone: string): void => {
 export const inNewYork = (): boolean => Temporal.Now.timeZoneId() === "America/New_York";
 
 /**
+ * Whether the system time zone's offset at `epoch` has seconds (local mean time, -11:22:48 in Pago
+ * Pago in 1900). `getTimezoneOffset` drops them, so Day.js's offset there, rounded to 15 minutes,
+ * can be a quarter of an hour from yugajs's, which reads the exact one.
+ */
+export const offsetHasSeconds = (epoch: number): boolean =>
+  /:\d\d:\d\d$/.test(
+    new Intl.DateTimeFormat("en", { timeZoneName: "longOffset" })
+      .formatToParts(epoch)
+      .find((part) => part.type === "timeZoneName")!.value
+  );
+
+/**
  * Makes yugajs's cached system time zone `zone` while the live one (`Date`, `Intl` and
  * `Temporal.Now`) stays the runner's, by stubbing where the id is read from once. A module that
  * still reads the live zone then disagrees with core.

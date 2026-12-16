@@ -16,6 +16,7 @@ import toArrayPlugin from "dayjs/plugin/toArray.js";
 import toObjectPlugin from "dayjs/plugin/toObject.js";
 import utc from "dayjs/plugin/utc.js";
 import { describe, expect, it } from "vitest";
+import { offsetHasSeconds } from "./helpers.js";
 
 dayjs.extend(utc);
 dayjs.extend(timezone);
@@ -68,8 +69,14 @@ describe("dayOfYear", () => {
     it(`${value} getter and setter`, () => {
       expect(yuga(value).dayOfYear()).toBe(dayjs(value).dayOfYear());
 
+      // NOTE: Day.js's offset is off where the system zone's has seconds (see `offsetHasSeconds`),
+      // the wall clock is compared there.
+      const template = offsetHasSeconds(+dayjs(value)) ? "YYYY-MM-DDTHH:mm:ss.SSS" : undefined;
+
       for (const day of [1, 60, 100, 365, 366, 0, -5, 400]) {
-        expect(yuga(value).dayOfYear(day).format()).toBe(dayjs(value).dayOfYear(day).format());
+        expect(yuga(value).dayOfYear(day).format(template)).toBe(
+          dayjs(value).dayOfYear(day).format(template)
+        );
       }
     });
   }
