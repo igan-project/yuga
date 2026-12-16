@@ -4,7 +4,7 @@ Thanks for helping. yuga is the Day.js API on the native `Temporal` API; most wo
 
 ## Setup
 
-You need Node.js 26 (`.nvmrc`; `engines` asks for the same, and 26 has native `Temporal`) and [pnpm](https://pnpm.io).
+You need Node.js 26 (`.nvmrc`; 26 has native `Temporal`) and [pnpm](https://pnpm.io).
 
 ```sh
 pnpm install --frozen-lockfile
