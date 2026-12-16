@@ -2186,9 +2186,9 @@ const farthest = 8.64e15 + 1;
 
 /**
  * The windows around the transitions of time zones in a range (`reach`, and the size of the
- * transition's shift, an hour more on both sides), merged: where a wall clock may be moved by a gap
- * or repeated, so the offsets are constant, and each wall clock has one epoch, outside them. `null`
- * for a range with too many.
+ * transition's shift, 5 minutes more on both sides), merged: where a wall clock may be moved by a
+ * gap or repeated, so the offsets are constant, and each wall clock has one epoch, outside them.
+ * `null` for a range with too many.
  *
  * NOTE: A wall clock further than the shift from a transition has the offset of its side of it (the
  * generator reads 2 days, `margin`, as the safe distance for any zone), so the windows of a 1-hour
@@ -2202,7 +2202,7 @@ const windowsOf = (zones: string[], from: number, to: number, reach: number): nu
 
     while (window[1]! <= to + margin) {
       const next = factory.$.offsetWindow(window[1]!, zone);
-      const near = Math.abs(next[2]! - window[2]!) + 72e5 + reach;
+      const near = Math.abs(next[2]! - window[2]!) + 3e5 + reach;
 
       if (found.push([window[1]! - near, window[1]! + near]) > 20000) return null;
 
@@ -2556,50 +2556,154 @@ const neverOk = (list: Progressions): boolean => {
 };
 
 /**
- * The first moments `a` and `b` of two rules that conflict (`solve`), when one of them is an hourly
- * or faster rule with a filter: the progressions of both meet (the Chinese remainder theorem), the
- * ones that don't pass a filter are passed over, jumping to the next day or hour that does.
+ * About how many moments a shape has in a millisecond: its steps, less the share its hour, minute
+ * and second parts keep (a calendar rule is the sparsest).
+ */
+const rateOf = (shape: Shape): number => {
+  if (!isList(shape)) return 0;
+
+  const rule = shape.rule;
+  const share =
+    (rule?.byHour ? rule.byHour.length / 24 : 1) *
+    (rule && rule.f > 4 && rule.byMinute ? rule.byMinute.length / 60 : 1) *
+    (rule && rule.f > 5 && rule.bySecond ? rule.bySecond.length / 60 : 1);
+
+  return shape.reduce((sum, [, step]) => sum + 1 / step, 0) * share;
+};
+
+/**
+ * The offsets of a time zone from `from` to `to`.
+ */
+const offsetsIn = (zone: string, from: number, to: number): number[] => {
+  const offsets: number[] = [];
+
+  for (
+    let window = factory.$.offsetWindow(from, zone);
+    ;
+    window = factory.$.offsetWindow(window[1]!, zone)
+  ) {
+    offsets.push(window[2]!);
+
+    if (!(window[1]! < to)) return offsets;
+  }
+};
+
+/**
+ * Whether a time of day (milliseconds into it) passes the hour, minute and second parts of a
+ * filtered rule.
+ */
+const todOk = (rule: Compiled, into: number): boolean =>
+  (!rule.byHour || rule.byHour.includes(Math.floor(into / 36e5))) &&
+  !(rule.f > 4 && rule.byMinute && !rule.byMinute.includes(Math.floor(into / 6e4) % 60)) &&
+  !(rule.f > 5 && rule.bySecond && !rule.bySecond.includes(Math.floor(into / 1e3) % 60));
+
+/**
+ * The moments two rules' progressions share, as `[t0, step, classes, valid]`: from the first of
+ * them `t0` every `step`, the times of a day they have repeat every `classes` of them, and `valid`
+ * are the ones (from 0) that pass the hour, minute and second parts of the filters (see
+ * `solveFiltered`). `null` for none (or none within the ranges).
+ */
+const sharedOf = (
+  both: Progressions[],
+  [progA, progB]: [Progression, Progression],
+  offsets: [number, number],
+  ranges: [number, number][],
+  window: [number, number],
+  memo: Map<string, number[]>
+): [number, number, number, number[]] | null | false => {
+  const meeting = solve([progA], [progB], offsets, [0, 0], ranges[0]!, ranges[1]!, window);
+
+  if (!meeting) return meeting;
+
+  const t0 = meeting[0];
+  const common = (BigInt(progA[1]) / gcd(BigInt(progA[1]), BigInt(progB[1]))) * BigInt(progB[1]);
+  const step = Number(common);
+  const classes = 864e5 / Number(gcd(common, 86400000n));
+
+  // NOTE: Moments more than 2^52 ms apart are too far to tell: generated.
+  if (!(step < 2 ** 52)) return false;
+
+  // NOTE: The classes that pass depend on the time of day of `t0` and the offsets only, the same
+  // in most periods of a time zone: kept for the search.
+  const key = `${mod(t0, 864e5)}|${offsets}|${step}|${progA}|${progB}`;
+  let valid = memo.get(key);
+
+  if (!valid) {
+    valid = [];
+
+    for (let k = 0; k < classes; k++) {
+      if (
+        both.every(
+          (list, side) => !list.rule || todOk(list.rule, mod(t0 + k * step + offsets[side]!, 864e5))
+        )
+      ) {
+        valid.push(k);
+      }
+    }
+
+    memo.set(key, valid);
+  }
+
+  return [t0, step, classes, valid];
+};
+
+/**
+ * The first moment `t` of two rules that conflict (instants), when one of them is an hourly or
+ * faster rule with a filter, as `[t, t, t]`; `null` for none, `false` for too much work.
+ *
+ * NOTE: Per pair of progressions the common moments are one progression (`t0 + n * step`, the
+ * Chinese remainder theorem, see `solve`). The times of a day it has repeat every `classes` of
+ * them, so the hour, minute and second parts are tested once for each of the `classes` (at most
+ * 86,400), the moments of a class are `step * classes` apart (whole days), and only the days they
+ * fall on are tested by the day parts. Nothing is walked moment by moment.
  */
 const solveFiltered = (
   listA: Progressions,
   listB: Progressions,
   offsets: [number, number],
-  lengths: [number, number],
   rangeA: [number, number],
   rangeB: [number, number],
-  [from, to]: [number, number]
+  [from, to]: [number, number],
+  memo: Map<string, number[]>
 ): [number, number, number] | null | false => {
-  const both = [listA, listB];
-  let low = from;
+  const pair = [listA, listB];
+  const high = Math.min(to, rangeA[1], rangeB[1]);
+  let best = Infinity;
+  let work = 0;
 
-  // NOTE: Too many to pass over: generated.
-  for (let tries = 0; tries < 20000; tries++) {
-    const at = solve(listA, listB, offsets, lengths, rangeA, rangeB, [low, to]);
+  for (const progA of listA) {
+    for (const progB of listB) {
+      const shared = sharedOf(pair, [progA, progB], offsets, [rangeA, rangeB], [from, to], memo);
 
-    if (!at) return at;
+      if (shared === false) return false;
+      if (!shared) continue;
 
-    let next = at[0] + 1;
-    let passed = true;
+      const [t0, step, classes, valid] = shared;
 
-    for (const side of [0, 1]) {
-      const own = at[side + 1]!;
-      const list = both[side]!;
+      for (const k of valid) {
+        // NOTE: The same time of each of the days (every `step * classes` moments).
+        for (let t = t0 + k * step; t < high && t < best; t += step * classes) {
+          if (++work > 4e6) return false;
+          if (both(pair, offsets, t)) {
+            best = t;
 
-      if (list.rule && nextOk(list, offsets[side]!, own, own + 1) !== own) {
-        passed = false;
-        // NOTE: Instants only (a pair with windows is `solveWalls`'s): the next one that passes.
-        next = Math.max(next, nextOk(list, offsets[side]!, own + 1, to));
+            break;
+          }
+        }
       }
     }
-
-    if (passed) return at;
-    if (!(next < to)) return null;
-
-    low = next;
   }
 
-  return false;
+  return best < Infinity ? [best, best, best] : null;
 };
+
+/**
+ * Whether a moment is on a day that both rules' day parts keep.
+ */
+const both = (rules: Progressions[], offsets: [number, number], t: number): boolean =>
+  rules.every(
+    (list, side) => !list.rule || dayOk(list.rule, Math.floor((t + offsets[side]!) / 864e5))
+  );
 
 /**
  * The epochs of the occurrences of a rule with `BYSETPOS` (see `Shape`) in `[from, to)`: for each
@@ -2809,7 +2913,7 @@ const solveWalls = (
 
       // NOTE: The moments of a filtered rule, each passed by arithmetic. Too many: generated.
       for (let at = c; (at = nextOk(shapes[0] as Progressions, offA, at, stop)) < Infinity; at++) {
-        if (walls.push(at) > 2e6) return false;
+        if (walls.push(at) > 3e5) return false;
       }
     }
 
@@ -3077,6 +3181,7 @@ const calculate = (a: Recurrence, b: Recurrence): Conflict | null => {
   const spans = (side: number, from: number, to: number) =>
     nothing[side] ? [] : spansOf(rules[side]!, sets[side]!, <number>ends[side], from, to);
   const cyclic = (shape: Shape) => !isList(shape) || !!shape.rule;
+  const memo = new Map<string, number[]>();
   const zones = rules.map(({ $r }) => $r.zone ?? factory.tz.guess());
   const result: Conflict = { conflict: false, decided: true, at: null, method: "calculated" };
   const found: [number, yugaType.Yuga][] = [];
@@ -3150,14 +3255,67 @@ const calculate = (a: Recurrence, b: Recurrence): Conflict | null => {
       if (near) {
         // NOTE: The hours around a clock change: the wall clocks of both are resolved by the
         // transitions arithmetically (`patternIn`), not generated.
+        const instants = !(totals[0] || totals[1]) && isList(sets[0]!) && isList(sets[1]!);
+        const noDates = !(
+          a.$r.dates.length ||
+          b.$r.dates.length ||
+          a.$r.includeStart ||
+          b.$r.includeStart
+        );
+
+        // NOTE: Instants whose steps and filters can't meet under any offset of the window (a gap
+        // or a repeated hour moves a wall clock to the other offset): no pair, whatever the
+        // times in it.
+        if (instants && noDates) {
+          const listA = <Progressions>sets[0];
+          const listB = <Progressions>sets[1];
+          const [offsetsA, offsetsB] = zones.map((zone) =>
+            offsetsIn(zone, start - 1.728e8, end + 1.728e8)
+          );
+          const unbounded: [number, number] = [-farthest, farthest];
+
+          if (
+            !offsetsA!.some((offA) =>
+              offsetsB!.some((offB) =>
+                listA.some((progA) =>
+                  listB.some((progB) => {
+                    const shared = sharedOf(
+                      [listA, listB],
+                      [progA, progB],
+                      [offA, offB],
+                      [unbounded, unbounded],
+                      unbounded,
+                      memo
+                    );
+
+                    return shared === false || (shared && shared[3].length);
+                  })
+                )
+              )
+            )
+          ) {
+            continue;
+          }
+        }
+
         const empty = sets.some(
           (shape, side) =>
             shape === true &&
             !wallsOf(rules[side]!.$r, start - reach - 1.728e8, end + 1.728e8).length
         );
-        const pair = empty
-          ? null
-          : meet(spans(0, start - reach, end), spans(1, start - reach, end));
+        // NOTE: The sparser rule first: without an occurrence in the window there is no pair, and
+        // the other is read only where the first's windows are.
+        const [one, two] = sets.map(rateOf) as [number, number];
+        const sparse = one <= two ? 0 : 1;
+        const early = empty ? [] : spans(sparse, start - reach, end);
+        const late = early.length
+          ? spans(
+              1 - sparse,
+              early[0]![0] - totals[1 - sparse]!,
+              Math.max(...early.map(([, last]) => last)) + 1
+            )
+          : [];
+        const pair = sparse ? meet(late, early) : meet(early, late);
 
         if (pair) at = [Math.max(pair[0][0], pair[1][0]), pair[0][0], pair[1][0]];
       } else {
@@ -3175,20 +3333,15 @@ const calculate = (a: Recurrence, b: Recurrence): Conflict | null => {
           ];
           const [listA, listB] = sets;
 
-          at =
-            isList(listA!) && isList(listB!)
-              ? (listA.rule || listB.rule) && (totals[0] || totals[1])
-                ? solveWalls(sets, [a.$r, b.$r], offsets, totals, ranges[0]!, ranges[1]!, range)
-                : (listA.rule || listB.rule ? solveFiltered : solve)(
-                    listA,
-                    listB,
-                    offsets,
-                    totals,
-                    ranges[0]!,
-                    ranges[1]!,
-                    range
-                  )
-              : solveWalls(sets, [a.$r, b.$r], offsets, totals, ranges[0]!, ranges[1]!, range);
+          if (
+            !isList(listA!) ||
+            !isList(listB!) ||
+            ((listA.rule || listB.rule) && (totals[0] || totals[1]))
+          ) {
+            at = solveWalls(sets, [a.$r, b.$r], offsets, totals, ranges[0]!, ranges[1]!, range);
+          } else if (listA.rule || listB.rule) {
+            at = solveFiltered(listA, listB, offsets, ranges[0]!, ranges[1]!, range, memo);
+          } else at = solve(listA, listB, offsets, totals, ranges[0]!, ranges[1]!, range);
 
           if (at === false) return null;
           if (!at || !(a.$r.except.has(at[1]) || b.$r.except.has(at[2]))) break;

@@ -3498,7 +3498,7 @@ describe("conflicts by calculation", () => {
 
       return yuga.recurrence(options, start);
     });
-  const tally = { calculated: 0, generated: 0, compared: 0 };
+  const tally = { calculated: 0, generated: 0, compared: 0, bounded: 0 };
 
   test.prop([arbitrary, arbitrary], { numRuns: Number(import.meta.env["CONFLICT_RUNS"] ?? 800) })(
     "should give the conflict of forced generation wherever it is decided",
@@ -3515,6 +3515,30 @@ describe("conflicts by calculation", () => {
       } else {
         // NOTE: Generation gave up (its caps), a calculation that found one is later than them.
         expect(calculated.decided || calculated.method === "generated").toBe(true);
+
+        // NOTE: The oracle for rules without an end: both cut at the calculated conflict (or two
+        // years after the later start when there is none) are finite, so generation decides,
+        // and must find that conflict first (or none).
+        const lastStart = Math.max(a.options.start.$e, b.options.start.$e);
+        const till = calculated.at?.$e ?? lastStart + 730 * 864e5;
+        const cut = (rule: yuga.Recurrence) =>
+          rule.options.count === null && !rule.options.until
+            ? rule.with({ until: yuga(till) })
+            : rule;
+
+        if (calculated.method === "calculated" && till - lastStart <= 730 * 864e5) {
+          hooks.force = true;
+
+          const bounded = cut(a).conflicts(cut(b));
+
+          hooks.force = false;
+          tally.bounded += +bounded.decided;
+
+          if (bounded.decided) {
+            expect(bounded.conflict).toBe(calculated.conflict);
+            expect(bounded.at?.$e ?? null).toBe(calculated.at?.$e ?? null);
+          }
+        }
       }
     },
     180000
@@ -3523,6 +3547,8 @@ describe("conflicts by calculation", () => {
   it("should calculate most of the random pairs, and compare most of them", () => {
     expect(tally.calculated).toBeGreaterThan(tally.generated);
     expect(tally.compared).toBeGreaterThan(tally.calculated / 2);
+    // NOTE: Pairs without an end checked against generation cut at the calculated conflict.
+    expect(tally.bounded).toBeGreaterThan(0);
   });
 
   it("should calculate a daily rule with a weekday filter and an interval of weeks", () => {
@@ -3932,8 +3958,6 @@ describe("conflicts by calculation", () => {
 
   it("should generate what it can't pass over or walk in time", () => {
     const caps = { maxOccurrences: 50, maxIterations: 50 };
-    // NOTE: Mondays against Tuesdays: every candidate of the steps is passed over, 20871 weeks of
-    // them in a cycle.
     const mondays = utcRule(
       { freq: "hourly", byDay: ["MO"], byHour: [8], ...caps },
       "2024-01-01 00:00"
@@ -3952,7 +3976,29 @@ describe("conflicts by calculation", () => {
     );
     const daily = utcRule({ freq: "daily", count: 100, ...caps }, "2024-01-01 00:00");
 
-    expect(mondays.conflicts(tuesdays).method).toBe("generated");
+    // NOTE: Mondays against Tuesdays: no common moment is on a Monday, decided by the classes of
+    // the times of a day and the days they fall on.
+    expect(mondays.conflicts(tuesdays)).toMatchObject({
+      method: "calculated",
+      conflict: false,
+      decided: true,
+    });
+
+    // NOTE: Moments of steps of a million hours and a million days are too far apart to tell.
+    const hours = utcRule(
+      { freq: "hourly", interval: 999983, byHour: [8], ...caps },
+      "2024-01-01 08:00"
+    );
+    const daily1M = utcRule({ freq: "daily", interval: 1000003, ...caps }, "2024-01-01 08:00");
+    // NOTE: Days that rarely pass (a Monday the 366th day of a year), too many to try for 1440 classes.
+    const rare = utcRule(
+      { freq: "secondly", byYearDay: [366], byDay: ["MO"], ...caps },
+      "2024-01-01 00:00"
+    );
+    const everyMinute = utcRule({ freq: "minutely", ...caps }, "2024-01-01 00:00");
+
+    expect(rare.conflicts(everyMinute).method).toBe("generated");
+    expect(hours.conflicts(daily1M).method).toBe("generated");
     expect(seconds.conflicts(minutes).method).toBe("generated");
     expect(sparse.conflicts(daily).method).toBe("generated");
   });
@@ -4002,6 +4048,93 @@ describe("conflicts by calculation", () => {
       method: "generated",
       conflict: false,
     });
+  });
+
+  it("should calculate filtered secondly and minutely rules in time zones by classes of times and days, not by walking candidates", () => {
+    const pairs: [yuga.Recurrence, yuga.Recurrence][] = [
+      [
+        zoneRule(
+          "Pacific/Chatham",
+          { freq: "secondly", byMinute: [15, 45], bySecond: [30] },
+          "2024-10-27 15:45:00"
+        ),
+        zoneRule("Pacific/Chatham", { freq: "minutely" }, "2024-09-08 08:45:00"),
+      ],
+      [
+        zoneRule("Asia/Kolkata", { freq: "daily", interval: 12 }, "2024-12-31 15:15"),
+        zoneRule("America/New_York", { freq: "secondly", bySecond: [30] }, "2024-10-06 13:15"),
+      ],
+      [
+        zoneRule("Europe/Paris", { freq: "secondly", bySecond: [30] }, "2024-03-01 00:00"),
+        zoneRule("America/New_York", { freq: "weekly", byDay: ["MO"] }, "2024-03-04 09:00"),
+      ],
+      [
+        zoneRule(
+          "Australia/Lord_Howe",
+          { freq: "minutely", byHour: [3], byMinute: [10] },
+          "2024-03-01 00:00"
+        ),
+        zoneRule("Europe/Paris", { freq: "daily" }, "2024-03-01 03:10"),
+      ],
+      [
+        zoneRule(
+          "America/New_York",
+          { freq: "secondly", byMinute: [0], bySecond: [0, 30] },
+          "2024-03-01 00:00"
+        ),
+        zoneRule("Pacific/Chatham", { freq: "minutely", interval: 5 }, "2024-03-01 00:00"),
+      ],
+      [
+        zoneRule(
+          "Europe/Paris",
+          { freq: "secondly", bySecond: [30], byDay: ["MO"] },
+          "2024-03-01 00:00"
+        ),
+        zoneRule("America/New_York", { freq: "weekly", byDay: ["TU"] }, "2024-03-05 09:00:30"),
+      ],
+      [
+        zoneRule("Europe/Paris", { freq: "secondly", byDay: ["SA"] }, "2024-03-01 00:00"),
+        zoneRule("Europe/Paris", { freq: "weekly", byDay: ["SU"] }, "2024-03-03 12:00"),
+      ],
+    ];
+
+    // NOTE: Counted by the day filters read and the offsets asked for: walking candidates one by
+    // one took millions (5 to 30 seconds), the classes of the times of a day and the days they
+    // fall on take a few thousand.
+    const filters = vi.spyOn(yuga.$, "daysInMonth");
+    const offsets = vi.spyOn(yuga.$, "offsetWindow");
+
+    for (const [a, b] of pairs) {
+      filters.mockClear();
+      offsets.mockClear();
+
+      const result = a.conflicts(b);
+
+      expect(result.method).toBe("calculated");
+      expect(result.decided).toBe(true);
+      expect(filters.mock.calls.length).toBeLessThan(20000);
+      expect(offsets.mock.calls.length).toBeLessThan(50000);
+    }
+
+    filters.mockRestore();
+    offsets.mockRestore();
+
+    // NOTE: Pair A never meets (its seconds are :30, the minutely rule's are :00).
+    expect(pairs[0]![0].conflicts(pairs[0]![1])).toMatchObject({ conflict: false, at: null });
+    expect(pairs[1]![0].conflicts(pairs[1]![1])).toMatchObject({ conflict: false, at: null });
+  });
+
+  it("should end a COUNT inside the hours of a clock change as generation does", () => {
+    const hoursInParis = zoneRule(
+      "Europe/Paris",
+      { freq: "hourly", count: 40 },
+      "2024-03-29 12:00"
+    );
+    const daily = zoneRule("Europe/Paris", { freq: "daily", count: 100 }, "2024-03-31 03:00");
+    const [calculated, generated] = bothWays(hoursInParis, daily);
+
+    expect(calculated).toMatchObject({ method: "calculated", conflict: true });
+    expect(calculated.at?.$e).toBe(generated.at?.$e);
   });
 
   it("should generate tiny finite pairs, and calculate the rest", () => {

@@ -2,7 +2,7 @@
 import { rrulestr } from "rrule";
 import { RRuleTemporal } from "rrule-temporal";
 import { recurrence } from "yugajs/plugin/recurrence";
-import { describe, test } from "vitest";
+import { afterAll, describe, test } from "vitest";
 import { compare, libraries } from "./libraries.js";
 
 const { yuga } = libraries;
@@ -106,11 +106,24 @@ describe("Recurrence conflicts", () => {
       `${utcLine}FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1;INTERVAL=7`,
       "DTSTART:20240102T000000Z\nRRULE:FREQ=MONTHLY;BYDAY=2TU;INTERVAL=5",
     ],
+    "secondly with minute and second filters in Chatham against minutely, to 2030": [
+      "DTSTART;TZID=Pacific/Chatham:20241027T154500\nRRULE:FREQ=SECONDLY;BYMINUTE=15,45;BYSECOND=30;UNTIL=20300101T000000Z",
+      "DTSTART;TZID=Pacific/Chatham:20240908T084500\nRRULE:FREQ=MINUTELY;UNTIL=20300101T000000Z",
+    ],
+    "every 12th day in Kolkata against secondly at :30 in New York, to 2030": [
+      "DTSTART;TZID=Asia/Kolkata:20241231T151500\nRRULE:FREQ=DAILY;INTERVAL=12;UNTIL=20300101T000000Z",
+      "DTSTART;TZID=America/New_York:20241006T131500\nRRULE:FREQ=SECONDLY;BYSECOND=30;UNTIL=20300101T000000Z",
+    ],
     "daily in Paris and New York, 100 years": [
       "DTSTART;TZID=Europe/Paris:20240101T090000\nRRULE:FREQ=DAILY;UNTIL=21240101T000000Z",
       "DTSTART;TZID=America/New_York:20240101T090000\nRRULE:FREQ=DAILY;UNTIL=21240101T000000Z",
     ],
   };
+
+  // NOTE: The generated runs leave `force` on.
+  afterAll(() => {
+    hooks.force = false;
+  });
 
   for (const [name, [a, b]] of Object.entries(pairs)) {
     const first = yuga.recurrence(a);
