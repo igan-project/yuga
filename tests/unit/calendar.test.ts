@@ -5,7 +5,6 @@ import { yuga } from "@/index.js";
 import dayjs from "dayjs";
 import dayjsCalendar from "dayjs/plugin/calendar.js";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { useSystemZone } from "./helpers.js";
 
 dayjs.extend(dayjsCalendar);
 
@@ -30,6 +29,26 @@ const offsets = [
   ...[-10, -5, -3, -1.5, -0.5, 0.25, 0.75, 1.5, 3, 5, 6.5, 8, 30].map((days) => days * 864e5),
 ];
 
+// NOTE: The days between the start of the reference's day and the instant: before -6 or from 7
+// it's the date, from -6 the last week's day, from -1 yesterday, from 0 today, from 1 tomorrow,
+// from 2 the next week's day.
+const expected = (days: number, at: number) =>
+  dayjs(at).format(
+    days < -6
+      ? "MM/DD/YYYY"
+      : days < -1
+        ? "[Last] dddd [at] h:mm A"
+        : days < 0
+          ? "[Yesterday at] h:mm A"
+          : days < 1
+            ? "[Today at] h:mm A"
+            : days < 2
+              ? "[Tomorrow at] h:mm A"
+              : days < 7
+                ? "dddd [at] h:mm A"
+                : "MM/DD/YYYY"
+  );
+
 describe("calendar (en, against Day.js)", () => {
   it("Should match Day.js in every bucket and at its edges", () => {
     for (const offset of offsets) {
@@ -39,21 +58,27 @@ describe("calendar (en, against Day.js)", () => {
     }
   });
 
-  it("Should match Day.js on and around the DST days", () => {
+  it("Should put the days on and around a DST change in the bucket of Temporal's days", () => {
     // NOTE: 2024-03-10 is 23 hours and 2024-11-03 is 25 in New York. Elsewhere a midnight can be
-    // skipped (Havana's 2024-03-10), and `new Date` at it reads another hour than New York's.
-    useSystemZone("America/New_York");
-
+    // skipped (Havana's 2024-03-10): Temporal's start of the day, then the wall clocks between it
+    // and the instant, in days, are the oracle of the bucket. The wording is Day.js's.
+    const zone = Temporal.Now.timeZoneId();
     for (const day of ["2024-03-10", "2024-03-09", "2024-03-11", "2024-11-03", "2024-11-02"]) {
-      const base = new Date(`${day}T00:00:00`).getTime();
+      const base = Temporal.PlainDate.from(day).toZonedDateTime(zone);
 
       for (const hours of [-1, 0, 1, 12, 23, 24, 25, 47, 48, 49, 144, 145, 167, 168, 169]) {
         for (const sign of [-1, 1]) {
-          const at = base + sign * hours * 36e5;
+          const at = base.add({ hours: sign * hours });
 
           for (const ref of [`${day}T12:00:00`, `${day}T00:00:00`, `${day}T23:59:59.999`]) {
-            expect(yuga(at).calendar(ref), `${day} ${sign * hours}h ${ref}`).toBe(
-              dayjs(at).calendar(ref)
+            const refStart = Temporal.PlainDateTime.from(ref).toZonedDateTime(zone).startOfDay();
+            const days = refStart
+              .toPlainDateTime()
+              .until(at.toPlainDateTime(), { largestUnit: "hour" })
+              .total("day");
+
+            expect(yuga(at.epochMilliseconds).calendar(ref), `${day} ${sign * hours}h ${ref}`).toBe(
+              expected(days, at.epochMilliseconds)
             );
           }
         }

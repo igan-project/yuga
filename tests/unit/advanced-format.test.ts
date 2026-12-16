@@ -109,6 +109,16 @@ describe("advanced-format extension", () => {
     expect(yuga("2024-12-15T12:00").format("z zzz")).toBe(
       dayjs("2024-12-15T12:00").format("z zzz")
     );
+
+    // NOTE: The offset beside the name is Temporal's, in the system's time zone.
+    for (const date of ["2024-05-15T12:00", "2024-12-15T12:00"]) {
+      const offset = Temporal.PlainDateTime.from(date).toZonedDateTime(
+        Temporal.Now.timeZoneId()
+      ).offset;
+
+      expect(yuga(date).format("Z")).toBe(offset);
+      expect(yuga(date).format("[z] Z")).toBe(`z ${offset}`);
+    }
   });
 
   it("should keep bracketed text and other tokens", () => {

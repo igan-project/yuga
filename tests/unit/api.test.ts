@@ -383,6 +383,12 @@ describe("Locale on instances", () => {
   });
 });
 
+// NOTE: The start of the system's wall clock hour of an instant, in Temporal.
+const hourOf = (value: number) =>
+  Temporal.Instant.fromEpochMilliseconds(value)
+    .toZonedDateTimeISO(Temporal.Now.timeZoneId())
+    .round({ smallestUnit: "hour", roundingMode: "floor" }).epochMilliseconds;
+
 describe("Comparisons", () => {
   const values = ["2024-05-15 10:20", "2024-05-12", "2024-05-18 23:59:59.999", "2024-03-10 03:00"];
   const others = [
@@ -459,15 +465,13 @@ describe("Comparisons", () => {
         false,
         false,
       ]);
-      // NOTE: Moment.js truncates hours with the local mean time offset rounded to minutes.
-      const lmtHour =
-        unit === "h" &&
-        Temporal.Instant.fromEpochMilliseconds(epoch).toZonedDateTimeISO(Temporal.Now.timeZoneId())
-          .offsetNanoseconds %
-          6e10 !==
-          0;
 
-      expect(instance.isSame(end, unit)).toBe(lmtHour || moment(epoch).isSame(end, unit));
+      // NOTE: Temporal's hour is the system's wall clock one, in local mean time (with seconds in
+      // its offset) too: two instants are in the same hour if its floor is the same.
+      if (unit === "h") {
+        for (const other of [start - 1, start, end, end + 1, epoch + 36e5, epoch - 36e5])
+          expect(instance.isSame(other, unit), `${other}`).toBe(hourOf(epoch) === hourOf(other));
+      }
     }
   });
 
@@ -565,13 +569,19 @@ describe("Time zones", () => {
     const value = "2024-05-15 10:20:30.040";
     const instance = yuga(value).utc();
     const expected = dayjs(value).utc();
+    // NOTE: The wall clock in the system's time zone, the same one the string is read in.
+    const local = Temporal.PlainDateTime.from("2024-05-15T10:20:30.040").toZonedDateTime(
+      Temporal.Now.timeZoneId()
+    );
 
-    expect(+instance).toBe(+expected);
+    expect(+instance).toBe(local.epochMilliseconds);
     expect(instance.format()).toBe(expected.format());
     expect(instance.hour()).toBe(expected.hour());
-    expect(+yuga(value).utc(true)).toBe(+dayjs(value).utc(true));
+    expect(+yuga(value).utc(true)).toBe(Date.UTC(2024, 4, 15, 10, 20, 30, 40));
     expect(instance.local().$z).toBeUndefined();
-    expect(instance.local().format()).toBe(expected.local().format());
+    expect(instance.local().format()).toBe(
+      local.toString({ timeZoneName: "never", smallestUnit: "second" })
+    );
   });
 
   it("should be invalid for unknown time zones, where Temporal throws", () => {
