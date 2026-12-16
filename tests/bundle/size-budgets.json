@@ -23,6 +23,7 @@
   "extension/precise-diff": 1400,
   "extension/relative-time": 1400,
   "extension/round": 470,
+  "extension/subscribable": 800,
   "extension/to-array": 100,
   "extension/to-object": 110,
   "extension/weeks": 600,

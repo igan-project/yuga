@@ -2,7 +2,7 @@
   // NOTE: An app's view of yugajs: `dist` through the package's `exports` (a self-reference), without
   // the repository's `paths` to `src` or its `src/declarations`. Run after `pnpm build`.
   "compilerOptions": {
-    "lib": ["ES2025", "ESNext.Temporal", "DOM"],
+    "lib": ["ES2025", "ESNext.Temporal", "ESNext.Disposable", "DOM"],
     "module": "NodeNext",
     "strict": true,
     "exactOptionalPropertyTypes": true,

@@ -816,6 +816,17 @@ describe("Splitting", () => {
     expect([...yuga.interval(summer, winter.add(1, "ms"))]).toEqual([]);
   });
 
+  it("should not clone while iterating when no instance is subscribed", () => {
+    const value = yuga.interval("2024-05-13", "2024-05-16");
+    const clone = vi.spyOn(Yuga.prototype, "clone");
+
+    expect([...value.iterate(1, "day")]).toHaveLength(3);
+    expect([...value.iterate({ hours: 12 })]).toHaveLength(6);
+    expect([...value]).toHaveLength(3);
+    expect(clone).not.toHaveBeenCalled();
+    clone.mockRestore();
+  });
+
   it("should iterate afresh each time", () => {
     const value = yuga.interval("2024-05-13", "2024-05-16");
 
