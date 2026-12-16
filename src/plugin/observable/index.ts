@@ -459,7 +459,7 @@ const observe = function (this: yugaType.Recurrence, options?: yugaType.ObserveO
       return (
         occurrence && {
           at: occurrence.valueOf(),
-          make: () => this.previous(Date.now(), true) ?? occurrence,
+          make: () => this.previous(Date.now(), true) as yugaType.Yuga,
         }
       );
     },

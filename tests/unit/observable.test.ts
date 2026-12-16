@@ -1105,6 +1105,19 @@ describe("observable", () => {
       expect(fresh.every("second")).toBeDefined();
     });
 
+    it.skipIf(browser)("should add observe when another plugin comes in between", async () => {
+      const fresh = await load("observable");
+
+      fresh.plug(() => {});
+      expect("recurrence" in fresh).toBe(false);
+
+      const { recurrence: plugin } = await import("@/plugin/recurrence/index.js");
+
+      fresh.plug(<yuga.Plugin<undefined>>plugin);
+
+      expect(fresh.recurrence("FREQ=DAILY").observe).toBeTypeOf("function");
+    });
+
     it.skipIf(browser)("should add observe when recurrence was plugged first", async () => {
       const fresh = await load("recurrence", "observable");
 
