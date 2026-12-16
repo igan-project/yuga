@@ -1,7 +1,9 @@
 import { test } from "vitest";
 import { yuga } from "yugajs";
+import { duration } from "yugajs/plugin/duration";
 import { recurrence } from "yugajs/plugin/recurrence";
 
+yuga.plug(duration);
 yuga.plug(recurrence);
 
 const start = yuga.tz("2024-01-01 09:00", "Europe/Paris");
@@ -59,6 +61,12 @@ export const rules: yuga.Recurrence[] = [
   yuga.recurrence("FREQ=DAILY", start),
 ];
 export const normalized: yuga.RecurrenceRule = rule.options;
+// the duration is a number of milliseconds, ISO 8601 text or a duration, and reads as a duration (the duration plugin is plugged here)
+export const lasts: (yuga.Duration | null)[] = [
+  yuga.recurrence({ freq: "day", duration: 36e5 }).duration,
+  yuga.recurrence({ freq: "day", duration: "P1D" }).duration,
+  yuga.recurrence({ freq: "day", duration: yuga.duration({ hours: 1 }) }).duration,
+];
 export const frequency: yuga.RecurrenceFrequency = rule.options.freq;
 export const weekStart: yuga.RecurrenceWeekday = rule.options.weekStart;
 // NOTE: An unset option is `null`, and the options read back.
