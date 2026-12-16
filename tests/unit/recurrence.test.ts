@@ -3030,7 +3030,24 @@ describe("conflicts", () => {
     const a = makeRule({ freq: "daily" }, "2024-01-01 09:00");
     const b = makeRule({ freq: "daily" }, "2024-01-01 10:00");
 
-    expect(a.conflicts(b)).toMatchObject({ conflict: false, decided: false, at: null });
+    hooks.force = true;
+
+    expect(a.conflicts(b)).toMatchObject({
+      conflict: false,
+      decided: false,
+      at: null,
+      method: "generated",
+    });
+
+    hooks.force = false;
+
+    // NOTE: A calculation proves it (the hours of a day never meet), whatever the caps.
+    expect(a.conflicts(b)).toMatchObject({
+      conflict: false,
+      decided: true,
+      at: null,
+      method: "calculated",
+    });
   });
 
   it("should decide when one rule ends and the other never does", () => {
@@ -3193,6 +3210,9 @@ describe("conflicts", () => {
   });
 
   it("should not decide when extra dates follow a search that stopped at maxIterations", () => {
+    // NOTE: The safety caps are the generator's, a calculation doesn't stop at them.
+    hooks.force = true;
+
     const options = { freq: "yearly", byMonth: [2], byMonthDay: [29], byDay: ["MO"] } as const;
     const late = makeRule({ freq: "daily", count: 20000 }, "2031-01-01 09:00");
 
@@ -3205,9 +3225,13 @@ describe("conflicts", () => {
       expect(capped.conflicts(late)).toMatchObject({ conflict: false, decided: false, at: null });
       expect(late.conflicts(capped)).toMatchObject({ conflict: false, decided: false, at: null });
     }
+
+    hooks.force = false;
   });
 
   it("should not decide when a search with an until or a count stops at maxIterations", () => {
+    hooks.force = true;
+
     const options = { freq: "yearly", byMonth: [2], byMonthDay: [29], byDay: ["MO"] } as const;
     const long = makeRule({ freq: "daily", count: 20000 }, "2024-01-01 09:00");
 
@@ -3220,6 +3244,8 @@ describe("conflicts", () => {
       // NOTE: The same rule at the default caps reaches 2044-02-29.
       expect(open.conflicts(long).decided).toBe(true);
     }
+
+    hooks.force = false;
   });
 
   it("should never throw on an invalid rule or argument", () => {
@@ -3293,7 +3319,34 @@ describe("conflicts by calculation", () => {
       day: fc.constantFrom(...days),
       hour: fc.constantFrom(0, 1, 2, 3, 9, 12, 23),
       minute: fc.constantFrom(0, 15, 30),
-      freq: fc.constantFrom("daily", "weekly", "hourly", "minutely"),
+      freq: fc.constantFrom(
+        "daily",
+        "weekly",
+        "hourly",
+        "minutely",
+        "daily",
+        "weekly",
+        "monthly",
+        "yearly"
+      ),
+      byMonth: fc.option(fc.subarray([1, 2, 3, 10, 11, 12], { minLength: 1, maxLength: 3 }), {
+        nil: undefined,
+      }),
+      byMonthDay: fc.option(fc.subarray([1, 15, 29, 31, -1, -2], { minLength: 1, maxLength: 3 }), {
+        nil: undefined,
+      }),
+      ordinals: fc.option(
+        fc.subarray(["2MO", "-1FR", "1SU", "MO", "TU", "-2WE"], { minLength: 1, maxLength: 3 }),
+        { nil: undefined }
+      ),
+      byYearDay: fc.option(fc.subarray([1, 60, 100, -1, 366], { minLength: 1, maxLength: 3 }), {
+        nil: undefined,
+      }),
+      byWeekNo: fc.option(fc.subarray([1, 10, 53, -1], { minLength: 1, maxLength: 2 }), {
+        nil: undefined,
+      }),
+      setPos: fc.option(fc.constantFrom(1, -1), { nil: undefined }),
+      shape: fc.integer({ min: 0, max: 3 }),
       interval: fc.integer({ min: 1, max: 4 }),
       byDay: fc.option(fc.subarray([...weekdayCodes2], { minLength: 1, maxLength: 3 }), {
         nil: undefined,
@@ -3306,7 +3359,16 @@ describe("conflicts by calculation", () => {
       }),
       end: fc.constantFrom("none", "count", "until"),
       size: fc.integer({ min: 1, max: 60 }),
-      duration: fc.constantFrom(undefined, undefined, "PT0S", "PT30M", "PT2H", "PT25H"),
+      duration: fc.constantFrom(
+        undefined,
+        undefined,
+        "PT0S",
+        "PT30M",
+        "PT2H",
+        "PT25H",
+        "P1D",
+        "P2DT1H"
+      ),
       extra: fc.array(
         fc.tuple(fc.boolean(), fc.integer({ min: 0, max: 20 }), fc.constantFrom(0, 2, 9)),
         {
@@ -3325,12 +3387,20 @@ describe("conflicts by calculation", () => {
         maxOccurrences: 3000,
         ...(input.freq === "daily" || input.freq === "weekly"
           ? { byDay: input.byDay, byHour: input.byHour }
-          : input.freq === "hourly"
-            ? {}
+          : input.freq === "monthly" || input.freq === "yearly"
+            ? { byHour: input.byHour }
             : {}),
         ...(input.freq === "minutely" ? {} : { byMinute: input.byMinute }),
         ...(input.end === "count" ? { count: input.size } : {}),
-        ...(input.end === "until" ? { until: start.add(input.size, "d") } : {}),
+        ...(input.end === "until"
+          ? {
+              until:
+                input.freq === "monthly" || input.freq === "yearly"
+                  ? start.add(input.size * (input.freq === "yearly" ? 12 : 1), "M")
+                  : start.add(input.size, "d"),
+            }
+          : {}),
+        ...calendarParts(input),
         ...(input.duration ? { duration: input.duration } : {}),
         dates: input.extra
           .filter(([date]) => date)
@@ -3342,7 +3412,42 @@ describe("conflicts by calculation", () => {
 
       return yuga.recurrence(options, start);
     });
-  const tally = { calculated: 0, generated: 0 };
+  // NOTE: The date parts of the calendar shapes: a month or a year by its days, nth weekdays,
+  // negative days, weeks and days of the year, and positions (generated).
+  const calendarParts = (input: {
+    freq: string;
+    shape: number;
+    byMonth?: number[];
+    byMonthDay?: number[];
+    ordinals?: string[];
+    byYearDay?: number[];
+    byWeekNo?: number[];
+    setPos?: number;
+  }): Partial<yuga.RecurrenceOptions> => {
+    const { freq, shape, byMonth, byMonthDay, ordinals, byYearDay, byWeekNo, setPos } = input;
+    const options: Record<string, unknown> =
+      freq === "monthly"
+        ? shape < 2
+          ? { byMonthDay: byMonthDay ?? [1] }
+          : { byDay: ordinals ?? ["2MO"], byMonth }
+        : freq === "yearly"
+          ? [
+              { byMonth: byMonth ?? [3], byMonthDay: byMonthDay ?? [1] },
+              { byMonth: byMonth ?? [2], byDay: ordinals ?? ["1SU"] },
+              { byYearDay: byYearDay ?? [100] },
+              { byWeekNo: byWeekNo ?? [10], byDay: ["MO", "TH"] },
+            ][shape]!
+          : freq === "daily" || freq === "weekly"
+            ? { byMonth, ...(freq === "daily" ? { byMonthDay } : {}) }
+            : {};
+
+    if ((freq === "monthly" || freq === "yearly") && setPos && shape === 1) {
+      options["bySetPos"] = [setPos];
+    }
+
+    return <never>options;
+  };
+  const tally = { calculated: 0, generated: 0, compared: 0 };
 
   test.prop([arbitrary, arbitrary], { numRuns: Number(import.meta.env["CONFLICT_RUNS"] ?? 2000) })(
     "should give the conflict of forced generation wherever it is decided",
@@ -3352,6 +3457,7 @@ describe("conflicts by calculation", () => {
       tally[calculated.method]++;
 
       if (generated.decided) {
+        tally.compared++;
         expect(calculated.conflict).toBe(generated.conflict);
         expect(calculated.at?.$e ?? null).toBe(generated.at?.$e ?? null);
         expect(calculated.decided).toBe(true);
@@ -3363,8 +3469,9 @@ describe("conflicts by calculation", () => {
     60000
   );
 
-  it("should calculate most of the random pairs", () => {
+  it("should calculate most of the random pairs, and compare most of them", () => {
     expect(tally.calculated).toBeGreaterThan(tally.generated);
+    expect(tally.compared).toBeGreaterThan(tally.calculated / 2);
   });
 
   it("should calculate a daily rule with a weekday filter and an interval of weeks", () => {
@@ -3429,8 +3536,13 @@ describe("conflicts by calculation", () => {
       at: null,
       method: "calculated",
     });
-    expect(daily.conflicts(monthly).method).toBe("generated");
+    expect(daily.conflicts(monthly).method).toBe("calculated");
     expect(daily.conflicts(monthly).at!.format("YYYY-MM-DD")).toBe("2024-01-01");
+    // NOTE: BYSETPOS is generated, its positions count the instances of a period.
+    const setPos = utcRule({ freq: "monthly", byMonthDay: [1, 2], bySetPos: [1] }, "2024-01-01 09:00");
+
+    expect(daily.conflicts(setPos).method).toBe("generated");
+    expect(daily.conflicts(setPos).at!.format("YYYY-MM-DD")).toBe("2024-01-01");
   });
 
   it("should generate nothing for simple pairs", () => {
