@@ -494,6 +494,18 @@ describe("Plugins", () => {
     );
   });
 
+  it("observable: clocks and recurrence rules as sources", async () => {
+    await plugin("recurrence", "recurrence");
+    await plugin("observable", "observable");
+
+    const clock = yuga.every("minute", { zone: "UTC" });
+    const rule = yuga.recurrence({ freq: "daily", count: 1 }, yuga.tz("2999-05-15 10:00", "UTC"));
+
+    expect(clock.current.isValid()).toBe(true);
+    expect(clock.subscribe(() => {})).toBeTypeOf("function");
+    expect(rule.observe().current).toBeNull();
+  });
+
   it("parse-format: the format of a string", async () => {
     await plugin("parse-format", "parseFormat");
 

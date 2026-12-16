@@ -46,7 +46,7 @@ export default defineConfig({
       await writeFile(path, `${declarations}\n${await readFile(path, "utf8")}`);
 
       // NOTE: The plugins use types another entry declares (`locale-data` returns `yuga.LocaleData`,
-      // `duration-format` adds to `yuga.Duration`, `interval` takes `yuga.DurationInput`, `precise-diff` returns `yuga.Duration`). The import
+      // `duration-format` adds to `yuga.Duration`, `interval` takes `yuga.DurationInput`, `precise-diff` returns `yuga.Duration`). `observable` isn't one: it declares `yuga.Recurrence.observe` itself, which merges with the recurrence plugin's interface when that is imported too, and imports nothing, so `yuga.recurrence` isn't typed by importing it alone. The import
       // is only for types, so the bundler drops it from the declaration.
       await Promise.all(
         [
