@@ -1,3 +1,7 @@
+packages:
+  - "."
+  - codemod
+
 allowBuilds:
   esbuild: true
 

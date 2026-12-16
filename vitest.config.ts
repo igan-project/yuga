@@ -83,6 +83,15 @@ export default defineConfig({
         },
       },
       ...typeProjects,
+      // NOTE: The Day.js codemod (`codemod/`, a package of its own). Its end-to-end test runs the
+      // output against the built bundle, so `pnpm build` comes first, as for the bundle project.
+      {
+        test: {
+          name: "codemod",
+          include: ["codemod/test/**/*.test.ts"],
+          env: { TZ: timeZone },
+        },
+      },
       {
         test: {
           name: "bundle",

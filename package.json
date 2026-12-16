@@ -61,7 +61,7 @@
   },
   "scripts": {
     "bench": "vitest bench --project=\"bundle (bench)\" --reporter=verbose",
-    "test": "vitest run --project=unit --project=bundle",
+    "test": "vitest run --project=unit --project=bundle --project=codemod",
     "test:bundle": "vitest run --project=bundle",
     "test:raw": "vitest run --project=unit",
     "test:coverage": "vitest run --project=unit --coverage",
@@ -78,7 +78,7 @@
     "knip": "knip",
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",
-    "typescript": "tsc && tsc -p tsconfig.vitest.json",
+    "typescript": "tsc && tsc -p tsconfig.vitest.json && tsc -p codemod",
     "typescript:dist": "vitest run --project=\"types*\"",
     "package:check": "publint && attw --pack --profile esm-only",
     "build": "tsdown",
@@ -140,18 +140,27 @@
   },
   "packageManager": "pnpm@12.29.0+sha512.deae9ae2928a517c74b622f46829a861265c024d8a26f0900d551a894f026951b8c3a8bfa09cccda152d354adae29fdea33667f67ad6b19c079450a5239a2871",
   "knip": {
-    "entry": [
-      "tests/types/**/*.test-d.ts"
-    ],
-    "ignore": [
-      "templates/**"
-    ],
-    "vitest": {
-      "config": [
-        "vitest.config.ts",
-        "vitest.mutation.config.ts",
-        "vitest.nightly.config.ts"
-      ]
+    "workspaces": {
+      ".": {
+        "entry": [
+          "tests/types/**/*.test-d.ts"
+        ],
+        "ignore": [
+          "templates/**"
+        ],
+        "vitest": {
+          "config": [
+            "vitest.config.ts",
+            "vitest.mutation.config.ts",
+            "vitest.nightly.config.ts"
+          ]
+        }
+      },
+      "codemod": {
+        "entry": [
+          "src/transform.ts"
+        ]
+      }
     }
   }
 }

@@ -176,6 +176,11 @@ jobs:
           name: Test Bundle ⚗️
           command: pnpm turbo test:bundle
       - run:
+          name: Test Codemod 🔁
+          # NOTE: The Day.js codemod (`codemod/`), here because its end-to-end test runs its output
+          # against the built `dist` from the workspace.
+          command: pnpm vitest run --project=codemod
+      - run:
           name: Package Lint 📦
           # NOTE: publint and Are the Types Wrong? on the packed `dist` (see `package:check`). The
           # `esm-only` profile skips the `node10` and CommonJS columns: the build is ES modules only
