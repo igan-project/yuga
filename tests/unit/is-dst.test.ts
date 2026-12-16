@@ -60,7 +60,8 @@ describe("isDST", () => {
     expect(yuga("2024-03-10T03:00").isDST()).toBe(true);
     expect(yuga("2024-11-03T01:30").isDST()).toBe(true);
     expect(yuga("2024-11-03T01:30").add(1, "hour").isDST()).toBe(false);
-    expect(yuga("2024-07-01").isDST()).toBe(moment("2024-07-01").isDST());
+    expect(yuga("2024-07-01").isDST()).toBe(true);
+    expect(yuga("2024-01-01").isDST()).toBe(false);
   });
 
   it("should never be true in UTC and at fixed offsets", () => {

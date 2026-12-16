@@ -420,7 +420,15 @@ export const describeSanity = (module: typeof Module): void => {
     it("should output the same strings as Day.js and Date", () => {
       for (const parsable of [value, 0, -1, 8.64e15, -8.64e15, "2024-02-29 23:59:59.999"]) {
         const instance = yuga(parsable);
-        const expected = dayjs(parsable);
+        // NOTE: A wall clock is read in the system's time zone: Temporal's epoch for it, Day.js reads
+        // the rest (an instant, a number).
+        const expected = dayjs(
+          typeof parsable === "string" && !parsable.endsWith("Z")
+            ? Temporal.PlainDateTime.from(parsable.replace(" ", "T")).toZonedDateTime(
+                Temporal.Now.timeZoneId()
+              ).epochMilliseconds
+            : parsable
+        );
         const date = new Date(+expected);
 
         expect(instance.valueOf()).toBe(expected.valueOf());

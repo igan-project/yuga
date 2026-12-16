@@ -809,16 +809,21 @@ describe("Time zone conversions", () => {
 describe("UTC and local", () => {
   const values = ["2024-05-15 10:20:30.040", "2024-01-31", "2024-03-10 03:30", "2024-11-03 01:30"];
 
-  it.each(values)("should convert %j to UTC and back the same as Day.js", (value) => {
+  it.each(values)("should convert %j to UTC and back, as Temporal", (value) => {
     const instance = yuga(value);
-    const expected = dayjs(value);
+    const wall = Temporal.PlainDateTime.from(value.replace(" ", "T"));
+    // NOTE: The system's time zone, a wall clock a DST gap skips is read later.
+    const local = wall.toZonedDateTime(Temporal.Now.timeZoneId());
+    const kept = wall.toZonedDateTime("UTC").epochMilliseconds;
 
-    expect(+instance.utc()).toBe(+expected.utc());
-    expect(instance.utc().format()).toBe(expected.utc().format());
-    expect(+instance.utc(true)).toBe(+expected.utc(true));
-    expect(instance.utc(true).format()).toBe(expected.utc(true).format());
-    expect(+instance.utc().local()).toBe(+expected.utc().local());
-    expect(instance.utc().local().format()).toBe(expected.utc().local().format());
+    expect(+instance.utc()).toBe(local.epochMilliseconds);
+    expect(instance.utc().format()).toBe(dayjs(local.epochMilliseconds).utc().format());
+    expect(+instance.utc(true)).toBe(kept);
+    expect(instance.utc(true).format()).toBe(dayjs(kept).utc().format());
+    expect(+instance.utc().local()).toBe(local.epochMilliseconds);
+    expect(instance.utc().local().format()).toBe(
+      local.toString({ timeZoneName: "never", smallestUnit: "second" })
+    );
     expect(instance.utc().local().$z).toBeUndefined();
   });
 

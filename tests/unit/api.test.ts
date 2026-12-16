@@ -383,6 +383,33 @@ describe("Locale on instances", () => {
   });
 });
 
+// NOTE: The unit of an instant in the system's wall clock, from Temporal: two instants are in the
+// same unit if their keys are equal. Where an offset change splits a unit, the wall clock bounds it
+// (#267), the days and weeks are the plain dates, the hour is its floor in the zone.
+const unitKey = (value: number, unit: "y" | "Q" | "M" | "w" | "isoWeek" | "d" | "h") => {
+  const zoned = Temporal.Instant.fromEpochMilliseconds(value).toZonedDateTimeISO(
+    Temporal.Now.timeZoneId()
+  );
+  const date = zoned.toPlainDate();
+
+  switch (unit) {
+    case "y":
+      return `${date.year}`;
+    case "Q":
+      return `${date.year}-${Math.ceil(date.month / 3)}`;
+    case "M":
+      return `${date.year}-${date.month}`;
+    case "w":
+      return date.subtract({ days: date.dayOfWeek % 7 }).toString();
+    case "isoWeek":
+      return date.subtract({ days: date.dayOfWeek - 1 }).toString();
+    case "d":
+      return date.toString();
+    case "h":
+      return `${zoned.round({ smallestUnit: "hour", roundingMode: "floor" }).epochMilliseconds}`;
+  }
+};
+
 describe("Comparisons", () => {
   const values = ["2024-05-15 10:20", "2024-05-12", "2024-05-18 23:59:59.999", "2024-03-10 03:00"];
   const others = [
@@ -459,15 +486,11 @@ describe("Comparisons", () => {
         false,
         false,
       ]);
-      // NOTE: Moment.js truncates hours with the local mean time offset rounded to minutes.
-      const lmtHour =
-        unit === "h" &&
-        Temporal.Instant.fromEpochMilliseconds(epoch).toZonedDateTimeISO(Temporal.Now.timeZoneId())
-          .offsetNanoseconds %
-          6e10 !==
-          0;
 
-      expect(instance.isSame(end, unit)).toBe(lmtHour || moment(epoch).isSame(end, unit));
+      for (const other of [start - 1, start, end, end + 1, epoch + 36e5, epoch - 36e5])
+        expect(instance.isSame(other, unit), `${unit} ${other}`).toBe(
+          unitKey(epoch, unit) === unitKey(other, unit)
+        );
     }
   });
 
@@ -564,14 +587,23 @@ describe("Time zones", () => {
   it("should convert to UTC and back to the system's time zone the same as Day.js", () => {
     const value = "2024-05-15 10:20:30.040";
     const instance = yuga(value).utc();
-    const expected = dayjs(value).utc();
+    // NOTE: The wall clock in the system's time zone, the same one the string is read in.
+    const local = Temporal.PlainDateTime.from("2024-05-15T10:20:30.040").toZonedDateTime(
+      Temporal.Now.timeZoneId()
+    );
 
-    expect(+instance).toBe(+expected);
-    expect(instance.format()).toBe(expected.format());
-    expect(instance.hour()).toBe(expected.hour());
-    expect(+yuga(value).utc(true)).toBe(+dayjs(value).utc(true));
+    expect(+instance).toBe(local.epochMilliseconds);
+    const inUtc = local.withTimeZone("UTC");
+
+    expect(instance.format()).toBe(
+      inUtc.toString({ timeZoneName: "never", smallestUnit: "second" }).replace(/\+00:00$/, "Z")
+    );
+    expect(instance.hour()).toBe(inUtc.hour);
+    expect(+yuga(value).utc(true)).toBe(Date.UTC(2024, 4, 15, 10, 20, 30, 40));
     expect(instance.local().$z).toBeUndefined();
-    expect(instance.local().format()).toBe(expected.local().format());
+    expect(instance.local().format()).toBe(
+      local.toString({ timeZoneName: "never", smallestUnit: "second" })
+    );
   });
 
   it("should be invalid for unknown time zones, where Temporal throws", () => {

@@ -64,9 +64,13 @@ const temporal = (
   instance: yuga.Yuga,
   smallestUnit: string,
   roundingIncrement: number,
-  roundingMode: string
+  roundingMode: string,
+  zone?: string
 ): number | [number, number] => {
-  const dateTime = instance.toTemporal()!;
+  // NOTE: With a `zone`, the instant and the zone are Temporal's own (not read from the instance).
+  const dateTime = zone
+    ? Temporal.Instant.fromEpochMilliseconds(+instance).toZonedDateTimeISO(zone)
+    : instance.toTemporal()!;
   const date = dateTime.toPlainDate();
   const starts = [1, 2, 3].map(
     (days) => date.add({ days }).toZonedDateTime(dateTime.timeZoneId).epochMilliseconds
@@ -587,33 +591,34 @@ describe("round", () => {
     ) =>
       +(<Record<string, Rounding>>(<unknown>moment(epoch)))[method]!.call(moment(epoch), ...args);
 
-    // NOTE: Its units shorter than a day, with the increments Temporal allows (it takes any), in the
-    // system's time zone away from a DST change (it sets the wall clock with `Date`'s setters, which
-    // don't keep the offset of a repeated hour).
+    // NOTE: Its units shorter than a day, with the increments Temporal allows (it takes any). It
+    // sets the wall clock with `Date`'s setters, which don't keep the offset of a repeated hour: the
+    // system's time zone, DST changes and local mean time included, is Temporal's to say.
     test.prop(
       [
-        arb.epoch({ edges: false }).filter((epoch) => {
-          const offset = yuga(epoch).utcOffset();
-
-          return (
-            yuga(epoch).add(1, "day").utcOffset() === offset &&
-            yuga(epoch).subtract(1, "day").utcOffset() === offset
-          );
-        }),
+        arb.epoch({ edges: false }),
         unitAndIncrement.filter(([, , long]) => long !== "day"),
         direction,
       ],
       { numRuns: 1000 }
     )(
-      "should round, ceil and floor the same as moment-round",
+      "should round, ceil and floor the same as Temporal, the units of moment-round",
       (epoch, [, increment, long], way) => {
-        const key = `${long}s`;
+        const instance = yuga(epoch);
+        const zone = Temporal.Now.timeZoneId();
 
-        expect(+yuga(epoch).round(increment, long, way)).toBe(
-          rounded(epoch, "round", increment, key, way)
+        expectTemporal(
+          instance.round(increment, long, way),
+          temporal(instance, long, increment, directions[way], zone)
         );
-        expect(+yuga(epoch).ceil(increment, long)).toBe(rounded(epoch, "ceil", increment, key));
-        expect(+yuga(epoch).floor(increment, long)).toBe(rounded(epoch, "floor", increment, key));
+        expectTemporal(
+          instance.ceil(increment, long),
+          temporal(instance, long, increment, "ceil", zone)
+        );
+        expectTemporal(
+          instance.floor(increment, long),
+          temporal(instance, long, increment, "floor", zone)
+        );
       }
     );
 

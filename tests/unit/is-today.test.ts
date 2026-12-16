@@ -1,14 +1,6 @@
 import { isToday } from "@/extension/is-today/index.js";
 import { yuga } from "@/index.js";
-import dayjs from "dayjs";
-import isTodayPlugin from "dayjs/plugin/isToday.js";
-import isTomorrowPlugin from "dayjs/plugin/isTomorrow.js";
-import isYesterdayPlugin from "dayjs/plugin/isYesterday.js";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-
-dayjs.extend(isTodayPlugin);
-dayjs.extend(isTomorrowPlugin);
-dayjs.extend(isYesterdayPlugin);
 
 beforeAll(() => {
   yuga.extend(isToday);
@@ -42,14 +34,21 @@ const nows = [
 ];
 
 /**
+ * A wall clock in the system's time zone, one a DST gap skips is read later (Temporal's
+ * `"compatible"`, the same as `Date`).
+ */
+const zoned = (wall: string) =>
+  Temporal.PlainDateTime.from(wall).toZonedDateTime(Temporal.Now.timeZoneId());
+
+/**
  * Candidates around each day of the nows.
  */
 const candidates = (now: string) => {
-  const base = dayjs(now).startOf("day");
+  const base = zoned(now).toPlainDate();
 
   return [-2, -1, 0, 1, 2].flatMap((days) =>
     ["00:00:00", "00:00:00.001", "01:30:00", "12:00:00", "23:59:59.999"].map((time) => {
-      const day = base.add(days, "day").format("YYYY-MM-DD");
+      const day = base.add({ days }).toString();
 
       return `${day}T${time}`;
     })
@@ -57,21 +56,26 @@ const candidates = (now: string) => {
 };
 
 describe("isToday, isTomorrow, isYesterday", () => {
-  it("should match Day.js in the system's time zone", () => {
+  it("should match the plain dates of Temporal in the system's time zone", () => {
     for (const now of nows) {
       vi.useFakeTimers();
       vi.setSystemTime(new Date(now));
 
       for (const candidate of candidates(now)) {
         const ours = yuga(candidate);
-        const theirs = dayjs(candidate);
+        const today = zoned(now).toPlainDate();
+        const date = zoned(candidate).toPlainDate();
 
-        expect([now, candidate, ours.isToday()]).toEqual([now, candidate, theirs.isToday()]);
-        expect([now, candidate, ours.isTomorrow()]).toEqual([now, candidate, theirs.isTomorrow()]);
+        expect([now, candidate, ours.isToday()]).toEqual([now, candidate, date.equals(today)]);
+        expect([now, candidate, ours.isTomorrow()]).toEqual([
+          now,
+          candidate,
+          date.equals(today.add({ days: 1 })),
+        ]);
         expect([now, candidate, ours.isYesterday()]).toEqual([
           now,
           candidate,
-          theirs.isYesterday(),
+          date.equals(today.subtract({ days: 1 })),
         ]);
       }
     }

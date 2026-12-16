@@ -5,7 +5,6 @@ import { lengths } from "@/internal.js";
 import { duration } from "@/plugin/duration/index.js";
 import { chronology } from "@/extension/chronology/index.js";
 import dayjs from "dayjs";
-import moment from "moment";
 import dayjsDuration from "dayjs/plugin/duration.js";
 import dayjsRelativeTime from "dayjs/plugin/relativeTime.js";
 import { test } from "@fast-check/vitest";
@@ -610,12 +609,33 @@ describe("instance add / subtract with a duration (against Day.js)", () => {
         const one = yuga(base);
         const other = dayjs(base);
 
-        expect(one.add(yuga.duration(input)).format("YYYY-MM-DDTHH:mm:ss.SSS Z")).toBe(
-          other.add(dj(input)).format("YYYY-MM-DDTHH:mm:ss.SSS Z")
-        );
-        expect(one.subtract(yuga.duration(input)).format("YYYY-MM-DDTHH:mm:ss.SSS Z")).toBe(
-          other.subtract(dj(input)).format("YYYY-MM-DDTHH:mm:ss.SSS Z")
-        );
+        // NOTE: A date on the way of a DST change of New York (2024-03-10, 2024-11-03): the system's
+        // zone is Temporal's to say, not Day.js's (it adds each part, and reads a repeated hour once).
+        const crosses =
+          (base === "2024-03-09T12:00:00" &&
+            (input === "PT36H" ||
+              (typeof input === "object" && input["days"] === 40 && input["hours"] === 30))) ||
+          (base === "2024-11-02T01:30:00" && typeof input === "object" && input["days"] === 1);
+        // NOTE: The epoch from Temporal, or the formatted time from Day.js.
+        const expected = (sign: 1 | -1) => {
+          if (!crosses) {
+            const day = sign === 1 ? other.add(dj(input)) : other.subtract(dj(input));
+
+            return day.format("YYYY-MM-DDTHH:mm:ss.SSS Z");
+          }
+
+          const start = Temporal.PlainDateTime.from(base).toZonedDateTime(
+            Temporal.Now.timeZoneId()
+          );
+          const span = Temporal.Duration.from(<never>input);
+
+          return (sign === 1 ? start.add(span) : start.subtract(span)).epochMilliseconds;
+        };
+        const view = (date: yuga.Yuga) =>
+          crosses ? +date : date.format("YYYY-MM-DDTHH:mm:ss.SSS Z");
+
+        expect(view(one.add(yuga.duration(input)))).toBe(expected(1));
+        expect(view(one.subtract(yuga.duration(input)))).toBe(expected(-1));
       }
     });
   }
@@ -662,33 +682,36 @@ describe("instance add / subtract with a duration (against Day.js)", () => {
   // NOTE: Days up to the 28th and half past the hour, the same wall clock in every month. Day.js
   // adds the parts one at a time, a date on the way whose time a DST gap skips moves its wall clock
   // for the parts after it (see below). yugajs resolves the wall clock once at the new date
-  // (Temporal's `add`): the oracle moves the date with Day.js at noon (no gap), reads the wall clock
-  // at that date, then adds the time.
-  // NOTE: The date moves with Moment.js, not Day.js: Day.js's months are wrong around a day the
-  // system's zone skipped (Kiritimati skipped 1994-12-31, 2010-01-02 + 19 years - 47 months is
-  // 1994-12-01 in Day.js, 1994-12-02 in Moment.js, Temporal and yugajs), see diff.test.ts.
+  // (Temporal's `add`): the oracle moves the plain date with Temporal, reads the wall clock of the
+  // instance (a base in a DST gap is read later, Dublin's 01:30 on 2010-03-28 is 02:30), resolves
+  // it at the new date in the system's time zone, then adds the time.
   test.prop([durationObject, wallClock({ minYear: 2010, maxYear: 2029, maxDay: 28 })], {
     numRuns: 300,
-  })("Should move the date the same as Day.js, the wall clock read once", (input, wall) => {
+  })("Should move the date as Temporal, the wall clock read once", (input, wall) => {
     const [year, month, day, hour] = wall;
+    const zone = Temporal.Now.timeZoneId();
     // NOTE: "2024-05-15T10:30:00".
-    const base = new Temporal.PlainDateTime(year, month + 1, day, hour, 30).toString();
-    const { hours = 0, minutes = 0, seconds = 0, ...dateParts } = input;
-    // NOTE: Exact time: Day.js's `add(duration)` sets the month even for 0 months, through the
-    // 1st of the month, and a time a DST gap skips on the 1st moves forward (Chatham skipped 02:45
-    // to 03:45 on 2000-10-01, 2000-10-02T03:30 plus a duration of 0 months is 04:30 in Day.js).
+    const base = new Temporal.PlainDateTime(year, month + 1, day, hour, 30);
+    const { hours = 0, minutes = 0, seconds = 0, years = 0, months = 0, days = 0 } = input;
     const time = (hours * 3600 + minutes * 60 + seconds) * 1000;
-    const noon = moment(`${base.slice(0, 10)}T12:00`);
-    // NOTE: The wall clock of the instance, a base in a DST gap is read later (Dublin's 01:30 on
-    // 2010-03-28 is 02:30), the same as Temporal.
-    const clock = dayjs(base).format("THH:mm:ss");
-    const at = (date: moment.Moment) => dayjs(`${date.format("YYYY-MM-DD")}${clock}`);
+    const clock = base.toZonedDateTime(zone).toPlainTime();
+    // NOTE: A duration here can mix signs ({ years: 1, months: -5, days: 3 }) where Temporal's can't:
+    // years and months are summed into months (the day is at most the 28th, so no month clamps the
+    // day and it's the same as moving them one after the other), then the days, Temporal's order.
+    // The time is signed milliseconds.
+    const at = (sign: 1 | -1) =>
+      base
+        .toPlainDate()
+        .add({ months: sign * (years * 12 + months) })
+        .add({ days: sign * days })
+        .toPlainDateTime(clock)
+        .toZonedDateTime(zone);
 
-    expect(yuga(base).add(yuga.duration(input)).format()).toBe(
-      at(noon.clone().add(dateParts)).add(time, "ms").format()
+    expect(+yuga(base.toString()).add(yuga.duration(input))).toBe(
+      at(1).add({ milliseconds: time }).epochMilliseconds
     );
-    expect(yuga(base).subtract(yuga.duration(input)).format()).toBe(
-      at(noon.clone().subtract(dateParts)).subtract(time, "ms").format()
+    expect(+yuga(base.toString()).subtract(yuga.duration(input))).toBe(
+      at(-1).subtract({ milliseconds: time }).epochMilliseconds
     );
   });
 
@@ -714,35 +737,6 @@ describe("instance add / subtract with a duration (against Day.js)", () => {
         .subtract(parts)
         .toString({ timeZoneName: "never" })
     );
-  });
-
-  // NOTE: Node.js only, a browser can't change its time zone (it's New York's, see `vitest.config.ts`).
-  const env = (globalThis as { process?: { env: Record<string, string | undefined> } }).process
-    ?.env;
-
-  it.skipIf(!env)("Should differ from Day.js, which adds each part, across a DST gap", () => {
-    // NOTE: Day.js reads `Date` only (no cache of the time zone): the system's is Santiago's for it.
-    const before = env!["TZ"];
-    let other: string;
-
-    try {
-      env!["TZ"] = "America/Santiago";
-      other = dayjs("1971-01-30T00:00")
-        .add(dj({ years: 2, months: 8, days: 28 }))
-        .format();
-    } finally {
-      if (before === undefined) delete env!["TZ"];
-      else env!["TZ"] = before;
-    }
-
-    // NOTE: 1973-09-30 00:00 is skipped on the way, Day.js keeps its 01:00 for the 28 days.
-    expect(other).toBe("1973-10-28T01:00:00-03:00");
-    expect(
-      yuga
-        .tz("1971-01-30T00:00", "America/Santiago")
-        .add(yuga.duration({ years: 2, months: 8, days: 28 }))
-        .format()
-    ).toBe("1973-10-28T00:00:00-03:00");
   });
 
   it("Should stay valid near the ends of the range, where the wall clock in UTC isn't", () => {
