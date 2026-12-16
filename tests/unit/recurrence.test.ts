@@ -3330,6 +3330,20 @@ const newYorkMonthly = (interval: number) =>
     yuga.tz("2024-01-14 02:30", "America/New_York")
   );
 
+// NOTE: Daily windows of 2 days with the first excluded, and daily instants at noon.
+const excludedWindows = (end?: string) =>
+  utcRule(
+    {
+      freq: "daily",
+      duration: "P2D",
+      except: [yuga.tz("2024-01-02 09:00", "UTC")],
+      ...(end ? { until: end } : {}),
+    },
+    "2024-01-02 09:00"
+  );
+const noonInstants = (end?: string) =>
+  utcRule({ freq: "daily", ...(end ? { until: end } : {}) }, "2024-01-02 12:00");
+
 const zoneRule = (zone: string, options: yuga.RecurrenceOptions, start: string) =>
   yuga.recurrence(options, yuga.tz(start, zone));
 
@@ -3885,6 +3899,110 @@ describe("conflicts by calculation", () => {
       );
     }
   }, 60000);
+
+  it("should count and walk filtered rules by their hours, minutes and seconds", () => {
+    const daily = utcRule({ freq: "daily", count: 500 }, "2024-01-01 00:00");
+    const rules = [
+      utcRule(
+        { freq: "secondly", interval: 7, bySecond: [0, 30], count: 5000 },
+        "2024-01-01 00:00"
+      ),
+      utcRule(
+        { freq: "minutely", byHour: [3], byMinute: [10, 20], count: 3000 },
+        "2024-01-01 00:00"
+      ),
+      utcRule({ freq: "hourly", byHour: [5, 6], count: 300 }, "2024-01-01 00:00"),
+      utcRule({ freq: "secondly", interval: 7, bySecond: [0, 30] }, "2024-01-01 00:00"),
+    ];
+
+    for (const rule of rules) {
+      for (const [a, b] of [
+        [rule, daily],
+        [rule, utcRule({ freq: "daily" }, "2024-01-02 03:10:30")],
+      ] as const) {
+        const [calculated, generated] = bothWays(a, b);
+
+        expect(calculated.method).toBe("calculated");
+        expect(generated.decided ? (calculated.at?.$e ?? null) : null).toBe(
+          generated.decided ? (generated.at?.$e ?? null) : null
+        );
+      }
+    }
+  });
+
+  it("should generate what it can't pass over or walk in time", () => {
+    const caps = { maxOccurrences: 50, maxIterations: 50 };
+    // NOTE: Mondays against Tuesdays: every candidate of the steps is passed over, 20871 weeks of
+    // them in a cycle.
+    const mondays = utcRule(
+      { freq: "hourly", byDay: ["MO"], byHour: [8], ...caps },
+      "2024-01-01 00:00"
+    );
+    const tuesdays = utcRule({ freq: "weekly", byDay: ["TU"], ...caps }, "2024-01-02 08:00");
+    // NOTE: Too many moments of seconds on Mondays to walk against windows.
+    const seconds = utcRule(
+      { freq: "secondly", byDay: ["MO"], duration: "PT1S", ...caps },
+      "2024-01-01 00:00"
+    );
+    const minutes = utcRule({ freq: "minutely", duration: "PT1S", ...caps }, "2024-01-01 00:00");
+    // NOTE: A cycle of a hundred thousand years.
+    const sparse = utcRule(
+      { freq: "yearly", interval: 100003, count: 2, ...caps },
+      "2024-01-01 00:00"
+    );
+    const daily = utcRule({ freq: "daily", count: 100, ...caps }, "2024-01-01 00:00");
+
+    expect(mondays.conflicts(tuesdays).method).toBe("generated");
+    expect(seconds.conflicts(minutes).method).toBe("generated");
+    expect(sparse.conflicts(daily).method).toBe("generated");
+  });
+
+  it("should skip whole cycles of a long COUNT of a calendar rule", () => {
+    const long = utcRule({ freq: "daily", byMonth: [1, 2], count: 60000 }, "2024-01-01 09:00");
+    const weekly = utcRule({ freq: "weekly", byDay: ["MO"], count: 100 }, "2024-01-01 09:00");
+    const late = utcRule({ freq: "daily", count: 3 }, "2500-01-01 09:00");
+    const [calculated, generated] = bothWays(long, weekly);
+
+    expect(calculated).toMatchObject({ method: "calculated", conflict: true });
+    expect(calculated.at?.$e).toBe(generated.at?.$e);
+    expect(long.conflicts(late).method).toBe("calculated");
+  });
+
+  it("should go on past an excluded pair to the next one of the windows", () => {
+    const [calculated, generated] = bothWays(
+      excludedWindows("2024-02-01"),
+      noonInstants("2024-02-01")
+    );
+
+    expect(calculated.method).toBe("calculated");
+    expect(calculated.at?.$e).toBe(generated.at?.$e);
+    expect(excludedWindows().conflicts(noonInstants())).toMatchObject({
+      method: "calculated",
+      conflict: true,
+    });
+  });
+
+  it("should generate a rule without an end whose cycle it can't search, unless it has a conflict", () => {
+    const zone = "Europe/Paris";
+    const start = yuga.tz("2024-01-01 00:00", zone);
+    // NOTE: The steps are of wall clocks: the date is a wall clock of the second rule, far on.
+    const far = yuga.tz(
+      new Date(Date.UTC(2024, 0, 1, 0, 1) + 2018 * 6e4 * 1.5e6)
+        .toISOString()
+        .slice(0, 16)
+        .replace("T", " "),
+      zone
+    );
+    const steps = (interval: number, minute: number, extra: yuga.RecurrenceOptions["dates"] = []) =>
+      yuga.recurrence({ freq: "minutely", interval, dates: extra }, start.add(minute, "m"));
+
+    // NOTE: Every 1009 minutes and every 2018 from a minute later never meet, in a cycle of 400
+    // years times 1009 (more than 3,200 years): the date far on is no first conflict then.
+    expect(steps(1009, 0, [far]).conflicts(steps(2018, 1))).toMatchObject({
+      method: "generated",
+      conflict: false,
+    });
+  });
 
   it("should generate tiny finite pairs, and calculate the rest", () => {
     const small = utcRule({ freq: "daily", count: 5 }, "2024-01-01 09:00");

@@ -2578,7 +2578,6 @@ const solveFiltered = (
 
     if (!at) return at;
 
-    // NOTE: A moment's own next one that passes, instants only (with windows the pairs between go on).
     let next = at[0] + 1;
     let passed = true;
 
@@ -2588,10 +2587,8 @@ const solveFiltered = (
 
       if (list.rule && nextOk(list, offsets[side]!, own, own + 1) !== own) {
         passed = false;
-
-        if (!lengths[0] && !lengths[1]) {
-          next = Math.max(next, nextOk(list, offsets[side]!, own + 1, to));
-        }
+        // NOTE: Instants only (a pair with windows is `solveWalls`'s): the next one that passes.
+        next = Math.max(next, nextOk(list, offsets[side]!, own + 1, to));
       }
     }
 
@@ -2798,9 +2795,11 @@ const solveWalls = (
   const lowA = Math.max(pa, from - Math.max(la, 1) + 1);
   const highA = Math.min(qa, to);
   const chunk = 3.2e11;
-  let best: [number, number, number] | null = null;
+  // NOTE: The pairs found, and the earliest moment of them (the walk stops past it).
+  const found: [number, number, number][] = [];
+  let limit = Infinity;
 
-  for (let c = lowA; c < highA && (!best || c < best[0]); c += chunk) {
+  for (let c = lowA; c < highA && c < limit; c += chunk) {
     const stop = Math.min(c + chunk, highA);
     let walls: number[];
 
@@ -2831,14 +2830,15 @@ const solveWalls = (
       if (pair) {
         const at = Math.max(pair[0][0], pair[1][0]);
 
-        if (!best || at < best[0]) best = [at, pair[0][0], pair[1][0]];
+        found.push([at, pair[0][0], pair[1][0]]);
+        limit = Math.min(limit, at);
       }
 
       continue;
     }
 
     for (const a of walls) {
-      if (best && a >= best[0]) break;
+      if (a >= limit) break;
 
       const low = Math.max(a - Math.max(lb, 1) + 1, pb, a < from ? from : -Infinity);
       const earliest = nextOk(
@@ -2851,12 +2851,13 @@ const solveWalls = (
       if (earliest < Infinity) {
         const at = Math.max(a, earliest);
 
-        if (!best || at < best[0]) best = [at, a, earliest];
+        found.push([at, a, earliest]);
+        limit = Math.min(limit, at);
       }
     }
   }
 
-  return best;
+  return found.toSorted((x, y) => x[0] - y[0])[0] ?? null;
 };
 
 /**
@@ -2890,8 +2891,6 @@ const lastOf = (recurrence: Recurrence, shape: Shape): number | false => {
   // NOTE: `includeStart` counts the start first, then the occurrences after it.
   let left = rule.count! - +rule.includeStart;
   let base = rule.start;
-  // NOTE: The days a filtered rule is counted by, up to here.
-  let budget = 4e6;
 
   if (left <= 0) return rule.start;
 
@@ -2951,7 +2950,6 @@ const lastOf = (recurrence: Recurrence, shape: Shape): number | false => {
           const [lowWall, highWall] = [start + offset, end + offset];
 
           for (let day = Math.floor(lowWall / 864e5); day * 864e5 < highWall; day++) {
-            if (--budget < 0) return false;
             if (!dayOk(shape.rule, day)) continue;
 
             const here = countDay(shape, day, lowWall, highWall);
@@ -3115,15 +3113,14 @@ const calculate = (a: Recurrence, b: Recurrence): Conflict | null => {
   if (lo <= hi) {
     const open = hi === Infinity;
     let stop = open ? lo + horizon : hi + 1;
-    let windows = windowsOf(zones, lo, stop, reach);
-
-    if (!windows) return null;
+    // NOTE: A zone with a transition within 400 years of the start.
+    const moving = zones.some((zone) => factory.$.offsetWindow(lo, zone)[1]! < lo + horizon);
 
     // NOTE: A rule without an end is searched for one cycle of both (`cycleOf`: at a calendar rule,
     // and after the first transition of a time zone, the wall clocks and the offsets repeat), so
     // no conflict in it is none at all. The progressions alone in a zone without transitions
     // have their conflict by arithmetic, wherever it is.
-    if (open && (windows.length || sets.some(cyclic))) {
+    if (open && (moving || sets.some(cyclic))) {
       const cycle = sets.reduce((sum, shape, at) => {
         const part = cycleOf(shape, rules[at]!.$r);
 
@@ -3135,12 +3132,13 @@ const calculate = (a: Recurrence, b: Recurrence): Conflict | null => {
       const most = 8n * 146097n * 864n * 100000n;
 
       proved = cycle <= most;
-      stop = (windows.length ? Math.max(lo, stationary) : lo) + Number(proved ? cycle : most);
+      stop = (moving ? Math.max(lo, stationary) : lo) + Number(proved ? cycle : most);
       searched = stop;
-      windows = windowsOf(zones, lo, stop, reach);
-
-      if (!windows) return null;
     }
+
+    const windows = open && !moving && !sets.some(cyclic) ? [] : windowsOf(zones, lo, stop, reach);
+
+    if (!windows) return null;
 
     for (const [start, end, near] of piecesOf(
       windows,
