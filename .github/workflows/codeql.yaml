@@ -74,12 +74,14 @@ jobs:
           CODEQL: ${{ steps.init.outputs.codeql-path }}
           GITHUB_TOKEN: ${{ steps.app.outputs.token }}
           SARIF_DIR: ${{ steps.analyze.outputs.sarif-output }}
+        # NOTE: `upload-results` has no category option, so it's set on each run like the action does.
         run: |
           for sarif in "$SARIF_DIR"/*.sarif; do
+            jq --arg id "/language:${{ matrix.language }}/" '.runs[].automationDetails.id = $id' "$sarif" > "$sarif.tmp"
+            mv "$sarif.tmp" "$sarif"
             "$CODEQL" github upload-results \
               --repository="$GITHUB_REPOSITORY" \
               --ref="$GITHUB_REF" \
               --commit="$GITHUB_SHA" \
-              --sarif="$sarif" \
-              --sarif-category="/language:${{ matrix.language }}"
+              --sarif="$sarif"
           done
