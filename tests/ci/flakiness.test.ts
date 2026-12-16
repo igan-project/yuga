@@ -22,6 +22,29 @@ describe("flakiness reporter", () => {
   });
 });
 
+/**
+ * The steps of a config that pass the Flakiness.io reporter on the command line.
+ */
+const commands = (file: string) =>
+  read(file)
+    .split(/\n(?= {6}- run:)/)
+    .filter((step) => step.includes("--reporter=./.circleci/flakiness.ts"));
+/**
+ * The `ci` and `ci-fork` workflows of `ci.yml`.
+ */
+const workflows = () => {
+  const [ci = "", fork = ""] = (read(".circleci/ci.yml").split(/^workflows:\n/m)[1] ?? "").split(
+    /^ {2}ci-fork:\n/m
+  );
+
+  return { ci, fork };
+};
+/**
+ * The names of a workflow's jobs, sorted.
+ */
+const jobs = (text: string) =>
+  [...text.matchAll(/^ {6}- ([a-z-]+):?$/gm)].map(([, name]) => name).toSorted();
+
 describe("CI wiring", () => {
   it("should title every run that reports", () => {
     for (const file of [".circleci/ci.yml", ".circleci/nightly.yml"])
@@ -42,15 +65,30 @@ describe("CI wiring", () => {
     );
   });
 
-  it("should give the jobs that report the flakiness context, and off forked pull requests in ci.yml", () => {
-    const ci = read(".circleci/ci.yml");
+  it("should give the jobs that report the flakiness context, except on forked pull requests", () => {
+    const { ci, fork } = workflows();
     const nightly = read(".circleci/nightly.yml");
 
-    // NOTE: Each reporting job is listed twice in `ci.yml`, with the context only where it's not a fork.
+    // NOTE: A forked pull request gets no secrets, and a job with a context then fails: its workflow
+    // (`ci-fork`) has the same jobs without the context.
     expect(ci.match(/context: flakiness/g)).toHaveLength(2);
-    expect(ci).toMatch(/- test:\n {10}context: flakiness\n {10}filters: &not-fork/);
-    expect(ci).toMatch(/- test:\n {10}filters: &fork/);
-    expect(ci).toMatch(/context: flakiness\n {10}filters: \*not-fork\n {10}matrix:/);
+    expect(ci).toMatch(/- test:\n {10}context: flakiness\n/);
+    expect(ci).toMatch(/context: flakiness\n {10}matrix:/);
+    expect(fork).not.toMatch(/flakiness/);
+    expect(fork).toMatch(/^ {6}- test\n/m);
     expect(nightly.match(/context: flakiness/g)).toHaveLength(2);
+  });
+
+  it("should run ci-fork for exactly the branches ci doesn't run on", () => {
+    const { ci, fork } = workflows();
+
+    expect(ci).toMatch(/not:\n {8}matches:\n {10}pattern: "\^pull\/\[0-9\]\+\$"/);
+    expect(fork).toMatch(/when:\n {6}matches:\n {8}pattern: "\^pull\/\[0-9\]\+\$"/);
+  });
+
+  it("should list the same jobs in ci and ci-fork", () => {
+    const { ci, fork } = workflows();
+
+    expect(jobs(fork)).toEqual(jobs(ci));
   });
 });

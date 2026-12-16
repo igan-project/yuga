@@ -310,28 +310,28 @@ jobs:
 
 workflows:
   ci:
+    when:
+      not:
+        matches:
+          pattern: "^pull/[0-9]+$"
+          value: << pipeline.git.branch >>
     jobs:
       - analyze
       - build
-      # NOTE: `test` and `test-browser-*` upload to Flakiness.io (`flakiness.ts`), the `flakiness` context
-      # holds its token. A forked pull request gets no secrets and a job with a context then fails as
-      # unauthorized (see `coverage` below), so each is listed twice under its own name, with the
-      # context off a forked pull request and without it on one: the name stays, `test` is a required
-      # check, and the forked run only skips the upload.
+      # NOTE: `test` and `test-browser-*` upload to Flakiness.io (`flakiness.ts`), the `flakiness`
+      # context holds its token. A forked pull request gets no secrets and a job with a context then
+      # fails as unauthorized (see `coverage` below), and a job's name is unique in its workflow while
+      # `test` is a required check. So a forked pull request (its branch is `pull/<number>`) runs the
+      # `ci-fork` workflow instead: the same jobs and names, `test` and `test-browser-*` without the
+      # context, so the run only skips the upload. Keep the two lists in sync.
       - test:
           context: flakiness
-          filters: &not-fork
-            branches:
-              ignore: /pull\/[0-9]+/
-      - test:
-          filters: &fork
-            branches:
-              only: /pull\/[0-9]+/
       # NOTE: After a failed `test` or `test-browser-*` too, a run that fails the thresholds or a test
-      # is still uploaded. No job waits for `coverage`. The `codecov` context holds `CODECOV_TOKEN`.
+      # is still uploaded. No job waits for `coverage`. The `codecov` context holds `CODECOV_TOKEN`
+      # (a forked pull request's `ci-fork` has no context, see `coverage-fork`).
       - coverage:
           context: codecov
-          requires: &coverage-requires
+          requires:
             - test:
                 - success
                 - failed
@@ -344,32 +344,12 @@ workflows:
             - test-browser-webkit:
                 - success
                 - failed
-          # NOTE: Not on a forked pull request (its branch is `pull/<number>`): CircleCI doesn't pass it
-          # secrets, and a job with a context then fails as unauthorized
-          # (https://support.circleci.com/en/articles/15090809-using-context-with-the-build-pull-requests-from-forked-repositories).
-          filters:
-            branches:
-              ignore: /pull\/[0-9]+/
-      # NOTE: A forked pull request's uploads, without the context or a token (see `codecov.sh`).
-      - coverage:
-          name: coverage-fork
-          requires: *coverage-requires
-          filters:
-            branches:
-              only: /pull\/[0-9]+/
       - test-bundle:
           requires:
             - build
       - test-browser:
           name: test-browser-<< matrix.browser >>
           context: flakiness
-          filters: *not-fork
-          matrix:
-            parameters:
-              browser: [chromium, firefox, webkit]
-      - test-browser:
-          name: test-browser-<< matrix.browser >>
-          filters: *fork
           matrix:
             parameters:
               browser: [chromium, firefox, webkit]
@@ -401,4 +381,63 @@ workflows:
           requires:
             - benchmarks-report
             # NOTE: So the tests' page never lands over the whole one.
+            - deploy-reports
+  # NOTE: The forked pull requests' copy of `ci`, see the note on its `test`. The same jobs, names and
+  # requirements, without the `flakiness` context, and `coverage-fork` for `coverage` (no `codecov`
+  # context or token, see `codecov.sh`). Keep the two in sync.
+  ci-fork:
+    when:
+      matches:
+        pattern: "^pull/[0-9]+$"
+        value: << pipeline.git.branch >>
+    jobs:
+      - analyze
+      - build
+      - test
+      - coverage:
+          name: coverage-fork
+          requires:
+            - test:
+                - success
+                - failed
+            - test-browser-chromium:
+                - success
+                - failed
+            - test-browser-firefox:
+                - success
+                - failed
+            - test-browser-webkit:
+                - success
+                - failed
+      - test-bundle:
+          requires:
+            - build
+      - test-browser:
+          name: test-browser-<< matrix.browser >>
+          matrix:
+            parameters:
+              browser: [chromium, firefox, webkit]
+      - reports:
+          requires:
+            - build
+            - test:
+                - success
+                - failed
+      - benchmarks:
+          requires:
+            - build
+      - benchmarks-report:
+          requires:
+            - reports
+            - benchmarks
+      - deploy-reports:
+          context: igan-reports
+          requires:
+            - reports
+      - deploy-reports:
+          name: deploy-benchmarks
+          latest: true
+          context: igan-reports
+          requires:
+            - benchmarks-report
             - deploy-reports
