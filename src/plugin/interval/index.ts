@@ -229,7 +229,9 @@ declare module "yugajs" {
        *
        * NOTE: A custom locale whose name isn't a BCP 47 tag formats in English. Invalid options
        * (`Intl` throws) are the default ones. Dates ICU can't write in the calendar (Chinese ones
-       * past the year 80,000) are Gregorian.
+       * past the year 80,000) are Gregorian. A registered custom calendar
+       * (`yugajs/extension/custom-chronology`) isn't known to `Intl`: its range is
+       * `format("YYYY-MM-DD")` in its dates, whatever the options.
        */
       formatRange(options?: Intl.DateTimeFormatOptions): string;
     }
@@ -797,6 +799,10 @@ class Interval {
     let format;
 
     if (!this.isValid()) return invalid;
+
+    // NOTE: `Intl` doesn't know a registered custom calendar (`yugajs/extension/custom-chronology`),
+    // the ends are written by `format("YYYY-MM-DD")`, in its dates.
+    if (factory.$.calendar.known?.(this.start.$k)) return this.format("YYYY-MM-DD");
 
     try {
       format = formatter(this.start, options);

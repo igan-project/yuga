@@ -2202,3 +2202,43 @@ describe("A Date-backed system time zone", () => {
     expect(date.format("N")).toBe("Reiwa");
   });
 });
+
+describe("The known and names hooks of yuga.$.calendar", () => {
+  const hooks = yuga.$.calendar;
+
+  afterEach(() => {
+    delete hooks.known;
+    delete hooks.names;
+  });
+
+  it("should take an id known by the hook as it is, and any other as Temporal's", () => {
+    // NOTE: Temporal's id of `"islamicc"` is `"islamic-civil"`.
+    expect(yuga.chronology("islamicc")).toBe("islamic-civil");
+
+    hooks.known = (id) => id === "islamicc";
+
+    expect(yuga.chronology("islamicc")).toBe("islamicc");
+    expect(yuga.chronology("hebrew")).toBe("hebrew");
+    expect(yuga.chronology("not-a-calendar" as never)).toBe("hebrew");
+
+    hooks.known = () => undefined;
+
+    expect(yuga.chronology("persian")).toBe("persian");
+  });
+
+  it("should write the month and era names the hook returns, and Intl's for undefined", () => {
+    // NOTE: Not the arithmetic calendars (Persian), their names are read once and kept.
+    const date = yuga.utc("2024-03-20").chronology("chinese");
+    const before = date.format("MMMM N");
+
+    hooks.names = (_, type, style, withDay, locale) =>
+      type === "era" ? "E" : [style, withDay, locale].join(" ");
+
+    expect(date.format("MMMM|MMM|N|NNNN")).toBe("long false en|short false en|E|E");
+    expect(date.format("D MMMM")).toBe("11 long true en");
+
+    hooks.names = () => undefined;
+
+    expect(date.format("MMMM N")).toBe(before);
+  });
+});

@@ -152,6 +152,11 @@ const cached = <T>(cache: Map<string, T>, key: string, build: () => T): T => {
 const canonicals = new Map<string, string>();
 
 /**
+ * `yuga.$.calendar`, set when the extension is installed (`known` and `names` are read from it).
+ */
+let calendars: yuga.Utils["calendar"] = { id: "" };
+
+/**
  * Temporal's id of a calendar (`"islamicc"` is `"islamic-civil"`), `""` for an unknown one (or
  * anything but a string, where Temporal throws). Unknown ids aren't kept.
  */
@@ -159,11 +164,15 @@ const canonical = (id: unknown): string => {
   try {
     // NOTE: perf, nothing (most configs) isn't looked up, Temporal throws for it.
     return id
-      ? cached(
-          canonicals,
-          <string>id,
-          () => new Temporal.PlainDate(1970, 1, 1, <string>id).calendarId
-        )
+      ? calendars.known?.(<string>id)
+        ? typeof id === "string"
+          ? id.toLowerCase()
+          : ""
+        : cached(
+            canonicals,
+            <string>id,
+            () => new Temporal.PlainDate(1970, 1, 1, <string>id).calendarId
+          )
       : "";
   } catch {
     return "";
@@ -305,6 +314,8 @@ const elapsed = (year: number): number => {
  * arithmetic a few.
  */
 const arithmetic: Record<string, Arithmetic | undefined> = {
+  // NOTE: Own ids only (`valueOf` is a registered calendar's id too).
+  __proto__: <never>null,
   japanese: gregorian(0),
   buddhist: gregorian(543),
   roc: gregorian(-1911),
@@ -699,6 +710,7 @@ const instancePartOf = (
   style: "long" | "short",
   withDay?: boolean
 ): string =>
+  calendars.names?.(instance, type, style, withDay, locale.name) ??
   partOf(
     locale,
     idOf(instance.$k) || "gregory",
@@ -707,7 +719,8 @@ const instancePartOf = (
     type,
     style,
     withDay
-  ) ?? (type === "month" ? String(instance.M + 1) : "");
+  ) ??
+  (type === "month" ? String(instance.M + 1) : "");
 
 /**
  * The month names of a locale and an arithmetic calendar, by style and template form and by the
@@ -786,6 +799,7 @@ export const chronology: yuga.Extension<undefined> = (_, Yuga, factory) => {
   const { prototype } = Yuga;
   const { calendar: hooks, formatToken, isoWallOf } = factory.$;
 
+  calendars = hooks;
   intlName = factory.$.intlName;
   guess = <typeof guess>factory.tz.guess;
   const { daysInMonth } = prototype;
@@ -1291,9 +1305,11 @@ export const chronology: yuga.Extension<undefined> = (_, Yuga, factory) => {
       const other = formatToken(
         token,
         (instance, locale, format) =>
-          idOf(instance.$k)
+          // NOTE: A calendar with its own names (a registered one, built in or not) comes first.
+          calendars.names?.(instance, "month", style, inDate, locale.name) ??
+          (idOf(instance.$k)
             ? monthName(instance, locale, style, inDate)
-            : other!(instance, locale, format),
+            : other!(instance, locale, format)),
         inDate
       );
     }
