@@ -21,9 +21,66 @@ yuga("2024-01-31").add(1, "month").format("dddd, MMMM D"); // "Thursday, Februar
 yuga().tz("Asia/Tokyo").locale("fr").format("dddd D MMMM, HH:mm");
 ```
 
+## Requirements
+
+yuga needs the native `Temporal` API: Node.js 26+, Chromium 159, Firefox 159 or Safari 27.2. It doesn't bundle a polyfill. Elsewhere, load [`temporal-polyfill`](https://www.npmjs.com/package/temporal-polyfill) once, before anything imports yugajs:
+
+```ts
+import "temporal-polyfill/global"; // defines globalThis.Temporal only when it's missing
+import { yuga } from "yugajs";
+```
+
+Locales built from a language tag also read `Intl.Locale#getWeekInfo`, with the same minimums. See [Install](https://yuga.igan.dev/start/install/#requirements) for its polyfill.
+
 **Why not just use Temporal?** Temporal has no format tokens, throws on loose strings, and its only start of a unit is `startOfDay()`. yuga adds those, makes calendars and durations easier to work with, and keeps the Day.js API, so moving from Day.js takes far less work than a rewrite. [More on when each fits](https://yuga.igan.dev/about/why-not-temporal/).
 
-[Start here](https://yuga.igan.dev/start/install/), or [move from Day.js](https://yuga.igan.dev/migrate/from-dayjs/). Every push's tests, benchmarks and bundle size are on [vitest.igan.dev/yuga](https://vitest.igan.dev/yuga/).
+## Where Day.js gets it wrong
+
+Day.js's `timezone` plugin carries one offset on the instance, so arithmetic that crosses a DST change lands on the wrong instant or on a time that doesn't exist. yuga reads the zone's real offset at every step. Each result below was run with Day.js 1.11.23 and yuga, in `TZ=UTC` and `TZ=Asia/Tokyo` (same output in both):
+
+```ts
+import dayjs from "dayjs";
+import utc from "dayjs/plugin/utc.js";
+import timezone from "dayjs/plugin/timezone.js";
+import { yuga } from "yugajs";
+
+dayjs.extend(utc).extend(timezone); // yuga has time zones in core
+
+const f = "YYYY-MM-DD HH:mm Z";
+
+// Add a day across the New York spring-forward (2024-03-10)
+dayjs.tz("2024-03-09 12:00", "America/New_York").add(1, "day").format(f); // "2024-03-10 12:00 -05:00" (that's 13:00 EDT)
+yuga.tz("2024-03-09 12:00", "America/New_York").add(1, "day").format(f); // "2024-03-10 12:00 -04:00"
+
+// Add an hour across it
+dayjs.tz("2024-03-10 01:30", "America/New_York").add(1, "hour").format(f); // "2024-03-10 02:30 -05:00" (a time that doesn't exist)
+yuga.tz("2024-03-10 01:30", "America/New_York").add(1, "hour").format(f); // "2024-03-10 03:30 -04:00"
+
+// Convert a moment to a zone, then add a day
+dayjs("2024-03-10T06:30:00Z").tz("America/New_York").add(1, "day").format(f); // "2024-03-11 01:30 -05:00"
+yuga("2024-03-10T06:30:00Z").tz("America/New_York").add(1, "day").format(f); // "2024-03-11 01:30 -04:00"
+
+// Start of a day whose midnight doesn't exist (Sao Paulo, 2018-11-04)
+dayjs.tz("2018-11-04 12:00", "America/Sao_Paulo").startOf("day").format(f); // "2018-11-04 00:00 -03:00" (skipped by the clocks)
+yuga.tz("2018-11-04 12:00", "America/Sao_Paulo").startOf("day").format(f); // "2018-11-04 01:00 -02:00"
+```
+
+The rest of the differences, each on purpose, are on the [Day.js parity](https://yuga.igan.dev/about/dayjs-parity/) page.
+
+## Cost
+
+Brotli size of a typical import (a zoned `add` and `format`), each bundled and minified with Rolldown for the browser, except yuga's core, which is the published `dist/index.js` (9,278 B):
+
+|                                    | Brotli                              | Needs a Temporal polyfill      | Time zones built in   | Immutable           |
+| ---------------------------------- | ----------------------------------- | ------------------------------ | --------------------- | ------------------- |
+| yuga                               | 9.3 kB                              | Only without native `Temporal` | Yes                   | Yes                 |
+| Day.js (core + `utc` + `timezone`) | 4.4 kB (core alone 2.8 kB)          | No                             | Plugins, over `Intl`  | Yes                 |
+| date-fns (`format`, `addDays`)     | 4.9 kB (6.3 kB with `@date-fns/tz`) | No                             | Add-on `@date-fns/tz` | Yes (plain `Date`s) |
+| Luxon (`DateTime`)                 | 19.6 kB                             | No                             | Yes, over `Intl`      | Yes                 |
+
+yuga is the largest of the small three: it spends bytes on the Day.js API, zones and `Intl` locales. Sizes are for the versions in this repo's `devDependencies`; the live numbers for every module are on [vitest.igan.dev/yuga](https://vitest.igan.dev/yuga/). No speed claims here; the benchmarks are in `benchmarks/`.
+
+[Start here](https://yuga.igan.dev/start/install/), or [move from Day.js](https://yuga.igan.dev/migrate/from-dayjs/). Every push's tests, benchmarks and bundle size are on [vitest.igan.dev/yuga](https://vitest.igan.dev/yuga/). To help, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 <br>
 

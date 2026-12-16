@@ -1108,12 +1108,13 @@ describe("observable", () => {
     it.skipIf(browser)("should add observe when another plugin comes in between", async () => {
       const fresh = await load("observable");
 
-      fresh.plug(() => {});
+      // NOTE: While it waits for recurrence, `plug` still returns the factory to chain on.
+      expect(fresh.plug(() => {})).toBe(fresh);
       expect("recurrence" in fresh).toBe(false);
 
       const { recurrence: plugin } = await import("@/plugin/recurrence/index.js");
 
-      fresh.plug(<yuga.Plugin<undefined>>plugin);
+      expect(fresh.plug(<yuga.Plugin<undefined>>plugin)).toBe(fresh);
 
       expect(fresh.recurrence("FREQ=DAILY").observe).toBeTypeOf("function");
     });
