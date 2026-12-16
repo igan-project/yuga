@@ -522,3 +522,128 @@ dayjs();
     ).toContain("ESM only");
   });
 });
+
+const stable = (source: string, path?: string): string => {
+  const once = migrate(source, path);
+  expect(run(once, path).output).toBeUndefined();
+  return once;
+};
+
+describe("review fixes", () => {
+  test("a function-scoped require is rewritten in place, its uses renamed in that scope", () => {
+    const output = stable(code`
+function f() {
+  const dayjs = require("dayjs");
+  return dayjs();
+}
+const g = () => {
+  const d = require("dayjs");
+  return d().add(1, "day");
+};
+`);
+    expect(output).toContain(`const yuga = require("yugajs").yuga;`);
+    expect(output).toContain("return yuga();");
+    expect(output).toContain(`return yuga().add(1, "day");`);
+    expect(output).not.toContain(`require("dayjs")`);
+    expect(todos(output).filter((t) => t.includes("ESM only"))).toHaveLength(2);
+  });
+
+  test("a nested require does not rename outer uses", () => {
+    const output = stable(code`
+import dayjs from "dayjs";
+function f() {
+  const dayjs = require("dayjs");
+  return dayjs();
+}
+dayjs();
+`);
+    expect(output).toContain("return yuga();");
+    expect(output).toMatch(/^yuga\(\);$/m);
+    expect(output).not.toContain("dayjs");
+  });
+
+  test("a namespace import: ns.default is the factory", () => {
+    const output = stable(
+      `import * as dayjs from "dayjs";\ndayjs.default();\nconst x = dayjs.default;\n`
+    );
+    expect(output).toContain("yuga();");
+    expect(output).toContain("const x = yuga;");
+    expect(output).not.toContain("default");
+  });
+
+  test("a namespace import with other named imports", () => {
+    const output = stable(
+      `import * as d2 from "dayjs";\nimport { extend } from "dayjs";\nd2.default();\nd2.other();\n`
+    );
+    expect(output).not.toContain("d2");
+    expect(output).toContain("yuga();");
+    expect(output).toContain("yuga.other();");
+    expect(output).toContain(`import { extend } from "dayjs";`);
+  });
+
+  test("inline and .default plugins go through the mapping", () => {
+    const output = stable(code`
+import dayjs from "dayjs";
+dayjs.extend(require("dayjs/plugin/utc"));
+dayjs.extend(require("dayjs/esm/plugin/timezone").default);
+dayjs.extend(require("dayjs/plugin/relativeTime").default);
+dayjs.extend(require("dayjs/plugin/duration"));
+`);
+    expect(output).toContain(`import { relativeTime } from "yugajs/extension/relative-time";`);
+    expect(output).toContain("yuga.extend(relativeTime).plug(duration);");
+    expect(output).not.toContain("custom");
+    expect(output).not.toContain("dayjs/plugin");
+  });
+
+  test("a plugin declared with require().default", () => {
+    const output = stable(code`
+import dayjs from "dayjs";
+const rt = require("dayjs/plugin/relativeTime").default;
+const utc = require("dayjs/plugin/utc");
+dayjs.extend(rt);
+dayjs.extend(utc);
+`);
+    expect(output).toContain("yuga.extend(relativeTime);");
+    expect(output).not.toContain('require("dayjs');
+  });
+
+  test("a mapped plugin used elsewhere says which yuga import replaces it", () => {
+    const output = migrate(code`
+import dayjs from "dayjs";
+import rt from "dayjs/plugin/relativeTime";
+dayjs.extend(rt);
+foo(rt);
+`);
+    expect(todos(output).join("\n")).toContain(
+      `import { relativeTime } from "yugajs/extension/relative-time"`
+    );
+  });
+
+  test("type references: declare module, import() types, JSDoc", () => {
+    const ts = stable(code`
+import dayjs from "dayjs";
+type T = import("dayjs").Dayjs;
+type P = import("dayjs").ConfigType;
+declare module "dayjs" {
+  interface Dayjs {
+    foo(): string;
+  }
+}
+dayjs();
+`);
+    expect(ts).toContain(`type T = import("yugajs").Yuga;`);
+    expect(ts).toContain(`type P = import("yugajs").yuga.Parsable;`);
+    expect(todos(ts).join("\n")).toContain(`declare module "yugajs"`);
+    const js = stable(
+      `import dayjs from "dayjs";\n/** @type {import("dayjs").Dayjs} */\nlet d = dayjs();\n`,
+      "a.js"
+    );
+    expect(js).toContain(`@type {import("yugajs").Yuga}`);
+  });
+
+  test("let and var keep their kind", () => {
+    const output = stable(`let dayjs = require("dayjs");\ndayjs = other;\nvar x = 1;\n`);
+    expect(output).toContain(`let yuga = require("yugajs").yuga;`);
+    expect(stable(`var dayjs = require("dayjs");\ndayjs();\n`)).toContain(`var yuga = require`);
+  });
+});
