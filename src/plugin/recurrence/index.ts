@@ -449,9 +449,10 @@ declare module "yugajs" {
        * Whether this rule and another share an instant, decided by generating both and merging them
        * (it needs no other plugin). With a `duration` on both rules the occurrences are windows,
        * `[start, start + duration)`, and they conflict when the windows overlap: one that ends
-       * exactly where the other starts doesn't, as `Interval#overlaps` of the interval plugin.
-       * Without, they conflict when an occurrence of each is at the same moment. It works across
-       * time zones and never throws.
+       * exactly where the other starts doesn't, as `Interval#overlaps` of the interval plugin. A
+       * rule without a `duration` has occurrences of no length, which conflict with a window that
+       * holds them (at its start too, not at its end) and with an occurrence at the same moment. It
+       * works across time zones and never throws.
        *
        * `decided` is `false` when it stopped at the safety caps (`maxOccurrences`, or the end of
        * the rule's search at `maxIterations`) before it reached the end of both rules, e.g. two
@@ -1087,6 +1088,9 @@ const positionsOf = (
   return [[...new Set(epochs)].toSorted(ascending), walls];
 };
 
+// NOTE: Whether the last `expand` ended at a safety cap (`conflicts` tells it from the end of a rule).
+let cut = false;
+
 /**
  * The rule's occurrences in its periods `index` to `end` (excluded), from its start and up to its
  * `until`, without `count`, `dates` and `except`.
@@ -1129,7 +1133,11 @@ function* expand(
 
   while (index < end) {
     // NOTE: The safety caps end a search that finds nothing (a rule that never matches).
-    if (scanned[0] > rule.maxIterations || scanned[1] > rule.maxCandidates) return;
+    if (scanned[0] > rule.maxIterations || scanned[1] > rule.maxCandidates) {
+      cut = true;
+
+      return;
+    }
 
     let first: number;
     let last: number;
@@ -1544,6 +1552,8 @@ class Recurrence {
   declare $r: Compiled;
   declare $c: yugaType.Yuga[] | undefined;
   declare $g: Iterator<yugaType.Yuga, void> | undefined;
+  // NOTE: Whether the expansion of `$g` ended at a safety cap.
+  declare $k: boolean | undefined;
 
   constructor(text: string | yugaType.RecurrenceOptions, at?: yugaType.Parsable) {
     // NOTE: An invalid rule (RFC 5545 text or options it can't read) has the options as given and
@@ -1677,10 +1687,9 @@ class Recurrence {
 
     if (!this.$r || !(other instanceof Recurrence) || !other.$r) return result;
 
-    // NOTE: Windows only when both rules last, else the instants (a window of no length).
-    const windows = !!this.$u && !!other.$u;
+    // NOTE: A rule without a duration has windows of no length (instants).
     const sides = [this, other].map((rule) => {
-      const [days, ms] = (windows && rule.$u) || [0, 0];
+      const [days, ms] = rule.$u || [0, 0];
       const { maxOccurrences } = rule.$r;
       const iterator = stream(rule, -Infinity);
       let seen = 0;
@@ -1690,10 +1699,18 @@ class Recurrence {
         at: undefined as yugaType.Yuga | undefined,
         end: 0,
         next() {
+          cut = false;
+
           const { done, value } = iterator.next();
 
           if (done || ++seen > maxOccurrences) {
-            side.capped = !done || endless(rule) || (rule.$r.count ?? 0) > maxOccurrences;
+            // NOTE: Or a search that ended at `maxIterations` or `maxCandidates` (of a rule with
+            // a `count`, the one that ended its occurrences).
+            side.capped =
+              !done ||
+              endless(rule) ||
+              (rule.$r.count ?? 0) > maxOccurrences ||
+              (rule.$r.maxIterations >= 0 && (rule.$r.count === null ? cut : !!rule.$k));
             side.at = undefined;
           } else {
             side.at = value;
@@ -1709,7 +1726,7 @@ class Recurrence {
     const [a, b] = sides as [(typeof sides)[0], (typeof sides)[0]];
 
     while (a.at && b.at) {
-      if (a.at.$e < b.end + +!windows && b.at.$e < a.end + +!windows) {
+      if ((a.at.$e < b.end && b.at.$e < a.end) || a.at.$e === b.at.$e) {
         result.conflict = result.decided = true;
         result.at = a.at.$e > b.at.$e ? a.at : b.at;
 
@@ -1954,10 +1971,14 @@ const cachedAt = (recurrence: Recurrence, at: number): yugaType.Yuga | undefined
   }
 
   while (cache.length <= at && recurrence.$g) {
+    cut = false;
+
     const { done, value } = recurrence.$g.next();
 
-    if (done) recurrence.$g = undefined;
-    else cache.push(value);
+    if (done) {
+      recurrence.$g = undefined;
+      recurrence.$k = cut;
+    } else cache.push(value);
   }
 
   return cache[at];

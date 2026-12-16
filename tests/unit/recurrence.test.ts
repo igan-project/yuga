@@ -2999,6 +2999,9 @@ describe("Durations (#302)", () => {
   });
 });
 
+const wall = (time: string) =>
+  yuga.recurrence({ freq: "daily" }, yuga.tz(`2024-03-29 ${time}`, "Europe/Paris"));
+
 const makeRule = (options: yuga.RecurrenceOptions, start: string) =>
   yuga.recurrence(options, start);
 
@@ -3094,14 +3097,29 @@ describe("conflicts", () => {
     expect(long.conflicts(short).at!.format("YYYY-MM-DD HH:mm")).toBe("2024-01-02 12:00");
   });
 
-  it("should compare instants when only one rule has a duration", () => {
-    const a = makeRule({ freq: "daily", duration: "PT2H" }, "2024-01-01 09:00");
-    const b = makeRule({ freq: "daily", count: 3 }, "2024-01-01 10:00");
+  it("should read a rule without a duration as instants in a window", () => {
+    const window = makeRule({ freq: "daily", duration: "PT2H" }, "2024-01-01 09:00");
+    const instants = (time: string) => makeRule({ freq: "daily", count: 3 }, `2024-01-01 ${time}`);
 
-    expect(a.conflicts(b).conflict).toBe(false);
-    expect(a.conflicts(makeRule({ freq: "daily", count: 3 }, "2024-01-01 09:00")).conflict).toBe(
-      true
+    expect(window.conflicts(instants("10:00")).at!.format("YYYY-MM-DD HH:mm")).toBe(
+      "2024-01-01 10:00"
     );
+    expect(instants("10:00").conflicts(window).conflict).toBe(true);
+    expect(window.conflicts(instants("09:00")).at!.format("HH:mm")).toBe("09:00");
+    expect(window.conflicts(instants("11:00")).conflict).toBe(false);
+    expect(window.conflicts(instants("08:59")).conflict).toBe(false);
+  });
+
+  it("should read a zero duration as instants", () => {
+    const zero = (time: string) =>
+      makeRule({ freq: "daily", count: 3, duration: "PT0S" }, `2024-01-01 ${time}`);
+    const window = makeRule({ freq: "daily", duration: "PT2H" }, "2024-01-01 09:00");
+
+    expect(zero("10:00").conflicts(zero("10:00")).conflict).toBe(true);
+    expect(zero("10:00").conflicts(zero("10:01")).conflict).toBe(false);
+    expect(zero("10:00").conflicts(window).conflict).toBe(true);
+    expect(zero("11:00").conflicts(window).conflict).toBe(false);
+    expect(zero("09:00").conflicts(window).conflict).toBe(true);
   });
 
   it("should walk rules with bySetPos", () => {
@@ -3109,10 +3127,10 @@ describe("conflicts", () => {
       { freq: "monthly", byDay: ["FR"], bySetPos: -1 },
       "2024-01-01 09:00"
     );
-    const thirtyFirst = makeRule({ freq: "monthly", byMonthDay: 29 }, "2024-01-01 09:00");
+    const twentyNinth = makeRule({ freq: "monthly", byMonthDay: 29 }, "2024-01-01 09:00");
 
     // NOTE: Friday 2024-03-29 is the last Friday of March and the 29th.
-    expect(lastFriday.conflicts(thirtyFirst).at!.format("YYYY-MM-DD")).toBe("2024-03-29");
+    expect(lastFriday.conflicts(twentyNinth).at!.format("YYYY-MM-DD")).toBe("2024-03-29");
   });
 
   it("should conflict across time zones and DST", () => {
@@ -3133,6 +3151,54 @@ describe("conflicts", () => {
         )
         .at!.format("YYYY-MM-DD")
     ).toBe("2024-03-31");
+  });
+
+  it("should skip excluded occurrences and meet at the extra dates", () => {
+    const daily = makeRule({ freq: "daily", count: 3 }, "2024-01-01 09:00");
+    const excluded = makeRule(
+      { freq: "daily", count: 3, except: ["2024-01-01 09:00", "2024-01-02 09:00"] },
+      "2024-01-01 09:00"
+    );
+    const extra = makeRule({ freq: "daily", count: 1, dates: ["2024-01-03 09:00"] }, "2024-02-01");
+
+    expect(daily.conflicts(excluded).at!.format("YYYY-MM-DD")).toBe("2024-01-03");
+    expect(
+      makeRule(
+        { freq: "daily", count: 2, except: ["2024-01-01 09:00", "2024-01-02 09:00"] },
+        "2024-01-01 09:00"
+      ).conflicts(daily)
+    ).toEqual({ conflict: false, decided: true, at: null });
+    expect(daily.conflicts(extra).at!.format("YYYY-MM-DD")).toBe("2024-01-03");
+  });
+
+  it("should follow the wall clock through a DST gap and a repeated hour", () => {
+    const gap = wall("02:30").conflicts(wall("03:30"));
+
+    // NOTE: 02:30 doesn't exist on 2024-03-31, it moves to 03:30.
+    expect(gap.at!.format("YYYY-MM-DD HH:mm")).toBe("2024-03-31 03:30");
+    expect(gap.decided).toBe(true);
+
+    const utc = yuga.recurrence({ freq: "daily" }, yuga.tz("2024-10-20 01:30", "UTC"));
+    const france = yuga.recurrence({ freq: "daily" }, yuga.tz("2024-10-20 02:30", "Europe/Paris"));
+
+    // NOTE: 02:30 is 00:30 UTC until the clocks go back (the first of the two 02:30 on
+    // 2024-10-27), then 01:30 UTC.
+    expect(utc.conflicts(france).at!.toISOString()).toBe("2024-10-28T01:30:00.000Z");
+  });
+
+  it("should not decide when a search with an until or a count stops at maxIterations", () => {
+    const options = { freq: "yearly", byMonth: [2], byMonthDay: [29], byDay: ["MO"] } as const;
+    const long = makeRule({ freq: "daily", count: 20000 }, "2024-01-01 09:00");
+
+    for (const end of [{ until: "9000-01-01" }, { count: 3 }]) {
+      const capped = makeRule({ ...options, ...end, maxIterations: 5 }, "2024-01-01 09:00");
+      const open = makeRule({ ...options, ...end }, "2024-01-01 09:00");
+
+      expect(capped.conflicts(long)).toEqual({ conflict: false, decided: false, at: null });
+      expect(long.conflicts(capped).decided).toBe(false);
+      // NOTE: The same rule at the default caps reaches 2044-02-29.
+      expect(open.conflicts(long).decided).toBe(true);
+    }
   });
 
   it("should never throw on an invalid rule or argument", () => {
