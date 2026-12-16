@@ -149,8 +149,11 @@ const once = (wall: Temporal.PlainDateTime) => {
  * (`en`'s weeks start on Sunday), as Temporal reads them. A day starts at its first instant (a DST
  * gap at midnight moves it), an hour, minute or second at its wall clock's floor.
  */
-const temporalBounds = (epoch: number, unit: string): [number, number] => {
-  const zone = Temporal.Now.timeZoneId();
+const temporalBounds = (
+  epoch: number,
+  unit: string,
+  zone = Temporal.Now.timeZoneId()
+): [number, number] => {
   const instant = Temporal.Instant.fromEpochMilliseconds(epoch).toZonedDateTimeISO(zone);
 
   if (unit === "h" || unit === "m" || unit === "s") {
@@ -941,15 +944,22 @@ describe("Manipulate", () => {
         ],
       ];
 
-      for (const [zone, at, unit, start, end] of cases) {
-        useSystemZone(zone);
+      // NOTE: A browser can't set the system's time zone, the zone is named there.
+      const settable = "process" in globalThis;
 
+      for (const [zone, at, unit, start, end] of cases) {
         const epoch = Date.parse(at);
         const bounds = [Date.parse(start), Date.parse(end)];
+        const instances = [yuga.tz(epoch, zone)];
 
-        expect(temporalBounds(epoch, unit)).toEqual([bounds[0], bounds[1]! + 1]);
+        expect(temporalBounds(epoch, unit, zone)).toEqual([bounds[0], bounds[1]! + 1]);
 
-        for (const instance of [yuga.tz(epoch, zone), yuga(epoch)]) {
+        if (settable) {
+          useSystemZone(zone);
+          instances.push(yuga(epoch));
+        }
+
+        for (const instance of instances) {
           expect([+instance.startOf(unit as "h"), +instance.endOf(unit as "h")]).toEqual(bounds);
         }
       }
