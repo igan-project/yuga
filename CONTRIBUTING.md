@@ -1,0 +1,65 @@
+# Contributing to yuga
+
+Thanks for helping. yuga is the Day.js API on the native `Temporal` API; most work is a bug fix, a Day.js difference, or an extension or plugin.
+
+## Setup
+
+You need Node.js 26 (`.nvmrc`; 26 has native `Temporal`) and [pnpm](https://pnpm.io).
+
+```sh
+pnpm install --frozen-lockfile
+pnpm check
+```
+
+## Scripts
+
+| Script            | What it does                                                                                                |
+| ----------------- | ----------------------------------------------------------------------------------------------------------- |
+| `pnpm test`       | Unit and bundle tests (Vitest).                                                                             |
+| `pnpm test:raw`   | Unit tests only, without the bundle tests.                                                                  |
+| `pnpm bench`      | Bundle benchmarks (Vitest bench).                                                                           |
+| `pnpm check`      | Everything CI runs: tests, coverage, spell, lint, knip, format, types, build. Run it before a pull request. |
+| `pnpm lint`       | oxlint (`pnpm lint:fix` fixes what it can).                                                                 |
+| `pnpm format`     | oxfmt, writes the files (`pnpm format:check` only checks).                                                  |
+| `pnpm spell`      | cspell over the repo and `.changeset/`. Add real words to `.cspell.json`.                                   |
+| `pnpm knip`       | Finds unused files, exports and dependencies.                                                               |
+| `pnpm typescript` | `tsc` for the source and the tests.                                                                         |
+| `pnpm build`      | Builds `dist/` with tsdown.                                                                                 |
+
+Filter tests with `pnpm test:raw -t "name"`, or pass a file path.
+
+## Changesets
+
+Every change that affects users needs a changeset:
+
+```sh
+pnpm changeset
+```
+
+Pick `yugajs`, the bump (`patch` for a fix or speedup, `minor` for a feature or a break while we're below 1.0), and write one or two plain sentences about what changed for the user. Look at the files in `.changeset/` for the style. Docs-only and CI-only changes don't need one.
+
+## Extensions and plugins
+
+yuga has two kinds of add-on, both optional imports so core stays small:
+
+- An **extension** (`yugajs/extension/<name>`, made with `defineExtension`, installed with `yuga.extend`) adds to the instance class: new methods on `yuga()` values, like `isToday` or `relativeTime`.
+- A **plugin** (`yugajs/plugin/<name>`, made with `definePlugin`, installed with `yuga.plug`) adds to the factory: functions on `yuga` itself, or new types, like `minMax`, `duration` or `recurrence`.
+
+Both return the factory, so installs chain: `yuga.extend(a).extend(b).plug(c)`. Where Day.js has a plugin for it, match its behaviour. Put something in core only if most users need it. Each one lives in `src/extension/<name>/` or `src/plugin/<name>/` with an `index.ts`, and has a budget in `tests/bundle/size-budgets.json`.
+
+## Project rules
+
+- **Never throw, hang or crash**, even where Day.js throws. Bad input returns an invalid instance, `NaN`, `false` or `[]`.
+- **APIs with no value return `null`**, not `undefined`.
+- **Tests live with their module.** Add cases to the module's own test file in `tests/unit`; no cross-cutting test files.
+- **Zone-dependent tests** use Day.js as the oracle for API behaviour and `Temporal` for offsets, DST and local mean time.
+- **Core has a size budget**: brotli, capped at 9,300 B for `index` in `tests/bundle/size-budgets.json`. Extensions and plugins may grow, but each has its own budget.
+- **Pre-1.0, breaking changes remove the old API outright.** No deprecated aliases.
+
+## Issues and discussions
+
+- A bug, a feature or plugin request, or a Day.js difference: [open an issue](https://github.com/igan-project/yuga/issues/new/choose) and fill in the template (`.github/ISSUE_TEMPLATE`). Check the [Day.js parity](https://yuga.igan.dev/about/dayjs-parity/) page first: many differences are on purpose.
+- A question or an idea to talk through first: [start a discussion](https://github.com/igan-project/yuga/discussions) (Q&A or Ideas).
+- A security problem: report it [privately](https://github.com/igan-project/yuga/security/advisories/new), never in a public issue.
+
+New here? Open a [discussion](https://github.com/igan-project/yuga/discussions) and say what you'd like to work on, and we'll point you at a good first change.
