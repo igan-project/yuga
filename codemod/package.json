@@ -1,0 +1,20 @@
+{
+  "name": "@igan/yuga-codemod",
+  "version": "0.0.0",
+  "private": true,
+  "description": "A codemod from Day.js to yugajs: rewrites imports and plugin setup, flags behavior differences",
+  "license": "MIT",
+  "bin": {
+    "yuga-codemod": "./src/cli.ts"
+  },
+  "type": "module",
+  "scripts": {
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "jscodeshift": "17.3.0"
+  },
+  "devDependencies": {
+    "@types/jscodeshift": "17.3.0"
+  }
+}
