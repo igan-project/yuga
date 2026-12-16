@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import Reporter from "../../.circleci/flakiness.ts";
 
@@ -11,46 +11,16 @@ const options = () => {
 
   return reporter[Object.keys(reporter).find((key) => key.endsWith("options")) ?? ""] ?? {};
 };
-const saved = process.env["IGAIDE_ACCESS_TOKEN"];
-/**
- * Sets (or, with `undefined`, removes) the token of the environment.
- */
-const token = (value: string | undefined) => {
-  if (value === undefined) delete process.env["IGAIDE_ACCESS_TOKEN"];
-  else process.env["IGAIDE_ACCESS_TOKEN"] = value;
-};
-
-afterEach(() => {
-  token(saved);
-});
 
 describe("flakiness reporter", () => {
   it("should report to the Igan/yuga project", () => {
     expect(options()["flakinessProject"]).toBe("Igan/yuga");
   });
 
-  it("should take the token from IGAIDE_ACCESS_TOKEN", () => {
-    token("secret");
-
-    expect(options()["token"]).toBe("secret");
-  });
-
-  it("should have no token (the upload is skipped) when IGAIDE_ACCESS_TOKEN is unset or empty", () => {
-    for (const value of ["", undefined]) {
-      token(value);
-
-      expect(options()["token"]).toBeUndefined();
-    }
+  it("should leave the token to the reporter (FLAKINESS_ACCESS_TOKEN), not pass one", () => {
+    expect(options()).not.toHaveProperty("token");
   });
 });
-
-/**
- * The steps of a config that pass the Flakiness.io reporter on the command line.
- */
-const commands = (file: string) =>
-  read(file)
-    .split(/\n(?= {6}- run:)/)
-    .filter((step) => step.includes("--reporter=./.circleci/flakiness.ts"));
 
 describe("CI wiring", () => {
   it("should title every run that reports", () => {

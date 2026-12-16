@@ -14,7 +14,7 @@
     "test:raw": {},
     "test:coverage": {
       "outputs": ["coverage/**", "test-results/**", ".vitest-reports/**"],
-      "passThroughEnv": ["IGAIDE_ACCESS_TOKEN", "FLAKINESS_TITLE"]
+      "passThroughEnv": ["FLAKINESS_ACCESS_TOKEN", "FLAKINESS_TITLE"]
     },
     "test:bundle": { "dependsOn": ["build"] },
     "mutation": { "cache": false },
