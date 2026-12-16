@@ -173,6 +173,12 @@ jobs:
       - run:
           name: Test Bundle ⚗️
           command: pnpm turbo test:bundle
+      - run:
+          name: Package Lint 📦
+          # NOTE: publint and Are the Types Wrong? on the packed `dist` (see `package:check`). The
+          # `esm-only` profile skips the `node10` and CommonJS columns: the build is ES modules only
+          # (`require` works through `require(esm)`, which `tests/bundle/package.test.ts` runs).
+          command: pnpm turbo package:check
       - post
 
   # NOTE: One job per browser, each with the machine to itself: in one job the three shared 4 CPUs, and

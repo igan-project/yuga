@@ -4,10 +4,11 @@ name: Fork Reports 🧾
 # label: its exact commit is pushed to `reports/pr-<number>`, a branch of this repository, which
 # CircleCI builds and publishes at https://vitest.igan.dev/yuga/<sha>/.
 #
-# `pull_request_target` runs this file from `main` with a write token. Nothing from the fork is
-# checked out or run here, its commit is only fetched and pushed.
+# `pull_request_target` runs this file from `main`, with the secrets and a write token (the Igaide
+# GitHub App's: `IGAIDE_CLIENT_ID`, `IGAIDE_PRIVATE_KEY`). Nothing from the fork is checked out or
+# run here, its commit is only fetched and pushed, so the key never meets fork code.
 on:
-  pull_request_target:
+  pull_request_target: # zizmor: ignore[dangerous-triggers] nothing from the fork is checked out or run, its commit is only fetched and pushed (see the note above)
     types:
       - labeled
       - synchronize
@@ -21,12 +22,20 @@ jobs:
       github.event.action == 'labeled' && github.event.label.name == 'publish-reports' &&
       github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
+    # NOTE: The app's token does the writing, `GITHUB_TOKEN` gets nothing.
+    permissions: {}
     steps:
+      - name: Igaide token 🔑
+        id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.IGAIDE_CLIENT_ID }}
+          private-key: ${{ secrets.IGAIDE_PRIVATE_KEY }}
+          permission-contents: write
+
       - name: Push the approved commit 🚚
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ steps.app.outputs.token }}
           REPOSITORY: ${{ github.repository }}
           NUMBER: ${{ github.event.pull_request.number }}
           SHA: ${{ github.event.pull_request.head.sha }}
@@ -57,14 +66,21 @@ jobs:
       github.event.action != 'labeled' &&
       github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      issues: write
-      pull-requests: write
+    permissions: {}
     steps:
+      - name: Igaide token 🔑
+        id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.IGAIDE_CLIENT_ID }}
+          private-key: ${{ secrets.IGAIDE_PRIVATE_KEY }}
+          permission-contents: write
+          permission-issues: write
+          permission-pull-requests: write
+
       - name: Remove the approval 🧹
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ steps.app.outputs.token }}
           REPOSITORY: ${{ github.repository }}
           NUMBER: ${{ github.event.pull_request.number }}
           ACTION: ${{ github.event.action }}
