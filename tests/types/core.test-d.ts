@@ -173,8 +173,12 @@ const extension: yuga.Extension<{ suffix: string }> = (extensionConfig, Class) =
 const plugin: yuga.Plugin<undefined> = (_, yugaFactory) => {
   return yugaFactory();
 };
-yuga.extend(extension, { suffix: "!" });
-yuga.plug(plugin);
+export const chained: yuga.Factory = yuga
+  .extend(extension, { suffix: "!" })
+  .plug(plugin)
+  .extend(extension, {
+    suffix: "?",
+  });
 
 // An instance.
 day.clone();

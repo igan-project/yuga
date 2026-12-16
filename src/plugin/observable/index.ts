@@ -525,8 +525,11 @@ export const observable: yugaType.Plugin<undefined> = (_, yuga, yugaClass) => {
 
   if (!wired())
     yuga.plug = (plugin, ...config) => {
-      plug(plugin, ...config);
+      // NOTE: The factory `plug` returns is passed on, installs still chain while this waits.
+      const factory = plug(plugin, ...config);
 
       if (wired()) yuga.plug = plug;
+
+      return factory;
     };
 };

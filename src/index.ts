@@ -855,6 +855,9 @@ const installed = Symbol();
  * config, extensions patch the prototype and keep the methods they replace.
  *
  * NOTE: perf, the arguments are passed on rather than closed over, no closure per call.
+ *
+ * NOTE: Returns the factory, so installs chain (`yuga.extend(a).extend(b).plug(c)`), the same as
+ * Day.js's `extend`.
  */
 const install = <T, U, V>(
   installable: (config: T, target: U, other: V) => void,
@@ -869,6 +872,8 @@ const install = <T, U, V>(
     marked[installed] = true;
     installable(config as T, target, other);
   }
+
+  return yuga;
 };
 
 yuga.extend = <T>(extension: yuga.Extension<T>, config?: T) =>
@@ -1559,16 +1564,20 @@ declare namespace yuga {
      * does nothing, a later config is ignored (`yuga.extend(relativeTime)` then
      * `yuga.extend(relativeTime, { rounding: Math.floor })` keeps the default rounding), so give
      * the config where the extension is first extended.
+     *
+     * Returns the factory, so installs chain: `yuga.extend(a).extend(b).plug(c)`.
      */
-    extend<T = never>(extension: yuga.Extension<T>, ...args: yuga.ConfigArgs<T>): void;
+    extend<T = never>(extension: yuga.Extension<T>, ...args: yuga.ConfigArgs<T>): Factory;
 
     /**
      * Plug a plugin into the yuga factory.
      *
      * NOTE: A plugin is installed once, with the config of the first call. Plugging it again does
      * nothing, a later config is ignored (the same as `extend`).
+     *
+     * Returns the factory, so installs chain (the same as `extend`).
      */
-    plug<T = never>(plugin: yuga.Plugin<T>, ...args: yuga.ConfigArgs<T>): void;
+    plug<T = never>(plugin: yuga.Plugin<T>, ...args: yuga.ConfigArgs<T>): Factory;
   }
 
   /**

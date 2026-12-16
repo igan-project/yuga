@@ -24,6 +24,20 @@ describe("defineExtension and definePlugin", () => {
     expect(configs).toEqual(["extension", "plugin"]);
   });
 
+  it("return the factory from extend and plug, so installs chain", () => {
+    const configs: string[] = [];
+    const first = defineExtension<string>((config) => void configs.push(config));
+    const second = defineExtension<string>((config) => void configs.push(config));
+    const plugin = definePlugin<string>((config) => void configs.push(config));
+
+    expect(yuga.extend(first, "first").extend(second, "second").plug(plugin, "plugin")).toBe(yuga);
+    expect(configs).toEqual(["first", "second", "plugin"]);
+    // NOTE: An install that does nothing (again, or not a function) still returns the factory.
+    expect(yuga.extend(first, "again")).toBe(yuga);
+    expect(yuga.plug(<never>null)).toBe(yuga);
+    expect(configs).toEqual(["first", "second", "plugin"]);
+  });
+
   it("are given the class and the factory, their own target first", () => {
     const extension = vi.fn<yuga.Extension<undefined>>();
     const plugin = vi.fn<yuga.Plugin<undefined>>();
