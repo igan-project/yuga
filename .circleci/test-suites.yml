@@ -9,10 +9,14 @@ discover: pnpm exec vitest list --filesOnly --project=unit | sed 's/^\[unit\] //
 # (CircleCI doesn't batch them), so the coverage, the blob and the report are written once. The
 # per-file thresholds are off, a rerun of failed tests or a split runs a subset of the files:
 # `.circleci/coverage.ts` checks them after a full run.
-run: >-
-  COVERAGE_THRESHOLDS=0 pnpm exec vitest run --project=unit --coverage --reporter=default --reporter=./.circleci/junit.ts
-  --outputFile.junit="<< outputs.junit >>" --reporter=blob --outputFile.blob=.vitest-reports/unit.json
-  << test.atoms >>
+# NOTE: `<< outputs.junit >>` isn't a path that stays (the report is gone once the suite uploaded it,
+# the `coverage` job and `coverage.ts` read `test-results/unit.xml`), so the run keeps a copy there.
+run: |
+  rc=0
+  COVERAGE_THRESHOLDS=0 pnpm exec vitest run --project=unit --coverage --reporter=default --reporter=./.circleci/junit.ts --outputFile.junit="<< outputs.junit >>" --reporter=blob --outputFile.blob=.vitest-reports/unit.json << test.atoms >> || rc=$?
+  mkdir -p test-results
+  cp "<< outputs.junit >>" test-results/unit.xml || true
+  exit $rc
 outputs:
   junit: test-results/unit.xml
 options:
