@@ -1,5 +1,8 @@
 import jscodeshift from "jscodeshift";
+import { expect } from "vitest";
 import transform from "../src/transform.ts";
+
+const count = (text: string): number => text.split("TODO(yuga):").length - 1;
 
 export interface Result {
   /**
@@ -20,6 +23,10 @@ export const run = (source: string, path = "file.ts"): Result => {
     { jscodeshift: j, j, stats: () => {}, report: (message: string) => reports.push(message) },
     {}
   ) as string | undefined;
+  // NOTE: Every TODO the transform reports is a comment in the output, none is lost with a node.
+  if (output !== undefined) {
+    expect(count(output) - count(source)).toBe(reports.length);
+  }
   return { output, reports };
 };
 

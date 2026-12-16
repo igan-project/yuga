@@ -669,6 +669,10 @@ export default function transform(
     return expression;
   };
 
+  /**
+   * Notes with no statement left to hold them: they go to the yugajs import.
+   */
+  const deferred: [number | undefined, string, string, string][] = [];
   const handleBody = (path: Path): void => {
     const body: Node[] = path.node.body;
     const out: Node[] = [];
@@ -680,13 +684,12 @@ export default function transform(
     // NOTE: What a removed run leaves for the statement after it: its comments (never directives,
     // they were about the removed line) and the notes of dropped configs.
     let orphans: [number | undefined, string, string, string][] = [];
-    const pending: { index: number; comments: Node[]; orphans: typeof orphans }[] = [];
+    const pending: { index: number; orphans: typeof orphans }[] = [];
     const settle = (): void => {
       flush();
       inRun = false;
-      if (carried.length > 0 || orphans.length > 0) {
-        pending.push({ index: out.length, comments: carried, orphans });
-        carried = [];
+      if (orphans.length > 0) {
+        pending.push({ index: out.length, orphans });
         orphans = [];
       }
     };
@@ -719,11 +722,16 @@ export default function transform(
         inRun = true;
       }
       changed = true;
-      carried.push(
-        ...(statement.comments ?? []).filter(
-          (c: Node) => !c.value.includes(TODO) && !/^\s*(?:@ts-|eslint-|oxlint-)/.test(c.value)
-        )
+      // NOTE: A statement's comments go with what it becomes, and are dropped with it when it's
+      // removed (a core plugin). Directives included: they're about their own line.
+      let mine: Node[] | undefined = (statement.comments ?? []).filter(
+        (c: Node) => !c.value.includes(TODO)
       );
+      const takeOwn = (): Node[] => {
+        const taken = mine ?? [];
+        mine = undefined;
+        return taken;
+      };
       const line: number | undefined = statement.loc?.start.line;
       for (const args of calls) {
         const [argument, config] = args;
@@ -752,6 +760,7 @@ export default function transform(
             continue;
           }
           seen.add(key);
+          carried.push(...takeOwn());
           segment.push([
             mapping.kind === "extension" ? "extend" : "plug",
             [
@@ -771,6 +780,7 @@ export default function transform(
         }
         // An unsupported or custom plugin: kept as is, in its place in the order.
         flush();
+        carried.push(...takeOwn());
         const kept = emit(
           j.expressionStatement(
             j.callExpression(j.memberExpression(yugaId(), j.identifier("extend")), args)
@@ -796,15 +806,15 @@ export default function transform(
       }
     }
     settle();
-    for (const { index, comments, orphans: dropped } of pending) {
-      const next: Node | undefined = out[index];
-      if (next && comments.length > 0) {
-        next.comments = [...comments, ...(next.comments ?? [])];
-      }
-      const target = next ?? out[index - 1];
+    for (const { index, orphans: dropped } of pending) {
+      // NOTE: In the program the statement before is likely an import that is removed too.
+      const target: Node | undefined =
+        out[index] ?? (path.node.type === "Program" ? undefined : out[index - 1]);
       for (const [line, code, message, link] of dropped) {
         if (target) {
           flagAt(target, line, code, message, link);
+        } else {
+          deferred.push([line, code, message, link]);
         }
       }
     }
@@ -1362,6 +1372,16 @@ export default function transform(
   }
   for (const path of dayjsRequires) {
     dropDeclarator(path);
+  }
+
+  if (deferred.length > 0) {
+    const program = root.find(j.Program).paths()[0]!.node as Node;
+    const target: Node | undefined = created[0] ?? program.body[0];
+    for (const [line, code, message, link] of deferred) {
+      if (target) {
+        flagAt(target, line, code, message, link);
+      }
+    }
   }
 
   return changed ? root.toSource({ quote: "double" }) : undefined;

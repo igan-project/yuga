@@ -753,7 +753,7 @@ console.log(dayjs());
 `);
     expect(output).not.toContain("@ts-expect-error");
     expect(output.startsWith("import { yuga }")).toBe(true);
-    expect(output).toContain("// keep me\nconsole.log(yuga());");
+    expect(output).not.toContain("keep me");
   });
 
   test("a legacy angle-bracket assertion in a .ts file", () => {
@@ -764,5 +764,36 @@ console.log(dayjs());
     expect(() =>
       migrate(`import dayjs from "dayjs";\nconst x = <div>{dayjs().format()}</div>;\n`, "a.tsx")
     ).not.toThrow();
+  });
+
+  test("a TODO of a removed last statement stays in the file", () => {
+    const output = stable(code`
+import dayjs from "dayjs";
+import utc from "dayjs/plugin/utc";
+dayjs.extend(utc, { parseToLocal: true });
+`);
+    expect(output).toContain(`import { yuga } from "yugajs";`);
+    expect(todos(output)).toEqual([
+      "the config of utc was dropped, it's in yuga's core: check it by hand.",
+    ]);
+  });
+
+  test("comments stay with their own statement", () => {
+    const output = stable(code`
+import dayjs from "dayjs";
+import utc from "dayjs/plugin/utc";
+import isToday from "dayjs/plugin/isToday";
+import duration from "dayjs/plugin/duration";
+// needed for the report
+dayjs.extend(isToday);
+// utc for storage
+dayjs.extend(utc);
+// @ts-expect-error typed wrong
+dayjs.extend(duration);
+`);
+    expect(output).toContain(
+      "// needed for the report\n// @ts-expect-error typed wrong\nyuga.extend(isToday).plug(duration);"
+    );
+    expect(output).not.toContain("utc for storage");
   });
 });
