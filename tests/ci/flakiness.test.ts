@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
+import { parse } from "yaml";
 import Reporter from "../../.circleci/flakiness.ts";
 
 const read = (file: string) => readFileSync(new URL(`../../${file}`, import.meta.url), "utf8");
@@ -8,8 +9,12 @@ const read = (file: string) => readFileSync(new URL(`../../${file}`, import.meta
  */
 const options = () => {
   const reporter = <Record<string, Record<string, unknown>>>(<unknown>new Reporter());
+  const key = Object.keys(reporter).find((name) => name.endsWith("options"));
 
-  return reporter[Object.keys(reporter).find((key) => key.endsWith("options")) ?? ""] ?? {};
+  // NOTE: Not found when the reporter renames its field, a check on it would pass without a look.
+  expect(key).toBeDefined();
+
+  return reporter[key ?? ""] ?? {};
 };
 
 describe("flakiness reporter", () => {
@@ -22,33 +27,53 @@ describe("flakiness reporter", () => {
   });
 });
 
+type Job = Record<
+  string,
+  { requires?: Record<string, unknown>[] | string[]; [key: string]: unknown }
+>;
+type Config = {
+  jobs: Record<string, { steps: { run?: { command?: string } }[] }>;
+  workflows: Record<string, { when: unknown; jobs: (string | Job)[] }>;
+};
+
+const config = (file: string) => <Config>parse(read(file));
 /**
- * The steps of a config that pass the Flakiness.io reporter on the command line.
+ * The commands of a config's steps that pass the Flakiness.io reporter on the command line.
  */
 const commands = (file: string) =>
-  read(file)
-    .split(/\n(?= {6}- run:)/)
-    .filter((step) => step.includes("--reporter=./.circleci/flakiness.ts"));
+  Object.values(config(file).jobs)
+    .flatMap((job) => job.steps.map((step) => step.run?.command ?? ""))
+    .filter((command) => command.includes("--reporter=./.circleci/flakiness.ts"));
 /**
- * The `ci` and `ci-fork` workflows of `ci.yml`.
+ * A workflow's jobs by name: `name` when it has one (a matrix gets its jobs apart later), else the
+ * job.
  */
-const workflows = () => {
-  const [ci = "", fork = ""] = (read(".circleci/ci.yml").split(/^workflows:\n/m)[1] ?? "").split(
-    /^ {2}ci-fork:\n/m
-  );
+const jobs = (workflow: string) =>
+  Object.fromEntries(
+    (config(".circleci/ci.yml").workflows[workflow]?.jobs ?? []).map((job) => {
+      const [name = "", settings = {}] =
+        typeof job === "string" ? [job] : (Object.entries(job)[0] ?? []);
+      const params = <Record<string, unknown>>settings;
 
-  return { ci, fork };
-};
+      return [typeof params["name"] === "string" ? params["name"] : name, { name, ...params }];
+    })
+  ) as Record<string, Record<string, unknown>>;
 /**
- * The names of a workflow's jobs, sorted.
+ * What `ci-fork` has apart from `ci`: the approval, and the jobs that wait for it.
  */
-const jobs = (text: string) =>
-  [...text.matchAll(/^ {6}- ([a-z-]+):?$/gm)].map(([, name]) => name).toSorted();
+const APPROVAL = "approve-fork";
+/**
+ * The names of the jobs a job requires.
+ */
+const required = (job: Record<string, unknown> | undefined) =>
+  ((job?.["requires"] ?? []) as (string | Record<string, unknown>)[]).flatMap((entry) =>
+    typeof entry === "string" ? [entry] : Object.keys(entry)
+  );
 
 describe("CI wiring", () => {
   it("should title every run that reports", () => {
     for (const file of [".circleci/ci.yml", ".circleci/nightly.yml"])
-      for (const step of commands(file)) expect(step).toMatch(/FLAKINESS_TITLE=/);
+      for (const command of commands(file)) expect(command).toMatch(/FLAKINESS_TITLE=/);
   });
 
   it("should report the unit run, the browser runs and the nightly browser run from the command line", () => {
@@ -57,38 +82,69 @@ describe("CI wiring", () => {
   });
 
   it("should report the nightly unit runs from the config, in CI only", () => {
-    const config = read("vitest.nightly.config.ts");
+    const source = read("vitest.nightly.config.ts");
 
-    expect(config).toMatch(/process\.env\["CIRCLECI"\] \? \["\.\/\.circleci\/flakiness\.ts"\]/);
+    expect(source).toMatch(/process\.env\["CIRCLECI"\] \? \["\.\/\.circleci\/flakiness\.ts"\]/);
     expect(read(".circleci/nightly.yml")).toMatch(
       /FLAKINESS_TITLE="nightly \(<< parameters\.zone >>\)"/
     );
   });
 
-  it("should give the jobs that report the flakiness context, except on forked pull requests", () => {
-    const { ci, fork } = workflows();
-    const nightly = read(".circleci/nightly.yml");
+  it("should give the jobs that report the flakiness context in both workflows", () => {
+    for (const workflow of ["ci", "ci-fork"]) {
+      const withContext = Object.entries(jobs(workflow))
+        .filter(([, job]) => job["context"] === "flakiness")
+        .map(([name]) => name);
 
-    // NOTE: A forked pull request gets no secrets, and a job with a context then fails: its workflow
-    // (`ci-fork`) has the same jobs without the context.
-    expect(ci.match(/context: flakiness/g)).toHaveLength(2);
-    expect(ci).toMatch(/- test:\n {10}context: flakiness\n/);
-    expect(ci).toMatch(/context: flakiness\n {10}matrix:/);
-    expect(fork).not.toMatch(/flakiness/);
-    expect(fork).toMatch(/^ {6}- test\n/m);
-    expect(nightly.match(/context: flakiness/g)).toHaveLength(2);
+      expect(withContext).toEqual(["test", "test-browser-<< matrix.browser >>"]);
+    }
+
+    expect(read(".circleci/nightly.yml").match(/context: flakiness/g)).toHaveLength(2);
   });
 
   it("should run ci-fork for exactly the branches ci doesn't run on", () => {
-    const { ci, fork } = workflows();
+    const { ci, "ci-fork": fork } = config(".circleci/ci.yml").workflows;
+    const pattern = { pattern: "^pull/[0-9]+$", value: "<< pipeline.git.branch >>" };
 
-    expect(ci).toMatch(/not:\n {8}matches:\n {10}pattern: "\^pull\/\[0-9\]\+\$"/);
-    expect(fork).toMatch(/when:\n {6}matches:\n {8}pattern: "\^pull\/\[0-9\]\+\$"/);
+    expect(ci?.when).toEqual({ not: { matches: pattern } });
+    expect(fork?.when).toEqual({ matches: pattern });
   });
 
-  it("should list the same jobs in ci and ci-fork", () => {
-    const { ci, fork } = workflows();
+  it("should hold every job with a context of a forked pull request for the approval", () => {
+    const fork = jobs("ci-fork");
+    const approval = fork[APPROVAL];
 
-    expect(jobs(fork)).toEqual(jobs(ci));
+    expect(approval).toMatchObject({ type: "approval" });
+    expect(approval).not.toHaveProperty("filters");
+
+    // NOTE: Directly or through the jobs it requires.
+    const waits = (name: string, seen = new Set<string>()): boolean =>
+      required(fork[name]).some(
+        (parent) => parent === APPROVAL || (!seen.has(parent) && waits(parent, seen.add(parent)))
+      );
+
+    const withContext = Object.entries(fork).filter(([, job]) => job["context"]);
+
+    expect(withContext.length).toBeGreaterThan(0);
+    expect(withContext.filter(([name]) => !waits(name)).map(([name]) => name)).toEqual([]);
+  });
+
+  it("should give ci-fork the same jobs as ci, except the approval", () => {
+    const { [APPROVAL]: _, ...fork } = jobs("ci-fork");
+    const strip = (job: Record<string, unknown>) => {
+      const { requires = [], ...rest } = job;
+
+      // NOTE: The approval is the only requirement a job has in `ci-fork` alone.
+      return {
+        ...rest,
+        requires: (requires as unknown[]).filter((entry) => entry !== APPROVAL),
+      };
+    };
+    const ci = jobs("ci");
+
+    expect(Object.keys(fork).toSorted()).toEqual(Object.keys(ci).toSorted());
+    expect(
+      Object.fromEntries(Object.entries(fork).map(([name, job]) => [name, strip(job)]))
+    ).toEqual(Object.fromEntries(Object.entries(ci).map(([name, job]) => [name, strip(job)])));
   });
 });
