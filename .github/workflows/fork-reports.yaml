@@ -8,7 +8,7 @@ name: Fork Reports 🧾
 # GitHub App's: `IGAIDE_CLIENT_ID`, `IGAIDE_PRIVATE_KEY`). Nothing from the fork is checked out or
 # run here, its commit is only fetched and pushed, so the key never meets fork code.
 on:
-  pull_request_target:
+  pull_request_target: # zizmor: ignore[dangerous-triggers] nothing from the fork is checked out or run, its commit is only fetched and pushed (see the note above)
     types:
       - labeled
       - synchronize

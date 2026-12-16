@@ -80,12 +80,14 @@
     "format:check": "oxfmt --check .",
     "typescript": "tsc && tsc -p tsconfig.vitest.json",
     "typescript:dist": "vitest run --project=\"types*\"",
+    "package:check": "publint && attw --pack --profile esm-only",
     "build": "tsdown",
-    "check": "turbo run test test:coverage spell lint knip format:check typescript typescript:dist build",
+    "check": "turbo run test test:coverage spell lint knip format:check typescript typescript:dist package:check build",
     "check:ci": ".circleci/local.sh",
     "release": "pnpm build && changeset publish"
   },
   "devDependencies": {
+    "@arethetypeswrong/cli": "0.18.6",
     "@changesets/cli": "3.2.0",
     "@date-fns/tz": "1.5.0",
     "@fast-check/vitest": "0.6.2",
@@ -124,6 +126,7 @@
     "oxlint": "1.98.0",
     "pkg-pr-new": "0.0.95",
     "playwright": "1.66.0",
+    "publint": "0.3.25",
     "rrule": "2.8.1",
     "rrule-temporal": "2.3.1",
     "temporal-polyfill": "1.0.9",
