@@ -65,6 +65,10 @@ declare module "yugajs" {
      */
     export type DurationInput = number | string | DurationObject | Temporal.Duration | Duration;
 
+    export interface RecurrenceDurations {
+      duration: Duration;
+    }
+
     export interface Factory {
       /**
        * A duration of a number of a unit (milliseconds by default), an object, an ISO 8601 string,
@@ -270,23 +274,48 @@ class Duration {
   // NOTE: perf, set once by `balance` or `assign` (no initial empty object).
   declare $ms: number;
   declare $d: Parts;
+  // NOTE: The nominal (calendar) days, for the recurrence plugin: `d` and `w` of a unit, parts or
+  // ISO text, 0 for exact time, `NaN` when years or months are involved (no fixed length).
+  declare $n: number;
   $locale: string;
 
   constructor(input: unknown, unit: string | undefined, locale: string) {
     this.$locale = locale;
 
+    let nominal = 0;
+
     // NOTE: A number of a unit is a number of milliseconds (`NaN` for an unknown unit), so is a
     // bigint.
-    if (unit != null) input = scaled(input, unit);
+    if (unit != null) {
+      const key = factory.$.unit(unit);
+
+      input = scaled(input, unit);
+      nominal =
+        key === "d" || key === "w"
+          ? <number>input / day
+          : key === "y" || key === "M" || key === "q"
+            ? NaN
+            : 0;
+    }
     // NOTE: A duration is rebalanced from its milliseconds, the same as Day.js's `clone`.
-    else if (input instanceof Duration) input = input.$ms;
-    else if (typeof input === "bigint") input = Number(input);
+    else if (input instanceof Duration) {
+      nominal = input.$n;
+      input = input.$ms;
+    } else if (typeof input === "bigint") input = Number(input);
 
     // NOTE: perf, the other inputs are parsed outside, a small constructor is inlined (and its
     // object optimized away when unused).
     if (input === undefined || typeof input === "number")
       balance(this, input === undefined ? 0 : <number>input);
-    else assign(this, partsOf(input));
+    else {
+      const parts = partsOf(input);
+
+      assign(this, parts);
+      nominal =
+        parts && !parts["y"] && !parts["M"] ? (parts["w"] || 0) * 7 + (parts["d"] || 0) : NaN;
+    }
+
+    this.$n = nominal;
   }
 
   get(unit: yugaType.DurationUnit): number {
@@ -304,10 +333,13 @@ class Duration {
   }
 
   add(input: yugaType.DurationInput, unit?: yugaType.DurationUnit, isSubtract?: boolean): Duration {
-    const another =
-      unit != null ? scaled(input, unit) : new Duration(input, undefined, this.$locale).$ms;
+    const other = new Duration(input, unit, this.$locale);
+    const sign = isSubtract ? -1 : 1;
+    const result = new Duration(this.$ms + other.$ms * sign, undefined, this.$locale);
 
-    return new Duration(this.$ms + another * (isSubtract ? -1 : 1), undefined, this.$locale);
+    result.$n = this.$n + other.$n * sign;
+
+    return result;
   }
 
   subtract(input: yugaType.DurationInput, unit?: yugaType.DurationUnit): Duration {
@@ -392,15 +424,11 @@ class Duration {
     if (!preset) return this.$locale;
 
     // NOTE: Rebalanced from the milliseconds, the same as Day.js.
-    return new Duration(
-      this.$ms,
-      undefined,
-      factory.locale(preset, undefined, true) ?? this.$locale
-    );
+    return new Duration(this, undefined, factory.locale(preset, undefined, true) ?? this.$locale);
   }
 
   clone(): Duration {
-    return new Duration(this.$ms, undefined, this.$locale);
+    return new Duration(this, undefined, this.$locale);
   }
 
   toTemporal(): Temporal.Duration | null {
