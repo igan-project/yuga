@@ -163,11 +163,18 @@ const temporalBounds = (epoch: number, unit: string): [number, number] => {
     // of it (Lord Howe's 30 minutes) repeats goes on to the next wall-clock unit.
     let start = instant.round({ smallestUnit: name, roundingMode: "floor" });
 
-    if (start.epochMilliseconds > epoch) start = instant.getTimeZoneTransition("previous")!;
+    // NOTE: Temporal's previous transition leaves out the instant itself.
+    if (start.epochMilliseconds > epoch) {
+      start = instant.add({ nanoseconds: 1 }).getTimeZoneTransition("previous")!;
+    }
 
     const exact = start.add({ [`${name}s`]: 1 });
     const transition = start.getTimeZoneTransition("next");
-    let next = exact;
+    const following = wall
+      .add({ [`${name}s`]: 1 })
+      .toZonedDateTime(zone, { disambiguation: "compatible" });
+    // NOTE: A unit a gap skipped starts at the gap's end and ends where the wall-clock one does.
+    let next = Temporal.PlainDateTime.compare(start.toPlainDateTime(), wall) ? following : exact;
 
     if (transition && transition.epochMilliseconds <= exact.epochMilliseconds) {
       const back = transition.toPlainDateTime();
@@ -177,7 +184,7 @@ const temporalBounds = (epoch: number, unit: string): [number, number] => {
         ? transition
         : // NOTE: A fall back to the start of the wall-clock unit repeats all of it, the exact one.
           Temporal.PlainDateTime.compare(back, floor)
-          ? wall.add({ [`${name}s`]: 1 }).toZonedDateTime(zone, { disambiguation: "compatible" })
+          ? following
           : exact;
     }
 
@@ -688,8 +695,8 @@ describe("Manipulate", () => {
     it("should add months into a DST gap on the 1st the same as Temporal (Day.js moves forward)", () => {
       useSystemZone("America/New_York");
 
-      // NOTE: DST started on 1990-04-01 in New York, Day.js's month setter goes through the 1st of
-      // the target month (`date(1)`), which moves 02:30 to 03:30 and keeps it on the 30th.
+      // NOTE: DST started on 1990-04-01 in New York (02:00 to 03:00), 30 April isn't in the gap: the
+      // time stays 02:30, as Temporal adds the month to the date and keeps the wall clock.
       const value = "1990-03-30 02:30";
       expect(yuga(value).add(1, "M").hour()).toBe(2);
       expect(+yuga(value).add(1, "M")).toBe(added(value, 1));
@@ -857,6 +864,99 @@ describe("Manipulate", () => {
       expect(yuga.tz(epoch, zone).endOf("h").valueOf()).toBeGreaterThanOrEqual(epoch);
       // NOTE: And an instant away from any.
       expect(partlySkipped(Date.parse("2024-07-15T10:30+10:30"), zone)).toBe(false);
+    });
+
+    it("should bound the wall-clock hours of a DST gap and fall backs as #267 says", () => {
+      // NOTE: Hand-worked from the transitions, the same for yuga, in a zone of its own or the
+      // system's, and for the Temporal oracle (`temporalBounds`).
+      // - Chatham skipped 02:45+12:45 to 03:45+13:45 on 2000-10-01: the hour of 02:00 is 45 minutes
+      //   and the one of 03:00 starts at the gap's end, 15 minutes long. A minute isn't affected.
+      // - Lord Howe went back from 02:00+11:00 to 01:30+10:30 on 2004-03-28, the hour of 01:00+11:00
+      //   goes on to 02:00+10:30, 90 minutes long.
+      // - New York went back from 02:00-04:00 to 01:00-05:00 on 2024-11-03, its two 01:00 hours are
+      //   each an hour long.
+      const cases: [string, string, string, string, string][] = [
+        [
+          "Pacific/Chatham",
+          "2000-10-01T02:00:00+12:45",
+          "h",
+          "2000-10-01T02:00:00+12:45",
+          "2000-10-01T02:44:59.999+12:45",
+        ],
+        [
+          "Pacific/Chatham",
+          "2000-10-01T02:44:59.999+12:45",
+          "h",
+          "2000-10-01T02:00:00+12:45",
+          "2000-10-01T02:44:59.999+12:45",
+        ],
+        [
+          "Pacific/Chatham",
+          "2000-10-01T03:45:00+13:45",
+          "h",
+          "2000-10-01T03:45:00+13:45",
+          "2000-10-01T03:59:59.999+13:45",
+        ],
+        [
+          "Pacific/Chatham",
+          "2000-10-01T02:44:30+12:45",
+          "m",
+          "2000-10-01T02:44:00+12:45",
+          "2000-10-01T02:44:59.999+12:45",
+        ],
+        [
+          "Pacific/Chatham",
+          "2000-10-01T03:45:30+13:45",
+          "m",
+          "2000-10-01T03:45:00+13:45",
+          "2000-10-01T03:45:59.999+13:45",
+        ],
+        [
+          "Australia/Lord_Howe",
+          "2004-03-28T01:00:00+11:00",
+          "h",
+          "2004-03-28T01:00:00+11:00",
+          "2004-03-28T01:59:59.999+10:30",
+        ],
+        [
+          "Australia/Lord_Howe",
+          "2004-03-28T01:45:00+10:30",
+          "h",
+          "2004-03-28T01:00:00+11:00",
+          "2004-03-28T01:59:59.999+10:30",
+        ],
+        [
+          "America/New_York",
+          "2024-11-03T01:30:00-04:00",
+          "h",
+          "2024-11-03T01:00:00-04:00",
+          "2024-11-03T01:59:59.999-04:00",
+        ],
+        [
+          "America/New_York",
+          "2024-11-03T01:30:00-05:00",
+          "h",
+          "2024-11-03T01:00:00-05:00",
+          "2024-11-03T01:59:59.999-05:00",
+        ],
+      ];
+
+      for (const [zone, at, unit, start, end] of cases) {
+        useSystemZone(zone);
+
+        const epoch = Date.parse(at);
+        const bounds = [Date.parse(start), Date.parse(end)];
+
+        expect(temporalBounds(epoch, unit)).toEqual([bounds[0], bounds[1]! + 1]);
+
+        for (const instance of [yuga.tz(epoch, zone), yuga(epoch)]) {
+          expect([+instance.startOf(unit as "h"), +instance.endOf(unit as "h")]).toEqual(bounds);
+        }
+      }
+
+      // NOTE: The instant of the first case, as in the issue.
+      expect(Date.parse("2000-10-01T02:00:00+12:45")).toBe(970319700000);
+      expect(Date.parse("2004-03-28T01:00:00+11:00")).toBe(1080396000000);
     });
 
     test.prop([inRange, arb.unit(["y", "q", "M", "w", "d", "h", "m", "s"])], { numRuns: 1500 })(
