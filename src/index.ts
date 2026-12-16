@@ -806,35 +806,74 @@ prototype.$isYugaClass = true;
   return `Yuga<${this.$v ? format(this, "YYYY-MM-DDTHH:mm:ss.SSSZ", en) : "Invalid Date"} ${this.tz()}>`;
 };
 
+// NOTE: perf, the setter of every accessor is its own function, called from a slot of a list. V8
+// folds a call into the function that makes it, so `this.set(...)` made the accessors' optimized code
+// (recompiled once a setter ran) carry `set` and everything it calls, 800 bytes of bytecode. Callers
+// then stopped inlining the getters (`hour()` 20% slower in a loop, once `hour(5)` had run). A call through
+// a slot of a list has no known target, so the accessors keep to their own few bytes, and each setter
+// still folds `set` with its unit as a constant.
+const setters: Array<(this: Yuga, value?: number) => yuga.Yuga> = [
+  function (value) {
+    return this.set("ms", value);
+  },
+  function (value) {
+    return this.set("s", value);
+  },
+  function (value) {
+    return this.set("m", value);
+  },
+  function (value) {
+    return this.set("h", value);
+  },
+  function (value) {
+    return this.set("d", value);
+  },
+  function (value) {
+    return this.set("w", value);
+  },
+  function (value) {
+    return this.set("D", value);
+  },
+  function (value) {
+    return this.set("M", value);
+  },
+  function (value) {
+    return this.set("q", value);
+  },
+  function (value) {
+    return this.set("y", value);
+  },
+];
+
 prototype.millisecond = function (this: yuga.Yuga, value?: number) {
-  return isUndefined(value) ? fieldsOf(this)[6] : this.set("ms", value);
+  return isUndefined(value) ? fieldsOf(this)[6] : setters[0]!.call(this, value);
 } as never;
 prototype.second = function (this: yuga.Yuga, value?: number) {
-  return isUndefined(value) ? fieldsOf(this)[5] : this.set("s", value);
+  return isUndefined(value) ? fieldsOf(this)[5] : setters[1]!.call(this, value);
 } as never;
 prototype.minute = function (this: yuga.Yuga, value?: number) {
-  return isUndefined(value) ? fieldsOf(this)[4] : this.set("m", value);
+  return isUndefined(value) ? fieldsOf(this)[4] : setters[2]!.call(this, value);
 } as never;
 prototype.hour = function (this: yuga.Yuga, value?: number) {
-  return isUndefined(value) ? fieldsOf(this)[3] : this.set("h", value);
+  return isUndefined(value) ? fieldsOf(this)[3] : setters[3]!.call(this, value);
 } as never;
 prototype.day = function (this: yuga.Yuga, value?: number) {
-  return isUndefined(value) ? fieldsOf(this)[7] : this.set("d", value);
+  return isUndefined(value) ? fieldsOf(this)[7] : setters[4]!.call(this, value);
 } as never;
 prototype.week = function (this: yuga.Yuga, value?: number) {
-  return isUndefined(value) ? this.w : this.set("w", value);
+  return isUndefined(value) ? this.w : setters[5]!.call(this, value);
 } as never;
 prototype.date = function (this: yuga.Yuga, value?: number) {
-  return isUndefined(value) ? fieldsOf(this)[2] : this.set("D", value);
+  return isUndefined(value) ? fieldsOf(this)[2] : setters[6]!.call(this, value);
 } as never;
 prototype.month = function (this: yuga.Yuga, value?: number) {
-  return isUndefined(value) ? fieldsOf(this)[1] : this.set("M", value);
+  return isUndefined(value) ? fieldsOf(this)[1] : setters[7]!.call(this, value);
 } as never;
 prototype.quarter = function (this: yuga.Yuga, value?: number) {
-  return isUndefined(value) ? this.q : this.set("q", value);
+  return isUndefined(value) ? this.q : setters[8]!.call(this, value);
 } as never;
 prototype.year = function (this: yuga.Yuga, value?: number) {
-  return isUndefined(value) ? fieldsOf(this)[0] : this.set("y", value);
+  return isUndefined(value) ? fieldsOf(this)[0] : setters[9]!.call(this, value);
 } as never;
 
 /**
