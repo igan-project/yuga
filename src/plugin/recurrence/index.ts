@@ -446,19 +446,32 @@ declare module "yugajs" {
        */
       count(): number;
       /**
-       * Whether this rule and another share an instant, decided by generating both and merging them
-       * (it needs no other plugin). With a `duration` on both rules the occurrences are windows,
-       * `[start, start + duration)`, and they conflict when the windows overlap: one that ends
-       * exactly where the other starts doesn't, as `Interval#overlaps` of the interval plugin. A
-       * rule without a `duration` has occurrences of no length, which conflict with a window that
-       * holds them (at its start too, not at its end) and with an occurrence at the same moment. It
-       * works across time zones and never throws.
+       * Whether this rule and another share an instant, to the millisecond. It needs no other
+       * plugin and works across time zones.
+       *
+       * With a `duration` on a rule its occurrences are windows, `[start, start + duration)`, and
+       * two conflict when their windows overlap (one that ends exactly where the other starts
+       * doesn't, as `Interval#overlaps` of the interval plugin) or start together. A rule without a
+       * `duration` has occurrences of no length: they conflict with a window that holds them (at
+       * its start, not at its end) and with an occurrence at the same moment.
+       *
+       * The result tells how it was found, `method`. `"calculated"`: by arithmetic on the rules,
+       * without generating their occurrences (the steps of the two rules meet where a linear
+       * congruence has a solution), so the cost doesn't grow with the distance to the conflict or
+       * the `count` of a rule, and an endless rule that never meets the other is `decided`.
+       * Calculated: daily, weekly (`BYDAY` of weekdays), hourly, minutely and secondly rules, with
+       * `INTERVAL` and `BYHOUR`, `BYMINUTE` and `BYSECOND` sets, `until`, `count`, `dates` and
+       * `except` (of a rule with durations: not `except`, nor durations of days), in any time zone
+       * (around the transitions of a zone the occurrences of a few days are generated, to get a gap
+       * and a repeated hour exactly as `all()`). `"generated"`: anything else (monthly and yearly
+       * rules, `BYMONTH`, `BYMONTHDAY`, `BYYEARDAY`, `BYWEEKNO`, `BYSETPOS` and an nth weekday), by
+       * generating both rules and merging them, up to the safety caps.
        *
        * `decided` is `false` when it stopped at the safety caps (`maxOccurrences`, or the end of
        * the rule's search at `maxIterations`) before it reached the end of both rules, e.g. two
-       * rules without an end that never meet: then `conflict` is `false` and `at` is `null`, the
-       * rules may still conflict later. It is also `false` for an invalid rule, or an argument that
-       * isn't a rule.
+       * generated rules without an end that never meet: then `conflict` is `false` and `at` is
+       * `null`, the rules may still conflict later. It is also `false` for an invalid rule, or an
+       * argument that isn't a rule.
        *
        * @returns `at` is the first shared instant, or the start of the first overlap (the later
        *   start of the two windows), `null` without a conflict.
@@ -467,6 +480,7 @@ declare module "yugajs" {
         conflict: boolean;
         decided: boolean;
         at: yugaType.Yuga | null;
+        method: "calculated" | "generated";
       };
 
       /**
@@ -1683,9 +1697,15 @@ class Recurrence {
   }
 
   conflicts(other: Recurrence): ReturnType<yugaType.Recurrence["conflicts"]> {
-    const result = { conflict: false, decided: false, at: null as yugaType.Yuga | null };
+    const result: Conflict = { conflict: false, decided: false, at: null, method: "generated" };
 
     if (!this.$r || !(other instanceof Recurrence) || !other.$r) return result;
+
+    if (!hooks.force) {
+      const calculated = calculate(this, other);
+
+      if (calculated) return calculated;
+    }
 
     // NOTE: A rule without a duration has windows of no length (instants).
     const sides = [this, other].map((rule) => {
@@ -1700,11 +1720,13 @@ class Recurrence {
         cut: false,
         at: undefined as yugaType.Yuga | undefined,
         end: 0,
+        len: ms,
         next() {
           cut = false;
 
           const { done, value } = iterator.next();
 
+          hooks.work++;
           side.cut ||= cut;
 
           if (done || ++seen > maxOccurrences) {
@@ -1738,7 +1760,7 @@ class Recurrence {
       }
 
       // NOTE: The one that ends first can't meet a later one of the other.
-      (a.end <= b.end ? a : b).next();
+      (a.end < b.end || (a.end === b.end && a.len > b.len) ? a : b).next();
     }
 
     result.decided = !a.capped && !b.capped;
@@ -2059,6 +2081,466 @@ function* stream(recurrence: Recurrence, from: number): Generator<yugaType.Yuga,
   }
 }
 
+// NOTE: Test hooks (`yuga.recurrence.$x`): `force` makes `conflicts` generate (the oracle of the
+// tests), `work` counts the occurrences it generated.
+const hooks = { force: false, work: 0 };
+
+type Progression = [base: number, step: number];
+type Conflict = ReturnType<yugaType.Recurrence["conflicts"]>;
+
+const gcd = (a: bigint, b: bigint): bigint => (b ? gcd(b, a % b) : a);
+const ceilDiv = (a: bigint, b: bigint): bigint => (a <= 0n ? a / b : (a + b - 1n) / b);
+const mod2 = (a: bigint, b: bigint): bigint => ((a % b) + b) % b;
+const inverse = (a: bigint, m: bigint): bigint => {
+  let [oldR, r, oldS, s] = [mod2(a, m), m, 1n, 0n];
+
+  while (r) {
+    const q = oldR / r;
+
+    [oldR, r, oldS, s] = [r, oldR - q * r, s, oldS - q * s];
+  }
+
+  return mod2(oldS, m);
+};
+
+/**
+ * The wall clocks of a rule as arithmetic progressions (`[base, step]`, in milliseconds of wall
+ * clock since the Unix Epoch, from the first one at or after the start), or `null` for a shape that
+ * isn't calculated (it is generated): a time zone's offset turns each into one of epochs.
+ *
+ * NOTE: Calculated: daily, weekly (`BYDAY` of byDay only), hourly, minutely and secondly rules with
+ * `INTERVAL`, `BYHOUR`, `BYMINUTE` and `BYSECOND` sets (the ones the period doesn't set). The rest
+ * (monthly, yearly, `BYMONTH`, `BYMONTHDAY`, `BYYEARDAY`, `BYWEEKNO`, `BYSETPOS`, an nth weekday,
+ * an all-day rule, `COUNT` with `includeStart`) is generated.
+ */
+const progressions = (recurrence: Recurrence): Progression[] | null => {
+  const rule = recurrence.$r;
+  const { f, interval, times, weekdays: byDay } = rule;
+
+  if (
+    rule.allDay ||
+    rule.byMonth ||
+    rule.byWeekNo ||
+    rule.byYearDay ||
+    rule.byMonthDay ||
+    rule.bySetPos ||
+    rule.ordinals ||
+    f < 2 ||
+    (rule.count !== null && (rule.includeStart || rule.until < 253402300799999)) ||
+    (f > 3 && (byDay || rule.byHour || (f > 4 && rule.byMinute) || (f > 5 && rule.bySecond)))
+  )
+    return null;
+
+  const naive =
+    rule.start + factory.$.offsetWindow(rule.start, rule.zone ?? factory.tz.guess())[2]!;
+  const unit = [0, 0, 6048e5, 864e5, 36e5, 6e4, 1e3][f]!;
+  const step = interval * unit;
+  const list: Progression[] = [];
+  // NOTE: From the first one at or after the start.
+  const add = (base: number, by: number) =>
+    list.push([base + Math.max(0, Math.ceil((naive - base) / by)) * by, by]);
+
+  for (const [h, m, s] of times) {
+    const time = (h! >= 0 ? h! * 36e5 : 0) + (m! >= 0 ? m! * 6e4 : 0) + (s! >= 0 ? s! * 1e3 : 0);
+
+    if (f > 3) add(rule.period * unit + time, step);
+    else if (f === 2) {
+      for (const weekday of byDay ?? [mod(rule.day + 4, 7)]) {
+        add((rule.week + mod(weekday - rule.weekStart, 7)) * 864e5 + time, step);
+      }
+    } else if (!byDay) add(rule.day * 864e5 + time, step);
+    // NOTE: A weekday filter on days: the same weekday every 7 intervals (all days of the week
+    // are met in 7 steps, or the weekday never changes when 7 divides the interval).
+    else if (interval % 7 === 0) {
+      if (byDay.includes(mod(rule.day + 4, 7))) add(rule.day * 864e5 + time, step);
+    } else {
+      for (let n = 0; n < 7; n++) {
+        const day = rule.day + n * interval;
+
+        if (byDay.includes(mod(day + 4, 7))) add(day * 864e5 + time, 7 * step);
+      }
+    }
+  }
+
+  return list;
+};
+
+const horizon = 146097 * 864e5;
+const farthest = 8.64e15 + 1;
+
+/**
+ * The windows around the transitions of time zones (3 days, and `reach`) in a range, merged: where
+ * a wall clock may be moved, repeated or out of order (see `margin`), so the offsets are constant,
+ * and each wall clock has one epoch, outside them. `null` for a range with too many.
+ */
+const windowsOf = (zones: string[], from: number, to: number, reach: number): number[][] | null => {
+  const found: number[] = [];
+
+  for (const zone of zones) {
+    let window = factory.$.offsetWindow(from - margin, zone);
+
+    for (; window[1]! <= to + margin; window = factory.$.offsetWindow(window[1]!, zone)) {
+      if (found.push(window[1]!) > 4000) return null;
+    }
+  }
+
+  const merged: number[][] = [];
+
+  for (const at of found.toSorted(ascending)) {
+    const last = merged.at(-1);
+
+    if (last && at - margin - reach <= last[1]!) last[1] = at + margin + reach;
+    else merged.push([at - margin - reach, at + margin + reach]);
+  }
+
+  return merged;
+};
+
+/**
+ * The pieces of a range, `[from, to, near]` (half-open, `near` for a window of `windowsOf`).
+ */
+const piecesOf = (windows: number[][], from: number, to: number): [number, number, boolean][] => {
+  const pieces: [number, number, boolean][] = [];
+  let at = from;
+
+  for (const [start, end] of windows) {
+    if (end! <= at || start! >= to) continue;
+    if (start! > at) pieces.push([at, start!, false]);
+
+    pieces.push([Math.max(at, start!), Math.min(end!, to), true]);
+    at = Math.min(end!, to);
+  }
+
+  if (at < to) pieces.push([at, to, false]);
+
+  return pieces;
+};
+
+/**
+ * The occurrences of a rule from an epoch up to another (excluded), generated (a window of a
+ * transition, or the occurrences next to an extra date): `hooks.work` counts them.
+ */
+const listIn = (rule: Recurrence, from: number, to: number): yugaType.Yuga[] => {
+  const list: yugaType.Yuga[] = [];
+
+  for (const instance of stream(rule, from)) {
+    if (!(instance.$e < to)) break;
+
+    hooks.work++;
+    list.push(instance);
+  }
+
+  return list;
+};
+
+/**
+ * The first two occurrences, one of each list, that conflict (the same moment, or overlapping
+ * windows of the lengths `a` and `b`).
+ */
+const meet = (
+  listA: readonly yugaType.Yuga[],
+  listB: readonly yugaType.Yuga[],
+  a: number,
+  b: number
+): [yugaType.Yuga, yugaType.Yuga] | null => {
+  for (let i = 0, j = 0; i < listA.length && j < listB.length;) {
+    const x = listA[i]!.$e;
+    const y = listB[j]!.$e;
+
+    if ((x < y + b && y < x + a) || x === y) return [listA[i]!, listB[j]!];
+
+    // NOTE: At a tie the longer window goes on, an instant at its end meets the next ones.
+    if (x + a < y + b || (x + a === y + b && a > b)) i++;
+    else j++;
+  }
+
+  return null;
+};
+
+/**
+ * The first moments `a` and `b` of two sets of progressions (in epochs, of their time zones'
+ * offsets in a piece) that conflict, in the ranges `[pa, qa)` and `[pb, qb)`, as `[at, a, b]`: `a -
+ * b` is 0, or in `(-la, lb)` (windows of the lengths `la` and `lb`). `false` for too many
+ * differences to try, `null` for none.
+ *
+ * NOTE: Arithmetic only: the moments of two progressions meet where `a = base + i * step` and `b =
+ * base' + j * step'` differ by `d`, a linear congruence in `i` (Chinese remainder theorem, `d` is a
+ * multiple of the gcd of the steps from the difference of the bases).
+ */
+const solve = (
+  listA: Progression[],
+  listB: Progression[],
+  offsets: [number, number],
+  lengths: [number, number],
+  [pa, qa]: [number, number],
+  [pb, qb]: [number, number],
+  [from, to]: [number, number]
+): [number, number, number] | null | false => {
+  let best: [number, number, number] | null = null;
+  const [la, lb] = lengths.map(BigInt) as [bigint, bigint];
+
+  for (const [baseA, stepA] of listA) {
+    for (const [baseB, stepB] of listB) {
+      const sa = BigInt(stepA);
+      const sb = BigInt(stepB);
+      const ba = BigInt(baseA - offsets[0]);
+      const bb = BigInt(baseB - offsets[1]);
+      const g = gcd(sa, sb);
+      const period = sb / g;
+      const inverseA = inverse(sa / g, period);
+      const differences: bigint[] = [];
+      const lowest = 1n - la;
+
+      // NOTE: The differences in the windows that fit the bases (a multiple of g apart), and 0.
+      for (let d = lowest + mod2(ba - bb - lowest, g); d < lb; d += g) {
+        if (differences.push(d) > 256) return false;
+      }
+
+      if (!differences.includes(0n) && (ba - bb) % g === 0n) differences.push(0n);
+
+      for (const d of differences) {
+        // NOTE: Both in their ranges, the later one in `[from, to)`, so the earlier at least
+        // `from` less (the lengths of the windows of the reach).
+        const dd = Number(d);
+        const low = BigInt(Math.max(pa, pb + dd, Number(bb + d), from - Math.max(0, -dd)));
+        const high = BigInt(Math.min(qa, qb + dd, to, to + dd));
+
+        if (low >= high) continue;
+
+        // NOTE: i * sa = d + bb - ba (period sb).
+        const first = mod2(((d + bb - ba) / g) * inverseA, period);
+        const least = ceilDiv(low - ba, sa) < 0n ? 0n : ceilDiv(low - ba, sa);
+        const i = least + mod2(first - least, period);
+        const a = ba + i * sa;
+
+        if (a < high) {
+          const at = Number(a > a - d ? a : a - d);
+
+          if (!best || at < best[0]) best = [at, Number(a), Number(a - d)];
+        }
+      }
+    }
+  }
+
+  return best;
+};
+
+/**
+ * The number of the moments of progressions in `[from, to)`, in epochs of an offset.
+ */
+const countIn = (list: Progression[], offset: number, from: number, to: number): number =>
+  list.reduce(
+    (sum, [base, step]) =>
+      sum +
+      Math.max(
+        0,
+        Math.ceil((to - base + offset) / step) -
+          Math.max(0, Math.ceil((from - base + offset) / step))
+      ),
+    0
+  );
+
+/**
+ * The epoch of the last occurrence of a rule with a `count`, by counting the progressions in each
+ * piece between the windows of its time zone's transitions, and generating in the windows. `false`
+ * for a rule too long to count in 2,000 years.
+ */
+const lastOf = (recurrence: Recurrence, list: Progression[]): number | false => {
+  const rule = recurrence.$r;
+  const zone = rule.zone ?? factory.tz.guess();
+  const plain = recurrence.with({ count: null, dates: [], except: [], includeStart: false });
+  let left = rule.count!;
+
+  for (let from = rule.start, chunk = 0; chunk < 40; chunk++, from += 50 * 365.25 * 864e5) {
+    const to = from + 50 * 365.25 * 864e5;
+    const windows = windowsOf([zone], from, to, 0);
+
+    if (!windows) return false;
+
+    for (const [start, end, near] of piecesOf(windows, from, to)) {
+      if (near) {
+        const found = listIn(plain, start, end);
+
+        if (left <= found.length) return found[left - 1]!.$e;
+
+        left -= found.length;
+      } else {
+        const offset = factory.$.offsetWindow((start + end) / 2, zone)[2]!;
+        const here = countIn(list, offset, start, end);
+
+        if (left <= here) {
+          let [low, high] = [start, end - 1];
+
+          // NOTE: The first moment with `left` of them up to it.
+          while (low < high) {
+            const middle = Math.floor((low + high) / 2);
+
+            if (countIn(list, offset, start, middle + 1) >= left) high = middle;
+            else low = middle + 1;
+          }
+
+          return low;
+        }
+
+        left -= here;
+      }
+    }
+  }
+
+  return false;
+};
+
+/**
+ * The first conflict of two rules by calculation (see `progressions`), `null` when it can't (the
+ * rules are generated).
+ */
+const calculate = (a: Recurrence, b: Recurrence): Conflict | null => {
+  const listA = progressions(a);
+  const listB = progressions(b);
+
+  if (!listA || !listB) return null;
+
+  const [[daysA, la], [daysB, lb]] = [a.$u || [0, 0], b.$u || [0, 0]];
+  const exceptions = a.$r.except.size + b.$r.except.size;
+
+  if (daysA || daysB) return null;
+
+  const rules = [a, b];
+  const sets = [listA, listB];
+  const ends = rules.map((rule, at) =>
+    rule.$r.count === null
+      ? rule.$r.until < 253402300799999
+        ? rule.$r.until
+        : Infinity
+      : lastOf(rule, sets[at]!)
+  );
+
+  if (ends.includes(false)) return null;
+
+  const plain = rules.map((rule, at) =>
+    rule.$r.count === null
+      ? rule
+      : rule.with({ count: null, until: dateIn(rule.$r, <number>ends[at]) })
+  );
+  const zones = rules.map(({ $r }) => $r.zone ?? factory.tz.guess());
+  const result: Conflict = { conflict: false, decided: true, at: null, method: "calculated" };
+  const found: [number, yugaType.Yuga][] = [];
+  const reach = Math.max(la, lb);
+  const lo = Math.max(a.$r.start, b.$r.start);
+  // NOTE: The later one of a pair is at most `reach` after the end of the shorter rule.
+  const hi = Math.min(<number>ends[0], <number>ends[1]) + reach;
+  let open = false;
+
+  // NOTE: The extra dates (and the start of `includeStart`) of each rule against the other's.
+  for (const side of [0, 1]) {
+    const own = side ? b : a;
+    const [mine, theirs] = side ? [lb, la] : [la, lb];
+
+    for (const date of [...own.$r.dates, ...(own.$r.includeStart ? [own.$r.startInstance] : [])]) {
+      if (own.$r.except.has(date.$e)) continue;
+
+      const near = listIn(plain[1 - side]!, date.$e - theirs, date.$e + mine + 1);
+      const pair = meet([date], near, mine, theirs);
+
+      if (pair) {
+        const [, x] = pair;
+
+        // NOTE: The later one, the rule b's at a tie.
+        found.push([
+          Math.max(date.$e, x.$e),
+          (side ? x.$e > date.$e : date.$e > x.$e) ? (side ? x : date) : side ? date : x,
+        ]);
+      }
+    }
+  }
+
+  if (lo <= hi) {
+    const stop = hi === Infinity ? lo + horizon : hi + 1;
+    const windows = windowsOf(zones, lo, stop, reach);
+
+    if (!windows) return null;
+
+    open = hi === Infinity;
+
+    for (const [start, end, near] of piecesOf(
+      windows,
+      lo,
+      open && !windows.length ? farthest : stop
+    )) {
+      let at: [number, number, number] | null | false = null;
+
+      if (near) {
+        const pair = meet(
+          listIn(plain[0]!, start - reach, end),
+          listIn(plain[1]!, start - reach, end),
+          la,
+          lb
+        );
+
+        if (pair) at = [Math.max(pair[0].$e, pair[1].$e), pair[0].$e, pair[1].$e];
+      } else {
+        const offsets = zones.map(
+          (zone) => factory.$.offsetWindow((start + Math.min(end, 1e14)) / 2, zone)[2]!
+        );
+        let from = start;
+
+        // NOTE: An excluded moment of instants goes on past it.
+        for (let tries = 0; tries <= exceptions; tries++) {
+          at = solve(
+            listA,
+            listB,
+            [offsets[0]!, offsets[1]!],
+            [la, lb],
+            [a.$r.start, Math.min(<number>ends[0] + 1, farthest)],
+            [b.$r.start, Math.min(<number>ends[1] + 1, farthest)],
+            [from, Math.min(end, farthest)]
+          );
+
+          if (!at || !(a.$r.except.has(at[1]) || b.$r.except.has(at[2]))) break;
+
+          // NOTE: An excluded pair: the pairs at most `reach` after it are generated (the other
+          // occurrences of the windows), and the search goes on past them.
+          const pair = meet(
+            listIn(plain[0]!, at[0] - reach, at[0] + reach + 1),
+            listIn(plain[1]!, at[0] - reach, at[0] + reach + 1),
+            la,
+            lb
+          );
+
+          if (pair) {
+            at = [Math.max(pair[0].$e, pair[1].$e), pair[0].$e, pair[1].$e];
+
+            break;
+          }
+
+          from = at[0] + reach + 1;
+          at = null;
+        }
+      }
+
+      if (at === false) return null;
+      if (at) {
+        found.push([at[0], at[1] > at[2] ? dateIn(a.$r, at[1]) : dateIn(b.$r, at[2])]);
+
+        break;
+      }
+    }
+
+    // NOTE: A rule without an end and transitions in a window that never meets: not proved
+    // beyond the window (the zone changes its offsets), generated.
+    if (!found.length && open && windows.length) return null;
+  }
+
+  if (found.length) {
+    const [, instance] = found.toSorted((x, y) => x[0] - y[0])[0]!;
+
+    result.conflict = true;
+    result.at = instance;
+  }
+
+  return result;
+};
+
 /**
  * The rule's own last occurrence before an epoch (excluded), with the start of `includeStart`.
  *
@@ -2342,7 +2824,7 @@ export const recurrence: yugaType.Plugin<undefined> = (_, yuga, yugaClass) => {
   yuga.recurrence = Object.assign(
     (input: string | yugaType.RecurrenceOptions, start?: yugaType.Parsable) =>
       new Recurrence(input, start),
-    { $p: Recurrence.prototype }
+    { $p: Recurrence.prototype, $x: hooks }
   );
   yuga.isRecurrence = (value): value is yugaType.Recurrence => value instanceof Recurrence;
   (<{ interval?: { $w?: (rule: object) => void } }>(<unknown>yuga)).interval?.$w?.(

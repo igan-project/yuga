@@ -69,3 +69,50 @@ describe("Recurrence", () => {
     })
   );
 });
+
+// NOTE: `conflicts` calculates the pairs of simple rules and generates the rest. Each pair is timed
+// both ways (`$x.force` is the hook of the tests that makes it generate): calculated, the time is
+// about the same whatever the distance or the `COUNT`.
+describe("Recurrence conflicts", () => {
+  const hooks = (<{ $x: { force: boolean } }>(<unknown>yuga.recurrence)).$x;
+  const utcLine = "DTSTART:20240101T000000Z\nRRULE:";
+  const pairs: Record<string, [string, string]> = {
+    "hourly against daily, 100 years": [
+      `${utcLine}FREQ=HOURLY;BYMINUTE=30;UNTIL=21240101T000000Z`,
+      "DTSTART:20240101T091500Z\nRRULE:FREQ=DAILY;UNTIL=21240101T000000Z",
+    ],
+    "daily against weekly, no end": [
+      "DTSTART:20240101T090000Z\nRRULE:FREQ=DAILY;INTERVAL=2",
+      "DTSTART:20240102T100000Z\nRRULE:FREQ=WEEKLY;BYDAY=MO",
+    ],
+    "hourly with COUNT=100000 against daily": [
+      `${utcLine}FREQ=HOURLY;COUNT=100000`,
+      "DTSTART:20240101T123000Z\nRRULE:FREQ=DAILY;COUNT=100000",
+    ],
+    "daily in Paris and New York, 100 years": [
+      "DTSTART;TZID=Europe/Paris:20240101T090000\nRRULE:FREQ=DAILY;UNTIL=21240101T000000Z",
+      "DTSTART;TZID=America/New_York:20240101T090000\nRRULE:FREQ=DAILY;UNTIL=21240101T000000Z",
+    ],
+  };
+
+  for (const [name, [a, b]] of Object.entries(pairs)) {
+    const first = yuga.recurrence(a);
+    const second = yuga.recurrence(b);
+
+    test(
+      `conflicts, ${name}`,
+      compare({
+        calculated: () => {
+          hooks.force = false;
+
+          return first.conflicts(second);
+        },
+        generated: () => {
+          hooks.force = true;
+
+          return first.conflicts(second);
+        },
+      })
+    );
+  }
+});
