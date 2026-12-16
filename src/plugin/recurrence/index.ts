@@ -456,19 +456,19 @@ declare module "yugajs" {
        * its start, not at its end) and with an occurrence at the same moment.
        *
        * The result tells how it was found, `method`. `"calculated"`: by arithmetic on the rules,
-       * without generating their occurrences (the steps of two rules meet where a linear
-       * congruence has a solution), so the cost doesn't grow with the distance to the conflict or
-       * the `count` of a rule, and an endless rule that never meets the other is `decided`.
-       * Calculated: yearly, monthly, weekly, daily, hourly, minutely and secondly rules with
-       * `INTERVAL`, `BYDAY` (nth weekdays too), `BYMONTH`, `BYMONTHDAY` (negative too),
-       * `BYYEARDAY`, `BYWEEKNO`, `BYHOUR`, `BYMINUTE` and `BYSECOND` sets, `until`, `count`,
-       * `dates` and `except`, durations (of days too), in any time zone. The calendar's days are
-       * walked (a month or a year at a time, not occurrence by occurrence), and the occurrences of a
-       * few hours around each transition of a time zone, and a handful around each extra date, are
-       * generated, to get a gap and a repeated hour exactly as `all()`. `"generated"`: an hourly or
-       * faster rule with a day part or an hour set, `BYSETPOS`, an all-day rule, and a `COUNT` with
-       * `includeStart`, by generating both rules and merging them, up to the safety caps. A
-       * calculation ignores the safety caps (they are the generator's).
+       * without generating their occurrences (the steps of two rules meet where a linear congruence
+       * has a solution), so the cost doesn't grow with the distance to the conflict or the `count`
+       * of a rule, and an endless rule that never meets the other is `decided`. Calculated: yearly,
+       * monthly, weekly, daily, hourly, minutely and secondly rules with `INTERVAL`, `BYDAY` (nth
+       * weekdays too), `BYMONTH`, `BYMONTHDAY` (negative too), `BYYEARDAY`, `BYWEEKNO`, `BYHOUR`,
+       * `BYMINUTE` and `BYSECOND` sets, `until`, `count`, `dates` and `except`, durations (of days
+       * too), in any time zone. The calendar's days are walked (a month or a year at a time, not
+       * occurrence by occurrence), and the occurrences of a few hours around each transition of a
+       * time zone, and a handful around each extra date, are generated, to get a gap and a repeated
+       * hour exactly as `all()`. `"generated"`: an hourly or faster rule with a day part or an hour
+       * set, `BYSETPOS`, an all-day rule, and a `COUNT` with `includeStart`, by generating both
+       * rules and merging them, up to the safety caps. A calculation ignores the safety caps (they
+       * are the generator's).
        *
        * `decided` is `false` when it stopped at the safety caps (`maxOccurrences`, or the end of
        * the rule's search at `maxIterations`) before it reached the end of both rules, e.g. two
@@ -2177,9 +2177,9 @@ const farthest = 8.64e15 + 1;
  * or repeated, so the offsets are constant, and each wall clock has one epoch, outside them. `null`
  * for a range with too many.
  *
- * NOTE: A wall clock further than the shift from a transition has the offset of its side of it
- * (the generator reads 2 days, `margin`, as the safe distance for any zone), so the windows of a
- * 1-hour shift are a few hours, not days, and a fast rule generates far fewer occurrences in them.
+ * NOTE: A wall clock further than the shift from a transition has the offset of its side of it (the
+ * generator reads 2 days, `margin`, as the safe distance for any zone), so the windows of a 1-hour
+ * shift are a few hours, not days, and a fast rule generates far fewer occurrences in them.
  */
 const windowsOf = (zones: string[], from: number, to: number, reach: number): number[][] | null => {
   const found: number[][] = [];
@@ -2268,15 +2268,15 @@ const spansIn = (rule: Recurrence, from: number, to: number): Span[] =>
   listIn(rule, from, to).map((instance) => spanOf(rule, instance));
 
 /**
- * The first two windows, one of each list, that conflict (the same moment, or overlapping
- * windows), whose later start is at or after `from`.
+ * The first two windows, one of each list, that conflict (the same moment, or overlapping windows),
+ * whose later start is at or after `from`.
  */
 const meet = (
   listA: readonly Span[],
   listB: readonly Span[],
   from = -Infinity
 ): [Span, Span] | null => {
-  for (let i = 0, j = 0; i < listA.length && j < listB.length; ) {
+  for (let i = 0, j = 0; i < listA.length && j < listB.length;) {
     const [x, ex] = listA[i]!;
     const [y, ey] = listB[j]!;
 
@@ -2362,8 +2362,8 @@ const solve = (
 /**
  * The wall clocks of a calendar rule (see `Shape`) in `[from, to)`, as UTC epoch milliseconds in
  * order: the days of its periods (years, months, weeks, or days, every `interval`) that `matches`,
- * at the rule's times. The days are read, never the instances (no time zone, no `Yuga`): a month
- * or a year is walked by one `matches` per day, far cheaper than expanding occurrences.
+ * at the rule's times. The days are read, never the instances (no time zone, no `Yuga`): a month or
+ * a year is walked by one `matches` per day, far cheaper than expanding occurrences.
  */
 const wallsOf = (rule: Compiled, from: number, to: number): number[] => {
   const { f, interval } = rule;
@@ -2410,7 +2410,7 @@ const wallsOf = (rule: Compiled, from: number, to: number): number[] => {
       if (matches(rule, day)) {
         for (const wall of rule.times
           .map(([h, m, s]) => day * 864e5 + h! * 36e5 + m! * 6e4 + s! * 1e3)
-          .sort(ascending)) {
+          .toSorted(ascending)) {
           if (wall >= from && wall < to) list.push(wall);
         }
       }
@@ -2597,7 +2597,8 @@ const lastOf = (recurrence: Recurrence, shape: Shape): number | false => {
         const here = countIn(shape, rule, offset, start, end);
 
         if (left <= here) {
-          if (shape === true) return wallsOf(rule, start + offset, end + offset)[left - 1]! - offset;
+          if (shape === true)
+            return wallsOf(rule, start + offset, end + offset)[left - 1]! - offset;
 
           let [low, high] = [start, end - 1];
 
@@ -2698,11 +2699,7 @@ const calculate = (a: Recurrence, b: Recurrence): Conflict | null => {
     for (const date of [...own.$r.dates, ...(own.$r.includeStart ? [own.$r.startInstance] : [])]) {
       if (own.$r.except.has(date.$e)) continue;
 
-      const near = spansIn(
-        plain[1 - side]!,
-        date.$e - reachTheirs,
-        date.$e + reachMine + 1
-      );
+      const near = spansIn(plain[1 - side]!, date.$e - reachTheirs, date.$e + reachMine + 1);
       const pair = meet([spanOf(own, date)], near);
 
       if (pair) found.push(side ? pick(pair[1][0], date.$e) : pick(date.$e, pair[1][0]));
@@ -2721,14 +2718,11 @@ const calculate = (a: Recurrence, b: Recurrence): Conflict | null => {
     // no conflict in it is none at all. The progressions alone in a zone without transitions
     // have their conflict by arithmetic, wherever it is.
     if (open && (windows.length || sets.includes(true))) {
-      const cycle = sets.reduce(
-        (sum, shape, at) => {
-          const part = cycleOf(shape, rules[at]!.$r);
+      const cycle = sets.reduce((sum, shape, at) => {
+        const part = cycleOf(shape, rules[at]!.$r);
 
-          return (sum / gcd(sum, part)) * part;
-        },
-        1n
-      );
+        return (sum / gcd(sum, part)) * part;
+      }, 1n);
 
       if (cycle > 8n * 146097n * 864n * 100000n) return null;
 
@@ -2748,16 +2742,13 @@ const calculate = (a: Recurrence, b: Recurrence): Conflict | null => {
       if (near) {
         // NOTE: Generated where both have wall clocks (see `lastOf`).
         const empty = sets.some(
-          (shape, at) =>
+          (shape, side) =>
             shape === true &&
-            !wallsOf(rules[at]!.$r, start - reach - 1.728e8, end + 1.728e8).length
+            !wallsOf(rules[side]!.$r, start - reach - 1.728e8, end + 1.728e8).length
         );
         const pair = empty
           ? null
-          : meet(
-              spansIn(plain[0]!, start - reach, end),
-              spansIn(plain[1]!, start - reach, end)
-            );
+          : meet(spansIn(plain[0]!, start - reach, end), spansIn(plain[1]!, start - reach, end));
 
         if (pair) at = [Math.max(pair[0][0], pair[1][0]), pair[0][0], pair[1][0]];
       } else {

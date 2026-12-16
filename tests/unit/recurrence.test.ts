@@ -3278,6 +3278,42 @@ describe("conflicts", () => {
 const utcRule = (options: yuga.RecurrenceOptions, start: string) =>
   yuga.recurrence(options, yuga.tz(start, "UTC"));
 
+// NOTE: The date parts of the calendar shapes: a month or a year by its days, nth weekdays,
+// negative days, weeks and days of the year, and positions (generated).
+const calendarParts = (input: {
+  freq: string;
+  shape: number;
+  byMonth?: number[];
+  byMonthDay?: number[];
+  ordinals?: string[];
+  byYearDay?: number[];
+  byWeekNo?: number[];
+  setPos?: number;
+}): Partial<yuga.RecurrenceOptions> => {
+  const { freq, shape, byMonth, byMonthDay, ordinals, byYearDay, byWeekNo, setPos } = input;
+  const options: Record<string, unknown> =
+    freq === "monthly"
+      ? shape < 2
+        ? { byMonthDay: byMonthDay ?? [1] }
+        : { byDay: ordinals ?? ["2MO"], byMonth }
+      : freq === "yearly"
+        ? [
+            { byMonth: byMonth ?? [3], byMonthDay: byMonthDay ?? [1] },
+            { byMonth: byMonth ?? [2], byDay: ordinals ?? ["1SU"] },
+            { byYearDay: byYearDay ?? [100] },
+            { byWeekNo: byWeekNo ?? [10], byDay: ["MO", "TH"] },
+          ][shape]!
+        : freq === "daily" || freq === "weekly"
+          ? { byMonth, ...(freq === "daily" ? { byMonthDay } : {}) }
+          : {};
+
+  if ((freq === "monthly" || freq === "yearly") && setPos && shape === 1) {
+    options["bySetPos"] = [setPos];
+  }
+
+  return <never>options;
+};
+
 const bothWays = (a: yuga.Recurrence, b: yuga.Recurrence) => {
   hooks.force = true;
 
@@ -3287,6 +3323,17 @@ const bothWays = (a: yuga.Recurrence, b: yuga.Recurrence) => {
 
   return [a.conflicts(b), generated] as const;
 };
+
+const newYorkMonthly = (interval: number) =>
+  yuga.recurrence(
+    { freq: "monthly", interval, byDay: ["2SU"] },
+    yuga.tz("2024-01-14 02:30", "America/New_York")
+  );
+
+const instant = (epoch: number) =>
+  yuga.recurrence({ freq: "daily", count: 1 }, yuga.tz(epoch, "UTC"));
+
+const dayAt = (day: string, time = "09:00") => `${day} ${time}`;
 
 const longRule = (zone: string) =>
   yuga.recurrence(
@@ -3412,41 +3459,6 @@ describe("conflicts by calculation", () => {
 
       return yuga.recurrence(options, start);
     });
-  // NOTE: The date parts of the calendar shapes: a month or a year by its days, nth weekdays,
-  // negative days, weeks and days of the year, and positions (generated).
-  const calendarParts = (input: {
-    freq: string;
-    shape: number;
-    byMonth?: number[];
-    byMonthDay?: number[];
-    ordinals?: string[];
-    byYearDay?: number[];
-    byWeekNo?: number[];
-    setPos?: number;
-  }): Partial<yuga.RecurrenceOptions> => {
-    const { freq, shape, byMonth, byMonthDay, ordinals, byYearDay, byWeekNo, setPos } = input;
-    const options: Record<string, unknown> =
-      freq === "monthly"
-        ? shape < 2
-          ? { byMonthDay: byMonthDay ?? [1] }
-          : { byDay: ordinals ?? ["2MO"], byMonth }
-        : freq === "yearly"
-          ? [
-              { byMonth: byMonth ?? [3], byMonthDay: byMonthDay ?? [1] },
-              { byMonth: byMonth ?? [2], byDay: ordinals ?? ["1SU"] },
-              { byYearDay: byYearDay ?? [100] },
-              { byWeekNo: byWeekNo ?? [10], byDay: ["MO", "TH"] },
-            ][shape]!
-          : freq === "daily" || freq === "weekly"
-            ? { byMonth, ...(freq === "daily" ? { byMonthDay } : {}) }
-            : {};
-
-    if ((freq === "monthly" || freq === "yearly") && setPos && shape === 1) {
-      options["bySetPos"] = [setPos];
-    }
-
-    return <never>options;
-  };
   const tally = { calculated: 0, generated: 0, compared: 0 };
 
   test.prop([arbitrary, arbitrary], { numRuns: Number(import.meta.env["CONFLICT_RUNS"] ?? 2000) })(
@@ -3539,7 +3551,10 @@ describe("conflicts by calculation", () => {
     expect(daily.conflicts(monthly).method).toBe("calculated");
     expect(daily.conflicts(monthly).at!.format("YYYY-MM-DD")).toBe("2024-01-01");
     // NOTE: BYSETPOS is generated, its positions count the instances of a period.
-    const setPos = utcRule({ freq: "monthly", byMonthDay: [1, 2], bySetPos: [1] }, "2024-01-01 09:00");
+    const setPos = utcRule(
+      { freq: "monthly", byMonthDay: [1, 2], bySetPos: [1] },
+      "2024-01-01 09:00"
+    );
 
     expect(daily.conflicts(setPos).method).toBe("generated");
     expect(daily.conflicts(setPos).at!.format("YYYY-MM-DD")).toBe("2024-01-01");
@@ -3629,40 +3644,42 @@ describe("conflicts by calculation", () => {
   });
 
   it("should generate nothing for calendar pairs, and give what generation gives", () => {
-    const at = (day: string, time = "09:00") => `${day} ${time}`;
     const cases: [yuga.Recurrence, yuga.Recurrence, string | null][] = [
       // NOTE: The 2nd Monday of each month against every day at the same time.
       [
-        utcRule({ freq: "monthly", byDay: ["2MO"] }, at("2024-01-08")),
-        utcRule({ freq: "daily" }, at("2024-01-01")),
+        utcRule({ freq: "monthly", byDay: ["2MO"] }, dayAt("2024-01-08")),
+        utcRule({ freq: "daily" }, dayAt("2024-01-01")),
         "2024-01-08",
       ],
       // NOTE: The last day of each month (negative BYMONTHDAY) against Saturdays, a window apart.
       [
-        utcRule({ freq: "monthly", byMonthDay: [-1], interval: 5 }, at("2024-01-31")),
-        utcRule({ freq: "weekly", byDay: ["SA"] }, at("2024-01-06")),
+        utcRule({ freq: "monthly", byMonthDay: [-1], interval: 5 }, dayAt("2024-01-31")),
+        utcRule({ freq: "weekly", byDay: ["SA"] }, dayAt("2024-01-06")),
         "2024-11-30",
       ],
       // NOTE: Yearly rules: BYMONTH with a month day, BYYEARDAY, BYWEEKNO, and a nth weekday.
       [
-        utcRule({ freq: "yearly", byMonth: [2], byMonthDay: [29] }, at("2024-02-29")),
-        utcRule({ freq: "yearly", byYearDay: [60], interval: 2 }, at("2024-02-29")),
+        utcRule({ freq: "yearly", byMonth: [2], byMonthDay: [29] }, dayAt("2024-02-29")),
+        utcRule({ freq: "yearly", byYearDay: [60], interval: 2 }, dayAt("2024-02-29")),
         "2024-02-29",
       ],
       [
-        utcRule({ freq: "yearly", byWeekNo: [10], byDay: ["MO"] }, at("2024-03-04")),
-        utcRule({ freq: "monthly", byDay: ["-1MO"], byMonth: [3] }, at("2024-03-25")),
+        utcRule({ freq: "yearly", byWeekNo: [10], byDay: ["MO"] }, dayAt("2024-03-04")),
+        utcRule({ freq: "monthly", byDay: ["-1MO"], byMonth: [3] }, dayAt("2024-03-25")),
         null,
       ],
       // NOTE: Every 5 months and every 3 years meet in February 2036 (the least common multiple).
       [
-        utcRule({ freq: "monthly", interval: 5, byMonthDay: [1] }, at("2024-01-01")),
-        utcRule({ freq: "yearly", interval: 3, byMonth: [2], byMonthDay: [1] }, at("2024-02-01")),
+        utcRule({ freq: "monthly", interval: 5, byMonthDay: [1] }, dayAt("2024-01-01")),
+        utcRule(
+          { freq: "yearly", interval: 3, byMonth: [2], byMonthDay: [1] },
+          dayAt("2024-02-01")
+        ),
         "2036-02-01",
       ],
       [
-        utcRule({ freq: "daily", byMonth: [2, 3], byMonthDay: [29] }, at("2024-01-01")),
-        utcRule({ freq: "weekly", byDay: ["TH"], byMonth: [2] }, at("2024-01-04")),
+        utcRule({ freq: "daily", byMonth: [2, 3], byMonthDay: [29] }, dayAt("2024-01-01")),
+        utcRule({ freq: "weekly", byDay: ["TH"], byMonth: [2] }, dayAt("2024-01-04")),
         "2024-02-29",
       ],
     ];
@@ -3679,8 +3696,11 @@ describe("conflicts by calculation", () => {
       expect(result.at?.format("YYYY-MM-DD") ?? null).toBe(day);
       expect(result.at?.$e ?? null).toBe(calculated.at?.$e ?? null);
 
-      if (generated.decided) expect(calculated.at?.$e ?? null).toBe(generated.at?.$e ?? null);
-      else expect(calculated.decided).toBe(true);
+      // NOTE: Generation that gave up (its caps) is no oracle, a calculation decides.
+      expect(calculated.decided).toBe(true);
+      expect(generated.decided ? (calculated.at?.$e ?? null) : null).toBe(
+        generated.decided ? (generated.at?.$e ?? null) : null
+      );
     }
   });
 
@@ -3726,8 +3746,14 @@ describe("conflicts by calculation", () => {
 
   it("should calculate windows of days, around midnight and longer than the other period", () => {
     const hourly = utcRule({ freq: "hourly", interval: 5, duration: "PT90M" }, "2024-01-01 00:00");
-    const weekly = utcRule({ freq: "weekly", byDay: ["WE"], duration: "P2DT3H" }, "2024-01-03 22:00");
-    const monthly = utcRule({ freq: "monthly", byMonthDay: [31], duration: "P1D" }, "2024-01-31 23:30");
+    const weekly = utcRule(
+      { freq: "weekly", byDay: ["WE"], duration: "P2DT3H" },
+      "2024-01-03 22:00"
+    );
+    const monthly = utcRule(
+      { freq: "monthly", byMonthDay: [31], duration: "P1D" },
+      "2024-01-31 23:30"
+    );
     const instants = utcRule({ freq: "daily" }, "2024-01-02 01:00");
 
     for (const [a, b] of [
@@ -3778,9 +3804,12 @@ describe("conflicts by calculation", () => {
   });
 
   it("should calculate in time zones by transitions, generating little", () => {
-    const paris = yuga.tz("2024-01-01 09:30", "Europe/Paris");
+    const parisStart = yuga.tz("2024-01-01 09:30", "Europe/Paris");
     const lordHowe = yuga.tz("2024-01-01 20:00", "Australia/Lord_Howe");
-    const monthly = yuga.recurrence({ freq: "monthly", byDay: ["-1SU"], until: "2124-01-01" }, paris);
+    const monthly = yuga.recurrence(
+      { freq: "monthly", byDay: ["-1SU"], until: "2124-01-01" },
+      parisStart
+    );
     const hourly = yuga.recurrence(
       { freq: "hourly", interval: 7, byMinute: undefined, until: "2124-01-01" },
       lordHowe
@@ -3803,20 +3832,14 @@ describe("conflicts by calculation", () => {
   });
 
   it("should decide a rule without an end in a time zone, after the cycle of the calendar", () => {
-    const newYork = (interval: number) =>
-      yuga.recurrence(
-        { freq: "monthly", interval, byDay: ["2SU"] },
-        yuga.tz("2024-01-14 02:30", "America/New_York")
-      );
-
     // NOTE: 02:30 on the 2nd Sunday of March doesn't exist (a gap), and one of November is repeated:
     // the rules agree with themselves shifted, and never meet at other hours.
-    expect(newYork(1).conflicts(newYork(1).with({ interval: 2 }))).toMatchObject({
+    expect(newYorkMonthly(1).conflicts(newYorkMonthly(1).with({ interval: 2 }))).toMatchObject({
       method: "calculated",
       decided: true,
     });
     expect(
-      newYork(1).conflicts(
+      newYorkMonthly(1).conflicts(
         yuga.recurrence({ freq: "daily" }, yuga.tz("2024-01-14 03:45", "America/New_York"))
       )
     ).toMatchObject({ method: "calculated", conflict: false, decided: true, at: null });
@@ -3830,8 +3853,6 @@ describe("conflicts by calculation", () => {
     const repeated = Temporal.ZonedDateTime.from(`2024-11-03T01:30:00[${zone}]`).epochMilliseconds;
     const daily = (day: string, time: string) =>
       yuga.recurrence({ freq: "daily" }, yuga.tz(`${day} ${time}`, zone));
-    const instant = (epoch: number) =>
-      yuga.recurrence({ freq: "daily", count: 1 }, yuga.tz(epoch, "UTC"));
 
     hooks.work = 0;
 
@@ -3847,7 +3868,9 @@ describe("conflicts by calculation", () => {
 
     // NOTE: A minutely rule in the gap: the 30 minutes of 02:00 to 03:00 are the 30 of 03:00.
     const minutely = yuga.recurrence({ freq: "minutely" }, yuga.tz("2024-03-10 00:00", zone));
-    const afterGap = instant(Temporal.ZonedDateTime.from(`2024-03-10T03:10:00[${zone}]`).epochMilliseconds);
+    const afterGap = instant(
+      Temporal.ZonedDateTime.from(`2024-03-10T03:10:00[${zone}]`).epochMilliseconds
+    );
 
     expect(minutely.conflicts(afterGap)).toMatchObject({ method: "calculated", conflict: true });
     expect(hooks.work).toBeLessThan(5000);
