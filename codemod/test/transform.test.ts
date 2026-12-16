@@ -676,3 +676,93 @@ dayjs();
     expect(output).toContain("a();\na();\nyuga();");
   });
 });
+
+describe("second review", () => {
+  test("a config given to a core plugin is flagged, not dropped silently", () => {
+    const output = stable(code`
+import dayjs from "dayjs";
+import utc from "dayjs/plugin/utc";
+dayjs.extend(utc, { parseToLocal: true });
+dayjs();
+`);
+    expect(output).not.toContain("extend");
+    expect(todos(output).join("\n")).toContain("config of utc");
+  });
+
+  test("a side-effect plugin import", () => {
+    const output = stable(code`
+import dayjs from "dayjs";
+import "dayjs/plugin/duration";
+import "dayjs/plugin/utc";
+dayjs();
+`);
+    expect(output).not.toContain("plugin/utc");
+    expect(output).toContain(`import "dayjs/plugin/duration";`);
+    expect(todos(output).join("\n")).toContain(`import { duration } from "yugajs/plugin/duration"`);
+  });
+
+  test("re-exports and dynamic imports", () => {
+    expect(stable(`export { default as dayjs } from "dayjs";\n`)).toBe(
+      `export { yuga as dayjs } from "yugajs";\n`
+    );
+    const star = stable(
+      `export * from "dayjs";\nexport { default as rt } from "dayjs/plugin/relativeTime";\n`
+    );
+    expect(todos(star)).toHaveLength(2);
+    const dynamic = stable(
+      `async function f() {\n  const d = await import("dayjs");\n  await import("dayjs/locale/fr");\n  await import("dayjs/plugin/utc");\n}\n`
+    );
+    expect(todos(dynamic)).toHaveLength(3);
+    expect(dynamic).toContain(`import("dayjs")`);
+  });
+
+  test("a type import still used in heritage, implements and exports", () => {
+    const output = stable(code`
+import type { Dayjs, ConfigType } from "dayjs";
+interface E extends Dayjs {}
+class C implements Dayjs {}
+export type { Dayjs };
+let x: Dayjs = y as Dayjs;
+let z: ConfigType;
+`);
+    expect(output).not.toContain(`"dayjs"`);
+    expect(output).toContain("let x: Yuga = y as Yuga;");
+    expect(output).toContain("interface E extends Yuga {}");
+    expect(output).toContain("class C implements Yuga {}");
+    expect(output).toContain("export type { Yuga as Dayjs };");
+  });
+
+  test("a type reference that can't be rewritten keeps its import and is flagged", () => {
+    const output = stable(code`
+import type { ConfigType } from "dayjs";
+export type { ConfigType };
+`);
+    expect(output).toContain(`import type { ConfigType } from "dayjs";`);
+    expect(todos(output).join("\n")).toContain("still used");
+  });
+
+  test("a directive comment above a removed extend is not hoisted", () => {
+    const output = stable(code`
+import dayjs from "dayjs";
+import utc from "dayjs/plugin/utc";
+// @ts-expect-error
+dayjs.extend(utc);
+// keep me
+dayjs.extend(utc);
+console.log(dayjs());
+`);
+    expect(output).not.toContain("@ts-expect-error");
+    expect(output.startsWith("import { yuga }")).toBe(true);
+    expect(output).toContain("// keep me\nconsole.log(yuga());");
+  });
+
+  test("a legacy angle-bracket assertion in a .ts file", () => {
+    const source = `import dayjs from "dayjs";\nconst x = <Foo>dayjs();\n`;
+    expect(migrate(source, "a.ts")).toBe(
+      `import { yuga } from "yugajs";\nconst x = <Foo>yuga();\n`
+    );
+    expect(() =>
+      migrate(`import dayjs from "dayjs";\nconst x = <div>{dayjs().format()}</div>;\n`, "a.tsx")
+    ).not.toThrow();
+  });
+});

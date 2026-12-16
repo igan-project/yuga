@@ -8,9 +8,6 @@
     "yugajs-codemod": "./src/cli.ts"
   },
   "type": "module",
-  "scripts": {
-    "test": "vitest run"
-  },
   "dependencies": {
     "jscodeshift": "17.3.0"
   },

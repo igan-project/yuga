@@ -1,5 +1,5 @@
 import { appendFileSync } from "node:fs";
-import type { API, ASTPath, FileInfo, JSCodeshift } from "jscodeshift";
+import type { API, Collection, ASTPath, FileInfo, JSCodeshift } from "jscodeshift";
 import { links, plugins, types } from "./mapping.ts";
 
 /**
@@ -39,6 +39,14 @@ const importType = (name: string): string | undefined => {
 
 const diffs = links.differences;
 
+const isDayjsSource = (value: string): boolean =>
+  dayjsSource.test(value) || pluginSource.test(value) || localeSource.test(value);
+
+const replaceWith = (source: string): string => {
+  const plugin = pluginSource.exec(source)?.[1];
+  return plugin ? replacedBy(plugin) : 'use `import { yuga } from "yugajs"`, the API is the same';
+};
+
 interface Wanted {
   module: string;
   name: string;
@@ -55,7 +63,10 @@ export default function transform(
     return undefined;
   }
 
-  const j: JSCodeshift = api.jscodeshift;
+  // NOTE: `.ts` has legacy `<Foo>x` assertions, which `tsx` reads as JSX, so only `.tsx` and `.js` use it.
+  const j: JSCodeshift = /\.[cm]?ts$/.test(file.path)
+    ? api.jscodeshift.withParser("ts")
+    : api.jscodeshift.withParser("tsx");
   const root = j(file.source);
   let changed = false;
 
@@ -143,6 +154,20 @@ export default function transform(
       ? node.arguments[0].value
       : undefined;
 
+  const isDayjsExport = (path: Path): boolean =>
+    path.node.source != null && isDayjsSource(String(path.node.source.value));
+  const dynamicImports = (): Collection<Node> =>
+    root
+      .find(j.Node)
+      .filter(
+        (path) =>
+          ((path.node as Node).type === "ImportExpression" ||
+            ((path.node as Node).type === "CallExpression" &&
+              (path.node as Node).callee.type === "Import")) &&
+          typeof ((path.node as Node).source ?? (path.node as Node).arguments?.[0])?.value ===
+            "string" &&
+          isDayjsSource(((path.node as Node).source ?? (path.node as Node).arguments[0]).value)
+      ) as Collection<Node>;
   const isDayjsImportType = (path: Path): boolean => {
     const argument = path.node.argument;
     const value = argument?.value ?? argument?.literal?.value;
@@ -219,6 +244,9 @@ export default function transform(
     pluginImports.length === 0 &&
     localeImports.length === 0 &&
     nestedRequires.length === 0 &&
+    root.find(j.ExportNamedDeclaration).filter(isDayjsExport).size() === 0 &&
+    root.find(j.ExportAllDeclaration).filter(isDayjsExport).size() === 0 &&
+    dynamicImports().size() === 0 &&
     root.find(j.TSImportEqualsDeclaration).size() === 0 &&
     root.find(j.TSImportType).filter(isDayjsImportType).size() === 0 &&
     root.find(j.TSModuleDeclaration).filter(isDayjsModule).size() === 0 &&
@@ -312,6 +340,7 @@ export default function transform(
       }
     }
   }
+  const programScope = root.find(j.Program).paths()[0]!.scope;
   // The named specifiers that are replaced, by their local names.
   const replacedTypes = new Set<string>();
   root.find(j.TSTypeReference).forEach((path) => {
@@ -325,6 +354,46 @@ export default function transform(
       }
     }
   });
+  // `interface E extends Dayjs`, `class C implements Dayjs`, `export type { Dayjs }`.
+  root
+    .find(j.Identifier)
+    .filter(
+      (path) =>
+        typeImports.has(path.node.name) && path.scope.lookup(path.node.name) === programScope
+    )
+    .forEach((path) => {
+      const parent = path.parent.node as Node;
+      const type = types[typeImports.get(path.node.name)!];
+      if (!type) {
+        return;
+      }
+      if (
+        ["TSExpressionWithTypeArguments", "TSInterfaceHeritage", "TSClassImplements"].includes(
+          parent.type
+        ) &&
+        parent.expression === path.node
+      ) {
+        parent.expression = type.top
+          ? want("yugajs", type.name)
+          : j.memberExpression(yugaId(), j.identifier(type.name));
+      } else if (
+        parent.type === "ExportSpecifier" &&
+        parent.local === path.node &&
+        type.top &&
+        !path.parent.parent.node.source
+      ) {
+        path.parent.replace(
+          j.exportSpecifier.from({
+            local: want("yugajs", type.name),
+            exported: j.identifier(parent.exported.name),
+          })
+        );
+      } else {
+        return;
+      }
+      replacedTypes.add(path.node.name);
+      changed = true;
+    });
   if (dayjsLocal !== undefined) {
     const qualified = (path: Path): void => {
       const { left, right } = path.node;
@@ -357,7 +426,6 @@ export default function transform(
 
   const esmOnly = "yugajs is ESM only: require() needs Node 22.12+, or use import.";
   const esmOnlyLink = "https://yuga.igan.dev/start/install/#requirements";
-  const programScope = root.find(j.Program).paths()[0]!.scope;
   const isReference = (path: Path): boolean => {
     const parent = path.parent.node;
     const node = path.node;
@@ -388,6 +456,21 @@ export default function transform(
         return true;
     }
   };
+
+  /**
+   * The references of a type import that no rewrite took: the specifier must stay for them.
+   */
+  const typeRefsLeft = (local: string, specifier: Node): number =>
+    root
+      .find(j.Identifier, { name: local })
+      .filter(
+        (id) =>
+          !own.has(id.node) &&
+          id.parent.node !== specifier &&
+          isReference(id) &&
+          id.scope.lookup(local) === programScope
+      )
+      .size();
 
   // `ns.default` of a namespace import or `require("dayjs").default` is the factory itself.
   const unwrapDefault = (name: string, declaring: unknown): void => {
@@ -594,6 +677,19 @@ export default function transform(
     const seen = new Set<string>();
     let inRun = false;
     let carried: Node[] = [];
+    // NOTE: What a removed run leaves for the statement after it: its comments (never directives,
+    // they were about the removed line) and the notes of dropped configs.
+    let orphans: [number | undefined, string, string, string][] = [];
+    const pending: { index: number; comments: Node[]; orphans: typeof orphans }[] = [];
+    const settle = (): void => {
+      flush();
+      inRun = false;
+      if (carried.length > 0 || orphans.length > 0) {
+        pending.push({ index: out.length, comments: carried, orphans });
+        carried = [];
+        orphans = [];
+      }
+    };
     const emit = (statement: Node): Node => {
       statement.comments = carried.length > 0 ? carried : undefined;
       carried = [];
@@ -614,8 +710,7 @@ export default function transform(
       const calls =
         statement.type === "ExpressionStatement" ? extendChain(statement.expression) : undefined;
       if (!calls) {
-        flush();
-        inRun = false;
+        settle();
         out.push(statement);
         continue;
       }
@@ -624,7 +719,11 @@ export default function transform(
         inRun = true;
       }
       changed = true;
-      carried.push(...(statement.comments ?? []).filter((c: Node) => !c.value.includes(TODO)));
+      carried.push(
+        ...(statement.comments ?? []).filter(
+          (c: Node) => !c.value.includes(TODO) && !/^\s*(?:@ts-|eslint-|oxlint-)/.test(c.value)
+        )
+      );
       const line: number | undefined = statement.loc?.start.line;
       for (const args of calls) {
         const [argument, config] = args;
@@ -637,6 +736,14 @@ export default function transform(
               : pluginSource.exec(inline)?.[1];
         const mapping = binding ? plugins[binding] : undefined;
         if (mapping?.kind === "core") {
+          if (config) {
+            orphans.push([
+              line,
+              "plugin-config",
+              `the config of ${binding} was dropped, it's in yuga's core: check it by hand.`,
+              links.plugins,
+            ]);
+          }
           continue;
         }
         if (mapping && (mapping.kind === "extension" || mapping.kind === "plugin")) {
@@ -688,9 +795,18 @@ export default function transform(
         }
       }
     }
-    flush();
-    if (carried.length > 0 && out.length > 0) {
-      out[0].comments = [...carried, ...(out[0].comments ?? [])];
+    settle();
+    for (const { index, comments, orphans: dropped } of pending) {
+      const next: Node | undefined = out[index];
+      if (next && comments.length > 0) {
+        next.comments = [...comments, ...(next.comments ?? [])];
+      }
+      const target = next ?? out[index - 1];
+      for (const [line, code, message, link] of dropped) {
+        if (target) {
+          flagAt(target, line, code, message, link);
+        }
+      }
     }
     path.node.body = out;
   };
@@ -775,11 +891,20 @@ export default function transform(
       const removable = specifiers.every((specifier) =>
         specifier.type === "ImportDefaultSpecifier"
           ? references(specifier.local.name, specifier) === 0
-          : specifier.type === "ImportSpecifier" && replacedTypes.has(specifier.local.name)
+          : specifier.type === "ImportSpecifier" &&
+            types[specifier.imported.name] !== undefined &&
+            typeRefsLeft(specifier.local.name, specifier) === 0
       );
       if (removable && (specifiers.length > 0 ? true : mapping.kind === "core")) {
         removeStatement(path);
-      } else if (!removable) {
+      } else if (removable) {
+        flag(
+          path,
+          "plugin-used",
+          `${source} is a side-effect import, ${replacedBy(plugin)}.`,
+          links.plugins
+        );
+      } else {
         flag(
           path,
           "plugin-used",
@@ -832,6 +957,48 @@ export default function transform(
         );
       }
     }
+  });
+
+  // Re-exports and dynamic imports: the default re-export is rewritten, the rest is flagged.
+  root
+    .find(j.ExportNamedDeclaration)
+    .filter(isDayjsExport)
+    .forEach((path) => {
+      const source = String(path.node.source!.value);
+      const specifiers: Node[] = path.node.specifiers ?? [];
+      if (
+        dayjsSource.test(source) &&
+        specifiers.length > 0 &&
+        specifiers.every((s) => s.type === "ExportSpecifier" && s.local.name === "default")
+      ) {
+        path.node.source = j.stringLiteral("yugajs");
+        path.node.specifiers = specifiers.map((s) =>
+          j.exportSpecifier.from({
+            local: j.identifier("yuga"),
+            exported: j.identifier(s.exported.name),
+          })
+        );
+        changed = true;
+      } else {
+        flag(path, "reexport", `${source} is re-exported, ${replaceWith(source)}.`, links.plugins);
+      }
+    });
+  root
+    .find(j.ExportAllDeclaration)
+    .filter(isDayjsExport)
+    .forEach((path) => {
+      const source = String(path.node.source.value);
+      flag(path, "reexport", `${source} is re-exported, ${replaceWith(source)}.`, links.plugins);
+    });
+  dynamicImports().forEach((path) => {
+    const node = path.node as Node;
+    const source: string = (node.source ?? node.arguments[0]).value;
+    flag(
+      path,
+      "dynamic-import",
+      `${source} is imported dynamically, ${replaceWith(source)}.`,
+      links.plugins
+    );
   });
 
   root.find(j.TSImportEqualsDeclaration).forEach((path) => {
@@ -1122,7 +1289,10 @@ export default function transform(
   for (const path of dayjsImports) {
     const residual = (path.node.specifiers ?? []).filter(
       (s: Node) =>
-        s.type === "ImportSpecifier" && !replacedTypes.has(s.local.name) && !types[s.imported.name]
+        s.type === "ImportSpecifier" &&
+        (types[s.imported.name]
+          ? typeRefsLeft(s.local.name, s) > 0
+          : !replacedTypes.has(s.local.name))
     );
     // NOTE: A binding that is still referenced (a use that wasn't renamed) is never dropped.
     for (const spec of path.node.specifiers ?? []) {
@@ -1152,7 +1322,14 @@ export default function transform(
     if (residual.length > 0) {
       path.node.specifiers = residual;
       for (const s of residual) {
-        if (s.type === "ImportSpecifier") {
+        if (types[s.imported.name]) {
+          flag(
+            path,
+            "unresolved",
+            `${s.local.name} is still used and was not migrated, check it by hand.`,
+            diffs
+          );
+        } else {
           flag(path, "type", `no yuga type for ${s.imported.name}, see yuga.Yuga.`, diffs);
         }
       }

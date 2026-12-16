@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, test } from "vitest";
@@ -46,5 +46,13 @@ describe("cli", () => {
     // Running again changes nothing.
     expect(yugaCodemod(folder).stdout).toContain("Changed 0 files, 2 unchanged, 0 failed.");
     expect(readFileSync(`${folder}/src/a.ts`, "utf8")).toBe(output);
+  });
+
+  test("runs through a symlink, as a bin does", () => {
+    const link = `${folder}/bin-link.ts`;
+    symlinkSync(cli, link);
+    const { stdout, status } = spawnSync(process.execPath, [link], { encoding: "utf8" });
+    expect(status).toBe(1);
+    expect(stdout).toContain("Usage: yugajs-codemod");
   });
 });
