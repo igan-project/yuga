@@ -313,13 +313,13 @@ workflows:
     jobs:
       - analyze
       - build
-      # NOTE: `test` and `test-browser-*` upload to Flakiness.io (`flakiness.ts`), the `igaide` context
+      # NOTE: `test` and `test-browser-*` upload to Flakiness.io (`flakiness.ts`), the `flakiness` context
       # holds its token. A forked pull request gets no secrets and a job with a context then fails as
       # unauthorized (see `coverage` below), so each is listed twice under its own name, with the
       # context off a forked pull request and without it on one: the name stays, `test` is a required
       # check, and the forked run only skips the upload.
       - test:
-          context: igaide
+          context: flakiness
           filters: &not-fork
             branches:
               ignore: /pull\/[0-9]+/
@@ -362,7 +362,7 @@ workflows:
             - build
       - test-browser:
           name: test-browser-<< matrix.browser >>
-          context: igaide
+          context: flakiness
           filters: *not-fork
           matrix:
             parameters:

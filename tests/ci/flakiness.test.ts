@@ -42,15 +42,15 @@ describe("CI wiring", () => {
     );
   });
 
-  it("should give the jobs that report the igaide context, and off forked pull requests in ci.yml", () => {
+  it("should give the jobs that report the flakiness context, and off forked pull requests in ci.yml", () => {
     const ci = read(".circleci/ci.yml");
     const nightly = read(".circleci/nightly.yml");
 
     // NOTE: Each reporting job is listed twice in `ci.yml`, with the context only where it's not a fork.
-    expect(ci.match(/context: igaide/g)).toHaveLength(2);
-    expect(ci).toMatch(/- test:\n {10}context: igaide\n {10}filters: &not-fork/);
+    expect(ci.match(/context: flakiness/g)).toHaveLength(2);
+    expect(ci).toMatch(/- test:\n {10}context: flakiness\n {10}filters: &not-fork/);
     expect(ci).toMatch(/- test:\n {10}filters: &fork/);
-    expect(ci).toMatch(/context: igaide\n {10}filters: \*not-fork\n {10}matrix:/);
-    expect(nightly.match(/context: igaide/g)).toHaveLength(2);
+    expect(ci).toMatch(/context: flakiness\n {10}filters: \*not-fork\n {10}matrix:/);
+    expect(nightly.match(/context: flakiness/g)).toHaveLength(2);
   });
 });

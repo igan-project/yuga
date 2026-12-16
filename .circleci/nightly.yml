@@ -100,10 +100,10 @@ jobs:
 workflows:
   nightly:
     jobs:
-      # NOTE: The `igaide` context holds `FLAKINESS_ACCESS_TOKEN` (Flakiness.io, see `flakiness.ts`). No
+      # NOTE: The `flakiness` context holds `FLAKINESS_ACCESS_TOKEN` (Flakiness.io, see `flakiness.ts`). No
       # forked pull request builds this pipeline, so no job is left without its secrets.
       - nightly:
-          context: igaide
+          context: flakiness
           matrix:
             parameters:
               zone:
@@ -119,4 +119,4 @@ workflows:
                 - Pacific/Chatham
                 - Antarctica/Troll
       - nightly-browser:
-          context: igaide
+          context: flakiness
