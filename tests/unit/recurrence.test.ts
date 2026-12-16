@@ -3262,6 +3262,12 @@ const bothWays = (a: yuga.Recurrence, b: yuga.Recurrence) => {
   return [a.conflicts(b), generated] as const;
 };
 
+const longRule = (zone: string) =>
+  yuga.recurrence(
+    { freq: "daily", until: "9000-01-01", maxOccurrences: 500 },
+    yuga.tz("2024-01-01 09:00", zone)
+  );
+
 const zonedDaily = (zone: string, hour: string) =>
   yuga.recurrence({ freq: "daily", until: "2034-01-01" }, yuga.tz(`2024-01-01 ${hour}`, zone));
 
@@ -3359,6 +3365,58 @@ describe("conflicts by calculation", () => {
 
   it("should calculate most of the random pairs", () => {
     expect(tally.calculated).toBeGreaterThan(tally.generated);
+  });
+
+  it("should calculate a daily rule with a weekday filter and an interval of weeks", () => {
+    const every = (byDay: yuga.RecurrenceOptions["byDay"]) =>
+      utcRule({ freq: "daily", interval: 7, byDay }, "2024-01-01 09:00");
+    const weekly = utcRule(
+      { freq: "weekly", interval: 2, byDay: ["MO", "TU"] },
+      "2024-01-09 09:00"
+    );
+
+    // NOTE: Every 7 days is always a Monday (the start's), a Tuesday filter leaves none.
+    expect(every(["MO"]).conflicts(weekly)).toMatchObject({ method: "calculated", conflict: true });
+    expect(every(["TU"]).conflicts(weekly)).toMatchObject({
+      method: "calculated",
+      conflict: false,
+      decided: true,
+    });
+  });
+
+  it("should generate a count too long to count", () => {
+    const long = utcRule({ freq: "secondly", count: 999999999 }, "2024-01-01 00:00");
+    const hourly = utcRule({ freq: "hourly", count: 999999999 }, "2024-01-01 00:00");
+
+    hooks.work = 0;
+
+    expect(long.conflicts(hourly).method).toBe("generated");
+    expect(hooks.work).toBeGreaterThan(0);
+  });
+
+  it("should generate a range with too many transitions of time zones", () => {
+    expect(longRule("Europe/Paris").conflicts(longRule("America/New_York"))).toMatchObject({
+      method: "generated",
+      conflict: false,
+      decided: false,
+    });
+  });
+
+  it("should check the start of includeStart as an extra date", () => {
+    const start = utcRule({ freq: "daily", count: 2, includeStart: true }, "2024-01-01 08:30");
+    const other = utcRule({ freq: "daily", interval: 2 }, "2024-01-01 08:30");
+
+    // NOTE: A count with includeStart is generated, the same rule without one is calculated.
+    expect(start.conflicts(other).method).toBe("generated");
+    expect(start.with({ count: null, until: "2024-01-05" }).conflicts(other)).toMatchObject({
+      method: "calculated",
+      conflict: true,
+    });
+    expect(
+      utcRule({ freq: "daily", includeStart: true, byHour: [12] }, "2024-01-01 08:30")
+        .conflicts(utcRule({ freq: "daily", includeStart: true, byHour: [13] }, "2024-01-01 08:30"))
+        .at!.format("HH:mm")
+    ).toBe("08:30");
   });
 
   it("should tell how it was found", () => {

@@ -2089,7 +2089,7 @@ type Progression = [base: number, step: number];
 type Conflict = ReturnType<yugaType.Recurrence["conflicts"]>;
 
 const gcd = (a: bigint, b: bigint): bigint => (b ? gcd(b, a % b) : a);
-const ceilDiv = (a: bigint, b: bigint): bigint => (a <= 0n ? a / b : (a + b - 1n) / b);
+const ceilDiv = (a: bigint, b: bigint): bigint => (a + b - 1n) / b;
 const mod2 = (a: bigint, b: bigint): bigint => ((a % b) + b) % b;
 const inverse = (a: bigint, m: bigint): bigint => {
   let [oldR, r, oldS, s] = [mod2(a, m), m, 1n, 0n];
@@ -2145,7 +2145,7 @@ const progressions = (recurrence: Recurrence): Progression[] | null => {
 
     if (f > 3) add(rule.period * unit + time, step);
     else if (f === 2) {
-      for (const weekday of byDay ?? [mod(rule.day + 4, 7)]) {
+      for (const weekday of byDay!) {
         add((rule.week + mod(weekday - rule.weekStart, 7)) * 864e5 + time, step);
       }
     } else if (!byDay) add(rule.day * 864e5 + time, step);
@@ -2204,7 +2204,6 @@ const piecesOf = (windows: number[][], from: number, to: number): [number, numbe
   let at = from;
 
   for (const [start, end] of windows) {
-    if (end! <= at || start! >= to) continue;
     if (start! > at) pieces.push([at, start!, false]);
 
     pieces.push([Math.max(at, start!), Math.min(end!, to), true]);
@@ -2309,7 +2308,7 @@ const solve = (
 
         // NOTE: i * sa = d + bb - ba (period sb).
         const first = mod2(((d + bb - ba) / g) * inverseA, period);
-        const least = ceilDiv(low - ba, sa) < 0n ? 0n : ceilDiv(low - ba, sa);
+        const least = low > ba ? ceilDiv(low - ba, sa) : 0n;
         const i = least + mod2(first - least, period);
         const a = ba + i * sa;
 
@@ -2353,9 +2352,8 @@ const lastOf = (recurrence: Recurrence, list: Progression[]): number | false => 
 
   for (let from = rule.start, chunk = 0; chunk < 40; chunk++, from += 50 * 365.25 * 864e5) {
     const to = from + 50 * 365.25 * 864e5;
-    const windows = windowsOf([zone], from, to, 0);
-
-    if (!windows) return false;
+    // NOTE: 50 years have a few transitions, never too many.
+    const windows = windowsOf([zone], from, to, 0)!;
 
     for (const [start, end, near] of piecesOf(windows, from, to)) {
       if (near) {
