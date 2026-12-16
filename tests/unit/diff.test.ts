@@ -23,7 +23,7 @@ const at = (value: string | number, zone: string = system) =>
 // seconds (Dublin was -00:25:21 until 1916) the two differ by up to 7.5 minutes, for example the days
 // from 1900-01-01 to 2000-01-01 in Dublin are 36524.0032 here and exactly 36524 in `until`.
 const dayOffset = (value: Temporal.ZonedDateTime) =>
-  Math.round(value.offsetNanoseconds / 6e10 / 15) * 15;
+  -Math.round(-value.offsetNanoseconds / 9e11) * 15 + 0;
 
 // NOTE: Day.js's month algorithm is API behaviour too, 2024-02-29 and 2024-01-31 are 0 months in
 // Day.js and 1 in Temporal's `until`, so it is repeated here over Temporal's anchors. The literals of
@@ -78,7 +78,8 @@ const temporalDiff = (
   return (float ? result : Math.trunc(result)) + 0;
 };
 
-// NOTE: Day.js reads lowercase "q" as an unknown unit (milliseconds), yuga reads it as a quarter.
+// NOTE: For the comparisons that still call Day.js. Day.js reads lowercase "q" as an unknown unit
+// (milliseconds), yuga reads it as a quarter, so `q` is passed as `Q`.
 const dayjsUnit = (unit: string) => (unit === "q" ? "Q" : unit) as dayjs.OpUnitType;
 
 const exact = (a: string, b: string, unit?: yuga.Unit, float?: boolean) =>
@@ -316,7 +317,7 @@ const monthsExpected: [number, number][][][] = [
 ];
 
 describe("diff", () => {
-  describe("Day.js parity", () => {
+  describe("Day.js units over Temporal's zones", () => {
     // NOTE: The zone-dependent differences (offsets, DST changes, local mean time) are Temporal's in
     // the system's time zone, the units and rounding are Day.js's.
     describe.each(pairs)("%s and %s", (a, b) => {
