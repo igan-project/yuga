@@ -2352,6 +2352,13 @@ const solve = (
 };
 
 /**
+ * The work of a `calculate` so far (days, periods, moments and wall clocks read): at `effort` past
+ * `maxEffort` a calculation gives up (the pair is generated), so no pair can take unbounded work.
+ */
+let effort = 0;
+const maxEffort = 1.5e6;
+
+/**
  * The index of the first period of a calendar rule that can have a day at or after `low`.
  */
 const periodStart = (rule: Compiled, low: number): number => {
@@ -2411,6 +2418,8 @@ const wallsOf = (rule: Compiled, from: number, to: number): number[] => {
     if (start * 864e5 >= to) return list;
 
     for (let day = Math.max(start, low); day <= end; day++) {
+      effort++;
+
       // NOTE: A day on a weekday the rule can't be on jumps to the next one it can.
       const skip = rule.skips[mod(day + 4, 7)]!;
 
@@ -2630,6 +2639,7 @@ const sharedOf = (
 
   if (!valid) {
     valid = [];
+    effort += classes;
 
     for (let k = 0; k < classes; k++) {
       if (
@@ -2648,6 +2658,20 @@ const sharedOf = (
 };
 
 /**
+ * Whether windows of lengths over many steps of two progressions need many differences to meet
+ * (`solveFiltered` tries each): over 64 are walked instead (`solveWalls`).
+ */
+const manyDifferences = (listA: Progressions, listB: Progressions, [la, lb]: [number, number]) =>
+  (la + lb) /
+    Number(
+      gcd(
+        BigInt(Math.min(...listA.map(([, step]) => step))),
+        BigInt(Math.min(...listB.map(([, step]) => step)))
+      )
+    ) >
+  64;
+
+/**
  * The first moment `t` of two rules that conflict (instants), when one of them is an hourly or
  * faster rule with a filter, as `[t, t, t]`; `null` for none, `false` for too much work.
  *
@@ -2661,40 +2685,64 @@ const solveFiltered = (
   listA: Progressions,
   listB: Progressions,
   offsets: [number, number],
+  [la, lb]: [number, number],
   rangeA: [number, number],
   rangeB: [number, number],
   [from, to]: [number, number],
   memo: Map<string, number[]>
 ): [number, number, number] | null | false => {
   const pair = [listA, listB];
-  const high = Math.min(to, rangeA[1], rangeB[1]);
+  let found: [number, number, number] | null = null;
   let best = Infinity;
-  let work = 0;
 
   for (const progA of listA) {
     for (const progB of listB) {
-      const shared = sharedOf(pair, [progA, progB], offsets, [rangeA, rangeB], [from, to], memo);
+      // NOTE: With windows, `a - b` is a difference `d` in `(-la, lb)` (or 0) that the bases and
+      // steps allow (as in `solve`): for each, `b + d` is a progression met as instants, `a` at
+      // a moment `t` and `b` at `t - d`.
+      const gap = Number(gcd(BigInt(progA[1]), BigInt(progB[1])));
+      const base = progA[0] - offsets[0] - (progB[0] - offsets[1]);
+      const lowest = 1 - la;
+      const differences: number[] = [];
 
-      if (shared === false) return false;
-      if (!shared) continue;
+      for (let d = lowest + mod(base - lowest, gap); d < lb; d += gap) {
+        if (differences.push(d) > 5000) return false;
+      }
 
-      const [t0, step, classes, valid] = shared;
+      if (!differences.includes(0) && mod(base, gap) === 0) differences.push(0);
 
-      for (const k of valid) {
-        // NOTE: The same time of each of the days (every `step * classes` moments).
-        for (let t = t0 + k * step; t < high && t < best; t += step * classes) {
-          if (++work > 4e6) return false;
-          if (both(pair, offsets, t)) {
-            best = t;
+      for (const d of differences) {
+        if (++effort > maxEffort) return false;
 
-            break;
+        const shifted: [number, number] = [offsets[0], offsets[1] - d];
+        const range: [number, number] = [rangeB[0] + d, rangeB[1] + d];
+        // NOTE: The later of the two is in `[from, to)`.
+        const window: [number, number] = d < 0 ? [from + d, to + d] : [from, to];
+        const shared = sharedOf(pair, [progA, progB], shifted, [rangeA, range], window, memo);
+
+        if (shared === false) return false;
+        if (!shared) continue;
+
+        const [t0, step, classes, valid] = shared;
+        const high = Math.min(window[1], rangeA[1], range[1]);
+
+        for (const k of valid) {
+          // NOTE: The same time of each of the days (every `step * classes` moments).
+          for (let t = t0 + k * step; t < high && t - Math.min(d, 0) < best; t += step * classes) {
+            if (++effort > maxEffort) return false;
+            if (both(pair, shifted, t)) {
+              best = t - Math.min(d, 0);
+              found = [best, t, t - d];
+
+              break;
+            }
           }
         }
       }
     }
   }
 
-  return best < Infinity ? [best, best, best] : null;
+  return found;
 };
 
 /**
@@ -2717,6 +2765,8 @@ const picksIn = (rule: Compiled, from: number, to: number): number[] => {
 
   for (let index = periodStart(rule, Math.floor(from / 864e5) - 2); ; index++) {
     const [first, last] = periodDays(rule, index);
+
+    effort++;
 
     // NOTE: A day starts within a day of its epoch in any time zone.
     if (first * 864e5 - 864e5 >= to || first * 864e5 - 864e5 > rule.until) return list;
@@ -2799,6 +2849,8 @@ const patternIn = (recurrence: Recurrence, shape: Shape, from: number, to: numbe
     walls.sort(ascending);
   }
 
+  effort += walls.length;
+
   // NOTE: Each period of an hourly or faster rule is a wall clock on its own, the ones of a day or
   // a longer period are put in order together (a gap moves some out of order).
   const epochs: number[] = [];
@@ -2876,7 +2928,9 @@ const solveWalls = (
   [pb, qb]: [number, number],
   [from, to]: [number, number]
 ): [number, number, number] | null | false => {
-  // NOTE: The one walked is the sparser: a calendar rule, then a filtered one.
+  // NOTE: The one walked is the sparser: a calendar rule (a `BYSETPOS` one first), then a filtered
+  // one (many moments: a pair with long windows, the others are `solveFiltered`'s). The other is
+  // looked up.
   const rank = (shape: Shape) =>
     shape === "periods" ? 3 : shape === true ? 2 : (<Progressions>shape).rule ? 1 : 0;
 
@@ -2911,11 +2965,15 @@ const solveWalls = (
     else {
       walls = [];
 
-      // NOTE: The moments of a filtered rule, each passed by arithmetic. Too many: generated.
-      for (let at = c; (at = nextOk(shapes[0] as Progressions, offA, at, stop)) < Infinity; at++) {
-        if (walls.push(at) > 3e5) return false;
+      // NOTE: The moments of a filtered rule, each passed by arithmetic (`nextOk`), up to the effort.
+      for (let at = c; (at = nextOk(shapes[0], offA, at, stop)) < Infinity; at++) {
+        walls.push(at);
+
+        if (++effort > maxEffort) return false;
       }
     }
+
+    effort += walls.length;
 
     if (!isList(shapes[1]!)) {
       const others = calendarIn(
@@ -2943,6 +3001,7 @@ const solveWalls = (
 
     for (const a of walls) {
       if (a >= limit) break;
+      if (++effort > maxEffort) return false;
 
       const low = Math.max(a - Math.max(lb, 1) + 1, pb, a < from ? from : -Infinity);
       const earliest = nextOk(
@@ -3024,6 +3083,8 @@ const lastOf = (recurrence: Recurrence, shape: Shape): number | false => {
   }
 
   for (let from = base, chunk = 0; chunk < 170; chunk++, from += years) {
+    if (effort > maxEffort) return false;
+
     const to = from + years;
     // NOTE: 50 years have a few transitions, never too many.
     const windows = windowsOf([zone], from, to, 0)!;
@@ -3054,6 +3115,7 @@ const lastOf = (recurrence: Recurrence, shape: Shape): number | false => {
           const [lowWall, highWall] = [start + offset, end + offset];
 
           for (let day = Math.floor(lowWall / 864e5); day * 864e5 < highWall; day++) {
+            effort++;
             if (!dayOk(shape.rule, day)) continue;
 
             const here = countDay(shape, day, lowWall, highWall);
@@ -3153,6 +3215,17 @@ const tiny = 32;
  * are generated).
  */
 const calculate = (a: Recurrence, b: Recurrence): Conflict | null => {
+  effort = 0;
+
+  // NOTE: A pair that took too much work (see `maxEffort`), too far to tell, or without a conflict in
+  // a cycle it can't search: generated when both are plain progressions (the generator steps them
+  // cheaply), else undecided, as a generated search that stopped at its caps (the generator could
+  // take minutes on a sparse or filtered rule).
+  const giveUp = (): Conflict | null =>
+    sets.every((shape) => isList(shape) && !shape.rule)
+      ? null
+      : { conflict: false, decided: false, at: null, method: "calculated" };
+
   const rules = [a, b];
   const shapes = rules.map(shapeOf);
 
@@ -3175,7 +3248,7 @@ const calculate = (a: Recurrence, b: Recurrence): Conflict | null => {
         : lastOf(rule, sets[at]!)
   );
 
-  if (ends.includes(false)) return null;
+  if (ends.includes(false)) return giveUp();
 
   // NOTE: The windows of a rule's occurrences in a range (its pattern to its last, and its dates).
   const spans = (side: number, from: number, to: number) =>
@@ -3186,6 +3259,10 @@ const calculate = (a: Recurrence, b: Recurrence): Conflict | null => {
   const result: Conflict = { conflict: false, decided: true, at: null, method: "calculated" };
   const found: [number, yugaType.Yuga][] = [];
   const reach = Math.max(...totals);
+
+  // NOTE: Windows of over a year are read for too many moments: generated.
+  if (reach > 366 * 864e5) return giveUp();
+
   const lo = Math.max(a.$r.start, b.$r.start);
   // NOTE: The later one of a pair is at most `reach` after the end of the shorter rule.
   const hi = Math.min(<number>ends[0], <number>ends[1]) + reach;
@@ -3243,7 +3320,7 @@ const calculate = (a: Recurrence, b: Recurrence): Conflict | null => {
 
     const windows = open && !moving && !sets.some(cyclic) ? [] : windowsOf(zones, lo, stop, reach);
 
-    if (!windows) return null;
+    if (!windows) return giveUp();
 
     for (const [start, end, near] of piecesOf(
       windows,
@@ -3336,14 +3413,14 @@ const calculate = (a: Recurrence, b: Recurrence): Conflict | null => {
           if (
             !isList(listA!) ||
             !isList(listB!) ||
-            ((listA.rule || listB.rule) && (totals[0] || totals[1]))
+            ((listA.rule || listB.rule) && manyDifferences(listA, listB, totals))
           ) {
             at = solveWalls(sets, [a.$r, b.$r], offsets, totals, ranges[0]!, ranges[1]!, range);
           } else if (listA.rule || listB.rule) {
-            at = solveFiltered(listA, listB, offsets, ranges[0]!, ranges[1]!, range, memo);
+            at = solveFiltered(listA, listB, offsets, totals, ranges[0]!, ranges[1]!, range, memo);
           } else at = solve(listA, listB, offsets, totals, ranges[0]!, ranges[1]!, range);
 
-          if (at === false) return null;
+          if (at === false) return giveUp();
           if (!at || !(a.$r.except.has(at[1]) || b.$r.except.has(at[2]))) break;
 
           // NOTE: An excluded pair: the pairs at most `reach` after it are read (the other
@@ -3364,6 +3441,8 @@ const calculate = (a: Recurrence, b: Recurrence): Conflict | null => {
         }
       }
 
+      if (effort > maxEffort) return giveUp();
+
       if (at) {
         found.push(pick(at[1], at[2]));
 
@@ -3372,12 +3451,12 @@ const calculate = (a: Recurrence, b: Recurrence): Conflict | null => {
     }
   }
 
-  if (!found.length && !proved) return null;
+  if (!found.length && !proved) return giveUp();
 
   if (found.length) {
     const [at, instance] = found.toSorted((x, y) => x[0] - y[0])[0]!;
 
-    if (!proved && at > searched) return null;
+    if (!proved && at > searched) return giveUp();
 
     result.conflict = true;
     result.at = instance;
