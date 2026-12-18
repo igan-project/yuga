@@ -2,7 +2,7 @@
 import { rrulestr } from "rrule";
 import { RRuleTemporal } from "rrule-temporal";
 import { recurrence } from "yugajs/plugin/recurrence";
-import { describe, test } from "vitest";
+import { afterAll, describe, test } from "vitest";
 import { compare, libraries } from "./libraries.js";
 
 const { yuga } = libraries;
@@ -68,4 +68,81 @@ describe("Recurrence", () => {
       rrule: () => rruleJs.after(far[0]),
     })
   );
+});
+
+// NOTE: `conflicts` calculates the pairs of simple rules and generates the rest. Each pair is timed
+// both ways (`$x.force` is the hook of the tests that makes it generate): calculated, the time is
+// about the same whatever the distance or the `COUNT`.
+describe("Recurrence conflicts", () => {
+  const hooks = (<{ $x: { force: boolean } }>(<unknown>yuga.recurrence)).$x;
+  const utcLine = "DTSTART:20240101T000000Z\nRRULE:";
+  const pairs: Record<string, [string, string]> = {
+    "hourly against daily, 100 years": [
+      `${utcLine}FREQ=HOURLY;BYMINUTE=30;UNTIL=21240101T000000Z`,
+      "DTSTART:20240101T091500Z\nRRULE:FREQ=DAILY;UNTIL=21240101T000000Z",
+    ],
+    "daily against weekly, no end": [
+      "DTSTART:20240101T090000Z\nRRULE:FREQ=DAILY;INTERVAL=2",
+      "DTSTART:20240102T100000Z\nRRULE:FREQ=WEEKLY;BYDAY=MO",
+    ],
+    "hourly with COUNT=100000 against daily": [
+      `${utcLine}FREQ=HOURLY;COUNT=100000`,
+      "DTSTART:20240101T123000Z\nRRULE:FREQ=DAILY;COUNT=100000",
+    ],
+    "2nd Monday of each month against Saturdays, no end": [
+      "DTSTART:20240108T090000Z\nRRULE:FREQ=MONTHLY;BYDAY=2MO",
+      "DTSTART:20240106T090000Z\nRRULE:FREQ=WEEKLY;BYDAY=SA;INTERVAL=3",
+    ],
+    "hourly on Mondays and Tuesdays at 07:00 and 08:00, no end, against February 29 at 09:00 (never meeting)":
+      [
+        `${utcLine}FREQ=HOURLY;BYDAY=MO,TU;BYHOUR=7,8`,
+        "DTSTART:20240229T090000Z\nRRULE:FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=29",
+      ],
+    "endless minutely in Paris against New York, never meeting at the hour": [
+      "DTSTART;TZID=Europe/Paris:20240101T000000\nRRULE:FREQ=MINUTELY;INTERVAL=60;BYMINUTE=0",
+      "DTSTART;TZID=America/New_York:20240101T000030\nRRULE:FREQ=HOURLY;INTERVAL=2",
+    ],
+    "last weekday of every 7th month (BYSETPOS) against a monthly rule, no end": [
+      `${utcLine}FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1;INTERVAL=7`,
+      "DTSTART:20240102T000000Z\nRRULE:FREQ=MONTHLY;BYDAY=2TU;INTERVAL=5",
+    ],
+    "secondly with minute and second filters in Chatham against minutely, to 2030": [
+      "DTSTART;TZID=Pacific/Chatham:20241027T154500\nRRULE:FREQ=SECONDLY;BYMINUTE=15,45;BYSECOND=30;UNTIL=20300101T000000Z",
+      "DTSTART;TZID=Pacific/Chatham:20240908T084500\nRRULE:FREQ=MINUTELY;UNTIL=20300101T000000Z",
+    ],
+    "every 12th day in Kolkata against secondly at :30 in New York, to 2030": [
+      "DTSTART;TZID=Asia/Kolkata:20241231T151500\nRRULE:FREQ=DAILY;INTERVAL=12;UNTIL=20300101T000000Z",
+      "DTSTART;TZID=America/New_York:20241006T131500\nRRULE:FREQ=SECONDLY;BYSECOND=30;UNTIL=20300101T000000Z",
+    ],
+    "daily in Paris and New York, 100 years": [
+      "DTSTART;TZID=Europe/Paris:20240101T090000\nRRULE:FREQ=DAILY;UNTIL=21240101T000000Z",
+      "DTSTART;TZID=America/New_York:20240101T090000\nRRULE:FREQ=DAILY;UNTIL=21240101T000000Z",
+    ],
+  };
+
+  // NOTE: The generated runs leave `force` on.
+  afterAll(() => {
+    hooks.force = false;
+  });
+
+  for (const [name, [a, b]] of Object.entries(pairs)) {
+    const first = yuga.recurrence(a);
+    const second = yuga.recurrence(b);
+
+    test(
+      `conflicts, ${name}`,
+      compare({
+        calculated: () => {
+          hooks.force = false;
+
+          return first.conflicts(second);
+        },
+        generated: () => {
+          hooks.force = true;
+
+          return first.conflicts(second);
+        },
+      })
+    );
+  }
 });

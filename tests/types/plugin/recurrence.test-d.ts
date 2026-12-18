@@ -136,4 +136,17 @@ yuga.recurrence({ freq: "yearly", byWeekNo: 60, byYearDay: 400, byMonthDay: 40, 
 // `isValid()` narrows: `toJSON` isn't `null` after it.
 export const checkedJson: string | null = rule.isValid() ? rule.toJSON() : null;
 
+// `conflicts()` returns whether, whether it is decided, and where.
+const conflicts = rule.conflicts(rule);
+export const conflict: boolean = conflicts.conflict;
+export const decided: boolean = conflicts.decided;
+export const conflictAt: yuga.Yuga | null = conflicts.at;
+export const conflictMethod: "calculated" | "generated" = conflicts.method;
+// @ts-expect-error only the two methods
+export const otherMethod: "other" = conflicts.method;
+// @ts-expect-error not a rule
+rule.conflicts("2024-01-01");
+// @ts-expect-error `at` can be null
+export const conflictAtDate: yuga.Yuga = conflicts.at;
+
 test("plugin/recurrence types", () => {});
