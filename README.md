@@ -23,14 +23,14 @@ yuga().tz("Asia/Tokyo").locale("fr").format("dddd D MMMM, HH:mm");
 
 ## Requirements
 
-yuga needs the native `Temporal` API: Node.js 26+, Chromium 159, Firefox 159 or Safari 27.2. It doesn't bundle a polyfill. Elsewhere, load [`temporal-polyfill`](https://www.npmjs.com/package/temporal-polyfill) once, before anything imports yugajs:
+yuga needs the native `Temporal` API: Node.js 26+, Chrome 144, Firefox 139 or Safari 27.3 (the first versions that ship it). It doesn't bundle a polyfill. Elsewhere, load [`temporal-polyfill`](https://www.npmjs.com/package/temporal-polyfill) once, before anything imports yugajs:
 
 ```ts
 import "temporal-polyfill/global"; // defines globalThis.Temporal only when it's missing
 import { yuga } from "yugajs";
 ```
 
-Locales built from a language tag also read `Intl.Locale#getWeekInfo`, with the same minimums. See [Install](https://yuga.igan.dev/start/install/#requirements) for its polyfill.
+Locales built from a language tag also read `Intl.Locale#getWeekInfo`, which is older than `Temporal` everywhere except Firefox, where it needs 153 (Node.js 24, Chrome 130, Safari 17). `temporal-polyfill` is needed in every browser before Temporal and in Node.js below 26, and is safe to always load. `@formatjs/intl-locale` is only for `getWeekInfo` (Firefox 139 to 152, language-tag locales), and the `Intl.DurationFormat` polyfill is optional (older browsers get `format()` output from the duration-format plugin). CI tests the latest Chromium, Firefox and WebKit through Playwright. See [Install](https://yuga.igan.dev/start/install/#requirements) for its polyfill.
 
 **Why not just use Temporal?** Temporal has no format tokens, throws on loose strings, and its only start of a unit is `startOfDay()`. yuga adds those, makes calendars and durations easier to work with, and keeps the Day.js API, so moving from Day.js takes far less work than a rewrite. [More on when each fits](https://yuga.igan.dev/about/why-not-temporal/).
 
