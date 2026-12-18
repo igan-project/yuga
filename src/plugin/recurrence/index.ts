@@ -479,9 +479,8 @@ declare module "yugajs" {
        * safety caps (`maxOccurrences`, or the end of the rule's search at `maxIterations`) before
        * it reached the end of both rules, e.g. two generated rules without an end that never meet:
        * then `conflict` is `false` and `at` is `null`, the rules may still conflict later. A
-       * calculation ignores the safety caps of the rules (it can find a conflict later than
-       * `all()` would reach). It is also `false` for an invalid rule, or an argument that isn't a
-       * rule.
+       * calculation ignores the safety caps of the rules (it can find a conflict later than `all()`
+       * would reach). It is also `false` for an invalid rule, or an argument that isn't a rule.
        *
        * @returns `at` is the first shared instant, or the start of the first overlap (the later
        *   start of the two windows), `null` without a conflict.
