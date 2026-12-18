@@ -2090,8 +2090,9 @@ function* stream(recurrence: Recurrence, from: number): Generator<yugaType.Yuga,
 }
 
 // NOTE: Test hooks (`yuga.recurrence.$x`): `force` makes `conflicts` generate (the oracle of the
-// tests), `work` counts the occurrences it generated.
-const hooks = { force: false, work: 0 };
+// tests), `work` counts the occurrences it generated, `cap` is the work a calculation does before
+// it gives up (`maxEffort` of the calculation; tests lower it to reach the cap).
+const hooks = { force: false, work: 0, cap: 1.5e6 };
 
 type Progression = [base: number, step: number];
 /**
@@ -2354,10 +2355,9 @@ const solve = (
 
 /**
  * The work of a `calculate` so far (days, periods, moments and wall clocks read): at `effort` past
- * `maxEffort` a calculation gives up (the pair is generated), so no pair can take unbounded work.
+ * `hooks.cap` a calculation gives up (undecided), so no pair can take unbounded work.
  */
 let effort = 0;
-const maxEffort = 1.5e6;
 
 /**
  * The index of the first period of a calendar rule that can have a day at or after `low`.
@@ -2707,13 +2707,14 @@ const solveFiltered = (
       const differences: number[] = [];
 
       for (let d = lowest + mod(base - lowest, gap); d < lb; d += gap) {
-        if (differences.push(d) > 5000) return false;
+        differences.push(d);
+        if (++effort > hooks.cap) return false;
       }
 
       if (!differences.includes(0) && mod(base, gap) === 0) differences.push(0);
 
       for (const d of differences) {
-        if (++effort > maxEffort) return false;
+        if (++effort > hooks.cap) return false;
 
         const shifted: [number, number] = [offsets[0], offsets[1] - d];
         const range: [number, number] = [rangeB[0] + d, rangeB[1] + d];
@@ -2730,7 +2731,7 @@ const solveFiltered = (
         for (const k of valid) {
           // NOTE: The same time of each of the days (every `step * classes` moments).
           for (let t = t0 + k * step; t < high && t - Math.min(d, 0) < best; t += step * classes) {
-            if (++effort > maxEffort) return false;
+            if (++effort > hooks.cap) return false;
             if (both(pair, shifted, t)) {
               best = t - Math.min(d, 0);
               found = [best, t, t - d];
@@ -2970,7 +2971,7 @@ const solveWalls = (
       for (let at = c; (at = nextOk(shapes[0], offA, at, stop)) < Infinity; at++) {
         walls.push(at);
 
-        if (++effort > maxEffort) return false;
+        if (++effort > hooks.cap) return false;
       }
     }
 
@@ -3002,7 +3003,7 @@ const solveWalls = (
 
     for (const a of walls) {
       if (a >= limit) break;
-      if (++effort > maxEffort) return false;
+      if (++effort > hooks.cap) return false;
 
       const low = Math.max(a - Math.max(lb, 1) + 1, pb, a < from ? from : -Infinity);
       const earliest = nextOk(
@@ -3084,7 +3085,7 @@ const lastOf = (recurrence: Recurrence, shape: Shape): number | false => {
   }
 
   for (let from = base, chunk = 0; chunk < 170; chunk++, from += years) {
-    if (effort > maxEffort) return false;
+    if (effort > hooks.cap) return false;
 
     const to = from + years;
     // NOTE: 50 years have a few transitions, never too many.
@@ -3211,7 +3212,7 @@ const sizeOf = (recurrence: Recurrence): number => {
  */
 const tiny = 32;
 
-// NOTE: A pair that took too much work (see `maxEffort`), is too far to tell, or has no conflict
+// NOTE: A pair that took too much work (see `hooks.cap`), is too far to tell, or has no conflict
 // in a cycle it can't search is undecided, as a generated search that stopped at its caps. It is
 // never generated (the generator could take minutes on it).
 const giveUp = (): Conflict => ({
@@ -3443,7 +3444,7 @@ const calculate = (a: Recurrence, b: Recurrence): Conflict | null => {
         }
       }
 
-      if (effort > maxEffort) return giveUp();
+      if (effort > hooks.cap) return giveUp();
 
       if (at) {
         found.push(pick(at[1], at[2]));

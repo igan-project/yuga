@@ -3005,7 +3005,8 @@ const wall = (time: string) =>
 const makeRule = (options: yuga.RecurrenceOptions, start: string) =>
   yuga.recurrence(options, start);
 
-const hooks = (<{ $x: { force: boolean; work: number } }>(<unknown>yuga.recurrence)).$x;
+const hooks = (<{ $x: { force: boolean; work: number; cap: number } }>(<unknown>yuga.recurrence))
+  .$x;
 
 describe("conflicts", () => {
   it("should find the first Monday of a daily and a weekly rule at 09:00", () => {
@@ -4190,6 +4191,111 @@ describe("conflicts by calculation", () => {
         zoneRule("Asia/Kolkata", { freq: "hourly", duration: "PT31M" }, "2024-12-30 06:45")
       )
     ).toMatchObject({ method: "calculated", conflict: true });
+  });
+
+  it("should give up undecided at any work cap, or give what it gives without one", () => {
+    const filtered = zoneRule(
+      "Asia/Kolkata",
+      { freq: "minutely", byMinute: [15] },
+      "2024-01-01 05:15"
+    );
+    const windows = zoneRule(
+      "Asia/Kolkata",
+      { freq: "hourly", duration: "PT31M" },
+      "2024-12-30 06:45"
+    );
+    const pairs: [yuga.Recurrence, yuga.Recurrence][] = [
+      [filtered, windows],
+      [
+        zoneRule(
+          "Pacific/Chatham",
+          { freq: "secondly", byMonth: [2], byHour: [3], byMinute: [30] },
+          "2024-01-01 00:00"
+        ),
+        zoneRule(
+          "Pacific/Chatham",
+          { freq: "daily", interval: 3, duration: "PT25H" },
+          "2024-01-01 00:00"
+        ),
+      ],
+      [
+        utcRule(
+          { freq: "monthly", byDay: ["MO", "TU"], bySetPos: [-1], interval: 7 },
+          "2024-01-01 09:00"
+        ),
+        utcRule({ freq: "yearly", interval: 3, byMonth: [3], byMonthDay: [1] }, "2024-01-01 09:00"),
+      ],
+      [
+        utcRule({ freq: "daily", interval: 4 }, "2024-01-01 00:00"),
+        utcRule(
+          { freq: "yearly", interval: 3, byMonth: [3], byMonthDay: [1], byMinute: [30] },
+          "2024-01-01 00:00"
+        ),
+      ],
+      [
+        utcRule({ freq: "daily", byMonth: [1, 2], count: 60000 }, "2024-01-01 09:00"),
+        utcRule({ freq: "weekly", interval: 5, byDay: ["FR"], count: 90000 }, "2024-01-05 09:00"),
+      ],
+      [
+        zoneRule("Europe/Paris", { freq: "minutely", interval: 7 }, "2024-03-01 00:00"),
+        zoneRule(
+          "America/New_York",
+          { freq: "minutely", interval: 11, duration: "PT1H" },
+          "2024-03-01 00:03"
+        ),
+      ],
+    ];
+
+    for (const [a, b] of pairs) {
+      hooks.cap = 1.5e6;
+
+      const whole = a.conflicts(b);
+
+      for (const cap of [0, 1, 3, 10, 30, 100, 300, 1000, 3000, 10000, 30000, 100000, 300000]) {
+        hooks.cap = cap;
+
+        const capped = a.conflicts(b);
+
+        hooks.cap = 1.5e6;
+        expect(capped.method).toBe("calculated");
+
+        if (capped.decided) {
+          expect(capped.conflict).toBe(whole.conflict);
+          expect(capped.at?.$e ?? null).toBe(whole.at?.$e ?? null);
+        } else {
+          expect(capped).toMatchObject({ conflict: false, at: null });
+        }
+      }
+    }
+  });
+
+  it("should give up on steps whose common moments are too far apart, and on windows of over a year", () => {
+    const far = utcRule(
+      { freq: "secondly", interval: 99999989, byMinute: [30] },
+      "2024-01-01 00:00"
+    );
+    const farther = utcRule(
+      { freq: "minutely", interval: 99999971, duration: "PT1M" },
+      "2024-01-01 00:00"
+    );
+    const year = utcRule({ freq: "daily", interval: 7, duration: "P400D" }, "2024-01-01 00:00");
+    const hourly = utcRule({ freq: "hourly", interval: 5, byMinute: [30] }, "2024-01-01 00:00");
+
+    hooks.work = 0;
+
+    for (const [a, b] of [
+      [far, farther],
+      [year, hourly],
+    ] as const) {
+      expect(a.conflicts(b), `${a.toString()} / ${b.toString()}`).toMatchObject({
+        method: "calculated",
+        conflict: false,
+        decided: false,
+        at: null,
+      });
+    }
+
+    expect(hooks.work).toBe(0);
   });
 
   it("should give up, undecided, on a cycle of 1,200 years it can't prove in the work it has", () => {
