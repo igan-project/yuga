@@ -4267,7 +4267,8 @@ describe("conflicts by calculation", () => {
         );
       }
     }
-  });
+    // NOTE: Under coverage (CI) the 13 caps of 6 pairs took over the default 5 s.
+  }, 60000);
 
   it("should give up on steps whose common moments are too far apart, and on windows of over a year", () => {
     const far = utcRule(
