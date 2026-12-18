@@ -2953,24 +2953,29 @@ describe("Durations (#302)", () => {
   });
 
   describe("without the interval plugin", () => {
-    it("should have no `intervals` and not throw", async () => {
-      vi.resetModules();
+    // NOTE: `vi.resetModules` doesn't reload in browsers: the library is the one the other tests
+    // plugged `interval` into, so it has `intervals` there.
+    it.skipIf(typeof window !== "undefined")(
+      "should have no `intervals` and not throw",
+      async () => {
+        vi.resetModules();
 
-      const { yuga: fresh } = await import("@/index.js");
-      const { recurrence: plugin } = await import("@/plugin/recurrence/index.js");
+        const { yuga: fresh } = await import("@/index.js");
+        const { recurrence: plugin } = await import("@/plugin/recurrence/index.js");
 
-      fresh.plug(plugin);
+        fresh.plug(plugin);
 
-      const rule = fresh.recurrence({ ...weekly, duration: "PT1H" }, start);
+        const rule = fresh.recurrence({ ...weekly, duration: "PT1H" }, start);
 
-      expect("intervals" in rule).toBe(false);
-      expect(rule.between("2024-01-01", "2024-01-31")).toHaveLength(5);
-      expect(rule.between(<never>{ start: 1, end: 2 }, <never>true)).toEqual([]);
-      // NOTE: No duration plugin, no duration to read: any object is invalid.
-      expect(
-        fresh.recurrence({ ...weekly, duration: <never>{ valueOf: () => 5 } }, start).isValid()
-      ).toBe(false);
-    });
+        expect("intervals" in rule).toBe(false);
+        expect(rule.between("2024-01-01", "2024-01-31")).toHaveLength(5);
+        expect(rule.between(<never>{ start: 1, end: 2 }, <never>true)).toEqual([]);
+        // NOTE: No duration plugin, no duration to read: any object is invalid.
+        expect(
+          fresh.recurrence({ ...weekly, duration: <never>{ valueOf: () => 5 } }, start).isValid()
+        ).toBe(false);
+      }
+    );
   });
 
   describe.each(["recurrence then interval", "interval then recurrence"])("%s", (order) => {
