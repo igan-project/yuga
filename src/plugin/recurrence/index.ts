@@ -2663,6 +2663,9 @@ const sharedOf = (
  * (`solveFiltered` tries each): over 64 are walked instead (`solveWalls`).
  */
 const manyDifferences = (listA: Progressions, listB: Progressions, [la, lb]: [number, number]) =>
+  // NOTE: A list without progressions has no moments, nothing to try.
+  !!listA.length &&
+  !!listB.length &&
   (la + lb) /
     Number(
       gcd(
@@ -2670,7 +2673,7 @@ const manyDifferences = (listA: Progressions, listB: Progressions, [la, lb]: [nu
         BigInt(Math.min(...listB.map(([, step]) => step)))
       )
     ) >
-  64;
+    64;
 
 /**
  * The first moment `t` of two rules that conflict (instants), when one of them is an hourly or

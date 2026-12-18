@@ -4308,8 +4308,21 @@ describe("conflicts by calculation", () => {
       )
     );
 
-    expect(result).toMatchObject({ method: "calculated", conflict: false, at: null });
-    expect(typeof result.decided).toBe("boolean");
+    expect(result).toMatchObject({
+      method: "calculated",
+      conflict: false,
+      decided: false,
+      at: null,
+    });
+  });
+
+  it("should not throw when a filtered rule has no moments to meet", () => {
+    // NOTE: Every 7 days from a Tuesday on Mondays: the rule has no occurrences at all.
+    const none = utcRule({ freq: "daily", interval: 7, byDay: ["MO"] }, "2024-01-02 00:00");
+    const hourly = utcRule({ freq: "hourly", byHour: [7] }, "2024-01-01 00:00");
+
+    expect(none.conflicts(hourly)).toMatchObject({ conflict: false, decided: true, at: null });
+    expect(hourly.conflicts(none)).toMatchObject({ conflict: false, decided: true, at: null });
   });
 
   it("should generate tiny finite pairs, and calculate the rest", () => {
