@@ -311,6 +311,11 @@ describe("duration format (moment-duration-format's templates)", () => {
       ],
       { numRuns: 300 }
     )("Should write the time templates the same", (ms, tpl, options) => {
+      // NOTE: Not where the minutes round up (30 seconds or more into one): yuga trims the rounded
+      // value, moment-duration-format the value before it is rounded. For 85 hours and 30 seconds
+      // with a `maxValue` (so trimming all the zero units) it is "85:01" here, "85" there.
+      fc.pre(tpl !== "_HM_" || ms % 6e4 < 3e4);
+
       const { expected, actual } = both(ms, undefined, [tpl, undefined, options]);
 
       expect(unsigned(actual)).toBe(unsigned(expected));
