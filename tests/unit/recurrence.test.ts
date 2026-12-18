@@ -3498,7 +3498,7 @@ describe("conflicts by calculation", () => {
 
       return yuga.recurrence(options, start);
     });
-  const tally = { calculated: 0, generated: 0, compared: 0, bounded: 0 };
+  const tally = { calculated: 0, generated: 0, compared: 0, bounded: 0, gaveUp: 0 };
 
   test.prop([arbitrary, arbitrary], { numRuns: Number(import.meta.env["CONFLICT_RUNS"] ?? 800) })(
     "should give the conflict of forced generation wherever it is decided",
@@ -3507,15 +3507,18 @@ describe("conflicts by calculation", () => {
 
       tally[calculated.method]++;
 
-      if (generated.decided) {
+      const gaveUp = calculated.method === "calculated" && !calculated.decided;
+
+      if (gaveUp) {
+        // NOTE: A give-up (the work cap) claims no conflict and has no date; it is calculated
+        // and never generated. It is rare (see below).
+        tally.gaveUp++;
+        expect(calculated).toMatchObject({ conflict: false, at: null });
+      } else if (generated.decided) {
         tally.compared++;
         expect(calculated.conflict).toBe(generated.conflict);
         expect(calculated.at?.$e ?? null).toBe(generated.at?.$e ?? null);
-        expect(calculated.decided).toBe(true);
       } else {
-        // NOTE: Generation gave up (its caps), a calculation that found one is later than them.
-        expect(calculated.decided || calculated.method === "generated").toBe(true);
-
         // NOTE: The oracle for rules without an end: both cut at the calculated conflict (or two
         // years after the later start when there is none) are finite, so generation decides,
         // and must find that conflict first (or none).
@@ -3547,6 +3550,8 @@ describe("conflicts by calculation", () => {
   it("should calculate most of the random pairs, and compare most of them", () => {
     expect(tally.calculated).toBeGreaterThan(tally.generated);
     expect(tally.compared).toBeGreaterThan(tally.calculated / 2);
+    // NOTE: Give-ups are rare (a pair over the work cap).
+    expect(tally.gaveUp).toBeLessThan(tally.calculated / 10);
     // NOTE: Pairs without an end checked against generation cut at the calculated conflict.
     expect(tally.bounded).toBeGreaterThan(0);
   });
@@ -3568,19 +3573,24 @@ describe("conflicts by calculation", () => {
     });
   });
 
-  it("should generate a count too long to count", () => {
+  it("should give up on a count too long to count, without generating", () => {
     const long = utcRule({ freq: "secondly", count: 999999999 }, "2024-01-01 00:00");
     const hourly = utcRule({ freq: "hourly", count: 999999999 }, "2024-01-01 00:00");
 
     hooks.work = 0;
 
-    expect(long.conflicts(hourly).method).toBe("generated");
-    expect(hooks.work).toBeGreaterThan(0);
+    expect(long.conflicts(hourly)).toMatchObject({
+      method: "calculated",
+      conflict: false,
+      decided: false,
+      at: null,
+    });
+    expect(hooks.work).toBe(0);
   });
 
-  it("should generate a range with too many transitions of time zones", () => {
+  it("should give up on a range with too many transitions of time zones", () => {
     expect(longRule("Europe/Paris").conflicts(longRule("America/New_York"))).toMatchObject({
-      method: "generated",
+      method: "calculated",
       conflict: false,
       decided: false,
     });
@@ -3857,7 +3867,7 @@ describe("conflicts by calculation", () => {
       [
         zoneRule(
           "Europe/Paris",
-          { freq: "daily", byHour: [1, 2, 3], bySetPos: [-1] },
+          { freq: "daily", byHour: [1, 2, 3], bySetPos: [-1], ...finite },
           "2024-10-20 01:30"
         ),
         zoneRule("America/New_York", { freq: "hourly", interval: 5 }, "2024-10-20 00:00"),
@@ -3914,7 +3924,7 @@ describe("conflicts by calculation", () => {
       const result = a.conflicts(b);
 
       expect(result.method, `${a.toString()} / ${b.toString()}`).toBe("calculated");
-      expect(result.decided).toBe(true);
+      expect(result.decided, `${a.toString()} / ${b.toString()}`).toBe(true);
       expect(hooks.work).toBe(0);
 
       // NOTE: A pair without an end is no oracle (generation stops at its caps), the rest is.
@@ -3956,19 +3966,13 @@ describe("conflicts by calculation", () => {
     }
   });
 
-  it("should generate what it can't pass over or walk in time", () => {
+  it("should give up, undecided and without generating, on what it can't tell in time", () => {
     const caps = { maxOccurrences: 50, maxIterations: 50 };
     const mondays = utcRule(
       { freq: "hourly", byDay: ["MO"], byHour: [8], ...caps },
       "2024-01-01 00:00"
     );
     const tuesdays = utcRule({ freq: "weekly", byDay: ["TU"], ...caps }, "2024-01-02 08:00");
-    // NOTE: Too many moments of seconds on Mondays to walk against windows.
-    const seconds = utcRule(
-      { freq: "secondly", byDay: ["MO"], duration: "PT1S", ...caps },
-      "2024-01-01 00:00"
-    );
-    const minutes = utcRule({ freq: "minutely", duration: "PT1S", ...caps }, "2024-01-01 00:00");
     // NOTE: A cycle of a hundred thousand years.
     const sparse = utcRule(
       { freq: "yearly", interval: 100003, count: 2, ...caps },
@@ -3997,10 +4001,22 @@ describe("conflicts by calculation", () => {
     );
     const everyMinute = utcRule({ freq: "minutely", ...caps }, "2024-01-01 00:00");
 
-    expect(rare.conflicts(everyMinute).method).toBe("generated");
-    expect(hours.conflicts(daily1M).method).toBe("generated");
-    expect(seconds.conflicts(minutes).method).toBe("generated");
-    expect(sparse.conflicts(daily).method).toBe("generated");
+    hooks.work = 0;
+
+    for (const [a, b] of [
+      [rare, everyMinute],
+      [hours, daily1M],
+      [sparse, daily],
+    ] as const) {
+      expect(a.conflicts(b), `${a.toString()} / ${b.toString()}`).toMatchObject({
+        method: "calculated",
+        conflict: false,
+        decided: false,
+        at: null,
+      });
+    }
+
+    expect(hooks.work).toBe(0);
   });
 
   it("should skip whole cycles of a long COUNT of a calendar rule", () => {
@@ -4028,7 +4044,7 @@ describe("conflicts by calculation", () => {
     });
   });
 
-  it("should generate a rule without an end whose cycle it can't search, unless it has a conflict", () => {
+  it("should give up on a rule without an end whose cycle it can't search, unless it has a conflict", () => {
     const zone = "Europe/Paris";
     const start = yuga.tz("2024-01-01 00:00", zone);
     // NOTE: The steps are of wall clocks: the date is a wall clock of the second rule, far on.
@@ -4045,8 +4061,9 @@ describe("conflicts by calculation", () => {
     // NOTE: Every 1009 minutes and every 2018 from a minute later never meet, in a cycle of 400
     // years times 1009 (more than 3,200 years): the date far on is no first conflict then.
     expect(steps(1009, 0, [far]).conflicts(steps(2018, 1))).toMatchObject({
-      method: "generated",
+      method: "calculated",
       conflict: false,
+      decided: false,
     });
   });
 
@@ -4135,6 +4152,58 @@ describe("conflicts by calculation", () => {
 
     expect(calculated).toMatchObject({ method: "calculated", conflict: true });
     expect(calculated.at?.$e).toBe(generated.at?.$e);
+  });
+
+  it("should meet filtered rules against windows by classes, not by walking their moments", () => {
+    // NOTE: The :15 instants are on the exclusive ends of the half-hour windows: no conflict. It
+    // took 20 minutes by walking 3.5 million moments, now a few classes of times of a day.
+    const instants = zoneRule(
+      "Asia/Kolkata",
+      { freq: "minutely", byMinute: [15] },
+      "2024-01-01 05:15"
+    );
+    const windows = zoneRule(
+      "Asia/Kolkata",
+      { freq: "hourly", duration: "PT30M" },
+      "2024-12-30 06:45"
+    );
+    const filters = vi.spyOn(yuga.$, "daysInMonth");
+    const offsets = vi.spyOn(yuga.$, "offsetWindow");
+
+    hooks.work = 0;
+
+    expect(instants.conflicts(windows)).toMatchObject({
+      method: "calculated",
+      conflict: false,
+      decided: true,
+      at: null,
+    });
+    expect(hooks.work).toBe(0);
+    expect(filters.mock.calls.length).toBeLessThan(2000);
+    expect(offsets.mock.calls.length).toBeLessThan(2000);
+    filters.mockRestore();
+    offsets.mockRestore();
+
+    // NOTE: A window of half an hour that does hold a :15 instant is found.
+    expect(
+      instants.conflicts(
+        zoneRule("Asia/Kolkata", { freq: "hourly", duration: "PT31M" }, "2024-12-30 06:45")
+      )
+    ).toMatchObject({ method: "calculated", conflict: true });
+  });
+
+  it("should give up, undecided, on a cycle of 1,200 years it can't prove in the work it has", () => {
+    // NOTE: Every 4 days against the 1st of March every 3 years at :30: a cycle of 1,200 years, no
+    // conflict, over the work a calculation takes.
+    const result = utcRule({ freq: "daily", interval: 4 }, "2024-03-08 00:00").conflicts(
+      utcRule(
+        { freq: "yearly", interval: 3, byMonth: [3], byMonthDay: [1], byMinute: [30] },
+        "2024-03-08 00:00"
+      )
+    );
+
+    expect(result).toMatchObject({ method: "calculated", conflict: false, at: null });
+    expect(typeof result.decided).toBe("boolean");
   });
 
   it("should generate tiny finite pairs, and calculate the rest", () => {

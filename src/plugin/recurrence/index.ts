@@ -466,19 +466,20 @@ declare module "yugajs" {
        * `dates` and `except`, durations (of days too), in any time zone. The calendar's days are
        * walked (a month or a year at a time, not occurrence by occurrence), and the hours around
        * each clock change of a time zone, and around each extra date, are resolved by arithmetic on
-       * the wall clocks, a gap and a repeated hour exactly as `all()` does. `"generated"`: a pair
-       * of finite rules of at most 32 occurrences together (generating is as fast), and what a
-       * calculation can't prove (an hourly or faster rule with `BYSETPOS`, a rule with `COUNT` and
-       * `UNTIL`, an hourly or faster rule with a filter and windows whose moments are too many to
-       * walk, a cycle of more than 3,200 years without a conflict), by generating both rules and
-       * merging them, up to the safety caps. A calculation ignores the safety caps (they are the
-       * generator's).
+       * the wall clocks, a gap and a repeated hour exactly as `all()` does. A calculation has a
+       * work cap: a pair that needs more (a cycle of more than 3,200 years without a conflict, a
+       * cycle with too many moments to meet, a range with too many clock changes) gives up, with
+       * `decided` `false` and `method` `"calculated"`; it is never generated instead, so the cost
+       * of a call is bounded. `"generated"`: a pair of finite rules of at most 32 occurrences
+       * together (generating is as fast), and what a calculation doesn't cover (an hourly or faster
+       * rule with `BYSETPOS`, a rule with `COUNT` and `UNTIL`), by generating both rules and
+       * merging them, up to the safety caps.
        *
-       * `decided` is `false` when it stopped at the safety caps (`maxOccurrences`, or the end of
-       * the rule's search at `maxIterations`) before it reached the end of both rules, e.g. two
-       * generated rules without an end that never meet: then `conflict` is `false` and `at` is
-       * `null`, the rules may still conflict later. It is also `false` for an invalid rule, or an
-       * argument that isn't a rule.
+       * `decided` is `false` when it stopped at the work cap of a calculation, or at the safety
+       * caps (`maxOccurrences`, or the end of the rule's search at `maxIterations`) of a
+       * generation, before it reached the end of both rules, e.g. two generated rules without an
+       * end that never meet: then `conflict` is `false` and `at` is `null`, the rules may still
+       * conflict later. It is also `false` for an invalid rule, or an argument that isn't a rule.
        *
        * @returns `at` is the first shared instant, or the start of the first overlap (the later
        *   start of the two windows), `null` without a conflict.
@@ -3210,21 +3211,22 @@ const sizeOf = (recurrence: Recurrence): number => {
  */
 const tiny = 32;
 
+// NOTE: A pair that took too much work (see `maxEffort`), is too far to tell, or has no conflict
+// in a cycle it can't search is undecided, as a generated search that stopped at its caps. It is
+// never generated (the generator could take minutes on it).
+const giveUp = (): Conflict => ({
+  conflict: false,
+  decided: false,
+  at: null,
+  method: "calculated",
+});
+
 /**
  * The first conflict of two rules by calculation (see `shapeOf`), `null` when it can't (the rules
  * are generated).
  */
 const calculate = (a: Recurrence, b: Recurrence): Conflict | null => {
   effort = 0;
-
-  // NOTE: A pair that took too much work (see `maxEffort`), too far to tell, or without a conflict in
-  // a cycle it can't search: generated when both are plain progressions (the generator steps them
-  // cheaply), else undecided, as a generated search that stopped at its caps (the generator could
-  // take minutes on a sparse or filtered rule).
-  const giveUp = (): Conflict | null =>
-    sets.every((shape) => isList(shape) && !shape.rule)
-      ? null
-      : { conflict: false, decided: false, at: null, method: "calculated" };
 
   const rules = [a, b];
   const shapes = rules.map(shapeOf);
