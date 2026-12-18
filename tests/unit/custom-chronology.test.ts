@@ -9,7 +9,7 @@ import { dayOfYear } from "@/extension/day-of-year/index.js";
 import { isLeapYear } from "@/extension/is-leap-year/index.js";
 import { yuga } from "@/index.js";
 import { interval } from "@/plugin/interval/index.js";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 declare module "yugajs" {
   export namespace yuga {
@@ -980,53 +980,60 @@ describe("customChronology years of a lunisolar calendar", () => {
   });
 });
 
-describe("customChronology hardening", () => {
+// NOTE: Node.js only, a library of its own (`fresh`): the calendars it registers (a `persian` one)
+// would otherwise leak into the other suites of the file, or only register after another test has
+// cleared the extension's mark (an extension installs once, the first config wins).
+describe.runIf(node)("customChronology hardening", () => {
+  let lib: typeof yuga;
+
+  const inUtc = (text: string) => lib(text, { zone: "UTC" });
   const lunar = lunisolar(true);
   const code = (value: unknown): Calendar => ({
     ...lunar,
     fieldsOf: (iso) => ({ ...lunar.fieldsOf(iso), monthCode: <never>value }),
   });
 
-  beforeAll(() => {
-    yuga.extend(chronology);
-    yuga.extend(customChronology, {
-      calendars: {
-        "Case-Id": fiscal,
-        "code-number": code(13),
-        "huge-year": broken({ monthsInYear: () => 1e12 }),
-        "trap-proxy": broken({
-          fieldsOf: () =>
-            new Proxy(
-              {},
-              {
-                get() {
-                  throw new Error("trap");
-                },
-              }
-            ),
+  afterAll(() => {
+    vi.resetModules();
+  });
+
+  beforeAll(async () => {
+    lib = await fresh(["chronology", "custom"], <Record<string, Calendar>>{
+      "Case-Id": fiscal,
+      "code-number": code(13),
+      "huge-year": broken({ monthsInYear: () => 1e12 }),
+      "trap-proxy": broken({
+        fieldsOf: () =>
+          new Proxy(
+            {},
+            {
+              get() {
+                throw new Error("trap");
+              },
+            }
+          ),
+      }),
+      "trap-code": {
+        ...lunar,
+        fieldsOf: (iso) => ({
+          ...lunar.fieldsOf(iso),
+          get monthCode(): string {
+            throw new Error("trap");
+          },
         }),
-        "trap-code": {
-          ...lunar,
-          fieldsOf: (iso) => ({
-            ...lunar.fieldsOf(iso),
-            get monthCode(): string {
-              throw new Error("trap");
-            },
-          }),
-        },
-        "far-year": broken({ fieldsOf: (iso: { year: number }) => ({ ...iso, year: 2e9 }) }),
-        "wide-year": {
-          ...fiscal,
-          fieldsOf: (iso) => ({ ...iso, year: iso.year * 4 }),
-          isoOf: (date) => ({ ...date, year: Math.trunc(date.year / 4) }),
-        },
-        persian: fiscal,
       },
+      "far-year": broken({ fieldsOf: (iso: { year: number }) => ({ ...iso, year: 2e9 }) }),
+      "wide-year": {
+        ...fiscal,
+        fieldsOf: (iso) => ({ ...iso, year: iso.year * 4 }),
+        isoOf: (date) => ({ ...date, year: Math.trunc(date.year / 4) }),
+      },
+      persian: fiscal,
     });
   });
 
   it("should treat a month code that isn't a string as none", () => {
-    const date = utc("2024-08-12").chronology(<never>"code-number");
+    const date = inUtc("2024-08-12").chronology(<never>"code-number");
 
     expect(() => date.add(1, "year")).not.toThrow();
     expect(date.add(1, "year").isValid()).toBe(true);
@@ -1035,7 +1042,7 @@ describe("customChronology hardening", () => {
 
   it("should not read a calendar's object more than once, nor throw from it", () => {
     for (const id of ["trap-proxy", "trap-code"]) {
-      const date = utc("2024-08-12").chronology(<never>id);
+      const date = inUtc("2024-08-12").chronology(<never>id);
 
       expect(() => date.add(1, "year")).not.toThrow();
       expect(() => date.monthCode()).not.toThrow();
@@ -1043,12 +1050,12 @@ describe("customChronology hardening", () => {
     }
 
     expect(
-      utc("2024-08-12")
+      inUtc("2024-08-12")
         .chronology(<never>"trap-proxy")
         .isValid()
     ).toBe(false);
     expect(
-      utc("2024-08-12")
+      inUtc("2024-08-12")
         .chronology(<never>"trap-code")
         .isValid()
     ).toBe(false);
@@ -1056,15 +1063,15 @@ describe("customChronology hardening", () => {
 
   it("should treat a year past the limit as invalid", () => {
     expect(
-      utc("2024-08-12")
+      inUtc("2024-08-12")
         .chronology(<never>"far-year")
         .isValid()
     ).toBe(false);
   });
 
   it("should count no months across more years than the limit", () => {
-    const start = utc("-240000-06-01").chronology(<never>"wide-year");
-    const end = utc("240000-06-01").chronology(<never>"wide-year");
+    const start = inUtc("-240000-06-01").chronology(<never>"wide-year");
+    const end = inUtc("240000-06-01").chronology(<never>"wide-year");
 
     expect(start.isValid()).toBe(true);
     expect(start.diff(end, "month")).toBeNaN();
@@ -1072,26 +1079,26 @@ describe("customChronology hardening", () => {
   });
 
   it("should return invalid for a calendar of unbounded months", () => {
-    const date = utc("2024-08-12").chronology(<never>"huge-year");
+    const date = inUtc("2024-08-12").chronology(<never>"huge-year");
 
     expect(date.add(1, "year").isValid()).toBe(false);
-    expect(date.diff(utc("4000-08-12"), "month")).toBeNaN();
-    expect(date.diff(utc("-271821-04-20"), "month")).toBeNaN();
+    expect(date.diff(inUtc("4000-08-12"), "month")).toBeNaN();
+    expect(date.diff(inUtc("-271821-04-20"), "month")).toBeNaN();
   });
 
   it("should read registered ids case-insensitively", () => {
     expect(
-      utc("2024-08-12")
+      inUtc("2024-08-12")
         .chronology(<never>"CASE-id")
         .format("YYYY-MM-DD")
     ).toBe("2024-08-15");
     expect(
-      utc("2024-08-12")
+      inUtc("2024-08-12")
         .chronology(<never>"Persian")
         .format("YYYY-MM-DD")
     ).toBe("2024-08-15");
     expect(
-      utc("2024-08-12")
+      inUtc("2024-08-12")
         .chronology(<never>"persian")
         .year()
     ).toBe(2024);
@@ -1099,8 +1106,8 @@ describe("customChronology hardening", () => {
 
   it("should count years near the end of the range", () => {
     for (const float of [false, true]) {
-      const end = yuga(8.64e15).chronology(<never>"Case-Id");
-      const result = end.diff(utc("2000-12-31").chronology(<never>"Case-Id"), "year", float);
+      const end = lib(8.64e15).chronology(<never>"Case-Id");
+      const result = end.diff(inUtc("2000-12-31").chronology(<never>"Case-Id"), "year", float);
 
       expect(Number.isFinite(result)).toBe(true);
     }

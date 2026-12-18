@@ -1600,7 +1600,9 @@ describe("interval mutation gaps (#285)", () => {
 
 const range = (from: string, to: string) => yuga.interval(from, to);
 const text = (list: readonly yuga.Interval[]) => list.map((item) => item.toISOString());
-const days = (list: readonly yuga.Yuga[]) => list.map((date) => date.format("DD"));
+// NOTE: The day in UTC, the rules here start at 09:00Z: in the system's zone (Pago Pago's) it is
+// the day before.
+const days = (list: readonly yuga.Yuga[]) => list.map((date) => date.toISOString().slice(8, 10));
 // NOTE: The 09:00 to 11:00 interval of each of the first `count` days.
 const hours = (count: number) =>
   Array.from(
@@ -1798,7 +1800,12 @@ describe("Recurrence rules with durations (#302)", () => {
         { freq: "daily", duration },
         yuga.tz("2024-03-08 12:00", "America/New_York")
       );
-      const list = daily.intervals("2024-03-08", "2024-03-15");
+      // NOTE: The range in the rule's zone: its days in the system's would start and end at other
+      // instants of it, and count 6 or 8 occurrences in a zone far from New York.
+      const list = daily.intervals(
+        yuga.tz("2024-03-08", "America/New_York"),
+        yuga.tz("2024-03-15", "America/New_York")
+      );
 
       expect(list).toHaveLength(7);
       for (const item of list) {
