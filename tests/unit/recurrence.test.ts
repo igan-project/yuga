@@ -3008,6 +3008,12 @@ const makeRule = (options: yuga.RecurrenceOptions, start: string) =>
 const hooks = (<{ $x: { force: boolean; work: number; cap: number } }>(<unknown>yuga.recurrence))
   .$x;
 
+// NOTE: A failed expect before a test's own reset must not leak the hooks into the next tests.
+afterEach(() => {
+  hooks.force = false;
+  hooks.cap = 1.5e6;
+});
+
 describe("conflicts", () => {
   it("should find the first Monday of a daily and a weekly rule at 09:00", () => {
     const daily = makeRule({ freq: "daily" }, "2024-01-03 09:00");
