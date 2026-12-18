@@ -4259,12 +4259,12 @@ describe("conflicts by calculation", () => {
         hooks.cap = 1.5e6;
         expect(capped.method).toBe("calculated");
 
-        if (capped.decided) {
-          expect(capped.conflict).toBe(whole.conflict);
-          expect(capped.at?.$e ?? null).toBe(whole.at?.$e ?? null);
-        } else {
-          expect(capped).toMatchObject({ conflict: false, at: null });
-        }
+        // NOTE: Decided, it is what the whole calculation gives; undecided, no conflict and no date.
+        expect({ conflict: capped.conflict, at: capped.at?.$e ?? null }).toEqual(
+          capped.decided
+            ? { conflict: whole.conflict, at: whole.at?.$e ?? null }
+            : { conflict: false, at: null }
+        );
       }
     }
   });
