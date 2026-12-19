@@ -3387,6 +3387,37 @@ describe("conflicts of lists", () => {
     ]);
   });
 
+  it(
+    "should not hang on a huge sparse list, and read the holes of a small one as invalid entries",
+    { timeout: 2000 },
+    () => {
+      const rule = makeRule({ freq: "daily" }, "2024-01-01 09:00");
+      const huge: yuga.Recurrence[] = [];
+
+      huge.length = 2 ** 32 - 1;
+
+      expect(rule.conflicts(huge)).toEqual([]);
+      expect(yuga.recurrence.conflicts(huge)).toEqual([]);
+
+      const sparse: yuga.Recurrence[] = [];
+
+      sparse.length = 5;
+      sparse[1] = rule;
+      sparse[3] = rule;
+
+      expect(rule.conflicts(sparse).map(plain)).toEqual(
+        [undefined, rule, undefined, rule, undefined].map((other) =>
+          plain(rule.conflicts(<yuga.Recurrence>other))
+        )
+      );
+      expect(
+        yuga.recurrence.conflicts(sparse).map(({ conflict, decided }) => [conflict, decided])
+      ).toEqual(
+        yuga.recurrence.conflicts([...sparse]).map(({ conflict, decided }) => [conflict, decided])
+      );
+    }
+  );
+
   it("should give an empty list for an empty list and one result for one rule", () => {
     const rule = makeRule({ freq: "daily" }, "2024-01-01 09:00");
 

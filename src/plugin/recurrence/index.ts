@@ -1793,8 +1793,11 @@ class Recurrence {
   conflicts(other: Recurrence): Conflict;
   conflicts(rules: readonly Recurrence[]): Conflict[];
   conflicts(other: Recurrence | readonly Recurrence[]): Conflict | Conflict[] {
-    // NOTE: A list: each rule's result (`Array.from` also reads the holes of a sparse list).
-    if (Array.isArray(other)) return Array.from(other, (rule) => this.conflicts(rule));
+    // NOTE: A list: each rule's result (`Array.from` also reads the holes of a sparse list, as
+    // invalid entries). A list longer than `listCap` (a sparse one of 2^32 - 1 holes) is none.
+    if (Array.isArray(other)) {
+      return other.length > listCap ? [] : Array.from(other, (rule) => this.conflicts(rule));
+    }
 
     const result: Conflict = { conflict: false, decided: false, at: null, method: "generated" };
 
@@ -2183,6 +2186,9 @@ function* stream(recurrence: Recurrence, from: number): Generator<yugaType.Yuga,
 // NOTE: Test hooks (`yuga.recurrence.$x`): `force` makes `conflicts` generate (the oracle of the
 // tests), `work` counts the occurrences it generated, `cap` is the work a calculation does before
 // it gives up (`maxEffort` of the calculation; tests lower it to reach the cap).
+// NOTE: The longest list `conflicts` reads (a longer one, such as a sparse array of 2^32 - 1 holes,
+// would take unbounded time and memory): it gives no results.
+const listCap = 1e5;
 const hooks = { force: false, work: 0, cap: 1.5e6 };
 
 type Progression = [base: number, step: number];
@@ -3400,11 +3406,10 @@ type Profile = {
 };
 
 /**
- * The profile of a rule, kept on it (a rule is immutable, except that one in the system's time zone
- * follows the system's, which is read once, so it is read again).
+ * The profile of a rule, kept on it (a rule is immutable, and the system's time zone is read once).
  */
 const profileOf = (recurrence: Recurrence): Profile => {
-  if (recurrence.$q && recurrence.$r.zone !== undefined) return recurrence.$q;
+  if (recurrence.$q) return recurrence.$q;
 
   const shape = shapeOf(recurrence);
   const profile: Profile = {
@@ -3467,7 +3472,8 @@ const arcsOf = (recurrence: Recurrence, profile: Profile): [number, number][] | 
       : null;
   const arcs: [number, number][] = [];
 
-  if (times && window && window[1] === Infinity && window[2] === window[2]) {
+  // NOTE: An offset that isn't a number (unknown) gives no arcs.
+  if (times && window && window[1] === Infinity && !Number.isNaN(window[2])) {
     for (const time of times) {
       const start = mod(time - window[2]!, 864e5);
       const end = start + Math.max(length, 1);
@@ -4030,7 +4036,7 @@ const parse = (text: string, start?: yugaType.Parsable): yugaType.RecurrenceOpti
  * them. A sweep along the circle of a day finds the pairs whose times do meet.
  */
 const pairsOf = (rules: readonly Recurrence[]): yugaType.RecurrencePair[] => {
-  if (!Array.isArray(rules)) return [];
+  if (!Array.isArray(rules) || rules.length > listCap) return [];
 
   const list: Recurrence[] = Array.from(rules);
   const { length } = list;
