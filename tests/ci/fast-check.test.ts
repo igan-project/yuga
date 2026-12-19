@@ -20,8 +20,7 @@ it("should await every fast-check runner in the unit tests", () => {
         if (
           runner.test(code) &&
           !/^(?:\/\/|\*|\/\*)/.test(code) &&
-          !/\b(?:await|return)\s+fc\./.test(code) &&
-          !/=\s*fc\./.test(code)
+          !/\b(?:await|return)\s+fc\./.test(code)
         ) {
           floating.push(`${file}:${index + 1}: ${code}`);
         }
