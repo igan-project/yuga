@@ -485,12 +485,18 @@ declare module "yugajs" {
        * @returns `at` is the first shared instant, or the start of the first overlap (the later
        *   start of the two windows), `null` without a conflict.
        */
-      conflicts(other: Recurrence): {
-        conflict: boolean;
-        decided: boolean;
-        at: yugaType.Yuga | null;
-        method: "calculated" | "generated";
-      };
+      conflicts(other: Recurrence): RecurrenceConflict;
+      /**
+       * Whether this rule conflicts with each of a list of rules: an array of the same length as
+       * the list, `results[i]` the same as `conflicts(rules[i])` (the single form), a result for
+       * each rule, conflicts or not. An entry that isn't a rule gives what the single form gives
+       * for an argument that isn't one (`decided` is `false`).
+       *
+       * Faster than calling the single form in a loop when the rules are many: what a rule is
+       * calculated from is read once, and a rule that is on other times of the day than this one is
+       * decided without a search.
+       */
+      conflicts(rules: readonly Recurrence[]): RecurrenceConflict[];
 
       /**
        * A new rule with some options changed (`undefined` or `null` removes one).
@@ -532,7 +538,47 @@ declare module "yugajs" {
       toJSON(): string | null;
     }
 
-    export interface Factory {
+    /**
+     * The result of `conflicts`, see `Recurrence#conflicts`.
+     */
+    export interface RecurrenceConflict {
+      /**
+       * Whether the two rules share an instant, or their windows overlap.
+       */
+      conflict: boolean;
+      /**
+       * Whether the search reached an answer: `false` when a calculation or a generation stopped at
+       * its caps, `conflict` is then `false` but the rules may conflict.
+       */
+      decided: boolean;
+      /**
+       * The first shared instant, or the start of the first overlap, `null` without a conflict.
+       */
+      at: yugaType.Yuga | null;
+      /**
+       * How the result was found: by arithmetic on the rules, or by generating their occurrences.
+       */
+      method: "calculated" | "generated";
+    }
+
+    /**
+     * A pair of rules of `yuga.recurrence.conflicts` with their result.
+     */
+    export interface RecurrencePair extends RecurrenceConflict {
+      /**
+       * The rule that comes first in the list.
+       */
+      a: Recurrence;
+      /**
+       * The rule that comes after `a` in the list.
+       */
+      b: Recurrence;
+    }
+
+    /**
+     * `yuga.recurrence`: a function that makes a rule, with the functions that are about many.
+     */
+    export interface RecurrenceFactory {
       /**
        * A recurrence rule from iCalendar text: `DTSTART`, `RRULE`, `RDATE` and `EXDATE` lines
        * (`"DTSTART;TZID=Europe/Paris:20240101T090000\nRRULE:FREQ=WEEKLY;BYDAY=MO,WE"`), or a bare
@@ -547,7 +593,7 @@ declare module "yugajs" {
        *
        * @param start - The start, in place of the text's `DTSTART`.
        */
-      recurrence(text: string, start?: yugaType.Parsable): Recurrence;
+      (text: string, start?: yugaType.Parsable): Recurrence;
       /**
        * A recurrence rule from options.
        *
@@ -558,7 +604,7 @@ declare module "yugajs" {
        *
        * @param start - The start, in place of `options.start`.
        */
-      recurrence<
+      <
         M extends number = RecurrenceMonth,
         H extends number = RecurrenceHour,
         I extends number = RecurrenceSixty,
@@ -568,6 +614,28 @@ declare module "yugajs" {
         options: RecurrenceOptions<M, H, I, S, D>,
         start?: yugaType.Parsable
       ): Recurrence;
+      /**
+       * Every pair of a list of rules that conflicts, or whose conflict is undecided (`decided` is
+       * `false`), with the result of `a.conflicts(b)`: `a` is the rule that comes first in the
+       * list, `b` one after it. The pairs that are decided not to conflict are left out. In order:
+       * by the position of `a`, then of `b`. The rules themselves are in the pairs, not their
+       * positions.
+       *
+       * An entry that isn't a rule pairs with every other with `decided` `false`, as the single
+       * form gives for an argument that isn't a rule. Not a list: no pairs.
+       *
+       * Faster than calling `conflicts` on every pair: what a rule is calculated from is read once,
+       * and the pairs that are on other times of the day are decided without a search (a sweep of
+       * the times of the day finds the ones that meet).
+       *
+       * @example
+       *   yuga.recurrence.conflicts([standup, review, lunch]).map(({ a, b, at }) => [a, b, at]);
+       */
+      conflicts(rules: readonly Recurrence[]): RecurrencePair[];
+    }
+
+    export interface Factory {
+      recurrence: RecurrenceFactory;
       /**
        * Whether a value is a recurrence rule.
        */
@@ -769,6 +837,21 @@ type Compiled = {
   startInstance: yugaType.Yuga;
   dates: yugaType.Yuga[];
   except: Set<number>;
+  // NOTE: What `conflicts` derives from the rule once (`calcOf`), and reuses in each call.
+  calc?: Calc;
+};
+
+/**
+ * What `conflicts` reads from a compiled rule again and again: the sorted times of its day (a
+ * calendar rule's wall clocks), the tables of its matching days by type of year (`dayMatch`), and
+ * the cursor of the last year read.
+ */
+type Calc = {
+  times: number[];
+  years: Map<number, Uint8Array>;
+  from: number;
+  to: number;
+  table: Uint8Array;
 };
 
 let factory: yugaType.Factory;
@@ -1577,6 +1660,8 @@ class Recurrence {
   declare $g: Iterator<yugaType.Yuga, void> | undefined;
   // NOTE: Whether the expansion of `$g` ended at a safety cap.
   declare $k: boolean | undefined;
+  // NOTE: What `conflicts` reads from the rule once (see `profileOf`).
+  declare $q: Profile | undefined;
 
   constructor(text: string | yugaType.RecurrenceOptions, at?: yugaType.Parsable) {
     // NOTE: An invalid rule (RFC 5545 text or options it can't read) has the options as given and
@@ -1705,7 +1790,15 @@ class Recurrence {
     return endless(this) ? Infinity : this.all().length;
   }
 
-  conflicts(other: Recurrence): ReturnType<yugaType.Recurrence["conflicts"]> {
+  conflicts(other: Recurrence): Conflict;
+  conflicts(rules: readonly Recurrence[]): Conflict[];
+  conflicts(other: Recurrence | readonly Recurrence[]): Conflict | Conflict[] {
+    // NOTE: A list: each rule's result (`Array.from` also reads the holes of a sparse list, as
+    // invalid entries). A list longer than `listCap` (a sparse one of 2^32 - 1 holes) is none.
+    if (Array.isArray(other)) {
+      return other.length > listCap ? [] : Array.from(other, (rule) => this.conflicts(rule));
+    }
+
     const result: Conflict = { conflict: false, decided: false, at: null, method: "generated" };
 
     if (!this.$r || !(other instanceof Recurrence) || !other.$r) return result;
@@ -2093,6 +2186,9 @@ function* stream(recurrence: Recurrence, from: number): Generator<yugaType.Yuga,
 // NOTE: Test hooks (`yuga.recurrence.$x`): `force` makes `conflicts` generate (the oracle of the
 // tests), `work` counts the occurrences it generated, `cap` is the work a calculation does before
 // it gives up (`maxEffort` of the calculation; tests lower it to reach the cap).
+// NOTE: The longest list `conflicts` reads (a longer one, such as a sparse array of 2^32 - 1 holes,
+// would take unbounded time and memory): it gives no results.
+const listCap = 1e5;
 const hooks = { force: false, work: 0, cap: 1.5e6 };
 
 type Progression = [base: number, step: number];
@@ -2101,7 +2197,7 @@ type Progression = [base: number, step: number];
  * (the days that `matches`, and the hours, minutes and seconds the parts set) its moments pass.
  */
 type Progressions = Progression[] & { rule?: Compiled; slots?: [number, number][] };
-type Conflict = ReturnType<yugaType.Recurrence["conflicts"]>;
+type Conflict = yugaType.RecurrenceConflict;
 
 const gcd = (a: bigint, b: bigint): bigint => (b ? gcd(b, a % b) : a);
 const ceilDiv = (a: bigint, b: bigint): bigint => (a + b - 1n) / b;
@@ -2355,8 +2451,9 @@ const solve = (
 };
 
 /**
- * The work of a `calculate` so far (days, periods, moments and wall clocks read): at `effort` past
- * `hooks.cap` a calculation gives up (undecided), so no pair can take unbounded work.
+ * The work of a `calculate` so far (days, periods, moments and wall clocks read, an offset lookup
+ * of a time zone counting several): at `effort` past `hooks.cap` a calculation gives up
+ * (undecided), so no pair can take unbounded work, about a second at most.
  */
 let effort = 0;
 
@@ -2405,14 +2502,69 @@ const periodDays = (rule: Compiled, index: number): [number, number] => {
 };
 
 /**
+ * The derived data of a rule that `conflicts` reuses (see `Calc`).
+ */
+const calcOf = (rule: Compiled): Calc =>
+  (rule.calc ??= {
+    times: rule.times.map(([h, m, s]) => h! * 36e5 + m! * 6e4 + s! * 1e3).toSorted(ascending),
+    years: new Map(),
+    from: 0,
+    to: 0,
+    table: new Uint8Array(0),
+  });
+
+/**
+ * Whether a year is a leap one, as 1 or 0.
+ */
+const leap = (year: number): number => +(dayNumber(year + 1, 0, 1) - dayNumber(year, 0, 1) === 366);
+
+/**
+ * Whether a day (since the Unix Epoch) matches the date parts of a rule, `matches` by table: the
+ * days of a year that match depend on the rule, the weekday of January 1st and whether the year is
+ * a leap one (with `BYWEEKNO`, the years around it: a week belongs to the year of its 4th day), so
+ * the 14 types of year (112 with `BYWEEKNO`) are read once, and a day is a lookup.
+ */
+const dayMatch = (rule: Compiled, day: number): boolean => {
+  const calc = calcOf(rule);
+
+  // NOTE: Negated, a day that isn't a number (it has no year, the cursor is left empty) loads.
+  if (!(day >= calc.from && day < calc.to)) {
+    const year = dateOf(day)[0];
+    const first = dayNumber(year, 0, 1);
+    const next = dayNumber(year + 1, 0, 1);
+
+    // NOTE: A week's year is one of the neighbors of the year of its days, it needs their length.
+    const type = rule.byWeekNo
+      ? ((mod(first + 4, 7) * 2 + leap(year)) * 2 + leap(year - 1)) * 2 + leap(year + 1)
+      : mod(first + 4, 7) * 2 + leap(year);
+    let table = calc.years.get(type);
+
+    if (!table) {
+      table = new Uint8Array(next - first);
+
+      for (let at = 0; at < table.length; at++) table[at] = +matches(rule, first + at);
+
+      calc.years.set(type, table);
+    }
+
+    calc.from = first;
+    calc.to = next;
+    calc.table = table;
+  }
+
+  return calc.table[day - calc.from] === 1;
+};
+
+/**
  * The wall clocks of a calendar rule (see `Shape`) in `[from, to)`, as UTC epoch milliseconds in
  * order: the days of its periods (years, months, weeks, or days, every `interval`) that `matches`,
  * at the rule's times. The days are read, never the instances (no time zone, no `Yuga`): a month or
- * a year is walked by one `matches` per day, far cheaper than expanding occurrences.
+ * a year is walked by one lookup per day (`dayMatch`), far cheaper than expanding occurrences.
  */
 const wallsOf = (rule: Compiled, from: number, to: number): number[] => {
   const list: number[] = [];
   const low = Math.floor(from / 864e5) - 1;
+  const { times } = calcOf(rule);
 
   for (let index = periodStart(rule, low); ; index++) {
     const [start, end] = periodDays(rule, index);
@@ -2430,10 +2582,10 @@ const wallsOf = (rule: Compiled, from: number, to: number): number[] => {
         continue;
       }
 
-      if (matches(rule, day)) {
-        for (const wall of rule.times
-          .map(([h, m, s]) => day * 864e5 + h! * 36e5 + m! * 6e4 + s! * 1e3)
-          .toSorted(ascending)) {
+      if (dayMatch(rule, day)) {
+        for (const time of times) {
+          const wall = day * 864e5 + time;
+
           if (wall >= from && wall < to) list.push(wall);
         }
       }
@@ -2442,11 +2594,11 @@ const wallsOf = (rule: Compiled, from: number, to: number): number[] => {
 };
 
 /**
- * Whether a day matches a filtered rule (`matches`, a weekday filter first: the cheapest).
+ * Whether a day matches a filtered rule (`dayMatch`, a weekday filter first: the cheapest).
  */
 const dayOk = (rule: Compiled, day: number): boolean =>
   !(rule.weekdays && !rule.ordinals && !rule.weekdays.includes(mod(day + 4, 7))) &&
-  matches(rule, day);
+  dayMatch(rule, day);
 
 /**
  * The first moment of progressions (in epochs of an offset) in `[low, high)` that passes their
@@ -2772,13 +2924,14 @@ const picksIn = (rule: Compiled, from: number, to: number): number[] => {
   for (let index = periodStart(rule, Math.floor(from / 864e5) - 2); ; index++) {
     const [first, last] = periodDays(rule, index);
 
-    effort++;
+    // NOTE: A period costs several offset lookups (`positionsOf` resolves its wall clocks).
+    effort += 3;
 
     // NOTE: A day starts within a day of its epoch in any time zone.
     if (first * 864e5 - 864e5 >= to || first * 864e5 - 864e5 > rule.until) return list;
     if (last * 864e5 + 1.728e8 < from) continue;
     // NOTE: A daily period is one day, `positionsOf` leaves its match to the caller.
-    if (rule.f > 2 && !matches(rule, first)) continue;
+    if (rule.f > 2 && !dayMatch(rule, first)) continue;
 
     for (const epoch of positionsOf(rule, zone, first, last, 0, 0, 0)[0]) {
       if (epoch < rule.start || epoch <= yielded) continue;
@@ -2855,7 +3008,8 @@ const patternIn = (recurrence: Recurrence, shape: Shape, from: number, to: numbe
     walls.sort(ascending);
   }
 
-  effort += walls.length;
+  // NOTE: Each wall clock is resolved by offset lookups.
+  effort += walls.length * 4;
 
   // NOTE: Each period of an hourly or faster rule is a wall clock on its own, the ones of a day or
   // a longer period are put in order together (a gap moves some out of order).
@@ -2889,7 +3043,12 @@ const spansOf = (
 ): Span[] => {
   const rule = recurrence.$r;
   const [days, ms] = recurrence.$u || [0, 0];
-  const epochs = new Set(patternIn(recurrence, shape, from, to).filter((epoch) => epoch <= last));
+  // NOTE: A rule with no moments (`last` is `-Infinity`) still has its extra dates and its start.
+  const epochs = new Set(
+    last === -Infinity
+      ? []
+      : patternIn(recurrence, shape, from, to).filter((epoch) => epoch <= last)
+  );
 
   for (const { $e } of [...rule.dates, ...(rule.includeStart ? [rule.startInstance] : [])]) {
     if ($e >= from && $e < to) epochs.add($e);
@@ -2934,13 +3093,13 @@ const solveWalls = (
   [pb, qb]: [number, number],
   [from, to]: [number, number]
 ): [number, number, number] | null | false => {
-  // NOTE: The one walked is the sparser: a calendar rule (a `BYSETPOS` one first), then a filtered
-  // one (many moments: a pair with long windows, the others are `solveFiltered`'s). The other is
-  // looked up.
-  const rank = (shape: Shape) =>
-    shape === "periods" ? 3 : shape === true ? 2 : (<Progressions>shape).rule ? 1 : 0;
+  // NOTE: The one walked is the sparser: a calendar rule (a `BYSETPOS` one first), then, of two
+  // lists of moments, the one with the fewer in a millisecond (`rateOf`), whatever its filter. The
+  // other is looked up.
+  const rank = (shape: Shape) => (shape === "periods" ? 3 : shape === true ? 2 : 0);
+  const [rankA, rankB] = [rank(shapes[0]!), rank(shapes[1]!)];
 
-  if (rank(shapes[0]!) < rank(shapes[1]!)) {
+  if (rankA < rankB || (rankA === rankB && !rankA && rateOf(shapes[0]!) > rateOf(shapes[1]!))) {
     const flipped = solveWalls(
       [shapes[1]!, shapes[0]!],
       [rules[1]!, rules[0]!],
@@ -2962,67 +3121,79 @@ const solveWalls = (
   // NOTE: The pairs found, and the earliest moment of them (the walk stops past it).
   const found: [number, number, number][] = [];
   let limit = Infinity;
+  // NOTE: The earliest moment of the other list near a moment `a` of the one walked, as a pair.
+  const lookUp = (a: number, limited: number): number => {
+    const low = Math.max(a - Math.max(lb, 1) + 1, pb, a < from ? from : -Infinity);
+    const earliest = nextOk(
+      shapes[1] as Progressions,
+      offB,
+      low,
+      Math.min(qb, to, a + Math.max(la, 1))
+    );
+
+    if (earliest < Infinity) {
+      const at = Math.max(a, earliest);
+
+      found.push([at, a, earliest]);
+
+      return Math.min(limited, at);
+    }
+
+    return limited;
+  };
 
   for (let c = lowA; c < highA && c < limit; c += chunk) {
     const stop = Math.min(c + chunk, highA);
-    let walls: number[];
 
-    if (!isList(shapes[0]!)) walls = calendarIn(shapes[0]!, rules[0]!, offA, c, stop);
-    else {
-      walls = [];
+    if (!isList(shapes[0]!)) {
+      const walls = calendarIn(shapes[0]!, rules[0]!, offA, c, stop);
 
-      // NOTE: The moments of a filtered rule, each passed by arithmetic (`nextOk`), up to the effort.
-      for (let at = c; (at = nextOk(shapes[0], offA, at, stop)) < Infinity; at++) {
-        walls.push(at);
+      effort += walls.length;
 
-        if (++effort > hooks.cap) return false;
+      if (!isList(shapes[1]!)) {
+        const others = calendarIn(
+          shapes[1]!,
+          rules[1]!,
+          offB,
+          c - Math.max(lb, 1) + 1,
+          Math.min(stop + la, qb, to)
+        ).filter((wall) => wall >= pb);
+        const pair = meet(
+          walls.map((wall) => [wall, wall + la]),
+          others.map((wall) => [wall, wall + lb]),
+          from
+        );
+
+        if (pair) {
+          const at = Math.max(pair[0][0], pair[1][0]);
+
+          found.push([at, pair[0][0], pair[1][0]]);
+          limit = Math.min(limit, at);
+        }
+
+        continue;
       }
-    }
 
-    effort += walls.length;
+      for (const a of walls) {
+        if (a >= limit) break;
+        if (++effort > hooks.cap) return false;
 
-    if (!isList(shapes[1]!)) {
-      const others = calendarIn(
-        shapes[1]!,
-        rules[1]!,
-        offB,
-        c - Math.max(lb, 1) + 1,
-        Math.min(stop + la, qb, to)
-      ).filter((wall) => wall >= pb);
-      const pair = meet(
-        walls.map((wall) => [wall, wall + la]),
-        others.map((wall) => [wall, wall + lb]),
-        from
-      );
-
-      if (pair) {
-        const at = Math.max(pair[0][0], pair[1][0]);
-
-        found.push([at, pair[0][0], pair[1][0]]);
-        limit = Math.min(limit, at);
+        limit = lookUp(a, limit);
       }
 
       continue;
     }
 
-    for (const a of walls) {
+    // NOTE: The moments of a filtered rule, each passed by arithmetic (`nextOk`) and looked up at
+    // once: a walk ends at the first pair, not at the end of the chunk.
+    for (let a = c; (a = nextOk(shapes[0], offA, a, stop)) < Infinity; a++) {
       if (a >= limit) break;
-      if (++effort > hooks.cap) return false;
 
-      const low = Math.max(a - Math.max(lb, 1) + 1, pb, a < from ? from : -Infinity);
-      const earliest = nextOk(
-        shapes[1] as Progressions,
-        offB,
-        low,
-        Math.min(qb, to, a + Math.max(la, 1))
-      );
+      effort += 2;
 
-      if (earliest < Infinity) {
-        const at = Math.max(a, earliest);
+      if (effort > hooks.cap) return false;
 
-        found.push([at, a, earliest]);
-        limit = Math.min(limit, at);
-      }
+      limit = lookUp(a, limit);
     }
   }
 
@@ -3227,6 +3398,128 @@ const giveUp = (): Conflict => ({
 });
 
 /**
+ * What `conflicts` reads from a rule once, and reuses in every pair: how it is calculated (`shape`,
+ * `null` for a rule that is generated), whether none of its moments pass its filters (`nothing`),
+ * the epoch of its last occurrence (`end`, once found, see `endOf`) and the times of its day
+ * (`arcs`, see `arcsOf`).
+ */
+type Profile = {
+  shape: Shape | null;
+  nothing: boolean;
+  end: number | undefined;
+  arcs: [number, number][] | null | undefined;
+};
+
+/**
+ * The profile of a rule, kept on it (a rule is immutable, and the system's time zone is read once).
+ */
+const profileOf = (recurrence: Recurrence): Profile => {
+  if (recurrence.$q) return recurrence.$q;
+
+  const shape = shapeOf(recurrence);
+  const profile: Profile = {
+    shape,
+    nothing: !!shape && isList(shape) && neverOk(shape),
+    end: undefined,
+    arcs: undefined,
+  };
+
+  recurrence.$q = profile;
+
+  return profile;
+};
+
+/**
+ * The epoch of the last occurrence of a rule (`-Infinity` for none, `Infinity` for a rule without
+ * an end), `false` for a `count` that took too much work to count.
+ */
+const endOf = (recurrence: Recurrence, profile: Profile): number | false => {
+  const rule = recurrence.$r;
+
+  if (profile.nothing) return -Infinity;
+  if (rule.count === null) return rule.until < 253402300799999 ? rule.until : Infinity;
+  if (profile.end !== undefined) return profile.end;
+
+  const end = lastOf(recurrence, profile.shape!);
+
+  if (end !== false) profile.end = end;
+
+  return end;
+};
+
+/**
+ * The times of the day (UTC, in milliseconds, as arcs `[start, end)` of the circle of a day, merged
+ * and in order) at which the occurrences of a rule are, an instant is an arc of 1 millisecond.
+ * `null` where they aren't known: a rule with a filter on its moments (hourly or faster), extra
+ * dates, or a time zone with a clock change after its start, whose offsets differ.
+ *
+ * NOTE: Two rules whose arcs don't meet never conflict, whatever the days: the windows of their
+ * occurrences are on different times of the day (`conflicts` is decided without a search).
+ */
+const arcsOf = (recurrence: Recurrence, profile: Profile): [number, number][] | null => {
+  if (profile.arcs !== undefined) return profile.arcs;
+
+  const rule = recurrence.$r;
+  const { shape } = profile;
+  const [days, ms] = recurrence.$u || [0, 0];
+  const length = days * 864e5 + ms;
+  let times: number[] | undefined;
+
+  if (shape === true || shape === "periods") times = calcOf(rule).times;
+  else if (shape && !shape.rule && shape.every(([, step]) => step % 864e5 === 0)) {
+    times = shape.map(([base]) => mod(base, 864e5));
+  }
+
+  // NOTE: A window of a day or more is on all times of the day.
+  const window =
+    times && !profile.nothing && !rule.dates.length && !rule.includeStart && length >= 0
+      ? factory.$.offsetWindow(rule.start, rule.zone ?? factory.tz.guess())
+      : null;
+  const arcs: [number, number][] = [];
+
+  // NOTE: An offset that isn't a number (unknown) gives no arcs.
+  if (times && window && window[1] === Infinity && !Number.isNaN(window[2])) {
+    for (const time of times) {
+      const start = mod(time - window[2]!, 864e5);
+      const end = start + Math.max(length, 1);
+
+      if (length >= 864e5) arcs.push([0, 864e5]);
+      else if (end > 864e5) arcs.push([start, 864e5], [0, end - 864e5]);
+      else arcs.push([start, end]);
+    }
+
+    const merged: [number, number][] = [];
+
+    for (const arc of arcs.toSorted((x, y) => x[0] - y[0])) {
+      const last = merged.at(-1);
+
+      if (last && arc[0] <= last[1]) last[1] = Math.max(last[1], arc[1]);
+      else merged.push(arc);
+    }
+
+    profile.arcs = merged;
+  } else profile.arcs = null;
+
+  return profile.arcs;
+};
+
+/**
+ * Whether two sets of arcs of the circle of a day (`arcsOf`) share a time.
+ */
+const arcsMeet = (listA: [number, number][], listB: [number, number][]): boolean => {
+  for (let i = 0, j = 0; i < listA.length && j < listB.length;) {
+    const [x, ex] = listA[i]!;
+    const [y, ey] = listB[j]!;
+
+    if (x < ey && y < ex) return true;
+    if (ex <= ey) i++;
+    else j++;
+  }
+
+  return false;
+};
+
+/**
  * The first conflict of two rules by calculation (see `shapeOf`), `null` when it can't (the rules
  * are generated).
  */
@@ -3234,7 +3527,8 @@ const calculate = (a: Recurrence, b: Recurrence): Conflict | null => {
   effort = 0;
 
   const rules = [a, b];
-  const shapes = rules.map(shapeOf);
+  const profiles = rules.map(profileOf);
+  const shapes = profiles.map(({ shape }) => shape);
 
   if (shapes.includes(null)) return null;
 
@@ -3243,23 +3537,20 @@ const calculate = (a: Recurrence, b: Recurrence): Conflict | null => {
   // NOTE: A window's length where the offsets don't change: its days are 24 hours.
   const totals: [number, number] = [daysA * 864e5 + la, daysB * 864e5 + lb];
   const exceptions = a.$r.except.size + b.$r.except.size;
-  // NOTE: A filtered rule none of whose moments pass its hour parts has no occurrences.
-  const nothing = sets.map((shape) => isList(shape) && neverOk(shape));
-  const ends = rules.map((rule, at) =>
-    nothing[at]
-      ? -Infinity
-      : rule.$r.count === null
-        ? rule.$r.until < 253402300799999
-          ? rule.$r.until
-          : Infinity
-        : lastOf(rule, sets[at]!)
-  );
+  const [arcsA, arcsB] = rules.map((rule, at) => arcsOf(rule, profiles[at]!));
+
+  // NOTE: Rules on different times of the day never meet.
+  if (arcsA && arcsB && !arcsMeet(arcsA, arcsB)) {
+    return { conflict: false, decided: true, at: null, method: "calculated" };
+  }
+
+  const ends = rules.map((rule, at) => endOf(rule, profiles[at]!));
 
   if (ends.includes(false)) return giveUp();
 
   // NOTE: The windows of a rule's occurrences in a range (its pattern to its last, and its dates).
   const spans = (side: number, from: number, to: number) =>
-    nothing[side] ? [] : spansOf(rules[side]!, sets[side]!, <number>ends[side], from, to);
+    spansOf(rules[side]!, sets[side]!, <number>ends[side], from, to);
   const cyclic = (shape: Shape) => !isList(shape) || !!shape.rule;
   const memo = new Map<string, number[]>();
   const zones = rules.map(({ $r }) => $r.zone ?? factory.tz.guess());
@@ -3328,6 +3619,9 @@ const calculate = (a: Recurrence, b: Recurrence): Conflict | null => {
     const windows = open && !moving && !sets.some(cyclic) ? [] : windowsOf(zones, lo, stop, reach);
 
     if (!windows) return giveUp();
+
+    // NOTE: Each window is a few offset lookups.
+    effort += windows.length * 4;
 
     for (const [start, end, near] of piecesOf(
       windows,
@@ -3736,6 +4030,81 @@ const parse = (text: string, start?: yugaType.Parsable): yugaType.RecurrenceOpti
 };
 
 /**
+ * The pairs of rules, in the order of the list, that conflict or are undecided (`conflicts` of
+ * `yuga.recurrence`): the pairs that can conflict are found first, and only they are calculated.
+ *
+ * NOTE: A pair that isn't calculated is one whose result is `decided` with no conflict whatever the
+ * calculation does: both rules are calculated (not generated), their times of the day (`arcsOf`)
+ * don't meet, and they aren't two rules of so few occurrences together that `conflicts` generates
+ * them. A sweep along the circle of a day finds the pairs whose times do meet.
+ */
+const pairsOf = (rules: readonly Recurrence[]): yugaType.RecurrencePair[] => {
+  if (!Array.isArray(rules) || rules.length > listCap) return [];
+
+  const list: Recurrence[] = Array.from(rules);
+  const { length } = list;
+  const pairs = new Set<number>();
+  // NOTE: A pair by the position of the first rule and the second (`first * length + second`).
+  const add = (x: number, y: number) => pairs.add(x < y ? x * length + y : y * length + x);
+  // NOTE: Rules whose times of the day are known, with them; the others pair with every rule.
+  const arcs: [number, number, number][] = [];
+  const small: number[] = [];
+
+  for (const [at, rule] of list.entries()) {
+    const known =
+      !hooks.force && rule instanceof Recurrence && rule.$r ? arcsOf(rule, profileOf(rule)) : null;
+
+    if (known) {
+      for (const [start, end] of known) arcs.push([start, end, at]);
+
+      if (sizeOf(rule) <= tiny) small.push(at);
+    } else {
+      for (let other = 0; other < length; other++) if (other !== at) add(at, other);
+    }
+  }
+
+  // NOTE: The sweep: along the day by the start of the arcs, an arc meets the ones still open (of
+  // other rules, the arcs of a rule are apart).
+  let open: [number, number, number][] = [];
+
+  for (const arc of arcs.toSorted((x, y) => x[0] - y[0])) {
+    open = open.filter(([, end]) => end > arc[0]);
+
+    for (const [, , at] of open) add(at, arc[2]);
+
+    open.push(arc);
+  }
+
+  // NOTE: Two rules of so few occurrences together are generated, not calculated.
+  for (const x of small) {
+    for (const y of small) {
+      if (x < y && sizeOf(list[x]!) + sizeOf(list[y]!) <= tiny) add(x, y);
+    }
+  }
+
+  const found: yugaType.RecurrencePair[] = [];
+
+  for (const key of [...pairs].toSorted(ascending)) {
+    const [a, b] = [list[Math.floor(key / length)]!, list[key % length]!];
+    const result = a instanceof Recurrence ? a.conflicts(b) : conflictOf();
+
+    if (result.conflict || !result.decided) found.push({ a, b, ...result });
+  }
+
+  return found;
+};
+
+/**
+ * The result of `conflicts` for an argument that isn't a rule, or an invalid rule: undecided.
+ */
+const conflictOf = (): Conflict => ({
+  conflict: false,
+  decided: false,
+  at: null,
+  method: "generated",
+});
+
+/**
  * Recurring dates, RFC 5545's recurrence rules (`RRULE`, `RDATE` and `EXDATE`): `yuga.recurrence()`
  * and `yuga.isRecurrence()`.
  *
@@ -3755,7 +4124,7 @@ export const recurrence: yugaType.Plugin<undefined> = (_, yuga, yugaClass) => {
   yuga.recurrence = Object.assign(
     (input: string | yugaType.RecurrenceOptions, start?: yugaType.Parsable) =>
       new Recurrence(input, start),
-    { $p: Recurrence.prototype, $x: hooks }
+    { $p: Recurrence.prototype, $x: hooks, conflicts: pairsOf }
   );
   yuga.isRecurrence = (value): value is yugaType.Recurrence => value instanceof Recurrence;
   (<{ interval?: { $w?: (rule: object) => void } }>(<unknown>yuga)).interval?.$w?.(

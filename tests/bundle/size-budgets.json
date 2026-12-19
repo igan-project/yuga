@@ -36,6 +36,6 @@
   "plugin/observable": 1200,
   "plugin/parse-format": 2000,
   "plugin/parse-zone": 430,
-  "plugin/recurrence": 11600,
+  "plugin/recurrence": 13150,
   "plugin/shift": 2900
 }
