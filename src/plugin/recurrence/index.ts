@@ -2521,13 +2521,11 @@ const leap = (year: number): number => +(dayNumber(year + 1, 0, 1) - dayNumber(y
 const dayMatch = (rule: Compiled, day: number): boolean => {
   const calc = calcOf(rule);
 
-  if (day < calc.from || day >= calc.to) {
+  // NOTE: Negated, a day that isn't a number (it has no year, the cursor is left empty) loads.
+  if (!(day >= calc.from && day < calc.to)) {
     const year = dateOf(day)[0];
     const first = dayNumber(year, 0, 1);
     const next = dayNumber(year + 1, 0, 1);
-
-    // NOTE: A day that isn't a number (an end of time) has no year: nothing matches.
-    if (!(day >= first && day < next)) return false;
 
     // NOTE: A week's year is one of the neighbors of the year of its days, it needs their length.
     const type = rule.byWeekNo
@@ -4056,13 +4054,14 @@ const pairsOf = (rules: readonly Recurrence[]): yugaType.RecurrencePair[] => {
     }
   }
 
-  // NOTE: The sweep: along the day by the start of the arcs, an arc meets the ones still open.
+  // NOTE: The sweep: along the day by the start of the arcs, an arc meets the ones still open (of
+  // other rules, the arcs of a rule are apart).
   let open: [number, number, number][] = [];
 
   for (const arc of arcs.toSorted((x, y) => x[0] - y[0])) {
     open = open.filter(([, end]) => end > arc[0]);
 
-    for (const [, , at] of open) if (at !== arc[2]) add(at, arc[2]);
+    for (const [, , at] of open) add(at, arc[2]);
 
     open.push(arc);
   }

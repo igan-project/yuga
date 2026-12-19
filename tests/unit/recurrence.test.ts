@@ -4582,6 +4582,24 @@ describe("conflicts by calculation", () => {
     });
   });
 
+  it("should decide by the times of the day around midnight, where a window wraps", () => {
+    // NOTE: 23:30 for an hour is until 00:30 of the next day.
+    const late = utcRule({ freq: "daily", duration: "PT1H" }, "2024-01-01 23:30");
+    const [inside, outside, touching] = [
+      utcRule({ freq: "weekly", byDay: ["TU"] }, "2024-01-02 00:15"),
+      utcRule({ freq: "weekly", byDay: ["TU"] }, "2024-01-02 00:45"),
+      utcRule({ freq: "weekly", byDay: ["TU"] }, "2024-01-02 00:30"),
+    ] as const;
+
+    expect(late.conflicts(inside)).toMatchObject({ conflict: true, decided: true });
+    expect(late.conflicts(outside)).toMatchObject({ conflict: false, decided: true, at: null });
+    expect(late.conflicts(touching)).toMatchObject({ conflict: false, decided: true, at: null });
+    const pairs = yuga.recurrence.conflicts([late, inside, outside, touching]);
+
+    expect(pairs).toHaveLength(1);
+    expect(pairs[0]!.b === inside).toBe(true);
+  });
+
   it("should decide a cycle of 1,200 years when the rules are on other times of the day", () => {
     // NOTE: Every 4 days against the 1st of March every 3 years at :30: the same cycle, but the
     // times of the day never meet.
