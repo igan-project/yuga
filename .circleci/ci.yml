@@ -164,8 +164,10 @@ jobs:
           command: .circleci/pr-nightly.sh
       - store_test_results:
           path: test-results
+          when: always
       - store_artifacts:
           path: test-results
+          when: always
 
   # NOTE: Kept apart from `test`, the release gate's job, so Codecov can never fail a release. It
   # uploads the coverage and the JUnit reports of `test` and `test-browser` (Test Analytics: failed

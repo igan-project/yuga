@@ -7,8 +7,13 @@
 # Which files (`git diff` against the merge base with `origin/main`):
 # - `tests/unit/**/*.test.ts` added, changed or renamed (not deleted).
 # - `src/plugin/<name>/**` and `src/extension/<name>/**`: `tests/unit/<name>*.test.ts`.
-# - `src/<name>.ts` (the core): `tests/unit/<name>*.test.ts`, and for `index.ts` and `internal.ts`
-#   the core's own files (`core` below).
+# - `src/<name>.ts`: `tests/unit/<name>*.test.ts`, plus the tests that import it (by their text, so
+#   a test named otherwise is found: `to-array` is tested in other files).
+# - Plugins and extensions: the same, by directory.
+# - `src/index.ts`, `internal.ts`, `plugin/index.ts`, `extension/index.ts`, `declarations/*`: the
+#   core's own files (`core` below).
+# - A helper of `tests/unit` (`helpers.ts`...): the tests that import it. `setup.ts` and the Vitest
+#   configs reach everything: a notice, only the nightly runs it all.
 # `PR_NIGHTLY_DRY=1` prints the files and stops. `PR_NIGHTLY_BASE` replaces the base (a ref).
 set -euo pipefail
 
@@ -22,15 +27,28 @@ zones=(UTC Pacific/Chatham Australia/Lord_Howe)
 
 base="${PR_NIGHTLY_BASE:-origin/main}"
 
+# NOTE: A shallow, single-branch checkout has no `origin/main` and not the merge base: fetch the
+# branch into its ref (an explicit refspec), and unshallow so the merge base is reachable.
+if [ -z "${PR_NIGHTLY_BASE:-}" ]; then
+  git fetch -q --no-tags origin +refs/heads/main:refs/remotes/origin/main || echo "Warning: could not fetch main."
+
+  if [ "$(git rev-parse --is-shallow-repository)" = true ]; then
+    git fetch -q --no-tags --unshallow origin +refs/heads/main:refs/remotes/origin/main || echo "Warning: could not unshallow."
+  fi
+fi
+
 if ! git rev-parse -q --verify "$base" > /dev/null; then
-  git fetch -q --no-tags origin main
+  echo "Error: no $base to diff against."
+  exit 1
 fi
 
-if [ "$(git rev-parse --is-shallow-repository)" = true ]; then
-  git fetch -q --no-tags --unshallow origin
+if ! mergeBase="$(git merge-base "$base" HEAD 2> /dev/null)"; then
+  # NOTE: Not silent: the diff against the tip of main also holds what main changed since the branch
+  # left it, so it may run more files than the pull request's.
+  echo "Warning: no merge base with $base, diffing against $base itself."
+  mergeBase="$(git rev-parse "$base")"
 fi
 
-mergeBase="$(git merge-base "$base" HEAD)"
 files=()
 
 add() {
@@ -41,20 +59,43 @@ add() {
   done
 }
 
+# NOTE: The test files that import a module or a helper (a regular expression on their text), so no
+# list of names can drift: `@/extension/to-array/index.js` is found by its directory, whatever the
+# test is called.
+addImporters() {
+  local file
+  while IFS= read -r file; do add "$file"; done < <(grep -lE "$1" tests/unit/*.test.ts 2> /dev/null || true)
+}
+
+addCore() {
+  local name
+  for name in "${core[@]}"; do add "tests/unit/$name.test.ts"; done
+}
+
 while IFS= read -r path; do
   case "$path" in
     tests/unit/*.test.ts) add "$path" ;;
+    tests/unit/setup.ts | vitest.*.ts)
+      echo "Notice: $path reaches every test, only the nightly covers it."
+      ;;
+    tests/unit/*.ts)
+      name="${path#tests/unit/}"
+      addImporters "from \"\\./${name%.ts}(\\.js)?\""
+      ;;
     src/plugin/*/* | src/extension/*/*)
       name="${path#src/*/}"
+      kind="${path#src/}"
+      kind="${kind%%/*}"
       add tests/unit/"${name%%/*}"*.test.ts
+      addImporters "(${kind}|yugajs/${kind})/${name%%/*}(/|\\.js|\")"
       ;;
-    src/index.ts | src/internal.ts)
-      for name in "${core[@]}"; do add "tests/unit/$name.test.ts"; done
-      add "tests/unit/${path#src/}"
+    src/index.ts | src/internal.ts | src/plugin/index.ts | src/extension/index.ts | src/declarations/*)
+      addCore
       ;;
     src/*.ts)
       name="${path#src/}"
       add tests/unit/"${name%.ts}"*.test.ts
+      addImporters "@/${name%.ts}\\.js"
       ;;
   esac
 done < <(git diff --name-only --diff-filter=AMR "$mergeBase" HEAD)
@@ -82,7 +123,7 @@ for zone in "${zones[@]}"; do
   night="$(night)"
   echo
   echo "=== $zone, night $night ==="
-  echo "Replay: YUGA_NIGHT=$night YUGA_ZONE=$zone pnpm test:nightly --retry=0 ${files[*]}"
+  echo "Replay: YUGA_NIGHT=$night YUGA_ZONE=$zone pnpm test:nightly --retry=0 $(printf '%q ' "${files[@]}")"
   # NOTE: `vitest.nightly.config.ts` prints the instants and the seeds (its replay lacks the files and
   # `--retry=0`, the line above has them). `CIRCLECI` and the token are unset: the config adds the
   # Flakiness.io reporter when `CIRCLECI` is set, and this job reports nothing there (and opens no
