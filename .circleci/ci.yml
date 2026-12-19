@@ -130,6 +130,33 @@ jobs:
       - save-vitest-results
       - post
 
+  # NOTE: The nightly's way (`vitest.nightly.config.ts`, see `pr-nightly.sh`) on the unit test files a
+  # pull request adds or changes, or whose module it changes, so a new test fails here and not on its
+  # first night: one that depends on the order, the time zone, the day or a rare random input. UTC and
+  # two of the nightly's harshest zones, each on a random night with its own seeds and a shuffled
+  # order. No retries: a test that only passes on a retry fails the job. Pull requests only (`main`
+  # and a branch without one stop before installing). It reports nowhere (no `flakiness` context, so
+  # no Flakiness.io upload, and `issues.ts` is the nightly's), which also lets a forked pull request
+  # run it without the approval.
+  nightly-preview:
+    executor: node
+    steps:
+      - run:
+          name: Pull Requests Only 🔀
+          command: |
+            if [ -z "${CIRCLE_PULL_REQUEST:-}" ] && ! [[ "${CIRCLE_BRANCH:-}" =~ ^pull/[0-9]+$ ]]; then
+              echo "Not a pull request: nothing to preview."
+              circleci-agent step halt
+            fi
+      - install
+      - run:
+          name: Nightly Preview 🌙
+          command: .circleci/pr-nightly.sh
+      - store_test_results:
+          path: test-results
+      - store_artifacts:
+          path: test-results
+
   # NOTE: Kept apart from `test`, the release gate's job, so Codecov can never fail a release. It
   # uploads the coverage and the JUnit reports of `test` and `test-browser` (Test Analytics: failed
   # tests in the pull request's comment, flaky tests found across runs), see `codecov.sh`: one step
@@ -362,6 +389,7 @@ workflows:
             - test-browser-webkit:
                 - success
                 - failed
+      - &nightly-preview nightly-preview
       - &test-bundle
         test-bundle:
           requires:
@@ -439,6 +467,7 @@ workflows:
             - test-browser-webkit:
                 - success
                 - failed
+      - *nightly-preview
       - *test-bundle
       - test-browser:
           name: test-browser-<< matrix.browser >>
