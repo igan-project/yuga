@@ -143,8 +143,18 @@ jobs:
     steps:
       - run:
           name: Pull Requests Only 🔀
+          # NOTE: `CIRCLE_PULL_REQUEST` is empty when the pull request is opened after the push (the
+          # pipeline is already running without it), so the pull requests of the branch are asked
+          # for. If GitHub doesn't answer (the rate limit of a shared address), the job runs.
           command: |
-            if [ -z "${CIRCLE_PULL_REQUEST:-}" ] && ! [[ "${CIRCLE_BRANCH:-}" =~ ^pull/[0-9]+$ ]]; then
+            pull_request=false
+            if [ -n "${CIRCLE_PULL_REQUEST:-}" ] || [[ "${CIRCLE_BRANCH:-}" =~ ^pull/[0-9]+$ ]]; then
+              pull_request=true
+            elif [ "${CIRCLE_BRANCH:-main}" != main ]; then
+              open="$(curl -fsS "https://api.github.com/repos/${CIRCLE_PROJECT_USERNAME}/${CIRCLE_PROJECT_REPONAME}/pulls?state=open&head=${CIRCLE_PROJECT_USERNAME}:${CIRCLE_BRANCH}" | tr -d '[:space:]' || echo unknown)"
+              [ "$open" != "[]" ] && pull_request=true
+            fi
+            if [ "$pull_request" != true ]; then
               echo "Not a pull request: nothing to preview."
               circleci-agent step halt
             fi
