@@ -1593,6 +1593,164 @@ describe("Time zones and all-day rules", () => {
   });
 });
 
+const epochIn = (text: string, zone = "UTC") =>
+  Number(Temporal.ZonedDateTime.from(`${text}[${zone}]`).epochMilliseconds);
+
+const rdateRule = (options: Partial<yuga.RecurrenceOptions>, start: yuga.Yuga) =>
+  yuga.recurrence({ freq: "yearly", count: 1, ...options }, start);
+const epochList = (list: readonly yuga.Yuga[]) => list.map(Number);
+
+describe("Dates and exceptions in the rule's time zone (RFC 5545 RDATE and EXDATE)", () => {
+  it("should read a string in a UTC rule's zone, whatever the system's", () => {
+    for (const system of ["Pacific/Chatham", "Europe/Berlin", "America/New_York"]) {
+      stubSystemZone(system);
+
+      const rule = rdateRule(
+        { dates: ["2024-02-03 12:00"], except: ["2024-02-04 09:00"] },
+        yuga.tz("2024-01-02 09:00", "UTC")
+      );
+
+      expect(iso(rule.options.dates)).toEqual(["2024-02-03T12:00:00+00:00"]);
+      expect(rule.options.dates.map(Number)).toEqual([epochIn("2024-02-03T12:00:00")]);
+      expect(rule.options.except.map(Number)).toEqual([epochIn("2024-02-04T09:00:00")]);
+      expect(epochList(rule.all())).toEqual([
+        epochIn("2024-01-02T09:00:00"),
+        epochIn("2024-02-03T12:00:00"),
+      ]);
+    }
+  });
+
+  it("should read an excluded string in the zone too", () => {
+    stubSystemZone("Pacific/Chatham");
+
+    const rule = yuga.recurrence(
+      { freq: "daily", count: 3, except: ["2024-01-03 09:00"] },
+      yuga.tz("2024-01-02 09:00", "UTC")
+    );
+
+    expect(iso(rule.all())).toEqual(["2024-01-02T09:00:00+00:00", "2024-01-04T09:00:00+00:00"]);
+  });
+
+  it("should resolve a wall clock in a gap or an overlap as yuga.tz and Temporal do", () => {
+    const zone = "America/New_York";
+    const walls = ["2024-03-10T02:30:00", "2024-11-03T01:30:00", "2024-03-10T03:30:00"];
+    const rule = rdateRule(
+      { dates: walls.map((wall) => wall.replace("T", " ")) },
+      yuga.tz("2024-01-01 09:00", zone)
+    );
+
+    expect(epochList(rule.options.dates)).toEqual(
+      walls
+        .map((wall) =>
+          Number(
+            Temporal.ZonedDateTime.from(`${wall}[${zone}]`, {
+              disambiguation: "compatible",
+            }).epochMilliseconds
+          )
+        )
+        .toSorted((a, b) => a - b)
+        .filter((epoch, at, list) => list.indexOf(epoch) === at)
+    );
+    expect(iso(rule.options.dates)).toEqual([
+      "2024-03-10T03:30:00-04:00",
+      "2024-11-03T01:30:00-04:00",
+    ]);
+  });
+
+  it("should keep the moment of an instance, a Date, a number and a string with an offset", () => {
+    stubSystemZone("Pacific/Chatham");
+
+    const moment = epochIn("2024-02-03T12:00:00");
+    const rule = rdateRule(
+      {
+        dates: [
+          yuga.tz("2024-02-03 12:00", "UTC"),
+          new Date(moment + 36e5),
+          moment + 72e5,
+          "2024-02-03T15:00:00Z",
+          "2024-02-03T11:00:00+05:00",
+        ],
+      },
+      yuga.tz("2024-01-02 09:00", "America/New_York")
+    );
+
+    expect(epochList(rule.options.dates)).toEqual([
+      epochIn("2024-02-03T06:00:00"),
+      moment,
+      moment + 36e5,
+      moment + 72e5,
+      moment + 36e5 * 3,
+    ]);
+  });
+
+  it("should put the dates of an all-day rule at their start of day in the zone", () => {
+    stubSystemZone("Pacific/Chatham");
+
+    const rule = yuga.recurrence(
+      { freq: "yearly", count: 1, allDay: true, dates: ["2024-02-03 12:00"] },
+      yuga.tz("2024-01-02", "America/New_York")
+    );
+
+    expect(iso(rule.options.dates)).toEqual(["2024-02-03T00:00:00-05:00"]);
+  });
+
+  it("should make the rule invalid for a string it can't read", () => {
+    expect(rdateRule({ dates: ["nope"] }, yuga.tz("2024-01-02 09:00", "UTC")).isValid()).toBe(
+      false
+    );
+    expect(rdateRule({ except: ["nope"] }, yuga.tz("2024-01-02 09:00", "UTC")).isValid()).toBe(
+      false
+    );
+  });
+
+  it("should read the dates the same in with(), keep their moment in tz(), and round-trip", () => {
+    stubSystemZone("Pacific/Chatham");
+
+    const zone = "America/New_York";
+    const rule = rdateRule({ dates: ["2024-02-03 12:00"] }, yuga.tz("2024-01-02 09:00", zone));
+    const moment = epochIn("2024-02-03T12:00:00", zone);
+
+    expect(epochList(rule.with({ interval: 2 }).options.dates)).toEqual([moment]);
+    expect(epochList(rule.with({ dates: ["2024-02-04 12:00"] }).options.dates)).toEqual([
+      epochIn("2024-02-04T12:00:00", zone),
+    ]);
+    expect(epochList(rule.tz("Asia/Tokyo").options.dates)).toEqual([moment]);
+    expect(iso(rule.tz("Asia/Tokyo").options.dates)).toEqual(["2024-02-04T02:00:00+09:00"]);
+
+    const again = yuga.recurrence(rule.toString());
+
+    expect(epochList(again.options.dates)).toEqual([moment]);
+    expect(again.toString()).toBe(rule.toString());
+  });
+
+  it("should read every string as yuga.tz does in any zone", async () => {
+    await fc.assert(
+      fc.property(
+        fc.constantFrom(
+          "UTC",
+          "America/New_York",
+          "Europe/Paris",
+          "Asia/Kolkata",
+          "Australia/Lord_Howe",
+          "Pacific/Chatham",
+          "America/Sao_Paulo"
+        ),
+        fc.integer({ min: Date.UTC(2000, 0, 1), max: Date.UTC(2040, 0, 1) }),
+        fc.boolean(),
+        (zone, at, wall) => {
+          const text = new Date(at).toISOString().slice(0, 16).replace("T", " ");
+          const start = yuga.tz("2024-01-02 09:00", zone);
+          const rule = rdateRule(wall ? { dates: [text] } : { except: [text] }, start);
+
+          expect((wall ? rule.options.dates : rule.options.except).map(Number)).toEqual([
+            Number(yuga.tz(text, zone).startOf("second")),
+          ]);
+        }
+      )
+    );
+  });
+});
+
 describe("Times a time zone skips (RFC 5545 3.3.5)", () => {
   it("should move them forward by the length of the gap", () => {
     expect(dailyIn("2024-03-30 02:30", "Europe/Berlin")).toEqual([
