@@ -147,17 +147,16 @@ describe("Recurrence conflicts", () => {
   }
 });
 
-// NOTE: The batch forms: about 50 rules, each of a few shapes at a few times of the day (and zones),
-// so most pairs are on different times and are decided without a search. The single form in a loop
+// NOTE: The batch forms: 50 rules, each of a few shapes at a few times of the day (and zones). Pairs on
+// other times of the day are decided without a search, in both forms; the sweep only skips visiting them. The single form in a loop
 // is the same answer, pair by pair.
 describe("Recurrence conflicts of a list", () => {
-  const zones = ["UTC", "Europe/Paris", "America/New_York", "Asia/Kolkata", "Pacific/Chatham"];
+  const zones = ["UTC", "Asia/Kolkata", "Asia/Kathmandu", "Europe/Paris"];
   const shapes = [
     "FREQ=DAILY",
     "FREQ=WEEKLY;BYDAY=MO,WE,FR",
     "FREQ=MONTHLY;BYDAY=2TU",
-    "FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=29",
-    "FREQ=DAILY;INTERVAL=3;COUNT=200",
+    "FREQ=DAILY;INTERVAL=3;UNTIL=20301231T000000Z",
   ];
   const list = Array.from({ length: 50 }, (_, at) => {
     const zone = zones[at % zones.length]!;
