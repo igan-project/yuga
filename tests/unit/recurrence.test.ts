@@ -3312,6 +3312,13 @@ const listOfRules = () => [
 
 // NOTE: The pairs a list should have: every pair of the single form, less the ones decided not
 // to conflict.
+// NOTE: Rules are compared by a number, not deeply (a rule holds its caches).
+const ids = new Map<unknown, number>();
+const idOf = (value: unknown): number => {
+  if (!ids.has(value)) ids.set(value, ids.size);
+
+  return ids.get(value)!;
+};
 const expected = (list: unknown[]) => {
   const pairs: unknown[] = [];
 
@@ -3323,13 +3330,18 @@ const expected = (list: unknown[]) => {
           ? (<yuga.Recurrence>a).conflicts(<never>list[j])
           : { conflict: false, decided: false, at: null, method: "generated" as const };
 
-      if (result.conflict || !result.decided) pairs.push({ a, b: list[j], ...plain(result) });
+      if (result.conflict || !result.decided)
+        pairs.push({ a: idOf(a), b: idOf(list[j]), ...plain(result) });
     }
   }
 
   return pairs;
 };
-const plainPair = (pair: yuga.RecurrencePair) => ({ a: pair.a, b: pair.b, ...plain(pair) });
+const plainPair = (pair: yuga.RecurrencePair) => ({
+  a: idOf(pair.a),
+  b: idOf(pair.b),
+  ...plain(pair),
+});
 
 describe("conflicts of lists", () => {
   it("should give a result for each rule of a list, the same as the single form", () => {
@@ -3423,7 +3435,7 @@ describe("conflicts of lists", () => {
 
     // NOTE: Different hours of the day: decided, so not in the list.
     expect(none).toEqual([]);
-    expect(pairs.map(({ a, b }) => [a, b])).toEqual([[nine, count]]);
+    expect(pairs.map(({ a, b }) => [idOf(a), idOf(b)])).toEqual([[idOf(nine), idOf(count)]]);
     expect(pairs[0]).toMatchObject({ conflict: true, decided: true, method: "calculated" });
     expect(pairs[0]!.at!.format("YYYY-MM-DD HH:mm")).toBe("2024-01-01 09:00");
 
@@ -3471,11 +3483,8 @@ describe("conflicts of lists", () => {
     const rule = makeRule({ freq: "daily" }, "2024-01-01 09:00");
     const pairs = yuga.recurrence.conflicts([rule, rule, rule]);
 
-    expect(pairs.map(({ a, b }) => [a, b])).toEqual([
-      [rule, rule],
-      [rule, rule],
-      [rule, rule],
-    ]);
+    expect(pairs).toHaveLength(3);
+    expect(pairs.every(({ a, b }) => a === rule && b === rule)).toBe(true);
     expect(pairs.every(({ conflict, at }) => conflict && at!.format("HH:mm") === "09:00")).toBe(
       true
     );
