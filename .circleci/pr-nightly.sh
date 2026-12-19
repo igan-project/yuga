@@ -82,8 +82,9 @@ for zone in "${zones[@]}"; do
   night="$(night)"
   echo
   echo "=== $zone, night $night ==="
-  # NOTE: `vitest.nightly.config.ts` prints the instants, the seeds and the replay first (without the
-  # files: add them at the end of it). `CIRCLECI` and the token are unset: the config adds the
+  echo "Replay: YUGA_NIGHT=$night YUGA_ZONE=$zone pnpm test:nightly --retry=0 ${files[*]}"
+  # NOTE: `vitest.nightly.config.ts` prints the instants and the seeds (its replay lacks the files and
+  # `--retry=0`, the line above has them). `CIRCLECI` and the token are unset: the config adds the
   # Flakiness.io reporter when `CIRCLECI` is set, and this job reports nothing there (and opens no
   # issue, `issues.ts` is the nightly's). `--retry=0` replaces the config's 2.
   env -u CIRCLECI -u FLAKINESS_ACCESS_TOKEN -u FLAKINESS_TITLE \
