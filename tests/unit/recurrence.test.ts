@@ -3515,10 +3515,10 @@ describe("conflicts by calculation", () => {
   // does that), and a retry counts afresh. `fc.assert` is `test.prop` by hand: the `expect`s of the
   // property are conditional on what it generates.
   /* oxlint-disable vitest/no-conditional-expect */
-  it("should give the conflict of forced generation wherever it is decided, and calculate and compare most of the random pairs", () => {
+  it("should give the conflict of forced generation wherever it is decided, and calculate and compare most of the random pairs", async () => {
     for (const key of Object.keys(tally)) tally[<keyof typeof tally>key] = 0;
 
-    fc.assert(
+    await fc.assert(
       fc.property(arbitrary, arbitrary, (a, b) => {
         const [calculated, generated] = bothWays(a, b);
 
