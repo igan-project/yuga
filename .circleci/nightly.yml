@@ -17,13 +17,13 @@ executors:
   # NOTE: yugajs needs native `Temporal`, which ships unflagged from Node 26.
   node:
     docker:
-      - image: cimg/node:26.15.0
+      - image: cimg/node:26.15.1
   # NOTE: Playwright's image has the browsers and every library they need (WebKit's too), so the job
   # runs no `apt-get`: Ubuntu's mirrors failed it mid-sync. It has Node 26, and Renovate bumps its tag
   # with `playwright` (`group:all`).
   playwright:
     docker:
-      - image: mcr.microsoft.com/playwright:v1.66.0-noble
+      - image: mcr.microsoft.com/playwright:v1.66.1-noble
 
 commands:
   install:
