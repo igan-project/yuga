@@ -64,13 +64,18 @@ add() {
 # test is called.
 addImporters() {
   local file
-  while IFS= read -r file; do add "$file"; done < <(grep -lE "$1" tests/unit/*.test.ts 2> /dev/null || true)
+  # NOTE: `from "…"`, `import "…"`, `import("…")` and `vi.mock("…")`, either quote, `$1` is the path.
+  local pattern="(from|import|vi\\.mock|vi\\.doMock)[[:space:]]*\\(?[[:space:]]*[\"']$1[\"']"
+  while IFS= read -r file; do add "$file"; done < <(grep -rlE --include='*.test.ts' "$pattern" tests/unit 2> /dev/null || true)
 }
 
 addCore() {
   local name
   for name in "${core[@]}"; do add "tests/unit/$name.test.ts"; done
 }
+
+# NOTE: Captured first so that a failing `git diff` stops the script (`set -e`).
+changed="$(git diff --name-only --diff-filter=AMR "$mergeBase" HEAD)"
 
 while IFS= read -r path; do
   case "$path" in
@@ -80,25 +85,25 @@ while IFS= read -r path; do
       ;;
     tests/unit/*.ts)
       name="${path#tests/unit/}"
-      addImporters "from \"\\./${name%.ts}(\\.js)?\""
+      addImporters "\\.{1,2}/([^\"']*/)?${name%.ts}(\\.js)?"
       ;;
     src/plugin/*/* | src/extension/*/*)
       name="${path#src/*/}"
       kind="${path#src/}"
       kind="${kind%%/*}"
       add tests/unit/"${name%%/*}"*.test.ts
-      addImporters "(${kind}|yugajs/${kind})/${name%%/*}(/|\\.js|\")"
+      addImporters "[^\"']*${kind}/${name%%/*}(/[^\"']*)?"
       ;;
-    src/index.ts | src/internal.ts | src/plugin/index.ts | src/extension/index.ts | src/declarations/*)
+    src/index.ts | src/internal.ts | src/utils.ts | src/observe.ts | src/plugin/index.ts | src/extension/index.ts | src/declarations/*)
       addCore
       ;;
     src/*.ts)
       name="${path#src/}"
       add tests/unit/"${name%.ts}"*.test.ts
-      addImporters "@/${name%.ts}\\.js"
+      addImporters "@/${name%.ts}(\\.js)?"
       ;;
   esac
-done < <(git diff --name-only --diff-filter=AMR "$mergeBase" HEAD)
+done <<< "$changed"
 
 if [ "${#files[@]}" -eq 0 ]; then
   echo "No unit test file added or changed, and no module of one changed: nothing to run."

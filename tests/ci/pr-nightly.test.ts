@@ -8,7 +8,18 @@ import { fileURLToPath } from "node:url";
 const script = fileURLToPath(new URL("../../.circleci/pr-nightly.sh", import.meta.url));
 let dir = "";
 
-const git = (...args: string[]) => execFileSync("git", args, { cwd: dir, stdio: "pipe" });
+// NOTE: Apart from the user's git configuration (signing, hooks, templates).
+const isolated = {
+  ...process.env,
+  GIT_CONFIG_GLOBAL: "/dev/null",
+  GIT_CONFIG_SYSTEM: "/dev/null",
+};
+const git = (...args: string[]) =>
+  execFileSync("git", ["-c", "commit.gpgsign=false", ...args], {
+    cwd: dir,
+    stdio: "pipe",
+    env: isolated,
+  });
 const write = (file: string, text: string) => {
   mkdirSync(dirname(join(dir, file)), { recursive: true });
   writeFileSync(join(dir, file), text);
@@ -24,7 +35,7 @@ const select = (change: () => void) => {
 
   return execFileSync("bash", [script], {
     cwd: dir,
-    env: { ...process.env, PR_NIGHTLY_DRY: "1", PR_NIGHTLY_BASE: "main" },
+    env: { ...isolated, PR_NIGHTLY_DRY: "1", PR_NIGHTLY_BASE: "main" },
     encoding: "utf8",
   });
 };
@@ -46,6 +57,13 @@ beforeAll(() => {
   write("tests/unit/object-support.test.ts", 'import "@/extension/to-array/index.js";\n');
   write("src/extension/to-array/index.ts", "// to-array\n");
   write("src/plugin/a/index.ts", "// plugin a\n");
+  write("src/plugin/side/index.ts", "// side effect\n");
+  write("src/plugin/mocked/index.ts", "// mocked\n");
+  write("src/utils.ts", "// utils\n");
+  write("tests/unit/side.test.ts", "import '@/plugin/side/index.js';\n");
+  write("tests/unit/deep/mocked.test.ts", "vi.mock('@/plugin/mocked/index.js');\n");
+  write("tests/unit/deep/uses-helper.test.ts", 'import { b } from "../helpers.js";\n');
+  write("tests/unit/core-hooks.test.ts", "// core\n");
   git("add", "-A");
   git("commit", "-q", "-m", "base");
 });
@@ -74,6 +92,7 @@ describe("pr-nightly.sh selection", () => {
   it("should select the tests that import a changed helper", () => {
     expect(listed(select(() => write("tests/unit/helpers.ts", "// changed\n")))).toEqual([
       "tests/unit/b.test.ts",
+      "tests/unit/deep/uses-helper.test.ts",
     ]);
   });
 
@@ -92,5 +111,27 @@ describe("pr-nightly.sh selection", () => {
     expect(
       listed(select(() => git("mv", "tests/unit/a.test.ts", "tests/unit/renamed.test.ts")))
     ).toEqual(["tests/unit/renamed.test.ts"]);
+  });
+
+  it("should find importers by a side-effect import and a mock, in single quotes", () => {
+    expect(listed(select(() => write("src/plugin/side/index.ts", "// changed\n")))).toEqual([
+      "tests/unit/side.test.ts",
+    ]);
+    expect(listed(select(() => write("src/plugin/mocked/index.ts", "// changed\n")))).toEqual([
+      "tests/unit/deep/mocked.test.ts",
+    ]);
+  });
+
+  it("should find importers of a helper in a subdirectory of tests/unit", () => {
+    expect(listed(select(() => write("tests/unit/helpers.ts", "// changed\n")))).toEqual([
+      "tests/unit/b.test.ts",
+      "tests/unit/deep/uses-helper.test.ts",
+    ]);
+  });
+
+  it("should map utils.ts to the core's tests", () => {
+    expect(listed(select(() => write("src/utils.ts", "// changed\n")))).toEqual([
+      "tests/unit/core-hooks.test.ts",
+    ]);
   });
 });
