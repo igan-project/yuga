@@ -4430,13 +4430,13 @@ describe("conflicts by calculation", () => {
       {
         freq: "monthly",
         byDay: ["1MO"],
-        dates: ["2024-02-03 12:00", "2024-02-03 12:30"],
-        except: ["2024-02-05 09:00"],
+        dates: ["2024-02-03T12:00:00Z", "2024-02-03T12:30:00Z"],
+        except: ["2024-02-05T09:00:00Z"],
       },
       "2024-01-02 09:00"
     );
     const other = utcRule(
-      { freq: "daily", except: ["2024-03-04 09:00"], dates: ["2024-02-03 12:00"] },
+      { freq: "daily", except: ["2024-03-04T09:00:00Z"], dates: ["2024-02-03T12:00:00Z"] },
       "2024-01-02 09:00"
     );
     const [calculated, generated] = bothWays(rule, other);
