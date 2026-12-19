@@ -318,6 +318,20 @@ describe("preciseDiff", () => {
       ).toBe("P1D");
     });
 
+    it("should count a fold day as the plain until does, 24 hours and the rest", () => {
+      // NOTE: Temporal's `until` is "4 days 24 hours 59 minutes 59.999 seconds" here, and its
+      // rounding path (to the millisecond, a no-op) "5 days 59 minutes 59.999 seconds".
+      const later = yuga.tz("2025-11-02T01:00:00-05:00", "America/New_York");
+      const earlier = yuga.tz("1971-01-28T01:00:00.001-05:00", "America/New_York");
+
+      expect(parts(later.preciseDiff(earlier, { largest: "year" }))).toEqual([
+        54, 9, 0, 4, 24, 59, 59, 999,
+      ]);
+      expect(parts(earlier.preciseDiff(later, { largest: "year" }))).toEqual([
+        -54, -9, 0, -4, -24, -59, -59, -999,
+      ]);
+    });
+
     it("should be zero for the same instant", () => {
       const date = yuga.utc("2024-05-15");
 
@@ -504,7 +518,20 @@ describe("preciseDiff", () => {
         }
 
         if (expected) {
-          expect(parts(a.preciseDiff(b, { largest, roundingMode: mode }))).toEqual(expected);
+          try {
+            expect(parts(a.preciseDiff(b, { largest, roundingMode: mode }))).toEqual(expected);
+          } catch (error) {
+            // NOTE: Nothing is rounded to the millisecond, but on a fold day (25 hours) Temporal's
+            // rounding path isn't its plain one (see "against Temporal" above): from 1971-01-28
+            // 01:00:00.001 to 2025-11-02 01:00 (the second one, in New York) it has "54 years 9
+            // months 5 days 59 minutes 59.999 seconds", `until` (and yuga) "4 days 24 hours 59
+            // minutes 59.999 seconds". The plain `until` is the oracle there.
+            const plain = temporalParts(temporal(a, b, largest, "millisecond", mode, true));
+
+            if (plain.join() === expected.join()) throw error;
+
+            expect(parts(a.preciseDiff(b, { largest, roundingMode: mode }))).toEqual(plain);
+          }
         } else {
           expect(a.preciseDiff(b, { largest, roundingMode: mode }).asMilliseconds()).toBeNaN();
         }
