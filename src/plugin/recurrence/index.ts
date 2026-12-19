@@ -181,7 +181,9 @@ declare module "yugajs" {
       count?: number | null;
       /**
        * The last moment an occurrence can be at (inclusive), RFC 5545's `UNTIL` (`null` is none,
-       * the same as unset).
+       * the same as unset). A string without an offset (or any wall-clock value) is read in the
+       * start's time zone, not the system's; an instance, `Date`, number or string with an offset
+       * keeps its moment.
        */
       until?: yugaType.Parsable;
       /**
@@ -1511,13 +1513,18 @@ const normalize = (
 
     return input.allDay ? date.startOf("day") : date;
   };
+  // NOTE: RFC 5545 reads `RDATE`, `EXDATE` and `UNTIL` in the start's time zone: a wall clock (a string
+  // without an offset) is read in it, as `yuga.tz(parsable, zone)` does (a gap or overlap resolves
+  // the same), a moment keeps its own.
+  const inZone = (parsable: yugaType.Parsable) => epochOf(factory.tz(parsable, zone));
+
   const start = instance(base);
   const options = <Mutable<yugaType.RecurrenceRule>>{
     freq: frequencies[f],
     start,
     interval: positive(input.interval, 1),
     count: positive(input.count),
-    until: input.until == null ? null : instance(input.until),
+    until: input.until == null ? null : instance(input.until, inZone),
   };
 
   for (const [key, , min, max, signed] of lists) {
@@ -1543,11 +1550,6 @@ const normalize = (
   ) {
     fail();
   }
-
-  // NOTE: RFC 5545 reads `RDATE` and `EXDATE` in the start's time zone: a wall clock (a string
-  // without an offset) is read in it, as `yuga.tz(parsable, zone)` does (a gap or overlap resolves
-  // the same), a moment keeps its own.
-  const inZone = (parsable: yugaType.Parsable) => epochOf(factory.tz(parsable, zone));
 
   options.dates = sortDates((input.dates ?? []).map((date) => instance(date, inZone)));
   options.except = sortDates((input.except ?? []).map((date) => instance(date, inZone)));

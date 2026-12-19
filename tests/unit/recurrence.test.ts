@@ -1751,6 +1751,95 @@ describe("Dates and exceptions in the rule's time zone (RFC 5545 RDATE and EXDAT
   });
 });
 
+describe("The until of a rule in its time zone", () => {
+  it("should read a string in a UTC rule's zone, whatever the system's", () => {
+    for (const system of ["Pacific/Chatham", "America/New_York"]) {
+      stubSystemZone(system);
+
+      const rule = yuga.recurrence(
+        { freq: "daily", until: "2024-01-04 09:00" },
+        yuga.tz("2024-01-02 09:00", "UTC")
+      );
+
+      expect(Number(rule.options.until)).toBe(epochIn("2024-01-04T09:00:00"));
+      expect(iso(rule.all())).toEqual([
+        "2024-01-02T09:00:00+00:00",
+        "2024-01-03T09:00:00+00:00",
+        "2024-01-04T09:00:00+00:00",
+      ]);
+    }
+  });
+
+  it("should keep the moment of an instance, a Date, a number and a string with an offset", () => {
+    stubSystemZone("America/New_York");
+
+    const moment = epochIn("2024-01-04T09:00:00");
+    const start = yuga.tz("2024-01-02 09:00", "Europe/Paris");
+
+    for (const end of [
+      yuga.tz("2024-01-04 09:00", "UTC"),
+      new Date(moment),
+      moment,
+      "2024-01-04T09:00:00Z",
+      "2024-01-04T14:00:00+05:00",
+    ]) {
+      expect(Number(yuga.recurrence({ freq: "daily", until: end }, start).options.until)).toBe(
+        moment
+      );
+    }
+  });
+
+  it("should resolve a wall clock in a gap or an overlap as Temporal does", () => {
+    const zone = "America/New_York";
+
+    for (const wall of ["2024-03-10T02:30:00", "2024-11-03T01:30:00"]) {
+      const rule = yuga.recurrence(
+        { freq: "daily", until: wall.replace("T", " ") },
+        yuga.tz("2024-01-01 09:00", zone)
+      );
+
+      expect(Number(rule.options.until)).toBe(
+        Number(
+          Temporal.ZonedDateTime.from(`${wall}[${zone}]`, { disambiguation: "compatible" })
+            .epochMilliseconds
+        )
+      );
+    }
+  });
+
+  it("should put the until of an all-day rule at its start of day in the zone", () => {
+    stubSystemZone("Pacific/Chatham");
+
+    const rule = yuga.recurrence(
+      { freq: "daily", allDay: true, until: "2024-01-04 12:00" },
+      yuga.tz("2024-01-02", "America/New_York")
+    );
+
+    expect(iso([rule.options.until!])).toEqual(["2024-01-04T00:00:00-05:00"]);
+    expect(rule.all()).toHaveLength(3);
+  });
+
+  it("should round-trip through toString, with() and tz()", () => {
+    stubSystemZone("Pacific/Chatham");
+
+    const zone = "America/New_York";
+    const rule = yuga.recurrence(
+      { freq: "daily", until: "2024-01-04 09:00" },
+      yuga.tz("2024-01-02 09:00", zone)
+    );
+    const moment = epochIn("2024-01-04T09:00:00", zone);
+
+    expect(Number(rule.options.until)).toBe(moment);
+    expect(Number(rule.with({ interval: 2 }).options.until)).toBe(moment);
+    expect(Number(rule.with({ until: "2024-01-05 09:00" }).options.until)).toBe(
+      epochIn("2024-01-05T09:00:00", zone)
+    );
+    expect(Number(rule.tz("Asia/Tokyo").options.until)).toBe(moment);
+    expect(Number(yuga.recurrence(rule.toString()).options.until)).toBe(moment);
+    expect(yuga.recurrence(rule.toString()).toString()).toBe(rule.toString());
+  });
+});
+
 describe("Times a time zone skips (RFC 5545 3.3.5)", () => {
   it("should move them forward by the length of the gap", () => {
     expect(dailyIn("2024-03-30 02:30", "Europe/Berlin")).toEqual([
