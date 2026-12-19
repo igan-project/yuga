@@ -3512,61 +3512,67 @@ describe("conflicts by calculation", () => {
     });
   const tally = { calculated: 0, generated: 0, compared: 0, bounded: 0, gaveUp: 0 };
 
-  test.prop([arbitrary, arbitrary], { numRuns: Number(import.meta.env["CONFLICT_RUNS"] ?? 800) })(
-    "should give the conflict of forced generation wherever it is decided",
-    (a, b) => {
-      const [calculated, generated] = bothWays(a, b);
+  // NOTE: One test, so the summary can't run before the pairs it counts (a shuffled run, the nightly's,
+  // does that), and a retry counts afresh. `fc.assert` is `test.prop` by hand: the `expect`s of the
+  // property are conditional on what it generates.
+  /* oxlint-disable vitest/no-conditional-expect */
+  it("should give the conflict of forced generation wherever it is decided, and calculate and compare most of the random pairs", () => {
+    for (const key of Object.keys(tally)) tally[<keyof typeof tally>key] = 0;
 
-      tally[calculated.method]++;
+    fc.assert(
+      fc.property(arbitrary, arbitrary, (a, b) => {
+        const [calculated, generated] = bothWays(a, b);
 
-      const gaveUp = calculated.method === "calculated" && !calculated.decided;
+        tally[calculated.method]++;
 
-      if (gaveUp) {
-        // NOTE: A give-up (the work cap) claims no conflict and has no date; it is calculated
-        // and never generated. It is rare (see below).
-        tally.gaveUp++;
-        expect(calculated).toMatchObject({ conflict: false, at: null });
-      } else if (generated.decided) {
-        tally.compared++;
-        expect(calculated.conflict).toBe(generated.conflict);
-        expect(calculated.at?.$e ?? null).toBe(generated.at?.$e ?? null);
-      } else {
-        // NOTE: The oracle for rules without an end: both cut at the calculated conflict (or two
-        // years after the later start when there is none) are finite, so generation decides,
-        // and must find that conflict first (or none).
-        const lastStart = Math.max(a.options.start.$e, b.options.start.$e);
-        const till = calculated.at?.$e ?? lastStart + 730 * 864e5;
-        const cut = (rule: yuga.Recurrence) =>
-          rule.options.count === null && !rule.options.until
-            ? rule.with({ until: yuga(till) })
-            : rule;
+        const gaveUp = calculated.method === "calculated" && !calculated.decided;
 
-        if (calculated.method === "calculated" && till - lastStart <= 730 * 864e5) {
-          hooks.force = true;
+        if (gaveUp) {
+          // NOTE: A give-up (the work cap) claims no conflict and has no date; it is calculated
+          // and never generated. It is rare (see below).
+          tally.gaveUp++;
+          expect(calculated).toMatchObject({ conflict: false, at: null });
+        } else if (generated.decided) {
+          tally.compared++;
+          expect(calculated.conflict).toBe(generated.conflict);
+          expect(calculated.at?.$e ?? null).toBe(generated.at?.$e ?? null);
+        } else {
+          // NOTE: The oracle for rules without an end: both cut at the calculated conflict (or two
+          // years after the later start when there is none) are finite, so generation decides,
+          // and must find that conflict first (or none).
+          const lastStart = Math.max(a.options.start.$e, b.options.start.$e);
+          const till = calculated.at?.$e ?? lastStart + 730 * 864e5;
+          const cut = (rule: yuga.Recurrence) =>
+            rule.options.count === null && !rule.options.until
+              ? rule.with({ until: yuga(till) })
+              : rule;
 
-          const bounded = cut(a).conflicts(cut(b));
+          if (calculated.method === "calculated" && till - lastStart <= 730 * 864e5) {
+            hooks.force = true;
 
-          hooks.force = false;
-          tally.bounded += +bounded.decided;
+            const bounded = cut(a).conflicts(cut(b));
 
-          if (bounded.decided) {
-            expect(bounded.conflict).toBe(calculated.conflict);
-            expect(bounded.at?.$e ?? null).toBe(calculated.at?.$e ?? null);
+            hooks.force = false;
+            tally.bounded += +bounded.decided;
+
+            if (bounded.decided) {
+              expect(bounded.conflict).toBe(calculated.conflict);
+              expect(bounded.at?.$e ?? null).toBe(calculated.at?.$e ?? null);
+            }
           }
         }
-      }
-    },
-    180000
-  );
+      }),
+      { numRuns: Number(import.meta.env["CONFLICT_RUNS"] ?? 800) }
+    );
 
-  it("should calculate most of the random pairs, and compare most of them", () => {
     expect(tally.calculated).toBeGreaterThan(tally.generated);
     expect(tally.compared).toBeGreaterThan(tally.calculated / 2);
     // NOTE: Give-ups are rare (a pair over the work cap).
     expect(tally.gaveUp).toBeLessThan(tally.calculated / 10);
     // NOTE: Pairs without an end checked against generation cut at the calculated conflict.
     expect(tally.bounded).toBeGreaterThan(0);
-  });
+  }, 180000);
+  /* oxlint-enable vitest/no-conditional-expect */
 
   it("should calculate a daily rule with a weekday filter and an interval of weeks", () => {
     const every = (byDay: yuga.RecurrenceOptions["byDay"]) =>
