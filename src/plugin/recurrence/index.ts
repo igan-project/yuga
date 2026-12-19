@@ -181,7 +181,9 @@ declare module "yugajs" {
       count?: number | null;
       /**
        * The last moment an occurrence can be at (inclusive), RFC 5545's `UNTIL` (`null` is none,
-       * the same as unset).
+       * the same as unset). A string without an offset (or any wall-clock value) is read in the
+       * start's time zone, not the system's; an instance, `Date`, number or string with an offset
+       * keeps its moment.
        */
       until?: yugaType.Parsable;
       /**
@@ -241,11 +243,14 @@ declare module "yugajs" {
        */
       weekStart?: RecurrenceWeekday;
       /**
-       * Dates added to the rule's, RFC 5545's `RDATE`.
+       * Dates added to the rule's, RFC 5545's `RDATE`. A string without an offset (or any
+       * wall-clock value) is read in the start's time zone, not the system's; an instance, `Date`,
+       * number or string with an offset keeps its moment.
        */
       dates?: readonly yugaType.Parsable[];
       /**
-       * Dates removed from the rule's (at the same moment), RFC 5545's `EXDATE`.
+       * Dates removed from the rule's (at the same moment), RFC 5545's `EXDATE`. Read like `dates`:
+       * a string without an offset is in the start's time zone.
        */
       except?: readonly yugaType.Parsable[];
       /**
@@ -1498,23 +1503,28 @@ const normalize = (
   const locale = base.$l;
   // NOTE: Every date is in the rule's time zone and locale, to the second (at its start of day in an
   // all-day rule).
-  const instance = (parsable: yugaType.Parsable) => {
+  const instance = (parsable: yugaType.Parsable, read = epochOf) => {
     // NOTE: RFC 5545's calendar is the ISO one, the chronology of the start is dropped
     // (`yugajs/extension/chronology`).
-    const date = Yuga.create(toSecond(epochOf(parsable)), zone, locale, "iso8601");
+    const date = Yuga.create(toSecond(read(parsable)), zone, locale, "iso8601");
 
     // NOTE: RFC 5545 writes the years 0000 to 9999.
     if (date.y < 0 || date.y > 9999) fail();
 
     return input.allDay ? date.startOf("day") : date;
   };
+  // NOTE: RFC 5545 reads `RDATE`, `EXDATE` and `UNTIL` in the start's time zone: a wall clock (a string
+  // without an offset) is read in it, as `yuga.tz(parsable, zone)` does (a gap or overlap resolves
+  // the same), a moment keeps its own.
+  const inZone = (parsable: yugaType.Parsable) => epochOf(factory.tz(parsable, zone));
+
   const start = instance(base);
   const options = <Mutable<yugaType.RecurrenceRule>>{
     freq: frequencies[f],
     start,
     interval: positive(input.interval, 1),
     count: positive(input.count),
-    until: input.until == null ? null : instance(input.until),
+    until: input.until == null ? null : instance(input.until, inZone),
   };
 
   for (const [key, , min, max, signed] of lists) {
@@ -1541,8 +1551,8 @@ const normalize = (
     fail();
   }
 
-  options.dates = sortDates((input.dates ?? []).map(instance));
-  options.except = sortDates((input.except ?? []).map(instance));
+  options.dates = sortDates((input.dates ?? []).map((date) => instance(date, inZone)));
+  options.except = sortDates((input.except ?? []).map((date) => instance(date, inZone)));
   options.includeStart = !!input.includeStart;
   options.allDay = !!input.allDay;
   // NOTE: Each cap at most twice its default, so a query ends within a second (and fits in memory)
