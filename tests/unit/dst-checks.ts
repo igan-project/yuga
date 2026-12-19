@@ -221,12 +221,19 @@ const startOf = (zoned: Temporal.ZonedDateTime, unit: BoundUnit): Temporal.Zoned
       return date.with({ month: 1, day: 1 }).toZonedDateTime(zoned.timeZoneId);
     default: {
       const floor = zoned.round({ smallestUnit: unit, roundingMode: "floor" });
-      const transition = zoned.add({ milliseconds: 1 }).getTimeZoneTransition("previous");
+      let transition: Temporal.ZonedDateTime | null = null;
 
-      // NOTE: A transition that rewinds the wall clock into the middle of another unit (Paris's
-      // 23:59:59 +00:09:21 was 23:50:39 +00:00, Algiers's 00:00:00 was 23:57:09) ends the unit
-      // before it, and starts the unit after it: the floor of the wall clock, which is before the
-      // transition, is another instant (23:50 LMT, ten minutes earlier). The same as `startOf`.
+      try {
+        transition = zoned.add({ milliseconds: 1 }).getTimeZoneTransition("previous");
+      } catch {
+        // NOTE: The edge of Temporal's range, nothing is after it.
+      }
+
+      // NOTE: Any transition that rewinds the wall clock into another unit ends the unit before it
+      // and starts the unit after it, whether the offset has seconds (Paris's 23:59:59 +00:09:21
+      // was 23:50:39 +00:00, Algiers's 00:00:00 was 23:57:09) or is whole minutes or a day (Adak
+      // 1867, Goose_Bay 1987): the floor of the wall clock, which is before the transition, is
+      // another instant (23:50 LMT, ten minutes earlier). The same as `startOf`.
       if (transition && Temporal.ZonedDateTime.compare(floor, transition) < 0) {
         const wallOf = (zdt: Temporal.ZonedDateTime) =>
           zdt.toPlainDateTime().round({ smallestUnit: unit, roundingMode: "floor" });

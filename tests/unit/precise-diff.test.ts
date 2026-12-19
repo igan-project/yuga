@@ -123,6 +123,59 @@ const temporalParts = (span: Temporal.Duration) => {
   return [years, months, weeks, days, hours, minutes, seconds, milliseconds];
 };
 
+/**
+ * Whether a fall back (an offset transition backward) lies between two instants in the time zone of
+ * the first, so a fold day (25 hours) does. At most 5000 transitions are looked at, a longer span
+ * (hundreds of thousands of years of rules) is taken to have one.
+ */
+const hasFold = (a: yuga.Yuga, b: yuga.Yuga): boolean => {
+  const [from, to] = a.$e > b.$e ? [b, a] : [a, b];
+  const id = a.toTemporal()!.timeZoneId;
+  let current = from.toTemporal()!.withTimeZone(id);
+  const end = to.$e;
+
+  try {
+    for (let index = 0; index < 5000; index++) {
+      const next = current.getTimeZoneTransition("next");
+
+      if (!next || next.epochMilliseconds > end) return false;
+      if (next.offsetNanoseconds < current.offsetNanoseconds) return true;
+
+      current = next;
+    }
+  } catch {
+    // NOTE: Past the range of dates, no more transitions.
+    return false;
+  }
+
+  return true;
+};
+
+/**
+ * The parts of Temporal's plain `until` (no rounding) for a mismatch with its rounding path to the
+ * millisecond, which is nothing to round: only on a fold day (25 hours) the two differ. For 24
+ * hours 59 minutes in Berlin on 2000-10-29 the rounding path has "1 day 59 minutes", `until` (and
+ * yuga) the former. `null` for anything else (the error is the test's), or when Temporal can't
+ * count.
+ */
+const foldFallback = (
+  error: unknown,
+  a: yuga.Yuga,
+  b: yuga.Yuga,
+  largest: string,
+  mode: string
+): number[] | null => {
+  if (!(error instanceof Error) || error.name !== "AssertionError" || !hasFold(a, b)) return null;
+
+  try {
+    return temporalParts(temporal(a, b, largest, "millisecond", mode, true));
+  } catch (plainError) {
+    if (plainError instanceof RangeError) return null;
+
+    throw plainError;
+  }
+};
+
 const objectOf = (plugin: Record<string, unknown>) => ({
   years: plugin["years"],
   months: plugin["months"],
@@ -447,15 +500,14 @@ describe("preciseDiff", () => {
           try {
             expect(parts(span)).toEqual(temporalParts(temporal(a, b, largest, smallest, mode)));
           } catch (error) {
-            if (smallest !== "millisecond" || error instanceof RangeError) throw error;
-
             // NOTE: Dates have whole milliseconds, there is nothing to round to the millisecond,
-            // but on a fold day (25 hours) Temporal's rounding path isn't its plain one: for
-            // 24 hours 59 minutes in Berlin on 2000-10-29 it has "1 day 59 minutes", `until` (and
-            // yuga) the former. The plain `until` is the oracle there.
-            expect(parts(span)).toEqual(
-              temporalParts(temporal(a, b, largest, smallest, mode, true))
-            );
+            // but on a fold day (see `foldFallback`) the plain `until` is the oracle.
+            const plain =
+              smallest === "millisecond" ? foldFallback(error, a, b, largest, mode) : null;
+
+            if (!plain) throw error;
+
+            expect(parts(span)).toEqual(plain);
           }
         } catch (error) {
           // NOTE: Near the ends of the range Temporal can't count the calendar units, and the
@@ -521,14 +573,14 @@ describe("preciseDiff", () => {
           try {
             expect(parts(a.preciseDiff(b, { largest, roundingMode: mode }))).toEqual(expected);
           } catch (error) {
-            // NOTE: Nothing is rounded to the millisecond, but on a fold day (25 hours) Temporal's
-            // rounding path isn't its plain one (see "against Temporal" above): from 1971-01-28
-            // 01:00:00.001 to 2025-11-02 01:00 (the second one, in New York) it has "54 years 9
-            // months 5 days 59 minutes 59.999 seconds", `until` (and yuga) "4 days 24 hours 59
-            // minutes 59.999 seconds". The plain `until` is the oracle there.
-            const plain = temporalParts(temporal(a, b, largest, "millisecond", mode, true));
+            // NOTE: Nothing is rounded to the millisecond, but on a fold day the plain `until` is
+            // the oracle (see `foldFallback`): from 1971-01-28 01:00:00.001 to 2025-11-02 01:00
+            // (the second one, in New York) the rounding path has "54 years 9 months 5 days 59
+            // minutes 59.999 seconds", `until` (and yuga) "4 days 24 hours 59 minutes 59.999
+            // seconds".
+            const plain = foldFallback(error, a, b, largest, mode);
 
-            if (plain.join() === expected.join()) throw error;
+            if (!plain || plain.join() === expected.join()) throw error;
 
             expect(parts(a.preciseDiff(b, { largest, roundingMode: mode }))).toEqual(plain);
           }
