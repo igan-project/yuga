@@ -147,6 +147,17 @@ describe("DST regressions", () => {
     expect(before.startOf("hour").valueOf()).toBe(after.startOf("hour").valueOf());
   });
 
+  it("should start a minute at the transition back from Paris's LMT", () => {
+    // NOTE: Europe/Paris went back from 00:00:00 +00:09:21 to 23:50:39 +00:00 on 1911-03-11: the
+    // minute of 23:50 after it starts there (not at Temporal's floor, 23:50 LMT, ten minutes before).
+    const transition = Date.UTC(1911, 2, 10, 23, 50, 39);
+    const after = yuga.tz(transition, "Europe/Paris");
+
+    expect(after.format("HH:mm:ss")).toBe("23:50:39");
+    expect(after.startOf("minute").valueOf()).toBe(transition);
+    expect(after.endOf("minute").valueOf()).toBe(transition + 20_999);
+  });
+
   it("should start a unit whose start is skipped at the transition (Abidjan)", () => {
     // NOTE: Africa/Abidjan went from 00:00:00 (LMT, -00:16:08) to 00:16:08 (GMT) on 1912-01-01: the
     // minute and the hour of 00:16:30 start at 00:16:08, not 16 minutes after the instance.
