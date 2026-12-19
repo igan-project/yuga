@@ -8,7 +8,10 @@ version: 2.1
 # - A schedule trigger on `main`: attribution "Scheduling system", no parameters, cron `0 3 * * *`.
 #
 # `ci.yml` is the other pipeline's (pushes and pull requests). The executors and commands below are
-# copies of its own, keep them in sync.
+# copies of its own, keep them in sync. Its `nightly-preview` job (`pr-nightly.sh`) runs the nightly's
+# config on a pull request's new and changed unit tests, in UTC and two of the zones below, on a
+# random night and without retries, so a bad test fails before it merges. A zone added or renamed here
+# (`zones` in `vitest.nightly.ts`) may need the same there.
 
 orbs:
   node: circleci/node@7.3.0
