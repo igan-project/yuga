@@ -8,7 +8,7 @@ import quarterOfYear from "dayjs/plugin/quarterOfYear.js";
 import utc from "dayjs/plugin/utc.js";
 import moment from "moment";
 import { test } from "@fast-check/vitest";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import * as arb from "./arbitraries.js";
 import { useSystemZone } from "./helpers.js";

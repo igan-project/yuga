@@ -2,7 +2,7 @@
 import { yuga } from "@/index.js";
 import { durationFormat } from "@/plugin/duration-format/index.js";
 import { test } from "@fast-check/vitest";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import moment from "moment";
 // @ts-expect-error -- Vite's `?raw` text import has no types here.
 import momentDurationFormat from "moment-duration-format/lib/moment-duration-format.js?raw";

@@ -1,7 +1,7 @@
 import { yuga } from "@/index.js";
 import { parseZone } from "@/plugin/parse-zone/index.js";
 import { test } from "@fast-check/vitest";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import moment from "moment";
 import { describe, expect, it } from "vitest";
 import { checkRatio } from "./helpers.js";

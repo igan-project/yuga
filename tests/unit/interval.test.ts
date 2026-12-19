@@ -5,7 +5,7 @@ import { Yuga, yuga } from "@/index.js";
 import { interval } from "@/plugin/interval/index.js";
 import { recurrence } from "@/plugin/recurrence/index.js";
 import { test } from "@fast-check/vitest";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { DateTime, Duration, Interval } from "luxon";
 import { describe, expect, it, vi } from "vitest";
 import { inspect } from "./helpers.js";

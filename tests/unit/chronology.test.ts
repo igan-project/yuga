@@ -10,7 +10,7 @@ import { yuga } from "@/index.js";
 import { test } from "@fast-check/vitest";
 import dayjs from "dayjs";
 import jalaliday from "jalali-plugin-dayjs";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import moment from "moment";
 // @ts-expect-error -- moment-hijri has no types, it extends the `moment` it is given.
 import momentHijri from "moment-hijri";

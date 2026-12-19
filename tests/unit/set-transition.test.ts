@@ -1,7 +1,7 @@
 import { yuga } from "@/index.js";
 import { fromWall, type Wall } from "@/internal.js";
 import { test } from "@fast-check/vitest";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it, vi } from "vitest";
 
 // NOTE: `set` across a change of offset resolves the new wall clock with the offset windows around

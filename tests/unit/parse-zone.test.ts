@@ -5,7 +5,7 @@ import { yuga } from "@/index.js";
 import { parseZone } from "@/plugin/parse-zone/index.js";
 import { test } from "@fast-check/vitest";
 import * as arb from "./arbitraries.js";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import moment from "moment";
 import { beforeAll, describe, expect, it, onTestFinished } from "vitest";
 import { useSystemZone } from "./helpers.js";

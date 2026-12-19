@@ -4,7 +4,7 @@ import { test } from "@fast-check/vitest";
 import dayjs from "dayjs";
 import utc from "dayjs/plugin/utc.js";
 import roundPlugin from "dayjs-plugin-round";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import moment from "moment";
 // @ts-expect-error -- Vite's `?raw` text import has no types here.
 import momentRound from "moment-round/src/moment-round.js?raw";

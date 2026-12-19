@@ -2180,11 +2180,11 @@ describe("bySetPos against every wall clock converted", () => {
 describe.runIf(stats)("bySetPos edge cases (FC_STATS=1)", () => {
   it.each(<SetPosFreq[]>["yearly", "monthly", "weekly", "daily"])(
     "should reach the occurrences next to a transition (%s)",
-    (freq) => {
+    async (freq) => {
       const counts: Record<string, number> = {};
       const runs = 300;
 
-      fc.statistics(
+      const result = await fc.statistics(
         setPosRule(freq),
         (rule) => {
           const { options, first } = setPosOptions(rule);
@@ -2222,11 +2222,10 @@ describe.runIf(stats)("bySetPos edge cases (FC_STATS=1)", () => {
 
           return label;
         },
-        {
-          numRuns: runs,
-          logger: (line) => console.log(`bySetPos ${freq}: ${line}`),
-        }
+        { numRuns: runs }
       );
+
+      fc.logStatistics(result, (line) => console.log(`bySetPos ${freq}: ${line}`));
 
       expect(counts["an occurrence within 3 hours of a transition"] ?? 0).toBeGreaterThan(0);
     }
