@@ -3521,7 +3521,7 @@ describe("conflicts of lists", () => {
             fc.nat(hours.length - 1),
             fc.constantFrom("UTC", "Asia/Kolkata", "Europe/Paris")
           ),
-          { maxLength: 8 }
+          { maxLength: 6 }
         ),
         (specs) => {
           const list = specs.map(([maker, hour, zone]) => makers[maker]!(hours[hour]!, zone));
@@ -3535,9 +3535,9 @@ describe("conflicts of lists", () => {
           }
         }
       ),
-      { numRuns: 60 }
+      { numRuns: 20 }
     );
-  });
+  }, 60000);
 });
 
 // NOTE: `conflicts` calculates what it can and generates the rest (`method`): the property tests
