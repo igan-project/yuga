@@ -3861,6 +3861,40 @@ describe("conflicts by calculation", () => {
   }, 180000);
   /* oxlint-enable vitest/no-conditional-expect */
 
+  it.each([
+    [undefined, "2024-03-30T00:00:00Z"],
+    ["Pacific/Chatham", "2024-03-30 00:00"],
+    ["America/New_York", "2024-03-10 02:00"],
+    ["Australia/Lord_Howe", "2024-04-06 02:00"],
+    ["Europe/Paris", "2024-03-31 02:00"],
+  ])(
+    "should keep the start of a rule none of whose moments match its hour (%s), against the other's",
+    (zone, text) => {
+      const start = zone ? yuga.tz(text, zone) : yuga(text);
+      const build = (options: yuga.RecurrenceOptions, dates: yuga.Yuga[] = []) =>
+        yuga.recurrence({ ...options, includeStart: true, dates }, start);
+      const hourly = (interval: number, byHour: number, dates: yuga.Yuga[] = []) =>
+        build({ freq: "hourly", interval, byHour: [byHour] }, dates);
+      const pairs = [
+        [hourly(2, 23), hourly(3, 2)],
+        [hourly(2, 23), hourly(3, 2, [start.add(12, "d")])],
+        [
+          build({ freq: "minutely", interval: 7, byHour: [23] }),
+          build({ freq: "minutely", interval: 5, byHour: [4] }),
+        ],
+      ] as const;
+
+      for (const [a, b] of pairs) {
+        const [calculated, generated] = bothWays(a, b);
+
+        expect(generated).toMatchObject({ conflict: true, decided: true });
+        expect(calculated).toMatchObject({ conflict: true, decided: true });
+        expect(calculated.at!.$e).toBe(generated.at!.$e);
+        expect(calculated.at!.$e).toBe(start.$e);
+      }
+    }
+  );
+
   it("should calculate a daily rule with a weekday filter and an interval of weeks", () => {
     const every = (byDay: yuga.RecurrenceOptions["byDay"]) =>
       utcRule({ freq: "daily", interval: 7, byDay }, "2024-01-01 09:00");

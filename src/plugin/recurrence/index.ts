@@ -3043,7 +3043,12 @@ const spansOf = (
 ): Span[] => {
   const rule = recurrence.$r;
   const [days, ms] = recurrence.$u || [0, 0];
-  const epochs = new Set(patternIn(recurrence, shape, from, to).filter((epoch) => epoch <= last));
+  // NOTE: A rule with no moments (`last` is `-Infinity`) still has its extra dates and its start.
+  const epochs = new Set(
+    last === -Infinity
+      ? []
+      : patternIn(recurrence, shape, from, to).filter((epoch) => epoch <= last)
+  );
 
   for (const { $e } of [...rule.dates, ...(rule.includeStart ? [rule.startInstance] : [])]) {
     if ($e >= from && $e < to) epochs.add($e);
@@ -3539,15 +3544,13 @@ const calculate = (a: Recurrence, b: Recurrence): Conflict | null => {
     return { conflict: false, decided: true, at: null, method: "calculated" };
   }
 
-  // NOTE: A filtered rule none of whose moments pass its hour parts has no occurrences.
-  const nothing = profiles.map((profile) => profile.nothing);
   const ends = rules.map((rule, at) => endOf(rule, profiles[at]!));
 
   if (ends.includes(false)) return giveUp();
 
   // NOTE: The windows of a rule's occurrences in a range (its pattern to its last, and its dates).
   const spans = (side: number, from: number, to: number) =>
-    nothing[side] ? [] : spansOf(rules[side]!, sets[side]!, <number>ends[side], from, to);
+    spansOf(rules[side]!, sets[side]!, <number>ends[side], from, to);
   const cyclic = (shape: Shape) => !isList(shape) || !!shape.rule;
   const memo = new Map<string, number[]>();
   const zones = rules.map(({ $r }) => $r.zone ?? factory.tz.guess());
