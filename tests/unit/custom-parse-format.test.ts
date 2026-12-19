@@ -4,7 +4,7 @@ import { weeks } from "@/extension/weeks/index.js";
 import { localizedFormat } from "@/extension/localized-format/index.js";
 import { yuga } from "@/index.js";
 import { test } from "@fast-check/vitest";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import { stubSystemZone } from "./helpers.js";
 

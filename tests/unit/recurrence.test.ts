@@ -2180,11 +2180,11 @@ describe("bySetPos against every wall clock converted", () => {
 describe.runIf(stats)("bySetPos edge cases (FC_STATS=1)", () => {
   it.each(<SetPosFreq[]>["yearly", "monthly", "weekly", "daily"])(
     "should reach the occurrences next to a transition (%s)",
-    (freq) => {
+    async (freq) => {
       const counts: Record<string, number> = {};
       const runs = 300;
 
-      fc.statistics(
+      const result = await fc.statistics(
         setPosRule(freq),
         (rule) => {
           const { options, first } = setPosOptions(rule);
@@ -2222,11 +2222,10 @@ describe.runIf(stats)("bySetPos edge cases (FC_STATS=1)", () => {
 
           return label;
         },
-        {
-          numRuns: runs,
-          logger: (line) => console.log(`bySetPos ${freq}: ${line}`),
-        }
+        { numRuns: runs }
       );
+
+      fc.logStatistics(result, (line) => console.log(`bySetPos ${freq}: ${line}`));
 
       expect(counts["an occurrence within 3 hours of a transition"] ?? 0).toBeGreaterThan(0);
     }
@@ -3516,10 +3515,10 @@ describe("conflicts by calculation", () => {
   // does that), and a retry counts afresh. `fc.assert` is `test.prop` by hand: the `expect`s of the
   // property are conditional on what it generates.
   /* oxlint-disable vitest/no-conditional-expect */
-  it("should give the conflict of forced generation wherever it is decided, and calculate and compare most of the random pairs", () => {
+  it("should give the conflict of forced generation wherever it is decided, and calculate and compare most of the random pairs", async () => {
     for (const key of Object.keys(tally)) tally[<keyof typeof tally>key] = 0;
 
-    fc.assert(
+    await fc.assert(
       fc.property(arbitrary, arbitrary, (a, b) => {
         const [calculated, generated] = bothWays(a, b);
 
@@ -4431,13 +4430,13 @@ describe("conflicts by calculation", () => {
       {
         freq: "monthly",
         byDay: ["1MO"],
-        dates: ["2024-02-03 12:00", "2024-02-03 12:30"],
-        except: ["2024-02-05 09:00"],
+        dates: ["2024-02-03T12:00:00Z", "2024-02-03T12:30:00Z"],
+        except: ["2024-02-05T09:00:00Z"],
       },
       "2024-01-02 09:00"
     );
     const other = utcRule(
-      { freq: "daily", except: ["2024-03-04 09:00"], dates: ["2024-02-03 12:00"] },
+      { freq: "daily", except: ["2024-03-04T09:00:00Z"], dates: ["2024-02-03T12:00:00Z"] },
       "2024-01-02 09:00"
     );
     const [calculated, generated] = bothWays(rule, other);

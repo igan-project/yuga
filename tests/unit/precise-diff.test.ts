@@ -6,7 +6,7 @@ import dayjs from "dayjs";
 import utc from "dayjs/plugin/utc.js";
 // @ts-expect-error -- The plugin has no types.
 import dayjsPreciseRange from "dayjs-precise-range";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import moment from "moment";
 // @ts-expect-error -- Vite's `?raw` text import has no types here.
 import momentPreciseRange from "moment-precise-range-plugin/moment-precise-range.js?raw";

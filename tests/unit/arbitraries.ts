@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 
 /**
  * The shared fast-check arbitraries of the properties (`test.prop`, see `setup.ts` for the seed).

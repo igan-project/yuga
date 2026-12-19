@@ -2,7 +2,7 @@ import { customParseFormat } from "@/extension/custom-parse-format/index.js";
 import { yuga } from "@/index.js";
 import { parseFormat } from "@/plugin/parse-format/index.js";
 import { test } from "@fast-check/vitest";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import momentParseFormat from "moment-parseformat";
 import { describe, expect, it } from "vitest";
 import * as arb from "./arbitraries.js";

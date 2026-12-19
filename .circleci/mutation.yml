@@ -21,7 +21,7 @@ executors:
   # runs 3 test runners (`--concurrency 3`) next to its own process.
   node:
     docker:
-      - image: cimg/node:26.15.0
+      - image: cimg/node:26.15.1
     resource_class: large
 
 commands:

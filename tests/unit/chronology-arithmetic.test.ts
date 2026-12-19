@@ -6,7 +6,7 @@ import { dayOfYear } from "@/extension/day-of-year/index.js";
 import { isLeapYear } from "@/extension/is-leap-year/index.js";
 import { yuga } from "@/index.js";
 import { test } from "@fast-check/vitest";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import * as arb from "./arbitraries.js";
 

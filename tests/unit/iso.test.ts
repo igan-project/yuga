@@ -1,7 +1,7 @@
 import { yuga } from "@/index.js";
 import { test } from "@fast-check/vitest";
 import * as arb from "./arbitraries.js";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import dayjs from "dayjs";
 import { describe, expect, it } from "vitest";
 
