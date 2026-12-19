@@ -457,6 +457,15 @@ describe("parseZone with iso", () => {
   });
 
   it("should keep the offset of the strings it reads", () => {
+    // NOTE: Moment.js warns (once a process, so a shuffled run may reach it first) that it reads the
+    // offset with seconds below with `Date`. Only the verdict is compared, the warning is noise.
+    const { suppressDeprecationWarnings } = moment;
+
+    moment.suppressDeprecationWarnings = true;
+    onTestFinished(() => {
+      moment.suppressDeprecationWarnings = suppressDeprecationWarnings;
+    });
+
     expect(yuga.parseZone("2024-01-01T10:00+05").format()).toBe("2024-01-01T10:00:00+05:00");
     expect(yuga.parseZone("20240101T100000-0330").utcOffset()).toBe(-210);
     expect(yuga.parseZone("2024-01-01T10:00:00,5+05:30").format("HH:mm:ss.SSS Z")).toBe(
