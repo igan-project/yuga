@@ -323,26 +323,36 @@ const hoursOf = ({ start, end }: Interval): number | undefined => {
   const from = start.$e;
   const to = end.$e;
 
-  // NOTE: A day's probes find the transitions (two in a day are rare), a range of decades isn't
-  // worth them: its count is the elapsed one.
-  if (!(to - from < 1e4 * day)) return undefined;
+  // NOTE: Probes a day apart (more for a long interval, up to 1e4) find the transitions, no two
+  // are less than two days apart. Past a week of stride (190 years) the count is the elapsed one.
+  const step = Math.max(day, Math.ceil((to - from) / 1e4));
+  if (step > 7 * day) return undefined;
 
-  const offsetAt = (epoch: number) => at(start, epoch).utcOffset();
+  // NOTE: The exact offset in milliseconds (a local mean time has seconds), from the wall clock.
+  const offsetAt = (epoch: number) => {
+    const wall = at(start, epoch);
+    const date = new Date(0);
+
+    date.setUTCFullYear(wall.year(), wall.month(), wall.date());
+    date.setUTCHours(wall.hour(), wall.minute(), wall.second(), wall.millisecond());
+
+    return date.getTime() - epoch;
+  };
   const probes: number[] = [];
-  for (let epoch = from; epoch < to; epoch += day) probes.push(epoch);
+  for (let epoch = from; epoch < to; epoch += step) probes.push(epoch);
   probes.push(Math.max(to - 1, from));
   const offsets = probes.map(offsetAt);
 
   // NOTE: The hour at each end may be bounded by a transition just past the interval.
-  if ([...offsets, offsetAt(from - 36e5), offsetAt(to + 36e5)].every((offset) => offset % 60 === 0))
+  if (
+    [...offsets, offsetAt(from - 36e5), offsetAt(to + 36e5)].every((offset) => offset % 36e5 === 0)
+  )
     return undefined;
 
   let total = 0;
   let segment = from;
   const close = (until: number, offset: number) => {
-    const shift = offset * 6e4;
-
-    total += Math.floor((until - 1 + shift) / 36e5) - Math.floor((segment + shift) / 36e5) + 1;
+    total += Math.floor((until - 1 + offset) / 36e5) - Math.floor((segment + offset) / 36e5) + 1;
   };
 
   for (let index = 1; index < probes.length; index++) {

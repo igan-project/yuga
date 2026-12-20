@@ -399,7 +399,7 @@ describe("Reading", () => {
     expect(touched(1672531200000, fall, "Pacific/Chatham")).toBe(2175);
     expect(touched(1672531200000, fall + 1, "Pacific/Chatham")).toBe(2176);
     expect(touched(1672531200000, fall + hour, "Pacific/Chatham")).toBe(2177);
-    // NOTE: Chatham's DST starts on 2023-09-23 (02:45 is 03:45), Luxon gives one hour more.
+    // NOTE: Chatham's DST starts on 2023-09-23 (02:45 is 03:45).
     const spring = Date.UTC(2022, 11, 20);
 
     expect(chatham(1695477600000, spring).count("hour")).toBe(
@@ -419,6 +419,18 @@ describe("Reading", () => {
       expect(between(from, to, "Australia/Lord_Howe").count("hour")).toBe(
         touched(from, to, "Australia/Lord_Howe")
       );
+  });
+
+  it("should count the hours of a long interval and of a local mean time, as Temporal does", () => {
+    // NOTE: Temporal's wall hours with their offsets (15 minutes' steps, counted once).
+    expect(chatham(1680357600000, Date.UTC(1994, 3, 1)).count("hour")).toBe(254280);
+    expect(chatham(1680357600000, Date.UTC(1963, 3, 1)).count("hour")).toBe(526072);
+    // NOTE: A local mean time has an offset with seconds, an hour starts at the wall clock's.
+    expect(between(-1110063679813, -1110060079812, "America/St_Johns").count("hour")).toBe(2);
+    expect(between(-1618717768792, -1618714168791, "Europe/Moscow").count("hour")).toBe(2);
+    expect(between(-1691971200000, -1691971200000 + 5 * hour, "Europe/Dublin").count("hour")).toBe(
+      6
+    );
   });
 
   test.prop(

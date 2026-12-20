@@ -2,4 +2,4 @@
 "yugajs": patch
 ---
 
-`interval.count("hour")` counts the hours of a time zone with a transition off the hour (Chatham, Lord Howe) as wall-clock hours, the second pass of a repeated hour is one more, as it is in New York.
+`interval.count("hour")` counts wall-clock hours in zones with a transition off the hour (Chatham, Lord Howe): the second pass of a repeated hour counts again, as in New York.
