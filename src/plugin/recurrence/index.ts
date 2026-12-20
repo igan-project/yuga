@@ -2458,7 +2458,7 @@ const uncapped = (rule: Recurrence): Recurrence => {
     rule.$f = Object.assign(Object.create(rule), {
       $r:
         typeof end === "number"
-          ? { ...rule.$r, count: null, until: end }
+          ? { ...rule.$r, count: null, until: end === Infinity ? rule.$r.until : end }
           : { ...rule.$r, maxOccurrences: 2e5 },
       $c: undefined,
       $g: undefined,
@@ -3367,8 +3367,9 @@ const sizeKey = (zone: string, shape: Progressions, from: number, to: number): s
 /**
  * The epoch of the last occurrence of a rule with a `count`, by counting its wall clocks in each
  * piece between the windows of its time zone's transitions, and generating in the windows.
- * `-Infinity` for a rule that never has an occurrence, `false` for one that doesn't end within the
- * 9999 years RFC 5545 writes.
+ * `-Infinity` for a rule that never has an occurrence, `Infinity` for one whose last occurrence is
+ * after the last date (it bounds nothing, as a rule without an end), `false` for one that doesn't
+ * end within the 9999 years RFC 5545 writes.
  *
  * NOTE: Counted up to 2100 (`stationary`), then one cycle of 400 years or more (`cycleOf`: wall
  * clocks and a time zone's rules repeat), and the whole cycles that `count` has left are skipped,
@@ -3399,10 +3400,11 @@ const lastOf = (recurrence: Recurrence, shape: Shape): number | false => {
   // NOTE: Counts the occurrences of `[first, stop)` off `left`, in pieces of 50 years: the epoch of
   // the one `left` reaches, `null` when it has fewer, `false` for too much work.
   const walk = (first: number, stop: number): number | null | false => {
-    for (let from = first; from < stop; from += years) {
+    // NOTE: Nothing is counted past the last date (8.64e15), a `from` outside the range ends it.
+    for (let from = first; from < stop && from >= -8.64e15 && from <= 8.64e15; from += years) {
       if (effort - begin > hooks.cap) return false;
 
-      const to = Math.min(from + years, stop);
+      const to = Math.min(from + years, stop, 8.64e15);
       // NOTE: 50 years have a few transitions, never too many.
       const windows = windowsOf([zone], from, to, 0)!;
 
@@ -3470,7 +3472,7 @@ const lastOf = (recurrence: Recurrence, shape: Shape): number | false => {
 
               // NOTE: The first moment with `left` of them up to it.
               while (low < high) {
-                const middle = Math.floor((low + high) / 2);
+                const middle = low + Math.floor((high - low) / 2);
 
                 if (countIn(shape, offset, start, middle + 1) >= left) high = middle;
                 else low = middle + 1;
@@ -3508,10 +3510,16 @@ const lastOf = (recurrence: Recurrence, shape: Shape): number | false => {
   // NOTE: A rule that has none in a cycle never has one (an interval that skips its months).
   if (left === before) return -Infinity;
 
-  base += whole * (1 + Math.floor((left - 1) / (before - left)));
-  left -= Math.floor((left - 1) / (before - left)) * (before - left);
+  const skipped = Math.floor((left - 1) / (before - left));
 
-  return walk(base, base + whole) ?? false;
+  base += whole * (1 + skipped);
+  left -= skipped * (before - left);
+
+  // NOTE: A last occurrence after the last date bounds nothing in the range: the rule is read as
+  // one without an end (`Infinity`).
+  if (!(base <= 8.64e15)) return Infinity;
+
+  return walk(base, base + whole) ?? (base + whole > 8.64e15 ? Infinity : false);
 };
 
 /**
