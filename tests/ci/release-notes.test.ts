@@ -2,7 +2,13 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, onTestFinished } from "vitest";
-import { HEADER, insertNotes, notesOf, run } from "../../.github/release-notes.ts";
+import {
+  collapseSections,
+  HEADER,
+  insertNotes,
+  notesOf,
+  run,
+} from "../../.github/release-notes.ts";
 
 const header = "<!--\nhow to\n-->";
 const changelog =
@@ -73,7 +79,7 @@ describe("release notes", () => {
     const { notesPath, changelogPath } = scratch(`${header}\n\n### Breaking\n\nText\n`, changelog);
     expect(run(notesPath, changelogPath)).toContain("Added the notes");
     expect(readFileSync(changelogPath, "utf8")).toContain(
-      "## 0.5.0\n\n### Breaking\n\nText\n\n### Minor"
+      "## 0.5.0\n\n### Breaking\n\nText\n\n<details>\n<summary>Minor Changes (1)"
     );
     expect(readFileSync(notesPath, "utf8")).toBe(`${HEADER}\n`);
     expect(run(notesPath, changelogPath)).toContain("no notes");
@@ -84,7 +90,49 @@ describe("release notes", () => {
     expect(run(notesPath, changelogPath)).toContain("# and ## headings became ###");
     expect(readFileSync(notesPath, "utf8")).toBe(`${HEADER}\n`);
     expect(readFileSync(changelogPath, "utf8")).toContain(
-      "## 0.5.0\n\nAbove\n\n### Big\n\ntext --> more\n\n### Minor"
+      "## 0.5.0\n\nAbove\n\n### Big\n\ntext --> more\n\n<details>\n<summary>Minor Changes (1)"
+    );
+  });
+
+  const log =
+    "# y\n\n## 0.5.0\n\nIntro\n\n### Faster\n\ntext\n\n### Major Changes\n\n- a: one\n- b: two\n\n  more\n\n### Minor Changes\n\n- c: three\n  - nested\n\n```md\n- not an item\n### Patch Changes\n```\n\n### Patch Changes\n\n1. d\n* e\n+ f\n\n## 0.4.0\n\n### Minor Changes\n\n- old\n";
+
+  it("wraps each changesets section of the newest version, with its item count", () => {
+    const wrapped = collapseSections(log);
+    expect(wrapped).toContain(
+      "### Faster\n\ntext\n\n<details>\n<summary>Major Changes (2)</summary>\n\n- a: one\n- b: two\n\n  more\n\n</details>\n\n<details>\n<summary>Minor Changes (1)</summary>\n\n- c: three\n  - nested\n\n```md\n- not an item\n### Patch Changes\n```\n\n</details>\n\n<details>\n<summary>Patch Changes (3)</summary>\n\n1. d\n* e\n+ f\n\n</details>\n\n## 0.4.0\n\n"
+    );
+    expect(wrapped).toContain("Intro\n\n### Faster");
+  });
+
+  it("leaves older versions alone, and wraps every version on request", () => {
+    expect(collapseSections(log)).toContain("## 0.4.0\n\n### Minor Changes\n\n- old\n");
+    expect(collapseSections(log, true)).toContain(
+      "## 0.4.0\n\n<details>\n<summary>Minor Changes (1)</summary>\n\n- old\n\n</details>\n"
+    );
+  });
+
+  it("does not wrap twice, and keeps the line endings", () => {
+    const once = collapseSections(log);
+    expect(collapseSections(once)).toBe(once);
+    const crlf = collapseSections(log.replaceAll("\n", "\r\n"));
+    expect(crlf).toBe(once.replaceAll("\n", "\r\n"));
+  });
+
+  it("wraps the sections when it moves the notes, and when there are none", () => {
+    const withNotes = scratch(`${header}\n\n# Big\n\ntext\n`, changelog);
+    run(withNotes.notesPath, withNotes.changelogPath);
+    const text = readFileSync(withNotes.changelogPath, "utf8");
+    expect(text).toContain(
+      "## 0.5.0\n\n### Big\n\ntext\n\n<details>\n<summary>Minor Changes (1)</summary>"
+    );
+    expect(text).toContain("## 0.4.0\n\n### Minor Changes\n");
+    run(withNotes.notesPath, withNotes.changelogPath);
+    expect(readFileSync(withNotes.changelogPath, "utf8")).toBe(text);
+    const none = scratch(`${header}\n`, changelog);
+    expect(run(none.notesPath, none.changelogPath)).toContain("Wrapped");
+    expect(readFileSync(none.changelogPath, "utf8")).toContain(
+      "<summary>Minor Changes (1)</summary>"
     );
   });
 
