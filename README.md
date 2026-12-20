@@ -1,4 +1,4 @@
-<a href="https://yuga.igan.dev"><img src="https://yuga.igan.dev/og.png" alt="yuga: dates and times on Temporal, with the Day.js API" width="100%"></a>
+<a href="https://yuga.igan.dev"><img src="https://yuga.igan.dev/og.png" alt="yuga: a modern date and time API on Temporal" width="100%"></a>
 
 <p align="center">
   <a href="https://yuga.igan.dev"><b>DOCS</b></a>
@@ -8,7 +8,14 @@
   <a href="https://www.npmjs.com/package/yugajs"><b>NPM</b></a>
 </p>
 
-yuga is the [Day.js](https://day.js.org) API on the native [`Temporal`](https://tc39.es/proposal-temporal/) API, with time zones and every `Intl` locale built in. Immutable, ESM only.
+<p align="center">
+  <a href="https://www.npmjs.com/package/yugajs"><img src="https://img.shields.io/npm/v/yugajs" alt="npm version"></a>
+  <a href="https://app.circleci.com/pipelines/github/igan-project/yuga"><img src="https://img.shields.io/circleci/build/github/igan-project/yuga/main" alt="CI"></a>
+  <a href="https://app.codecov.io/gh/igan-project/yuga"><img src="https://img.shields.io/codecov/c/github/igan-project/yuga" alt="coverage"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/npm/l/yugajs" alt="MIT license"></a>
+</p>
+
+yuga is a modern date and time API on the native [`Temporal`](https://tc39.es/proposal-temporal/) API, drawing on [Day.js](https://day.js.org), [Luxon](https://moment.github.io/luxon/), [date-fns](https://date-fns.org) and [rrule](https://github.com/jkbrzt/rrule), with time zones and every `Intl` locale built in. Its core calls are Day.js-compatible, so most Day.js code moves over with few changes (the [differences](https://yuga.igan.dev/about/dayjs-parity/) are documented). Immutable, ESM only.
 
 ```sh
 pnpm add yugajs
@@ -21,18 +28,9 @@ yuga("2024-01-31").add(1, "month").format("dddd, MMMM D"); // "Thursday, Februar
 yuga().tz("Asia/Tokyo").locale("fr").format("dddd D MMMM, HH:mm");
 ```
 
-## Requirements
+[Try it in your browser](https://yuga.igan.dev/playground/), with every plugin and extension loaded.
 
-yuga needs the native `Temporal` API: Node.js 26+, Chrome 144, Firefox 139 or Safari 27.3 (the first versions that ship it). It doesn't bundle a polyfill. Elsewhere, load [`temporal-polyfill`](https://www.npmjs.com/package/temporal-polyfill) once, before anything imports yugajs:
-
-```ts
-import "temporal-polyfill/global"; // defines globalThis.Temporal only when it's missing
-import { yuga } from "yugajs";
-```
-
-Locales built from a language tag also read `Intl.Locale#getWeekInfo`, which is older than `Temporal` everywhere except Firefox, where it needs 153 (Node.js 24, Chrome 130, Safari 17). `temporal-polyfill` is needed in every browser before Temporal and in Node.js below 26, and is safe to always load. `@formatjs/intl-locale` is only for `getWeekInfo` (Firefox 139 to 152, language-tag locales), and the `Intl.DurationFormat` polyfill is optional (older browsers get `format()` output from the duration-format plugin). CI tests the latest Chromium, Firefox and WebKit through Playwright. See [Install](https://yuga.igan.dev/start/install/#requirements) for its polyfill.
-
-**Why not just use Temporal?** Temporal has no format tokens, throws on loose strings, and its only start of a unit is `startOfDay()`. yuga adds those, makes calendars and durations easier to work with, and keeps the Day.js API, so moving from Day.js takes far less work than a rewrite. [More on when each fits](https://yuga.igan.dev/about/why-not-temporal/).
+**Why not just use Temporal?** Temporal has no format tokens, throws on loose strings, and its only start of a unit is `startOfDay()`. yuga adds those, makes calendars and durations easier to work with, and stays Day.js-compatible in its core, so moving from Day.js takes far less work than a rewrite. [More on when each fits](https://yuga.igan.dev/about/why-not-temporal/).
 
 ## Where Day.js gets it wrong
 
@@ -78,9 +76,20 @@ Brotli size of a typical import (a zoned `add` and `format`), each bundled and m
 | date-fns (`format`, `addDays`)     | ~5 kB (~6 kB with `@date-fns/tz`) | No                             | Add-on `@date-fns/tz` | Yes (plain `Date`s) |
 | Luxon (`DateTime`)                 | ~20 kB                            | No                             | Yes, over `Intl`      | Yes                 |
 
-yuga is the largest of the small three: it spends bytes on the Day.js API, zones and `Intl` locales. Sizes are for the versions in this repo's `devDependencies`; the live numbers for every module are on [vitest.igan.dev/yuga](https://vitest.igan.dev/yuga/). No speed claims here; the benchmarks are in `benchmarks/`.
+yuga is the largest of the small three: it spends bytes on a chained API, zones and `Intl` locales. Sizes are for the versions in this repo's `devDependencies`; the live numbers for every module are on [vitest.igan.dev/yuga](https://vitest.igan.dev/yuga/). No speed claims here; the benchmarks are in `benchmarks/`.
 
-[Start here](https://yuga.igan.dev/start/install/), or [move from Day.js](https://yuga.igan.dev/migrate/from-dayjs/). Every push's tests, benchmarks and bundle size are on [vitest.igan.dev/yuga](https://vitest.igan.dev/yuga/). To help, see [CONTRIBUTING.md](CONTRIBUTING.md).
+## Requirements
+
+yuga needs the native `Temporal` API: Node.js 26+, Chrome 144, Firefox 139 or Safari 27.3 (the first versions that ship it). It doesn't bundle a polyfill. Elsewhere, load [`temporal-polyfill`](https://www.npmjs.com/package/temporal-polyfill) once, before anything imports yugajs:
+
+```ts
+import "temporal-polyfill/global"; // defines globalThis.Temporal only when it's missing
+import { yuga } from "yugajs";
+```
+
+Locales built from a language tag also read `Intl.Locale#getWeekInfo`, which is older than `Temporal` everywhere except Firefox, where it needs 153 (Node.js 24, Chrome 130, Safari 17). `temporal-polyfill` is needed in every browser before Temporal and in Node.js below 26, and is safe to always load. `@formatjs/intl-locale` is only for `getWeekInfo` (Firefox 139 to 152, language-tag locales), and the `Intl.DurationFormat` polyfill is optional (older browsers get `format()` output from the duration-format plugin). CI tests the latest Chromium, Firefox and WebKit through Playwright. See [Install](https://yuga.igan.dev/start/install/#requirements) for its polyfill.
+
+[Start here](https://yuga.igan.dev/start/install/), or [move from Day.js](https://yuga.igan.dev/migrate/from-dayjs/). Every push's tests, benchmarks and bundle size are on [vitest.igan.dev/yuga](https://vitest.igan.dev/yuga/). To help, see [CONTRIBUTING.md](CONTRIBUTING.md). If yuga saved you from a DST bug, a ⭐ helps others find it.
 
 <br>
 
