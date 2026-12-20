@@ -72,11 +72,12 @@ declare module "yugajs" {
        * Hebrew Adar I is 5 in a leap year) and `monthCode()` names it. The time and the day of the
        * week are the same in every calendar. These are ISO's: the weeks (`week()`, `isoWeek()`,
        * `weekYear()`, the `W` and `w` tokens), `toPlainDate()`, `toTemporal()`, `toString()`, the
-       * default `format()` and the recurrences of `yugajs/plugin/recurrence` (RFC 5545 has the ISO
-       * calendar only), `diff(…, "year")` is whole months over 12 (the months are the calendar's),
-       * and `exact: true` counts ISO months. In the repeated hour of a fall back, setting a date
-       * keeps the earlier offset. A two-digit `YY` of a parsed format is read as a year of the ISO
-       * century (`"03"` is the year 2003 of the calendar), use `YYYY`.
+       * default `format()` and the dates of the recurrences of `yugajs/plugin/recurrence` (its
+       * rules recur in the ISO calendar, or in another one with `rscale`, RFC 7529), `diff(…,
+       * "year")` is whole months over 12 (the months are the calendar's), and `exact: true` counts
+       * ISO months. In the repeated hour of a fall back, setting a date keeps the earlier offset. A
+       * two-digit `YY` of a parsed format is read as a year of the ISO century (`"03"` is the year
+       * 2003 of the calendar), use `YYYY`.
        *
        * NOTE: Not `calendar(id)`: that is the calendar time of `yugajs/extension/calendar`
        * ("Tomorrow at 10:20 AM"), both extensions can be installed together.
