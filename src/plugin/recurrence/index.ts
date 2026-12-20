@@ -6,6 +6,104 @@ import { humanize } from "./humanize.js";
 declare module "yugajs" {
   export namespace yuga {
     /**
+     * The words `rule.humanize()` joins, each a string (a function for `every`). A locale supplies
+     * the ones it translates in its `recurrence`, English's are used for the rest.
+     */
+    export interface RecurrenceWords {
+      /**
+       * Before the unit (`"every day"`, `"every 2 weeks"`). A function gets the interval and the
+       * unit's letter (`"y"`, `"M"`, `"w"`, `"d"`, `"h"`, `"m"`, `"s"`), for words that agree with
+       * the unit.
+       */
+      every: string | ((interval: number, unit: string) => string);
+      /**
+       * "every weekday", Monday to Friday.
+       */
+      weekday: string;
+      /**
+       * Before weekdays (`"on Monday"`).
+       */
+      on: string;
+      /**
+       * Before months (`"in March"`).
+       */
+      in: string;
+      /**
+       * Before the days of the month or year (`"on the 1st and last day of the month"`).
+       */
+      onThe: string;
+      dayOfMonth: string;
+      dayOfYear: string;
+      /**
+       * Before the weeks of the year (`"in week 2"`).
+       */
+      inWeek: string;
+      /**
+       * Before the times (`"at 9:30 AM"`).
+       */
+      at: string;
+      atMinute: string;
+      atSecond: string;
+      /**
+       * Before the first date, with `start`.
+       */
+      startingFrom: string;
+      until: string;
+      /**
+       * Before the count (`"for 10 times"`).
+       */
+      for: string;
+      time: string;
+      times: string;
+      /**
+       * After the positions (`"on the 1st instance"`).
+       */
+      instance: string;
+      weekStartsOn: string;
+      with: string;
+      additionalDate: string;
+      additionalDates: string;
+      excluding: string;
+      date: string;
+      dates: string;
+      /**
+       * Joins the last two items of a list.
+       */
+      and: string;
+      /**
+       * The last (`"last Friday"`).
+       */
+      last: string;
+      /**
+       * After the ordinal of a position from the end (`"2nd to last Friday"`).
+       */
+      toLast: string;
+    }
+
+    export interface Locale {
+      /**
+       * The words of `rule.humanize()` the locale translates, English's for the rest.
+       *
+       * Available with `yugajs/plugin/recurrence`.
+       */
+      recurrence?: Partial<RecurrenceWords>;
+    }
+
+    /**
+     * The options of a rule's `humanize`.
+     */
+    export interface RecurrenceHumanizeOptions {
+      /**
+       * Add the date of the start (`"starting from January 6, 2025"`), `false` by default.
+       */
+      start?: boolean;
+      /**
+       * Add the time zone's abbreviation after the times (`"at 9:30 AM EST"`), `true` by default.
+       */
+      zone?: boolean;
+    }
+
+    /**
      * How often a rule repeats, RFC 5545's `FREQ` in lowercase.
      */
     export type RecurrenceFrequency =
