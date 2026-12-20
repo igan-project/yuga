@@ -3534,9 +3534,6 @@ const lastOf = (recurrence: Recurrence, shape: Shape): number | false => {
 
   // NOTE: The rules of a time zone and the Gregorian calendar repeat every `whole` (see `cycleOf`)
   // from 2100 (`stationary`), so the occurrences of one cycle are counted, and whole cycles skipped.
-  // NOTE: Not before the 8,500 years RFC 5545 writes (a start further back never reaches its end).
-  if (stationary - base > 170 * years) return false;
-
   let reached = base < stationary ? walk(base, stationary) : null;
 
   if (reached !== null) return reached;
@@ -3561,7 +3558,7 @@ const lastOf = (recurrence: Recurrence, shape: Shape): number | false => {
   // one without an end (`Infinity`).
   if (!(base <= 8.64e15)) return Infinity;
 
-  return walk(base, base + whole) ?? (base + whole > farthest ? Infinity : false);
+  return walk(base, base + whole) ?? Infinity;
 };
 
 /**
