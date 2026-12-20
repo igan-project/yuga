@@ -5878,10 +5878,62 @@ describe("contains on a long counted rule, in any time zone", () => {
       );
     };
     const whole = answers(1.5e6);
+    // NOTE: The truth, listed: the occurrences of the same rules up to 2200, without a count.
+    const truth = rules.map((options) => {
+      const listed = yuga
+        .recurrence(
+          { ...options, count: null, until: "2200-01-01", maxOccurrences: 2e5 },
+          yuga.tz("1990-01-01 09:00", "America/New_York")
+        )
+        .all();
+      const epochs = new Set(listed.map((date) => date.valueOf()));
+
+      return probes.map((probe) => epochs.has(yuga(probe).valueOf()));
+    });
+
+    expect(whole).toEqual(truth);
 
     for (const cap of [0, 1, 3, 10, 30, 100, 300, 1000, 3000, 10000, 30000, 100000]) {
       expect(answers(cap)).toEqual(whole);
     }
+  });
+});
+
+describe("a counted rule whose last occurrence is after the year 9999", () => {
+  // NOTE: One day of February in each of 250,000 years: the count ends long after 9999.
+  const options = {
+    freq: "daily",
+    count: 250000,
+    byMonth: [2],
+    bySetPos: [1],
+    duration: "PT3H",
+  } as const;
+  const rule = () => yuga.recurrence(options, yuga.tz("2024-01-31 09:00", "America/New_York"));
+
+  it("should be read to the year 9999 by contains", () => {
+    // NOTE: The first of February of 9999 is at 00:00 in New York, 05:00 UTC.
+    expect(rule().contains("9999-02-01T06:00:00Z", "year")).toBe(true);
+    expect(rule().contains("9999-12-31T22:00:00Z", "year")).toBe(true);
+    expect(rule().contains("9999-02-01T08:30:00Z")).toBe(false);
+  });
+
+  it("should have a decided conflict, the first one of the occurrences up to 9999", () => {
+    const zone = "Antarctica/Troll";
+    const long = yuga.recurrence(
+      { freq: "monthly", interval: 12, count: 150000, byMonthDay: [30], bySetPos: [-1] },
+      yuga.tz("0400-12-31 23:59", zone)
+    );
+    const late = yuga.recurrence({ freq: "yearly", count: 3 }, yuga.tz("9990-12-30 23:59", zone));
+    const never = yuga.recurrence({ freq: "yearly", count: 3 }, yuga.tz("9990-12-30 12:00", zone));
+    // NOTE: The occurrences up to 9999, listed (a count of 150,000 is more than they are).
+    const listed = new Set(long.all().map((date) => date.valueOf()));
+    const first = late.all().find((date) => listed.has(date.valueOf()));
+
+    expect(listed.size).toBe(9599);
+    expect(first?.toString()).toBe(yuga.tz("9990-12-30 23:59", zone).toString());
+    expect(long.conflicts(late)).toMatchObject({ conflict: true, decided: true });
+    expect(long.conflicts(late).at?.valueOf()).toBe(first!.valueOf());
+    expect(long.conflicts(never)).toMatchObject({ conflict: false, decided: true, at: null });
   });
 });
 

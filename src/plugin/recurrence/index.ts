@@ -2429,7 +2429,7 @@ const windowsOf = (
   reach: number
 ): [windows: number[][], end: number] => {
   const found: number[][] = [];
-  let end = to;
+  let covered = to;
 
   for (const zone of zones) {
     let window = factory.$.offsetWindow(from - margin, zone);
@@ -2439,7 +2439,7 @@ const windowsOf = (
       const near = Math.abs(next[2]! - window[2]!) + 3e5 + reach;
 
       if (found.push([window[1]! - near, window[1]! + near]) > 20000) {
-        end = Math.min(end, window[1]! - margin);
+        covered = Math.min(covered, window[1]! - margin);
         break;
       }
 
@@ -2456,7 +2456,7 @@ const windowsOf = (
     else merged.push([start!, end!]);
   }
 
-  return [merged, end];
+  return [merged, covered];
 };
 
 /**
@@ -2493,8 +2493,9 @@ const isList = (shape: Shape): shape is Progressions => Array.isArray(shape);
  * ends at its last occurrence (`endOf` counts them in any time zone, whole cycles at once, without
  * generating). Only a rule that can't be calculated is generated, up to 200,000 occurrences, the
  * most `maxOccurrences` can be: one with `BYSETPOS` or a day part (`BYDAY`, `BYMONTH`…) or an hour
- * set at an hourly or faster rate, one no day matches, and one whose last occurrence is more than
- * 8,500 years from its start or whose cycle (see `cycleOf`) is more than 31,000 years.
+ * set at an hourly or faster rate, one no day matches, one whose calculation takes more work than
+ * `hooks.cap`, and one whose cycle (see `cycleOf`) is 1e15 milliseconds (31,700 years) or more. One
+ * whose last occurrence is after the last date is read as one without an end.
  *
  * NOTE: perf, a rule whose `count` is within the cap is its own. Kept on the rule.
  */
@@ -3420,8 +3421,9 @@ const sizeKey = (zone: string, shape: Progressions, from: number, to: number): s
  * The epoch of the last occurrence of a rule with a `count`, by counting its wall clocks in each
  * piece between the windows of its time zone's transitions, and generating in the windows.
  * `-Infinity` for a rule that never has an occurrence, `Infinity` for one whose last occurrence is
- * after the last date (it bounds nothing, as a rule without an end), `false` for one that doesn't
- * end within the 9999 years RFC 5545 writes.
+ * after the last date (it bounds nothing, as a rule without an end, including one that ends after
+ * the year 9999), `false` for a calculation that takes more work than `hooks.cap` or a cycle of
+ * 1e15 milliseconds or more.
  *
  * NOTE: Counted up to 2100 (`stationary`), then one cycle of 400 years or more (`cycleOf`: wall
  * clocks and a time zone's rules repeat), and the whole cycles that `count` has left are skipped,
@@ -3860,13 +3862,13 @@ const calculate = (a: Recurrence, b: Recurrence): Conflict | null => {
       open && !moving && !sets.some(cyclic)
         ? [[], stop]
         : windowsOf(zones, lo - reach, stop, reach);
-    let [windows, end] = searchedWindows();
+    let [windows, covered] = searchedWindows();
 
     // NOTE: A range with too many transitions (a long end in a time zone with a clock change each
     // year) is searched as far as 8 cycles of 400 years (or the transitions found, if they end
     // sooner): a conflict in it is the first, and none in it is not proved (generated).
-    if (end < stop) {
-      stop = Math.min(end, lo + 8 * 146097 * 864e5);
+    if (covered < stop) {
+      stop = Math.min(covered, lo + 8 * 146097 * 864e5);
       proved = false;
       searched = stop;
       [windows] = searchedWindows();
