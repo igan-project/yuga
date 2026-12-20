@@ -1,9 +1,10 @@
-// cspell:ignore BYEASTER VEVENT VTODO VALARM valarm nrrule lundi
+// cspell:ignore BYEASTER WEEKNO SETPOS VEVENT VTODO VALARM valarm nrrule lundi
 import { chronology } from "@/extension/chronology/index.js";
 import { yuga } from "@/index.js";
 import { duration as durations } from "@/plugin/duration/index.js";
 import { recurrence } from "@/plugin/recurrence/index.js";
 import { fc, test } from "@fast-check/vitest";
+import { RRuleTemporal } from "rrule-temporal";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { checkRatio, inspect, stubSystemZone } from "./helpers.js";
 
@@ -5295,5 +5296,298 @@ describe("conflicts by calculation", () => {
 
     expect(minutely.conflicts(afterGap)).toMatchObject({ method: "calculated", conflict: true });
     expect(hooks.work).toBe(0);
+  });
+});
+
+const strictOptions = (options: yuga.RecurrenceOptions) =>
+  yuga.recurrence(options, "2024-01-01 09:00", true).isValid();
+const lenientOptions = (options: yuga.RecurrenceOptions) =>
+  yuga.recurrence(options, "2024-01-01 09:00").isValid();
+const kind = (text: string, strict?: boolean) => yuga.recurrence(text, undefined, strict).isValid();
+const theirs = (text: string) => {
+  try {
+    new RRuleTemporal({ rruleString: text, strict: true }).all((_, index) => index < 2);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+// NOTE: Strict reading (`yuga.recurrence(text, start, strict)`), RFC 5545's MUST and MUST NOT: each row
+// is a rule text, whether it is valid read strictly, and whether it is read leniently (the default,
+// as before). rrule-temporal with `strict: true` is the oracle for the rows it agrees with RFC 5545 on;
+// the rows marked `rfc` are the ones it reads its own way (it accepts them) and RFC 5545 is followed.
+describe("strict", () => {
+  const start = "DTSTART;TZID=America/New_York:20240101T090000";
+  const utc = "DTSTART:20240101T090000Z";
+  const floating = "DTSTART:20240101T090000";
+  const day = "DTSTART;VALUE=DATE:20240101";
+  const rows: [name: string, text: string, strict: boolean, lenient: boolean, rfc?: true][] = [
+    ["date UNTIL, date-time DTSTART", `${start}\nRRULE:FREQ=DAILY;UNTIL=20240110`, false, true],
+    ["date UNTIL, date DTSTART", `${day}\nRRULE:FREQ=DAILY;UNTIL=20240110`, true, true],
+    [
+      "date-time UNTIL, date DTSTART",
+      `${day}\nRRULE:FREQ=DAILY;UNTIL=20240110T000000Z`,
+      false,
+      true,
+    ],
+    ["local UNTIL, TZID DTSTART", `${start}\nRRULE:FREQ=DAILY;UNTIL=20240110T090000`, false, true],
+    ["UTC UNTIL, TZID DTSTART", `${start}\nRRULE:FREQ=DAILY;UNTIL=20240110T140000Z`, true, true],
+    ["local UNTIL, UTC DTSTART", `${utc}\nRRULE:FREQ=DAILY;UNTIL=20240110T090000`, false, true],
+    ["UTC UNTIL, UTC DTSTART", `${utc}\nRRULE:FREQ=DAILY;UNTIL=20240110T090000Z`, true, true],
+    [
+      "local UNTIL, floating DTSTART",
+      `${floating}\nRRULE:FREQ=DAILY;UNTIL=20240110T090000`,
+      true,
+      true,
+    ],
+    [
+      "UTC UNTIL, floating DTSTART",
+      `${floating}\nRRULE:FREQ=DAILY;UNTIL=20240110T090000Z`,
+      false,
+      true,
+      true,
+    ],
+    ["COUNT with UNTIL", `${start}\nRRULE:FREQ=DAILY;COUNT=3;UNTIL=20240110T140000Z`, false, false],
+    ["BYWEEKNO, monthly", `${start}\nRRULE:FREQ=MONTHLY;BYWEEKNO=2`, false, true],
+    ["BYWEEKNO, yearly", `${start}\nRRULE:FREQ=YEARLY;BYWEEKNO=2`, true, true],
+    ["BYYEARDAY, daily", `${start}\nRRULE:FREQ=DAILY;BYYEARDAY=5`, false, true],
+    ["BYYEARDAY, weekly", `${start}\nRRULE:FREQ=WEEKLY;BYYEARDAY=5`, false, true],
+    ["BYYEARDAY, monthly", `${start}\nRRULE:FREQ=MONTHLY;BYYEARDAY=5`, false, true],
+    ["BYYEARDAY, hourly", `${start}\nRRULE:FREQ=HOURLY;BYYEARDAY=5`, true, true],
+    ["BYYEARDAY, yearly", `${start}\nRRULE:FREQ=YEARLY;BYYEARDAY=5`, true, true],
+    ["BYMONTHDAY, weekly", `${start}\nRRULE:FREQ=WEEKLY;BYMONTHDAY=5`, false, true],
+    ["BYMONTHDAY, monthly", `${start}\nRRULE:FREQ=MONTHLY;BYMONTHDAY=-1`, true, true],
+    ["nth BYDAY, weekly", `${start}\nRRULE:FREQ=WEEKLY;BYDAY=1MO`, false, true],
+    ["nth BYDAY, daily", `${start}\nRRULE:FREQ=DAILY;BYDAY=1MO`, false, true],
+    [
+      "nth BYDAY, yearly with BYWEEKNO",
+      `${start}\nRRULE:FREQ=YEARLY;BYWEEKNO=2;BYDAY=1MO`,
+      false,
+      false,
+    ],
+    [
+      "nth BYDAY, yearly with BYMONTH",
+      `${start}\nRRULE:FREQ=YEARLY;BYMONTH=1;BYDAY=1MO`,
+      true,
+      true,
+    ],
+    ["BYSETPOS alone", `${start}\nRRULE:FREQ=DAILY;BYSETPOS=1`, false, true],
+    ["BYSETPOS with BYDAY", `${start}\nRRULE:FREQ=MONTHLY;BYDAY=MO,TU;BYSETPOS=1`, true, true],
+    ["duplicated part", `${start}\nRRULE:FREQ=DAILY;COUNT=3;COUNT=4`, false, true, true],
+    ["duplicated FREQ", `${start}\nRRULE:FREQ=DAILY;FREQ=WEEKLY`, false, true, true],
+    ["empty part", `${start}\nRRULE:FREQ=DAILY;;COUNT=2`, false, true, true],
+    ["trailing semicolon", `${start}\nRRULE:FREQ=DAILY;COUNT=2;`, false, true, true],
+    ["second equals sign", `${start}\nRRULE:FREQ=DAILY=3;COUNT=2`, false, true, true],
+    ["signed BYMONTH", `${start}\nRRULE:FREQ=YEARLY;BYMONTH=+1;COUNT=2`, false, true, true],
+    ["signed BYHOUR", `${start}\nRRULE:FREQ=DAILY;BYHOUR=+9;COUNT=2`, false, true, true],
+    ["signed BYMONTHDAY", `${start}\nRRULE:FREQ=MONTHLY;BYMONTHDAY=+5;COUNT=2`, true, true],
+    ["signed BYDAY", `${start}\nRRULE:FREQ=MONTHLY;BYDAY=+1MO;COUNT=2`, true, true],
+    ["space after a part", `${start}\nRRULE:FREQ=DAILY; COUNT=2`, false, true, true],
+    ["space in a list", `${start}\nRRULE:FREQ=WEEKLY;BYDAY=MO, TU`, false, false, true],
+    ["space after the line", `${start}\nRRULE:FREQ=DAILY;COUNT=2 `, false, true, true],
+    ["no DTSTART", "RRULE:FREQ=DAILY;COUNT=2", false, true],
+    ["bare rule, no DTSTART", "FREQ=DAILY;COUNT=2", false, true],
+    ["duplicated DTSTART", `${start}\n${start}\nRRULE:FREQ=DAILY;COUNT=2`, false, true, true],
+    [
+      "TZID on a UTC time",
+      "DTSTART;TZID=America/New_York:20240101T090000Z\nRRULE:FREQ=DAILY;COUNT=2",
+      false,
+      true,
+      true,
+    ],
+    [
+      "TZID on a date",
+      "DTSTART;VALUE=DATE;TZID=America/New_York:20240101\nRRULE:FREQ=DAILY;COUNT=2",
+      false,
+      true,
+      true,
+    ],
+    [
+      "TZID on RDATE UTC",
+      `${start}\nRRULE:FREQ=DAILY;COUNT=2\nRDATE;TZID=America/New_York:20240201T140000Z`,
+      false,
+      true,
+      true,
+    ],
+    [
+      "day that doesn't exist, DTSTART",
+      "DTSTART:20240230T090000\nRRULE:FREQ=DAILY;COUNT=2",
+      false,
+      true,
+    ],
+    [
+      "day that doesn't exist, UNTIL",
+      `${start}\nRRULE:FREQ=DAILY;UNTIL=20240230T000000Z`,
+      false,
+      true,
+    ],
+    [
+      "day that doesn't exist, EXDATE",
+      `${start}\nRRULE:FREQ=DAILY;COUNT=2\nEXDATE:20240230T090000`,
+      false,
+      true,
+    ],
+    [
+      "day that doesn't exist, RDATE",
+      `${start}\nRRULE:FREQ=DAILY;COUNT=2\nRDATE;VALUE=DATE:20230229`,
+      false,
+      true,
+    ],
+    [
+      "29 February of a leap year",
+      `${start}\nRRULE:FREQ=DAILY;COUNT=2\nEXDATE:20240229T090000`,
+      true,
+      true,
+    ],
+    ["31 April", `${start}\nRRULE:FREQ=DAILY;COUNT=2\nEXDATE:20240431T090000`, false, true],
+    ["hour 25", "DTSTART:20240101T250000\nRRULE:FREQ=DAILY;COUNT=2", false, true],
+    // NOTE: RFC 5545 has a leap second (60), yugajs has none.
+    ["second 60", "DTSTART:20240101T090060\nRRULE:FREQ=DAILY;COUNT=2", false, true, true],
+    [
+      "DURATION in weeks and days",
+      `${start}\nRRULE:FREQ=DAILY;COUNT=2\nDURATION:P1W2D`,
+      false,
+      true,
+      true,
+    ],
+    [
+      "DURATION of hours and seconds",
+      `${start}\nRRULE:FREQ=DAILY;COUNT=2\nDURATION:PT1H30S`,
+      false,
+      true,
+      true,
+    ],
+    [
+      "DURATION of days and a time",
+      `${start}\nRRULE:FREQ=DAILY;COUNT=2\nDURATION:P1DT1H30M5S`,
+      true,
+      true,
+    ],
+    ["DURATION of weeks", `${start}\nRRULE:FREQ=DAILY;COUNT=2\nDURATION:P2W`, true, true],
+    ["DURATION of nothing", `${start}\nRRULE:FREQ=DAILY;COUNT=2\nDURATION:PT`, false, false],
+    [
+      "X-YUGA-INCLUDE-START other than a boolean",
+      `${start}\nRRULE:FREQ=DAILY;COUNT=2\nX-YUGA-INCLUDE-START:maybe`,
+      false,
+      true,
+      true,
+    ],
+    [
+      "X-YUGA-INCLUDE-START",
+      `${start}\nRRULE:FREQ=DAILY;COUNT=2\nX-YUGA-INCLUDE-START:TRUE`,
+      true,
+      true,
+    ],
+    // NOTE: Still read strictly: what RFC 5545 allows or doesn't forbid.
+    [
+      "lowercase names and values",
+      "dtstart;tzid=America/New_York:20240101T090000\nrrule:freq=weekly;byday=mo;count=2",
+      true,
+      true,
+    ],
+    ["lowercase T and Z", "DTSTART:20240101t090000z\nRRULE:FREQ=DAILY;COUNT=2", true, true],
+    ["X- part and line", `${start}\nRRULE:FREQ=DAILY;COUNT=2;X-A=B\nX-FOO:bar`, true, true],
+    ["folded line", `${start}\nRRULE:FREQ=DAI\n LY;COUNT=3`, true, true],
+    ["CRLF line breaks", `${start}\r\nRRULE:FREQ=DAILY;COUNT=3`, true, true],
+    ["parts in any order", `${start}\nRRULE:COUNT=3;FREQ=DAILY`, true, true],
+    ["start after the rule", `RRULE:FREQ=DAILY;COUNT=3\n${start}`, true, true],
+    [
+      "EXDATE as a date, DTSTART a date-time",
+      `${start}\nRRULE:FREQ=DAILY;COUNT=3\nEXDATE;VALUE=DATE:20240102`,
+      true,
+      true,
+    ],
+    ["UNTIL before DTSTART", `${start}\nRRULE:FREQ=DAILY;UNTIL=20231201T000000Z`, true, true],
+    [
+      "alarm",
+      `${start}\nRRULE:FREQ=DAILY;COUNT=2\nBEGIN:VALARM\nDESCRIPTION:a b\nDURATION:PT5M\nEND:VALARM`,
+      true,
+      true,
+    ],
+  ];
+
+  it.each(rows)("%s", (_, text, strict, lenient, rfc) => {
+    expect(kind(text, true)).toBe(strict);
+    expect(kind(text)).toBe(lenient);
+    expect(kind(text, false)).toBe(lenient);
+
+    // NOTE: Where rrule-temporal reads the rule its own way (`rfc`), it is no oracle: RFC 5545 is. It
+    // reads a rule with its own `DTSTART` only, and no lines it doesn't know (`X-`, `VALARM`).
+    const comparable = !rfc && text.startsWith("DTSTART") && !/X-|VALARM|DURATION/.test(text);
+
+    expect(comparable ? theirs(text.replace(/\r?\n[ \t]/g, "")) : strict).toBe(strict);
+  });
+
+  it("is lenient by default, and reads strictly the same text that is valid", () => {
+    const text = `${start}\nRRULE:FREQ=WEEKLY;BYDAY=MO,WE;COUNT=4`;
+
+    expect(yuga.recurrence(text, undefined, true).all()).toEqual(yuga.recurrence(text).all());
+    expect(yuga.recurrence(text, undefined, true).toString()).toBe(
+      yuga.recurrence(text).toString()
+    );
+  });
+
+  it("makes a rule that deviates invalid, never throws", () => {
+    const rule = yuga.recurrence(`${start}\nRRULE:FREQ=DAILY;UNTIL=20240110`, undefined, true);
+
+    expect(rule.isValid()).toBe(false);
+    expect(rule.all()).toEqual([]);
+    expect(rule.next()).toBeNull();
+  });
+
+  it("needs a start, from the text or the argument", () => {
+    expect(yuga.recurrence("FREQ=DAILY;COUNT=2", "2024-01-01 09:00", true).all()).toHaveLength(2);
+    expect(yuga.recurrence("RRULE:FREQ=DAILY;COUNT=2", "2024-01-01 09:00", true).isValid()).toBe(
+      true
+    );
+    expect(yuga.recurrence("FREQ=DAILY;COUNT=2", undefined, true).isValid()).toBe(false);
+  });
+
+  it("reads a date UNTIL with a date-time start argument as the end of the day only leniently", () => {
+    const text = "FREQ=DAILY;UNTIL=20240103";
+
+    expect(yuga.recurrence(text, "2024-01-01 09:00").all()).toHaveLength(3);
+    expect(yuga.recurrence(text, "2024-01-01 09:00", true).isValid()).toBe(false);
+    expect(
+      yuga.recurrence("FREQ=DAILY;UNTIL=20240103T235959Z", "2024-01-01 09:00", true).isValid()
+    ).toBe(true);
+  });
+
+  it("reads the options of a rule the same way, with the parts RFC 5545 allows with the frequency", () => {
+    const invalid: yuga.RecurrenceOptions[] = [
+      { freq: "monthly", byWeekNo: 2 },
+      { freq: "daily", byYearDay: 5 },
+      { freq: "weekly", byYearDay: 5 },
+      { freq: "monthly", byYearDay: 5 },
+      { freq: "weekly", byMonthDay: 5 },
+      { freq: "weekly", byDay: "1MO" },
+      { freq: "daily", byDay: "-1FR" },
+      { freq: "daily", bySetPos: 1 },
+    ];
+    const valid: yuga.RecurrenceOptions[] = [
+      { freq: "yearly", byWeekNo: 2 },
+      { freq: "hourly", byYearDay: 5 },
+      { freq: "monthly", byMonthDay: 5 },
+      { freq: "monthly", byDay: "1MO" },
+      { freq: "yearly", byDay: "-1FR", byMonth: 1 },
+      { freq: "monthly", byDay: ["MO", "TU"], bySetPos: 1 },
+      { freq: "weekly", byDay: "MO" },
+    ];
+
+    for (const options of invalid) {
+      expect([options, strictOptions(options), lenientOptions(options)]).toEqual([
+        options,
+        false,
+        true,
+      ]);
+    }
+
+    for (const options of valid)
+      expect([options, strictOptions(options), lenientOptions(options)]).toEqual([
+        options,
+        true,
+        true,
+      ]);
   });
 });
