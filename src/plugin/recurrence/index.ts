@@ -2496,9 +2496,13 @@ const progressions = (recurrence: Recurrence): Progressions | null => {
 
   if (filtered) list.rule = rule;
 
-  // NOTE: From the first one at or after the start.
+  // NOTE: From the first one at or after the start's wall clock, or for an hourly or faster rule
+  // at or after the start of the start's period: the generator reads the whole period, and a gap
+  // moves a wall clock of it before the start to an instant at or after it. The ones that stay
+  // before the start are no occurrence (`patternIn` leaves them out, and the searches begin at it).
+  const from = f > 3 ? rule.period * unit : naive;
   const add = (base: number, by: number) =>
-    list.push([base + Math.max(0, Math.ceil((naive - base) / by)) * by, by]);
+    list.push([base + Math.max(0, Math.ceil((from - base) / by)) * by, by]);
 
   for (const [h, m, s] of times) {
     const time = (h! >= 0 ? h! * 36e5 : 0) + (m! >= 0 ? m! * 6e4 : 0) + (s! >= 0 ? s! * 1e3 : 0);
@@ -2532,14 +2536,21 @@ const farthest = 8.64e15 + 1;
  * The windows around the transitions of time zones in a range (`reach`, and the size of the
  * transition's shift, 5 minutes more on both sides), merged: where a wall clock may be moved by a
  * gap or repeated, so the offsets are constant, and each wall clock has one epoch, outside them.
- * `null` for a range with too many.
+ * Paired with the end of what they cover: `to`, or for a range with too many (they stop at the
+ * limit, shared by the zones) 8 cycles of 400 years after `from`, `reach` included.
  *
  * NOTE: A wall clock further than the shift from a transition has the offset of its side of it (the
  * generator reads 2 days, `margin`, as the safe distance for any zone), so the windows of a 1-hour
  * shift are a few hours, not days, and a fast rule generates far fewer occurrences in them.
  */
-const windowsOf = (zones: string[], from: number, to: number, reach: number): number[][] | null => {
+const windowsOf = (
+  zones: string[],
+  from: number,
+  to: number,
+  reach: number
+): [windows: number[][], end: number] => {
   const found: number[][] = [];
+  let covered = to;
 
   for (const zone of zones) {
     let window = factory.$.offsetWindow(from - margin, zone);
@@ -2548,7 +2559,10 @@ const windowsOf = (zones: string[], from: number, to: number, reach: number): nu
       const next = factory.$.offsetWindow(window[1]!, zone);
       const near = Math.abs(next[2]! - window[2]!) + 3e5 + reach;
 
-      if (found.push([window[1]! - near, window[1]! + near]) > 20000) return null;
+      if (found.push([window[1]! - near, window[1]! + near]) > 20000) {
+        covered = Math.min(covered, from + reach + 8 * 146097 * 864e5);
+        break;
+      }
 
       window = next;
     }
@@ -2563,7 +2577,7 @@ const windowsOf = (zones: string[], from: number, to: number, reach: number): nu
     else merged.push([start!, end!]);
   }
 
-  return merged;
+  return [merged, covered];
 };
 
 /**
@@ -2574,6 +2588,12 @@ const piecesOf = (windows: number[][], from: number, to: number): [number, numbe
   let at = from;
 
   for (const [start, end] of windows) {
+    // NOTE: `windowsOf` reads the transitions up to `margin` after `to` and from `margin` before
+    // `from`: a window past the range ends it, and one before it is skipped (a piece reaching
+    // past `to` counts what the next range counts again, and `at` never goes back).
+    if (start! >= to) break;
+    if (end! <= at) continue;
+
     if (start! > at) pieces.push([at, start!, false]);
 
     pieces.push([Math.max(at, start!), Math.min(end!, to), true]);
@@ -2600,8 +2620,9 @@ const isList = (shape: Shape): shape is Progressions => Array.isArray(shape);
  * ends at its last occurrence (`endOf` counts them in any time zone, whole cycles at once, without
  * generating). Only a rule that can't be calculated is generated, up to 200,000 occurrences, the
  * most `maxOccurrences` can be: one with `BYSETPOS` or a day part (`BYDAY`, `BYMONTH`…) or an hour
- * set at an hourly or faster rate, one no day matches, and one whose last occurrence is more than
- * 8,500 years from its start or whose cycle (see `cycleOf`) is more than 31,000 years.
+ * set at an hourly or faster rate, one no day matches, one whose calculation takes more work than
+ * `hooks.cap`, and one whose cycle (see `cycleOf`) is 1e15 milliseconds (31,700 years) or more. One
+ * whose last occurrence is after the last date is read as one without an end.
  *
  * NOTE: perf, a rule whose `count` is within the cap is its own. Kept on the rule.
  */
@@ -3310,13 +3331,25 @@ const patternIn = (recurrence: Recurrence, shape: Shape, from: number, to: numbe
   // NOTE: Each wall clock is resolved by offset lookups.
   effort += walls.length * 4;
 
-  // NOTE: Each period of an hourly or faster rule is a wall clock on its own, the ones of a day or
-  // a longer period are put in order together (a gap moves some out of order).
+  // NOTE: The wall clocks of a period are put in order together (a gap moves some out of order, as
+  // the generator does): a day or a longer period has them all, an hourly or faster rule the ones of
+  // its hour, minute or second (`BYMINUTE` and `BYSECOND` give an hour several).
   const epochs: number[] = [];
   let yielded = -Infinity;
+  const unit = [0, 0, 0, 0, 36e5, 6e4, 1e3][rule.f]!;
+  const periods: number[][] = [];
 
-  for (const epoch of rule.f > 3
-    ? walls.flatMap((wall) => instancesOf(rule, [wall], from))
+  if (unit) {
+    for (const wall of walls) {
+      const last = periods.at(-1);
+
+      if (last && Math.floor(last[0]! / unit) === Math.floor(wall / unit)) last.push(wall);
+      else periods.push([wall]);
+    }
+  }
+
+  for (const epoch of unit
+    ? periods.flatMap((period) => instancesOf(rule, period, from))
     : instancesOf(rule, walls, from)) {
     if (epoch < rule.start || epoch <= yielded) continue;
     if (epoch > rule.until) break;
@@ -3539,8 +3572,9 @@ const sizeKey = (zone: string, shape: Progressions, from: number, to: number): s
  * The epoch of the last occurrence of a rule with a `count`, by counting its wall clocks in each
  * piece between the windows of its time zone's transitions, and generating in the windows.
  * `-Infinity` for a rule that never has an occurrence, `Infinity` for one whose last occurrence is
- * after the last date (it bounds nothing, as a rule without an end), `false` for one that doesn't
- * end within the 9999 years RFC 5545 writes.
+ * after the last date (it bounds nothing, as a rule without an end, including one that ends after
+ * the year 9999), `false` for a calculation that takes more work than `hooks.cap` or a cycle of
+ * 1e15 milliseconds or more.
  *
  * NOTE: Counted up to 2100 (`stationary`), then one cycle of 400 years or more (`cycleOf`: wall
  * clocks and a time zone's rules repeat), and the whole cycles that `count` has left are skipped,
@@ -3577,7 +3611,7 @@ const lastOf = (recurrence: Recurrence, shape: Shape): number | false => {
 
       const to = Math.min(from + years, stop, farthest);
       // NOTE: 50 years have a few transitions, never too many.
-      const windows = windowsOf([zone], from, to, 0)!;
+      const windows = windowsOf([zone], from, to, 0)[0];
 
       for (const [start, end, near] of piecesOf(windows, from, to)) {
         if (near) {
@@ -3663,9 +3697,6 @@ const lastOf = (recurrence: Recurrence, shape: Shape): number | false => {
 
   // NOTE: The rules of a time zone and the Gregorian calendar repeat every `whole` (see `cycleOf`)
   // from 2100 (`stationary`), so the occurrences of one cycle are counted, and whole cycles skipped.
-  // NOTE: Not before the 8,500 years RFC 5545 writes (a start further back never reaches its end).
-  if (stationary - base > 170 * years) return false;
-
   let reached = base < stationary ? walk(base, stationary) : null;
 
   if (reached !== null) return reached;
@@ -3690,7 +3721,7 @@ const lastOf = (recurrence: Recurrence, shape: Shape): number | false => {
   // one without an end (`Infinity`).
   if (!(base <= 8.64e15)) return Infinity;
 
-  return walk(base, base + whole) ?? (base + whole > farthest ? Infinity : false);
+  return walk(base, base + whole) ?? Infinity;
 };
 
 /**
@@ -4031,23 +4062,21 @@ const calculate = (a: Recurrence, b: Recurrence): Conflict | null => {
       searched = stop;
     }
 
-    const searchedWindows = () =>
-      open && !moving && !sets.some(cyclic) ? [] : windowsOf(zones, lo - reach, stop, reach);
-    let windows = searchedWindows();
+    const searchedWindows = (): ReturnType<typeof windowsOf> =>
+      open && !moving && !sets.some(cyclic)
+        ? [[], stop]
+        : windowsOf(zones, lo - reach, stop, reach);
+    let [windows, covered] = searchedWindows();
 
     // NOTE: A range with too many transitions (a long end in a time zone with a clock change each
-    // year) is searched as far as 8 cycles of 400 years: a conflict in it is the first, and none in
-    // it is not proved (generated).
-    const prefix = lo + 8 * 146097 * 864e5;
-
-    if (!windows && stop > prefix) {
-      stop = prefix;
+    // year) is searched as far as 8 cycles of 400 years (or the transitions found, if they end
+    // sooner): a conflict in it is the first, and none in it is not proved (generated).
+    if (covered < stop) {
+      stop = Math.min(covered, lo + 8 * 146097 * 864e5);
       proved = false;
       searched = stop;
-      windows = searchedWindows();
+      [windows] = searchedWindows();
     }
-
-    if (!windows) return giveUp();
 
     // NOTE: Each window is a few offset lookups.
     effort += windows.length * 4;
@@ -4128,9 +4157,12 @@ const calculate = (a: Recurrence, b: Recurrence): Conflict | null => {
 
         if (pair) at = [Math.max(pair[0][0], pair[1][0]), pair[0][0], pair[1][0]];
       } else {
-        const offsets = zones.map(
-          (zone) => factory.$.offsetWindow((start + Math.min(end, 1e14)) / 2, zone)[2]!
-        ) as [number, number];
+        // NOTE: Outside the windows of the transitions the offsets are constant, so the start has them
+        // (a midpoint of a range to the end of time is one of another era).
+        const offsets = zones.map((zone) => factory.$.offsetWindow(start, zone)[2]!) as [
+          number,
+          number,
+        ];
         let from = start;
 
         // NOTE: An excluded moment of instants goes on past it.

@@ -770,6 +770,24 @@ describe.runIf(node)("Installing", () => {
     vi.resetModules();
   });
 
+  it("should parse with a format while shift is plugged", async () => {
+    vi.resetModules();
+
+    const core = await import("@/index.js");
+    const { customParseFormat } = await import("@/extension/custom-parse-format/index.js");
+    const { shift: plugin } = await import("@/plugin/shift/index.js");
+
+    core.yuga.extend(customParseFormat);
+    core.yuga.plug(plugin);
+
+    expect(core.yuga("2024-05-17 10:20", "YYYY-MM-DD HH:mm").valueOf()).toBe(
+      core.yuga("2024-05-17T10:20").valueOf()
+    );
+    expect(core.yuga.utc("2024-05-17", "YYYY-MM-DD").toISOString()).toBe(
+      "2024-05-17T00:00:00.000Z"
+    );
+  });
+
   it.each([
     ["chronology", "weeks", "shift"],
     ["shift", "chronology", "weeks"],
