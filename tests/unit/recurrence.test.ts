@@ -5509,6 +5509,27 @@ describe("strict", () => {
       true,
     ],
     [
+      "DTSTART date without VALUE=DATE",
+      "DTSTART:20240101\nRRULE:FREQ=DAILY;COUNT=2",
+      false,
+      true,
+      true,
+    ],
+    [
+      "RDATE date without VALUE=DATE",
+      `${start}\nRRULE:FREQ=DAILY;COUNT=3\nRDATE:20240201`,
+      false,
+      true,
+      true,
+    ],
+    [
+      "EXDATE date without VALUE=DATE",
+      `${start}\nRRULE:FREQ=DAILY;COUNT=3\nEXDATE:20240102`,
+      false,
+      true,
+      true,
+    ],
+    [
       "X-YUGA-INCLUDE-START with a space",
       `${start}\nRRULE:FREQ=DAILY;COUNT=2\nX-YUGA-INCLUDE-START: TRUE`,
       false,

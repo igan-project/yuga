@@ -4143,14 +4143,13 @@ const parse = (
       for (const date of strict ? value.split(",") : []) {
         // NOTE: Strict: the dates exist, and `TZID` is for a local time (RFC 5545 3.2.19), not a UTC
         // time (`Z`) or a date.
-        // NOTE: A `VALUE` is the form of the value.
+        // NOTE: A `VALUE` is the form of the value, a date-time (RFC 5545's default) without one.
         const type = kind?.toUpperCase();
 
         if (
           !((date.length === 8 || date.length === 15 || date.length === 16) && exists(date)) ||
           (tzid !== undefined && (date.length !== 15 || type === "DATE")) ||
-          (type === "DATE" && date.length !== 8) ||
-          (type === "DATE-TIME" && date.length === 8)
+          (date.length === 8) !== (type === "DATE")
         )
           fail();
       }
