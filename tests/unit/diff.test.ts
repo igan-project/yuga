@@ -862,5 +862,30 @@ describe("diff", () => {
       // NOTE: Anchors in the range have a number.
       expect(yuga(8.64e15).diff(8.64e15 - 864e5, "M", true)).toBeGreaterThan(0);
     });
+
+    // NOTE: No oracle here (Day.js has no value at the edges of the range, Temporal throws), the
+    // fractions are pinned: the part of the month toward the edge over the longer of the two months
+    // before the edge's anchor, kept inside a month (#122). They are UTC, so no zone adds a
+    // wrinkle, and antisymmetric.
+    it.each([
+      [-8_639_999_999_999_999, 1_548_655_200_006, "M", -3_286_077.266129034],
+      [8.64e15, 8_639_998_246_095_788, "M", 0.6548328151135006],
+      [8.64e15, 0, "M", 3_285_488.3870967743],
+      [-8.64e15, 500_000_000_000_000, "M", -3_475_620.8679012344],
+      [8_639_996_544_000_000, -8_639_996_544_000_000, "M", 6_570_974.161290322],
+      [-8_639_996_112_000_000, 8.64e15, "M", -6_570_975.29032258],
+      [8_639_997_321_600_000, 8.64e15, "M", -1],
+      [8_639_994_643_200_000, 8_639_999_700_000_000, "M", -1.8879928315412187],
+      [-8.64e15, -8_639_997_148_800_000, "M", -1.096774193548387],
+      [-8_639_999_999_999_995, 0, "M", -3_285_488.3870967724],
+      [8.64e15, -8.64e15, "M", 6_570_976.774193549],
+      [8.64e15, 8_639_998_246_095_788, "Q", 0.21827760503783353],
+      [8_639_994_643_200_000, 8_639_999_700_000_000, "Q", -0.6293309438470729],
+      [-8.64e15, -8_639_997_148_800_000, "y", -0.09139784946236558],
+      [8.64e15, 8_639_998_246_095_788, "y", 0.05456940125945838],
+    ] as const)("should measure %d to %d in %s from the edge as %d", (a, b, unit, expected) => {
+      expect(yuga.utc(a).diff(yuga.utc(b), unit, true)).toBe(expected);
+      expect(yuga.utc(b).diff(yuga.utc(a), unit, true)).toBe(-expected + 0);
+    });
   });
 });

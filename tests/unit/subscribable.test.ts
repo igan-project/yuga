@@ -407,6 +407,51 @@ describe("subscribable", () => {
     });
   });
 
+  describe("a subscriber that throws with only part of a page", () => {
+    it.skipIf(browser).each([
+      ["window", true, undefined, {}],
+      ["document", true, {}, undefined],
+      ["reportError", false, {}, {}],
+    ])("should log with console.error when only the %s is missing", (_name, has, win, doc) => {
+      const report = vi.fn<(error: unknown) => void>();
+      const error = vi.spyOn(console, "error").mockImplementation(() => {});
+      const failure = new Error("failure");
+
+      vi.stubGlobal("reportError", has ? report : undefined);
+      vi.stubGlobal("window", win);
+      vi.stubGlobal("document", doc);
+
+      const day = base();
+
+      day.subscribe(() => {
+        throw failure;
+      });
+
+      expect(() => day.add(1, "day")).not.toThrow();
+      expect(report).not.toHaveBeenCalled();
+      expect(error).toHaveBeenCalledExactlyOnceWith(failure);
+    });
+  });
+
+  describe("an observer without a function next", () => {
+    it("should be ignored, without reporting an error", () => {
+      const error = vi.spyOn(console, "error").mockImplementation(() => {});
+      const report = vi.fn<(error: unknown) => void>();
+
+      vi.stubGlobal("reportError", report);
+
+      const day = base();
+
+      day.subscribe({});
+      day.subscribe(<never>{ complete: () => {} });
+      day.subscribe(<never>{ next: 1 });
+      day.add(1, "day");
+
+      expect(error).not.toHaveBeenCalled();
+      expect(report).not.toHaveBeenCalled();
+    });
+  });
+
   describe("a subscriber stopped during a notification", () => {
     it("should not call a later subscriber the one before it stopped", () => {
       const day = base();

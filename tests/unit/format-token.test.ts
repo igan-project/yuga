@@ -193,6 +193,8 @@ describe("yuga.$.formatToken", () => {
   it("should add nothing for a name too long for a regex, and keep formatting", () => {
     // NOTE: V8 compiles a regex on its first use, 32,767 characters is the first length it can't.
     expect(yuga.$.formatToken("x".repeat(32_767), () => "z")).toBeNull();
+    // NOTE: Not stored either: adding it again replaces nothing.
+    expect(yuga.$.formatToken("x".repeat(32_767), () => "y")).toBeNull();
     expect(instance.format("YYYY-MM-DD")).toBe("2024-05-15");
   });
 
