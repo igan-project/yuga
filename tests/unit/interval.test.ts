@@ -1871,3 +1871,199 @@ describe("Recurrence rules with durations (#302)", () => {
     expect(first!.start.format("HH")).toBe("18");
   });
 });
+
+// NOTE: Options that are never the same twice: 4 * 4 * 3 * 6 * 3 * 3 * 3 combinations.
+const options = (index: number): Intl.DateTimeFormatOptions => {
+  const pick = <T>(values: T[]) => {
+    const choice = values[index % values.length]!;
+    index = Math.floor(index / values.length);
+    return choice;
+  };
+
+  return {
+    era: pick([undefined, "long", "short", "narrow"]),
+    weekday: pick([undefined, "long", "short", "narrow"]),
+    year: pick(["numeric", "2-digit", undefined]),
+    month: pick(["numeric", "2-digit", "long", "short", "narrow", undefined]),
+    day: pick(["numeric", "2-digit", undefined]),
+    hour: pick([undefined, "numeric", "2-digit"]),
+    minute: pick([undefined, "numeric", "2-digit"]),
+  };
+};
+
+describe("interval surviving mutants", () => {
+  it("should end a zero duration at the start itself", () => {
+    const start = yuga("2024-05-15T10:00:00Z");
+
+    for (const duration of [0, {}, { hours: 0 }, "PT0S"]) {
+      const value = yuga.interval({ start, duration: <never>duration });
+
+      expect(value.end).toBe(value.start);
+    }
+  });
+
+  it("should end hours as time across a DST gap, with a fraction of an hour", () => {
+    // NOTE: Luxon's `plus`: the hours are time, a DST gap on the way doesn't shorten them.
+    for (const amount of [3, 2.5, -1.25]) {
+      expect(
+        +yuga.interval({
+          start: yuga.tz("2024-03-10T00:00", "America/New_York"),
+          duration: { hours: amount },
+        }).end
+      ).toBe(
+        +DateTime.fromISO("2024-03-10T00:00", { zone: "America/New_York" }).plus({ hours: amount })
+      );
+    }
+  });
+
+  describe("ends with a missing part", () => {
+    it("should be the start's date for an end of a `T` alone", () => {
+      useSystemZone("America/New_York");
+
+      expect(String(yuga.interval("2024-05-15T10:00:00Z/17T"))).toBe(
+        "2024-05-15T10:00:00.000Z/2024-05-17T04:00:00.000Z"
+      );
+    });
+
+    // NOTE: Temporal rejects an offset the time zone doesn't have at that time, the same as here.
+    it("should keep the annotation of the end, whose offset must fit", () => {
+      expect(() => Temporal.ZonedDateTime.from("2024-05-17T12:00+02:00[Japan]")).toThrow(
+        RangeError
+      );
+      expect(() => Temporal.ZonedDateTime.from("2024-05-17T12:00+09:00[Japan]")).not.toThrow();
+      expect(yuga.interval("2024-05-15T10:00:00+02:00/17T12:00[Japan]").isValid()).toBe(false);
+      expect(String(yuga.interval("2024-05-15T10:00:00+09:00/17T12:00[Japan]"))).toBe(
+        "2024-05-15T01:00:00.000Z/2024-05-17T03:00:00.000Z"
+      );
+    });
+
+    it("should not read an annotation alone as a time", () => {
+      expect(yuga.interval("2024-05-15T10:00[Japan]/17T[Japan]").isValid()).toBe(false);
+      expect(yuga.interval("2024-05-15T10:00:00+09:00/17T[Japan]").isValid()).toBe(false);
+    });
+  });
+
+  describe("divideEqually", () => {
+    it("should have none past the most parts", () => {
+      const value = yuga.interval("2024-05-15", "2025-05-17");
+
+      expect(value.divideEqually(1e5 + 1)).toEqual([]);
+      expect(value.divideEqually(1e5)).toHaveLength(1e5);
+    });
+  });
+
+  describe("xor", () => {
+    // NOTE: Few moments, so many ends fall on the same one. Empty intervals cover nothing, invalid
+    // ones are left out: the same as Luxon's `xor` of the others.
+    const part = fc.record({
+      start: fc.integer({ min: 0, max: 8 }),
+      length: fc.integer({ min: 0, max: 4 }),
+      invalid: fc.boolean(),
+    });
+
+    test.prop([fc.array(part, { maxLength: 8 })], { numRuns: 500 })(
+      "should be Luxon's of the others",
+      (parts) => {
+        const list = parts.map(({ start, length, invalid }) =>
+          invalid ? yuga.interval("nope") : between(start, start + length)
+        );
+        const others = parts
+          .filter(({ length, invalid }) => length > 0 && !invalid)
+          .map(({ start, length }) =>
+            Interval.fromDateTimes(DateTime.fromMillis(start), DateTime.fromMillis(start + length))
+          );
+
+        expect(endsOf(yuga.interval.xor(list))).toEqual(endsOf(Interval.xor(others)));
+      }
+    );
+
+    it("should leave out an invalid interval between others", () => {
+      const a = between(0, 10);
+      const b = between(3, 6);
+
+      for (const list of [
+        [a, yuga.interval("nope"), b],
+        [yuga.interval("nope"), a, b],
+        [a, b, yuga.interval("nope")],
+        [b, yuga.interval("nope"), a],
+      ]) {
+        expect(endsOf(yuga.interval.xor(list))).toEqual([
+          [0, 3],
+          [6, 10],
+        ]);
+      }
+    });
+  });
+
+  describe("intervals of a rule", () => {
+    const rule = yuga.recurrence(
+      { freq: "daily", duration: "PT2H", start: "2024-05-15 09:00Z" },
+      "2024-05-15 09:00Z"
+    );
+
+    it("should list the occurrence that spans a range of one moment", () => {
+      expect(text(rule.intervals("2024-05-16T10:00Z", "2024-05-16T10:00Z"))).toEqual([
+        "2024-05-16T09:00:00.000Z/2024-05-16T11:00:00.000Z",
+      ]);
+      expect(rule.intervals("2024-05-16T12:00Z", "2024-05-16T12:00Z")).toEqual([]);
+    });
+  });
+
+  describe("formatRange formatters", () => {
+    const start = "2024-05-15T10:00:00Z";
+    const end = "2024-05-17T10:00:00Z";
+    const span = yuga.interval(`${start}/${end}`);
+
+    // NOTE: What `Intl` writes for the same range, with nothing shared between calls.
+    const oracle = (
+      locale: string,
+      timeZone: string,
+      calendar: string | undefined,
+      spec: Intl.DateTimeFormatOptions = { dateStyle: "medium" }
+    ) =>
+      new Intl.DateTimeFormat(locale, { ...spec, timeZone, calendar }).formatRange(
+        new Date(start),
+        new Date(end)
+      );
+
+    it("should format each call by its own options when options alternate", () => {
+      const a: Intl.DateTimeFormatOptions = { month: "long", day: "numeric", era: "short" };
+      const b: Intl.DateTimeFormatOptions = { month: "short", day: "2-digit", weekday: "long" };
+
+      for (const spec of [a, b, a, b, { ...a }, { ...b }]) {
+        expect(span.tz("UTC").formatRange(spec)).toBe(oracle("en", "UTC", undefined, spec));
+      }
+    });
+
+    it("should format each call by its own locale, chronology and time zone when they alternate", () => {
+      const cases = [
+        ["fr", "Asia/Tokyo", undefined],
+        ["de", "Asia/Tokyo", undefined],
+        ["fr", "Europe/Paris", undefined],
+        ["fr", "Asia/Tokyo", "hebrew"],
+        ["fr", "Asia/Tokyo", "persian"],
+      ] as const;
+
+      for (const [locale, timeZone, calendar] of [...cases, ...cases]) {
+        const first = calendar ? yuga(start).chronology(calendar) : yuga(start);
+        const v = yuga.interval(first, yuga(end)).tz(timeZone).locale(locale);
+
+        expect(v.formatRange()).toBe(oracle(locale, timeZone, calendar));
+      }
+    });
+
+    it("should format the same after more distinct options than any cache could hold", () => {
+      const v = span.tz("UTC");
+      const early = [0, 1, 2, 3];
+      const write = (index: number) => v.formatRange(options(index));
+
+      for (const index of early)
+        expect(write(index)).toBe(oracle("en", "UTC", undefined, options(index)));
+
+      for (let index = 4; index < 1100; index++) write(index);
+
+      for (const index of [...early, 1099, 600])
+        expect(write(index)).toBe(oracle("en", "UTC", undefined, options(index)));
+    });
+  });
+});
