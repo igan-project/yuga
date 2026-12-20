@@ -114,7 +114,10 @@ describe("duration toLocaleString (against Intl.DurationFormat)", () => {
   });
 
   it("Should carry the sub-millisecond parts", () => {
-    for (const ms of [8_572_678.37, 1.001, 0.29, 4.35, 59_999.999, 12.345678]) {
+    for (const ms of [
+      8_572_678.37, 7999.9999999, 59_999.9999996, 999.9999996, 86_399_999.9999996, -4999.9999999,
+      1.001, 0.29, 4.35, 59_999.999, 12.345678,
+    ]) {
       for (const style of <const>["long", "short", "narrow", "digital"]) {
         expect(yuga.duration(ms).toLocaleString({ style })).toBe(
           new Intl.DurationFormat("en", { style }).format(yuga.duration(ms).toTemporal()!)

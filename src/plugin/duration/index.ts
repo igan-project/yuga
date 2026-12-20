@@ -455,19 +455,50 @@ class Duration {
     const wholeMs = truncate(milliseconds);
     const rest = Math.round((milliseconds - wholeMs) * 1e6);
     const carry = truncate(rest / 1e6);
+    let dayAdd = 0;
 
+    // NOTE: A carry that fills a part (`999.9999999` ms is a second) goes on up the parts, only
+    // where the rounding filled it, a part given as it is (`{ minutes: 90 }`) is kept.
+    const parts = [...result, wholeMs];
+    const sizes = [24, 60, 60, 1e3];
+    let up = 0;
+    let index = 3;
+
+    if (carry && Math.abs(wholeMs) < 1e3) {
+      parts[3] = wholeMs + carry;
+      up = carry;
+
+      while (
+        index > 0 &&
+        Math.abs(parts[index]!) === sizes[index]! &&
+        Math.abs(time[index]!) < sizes[index]!
+      ) {
+        parts[index] = 0;
+        parts[--index]! += up;
+      }
+    }
+
+    // NOTE: Hours that reach a day, when the hours were under one before the rounding.
+    const hours = parts[0]!;
+    const dayCarry = up && index === 0 && Math.abs(hours) === 24 && Math.abs(time[0]!) < 24;
+
+    result.length = 0;
     result.push(
-      wholeMs + carry,
+      dayCarry ? 0 : hours,
+      parts[1]!,
+      parts[2]!,
+      parts[3]!,
       truncate((rest % 1e6) / 1e3),
       truncate(rest % 1e3)
     );
+    dayAdd = dayCarry ? up : 0;
 
     try {
       return Temporal.Duration.from({
         years: d["y"] || 0,
         months: d["M"] || 0,
         weeks: d["w"] || 0,
-        days: d["d"] || 0,
+        days: dayAdd ? +d["d"]! + dayAdd : d["d"] || 0,
         hours: result[0]!,
         minutes: result[1]!,
         seconds: result[2]!,

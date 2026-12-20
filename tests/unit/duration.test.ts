@@ -316,6 +316,12 @@ describe("duration format and toISOString (against Day.js)", () => {
   });
 });
 
+const carried = (ms: number) => {
+  const one = yuga.duration(ms).toTemporal()!;
+
+  return [one.days, one.hours, one.minutes, one.seconds, one.milliseconds].join(",");
+};
+
 describe("duration toTemporal", () => {
   it("Should have the parts of the duration", () => {
     expect(yuga.duration({ years: 1, days: 2, hours: 3 }).toTemporal()!.toString()).toBe(
@@ -347,9 +353,24 @@ describe("duration toTemporal", () => {
     expect([one.milliseconds, one.microseconds, one.nanoseconds]).toEqual([678, 370, 0]);
   });
 
+  it("Should carry a rounded fraction up the parts it fills", () => {
+    expect(carried(7999.9999999)).toBe("0,0,0,8,0");
+    expect(carried(-4999.9999999)).toBe("0,0,0,-5,0");
+    expect(carried(59_999.9999996)).toBe("0,0,1,0,0");
+    expect(carried(999.9999996)).toBe("0,0,0,1,0");
+    expect(carried(86_399_999.9999996)).toBe("1,0,0,0,0");
+    expect(yuga.duration({ minutes: 90, milliseconds: 999.9999999 }).toTemporal()!.toString()).toBe(
+      "PT90M1S"
+    );
+  });
+
   it("Should never leave a field of 1000 or more below the milliseconds", () => {
     for (let index = 0; index < 20_000; index++) {
-      const ms = index * 7919 + (index % 997) / 1e3 + (index % 13) / 100;
+      const ms =
+        index * 7919 +
+        (index % 997) / 1e3 +
+        (index % 13) / 100 +
+        (index % 2 ? 0.9999999 : 0.9999996);
       const one = yuga.duration(ms).toTemporal()!;
 
       expect(Math.abs(one.microseconds)).toBeLessThan(1000);
