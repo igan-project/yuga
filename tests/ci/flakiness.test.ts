@@ -1,3 +1,4 @@
+// cspell:ignore ghcommit
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { parse } from "yaml";
@@ -114,8 +115,35 @@ describe("CI wiring", () => {
     const { ci, "ci-fork": fork } = config(".circleci/ci.yml").workflows;
     const pattern = { pattern: "^pull/[0-9]+$", value: "<< pipeline.git.branch >>" };
 
-    expect(ci?.when).toEqual({ not: { matches: pattern } });
+    const temp = { pattern: "^changesets-ghcommit-temp/.*", value: "<< pipeline.git.branch >>" };
+
+    expect(ci?.when).toEqual({ and: [{ not: { matches: pattern } }, { not: { matches: temp } }] });
     expect(fork?.when).toEqual({ matches: pattern });
+  });
+
+  it("should run the benchmarks on main, and on a pull request after an approval", () => {
+    const main = ["benchmarks", "benchmarks-report", "deploy-benchmarks"];
+
+    for (const workflow of ["ci", "ci-fork"]) {
+      const all = jobs(workflow);
+
+      expect(all["run-benchmarks"]).toMatchObject({ type: "approval" });
+
+      for (const name of main) {
+        expect(all[name]?.["filters"]).toEqual({ branches: { only: "main" } });
+        expect(all[`${name}-on-demand`]?.["filters"]).toEqual({ branches: { ignore: "main" } });
+      }
+
+      // NOTE: Only the benchmark jobs wait for the approval, and no other job for them: the checks
+      // that gate a release (and the reports) report while it's pending.
+      const benchmarks = new Set(Object.keys(all).filter((name) => name.includes("benchmarks")));
+      const others = Object.entries(all).filter(([name]) => !benchmarks.has(name));
+
+      expect(
+        others.flatMap(([, job]) => required(job)).filter((parent) => benchmarks.has(parent))
+      ).toEqual([]);
+      expect(required(all["benchmarks-on-demand"])).toContain("run-benchmarks");
+    }
   });
 
   it("should hold every job with a context of a forked pull request for the approval", () => {
