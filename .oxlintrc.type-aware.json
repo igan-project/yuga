@@ -1,0 +1,11 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  // NOTE: The rules that need type information, apart from `.oxlintrc.json`: `--type-aware` turns on every type-aware rule of
+  // a category, and `.oxlintrc.json` enables whole categories (967 `no-unsafe-type-assertion` alone). Add a rule here, not there.
+  "plugins": ["typescript"],
+  "categories": { "correctness": "off" },
+  "rules": {
+    // NOTE: An unawaited promise can't fail its test (`fc.assert` returns one since fast-check 5).
+    "typescript/no-floating-promises": "error"
+  }
+}

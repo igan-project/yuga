@@ -19,7 +19,7 @@ pnpm check
 | `pnpm test:raw`   | Unit tests only, without the bundle tests.                                                                  |
 | `pnpm bench`      | Bundle benchmarks (Vitest bench).                                                                           |
 | `pnpm check`      | Everything CI runs: tests, coverage, spell, lint, knip, format, types, build. Run it before a pull request. |
-| `pnpm lint`       | oxlint (`pnpm lint:fix` fixes what it can).                                                                 |
+| `pnpm lint`       | oxlint, then a type-aware pass for promises that aren't awaited (`pnpm lint:fix` fixes what it can).        |
 | `pnpm format`     | oxfmt, writes the files (`pnpm format:check` only checks).                                                  |
 | `pnpm spell`      | cspell over the repo and `.changeset/`. Add real words to `.cspell.json`.                                   |
 | `pnpm knip`       | Finds unused files, exports and dependencies.                                                               |
