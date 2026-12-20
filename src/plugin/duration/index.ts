@@ -437,17 +437,30 @@ class Duration {
     const time = [d["h"], d["m"], d["s"], d["ms"]].map((value) => +value! || 0);
     // NOTE: A fraction of hours, minutes, seconds or milliseconds spills into the next smaller part
     // (a microsecond, then a nanosecond), rounded to kill floating point noise.
-    const factors = [60, 60, 1e3, 1e3, 1e3];
+    const factors = [60, 60, 1e3];
     const result: number[] = [];
     let spill = 0;
 
-    for (let index = 0; index < 6; index++) {
+    for (let index = 0; index < 3; index++) {
       const value = (time[index] ?? 0) + spill;
       const whole = truncate(value);
 
-      result.push(index === 5 ? Math.round(value) : whole);
+      result.push(whole);
       spill = Math.round((value - whole) * factors[index]! * 1e6) / 1e6;
     }
+
+    // NOTE: The fraction of the milliseconds is rounded once to whole nanoseconds, then split by
+    // integer division, so `369.999999...` microseconds carry instead of leaving 1000 nanoseconds.
+    const milliseconds = (time[3] ?? 0) + spill;
+    const wholeMs = truncate(milliseconds);
+    const rest = Math.round((milliseconds - wholeMs) * 1e6);
+    const carry = truncate(rest / 1e6);
+
+    result.push(
+      wholeMs + carry,
+      truncate((rest % 1e6) / 1e3),
+      truncate(rest % 1e3)
+    );
 
     try {
       return Temporal.Duration.from({

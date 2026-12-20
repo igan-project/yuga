@@ -32,10 +32,12 @@ const limits: Record<string, number> = {
 
 /**
  * The balanced parts of a number of milliseconds, from the getters (the fraction of a millisecond
- * in microseconds).
+ * in microseconds and nanoseconds).
  */
 const balanced = (ms: number) => {
   const one = yuga.duration(ms);
+  // NOTE: The fraction in whole nanoseconds, split by integer division.
+  const nanoseconds = Math.round((one.milliseconds() % 1) * 1e6);
 
   return {
     years: one.years(),
@@ -45,7 +47,8 @@ const balanced = (ms: number) => {
     minutes: one.minutes(),
     seconds: one.seconds(),
     milliseconds: Math.trunc(one.milliseconds()),
-    microseconds: Math.round((one.milliseconds() % 1) * 1e3),
+    microseconds: Math.trunc(nanoseconds / 1e3),
+    nanoseconds: nanoseconds % 1e3,
   };
 };
 
@@ -108,6 +111,20 @@ describe("duration toLocaleString (against Intl.DurationFormat)", () => {
     expect(one.locale()).toBe(locale);
 
     expect(one.toLocaleString({ style })).toBe(result);
+  });
+
+  it("Should carry the sub-millisecond parts", () => {
+    for (const ms of [8_572_678.37, 1.001, 0.29, 4.35, 59_999.999, 12.345678]) {
+      for (const style of <const>["long", "short", "narrow", "digital"]) {
+        expect(yuga.duration(ms).toLocaleString({ style })).toBe(
+          new Intl.DurationFormat("en", { style }).format(yuga.duration(ms).toTemporal()!)
+        );
+      }
+    }
+
+    expect(yuga.duration(8_572_678.37).toLocaleString({ style: "long" })).toBe(
+      "2 hours, 22 minutes, 52 seconds, 678 milliseconds, 370 microseconds"
+    );
   });
 
   it("Should write the documented examples", () => {

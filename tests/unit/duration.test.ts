@@ -331,6 +331,33 @@ describe("duration toTemporal", () => {
     expect(yuga.duration(1, "month").toTemporal()!.toString()).toBe("P1M");
   });
 
+  it("Should carry the sub-millisecond parts in whole nanoseconds", () => {
+    const samples: [number, string][] = [
+      [8_572_678.37, "PT2H22M52.67837S"],
+      [1.001, "PT0.001001S"],
+      [0.29, "PT0.00029S"],
+      [-8_572_678.37, "-PT2H22M52.67837S"],
+      [4.35, "PT0.00435S"],
+    ];
+
+    for (const [ms, iso] of samples) expect(yuga.duration(ms).toTemporal()!.toString()).toBe(iso);
+
+    const one = yuga.duration(8_572_678.37).toTemporal()!;
+
+    expect([one.milliseconds, one.microseconds, one.nanoseconds]).toEqual([678, 370, 0]);
+  });
+
+  it("Should never leave a field of 1000 or more below the milliseconds", () => {
+    for (let index = 0; index < 20_000; index++) {
+      const ms = index * 7919 + (index % 997) / 1e3 + (index % 13) / 100;
+      const one = yuga.duration(ms).toTemporal()!;
+
+      expect(Math.abs(one.microseconds)).toBeLessThan(1000);
+      expect(Math.abs(one.nanoseconds)).toBeLessThan(1000);
+      expect(Math.abs(one.milliseconds)).toBeLessThan(1000);
+    }
+  });
+
   it("Should spill fractions of the time parts into smaller parts", () => {
     const temporal = yuga.duration({ hours: 1.5, seconds: 0.25 }).toTemporal()!;
 
