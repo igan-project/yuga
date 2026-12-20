@@ -1191,6 +1191,15 @@ describe("duration humanize thresholds name their unit in any spelling", () => {
   });
 });
 
+const totalMs = (parts: Record<string, number>) =>
+  yuga.duration(parts).toTemporal()!.total({ unit: "milliseconds", relativeTo: "2024-01-01" });
+
+const temporalParts = (input: Record<string, number>) => {
+  const { days, hours, minutes, seconds, milliseconds } = yuga.duration(input).toTemporal()!;
+
+  return { days, hours, minutes, seconds, milliseconds };
+};
+
 describe("duration mutation gaps", () => {
   it("Should format SSS with milliseconds", () => {
     expect(yuga.duration(1234).format("SSS")).toBe("234");
@@ -1224,5 +1233,81 @@ describe("duration mutation gaps", () => {
 
   it("Should fall back to 0 for an undefined part", () => {
     expect(yuga.duration({ hours: undefined, minutes: 5 }).format("H:m")).toBe("0:5");
+  });
+
+  it("Should format with the default for a template that isn't a non-empty string", () => {
+    for (const template of [5, true, {}, null, "", undefined]) {
+      expect(yuga.duration(5000).format(<never>template)).toBe("0000-00-00T00:00:05");
+    }
+  });
+
+  it("Should give the invalid text for an invalid duration, rounded or not", () => {
+    const invalid = yuga.duration(NaN);
+
+    expect(invalid.humanize({ round: false })).toBe(invalid.humanize());
+    expect(invalid.humanize({ round: false, withSuffix: true })).toBe(invalid.humanize(true));
+  });
+
+  it("Should not read milliseconds that fill the rounding as a carry", () => {
+    // NOTE: The seconds' fraction rounds to 1000 milliseconds, nothing to carry up.
+    expect(yuga.duration({ seconds: 0.9999999996 }).toTemporal()!.total("seconds")).toBeCloseTo(
+      1,
+      9
+    );
+  });
+
+  it("Should stop a carry at a part given past its size", () => {
+    expect(totalMs({ seconds: -61, milliseconds: 999.9999999 })).toBeCloseTo(-60000, 3);
+  });
+
+  it("Should carry a rounded fraction up through the parts and into the days", () => {
+    const zero = { days: 0, hours: 0, minutes: 0, seconds: 0, milliseconds: 0 };
+
+    expect(
+      temporalParts({ hours: 23, minutes: 59, seconds: 59, milliseconds: 999.9999999 })
+    ).toEqual({
+      ...zero,
+      days: 1,
+    });
+    expect(
+      temporalParts({ days: 2, hours: 23, minutes: 59, seconds: 59, milliseconds: 999.9999999 })
+    ).toEqual({ ...zero, days: 3 });
+    expect(
+      temporalParts({ hours: 5, minutes: 59, seconds: 59, milliseconds: 999.9999999 })
+    ).toEqual({
+      ...zero,
+      hours: 6,
+    });
+    expect(temporalParts({ hours: 5, milliseconds: 999.9999999 })).toEqual({
+      ...zero,
+      hours: 5,
+      seconds: 1,
+    });
+    expect(
+      temporalParts({ hours: -25, minutes: 59, seconds: 59, milliseconds: 999.9999999 })
+    ).toEqual({
+      ...zero,
+      hours: -24,
+    });
+  });
+
+  it("Should clamp a date of another calendar once, in any zone", () => {
+    const parts = { years: 1, months: 1, days: 1 };
+
+    for (const [base, zone] of [
+      ["2024-02-29T10:00", "UTC"],
+      ["2024-02-29T01:00", "Pacific/Auckland"],
+      ["2024-02-29T23:00", "America/Los_Angeles"],
+    ] as const) {
+      expect([
+        base,
+        zone,
+        +yuga.tz(base, zone).chronology("japanese").add(yuga.duration(parts)),
+      ]).toEqual([
+        base,
+        zone,
+        Temporal.ZonedDateTime.from(`${base}[${zone}][u-ca=japanese]`).add(parts).epochMilliseconds,
+      ]);
+    }
   });
 });
