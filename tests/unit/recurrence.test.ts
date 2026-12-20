@@ -5377,10 +5377,10 @@ describe("humanize (#388)", () => {
     );
 
     // NOTE: toText writes "last" for any negative position ("-2FR" is "last Friday"), yuga says "2nd
-    // last". Both put the positions from the start of the period first, in the order given, yuga's
+    // to last". Both put the positions from the start of the period first, in the order given, yuga's
     // sorted: positive ones, then negative ones.
     expect(rule.humanize()).toBe(
-      "every month on 2nd last Friday and last Monday on the 2nd and 3rd last day of the month at 9:30 AM EST"
+      "every month on 2nd to last Friday and last Monday on the 2nd and 3rd to last day of the month at 9:30 AM EST"
     );
     // NOTE: toText writes "week starts on" when the rule has a `WKST`, yuga when it isn't Monday
     // (the default is not told from a `WKST=MO`).
@@ -5493,6 +5493,20 @@ describe("humanize (#388)", () => {
     expect(at("FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR").humanize({ zone: false })).toBe(
       "chaque jour de semaine à 09:30"
     );
+  });
+
+  it("should take the words added to a locale built from Intl, the rest staying English", () => {
+    yuga.locale("fr", { recurrence: { every: "chaque", and: "et" } } as never);
+
+    try {
+      const rule = yuga
+        .recurrence("DTSTART;TZID=UTC:20250106T093000\nRRULE:FREQ=WEEKLY;BYDAY=MO,WE")
+        .locale("fr");
+
+      expect(rule.humanize({ zone: false })).toBe("chaque semaine on lundi et mercredi at 09:30");
+    } finally {
+      yuga.locale("en");
+    }
   });
 
   it("should never throw, and always give a string", async () => {

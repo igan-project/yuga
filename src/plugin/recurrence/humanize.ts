@@ -70,9 +70,13 @@ declare module "yugajs" {
        */
       and: string;
       /**
-       * The last (`"last Friday"`), `"2nd last"` for the second.
+       * The last (`"last Friday"`).
        */
       last: string;
+      /**
+       * After the ordinal of a position from the end (`"2nd to last Friday"`).
+       */
+      toLast: string;
     }
 
     export interface Locale {
@@ -126,6 +130,7 @@ const words: yugaType.RecurrenceWords = {
   dates: "dates",
   and: "and",
   last: "last",
+  toLast: "to last",
   startingFrom: "starting from %s",
 };
 
@@ -154,7 +159,7 @@ export const humanize = (
     n < 0
       ? n === -1
         ? w.last
-        : `${String(locale.ordinal(-n)).replace(/^\[|]$/g, "")} ${w.last}`
+        : `${String(locale.ordinal(-n)).replace(/^\[|]$/g, "")} ${w.toLast}`
       : String(locale.ordinal(n)).replace(/^\[|]$/g, "");
   // NOTE: The positions from the start of the period first, then the ones from its end (the options
   // are sorted the other way, `-1` first).
