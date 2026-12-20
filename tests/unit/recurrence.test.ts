@@ -1,10 +1,12 @@
-// cspell:ignore BYEASTER VEVENT VTODO VALARM valarm nrrule lundi Dezember Dienstag Monate dimanche jeudi vendredi février juillet août avril décembre novembre octobre septembre mois semaine semaines chaque tous toutes fois partir jusqu totext مارس شهران ديسمبر الثلاثاء März مايو juin dans
+// cspell:ignore BYEASTER VEVENT VTODO VALARM valarm nrrule lundi Dezember Dienstag Monate dimanche jeudi vendredi février juillet août avril décembre novembre octobre septembre mois semaine semaines chaque tous toutes fois partir jusqu totext مارس شهران ديسمبر الثلاثاء März مايو juin dans WEEKNO SETPOS
 import { chronology } from "@/extension/chronology/index.js";
 import { yuga } from "@/index.js";
+import { plainDateSupport } from "@/extension/plain-date-support/index.js";
 import { duration as durations } from "@/plugin/duration/index.js";
 import { recurrence } from "@/plugin/recurrence/index.js";
 import { fc, test } from "@fast-check/vitest";
 import { toText } from "rrule-temporal/totext";
+import { RRuleTemporal } from "rrule-temporal";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { checkRatio, inspect, stubSystemZone } from "./helpers.js";
 
@@ -19,6 +21,7 @@ declare global {
   }
 }
 yuga.extend(chronology);
+yuga.extend(plainDateSupport);
 
 const paris = (input: string) => yuga.tz(input, "Europe/Paris");
 const iso = (list: readonly yuga.Yuga[]) => list.map((date) => date.format("YYYY-MM-DDTHH:mm:ssZ"));
@@ -141,10 +144,10 @@ const expectInvalid = (rule: yuga.Recurrence) => {
   expect(rule.all()).toEqual([]);
   expect(rule.all(5)).toEqual([]);
   expect(rule.between("2000-01-01", "2100-01-01", true)).toEqual([]);
-  expect(rule.occurrences("2024-01-01").toArray()).toEqual([]);
+  expect(rule.iterate("2024-01-01").toArray()).toEqual([]);
   expect(rule.next("2000-01-01")).toBeNull();
   expect(rule.previous("2100-01-01")).toBeNull();
-  expect(rule.includes("2024-01-01")).toBe(false);
+  expect(rule.contains("2024-01-01")).toBe(false);
   expect(rule.count()).toBe(0);
   expect(rule.locale()).toBe(yuga.locale());
   expect(rule.locale("fr")).toBe(rule);
@@ -412,7 +415,7 @@ describe("Parsing", () => {
 
     expect(zoned.all()[0]!.toISOString()).toBe("2023-12-31T15:00:00.000Z");
     expect(zoned.toString()).toBe(
-      "DTSTART;VALUE=DATE;TZID=Asia/Tokyo:20240101\nRRULE:FREQ=DAILY;COUNT=1"
+      "DTSTART;VALUE=DATE:20240101\nRRULE:FREQ=DAILY;COUNT=1\nX-YUGA-TZID:Asia/Tokyo"
     );
   });
 
@@ -733,8 +736,8 @@ describe("Querying", () => {
     expect(rule.previous("garbage")).toBeNull();
     expect(rule.between("garbage", "2024-02-01")).toEqual([]);
     expect(rule.between("2024-01-01", "garbage")).toEqual([]);
-    expect(rule.occurrences("garbage").toArray()).toEqual([]);
-    expect(rule.includes("garbage")).toBe(false);
+    expect(rule.iterate("garbage").toArray()).toEqual([]);
+    expect(rule.contains("garbage")).toBe(false);
   });
 
   it("should list the occurrences between two dates", () => {
@@ -763,20 +766,20 @@ describe("Querying", () => {
     }
 
     expect(seen).toEqual(["2024-01-01", "2024-01-03", "2024-01-05", "2024-01-12"]);
-    expect(local(rule.occurrences("2024-01-12 09:00").take(2).toArray())).toEqual([
+    expect(local(rule.iterate("2024-01-12 09:00").take(2).toArray())).toEqual([
       "2024-01-12 09:00",
       "2024-01-15 09:00",
     ]);
-    expect(local(rule.occurrences().take(1).toArray())).toEqual(["2024-01-01 09:00"]);
+    expect(local(rule.iterate().take(1).toArray())).toEqual(["2024-01-01 09:00"]);
   });
 
   it("should check whether a date is an occurrence", () => {
-    expect(rule.includes("2024-01-05 09:00")).toBe(true);
-    expect(rule.includes("2024-01-03 12:00")).toBe(true);
-    expect(rule.includes("2024-01-08 09:00")).toBe(false);
-    expect(rule.includes("2024-01-05 09:01")).toBe(false);
-    expect(rule.includes("2040-01-07 09:00")).toBe(false);
-    expect(rule.with({ count: 1 }).includes("2030-01-01")).toBe(false);
+    expect(rule.contains("2024-01-05 09:00")).toBe(true);
+    expect(rule.contains("2024-01-03 12:00")).toBe(true);
+    expect(rule.contains("2024-01-08 09:00")).toBe(false);
+    expect(rule.contains("2024-01-05 09:01")).toBe(false);
+    expect(rule.contains("2040-01-07 09:00")).toBe(false);
+    expect(rule.with({ count: 1 }).contains("2030-01-01")).toBe(false);
   });
 
   it("should list the first `maxOccurrences` of a rule without an end", () => {
@@ -897,7 +900,7 @@ describe("Querying", () => {
       "2024-01-22 09:30",
       "2024-01-29 09:30",
     ]);
-    expect(local(subject.occurrences(start).take(2).toArray())).toEqual([
+    expect(local(subject.iterate(start).take(2).toArray())).toEqual([
       "2024-01-15 09:30",
       "2024-01-22 09:30",
     ]);
@@ -1528,10 +1531,11 @@ describe("Time zones and all-day rules", () => {
 
     expect(local(rule.all())).toEqual(["2024-01-01 00:00", "2024-01-10 00:00"]);
     expect(rule.toString()).toBe(
-      "DTSTART;VALUE=DATE;TZID=Europe/Paris:20240101\n" +
+      "DTSTART;VALUE=DATE:20240101\n" +
         "RRULE:FREQ=DAILY;COUNT=2\n" +
-        "RDATE;VALUE=DATE;TZID=Europe/Paris:20240110\n" +
-        "EXDATE;VALUE=DATE;TZID=Europe/Paris:20240102"
+        "RDATE;VALUE=DATE:20240110\n" +
+        "EXDATE;VALUE=DATE:20240102\n" +
+        "X-YUGA-TZID:Europe/Paris"
     );
   });
 
@@ -1542,7 +1546,7 @@ describe("Time zones and all-day rules", () => {
 
     expect(local(rule.all())).toEqual(["2024-01-01 00:00", "2024-01-02 00:00"]);
     expect(rule.toString()).toBe(
-      "DTSTART;VALUE=DATE;TZID=America/New_York:20240101\nRRULE:FREQ=DAILY;COUNT=2"
+      "DTSTART;VALUE=DATE:20240101\nRRULE:FREQ=DAILY;COUNT=2\nX-YUGA-TZID:America/New_York"
     );
   });
 
@@ -1553,8 +1557,8 @@ describe("Time zones and all-day rules", () => {
     );
     const text = rule.toString();
 
-    // NOTE: A day has no `Z`, so UTC is a `TZID`.
-    expect(text).toBe("DTSTART;VALUE=DATE;TZID=UTC:20200101\nRRULE:FREQ=DAILY;COUNT=3");
+    // NOTE: A day has no `Z` (nor a `TZID`, RFC 5545 3.2.19), so UTC is an `X-YUGA-TZID`.
+    expect(text).toBe("DTSTART;VALUE=DATE:20200101\nRRULE:FREQ=DAILY;COUNT=3\nX-YUGA-TZID:UTC");
 
     try {
       for (const zone of ["UTC", "America/New_York", "Pacific/Chatham"]) {
@@ -2651,7 +2655,7 @@ describe("Never throwing", () => {
     ["FREQ=MONTHLY;BYDAY=60MO", { starts, args }],
     ["FREQ=SECONDLY;COUNT=999999999", { starts, args }],
   ])("should end every query fast: %s", (text, sweep) => {
-    const queries = ["next", "previous", "between", "all", "includes", "count"] as const;
+    const queries = ["next", "previous", "between", "all", "contains", "count"] as const;
     // NOTE: None throws, and none does more than 60 times the work of expanding 10,000 occurrences.
     // The most is `all()` of an endless rule, run to `maxOccurrences`.
     const base = workOf(yuga.recurrence({ freq: "minutely", count: 1e4 }, "2024-01-01"), (rule) =>
@@ -3247,7 +3251,9 @@ describe("Durations (#302)", () => {
     const b = a.with({ duration: "PT3H" });
 
     expect(iso(b.all())).toEqual(iso(a.all()));
-    expect(b.includes("2024-01-01 11:00")).toBe(false);
+    // NOTE: A date inside a window is in the rule, the occurrences are the same.
+    expect(b.contains("2024-01-01 11:00")).toBe(true);
+    expect(b.contains("2024-01-01 13:00")).toBe(false);
     expect(b.between("2023-12-31", "2024-01-08")).toHaveLength(1);
   });
 
@@ -3984,6 +3990,9 @@ const noonInstants = (end?: string) =>
 const zoneRule = (zone: string, options: yuga.RecurrenceOptions, start: string) =>
   yuga.recurrence(options, yuga.tz(start, zone));
 
+const countedDaily = (count: number) => utcRule({ freq: "daily", count }, "2024-01-01 00:00");
+const countedHourly = (count: number) => utcRule({ freq: "hourly", count }, "2024-01-01 00:00");
+
 const instant = (epoch: number) =>
   yuga.recurrence({ freq: "daily", count: 1 }, yuga.tz(epoch, "UTC"));
 
@@ -4329,7 +4338,7 @@ describe("conflicts by calculation", () => {
     });
   });
 
-  it("should give up on a count too long to count, without generating", () => {
+  it("should decide a count too long to list, without generating", () => {
     const long = utcRule({ freq: "secondly", count: 999999999 }, "2024-01-01 00:00");
     const hourly = utcRule({ freq: "hourly", count: 999999999 }, "2024-01-01 00:00");
 
@@ -4337,9 +4346,8 @@ describe("conflicts by calculation", () => {
 
     expect(long.conflicts(hourly)).toMatchObject({
       method: "calculated",
-      conflict: false,
-      decided: false,
-      at: null,
+      conflict: true,
+      decided: true,
     });
     expect(hooks.work).toBe(0);
   });
@@ -4774,6 +4782,129 @@ describe("conflicts by calculation", () => {
 
     expect(hooks.work).toBe(0);
   });
+
+  it("should read a count whose last occurrence is past the last date as without an end", () => {
+    const probe = "2030-01-01T00:00:00Z";
+    const cases: [string, yuga.RecurrenceOptions, string, boolean][] = [
+      ["UTC", { freq: "daily", count: 999999999 }, "2024-01-01 00:00", true],
+      ["UTC", { freq: "weekly", byDay: ["MO"], count: 999999999 }, "2024-01-01 00:00", false],
+      ["UTC", { freq: "daily", count: 999999999, interval: 999 }, "2024-01-01 00:00", false],
+      [
+        "UTC",
+        { freq: "weekly", count: 999999999, interval: 53, byDay: ["MO", "TU"] },
+        "2024-01-01 00:00",
+        false,
+      ],
+      ["UTC", { freq: "daily", count: 1e8 }, "2024-01-01 00:00", true],
+      ["UTC", { freq: "weekly", count: 1e8 }, "2024-01-01 00:00", false],
+      ["Asia/Kolkata", { freq: "daily", count: 999999999 }, "2024-01-01 00:00", true],
+      [
+        "Pacific/Chatham",
+        { freq: "monthly", interval: 11, byMonthDay: [31], count: 999999999 },
+        "2024-01-01 00:00",
+        false,
+      ],
+      [
+        "Pacific/Chatham",
+        { freq: "daily", byMonth: [2], byMonthDay: [29], count: 999999999 },
+        "2024-01-01 00:00",
+        false,
+      ],
+      [
+        "Pacific/Chatham",
+        { freq: "yearly", byWeekNo: [53], byDay: ["MO"], count: 999999999 },
+        "2024-01-01 00:00",
+        false,
+      ],
+      ["UTC", { freq: "daily", count: 999999999 }, "5000-03-03 00:00", false],
+    ];
+
+    for (const [zone, options, start, want] of cases) {
+      const rule = zoneRule(zone, options, start);
+
+      // NOTE: Midnight of 2030-01-01 in the rule's zone.
+      expect(rule.contains(zone === "Asia/Kolkata" ? "2030-01-01T00:00:00+05:30" : probe)).toBe(
+        want
+      );
+    }
+
+    // NOTE: A last occurrence in the last millennia of the range is found (a midpoint of two epochs
+    // there isn't exact in a sum), and bounds the rule.
+    const first = Date.UTC(2024, 0, 1);
+
+    for (const count of [6e7, 8e7, 9.9e7]) {
+      const bounded = utcRule({ freq: "daily", count }, "2024-01-01 00:00");
+      const last = first + (count - 1) * 864e5;
+
+      expect(bounded.contains(probe)).toBe(true);
+      expect(bounded.contains(last)).toBe(true);
+      expect(bounded.contains(last + 864e5)).toBe(false);
+    }
+
+    // NOTE: An occurrence far past 2030 is one as well.
+    expect(
+      utcRule({ freq: "daily", count: 999999999 }, "2024-01-01 00:00").contains(
+        "2500-06-01T00:00:00Z"
+      )
+    ).toBe(true);
+  }, 2000);
+
+  it("should find a last occurrence at the very end of the range", () => {
+    const chatham = (count: number) =>
+      zoneRule("Pacific/Chatham", { freq: "daily", count }, "2024-01-01 00:00");
+
+    // NOTE: The last date, 8.64e15, is the 99,980,278th day (the 2,399,526,649th hour): included.
+    expect(countedDaily(99980278).contains(8.64e15)).toBe(true);
+    expect(countedDaily(99980278).contains(8.64e15 - 36e5)).toBe(false);
+    expect(countedHourly(2399526649).contains(8.64e15)).toBe(true);
+    expect(countedHourly(2399526649).contains(8.64e15 - 18e5)).toBe(false);
+
+    // NOTE: One less ends a day before, and the date at the end is not one of its occurrences.
+    expect(countedDaily(99980277).contains(8639999913600000)).toBe(true);
+    expect(countedDaily(99980277).contains(8.64e15)).toBe(false);
+    expect(countedHourly(2399526648).contains(8639999996400000)).toBe(true);
+    expect(countedHourly(2399526648).contains(8.64e15)).toBe(false);
+
+    // NOTE: One more has no last date (it would be past the range): without an end, as no count.
+    for (const probe of ["2030-01-01T00:00:00Z", 8639999913600000, 8.64e15]) {
+      expect(countedDaily(99980279).contains(probe)).toBe(
+        utcRule({ freq: "daily" }, "2024-01-01 00:00").contains(probe)
+      );
+      expect(countedHourly(2399526650).contains(probe)).toBe(
+        utcRule({ freq: "hourly" }, "2024-01-01 00:00").contains(probe)
+      );
+    }
+
+    // NOTE: In a zone, the last occurrence is a local midnight (12:45 ahead).
+    expect(chatham(99980277).contains(8639999867700000)).toBe(true);
+    expect(chatham(99980277).contains(8639999954100000)).toBe(false);
+    expect(chatham(99980278).contains(8639999954100000)).toBe(true);
+    expect(chatham(99980278).contains(8639999954100000 - 864e5)).toBe(true);
+    expect(chatham(99980279).contains(8639999954100000)).toBe(
+      zoneRule("Pacific/Chatham", { freq: "daily" }, "2024-01-01 00:00").contains(8639999954100000)
+    );
+  }, 2000);
+
+  it("should count and conflict a count past the last date without hanging", () => {
+    const long = utcRule({ freq: "daily", count: 999999999 }, "2024-01-01 00:00");
+    const other = utcRule({ freq: "weekly", byDay: ["MO"] }, "2024-01-01 00:00");
+
+    expect(long.conflicts(other)).toMatchObject({ conflict: true, decided: true });
+    // NOTE: Listed as far as `maxOccurrences` (100,000 by default).
+    expect(long.count()).toBe(100000);
+  }, 2000);
+
+  it("should decide a conflict at the start of a count that ends thousands of years later", () => {
+    const start = "2024-01-01 00:00";
+    const weekly = zoneRule("Pacific/Chatham", { freq: "weekly", byDay: ["MO"] }, start);
+
+    // NOTE: A time zone with a clock change each year has too many transitions to search in full.
+    for (const count of [1e7, 1e8, 999999999, 1e10]) {
+      expect(
+        zoneRule("Pacific/Chatham", { freq: "hourly", count }, start).conflicts(weekly)
+      ).toMatchObject({ conflict: true, decided: true });
+    }
+  }, 5000);
 
   it("should skip whole cycles of a long COUNT of a calendar rule", () => {
     const long = utcRule({ freq: "daily", byMonth: [1, 2], count: 60000 }, "2024-01-01 09:00");
@@ -5622,5 +5753,943 @@ describe("humanize (#388)", () => {
       ),
       { numRuns: 300 }
     );
+  });
+});
+
+const york = (input: string) => yuga.tz(input, "America/New_York");
+
+const weekly = (options: Partial<yuga.RecurrenceOptions>, start: string) =>
+  yuga.recurrence({ freq: "weekly", ...options }, york(start));
+
+describe("contains with a unit", () => {
+  it("should read the unit in the rule's time zone", () => {
+    // NOTE: Fridays at 09:00 in New York, the day is New York's whatever the system's zone.
+    const rule = weekly({}, "2024-01-05 09:00");
+
+    expect(rule.contains(york("2024-01-05 00:00"), "day")).toBe(true);
+    expect(rule.contains(york("2024-01-05 23:59:59"), "day")).toBe(true);
+    expect(rule.contains("2024-01-06T04:59:59Z", "day")).toBe(true);
+    expect(rule.contains("2024-01-06T05:00:00Z", "day")).toBe(false);
+    expect(rule.contains("2024-01-05T04:59:59Z", "day")).toBe(false);
+    expect(rule.contains(york("2024-01-06 12:00"), "day")).toBe(false);
+    expect(rule.contains(york("2024-01-12 18:00"), "day")).toBe(true);
+    expect(rule.contains(york("2024-01-05 09:00"))).toBe(true);
+    expect(rule.contains(york("2024-01-05 10:00"))).toBe(false);
+  });
+
+  it("should read an hour, a month and a year", () => {
+    const rule = weekly({}, "2024-01-05 09:30");
+
+    expect(rule.contains(york("2024-01-05 09:59"), "hour")).toBe(true);
+    expect(rule.contains(york("2024-01-05 10:00"), "hour")).toBe(false);
+    expect(rule.contains(york("2024-01-05 09:00"), "hour")).toBe(true);
+    expect(rule.contains(york("2024-03-20"), "month")).toBe(true);
+    expect(rule.contains(york("2024-03-20"), "year")).toBe(true);
+    expect(rule.contains(york("2023-12-31 23:59"), "year")).toBe(false);
+    expect(rule.contains(york("2023-12-31 23:59"), "month")).toBe(false);
+    // NOTE: January 1 is before the first Friday, the 5th.
+    expect(rule.contains(york("2024-01-01"), "day")).toBe(false);
+    expect(rule.contains(york("2024-01-01"), "month")).toBe(true);
+  });
+
+  it("should start the week on the locale's first day", () => {
+    // NOTE: Sundays, January 7. The week of Saturday the 6th starts on Sunday the 7th in `en`
+    // (without the 7th), on Monday the 1st in `fr` (with it), and `isoWeek` starts on Monday.
+    const sunday = weekly({}, "2024-01-07 10:00");
+    const french = sunday.locale("fr");
+
+    expect(sunday.locale()).not.toBe("fr");
+    expect(sunday.contains(york("2024-01-06 12:00"), "week")).toBe(false);
+    expect(sunday.contains(york("2024-01-08 12:00"), "week")).toBe(true);
+    expect(french.contains(york("2024-01-06 12:00"), "week")).toBe(true);
+    expect(french.contains(york("2024-01-08 12:00"), "week")).toBe(true);
+    expect(sunday.contains(york("2024-01-06 12:00"), "isoWeek")).toBe(true);
+    expect(sunday.contains(york("2024-01-08 12:00"), "isoWeek")).toBe(true);
+    expect(french.contains(york("2024-01-01 00:00"), "week")).toBe(true);
+    expect(french.contains(york("2023-12-31 23:59"), "week")).toBe(false);
+  });
+
+  it("should read the days of a daylight saving change", () => {
+    // NOTE: 2024-03-10 is 23 hours long in New York, 2024-11-03 is 25.
+    const spring = weekly({}, "2024-03-10 00:30");
+    const fall = weekly({}, "2024-11-03 23:45");
+    const late = weekly({}, "2024-03-17 23:45");
+
+    expect(spring.contains(york("2024-03-10 23:59:59"), "day")).toBe(true);
+    expect(spring.contains(york("2024-03-11 00:00"), "day")).toBe(false);
+    expect(spring.contains("2024-03-10T04:59:59Z", "day")).toBe(false);
+    expect(spring.contains("2024-03-10T05:00:00Z", "day")).toBe(true);
+    expect(fall.contains("2024-11-04T04:59:59Z", "day")).toBe(true);
+    expect(fall.contains("2024-11-03T03:59:59Z", "day")).toBe(false);
+    expect(late.contains("2024-03-18T03:59:59Z", "day")).toBe(true);
+    expect(late.contains("2024-03-18T04:00:00Z", "day")).toBe(false);
+
+    // NOTE: 02:30 is in the gap of the 10th: the occurrence is read with the offset before it.
+    const gap = yuga.recurrence(
+      { freq: "daily", byHour: [2], byMinute: [30] },
+      york("2024-03-09 02:30")
+    );
+
+    expect(gap.contains(york("2024-03-10 12:00"), "day")).toBe(true);
+    expect(gap.contains(york("2024-03-10 12:00"), "hour")).toBe(false);
+    expect(gap.contains(york("2024-11-03 12:00"), "day")).toBe(true);
+  });
+
+  it("should read all-day rules by their day", () => {
+    const rule = weekly({ allDay: true, byDay: ["MO"] }, "2024-01-01 00:00");
+
+    expect(rule.contains(york("2024-01-08 15:00"), "day")).toBe(true);
+    expect(rule.contains(york("2024-01-09 00:00"), "day")).toBe(false);
+    expect(rule.contains(york("2024-01-07 23:59"), "day")).toBe(false);
+    // NOTE: An all-day occurrence lasts the day (RFC 5545): a moment of it is in the rule.
+    expect(rule.contains(york("2024-01-08 15:00"))).toBe(true);
+    expect(rule.contains(york("2024-01-08 00:00"))).toBe(true);
+    expect(rule.contains(york("2024-01-09 00:00"))).toBe(false);
+    expect(rule.contains(york("2024-01-07 23:59:59"))).toBe(false);
+    // NOTE: An explicit duration wins, PT0S is an instant.
+    expect(rule.with({ duration: "PT0S" }).contains(york("2024-01-08 15:00"))).toBe(false);
+    expect(rule.with({ duration: "P2D" }).contains(york("2024-01-09 15:00"))).toBe(true);
+  });
+
+  it("should read the day of an all-day rule on a daylight saving change", () => {
+    const rule = weekly({ allDay: true }, "2024-03-10 00:00");
+
+    expect(rule.contains("2024-03-10T04:59:59Z")).toBe(false);
+    expect(rule.contains("2024-03-10T05:00:00Z")).toBe(true);
+    // NOTE: A day of 23 hours: it ends at midnight of the 11th, 04:00Z.
+    expect(rule.contains("2024-03-11T03:59:59Z")).toBe(true);
+    expect(rule.contains("2024-03-11T04:00:00Z")).toBe(false);
+  });
+
+  it("should answer by the rule's count, not by the occurrences all() lists", () => {
+    const start = york("2024-01-01 09:00");
+    const long = yuga.recurrence({ freq: "daily", count: 150000 }, start);
+    const day120k = start.add(119999, "d");
+
+    expect(long.all()).toHaveLength(1e5);
+    expect(long.contains(day120k)).toBe(true);
+    expect(long.contains(day120k, "day")).toBe(true);
+    expect(long.contains(start.add(149999, "d"))).toBe(true);
+    expect(long.contains(start.add(150000, "d"))).toBe(false);
+    expect(long.contains(start.add(150000, "d"), "day")).toBe(false);
+
+    const small = yuga.recurrence({ freq: "daily", count: 20, maxOccurrences: 5 }, start);
+
+    expect(small.contains(start.add(9, "d"))).toBe(true);
+    expect(small.contains(start.add(19, "d"))).toBe(true);
+    expect(small.contains(start.add(20, "d"))).toBe(false);
+    expect(small.with({ except: [start.add(9, "d")] }).contains(start.add(9, "d"))).toBe(false);
+
+    // NOTE: The first Monday or Tuesday of each month, 30 of them.
+    const picks = yuga.recurrence(
+      { freq: "monthly", byDay: ["MO", "TU"], bySetPos: [1], count: 30, maxOccurrences: 5 },
+      start
+    );
+
+    expect(picks.contains(york("2026-03-02 09:00"))).toBe(true);
+    expect(picks.contains(york("2026-03-02 09:00"), "day")).toBe(true);
+    expect(picks.contains(york("2026-07-06 09:00"), "day")).toBe(false);
+    expect(
+      yuga.recurrence({ freq: "secondly", count: 999999999 }, start).contains(start.add(1e6, "s"))
+    ).toBe(true);
+  });
+
+  it("should leave out the exceptions and add the dates", () => {
+    const rule = yuga.recurrence(
+      {
+        freq: "daily",
+        count: 10,
+        except: [york("2024-01-02 09:00")],
+        dates: [york("2024-01-20 12:00"), york("2024-03-05 12:00")],
+      },
+      york("2024-01-01 09:00")
+    );
+
+    expect(rule.contains(york("2024-01-02 12:00"), "day")).toBe(false);
+    expect(rule.contains(york("2024-01-03 12:00"), "day")).toBe(true);
+    expect(rule.contains(york("2024-01-20 23:00"), "day")).toBe(true);
+    expect(rule.contains(york("2024-01-19 23:00"), "day")).toBe(false);
+    expect(rule.contains(york("2024-03-01"), "month")).toBe(true);
+    expect(rule.contains(york("2024-02-15"), "month")).toBe(false);
+    expect(rule.contains(york("2024-03-05 12:00"))).toBe(true);
+  });
+
+  it("should stop at the count and the until", () => {
+    const counted = yuga.recurrence({ freq: "daily", count: 3 }, york("2024-01-01 09:00"));
+    const ended = yuga.recurrence(
+      { freq: "daily", until: york("2024-01-03 09:00") },
+      york("2024-01-01 09:00")
+    );
+
+    for (const rule of [counted, ended]) {
+      expect(rule.contains(york("2024-01-03 20:00"), "day")).toBe(true);
+      expect(rule.contains(york("2024-01-04 08:00"), "day")).toBe(false);
+      expect(rule.contains(york("2024-02-15"), "month")).toBe(false);
+      expect(rule.contains(york("2024-01-15"), "month")).toBe(true);
+      expect(rule.contains(york("2023-12-31 12:00"), "day")).toBe(false);
+      expect(rule.contains(york("2024-06-01"), "year")).toBe(true);
+      expect(rule.contains(york("2025-06-01"), "year")).toBe(false);
+    }
+  });
+
+  it("should answer a sparse rule without generating its days", () => {
+    const leap = yuga.recurrence(
+      { freq: "yearly", byMonth: [2], byMonthDay: [29] },
+      york("2024-02-29 09:00")
+    );
+
+    expect(leap.contains(york("2025-02-10"), "month")).toBe(false);
+    expect(leap.contains(york("2028-02-10"), "month")).toBe(true);
+    expect(leap.contains(york("2028-02-29 20:00"), "day")).toBe(true);
+    expect(leap.contains(york("2028-02-28 20:00"), "day")).toBe(false);
+  });
+
+  it("should be false for what it can't read, without throwing", () => {
+    const rule = weekly({}, "2024-01-05 09:00");
+
+    expect(rule.contains("garbage", "day")).toBe(false);
+    expect(rule.contains(null as never, "day")).toBe(false);
+    expect(rule.contains(york("2024-01-05 09:00"), "fortnight" as never)).toBe(false);
+    expect(rule.contains(york("2024-01-05 09:00"), "" as never)).toBe(false);
+    expect(rule.contains(NaN, "day")).toBe(false);
+    expect(rule.contains(8.64e15, "year")).toBe(false);
+    expect(rule.contains(-8.64e15, "year")).toBe(false);
+    expect(yuga.recurrence("garbage").contains(york("2024-01-05 09:00"), "day")).toBe(false);
+    // NOTE: No unit is the exact match, a nullish one too.
+    expect(rule.contains(york("2024-01-05 09:00"), undefined)).toBe(true);
+    expect(rule.contains(york("2024-01-05 09:00"), null as never)).toBe(true);
+  });
+});
+
+const nightly = (options: Partial<yuga.RecurrenceOptions> = {}) =>
+  weekly({ freq: "daily", duration: "PT2H", ...options }, "2024-03-04 23:00");
+
+describe("contains with a duration", () => {
+  it("should count the windows that overlap the unit, from the day before", () => {
+    const rule = nightly();
+
+    // NOTE: The 23:00 occurrence of the 4th runs until 01:00 on the 5th.
+    expect(rule.contains(york("2024-03-05"), "day")).toBe(true);
+    expect(rule.contains(york("2024-03-04 12:00"), "day")).toBe(true);
+    // NOTE: The first one starts on the 4th at 23:00: nothing overlaps the 3rd.
+    expect(rule.contains(york("2024-03-03 12:00"), "day")).toBe(false);
+    expect(rule.contains(york("2024-03-05 00:30"), "hour")).toBe(true);
+    expect(rule.contains(york("2024-03-05 01:30"), "hour")).toBe(false);
+    // NOTE: A window ending where the unit starts is out (01:00 is the end, not in it).
+    expect(rule.contains(york("2024-03-05 01:00"), "hour")).toBe(false);
+    expect(rule.contains(york("2024-03-05 00:59"), "hour")).toBe(true);
+    expect(rule.contains(york("2024-03-04"), "month")).toBe(true);
+  });
+
+  it("should count a date inside a window without a unit", () => {
+    const rule = nightly();
+
+    expect(rule.contains(york("2024-03-04 23:00"))).toBe(true);
+    expect(rule.contains(york("2024-03-05 00:59:59"))).toBe(true);
+    expect(rule.contains(york("2024-03-05 01:00"))).toBe(false);
+    expect(rule.contains(york("2024-03-04 22:59:59"))).toBe(false);
+    expect(rule.contains(york("2024-03-05 23:30"))).toBe(true);
+    // NOTE: No duration, or one of no length: the start alone.
+    expect(rule.with({ duration: null }).contains(york("2024-03-05 00:30"))).toBe(false);
+    expect(rule.with({ duration: "PT0S" }).contains(york("2024-03-04 23:00"), "day")).toBe(true);
+    expect(rule.with({ duration: "PT0S" }).contains(york("2024-03-05 00:30"))).toBe(false);
+  });
+
+  it("should add the duration to each occurrence across a daylight saving change", () => {
+    // NOTE: 2024-03-10 skips 02:00 to 03:00 in New York: one hour after 01:30 is 03:30.
+    const rule = weekly({ duration: "PT1H" }, "2024-03-10 01:30");
+
+    expect(rule.contains("2024-03-10T07:29:59Z", "minute")).toBe(true);
+    expect(rule.contains(york("2024-03-10 03:29"))).toBe(true);
+    expect(rule.contains(york("2024-03-10 03:30"))).toBe(false);
+    // NOTE: Days are calendar days: P1D from the 9th ends at midnight of the 10th, 23 hours later.
+    const days = weekly({ duration: "P1D", freq: "daily" }, "2024-03-09 12:00");
+
+    expect(days.contains(york("2024-03-10 11:59"))).toBe(true);
+    expect(days.contains(york("2024-03-10 12:00"), "hour")).toBe(true);
+    const long = yuga.recurrence({ freq: "daily", duration: "P2D", count: 1 }, york("2024-03-09"));
+
+    expect(long.contains(york("2024-03-10 12:00"), "day")).toBe(true);
+    expect(long.contains(york("2024-03-11 00:00"), "day")).toBe(false);
+  });
+
+  it("should count windows longer than the gap between occurrences", () => {
+    // NOTE: Every day at 09:00 for three days: the window of the 4th runs into the 7th.
+    const rule = yuga.recurrence(
+      { freq: "daily", duration: "P3D", count: 1 },
+      york("2024-03-04 09:00")
+    );
+
+    expect(rule.contains(york("2024-03-06 12:00"), "day")).toBe(true);
+    expect(rule.contains(york("2024-03-07 08:59"))).toBe(true);
+    expect(rule.contains(york("2024-03-07 09:00"))).toBe(false);
+    expect(rule.contains(york("2024-03-07 12:00"), "day")).toBe(true);
+    expect(rule.contains(york("2024-03-08 12:00"), "day")).toBe(false);
+
+    const overlapping = yuga.recurrence(
+      { freq: "daily", duration: "PT50H", count: 2 },
+      york("2024-03-04 09:00")
+    );
+
+    expect(overlapping.contains(york("2024-03-07 09:00"), "day")).toBe(true);
+    expect(overlapping.contains(york("2024-03-07 12:00"), "day")).toBe(true);
+    expect(overlapping.contains(york("2024-03-07 12:00"))).toBe(false);
+    expect(overlapping.contains(york("2024-03-08 12:00"), "day")).toBe(false);
+  });
+
+  it("should leave out the windows of excluded, past-the-count and past-the-until occurrences", () => {
+    const except = nightly({ except: [york("2024-03-05 23:00")] });
+
+    expect(except.contains(york("2024-03-06 00:30"), "hour")).toBe(false);
+    expect(except.contains(york("2024-03-06 00:30"))).toBe(false);
+    expect(except.contains(york("2024-03-05 00:30"))).toBe(true);
+    expect(except.contains(york("2024-03-07 00:30"), "hour")).toBe(true);
+
+    const counted = nightly({ count: 2 });
+
+    expect(counted.contains(york("2024-03-06 00:30"), "hour")).toBe(true);
+    expect(counted.contains(york("2024-03-07 00:30"), "hour")).toBe(false);
+
+    const ended = nightly({ until: york("2024-03-05 22:00") });
+
+    expect(ended.contains(york("2024-03-06 00:30"), "hour")).toBe(false);
+    expect(ended.contains(york("2024-03-05 00:30"), "hour")).toBe(true);
+
+    // NOTE: An extra date has the duration too.
+    const dates = nightly({ count: 1, dates: [york("2024-03-20 23:00")] });
+
+    expect(dates.contains(york("2024-03-21 00:30"), "hour")).toBe(true);
+    expect(dates.contains(york("2024-03-21 00:30"))).toBe(true);
+  });
+
+  it("should read an all-day rule's windows by day", () => {
+    const rule = yuga.recurrence(
+      { freq: "weekly", allDay: true, duration: "P2D" },
+      york("2024-01-01")
+    );
+
+    expect(rule.contains(york("2024-01-02 12:00"), "day")).toBe(true);
+    expect(rule.contains(york("2024-01-03 00:00"), "day")).toBe(false);
+    expect(rule.contains(york("2024-01-02 12:00"))).toBe(true);
+  });
+});
+
+describe("contains on a long counted rule, in any time zone", () => {
+  const cases: [string, yuga.RecurrenceOptions, number, "days" | "weeks" | "hours" | "seconds"][] =
+    [
+      ["Asia/Kolkata", { freq: "daily", count: 250000 }, 249999, "days"],
+      ["Pacific/Chatham", { freq: "daily", count: 250000 }, 249999, "days"],
+      ["Pacific/Chatham", { freq: "secondly", count: 999999999 }, 1e6, "seconds"],
+      ["America/New_York", { freq: "weekly", count: 400000 }, 250000, "weeks"],
+      ["America/Sao_Paulo", { freq: "daily", count: 250000, interval: 3 }, 100000, "days"],
+    ];
+
+  it.each(cases)("should find the occurrence of %s %j at %d", (zone, options, at, unit) => {
+    const start = yuga.tz("2024-01-01 00:00", zone);
+    const rule = yuga.recurrence(options, start);
+    const step = options.interval ?? 1;
+    const midnight = Temporal.PlainDateTime.from("2024-01-01T00:00");
+    // NOTE: The rule counts wall clocks: a time in a gap is moved on, one in an overlap is the first.
+    const occurrence = (index: number) =>
+      Number(midnight.add({ [unit]: index * step }).toZonedDateTime(zone).epochMilliseconds);
+    const last = options.count! - 1;
+
+    expect(rule.contains(occurrence(at))).toBe(true);
+    expect(rule.contains(occurrence(at) + 1)).toBe(false);
+
+    // NOTE: A rule of seconds ends later than the wall clocks count: those in a skipped hour are
+    // moved on and listed once, so its last is not read from them.
+    const ends = unit === "seconds" ? [] : [last];
+
+    for (const index of ends) {
+      expect(rule.contains(occurrence(index))).toBe(true);
+      expect(rule.contains(occurrence(index) + 1)).toBe(false);
+      expect(rule.contains(occurrence(index + 1))).toBe(false);
+    }
+  });
+
+  it("should end an hourly rule where all() does, past the occurrences of a rule", () => {
+    // NOTE: A time in a skipped hour is the next hour's, listed once: the rule ends later than the
+    // wall clock counts.
+    for (const zone of ["Pacific/Chatham", "America/New_York", "Asia/Kolkata"]) {
+      const start = yuga.tz("2024-01-01 00:00", zone);
+      const listed = yuga.recurrence({ freq: "hourly", count: 150000, maxOccurrences: 2e5 }, start);
+      const rule = yuga.recurrence({ freq: "hourly", count: 150000 }, start);
+      const all = listed.all().map(Number);
+
+      expect(all).toHaveLength(150000);
+      expect(rule.contains(all.at(-1)!)).toBe(true);
+      expect(rule.contains(all[120000]!)).toBe(true);
+      expect(rule.contains(all.at(-1)! + 36e5)).toBe(false);
+    }
+  });
+
+  it("should count as all() does where it lists them", () => {
+    for (const zone of ["Asia/Kolkata", "Pacific/Chatham", "America/New_York"]) {
+      for (const freq of <const>["daily", "weekly"]) {
+        const rule = yuga.recurrence({ freq, count: 300 }, yuga.tz("2024-01-01 00:00", zone));
+        const all = rule.all().map(Number);
+        const unit = freq === "daily" ? 864e5 : 6048e5;
+
+        expect(all.every((epoch) => rule.contains(epoch))).toBe(true);
+        expect(rule.contains(all.at(-1)! + unit)).toBe(false);
+      }
+    }
+  });
+});
+
+describe("contains on a day whose midnight is skipped", () => {
+  it("should end an all-day occurrence at the start of the next day, as Temporal does", () => {
+    const zone = "America/Sao_Paulo";
+    const rule = yuga.recurrence(
+      { freq: "daily", allDay: true, count: 6, except: ["2018-11-05"] },
+      yuga.tz("2018-11-01", zone)
+    );
+    const end = Temporal.PlainDate.from("2018-11-05").toZonedDateTime(zone).epochMilliseconds;
+
+    expect(rule.contains(end - 1)).toBe(true);
+    expect(rule.contains(end)).toBe(false);
+    expect(rule.contains("2018-11-05T02:30:00Z")).toBe(false);
+  });
+});
+
+describe("contains reads a date without an offset in the rule's zone", () => {
+  // NOTE: Auckland is neither of the zones the tests run in, UTC+13 in January.
+  const zone = "Pacific/Auckland";
+  const mondays = yuga.recurrence(
+    { freq: "weekly", allDay: true, byDay: ["MO"] },
+    yuga.tz("2024-01-01", zone)
+  );
+  const hourly = yuga.recurrence(
+    { freq: "weekly", byDay: ["MO"], duration: "PT2H" },
+    yuga.tz("2024-01-01 23:00", zone)
+  );
+
+  it("should read a plain date and a wall-clock string in the zone", () => {
+    expect(mondays.contains(Temporal.PlainDate.from("2024-01-08"), "day")).toBe(true);
+    expect(mondays.contains(Temporal.PlainDate.from("2024-01-09"), "day")).toBe(false);
+    expect(mondays.contains(Temporal.PlainDate.from("2024-01-08"))).toBe(true);
+    expect(mondays.contains(Temporal.PlainDate.from("2024-01-09"))).toBe(false);
+    expect(mondays.contains("2024-01-08", "day")).toBe(true);
+    expect(mondays.contains("2024-01-09", "day")).toBe(false);
+    expect(mondays.contains("2024-01-08 23:30", "day")).toBe(true);
+    expect(mondays.contains("2024-01-09 00:00", "day")).toBe(false);
+    expect(mondays.contains("2024-01-08 00:00")).toBe(true);
+    expect(mondays.contains("2024-01-08 00:01")).toBe(true);
+    expect(mondays.contains("2024-01-09 00:00")).toBe(false);
+    expect(mondays.contains("2024-01-08", "month")).toBe(true);
+    expect(mondays.contains("2024-02-02", "week")).toBe(true);
+    expect(mondays.contains("2024-01-13", "isoWeek")).toBe(true);
+    expect(hourly.contains("2024-01-08 23:30")).toBe(true);
+    expect(hourly.contains("2024-01-09 00:30", "hour")).toBe(true);
+    expect(hourly.contains("2024-01-09 01:30", "hour")).toBe(false);
+    expect(hourly.contains(Temporal.PlainDate.from("2024-01-09"), "day")).toBe(true);
+    expect(hourly.contains(Temporal.PlainDate.from("2024-01-10"), "day")).toBe(false);
+  });
+
+  it("should keep the moment of an instance, a date, an epoch and a string with an offset", () => {
+    const monday = Date.UTC(2024, 0, 7, 11);
+
+    expect(mondays.contains(new Date(monday), "day")).toBe(true);
+    expect(mondays.contains(new Date(monday - 1), "day")).toBe(false);
+    expect(mondays.contains(monday, "day")).toBe(true);
+    expect(mondays.contains("2024-01-07T11:00:00Z", "day")).toBe(true);
+    expect(mondays.contains("2024-01-08T00:00:00+13:00", "day")).toBe(true);
+    expect(mondays.contains("2024-01-07T10:59:59Z", "day")).toBe(false);
+    expect(mondays.contains(yuga.utc("2024-01-07T11:00:00"))).toBe(true);
+    expect(mondays.contains(yuga.utc("2024-01-08T00:00:00"), "day")).toBe(true);
+    expect(mondays.contains(yuga.utc("2024-01-08T11:00:00"))).toBe(false);
+  });
+});
+
+const strictOptions = (options: yuga.RecurrenceOptions) =>
+  yuga.recurrence(options, "2024-01-01 09:00", true).isValid();
+const lenientOptions = (options: yuga.RecurrenceOptions) =>
+  yuga.recurrence(options, "2024-01-01 09:00").isValid();
+const kind = (text: string, strict?: boolean) => yuga.recurrence(text, undefined, strict).isValid();
+const theirs = (text: string) => {
+  try {
+    new RRuleTemporal({ rruleString: text, strict: true }).all((_, index) => index < 2);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+// NOTE: Strict reading (`yuga.recurrence(text, start, strict)`), RFC 5545's MUST and MUST NOT: each row
+// is a rule text, whether it is valid read strictly, and whether it is read leniently (the default,
+// as before). rrule-temporal with `strict: true` is the oracle for the rows it agrees with RFC 5545 on;
+// the rows marked `rfc` are the ones it reads its own way (it accepts them) and RFC 5545 is followed.
+describe("strict", () => {
+  const start = "DTSTART;TZID=America/New_York:20240101T090000";
+  const utc = "DTSTART:20240101T090000Z";
+  const floating = "DTSTART:20240101T090000";
+  const day = "DTSTART;VALUE=DATE:20240101";
+  const rows: [name: string, text: string, strict: boolean, lenient: boolean, rfc?: true][] = [
+    ["date UNTIL, date-time DTSTART", `${start}\nRRULE:FREQ=DAILY;UNTIL=20240110`, false, true],
+    ["date UNTIL, date DTSTART", `${day}\nRRULE:FREQ=DAILY;UNTIL=20240110`, true, true],
+    [
+      "date-time UNTIL, date DTSTART",
+      `${day}\nRRULE:FREQ=DAILY;UNTIL=20240110T000000Z`,
+      false,
+      true,
+    ],
+    ["local UNTIL, TZID DTSTART", `${start}\nRRULE:FREQ=DAILY;UNTIL=20240110T090000`, false, true],
+    ["UTC UNTIL, TZID DTSTART", `${start}\nRRULE:FREQ=DAILY;UNTIL=20240110T140000Z`, true, true],
+    ["local UNTIL, UTC DTSTART", `${utc}\nRRULE:FREQ=DAILY;UNTIL=20240110T090000`, false, true],
+    ["UTC UNTIL, UTC DTSTART", `${utc}\nRRULE:FREQ=DAILY;UNTIL=20240110T090000Z`, true, true],
+    [
+      "local UNTIL, floating DTSTART",
+      `${floating}\nRRULE:FREQ=DAILY;UNTIL=20240110T090000`,
+      true,
+      true,
+    ],
+    [
+      "UTC UNTIL, floating DTSTART",
+      `${floating}\nRRULE:FREQ=DAILY;UNTIL=20240110T090000Z`,
+      false,
+      true,
+      true,
+    ],
+    ["COUNT with UNTIL", `${start}\nRRULE:FREQ=DAILY;COUNT=3;UNTIL=20240110T140000Z`, false, false],
+    ["BYWEEKNO, monthly", `${start}\nRRULE:FREQ=MONTHLY;BYWEEKNO=2`, false, true],
+    ["BYWEEKNO, yearly", `${start}\nRRULE:FREQ=YEARLY;BYWEEKNO=2`, true, true],
+    ["BYYEARDAY, daily", `${start}\nRRULE:FREQ=DAILY;BYYEARDAY=5`, false, true],
+    ["BYYEARDAY, weekly", `${start}\nRRULE:FREQ=WEEKLY;BYYEARDAY=5`, false, true],
+    ["BYYEARDAY, monthly", `${start}\nRRULE:FREQ=MONTHLY;BYYEARDAY=5`, false, true],
+    ["BYYEARDAY, hourly", `${start}\nRRULE:FREQ=HOURLY;BYYEARDAY=5`, true, true],
+    ["BYYEARDAY, yearly", `${start}\nRRULE:FREQ=YEARLY;BYYEARDAY=5`, true, true],
+    ["BYMONTHDAY, weekly", `${start}\nRRULE:FREQ=WEEKLY;BYMONTHDAY=5`, false, true],
+    ["BYMONTHDAY, monthly", `${start}\nRRULE:FREQ=MONTHLY;BYMONTHDAY=-1`, true, true],
+    ["nth BYDAY, weekly", `${start}\nRRULE:FREQ=WEEKLY;BYDAY=1MO`, false, true],
+    ["nth BYDAY, daily", `${start}\nRRULE:FREQ=DAILY;BYDAY=1MO`, false, true],
+    [
+      "nth BYDAY, yearly with BYWEEKNO",
+      `${start}\nRRULE:FREQ=YEARLY;BYWEEKNO=2;BYDAY=1MO`,
+      false,
+      false,
+    ],
+    [
+      "nth BYDAY, yearly with BYMONTH",
+      `${start}\nRRULE:FREQ=YEARLY;BYMONTH=1;BYDAY=1MO`,
+      true,
+      true,
+    ],
+    ["BYSETPOS alone", `${start}\nRRULE:FREQ=DAILY;BYSETPOS=1`, false, true],
+    ["BYSETPOS with BYDAY", `${start}\nRRULE:FREQ=MONTHLY;BYDAY=MO,TU;BYSETPOS=1`, true, true],
+    ["duplicated part", `${start}\nRRULE:FREQ=DAILY;COUNT=3;COUNT=4`, false, true, true],
+    ["duplicated FREQ", `${start}\nRRULE:FREQ=DAILY;FREQ=WEEKLY`, false, true, true],
+    ["empty part", `${start}\nRRULE:FREQ=DAILY;;COUNT=2`, false, true, true],
+    ["trailing semicolon", `${start}\nRRULE:FREQ=DAILY;COUNT=2;`, false, true, true],
+    ["second equals sign", `${start}\nRRULE:FREQ=DAILY=3;COUNT=2`, false, true, true],
+    ["signed BYMONTH", `${start}\nRRULE:FREQ=YEARLY;BYMONTH=+1;COUNT=2`, false, true, true],
+    ["signed BYHOUR", `${start}\nRRULE:FREQ=DAILY;BYHOUR=+9;COUNT=2`, false, true, true],
+    ["signed BYMONTHDAY", `${start}\nRRULE:FREQ=MONTHLY;BYMONTHDAY=+5;COUNT=2`, true, true],
+    ["signed BYDAY", `${start}\nRRULE:FREQ=MONTHLY;BYDAY=+1MO;COUNT=2`, true, true],
+    ["space after a part", `${start}\nRRULE:FREQ=DAILY; COUNT=2`, false, true, true],
+    ["space in a list", `${start}\nRRULE:FREQ=WEEKLY;BYDAY=MO, TU`, false, false, true],
+    ["space after the line", `${start}\nRRULE:FREQ=DAILY;COUNT=2 `, false, true, true],
+    ["no DTSTART", "RRULE:FREQ=DAILY;COUNT=2", false, true],
+    ["bare rule, no DTSTART", "FREQ=DAILY;COUNT=2", false, true],
+    ["duplicated DTSTART", `${start}\n${start}\nRRULE:FREQ=DAILY;COUNT=2`, false, true, true],
+    [
+      "TZID on a UTC time",
+      "DTSTART;TZID=America/New_York:20240101T090000Z\nRRULE:FREQ=DAILY;COUNT=2",
+      false,
+      true,
+      true,
+    ],
+    [
+      "TZID on a date",
+      "DTSTART;VALUE=DATE;TZID=America/New_York:20240101\nRRULE:FREQ=DAILY;COUNT=2",
+      false,
+      true,
+      true,
+    ],
+    [
+      "TZID on RDATE UTC",
+      `${start}\nRRULE:FREQ=DAILY;COUNT=2\nRDATE;TZID=America/New_York:20240201T140000Z`,
+      false,
+      true,
+      true,
+    ],
+    [
+      "day that doesn't exist, DTSTART",
+      "DTSTART:20240230T090000\nRRULE:FREQ=DAILY;COUNT=2",
+      false,
+      true,
+    ],
+    [
+      "day that doesn't exist, UNTIL",
+      `${start}\nRRULE:FREQ=DAILY;UNTIL=20240230T000000Z`,
+      false,
+      true,
+    ],
+    [
+      "day that doesn't exist, EXDATE",
+      `${start}\nRRULE:FREQ=DAILY;COUNT=2\nEXDATE:20240230T090000`,
+      false,
+      true,
+    ],
+    [
+      "day that doesn't exist, RDATE",
+      `${start}\nRRULE:FREQ=DAILY;COUNT=2\nRDATE;VALUE=DATE:20230229`,
+      false,
+      true,
+    ],
+    [
+      "29 February of a leap year",
+      `${start}\nRRULE:FREQ=DAILY;COUNT=2\nEXDATE:20240229T090000`,
+      true,
+      true,
+    ],
+    ["31 April", `${start}\nRRULE:FREQ=DAILY;COUNT=2\nEXDATE:20240431T090000`, false, true],
+    ["hour 25", "DTSTART:20240101T250000\nRRULE:FREQ=DAILY;COUNT=2", false, true],
+    // NOTE: RFC 5545 has a leap second (60), yugajs reads it as the next minute, as it does leniently.
+    ["second 60", "DTSTART:20240101T090060\nRRULE:FREQ=DAILY;COUNT=2", true, true],
+    [
+      "DURATION in weeks and days",
+      `${start}\nRRULE:FREQ=DAILY;COUNT=2\nDURATION:P1W2D`,
+      false,
+      true,
+      true,
+    ],
+    [
+      "DURATION of hours and seconds",
+      `${start}\nRRULE:FREQ=DAILY;COUNT=2\nDURATION:PT1H30S`,
+      false,
+      true,
+      true,
+    ],
+    [
+      "DURATION of days and a time",
+      `${start}\nRRULE:FREQ=DAILY;COUNT=2\nDURATION:P1DT1H30M5S`,
+      true,
+      true,
+    ],
+    ["DURATION of weeks", `${start}\nRRULE:FREQ=DAILY;COUNT=2\nDURATION:P2W`, true, true],
+    ["DURATION of nothing", `${start}\nRRULE:FREQ=DAILY;COUNT=2\nDURATION:PT`, false, false],
+    [
+      "X-YUGA-INCLUDE-START other than a boolean",
+      `${start}\nRRULE:FREQ=DAILY;COUNT=2\nX-YUGA-INCLUDE-START:maybe`,
+      false,
+      true,
+      true,
+    ],
+    [
+      "X-YUGA-INCLUDE-START",
+      `${start}\nRRULE:FREQ=DAILY;COUNT=2\nX-YUGA-INCLUDE-START:TRUE`,
+      true,
+      true,
+    ],
+    [
+      "VALUE=DATE on a date-time",
+      "DTSTART;VALUE=DATE:20240101T090000\nRRULE:FREQ=DAILY;COUNT=2",
+      false,
+      true,
+      true,
+    ],
+    [
+      "VALUE=DATE-TIME on a date",
+      "DTSTART;VALUE=DATE-TIME:20240101\nRRULE:FREQ=DAILY;COUNT=2",
+      false,
+      true,
+      true,
+    ],
+    [
+      "VALUE=DATE on EXDATE date-time",
+      `${start}\nRRULE:FREQ=DAILY;COUNT=3\nEXDATE;VALUE=DATE:20240102T090000`,
+      false,
+      true,
+      true,
+    ],
+    [
+      "VALUE=DATE-TIME on RDATE date",
+      `${start}\nRRULE:FREQ=DAILY;COUNT=3\nRDATE;VALUE=DATE-TIME:20240102`,
+      false,
+      true,
+      true,
+    ],
+    [
+      "DTSTART date without VALUE=DATE",
+      "DTSTART:20240101\nRRULE:FREQ=DAILY;COUNT=2",
+      false,
+      true,
+      true,
+    ],
+    [
+      "RDATE date without VALUE=DATE",
+      `${start}\nRRULE:FREQ=DAILY;COUNT=3\nRDATE:20240201`,
+      false,
+      true,
+      true,
+    ],
+    [
+      "EXDATE date without VALUE=DATE",
+      `${start}\nRRULE:FREQ=DAILY;COUNT=3\nEXDATE:20240102`,
+      false,
+      true,
+      true,
+    ],
+    [
+      "X-YUGA-INCLUDE-START with a space",
+      `${start}\nRRULE:FREQ=DAILY;COUNT=2\nX-YUGA-INCLUDE-START: TRUE`,
+      false,
+      true,
+      true,
+    ],
+    [
+      "X-YUGA-INCLUDE-START twice",
+      `${start}\nRRULE:FREQ=DAILY;COUNT=2\nX-YUGA-INCLUDE-START:TRUE\nX-YUGA-INCLUDE-START:TRUE`,
+      false,
+      true,
+      true,
+    ],
+    [
+      "X-YUGA-TZID of an all-day rule",
+      `${day}\nRRULE:FREQ=DAILY;COUNT=2\nX-YUGA-TZID:Asia/Tokyo`,
+      true,
+      true,
+      true,
+    ],
+    [
+      "X-YUGA-TZID twice",
+      `${day}\nRRULE:FREQ=DAILY;COUNT=2\nX-YUGA-TZID:Asia/Tokyo\nX-YUGA-TZID:Asia/Tokyo`,
+      false,
+      true,
+      true,
+    ],
+    [
+      "X-YUGA-TZID unknown",
+      `${day}\nRRULE:FREQ=DAILY;COUNT=2\nX-YUGA-TZID:Foo/Bar`,
+      false,
+      false,
+      true,
+    ],
+    // NOTE: Still read strictly: what RFC 5545 allows or doesn't forbid.
+    [
+      "lowercase names and values",
+      "dtstart;tzid=America/New_York:20240101T090000\nrrule:freq=weekly;byday=mo;count=2",
+      true,
+      true,
+    ],
+    ["lowercase T and Z", "DTSTART:20240101t090000z\nRRULE:FREQ=DAILY;COUNT=2", true, true],
+    ["X- part and line", `${start}\nRRULE:FREQ=DAILY;COUNT=2;X-A=B\nX-FOO:bar`, true, true],
+    ["folded line", `${start}\nRRULE:FREQ=DAI\n LY;COUNT=3`, true, true],
+    ["CRLF line breaks", `${start}\r\nRRULE:FREQ=DAILY;COUNT=3`, true, true],
+    ["parts in any order", `${start}\nRRULE:COUNT=3;FREQ=DAILY`, true, true],
+    ["start after the rule", `RRULE:FREQ=DAILY;COUNT=3\n${start}`, true, true],
+    [
+      "EXDATE as a date, DTSTART a date-time",
+      `${start}\nRRULE:FREQ=DAILY;COUNT=3\nEXDATE;VALUE=DATE:20240102`,
+      true,
+      true,
+    ],
+    ["UNTIL before DTSTART", `${start}\nRRULE:FREQ=DAILY;UNTIL=20231201T000000Z`, true, true],
+    [
+      "alarm",
+      `${start}\nRRULE:FREQ=DAILY;COUNT=2\nBEGIN:VALARM\nDESCRIPTION:a b\nDURATION:PT5M\nEND:VALARM`,
+      true,
+      true,
+    ],
+  ];
+
+  it.each(rows)("%s", (_, text, strict, lenient, rfc) => {
+    expect(kind(text, true)).toBe(strict);
+    expect(kind(text)).toBe(lenient);
+    expect(kind(text, false)).toBe(lenient);
+
+    // NOTE: Where rrule-temporal reads the rule its own way (`rfc`), it is no oracle: RFC 5545 is. It
+    // reads a rule with its own `DTSTART` only, and no lines it doesn't know (`X-`, `VALARM`).
+    const comparable = !rfc && text.startsWith("DTSTART") && !/X-|VALARM|DURATION/.test(text);
+
+    expect(comparable ? theirs(text.replace(/\r?\n[ \t]/g, "")) : strict).toBe(strict);
+  });
+
+  it("is lenient by default, and reads strictly the same text that is valid", () => {
+    const text = `${start}\nRRULE:FREQ=WEEKLY;BYDAY=MO,WE;COUNT=4`;
+
+    expect(yuga.recurrence(text, undefined, true).all()).toEqual(yuga.recurrence(text).all());
+    expect(yuga.recurrence(text, undefined, true).toString()).toBe(
+      yuga.recurrence(text).toString()
+    );
+  });
+
+  it("makes a rule that deviates invalid, never throws", () => {
+    const rule = yuga.recurrence(`${start}\nRRULE:FREQ=DAILY;UNTIL=20240110`, undefined, true);
+
+    expect(rule.isValid()).toBe(false);
+    expect(rule.all()).toEqual([]);
+    expect(rule.next()).toBeNull();
+  });
+
+  it("needs a start, from the text or the argument", () => {
+    expect(yuga.recurrence("FREQ=DAILY;COUNT=2", "2024-01-01 09:00", true).all()).toHaveLength(2);
+    expect(yuga.recurrence("RRULE:FREQ=DAILY;COUNT=2", "2024-01-01 09:00", true).isValid()).toBe(
+      true
+    );
+    expect(yuga.recurrence("FREQ=DAILY;COUNT=2", undefined, true).isValid()).toBe(false);
+  });
+
+  it("reads a date UNTIL with a date-time start argument as the end of the day only leniently", () => {
+    const text = "FREQ=DAILY;UNTIL=20240103";
+
+    expect(yuga.recurrence(text, "2024-01-01 09:00").all()).toHaveLength(3);
+    expect(yuga.recurrence(text, "2024-01-01 09:00", true).isValid()).toBe(false);
+    expect(
+      yuga.recurrence("FREQ=DAILY;UNTIL=20240103T235959Z", "2024-01-01 09:00", true).isValid()
+    ).toBe(true);
+  });
+
+  it("reads the options of a rule the same way, with the parts RFC 5545 allows with the frequency", () => {
+    const invalid: yuga.RecurrenceOptions[] = [
+      { freq: "monthly", byWeekNo: 2 },
+      { freq: "daily", byYearDay: 5 },
+      { freq: "weekly", byYearDay: 5 },
+      { freq: "monthly", byYearDay: 5 },
+      { freq: "weekly", byMonthDay: 5 },
+      { freq: "weekly", byDay: "1MO" },
+      { freq: "daily", byDay: "-1FR" },
+      { freq: "daily", bySetPos: 1 },
+    ];
+    const valid: yuga.RecurrenceOptions[] = [
+      { freq: "yearly", byWeekNo: 2 },
+      { freq: "hourly", byYearDay: 5 },
+      { freq: "monthly", byMonthDay: 5 },
+      { freq: "monthly", byDay: "1MO" },
+      { freq: "yearly", byDay: "-1FR", byMonth: 1 },
+      { freq: "monthly", byDay: ["MO", "TU"], bySetPos: 1 },
+      { freq: "weekly", byDay: "MO" },
+    ];
+
+    for (const options of invalid) {
+      expect([options, strictOptions(options), lenientOptions(options)]).toEqual([
+        options,
+        false,
+        true,
+      ]);
+    }
+
+    for (const options of valid)
+      expect([options, strictOptions(options), lenientOptions(options)]).toEqual([
+        options,
+        true,
+        true,
+      ]);
+  });
+  it("reads the time zone of an all-day rule from X-YUGA-TZID, and the old TZID on a date only leniently", () => {
+    const text = `${day}\nRRULE:FREQ=DAILY;COUNT=2\nX-YUGA-TZID:Asia/Tokyo`;
+    const old = "DTSTART;VALUE=DATE;TZID=Asia/Tokyo:20240101\nRRULE:FREQ=DAILY;COUNT=2";
+
+    for (const strict of [true, false]) {
+      expect(yuga.recurrence(text, undefined, strict).all()[0]!.toISOString()).toBe(
+        "2023-12-31T15:00:00.000Z"
+      );
+    }
+
+    expect(yuga.recurrence(old).all()[0]!.toISOString()).toBe("2023-12-31T15:00:00.000Z");
+    expect(yuga.recurrence(old, undefined, true).isValid()).toBe(false);
+  });
+
+  it("leaves X-YUGA-TZID out of a rule that isn't all-day leniently, and rejects it strictly", () => {
+    for (const first of [start, utc, floating]) {
+      const text = `${first}\nRRULE:FREQ=DAILY;COUNT=2\nX-YUGA-TZID:Nope`;
+
+      expect(yuga.recurrence(text).all()).toEqual(
+        yuga.recurrence(`${first}\nRRULE:FREQ=DAILY;COUNT=2`).all()
+      );
+      expect(yuga.recurrence(text, undefined, true).isValid()).toBe(false);
+      expect(
+        yuga
+          .recurrence(`${first}\nRRULE:FREQ=DAILY;COUNT=2\nX-YUGA-TZID:Asia/Tokyo`, undefined, true)
+          .isValid()
+      ).toBe(false);
+    }
+  });
+
+  it("uses the TZID of a date over X-YUGA-TZID leniently, and rejects both strictly", () => {
+    const text =
+      "DTSTART;VALUE=DATE;TZID=Asia/Tokyo:20240101\nRRULE:FREQ=DAILY;COUNT=2\nX-YUGA-TZID:Europe/Paris";
+
+    expect(yuga.recurrence(text).all()[0]!.toISOString()).toBe("2023-12-31T15:00:00.000Z");
+    expect(yuga.recurrence(text, undefined, true).isValid()).toBe(false);
+  });
+
+  it("writes text that reads back strictly, to the same rule", () => {
+    const texts = [
+      ...rows.filter(([, , strict]) => strict).map(([, text]) => text),
+      `${day}\nRRULE:FREQ=DAILY;COUNT=3\nRDATE;VALUE=DATE:20240110\nEXDATE;VALUE=DATE:20240102\nX-YUGA-TZID:Asia/Tokyo`,
+      `${day}\nRRULE:FREQ=DAILY;COUNT=3\nX-YUGA-TZID:UTC`,
+      `${start}\nRRULE:FREQ=WEEKLY;BYDAY=MO;UNTIL=20240301T000000Z\nDURATION:PT1H\nX-YUGA-INCLUDE-START:TRUE`,
+    ];
+
+    for (const text of texts) {
+      const rule = yuga.recurrence(text, undefined, true);
+      const again = yuga.recurrence(rule.toString(), undefined, true);
+
+      expect([text, again.isValid()]).toEqual([text, true]);
+      expect(again.toString()).toBe(rule.toString());
+      expect(again.all(5).map((date) => date.valueOf())).toEqual(
+        rule.all(5).map((date) => date.valueOf())
+      );
+    }
+
+    // NOTE: Also in the system time zone of the days read back (a day has no `Z`).
+    try {
+      for (const zone of ["UTC", "America/New_York", "Pacific/Chatham"]) {
+        yuga.tz.setDefault(zone);
+        expect(
+          yuga
+            .recurrence(`${day}\nRRULE:FREQ=DAILY;COUNT=3\nX-YUGA-TZID:UTC`, undefined, true)
+            .all()
+            .map((date) => date.toISOString())
+        ).toEqual([
+          "2024-01-01T00:00:00.000Z",
+          "2024-01-02T00:00:00.000Z",
+          "2024-01-03T00:00:00.000Z",
+        ]);
+      }
+    } finally {
+      yuga.tz.setDefault();
+    }
+  });
+
+  it("stays strict through with, tz and locale", () => {
+    const rule = yuga.recurrence({ freq: "weekly", byDay: "MO" }, "2024-01-01 09:00", true);
+    const text = yuga.recurrence(`${start}\nRRULE:FREQ=WEEKLY;BYDAY=MO`, undefined, true);
+
+    expect(rule.with({ byWeekNo: [1] }).isValid()).toBe(false);
+    expect(text.with({ byMonthDay: [5] }).isValid()).toBe(false);
+    expect(text.with({ byDay: ["MO", "TU"] }).isValid()).toBe(true);
+    expect(
+      text
+        .tz("Asia/Tokyo")
+        .with({ byDay: null, bySetPos: [1] })
+        .isValid()
+    ).toBe(false);
+    expect(
+      text
+        .locale("fr")
+        .with({ byYearDay: [1] })
+        .isValid()
+    ).toBe(false);
+    expect(
+      yuga
+        .recurrence({ freq: "weekly", byDay: "MO" }, "2024-01-01 09:00")
+        .with({ byWeekNo: [1] })
+        .isValid()
+    ).toBe(true);
+  });
+
+  it("counts an empty list as absent in every part", () => {
+    for (const options of [
+      { freq: "day", bySetPos: [1], byDay: [] },
+      { freq: "day", bySetPos: [1], byMonth: [] },
+      { freq: "month", byWeekNo: [], byYearDay: [], byMonthDay: [] },
+    ] as yuga.RecurrenceOptions[]) {
+      expect(yuga.recurrence(options, "2024-01-01 09:00", true).isValid()).toBe(
+        !("bySetPos" in options)
+      );
+    }
   });
 });

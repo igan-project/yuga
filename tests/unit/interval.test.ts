@@ -1612,6 +1612,22 @@ const hours = (count: number) =>
 
 const format = (date: yuga.Yuga) => date.format("YYYY-MM-DD HH:mmZ");
 
+const nightly = (options: object) =>
+  yuga.recurrence(
+    { freq: "daily", duration: "PT2H", ...options },
+    yuga.tz("2024-05-15 23:00", "Europe/Paris")
+  );
+const starts = (list: yuga.Recurrence) =>
+  list
+    .intervals("2024-05-17T00:00+02:00", "2024-05-19T00:00+02:00")
+    .map((item) => format(item.start));
+
+const allDays = (options: object) =>
+  yuga.recurrence(
+    { freq: "daily", allDay: true, count: 3, ...options },
+    yuga.tz("2024-03-30", "Europe/Paris")
+  );
+
 describe("Recurrence rules with durations (#302)", () => {
   const rule = yuga.recurrence(
     { freq: "daily", duration: "PT2H", start: "2024-05-15 09:00Z" },
@@ -1622,6 +1638,78 @@ describe("Recurrence rules with durations (#302)", () => {
   it("should read the occurrences in a range as intervals of the duration", () => {
     expect(text(rule.intervals("2024-05-15T00:00Z", "2024-05-18T00:00Z"))).toEqual(hours(3));
     expect(text(rule.intervals(range("2024-05-15T00:00Z", "2024-05-18T00:00Z")))).toEqual(hours(3));
+  });
+
+  it("should list the windows that started before the range and overlap it", () => {
+    const night = yuga.recurrence(
+      { freq: "daily", duration: "PT2H" },
+      yuga.tz("2024-05-15 23:00", "Europe/Paris")
+    );
+    const list = night.intervals("2024-05-17T00:00+02:00", "2024-05-18T00:00+02:00");
+
+    // NOTE: The window of the 16th, 23:00 to 01:00, started before the range.
+    expect(list.map((item) => format(item.start))).toEqual([
+      "2024-05-16 23:00+02:00",
+      "2024-05-17 23:00+02:00",
+    ]);
+    // NOTE: A window that ends where the range starts abuts it: it isn't in it.
+    expect(
+      night
+        .intervals("2024-05-17T01:00+02:00", "2024-05-17T12:00+02:00")
+        .map((item) => format(item.start))
+    ).toEqual([]);
+    expect(night.intervals("2024-05-17T01:00+02:00", "2024-05-17T01:00+02:00", true)).toHaveLength(
+      1
+    );
+    // NOTE: `between` lists the occurrences that start in the range.
+    expect(night.between("2024-05-17T00:00+02:00", "2024-05-18T00:00+02:00")).toHaveLength(1);
+  });
+
+  it("should not list the windows of excluded occurrences, or past the count or until", () => {
+    expect(starts(nightly({ except: [yuga.tz("2024-05-16 23:00", "Europe/Paris")] }))).toEqual([
+      "2024-05-17 23:00+02:00",
+      "2024-05-18 23:00+02:00",
+    ]);
+    expect(starts(nightly({ count: 2 }))).toEqual(["2024-05-16 23:00+02:00"]);
+    expect(starts(nightly({ until: yuga.tz("2024-05-16 22:00", "Europe/Paris") }))).toEqual([]);
+  });
+
+  it("should list a window across a daylight saving change that started before the range", () => {
+    const paris = yuga.recurrence(
+      { freq: "daily", duration: "PT3H" },
+      yuga.tz("2024-03-30 23:30", "Europe/Paris")
+    );
+    const list = paris.intervals("2024-03-31T00:00+01:00", "2024-03-31T01:00+01:00");
+
+    // NOTE: 23:30 on the 30th plus three hours is 03:30 (02:00 to 03:00 is skipped).
+    expect(list.map((item) => [format(item.start), format(item.end)])).toEqual([
+      ["2024-03-30 23:30+01:00", "2024-03-31 03:30+02:00"],
+    ]);
+  });
+
+  it("should read an all-day rule's occurrences as days, an explicit duration wins", () => {
+    const window = ["2024-03-29T00:00+01:00", "2024-04-05T00:00+02:00"] as const;
+    const pairs = (list: yuga.Recurrence) =>
+      list.intervals(...window).map((item) => [format(item.start), format(item.end)]);
+
+    expect(pairs(allDays({}))).toEqual([
+      ["2024-03-30 00:00+01:00", "2024-03-31 00:00+01:00"],
+      ["2024-03-31 00:00+01:00", "2024-04-01 00:00+02:00"],
+      ["2024-04-01 00:00+02:00", "2024-04-02 00:00+02:00"],
+    ]);
+    // NOTE: The 31st is 23 hours.
+    const second = allDays({}).intervals(...window)[1]!;
+
+    expect((second.end.valueOf() - second.start.valueOf()) / 36e5).toBe(23);
+    expect(pairs(allDays({ duration: "PT2H", count: 1 }))).toEqual([
+      ["2024-03-30 00:00+01:00", "2024-03-30 02:00+01:00"],
+    ]);
+    expect(pairs(allDays({ duration: "PT0S", count: 1 }))).toEqual([
+      ["2024-03-30 00:00+01:00", "2024-03-30 00:00+01:00"],
+    ]);
+    expect(allDays({}).intervals("2024-03-31T12:00+02:00", "2024-03-31T13:00+02:00")).toHaveLength(
+      1
+    );
   });
 
   it("should have none without a duration, and for a range it can't read", () => {
@@ -2065,5 +2153,21 @@ describe("interval surviving mutants", () => {
       for (const index of [...early, 1099, 600])
         expect(write(index)).toBe(oracle("en", "UTC", undefined, options(index)));
     });
+  });
+});
+
+describe("An all-day rule on a day whose midnight is skipped", () => {
+  it("should end the window at the start of the next day, as Temporal does", () => {
+    const zone = "America/Sao_Paulo";
+    const rule = yuga.recurrence(
+      { freq: "daily", allDay: true, count: 6, except: ["2018-11-05"] },
+      yuga.tz("2018-11-01", zone)
+    );
+    const midnight = Temporal.PlainDate.from("2018-11-04").toZonedDateTime(zone);
+    const [first] = rule.intervals("2018-11-04T03:00Z", "2018-11-05T00:00Z");
+
+    expect(first!.start.valueOf()).toBe(midnight.epochMilliseconds);
+    expect(first!.end.valueOf()).toBe(midnight.add({ days: 1 }).startOfDay().epochMilliseconds);
+    expect(first!.end.valueOf()).toBe(1541383200000);
   });
 });

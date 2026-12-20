@@ -84,6 +84,7 @@
     "build": "tsdown",
     "check": "turbo run test test:coverage spell lint knip format:check typescript typescript:dist package:check build",
     "check:ci": ".circleci/local.sh",
+    "release:version": "changeset version && node .github/release-notes.ts",
     "release": "pnpm build && changeset publish"
   },
   "devDependencies": {
