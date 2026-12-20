@@ -2,6 +2,123 @@
 
 ## 0.4.0
 
+0.4.0 widens yugajs from a Day.js replacement to one that also replaces the common Moment.js plugins, and makes yugajs behave the same in every engine. It is a breaking release; see the changelog for every breaking change.
+
+### Breaking
+
+Nothing throws, hangs or runs out of memory: bad input gives an invalid instance, `NaN`, `false`, `[]` or `null`, and an API with no value returns `null`, never `undefined`. Adding a duration works like Temporal: the years and months move together, and the end of the month is clamped once.
+
+```diff
+- dayjs("2024-05-15").add(1, "foo");                                // adds 1 millisecond
++ yuga("2024-05-15").add(1, "foo").isValid();                       // false
+- dayjs("2020-02-29").add(dayjs.duration({ years: 1, months: 1 })); // 2021-03-28
++ yuga("2020-02-29").add(yuga.duration({ years: 1, months: 1 }));   // 2021-03-29
+```
+
+`duration.format` drops extra digits instead of rounding, like `Intl.DurationFormat` and Temporal. `roundingMode` brings rounding back, `precision` takes 0 to 9, and `useSignificantDigits` is gone.
+
+```diff
+- moment.duration(5_970_000).format("h:mm");                                 // "1:40"
++ yuga.duration(5_970_000).format("h:mm");                                   // "1:39"
++ yuga.duration(5_970_000).format("h:mm", { roundingMode: "halfExpand" });   // "1:40"
+```
+
+Also breaking:
+
+- `locale()` is the language only: `locale("he-u-ca-hebrew").locale()` is `"he"`. The calendar of a tag is read with `chronology()`.
+- `Yuga.create(epoch, zone, locale, chronology?, temporal?)` takes the chronology before the Temporal date.
+- `yugajs/extension/array-support` no longer exports `wallToEpoch`; use `yuga.$.fromWall(wall, timeZone)`.
+
+### Same result in every engine
+
+Core reads RFC 2822 dates without `Date`, and parsing at the edges of the date range gives the same result in V8, SpiderMonkey and WebKit. `startOf`, `endOf` and comparisons no longer hang where a time zone's offset changes by less than an hour.
+
+### Moment.js plugins, ported to yuga
+
+**moment-duration-format**
+
+```diff
+- moment.duration(5_400_000).format("h:mm");
++ yuga.duration(5_400_000).format("h:mm"); // "1:30"
+```
+
+**moment-parseformat**
+
+```diff
+- parseFormat("Thursday, February 6th, 2014 9:20pm");
++ yuga.parseFormat("Thursday, February 6th, 2014 9:20pm"); // "dddd, MMMM Do, YYYY h:mma"
+```
+
+**moment.parseZone**
+
+```diff
+- moment.parseZone("2024-05-15T10:00:00+05:30");
++ yuga.parseZone("2024-05-15T10:00:00+05:30");
+```
+
+**moment-hijri** and other calendar plugins
+
+```diff
+- moment("2024-05-15").format("iD iMMMM iYYYY");
++ yuga("2024-05-15").chronology("islamic-umalqura").format("D MMMM YYYY"); // "7 Dhuʻl-Qiʻdah 1445"
+```
+
+**moment-fquarter**, now a `shift` plugin for years, months, weeks and days that start elsewhere
+
+```diff
+- moment("2024-11-20").fquarter(10);                               // { quarter: 1, year: 2024, nextYear: 2025, … }
++ yuga.shifted("2024-11-20", { year: "10-01" }).quarter();         // 1, and .year() is 2025
+```
+
+**moment-business-days**
+
+```diff
+- moment("2024-05-17").businessAdd(1);
++ yuga("2024-05-17").businessAdd(1); // weekend days come from the locale
+```
+
+**moment-precise-range**
+
+```diff
+- moment.preciseDiff("2024-01-31", "2025-03-01");
++ yuga.preciseDiff("2024-01-31", "2025-03-01"); // "1 year 1 month 1 day"
+```
+
+**moment-round**
+
+```diff
+- moment("2024-05-15T10:07:30").round(15, "minutes");
++ yuga("2024-05-15T10:07:30").round(15, "minute");
+```
+
+**rrule**
+
+```diff
+- rrulestr("DTSTART:20240101T090000\nRRULE:FREQ=MONTHLY;COUNT=3;BYDAY=-1FR").all();
++ yuga.recurrence("DTSTART:20240101T090000\nRRULE:FREQ=MONTHLY;COUNT=3;BYDAY=-1FR").all();
+```
+
+Also new: Luxon-style intervals (`yuga.interval(start, end)`) that you can loop over by day, `duration.toLocaleString()` with `Intl.DurationFormat`, Moment.js's `isDST()`, and `numeric` for `relativeTime` and `humanize`:
+
+```diff
+- dayjs().subtract(1, "day").locale("fr").fromNow();                   // "il y a un jour"
++ yuga().subtract(1, "day").locale("fr").fromNow({ numeric: "auto" }); // "hier"
+```
+
+Durations, intervals and recurrence rules print readably in `console.log`, and extensions that cover the same ground give the same answer whatever order they're installed in.
+
+### Types
+
+Options with a fixed range catch a wrong literal at compile time, while any `number` still passes with no cast: duration `precision` and `trim`, recurrence's `byMonth`, `byHour`, `byMinute`, `bySecond` and weekdays, business-days' `workingDays`, shift's `month` and `week`, and a locale's `weekStart` and `yearStart`. A locale's `weekStart` or `yearStart` out of range at runtime now falls back to Sunday and 1.
+
+```ts
+yuga.duration(90_000).format("m:ss", 10); // type error: precision is 0 to 9
+```
+
+### Faster
+
+Unit names, setting a field across an offset change, `isSame` by year or quarter, calendars and differences are faster.
+
 ### Minor Changes
 
 - d5153c9: **Breaking:** `instance.add(duration)` and `instance.subtract(duration)` resolve the wall clock once, at the new date, the same as Temporal's `add`. The years, months, weeks and days move the date (the end of a month is still clamped once, after the years and the months). The wall clock is then read in the time zone at that date: a time the zone skips moves forward, and a repeated one is the earlier. The time is added last, as absolute time. Before, each part was added in turn, so a date on the way whose time a DST gap skipped moved the wall clock for every later part. For example, Santiago's 1971-01-30 00:00 plus 2 years, 8 months and 28 days was 1973-10-28 01:00, because 1973-09-30 00:00 was skipped; it is now 00:00. This differs from Day.js, which adds each part in turn. There is no option to keep the previous behavior.
