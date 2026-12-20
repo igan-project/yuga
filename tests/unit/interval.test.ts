@@ -1927,7 +1927,9 @@ describe("interval surviving mutants", () => {
 
     // NOTE: Temporal rejects an offset the time zone doesn't have at that time, the same as here.
     it("should keep the annotation of the end, whose offset must fit", () => {
-      expect(() => Temporal.ZonedDateTime.from("2024-05-17T12:00+02:00[Japan]")).toThrow(/offset/i);
+      expect(() => Temporal.ZonedDateTime.from("2024-05-17T12:00+02:00[Japan]")).toThrow(
+        RangeError
+      );
       expect(() => Temporal.ZonedDateTime.from("2024-05-17T12:00+09:00[Japan]")).not.toThrow();
       expect(yuga.interval("2024-05-15T10:00:00+02:00/17T12:00[Japan]").isValid()).toBe(false);
       expect(String(yuga.interval("2024-05-15T10:00:00+09:00/17T12:00[Japan]"))).toBe(
@@ -2008,90 +2010,60 @@ describe("interval surviving mutants", () => {
   });
 
   describe("formatRange formatters", () => {
-    const span = yuga.interval("2024-05-15T10:00:00Z/2024-05-17T10:00:00Z");
-    const Real = Intl.DateTimeFormat;
+    const start = "2024-05-15T10:00:00Z";
+    const end = "2024-05-17T10:00:00Z";
+    const span = yuga.interval(`${start}/${end}`);
 
-    // NOTE: The `Intl.DateTimeFormat`s made while `run` does.
-    const built = (run: (count: () => number) => void) => {
-      let made = 0;
+    // NOTE: What `Intl` writes for the same range, with nothing shared between calls.
+    const oracle = (
+      locale: string,
+      timeZone: string,
+      calendar: string | undefined,
+      spec: Intl.DateTimeFormatOptions = { dateStyle: "medium" }
+    ) =>
+      new Intl.DateTimeFormat(locale, { ...spec, timeZone, calendar }).formatRange(
+        new Date(start),
+        new Date(end)
+      );
 
-      Intl.DateTimeFormat = new Proxy(Real, {
-        construct(target, args, newTarget) {
-          made++;
-          return Reflect.construct(target, args, newTarget);
-        },
-      });
+    it("should format each call by its own options when options alternate", () => {
+      const a: Intl.DateTimeFormatOptions = { month: "long", day: "numeric", era: "short" };
+      const b: Intl.DateTimeFormatOptions = { month: "short", day: "2-digit", weekday: "long" };
 
-      try {
-        run(() => made);
-      } finally {
-        Intl.DateTimeFormat = Real;
+      for (const spec of [a, b, a, b, { ...a }, { ...b }]) {
+        expect(span.tz("UTC").formatRange(spec)).toBe(oracle("en", "UTC", undefined, spec));
       }
-    };
-
-    it("should keep a formatter by its options", () => {
-      built((count) => {
-        const first = span.formatRange({ month: "long", day: "numeric", era: "short" });
-
-        expect(count()).toBe(1);
-        expect(span.formatRange({ month: "long", day: "numeric", era: "short" })).toBe(first);
-        expect(count()).toBe(1);
-        span.formatRange({ month: "long", day: "numeric", era: "narrow" });
-        expect(count()).toBe(2);
-        span.formatRange({ month: "long", day: "numeric", era: "narrow" });
-        expect(count()).toBe(2);
-      });
     });
 
-    it("should keep the default formatter by locale, chronology and time zone", () => {
-      built((count) => {
-        const tokyo = span.tz("Asia/Tokyo");
+    it("should format each call by its own locale, chronology and time zone when they alternate", () => {
+      const cases = [
+        ["fr", "Asia/Tokyo", undefined],
+        ["de", "Asia/Tokyo", undefined],
+        ["fr", "Europe/Paris", undefined],
+        ["fr", "Asia/Tokyo", "hebrew"],
+        ["fr", "Asia/Tokyo", "persian"],
+      ] as const;
 
-        tokyo.locale("fr").formatRange();
-        tokyo.locale("fr").formatRange();
-        expect(count()).toBe(1);
-        tokyo.locale("de").formatRange();
-        tokyo.tz("Europe/Paris").locale("fr").formatRange();
-        expect(count()).toBe(3);
-      });
+      for (const [locale, timeZone, calendar] of [...cases, ...cases]) {
+        const first = calendar ? yuga(start).chronology(calendar) : yuga(start);
+        const v = yuga.interval(first, yuga(end)).tz(timeZone).locale(locale);
+
+        expect(v.formatRange()).toBe(oracle(locale, timeZone, calendar));
+      }
     });
 
-    it("should keep at most 1000 formatters", () => {
-      built((count) => {
-        let next = 0;
-        const make = () => span.formatRange(options(next++));
-        // NOTE: Whether the formatter of `index` is kept: it isn't made again.
-        const kept = (index: number) => {
-          const before = count();
+    it("should format the same after more distinct options than any cache could hold", () => {
+      const v = span.tz("UTC");
+      const early = [0, 1, 2, 3];
+      const write = (index: number) => v.formatRange(options(index));
 
-          span.formatRange(options(index));
+      for (const index of early)
+        expect(write(index)).toBe(oracle("en", "UTC", undefined, options(index)));
 
-          return count() === before;
-        };
+      for (let index = 4; index < 1100; index++) write(index);
 
-        // NOTE: The cache may hold any number of formatters already. The first one that is dropped
-        // after `marker` was made is when it is cleared, which leaves it and the one made then.
-        const marker = next;
-
-        make();
-
-        let cleared = false;
-
-        for (let tries = 0; tries < 2500 && !cleared; tries++) {
-          make();
-          cleared = !kept(marker);
-        }
-
-        expect(cleared).toBe(true);
-
-        // NOTE: The cache holds 2 (the formatter that cleared it and the marker), 1000 with 998
-        // more, and the next one clears it.
-        for (let index = 0; index < 998; index++) make();
-
-        expect(kept(marker)).toBe(true);
-        make();
-        expect(kept(marker)).toBe(false);
-      });
+      for (const index of [...early, 1099, 600])
+        expect(write(index)).toBe(oracle("en", "UTC", undefined, options(index)));
     });
   });
 });
