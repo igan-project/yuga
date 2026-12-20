@@ -3906,6 +3906,41 @@ describe("conflicts by calculation", () => {
   });
 
   it.each([
+    [
+      "Pacific/Apia (2011-12-30 skipped)",
+      "DTSTART;TZID=Pacific/Apia:20111226T150000\nRRULE:FREQ=MINUTELY;INTERVAL=8;UNTIL=20120109T010000Z;BYDAY=SA,TH;BYHOUR=9,10",
+      "DTSTART;TZID=Pacific/Apia:20111231T180000\nRRULE:FREQ=WEEKLY;INTERVAL=5;UNTIL=20120206T040000Z;BYDAY=FR\nDURATION:P6DT23H",
+    ],
+    [
+      "Pacific/Kiritimati (1994-12-31 skipped)",
+      "DTSTART;TZID=Pacific/Kiritimati:19950101T020000\nRRULE:FREQ=WEEKLY;INTERVAL=5;UNTIL=19950115T120000Z;BYDAY=MO,SA",
+      "DTSTART;TZID=Pacific/Kiritimati:19941230T120000\nRRULE:FREQ=WEEKLY;UNTIL=19950207T220000Z;BYDAY=TH,FR\nDURATION:P10D",
+    ],
+    [
+      "Pacific/Kwajalein (1993-08-21 skipped)",
+      "DTSTART;TZID=Pacific/Kwajalein:19930810T000000\nRRULE:FREQ=HOURLY;INTERVAL=8;UNTIL=19930824T120000Z;BYDAY=MO,FR;BYHOUR=11,16",
+      "DTSTART;TZID=Pacific/Kwajalein:19930822T220000\nRRULE:FREQ=WEEKLY;INTERVAL=7;UNTIL=19931001T100000Z;BYDAY=TH,SA\nDURATION:P2DT1H",
+    ],
+  ])(
+    "should find the first conflict of a weekly rule whose day of the start's week was skipped (%s)",
+    (_, first, second) => {
+      const a = yuga.recurrence(first);
+      const b = yuga.recurrence(second);
+
+      for (const [x, y] of [
+        [a, b],
+        [b, a],
+      ] as const) {
+        const [calculated, generated] = bothWays(x, y);
+
+        expect(generated.decided).toBe(true);
+        expect(calculated.conflict).toBe(generated.conflict);
+        expect(calculated.at?.$e ?? null).toBe(generated.at?.$e ?? null);
+      }
+    }
+  );
+
+  it.each([
     [undefined, "2024-03-30T00:00:00Z"],
     ["Pacific/Chatham", "2024-03-30 00:00"],
     ["America/New_York", "2024-03-10 02:00"],
