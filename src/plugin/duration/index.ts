@@ -442,7 +442,7 @@ class Duration {
     let spill = 0;
 
     for (let index = 0; index < 3; index++) {
-      const value = (time[index] ?? 0) + spill;
+      const value = time[index]! + spill;
       const whole = truncate(value);
 
       result.push(whole);
@@ -451,7 +451,7 @@ class Duration {
 
     // NOTE: The fraction of the milliseconds is rounded once to whole nanoseconds, then split by
     // integer division, so `369.999999...` microseconds carry instead of leaving 1000 nanoseconds.
-    const milliseconds = (time[3] ?? 0) + spill;
+    const milliseconds = time[3]! + spill;
     const wholeMs = truncate(milliseconds);
     const rest = Math.round((milliseconds - wholeMs) * 1e6);
     const carry = truncate(rest / 1e6);
