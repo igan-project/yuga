@@ -7759,10 +7759,11 @@ describe("RSCALE and SKIP (RFC 7529)", () => {
       const scale = /RSCALE=(\w+)/.exec(text)?.[1]?.toLowerCase() ?? "";
 
       // NOTE: rrule-temporal walks the months from the start's, so it never reads the month before
-      // it: a 31st that month lacks, moved forward to the 1st of the start's month, is an occurrence
+      // it: a 29th, 30th or 31st that month lacks, moved forward to the 1st of the start's month, is an occurrence
       // (RFC 7529: the start is one when it is the rule's date) it leaves out.
       if (
         text.includes("SKIP=FORWARD") &&
+        /BYMONTHDAY=[^;]*\b(?:29|30|31)\b/.test(text) &&
         own[0] === first &&
         !listed.includes(first) &&
         Temporal.PlainDate.from(first).withCalendar(scale).day === 1
