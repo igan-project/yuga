@@ -257,6 +257,39 @@ describe("locale", () => {
     }
   );
 
+  it("should merge a partial object over the locale of the name", () => {
+    expect(locale("fr", <never>{ name: "fr", weekStart: 3 }, true)).toBe("fr");
+
+    const merged = locales["fr"]!;
+
+    // NOTE: The lazy names of the `Intl` locale still work, and the merged keys win.
+    expect(merged.weekStart).toBe(3);
+    expect(merged.months[4]).toBe("mai");
+    expect(yuga("2024-05-15").locale("fr").format("dddd D MMMM")).toBe("mercredi 15 mai");
+    expect(yuga("2024-05-15").locale("fr").startOf("week").format("YYYY-MM-DD")).toBe("2024-05-15");
+
+    // NOTE: Over a registered locale, with the calendar of the name dropped.
+    locale("fr-FR-u-ca-gregory", { weekStart: 2 } as never, true);
+    expect(locales["fr-fr"]!.weekStart).toBe(2);
+    expect(locales["fr-fr"]!.months[4]).toBe("mai");
+    expect(locale("fr", { weekStart: 1 } as never, true)).toBe("fr");
+    expect(locales["fr"]!.weekStart).toBe(1);
+    expect(locales["fr"]!.months[4]).toBe("mai");
+    expect(locale()).toBe("en");
+  });
+
+  it.each([1, [], "text", true])("should ignore %j over a name", (object) => {
+    const before = locales["de"];
+
+    expect(locale("de", object as never, true)).toBeNull();
+    expect(locales["de"]).toBe(before);
+  });
+
+  it("should register nothing for a partial object over an unknown name", () => {
+    expect(locale("xx", { weekStart: 1 } as never, true)).toBeNull();
+    expect(locales["xx"]).toBeUndefined();
+  });
+
   it("should register locale objects by their name", () => {
     const pirate = { ...en, name: "pirate", months: en.months.map((month) => `${month}, arr`) };
 

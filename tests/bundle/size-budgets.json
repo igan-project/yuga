@@ -31,7 +31,7 @@
   "plugin/duration": 2400,
   "plugin/duration-format": 2900,
   "plugin/interval": 3200,
-  "plugin/locale-data": 480,
+  "plugin/locale-data": 520,
   "plugin/min-max": 270,
   "plugin/observable": 1200,
   "plugin/parse-format": 2000,
