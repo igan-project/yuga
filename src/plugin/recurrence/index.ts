@@ -1,5 +1,6 @@
 // cspell:ignore VALARM
 import type { yuga as yugaType } from "yugajs";
+import { type Calendar, calendarOf } from "./calendar.js";
 import { dateOf, dayNumber, mod } from "./days.js";
 
 declare module "yugajs" {
@@ -22,9 +23,27 @@ declare module "yugajs" {
     export type RecurrenceWeekday = "MO" | "TU" | "WE" | "TH" | "FR" | "SA" | "SU";
 
     /**
-     * A month of `byMonth`, 1 (January) to 12.
+     * A month of `byMonth`, 1 (January) to 12 (a calendar of `rscale` can have a 13th).
      */
     export type RecurrenceMonth = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
+
+    /**
+     * A leap month of `byMonth` in the calendar of `rscale` (RFC 7529's `"5L"`): the month `month`
+     * that follows the regular month of that number (the Hebrew Adar I is `{ month: 5, leap: true
+     * }`, after Shevat). A plain number is the regular month only: `5` never matches the leap
+     * month.
+     */
+    export interface RecurrenceLeapMonth {
+      month: number;
+      leap: true;
+    }
+
+    /**
+     * What RFC 7529's `SKIP` does with a date the calendar doesn't have (the 30th of a 29-day
+     * month, a leap month in a year without one): `"omit"` leaves it out, `"backward"` moves it to
+     * the previous valid month or day, `"forward"` to the next.
+     */
+    export type RecurrenceSkip = "omit" | "backward" | "forward";
 
     /**
      * An hour of `byHour`, 0 to 23.
@@ -187,12 +206,30 @@ declare module "yugajs" {
        */
       until?: yugaType.Parsable;
       /**
-       * The months (1 to 12).
+       * The months (1 to 12, 13 in a calendar of `rscale` that has it, a leap month is an object).
        */
       byMonth?:
         | RecurrenceRanged<M, RecurrenceMonth>
         | readonly RecurrenceRanged<M, RecurrenceMonth>[]
+        | RecurrenceLeapMonth
+        | readonly (RecurrenceMonth | 13 | RecurrenceLeapMonth)[]
         | null;
+      /**
+       * The calendar the months, days and years of the `by` parts are in, RFC 7529's `RSCALE`: a
+       * chronology id of `yugajs/extension/chronology` (or `custom-chronology`), case-insensitive,
+       * with the CLDR aliases (`"islamicc"` is `"islamic-civil"`, `"gregorian"` is `"gregory"`).
+       * Without the extension, or for an unknown calendar, the rule is invalid (`"gregorian"`
+       * always works). The start, `until` and every occurrence stay Gregorian instants; only the
+       * expansion of `byMonth`, `byMonthDay`, `byYearDay` and the nth weekday of `byDay` is in the
+       * calendar (read in the rule's time zone). `byWeekNo` is invalid in another calendar. A leap
+       * month in `byMonth` needs it.
+       */
+      rscale?: string | null;
+      /**
+       * What to do with a date the calendar of `rscale` doesn't have (see `RecurrenceSkip`),
+       * `"omit"` by default. Without `rscale` it is ignored, and invalid in a strict rule.
+       */
+      skip?: RecurrenceSkip | null;
       /**
        * The weeks of the year (1 to 53, -1 is the last one), weeks starting on `weekStart` whose
        * first week has at least 4 days of the year (ISO weeks with `"MO"`).
@@ -330,7 +367,12 @@ declare module "yugajs" {
       readonly interval: number;
       readonly count: number | null;
       readonly until: yugaType.Yuga | null;
-      readonly byMonth: readonly number[] | null;
+      readonly byMonth: readonly (RecurrenceMonth | 13 | RecurrenceLeapMonth)[] | null;
+      /**
+       * The calendar of the rule (`"hebrew"`, `"gregory"`…), `null` for the default.
+       */
+      readonly rscale: string | null;
+      readonly skip: RecurrenceSkip;
       readonly byWeekNo: readonly number[] | null;
       readonly byYearDay: readonly number[] | null;
       readonly byMonthDay: readonly number[] | null;
@@ -609,7 +651,8 @@ declare module "yugajs" {
        *   yuga.recurrence("FREQ=MONTHLY;BYDAY=-1FR;COUNT=3", "2024-01-01 09:00").all();
        *
        *   An invalid rule (`isValid()` is `false`) when the text or an option isn't valid: an
-       *   unknown line or part, `RSCALE` and `SKIP` (RFC 7529), a `PERIOD`, a second `RRULE`…
+       *   unknown line or part, a `RSCALE` (RFC 7529) the chronology extension doesn't have, a `PERIOD`, a
+       *   second `RRULE`…
        *
        * @param start - The start, in place of the text's `DTSTART`.
        * @param strict - `true` makes text that deviates from RFC 5545 invalid, as it does for
@@ -856,6 +899,17 @@ type Compiled = {
   byWeekNo: readonly number[] | null;
   byYearDay: readonly number[] | null;
   byMonthDay: readonly number[] | null;
+  // NOTE: `rscale`: the calendar of the date parts (see `calendar.ts`), the months of `byMonth` as
+  // `[number, leap]` (the start's by default), `skip` (0 omit, -1 backward, 1 forward), the
+  // start's year and ordinal month in it, and what the expansion read so far (the days a year
+  // expands to, the last month `monthAt` found).
+  cal?: Calendar;
+  calMonths?: [number, boolean][] | null;
+  skip: number;
+  calYear: number;
+  calMonth: number;
+  images?: Map<string, [number[], Set<number>]>;
+  cursor?: [number, number, number];
   // NOTE: `byDay`, the weekdays (0 is Sunday) and the nth ones (`[weekday, n]`).
   weekdays: number[] | undefined;
   ordinals: number[][] | undefined;
@@ -911,11 +965,28 @@ const has = (list: readonly number[], index: number, length: number): boolean =>
   list.includes(index) || list.includes(index - length - 1);
 
 /**
+ * Whether a day is in one of the weeks of `byWeekNo`.
+ *
+ * NOTE: A week belongs to the year of its 4th day (it has at least 4 days of it), December 28 is
+ * always in the last week of its year.
+ */
+const weekNoOk = (rule: Compiled, byWeekNo: readonly number[], day: number): boolean => {
+  const fourth = weekOf(day, rule.weekStart) + 3;
+  const weekYear = dateOf(fourth)[0];
+  const first = dayNumber(weekYear, 0, 1);
+  const last = weekOf(dayNumber(weekYear, 11, 28), rule.weekStart) + 3;
+
+  return has(byWeekNo, Math.floor((fourth - first) / 7) + 1, Math.floor((last - first) / 7) + 1);
+};
+
+/**
  * Whether a day (since the Unix Epoch) matches the date parts of a rule.
  *
  * @param ymd - The day's year, month and date, when the caller has them.
  */
 const matches = (rule: Compiled, day: number, [year, month, date] = dateOf(day)): boolean => {
+  if (rule.cal) return calMatches(rule, day);
+
   const { byMonth, byWeekNo, byYearDay, byMonthDay, weekdays: plain, ordinals } = rule;
 
   // NOTE: perf, before the lengths of the month and the year.
@@ -932,18 +1003,7 @@ const matches = (rule: Compiled, day: number, [year, month, date] = dateOf(day))
 
   if (byMonthDay && !has(byMonthDay, date, monthLength)) return false;
   if (byYearDay && !has(byYearDay, dayOfYear, yearLength)) return false;
-  if (byWeekNo) {
-    // NOTE: A week belongs to the year of its 4th day (it has at least 4 days of it), December 28
-    // is always in the last week of its year.
-    const fourth = weekOf(day, rule.weekStart) + 3;
-    const weekYear = dateOf(fourth)[0];
-    const first = dayNumber(weekYear, 0, 1);
-    const last = weekOf(dayNumber(weekYear, 11, 28), rule.weekStart) + 3;
-
-    if (!has(byWeekNo, Math.floor((fourth - first) / 7) + 1, Math.floor((last - first) / 7) + 1)) {
-      return false;
-    }
-  }
+  if (byWeekNo && !weekNoOk(rule, byWeekNo, day)) return false;
   if (plain || ordinals) {
     const weekday = mod(day + 4, 7);
 
@@ -966,6 +1026,176 @@ const matches = (rule: Compiled, day: number, [year, month, date] = dateOf(day))
   }
 
   return true;
+};
+
+/**
+ * The ordinal months (from 0) of a calendar year that `byMonth` selects, with `skip` (RFC 7529
+ * 4.1): a month the year doesn't have (the leap `5L` of a common year) is left out, or moves to the
+ * previous (the regular 5) or the next month (6), none when there isn't one. All of them without
+ * `byMonth`.
+ */
+const monthsSel = (rule: Compiled, months: CalendarMonthList): number[] => {
+  if (!rule.calMonths) return months.map((_, at) => at);
+
+  const chosen = new Set<number>();
+
+  for (const [num, leap] of rule.calMonths) {
+    const at = months.findIndex((month) => month.num === num && month.leap === leap);
+
+    if (at >= 0) chosen.add(at);
+    // NOTE: A monthly rule limits to the months, only a yearly one expands them (and moves them).
+    else if (rule.skip && !rule.f) {
+      // NOTE: A month's place in the year: the leap month is right after the regular one.
+      const place = num * 2 + +leap;
+      const before = months.findLastIndex((month) => month.num * 2 + +month.leap < place);
+      const after = months.findIndex((month) => month.num * 2 + +month.leap > place);
+      const moved = rule.skip < 0 ? before : after;
+
+      if (moved >= 0) chosen.add(moved);
+    }
+  }
+
+  return [...chosen];
+};
+
+type CalendarMonthList = { first: number; length: number; num: number; leap: boolean }[];
+
+/**
+ * The days a calendar year (`year`) of a rule expands its date parts to (RFC 7529 4.1's order:
+ * `BYMONTH`, `SKIP`, `BYYEARDAY`, `BYMONTHDAY`, `SKIP`, `BYWEEKNO`, `BYDAY`), in order and without
+ * duplicates, with the same days as a set. A day `skip` moves forward can be in the next year.
+ *
+ * @param only - The ordinal month a monthly period is.
+ */
+const imageOf = (rule: Compiled, year: number, only?: number): [number[], Set<number>] => {
+  const key = `${year}|${only}`;
+  const cache = (rule.images ??= new Map());
+  const kept = cache.get(key);
+
+  if (kept) return kept;
+
+  const { cal, skip, byMonthDay, byYearDay, byWeekNo, weekdays: plain, ordinals } = rule;
+  const calendarYear = cal!.year(year);
+  const days: number[] = [];
+
+  if (calendarYear) {
+    const { months, first: from, end } = calendarYear;
+    let selected = monthsSel(rule, months);
+
+    if (only !== undefined)
+      selected = rule.calMonths ? selected.filter((at) => at === only) : [only];
+
+    for (const at of selected) {
+      const { first, length } = months[at]!;
+
+      if (byMonthDay) {
+        for (const value of byMonthDay) {
+          const date = value > 0 ? value : length + value + 1;
+
+          // NOTE: A date the month doesn't have: `skip` moves it to the last day (backward) or to
+          // the first of the next month (forward). Counted from the end, one before the first is
+          // left out.
+          if (date >= 1 && date <= length) days.push(first + date - 1);
+          else if (value > 0 && skip) days.push(skip < 0 ? first + length - 1 : first + length);
+        }
+      } else {
+        for (let day = first; day < first + length; day++) days.push(day);
+      }
+    }
+
+    const inMonth = rule.f === 1 || !!rule.calMonths;
+    const kinds = plain || ordinals;
+    const wanted = days.filter((day) => {
+      if (byYearDay && !has(byYearDay, day - from + 1, end - from)) return false;
+      if (byWeekNo && !weekNoOk(rule, byWeekNo, day)) return false;
+      if (!kinds) return true;
+
+      const weekday = mod(day + 4, 7);
+
+      if (plain?.includes(weekday)) return true;
+
+      const at = cal!.of(day);
+      const own = at && cal!.year(at[0]);
+
+      if (!at || !own) return false;
+
+      const date = at[2];
+      const before = inMonth ? date - 1 : day - own.first;
+      const after = inMonth ? own.months[at[1]]!.length - date : own.end - day - 1;
+
+      return (ordinals ?? []).some(
+        ([nth, n]) =>
+          nth === weekday && Math.floor((n! > 0 ? before : after) / 7) + 1 === Math.abs(n!)
+      );
+    });
+    const sorted = [...new Set(wanted)].toSorted(ascending);
+
+    days.length = 0;
+    days.push(...sorted);
+  }
+
+  if (cache.size > 199) cache.clear();
+
+  const image: [number[], Set<number>] = [days, new Set(days)];
+
+  cache.set(key, image);
+
+  return image;
+};
+
+/**
+ * Whether a day matches the date parts of a rule in its calendar, as a limit: a day is one the
+ * expansion of its year (or of the one before, `skip` forward can end in the next year) has.
+ */
+const calMatches = (rule: Compiled, day: number): boolean => {
+  const at = rule.cal!.of(day);
+
+  if (!at) return false;
+
+  return (
+    imageOf(rule, at[0])[1].has(day) || (rule.skip > 0 && imageOf(rule, at[0] - 1)[1].has(day))
+  );
+};
+
+/**
+ * The calendar year and ordinal month of the `n`th month after the start's (the rule's periods of a
+ * monthly rule), `undefined` past the calendar's years.
+ */
+const monthAt = (rule: Compiled, n: number): [year: number, month: number] | undefined => {
+  let [at, year, month] =
+    rule.cursor && rule.cursor[0] <= n ? rule.cursor : [0, rule.calYear, rule.calMonth];
+
+  for (let left = n - at; ;) {
+    const calendarYear = rule.cal!.year(year);
+
+    if (!calendarYear) return undefined;
+
+    const here = calendarYear.months.length - month;
+
+    if (left < here) {
+      month += left;
+      break;
+    }
+
+    left -= here;
+    month = 0;
+    year++;
+  }
+
+  rule.cursor = [n, year, month];
+
+  return [year, month];
+};
+
+/**
+ * The months from the start's month to the one of a calendar year and ordinal month, 0 before it.
+ */
+const monthsFrom = (rule: Compiled, year: number, month: number): number => {
+  let count = -rule.calMonth;
+
+  for (let at = rule.calYear; at < year; at++) count += rule.cal!.year(at)?.months.length ?? 12;
+
+  return Math.max(0, count + month);
 };
 
 /**
@@ -997,8 +1227,13 @@ const indexAt = (rule: Compiled, epoch: number): number => {
   const { f, interval } = rule;
   const { y, M, D, h, m, s } = dateIn(rule, epoch);
   const day = dayNumber(y, M, D);
-  const distance =
-    f === 0
+  // NOTE: In the rule's calendar, a yearly or monthly period is the calendar's.
+  const at = rule.cal && f < 2 ? rule.cal.of(day) : undefined;
+  const distance = at
+    ? f
+      ? monthsFrom(rule, at[0], at[1])
+      : at[0] - rule.calYear
+    : f === 0
       ? (rule.byWeekNo ? dateOf(weekOf(day, rule.weekStart) + 3)[0] : y) - rule.year
       : f === 1
         ? (y - rule.year) * 12 + M - rule.month
@@ -1119,9 +1354,10 @@ const wallsOn = (
   day: number,
   hour: number,
   minute: number,
-  second: number
+  second: number,
+  days?: Set<number>
 ): number[] =>
-  rule.f > 2 || matches(rule, day)
+  rule.f > 2 || (days ? days.has(day) : matches(rule, day))
     ? rule.times.map(
         ([h, m, s]) =>
           day * 864e5 +
@@ -1155,7 +1391,8 @@ const positionsOf = (
   last: number,
   hour: number,
   minute: number,
-  second: number
+  second: number,
+  days?: Set<number>
 ): [epochs: number[], walls: number] => {
   const near: number[] = [];
   const epochs: number[] = [];
@@ -1195,7 +1432,7 @@ const positionsOf = (
     };
 
     for (; values.length < furthest && day >= first && day <= last; day += direction) {
-      const list = wallsOn(rule, day, hour, minute, second);
+      const list = wallsOn(rule, day, hour, minute, second, days);
 
       count += list.length;
 
@@ -1289,8 +1526,28 @@ function* expand(
     let minute = 0;
     let second = 0;
     let next = index + 1;
+    // NOTE: The days a period of a rule in its calendar expands to (see `imageOf`).
+    let image: Set<number> | undefined;
 
-    if (f < 3) {
+    if (rule.cal && f < 2) {
+      const at = f ? monthAt(rule, index * interval) : [rule.calYear + index * interval, 0];
+      const calendarYear = at && rule.cal.year(at[0]!);
+
+      if (!calendarYear) return;
+
+      const [days, set] = imageOf(rule, at![0]!, f ? at![1] : undefined);
+      const month = calendarYear.months[at![1]!]!;
+
+      image = set;
+      first = f ? month.first : calendarYear.first;
+      last = f ? month.first + month.length - 1 : calendarYear.end - 1;
+      // NOTE: A day `skip` moves forward can be in the next period.
+      if (days.length) {
+        first = Math.min(first, days[0]!);
+        last = Math.max(last, days.at(-1)!);
+      }
+      scanned[0]++;
+    } else if (f < 3) {
       const year = rule.year + (f ? 0 : index * interval);
       // NOTE: A yearly rule's period starts in January.
       const month = f ? rule.month + index * interval : 0;
@@ -1355,8 +1612,9 @@ function* expand(
     let found = false;
     let ended = false;
 
-    if (bySetPos) [selected, walls] = positionsOf(rule, zone, first, last, hour, minute, second);
-    else {
+    if (bySetPos) {
+      [selected, walls] = positionsOf(rule, zone, first, last, hour, minute, second, image);
+    } else {
       const list: number[] = [];
 
       // NOTE: perf, a day that ends over a day before `from` has none at or after it (offsets are
@@ -1372,7 +1630,7 @@ function* expand(
 
         const ymd = dateOf(day);
 
-        if (f > 2 || matches(rule, day, ymd)) {
+        if (f > 2 || (image ? image.has(day) : matches(rule, day, ymd))) {
           for (const [h, m, s] of times) {
             list.push(
               day * 864e5 +
@@ -1404,7 +1662,9 @@ function* expand(
     if (!found) {
       if (walls !== walls) {
         walls = 0;
-        for (let day = first; day <= last; day++) walls += wallsOn(rule, day, 0, 0, 0).length;
+        for (let day = first; day <= last; day++) {
+          walls += wallsOn(rule, day, 0, 0, 0, image).length;
+        }
       }
 
       scanned[1] += walls;
@@ -1465,6 +1725,44 @@ const numbers = (
   }
 
   return list.length ? [...new Set(list)].toSorted(ascending) : null;
+};
+
+/**
+ * `byMonth` as numbers and leap months (`{ month, leap: true }`) sorted (a leap month after the
+ * regular one), without duplicates, `null` when unset or empty. Months go to 13 (Ethiopic's) and
+ * leap months are for a rule with a calendar.
+ *
+ * @throws { RangeError } For a month that isn't an integer in range, a leap month without
+ * `rscale`.
+ */
+const months = (
+  value: yugaType.RecurrenceOptions["byMonth"],
+  scaled: boolean
+): (number | yugaType.RecurrenceLeapMonth)[] | null => {
+  const list = value == null ? [] : [value].flat();
+  const key = (item: number | yugaType.RecurrenceLeapMonth) =>
+    typeof item === "number" ? item * 2 : item.month * 2 + 1;
+
+  for (const item of list) {
+    const leap = typeof item === "object" && item !== null;
+    const month = leap ? item.month : item;
+
+    if (
+      !Number.isInteger(month) ||
+      month < 1 ||
+      month > (scaled ? 13 : 12) ||
+      (leap && (!scaled || item.leap !== true))
+    )
+      fail();
+  }
+
+  const sorted = list.toSorted((a, b) => key(a) - key(b));
+
+  return sorted.length
+    ? sorted
+        .filter((item, at) => !at || key(item) !== key(sorted[at - 1]!))
+        .map((item) => (typeof item === "number" ? item : { month: item.month, leap: true }))
+    : null;
 };
 
 /**
@@ -1644,15 +1942,38 @@ const normalize = (
     until: input.until == null ? null : instance(input.until, inZone),
   };
 
+  // NOTE: RFC 7529: the calendar of the date parts, and what to do with a date it doesn't have.
+  // Without a calendar, `skip` is ignored, and invalid in a strict rule.
+  const calendar =
+    input.rscale == null
+      ? undefined
+      : (calendarOf(input.rscale, Yuga, factory.$.daysInMonth) ?? fail());
+  const skip = typeof input.skip === "string" ? input.skip.toLowerCase() : input.skip;
+
+  if (
+    (input.skip != null && skip !== "omit" && skip !== "backward" && skip !== "forward") ||
+    (strict && !calendar && skip !== "omit" && input.skip != null)
+  ) {
+    fail();
+  }
+
+  options.rscale = calendar?.id ?? null;
+  options.skip = calendar && skip ? <yugaType.RecurrenceSkip>skip : "omit";
+
   for (const [key, , min, max, signed] of lists) {
     options[key] = <never>(
       (key === "byDay"
         ? input.byDay == null
           ? null
           : [...new Set([input.byDay].flat().map(dayCode))]
-        : numbers(<number[]>input[key], min, max, signed))
+        : key === "byMonth"
+          ? months(input.byMonth, !!calendar)
+          : numbers(<number[]>input[key], min, max, signed))
     );
   }
+
+  // NOTE: Weeks are ISO's, a calendar that isn't Gregorian has none.
+  if (calendar && !calendar.gregorian && options.byWeekNo) fail();
 
   const weekStart = (options.weekStart = <yugaType.RecurrenceWeekday>(
     dayCode(input.weekStart ?? "MO")
@@ -2044,7 +2365,8 @@ class Recurrence {
       list.length
         ? `\n${name}${params}:${list.map((date) => icsDate(date, allDay)).join(",")}`
         : "";
-    let rule = `FREQ=${freq.toUpperCase()}`;
+    const { rscale, skip } = options;
+    let rule = `${rscale ? `RSCALE=${rscale === "gregory" ? "GREGORIAN" : rscale.toUpperCase()};` : ""}FREQ=${freq.toUpperCase()}`;
 
     if (interval > 1) rule += `;INTERVAL=${interval}`;
     if (count) rule += `;COUNT=${count}`;
@@ -2052,8 +2374,12 @@ class Recurrence {
     if (until) rule += `;UNTIL=${icsDate(zone && !allDay ? until.utc() : until, allDay)}`;
 
     for (const [key, part] of lists) {
-      if (options[key]) rule += `;${part}=${options[key]!.join(",")}`;
+      if (options[key]) {
+        rule += `;${part}=${options[key]!.map((item) => (typeof item === "object" ? `${item.month}L` : item)).join(",")}`;
+      }
     }
+
+    if (skip !== "omit") rule += `;SKIP=${skip.toUpperCase()}`;
 
     if (weekStart !== "MO") rule += `;WKST=${weekStart}`;
 
@@ -2103,7 +2429,12 @@ const compile = (options: yugaType.RecurrenceRule, f: number): Compiled => {
     week: weekOf(day, weekStart),
     period: periodOf(f, day, h, m, s),
     weekStart,
-    byMonth: options.byMonth ?? (f || !dates ? null : [M + 1]),
+    // NOTE: `skip` moves dates a yearly or monthly rule expands, weekly and faster rules limit to
+    // the days the calendar has (rrule-temporal's reading).
+    skip: f > 1 ? 0 : options.skip === "backward" ? -1 : options.skip === "forward" ? 1 : 0,
+    calYear: 0,
+    calMonth: 0,
+    byMonth: <number[] | null>(options.byMonth ?? (f || !dates ? null : [M + 1])),
     byMonthDay: byMonthDay ?? (f < 2 && dates ? [D] : null),
     // NOTE: A yearly rule with only `byWeekNo` is on the start's weekday (rrule-temporal's reading).
     weekdays:
@@ -2113,6 +2444,33 @@ const compile = (options: yugaType.RecurrenceRule, f: number): Compiled => {
     startInstance: start,
     except: new Set(options.except.map((date) => date.$e)),
   });
+
+  // NOTE: In a calendar (RFC 7529) the months and the day of the month the start's are the
+  // calendar's, `byMonth` is read in it (see `imageOf`).
+  const cal = options.rscale ? calendarOf(options.rscale, Yuga, factory.$.daysInMonth) : undefined;
+
+  if (cal) {
+    const at = cal.of(day);
+    const own = at && cal.year(at[0]);
+
+    if (!at || !own) fail();
+
+    const [year, month, date] = at!;
+    const { num, leap } = own!.months[month]!;
+
+    rule.cal = cal;
+    rule.calYear = year;
+    rule.calMonth = month;
+    rule.calMonths = options.byMonth
+      ? options.byMonth.map((item) =>
+          typeof item === "object" ? [item.month, true] : [item, false]
+        )
+      : f || !dates
+        ? null
+        : [[num, leap]];
+    rule.byMonth = null;
+    rule.byMonthDay = byMonthDay ?? (f < 2 && dates ? [date] : null);
+  }
 
   // NOTE: The nth weekday is of the month or the year, faster rules read it as any weekday.
   for (const code of byDay ?? []) {
@@ -2145,9 +2503,10 @@ const compile = (options: yugaType.RecurrenceRule, f: number): Compiled => {
   ]);
   let ahead = never.has(key) ? span : 0;
 
-  while (ahead < span && !matches(rule, day + ahead)) ahead++;
+  // NOTE: A rule in a calendar has no cycle of days to read (its years are read as it expands).
+  while (!rule.cal && ahead < span && !matches(rule, day + ahead)) ahead++;
 
-  if (ahead >= span) {
+  if (!rule.cal && ahead >= span) {
     rule.maxIterations = -1;
     // NOTE: The last 100 kept, the oldest goes past them.
     if (never.size > 99) never.delete(never.values().next().value!);
@@ -3587,6 +3946,9 @@ const lastOf = (recurrence: Recurrence, shape: Shape): number | false => {
 const shapeOf = (recurrence: Recurrence): Shape | null => {
   const rule = recurrence.$r;
 
+  // NOTE: The cycles of the calculation are Gregorian: a rule in another calendar is generated.
+  if (rule.cal) return null;
+
   return (
     progressions(recurrence) ??
     (rule.f > 3 || rule.maxIterations < 0 || (rule.count !== null && rule.until < 253402300799999)
@@ -4159,6 +4521,8 @@ const parts: Record<string, string> = {
   COUNT: "count",
   UNTIL: "until",
   WKST: "weekStart",
+  RSCALE: "rscale",
+  SKIP: "skip",
 };
 
 /**
@@ -4354,13 +4718,25 @@ const parse = (
           if (strict && !list[4] && upper !== "BYDAY" && item.includes("+")) fail();
 
           options[list[0]] =
-            upper === "BYDAY" ? item.split(",") : item.split(",").map((number) => integer(number));
+            upper === "BYDAY"
+              ? item.split(",")
+              : item.split(",").map((number) => {
+                  // NOTE: RFC 7529's leap month, `5L`.
+                  const leap = upper === "BYMONTH" && (strict ? /^\d+L$/ : /^\d+L$/i).test(number);
+
+                  return leap
+                    ? { month: integer(number.slice(0, -1)), leap: true }
+                    : integer(number);
+                });
         } else if (parts[upper]) {
           const number = integer(item, Infinity, true);
 
           options[parts[upper]] = number === number ? number : item;
         } else fail();
       }
+
+      // NOTE: Strict: RFC 7529's `SKIP` goes with an `RSCALE`.
+      if (strict && "skip" in options && !("rscale" in options)) fail();
     } else if (name === "DURATION") {
       if ("duration" in options) fail();
 
@@ -4558,8 +4934,12 @@ const conflictOf = (): Conflict => ({
  * ```
  *
  * NOTE: A new engine on the core's wall-clock arithmetic, inspired by and tested against
- * rrule-temporal (MIT) and rrule.js. RFC 7529 (`RSCALE`, `SKIP`) is out of scope, yugajs has the
- * ISO calendar only.
+ * rrule-temporal (MIT) and rrule.js. RFC 7529 (`RSCALE`, `SKIP`) works through the calendars of
+ * `yugajs/extension/chronology` (and `custom-chronology`): see `rscale` and `skip`. `SKIP` moves
+ * the dates a yearly or monthly rule expands (a month of `byMonth` only in a yearly one), weekly
+ * and faster rules limit to the days the calendar has. A day counted from the end that the month
+ * doesn't have (`-31` in a month of 30 days) is left out whatever `skip` is. Rules in a calendar
+ * are generated by `conflicts` (no calculation).
  */
 export const recurrence: yugaType.Plugin<undefined> = (_, yuga, yugaClass) => {
   factory = yuga;
