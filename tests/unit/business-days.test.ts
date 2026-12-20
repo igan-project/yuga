@@ -5,8 +5,9 @@ import { fc, test } from "@fast-check/vitest";
 import moment from "moment";
 // @ts-expect-error -- Vite's `?raw` text import has no types here.
 import momentBusinessDays from "moment-business-days/index.js?raw";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import * as arb from "./arbitraries.js";
+import { useSystemZone } from "./helpers.js";
 
 // NOTE: moment-business-days is a script that `require`s Moment.js (and its `module`). In a browser,
 // the `moment` Vite serves has no `fn` for that `require` to find, so the script is run here with
@@ -901,5 +902,28 @@ describe("never throws", () => {
         add.mockRestore();
       }
     }
+  });
+});
+
+describe("The calendar day in a system time zone with an offset", () => {
+  beforeEach(() => {
+    useSystemZone("Asia/Tokyo");
+  });
+
+  it("should be the ISO date of the instance, whatever the system zone's offset", () => {
+    const locale = withConfig({ workingDays: [1, 2, 3, 4, 5], holidays: ["2025-12-25"] });
+    const noon = yuga("2025-12-25T12:00").locale(locale);
+
+    expect(noon.isHoliday()).toBe(true);
+    expect(noon.isBusinessDay()).toBe(false);
+    expect(noon.startOf("day").isHoliday()).toBe(true);
+    expect(noon.subtract(1, "day").isHoliday()).toBe(false);
+    expect(noon.add(1, "day").isHoliday()).toBe(false);
+    // NOTE: A Monday and a Saturday, midnight in Tokyo is the day before in UTC.
+    expect(yuga("2025-12-29T00:00").locale(locale).isBusinessDay()).toBe(true);
+    expect(yuga("2025-12-27T12:00").locale(locale).isBusinessDay()).toBe(false);
+    // NOTE: Thursday the 25th is a holiday, the next working day is the Friday.
+    expect(noon.businessAdd(1).format("YYYY-MM-DD")).toBe("2025-12-26");
+    expect(noon.subtract(1, "day").businessAdd(1).format("YYYY-MM-DD")).toBe("2025-12-26");
   });
 });

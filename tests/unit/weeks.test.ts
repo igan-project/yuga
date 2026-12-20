@@ -1,3 +1,4 @@
+import { chronology } from "@/extension/chronology/index.js";
 import { customParseFormat } from "@/extension/custom-parse-format/index.js";
 import { weeks } from "@/extension/weeks/index.js";
 import { yuga } from "@/index.js";
@@ -23,6 +24,7 @@ import "moment/locale/fr.js";
 import "moment/locale/he.js";
 import "moment/locale/ja.js";
 import { describe, expect, it } from "vitest";
+import { useSystemZone } from "./helpers.js";
 
 // NOTE: Loading a Moment.js locale makes it the global one.
 moment.locale("en");
@@ -36,6 +38,7 @@ dayjs.extend(weekday);
 // NOTE: `weeks` first, `custom-parse-format` second (`custom-parse-format.test.ts` has the other order).
 yuga.extend(weeks);
 yuga.extend(customParseFormat);
+yuga.extend(chronology);
 
 /**
  * Compares the week extension against Day.js's `weekday`, `isoWeek`, `weekYear` and
@@ -321,5 +324,35 @@ describe("out-of-range weekStart and yearStart", () => {
         .startOf("week")
         .format("YYYY-MM-DD")
     ).toBe("2024-05-11");
+  });
+});
+
+describe("The week parsed in a system time zone ahead of UTC", () => {
+  it("should be the week of the date as written, whatever the zone's offset", () => {
+    // NOTE: A Sunday and a Monday, en's weeks start on Sunday: 2024-01-07 is in week 2.
+    for (const zone of ["UTC", "Asia/Tokyo", "Pacific/Kiritimati", "Pacific/Pago_Pago"]) {
+      useSystemZone(zone);
+
+      expect(yuga("2024-01-07 05", "YYYY-MM-DD ww").format("YYYY-MM-DD ww")).toBe("2024-01-28 05");
+      expect(yuga("2024-01-08 05", "YYYY-MM-DD ww").format("YYYY-MM-DD ww")).toBe("2024-01-29 05");
+      expect(yuga("2024-01-14 02", "YYYY-MM-DD ww").format("YYYY-MM-DD ww")).toBe("2024-01-07 02");
+    }
+  });
+
+  it("should be the same in another calendar", () => {
+    // NOTE: 1402-10-17 in the Persian calendar is 2024-01-07.
+    for (const zone of ["UTC", "Asia/Tokyo"]) {
+      useSystemZone(zone);
+
+      for (const [text, expected] of [
+        ["1402-10-17 05", "2024-01-28 05"],
+        ["1402-10-18 05", "2024-01-29 05"],
+        ["1402-10-24 02", "2024-01-07 02"],
+      ] as const) {
+        const parsed = yuga(text, { format: "YYYY-MM-DD ww", chronology: "persian" });
+
+        expect(parsed.chronology("iso8601").format("YYYY-MM-DD ww")).toBe(expected);
+      }
+    }
   });
 });

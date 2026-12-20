@@ -29,6 +29,8 @@ const watch = (day: yuga.Yuga, options?: { deep?: boolean }) => {
   return { calls, stop };
 };
 
+const replacement = () => "replaced";
+
 const base = () => yuga.utc("2024-05-15T10:00:00.000Z");
 
 /**
@@ -792,6 +794,87 @@ describe("subscribable", () => {
       day.add(1, "day");
 
       expect(received).toEqual(["2024-05-16T00:00:00.000Z"]);
+    });
+  });
+
+  describe("what is wrapped", () => {
+    it("should call a subscriber only for a method that returns another instance", () => {
+      yuga.extend((_, yugaClass) => {
+        Object.assign(yugaClass.prototype, {
+          self(this: yuga.Yuga) {
+            return this;
+          },
+          tag(this: yuga.Yuga) {
+            return "tag";
+          },
+        });
+      });
+
+      const day = base();
+      const received: unknown[] = [];
+
+      day.subscribe((next) => received.push(next));
+
+      // NOTE: Not an instance (a string, a number, a boolean, a date), and the same instance.
+      (<yuga.Yuga & { self(): yuga.Yuga; tag(): string }>day).tag();
+      (<yuga.Yuga & { self(): yuga.Yuga; tag(): string }>day).self();
+      day.format();
+      day.valueOf();
+      day.isValid();
+      day.toDate();
+
+      expect(received).toEqual([]);
+
+      day.add(1, "day");
+
+      expect(received).toHaveLength(1);
+    });
+
+    it("should leave the methods the subscribe key and the constructor are, as they are", () => {
+      const day = base();
+      const proto = Object.getPrototypeOf(day);
+
+      day.subscribe(() => {});
+
+      expect(day.constructor).toBe(proto.constructor);
+      expect(day.subscribe).toBe(proto.subscribe);
+      expect(Object.getOwnPropertyNames(day)).not.toContain("subscribe");
+      expect(Object.getOwnPropertyNames(day)).not.toContain("constructor");
+      expect(Object.getOwnPropertyNames(day)).not.toContain("@@observable");
+    });
+
+    it("should leave a value that isn't a method as it is", () => {
+      yuga.extend((_, yugaClass) => {
+        Object.defineProperties(yugaClass.prototype, {
+          answer: { value: 42, configurable: true, writable: true },
+          lazy: { get: () => "lazy", configurable: true },
+        });
+      });
+
+      const day = <yuga.Yuga & { answer: number; lazy: string }>base();
+
+      day.subscribe(() => {});
+
+      expect(day.answer).toBe(42);
+      expect(day.lazy).toBe("lazy");
+    });
+
+    it("should let a subscribed instance have a method replaced and deleted", () => {
+      const day = base();
+
+      day.subscribe(() => {});
+
+      const proto = Object.getPrototypeOf(day);
+      (<{ add: unknown }>(<unknown>day)).add = replacement;
+
+      expect(day.add).toBe(replacement);
+      expect(delete (<{ add?: unknown }>(<unknown>day)).add).toBe(true);
+      expect(Object.getOwnPropertyNames(day)).not.toContain("add");
+      expect(day.add(1, "day").valueOf()).toBe(proto.add.call(day, 1, "day").valueOf());
+
+      Object.defineProperty(day, "startOf", { value: () => "redefined" });
+
+      expect(day.startOf("day")).toBe("redefined");
     });
   });
 });
