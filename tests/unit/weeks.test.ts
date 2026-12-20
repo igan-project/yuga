@@ -1,3 +1,4 @@
+import { chronology } from "@/extension/chronology/index.js";
 import { customParseFormat } from "@/extension/custom-parse-format/index.js";
 import { weeks } from "@/extension/weeks/index.js";
 import { yuga } from "@/index.js";
@@ -36,6 +37,7 @@ dayjs.extend(weekday);
 // NOTE: `weeks` first, `custom-parse-format` second (`custom-parse-format.test.ts` has the other order).
 yuga.extend(weeks);
 yuga.extend(customParseFormat);
+yuga.extend(chronology);
 
 /**
  * Compares the week extension against Day.js's `weekday`, `isoWeek`, `weekYear` and
@@ -321,5 +323,71 @@ describe("out-of-range weekStart and yearStart", () => {
         .startOf("week")
         .format("YYYY-MM-DD")
     ).toBe("2024-05-11");
+  });
+});
+
+/**
+ * Parses in the Persian calendar.
+ */
+const read = (text: string, format: string) => yuga(text, { format, chronology: "persian" });
+
+describe("week and date in one format", () => {
+  it("should be invalid when the date isn't in the week, and the date when it is", () => {
+    // NOTE: Sunday January 7th 2024 is in week 2 in `en` (weeks start on Sunday), 5 is the 28th.
+    expect(yuga("2024-01-07 05", "YYYY-MM-DD ww").isValid()).toBe(false);
+    expect(yuga("2024-01-07 5", "YYYY-MM-DD w").isValid()).toBe(false);
+    expect(yuga("2024-01-07 02", "YYYY-MM-DD ww").format("YYYY-MM-DD")).toBe("2024-01-07");
+    expect(yuga("2024-01-07 02", "YYYY-MM-DD ww", true).format("YYYY-MM-DD")).toBe("2024-01-07");
+    // NOTE: Sunday starts the next week in `en`, Monday in `en-gb`.
+    expect(yuga("2024-01-07 02", "YYYY-MM-DD ww", "en-gb").isValid()).toBe(false);
+    expect(yuga("2024-01-07 01", "YYYY-MM-DD ww", "en-gb").format("YYYY-MM-DD")).toBe("2024-01-07");
+    // NOTE: January 1st 2021 is in the last week of 2020 in `en-gb`.
+    expect(yuga("2021-01-01 53", "YYYY-MM-DD ww", "en-gb").format("YYYY-MM-DD")).toBe("2021-01-01");
+    expect(yuga("2021-01-01 01", "YYYY-MM-DD ww", "en-gb").isValid()).toBe(false);
+  });
+
+  it("should check a date with no year or month, and keep the time", () => {
+    const today = yuga();
+    const week = today.format("ww");
+    const other = String((+week % 52) + 1).padStart(2, "0");
+
+    expect(yuga(`${today.format("D")} ${week}`, "D ww").isValid()).toBe(true);
+    expect(yuga(`${today.format("D")} ${other}`, "D ww").isValid()).toBe(false);
+    expect(yuga("2024-01-07 02 3:30 pm", "YYYY-MM-DD ww h:mm a").format("YYYY-MM-DD HH:mm")).toBe(
+      "2024-01-07 15:30"
+    );
+  });
+
+  it("should still pick the date from a week with no month or day", () => {
+    expect(yuga("2024 05", "YYYY ww").format("YYYY-MM-DD")).toBe("2024-01-29");
+  });
+
+  it("should read the first day of the month in the week when there is a month and no day", () => {
+    expect(yuga("2024-01 01", "YYYY-MM ww").format("YYYY-MM-DD")).toBe("2024-01-01");
+    expect(yuga("2024-01 02", "YYYY-MM ww").format("YYYY-MM-DD")).toBe("2024-01-07");
+    expect(yuga("2024-01 05", "YYYY-MM ww").format("YYYY-MM-DD")).toBe("2024-01-28");
+    // NOTE: January 1st 2021 is in week 1 in `en` and in week 53 of 2020 in `en-gb`.
+    expect(yuga("2021-01 01", "YYYY-MM ww").format("YYYY-MM-DD")).toBe("2021-01-01");
+    expect(yuga("2021-01 53", "YYYY-MM ww", "en-gb").format("YYYY-MM-DD")).toBe("2021-01-01");
+    expect(yuga("2024-01 06", "YYYY-MM ww").isValid()).toBe(false);
+    expect(yuga("2024-01 00", "YYYY-MM ww").isValid()).toBe(false);
+    expect(yuga("2024-01 20", "YYYY-MM ww").isValid()).toBe(false);
+    // NOTE: February 4th 2024 starts week 6, the month ends in week 9.
+    expect(yuga("2024-02 05", "YYYY-MM ww").isValid()).toBe(true);
+    expect(yuga("2024-02 10", "YYYY-MM ww").isValid()).toBe(false);
+    expect(yuga("2024-Feb 06", "YYYY-MMM ww").format("YYYY-MM-DD")).toBe("2024-02-04");
+  });
+
+  it("should check the date and the week in another calendar's dates", () => {
+    // NOTE: 17 Dey 1398 is Tuesday January 7th 2020, in week 2.
+    expect(read("1398-10-17 02", "YYYY-MM-DD ww").format("YYYY-MM-DD")).toBe("1398-10-17");
+    expect(read("1398-10-17 05", "YYYY-MM-DD ww").isValid()).toBe(false);
+    // NOTE: Dey 1398 starts on Sunday December 22nd 2019, week 52 of 2019.
+    expect(read("1398-10 52", "YYYY-MM ww").format("YYYY-MM-DD")).toBe("1398-10-01");
+    expect(read("1398-10 01", "YYYY-MM ww").format("YYYY-MM-DD")).toBe("1398-10-08");
+    expect(read("1398-10 08", "YYYY-MM ww").isValid()).toBe(false);
+    // NOTE: The last month of the Persian year.
+    expect(read("1398-12 12", "YYYY-MM ww").isValid()).toBe(true);
+    expect(read("1398-12 40", "YYYY-MM ww").isValid()).toBe(false);
   });
 });
