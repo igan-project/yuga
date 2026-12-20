@@ -37,6 +37,8 @@ dayjs.extend(customParseFormatPlugin);
 moment.locale("en");
 
 afterEach(() => {
+  // NOTE: Some tests merge into English, and the nightly run shuffles them: each finds it as it was.
+  locale(en, undefined, true);
   locale("en");
 });
 
