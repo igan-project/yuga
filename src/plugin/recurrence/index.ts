@@ -585,13 +585,13 @@ declare module "yugajs" {
        * walked (a month or a year at a time, not occurrence by occurrence), and the hours around
        * each clock change of a time zone, and around each extra date, are resolved by arithmetic on
        * the wall clocks, a gap and a repeated hour exactly as `all()` does. A calculation has a
-       * work cap: a pair that needs more (a cycle of more than 3,200 years without a conflict, a
-       * cycle with too many moments to meet, a range with too many clock changes) gives up, with
-       * `decided` `false` and `method` `"calculated"`; it is never generated instead, so the cost
-       * of a call is bounded. `"generated"`: a pair of finite rules of at most 32 occurrences
-       * together (generating is as fast), and what a calculation doesn't cover (an hourly or faster
-       * rule with `BYSETPOS`, a rule with `COUNT` and `UNTIL`), by generating both rules and
-       * merging them, up to the safety caps.
+       * work cap: a pair that needs more (a count too long to walk within the cap, a cycle with too
+       * many moments to meet, a range with too many clock changes) gives up, with `decided` `false`
+       * and `method` `"calculated"`; it is never generated instead, so the cost of a call is
+       * bounded. `"generated"`: a pair of finite rules of at most 32 occurrences together
+       * (generating is as fast), and what a calculation doesn't cover (an hourly or faster rule
+       * with `BYSETPOS`, a rule with `COUNT` and `UNTIL`), by generating both rules and merging
+       * them, up to the safety caps.
        *
        * `decided` is `false` when a calculation stopped at its work cap, or a generation at the
        * safety caps (`maxOccurrences`, or the end of the rule's search at `maxIterations`) before
@@ -2620,9 +2620,9 @@ const isList = (shape: Shape): shape is Progressions => Array.isArray(shape);
  * ends at its last occurrence (`endOf` counts them in any time zone, whole cycles at once, without
  * generating). Only a rule that can't be calculated is generated, up to 200,000 occurrences, the
  * most `maxOccurrences` can be: one with `BYSETPOS` or a day part (`BYDAY`, `BYMONTH`…) or an hour
- * set at an hourly or faster rate, one no day matches, one whose calculation takes more work than
- * `hooks.cap`, and one whose cycle (see `cycleOf`) is 1e15 milliseconds (31,700 years) or more. One
- * whose last occurrence is after the last date is read as one without an end.
+ * set at an hourly or faster rate, one no day matches, and one whose calculation takes more work
+ * than `hooks.cap`. One whose last occurrence is after the last date is read as one without an
+ * end.
  *
  * NOTE: perf, a rule whose `count` is within the cap is its own. Kept on the rule.
  */
@@ -3573,12 +3573,13 @@ const sizeKey = (zone: string, shape: Progressions, from: number, to: number): s
  * piece between the windows of its time zone's transitions, and generating in the windows.
  * `-Infinity` for a rule that never has an occurrence, `Infinity` for one whose last occurrence is
  * after the last date (it bounds nothing, as a rule without an end, including one that ends after
- * the year 9999), `false` for a calculation that takes more work than `hooks.cap` or a cycle of
- * 1e15 milliseconds or more.
+ * the year 9999), `false` for a calculation that takes more work than `hooks.cap`.
  *
  * NOTE: Counted up to 2100 (`stationary`), then one cycle of 400 years or more (`cycleOf`: wall
  * clocks and a time zone's rules repeat), and the whole cycles that `count` has left are skipped,
- * in any time zone, then the last one is counted.
+ * in any time zone, then the last one is counted. A cycle of 1e15 milliseconds or more isn't
+ * skipped: the count goes on in pieces of 50 years (400 of them, counted from 2100 or from the
+ * start if later).
  */
 const lastOf = (recurrence: Recurrence, shape: Shape): number | false => {
   const rule = recurrence.$r;
@@ -3595,11 +3596,7 @@ const lastOf = (recurrence: Recurrence, shape: Shape): number | false => {
     left += patternIn(recurrence, shape, rule.start, rule.start + 1).length;
   }
 
-  const cycle = cycleOf(shape, rule);
-
-  if (cycle >= 1e15) return false;
-
-  const whole = Number(cycle);
+  const whole = Number(cycleOf(shape, rule));
   const begin = effort;
   const sizes = new Map<string, number>();
   // NOTE: Counts the occurrences of `[first, stop)` off `left`, in pieces of 50 years: the epoch of
@@ -3703,6 +3700,17 @@ const lastOf = (recurrence: Recurrence, shape: Shape): number | false => {
 
   base = Math.max(base, stationary);
 
+  // NOTE: A cycle of 1e15 milliseconds (31,700 years) or more is too long to skip: the count goes on
+  // in pieces of 50 years, 400 of them at most (20,000 years from 2100, or from the start if
+  // later; about 60 ms at the slowest), so a last occurrence farther than that is too far to tell (`false`), unless it is past the last date.
+  if (whole >= 1e15) {
+    const stop = base + 400 * years;
+
+    reached = walk(base, Math.min(stop, farthest));
+
+    return reached ?? (stop < farthest ? false : Infinity);
+  }
+
   const before = left;
 
   reached = walk(base, base + whole);
@@ -3795,7 +3803,7 @@ const giveUp = (): Conflict => ({
 type Profile = {
   shape: Shape | null;
   nothing: boolean;
-  end: number | undefined;
+  end: number | false | undefined;
   arcs: [number, number][] | null | undefined;
 };
 
@@ -3829,11 +3837,10 @@ const endOf = (recurrence: Recurrence, profile: Profile): number | false => {
   if (rule.count === null) return rule.until < 253402300799999 ? rule.until : Infinity;
   if (profile.end !== undefined) return profile.end;
 
-  const end = lastOf(recurrence, profile.shape!);
+  // NOTE: Kept too when it is `false` (too much work): a pair of a list of rules doesn't count it again.
+  profile.end = lastOf(recurrence, profile.shape!);
 
-  if (end !== false) profile.end = end;
-
-  return end;
+  return profile.end;
 };
 
 /**
