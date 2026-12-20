@@ -2438,9 +2438,11 @@ const isList = (shape: Shape): shape is Progressions => Array.isArray(shape);
 /**
  * The rule without the cap of `maxOccurrences` on its `count`: `contains` answers by the rule, not
  * by the occurrences `all()` lists. A rule that is calculated (see `shapeOf`) is read as one that
- * ends at its last occurrence (`endOf` counts them without generating), the others (`BYSETPOS`, an
- * hourly or faster rule with a day part) are generated up to 200,000 occurrences, the most
- * `maxOccurrences` can be.
+ * ends at its last occurrence (`endOf` counts them in any time zone, whole cycles at once, without
+ * generating). Only a rule that can't be calculated is generated, up to 200,000 occurrences, the
+ * most `maxOccurrences` can be: one with `BYSETPOS` or a day part (`BYDAY`, `BYMONTH`…) or an hour
+ * set at an hourly or faster rate, one no day matches, and one whose last occurrence is more than
+ * 8,500 years from its start or whose cycle (see `cycleOf`) is more than 31,000 years.
  *
  * NOTE: perf, a rule whose `count` is within the cap is its own. Kept on the rule.
  */
@@ -3341,13 +3343,36 @@ const countIn = (shape: Progressions, offset: number, from: number, to: number):
   );
 
 /**
+ * What the occurrences of progressions in `[from, to)` depend on: the offsets of the zone in the
+ * range and 2 days around it (relative to `from`) and where the progressions are against `from`.
+ */
+const sizeKey = (zone: string, shape: Progressions, from: number, to: number): string => {
+  const parts: number[] = [to - from];
+
+  for (
+    let window = factory.$.offsetWindow(from - 1.728e8, zone);
+    ;
+    window = factory.$.offsetWindow(window[1]!, zone)
+  ) {
+    parts.push(window[1]! - from, window[2]!);
+
+    if (!(window[1]! < to + 1.728e8)) break;
+  }
+
+  for (const [base, step] of shape) parts.push(mod(from - base, step), step);
+
+  return parts.join();
+};
+
+/**
  * The epoch of the last occurrence of a rule with a `count`, by counting its wall clocks in each
  * piece between the windows of its time zone's transitions, and generating in the windows.
  * `-Infinity` for a rule that never has an occurrence, `false` for one that doesn't end within the
  * 9999 years RFC 5545 writes.
  *
- * NOTE: A calendar rule in a time zone without transitions counts whole cycles of 400 years or more
- * (`cycleOf`) at once, then the rest.
+ * NOTE: Counted up to 2100 (`stationary`), then one cycle of 400 years or more (`cycleOf`: wall
+ * clocks and a time zone's rules repeat), and the whole cycles that `count` has left are skipped,
+ * in any time zone, then the last one is counted.
  */
 const lastOf = (recurrence: Recurrence, shape: Shape): number | false => {
   const rule = recurrence.$r;
@@ -3364,108 +3389,137 @@ const lastOf = (recurrence: Recurrence, shape: Shape): number | false => {
     left += patternIn(recurrence, shape, rule.start, rule.start + 1).length;
   }
 
-  if (!isList(shape)) {
-    const [, end, offset] = factory.$.offsetWindow(rule.start, zone);
-    const cycle = cycleOf(shape, rule);
+  const cycle = cycleOf(shape, rule);
 
-    if (cycle >= 1e15) return false;
+  if (cycle >= 1e15) return false;
 
-    const whole = Number(cycle);
-    const per = calendarIn(shape, rule, offset!, base, base + whole).length;
+  const whole = Number(cycle);
+  const begin = effort;
+  const sizes = new Map<string, number>();
+  // NOTE: Counts the occurrences of `[first, stop)` off `left`, in pieces of 50 years: the epoch of
+  // the one `left` reaches, `null` when it has fewer, `false` for too much work.
+  const walk = (first: number, stop: number): number | null | false => {
+    for (let from = first; from < stop; from += years) {
+      if (effort - begin > hooks.cap) return false;
 
-    // NOTE: A rule that has none in a cycle never has one (an interval that skips its months).
-    if (!per) return -Infinity;
+      const to = Math.min(from + years, stop);
+      // NOTE: 50 years have a few transitions, never too many.
+      const windows = windowsOf([zone], from, to, 0)!;
 
-    if (end === Infinity && left > per) {
-      const cycles = Math.floor((left - 1) / per);
+      for (const [start, end, near] of piecesOf(windows, from, to)) {
+        if (near) {
+          // NOTE: A sparse calendar rule has no wall clock around most transitions (2 days: any
+          // offset).
+          if (shape === true && !wallsOf(rule, start - 1.728e8, end + 1.728e8).length) continue;
 
-      left -= cycles * per;
-      base += cycles * whole;
-    }
-  }
+          // NOTE: What a window around a transition has depends on the offsets around it and the
+          // wall clocks of the progressions against it, the same in each year of a fast rule, so its
+          // size is kept (only the window that reaches `left` is read).
+          const key =
+            isList(shape) && !shape.rule && rule.f > 2 ? sizeKey(zone, shape, start, end) : "";
+          const size = key ? sizes.get(key) : undefined;
 
-  for (let from = base, chunk = 0; chunk < 170; chunk++, from += years) {
-    if (effort > hooks.cap) return false;
+          if (size !== undefined && left > size) {
+            left -= size;
+            continue;
+          }
 
-    const to = from + years;
-    // NOTE: 50 years have a few transitions, never too many.
-    const windows = windowsOf([zone], from, to, 0)!;
+          const found = patternIn(recurrence, shape, start, end);
 
-    for (const [start, end, near] of piecesOf(windows, from, to)) {
-      if (near) {
-        // NOTE: A sparse calendar rule has no wall clock around most transitions (2 days: any
-        // offset).
-        if (shape === true && !wallsOf(rule, start - 1.728e8, end + 1.728e8).length) continue;
-
-        const found = patternIn(recurrence, shape, start, end);
-
-        if (left <= found.length) return found[left - 1]!;
-
-        left -= found.length;
-      } else {
-        const offset = factory.$.offsetWindow((start + end) / 2, zone)[2]!;
-
-        if (!isList(shape)) {
-          const found = calendarIn(shape, rule, offset, start, end);
+          if (key) sizes.set(key, found.length);
 
           if (left <= found.length) return found[left - 1]!;
 
           left -= found.length;
-        } else if (shape.rule) {
-          // NOTE: A filtered rule is counted by the days that match (the moments of a day by
-          // arithmetic, `countDay`), then the moments of the day that reaches the count.
-          const [lowWall, highWall] = [start + offset, end + offset];
+        } else {
+          const offset = factory.$.offsetWindow((start + end) / 2, zone)[2]!;
 
-          for (let day = Math.floor(lowWall / 864e5); day * 864e5 < highWall; day++) {
-            effort++;
-            if (!dayOk(shape.rule, day)) continue;
+          if (!isList(shape)) {
+            const found = calendarIn(shape, rule, offset, start, end);
 
-            const here = countDay(shape, day, lowWall, highWall);
+            if (left <= found.length) return found[left - 1]!;
 
-            if (left > here) left -= here;
-            else {
-              for (
-                let at = Math.max(start, day * 864e5 - offset);
-                (at = nextOk(shape, offset, at, end)) < Infinity;
-                at++
-              ) {
-                if (--left === 0) return at;
+            left -= found.length;
+          } else if (shape.rule) {
+            // NOTE: A filtered rule is counted by the days that match (the moments of a day by
+            // arithmetic, `countDay`), then the moments of the day that reaches the count.
+            const [lowWall, highWall] = [start + offset, end + offset];
+
+            for (let day = Math.floor(lowWall / 864e5); day * 864e5 < highWall; day++) {
+              effort++;
+              if (!dayOk(shape.rule, day)) continue;
+
+              const here = countDay(shape, day, lowWall, highWall);
+
+              if (left > here) left -= here;
+              else {
+                for (
+                  let at = Math.max(start, day * 864e5 - offset);
+                  (at = nextOk(shape, offset, at, end)) < Infinity;
+                  at++
+                ) {
+                  if (--left === 0) return at;
+                }
               }
             }
-          }
-        } else {
-          const here = countIn(shape, offset, start, end);
+          } else {
+            const here = countIn(shape, offset, start, end);
 
-          if (left <= here) {
-            let [low, high] = [start, end - 1];
+            if (left <= here) {
+              let [low, high] = [start, end - 1];
 
-            // NOTE: The first moment with `left` of them up to it.
-            while (low < high) {
-              const middle = Math.floor((low + high) / 2);
+              // NOTE: The first moment with `left` of them up to it.
+              while (low < high) {
+                const middle = Math.floor((low + high) / 2);
 
-              if (countIn(shape, offset, start, middle + 1) >= left) high = middle;
-              else low = middle + 1;
+                if (countIn(shape, offset, start, middle + 1) >= left) high = middle;
+                else low = middle + 1;
+              }
+
+              return low;
             }
 
-            return low;
+            left -= here;
           }
-
-          left -= here;
         }
       }
     }
-  }
 
-  return false;
+    return null;
+  };
+
+  // NOTE: The rules of a time zone and the Gregorian calendar repeat every `whole` (see `cycleOf`)
+  // from 2100 (`stationary`), so the occurrences of one cycle are counted, and whole cycles skipped.
+  // NOTE: Not before the 8,500 years RFC 5545 writes (a start further back never reaches its end).
+  if (stationary - base > 170 * years) return false;
+
+  let reached = base < stationary ? walk(base, stationary) : null;
+
+  if (reached !== null) return reached;
+
+  base = Math.max(base, stationary);
+
+  const before = left;
+
+  reached = walk(base, base + whole);
+
+  if (reached !== null) return reached;
+
+  // NOTE: A rule that has none in a cycle never has one (an interval that skips its months).
+  if (left === before) return -Infinity;
+
+  base += whole * (1 + Math.floor((left - 1) / (before - left)));
+  left -= Math.floor((left - 1) / (before - left)) * (before - left);
+
+  return walk(base, base + whole) ?? false;
 };
 
 /**
  * How a rule is calculated: its progressions, `true` for a calendar rule (`wallsOf`), `null` for a
  * rule that is generated.
  *
- * NOTE: Generated: an all-day rule, `BYSETPOS`, a `COUNT` with `includeStart` (or an `UNTIL`), an
- * hourly or faster rule with a day part (`BYDAY`, `BYMONTH`, `BYMONTHDAY`…) or an hour set, and a
- * rule no day matches.
+ * NOTE: Generated: an hourly or faster rule with `BYSETPOS`, a day part (`BYDAY`, `BYMONTH`,
+ * `BYMONTHDAY`…) or an hour set that isn't a progression, and a rule no day matches.
  */
 const shapeOf = (recurrence: Recurrence): Shape | null => {
   const rule = recurrence.$r;

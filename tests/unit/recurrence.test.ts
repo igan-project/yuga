@@ -4332,7 +4332,7 @@ describe("conflicts by calculation", () => {
     });
   });
 
-  it("should give up on a count too long to count, without generating", () => {
+  it("should decide a count too long to list, without generating", () => {
     const long = utcRule({ freq: "secondly", count: 999999999 }, "2024-01-01 00:00");
     const hourly = utcRule({ freq: "hourly", count: 999999999 }, "2024-01-01 00:00");
 
@@ -4340,9 +4340,8 @@ describe("conflicts by calculation", () => {
 
     expect(long.conflicts(hourly)).toMatchObject({
       method: "calculated",
-      conflict: false,
-      decided: false,
-      at: null,
+      conflict: true,
+      decided: true,
     });
     expect(hooks.work).toBe(0);
   });
@@ -5617,6 +5616,70 @@ describe("contains with a duration", () => {
     expect(rule.contains(york("2024-01-02 12:00"), "day")).toBe(true);
     expect(rule.contains(york("2024-01-03 00:00"), "day")).toBe(false);
     expect(rule.contains(york("2024-01-02 12:00"))).toBe(true);
+  });
+});
+
+describe("contains on a long counted rule, in any time zone", () => {
+  const cases: [string, yuga.RecurrenceOptions, number, "days" | "weeks" | "hours" | "seconds"][] =
+    [
+      ["Asia/Kolkata", { freq: "daily", count: 250000 }, 249999, "days"],
+      ["Pacific/Chatham", { freq: "daily", count: 250000 }, 249999, "days"],
+      ["Pacific/Chatham", { freq: "secondly", count: 999999999 }, 1e6, "seconds"],
+      ["America/New_York", { freq: "weekly", count: 400000 }, 250000, "weeks"],
+      ["America/Sao_Paulo", { freq: "daily", count: 250000, interval: 3 }, 100000, "days"],
+    ];
+
+  it.each(cases)("should find the occurrence of %s %j at %d", (zone, options, at, unit) => {
+    const start = yuga.tz("2024-01-01 00:00", zone);
+    const rule = yuga.recurrence(options, start);
+    const step = options.interval ?? 1;
+    const midnight = Temporal.PlainDateTime.from("2024-01-01T00:00");
+    // NOTE: The rule counts wall clocks: a time in a gap is moved on, one in an overlap is the first.
+    const occurrence = (index: number) =>
+      Number(midnight.add({ [unit]: index * step }).toZonedDateTime(zone).epochMilliseconds);
+    const last = options.count! - 1;
+
+    expect(rule.contains(occurrence(at))).toBe(true);
+    expect(rule.contains(occurrence(at) + 1)).toBe(false);
+
+    // NOTE: A rule of seconds ends later than the wall clocks count: those in a skipped hour are
+    // moved on and listed once, so its last is not read from them.
+    const ends = unit === "seconds" ? [] : [last];
+
+    for (const index of ends) {
+      expect(rule.contains(occurrence(index))).toBe(true);
+      expect(rule.contains(occurrence(index) + 1)).toBe(false);
+      expect(rule.contains(occurrence(index + 1))).toBe(false);
+    }
+  });
+
+  it("should end an hourly rule where all() does, past the occurrences of a rule", () => {
+    // NOTE: A time in a skipped hour is the next hour's, listed once: the rule ends later than the
+    // wall clock counts.
+    for (const zone of ["Pacific/Chatham", "America/New_York", "Asia/Kolkata"]) {
+      const start = yuga.tz("2024-01-01 00:00", zone);
+      const listed = yuga.recurrence({ freq: "hourly", count: 150000, maxOccurrences: 2e5 }, start);
+      const rule = yuga.recurrence({ freq: "hourly", count: 150000 }, start);
+      const all = listed.all().map(Number);
+
+      expect(all).toHaveLength(150000);
+      expect(rule.contains(all.at(-1)!)).toBe(true);
+      expect(rule.contains(all[120000]!)).toBe(true);
+      expect(rule.contains(all.at(-1)! + 36e5)).toBe(false);
+    }
+  });
+
+  it("should count as all() does where it lists them", () => {
+    for (const zone of ["Asia/Kolkata", "Pacific/Chatham", "America/New_York"]) {
+      for (const freq of <const>["daily", "weekly"]) {
+        const rule = yuga.recurrence({ freq, count: 300 }, yuga.tz("2024-01-01 00:00", zone));
+        const all = rule.all().map(Number);
+        const unit = freq === "daily" ? 864e5 : 6048e5;
+
+        expect(all.every((epoch) => rule.contains(epoch))).toBe(true);
+        expect(rule.contains(all.at(-1)! + unit)).toBe(false);
+      }
+    }
   });
 });
 
