@@ -3987,6 +3987,9 @@ const noonInstants = (end?: string) =>
 const zoneRule = (zone: string, options: yuga.RecurrenceOptions, start: string) =>
   yuga.recurrence(options, yuga.tz(start, zone));
 
+const countedDaily = (count: number) => utcRule({ freq: "daily", count }, "2024-01-01 00:00");
+const countedHourly = (count: number) => utcRule({ freq: "hourly", count }, "2024-01-01 00:00");
+
 const instant = (epoch: number) =>
   yuga.recurrence({ freq: "daily", count: 1 }, yuga.tz(epoch, "UTC"));
 
@@ -4843,14 +4846,62 @@ describe("conflicts by calculation", () => {
     ).toBe(true);
   }, 2000);
 
-  it("should answer endOf, count and conflicts of a count past the last date", () => {
+  it("should find a last occurrence at the very end of the range", () => {
+    const chatham = (count: number) =>
+      zoneRule("Pacific/Chatham", { freq: "daily", count }, "2024-01-01 00:00");
+
+    // NOTE: The last date, 8.64e15, is the 99,980,278th day (the 2,399,526,649th hour): included.
+    expect(countedDaily(99980278).contains(8.64e15)).toBe(true);
+    expect(countedDaily(99980278).contains(8.64e15 - 36e5)).toBe(false);
+    expect(countedHourly(2399526649).contains(8.64e15)).toBe(true);
+    expect(countedHourly(2399526649).contains(8.64e15 - 18e5)).toBe(false);
+
+    // NOTE: One less ends a day before, and the date at the end is not one of its occurrences.
+    expect(countedDaily(99980277).contains(8639999913600000)).toBe(true);
+    expect(countedDaily(99980277).contains(8.64e15)).toBe(false);
+    expect(countedHourly(2399526648).contains(8639999996400000)).toBe(true);
+    expect(countedHourly(2399526648).contains(8.64e15)).toBe(false);
+
+    // NOTE: One more has no last date (it would be past the range): without an end, as no count.
+    for (const probe of ["2030-01-01T00:00:00Z", 8639999913600000, 8.64e15]) {
+      expect(countedDaily(99980279).contains(probe)).toBe(
+        utcRule({ freq: "daily" }, "2024-01-01 00:00").contains(probe)
+      );
+      expect(countedHourly(2399526650).contains(probe)).toBe(
+        utcRule({ freq: "hourly" }, "2024-01-01 00:00").contains(probe)
+      );
+    }
+
+    // NOTE: In a zone, the last occurrence is a local midnight (12:45 ahead).
+    expect(chatham(99980277).contains(8639999867700000)).toBe(true);
+    expect(chatham(99980277).contains(8639999954100000)).toBe(false);
+    expect(chatham(99980278).contains(8639999954100000)).toBe(true);
+    expect(chatham(99980278).contains(8639999954100000 - 864e5)).toBe(true);
+    expect(chatham(99980279).contains(8639999954100000)).toBe(
+      zoneRule("Pacific/Chatham", { freq: "daily" }, "2024-01-01 00:00").contains(8639999954100000)
+    );
+  }, 2000);
+
+  it("should count and conflict a count past the last date without hanging", () => {
     const long = utcRule({ freq: "daily", count: 999999999 }, "2024-01-01 00:00");
     const other = utcRule({ freq: "weekly", byDay: ["MO"] }, "2024-01-01 00:00");
 
     expect(long.conflicts(other)).toMatchObject({ conflict: true, decided: true });
-    expect(Number.isInteger(long.count()) || long.count() === Infinity).toBe(true);
-    expect(long.isValid()).toBe(true);
+    // NOTE: Listed as far as `maxOccurrences` (100,000 by default).
+    expect(long.count()).toBe(100000);
   }, 2000);
+
+  it("should decide a conflict at the start of a count that ends thousands of years later", () => {
+    const start = "2024-01-01 00:00";
+    const weekly = zoneRule("Pacific/Chatham", { freq: "weekly", byDay: ["MO"] }, start);
+
+    // NOTE: A time zone with a clock change each year has too many transitions to search in full.
+    for (const count of [1e7, 1e8, 999999999, 1e10]) {
+      expect(
+        zoneRule("Pacific/Chatham", { freq: "hourly", count }, start).conflicts(weekly)
+      ).toMatchObject({ conflict: true, decided: true });
+    }
+  }, 5000);
 
   it("should skip whole cycles of a long COUNT of a calendar rule", () => {
     const long = utcRule({ freq: "daily", byMonth: [1, 2], count: 60000 }, "2024-01-01 09:00");

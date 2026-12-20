@@ -3404,7 +3404,7 @@ const lastOf = (recurrence: Recurrence, shape: Shape): number | false => {
     for (let from = first; from < stop && from >= -8.64e15 && from <= 8.64e15; from += years) {
       if (effort - begin > hooks.cap) return false;
 
-      const to = Math.min(from + years, stop, 8.64e15);
+      const to = Math.min(from + years, stop, farthest);
       // NOTE: 50 years have a few transitions, never too many.
       const windows = windowsOf([zone], from, to, 0)!;
 
@@ -3519,7 +3519,7 @@ const lastOf = (recurrence: Recurrence, shape: Shape): number | false => {
   // one without an end (`Infinity`).
   if (!(base <= 8.64e15)) return Infinity;
 
-  return walk(base, base + whole) ?? (base + whole > 8.64e15 ? Infinity : false);
+  return walk(base, base + whole) ?? (base + whole > farthest ? Infinity : false);
 };
 
 /**
@@ -3807,8 +3807,21 @@ const calculate = (a: Recurrence, b: Recurrence): Conflict | null => {
       searched = stop;
     }
 
-    const windows =
+    const searchedWindows = () =>
       open && !moving && !sets.some(cyclic) ? [] : windowsOf(zones, lo - reach, stop, reach);
+    let windows = searchedWindows();
+
+    // NOTE: A range with too many transitions (a long end in a time zone with a clock change each
+    // year) is searched as far as 8 cycles of 400 years: a conflict in it is the first, and none in
+    // it is not proved (generated).
+    const prefix = lo + 8 * 146097 * 864e5;
+
+    if (!windows && stop > prefix) {
+      stop = prefix;
+      proved = false;
+      searched = stop;
+      windows = searchedWindows();
+    }
 
     if (!windows) return giveUp();
 
