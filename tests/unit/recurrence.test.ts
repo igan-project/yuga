@@ -7836,8 +7836,9 @@ describe("RSCALE and SKIP (RFC 7529)", () => {
       }
     });
 
-    it("should not match a day of a year it can't read, at any frequency, never throw", () => {
-      for (const freq of ["WEEKLY", "DAILY", "HOURLY"]) {
+    it.each(["WEEKLY", "DAILY", "HOURLY"])(
+      "should not match a day of a year it can't read, %s, never throw",
+      (freq) => {
         const rule = customRule("FLAT-LATE", `FREQ=${freq}`);
 
         expect(rule.contains("2050-01-01T09:00:00Z")).toBe(false);
@@ -7845,7 +7846,7 @@ describe("RSCALE and SKIP (RFC 7529)", () => {
         expect(rule.previous("2050-01-01")?.isValid()).toBe(true);
         expect(rule.between("2050-01-01", "2050-02-01")).toEqual([]);
       }
-    });
+    );
 
     it("should start where it can read when the period before the start can't be", () => {
       for (const freq of ["MONTHLY", "YEARLY"]) {
