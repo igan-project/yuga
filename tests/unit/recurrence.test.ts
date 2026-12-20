@@ -3521,7 +3521,7 @@ describe("conflicts of lists", () => {
     );
   });
 
-  it("should agree with the single form for random lists", () => {
+  it("should agree with the single form for random lists", async () => {
     const hours = [9, 10, 11];
     const makers = [
       (hour: number, zone: string) =>
@@ -3543,7 +3543,7 @@ describe("conflicts of lists", () => {
         ),
     ];
 
-    fc.assert(
+    await fc.assert(
       fc.property(
         fc.array(
           fc.tuple(
