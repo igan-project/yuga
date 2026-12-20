@@ -744,7 +744,13 @@ function format(
     has(/final/) &&
     kept.length === 1 &&
     !some(kept[0]!) &&
-    !(rounding !== "trunc" && rounding !== "floor" && kept[0]!.l && kept[0]!.r < <number>minValue)
+    (ms - ms !== 0 ||
+      !(
+        rounding !== "trunc" &&
+        rounding !== "floor" &&
+        kept[0]!.l &&
+        kept[0]!.r < <number>minValue
+      ))
   ) {
     kept = [];
   }

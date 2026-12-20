@@ -1,4 +1,4 @@
-// cspell:ignore heure mylocale hanidec
+// cspell:ignore heure mylocale hanidec mymr tibt
 import { yuga } from "@/index.js";
 import { durationFormat } from "@/plugin/duration-format/index.js";
 import { duration } from "@/plugin/duration/index.js";
@@ -699,87 +699,138 @@ const ninety = () => yuga.duration(5_400_000);
 const unit = (name: string) => ({ toString: () => name });
 
 /**
- * Runs a callback with a counter of the `Intl.NumberFormat`s built (`Intl`'s own otherwise).
+ * The hours of 1234.5, as `Intl.NumberFormat` writes them (cut to the places).
  */
-const countingNumbers = (run: (built: () => number, reset: () => void) => void) => {
-  const original = Intl.NumberFormat;
-  let count = 0;
+const hours = (locale: string, places: number, grouping: boolean, pad = 1) =>
+  new Intl.NumberFormat(locale, {
+    minimumIntegerDigits: pad,
+    minimumFractionDigits: places,
+    maximumFractionDigits: places,
+    roundingMode: "trunc",
+    useGrouping: grouping,
+  }).format(1234.5);
 
-  Reflect.set(
-    Intl,
-    "NumberFormat",
-    class extends original {
-      constructor(...args: ConstructorParameters<typeof Intl.NumberFormat>) {
-        super(...args);
-        count++;
-      }
-    }
-  );
+const hourFormat = (locale: string, places: number, grouping: boolean, pad = 1) =>
+  yuga.duration(1234.5 * 36e5).format("h".repeat(pad), {
+    precision: places,
+    userLocale: locale,
+    useGrouping: grouping,
+  });
 
-  try {
-    run(
-      () => count,
-      () => (count = 0)
-    );
-  } finally {
-    Reflect.set(Intl, "NumberFormat", original);
-  }
-};
+const minutes = (locale: string, places: number) =>
+  new Intl.NumberFormat(locale, {
+    minimumFractionDigits: places,
+    maximumFractionDigits: places,
+  }).format(30);
 
 describe("duration-format mutation gaps", () => {
   describe("caches", () => {
-    it("Should build the number formatters of a format once", () => {
-      countingNumbers((built, reset) => {
-        const one = ninety();
-        const first = one.format("h m", { precision: 6, userLocale: "sv" });
+    // NOTE: The caches (parsed templates, number formats, `Intl.DurationFormat`s) only save time, so
+    // these check what they could get wrong: the output of a key's every part, in an order that
+    // returns a stale string when one is left out of the key, and after the caches are full (they
+    // drop everything). `Intl` is the oracle.
+    const locales = ["en", "de", "sv", "fi", "fr", "ar-EG", "hi", "th", "ja", "ru"];
 
-        expect(built()).toBeGreaterThan(0);
-        reset();
-        expect(one.format("h m", { precision: 6, userLocale: "sv" })).toBe(first);
-        expect(built()).toBe(0);
-      });
+    it("Should keep the number format of each locale, precision and grouping apart", () => {
+      const keys = [
+        ["en", 0, true],
+        ["de", 0, true],
+        ["de", 2, true],
+        ["de", 2, false],
+        ["en", 2, false],
+        ["ar-EG", 2, true],
+        ["hi", 1, true],
+        ["th", 1, false],
+      ] as const;
+
+      // NOTE: Twice, in the order and reversed: a key that leaves a part out gives a stale string.
+      for (const list of [keys, keys.toReversed(), keys])
+        for (const [locale, places, grouping] of list)
+          expect(hourFormat(locale, places, grouping)).toBe(hours(locale, places, grouping));
     });
 
-    it("Should keep the number formatters of other formats while it formats", () => {
-      countingNumbers((built, reset) => {
-        const one = ninety();
-        const first = [
-          one.format("h", { precision: 5, userLocale: "fi" }),
-          one.format("m", { precision: 4, userLocale: "fi" }),
-        ];
+    it("Should keep the same template apart by its settings", () => {
+      const one = ninety();
+      const calls = [
+        () => one.format("h m", { precision: 1, userLocale: "de" }),
+        () => one.format("h m", { precision: 1, userLocale: "en" }),
+        () => one.format("h m", { precision: 3, userLocale: "de" }),
+        () => one.format("h m", { precision: 1, userLocale: "de", useLeftUnits: true }),
+        () => one.format("h m", { precision: 1, userLocale: "de", trim: false }),
+      ];
+      const first = calls.map((call) => call());
 
-        reset();
-        expect([
-          one.format("h", { precision: 5, userLocale: "fi" }),
-          one.format("m", { precision: 4, userLocale: "fi" }),
-        ]).toEqual(first);
-        expect(built()).toBe(0);
-      });
-    });
+      expect(new Set(first).size).toBeGreaterThan(2);
+      expect(first[0]).toBe(`1 ${minutes("de", 1)}`);
+      expect(first[1]).toBe(`1 ${minutes("en", 1)}`);
+      expect(first[2]).toBe(`1 ${minutes("de", 3)}`);
 
-    it("Should parse a template once, and keep it when another is parsed", () => {
-      const exec = RegExp.prototype.exec;
-      let sticky = 0;
-      const spy = vi.spyOn(RegExp.prototype, "exec").mockImplementation(function (
-        this: RegExp,
-        text: string
-      ) {
-        if (this.sticky) sticky++;
+      for (const call of calls.toReversed().concat(calls)) {
+        const index = calls.indexOf(call);
 
-        return exec.call(this, text);
-      });
-
-      try {
-        const one = ninety();
-        const first = [one.format("h [cached] mm"), one.format("m [other] ss")];
-
-        expect(sticky).toBeGreaterThan(0);
-        sticky = 0;
-        expect([one.format("h [cached] mm"), one.format("m [other] ss")]).toEqual(first);
-        expect(sticky).toBe(0);
-      } finally {
-        spy.mockRestore();
+        expect(call()).toBe(first[index]);
       }
+    });
+
+    it("Should keep a template's output after many others are parsed", () => {
+      const one = ninety();
+      const early = ["h [first] m", ">h m", "s [x]"];
+      const expected = early.map((template) => one.format(template));
+
+      for (let i = 0; i < 600; i++) expect(one.format(`h [t${i}] m`)).toBe(`1 t${i} 30`);
+
+      expect(early.map((template) => one.format(template))).toEqual(expected);
+      expect(expected).toEqual(["1 first 30", ">1 30", "5,400 x"]);
+    });
+
+    it("Should keep the number formats after many others are built", () => {
+      const keys: [string, number, boolean, number][] = [];
+
+      for (const locale of locales)
+        for (let places = 0; places < 10; places++)
+          for (const grouping of [true, false])
+            for (const pad of [1, 2, 3]) keys.push([locale, places, grouping, pad]);
+
+      expect(keys.length).toBeGreaterThan(300);
+
+      for (const [locale, places, grouping, pad] of keys)
+        expect(hourFormat(locale, places, grouping, pad)).toBe(
+          hours(locale, places, grouping, pad)
+        );
+
+      // NOTE: The early ones again, after the cache was full and dropped.
+      for (const [locale, places, grouping, pad] of keys.slice(0, 40))
+        expect(hourFormat(locale, places, grouping, pad)).toBe(
+          hours(locale, places, grouping, pad)
+        );
+    });
+
+    it("Should keep each locale, style and numbering system of toLocaleString apart", () => {
+      const one = ninety();
+      const styles = ["long", "short", "narrow", "digital"] as const;
+      const systems = ["latn", "thai", "hanidec", "arab", "deva", "beng", "mymr", "tibt"];
+      const keys: [string, (typeof styles)[number], string][] = [];
+
+      for (const locale of locales)
+        for (const style of styles) for (const nu of systems) keys.push([locale, style, nu]);
+
+      const expected = ([locale, style, numberingSystem]: (typeof keys)[number]) =>
+        new Intl.DurationFormat(locale, { style, numberingSystem }).format({
+          hours: 1,
+          minutes: 30,
+        });
+      const actual = ([locale, style, numberingSystem]: (typeof keys)[number]) =>
+        one.locale(locale).toLocaleString({ style, numberingSystem });
+
+      expect(keys.length).toBeGreaterThan(300);
+
+      // NOTE: Interleaved first (the same locale in other styles and systems), then past the cap,
+      // then the early ones again.
+      for (const key of [keys[0]!, keys[1]!, keys[0]!, keys[8]!, keys[0]!])
+        expect(actual(key)).toBe(expected(key));
+
+      for (const key of keys) expect(actual(key)).toBe(expected(key));
+      for (const key of keys.slice(0, 40)) expect(actual(key)).toBe(expected(key));
     });
 
     it("Should not mix the templates of units on the left and on the right", () => {
@@ -791,35 +842,6 @@ describe("duration-format mutation gaps", () => {
       expect(one.format(">h")).toBe(">1");
       expect(one.format("[a]h m", { useLeftUnits: true })).toBe("a1 30");
       expect(one.format("[a]h m")).toBe("a1 30");
-    });
-
-    it("Should build a formatter once while others are built between", () => {
-      const original = Intl.DurationFormat;
-      let built = 0;
-
-      Reflect.set(
-        Intl,
-        "DurationFormat",
-        class extends original {
-          constructor(...args: ConstructorParameters<typeof Intl.DurationFormat>) {
-            super(...args);
-            built++;
-          }
-        }
-      );
-
-      try {
-        const one = ninety().locale("en");
-        const first = { style: "short", numberingSystem: "thai" } as const;
-        const second = { style: "long", numberingSystem: "hanidec" } as const;
-        const results = [one.toLocaleString(first), one.toLocaleString(second)];
-
-        built = 0;
-        expect([one.toLocaleString(first), one.toLocaleString(second)]).toEqual(results);
-        expect(built).toBe(0);
-      } finally {
-        Reflect.set(Intl, "DurationFormat", original);
-      }
     });
   });
 
@@ -908,21 +930,34 @@ describe("duration-format mutation gaps", () => {
       expect(yuga.duration(0).format("s")).toBe("0");
     });
 
-    it("Should keep the last unit of an invalid duration under the minimum, unless it cuts", () => {
+    it("Should print nothing for an invalid duration under the minimum, in every rounding mode", () => {
       const invalid = yuga.duration(NaN);
+      const modes = [
+        "ceil",
+        "floor",
+        "expand",
+        "trunc",
+        "halfCeil",
+        "halfFloor",
+        "halfExpand",
+        "halfTrunc",
+        "halfEven",
+      ] as const;
 
-      // NOTE: An invalid duration is zero that isn't under the minimum (it has no size to compare),
-      // the unit is kept when rounding could carry it over the minimum (not when it cuts).
-      for (const roundingMode of ["halfExpand", "ceil", "expand", "halfEven"] as const)
-        expect(invalid.format("s", { trim: "final", minValue: 1, roundingMode })).toBe("0");
-
-      for (const roundingMode of ["trunc", "floor"] as const) {
+      // NOTE: Deliberately not moment-duration-format's, it prints "0" for an invalid duration that
+      // isn't cut. An invalid duration has no size: `trim: "final"` drops its only unit.
+      for (const roundingMode of modes) {
         expect(invalid.format("s", { trim: "final", minValue: 1, roundingMode })).toBe("");
+        // NOTE: A valid zero is under the minimum.
+        expect(yuga.duration(0).format("s", { trim: "final", minValue: 1, roundingMode })).toBe(
+          "< 1"
+        );
       }
 
       expect(invalid.format("s", { trim: "final", minValue: 1 })).toBe("");
       expect(invalid.format("s", { trim: "final", minValue: 0, roundingMode: "ceil" })).toBe("");
       expect(invalid.format("s", { trim: "final", roundingMode: "ceil" })).toBe("");
+      expect(invalid.format("s", { trim: false, minValue: 1 })).toBe("0");
     });
   });
 });
