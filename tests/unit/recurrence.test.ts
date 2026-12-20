@@ -7836,6 +7836,17 @@ describe("RSCALE and SKIP (RFC 7529)", () => {
       }
     });
 
+    it("should not match a day of a year it can't read, at any frequency, never throw", () => {
+      for (const freq of ["WEEKLY", "DAILY", "HOURLY"]) {
+        const rule = customRule("FLAT-LATE", `FREQ=${freq}`);
+
+        expect(rule.contains("2050-01-01T09:00:00Z")).toBe(false);
+        expect(rule.next("2050-01-01")).toBe(null);
+        expect(rule.previous("2050-01-01")?.isValid()).toBe(true);
+        expect(rule.between("2050-01-01", "2050-02-01")).toEqual([]);
+      }
+    });
+
     it("should start where it can read when the period before the start can't be", () => {
       for (const freq of ["MONTHLY", "YEARLY"]) {
         const rule = customRule("FLAT-EARLY", `FREQ=${freq};SKIP=FORWARD;BYMONTHDAY=30;COUNT=3`);

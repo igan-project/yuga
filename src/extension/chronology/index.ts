@@ -635,10 +635,8 @@ const lunarEarliest = (id: string, year: number, index: number): number | undefi
     let first = -100000001 - day + 1;
 
     if (year !== kept || index < month - 1 || index > month + 12) return undefined;
-    // NOTE: WebKit's months this far back are ISO's (31 days): the days Temporal counts, where a
-    // month isn't a lunar one.
-    // NOTE: Only WebKit reaches the second: its Temporal gives ISO-style months for Chinese dates, so
-    // `monthLength` is `NaN`.
+    // NOTE: Only WebKit reaches the fallback: its Temporal gives ISO-style months (31 days) this far
+    // out, where a month isn't a lunar one, so `monthLength` is `NaN`.
     for (let ordinal = month - 1; ordinal < index; ordinal++)
       /* v8 ignore next -- @preserve */
       first += monthLength(id, first) || lunarAt(id, Math.max(first, -100000001)).daysInMonth;

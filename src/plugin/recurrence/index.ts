@@ -1186,59 +1186,61 @@ const imageOf = (rule: Compiled, year: number, only?: number): [number[], Set<nu
   if (kept) return kept;
 
   const { cal, skip, byMonthDay, byYearDay, byWeekNo, weekdays: plain, ordinals } = rule;
-  // NOTE: The year of a day within a rule's range (0000 to 9999) is always readable.
-  const calendarYear = cal!.year(year)!;
+  const calendarYear = cal!.year(year);
   const days: number[] = [];
 
-  const { months, first: from, end } = calendarYear;
-  let selected = monthsSel(rule, months);
+  if (calendarYear) {
+    const { months, first: from, end } = calendarYear;
+    let selected = monthsSel(rule, months);
 
-  if (only !== undefined) selected = rule.calMonths ? selected.filter((at) => at === only) : [only];
+    if (only !== undefined)
+      selected = rule.calMonths ? selected.filter((at) => at === only) : [only];
 
-  for (const at of selected) {
-    const { first, length } = months[at]!;
+    for (const at of selected) {
+      const { first, length } = months[at]!;
 
-    if (byMonthDay) {
-      for (const value of byMonthDay) {
-        const date = value > 0 ? value : length + value + 1;
+      if (byMonthDay) {
+        for (const value of byMonthDay) {
+          const date = value > 0 ? value : length + value + 1;
 
-        // NOTE: A date the month doesn't have: `skip` moves it to the last day (backward) or to
-        // the first of the next month (forward). Counted from the end, one before the first is
-        // left out.
-        if (date >= 1 && date <= length) days.push(first + date - 1);
-        else if (value > 0 && skip) days.push(skip < 0 ? first + length - 1 : first + length);
+          // NOTE: A date the month doesn't have: `skip` moves it to the last day (backward) or to
+          // the first of the next month (forward). Counted from the end, one before the first is
+          // left out.
+          if (date >= 1 && date <= length) days.push(first + date - 1);
+          else if (value > 0 && skip) days.push(skip < 0 ? first + length - 1 : first + length);
+        }
+      } else {
+        for (let day = first; day < first + length; day++) days.push(day);
       }
-    } else {
-      for (let day = first; day < first + length; day++) days.push(day);
     }
+
+    const inMonth = rule.f === 1 || !!rule.calMonths;
+    const kinds = plain || ordinals;
+    const wanted = days.filter((day) => {
+      if (byYearDay && !has(byYearDay, day - from + 1, end - from)) return false;
+      if (byWeekNo && !weekNoOk(rule, byWeekNo, day)) return false;
+      if (!kinds) return true;
+
+      const weekday = mod(day + 4, 7);
+
+      if (plain?.includes(weekday)) return true;
+
+      const at = cal!.of(day);
+      const own = cal!.year(at[0])!;
+      const date = at[2];
+      const before = inMonth ? date - 1 : day - own.first;
+      const after = inMonth ? own.months[at[1]]!.length - date : own.end - day - 1;
+
+      return (ordinals ?? []).some(
+        ([nth, n]) =>
+          nth === weekday && Math.floor((n! > 0 ? before : after) / 7) + 1 === Math.abs(n!)
+      );
+    });
+    const sorted = [...new Set(wanted)].toSorted(ascending);
+
+    days.length = 0;
+    days.push(...sorted);
   }
-
-  const inMonth = rule.f === 1 || !!rule.calMonths;
-  const kinds = plain || ordinals;
-  const wanted = days.filter((day) => {
-    if (byYearDay && !has(byYearDay, day - from + 1, end - from)) return false;
-    if (byWeekNo && !weekNoOk(rule, byWeekNo, day)) return false;
-    if (!kinds) return true;
-
-    const weekday = mod(day + 4, 7);
-
-    if (plain?.includes(weekday)) return true;
-
-    const at = cal!.of(day);
-    const own = cal!.year(at[0])!;
-    const date = at[2];
-    const before = inMonth ? date - 1 : day - own.first;
-    const after = inMonth ? own.months[at[1]]!.length - date : own.end - day - 1;
-
-    return (ordinals ?? []).some(
-      ([nth, n]) =>
-        nth === weekday && Math.floor((n! > 0 ? before : after) / 7) + 1 === Math.abs(n!)
-    );
-  });
-  const sorted = [...new Set(wanted)].toSorted(ascending);
-
-  days.length = 0;
-  days.push(...sorted);
 
   if (cache.size > 199) cache.clear();
 
