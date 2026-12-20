@@ -534,7 +534,8 @@ declare module "yugajs" {
       /**
        * The iCalendar lines (`DTSTART`, `RRULE`, `RDATE`, `EXDATE` and `DURATION`, as `PT1H30M`),
        * which `yuga.recurrence` reads back. A time zone is a `TZID` (none for the system's, `Z` for
-       * UTC). `"Invalid Recurrence"` for an invalid rule.
+       * UTC, but `TZID=UTC` for all-day dates, which have no `Z`). `"Invalid Recurrence"` for an
+       * invalid rule.
        */
       toString(): string;
       /**
@@ -1919,8 +1920,10 @@ class Recurrence {
     const { start, until, allDay, freq, interval, count, weekStart, dates, except, duration } =
       options;
     const zone = start.$z;
-    // NOTE: A time zone is a `TZID`, except UTC (a `Z`) and the system's (floating times).
-    const params = (allDay ? ";VALUE=DATE" : "") + (zone && zone !== "UTC" ? `;TZID=${zone}` : "");
+    // NOTE: A time zone is a `TZID`, except UTC (a `Z`) and the system's (floating times). A day has
+    // no `Z`, so the days of UTC have a `TZID` too: without it they are read in the system's zone.
+    const params =
+      (allDay ? ";VALUE=DATE" : "") + (zone && (zone !== "UTC" || allDay) ? `;TZID=${zone}` : "");
     const line = (name: string, list: readonly yugaType.Yuga[]) =>
       list.length
         ? `\n${name}${params}:${list.map((date) => icsDate(date, allDay)).join(",")}`

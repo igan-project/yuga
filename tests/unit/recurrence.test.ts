@@ -1545,6 +1545,35 @@ describe("Time zones and all-day rules", () => {
     );
   });
 
+  it("should read the days of a UTC all-day rule back in UTC in any system time zone", () => {
+    const rule = yuga.recurrence(
+      { freq: "daily", count: 3, allDay: true },
+      yuga.tz("2020-01-01 00:00", "UTC")
+    );
+    const text = rule.toString();
+
+    // NOTE: A day has no `Z`, so UTC is a `TZID`.
+    expect(text).toBe("DTSTART;VALUE=DATE;TZID=UTC:20200101\nRRULE:FREQ=DAILY;COUNT=3");
+
+    try {
+      for (const zone of ["UTC", "America/New_York", "Pacific/Chatham"]) {
+        yuga.tz.setDefault(zone);
+        expect(
+          yuga
+            .recurrence(text)
+            .all()
+            .map((date) => date.toISOString())
+        ).toEqual([
+          "2020-01-01T00:00:00.000Z",
+          "2020-01-02T00:00:00.000Z",
+          "2020-01-03T00:00:00.000Z",
+        ]);
+      }
+    } finally {
+      yuga.tz.setDefault(undefined);
+    }
+  });
+
   it("should move the times a time zone skips forward before `bySetPos`", () => {
     const sundays = yuga.recurrence(
       "DTSTART;TZID=America/New_York:20240101T020000\n" +
