@@ -28,7 +28,9 @@ describe("release notes", () => {
     expect(notesOf(`${header}\n\nIntro\n`).notes).toBe("Intro");
     expect(notesOf(`Above\n${header}\n\nBelow\n`).notes).toBe("Above\n\n\nBelow");
     expect(notesOf("Intro\n").notes).toBe("Intro");
-    expect(notesOf("<!-- a --> x <!-- b\n--> y\n<!-- open\nrest").notes).toBe("x  y");
+    expect(notesOf("<!-- a --> x <!-- b\n--> y\n<!-- open\nrest").notes).toBe(
+      "x  y\n<!-- open\nrest"
+    );
     expect(notesOf("<!-- a -->--> text\n").notes).toBe("--> text");
     expect(notesOf("<!-- only -->\n\n  \n").notes).toBe("");
     expect(notesOf("```html\n<!-- kept -->\n```\n").notes).toBe("```html\n<!-- kept -->\n```");

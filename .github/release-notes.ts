@@ -67,7 +67,7 @@ export function notesOf(file: string): { notes: string; demoted: boolean } {
       if (fenced) return lines.join("\n");
       return lines
         .join("\n")
-        .replace(/<!--[\s\S]*?(?:-->|$)/g, "")
+        .replace(/<!--[\s\S]*?-->/g, "")
         .split("\n")
         .map((line) => {
           const heading = /^ {0,3}#{1,2}(?=\s|$)/.exec(line);
