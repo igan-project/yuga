@@ -5,8 +5,9 @@ import { fc, test } from "@fast-check/vitest";
 import moment from "moment";
 // @ts-expect-error -- Vite's `?raw` text import has no types here.
 import momentBusinessDays from "moment-business-days/index.js?raw";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import * as arb from "./arbitraries.js";
+import { useSystemZone } from "./helpers.js";
 
 // NOTE: moment-business-days is a script that `require`s Moment.js (and its `module`). In a browser,
 // the `moment` Vite serves has no `fn` for that `require` to find, so the script is run here with
@@ -114,14 +115,14 @@ describe("moment-business-days", () => {
   );
 
   test.prop([days, hours, holidays, fc.integer({ min: -400, max: 400 })], { numRuns: 200 })(
-    "businessAdd, businessSubtract, nextBusinessDay and prevBusinessDay",
+    "businessAdd, businessSubtract, nextBusinessDay and previousBusinessDay",
     (at, time, list, count) => {
       const [ours, theirs] = both(at * day + time, list);
 
       expect(+ours.businessAdd(count)).toBe(+theirs.clone().businessAdd(count));
       expect(+ours.businessSubtract(count)).toBe(+theirs.clone().businessSubtract(count));
       expect(+ours.nextBusinessDay()).toBe(+theirs.clone().nextBusinessDay());
-      expect(+ours.prevBusinessDay()).toBe(+theirs.clone().prevBusinessDay());
+      expect(+ours.previousBusinessDay()).toBe(+theirs.clone().prevBusinessDay());
     }
   );
 
@@ -158,7 +159,7 @@ describe("moment-business-days", () => {
 
       // NOTE: A day before the first working day of its month is the last one of the month before
       // for Moment.js (0 here).
-      if (ours.isBusinessDay() || ours.prevBusinessDay().month() === ours.month())
+      if (ours.isBusinessDay() || ours.previousBusinessDay().month() === ours.month())
         expect(ours.businessDaysIntoMonth()).toBe(into);
 
       expect(ours.monthBusinessDays().map((value) => value.format("YYYY-MM-DD"))).toEqual(
@@ -843,7 +844,7 @@ describe("never throws", () => {
     const last = yuga.utc(8.64e15).chronology("islamic-umalqura");
 
     expect(first.nextBusinessDay().isValid()).toBe(true);
-    expect(first.prevBusinessDay().isValid()).toBe(false);
+    expect(first.previousBusinessDay().isValid()).toBe(false);
     expect(last.businessAdd(1).isValid()).toBe(false);
     expect(yuga.utc(8.64e15).businessAdd(-1).isValid()).toBe(true);
     expect(yuga.utc(8.64e15).businessDiff(yuga.utc(-8.64e15))).toBe(142857142);
@@ -901,5 +902,33 @@ describe("never throws", () => {
         add.mockRestore();
       }
     }
+  });
+});
+
+// NOTE: Node.js only: the system zone can't be changed in a browser.
+const node = Boolean(
+  (<{ process?: { versions?: { node?: string } } }>globalThis).process?.versions?.node
+);
+
+describe.runIf(node)("The calendar day in a system time zone with an offset", () => {
+  beforeEach(() => {
+    useSystemZone("Asia/Tokyo");
+  });
+
+  it("should be the ISO date of the instance, whatever the system zone's offset", () => {
+    const locale = withConfig({ workingDays: [1, 2, 3, 4, 5], holidays: ["2025-12-25"] });
+    const noon = yuga("2025-12-25T12:00").locale(locale);
+
+    expect(noon.isHoliday()).toBe(true);
+    expect(noon.isBusinessDay()).toBe(false);
+    expect(noon.startOf("day").isHoliday()).toBe(true);
+    expect(noon.subtract(1, "day").isHoliday()).toBe(false);
+    expect(noon.add(1, "day").isHoliday()).toBe(false);
+    // NOTE: A Monday and a Saturday, midnight in Tokyo is the day before in UTC.
+    expect(yuga("2025-12-29T00:00").locale(locale).isBusinessDay()).toBe(true);
+    expect(yuga("2025-12-27T12:00").locale(locale).isBusinessDay()).toBe(false);
+    // NOTE: Thursday the 25th is a holiday, the next working day is the Friday.
+    expect(noon.businessAdd(1).format("YYYY-MM-DD")).toBe("2025-12-26");
+    expect(noon.subtract(1, "day").businessAdd(1).format("YYYY-MM-DD")).toBe("2025-12-26");
   });
 });

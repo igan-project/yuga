@@ -857,6 +857,78 @@ describe("preciseDiff, edge cases", () => {
   });
 });
 
+describe("preciseDiff, near the ends of the range", () => {
+  // NOTE: Pairs within 460 days of the end of the range, where the calendar arithmetic reads dates
+  // past the range of dates and Temporal is asked instead (found by comparing with the arithmetic
+  // alone, which gives other parts for them).
+  const pairs: [string | undefined, number, number, "year" | "month"][] = [
+    [undefined, 8_639_999_990_802_153, 8_004_677_268_661_454, "month"],
+    ["UTC", 8_639_999_997_846_210, 8_416_943_251_665_110, "year"],
+    [undefined, 8_639_999_995_701_301, 8_639_925_014_608_144, "year"],
+    ["America/New_York", 8_639_999_945_543_738, 8_167_575_279_612_126, "month"],
+    ["UTC", 8_639_999_952_024_049, 7_858_302_826_384_283, "year"],
+    ["UTC", 8_639_999_986_908_712, 8_639_943_635_391_514, "month"],
+    ["America/New_York", 8_639_999_993_522_114, 7_806_604_615_323_640, "year"],
+    ["America/New_York", 8_639_999_990_442_146, 8_639_956_220_271_793, "month"],
+    [undefined, 8_639_999_997_571_176, 7_819_709_684_003_210, "year"],
+    ["America/New_York", 8_639_999_980_038_341, 8_267_772_681_476_858, "month"],
+  ];
+
+  beforeEach(() => {
+    useSystemZone("America/New_York");
+  });
+
+  it.each(pairs)(
+    "should be Temporal's duration (%s, %d to %d, by %s)",
+    (tz, first, second, largest) => {
+      for (const [x, y] of [
+        [first, second],
+        [second, first],
+      ] as const) {
+        const a = at(x, tz);
+        const b = at(y, tz);
+
+        expect(parts(a.preciseDiff(b, { largest }))).toEqual(
+          temporalParts(temporal(a, b, largest, "millisecond", "trunc"))
+        );
+      }
+    }
+  );
+
+  it.each(pairs)("should be Temporal's parts in the object form (%s, %d to %d)", (tz, a, b) => {
+    const first = at(a, tz);
+    const second = at(b, tz);
+    const span = temporal(first, second, "year", "second", "trunc").abs();
+    const object = first.preciseDiff(second, true);
+
+    expect([
+      object.years,
+      object.months,
+      object.days,
+      object.hours,
+      object.minutes,
+      object.seconds,
+    ]).toEqual([span.years, span.months, span.days, span.hours, span.minutes, span.seconds]);
+  });
+});
+
+describe("preciseDiff, fold days and zeros", () => {
+  beforeEach(() => {
+    useSystemZone("America/New_York");
+  });
+
+  it("should count from the instant of the earlier in the fold of a day (the second 01:30)", () => {
+    // NOTE: 01:30 EST (06:30 UTC) is the second 01:30 of the day, the first is an hour before.
+    const a = yuga("2025-11-02T06:30:00Z");
+    const b = yuga("2025-11-02T08:00:00Z");
+
+    expect(a.preciseDiff(b).toISOString()).toBe("-PT1H30M");
+    expect(b.preciseDiff(a).toISOString()).toBe("PT1H30M");
+    expect(b.preciseDiff(a, { largest: "day" }).toISOString()).toBe("PT1H30M");
+    expect(b.preciseDiff(a, true)).toMatchObject({ days: 0, hours: 1, minutes: 30 });
+  });
+});
+
 describe("A Date-backed system time zone", () => {
   it("should count the span at the offset Date has at the instants, like a named zone", () => {
     // NOTE: Both in New York's summer, 07:15 UTC on July 1st and 04:00 UTC on June 1st: 03:15 and

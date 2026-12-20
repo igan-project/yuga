@@ -221,7 +221,7 @@ export const rounded: yuga.Yuga[] = [
 // business days (extension) next to core's add and diff
 export const business: (yuga.Yuga | number | boolean)[] = [
   day.businessAdd(5),
-  day.businessSubtract(1, "week").nextBusinessDay().prevBusinessDay(),
+  day.businessSubtract(1, "week").nextBusinessDay().previousBusinessDay(),
   day.businessDiff(day.add(1, "month"), true),
   day.isBusinessDay() && day.isHoliday(),
   day.businessDaysIntoMonth(),

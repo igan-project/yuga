@@ -4,7 +4,7 @@ import { fc, test } from "@fast-check/vitest";
 import moment from "moment-timezone";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import * as arb from "./arbitraries.js";
-import { useSystemZone } from "./helpers.js";
+import { useDateBackedZone, useSystemZone } from "./helpers.js";
 
 beforeAll(() => {
   yuga.extend(isDST);
@@ -40,6 +40,11 @@ const momentOf = (epoch: number, zone: string): moment.Moment =>
  */
 const middleOf = (year: number, month: number, zone: string): number =>
   momentOf(Date.UTC(year, month, 15, 12), zone).utcOffset();
+
+// NOTE: Node.js only: the system zone can't be changed in a browser.
+const node = Boolean(
+  (<{ process?: { versions?: { node?: string } } }>globalThis).process?.versions?.node
+);
 
 describe("isDST", () => {
   it("should be true in summer, in both hemispheres", () => {
@@ -190,4 +195,26 @@ describe("isDST", () => {
   it("should read a January 15th offset change (Khartoum moved from +2 to +3 on 2000-01-15)", () => {
     expect(yuga.tz("2000-06-01T12:00", "Africa/Khartoum").isDST()).toBe(false);
   });
+
+  it.runIf(node)(
+    "should not take a fixed offset's standard offset for the system's, whose zone reads as that offset",
+    () => {
+      // NOTE: A Date-backed system zone is a fixed offset by `tz()` (the one `Date` has now): Sydney
+      // in January, +11:00, standard is +10:00. A year no other test has read.
+      useDateBackedZone("Australia/Sydney");
+      vi.useFakeTimers({ now: new Date("2025-01-10T00:00:00Z"), toFake: ["Date"] });
+
+      try {
+        const fixed = yuga.tz("2043-01-15T12:00", "+11:00");
+        const system = yuga("2043-01-15T12:00");
+
+        expect(system.tz()).toBe("+11:00");
+        expect(fixed.isDST()).toBe(false);
+        expect(system.isDST()).toBe(true);
+        expect(fixed.isDST()).toBe(false);
+      } finally {
+        vi.useRealTimers();
+      }
+    }
+  );
 });

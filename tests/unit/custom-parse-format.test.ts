@@ -148,6 +148,66 @@ describe("core with custom-parse-format", () => {
     delete yuga.$.parseTokens!["MM"];
   });
 
+  it("should not let a custom token replace a built-in one in a format of its own", () => {
+    const parseTokens = (yuga.$.parseTokens ??= {});
+
+    // NOTE: A format no other test has used, formats are compiled once.
+    parseTokens["MM"] = ["(x)", () => {}];
+    parseTokens["DD"] = [
+      "(x)",
+      (wall) => {
+        wall[2] = 28;
+      },
+    ];
+
+    try {
+      const day = yuga("11~2024~09 built-in", "MM~YYYY~DD [built-in]");
+
+      expect(day.month()).toBe(10);
+      expect(day.date()).toBe(9);
+    } finally {
+      delete parseTokens["MM"];
+      delete parseTokens["DD"];
+    }
+  });
+
+  it("should read text in brackets as text, even when a token has the same name with the brackets", () => {
+    const tokensMap = <Record<string, string>>yuga.$.tokensMap;
+
+    tokensMap["[Rb]"] = "(\\d)";
+
+    try {
+      expect(yuga("2024 Rb 3", "YYYY [Rb] M").valueOf()).toBe(new Date(2024, 2, 1).getTime());
+    } finally {
+      delete tokensMap["[Rb]"];
+    }
+  });
+
+  it("should read a custom token that has a pattern and nothing to apply", () => {
+    const parseTokens = (yuga.$.parseTokens ??= {});
+
+    parseTokens["RR"] = <never>["(\\d)"];
+
+    try {
+      // NOTE: Matched and read as nothing, the month is the one before it.
+      expect(yuga("2024 3 5", "YYYY M RR").valueOf()).toBe(new Date(2024, 2, 1).getTime());
+    } finally {
+      delete parseTokens["RR"];
+    }
+  });
+
+  it("should read the right format after many others were used", () => {
+    const day = new Date(2024, 4, 15).getTime();
+
+    // NOTE: More formats than are kept, in turn with two that are used all along. 2100 must stay
+    // above the cache cap, or nothing is ever evicted.
+    for (let index = 0; index < 2100; index++) {
+      expect(yuga("2024-05-15", "YYYY-MM-DD").valueOf()).toBe(day);
+      expect(yuga(`15 ${index}`, `DD [${index}]`).date()).toBe(15);
+      expect(yuga("15/05/2024", "DD/MM/YYYY").valueOf()).toBe(day);
+    }
+  });
+
   it("should match a token added to tokensMap and read nothing out of it", () => {
     const tokensMap = <Record<string, string>>yuga.$.tokensMap;
 

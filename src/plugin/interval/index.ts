@@ -1075,7 +1075,7 @@ const wire = (rule: object): void => {
       const [from, to, inclusive] = rangeOf(a, b, c);
       const start = factory.$.epoch(<yugaType.Parsable>from);
       const end = factory.$.epoch(<yugaType.Parsable>to);
-      const { $u: span } = <{ $u: [number, number] | null }>(<unknown>this);
+      const { $a: span, $u: set } = <{ $a: [number, number] | null; $u: unknown }>(<unknown>this);
       const result: Interval[] = [];
 
       // NOTE: An interval overlaps the range when it ends after its start (at or after, when
@@ -1089,12 +1089,14 @@ const wire = (rule: object): void => {
       const least = start + +!inclusive;
 
       // NOTE: Not before the earliest date, a look-back of the longest duration would be unreadable.
-      for (const instance of this.occurrences(
+      for (const instance of this.iterate(
         Math.max(-8.64e15, start - ms - (days ? (days + 1) * day : 0))
       )) {
         if (instance.$e > end || (instance.$e === end && !inclusive)) break;
 
-        const shifted = (days ? instance.add(days, "d") : instance).$e;
+        const next = days ? instance.add(days, "d") : instance;
+        // NOTE: The default window of an all-day occurrence ends at the start of a day.
+        const shifted = (set ? next : next.startOf("day")).$e;
         // NOTE: Not past the latest date, the end of a long duration is the end of time.
         const finish = Math.min(
           (shifted === shifted ? shifted : instance.$e + days * day) + ms,
