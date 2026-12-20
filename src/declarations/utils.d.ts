@@ -193,13 +193,6 @@ declare module "yugajs" {
         known?: (id: string) => boolean | undefined;
 
         /**
-         * The object a registered calendar (`yugajs/extension/custom-chronology`) is defined by,
-         * `undefined` for any other id: what a plugin caches the calendar's years by, so that a
-         * calendar registered again under the same id is read afresh.
-         */
-        source?: (id: string) => object | undefined;
-
-        /**
          * The name of an instance's month or era in a calendar that `Intl` doesn't know, for the
          * tokens `MMMM`, `MMM`, `N` and `NNNN` (`style` is `"long"` or `"short"`, `withDay` is
          * whether the month is written with its day, `D MMMM`): `undefined` goes on to `Intl`'s. It

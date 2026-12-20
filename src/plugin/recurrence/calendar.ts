@@ -53,9 +53,9 @@ const gregorian = (daysInMonth: (year: number, month: number) => number): Calend
 });
 
 /**
- * The calendars read so far by owner (the registered calendar's object, or the `Yuga` class) and
- * id, so a rule made from another (`with`, `tz`) or many of the same calendar don't read its years
- * and months again.
+ * The calendars read so far by `Yuga` class (a module loaded again has its own) and id, so a rule
+ * made from another (`with`, `tz`) or many of the same calendar don't read its years and months
+ * again.
  */
 const kept = new WeakMap<object, Map<string, Calendar>>();
 
@@ -89,8 +89,7 @@ const dayOf = (instance: yugaType.Yuga) => Math.floor(instance.$e / 864e5);
 export const calendarOf = (
   id: unknown,
   Yuga: yugaType.YugaClass,
-  daysInMonth: (year: number, month: number) => number,
-  source?: (id: string) => object | undefined
+  daysInMonth: (year: number, month: number) => number
 ): Calendar | undefined => {
   if (typeof id !== "string") return undefined;
 
@@ -112,9 +111,7 @@ export const calendarOf = (
 
   if (!canonical || canonical === "iso8601") return undefined;
 
-  // NOTE: A registered calendar is kept by its own object (one registered again under the id is
-  // read afresh), the others (Temporal's, which don't change) by the `Yuga` class.
-  return keep(source?.(canonical) ?? Yuga, canonical, () => {
+  return keep(Yuga, canonical, () => {
     const at = (day: number) => make(day, canonical);
     const years = new Map<number, CalendarYear | null>();
     const codes = new Map<number, boolean>();
