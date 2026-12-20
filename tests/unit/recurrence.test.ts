@@ -6091,6 +6091,13 @@ describe("strict", () => {
       true,
     ],
     ["31 April", `${start}\nRRULE:FREQ=DAILY;COUNT=2\nEXDATE:20240431T090000`, false, true],
+    // NOTE: A year divisible by 400 is a leap year, one divisible by 100 and not by 400 is not.
+    ["29 February 2000, DTSTART", "DTSTART:20000229T090000\nRRULE:FREQ=DAILY;COUNT=2", true, true],
+    ["29 February 1900, DTSTART", "DTSTART:19000229T090000\nRRULE:FREQ=DAILY;COUNT=2", false, true],
+    ["29 February 2100, DTSTART", "DTSTART:21000229T090000\nRRULE:FREQ=DAILY;COUNT=2", false, true],
+    ["29 February 2000, UNTIL", `${start}\nRRULE:FREQ=DAILY;UNTIL=20000229T140000Z`, true, true],
+    ["29 February 1900, UNTIL", `${start}\nRRULE:FREQ=DAILY;UNTIL=19000229T140000Z`, false, true],
+    ["29 February 2100, UNTIL", `${start}\nRRULE:FREQ=DAILY;UNTIL=21000229T140000Z`, false, true],
     ["hour 25", "DTSTART:20240101T250000\nRRULE:FREQ=DAILY;COUNT=2", false, true],
     // NOTE: RFC 5545 has a leap second (60), yugajs reads it as the next minute, as it does leniently.
     ["second 60", "DTSTART:20240101T090060\nRRULE:FREQ=DAILY;COUNT=2", true, true],
