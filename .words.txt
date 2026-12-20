@@ -114,3 +114,4 @@ Dhuʻl
 Qiʻdah
 rrulestr
 hier
+Inuvik

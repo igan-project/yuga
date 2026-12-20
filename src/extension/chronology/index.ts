@@ -634,7 +634,10 @@ const lunarEarliest = (id: string, year: number, index: number): number | undefi
     let first = -100000001 - day + 1;
 
     if (year !== kept || index < month - 1 || index > month + 12) return undefined;
-    for (let ordinal = month - 1; ordinal < index; ordinal++) first += monthLength(id, first);
+    // NOTE: WebKit's months this far back are ISO's (31 days): the days Temporal counts, where a
+    // month isn't a lunar one.
+    for (let ordinal = month - 1; ordinal < index; ordinal++)
+      first += monthLength(id, first) || lunarAt(id, Math.max(first, -100000001)).daysInMonth;
 
     return first;
   } catch {
