@@ -3562,7 +3562,8 @@ const sizeKey = (zone: string, shape: Progressions, from: number, to: number): s
  * NOTE: Counted up to 2100 (`stationary`), then one cycle of 400 years or more (`cycleOf`: wall
  * clocks and a time zone's rules repeat), and the whole cycles that `count` has left are skipped,
  * in any time zone, then the last one is counted. A cycle of 1e15 milliseconds or more isn't
- * skipped: the count goes on in pieces of 50 years (up to 50,000 years of them).
+ * skipped: the count goes on in pieces of 50 years (400 of them, counted from 2100 or from the
+ * start if later).
  */
 const lastOf = (recurrence: Recurrence, shape: Shape): number | false => {
   const rule = recurrence.$r;
@@ -3684,10 +3685,10 @@ const lastOf = (recurrence: Recurrence, shape: Shape): number | false => {
   base = Math.max(base, stationary);
 
   // NOTE: A cycle of 1e15 milliseconds (31,700 years) or more is too long to skip: the count goes on
-  // in pieces of 50 years, 1,000 of them at most (50,000 years, about 150 ms at the slowest), so a
-  // last occurrence farther than that is too far to tell (`false`), unless it is past the last date.
+  // in pieces of 50 years, 400 of them at most (20,000 years from 2100, or from the start if
+  // later; about 60 ms at the slowest), so a last occurrence farther than that is too far to tell (`false`), unless it is past the last date.
   if (whole >= 1e15) {
-    const stop = base + 1000 * years;
+    const stop = base + 400 * years;
 
     reached = walk(base, Math.min(stop, farthest));
 
@@ -3786,7 +3787,7 @@ const giveUp = (): Conflict => ({
 type Profile = {
   shape: Shape | null;
   nothing: boolean;
-  end: number | undefined;
+  end: number | false | undefined;
   arcs: [number, number][] | null | undefined;
 };
 
@@ -3820,11 +3821,10 @@ const endOf = (recurrence: Recurrence, profile: Profile): number | false => {
   if (rule.count === null) return rule.until < 253402300799999 ? rule.until : Infinity;
   if (profile.end !== undefined) return profile.end;
 
-  const end = lastOf(recurrence, profile.shape!);
+  // NOTE: Kept too when it is `false` (too much work): a pair of a list of rules doesn't count it again.
+  profile.end = lastOf(recurrence, profile.shape!);
 
-  if (end !== false) profile.end = end;
-
-  return end;
+  return profile.end;
 };
 
 /**
