@@ -149,4 +149,19 @@ rule.conflicts("2024-01-01");
 // @ts-expect-error `at` can be null
 export const conflictAtDate: yuga.Yuga = conflicts.at;
 
+// A list gives a list of results, and the static form the pairs, with the rules themselves.
+const results: yuga.RecurrenceConflict[] = rule.conflicts([rule, rule]);
+export const firstConflict: boolean = results[0]!.conflict;
+const pairs: yuga.RecurrencePair[] = yuga.recurrence.conflicts([rule, rule]);
+export const pairA: yuga.Recurrence = pairs[0]!.a;
+export const pairB: yuga.Recurrence = pairs[0]!.b;
+export const pairDecided: boolean = pairs[0]!.decided;
+export const pairAt: yuga.Yuga | null = pairs[0]!.at;
+// @ts-expect-error a list is not a result
+export const notAResult: boolean = rule.conflicts([rule]).conflict;
+// @ts-expect-error not a list of rules
+yuga.recurrence.conflicts("2024-01-01");
+// @ts-expect-error a pair has no position
+export const pairIndex: number = pairs[0]!.index;
+
 test("plugin/recurrence types", () => {});
