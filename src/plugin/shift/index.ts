@@ -295,8 +295,8 @@ const read = (shifts: unknown): Params | undefined => {
  */
 const cache = new Map<string, Params | undefined>();
 
-const paramsOf = (id: unknown): Params | undefined => {
-  if (typeof id !== "string" || !id.startsWith(PREFIX)) return undefined;
+const paramsOf = (id: string): Params | undefined => {
+  if (!id.startsWith(PREFIX)) return undefined;
 
   let params = cache.get(id);
 
@@ -642,15 +642,6 @@ export const shift: yugaType.Plugin<undefined> = (_, factory, yugaClass) => {
     const last = which === 1 ? NaN : dayStart(p, end, zone) - 1;
 
     return [first, last];
-  });
-
-  hook("months", (previous) => (a, b) => {
-    const p = valid(a);
-
-    if (!p) return previous(a, b);
-
-    // NOTE: `diff` moves the other instance into the chronology of the first and checks it is valid.
-    return fieldsOf(b)[MONTH]! - fieldsOf(a)[MONTH]!;
   });
 
   hook("dayOfYear", (previous) => (instance) => {
