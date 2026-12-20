@@ -5640,6 +5640,8 @@ describe("humanize (#388)", () => {
 
       expect(rule.humanize({ zone: false })).toBe("chaque semaine on lundi et mercredi at 09:30");
     } finally {
+      // NOTE: The nightly run shuffles the tests: the others find "fr" built from Intl again.
+      delete yuga.locales["fr"];
       yuga.locale("en");
     }
   });
