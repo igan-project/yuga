@@ -1145,6 +1145,54 @@ describe("The ends of the range of dates", () => {
     }
   });
 
+  it("should set the months after the first in the range of Chinese and Dangi on the days Temporal counts", () => {
+    // NOTE: The year of the earliest date starts before the range, so its months are added up from
+    // the lengths of the months Temporal can read, the earliest date's and those after it.
+    for (const calendar of <yuga.Chronology[]>["chinese", "dangi"]) {
+      const date = yuga.tz(-8.64e15, "UTC").chronology(calendar);
+      const read = (day: number) =>
+        Temporal.PlainDate.from("-271821-04-19")
+          .add({ days: day + 100000001 })
+          .withCalendar(calendar);
+      // The earliest date Temporal has is a day before the earliest epoch's.
+      const earliest = read(-100000001);
+      const firsts = [-100000001 - earliest.day + 1];
+
+      let length = earliest.daysInMonth;
+
+      for (let next = 0; next < 14; next++) {
+        firsts.push(firsts[next]! + length);
+        length = read(firsts[next + 1]!).daysInMonth;
+      }
+
+      // A month's first day is the 1st.
+      expect(read(firsts[1]!).day).toBe(1);
+      expect(date.year()).toBe(earliest.year);
+      expect(date.month()).toBe(earliest.month - 1);
+
+      // The months from the earliest date's, 13 more (a year has 12 or 13).
+      for (let at = 0; at <= 13; at++) {
+        const set = date.set("month", date.month() + at);
+
+        expect(+set).toBe((firsts[at]! + date.date() - 1) * 864e5);
+        const zoned = read(firsts[at]! + date.date() - 1);
+
+        expect([set.year(), set.month() + 1, set.date()]).toEqual([
+          zoned.year,
+          zoned.month,
+          zoned.day,
+        ]);
+
+        // A date of the month is its first day's and the date, before the range where it is.
+        for (const day of [1, 17, 29, 30]) {
+          const result = firsts[at]! + day - 1;
+
+          expect(+set.set("date", day)).toBe(result >= -1e8 ? result * 864e5 : NaN);
+        }
+      }
+    }
+  });
+
   it("should not set a date past the end of the range of dates in Chinese and Dangi", () => {
     for (const calendar of <yuga.Chronology[]>["chinese", "dangi"]) {
       const date = yuga.tz(8.64e15, "UTC").chronology(calendar);
@@ -2246,5 +2294,66 @@ describe("The known and names hooks of yuga.$.calendar", () => {
     hooks.names = () => undefined;
 
     expect(date.format("MMMM N")).toBe(before);
+  });
+});
+
+/**
+ * The Chinese date of the first of June of a year, and what Temporal has.
+ */
+const chineseRead = (year: number) => {
+  const date = yuga.tz(Date.UTC(year, 5, 1), "UTC").chronology("chinese");
+
+  return [date.year(), date.month() + 1, date.date()];
+};
+const chineseExpected = (year: number) => {
+  const {
+    year: y,
+    month,
+    day,
+  } = Temporal.PlainDate.from({ year, month: 6, day: 1 }).withCalendar("chinese");
+
+  return [y, month, day];
+};
+
+/**
+ * The name of the month of a day of March 2024 in the Hebrew calendar, written by Intl.
+ */
+const monthOf = (tag: string, month: "long" | "short", day: number) =>
+  new Intl.DateTimeFormat(tag, { calendar: "hebrew", month, timeZone: "UTC" })
+    .formatToParts(Date.UTC(2024, 2, day))
+    .find((part) => part.type === "month")!.value;
+
+describe("Caches", () => {
+  it("should read Chinese dates the same after the cache of years was emptied", () => {
+    // NOTE: The months of the years read are kept, at most 500: more years than that empty it, and
+    // a year read again is the same as when it was kept.
+    const years = Array.from({ length: 700 }, (_, at) => 1400 + at);
+
+    // Twice: the second time the years are read again.
+    for (const year of [...years, ...years])
+      expect(chineseRead(year)).toEqual(chineseExpected(year));
+
+    // The years apart, in turns.
+    for (const year of [1400, 2100, 1401, 2099, 1400, 2100])
+      expect(chineseRead(year)).toEqual(chineseExpected(year));
+  });
+
+  it("should write the month names of every locale, after the cache of names was emptied", () => {
+    // NOTE: The names of an arithmetic calendar are kept by locale, calendar, style and months, at
+    // most 1000: the locales of a language and each region.
+    const regions = Array.from({ length: 26 * 26 }, (_, at) =>
+      String.fromCharCode(65 + (at % 26), 65 + Math.floor(at / 26))
+    );
+
+    for (const region of [...regions, ...regions])
+      for (const day of [20, 25]) {
+        const date = yuga
+          .tz(Date.UTC(2024, 2, day), "UTC")
+          .chronology("hebrew")
+          .locale(`en-${region}`);
+
+        expect(date.format("MMMM")).toBe(monthOf(`en-${region}`, "long", day));
+        expect(date.format("MMM")).toBe(monthOf(`en-${region}`, "short", day));
+      }
   });
 });
