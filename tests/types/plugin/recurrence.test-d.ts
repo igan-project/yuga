@@ -119,7 +119,20 @@ export const day: yuga.RecurrenceDay = { weekday: wide };
 // @ts-expect-error months are 1 to 12
 yuga.recurrence({ freq: "yearly", byMonth: 0 });
 // @ts-expect-error months are 1 to 12
-yuga.recurrence({ freq: "yearly", byMonth: [1, 13] });
+yuga.recurrence({ freq: "yearly", byMonth: [1, 14] });
+// RFC 7529: a leap month, a calendar and what to do with a date it doesn't have.
+export const scaled = yuga.recurrence({
+  freq: "yearly",
+  rscale: "hebrew",
+  skip: "forward",
+  byMonth: [5, { month: 5, leap: true }],
+});
+export const skipped: "omit" | "backward" | "forward" = scaled.options.skip;
+export const scale: string | null = scaled.options.rscale;
+// @ts-expect-error a leap month is `leap: true`
+yuga.recurrence({ freq: "yearly", rscale: "hebrew", byMonth: { month: 5, leap: false } });
+// @ts-expect-error not a skip
+yuga.recurrence({ freq: "yearly", rscale: "hebrew", skip: "sideways" });
 // @ts-expect-error hours are 0 to 23
 yuga.recurrence({ freq: "daily", byHour: 24 });
 // @ts-expect-error hours are 0 to 23
