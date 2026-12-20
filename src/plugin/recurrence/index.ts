@@ -444,8 +444,10 @@ declare module "yugajs" {
       /**
        * Whether a date is an occurrence, at the same moment. With a unit, whether an occurrence is
        * in the same unit as the date, in the rule's time zone (`"day"` is whether the rule occurs
-       * on that day), `"week"` from the locale's first day of the week. An occurrence's own
-       * duration doesn't count, only its start. `false` for a date or a unit it can't read.
+       * on that day), `"week"` from the locale's first day of the week. With a `duration` an
+       * occurrence is a window, `[start, start + duration)`: a date inside it counts, and so does a
+       * window that overlaps the unit (one that ends where the unit starts doesn't), even if it
+       * started before. `false` for a date or a unit it can't read.
        */
       contains(date: yugaType.Parsable, unit?: yugaType.Unit | "isoWeek"): boolean;
       /**
@@ -1799,21 +1801,46 @@ class Recurrence {
 
     if (!this.$r || epoch !== epoch) return false;
 
-    if (unit == null) {
-      for (const instance of stream(this, epoch)) return instance.$e === epoch;
+    let first = epoch;
+    let last = epoch;
+
+    if (unit != null) {
+      // NOTE: The unit of the date in the rule's time zone and locale (`NaN` for a unit it can't
+      // read).
+      const { $z, $l } = this.options.start;
+      const day = Yuga.create(epoch, $z, $l, "iso8601");
+
+      first = day.startOf(unit).$e;
+      last = day.endOf(unit).$e;
+
+      if (first !== first || last !== last) return false;
+    }
+
+    const [days, ms] = this.$u || [0, 0];
+
+    // NOTE: Occurrences of no length: the first one at or after the start of the unit is in it
+    // when it isn't after its end (or at the date itself, without a unit).
+    if (!days && !ms) {
+      for (const instance of stream(this, first)) return instance.$e <= last;
 
       return false;
     }
 
-    // NOTE: The unit of the date in the rule's time zone and locale (`NaN` for a unit it can't
-    // read), then the first occurrence at or after its start is in it when it isn't after its end.
-    const { $z, $l } = this.options.start;
-    const day = Yuga.create(epoch, $z, $l, "iso8601");
-    const last = day.endOf(unit).$e;
+    // NOTE: An occurrence with a duration is a window, `[start, end)`, and a date is in it, or a unit
+    // overlaps it (a window that ends where the unit starts doesn't), so the first one that can is a
+    // duration before the unit (and a day more with days, they are nominal: a DST change makes them
+    // longer than 24 hours). Not before the earliest date, a look-back that long would be unreadable.
+    for (const instance of stream(
+      this,
+      Math.max(-8.64e15, first - ms - (days ? (days + 1) * 864e5 : 0))
+    )) {
+      if (instance.$e > last) break;
 
-    if (last !== last) return false;
+      const shifted = (days ? instance.add(days, "d") : instance).$e;
+      const finish = (shifted === shifted ? shifted : instance.$e + days * 864e5) + ms;
 
-    for (const instance of stream(this, day.startOf(unit).$e)) return instance.$e <= last;
+      if (finish > first) return true;
+    }
 
     return false;
   }

@@ -3246,7 +3246,9 @@ describe("Durations (#302)", () => {
     const b = a.with({ duration: "PT3H" });
 
     expect(iso(b.all())).toEqual(iso(a.all()));
-    expect(b.contains("2024-01-01 11:00")).toBe(false);
+    // NOTE: A date inside a window is in the rule, the occurrences are the same.
+    expect(b.contains("2024-01-01 11:00")).toBe(true);
+    expect(b.contains("2024-01-01 13:00")).toBe(false);
     expect(b.between("2023-12-31", "2024-01-08")).toHaveLength(1);
   });
 
@@ -5451,5 +5453,118 @@ describe("contains with a unit", () => {
     // NOTE: No unit is the exact match, a nullish one too.
     expect(rule.contains(york("2024-01-05 09:00"), undefined)).toBe(true);
     expect(rule.contains(york("2024-01-05 09:00"), null as never)).toBe(true);
+  });
+});
+
+const nightly = (options: Partial<yuga.RecurrenceOptions> = {}) =>
+  weekly({ freq: "daily", duration: "PT2H", ...options }, "2024-03-04 23:00");
+
+describe("contains with a duration", () => {
+  it("should count the windows that overlap the unit, from the day before", () => {
+    const rule = nightly();
+
+    // NOTE: The 23:00 occurrence of the 4th runs until 01:00 on the 5th.
+    expect(rule.contains(york("2024-03-05"), "day")).toBe(true);
+    expect(rule.contains(york("2024-03-04 12:00"), "day")).toBe(true);
+    // NOTE: The first one starts on the 4th at 23:00: nothing overlaps the 3rd.
+    expect(rule.contains(york("2024-03-03 12:00"), "day")).toBe(false);
+    expect(rule.contains(york("2024-03-05 00:30"), "hour")).toBe(true);
+    expect(rule.contains(york("2024-03-05 01:30"), "hour")).toBe(false);
+    // NOTE: A window ending where the unit starts is out (01:00 is the end, not in it).
+    expect(rule.contains(york("2024-03-05 01:00"), "hour")).toBe(false);
+    expect(rule.contains(york("2024-03-05 00:59"), "hour")).toBe(true);
+    expect(rule.contains(york("2024-03-04"), "month")).toBe(true);
+  });
+
+  it("should count a date inside a window without a unit", () => {
+    const rule = nightly();
+
+    expect(rule.contains(york("2024-03-04 23:00"))).toBe(true);
+    expect(rule.contains(york("2024-03-05 00:59:59"))).toBe(true);
+    expect(rule.contains(york("2024-03-05 01:00"))).toBe(false);
+    expect(rule.contains(york("2024-03-04 22:59:59"))).toBe(false);
+    expect(rule.contains(york("2024-03-05 23:30"))).toBe(true);
+    // NOTE: No duration, or one of no length: the start alone.
+    expect(rule.with({ duration: null }).contains(york("2024-03-05 00:30"))).toBe(false);
+    expect(rule.with({ duration: "PT0S" }).contains(york("2024-03-04 23:00"), "day")).toBe(true);
+    expect(rule.with({ duration: "PT0S" }).contains(york("2024-03-05 00:30"))).toBe(false);
+  });
+
+  it("should add the duration to each occurrence across a daylight saving change", () => {
+    // NOTE: 2024-03-10 skips 02:00 to 03:00 in New York: one hour after 01:30 is 03:30.
+    const rule = weekly({ duration: "PT1H" }, "2024-03-10 01:30");
+
+    expect(rule.contains("2024-03-10T07:29:59Z", "minute")).toBe(true);
+    expect(rule.contains(york("2024-03-10 03:29"))).toBe(true);
+    expect(rule.contains(york("2024-03-10 03:30"))).toBe(false);
+    // NOTE: Days are calendar days: P1D from the 9th ends at midnight of the 10th, 23 hours later.
+    const days = weekly({ duration: "P1D", freq: "daily" }, "2024-03-09 12:00");
+
+    expect(days.contains(york("2024-03-10 11:59"))).toBe(true);
+    expect(days.contains(york("2024-03-10 12:00"), "hour")).toBe(true);
+    const long = yuga.recurrence({ freq: "daily", duration: "P2D", count: 1 }, york("2024-03-09"));
+
+    expect(long.contains(york("2024-03-10 12:00"), "day")).toBe(true);
+    expect(long.contains(york("2024-03-11 00:00"), "day")).toBe(false);
+  });
+
+  it("should count windows longer than the gap between occurrences", () => {
+    // NOTE: Every day at 09:00 for three days: the window of the 4th runs into the 7th.
+    const rule = yuga.recurrence(
+      { freq: "daily", duration: "P3D", count: 1 },
+      york("2024-03-04 09:00")
+    );
+
+    expect(rule.contains(york("2024-03-06 12:00"), "day")).toBe(true);
+    expect(rule.contains(york("2024-03-07 08:59"))).toBe(true);
+    expect(rule.contains(york("2024-03-07 09:00"))).toBe(false);
+    expect(rule.contains(york("2024-03-07 12:00"), "day")).toBe(true);
+    expect(rule.contains(york("2024-03-08 12:00"), "day")).toBe(false);
+
+    const overlapping = yuga.recurrence(
+      { freq: "daily", duration: "PT50H", count: 2 },
+      york("2024-03-04 09:00")
+    );
+
+    expect(overlapping.contains(york("2024-03-07 09:00"), "day")).toBe(true);
+    expect(overlapping.contains(york("2024-03-07 12:00"), "day")).toBe(true);
+    expect(overlapping.contains(york("2024-03-07 12:00"))).toBe(false);
+    expect(overlapping.contains(york("2024-03-08 12:00"), "day")).toBe(false);
+  });
+
+  it("should leave out the windows of excluded, past-the-count and past-the-until occurrences", () => {
+    const except = nightly({ except: [york("2024-03-05 23:00")] });
+
+    expect(except.contains(york("2024-03-06 00:30"), "hour")).toBe(false);
+    expect(except.contains(york("2024-03-06 00:30"))).toBe(false);
+    expect(except.contains(york("2024-03-05 00:30"))).toBe(true);
+    expect(except.contains(york("2024-03-07 00:30"), "hour")).toBe(true);
+
+    const counted = nightly({ count: 2 });
+
+    expect(counted.contains(york("2024-03-06 00:30"), "hour")).toBe(true);
+    expect(counted.contains(york("2024-03-07 00:30"), "hour")).toBe(false);
+
+    const ended = nightly({ until: york("2024-03-05 22:00") });
+
+    expect(ended.contains(york("2024-03-06 00:30"), "hour")).toBe(false);
+    expect(ended.contains(york("2024-03-05 00:30"), "hour")).toBe(true);
+
+    // NOTE: An extra date has the duration too.
+    const dates = nightly({ count: 1, dates: [york("2024-03-20 23:00")] });
+
+    expect(dates.contains(york("2024-03-21 00:30"), "hour")).toBe(true);
+    expect(dates.contains(york("2024-03-21 00:30"))).toBe(true);
+  });
+
+  it("should read an all-day rule's windows by day", () => {
+    const rule = yuga.recurrence(
+      { freq: "weekly", allDay: true, duration: "P2D" },
+      york("2024-01-01")
+    );
+
+    expect(rule.contains(york("2024-01-02 12:00"), "day")).toBe(true);
+    expect(rule.contains(york("2024-01-03 00:00"), "day")).toBe(false);
+    expect(rule.contains(york("2024-01-02 12:00"))).toBe(true);
   });
 });
