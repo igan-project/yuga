@@ -1,10 +1,11 @@
-// cspell:ignore BYEASTER WEEKNO SETPOS VEVENT VTODO VALARM valarm nrrule lundi
+// cspell:ignore BYEASTER VEVENT VTODO VALARM valarm nrrule lundi Dezember Dienstag Monate dimanche jeudi vendredi février juillet août avril décembre novembre octobre septembre mois semaine semaines chaque tous toutes fois partir jusqu totext مارس شهران ديسمبر الثلاثاء März مايو juin dans WEEKNO SETPOS
 import { chronology } from "@/extension/chronology/index.js";
 import { yuga } from "@/index.js";
 import { plainDateSupport } from "@/extension/plain-date-support/index.js";
 import { duration as durations } from "@/plugin/duration/index.js";
 import { recurrence } from "@/plugin/recurrence/index.js";
 import { fc, test } from "@fast-check/vitest";
+import { toText } from "rrule-temporal/totext";
 import { RRuleTemporal } from "rrule-temporal";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { checkRatio, inspect, stubSystemZone } from "./helpers.js";
@@ -5725,6 +5726,347 @@ describe("conflicts by calculation", () => {
         expect(generated!.at!.toISOString()).toBe("9990-10-31T08:00:00.000Z");
       }
     });
+  });
+});
+
+// NOTE: rrule-temporal's `toText` writes "9 AM" for a time on the hour where yuga's `LT` is
+// "9:00 AM" (it has no minutes only when all of them are 0), "9:30:00 AM" in a list with a time on
+// the hour, and its spaces are narrow no-break ones. All are normalized before comparing.
+const same = (text: string) =>
+  text
+    .replace(/\s+/g, " ")
+    .replace(/(?<![:\d])(\d{1,2}) (AM|PM)/g, "$1:00 $2")
+    .replace(/(\d:\d\d):00 /g, "$1 ");
+const spaced = (value: string) => value.replace(/\s/g, " ");
+
+const throwing = (): never => {
+  throw new Error("no");
+};
+
+const part = (max: number, min = 1) =>
+  fc.option(fc.array(fc.integer({ min, max }), { maxLength: 4 }), { nil: undefined });
+
+describe("humanize (#388)", () => {
+  const zones = ["America/New_York", "Europe/Paris", "UTC", "Pacific/Chatham"];
+  const shapes = [
+    "FREQ=DAILY",
+    "FREQ=DAILY;INTERVAL=3;COUNT=5",
+    "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE;COUNT=10",
+    "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR",
+    "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR,SA,SU",
+    "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TU,WE,TH,FR",
+    "FREQ=WEEKLY",
+    "FREQ=MONTHLY;BYDAY=2TU,-1FR;UNTIL=20251231T000000Z",
+    "FREQ=MONTHLY;BYMONTHDAY=1,15,-1",
+    "FREQ=MONTHLY;BYDAY=MO,TU;BYSETPOS=1",
+    "FREQ=MONTHLY;INTERVAL=3",
+    "FREQ=YEARLY;BYMONTH=3,5;BYMONTHDAY=1,-1",
+    "FREQ=YEARLY;BYMONTH=1,2,3",
+    "FREQ=YEARLY;BYYEARDAY=1,100;BYWEEKNO=2",
+    "FREQ=YEARLY;INTERVAL=2;BYMONTH=11;BYDAY=1TH",
+    "FREQ=DAILY;BYHOUR=9,17;BYMINUTE=0,30",
+    "FREQ=HOURLY;INTERVAL=3;BYMINUTE=0,30",
+    "FREQ=HOURLY;BYHOUR=8,12",
+    "FREQ=MINUTELY;COUNT=1",
+    "FREQ=MINUTELY;INTERVAL=15;BYSECOND=30",
+    "FREQ=SECONDLY;INTERVAL=10",
+    "FREQ=WEEKLY;BYDAY=SU;WKST=SU",
+  ];
+
+  for (const zone of zones) {
+    for (const time of ["090000", "093000", "000000", "173005"]) {
+      for (const shape of shapes) {
+        it(`${shape} at ${time} in ${zone}`, () => {
+          const text = `DTSTART;TZID=${zone}:20250106T${time}\nRRULE:${shape}`;
+          const rule = yuga.recurrence(text);
+
+          for (const [mine, theirs] of [
+            [undefined, {}],
+            [
+              { start: true, zone: false },
+              { includeDtstart: true, excludeTzAbbreviation: true },
+            ],
+          ] as const) {
+            expect(same(rule.humanize(mine))).toBe(same(toText(text, "en", theirs)));
+          }
+        });
+      }
+    }
+  }
+
+  it("should be the same for all-day rules, dates and exceptions", () => {
+    for (const text of [
+      "DTSTART;VALUE=DATE;TZID=America/New_York:20250106\nRRULE:FREQ=DAILY",
+      "DTSTART;VALUE=DATE;TZID=America/New_York:20250106\nRRULE:FREQ=WEEKLY;BYDAY=MO,FR;COUNT=4",
+      "DTSTART;TZID=Europe/Paris:20250106T093000\nRRULE:FREQ=DAILY\nRDATE;TZID=Europe/Paris:20250107T093000",
+      "DTSTART;TZID=Europe/Paris:20250106T093000\nRRULE:FREQ=DAILY\nEXDATE;TZID=Europe/Paris:20250108T093000,20250109T093000",
+    ]) {
+      expect(same(yuga.recurrence(text).humanize())).toBe(same(toText(text, "en")));
+    }
+  });
+
+  it("should differ from toText only where documented", () => {
+    const rule = yuga.recurrence(
+      "DTSTART;TZID=America/New_York:20250106T093000\nRRULE:FREQ=MONTHLY;BYDAY=-2FR,-1MO;BYMONTHDAY=-3,2"
+    );
+
+    // NOTE: toText writes "last" for any negative position ("-2FR" is "last Friday"), yuga says "2nd
+    // to last". Both put the positions from the start of the period first, in the order given, yuga's
+    // sorted: positive ones, then negative ones.
+    expect(rule.humanize()).toBe(
+      "every month on 2nd to last Friday and last Monday on the 2nd and 3rd to last day of the month at 9:30 AM EST"
+    );
+    // NOTE: toText writes "week starts on" when the rule has a `WKST`, yuga when it isn't Monday
+    // (the default is not told from a `WKST=MO`).
+    expect(yuga.recurrence("DTSTART:20250106T000000Z\nRRULE:FREQ=WEEKLY;WKST=MO").humanize()).toBe(
+      "every week on Monday"
+    );
+  });
+
+  it("should leave out the start and keep the zone by default, and add them on request", () => {
+    const rule = yuga.recurrence("DTSTART;TZID=America/New_York:20250106T093000\nRRULE:FREQ=DAILY");
+
+    expect(rule.humanize()).toBe("every day at 9:30 AM EST");
+    expect(rule.humanize({})).toBe("every day at 9:30 AM EST");
+    expect(rule.humanize({ zone: false })).toBe("every day at 9:30 AM");
+    expect(rule.humanize({ start: true })).toBe(
+      "every day at 9:30 AM EST starting from January 6, 2025"
+    );
+    expect(rule.humanize({ start: true, zone: false })).toBe(
+      "every day at 9:30 AM starting from January 6, 2025"
+    );
+  });
+
+  it("should write 'Invalid Recurrence' for an invalid rule", () => {
+    for (const rule of [
+      yuga.recurrence("nonsense"),
+      yuga.recurrence({ freq: "weekly", interval: 2, count: 1, until: "2030-01-01" }),
+      yuga.recurrence({ freq: "weekly", byHour: <number>25 }),
+    ]) {
+      expect(rule.isValid()).toBe(false);
+      expect(rule.humanize()).toBe("Invalid Recurrence");
+      expect(rule.humanize({ start: true, zone: false })).toBe("Invalid Recurrence");
+      expect(rule.humanize()).toBe(rule.toString());
+    }
+  });
+
+  it("should use the names, ordinals, units, times and dates of the rule's locale", () => {
+    const text =
+      "DTSTART;TZID=Europe/Paris:20250106T093000\nRRULE:FREQ=MONTHLY;INTERVAL=2;BYDAY=2TU;BYMONTH=3,5;UNTIL=20271231T000000Z";
+    const rule = yuga.recurrence(text);
+
+    // NOTE: Locales `Intl` builds have no words of their own: the connecting words are English's,
+    // everything else is the locale's.
+    expect(spaced(rule.locale("en-gb").humanize({ start: true }))).toBe(
+      "every 2 months on 2nd Tuesday in March and May at 09:30 GMT+1 starting from 6 January 2025 until 31 December 2027"
+    );
+    expect(spaced(rule.locale("fr").humanize({ start: true, zone: false }))).toBe(
+      "every 2 mois on 2 mardi in mars and mai at 09:30 starting from 6 janvier 2025 until 31 décembre 2027"
+    );
+    expect(spaced(rule.locale("de").humanize({ zone: false }))).toBe(
+      "every 2 Monate on 2 Dienstag in März and Mai at 09:30 until 31. Dezember 2027"
+    );
+    expect(spaced(rule.locale("ja").humanize({ zone: false }))).toBe(
+      "every 2 か月 on 2 火曜日 in 3月 and 5月 at 9:30 until 2027年12月31日"
+    );
+    expect(spaced(rule.locale("ar").humanize({ zone: false, start: false }))).toBe(
+      "every شهران on 2 الثلاثاء in مارس and مايو at 9:30 ص until 31 ديسمبر 2027"
+    );
+    expect(spaced(rule.locale("en").humanize({ zone: false }))).toBe(
+      "every 2 months on 2nd Tuesday in March and May at 9:30 AM until December 31, 2027"
+    );
+  });
+
+  it("should use the connecting words and the unit words a locale supplies", () => {
+    const fr: yuga.Locale = {
+      name: "x-fr",
+      months:
+        "janvier février mars avril mai juin juillet août septembre octobre novembre décembre".split(
+          " "
+        ),
+      weekdays: "dimanche lundi mardi mercredi jeudi vendredi samedi".split(" "),
+      ordinal: (n) => (n === 1 ? "1er" : `${n}e`),
+      formats: { LT: "HH:mm", LL: "D MMMM YYYY" },
+      relativeTime: {
+        future: "dans %s",
+        past: "il y a %s",
+        y: "un an",
+        yy: (n) => `${n} ${n > 1 ? "ans" : "an"}`,
+        M: "un mois",
+        MM: "%d mois",
+        w: "une semaine",
+        ww: "%d semaines",
+        d: "un jour",
+        dd: "%d jours",
+      },
+      recurrence: {
+        every: (interval, unit) =>
+          interval > 1 ? (unit === "w" ? "toutes les" : "tous les") : "chaque",
+        on: "le",
+        and: "et",
+        at: "à",
+        until: "jusqu'au",
+        for: "pendant",
+        times: "fois",
+        startingFrom: "à partir du %s",
+        weekday: "jour de semaine",
+      },
+    };
+    const at = (rule: string) =>
+      yuga.recurrence(`DTSTART;TZID=UTC:20250106T093000\nRRULE:${rule}`).locale(fr);
+
+    expect(at("FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE;COUNT=10").humanize({ zone: false })).toBe(
+      "toutes les 2 semaines le lundi et mercredi à 09:30 pendant 10 fois"
+    );
+    expect(at("FREQ=DAILY;INTERVAL=3;UNTIL=20250301T000000Z").humanize({ start: true })).toBe(
+      "tous les 3 jours à 09:30 UTC à partir du 6 janvier 2025 jusqu'au 1 mars 2025"
+    );
+    expect(at("FREQ=YEARLY;BYMONTH=3,5;BYMONTHDAY=1,-1").humanize()).toBe(
+      "chaque an in mars et mai on the 1er et last day of the month à 09:30 UTC"
+    );
+    expect(at("FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR").humanize({ zone: false })).toBe(
+      "chaque jour de semaine à 09:30"
+    );
+  });
+
+  it("should take the words added to a locale built from Intl, the rest staying English", () => {
+    yuga.locale("fr", { recurrence: { every: "chaque", and: "et" } } as never);
+
+    try {
+      const rule = yuga
+        .recurrence("DTSTART;TZID=UTC:20250106T093000\nRRULE:FREQ=WEEKLY;BYDAY=MO,WE")
+        .locale("fr");
+
+      expect(rule.humanize({ zone: false })).toBe("chaque semaine on lundi et mercredi at 09:30");
+    } finally {
+      // NOTE: The nightly run shuffles the tests: the others find "fr" built from Intl again.
+      delete yuga.locales["fr"];
+      yuga.locale("en");
+    }
+  });
+
+  it("should fall back to English for each word and part a locale gets wrong", () => {
+    const text = "DTSTART;TZID=UTC:20250106T093000\nRRULE:FREQ=WEEKLY;BYDAY=MO,-2FR";
+    const cases: [object, string][] = [
+      [
+        {
+          recurrence: { every: throwing, on: 5, and: null, at: undefined },
+          ordinal: throwing,
+        },
+        "every week on Monday and 2nd to last Friday at 9:30 AM",
+      ],
+      [
+        { recurrence: { every: () => 5 } },
+        "every week on Monday and 2nd to last Friday at 9:30 AM",
+      ],
+      [
+        { recurrence: { every: () => "" } },
+        "every week on Monday and 2nd to last Friday at 9:30 AM",
+      ],
+      [
+        {
+          get recurrence() {
+            return throwing();
+          },
+        },
+        "every week on Monday and 2nd to last Friday at 9:30 AM",
+      ],
+      [
+        {
+          recurrence: {
+            get on() {
+              return throwing();
+            },
+          },
+        },
+        "every week on Monday and 2nd to last Friday at 9:30 AM",
+      ],
+      [
+        { recurrence: new Proxy({}, { ownKeys: throwing }) },
+        "every week on Monday and 2nd to last Friday at 9:30 AM",
+      ],
+      [{ months: 5, weekdays: "x" }, "every week on Monday and 2nd to last Friday at 9:30 AM"],
+    ];
+
+    cases.forEach(([custom, words], at) => {
+      // NOTE: A full locale under a name of its own, so no case sees another's.
+      const name = `x-humanize-${at}`;
+      const full = Object.defineProperties(
+        { ...yuga.en, name },
+        Object.getOwnPropertyDescriptors(custom)
+      );
+
+      yuga.locale(<never>full, undefined, true);
+      expect(yuga.recurrence(text).locale(name).humanize({ zone: false })).toBe(words);
+    });
+
+    // NOTE: A valid locale with empty names gets English's, one name at a time.
+    const blank = { ...yuga.en, name: "x-humanize-blank" };
+
+    blank.weekdays = ["", "", "Dienstag", "", "", "", ""];
+    blank.months = ["", "", "", "", "Mai", "", "", "", "", "", "", ""];
+    yuga.locale(<never>blank, undefined, true);
+    expect(
+      yuga
+        .recurrence("DTSTART;TZID=UTC:20250106T093000\nRRULE:FREQ=YEARLY;BYMONTH=3,5;BYDAY=MO,TU")
+        .locale("x-humanize-blank")
+        .humanize({ zone: false })
+    ).toBe("every year on Monday and Dienstag in March and Mai at 9:30 AM");
+  });
+
+  it("should strip the count of one in any digits, and show no zone for a floating rule", () => {
+    expect(yuga.recurrence("DTSTART:20250106T093000\nRRULE:FREQ=DAILY").humanize()).toBe(
+      "every day at 9:30 AM"
+    );
+    expect(
+      yuga.recurrence("DTSTART;TZID=UTC:20250106T093000\nRRULE:FREQ=DAILY").locale("fa").humanize()
+    ).not.toMatch(/[\u06f1\u09e7]/);
+  });
+
+  it("should never throw, and always give a string", async () => {
+    await fc.assert(
+      fc.property(
+        fc.constantFrom("yearly", "monthly", "weekly", "daily", "hourly", "minutely", "secondly"),
+        fc.record(
+          {
+            interval: fc.integer({ min: -2, max: 9 }),
+            count: fc.integer({ min: -1, max: 50 }),
+            byMonth: part(13, 0),
+            byMonthDay: part(31, -32),
+            byYearDay: part(366, -367),
+            byWeekNo: part(53, -54),
+            byHour: part(24, 0),
+            byMinute: part(60, 0),
+            bySecond: part(60, 0),
+            bySetPos: part(5, -5),
+            byDay: fc.option(
+              fc.array(
+                fc.constantFrom("MO", "TU", "WE", "TH", "FR", "SA", "SU", "2MO", "-1FR", "9XX", ""),
+                { maxLength: 8 }
+              ),
+              { nil: undefined }
+            ),
+            weekStart: fc.constantFrom("MO", "SU", "ZZ"),
+            allDay: fc.boolean(),
+          },
+          { requiredKeys: [] }
+        ),
+        fc.constantFrom("en", "fr", "ja", "ar", "he", "hi", "unknown"),
+        fc.boolean(),
+        fc.boolean(),
+        (freq, rest, locale, start, zone) => {
+          const rule = yuga
+            .recurrence(<yuga.RecurrenceOptions>{ freq, ...rest, start: "2025-01-06T09:30:00" })
+            .locale(locale);
+          const text = rule.humanize({ start, zone });
+
+          expect(typeof text).toBe("string");
+          expect(text.length).toBeGreaterThan(0);
+          expect(text === "Invalid Recurrence").toBe(!rule.isValid());
+        }
+      ),
+      { numRuns: 300 }
+    );
   });
 });
 

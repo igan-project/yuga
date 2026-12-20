@@ -51,6 +51,8 @@ export const facts: (boolean | number | string | null)[] = [
   rule.count(),
   rule.toString(),
   rule.toJSON(),
+  rule.humanize(),
+  rule.humanize({ start: true, zone: false }),
   rule.locale(),
   yuga.isRecurrence(rule),
 ];

@@ -128,6 +128,13 @@ export const localeData: yugaType.Plugin<undefined> = (_, yuga) => {
     }
 
     // NOTE: An update that leaves no locale (`months: 1`) is ignored, the registered one stays.
-    return yuga.locale(key, <yugaType.Locale>updated, true) ? <yugaType.Locale>updated : null;
+    const result = <yugaType.Locale>updated;
+
+    return Array.isArray(result.months) &&
+      Array.isArray(result.weekdays) &&
+      typeof result.ordinal === "function" &&
+      yuga.locale(key, <yugaType.Locale>updated, true)
+      ? <yugaType.Locale>updated
+      : null;
   };
 };

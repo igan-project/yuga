@@ -353,6 +353,14 @@ describe("Bad input", () => {
     expect(yuga.updateLocale(<never>1, {})).toBeNull();
   });
 
+  it("should update a locale after a partial object was merged into it", () => {
+    yuga.locale("en", <never>{ custom: 1 }, true);
+    expect(yuga.updateLocale("en", { weekStart: 1 })?.weekStart).toBe(1);
+    expect((<{ custom?: unknown }>yuga.locales["en"]).custom).toBe(1);
+    expect(yuga.locales["en"]!.months[0]).toBe("January");
+    yuga.updateLocale("en", { weekStart: 0 });
+  });
+
   it("should update a frozen locale, or one with a fixed property", () => {
     const months = yuga.en.months.toReversed();
 
