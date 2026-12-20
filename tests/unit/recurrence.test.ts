@@ -6517,3 +6517,740 @@ describe("strict", () => {
     }
   });
 });
+
+const subset = <T>(values: T[], max = 3) =>
+  fc.option(fc.subarray(values, { minLength: 1, maxLength: max }), { nil: undefined });
+const checkEnd = (options: yuga.RecurrenceOptions, start: yuga.Yuga) => {
+  const counted = yuga.recurrence(options, start);
+  const list = counted.all().map(Number);
+
+  // NOTE: A rule with no occurrence at all has no last one to probe.
+  if (list.length < 2) return;
+
+  const longer = yuga.recurrence({ ...options, count: <number>options.count + 1 }, start);
+  const after = longer.all().map(Number)[list.length];
+
+  for (const [epoch, wanted] of [
+    [list.at(-1)!, true],
+    [list[0]!, true],
+    ...(after && !list.includes(after) ? [[after, false] as const] : []),
+  ] as const) {
+    const result = counted.conflicts(instant(epoch));
+
+    expect(result.conflict).toBe(wanted);
+    expect(result.at?.$e ?? null).toBe(wanted ? epoch : null);
+  }
+};
+const withDates = (
+  a: yuga.Recurrence,
+  b: yuga.Recurrence,
+  mode: number,
+  at: number,
+  minutes: number
+) => {
+  const pick = (rule: yuga.Recurrence) => {
+    const list = rule.all();
+
+    return list.length ? list[at % list.length]! : null;
+  };
+  const [dateOfB, dateOfA] = [pick(b), pick(a)];
+  // NOTE: A date a little before or after an occurrence, in its window or not.
+  const shifted = (date: yuga.Yuga | null) => date && date.add(minutes, "minute");
+
+  let [x, y] = [a, b];
+
+  if (mode & 1 && dateOfB) x = x.with({ dates: [shifted(dateOfB)!] });
+  if (mode & 2 && dateOfA) y = y.with({ dates: [shifted(dateOfA)!] });
+  if (mode & 4 && dateOfA) x = x.with({ except: [dateOfA] });
+
+  // NOTE: The same date in both.
+  if (mode & 8 && dateOfA) {
+    x = x.with({ dates: [...x.options.dates, shifted(dateOfA)!] });
+    y = y.with({ dates: [...y.options.dates, dateOfA] });
+  }
+
+  return [x, y] as const;
+};
+const readRule = (text: string, start?: yuga.Yuga) => {
+  const rule = yuga.recurrence(text, start);
+
+  return rule.isValid() ? rule.all().map((date) => date.format("MM-DD HH:mm Z")) : null;
+};
+const windowOf = (time: string, duration: string, count: number, zone = "UTC") =>
+  yuga.recurrence(
+    { freq: "daily", count, duration, maxOccurrences: 5000 },
+    yuga.tz(`2024-01-01 ${time}`, zone)
+  );
+const withDuration = (duration: unknown) =>
+  yuga.recurrence(
+    <yuga.RecurrenceOptions>{ freq: "daily", count: 2, duration },
+    yuga.utc("2024-01-01T09:00:00")
+  );
+const openRule = (text: string, zone: string) => {
+  const [rrule, start] = text.split(" @ ");
+
+  return yuga.recurrence(`DTSTART;TZID=${zone}:${start}\nRRULE:${rrule}`);
+};
+const counts: Record<string, number[]> = {
+  yearly: [40, 41, 120, 450, 1000],
+  monthly: [40, 79, 260, 700, 5100],
+  weekly: [40, 150, 700, 2500],
+  daily: [33, 40, 64, 400, 1500],
+  hourly: [40, 100, 700, 4000],
+  minutely: [40, 300, 3000],
+  secondly: [40, 300, 3000],
+};
+const countedRule = fc
+  .record({
+    zone: fc.constantFrom("UTC", "Europe/Paris", "America/New_York", "Australia/Lord_Howe"),
+    start: fc.constantFrom(
+      "2024-02-29 09:00",
+      "2024-03-09 02:30",
+      "2024-03-30 02:30",
+      "2024-10-26 01:00",
+      "2024-11-02 23:30",
+      "2023-12-31 00:00"
+    ),
+    freq: fc.constantFrom("yearly", "monthly", "weekly", "daily", "hourly", "minutely", "secondly"),
+    pick: fc.nat(10),
+    near: fc.integer({ min: 33, max: 130 }),
+    dense: fc.boolean(),
+    interval: fc.constantFrom(1, 1, 2, 3, 7),
+    byDay: subset(["MO", "TU", "WE", "TH", "FR", "SA", "SU"]),
+    ordinals: subset(["2MO", "-1FR", "1SU", "3TU"], 2),
+    byHour: subset([0, 1, 2, 3, 9, 12, 23]),
+    byMinute: subset([0, 15, 30, 45], 2),
+    bySecond: subset([0, 15, 30, 45], 2),
+    byMonthDay: subset([1, 15, 29, 31, -1], 2),
+    byMonth: subset([1, 2, 3, 10, 11, 12]),
+    calendar: fc.boolean(),
+    includeStart: fc.boolean(),
+  })
+  .map(({ zone, start, freq, pick, near, dense, interval, calendar, includeStart, ...parts }) => {
+    const sizes = counts[freq]!;
+    const filters: Record<string, unknown> = {
+      yearly: calendar
+        ? { byMonth: parts.byMonth, byDay: parts.ordinals }
+        : { byMonth: parts.byMonth, byMonthDay: parts.byMonthDay },
+      monthly: calendar
+        ? { byDay: parts.ordinals }
+        : { byMonthDay: parts.byMonthDay, byHour: parts.byHour },
+      weekly: { byDay: parts.byDay, byHour: parts.byHour },
+      daily: { byDay: parts.byDay, byHour: parts.byHour, byMonth: parts.byMonth },
+      hourly: { byDay: parts.byDay, byHour: parts.byHour, byMinute: parts.byMinute },
+      minutely: { byDay: parts.byDay, byHour: parts.byHour, byMinute: parts.byMinute },
+      secondly: { byHour: parts.byHour, byMinute: parts.byMinute, bySecond: parts.bySecond },
+    }[freq]!;
+
+    return {
+      options: <yuga.RecurrenceOptions>{
+        freq: <never>freq,
+        interval,
+        count:
+          dense && ["hourly", "minutely", "daily"].includes(freq)
+            ? near
+            : sizes[pick % sizes.length]!,
+        maxOccurrences: 20000,
+        ...(includeStart ? { includeStart } : {}),
+        ...filters,
+      },
+      start: yuga.tz(start, zone),
+    };
+  });
+
+// NOTE: The end of a rule with a `COUNT`, found by `conflicts` without generating it: instants at the
+// rule's last occurrence (a conflict), at the one after (none), and at its first, against the
+// occurrences `all()` lists.
+describe("conflicts with the end of a counted rule", () => {
+  // NOTE: The last occurrence of the counted rule conflicts with an instant there, the one after
+  // (the rule with one more) doesn't.
+
+  /* oxlint-disable vitest/no-conditional-expect */
+  it("should find a conflict at the last occurrence and none at the one after", async () => {
+    await fc.assert(
+      fc.property(countedRule, ({ options, start }) => checkEnd(options, start)),
+      { numRuns: 120 }
+    );
+  }, 60000);
+
+  it.each([
+    ["Europe/Paris", "2024-03-29 00:00", { freq: "hourly" }],
+    ["Europe/Paris", "2024-03-29 00:30", { freq: "hourly", interval: 2 }],
+    ["Europe/Paris", "2024-03-29 01:10", { freq: "minutely", interval: 37 }],
+    ["Europe/Paris", "2024-02-10 02:30", { freq: "daily" }],
+    ["America/New_York", "2024-11-01 00:00", { freq: "hourly", interval: 3 }],
+    ["America/New_York", "2024-03-07 02:30", { freq: "daily" }],
+    ["Australia/Lord_Howe", "2024-10-05 00:00", { freq: "hourly", byHour: [1, 2, 3, 12] }],
+    [
+      "Europe/Paris",
+      "2024-10-25 08:00",
+      { freq: "hourly", byDay: ["SA", "SU"], byHour: [0, 1, 2, 3, 4] },
+    ],
+  ] as const)(
+    "should find the last occurrence of a rule counted up to a clock change (%s %s %j)",
+    (zone, start, options) => {
+      for (let count = 33; count <= 110; count++) {
+        checkEnd({ ...options, count, maxOccurrences: 5000 }, yuga.tz(start, zone));
+      }
+    },
+    60000
+  );
+
+  it.each([
+    [{ freq: "yearly", byMonth: [3], byMonthDay: [1] }, 400],
+    [{ freq: "yearly", byMonth: [3], byDay: ["1SU"] }, 400],
+    [{ freq: "yearly", byMonth: [2], byMonthDay: [29] }, 97],
+    [{ freq: "monthly", byMonthDay: [15] }, 4800],
+    [{ freq: "monthly", byDay: ["2MO"] }, 4800],
+  ] as const)(
+    "should find the last occurrence of a calendar rule counted over whole cycles of 400 years (%j)",
+    (options, per) => {
+      for (const count of [per - 1, per, per + 1, 2 * per - 1, 2 * per, 2 * per + 1]) {
+        checkEnd({ ...options, count, maxOccurrences: 20000 }, yuga.tz("2024-01-01 09:00", "UTC"));
+      }
+    },
+    60000
+  );
+  /* oxlint-enable vitest/no-conditional-expect */
+});
+
+// NOTE: `conflicts` against forced generation of the same pair. A rule without an end can't be
+// generated whole: both are cut at the calculated conflict (or two years after the later start when
+// there is none), and generation must find that conflict first, or none.
+/* oxlint-disable vitest/no-conditional-expect */
+const agree = (a: yuga.Recurrence, b: yuga.Recurrence) => {
+  const [calculated, generated] = bothWays(a, b);
+
+  if (calculated.method === "calculated" && !calculated.decided) return;
+
+  if (generated.decided) {
+    expect(calculated.conflict).toBe(generated.conflict);
+    expect(calculated.at?.$e ?? null).toBe(generated.at?.$e ?? null);
+
+    return;
+  }
+
+  const lastStart = Math.max(a.options.start.$e, b.options.start.$e);
+  const till = calculated.at?.$e ?? lastStart + 730 * 864e5;
+  const cut = (rule: yuga.Recurrence) =>
+    rule.options.count === null && !rule.options.until ? rule.with({ until: yuga(till) }) : rule;
+
+  if (calculated.method === "calculated" && till - lastStart <= 730 * 864e5) {
+    hooks.force = true;
+
+    const bounded = cut(a).conflicts(cut(b));
+
+    hooks.force = false;
+
+    if (bounded.decided) {
+      expect(bounded.conflict).toBe(calculated.conflict);
+      expect(bounded.at?.$e ?? null).toBe(calculated.at?.$e ?? null);
+    }
+  }
+};
+/* oxlint-enable vitest/no-conditional-expect */
+
+// NOTE: Pairs of rules with steps (hourly and faster, and the days of a weekday filter) in time zones
+// whose offsets differ, with the times of their days filtered: the calculation (`method`) against
+// forced generation of the same pair.
+describe("conflicts of rules with steps and time filters", () => {
+  const unitOf = { daily: 864e5, weekly: 6048e5, hourly: 36e5, minutely: 6e4, secondly: 1e3 };
+  const stepped = fc
+    .record({
+      zone: fc.constantFrom(
+        "UTC",
+        "Asia/Kolkata",
+        "Asia/Kathmandu",
+        "Europe/Paris",
+        "America/New_York",
+        "Australia/Lord_Howe"
+      ),
+      day: fc.constantFrom("2024-03-08", "2024-03-29", "2024-03-30", "2024-10-26", "2024-11-02"),
+      time: fc.constantFrom("00:00:00", "01:30:00", "02:15:30", "09:45:10", "23:59:59"),
+      freq: fc.constantFrom(
+        "daily",
+        "weekly",
+        "hourly",
+        "minutely",
+        "secondly",
+        "hourly",
+        "minutely"
+      ),
+      interval: fc.constantFrom(1, 2, 3, 5, 7, 11, 14, 21, 24, 25, 28, 60, 90, 125, 1000),
+      length: fc.integer({ min: 20, max: 700 }),
+      byHour: subset([0, 1, 2, 3, 9, 12, 23]),
+      byMinute: subset([0, 15, 30, 45, 59], 2),
+      bySecond: subset([0, 10, 30, 59], 2),
+      byDay: subset(["MO", "TU", "WE", "TH", "FR", "SA", "SU"]),
+      duration: fc.constantFrom(undefined, undefined, undefined, "PT45M", "PT5H", "P1D", "P2DT3H"),
+      end: fc.constantFrom("count", "until", "open"),
+    })
+    .map((input) => {
+      const { freq, interval, length, end, byHour, byMinute, bySecond, byDay } = input;
+      const start = yuga.tz(`${input.day} ${input.time}`, input.zone);
+      const unit = unitOf[<keyof typeof unitOf>freq];
+      const options: Record<string, unknown> = {
+        freq,
+        interval,
+        byHour,
+        byDay,
+        ...(freq === "hourly" || freq === "minutely" || freq === "secondly" ? { byMinute } : {}),
+        ...(freq === "secondly" ? { bySecond } : {}),
+        ...(input.duration ? { duration: input.duration } : {}),
+        maxOccurrences: 4000,
+        ...(end === "count"
+          ? { count: length }
+          : end === "until"
+            ? { until: start.add(length * interval * unit, "ms") }
+            : {}),
+      };
+
+      return yuga.recurrence(<yuga.RecurrenceOptions>(<unknown>options), start);
+    });
+
+  const calendar = fc
+    .record({
+      zone: fc.constantFrom("UTC", "Europe/Paris", "America/New_York", "Australia/Lord_Howe"),
+      day: fc.constantFrom("2024-03-08", "2024-03-29", "2024-03-30", "2024-10-26", "2024-11-02"),
+      time: fc.constantFrom("00:00:00", "01:30:00", "02:15:30", "09:45:10", "23:59:59"),
+      freq: fc.constantFrom("monthly", "yearly"),
+      interval: fc.constantFrom(1, 1, 2, 3),
+      shape: fc.integer({ min: 0, max: 6 }),
+      positions: fc.constantFrom(1, -1, 2),
+      byHour: subset([0, 2, 3, 9, 12, 23]),
+      months: fc.integer({ min: 2, max: 30 }),
+      duration: fc.constantFrom(undefined, undefined, "PT45M", "PT5H", "P1D", "P2DT3H", "P20D"),
+      end: fc.constantFrom("count", "until", "open"),
+    })
+    .map((input) => {
+      const start = yuga.tz(`${input.day} ${input.time}`, input.zone);
+      const parts: Record<string, unknown>[] = [
+        { byMonthDay: [1, 29, 31] },
+        { byMonthDay: [-1, 15] },
+        { byDay: ["2MO", "-1FR"] },
+        { byDay: ["MO", "TU", "WE"], bySetPos: [input.positions] },
+        { byMonth: [3, 10, 11], byDay: ["1SU", "SA"] },
+        { byYearDay: [60, 100, -1] },
+        { byWeekNo: [10, 44], byDay: ["MO", "TH"] },
+      ];
+
+      return yuga.recurrence(
+        <yuga.RecurrenceOptions>{
+          freq: input.freq,
+          interval: input.interval,
+          byHour: input.byHour,
+          ...parts[input.shape]!,
+          ...(input.duration ? { duration: input.duration } : {}),
+          maxOccurrences: 4000,
+          ...(input.end === "count"
+            ? { count: input.months }
+            : input.end === "until"
+              ? { until: start.add(input.months * (input.freq === "yearly" ? 12 : 1), "M") }
+              : {}),
+        },
+        start
+      );
+    });
+
+  // NOTE: One of the other's occurrences as an extra date (a rule whose steps never meet the other's
+  // may still meet it at a date), or an occurrence of its own as an exception.
+
+  /* oxlint-disable vitest/no-conditional-expect */
+  it.each([
+    ["rules with steps and time filters", false],
+    ["rules with steps and time filters, with dates and exceptions", true],
+    ["calendar rules and rules with steps", false],
+    ["calendar rules and rules with steps, with dates and exceptions", true],
+  ] as const)(
+    "should give the conflict of forced generation for %s",
+    async (name, dates) => {
+      expect.hasAssertions();
+
+      const first = name.startsWith("calendar") ? calendar : stepped;
+      const second = name.startsWith("calendar") ? fc.oneof(calendar, stepped) : stepped;
+
+      await fc.assert(
+        fc.property(
+          first,
+          second,
+          fc.boolean(),
+          fc.boolean(),
+          fc.integer({ min: dates ? 1 : 0, max: dates ? 15 : 0 }),
+          fc.nat(500),
+          fc.integer({ min: -90, max: 90 }),
+          (one, other, swap, includeStart, mode, at, minutes) => {
+            if (!one.isValid() || !other.isValid()) return;
+
+            const [x, y] = withDates(one, other, mode, at, minutes);
+            const [a, b] = swap ? [y, x] : [x, y];
+
+            agree(includeStart ? a.with({ includeStart: true }) : a, b);
+          }
+        ),
+        { numRuns: Number(import.meta.env["CONFLICT_RUNS"] ?? 200) }
+      );
+    },
+    90000
+  );
+  /* oxlint-enable vitest/no-conditional-expect */
+});
+
+// NOTE: Every pair of a pool of rules whose steps and time filters meet at some times and never at
+// others (a step that skips the hours or minutes a filter keeps, an offset of the zone), the
+// calculation against forced generation.
+describe("conflicts of rules whose filters meet or never meet", () => {
+  const zones = ["UTC", "Europe/Paris", "Asia/Kolkata"];
+  const templates: yuga.RecurrenceOptions[] = [
+    { freq: "hourly", interval: 24, byHour: [0] },
+    { freq: "hourly", interval: 24, byHour: [1] },
+    { freq: "hourly", interval: 7, byHour: [3] },
+    { freq: "hourly", interval: 6, byHour: [3, 4] },
+    { freq: "hourly", interval: 5, byDay: ["SA", "SU"], byHour: [0, 5, 10] },
+    { freq: "minutely", interval: 60, byMinute: [0] },
+    { freq: "minutely", interval: 60, byMinute: [30] },
+    { freq: "minutely", interval: 90, byMinute: [30, 0] },
+    { freq: "minutely", interval: 45, byHour: [0, 12], byMinute: [0, 15, 45] },
+    { freq: "secondly", interval: 3600, bySecond: [0] },
+    { freq: "secondly", interval: 3600, bySecond: [7] },
+    { freq: "secondly", interval: 61, bySecond: [5, 6], byMinute: [0, 1, 2, 3] },
+    { freq: "secondly", interval: 90, byMinute: [30, 0], bySecond: [0, 30] },
+    { freq: "daily", byDay: ["MO", "WE"], byHour: [9] },
+    { freq: "daily", interval: 2, byHour: [0, 12], byMinute: [0, 30] },
+    { freq: "daily", interval: 3, byMonth: [3, 4], byMinute: [0] },
+    { freq: "weekly", interval: 2, byDay: ["TU", "FR"], byHour: [0, 9] },
+    { freq: "weekly", byDay: ["SA"], byHour: [23], byMinute: [59] },
+    { freq: "hourly", interval: 3, byHour: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] },
+    { freq: "minutely", interval: 7, byMinute: [0, 7, 14, 21, 28, 35, 42, 49, 56] },
+    { freq: "hourly", interval: 8, byMinute: [30], byHour: [2, 10, 18] },
+    { freq: "daily" },
+  ];
+  const pool = templates.map((template, at) => {
+    const zone = zones[at % zones.length]!;
+    const start = yuga.tz(at % 2 ? "2024-03-29 00:30:10" : "2024-03-29 00:00:00", zone);
+
+    return yuga.recurrence(
+      { ...template, until: start.add(14, "d"), maxOccurrences: 20000 },
+      start
+    );
+  });
+
+  /* oxlint-disable vitest/no-conditional-expect */
+  it("should give the conflict of forced generation for every pair of the pool", () => {
+    for (const [at, a] of pool.entries()) {
+      for (const b of pool.slice(at + 1)) {
+        const [calculated, generated] = bothWays(a, b);
+
+        if (!generated.decided) continue;
+
+        expect(calculated.conflict).toBe(generated.conflict);
+        expect(calculated.at?.$e ?? null).toBe(generated.at?.$e ?? null);
+      }
+    }
+  }, 90000);
+  /* oxlint-enable vitest/no-conditional-expect */
+});
+
+// NOTE: Rules on the same times of their days or on different ones (`conflicts` calculates rules on
+// different times of the day never meet), windows that end at midnight, cross it, or fill a day.
+describe("conflicts of rules by the times of their days", () => {
+  const windows: [time: string, duration: string, extra?: Partial<yuga.RecurrenceOptions>][] = [
+    ["22:00", "PT3H"],
+    ["00:30", "PT10M"],
+    ["01:00", "PT10M"],
+    ["21:50", "PT10M"],
+    ["12:00", "P1D"],
+    ["00:00", "P1D"],
+    ["10:00", "PT0S"],
+    ["13:00", "PT14H"],
+    ["23:59", "PT1M"],
+    ["23:00", "PT1H"],
+    ["00:00", "PT0S"],
+    ["09:00", "PT30M", { freq: "weekly" }],
+    ["09:15", "PT30M", { freq: "daily", interval: 2 }],
+    ["03:30", "PT2H", { freq: "hourly", interval: 24 }],
+    ["20:00", "PT8H", { freq: "hourly", interval: 48 }],
+  ];
+  const sides = ["UTC", "Asia/Kolkata", "America/New_York"].flatMap((zone) =>
+    windows.map(([time, duration, extra]) => {
+      const start = yuga.tz(`2024-01-01 ${time}`, zone);
+
+      return yuga.recurrence(
+        { freq: "daily", ...extra, duration, until: start.add(60, "d"), maxOccurrences: 5000 },
+        start
+      );
+    })
+  );
+
+  /* oxlint-disable vitest/no-conditional-expect */
+  it("should give the conflict of forced generation for every pair of windows", () => {
+    for (const [at, a] of sides.entries()) {
+      for (const b of sides.slice(at + 1)) {
+        const [calculated, generated] = bothWays(a, b);
+
+        expect(generated.decided).toBe(true);
+        expect(calculated.conflict).toBe(generated.conflict);
+        expect(calculated.at?.$e ?? null).toBe(generated.at?.$e ?? null);
+      }
+    }
+  }, 90000);
+  /* oxlint-enable vitest/no-conditional-expect */
+});
+
+describe("Reading iCalendar lines", () => {
+  const base = "DTSTART:20240101T090000Z\nRRULE:FREQ=DAILY;COUNT=3";
+  const days = ["01-01 09:00 +00:00", "01-02 09:00 +00:00", "01-03 09:00 +00:00"];
+
+  it.each([
+    "@X:1",
+    "[X:1",
+    "{X:1",
+    "X_Y:1",
+    "X|Y:1",
+    "~X:1",
+    "`X:1",
+    "1:2",
+    ":x",
+    "FOO",
+    "DTSTART;:20240101T090000Z",
+    "DTSTART;;TZID=UTC:20240101T090000",
+    "DTSTART_:20240101T090000Z",
+    "DTSTART;TZID=UTC;:20240101T090000",
+  ])("should read the line %j as a part of a rule, which it isn't", (line) => {
+    expect(readRule(`${base}\n${line}`)).toBeNull();
+  });
+
+  it("should read a line of a name in any case, and any experimental line, as what it is", () => {
+    expect(readRule(`${base}\nx-name:anything\nX-Y;Z=1:2`)).toEqual(days);
+    expect(readRule(`${base}\nexdate:20240102T090000Z`)).toEqual([days[0], days[2]]);
+  });
+
+  it("should skip a blank line, and read the line after a leading one", () => {
+    expect(readRule(`\n${base}`)).toEqual(days);
+    expect(readRule(`${base}\n\u00a0\n\v\n`)).toEqual(days);
+    expect(readRule(`${base}\r\n\u00a0\r\n\r\n`)).toEqual(days);
+  });
+
+  it("should skip an alarm, its lines whatever their spaces and case", () => {
+    expect(
+      readRule(`${base}\nBEGIN:VALARM \nRRULE:X\nEND:VALARM  \nEXDATE:20240102T090000Z`)
+    ).toEqual([days[0], days[2]]);
+    expect(readRule(`${base}\n begin: valarm\nRRULE:X`)).toBeNull();
+    expect(
+      readRule(`${base}\nBEGIN: VALARM\nRRULE:X\nEND: VALARM\nEXDATE: 20240102T090000Z`)
+    ).toEqual([days[0], days[2]]);
+    expect(readRule(`${base}\nBEGIN:VALARM\nRRULE:X\nEND:VALARM\nRRULE:FREQ=DAILY`)).toBeNull();
+    expect(readRule(`${base}\nbegin:valarm\nRRULE:X\nend:valarm`)).toEqual(days);
+  });
+
+  it("should trim the names of the parts of a rule", () => {
+    expect(readRule("DTSTART:20240101T090000Z\nRRULE:FREQ=DAILY; COUNT=3;INTERVAL=2")).toEqual([
+      days[0],
+      days[2],
+      "01-05 09:00 +00:00",
+    ]);
+  });
+
+  it("should read the dates of a line without a time zone in the one of the start", () => {
+    const start = yuga.tz("2024-01-01 09:00", "Europe/Paris");
+
+    expect(readRule("RRULE:FREQ=DAILY;COUNT=3\nEXDATE:20240102T090000", start)).toEqual([
+      "01-01 09:00 +01:00",
+      "01-03 09:00 +01:00",
+    ]);
+    // NOTE: With their own `TZID`: 17:00 in Tokyo is 09:00 in Paris.
+    expect(
+      readRule("RRULE:FREQ=DAILY;COUNT=3\nEXDATE;TZID=Asia/Tokyo:20240102T170000", start)
+    ).toEqual(["01-01 09:00 +01:00", "01-03 09:00 +01:00"]);
+  });
+
+  it("should read an until in the time zone of the start argument, not of the DTSTART line", () => {
+    const start = yuga.tz("2024-01-01 09:00", "Europe/Paris");
+
+    expect(
+      readRule(
+        "DTSTART;TZID=Asia/Tokyo:20240101T090000\nRRULE:FREQ=DAILY;UNTIL=20240103T090000",
+        start
+      )
+    ).toEqual(["01-01 09:00 +01:00", "01-02 09:00 +01:00", "01-03 09:00 +01:00"]);
+    expect(
+      readRule("DTSTART;TZID=Asia/Tokyo:20240101T090000\nRRULE:FREQ=DAILY;UNTIL=20240103T090000")
+    ).toEqual(["01-01 09:00 +09:00", "01-02 09:00 +09:00", "01-03 09:00 +09:00"]);
+  });
+
+  it("should read a floating until in UTC when the start ends with a Z, spaces after it too", () => {
+    for (const space of ["", " ", "\t "]) {
+      expect(
+        readRule(`DTSTART:20240101T090000Z${space}\nRRULE:FREQ=DAILY;UNTIL=20240103T040000`)
+      ).toEqual(days.slice(0, 2));
+    }
+  });
+
+  it("should read the first DTSTART of the lines, and a date of another line as it is", () => {
+    expect(readRule(`RDATE:20240105T100000Z\n${base}`)).toEqual([...days, "01-05 10:00 +00:00"]);
+    expect(readRule(`${base}\nRDATE:20240105`)).toEqual([...days, "01-05 00:00 +00:00"]);
+  });
+
+  it("should not read a date with a character that isn't a digit", () => {
+    for (const date of [
+      "20240101T09:000Z",
+      "2024:101T090000Z",
+      "20240101T0900:0Z",
+      "2024010:T090000Z",
+    ]) {
+      expect(readRule(`DTSTART:${date}\nRRULE:FREQ=DAILY;COUNT=3`)).toBeNull();
+    }
+  });
+});
+
+describe("conflicts of windows that touch", () => {
+  it.each([
+    ["10:00", "PT1H", null],
+    ["08:00", "PT1H", null],
+    ["10:00", "PT0S", null],
+    ["09:00", "PT0S", "09:00"],
+    ["09:59", "PT1H", "09:59"],
+    ["08:01", "PT1H", "09:00"],
+    ["09:30", "PT10M", "09:30"],
+    ["08:00", "PT3H", "09:00"],
+  ])(
+    "should find a window at %s of %s: the conflict at %s (the later start), none when they touch",
+    (time, duration, wanted) => {
+      // NOTE: A pair that is generated, one that is calculated, the same as the other.
+      for (const count of [3, 60]) {
+        const a = windowOf("09:00", "PT1H", count);
+        const b = windowOf(time, duration, count);
+
+        for (const [x, y] of [
+          [a, b],
+          [b, a],
+        ]) {
+          const result = x!.conflicts(y!);
+
+          expect(result.decided).toBe(true);
+          expect(result.conflict).toBe(wanted !== null);
+          expect(result.at === null ? null : result.at.format("HH:mm")).toBe(wanted);
+          // NOTE: The first day.
+          expect(result.at === null ? "" : result.at.format("YYYY-MM-DD")).toBe(
+            wanted ? "2024-01-01" : ""
+          );
+        }
+      }
+    }
+  );
+});
+
+describe("Durations of other objects", () => {
+  it("should read the parts of a plain object, or of one without a prototype", () => {
+    expect(withDuration({ h: 2 }).options.duration).toBe("PT2H");
+    expect(withDuration(Object.assign(Object.create(null), { h: 2 })).options.duration).toBe(
+      "PT2H"
+    );
+  });
+
+  it.each([
+    [
+      "an instance of a class",
+      new (class {
+        h = 2;
+      })(),
+    ],
+    ["an object that inherits its parts", Object.create({ h: 2 })],
+    ["an array", [2]],
+    ["a date", new Date(5)],
+    ["a boolean", true],
+    ["a part that isn't a number", { h: 1, m: "3" }],
+    ["an empty object", {}],
+  ])("should not read %s as a duration", (_, duration) => {
+    expect(withDuration(duration).isValid()).toBe(false);
+  });
+});
+
+// NOTE: Rules without an end, whose first conflict is years away or that never conflict: the
+// calendar repeats every 400 years (the months, the weeks), and a time zone's transitions after the
+// rules change.
+describe("conflicts of rules without an end that meet late or never", () => {
+  it.each(
+    ["UTC", "Europe/Paris", "Australia/Lord_Howe"].flatMap((zone) =>
+      [
+        [
+          "FREQ=MONTHLY;INTERVAL=2;BYMONTHDAY=15 @ 20240115T090000",
+          "FREQ=MONTHLY;INTERVAL=2;BYMONTHDAY=15 @ 20240215T090000",
+          false,
+        ],
+        [
+          "FREQ=MONTHLY;INTERVAL=5;BYMONTHDAY=15 @ 20240115T090000",
+          "FREQ=MONTHLY;INTERVAL=7;BYMONTHDAY=15 @ 20240415T090000",
+          true,
+        ],
+        [
+          "FREQ=YEARLY;INTERVAL=3;BYMONTH=3;BYMONTHDAY=1 @ 20240301T090000",
+          "FREQ=YEARLY;INTERVAL=4;BYMONTH=3;BYMONTHDAY=1 @ 20250301T090000",
+          true,
+        ],
+        [
+          "FREQ=YEARLY;INTERVAL=2;BYMONTH=3;BYMONTHDAY=1 @ 20240301T090000",
+          "FREQ=YEARLY;INTERVAL=2;BYMONTH=3;BYMONTHDAY=1 @ 20250301T090000",
+          false,
+        ],
+        [
+          "FREQ=YEARLY;INTERVAL=4;BYMONTH=3;BYDAY=1SU @ 20240303T090000",
+          "FREQ=YEARLY;BYMONTH=3;BYDAY=2SU @ 20240310T090000",
+          false,
+        ],
+        [
+          "FREQ=WEEKLY;INTERVAL=3;BYDAY=MO @ 20240101T090000",
+          "FREQ=WEEKLY;INTERVAL=3;BYDAY=MO @ 20240108T090000",
+          false,
+        ],
+        [
+          "FREQ=WEEKLY;INTERVAL=4;BYDAY=MO @ 20240101T090000",
+          "FREQ=WEEKLY;INTERVAL=6;BYDAY=MO @ 20240115T090000",
+          true,
+        ],
+        [
+          "FREQ=DAILY;INTERVAL=14 @ 20240101T090000",
+          "FREQ=DAILY;INTERVAL=7 @ 20240102T090000",
+          false,
+        ],
+        [
+          "FREQ=DAILY;INTERVAL=14;BYDAY=MO,TU @ 20240101T090000",
+          "FREQ=DAILY;INTERVAL=21;BYDAY=MO @ 20240115T090000",
+          true,
+        ],
+        [
+          "FREQ=MONTHLY;BYDAY=-1FR @ 20240126T090000",
+          "FREQ=MONTHLY;BYDAY=4FR @ 20240126T090000",
+          true,
+        ],
+        [
+          "FREQ=YEARLY;BYYEARDAY=366 @ 20241231T090000",
+          "FREQ=YEARLY;BYMONTH=12;BYMONTHDAY=31 @ 20241231T090000",
+          true,
+        ],
+        [
+          "FREQ=YEARLY;BYYEARDAY=366 @ 20241231T090000",
+          "FREQ=YEARLY;BYMONTH=12;BYMONTHDAY=31;INTERVAL=3 @ 20231231T090000",
+          true,
+        ],
+        [
+          "FREQ=MONTHLY;BYMONTHDAY=29,30,31;BYMONTH=2 @ 20240229T090000",
+          "FREQ=YEARLY;INTERVAL=3;BYMONTH=2;BYMONTHDAY=29 @ 20240229T090000",
+          true,
+        ],
+      ].map(([a, b, conflict]) => [zone, a, b, conflict] as const)
+    )
+  )("should find the conflict of %s rules, %s and %s (%s)", (zone, a, b, conflict) => {
+    const x = openRule(<string>a, zone);
+    const y = openRule(<string>b, zone);
+
+    for (const [first, second] of [
+      [x, y],
+      [y, x],
+    ]) {
+      const result = first!.conflicts(second!);
+
+      expect(result.conflict).toBe(conflict);
+      agree(first!, second!);
+    }
+  });
+});
