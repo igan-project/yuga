@@ -3686,23 +3686,66 @@ describe("conflicts", () => {
 
     it("should end an all-day window at the next midnight in a zone across daylight saving", () => {
       const zone = "America/New_York";
-      const day = makeRule(
+      const at = (text: string) => yuga.tz(text, zone);
+      const day = yuga.recurrence(
         { freq: "yearly", byMonth: [3], byMonthDay: [10], allDay: true },
-        yuga.tz("2024-03-10 00:00", zone).format()
+        at("2024-03-10 00:00")
       );
       // NOTE: The day is 23 hours long, a window at 23:30 is in it, one at 00:00 the next day isn't.
-      const late = makeRule(
+      const late = yuga.recurrence(
         { freq: "yearly", byMonth: [3], byMonthDay: [10] },
-        yuga.tz("2024-03-10 23:30", zone).format()
+        at("2024-03-10 23:30")
       );
-      const next = makeRule(
+      const next = yuga.recurrence(
         { freq: "yearly", byMonth: [3], byMonthDay: [11] },
-        yuga.tz("2024-03-11 00:00", zone).format()
+        at("2024-03-11 00:00")
       );
 
-      for (const result of bothPaths(day, late)) expect(result.conflict).toBe(true);
+      for (const result of [...bothPaths(day, late), ...bothPaths(late, day)]) {
+        expect(result.conflict).toBe(true);
+        expect(result.at!.valueOf()).toBe(at("2024-03-10 23:30").valueOf());
+      }
+
       for (const result of bothPaths(day, next)) expect(result.conflict).toBe(false);
     });
+
+    it.each([
+      ["America/New_York", "2024-11-03 00:00", { allDay: true }],
+      ["America/New_York", "2024-11-03 00:00", { duration: "P1D" }],
+      ["Pacific/Chatham", "2024-04-07 00:00", { allDay: true }],
+      ["Pacific/Chatham", "2024-04-07 00:00", { duration: "P1D" }],
+    ])(
+      "should reach the whole 25-hour day of %s from %s with %j, past its last occurrence",
+      (zone, text, extra) => {
+        const start = yuga.tz(text, zone);
+        const day = yuga.recurrence({ freq: "daily", count: 1, ...extra }, start);
+
+        // NOTE: A window is half-open: an instant at its end (25 hours) is out.
+        for (const [hours, hit] of <[number, boolean][]>[
+          [24.5, true],
+          [24.99, true],
+          [25, false],
+        ]) {
+          const instant = yuga.recurrence(
+            { freq: "daily" },
+            new Date(start.valueOf() + hours * 36e5)
+          );
+
+          for (const [x, y] of [
+            [day, instant],
+            [instant, day],
+          ]) {
+            for (const result of bothPaths(x!, y!)) {
+              expect(result.conflict).toBe(hit);
+              expect(result.decided).toBe(true);
+              expect(result.at?.valueOf() ?? null).toBe(
+                hit ? start.valueOf() + hours * 36e5 : null
+              );
+            }
+          }
+        }
+      }
+    );
 
     it("should let an explicit duration win over the day of an all-day rule", () => {
       const short = makeRule(

@@ -3799,7 +3799,11 @@ const calculate = (a: Recurrence, b: Recurrence): Conflict | null => {
   const zones = rules.map(({ $r }) => $r.zone ?? factory.tz.guess());
   const result: Conflict = { conflict: false, decided: true, at: null, method: "calculated" };
   const found: [number, yugaType.Yuga][] = [];
-  const reach = Math.max(...totals);
+  // NOTE: A window of days is longer than its total by the shift of a clock change in it (a day
+  // added in a time zone, up to 2 hours a day, a 25-hour day), so the reads that look for it
+  // read that further.
+  const grown: [number, number] = [totals[0] + daysA * 72e5, totals[1] + daysB * 72e5];
+  const reach = Math.max(...grown);
 
   // NOTE: Windows of over a year are read for too many moments: generated.
   if (reach > 366 * 864e5) return giveUp();
@@ -3817,7 +3821,7 @@ const calculate = (a: Recurrence, b: Recurrence): Conflict | null => {
   // arithmetic on its wall clocks (`patternIn`).
   for (const side of [0, 1]) {
     const own = side ? b : a;
-    const [reachMine, reachTheirs] = side ? [totals[1], totals[0]] : totals;
+    const [reachMine, reachTheirs] = side ? [grown[1], grown[0]] : grown;
 
     for (const date of [...own.$r.dates, ...(own.$r.includeStart ? [own.$r.startInstance] : [])]) {
       if (own.$r.except.has(date.$e)) continue;
