@@ -428,7 +428,7 @@ describe("subscribable", () => {
       });
 
       expect(() => day.add(1, "day")).not.toThrow();
-      if (has) expect(report).not.toHaveBeenCalled();
+      expect(report.mock.calls).toEqual([]);
       expect(error).toHaveBeenCalledExactlyOnceWith(failure);
     });
   });
