@@ -3594,7 +3594,11 @@ const calculate = (a: Recurrence, b: Recurrence): Conflict | null => {
     const open = hi === Infinity;
     let stop = open ? lo + horizon : hi + 1;
     // NOTE: A zone with a transition within 400 years of the start.
-    const moving = zones.some((zone) => factory.$.offsetWindow(lo, zone)[1]! < lo + horizon);
+    // NOTE: A window of an occurrence from before `lo` reaches it, so the transitions of `reach`
+    // before count too (the occurrence's wall clock is of the offset it had).
+    const moving = zones.some(
+      (zone) => factory.$.offsetWindow(lo - reach, zone)[1]! < lo + horizon
+    );
 
     // NOTE: A rule without an end is searched for one cycle of both (`cycleOf`: at a calendar rule,
     // and after the first transition of a time zone, the wall clocks and the offsets repeat), so
@@ -3616,7 +3620,8 @@ const calculate = (a: Recurrence, b: Recurrence): Conflict | null => {
       searched = stop;
     }
 
-    const windows = open && !moving && !sets.some(cyclic) ? [] : windowsOf(zones, lo, stop, reach);
+    const windows =
+      open && !moving && !sets.some(cyclic) ? [] : windowsOf(zones, lo - reach, stop, reach);
 
     if (!windows) return giveUp();
 
@@ -3685,11 +3690,13 @@ const calculate = (a: Recurrence, b: Recurrence): Conflict | null => {
         // the other is read only where the first's windows are.
         const [one, two] = sets.map(rateOf) as [number, number];
         const sparse = one <= two ? 0 : 1;
-        const early = empty ? [] : spans(sparse, start - reach, end);
+        // NOTE: A window of days is longer or shorter than `totals` by the shifts of the clock
+        // changes in it (a day added in a time zone), so the reads go `margin` further back.
+        const early = empty ? [] : spans(sparse, start - reach - margin, end);
         const late = early.length
           ? spans(
               1 - sparse,
-              early[0]![0] - totals[1 - sparse]!,
+              early[0]![0] - totals[1 - sparse]! - margin,
               Math.max(...early.map(([, last]) => last)) + 1
             )
           : [];

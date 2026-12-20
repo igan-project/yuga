@@ -3862,6 +3862,50 @@ describe("conflicts by calculation", () => {
   /* oxlint-enable vitest/no-conditional-expect */
 
   it.each([
+    ["Europe/Paris", "20241025T000000", "20241026T020000"],
+    ["Europe/Paris", "20240329T000000", "20240330T020000"],
+    ["America/New_York", "20241101T000000", "20241102T020000"],
+    ["America/New_York", "20240308T000000", "20240309T020000"],
+    ["Australia/Lord_Howe", "20240405T000000", "20240406T020000"],
+    ["Pacific/Chatham", "20240405T000000", "20240406T020000"],
+  ])(
+    "should find the first conflict of windows of days that cross a clock change (%s from %s)",
+    (zone, first, second) => {
+      const a = yuga.recurrence(
+        `DTSTART;TZID=${zone}:${first}\nRRULE:FREQ=MINUTELY;BYDAY=SA\nDURATION:P2DT1H`
+      );
+      const b = yuga.recurrence(
+        `DTSTART;TZID=${zone}:${second}\nRRULE:FREQ=HOURLY;INTERVAL=2;BYDAY=TU,SA;BYHOUR=0,23`
+      );
+
+      for (const [x, y] of [
+        [a, b],
+        [b, a],
+      ] as const) {
+        const [calculated, generated] = bothWays(x, y);
+
+        expect(generated).toMatchObject({ conflict: true, decided: true });
+        expect(calculated).toMatchObject({ conflict: true, decided: true });
+        expect(calculated.at!.$e).toBe(generated.at!.$e);
+      }
+    }
+  );
+
+  it("should find a conflict at the start of a rule whose window began before a clock change", () => {
+    const weekly = yuga.recurrence(
+      "DTSTART;TZID=Europe/Paris:20240330T120000\nRRULE:FREQ=WEEKLY;INTERVAL=5;UNTIL=20240414T100000Z;BYDAY=SA\nDURATION:P6DT23H"
+    );
+    const hourly = yuga.recurrence(
+      "DTSTART;TZID=Pacific/Apia:20240405T000000\nRRULE:FREQ=HOURLY;INTERVAL=24;UNTIL=20240514T110000Z"
+    );
+    const [calculated, generated] = bothWays(weekly, hourly);
+
+    expect(generated).toMatchObject({ conflict: true, decided: true });
+    expect(calculated).toMatchObject({ conflict: true, decided: true });
+    expect(calculated.at!.$e).toBe(generated.at!.$e);
+  });
+
+  it.each([
     [undefined, "2024-03-30T00:00:00Z"],
     ["Pacific/Chatham", "2024-03-30 00:00"],
     ["America/New_York", "2024-03-10 02:00"],
