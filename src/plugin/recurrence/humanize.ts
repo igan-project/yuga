@@ -146,10 +146,15 @@ export const humanize = (
       w.in,
       join(
         byMonth.map((month) =>
-          safely(
-            () => named(locale.months[month - 1]),
-            () => yuga.en.months[month - 1]!
-          )
+          // NOTE: The months of another calendar (`rscale`) are numbers, the names are Gregorian's.
+          typeof month !== "number"
+            ? `${month.month}L`
+            : rule.rscale && rule.rscale !== "gregory"
+              ? String(month)
+              : safely(
+                  () => named(locale.months[month - 1]),
+                  () => yuga.en.months[month - 1]!
+                )
         )
       )
     );
