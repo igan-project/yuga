@@ -5309,6 +5309,10 @@ const same = (text: string) =>
     .replace(/(\d:\d\d):00 /g, "$1 ");
 const spaced = (value: string) => value.replace(/\s/g, " ");
 
+const throwing = (): never => {
+  throw new Error("no");
+};
+
 const part = (max: number, min = 1) =>
   fc.option(fc.array(fc.integer({ min, max }), { maxLength: 4 }), { nil: undefined });
 
@@ -5534,6 +5538,37 @@ describe("humanize (#388)", () => {
       );
     } finally {
       yuga.locale("en");
+    }
+  });
+
+  it("should read English where a locale's recurrence, names or words throw or aren't text", () => {
+    const text = "DTSTART;TZID=UTC:20250106T093000\nRRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=MO";
+
+    for (const custom of [
+      {
+        get recurrence() {
+          return throwing();
+        },
+      },
+      {
+        recurrence: {
+          get on() {
+            return throwing();
+          },
+        },
+      },
+      { recurrence: new Proxy({}, { ownKeys: throwing }) },
+      { months: 5, weekdays: "x" },
+    ]) {
+      yuga.locale("en-gb", <never>custom);
+
+      try {
+        expect(yuga.recurrence(text).locale("en-gb").humanize({ zone: false })).toMatch(
+          /^every year on Monday in March at 09:30$/
+        );
+      } finally {
+        yuga.locale("en");
+      }
     }
   });
 

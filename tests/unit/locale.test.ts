@@ -138,6 +138,10 @@ describe("en", () => {
   });
 });
 
+const throwing = (): never => {
+  throw new Error("no");
+};
+
 describe("locale", () => {
   it("should be English for an instance whose locale is no longer registered", () => {
     const instance = yuga("2024-05-15T10:00:00Z")
@@ -296,20 +300,39 @@ describe("locale", () => {
     expect(locale(<never>{ ...merged, name: "x-alias" }, undefined, true)).toBe("x-alias");
   });
 
-  it.each([new Map(), new Date(), Object.create(new Map())])(
-    "should register nothing for %j, not a plain object",
-    (object) => {
-      const before = locales["de"];
+  it.each([
+    ["Map", new Map()],
+    ["Date", new Date()],
+    ["class instance", Object.create(new Map())],
+  ])("should register nothing for a %s, not a plain object", (_, object) => {
+    const before = locales["de"];
 
-      expect(locale("de", <never>object, true)).toBeNull();
-      expect(locales["de"]).toBe(before);
-    }
-  );
+    expect(locale("de", <never>object, true)).toBeNull();
+    expect(locales["de"]).toBe(before);
+  });
 
   it.each([1, [], "text", true])("should ignore %j over a name", (object) => {
     const before = locales["de"];
 
     expect(locale("de", object as never, true)).toBeNull();
+    expect(locales["de"]).toBe(before);
+  });
+
+  it("should register nothing for an object that throws", () => {
+    const before = locales["de"];
+
+    for (const object of [
+      {
+        get months() {
+          return throwing();
+        },
+      },
+      new Proxy({}, { getPrototypeOf: throwing, get: throwing, ownKeys: throwing }),
+    ]) {
+      expect(locale("de", <never>object, true)).toBeNull();
+      expect(locale(<never>object, undefined, true)).toBeNull();
+    }
+
     expect(locales["de"]).toBe(before);
   });
 

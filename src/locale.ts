@@ -296,30 +296,34 @@ export const locale = (
 
   let name: string | null = null;
 
-  if (typeof preset === "string") {
-    let key = preset.toLowerCase();
-    // NOTE: An object that isn't a locale is unknown, the registered one stays. A locale object is
-    // registered under its name as given (`"en-u-ca-hebrew"` isn't `"en"`), a name is looked up
-    // as given (perf, a registered name has no calendar), then without its calendar.
-    const lookup = () => locales[key] ?? locales[(key = withoutCalendar(key))] ?? fromIntl(key);
-    // NOTE: A plain object that isn't a locale is merged over the locale of the name (registered or
-    // built out of `Intl`): a copy with the base's own properties then the object's (its `name`
-    // is ignored, the name is the key), so the lazy names of an `Intl` locale keep working and
-    // nothing is chained.
-    const prototype = object && Object.getPrototypeOf(object);
-    const resolved =
-      object == null
-        ? lookup()
-        : isLocale(object)
-          ? object
-          : (prototype === Object.prototype || prototype === null) && lookup();
-    const merged = resolved && resolved !== object && object ? merge(resolved, object) : resolved;
+  // NOTE: A getter or a proxy trap of an object that throws registers nothing, the same as an
+  // unknown locale.
+  try {
+    if (typeof preset === "string") {
+      let key = preset.toLowerCase();
+      // NOTE: An object that isn't a locale is unknown, the registered one stays. A locale object is
+      // registered under its name as given (`"en-u-ca-hebrew"` isn't `"en"`), a name is looked up
+      // as given (perf, a registered name has no calendar), then without its calendar.
+      const lookup = () => locales[key] ?? locales[(key = withoutCalendar(key))] ?? fromIntl(key);
+      // NOTE: A plain object that isn't a locale is merged over the locale of the name (registered or
+      // built out of `Intl`): a copy with the base's own properties then the object's (its `name`
+      // is ignored, the name is the key), so the lazy names of an `Intl` locale keep working and
+      // nothing is chained.
+      const prototype = object && Object.getPrototypeOf(object);
+      const resolved =
+        object == null
+          ? lookup()
+          : isLocale(object)
+            ? object
+            : (prototype === Object.prototype || prototype === null) && lookup();
+      const merged = resolved && resolved !== object && object ? merge(resolved, object) : resolved;
 
-    if (merged) locales[(name = key)] = merged;
-  } else if (isLocale(preset) && typeof preset.name === "string") {
-    // NOTE: Registered lowercase, the same as names, so it's found by any casing.
-    locales[(name = preset.name.toLowerCase())] = preset;
-  }
+      if (merged) locales[(name = key)] = merged;
+    } else if (isLocale(preset) && typeof preset.name === "string") {
+      // NOTE: Registered lowercase, the same as names, so it's found by any casing.
+      locales[(name = preset.name.toLowerCase())] = preset;
+    }
+  } catch {}
 
   return isLocal ? name : (current = name ?? current);
 };

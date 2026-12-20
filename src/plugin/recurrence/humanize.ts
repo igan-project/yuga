@@ -141,6 +141,12 @@ const days = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
 const maxTimes = 100;
 
 // NOTE: A locale that throws (a custom `every`, `ordinal` or names) is English for that part.
+const named = (name: unknown): string => {
+  if (typeof name !== "string" || !name) throw new TypeError("no name");
+
+  return name;
+};
+
 const safely = <T>(read: () => T, fallback: () => T): T => {
   try {
     return read();
@@ -164,11 +170,17 @@ export const humanize = (
   // NOTE: Each word the locale has as a string falls back to English's on its own.
   const w = <yugaType.RecurrenceWords>{ ...words };
 
-  for (const [name, value] of Object.entries(locale.recurrence ?? {})) {
-    if (typeof value === "string" || (name === "every" && typeof value === "function")) {
-      (<Record<string, unknown>>(<unknown>w))[name] = value;
-    }
-  }
+  // NOTE: A getter or a proxy that throws is English's words, the ones read before it stay.
+  safely(
+    () => {
+      for (const [name, value] of Object.entries(locale.recurrence ?? {})) {
+        if (typeof value === "string" || (name === "every" && typeof value === "function")) {
+          (<Record<string, unknown>>(<unknown>w))[name] = value;
+        }
+      }
+    },
+    () => undefined
+  );
 
   const join = (list: readonly string[]) =>
     list.length < 2 ? list.join("") : `${list.slice(0, -1).join(", ")} ${w.and} ${list.at(-1)}`;
@@ -214,7 +226,7 @@ export const humanize = (
     const n = parseInt(code, 10) || 0;
     const at = days.indexOf(code.slice(-2));
     const name = safely(
-      () => locale.weekdays[at]!,
+      () => named(locale.weekdays[at]),
       () => yuga.en.weekdays[at]!
     );
 
@@ -237,7 +249,7 @@ export const humanize = (
       join(
         byMonth.map((month) =>
           safely(
-            () => locale.months[month - 1]!,
+            () => named(locale.months[month - 1]),
             () => yuga.en.months[month - 1]!
           )
         )
