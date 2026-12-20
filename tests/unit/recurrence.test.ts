@@ -2427,11 +2427,11 @@ describe("bySetPos against every wall clock converted", () => {
 describe.runIf(stats)("bySetPos edge cases (FC_STATS=1)", () => {
   it.each(<SetPosFreq[]>["yearly", "monthly", "weekly", "daily"])(
     "should reach the occurrences next to a transition (%s)",
-    (freq) => {
+    async (freq) => {
       const counts: Record<string, number> = {};
       const runs = 300;
 
-      fc.statistics(
+      const result = await fc.statistics(
         setPosRule(freq),
         (rule) => {
           const { options, first } = setPosOptions(rule);
@@ -2469,11 +2469,10 @@ describe.runIf(stats)("bySetPos edge cases (FC_STATS=1)", () => {
 
           return label;
         },
-        {
-          numRuns: runs,
-          logger: (line) => console.log(`bySetPos ${freq}: ${line}`),
-        }
+        { numRuns: runs }
       );
+
+      fc.logStatistics(result, (line) => console.log(`bySetPos ${freq}: ${line}`));
 
       expect(counts["an occurrence within 3 hours of a transition"] ?? 0).toBeGreaterThan(0);
     }
@@ -3769,7 +3768,7 @@ describe("conflicts of lists", () => {
     );
   });
 
-  it("should agree with the single form for random lists", () => {
+  it("should agree with the single form for random lists", async () => {
     const hours = [9, 10, 11];
     const makers = [
       (hour: number, zone: string) =>
@@ -3791,7 +3790,7 @@ describe("conflicts of lists", () => {
         ),
     ];
 
-    fc.assert(
+    await fc.assert(
       fc.property(
         fc.array(
           fc.tuple(
@@ -4050,10 +4049,10 @@ describe("conflicts by calculation", () => {
   // does that), and a retry counts afresh. `fc.assert` is `test.prop` by hand: the `expect`s of the
   // property are conditional on what it generates.
   /* oxlint-disable vitest/no-conditional-expect */
-  it("should give the conflict of forced generation wherever it is decided, and calculate and compare most of the random pairs", () => {
+  it("should give the conflict of forced generation wherever it is decided, and calculate and compare most of the random pairs", async () => {
     for (const key of Object.keys(tally)) tally[<keyof typeof tally>key] = 0;
 
-    fc.assert(
+    await fc.assert(
       fc.property(arbitrary, arbitrary, (a, b) => {
         const [calculated, generated] = bothWays(a, b);
 

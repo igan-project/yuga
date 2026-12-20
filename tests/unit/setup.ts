@@ -21,7 +21,7 @@
 // - `YUGA_NOW`: today's date and time (an ISO 8601 string), for the tests that read now. Only `Date`
 //   is faked, timers and `performance` stay real. A test that fakes the timers itself replaces it,
 //   and the next test gets it back.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { afterEach, beforeEach, vi } from "vitest";
 
 const env: Record<string, string | undefined> =

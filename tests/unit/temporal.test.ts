@@ -5,7 +5,7 @@ import { zoneIds } from "@/internal.js";
 import dayjs from "dayjs";
 import utcPlugin from "dayjs/plugin/utc.js";
 import { test } from "@fast-check/vitest";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it, vi } from "vitest";
 import * as arb from "./arbitraries.js";
 import { temporalCache as cache } from "./helpers.js";

@@ -6,7 +6,7 @@ import dayjs from "dayjs";
 import customParseFormatPlugin from "dayjs/plugin/customParseFormat.js";
 import dayjsLocalizedFormat from "dayjs/plugin/localizedFormat.js";
 import { test } from "@fast-check/vitest";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import * as arb from "./arbitraries.js";
 

@@ -10,7 +10,7 @@ import utc from "dayjs/plugin/utc.js";
 import moment from "moment";
 import "moment/locale/fr.js";
 import { test } from "@fast-check/vitest";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { temporalCache as cache } from "./helpers.js";
 

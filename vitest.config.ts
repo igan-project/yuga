@@ -116,6 +116,9 @@ export default defineConfig({
         },
       },
       {
+        // NOTE: Vite finds `temporal-polyfill/implementation` (the oracle of `diff-exact.test.ts`) only
+        // when a test imports it, then bundles it and reloads the page mid-run. Bundled up front instead.
+        optimizeDeps: { include: ["temporal-polyfill/implementation"] },
         resolve: {
           alias: [
             ...resolve.alias,

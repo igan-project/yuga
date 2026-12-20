@@ -3,7 +3,7 @@ import { iso } from "@/extension/iso/index.js";
 import { yuga } from "@/index.js";
 import { test } from "@fast-check/vitest";
 import * as arb from "./arbitraries.js";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { checkRatio } from "./helpers.js";
 

@@ -3,7 +3,7 @@ import { yuga } from "@/index.js";
 import { durationFormat } from "@/plugin/duration-format/index.js";
 import { duration } from "@/plugin/duration/index.js";
 import { test } from "@fast-check/vitest";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { durationInput } from "./arbitraries.js";
 import { checkRatio } from "./helpers.js";
@@ -451,10 +451,10 @@ describe("duration toLocaleString (against Intl.DurationFormat)", () => {
 // NOTE: Opt-in (`pnpm test:edge-cases`, and the nightly run): how often `durationInput` reaches the
 // durations `toLocaleString` handles apart, which the property above reads on its fixed seed.
 describe.runIf(stats)("durationInput edge cases (FC_STATS=1)", () => {
-  it("Should reach zero, negative, mixed-sign and fractional durations", () => {
+  it("Should reach zero, negative, mixed-sign and fractional durations", async () => {
     const counts: Record<string, number> = {};
 
-    fc.statistics(
+    const result = await fc.statistics(
       durationInput,
       (input) => {
         const parts = typeof input === "object" ? input : {};
@@ -481,11 +481,10 @@ describe.runIf(stats)("durationInput edge cases (FC_STATS=1)", () => {
 
         return labels;
       },
-      {
-        numRuns: 1000,
-        logger: (line) => console.log(`durationInput: ${line}`),
-      }
+      { numRuns: 1000 }
     );
+
+    fc.logStatistics(result, (line) => console.log(`durationInput: ${line}`));
 
     for (const label of ["zero (number)", "negative", "mixed signs", "a fraction of a millisecond"])
       expect([label, counts[label] ?? 0]).not.toEqual([label, 0]);

@@ -6,7 +6,7 @@ import { weeks } from "@/extension/weeks/index.js";
 import { Yuga, yuga } from "@/index.js";
 import { shift } from "@/plugin/shift/index.js";
 import { test } from "@fast-check/vitest";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { stubSystemZone } from "./helpers.js";
 

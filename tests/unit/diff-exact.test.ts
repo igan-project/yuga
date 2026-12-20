@@ -4,7 +4,8 @@
 import { chronology } from "@/extension/chronology/index.js";
 import { yuga } from "@/index.js";
 import { test } from "@fast-check/vitest";
-import fc from "fast-check";
+import * as fc from "fast-check";
+import { Temporal as Oracle } from "temporal-polyfill/implementation";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import * as arb from "./arbitraries.js";
 
@@ -15,11 +16,13 @@ beforeAll(() => {
 const units = ["day", "week", "month", "quarter", "year"] as const;
 
 /**
- * Temporal's total, `NaN` where it throws (a bound past the range).
+ * Temporal's total, `NaN` where it throws (a bound past the range). It uses the pure polyfill, as
+ * Node 26's native Temporal throws an internal error from `Duration.total(relativeTo)` when the end
+ * is in a repeated hour (1971-01-28 to 2017-10-29T02:00 in Africa/Casablanca).
  */
 const oracle = (a: number, b: number, zone: string, unit: (typeof units)[number]) => {
-  const start = Temporal.Instant.fromEpochMilliseconds(b).toZonedDateTimeISO(zone);
-  const end = Temporal.Instant.fromEpochMilliseconds(a).toZonedDateTimeISO(zone);
+  const start = Oracle.Instant.fromEpochMilliseconds(b).toZonedDateTimeISO(zone);
+  const end = Oracle.Instant.fromEpochMilliseconds(a).toZonedDateTimeISO(zone);
 
   try {
     return (
@@ -82,13 +85,10 @@ describe("diff(…, { exact: true })", () => {
     "should be Temporal's total, to the last bit",
     ([a, b], id, unit) => {
       const of = (epoch: number) => (id ? yuga.tz(epoch, id) : yuga(epoch));
+      const total = oracle(a, b, id ?? Temporal.Now.timeZoneId(), unit);
 
-      expect(of(a).diff(of(b), unit, { exact: true, float: true })).toBe(
-        oracle(a, b, id ?? Temporal.Now.timeZoneId(), unit) + 0
-      );
-      expect(of(a).diff(of(b), unit, { exact: true })).toBe(
-        Math.trunc(oracle(a, b, id ?? Temporal.Now.timeZoneId(), unit)) + 0
-      );
+      expect(of(a).diff(of(b), unit, { exact: true, float: true })).toBe(total + 0);
+      expect(of(a).diff(of(b), unit, { exact: true })).toBe(Math.trunc(total) + 0);
     }
   );
 
@@ -129,9 +129,9 @@ describe("diff(…, { exact: true })", () => {
   )("should count ISO units for an instance in another calendar", ([a, b], id, unit, calendar) => {
     const of = (epoch: number) => (id ? yuga.tz(epoch, id) : yuga(epoch)).chronology(calendar);
 
-    expect(of(a).diff(of(b), unit, { exact: true, float: true })).toBe(
-      oracle(a, b, id ?? Temporal.Now.timeZoneId(), unit) + 0
-    );
+    const total = oracle(a, b, id ?? Temporal.Now.timeZoneId(), unit);
+
+    expect(of(a).diff(of(b), unit, { exact: true, float: true })).toBe(total + 0);
   });
 
   it("should measure a day over the day after when a day back is in a day the zone skips (#282)", () => {

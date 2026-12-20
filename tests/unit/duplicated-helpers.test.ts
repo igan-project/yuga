@@ -5,7 +5,7 @@ import { dayOfYear } from "@/extension/day-of-year/index.js";
 import { isLeapYear } from "@/extension/is-leap-year/index.js";
 import { weeks } from "@/extension/weeks/index.js";
 import { yuga } from "@/index.js";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { dateOf, dayNumber } from "@/plugin/recurrence/days.js";
 import { dayOf as shiftDayOf, isoOf as shiftIsoOf } from "@/plugin/shift/days.js";
 import { describe, expect, it } from "vitest";
@@ -199,8 +199,8 @@ describe("the calendar of a locale tag in core and chronology", () => {
       extension.length ? `${language}-u-${extension.flat().join("-")}${rest}` : language + rest
     );
 
-  it("should read the calendar of Intl.Locale, and leave the rest of the tag", () => {
-    fc.assert(
+  it("should read the calendar of Intl.Locale, and leave the rest of the tag", async () => {
+    await fc.assert(
       fc.property(tag, (name) => {
         const expected = new Intl.Locale(name);
         const language = yuga().locale(name).locale();
