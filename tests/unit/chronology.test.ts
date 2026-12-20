@@ -724,7 +724,13 @@ describe("Parsing", () => {
 
     for (const parsed of [
       yuga(text, { format: "YYYY-MM-DD HH:mm:ss.SSS", chronology: id, zone: tz }),
-      yuga(text, "YYYY-MM-DD HH:mm:ss.SSS", `en-u-ca-${id}`).tz(zoneOf(tz), true),
+      // NOTE: Read in UTC, a wall clock the system zone skips (Chatham, 2064-09-28 02:45) is not
+      // moved out of its gap before it is kept in the zone of the test.
+      yuga(text, {
+        format: "YYYY-MM-DD HH:mm:ss.SSS",
+        locale: `en-u-ca-${id}`,
+        utc: true,
+      }).tz(zoneOf(tz), true),
     ]) {
       expect(parsed.chronology()).toBe(id);
       expect(parsed.format("YYYY-MM-DD HH:mm:ss.SSS")).toBe(text);
