@@ -106,7 +106,7 @@ declare module "yugajs" {
       /**
        * The previous working day, `businessAdd(-1)`.
        */
-      prevBusinessDay(): yuga.Yuga;
+      previousBusinessDay(): yuga.Yuga;
 
       /**
        * The working days between the instance and another one, not counting the end, signed like
@@ -182,7 +182,7 @@ const below = (days: number[], day: number): number => {
 
 /**
  * Adds `isBusinessDay`, `isHoliday`, `businessAdd`, `businessSubtract`, `nextBusinessDay`,
- * `prevBusinessDay`, `businessDiff`, `businessDaysIntoMonth`, `monthBusinessDays` and
+ * `previousBusinessDay`, `businessDiff`, `businessDaysIntoMonth`, `monthBusinessDays` and
  * `monthBusinessWeeks`, the ones of Moment.js's `moment-business-days` with the weekend of the
  * locale. `yugajs/extension/business-days`.
  */
@@ -407,7 +407,7 @@ export const businessDays: yuga.Extension<BusinessDaysConfig | undefined> = (
     return this.businessAdd(1);
   };
 
-  prototype.prevBusinessDay = function (this: Instance) {
+  prototype.previousBusinessDay = function (this: Instance) {
     return this.businessAdd(-1);
   };
 
