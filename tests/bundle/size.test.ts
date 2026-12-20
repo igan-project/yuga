@@ -1,6 +1,9 @@
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { brotliCompressSync } from "node:zlib";
-import { describe, expect, it } from "vitest";
+import { build } from "tsdown";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { entryScripts, fromRoot } from "./helpers.js";
 
 // NOTE: The budgets are in `size-budgets.json`, in bytes of brotli (what a CDN sends).
@@ -17,7 +20,28 @@ const budgets = <Record<string, number>>(
 const keyOf = (file: string) =>
   file.replace(/^dist\/|\/index\.js$/g, "").replace(/^index\.js$/, "index");
 
-const brotli = (file: string) => brotliCompressSync(readFileSync(fromRoot(file))).length;
+// NOTE: Sizes are of the bundle as an app's bundler builds it for production, `process.env.NODE_ENV`
+// replaced with "production" and minified again: the checks that only run in development (the
+// locale limit's warning) are dropped, so they cost nothing. `dist` keeps them for its consumers' bundlers.
+const output = mkdtempSync(join(tmpdir(), "yuga-size-"));
+
+beforeAll(async () => {
+  await build({
+    config: fromRoot("tsdown.config.ts"),
+    outDir: output,
+    define: { "process.env.NODE_ENV": '"production"' },
+    dts: false,
+    copy: [],
+    hooks: {},
+    clean: true,
+    logLevel: "silent",
+  });
+});
+
+afterAll(() => rmSync(output, { recursive: true, force: true }));
+
+const brotli = (file: string) =>
+  brotliCompressSync(readFileSync(join(output, file.replace(/^dist\//, "")))).length;
 
 describe("Size budgets", () => {
   const files = entryScripts();

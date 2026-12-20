@@ -24,7 +24,9 @@ describe("Runs on any platform", () => {
 
   it("should not use Node.js's modules or globals", () => {
     expect(hits(/\bnode:\w+/)).toEqual([]);
-    expect(hits(/\bprocess\b/)).toEqual([]);
+    // NOTE: Only the development guard, `typeof process` and `process.env.NODE_ENV`: bundlers replace
+    // the latter, and the former is safe where there is no `process`.
+    expect(hits(/\bprocess\b(?!\.env\.NODE_ENV\b)(?<!typeof process)/)).toEqual([]);
     expect(hits(/\bBuffer\b/)).toEqual([]);
     expect(hits(/\bglobal[.[]/)).toEqual([]);
   });
