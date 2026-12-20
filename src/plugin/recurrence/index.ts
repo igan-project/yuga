@@ -2415,14 +2415,21 @@ const farthest = 8.64e15 + 1;
  * The windows around the transitions of time zones in a range (`reach`, and the size of the
  * transition's shift, 5 minutes more on both sides), merged: where a wall clock may be moved by a
  * gap or repeated, so the offsets are constant, and each wall clock has one epoch, outside them.
- * `null` for a range with too many.
+ * Paired with the end of what they cover: `to`, or earlier for a range with too many (they stop at
+ * the limit).
  *
  * NOTE: A wall clock further than the shift from a transition has the offset of its side of it (the
  * generator reads 2 days, `margin`, as the safe distance for any zone), so the windows of a 1-hour
  * shift are a few hours, not days, and a fast rule generates far fewer occurrences in them.
  */
-const windowsOf = (zones: string[], from: number, to: number, reach: number): number[][] | null => {
+const windowsOf = (
+  zones: string[],
+  from: number,
+  to: number,
+  reach: number
+): [windows: number[][], end: number] => {
   const found: number[][] = [];
+  let end = to;
 
   for (const zone of zones) {
     let window = factory.$.offsetWindow(from - margin, zone);
@@ -2431,7 +2438,10 @@ const windowsOf = (zones: string[], from: number, to: number, reach: number): nu
       const next = factory.$.offsetWindow(window[1]!, zone);
       const near = Math.abs(next[2]! - window[2]!) + 3e5 + reach;
 
-      if (found.push([window[1]! - near, window[1]! + near]) > 20000) return null;
+      if (found.push([window[1]! - near, window[1]! + near]) > 20000) {
+        end = Math.min(end, window[1]! - margin);
+        break;
+      }
 
       window = next;
     }
@@ -2446,7 +2456,7 @@ const windowsOf = (zones: string[], from: number, to: number, reach: number): nu
     else merged.push([start!, end!]);
   }
 
-  return merged;
+  return [merged, end];
 };
 
 /**
@@ -3448,7 +3458,7 @@ const lastOf = (recurrence: Recurrence, shape: Shape): number | false => {
 
       const to = Math.min(from + years, stop, farthest);
       // NOTE: 50 years have a few transitions, never too many.
-      const windows = windowsOf([zone], from, to, 0)!;
+      const windows = windowsOf([zone], from, to, 0)[0];
 
       for (const [start, end, near] of piecesOf(windows, from, to)) {
         if (near) {
@@ -3846,23 +3856,21 @@ const calculate = (a: Recurrence, b: Recurrence): Conflict | null => {
       searched = stop;
     }
 
-    const searchedWindows = () =>
-      open && !moving && !sets.some(cyclic) ? [] : windowsOf(zones, lo - reach, stop, reach);
-    let windows = searchedWindows();
+    const searchedWindows = (): ReturnType<typeof windowsOf> =>
+      open && !moving && !sets.some(cyclic)
+        ? [[], stop]
+        : windowsOf(zones, lo - reach, stop, reach);
+    let [windows, end] = searchedWindows();
 
     // NOTE: A range with too many transitions (a long end in a time zone with a clock change each
-    // year) is searched as far as 8 cycles of 400 years: a conflict in it is the first, and none in
-    // it is not proved (generated).
-    const prefix = lo + 8 * 146097 * 864e5;
-
-    if (!windows && stop > prefix) {
-      stop = prefix;
+    // year) is searched as far as 8 cycles of 400 years (or the transitions found, if they end
+    // sooner): a conflict in it is the first, and none in it is not proved (generated).
+    if (end < stop) {
+      stop = Math.min(end, lo + 8 * 146097 * 864e5);
       proved = false;
       searched = stop;
-      windows = searchedWindows();
+      [windows] = searchedWindows();
     }
-
-    if (!windows) return giveUp();
 
     // NOTE: Each window is a few offset lookups.
     effort += windows.length * 4;
