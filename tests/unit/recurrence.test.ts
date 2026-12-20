@@ -5698,6 +5698,19 @@ describe("humanize (#388)", () => {
       yuga.locale(<never>full, undefined, true);
       expect(yuga.recurrence(text).locale(name).humanize({ zone: false })).toBe(words);
     });
+
+    // NOTE: A valid locale with empty names gets English's, one name at a time.
+    const blank = { ...yuga.en, name: "x-humanize-blank" };
+
+    blank.weekdays = ["", "", "Dienstag", "", "", "", ""];
+    blank.months = ["", "", "", "", "Mai", "", "", "", "", "", "", ""];
+    yuga.locale(<never>blank, undefined, true);
+    expect(
+      yuga
+        .recurrence("DTSTART;TZID=UTC:20250106T093000\nRRULE:FREQ=YEARLY;BYMONTH=3,5;BYDAY=MO,TU")
+        .locale("x-humanize-blank")
+        .humanize({ zone: false })
+    ).toBe("every year on Monday and Dienstag in March and Mai at 9:30 AM");
   });
 
   it("should strip the count of one in any digits, and show no zone for a floating rule", () => {
