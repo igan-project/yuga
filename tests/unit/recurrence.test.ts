@@ -5689,6 +5689,30 @@ describe("strict", () => {
     expect(yuga.recurrence(old, undefined, true).isValid()).toBe(false);
   });
 
+  it("leaves X-YUGA-TZID out of a rule that isn't all-day leniently, and rejects it strictly", () => {
+    for (const first of [start, utc, floating]) {
+      const text = `${first}\nRRULE:FREQ=DAILY;COUNT=2\nX-YUGA-TZID:Nope`;
+
+      expect(yuga.recurrence(text).all()).toEqual(
+        yuga.recurrence(`${first}\nRRULE:FREQ=DAILY;COUNT=2`).all()
+      );
+      expect(yuga.recurrence(text, undefined, true).isValid()).toBe(false);
+      expect(
+        yuga
+          .recurrence(`${first}\nRRULE:FREQ=DAILY;COUNT=2\nX-YUGA-TZID:Asia/Tokyo`, undefined, true)
+          .isValid()
+      ).toBe(false);
+    }
+  });
+
+  it("uses the TZID of a date over X-YUGA-TZID leniently, and rejects both strictly", () => {
+    const text =
+      "DTSTART;VALUE=DATE;TZID=Asia/Tokyo:20240101\nRRULE:FREQ=DAILY;COUNT=2\nX-YUGA-TZID:Europe/Paris";
+
+    expect(yuga.recurrence(text).all()[0]!.toISOString()).toBe("2023-12-31T15:00:00.000Z");
+    expect(yuga.recurrence(text, undefined, true).isValid()).toBe(false);
+  });
+
   it("writes text that reads back strictly, to the same rule", () => {
     const texts = [
       ...rows.filter(([, , strict]) => strict).map(([, text]) => text),

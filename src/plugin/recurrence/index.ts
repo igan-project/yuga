@@ -611,7 +611,9 @@ declare module "yugajs" {
        *   isn't the form of its value, a date that doesn't exist, a `DURATION` that isn't an RFC
        *   5545 one. Lowercase names, `X-` parts and lines, folded lines and `LF` line breaks are
        *   still read. By default the text is read leniently. A strict rule stays strict: `with`,
-       *   `tz` and `locale` check the same.
+       *   `tz` and `locale` check the same. `X-YUGA-` lines are checked too (once each, no
+       *   whitespace, `X-YUGA-TZID` only on an all-day rule), and a leap second (60) is read as the
+       *   next minute.
        */
       (text: string, start?: yugaType.Parsable, strict?: boolean): Recurrence;
       /**
@@ -4064,8 +4066,7 @@ const parse = (
 
         options["includeStart"] = flag === "TRUE";
       } else if (name === "X-YUGA-TZID") {
-        // NOTE: An unknown time zone is `""`, the rule is invalid.
-        allDayZone = factory.$.zone({ zone: value.trim() }) || fail();
+        allDayZone = value.trim();
       }
 
       continue;
@@ -4169,6 +4170,10 @@ const parse = (
   // NOTE: Strict: RFC 5545 3.8.2.4 has a start, and 3.3.10 has `UNTIL` in the form of the start:
   // a date for a date, otherwise a date-time, in UTC when the start is (`Z`) or has a `TZID`, local
   // when it is floating. A `start` argument is a date-time of any zone, `UNTIL` is one too.
+  // NOTE: Strict: `X-YUGA-TZID` is the zone of an all-day rule, `toString` writes no other. Leniently
+  // it is left out of any other (the `TZID` of the start wins), as `X-` lines are.
+  if (strict && allDayZone !== undefined && !options["allDay"]) fail();
+
   if (strict) {
     const first = lines.find(([name]) => name === "DTSTART");
     const sample = first?.[1].trim() ?? "";
@@ -4198,8 +4203,9 @@ const parse = (
   const zone =
     start === undefined
       ? (startLine?.[2] ??
-        (options["allDay"] && allDayZone
-          ? allDayZone
+        (options["allDay"] && allDayZone !== undefined
+          ? // NOTE: An unknown time zone is `""`, the rule is invalid.
+            factory.$.zone({ zone: allDayZone }) || fail()
           : (startLine?.[1].trim().slice(-1) ?? "").toLowerCase() === "z"
             ? "UTC"
             : floating))
