@@ -740,12 +740,9 @@ function format(
     kept = kept.filter((item, index) => !index || index === kept.length - 1 || some(item));
   }
 
-  if (
-    has(/final/) &&
-    kept.length === 1 &&
-    !some(kept[0]!) &&
-    !(rounding !== "trunc" && rounding !== "floor" && kept[0]!.l && kept[0]!.r < <number>minValue)
-  ) {
+  // NOTE: A valid duration under `minValue` has its value (`some`), so only a zero or an invalid
+  // one (no size, no minimum) is dropped.
+  if (has(/final/) && kept.length === 1 && !some(kept[0]!)) {
     kept = [];
   }
 
