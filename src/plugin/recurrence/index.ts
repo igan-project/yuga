@@ -2496,9 +2496,13 @@ const progressions = (recurrence: Recurrence): Progressions | null => {
 
   if (filtered) list.rule = rule;
 
-  // NOTE: From the first one at or after the start.
+  // NOTE: From the first one at or after the start's wall clock, or for an hourly or faster rule
+  // at or after the start of the start's period: the generator reads the whole period, and a gap
+  // moves a wall clock of it before the start to an instant at or after it. The ones that stay
+  // before the start are no occurrence (`patternIn` leaves them out, and the searches begin at it).
+  const from = f > 3 ? rule.period * unit : naive;
   const add = (base: number, by: number) =>
-    list.push([base + Math.max(0, Math.ceil((naive - base) / by)) * by, by]);
+    list.push([base + Math.max(0, Math.ceil((from - base) / by)) * by, by]);
 
   for (const [h, m, s] of times) {
     const time = (h! >= 0 ? h! * 36e5 : 0) + (m! >= 0 ? m! * 6e4 : 0) + (s! >= 0 ? s! * 1e3 : 0);
@@ -3327,13 +3331,25 @@ const patternIn = (recurrence: Recurrence, shape: Shape, from: number, to: numbe
   // NOTE: Each wall clock is resolved by offset lookups.
   effort += walls.length * 4;
 
-  // NOTE: Each period of an hourly or faster rule is a wall clock on its own, the ones of a day or
-  // a longer period are put in order together (a gap moves some out of order).
+  // NOTE: The wall clocks of a period are put in order together (a gap moves some out of order, as
+  // the generator does): a day or a longer period has them all, an hourly or faster rule the ones of
+  // its hour, minute or second (`BYMINUTE` and `BYSECOND` give an hour several).
   const epochs: number[] = [];
   let yielded = -Infinity;
+  const unit = [0, 0, 0, 0, 36e5, 6e4, 1e3][rule.f]!;
+  const periods: number[][] = [];
 
-  for (const epoch of rule.f > 3
-    ? walls.flatMap((wall) => instancesOf(rule, [wall], from))
+  if (unit) {
+    for (const wall of walls) {
+      const last = periods.at(-1);
+
+      if (last && Math.floor(last[0]! / unit) === Math.floor(wall / unit)) last.push(wall);
+      else periods.push([wall]);
+    }
+  }
+
+  for (const epoch of unit
+    ? periods.flatMap((period) => instancesOf(rule, period, from))
     : instancesOf(rule, walls, from)) {
     if (epoch < rule.start || epoch <= yielded) continue;
     if (epoch > rule.until) break;

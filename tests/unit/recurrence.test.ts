@@ -7362,6 +7362,74 @@ describe("conflicts with the end of a counted rule", () => {
     expect(() => checkEnd(options, start)).not.toThrow();
   });
 
+  // NOTE: Lord Howe's clock moves 30 minutes (2024-10-06 02:00 goes to 02:30): the 02:15 of an hourly
+  // rule with `BYMINUTE` moves to 02:45, after the 02:30 of the same hour. The two are in order
+  // together, as the generator has them, so the 02:30 isn't passed and the count ends where
+  // `all()` does (`checkEnd`: a conflict at the last occurrence, none at the one after).
+  it.each([
+    [
+      "BYDAY and BYHOUR",
+      { freq: "hourly", count: 100, byDay: ["SU"], byHour: [2], byMinute: [15, 30] },
+    ],
+    ["BYHOUR", { freq: "hourly", count: 4000, byHour: [2, 9], byMinute: [15, 30] }],
+  ] as const)(
+    "should end a counted hourly rule where all() does, with two minutes in a gap (%s)",
+    (_, parts) => {
+      const options = { interval: 1, maxOccurrences: 20000, ...parts } as yuga.RecurrenceOptions;
+      const start = yuga.tz("2024-02-29 09:00", "Australia/Lord_Howe");
+      const list = yuga.recurrence(options, start).all();
+
+      expect(list).toHaveLength(parts.count);
+      expect(() => checkEnd(options, start)).not.toThrow();
+    }
+  );
+
+  // NOTE: A start in or after the hour of a gap: the wall clocks of its hour before it (02:15 and 02:20
+  // for a start at 02:45:30 after Lord Howe's gap) move to instants at or after it, so they are
+  // occurrences. `conflicts` agrees with `all()`, and with `contains`.
+  it.each([
+    [
+      "after the gap",
+      "Australia/Lord_Howe",
+      "2024-10-06 02:45:30",
+      { freq: "hourly", byMinute: [15, 20, 40], count: 61 },
+    ],
+    [
+      "in a gap of 45 minutes, interval 3",
+      "Pacific/Chatham",
+      "2024-09-29 02:52:00",
+      { freq: "hourly", interval: 3, byMinute: [25], count: 37 },
+    ],
+    [
+      "after a gap of 45 minutes",
+      "Pacific/Chatham",
+      "2024-09-29 03:58:00",
+      { freq: "hourly", interval: 2, byMinute: [15, 20, 30, 45], count: 39 },
+    ],
+  ] as const)(
+    "should find the occurrences a gap moves to a start in its hour (%s, %s)",
+    (_, zone, start, parts) => {
+      const options = { maxOccurrences: 20000, ...parts } as yuga.RecurrenceOptions;
+      const first = yuga.tz(start, zone);
+      const rule = yuga.recurrence(options, first);
+      const list = rule.all().map(Number);
+      const after = yuga
+        .recurrence({ ...options, count: parts.count + 1 }, first)
+        .all()
+        .map(Number)[list.length]!;
+
+      for (const [epoch, wanted] of [
+        ...list.map((at) => [at, true] as const),
+        [after, false],
+      ] as const) {
+        expect(rule.conflicts(instant(epoch)).conflict).toBe(wanted);
+        expect(rule.contains(yuga.tz(epoch, "UTC"))).toBe(wanted);
+      }
+
+      expect(() => checkEnd(options, first)).not.toThrow();
+    }
+  );
+
   it.each([
     ["Europe/Paris", "2024-03-29 00:00", { freq: "hourly" }],
     ["Europe/Paris", "2024-03-29 00:30", { freq: "hourly", interval: 2 }],
