@@ -1,6 +1,7 @@
 // cspell:ignore VALARM
 import type { yuga as yugaType } from "yugajs";
 import { dateOf, dayNumber, mod } from "./days.js";
+import { humanize } from "./humanize.js";
 
 declare module "yugajs" {
   export namespace yuga {
@@ -544,6 +545,13 @@ declare module "yugajs" {
        * The same as `toString`, `null` for an invalid rule (the same as an invalid date).
        */
       toJSON(): string | null;
+      /**
+       * The rule in words (`"every 2 weeks on Monday and Wednesday at 9:30 AM EST for 10 times"`),
+       * rrule-temporal's `toText`, in the rule's locale: names, ordinals, units and times come from
+       * the locale, the connecting words from its `recurrence` (English's for the ones it lacks).
+       * `"Invalid Recurrence"` for an invalid rule.
+       */
+      humanize(options?: yugaType.RecurrenceHumanizeOptions): string;
     }
 
     /**
@@ -1948,6 +1956,16 @@ class Recurrence {
 
   toJSON(): string | null {
     return this.$r ? this.toString() : null;
+  }
+
+  humanize(options?: yugaType.RecurrenceHumanizeOptions): string {
+    if (!this.$r) return "Invalid Recurrence";
+
+    try {
+      return humanize(this.options, options);
+    } catch {
+      return "Invalid Recurrence";
+    }
   }
 }
 
