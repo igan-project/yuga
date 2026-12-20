@@ -905,7 +905,12 @@ describe("never throws", () => {
   });
 });
 
-describe("The calendar day in a system time zone with an offset", () => {
+// NOTE: Node.js only: the system zone can't be changed in a browser.
+const node = Boolean(
+  (<{ process?: { versions?: { node?: string } } }>globalThis).process?.versions?.node
+);
+
+describe.runIf(node)("The calendar day in a system time zone with an offset", () => {
   beforeEach(() => {
     useSystemZone("Asia/Tokyo");
   });

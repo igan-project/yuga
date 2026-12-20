@@ -199,7 +199,8 @@ describe("core with custom-parse-format", () => {
   it("should read the right format after many others were used", () => {
     const day = new Date(2024, 4, 15).getTime();
 
-    // NOTE: More formats than are kept, in turn with two that are used all along.
+    // NOTE: More formats than are kept, in turn with two that are used all along. 2100 must stay
+    // above the cache cap, or nothing is ever evicted.
     for (let index = 0; index < 2100; index++) {
       expect(yuga("2024-05-15", "YYYY-MM-DD").valueOf()).toBe(day);
       expect(yuga(`15 ${index}`, `DD [${index}]`).date()).toBe(15);

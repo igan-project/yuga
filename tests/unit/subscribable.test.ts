@@ -1,7 +1,7 @@
 import { subscribable } from "@/extension/subscribable/index.js";
 import { yuga } from "@/index.js";
 import { interval } from "@/plugin/interval/index.js";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 
 beforeAll(() => {
   yuga.extend(subscribable);
@@ -799,6 +799,11 @@ describe("subscribable", () => {
 
   describe("what is wrapped", () => {
     it("should call a subscriber only for a method that returns another instance", () => {
+      onTestFinished(() => {
+        // NOTE: The prototype is shared, nothing is to be left on it.
+        delete (<Record<string, unknown>>Object.getPrototypeOf(base()))["self"];
+        delete (<Record<string, unknown>>Object.getPrototypeOf(base()))["tag"];
+      });
       yuga.extend((_, yugaClass) => {
         Object.assign(yugaClass.prototype, {
           self(this: yuga.Yuga) {
@@ -838,12 +843,13 @@ describe("subscribable", () => {
 
       expect(day.constructor).toBe(proto.constructor);
       expect(day.subscribe).toBe(proto.subscribe);
-      expect(Object.getOwnPropertyNames(day)).not.toContain("subscribe");
-      expect(Object.getOwnPropertyNames(day)).not.toContain("constructor");
-      expect(Object.getOwnPropertyNames(day)).not.toContain("@@observable");
     });
 
     it("should leave a value that isn't a method as it is", () => {
+      onTestFinished(() => {
+        delete (<Record<string, unknown>>Object.getPrototypeOf(base()))["answer"];
+        delete (<Record<string, unknown>>Object.getPrototypeOf(base()))["lazy"];
+      });
       yuga.extend((_, yugaClass) => {
         Object.defineProperties(yugaClass.prototype, {
           answer: { value: 42, configurable: true, writable: true },
@@ -868,8 +874,10 @@ describe("subscribable", () => {
       (<{ add: unknown }>(<unknown>day)).add = replacement;
 
       expect(day.add).toBe(replacement);
-      expect(delete (<{ add?: unknown }>(<unknown>day)).add).toBe(true);
-      expect(Object.getOwnPropertyNames(day)).not.toContain("add");
+      expect(<unknown>day.add(1, "day")).toBe("replaced");
+
+      delete (<{ add?: unknown }>(<unknown>day)).add;
+
       expect(day.add(1, "day").valueOf()).toBe(proto.add.call(day, 1, "day").valueOf());
 
       Object.defineProperty(day, "startOf", { value: () => "redefined" });

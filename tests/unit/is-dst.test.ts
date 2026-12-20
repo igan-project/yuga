@@ -41,6 +41,11 @@ const momentOf = (epoch: number, zone: string): moment.Moment =>
 const middleOf = (year: number, month: number, zone: string): number =>
   momentOf(Date.UTC(year, month, 15, 12), zone).utcOffset();
 
+// NOTE: Node.js only: the system zone can't be changed in a browser.
+const node = Boolean(
+  (<{ process?: { versions?: { node?: string } } }>globalThis).process?.versions?.node
+);
+
 describe("isDST", () => {
   it("should be true in summer, in both hemispheres", () => {
     expect(yuga.tz("2024-07-01T12:00", "America/New_York").isDST()).toBe(true);
@@ -191,22 +196,25 @@ describe("isDST", () => {
     expect(yuga.tz("2000-06-01T12:00", "Africa/Khartoum").isDST()).toBe(false);
   });
 
-  it("should not take a fixed offset's standard offset for the system's, whose zone reads as that offset", () => {
-    // NOTE: A Date-backed system zone is a fixed offset by `tz()` (the one `Date` has now): Sydney
-    // in January, +11:00, standard is +10:00. A year no other test has read.
-    useDateBackedZone("Australia/Sydney");
-    vi.useFakeTimers({ now: new Date("2025-01-10T00:00:00Z"), toFake: ["Date"] });
+  it.runIf(node)(
+    "should not take a fixed offset's standard offset for the system's, whose zone reads as that offset",
+    () => {
+      // NOTE: A Date-backed system zone is a fixed offset by `tz()` (the one `Date` has now): Sydney
+      // in January, +11:00, standard is +10:00. A year no other test has read.
+      useDateBackedZone("Australia/Sydney");
+      vi.useFakeTimers({ now: new Date("2025-01-10T00:00:00Z"), toFake: ["Date"] });
 
-    try {
-      const fixed = yuga.tz("2043-01-15T12:00", "+11:00");
-      const system = yuga("2043-01-15T12:00");
+      try {
+        const fixed = yuga.tz("2043-01-15T12:00", "+11:00");
+        const system = yuga("2043-01-15T12:00");
 
-      expect(system.tz()).toBe("+11:00");
-      expect(fixed.isDST()).toBe(false);
-      expect(system.isDST()).toBe(true);
-      expect(fixed.isDST()).toBe(false);
-    } finally {
-      vi.useRealTimers();
+        expect(system.tz()).toBe("+11:00");
+        expect(fixed.isDST()).toBe(false);
+        expect(system.isDST()).toBe(true);
+        expect(fixed.isDST()).toBe(false);
+      } finally {
+        vi.useRealTimers();
+      }
     }
-  });
+  );
 });
