@@ -255,7 +255,9 @@ declare module "yugajs" {
       except?: readonly yugaType.Parsable[];
       /**
        * The start is an occurrence even when it doesn't match the rule (it counts toward `count`),
-       * rrule-temporal's `includeDtstart`. RFC 5545 has no part for it, `toString` leaves it out.
+       * rrule-temporal's `includeDtstart`. RFC 5545 has no part for it: `toString` writes it as the
+       * experimental line `X-YUGA-INCLUDE-START:TRUE` (nothing when `false`), which the text reads
+       * back, the same as any other reader skips it.
        */
       includeStart?: boolean;
       /**
@@ -532,9 +534,10 @@ declare module "yugajs" {
       locale(preset: string | yugaType.Locale): Recurrence;
 
       /**
-       * The iCalendar lines (`DTSTART`, `RRULE`, `RDATE`, `EXDATE` and `DURATION`, as `PT1H30M`),
-       * which `yuga.recurrence` reads back. A time zone is a `TZID` (none for the system's, `Z` for
-       * UTC). `"Invalid Recurrence"` for an invalid rule.
+       * The iCalendar lines (`DTSTART`, `RRULE`, `RDATE`, `EXDATE` and `DURATION`, as `PT1H30M`,
+       * and `X-YUGA-INCLUDE-START:TRUE` with `includeStart`), which `yuga.recurrence` reads back. A
+       * time zone is a `TZID` (none for the system's, `Z` for UTC). `"Invalid Recurrence"` for an
+       * invalid rule.
        */
       toString(): string;
       /**
@@ -1938,7 +1941,7 @@ class Recurrence {
 
     if (weekStart !== "MO") rule += `;WKST=${weekStart}`;
 
-    return `${line("DTSTART", [start]).slice(1)}\nRRULE:${rule}${line("RDATE", dates)}${line("EXDATE", except)}${duration === null ? "" : `\nDURATION:${duration}`}`;
+    return `${line("DTSTART", [start]).slice(1)}\nRRULE:${rule}${line("RDATE", dates)}${line("EXDATE", except)}${duration === null ? "" : `\nDURATION:${duration}`}${options.includeStart ? "\nX-YUGA-INCLUDE-START:TRUE" : ""}`;
   }
 
   toJSON(): string | null {
@@ -3970,8 +3973,15 @@ const parse = (text: string, start?: yugaType.Parsable): yugaType.RecurrenceOpti
 
     const [name, paramText, value] = contentLine(own);
 
-    // NOTE: Experimental lines (`X-…`) are left out, the same as experimental parts.
-    if (name.startsWith("X-")) continue;
+    // NOTE: `toString` writes `includeStart` as `X-YUGA-INCLUDE-START:TRUE` (RFC 5545 has no property
+    // for it), any other value is `false`. The other experimental lines (`X-…`) are left out, the
+    // same as experimental parts.
+    if (name.startsWith("X-")) {
+      if (name === "X-YUGA-INCLUDE-START")
+        options["includeStart"] = value.trim().toUpperCase() === "TRUE";
+
+      continue;
+    }
 
     // NOTE: The lines of an alarm (`BEGIN:VALARM` to `END:VALARM`) are its own, a `DURATION` there
     // is the alarm's, not the event's. Any other component is a line it can't read.
