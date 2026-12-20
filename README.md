@@ -71,12 +71,12 @@ The rest of the differences, each on purpose, are on the [Day.js parity](https:/
 
 Brotli size of a typical import (a zoned `add` and `format`), each bundled and minified with Rolldown for the browser, except yuga's core, which is the published `dist/index.js` (~9 kB):
 
-|                                    | Brotli                              | Needs a Temporal polyfill      | Time zones built in   | Immutable           |
-| ---------------------------------- | ----------------------------------- | ------------------------------ | --------------------- | ------------------- |
-| yuga                               | ~9 kB                               | Only without native `Temporal` | Yes                   | Yes                 |
-| Day.js (core + `utc` + `timezone`) | 4.4 kB (core alone 2.8 kB)          | No                             | Plugins, over `Intl`  | Yes                 |
-| date-fns (`format`, `addDays`)     | 4.9 kB (6.3 kB with `@date-fns/tz`) | No                             | Add-on `@date-fns/tz` | Yes (plain `Date`s) |
-| Luxon (`DateTime`)                 | 19.6 kB                             | No                             | Yes, over `Intl`      | Yes                 |
+|                                    | Brotli                            | Needs a Temporal polyfill      | Time zones built in   | Immutable           |
+| ---------------------------------- | --------------------------------- | ------------------------------ | --------------------- | ------------------- |
+| yuga                               | ~9 kB                             | Only without native `Temporal` | Yes                   | Yes                 |
+| Day.js (core + `utc` + `timezone`) | ~4 kB (core alone ~3 kB)          | No                             | Plugins, over `Intl`  | Yes                 |
+| date-fns (`format`, `addDays`)     | ~5 kB (~6 kB with `@date-fns/tz`) | No                             | Add-on `@date-fns/tz` | Yes (plain `Date`s) |
+| Luxon (`DateTime`)                 | ~20 kB                            | No                             | Yes, over `Intl`      | Yes                 |
 
 yuga is the largest of the small three: it spends bytes on the Day.js API, zones and `Intl` locales. Sizes are for the versions in this repo's `devDependencies`; the live numbers for every module are on [vitest.igan.dev/yuga](https://vitest.igan.dev/yuga/). No speed claims here; the benchmarks are in `benchmarks/`.
 
