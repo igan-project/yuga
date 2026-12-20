@@ -799,9 +799,13 @@ describe("diff", () => {
       // first 02:00, an hour earlier: 1 year less an hour is between them (0.9999 years, and 0 whole
       // ones, the same in Temporal's `since`). Only a start whose wall clock reads
       // back as itself is the amount back.
+      // NOTE: A target date the zone skipped (Kiritimati never had 1994-12-31, Apia 2011-12-30,
+      // Kwajalein 1993-08-21) resolves to the next day: 1994-11-21 plus 40 days is 1995-01-01,
+      // 41 days on. Only a target whose wall date exists is the amount back.
       const whole =
         /^(ms|s|m|h)$/.test(unit) ||
-        (added.format("HH:mm:ss.SSS") === instance.format("HH:mm:ss.SSS") &&
+        (at(+added).toPlainDate().equals(at(epoch).toPlainDate().add(duration)) &&
+          added.format("HH:mm:ss.SSS") === instance.format("HH:mm:ss.SSS") &&
           +yuga(instance.format("YYYY-MM-DDTHH:mm:ss.SSS")) === epoch);
 
       expect(+added).toBe(Number(expected.epochMilliseconds));
