@@ -5,12 +5,12 @@ import { dateOf, dayNumber } from "./days.js";
  * A month of a calendar year: its first day (since the Unix Epoch), its length, and its number and
  * whether it is a leap month (the code `M05L` of the chronology extension is `5` and `true`).
  */
-export type CalendarMonth = { first: number; length: number; num: number; leap: boolean };
+type CalendarMonth = { first: number; length: number; num: number; leap: boolean };
 
 /**
  * A year of a calendar: its first day, the day after its last, and its months in order.
  */
-export type CalendarYear = { year: number; first: number; end: number; months: CalendarMonth[] };
+type CalendarYear = { year: number; first: number; end: number; months: CalendarMonth[] };
 
 /**
  * The view of a calendar the expansion of `rscale` reads: days since the Unix Epoch (of the wall
@@ -45,6 +45,8 @@ const gregorian = (daysInMonth: (year: number, month: number) => number): Calend
 });
 
 const kept = new Map<string, Calendar>();
+
+const dayOf = (instance: yugaType.Yuga) => Math.floor(instance.$e / 864e5);
 
 /**
  * The calendar a `rscale` names (case-insensitive, with the CLDR aliases), `undefined` when it
@@ -96,7 +98,6 @@ export const calendarOf = (
   if (found) return found;
 
   const years = new Map<number, CalendarYear | null>();
-  const dayOf = (instance: yugaType.Yuga) => Math.floor(instance.$e / 864e5);
   const calendar: Calendar = {
     id: canonical,
     gregorian: false,

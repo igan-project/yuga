@@ -6622,10 +6622,12 @@ describe("strict", () => {
 
 // NOTE: RFC 7529 (`RSCALE` and `SKIP`): the rules recur in the calendar of a chronology, the dates stay
 // Gregorian instants. rrule-temporal (Chinese, Hebrew, Indian) and Temporal are the oracles.
+const isoDays = (list: readonly yuga.Yuga[]) => list.map((date) => date.format("YYYY-MM-DD"));
+const hijriOf = (at: string) => Temporal.PlainDate.from(at).withCalendar("islamic-civil");
+
 describe("RSCALE and SKIP (RFC 7529)", () => {
-  const day = (list: readonly yuga.Yuga[]) => list.map((date) => date.format("YYYY-MM-DD"));
   const start = "DTSTART;TZID=UTC:20240321T090000\nRRULE:";
-  const ours = (rule: string) => day(yuga.recurrence(`${start}${rule}`).all());
+  const ours = (rule: string) => isoDays(yuga.recurrence(`${start}${rule}`).all());
   const oracle = (rule: string) =>
     new RRuleTemporal({ rruleString: `${start}${rule}` })
       .all()
@@ -6667,7 +6669,7 @@ describe("RSCALE and SKIP (RFC 7529)", () => {
 
   it("should give Gregorian February 29 the three SKIPs (RFC 7529 4.3.4)", () => {
     const text = "DTSTART;VALUE=DATE:20120229\nRRULE:RSCALE=GREGORIAN;FREQ=YEARLY;COUNT=5";
-    const dates = (skip: string) => day(yuga.recurrence(`${text};SKIP=${skip}`).all());
+    const dates = (skip: string) => isoDays(yuga.recurrence(`${text};SKIP=${skip}`).all());
 
     expect(dates("FORWARD")).toEqual([
       "2012-02-29",
@@ -6690,15 +6692,15 @@ describe("RSCALE and SKIP (RFC 7529)", () => {
       "2024-02-29",
       "2028-02-29",
     ]);
-    expect(day(yuga.recurrence(text).all())).toEqual(dates("OMIT"));
+    expect(isoDays(yuga.recurrence(text).all())).toEqual(dates("OMIT"));
   });
 
   it("should move the Hebrew leap month Adar I with SKIP (RFC 7529 4.3.3)", () => {
     const rule = "RSCALE=HEBREW;FREQ=YEARLY;BYMONTH=5L;BYMONTHDAY=1;COUNT=4";
 
     // NOTE: 5784 (2024) is a leap year, 5785 to 5786 and 5788 are not (5787 and 5790 are).
-    for (const iso of ours(rule)) {
-      const date = Temporal.PlainDate.from(iso).withCalendar("hebrew");
+    for (const at of ours(rule)) {
+      const date = Temporal.PlainDate.from(at).withCalendar("hebrew");
 
       expect([date.monthCode, date.day]).toEqual(["M05L", 1]);
     }
@@ -6742,18 +6744,17 @@ describe("RSCALE and SKIP (RFC 7529)", () => {
 
   it("should recur on the end of an Islamic month with day 30 and SKIP", () => {
     const rule = "RSCALE=ISLAMIC-CIVIL;FREQ=MONTHLY;BYMONTHDAY=30;COUNT=6";
-    const month = (iso: string) => Temporal.PlainDate.from(iso).withCalendar("islamic-civil");
     const omit = ours(rule);
     const backward = ours(`${rule};SKIP=BACKWARD`);
     const forward = ours(`${rule};SKIP=FORWARD`);
 
-    for (const iso of omit) expect(month(iso).day).toBe(30);
-    for (const iso of backward) expect(month(iso).day).toBeGreaterThanOrEqual(29);
-    for (const iso of forward) expect([1, 30]).toContain(month(iso).day);
+    for (const at of omit) expect(hijriOf(at).day).toBe(30);
+    for (const at of backward) expect(hijriOf(at).day).toBeGreaterThanOrEqual(29);
+    for (const at of forward) expect([1, 30]).toContain(hijriOf(at).day);
     expect(omit.length).toBe(6);
     // NOTE: Every month is in `backward`, the ones of 29 days on their last day.
-    expect(backward.map((iso) => month(iso).monthCode)).toEqual(
-      [...Array(6).keys()].map((at) => month(backward[0]!).add({ months: at }).monthCode)
+    expect(backward.map((at) => hijriOf(at).monthCode)).toEqual(
+      [...Array(6).keys()].map((at) => hijriOf(backward[0]!).add({ months: at }).monthCode)
     );
     expect(yuga.recurrence(`${start}${rule};SKIP=BACKWARD`).all().length).toBe(6);
   });
@@ -6874,9 +6875,9 @@ describe("RSCALE and SKIP (RFC 7529)", () => {
       const list = ours(rule);
 
       expect(list.length).toBeGreaterThan(0);
-      expect(list).toEqual([...list].sort());
+      expect(list).toEqual([...list].toSorted());
       // NOTE: A copy that reads the rule from its options expands the same.
-      expect(day(yuga.recurrence(`${start}${rule}`).with({ interval: 1 }).all())).toEqual(list);
+      expect(isoDays(yuga.recurrence(`${start}${rule}`).with({ interval: 1 }).all())).toEqual(list);
     }
     expect(ours("RSCALE=HEBREW;FREQ=YEARLY;BYYEARDAY=1;COUNT=2")).toEqual(
       oracle("RSCALE=HEBREW;FREQ=YEARLY;BYYEARDAY=1;COUNT=2")
@@ -6903,7 +6904,7 @@ describe("RSCALE and SKIP (RFC 7529)", () => {
 
     expect(result.method).toBe("generated");
     expect(result.conflict).toBe(!!first);
-    if (first) expect(result.at!.$e).toBe(first.$e);
+    expect(result.at?.$e).toBe(first?.$e);
     expect(a.conflicts(yuga.recurrence(`${start}FREQ=DAILY;COUNT=3`)).decided).toBe(true);
 
     // NOTE: A limit that is hit leaves the result undecided.
@@ -6959,21 +6960,21 @@ describe("RSCALE and SKIP (RFC 7529)", () => {
     "should list the same dates as rrule-temporal in the Chinese, Hebrew and Indian calendars",
     ({ text, date }) => {
       const rule = `DTSTART;TZID=UTC:${date}T090000\nRRULE:${text}`;
-      let expected: string[];
+      let listed: string[];
 
       try {
-        expected = new RRuleTemporal({ rruleString: rule, maxIterations: 20000 })
+        listed = new RRuleTemporal({ rruleString: rule, maxIterations: 20000 })
           .all()
           .map((value) => value.toString().slice(0, 10));
       } catch {
         return;
       }
 
-      const own = day(yuga.recurrence(rule).all());
+      const own = isoDays(yuga.recurrence(rule).all());
 
       // NOTE: rrule-temporal lists the start whether or not it matches.
       expect(own).toEqual(
-        expected.filter(
+        listed.filter(
           (value, at) =>
             at ||
             own[0] === value ||

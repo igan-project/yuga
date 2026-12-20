@@ -1735,14 +1735,14 @@ const numbers = (
  * @throws { RangeError } For a month that isn't an integer in range, a leap month without
  * `rscale`.
  */
+const monthKey = (item: number | yugaType.RecurrenceLeapMonth) =>
+  typeof item === "number" ? item * 2 : item.month * 2 + 1;
+
 const months = (
   value: yugaType.RecurrenceOptions["byMonth"],
   scaled: boolean
 ): (number | yugaType.RecurrenceLeapMonth)[] | null => {
   const list = value == null ? [] : [value].flat();
-  const key = (item: number | yugaType.RecurrenceLeapMonth) =>
-    typeof item === "number" ? item * 2 : item.month * 2 + 1;
-
   for (const item of list) {
     const leap = typeof item === "object" && item !== null;
     const month = leap ? item.month : item;
@@ -1756,11 +1756,11 @@ const months = (
       fail();
   }
 
-  const sorted = list.toSorted((a, b) => key(a) - key(b));
+  const sorted = list.toSorted((a, b) => monthKey(a) - monthKey(b));
 
   return sorted.length
     ? sorted
-        .filter((item, at) => !at || key(item) !== key(sorted[at - 1]!))
+        .filter((item, at) => !at || monthKey(item) !== monthKey(sorted[at - 1]!))
         .map((item) => (typeof item === "number" ? item : { month: item.month, leap: true }))
     : null;
 };
@@ -4722,9 +4722,10 @@ const parse = (
               ? item.split(",")
               : item.split(",").map((number) => {
                   // NOTE: RFC 7529's leap month, `5L`.
-                  const leap = upper === "BYMONTH" && (strict ? /^\d+L$/ : /^\d+L$/i).test(number);
+                  const flagged =
+                    upper === "BYMONTH" && (strict ? /^\d+L$/ : /^\d+L$/i).test(number);
 
-                  return leap
+                  return flagged
                     ? { month: integer(number.slice(0, -1)), leap: true }
                     : integer(number);
                 });
