@@ -1797,9 +1797,14 @@ class Recurrence {
   }
 
   contains(date: yugaType.Parsable, unit?: yugaType.Unit | "isoWeek"): boolean {
-    const epoch = factory.$.epoch(date);
+    if (!this.$r) return false;
 
-    if (!this.$r || epoch !== epoch) return false;
+    // NOTE: A wall clock (a plain date, a string without an offset) is read in the rule's time zone,
+    // as its `dates` are, a moment keeps its own.
+    const { $z, $l } = this.options.start;
+    const epoch = factory.$.epoch(factory.tz(date, $z));
+
+    if (epoch !== epoch) return false;
 
     let first = epoch;
     let last = epoch;
@@ -1807,7 +1812,6 @@ class Recurrence {
     if (unit != null) {
       // NOTE: The unit of the date in the rule's time zone and locale (`NaN` for a unit it can't
       // read).
-      const { $z, $l } = this.options.start;
       const day = Yuga.create(epoch, $z, $l, "iso8601");
 
       first = day.startOf(unit).$e;
@@ -1828,11 +1832,21 @@ class Recurrence {
 
     // NOTE: An occurrence with a duration is a window, `[start, end)`, and a date is in it, or a unit
     // overlaps it (a window that ends where the unit starts doesn't), so the first one that can is a
-    // duration before the unit (and a day more with days, they are nominal: a DST change makes them
-    // longer than 24 hours). Not before the earliest date, a look-back that long would be unreadable.
+    // duration before the unit: the days of a window are calendar days in the rule's zone, so the
+    // look-back takes them off the same way (or by their length in time when that is further, a
+    // skipped day), with an hour to spare for a DST change in the milliseconds. Not before the
+    // earliest date, a look-back that long would be unreadable.
+    const latest = first - ms;
+    const back = days
+      ? Math.min(
+          Yuga.create(latest, $z, $l, "iso8601").subtract(days, "d").$e,
+          latest - days * 864e5
+        )
+      : latest;
+
     for (const instance of stream(
       this,
-      Math.max(-8.64e15, first - ms - (days ? (days + 1) * 864e5 : 0))
+      Math.max(-8.64e15, (back === back ? back : latest - days * 864e5) - 36e5)
     )) {
       if (instance.$e > last) break;
 

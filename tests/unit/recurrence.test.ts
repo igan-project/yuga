@@ -1,6 +1,7 @@
 // cspell:ignore BYEASTER VEVENT VTODO VALARM valarm nrrule lundi
 import { chronology } from "@/extension/chronology/index.js";
 import { yuga } from "@/index.js";
+import { plainDateSupport } from "@/extension/plain-date-support/index.js";
 import { duration as durations } from "@/plugin/duration/index.js";
 import { recurrence } from "@/plugin/recurrence/index.js";
 import { fc, test } from "@fast-check/vitest";
@@ -18,6 +19,7 @@ declare global {
   }
 }
 yuga.extend(chronology);
+yuga.extend(plainDateSupport);
 
 const paris = (input: string) => yuga.tz(input, "Europe/Paris");
 const iso = (list: readonly yuga.Yuga[]) => list.map((date) => date.format("YYYY-MM-DDTHH:mm:ssZ"));
@@ -5566,5 +5568,53 @@ describe("contains with a duration", () => {
     expect(rule.contains(york("2024-01-02 12:00"), "day")).toBe(true);
     expect(rule.contains(york("2024-01-03 00:00"), "day")).toBe(false);
     expect(rule.contains(york("2024-01-02 12:00"))).toBe(true);
+  });
+});
+
+describe("contains reads a date without an offset in the rule's zone", () => {
+  // NOTE: Auckland is neither of the zones the tests run in, UTC+13 in January.
+  const zone = "Pacific/Auckland";
+  const mondays = yuga.recurrence(
+    { freq: "weekly", allDay: true, byDay: ["MO"] },
+    yuga.tz("2024-01-01", zone)
+  );
+  const hourly = yuga.recurrence(
+    { freq: "weekly", byDay: ["MO"], duration: "PT2H" },
+    yuga.tz("2024-01-01 23:00", zone)
+  );
+
+  it("should read a plain date and a wall-clock string in the zone", () => {
+    expect(mondays.contains(Temporal.PlainDate.from("2024-01-08"), "day")).toBe(true);
+    expect(mondays.contains(Temporal.PlainDate.from("2024-01-09"), "day")).toBe(false);
+    expect(mondays.contains(Temporal.PlainDate.from("2024-01-08"))).toBe(true);
+    expect(mondays.contains(Temporal.PlainDate.from("2024-01-09"))).toBe(false);
+    expect(mondays.contains("2024-01-08", "day")).toBe(true);
+    expect(mondays.contains("2024-01-09", "day")).toBe(false);
+    expect(mondays.contains("2024-01-08 23:30", "day")).toBe(true);
+    expect(mondays.contains("2024-01-09 00:00", "day")).toBe(false);
+    expect(mondays.contains("2024-01-08 00:00")).toBe(true);
+    expect(mondays.contains("2024-01-08 00:01")).toBe(false);
+    expect(mondays.contains("2024-01-08", "month")).toBe(true);
+    expect(mondays.contains("2024-02-02", "week")).toBe(true);
+    expect(mondays.contains("2024-01-13", "isoWeek")).toBe(true);
+    expect(hourly.contains("2024-01-08 23:30")).toBe(true);
+    expect(hourly.contains("2024-01-09 00:30", "hour")).toBe(true);
+    expect(hourly.contains("2024-01-09 01:30", "hour")).toBe(false);
+    expect(hourly.contains(Temporal.PlainDate.from("2024-01-09"), "day")).toBe(true);
+    expect(hourly.contains(Temporal.PlainDate.from("2024-01-10"), "day")).toBe(false);
+  });
+
+  it("should keep the moment of an instance, a date, an epoch and a string with an offset", () => {
+    const monday = Date.UTC(2024, 0, 7, 11);
+
+    expect(mondays.contains(new Date(monday), "day")).toBe(true);
+    expect(mondays.contains(new Date(monday - 1), "day")).toBe(false);
+    expect(mondays.contains(monday, "day")).toBe(true);
+    expect(mondays.contains("2024-01-07T11:00:00Z", "day")).toBe(true);
+    expect(mondays.contains("2024-01-08T00:00:00+13:00", "day")).toBe(true);
+    expect(mondays.contains("2024-01-07T10:59:59Z", "day")).toBe(false);
+    expect(mondays.contains(yuga.utc("2024-01-07T11:00:00"))).toBe(true);
+    expect(mondays.contains(yuga.utc("2024-01-08T00:00:00"), "day")).toBe(true);
+    expect(mondays.contains(yuga.utc("2024-01-08T11:00:00"))).toBe(false);
   });
 });
