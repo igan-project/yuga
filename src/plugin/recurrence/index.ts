@@ -436,15 +436,18 @@ declare module "yugajs" {
        * The occurrences at or after a date (all of them by default), lazily: a loop can stop
        * anywhere, even in a rule without an end.
        */
-      occurrences(from?: yugaType.Parsable): Generator<yugaType.Yuga, void, undefined>;
+      iterate(from?: yugaType.Parsable): Generator<yugaType.Yuga, void, undefined>;
       /**
        * Every occurrence, lazily (`for (const date of rule)`).
        */
       [Symbol.iterator](): Generator<yugaType.Yuga, void, undefined>;
       /**
-       * Whether a date is an occurrence, at the same moment.
+       * Whether a date is an occurrence, at the same moment. With a unit, whether an occurrence is
+       * in the same unit as the date, in the rule's time zone (`"day"` is whether the rule occurs
+       * on that day), `"week"` from the locale's first day of the week. An occurrence's own
+       * duration doesn't count, only its start. `false` for a date or a unit it can't read.
        */
-      includes(date: yugaType.Parsable): boolean;
+      contains(date: yugaType.Parsable, unit?: yugaType.Unit | "isoWeek"): boolean;
       /**
        * The number of occurrences, `all().length`: `maxOccurrences` at most (`COUNT=999999999`
        * counts 100,000 by default). `Infinity` for a rule without `count` or `until`, it has no
@@ -1783,7 +1786,7 @@ class Recurrence {
     return result;
   }
 
-  occurrences(from?: yugaType.Parsable): Generator<yugaType.Yuga, void, undefined> {
+  iterate(from?: yugaType.Parsable): Generator<yugaType.Yuga, void, undefined> {
     return stream(this, from === undefined ? -Infinity : factory.$.epoch(from));
   }
 
@@ -1791,10 +1794,26 @@ class Recurrence {
     return stream(this, -Infinity);
   }
 
-  includes(date: yugaType.Parsable): boolean {
+  contains(date: yugaType.Parsable, unit?: yugaType.Unit | "isoWeek"): boolean {
     const epoch = factory.$.epoch(date);
 
-    for (const instance of stream(this, epoch)) return instance.$e === epoch;
+    if (!this.$r || epoch !== epoch) return false;
+
+    if (unit == null) {
+      for (const instance of stream(this, epoch)) return instance.$e === epoch;
+
+      return false;
+    }
+
+    // NOTE: The unit of the date in the rule's time zone and locale (`NaN` for a unit it can't
+    // read), then the first occurrence at or after its start is in it when it isn't after its end.
+    const { $z, $l } = this.options.start;
+    const day = Yuga.create(epoch, $z, $l, "iso8601");
+    const last = day.endOf(unit).$e;
+
+    if (last !== last) return false;
+
+    for (const instance of stream(this, day.startOf(unit).$e)) return instance.$e <= last;
 
     return false;
   }

@@ -4,7 +4,7 @@ import { recurrence } from "@/plugin/recurrence/index.js";
 import { fc, test } from "@fast-check/vitest";
 import { rrulestr } from "rrule";
 import { RRuleTemporal } from "rrule-temporal";
-import { describe, expect } from "vitest";
+import { describe, expect, it } from "vitest";
 
 yuga.plug(recurrence);
 
@@ -374,4 +374,42 @@ describe("Against rrule.js", () => {
     },
     60_000
   );
+});
+
+describe("contains by day against rrule-temporal's occursOn", () => {
+  const rules = [
+    [
+      "America/New_York",
+      "DTSTART;TZID=America/New_York:20240301T003000\nRRULE:FREQ=DAILY;INTERVAL=2;BYHOUR=0,23;BYMINUTE=30",
+    ],
+    [
+      "America/New_York",
+      "DTSTART;TZID=America/New_York:20231105T233000\nRRULE:FREQ=WEEKLY;BYDAY=SU,WE",
+    ],
+    [
+      "Pacific/Chatham",
+      "DTSTART;TZID=Pacific/Chatham:20240101T090000\nRRULE:FREQ=MONTHLY;BYMONTHDAY=-1,15",
+    ],
+    [
+      "Asia/Kolkata",
+      "DTSTART;TZID=Asia/Kolkata:20240101T233000\nRRULE:FREQ=DAILY;INTERVAL=3;COUNT=30",
+    ],
+    ["UTC", "DTSTART:20240101T000000Z\nRRULE:FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=29"],
+  ] as const;
+
+  it.each(rules)("should agree in %s on every day of 2024", (zone, text) => {
+    const mine = yuga.recurrence(text);
+    const oracle = new RRuleTemporal({ rruleString: text });
+    const different: string[] = [];
+    let day = Temporal.PlainDate.from("2024-01-01");
+
+    for (let n = 0; n < 366; n++, day = day.add({ days: 1 })) {
+      // NOTE: Noon of the day in the rule's zone.
+      const noon = yuga.tz(`${day.toString()} 12:00`, zone);
+
+      if (mine.contains(noon, "day") !== oracle.occursOn(day)) different.push(day.toString());
+    }
+
+    expect(different).toEqual([]);
+  });
 });

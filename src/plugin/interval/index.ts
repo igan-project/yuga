@@ -1023,7 +1023,7 @@ const wire = (rule: object): void => {
       const least = start + +!inclusive;
 
       // NOTE: Not before the earliest date, a look-back of the longest duration would be unreadable.
-      for (const instance of this.occurrences(
+      for (const instance of this.iterate(
         Math.max(-8.64e15, start - ms - (days ? (days + 1) * day : 0))
       )) {
         if (instance.$e > end || (instance.$e === end && !inclusive)) break;

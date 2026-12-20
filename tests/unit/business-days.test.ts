@@ -114,14 +114,14 @@ describe("moment-business-days", () => {
   );
 
   test.prop([days, hours, holidays, fc.integer({ min: -400, max: 400 })], { numRuns: 200 })(
-    "businessAdd, businessSubtract, nextBusinessDay and prevBusinessDay",
+    "businessAdd, businessSubtract, nextBusinessDay and previousBusinessDay",
     (at, time, list, count) => {
       const [ours, theirs] = both(at * day + time, list);
 
       expect(+ours.businessAdd(count)).toBe(+theirs.clone().businessAdd(count));
       expect(+ours.businessSubtract(count)).toBe(+theirs.clone().businessSubtract(count));
       expect(+ours.nextBusinessDay()).toBe(+theirs.clone().nextBusinessDay());
-      expect(+ours.prevBusinessDay()).toBe(+theirs.clone().prevBusinessDay());
+      expect(+ours.previousBusinessDay()).toBe(+theirs.clone().prevBusinessDay());
     }
   );
 
@@ -158,7 +158,7 @@ describe("moment-business-days", () => {
 
       // NOTE: A day before the first working day of its month is the last one of the month before
       // for Moment.js (0 here).
-      if (ours.isBusinessDay() || ours.prevBusinessDay().month() === ours.month())
+      if (ours.isBusinessDay() || ours.previousBusinessDay().month() === ours.month())
         expect(ours.businessDaysIntoMonth()).toBe(into);
 
       expect(ours.monthBusinessDays().map((value) => value.format("YYYY-MM-DD"))).toEqual(
@@ -843,7 +843,7 @@ describe("never throws", () => {
     const last = yuga.utc(8.64e15).chronology("islamic-umalqura");
 
     expect(first.nextBusinessDay().isValid()).toBe(true);
-    expect(first.prevBusinessDay().isValid()).toBe(false);
+    expect(first.previousBusinessDay().isValid()).toBe(false);
     expect(last.businessAdd(1).isValid()).toBe(false);
     expect(yuga.utc(8.64e15).businessAdd(-1).isValid()).toBe(true);
     expect(yuga.utc(8.64e15).businessDiff(yuga.utc(-8.64e15))).toBe(142857142);

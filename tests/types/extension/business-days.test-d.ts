@@ -24,7 +24,7 @@ export const business: (yuga.Yuga | yuga.Yuga[] | yuga.Yuga[][] | number | boole
   day.businessAdd(-5, "week"),
   day.businessSubtract(5, "month"),
   day.nextBusinessDay(),
-  day.prevBusinessDay(),
+  day.previousBusinessDay(),
   day.businessDiff("2024-01-01"),
   day.businessDiff(undefined, true),
   day.businessDaysIntoMonth(),

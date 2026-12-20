@@ -611,6 +611,15 @@ export default function transform(
     ns = dayjsLocal;
   }
 
+  // The business-days plugins of Day.js (`dayjs-business-days2`) call it `prevBusinessDay`, yuga's
+  // `previousBusinessDay` matches the recurrence plugin's `previous`.
+  root
+    .find(j.MemberExpression, { property: { name: "prevBusinessDay" }, computed: false } as Node)
+    .forEach((path) => {
+      path.node.property = j.identifier("previousBusinessDay");
+      changed = true;
+    });
+
   // `dayjs.isDayjs` is `yuga.isYuga`.
   if (root$ !== undefined) {
     root
