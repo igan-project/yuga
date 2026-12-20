@@ -1574,6 +1574,68 @@ describe("Time zones and all-day rules", () => {
     }
   });
 
+  it("should keep includeStart in the text, in any system time zone", () => {
+    const starts = [
+      yuga.tz("2020-01-01 09:00", "UTC"),
+      yuga.tz("2020-01-01", "UTC"),
+      yuga.tz("2024-03-10", "Pacific/Chatham"),
+      yuga.tz("2024-03-13 09:30", "Europe/Paris"),
+    ];
+
+    try {
+      for (const zone of ["UTC", "America/New_York", "Pacific/Chatham"]) {
+        yuga.tz.setDefault(zone);
+
+        for (const start of starts) {
+          for (const count of [undefined, 4]) {
+            const rule = yuga.recurrence(
+              {
+                freq: "daily",
+                byDay: ["MO"],
+                count,
+                includeStart: true,
+                allDay: start.hour() === 0,
+              },
+              start
+            );
+            const text = rule.toString();
+            const back = yuga.recurrence(text);
+
+            expect(text.endsWith("\nX-YUGA-INCLUDE-START:TRUE")).toBe(true);
+            expect(back.options.includeStart).toBe(true);
+            expect(back.all(10).map(String)).toEqual(rule.all(10).map(String));
+            expect(back.toString()).toBe(text);
+          }
+        }
+      }
+    } finally {
+      yuga.tz.setDefault(undefined);
+    }
+  });
+
+  it("should read the includeStart line", () => {
+    const base = "DTSTART:20240103T090000Z\nRRULE:FREQ=DAILY;COUNT=2;BYDAY=MO";
+    const included = (extra: string) => yuga.recurrence(`${base}${extra}`).options.includeStart;
+
+    expect(included("")).toBe(false);
+    expect(yuga.recurrence(base).toString()).toBe(base);
+    expect(included("\nX-YUGA-INCLUDE-START:TRUE")).toBe(true);
+    expect(included("\nx-yuga-include-start: true ")).toBe(true);
+    expect(included("\nX-YUGA-INCLUDE-START:FALSE")).toBe(false);
+    expect(included("\nX-YUGA-INCLUDE-START:")).toBe(false);
+    expect(included("\nX-YUGA-INCLUDE-START:yes")).toBe(false);
+    expect(included("\nX-OTHER:TRUE")).toBe(false);
+    expect(included("\nX-YUGA-INCLUDE-START;FOO=1:TRUE")).toBe(true);
+    // NOTE: The last line wins.
+    expect(included("\nX-YUGA-INCLUDE-START:TRUE\nX-YUGA-INCLUDE-START:FALSE")).toBe(false);
+    expect(included("\nX-YUGA-INCLUDE-START:FALSE\nX-YUGA-INCLUDE-START:TRUE")).toBe(true);
+    expect(
+      yuga.recurrence(`X-YUGA-INCLUDE-START:TRUE\r\n${base.replaceAll("\n", "\r\n")}`).options
+        .includeStart
+    ).toBe(true);
+    expect(yuga.recurrence(`${base}\nX-YUGA-INCLUDE-START:FALSE`).toString()).toBe(base);
+  });
+
   it("should move the times a time zone skips forward before `bySetPos`", () => {
     const sundays = yuga.recurrence(
       "DTSTART;TZID=America/New_York:20240101T020000\n" +
