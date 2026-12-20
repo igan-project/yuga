@@ -4019,9 +4019,12 @@ const calculate = (a: Recurrence, b: Recurrence): Conflict | null => {
 
         if (pair) at = [Math.max(pair[0][0], pair[1][0]), pair[0][0], pair[1][0]];
       } else {
-        const offsets = zones.map(
-          (zone) => factory.$.offsetWindow((start + Math.min(end, 1e14)) / 2, zone)[2]!
-        ) as [number, number];
+        // NOTE: Outside the windows of the transitions the offsets are constant, so the start has them
+        // (a midpoint of a range to the end of time is one of another era).
+        const offsets = zones.map((zone) => factory.$.offsetWindow(start, zone)[2]!) as [
+          number,
+          number,
+        ];
         let from = start;
 
         // NOTE: An excluded moment of instants goes on past it.

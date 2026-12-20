@@ -5680,6 +5680,52 @@ describe("conflicts by calculation", () => {
     expect(minutely.conflicts(afterGap)).toMatchObject({ method: "calculated", conflict: true });
     expect(hooks.work).toBe(0);
   });
+
+  describe("far-future windows", () => {
+    // NOTE: The offsets of a stretch with no transition are read at its start, not its midpoint (a
+    // stretch to the end of rules this long reaches an era with the other offset).
+    it("places the first overlap at the offset of 5300 (hourly in Chatham, weekly in New York)", () => {
+      const hourly = makeRule(
+        { freq: "hourly", count: 1e8 },
+        yuga.tz("2024-01-01 00:00", "Pacific/Chatham").toISOString()
+      );
+      const weekly = makeRule(
+        { freq: "weekly", byDay: ["MO"], duration: "PT1H" },
+        yuga.tz("5300-01-01 00:00", "America/New_York").toISOString()
+      );
+      const first = weekly.next("5299-12-31");
+      const result = hourly.conflicts(weekly);
+
+      expect(first!.toISOString()).toBe("5300-01-04T05:00:00.000Z");
+      expect(result).toMatchObject({ conflict: true, decided: true, method: "calculated" });
+      expect(result.at!.toISOString()).toBe("5300-01-04T05:15:00.000Z");
+      expect(weekly.conflicts(hourly).at!.toISOString()).toBe("5300-01-04T05:15:00.000Z");
+    });
+
+    it("places the overlap of a daily rule at 9990 where the clock still has summer time", () => {
+      const long = makeRule(
+        { freq: "daily", count: 21, duration: "P1D" },
+        yuga.tz("9990-10-12 00:00", "America/New_York").toISOString()
+      );
+      const last = long.all().at(-1)!;
+      const short = makeRule(
+        { freq: "daily", count: 33 },
+        last.subtract(1, "day").add(4, "hour").toISOString()
+      );
+
+      for (const [one, other] of [
+        [long, short],
+        [short, long],
+      ] as const) {
+        const [calculated, generated] = bothPaths(one, other);
+
+        expect(calculated).toMatchObject({ conflict: true, decided: true, method: "calculated" });
+        expect(generated).toMatchObject({ conflict: true, decided: true, method: "generated" });
+        expect(calculated!.at!.toISOString()).toBe("9990-10-31T08:00:00.000Z");
+        expect(generated!.at!.toISOString()).toBe("9990-10-31T08:00:00.000Z");
+      }
+    });
+  });
 });
 
 const york = (input: string) => yuga.tz(input, "America/New_York");
