@@ -1,4 +1,4 @@
-<a href="https://yuga.igan.dev"><img src="https://yuga.igan.dev/og.png" alt="yuga: dates and times on Temporal, with the Day.js API" width="100%"></a>
+<a href="https://yuga.igan.dev"><img src="https://yuga.igan.dev/og.png" alt="yuga: a modern date and time API on Temporal" width="100%"></a>
 
 <p align="center">
   <a href="https://yuga.igan.dev"><b>DOCS</b></a>
@@ -15,7 +15,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/npm/l/yugajs" alt="MIT license"></a>
 </p>
 
-yuga is the [Day.js](https://day.js.org) API on the native [`Temporal`](https://tc39.es/proposal-temporal/) API, with time zones and every `Intl` locale built in. Immutable, ESM only.
+yuga is a modern date and time API on the native [`Temporal`](https://tc39.es/proposal-temporal/) API, drawing on [Day.js](https://day.js.org), [Luxon](https://moment.github.io/luxon/), [date-fns](https://date-fns.org) and [rrule](https://github.com/jkbrzt/rrule), with time zones and every `Intl` locale built in. Its core calls are Day.js-compatible, so most Day.js code moves over with few changes (the [differences](https://yuga.igan.dev/about/dayjs-parity/) are documented). Immutable, ESM only.
 
 ```sh
 pnpm add yugajs
@@ -30,7 +30,7 @@ yuga().tz("Asia/Tokyo").locale("fr").format("dddd D MMMM, HH:mm");
 
 [Try it in your browser](https://yuga.igan.dev/playground/), with every plugin and extension loaded.
 
-**Why not just use Temporal?** Temporal has no format tokens, throws on loose strings, and its only start of a unit is `startOfDay()`. yuga adds those, makes calendars and durations easier to work with, and keeps the Day.js API, so moving from Day.js takes far less work than a rewrite. [More on when each fits](https://yuga.igan.dev/about/why-not-temporal/).
+**Why not just use Temporal?** Temporal has no format tokens, throws on loose strings, and its only start of a unit is `startOfDay()`. yuga adds those, makes calendars and durations easier to work with, and stays Day.js-compatible in its core, so moving from Day.js takes far less work than a rewrite. [More on when each fits](https://yuga.igan.dev/about/why-not-temporal/).
 
 ## Where Day.js gets it wrong
 
@@ -76,7 +76,7 @@ Brotli size of a typical import (a zoned `add` and `format`), each bundled and m
 | date-fns (`format`, `addDays`)     | ~5 kB (~6 kB with `@date-fns/tz`) | No                             | Add-on `@date-fns/tz` | Yes (plain `Date`s) |
 | Luxon (`DateTime`)                 | ~20 kB                            | No                             | Yes, over `Intl`      | Yes                 |
 
-yuga is the largest of the small three: it spends bytes on the Day.js API, zones and `Intl` locales. Sizes are for the versions in this repo's `devDependencies`; the live numbers for every module are on [vitest.igan.dev/yuga](https://vitest.igan.dev/yuga/). No speed claims here; the benchmarks are in `benchmarks/`.
+yuga is the largest of the small three: it spends bytes on a chained API, zones and `Intl` locales. Sizes are for the versions in this repo's `devDependencies`; the live numbers for every module are on [vitest.igan.dev/yuga](https://vitest.igan.dev/yuga/). No speed claims here; the benchmarks are in `benchmarks/`.
 
 ## Requirements
 

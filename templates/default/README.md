@@ -1,6 +1,6 @@
 # yugajs playground
 
-The pull request's build of [yugajs](https://github.com/igan-project/yuga): immutable dates on `Temporal` and `Intl`, with the Day.js API.
+The pull request's build of [yugajs](https://github.com/igan-project/yuga): a modern date and time API on `Temporal` and `Intl`, with a Day.js-compatible core.
 
 ```sh
 npm install

@@ -1,7 +1,7 @@
 {
   "name": "yugajs",
   "version": "0.4.0",
-  "description": "yugajs is an immutable date / time / locale library built on Temporal and Intl, a modern ESM alternative to Day.js (and Moment.js) with the same API",
+  "description": "yugajs is a modern, immutable date / time / locale API built on Temporal and Intl, drawing on Day.js, Moment.js, Luxon, date-fns and rrule, with a Day.js-compatible core. ESM only",
   "keywords": [
     "ISO-8601",
     "calendar",
