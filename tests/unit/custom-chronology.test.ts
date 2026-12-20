@@ -1080,7 +1080,7 @@ describe.runIf(node)("customChronology hardening", () => {
 
   it("should count no months across more years than the limit", () => {
     const start = inUtc("-240000-06-01").chronology(<never>"wide-year");
-    const end = inUtc("240000-06-01").chronology(<never>"wide-year");
+    const end = inUtc("+240000-06-01").chronology(<never>"wide-year");
 
     expect(start.isValid()).toBe(true);
     expect(start.diff(end, "month")).toBeNaN();
