@@ -3009,6 +3009,13 @@ const patternIn = (recurrence: Recurrence, shape: Shape, from: number, to: numbe
     walls = [];
 
     for (const [base, step] of shape) {
+      // NOTE: A weekly rule's day of the start's week before the start (the progression begins at
+      // the first at or after it) is still one when a skipped day moves its wall clock forward to
+      // or past the start: it is read, and the epochs before the start are dropped below.
+      if (rule.f === 2 && base - step >= rule.week * 864e5 && base - step >= lowWall) {
+        walls.push(base - step);
+      }
+
       for (let at = base + Math.max(0, Math.ceil((lowWall - base) / step)) * step; at < highWall;) {
         walls.push(at);
         at += step;

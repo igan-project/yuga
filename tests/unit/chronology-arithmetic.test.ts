@@ -141,7 +141,12 @@ describe.each(
 
     yuga.chronology(calendar);
 
-    for (let day = from; day < to; day++, plain = plain.add({ days: 1 })) {
+    // NOTE: Every 5th day under mutation testing (`MUTATION`, see `vitest.mutation.config.ts`):
+    // instrumented, the whole sweep of a calendar takes over 15 s, 5 days still cover every month
+    // length, leap rule and era boundary the 400 years reach, and each mutant has its shot at one.
+    const step = import.meta.env["MUTATION"] ? 5 : 1;
+
+    for (let day = from; day < to; day += step, plain = plain.add({ days: step })) {
       const date = yuga.utc(day * 864e5);
 
       if (read(date).join() !== expected(plain).join())

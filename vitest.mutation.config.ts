@@ -10,9 +10,12 @@ export default defineConfig({
     ...unit.test,
     setupFiles: [...unit.test.setupFiles, "tests/unit/mutation-setup.ts"],
     // NOTE: Tests that sweep a cap skip when it's set: instrumented, they take over Vitest's 5 s.
-    env: { ...unit.test.env, MUTATION: "1" },
+    // NOTE: `CONFLICT_RUNS`: the random pairs of the conflicts test of `recurrence.test.ts` (800 by
+    // default), 8 s a run uninstrumented and 15 times that instrumented, over half of part 1's dry run.
+    env: { ...unit.test.env, MUTATION: "1", CONFLICT_RUNS: "100" },
     // NOTE: Instrumented, the slowest tests (the property sweeps of chronology) take longer than the
-    // default 5 s. Mutation runs only, the other projects keep 5 s.
-    testTimeout: 10_000,
+    // default 5 s, and on a busy runner than 10 s (`ethioaa`'s sweep did). Mutation runs only, the
+    // other projects keep 5 s.
+    testTimeout: 30_000,
   },
 });
