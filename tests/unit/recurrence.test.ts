@@ -7284,6 +7284,24 @@ describe("conflicts with the end of a counted rule", () => {
     );
   }, 60000);
 
+  // NOTE: The 50 years of a count end where a window of a transition is cut by the range (2074-03-30
+  // 03:30 UTC in Lord Howe, a transition 2 days after it): the occurrence of 31 March 2074 between
+  // them was counted in both ranges, so the last of 260 was 30 September 2088, not 31 December.
+  it("should not count an occurrence twice where a range of 50 years ends before a transition", () => {
+    const options = {
+      freq: "monthly",
+      interval: 3,
+      count: 260,
+      maxOccurrences: 20000,
+      byMonthDay: [-1],
+    } as const;
+    const start = yuga.tz("2024-03-30 02:30", "Australia/Lord_Howe");
+    const list = yuga.recurrence(options, start).all();
+
+    expect(list.at(-1)!.format("YYYY-MM-DDTHH:mm:ssZ")).toBe("2088-12-31T02:30:00+11:00");
+    expect(() => checkEnd(options, start)).not.toThrow();
+  });
+
   it.each([
     ["Europe/Paris", "2024-03-29 00:00", { freq: "hourly" }],
     ["Europe/Paris", "2024-03-29 00:30", { freq: "hourly", interval: 2 }],

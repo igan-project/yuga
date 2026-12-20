@@ -2584,6 +2584,12 @@ const piecesOf = (windows: number[][], from: number, to: number): [number, numbe
   let at = from;
 
   for (const [start, end] of windows) {
+    // NOTE: `windowsOf` reads the transitions up to `margin` after `to` and from `margin` before
+    // `from`: a window past the range ends it, and one before it is skipped (a piece reaching
+    // past `to` counts what the next range counts again, and `at` never goes back).
+    if (start! >= to) break;
+    if (end! <= at) continue;
+
     if (start! > at) pieces.push([at, start!, false]);
 
     pieces.push([Math.max(at, start!), Math.min(end!, to), true]);
