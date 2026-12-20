@@ -254,6 +254,9 @@ const withoutCalendar = (tag: string): string =>
 
 /**
  * A copy of a locale with the own properties of a partial one over it, without its `name`.
+ *
+ * NOTE: The descriptors are copied as they are, the non-configurable properties of a frozen custom
+ * locale stay so.
  */
 const merge = (base: yuga.Locale, partial: object): yuga.Locale =>
   Object.defineProperties(Object.create(Object.getPrototypeOf(base)), {
