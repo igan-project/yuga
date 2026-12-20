@@ -1,7 +1,7 @@
 {
   "name": "default",
   "private": true,
-  "description": "yugajs playground: immutable dates on Temporal and Intl, with the Day.js API.",
+  "description": "yugajs playground: a modern date and time API on Temporal and Intl, with a Day.js-compatible core.",
   "type": "module",
   "scripts": {
     "start": "tsx index.ts",

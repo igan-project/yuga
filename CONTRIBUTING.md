@@ -1,6 +1,6 @@
 # Contributing to yuga
 
-Thanks for helping. yuga is the Day.js API on the native `Temporal` API; most work is a bug fix, a Day.js difference, or an extension or plugin.
+Thanks for helping. yuga is a modern date and time API on the native `Temporal` API, with a Day.js-compatible core; most work is a bug fix, a Day.js difference, or an extension or plugin.
 
 ## Setup
 
