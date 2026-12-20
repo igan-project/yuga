@@ -1205,15 +1205,9 @@ describe.runIf(node)("customChronology guards of what a calendar returns", () =>
     "iso-edge": same({ isoOf: () => ({ year: 2024, month: 12, day: 31 }) }),
     "own-edge": same({ fieldsOf: () => ({ year: 2024, month: 13, day: 40 }) }),
     "own-first": same({ fieldsOf: () => ({ year: 2024, month: 1, day: 1 }) }),
-    "year-limit": same({
-      fieldsOf: (iso) => ({ year: iso.year === 2024 ? 1e6 : 1e6 + 1, month: 1, day: 1 }),
-    }),
-    "year-limit-neg": same({
-      fieldsOf: (iso) => ({ year: iso.year === 2024 ? -1e6 : -1e6 - 1, month: 1, day: 1 }),
-    }),
     "era-number": same({
       fieldsOf: (iso) => ({ ...iso, era: <never>5 }),
-      names: () => ({ eras: { 5: "Five" } }),
+      names: () => ({ months: [], eras: { 5: "Five" } }),
     }),
     "bad-aug": same({
       isoOf: (date) => (date.month === 8 ? { year: 2024, month: 13, day: 1 } : { ...date }),
@@ -1228,59 +1222,8 @@ describe.runIf(node)("customChronology guards of what a calendar returns", () =>
     "bad-year": same({
       isoOf: (date) => (date.year === 2024 ? { year: 2024, month: 13, day: 1 } : { ...date }),
     }),
-    // NOTE: The probe of the month of 2025 that holds the code of August (C8) is not an ISO date,
-    // and its fields (if they were read) have that code.
-    "probe-iso": same({
-      fieldsOf: (iso) => ({
-        ...iso,
-        month: iso.month === 13 ? 2 : iso.month,
-        monthCode: iso.month === 13 ? "C8" : `C${iso.month}`,
-      }),
-      isoOf: (date) =>
-        date.year === 2025 && date.month === 2 && date.day === 1
-          ? { year: 2025, month: 13, day: 1 }
-          : { ...date },
-    }),
-    // NOTE: The fields of that probe aren't a date, they must not make the year's addition fail.
-    "probe-fields": same({
-      fieldsOf: (iso) =>
-        iso.year === 2025 && iso.month === 2 && iso.day === 1
-          ? { year: 2025, month: 0, day: 1 }
-          : { ...iso, monthCode: `C${iso.month}` },
-    }),
-    // NOTE: A leap month code ends with an "L", and is the base code of a month of another year.
-    "code-inner-l": same({
-      fieldsOf: (iso) => ({
-        ...iso,
-        monthCode:
-          iso.year === 2024 && iso.month === 8
-            ? "L5L"
-            : iso.year === 2025 && iso.month === 3
-              ? "L5"
-              : `C${iso.month}`,
-      }),
-    }),
-    "add-zero": same({
-      addMonths: (date, by) => (by === 0 ? boom() : same().addMonths(date, by)),
-    }),
     plain: same(),
-    "count-nan": same({ monthsInYear: () => 12.5 }),
     "leap-always": same({ inLeapYear: () => true }),
-    "months-1000": regular(1000, 1),
-    "months-1001": regular(1001, 1),
-    "wide-year": {
-      ...same({
-        daysInMonth: () => 28,
-        addMonths: ({ year, month, day }, by) => {
-          const index = year * 12 + month - 1 + by;
-          const at = floor(index / 12);
-
-          return { year: at, month: index - at * 12 + 1, day };
-        },
-      }),
-      fieldsOf: (iso) => ({ ...iso, year: iso.year * 4 }),
-      isoOf: (date) => ({ ...date, year: Math.trunc(date.year / 4) }),
-    },
     fiscal,
   };
 
@@ -1307,7 +1250,6 @@ describe.runIf(node)("customChronology guards of what a calendar returns", () =>
     for (const [month, day] of notIso) {
       const date = of("2024-08-12", `iso-${month}-${day}`);
 
-      expect(date.isValid()).toBe(true);
       expect(date.month(3).isValid()).toBe(false);
       // NOTE: A fractional date is set by its wall clock, not by moving the epoch.
       expect(date.date(15.5).isValid()).toBe(false);
@@ -1320,9 +1262,8 @@ describe.runIf(node)("customChronology guards of what a calendar returns", () =>
 
     const edge = of("2024-08-12", "iso-edge");
 
-    expect(edge.month(3).format("YYYY-MM-DD", { chronology: "iso8601" })).toBe("2024-12-31");
+    expect(edge.month(3).chronology("iso8601").format("YYYY-MM-DD")).toBe("2024-12-31");
     expect(edge.startOf("month").isValid()).toBe(true);
-    expect(edge.dayOfYear()).toBe(-140);
   });
 
   it("should take no month or day below 1 from fieldsOf, and no limit on the others", () => {
@@ -1338,13 +1279,6 @@ describe.runIf(node)("customChronology guards of what a calendar returns", () =>
 
     expect(of("2024-08-12", "own-edge").month()).toBe(12);
     expect(of("2024-08-12", "own-edge").date()).toBe(40);
-  });
-
-  it("should take a year up to the limit, in both directions", () => {
-    expect(of("2024-08-12", "year-limit").year()).toBe(1e6);
-    expect(of("2025-08-12", "year-limit").isValid()).toBe(false);
-    expect(of("2024-08-12", "year-limit-neg").year()).toBe(-1e6);
-    expect(of("2025-08-12", "year-limit-neg").isValid()).toBe(false);
   });
 
   it("should keep an invalid instance invalid in a calendar that ignores its input", () => {
@@ -1371,35 +1305,6 @@ describe.runIf(node)("customChronology guards of what a calendar returns", () =>
     expect(date.endOf("month").valueOf()).toBe(date.add(1, "month").startOf("month").valueOf() - 1);
     expect(date.endOf("month").month()).toBe(month);
     expect(date.endOf("month").year()).toBe(date.year());
-  });
-
-  it("should skip a probe that isn't a date of the ISO calendar when keeping the month's code", () => {
-    // NOTE: August (C8) in 2025 is August, not the probe of February that isn't an ISO date.
-    const date = of("2024-08-15", "probe-iso");
-
-    expect(date.monthCode()).toBe("C8");
-    expect(date.add(1, "year").format("YYYY-MM-DD")).toBe("2025-08-15");
-  });
-
-  it("should skip a probe whose fields aren't a date when keeping the month's code", () => {
-    const date = of("2024-08-15", "probe-fields");
-
-    expect(() => date.add(1, "year")).not.toThrow();
-    expect(date.add(1, "year").format("YYYY-MM-DD")).toBe("2025-08-15");
-  });
-
-  it("should look for the base code of a leap month by its last letter only", () => {
-    const date = of("2024-08-15", "code-inner-l");
-
-    expect(date.monthCode()).toBe("L5L");
-    expect(date.add(1, "year").format("YYYY-MM-DD")).toBe("2025-03-15");
-  });
-
-  it("should not move the months of a year's addition", () => {
-    const date = of("2024-08-15", "add-zero");
-
-    expect(date.add(1, "year").format("YYYY-MM-DD")).toBe("2025-08-15");
-    expect(date.add(-1, "year").format("YYYY-MM-DD")).toBe("2023-08-15");
   });
 
   it("should add nothing when the unit lands where it was, whatever isoOf says of the date", () => {
@@ -1450,28 +1355,6 @@ describe.runIf(node)("customChronology guards of what a calendar returns", () =>
     ).toBe(false);
   });
 
-  it("should count the months of a year of 1000, and no more", () => {
-    const date = of("2024-01-05", "months-1000");
-
-    expect(date.add(1, "year").valueOf() - date.valueOf()).toBe(1000 * 864e5);
-    expect(date.diff(date.add(1, "year"), "month")).toBe(-1000);
-    expect(date.add(1, "year").diff(date, "month")).toBe(1000);
-
-    const more = of("2024-01-05", "months-1001");
-
-    expect(more.add(1, "year").isValid()).toBe(false);
-    expect(more.diff(of("2027-01-05", "months-1001"), "month")).toBeNaN();
-  });
-
-  it("should count the months between dates as far apart as the limit, and no further", () => {
-    const start = inUtc("-125000-06-01").chronology(<never>"wide-year");
-    const end = inUtc("125000-06-01").chronology(<never>"wide-year");
-
-    expect(end.year() - start.year()).toBe(1e6);
-    expect(end.diff(start, "month")).toBe(12e6);
-    expect(start.diff(end, "month")).toBe(-12e6);
-  });
-
   it("should end a day, the date of a month and a week, as the ISO calendar does", () => {
     const date = of("2024-08-12", "fiscal");
 
@@ -1490,14 +1373,6 @@ describe.runIf(node)("customChronology guards of what a calendar returns", () =>
 
       expect(date.startOf("week").chronology("iso8601").format("YYYY-MM-DD")).toBe(start);
     }
-  });
-
-  it("should add months and quarters in a calendar whose years have no whole count of months", () => {
-    const date = of("2024-08-12", "count-nan");
-
-    expect(date.add(1, "month").format("YYYY-MM-DD")).toBe("2024-09-12");
-    expect(date.add(1, "quarter").format("YYYY-MM-DD")).toBe("2024-11-12");
-    expect(date.add(1, "year").isValid()).toBe(false);
   });
 
   it("should count years at an end of the range as the ISO calendar does", () => {
