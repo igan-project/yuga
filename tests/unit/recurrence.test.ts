@@ -7646,6 +7646,18 @@ describe("RSCALE and SKIP (RFC 7529)", () => {
     ).toBe(2);
   });
 
+  it("should list a 31st moved forward onto the start from the month before it", () => {
+    const rule = yuga.recurrence(
+      "DTSTART;TZID=UTC:20231113T090000\nRRULE:RSCALE=CHINESE;FREQ=MONTHLY;SKIP=FORWARD;UNTIL=20251231T235959Z;BYMONTHDAY=31"
+    );
+    const days = isoDays(rule.all());
+
+    // NOTE: The 13th of November 2023 is the 1st of Chinese month 10, where the 29-day month 9's
+    // missing 31st lands.
+    expect(days.slice(0, 4)).toEqual(["2023-11-13", "2023-12-13", "2024-01-11", "2024-02-10"]);
+    expect(new Set(days).size).toBe(days.length);
+  });
+
   it("should count BYYEARDAY in the calendar's year, up to its longest", () => {
     for (const [scale, years] of [
       ["hebrew", [367, 383, 385, -385, -354]],
@@ -7742,7 +7754,20 @@ describe("RSCALE and SKIP (RFC 7529)", () => {
         return;
       }
 
-      const own = isoDays(yuga.recurrence(rule).all());
+      let own = isoDays(yuga.recurrence(rule).all());
+      const first = `${date.slice(0, 4)}-${date.slice(4, 6)}-${date.slice(6)}`;
+      const scale = /RSCALE=(\w+)/.exec(text)?.[1]?.toLowerCase() ?? "";
+
+      // NOTE: rrule-temporal walks the months from the start's, so it never reads the month before
+      // it: a 31st that month lacks, moved forward to the 1st of the start's month, is an occurrence
+      // (RFC 7529: the start is one when it is the rule's date) it leaves out.
+      if (
+        text.includes("SKIP=FORWARD") &&
+        own[0] === first &&
+        !listed.includes(first) &&
+        Temporal.PlainDate.from(first).withCalendar(scale).day === 1
+      )
+        own = own.slice(1);
 
       // NOTE: rrule-temporal lists the start whether or not it matches.
       expect(own).toEqual(
