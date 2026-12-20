@@ -2152,7 +2152,8 @@ describe("A rejected locale tag", () => {
   // locale English and set the Hebrew calendar.
   it.each<[string, yuga.Locale | undefined]>([
     ["!!-u-ca-hebrew", undefined],
-    ["en-u-ca-persian", <yuga.Locale>(<unknown>{ notALocale: true })],
+    // NOTE: A plain object merges over the locale (see below); an array is still ignored.
+    ["en-u-ca-persian", <yuga.Locale>(<unknown>[])],
     ["xx-u-ca-hebrew", undefined],
   ])("should keep the chronology for %j", (tag, object) => {
     const date = yuga.utc("2024-05-15").locale("de").chronology("roc");
@@ -2165,6 +2166,11 @@ describe("A rejected locale tag", () => {
     ]);
     // NOTE: Without the object `"en-u-ca-persian"` resolves.
     expect(yuga("2024-05-15", { locale: tag }).chronology()).toBe(object ? "persian" : "iso8601");
+  });
+
+  it("should set the chronology of a tag a partial object merges over", () => {
+    expect(yuga.locale("en-u-ca-persian", <yuga.Locale>(<unknown>{ notALocale: true }))).toBe("en");
+    expect(yuga.chronology()).toBe("persian");
   });
 
   it("should set the chronology of a tag it resolves", () => {
