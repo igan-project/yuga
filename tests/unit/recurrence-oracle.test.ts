@@ -303,7 +303,9 @@ describe("Against rrule-temporal", () => {
 
       if (
         expected &&
-        !nearGap(actual, zone) &&
+        // NOTE: The rule's own occurrences too: an excluded one in a gap is not among the actual
+        // ones, and rrule-temporal skips it (and counts the next) all the same.
+        !nearGap([...actual, ...occurrences], zone) &&
         !candidatesNearGap(`${start}\nRRULE:${rule}`, freq, zone, first!, last!)
       ) {
         expect(actual).toEqual(expected);
