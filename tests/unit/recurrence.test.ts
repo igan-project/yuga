@@ -3747,6 +3747,51 @@ describe("conflicts", () => {
       }
     );
 
+    it.each([
+      ["America/Inuvik", "1952-12-01 00:00", "1953-01-01T04:00:00Z"],
+      ["America/Cambridge_Bay", "1919-11-28 00:00", "1920-01-01T04:30:00Z"],
+    ])(
+      "should reach the day of %s from %s where the clock went back many hours",
+      (zone, text, instant) => {
+        const day = yuga.recurrence(
+          { freq: "daily", allDay: true, count: 34 },
+          yuga.tz(text, zone)
+        );
+        const other = yuga.recurrence({ freq: "daily", count: 38 }, new Date(instant));
+
+        for (const [x, y] of [
+          [day, other],
+          [other, day],
+        ]) {
+          for (const result of bothPaths(x!, y!)) {
+            expect(result).toMatchObject({ conflict: true, decided: true });
+            expect(result.at!.toISOString()).toBe(new Date(instant).toISOString());
+          }
+        }
+      }
+    );
+
+    it.each(["P340D", "P365D", "P366D"])(
+      "should decide a rule of a %s duration that meets a later one, in a zone and in UTC",
+      (duration) => {
+        for (const zone of ["America/New_York", "UTC"]) {
+          const long = yuga.recurrence(
+            { freq: "yearly", duration, count: 40 },
+            yuga.tz("2024-01-01 10:00", zone)
+          );
+          const hour = yuga.recurrence(
+            { freq: "yearly", duration: "PT1H", count: 40 },
+            yuga.tz("2025-08-01 10:00", zone)
+          );
+
+          for (const result of [...bothPaths(long, hour), ...bothPaths(hour, long)]) {
+            expect(result).toMatchObject({ conflict: true, decided: true });
+            expect(result.at!.valueOf()).toBe(yuga.tz("2025-08-01 10:00", zone).valueOf());
+          }
+        }
+      }
+    );
+
     it("should let an explicit duration win over the day of an all-day rule", () => {
       const short = makeRule(
         { freq: "weekly", byDay: ["MO"], allDay: true, duration: "PT2H" },

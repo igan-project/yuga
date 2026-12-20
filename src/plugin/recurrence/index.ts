@@ -2522,9 +2522,8 @@ const endOf$ = (rule: Recurrence, instance: yugaType.Yuga): number => {
   if (!days) return instance.$e + ms;
 
   const next = instance.add(days, "d");
-  const end = (rule.$u ? next : next.startOf("day")).$e;
 
-  return (end === end ? end : instance.$e + days * 864e5) + ms;
+  return (rule.$u ? next : next.startOf("day")).$e + ms;
 };
 
 /**
@@ -3763,6 +3762,52 @@ const arcsMeet = (listA: [number, number][], listB: [number, number][]): boolean
 };
 
 /**
+ * The clock changes of a zone up to the year 2100, `[epoch, shift]` (the offset before less the one
+ * after: positive where the clock goes back), by zone.
+ */
+const changes = new Map<string, [number, number][]>();
+
+const changesOf = (zone: string): [number, number][] => {
+  let list = changes.get(zone);
+
+  if (!list) {
+    list = [];
+    changes.set(zone, list);
+
+    let window = factory.$.offsetWindow(-8.64e15, zone);
+
+    while (window[1]! < 4.1e12) {
+      const next = factory.$.offsetWindow(window[1]!, zone);
+
+      list.push([window[1]!, window[2]! - next[2]!]);
+      window = next;
+    }
+  }
+
+  return list;
+};
+
+/**
+ * The most that a window of `days` calendar days in a zone is longer than the days in time: the
+ * clock changes back within it (and a day after it, to be sure), the most of any start.
+ */
+const dropOf = (zone: string, days: number): number => {
+  const list = changesOf(zone);
+  let most = 0;
+
+  for (let i = 0, j = 0, sum = 0; i < list.length; i++) {
+    for (; j < list.length && list[j]![0] - list[i]![0] <= (days + 1) * 864e5; j++) {
+      sum += Math.max(0, list[j]![1]);
+    }
+
+    most = Math.max(most, sum);
+    sum -= Math.max(0, list[i]![1]);
+  }
+
+  return most;
+};
+
+/**
  * The first conflict of two rules by calculation (see `shapeOf`), `null` when it can't (the rules
  * are generated).
  */
@@ -3799,14 +3844,17 @@ const calculate = (a: Recurrence, b: Recurrence): Conflict | null => {
   const zones = rules.map(({ $r }) => $r.zone ?? factory.tz.guess());
   const result: Conflict = { conflict: false, decided: true, at: null, method: "calculated" };
   const found: [number, yugaType.Yuga][] = [];
-  // NOTE: A window of days is longer than its total by the shift of a clock change in it (a day
-  // added in a time zone, up to 2 hours a day, a 25-hour day), so the reads that look for it
-  // read that further.
-  const grown: [number, number] = [totals[0] + daysA * 72e5, totals[1] + daysB * 72e5];
+  // NOTE: A window of days is longer than its total by the clock changes in it (a day added in a
+  // time zone, a 25-hour day, a 32-hour day where the clock went back 8 hours), so the reads that
+  // look for it read that further.
+  const grown: [number, number] = [
+    totals[0] + (daysA ? dropOf(zones[0]!, daysA) : 0),
+    totals[1] + (daysB ? dropOf(zones[1]!, daysB) : 0),
+  ];
   const reach = Math.max(...grown);
 
   // NOTE: Windows of over a year are read for too many moments: generated.
-  if (reach > 366 * 864e5) return giveUp();
+  if (Math.max(...totals) > 366 * 864e5) return giveUp();
 
   const lo = Math.max(a.$r.start, b.$r.start);
   // NOTE: The later one of a pair is at most `reach` after the end of the shorter rule.
