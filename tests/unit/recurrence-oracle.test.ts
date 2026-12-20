@@ -192,7 +192,7 @@ describe("Against rrule-temporal", () => {
     ],
   })(
     "all() with a COUNT, and its toString read back",
-    ({ zone, start, rule }, count) => {
+    ({ freq, zone, start, rule }, count) => {
       if (rule.includes("BYWEEKNO")) return;
 
       const text = `${start}\nRRULE:${rule};COUNT=${count}`;
@@ -205,7 +205,21 @@ describe("Against rrule-temporal", () => {
 
       const expected = theirs(() => new RRuleTemporal({ rruleString: text, ...caps }).all());
 
-      if (expected && !nearGap(actual, zone)) expect(actual).toEqual(expected);
+      // NOTE: A time in a gap yugajs counts and rrule-temporal skips shifts a `BYSETPOS` pick, even
+      // when no occurrence is near the gap (`BYDAY=MO,SU;BYSETPOS=-2` in Paris, 1995-03-20).
+      if (
+        expected &&
+        !nearGap(actual, zone) &&
+        !candidatesNearGap(
+          `${start}\nRRULE:${rule}`,
+          freq,
+          zone,
+          Date.parse(actual[0]!),
+          Date.parse(actual.at(-1)!)
+        )
+      ) {
+        expect(actual).toEqual(expected);
+      }
       expect(ours(() => yuga.recurrence(recurrenceRule.toString()).all())).toEqual(actual);
     },
     60_000
