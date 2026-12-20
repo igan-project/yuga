@@ -178,7 +178,7 @@ describe("Recurrence", () => {
   it("should recur in the ISO calendar with a calendar set", () => {
     yuga.chronology("persian");
 
-    const rule = yuga.recurrence({ freq: "daily", count: 3 }, yuga.utc("2024-03-20T10:00:00"));
+    const rule = yuga.recurrence({ frequency: "daily", count: 3 }, yuga.utc("2024-03-20T10:00:00"));
 
     expect(rule.all().map((date) => date.toISOString())).toEqual([
       "2024-03-20T10:00:00.000Z",
@@ -190,7 +190,7 @@ describe("Recurrence", () => {
     expect(rule.previous("2024-03-22T00:00:00Z")?.toISOString()).toBe("2024-03-21T10:00:00.000Z");
 
     const monthly = yuga.recurrence({
-      freq: "monthly",
+      frequency: "monthly",
       count: 3,
       start: yuga.utc("2024-01-31T10:00:00").chronology("hebrew"),
     });

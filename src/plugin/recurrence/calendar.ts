@@ -13,9 +13,9 @@ type CalendarMonth = { first: number; length: number; num: number; leap: boolean
 type CalendarYear = { year: number; first: number; end: number; months: CalendarMonth[] };
 
 /**
- * The view of a calendar the expansion of `rscale` reads: days since the Unix Epoch (of the wall
- * date, whatever the time zone) to the calendar's year, ordinal month (from 0) and date, and the
- * months of a year.
+ * The view of a calendar the expansion of a rule's `calendar` reads: days since the Unix Epoch (of
+ * the wall date, whatever the time zone) to the calendar's year, ordinal month (from 0) and date,
+ * and the months of a year.
  */
 export type Calendar = {
   id: string;
@@ -78,9 +78,9 @@ const PlainDate = () => (<{ Temporal: typeof Temporal }>(<unknown>globalThis)).T
 const dayOf = (instance: yugaType.Yuga) => Math.floor(instance.$e / 864e5);
 
 /**
- * The calendar a `rscale` names (case-insensitive, with the CLDR aliases), `undefined` when it
- * can't be used: `yugajs/extension/chronology` isn't installed, or the id is unknown. Gregorian
- * always works.
+ * The calendar an id names (case-insensitive, with the CLDR aliases), `undefined` when it can't be
+ * used: `yugajs/extension/chronology` isn't installed, or the id is unknown. Gregorian always
+ * works.
  *
  * NOTE: A calendar's days are read through instances of the chronology at noon UTC (the calendar
  * date of a wall day doesn't depend on the time zone), so the arithmetic is the chronology's own,

@@ -8,27 +8,27 @@ yuga.plug(recurrence);
 
 const start = yuga.tz("2024-01-01 09:00", "Europe/Paris");
 const options: yuga.RecurrenceOptions = {
-  freq: "weekly",
+  frequency: "weekly",
   interval: 2,
   count: 10,
   until: "2025-01-01",
   byMonth: [1, 2],
-  byWeekNo: -1,
+  byWeekNumber: -1,
   byYearDay: [1, -1],
   byMonthDay: 15,
-  byDay: ["MO", "-1FR", { weekday: 5, n: -1 }],
+  byDay: ["monday", { weekday: "friday", nth: -1 }, { weekday: 5, nth: -1 }],
   byHour: 9,
   byMinute: [0, 30],
   bySecond: 0,
-  bySetPos: -1,
-  weekStart: "SU",
+  byPosition: -1,
+  weekStart: "sunday",
   dates: ["2024-02-01", start],
   except: [new Date()],
   includeStart: true,
   allDay: false,
-  maxIterations: 100,
-  maxCandidates: 1000,
-  maxOccurrences: 500,
+  maximumIterations: 100,
+  maximumCandidates: 1000,
+  maximumOccurrences: 500,
 };
 const rule: yuga.Recurrence = yuga.recurrence(options, start);
 const fromText: yuga.Recurrence = yuga.recurrence(
@@ -61,23 +61,23 @@ export const rules: yuga.Recurrence[] = [
   rule.tz("Asia/Tokyo"),
   rule.tz("Asia/Tokyo", true),
   rule.locale("fr"),
-  yuga.recurrence({ freq: "day" }),
+  yuga.recurrence({ frequency: "day" }),
   yuga.recurrence("FREQ=DAILY", start),
   // strict: RFC 5545 only, for text and for options
   yuga.recurrence("FREQ=DAILY", start, true),
   yuga.recurrence("DTSTART:20240101T090000Z\nRRULE:FREQ=DAILY", undefined, false),
-  yuga.recurrence({ freq: "day" }, start, true),
+  yuga.recurrence({ frequency: "day" }, start, true),
 ];
 // @ts-expect-error -- `strict` is a boolean.
 yuga.recurrence("FREQ=DAILY", start, "strict");
 export const normalized: yuga.RecurrenceRule = rule.options;
 // the duration is a number of milliseconds, ISO 8601 text or a duration, and reads as a duration (the duration plugin is plugged here)
 export const lasts: (yuga.Duration | null)[] = [
-  yuga.recurrence({ freq: "day", duration: 36e5 }).duration,
-  yuga.recurrence({ freq: "day", duration: "P1D" }).duration,
-  yuga.recurrence({ freq: "day", duration: yuga.duration({ hours: 1 }) }).duration,
+  yuga.recurrence({ frequency: "day", duration: 36e5 }).duration,
+  yuga.recurrence({ frequency: "day", duration: "P1D" }).duration,
+  yuga.recurrence({ frequency: "day", duration: yuga.duration({ hours: 1 }) }).duration,
 ];
-export const frequency: yuga.RecurrenceFrequency = rule.options.freq;
+export const frequency: yuga.RecurrenceFrequency = rule.options.frequency;
 export const weekStart: yuga.RecurrenceWeekday = rule.options.weekStart;
 // NOTE: An unset option is `null`, and the options read back.
 export const unset: [number | null, yuga.Yuga | null, readonly yuga.RecurrenceDay[] | null] = [
@@ -86,12 +86,30 @@ export const unset: [number | null, yuga.Yuga | null, readonly yuga.RecurrenceDa
   rule.options.byDay,
 ];
 export const readBack: yuga.Recurrence = yuga.recurrence(rule.options);
-export const nulls: yuga.Recurrence = yuga.recurrence({ freq: "daily", count: null, byDay: null });
+export const nulls: yuga.Recurrence = yuga.recurrence({
+  frequency: "daily",
+  count: null,
+  byDay: null,
+});
 
 // @ts-expect-error a frequency is required
 yuga.recurrence({ count: 1 });
 // @ts-expect-error not a weekday
-yuga.recurrence({ freq: "weekly", weekStart: "XX" });
+yuga.recurrence({ frequency: "weekly", weekStart: "XX" });
+// @ts-expect-error RFC 5545's code is not a weekday
+yuga.recurrence({ frequency: "weekly", weekStart: "MO" });
+// @ts-expect-error RFC 5545's code is not a weekday
+yuga.recurrence({ frequency: "weekly", byDay: "2MO" });
+// @ts-expect-error the options are not abbreviated
+yuga.recurrence({ freq: "weekly" });
+// @ts-expect-error the options are not abbreviated
+yuga.recurrence({ frequency: "weekly", bySetPos: 1 });
+// @ts-expect-error the options are not abbreviated
+yuga.recurrence({ frequency: "weekly", byWeekNo: 1 });
+// @ts-expect-error the options are not abbreviated
+yuga.recurrence({ frequency: "weekly", rscale: "hebrew" });
+// @ts-expect-error the options are not abbreviated
+yuga.recurrence({ frequency: "weekly", maxOccurrences: 1 });
 // @ts-expect-error `toJSON` is `null` for an invalid rule
 export const json: string = rule.toJSON();
 // @ts-expect-error the options are read-only
@@ -103,59 +121,75 @@ const wide: number = Math.random();
 const wides: number[] = [wide];
 export const ranged: yuga.Recurrence[] = [
   yuga.recurrence({
-    freq: "yearly",
+    frequency: "yearly",
     byMonth: [1, 12],
     byHour: 23,
     byMinute: [0, 59],
     bySecond: 0,
-    byDay: [{ weekday: 0 }, { weekday: 6, n: -1 }],
+    byDay: [{ weekday: 0 }, { weekday: 6, nth: -1 }],
   }),
-  yuga.recurrence({ freq: "daily", byMonth: wide, byHour: wides, byMinute: wide, bySecond: wides }),
-  yuga.recurrence({ freq: "weekly", byDay: { weekday: wide } }),
-  yuga.recurrence({ freq: "daily", byMinute: [0, 30], bySecond: [0, 1] }),
-  yuga.recurrence({ freq: "daily" }).with({ byHour: [9, 17], byMonth: null }),
-  yuga.recurrence({ freq: "daily" }).with({ byHour: wide }),
+  yuga.recurrence({
+    frequency: "daily",
+    byMonth: wide,
+    byHour: wides,
+    byMinute: wide,
+    bySecond: wides,
+  }),
+  yuga.recurrence({ frequency: "weekly", byDay: { weekday: wide } }),
+  yuga.recurrence({ frequency: "daily", byMinute: [0, 30], bySecond: [0, 1] }),
+  yuga.recurrence({ frequency: "daily" }).with({ byHour: [9, 17], byMonth: null }),
+  yuga.recurrence({ frequency: "daily" }).with({ byHour: wide }),
 ];
-export const wideOptions: yuga.RecurrenceOptions = { freq: "daily", byMonth: 13, byHour: wide };
+export const wideOptions: yuga.RecurrenceOptions = {
+  frequency: "daily",
+  byMonth: 13,
+  byHour: wide,
+};
 export const day: yuga.RecurrenceDay = { weekday: wide };
 // @ts-expect-error months are 1 to 12
-yuga.recurrence({ freq: "yearly", byMonth: 0 });
+yuga.recurrence({ frequency: "yearly", byMonth: 0 });
 // @ts-expect-error months are 1 to 12
-yuga.recurrence({ freq: "yearly", byMonth: [1, 14] });
+yuga.recurrence({ frequency: "yearly", byMonth: [1, 14] });
 // RFC 7529: a leap month, a calendar and what to do with a date it doesn't have.
 export const scaled = yuga.recurrence({
-  freq: "yearly",
-  rscale: "hebrew",
+  frequency: "yearly",
+  calendar: "hebrew",
   skip: "forward",
   byMonth: [5, { month: 5, leap: true }],
 });
 export const skipped: "omit" | "backward" | "forward" = scaled.options.skip;
-export const scale: string | null = scaled.options.rscale;
-yuga.recurrence({ freq: "yearly", rscale: "hebrew", byMonth: { month: 5, leap: false } });
+export const scale: string | null = scaled.options.calendar;
+yuga.recurrence({ frequency: "yearly", calendar: "hebrew", byMonth: { month: 5, leap: false } });
 // @ts-expect-error `leap` is a boolean
-yuga.recurrence({ freq: "yearly", rscale: "hebrew", byMonth: { month: 5, leap: "yes" } });
+yuga.recurrence({ frequency: "yearly", calendar: "hebrew", byMonth: { month: 5, leap: "yes" } });
 // @ts-expect-error not a skip
-yuga.recurrence({ freq: "yearly", rscale: "hebrew", skip: "sideways" });
+yuga.recurrence({ frequency: "yearly", calendar: "hebrew", skip: "sideways" });
 // @ts-expect-error hours are 0 to 23
-yuga.recurrence({ freq: "daily", byHour: 24 });
+yuga.recurrence({ frequency: "daily", byHour: 24 });
 // @ts-expect-error hours are 0 to 23
-yuga.recurrence({ freq: "daily", byHour: [9, -1] });
+yuga.recurrence({ frequency: "daily", byHour: [9, -1] });
 // @ts-expect-error minutes are 0 to 59
-yuga.recurrence({ freq: "daily", byMinute: 60 });
+yuga.recurrence({ frequency: "daily", byMinute: 60 });
 // @ts-expect-error seconds are 0 to 59
-yuga.recurrence({ freq: "daily", bySecond: [0, 60] });
+yuga.recurrence({ frequency: "daily", bySecond: [0, 60] });
 // @ts-expect-error minutes are checked apart from the seconds
-yuga.recurrence({ freq: "daily", byMinute: [60], bySecond: 0 });
+yuga.recurrence({ frequency: "daily", byMinute: [60], bySecond: 0 });
 // @ts-expect-error a weekday is 0 to 6
-yuga.recurrence({ freq: "weekly", byDay: { weekday: 7 } });
+yuga.recurrence({ frequency: "weekly", byDay: { weekday: 7 } });
 // @ts-expect-error a weekday is 0 to 6
-yuga.recurrence({ freq: "weekly", byDay: ["MO", { weekday: -1, n: 1 }] });
+yuga.recurrence({ frequency: "weekly", byDay: ["monday", { weekday: -1, nth: 1 }] });
 // @ts-expect-error hours are 0 to 23
-yuga.recurrence({ freq: "daily" }).with({ byHour: 24 });
+yuga.recurrence({ frequency: "daily" }).with({ byHour: 24 });
 // @ts-expect-error a month is a number
-yuga.recurrence({ freq: "yearly", byMonth: "1" });
+yuga.recurrence({ frequency: "yearly", byMonth: "1" });
 // Not ranged: the week numbers, days of the year and of the month, and set positions.
-yuga.recurrence({ freq: "yearly", byWeekNo: 60, byYearDay: 400, byMonthDay: 40, bySetPos: 9 });
+yuga.recurrence({
+  frequency: "yearly",
+  byWeekNumber: 60,
+  byYearDay: 400,
+  byMonthDay: 40,
+  byPosition: 9,
+});
 
 // `isValid()` narrows: `toJSON` isn't `null` after it.
 export const checkedJson: string | null = rule.isValid() ? rule.toJSON() : null;

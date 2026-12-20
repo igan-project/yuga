@@ -73,7 +73,7 @@ declare module "yugajs" {
        * week are the same in every calendar. These are ISO's: the weeks (`week()`, `isoWeek()`,
        * `weekYear()`, the `W` and `w` tokens), `toPlainDate()`, `toTemporal()`, `toString()`, the
        * default `format()` and the dates of the recurrences of `yugajs/plugin/recurrence` (its
-       * rules recur in the ISO calendar, or in another one with `rscale`, RFC 7529), `diff(…,
+       * rules recur in the ISO calendar, or in another one with `calendar`, RFC 7529), `diff(…,
        * "year")` is whole months over 12 (the months are the calendar's), and `exact: true` counts
        * ISO months. In the repeated hour of a fall back, setting a date keeps the earlier offset. A
        * two-digit `YY` of a parsed format is read as a year of the ISO century (`"03"` is the year
