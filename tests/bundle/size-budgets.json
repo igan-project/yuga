@@ -1,5 +1,5 @@
 {
-  "index": 9350,
+  "index": 9400,
   "extension/advanced-format": 340,
   "extension/array-support": 200,
   "extension/big-int-support": 130,
@@ -31,7 +31,7 @@
   "plugin/duration": 2400,
   "plugin/duration-format": 2900,
   "plugin/interval": 3350,
-  "plugin/locale-data": 480,
+  "plugin/locale-data": 520,
   "plugin/min-max": 270,
   "plugin/observable": 1200,
   "plugin/parse-format": 2000,
