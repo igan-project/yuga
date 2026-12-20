@@ -256,8 +256,8 @@ declare module "yugajs" {
       /**
        * The start is an occurrence even when it doesn't match the rule (it counts toward `count`),
        * rrule-temporal's `includeDtstart`. RFC 5545 has no part for it: `toString` writes it as the
-       * experimental line `X-YUGA-INCLUDE-START:TRUE` (nothing when `false`), which the text reads
-       * back, the same as any other reader skips it.
+       * experimental line `X-YUGA-INCLUDE-START:TRUE` (nothing when `false`): `yuga.recurrence`
+       * reads it back, and other readers skip it.
        */
       includeStart?: boolean;
       /**
@@ -536,8 +536,8 @@ declare module "yugajs" {
       /**
        * The iCalendar lines (`DTSTART`, `RRULE`, `RDATE`, `EXDATE` and `DURATION`, as `PT1H30M`,
        * and `X-YUGA-INCLUDE-START:TRUE` with `includeStart`), which `yuga.recurrence` reads back. A
-       * time zone is a `TZID` (none for the system's, `Z` for UTC). `"Invalid Recurrence"` for an
-       * invalid rule.
+       * time zone is a `TZID` (none for the system's, `Z` for UTC, but `TZID=UTC` for all-day
+       * dates, which have no `Z`). `"Invalid Recurrence"` for an invalid rule.
        */
       toString(): string;
       /**
@@ -1922,8 +1922,10 @@ class Recurrence {
     const { start, until, allDay, freq, interval, count, weekStart, dates, except, duration } =
       options;
     const zone = start.$z;
-    // NOTE: A time zone is a `TZID`, except UTC (a `Z`) and the system's (floating times).
-    const params = (allDay ? ";VALUE=DATE" : "") + (zone && zone !== "UTC" ? `;TZID=${zone}` : "");
+    // NOTE: A time zone is a `TZID`, except UTC (a `Z`) and the system's (floating times). A day has
+    // no `Z`, so the days of UTC have a `TZID` too: without it they are read in the system's zone.
+    const params =
+      (allDay ? ";VALUE=DATE" : "") + (zone && (zone !== "UTC" || allDay) ? `;TZID=${zone}` : "");
     const line = (name: string, list: readonly yugaType.Yuga[]) =>
       list.length
         ? `\n${name}${params}:${list.map((date) => icsDate(date, allDay)).join(",")}`

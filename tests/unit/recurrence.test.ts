@@ -1545,9 +1545,39 @@ describe("Time zones and all-day rules", () => {
     );
   });
 
+  it("should read the days of a UTC all-day rule back in UTC in any system time zone", () => {
+    const rule = yuga.recurrence(
+      { freq: "daily", count: 3, allDay: true },
+      yuga.tz("2020-01-01 00:00", "UTC")
+    );
+    const text = rule.toString();
+
+    // NOTE: A day has no `Z`, so UTC is a `TZID`.
+    expect(text).toBe("DTSTART;VALUE=DATE;TZID=UTC:20200101\nRRULE:FREQ=DAILY;COUNT=3");
+
+    try {
+      for (const zone of ["UTC", "America/New_York", "Pacific/Chatham"]) {
+        yuga.tz.setDefault(zone);
+        expect(
+          yuga
+            .recurrence(text)
+            .all()
+            .map((date) => date.toISOString())
+        ).toEqual([
+          "2020-01-01T00:00:00.000Z",
+          "2020-01-02T00:00:00.000Z",
+          "2020-01-03T00:00:00.000Z",
+        ]);
+      }
+    } finally {
+      yuga.tz.setDefault(undefined);
+    }
+  });
+
   it("should keep includeStart in the text, in any system time zone", () => {
     const starts = [
       yuga.tz("2020-01-01 09:00", "UTC"),
+      yuga.tz("2020-01-01", "UTC"),
       yuga.tz("2024-03-10", "Pacific/Chatham"),
       yuga.tz("2024-03-13 09:30", "Europe/Paris"),
     ];
@@ -1595,6 +1625,14 @@ describe("Time zones and all-day rules", () => {
     expect(included("\nX-YUGA-INCLUDE-START:")).toBe(false);
     expect(included("\nX-YUGA-INCLUDE-START:yes")).toBe(false);
     expect(included("\nX-OTHER:TRUE")).toBe(false);
+    expect(included("\nX-YUGA-INCLUDE-START;FOO=1:TRUE")).toBe(true);
+    // NOTE: The last line wins.
+    expect(included("\nX-YUGA-INCLUDE-START:TRUE\nX-YUGA-INCLUDE-START:FALSE")).toBe(false);
+    expect(included("\nX-YUGA-INCLUDE-START:FALSE\nX-YUGA-INCLUDE-START:TRUE")).toBe(true);
+    expect(
+      yuga.recurrence(`X-YUGA-INCLUDE-START:TRUE\r\n${base.replace("\n", "\r\n")}`).options
+        .includeStart
+    ).toBe(true);
     expect(yuga.recurrence(`${base}\nX-YUGA-INCLUDE-START:FALSE`).toString()).toBe(base);
   });
 
