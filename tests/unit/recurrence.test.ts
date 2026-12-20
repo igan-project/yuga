@@ -7401,15 +7401,28 @@ describe("RSCALE and SKIP (RFC 7529)", () => {
       .all()
       .map((date) => date.toString().slice(0, 10));
 
+  /**
+   * Whether the tests run in WebKit, whose Temporal's Chinese months aren't V8's and SpiderMonkey's
+   * (#444): it has no `M12L` in 2117 and starts 2027's 1st month a day later, as rrule-temporal
+   * does.
+   */
+  const webkit =
+    typeof navigator !== "undefined" &&
+    /AppleWebKit/.test(navigator.userAgent) &&
+    !/Chrome/.test(navigator.userAgent);
+
   // NOTE: The truth is the engine's Chinese calendar (Temporal), counted in its own year and month
   // code: the 12th of the 2nd month (the start's day) in the month `M12L` or, where a year hasn't
   // got it, the month RFC 7529 4.1's SKIP moves it to. rrule-temporal is not the oracle here: its
   // SKIP=OMIT jumps to 2501 (the first `M12L` is in 2117) and its FORWARD is a day late in 2027.
-  it.each([
-    ["omit", ["2118-02-02", "2137-02-02", "2156-02-03"]],
-    ["forward", ["2025-02-09", "2026-02-28", "2027-02-17"]],
-    ["backward", ["2025-01-11", "2026-01-30", "2027-01-19"]],
-  ])("should move a missing leap 12th month of a yearly rule with SKIP=%s", (skip, wanted) => {
+  // The dates are V8's and SpiderMonkey's, so WebKit checks only BACKWARD (see `webkit`).
+  it.each(
+    [
+      ["omit", ["2118-02-02", "2137-02-02", "2156-02-03"]],
+      ["forward", ["2025-02-09", "2026-02-28", "2027-02-17"]],
+      ["backward", ["2025-01-11", "2026-01-30", "2027-01-19"]],
+    ].filter(([skip]) => !webkit || skip === "backward")
+  )("should move a missing leap 12th month of a yearly rule with SKIP=%s", (skip, wanted) => {
     const text = `${start}RSCALE=CHINESE;FREQ=YEARLY;BYMONTH=12L;SKIP=${skip};COUNT=3`;
     const options = yuga.recurrence({
       freq: "yearly",
@@ -7447,13 +7460,17 @@ describe("RSCALE and SKIP (RFC 7529)", () => {
     expect(fields).toEqual(wanted);
   });
 
-  it("should take the days of the months of the Chinese calendar from Temporal", () => {
-    expect(chineseDay(2117, "M12L")).toBe("2118-02-02");
-    expect(chineseDay(2025, "M01")).toBe("2025-02-09");
-    expect(chineseDay(2026, "M01")).toBe("2026-02-28");
-    expect(chineseDay(2027, "M01")).toBe("2027-02-17");
-    expect(chineseDay(2024, "M12")).toBe("2025-01-11");
-  });
+  // NOTE: V8's and SpiderMonkey's Chinese calendar (see `webkit`).
+  it.skipIf(webkit)(
+    "should take the days of the months of the Chinese calendar from Temporal",
+    () => {
+      expect(chineseDay(2117, "M12L")).toBe("2118-02-02");
+      expect(chineseDay(2025, "M01")).toBe("2025-02-09");
+      expect(chineseDay(2026, "M01")).toBe("2026-02-28");
+      expect(chineseDay(2027, "M01")).toBe("2027-02-17");
+      expect(chineseDay(2024, "M12")).toBe("2025-01-11");
+    }
+  );
 
   it("should read, write and keep RSCALE, SKIP and leap months", () => {
     const rule = yuga.recurrence(
