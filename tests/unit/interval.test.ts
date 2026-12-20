@@ -7,6 +7,7 @@ import { recurrence } from "@/plugin/recurrence/index.js";
 import { test } from "@fast-check/vitest";
 import * as fc from "fast-check";
 import { DateTime, Duration, Interval } from "luxon";
+import { Temporal as Oracle } from "temporal-polyfill/implementation";
 import { describe, expect, it, vi } from "vitest";
 import { inspect } from "./helpers.js";
 import { zones } from "./arbitraries.js";
@@ -106,6 +107,32 @@ const spanOf = (maxLength = 120 * day) =>
       )
     )
     .map(([start, length]) => [start, start + length] as const);
+
+/**
+ * The hours an interval touches by Temporal's wall-clock hours and their offsets, as many as the
+ * minutes' steps find (a transition is on a quarter hour, the last moment is the one before the
+ * end, never empty).
+ */
+const touched = (start: number, end: number, zone: string) => {
+  const keys = new Set<string>();
+  const add = (epoch: number) => {
+    const at = Oracle.Instant.fromEpochMilliseconds(epoch).toZonedDateTimeISO(zone);
+
+    keys.add(
+      `${at.toPlainDateTime().round({ smallestUnit: "hour", roundingMode: "floor" })}${at.offset}`
+    );
+  };
+
+  for (let epoch = start; epoch < end; epoch += 9e5) add(epoch);
+  add(end - 1);
+
+  return keys.size;
+};
+
+/**
+ * An interval in Chatham, from 2023-01-01 by default.
+ */
+const chatham = (end: number, from = 1672531200000) => between(from, end, "Pacific/Chatham");
 
 const zoneArbitrary = fc.constantFrom(...namedZones);
 
@@ -361,6 +388,73 @@ describe("Reading", () => {
     expect(yuga.interval("2024-05-16", "2024-05-15").count("day")).toBeNaN();
   });
 
+  it("should count the hours of a transition off the hour, the same as Temporal", () => {
+    // NOTE: Chatham's DST ends at 2023-04-01T14:00Z (03:45 is 02:45 again). The hours are wall hours
+    // at one offset: the second pass of 02:00 is another hour once the interval reaches it.
+    const fall = 1680357600000;
+
+    expect(chatham(fall).count("hour")).toBe(2175);
+    expect(chatham(fall + 1).count("hour")).toBe(2176);
+    expect(chatham(fall + hour).count("hour")).toBe(2177);
+    expect(touched(1672531200000, fall, "Pacific/Chatham")).toBe(2175);
+    expect(touched(1672531200000, fall + 1, "Pacific/Chatham")).toBe(2176);
+    expect(touched(1672531200000, fall + hour, "Pacific/Chatham")).toBe(2177);
+    // NOTE: Chatham's DST starts on 2023-09-23 (02:45 is 03:45).
+    const spring = Date.UTC(2022, 11, 20);
+
+    expect(chatham(1695477600000, spring).count("hour")).toBe(
+      touched(spring, 1695477600000, "Pacific/Chatham")
+    );
+    expect(chatham(1695477600000, spring).count("hour")).toBe(6664);
+    expect(chatham(fall).count("day")).toBe(92);
+    expect(chatham(fall).length("hour")).toBe(2174);
+    // NOTE: Lord Howe's DST ends on 2024-04-07 at 02:00 (a half hour back) and starts on 2023-10-01.
+    for (const [from, to] of [
+      [Date.UTC(2024, 3, 6), Date.UTC(2024, 3, 6, 15, 30)],
+      [Date.UTC(2024, 3, 6), Date.UTC(2024, 3, 6, 15, 30) + 1],
+      [Date.UTC(2024, 3, 6), Date.UTC(2024, 3, 6, 16, 30)],
+      [Date.UTC(2023, 8, 30), Date.UTC(2023, 9, 1, 15)],
+      [Date.UTC(2023, 8, 30), Date.UTC(2023, 9, 1, 15) + hour],
+    ] as const)
+      expect(between(from, to, "Australia/Lord_Howe").count("hour")).toBe(
+        touched(from, to, "Australia/Lord_Howe")
+      );
+  });
+
+  it("should count the hours of a long interval and of a local mean time, as Temporal does", () => {
+    // NOTE: Temporal's wall hours with their offsets (15 minutes' steps, counted once).
+    expect(chatham(1680357600000, Date.UTC(1994, 3, 1)).count("hour")).toBe(254280);
+    expect(chatham(1680357600000, Date.UTC(1963, 3, 1)).count("hour")).toBe(526072);
+    // NOTE: A local mean time has an offset with seconds, an hour starts at the wall clock's.
+    expect(between(-1110063679813, -1110060079812, "America/St_Johns").count("hour")).toBe(2);
+    expect(between(-1618717768792, -1618714168791, "Europe/Moscow").count("hour")).toBe(2);
+    expect(between(-1691971200000, -1691971200000 + 5 * hour, "Europe/Dublin").count("hour")).toBe(
+      6
+    );
+  });
+
+  test.prop(
+    [
+      fc.constantFrom("Pacific/Chatham", "Australia/Lord_Howe", "America/New_York", "Europe/Paris"),
+      fc.integer({ min: Date.UTC(2023, 0, 1), max: Date.UTC(2025, 0, 1) }),
+      fc.integer({ min: -3 * hour, max: 3 * hour }),
+      fc.oneof(fc.integer({ min: 1, max: 8 * hour }), fc.constantFrom(1, hour, hour + 1)),
+    ],
+    { numRuns: 200 }
+  )(
+    "should count the hours as Temporal's wall hours near a transition",
+    (zone, from, near, length) => {
+      const transition = Oracle.Instant.fromEpochMilliseconds(from)
+        .toZonedDateTimeISO(zone)
+        .getTimeZoneTransition("next");
+      const start = (transition ? transition.epochMilliseconds : from) + near;
+
+      expect(between(start, start + length, zone).count("hour")).toBe(
+        touched(start, start + length, zone)
+      );
+    }
+  );
+
   test.prop([spanOf(), zoneArbitrary], { numRuns: 300 })(
     "should count and measure the same as Luxon",
     ([start, end], zone) => {
@@ -375,9 +469,11 @@ describe("Reading", () => {
         ["month", "months"],
         ["year", "years"],
       ]) {
-        // NOTE: Lord Howe's 30-minute DST makes an hour of 30 minutes or 90, the units start on the
-        // wall clock (see `startOf`) where Luxon's don't.
-        if (mine === "hour" && zone === "Australia/Lord_Howe") continue;
+        // NOTE: Luxon takes the hours of a transition off the hour (Chatham's 45 minutes, Lord Howe's
+        // 30) for the wall clock after it, yugajs counts the hour on both sides (see "should count
+        // the hours of a transition off the hour").
+        if (mine === "hour" && (zone === "Pacific/Chatham" || zone === "Australia/Lord_Howe"))
+          continue;
 
         expect(value.count(mine)).toBe(theirs.count(unit));
       }
@@ -1612,6 +1708,22 @@ const hours = (count: number) =>
 
 const format = (date: yuga.Yuga) => date.format("YYYY-MM-DD HH:mmZ");
 
+const nightly = (options: object) =>
+  yuga.recurrence(
+    { freq: "daily", duration: "PT2H", ...options },
+    yuga.tz("2024-05-15 23:00", "Europe/Paris")
+  );
+const starts = (list: yuga.Recurrence) =>
+  list
+    .intervals("2024-05-17T00:00+02:00", "2024-05-19T00:00+02:00")
+    .map((item) => format(item.start));
+
+const allDays = (options: object) =>
+  yuga.recurrence(
+    { freq: "daily", allDay: true, count: 3, ...options },
+    yuga.tz("2024-03-30", "Europe/Paris")
+  );
+
 describe("Recurrence rules with durations (#302)", () => {
   const rule = yuga.recurrence(
     { freq: "daily", duration: "PT2H", start: "2024-05-15 09:00Z" },
@@ -1622,6 +1734,78 @@ describe("Recurrence rules with durations (#302)", () => {
   it("should read the occurrences in a range as intervals of the duration", () => {
     expect(text(rule.intervals("2024-05-15T00:00Z", "2024-05-18T00:00Z"))).toEqual(hours(3));
     expect(text(rule.intervals(range("2024-05-15T00:00Z", "2024-05-18T00:00Z")))).toEqual(hours(3));
+  });
+
+  it("should list the windows that started before the range and overlap it", () => {
+    const night = yuga.recurrence(
+      { freq: "daily", duration: "PT2H" },
+      yuga.tz("2024-05-15 23:00", "Europe/Paris")
+    );
+    const list = night.intervals("2024-05-17T00:00+02:00", "2024-05-18T00:00+02:00");
+
+    // NOTE: The window of the 16th, 23:00 to 01:00, started before the range.
+    expect(list.map((item) => format(item.start))).toEqual([
+      "2024-05-16 23:00+02:00",
+      "2024-05-17 23:00+02:00",
+    ]);
+    // NOTE: A window that ends where the range starts abuts it: it isn't in it.
+    expect(
+      night
+        .intervals("2024-05-17T01:00+02:00", "2024-05-17T12:00+02:00")
+        .map((item) => format(item.start))
+    ).toEqual([]);
+    expect(night.intervals("2024-05-17T01:00+02:00", "2024-05-17T01:00+02:00", true)).toHaveLength(
+      1
+    );
+    // NOTE: `between` lists the occurrences that start in the range.
+    expect(night.between("2024-05-17T00:00+02:00", "2024-05-18T00:00+02:00")).toHaveLength(1);
+  });
+
+  it("should not list the windows of excluded occurrences, or past the count or until", () => {
+    expect(starts(nightly({ except: [yuga.tz("2024-05-16 23:00", "Europe/Paris")] }))).toEqual([
+      "2024-05-17 23:00+02:00",
+      "2024-05-18 23:00+02:00",
+    ]);
+    expect(starts(nightly({ count: 2 }))).toEqual(["2024-05-16 23:00+02:00"]);
+    expect(starts(nightly({ until: yuga.tz("2024-05-16 22:00", "Europe/Paris") }))).toEqual([]);
+  });
+
+  it("should list a window across a daylight saving change that started before the range", () => {
+    const paris = yuga.recurrence(
+      { freq: "daily", duration: "PT3H" },
+      yuga.tz("2024-03-30 23:30", "Europe/Paris")
+    );
+    const list = paris.intervals("2024-03-31T00:00+01:00", "2024-03-31T01:00+01:00");
+
+    // NOTE: 23:30 on the 30th plus three hours is 03:30 (02:00 to 03:00 is skipped).
+    expect(list.map((item) => [format(item.start), format(item.end)])).toEqual([
+      ["2024-03-30 23:30+01:00", "2024-03-31 03:30+02:00"],
+    ]);
+  });
+
+  it("should read an all-day rule's occurrences as days, an explicit duration wins", () => {
+    const window = ["2024-03-29T00:00+01:00", "2024-04-05T00:00+02:00"] as const;
+    const pairs = (list: yuga.Recurrence) =>
+      list.intervals(...window).map((item) => [format(item.start), format(item.end)]);
+
+    expect(pairs(allDays({}))).toEqual([
+      ["2024-03-30 00:00+01:00", "2024-03-31 00:00+01:00"],
+      ["2024-03-31 00:00+01:00", "2024-04-01 00:00+02:00"],
+      ["2024-04-01 00:00+02:00", "2024-04-02 00:00+02:00"],
+    ]);
+    // NOTE: The 31st is 23 hours.
+    const second = allDays({}).intervals(...window)[1]!;
+
+    expect((second.end.valueOf() - second.start.valueOf()) / 36e5).toBe(23);
+    expect(pairs(allDays({ duration: "PT2H", count: 1 }))).toEqual([
+      ["2024-03-30 00:00+01:00", "2024-03-30 02:00+01:00"],
+    ]);
+    expect(pairs(allDays({ duration: "PT0S", count: 1 }))).toEqual([
+      ["2024-03-30 00:00+01:00", "2024-03-30 00:00+01:00"],
+    ]);
+    expect(allDays({}).intervals("2024-03-31T12:00+02:00", "2024-03-31T13:00+02:00")).toHaveLength(
+      1
+    );
   });
 
   it("should have none without a duration, and for a range it can't read", () => {
@@ -2065,5 +2249,21 @@ describe("interval surviving mutants", () => {
       for (const index of [...early, 1099, 600])
         expect(write(index)).toBe(oracle("en", "UTC", undefined, options(index)));
     });
+  });
+});
+
+describe("An all-day rule on a day whose midnight is skipped", () => {
+  it("should end the window at the start of the next day, as Temporal does", () => {
+    const zone = "America/Sao_Paulo";
+    const rule = yuga.recurrence(
+      { freq: "daily", allDay: true, count: 6, except: ["2018-11-05"] },
+      yuga.tz("2018-11-01", zone)
+    );
+    const midnight = Temporal.PlainDate.from("2018-11-04").toZonedDateTime(zone);
+    const [first] = rule.intervals("2018-11-04T03:00Z", "2018-11-05T00:00Z");
+
+    expect(first!.start.valueOf()).toBe(midnight.epochMilliseconds);
+    expect(first!.end.valueOf()).toBe(midnight.add({ days: 1 }).startOfDay().epochMilliseconds);
+    expect(first!.end.valueOf()).toBe(1541383200000);
   });
 });

@@ -94,6 +94,13 @@ const t = <div dayjs={1}>{yuga().format()}</div>;
 `);
   });
 
+  test("prevBusinessDay is previousBusinessDay", () => {
+    const out = migrate(`import dayjs from "dayjs";\nconst a = dayjs().prevBusinessDay();\n`);
+
+    expect(out).toContain("yuga().previousBusinessDay()");
+    expect(out).not.toContain("prevBusinessDay");
+  });
+
   test("dayjs.isDayjs is yuga.isYuga", () => {
     expect(migrate(`import dayjs from "dayjs";\ndayjs.isDayjs(1);\n`)).toContain("yuga.isYuga(1)");
   });

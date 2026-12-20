@@ -315,6 +315,66 @@ const moved = (instance: yugaType.Yuga, key: string, ...args: unknown[]): yugaTy
 const day = 864e5;
 
 /**
+ * The number of hours an interval touches in a time zone with a transition off the hour (Chatham's
+ * 45 minutes, Lord Howe's 30), `undefined` for the rest. An hour is a wall-clock hour at one
+ * offset, so a transition bounds it, and the hour on both sides of it counts.
+ */
+const hoursOf = ({ start, end }: Interval): number | undefined => {
+  const from = start.$e;
+  const to = end.$e;
+
+  // NOTE: Probes a day apart (more for a long interval, up to 1e4) find the transitions, no two
+  // are less than two days apart. Past a week of stride (190 years) the count is the elapsed one.
+  const step = Math.max(day, Math.ceil((to - from) / 1e4));
+  if (step > 7 * day) return undefined;
+
+  // NOTE: The exact offset in milliseconds (a local mean time has seconds), from the wall clock.
+  const offsetAt = (epoch: number) => {
+    const wall = at(start, epoch);
+    const date = new Date(0);
+
+    date.setUTCFullYear(wall.year(), wall.month(), wall.date());
+    date.setUTCHours(wall.hour(), wall.minute(), wall.second(), wall.millisecond());
+
+    return date.getTime() - epoch;
+  };
+  const probes: number[] = [];
+  for (let epoch = from; epoch < to; epoch += step) probes.push(epoch);
+  probes.push(Math.max(to - 1, from));
+  const offsets = probes.map(offsetAt);
+
+  // NOTE: The hour at each end may be bounded by a transition just past the interval.
+  if (
+    [...offsets, offsetAt(from - 36e5), offsetAt(to + 36e5)].every((offset) => offset % 36e5 === 0)
+  )
+    return undefined;
+
+  let total = 0;
+  let segment = from;
+  const close = (until: number, offset: number) => {
+    total += Math.floor((until - 1 + offset) / 36e5) - Math.floor((segment + offset) / 36e5) + 1;
+  };
+
+  for (let index = 1; index < probes.length; index++) {
+    if (offsets[index] === offsets[index - 1]) continue;
+
+    // NOTE: The first moment at the new offset.
+    let low = probes[index - 1]!;
+    let high = probes[index]!;
+    while (high - low > 1) {
+      const middle = Math.floor((low + high) / 2);
+      if (offsetAt(middle) === offsets[index - 1]) low = middle;
+      else high = middle;
+    }
+    close(high, offsets[index - 1]!);
+    segment = high;
+  }
+  close(to, offsets[offsets.length - 1]!);
+
+  return total;
+};
+
+/**
  * The most parts `splitBy` and `divideEqually` make (and days an interval iterates), beyond it none
  * (millions of instances would take seconds and as much memory).
  */
@@ -574,6 +634,12 @@ class Interval {
 
   count(unit?: yugaType.Unit | "isoWeek"): number {
     const [start, end] = bounds(this, unit);
+    const hours =
+      unit != null && start <= end && factory.$.unit(<yugaType.Unit>unit) === "h"
+        ? hoursOf(this)
+        : undefined;
+
+    if (hours !== undefined) return hours;
     // NOTE: The ISO week is a week long, the date's is a day. A unit the core doesn't know is
     // `diff`'s (an extension's `"decade"`), an unknown one is `NaN` there.
     const key = factory.$.unit(<yugaType.Unit>(unit ?? "ms")) ?? unit;
@@ -1009,7 +1075,7 @@ const wire = (rule: object): void => {
       const [from, to, inclusive] = rangeOf(a, b, c);
       const start = factory.$.epoch(<yugaType.Parsable>from);
       const end = factory.$.epoch(<yugaType.Parsable>to);
-      const { $u: span } = <{ $u: [number, number] | null }>(<unknown>this);
+      const { $a: span, $u: set } = <{ $a: [number, number] | null; $u: unknown }>(<unknown>this);
       const result: Interval[] = [];
 
       // NOTE: An interval overlaps the range when it ends after its start (at or after, when
@@ -1023,12 +1089,14 @@ const wire = (rule: object): void => {
       const least = start + +!inclusive;
 
       // NOTE: Not before the earliest date, a look-back of the longest duration would be unreadable.
-      for (const instance of this.occurrences(
+      for (const instance of this.iterate(
         Math.max(-8.64e15, start - ms - (days ? (days + 1) * day : 0))
       )) {
         if (instance.$e > end || (instance.$e === end && !inclusive)) break;
 
-        const shifted = (days ? instance.add(days, "d") : instance).$e;
+        const next = days ? instance.add(days, "d") : instance;
+        // NOTE: The default window of an all-day occurrence ends at the start of a day.
+        const shifted = (set ? next : next.startOf("day")).$e;
         // NOTE: Not past the latest date, the end of a long duration is the end of time.
         const finish = Math.min(
           (shifted === shifted ? shifted : instance.$e + days * day) + ms,
