@@ -28,6 +28,8 @@ yuga("2024-01-31").add(1, "month").format("dddd, MMMM D"); // "Thursday, Februar
 yuga().tz("Asia/Tokyo").locale("fr").format("dddd D MMMM, HH:mm");
 ```
 
+[Try it in your browser](https://yuga.igan.dev/playground/), with every plugin and extension loaded.
+
 **Why not just use Temporal?** Temporal has no format tokens, throws on loose strings, and its only start of a unit is `startOfDay()`. yuga adds those, makes calendars and durations easier to work with, and keeps the Day.js API, so moving from Day.js takes far less work than a rewrite. [More on when each fits](https://yuga.igan.dev/about/why-not-temporal/).
 
 ## Where Day.js gets it wrong
