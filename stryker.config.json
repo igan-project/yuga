@@ -6,6 +6,8 @@
   "testRunner": "vitest",
   "vitest": { "configFile": "vitest.mutation.config.ts", "pool": "forks" },
   "coverageAnalysis": "perTest",
+  "dryRunTimeoutMinutes_comment": "The initial run (every test of the unit project, instrumented: about 15 times slower than plain, 3.5 minutes on a fast laptop) has 5 minutes by default, and it timed out on CircleCI. Mutants have their own timeouts.",
+  "dryRunTimeoutMinutes": 20,
   "ignoreStatic_comment": "Static mutants (in code that runs when a module loads, such as module-level constants) are skipped: the full run found 1,891 of them (28%), which took an estimated 93% of its time. Each one reruns the whole unit project, and since every test covers it, any test change invalidates all of them in incremental mode. `pnpm mutation:static` runs them too, see `stryker.static.config.mjs`.",
   "ignoreStatic": true,
   "tsconfigFile_comment": "No tsconfig to rewrite (it has no `extends` or `references`), and TypeScript 7 has no JavaScript API to read one. Vitest strips the types without checking them.",
