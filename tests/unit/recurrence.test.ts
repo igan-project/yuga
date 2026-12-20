@@ -4265,6 +4265,21 @@ const longRule = (zone: string) =>
 const zonedDaily = (zone: string, hour: string) =>
   yuga.recurrence({ freq: "daily", until: "2034-01-01" }, yuga.tz(`2024-01-01 ${hour}`, zone));
 
+// NOTE: A counted rule of `freq` every `interval`, `shift` minutes after the start of 2030.
+const countedBy = (
+  zone: string,
+  input: {
+    freq: yuga.RecurrenceOptions["freq"];
+    interval: number;
+    count: number;
+    shift: number;
+  }
+) =>
+  yuga.recurrence(
+    { freq: input.freq, interval: input.interval, count: input.count, maxOccurrences: 1000 },
+    yuga.tz("2030-01-01T09:00:00", zone).add(input.shift, "minute")
+  );
+
 describe("conflicts by calculation", () => {
   const zones = ["UTC", "Asia/Kolkata", "Europe/Paris", "America/New_York", "Australia/Lord_Howe"];
   const days = [
@@ -5442,6 +5457,51 @@ describe("conflicts by calculation", () => {
 
     expect(hooks.work).toBe(0);
   });
+
+  it("should decide a counted rule of a cycle of more than 31,700 years against one occurrence", () => {
+    const start = yuga.tz("2030-01-01T09:00:00", "UTC");
+    const one = yuga.recurrence({ freq: "daily", count: 1 }, start);
+    const long = yuga.recurrence({ freq: "daily", interval: 80, count: 200 }, start);
+    const result = long.conflicts(one);
+
+    expect(result).toMatchObject({ conflict: true, decided: true, method: "calculated" });
+    expect(+result.at!).toBe(+start);
+    expect(one.conflicts(long)).toMatchObject({ conflict: true, decided: true });
+    expect(
+      long.conflicts(yuga.recurrence({ freq: "daily", count: 1 }, start.add(1, "hour")))
+    ).toMatchObject({ conflict: false, decided: true, at: null });
+  });
+
+  it("should decide counted rules of large intervals as the occurrences they list", async () => {
+    const lands = ["UTC", "America/New_York", "Pacific/Chatham", "Australia/Lord_Howe"] as const;
+    const counted = fc.record({
+      freq: fc.constantFrom<yuga.RecurrenceOptions["freq"][]>(
+        "hourly",
+        "minutely",
+        "daily",
+        "weekly"
+      ),
+      interval: fc.oneof(fc.constantFrom(80, 83, 89, 97, 101), fc.integer({ min: 79, max: 150 })),
+      count: fc.oneof(fc.integer({ min: 1, max: 3 }), fc.integer({ min: 1, max: 1000 })),
+      shift: fc.constantFrom(0, 0, 60, 1440),
+    });
+    await fc.assert(
+      fc.property(fc.constantFrom(...lands), counted, counted, (zone, first, second) => {
+        const [a, b] = [countedBy(zone, first), countedBy(zone, second)];
+        const [left, right] = [a.all().map(Number), new Set(b.all().map(Number))];
+        const common = left.filter((epoch) => right.has(epoch));
+        const earliest = common.length ? Math.min(...common) : null;
+        const outcomes = [a.conflicts(b), b.conflicts(a), ...yuga.recurrence.conflicts([a, b])];
+
+        for (const outcome of outcomes) {
+          expect(outcome.decided).toBe(true);
+          expect(outcome.conflict).toBe(earliest !== null);
+          expect(outcome.at === null ? null : +outcome.at).toBe(earliest);
+        }
+      }),
+      { numRuns: 150 }
+    );
+  }, 60000);
 
   it("should give up, undecided, on a cycle of 1,200 years it can't prove in the work it has", () => {
     // NOTE: Every 2,800 days against the 1st of March every 3 years, at the same time: the days
