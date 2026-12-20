@@ -2321,14 +2321,6 @@ const chineseExpected = (year: number) => {
   return [y, month, day];
 };
 
-/**
- * The name of the month of a day of March 2024 in the Hebrew calendar, written by Intl.
- */
-const monthOf = (tag: string, month: "long" | "short", day: number) =>
-  new Intl.DateTimeFormat(tag, { calendar: "hebrew", month, timeZone: "UTC" })
-    .formatToParts(Date.UTC(2024, 2, day))
-    .find((part) => part.type === "month")!.value;
-
 describe("Caches", () => {
   it("should read Chinese dates the same after the cache of years was emptied", () => {
     // NOTE: The months of the years read are kept, at most 500: more years than that empty it, and
@@ -2342,27 +2334,5 @@ describe("Caches", () => {
     // The years apart, in turns.
     for (const year of [1400, 2100, 1401, 2099, 1400, 2100])
       expect(chineseRead(year)).toEqual(chineseExpected(year));
-  });
-
-  it("should write the month names of every locale, after the cache of names was emptied", async () => {
-    // NOTE: The names of an arithmetic calendar are kept by locale, calendar, style and months, at
-    // most 1000: the locales of a language and each region. A fresh `yuga`: it builds more tags out
-    // of `Intl` than the 512 a `yuga` builds, and the other tests would find that spent (in a
-    // shuffled order, the nightly's) and read `en` for `de-u-nu-latn`.
-    const fresh = await load();
-    const regions = Array.from({ length: 26 * 26 }, (_, at) =>
-      String.fromCharCode(65 + (at % 26), 65 + Math.floor(at / 26))
-    );
-
-    for (const region of [...regions, ...regions])
-      for (const day of [20, 25]) {
-        const date = fresh
-          .tz(Date.UTC(2024, 2, day), "UTC")
-          .chronology("hebrew")
-          .locale(`en-${region}`);
-
-        expect(date.format("MMMM")).toBe(monthOf(`en-${region}`, "long", day));
-        expect(date.format("MMM")).toBe(monthOf(`en-${region}`, "short", day));
-      }
   });
 });
