@@ -116,7 +116,7 @@ export const json: string = rule.toJSON();
 rule.options.count = 1;
 
 // Literal ranges: the months 1 to 12, hours 0 to 23, minutes and seconds 0 to 59, and the weekday of
-// a `byDay` object 0 to 6. A wide `number` passes, only a literal out of range is a type error.
+// A wide `number` passes, only a literal out of range is a type error.
 const wide: number = Math.random();
 const wides: number[] = [wide];
 export const ranged: yuga.Recurrence[] = [
@@ -126,7 +126,7 @@ export const ranged: yuga.Recurrence[] = [
     byHour: 23,
     byMinute: [0, 59],
     bySecond: 0,
-    byDay: [{ weekday: 0 }, { weekday: 6, nth: -1 }],
+    byDay: [{ weekday: "sunday" }, { weekday: "saturday", nth: -1 }],
   }),
   yuga.recurrence({
     frequency: "daily",
@@ -135,7 +135,6 @@ export const ranged: yuga.Recurrence[] = [
     byMinute: wide,
     bySecond: wides,
   }),
-  yuga.recurrence({ frequency: "weekly", byDay: { weekday: wide } }),
   yuga.recurrence({ frequency: "daily", byMinute: [0, 30], bySecond: [0, 1] }),
   yuga.recurrence({ frequency: "daily" }).with({ byHour: [9, 17], byMonth: null }),
   yuga.recurrence({ frequency: "daily" }).with({ byHour: wide }),
@@ -145,7 +144,7 @@ export const wideOptions: yuga.RecurrenceOptions = {
   byMonth: 13,
   byHour: wide,
 };
-export const day: yuga.RecurrenceDay = { weekday: wide };
+export const day: yuga.RecurrenceDay = { weekday: "monday", nth: wide };
 // @ts-expect-error months are 1 to 12
 yuga.recurrence({ frequency: "yearly", byMonth: 0 });
 // @ts-expect-error months are 1 to 12
@@ -174,10 +173,10 @@ yuga.recurrence({ frequency: "daily", byMinute: 60 });
 yuga.recurrence({ frequency: "daily", bySecond: [0, 60] });
 // @ts-expect-error minutes are checked apart from the seconds
 yuga.recurrence({ frequency: "daily", byMinute: [60], bySecond: 0 });
-// @ts-expect-error a weekday is 0 to 6
-yuga.recurrence({ frequency: "weekly", byDay: { weekday: 7 } });
-// @ts-expect-error a weekday is 0 to 6
-yuga.recurrence({ frequency: "weekly", byDay: ["monday", { weekday: -1, nth: 1 }] });
+// @ts-expect-error a weekday is a name, not a number
+yuga.recurrence({ frequency: "weekly", byDay: { weekday: 1 } });
+// @ts-expect-error a weekday is a name, not a number
+yuga.recurrence({ frequency: "weekly", byDay: ["monday", { weekday: 1, nth: 1 }] });
 // @ts-expect-error hours are 0 to 23
 yuga.recurrence({ frequency: "daily" }).with({ byHour: 24 });
 // @ts-expect-error a month is a number

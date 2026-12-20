@@ -237,8 +237,8 @@ describe("Creating", () => {
         byMonth: 3,
         byDay: [
           { weekday: "friday", nth: -1 },
-          { weekday: 5, nth: -1 },
-          { weekday: 0 },
+          { weekday: "friday", nth: -1 },
+          { weekday: "sunday" },
           { weekday: "tuesday", nth: 2 },
           "monday",
         ],
@@ -328,6 +328,9 @@ describe("Creating", () => {
       { byDay: { weekday: "monday", nth: 0 } },
       { byDay: { weekday: "monday", nth: 54 } },
       { byDay: { weekday: 7 } },
+      { byDay: { weekday: 1 } },
+      { byDay: { weekday: 1, n: 2 } },
+      { byDay: ["MO", { weekday: 1, nth: 2 }] },
       { byDay: { weekday: "MO" } },
       { byDay: { weekday: 1, nth: 1.5 } },
       { byDay: { weekday: 1, nth: 0 } },
@@ -650,13 +653,23 @@ describe("Parsing", () => {
     // NOTE: Options give the weekday as a name, or as an object of a name or a number.
 
     expect(
-      dayOptions([{ weekday: 0, nth: -1 }, { weekday: 1 }, "wednesday"]).options.byDay
+      dayOptions([{ weekday: "sunday", nth: -1 }, { weekday: "monday" }, "wednesday"]).options.byDay
     ).toEqual([{ weekday: "sunday", nth: -1 }, "monday", "wednesday"]);
-    expect(dayOptions({ weekday: 7 }).isValid()).toBe(false);
-    expect(dayOptions({ weekday: 1, nth: 0 }).isValid()).toBe(false);
-    expect(dayOptions({ weekday: 1, nth: 1.5 }).isValid()).toBe(false);
-    expect(dayOptions({ weekday: 1, nth: NaN }).isValid()).toBe(false);
-    expect(dayOptions({ weekday: 1, nth: 54 }).isValid()).toBe(false);
+    // NOTE: The forms of 0.4.0 are invalid: a number is no weekday, `n` is no `nth`.
+    for (const old of [
+      { weekday: 7 },
+      { weekday: 1 },
+      { weekday: 1, n: 2 },
+      { weekday: 0, n: -1 },
+    ]) {
+      expect(dayOptions(old).isValid()).toBe(false);
+      expect(dayOptions([old]).isValid()).toBe(false);
+    }
+
+    expect(dayOptions({ weekday: "monday", nth: 0 }).isValid()).toBe(false);
+    expect(dayOptions({ weekday: "monday", nth: 1.5 }).isValid()).toBe(false);
+    expect(dayOptions({ weekday: "monday", nth: NaN }).isValid()).toBe(false);
+    expect(dayOptions({ weekday: "monday", nth: 54 }).isValid()).toBe(false);
     expect(dayOptions(5).isValid()).toBe(false);
     // NOTE: The names are written out, in lowercase.
     for (const bad of ["MO", "Monday", "mon", "2MO", "-1FR", "su"]) {

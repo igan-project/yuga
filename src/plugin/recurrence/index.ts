@@ -263,13 +263,9 @@ declare module "yugajs" {
     /**
      * A day of `byDay`: a weekday (`"monday"`), or the nth one of the month or year (`{ weekday:
      * "monday", nth: 1 }` is the first Monday, `{ weekday: "friday", nth: -1 }` the last Friday).
-     * In an object, `weekday` is a weekday or a day of the week the same as `day()` (0 is Sunday, a
-     * `Weekday`), and `nth` the nth one. The type parameter is the type of a numeric `weekday`,
-     * `number` (any number) by default.
+     * In an object, `weekday` is the weekday and `nth` the nth one.
      */
-    export type RecurrenceDay<D extends number = number> =
-      | RecurrenceWeekday
-      | { weekday: RecurrenceWeekday | RecurrenceRanged<D, Weekday>; nth?: number };
+    export type RecurrenceDay = RecurrenceWeekday | { weekday: RecurrenceWeekday; nth?: number };
 
     /**
      * A day of `byDay` as a rule reads it: a weekday, or the nth one.
@@ -283,17 +279,16 @@ declare module "yugajs" {
      * `EXDATE`. A list of numbers can be a single number.
      *
      * The type parameters are the types of `byMonth`, `byHour`, `byMinute` and `bySecond`
-     * (together, both are 0 to 59), and of a `byDay` object's `weekday`. They are `number` (any
-     * number) by default, `yuga.recurrence(options)` infers them from a literal, so that one out of
-     * range (`byHour: 24`) is a type error. A wide `number` (a variable) is fine, and an invalid
-     * value is an invalid rule at runtime.
+     * (together, both are 0 to 59). They are `number` (any number) by default,
+     * `yuga.recurrence(options)` infers them from a literal, so that one out of range (`byHour:
+     * 24`) is a type error. A wide `number` (a variable) is fine, and an invalid value is an
+     * invalid rule at runtime.
      */
     export interface RecurrenceOptions<
       M extends number = number,
       H extends number = number,
       I extends number = number,
       S extends number = number,
-      D extends number = number,
     > {
       /**
        * How often the rule repeats: a frequency (`"weekly"`, `"WEEKLY"`) or a unit (`"week"`,
@@ -365,7 +360,7 @@ declare module "yugajs" {
        * the month in a monthly rule (and in a yearly one with `byMonth`), of the year in a yearly
        * one, faster rules ignore the n.
        */
-      byDay?: RecurrenceDay<D> | readonly RecurrenceDay<D>[] | null;
+      byDay?: RecurrenceDay | readonly RecurrenceDay[] | null;
       /**
        * The hours (0 to 23).
        */
@@ -686,9 +681,8 @@ declare module "yugajs" {
         H extends number = RecurrenceHour,
         I extends number = RecurrenceSixty,
         S extends number = RecurrenceSixty,
-        D extends number = Weekday,
       >(
-        options: Partial<RecurrenceOptions<M, H, I, S, D>>
+        options: Partial<RecurrenceOptions<M, H, I, S>>
       ): Recurrence;
       /**
        * The same rule in another time zone: the same moments (`start.tz(zone)`), so a 09:00 rule in
@@ -815,9 +809,8 @@ declare module "yugajs" {
         H extends number = RecurrenceHour,
         I extends number = RecurrenceSixty,
         S extends number = RecurrenceSixty,
-        D extends number = Weekday,
       >(
-        options: RecurrenceOptions<M, H, I, S, D>,
+        options: RecurrenceOptions<M, H, I, S>,
         start?: yugaType.Parsable,
         strict?: boolean
       ): Recurrence;
@@ -871,8 +864,6 @@ const frequencies = <const>[
 ];
 // NOTE: The short unit of each frequency, in the same order.
 const frequencyUnits = ["y", "M", "w", "d", "h", "m", "s"];
-// NOTE: RFC 5545's two letters of each weekday, in the order of `day()` (0 is Sunday) as `weekdays`.
-const weekdayCodes = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
 // NOTE: The periods a day has in each frequency faster than daily, and the seconds in one of them.
 const perDay = [0, 0, 0, 1, 24, 1440, 86400];
 
@@ -1926,8 +1917,7 @@ const months = (
  */
 const normalDay = (item: yugaType.RecurrenceDay): yugaType.RecurrenceNormalDay => {
   const object = typeof item === "object";
-  const weekday = object ? item.weekday : undefined;
-  const name = object ? (typeof weekday === "number" ? weekdays[weekday] : weekday) : item;
+  const name = object ? item.weekday : item;
   const nth = object ? item.nth : undefined;
 
   if (
@@ -1948,12 +1938,14 @@ const textDay = (text: string): yugaType.RecurrenceDay => {
   const code = text.slice(-2);
   const prefix = text.slice(0, -2);
   // NOTE: Letters of ASCII only (`ſ` is an `S` in upper case).
-  const at =
-    code.charCodeAt(0) < 128 && code.charCodeAt(1) < 128
-      ? weekdayCodes.indexOf(code.toUpperCase())
-      : -1;
+  const weekday = weekdays.find(
+    (name) =>
+      code.charCodeAt(0) < 128 &&
+      code.charCodeAt(1) < 128 &&
+      name.slice(0, 2).toUpperCase() === code.toUpperCase()
+  )!;
 
-  return prefix ? { weekday: at, nth: integer(prefix, 2) } : weekdays[at]!;
+  return prefix ? { weekday, nth: integer(prefix, 2) } : weekday;
 };
 
 /**
@@ -1961,8 +1953,8 @@ const textDay = (text: string): yugaType.RecurrenceDay => {
  */
 const dayCode = (day: yugaType.RecurrenceNormalDay): string =>
   typeof day === "object"
-    ? `${day.nth}${weekdayCodes[weekdays.indexOf(day.weekday)]}`
-    : weekdayCodes[weekdays.indexOf(day)]!;
+    ? `${day.nth}${day.weekday.slice(0, 2).toUpperCase()}`
+    : day.slice(0, 2).toUpperCase();
 
 /**
  * The integer of text of an optional sign and up to `digits` digits (`+5`, `-12`), `NaN` when it
