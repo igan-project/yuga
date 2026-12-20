@@ -5,6 +5,7 @@ import { chronology } from "@/extension/chronology/index.js";
 import { yuga } from "@/index.js";
 import { test } from "@fast-check/vitest";
 import * as fc from "fast-check";
+import { Temporal as Oracle } from "temporal-polyfill/implementation";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import * as arb from "./arbitraries.js";
 
@@ -15,22 +16,21 @@ beforeAll(() => {
 const units = ["day", "week", "month", "quarter", "year"] as const;
 
 /**
- * Temporal's total, `NaN` where it throws a `RangeError` (a bound past the range), and `null` where
- * the engine fails with a plain internal error instead (V8's temporal_rs on a `total` from a
- * zoned relative start to an end on a repeated wall time, such as 1971-01-28 to 2017-10-29T02:00
- * in Africa/Casablanca): no oracle there.
+ * Temporal's total, `NaN` where it throws (a bound past the range). It uses the pure polyfill, as
+ * Node 26's native Temporal throws an internal error from `Duration.total(relativeTo)` when the end
+ * is in a repeated hour (1971-01-28 to 2017-10-29T02:00 in Africa/Casablanca).
  */
 const oracle = (a: number, b: number, zone: string, unit: (typeof units)[number]) => {
-  const start = Temporal.Instant.fromEpochMilliseconds(b).toZonedDateTimeISO(zone);
-  const end = Temporal.Instant.fromEpochMilliseconds(a).toZonedDateTimeISO(zone);
+  const start = Oracle.Instant.fromEpochMilliseconds(b).toZonedDateTimeISO(zone);
+  const end = Oracle.Instant.fromEpochMilliseconds(a).toZonedDateTimeISO(zone);
 
   try {
     return (
       start.until(end).total({ unit: unit === "quarter" ? "month" : unit, relativeTo: start }) /
       (unit === "quarter" ? 3 : 1)
     );
-  } catch (error) {
-    return error instanceof RangeError ? NaN : null;
+  } catch {
+    return NaN;
   }
 };
 
@@ -87,8 +87,6 @@ describe("diff(…, { exact: true })", () => {
       const of = (epoch: number) => (id ? yuga.tz(epoch, id) : yuga(epoch));
       const total = oracle(a, b, id ?? Temporal.Now.timeZoneId(), unit);
 
-      if (total === null) return;
-
       expect(of(a).diff(of(b), unit, { exact: true, float: true })).toBe(total + 0);
       expect(of(a).diff(of(b), unit, { exact: true })).toBe(Math.trunc(total) + 0);
     }
@@ -132,8 +130,6 @@ describe("diff(…, { exact: true })", () => {
     const of = (epoch: number) => (id ? yuga.tz(epoch, id) : yuga(epoch)).chronology(calendar);
 
     const total = oracle(a, b, id ?? Temporal.Now.timeZoneId(), unit);
-
-    if (total === null) return;
 
     expect(of(a).diff(of(b), unit, { exact: true, float: true })).toBe(total + 0);
   });
