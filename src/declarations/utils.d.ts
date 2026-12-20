@@ -124,7 +124,8 @@ declare module "yugajs" {
        * the regex of its single capturing group, and how the text it matched changes the parsed
        * wall-clock values (`[y, M, D, h, m, s, ms]`, see `wall`), once the format's own fields and
        * their defaults are read (before `A` / `a` moves the hour), with the locale and the config
-       * parsed. Either extension can be installed first.
+       * parsed, and the values the format itself read (`read`, `undefined` for a field it has no
+       * token for, before the defaults). Either extension can be installed first.
        *
        * - Tokens are read longest first, among these and the built-in ones (`tokensMap`), whatever
        *   order they were added in: `EE` is read before `E`, and `YYYY` before a custom `YYY`.
@@ -147,7 +148,13 @@ declare module "yugajs" {
         string,
         [
           pattern: string,
-          apply: (wall: number[], raw: string, locale: Locale, config: Config) => void,
+          apply: (
+            wall: number[],
+            raw: string,
+            locale: Locale,
+            config: Config,
+            read: readonly (number | undefined)[]
+          ) => void,
         ]
       >;
 

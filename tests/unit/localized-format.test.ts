@@ -103,6 +103,18 @@ describe("localized formats in en", () => {
     expect(yuga.$.parseFormat!("[n0] L", {})).toBe("[n0] MM/DD/YYYY");
   });
 
+  it("should expand the same format by the locale, alternating between locales", () => {
+    const de = yuga("2024-05-15").locale("de");
+    const english = yuga("2024-05-15");
+
+    for (let pass = 0; pass < 3; pass += 1) {
+      expect(yuga("15.05.2024", "L", "de").valueOf()).toBe(de.valueOf());
+      expect(yuga("05/15/2024", "L").valueOf()).toBe(english.valueOf());
+      expect(yuga("05/15/2024 x", "L").valueOf()).toBe(english.valueOf());
+      expect(yuga("15.05.2024", "L", "de").valueOf()).toBe(de.valueOf());
+    }
+  });
+
   it("should keep parsing formats without them", () => {
     expect(yuga("15/05/2024", "DD/MM/YYYY").valueOf()).toBe(
       dayjs("15/05/2024", "DD/MM/YYYY").valueOf()

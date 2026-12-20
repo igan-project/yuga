@@ -61,7 +61,13 @@ export const rules: yuga.Recurrence[] = [
   rule.locale("fr"),
   yuga.recurrence({ freq: "day" }),
   yuga.recurrence("FREQ=DAILY", start),
+  // strict: RFC 5545 only, for text and for options
+  yuga.recurrence("FREQ=DAILY", start, true),
+  yuga.recurrence("DTSTART:20240101T090000Z\nRRULE:FREQ=DAILY", undefined, false),
+  yuga.recurrence({ freq: "day" }, start, true),
 ];
+// @ts-expect-error -- `strict` is a boolean.
+yuga.recurrence("FREQ=DAILY", start, "strict");
 export const normalized: yuga.RecurrenceRule = rule.options;
 // the duration is a number of milliseconds, ISO 8601 text or a duration, and reads as a duration (the duration plugin is plugged here)
 export const lasts: (yuga.Duration | null)[] = [

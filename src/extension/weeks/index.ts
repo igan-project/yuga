@@ -80,18 +80,52 @@ const localeWeek = (instance: Instance, locale: yuga.Locale): number =>
 const pad = (value: number): string => String(value).padStart(2, "0");
 
 /**
- * Parses `w` and `ww`: moves the date to that week of the year, within the year of the date, in the
- * locale's weeks.
+ * Parses `w` and `ww`: the date of the format moves to that week of the year, in the locale's
+ * weeks.
+ *
+ * - A format with a date (a day, with or without the month and year) keeps it when it is in that
+ *   week, and is invalid when it isn't (a week and a date that disagree).
+ * - A format with a month and no day reads the first day of the month in that week, invalid when no
+ *   day of the month is.
+ * - A format with no month and no day moves to that week within the year (the same weekday as January
+ *   1st, the date can overflow its month).
  *
  * NOTE: The wall clock is in the config's chronology (`yugajs/extension/chronology`), its ISO date
- * has the week: the weeks are ISO's in every calendar. `fromWall` keeps years 0-99 as written, and
- * the date can overflow its month.
+ * has the week: the weeks are ISO's in every calendar. `fromWall` keeps years 0-99 as written.
  */
-const parseWeek = (wall: number[], raw: string, locale: yuga.Locale, config: yuga.Config): void => {
-  const date = [wall[0]!, wall[1]!, wall[2]!, 0, 0, 0, 0];
-  const epoch = yuga.$.calendar.fromWall?.(config, date, "UTC") ?? yuga.$.fromWall(date, "UTC");
+const parseWeek = (
+  wall: number[],
+  raw: string,
+  locale: yuga.Locale,
+  config: yuga.Config,
+  read: readonly (number | undefined)[]
+): void => {
+  const week = +raw;
+  const weekOn = (date: number): number =>
+    localeWeek(yuga.utc(epochOf(config, [wall[0]!, wall[1]!, date])), locale);
 
-  wall[2] = wall[2]! + (+raw - localeWeek(yuga.utc(epoch), locale)) * 7;
+  if (read[2] !== undefined) {
+    if (weekOn(wall[2]!) !== week) wall[2] = NaN;
+  } else if (read[1] === undefined) {
+    wall[2] = wall[2]! + (week - weekOn(wall[2]!)) * 7;
+  } else {
+    // NOTE: A month's length is the distance to the first of the next, in every calendar.
+    const first = epochOf(config, [wall[0]!, wall[1]!, 1]);
+    const days = Math.round((epochOf(config, [wall[0]!, wall[1]! + 1, 1]) - first) / 864e5);
+    let date = 1;
+
+    while (date <= days && weekOn(date) !== week) date += 1;
+    wall[2] = date > days ? NaN : date;
+  }
+};
+
+/**
+ * The epoch milliseconds of a date in the config's chronology, in UTC.
+ */
+const epochOf = (config: yuga.Config, [y, M, D]: number[]): number => {
+  const date = [y!, M!, D!, 0, 0, 0, 0];
+
+  return yuga.$.calendar.fromWall?.(config, date, "UTC") ?? yuga.$.fromWall(date, "UTC");
 };
 
 /**

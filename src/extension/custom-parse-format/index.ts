@@ -424,7 +424,8 @@ const fromMatch = (
   // NOTE: A weekday name alone doesn't say which date.
   if (tokens[0] && tokens.every((token) => token[0] === "d")) return NaN;
   if (later)
-    for (const [apply, raw] of later) apply(values, raw, (locale ??= $.localeOf(config)), config);
+    for (const [apply, raw] of later)
+      apply(values, raw, (locale ??= $.localeOf(config)), config, wall);
   // NOTE: 12 AM is midnight and 12 PM is noon, hours past 12 are already 24-hour (Day.js, Moment.js).
   if (pm !== undefined && values[3]! < 13) values[3] = (values[3]! % 12) + (pm ? 12 : 0);
 

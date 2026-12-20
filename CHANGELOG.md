@@ -2,7 +2,125 @@
 
 ## 0.4.0
 
-### Minor Changes
+0.4.0 widens yugajs from a Day.js replacement to one that also replaces the common Moment.js plugins, and makes yugajs behave the same in every engine. It is a breaking release; see the changelog for every breaking change.
+
+### Breaking
+
+Nothing throws, hangs or runs out of memory: bad input gives an invalid instance, `NaN`, `false`, `[]` or `null`, and an API with no value returns `null`, never `undefined`. Adding a duration works like Temporal: the years and months move together, and the end of the month is clamped once.
+
+```diff
+- dayjs("2024-05-15").add(1, "foo");                                // adds 1 millisecond
++ yuga("2024-05-15").add(1, "foo").isValid();                       // false
+- dayjs("2020-02-29").add(dayjs.duration({ years: 1, months: 1 })); // 2021-03-28
++ yuga("2020-02-29").add(yuga.duration({ years: 1, months: 1 }));   // 2021-03-29
+```
+
+`duration.format` drops extra digits instead of rounding, like `Intl.DurationFormat` and Temporal. `roundingMode` brings rounding back, `precision` takes 0 to 9, and `useSignificantDigits` is gone.
+
+```diff
+- moment.duration(5_970_000).format("h:mm");                                 // "1:40"
++ yuga.duration(5_970_000).format("h:mm");                                   // "1:39"
++ yuga.duration(5_970_000).format("h:mm", { roundingMode: "halfExpand" });   // "1:40"
+```
+
+Also breaking:
+
+- `locale()` is the language only: `locale("he-u-ca-hebrew").locale()` is `"he"`. The calendar of a tag is read with `chronology()`.
+- `Yuga.create(epoch, zone, locale, chronology?, temporal?)` takes the chronology before the Temporal date.
+- `yugajs/extension/array-support` no longer exports `wallToEpoch`; use `yuga.$.fromWall(wall, timeZone)`.
+
+### Same result in every engine
+
+Core reads RFC 2822 dates without `Date`, and parsing at the edges of the date range gives the same result in V8, SpiderMonkey and WebKit. `startOf`, `endOf` and comparisons no longer hang where a time zone's offset changes by less than an hour.
+
+### Moment.js plugins, ported to yuga
+
+**moment-duration-format**
+
+```diff
+- moment.duration(5_400_000).format("h:mm");
++ yuga.duration(5_400_000).format("h:mm"); // "1:30"
+```
+
+**moment-parseformat**
+
+```diff
+- parseFormat("Thursday, February 6th, 2014 9:20pm");
++ yuga.parseFormat("Thursday, February 6th, 2014 9:20pm"); // "dddd, MMMM Do, YYYY h:mma"
+```
+
+**moment.parseZone**
+
+```diff
+- moment.parseZone("2024-05-15T10:00:00+05:30");
++ yuga.parseZone("2024-05-15T10:00:00+05:30");
+```
+
+**moment-hijri** and other calendar plugins
+
+```diff
+- moment("2024-05-15").format("iD iMMMM iYYYY");
++ yuga("2024-05-15").chronology("islamic-umalqura").format("D MMMM YYYY"); // "7 Dhuʻl-Qiʻdah 1445"
+```
+
+**moment-fquarter**, now a `shift` plugin for years, months, weeks and days that start elsewhere
+
+```diff
+- moment("2024-11-20").fquarter(10);                               // { quarter: 1, year: 2024, nextYear: 2025, … }
++ yuga.shifted("2024-11-20", { year: "10-01" }).quarter();         // 1, and .year() is 2025
+```
+
+**moment-business-days**
+
+```diff
+- moment("2024-05-17").businessAdd(1);
++ yuga("2024-05-17").businessAdd(1); // weekend days come from the locale
+```
+
+**moment-precise-range**
+
+```diff
+- moment.preciseDiff("2024-01-31", "2025-03-01");
++ yuga.preciseDiff("2024-01-31", "2025-03-01"); // "1 year 1 month 1 day"
+```
+
+**moment-round**
+
+```diff
+- moment("2024-05-15T10:07:30").round(15, "minutes");
++ yuga("2024-05-15T10:07:30").round(15, "minute");
+```
+
+**rrule**
+
+```diff
+- rrulestr("DTSTART:20240101T090000\nRRULE:FREQ=MONTHLY;COUNT=3;BYDAY=-1FR").all();
++ yuga.recurrence("DTSTART:20240101T090000\nRRULE:FREQ=MONTHLY;COUNT=3;BYDAY=-1FR").all();
+```
+
+Also new: Luxon-style intervals (`yuga.interval(start, end)`) that you can loop over by day, `duration.toLocaleString()` with `Intl.DurationFormat`, Moment.js's `isDST()`, and `numeric` for `relativeTime` and `humanize`:
+
+```diff
+- dayjs().subtract(1, "day").locale("fr").fromNow();                   // "il y a un jour"
++ yuga().subtract(1, "day").locale("fr").fromNow({ numeric: "auto" }); // "hier"
+```
+
+Durations, intervals and recurrence rules print readably in `console.log`, and extensions that cover the same ground give the same answer whatever order they're installed in.
+
+### Types
+
+Options with a fixed range catch a wrong literal at compile time, while any `number` still passes with no cast: duration `precision` and `trim`, recurrence's `byMonth`, `byHour`, `byMinute`, `bySecond` and weekdays, business-days' `workingDays`, shift's `month` and `week`, and a locale's `weekStart` and `yearStart`. A locale's `weekStart` or `yearStart` out of range at runtime now falls back to Sunday and 1.
+
+```ts
+yuga.duration(90_000).format("m:ss", 10); // type error: precision is 0 to 9
+```
+
+### Faster
+
+Unit names, setting a field across an offset change, `isSame` by year or quarter, calendars and differences are faster.
+
+<details>
+<summary>Minor Changes (20)</summary>
 
 - d5153c9: **Breaking:** `instance.add(duration)` and `instance.subtract(duration)` resolve the wall clock once, at the new date, the same as Temporal's `add`. The years, months, weeks and days move the date (the end of a month is still clamped once, after the years and the months). The wall clock is then read in the time zone at that date: a time the zone skips moves forward, and a repeated one is the earlier. The time is added last, as absolute time. Before, each part was added in turn, so a date on the way whose time a DST gap skipped moved the wall clock for every later part. For example, Santiago's 1971-01-30 00:00 plus 2 years, 8 months and 28 days was 1973-10-28 01:00, because 1973-09-30 00:00 was skipped; it is now 00:00. This differs from Day.js, which adds each part in turn. There is no option to keep the previous behavior.
 
@@ -111,7 +229,10 @@
 
   A literal `month` out of 1 to 31 (`yuga.DayOfMonth`) or `week` out of 0 to 6 (`yuga.Weekday`) is a type error, any `number` still type-checks, and an invalid shift is an invalid instance.
 
-### Patch Changes
+</details>
+
+<details>
+<summary>Patch Changes (35)</summary>
 
 - 6f5f63f: Faster calendars and differences, with the same results as `Temporal` in V8 and SpiderMonkey. WebKit's `Temporal` differs from them in some calendars (the Hebrew years on Linux, the Islamic and Persian years before 1, dates far from now), and the extension follows the other engines there rather than WebKit. The `chronology` extension computes the Japanese, Buddhist, ROC, Coptic, Ethiopic, Islamic (`islamic-civil`, `islamic-tbla`), Persian (to the year 1501), Indian and Hebrew calendars with their own arithmetic instead of building a `Temporal` date for every instance, setter, `add`, `startOf`, `endOf`, `diff`, `daysInMonth`, `dayOfYear`, `isLeapYear` and `monthCode`, and reads month names from lists built once per locale and calendar. The Chinese, Dangi and `islamic-umalqura` calendars still use `Temporal`. Core adds days and weeks to the ISO date in every calendar, `diff(…, unit, true)` by day, week, month, quarter and year is computed rather than asked of `Temporal` (which is still used past the range of safe integers), `preciseDiff` computes its duration when nothing is rounded, the `iso` extension reads week and ordinal dates without `Temporal`, and the `interval` plugin keeps the formatters of `formatRange` for the options it was given.
 - 94ebd55: fix: the cache of time zone ids keeps at most 1000 of them. It was keyed by the time zone as written and `Temporal` reads any casing, so time zones from user input (`"aSiA/tOkYo"`) grew it without end: 200,000 spellings of one time zone kept about 8 MB. When it's full every id is dropped, the same as the caches of templates and formatters.
@@ -161,9 +282,12 @@
 
 - 6a6d7d6: `week()` caches the ISO week of an instance on its first read, in an own property `$w` next to the other caches (`$d`, `$c`). `Object.keys` of an instance is now `$e`, `$z`, `$l`, `$k`, `$d`, `$c` and `$w`. Like those caches, it is filled lazily, so two instances of the same moment can differ in deep equality (`toEqual`, `_.isEqual`) when the week of only one of them was read; compare them with `isSame` or `valueOf`.
 
+</details>
+
 ## 0.3.0
 
-### Minor Changes
+<details>
+<summary>Minor Changes (5)</summary>
 
 - e2837fc: `yuga.$.hook(name, wrap)` adds a hook on top of the one already set, so several extensions can share `parseString`, `zoneOf`, `preparse`, `postformat` and `parseFormat`: `wrap` gets the previous hook and returns the new one. `parseString` and `zoneOf` fall back to the previous hook when they have no answer, the others transform its output. `iso`, `pre-parse-post-format` and `localized-format` set theirs with it, so an extension of yours that reads other strings no longer turns `yuga("2024-W20-3")` invalid (or the other way around). Assigning a hook directly still replaces it.
 - 8f0e6d7: `$months` and `$monthsShort` are part of `yuga.Locale`: the month names used inside a date (`D MMMM`, Russian's genitive "мая" next to the standalone "май"), which `Intl` locales already had and a custom locale can now supply with types.
@@ -171,7 +295,10 @@
 - b8b110a: Removed `yuga.$.short`, the unit lookup table no extension used: it was typed as 30 fixed keys but gained mixed-case spellings at runtime. Use `yuga.$.unit(name)` instead (`yuga.$.short.hours` is `yuga.$.unit("hours")`).
 - 84d6340: Extensions and plugins are given both targets: an extension is called with `(config, yugaClass, factory)` and a plugin with `(config, factory, yugaClass)`, and `yuga.YugaClass` is typed with its `prototype` and the static `create(epoch, zone, localeName?, temporal?)`. An extension can create instances and reach core's hooks from its arguments, without importing `Yuga` or `yuga` from `yugajs` (`is-today` does).
 
-### Patch Changes
+</details>
+
+<details>
+<summary>Patch Changes (12)</summary>
 
 - e1be61b: The caches of compiled templates are bounded: `format` keeps 1000 templates, `custom-parse-format` 1000 formats and `localized-format` 256 expanded formats per locale, a full cache is dropped and refilled. Formatting 300,000 distinct templates (`"[order 123] HH:mm"`) grew the heap by 62 MB. Parsing with a format named as a property of `Object.prototype` (`"toLocaleString"`) no longer throws with `localized-format`.
 - d09ee15: The `duration` plugin's types no longer take the quarter and the date as units: `yuga.duration({ quarters: 1 })`, `yuga.duration(1, "quarter")` and `{ D: 1 }` are `NaN` at runtime (the same as Day.js) and are now type errors. The new `yuga.DurationUnit` is every spelling of the units a duration has, and `yuga.DurationObject` takes its capitalized spellings too (`{ Hours: 1 }`).
@@ -186,24 +313,33 @@
 - 8d14e10: A format token's name can be any text: `yuga.$.formatToken("+", …)` threw an invalid regex `SyntaxError`, and so did every `formatToken` call after it. Names are matched as written (in `yuga.$.parseTokens` and `yuga.$.tokensMap` too), and an empty name throws a `RangeError`.
 - 8cf56e6: Faster unit fields when an application reads several time zones in turn: each time zone keeps the offset window of its last lookup, so going back to a time zone no longer searches its cache again (`date.tz(zone).hour()` alternating two time zones is about 17% faster).
 
+</details>
+
 ## 0.2.3
 
-### Patch Changes
+<details>
+<summary>Patch Changes (1)</summary>
 
 - c55caea: `YY` keeps the sign of a negative year, the same as Moment.js: the year -1 is `-01`, it was `01` (which reads as 2001). A year ending in 00 is still `00`.
 
+</details>
+
 ## 0.2.2
 
-### Patch Changes
+<details>
+<summary>Patch Changes (4)</summary>
 
 - 635da83: Faster invalid strings: a string without a digit skips `Date.parse`, which reads no date without one in any engine, and a string with an offset that `Date` can't read is no longer parsed twice.
 - 6b06f06: Faster unit fields in UTC and named time zones: the first read of an instance's year, month, day or time computes them with integer arithmetic instead of a `Date` and its eight getters, about twice as fast. Core is smaller (7.12 kB to 6.96 kB brotli), and the built-in `en` locale's month and weekday names are built from `Intl` on first use, the same as every other locale's.
 - decc4e5: Faster `week()` and the `W`/`WW` format tokens' ISO week: the date's fields are read once instead of through four getters. `week()`, `quarter()` and `daysInMonth()` use integer arithmetic only, and `utcOffset()` without arguments is small enough to inline, which matters most on x86 CPUs.
 - dd2f1d6: Faster `set` and `add` of short units in the system time zone (`millisecond(5)`, `hour(5)`, `add(1, "day")`, `startOf("day")`…): the offset is checked against `Date` once instead of twice for the same epoch.
 
+</details>
+
 ## 0.2.1
 
-### Patch Changes
+<details>
+<summary>Patch Changes (2)</summary>
 
 - 782a9d3: Declare `"sideEffects": false`, so bundlers drop an extension or plugin an app imports without using (importing only defines it, `yuga.extend` and `yuga.plug` install it). `constructor.name` of an instance reads `Yuga` (and a duration's `Duration`) in the minified bundle instead of a letter that changed with every build.
 - 3b06f8c: Ship the types that core's declarations augment to apps. `dist/index.d.ts` didn't load `dist/declarations` (or `yuga.Extension` and `yuga.Plugin`), so in an app `yuga.Locale` had none of its fields and a custom locale didn't type-check.
@@ -212,9 +348,12 @@
 
   `yuga.plug(localeData)` now loads the `LocaleData` type (`yuga.localeData()` returned an unresolved `LocaleData`), and `yuga.extend(extension, config)` rejects a config for an extension that takes none, as `yuga.plug` does.
 
+</details>
+
 ## 0.2.0
 
-### Minor Changes
+<details>
+<summary>Minor Changes (23)</summary>
 
 - d8815b9: Add the `yugajs/extension/advanced-format` extension: the format tokens `X`, `x`, `k`, `kk`, `wo`, `gggg`, `GGGG`, `z` and `zzz` of Day.js's `advancedFormat` plugin.
 - 3a3a8bf: Add the `yugajs/extension/array-support` and `yugajs/extension/object-support` extensions: `yuga([2024, 4, 15])` and `yuga({ year: 2024, month: 4 })` parse, and `set`, `add` and `subtract` take objects (applied in key order), the same as Day.js's `arraySupport` and `objectSupport`. Years 0-99 stay as written.
@@ -282,7 +421,10 @@
 
   Add `yuga.$.parseTokens`, the format parsing tokens of extensions: `(yuga.$.parseTokens ??= {})[token] = [pattern, apply]`, where `apply(wall, raw, locale)` changes the parsed wall-clock values once the date is known. `weeks` uses it for `w` and `ww`.
 
-### Patch Changes
+</details>
+
+<details>
+<summary>Patch Changes (18)</summary>
 
 - 2da17bf: Faster unit getters (`year()`, `month()`, `quarter()`, …). Each accessor is its own function, so reading one unit no longer slows the others, and instances from `Yuga.create` share the hidden class of `new Yuga()`.
 - bad4729: Faster setters (`hour(5)`, `date(5)`, `day(2)`, `set`), `startOf`/`endOf` and `add` of days and weeks. Inside one UTC offset the result is computed from the epoch without building a `Date`, DST transitions and the ends of the range keep the previous path.
@@ -327,12 +469,20 @@
 - 59ab93c: Faster `week()`: the days of the year are computed once instead of up to three times.
 - ff812b4: `offsetName()` is twice as fast (1380 → 690 ns) and `toString()` in a time zone other than the system's a third faster (1900 → 1200 ns): the time zone name is sliced from `Intl.DateTimeFormat#format` instead of `formatToParts`. Core is 10 B larger (6872 → 6882 B brotli, `pnpm size` still 6.85 kB).
 
+</details>
+
 ## 0.1.0
 
-### Minor Changes
+<details>
+<summary>Minor Changes (1)</summary>
 
 - 68d4952: Move to Temporal and reach Day.js core parity: parsing (ISO 8601, loose strings, custom formats), get/set, manipulation, queries, `diff`, formatting in any `Intl` locale, time zones and Temporal conversions, in 6.15 kB brotli. Needs native `Temporal` (Node.js 26+) or `temporal-polyfill`.
 
-### Patch Changes
+</details>
+
+<details>
+<summary>Patch Changes (1)</summary>
 
 - 3ee1481: Parse locale meridiems with `A` / `a`: `Intl` locales' words (`ДП`, `午後`, `a. m.`) now read back instead of making the date invalid. Meridiems are matched case-insensitively against the locale's own words, and other words are invalid.
+
+</details>
