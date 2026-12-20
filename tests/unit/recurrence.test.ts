@@ -3362,6 +3362,21 @@ afterEach(() => {
   hooks.cap = 1.5e6;
 });
 
+const allDayMonday = () => makeRule({ freq: "weekly", byDay: ["MO"], allDay: true }, "2024-01-01");
+const allDayUntil = (day: "MO" | "TU") =>
+  makeRule({ freq: "weekly", byDay: [day], allDay: true, until: "2024-06-01" }, "2024-01-01");
+const timedMonday = (duration = "PT1H") =>
+  makeRule({ freq: "weekly", byDay: ["MO"], duration }, "2024-01-01 10:00");
+const bothPaths = (a: yuga.Recurrence, b: yuga.Recurrence) => {
+  const result = [a.conflicts(b)];
+
+  hooks.force = true;
+  result.push(a.conflicts(b));
+  hooks.force = false;
+
+  return result;
+};
+
 describe("conflicts", () => {
   it("should find the first Monday of a daily and a weekly rule at 09:00", () => {
     const daily = makeRule({ freq: "daily" }, "2024-01-03 09:00");
@@ -3624,6 +3639,156 @@ describe("conflicts", () => {
       decided: true,
       at: null,
     });
+  });
+
+  describe("all-day rules", () => {
+    it("should conflict an all-day rule with a timed rule on the day, at the timed start", () => {
+      for (const result of bothPaths(allDayMonday(), timedMonday())) {
+        expect(result).toMatchObject({ conflict: true, decided: true });
+        expect(result.at!.format("YYYY-MM-DD HH:mm")).toBe("2024-01-01 10:00");
+      }
+
+      for (const result of bothPaths(timedMonday(), allDayMonday())) {
+        expect(result.at!.format("YYYY-MM-DD HH:mm")).toBe("2024-01-01 10:00");
+      }
+    });
+
+    it("should find the day of an all-day rule for an instant timed rule", () => {
+      const instant = makeRule({ freq: "weekly", byDay: ["TU"] }, "2024-01-02 23:59");
+      const other = makeRule({ freq: "weekly", byDay: ["MO"] }, "2024-01-01 23:59");
+
+      for (const result of bothPaths(allDayMonday(), other)) {
+        expect(result.at!.format("YYYY-MM-DD HH:mm")).toBe("2024-01-01 23:59");
+      }
+
+      for (const result of bothPaths(allDayMonday(), instant)) expect(result.conflict).toBe(false);
+    });
+
+    it("should not conflict all-day rules on different weekdays", () => {
+      const tuesday = makeRule({ freq: "weekly", byDay: ["TU"], allDay: true }, "2024-01-01");
+
+      // NOTE: Endless rules are decided by calculation, generated they never reach an end.
+      expect(allDayMonday().conflicts(tuesday)).toMatchObject({ conflict: false, decided: true });
+
+      for (const result of bothPaths(allDayUntil("MO"), allDayUntil("TU"))) {
+        expect(result).toMatchObject({ conflict: false, decided: true, at: null });
+      }
+    });
+
+    it("should conflict all-day rules on the same weekday at the start of the first day", () => {
+      const other = makeRule({ freq: "weekly", byDay: ["MO", "WE"], allDay: true }, "2024-01-03");
+
+      for (const result of bothPaths(allDayMonday(), other)) {
+        expect(result).toMatchObject({ conflict: true, decided: true });
+        expect(result.at!.format("YYYY-MM-DD HH:mm")).toBe("2024-01-08 00:00");
+      }
+    });
+
+    it("should end an all-day window at the next midnight in a zone across daylight saving", () => {
+      const zone = "America/New_York";
+      const day = makeRule(
+        { freq: "yearly", byMonth: [3], byMonthDay: [10], allDay: true },
+        yuga.tz("2024-03-10 00:00", zone).format()
+      );
+      // NOTE: The day is 23 hours long, a window at 23:30 is in it, one at 00:00 the next day isn't.
+      const late = makeRule(
+        { freq: "yearly", byMonth: [3], byMonthDay: [10] },
+        yuga.tz("2024-03-10 23:30", zone).format()
+      );
+      const next = makeRule(
+        { freq: "yearly", byMonth: [3], byMonthDay: [11] },
+        yuga.tz("2024-03-11 00:00", zone).format()
+      );
+
+      for (const result of bothPaths(day, late)) expect(result.conflict).toBe(true);
+      for (const result of bothPaths(day, next)) expect(result.conflict).toBe(false);
+    });
+
+    it("should let an explicit duration win over the day of an all-day rule", () => {
+      const short = makeRule(
+        { freq: "weekly", byDay: ["MO"], allDay: true, duration: "PT2H" },
+        "2024-01-01"
+      );
+      const early = makeRule({ freq: "weekly", byDay: ["MO"] }, "2024-01-01 01:00");
+
+      for (const result of bothPaths(short, timedMonday("PT30M")))
+        expect(result.conflict).toBe(false);
+
+      for (const result of bothPaths(short, early)) {
+        expect(result.at!.format("YYYY-MM-DD HH:mm")).toBe("2024-01-01 01:00");
+      }
+    });
+
+    it("should give the same answer calculated and generated, in lists and pairs too", () => {
+      const rules = [
+        allDayMonday(),
+        timedMonday(),
+        makeRule({ freq: "daily" }, "2024-01-03 09:00"),
+      ];
+
+      for (const rule of rules) {
+        const results = rule.conflicts(rules).map(plain);
+
+        hooks.force = true;
+
+        const forced = rule.conflicts(rules).map(plain);
+
+        hooks.force = false;
+
+        expect(results.map(({ conflict, at }) => [conflict, at])).toEqual(
+          forced.map(({ conflict, at }) => [conflict, at])
+        );
+      }
+
+      const pairs = yuga.recurrence.conflicts(rules);
+
+      expect(pairs.map(({ a, b }) => [rules.indexOf(a), rules.indexOf(b)])).toEqual([
+        [0, 1],
+        [0, 2],
+      ]);
+      expect(pairs[0]!.at!.format("YYYY-MM-DD HH:mm")).toBe("2024-01-01 10:00");
+    });
+
+    test.prop([
+      fc.subarray(["MO", "TU", "WE", "TH", "FR", "SA", "SU"] as const, { minLength: 1 }),
+      fc.subarray(["MO", "TU", "WE", "TH", "FR", "SA", "SU"] as const, { minLength: 1 }),
+      fc.integer({ min: 0, max: 23 }),
+      fc.integer({ min: 1, max: 30 }),
+      fc.boolean(),
+    ])(
+      "should agree with a brute-force overlap of the windows",
+      (daysA, daysB, hour, minutes, flip) => {
+        const end = "2024-03-01";
+        const wholeDay = makeRule(
+          { freq: "weekly", byDay: daysA, allDay: true, until: end },
+          "2024-01-01"
+        );
+        const timed = makeRule(
+          { freq: "weekly", byDay: daysB, duration: `PT${minutes}M`, until: end },
+          `2024-01-01 ${String(hour).padStart(2, "0")}:00`
+        );
+        const dayWindows = wholeDay
+          .all()
+          .map((d) => [d.valueOf(), d.add(1, "d").valueOf()] as const);
+        const timedWindows = timed
+          .all()
+          .map((d) => [d.valueOf(), d.valueOf() + minutes * 6e4] as const);
+        const first = timedWindows.find(([x, ex]) =>
+          dayWindows.some(([y, ey]) => x < ey && y < ex)
+        );
+        const [left, right] = flip ? [timed, wholeDay] : [wholeDay, timed];
+        const result = left.conflicts(right);
+
+        expect(result.decided).toBe(true);
+        expect(result.conflict).toBe(!!first);
+
+        if (first) {
+          const day = dayWindows.find(([y, ey]) => first[0] < ey && y < first[1])!;
+
+          expect(result.at!.valueOf()).toBe(Math.max(first[0], day[0]));
+        }
+      }
+    );
   });
 });
 

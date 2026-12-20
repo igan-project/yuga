@@ -470,7 +470,9 @@ declare module "yugajs" {
        * two conflict when their windows overlap (one that ends exactly where the other starts
        * doesn't, as `Interval#overlaps` of the interval plugin) or start together. A rule without a
        * `duration` has occurrences of no length: they conflict with a window that holds them (at
-       * its start, not at its end) and with an occurrence at the same moment.
+       * its start, not at its end) and with an occurrence at the same moment. An all-day rule
+       * without a `duration` lasts one calendar day (RFC 5545), from the start of the day to the
+       * start of the next, as in `contains` and `intervals`.
        *
        * The result tells how it was found, `method`. `"calculated"`: by arithmetic on the rules,
        * without generating their occurrences (the steps of two rules meet where a linear congruence
@@ -1711,7 +1713,7 @@ class Recurrence {
   declare $u: [number, number] | null;
   // NOTE: The window of an occurrence, `$u` or one calendar day for an all-day rule without a
   // duration (RFC 5545), which ends at the start of the next day (a day whose midnight is skipped by a
-  // DST change starts later than 00:00, and is shorter than 24 hours). Conflicts read `$u`: a rule without a duration has instants there.
+  // DST change starts later than 00:00, and is shorter than 24 hours). `conflicts` reads it too.
   declare $a: [number, number] | null;
   // NOTE: The compiled rule (`undefined` when invalid), and the occurrences of a rule with a `count`
   // (from its start, expanded as far as a query needs them, `$g` is what's left to expand).
@@ -1931,9 +1933,8 @@ class Recurrence {
       if (calculated) return calculated;
     }
 
-    // NOTE: A rule without a duration has windows of no length (instants).
+    // NOTE: A rule without a duration has windows of no length (instants), an all-day one a day.
     const sides = [this, other].map((rule) => {
-      const [days, ms] = rule.$u || [0, 0];
       const { maxOccurrences } = rule.$r;
       const iterator = stream(rule, -Infinity);
       let seen = 0;
@@ -1963,7 +1964,7 @@ class Recurrence {
             side.at = undefined;
           } else {
             side.at = value;
-            side.end = (days ? value.add(days, "d").$e : value.$e) + ms;
+            side.end = spanOf(rule, value)[1];
           }
         },
       };
@@ -2512,13 +2513,27 @@ const uncapped = (rule: Recurrence): Recurrence => {
 };
 
 /**
- * The window of an occurrence of a rule (its duration's days are calendar days, `$u`).
+ * The end of the window of an occurrence of a rule (its duration's days are calendar days, `$a`:
+ * one day for an all-day rule without a duration, which ends at the start of the next day).
  */
-const spanOf = (rule: Recurrence, instance: yugaType.Yuga): Span => {
-  const [days, ms] = rule.$u || [0, 0];
+const endOf$ = (rule: Recurrence, instance: yugaType.Yuga): number => {
+  const [days, ms] = rule.$a || [0, 0];
 
-  return [instance.$e, (days ? instance.add(days, "d").$e : instance.$e) + ms];
+  if (!days) return instance.$e + ms;
+
+  const next = instance.add(days, "d");
+  const end = (rule.$u ? next : next.startOf("day")).$e;
+
+  return (end === end ? end : instance.$e + days * 864e5) + ms;
 };
+
+/**
+ * The window of an occurrence of a rule.
+ */
+const spanOf = (rule: Recurrence, instance: yugaType.Yuga): Span => [
+  instance.$e,
+  endOf$(rule, instance),
+];
 
 /**
  * The first two windows, one of each list, that conflict (the same moment, or overlapping windows),
@@ -3211,7 +3226,6 @@ const spansOf = (
   to: number
 ): Span[] => {
   const rule = recurrence.$r;
-  const [days, ms] = recurrence.$u || [0, 0];
   // NOTE: A rule with no moments (`last` is `-Infinity`) still has its extra dates and its start.
   const epochs = new Set(
     last === -Infinity
@@ -3226,7 +3240,7 @@ const spansOf = (
   return [...epochs]
     .filter((epoch) => !rule.except.has(epoch))
     .toSorted(ascending)
-    .map((epoch) => [epoch, (days ? dateIn(rule, epoch).add(days, "d").$e : epoch) + ms]);
+    .map((epoch) => [epoch, endOf$(recurrence, dateIn(rule, epoch))]);
 };
 
 /**
@@ -3690,7 +3704,7 @@ const arcsOf = (recurrence: Recurrence, profile: Profile): [number, number][] | 
 
   const rule = recurrence.$r;
   const { shape } = profile;
-  const [days, ms] = recurrence.$u || [0, 0];
+  const [days, ms] = recurrence.$a || [0, 0];
   const length = days * 864e5 + ms;
   let times: number[] | undefined;
 
@@ -3762,7 +3776,7 @@ const calculate = (a: Recurrence, b: Recurrence): Conflict | null => {
   if (shapes.includes(null)) return null;
 
   const sets = <Shape[]>shapes;
-  const [[daysA, la], [daysB, lb]] = [a.$u || [0, 0], b.$u || [0, 0]];
+  const [[daysA, la], [daysB, lb]] = [a.$a || [0, 0], b.$a || [0, 0]];
   // NOTE: A window's length where the offsets don't change: its days are 24 hours.
   const totals: [number, number] = [daysA * 864e5 + la, daysB * 864e5 + lb];
   const exceptions = a.$r.except.size + b.$r.except.size;
