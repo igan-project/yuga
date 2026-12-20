@@ -2155,3 +2155,19 @@ describe("interval surviving mutants", () => {
     });
   });
 });
+
+describe("An all-day rule on a day whose midnight is skipped", () => {
+  it("should end the window at the start of the next day, as Temporal does", () => {
+    const zone = "America/Sao_Paulo";
+    const rule = yuga.recurrence(
+      { freq: "daily", allDay: true, count: 6, except: ["2018-11-05"] },
+      yuga.tz("2018-11-01", zone)
+    );
+    const midnight = Temporal.PlainDate.from("2018-11-04").toZonedDateTime(zone);
+    const [first] = rule.intervals("2018-11-04T03:00Z", "2018-11-05T00:00Z");
+
+    expect(first!.start.valueOf()).toBe(midnight.epochMilliseconds);
+    expect(first!.end.valueOf()).toBe(midnight.add({ days: 1 }).startOfDay().epochMilliseconds);
+    expect(first!.end.valueOf()).toBe(1541383200000);
+  });
+});

@@ -1675,8 +1675,9 @@ class Recurrence {
   // NOTE: The days and milliseconds of the duration, for the interval plugin.
   declare $u: [number, number] | null;
   // NOTE: The window of an occurrence, `$u` or one calendar day for an all-day rule without a
-  // duration (RFC 5545). Conflicts read `$u`: a rule without a duration has instants there.
-  declare $w: [number, number] | null;
+  // duration (RFC 5545), which ends at the start of the next day (a day whose midnight is skipped by a
+  // DST change starts later than 00:00, and is shorter than 24 hours). Conflicts read `$u`: a rule without a duration has instants there.
+  declare $a: [number, number] | null;
   // NOTE: The compiled rule (`undefined` when invalid), and the occurrences of a rule with a `count`
   // (from its start, expanded as far as a query needs them, `$g` is what's left to expand).
   declare $r: Compiled;
@@ -1695,7 +1696,7 @@ class Recurrence {
       (typeof text === "string" ? {} : at === undefined ? text : { ...text, start: at })
     );
 
-    this.$u = this.$w = null;
+    this.$u = this.$a = null;
 
     try {
       if (typeof text === "string") input = parse(text, at);
@@ -1704,7 +1705,7 @@ class Recurrence {
 
       this.options = options;
       this.$u = options.duration ? unpack(options.duration) : null;
-      this.$w = this.$u ?? (options.allDay ? [1, 0] : null);
+      this.$a = this.$u ?? (options.allDay ? [1, 0] : null);
       this.$r = compile(options, f);
     } catch {
       // NOTE: An object, so reading an option of an invalid rule doesn't throw.
@@ -1828,7 +1829,7 @@ class Recurrence {
       if (first !== first || last !== last) return false;
     }
 
-    const [days, ms] = this.$w || [0, 0];
+    const [days, ms] = this.$a || [0, 0];
     const rule = uncapped(this);
 
     // NOTE: Occurrences of no length: the first one at or after the start of the unit is in it
@@ -1859,7 +1860,8 @@ class Recurrence {
     )) {
       if (instance.$e > last) break;
 
-      const shifted = (days ? instance.add(days, "d") : instance).$e;
+      const next = days ? instance.add(days, "d") : instance;
+      const shifted = (this.$u ? next : next.startOf("day")).$e;
       const finish = (shifted === shifted ? shifted : instance.$e + days * 864e5) + ms;
 
       if (finish > first) return true;
@@ -2436,9 +2438,9 @@ const isList = (shape: Shape): shape is Progressions => Array.isArray(shape);
 /**
  * The rule without the cap of `maxOccurrences` on its `count`: `contains` answers by the rule, not
  * by the occurrences `all()` lists. A rule that is calculated (see `shapeOf`) is read as one that
- * ends at its last occurrence (`endOf` counts them without generating), the others (a `COUNT` with
- * an `UNTIL`, `BYSETPOS`, an hourly or faster rule with a day part) are generated up to 200,000
- * occurrences, the most `maxOccurrences` can be.
+ * ends at its last occurrence (`endOf` counts them without generating), the others (`BYSETPOS`, an
+ * hourly or faster rule with a day part) are generated up to 200,000 occurrences, the most
+ * `maxOccurrences` can be.
  *
  * NOTE: perf, a rule whose `count` is within the cap is its own. Kept on the rule.
  */

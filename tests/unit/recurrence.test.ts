@@ -5620,6 +5620,21 @@ describe("contains with a duration", () => {
   });
 });
 
+describe("contains on a day whose midnight is skipped", () => {
+  it("should end an all-day occurrence at the start of the next day, as Temporal does", () => {
+    const zone = "America/Sao_Paulo";
+    const rule = yuga.recurrence(
+      { freq: "daily", allDay: true, count: 6, except: ["2018-11-05"] },
+      yuga.tz("2018-11-01", zone)
+    );
+    const end = Temporal.PlainDate.from("2018-11-05").toZonedDateTime(zone).epochMilliseconds;
+
+    expect(rule.contains(end - 1)).toBe(true);
+    expect(rule.contains(end)).toBe(false);
+    expect(rule.contains("2018-11-05T02:30:00Z")).toBe(false);
+  });
+});
+
 describe("contains reads a date without an offset in the rule's zone", () => {
   // NOTE: Auckland is neither of the zones the tests run in, UTC+13 in January.
   const zone = "Pacific/Auckland";
