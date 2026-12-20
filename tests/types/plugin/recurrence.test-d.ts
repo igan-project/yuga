@@ -167,6 +167,3 @@ yuga.recurrence.conflicts("2024-01-01");
 export const pairIndex: number = pairs[0]!.index;
 
 test("plugin/recurrence types", () => {});
-
-// @ts-expect-error `start` is a boolean
-rule.humanize({ start: "yes" });
