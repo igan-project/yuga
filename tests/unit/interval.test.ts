@@ -433,6 +433,18 @@ describe("Reading", () => {
     );
   });
 
+  it("should count the hours of an interval of 200 years in Chatham as the hours it lasts", () => {
+    // NOTE: Past a stride of a week between probes (190 years) the transitions off the hour aren't
+    // looked for: the wall hours at both ends and the hours between them are the elapsed ones.
+    const from = Date.UTC(1824, 0, 1);
+    const to = Date.UTC(2024, 0, 1);
+
+    expect(between(from, to, "Pacific/Chatham").count("hour")).toBe((to - from) / hour);
+    expect(between(from, to, "Pacific/Chatham").count("hour")).toBe(
+      between(from, to, "UTC").count("hour")
+    );
+  });
+
   test.prop(
     [
       fc.constantFrom("Pacific/Chatham", "Australia/Lord_Howe", "America/New_York", "Europe/Paris"),
