@@ -437,24 +437,68 @@ class Duration {
     const time = [d["h"], d["m"], d["s"], d["ms"]].map((value) => +value! || 0);
     // NOTE: A fraction of hours, minutes, seconds or milliseconds spills into the next smaller part
     // (a microsecond, then a nanosecond), rounded to kill floating point noise.
-    const factors = [60, 60, 1e3, 1e3, 1e3];
+    const factors = [60, 60, 1e3];
     const result: number[] = [];
     let spill = 0;
 
-    for (let index = 0; index < 6; index++) {
-      const value = (time[index] ?? 0) + spill;
+    for (let index = 0; index < 3; index++) {
+      const value = time[index]! + spill;
       const whole = truncate(value);
 
-      result.push(index === 5 ? Math.round(value) : whole);
+      result.push(whole);
       spill = Math.round((value - whole) * factors[index]! * 1e6) / 1e6;
     }
+
+    // NOTE: The fraction of the milliseconds is rounded once to whole nanoseconds, then split by
+    // integer division, so `369.999999...` microseconds carry instead of leaving 1000 nanoseconds.
+    const milliseconds = time[3]! + spill;
+    const wholeMs = truncate(milliseconds);
+    const rest = Math.round((milliseconds - wholeMs) * 1e6);
+    const carry = truncate(rest / 1e6);
+    let dayAdd = 0;
+
+    // NOTE: A carry that fills a part (`999.9999999` ms is a second) goes on up the parts, only
+    // where the rounding filled it, a part given as it is (`{ minutes: 90 }`) is kept.
+    const parts = [...result, wholeMs];
+    const sizes = [24, 60, 60, 1e3];
+    let up = 0;
+    let index = 3;
+
+    if (carry) {
+      parts[3] = wholeMs + carry;
+      up = carry;
+
+      while (
+        index > 0 &&
+        Math.abs(parts[index]!) === sizes[index]! &&
+        Math.abs(time[index]!) < sizes[index]!
+      ) {
+        parts[index] = 0;
+        parts[--index]! += up;
+      }
+    }
+
+    // NOTE: Hours that reach a day, when the hours were under one before the rounding.
+    const hours = parts[0]!;
+    const dayCarry = up && index === 0 && Math.abs(hours) === 24 && Math.abs(time[0]!) < 24;
+
+    result.length = 0;
+    result.push(
+      dayCarry ? 0 : hours,
+      parts[1]!,
+      parts[2]!,
+      parts[3]!,
+      truncate((rest % 1e6) / 1e3),
+      truncate(rest % 1e3)
+    );
+    dayAdd = dayCarry ? up : 0;
 
     try {
       return Temporal.Duration.from({
         years: d["y"] || 0,
         months: d["M"] || 0,
         weeks: d["w"] || 0,
-        days: d["d"] || 0,
+        days: dayAdd ? (+d["d"]! || 0) + dayAdd : d["d"] || 0,
         hours: result[0]!,
         minutes: result[1]!,
         seconds: result[2]!,
