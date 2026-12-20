@@ -131,7 +131,7 @@ export const humanize = (
     return n ? `${ordinal(n)} ${name}` : name;
   };
   const hourly = freq === "hourly" || freq === "minutely" || freq === "secondly";
-  const key = freq === "minutely" ? "m" : freq === "secondly" ? "s" : (unit ?? "h");
+  const key = unit ?? freq[0]!;
 
   if (freq === "weekly" && interval === 1 && work) out.push(w.weekday);
   else if (freq === "weekly" && interval === 1 && all) out.push(unitOf("d", 1));

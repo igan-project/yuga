@@ -6123,9 +6123,13 @@ describe("humanize (#388)", () => {
 
     const rule = yuga.recurrence(text).locale("x-humanize-gone");
 
-    expect(rule.humanize({ zone: false })).toBe("chaque day at 9:30 AM");
-    delete yuga.locales["x-humanize-gone"];
-    expect(rule.humanize({ zone: false })).toBe("every day at 9:30 AM");
+    try {
+      expect(rule.humanize({ zone: false })).toBe("chaque day at 9:30 AM");
+      delete yuga.locales["x-humanize-gone"];
+      expect(rule.humanize({ zone: false })).toBe("every day at 9:30 AM");
+    } finally {
+      delete yuga.locales["x-humanize-gone"];
+    }
   });
 
   it("should give the unit's letter to the every of a locale: m for minutes, s for seconds", () => {
@@ -6137,18 +6141,22 @@ describe("humanize (#388)", () => {
 
     yuga.locale(<never>named, undefined, true);
 
-    for (const [freq, words] of [
-      ["SECONDLY", "s:5 5 seconds"],
-      ["MINUTELY", "m:5 5 minutes"],
-      ["HOURLY", "h:5 5 hours"],
-      ["DAILY", "d:5 5 days"],
-      ["MONTHLY", "M:5 5 months"],
-    ] as const) {
-      const text = `DTSTART;TZID=UTC:20250106T000000\nRRULE:FREQ=${freq};INTERVAL=5`;
+    try {
+      for (const [freq, words] of [
+        ["SECONDLY", "s:5 5 seconds"],
+        ["MINUTELY", "m:5 5 minutes"],
+        ["HOURLY", "h:5 5 hours"],
+        ["DAILY", "d:5 5 days"],
+        ["MONTHLY", "M:5 5 months"],
+      ] as const) {
+        const text = `DTSTART;TZID=UTC:20250106T000000\nRRULE:FREQ=${freq};INTERVAL=5`;
 
-      expect(yuga.recurrence(text).locale("x-humanize-every").humanize({ zone: false })).toBe(
-        words
-      );
+        expect(yuga.recurrence(text).locale("x-humanize-every").humanize({ zone: false })).toBe(
+          words
+        );
+      }
+    } finally {
+      delete yuga.locales["x-humanize-every"];
     }
   });
 
@@ -6160,11 +6168,15 @@ describe("humanize (#388)", () => {
 
     yuga.locale(<never>named, undefined, true);
 
-    const rule = yuga
-      .recurrence("DTSTART;TZID=UTC:20250106T093000\nRRULE:FREQ=DAILY")
-      .locale("x-humanize-formats");
+    try {
+      const rule = yuga
+        .recurrence("DTSTART;TZID=UTC:20250106T093000\nRRULE:FREQ=DAILY")
+        .locale("x-humanize-formats");
 
-    expect(rule.humanize()).toBe("Invalid Recurrence");
+      expect(rule.humanize()).toBe("Invalid Recurrence");
+    } finally {
+      delete yuga.locales["x-humanize-formats"];
+    }
   });
 
   it("should strip the count of one in any digits, and show no zone for a floating rule", () => {
