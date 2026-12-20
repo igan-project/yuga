@@ -295,8 +295,8 @@ const read = (shifts: unknown): Params | undefined => {
  */
 const cache = new Map<string, Params | undefined>();
 
-const paramsOf = (id: string): Params | undefined => {
-  if (!id.startsWith(PREFIX)) return undefined;
+const paramsOf = (id: unknown): Params | undefined => {
+  if (typeof id !== "string" || !id.startsWith(PREFIX)) return undefined;
 
   let params = cache.get(id);
 
