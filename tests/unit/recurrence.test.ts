@@ -7302,6 +7302,28 @@ describe("conflicts with the end of a counted rule", () => {
     expect(() => checkEnd(options, start)).not.toThrow();
   });
 
+  // NOTE: Lord Howe's clock moves 30 minutes (2024-10-06 02:00 goes to 02:30): the 02:15 of an hourly
+  // rule with `BYMINUTE` moves to 02:45, after the 02:30 of the same hour. The two are in order
+  // together, as the generator has them, so the 02:30 isn't passed and the count ends where
+  // `all()` does (`checkEnd`: a conflict at the last occurrence, none at the one after).
+  it.each([
+    [
+      "BYDAY and BYHOUR",
+      { freq: "hourly", count: 100, byDay: ["SU"], byHour: [2], byMinute: [15, 30] },
+    ],
+    ["BYHOUR", { freq: "hourly", count: 4000, byHour: [2, 9], byMinute: [15, 30] }],
+  ] as const)(
+    "should end a counted hourly rule where all() does, with two minutes in a gap (%s)",
+    (_, parts) => {
+      const options = { interval: 1, maxOccurrences: 20000, ...parts } as yuga.RecurrenceOptions;
+      const start = yuga.tz("2024-02-29 09:00", "Australia/Lord_Howe");
+      const list = yuga.recurrence(options, start).all();
+
+      expect(list).toHaveLength(parts.count);
+      expect(() => checkEnd(options, start)).not.toThrow();
+    }
+  );
+
   it.each([
     ["Europe/Paris", "2024-03-29 00:00", { freq: "hourly" }],
     ["Europe/Paris", "2024-03-29 00:30", { freq: "hourly", interval: 2 }],

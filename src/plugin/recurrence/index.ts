@@ -3327,13 +3327,25 @@ const patternIn = (recurrence: Recurrence, shape: Shape, from: number, to: numbe
   // NOTE: Each wall clock is resolved by offset lookups.
   effort += walls.length * 4;
 
-  // NOTE: Each period of an hourly or faster rule is a wall clock on its own, the ones of a day or
-  // a longer period are put in order together (a gap moves some out of order).
+  // NOTE: The wall clocks of a period are put in order together (a gap moves some out of order, as
+  // the generator does): a day or a longer period has them all, an hourly or faster rule the ones of
+  // its hour, minute or second (`BYMINUTE` and `BYSECOND` give an hour several).
   const epochs: number[] = [];
   let yielded = -Infinity;
+  const unit = [0, 0, 0, 0, 36e5, 6e4, 1e3][rule.f]!;
+  const periods: number[][] = [];
 
-  for (const epoch of rule.f > 3
-    ? walls.flatMap((wall) => instancesOf(rule, [wall], from))
+  if (unit) {
+    for (const wall of walls) {
+      const last = periods.at(-1);
+
+      if (last && Math.floor(last[0]! / unit) === Math.floor(wall / unit)) last.push(wall);
+      else periods.push([wall]);
+    }
+  }
+
+  for (const epoch of unit
+    ? periods.flatMap((period) => instancesOf(rule, period, from))
     : instancesOf(rule, walls, from)) {
     if (epoch < rule.start || epoch <= yielded) continue;
     if (epoch > rule.until) break;
