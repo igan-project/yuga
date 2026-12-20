@@ -969,6 +969,15 @@ describe("customChronology years of a lunisolar calendar", () => {
     expect(fields(at("lunar-plain", 2024, 13, 15).add(1, "year"))).toEqual([2025, 12, 15]);
   });
 
+  it("should keep the last month of a year by its code when adding years", () => {
+    // NOTE: M12 is month 12 of 2023, and month 13 (after the leap month) of the leap year 2024.
+    const date = at("lunar-code", 2023, 12, 15);
+
+    expect(date.monthCode()).toBe("M12");
+    expect(fields(date.add(1, "year"))).toEqual([2024, 13, 15]);
+    expect(fields(at("lunar-code", 2024, 13, 15).add(-1, "year"))).toEqual([2023, 12, 15]);
+  });
+
   it("should count whole years between dates of the same month code", () => {
     const date = at("lunar-code", 2024, 7, 15);
     const later = date.add(1, "year");
@@ -1131,5 +1140,273 @@ describe.runIf(node)("customChronology hardening", () => {
       core.yuga("2024-08-12", { zone: "UTC" }).chronology("fiscal-445").format("YYYY-MM-DD")
     ).toBe("2024-08-15");
     vi.resetModules();
+  });
+});
+
+/**
+ * The days of a month of the ISO calendar (the month from 1).
+ */
+const days = (year: number, month: number): number => {
+  const date = new Date(0);
+
+  date.setUTCFullYear(year, month, 0);
+
+  return date.getUTCDate();
+};
+
+/**
+ * The ISO calendar's own dates, a calendar that changes nothing (apart from what is replaced).
+ */
+const same = (changes: Partial<Calendar> = {}): Calendar => ({
+  fieldsOf: (iso) => ({ ...iso, monthCode: `C${iso.month}` }),
+  isoOf: (date) => ({ year: date.year, month: date.month, day: date.day }),
+  addMonths: ({ year, month, day }, by) => {
+    const index = year * 12 + month - 1 + by;
+    const at = floor(index / 12);
+    const to = index - at * 12 + 1;
+
+    return { year: at, month: to, day: min(day, days(at, to)) };
+  },
+  daysInMonth: days,
+  monthsInYear: () => 12,
+  ...changes,
+});
+
+// NOTE: Node.js only, a library of its own (see "customChronology hardening"): calendars that fail
+// in one place each, to see that every guard of what a calendar returns holds.
+describe.runIf(node)("customChronology guards of what a calendar returns", () => {
+  let lib: typeof yuga;
+
+  const inUtc = (text: string) => lib(text, { zone: "UTC" });
+  /**
+   * What is not a date of the ISO calendar, in a month or a day.
+   */
+  const notIso: [number, number][] = [
+    [0, 5],
+    [13, 5],
+    [5, 0],
+    [5, 32],
+    [0, 0],
+    [13, 32],
+    [-1, 5],
+    [5, -1],
+  ];
+  /**
+   * What is not a date of a calendar, in a month or a day (a month past 12 is one).
+   */
+  const notOwn: [number, number][] = [
+    [0, 5],
+    [5, 0],
+    [-1, 5],
+    [5, -1],
+    [0, 0],
+  ];
+  const calendars: Record<string, Calendar> = {
+    "iso-edge": same({ isoOf: () => ({ year: 2024, month: 12, day: 31 }) }),
+    "own-edge": same({ fieldsOf: () => ({ year: 2024, month: 13, day: 40 }) }),
+    "own-first": same({ fieldsOf: () => ({ year: 2024, month: 1, day: 1 }) }),
+    "era-number": same({
+      fieldsOf: (iso) => ({ ...iso, era: <never>5 }),
+      names: () => ({ months: [], eras: { 5: "Five" } }),
+    }),
+    "bad-aug": same({
+      isoOf: (date) => (date.month === 8 ? { year: 2024, month: 13, day: 1 } : { ...date }),
+    }),
+    "bad-sep": same({
+      isoOf: (date) => (date.month === 9 ? { year: 2024, month: 13, day: 1 } : { ...date }),
+    }),
+    "bad-jan-first": same({
+      isoOf: (date) =>
+        date.month === 1 && date.day === 1 ? { year: 2024, month: 13, day: 1 } : { ...date },
+    }),
+    "bad-year": same({
+      isoOf: (date) => (date.year === 2024 ? { year: 2024, month: 13, day: 1 } : { ...date }),
+    }),
+    plain: same(),
+    "leap-always": same({ inLeapYear: () => true }),
+    fiscal,
+  };
+
+  notIso.forEach(([month, day]) => {
+    calendars[`iso-${month}-${day}`] = same({ isoOf: () => ({ year: 2024, month, day }) });
+  });
+  notOwn.forEach(([month, day]) => {
+    calendars[`own-${month}-${day}`] = same({ fieldsOf: () => ({ year: 2024, month, day }) });
+  });
+
+  afterAll(() => {
+    vi.resetModules();
+  });
+
+  beforeAll(async () => {
+    lib = await fresh(["chronology", "custom"], calendars);
+    lib.extend((await import("@/extension/day-of-year/index.js")).dayOfYear);
+    lib.extend((await import("@/extension/is-leap-year/index.js")).isLeapYear);
+  });
+
+  const of = (text: string, id: string) => inUtc(text).chronology(<never>id);
+
+  it("should take no month or day out of the ISO calendar's range from isoOf", () => {
+    for (const [month, day] of notIso) {
+      const date = of("2024-08-12", `iso-${month}-${day}`);
+
+      expect(date.month(3).isValid()).toBe(false);
+      // NOTE: A fractional date is set by its wall clock, not by moving the epoch.
+      expect(date.date(15.5).isValid()).toBe(false);
+      expect(date.add(1, "month").isValid()).toBe(false);
+      expect(date.add(1, "year").isValid()).toBe(false);
+      expect(date.startOf("month").isValid()).toBe(false);
+      expect(date.endOf("year").isValid()).toBe(false);
+      expect(date.dayOfYear()).toBeNaN();
+    }
+
+    const edge = of("2024-08-12", "iso-edge");
+
+    expect(edge.month(3).chronology("iso8601").format("YYYY-MM-DD")).toBe("2024-12-31");
+    expect(edge.startOf("month").isValid()).toBe(true);
+  });
+
+  it("should take no month or day below 1 from fieldsOf, and no limit on the others", () => {
+    for (const [month, day] of notOwn) {
+      const date = of("2024-08-12", `own-${month}-${day}`);
+
+      expect(date.isValid()).toBe(false);
+      expect(date.year()).toBeNaN();
+      expect(date.format("YYYY-MM-DD")).toBe("Invalid Date");
+    }
+
+    for (const id of ["own-edge", "own-first"]) expect(of("2024-08-12", id).isValid()).toBe(true);
+
+    expect(of("2024-08-12", "own-edge").month()).toBe(12);
+    expect(of("2024-08-12", "own-edge").date()).toBe(40);
+  });
+
+  it("should keep an invalid instance invalid in a calendar that ignores its input", () => {
+    for (const id of ["own-first", "own-edge"]) {
+      const date = lib(NaN).chronology(<never>id);
+
+      expect(date.isValid()).toBe(false);
+      expect(date.year()).toBeNaN();
+      expect(date.month()).toBeNaN();
+      expect(date.date()).toBeNaN();
+      expect(date.format("YYYY-MM-DD")).toBe("Invalid Date");
+    }
+  });
+
+  it("should name an era by a string only", () => {
+    expect(of("2024-08-12", "era-number").format("N")).toBe("");
+  });
+
+  it("should end a month on the day before the next one, the last but one too", () => {
+    const date = of("2024-11-12", "fiscal");
+    const month = date.month();
+
+    expect(month).toBe(10);
+    expect(date.endOf("month").valueOf()).toBe(date.add(1, "month").startOf("month").valueOf() - 1);
+    expect(date.endOf("month").month()).toBe(month);
+    expect(date.endOf("month").year()).toBe(date.year());
+  });
+
+  it("should add nothing when the unit lands where it was, whatever isoOf says of the date", () => {
+    const date = of("2024-08-12", "bad-aug");
+
+    for (const [value, unit] of [
+      [0, "month"],
+      [0, "year"],
+      [0.4, "month"],
+      [0.3, "quarter"],
+      [0.5, "year"],
+    ] as const) {
+      expect(date.add(value, unit).isValid()).toBe(true);
+      expect(date.add(value, unit).valueOf()).toBe(date.valueOf());
+    }
+  });
+
+  it("should end a landing date that isoOf can't place as invalid", () => {
+    const date = of("2024-08-12", "bad-year");
+
+    expect(date.add(1, "month").isValid()).toBe(false);
+    expect(date.month(3).isValid()).toBe(false);
+    expect(date.year(2025).isValid()).toBe(true);
+  });
+
+  it("should have no bounds when the start or the end of a month isn't placed", () => {
+    for (const id of ["bad-aug", "bad-sep"]) {
+      const date = of("2024-08-12", id);
+
+      expect(() => date.startOf("month")).not.toThrow();
+      expect(date.startOf("month").isValid()).toBe(false);
+      expect(date.endOf("month").isValid()).toBe(false);
+      expect(date.isSame(date, "month")).toBe(false);
+    }
+  });
+
+  it("should have no day of the year when the first day of the year isn't placed", () => {
+    expect(of("2024-08-12", "bad-jan-first").dayOfYear()).toBeNaN();
+    expect(of("2024-08-12", "bad-aug").dayOfYear()).toBe(225);
+  });
+
+  it("should have no leap year in an invalid instance", () => {
+    expect(of("2024-08-12", "leap-always").isLeapYear()).toBe(true);
+    expect(
+      lib(NaN)
+        .chronology(<never>"leap-always")
+        .isLeapYear()
+    ).toBe(false);
+  });
+
+  it("should end a day, the date of a month and a week, as the ISO calendar does", () => {
+    const date = of("2024-08-12", "fiscal");
+
+    expect(date.startOf("date").valueOf()).toBe(date.startOf("day").valueOf());
+    expect(date.endOf("date").valueOf()).toBe(date.endOf("day").valueOf());
+    expect(date.endOf("date").format("YYYY-MM-DD HH:mm")).toBe(date.format("YYYY-MM-DD 23:59"));
+  });
+
+  it("should start a week on the day of the locale", () => {
+    // NOTE: 2024-08-14 is a Wednesday.
+    for (const [locale, start] of [
+      ["en", "2024-08-11"],
+      ["de", "2024-08-12"],
+    ] as const) {
+      const date = lib("2024-08-14", { zone: "UTC", locale }).chronology(<never>"fiscal");
+
+      expect(date.startOf("week").chronology("iso8601").format("YYYY-MM-DD")).toBe(start);
+    }
+  });
+
+  it("should count years at an end of the range as the ISO calendar does", () => {
+    // NOTE: The calendar is the ISO one, so the count is core's (the part of a year is the same
+    // within a thousandth, the calendar's months are read, not core's).
+    for (const float of [false, true]) {
+      const [own, core] = [
+        (value: number | string) => lib(value, { zone: "UTC" }).chronology(<never>"plain"),
+        (value: number | string) => lib(value, { zone: "UTC" }),
+      ];
+      const [end, start] = [8.64e15, -8.64e15];
+
+      for (const [a, b] of [
+        [end, "2000-01-01"],
+        ["2000-01-01", end],
+        ["2000-01-01", start],
+        [start, "2000-01-01"],
+        [end, start],
+      ] as const) {
+        const result = own(a).diff(own(b), "year", float);
+
+        expect(Number.isFinite(result)).toBe(true);
+        expect(result).toBeCloseTo(core(a).diff(core(b), "year", float), 2);
+      }
+    }
+  });
+
+  it("should write an era year of 0 without a sign", () => {
+    // NOTE: The era year of the fiscal calendar is its year less 2000.
+    const date = of("2000-06-15", "fiscal");
+
+    expect(date.year()).toBe(2000);
+    expect(date.format("yyyy")).toBe("0000");
+    expect(of("1999-06-15", "fiscal").format("yyyy")).toBe("-0001");
+    expect(of("2001-06-15", "fiscal").format("yyyy")).toBe("0001");
   });
 });
