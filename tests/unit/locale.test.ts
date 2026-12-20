@@ -37,6 +37,8 @@ dayjs.extend(customParseFormatPlugin);
 moment.locale("en");
 
 afterEach(() => {
+  // NOTE: Some tests merge into English, and the nightly run shuffles them: each finds it as it was.
+  locale(en, undefined, true);
   locale("en");
 });
 
@@ -137,6 +139,10 @@ describe("en", () => {
     expect(locales["en"]).toBe(en);
   });
 });
+
+const throwing = (): never => {
+  throw new Error("no");
+};
 
 describe("locale", () => {
   it("should be English for an instance whose locale is no longer registered", () => {
@@ -256,6 +262,108 @@ describe("locale", () => {
       expect(Object.keys(locales)).not.toContain(name.toLowerCase());
     }
   );
+
+  it("should merge a partial object over the locale of the name", () => {
+    expect(locale("fr", <never>{ weekStart: 3 }, true)).toBe("fr");
+
+    const merged = locales["fr"]!;
+
+    // NOTE: The lazy names of the `Intl` locale still work, and the merged keys win.
+    expect(merged.weekStart).toBe(3);
+    expect(merged.months[4]).toBe("mai");
+    expect(yuga("2024-05-15").locale("fr").format("dddd D MMMM")).toBe("mercredi 15 mai");
+    expect(yuga("2024-05-15").locale("fr").startOf("week").format("YYYY-MM-DD")).toBe("2024-05-15");
+
+    // NOTE: Over a registered locale, with the calendar of the name dropped.
+    locale("fr-FR-u-ca-gregory", { weekStart: 2 } as never, true);
+    expect(locales["fr-fr"]!.weekStart).toBe(2);
+    expect(locales["fr-fr"]!.months[4]).toBe("mai");
+    expect(locale("fr", { weekStart: 1 } as never, true)).toBe("fr");
+    expect(locales["fr"]!.weekStart).toBe(1);
+    expect(locales["fr"]!.months[4]).toBe("mai");
+    expect(locale()).toBe("en");
+  });
+
+  it("should keep the name of the locale, whatever the partial's", () => {
+    expect(locale("de", <never>{ name: "fr", custom: 2 }, true)).toBe("de");
+    expect(locales["de"]!.name).toBe("de");
+    expect(yuga("2024-05-15").locale("de").format("dddd")).toBe("Mittwoch");
+  });
+
+  it("should merge into a full locale, to be updated or copied after", () => {
+    locale("en", <never>{ custom: { a: 1 } }, true);
+
+    const merged = locales["en"]!;
+
+    expect(Object.getPrototypeOf(merged)).toBe(Object.getPrototypeOf(yuga.en));
+    expect((<{ custom?: unknown }>merged).custom).toEqual({ a: 1 });
+    expect(merged.months[0]).toBe("January");
+    expect(Object.keys({ ...merged })).toContain("months");
+    expect(locale(<never>{ ...merged, name: "x-alias" }, undefined, true)).toBe("x-alias");
+  });
+
+  it.each([
+    ["Map", new Map()],
+    ["Date", new Date()],
+    ["class instance", Object.create(new Map())],
+  ])("should register nothing for a %s, not a plain object", (_, object) => {
+    const before = locales["de"];
+
+    expect(locale("de", <never>object, true)).toBeNull();
+    expect(locales["de"]).toBe(before);
+  });
+
+  it.each([1, [], "text", true])("should ignore %j over a name", (object) => {
+    const before = locales["de"];
+
+    expect(locale("de", object as never, true)).toBeNull();
+    expect(locales["de"]).toBe(before);
+  });
+
+  it("should register nothing for an object that throws", () => {
+    const before = locales["de"];
+
+    for (const object of [
+      {
+        get months() {
+          return throwing();
+        },
+      },
+      new Proxy({}, { getPrototypeOf: throwing, get: throwing, ownKeys: throwing }),
+    ]) {
+      expect(locale("de", <never>object, true)).toBeNull();
+      expect(locale(<never>object, undefined, true)).toBeNull();
+    }
+
+    expect(locales["de"]).toBe(before);
+  });
+
+  it.each(["weekdays", "ordinal", "meridiem"])(
+    "should register nothing for a partial with a throwing %s getter",
+    (key) => {
+      const before = locales["de"];
+      const partial = Object.defineProperty({}, key, { get: throwing, enumerable: true });
+
+      expect(locale("de", <never>partial, true)).toBeNull();
+      expect(locale("de", <never>partial)).toBe("en");
+      expect(locale()).toBe("en");
+      expect(locales["de"]).toBe(before);
+      expect(yuga("2024-05-15").locale("de").format("MMMM dddd Do A")).toBe("Mai Mittwoch 15 AM");
+    }
+  );
+
+  it("should merge over a locale whose name is inherited", () => {
+    locale(<never>Object.create(yuga.en), undefined, true);
+    expect(locale("en", <never>{ weekStart: 3 }, true)).toBe("en");
+    expect(locales["en"]!.name).toBe("en");
+    expect(locales["en"]!.weekStart).toBe(3);
+    locale("en", <never>{ weekStart: 0 }, true);
+  });
+
+  it("should register nothing for a partial object over an unknown name", () => {
+    expect(locale("xx", { weekStart: 1 } as never, true)).toBeNull();
+    expect(locales["xx"]).toBeUndefined();
+  });
 
   it("should register locale objects by their name", () => {
     const pirate = { ...en, name: "pirate", months: en.months.map((month) => `${month}, arr`) };
