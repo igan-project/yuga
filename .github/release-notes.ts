@@ -5,8 +5,13 @@
 // reset to its comment header, in the same commit: it is cleared when the version pull request
 // merges, and not before.
 //
-// It never throws: no notes file, no notes below the header, or no `## x.y.z` heading in the
-// changelog is a message and an exit code of 0, with both files untouched.
+// It then wraps each changesets section (`### Major Changes`, `### Minor Changes`, `### Patch
+// Changes`) of the newest version in a closed `<details>`, so the pull request body, the release and
+// the changelog stay short until opened. The notes stay open above them. This happens without notes
+// too.
+//
+// It never throws: no notes file or notes below the header only skips the notes, and no changelog
+// or no `## x.y.z` heading in it is a message and an exit code of 0, with the files untouched.
 //
 //   node .github/release-notes.ts
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -117,21 +122,87 @@ export function insertNotes(changelog: string, notes: string): string | null {
   return null;
 }
 
+const SECTION = /^ {0,3}###\s+(Major|Minor|Patch) Changes\s*$/;
+const VERSION = /^ {0,3}## v?\d+\.\d+\.\d+\S*\s*$/;
+
 /**
- * Moves the notes into the changelog and resets the notes file. Returns what it did.
+ * The changelog with each `### Major Changes`, `### Minor Changes` and `### Patch Changes` section
+ * of the newest version (every version with `all`) in a closed `<details>`, titled with the number
+ * of its top-level list items. The blank lines around the body are what makes GitHub render the
+ * Markdown in it. Headings in code blocks are not sections, and a section that is wrapped has no
+ * heading left, so a second run changes nothing. The notes' own `###` headings are not wrapped:
+ * only the three names of the changesets are.
+ */
+export function collapseSections(changelog: string, all = false): string {
+  const eol = changelog.includes("\r\n") ? "\r\n" : "\n";
+  const lines = blocks(changelog.replaceAll("\r\n", "\n")).flatMap(({ fenced, lines: group }) =>
+    group.map((text) => ({ text, fenced }))
+  );
+  const out: string[] = [];
+  let versions = 0;
+  for (let i = 0; i < lines.length;) {
+    const { text, fenced } = lines[i]!;
+    if (!fenced && VERSION.test(text)) versions++;
+    const kind = fenced ? null : SECTION.exec(text)?.[1];
+    if (!kind || (!all && versions !== 1)) {
+      out.push(text);
+      i++;
+      continue;
+    }
+    let end = i + 1;
+    while (
+      end < lines.length &&
+      (lines[end]!.fenced || !/^ {0,3}#{1,3}(?=\s|$)/.test(lines[end]!.text))
+    ) {
+      end++;
+    }
+    const body = lines.slice(i + 1, end);
+    const count = body.filter((l) => !l.fenced && /^(?:[-*+]|\d+[.)])\s/.test(l.text)).length;
+    const eof = end === lines.length && body.at(-1)?.text === "";
+    while (body.length > 0 && body.at(-1)!.text.trim() === "") body.pop();
+    while (body.length > 0 && body[0]!.text.trim() === "") body.shift();
+    out.push(
+      "<details>",
+      `<summary>${kind} Changes (${count})</summary>`,
+      "",
+      ...body.map((l) => l.text),
+      "",
+      "</details>"
+    );
+    if (end < lines.length || eof) out.push("");
+    i = end;
+  }
+  return out.join("\n").replaceAll("\n", eol);
+}
+
+/**
+ * Moves the notes into the changelog, wraps the sections of the newest version, and resets the
+ * notes file. Returns what it did.
  */
 export function run(notesPath = "RELEASE_NOTES.md", changelogPath = "CHANGELOG.md"): string {
   try {
-    if (!existsSync(notesPath)) return `No ${notesPath}, nothing to add.`;
-    const file = readFileSync(notesPath, "utf8");
-    const { notes, demoted } = notesOf(file);
-    if (notes === "") return `${notesPath} has no notes, nothing to add.`;
+    const parsed = existsSync(notesPath) ? notesOf(readFileSync(notesPath, "utf8")) : null;
+    const notes = parsed?.notes ?? "";
+    const demoted = parsed?.demoted ?? false;
+    const said = !existsSync(notesPath)
+      ? `No ${notesPath}, nothing to add.`
+      : notes === ""
+        ? `${notesPath} has no notes, nothing to add.`
+        : "";
     if (!existsSync(changelogPath)) return `No ${changelogPath}, the notes stay in ${notesPath}.`;
-    const next = insertNotes(readFileSync(changelogPath, "utf8"), notes);
-    if (next === null) {
-      return `${changelogPath} has no "## x.y.z" heading, the notes stay in ${notesPath}.`;
+    const original = readFileSync(changelogPath, "utf8");
+    // NOTE: The sections are wrapped before the notes go in, so a heading of the notes named as one
+    // of them ("### Patch Changes") stays open.
+    let next = collapseSections(original);
+    if (notes !== "") {
+      const inserted = insertNotes(next, notes);
+      if (inserted === null) {
+        return `${changelogPath} has no "## x.y.z" heading, the notes stay in ${notesPath}.`;
+      }
+      next = inserted;
     }
-    writeFileSync(changelogPath, next);
+    if (next !== original) writeFileSync(changelogPath, next);
+    if (notes === "") return `${said} Wrapped the sections of the newest version.`;
     writeFileSync(notesPath, `${HEADER}\n`);
     const note = demoted ? " Its # and ## headings became ### ones." : "";
     return `Added the notes of ${notesPath} to ${changelogPath}, and cleared them.${note}`;
