@@ -136,6 +136,14 @@ describe("release notes", () => {
     );
   });
 
+  it("leaves a heading of the notes named as a section open", () => {
+    const { notesPath, changelogPath } = scratch(`${header}\n\n# Patch Changes\n\nhi\n`, changelog);
+    run(notesPath, changelogPath);
+    expect(readFileSync(changelogPath, "utf8")).toContain(
+      "## 0.5.0\n\n### Patch Changes\n\nhi\n\n<details>\n<summary>Minor Changes (1)</summary>"
+    );
+  });
+
   it("never throws, and leaves the files as they are", () => {
     const missing = scratch(null, changelog);
     expect(run(missing.notesPath, missing.changelogPath)).toContain("No ");

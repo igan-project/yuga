@@ -190,7 +190,10 @@ export function run(notesPath = "RELEASE_NOTES.md", changelogPath = "CHANGELOG.m
         ? `${notesPath} has no notes, nothing to add.`
         : "";
     if (!existsSync(changelogPath)) return `No ${changelogPath}, the notes stay in ${notesPath}.`;
-    let next = readFileSync(changelogPath, "utf8");
+    const original = readFileSync(changelogPath, "utf8");
+    // NOTE: The sections are wrapped before the notes go in, so a heading of the notes named as one
+    // of them ("### Patch Changes") stays open.
+    let next = collapseSections(original);
     if (notes !== "") {
       const inserted = insertNotes(next, notes);
       if (inserted === null) {
@@ -198,8 +201,7 @@ export function run(notesPath = "RELEASE_NOTES.md", changelogPath = "CHANGELOG.m
       }
       next = inserted;
     }
-    const wrapped = collapseSections(next);
-    if (wrapped !== readFileSync(changelogPath, "utf8")) writeFileSync(changelogPath, wrapped);
+    if (next !== original) writeFileSync(changelogPath, next);
     if (notes === "") return `${said} Wrapped the sections of the newest version.`;
     writeFileSync(notesPath, `${HEADER}\n`);
     const note = demoted ? " Its # and ## headings became ### ones." : "";
