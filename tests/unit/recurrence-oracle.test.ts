@@ -397,7 +397,7 @@ describe("contains by day against rrule-temporal's occursOn", () => {
     ["UTC", "DTSTART:20240101T000000Z\nRRULE:FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=29"],
   ] as const;
 
-  it.each(rules)("should agree in %s on every day of 2024", (zone, text) => {
+  it.each(rules)("should agree in %s on every day of 2024 (rule %#)", (zone, text) => {
     const mine = yuga.recurrence(text);
     const oracle = new RRuleTemporal({ rruleString: text });
     const different: string[] = [];
