@@ -17,6 +17,7 @@ describe("the limit of locales built out of Intl", { shuffle: false }, () => {
   const pirate: yuga.Locale = { ...yuga.en, name: "pirate", weekStart: 1 };
   const tags = Array.from({ length: 600 }, (_, index) => `en-x-u${index}`);
   let before: yuga.Yuga;
+  let logged: unknown[] = [];
   // NOTE: The refusal that logs is the first one of the file's first tests.
   const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 
@@ -86,12 +87,14 @@ describe("the limit of locales built out of Intl", { shuffle: false }, () => {
     expect(Object.keys(yuga.locales)).toHaveLength(513);
     expect(yuga.locales["en-x-u509"]?.name).toBe("en-x-u509");
     expect(yuga.locales["en-x-u510"]).toBeUndefined();
-    // NOTE: Once per process: `en-x-u510` was refused first, not the tags after it.
-    // NOTE: Where `process.env.NODE_ENV` is there (the browser project has none to read).
-    if (node)
-      expect(warn.mock.calls.map(([message]) => message)).toEqual([
-        expect.stringContaining('"en-x-u510" is unknown'),
-      ]);
+
+    logged = warn.mock.calls.map(([message]) => message);
+  });
+
+  it.runIf(node)("should have warned once, for the first tag refused", () => {
+    // NOTE: Once per process: `en-x-u510` was refused first, not the tags after it (read after the
+    // previous test, the mocks are cleared between tests).
+    expect(logged).toEqual([expect.stringContaining('"en-x-u510" is unknown')]);
   });
 
   it("should treat a tag past the limit the same as an invalid one", () => {
