@@ -336,6 +336,28 @@ describe("locale", () => {
     expect(locales["de"]).toBe(before);
   });
 
+  it.each(["weekdays", "ordinal", "meridiem"])(
+    "should register nothing for a partial with a throwing %s getter",
+    (key) => {
+      const before = locales["de"];
+      const partial = Object.defineProperty({}, key, { get: throwing, enumerable: true });
+
+      expect(locale("de", <never>partial, true)).toBeNull();
+      expect(locale("de", <never>partial)).toBe("en");
+      expect(locale()).toBe("en");
+      expect(locales["de"]).toBe(before);
+      expect(yuga("2024-05-15").locale("de").format("MMMM dddd Do A")).toBe("Mai Mittwoch 15 AM");
+    }
+  );
+
+  it("should merge over a locale whose name is inherited", () => {
+    locale(<never>Object.create(yuga.en), undefined, true);
+    expect(locale("en", <never>{ weekStart: 3 }, true)).toBe("en");
+    expect(locales["en"]!.name).toBe("en");
+    expect(locales["en"]!.weekStart).toBe(3);
+    locale("en", <never>{ weekStart: 0 }, true);
+  });
+
   it("should register nothing for a partial object over an unknown name", () => {
     expect(locale("xx", { weekStart: 1 } as never, true)).toBeNull();
     expect(locales["xx"]).toBeUndefined();

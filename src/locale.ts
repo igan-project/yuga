@@ -261,8 +261,8 @@ const withoutCalendar = (tag: string): string =>
 const merge = (base: yuga.Locale, partial: object): yuga.Locale =>
   Object.defineProperties(Object.create(Object.getPrototypeOf(base)), {
     ...Object.getOwnPropertyDescriptors(base),
-    ...Object.getOwnPropertyDescriptors(partial),
-    name: Object.getOwnPropertyDescriptor(base, "name")!,
+    // NOTE: The partial's values, read here (a getter that throws registers nothing).
+    ...Object.getOwnPropertyDescriptors({ ...partial, name: base.name }),
   });
 
 /**

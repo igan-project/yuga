@@ -217,7 +217,7 @@ export const humanize = (
   const out: string[] = [
     typeof every === "function"
       ? safely(
-          () => String(every(interval, unit ?? freq[0]!.toUpperCase())),
+          () => named(every(interval, unit ?? freq[0]!.toUpperCase())),
           () => words.every as string
         )
       : every,

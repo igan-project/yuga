@@ -5515,61 +5515,58 @@ describe("humanize (#388)", () => {
 
   it("should fall back to English for each word and part a locale gets wrong", () => {
     const text = "DTSTART;TZID=UTC:20250106T093000\nRRULE:FREQ=WEEKLY;BYDAY=MO,-2FR";
-    const base = yuga.recurrence(text);
-    const bad = <never>{
-      every: () => {
-        throw new Error("no");
-      },
-      on: 5,
-      and: null,
-      at: undefined,
-    };
-
-    yuga.locale("en-gb", <never>{
-      recurrence: bad,
-      ordinal: () => {
-        throw new Error("no");
-      },
-    });
-
-    try {
-      expect(base.locale("en-gb").humanize({ zone: false })).toBe(
-        "every week on Monday and 2nd to last Friday at 09:30"
-      );
-    } finally {
-      yuga.locale("en");
-    }
-  });
-
-  it("should read English where a locale's recurrence, names or words throw or aren't text", () => {
-    const text = "DTSTART;TZID=UTC:20250106T093000\nRRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=MO";
-
-    for (const custom of [
-      {
-        get recurrence() {
-          return throwing();
+    const cases: [object, string][] = [
+      [
+        {
+          recurrence: { every: throwing, on: 5, and: null, at: undefined },
+          ordinal: throwing,
         },
-      },
-      {
-        recurrence: {
-          get on() {
+        "every week on Monday and 2nd to last Friday at 9:30 AM",
+      ],
+      [
+        { recurrence: { every: () => 5 } },
+        "every week on Monday and 2nd to last Friday at 9:30 AM",
+      ],
+      [
+        { recurrence: { every: () => "" } },
+        "every week on Monday and 2nd to last Friday at 9:30 AM",
+      ],
+      [
+        {
+          get recurrence() {
             return throwing();
           },
         },
-      },
-      { recurrence: new Proxy({}, { ownKeys: throwing }) },
-      { months: 5, weekdays: "x" },
-    ]) {
-      yuga.locale("en-gb", <never>custom);
+        "every week on Monday and 2nd to last Friday at 9:30 AM",
+      ],
+      [
+        {
+          recurrence: {
+            get on() {
+              return throwing();
+            },
+          },
+        },
+        "every week on Monday and 2nd to last Friday at 9:30 AM",
+      ],
+      [
+        { recurrence: new Proxy({}, { ownKeys: throwing }) },
+        "every week on Monday and 2nd to last Friday at 9:30 AM",
+      ],
+      [{ months: 5, weekdays: "x" }, "every week on Monday and 2nd to last Friday at 9:30 AM"],
+    ];
 
-      try {
-        expect(yuga.recurrence(text).locale("en-gb").humanize({ zone: false })).toMatch(
-          /^every year on Monday in March at 09:30$/
-        );
-      } finally {
-        yuga.locale("en");
-      }
-    }
+    cases.forEach(([custom, words], at) => {
+      // NOTE: A full locale under a name of its own, so no case sees another's.
+      const name = `x-humanize-${at}`;
+      const full = Object.defineProperties(
+        { ...yuga.en, name },
+        Object.getOwnPropertyDescriptors(custom)
+      );
+
+      yuga.locale(<never>full, undefined, true);
+      expect(yuga.recurrence(text).locale(name).humanize({ zone: false })).toBe(words);
+    });
   });
 
   it("should strip the count of one in any digits, and show no zone for a floating rule", () => {
