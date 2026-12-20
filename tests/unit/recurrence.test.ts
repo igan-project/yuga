@@ -5820,13 +5820,10 @@ describe("humanize (#388)", () => {
     expect(spaced(rule.locale("de").humanize({ zone: false }))).toBe(
       "every 2 Monate on 2 Dienstag in März and Mai at 09:30 until 31. Dezember 2027"
     );
-    // NOTE: Engines differ on a space between the count and "か月" (Chrome's and Firefox's ICU has
-    // one, WebKit's none).
-    expect(spaced(rule.locale("ja").humanize({ zone: false })).replace("2か月", "2 か月")).toBe(
+    expect(spaced(rule.locale("ja").humanize({ zone: false }))).toBe(
       "every 2 か月 on 2 火曜日 in 3月 and 5月 at 9:30 until 2027年12月31日"
     );
-    // NOTE: WebKit's ICU puts an Arabic comma after the month of a date, the others' don't.
-    expect(spaced(rule.locale("ar").humanize({ zone: false, start: false })).replace("،", "")).toBe(
+    expect(spaced(rule.locale("ar").humanize({ zone: false, start: false }))).toBe(
       "every شهران on 2 الثلاثاء in مارس and مايو at 9:30 ص until 31 ديسمبر 2027"
     );
     expect(spaced(rule.locale("en").humanize({ zone: false }))).toBe(
