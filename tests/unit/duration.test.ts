@@ -322,6 +322,83 @@ const carried = (ms: number) => {
   return [one.days, one.hours, one.minutes, one.seconds, one.milliseconds].join(",");
 };
 
+  const isoOf = (input: Record<string, number | string>) =>
+    yuga
+      .duration(input as never)
+      .toTemporal()
+      ?.toString();
+
+  expect(isoOf({ milliseconds: 1569.9999996 })).toBe("PT1.57S");
+  expect(isoOf({ milliseconds: -1569.9999996 })).toBe("-PT1.57S");
+  expect(isoOf({ hours: 11, milliseconds: 1869.9999999 })).toBe("PT11H1.87S");
+  expect(isoOf({ hours: 23, minutes: 59, seconds: 59, milliseconds: 999.9999999 })).toBe("P1D");
+  expect(isoOf({ hours: -23, minutes: -59, seconds: -59, milliseconds: -999.9999999 })).toBe(
+    "-P1D"
+  );
+  expect(isoOf({ hours: "23", minutes: 59, seconds: 59, milliseconds: 999.9999999 })).toBe("P1D");
+});
+
+it("Should carry a rounded fraction up the parts it fills", () => {
+  expect(carried(7999.9999999)).toBe("0,0,0,8,0");
+  expect(carried(-4999.9999999)).toBe("0,0,0,-5,0");
+  expect(carried(59_999.9999996)).toBe("0,0,1,0,0");
+  expect(carried(999.9999996)).toBe("0,0,0,1,0");
+  expect(carried(86_399_999.9999996)).toBe("1,0,0,0,0");
+  expect(yuga.duration({ minutes: 90, milliseconds: 999.9999999 }).toTemporal()!.toString()).toBe(
+    "PT90M1S"
+  );
+});
+
+it("Should never leave a field of 1000 or more below the milliseconds", () => {
+  for (let index = 0; index < 20_000; index++) {
+    const ms =
+      index * 7919 +
+      (index % 997) / 1e3 +
+      (index % 13) / 100 +
+      (index % 2 ? 0.9999999 : 0.9999996);
+    const one = yuga.duration(ms).toTemporal()!;
+
+    expect(Math.abs(one.microseconds)).toBeLessThan(1000);
+    expect(Math.abs(one.nanoseconds)).toBeLessThan(1000);
+    expect(Math.abs(one.milliseconds)).toBeLessThan(1000);
+  }
+});
+
+it("Should spill fractions of the time parts into smaller parts", () => {
+  const temporal = yuga.duration({ hours: 1.5, seconds: 0.25 }).toTemporal()!;
+
+  expect(temporal.hours).toBe(1);
+  expect(temporal.minutes).toBe(30);
+  expect(temporal.milliseconds).toBe(250);
+  expect(yuga.duration(1.5).toTemporal()!.microseconds).toBe(500);
+});
+
+it("Should round trip a Temporal.Duration", () => {
+  const original = Temporal.Duration.from({ days: 3, hours: 5, milliseconds: 20 });
+
+  expect(Temporal.Duration.compare(yuga.duration(original).toTemporal()!, original)).toBe(0);
+});
+
+// NOTE: A string part was concatenated with the spill (`{ hours: "1" }` was `PT10H`).
+it("Should read string parts as numbers", () => {
+  expect(
+    yd(<never>{ hours: "1", minutes: "30" })
+      .toTemporal()!
+      .toString()
+  ).toBe("PT1H30M");
+  expect(
+    yd(<never>{ seconds: "1.5" })
+      .toTemporal()!
+      .toString()
+  ).toBe("PT1.5S");
+});
+
+it("Should be null for fractions Temporal can't hold", () => {
+  expect(yuga.duration({ days: 1.5 }).toTemporal()).toBeNull();
+  expect(yuga.duration({ days: 1, hours: -1 }).toTemporal()).toBeNull();
+  expect(yuga.duration(1e21).toTemporal()).toBeNull();
+  expect(yuga.duration("nonsense").toTemporal()?.toString()).toBe("PT0S");
+
 describe("duration toTemporal", () => {
   it("Should have the parts of the duration", () => {
     expect(yuga.duration({ years: 1, days: 2, hours: 3 }).toTemporal()!.toString()).toBe(
@@ -353,66 +430,7 @@ describe("duration toTemporal", () => {
     expect([one.milliseconds, one.microseconds, one.nanoseconds]).toEqual([678, 370, 0]);
   });
 
-  it("Should carry a rounded fraction up the parts it fills", () => {
-    expect(carried(7999.9999999)).toBe("0,0,0,8,0");
-    expect(carried(-4999.9999999)).toBe("0,0,0,-5,0");
-    expect(carried(59_999.9999996)).toBe("0,0,1,0,0");
-    expect(carried(999.9999996)).toBe("0,0,0,1,0");
-    expect(carried(86_399_999.9999996)).toBe("1,0,0,0,0");
-    expect(yuga.duration({ minutes: 90, milliseconds: 999.9999999 }).toTemporal()!.toString()).toBe(
-      "PT90M1S"
-    );
-  });
-
-  it("Should never leave a field of 1000 or more below the milliseconds", () => {
-    for (let index = 0; index < 20_000; index++) {
-      const ms =
-        index * 7919 +
-        (index % 997) / 1e3 +
-        (index % 13) / 100 +
-        (index % 2 ? 0.9999999 : 0.9999996);
-      const one = yuga.duration(ms).toTemporal()!;
-
-      expect(Math.abs(one.microseconds)).toBeLessThan(1000);
-      expect(Math.abs(one.nanoseconds)).toBeLessThan(1000);
-      expect(Math.abs(one.milliseconds)).toBeLessThan(1000);
-    }
-  });
-
-  it("Should spill fractions of the time parts into smaller parts", () => {
-    const temporal = yuga.duration({ hours: 1.5, seconds: 0.25 }).toTemporal()!;
-
-    expect(temporal.hours).toBe(1);
-    expect(temporal.minutes).toBe(30);
-    expect(temporal.milliseconds).toBe(250);
-    expect(yuga.duration(1.5).toTemporal()!.microseconds).toBe(500);
-  });
-
-  it("Should round trip a Temporal.Duration", () => {
-    const original = Temporal.Duration.from({ days: 3, hours: 5, milliseconds: 20 });
-
-    expect(Temporal.Duration.compare(yuga.duration(original).toTemporal()!, original)).toBe(0);
-  });
-
-  // NOTE: A string part was concatenated with the spill (`{ hours: "1" }` was `PT10H`).
-  it("Should read string parts as numbers", () => {
-    expect(
-      yd(<never>{ hours: "1", minutes: "30" })
-        .toTemporal()!
-        .toString()
-    ).toBe("PT1H30M");
-    expect(
-      yd(<never>{ seconds: "1.5" })
-        .toTemporal()!
-        .toString()
-    ).toBe("PT1.5S");
-  });
-
-  it("Should be null for fractions Temporal can't hold", () => {
-    expect(yuga.duration({ days: 1.5 }).toTemporal()).toBeNull();
-    expect(yuga.duration({ days: 1, hours: -1 }).toTemporal()).toBeNull();
-    expect(yuga.duration(1e21).toTemporal()).toBeNull();
-    expect(yuga.duration("nonsense").toTemporal()?.toString()).toBe("PT0S");
+  it("Should carry a rounded fraction of an object's parts", () => {
   });
 });
 

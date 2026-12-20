@@ -464,7 +464,7 @@ class Duration {
     let up = 0;
     let index = 3;
 
-    if (carry && Math.abs(wholeMs) < 1e3) {
+    if (carry) {
       parts[3] = wholeMs + carry;
       up = carry;
 
@@ -498,7 +498,7 @@ class Duration {
         years: d["y"] || 0,
         months: d["M"] || 0,
         weeks: d["w"] || 0,
-        days: dayAdd ? +d["d"]! + dayAdd : d["d"] || 0,
+        days: dayAdd ? (+d["d"]! || 0) + dayAdd : d["d"] || 0,
         hours: result[0]!,
         minutes: result[1]!,
         seconds: result[2]!,
