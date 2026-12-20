@@ -854,6 +854,24 @@ describe("Querying", () => {
     expect(included.next("2023-12-01")!.toISOString()).toBe("2024-01-01T09:00:00.000Z");
   });
 
+  it("should add a start on the weekday of an nth one that isn't the nth with includeStart", () => {
+    // NOTE: 2014-04-26 is a Saturday, not the last one of its year (2014-12-27 is).
+    const lastSaturday = yuga.recurrence(
+      "DTSTART:20140426T000000Z\nRRULE:FREQ=YEARLY;BYDAY=-1SA;COUNT=3"
+    );
+
+    expect(iso(lastSaturday.with({ includeStart: true }).all())).toEqual([
+      "2014-04-26T00:00:00+00:00",
+      "2014-12-27T00:00:00+00:00",
+      "2015-12-26T00:00:00+00:00",
+    ]);
+    expect(iso(lastSaturday.all())).toEqual([
+      "2014-12-27T00:00:00+00:00",
+      "2015-12-26T00:00:00+00:00",
+      "2016-12-31T00:00:00+00:00",
+    ]);
+  });
+
   it("should end at UNTIL even with a previous after it", () => {
     const ending = yuga.recurrence(
       { freq: "daily", until: "2024-01-03 09:00" },
