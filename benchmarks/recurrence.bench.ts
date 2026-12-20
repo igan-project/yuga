@@ -146,3 +146,54 @@ describe("Recurrence conflicts", () => {
     );
   }
 });
+
+// NOTE: The batch forms: 50 rules, each of a few shapes at a few times of the day (and zones). Pairs on
+// other times of the day are decided without a search, in both forms; the sweep only skips visiting them. The single form in a loop
+// is the same answer, pair by pair.
+describe("Recurrence conflicts of a list", () => {
+  const zones = ["UTC", "Asia/Kolkata", "Asia/Kathmandu", "Europe/Paris"];
+  const shapes = [
+    "FREQ=DAILY",
+    "FREQ=WEEKLY;BYDAY=MO,WE,FR",
+    "FREQ=MONTHLY;BYDAY=2TU",
+    "FREQ=DAILY;INTERVAL=3;UNTIL=20301231T000000Z",
+  ];
+  const list = Array.from({ length: 50 }, (_, at) => {
+    const zone = zones[at % zones.length]!;
+    const hour = String(6 + ((at * 7) % 14)).padStart(2, "0");
+    const minute = at % 3 ? "00" : "30";
+
+    return yuga.recurrence(
+      `DTSTART;TZID=${zone}:2024010${1 + (at % 7)}T${hour}${minute}00\nRRULE:${shapes[at % shapes.length]!}\nDURATION:PT${1 + (at % 3)}H`
+    );
+  });
+  const pairwise = () => {
+    const found = [];
+
+    for (let i = 0; i < list.length; i++) {
+      for (let j = i + 1; j < list.length; j++) {
+        const result = list[i]!.conflicts(list[j]!);
+
+        if (result.conflict || !result.decided) found.push({ a: list[i], b: list[j], ...result });
+      }
+    }
+
+    return found;
+  };
+
+  test(
+    "conflicts of 50 rules, every pair",
+    compare({
+      static: () => yuga.recurrence.conflicts(list),
+      "single form in a loop": pairwise,
+    })
+  );
+
+  test(
+    "conflicts of a rule against 50 rules",
+    compare({
+      array: () => list[0]!.conflicts(list),
+      "single form in a loop": () => list.map((other) => list[0]!.conflicts(other)),
+    })
+  );
+});
