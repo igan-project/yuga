@@ -194,16 +194,49 @@ export const intlName = (
 const built = new Set<string>();
 
 /**
+ * Whether the first tag refused at the limit was reported, once per process.
+ */
+let isWarned = false;
+
+/**
  * Builds a locale out of `Intl`, `undefined` when the tag is invalid or unsupported, and once 512
- * were built (see `built`).
+ * were built (see `built`). The first valid tag refused for that reason is reported with a
+ * `console.warn`, in development only (`process.env.NODE_ENV` isn't `"production"`, bundlers
+ * replace it, so production code drops the warning, and a runtime without `process` has none), it
+ * has no option to turn it off.
  *
  * NOTE: Names are standalone forms (Russian's nominative "май"), plus the month names used in a
  * date where they differ (its genitive "мая", `$months` of `yuga.Locale`). There's no `Intl` API
  * for ordinal suffixes so only English has them.
  */
 const fromIntl = (name: string): yuga.Locale | undefined => {
-  if ((built.size > 511 && !built.has(name)) || intlName(name, Intl.DateTimeFormat) !== name)
+  if (built.size > 511 && !built.has(name)) {
+    // NOTE: Without a `typeof process` guard: bundlers replace the text `process.env.NODE_ENV` only,
+    // so in a development build of a page it's there, and anywhere else a missing `process` (or
+    // `env`) throws, which is caught: no warning, never a throw. Written as bundlers match it, a
+    // bracket access wouldn't be replaced.
+    try {
+      if (
+        // @ts-expect-error `noPropertyAccessFromIndexSignature` asks for one.
+        process.env.NODE_ENV !== "production" &&
+        !isWarned &&
+        intlName(name, Intl.DateTimeFormat) === name
+      ) {
+        // NOTE: Taken apart so the bundle has no `console.` call, the output test forbids it: this
+        // one is the warning itself, not a leftover log.
+        const { warn } = console;
+
+        isWarned = true;
+        warn(
+          `yugajs: 512 locales were already built out of Intl, so "${name}" is unknown and the locale stays as it was. Register the locales you need with yuga.locale(name, object).`
+        );
+      }
+    } catch {}
+
     return undefined;
+  }
+
+  if (intlName(name, Intl.DateTimeFormat) !== name) return undefined;
 
   let periods: string[] | undefined;
 
@@ -264,7 +297,9 @@ const withoutCalendar = (tag: string): string =>
  * - An object without `months` and `weekdays` lists and an `ordinal` function (a partial one, or
  *   anything else: a number) is unknown, it registers nothing.
  * - At most 512 tags are built out of `Intl`, another tag is unknown after that. The locales
- *   registered with an object aren't counted or limited, and a registered name always resolves.
+ *   registered with an object aren't counted or limited, and a registered name always resolves. The
+ *   first one refused logs a `console.warn` in development (not when `process.env.NODE_ENV` is
+ *   `"production"`), register the locales you need with an object instead.
  *
  * @param isLocal - Only resolve (and register) the locale, keep the global one as is. This is what
  *   instances use for `.locale(preset)`.
