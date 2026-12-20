@@ -45,6 +45,20 @@ describe("the limit of locales built out of Intl", { shuffle: false }, () => {
     }
   });
 
+  it.each([
+    ["without env", {}, 0],
+    ["without any process", undefined, 0],
+    ["without NODE_ENV", { env: {} }, 1],
+  ])("should never throw with a process %s", async (_, stub, count) => {
+    vi.stubGlobal("process", stub);
+
+    try {
+      expect(await warnings(600)).toHaveLength(count);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("should warn once, naming the first tag it refuses", async () => {
     // NOTE: `en` is built in, so 513 tags make 512 built and refuse the 513th.
     expect(await warnings(600)).toEqual([

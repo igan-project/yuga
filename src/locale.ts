@@ -202,31 +202,41 @@ let isWarned = false;
  * Builds a locale out of `Intl`, `undefined` when the tag is invalid or unsupported, and once 512
  * were built (see `built`). The first valid tag refused for that reason is reported with a
  * `console.warn`, in development only (`process.env.NODE_ENV` isn't `"production"`, bundlers
- * replace it, so production code drops the warning), it has no option to turn it off.
+ * replace it, so production code drops the warning, and a runtime without `process` has none), it
+ * has no option to turn it off.
  *
  * NOTE: Names are standalone forms (Russian's nominative "май"), plus the month names used in a
  * date where they differ (its genitive "мая", `$months` of `yuga.Locale`). There's no `Intl` API
  * for ordinal suffixes so only English has them.
  */
 const fromIntl = (name: string): yuga.Locale | undefined => {
-  if (intlName(name, Intl.DateTimeFormat) !== name) return undefined;
-
   if (built.size > 511 && !built.has(name)) {
-    // NOTE: Written as bundlers match it, a bracket access wouldn't be replaced.
-    // @ts-expect-error `noPropertyAccessFromIndexSignature` asks for one.
-    if (!isWarned && typeof process !== "undefined" && process.env.NODE_ENV !== "production") {
-      // NOTE: Taken apart so the bundle has no `console.` call, the output test forbids it: this
-      // one is the warning itself, not a leftover log.
-      const { warn } = console;
+    // NOTE: Without a `typeof process` guard: bundlers replace the text `process.env.NODE_ENV` only,
+    // so in a development build of a page it's there, and anywhere else a missing `process` (or
+    // `env`) throws, which is caught: no warning, never a throw. Written as bundlers match it, a
+    // bracket access wouldn't be replaced.
+    try {
+      if (
+        // @ts-expect-error `noPropertyAccessFromIndexSignature` asks for one.
+        process.env.NODE_ENV !== "production" &&
+        !isWarned &&
+        intlName(name, Intl.DateTimeFormat) === name
+      ) {
+        // NOTE: Taken apart so the bundle has no `console.` call, the output test forbids it: this
+        // one is the warning itself, not a leftover log.
+        const { warn } = console;
 
-      isWarned = true;
-      warn(
-        `yugajs: 512 locales were already built out of Intl, so "${name}" is unknown and the locale stays as it was. Register the locales you need with yuga.locale(name, object).`
-      );
-    }
+        isWarned = true;
+        warn(
+          `yugajs: 512 locales were already built out of Intl, so "${name}" is unknown and the locale stays as it was. Register the locales you need with yuga.locale(name, object).`
+        );
+      }
+    } catch {}
 
     return undefined;
   }
+
+  if (intlName(name, Intl.DateTimeFormat) !== name) return undefined;
 
   let periods: string[] | undefined;
 
