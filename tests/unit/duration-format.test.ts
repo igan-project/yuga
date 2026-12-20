@@ -693,3 +693,236 @@ describe("duration-format never throws", () => {
     expect(one.format("h".repeat(30))).toBe("1".padStart(21, "0"));
   });
 });
+
+const ninety = () => yuga.duration(5_400_000);
+
+const unit = (name: string) => ({ toString: () => name });
+
+/**
+ * Runs a callback with a counter of the `Intl.NumberFormat`s built (`Intl`'s own otherwise).
+ */
+const countingNumbers = (run: (built: () => number, reset: () => void) => void) => {
+  const original = Intl.NumberFormat;
+  let count = 0;
+
+  Reflect.set(
+    Intl,
+    "NumberFormat",
+    class extends original {
+      constructor(...args: ConstructorParameters<typeof Intl.NumberFormat>) {
+        super(...args);
+        count++;
+      }
+    }
+  );
+
+  try {
+    run(
+      () => count,
+      () => (count = 0)
+    );
+  } finally {
+    Reflect.set(Intl, "NumberFormat", original);
+  }
+};
+
+describe("duration-format mutation gaps", () => {
+  describe("caches", () => {
+    it("Should build the number formatters of a format once", () => {
+      countingNumbers((built, reset) => {
+        const one = ninety();
+        const first = one.format("h m", { precision: 6, userLocale: "sv" });
+
+        expect(built()).toBeGreaterThan(0);
+        reset();
+        expect(one.format("h m", { precision: 6, userLocale: "sv" })).toBe(first);
+        expect(built()).toBe(0);
+      });
+    });
+
+    it("Should keep the number formatters of other formats while it formats", () => {
+      countingNumbers((built, reset) => {
+        const one = ninety();
+        const first = [
+          one.format("h", { precision: 5, userLocale: "fi" }),
+          one.format("m", { precision: 4, userLocale: "fi" }),
+        ];
+
+        reset();
+        expect([
+          one.format("h", { precision: 5, userLocale: "fi" }),
+          one.format("m", { precision: 4, userLocale: "fi" }),
+        ]).toEqual(first);
+        expect(built()).toBe(0);
+      });
+    });
+
+    it("Should parse a template once, and keep it when another is parsed", () => {
+      const exec = RegExp.prototype.exec;
+      let sticky = 0;
+      const spy = vi.spyOn(RegExp.prototype, "exec").mockImplementation(function (
+        this: RegExp,
+        text: string
+      ) {
+        if (this.sticky) sticky++;
+
+        return exec.call(this, text);
+      });
+
+      try {
+        const one = ninety();
+        const first = [one.format("h [cached] mm"), one.format("m [other] ss")];
+
+        expect(sticky).toBeGreaterThan(0);
+        sticky = 0;
+        expect([one.format("h [cached] mm"), one.format("m [other] ss")]).toEqual(first);
+        expect(sticky).toBe(0);
+      } finally {
+        spy.mockRestore();
+      }
+    });
+
+    it("Should not mix the templates of units on the left and on the right", () => {
+      const one = ninety();
+
+      // NOTE: The same text is a template of either side, it parses differently.
+      expect(one.format("h")).toBe("1");
+      expect(one.format(">h", { useLeftUnits: true })).toBe(">1");
+      expect(one.format(">h")).toBe(">1");
+      expect(one.format("[a]h m", { useLeftUnits: true })).toBe("a1 30");
+      expect(one.format("[a]h m")).toBe("a1 30");
+    });
+
+    it("Should build a formatter once while others are built between", () => {
+      const original = Intl.DurationFormat;
+      let built = 0;
+
+      Reflect.set(
+        Intl,
+        "DurationFormat",
+        class extends original {
+          constructor(...args: ConstructorParameters<typeof Intl.DurationFormat>) {
+            super(...args);
+            built++;
+          }
+        }
+      );
+
+      try {
+        const one = ninety().locale("en");
+        const first = { style: "short", numberingSystem: "thai" } as const;
+        const second = { style: "long", numberingSystem: "hanidec" } as const;
+        const results = [one.toLocaleString(first), one.toLocaleString(second)];
+
+        built = 0;
+        expect([one.toLocaleString(first), one.toLocaleString(second)]).toEqual(results);
+        expect(built).toBe(0);
+      } finally {
+        Reflect.set(Intl, "DurationFormat", original);
+      }
+    });
+  });
+
+  describe("settings", () => {
+    it("Should read a list of strings, the rest of it is left out", () => {
+      const one = yuga.duration(1000);
+
+      // NOTE: A list is its strings, in `stopTrim` and in `trim` (joined with spaces).
+      expect(one.format("h m s", { trim: "large", stopTrim: "m" })).toBe("0 1");
+      expect(one.format("h m s", { trim: "large", stopTrim: ["h", "m"] })).toBe("0 0 1");
+      expect(one.format("h m s", { trim: "large", stopTrim: ["m", <never>unit("h")] })).toBe("0 1");
+      expect(one.format("h m s", { trim: "large", stopTrim: [<never>["h"], "m"] })).toBe("0 1");
+      expect(ninety().format("h m s", { trim: <never>["m", "all"] })).toBe("1 30");
+      expect(ninety().format("h m s", { trim: <never>"mall" })).toBe("1 30 0");
+      expect(ninety().format("h m s", { trim: <never>["large", "small"] })).toBe("1 30");
+    });
+
+    it("Should read the template of a function that doesn't return a string as the default", () => {
+      const one = ninety();
+
+      for (const returned of [5, null, undefined, {}, ["h"]])
+        expect(one.format(<never>(() => returned))).toBe(one.format());
+
+      expect(one.format(() => "h")).toBe("1");
+    });
+
+    it("Should take a locale that is a string only", () => {
+      const one = ninety().locale("de");
+
+      for (const userLocale of [5, true, {}, ["fr"], null])
+        expect(one.format("h", 1, { userLocale: <never>userLocale })).toBe("1,5");
+
+      expect(one.format("h", 1, { userLocale: "en" })).toBe("1.5");
+    });
+
+    it("Should write the default template of one month or one year, as a unit", () => {
+      // NOTE: A month and a year are the duration's (`2628e6`, `31536e6` ms), not Moment.js's calendar.
+      expect(yuga.duration(5256e6).format({ precision: 1 })).toBe("2.0 months");
+      expect(yuga.duration(63072e6).format({ precision: 1 })).toBe("2.0 years");
+      expect(yuga.duration(5256e6).format({ precision: 1, useLeftUnits: true })).toBe("2.0 __");
+      expect(yuga.duration(63072e6).format({ precision: 1, useLeftUnits: true })).toBe("2.0 __");
+      expect(yuga.duration(5256e6).format({ trim: false })).toBe("2 months");
+      expect(yuga.duration(63072e6).format({ trim: false })).toBe("2 years");
+    });
+
+    it("Should not pad a unit before a unit that was written when the length isn't forced", () => {
+      // NOTE: moment-duration-format's.
+      expect(yuga.duration(5000).format("mm:ss", { forceLength: false })).toBe("5");
+      expect(yuga.duration(5000).format("mm:ss", { trim: false })).toBe("00:05");
+      expect(yuga.duration(0.4).format("h:mm", { trim: "mid", forceLength: false })).toBe("0:0");
+    });
+  });
+
+  describe("rounding and limits", () => {
+    it("Should cut the milliseconds of two digits from the rounded value", () => {
+      // NOTE: moment-duration-format's rounds (`"halfExpand"`), the default cuts.
+      expect(yuga.duration(999.6).format("SS")).toBe("99");
+      expect(yuga.duration(999.6).format("SS", { roundingMode: "halfExpand" })).toBe("10");
+      expect(yuga.duration(59_999.6).format("SS")).toBe("59");
+      expect(yuga.duration(59_999.6).format("SS", { roundingMode: "halfExpand" })).toBe("60");
+      expect(yuga.duration(1059.6).format("mm:ss.SS", { forceLength: true })).toBe("01.05");
+    });
+
+    it("Should mark a duration under the minimum or over the maximum, even at zero", () => {
+      // NOTE: moment-duration-format's.
+      expect(yuga.duration(0).format("h", { trim: "small final", minValue: 0.1 })).toBe("< 0");
+      expect(yuga.duration(0).format("d [days]", { trim: "small final", minValue: 0.1 })).toBe(
+        "< 0 days"
+      );
+      expect(yuga.duration(-12_000).format("M d h", { largest: 1, minValue: 0.5 })).toBe("> 0");
+      expect(yuga.duration(0).format("h m s S", { largest: 2, maxValue: 59, minValue: 0.5 })).toBe(
+        "< 0"
+      );
+    });
+
+    it("Should drop the last unit that is nothing with the `final` trim", () => {
+      expect(yuga.duration(0).format("s", { trim: "final" })).toBe("");
+      expect(yuga.duration(0).format("SS", { trim: "final", roundingMode: "halfCeil" })).toBe("");
+      expect(yuga.duration(0).format("ssss", { trim: "final", roundingMode: "halfExpand" })).toBe(
+        ""
+      );
+      expect(yuga.duration(1800000).format("h", { trim: "final" })).toBe("");
+      expect(yuga.duration(5_400_000).format("h", { trim: "final" })).toBe("1");
+      // NOTE: Only one unit left is dropped, a zero before another is kept.
+      expect(yuga.duration(1_800_000).format("h m", { trim: "final" })).toBe("0 30");
+      expect(yuga.duration(0).format("s")).toBe("0");
+    });
+
+    it("Should keep the last unit of an invalid duration under the minimum, unless it cuts", () => {
+      const invalid = yuga.duration(NaN);
+
+      // NOTE: An invalid duration is zero that isn't under the minimum (it has no size to compare),
+      // the unit is kept when rounding could carry it over the minimum (not when it cuts).
+      for (const roundingMode of ["halfExpand", "ceil", "expand", "halfEven"] as const)
+        expect(invalid.format("s", { trim: "final", minValue: 1, roundingMode })).toBe("0");
+
+      for (const roundingMode of ["trunc", "floor"] as const) {
+        expect(invalid.format("s", { trim: "final", minValue: 1, roundingMode })).toBe("");
+      }
+
+      expect(invalid.format("s", { trim: "final", minValue: 1 })).toBe("");
+      expect(invalid.format("s", { trim: "final", minValue: 0, roundingMode: "ceil" })).toBe("");
+      expect(invalid.format("s", { trim: "final", roundingMode: "ceil" })).toBe("");
+    });
+  });
+});
