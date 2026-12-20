@@ -1630,7 +1630,7 @@ describe("Time zones and all-day rules", () => {
     expect(included("\nX-YUGA-INCLUDE-START:TRUE\nX-YUGA-INCLUDE-START:FALSE")).toBe(false);
     expect(included("\nX-YUGA-INCLUDE-START:FALSE\nX-YUGA-INCLUDE-START:TRUE")).toBe(true);
     expect(
-      yuga.recurrence(`X-YUGA-INCLUDE-START:TRUE\r\n${base.replace("\n", "\r\n")}`).options
+      yuga.recurrence(`X-YUGA-INCLUDE-START:TRUE\r\n${base.replaceAll("\n", "\r\n")}`).options
         .includeStart
     ).toBe(true);
     expect(yuga.recurrence(`${base}\nX-YUGA-INCLUDE-START:FALSE`).toString()).toBe(base);
