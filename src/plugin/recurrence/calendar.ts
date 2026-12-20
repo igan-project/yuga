@@ -21,7 +21,7 @@ export type Calendar = {
   id: string;
   gregorian: boolean;
   year: (year: number) => CalendarYear | undefined;
-  of: (day: number) => [year: number, month: number, date: number] | undefined;
+  of: (day: number) => [year: number, month: number, date: number];
 };
 
 const gregorian = (daysInMonth: (year: number, month: number) => number): Calendar => ({
@@ -74,29 +74,17 @@ export const calendarOf = (
 
   const make = (day: number, chronology: string) =>
     <yugaType.Yuga>(<unknown>Yuga.create(day * 864e5 + 432e5, "UTC", "en", <never>chronology));
-  let canonical = "";
-
-  try {
-    // NOTE: The `chronology` method (the extension's) validates the id, `create` takes any. Without
-    // the extension, or for an unknown id, the instance stays in the ISO calendar.
-    const probe = make(0, "iso8601");
-
-    canonical =
-      typeof probe.chronology === "function" && typeof probe.monthCode === "function"
-        ? String(probe.chronology(<never>name).chronology())
-        : "";
-  } catch {
-    canonical = "";
-  }
+  // NOTE: The `chronology` method (the extension's) validates the id, `create` takes any. Without
+  // the extension, or for an unknown id, the instance stays in the ISO calendar.
+  const probe = make(0, "iso8601");
+  const canonical =
+    typeof probe.chronology === "function"
+      ? String(probe.chronology(<never>name).chronology())
+      : "";
 
   if (!canonical || canonical === "iso8601") return undefined;
 
   const at = (day: number) => make(day, canonical);
-
-  const found = kept.get(canonical);
-
-  if (found) return found;
-
   const years = new Map<number, CalendarYear | null>();
   const calendar: Calendar = {
     id: canonical,
@@ -114,21 +102,22 @@ export const calendarOf = (
         const to = dayOf(end) + 1;
         const months: CalendarMonth[] = [];
 
-        for (let day = from; day < to && months.length < 40;) {
+        for (let day = from; day < to;) {
           const month = at(day);
-          const code = /^M(\d+)(L?)$/.exec(month.monthCode());
+          const code = month.monthCode();
           const length = month.daysInMonth();
 
-          if (!code || !(length > 0) || month.y !== year) {
-            months.length = 0;
-            break;
-          }
-
-          months.push({ first: day, length, num: +code[1]!, leap: !!code[2] });
+          months.push({
+            first: day,
+            length,
+            num: parseInt(code.slice(1)),
+            leap: code.endsWith("L"),
+          });
           day += length;
         }
 
-        if (months.length && months.reduce((sum, { length }) => sum + length, from) === to) {
+        // NOTE: The months add up to the year (a read that failed is `NaN`).
+        if (months.reduce((sum, { length }) => sum + length, from) === to) {
           built = { year, first: from, end: to, months };
         }
       } catch {
@@ -141,17 +130,12 @@ export const calendarOf = (
       return built ?? undefined;
     },
     of: (day) => {
-      try {
-        const { y, M, D } = at(day);
+      const { y, M, D } = at(day);
 
-        return y === y ? [y, M, D] : undefined;
-      } catch {
-        return undefined;
-      }
+      return [y, M, D];
     },
   };
 
-  if (kept.size > 99) kept.clear();
   kept.set(canonical, calendar);
 
   return calendar;

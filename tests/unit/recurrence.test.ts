@@ -6769,7 +6769,7 @@ describe("RSCALE and SKIP (RFC 7529)", () => {
     }
   });
 
-  it("should be invalid for an unknown calendar and without the chronology extension", async () => {
+  it("should be invalid for an unknown calendar", async () => {
     expect(yuga.recurrence(`${start}RSCALE=NOPE;FREQ=DAILY`).isValid()).toBe(false);
     expect(yuga.recurrence({ freq: "daily", start: "2024-01-01", rscale: "" }).isValid()).toBe(
       false
@@ -6780,7 +6780,10 @@ describe("RSCALE and SKIP (RFC 7529)", () => {
     expect(
       yuga.recurrence({ freq: "daily", start: "2024-01-01", skip: "sideways" as never }).isValid()
     ).toBe(false);
+  });
 
+  // NOTE: A browser doesn't load the modules again (`vi.resetModules` only clears Node's).
+  it.runIf(inspect)("should be invalid without the chronology extension", async () => {
     vi.resetModules();
 
     const { yuga: bare } = await import("@/index.js");
@@ -6918,6 +6921,59 @@ describe("RSCALE and SKIP (RFC 7529)", () => {
     expect(
       capped.conflicts(yuga.recurrence(`${start}FREQ=DAILY`).with({ maxIterations: 20 })).decided
     ).toBe(false);
+  });
+
+  describe("a calendar that can't read a year", () => {
+    const proto = Object.getPrototypeOf(yuga(0)) as {
+      daysInMonth(): number;
+      startOf(unit: string): unknown;
+    };
+
+    afterEach(() => vi.restoreAllMocks());
+
+    it("should make the rule invalid, never throw", () => {
+      vi.spyOn(proto, "daysInMonth").mockReturnValue(NaN);
+      expect(yuga.recurrence(`${start}RSCALE=ETHIOAA;FREQ=YEARLY`).isValid()).toBe(false);
+      vi.restoreAllMocks();
+      vi.spyOn(proto, "startOf").mockImplementation(() => {
+        throw new RangeError("no");
+      });
+      expect(yuga.recurrence(`${start}RSCALE=COPTIC;FREQ=MONTHLY`).isValid()).toBe(false);
+    });
+
+    // NOTE: Each test has its own calendar (a calendar keeps the years it read).
+    it("should end at the first year it can't read", () => {
+      const real = proto.daysInMonth;
+
+      vi.spyOn(proto, "daysInMonth").mockImplementation(function (this: { y: number }) {
+        return this.y > 130 ? NaN : real.call(this);
+      });
+
+      for (const freq of ["YEARLY", "MONTHLY"]) {
+        const rule = yuga.recurrence(`${start}RSCALE=ROC;FREQ=${freq};COUNT=2000`);
+
+        expect(rule.all().length).toBeGreaterThan(0);
+        expect(rule.all().length).toBeLessThan(2000);
+        expect(rule.next("2050-01-01")).toBe(null);
+        expect(rule.previous("2050-01-01")?.isValid()).toBe(true);
+
+        // NOTE: A rule without a `count` finds its periods by date, across the years it can't read.
+        const open = yuga.recurrence(`${start}RSCALE=ROC;FREQ=${freq}`);
+
+        expect(open.next("2050-01-01")).toBe(null);
+        expect(open.next("2050-01-01")).toBe(null);
+        expect(open.previous("2050-01-01")?.isValid()).toBe(true);
+      }
+    });
+  });
+
+  it("should read a thousand years of a calendar", () => {
+    const rule = yuga.recurrence(`${start}RSCALE=HEBREW;FREQ=YEARLY;COUNT=1100`);
+    const list = rule.all();
+
+    expect(list.length).toBe(1100);
+    expect(list.at(-1)!.y).toBeGreaterThan(3100);
+    expect(rule.contains(list.at(-1)!)).toBe(true);
   });
 
   const calendars = <const>["CHINESE", "HEBREW", "INDIAN"];

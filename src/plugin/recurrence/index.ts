@@ -1115,10 +1115,7 @@ const imageOf = (rule: Compiled, year: number, only?: number): [number[], Set<nu
       if (plain?.includes(weekday)) return true;
 
       const at = cal!.of(day);
-      const own = at && cal!.year(at[0]);
-
-      if (!at || !own) return false;
-
+      const own = cal!.year(at[0])!;
       const date = at[2];
       const before = inMonth ? date - 1 : day - own.first;
       const after = inMonth ? own.months[at[1]]!.length - date : own.end - day - 1;
@@ -1148,13 +1145,7 @@ const imageOf = (rule: Compiled, year: number, only?: number): [number[], Set<nu
  * expansion of its year (or of the one before, `skip` forward can end in the next year) has.
  */
 const calMatches = (rule: Compiled, day: number): boolean => {
-  const at = rule.cal!.of(day);
-
-  if (!at) return false;
-
-  return (
-    imageOf(rule, at[0])[1].has(day) || (rule.skip > 0 && imageOf(rule, at[0] - 1)[1].has(day))
-  );
+  return imageOf(rule, rule.cal!.of(day)[0])[1].has(day);
 };
 
 /**
@@ -2450,13 +2441,9 @@ const compile = (options: yugaType.RecurrenceRule, f: number): Compiled => {
   const cal = options.rscale ? calendarOf(options.rscale, Yuga, factory.$.daysInMonth) : undefined;
 
   if (cal) {
-    const at = cal.of(day);
-    const own = at && cal.year(at[0]);
-
-    if (!at || !own) fail();
-
-    const [year, month, date] = at!;
-    const { num, leap } = own!.months[month]!;
+    const [year, month, date] = cal.of(day);
+    const own = cal.year(year) ?? fail();
+    const { num, leap } = own.months[month]!;
 
     rule.cal = cal;
     rule.calYear = year;
