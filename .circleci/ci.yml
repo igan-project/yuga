@@ -11,17 +11,27 @@ parameters:
 orbs:
   node: circleci/node@7.3.0
 
+# NOTE: Every executor has a `size` (a Docker resource class: small 2 GB, medium 4 GB, large 8 GB, at
+# 5, 10 and 20 credits a minute), `large` unless a job asks for less. Without a resource class
+# CircleCI runs the job on `large` anyway; the explicit one keeps the light jobs on small machines.
 executors:
   # NOTE: yugajs needs native `Temporal`, which ships unflagged from Node 26.
   node:
+    parameters:
+      size:
+        type: enum
+        enum: [small, medium, large]
+        default: large
     docker:
       - image: cimg/node:26.15.1
+    resource_class: << parameters.size >>
   # NOTE: Playwright's image has the browsers and every library they need (WebKit's too), so the job
   # runs no `apt-get`: Ubuntu's mirrors failed it mid-sync. It has Node 26, and Renovate bumps its tag
   # with `playwright` (`group:all`).
   playwright:
     docker:
       - image: mcr.microsoft.com/playwright:v1.66.1-noble
+    resource_class: large
 
 commands:
   install:
@@ -71,7 +81,9 @@ commands:
 
 jobs:
   analyze:
-    executor: node
+    executor:
+      name: node
+      size: medium
     steps:
       - pre
       - run:
@@ -80,7 +92,9 @@ jobs:
       - post
 
   build:
-    executor: node
+    executor:
+      name: node
+      size: medium
     steps:
       - pre
       - run:
@@ -93,7 +107,9 @@ jobs:
       - post
 
   test:
-    executor: node
+    executor:
+      name: node
+      size: large
     steps:
       - pre
       - restore-vitest-results
@@ -139,7 +155,9 @@ jobs:
   # no Flakiness.io upload, and `issues.ts` is the nightly's), which also lets a forked pull request
   # run it without the approval.
   nightly-preview:
-    executor: node
+    executor:
+      name: node
+      size: large
     steps:
       - run:
           name: Pull Requests Only 🔀
@@ -175,7 +193,9 @@ jobs:
   # per upload, each `when: always`, and a Codecov error fails the job. Not the Codecov orb, its
   # steps ignore its `when` and run under `bash -eo pipefail`, so a failed download skipped the rest.
   coverage:
-    executor: node
+    executor:
+      name: node
+      size: small
     steps:
       # NOTE: The checkout is for the CLI, it lists the repository's files to match the report's paths.
       - checkout
@@ -206,7 +226,9 @@ jobs:
           command: .circleci/codecov.sh upload test_results browser test-results/browser-webkit.xml
 
   test-bundle:
-    executor: node
+    executor:
+      name: node
+      size: medium
     steps:
       - pre
       - attach_workspace:
@@ -268,7 +290,9 @@ jobs:
   # The benchmarks join the page later (`benchmarks`, `benchmarks-report`, `deploy-benchmarks`), the
   # page shows what it has.
   reports:
-    executor: node
+    executor:
+      name: node
+      size: medium
     steps:
       # NOTE: No Turbo, the reports always run.
       - install
@@ -297,7 +321,9 @@ jobs:
   # NOTE: Each machine measures, then profiles, a share of the benchmark files (see `benchmarks.sh`),
   # split by the times of the last runs so they end together.
   benchmarks:
-    executor: node
+    executor:
+      name: node
+      size: large
     parallelism: 4
     steps:
       - install
@@ -331,7 +357,9 @@ jobs:
 
   # NOTE: The machines' benchmarks and profiles merged into the tests' page.
   benchmarks-report:
-    executor: node
+    executor:
+      name: node
+      size: small
     steps:
       - install
       - attach_workspace:
@@ -349,7 +377,9 @@ jobs:
   # credentials. `deploy-reports` publishes the tests' page, `deploy-benchmarks` the whole page again
   # and, on main, makes it the latest.
   deploy-reports:
-    executor: node
+    executor:
+      name: node
+      size: small
     parameters:
       latest:
         type: boolean
@@ -373,12 +403,19 @@ workflows:
   # are the same (`test` is a required check). Why not one workflow with `approve-fork` filtered to
   # `pull/<number>`: on any other branch the filtered job doesn't exist, and a job that requires it is
   # skipped, not run. Keep the two lists in sync (`tests/ci/flakiness.test.ts` compares them).
+  # NOTE: Nothing runs on the branch `changesets-ghcommit-temp/...` the release workflow pushes its
+  # versions to (no pull request, it repeats the pipeline of the release branch).
   ci:
     when:
-      not:
-        matches:
-          pattern: "^pull/[0-9]+$"
-          value: << pipeline.git.branch >>
+      and:
+        - not:
+            matches:
+              pattern: "^pull/[0-9]+$"
+              value: << pipeline.git.branch >>
+        - not:
+            matches:
+              pattern: "^changesets-ghcommit-temp/.*"
+              value: << pipeline.git.branch >>
     jobs:
       - &analyze analyze
       - &build build
@@ -420,15 +457,50 @@ workflows:
             - test:
                 - success
                 - failed
+      # NOTE: Benchmarks run on main, and on a pull request only on demand (about half of the credits
+      # went to the benchmarks of every pull request): approve `run-benchmarks` in CircleCI. Each job
+      # has two invocations, the pull request's has its own name (a name is unique in a workflow) and
+      # requires the approval. A workflow waiting for the approval stays "on hold", no job (and no
+      # required check) waits for the benchmarks.
+      - &run-benchmarks
+        run-benchmarks:
+          type: approval
+          filters:
+            branches:
+              ignore: main
       - &benchmarks
         benchmarks:
+          filters:
+            branches:
+              only: main
           requires:
             - build
+      - &benchmarks-on-demand
+        benchmarks:
+          name: benchmarks-on-demand
+          filters:
+            branches:
+              ignore: main
+          requires:
+            - build
+            - run-benchmarks
       - &benchmarks-report
         benchmarks-report:
+          filters:
+            branches:
+              only: main
           requires:
             - reports
             - benchmarks
+      - &benchmarks-report-on-demand
+        benchmarks-report:
+          name: benchmarks-report-on-demand
+          filters:
+            branches:
+              ignore: main
+          requires:
+            - reports
+            - benchmarks-on-demand
       # NOTE: The `igan-reports` context holds the R2 token (only the `igan-reports` bucket), see
       # `deploy-reports.sh`.
       - deploy-reports:
@@ -438,11 +510,25 @@ workflows:
       - &deploy-benchmarks
         deploy-reports:
           name: deploy-benchmarks
+          filters:
+            branches:
+              only: main
           latest: true
           context: igan-reports
           requires:
             - benchmarks-report
             # NOTE: So the tests' page never lands over the whole one.
+            - deploy-reports
+      - &deploy-benchmarks-on-demand
+        deploy-reports:
+          name: deploy-benchmarks-on-demand
+          filters:
+            branches:
+              ignore: main
+          latest: true
+          context: igan-reports
+          requires:
+            - benchmarks-report-on-demand
             - deploy-reports
   # NOTE: The forked pull requests' copy of `ci`, see the note on `workflows`. A maintainer approves
   # `approve-fork` in CircleCI (a member with access to the contexts: `flakiness`, `codecov` and
@@ -495,11 +581,15 @@ workflows:
             - test:
                 - success
                 - failed
+      - *run-benchmarks
       - *benchmarks
+      - *benchmarks-on-demand
       - *benchmarks-report
+      - *benchmarks-report-on-demand
       - deploy-reports:
           context: igan-reports
           requires:
             - approve-fork
             - reports
       - *deploy-benchmarks
+      - *deploy-benchmarks-on-demand
