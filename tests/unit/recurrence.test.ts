@@ -7335,10 +7335,10 @@ describe("conflicts with the end of a counted rule", () => {
       { freq: "hourly", byMinute: [15, 20, 40], count: 61 },
     ],
     [
-      "in the gap",
-      "Australia/Lord_Howe",
-      "2024-10-06 02:10:00",
-      { freq: "hourly", byMinute: [5, 15, 25, 40], count: 30 },
+      "in a gap of 45 minutes, interval 3",
+      "Pacific/Chatham",
+      "2024-09-29 02:52:00",
+      { freq: "hourly", interval: 3, byMinute: [25], count: 37 },
     ],
     [
       "after a gap of 45 minutes",
