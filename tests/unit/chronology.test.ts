@@ -2338,16 +2338,19 @@ describe("Caches", () => {
       expect(chineseRead(year)).toEqual(chineseExpected(year));
   });
 
-  it("should write the month names of every locale, after the cache of names was emptied", () => {
+  it("should write the month names of every locale, after the cache of names was emptied", async () => {
     // NOTE: The names of an arithmetic calendar are kept by locale, calendar, style and months, at
-    // most 1000: the locales of a language and each region.
+    // most 1000: the locales of a language and each region. A fresh `yuga`: it builds more tags out
+    // of `Intl` than the 512 a `yuga` builds, and the other tests would find that spent (in a
+    // shuffled order, the nightly's) and read `en` for `de-u-nu-latn`.
+    const fresh = await load();
     const regions = Array.from({ length: 26 * 26 }, (_, at) =>
       String.fromCharCode(65 + (at % 26), 65 + Math.floor(at / 26))
     );
 
     for (const region of [...regions, ...regions])
       for (const day of [20, 25]) {
-        const date = yuga
+        const date = fresh
           .tz(Date.UTC(2024, 2, day), "UTC")
           .chronology("hebrew")
           .locale(`en-${region}`);
