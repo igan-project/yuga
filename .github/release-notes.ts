@@ -54,7 +54,9 @@ function blocks(text: string): { fenced: boolean; lines: string[] }[] {
   return result;
 }
 
-/** The text without its closed HTML comments; an unclosed `<!--` and what follows it stay. */
+/**
+ * The text without its closed HTML comments; an unclosed `<!--` and what follows it stay.
+ */
 function withoutComments(text: string): string {
   let out = "";
   let from = 0;
