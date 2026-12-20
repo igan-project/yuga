@@ -1593,6 +1593,253 @@ describe("Time zones and all-day rules", () => {
   });
 });
 
+const epochIn = (text: string, zone = "UTC") =>
+  Number(Temporal.ZonedDateTime.from(`${text}[${zone}]`).epochMilliseconds);
+
+const rdateRule = (options: Partial<yuga.RecurrenceOptions>, start: yuga.Yuga) =>
+  yuga.recurrence({ freq: "yearly", count: 1, ...options }, start);
+const epochList = (list: readonly yuga.Yuga[]) => list.map(Number);
+
+describe("Dates and exceptions in the rule's time zone (RFC 5545 RDATE and EXDATE)", () => {
+  it("should read a string in a UTC rule's zone, whatever the system's", () => {
+    for (const system of ["Pacific/Chatham", "Europe/Berlin", "America/New_York"]) {
+      stubSystemZone(system);
+
+      const rule = rdateRule(
+        { dates: ["2024-02-03 12:00"], except: ["2024-02-04 09:00"] },
+        yuga.tz("2024-01-02 09:00", "UTC")
+      );
+
+      expect(iso(rule.options.dates)).toEqual(["2024-02-03T12:00:00+00:00"]);
+      expect(rule.options.dates.map(Number)).toEqual([epochIn("2024-02-03T12:00:00")]);
+      expect(rule.options.except.map(Number)).toEqual([epochIn("2024-02-04T09:00:00")]);
+      expect(epochList(rule.all())).toEqual([
+        epochIn("2024-01-02T09:00:00"),
+        epochIn("2024-02-03T12:00:00"),
+      ]);
+    }
+  });
+
+  it("should read an excluded string in the zone too", () => {
+    stubSystemZone("Pacific/Chatham");
+
+    const rule = yuga.recurrence(
+      { freq: "daily", count: 3, except: ["2024-01-03 09:00"] },
+      yuga.tz("2024-01-02 09:00", "UTC")
+    );
+
+    expect(iso(rule.all())).toEqual(["2024-01-02T09:00:00+00:00", "2024-01-04T09:00:00+00:00"]);
+  });
+
+  it("should resolve a wall clock in a gap or an overlap as yuga.tz and Temporal do", () => {
+    const zone = "America/New_York";
+    const walls = ["2024-03-10T02:30:00", "2024-11-03T01:30:00", "2024-03-10T03:30:00"];
+    const rule = rdateRule(
+      { dates: walls.map((wall) => wall.replace("T", " ")) },
+      yuga.tz("2024-01-01 09:00", zone)
+    );
+
+    expect(epochList(rule.options.dates)).toEqual(
+      walls
+        .map((wall) =>
+          Number(
+            Temporal.ZonedDateTime.from(`${wall}[${zone}]`, {
+              disambiguation: "compatible",
+            }).epochMilliseconds
+          )
+        )
+        .toSorted((a, b) => a - b)
+        .filter((epoch, at, list) => list.indexOf(epoch) === at)
+    );
+    expect(iso(rule.options.dates)).toEqual([
+      "2024-03-10T03:30:00-04:00",
+      "2024-11-03T01:30:00-04:00",
+    ]);
+  });
+
+  it("should keep the moment of an instance, a Date, a number and a string with an offset", () => {
+    stubSystemZone("Pacific/Chatham");
+
+    const moment = epochIn("2024-02-03T12:00:00");
+    const rule = rdateRule(
+      {
+        dates: [
+          yuga.tz("2024-02-03 12:00", "UTC"),
+          new Date(moment + 36e5),
+          moment + 72e5,
+          "2024-02-03T15:00:00Z",
+          "2024-02-03T11:00:00+05:00",
+        ],
+      },
+      yuga.tz("2024-01-02 09:00", "America/New_York")
+    );
+
+    expect(epochList(rule.options.dates)).toEqual([
+      epochIn("2024-02-03T06:00:00"),
+      moment,
+      moment + 36e5,
+      moment + 72e5,
+      moment + 36e5 * 3,
+    ]);
+  });
+
+  it("should put the dates of an all-day rule at their start of day in the zone", () => {
+    stubSystemZone("Pacific/Chatham");
+
+    const rule = yuga.recurrence(
+      { freq: "yearly", count: 1, allDay: true, dates: ["2024-02-03 12:00"] },
+      yuga.tz("2024-01-02", "America/New_York")
+    );
+
+    expect(iso(rule.options.dates)).toEqual(["2024-02-03T00:00:00-05:00"]);
+  });
+
+  it("should make the rule invalid for a string it can't read", () => {
+    expect(rdateRule({ dates: ["nope"] }, yuga.tz("2024-01-02 09:00", "UTC")).isValid()).toBe(
+      false
+    );
+    expect(rdateRule({ except: ["nope"] }, yuga.tz("2024-01-02 09:00", "UTC")).isValid()).toBe(
+      false
+    );
+  });
+
+  it("should read the dates the same in with(), keep their moment in tz(), and round-trip", () => {
+    stubSystemZone("Pacific/Chatham");
+
+    const zone = "America/New_York";
+    const rule = rdateRule({ dates: ["2024-02-03 12:00"] }, yuga.tz("2024-01-02 09:00", zone));
+    const moment = epochIn("2024-02-03T12:00:00", zone);
+
+    expect(epochList(rule.with({ interval: 2 }).options.dates)).toEqual([moment]);
+    expect(epochList(rule.with({ dates: ["2024-02-04 12:00"] }).options.dates)).toEqual([
+      epochIn("2024-02-04T12:00:00", zone),
+    ]);
+    expect(epochList(rule.tz("Asia/Tokyo").options.dates)).toEqual([moment]);
+    expect(iso(rule.tz("Asia/Tokyo").options.dates)).toEqual(["2024-02-04T02:00:00+09:00"]);
+
+    const again = yuga.recurrence(rule.toString());
+
+    expect(epochList(again.options.dates)).toEqual([moment]);
+    expect(again.toString()).toBe(rule.toString());
+  });
+
+  it("should read every string as yuga.tz does in any zone", async () => {
+    await fc.assert(
+      fc.property(
+        fc.constantFrom(
+          "UTC",
+          "America/New_York",
+          "Europe/Paris",
+          "Asia/Kolkata",
+          "Australia/Lord_Howe",
+          "Pacific/Chatham",
+          "America/Sao_Paulo"
+        ),
+        fc.integer({ min: Date.UTC(2000, 0, 1), max: Date.UTC(2040, 0, 1) }),
+        fc.boolean(),
+        (zone, at, wall) => {
+          const text = new Date(at).toISOString().slice(0, 16).replace("T", " ");
+          const start = yuga.tz("2024-01-02 09:00", zone);
+          const rule = rdateRule(wall ? { dates: [text] } : { except: [text] }, start);
+
+          expect((wall ? rule.options.dates : rule.options.except).map(Number)).toEqual([
+            Number(yuga.tz(text, zone).startOf("second")),
+          ]);
+        }
+      )
+    );
+  });
+});
+
+describe("The until of a rule in its time zone", () => {
+  it("should read a string in a UTC rule's zone, whatever the system's", () => {
+    for (const system of ["Pacific/Chatham", "America/New_York"]) {
+      stubSystemZone(system);
+
+      const rule = yuga.recurrence(
+        { freq: "daily", until: "2024-01-04 09:00" },
+        yuga.tz("2024-01-02 09:00", "UTC")
+      );
+
+      expect(Number(rule.options.until)).toBe(epochIn("2024-01-04T09:00:00"));
+      expect(iso(rule.all())).toEqual([
+        "2024-01-02T09:00:00+00:00",
+        "2024-01-03T09:00:00+00:00",
+        "2024-01-04T09:00:00+00:00",
+      ]);
+    }
+  });
+
+  it("should keep the moment of an instance, a Date, a number and a string with an offset", () => {
+    stubSystemZone("America/New_York");
+
+    const moment = epochIn("2024-01-04T09:00:00");
+    const start = yuga.tz("2024-01-02 09:00", "Europe/Paris");
+
+    for (const end of [
+      yuga.tz("2024-01-04 09:00", "UTC"),
+      new Date(moment),
+      moment,
+      "2024-01-04T09:00:00Z",
+      "2024-01-04T14:00:00+05:00",
+    ]) {
+      expect(Number(yuga.recurrence({ freq: "daily", until: end }, start).options.until)).toBe(
+        moment
+      );
+    }
+  });
+
+  it("should resolve a wall clock in a gap or an overlap as Temporal does", () => {
+    const zone = "America/New_York";
+
+    for (const wall of ["2024-03-10T02:30:00", "2024-11-03T01:30:00"]) {
+      const rule = yuga.recurrence(
+        { freq: "daily", until: wall.replace("T", " ") },
+        yuga.tz("2024-01-01 09:00", zone)
+      );
+
+      expect(Number(rule.options.until)).toBe(
+        Number(
+          Temporal.ZonedDateTime.from(`${wall}[${zone}]`, { disambiguation: "compatible" })
+            .epochMilliseconds
+        )
+      );
+    }
+  });
+
+  it("should put the until of an all-day rule at its start of day in the zone", () => {
+    stubSystemZone("Pacific/Chatham");
+
+    const rule = yuga.recurrence(
+      { freq: "daily", allDay: true, until: "2024-01-04 12:00" },
+      yuga.tz("2024-01-02", "America/New_York")
+    );
+
+    expect(iso([rule.options.until!])).toEqual(["2024-01-04T00:00:00-05:00"]);
+    expect(rule.all()).toHaveLength(3);
+  });
+
+  it("should round-trip through toString, with() and tz()", () => {
+    stubSystemZone("Pacific/Chatham");
+
+    const zone = "America/New_York";
+    const rule = yuga.recurrence(
+      { freq: "daily", until: "2024-01-04 09:00" },
+      yuga.tz("2024-01-02 09:00", zone)
+    );
+    const moment = epochIn("2024-01-04T09:00:00", zone);
+
+    expect(Number(rule.options.until)).toBe(moment);
+    expect(Number(rule.with({ interval: 2 }).options.until)).toBe(moment);
+    expect(Number(rule.with({ until: "2024-01-05 09:00" }).options.until)).toBe(
+      epochIn("2024-01-05T09:00:00", zone)
+    );
+    expect(Number(rule.tz("Asia/Tokyo").options.until)).toBe(moment);
+    expect(Number(yuga.recurrence(rule.toString()).options.until)).toBe(moment);
+    expect(yuga.recurrence(rule.toString()).toString()).toBe(rule.toString());
+  });
+});
+
 describe("Times a time zone skips (RFC 5545 3.3.5)", () => {
   it("should move them forward by the length of the gap", () => {
     expect(dailyIn("2024-03-30 02:30", "Europe/Berlin")).toEqual([
@@ -3284,6 +3531,293 @@ describe("conflicts", () => {
   });
 });
 
+// NOTE: The result of a pair as plain values, and a list of rules of many shapes.
+const plain = (result: yuga.RecurrenceConflict) => ({
+  conflict: result.conflict,
+  decided: result.decided,
+  at: result.at && [result.at.valueOf(), result.at.tz()],
+  method: result.method,
+});
+const listOfRules = () => [
+  makeRule({ freq: "daily" }, "2024-01-01 09:00"),
+  makeRule({ freq: "weekly", byDay: ["MO", "WE"] }, "2024-01-01 09:00"),
+  makeRule({ freq: "daily" }, "2024-01-01 10:00"),
+  utcRule({ freq: "hourly", byMinute: [30], count: 100 }, "2024-01-01 00:00"),
+  yuga.recurrence(
+    "DTSTART;TZID=Europe/Paris:20240102T090000\nRRULE:FREQ=MONTHLY;BYDAY=2TU\nDURATION:PT1H"
+  ),
+  yuga.recurrence("DTSTART;TZID=America/New_York:20240229T040000\nRRULE:FREQ=YEARLY"),
+  makeRule({ freq: "daily", count: 5 }, "2024-01-03 09:00"),
+  makeRule({ freq: "daily", count: 3 }, "2024-01-04 11:00"),
+  utcRule({ freq: "daily", interval: 2800 }, "2024-03-08 00:00"),
+  utcRule({ freq: "yearly", interval: 3, byMonth: [3], byMonthDay: [1] }, "2024-03-08 00:00"),
+  utcRule({ freq: "monthly", byDay: ["MO", "TU", "WE"], bySetPos: [-1] }, "2024-01-01 12:00"),
+  makeRule({ freq: "weekly", dates: ["2024-01-02 15:00"], count: 4 }, "2024-01-01 15:00"),
+  yuga.recurrence("DTSTART;VALUE=DATE:20240105\nRRULE:FREQ=WEEKLY;BYDAY=FR"),
+  yuga.recurrence("not a rule"),
+];
+
+// NOTE: The pairs a list should have: every pair of the single form, less the ones decided not
+// to conflict.
+// NOTE: Rules are compared by a number, not deeply (a rule holds its caches).
+const ids = new Map<unknown, number>();
+const idOf = (value: unknown): number => {
+  if (!ids.has(value)) ids.set(value, ids.size);
+
+  return ids.get(value)!;
+};
+const expected = (list: unknown[]) => {
+  const pairs: unknown[] = [];
+
+  for (let i = 0; i < list.length; i++) {
+    for (let j = i + 1; j < list.length; j++) {
+      const a = list[i];
+      const result =
+        a instanceof Object && "conflicts" in a
+          ? (<yuga.Recurrence>a).conflicts(<never>list[j])
+          : { conflict: false, decided: false, at: null, method: "generated" as const };
+
+      if (result.conflict || !result.decided)
+        pairs.push({ a: idOf(a), b: idOf(list[j]), ...plain(result) });
+    }
+  }
+
+  return pairs;
+};
+const plainPair = (pair: yuga.RecurrencePair) => ({
+  a: idOf(pair.a),
+  b: idOf(pair.b),
+  ...plain(pair),
+});
+
+describe("conflicts of lists", () => {
+  it("should give a result for each rule of a list, the same as the single form", () => {
+    const list = listOfRules();
+
+    // NOTE: A few rules against all (the pairs are slow under coverage).
+    for (const rule of list.slice(0, 5)) {
+      const results = rule.conflicts(list);
+
+      expect(results).toHaveLength(list.length);
+      expect(results.map(plain)).toEqual(list.map((other) => plain(rule.conflicts(other))));
+    }
+
+    // NOTE: Conflicts and non-conflicts both, calculated and generated.
+    const results = list[0]!.conflicts(list);
+
+    expect(results.some(({ conflict }) => conflict)).toBe(true);
+    expect(results.some(({ conflict, decided }) => !conflict && decided)).toBe(true);
+    expect(new Set(results.map(({ method }) => method))).toEqual(
+      new Set(["calculated", "generated"])
+    );
+  }, 30000);
+
+  it("should give the single form's answer for an entry that isn't a rule", () => {
+    const rule = makeRule({ freq: "daily" }, "2024-01-01 09:00");
+    const entries = [null, undefined, "x", 3, {}, yuga("2024-01-01"), yuga.recurrence("bad"), rule];
+    const results = rule.conflicts(<never[]>entries);
+
+    expect(results.map(plain)).toEqual(entries.map((entry) => plain(rule.conflicts(<never>entry))));
+    expect(results.slice(0, 7).every((result) => !result.conflict && !result.decided)).toBe(true);
+    expect(results[7]).toMatchObject({ conflict: true, decided: true });
+    // NOTE: A hole of a sparse list is an entry that isn't a rule.
+    const holes: yuga.Recurrence[] = [];
+
+    holes[1] = rule;
+
+    expect(rule.conflicts(<never[]>holes).map(plain)).toEqual([
+      plain(rule.conflicts(<never>undefined)),
+      plain(rule.conflicts(rule)),
+    ]);
+    expect(yuga.recurrence("bad").conflicts([rule]).map(plain)).toEqual([
+      plain(yuga.recurrence("bad").conflicts(rule)),
+    ]);
+  });
+
+  it(
+    "should not hang on a huge sparse list, and read the holes of a small one as invalid entries",
+    { timeout: 2000 },
+    () => {
+      const rule = makeRule({ freq: "daily" }, "2024-01-01 09:00");
+      const huge: yuga.Recurrence[] = [];
+
+      huge.length = 2 ** 32 - 1;
+
+      expect(rule.conflicts(huge)).toEqual([]);
+      expect(yuga.recurrence.conflicts(huge)).toEqual([]);
+
+      const sparse: yuga.Recurrence[] = [];
+
+      sparse.length = 5;
+      sparse[1] = rule;
+      sparse[3] = rule;
+
+      expect(rule.conflicts(sparse).map(plain)).toEqual(
+        [undefined, rule, undefined, rule, undefined].map((other) =>
+          plain(rule.conflicts(<yuga.Recurrence>other))
+        )
+      );
+      expect(
+        yuga.recurrence.conflicts(sparse).map(({ conflict, decided }) => [conflict, decided])
+      ).toEqual(
+        yuga.recurrence.conflicts([...sparse]).map(({ conflict, decided }) => [conflict, decided])
+      );
+    }
+  );
+
+  it("should give an empty list for an empty list and one result for one rule", () => {
+    const rule = makeRule({ freq: "daily" }, "2024-01-01 09:00");
+
+    expect(rule.conflicts([])).toEqual([]);
+    expect(rule.conflicts([rule]).map(plain)).toEqual([plain(rule.conflicts(rule))]);
+    expect(yuga.recurrence.conflicts([])).toEqual([]);
+    expect(yuga.recurrence.conflicts([rule])).toEqual([]);
+  });
+
+  it("should give every pair that conflicts or isn't decided, in the order of the list", () => {
+    const list = listOfRules();
+    const pairs = yuga.recurrence.conflicts(list);
+
+    expect(pairs.map(plainPair)).toEqual(expected(list));
+    expect(pairs.length).toBeGreaterThan(3);
+    expect(pairs.some(({ conflict }) => conflict)).toBe(true);
+    expect(pairs.some(({ decided }) => !decided)).toBe(true);
+    expect(pairs.some(({ conflict, decided }) => !conflict && decided)).toBe(false);
+
+    // NOTE: The rules, not copies or positions, ordered by the first rule and then the second.
+    const at = new Map(list.map((rule, index) => [rule, index]));
+    const keys = pairs.map(({ a, b }) => [at.get(a)!, at.get(b)!]);
+
+    expect(keys.every(([i, j]) => i! < j!)).toBe(true);
+    expect(keys).toEqual(keys.toSorted(([i, j], [k, l]) => i! - k! || j! - l!));
+    expect(pairs.every(({ a, b }) => list.includes(a) && list.includes(b))).toBe(true);
+  }, 30000);
+
+  it("should give the pairs of generated rules the same as the single form", () => {
+    // NOTE: The rules with an end only, generating rules without one runs to the safety caps.
+    const list = listOfRules().filter((rule) => rule.options.count);
+
+    hooks.force = true;
+
+    expect(list.length).toBeGreaterThan(2);
+    expect(yuga.recurrence.conflicts(list).map(plainPair)).toEqual(expected(list));
+  });
+
+  it("should leave out the pairs that are decided not to conflict, and keep the ones that aren't", () => {
+    const [nine, ten, count] = [
+      makeRule({ freq: "daily" }, "2024-01-01 09:00"),
+      makeRule({ freq: "daily" }, "2024-01-01 10:00"),
+      makeRule({ freq: "daily", count: 3 }, "2024-01-01 09:00"),
+    ] as const;
+    const none = yuga.recurrence.conflicts([nine, ten]);
+    const pairs = yuga.recurrence.conflicts([nine, ten, count]);
+
+    // NOTE: Different hours of the day: decided, so not in the list.
+    expect(none).toEqual([]);
+    expect(pairs.map(({ a, b }) => [idOf(a), idOf(b)])).toEqual([[idOf(nine), idOf(count)]]);
+    expect(pairs[0]).toMatchObject({ conflict: true, decided: true, method: "calculated" });
+    expect(pairs[0]!.at!.format("YYYY-MM-DD HH:mm")).toBe("2024-01-01 09:00");
+
+    // NOTE: A pair that stops at the work cap is undecided, so it is in the list.
+    hooks.cap = 0;
+
+    const undecided = yuga.recurrence.conflicts(listOfRules().slice(8, 10));
+
+    expect(undecided).toHaveLength(1);
+    expect(undecided[0]).toMatchObject({ conflict: false, decided: false, method: "calculated" });
+  });
+
+  it("should pair an entry that isn't a rule with every other, undecided", () => {
+    const [x, y] = [
+      makeRule({ freq: "daily" }, "2024-01-01 09:00"),
+      makeRule({ freq: "daily" }, "2024-01-01 10:00"),
+    ] as const;
+    const list = [x, null, y, yuga.recurrence("bad"), "text"] as never[];
+    const pairs = yuga.recurrence.conflicts(list);
+
+    expect(pairs.map(plainPair)).toEqual(expected(list));
+    expect(pairs.map(({ a, b }) => [list.indexOf(a as never), list.indexOf(b as never)])).toEqual([
+      [0, 1],
+      [0, 3],
+      [0, 4],
+      [1, 2],
+      [1, 3],
+      [1, 4],
+      [2, 3],
+      [2, 4],
+      [3, 4],
+    ]);
+    expect(pairs.every(({ conflict, decided }) => !conflict && !decided)).toBe(true);
+    expect(yuga.recurrence.conflicts(<never>"abc")).toEqual([]);
+    expect(yuga.recurrence.conflicts(<never>null)).toEqual([]);
+    expect(yuga.recurrence.conflicts(<never>undefined)).toEqual([]);
+    const holes: yuga.Recurrence[] = [];
+
+    holes[1] = x;
+
+    expect(yuga.recurrence.conflicts(<never>holes).map(({ a }) => a)).toEqual([undefined]);
+  });
+
+  it("should give the same pairs for a list of copies of a rule at different places", () => {
+    const rule = makeRule({ freq: "daily" }, "2024-01-01 09:00");
+    const pairs = yuga.recurrence.conflicts([rule, rule, rule]);
+
+    expect(pairs).toHaveLength(3);
+    expect(pairs.every(({ a, b }) => a === rule && b === rule)).toBe(true);
+    expect(pairs.every(({ conflict, at }) => conflict && at!.format("HH:mm") === "09:00")).toBe(
+      true
+    );
+  });
+
+  it("should agree with the single form for random lists", () => {
+    const hours = [9, 10, 11];
+    const makers = [
+      (hour: number, zone: string) =>
+        yuga.recurrence({ freq: "daily" }, yuga.tz(`2024-01-01 ${hour}:00`, zone)),
+      (hour: number, zone: string) =>
+        yuga.recurrence(
+          { freq: "weekly", byDay: ["MO", "FR"], duration: "PT90M" },
+          yuga.tz(`2024-01-01 ${hour}:30`, zone)
+        ),
+      (hour: number, zone: string) =>
+        yuga.recurrence(
+          { freq: "monthly", byDay: ["-1FR"], count: 40 },
+          yuga.tz(`2024-01-01 ${hour}:00`, zone)
+        ),
+      (hour: number, zone: string) =>
+        yuga.recurrence(
+          { freq: "daily", interval: 3, count: 6 },
+          yuga.tz(`2024-01-01 ${hour}:00`, zone)
+        ),
+    ];
+
+    fc.assert(
+      fc.property(
+        fc.array(
+          fc.tuple(
+            fc.nat(makers.length - 1),
+            fc.nat(hours.length - 1),
+            fc.constantFrom("UTC", "Asia/Kolkata", "Europe/Paris")
+          ),
+          { maxLength: 6 }
+        ),
+        (specs) => {
+          const list = specs.map(([maker, hour, zone]) => makers[maker]!(hours[hour]!, zone));
+
+          expect(yuga.recurrence.conflicts(list).map(plainPair)).toEqual(expected(list));
+
+          for (const rule of list) {
+            expect(rule.conflicts(list).map(plain)).toEqual(
+              list.map((other) => plain(rule.conflicts(other)))
+            );
+          }
+        }
+      ),
+      { numRuns: 20 }
+    );
+  }, 60000);
+});
+
 // NOTE: `conflicts` calculates what it can and generates the rest (`method`): the property tests
 // compare it with forced generation, the work counter shows a calculation generates (almost)
 // nothing.
@@ -3573,6 +4107,84 @@ describe("conflicts by calculation", () => {
     expect(tally.bounded).toBeGreaterThan(0);
   }, 180000);
   /* oxlint-enable vitest/no-conditional-expect */
+
+  it.each([
+    ["Europe/Paris", "20241025T000000", "20241026T020000"],
+    ["Europe/Paris", "20240329T000000", "20240330T020000"],
+    ["America/New_York", "20241101T000000", "20241102T020000"],
+    ["America/New_York", "20240308T000000", "20240309T020000"],
+    ["Australia/Lord_Howe", "20240405T000000", "20240406T020000"],
+    ["Pacific/Chatham", "20240405T000000", "20240406T020000"],
+  ])(
+    "should find the first conflict of windows of days that cross a clock change (%s from %s)",
+    (zone, first, second) => {
+      const a = yuga.recurrence(
+        `DTSTART;TZID=${zone}:${first}\nRRULE:FREQ=MINUTELY;BYDAY=SA\nDURATION:P2DT1H`
+      );
+      const b = yuga.recurrence(
+        `DTSTART;TZID=${zone}:${second}\nRRULE:FREQ=HOURLY;INTERVAL=2;BYDAY=TU,SA;BYHOUR=0,23`
+      );
+
+      for (const [x, y] of [
+        [a, b],
+        [b, a],
+      ] as const) {
+        const [calculated, generated] = bothWays(x, y);
+
+        expect(generated).toMatchObject({ conflict: true, decided: true });
+        expect(calculated).toMatchObject({ conflict: true, decided: true });
+        expect(calculated.at!.$e).toBe(generated.at!.$e);
+      }
+    }
+  );
+
+  it("should find a conflict at the start of a rule whose window began before a clock change", () => {
+    const weekly = yuga.recurrence(
+      "DTSTART;TZID=Europe/Paris:20240330T120000\nRRULE:FREQ=WEEKLY;INTERVAL=5;UNTIL=20240414T100000Z;BYDAY=SA\nDURATION:P6DT23H"
+    );
+    const hourly = yuga.recurrence(
+      "DTSTART;TZID=Pacific/Apia:20240405T000000\nRRULE:FREQ=HOURLY;INTERVAL=24;UNTIL=20240514T110000Z"
+    );
+    const [calculated, generated] = bothWays(weekly, hourly);
+
+    expect(generated).toMatchObject({ conflict: true, decided: true });
+    expect(calculated).toMatchObject({ conflict: true, decided: true });
+    expect(calculated.at!.$e).toBe(generated.at!.$e);
+  });
+
+  it.each([
+    [undefined, "2024-03-30T00:00:00Z"],
+    ["Pacific/Chatham", "2024-03-30 00:00"],
+    ["America/New_York", "2024-03-10 02:00"],
+    ["Australia/Lord_Howe", "2024-04-06 02:00"],
+    ["Europe/Paris", "2024-03-31 02:00"],
+  ])(
+    "should keep the start of a rule none of whose moments match its hour (%s), against the other's",
+    (zone, text) => {
+      const start = zone ? yuga.tz(text, zone) : yuga(text);
+      const build = (options: yuga.RecurrenceOptions, dates: yuga.Yuga[] = []) =>
+        yuga.recurrence({ ...options, includeStart: true, dates }, start);
+      const hourly = (interval: number, byHour: number, dates: yuga.Yuga[] = []) =>
+        build({ freq: "hourly", interval, byHour: [byHour] }, dates);
+      const pairs = [
+        [hourly(2, 23), hourly(3, 2)],
+        [hourly(2, 23), hourly(3, 2, [start.add(12, "d")])],
+        [
+          build({ freq: "minutely", interval: 7, byHour: [23] }),
+          build({ freq: "minutely", interval: 5, byHour: [4] }),
+        ],
+      ] as const;
+
+      for (const [a, b] of pairs) {
+        const [calculated, generated] = bothWays(a, b);
+
+        expect(generated).toMatchObject({ conflict: true, decided: true });
+        expect(calculated).toMatchObject({ conflict: true, decided: true });
+        expect(calculated.at!.$e).toBe(generated.at!.$e);
+        expect(calculated.at!.$e).toBe(start.$e);
+      }
+    }
+  );
 
   it("should calculate a daily rule with a weekday filter and an interval of weeks", () => {
     const every = (byDay: yuga.RecurrenceOptions["byDay"]) =>
@@ -4317,8 +4929,42 @@ describe("conflicts by calculation", () => {
   });
 
   it("should give up, undecided, on a cycle of 1,200 years it can't prove in the work it has", () => {
-    // NOTE: Every 4 days against the 1st of March every 3 years at :30: a cycle of 1,200 years, no
-    // conflict, over the work a calculation takes.
+    // NOTE: Every 2,800 days against the 1st of March every 3 years, at the same time: the days
+    // of the first never are one of the second (1,600 of the 2,800 residues are), and a cycle of
+    // thousands of years is over the work a calculation takes.
+    const result = utcRule({ freq: "daily", interval: 2800 }, "2024-03-08 00:00").conflicts(
+      utcRule({ freq: "yearly", interval: 3, byMonth: [3], byMonthDay: [1] }, "2024-03-08 00:00")
+    );
+
+    expect(result).toMatchObject({
+      method: "calculated",
+      conflict: false,
+      decided: false,
+      at: null,
+    });
+  });
+
+  it("should decide by the times of the day around midnight, where a window wraps", () => {
+    // NOTE: 23:30 for an hour is until 00:30 of the next day.
+    const late = utcRule({ freq: "daily", duration: "PT1H" }, "2024-01-01 23:30");
+    const [inside, outside, touching] = [
+      utcRule({ freq: "weekly", byDay: ["TU"] }, "2024-01-02 00:15"),
+      utcRule({ freq: "weekly", byDay: ["TU"] }, "2024-01-02 00:45"),
+      utcRule({ freq: "weekly", byDay: ["TU"] }, "2024-01-02 00:30"),
+    ] as const;
+
+    expect(late.conflicts(inside)).toMatchObject({ conflict: true, decided: true });
+    expect(late.conflicts(outside)).toMatchObject({ conflict: false, decided: true, at: null });
+    expect(late.conflicts(touching)).toMatchObject({ conflict: false, decided: true, at: null });
+    const pairs = yuga.recurrence.conflicts([late, inside, outside, touching]);
+
+    expect(pairs).toHaveLength(1);
+    expect(pairs[0]!.b === inside).toBe(true);
+  });
+
+  it("should decide a cycle of 1,200 years when the rules are on other times of the day", () => {
+    // NOTE: Every 4 days against the 1st of March every 3 years at :30: the same cycle, but the
+    // times of the day never meet.
     const result = utcRule({ freq: "daily", interval: 4 }, "2024-03-08 00:00").conflicts(
       utcRule(
         { freq: "yearly", interval: 3, byMonth: [3], byMonthDay: [1], byMinute: [30] },
@@ -4329,7 +4975,7 @@ describe("conflicts by calculation", () => {
     expect(result).toMatchObject({
       method: "calculated",
       conflict: false,
-      decided: false,
+      decided: true,
       at: null,
     });
   });
@@ -4431,13 +5077,13 @@ describe("conflicts by calculation", () => {
       {
         freq: "monthly",
         byDay: ["1MO"],
-        dates: ["2024-02-03 12:00", "2024-02-03 12:30"],
-        except: ["2024-02-05 09:00"],
+        dates: ["2024-02-03T12:00:00Z", "2024-02-03T12:30:00Z"],
+        except: ["2024-02-05T09:00:00Z"],
       },
       "2024-01-02 09:00"
     );
     const other = utcRule(
-      { freq: "daily", except: ["2024-03-04 09:00"], dates: ["2024-02-03 12:00"] },
+      { freq: "daily", except: ["2024-03-04T09:00:00Z"], dates: ["2024-02-03T12:00:00Z"] },
       "2024-01-02 09:00"
     );
     const [calculated, generated] = bothWays(rule, other);
@@ -4450,7 +5096,7 @@ describe("conflicts by calculation", () => {
     // NOTE: Each date is tested against the other's wall clocks, nothing is generated.
     expect(hooks.work).toBe(0);
     expect(calculated.at?.$e).toBe(generated.at?.$e);
-    expect(result.at?.format("YYYY-MM-DD")).toBe("2024-02-03");
+    expect(result.at?.utc().format("YYYY-MM-DD")).toBe("2024-02-03");
   });
 
   it("should calculate in time zones by transitions, generating little", () => {
