@@ -196,6 +196,21 @@ describe("yuga.$.formatToken", () => {
     expect(instance.format("YYYY-MM-DD")).toBe("2024-05-15");
   });
 
+  // NOTE: Where the engine can compile such a regex (WebKit's can), the name is added like any other.
+  const compiles = (() => {
+    try {
+      return new RegExp(`(${"x".repeat(32_767)})`).test("") || true;
+    } catch {
+      return false;
+    }
+  })();
+
+  it.skipIf(compiles)("should not store a name too long for a regex", () => {
+    yuga.$.formatToken("x".repeat(32_766) + "y", () => "z");
+    // NOTE: Adding it again replaces nothing.
+    expect(yuga.$.formatToken("x".repeat(32_766) + "y", () => "y")).toBeNull();
+  });
+
   it("should work from an extension", () => {
     yuga.extend(() => yuga.$.formatToken("TEST", ({ y }) => `year ${y}`));
 
