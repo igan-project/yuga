@@ -6984,6 +6984,9 @@ declare module "yugajs" {
       "flat-leap": true;
       "flat-late": true;
       "flat-early": true;
+      "flat-rare-a": true;
+      "flat-rare-b": true;
+      "flat-sparse": true;
     }
   }
 }
@@ -7036,6 +7039,46 @@ const leapMonths: Calendar = {
   },
 };
 
+/**
+ * Months of 30 days with a 13th, the leap month `M12L`, in the years before a multiple of `period`
+ * (the year 1 starts on 1970-01-01).
+ */
+const rare = (period: number): Calendar => {
+  const first = (year: number) => (year - 1) * 360 + 30 * Math.max(0, Math.floor(year / period));
+  const months = (year: number) => 12 + +(year % period === period - 1);
+
+  return {
+    fieldsOf: (date) => {
+      const day = daysOf(date);
+      let year = Math.floor(day / 360) + 1;
+
+      while (first(year) > day) year--;
+      while (first(year + 1) <= day) year++;
+
+      const month = Math.floor((day - first(year)) / 30) + 1;
+
+      return {
+        year,
+        month,
+        day: day - first(year) - (month - 1) * 30 + 1,
+        monthCode: month === 13 ? "M12L" : `M${month}`,
+      };
+    },
+    isoOf: ({ year, month, day }) => isoDateOf(first(year) + (month - 1) * 30 + day - 1),
+    addMonths: ({ year, month, day }, by) => {
+      let at = year;
+      let to = month + by;
+
+      while (to > months(at)) to -= months(at++);
+      while (to < 1) to += months(--at);
+
+      return { year: at, month: to, day };
+    },
+    daysInMonth: () => 30,
+    monthsInYear: months,
+  };
+};
+
 yuga.extend(customChronology, {
   calendars: {
     "flat-360": flat(12, 30),
@@ -7045,6 +7088,9 @@ yuga.extend(customChronology, {
     "flat-huge": flat(12, 30, () => 1e9),
     "flat-13": flat(13, 28),
     "flat-leap": leapMonths,
+    "flat-rare-a": rare(300),
+    "flat-rare-b": rare(300),
+    "flat-sparse": rare(600),
     // NOTE: Reads the years to 2040 (the year 71 on), then a month length that is not a number.
     // NOTE: Can't read the year 55 (2023-2024, the year before the start of the rules below).
     "flat-early": flat(12, 30, (year) => (year === 55 ? NaN : 30)),
@@ -7054,6 +7100,8 @@ yuga.extend(customChronology, {
 
 const rscaleStart = "DTSTART;TZID=UTC:20240321T090000\nRRULE:";
 
+const rareRule = (id: string, at: string) =>
+  yuga.recurrence({ freq: "yearly", start: at, rscale: id, byMonth: { month: 12, leap: true } });
 const spoken = (rule: string) => yuga.recurrence(`${rscaleStart}${rule}`).humanize();
 const customRule = (id: string, extra = "FREQ=YEARLY") =>
   yuga.recurrence(`${rscaleStart}RSCALE=${id};${extra}`);
@@ -7427,6 +7475,46 @@ describe("RSCALE and SKIP (RFC 7529)", () => {
       }
     });
 
+    it("should read a leap month a calendar has once in a long while, whatever the clock says", () => {
+      try {
+        // NOTE: The same calendar under another id, each read under its own clock.
+        expect(rareRule("flat-rare-a", "2024-03-21").isValid()).toBe(true);
+        vi.useFakeTimers();
+        vi.setSystemTime(Date.UTC(2200, 0, 1));
+        expect(rareRule("flat-rare-b", "2024-03-21").isValid()).toBe(true);
+        vi.setSystemTime(Date.UTC(2900, 0, 1));
+        expect(rareRule("flat-rare-b", "2024-03-21").isValid()).toBe(true);
+        // NOTE: One in 600 years (year 599) is out of the years read around the start 2024, in those of 2569 (year 600).
+        expect(rareRule("flat-sparse", "2024-03-21").isValid()).toBe(false);
+        vi.setSystemTime(Date.UTC(2569, 0, 1));
+        expect(rareRule("flat-sparse", "2024-03-21").isValid()).toBe(false);
+        vi.useRealTimers();
+        expect(rareRule("flat-sparse", "2024-03-21").isValid()).toBe(false);
+        expect(rareRule("flat-sparse", "2569-06-01").isValid()).toBe(true);
+        expect(customRule("FLAT-SPARSE", "FREQ=YEARLY;BYMONTH=12L").isValid()).toBe(false);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("should not have a month in years it can't read", () => {
+      expect(customRule("FLAT-LATE", "FREQ=YEARLY;BYMONTH=13").isValid()).toBe(false);
+    });
+
+    it("should keep what it read of a calendar for the rules made after", () => {
+      const made = yuga.recurrence({
+        freq: "yearly",
+        start: "2024-03-21",
+        rscale: "flat-rare-a",
+        byMonth: { month: 12, leap: true },
+        count: 2,
+      });
+
+      expect(made.with({ interval: 2 }).isValid()).toBe(true);
+      expect(made.tz("Asia/Tokyo").isValid()).toBe(true);
+      expect(made.all().length).toBe(2);
+    });
+
     it("should have the months and leap months the calendar has", () => {
       expect(customRule("FLAT-13", "FREQ=YEARLY;BYMONTH=13").isValid()).toBe(true);
       expect(customRule("FLAT-13", "FREQ=YEARLY;BYMONTH=13L").isValid()).toBe(false);
@@ -7496,6 +7584,10 @@ describe("RSCALE and SKIP (RFC 7529)", () => {
     expect(objectMonth({ month: 13, leap: false }, "hebrew")).toBe(false);
     expect(objectMonth({ month: 5, leap: true }, "gregorian")).toBe(false);
     expect(objectMonth({ month: 5, leap: false }, "gregorian")).toBe(true);
+    expect(objectMonth({ month: 5, leap: "yes" as never })).toBe(false);
+    expect(objectMonth({ month: 5, leap: 1 as never })).toBe(false);
+    expect(objectMonth({ month: 5, leap: null as never })).toBe(false);
+    expect(objectMonth({ month: 5, leap: undefined })).toBe(true);
     expect(objectMonth({ month: 5, leap: false })).toBe(true);
     expect(objectMonth({ month: 5.5 })).toBe(false);
   });

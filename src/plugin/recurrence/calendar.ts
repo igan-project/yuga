@@ -21,11 +21,12 @@ export type Calendar = {
   id: string;
   gregorian: boolean;
   /**
-   * Whether the calendar can have a month with this number (`M01` to `M13`) and leap flag in some
-   * year: what Temporal says of its month codes (over the years 1600 to 2400) or, for a calendar it
-   * doesn't know, the years around the present.
+   * Whether the calendar can have a month with this number (`M01` to `M13`) and leap flag: what
+   * Temporal says of its month codes (over the years 1600 to 2400) or, for a calendar it doesn't
+   * know, its years from 200 before to 400 after the century of `year` (the rule's start's year in
+   * it), so the answer never depends on the clock.
    */
-  has: (num: number, leap: boolean) => boolean;
+  has: (num: number, leap: boolean, year: number) => boolean;
   year: (year: number) => CalendarYear | undefined;
   of: (day: number) => [year: number, month: number, date: number];
 };
@@ -51,7 +52,28 @@ const gregorian = (daysInMonth: (year: number, month: number) => number): Calend
   of: (day) => dateOf(day),
 });
 
-const kept = new Map<string, Calendar>();
+/**
+ * The calendars read so far by `Yuga` class (a module loaded again has its own) and id, so a rule
+ * made from another (`with`, `tz`) or many of the same calendar don't read its years and months
+ * again.
+ */
+const kept = new WeakMap<object, Map<string, Calendar>>();
+
+const keep = (owner: object, id: string, build: () => Calendar): Calendar => {
+  let own = kept.get(owner);
+
+  if (!own) kept.set(owner, (own = new Map()));
+
+  let calendar = own.get(id);
+
+  if (!calendar) {
+    own.set(id, (calendar = build()));
+  }
+
+  return calendar;
+};
+
+const PlainDate = () => (<{ Temporal: typeof Temporal }>(<unknown>globalThis)).Temporal.PlainDate;
 
 const dayOf = (instance: yugaType.Yuga) => Math.floor(instance.$e / 864e5);
 
@@ -74,9 +96,7 @@ export const calendarOf = (
   const name = id.trim().toLowerCase();
 
   if (name === "gregorian" || name === "gregory" || name === "iso8601") {
-    return (
-      kept.get("gregory") ?? (kept.set("gregory", gregorian(daysInMonth)), kept.get("gregory"))
-    );
+    return keep(Yuga, "gregory", () => gregorian(daysInMonth));
   }
 
   const make = (day: number, chronology: string) =>
@@ -91,31 +111,43 @@ export const calendarOf = (
 
   if (!canonical || canonical === "iso8601") return undefined;
 
-  const at = (day: number) => make(day, canonical);
-  const years = new Map<number, CalendarYear | null>();
-  const codes = new Map<number, boolean>();
-  const calendar: Calendar = {
-    id: canonical,
-    gregorian: false,
-    has: (num, leap) => {
-      const key = num * 2 + +leap;
-      let found = codes.get(key);
+  return keep(Yuga, canonical, () => {
+    const at = (day: number) => make(day, canonical);
+    const years = new Map<number, CalendarYear | null>();
+    const codes = new Map<number, boolean>();
+    const blocks = new Map<number, Set<number>>();
+    let temporal: boolean | undefined;
+    const calendar: Calendar = {
+      id: canonical,
+      gregorian: false,
+      has: (num, leap, around) => {
+        const key = num * 2 + +leap;
 
-      if (found === undefined) {
-        found = num >= 1 && num <= 12 && !leap;
+        if (num >= 1 && num <= 12 && !leap) return true;
+        if (!(num >= 1 && num <= 13)) return false;
 
-        if (!found && num >= 1 && num <= 13) {
-          const monthCode = `M${String(num).padStart(2, "0")}${leap ? "L" : ""}`;
-
+        if (temporal === undefined) {
           try {
+            // NOTE: Temporal knows the calendar, or throws for it (an id of a custom calendar).
+            PlainDate().from({ year: 2024, month: 1, day: 1, calendar: canonical });
+            temporal = true;
+          } catch {
+            temporal = false;
+          }
+        }
+
+        if (temporal) {
+          let found = codes.get(key);
+
+          if (found === undefined) {
+            const monthCode = `M${String(num).padStart(2, "0")}${leap ? "L" : ""}`;
+
+            found = false;
+
             // NOTE: Temporal rejects a month code the calendar never has, in the year it doesn't.
-            const { PlainDate } = (<{ Temporal: typeof Temporal }>(<unknown>globalThis)).Temporal;
-
-            PlainDate.from({ year: 2024, month: 1, day: 1, calendar: canonical });
-
             for (let year = 1600; !found && year <= 2400; year++) {
               try {
-                PlainDate.from(
+                PlainDate().from(
                   { year, monthCode, day: 1, calendar: canonical },
                   { overflow: "reject" }
                 );
@@ -124,67 +156,74 @@ export const calendarOf = (
                 // NOTE: Not in this year.
               }
             }
-          } catch {
-            // NOTE: Without Temporal's knowledge of it (a custom calendar), the years around now.
-            const around = calendar.of(Math.floor(Date.now() / 864e5))[0];
 
-            for (let year = around - 100; !found && year <= around + 100; year++) {
-              found = !!calendar
-                .year(year)
-                ?.months.some((month) => month.num === num && month.leap === leap);
-            }
+            codes.set(key, found);
           }
+
+          return found;
         }
 
-        codes.set(key, found);
-      }
+        // NOTE: A calendar Temporal doesn't know has its years read, all the month codes of the 600
+        // around the century once (a month that comes once in 300 years is found).
+        const block = Math.floor(around / 100);
+        let seen = blocks.get(block);
 
-      return found;
-    },
-    year: (year) => {
-      if (years.has(year)) return years.get(year) ?? undefined;
+        if (!seen) {
+          seen = new Set();
 
-      let built: CalendarYear | null = null;
-      // NOTE: A day of the year, then its first day (the instances don't throw, an invalid one is
-      // `NaN`).
-      const first = <yugaType.Yuga>(<unknown>at(1e4).year(year).startOf("year"));
-      const end = <yugaType.Yuga>(<unknown>first.endOf("year"));
-      const from = dayOf(first);
-      const to = dayOf(end) + 1;
-      const months: CalendarMonth[] = [];
+          for (let year = block * 100 - 200; year < block * 100 + 400; year++) {
+            for (const month of calendar.year(year)?.months ?? [])
+              seen.add(month.num * 2 + +month.leap);
+          }
 
-      for (let day = from; day < to && months.length < 400;) {
-        const month = at(day);
-        const code = month.monthCode();
-        const length = month.daysInMonth();
+          blocks.set(block, seen);
+        }
 
-        months.push({
-          first: day,
-          length,
-          num: parseInt(code.slice(1)),
-          leap: code.endsWith("L"),
-        });
-        day += length;
-      }
+        return seen.has(key);
+      },
+      year: (year) => {
+        if (years.has(year)) return years.get(year) ?? undefined;
 
-      // NOTE: The months add up to the year (a read that failed is `NaN`).
-      if (months.reduce((sum, { length }) => sum + length, from) === to) {
-        built = { year, first: from, end: to, months };
-      }
+        let built: CalendarYear | null = null;
+        // NOTE: A day of the year, then its first day (the instances don't throw, an invalid one is
+        // `NaN`).
+        const first = <yugaType.Yuga>(<unknown>at(1e4).year(year).startOf("year"));
+        const end = <yugaType.Yuga>(<unknown>first.endOf("year"));
+        const from = dayOf(first);
+        const to = dayOf(end) + 1;
+        const months: CalendarMonth[] = [];
 
-      if (years.size > 999) years.clear();
-      years.set(year, built);
+        for (let day = from; day < to && months.length < 400;) {
+          const month = at(day);
+          const code = month.monthCode();
+          const length = month.daysInMonth();
 
-      return built ?? undefined;
-    },
-    of: (day) => {
-      const { y, M, D } = at(day);
+          months.push({
+            first: day,
+            length,
+            num: parseInt(code.slice(1)),
+            leap: code.endsWith("L"),
+          });
+          day += length;
+        }
 
-      return [y, M, D];
-    },
-  };
+        // NOTE: The months add up to the year (a read that failed is `NaN`).
+        if (months.reduce((sum, { length }) => sum + length, from) === to) {
+          built = { year, first: from, end: to, months };
+        }
 
-  kept.set(canonical, calendar);
+        if (years.size > 999) years.clear();
+        years.set(year, built);
 
-  return calendar;
+        return built ?? undefined;
+      },
+      of: (day) => {
+        const { y, M, D } = at(day);
+
+        return [y, M, D];
+      },
+    };
+
+    return calendar;
+  });
 };

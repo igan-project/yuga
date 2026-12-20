@@ -1868,7 +1868,8 @@ const monthKey = (item: number | { month: number }) =>
 
 const months = (
   value: yugaType.RecurrenceOptions["byMonth"],
-  calendar: Calendar | undefined
+  calendar: Calendar | undefined,
+  start: yugaType.Yuga
 ): (number | { month: number; leap: true })[] | null => {
   const list = value == null ? [] : [value].flat();
   const normal: (number | { month: number; leap: true })[] = [];
@@ -1876,12 +1877,15 @@ const months = (
   for (const item of list) {
     const object = typeof item === "object" && item !== null;
     const month = object ? item.month : item;
-    // NOTE: `{ month: 5, leap: false }` is the plain 5.
-    const leap = object && !!item.leap;
+    // NOTE: `{ month: 5, leap: false }` is the plain 5, `leap` is a boolean or unset.
+    const leap = object && item.leap === true;
 
     if (
       !Number.isInteger(month) ||
-      !(calendar ? calendar.has(month, leap) : month >= 1 && month <= 12 && !leap)
+      (object && item.leap !== undefined && typeof item.leap !== "boolean") ||
+      !(calendar
+        ? calendar.has(month, leap, calendar.of(dayNumber(start.y, start.M, start.D))[0])
+        : month >= 1 && month <= 12 && !leap)
     )
       fail();
 
@@ -2096,7 +2100,7 @@ const normalize = (
         ? null
         : [...new Set([input.byDay].flat().map(dayCode))]
       : key === "byMonth"
-        ? months(input.byMonth, calendar)
+        ? months(input.byMonth, calendar, start)
         : numbers(
             <number[]>input[key],
             min,
