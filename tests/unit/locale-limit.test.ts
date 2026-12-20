@@ -7,6 +7,12 @@ import { afterAll, describe, expect, it, vi } from "vitest";
  * can't be set back), so these tests have a file of their own, and run in order even in a shuffled
  * run (`--sequence.shuffle.tests`): each one reads the state the ones before it left.
  */
+// NOTE: Node.js only for the tests that run the library again (`vi.resetModules` doesn't, in the
+// browser project) or stub `process` and `NODE_ENV` (Vite replaces it there).
+const node = Boolean(
+  (<{ process?: { versions?: { node?: string } } }>globalThis).process?.versions?.node
+);
+
 describe("the limit of locales built out of Intl", { shuffle: false }, () => {
   const pirate: yuga.Locale = { ...yuga.en, name: "pirate", weekStart: 1 };
   const tags = Array.from({ length: 600 }, (_, index) => `en-x-u${index}`);
@@ -30,12 +36,12 @@ describe("the limit of locales built out of Intl", { shuffle: false }, () => {
     return warn.mock.calls.map(([message]) => message);
   };
 
-  it("should stay silent below the limit", async () => {
+  it.runIf(node)("should stay silent below the limit", async () => {
     expect(await warnings(511)).toEqual([]);
     expect(await warnings(512)).toEqual([]);
   });
 
-  it("should stay silent in production", async () => {
+  it.runIf(node)("should stay silent in production", async () => {
     vi.stubEnv("NODE_ENV", "production");
 
     try {
@@ -45,7 +51,7 @@ describe("the limit of locales built out of Intl", { shuffle: false }, () => {
     }
   });
 
-  it.each([
+  it.runIf(node).each([
     ["without env", {}, 0],
     ["without any process", undefined, 0],
     ["without NODE_ENV", { env: {} }, 1],
@@ -59,7 +65,7 @@ describe("the limit of locales built out of Intl", { shuffle: false }, () => {
     }
   });
 
-  it("should warn once, naming the first tag it refuses", async () => {
+  it.runIf(node)("should warn once, naming the first tag it refuses", async () => {
     // NOTE: `en` is built in, so 513 tags make 512 built and refuse the 513th.
     expect(await warnings(600)).toEqual([
       'yugajs: 512 locales were already built out of Intl, so "en-x-u512" is unknown and the locale stays as it was. Register the locales you need with yuga.locale(name, object).',
@@ -81,9 +87,11 @@ describe("the limit of locales built out of Intl", { shuffle: false }, () => {
     expect(yuga.locales["en-x-u509"]?.name).toBe("en-x-u509");
     expect(yuga.locales["en-x-u510"]).toBeUndefined();
     // NOTE: Once per process: `en-x-u510` was refused first, not the tags after it.
-    expect(warn.mock.calls.map(([message]) => message)).toEqual([
-      expect.stringContaining('"en-x-u510" is unknown'),
-    ]);
+    // NOTE: Where `process.env.NODE_ENV` is there (the browser project has none to read).
+    if (node)
+      expect(warn.mock.calls.map(([message]) => message)).toEqual([
+        expect.stringContaining('"en-x-u510" is unknown'),
+      ]);
   });
 
   it("should treat a tag past the limit the same as an invalid one", () => {
