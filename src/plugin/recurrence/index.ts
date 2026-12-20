@@ -134,7 +134,11 @@ declare module "yugajs" {
      */
     export interface RecurrenceLeapMonth {
       month: number;
-      leap: true;
+      /**
+       * `true` for the leap month, `false` (or unset) is the regular month, the same as the plain
+       * number.
+       */
+      leap?: boolean;
     }
 
     /**
@@ -321,7 +325,8 @@ declare module "yugajs" {
        * always works). The start, `until` and every occurrence stay Gregorian instants; only the
        * expansion of `byMonth`, `byMonthDay`, `byYearDay` and the nth weekday of `byDay` is in the
        * calendar (read in the rule's time zone). `byWeekNo` is invalid in another calendar. A leap
-       * month in `byMonth` needs it.
+       * month in `byMonth` needs it, and months are numbered by month code (a number or leap month
+       * the calendar never has is invalid).
        */
       rscale?: string | null;
       /**
@@ -1259,6 +1264,21 @@ const calMatches = (rule: Compiled, day: number): boolean => {
  * monthly rule), `undefined` past the calendar's years.
  */
 const monthAt = (rule: Compiled, n: number): [year: number, month: number] | undefined => {
+  if (n < 0) {
+    let year = rule.calYear;
+    let month = rule.calMonth + n;
+
+    // NOTE: Back across the years, the months of the year before are counted from its end.
+    while (month < 0) {
+      const calendarYear = rule.cal!.year(--year);
+
+      if (!calendarYear) return undefined;
+      month += calendarYear.months.length;
+    }
+
+    return [year, month];
+  }
+
   let [at, year, month] =
     rule.cursor && rule.cursor[0] <= n ? rule.cursor : [0, rule.calYear, rule.calMonth];
 
@@ -1597,6 +1617,9 @@ function* expand(
 
   // NOTE: `bySetPos` counts the occurrences before `from`.
   if (bySetPos) from = -Infinity;
+  // NOTE: A date `skip` moves forward is the first day of the next period: the period before the
+  // first one asked for expands too (a start on the first of a month the day before carried to).
+  if (rule.cal && rule.skip > 0 && f < 2) index--;
 
   // NOTE: The transitions of the system's time zone are its id's, the same as core's offsets (read
   // once, a secondly rule has thousands of periods).
@@ -1630,7 +1653,15 @@ function* expand(
       const at = f ? monthAt(rule, index * interval) : [rule.calYear + index * interval, 0];
       const calendarYear = at && rule.cal.year(at[0]!);
 
-      if (!calendarYear) return;
+      if (!calendarYear) {
+        // NOTE: The period before the first (see above) may be one the calendar can't read.
+        if (index < 0) {
+          index++;
+          continue;
+        }
+
+        return;
+      }
 
       const [days, set] = imageOf(rule, at![0]!, f ? at![1] : undefined);
       const month = calendarYear.months[at![1]!]!;
@@ -1832,33 +1863,35 @@ const numbers = (
  * @throws { RangeError } For a month that isn't an integer in range, a leap month without
  * `rscale`.
  */
-const monthKey = (item: number | yugaType.RecurrenceLeapMonth) =>
+const monthKey = (item: number | { month: number }) =>
   typeof item === "number" ? item * 2 : item.month * 2 + 1;
 
 const months = (
   value: yugaType.RecurrenceOptions["byMonth"],
-  scaled: boolean
-): (number | yugaType.RecurrenceLeapMonth)[] | null => {
+  calendar: Calendar | undefined
+): (number | { month: number; leap: true })[] | null => {
   const list = value == null ? [] : [value].flat();
+  const normal: (number | { month: number; leap: true })[] = [];
+
   for (const item of list) {
-    const leap = typeof item === "object" && item !== null;
-    const month = leap ? item.month : item;
+    const object = typeof item === "object" && item !== null;
+    const month = object ? item.month : item;
+    // NOTE: `{ month: 5, leap: false }` is the plain 5.
+    const leap = object && !!item.leap;
 
     if (
       !Number.isInteger(month) ||
-      month < 1 ||
-      month > (scaled ? 13 : 12) ||
-      (leap && (!scaled || item.leap !== true))
+      !(calendar ? calendar.has(month, leap) : month >= 1 && month <= 12 && !leap)
     )
       fail();
+
+    normal.push(leap ? { month, leap: true } : month);
   }
 
-  const sorted = list.toSorted((a, b) => monthKey(a) - monthKey(b));
+  const sorted = normal.toSorted((a, b) => monthKey(a) - monthKey(b));
 
   return sorted.length
-    ? sorted
-        .filter((item, at) => !at || monthKey(item) !== monthKey(sorted[at - 1]!))
-        .map((item) => (typeof item === "number" ? item : { month: item.month, leap: true }))
+    ? sorted.filter((item, at) => !at || monthKey(item) !== monthKey(sorted[at - 1]!))
     : null;
 };
 
@@ -2058,15 +2091,19 @@ const normalize = (
   options.skip = calendar && skip ? <yugaType.RecurrenceSkip>skip : "omit";
 
   for (const [key, , min, max, signed] of lists) {
-    options[key] = <never>(
-      (key === "byDay"
-        ? input.byDay == null
-          ? null
-          : [...new Set([input.byDay].flat().map(dayCode))]
-        : key === "byMonth"
-          ? months(input.byMonth, !!calendar)
-          : numbers(<number[]>input[key], min, max, signed))
-    );
+    options[key] = <never>(key === "byDay"
+      ? input.byDay == null
+        ? null
+        : [...new Set([input.byDay].flat().map(dayCode))]
+      : key === "byMonth"
+        ? months(input.byMonth, calendar)
+        : numbers(
+            <number[]>input[key],
+            min,
+            // NOTE: A day of the year counts in the calendar's year, 13 months of 30 days at most.
+            key === "byYearDay" && calendar && !calendar.gregorian ? 390 : max,
+            signed
+          ));
   }
 
   // NOTE: Weeks are ISO's, a calendar that isn't Gregorian has none.

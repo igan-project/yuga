@@ -20,6 +20,12 @@ type CalendarYear = { year: number; first: number; end: number; months: Calendar
 export type Calendar = {
   id: string;
   gregorian: boolean;
+  /**
+   * Whether the calendar can have a month with this number (`M01` to `M13`) and leap flag in some
+   * year: what Temporal says of its month codes (over the years 1600 to 2400) or, for a calendar it
+   * doesn't know, the years around the present.
+   */
+  has: (num: number, leap: boolean) => boolean;
   year: (year: number) => CalendarYear | undefined;
   of: (day: number) => [year: number, month: number, date: number];
 };
@@ -27,6 +33,7 @@ export type Calendar = {
 const gregorian = (daysInMonth: (year: number, month: number) => number): Calendar => ({
   id: "gregory",
   gregorian: true,
+  has: (num, leap) => !leap && num >= 1 && num <= 12,
   year: (year) => {
     const first = dayNumber(year, 0, 1);
     const months: CalendarMonth[] = [];
@@ -86,42 +93,83 @@ export const calendarOf = (
 
   const at = (day: number) => make(day, canonical);
   const years = new Map<number, CalendarYear | null>();
+  const codes = new Map<number, boolean>();
   const calendar: Calendar = {
     id: canonical,
     gregorian: false,
+    has: (num, leap) => {
+      const key = num * 2 + +leap;
+      let found = codes.get(key);
+
+      if (found === undefined) {
+        found = num >= 1 && num <= 12 && !leap;
+
+        if (!found && num >= 1 && num <= 13) {
+          const monthCode = `M${String(num).padStart(2, "0")}${leap ? "L" : ""}`;
+
+          try {
+            // NOTE: Temporal rejects a month code the calendar never has, in the year it doesn't.
+            const { PlainDate } = (<{ Temporal: typeof Temporal }>(<unknown>globalThis)).Temporal;
+
+            PlainDate.from({ year: 2024, month: 1, day: 1, calendar: canonical });
+
+            for (let year = 1600; !found && year <= 2400; year++) {
+              try {
+                PlainDate.from(
+                  { year, monthCode, day: 1, calendar: canonical },
+                  { overflow: "reject" }
+                );
+                found = true;
+              } catch {
+                // NOTE: Not in this year.
+              }
+            }
+          } catch {
+            // NOTE: Without Temporal's knowledge of it (a custom calendar), the years around now.
+            const around = calendar.of(Math.floor(Date.now() / 864e5))[0];
+
+            for (let year = around - 100; !found && year <= around + 100; year++) {
+              found = !!calendar
+                .year(year)
+                ?.months.some((month) => month.num === num && month.leap === leap);
+            }
+          }
+        }
+
+        codes.set(key, found);
+      }
+
+      return found;
+    },
     year: (year) => {
       if (years.has(year)) return years.get(year) ?? undefined;
 
       let built: CalendarYear | null = null;
+      // NOTE: A day of the year, then its first day (the instances don't throw, an invalid one is
+      // `NaN`).
+      const first = <yugaType.Yuga>(<unknown>at(1e4).year(year).startOf("year"));
+      const end = <yugaType.Yuga>(<unknown>first.endOf("year"));
+      const from = dayOf(first);
+      const to = dayOf(end) + 1;
+      const months: CalendarMonth[] = [];
 
-      try {
-        // NOTE: A day of the year, then its first day.
-        const first = <yugaType.Yuga>(<unknown>at(1e4).year(year).startOf("year"));
-        const end = <yugaType.Yuga>(<unknown>first.endOf("year"));
-        const from = dayOf(first);
-        const to = dayOf(end) + 1;
-        const months: CalendarMonth[] = [];
+      for (let day = from; day < to && months.length < 400;) {
+        const month = at(day);
+        const code = month.monthCode();
+        const length = month.daysInMonth();
 
-        for (let day = from; day < to;) {
-          const month = at(day);
-          const code = month.monthCode();
-          const length = month.daysInMonth();
+        months.push({
+          first: day,
+          length,
+          num: parseInt(code.slice(1)),
+          leap: code.endsWith("L"),
+        });
+        day += length;
+      }
 
-          months.push({
-            first: day,
-            length,
-            num: parseInt(code.slice(1)),
-            leap: code.endsWith("L"),
-          });
-          day += length;
-        }
-
-        // NOTE: The months add up to the year (a read that failed is `NaN`).
-        if (months.reduce((sum, { length }) => sum + length, from) === to) {
-          built = { year, first: from, end: to, months };
-        }
-      } catch {
-        built = null;
+      // NOTE: The months add up to the year (a read that failed is `NaN`).
+      if (months.reduce((sum, { length }) => sum + length, from) === to) {
+        built = { year, first: from, end: to, months };
       }
 
       if (years.size > 999) years.clear();

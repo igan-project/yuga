@@ -1,5 +1,10 @@
 // cspell:ignore BYEASTER VEVENT VTODO VALARM valarm nrrule lundi Dezember Dienstag Monate dimanche jeudi vendredi février juillet août avril décembre novembre octobre septembre mois semaine semaines chaque tous toutes fois partir jusqu totext مارس شهران ديسمبر الثلاثاء März مايو juin dans WEEKNO SETPOS
 import { chronology } from "@/extension/chronology/index.js";
+import {
+  customChronology,
+  type Calendar,
+  type CalendarDate,
+} from "@/extension/custom-chronology/index.js";
 import { yuga } from "@/index.js";
 import { plainDateSupport } from "@/extension/plain-date-support/index.js";
 import { duration as durations } from "@/plugin/duration/index.js";
@@ -6967,8 +6972,116 @@ describe("strict", () => {
 const isoDays = (list: readonly yuga.Yuga[]) => list.map((date) => date.format("YYYY-MM-DD"));
 const hijriOf = (at: string) => Temporal.PlainDate.from(at).withCalendar("islamic-civil");
 
+declare module "yugajs" {
+  export namespace yuga {
+    export interface Chronologies {
+      "flat-360": true;
+      "flat-zero": true;
+      "flat-negative": true;
+      "flat-nan": true;
+      "flat-huge": true;
+      "flat-13": true;
+      "flat-leap": true;
+      "flat-late": true;
+      "flat-early": true;
+    }
+  }
+}
+
+const daysOf = ({ year, month, day }: CalendarDate) => Date.UTC(year, month - 1, day) / 864e5;
+const isoDateOf = (day: number): CalendarDate => {
+  const date = new Date(day * 864e5);
+
+  return { year: date.getUTCFullYear(), month: date.getUTCMonth() + 1, day: date.getUTCDate() };
+};
+
+/**
+ * A calendar of equal months, the year 1 starts on 1970-01-01: `months` of `length` days.
+ */
+const flat = (
+  months: number,
+  length: number,
+  lengthOf = (_year: number, _month: number) => length
+): Calendar => {
+  const at = (index: number, date: number) => ({
+    year: Math.floor(index / months) + 1,
+    month: index - Math.floor(index / months) * months + 1,
+    day: date,
+  });
+
+  return {
+    fieldsOf: (date) => {
+      const day = daysOf(date);
+      const index = Math.floor(day / length);
+
+      return at(index, day - index * length + 1);
+    },
+    isoOf: ({ year, month, day }) =>
+      isoDateOf(((year - 1) * months + month - 1) * length + day - 1),
+    addMonths: ({ year, month, day }, by) => at((year - 1) * months + month - 1 + by, day),
+    daysInMonth: lengthOf,
+    monthsInYear: () => months,
+  };
+};
+
+/**
+ * 13 months of 30 days a year, the last is the leap month `M12L`.
+ */
+const leapMonths: Calendar = {
+  ...flat(13, 30),
+  fieldsOf: (date) => {
+    const fields = flat(13, 30).fieldsOf(date);
+
+    return { ...fields, monthCode: fields.month === 13 ? "M12L" : `M${fields.month}` };
+  },
+};
+
+yuga.extend(customChronology, {
+  calendars: {
+    "flat-360": flat(12, 30),
+    "flat-zero": flat(12, 30, () => 0),
+    "flat-negative": flat(12, 30, () => -5),
+    "flat-nan": flat(12, 30, () => NaN),
+    "flat-huge": flat(12, 30, () => 1e9),
+    "flat-13": flat(13, 28),
+    "flat-leap": leapMonths,
+    // NOTE: Reads the years to 2040 (the year 71 on), then a month length that is not a number.
+    // NOTE: Can't read the year 55 (2023-2024, the year before the start of the rules below).
+    "flat-early": flat(12, 30, (year) => (year === 55 ? NaN : 30)),
+    "flat-late": flat(12, 30, (year) => (year > 70 ? NaN : 30)),
+  },
+});
+
+const rscaleStart = "DTSTART;TZID=UTC:20240321T090000\nRRULE:";
+
+const spoken = (rule: string) => yuga.recurrence(`${rscaleStart}${rule}`).humanize();
+const customRule = (id: string, extra = "FREQ=YEARLY") =>
+  yuga.recurrence(`${rscaleStart}RSCALE=${id};${extra}`);
+const validMonth = (scale: string, month: string) =>
+  yuga.recurrence(`${rscaleStart}RSCALE=${scale};FREQ=YEARLY;BYMONTH=${month}`).isValid();
+const objectMonth = (byMonth: yuga.RecurrenceOptions["byMonth"], rscale = "hebrew") =>
+  yuga.recurrence({ freq: "yearly", start: "2024-03-21", rscale, byMonth }).isValid();
+const hebrewOf = (at: string) => Temporal.PlainDate.from(at).withCalendar("hebrew");
+const listedDays = (scale: string, from: string, days: number, rule: number, skip: string) => {
+  const found: string[] = [];
+
+  for (let at = 0; at < days; at++) {
+    const date = Temporal.PlainDate.from(from).add({ days: at }).withCalendar(scale);
+    const before = date.subtract({ days: 1 });
+
+    if (
+      date.day === rule ||
+      (skip === "forward" && date.day === 1 && before.daysInMonth < rule) ||
+      (skip === "backward" && date.day === date.daysInMonth && date.daysInMonth < rule)
+    ) {
+      found.push(date.withCalendar("iso8601").toString());
+    }
+  }
+
+  return found;
+};
 describe("RSCALE and SKIP (RFC 7529)", () => {
-  const start = "DTSTART;TZID=UTC:20240321T090000\nRRULE:";
+  const start = rscaleStart;
   const ours = (rule: string) => isoDays(yuga.recurrence(`${start}${rule}`).all());
   const oracle = (rule: string) =>
     new RRuleTemporal({ rruleString: `${start}${rule}` })
@@ -7174,22 +7287,29 @@ describe("RSCALE and SKIP (RFC 7529)", () => {
         .isValid()
     ).toBe(false);
     expect(
-      yuga
-        .recurrence({
-          freq: "yearly",
-          start: "2024-01-01",
-          rscale: "hebrew",
-          byMonth: { month: 5, leap: false as never },
-        })
-        .isValid()
-    ).toBe(false);
+      yuga.recurrence({
+        freq: "yearly",
+        start: "2024-01-01",
+        rscale: "hebrew",
+        byMonth: { month: 5, leap: false },
+      }).options.byMonth
+    ).toEqual([5]);
     expect(yuga.recurrence(`${start}RSCALE=HEBREW;FREQ=YEARLY;BYMONTH=0L`).isValid()).toBe(false);
     expect(yuga.recurrence(`${start}RSCALE=HEBREW;FREQ=YEARLY;BYMONTH=5l`).isValid()).toBe(true);
     expect(
       yuga.recurrence(`${start}RSCALE=HEBREW;FREQ=YEARLY;BYMONTH=5l`, undefined, true).isValid()
     ).toBe(false);
-    expect(yuga.recurrence(`${start}RSCALE=HEBREW;FREQ=YEARLY;BYMONTH=13`).isValid()).toBe(true);
     expect(yuga.recurrence(`${start}FREQ=YEARLY;BYMONTH=13`).isValid()).toBe(false);
+    expect(
+      yuga.recurrence({ freq: "yearly", start: "2024-01-01", byMonth: { month: 5, leap: false } })
+        .options.byMonth
+    ).toEqual([5]);
+  });
+
+  it("should write the months of a rule in another calendar as numbers", () => {
+    expect(spoken("RSCALE=HEBREW;FREQ=YEARLY;BYMONTH=5L,6;BYMONTHDAY=1")).toContain("in 5L and 6");
+    expect(spoken("RSCALE=GREGORIAN;FREQ=YEARLY;BYMONTH=3;BYMONTHDAY=1")).toContain("March");
+    expect(spoken("FREQ=YEARLY;BYMONTH=3;BYMONTHDAY=1")).toContain("March");
   });
 
   it("should keep RSCALE through with, tz and strict", () => {
@@ -7265,47 +7385,55 @@ describe("RSCALE and SKIP (RFC 7529)", () => {
     ).toBe(false);
   });
 
-  describe("a calendar that can't read a year", () => {
-    const proto = Object.getPrototypeOf(yuga(0)) as {
-      daysInMonth(): number;
-      startOf(unit: string): unknown;
-    };
+  describe("a custom calendar through the public API", () => {
+    it("should recur in it", () => {
+      const list = customRule("FLAT-360", "FREQ=MONTHLY;COUNT=14").all();
 
-    afterEach(() => vi.restoreAllMocks());
-
-    it("should make the rule invalid, never throw", () => {
-      vi.spyOn(proto, "daysInMonth").mockReturnValue(NaN);
-      expect(yuga.recurrence(`${start}RSCALE=ETHIOAA;FREQ=YEARLY`).isValid()).toBe(false);
-      vi.restoreAllMocks();
-      vi.spyOn(proto, "startOf").mockImplementation(() => {
-        throw new RangeError("no");
-      });
-      expect(yuga.recurrence(`${start}RSCALE=COPTIC;FREQ=MONTHLY`).isValid()).toBe(false);
+      expect(list.length).toBe(14);
+      // NOTE: Every 30 days from the start's day of the month.
+      expect(new Set(list.slice(1).map((date, at) => date.diff(list[at]!, "day"))).size).toBe(1);
     });
 
-    // NOTE: Each test has its own calendar (a calendar keeps the years it read).
-    it("should end at the first year it can't read", () => {
-      const real = proto.daysInMonth;
+    it("should be invalid when a month length is 0, negative, NaN or huge", () => {
+      for (const id of ["FLAT-ZERO", "FLAT-NEGATIVE", "FLAT-NAN", "FLAT-HUGE"]) {
+        const broken = customRule(id);
 
-      vi.spyOn(proto, "daysInMonth").mockImplementation(function (this: { y: number }) {
-        return this.y > 130 ? NaN : real.call(this);
-      });
+        expect(broken.isValid()).toBe(false);
+        expect(broken.all()).toEqual([]);
+        expect(broken.toString()).toBe("Invalid Recurrence");
+      }
+    });
 
+    it("should end at the first year it can't read, never throw", () => {
       for (const freq of ["YEARLY", "MONTHLY"]) {
-        const rule = yuga.recurrence(`${start}RSCALE=ROC;FREQ=${freq};COUNT=2000`);
+        const counted = customRule("FLAT-LATE", `FREQ=${freq};COUNT=2000`);
+        const open = customRule("FLAT-LATE", `FREQ=${freq}`);
 
-        expect(rule.all().length).toBeGreaterThan(0);
-        expect(rule.all().length).toBeLessThan(2000);
-        expect(rule.next("2050-01-01")).toBe(null);
-        expect(rule.previous("2050-01-01")?.isValid()).toBe(true);
-
-        // NOTE: A rule without a `count` finds its periods by date, across the years it can't read.
-        const open = yuga.recurrence(`${start}RSCALE=ROC;FREQ=${freq}`);
-
+        expect(counted.all().length).toBeGreaterThan(0);
+        expect(counted.all().length).toBeLessThan(2000);
         expect(open.next("2050-01-01")).toBe(null);
         expect(open.next("2050-01-01")).toBe(null);
         expect(open.previous("2050-01-01")?.isValid()).toBe(true);
+        expect(open.contains("2050-01-01")).toBe(false);
       }
+    });
+
+    it("should start where it can read when the period before the start can't be", () => {
+      for (const freq of ["MONTHLY", "YEARLY"]) {
+        const rule = customRule("FLAT-EARLY", `FREQ=${freq};SKIP=FORWARD;BYMONTHDAY=30;COUNT=3`);
+
+        expect(rule.isValid()).toBe(true);
+        expect(rule.all().length).toBe(3);
+      }
+    });
+
+    it("should have the months and leap months the calendar has", () => {
+      expect(customRule("FLAT-13", "FREQ=YEARLY;BYMONTH=13").isValid()).toBe(true);
+      expect(customRule("FLAT-13", "FREQ=YEARLY;BYMONTH=13L").isValid()).toBe(false);
+      expect(customRule("FLAT-13", "FREQ=YEARLY;BYMONTH=12L").isValid()).toBe(false);
+      expect(customRule("FLAT-LEAP", "FREQ=YEARLY;BYMONTH=12L").isValid()).toBe(true);
+      expect(customRule("FLAT-LEAP", "FREQ=YEARLY;BYMONTH=11L").isValid()).toBe(false);
+      expect(customRule("FLAT-LEAP", "FREQ=YEARLY;BYMONTH=13").isValid()).toBe(false);
     });
   });
 
@@ -7316,6 +7444,157 @@ describe("RSCALE and SKIP (RFC 7529)", () => {
     expect(list.length).toBe(1100);
     expect(list.at(-1)!.y).toBeGreaterThan(3100);
     expect(rule.contains(list.at(-1)!)).toBe(true);
+  });
+
+  it("should number the months by month code, as the calendar has them", () => {
+    // NOTE: Hebrew is 1 to 12 and 5L, 13 and any other leap month never exist.
+    expect(["1", "12", "5L"].map((month) => validMonth("HEBREW", month))).toEqual([
+      true,
+      true,
+      true,
+    ]);
+    expect(["13", "6L", "1L", "12L", "13L"].map((month) => validMonth("HEBREW", month))).toEqual([
+      false,
+      false,
+      false,
+      false,
+      false,
+    ]);
+    // NOTE: Chinese and Dangi have a leap month after any of 1 to 12, and no 13th.
+    for (const scale of ["CHINESE", "DANGI"]) {
+      expect(["1L", "6L", "12L"].map((month) => validMonth(scale, month))).toEqual([
+        true,
+        true,
+        true,
+      ]);
+      expect(["13", "13L", "0L"].map((month) => validMonth(scale, month))).toEqual([
+        false,
+        false,
+        false,
+      ]);
+    }
+    // NOTE: A 13th month where Temporal's calendar has it, never a 13th leap month.
+    for (const scale of ["ETHIOPIC", "COPTIC", "ETHIOAA"]) {
+      expect(validMonth(scale, "13")).toBe(true);
+      expect(validMonth(scale, "13L")).toBe(false);
+      expect(validMonth(scale, "5L")).toBe(false);
+    }
+    // NOTE: No leap months, no 13th month.
+    for (const scale of ["GREGORIAN", "ISLAMIC-CIVIL", "PERSIAN", "INDIAN", "ROC", "BUDDHIST"]) {
+      expect(["12", "1"].map((month) => validMonth(scale, month))).toEqual([true, true]);
+      expect(["13", "5L", "12L"].map((month) => validMonth(scale, month))).toEqual([
+        false,
+        false,
+        false,
+      ]);
+    }
+    // NOTE: Objects are the same as the text, `leap: false` is the plain month.
+
+    expect(objectMonth({ month: 5, leap: true })).toBe(true);
+    expect(objectMonth({ month: 13, leap: true }, "ethiopic")).toBe(false);
+    expect(objectMonth({ month: 13 }, "ethiopic")).toBe(true);
+    expect(objectMonth({ month: 13, leap: false }, "hebrew")).toBe(false);
+    expect(objectMonth({ month: 5, leap: true }, "gregorian")).toBe(false);
+    expect(objectMonth({ month: 5, leap: false }, "gregorian")).toBe(true);
+    expect(objectMonth({ month: 5, leap: false })).toBe(true);
+    expect(objectMonth({ month: 5.5 })).toBe(false);
+  });
+
+  it("should give a start on the first of a month the day SKIP carried to it", () => {
+    // NOTE: The oracle: every day of a window, whether the calendar's date is the day (or the day
+    // `skip` moved to it), by Temporal.
+
+    expect(hebrewOf("2025-09-23").day).toBe(1);
+    for (const [scale, from] of [
+      ["hebrew", "2025-09-23"],
+      ["hebrew", "2025-03-30"],
+      ["gregory", "2025-05-01"],
+      ["islamic-civil", "2025-10-23"],
+      ["persian", "2025-04-21"],
+      ["chinese", "2025-02-28"],
+    ] as const) {
+      for (const skip of ["omit", "backward", "forward"] as const) {
+        const text = `DTSTART:${from.replaceAll("-", "")}T000000Z\nRRULE:RSCALE=${scale === "gregory" ? "GREGORIAN" : scale.toUpperCase()};FREQ=MONTHLY;BYMONTHDAY=30;SKIP=${skip.toUpperCase()}`;
+        const rule = yuga.recurrence(text);
+        const listed = listedDays(scale, from, 501, 30, skip);
+        const last = Temporal.PlainDate.from(from).add({ days: 500 });
+
+        expect(
+          isoDays(
+            rule.between(
+              `${Temporal.PlainDate.from(from).subtract({ days: 1 })}T12:00:00Z`,
+              `${last}T23:59:59Z`
+            )
+          )
+        ).toEqual(listed.filter((value) => value <= last.toString()));
+        expect(rule.contains(`${from}T00:00:00Z`)).toBe(listed[0] === from);
+        expect(
+          rule
+            .next(`${Temporal.PlainDate.from(from).subtract({ days: 1 })}T12:00:00Z`)
+            ?.format("YYYY-MM-DD")
+        ).toBe(listed[0]);
+        expect(isoDays(yuga.recurrence(`${text};COUNT=3`).all())).toEqual(listed.slice(0, 3));
+      }
+    }
+
+    // NOTE: Yearly, with an interval, and with a day counted from the end: the day moved to the first of
+    // the next year is the start.
+    const everyYear = yuga.recurrence(
+      "DTSTART:20250923T000000Z\nRRULE:RSCALE=HEBREW;FREQ=YEARLY;BYMONTH=12;BYMONTHDAY=30;SKIP=FORWARD;COUNT=2"
+    );
+
+    expect(isoDays(everyYear.all())[0]).toBe("2025-09-23");
+    expect(everyYear.contains("2025-09-23T00:00:00Z")).toBe(true);
+    expect(
+      yuga
+        .recurrence(
+          "DTSTART:20250923T000000Z\nRRULE:RSCALE=HEBREW;FREQ=MONTHLY;INTERVAL=2;BYMONTHDAY=30;SKIP=FORWARD;COUNT=2"
+        )
+        .all().length
+    ).toBe(2);
+  });
+
+  it("should count BYYEARDAY in the calendar's year, up to its longest", () => {
+    for (const [scale, years] of [
+      ["hebrew", [367, 383, 385, -385, -354]],
+      ["chinese", [384, 385, -383]],
+      ["islamic-civil", [355, -355]],
+    ] as const) {
+      const rule = yuga.recurrence(
+        `DTSTART:20240101T000000Z\nRRULE:RSCALE=${scale.toUpperCase()};FREQ=YEARLY;BYYEARDAY=${years.join(",")}`
+      );
+      const found: string[] = [];
+
+      expect(rule.isValid()).toBe(true);
+
+      for (let at = 0; at < 365 * 14; at++) {
+        const date = Temporal.PlainDate.from("2024-01-01").add({ days: at });
+        const own = date.withCalendar(scale);
+
+        if (years.some((day) => (day > 0 ? day : own.daysInYear + day + 1) === own.dayOfYear)) {
+          found.push(date.toString());
+        }
+      }
+
+      expect(isoDays(rule.between("2024-01-01", "2038-01-01"))).toEqual(found);
+      expect(found.length).toBeGreaterThan(0);
+    }
+    for (const day of ["0", "391", "-391", "1.5"]) {
+      expect(
+        yuga
+          .recurrence({
+            freq: "yearly",
+            start: "2024-01-01",
+            rscale: "hebrew",
+            byYearDay: Number(day),
+          })
+          .isValid()
+      ).toBe(false);
+    }
+    expect(yuga.recurrence(`${start}RSCALE=GREGORIAN;FREQ=YEARLY;BYYEARDAY=367`).isValid()).toBe(
+      false
+    );
+    expect(yuga.recurrence(`${start}FREQ=YEARLY;BYYEARDAY=367`).isValid()).toBe(false);
   });
 
   const calendars = <const>["CHINESE", "HEBREW", "INDIAN"];
@@ -7335,7 +7614,10 @@ describe("RSCALE and SKIP (RFC 7529)", () => {
     })
     .map(({ scale, freq, skip, months: chosen, days, interval, day, month }) => {
       // NOTE: rrule-temporal reads a yearly rule's days in the start's month, not in every month.
-      const usable = chosen.filter((m) => scale !== "INDIAN" || !m.endsWith("L"));
+      // NOTE: Hebrew's only leap month is 5L, the Indian calendar has none.
+      const usable = chosen
+        .map((m) => (scale === "HEBREW" && m.endsWith("L") ? "5L" : m))
+        .filter((m) => scale !== "INDIAN" || !m.endsWith("L"));
       const months = freq === "YEARLY" && days.length && !usable.length ? ["3"] : usable;
 
       return {
@@ -7348,7 +7630,7 @@ describe("RSCALE and SKIP (RFC 7529)", () => {
           months.length ? `BYMONTH=${months.join(",")}` : "",
           days.length ? `BYMONTHDAY=${days.join(",")}` : "",
         ]
-          .filter((part) => part && !part.endsWith("="))
+          .filter((piece) => piece && !piece.endsWith("="))
           .join(";"),
         date: `2023${String(month).padStart(2, "0")}${String(day).padStart(2, "0")}`,
       };

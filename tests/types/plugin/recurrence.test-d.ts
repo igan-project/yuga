@@ -131,8 +131,9 @@ export const scaled = yuga.recurrence({
 });
 export const skipped: "omit" | "backward" | "forward" = scaled.options.skip;
 export const scale: string | null = scaled.options.rscale;
-// @ts-expect-error a leap month is `leap: true`
 yuga.recurrence({ freq: "yearly", rscale: "hebrew", byMonth: { month: 5, leap: false } });
+// @ts-expect-error `leap` is a boolean
+yuga.recurrence({ freq: "yearly", rscale: "hebrew", byMonth: { month: 5, leap: "yes" } });
 // @ts-expect-error not a skip
 yuga.recurrence({ freq: "yearly", rscale: "hebrew", skip: "sideways" });
 // @ts-expect-error hours are 0 to 23
