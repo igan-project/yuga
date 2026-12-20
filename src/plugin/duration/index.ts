@@ -205,22 +205,22 @@ declare module "yugajs" {
 }
 
 const day = 864e5;
-// NOTE: The short unit, the plural (the getters), the long one (`relativeWords`) and the length.
+// NOTE: The short unit, the plural (the getters) and the length.
 const units = <const>[
-  ["y", "years", "year", day * 365],
-  ["M", "months", "month", (day * 365) / 12],
-  ["w", "weeks", "week", day * 7],
-  ["d", "days", "day", day],
-  ["h", "hours", "hour", 36e5],
-  ["m", "minutes", "minute", 6e4],
-  ["s", "seconds", "second", 1e3],
-  ["ms", "milliseconds", "millisecond", 1],
+  ["y", "years", day * 365],
+  ["M", "months", (day * 365) / 12],
+  ["w", "weeks", day * 7],
+  ["d", "days", day],
+  ["h", "hours", 36e5],
+  ["m", "minutes", 6e4],
+  ["s", "seconds", 1e3],
+  ["ms", "milliseconds", 1],
 ];
 const lengths: Record<string, number> = {};
 // NOTE: The width of each format token, `YYYY` and `SSS` are the longer ones.
 const tokens: Record<string, [string, number]> = { YYYY: ["y", 4], SSS: ["ms", 3] };
 
-for (const [key, , , length] of units) {
+for (const [key, , length] of units) {
   lengths[key] = length;
 }
 
@@ -372,7 +372,7 @@ class Duration {
     const time = isoPart(h, "H") + isoPart(m, "M") + isoPart(s, "S");
     const result = `${y < 0 || M < 0 || d < 0 || h < 0 || m < 0 || s < 0 ? "-" : ""}P${isoPart(y, "Y")}${isoPart(M, "M")}${isoPart(d, "D")}${time && "T"}${time}`;
 
-    return result === "P" || result === "-P" ? "P0D" : result;
+    return result === "P" ? "P0D" : result;
   }
 
   toJSON(): string {
@@ -390,7 +390,7 @@ class Duration {
       const size = Math.abs(ms);
 
       // NOTE: The largest whole unit, the same as the balanced parts (weeks are days).
-      for (const [key, , , length] of units) {
+      for (const [key, , length] of units) {
         if (key === "w" || key === "ms" || size < length) continue;
 
         const count = Math.trunc(size / length);

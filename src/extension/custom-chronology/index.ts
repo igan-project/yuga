@@ -446,7 +446,7 @@ export const customChronology: yuga.Extension<CustomChronologyOptions> = (
     } else {
       // NOTE: Quarters are 3 months from the first of the year, by position.
       const first = unit === "y" ? 1 : own.month - (unit === "q" ? (own.month - 1) % 3 : 0);
-      const length = unit === "y" ? 0 : unit === "q" ? 3 : 1;
+      const length = unit === "q" ? 3 : 1;
       const next = first + length;
 
       from = read(() => calendar.isoOf({ year: own.year, month: first, day: 1 }), true);

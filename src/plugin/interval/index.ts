@@ -492,10 +492,11 @@ const complete = (start: string, end: string): string => {
   if (/^([+-]\d{6}|\d{4})/.test(end)) return end;
 
   // NOTE: The date and the time are apart by a `T` or a space, the same as core's parsing.
-  const [date = "", time] = start.split(/[t ]/i);
+  const [date, time] = <[string, string?]>start.split(/[t ]/i);
   // NOTE: A time alone (`12:00`) has no date, a date alone (`17`, `05-17`) has the start's time.
-  let [endDate = "", endTime = time] =
-    /[t ]/i.test(end) || !end.includes(":") ? end.split(/[t ]/i) : ["", end];
+  let [endDate, endTime = time] = <[string, string?]>(
+    (/[t ]/i.test(end) || !end.includes(":") ? end.split(/[t ]/i) : ["", end])
+  );
 
   if (endTime && time) {
     // NOTE: The offset goes before the end's annotation.
@@ -524,9 +525,9 @@ const isDuration = (part: string): boolean => {
 const fromISO = (text: string): Interval => {
   // NOTE: A `/` in an annotation (`[Europe/Paris]`) is not the interval's.
   // NOTE: perf, without a `]` no `/` is in an annotation, the split needs no regex.
-  const [start = "", end, extra] = text.includes("]")
-    ? text.split(/\/(?![^[]*\])/)
-    : text.split("/");
+  const [start, end, extra] = <[string, string?, string?]>(
+    (text.includes("]") ? text.split(/\/(?![^[]*\])/) : text.split("/"))
+  );
 
   return end === undefined || extra !== undefined
     ? fromParts(null, null)
@@ -908,8 +909,8 @@ const invalid = "Invalid Interval";
  * An end in ISO 8601 with its offset (`2024-05-15T10:20:00.000-04:00`), in the ISO calendar
  * whatever its chronology, the same as `toString`'s.
  */
-const isoOf = (end: yugaType.Yuga): string | undefined =>
-  end.toTemporal()?.toString({
+const isoOf = (end: yugaType.Yuga): string =>
+  end.toTemporal()!.toString({
     fractionalSecondDigits: 3,
     timeZoneName: "never",
     calendarName: "never",

@@ -644,15 +644,6 @@ export const shift: yugaType.Plugin<undefined> = (_, factory, yugaClass) => {
     return [first, last];
   });
 
-  hook("months", (previous) => (a, b) => {
-    const p = valid(a);
-
-    if (!p) return previous(a, b);
-
-    // NOTE: `diff` moves the other instance into the chronology of the first and checks it is valid.
-    return fieldsOf(b)[MONTH]! - fieldsOf(a)[MONTH]!;
-  });
-
   hook("dayOfYear", (previous) => (instance) => {
     const p = valid(instance);
 
