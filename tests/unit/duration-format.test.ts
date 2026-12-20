@@ -1,4 +1,4 @@
-// cspell:ignore heure mylocale
+// cspell:ignore heure mylocale hanidec
 import { yuga } from "@/index.js";
 import { durationFormat } from "@/plugin/duration-format/index.js";
 import { duration } from "@/plugin/duration/index.js";
