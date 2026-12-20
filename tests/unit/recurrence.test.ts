@@ -6,6 +6,7 @@ import {
   type CalendarDate,
 } from "@/extension/custom-chronology/index.js";
 import { yuga } from "@/index.js";
+import { calendarOf } from "@/plugin/recurrence/calendar.js";
 import { plainDateSupport } from "@/extension/plain-date-support/index.js";
 import { duration as durations } from "@/plugin/duration/index.js";
 import { recurrence } from "@/plugin/recurrence/index.js";
@@ -7499,6 +7500,26 @@ describe("RSCALE and SKIP (RFC 7529)", () => {
 
     it("should not have a month in years it can't read", () => {
       expect(customRule("FLAT-LATE", "FREQ=YEARLY;BYMONTH=13").isValid()).toBe(false);
+    });
+
+    // NOTE: `yuga.extend(customChronology, …)` once only (a second is ignored), so the id of a
+    // registered calendar is another one's in another factory that shares the plugin's module: its
+    // calendar is its own object (`yuga.$.calendar.source`), read afresh.
+    it("should read a calendar registered again (another object) under the same id afresh", () => {
+      const Class = Object.getPrototypeOf(yuga(0)).constructor as yuga.YugaClass;
+      const first = {};
+      const second = {};
+      const read = (source?: object) =>
+        calendarOf("flat-360", Class, yuga.$.daysInMonth, source ? () => source : undefined)!;
+
+      expect(read(first)).toBe(read(first));
+      expect(read(second)).toBe(read(second));
+      expect(read(second)).not.toBe(read(first));
+      expect(read()).toBe(read());
+      expect(read()).not.toBe(read(first));
+      expect(calendarOf("gregory", Class, yuga.$.daysInMonth)).toBe(
+        calendarOf("GREGORIAN", Class, yuga.$.daysInMonth)
+      );
     });
 
     it("should keep what it read of a calendar for the rules made after", () => {

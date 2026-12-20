@@ -272,6 +272,7 @@ export const customChronology: yuga.Extension<CustomChronologyOptions> = (
   };
 
   hooks.known = (id) => !!pick(id) || before.known?.(id);
+  hooks.source = (id) => pick(id) ?? before.source?.(id);
 
   hooks.fields = (instance, config) => {
     const id = config ? hooks.chronology!(config) : instance.$k;

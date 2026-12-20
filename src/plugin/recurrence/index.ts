@@ -2081,7 +2081,8 @@ const normalize = (
   const calendar =
     input.rscale == null
       ? undefined
-      : (calendarOf(input.rscale, Yuga, factory.$.daysInMonth) ?? fail());
+      : (calendarOf(input.rscale, Yuga, factory.$.daysInMonth, factory.$.calendar.source) ??
+        fail());
   const skip = typeof input.skip === "string" ? input.skip.toLowerCase() : input.skip;
 
   if (
@@ -2595,7 +2596,9 @@ const compile = (options: yugaType.RecurrenceRule, f: number): Compiled => {
 
   // NOTE: In a calendar (RFC 7529) the months and the day of the month the start's are the
   // calendar's, `byMonth` is read in it (see `imageOf`).
-  const cal = options.rscale ? calendarOf(options.rscale, Yuga, factory.$.daysInMonth) : undefined;
+  const cal = options.rscale
+    ? calendarOf(options.rscale, Yuga, factory.$.daysInMonth, factory.$.calendar.source)
+    : undefined;
 
   if (cal) {
     const [year, month, date] = cal.of(day);
