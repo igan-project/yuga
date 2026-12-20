@@ -103,7 +103,7 @@ jobs:
           # NOTE: The action ignores a `GITHUB_TOKEN` variable, the token goes in here. It pushes the
           # version commit and the tags through the API, as the app.
           github-token: ${{ steps.app.outputs.token }}
-          version-script: pnpm changeset version
+          version-script: pnpm release:version
           publish-script: pnpm release
           pr-title: "chore: version packages"
           commit-message: "chore: version packages"

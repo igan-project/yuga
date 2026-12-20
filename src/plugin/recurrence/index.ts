@@ -265,8 +265,10 @@ declare module "yugajs" {
        * where the time zone skips midnight), and `toString` writes them without a time. Set when
        * the text has `VALUE=DATE`.
        *
-       * NOTE: `DTSTART;VALUE=DATE;TZID=…` is read and written, though RFC 5545 (3.2.19) has no
-       * `TZID` on a date: it is the time zone of the days.
+       * NOTE: RFC 5545 (3.2.19) has no `TZID` on a date: `toString` writes the time zone of the
+       * days as the experimental line `X-YUGA-TZID:…` (UTC too, a date has no `Z`, so they aren't
+       * read in the system's zone), and reads it back. `DTSTART;VALUE=DATE;TZID=…` is read
+       * leniently, strictly it is invalid.
        */
       allDay?: boolean;
       /**
@@ -600,8 +602,20 @@ declare module "yugajs" {
        *   unknown line or part, `RSCALE` and `SKIP` (RFC 7529), a `PERIOD`, a second `RRULE`…
        *
        * @param start - The start, in place of the text's `DTSTART`.
+       * @param strict - `true` makes text that deviates from RFC 5545 invalid, as it does for
+       *   `yuga(text, format, strict)` (`yugajs/extension/custom-parse-format`): a date `UNTIL`
+       *   with a `DTSTART` that has a time, an `UNTIL` that isn't in UTC when the `DTSTART` has a
+       *   `TZID`, `BYWEEKNO`, `BYYEARDAY`, `BYMONTHDAY`, nth weekdays or `BYSETPOS` with a
+       *   frequency or parts that RFC 5545 3.3.10 doesn't allow, a part twice, whitespace, an empty
+       *   part, no `DTSTART` (and no `start`), a `TZID` on a UTC time or a date, a `VALUE` that
+       *   isn't the form of its value, a date that doesn't exist, a `DURATION` that isn't an RFC
+       *   5545 one. Lowercase names, `X-` parts and lines, folded lines and `LF` line breaks are
+       *   still read. By default the text is read leniently. A strict rule stays strict: `with`,
+       *   `tz` and `locale` check the same. `X-YUGA-` lines are checked too (once each, no
+       *   whitespace, `X-YUGA-TZID` only on an all-day rule), and a leap second (60) is read as the
+       *   next minute.
        */
-      (text: string, start?: yugaType.Parsable): Recurrence;
+      (text: string, start?: yugaType.Parsable, strict?: boolean): Recurrence;
       /**
        * A recurrence rule from options.
        *
@@ -611,6 +625,11 @@ declare module "yugajs" {
        *   An invalid rule (`isValid()` is `false`) when an option isn't valid.
        *
        * @param start - The start, in place of `options.start`.
+       * @param strict - `true` makes options that RFC 5545 3.3.10 doesn't allow invalid: `byWeekNo`
+       *   with a frequency other than `yearly`, `byYearDay` with `daily`, `weekly` or `monthly`,
+       *   `byMonthDay` with `weekly`, an nth weekday in `byDay` with a frequency other than
+       *   `monthly` or `yearly`, `bySetPos` with no other `by…` option (an empty list is none). A
+       *   strict rule stays strict through `with`, `tz` and `locale`.
        */
       <
         M extends number = RecurrenceMonth,
@@ -620,7 +639,8 @@ declare module "yugajs" {
         D extends number = Weekday,
       >(
         options: RecurrenceOptions<M, H, I, S, D>,
-        start?: yugaType.Parsable
+        start?: yugaType.Parsable,
+        strict?: boolean
       ): Recurrence;
       /**
        * Every pair of a list of rules that conflicts, or whose conflict is undecided (`decided` is
@@ -1572,7 +1592,8 @@ const readDate = (text: string, zone: string | undefined, end?: boolean): number
  * @throws { RangeError } When they aren't valid.
  */
 const normalize = (
-  input: yugaType.RecurrenceOptions
+  input: yugaType.RecurrenceOptions,
+  strict?: boolean
 ): [options: yugaType.RecurrenceRule, f: number] => {
   const { freq } = input;
   const name = typeof freq === "string" ? freq.toLowerCase() : "";
@@ -1637,6 +1658,20 @@ const normalize = (
     fail();
   }
 
+  // NOTE: Strict: the rules of RFC 5545 3.3.10 for which parts go with which frequency (`yearly` is
+  // 0, `monthly` 1, `weekly` 2 and `daily` 3).
+  if (
+    strict &&
+    ((options.byWeekNo?.length && f) ||
+      (options.byYearDay?.length && f > 0 && f < 4) ||
+      (options.byMonthDay?.length && f === 2) ||
+      (options.byDay?.some((code) => code.length > 2) && f > 1) ||
+      (options.bySetPos?.length &&
+        !lists.some(([key]) => key !== "bySetPos" && options[key]?.length)))
+  ) {
+    fail();
+  }
+
   options.dates = sortDates((input.dates ?? []).map((date) => instance(date, inZone)));
   options.except = sortDates((input.except ?? []).map((date) => instance(date, inZone)));
   options.includeStart = !!input.includeStart;
@@ -1675,8 +1710,10 @@ class Recurrence {
   declare $k: boolean | undefined;
   // NOTE: What `conflicts` reads from the rule once (see `profileOf`).
   declare $q: Profile | undefined;
+  // NOTE: Whether the rule was made strict: `with` (so `tz` and `locale`) checks the same.
+  declare $s: boolean;
 
-  constructor(text: string | yugaType.RecurrenceOptions, at?: yugaType.Parsable) {
+  constructor(text: string | yugaType.RecurrenceOptions, at?: yugaType.Parsable, strict?: boolean) {
     // NOTE: An invalid rule (RFC 5545 text or options it can't read) has the options as given and
     // no compiled rule, the same as an invalid date: every query finds nothing.
     let input = <yugaType.RecurrenceOptions>(
@@ -1684,11 +1721,12 @@ class Recurrence {
     );
 
     this.$u = null;
+    this.$s = !!strict;
 
     try {
-      if (typeof text === "string") input = parse(text, at);
+      if (typeof text === "string") input = parse(text, at, strict);
 
-      const [options, f] = normalize(input);
+      const [options, f] = normalize(input, strict);
 
       this.options = options;
       this.$u = options.duration ? unpack(options.duration) : null;
@@ -1886,7 +1924,11 @@ class Recurrence {
   with(options: Partial<yugaType.RecurrenceOptions>): Recurrence {
     // NOTE: An invalid rule stays invalid, the same as an invalid date.
     return this.$r
-      ? new Recurrence(<yugaType.RecurrenceOptions>{ ...this.options, ...options })
+      ? new Recurrence(
+          <yugaType.RecurrenceOptions>{ ...this.options, ...options },
+          undefined,
+          this.$s
+        )
       : this;
   }
 
@@ -1923,9 +1965,9 @@ class Recurrence {
       options;
     const zone = start.$z;
     // NOTE: A time zone is a `TZID`, except UTC (a `Z`) and the system's (floating times). A day has
-    // no `Z`, so the days of UTC have a `TZID` too: without it they are read in the system's zone.
-    const params =
-      (allDay ? ";VALUE=DATE" : "") + (zone && (zone !== "UTC" || allDay) ? `;TZID=${zone}` : "");
+    // no `TZID` (RFC 5545 3.2.19) and no `Z`: the zone of the days is `X-YUGA-TZID`, UTC too, without
+    // it they are read in the system's zone.
+    const params = allDay ? ";VALUE=DATE" : zone && zone !== "UTC" ? `;TZID=${zone}` : "";
     const line = (name: string, list: readonly yugaType.Yuga[]) =>
       list.length
         ? `\n${name}${params}:${list.map((date) => icsDate(date, allDay)).join(",")}`
@@ -1943,7 +1985,7 @@ class Recurrence {
 
     if (weekStart !== "MO") rule += `;WKST=${weekStart}`;
 
-    return `${line("DTSTART", [start]).slice(1)}\nRRULE:${rule}${line("RDATE", dates)}${line("EXDATE", except)}${duration === null ? "" : `\nDURATION:${duration}`}${options.includeStart ? "\nX-YUGA-INCLUDE-START:TRUE" : ""}`;
+    return `${line("DTSTART", [start]).slice(1)}\nRRULE:${rule}${line("RDATE", dates)}${line("EXDATE", except)}${duration === null ? "" : `\nDURATION:${duration}`}${allDay && zone ? `\nX-YUGA-TZID:${zone}` : ""}${options.includeStart ? "\nX-YUGA-INCLUDE-START:TRUE" : ""}`;
   }
 
   toJSON(): string | null {
@@ -3937,17 +3979,46 @@ const paramsOf = (params: string): [tzid?: string, kind?: string] => {
 };
 
 /**
+ * Whether an RFC 5545 date or date-time of the right form (`readDate` reads it) is a date that
+ * exists, with a time of day that does (no leap second, yugajs has none): `20240230` doesn't.
+ */
+const exists = (text: string): boolean => {
+  const y = digitsAt(text, 0, 4);
+  const M = digitsAt(text, 4, 2);
+  const D = digitsAt(text, 6, 2);
+  const leapYear = !(y % 4) && (y % 100 > 0 || !(y % 400));
+
+  return (
+    M > 0 &&
+    M < 13 &&
+    D > 0 &&
+    D <= (M === 2 ? 28 + +leapYear : 30 + ((M + +(M > 7)) % 2)) &&
+    (text.length === 8 ||
+      // NOTE: A leap second (60) reads as it does leniently, as the next minute.
+      (digitsAt(text, 9, 2) < 24 && digitsAt(text, 11, 2) < 60 && digitsAt(text, 13, 2) < 61))
+  );
+};
+
+/**
  * The options of iCalendar text, its dates read once the rule's time zone is known (the start's).
+ * Strictly (`strict`), text that deviates from RFC 5545 isn't read.
  *
  * @throws { RangeError } When a line, a part or a date can't be read.
  */
-const parse = (text: string, start?: yugaType.Parsable): yugaType.RecurrenceOptions => {
+const parse = (
+  text: string,
+  start?: yugaType.Parsable,
+  strict?: boolean
+): yugaType.RecurrenceOptions => {
   const options: Record<string, unknown> = {};
   // NOTE: The dates of `DTSTART`, `RDATE` and `EXDATE` with the `TZID` of their line.
   const lines: [name: string, value: string, zone: string | undefined][] = [];
   let until: string | undefined;
   let line = "";
   let alarm = false;
+  let starts = 0;
+  let allDayZone: string | undefined;
+  const ours = new Set<string>();
 
   // NOTE: A folded line (RFC 5545 3.1) goes on after a line break and a space or a tab. The lines
   // end with `\n` or `\r\n`.
@@ -3979,8 +4050,24 @@ const parse = (text: string, start?: yugaType.Parsable): yugaType.RecurrenceOpti
     // for it), any other value is `false`. The other experimental lines (`X-…`) are left out, the
     // same as experimental parts.
     if (name.startsWith("X-")) {
-      if (name === "X-YUGA-INCLUDE-START")
-        options["includeStart"] = value.trim().toUpperCase() === "TRUE";
+      // NOTE: Strict: our lines once, with no whitespace (`X-YUGA-TZID` is the time zone of an all-day
+      // rule, as `toString` writes it, RFC 5545 has no `TZID` on a date).
+      if (
+        strict &&
+        name.startsWith("X-YUGA-") &&
+        (/[ \t]/.test(own) || ours.size === ours.add(name).size)
+      )
+        fail();
+
+      if (name === "X-YUGA-INCLUDE-START") {
+        const flag = value.trim().toUpperCase();
+
+        if (strict && flag !== "TRUE" && flag !== "FALSE") fail();
+
+        options["includeStart"] = flag === "TRUE";
+      } else if (name === "X-YUGA-TZID") {
+        allDayZone = value.trim();
+      }
 
       continue;
     }
@@ -3992,20 +4079,36 @@ const parse = (text: string, start?: yugaType.Parsable): yugaType.RecurrenceOpti
       continue;
     }
 
+    // NOTE: Strict: RFC 5545 has no whitespace around or in the lines it reads (a folded line has
+    // none left once it is joined).
+    if (strict && /[ \t]/.test(own)) fail();
+
     const dated = name === "DTSTART" || name === "RDATE" || name === "EXDATE";
     const [tzid, kind] = dated ? paramsOf(paramText) : [];
 
     if (name === "RRULE") {
       if ("freq" in options) fail();
 
+      const seen = strict ? new Set<string>() : null;
+
       for (const part of value.split(";")) {
         const [key, item] = pair(part);
         const upper = key.trim().toUpperCase();
         const list = lists.find((entry) => entry[1] === upper);
 
+        // NOTE: Strict: no empty part, no `=` in a value, and each part once (X- parts too).
+        if (
+          strict &&
+          (!upper || part.split("=").length > 2 || seen!.size === seen!.add(upper).size)
+        )
+          fail();
+
         if (!upper || upper.startsWith("X-")) continue;
         if (upper === "UNTIL") until = item;
         else if (list) {
+          // NOTE: Strict: the lists of numbers that RFC 5545 doesn't sign have no `+`.
+          if (strict && !list[4] && upper !== "BYDAY" && item.includes("+")) fail();
+
           options[list[0]] =
             upper === "BYDAY" ? item.split(",") : item.split(",").map((number) => integer(number));
         } else if (parts[upper]) {
@@ -4017,12 +4120,39 @@ const parse = (text: string, start?: yugaType.Parsable): yugaType.RecurrenceOpti
     } else if (name === "DURATION") {
       if ("duration" in options) fail();
 
+      // NOTE: Strict: RFC 5545 3.3.6, weeks alone, or days and a time of hours, minutes and seconds,
+      // each of them only after the one before it.
+      if (
+        strict &&
+        !/^[+-]?P(?:\d+W|(?=\d|T\d)(?:\d+D)?(?:T(?:\d+H(?:\d+M(?:\d+S)?)?|\d+M(?:\d+S)?|\d+S))?)$/i.test(
+          value
+        )
+      )
+        fail();
+
       options["duration"] = value;
     } else if (dated && kind?.toUpperCase() !== "PERIOD") {
       if (name === "DTSTART") {
         const day = value.trim();
 
+        // NOTE: Strict: a start once.
+        if (strict && starts++) fail();
+
         if (day.length === 8 && digitsAt(day, 0, 8) >= 0) options["allDay"] = true;
+      }
+
+      for (const date of strict ? value.split(",") : []) {
+        // NOTE: Strict: the dates exist, and `TZID` is for a local time (RFC 5545 3.2.19), not a UTC
+        // time (`Z`) or a date.
+        // NOTE: A `VALUE` is the form of the value, a date-time (RFC 5545's default) without one.
+        const type = kind?.toUpperCase();
+
+        if (
+          !((date.length === 8 || date.length === 15 || date.length === 16) && exists(date)) ||
+          (tzid !== undefined && (date.length !== 15 || type === "DATE")) ||
+          (date.length === 8) !== (type === "DATE")
+        )
+          fail();
       }
 
       lines.push([
@@ -4037,6 +4167,35 @@ const parse = (text: string, start?: yugaType.Parsable): yugaType.RecurrenceOpti
   // NOTE: An alarm that never ends would swallow the rest of the lines.
   if (alarm || !("freq" in options)) fail();
 
+  // NOTE: Strict: RFC 5545 3.8.2.4 has a start, and 3.3.10 has `UNTIL` in the form of the start:
+  // a date for a date, otherwise a date-time, in UTC when the start is (`Z`) or has a `TZID`, local
+  // when it is floating. A `start` argument is a date-time of any zone, `UNTIL` is one too.
+  // NOTE: Strict: `X-YUGA-TZID` is the zone of an all-day rule, `toString` writes no other. Leniently
+  // it is left out of any other (the `TZID` of the start wins), as `X-` lines are.
+  if (strict && allDayZone !== undefined && !options["allDay"]) fail();
+
+  if (strict) {
+    const first = lines.find(([name]) => name === "DTSTART");
+    const sample = first?.[1].trim() ?? "";
+
+    if (start === undefined && !first) fail();
+
+    if (until !== undefined) {
+      const day = until.length === 8;
+      const utc = until.length === 16;
+      // NOTE: A start in UTC or with a `TZID` ends in UTC, a floating start in local time.
+      const zoned = sample.length === 16 || first?.[2] !== undefined;
+
+      if (
+        !((day || utc || until.length === 15) && exists(until)) ||
+        (first && start === undefined
+          ? day !== (sample.length === 8) || (!day && utc !== zoned)
+          : day)
+      )
+        fail();
+    }
+  }
+
   // NOTE: Floating times are in the default time zone, the same as strings without an offset.
   const floating = factory.$.zone({});
   const startLine = lines.find(([name]) => name === "DTSTART");
@@ -4044,7 +4203,12 @@ const parse = (text: string, start?: yugaType.Parsable): yugaType.RecurrenceOpti
   const zone =
     start === undefined
       ? (startLine?.[2] ??
-        ((startLine?.[1].trim().slice(-1) ?? "").toLowerCase() === "z" ? "UTC" : floating))
+        (options["allDay"] && allDayZone !== undefined
+          ? // NOTE: An unknown time zone is `""`, the rule is invalid.
+            factory.$.zone({ zone: allDayZone }) || fail()
+          : (startLine?.[1].trim().slice(-1) ?? "").toLowerCase() === "z"
+            ? "UTC"
+            : floating))
       : factory(start).$z;
   const read = (wanted: string) =>
     lines
@@ -4158,8 +4322,8 @@ export const recurrence: yugaType.Plugin<undefined> = (_, yuga, yugaClass) => {
   Yuga = yugaClass;
   // NOTE: `$p` is for the interval plugin, which adds to the rules when it is installed second.
   yuga.recurrence = Object.assign(
-    (input: string | yugaType.RecurrenceOptions, start?: yugaType.Parsable) =>
-      new Recurrence(input, start),
+    (input: string | yugaType.RecurrenceOptions, start?: yugaType.Parsable, strict?: boolean) =>
+      new Recurrence(input, start, !!strict),
     { $p: Recurrence.prototype, $x: hooks, conflicts: pairsOf }
   );
   yuga.isRecurrence = (value): value is yugaType.Recurrence => value instanceof Recurrence;
