@@ -5509,6 +5509,43 @@ describe("humanize (#388)", () => {
     }
   });
 
+  it("should fall back to English for each word and part a locale gets wrong", () => {
+    const text = "DTSTART;TZID=UTC:20250106T093000\nRRULE:FREQ=WEEKLY;BYDAY=MO,-2FR";
+    const base = yuga.recurrence(text);
+    const bad = <never>{
+      every: () => {
+        throw new Error("no");
+      },
+      on: 5,
+      and: null,
+      at: undefined,
+    };
+
+    yuga.locale("en-gb", <never>{
+      recurrence: bad,
+      ordinal: () => {
+        throw new Error("no");
+      },
+    });
+
+    try {
+      expect(base.locale("en-gb").humanize({ zone: false })).toBe(
+        "every week on Monday and 2nd to last Friday at 09:30"
+      );
+    } finally {
+      yuga.locale("en");
+    }
+  });
+
+  it("should strip the count of one in any digits, and show no zone for a floating rule", () => {
+    expect(yuga.recurrence("DTSTART:20250106T093000\nRRULE:FREQ=DAILY").humanize()).toBe(
+      "every day at 9:30 AM"
+    );
+    expect(
+      yuga.recurrence("DTSTART;TZID=UTC:20250106T093000\nRRULE:FREQ=DAILY").locale("fa").humanize()
+    ).not.toMatch(/[\u06f1\u09e7]/);
+  });
+
   it("should never throw, and always give a string", async () => {
     await fc.assert(
       fc.property(

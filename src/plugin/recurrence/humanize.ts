@@ -140,6 +140,15 @@ const days = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
 // writing millions of them.
 const maxTimes = 100;
 
+// NOTE: A locale that throws (a custom `every`, `ordinal` or names) is English for that part.
+const safely = <T>(read: () => T, fallback: () => T): T => {
+  try {
+    return read();
+  } catch {
+    return fallback();
+  }
+};
+
 /**
  * The rule in words (`"every 2 weeks on Monday and Wednesday at 9:30 AM EST for 10 times"`), the
  * same parts as rrule-temporal's `toText`: names, ordinals, units and times come from the rule's
@@ -152,15 +161,24 @@ export const humanize = (
   const { freq, interval, count, until, byMonth, byWeekNo, byYearDay, byMonthDay, byDay } = rule;
   const { byHour, byMinute, bySecond, bySetPos, weekStart, dates, except, start, allDay } = rule;
   const locale = yuga.locales[start.$l] ?? yuga.en;
-  const w = { ...words, ...locale.recurrence };
+  // NOTE: Each word the locale has as a string falls back to English's on its own.
+  const w = <yugaType.RecurrenceWords>{ ...words };
+
+  for (const [name, value] of Object.entries(locale.recurrence ?? {})) {
+    if (typeof value === "string" || (name === "every" && typeof value === "function")) {
+      (<Record<string, unknown>>(<unknown>w))[name] = value;
+    }
+  }
+
   const join = (list: readonly string[]) =>
     list.length < 2 ? list.join("") : `${list.slice(0, -1).join(", ")} ${w.and} ${list.at(-1)}`;
+  const ordinalOf = (n: number) =>
+    safely(
+      () => String(locale.ordinal(n)).replace(/^\[|]$/g, ""),
+      () => String(yuga.en.ordinal(n))
+    );
   const ordinal = (n: number) =>
-    n < 0
-      ? n === -1
-        ? w.last
-        : `${String(locale.ordinal(-n)).replace(/^\[|]$/g, "")} ${w.toLast}`
-      : String(locale.ordinal(n)).replace(/^\[|]$/g, "");
+    n < 0 ? (n === -1 ? w.last : `${ordinalOf(-n)} ${w.toLast}`) : ordinalOf(n);
   // NOTE: The positions from the start of the period first, then the ones from its end (the options
   // are sorted the other way, `-1` first).
   const signed = (list: readonly number[]) =>
@@ -177,18 +195,28 @@ export const humanize = (
     const text = unitWords(key + key, n, true, locale.name, true, "always");
     const phrase = /undefined/.test(text) ? `${n} week${n === 1 ? "" : "s"}` : text;
 
-    return n === 1 ? phrase.replace(/\s*[\d\u0660-\u0669]+\s*/, " ").trim() : phrase;
+    return n === 1 ? phrase.replace(/\s*\p{Nd}+\s*/u, " ").trim() : phrase;
   };
   const weekdays = byDay ?? (freq === "weekly" ? [days[start.d]!] : undefined);
   const set = new Set((weekdays ?? []).map((code) => code.slice(-2)));
   const work = set.size === 5 && days.slice(1, 6).every((code) => set.has(code));
   const all = set.size === 7;
+  const every = w.every;
   const out: string[] = [
-    typeof w.every === "function" ? w.every(interval, unit ?? freq[0]!.toUpperCase()) : w.every,
+    typeof every === "function"
+      ? safely(
+          () => String(every(interval, unit ?? freq[0]!.toUpperCase())),
+          () => words.every as string
+        )
+      : every,
   ];
   const nameOf = (code: string) => {
     const n = parseInt(code, 10) || 0;
-    const name = locale.weekdays[days.indexOf(code.slice(-2))]!;
+    const at = days.indexOf(code.slice(-2));
+    const name = safely(
+      () => locale.weekdays[at]!,
+      () => yuga.en.weekdays[at]!
+    );
 
     return n ? `${ordinal(n)} ${name}` : name;
   };
@@ -203,7 +231,18 @@ export const humanize = (
     out.push(w.on, join(weekdays.map(nameOf)));
   }
 
-  if (byMonth) out.push(w.in, join(byMonth.map((month) => locale.months[month - 1]!)));
+  if (byMonth)
+    out.push(
+      w.in,
+      join(
+        byMonth.map((month) =>
+          safely(
+            () => locale.months[month - 1]!,
+            () => yuga.en.months[month - 1]!
+          )
+        )
+      )
+    );
   if (byMonthDay) out.push(w.onThe, join(signed(byMonthDay)), w.dayOfMonth);
   if (byYearDay) out.push(w.onThe, join(signed(byYearDay)), w.dayOfYear);
   if (byWeekNo) out.push(w.inWeek, join(byWeekNo.map(String)));
@@ -224,7 +263,8 @@ export const humanize = (
     }
 
     out.push(w.at, join(times));
-    if (options?.zone !== false) out.push(start.offsetName());
+    // NOTE: A floating rule (no time zone) has none to show.
+    if (options?.zone !== false && start.$z) out.push(start.offsetName());
   } else if (minutes) out.push(w.atMinute, join(minutes.map(String)));
   else if (seconds) out.push(w.atSecond, join(seconds.map(String)));
 

@@ -253,6 +253,16 @@ const withoutCalendar = (tag: string): string =>
   );
 
 /**
+ * A copy of a locale with the own properties of a partial one over it, without its `name`.
+ */
+const merge = (base: yuga.Locale, partial: object): yuga.Locale =>
+  Object.defineProperties(Object.create(Object.getPrototypeOf(base)), {
+    ...Object.getOwnPropertyDescriptors(base),
+    ...Object.getOwnPropertyDescriptors(partial),
+    name: Object.getOwnPropertyDescriptor(base, "name")!,
+  });
+
+/**
  * Gets the global locale's name, or sets it (Day.js's `dayjs.locale`).
  *
  * - A name resolves a registered locale, otherwise it is built out of `Intl` (any BCP 47 tag) and
@@ -290,17 +300,17 @@ export const locale = (
     // as given (perf, a registered name has no calendar), then without its calendar.
     const lookup = () => locales[key] ?? locales[(key = withoutCalendar(key))] ?? fromIntl(key);
     // NOTE: A plain object that isn't a locale is merged over the locale of the name (registered or
-    // built out of `Intl`), with it as its prototype so its lazy getters keep working.
+    // built out of `Intl`): a copy with the base's own properties then the object's (its `name`
+    // is ignored, the name is the key), so the lazy names of an `Intl` locale keep working and
+    // nothing is chained.
+    const prototype = object && Object.getPrototypeOf(object);
     const resolved =
       object == null
         ? lookup()
         : isLocale(object)
           ? object
-          : typeof object === "object" && !Array.isArray(object) && lookup();
-    const merged =
-      resolved && resolved !== object && object != null
-        ? Object.defineProperties(Object.create(resolved), Object.getOwnPropertyDescriptors(object))
-        : resolved;
+          : (prototype === Object.prototype || prototype === null) && lookup();
+    const merged = resolved && resolved !== object && object ? merge(resolved, object) : resolved;
 
     if (merged) locales[(name = key)] = merged;
   } else if (isLocale(preset) && typeof preset.name === "string") {

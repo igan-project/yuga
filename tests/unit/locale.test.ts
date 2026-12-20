@@ -258,7 +258,7 @@ describe("locale", () => {
   );
 
   it("should merge a partial object over the locale of the name", () => {
-    expect(locale("fr", <never>{ name: "fr", weekStart: 3 }, true)).toBe("fr");
+    expect(locale("fr", <never>{ weekStart: 3 }, true)).toBe("fr");
 
     const merged = locales["fr"]!;
 
@@ -277,6 +277,34 @@ describe("locale", () => {
     expect(locales["fr"]!.months[4]).toBe("mai");
     expect(locale()).toBe("en");
   });
+
+  it("should keep the name of the locale, whatever the partial's", () => {
+    expect(locale("de", <never>{ name: "fr", custom: 2 }, true)).toBe("de");
+    expect(locales["de"]!.name).toBe("de");
+    expect(yuga("2024-05-15").locale("de").format("dddd")).toBe("Mittwoch");
+  });
+
+  it("should merge into a full locale, to be updated or copied after", () => {
+    locale("en", <never>{ custom: { a: 1 } }, true);
+
+    const merged = locales["en"]!;
+
+    expect(Object.getPrototypeOf(merged)).toBe(Object.getPrototypeOf(yuga.en));
+    expect((<{ custom?: unknown }>merged).custom).toEqual({ a: 1 });
+    expect(merged.months[0]).toBe("January");
+    expect(Object.keys({ ...merged })).toContain("months");
+    expect(locale(<never>{ ...merged, name: "x-alias" }, undefined, true)).toBe("x-alias");
+  });
+
+  it.each([new Map(), new Date(), Object.create(new Map())])(
+    "should register nothing for %j, not a plain object",
+    (object) => {
+      const before = locales["de"];
+
+      expect(locale("de", <never>object, true)).toBeNull();
+      expect(locales["de"]).toBe(before);
+    }
+  );
 
   it.each([1, [], "text", true])("should ignore %j over a name", (object) => {
     const before = locales["de"];
