@@ -107,6 +107,13 @@ const spanOf = (maxLength = 120 * day) =>
     )
     .map(([start, length]) => [start, start + length] as const);
 
+/**
+ * Whether the offset of a time zone changes within two hours of an instant.
+ */
+const changes = (epoch: number, zone: string) =>
+  DateTime.fromMillis(epoch - 2 * hour, { zone }).offset !==
+  DateTime.fromMillis(epoch + 2 * hour, { zone }).offset;
+
 const zoneArbitrary = fc.constantFrom(...namedZones);
 
 describe("Creating", () => {
@@ -361,6 +368,18 @@ describe("Reading", () => {
     expect(yuga.interval("2024-05-16", "2024-05-15").count("day")).toBeNaN();
   });
 
+  it("should count the hours of an end on the clock going back", () => {
+    // NOTE: Chatham's DST ends at 2023-04-01T14:00Z (03:45 is 02:45 again). The interval's last
+    // moment is 03:44:59.999 (+13:45), so it touches the hours from 13:45's to 03:00's, 2175 as
+    // Temporal's wall hours (with their offsets) do. Luxon takes the end for 02:45 (+12:45), an
+    // hour earlier, and gives 2174.
+    const value = between(1672531200000, 1680357600000, "Pacific/Chatham");
+
+    expect(value.count("hour")).toBe(2175);
+    expect(value.length("hour")).toBe(2174);
+    expect(value.count("day")).toBe(92);
+  });
+
   test.prop([spanOf(), zoneArbitrary], { numRuns: 300 })(
     "should count and measure the same as Luxon",
     ([start, end], zone) => {
@@ -378,6 +397,10 @@ describe("Reading", () => {
         // NOTE: Lord Howe's 30-minute DST makes an hour of 30 minutes or 90, the units start on the
         // wall clock (see `startOf`) where Luxon's don't.
         if (mine === "hour" && zone === "Australia/Lord_Howe") continue;
+        // NOTE: An end next to the clock going back (Chatham's 03:45 is 02:45 again) is in the hour
+        // of the wall clock after it for Luxon, where the hours have two passes (see "should count
+        // the hours of an end on the clock going back").
+        if (mine === "hour" && changes(end, zone)) continue;
 
         expect(value.count(mine)).toBe(theirs.count(unit));
       }
