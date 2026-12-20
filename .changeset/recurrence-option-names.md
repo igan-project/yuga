@@ -9,6 +9,6 @@
 - `byWeekNo` is `byWeekNumber`
 - `maxIterations`, `maxCandidates` and `maxOccurrences` are `maximumIterations`, `maximumCandidates` and `maximumOccurrences`
 - the weekdays of `byDay` and `weekStart`, `"MO"` to `"SU"`, are `"monday"` to `"sunday"` (lowercase only)
-- an nth weekday of `byDay`, `"2MO"` or `"-1FR"`, is `{ weekday: "monday", nth: 2 }` or `{ weekday: "friday", nth: -1 }` . The object form takes a weekday name and `nth` (it was `weekday` as a number, 0 is Sunday, and `n`): a number for `weekday` is no longer accepted, and `n` is an unknown key
+- an nth weekday of `byDay`, `"2MO"` or `"-1FR"`, is `{ weekday: "monday", nth: 2 }` or `{ weekday: "friday", nth: -1 }`. The object form takes a weekday name and `nth` (it was `weekday` as a number, 0 is Sunday, and `n`): a number for `weekday` is no longer accepted, and `n` is an unknown key, ignored
 
 `rule.options.byDay` and `rule.options.weekStart` read the same way, and `RecurrenceWeekday` is the names.
