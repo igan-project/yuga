@@ -69,7 +69,7 @@ The rest of the differences, each on purpose, are on the [Day.js parity](https:/
 
 ## Cost
 
-Brotli size of a typical import (a zoned `add` and `format`), each bundled and minified with Rolldown for the browser, except yuga's core, which is the published `dist/index.js` (9,278 B):
+Brotli size of a typical import (a zoned `add` and `format`), each bundled and minified with Rolldown for the browser, except yuga's core, which is the published `dist/index.js` (9,335 B):
 
 |                                    | Brotli                              | Needs a Temporal polyfill      | Time zones built in   | Immutable           |
 | ---------------------------------- | ----------------------------------- | ------------------------------ | --------------------- | ------------------- |
