@@ -15,7 +15,10 @@ beforeAll(() => {
 const units = ["day", "week", "month", "quarter", "year"] as const;
 
 /**
- * Temporal's total, `NaN` where it throws (a bound past the range).
+ * Temporal's total, `NaN` where it throws a `RangeError` (a bound past the range), and `null` where
+ * the engine fails with a plain internal error instead (V8's temporal_rs on a `total` from a
+ * zoned relative start to an end on a repeated wall time, such as 1971-01-28 to 2017-10-29T02:00
+ * in Africa/Casablanca): no oracle there.
  */
 const oracle = (a: number, b: number, zone: string, unit: (typeof units)[number]) => {
   const start = Temporal.Instant.fromEpochMilliseconds(b).toZonedDateTimeISO(zone);
@@ -26,8 +29,8 @@ const oracle = (a: number, b: number, zone: string, unit: (typeof units)[number]
       start.until(end).total({ unit: unit === "quarter" ? "month" : unit, relativeTo: start }) /
       (unit === "quarter" ? 3 : 1)
     );
-  } catch {
-    return NaN;
+  } catch (error) {
+    return error instanceof RangeError ? NaN : null;
   }
 };
 
@@ -82,13 +85,12 @@ describe("diff(…, { exact: true })", () => {
     "should be Temporal's total, to the last bit",
     ([a, b], id, unit) => {
       const of = (epoch: number) => (id ? yuga.tz(epoch, id) : yuga(epoch));
+      const total = oracle(a, b, id ?? Temporal.Now.timeZoneId(), unit);
 
-      expect(of(a).diff(of(b), unit, { exact: true, float: true })).toBe(
-        oracle(a, b, id ?? Temporal.Now.timeZoneId(), unit) + 0
-      );
-      expect(of(a).diff(of(b), unit, { exact: true })).toBe(
-        Math.trunc(oracle(a, b, id ?? Temporal.Now.timeZoneId(), unit)) + 0
-      );
+      if (total === null) return;
+
+      expect(of(a).diff(of(b), unit, { exact: true, float: true })).toBe(total + 0);
+      expect(of(a).diff(of(b), unit, { exact: true })).toBe(Math.trunc(total) + 0);
     }
   );
 
@@ -129,9 +131,11 @@ describe("diff(…, { exact: true })", () => {
   )("should count ISO units for an instance in another calendar", ([a, b], id, unit, calendar) => {
     const of = (epoch: number) => (id ? yuga.tz(epoch, id) : yuga(epoch)).chronology(calendar);
 
-    expect(of(a).diff(of(b), unit, { exact: true, float: true })).toBe(
-      oracle(a, b, id ?? Temporal.Now.timeZoneId(), unit) + 0
-    );
+    const total = oracle(a, b, id ?? Temporal.Now.timeZoneId(), unit);
+
+    if (total === null) return;
+
+    expect(of(a).diff(of(b), unit, { exact: true, float: true })).toBe(total + 0);
   });
 
   it("should measure a day over the day after when a day back is in a day the zone skips (#282)", () => {
