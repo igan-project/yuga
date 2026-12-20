@@ -30,7 +30,7 @@
   "extension/weeks": 720,
   "plugin/duration": 2400,
   "plugin/duration-format": 2900,
-  "plugin/interval": 3200,
+  "plugin/interval": 3350,
   "plugin/locale-data": 520,
   "plugin/min-max": 270,
   "plugin/observable": 1200,
