@@ -110,3 +110,7 @@ Reiwa
 codemod
 jscodeshift
 nochange
+Dhuʻl
+Qiʻdah
+rrulestr
+hier

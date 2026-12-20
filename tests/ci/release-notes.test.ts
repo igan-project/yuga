@@ -1,0 +1,110 @@
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it, onTestFinished } from "vitest";
+import { HEADER, insertNotes, notesOf, run } from "../../.github/release-notes.ts";
+
+const header = "<!--\nhow to\n-->";
+const changelog =
+  "# yugajs\n\n## 0.5.0\n\n### Minor Changes\n\n- a: one\n\n## 0.4.0\n\n### Minor Changes\n";
+
+function scratch(notes: string | null, log: string | null) {
+  const dir = mkdtempSync(join(tmpdir(), "release-notes-"));
+  onTestFinished(() => rmSync(dir, { recursive: true }));
+  const notesPath = join(dir, "RELEASE_NOTES.md");
+  const changelogPath = join(dir, "CHANGELOG.md");
+  if (notes !== null) writeFileSync(notesPath, notes);
+  if (log !== null) writeFileSync(changelogPath, log);
+  return { notesPath, changelogPath };
+}
+
+describe("release notes", () => {
+  it("keeps the header constant the same as the file's comment", () => {
+    expect(`${HEADER}\n`).toBe(readFileSync("RELEASE_NOTES.md", "utf8"));
+    expect(notesOf(`${HEADER}\n`)).toEqual({ notes: "", demoted: false });
+  });
+
+  it("reads the notes without the HTML comments outside code blocks", () => {
+    expect(notesOf(`${header}\n\nIntro\n`).notes).toBe("Intro");
+    expect(notesOf(`Above\n${header}\n\nBelow\n`).notes).toBe("Above\n\n\nBelow");
+    expect(notesOf("Intro\n").notes).toBe("Intro");
+    expect(notesOf("<!-- a --> x <!-- b\n--> y\n<!-- open\nrest").notes).toBe(
+      "x  y\n<!-- open\nrest"
+    );
+    expect(notesOf("<!-- a -->--> text\n").notes).toBe("--> text");
+    expect(notesOf("<!-- only -->\n\n  \n").notes).toBe("");
+    expect(notesOf("```html\n<!-- kept -->\n```\n").notes).toBe("```html\n<!-- kept -->\n```");
+    expect(notesOf("a\r\nb\r\n").notes).toBe("a\nb");
+  });
+
+  it("demotes # and ## headings outside code blocks to ###", () => {
+    expect(notesOf("# One\n## Two\n### Three\n#### Four\n#tag\n")).toEqual({
+      notes: "### One\n### Two\n### Three\n#### Four\n#tag",
+      demoted: true,
+    });
+    const fenced = "```sh\n# comment\n## code\n```\n   ~~~\n# in\n   ~~~\n";
+    expect(notesOf(fenced)).toEqual({ notes: fenced.trim(), demoted: false });
+    expect(notesOf("   ## Indented\n").notes).toBe("### Indented");
+  });
+
+  it("inserts the notes under the newest version heading only", () => {
+    expect(insertNotes(changelog, "Intro")).toBe(
+      "# yugajs\n\n## 0.5.0\n\nIntro\n\n### Minor Changes\n\n- a: one\n\n## 0.4.0\n\n### Minor Changes\n"
+    );
+  });
+
+  it("uses the line endings of the changelog, and skips headings in indented fences", () => {
+    expect(insertNotes("# y\r\n\r\n## 1.0.0\r\n\r\n### Minor\r\n", "A\n\nB")).toBe(
+      "# y\r\n\r\n## 1.0.0\r\n\r\nA\r\n\r\nB\r\n\r\n### Minor\r\n"
+    );
+    expect(insertNotes("# x\n\n   ```md\n## 9.9.9\n   ```\n\n## 1.0.0\n", "N")).toBe(
+      "# x\n\n   ```md\n## 9.9.9\n   ```\n\n## 1.0.0\n\nN\n"
+    );
+  });
+
+  it("skips a heading inside a code block, and finds none in a changelog without one", () => {
+    const fenced = "# x\n\n```md\n## 9.9.9\n```\n\n## 1.0.0\n";
+    expect(insertNotes(fenced, "N")).toBe("# x\n\n```md\n## 9.9.9\n```\n\n## 1.0.0\n\nN\n");
+    expect(insertNotes("# x\n\n## Unreleased\n", "N")).toBeNull();
+    expect(insertNotes("", "N")).toBeNull();
+  });
+
+  it("moves the notes into the changelog and resets the file", () => {
+    const { notesPath, changelogPath } = scratch(`${header}\n\n### Breaking\n\nText\n`, changelog);
+    expect(run(notesPath, changelogPath)).toContain("Added the notes");
+    expect(readFileSync(changelogPath, "utf8")).toContain(
+      "## 0.5.0\n\n### Breaking\n\nText\n\n### Minor"
+    );
+    expect(readFileSync(notesPath, "utf8")).toBe(`${HEADER}\n`);
+    expect(run(notesPath, changelogPath)).toContain("no notes");
+  });
+
+  it("resets to the header however the file looked, and says it demoted headings", () => {
+    const { notesPath, changelogPath } = scratch("Above\n\n# Big\n\ntext --> more\n", changelog);
+    expect(run(notesPath, changelogPath)).toContain("# and ## headings became ###");
+    expect(readFileSync(notesPath, "utf8")).toBe(`${HEADER}\n`);
+    expect(readFileSync(changelogPath, "utf8")).toContain(
+      "## 0.5.0\n\nAbove\n\n### Big\n\ntext --> more\n\n### Minor"
+    );
+  });
+
+  it("never throws, and leaves the files as they are", () => {
+    const missing = scratch(null, changelog);
+    expect(run(missing.notesPath, missing.changelogPath)).toContain("No ");
+    const comment = scratch("<!-- only a comment -->\n", changelog);
+    expect(run(comment.notesPath, comment.changelogPath)).toContain("no notes");
+    const empty = scratch(`${header}\n`, changelog);
+    expect(run(empty.notesPath, empty.changelogPath)).toContain("no notes");
+    const noLog = scratch(`${header}\n\nN\n`, null);
+    expect(run(noLog.notesPath, noLog.changelogPath)).toContain("stay in");
+    const noHeading = scratch(`${header}\n\nN\n`, "# yugajs\n");
+    expect(run(noHeading.notesPath, noHeading.changelogPath)).toContain('no "## x.y.z"');
+    expect(readFileSync(noHeading.notesPath, "utf8")).toBe(`${header}\n\nN\n`);
+    expect(readFileSync(noHeading.changelogPath, "utf8")).toBe("# yugajs\n");
+    expect(run("/nonexistent/dir/n.md", "/nonexistent/dir/c.md")).toContain("No ");
+    const bad = scratch(`${header}\n\nN\n`, changelog);
+    expect(run(bad.notesPath, bad.notesPath.replace("RELEASE_NOTES.md", ""))).toContain(
+      "Could not"
+    );
+  });
+});

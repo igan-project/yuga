@@ -38,6 +38,8 @@ pnpm changeset
 
 Pick `yugajs`, the bump (`patch` for a fix or speedup, `minor` for a feature or a break while we're below 1.0), and write one or two plain sentences about what changed for the user. Look at the files in `.changeset/` for the style. Docs-only and CI-only changes don't need one.
 
+For words that a changeset can't carry, such as an intro paragraph or `### Breaking` and `### Faster` sections for a release, write them in `RELEASE_NOTES.md` (Markdown, under its comment) and merge that to `main`. Don't edit the "Version packages" pull request or the GitHub release by hand: the release action rebuilds the pull request on every run and takes the release text from `CHANGELOG.md`. When the pull request is built (`pnpm release:version`), `.github/release-notes.ts` moves the notes to the top of the new version in `CHANGELOG.md`, above `### Minor Changes`, and clears `RELEASE_NOTES.md`; the notes show in the pull request body and in the GitHub release. They stay in `RELEASE_NOTES.md` until that pull request merges.
+
 ## Extensions and plugins
 
 yuga has two kinds of add-on, both optional imports so core stays small:
