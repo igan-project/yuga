@@ -234,6 +234,11 @@ const startOf = (zoned: Temporal.ZonedDateTime, unit: BoundUnit): Temporal.Zoned
       // was 23:50:39 +00:00, Algiers's 00:00:00 was 23:57:09) or is whole minutes or a day (Adak
       // 1867, Goose_Bay 1987): the floor of the wall clock, which is before the transition, is
       // another instant (23:50 LMT, ten minutes earlier). The same as `startOf`.
+      // NOTE: A transition that skips a wall clock a floor lands in (a gap, Tehran's 1935 LMT end
+      // jumped 00:00:00 to 00:04:16) moves the floor to the gap's end, after the instant itself: the
+      // unit starts at the transition then, the instant's own.
+      if (transition && Temporal.ZonedDateTime.compare(floor, zoned) > 0) return transition;
+
       if (transition && Temporal.ZonedDateTime.compare(floor, transition) < 0) {
         const wallOf = (zdt: Temporal.ZonedDateTime) =>
           zdt.toPlainDateTime().round({ smallestUnit: unit, roundingMode: "floor" });

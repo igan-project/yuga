@@ -995,9 +995,20 @@ describe("Manipulate", () => {
           return;
         }
 
-        expect(+instance.endOf(unit) + 1).toBe(+next);
+        // NOTE: A DST gap that starts inside an hour, minute or second cuts it short (Chatham's
+        // 02:45+12:45 to 03:45+13:45 ends the hour of 02:00 at 03:45, 45 minutes after it): the
+        // next one starts at the transition, not a unit after the start.
+        const cut =
+          (unit === "h" || unit === "m" || unit === "s") &&
+          reference < +next &&
+          Temporal.Instant.fromEpochMilliseconds(reference)
+            .toZonedDateTimeISO(Temporal.Now.timeZoneId())
+            .add({ milliseconds: 1 })
+            .getTimeZoneTransition("previous")?.epochMilliseconds === reference;
+
+        expect(+instance.endOf(unit) + 1).toBe(cut ? reference : +next);
         expect(moved || +after.startOf(unit) === +after).toBe(true);
-        expect(+next).toBe(reference);
+        expect(cut || +next === reference).toBe(true);
       }
     );
 
