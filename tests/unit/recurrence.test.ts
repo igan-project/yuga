@@ -7324,6 +7324,52 @@ describe("conflicts with the end of a counted rule", () => {
     }
   );
 
+  // NOTE: A start in or after the hour of a gap: the wall clocks of its hour before it (02:15 and 02:20
+  // for a start at 02:45:30 after Lord Howe's gap) move to instants at or after it, so they are
+  // occurrences. `conflicts` agrees with `all()`, and with `contains`.
+  it.each([
+    [
+      "after the gap",
+      "Australia/Lord_Howe",
+      "2024-10-06 02:45:30",
+      { freq: "hourly", byMinute: [15, 20, 40], count: 61 },
+    ],
+    [
+      "in the gap",
+      "Australia/Lord_Howe",
+      "2024-10-06 02:10:00",
+      { freq: "hourly", byMinute: [5, 15, 25, 40], count: 30 },
+    ],
+    [
+      "after a gap of 45 minutes",
+      "Pacific/Chatham",
+      "2024-09-29 03:58:00",
+      { freq: "hourly", interval: 2, byMinute: [15, 20, 30, 45], count: 39 },
+    ],
+  ] as const)(
+    "should find the occurrences a gap moves to a start in its hour (%s, %s)",
+    (_, zone, start, parts) => {
+      const options = { maxOccurrences: 20000, ...parts } as yuga.RecurrenceOptions;
+      const first = yuga.tz(start, zone);
+      const rule = yuga.recurrence(options, first);
+      const list = rule.all().map(Number);
+      const after = yuga
+        .recurrence({ ...options, count: parts.count + 1 }, first)
+        .all()
+        .map(Number)[list.length]!;
+
+      for (const [epoch, wanted] of [
+        ...list.map((at) => [at, true] as const),
+        [after, false],
+      ] as const) {
+        expect(rule.conflicts(instant(epoch)).conflict).toBe(wanted);
+        expect(rule.contains(yuga.tz(epoch, "UTC"))).toBe(wanted);
+      }
+
+      expect(() => checkEnd(options, first)).not.toThrow();
+    }
+  );
+
   it.each([
     ["Europe/Paris", "2024-03-29 00:00", { freq: "hourly" }],
     ["Europe/Paris", "2024-03-29 00:30", { freq: "hourly", interval: 2 }],

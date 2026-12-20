@@ -2496,9 +2496,13 @@ const progressions = (recurrence: Recurrence): Progressions | null => {
 
   if (filtered) list.rule = rule;
 
-  // NOTE: From the first one at or after the start.
+  // NOTE: From the first one at or after the start's wall clock, or for an hourly or faster rule
+  // at or after the start of the start's period: the generator reads the whole period, and a gap
+  // moves a wall clock of it before the start to an instant at or after it. The ones that stay
+  // before the start are no occurrence (`patternIn` leaves them out, and the searches begin at it).
+  const from = f > 3 ? rule.period * unit : naive;
   const add = (base: number, by: number) =>
-    list.push([base + Math.max(0, Math.ceil((naive - base) / by)) * by, by]);
+    list.push([base + Math.max(0, Math.ceil((from - base) / by)) * by, by]);
 
   for (const [h, m, s] of times) {
     const time = (h! >= 0 ? h! * 36e5 : 0) + (m! >= 0 ? m! * 6e4 : 0) + (s! >= 0 ? s! * 1e3 : 0);
