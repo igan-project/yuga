@@ -54,6 +54,19 @@ function blocks(text: string): { fenced: boolean; lines: string[] }[] {
   return result;
 }
 
+/** The text without its closed HTML comments; an unclosed `<!--` and what follows it stay. */
+function withoutComments(text: string): string {
+  let out = "";
+  let from = 0;
+  for (;;) {
+    const open = text.indexOf("<!--", from);
+    const close = open < 0 ? -1 : text.indexOf("-->", open + 4);
+    if (close < 0) return out + text.slice(from);
+    out += text.slice(from, open);
+    from = close + 3;
+  }
+}
+
 /**
  * The notes of `RELEASE_NOTES.md`, trimmed, with `\n` line endings: its text without the HTML
  * comments (the header's one too) outside code blocks. An empty string is none. A `#` or `##`
@@ -65,9 +78,7 @@ export function notesOf(file: string): { notes: string; demoted: boolean } {
   const text = blocks(file.replaceAll("\r\n", "\n"))
     .map(({ fenced, lines }) => {
       if (fenced) return lines.join("\n");
-      return lines
-        .join("\n")
-        .replace(/<!--[\s\S]*?-->/g, "")
+      return withoutComments(lines.join("\n"))
         .split("\n")
         .map((line) => {
           const heading = /^ {0,3}#{1,2}(?=\s|$)/.exec(line);
