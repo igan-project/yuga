@@ -168,5 +168,5 @@ export const pairIndex: number = pairs[0]!.index;
 
 test("plugin/recurrence types", () => {});
 
-// @ts-expect-error `humanize` takes `start` and `zone` only
-rule.humanize({ includeDtstart: true });
+// @ts-expect-error `start` is a boolean
+rule.humanize({ start: "yes" });
