@@ -49,6 +49,8 @@ export const facts: (boolean | number | string | null)[] = [
   rule.count(),
   rule.toString(),
   rule.toJSON(),
+  rule.humanize(),
+  rule.humanize({ start: true, zone: false }),
   rule.locale(),
   yuga.isRecurrence(rule),
 ];
@@ -165,3 +167,6 @@ yuga.recurrence.conflicts("2024-01-01");
 export const pairIndex: number = pairs[0]!.index;
 
 test("plugin/recurrence types", () => {});
+
+// @ts-expect-error `humanize` takes `start` and `zone` only
+rule.humanize({ includeDtstart: true });
