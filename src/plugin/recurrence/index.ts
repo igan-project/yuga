@@ -306,7 +306,8 @@ declare module "yugajs" {
        * fixed length, also as a unit), parts of opposite signs (`{ days: 2, hours: -1 }`, no
        * borrowing between days and time), a negative or invalid duration, any other object (a date,
        * an instance) and one longer than the dates' range (8.64e15 milliseconds). With the interval
-       * plugin, `intervals()` reads the occurrences as `Interval`s of this duration.
+       * plugin, `intervals()` reads the occurrences as `Interval`s of this duration (an all-day
+       * rule without one has days).
        */
       duration?:
         | number
@@ -447,7 +448,9 @@ declare module "yugajs" {
        * on that day), `"week"` from the locale's first day of the week. With a `duration` an
        * occurrence is a window, `[start, start + duration)`: a date inside it counts, and so does a
        * window that overlaps the unit (one that ends where the unit starts doesn't), even if it
-       * started before. `false` for a date or a unit it can't read.
+       * started before. An all-day occurrence without a `duration` lasts one calendar day (RFC
+       * 5545). The answer is the rule's own (`count`, `until`, `dates` and `except`): it isn't cut
+       * at `maxOccurrences`, as `all()` is. `false` for a date or a unit it can't read.
        */
       contains(date: yugaType.Parsable, unit?: yugaType.Unit | "isoWeek"): boolean;
       /**
@@ -1671,9 +1674,13 @@ class Recurrence {
   declare readonly options: yugaType.RecurrenceRule;
   // NOTE: The days and milliseconds of the duration, for the interval plugin.
   declare $u: [number, number] | null;
+  // NOTE: The window of an occurrence, `$u` or one calendar day for an all-day rule without a
+  // duration (RFC 5545). Conflicts read `$u`: a rule without a duration has instants there.
+  declare $w: [number, number] | null;
   // NOTE: The compiled rule (`undefined` when invalid), and the occurrences of a rule with a `count`
   // (from its start, expanded as far as a query needs them, `$g` is what's left to expand).
   declare $r: Compiled;
+  declare $f: Recurrence | undefined;
   declare $c: yugaType.Yuga[] | undefined;
   declare $g: Iterator<yugaType.Yuga, void> | undefined;
   // NOTE: Whether the expansion of `$g` ended at a safety cap.
@@ -1688,7 +1695,7 @@ class Recurrence {
       (typeof text === "string" ? {} : at === undefined ? text : { ...text, start: at })
     );
 
-    this.$u = null;
+    this.$u = this.$w = null;
 
     try {
       if (typeof text === "string") input = parse(text, at);
@@ -1697,6 +1704,7 @@ class Recurrence {
 
       this.options = options;
       this.$u = options.duration ? unpack(options.duration) : null;
+      this.$w = this.$u ?? (options.allDay ? [1, 0] : null);
       this.$r = compile(options, f);
     } catch {
       // NOTE: An object, so reading an option of an invalid rule doesn't throw.
@@ -1820,12 +1828,13 @@ class Recurrence {
       if (first !== first || last !== last) return false;
     }
 
-    const [days, ms] = this.$u || [0, 0];
+    const [days, ms] = this.$w || [0, 0];
+    const rule = uncapped(this);
 
     // NOTE: Occurrences of no length: the first one at or after the start of the unit is in it
     // when it isn't after its end (or at the date itself, without a unit).
     if (!days && !ms) {
-      for (const instance of stream(this, first)) return instance.$e <= last;
+      for (const instance of stream(rule, first)) return instance.$e <= last;
 
       return false;
     }
@@ -1845,7 +1854,7 @@ class Recurrence {
       : latest;
 
     for (const instance of stream(
-      this,
+      rule,
       Math.max(-8.64e15, (back === back ? back : latest - days * 864e5) - 36e5)
     )) {
       if (instance.$e > last) break;
@@ -2423,6 +2432,38 @@ type Span = [start: number, end: number];
  */
 type Shape = Progressions | true | "periods";
 const isList = (shape: Shape): shape is Progressions => Array.isArray(shape);
+
+/**
+ * The rule without the cap of `maxOccurrences` on its `count`: `contains` answers by the rule, not
+ * by the occurrences `all()` lists. A rule that is calculated (see `shapeOf`) is read as one that
+ * ends at its last occurrence (`endOf` counts them without generating), the others (a `COUNT` with
+ * an `UNTIL`, `BYSETPOS`, an hourly or faster rule with a day part) are generated up to 200,000
+ * occurrences, the most `maxOccurrences` can be.
+ *
+ * NOTE: perf, a rule whose `count` is within the cap is its own. Kept on the rule.
+ */
+const uncapped = (rule: Recurrence): Recurrence => {
+  const { count, maxOccurrences } = rule.$r;
+
+  if (count === null || count <= maxOccurrences) return rule;
+
+  if (!rule.$f) {
+    const profile = profileOf(rule);
+    const end = profile.shape ? endOf(rule, profile) : false;
+
+    rule.$f = Object.assign(Object.create(rule), {
+      $r:
+        typeof end === "number"
+          ? { ...rule.$r, count: null, until: end }
+          : { ...rule.$r, maxOccurrences: 2e5 },
+      $c: undefined,
+      $g: undefined,
+      $k: undefined,
+    });
+  }
+
+  return rule.$f!;
+};
 
 /**
  * The window of an occurrence of a rule (its duration's days are calendar days, `$u`).

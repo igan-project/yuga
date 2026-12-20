@@ -1009,7 +1009,7 @@ const wire = (rule: object): void => {
       const [from, to, inclusive] = rangeOf(a, b, c);
       const start = factory.$.epoch(<yugaType.Parsable>from);
       const end = factory.$.epoch(<yugaType.Parsable>to);
-      const { $u: span } = <{ $u: [number, number] | null }>(<unknown>this);
+      const { $w: span } = <{ $w: [number, number] | null }>(<unknown>this);
       const result: Interval[] = [];
 
       // NOTE: An interval overlaps the range when it ends after its start (at or after, when

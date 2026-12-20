@@ -1622,6 +1622,12 @@ const starts = (list: yuga.Recurrence) =>
     .intervals("2024-05-17T00:00+02:00", "2024-05-19T00:00+02:00")
     .map((item) => format(item.start));
 
+const allDays = (options: object) =>
+  yuga.recurrence(
+    { freq: "daily", allDay: true, count: 3, ...options },
+    yuga.tz("2024-03-30", "Europe/Paris")
+  );
+
 describe("Recurrence rules with durations (#302)", () => {
   const rule = yuga.recurrence(
     { freq: "daily", duration: "PT2H", start: "2024-05-15 09:00Z" },
@@ -1679,6 +1685,31 @@ describe("Recurrence rules with durations (#302)", () => {
     expect(list.map((item) => [format(item.start), format(item.end)])).toEqual([
       ["2024-03-30 23:30+01:00", "2024-03-31 03:30+02:00"],
     ]);
+  });
+
+  it("should read an all-day rule's occurrences as days, an explicit duration wins", () => {
+    const window = ["2024-03-29T00:00+01:00", "2024-04-05T00:00+02:00"] as const;
+    const pairs = (list: yuga.Recurrence) =>
+      list.intervals(...window).map((item) => [format(item.start), format(item.end)]);
+
+    expect(pairs(allDays({}))).toEqual([
+      ["2024-03-30 00:00+01:00", "2024-03-31 00:00+01:00"],
+      ["2024-03-31 00:00+01:00", "2024-04-01 00:00+02:00"],
+      ["2024-04-01 00:00+02:00", "2024-04-02 00:00+02:00"],
+    ]);
+    // NOTE: The 31st is 23 hours.
+    const second = allDays({}).intervals(...window)[1]!;
+
+    expect((second.end.valueOf() - second.start.valueOf()) / 36e5).toBe(23);
+    expect(pairs(allDays({ duration: "PT2H", count: 1 }))).toEqual([
+      ["2024-03-30 00:00+01:00", "2024-03-30 02:00+01:00"],
+    ]);
+    expect(pairs(allDays({ duration: "PT0S", count: 1 }))).toEqual([
+      ["2024-03-30 00:00+01:00", "2024-03-30 00:00+01:00"],
+    ]);
+    expect(allDays({}).intervals("2024-03-31T12:00+02:00", "2024-03-31T13:00+02:00")).toHaveLength(
+      1
+    );
   });
 
   it("should have none without a duration, and for a range it can't read", () => {

@@ -5387,8 +5387,57 @@ describe("contains with a unit", () => {
     expect(rule.contains(york("2024-01-08 15:00"), "day")).toBe(true);
     expect(rule.contains(york("2024-01-09 00:00"), "day")).toBe(false);
     expect(rule.contains(york("2024-01-07 23:59"), "day")).toBe(false);
-    expect(rule.contains(york("2024-01-08 15:00"))).toBe(false);
+    // NOTE: An all-day occurrence lasts the day (RFC 5545): a moment of it is in the rule.
+    expect(rule.contains(york("2024-01-08 15:00"))).toBe(true);
     expect(rule.contains(york("2024-01-08 00:00"))).toBe(true);
+    expect(rule.contains(york("2024-01-09 00:00"))).toBe(false);
+    expect(rule.contains(york("2024-01-07 23:59:59"))).toBe(false);
+    // NOTE: An explicit duration wins, PT0S is an instant.
+    expect(rule.with({ duration: "PT0S" }).contains(york("2024-01-08 15:00"))).toBe(false);
+    expect(rule.with({ duration: "P2D" }).contains(york("2024-01-09 15:00"))).toBe(true);
+  });
+
+  it("should read the day of an all-day rule on a daylight saving change", () => {
+    const rule = weekly({ allDay: true }, "2024-03-10 00:00");
+
+    expect(rule.contains("2024-03-10T04:59:59Z")).toBe(false);
+    expect(rule.contains("2024-03-10T05:00:00Z")).toBe(true);
+    // NOTE: A day of 23 hours: it ends at midnight of the 11th, 04:00Z.
+    expect(rule.contains("2024-03-11T03:59:59Z")).toBe(true);
+    expect(rule.contains("2024-03-11T04:00:00Z")).toBe(false);
+  });
+
+  it("should answer by the rule's count, not by the occurrences all() lists", () => {
+    const start = york("2024-01-01 09:00");
+    const long = yuga.recurrence({ freq: "daily", count: 150000 }, start);
+    const day120k = start.add(119999, "d");
+
+    expect(long.all()).toHaveLength(1e5);
+    expect(long.contains(day120k)).toBe(true);
+    expect(long.contains(day120k, "day")).toBe(true);
+    expect(long.contains(start.add(149999, "d"))).toBe(true);
+    expect(long.contains(start.add(150000, "d"))).toBe(false);
+    expect(long.contains(start.add(150000, "d"), "day")).toBe(false);
+
+    const small = yuga.recurrence({ freq: "daily", count: 20, maxOccurrences: 5 }, start);
+
+    expect(small.contains(start.add(9, "d"))).toBe(true);
+    expect(small.contains(start.add(19, "d"))).toBe(true);
+    expect(small.contains(start.add(20, "d"))).toBe(false);
+    expect(small.with({ except: [start.add(9, "d")] }).contains(start.add(9, "d"))).toBe(false);
+
+    // NOTE: The first Monday or Tuesday of each month, 30 of them.
+    const picks = yuga.recurrence(
+      { freq: "monthly", byDay: ["MO", "TU"], bySetPos: [1], count: 30, maxOccurrences: 5 },
+      start
+    );
+
+    expect(picks.contains(york("2026-03-02 09:00"))).toBe(true);
+    expect(picks.contains(york("2026-03-02 09:00"), "day")).toBe(true);
+    expect(picks.contains(york("2026-07-06 09:00"), "day")).toBe(false);
+    expect(
+      yuga.recurrence({ freq: "secondly", count: 999999999 }, start).contains(start.add(1e6, "s"))
+    ).toBe(true);
   });
 
   it("should leave out the exceptions and add the dates", () => {
@@ -5593,7 +5642,8 @@ describe("contains reads a date without an offset in the rule's zone", () => {
     expect(mondays.contains("2024-01-08 23:30", "day")).toBe(true);
     expect(mondays.contains("2024-01-09 00:00", "day")).toBe(false);
     expect(mondays.contains("2024-01-08 00:00")).toBe(true);
-    expect(mondays.contains("2024-01-08 00:01")).toBe(false);
+    expect(mondays.contains("2024-01-08 00:01")).toBe(true);
+    expect(mondays.contains("2024-01-09 00:00")).toBe(false);
     expect(mondays.contains("2024-01-08", "month")).toBe(true);
     expect(mondays.contains("2024-02-02", "week")).toBe(true);
     expect(mondays.contains("2024-01-13", "isoWeek")).toBe(true);
