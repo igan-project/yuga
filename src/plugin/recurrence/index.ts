@@ -2415,8 +2415,8 @@ const farthest = 8.64e15 + 1;
  * The windows around the transitions of time zones in a range (`reach`, and the size of the
  * transition's shift, 5 minutes more on both sides), merged: where a wall clock may be moved by a
  * gap or repeated, so the offsets are constant, and each wall clock has one epoch, outside them.
- * Paired with the end of what they cover: `to`, or earlier for a range with too many (they stop at
- * the limit).
+ * Paired with the end of what they cover: `to`, or for a range with too many (they stop at the
+ * limit, shared by the zones) 8 cycles of 400 years after `from`, `reach` included.
  *
  * NOTE: A wall clock further than the shift from a transition has the offset of its side of it (the
  * generator reads 2 days, `margin`, as the safe distance for any zone), so the windows of a 1-hour
@@ -2439,7 +2439,7 @@ const windowsOf = (
       const near = Math.abs(next[2]! - window[2]!) + 3e5 + reach;
 
       if (found.push([window[1]! - near, window[1]! + near]) > 20000) {
-        covered = Math.min(covered, window[1]! - margin);
+        covered = Math.min(covered, from + reach + 8 * 146097 * 864e5);
         break;
       }
 

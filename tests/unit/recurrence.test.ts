@@ -5937,6 +5937,24 @@ describe("a counted rule whose last occurrence is after the year 9999", () => {
   });
 });
 
+describe("conflicts of a range with too many time zone transitions", () => {
+  it("should find the first conflict of a rule from 1583 in London, as the generated path does", () => {
+    const zone = "Europe/London";
+    const yearly = yuga.recurrence({ freq: "yearly" }, yuga.tz("1583-01-01 00:00", zone));
+    const hourly = yuga.recurrence(
+      { freq: "hourly", count: 999999999 },
+      yuga.tz("2024-01-31 09:00", zone)
+    );
+    const result = yearly.conflicts(hourly);
+    // NOTE: The first moment of the yearly rule that the hourly one (from 2024) has: its 2025.
+    const first = yearly.all().find((date) => hourly.contains(date));
+
+    expect(first?.toString()).toBe(yuga.tz("2025-01-01 00:00", zone).toString());
+    expect(result).toMatchObject({ conflict: true, decided: true });
+    expect(result.at?.valueOf()).toBe(first!.valueOf());
+  });
+});
+
 describe("contains on a day whose midnight is skipped", () => {
   it("should end an all-day occurrence at the start of the next day, as Temporal does", () => {
     const zone = "America/Sao_Paulo";
