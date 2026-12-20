@@ -41,11 +41,13 @@ export const many: yuga.Yuga[][] = [
   rule.all(5),
   rule.between(start, "2024-06-01", true),
   [...rule],
-  [...rule.occurrences(start)],
+  [...rule.iterate(start)],
 ];
 export const facts: (boolean | number | string | null)[] = [
   rule.isValid(),
-  rule.includes(start),
+  rule.contains(start),
+  rule.contains(start, "day"),
+  rule.contains("2024-01-01", "isoWeek"),
   rule.count(),
   rule.toString(),
   rule.toJSON(),
