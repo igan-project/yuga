@@ -280,6 +280,18 @@ describe("Against rrule-temporal", () => {
           [],
           false,
         ],
+        // NOTE: A start on a Saturday that isn't the last one of its year.
+        [
+          {
+            freq: 0,
+            zone: "UTC",
+            start: "DTSTART:20140426T000000Z",
+            rule: "FREQ=YEARLY;BYDAY=-1SA",
+          },
+          [],
+          [],
+          true,
+        ],
       ],
     }
   )(
@@ -317,6 +329,11 @@ describe("Against rrule-temporal", () => {
 
       if (
         expected &&
+        // NOTE: rrule-temporal's `includeDtstart` takes a start on the weekday of an nth one
+        // (`BYDAY=-1SA`) for an occurrence even where it isn't the nth, and leaves it out: yugajs
+        // includes it, as RFC 5545 and `includeStart` say (the start is an occurrence even when it
+        // doesn't match the rule).
+        !(includeStart && /BYDAY=[^;]*\d/.test(rule) && first !== origin.valueOf()) &&
         // NOTE: The rule's own occurrences too: an excluded one in a gap is not among the actual
         // ones, and rrule-temporal skips it (and counts the next) all the same.
         !nearGap([...actual, ...occurrences], zone) &&
