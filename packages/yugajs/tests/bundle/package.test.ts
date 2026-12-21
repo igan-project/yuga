@@ -63,6 +63,18 @@ describe("Package contents", () => {
     for (const target of targets) expect(tarball, `${target}`).toContain(target.slice(2));
   });
 
+  it("should reference the lib of Temporal in the types, and keep the internals out of them", () => {
+    const types = read("dist/index.d.ts");
+
+    // NOTE: The types use the global `Temporal`: an app on `lib: ["ES2022"]` has none without it.
+    expect(types).toContain('/// <reference lib="esnext.temporal" />');
+    // NOTE: The state of the class is internal (`@internal`, stripped), `f` is the factory of an
+    // instance's `constructor`.
+    expect(types).toContain("static f: yuga.Factory;");
+    expect(types).not.toMatch(/static (\$|s|a):/);
+    expect(types).not.toContain("Settings");
+  });
+
   it("should ship the declarations of `./declarations/*`", () => {
     expect(declarations.length).toBeGreaterThan(0);
 

@@ -50,6 +50,19 @@ yuga.with([customChronology, {}]);
 // @ts-expect-error -- and so are the functions of a calendar.
 yuga.with([customChronology, { calendars: { x: { fieldsOf: calendar.fieldsOf } } }]);
 
+// Lowercase ids only, the way the runtime reads them.
+export const lowercase: CustomChronologyOptions = {
+  calendars: { "fiscal-445": calendar, x1: calendar },
+};
+// @ts-expect-error -- ids are lowercased at runtime, `Fiscal` is asked for as `fiscal`.
+export const upper: CustomChronologyOptions = { calendars: { Fiscal: calendar } };
+// @ts-expect-error -- `gregory` is the ISO base, refused at runtime.
+export const gregory: CustomChronologyOptions = { calendars: { gregory: calendar } };
+// @ts-expect-error -- `iso8601` is the ISO base, refused at runtime.
+export const iso: CustomChronologyOptions = { calendars: { iso8601: calendar } };
+// @ts-expect-error -- a calendar is a calendar.
+export const notCalendar: CustomChronologyOptions = { calendars: { "fiscal-445": 1 } };
+
 // @ts-expect-error -- the plain factory has no `chronology()`.
 yuga("2024-08-12").chronology("fiscal-445");
 

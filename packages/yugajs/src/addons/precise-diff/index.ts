@@ -4,14 +4,29 @@ import { duration } from "yugajs/addons/duration";
 
 declare module "yugajs" {
   export namespace yuga {
-    export interface DiffOptions {
+    export interface PreciseDiffExactOptions extends DiffOptions {
       /**
        * Use Temporal's calendar arithmetic (`ZonedDateTime#until` totaled in the unit) instead of
-       * Day.js's algorithm: Jan 31 to Feb 29 is exactly 1 month. Needs the `precise-diff` addon,
-       * without it the option is ignored.
+       * Day.js's algorithm: Jan 31 to Feb 29 is exactly 1 month. It is the `precise-diff` addon's,
+       * `diff` takes it with the addon only.
        */
       exact?: boolean;
     }
+
+    /**
+     * The units `preciseDiff`'s `largest` and `smallest` take, in every spelling (`"M"`,
+     * `"months"`, `"DAYS"`, `"isoWeek"`): every unit but the quarter, which Temporal doesn't have
+     * (`"quarter"` is an invalid duration). The week is rounded to or counted in days.
+     */
+    export type PreciseUnit = Exclude<
+      yuga.Unit,
+      | "q"
+      | "Q"
+      | "quarter"
+      | "quarters"
+      | Capitalize<"quarter" | "quarters">
+      | Uppercase<"quarter" | "quarters">
+    >;
 
     /**
      * The options of `preciseDiff`.
@@ -19,15 +34,15 @@ declare module "yugajs" {
     export interface PreciseDiffOptions {
       /**
        * The largest unit of the duration, `"year"` by default: any spelling of a unit (`"M"`,
-       * `"months"`) but the quarter, which Temporal doesn't have.
+       * `"months"`), see `PreciseUnit`.
        */
-      largest?: yuga.Unit;
+      largest?: yuga.PreciseUnit;
 
       /**
        * The smallest unit, `"millisecond"` by default: the rest is rounded by `roundingMode`
        * (`"day"` for "1 year 2 months 3 days").
        */
-      smallest?: yuga.Unit;
+      smallest?: yuga.PreciseUnit;
 
       /**
        * How the smallest unit is rounded, Temporal's rounding modes of the signed duration:
@@ -124,6 +139,19 @@ declare module "yugajs" {
            * disagreements in the tests).
            */
           preciseDiff(other: yuga.Parsable<Ids>, object: true): yuga.PreciseDiffObject;
+
+          /**
+           * `diff` with the `exact` option: Temporal's calendar arithmetic, Jan 31 to Feb 29 is
+           * exactly 1 month. Without the addon `diff` doesn't take `exact`.
+           *
+           * @example
+           *   yuga("2024-02-29").diff("2024-01-31", "month", { exact: true }); // 1
+           */
+          diff(
+            that?: yuga.Parsable<Ids>,
+            unit?: yuga.Unit,
+            options?: boolean | yuga.PreciseDiffExactOptions
+          ): number;
         };
       };
     }
@@ -473,7 +501,7 @@ export const preciseDiff: Addon<
       this: yuga.Yuga,
       that?: yuga.Parsable,
       uglyUnit?: yuga.Unit,
-      options?: boolean | yuga.DiffOptions
+      options?: boolean | yuga.PreciseDiffExactOptions
     ): number {
       let float: boolean | undefined;
       let exact: boolean | undefined;
@@ -485,7 +513,7 @@ export const preciseDiff: Addon<
       // NOTE: Time units (and a missing or unknown unit) are the same exact time (or `NaN`), the
       // diff addon's.
       if (!exact || !unit || !"dwMqy".includes(unit))
-        return inheritedDiff.f.call(this, that, uglyUnit, options);
+        return inheritedDiff.f!.call(this, that, uglyUnit, options);
 
       const other = factory.isYuga(that) ? that : factory(that);
       // NOTE: In the zone and chronology of this one.

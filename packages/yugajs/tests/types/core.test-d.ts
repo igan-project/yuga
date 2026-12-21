@@ -1,4 +1,4 @@
-import { test } from "vitest";
+import { expectTypeOf, test } from "vitest";
 /*
  * Core's types as an app sees them: `dist` through the package's `exports`, without the
  * repository's `paths` to `src` or its `src/declarations`. Every exported type and every member of
@@ -132,20 +132,26 @@ const mutable: yuga.Mutable = <yuga.Mutable>day.clone();
 
 // The factory.
 yuga();
+// @ts-expect-error -- A format needs yugajs/addons/custom-parse-format, without it the date is invalid.
 yuga("15/05/2024", "DD/MM/YYYY");
+// @ts-expect-error -- Same, a list of formats.
 yuga("15/05/2024", ["DD/MM/YYYY", "YYYY-MM-DD"], "en", true);
+// @ts-expect-error -- Same, strict.
 yuga("15/05/2024", "DD/MM/YYYY", true);
 yuga("2024-05-15", { utc: true });
 const isYuga: boolean = yuga.isYuga(day);
 yuga.unix(1715768400);
 yuga.unix(1715768400n);
 yuga.tz("2024-05-15 10:20", "Asia/Tokyo");
+// @ts-expect-error -- A format needs yugajs/addons/custom-parse-format.
 yuga.tz("15/05/2024", "DD/MM/YYYY", "Asia/Tokyo");
 const guess: string = yuga.tz.guess();
 yuga.tz.setDefault("Europe/Paris");
 yuga.tz.setDefault();
 yuga.utc();
+// @ts-expect-error -- A format needs yugajs/addons/custom-parse-format.
 yuga.utc("2024-05-15", "YYYY-MM-DD", "en", true);
+// @ts-expect-error -- Same, a list of formats.
 yuga.utc("15/05/2024", ["DD/MM/YYYY", "YYYY-MM-DD"], "en", true);
 const global: string = withFormat.locale();
 const set: string = withFormat.locale("en-work", locale);
@@ -613,3 +619,94 @@ export function genericFactory<F extends typeof combinedA>(given: F) {
 export function genericRoot<F extends typeof combinedA>(given: F) {
   return yuga(given);
 }
+
+// Core's types are exactly what core does (#492).
+test("core types, options, units and values of a call", () => {
+  // `format` and `strict` are options of yugajs/addons/custom-parse-format: without it they do nothing.
+  // @ts-expect-error -- No `format` option in core.
+  yuga("2024", { format: "YYYY" });
+  // @ts-expect-error -- No `strict` option in core.
+  yuga("2024-02-30", { strict: true });
+  yuga("2024", { utc: true, zone: "UTC" });
+
+  // The spellings a unit has in types: lower, Capitalized and UPPER case, a bigint is its number.
+  const spellings: yuga.Unit[] = ["H", "S", "W", "Y", "MS", "Q", "ISOWEEK", "ISOWEEKS", "MONTHS"];
+  for (const unit of spellings) yuga().add(1, unit).subtract(1n, unit);
+  yuga().add(1n, "d");
+  yuga().subtract(1n, "d");
+  // @ts-expect-error -- Read in any case at runtime, but only these spellings are typed.
+  yuga().add(1, "mONTH");
+  // @ts-expect-error -- A bigint is a number, a string isn't a value.
+  yuga().add("1", "d");
+
+  // The class of an instance is typed, `constructor.f` is the factory it belongs to.
+  expectTypeOf(yuga().constructor.f).toEqualTypeOf<yuga.Factory>();
+  expectTypeOf(yuga.with(bounds)().constructor.f).toEqualTypeOf<yuga.Factory<"bounds">>();
+  expectTypeOf(yuga().constructor.create(0, undefined)).toEqualTypeOf<yuga.Yuga>();
+
+  // `with` takes `[addon, config]` with a config that may be `undefined` when the addon accepts it.
+  const maybe: { rounding: (value: number) => number } | undefined = Math.random()
+    ? { rounding: Math.round }
+    : undefined;
+  yuga.with([relativeTime, maybe]);
+  // @ts-expect-error -- An addon that takes no config has none to give, not even `undefined`.
+  yuga.with([recurrence, undefined]);
+  // @ts-expect-error -- A bare object (the old `with(addon, config)`) is no entry.
+  yuga.with(relativeTime, { rounding: Math.round });
+});
+
+test("core types, the internals", () => {
+  // The state of the class is internal, the factory of it isn't.
+  expectTypeOf(Yuga.f).toEqualTypeOf<yuga.Factory>();
+  // @ts-expect-error -- `$` is internal, hidden from the published types.
+  void Yuga.$;
+  // @ts-expect-error -- `s` is internal.
+  void Yuga.s;
+  // @ts-expect-error -- `a` is internal.
+  void Yuga.a;
+
+  // `previous` is typed by the name of the method, `undefined` when none has it.
+  const previous = yuga.$.previous("add");
+
+  expectTypeOf(previous.f).toEqualTypeOf<yuga.Yuga["add"] | undefined>();
+  // @ts-expect-error -- Not a method.
+  yuga.$.previous("bogus");
+  // @ts-expect-error -- Not a method (a property).
+  yuga.$.previous("constructor");
+
+  // `handlers` are keyed by a constructor, typed with its instances.
+  class Amount {
+    constructor(readonly value: number) {}
+  }
+  yuga.$.handlers.set(Amount, {
+    add: (instance, amount, sign) => {
+      expectTypeOf(amount).toEqualTypeOf<Amount>();
+
+      return instance.add(amount.value * sign);
+    },
+  });
+  yuga.$.handlers.set(BigInt, { parse: () => 0 });
+  // @ts-expect-error -- The value is an `Amount`.
+  yuga.$.handlers.set(Amount, {
+    add: (instance, amount: Date, sign) => instance.add(amount.getTime() * sign),
+  });
+  // @ts-expect-error -- A number is no constructor.
+  yuga.$.handlers.set(1, {});
+  expectTypeOf(yuga.$.handlers.get(Amount)).toEqualTypeOf<yuga.Handler<Amount> | undefined>();
+  yuga.$.handlers.delete(Amount);
+  expectTypeOf(yuga.$.handlers.has(Amount)).toEqualTypeOf<boolean>();
+
+  // `number` reads what addons pass it: numbers, bigints, strings, nothing and anything with a
+  // number to read (a duration, an instance).
+  expectTypeOf(yuga.$.number)
+    .parameter(0)
+    .toEqualTypeOf<
+      number | bigint | string | null | undefined | { readonly valueOf: () => number }
+    >();
+  yuga.$.number(yuga());
+  yuga.$.number(1n);
+  // @ts-expect-error -- An object without a number isn't what it reads.
+  yuga.$.number({});
+  // @ts-expect-error -- A boolean isn't either.
+  yuga.$.number(true);
+});

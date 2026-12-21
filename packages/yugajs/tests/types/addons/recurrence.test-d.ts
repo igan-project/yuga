@@ -368,3 +368,87 @@ test("addons/recurrence types, a language pack merges over a locale by name", ()
   expectTypeOf(withRule.locale("fr", pack)).toEqualTypeOf<string>();
   expectTypeOf(withRule.locale("fr", pack, true)).toEqualTypeOf<string | null>();
 });
+
+// `frequency` takes the frequencies and the units a rule reads, in any case.
+export const frequencies: yugaType.RecurrenceFrequencyInput[] = [
+  "yearly",
+  "WEEKLY",
+  "Daily",
+  "year",
+  "Months",
+  "isoWeeks",
+  "w",
+  "W",
+  "M",
+  "m",
+  "d",
+  "h",
+  "s",
+];
+yuga.recurrence({ frequency: "DAYS" });
+// @ts-expect-error -- a rule has no quarter.
+yuga.recurrence({ frequency: "quarter" });
+// @ts-expect-error -- a rule has no millisecond.
+yuga.recurrence({ frequency: "millisecond" });
+// @ts-expect-error -- the date is not a period.
+yuga.recurrence({ frequency: "D" });
+// @ts-expect-error -- the quarter is not a frequency.
+yuga.recurrence({ frequency: "Q" });
+// @ts-expect-error -- not a frequency.
+yuga.recurrence({ frequency: "fortnightly" });
+
+// `duration` takes milliseconds, ISO 8601 text, parts of the weeks to the milliseconds, or a duration.
+yuga.recurrence({ frequency: "day", duration: "PT1H30M" });
+yuga.recurrence({ frequency: "day", duration: "p2w" });
+yuga.recurrence({ frequency: "day", duration: { days: 1, Hours: 2, ms: 5 } });
+yuga.recurrence({ frequency: "day", duration: yuga.duration({ hours: 1 }) });
+yuga.recurrence({ frequency: "day", duration: null });
+// @ts-expect-error -- not text of a duration.
+yuga.recurrence({ frequency: "day", duration: "nonsense" });
+// @ts-expect-error -- not a unit of a duration.
+yuga.recurrence({ frequency: "day", duration: { bogus: 1 } });
+// @ts-expect-error -- years have no fixed length.
+yuga.recurrence({ frequency: "day", duration: { years: 1 } });
+// @ts-expect-error -- not a number of a part.
+yuga.recurrence({ frequency: "day", duration: { hours: "1" } });
+// @ts-expect-error -- any object is not a duration.
+yuga.recurrence({ frequency: "day", duration: new Date() });
+
+test("addons/recurrence types, the options take the factory's inputs", () => {
+  const withInputs = base.with(recurrence, inputs);
+
+  withInputs.recurrence({
+    frequency: "daily",
+    start: [2024, 5, 1],
+    until: [2024, 5, 1],
+    dates: [[2024, 5, 2]],
+    except: [[2024, 5, 3]],
+  });
+  withInputs
+    .recurrence({ frequency: "daily" })
+    .with({ until: [2024, 5, 1], except: [[2024, 5, 3]] });
+  expectTypeOf<
+    yugaType.RecurrenceOptions<number, number, number, number, "inputs">["until"]
+  >().toEqualTypeOf<yugaType.Parsable<"inputs"> | undefined>();
+
+  // @ts-expect-error -- arrays are the inputs addon's.
+  yuga.recurrence({ frequency: "daily", until: [2024, 5, 1] });
+  // @ts-expect-error -- arrays are the inputs addon's.
+  yuga.recurrence({ frequency: "daily", start: [2024, 5, 1] });
+  // @ts-expect-error -- arrays are the inputs addon's.
+  yuga.recurrence({ frequency: "daily", dates: [[2024, 5, 2]] });
+  // @ts-expect-error -- arrays are the inputs addon's.
+  yuga.recurrence({ frequency: "daily", except: [[2024, 5, 3]] });
+});
+
+test("addons/recurrence types, any rule is a rule of any factory", () => {
+  const withInputs = base.with(recurrence, inputs);
+  const plain: yugaType.AnyRecurrence = withInputs.recurrence({ frequency: "daily" });
+  const timed: yugaType.AnyRecurrence = rule;
+
+  expectTypeOf(plain.options).toBeObject();
+  expectTypeOf(timed.count()).toBeNumber();
+  // @ts-expect-error -- not a rule.
+  const bogus: yugaType.AnyRecurrence = { options: {} };
+  void bogus;
+});

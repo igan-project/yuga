@@ -344,11 +344,14 @@ export const describeSanity = (
 
     it("should return the right kind of value from the factory", () => {
       expect(yuga()).toBeInstanceOf(Yuga);
+      // @ts-expect-error A format needs `customParseFormat`, which these addons lack: it is invalid.
       expect(yuga(0, "x")).toBeInstanceOf(Yuga);
       expect(yuga(0, { utc: true })).toBeInstanceOf(Yuga);
+      // @ts-expect-error A format needs `customParseFormat`, which these addons lack: it is invalid.
       expect(yuga("2024", "YYYY", "fr")).toBeInstanceOf(Yuga);
       expect(yuga.unix(0)).toBeInstanceOf(Yuga);
       expect(yuga.tz(0, "UTC")).toBeInstanceOf(Yuga);
+      // @ts-expect-error A format needs `customParseFormat`, which these addons lack: it is invalid.
       expect(yuga.tz("2024", "YYYY", "UTC")).toBeInstanceOf(Yuga);
       expect(new Yuga({ parsable: 0 })).toBeInstanceOf(Yuga);
       expect(yuga.locale()).toBeTypeOf("string");

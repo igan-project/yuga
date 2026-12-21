@@ -150,7 +150,7 @@ const allDayMonday = () =>
   makeRule({ frequency: "weekly", byDay: ["monday"], allDay: true }, "2024-01-01");
 const allDayUntil = (day: "monday" | "tuesday") =>
   makeRule({ frequency: "weekly", byDay: [day], allDay: true, until: "2024-06-01" }, "2024-01-01");
-const timedMonday = (duration = "PT1H") =>
+const timedMonday = (duration: core.RecurrenceIsoDuration = "PT1H") =>
   makeRule({ frequency: "weekly", byDay: ["monday"], duration }, "2024-01-01 10:00");
 const bothPaths = (a: Rule, b: Rule) => {
   const result = [a.conflicts(b)];
@@ -526,7 +526,7 @@ describe("conflicts", () => {
       for (const result of bothPaths(day, next)) expect(result.conflict).toBe(false);
     });
 
-    it.each([
+    it.each(<[string, string, Partial<core.RecurrenceOptions>][]>[
       ["America/New_York", "2024-11-03 00:00", { allDay: true }],
       ["America/New_York", "2024-11-03 00:00", { duration: "P1D" }],
       ["Pacific/Chatham", "2024-04-07 00:00", { allDay: true }],
@@ -588,7 +588,7 @@ describe("conflicts", () => {
       }
     );
 
-    it.each(["P340D", "P365D", "P366D"])(
+    it.each(<core.RecurrenceIsoDuration[]>["P340D", "P365D", "P366D"])(
       "should decide a rule of a %s duration that meets a later one, in a zone and in UTC",
       (duration) => {
         for (const zone of ["America/New_York", "UTC"]) {
@@ -2668,7 +2668,12 @@ const checkEnd = (options: core.RecurrenceOptions, start: core.Yuga) => {
     expect(result.at?.$e ?? null).toBe(wanted ? epoch : null);
   }
 };
-const windowOf = (time: string, duration: string, count: number, zone = "UTC") =>
+const windowOf = (
+  time: string,
+  duration: core.RecurrenceIsoDuration,
+  count: number,
+  zone = "UTC"
+) =>
   yuga.recurrence(
     { frequency: "daily", count, duration, maximumOccurrences: 5000 },
     yuga.tz(`2024-01-01 ${time}`, zone)
@@ -2928,7 +2933,7 @@ describe("conflicts of windows that touch", () => {
       // NOTE: A pair that is generated, one that is calculated, the same as the other.
       for (const count of [3, 60]) {
         const a = windowOf("09:00", "PT1H", count);
-        const b = windowOf(time, duration, count);
+        const b = windowOf(time, <core.RecurrenceIsoDuration>duration, count);
 
         for (const [x, y] of [
           [a, b],

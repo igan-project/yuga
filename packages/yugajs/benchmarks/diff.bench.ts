@@ -1,11 +1,12 @@
 import { diff } from "yugajs/addons/diff";
+import { preciseDiff } from "yugajs/addons/precise-diff";
 import utc from "dayjs/plugin/utc.js";
 import timezone from "dayjs/plugin/timezone.js";
 import { describe, test } from "vitest";
 import { batch, compare, dateFns, fixtures, instances, libraries } from "./libraries.js";
 
 const { yuga: base, DateTime, dayjs, moment } = libraries;
-const yuga = base.with(diff);
+const yuga = base.with(diff, preciseDiff);
 const {
   TZDate,
   differenceInDays,

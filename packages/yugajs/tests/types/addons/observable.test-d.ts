@@ -45,6 +45,8 @@ test("addons/observable is an RxJS interop observable", () => {
 
   expectTypeOf(day).toExtend<InteropObservable>();
   expectTypeOf(day[Symbol.observable]()).toExtend<Subscribable>();
+  expectTypeOf(day["@@observable"]).toBeFunction();
+  expectTypeOf(yuga.every("second")["@@observable"]).toBeFunction();
 });
 
 test("addons/observable types, a factory without the addon has none of its members", () => {

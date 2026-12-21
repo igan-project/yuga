@@ -2083,7 +2083,7 @@ describe("Recurrence rules with durations (#302)", () => {
   });
 
   it("should end each interval at the start plus the rule's duration across a DST change", () => {
-    for (const duration of ["P1D", "PT24H", "P2DT1H"]) {
+    for (const duration of <core.RecurrenceIsoDuration[]>["P1D", "PT24H", "P2DT1H"]) {
       const daily = yuga.recurrence(
         { frequency: "daily", duration },
         yuga.tz("2024-03-08 12:00", "America/New_York")

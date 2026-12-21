@@ -333,10 +333,11 @@ const scaled = (
 ): number =>
   (typeof value === "number"
     ? value
-    : // NOTE: `null` and a boolean aren't numbers here (core's `number` reads them as 0 and 1).
+    : // NOTE: `null` and a boolean aren't numbers here (core's `number` reads them as 0 and 1); a
+      // `DurationObject` has no number, which `Number` reads as `NaN` too.
       value === null || typeof value === "boolean"
       ? NaN
-      : factory.$.number(value)) * lengthOf(unit, factory);
+      : factory.$.number(<string | Duration | undefined>value)) * lengthOf(unit, factory);
 
 // oxlint-disable-next-line typescript/no-unsafe-declaration-merging
 interface Duration extends yugaType.DurationMembers<"duration"> {}
@@ -885,7 +886,7 @@ export const duration: Addon<undefined, Id> = defineAddon<undefined, Id>(
         value: yugaType.DurationInput | undefined,
         unit?: yugaType.DurationUnit
       ) {
-        return method.f.call(this, own(value), unit);
+        return Reflect.apply(method.f!, this, [own(value), unit]);
       };
     }
 

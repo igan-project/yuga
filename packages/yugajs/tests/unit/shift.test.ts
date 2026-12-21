@@ -289,6 +289,14 @@ describe("Day", () => {
     );
   });
 
+  it("should start a month whose first day the time zone skips at the first moment after the gap", () => {
+    const value = yuga.shifted(Date.UTC(2011, 11, 30, 10), { month: 30 }, { zone: "Pacific/Apia" });
+
+    expect(iso(value.startOf("month"))).toBe("2011-12-30T10:00:00.000Z");
+    expect(value.startOf("month").date()).toBe(2);
+    expect(value.date()).toBe(2);
+  });
+
   it("should start a day at its own start where the same wall clock as UTC is out of range", () => {
     const value = yuga.shifted("+275760-09-13T06:00", { day: "05:00" }, { zone: "Asia/Tokyo" });
 
@@ -650,7 +658,9 @@ describe("Properties", () => {
       expect(value.startOf("year").year()).toBe(value.year());
       expect(value.startOf("year").month()).toBe(0);
       expect(value.startOf("year").date()).toBe(1);
-      expect(value.startOf("month").date()).toBe(1);
+      // NOTE: The start day can be one the zone skips (Samoa's December 30, 2011): the month then
+      // starts at the first moment after the gap, the shifted month's second date.
+      expect(value.startOf("month").date()).toBeLessThanOrEqual(2);
       expect(value.startOf("quarter").month() % 3).toBe(0);
       expect(value.startOf("day").hour()).toBeLessThanOrEqual(1);
       expect(value.startOf("month").month()).toBe(value.month());

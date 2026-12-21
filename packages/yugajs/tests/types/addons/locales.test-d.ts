@@ -88,3 +88,24 @@ test("addons/locales types, locale.load loads the word packs of a language", asy
   // NOTE: A partial locale is merged over the locale of the name.
   expectTypeOf(factory.locale("fr", { weekStart: 1 })).toEqualTypeOf<string>();
 });
+
+test("addons/locales types, resolveLocale takes a partial locale", () => {
+  const { resolveLocale } = factory.$;
+
+  expectTypeOf(resolveLocale)
+    .parameter(1)
+    .toEqualTypeOf<Partial<yuga.Locale<"locales">> | undefined>();
+  expectTypeOf(resolveLocale("fr")).toEqualTypeOf<
+    [name: string, locale: yuga.Locale] | undefined
+  >();
+  resolveLocale("fr", { weekStart: 1 });
+  resolveLocale("fr", { name: "fr", months: factory.en.months });
+  // @ts-expect-error -- not a field of a locale.
+  resolveLocale("fr", { bogus: 1 });
+  // @ts-expect-error -- a name is a string.
+  resolveLocale("fr", { name: 1 });
+  // @ts-expect-error -- not an object.
+  resolveLocale("fr", 1);
+  // @ts-expect-error -- not an object.
+  resolveLocale("fr", "de");
+});
