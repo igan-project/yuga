@@ -352,7 +352,7 @@ describe("Creating", () => {
     expect(iso(yuga.interval(value))).toBe(iso(value));
   });
 
-  it("should install the duration plugin", () => {
+  it("should install the duration addon", () => {
     expect(yuga.interval("2024-05-15", "2024-05-16").duration().asHours()).toBe(24);
     expect(yuga.duration({ hours: 1 }).asMinutes()).toBe(60);
   });

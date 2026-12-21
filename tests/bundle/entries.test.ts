@@ -2,7 +2,7 @@ import { type Addon, yuga as base } from "yugajs";
 import { describe, expect, it } from "vitest";
 import { addons } from "./helpers.js";
 
-// NOTE: Every addon and addon, imported through its subpath the way an app does and installed in
+// NOTE: Every addon, imported through its subpath the way an app does and installed in
 // the built core. The minifier renames variables and properties and can break a string lookup (a
 // token, a unit, a locale key) the `src` tests can't see, so each one checks a result its unit tests
 // assert, in UTC or a fixed zone so the system's time zone doesn't matter.
@@ -16,7 +16,7 @@ let yuga = base;
 
 const tested = new Set<string>();
 
-const plugin = async (name: string, install: string) => {
+const load = async (name: string, install: string) => {
   const module = <Module>await import(/* @vite-ignore */ `yugajs/addons/${name}`);
 
   expect(module[install], `${name} exports ${install}`).toBeTypeOf("function");
@@ -25,8 +25,6 @@ const plugin = async (name: string, install: string) => {
 
   return module;
 };
-
-const extension = plugin;
 
 // NOTE: `yuga.utc("…")` and `yuga.tz` instead of the system's zone.
 const utc = (input: string) => yuga.utc(input);
@@ -43,8 +41,8 @@ const iso = (days: number) => {
 
 describe("Addons", () => {
   it("advanced-format: week years, hours 1-24, Unix, zones and ordinals", async () => {
-    await extension("weeks", "weeks");
-    await extension("advanced-format", "advancedFormat");
+    await load("weeks", "weeks");
+    await load("advanced-format", "advancedFormat");
 
     expect(utc("2024-12-30").format("gggg GGGG YYYY")).toBe("2025 2025 2024");
     expect(utc("2024-05-15T00:00").format("k")).toBe("24");
@@ -54,7 +52,7 @@ describe("Addons", () => {
   });
 
   it("array-support: arrays of the date's parts", async () => {
-    const module = await extension("array-support", "arraySupport");
+    const module = await load("array-support", "arraySupport");
 
     expect(yuga.utc(<never>[2024, 4, 15, 10, 20]).toISOString()).toBe("2024-05-15T10:20:00.000Z");
     // NOTE: It exports the addon only, a wall clock is read with `yuga.$.fromWall`.
@@ -62,7 +60,7 @@ describe("Addons", () => {
   });
 
   it("big-int-support: bigint timestamps", async () => {
-    await extension("big-int-support", "bigIntSupport");
+    await load("big-int-support", "bigIntSupport");
 
     expect(yuga(1715767200000n).valueOf()).toBe(1715767200000);
     expect(yuga.unix(1715767200n).unix()).toBe(1715767200);
@@ -71,13 +69,13 @@ describe("Addons", () => {
   });
 
   it("buddhist-era: BBBB and BB", async () => {
-    await extension("buddhist-era", "buddhistEra");
+    await load("buddhist-era", "buddhistEra");
 
     expect(utc("2024-05-15").format("BBBB BB")).toBe("2567 67");
   });
 
   it("business-days: working days, the locale's weekend and holidays", async () => {
-    await extension("business-days", "businessDays");
+    await load("business-days", "businessDays");
 
     expect(utc("2024-05-17T10:00").businessAdd(1).toISOString()).toBe("2024-05-20T10:00:00.000Z");
     expect(utc("2024-05-17").locale("he-IL").businessAdd(1).format("YYYY-MM-DD")).toBe(
@@ -89,7 +87,7 @@ describe("Addons", () => {
   });
 
   it("calendar: relative days", async () => {
-    await extension("calendar", "calendar");
+    await load("calendar", "calendar");
 
     const reference = utc("2024-05-15T12:00:00");
 
@@ -102,7 +100,7 @@ describe("Addons", () => {
   });
 
   it("chronology: Persian, Hebrew and Islamic fields, moves and names", async () => {
-    await extension("chronology", "chronology");
+    await load("chronology", "chronology");
 
     const persian = utc("2024-03-20T10:20:30").chronology("persian");
 
@@ -130,7 +128,7 @@ describe("Addons", () => {
   });
 
   it("custom-chronology: a registered calendar's fields, names and arithmetic", async () => {
-    await extension("chronology", "chronology");
+    await load("chronology", "chronology");
 
     const module = <Module>await import(/* @vite-ignore */ "yugajs/addons/custom-chronology");
 
@@ -176,7 +174,7 @@ describe("Addons", () => {
   });
 
   it("custom-parse-format: formats, locales and strict parsing", async () => {
-    await extension("custom-parse-format", "customParseFormat");
+    await load("custom-parse-format", "customParseFormat");
 
     expect(+yuga("15 mai 2024", "D MMMM YYYY", "fr")).toBe(+yuga("2024-05-15"));
     expect(yuga.utc("2024-05-15 10:20 PM", "YYYY-MM-DD hh:mm A").toISOString()).toBe(
@@ -187,14 +185,14 @@ describe("Addons", () => {
   });
 
   it("day-of-year", async () => {
-    await extension("day-of-year", "dayOfYear");
+    await load("day-of-year", "dayOfYear");
 
     expect(utc("2024-12-31").dayOfYear()).toBe(366);
     expect(utc("2024-05-15").dayOfYear(100).format("YYYY-MM-DD")).toBe("2024-04-09");
   });
 
   it("is-between: units and inclusivity", async () => {
-    await extension("is-between", "isBetween");
+    await load("is-between", "isBetween");
 
     const date = utc("2024-05-15T00:00:00");
 
@@ -206,7 +204,7 @@ describe("Addons", () => {
   });
 
   it("is-dst: summer, winter and fixed offsets", async () => {
-    await extension("is-dst", "isDST");
+    await load("is-dst", "isDST");
 
     expect(yuga.tz("2024-07-01T12:00", "America/New_York").isDST()).toBe(true);
     expect(yuga.tz("2024-01-01T12:00", "America/New_York").isDST()).toBe(false);
@@ -215,7 +213,7 @@ describe("Addons", () => {
   });
 
   it("is-leap-year", async () => {
-    await extension("is-leap-year", "isLeapYear");
+    await load("is-leap-year", "isLeapYear");
 
     expect([2024, 2023, 1900, 2000].map((year) => utc(`${year}-05-15`).isLeapYear())).toEqual([
       true,
@@ -226,7 +224,7 @@ describe("Addons", () => {
   });
 
   it("is-today: today, tomorrow and yesterday", async () => {
-    await extension("is-today", "isToday");
+    await load("is-today", "isToday");
 
     const now = yuga();
 
@@ -238,7 +236,7 @@ describe("Addons", () => {
   });
 
   it("iso: bracketed time zones", async () => {
-    await extension("iso", "iso");
+    await load("iso", "iso");
 
     const parsed = yuga("2024-05-15T10:20:30+02:00[Europe/Paris]");
 
@@ -248,7 +246,7 @@ describe("Addons", () => {
   });
 
   it("locale-data: the instance's locale data", async () => {
-    await extension("locale-data", "localeData");
+    await load("locale-data", "localeData");
 
     const data = yuga().localeData();
 
@@ -259,7 +257,7 @@ describe("Addons", () => {
   });
 
   it("localized-format: L, LL, LLL and LLLL", async () => {
-    await extension("localized-format", "localizedFormat");
+    await load("localized-format", "localizedFormat");
 
     expect(utc("2024-05-15T13:05").format("L | LL | LT | LTS")).toBe(
       "05/15/2024 | May 15, 2024 | 1:05 PM | 1:05:00 PM"
@@ -269,7 +267,7 @@ describe("Addons", () => {
   });
 
   it("object-support: objects of the date's parts", async () => {
-    await extension("object-support", "objectSupport");
+    await load("object-support", "objectSupport");
 
     expect(yuga.utc(<never>{ year: 2024, month: 4, day: 15, hour: 10 }).toISOString()).toBe(
       "2024-05-15T10:00:00.000Z"
@@ -280,7 +278,7 @@ describe("Addons", () => {
   });
 
   it("plain-date-support: Temporal.PlainDate and PlainDateTime", async () => {
-    await extension("plain-date-support", "plainDateSupport");
+    await load("plain-date-support", "plainDateSupport");
 
     expect(yuga(Temporal.PlainDate.from("2024-05-15")).format("YYYY-MM-DD")).toBe("2024-05-15");
     expect(yuga.utc(Temporal.PlainDateTime.from("2024-05-15T10:20")).toISOString()).toBe(
@@ -289,7 +287,7 @@ describe("Addons", () => {
   });
 
   it("plural-get-set: hours(), years(2020)", async () => {
-    await extension("plural-get-set", "pluralGetSet");
+    await load("plural-get-set", "pluralGetSet");
 
     const date = utc("2024-05-15T10:20:30");
 
@@ -298,7 +296,7 @@ describe("Addons", () => {
   });
 
   it("pre-parse-post-format: a locale's preparse and postformat", async () => {
-    await extension("pre-parse-post-format", "preParsePostFormat");
+    await load("pre-parse-post-format", "preParsePostFormat");
 
     const digits = "٠١٢٣٤٥٦٧٨٩";
 
@@ -319,7 +317,7 @@ describe("Addons", () => {
   });
 
   it("relative-time: from, to and locales", async () => {
-    await extension("relative-time", "relativeTime");
+    await load("relative-time", "relativeTime");
 
     expect(utc("2024-05-15").from(utc("2024-05-16"))).toBe("a day ago");
     expect(utc("2024-05-15").to(utc("2024-05-16"))).toBe("in a day");
@@ -328,7 +326,7 @@ describe("Addons", () => {
   });
 
   it("subscribable: subscribers hear the instances made from an instance", async () => {
-    await extension("subscribable", "subscribable");
+    await load("subscribable", "subscribable");
 
     const calls: string[] = [];
     const start = utc("2024-05-15");
@@ -344,7 +342,7 @@ describe("Addons", () => {
   });
 
   it("round: round, floor and ceil to increments of units", async () => {
-    await extension("round", "round");
+    await load("round", "round");
 
     const date = utc("2024-05-15T10:07:30");
 
@@ -360,7 +358,7 @@ describe("Addons", () => {
   });
 
   it("precise-diff: calendar aware durations, an object and words", async () => {
-    await extension("precise-diff", "preciseDiff");
+    await load("precise-diff", "preciseDiff");
 
     const date = utc("2025-03-01T10:00:00");
 
@@ -386,13 +384,13 @@ describe("Addons", () => {
   });
 
   it("to-array", async () => {
-    await extension("to-array", "toArray");
+    await load("to-array", "toArray");
 
     expect(utc("2024-05-15T10:20:30.040").toArray()).toEqual([2024, 4, 15, 10, 20, 30, 40]);
   });
 
   it("to-object", async () => {
-    await extension("to-object", "toObject");
+    await load("to-object", "toObject");
 
     expect(utc("2024-05-15T10:20:30.040").toObject()).toEqual({
       years: 2024,
@@ -406,7 +404,7 @@ describe("Addons", () => {
   });
 
   it("weeks: week years and weeks", async () => {
-    await extension("weeks", "weeks");
+    await load("weeks", "weeks");
 
     expect(utc("2024-12-30").weekYear()).toBe(2025);
     expect(utc("2024-05-15").week()).toBe(20);
@@ -415,8 +413,8 @@ describe("Addons", () => {
 
 describe("Addons that read other addons", () => {
   it("duration: units, ISO strings and humanize", async () => {
-    await extension("relative-time", "relativeTime");
-    await plugin("duration", "duration");
+    await load("relative-time", "relativeTime");
+    await load("duration", "duration");
 
     expect(yuga.duration({ hours: 1, minutes: 30 }).asMinutes()).toBe(90);
     expect(yuga.duration("P1DT2H").hours()).toBe(2);
@@ -425,7 +423,7 @@ describe("Addons that read other addons", () => {
   });
 
   it("duration-format: a duration in words with Intl.DurationFormat", async () => {
-    await plugin("duration-format", "durationFormat");
+    await load("duration-format", "durationFormat");
 
     expect(yuga.duration({ hours: 1, minutes: 30 }).toLocaleString({ style: "long" })).toBe(
       "1 hour, 30 minutes"
@@ -436,7 +434,7 @@ describe("Addons that read other addons", () => {
   });
 
   it("interval: ISO intervals, set operations and ranges", async () => {
-    await plugin("interval", "interval");
+    await load("interval", "interval");
 
     const value = yuga.interval("2024-05-15T10:00Z/PT2H");
 
@@ -456,7 +454,7 @@ describe("Addons that read other addons", () => {
   });
 
   it("locale-data: months, weekdays and meridiems", async () => {
-    await plugin("locale-data", "localeData");
+    await load("locale-data", "localeData");
 
     expect(yuga.localeData().months().slice(0, 2)).toEqual(["January", "February"]);
     expect(yuga.localeData().weekdaysShort()).toHaveLength(7);
@@ -464,14 +462,14 @@ describe("Addons that read other addons", () => {
   });
 
   it("min-max: the earliest and latest", async () => {
-    await plugin("min-max", "minMax");
+    await load("min-max", "minMax");
 
     expect(yuga.max(utc("2024-05-15"), utc("2024-05-16")).format("YYYY-MM-DD")).toBe("2024-05-16");
     expect(yuga.min(utc("2024-05-15"), utc("2024-05-16")).format("YYYY-MM-DD")).toBe("2024-05-15");
   });
 
   it("parse-zone: the offset of the string", async () => {
-    await plugin("parse-zone", "parseZone");
+    await load("parse-zone", "parseZone");
 
     expect(yuga.parseZone("2024-05-15T10:20:00+05:30").format()).toBe("2024-05-15T10:20:00+05:30");
     expect(yuga.parseZone("2024-05-15T10:20:00").isUTC()).toBe(true);
@@ -483,8 +481,8 @@ describe("Addons that read other addons", () => {
   });
 
   it("observable: clocks and recurrence rules as sources", async () => {
-    await plugin("recurrence", "recurrence");
-    await plugin("observable", "observable");
+    await load("recurrence", "recurrence");
+    await load("observable", "observable");
 
     const clock = yuga.every("minute", { zone: "UTC" });
     const rule = yuga.recurrence(
@@ -498,7 +496,7 @@ describe("Addons that read other addons", () => {
   });
 
   it("parse-format: the format of a string", async () => {
-    await plugin("parse-format", "parseFormat");
+    await load("parse-format", "parseFormat");
 
     expect(yuga.parseFormat("Thursday, February 6th, 2014 9:20pm")).toBe(
       "dddd, MMMM Do, YYYY h:mma"
@@ -510,7 +508,7 @@ describe("Addons that read other addons", () => {
   });
 
   it("shift: years, months, days and weeks that start elsewhere", async () => {
-    await plugin("shift", "shift");
+    await load("shift", "shift");
 
     const date = yuga.shifted(
       "2024-08-12T03:00:00",
@@ -528,7 +526,7 @@ describe("Addons that read other addons", () => {
   });
 
   it("recurrence: RFC 5545 rules", async () => {
-    await plugin("recurrence", "recurrence");
+    await load("recurrence", "recurrence");
 
     const rule = yuga.recurrence(
       "DTSTART;TZID=America/New_York:19970902T090000\nRRULE:FREQ=MONTHLY;BYDAY=-2MO;COUNT=2"

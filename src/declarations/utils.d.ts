@@ -57,8 +57,8 @@ declare module "yugajs" {
       /**
        * The locale name to give `Intl`: the name when `Intl` has data for it, otherwise `"en"`. A
        * custom locale (`"custom"`) or a malformed name (`"x_y"`, which `Intl` throws for) is
-       * English everywhere, rather than the host's locale where `Intl` falls back to it. Addons and
-       * addons pass it to every `Intl` constructor. `of` is the constructor whose data is checked
+       * English everywhere, rather than the host's locale where `Intl` falls back to it. Addons
+       * pass it to every `Intl` constructor. `of` is the constructor whose data is checked
        * (`Intl.DurationFormat`…), `Intl.DateTimeFormat` by default.
        */
       readonly intlName: (
@@ -275,7 +275,7 @@ declare module "yugajs" {
 
       /**
        * Adds a format token, or replaces one: `format` calls `formatter` with the instance and its
-       * locale. This is how addons and addons add tokens (e.g. `k`, the hour from 1 to 24):
+       * locale. This is how addons add tokens (e.g. `k`, the hour from 1 to 24):
        *
        * ```ts
        * yuga.$.formatToken("k", ({ h }) => h || 24);

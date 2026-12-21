@@ -431,7 +431,7 @@ describe("preciseDiff", () => {
         expect(date.preciseDiff("2024-01-01", options).asMilliseconds()).toBeNaN();
     });
 
-    it("should install the duration plugin", () => {
+    it("should install the duration addon", () => {
       expect(yuga.isDuration(yuga.utc("2024-05-15").preciseDiff("2024-05-14"))).toBe(true);
     });
 

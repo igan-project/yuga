@@ -3556,7 +3556,7 @@ describe("Durations (#302)", () => {
     expect(b.between("2023-12-31", "2024-01-08")).toHaveLength(1);
   });
 
-  describe("without the duration plugin", () => {
+  describe("without the duration addon", () => {
     it("should read the same inputs as the same ISO text", () => {
       const fresh = core.with(recurrence);
 
@@ -3590,7 +3590,7 @@ describe("Durations (#302)", () => {
     });
   });
 
-  describe("without the interval plugin", () => {
+  describe("without the interval addon", () => {
     it("should have no `intervals` and not throw", () => {
       const fresh = core.with(recurrence);
 

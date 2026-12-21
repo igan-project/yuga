@@ -968,7 +968,8 @@ const make = (Class: typeof Yuga, parent?: typeof Yuga): yuga.Factory => {
               const { warn } = console;
 
               warn(
-                `yugajs: "${addon.name}" threw when installed, it is left out of \`with\`.`,
+                `yugajs: ${addon.name ? `"${addon.name}"` : "an addon"} threw when installed, it is left out of \`with\`.`,
+                addon,
                 error
               );
             }

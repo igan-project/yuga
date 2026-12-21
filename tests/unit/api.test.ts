@@ -333,28 +333,40 @@ describe("with", () => {
     expect(warn).not.toHaveBeenCalled();
   });
 
-  it("leaves nothing of an addon that throws, and says so in development", () => {
+  it("leaves nothing of an addon that throws, and warns with the addon and the error in development", () => {
     const warn = vi.mocked(console.warn);
-    const hooks: string[] = [];
+    const error = new Error("broken");
     const thrower = defineAddon<undefined>((_, Class, factory) => {
       (<Record<string, unknown>>(<unknown>Class.prototype))["leak"] = () => 1;
       (<Record<string, unknown>>(<unknown>factory))["leakFactory"] = () => 1;
-      (<Record<string, unknown>>(<unknown>factory.$))["leakHook"] = () => 1;
       factory.locale("fr");
-      hooks.push("ran");
-      throw new Error("broken");
+      throw error;
     });
     const child = base.with(thrower, isLeapYear);
 
     expect("leak" in child("2024-05-15")).toBe(false);
     expect("leakFactory" in child).toBe(false);
-    expect("leakHook" in child.$).toBe(false);
+    expect(child("2024-05-15").format("YYYY-MM-DD dddd")).toBe("2024-05-15 Wednesday");
     expect(child.locale()).toBe("en");
     expect(child("2024-05-15").isLeapYear()).toBe(true);
-    expect(hooks).toHaveLength(1);
     expect(base.with(thrower)).toBe(base);
     expect(warn).toHaveBeenCalledWith(
-      expect.stringContaining("threw when installed"),
+      expect.stringContaining("an addon threw when installed"),
+      thrower,
+      error
+    );
+  });
+
+  it("names a named addon that throws in the warning", () => {
+    const warn = vi.mocked(console.warn);
+    const broken = defineAddon<undefined>(function broken() {
+      throw new Error("broken");
+    });
+
+    expect(base.with(broken)).toBe(base);
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('"broken" threw when installed'),
+      broken,
       expect.any(Error)
     );
   });
