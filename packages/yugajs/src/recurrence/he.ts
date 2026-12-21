@@ -2,7 +2,19 @@ import { type yuga } from "yugajs";
 
 export default <yuga.RecurrencePack>{
   recurrence: {
-    every: "כל {unit}",
+    // NOTE: Safari writes the unit of 1 with a word ("יום אחד"), the nouns are literal for it.
+    every: {
+      1: {
+        y: "כל שנה",
+        M: "כל חודש",
+        w: "כל שבוע",
+        d: "כל יום",
+        h: "כל שעה",
+        m: "כל דקה",
+        s: "כל שנייה",
+      },
+      other: "כל {unit}",
+    },
     weekday: "כל יום עבודה",
     on: "ב{days}",
     in: "ב{months}",
