@@ -15,7 +15,9 @@ import { interval as intervalAddon } from "@/addons/interval/index.js";
 import { fc, test } from "@fast-check/vitest";
 import { toText } from "rrule-temporal/totext";
 import { RRuleTemporal } from "rrule-temporal";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
+import { readdirSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { checkRatio, inspect, stubSystemZone } from "./helpers.js";
 
 declare global {
@@ -4008,7 +4010,9 @@ describe("humanize (#388)", () => {
       expect(text("RRULE:FREQ=DAILY;INTERVAL=3;COUNT=5")).toBe(
         "at 9:30 AM each 3 days (3 days) 5 times"
       );
-      expect(text("RRULE:FREQ=MONTHLY;BYDAY=1FR,-1FR,-2FR;BYMONTH=1,3;BYMONTHDAY=1,2,-1,-2,-3")).toBe(
+      expect(
+        text("RRULE:FREQ=MONTHLY;BYDAY=1FR,-1FR,-2FR;BYMONTH=1,3;BYMONTHDAY=1,2,-1,-2,-3")
+      ).toBe(
         "at 9:30 AM month #jan and mar @fr(1-f), fr(lastF), and fr(2-F>last) days 1st, 2th, 3 from the end, 2th>last, and last"
       );
     } finally {
@@ -6632,3 +6636,202 @@ describe("contains on a long counted rule, in any time zone", () => {
     }
   });
 });
+
+// cspell:disable
+describe("humanize in the language packs (#491)", () => {
+  const rules = [
+    "FREQ=DAILY",
+    "FREQ=WEEKLY;BYDAY=MO,WE",
+    "FREQ=MONTHLY;BYMONTHDAY=15",
+    "FREQ=MONTHLY;BYDAY=2MO",
+    "FREQ=MONTHLY;BYDAY=-1FR",
+    "FREQ=YEARLY;BYMONTH=3",
+    "FREQ=WEEKLY;INTERVAL=2",
+    "FREQ=DAILY;COUNT=10",
+    "FREQ=DAILY;UNTIL=20250301T000000Z",
+  ];
+  // NOTE: The rule is read as English in `en`, built in, and the others register their pack.
+  const expected: Record<string, string[]> = {
+    en: [
+      "every day at 9:30 AM",
+      "every week on Monday and Wednesday at 9:30 AM",
+      "every month on the 15th day of the month at 9:30 AM",
+      "every month on 2nd Monday at 9:30 AM",
+      "every month on last Friday at 9:30 AM",
+      "every year in March at 9:30 AM",
+      "every 2 weeks on Monday at 9:30 AM",
+      "every day at 9:30 AM for 10 times",
+      "every day at 9:30 AM until March 1, 2025",
+    ],
+    de: [
+      "jeden Tag um 09:30",
+      "jede Woche am Montag und Mittwoch um 09:30",
+      "jeden Monat am 15. Tag des Monats um 09:30",
+      "jeden Monat am 2. Montag um 09:30",
+      "jeden Monat am letzten Freitag um 09:30",
+      "jedes Jahr im März um 09:30",
+      "alle 2 Wochen am Montag um 09:30",
+      "jeden Tag um 09:30 insgesamt 10 Mal",
+      "jeden Tag um 09:30 bis zum 1. März 2025",
+    ],
+    fr: [
+      "chaque jour à 09:30",
+      "chaque semaine le lundi et mercredi à 09:30",
+      "chaque mois le 15e jour du mois à 09:30",
+      "chaque mois le 2e lundi à 09:30",
+      "chaque mois le dernier vendredi à 09:30",
+      "chaque année en mars à 09:30",
+      "toutes les 2 semaines le lundi à 09:30",
+      "chaque jour à 09:30 10 fois",
+      "chaque jour à 09:30 jusqu’au 1 mars 2025",
+    ],
+    es: [
+      "cada día a las 9:30",
+      "cada semana el lunes y miércoles a las 9:30",
+      "cada mes el día 15 del mes a las 9:30",
+      "cada mes el 2.º lunes a las 9:30",
+      "cada mes el último viernes a las 9:30",
+      "cada año en marzo a las 9:30",
+      "cada 2 semanas el lunes a las 9:30",
+      "cada día a las 9:30 10 veces",
+      "cada día a las 9:30 hasta el 1 de marzo de 2025",
+    ],
+    ru: [
+      "каждый день в 09:30",
+      "каждую неделю по понедельникам и средам в 09:30",
+      "каждый месяц в 15-й день месяца в 09:30",
+      "каждый месяц по 2-м понедельникам в 09:30",
+      "каждый месяц по последним пятницам в 09:30",
+      "каждый год в марте в 09:30",
+      "каждые 2 недели по понедельникам в 09:30",
+      "каждый день в 09:30 всего 10 раз",
+      "каждый день в 09:30 до 1 марта 2025 г.",
+    ],
+    he: [
+      "כל יום בשעה 9:30",
+      "כל שבוע ביום שני ויום רביעי בשעה 9:30",
+      "כל חודש ביום 15 בחודש בשעה 9:30",
+      "כל חודש ביום שני ה-2 בשעה 9:30",
+      "כל חודש ביום שישי האחרון בשעה 9:30",
+      "כל שנה במרץ בשעה 9:30",
+      "כל שבועיים ביום שני בשעה 9:30",
+      "כל יום בשעה 9:30 10 פעמים",
+      "כל יום בשעה 9:30 עד 1 במרץ 2025",
+    ],
+    ar: [
+      "كل يوم في الساعة 9:30 ص",
+      "كل أسبوع يوم الاثنين والأربعاء في الساعة 9:30 ص",
+      "كل شهر في اليوم 15 من الشهر في الساعة 9:30 ص",
+      "كل شهر يوم الاثنين رقم 2 في الساعة 9:30 ص",
+      "كل شهر يوم الجمعة الأخيرة في الساعة 9:30 ص",
+      "كل سنة في مارس في الساعة 9:30 ص",
+      "كل أسبوعين يوم الاثنين في الساعة 9:30 ص",
+      "كل يوم في الساعة 9:30 ص 10 مرات",
+      "كل يوم في الساعة 9:30 ص حتى 1 مارس 2025",
+    ],
+    ja: [
+      "毎日 9:30",
+      "毎週 月曜日、水曜日 9:30",
+      "毎月 15日 9:30",
+      "毎月 第2月曜日 9:30",
+      "毎月 最終金曜日 9:30",
+      "毎年 3月 9:30",
+      "2週間ごと 月曜日 9:30",
+      "毎日 9:30 10回",
+      "毎日 9:30 2025年3月1日まで",
+    ],
+    zh: [
+      "每天 09:30",
+      "每周 星期一和星期三 09:30",
+      "每个月 第15天 09:30",
+      "每个月 第2个星期一 09:30",
+      "每个月 最后一个星期五 09:30",
+      "每年 三月 09:30",
+      "每2周 星期一 09:30",
+      "每天 09:30 共10次",
+      "每天 09:30 直到2025年3月1日",
+    ],
+    hi: [
+      "हर दिन 9:30 AM पर",
+      "हर हफ़्ते सोमवार और बुधवार को 9:30 AM पर",
+      "हर महीने 15वें दिन 9:30 AM पर",
+      "हर महीने 2रे सोमवार को 9:30 AM पर",
+      "हर महीने अंतिम शुक्रवार को 9:30 AM पर",
+      "हर साल मार्च में 9:30 AM पर",
+      "हर 2 हफ़्ते सोमवार को 9:30 AM पर",
+      "हर दिन 9:30 AM पर 10 बार",
+      "हर दिन 9:30 AM पर 1 मार्च 2025 तक",
+    ],
+    pl: [
+      "codziennie o 09:30",
+      "co tydzień w poniedziałek i w środę o 09:30",
+      "co miesiąc w 15. dzień miesiąca o 09:30",
+      "co miesiąc w 2. poniedziałek o 09:30",
+      "co miesiąc w ostatni piątek o 09:30",
+      "co rok w marcu o 09:30",
+      "co 2 tygodnie w poniedziałek o 09:30",
+      "codziennie o 09:30 łącznie 10 razy",
+      "codziennie o 09:30 do 1 marca 2025",
+    ],
+  };
+
+  const textsOf = (tag: string) =>
+    rules.map((rule) =>
+      yuga
+        .recurrence(`DTSTART;TZID=UTC:20250106T093000\nRRULE:${rule}`)
+        .locale(tag)
+        .humanize({ zone: false })
+    );
+  const tags = readdirSync(fileURLToPath(new URL("../../src/recurrence", import.meta.url)))
+    .map((file) => file.replace(/\.ts$/, ""))
+    .toSorted();
+  const required = [
+    ...["every", "weekday", "on", "in", "monthDay", "yearDay", "weekNumber", "position"],
+    ...["skipBackward", "skipForward", "at", "atMinute", "atSecond", "from", "until", "count"],
+    ...["nth", "last", "toLast", "weekStart", "extraDates", "exceptDates", "and"],
+  ];
+
+  afterAll(() => {
+    for (const tag of tags) delete yuga.locales[tag];
+  });
+
+  it("should keep English's words as they were, built in", () => {
+    expect(textsOf("en")).toEqual(expected["en"]);
+  });
+
+  for (const tag of Object.keys(expected).filter((key) => key !== "en")) {
+    it(`should write the fixed rules in ${tag}`, async () => {
+      yuga.locale(tag, (await import(`@/recurrence/${tag}.js`)).default, true);
+      expect(textsOf(tag)).toEqual(expected[tag]);
+    });
+  }
+
+  it("should have a pack for every modern CLDR language but English", () => {
+    expect(tags).toHaveLength(99);
+  });
+
+  for (const tag of tags) {
+    it(`should load the ${tag} pack, with every phrase and no English`, async () => {
+      const pack = (await import(`@/recurrence/${tag}.js`)).default as core.RecurrencePack;
+
+      for (const key of required) expect(pack.recurrence, `${tag}.${key}`).toHaveProperty(key);
+
+      yuga.locale(tag, pack, true);
+
+      const text = [
+        ...textsOf(tag),
+        yuga
+          .recurrence(
+            "DTSTART;TZID=UTC:20250106T093000\nRRULE:FREQ=MONTHLY;BYMONTHDAY=-2,-3;COUNT=2"
+          )
+          .locale(tag)
+          .humanize({ zone: false, start: true }),
+      ].join(" ");
+
+      expect(text).not.toMatch(
+        /\b(every|until|times?|weekday|starting|excluding|instance|last)\b/i
+      );
+    });
+  }
+});
+// cspell:enable

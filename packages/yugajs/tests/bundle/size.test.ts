@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { brotliCompressSync } from "node:zlib";
@@ -79,6 +79,25 @@ describe("Size budgets", () => {
       );
     });
   }
+});
+
+describe("Word packs of recurrence", () => {
+  // NOTE: Each pack is a file of its own (an app pays for the languages it imports), the largest
+  // are the Slavic ones (be 761 B, pl 751 B). A pack over this is a regression or a raise on purpose.
+  const packBudget = 800;
+
+  it("should have a pack for each language, none over its budget", () => {
+    const packs = readdirSync(join(output, "recurrence")).filter((file) => file.endsWith(".js"));
+
+    expect(packs).toHaveLength(99);
+
+    const sizes = packs.map((file) => [
+      file,
+      brotliCompressSync(readFileSync(join(output, "recurrence", file))).length,
+    ]);
+
+    expect(sizes.filter(([, size]) => size! > packBudget)).toEqual([]);
+  });
 });
 
 const bundled = async (name: string, source: string) => {
