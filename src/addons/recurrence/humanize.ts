@@ -109,8 +109,8 @@ export const humanize = (
   // NOTE: WebKit's Arabic long date has a comma after the month, Chromium and Firefox don't. The
   // rule's text has the others' (`format` keeps `Intl`'s own).
   const dateTemplate = templateFor(locale, "LL");
-  const dateFormat = locale.name.startsWith("ar")
-    ? dateTemplate.replace("MMMM، ", "MMMM ")
+  const dateFormat = /^ar\b/i.test(locale.name)
+    ? dateTemplate.replace(/MMMM،\s/, "MMMM ")
     : dateTemplate;
   const date = (value: yugaType.Yuga) =>
     (<yugaType.Yuga<"format" | "locales">>value).format(dateFormat);

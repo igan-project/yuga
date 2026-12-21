@@ -6359,6 +6359,9 @@ describe("humanize (#388)", () => {
     expect(spaced(rule.locale("en").humanize({ zone: false }))).toBe(
       "every 2 months on 2nd Tuesday in March and May at 9:30 AM until December 31, 2027"
     );
+
+    // NOTE: No comma after the Arabic month, as in Chromium and Firefox (WebKit has one in `Intl`).
+    expect(spaced(rule.locale("ar-sa").humanize({ zone: false, start: true }))).not.toContain("،");
   });
 
   it("should use the connecting words and the unit words a locale supplies", () => {
