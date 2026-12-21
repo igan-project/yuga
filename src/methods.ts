@@ -16,3 +16,14 @@ export const coreMethods: Record<string, { f: Function }> = Object.create(null);
  */
 export const methodsOf = (Class: typeof Yuga): Record<string, Function> =>
   <Record<string, Function>>(<unknown>Class.prototype);
+
+/**
+ * What `yugajs/addons/augment` needs of every factory: the classes made by `with` (weakly, so a
+ * factory nobody uses is collected) and the functions to run on a class made later.
+ */
+export const augmented: {
+  /** The classes of the factories made by `with`. */
+  all: WeakRef<typeof Yuga>[];
+  /** What `augment` was given, each one runs on a class once it is installed. */
+  fns: ((Class: typeof Yuga) => void)[];
+} = { all: [], fns: [] };

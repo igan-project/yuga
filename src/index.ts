@@ -16,7 +16,7 @@ import {
   type Writable,
 } from "./internal.js";
 import { valueOfAdd } from "./manipulate.js";
-import { coreMethods, defined, methodsOf } from "./methods.js";
+import { augmented, coreMethods, defined, methodsOf } from "./methods.js";
 import { isoYear, offsetString, pad } from "./text.js";
 import { createUtils, setDefaultZone, type Settings } from "./utils.js";
 
@@ -627,9 +627,15 @@ const make = (Class: typeof Yuga, parent?: typeof Yuga): yuga.Factory => {
       }
 
       if (thrower < 0) {
-        return list.length === Class.a.length && list.every((entry, at) => entry === Class.a[at])
-          ? yuga
-          : child;
+        if (list.length === Class.a.length && list.every((entry, at) => entry === Class.a[at])) {
+          return yuga;
+        }
+
+        // NOTE: `augment` reaches the factory as the ones made before it.
+        augmented.all.push(new WeakRef(Child));
+        for (const run of augmented.fns) run(Child);
+
+        return child;
       }
 
       list = list.filter((_, at) => at !== thrower);

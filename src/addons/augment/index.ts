@@ -1,5 +1,5 @@
 import { defineAddon, type yuga, type Addon } from "yugajs";
-import { coreMethods, defined, methodsOf } from "../../methods.js";
+import { augmented, coreMethods, defined, methodsOf } from "../../methods.js";
 
 declare module "yugajs" {
   export namespace yuga {
@@ -29,10 +29,14 @@ declare module "yugajs" {
         Factory: {
           /**
            * An escape hatch that changes yuga for every factory, not the way to add features (that
-           * is `with`). Each function is called with core's class and the root factory, so every
-           * factory sees what it changes, the ones made before too (their classes extend core's),
-           * whichever factory `augment` is called on. For a local fix before a patched release, or
-           * to reshape the whole library.
+           * is `with`). Each function is called with core's class and the root factory, then with
+           * the class and the factory of every other factory, the ones made before and the ones
+           * made after (the methods addons added are on their own class, it is the way
+           * `Class.prototype.format = …` reaches them). Each class gets each function once. A
+           * factory's class is given with a prototype that keeps only what the function sets on the
+           * methods the class owns, a new method is core's. For a local fix before a patched
+           * release, or to reshape the whole library. Factories are held weakly, one nothing uses
+           * is collected.
            *
            * - A last argument that isn't a function is the options, see `AugmentOptions`.
            * - Addons can't be passed (a type error, and at runtime they're skipped): install them
@@ -121,13 +125,45 @@ export const augment: Addon<undefined, "augment"> = defineAddon<undefined, "augm
             }
           } catch {}
         };
+        // NOTE: A factory's class extends core's, so its prototype inherits what `fn` did to core's
+        // and a method `fn` wraps would be wrapped twice. `fn` is given the class with a prototype
+        // that stands in front of the real one, and only what it sets on the names the class owns
+        // (the methods addons added, which shadow core's) is kept.
+        const run = (Class: typeof core) => {
+          const { prototype } = Class;
+          const stand = Object.create(prototype);
+          // NOTE: Not a `Proxy`, a class's `prototype` is not configurable. What `fn` sets on the class
+          // itself (not its prototype) is core's run.
+          const view = Object.create(Class, { prototype: { value: stand } });
 
+          try {
+            // NOTE: A promise that rejects is reported the same, not left unhandled.
+            Promise.resolve(fn(view, Class.f)).catch(report);
+          } catch (error) {
+            report(error);
+          }
+
+          for (const key of Reflect.ownKeys(stand)) {
+            if (Object.hasOwn(prototype, key)) {
+              Object.defineProperty(prototype, key, Object.getOwnPropertyDescriptor(stand, key)!);
+            }
+          }
+        };
+
+        // NOTE: Core's class first, then the factories made before and (when they're made) after.
         try {
-          // NOTE: A promise that rejects is reported the same, not left unhandled.
           Promise.resolve(fn(core, core.f)).catch(report);
         } catch (error) {
           report(error);
         }
+        augmented.all = augmented.all.filter((ref) => {
+          const Class = ref.deref();
+
+          if (Class) run(<typeof core>(<unknown>Class));
+
+          return Class;
+        });
+        augmented.fns.push(<never>run);
       }
 
       // NOTE: Addons that wrap a method of core's class see the new one.
