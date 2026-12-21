@@ -548,7 +548,7 @@ declare module "yugajs" {
       /**
        * How long each occurrence lasts (`options.duration`, whole milliseconds):
        *
-       * - With the duration plugin installed (whichever is plugged first, it is checked when this is
+       * - With the duration addon installed (whichever is installed first, it is checked when this is
        *   read), a duration, `yuga.duration("P1DT2H")`, whose days stay days: `"P1D"` is 1 day, not
        *   24 hours. A week count reads as days (`"P2W"` is `"P14D"`, the duration's own text);
        * - Without it, the ISO 8601 text in its normal form (`"P1D"`, `"P2W"`, `"PT1H30M"`,
@@ -2321,7 +2321,7 @@ const addon: Addon<undefined> = defineAddon<undefined>((__, Yuga, factory) => {
     get duration(): yugaType.Recurrence["duration"] {
       const text = this.$r && this.$u ? this.options.duration! : null;
 
-      // NOTE: Checked at the read, not at `plug`, so the order of the plugins doesn't matter.
+      // NOTE: Checked at the read, not when installed, so the order of the addons doesn't matter.
       return <never>(
         (text && (<Partial<yugaType.Factory>>factory).duration ? factory.duration(text) : text)
       );
@@ -5318,7 +5318,10 @@ const addon: Addon<undefined> = defineAddon<undefined>((__, Yuga, factory) => {
       new Recurrence(input, start, !!strict),
     { $p: Recurrence.prototype, $x: hooks, conflicts: pairsOf }
   );
-  factory.isRecurrence = (value): value is yugaType.Recurrence => value instanceof Recurrence;
+  // NOTE: A rule of any factory, the same as `isDuration` and `isInterval`.
+  factory.isRecurrence = (value): value is yugaType.Recurrence =>
+    value instanceof Recurrence ||
+    (typeof value === "object" && !!value && "$s" in value && "$u" in value);
   (<{ interval?: { $w?: (rule: object, factory: yugaType.Factory) => void } }>(
     (<unknown>factory)
   )).interval?.$w?.(Recurrence.prototype, factory);

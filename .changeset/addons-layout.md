@@ -2,7 +2,7 @@
 "yugajs": minor
 ---
 
-**Breaking:** extensions and plugins are one kind of import, **addons**, and the import paths change. The old paths are removed with no aliases.
+**Breaking:** extensions and addons are one kind of import, **addons**, and the import paths change. The old paths are removed with no aliases.
 
 | Before                                                                                       | After                                                                                               |
 | -------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |

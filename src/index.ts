@@ -904,20 +904,28 @@ const make = (Class: typeof Yuga, parent?: typeof Yuga): yuga.Factory => {
 
   yuga.with = (...args: unknown[]) => {
     // NOTE: `with(addon, config)` or any number of addons, a config is never a function.
-    const pairs = (
-      args.length === 2 && typeof args[1] !== "function"
-        ? [<[Addon<never>, unknown]>args]
-        : args.map((addon) => <[Addon<never>, unknown]>(<unknown>[addon]))
-    ).filter(([addon]) => typeof addon === "function");
+    const pairs = <[Addon<never>, unknown][]>(
+      (args.length === 2 && typeof args[1] !== "function" ? [args] : args.map((addon) => [addon]))
+    );
     const installs = [...Class.a];
+    const visited = new Set<unknown>();
     let changed = false;
 
-    // NOTE: A dependency first, one that's installed already (with any config) stays as it is.
+    // NOTE: A dependency first, one that's installed already (with any config) stays as it is. It
+    // never throws: what isn't a function, a dependency list that isn't a list and an addon met
+    // twice (a cycle) are skipped.
     const add = (addon: Addon<never>, config?: unknown, isDependency?: boolean) => {
+      if (typeof addon !== "function" || visited.has(addon)) return;
+
+      visited.add(addon);
+
       const at = installs.findIndex(([installed]) => installed === addon);
 
       if (at < 0) {
-        for (const dependency of addon.dependencies ?? []) add(dependency, undefined, true);
+        const { dependencies } = addon;
+
+        for (const dependency of Array.isArray(dependencies) ? dependencies : [])
+          add(dependency, undefined, true);
         installs.push([addon, config]);
         changed = true;
       } else if (!isDependency && installs[at]![1] !== config) {
@@ -931,15 +939,24 @@ const make = (Class: typeof Yuga, parent?: typeof Yuga): yuga.Factory => {
     if (!changed) return yuga;
 
     // NOTE: Every factory is a subclass of core's own class with its list installed again, the
-    // parent's then the new ones, so the prototype chain stays 2 deep and nothing wraps twice.
+    // parent's then the new ones, so the prototype chain stays 2 deep and nothing wraps twice. One
+    // that throws (a class, `Map`) isn't installed.
     const Child = class extends Yuga {};
     const child = make(Child, Class);
 
-    Child.a = installs;
+    Child.a = installs.filter(([addon, config]) => {
+      try {
+        addon(<never>config, Child, child);
 
-    for (const [addon, config] of installs) addon(<never>config, Child, child);
+        return true;
+      } catch {
+        return false;
+      }
+    });
 
-    return child;
+    return Child.a.length === Class.a.length && Child.a.every((entry, at) => entry === Class.a[at])
+      ? yuga
+      : child;
   };
 
   // NOTE: A number first, a BigInt (Day.js's `bigIntSupport`) can't be multiplied by a number. It
@@ -1387,9 +1404,8 @@ declare namespace yuga {
   }
 
   /**
-   * The class of every instance, what an extension patches (`yugaClass.prototype`) and creates
-   * instances with (`yugaClass.create`). Extensions and plugins are given it, they don't have to
-   * import it.
+   * The class of every instance, what an addon patches (`yugaClass.prototype`) and creates
+   * instances with (`yugaClass.create`). Addons are given it, they don't have to import it.
    */
   export interface YugaClass {
     new (config: yuga.Config): yuga.Yuga;
@@ -1740,7 +1756,7 @@ declare namespace yuga {
 
 /**
  * Makes an addon (installed with `yuga.with`). It returns the addon as it is, the call types its
- * arguments, brands it and lists the addons it needs.
+ * arguments and lists the addons it needs (the brand of the `Addon` type exists in types only).
  */
 export const defineAddon = <TConfig>(
   addon: (config: TConfig, Class: yuga.YugaClass, factory: yuga.Factory) => void,

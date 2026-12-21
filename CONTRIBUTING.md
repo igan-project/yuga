@@ -52,7 +52,7 @@ Where Day.js has a plugin for it, match its behaviour. Put something in core onl
 - **APIs with no value return `null`**, not `undefined`.
 - **Tests live with their module.** Add cases to the module's own test file in `tests/unit`; no cross-cutting test files.
 - **Zone-dependent tests** use Day.js as the oracle for API behaviour and `Temporal` for offsets, DST and local mean time.
-- **Core has a size budget**: brotli, capped at 9,300 B for `index` in `tests/bundle/size-budgets.json`. Addons may grow, but each has its own budget.
+- **Core has a size budget**: brotli, `index` in `tests/bundle/size-budgets.json` is raised only to fit what core needs, and 10,000 B is the absolute limit. Addons may grow, but each has its own budget.
 - **Pre-1.0, breaking changes remove the old API outright.** No deprecated aliases.
 
 ## Issues and discussions

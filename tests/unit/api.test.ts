@@ -8,7 +8,7 @@ import { objectSupport } from "@/addons/object-support/index.js";
 import { relativeTime } from "@/addons/relative-time/index.js";
 import { plainDateSupport } from "@/addons/plain-date-support/index.js";
 // cspell:disable -- Month and weekday names in other languages.
-import { defineAddon, yuga as base, type yuga as yugaType } from "@/index.js";
+import { type Addon, defineAddon, yuga as base, type yuga as yugaType } from "@/index.js";
 import dayjs from "dayjs";
 import enGb from "dayjs/locale/en-gb.js";
 import es from "dayjs/locale/es.js";
@@ -253,6 +253,48 @@ describe("with", () => {
     expect(calls).toEqual([]);
     expect("isLeapYear" in base("2024-05-15")).toBe(false);
     expect(chained("2024-05-15").isLeapYear()).toBe(true);
+  });
+
+  it("never throws, what it can't install is skipped", () => {
+    const child = base.with(isLeapYear);
+    const itself: Addon<undefined> = defineAddon<undefined>(() => {});
+    const loop: Addon<undefined>[] = [];
+    const first = defineAddon<undefined>(() => {}, loop);
+    const second = defineAddon<undefined>(() => {}, [first]);
+
+    (<{ dependencies?: unknown }>itself).dependencies = [itself];
+    loop.push(second);
+
+    expect(base.with(<never>Map)).toBe(base);
+    expect(
+      base.with(
+        <never>class {
+          value = 1;
+        }
+      )
+    ).toBe(base);
+    expect(
+      child.with(
+        <never>Map,
+        <never>class {
+          value = 1;
+        }
+      )
+    ).toBe(child);
+    expect(base.with(<never>Object.assign(() => {}, { dependencies: null }))).not.toBe(base);
+    expect(base.with(<never>Object.assign(() => {}, { dependencies: 1 }))).not.toBe(base);
+    expect(base.with(<never>Object.assign(() => {}, { dependencies: [null, 1, Map] }))).not.toBe(
+      base
+    );
+    expect(base.with(itself)).not.toBe(base);
+    expect(base.with(first)).not.toBe(base);
+    expect(base.with(first)("2024-05-15").isValid()).toBe(true);
+    expect(
+      base
+        .with(isLeapYear, <never>Map)
+        .with(isDST)("2024-05-15")
+        .isLeapYear()
+    ).toBe(true);
   });
 
   it("makes the instances of a factory method belong to its factory", () => {

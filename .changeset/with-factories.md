@@ -14,7 +14,7 @@
 ```
 
 - `yuga.with(a, b, c)` and `yuga.with(a).with(b)` both work. `yuga.with(relativeTime, config)` gives the addon its config, and the same config object (`===`) on a factory that has it returns that factory. A new config replaces the old one in the new factory only.
-- Every factory has its own settings (the current locale, default time zone and default chronology, copied when it is made), hooks, format tokens, and the `Duration`, `Interval` and `Recurrence` of its addons, so what an addon adds never reaches another factory. Time zone data and the registered locales are shared by all factories.
+- Every factory has its own settings (the current locale, default time zone and default chronology, copied when it is made), hooks, format tokens, and its own `Duration` and `Recurrence` classes, so what an addon adds to them never reaches another factory. `isDuration`, `isInterval` and `isRecurrence` are true for the values of any factory. Time zone data and the registered locales are shared by all factories.
 - `yuga.with(a)` on a factory that has `a` with a config makes a child with the default config.
 - Chains of `with` are fine: each call makes a flat copy, so nothing wraps twice. (This replaces the chaining of `extend` and `plug`.)
 - An addon can list `dependencies`: `with` installs the missing ones first, with their default config (`durationFormat`, `interval` and `preciseDiff` need `duration`).

@@ -281,12 +281,12 @@ class Duration {
   // ISO text, 0 for exact time, `NaN` when years or months are involved (no fixed length).
   declare $n: number;
   $locale: string;
-  // NOTE: The factory of the duration, the class is shared by every factory.
-  $f: yugaType.Factory;
+  // NOTE: The factory of the duration, set on the prototype of the factory's own class (not on the
+  // instance: it stays plain data, `structuredClone` copies it).
+  declare $f: yugaType.Factory;
 
   constructor(input: unknown, unit: string | undefined, locale: string, factory: yugaType.Factory) {
     this.$locale = locale;
-    this.$f = factory;
 
     let nominal = 0;
 
@@ -715,6 +715,10 @@ const moveDate = (
  * const yuga = base.with(duration);
  * ```
  *
+ * NOTE: A duration added to (or subtracted from) an instance of a factory without this addon moves
+ * it by its total milliseconds, a month is not a calendar month there. With the addon, a duration
+ * of any factory moves the instance by its years and months.
+ *
  * NOTE: `humanize` uses the words and thresholds of `relativeTime` (`yugajs/addons/relative-time`).
  */
 export const duration: Addon<undefined> = defineAddon<undefined>((_, Class, yuga) => {
@@ -723,15 +727,26 @@ export const duration: Addon<undefined> = defineAddon<undefined>((_, Class, yuga
   // as the class of the receiver (`add`, `locale`, `clone`).
   const Own = { Duration: class extends Duration {} }.Duration;
 
+  Own.prototype.$f = yuga;
   yuga.duration = (input, unit) => new Own(input, unit, yuga.locale(), yuga);
   yuga.isDuration = (value): value is yugaType.Duration => value instanceof Duration;
 
   // NOTE: A duration of another factory is copied with its parts as this factory's own before an
   // instance moves by it, the handler is the class's (see `handlers` below).
+  // NOTE: Never throws: what is a Duration without its parts (`Object.create(Duration.prototype)`)
+  // is invalid, `NaN`. The parts are read through the prototype, a value made from a duration has
+  // them.
   const own = (value: unknown): unknown =>
-    value instanceof Duration && value.constructor !== Own
-      ? Object.assign(Object.create(Own.prototype), value, { $f: yuga })
-      : value;
+    value instanceof Duration && typeof value.$d !== "object"
+      ? NaN
+      : value instanceof Duration && value.constructor !== Own
+        ? Object.assign(Object.create(Own.prototype), {
+            $ms: value.$ms,
+            $d: value.$d,
+            $n: value.$n,
+            $locale: value.$locale,
+          })
+        : value;
 
   for (const name of ["add", "subtract"] as const) {
     const method = <(this: yugaType.Yuga, value: unknown, unit?: unknown) => yugaType.Yuga>(

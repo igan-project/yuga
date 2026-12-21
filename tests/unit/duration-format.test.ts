@@ -53,16 +53,12 @@ const balanced = (ms: number) => {
 };
 
 describe("duration-format addon", () => {
-  it("Should install the duration addon, and keep one method in every factory", () => {
-    const toLocaleString = Object.getPrototypeOf(yuga.duration()).toLocaleString;
-
+  it("Should install the duration addon, and format in every factory that has it", () => {
     expect(yuga.isDuration(yuga.duration(1))).toBe(true);
-    expect(toLocaleString).not.toBe(Object.prototype.toLocaleString);
+    expect(yuga.duration(5_400_000).toLocaleString()).toBe("1 hr, 30 min");
 
-    // NOTE: The duration class is shared, a second factory sets the same methods again.
     const other = core.with(duration, durationFormat);
 
-    expect(Object.getPrototypeOf(other.duration()).toLocaleString).toBe(toLocaleString);
     expect(other.duration(5_400_000).toLocaleString()).toBe("1 hr, 30 min");
     expect(yuga.duration(5_400_000).toLocaleString()).toBe("1 hr, 30 min");
   });

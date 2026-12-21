@@ -9381,7 +9381,7 @@ describe("recurrence isolation between factories", () => {
     expect("intervals" in withInterval.recurrence("FREQ=DAILY")).toBe(true);
     expect("intervals" in second.recurrence("FREQ=DAILY")).toBe(false);
     expect("intervals" in first.recurrence("FREQ=DAILY")).toBe(false);
-    expect(second.isRecurrence(withInterval.recurrence("FREQ=DAILY"))).toBe(false);
+    expect(second.isRecurrence(withInterval.recurrence("FREQ=DAILY"))).toBe(true);
   });
 });
 
@@ -9452,5 +9452,18 @@ describe("recurrence with instances of another factory", () => {
     expect(pair!.at!.constructor).toBe(first().constructor);
     expect(first.recurrence.conflicts(rules).length).toBeGreaterThanOrEqual(1);
     expect(rules[0]!.conflicts(rules[2]!).conflict).toBe(false);
+  });
+});
+
+describe("isRecurrence across factories", () => {
+  it("should be true for a rule of any factory, false for anything else", () => {
+    const other = core.with(recurrence);
+
+    expect(other.isRecurrence(yuga.recurrence("FREQ=DAILY"))).toBe(true);
+    expect(yuga.isRecurrence(other.recurrence("FREQ=DAILY"))).toBe(true);
+    expect(other.isRecurrence(other.recurrence("FREQ=DAILY"))).toBe(true);
+    expect(other.isRecurrence(other("2024-05-15"))).toBe(false);
+    expect(other.isRecurrence({ $s: false })).toBe(false);
+    expect(other.isRecurrence(null)).toBe(false);
   });
 });

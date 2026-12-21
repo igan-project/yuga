@@ -4,7 +4,7 @@ import { iso } from "@/addons/iso/index.js";
 import { localizedFormat } from "@/addons/localized-format/index.js";
 import { objectSupport } from "@/addons/object-support/index.js";
 import { preParsePostFormat } from "@/addons/pre-parse-post-format/index.js";
-import { defineAddon, Yuga, yuga as root, type Addon, type yuga as yugaType } from "@/index.js";
+import { defineAddon, yuga as root, type Addon, type yuga as yugaType } from "@/index.js";
 
 import { duration } from "@/addons/duration/index.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -207,17 +207,14 @@ describe("core hooks", () => {
     ]);
   });
 
-  it("should leave the class's `set` as it is, objects are set by a handler", () => {
-    install([]);
-    const { set } = Yuga.prototype;
+  it("should set an object by its handler, whatever the order of the addons", () => {
+    for (const order of [names, names.toReversed()]) {
+      install(order);
 
-    install(names);
-
-    expect(yuga().constructor.prototype.set).toBe(set);
-    expect(yuga.$.handlers.get(Object)?.set).toBeTypeOf("function");
-    expect(yuga("2024-05-15T10:20:30").set({ hour: 1, minute: 2 }).format("HH:mm:ss")).toBe(
-      "01:02:30"
-    );
+      expect(yuga("2024-05-15T10:20:30").set({ hour: 1, minute: 2 }).format("HH:mm:ss")).toBe(
+        "01:02:30"
+      );
+    }
   });
 
   it("should set by the handler of an object's class", () => {

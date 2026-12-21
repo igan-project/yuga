@@ -1367,3 +1367,27 @@ describe("durations across factories", () => {
     expect(difference.constructor).toBe(second.duration(1).constructor);
   });
 });
+
+describe("durations as data", () => {
+  const first = core.with(duration);
+  const second = core.with(duration);
+
+  it("should be cloned by structuredClone", () => {
+    const value = first.duration({ months: 1, hours: 2 });
+
+    expect(() => structuredClone(value)).not.toThrow();
+    expect((<{ $ms: number }>(<unknown>structuredClone(value))).$ms).toBe(
+      (<{ $ms: number }>(<unknown>value)).$ms
+    );
+  });
+
+  it("should never throw for a value made from a duration, or a Duration without parts", () => {
+    const date = second("2024-01-31T10:00:00Z");
+    const made = Object.create(first.duration({ months: 1 }));
+    const empty = Object.create(Object.getPrototypeOf(first.duration(1)));
+
+    expect(date.add(made).toISOString()).toBe(date.add(1, "month").toISOString());
+    expect(date.add(empty).isValid()).toBe(false);
+    expect(date.subtract(empty).isValid()).toBe(false);
+  });
+});
