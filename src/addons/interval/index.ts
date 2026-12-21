@@ -240,31 +240,43 @@ declare module "yugajs" {
      * With the recurrence addon installed too (in either order), a rule reads its occurrences as
      * intervals, and an interval is a range.
      */
-    export interface Recurrence {
-      /**
-       * The occurrences in a range as intervals: each starts at the occurrence and lasts the rule's
-       * `duration`. None without a `duration`, and for a range it can't read.
-       *
-       * An occurrence is in when its interval overlaps the range, the same as `Interval#overlaps`
-       * (half-open: one that ends exactly where the range starts, or starts where it ends, is out),
-       * so a 2-hour occurrence that starts an hour before the range counts. This is wider than
-       * `between()`, which takes the occurrences that start in the range. `maximumOccurrences` at
-       * most.
-       *
-       * @param inclusive - The ends count too (an interval that only touches the range is in).
-       */
-      intervals(from: yugaType.Parsable, to: yugaType.Parsable, inclusive?: boolean): Interval[];
-      /**
-       * The same, in an interval (its start and end).
-       */
-      intervals(range: Interval, inclusive?: boolean): Interval[];
-      /**
-       * The occurrences that start in an interval (its start and end), `inclusive` as for two
-       * dates. Without it the interval is half-open, as `contains`: one at its start is in, one at
-       * its end is out. An occurrence that starts before the range and lasts into it isn't one, see
-       * `intervals()`.
-       */
-      between(range: Interval, inclusive?: boolean): yugaType.Yuga[];
+    /**
+     * What the interval addon adds to the types of a factory that has it: with the recurrence addon
+     * too, a rule of that factory has `intervals()` and takes an interval in `between()`.
+     */
+    export interface AddonKinds<Ids extends string> {
+      interval: {
+        Recurrence: {
+          /**
+           * The occurrences in a range as intervals: each starts at the occurrence and lasts the
+           * rule's `duration`. None without a `duration`, and for a range it can't read.
+           *
+           * An occurrence is in when its interval overlaps the range, the same as
+           * `Interval#overlaps` (half-open: one that ends exactly where the range starts, or starts
+           * where it ends, is out), so a 2-hour occurrence that starts an hour before the range
+           * counts. This is wider than `between()`, which takes the occurrences that start in the
+           * range. `maximumOccurrences` at most.
+           *
+           * @param inclusive - The ends count too (an interval that only touches the range is in).
+           */
+          intervals(
+            from: yugaType.ParsableOf<Ids>,
+            to: yugaType.ParsableOf<Ids>,
+            inclusive?: boolean
+          ): Interval[];
+          /**
+           * The same, in an interval (its start and end).
+           */
+          intervals(range: Interval, inclusive?: boolean): Interval[];
+          /**
+           * The occurrences that start in an interval (its start and end), `inclusive` as for two
+           * dates. Without it the interval is half-open, as `contains`: one at its start is in, one
+           * at its end is out. An occurrence that starts before the range and lasts into it isn't
+           * one, see `intervals()`.
+           */
+          between(range: Interval, inclusive?: boolean): yugaType.YugaOf<Ids>[];
+        };
+      };
     }
 
     export namespace Interval {
@@ -1100,7 +1112,7 @@ const rangeOf = (a: unknown, b: unknown, c: unknown): [unknown, unknown, unknown
 type Bounded = (a: unknown, b: unknown, start: boolean, end: boolean) => yugaType.Yuga[];
 
 const wire = (rule: object, factory: yugaType.Factory): void => {
-  const proto = <yugaType.Recurrence>rule;
+  const proto = <yugaType.RecurrenceOf<"interval">>rule;
   proto.between = <never>function (this: yugaType.Recurrence, a: unknown, b: unknown, c: unknown) {
     const [from, to, inclusive] = rangeOf(a, b, c);
     // NOTE: An interval is half-open (`contains`) unless `inclusive` is given: its start is in, its
@@ -1175,7 +1187,7 @@ const wire = (rule: object, factory: yugaType.Factory): void => {
  * addon (`yugajs/addons/recurrence`) installed too, in either order, a rule has `intervals()` and
  * takes an interval as the range of `between()`.
  */
-export const interval: Addon<undefined> = defineAddon<undefined>(
+export const interval: Addon<undefined, "interval"> = defineAddon<undefined, "interval">(
   (_, __, yuga) => {
     yuga.interval = Object.assign(
       (start: unknown, end?: unknown): Interval =>

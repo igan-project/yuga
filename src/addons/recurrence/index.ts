@@ -723,7 +723,7 @@ declare module "yugajs" {
     /**
      * The result of `conflicts`, see `Recurrence#conflicts`.
      */
-    export interface RecurrenceConflict {
+    export interface RecurrenceConflict<Ids extends string = never> {
       /**
        * Whether the two rules share an instant, or their windows overlap.
        */
@@ -736,7 +736,7 @@ declare module "yugajs" {
       /**
        * The first shared instant, or the start of the first overlap, `null` without a conflict.
        */
-      at: yugaType.Yuga | null;
+      at: yugaType.YugaOf<Ids> | null;
       /**
        * How the result was found: by arithmetic on the rules, or by generating their occurrences.
        */
@@ -746,21 +746,21 @@ declare module "yugajs" {
     /**
      * A pair of rules of `yuga.recurrence.conflicts` with their result.
      */
-    export interface RecurrencePair extends RecurrenceConflict {
+    export interface RecurrencePair<Ids extends string = never> extends RecurrenceConflict<Ids> {
       /**
        * The rule that comes first in the list.
        */
-      a: Recurrence;
+      a: RecurrenceOf<Ids>;
       /**
        * The rule that comes after `a` in the list.
        */
-      b: Recurrence;
+      b: RecurrenceOf<Ids>;
     }
 
     /**
      * `yuga.recurrence`: a function that makes a rule, with the functions that are about many.
      */
-    export interface RecurrenceFactory {
+    export interface RecurrenceFactory<Ids extends string = never> {
       /**
        * A recurrence rule from iCalendar text: `DTSTART`, `RRULE`, `RDATE` and `EXDATE` lines
        * (`"DTSTART;TZID=Europe/Paris:20240101T090000\nRRULE:FREQ=WEEKLY;BYDAY=MO,WE"`), or a bare
@@ -788,7 +788,7 @@ declare module "yugajs" {
        *   `X-YUGA-TZID` only on an all-day rule), and a leap second (60) is read as the next
        *   minute.
        */
-      (text: string, start?: yugaType.Parsable, strict?: boolean): Recurrence;
+      (text: string, start?: yugaType.ParsableOf<Ids>, strict?: boolean): RecurrenceOf<Ids>;
       /**
        * A recurrence rule from options.
        *
@@ -811,9 +811,9 @@ declare module "yugajs" {
         S extends number = RecurrenceSixty,
       >(
         options: RecurrenceOptions<M, H, I, S>,
-        start?: yugaType.Parsable,
+        start?: yugaType.ParsableOf<Ids>,
         strict?: boolean
-      ): Recurrence;
+      ): RecurrenceOf<Ids>;
       /**
        * Every pair of a list of rules that conflicts, or whose conflict is undecided (`decided` is
        * `false`), with the result of `a.conflicts(b)`: `a` is the rule that comes first in the
@@ -831,15 +831,61 @@ declare module "yugajs" {
        * @example
        *   yuga.recurrence.conflicts([standup, review, lunch]).map(({ a, b, at }) => [a, b, at]);
        */
-      conflicts(rules: readonly Recurrence[]): RecurrencePair[];
+      conflicts(rules: readonly RecurrenceOf<Ids>[]): RecurrencePair<Ids>[];
     }
 
-    export interface Factory {
-      recurrence: RecurrenceFactory;
-      /**
-       * Whether a value is a recurrence rule.
-       */
-      isRecurrence(value: unknown): value is Recurrence;
+    /**
+     * What the recurrence addon adds to the types of a factory that has it.
+     */
+    export interface AddonKinds<Ids extends string> {
+      recurrence: {
+        Factory: {
+          recurrence: RecurrenceFactory<Ids>;
+          /**
+           * Whether a value is a recurrence rule.
+           */
+          isRecurrence(value: unknown): value is RecurrenceOf<Ids>;
+        };
+      };
+    }
+
+    /**
+     * A rule of a factory with the addons `Ids`: its occurrences are that factory's instances, and
+     * the rules made from it its own. Without addons it is `Recurrence`.
+     */
+    export type RecurrenceOf<Ids extends string> = [Ids] extends [never]
+      ? Recurrence
+      : RecurrenceFor<Ids> & Recurrence & yugaType.KindOf<Ids, "Recurrence">;
+
+    /**
+     * The members of `Recurrence` that return the factory's types (see `YugaFor`).
+     *
+     * NOTE: Keep it in step with `Recurrence`.
+     */
+    export interface RecurrenceFor<Ids extends string> {
+      next(after?: yugaType.ParsableOf<Ids>, inclusive?: boolean): yugaType.YugaOf<Ids> | null;
+      previous(before?: yugaType.ParsableOf<Ids>, inclusive?: boolean): yugaType.YugaOf<Ids> | null;
+      between(
+        from: yugaType.ParsableOf<Ids>,
+        to: yugaType.ParsableOf<Ids>,
+        inclusive?: boolean
+      ): yugaType.YugaOf<Ids>[];
+      all(limit?: number): yugaType.YugaOf<Ids>[];
+      iterate(from?: yugaType.ParsableOf<Ids>): Generator<yugaType.YugaOf<Ids>, void, undefined>;
+      [Symbol.iterator](): Generator<yugaType.YugaOf<Ids>, void, undefined>;
+      contains(date: yugaType.ParsableOf<Ids>, unit?: yugaType.Unit | "isoWeek"): boolean;
+      conflicts(other: RecurrenceOf<Ids>): RecurrenceConflict<Ids>;
+      conflicts(rules: readonly RecurrenceOf<Ids>[]): RecurrenceConflict<Ids>[];
+      with<
+        M extends number = RecurrenceMonth,
+        H extends number = RecurrenceHour,
+        I extends number = RecurrenceSixty,
+        S extends number = RecurrenceSixty,
+      >(
+        options: Partial<RecurrenceOptions<M, H, I, S>>
+      ): RecurrenceOf<Ids>;
+      tz(zone: string, keepLocalTime?: boolean): RecurrenceOf<Ids>;
+      locale(preset: string | yugaType.Locale): RecurrenceOf<Ids>;
     }
 
     export namespace Recurrence {
@@ -881,7 +927,9 @@ declare module "yugajs" {
 // oxlint-disable-next-line typescript/no-extraneous-class
 class RuleBase {}
 
-const addon: Addon<undefined> = defineAddon<undefined>((__, Yuga, factory) => {
+type Id = "recurrence";
+
+const addon: Addon<undefined, Id> = defineAddon<undefined, Id>((__, Yuga, factory) => {
   const frequencies = <const>[
     "yearly",
     "monthly",

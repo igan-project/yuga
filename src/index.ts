@@ -902,7 +902,7 @@ const make = (Class: typeof Yuga, parent?: typeof Yuga): yuga.Factory => {
 
   yuga.isYuga = isYuga;
 
-  yuga.with = (...args: unknown[]) => {
+  yuga.with = <yuga.Factory["with"]>(<unknown>((...args: unknown[]) => {
     // NOTE: `with(addon, config)` or any number of addons, a config is never a function.
     const pairs = <[Addon<never>, unknown][]>(
       (args.length === 2 && typeof args[1] !== "function" ? [args] : args.map((addon) => [addon]))
@@ -987,7 +987,7 @@ const make = (Class: typeof Yuga, parent?: typeof Yuga): yuga.Factory => {
 
       list = list.filter((_, at) => at !== thrower);
     }
-  };
+  }));
 
   // NOTE: A number first, a BigInt (Day.js's `bigIntSupport`) can't be multiplied by a number. It
   // stays in core: without it `yuga.unix(1n)` would throw, and `yuga(1n)` needs `yugajs/addons/inputs`.
@@ -996,8 +996,15 @@ const make = (Class: typeof Yuga, parent?: typeof Yuga): yuga.Factory => {
 
   yuga.tz = Object.assign(
     (parsable: yuga.Parsable, formatOrZone?: string, zone?: string) =>
-      new Class({ parsable, format: zone && formatOrZone, zone: zone ?? formatOrZone }),
-    { guess: systemZoneId, setDefault: (zone?: string) => setDefaultZone(settings, zone) }
+      new Class({
+        parsable,
+        format: zone && formatOrZone,
+        zone: zone ?? formatOrZone,
+      }),
+    {
+      guess: systemZoneId,
+      setDefault: (zone?: string) => setDefaultZone(settings, zone),
+    }
   ) as yuga.Factory["tz"];
 
   yuga.utc = (
@@ -1702,8 +1709,11 @@ declare namespace yuga {
      * @example
      *   const yuga = base.with(relativeTime, { rounding: Math.floor });
      */
-    with<T = never>(addon: Addon<T>, ...args: yuga.ConfigArgs<T>): Factory;
-    with(...addons: Addon<undefined>[]): Factory;
+    with<T = never, Added extends string = never>(
+      addon: Addon<T, Added>,
+      ...args: yuga.ConfigArgs<T>
+    ): FactoryOf<Added>;
+    with<Added extends string = never>(...addons: Addon<undefined, Added>[]): FactoryOf<Added>;
   }
 
   /**
@@ -1782,18 +1792,175 @@ declare namespace yuga {
 
     export type Loose = Capitalize<Long | Plural> | Uppercase<Long | Plural> | "Q";
   }
+
+  /**
+   * The registry of what each addon adds to the types of a factory that has it, keyed by the
+   * addon's id (`defineAddon<undefined, "recurrence">`). An addon declares its entry, a type-level
+   * function of the ids the factory has:
+   *
+   * ```ts
+   * declare module "yugajs" {
+   *   namespace yuga {
+   *     interface AddonKinds<Ids extends string> {
+   *       recurrence: {
+   *         Factory: { recurrence: RecurrenceFactory<Ids> };
+   *         Recurrence: { humanize(): string };
+   *       };
+   *     }
+   *   }
+   * }
+   * ```
+   *
+   * Declaring the entry adds no member to any type: a factory merges the entries of its own ids
+   * only. An entry says which value it extends by the kind: `Yuga`, `Factory`, `Recurrence`
+   * (members merged into the type, which may use `Ids` to name the factory's own types) and `Input`
+   * (a union member of what `yuga()` parses).
+   */
+  // oxlint-disable-next-line typescript/no-empty-object-type
+  export interface AddonKinds<Ids extends string> {}
+
+  type UnionToIntersection<U> = (U extends unknown ? (value: U) => void : never) extends (
+    value: infer I
+  ) => void
+    ? I
+    : never;
+
+  /**
+   * The members of one kind of value (`"Yuga"`, `"Factory"`, `"Recurrence"`) that the addons `Ids`
+   * add, merged (an empty object for the addons that add none).
+   */
+  export type KindOf<Ids extends string, Kind extends string> = UnionToIntersection<
+    {
+      [I in Ids]: I extends keyof AddonKinds<Ids>
+        ? AddonKinds<Ids>[I] extends Record<Kind, infer Members>
+          ? Members
+          : // NOTE: `{}`, not `unknown`: a union with `unknown` is `unknown`, and the addons that
+            // add something would be lost.
+            // oxlint-disable-next-line typescript/no-empty-object-type
+            {}
+        : // oxlint-disable-next-line typescript/no-empty-object-type
+          {};
+    }[Ids]
+  >;
+
+  /**
+   * The extra values `yuga()` parses with the addons `Ids` (their `Input` kind), `never` for none.
+   */
+  export type InputOf<Ids extends string> = {
+    [I in Ids]: I extends keyof AddonKinds<Ids>
+      ? AddonKinds<Ids>[I] extends Record<"Input", infer Input>
+        ? Input
+        : never
+      : never;
+  }[Ids];
+
+  /**
+   * Everything a factory with the addons `Ids` parses.
+   */
+  export type ParsableOf<Ids extends string> = Parsable | InputOf<Ids>;
+
+  /**
+   * The type of an instance of a factory with the addons `Ids`: core's, plus the `Yuga` kind of
+   * each addon. Without addons it is `Yuga`.
+   */
+  export type YugaOf<Ids extends string> = [Ids] extends [never]
+    ? Yuga
+    : YugaFor<Ids> & Yuga & KindOf<Ids, "Yuga">;
+
+  /**
+   * The type of a factory with the addons `Ids` (`base.with(a, b)`). Without addons it is
+   * `Factory`.
+   */
+  export type FactoryOf<Ids extends string> = [Ids] extends [never]
+    ? Factory
+    : FactoryFor<Ids> & Factory & KindOf<Ids, "Factory">;
+
+  /**
+   * Core's methods whose types depend on the factory: the ones that return an instance, or take
+   * what `yuga()` parses. `YugaOf` puts it before `Yuga`, so these signatures are the ones overload
+   * resolution tries first.
+   *
+   * NOTE: Keep it in step with `Yuga`.
+   */
+  export interface YugaFor<Ids extends string> {
+    millisecond(value: number): YugaOf<Ids>;
+    second(value: number): YugaOf<Ids>;
+    minute(value: number): YugaOf<Ids>;
+    hour(value: number): YugaOf<Ids>;
+    day(value: number): YugaOf<Ids>;
+    week(value: number): YugaOf<Ids>;
+    date(value: number): YugaOf<Ids>;
+    month(value: number): YugaOf<Ids>;
+    quarter(value: number): YugaOf<Ids>;
+    year(value: number): YugaOf<Ids>;
+    clone(): YugaOf<Ids>;
+    set(unit: Unit, value: number): YugaOf<Ids>;
+    add(value: number, unit?: Unit): YugaOf<Ids>;
+    subtract(value: number, unit?: Unit): YugaOf<Ids>;
+    startOf(unit: Unit | "isoWeek"): YugaOf<Ids>;
+    endOf(unit: Unit | "isoWeek"): YugaOf<Ids>;
+    locale<W extends number = Weekday, Y extends number = 1 | 2 | 3 | 4 | 5 | 6 | 7>(
+      preset: string | LocaleInput<W, Y>,
+      object?: LocaleInput<W, Y>
+    ): YugaOf<Ids>;
+    tz(zone: string, keepLocalTime?: boolean): YugaOf<Ids>;
+    utc(keepLocalTime?: boolean): YugaOf<Ids>;
+    local(keepLocalTime?: boolean): YugaOf<Ids>;
+    utcOffset(offset: number | string, keepLocalTime?: boolean): YugaOf<Ids>;
+    isBefore(that: ParsableOf<Ids>, unit?: Unit | "isoWeek"): boolean;
+    isSameOrBefore(that: ParsableOf<Ids>, unit?: Unit | "isoWeek"): boolean;
+    isSame(that: ParsableOf<Ids>, unit?: Unit | "isoWeek"): boolean;
+    isSameOrAfter(that: ParsableOf<Ids>, unit?: Unit | "isoWeek"): boolean;
+    isAfter(that: ParsableOf<Ids>, unit?: Unit | "isoWeek"): boolean;
+    diff(that?: ParsableOf<Ids>, unit?: Unit, options?: boolean | DiffOptions): number;
+  }
+
+  /**
+   * Core's factory members whose types depend on the factory (see `YugaFor`).
+   *
+   * NOTE: Keep it in step with `Factory`.
+   */
+  export interface FactoryFor<Ids extends string> {
+    (parsable?: ParsableOf<Ids>): YugaOf<Ids>;
+    (
+      parsable: ParsableOf<Ids>,
+      format: string | readonly string[],
+      locale?: string | Locale,
+      strict?: boolean
+    ): YugaOf<Ids>;
+    (parsable: ParsableOf<Ids>, format: string | readonly string[], strict: boolean): YugaOf<Ids>;
+    (parsable: ParsableOf<Ids>, options: Options): YugaOf<Ids>;
+    unix(value: number | bigint): YugaOf<Ids>;
+    tz: {
+      (parsable: ParsableOf<Ids>, zone?: string): YugaOf<Ids>;
+      (parsable: ParsableOf<Ids>, format: string, zone: string): YugaOf<Ids>;
+    };
+    utc(
+      parsable?: ParsableOf<Ids>,
+      format?: string | readonly string[],
+      locale?: string | Locale | boolean,
+      strict?: boolean
+    ): YugaOf<Ids>;
+    with<T = never, Added extends string = never>(
+      addon: Addon<T, Added>,
+      ...args: ConfigArgs<T>
+    ): FactoryOf<Ids | Added>;
+    with<Added extends string = never>(
+      ...addons: Addon<undefined, Added>[]
+    ): FactoryOf<Ids | Added>;
+  }
 }
 
 /**
  * Makes an addon (installed with `yuga.with`). It returns the addon as it is, the call types its
  * arguments and lists the addons it needs (the brand of the `Addon` type exists in types only).
  */
-export const defineAddon = <TConfig>(
-  addon: (config: TConfig, Class: yuga.YugaClass, factory: yuga.Factory) => void,
-  dependencies?: readonly Addon<never>[]
-): Addon<TConfig> =>
-  <Addon<TConfig>>(dependencies ? Object.assign(addon, { dependencies }) : addon);
+export const defineAddon = <TConfig, Ids extends string = never>(
+  addon: (config: TConfig, Class: yuga.YugaClass, factory: yuga.FactoryOf<Ids>) => void,
+  dependencies?: readonly Addon<never, Ids>[]
+): Addon<TConfig, Ids> =>
+  <Addon<TConfig, Ids>>(<unknown>(dependencies ? Object.assign(addon, { dependencies }) : addon));
 
-export type Addon<TConfig> = yuga.Addon<TConfig>;
+export type Addon<TConfig, Ids extends string = never> = yuga.Addon<TConfig, Ids>;
 
 export { yuga };

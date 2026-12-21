@@ -5,6 +5,8 @@ import { test } from "vitest";
  * `yuga`, an instance and `yuga.$`, and what core doesn't have without an addon.
  */
 import { defineAddon, Yuga, yuga } from "yugajs";
+import { inputs } from "yugajs/addons/inputs";
+import { recurrence } from "yugajs/addons/recurrence";
 
 // Exported types.
 type Assert<T extends true> = T;
@@ -428,5 +430,14 @@ export const checked: Temporal.PlainDate | null = day.isValid() ? day.toPlainDat
 export const plain: Temporal.PlainDate = day.toPlainDate();
 // @ts-expect-error -- Without the check it can be `null`.
 export const instantUnchecked: Temporal.Instant = day.toInstant();
+
+// An addon that installs others (`dependencies`) names their ids in its own, so the factory's type
+// has what they add. The ids must include the dependencies' (the list is checked against them).
+const bundle = defineAddon<undefined, "recurrence" | "inputs">(() => {}, [recurrence, inputs]);
+export const bundled: Yuga = yuga.with(bundle).recurrence("FREQ=DAILY").all()[0]!.add({ days: 1 });
+// @ts-expect-error the ids of the dependencies are missing from the addon's
+defineAddon<undefined, "recurrence">(() => {}, [recurrence, inputs]);
+// @ts-expect-error without the dependencies' ids the factory has nothing of them
+void yuga.with(defineAddon<undefined>(() => {})).recurrence;
 
 test("core types", () => {});

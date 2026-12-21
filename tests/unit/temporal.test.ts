@@ -280,9 +280,9 @@ describe("Temporal", () => {
       expect(utc.$T?.timeZoneId).toBe("UTC");
       expect(+utc).toBe(Date.UTC(2024, 4, 15, 10, 20));
       expect(utc.utcOffset()).toBe(0);
-      expect(new Yuga({ parsable: Temporal.PlainDate.from("2024-05-15"), utc: true }).hour()).toBe(
-        0
-      );
+      expect(
+        new Yuga({ parsable: <never>Temporal.PlainDate.from("2024-05-15"), utc: true }).hour()
+      ).toBe(0);
       // NOTE: Parsables with a time zone of their own keep it.
       expect(new Yuga({ parsable: zoned, utc: true }).$T).toBe(zoned);
     });

@@ -255,7 +255,7 @@ describe("with", () => {
     });
     const once = base.with(counting, inputs, duration);
     const chained = base.with(counting).with(isLeapYear).with(inputs).with(duration).with(isDST);
-    const run = (factory: typeof base) => {
+    const run = (factory: typeof once) => {
       calls.length = 0;
       const set = factory("2024-05-15").set({ year: 2025 }).toISOString();
       const added = factory("2024-05-15")

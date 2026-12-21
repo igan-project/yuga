@@ -1,6 +1,6 @@
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 import { inputs } from "@/addons/inputs/index.js";
-import { yuga as base } from "@/index.js";
+import { yuga as base, type yuga as yugaType } from "@/index.js";
 import dayjs from "dayjs";
 import arraySupportPlugin from "dayjs/plugin/arraySupport.js";
 import objectSupportPlugin from "dayjs/plugin/objectSupport.js";
@@ -494,7 +494,7 @@ describe("bigint", () => {
 
 describe("without Temporal", () => {
   it("builds a factory without throwing, whose arrays and objects parse once Temporal is there", () => {
-    let factory: typeof base | undefined;
+    let factory: yugaType.FactoryOf<"inputs"> | undefined;
 
     vi.stubGlobal("Temporal", undefined);
 
