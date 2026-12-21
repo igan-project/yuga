@@ -4,6 +4,7 @@ import {
   fieldsOf,
   isUndefined,
   lengths,
+  offsetMinutes,
   sameWindow,
   shortUnit,
   toNumber,
@@ -11,6 +12,7 @@ import {
   wallOf,
 } from "../../internal.js";
 import { valueOfAdd } from "../../manipulate.js";
+import { offsetString } from "../../text.js";
 
 declare module "yugajs" {
   export namespace yuga {
@@ -30,10 +32,6 @@ declare module "yugajs" {
           minute(value: number): yuga.Yuga<Ids>;
           hour(value: number): yuga.Yuga<Ids>;
           day(value: number): yuga.Yuga<Ids>;
-          /**
-           * Sets the ISO week of the year, keeping the day of the week.
-           */
-          week(value: number): yuga.Yuga<Ids>;
           date(value: number): yuga.Yuga<Ids>;
           month(value: number): yuga.Yuga<Ids>;
           quarter(value: number): yuga.Yuga<Ids>;
@@ -56,6 +54,21 @@ declare module "yugajs" {
            * @param { Number } value - The new value.
            */
           set(unit: yuga.Unit, value: number): yuga.Yuga<Ids>;
+
+          /**
+           * The same moment in a fixed offset from UTC, DST doesn't apply to it. Without an offset
+           * it reads the offset (see `yuga.Yuga#utcOffset`).
+           *
+           * @example
+           *   yuga("2024-05-15T10:00:00Z").utcOffset(-240).hour(); // 6
+           *
+           * @param offset - Minutes (`-240`), hours when 16 or less in absolute value (`-4`), or a
+           *   string (`"-04:00"`, `"+0530"`, an unparsable one returns the same instance). `0` is
+           *   `utc()`. An offset of a day or more, or one that isn't a number (`NaN`), is an
+           *   invalid instance.
+           * @param keepLocalTime - Keep the wall clock rather than the moment.
+           */
+          utcOffset(offset: number | string, keepLocalTime?: boolean): yuga.Yuga<Ids>;
         };
       };
     }
@@ -89,7 +102,7 @@ const setBy = (instance: yuga.Yuga, values: object | null): yuga.Yuga | undefine
  * NOTE: Without it the unit methods only read (`hour()`).
  */
 export const setters: Addon<undefined, "setters"> = defineAddon<undefined, "setters">(
-  (_, { prototype, create }) => {
+  (_, { prototype, create }, { $: { previous } }) => {
     const derive = (instance: yuga.Yuga, epoch: number): yuga.Yuga<"setters"> =>
       <yuga.Yuga<"setters">>create(epoch, instance.$z, instance.$l, instance.$k);
 
@@ -159,14 +172,13 @@ export const setters: Addon<undefined, "setters"> = defineAddon<undefined, "sett
     // few bytes, and each setter still folds `set` with its unit as a constant.
     //
     // NOTE: One row per accessor: its name, its unit, and the index of its field in `fieldsOf` (none:
-    // a week and a quarter are read from the instance).
+    // a quarter is read from the instance).
     const accessors: [string, yuga.Unit, number?][] = [
       ["millisecond", "ms", 6],
       ["second", "s", 5],
       ["minute", "m", 4],
       ["hour", "h", 3],
       ["day", "d", 7],
-      ["week", "w"],
       ["date", "D", 2],
       ["month", "M", 1],
       ["quarter", "q"],
@@ -184,12 +196,40 @@ export const setters: Addon<undefined, "setters"> = defineAddon<undefined, "sett
       ) {
         return isUndefined(value)
           ? field === undefined
-            ? this[<"w">unit]
+            ? this[<"q">unit]
             : fieldsOf(this)[field]
           : setter.call(this, value);
       };
     }
 
     prototype.set = set;
+
+    const offset = previous("utcOffset");
+
+    prototype.utcOffset = <yuga.Yuga<"setters">["utcOffset"]>(
+      function (this: yuga.Yuga, value?: number | string, keepLocalTime?: boolean) {
+        if (isUndefined(value)) return offset.f.call(this);
+
+        // NOTE: The same as Day.js, the first `±HH`, `±HHmm` or `±HH:mm` of a string (anything else
+        // keeps the instance), and a number is hours when it's 16 or less in absolute value.
+        if (typeof value === "string") {
+          const text = /[+-]\d\d(?::?\d\d)?/.exec(value)?.[0];
+
+          if (!text) return this;
+
+          value = offsetMinutes(text);
+        }
+
+        value = toNumber(value);
+
+        // NOTE: A fixed offset is a time zone of its own ("-04:00"), so DST doesn't apply to it, and
+        // "+00:00" is UTC. An offset of a day or more (or not a number) is no time zone, an invalid
+        // instance (see `tz`).
+        return this.tz(
+          offsetString(Math.round(Math.abs(value) <= 16 ? value * 60 : value), ":"),
+          keepLocalTime
+        );
+      }
+    );
   }
 );

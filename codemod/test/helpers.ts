@@ -74,7 +74,8 @@ export const code = (strings: TemplateStringsArray, ...values: string[]): string
 /**
  * What every generated module installs first (Day.js core), as the arguments of `with`.
  */
-export const core = "diff, bounds, format, get, lenientParse, rfc2822, setters, zoneNames";
+export const core =
+  "diff, bounds, conversions, format, get, lenientParse, rfc2822, setters, zoneNames";
 
 /**
  * The `yugajs/addons` import line of a module: the core and `names`, sorted.

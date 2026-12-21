@@ -1,3 +1,5 @@
+import { weeks } from "@/addons/weeks/index.js";
+import { conversions } from "@/addons/conversions/index.js";
 import { bounds } from "@/addons/bounds/index.js";
 import { diff } from "@/addons/diff/index.js";
 import { format as formatAddon } from "@/addons/format/index.js";
@@ -38,7 +40,7 @@ const node = Boolean(
   (<{ process?: { versions?: { node?: string } } }>globalThis).process?.versions?.node
 );
 
-const yuga = base.with(customParseFormat, inputs, diff, locales, bounds);
+const yuga = base.with(customParseFormat, inputs, diff, locales, bounds, conversions, weeks);
 
 // NOTE: `customParseFormat` is the Day.js plugin yuga's format parsing follows.
 dayjs.extend(customParseFormatPlugin);
@@ -61,11 +63,11 @@ const inspect = (value: unknown): string =>
  * Temporal. `TZ` is "America/New_York" (see `vitest.config.ts`), the nightly run sets others.
  */
 describe("Factory", () => {
-  it("should read the week and the quarter on a factory with no addon", () => {
+  it("should read the quarter, not the week, on a factory with no addon", () => {
     const date = base("2024-05-15 10:20");
 
-    expect(date.week()).toBe(20);
     expect(date.quarter()).toBe(2);
+    expect((<{ week?: unknown }>(<unknown>date)).week).toBeUndefined();
   });
 
   describe("Options", () => {
@@ -1313,24 +1315,8 @@ describe("Temporal conversions", () => {
     expect(yuga("2024-05-15 10:20", { utc: true }).toTemporal()!.timeZoneId).toBe("UTC");
   });
 
-  it("should convert to an instant", () => {
-    expect(yuga(zoned).toInstant()!.equals(zoned.toInstant())).toBe(true);
-    expect(yuga(1715767230040).toInstant()!.epochMilliseconds).toBe(1715767230040);
-  });
-
-  it("should convert to a plain date in the instance's time zone", () => {
-    expect(yuga(zoned).toPlainDate()!.equals(zoned.toPlainDate())).toBe(true);
-    // NOTE: 2024-05-15T01:00Z is still May 14th in New York.
-    expect(yuga.tz("2024-05-15T01:00:00Z", "America/New_York").toPlainDate()!.toString()).toBe(
-      "2024-05-14"
-    );
-    expect(yuga("0050-01-31").toPlainDate()!.toString()).toBe("0050-01-31");
-  });
-
   it("should be null when invalid", () => {
     expect(yuga(null).toTemporal()).toBeNull();
-    expect(yuga(null).toInstant()).toBeNull();
-    expect(yuga(null).toPlainDate()).toBeNull();
   });
 
   it("should round trip through Temporal", () => {
@@ -1418,7 +1404,7 @@ describe("Inspect", () => {
   });
 
   it("should not be an own property", () => {
-    expect(Object.keys(yuga())).toEqual(["$e", "$z", "$l", "$k", "$d", "$c", "$w"]);
+    expect(Object.keys(yuga())).toEqual(["$e", "$z", "$l", "$k", "$d", "$c"]);
   });
 });
 

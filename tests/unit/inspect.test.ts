@@ -1,7 +1,8 @@
+// cspell:ignore unstub
 import { format } from "@/addons/format/index.js";
 import { locales } from "@/addons/locales/index.js";
 import { yuga as base } from "@/index.js";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { useSystemZone } from "./helpers.js";
 
 // NOTE: Node.js only, excluded from the browser project (see `vitest.config.ts`).
@@ -61,5 +62,50 @@ describe("Inspect", () => {
       "{ at: Yuga<2024-05-15T10:20:00.000+00:00 UTC> }"
     );
     expect(inspect([yuga(null)])).toBe("[ Yuga<Invalid Date America/New_York> ]");
+  });
+});
+
+// NOTE: Development only: the hooks are left out when `NODE_ENV` is `"production"`, a bundler replaces
+// it in an app and the production builds drop them (see `tests/bundle/size.test.ts`).
+describe("Inspect in production", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  it("should print the raw object, not the readable form, of every class that has a hook", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.resetModules();
+
+    const { yuga: fresh } = await import("@/index.js");
+    const { duration } = await import("@/addons/duration/index.js");
+    const { interval } = await import("@/addons/interval/index.js");
+    const { recurrence } = await import("@/addons/recurrence/index.js");
+    const full = fresh.with(duration, interval, recurrence);
+    const values = [
+      full("2024-05-15 10:20", { utc: true }),
+      full.duration({ hours: 1 }),
+      full.interval("2024-05-15T10:20Z/2024-05-16T10:20Z"),
+      full.recurrence("FREQ=DAILY"),
+    ];
+
+    for (const value of values)
+      expect(inspect(value)).not.toMatch(/^(Yuga|Duration|Interval|Recurrence)</);
+  });
+
+  it("should print them readably in development", async () => {
+    vi.stubEnv("NODE_ENV", "development");
+    vi.resetModules();
+
+    const { yuga: fresh } = await import("@/index.js");
+    const { duration } = await import("@/addons/duration/index.js");
+    const { interval } = await import("@/addons/interval/index.js");
+    const { recurrence } = await import("@/addons/recurrence/index.js");
+    const full = fresh.with(duration, interval, recurrence);
+
+    expect(inspect(full("2024-05-15 10:20", { utc: true }))).toMatch(/^Yuga</);
+    expect(inspect(full.duration({ hours: 1 }))).toMatch(/^Duration</);
+    expect(inspect(full.interval("2024-05-15T10:20Z/2024-05-16T10:20Z"))).toMatch(/^Interval</);
+    expect(inspect(full.recurrence("FREQ=DAILY"))).toMatch(/^Recurrence</);
   });
 });

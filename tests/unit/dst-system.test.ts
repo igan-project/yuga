@@ -24,13 +24,15 @@ describe("DST in the system's time zone", () => {
     const { locales } = await import("@/addons/locales/index.js");
     const { format } = await import("@/addons/format/index.js");
     const { setters } = await import("@/addons/setters/index.js");
+    const { weeks } = await import("@/addons/weeks/index.js");
     yuga = (await import("@/index.js")).yuga.with(
       bounds,
       customParseFormat,
       diff,
       format,
       locales,
-      setters
+      setters,
+      weeks
     );
   });
 

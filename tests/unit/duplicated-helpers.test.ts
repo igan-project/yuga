@@ -1,3 +1,4 @@
+import { conversions } from "@/addons/conversions/index.js";
 import { advancedFormat } from "@/addons/advanced-format/index.js";
 import { format } from "@/addons/format/index.js";
 import { locales as localesAddon } from "@/addons/locales/index.js";
@@ -19,7 +20,8 @@ const yuga = base.with(
   dayOfYear,
   isLeapYear,
   weeks,
-  chronology
+  chronology,
+  conversions
 );
 
 /**
@@ -104,7 +106,7 @@ describe("the year of a week", () => {
 
         expect([instance.toISOString(), instance.format("GGGG")]).toEqual([
           instance.toISOString(),
-          String(instance.toPlainDate()!.yearOfWeek),
+          String((<Types.Yuga<"conversions">>(<unknown>instance)).toPlainDate()!.yearOfWeek),
         ]);
       }
     }

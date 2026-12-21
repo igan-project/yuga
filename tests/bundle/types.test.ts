@@ -43,7 +43,7 @@ describe("Runtime exports match the types", () => {
 
   it("should find every entry", () => {
     // NOTE: Core, the entry of every addon, the helpers and 43 addons.
-    expect(entries).toHaveLength(1 + 1 + 1 + 43);
+    expect(entries).toHaveLength(1 + 1 + 1 + 44);
   });
 
   it("should read the forms of the exports", () => {

@@ -451,6 +451,18 @@ describe("Addons", () => {
     ).toBeNaN();
   });
 
+  it("conversions: Unix seconds, instants and plain dates", async () => {
+    await load("conversions", "conversions");
+
+    const instance = utc("2024-05-15T10:20:30.040");
+
+    expect(instance.unix()).toBe(1715768430);
+    expect(instance.toInstant()!.epochMilliseconds).toBe(1715768430040);
+    expect(instance.toPlainDate()!.toString()).toBe("2024-05-15");
+    expect(utc("garbage").toInstant()).toBeNull();
+    expect(utc("garbage").toPlainDate()).toBeNull();
+  });
+
   it("to-array", async () => {
     await load("to-array", "toArray");
 
@@ -506,7 +518,7 @@ describe("Addons that read other addons", () => {
 
     expect(yuga.utc(<never>[2024, 4, 15, 10, 20]).toISOString()).toBe("2024-05-15T10:20:00.000Z");
     expect(yuga(1715767200000n).valueOf()).toBe(1715767200000);
-    expect(yuga.unix(1715767200n).unix()).toBe(1715767200);
+    expect(yuga.unix(1715767200n).valueOf()).toBe(1715767200000);
     expect(yuga(10n ** 30n).isValid()).toBe(false);
     expect(yuga(1715767200000n, { zone: "Asia/Tokyo" }).format("HH")).toBe("19");
     expect(yuga.utc(<never>{ year: 2024, month: 4, day: 15, hour: 10 }).toISOString()).toBe(

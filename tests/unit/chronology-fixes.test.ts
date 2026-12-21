@@ -122,11 +122,7 @@ describe("Format", () => {
     for (const calendar of <const>["persian", "hebrew"]) {
       const other = iso.chronology(calendar);
 
-      expect([calendar, other.week(), (<{ $w?: number }>(<unknown>other)).$w]).toEqual([
-        calendar,
-        1,
-        1,
-      ]);
+      expect([calendar, other.week()]).toEqual([calendar, 1]);
       expect([calendar, other.locale("en").week(), other.add(7, "day").week()]).toEqual([
         calendar,
         1,

@@ -6,10 +6,11 @@ import { yuga as base, type yuga as yugaType } from "yugajs";
 import { bounds } from "yugajs/addons/bounds";
 import { diff } from "yugajs/addons/diff";
 import { setters } from "yugajs/addons/setters";
+import { weeks } from "yugajs/addons/weeks";
 import { zoneNames } from "yugajs/addons/zone-names";
 
-// NOTE: `diff` and `offsetName` are addons now, the rest of these plugins is core.
-const yuga = base.with(diff, zoneNames, bounds, setters);
+// NOTE: `diff` and `offsetName` are addons now, `week()` is `yugajs/addons/weeks`, the rest of these plugins is core.
+const yuga = base.with(diff, zoneNames, bounds, setters, weeks);
 
 const day = yuga("2024-05-15T10:20:30Z");
 
@@ -77,8 +78,8 @@ export const negative: yugaType.Yuga = yuga("-002024-05-15");
 
 // Without the weeks addon
 // @ts-expect-error needs yugajs/addons/weeks
-day.isoWeek();
+base("2024-05-15").isoWeek();
 // @ts-expect-error needs yugajs/addons/weeks
-day.isoWeekday();
+base("2024-05-15").isoWeekday();
 
 test("dayjs-core-plugins types", () => {});

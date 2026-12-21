@@ -1,6 +1,7 @@
 import { bounds } from "@/addons/bounds/index.js";
 import { chronology } from "@/addons/chronology/index.js";
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
+import { shift } from "@/addons/shift/index.js";
 import { weeks } from "@/addons/weeks/index.js";
 import { yuga as base } from "@/index.js";
 import { weekYear as weekYearOf } from "@/helpers/index.js";
@@ -422,6 +423,76 @@ describe.runIf(node)("The week parsed in a system time zone ahead of UTC", () =>
         const parsed = yuga(text, { format: "YYYY-MM-DD ww", chronology: "persian" });
 
         expect(parsed.chronology("iso8601").format("YYYY-MM-DD ww")).toBe(expected);
+      }
+    }
+  });
+});
+
+describe("week() of the weeks addon", () => {
+  // NOTE: 2024-05-15 is a Wednesday in ISO week 20.
+  const wednesday = yuga(new Date(2024, 4, 15, 10, 20, 30, 40));
+
+  it("should set the week while keeping the weekday", () => {
+    const next = wednesday.week(22);
+
+    expect(next.week()).toBe(22);
+    expect(next.day()).toBe(3);
+    expect(next.date()).toBe(29);
+  });
+
+  it("should read the week of each instance on its own", () => {
+    const sunday = yuga(new Date(2024, 4, 19));
+
+    expect(sunday.week()).toBe(20);
+    expect(sunday.week()).toBe(20);
+    expect(sunday.clone().add(1, "day").week()).toBe(21);
+    expect(sunday.set("date", 26).week()).toBe(21);
+    expect(sunday.week(30).week()).toBe(30);
+    expect(sunday.locale("en-gb").week()).toBe(20);
+    expect(sunday.utc().startOf("year").week()).toBe(1);
+    expect(sunday.week()).toBe(20);
+    const invalid = yuga(null);
+
+    expect(invalid.week()).toBeNaN();
+    expect(invalid.week()).toBeNaN();
+  });
+
+  it("should use ISO weeks", () => {
+    // NOTE: Sunday belongs to the week starting on the previous Monday.
+    expect(yuga(new Date(2024, 4, 19)).week()).toBe(20);
+    expect(yuga(new Date(2024, 4, 20)).week()).toBe(21);
+    // NOTE: 2021-01-03 (Sunday) belongs to the last week of 2020.
+    expect(yuga(new Date(2021, 0, 3)).week()).toBe(53);
+    expect(yuga(new Date(2021, 0, 4)).week()).toBe(1);
+  });
+});
+
+describe("week(n) and isoWeek(n)", () => {
+  const factories = {
+    "weeks only": base.with(weeks),
+    "shift only": base.with(shift),
+    "shift then weeks": base.with(shift, weeks),
+    "weeks then shift": base.with(weeks, shift),
+  };
+
+  it.each(Object.keys(factories))("should be the same ISO week with %s", (name) => {
+    const lib = factories[<keyof typeof factories>name];
+    const reference = base.with(weeks);
+
+    for (const date of ["2024-05-15", "2021-01-03", "2024-12-30", "2020-12-31"]) {
+      for (const n of [53, 0, 1, 20, -1]) {
+        const expected = reference.utc(date).isoWeek(n);
+        const actual = lib.utc(date).week(n);
+
+        expect([name, date, n, actual.valueOf()]).toEqual([name, date, n, expected.valueOf()]);
+        expect(lib.utc(date).week()).toBe(reference.utc(date).isoWeek());
+
+        const instance = lib.utc(date);
+
+        // NOTE: `isoWeek` is `weeks`', a factory without it has none.
+        expect(("isoWeek" in instance ? instance.isoWeek(n) : expected).valueOf()).toBe(
+          expected.valueOf()
+        );
       }
     }
   });

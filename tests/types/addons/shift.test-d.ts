@@ -31,9 +31,9 @@ const value = factory.shifted("2024-08-12", shifts);
 if (value.isValid()) {
   // NOTE: Valid narrows the methods that are `null` when invalid, and `unshift` keeps it.
   const real: yuga.Yuga.Valid<"shift" | "format" | "locales" | "setters"> = value.unshift();
-  const date: Temporal.PlainDate = real.toPlainDate();
+  const zoned: Temporal.ZonedDateTime = real.toTemporal();
 
-  void date;
+  void zoned;
 }
 
 // Literal ranges: `month` is 1 to 31 (`yuga.DayOfMonth`) and `week` a `yuga.Weekday`, 0 to 6. A wide

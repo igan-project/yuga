@@ -1,3 +1,4 @@
+import { conversions } from "yugajs/addons/conversions";
 import { format as formatAddon } from "yugajs/addons/format";
 import { get } from "yugajs/addons/get";
 import { zoneNames } from "yugajs/addons/zone-names";
@@ -6,7 +7,7 @@ import { batch, compare, dateFns, fixtures, inFrench, instances, libraries } fro
 import { jsJoda, jsJodaInstance } from "./js-joda.js";
 
 const { yuga: base, DateTime, dayjs, moment } = libraries;
-const yuga = base.with(formatAddon, get, zoneNames);
+const yuga = base.with(formatAddon, get, zoneNames, conversions);
 const { format, fr, getTime, getUnixTime, toDate } = dateFns;
 const { date } = fixtures;
 const { DateTimeFormatter, Instant, Locale, ZoneId, ZonedDateTime, convert } = jsJoda;

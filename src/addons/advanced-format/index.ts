@@ -1,15 +1,13 @@
 import { defineAddon, type yuga, type Addon } from "yugajs";
 import { zoneNames } from "yugajs/addons/zone-names";
 import { format } from "yugajs/addons/format";
-import { weekYear } from "../../helpers/week-year.js";
+import { weekOfYear, weekYear, yearStartOf } from "../../helpers/week-year.js";
 
 /**
  * The week of the year in the instance's locale (`w` of `yugajs/addons/weeks`).
  */
-// NOTE: The same as `localeWeek` of `yugajs/addons/weeks`, duplicated because importing that module
-// would load the whole addon for a small function.
 const localeWeek = ({ $ }: yuga.Factory, instance: yuga.Yuga, locale: yuga.Locale): number =>
-  $.weekOfYear(instance, $.weekStart(locale), $.yearStart(locale));
+  weekOfYear(instance, $.weekStart(locale), yearStartOf(locale));
 
 type Id = "advancedFormat" | "zoneNames" | "format" | "locales";
 
@@ -37,7 +35,7 @@ export const advancedFormat: Addon<undefined, Id> = defineAddon<undefined, Id>(
       String(locale.ordinal(localeWeek(factory, instance, locale), "W")).replace(/^\[|]$/g, "")
     );
     $.formatToken("gggg", (instance, locale) =>
-      weekYear(instance, $.weekStart(locale), $.yearStart(locale))
+      weekYear(instance, $.weekStart(locale), yearStartOf(locale))
     );
     $.formatToken("GGGG", (instance) => weekYear(instance, 1, 4));
     // NOTE: The time zone's name in `en-US`, the same as Day.js (see `offsetName`).

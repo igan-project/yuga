@@ -1,3 +1,5 @@
+import { weeks } from "@/addons/weeks/index.js";
+import { conversions } from "@/addons/conversions/index.js";
 import { setters } from "@/addons/setters/index.js";
 import { get } from "@/addons/get/index.js";
 import { bounds } from "@/addons/bounds/index.js";
@@ -16,7 +18,18 @@ import { describe, expect, it, vi } from "vitest";
 import * as arb from "./arbitraries.js";
 import { temporalCache as cache } from "./helpers.js";
 
-const yuga = base.with(bounds, customParseFormat, inputs, diff, locales, zoneNames, get, setters);
+const yuga = base.with(
+  bounds,
+  customParseFormat,
+  inputs,
+  diff,
+  locales,
+  zoneNames,
+  get,
+  setters,
+  conversions,
+  weeks
+);
 // NOTE: The class of the factory's instances, the root class has none of its addons.
 const Yuga = <Types.YugaClass>yuga().constructor;
 
@@ -75,7 +88,7 @@ const epochOr = (temporal: () => Temporal.ZonedDateTime) => {
  * Checks an instance at an epoch in a time zone round trips through every Temporal conversion.
  */
 const roundTrips = (epoch: number, zone: string) => {
-  const instance = <Types.Yuga<"format">>Yuga.create(epoch, zone);
+  const instance = <Types.Yuga<"format" | "conversions">>Yuga.create(epoch, zone);
   const expected = at(epoch, zone);
   const zoned = instance.toTemporal();
 

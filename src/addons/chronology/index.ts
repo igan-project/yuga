@@ -1277,20 +1277,17 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
       );
     };
 
-    // NOTE: The ISO date and the default format (ISO 8601) are in the ISO calendar,
-    // the fields are the calendar's.
-    for (const name of <("toPlainDate" | "format")[]>["toPlainDate", "format"]) {
-      const method = previous(name);
+    // NOTE: The default format (ISO 8601) is in the ISO calendar, the fields are the calendar's. A
+    // template that isn't a string is the default.
+    const formatBefore = previous("format");
 
-      // NOTE: Only `format` takes an argument, a template (one that isn't a string is the default).
-      prototype[name] = function (this: Instance, template?: string) {
-        const own = name === "format" && typeof template === "string" ? template : "";
+    prototype.format = function (this: Instance, template?: string) {
+      const own = typeof template === "string" ? template : "";
 
-        return idOf(this.$k) && !own
-          ? Yuga.create(this.$e, this.$z, this.$l, "iso8601")[name]()
-          : method.f.call(this, own || undefined);
-      };
-    }
+      return idOf(this.$k) && !own
+        ? Yuga.create(this.$e, this.$z, this.$l, "iso8601").format()
+        : formatBefore.f.call(this, own || undefined);
+    };
 
     // NOTE: Hooks rather than wrappers of `dayOfYear()` and `isLeapYear()`, read when they are called,
     // so the addons can be installed in any order.

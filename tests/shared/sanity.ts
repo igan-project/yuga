@@ -35,7 +35,16 @@ export const describeSanity = (
   module: typeof Module,
   addons: Addon<
     undefined,
-    "augment" | "bounds" | "diff" | "format" | "get" | "locales" | "setters" | "zoneNames"
+    | "augment"
+    | "bounds"
+    | "conversions"
+    | "diff"
+    | "format"
+    | "get"
+    | "locales"
+    | "setters"
+    | "weeks"
+    | "zoneNames"
   >[]
 ): void => {
   const { Yuga } = module;
@@ -144,8 +153,12 @@ export const describeSanity = (
         ) => unknown,
         Kind,
       ][] => [
-        [`${unit}()`, (instance) => instance[unit](), "number"],
-        [`${unit}(value)`, (instance) => instance[unit](2), "yuga"],
+        [`${unit}()`, (instance) => (<yuga.Yuga<"weeks">>(<unknown>instance))[unit](), "number"],
+        [
+          `${unit}(value)`,
+          (instance) => (<yuga.Yuga<"weeks">>(<unknown>instance))[unit](2),
+          "yuga",
+        ],
       ]
     ),
     ["add(value, unit)", (instance) => instance.add(1, "month"), "yuga"],
@@ -202,11 +215,19 @@ export const describeSanity = (
     ["local()", (instance) => instance.local(), "yuga"],
     ["daysInMonth()", (instance) => instance.daysInMonth(), "number"],
     ["utcOffset()", (instance) => instance.utcOffset(), "number"],
-    ["unix()", (instance) => instance.unix(), "number"],
+    ["unix()", (instance) => (<yuga.Yuga<"conversions">>(<unknown>instance)).unix(), "number"],
     ["toDate()", (instance) => instance.toDate(), "Date"],
     ["toTemporal()", (instance) => instance.toTemporal(), "ZonedDateTime"],
-    ["toInstant()", (instance) => instance.toInstant(), "Instant"],
-    ["toPlainDate()", (instance) => instance.toPlainDate(), "PlainDate"],
+    [
+      "toInstant()",
+      (instance) => (<yuga.Yuga<"conversions">>(<unknown>instance)).toInstant(),
+      "Instant",
+    ],
+    [
+      "toPlainDate()",
+      (instance) => (<yuga.Yuga<"conversions">>(<unknown>instance)).toPlainDate(),
+      "PlainDate",
+    ],
     ["toJSON()", (instance) => instance.toJSON(), "string"],
     ["toISOString()", (instance) => instance.toISOString(), "string"],
     ["toString()", (instance) => instance.toString(), "string"],
@@ -284,18 +305,13 @@ export const describeSanity = (
         "subtract",
         "toDate",
         "toISOString",
-        "toInstant",
         "toJSON",
-        "toPlainDate",
         "toString",
         "toTemporal",
         "tz",
-        "unix",
         "utc",
         "utcOffset",
         "valueOf",
-        "w",
-        "week",
         "y",
         "year",
       ]);
@@ -314,7 +330,7 @@ export const describeSanity = (
     it("should keep the state in own fields, and nothing else enumerable", () => {
       const instance = yuga(0, { utc: true });
 
-      expect(Object.keys(instance)).toEqual(["$e", "$z", "$l", "$k", "$d", "$c", "$w"]);
+      expect(Object.keys(instance)).toEqual(["$e", "$z", "$l", "$k", "$d", "$c"]);
       expect(Object.getPrototypeOf(base(0, { utc: true }))).toBe(Yuga.prototype);
       expect(instance).toBeInstanceOf(Yuga);
       expect(Yuga.create(0, "UTC")).toBeInstanceOf(Yuga);
@@ -494,7 +510,7 @@ export const describeSanity = (
         expect(instance.toUTCString()).toBe(date.toUTCString());
         // NOTE: Intentional, the local string the same as `Date` (in the system's time zone).
         expect(instance.toString()).toBe(date.toString());
-        expect(instance.unix()).toBe(expected.unix());
+        expect((<yuga.Yuga<"conversions">>(<unknown>instance)).unix()).toBe(expected.unix());
         expect(instance.toDate()).toEqual(expected.toDate());
       }
     });
@@ -560,7 +576,7 @@ export const describeSanity = (
 
       for (const invalid of invalids()) {
         expect(invalid.valueOf()).toBe(expected.valueOf());
-        expect(invalid.unix()).toBe(expected.unix());
+        expect((<yuga.Yuga<"conversions">>(<unknown>invalid)).unix()).toBe(expected.unix());
         expect(invalid.daysInMonth()).toBe(expected.daysInMonth());
         expect(invalid.utcOffset()).toBe(expected.utcOffset());
         expect(invalid.isValid()).toBe(expected.isValid());

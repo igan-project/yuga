@@ -94,6 +94,7 @@ const oneLine = (text: string): string => text.replaceAll(/\s+/g, " ");
 const dayjsCore = [
   "diff",
   "bounds",
+  "conversions",
   "format",
   "get",
   "lenientParse",

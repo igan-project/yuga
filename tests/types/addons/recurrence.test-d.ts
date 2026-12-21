@@ -242,7 +242,7 @@ test("addons/recurrence factory types", () => {
       "recurrence" | "inputs" | "bounds" | "zoneNames" | "format" | "locales" | "setters"
     >[]
   >();
-  date.add({ days: 1 }).startOf("day").week();
+  date.add({ days: 1 }).startOf("day").quarter();
   dailyRule.all().map((item) => item.set({ hour: 1 }));
   for (const item of dailyRule) item.add({ days: 1 });
   // Rules made from a dailyRule are the factory's too.

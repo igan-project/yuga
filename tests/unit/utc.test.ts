@@ -1,3 +1,4 @@
+import { setters } from "@/addons/setters/index.js";
 import { bounds } from "@/addons/bounds/index.js";
 import { diff } from "@/addons/diff/index.js";
 import { locales } from "@/addons/locales/index.js";
@@ -8,7 +9,7 @@ import timezone from "dayjs/plugin/timezone.js";
 import utc from "dayjs/plugin/utc.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const yuga = base.with(customParseFormat, diff, locales, bounds);
+const yuga = base.with(customParseFormat, diff, locales, bounds, setters);
 
 dayjs.extend(utc);
 dayjs.extend(timezone);
@@ -26,21 +27,6 @@ const systemFormat = (value: string): string =>
     ? Temporal.Instant.from(value).toZonedDateTimeISO(system())
     : Temporal.PlainDateTime.from(value).toZonedDateTime(system())
   ).toString({ timeZoneName: "never" });
-
-/**
- * `format()` of an instant at a fixed offset in minutes, from Temporal (`Z` for 0).
- */
-const offsetFormat = (zoned: Temporal.ZonedDateTime): string =>
-  zoned.toString({ timeZoneName: "never", smallestUnit: "second" }).replace(/\+00:00$/, "Z");
-
-/**
- * An offset in minutes as `±HH:mm`, a time zone of Temporal.
- */
-const offsetZone = (minutes: number): string => {
-  const absolute = Math.abs(minutes);
-
-  return `${minutes < 0 ? "-" : "+"}${String(Math.floor(absolute / 60)).padStart(2, "0")}:${String(absolute % 60).padStart(2, "0")}`;
-};
 
 /**
  * The UTC and time zone API against Day.js's `utc` and `timezone` plugins, in the system's time
@@ -164,110 +150,6 @@ describe("UTC and time zones", () => {
       expect(yuga().tz("Europe/London").isUTC()).toBe(false);
       expect(yuga().tz("+05:30").isUTC()).toBe(false);
       expect(yuga().utc().local().isUTC()).toBe(false);
-    });
-  });
-
-  describe("utcOffset(offset, keepLocalTime?)", () => {
-    // NOTE: Day.js is the reference for how an offset is read (hours below 16, minutes above, strings),
-    // Temporal for the moment and the wall clock it gives in the system's time zone, DST changes
-    // in between included.
-    it.each([
-      [-240, -240],
-      [-4, -240],
-      [330, 330],
-      [5.5, 330],
-      [16, 960],
-      [-16, -960],
-      [60, 60],
-      [0, 0],
-      ["-04:00", -240],
-      ["+0530", 330],
-      ["-0930", -570],
-      ["+00:00", 0],
-      ["UTC+02:00", 120],
-    ])("should read %j as %d minutes the same as Day.js", (offset, minutes) => {
-      for (const value of moments) {
-        for (const keep of [undefined, true]) {
-          const mine = yuga(value).utcOffset(offset, keep);
-          const theirs = dayjs(value).utcOffset(offset as number, keep);
-          const zone = offsetZone(minutes);
-          const instant = Temporal.Instant.from(value);
-          const zoned = keep
-            ? instant.toZonedDateTimeISO(system()).toPlainDateTime().toZonedDateTime(zone)
-            : instant.toZonedDateTimeISO(zone);
-
-          expect([value, keep, mine.format()]).toEqual([value, keep, offsetFormat(zoned)]);
-          expect(mine.valueOf()).toBe(zoned.epochMilliseconds);
-          expect(mine.utcOffset()).toBe(minutes);
-          expect(mine.isUTC()).toBe(theirs.isUTC());
-          expect(mine.utcOffset()).toBe(theirs.utcOffset());
-        }
-      }
-    });
-
-    it("should be exact across the DST transitions", () => {
-      expect(yuga("2024-03-10T06:59:59Z").utcOffset(330).format()).toBe(
-        "2024-03-10T12:29:59+05:30"
-      );
-      expect(yuga("2024-11-03T06:00:00Z").utcOffset("-0930").format()).toBe(
-        "2024-11-02T20:30:00-09:30"
-      );
-    });
-
-    it("should read hours without minutes, Day.js gives an invalid date for them", () => {
-      expect(yuga("2024-05-15T10:20:30Z").utcOffset("+05").format()).toBe(
-        "2024-05-15T15:20:30+05:00"
-      );
-    });
-
-    it("should read 17 as minutes, not hours", () => {
-      const mine = yuga("2024-05-15T10:00:00Z").utcOffset(17);
-      const theirs = dayjs("2024-05-15T10:00:00Z").utcOffset(17);
-
-      expect(mine.valueOf()).toBe(theirs.valueOf());
-      expect(mine.format("HH:mm")).toBe("10:17");
-      expect(yuga("2024-05-15T10:00:00Z").utcOffset(-17).format("HH:mm")).toBe("09:43");
-    });
-
-    it("should return the same instance for unparsable strings", () => {
-      for (const offset of ["", "abc", "5", "+5", "04:00"]) {
-        const instance = yuga("2024-05-15T10:20:30Z");
-
-        expect(instance.utcOffset(offset)).toBe(instance);
-        expect(dayjs("2024-05-15T10:20:30Z").utcOffset(offset).valueOf()).toBe(instance.valueOf());
-      }
-    });
-
-    it("should use a fixed offset that DST doesn't change", () => {
-      const winter = yuga("2024-01-15T10:00:00Z").utcOffset(-240);
-
-      expect(winter.format()).toBe("2024-01-15T06:00:00-04:00");
-      expect(winter.add(6, "month").format()).toBe("2024-07-15T06:00:00-04:00");
-      expect(winter.tz()).toBe("-04:00");
-    });
-
-    it("should keep the wall clock with keepLocalTime", () => {
-      expect(yuga("2024-05-15T10:00:00Z").utc().utcOffset(-240, true).format()).toBe(
-        "2024-05-15T10:00:00-04:00"
-      );
-      expect(yuga.tz("2024-05-15T10:00:00Z", "America/New_York").utcOffset(0, true).format()).toBe(
-        "2024-05-15T06:00:00Z"
-      );
-    });
-
-    it("should keep the getter", () => {
-      expect(yuga("2024-05-15T10:00:00Z").utcOffset()).toBe(
-        Temporal.Instant.from("2024-05-15T10:00:00Z").toZonedDateTimeISO(system())
-          .offsetNanoseconds / 6e10
-      );
-      expect(yuga.tz("2024-05-15T10:00:00Z", "America/New_York").utcOffset()).toBe(-240);
-      expect(yuga("2024-05-15T10:00:00Z").utc().utcOffset()).toBe(0);
-      expect(yuga("2024-05-15T10:00:00Z").utcOffset(330).utcOffset()).toBe(330);
-    });
-
-    it("should be invalid when invalid", () => {
-      expect(yuga(NaN).utcOffset(-240).isValid()).toBe(false);
-      expect(yuga(NaN).utc().utcOffset()).toBeNaN();
     });
   });
 

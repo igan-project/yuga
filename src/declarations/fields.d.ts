@@ -44,7 +44,7 @@ declare module "yugajs" {
 
       export type Values = Record<Unit.Short, number>;
 
-      export type Accessors = Record<Unit.Long, () => number>;
+      export type Accessors = Record<Exclude<Unit.Long, "week">, () => number>;
     }
 
     /**

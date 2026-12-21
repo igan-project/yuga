@@ -2506,11 +2506,19 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
     // NOTE: How `console.log` and `util.inspect` print rules in Node.js (`Recurrence<DTSTART:…
     // RRULE:FREQ=DAILY>`, its RFC 5545 text), assigned here since the key isn't a `unique symbol`
     // TypeScript can declare.
-    (<Recurrence & Record<symbol, unknown>>Recurrence.prototype)[
-      Symbol.for("nodejs.util.inspect.custom")
-    ] = function (this: Recurrence) {
-      return `Recurrence<${this.toString()}>`;
-    };
+
+    // Development only, production builds drop it (`console.log` shows the raw object).
+    try {
+      if (
+        // @ts-expect-error `noPropertyAccessFromIndexSignature` asks for one.
+        process.env.NODE_ENV !== "production"
+      )
+        (<Recurrence & Record<symbol, unknown>>Recurrence.prototype)[
+          Symbol.for("nodejs.util.inspect.custom")
+        ] = function (this: Recurrence) {
+          return `Recurrence<${this.toString()}>`;
+        };
+    } catch {}
 
     /**
      * The rule the normalized options describe, with RFC 5545's defaults: the parts the options

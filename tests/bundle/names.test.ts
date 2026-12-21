@@ -1,3 +1,4 @@
+import { conversions } from "yugajs/addons/conversions";
 import { Yuga, yuga } from "yugajs";
 import { duration } from "yugajs/addons/duration";
 import { locales } from "yugajs/addons/locales";
@@ -65,12 +66,12 @@ describe("Names the minifier keeps", () => {
 
   it("should keep the names of the instance's methods", () => {
     expect(methods.toSorted()).toEqual(
-      `constructor $v $T q w $isYugaClass clone add subtract isValid
+      `constructor $v $T q $isYugaClass clone add subtract isValid
         tz utc local isUTC
-        daysInMonth utcOffset unix toDate toTemporal toInstant
-        toPlainDate valueOf toISOString toJSON toString
+        daysInMonth utcOffset toDate toTemporal
+        valueOf toISOString toJSON toString
         y M D d h m s ms
-        millisecond second minute hour day week date month quarter year`
+        millisecond second minute hour day date month quarter year`
         .split(/\s+/)
         .toSorted()
     );
@@ -87,7 +88,7 @@ describe("Names the minifier keeps", () => {
     ).toEqual(["locale", "Ls", "locales", "en"].toSorted());
     expect(Object.keys(yuga.with(locales).en)).toEqual(["name", "weekdays", "months", "ordinal"]);
     expect(Object.keys(yuga.tz)).toEqual(["guess", "setDefault"]);
-    expect(Object.keys(instance)).toEqual(["$e", "$z", "$l", "$k", "$d", "$c", "$w"]);
+    expect(Object.keys(instance)).toEqual(["$e", "$z", "$l", "$k", "$d", "$c"]);
     expect([
       instance.y,
       instance.M,
@@ -119,10 +120,11 @@ describe("Names the minifier keeps", () => {
 describe("Errors", () => {
   it("should give null, not throw, for an invalid instance's Temporal", () => {
     const invalid = yuga("garbage");
+    const converted = yuga.with(conversions)("garbage");
 
     expect(invalid.toTemporal()).toBeNull();
-    expect(invalid.toInstant()).toBeNull();
-    expect(invalid.toPlainDate()).toBeNull();
+    expect(converted.toInstant()).toBeNull();
+    expect(converted.toPlainDate()).toBeNull();
     expect(yuga("garbage").toISOString()).toBe("Invalid Date");
   });
 

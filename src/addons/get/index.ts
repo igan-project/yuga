@@ -18,7 +18,8 @@ declare module "yugajs" {
           /**
            * Get the numeric value of the provided unit.
            *
-           * NOTE: Equivalent to yuga()[unit](). `NaN` for an unknown unit (see `Unit`).
+           * NOTE: Equivalent to yuga()[unit](). `NaN` for an unknown unit (see `Unit`). `"week"`
+           * needs `yugajs/addons/weeks`.
            *
            * @param { Unit } unit - The unit of the desired value to get.
            */
@@ -73,8 +74,8 @@ export const get: Addon<undefined, "get"> = defineAddon<undefined, "get">((_, { 
       const index = fieldIndex(unit);
 
       // NOTE: perf, a keyed load of an accessor with a varying key is slow, the cached fields are read
-      // by index. `w` and `q` go through their property, an unknown unit is `NaN`.
-      return index < 0 ? (unit ? this[unit] : NaN) : fieldsOf(this)[index]!;
+      // by index. `w` and `q` go through their property, an unknown unit (or `w` without `yugajs/addons/weeks`) is `NaN`.
+      return index < 0 ? ((unit ? this[unit] : NaN) ?? NaN) : fieldsOf(this)[index]!;
     }
   );
 });
