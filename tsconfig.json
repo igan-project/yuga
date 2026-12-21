@@ -14,8 +14,9 @@
     "isolatedDeclarations": true,
     "paths": {
       "yugajs": ["./src/index.ts"],
-      "yugajs/extension/*": ["./src/extension/*/index.ts"],
-      "yugajs/plugin/*": ["./src/plugin/*/index.ts"],
+      "yugajs/addons": ["./src/addons/index.ts"],
+      "yugajs/addons/*": ["./src/addons/*/index.ts"],
+      "yugajs/helpers": ["./src/helpers/index.ts"],
       "@/*": ["./src/*"]
     }
   },

@@ -1,8 +1,7 @@
 import * as module from "yugajs";
 import { Yuga, yuga } from "yugajs";
-import { defineExtension } from "yugajs/extension";
-import { customParseFormat } from "yugajs/extension/custom-parse-format";
-import { definePlugin } from "yugajs/plugin";
+import { defineExtension, definePlugin } from "yugajs/addons";
+import { customParseFormat } from "yugajs/addons/custom-parse-format";
 import { inspect } from "node:util";
 import { describe, expect, it, vi } from "vitest";
 import { describeSanity } from "../shared/sanity.js";

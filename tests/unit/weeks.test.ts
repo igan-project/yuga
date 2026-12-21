@@ -1,8 +1,8 @@
-import { chronology } from "@/extension/chronology/index.js";
-import { customParseFormat } from "@/extension/custom-parse-format/index.js";
-import { weeks } from "@/extension/weeks/index.js";
+import { chronology } from "@/addons/chronology/index.js";
+import { customParseFormat } from "@/addons/custom-parse-format/index.js";
+import { weeks } from "@/addons/weeks/index.js";
 import { yuga } from "@/index.js";
-import { weekYear as weekYearOf } from "@/extension/weeks/index.js";
+import { weekYear as weekYearOf } from "@/helpers/index.js";
 import dayjs from "dayjs";
 import ar from "dayjs/locale/ar.js";
 import de from "dayjs/locale/de.js";

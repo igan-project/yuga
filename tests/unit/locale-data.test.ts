@@ -1,7 +1,7 @@
-import { customParseFormat } from "@/extension/custom-parse-format/index.js";
-import { localizedFormat } from "@/extension/localized-format/index.js";
+import { customParseFormat } from "@/addons/custom-parse-format/index.js";
+import { localizedFormat } from "@/addons/localized-format/index.js";
 import { yuga } from "@/index.js";
-import { localeData } from "@/plugin/locale-data/index.js";
+import { localeData } from "@/addons/locale-data/index.js";
 import dayjs from "dayjs";
 import "dayjs/locale/de.js";
 import "dayjs/locale/fr.js";

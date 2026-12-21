@@ -20,7 +20,7 @@ const system = Temporal.Now.timeZoneId();
  */
 const local = (wall: string) => Temporal.PlainDateTime.from(wall).toZonedDateTime(system);
 
-// NOTE: Core alone, `iso-extension.test.ts` has the forms `yugajs/extension/iso` reads.
+// NOTE: Core alone, `iso-extension.test.ts` has the forms `yugajs/addons/iso` reads.
 describe("ISO 8601 in core", () => {
   it.each([
     // NOTE: Leap seconds, the same as Temporal (WebKit's `Date` reads the next minute).
@@ -44,7 +44,7 @@ describe("ISO 8601 in core", () => {
     "2024136",
     "2024-136T10:20",
     "2024136T10:20",
-    // NOTE: `yugajs/extension/iso` reads these.
+    // NOTE: `yugajs/addons/iso` reads these.
     "2024-W20-3",
     "2024-05-15T10:20:30+02:00[Europe/Paris]",
     "2024-05-15T10:20:30[Europe/Paris]",

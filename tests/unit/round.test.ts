@@ -1,4 +1,4 @@
-import { round } from "@/extension/round/index.js";
+import { round } from "@/addons/round/index.js";
 import { yuga } from "@/index.js";
 import { test } from "@fast-check/vitest";
 import dayjs from "dayjs";

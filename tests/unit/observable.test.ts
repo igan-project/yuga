@@ -1,6 +1,6 @@
 import { yuga } from "@/index.js";
-import { observable } from "@/plugin/observable/index.js";
-import { recurrence } from "@/plugin/recurrence/index.js";
+import { observable } from "@/addons/observable/index.js";
+import { recurrence } from "@/addons/recurrence/index.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 yuga.plug(recurrence);
@@ -43,8 +43,8 @@ const load = async (...order: ("observable" | "recurrence")[]) => {
 
   const { yuga: fresh } = await import("@/index.js");
   const modules = {
-    observable: (await import("@/plugin/observable/index.js")).observable,
-    recurrence: (await import("@/plugin/recurrence/index.js")).recurrence,
+    observable: (await import("@/addons/observable/index.js")).observable,
+    recurrence: (await import("@/addons/recurrence/index.js")).recurrence,
   };
 
   for (const name of order) fresh.plug(<yuga.Plugin<undefined>>modules[name]);
@@ -1112,7 +1112,7 @@ describe("observable", () => {
       expect(fresh.plug(() => {})).toBe(fresh);
       expect("recurrence" in fresh).toBe(false);
 
-      const { recurrence: plugin } = await import("@/plugin/recurrence/index.js");
+      const { recurrence: plugin } = await import("@/addons/recurrence/index.js");
 
       expect(fresh.plug(<yuga.Plugin<undefined>>plugin)).toBe(fresh);
 

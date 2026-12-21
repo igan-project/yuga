@@ -42,12 +42,12 @@ For words that a changeset can't carry, such as an intro paragraph or `### Break
 
 ## Extensions and plugins
 
-yuga has two kinds of add-on, both optional imports so core stays small:
+yuga has two kinds of addon, both optional imports so core stays small. Every addon is a folder of `src/addons/<name>/` with an `index.ts`, imported from `yugajs/addons/<name>` (or by name from `yugajs/addons`, which lists them all):
 
-- An **extension** (`yugajs/extension/<name>`, made with `defineExtension`, installed with `yuga.extend`) adds to the instance class: new methods on `yuga()` values, like `isToday` or `relativeTime`.
-- A **plugin** (`yugajs/plugin/<name>`, made with `definePlugin`, installed with `yuga.plug`) adds to the factory: functions on `yuga` itself, or new types, like `minMax`, `duration` or `recurrence`.
+- An **extension** (made with `defineExtension`, installed with `yuga.extend`) adds to the instance class: new methods on `yuga()` values, like `isToday` or `relativeTime`.
+- A **plugin** (made with `definePlugin`, installed with `yuga.plug`) adds to the factory: functions on `yuga` itself, or new types, like `minMax`, `duration` or `recurrence`.
 
-Both return the factory, so installs chain: `yuga.extend(a).extend(b).plug(c)`. Where Day.js has a plugin for it, match its behaviour. Put something in core only if most users need it. Each one lives in `src/extension/<name>/` or `src/plugin/<name>/` with an `index.ts`, and has a budget in `tests/bundle/size-budgets.json`.
+Both return the factory, so installs chain: `yuga.extend(a).extend(b).plug(c)`. Where Day.js has a plugin for it, match its behaviour. Put something in core only if most users need it. Each one has a budget in `tests/bundle/size-budgets.json`, and its exported names (and those of its types) are in `src/addons/index.ts`, unique across addons. Code that addons share lives in `src/helpers/` (`yugajs/helpers`, public API too): an addon imports it from there, and imports another addon only when it depends on it.
 
 ## Project rules
 

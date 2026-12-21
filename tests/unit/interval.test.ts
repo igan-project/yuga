@@ -1,9 +1,9 @@
 // cspell:ignore mai juin
-import { chronology } from "@/extension/chronology/index.js";
-import { iso as isoExtension } from "@/extension/iso/index.js";
+import { chronology } from "@/addons/chronology/index.js";
+import { iso as isoExtension } from "@/addons/iso/index.js";
 import { Yuga, yuga } from "@/index.js";
-import { interval } from "@/plugin/interval/index.js";
-import { recurrence } from "@/plugin/recurrence/index.js";
+import { interval } from "@/addons/interval/index.js";
+import { recurrence } from "@/addons/recurrence/index.js";
 import { test } from "@fast-check/vitest";
 import * as fc from "fast-check";
 import { DateTime, Duration, Interval } from "luxon";

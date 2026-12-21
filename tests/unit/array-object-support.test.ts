@@ -1,6 +1,6 @@
-import { customParseFormat } from "@/extension/custom-parse-format/index.js";
-import { arraySupport } from "@/extension/array-support/index.js";
-import { objectSupport } from "@/extension/object-support/index.js";
+import { customParseFormat } from "@/addons/custom-parse-format/index.js";
+import { arraySupport } from "@/addons/array-support/index.js";
+import { objectSupport } from "@/addons/object-support/index.js";
 import { yuga } from "@/index.js";
 import dayjs from "dayjs";
 import arraySupportPlugin from "dayjs/plugin/arraySupport.js";
@@ -272,7 +272,7 @@ describe("objectSupport", () => {
     expect(yuga(new Own() as never).isValid()).toBe(false);
     expect(yuga(new Date(2024, 4, 15) as never).valueOf()).toBe(new Date(2024, 4, 15).getTime());
     expect(yuga(yuga("2024-05-15")).format("YYYY-MM-DD")).toBe("2024-05-15");
-    // NOTE: `yugajs/extension/plain-date-support` reads them, not this one.
+    // NOTE: `yugajs/addons/plain-date-support` reads them, not this one.
     expect(yuga(Temporal.PlainDate.from("2024-05-15") as never).isValid()).toBe(false);
     expect(
       yuga(Temporal.ZonedDateTime.from("2024-05-15T10:00[Asia/Tokyo]")).format("YYYY-MM-DD HH:mm")

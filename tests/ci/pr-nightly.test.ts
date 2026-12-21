@@ -55,14 +55,14 @@ beforeAll(() => {
   write("tests/unit/b.test.ts", 'import { b } from "./helpers.js";\n');
   write("tests/unit/helpers.ts", "// helper\n");
   write("tests/unit/setup.ts", "// setup\n");
-  write("tests/unit/object-support.test.ts", 'import "@/extension/to-array/index.js";\n');
-  write("src/extension/to-array/index.ts", "// to-array\n");
-  write("src/plugin/a/index.ts", "// plugin a\n");
-  write("src/plugin/side/index.ts", "// side effect\n");
-  write("src/plugin/mocked/index.ts", "// mocked\n");
+  write("tests/unit/object-support.test.ts", 'import "@/addons/to-array/index.js";\n');
+  write("src/addons/to-array/index.ts", "// to-array\n");
+  write("src/addons/a/index.ts", "// plugin a\n");
+  write("src/addons/side/index.ts", "// side effect\n");
+  write("src/addons/mocked/index.ts", "// mocked\n");
   write("src/utils.ts", "// utils\n");
-  write("tests/unit/side.test.ts", "import '@/plugin/side/index.js';\n");
-  write("tests/unit/deep/mocked.test.ts", "vi.mock('@/plugin/mocked/index.js');\n");
+  write("tests/unit/side.test.ts", "import '@/addons/side/index.js';\n");
+  write("tests/unit/deep/mocked.test.ts", "vi.mock('@/addons/mocked/index.js');\n");
   write("tests/unit/deep/uses-helper.test.ts", 'import { b } from "../helpers.js";\n');
   write("tests/unit/core-hooks.test.ts", "// core\n");
   git("add", "-A");
@@ -79,13 +79,13 @@ describe("pr-nightly.sh selection", () => {
   });
 
   it("should select the test named after a changed plugin", () => {
-    expect(listed(select(() => write("src/plugin/a/index.ts", "// changed\n")))).toEqual([
+    expect(listed(select(() => write("src/addons/a/index.ts", "// changed\n")))).toEqual([
       "tests/unit/a.test.ts",
     ]);
   });
 
   it("should select the tests that import a changed extension, whatever they are called", () => {
-    expect(listed(select(() => write("src/extension/to-array/index.ts", "// changed\n")))).toEqual([
+    expect(listed(select(() => write("src/addons/to-array/index.ts", "// changed\n")))).toEqual([
       "tests/unit/object-support.test.ts",
     ]);
   });
@@ -115,10 +115,10 @@ describe("pr-nightly.sh selection", () => {
   });
 
   it("should find importers by a side-effect import and a mock, in single quotes", () => {
-    expect(listed(select(() => write("src/plugin/side/index.ts", "// changed\n")))).toEqual([
+    expect(listed(select(() => write("src/addons/side/index.ts", "// changed\n")))).toEqual([
       "tests/unit/side.test.ts",
     ]);
-    expect(listed(select(() => write("src/plugin/mocked/index.ts", "// changed\n")))).toEqual([
+    expect(listed(select(() => write("src/addons/mocked/index.ts", "// changed\n")))).toEqual([
       "tests/unit/deep/mocked.test.ts",
     ]);
   });

@@ -1,0 +1,123 @@
+import { Yuga, yuga } from "yugajs";
+import {
+  configureWords,
+  relativeWords,
+  type RelativeTimeConfig,
+  type RelativeTimeOptions,
+  type RelativeTimeStrings,
+} from "../../helpers/relative-words.js";
+
+export type {
+  RelativeTimeConfig,
+  RelativeTimeFormatter,
+  RelativeTimeNumeric,
+  RelativeTimeOptions,
+  RelativeTimeStrings,
+  RelativeTimeThreshold,
+  RelativeTimeWrapper,
+} from "../../helpers/relative-words.js";
+
+declare module "yugajs" {
+  export namespace yuga {
+    export interface Locale {
+      /**
+       * The strings of relative time (`fromNow`, `from`, `toNow`, `to`), the same shape as Day.js's
+       * `relativeTime`. Locales without it use `Intl` (`en` has Day.js's English ones).
+       */
+      relativeTime?: RelativeTimeStrings;
+    }
+
+    export interface Yuga {
+      /**
+       * The time from now to the instance in words (`"2 hours ago"`, `"in a day"`), Day.js's
+       * `relativeTime` plugin. Past is "ago", future is "in".
+       *
+       * @param withoutSuffix - Drop the "ago" / "in" (`"2 hours"`), or the options.
+       */
+      fromNow(withoutSuffix?: boolean | RelativeTimeOptions): string;
+      /**
+       * The time from a date to the instance in words, `yuga("2024-01-01").from("2024-01-03")` is
+       * `"2 days ago"`.
+       */
+      from(date?: yuga.Parsable, withoutSuffix?: boolean | RelativeTimeOptions): string;
+      /**
+       * The time from the instance to now in words (`"in 2 hours"` for an instance in the past).
+       */
+      toNow(withoutSuffix?: boolean | RelativeTimeOptions): string;
+      /**
+       * The time from the instance to a date in words, `yuga("2024-01-01").to("2024-01-03")` is
+       * `"in 2 days"`.
+       */
+      to(date?: yuga.Parsable, withoutSuffix?: boolean | RelativeTimeOptions): string;
+    }
+  }
+}
+
+/**
+ * The words from `from` to `to`, the difference is `from - to`. It is measured once and shared by
+ * the steps: seconds, minutes and hours come off the milliseconds, years off the months.
+ *
+ * NOTE: perf, a full `diff` per step is slow. Days and any other unit use `diff` (DST aware).
+ */
+const wordsBetween = (
+  from: yuga.Yuga,
+  to: yuga.Yuga,
+  locale: string,
+  withoutSuffix: boolean | RelativeTimeOptions | undefined
+): string => {
+  const ms = from.$e - to.$e;
+  const settings = typeof withoutSuffix === "object" && withoutSuffix ? withoutSuffix : undefined;
+  let months: number | undefined;
+
+  return relativeWords(
+    (unit) =>
+      unit === "second"
+        ? ms / 1e3
+        : unit === "minute"
+          ? ms / 6e4
+          : unit === "hour"
+            ? ms / 36e5
+            : unit === "month"
+              ? (months ??= from.diff(to, "month", true))
+              : unit === "year"
+                ? (months ??= from.diff(to, "month", true)) / 12
+                : from.diff(to, unit, true),
+    locale,
+    settings ? settings.withoutSuffix : <boolean | undefined>withoutSuffix,
+    settings
+  );
+};
+
+// NOTE: Now in the instance's zone, locale and chronology, so its month difference needs no
+// conversion.
+const now = (instance: yuga.Yuga): yuga.Yuga =>
+  Yuga.create(Date.now(), instance.$z, instance.$l, instance.$k);
+
+/**
+ * Relative time, Day.js's `relativeTime` plugin: `fromNow`, `from`, `toNow` and `to`.
+ *
+ * ```ts
+ * yuga.extend(relativeTime, { thresholds, rounding });
+ * ```
+ *
+ * NOTE: `en` is Day.js's English ("a few seconds ago"), other locales use `Intl.RelativeTimeFormat`
+ * ("il y a 2 heures") unless they have a `relativeTime` object. `numeric` picks words or counts in
+ * every locale (`"a minute ago"`, `"1 minute ago"` or `"minutes ago"`).
+ */
+export const relativeTime: yuga.Extension<RelativeTimeConfig | undefined> = (config) => {
+  configureWords(config);
+
+  const prototype = <yuga.Mutable>Yuga.prototype;
+  prototype.fromNow = function (withoutSuffix) {
+    return wordsBetween(this, now(this), this.$l, withoutSuffix);
+  };
+  prototype.from = function (date, withoutSuffix) {
+    return wordsBetween(this, yuga(date), this.$l, withoutSuffix);
+  };
+  prototype.toNow = function (withoutSuffix) {
+    return wordsBetween(now(this), this, this.$l, withoutSuffix);
+  };
+  prototype.to = function (date, withoutSuffix) {
+    return wordsBetween(yuga(date), this, this.$l, withoutSuffix);
+  };
+};

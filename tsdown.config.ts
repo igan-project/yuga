@@ -9,20 +9,13 @@ const declarations = [
   "declarations/locale.d.ts",
   "declarations/mutable.d.ts",
   "declarations/utils.d.ts",
-  "extension/index.d.ts",
-  "plugin/index.d.ts",
+  "declarations/addons.d.ts",
 ]
   .map((path) => `/// <reference path="./${path}" />`)
   .join("\n");
 
 export default defineConfig({
-  entry: [
-    "src/index.ts",
-    "src/plugin/index.ts",
-    "src/plugin/*/index.ts",
-    "src/extension/index.ts",
-    "src/extension/*/index.ts",
-  ],
+  entry: ["src/index.ts", "src/addons/index.ts", "src/addons/*/index.ts", "src/helpers/index.ts"],
   // NOTE: Class names are kept (`constructor.name` is `"Yuga"` rather than a letter), the minifier
   // renames everything else.
   minify: {
@@ -45,19 +38,24 @@ export default defineConfig({
 
       await writeFile(path, `${declarations}\n${await readFile(path, "utf8")}`);
 
-      // NOTE: The plugins use types another entry declares (`locale-data` returns `yuga.LocaleData`,
-      // `duration-format` adds to `yuga.Duration`, `interval` takes `yuga.DurationInput`, `precise-diff` returns `yuga.Duration`). `observable` isn't one: it declares `yuga.Recurrence.observe` itself, which merges with the recurrence plugin's interface when that is imported too, and imports nothing, so `yuga.recurrence` isn't typed by importing it alone. The import
-      // is only for types, so the bundler drops it from the declaration.
+      // NOTE: Some addons use types another entry declares (`duration-format` adds to `yuga.Duration`,
+      // `interval` takes `yuga.DurationInput`, `precise-diff` returns `yuga.Duration`). `observable`
+      // isn't one: it declares `yuga.Recurrence.observe` itself, which merges with the recurrence
+      // addon's interface when that is imported too, and imports nothing, so `yuga.recurrence` isn't
+      // typed by importing it alone. The import is only for types, so the bundler drops it from the
+      // declaration.
       await Promise.all(
         [
-          ["plugin/locale-data", "extension/locale-data"],
-          ["plugin/duration-format", "plugin/duration"],
-          ["plugin/interval", "plugin/duration"],
-          ["extension/precise-diff", "plugin/duration"],
-        ].map(async ([plugin, dependency]) => {
-          const file = `dist/${plugin}/index.d.ts`;
+          ["duration-format", "duration"],
+          ["interval", "duration"],
+          ["precise-diff", "duration"],
+        ].map(async ([addon, dependency]) => {
+          const file = `dist/addons/${addon}/index.d.ts`;
 
-          await writeFile(file, `import "yugajs/${dependency}";\n${await readFile(file, "utf8")}`);
+          await writeFile(
+            file,
+            `import "yugajs/addons/${dependency}";\n${await readFile(file, "utf8")}`
+          );
         })
       );
     },

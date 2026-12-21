@@ -1,5 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { globSync, readdirSync, readFileSync } from "node:fs";
+import { posix } from "node:path";
 import { fileURLToPath } from "node:url";
 
 /**
@@ -26,13 +27,12 @@ const directories = (path: string) =>
     .toSorted();
 
 /**
- * The extensions and plugins of the source, the bundle has to ship every one of them.
+ * The addons of the source, the bundle has to ship every one of them.
  */
-export const extensions = directories("src/extension");
-export const plugins = directories("src/plugin");
+export const addons = directories("src/addons");
 
 /**
- * Every file the build wrote, relative to the root (`dist/extension/iso/index.js`).
+ * Every file the build wrote, relative to the root (`dist/addons/iso/index.js`).
  */
 export const distFiles = (pattern = "dist/**/*") => globSync(pattern, { cwd: root }).toSorted();
 
@@ -42,16 +42,53 @@ export const distFiles = (pattern = "dist/**/*") => globSync(pattern, { cwd: roo
 export const distScripts = () => distFiles("dist/**/*.js");
 
 /**
- * The entries that apps import: core, then `dist/extension/*` and `dist/plugin/*`.
+ * What a file of the build imports, its specifiers (`yugajs`, `yugajs/helpers`, `./chunk.js`).
+ */
+export const importsOf = (file: string, base = root) =>
+  [
+    ...readFileSync(`${base}${file}`, "utf8").matchAll(
+      /(?:\bfrom|\bimport)\s*["'`]([^"'`]+)["'`]/g
+    ),
+  ].map((match) => match[1]!);
+
+/**
+ * The file a relative specifier of a file is (`dist/addons/a/index.js` and `../../b.js`).
+ */
+export const resolved = (file: string, specifier: string) =>
+  posix.join(posix.dirname(file), specifier);
+
+/**
+ * The files a script loads by relative imports, itself and the chunks it shares (transitively), the
+ * code of an entry. `base` is where `file` is relative to.
+ */
+export const closureOf = (file: string, base = root): string[] => {
+  const seen = new Set<string>();
+  const visit = (current: string) => {
+    if (seen.has(current)) return;
+
+    seen.add(current);
+
+    for (const specifier of importsOf(current, base))
+      if (/^\.\.?\//.test(specifier)) visit(resolved(current, specifier));
+  };
+
+  visit(file);
+
+  return [...seen];
+};
+
+/**
+ * The entries that apps import: core, `dist/addons/*` and `dist/helpers`. Not
+ * `dist/addons/index.js`, the one entry of every addon, which holds no code of its own.
  */
 export const entryScripts = () =>
   distScripts().filter(
-    (file) => file === "dist/index.js" || /^dist\/(extension|plugin)\/[^/]+\/index\.js$/.test(file)
+    (file) => file === "dist/index.js" || /^dist\/(addons\/[^/]+|helpers)\/index\.js$/.test(file)
   );
 
 /**
- * Where an `exports` subpath resolves to (`./extension/iso`), for the condition. Supports the
- * single `*` patterns of this package's `exports`.
+ * Where an `exports` subpath resolves to (`./addons/iso`), for the condition. Supports the single
+ * `*` patterns of this package's `exports`.
  */
 export const resolveExport = (
   subpath: string,

@@ -1,5 +1,5 @@
-import { businessDays } from "@/extension/business-days/index.js";
-import { chronology } from "@/extension/chronology/index.js";
+import { businessDays } from "@/addons/business-days/index.js";
+import { chronology } from "@/addons/chronology/index.js";
 import { yuga } from "@/index.js";
 import { fc, test } from "@fast-check/vitest";
 import moment from "moment";

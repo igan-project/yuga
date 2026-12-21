@@ -1,9 +1,9 @@
 import { yuga } from "@/index.js";
-import { isDST } from "@/extension/is-dst/index.js";
+import { isDST } from "@/addons/is-dst/index.js";
 import { forgetSystemZone, fromWall } from "@/internal.js";
-import { parseZone } from "@/plugin/parse-zone/index.js";
-import { recurrence } from "@/plugin/recurrence/index.js";
-import { shift } from "@/plugin/shift/index.js";
+import { parseZone } from "@/addons/parse-zone/index.js";
+import { recurrence } from "@/addons/recurrence/index.js";
+import { shift } from "@/addons/shift/index.js";
 import moment from "moment";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { stubSystemZone, useDateBackedZone, useSystemZone } from "./helpers.js";

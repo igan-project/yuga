@@ -1,9 +1,9 @@
-// NOTE: The arithmetic calendars of `yugajs/extension/chronology` against Temporal, the
+// NOTE: The arithmetic calendars of `yugajs/addons/chronology` against Temporal, the
 // oracle: every day of three centuries, samples across the whole range of dates, and properties of
 // what moves through months and years (add, set, startOf, endOf, diff) anywhere in the range.
-import { chronology } from "@/extension/chronology/index.js";
-import { dayOfYear } from "@/extension/day-of-year/index.js";
-import { isLeapYear } from "@/extension/is-leap-year/index.js";
+import { chronology } from "@/addons/chronology/index.js";
+import { dayOfYear } from "@/addons/day-of-year/index.js";
+import { isLeapYear } from "@/addons/is-leap-year/index.js";
 import { yuga } from "@/index.js";
 import { test } from "@fast-check/vitest";
 import * as fc from "fast-check";

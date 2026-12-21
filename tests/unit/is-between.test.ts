@@ -1,4 +1,4 @@
-import { isBetween } from "@/extension/is-between/index.js";
+import { isBetween } from "@/addons/is-between/index.js";
 import { Yuga, yuga } from "@/index.js";
 import dayjs from "dayjs";
 import dayjsIsBetween from "dayjs/plugin/isBetween.js";

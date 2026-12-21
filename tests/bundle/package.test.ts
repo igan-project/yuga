@@ -1,16 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
-import {
-  distFiles,
-  extensions,
-  fromRoot,
-  packageJson,
-  plugins,
-  resolveExport,
-  root,
-  run,
-} from "./helpers.js";
+import { addons, distFiles, fromRoot, packageJson, resolveExport, root, run } from "./helpers.js";
 
 // NOTE: What `npm publish` would upload, `--ignore-scripts` keeps `npm` from building or running
 // anything.
@@ -29,15 +20,9 @@ beforeAll(() => {
 }, 30_000);
 
 /**
- * Every subpath of the `exports` that an app can import (`./extension/iso`).
+ * Every subpath of the `exports` that an app can import (`./addons/iso`).
  */
-const subpaths = [
-  ".",
-  "./plugin",
-  "./extension",
-  ...extensions.map((name) => `./extension/${name}`),
-  ...plugins.map((name) => `./plugin/${name}`),
-];
+const subpaths = [".", "./addons", "./helpers", ...addons.map((name) => `./addons/${name}`)];
 
 const declarations = distFiles("dist/declarations/*.d.ts");
 
@@ -78,7 +63,18 @@ describe("Package contents", () => {
   });
 
   it("should ship nothing else", () => {
-    const expected = new Set<string>(["README.md", "LICENSE", "package.json", ...declarations]);
+    // NOTE: The chunks that entries share (`dist/recurrence-<hash>.js`) are no export, an entry imports them
+    // by its path.
+    const chunks = distFiles("dist/*.{js,d.ts}").filter(
+      (file) => file !== "dist/index.js" && file !== "dist/index.d.ts"
+    );
+    const expected = new Set<string>([
+      "README.md",
+      "LICENSE",
+      "package.json",
+      ...declarations,
+      ...chunks,
+    ]);
 
     for (const subpath of subpaths) {
       for (const condition of <const>["default", "types"])
@@ -101,9 +97,8 @@ describe("Package contents", () => {
 });
 
 describe("Exports", () => {
-  it("should resolve every extension and plugin of the source in `dist`", () => {
-    expect(extensions).toHaveLength(28);
-    expect(plugins).toHaveLength(10);
+  it("should resolve every addon of the source in `dist`", () => {
+    expect(addons).toHaveLength(37);
 
     for (const subpath of subpaths) {
       for (const condition of <const>["default", "types"]) {
@@ -118,16 +113,9 @@ describe("Exports", () => {
   it("should not export anything `dist` doesn't build", () => {
     // NOTE: The reverse of the above, a directory of `dist` without a source directory is stale. Both
     // sorted, the glob orders `duration-format/index.js` before `duration/index.js`.
-    const built = distFiles("dist/{extension,plugin}/*/index.js").map((file) =>
-      file.split("/").slice(1, 3).join("/")
-    );
+    const built = distFiles("dist/addons/*/index.js").map((file) => file.split("/")[2]);
 
-    expect(built.toSorted()).toEqual(
-      [
-        ...extensions.map((name) => `extension/${name}`),
-        ...plugins.map((name) => `plugin/${name}`),
-      ].toSorted()
-    );
+    expect(built.toSorted()).toEqual(addons.toSorted());
   });
 });
 
@@ -206,7 +194,7 @@ describe("require", () => {
     expect(
       required(
         `const { yuga } = require("yugajs");
-         yuga.extend(require("yugajs/extension/is-leap-year").isLeapYear);
+         yuga.extend(require("yugajs/addons/is-leap-year").isLeapYear);
          import("yugajs").then((core) =>
            console.log(JSON.stringify([core.yuga === yuga, core.yuga.utc("2024-01-01").isLeapYear()]))
          )`

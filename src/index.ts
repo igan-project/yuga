@@ -72,7 +72,7 @@ const plainEpoch = (parsable: yuga.Parsable | undefined): number | undefined =>
 /**
  * An instance of a format (`yuga(value, format, locale?, strict?)`), in UTC for `yuga.utc`. The
  * format (or list of formats) and strictness are read by `yuga.$.parseFormatted`
- * (`yugajs/extension/custom-parse-format`), strings with a format are invalid without it.
+ * (`yugajs/addons/custom-parse-format`), strings with a format are invalid without it.
  *
  * NOTE: `yuga(value, format, strict)` has no locale.
  */
@@ -308,7 +308,7 @@ export class Yuga {
 
   /**
    * The calendar of the instance, its chronology (`"iso8601"`, the global one when it was created).
-   * Core only keeps it and passes it on, `yugajs/extension/chronology` reads and sets it (see
+   * Core only keeps it and passes it on, `yugajs/addons/chronology` reads and sets it (see
    * `yuga.$.calendar`).
    */
   declare readonly $k: string;
@@ -436,7 +436,7 @@ export class Yuga {
     instance.$e = zone === "" ? NaN : yuga.$.parse(config, zone);
     instance.$z = zone === "" ? defaultZone : zone;
     instance.$l = localeNameOf(config);
-    // NOTE: The global chronology, ISO without `yugajs/extension/chronology`, whose `fields` hook
+    // NOTE: The global chronology, ISO without `yugajs/addons/chronology`, whose `fields` hook
     // reads the config's (see `yuga.$.calendar`).
     instance.$k = calendar.id;
     // NOTE: A parsed zoned date time in the same time zone is its own cache, when it's the same
@@ -463,7 +463,7 @@ export class Yuga {
    *
    * @param localeName - The name of a registered locale, the global locale by default.
    * @param chronology - The calendar (Temporal's id), the global chronology by default (ISO without
-   *   `yugajs/extension/chronology`).
+   *   `yugajs/addons/chronology`).
    * @param temporal - The zoned date time of the same epoch and time zone if one was already built,
    *   it becomes the `$T` cache.
    */
@@ -970,8 +970,8 @@ declare namespace yuga {
      *
      * NOTE: Not Day.js's `weekOfYear`, which is the week of the locale
      * (`dayjs("2023-01-01").week()` is 1, `yuga("2023-01-01").week()` is 52). With
-     * `yugajs/extension/weeks`, `format("w")` is the locale's week while `week()` stays the ISO
-     * week, the same as `format("W")`.
+     * `yugajs/addons/weeks`, `format("w")` is the locale's week while `week()` stays the ISO week,
+     * the same as `format("W")`.
      */
     week(): number;
     week(value: number): yuga.Yuga;
@@ -1153,10 +1153,10 @@ declare namespace yuga {
      * dddd"`).
      *
      * - `YY YYYY M MM MMM MMMM D DD Do d dd ddd dddd H HH h hh a A m mm s ss SSS Z ZZ Q`
-     * - `yugajs/extension/weeks` adds `w ww` (the week of the locale, its `weekStart` and
-     *   `yearStart`) and `W WW` (the ISO week), without it they are literal text.
-     * - `yugajs/extension/advanced-format` adds `X x k kk wo gggg GGGG z zzz`, and
-     *   `yugajs/extension/localized-format` adds `LT LTS L LL LLL LLLL` and the short `l ll lll
+     * - `yugajs/addons/weeks` adds `w ww` (the week of the locale, its `weekStart` and `yearStart`)
+     *   and `W WW` (the ISO week), without it they are literal text.
+     * - `yugajs/addons/advanced-format` adds `X x k kk wo gggg GGGG z zzz`, and
+     *   `yugajs/addons/localized-format` adds `LT LTS L LL LLL LLLL` and the short `l ll lll
      *   llll`.
      *
      * NOTE: With no template (or one that isn't a string) it is ISO 8601 with the offset
@@ -1180,7 +1180,7 @@ declare namespace yuga {
      * A clone in another locale, Day.js's `locale`. Names are any BCP 47 tag (built out of `Intl`)
      * or registered locales, an object registers it under the name. An unknown locale keeps the
      * current one. The language only: a calendar in the name (`"he-u-ca-hebrew"` is `"he"`) is the
-     * chronology of `yugajs/extension/chronology`, ignored without it.
+     * chronology of `yugajs/addons/chronology`, ignored without it.
      *
      * NOTE: The global locale stays as is, see `yuga.locale`.
      *
@@ -1367,8 +1367,8 @@ declare namespace yuga {
      * instance creates it.
      *
      * @param localeName - The name of a registered locale, the global locale by default.
-     * @param chronology - The calendar (Temporal's id, see `yugajs/extension/chronology`), the
-     *   global chronology by default.
+     * @param chronology - The calendar (Temporal's id, see `yugajs/addons/chronology`), the global
+     *   chronology by default.
      * @param temporal - The zoned date time of the same epoch and time zone if one was already
      *   built, it becomes the instance's `$T`.
      */
@@ -1385,7 +1385,7 @@ declare namespace yuga {
     parsable?: Parsable;
     /**
      * The format of a string parsable (`"DD/MM/YYYY HH:mm"`), or a list of formats where the first
-     * that parses wins. Needs `yugajs/extension/custom-parse-format`, strings with a format are
+     * that parses wins. Needs `yugajs/addons/custom-parse-format`, strings with a format are
      * invalid without it (see `yuga.$.parseFormatted`).
      */
     format?: string | readonly string[];
@@ -1407,7 +1407,7 @@ declare namespace yuga {
     /**
      * The locale of the instance, a name or an object to register (see `yuga.locale`). The global
      * locale by default, or the locale of a parsed instance. A calendar in the name
-     * (`"he-u-ca-hebrew"`) is the chronology of `yugajs/extension/chronology`, ignored without it.
+     * (`"he-u-ca-hebrew"`) is the chronology of `yugajs/addons/chronology`, ignored without it.
      */
     locale?: string | Locale;
   }
@@ -1445,8 +1445,8 @@ declare namespace yuga {
      * Create an instance from a string in a format (Day.js's `customParseFormat`), and optionally
      * in a locale (for the names of months and weekdays, and the instance's locale).
      *
-     * Needs `yugajs/extension/custom-parse-format` (`yuga.extend(customParseFormat)`), strings with
-     * a format are invalid without it.
+     * Needs `yugajs/addons/custom-parse-format` (`yuga.extend(customParseFormat)`), strings with a
+     * format are invalid without it.
      *
      * Tokens: `Y YYYY YY M MM MMM MMMM D DD Do d dd ddd dddd w ww H HH h hh m mm s ss S SS SSS A a
      * Q Z ZZ X x`, text in brackets is literal. Missing fields default the same as Day.js (the
@@ -1511,7 +1511,7 @@ declare namespace yuga {
     tz: {
       (parsable: Parsable, zone?: string): Yuga;
       /**
-       * A string in a format, read in the time zone. Needs `yugajs/extension/custom-parse-format`.
+       * A string in a format, read in the time zone. Needs `yugajs/addons/custom-parse-format`.
        */
       (parsable: Parsable, format: string, zone: string): Yuga;
       /**
@@ -1543,7 +1543,7 @@ declare namespace yuga {
      * Create an instance, the same as `yuga(parsable, format, locale, strict)` with `utc: true`
      * (Day.js's `dayjs.utc`): in the `"UTC"` time zone, except a parsable that has a time zone of
      * its own (a Yuga instance, `Temporal.ZonedDateTime`), which keeps it. A format, or a list of
-     * formats, needs `yugajs/extension/custom-parse-format`.
+     * formats, needs `yugajs/addons/custom-parse-format`.
      */
     utc(
       parsable?: Parsable,
@@ -1561,7 +1561,7 @@ declare namespace yuga {
      * tag (built out of `Intl`, lowercased: `"en-GB"` is `"en-gb"`) or registered locales, a name
      * with an object registers the object (overriding `Intl`), and a locale object registers it
      * under its own name. Unknown locales keep the global one. A calendar in the name
-     * (`"he-u-ca-hebrew"` is `"he"`) is the chronology of `yugajs/extension/chronology`, ignored
+     * (`"he-u-ca-hebrew"` is `"he"`) is the chronology of `yugajs/addons/chronology`, ignored
      * without it.
      *
      * NOTE: At most 512 tags are built out of `Intl` (every valid tag is a locale, `en-x-u123`

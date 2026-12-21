@@ -1,0 +1,736 @@
+import type { yuga as yugaType } from "yugajs";
+import {
+  relativeWords,
+  unitWords,
+  type RelativeTimeNumeric,
+} from "../../helpers/relative-words.js";
+
+declare module "yugajs" {
+  export namespace yuga {
+    /**
+     * Every spelling of the units a duration has: `Unit` without the quarter and the date (the day
+     * of the month), in any of its forms (`"h"`, `"hour"`, `"hours"`, `"Hours"`, `"HOURS"`).
+     *
+     * NOTE: A duration has no length for a quarter or a date, `yuga.duration(1, "quarter")` and
+     * `yuga.duration({ quarters: 1 })` are `NaN` milliseconds (the same as Day.js), so the types
+     * leave them out. Days are `d`, `day` or `days`.
+     */
+    export type DurationUnit =
+      | DurationUnit.Short
+      | DurationUnit.Long
+      | DurationUnit.Plural
+      | Capitalize<DurationUnit.Long | DurationUnit.Plural>
+      | Uppercase<DurationUnit.Long | DurationUnit.Plural>;
+
+    export namespace DurationUnit {
+      export type Short = Exclude<yugaType.Unit.Short, "q" | "D">;
+
+      export type Long = yugaType.Unit.Map[Short];
+
+      export type Plural = `${Long}s`;
+    }
+
+    /**
+     * The options of a duration's `humanize`.
+     */
+    export interface HumanizeOptions {
+      /**
+       * Add the "in" / "ago" (`"in 2 hours"`, `"2 hours ago"` when negative).
+       */
+      withSuffix?: boolean;
+      /**
+       * Words or counts (`"a minute"`, `"1 minute"` or `"minutes"`), the one `relativeTime` was
+       * installed with when omitted (see `RelativeTimeNumeric`).
+       */
+      numeric?: RelativeTimeNumeric;
+      /**
+       * `false` skips the thresholds of `relativeTime`: the largest whole unit of the duration,
+       * `"45 minutes"` rather than `"an hour"` (`{ hours: 1, minutes: 30 }` is `"an hour"`). Under
+       * a second is `"a few seconds"` (`Intl` locales count it, `"0 seconds"`). `true` by default.
+       */
+      round?: boolean;
+    }
+
+    /**
+     * The parts of a duration by unit (`{ hours: 1, minutes: 30 }`), any spelling of a unit
+     * (`hours`, `hour`, `h`) the same as Day.js.
+     *
+     * NOTE: Without the quarter and the date spellings (`quarters`, `q`, `date`, `D`), a duration
+     * with one is `NaN` milliseconds at runtime, the same as Day.js (see `DurationUnit`).
+     */
+    export type DurationObject = {
+      [K in DurationUnit]?: number;
+    };
+
+    /**
+     * What `yuga.duration` and `duration.add` take: a number (of milliseconds, or of a unit), an
+     * object, an ISO 8601 string (`"P1DT2H"`), a `Temporal.Duration` or another duration.
+     */
+    export type DurationInput = number | string | DurationObject | Temporal.Duration | Duration;
+
+    export interface RecurrenceDurations {
+      duration: Duration;
+    }
+
+    export interface Factory {
+      /**
+       * A duration of a number of a unit (milliseconds by default), an object, an ISO 8601 string,
+       * a `Temporal.Duration` or another duration, Day.js's `duration` plugin.
+       *
+       * A number is balanced into parts (`duration(90, "minutes")` is 1 hour 30 minutes), an object
+       * or string keeps its parts as given (`duration({ minutes: 90 }).minutes()` is 90).
+       *
+       * NOTE: Passing a duration is a yugajs addition (Day.js gives `NaN`). An unknown unit, or a
+       * value that isn't a number (a bigint is its number), is an invalid duration: `NaN`
+       * milliseconds (its `toJSON` and `toISOString` stay `"P0D"`, the same as Day.js).
+       *
+       * @example
+       *   yuga.duration({ hours: 1, minutes: 30 }).asMinutes(); // 90
+       */
+      duration(value?: DurationInput, unit?: DurationUnit): Duration;
+
+      /**
+       * Whether a value is a duration.
+       */
+      isDuration(value: unknown): value is Duration;
+    }
+
+    export interface Yuga {
+      /**
+       * Adds a duration the same as Temporal: years and months (the end of a month clamped once,
+       * after both), then weeks and days move the date, the wall clock is resolved once at the new
+       * date (a time the time zone skips moves forward, a repeated one is the earlier), then the
+       * time is added as absolute time. A date on the way that a DST gap skips doesn't move the
+       * result: Santiago's 1971-01-30 00:00 plus 2 years 8 months and 28 days is 1973-10-28 00:00,
+       * though 1973-09-30 00:00 was skipped.
+       *
+       * NOTE: Day.js drops a duration's weeks, yugajs adds them. Day.js also clamps after the years
+       * and again after the months: February 29, 2020 plus 1 year and 1 month is March 28, 2021
+       * there, March 29 here.
+       */
+      // NOTE: `number | Duration` rather than a second overload, the class's own `add` takes a number
+      // (parameters of methods are bivariant) and would stop being assignable to this interface.
+      add(duration: number | Duration): yugaType.Yuga;
+      /**
+       * Subtracts a duration, `add` with every part negated.
+       */
+      subtract(duration: number | Duration): yugaType.Yuga;
+    }
+
+    /**
+     * An amount of time, immutable. Lengths are fixed (a week is 7 days, a year 365 days and a
+     * month 365 / 12 days), the same as Day.js.
+     */
+    export interface Duration {
+      /**
+       * A part of the duration: `milliseconds` is the total modulo 1000, `weeks` the total divided
+       * by 7 days (truncated), others are the part (balanced for a number, as given for an object).
+       * `NaN` for an unknown unit, 0 for the quarter and the date (Day.js's).
+       */
+      get(unit: DurationUnit): number;
+      milliseconds(): number;
+      seconds(): number;
+      minutes(): number;
+      hours(): number;
+      days(): number;
+      weeks(): number;
+      months(): number;
+      years(): number;
+
+      /**
+       * The whole duration in a unit (`duration(90, "minutes").as("hours")` is 1.5), `NaN` for an
+       * unknown unit.
+       */
+      as(unit: DurationUnit): number;
+      asMilliseconds(): number;
+      asSeconds(): number;
+      asMinutes(): number;
+      asHours(): number;
+      asDays(): number;
+      asWeeks(): number;
+      asMonths(): number;
+      asYears(): number;
+      /**
+       * The milliseconds, so durations compare and subtract.
+       */
+      valueOf(): number;
+
+      /**
+       * A new duration with a value added (a number of the unit, an object, a string or a
+       * duration), balanced like a number. An unknown unit is an invalid duration.
+       */
+      add(value: DurationInput, unit?: DurationUnit): Duration;
+      subtract(value: DurationInput, unit?: DurationUnit): Duration;
+
+      /**
+       * The duration with tokens `Y YY YYYY M MM D DD H HH m mm s ss SSS` and `[escaped text]`,
+       * `"YYYY-MM-DDTHH:mm:ss"` by default.
+       *
+       * NOTE: A part the duration doesn't have is `0` (Day.js prints "undefined"). Installing the
+       * `duration-format` plugin replaces this method for every duration with
+       * moment-duration-format's templates (`y M w d h m s S`, no `YYYY`, `HH`, `SSS`...):
+       * `"HH:mm:ss"` is `"30"` of 30 seconds there, not `"00:00:30"`.
+       */
+      format(template?: string): string;
+      /**
+       * ISO 8601 (`"P1DT2H"`), weeks become days, `"P0D"` when empty.
+       */
+      toISOString(): string;
+      toJSON(): string;
+      /**
+       * The duration in words (`"2 hours"`, `"in 2 hours"`), Day.js's `humanize` with the
+       * thresholds of `relativeTime`.
+       *
+       * NOTE: Months and years use the fixed lengths, Day.js measures them from today.
+       *
+       * @param withSuffix - Add the "in" / "ago" (`"in 2 hours"`, `"2 hours ago"` when negative),
+       *   or the options (`{ withSuffix, numeric, round }`).
+       */
+      humanize(withSuffix?: boolean | HumanizeOptions): string;
+      /**
+       * The locale name of the duration (`humanize` uses it), the global locale when it was
+       * created. An unknown locale keeps the current one.
+       */
+      locale(): string;
+      locale(preset: string | yugaType.Locale): Duration;
+      clone(): Duration;
+      /**
+       * A `Temporal.Duration` with the same parts. A number's balanced parts are all of the same
+       * sign.
+       *
+       * NOTE: Temporal needs whole years, months, weeks and days, parts of one sign and in its
+       * range: `null` otherwise (Temporal throws a `RangeError`), an invalid duration is empty.
+       * Fractions of hours, minutes and seconds go to the smaller parts.
+       */
+      toTemporal(): Temporal.Duration | null;
+    }
+  }
+}
+
+const day = 864e5;
+// NOTE: The short unit, the plural (the getters) and the length.
+const units = <const>[
+  ["y", "years", day * 365],
+  ["M", "months", (day * 365) / 12],
+  ["w", "weeks", day * 7],
+  ["d", "days", day],
+  ["h", "hours", 36e5],
+  ["m", "minutes", 6e4],
+  ["s", "seconds", 1e3],
+  ["ms", "milliseconds", 1],
+];
+const lengths: Record<string, number> = {};
+// NOTE: The width of each format token, `YYYY` and `SSS` are the longer ones.
+const tokens: Record<string, [string, number]> = { YYYY: ["y", 4], SSS: ["ms", 3] };
+
+for (const [key, , length] of units) {
+  lengths[key] = length;
+}
+
+for (const [key, letter] of <const>[
+  ["y", "Y"],
+  ["M", "M"],
+  ["d", "D"],
+  ["h", "H"],
+  ["m", "m"],
+  ["s", "s"],
+]) {
+  tokens[letter] = [key, 0];
+  tokens[letter + letter] = [key, 2];
+}
+
+// NOTE: The same as Day.js's pattern, `P1Y2M3W4DT5H6M7S` with decimals and signs.
+const isoPattern =
+  /^(-|\+)?P(?:([-+]?[0-9,.]*)Y)?(?:([-+]?[0-9,.]*)M)?(?:([-+]?[0-9,.]*)W)?(?:([-+]?[0-9,.]*)D)?(?:T(?:([-+]?[0-9,.]*)H)?(?:([-+]?[0-9,.]*)M)?(?:([-+]?[0-9,.]*)S)?)?$/;
+const formatPattern = /\[([^\]]{1,256})]|YYYY|YY|Y|M{1,2}|D{1,2}|H{1,2}|m{1,2}|s{1,2}|SSS/g;
+/**
+ * Rounds toward zero, `0` for `-0.5` (not `-0`).
+ */
+const truncate = (value: number): number => Math.trunc(value) + 0;
+
+/**
+ * A part of an ISO 8601 string (`"5H"`), nothing for zero.
+ */
+const isoPart = (value: number, suffix: string): string =>
+  value ? `${value < 0 ? -value : value}${suffix}` : "";
+
+// NOTE: Parts by short unit (`y M w d h m s ms`).
+type Parts = Partial<Record<string, number>>;
+
+let factory: yugaType.Factory;
+
+// NOTE: The length of any spelling of a unit, normalized the same as the methods' (`"Days"`).
+const lengthOf = (unit: string): number => lengths[<string>factory.$.unit(unit)]!;
+
+/**
+ * The milliseconds of a number of a unit (`NaN` for an unknown unit, a bigint is its number).
+ *
+ * NOTE: perf, out of the constructor, which stays small enough to inline.
+ */
+const scaled = (value: unknown, unit: string): number =>
+  (typeof value === "number" ? value : factory.$.number(value)) * lengthOf(unit);
+
+// oxlint-disable-next-line typescript/no-unsafe-declaration-merging
+interface Duration extends yugaType.Duration {}
+// oxlint-disable-next-line typescript/no-unsafe-declaration-merging
+class Duration {
+  // NOTE: perf, set once by `balance` or `assign` (no initial empty object).
+  declare $ms: number;
+  declare $d: Parts;
+  // NOTE: The nominal (calendar) days, for the recurrence plugin: `d` and `w` of a unit, parts or
+  // ISO text, 0 for exact time, `NaN` when years or months are involved (no fixed length).
+  declare $n: number;
+  $locale: string;
+
+  constructor(input: unknown, unit: string | undefined, locale: string) {
+    this.$locale = locale;
+
+    let nominal = 0;
+
+    // NOTE: A number of a unit is a number of milliseconds (`NaN` for an unknown unit), so is a
+    // bigint.
+    if (unit != null) {
+      const key = factory.$.unit(unit);
+
+      input = scaled(input, unit);
+      nominal =
+        key === "d" || key === "w"
+          ? <number>input / day
+          : key === "y" || key === "M" || key === "q"
+            ? NaN
+            : 0;
+    }
+    // NOTE: A duration is rebalanced from its milliseconds, the same as Day.js's `clone`.
+    else if (input instanceof Duration) {
+      nominal = input.$n;
+      input = input.$ms;
+    } else if (typeof input === "bigint") input = Number(input);
+
+    // NOTE: perf, the other inputs are parsed outside, a small constructor is inlined (and its
+    // object optimized away when unused).
+    if (input === undefined || typeof input === "number")
+      balance(this, input === undefined ? 0 : <number>input);
+    else {
+      const parts = partsOf(input);
+
+      assign(this, parts);
+      nominal =
+        parts && !parts["y"] && !parts["M"] ? (parts["w"] || 0) * 7 + (parts["d"] || 0) : NaN;
+    }
+
+    this.$n = nominal;
+  }
+
+  get(unit: yugaType.DurationUnit): number {
+    const key = <string>factory.$.unit(unit);
+
+    return key ? part(this, key) : NaN;
+  }
+
+  as(unit: yugaType.DurationUnit): number {
+    return this.$ms / lengthOf(unit);
+  }
+
+  valueOf(): number {
+    return this.$ms;
+  }
+
+  add(input: yugaType.DurationInput, unit?: yugaType.DurationUnit, isSubtract?: boolean): Duration {
+    const other = new Duration(input, unit, this.$locale);
+    const sign = isSubtract ? -1 : 1;
+    const result = new Duration(this.$ms + other.$ms * sign, undefined, this.$locale);
+
+    result.$n = this.$n + other.$n * sign;
+
+    return result;
+  }
+
+  subtract(input: yugaType.DurationInput, unit?: yugaType.DurationUnit): Duration {
+    return this.add(input, unit, true);
+  }
+
+  format(template?: string): string {
+    // NOTE: A template that isn't a string is the default.
+    return ((typeof template === "string" && template) || "YYYY-MM-DDTHH:mm:ss").replace(
+      formatPattern,
+      (match, escaped) => {
+        if (escaped) return <string>escaped;
+
+        const [key, width] = tokens[match]!;
+
+        return String(this.$d[key] ?? 0).padStart(width, "0");
+      }
+    );
+  }
+
+  toISOString(): string {
+    const { y = 0, M = 0, w = 0, h = 0, m = 0, ms = 0 } = this.$d;
+    // NOTE: Day.js's rules: weeks are days, zero parts are left out, milliseconds are decimals of
+    // the seconds, and a negative part makes the whole string negative.
+    const d = (+this.$d["d"]! || 0) + w * 7;
+    let s = this.$d["s"] || 0;
+
+    if (ms) s = Math.round((s + ms / 1e3) * 1e3) / 1e3;
+
+    const time = isoPart(h, "H") + isoPart(m, "M") + isoPart(s, "S");
+    const result = `${y < 0 || M < 0 || d < 0 || h < 0 || m < 0 || s < 0 ? "-" : ""}P${isoPart(y, "Y")}${isoPart(M, "M")}${isoPart(d, "D")}${time && "T"}${time}`;
+
+    return result === "P" ? "P0D" : result;
+  }
+
+  toJSON(): string {
+    return this.toISOString();
+  }
+
+  humanize(withSuffix?: boolean | yugaType.HumanizeOptions): string {
+    const ms = this.$ms;
+    const options = typeof withSuffix === "object" && withSuffix ? withSuffix : undefined;
+    const suffix = options ? options.withSuffix : withSuffix;
+    const numeric = options?.numeric;
+
+    // NOTE: An invalid duration is the locale's invalid text, the same as with the thresholds.
+    if (options?.round === false && ms === ms) {
+      const size = Math.abs(ms);
+
+      // NOTE: The largest whole unit, the same as the balanced parts (weeks are days).
+      for (const [key, , length] of units) {
+        if (key === "w" || key === "ms" || size < length) continue;
+
+        const count = Math.trunc(size / length);
+
+        return unitWords(
+          count === 1 ? key : key + key,
+          count,
+          ms > 0,
+          this.$locale,
+          !suffix,
+          numeric
+        );
+      }
+
+      return unitWords("s", 0, ms > 0, this.$locale, !suffix, numeric);
+    }
+
+    // NOTE: perf, the duration is the difference, fixed lengths need no instances. The thresholds
+    // are `relativeTime`'s.
+    return relativeWords(
+      (unit) => ms / lengthOf(unit),
+      this.$locale,
+      !suffix,
+      numeric ? { numeric } : undefined
+    );
+  }
+
+  locale(): string;
+  locale(preset: string | yugaType.Locale): Duration;
+  locale(preset?: string | yugaType.Locale): string | Duration {
+    if (!preset) return this.$locale;
+
+    // NOTE: Rebalanced from the milliseconds, the same as Day.js.
+    return new Duration(this, undefined, factory.locale(preset, undefined, true) ?? this.$locale);
+  }
+
+  clone(): Duration {
+    return new Duration(this, undefined, this.$locale);
+  }
+
+  toTemporal(): Temporal.Duration | null {
+    const { $d: d } = this;
+    // NOTE: Numbers, a string part (`{ hours: "1" }`) would be concatenated with the spill.
+    const time = [d["h"], d["m"], d["s"], d["ms"]].map((value) => +value! || 0);
+    // NOTE: A fraction of hours, minutes, seconds or milliseconds spills into the next smaller part
+    // (a microsecond, then a nanosecond), rounded to kill floating point noise.
+    const factors = [60, 60, 1e3];
+    const result: number[] = [];
+    let spill = 0;
+
+    for (let index = 0; index < 3; index++) {
+      const value = time[index]! + spill;
+      const whole = truncate(value);
+
+      result.push(whole);
+      spill = Math.round((value - whole) * factors[index]! * 1e6) / 1e6;
+    }
+
+    // NOTE: The fraction of the milliseconds is rounded once to whole nanoseconds, then split by
+    // integer division, so `369.999999...` microseconds carry instead of leaving 1000 nanoseconds.
+    const milliseconds = time[3]! + spill;
+    const wholeMs = truncate(milliseconds);
+    const rest = Math.round((milliseconds - wholeMs) * 1e6);
+    const carry = truncate(rest / 1e6);
+    let dayAdd = 0;
+
+    // NOTE: A carry that fills a part (`999.9999999` ms is a second) goes on up the parts, only
+    // where the rounding filled it, a part given as it is (`{ minutes: 90 }`) is kept.
+    const parts = [...result, wholeMs];
+    const sizes = [24, 60, 60, 1e3];
+    let up = 0;
+    let index = 3;
+
+    if (carry) {
+      parts[3] = wholeMs + carry;
+      up = carry;
+
+      while (
+        index > 0 &&
+        Math.abs(parts[index]!) === sizes[index]! &&
+        Math.abs(time[index]!) < sizes[index]!
+      ) {
+        parts[index] = 0;
+        parts[--index]! += up;
+      }
+    }
+
+    // NOTE: Hours that reach a day, when the hours were under one before the rounding.
+    const hours = parts[0]!;
+    const dayCarry = up && index === 0 && Math.abs(hours) === 24 && Math.abs(time[0]!) < 24;
+
+    result.length = 0;
+    result.push(
+      dayCarry ? 0 : hours,
+      parts[1]!,
+      parts[2]!,
+      parts[3]!,
+      truncate((rest % 1e6) / 1e3),
+      truncate(rest % 1e3)
+    );
+    dayAdd = dayCarry ? up : 0;
+
+    try {
+      return Temporal.Duration.from({
+        years: d["y"] || 0,
+        months: d["M"] || 0,
+        weeks: d["w"] || 0,
+        days: dayAdd ? (+d["d"]! || 0) + dayAdd : d["d"] || 0,
+        hours: result[0]!,
+        minutes: result[1]!,
+        seconds: result[2]!,
+        milliseconds: result[3]!,
+        microseconds: result[4]!,
+        nanoseconds: result[5]!,
+      });
+    } catch {
+      // NOTE: Fractions of days or longer, parts of different signs or past Temporal's range.
+      return null;
+    }
+  }
+}
+
+// NOTE: How `console.log` and `util.inspect` print durations in Node.js (`Duration<PT1H30M>`),
+// assigned here since the key isn't a `unique symbol` TypeScript can declare. An invalid (`NaN`) or
+// infinite duration is invalid, the same as for `humanize`, where `toISOString` is `"P0D"` (Day.js's)
+// or `"PInfinityY"`.
+(<Record<symbol, unknown>>(<unknown>Duration.prototype))[Symbol.for("nodejs.util.inspect.custom")] =
+  function (this: Duration) {
+    return `Duration<${Number.isFinite(this.$ms) ? this.toISOString() : "Invalid Duration"}>`;
+  };
+
+/**
+ * Sets the parts as given, the total is each part's length (`NaN` for an unknown unit). No parts is
+ * an invalid duration: `NaN` milliseconds.
+ */
+const assign = (duration: Duration, parts: Parts | undefined): void => {
+  let total = parts ? 0 : NaN;
+
+  for (const key in parts) total += (parts[key] || 0) * <number>lengths[key];
+
+  // NOTE: perf, `$ms` before `$d` the same as `balance`, one shape for every duration.
+  duration.$ms = total;
+  duration.$d = parts ?? {};
+};
+
+/**
+ * Splits milliseconds into years, months, days, hours, minutes, seconds and milliseconds, each
+ * rounded toward zero.
+ *
+ * NOTE: perf, unrolled with one object shape. Functions, not methods: only numbers and parts reach
+ * them.
+ */
+const balance = (duration: Duration, ms: number): void => {
+  duration.$ms = ms;
+
+  const y = truncate(ms / <number>lengths["y"]);
+  ms %= <number>lengths["y"];
+  const M = truncate(ms / <number>lengths["M"]);
+  ms %= <number>lengths["M"];
+  const d = truncate(ms / day);
+  ms %= day;
+  const h = truncate(ms / 36e5);
+  ms %= 36e5;
+  const m = truncate(ms / 6e4);
+  ms %= 6e4;
+  const s = truncate(ms / 1e3);
+
+  duration.$d = { y, M, d, h, m, s, ms: ms % 1e3 };
+};
+
+/**
+ * The parts of an object, an ISO 8601 string or a `Temporal.Duration`, nothing for anything else.
+ */
+const partsOf = (input: unknown): Parts | undefined => {
+  if (input instanceof Temporal.Duration) {
+    return {
+      y: input.years,
+      M: input.months,
+      w: input.weeks,
+      d: input.days,
+      h: input.hours,
+      m: input.minutes,
+      s: input.seconds,
+      // NOTE: Sub-millisecond parts are a fraction of a millisecond.
+      ms: input.milliseconds + input.microseconds / 1e3 + input.nanoseconds / 1e6,
+    };
+  }
+
+  if (typeof input === "object" && input) {
+    const parts: Parts = {};
+
+    // NOTE: Each value as a number (a bigint is its number, a symbol `NaN`), a missing one stays.
+    for (const key of Object.keys(input)) {
+      const value = (<Parts>input)[key];
+
+      parts[factory.$.unit(key) ?? key] = value === undefined ? value : factory.$.number(value);
+    }
+
+    return parts;
+  }
+
+  // NOTE: perf, one match (not `test` then `exec`).
+  const match = typeof input === "string" && isoPattern.exec(input);
+
+  if (!match) return;
+
+  // NOTE: A leading `-` negates every part (Day.js ignores it, `-P1D` is a day there).
+  const sign = match[1] === "-" ? -1 : 1;
+  // NOTE: ISO 8601's decimal comma is a point (Day.js reads `0,5` as `NaN`).
+  const at = (index: number): number =>
+    match[index] ? Number(match[index].replace(",", ".")) * sign + 0 : 0;
+
+  // NOTE: perf, one object literal (one shape, no keyed stores).
+  return { y: at(2), M: at(3), w: at(4), d: at(5), h: at(6), m: at(7), s: at(8) };
+};
+
+/**
+ * A part of a duration by short unit: `ms` is the total modulo 1000 and `w` the total's weeks
+ * (truncated), `0` for a missing, `NaN` or unknown one.
+ */
+const part = (duration: Duration, key: string): number =>
+  (key === "ms"
+    ? duration.$ms % 1e3
+    : key === "w"
+      ? truncate(duration.$ms / <number>lengths["w"])
+      : duration.$d[key]) || 0;
+
+// NOTE: The getters (`hours()`) and totals (`asHours()`) come from the list of units.
+for (const [key, plural] of units) {
+  const prototype = <Record<string, unknown>>(<unknown>Duration.prototype);
+
+  prototype[plural] = function (this: Duration) {
+    return part(this, key);
+  };
+  prototype[`as${plural[0]!.toUpperCase()}${plural.slice(1)}`] = function (this: Duration) {
+    return this.$ms / <number>lengths[key];
+  };
+}
+
+/**
+ * The number of the day of a date (0-indexed month, overflowing into the year), from 1970-01-01.
+ *
+ * NOTE: Plain arithmetic for any year (H. Hinnant's `days_from_civil`), `Date.UTC` reads years 0 to
+ * 99 as 1900 to 1999 and is `NaN` past its range, which a wall clock can be when its instant
+ * isn't.
+ */
+const dayCount = (year: number, month: number, date: number): number => {
+  const years = year + Math.floor(month / 12) - (month - Math.floor(month / 12) * 12 < 2 ? 1 : 0);
+  const era = Math.floor(years / 400);
+  const ofEra = years - era * 400;
+  // NOTE: The year starts in March, its leap day last.
+  const ofYear =
+    Math.floor((153 * ((month - Math.floor(month / 12) * 12 + 10) % 12) + 2) / 5) + date - 1;
+
+  return (
+    era * 146_097 + ofEra * 365 + Math.floor(ofEra / 4) - Math.floor(ofEra / 100) + ofYear - 719_468
+  );
+};
+
+/**
+ * An instance moved by years, months and days, its wall clock resolved once at the new date.
+ *
+ * NOTE: The years and months are truncated and the date clamped to the end of the month once, after
+ * both, the same as Temporal (February 29 minus 5 years and 1 month is January 29, Day.js's January
+ * 28 clamps after the years too). A date of another calendar (`yugajs/addons/chronology`) moves its
+ * years and months in a copy in UTC, its months aren't ISO's.
+ */
+const moveDate = (
+  instance: yugaType.Yuga,
+  years: number,
+  months: number,
+  days: number
+): yugaType.Yuga => {
+  if (years || months) {
+    // NOTE: perf, years or months alone are one move of the instance, already resolved once.
+    if (!days && !years !== !months)
+      return years ? instance.add(years, "y") : instance.add(months, "M");
+
+    if (<number>(<{ $c?: unknown[] }>(<unknown>instance)).$c?.length > 10) {
+      const wall = instance.utc(true);
+      let moved = wall.add(years, "y").add(months, "M");
+
+      if (years && months && moved.date() < wall.date())
+        moved = moved.date(Math.min(wall.date(), moved.daysInMonth()));
+      days += Math.round((moved.valueOf() - wall.valueOf()) / 864e5);
+    } else {
+      const year = instance.year();
+      const month = instance.month();
+      const date = instance.date();
+      // NOTE: Truncated each the same as `add(years, "y")` and `add(months, "M")`.
+      const target = Math.trunc(year + years) * 12 + Math.trunc(month + months);
+      const last = dayCount(0, target + 1, 1) - dayCount(0, target, 1);
+
+      days += dayCount(0, target, Math.min(date, last)) - dayCount(year, month, date);
+    }
+  }
+
+  // NOTE: `NaN` days (an invalid instance or duration) make the instance invalid.
+  return days === 0 ? instance : instance.add(days, "d");
+};
+
+/**
+ * Durations, Day.js's `duration` plugin: `yuga.duration()`, `yuga.isDuration()` and
+ * `instance.add(duration)` / `instance.subtract(duration)`.
+ *
+ * ```ts
+ * import { duration } from "yugajs/addons/duration";
+ * yuga.plug(duration);
+ * ```
+ *
+ * NOTE: `humanize` uses the words and thresholds of `relativeTime` (`yugajs/addons/relative-time`).
+ */
+export const duration: yugaType.Plugin<undefined> = (_, yuga) => {
+  factory = yuga;
+  yuga.duration = (input, unit) => new Duration(input, unit, yuga.locale());
+  yuga.isDuration = (value): value is yugaType.Duration => value instanceof Duration;
+
+  /**
+   * The instance moved by the parts of a duration: the date by the years, months, weeks and days,
+   * the wall clock resolved once at the new date (Temporal's `add`), then the time as one absolute
+   * amount.
+   *
+   * NOTE: The years and months move the date fields (`dayCount`), not the instance: moved in its
+   * time zone, a date whose time a DST gap skips would move the wall clock forward for the parts
+   * after it. The days between the two dates are then added to the instance, the one resolve.
+   *
+   * NOTE: Raw parts rather than the getters, `weeks()` is the total's weeks (a duration of 10 days
+   * has 1) and `milliseconds()` is the total modulo 1000. perf, no temporary arrays or copies.
+   */
+  yuga.$.handlers.set(Duration, {
+    add(instance, { $d: d }: Duration, sign) {
+      const time =
+        ((d["h"] || 0) * 36e5 + (d["m"] || 0) * 6e4 + (d["s"] || 0) * 1e3 + (d["ms"] || 0)) * sign;
+      // NOTE: Rounded each the same as `add(weeks, "w")` and `add(days, "d")`.
+      const days = Math.round((d["w"] || 0) * sign * 7) + Math.round((d["d"] || 0) * sign);
+
+      return moveDate(instance, (d["y"] || 0) * sign, (d["M"] || 0) * sign, days).add(time);
+    },
+  });
+};

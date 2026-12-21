@@ -1,9 +1,9 @@
 import customParseFormat from "dayjs/plugin/customParseFormat.js";
 import utc from "dayjs/plugin/utc.js";
 import timezone from "dayjs/plugin/timezone.js";
-import { customParseFormat as yugaCustomParseFormat } from "yugajs/extension/custom-parse-format";
+import { customParseFormat as yugaCustomParseFormat } from "yugajs/addons/custom-parse-format";
 import { describe, test } from "vitest";
-import { plainDateSupport } from "yugajs/extension/plain-date-support";
+import { plainDateSupport } from "yugajs/addons/plain-date-support";
 import { batch, compare, dateFns, fixtures, libraries } from "./libraries.js";
 import { jsJoda } from "./js-joda.js";
 

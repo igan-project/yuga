@@ -1,7 +1,7 @@
 // cspell:ignore heure mylocale hanidec mymr tibt
 import { yuga } from "@/index.js";
-import { durationFormat } from "@/plugin/duration-format/index.js";
-import { duration } from "@/plugin/duration/index.js";
+import { durationFormat } from "@/addons/duration-format/index.js";
+import { duration } from "@/addons/duration/index.js";
 import { test } from "@fast-check/vitest";
 import * as fc from "fast-check";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

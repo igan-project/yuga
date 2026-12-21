@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { extensions, plugins, read } from "./helpers.js";
+import { addons, read } from "./helpers.js";
 
 // NOTE: Conventions of the source no linter rule covers, read off the files themselves:
 //
@@ -17,9 +17,15 @@ import { extensions, plugins, read } from "./helpers.js";
 const aliased = new Set(["is-between", "is-today", "iso", "localized-format", "object-support"]);
 
 const sources = [
-  ...extensions.map((name) => `src/extension/${name}/index.ts`),
-  ...plugins.map((name) => `src/plugin/${name}/index.ts`),
+  ...addons.map((name) => `src/addons/${name}/index.ts`),
+  "src/helpers/localized-format.ts",
+  "src/helpers/relative-words.ts",
 ];
+
+// NOTE: Until `defineAddon` there are two kinds, told by the type of what the entry exports.
+const extensions = addons.filter((name) =>
+  /export const \w+: (yuga|yugaType)\.Extension</.test(read(`src/addons/${name}/index.ts`))
+);
 
 /**
  * The lines of every `declare module "yugajs"` block of a source (the block ends at the first `}`
@@ -30,10 +36,10 @@ const augmentations = (source: string): string[] =>
     match[1]!.split("\n")
   );
 
-describe("Conventions of extensions and plugins", () => {
+describe("Conventions of addons", () => {
   for (const name of extensions.filter((extension) => !aliased.has(extension))) {
     it(`${name} should import core as yuga, without an alias`, () => {
-      const imports = read(`src/extension/${name}/index.ts`).match(
+      const imports = read(`src/addons/${name}/index.ts`).match(
         /^import [^;]*? from "yugajs";$/gms
       );
 

@@ -1,5 +1,5 @@
 import { describe, test } from "vitest";
-import { iso } from "yugajs/extension/iso";
+import { iso } from "yugajs/addons/iso";
 import { batch, fixtures, libraries } from "./libraries.js";
 
 const { yuga } = libraries;

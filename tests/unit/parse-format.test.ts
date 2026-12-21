@@ -1,6 +1,6 @@
-import { customParseFormat } from "@/extension/custom-parse-format/index.js";
+import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 import { yuga } from "@/index.js";
-import { parseFormat } from "@/plugin/parse-format/index.js";
+import { parseFormat } from "@/addons/parse-format/index.js";
 import { test } from "@fast-check/vitest";
 import * as fc from "fast-check";
 import momentParseFormat from "moment-parseformat";

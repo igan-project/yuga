@@ -1,7 +1,7 @@
 // NOTE: `diff(…, { exact: true })` in days, weeks, months, quarters and years against Temporal's
 // `until(…).total({ unit, relativeTo })`, the oracle: random pairs of epochs anywhere in the range,
 // pairs a few days or months apart, DST days, month ends, and the ends of the range.
-import { chronology } from "@/extension/chronology/index.js";
+import { chronology } from "@/addons/chronology/index.js";
 import { yuga } from "@/index.js";
 import { test } from "@fast-check/vitest";
 import * as fc from "fast-check";

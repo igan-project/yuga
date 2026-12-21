@@ -1,6 +1,6 @@
-import { customParseFormat } from "@/extension/custom-parse-format/index.js";
-import { localizedFormat } from "@/extension/localized-format/index.js";
-import { preParsePostFormat } from "@/extension/pre-parse-post-format/index.js";
+import { customParseFormat } from "@/addons/custom-parse-format/index.js";
+import { localizedFormat } from "@/addons/localized-format/index.js";
+import { preParsePostFormat } from "@/addons/pre-parse-post-format/index.js";
 import { yuga } from "@/index.js";
 import dayjs from "dayjs";
 import preParsePostFormatPlugin from "dayjs/plugin/preParsePostFormat.js";

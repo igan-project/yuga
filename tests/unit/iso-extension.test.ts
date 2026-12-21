@@ -1,5 +1,5 @@
-import { customParseFormat } from "@/extension/custom-parse-format/index.js";
-import { iso } from "@/extension/iso/index.js";
+import { customParseFormat } from "@/addons/custom-parse-format/index.js";
+import { iso } from "@/addons/iso/index.js";
 import { yuga } from "@/index.js";
 import { test } from "@fast-check/vitest";
 import * as arb from "./arbitraries.js";
@@ -77,7 +77,7 @@ const localISO = (wall: string) =>
     Temporal.PlainDateTime.from(wall).toZonedDateTime(system).epochMilliseconds
   ).toISOString();
 
-describe("ISO 8601 and RFC 9557 with yugajs/extension/iso", () => {
+describe("ISO 8601 and RFC 9557 with yugajs/addons/iso", () => {
   it("should reject many annotations in linear time (code scanning alert 8)", () => {
     // NOTE: Each `[!a=b]` matched two ways (the `!` as the critical flag or the name), a mismatch at
     // the end backtracked through all 2^n of them: 8 times the annotations took 2^21 times as long.
@@ -268,7 +268,7 @@ const read = (input: string) => {
   return date.isValid() ? date.toISOString().split("T")[0] : undefined;
 };
 
-describe("yugajs/extension/iso", () => {
+describe("yugajs/addons/iso", () => {
   it.each([
     ["2024-W20-3", "2024-05-15"],
     ["2024W203", "2024-05-15"],

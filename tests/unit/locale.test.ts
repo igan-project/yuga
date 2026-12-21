@@ -1,4 +1,4 @@
-import { customParseFormat } from "@/extension/custom-parse-format/index.js";
+import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 // cspell:disable -- Month, weekday and meridiem names in other languages.
 import { yuga } from "@/index.js";
 import { en, locale, locales } from "@/locale.js";
@@ -178,7 +178,7 @@ describe("locale", () => {
     expect(locales["en-gb"]?.name).toBe("en-gb");
   });
 
-  // NOTE: The calendar of a tag is the chronology of `yugajs/extension/chronology`, apart from
+  // NOTE: The calendar of a tag is the chronology of `yugajs/addons/chronology`, apart from
   // the language. Without it the calendar is ignored (only ISO exists), the name has none.
   it.each([
     ["he-u-ca-hebrew", "he"],

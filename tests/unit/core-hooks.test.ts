@@ -1,12 +1,12 @@
-import { arraySupport } from "@/extension/array-support/index.js";
-import { customParseFormat } from "@/extension/custom-parse-format/index.js";
-import { iso } from "@/extension/iso/index.js";
-import { localizedFormat } from "@/extension/localized-format/index.js";
-import { objectSupport } from "@/extension/object-support/index.js";
-import { preParsePostFormat } from "@/extension/pre-parse-post-format/index.js";
+import { arraySupport } from "@/addons/array-support/index.js";
+import { customParseFormat } from "@/addons/custom-parse-format/index.js";
+import { iso } from "@/addons/iso/index.js";
+import { localizedFormat } from "@/addons/localized-format/index.js";
+import { objectSupport } from "@/addons/object-support/index.js";
+import { preParsePostFormat } from "@/addons/pre-parse-post-format/index.js";
 import { Yuga, yuga } from "@/index.js";
 
-import { duration } from "@/plugin/duration/index.js";
+import { duration } from "@/addons/duration/index.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const names = [

@@ -1,6 +1,6 @@
 // cspell:ignore hrs mins msec msecs secs dys wks
 import { yuga } from "@/index.js";
-import { durationFormat } from "@/plugin/duration-format/index.js";
+import { durationFormat } from "@/addons/duration-format/index.js";
 import { test } from "@fast-check/vitest";
 import * as fc from "fast-check";
 import moment from "moment";

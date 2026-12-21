@@ -1,17 +1,17 @@
 // NOTE: Extensions that meet: two of the same name, and the ones that read the date of an instance
-// in another calendar (`yugajs/extension/chronology`). Each extension is installed by calling
+// in another calendar (`yugajs/addons/chronology`). Each extension is installed by calling
 // its function (`yuga.extend` installs once), in every order: none depends on the order.
-import { buddhistEra } from "@/extension/buddhist-era/index.js";
-import { businessDays } from "@/extension/business-days/index.js";
-import { chronology } from "@/extension/chronology/index.js";
-import { calendar } from "@/extension/calendar/index.js";
-import { customParseFormat } from "@/extension/custom-parse-format/index.js";
-import { dayOfYear } from "@/extension/day-of-year/index.js";
-import { isLeapYear } from "@/extension/is-leap-year/index.js";
-import { isToday } from "@/extension/is-today/index.js";
-import { objectSupport } from "@/extension/object-support/index.js";
-import { relativeTime } from "@/extension/relative-time/index.js";
-import { weeks } from "@/extension/weeks/index.js";
+import { buddhistEra } from "@/addons/buddhist-era/index.js";
+import { businessDays } from "@/addons/business-days/index.js";
+import { chronology } from "@/addons/chronology/index.js";
+import { calendar } from "@/addons/calendar/index.js";
+import { customParseFormat } from "@/addons/custom-parse-format/index.js";
+import { dayOfYear } from "@/addons/day-of-year/index.js";
+import { isLeapYear } from "@/addons/is-leap-year/index.js";
+import { isToday } from "@/addons/is-today/index.js";
+import { objectSupport } from "@/addons/object-support/index.js";
+import { relativeTime } from "@/addons/relative-time/index.js";
+import { weeks } from "@/addons/weeks/index.js";
 import { Yuga, yuga } from "@/index.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 

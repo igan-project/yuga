@@ -2,16 +2,16 @@
 // NOTE: The locale every extension and plugin gives `Intl` (`yuga.$.intlName`): a custom locale `Intl`
 // has no data for is English everywhere, not the host's locale (what `Intl` falls back to for a
 // well-formed tag) in some places and English in others.
-import { businessDays } from "@/extension/business-days/index.js";
-import { chronology } from "@/extension/chronology/index.js";
-import { calendar } from "@/extension/calendar/index.js";
-import { localizedFormat } from "@/extension/localized-format/index.js";
-import { relativeTime } from "@/extension/relative-time/index.js";
+import { businessDays } from "@/addons/business-days/index.js";
+import { chronology } from "@/addons/chronology/index.js";
+import { calendar } from "@/addons/calendar/index.js";
+import { localizedFormat } from "@/addons/localized-format/index.js";
+import { relativeTime } from "@/addons/relative-time/index.js";
 import { yuga } from "@/index.js";
-import { durationFormat } from "@/plugin/duration-format/index.js";
-import { duration } from "@/plugin/duration/index.js";
-import { interval } from "@/plugin/interval/index.js";
-import { parseFormat } from "@/plugin/parse-format/index.js";
+import { durationFormat } from "@/addons/duration-format/index.js";
+import { duration } from "@/addons/duration/index.js";
+import { interval } from "@/addons/interval/index.js";
+import { parseFormat } from "@/addons/parse-format/index.js";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 beforeAll(() => {

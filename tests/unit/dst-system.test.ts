@@ -19,7 +19,7 @@ describe("DST in the system's time zone", () => {
   beforeEach(async () => {
     vi.resetModules();
     ({ yuga } = await import("@/index.js"));
-    yuga.extend((await import("@/extension/custom-parse-format/index.js")).customParseFormat);
+    yuga.extend((await import("@/addons/custom-parse-format/index.js")).customParseFormat);
   });
 
   afterEach(() => {

@@ -1,6 +1,6 @@
 // cspell:ignore rrulestr WEEKNO SETPOS
 import { yuga } from "@/index.js";
-import { recurrence } from "@/plugin/recurrence/index.js";
+import { recurrence } from "@/addons/recurrence/index.js";
 import { fc, test } from "@fast-check/vitest";
 import { rrulestr } from "rrule";
 import { RRuleTemporal } from "rrule-temporal";

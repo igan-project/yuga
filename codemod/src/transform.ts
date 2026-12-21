@@ -26,7 +26,7 @@ const localeSource = /^dayjs\/(?:esm\/)?locale\/[\w-]+(?:\.js)?$/;
 const replacedBy = (plugin: string): string => {
   const mapping = plugins[plugin];
   return mapping && (mapping.kind === "extension" || mapping.kind === "plugin")
-    ? `import { ${mapping.name} } from "yugajs/${mapping.kind}/${mapping.path}" and install it with yuga.${mapping.kind === "extension" ? "extend" : "plug"}()`
+    ? `import { ${mapping.name} } from "yugajs/addons/${mapping.path}" and install it with yuga.${mapping.kind === "extension" ? "extend" : "plug"}()`
     : "yuga has it in core";
 };
 
@@ -772,10 +772,7 @@ export default function transform(
           carried.push(...takeOwn());
           segment.push([
             mapping.kind === "extension" ? "extend" : "plug",
-            [
-              want(`yugajs/${mapping.kind}/${mapping.path}`, mapping.name),
-              ...(config ? [config] : []),
-            ],
+            [want(`yugajs/addons/${mapping.path}`, mapping.name), ...(config ? [config] : [])],
           ]);
           if (config) {
             notes.push([
@@ -1094,7 +1091,7 @@ export default function transform(
         if (args[0]?.type === "BigIntLiteral") {
           on(
             "bigint",
-            "a BigInt needs yugajs/extension/big-int-support, without it the date is invalid (Day.js throws)."
+            "a BigInt needs yugajs/addons/big-int-support, without it the date is invalid (Day.js throws)."
           );
         }
       }

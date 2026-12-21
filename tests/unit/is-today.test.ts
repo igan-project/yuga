@@ -1,4 +1,4 @@
-import { isToday } from "@/extension/is-today/index.js";
+import { isToday } from "@/addons/is-today/index.js";
 import { yuga } from "@/index.js";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 

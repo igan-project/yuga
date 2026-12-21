@@ -1,7 +1,7 @@
 // cspell:ignore rrulestr
 import { rrulestr } from "rrule";
 import { RRuleTemporal } from "rrule-temporal";
-import { recurrence } from "yugajs/plugin/recurrence";
+import { recurrence } from "yugajs/addons/recurrence";
 import { afterAll, describe, test } from "vitest";
 import { compare, libraries } from "./libraries.js";
 

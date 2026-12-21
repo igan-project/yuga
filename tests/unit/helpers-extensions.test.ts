@@ -1,9 +1,9 @@
-import { dayOfYear } from "@/extension/day-of-year/index.js";
-import { isLeapYear } from "@/extension/is-leap-year/index.js";
-import { pluralGetSet } from "@/extension/plural-get-set/index.js";
-import { toArray } from "@/extension/to-array/index.js";
-import { toObject } from "@/extension/to-object/index.js";
-import { weeks } from "@/extension/weeks/index.js";
+import { dayOfYear } from "@/addons/day-of-year/index.js";
+import { isLeapYear } from "@/addons/is-leap-year/index.js";
+import { pluralGetSet } from "@/addons/plural-get-set/index.js";
+import { toArray } from "@/addons/to-array/index.js";
+import { toObject } from "@/addons/to-object/index.js";
+import { weeks } from "@/addons/weeks/index.js";
 import { Yuga, yuga } from "@/index.js";
 import dayjs from "dayjs";
 import dayOfYearPlugin from "dayjs/plugin/dayOfYear.js";

@@ -165,7 +165,7 @@ day.locale({ ...base, weekStart: 7 });
 yuga.locale({ ...base, weekStart: "1" });
 const en: yuga.Locale = yuga.en;
 
-// Extensions and plugins of an app's own (extension/index.d.ts, plugin/index.d.ts).
+// Extensions and plugins of an app's own (declarations/addons.d.ts).
 const extension: yuga.Extension<{ suffix: string }> = (extensionConfig, Class) => {
   const suffix: string = extensionConfig.suffix;
   return new Class({ parsable: suffix });
@@ -301,51 +301,51 @@ type Checks = [
 ];
 
 // Not in core: each needs its extension or plugin.
-// @ts-expect-error -- yugajs/extension/day-of-year.
+// @ts-expect-error -- yugajs/addons/day-of-year.
 day.dayOfYear();
-// @ts-expect-error -- yugajs/extension/relative-time.
+// @ts-expect-error -- yugajs/addons/relative-time.
 day.fromNow();
-// @ts-expect-error -- yugajs/extension/weeks.
+// @ts-expect-error -- yugajs/addons/weeks.
 day.isoWeekday();
-// @ts-expect-error -- yugajs/extension/is-today.
+// @ts-expect-error -- yugajs/addons/is-today.
 day.isToday();
-// @ts-expect-error -- yugajs/extension/round.
+// @ts-expect-error -- yugajs/addons/round.
 day.round("hour");
-// @ts-expect-error -- yugajs/extension/round.
+// @ts-expect-error -- yugajs/addons/round.
 day.floor("hour");
-// @ts-expect-error -- yugajs/extension/round.
+// @ts-expect-error -- yugajs/addons/round.
 day.ceil("hour");
-// @ts-expect-error -- yugajs/plugin/shift.
+// @ts-expect-error -- yugajs/addons/shift.
 day.unshift();
-// @ts-expect-error -- yugajs/plugin/shift.
+// @ts-expect-error -- yugajs/addons/shift.
 yuga.shifted("2024-01-01", { year: "08-01" });
-// @ts-expect-error -- yugajs/extension/precise-diff.
+// @ts-expect-error -- yugajs/addons/precise-diff.
 day.preciseDiff("2024-01-31");
-// @ts-expect-error -- yugajs/extension/precise-diff.
+// @ts-expect-error -- yugajs/addons/precise-diff.
 yuga.preciseDiff("2024-01-31", "2025-03-01");
-// @ts-expect-error -- yugajs/extension/is-dst.
+// @ts-expect-error -- yugajs/addons/is-dst.
 day.isDST();
-// @ts-expect-error -- yugajs/extension/chronology.
+// @ts-expect-error -- yugajs/addons/chronology.
 day.monthCode();
-// @ts-expect-error -- yugajs/extension/chronology.
+// @ts-expect-error -- yugajs/addons/chronology.
 yuga.chronology("persian");
-// @ts-expect-error -- yugajs/extension/business-days.
+// @ts-expect-error -- yugajs/addons/business-days.
 day.isBusinessDay();
-// @ts-expect-error -- yugajs/extension/business-days.
+// @ts-expect-error -- yugajs/addons/business-days.
 day.businessAdd(1);
-// @ts-expect-error -- yugajs/extension/business-days.
+// @ts-expect-error -- yugajs/addons/business-days.
 day.monthBusinessWeeks();
-// @ts-expect-error -- yugajs/plugin/duration.
+// @ts-expect-error -- yugajs/addons/duration.
 yuga.duration(1);
-// @ts-expect-error -- yugajs/plugin/duration-format (and yugajs/plugin/duration).
+// @ts-expect-error -- yugajs/addons/duration-format (and yugajs/addons/duration).
 yuga.duration(1).toLocaleString({ style: "long" });
-// @ts-expect-error -- yugajs/plugin/interval.
+// @ts-expect-error -- yugajs/addons/interval.
 yuga.interval("2024-05-15T10:00Z/PT2H");
-// @ts-expect-error -- yugajs/plugin/min-max.
+// @ts-expect-error -- yugajs/addons/min-max.
 yuga.max(day);
-// @ts-expect-error -- yugajs/plugin/parse-format.
+// @ts-expect-error -- yugajs/addons/parse-format.
 yuga.parseFormat("2024-01-01");
-// @ts-expect-error -- yugajs/plugin/parse-zone.
+// @ts-expect-error -- yugajs/addons/parse-zone.
 yuga.parseZone("2024-01-01T10:00:00+05:00");
 
 export type { Checks };

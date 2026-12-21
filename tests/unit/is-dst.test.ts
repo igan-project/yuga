@@ -1,4 +1,4 @@
-import { isDST } from "@/extension/is-dst/index.js";
+import { isDST } from "@/addons/is-dst/index.js";
 import { Yuga, yuga } from "@/index.js";
 import { fc, test } from "@fast-check/vitest";
 import moment from "moment-timezone";

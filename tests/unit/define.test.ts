@@ -1,7 +1,7 @@
 import { Yuga, yuga } from "@/index.js";
-import { defineExtension } from "@/extension/index.js";
-import { relativeTime } from "@/extension/relative-time/index.js";
-import { definePlugin } from "@/plugin/index.js";
+import { defineExtension } from "@/addons/index.js";
+import { relativeTime } from "@/addons/relative-time/index.js";
+import { definePlugin } from "@/addons/index.js";
 import { describe, expect, it, vi } from "vitest";
 
 describe("defineExtension and definePlugin", () => {

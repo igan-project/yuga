@@ -32,14 +32,17 @@ describe("Runs on any platform", () => {
   });
 
   it("should import nothing but itself", () => {
-    // NOTE: No dependency, `yugajs` and its subpaths only (`Temporal` and `Intl` are the platform's).
+    // NOTE: No dependency, `yugajs` and its subpaths only (`Temporal` and `Intl` are the platform's),
+    // and the chunks of the build (`./recurrence-<hash>.js`).
     const specifiers = distScripts().flatMap((file) =>
       [...read(file).matchAll(/(?:\bfrom|\bimport\s*\(?)\s*["'`]([^"'`]+)["'`]/g)].map(
         (match) => `${file}: ${match[1]}`
       )
     );
 
-    expect(specifiers.filter((specifier) => !/: yugajs(\/|$)/.test(specifier))).toEqual([]);
+    expect(
+      specifiers.filter((specifier) => !/: (yugajs(\/|$)|\.\.?\/.+\.js$)/.test(specifier))
+    ).toEqual([]);
   });
 });
 
