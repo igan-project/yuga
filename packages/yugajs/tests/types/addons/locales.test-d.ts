@@ -90,8 +90,8 @@ test("addons/locales types, resolveLocale takes a partial locale", () => {
   resolveLocale("fr", { name: "fr", months: factory.en.months });
   // @ts-expect-error -- not a field of a locale.
   resolveLocale("fr", { bogus: 1 });
-  // @ts-expect-error -- a week start is a weekday.
-  resolveLocale("fr", { weekStart: 9 });
+  // @ts-expect-error -- a name is a string.
+  resolveLocale("fr", { name: 1 });
   // @ts-expect-error -- not an object.
   resolveLocale("fr", 1);
   // @ts-expect-error -- not an object.

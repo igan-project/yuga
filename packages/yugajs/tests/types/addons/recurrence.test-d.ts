@@ -391,7 +391,7 @@ yuga.recurrence({ frequency: "fortnightly" });
 // `duration` takes milliseconds, ISO 8601 text, parts of the weeks to the milliseconds, or a duration.
 yuga.recurrence({ frequency: "day", duration: "PT1H30M" });
 yuga.recurrence({ frequency: "day", duration: "p2w" });
-yuga.recurrence({ frequency: "day", duration: { days: 1, Hours: 2, MS: 5 } });
+yuga.recurrence({ frequency: "day", duration: { days: 1, Hours: 2, ms: 5 } });
 yuga.recurrence({ frequency: "day", duration: yuga.duration({ hours: 1 }) });
 yuga.recurrence({ frequency: "day", duration: null });
 // @ts-expect-error -- not text of a duration.
