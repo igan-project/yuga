@@ -733,7 +733,7 @@ async function mutationRun(
   return failed;
 }
 
-const area = (file: string) => areaOf(file);
+const area = (file: string) => areaOf(file, (path) => existsSync(`packages/yugajs/${path}`));
 
 async function main(args: string[]) {
   const dryRun = args.includes("--dry-run");

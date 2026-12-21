@@ -53,7 +53,7 @@ commands:
             - turbo-cache-{{ .Environment.CIRCLE_JOB }}-
 
   # NOTE: Vitest runs the files that took longest first, from the durations it keeps in
-  # `node_modules/.vite/vitest` (`results.json`). Without them (every CI run) it starts by size, and a
+  # `packages/yugajs/node_modules/.vite/vitest` (`results.json`). Without them (every CI run) it starts by size, and a
   # slow small file left for last held up the run.
   restore-vitest-results:
     steps:
@@ -68,7 +68,7 @@ commands:
       - save_cache:
           key: vitest-results-v1-{{ .Environment.CIRCLE_JOB }}-{{ .Branch }}-{{ .Revision }}
           paths:
-            - node_modules/.vite/vitest
+            - packages/yugajs/node_modules/.vite/vitest
           when: always
 
   post:
@@ -103,7 +103,7 @@ jobs:
       - persist_to_workspace:
           root: .
           paths:
-            - dist
+            - packages/yugajs/dist
       - post
 
   test:
@@ -123,7 +123,7 @@ jobs:
           # NOTE: A Turbo cache hit replays the output without running the reporter, so a commit whose
           # inputs didn't change uploads nothing to Flakiness (a failing run is never cached, it always
           # reruns).
-          command: FLAKINESS_TITLE=unit pnpm turbo test:coverage -- --reporter=default --reporter=./.circleci/junit.ts --outputFile.junit=test-results/unit.xml --reporter=blob --outputFile.blob=.vitest-reports/unit.json --reporter=./tests/shared/unique-names.ts --reporter=./.circleci/flakiness.ts
+          command: FLAKINESS_TITLE=unit pnpm turbo test:coverage -- --reporter=default --reporter=../../.circleci/junit.ts --outputFile.junit=test-results/unit.xml --reporter=blob --outputFile.blob=.vitest-reports/unit.json --reporter=./tests/shared/unique-names.ts --reporter=../../.circleci/flakiness.ts
           # NOTE: `coverage/` and the JUnit report move on to the `coverage` job even when the run fails
           # (the per-file thresholds, a failing test), that's when a drop or a failure matters. Steps in
           # `teardown` default to `when: always`, one step each so a missing one doesn't keep the other.
@@ -132,17 +132,17 @@ jobs:
             - persist_to_workspace:
                 root: .
                 paths:
-                  - coverage
+                  - packages/yugajs/coverage
             - persist_to_workspace:
                 root: .
                 paths:
-                  - test-results/unit.xml
+                  - packages/yugajs/test-results/unit.xml
             - persist_to_workspace:
                 root: .
                 paths:
-                  - .vitest-reports/unit.json
+                  - packages/yugajs/.vitest-reports/unit.json
       - store_test_results:
-          path: test-results
+          path: packages/yugajs/test-results
       - save-vitest-results
       - post
 
@@ -179,12 +179,13 @@ jobs:
       - install
       - run:
           name: Nightly Preview 🌙
-          command: .circleci/pr-nightly.sh
+          working_directory: packages/yugajs
+          command: ../../.circleci/pr-nightly.sh
       - store_test_results:
-          path: test-results
+          path: packages/yugajs/test-results
           when: always
       - store_artifacts:
-          path: test-results
+          path: packages/yugajs/test-results
           when: always
 
   # NOTE: Kept apart from `test`, the release gate's job, so Codecov can never fail a release. It
@@ -207,23 +208,23 @@ jobs:
       - run:
           name: Upload Coverage ☂️
           when: always
-          command: .circleci/codecov.sh upload coverage unit coverage/lcov.info
+          command: .circleci/codecov.sh upload coverage unit packages/yugajs/coverage/lcov.info
       - run:
           name: Upload Test Results (Unit) 🧪
           when: always
-          command: .circleci/codecov.sh upload test_results unit test-results/unit.xml
+          command: .circleci/codecov.sh upload test_results unit packages/yugajs/test-results/unit.xml
       - run:
           name: Upload Test Results (Chromium) 🧭
           when: always
-          command: .circleci/codecov.sh upload test_results browser test-results/browser-chromium.xml
+          command: .circleci/codecov.sh upload test_results browser packages/yugajs/test-results/browser-chromium.xml
       - run:
           name: Upload Test Results (Firefox) 🧭
           when: always
-          command: .circleci/codecov.sh upload test_results browser test-results/browser-firefox.xml
+          command: .circleci/codecov.sh upload test_results browser packages/yugajs/test-results/browser-firefox.xml
       - run:
           name: Upload Test Results (WebKit) 🧭
           when: always
-          command: .circleci/codecov.sh upload test_results browser test-results/browser-webkit.xml
+          command: .circleci/codecov.sh upload test_results browser packages/yugajs/test-results/browser-webkit.xml
 
   test-bundle:
     executor:
@@ -238,9 +239,9 @@ jobs:
           command: pnpm turbo test:bundle
       - run:
           name: Test Codemod 🔁
-          # NOTE: The Day.js codemod (`codemod/`), here because its end-to-end test runs its output
+          # NOTE: The Day.js codemod (`packages/codemod/`), here because its end-to-end test runs its output
           # against the built `dist` from the workspace.
-          command: pnpm vitest run --project=codemod
+          command: pnpm --filter yugajs-codemod test
       - run:
           name: Package Lint 📦
           # NOTE: publint and Are the Types Wrong? on the packed `dist` (see `package:check`). The
@@ -269,21 +270,23 @@ jobs:
           command: pnpm install --frozen-lockfile
       - run:
           name: Install Browsers 🌐
+          working_directory: packages/yugajs
           # NOTE: Nothing to do while the image's tag matches `playwright`, otherwise it downloads the
           # browsers (no system libraries).
           command: pnpm exec playwright install << parameters.browser >>
       - restore-vitest-results
       - run:
           name: Test Browser (<< parameters.browser >>) 🧭
-          command: FLAKINESS_TITLE="browser (<< parameters.browser >>)" pnpm vitest run --project="browser (<< parameters.browser >>)" --reporter=default --reporter=./.circleci/junit.ts --outputFile.junit=test-results/browser-<< parameters.browser >>.xml --reporter=./tests/shared/unique-names.ts --reporter=./.circleci/flakiness.ts
+          working_directory: packages/yugajs
+          command: FLAKINESS_TITLE="browser (<< parameters.browser >>)" pnpm vitest run --project="browser (<< parameters.browser >>)" --reporter=default --reporter=../../.circleci/junit.ts --outputFile.junit=test-results/browser-<< parameters.browser >>.xml --reporter=./tests/shared/unique-names.ts --reporter=../../.circleci/flakiness.ts
           # NOTE: The JUnit report moves on to the `coverage` job (Codecov) even when a test fails.
           teardown:
             - persist_to_workspace:
                 root: .
                 paths:
-                  - test-results/browser-<< parameters.browser >>.xml
+                  - packages/yugajs/test-results/browser-<< parameters.browser >>.xml
       - store_test_results:
-          path: test-results
+          path: packages/yugajs/test-results
       - save-vitest-results
 
   # NOTE: The tests' report and the size map, published by `deploy-reports` as soon as they're ready.
@@ -304,19 +307,21 @@ jobs:
           # build. The unit tests aren't run again: `test` left their blob report in the workspace
           # (none when it failed before writing it). The type tests (`types:*`, one project per file)
           # check the built `dist` from the workspace. `REPORT=1` adds `@igan/vitest-report` (see
-          # `vitest.config.ts`), which writes `site/` from every blob.
+          # `packages/yugajs/vitest.config.ts`), which writes `site/` from every blob.
+          working_directory: packages/yugajs
           command: |
             pnpm vitest run --project=bundle --project="types:*" --reporter=blob --outputFile.blob=.vitest-reports/rest.json || true
             REPORT=1 pnpm vitest run --merge-reports=.vitest-reports || true
       - run:
           name: Size Map 📦
           # NOTE: The same tsdown config as the published build, with a source map in a separate folder.
+          working_directory: packages/yugajs
           command: pnpm tsdown --sourcemap -d .size && pnpm vitest-report size .size/index.js --out site --fold tokens,tokenIndexes
       # NOTE: Only `site/` moves on to `deploy-reports`, the job with the R2 credentials.
       - persist_to_workspace:
           root: .
           paths:
-            - site
+            - packages/yugajs/site
 
   # NOTE: Each machine measures, then profiles, a share of the benchmark files (see `benchmarks.sh`),
   # split by the times of the last runs so they end together.
@@ -331,29 +336,32 @@ jobs:
           at: .
       - run:
           name: Benchmark Inputs 🔑
-          command: .circleci/benchmarks.sh key
+          working_directory: packages/yugajs
+          command: ../../.circleci/benchmarks.sh key
       - restore_cache:
           keys:
             # NOTE: The exact inputs only, reports of other inputs would be wrong.
-            - benchmarks-v2-{{ checksum ".benchmarks-key" }}
+            - benchmarks-v2-{{ checksum "packages/yugajs/.benchmarks-key" }}
       - run:
           name: Benchmarks & Profiles ⏱️
-          command: .circleci/benchmarks.sh run
+          working_directory: packages/yugajs
+          command: ../../.circleci/benchmarks.sh run
       # NOTE: Skipped when `.benchmarks-cache` doesn't exist (a failed run) or the key is already saved.
       - save_cache:
-          key: benchmarks-v2-{{ checksum ".benchmarks-key" }}
+          key: benchmarks-v2-{{ checksum "packages/yugajs/.benchmarks-key" }}
           paths:
-            - .benchmarks-cache
+            - packages/yugajs/.benchmarks-cache
       - run:
           name: Benchmark Timings ⏲️
           when: always
-          command: .circleci/benchmarks.sh timings
+          working_directory: packages/yugajs
+          command: ../../.circleci/benchmarks.sh timings
       - store_test_results:
-          path: test-results
+          path: packages/yugajs/test-results
       - persist_to_workspace:
           root: .
           paths:
-            - .benchmarks
+            - packages/yugajs/.benchmarks
 
   # NOTE: The machines' benchmarks and profiles merged into the tests' page.
   benchmarks-report:
@@ -366,11 +374,12 @@ jobs:
           at: .
       - run:
           name: Benchmark Report ⏱️
+          working_directory: packages/yugajs
           command: pnpm vitest-report merge site .benchmarks/shard-* --out site
       - persist_to_workspace:
           root: .
           paths:
-            - site
+            - packages/yugajs/site
 
   # NOTE: Kept apart from `reports`: no packages are installed and no project code runs here, so a
   # compromised dependency (on an unreviewed branch, a Renovate update) never runs next to the R2

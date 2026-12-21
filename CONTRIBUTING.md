@@ -11,6 +11,8 @@ pnpm install --frozen-lockfile
 pnpm check
 ```
 
+The repo is a pnpm workspace: `packages/yugajs` is the library (published as `yugajs`) and `packages/codemod` is the Day.js codemod (private). The scripts below run from the root. `README.md` and `LICENSE` are also copied into `packages/yugajs/`, which is what npm publishes: keep the copies equal to the root's (a test checks).
+
 ## Scripts
 
 | Script            | What it does                                                                                                |
@@ -24,7 +26,7 @@ pnpm check
 | `pnpm spell`      | cspell over the repo and `.changeset/`. Add real words to `.cspell.json`.                                   |
 | `pnpm knip`       | Finds unused files, exports and dependencies.                                                               |
 | `pnpm typescript` | `tsc` for the source and the tests.                                                                         |
-| `pnpm build`      | Builds `dist/` with tsdown.                                                                                 |
+| `pnpm build`      | Builds `packages/yugajs/dist/` with tsdown.                                                                 |
 
 Filter tests with `pnpm test:raw -t "name"`, or pass a file path.
 
@@ -42,17 +44,17 @@ For words that a changeset can't carry, such as an intro paragraph or `### Break
 
 ## Addons
 
-Everything beyond core is an addon, an optional import so core stays small. Every addon is a folder of `src/addons/<name>/` with an `index.ts`, imported from `yugajs/addons/<name>` (or by name from `yugajs/addons`, which lists them all). It is made with `defineAddon` and installed with `yuga.with`, which returns a new factory (`const yuga = base.with(a, b)`). An addon adds to the instance class (new methods on `yuga()` values, like `isToday`), to the factory (functions on `yuga` itself, like `duration` or `recurrence`), or both.
+Everything beyond core is an addon, an optional import so core stays small. Every addon is a folder of `packages/yugajs/src/addons/<name>/` with an `index.ts`, imported from `yugajs/addons/<name>` (or by name from `yugajs/addons`, which lists them all). It is made with `defineAddon` and installed with `yuga.with`, which returns a new factory (`const yuga = base.with(a, b)`). An addon adds to the instance class (new methods on `yuga()` values, like `isToday`), to the factory (functions on `yuga` itself, like `duration` or `recurrence`), or both.
 
-Where Day.js has a plugin for it, match its behaviour. Put something in core only if almost every addon would have to depend on it (core is the engine: zones, fields, ISO parsing, add, getters); anything else is an addon, and an addon that uses another lists it in `dependencies`. Each one has a budget in `tests/bundle/size-budgets.json`, and its exported names (and those of its types) are in `src/addons/index.ts`, unique across addons. Code that addons share lives in `src/helpers/` (`yugajs/helpers`, public API too): an addon imports it from there, and imports another addon only when it depends on it.
+Where Day.js has a plugin for it, match its behaviour. Put something in core only if almost every addon would have to depend on it (core is the engine: zones, fields, ISO parsing, add, getters); anything else is an addon, and an addon that uses another lists it in `dependencies`. Each one has a budget in `packages/yugajs/tests/bundle/size-budgets.json`, and its exported names (and those of its types) are in `packages/yugajs/src/addons/index.ts`, unique across addons. Code that addons share lives in `packages/yugajs/src/helpers/` (`yugajs/helpers`, public API too): an addon imports it from there, and imports another addon only when it depends on it.
 
 ## Project rules
 
 - **Never throw, hang or crash**, even where Day.js throws. Bad input returns an invalid instance, `NaN`, `false` or `[]`.
 - **APIs with no value return `null`**, not `undefined`.
-- **Tests live with their module.** Add cases to the module's own test file in `tests/unit`; no cross-cutting test files.
+- **Tests live with their module.** Add cases to the module's own test file in `packages/yugajs/tests/unit`; no cross-cutting test files.
 - **Zone-dependent tests** use Day.js as the oracle for API behaviour and `Temporal` for offsets, DST and local mean time.
-- **Core has a size budget**: brotli, `index` in `tests/bundle/size-budgets.json` is raised only to fit what core needs, and 10,000 B is the absolute limit. Addons may grow, but each has its own budget.
+- **Core has a size budget**: brotli, `index` in `packages/yugajs/tests/bundle/size-budgets.json` is raised only to fit what core needs, and 10,000 B is the absolute limit. Addons may grow, but each has its own budget.
 - **Pre-1.0, breaking changes remove the old API outright.** No deprecated aliases.
 
 ## Issues and discussions

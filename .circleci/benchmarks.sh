@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# NOTE: One machine's share of the benchmarks, in the `benchmarks` job (`parallelism`, see `ci.yml`).
+# NOTE: Run from the library's folder (`packages/yugajs`), the paths here are relative to it.
+# One machine's share of the benchmarks, in the `benchmarks` job (`parallelism`, see `ci.yml`).
 # Each machine measures whole files, so the libraries a file compares are measured on the same
 # machine. `benchmarks-report` merges the machines' folders into the page.
 #
@@ -26,7 +27,7 @@ case "${1-}" in
     {
       cat .benchmarks-files
       find dist -type f | sort | xargs sha256sum
-      git ls-files -s benchmarks vitest.config.ts pnpm-lock.yaml
+      git ls-files -s benchmarks vitest.config.ts ../../pnpm-lock.yaml
       node --version
     } > .benchmarks-key
     ;;

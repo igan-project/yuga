@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Publishes `site/` (the vitest-report pages) to the `igan-reports` R2 bucket, served at
+# Publishes `packages/yugajs/site/` (the vitest-report pages) to the `igan-reports` R2 bucket, served at
 # https://vitest.igan.dev/yuga/ by atmospherics' `igan-reports` Worker:
 #
 # - Every commit's reports at `/<sha>/`, and `/<short sha>/` redirects to them.
@@ -25,4 +25,4 @@ fi
 latest=""
 if [ "${1-}" = "--latest-on-main" ] && [ "${CIRCLE_BRANCH:-}" = "main" ]; then latest="--latest"; fi
 
-"$(dirname "$0")/upload-reports.sh" yuga "${CIRCLE_SHA1:?}" site ${latest}
+"$(dirname "$0")/upload-reports.sh" yuga "${CIRCLE_SHA1:?}" packages/yugajs/site ${latest}

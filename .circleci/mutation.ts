@@ -1,7 +1,7 @@
 // NOTE: The mutation runs of CircleCI (`mutation.yml` weekly, `mutation-static.yml` monthly), split
 // in parts that each fit a job's maximum runtime (1 hour on CircleCI's Free plan):
 //
-//   node .circleci/mutation.ts <default|static> <concurrency> <parts> <part>
+//   node ../../.circleci/mutation.ts <default|static> <concurrency> <parts> <part>   (in `packages/yugajs`)
 //
 // `default` is `pnpm mutation` (no static mutants), `static` is `pnpm mutation:static` (all of them,
 // see `stryker.config.json`). `<part>` is 1 to `<parts>`. Every file Stryker mutates is in exactly
@@ -176,14 +176,14 @@ function main([mode, concurrency, total, selected]: string[]): number {
     part > count
   ) {
     console.error(
-      "Usage: node .circleci/mutation.ts <default|static> <concurrency> <parts> <part>"
+      "Usage: node ../../.circleci/mutation.ts <default|static> <concurrency> <parts> <part>"
     );
 
     return 2;
   }
 
-  const costs: Record<string, number> = existsSync(".circleci/mutation-costs.json")
-    ? JSON.parse(readFileSync(".circleci/mutation-costs.json", "utf8"))
+  const costs: Record<string, number> = existsSync("../../.circleci/mutation-costs.json")
+    ? JSON.parse(readFileSync("../../.circleci/mutation-costs.json", "utf8"))
     : {};
   const files = sources(costs);
   const cost = files.reduce((sum, file) => sum + file.cost, 0);

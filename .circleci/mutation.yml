@@ -49,15 +49,16 @@ jobs:
       - run:
           name: Mutation Testing (part << parameters.part >> of 4) 🧬
           # NOTE: Stryker prints its progress every few seconds, a stuck run hits the job's limit.
-          command: node .circleci/mutation.ts default 3 4 << parameters.part >>
+          working_directory: packages/yugajs
+          command: node ../../.circleci/mutation.ts default 3 4 << parameters.part >>
       # NOTE: `{{ epoch }}`, a new key each run: a weekly run on the same commit saves its results too.
       - save_cache:
           when: always
           key: mutation-v1-{{ .Branch }}-<< parameters.part >>-of-4-{{ epoch }}
           paths:
-            - reports/stryker-incremental.json
+            - packages/yugajs/reports/stryker-incremental.json
       - store_artifacts:
-          path: reports/mutation
+          path: packages/yugajs/reports/mutation
           destination: mutation/part-<< parameters.part >>
 
 workflows:

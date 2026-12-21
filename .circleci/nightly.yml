@@ -1,6 +1,6 @@
 version: 2.1
 
-# NOTE: The nightly run (see `vitest.nightly.config.ts`), a pipeline of its own: never on a push or
+# NOTE: The nightly run (see `packages/yugajs/vitest.nightly.config.ts`), a pipeline of its own: never on a push or
 # a pull request, the retries hide nothing there, a test that fails and then passes is reported as
 # flaky. Its setup (Project Settings, Project Setup):
 #
@@ -59,9 +59,11 @@ jobs:
               FLAKINESS_TITLE="nightly (<< parameters.zone >>)" \
               pnpm test:nightly --outputFile.junit="test-results/nightly/<< parameters.zone >>.xml"
       - store_test_results:
-          path: test-results
+          path: packages/yugajs/test-results
       - store_artifacts:
-          path: test-results
+          path: packages/yugajs/test-results
+          # NOTE: `issues.ts` looks for `test-results/*.json` among the artifacts.
+          destination: test-results
 
   # NOTE: Chromium once, with the night's seed and order (no pinned now: `YUGA_NOW` and `FC_SEED` are
   # read from `process.env`, which the browser doesn't have). And how often the property generators
@@ -78,9 +80,11 @@ jobs:
           command: pnpm install --frozen-lockfile
       - run:
           name: Install Browsers 🌐
+          working_directory: packages/yugajs
           command: pnpm exec playwright install chromium
       - run:
           name: Test Chromium, Shuffled 🧭
+          working_directory: packages/yugajs
           # NOTE: `chromium.json` is the run's night, seed and replay, for the issues of `issues.ts`.
           command: |
             seed="$(date -u +%Y%m%d)"
@@ -91,16 +95,18 @@ jobs:
               > test-results/chromium.json
             FLAKINESS_TITLE="nightly (chromium)" FLAKY_JUNIT_FILE=test-results/chromium-flaky.xml pnpm vitest run --project="browser (chromium)" \
               --sequence.shuffle.files --sequence.shuffle.tests --sequence.seed="$seed" --retry=2 \
-              --reporter=default --reporter=./.circleci/junit.ts --outputFile.junit=test-results/chromium.xml \
-              --reporter=./tests/shared/unique-names.ts --reporter=./.circleci/flakiness.ts
+              --reporter=default --reporter=../../.circleci/junit.ts --outputFile.junit=test-results/chromium.xml \
+              --reporter=./tests/shared/unique-names.ts --reporter=../../.circleci/flakiness.ts
       - run:
           name: Edge Cases of the Generators 🎯
           when: always
           command: pnpm test:edge-cases
       - store_test_results:
-          path: test-results
+          path: packages/yugajs/test-results
       - store_artifacts:
-          path: test-results
+          path: packages/yugajs/test-results
+          # NOTE: `issues.ts` looks for `test-results/*.json` among the artifacts.
+          destination: test-results
 
 workflows:
   nightly:
