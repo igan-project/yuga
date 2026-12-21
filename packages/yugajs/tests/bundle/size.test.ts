@@ -92,7 +92,9 @@ describe("Packs of duration", () => {
     )![1]!;
 
     expect(sizeOf(chunk)).toBeLessThanOrEqual(700);
-    expect(readdirSync(join(output, "duration")).filter((file) => file.startsWith("_"))).toEqual([]);
+    expect(readdirSync(join(output, "duration")).filter((file) => file.startsWith("_"))).toEqual(
+      []
+    );
   });
 
   // NOTE: The largest are Arabic's (ar 215 B).
