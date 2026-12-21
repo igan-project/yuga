@@ -10,7 +10,7 @@ export type Mapping =
    */
   | { kind: "core" }
   /**
-   * `base.with(name)`, from `yugajs/addons/<path>`.
+   * `base.with(name)`, imported from `yugajs/addons`.
    */
   | { kind: "addon"; path: string; name: string }
   /**

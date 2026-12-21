@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { plugins } from "../src/mapping.ts";
-import { code, migrate, run } from "./helpers.ts";
+import { buildModule, defaultModule, specifierOf, type Install } from "../src/module.ts";
+import { code, migrate, moduleOf, run } from "./helpers.ts";
 
 const todos = (output: string): string[] =>
   output
@@ -46,10 +47,8 @@ module.exports = dayjs;
 `);
     expect(output.replace(/ https:\/\/\S+/, "")).toBe(code`
 // TODO(yuga): yugajs is ESM only: require() needs Node 22.12+, or use import.
-const base = require("yugajs").yuga;
+const yuga = require("yugajs").yuga;
 
-const relativeTime = require("yugajs/addons/relative-time").relativeTime;
-const yuga = base.with(relativeTime);
 module.exports = yuga;
 `);
   });
@@ -179,30 +178,31 @@ yuga.tz("2020-01-01", "Asia/Tokyo");
 `);
   });
 
-  test("addons: base.with, each from its own path", () => {
+  test("addons: base.with, each from the yugajs/addons barrel, in the module", () => {
     const names = Object.entries(plugins).filter(([, mapping]) => mapping.kind === "addon");
     const source = [
       `import dayjs from "dayjs";`,
       ...names.map(([name]) => `import ${name} from "dayjs/plugin/${name}";`),
       ...names.map(([name]) => `dayjs.extend(${name});`),
     ].join("\n");
-    const output = migrate(source);
+    expect(migrate(source)).toBe(`import { yuga } from "yugajs";`);
+    const output = moduleOf(["file.ts", source]);
     expect(output).not.toContain("dayjs");
-    expect(output).toContain(`import { advancedFormat } from "yugajs/addons/advanced-format";`);
-    expect(output).toContain(`import { inputs } from "yugajs/addons/inputs";`);
-    expect(output).toContain(`import { isToday } from "yugajs/addons/is-today";`);
-    expect(output).toContain(`import { weeks } from "yugajs/addons/weeks";`);
+    expect(output).not.toContain("yugajs/addons/");
+    expect(output).toContain(`import { yuga as base } from "yugajs";`);
     // isToday, isTomorrow and isYesterday are one addon, so are the weeks and the inputs ones.
-    expect(output.match(/yugajs\/addons\/inputs/g)).toHaveLength(1);
-    expect(output.match(/yugajs\/addons\/is-today/g)).toHaveLength(1);
-    expect(output.match(/yugajs\/addons\/weeks/g)).toHaveLength(1);
+    expect(output.match(/\binputs\b/g)).toHaveLength(2);
+    expect(output.match(/\bisToday\b/g)).toHaveLength(2);
+    expect(output.match(/\bweeks\b/g)).toHaveLength(2);
     expect(output).toContain("export const yuga = base.with(");
     expect(output.match(/\.with\(/g)).toHaveLength(1);
   });
 
   test("localeData and updateLocale are one addon", () => {
     expect(
-      migrate(code`
+      moduleOf([
+        "file.ts",
+        code`
 import dayjs from "dayjs";
 import duration from "dayjs/plugin/duration";
 import minMax from "dayjs/plugin/minMax";
@@ -212,19 +212,21 @@ dayjs.extend(duration);
 dayjs.extend(minMax);
 dayjs.extend(localeData);
 dayjs.extend(updateLocale);
-`)
+`,
+      ])
     ).toBe(code`
 import { yuga as base } from "yugajs";
-import { duration } from "yugajs/addons/duration";
-import { minMax } from "yugajs/addons/min-max";
-import { localeData } from "yugajs/addons/locale-data";
+import { duration, localeData, minMax } from "yugajs/addons";
+
 export const yuga = base.with(duration, minMax, localeData);
 `);
   });
 
   test("consecutive extends are one `with`, in the original order", () => {
     expect(
-      migrate(code`
+      moduleOf([
+        "file.ts",
+        code`
 import dayjs from "dayjs";
 import utc from "dayjs/plugin/utc";
 import minMax from "dayjs/plugin/minMax";
@@ -236,18 +238,17 @@ dayjs.extend(utc);
 dayjs.extend(customParseFormat);
 dayjs.extend(duration);
 dayjs.extend(isBetween).extend(customParseFormat);
-`)
+`,
+      ])
     ).toBe(code`
 import { yuga as base } from "yugajs";
-import { minMax } from "yugajs/addons/min-max";
-import { customParseFormat } from "yugajs/addons/custom-parse-format";
-import { duration } from "yugajs/addons/duration";
-import { isBetween } from "yugajs/addons/is-between";
+import { customParseFormat, duration, isBetween, minMax } from "yugajs/addons";
+
 export const yuga = base.with(minMax, customParseFormat, duration, isBetween);
 `);
   });
 
-  test("extend calls in a function are rewritten too", () => {
+  test("extend calls in a function are removed, with a warning", () => {
     const output = migrate(code`
 import dayjs from "dayjs";
 import isBetween from "dayjs/plugin/isBetween";
@@ -255,9 +256,10 @@ export function setup() {
   dayjs.extend(isBetween);
 }
 `);
-    expect(output).toContain("  const yuga = base.with(isBetween);");
-    expect(todos(output)[0]).toContain("local to the block");
-    expect(output).toContain(`import { isBetween } from "yugajs/addons/is-between";`);
+    expect(output).not.toContain("dayjs.extend");
+    expect(output).not.toContain("with");
+    expect(todos(output)).toHaveLength(1);
+    expect(todos(output)[0]).toContain("now unconditional");
   });
 
   test("a plugin binding used elsewhere keeps its import and is flagged", () => {
@@ -271,21 +273,33 @@ console.log(utc);
     expect(todos(output)[0]).toContain("used outside dayjs.extend()");
   });
 
-  test("a config is kept and flagged", () => {
+  test("a config moves to the module and is flagged", () => {
     const output = migrate(code`
 import dayjs from "dayjs";
 import relativeTime from "dayjs/plugin/relativeTime";
 dayjs.extend(relativeTime, { thresholds: [] });
 `);
-    expect(output).toContain("export const yuga = base.with(relativeTime, { thresholds: [] });");
+    expect(output).not.toContain("extend");
     expect(todos(output)).toEqual([
       "check the config of relativeTime, yuga's may differ from Day.js's option.",
     ]);
+    expect(
+      moduleOf([
+        "file.ts",
+        code`
+import dayjs from "dayjs";
+import relativeTime from "dayjs/plugin/relativeTime";
+import duration from "dayjs/plugin/duration";
+dayjs.extend(relativeTime, { thresholds: [] });
+dayjs.extend(duration);
+`,
+      ])
+    ).toContain("export const yuga = base.with(relativeTime, { thresholds: [] }).with(duration);");
   });
 
-  test("an unsupported plugin stays as it is, with a TODO", () => {
+  test("an unsupported plugin is flagged, the module gets a TODO", () => {
     for (const name of ["badMutable", "devHelper", "isMoment", "pluralGetSet"]) {
-      const output = migrate(code`
+      const source = code`
 import dayjs from "dayjs";
 import utc from "dayjs/plugin/utc";
 import ${name} from "dayjs/plugin/${name}";
@@ -293,29 +307,36 @@ import duration from "dayjs/plugin/duration";
 dayjs.extend(utc);
 dayjs.extend(${name});
 dayjs.extend(duration);
-`);
+`;
+      const output = migrate(source);
       expect(output).toContain(`import ${name} from "dayjs/plugin/${name}";`);
-      expect(output).toContain(`export const yuga = base.with(${name}, duration);`);
       expect(todos(output).length).toBeGreaterThanOrEqual(2);
+      const module = moduleOf(["file.ts", source]);
+      expect(module).toContain(`// TODO(yuga): dayjs/plugin/${name} (file.ts:6) has no addon here`);
+      expect(module).toContain("export const yuga = base.with(duration);");
     }
   });
 
-  test("a custom or unknown plugin stays, with a TODO", () => {
-    const output = migrate(code`
+  test("a custom or unknown plugin is flagged, the module gets a TODO", () => {
+    const source = code`
 import dayjs from "dayjs";
 import mine from "./my-plugin";
 import weirdo from "dayjs/plugin/weirdo";
 dayjs.extend(mine);
 dayjs.extend(weirdo);
 dayjs.extend((option, Dayjs, d) => {});
-`);
+`;
+    const output = migrate(source);
     expect(output).toContain(`import mine from "./my-plugin";`);
     expect(output).toContain(`import weirdo from "dayjs/plugin/weirdo";`);
-    expect(output).toContain("base.with(mine, weirdo, (option, Dayjs, d) => {});");
     expect(todos(output).filter((todo) => todo.includes("custom Day.js plugin"))).toHaveLength(1);
     expect(
       todos(output).filter((todo) => todo.includes("not an official Day.js plugin"))
     ).toHaveLength(1);
+    const module = moduleOf(["file.ts", source]);
+    expect(module).toContain("the plugin `mine` (file.ts:4)");
+    expect(module).toContain("the plugin `(option, Dayjs, d) => {}` (file.ts:6)");
+    expect(module).toContain("export const yuga = base;");
   });
 
   test("the mapping covers every official plugin", () => {
@@ -596,8 +617,6 @@ dayjs.extend(require("dayjs/esm/plugin/timezone").default);
 dayjs.extend(require("dayjs/plugin/relativeTime").default);
 dayjs.extend(require("dayjs/plugin/duration"));
 `);
-    expect(output).toContain(`import { relativeTime } from "yugajs/addons/relative-time";`);
-    expect(output).toContain("export const yuga = base.with(relativeTime, duration);");
     expect(output).not.toContain("custom");
     expect(output).not.toContain("dayjs/plugin");
   });
@@ -610,7 +629,7 @@ const utc = require("dayjs/plugin/utc");
 dayjs.extend(rt);
 dayjs.extend(utc);
 `);
-    expect(output).toContain("export const yuga = base.with(relativeTime);");
+    expect(output).not.toContain("extend");
     expect(output).not.toContain('require("dayjs');
   });
 
@@ -621,9 +640,7 @@ import rt from "dayjs/plugin/relativeTime";
 dayjs.extend(rt);
 foo(rt);
 `);
-    expect(todos(output).join("\n")).toContain(
-      `import { relativeTime } from "yugajs/addons/relative-time"`
-    );
+    expect(todos(output).join("\n")).toContain(`import { relativeTime } from "yugajs/addons"`);
   });
 
   test("type references: declare module, import() types, JSDoc", () => {
@@ -705,7 +722,7 @@ dayjs();
 `);
     expect(output).not.toContain("plugin/utc");
     expect(output).toContain(`import "dayjs/plugin/duration";`);
-    expect(todos(output).join("\n")).toContain(`import { duration } from "yugajs/addons/duration"`);
+    expect(todos(output).join("\n")).toContain(`import { duration } from "yugajs/addons"`);
   });
 
   test("re-exports and dynamic imports", () => {
@@ -785,7 +802,7 @@ dayjs.extend(utc, { parseToLocal: true });
     ]);
   });
 
-  test("comments stay with their own statement", () => {
+  test("the comments of a removed extend go with it", () => {
     const output = stable(code`
 import dayjs from "dayjs";
 import utc from "dayjs/plugin/utc";
@@ -798,9 +815,220 @@ dayjs.extend(utc);
 // @ts-expect-error typed wrong
 dayjs.extend(duration);
 `);
-    expect(output).toContain(
-      "// needed for the report\n// @ts-expect-error typed wrong\nexport const yuga = base.with(isToday, duration);"
-    );
+    expect(output).not.toContain("extend");
     expect(output).not.toContain("utc for storage");
+  });
+});
+
+describe("the configured module", () => {
+  const source = code`
+import dayjs from "dayjs";
+export const now = dayjs();
+`;
+
+  test("every file imports the module, with a path relative to the file", () => {
+    const module = "src/yuga.ts";
+    expect(migrate(source, "src/a.ts", { module })).toBe(code`
+import { yuga } from "./yuga";
+export const now = yuga();
+`);
+    expect(migrate(source, "src/lib/deep/b.tsx", { module })).toContain(
+      `import { yuga } from "../../yuga";`
+    );
+    expect(migrate(source, "other/c.ts", { module })).toContain(
+      `import { yuga } from "../src/yuga";`
+    );
+  });
+
+  test("a JavaScript module keeps its extension in the import", () => {
+    expect(migrate(source, "src/a.ts", { module: "src/yuga.js" })).toContain(
+      `import { yuga } from "./yuga.js";`
+    );
+    expect(migrate(source, "src/a.mjs", { module: "src/yuga.js" })).toContain(
+      `import { yuga } from "./yuga.js";`
+    );
+  });
+
+  test("a file with no extend imports the module too", () => {
+    const output = migrate(source, "src/a.ts", { module: "lib/yuga.ts" });
+    expect(output).toContain(`import { yuga } from "../lib/yuga";`);
+    expect(output).not.toContain("dayjs");
+  });
+
+  test("the types still come from yugajs", () => {
+    const output = migrate(
+      code`
+import dayjs, { Dayjs } from "dayjs";
+export const f = (d: Dayjs) => dayjs(d);
+`,
+      "src/a.ts",
+      { module: "src/yuga.ts" }
+    );
+    expect(output).toContain(`import { yuga } from "./yuga";`);
+    expect(output).toContain(`import type { Yuga } from "yugajs";`);
+    expect(
+      migrate(`import type { Dayjs } from "dayjs";\nexport let d: Dayjs;\n`, "src/a.ts", {
+        module: "src/yuga.ts",
+      })
+    ).toBe(`import type { Yuga } from "yugajs";\nexport let d: Yuga;\n`);
+  });
+
+  test("require, nested require and re-exports use the module", () => {
+    const module = { module: "src/yuga.ts" };
+    expect(migrate(`const dayjs = require("dayjs");\ndayjs();\n`, "src/a.js", module)).toContain(
+      `const yuga = require("./yuga").yuga;`
+    );
+    expect(
+      migrate(
+        `function f() {\n  const dayjs = require("dayjs");\n  return dayjs();\n}\n`,
+        "src/a.js",
+        module
+      )
+    ).toContain(`require("./yuga").yuga`);
+    expect(migrate(`export { default } from "dayjs";\n`, "src/a.ts", module)).toBe(
+      `export { yuga as default } from "./yuga";\n`
+    );
+  });
+
+  test("the extend calls are removed and collected, in order, with where they were", () => {
+    const collect: Install[] = [];
+    const output = migrate(
+      code`
+import dayjs from "dayjs";
+import utc from "dayjs/plugin/utc";
+import weekday from "dayjs/plugin/weekday";
+import relativeTime from "dayjs/plugin/relativeTime";
+dayjs.extend(utc);
+dayjs.extend(weekday);
+dayjs.extend(relativeTime, { thresholds: [] });
+`,
+      "src/a.ts",
+      { module: "src/yuga.ts", collect }
+    );
+    expect(output).not.toContain("extend");
+    expect(collect).toEqual([
+      { file: "src/a.ts", line: 6, conditional: false, addon: "weeks" },
+      {
+        file: "src/a.ts",
+        line: 7,
+        conditional: false,
+        addon: "relativeTime",
+        config: "{ thresholds: [] }",
+      },
+    ]);
+  });
+
+  test("an extend with no plugin is removed and installs nothing", () => {
+    const collect: Install[] = [];
+    const output = migrate(`import dayjs from "dayjs";\ndayjs.extend();\ndayjs();\n`, "src/a.ts", {
+      module: "src/yuga.ts",
+      collect,
+    });
+    expect(output).toBe(`import { yuga } from "./yuga";\nyuga();\n`);
+    expect(collect).toEqual([]);
+  });
+
+  test("a conditional extend is collected as unconditional, with a warning", () => {
+    const collect: Install[] = [];
+    const output = migrate(
+      code`
+import dayjs from "dayjs";
+import duration from "dayjs/plugin/duration";
+if (process.env.NODE_ENV !== "test") {
+  dayjs.extend(duration);
+}
+export const now = dayjs();
+`,
+      "src/a.ts",
+      { module: "src/yuga.ts", collect }
+    );
+    expect(output).not.toContain("duration");
+    expect(todos(output)).toEqual([
+      "this extend was in a block and is now unconditional, in the configured module: check it by hand.",
+    ]);
+    expect(collect).toEqual([{ file: "src/a.ts", line: 4, conditional: true, addon: "duration" }]);
+  });
+
+  test("several files share one module: the installs of all, each addon once", () => {
+    expect(
+      moduleOf(
+        [
+          "src/a.ts",
+          code`
+import dayjs from "dayjs";
+import arraySupport from "dayjs/plugin/arraySupport";
+import weekday from "dayjs/plugin/weekday";
+dayjs.extend(arraySupport);
+dayjs.extend(weekday);
+`,
+        ],
+        ["src/none.ts", `export const x = 1;\n`],
+        [
+          "src/b.ts",
+          code`
+import dayjs from "dayjs";
+import objectSupport from "dayjs/plugin/objectSupport";
+import bigIntSupport from "dayjs/plugin/bigIntSupport";
+import isoWeek from "dayjs/plugin/isoWeek";
+import duration from "dayjs/plugin/duration";
+dayjs.extend(objectSupport).extend(bigIntSupport);
+dayjs.extend(isoWeek);
+dayjs.extend(duration);
+`,
+        ]
+      )
+    ).toBe(code`
+import { yuga as base } from "yugajs";
+import { duration, inputs, weeks } from "yugajs/addons";
+
+export const yuga = base.with(inputs, weeks, duration);
+`);
+  });
+
+  test("no extend at all makes a module that is the root factory", () => {
+    expect(moduleOf(["src/a.ts", source])).toBe(code`
+import { yuga as base } from "yugajs";
+
+export const yuga = base;
+`);
+  });
+
+  test("the default module is next to the first extend, named for its language", () => {
+    expect(defaultModule("/p/src/a.ts")).toBe("/p/src/yuga.ts");
+    expect(defaultModule("/p/src/a.mts")).toBe("/p/src/yuga.ts");
+    expect(defaultModule("/p/src/a.tsx")).toBe("/p/src/yuga.ts");
+    expect(defaultModule("/p/src/a.js")).toBe("/p/src/yuga.js");
+    expect(defaultModule("/p/src/a.mjs")).toBe("/p/src/yuga.js");
+  });
+
+  test("the import path is relative and always starts with a dot", () => {
+    expect(specifierOf("/p/src/a.ts", "/p/src/yuga.ts")).toBe("./yuga");
+    expect(specifierOf("/p/src/a/b.ts", "/p/src/yuga.ts")).toBe("../yuga");
+    expect(specifierOf("/p/src/a.ts", "/p/src/lib/yuga.ts")).toBe("./lib/yuga");
+    expect(specifierOf("/p/src/a.ts", "/p/src/yuga.js")).toBe("./yuga.js");
+  });
+
+  test("a config applies to its own addon, a later one of the same addon is dropped", () => {
+    const installs: Install[] = [
+      { file: "a.ts", line: 1, conditional: false, addon: "weeks" },
+      {
+        file: "a.ts",
+        line: 2,
+        conditional: false,
+        addon: "relativeTime",
+        config: "{}",
+      },
+      {
+        file: "a.ts",
+        line: 3,
+        conditional: false,
+        addon: "relativeTime",
+        config: "{ a: 1 }",
+      },
+      { file: "a.ts", line: 4, conditional: false, addon: "duration" },
+    ];
+    expect(buildModule(installs)).toContain(
+      "export const yuga = base.with(weeks).with(relativeTime, {}).with(duration);"
+    );
   });
 });

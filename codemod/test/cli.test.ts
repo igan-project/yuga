@@ -1,5 +1,13 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, test } from "vitest";
@@ -9,8 +17,44 @@ const folder = mkdtempSync(`${tmpdir()}/yugajs-codemod-`);
 const source = `import dayjs from "dayjs";\nexport const s = dayjs().toString();\n`;
 
 const yugaCodemod = (...args: string[]): { stdout: string; status: number | null } => {
-  const { stdout, status } = spawnSync(process.execPath, [cli, ...args], { encoding: "utf8" });
+  const { stdout, status } = spawnSync(process.execPath, [cli, ...args], {
+    encoding: "utf8",
+  });
   return { stdout, status };
+};
+
+const setup = (name: string): string => {
+  const root = `${folder}/${name}`;
+  mkdirSync(`${root}/src/lib`, { recursive: true });
+  mkdirSync(`${root}/node_modules/dep`, { recursive: true });
+  writeFileSync(`${root}/src/a.ts`, `import dayjs from "dayjs";\nexport const a = dayjs();\n`);
+  writeFileSync(
+    `${root}/src/lib/b.ts`,
+    [
+      `import dayjs from "dayjs";`,
+      `import duration from "dayjs/plugin/duration";`,
+      `import arraySupport from "dayjs/plugin/arraySupport";`,
+      `dayjs.extend(duration);`,
+      `dayjs.extend(arraySupport);`,
+      `export const b = dayjs.duration(1);`,
+      ``,
+    ].join("\n")
+  );
+  writeFileSync(
+    `${root}/src/lib/c.ts`,
+    [
+      `import dayjs from "dayjs";`,
+      `import objectSupport from "dayjs/plugin/objectSupport";`,
+      `dayjs.extend(objectSupport);`,
+      `export const c = dayjs();`,
+      ``,
+    ].join("\n")
+  );
+  writeFileSync(
+    `${root}/node_modules/dep/index.js`,
+    `import dayjs from "dayjs";\ndayjs.extend(x);\n`
+  );
+  return root;
 };
 
 describe("cli", () => {
@@ -19,7 +63,7 @@ describe("cli", () => {
   test("prints the usage without paths", () => {
     const { stdout, status } = yugaCodemod();
     expect(status).toBe(1);
-    expect(stdout).toContain("Usage: yugajs-codemod <paths...> [--dry]");
+    expect(stdout).toContain("Usage: yugajs-codemod <paths...> [--module <path>] [--dry]");
   });
 
   test("--dry changes nothing, a run rewrites the files and reports the TODOs", () => {
@@ -51,8 +95,94 @@ describe("cli", () => {
   test("runs through a symlink, as a bin does", () => {
     const link = `${folder}/bin-link.ts`;
     symlinkSync(cli, link);
-    const { stdout, status } = spawnSync(process.execPath, [link], { encoding: "utf8" });
+    const { stdout, status } = spawnSync(process.execPath, [link], {
+      encoding: "utf8",
+    });
     expect(status).toBe(1);
     expect(stdout).toContain("Usage: yugajs-codemod");
+  });
+
+  describe("the configured module", () => {
+    test("one module next to the first extend, every file imports it", () => {
+      const root = setup("default");
+      const dry = yugaCodemod(root, "--dry");
+      expect(dry.stdout).toContain("Would write the configured module");
+      expect(existsSync(`${root}/src/lib/yuga.ts`)).toBe(false);
+
+      const real = yugaCodemod(root);
+      expect(real.status).toBe(0);
+      expect(real.stdout).toContain(`Wrote the configured module`);
+      expect(real.stdout).toContain(`${root}/src/lib/yuga.ts`);
+      expect(readFileSync(`${root}/src/lib/yuga.ts`, "utf8")).toBe(
+        [
+          `import { yuga as base } from "yugajs";`,
+          `import { duration, inputs } from "yugajs/addons";`,
+          ``,
+          `export const yuga = base.with(duration, inputs);`,
+          ``,
+        ].join("\n")
+      );
+      expect(readFileSync(`${root}/src/a.ts`, "utf8")).toContain(
+        `import { yuga } from "./lib/yuga";`
+      );
+      expect(readFileSync(`${root}/src/lib/b.ts`, "utf8")).toContain(
+        `import { yuga } from "./yuga";`
+      );
+      expect(readFileSync(`${root}/src/lib/b.ts`, "utf8")).not.toContain("extend");
+      expect(readFileSync(`${root}/node_modules/dep/index.js`, "utf8")).toContain("extend(x)");
+
+      // Running again changes nothing, the module is not overwritten.
+      expect(yugaCodemod(root).stdout).toContain("Changed 0 files");
+    });
+
+    test("--module chooses the path, and makes a module even with no extend", () => {
+      const root = setup("chosen");
+      const module = `${root}/config/yuga.js`;
+      mkdirSync(`${root}/config`);
+      expect(yugaCodemod(`${root}/src`, "--module", module).status).toBe(0);
+      expect(readFileSync(module, "utf8")).toContain(
+        "export const yuga = base.with(duration, inputs);"
+      );
+      expect(readFileSync(`${root}/src/a.ts`, "utf8")).toContain(
+        `import { yuga } from "../config/yuga.js";`
+      );
+
+      const bare = `${folder}/bare`;
+      mkdirSync(bare);
+      writeFileSync(`${bare}/a.ts`, source);
+      expect(yugaCodemod(bare, "-m", `${bare}/yuga.ts`).status).toBe(0);
+      expect(readFileSync(`${bare}/yuga.ts`, "utf8")).toContain("export const yuga = base;");
+      expect(readFileSync(`${bare}/a.ts`, "utf8")).toContain(`import { yuga } from "./yuga";`);
+    });
+
+    test("a module that exists with other content stops the run before anything changes", () => {
+      const root = setup("exists");
+      writeFileSync(`${root}/src/lib/yuga.ts`, "export const mine = 1;\n");
+      const { stdout, status } = yugaCodemod(root);
+      expect(status).toBe(1);
+      expect(stdout).toContain("already exists: choose another path with --module");
+      expect(readFileSync(`${root}/src/a.ts`, "utf8")).toContain(`from "dayjs"`);
+      expect(readFileSync(`${root}/src/lib/yuga.ts`, "utf8")).toBe("export const mine = 1;\n");
+    });
+
+    test("a file that doesn't parse is reported by the run, a missing path is ignored", () => {
+      const root = setup("broken");
+      writeFileSync(`${root}/src/broken.ts`, `import dayjs from "dayjs"; const = ;\n`);
+      const { stdout, status } = yugaCodemod(root, `${root}/missing`);
+      expect(status).toBe(1);
+      expect(stdout).toContain("1 failed");
+      expect(readFileSync(`${root}/src/lib/yuga.ts`, "utf8")).toContain("base.with(");
+    });
+
+    test("JavaScript files make a .js module", () => {
+      const root = `${folder}/js`;
+      mkdirSync(root);
+      writeFileSync(
+        `${root}/a.js`,
+        `import dayjs from "dayjs";\nimport minMax from "dayjs/plugin/minMax";\ndayjs.extend(minMax);\n`
+      );
+      yugaCodemod(root);
+      expect(readFileSync(`${root}/yuga.js`, "utf8")).toContain("base.with(minMax)");
+    });
   });
 });

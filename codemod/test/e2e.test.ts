@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, test } from "vitest";
+import { buildModule, type Install } from "../src/module.ts";
 import { run } from "./helpers.ts";
 
 // NOTE: The snippet is run for real, as Node.js loads it: the original against Day.js and the
@@ -66,14 +67,20 @@ describe("end to end", () => {
   afterAll(() => rmSync(folder, { recursive: true, force: true }));
 
   test("the output gives the same results as Day.js", () => {
-    const { output } = run(snippet, "snippet.mjs");
+    const collect: Install[] = [];
+    const { output } = run(snippet, `${folder}snippet.mjs`, {
+      module: `${folder}yuga.mjs`,
+      collect,
+    });
     expect(output).toBeDefined();
     expect(output).not.toContain("dayjs");
+    expect(output).toContain(`from "./yuga.mjs"`);
 
     mkdirSync(`${folder}node_modules`, { recursive: true });
     symlinkSync(fileURLToPath(new URL("../../", import.meta.url)), `${folder}node_modules/yugajs`);
     writeFileSync(`${folder}original.mjs`, snippet);
     writeFileSync(`${folder}migrated.mjs`, output!);
+    writeFileSync(`${folder}yuga.mjs`, buildModule(collect));
 
     const expected = execute(`${folder}original.mjs`);
     expect(JSON.parse(expected)).toMatchObject({ hours: 1.5, week: 20 });

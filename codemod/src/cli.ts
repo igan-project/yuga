@@ -1,19 +1,83 @@
 #!/usr/bin/env node
-import { appendFileSync, mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
+import {
+  appendFileSync,
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
+import { buildModule, defaultModule, type Install } from "./module.ts";
+import transform from "./transform.ts";
 
-const usage = `Usage: yugajs-codemod <paths...> [--dry]
+const usage = `Usage: yugajs-codemod <paths...> [--module <path>] [--dry]
 
 Moves Day.js code to yugajs: rewrites the imports, the plugin setup and the types, and leaves
 "// TODO(yuga): ..." where the behavior differs.
 
   <paths>      Files or folders (.js .jsx .ts .tsx .mjs .cjs .mts .cts), node_modules is skipped.
+  --module, -m Where to write the configured module (default: yuga.ts, or yuga.js, next to the
+               first dayjs.extend call). The extend calls move into it, and every dayjs import
+               imports it.
   --dry, -d    Don't write anything, only show what would change.
   --help, -h   Show this.
 `;
+
+const extensions = /\.(?:[cm]?[jt]s|[jt]sx)$/;
+
+/**
+ * The files under the paths the codemod reads, in a stable order, `node_modules` skipped.
+ */
+const filesOf = (paths: string[]): string[] => {
+  const files: string[] = [];
+  const visit = (path: string): void => {
+    if (!existsSync(path)) {
+      return;
+    }
+    if (statSync(path).isDirectory()) {
+      for (const name of readdirSync(path).toSorted()) {
+        if (name !== "node_modules") {
+          visit(join(path, name));
+        }
+      }
+    } else if (extensions.test(path)) {
+      files.push(resolve(path));
+    }
+  };
+  paths.forEach(visit);
+  return files;
+};
+
+/**
+ * The first pass: the `extend` calls of every file, in order. A file that doesn't parse is left to
+ * the run, which reports it.
+ */
+const installsOf = (files: string[]): Install[] => {
+  const jscodeshift = createRequire(import.meta.url)("jscodeshift") as typeof import("jscodeshift");
+  const api = {
+    jscodeshift,
+    j: jscodeshift,
+    stats: () => {},
+    report: () => {},
+  };
+  const collect: Install[] = [];
+  for (const path of files) {
+    try {
+      transform({ path, source: readFileSync(path, "utf8") }, api, { collect });
+    } catch {
+      // The run reports it.
+    }
+  }
+  return collect;
+};
 
 /**
  * What the codemod flagged: the findings the transform logs, counted by kind.
@@ -37,6 +101,7 @@ export const main = async (argv: string[]): Promise<number> => {
     allowPositionals: true,
     options: {
       dry: { type: "boolean", short: "d", default: false },
+      module: { type: "string", short: "m" },
       help: { type: "boolean", short: "h", default: false },
     },
   });
@@ -53,6 +118,19 @@ export const main = async (argv: string[]): Promise<number> => {
       options: Record<string, unknown>
     ) => Promise<{ ok: number; nochange: number; skip: number; error: number }>;
   };
+  // NOTE: The module is next to the first `extend` call, or where `--module` says (then it is made
+  // even with no `extend`). Without either, the files import yugajs itself.
+  const installs = installsOf(filesOf(positionals));
+  const first = installs[0];
+  const module =
+    values.module !== undefined ? resolve(values.module) : first && defaultModule(first.file);
+  const source = module === undefined ? undefined : buildModule(installs);
+  if (module !== undefined && existsSync(module) && readFileSync(module, "utf8") !== source) {
+    process.stdout.write(
+      `${module} already exists: choose another path with --module, nothing was changed.\n`
+    );
+    return 1;
+  }
   const folder = mkdtempSync(`${tmpdir()}/yugajs-codemod-`);
   const log = `${folder}/findings.jsonl`;
   appendFileSync(log, "");
@@ -61,10 +139,14 @@ export const main = async (argv: string[]): Promise<number> => {
     extensions: "js,jsx,ts,tsx,mjs,cjs,mts,cts",
     ignorePattern: ["**/node_modules/**"],
     dry: values.dry,
+    module,
     babel: true,
     verbose: 0,
     log,
   });
+  if (module !== undefined && source !== undefined && !values.dry) {
+    writeFileSync(module, source);
+  }
   const findings = readFileSync(log, "utf8");
   rmSync(folder, { recursive: true, force: true });
 
@@ -72,6 +154,9 @@ export const main = async (argv: string[]): Promise<number> => {
     [
       "",
       `${values.dry ? "Would change" : "Changed"} ${result.ok} ${result.ok === 1 ? "file" : "files"}, ${result.nochange + result.skip} unchanged, ${result.error} failed.`,
+      ...(module === undefined
+        ? []
+        : [`${values.dry ? "Would write" : "Wrote"} the configured module ${module}`]),
       ...summarize(findings),
       "",
       "Your package.json is untouched: remove dayjs and add yugajs (for example `pnpm remove dayjs && pnpm add yugajs`).",

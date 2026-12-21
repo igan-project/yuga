@@ -1,5 +1,6 @@
 import jscodeshift from "jscodeshift";
 import { expect } from "vitest";
+import { buildModule, type Install } from "../src/module.ts";
 import transform from "../src/transform.ts";
 
 const count = (text: string): number => text.split("TODO(yuga):").length - 1;
@@ -15,13 +16,22 @@ export interface Result {
 /**
  * Runs the transform on `source` the way jscodeshift does.
  */
-export const run = (source: string, path = "file.ts"): Result => {
+export const run = (
+  source: string,
+  path = "file.ts",
+  options: { module?: string; collect?: Install[] } = {}
+): Result => {
   const j = jscodeshift.withParser("tsx");
   const reports: string[] = [];
   const output = transform(
     { path, source },
-    { jscodeshift: j, j, stats: () => {}, report: (message: string) => reports.push(message) },
-    {}
+    {
+      jscodeshift: j,
+      j,
+      stats: () => {},
+      report: (message: string) => reports.push(message),
+    },
+    options
   ) as string | undefined;
   // NOTE: Every TODO the transform reports is a comment in the output, none is lost with a node.
   if (output !== undefined) {
@@ -33,8 +43,22 @@ export const run = (source: string, path = "file.ts"): Result => {
 /**
  * The output, or the source itself when the file is untouched.
  */
-export const migrate = (source: string, path?: string): string =>
-  run(source, path).output ?? source;
+export const migrate = (
+  source: string,
+  path?: string,
+  options?: { module?: string; collect?: Install[] }
+): string => run(source, path, options).output ?? source;
+
+/**
+ * The configured module the `extend` calls of the files make: `[path, source]` pairs.
+ */
+export const moduleOf = (...files: [string, string][]): string => {
+  const collect: Install[] = [];
+  for (const [path, source] of files) {
+    run(source, path, { collect });
+  }
+  return buildModule(collect);
+};
 
 /**
  * Source lines without the leading newline.
