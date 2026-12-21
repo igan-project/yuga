@@ -24,8 +24,8 @@ const now = performance.now.bind(performance);
 /**
  * The milliseconds since `start`, to the nanosecond: a timer ticks in whole 0.1 ms (a browser's,
  * coarser when cross-origin isolated), and the difference of two large floats adds noise below that
- * (`100.00000000005` for `100`), which would put a run that took exactly `ratio` times as long
- * past it.
+ * (`100.00000000005` for `100`), which would put a run that took exactly `ratio` times as long past
+ * it.
  */
 const since = (start: number): number => Math.round((now() - start) * 1e6) / 1e6;
 

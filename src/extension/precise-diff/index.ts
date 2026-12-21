@@ -177,8 +177,8 @@ export const preciseDiff: yuga.Extension<undefined> = (_, { prototype }, factory
   /**
    * The duration from the earlier of `a` and `b` to the later in parts, `[years, months, weeks,
    * days, hours, minutes, seconds, milliseconds]` up to the largest unit (Temporal's name), the
-   * same as Temporal's `until` to the millisecond (both in one time zone). `undefined` near the ends
-   * of the range (Temporal is asked instead).
+   * same as Temporal's `until` to the millisecond (both in one time zone). `undefined` near the
+   * ends of the range (Temporal is asked instead).
    *
    * - The date part is Temporal's `DifferenceZonedDateTime`: from the date of the earlier to the date
    *   of the later at the time of the earlier, a day back (two in a DST change) while that is past

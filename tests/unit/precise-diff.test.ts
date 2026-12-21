@@ -937,7 +937,9 @@ describe("preciseDiff, fold days and zeros", () => {
     const span = a.preciseDiff(b);
 
     expect(parts(span)).toEqual([28, 9, 0, 2, 24, 59, 59, 999]);
-    expect(parts(span)).toEqual(temporalParts(temporal(a, b, "year", "millisecond", "trunc", true)));
+    expect(parts(span)).toEqual(
+      temporalParts(temporal(a, b, "year", "millisecond", "trunc", true))
+    );
     expect(parts(a.preciseDiff(yuga(33872400001)))).toEqual(parts(span));
   });
 });
