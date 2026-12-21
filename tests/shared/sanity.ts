@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 /**
  * Everything observable about an instance: its state, its unit fields and its outputs.
  */
-const snapshot = (instance: yuga.Yuga<"format">) => ({
+const snapshot = (instance: yuga.Yuga<"format" | "isoString">) => ({
   state: [instance.$e, instance.$z, instance.$l, instance.$v],
   fields: [
     instance.y,
@@ -36,7 +36,17 @@ export const describeSanity = (module: typeof Module, addons: Addon<undefined, a
   // NOTE: The methods the addons add (`diff`, `offsetName`, locales of any tag) are called on a factory
   // that has them, core's own is `base`.
   const base = module.yuga;
-  const yuga = base.with<"bounds" | "diff" | "format" | "locales" | "zoneNames">(...addons);
+  const yuga = base.with<
+    | "augment"
+    | "bounds"
+    | "diff"
+    | "format"
+    | "get"
+    | "isoString"
+    | "locales"
+    | "setters"
+    | "zoneNames"
+  >(...addons);
 
   /**
    * What a call returns: an instance, a primitive (by `typeof`) or an instance of a class.
@@ -100,7 +110,15 @@ export const describeSanity = (module: typeof Module, addons: Addon<undefined, a
   /**
    * Every instance method, called with representative arguments, and the kind of value it returns.
    */
-  const calls: [name: string, call: (instance: yuga.Yuga) => unknown, kind: Kind][] = [
+  const calls: [
+    name: string,
+    call: (
+      instance: yuga.Yuga<
+        "bounds" | "diff" | "format" | "get" | "isoString" | "locales" | "setters" | "zoneNames"
+      >
+    ) => unknown,
+    kind: Kind,
+  ][] = [
     ["clone()", (instance) => instance.clone(), "yuga"],
     ["get()", (instance) => instance.get(), "string"],
     ["get(unit)", (instance) => instance.get("month"), "number"],
@@ -118,10 +136,22 @@ export const describeSanity = (module: typeof Module, addons: Addon<undefined, a
         "quarter",
         "year",
       ] as const
-    ).flatMap((unit): [string, (instance: yuga.Yuga) => unknown, Kind][] => [
-      [`${unit}()`, (instance) => instance[unit](), "number"],
-      [`${unit}(value)`, (instance) => instance[unit](2), "yuga"],
-    ]),
+    ).flatMap(
+      (
+        unit
+      ): [
+        string,
+        (
+          instance: yuga.Yuga<
+            "bounds" | "diff" | "format" | "get" | "isoString" | "locales" | "setters" | "zoneNames"
+          >
+        ) => unknown,
+        Kind,
+      ][] => [
+        [`${unit}()`, (instance) => instance[unit](), "number"],
+        [`${unit}(value)`, (instance) => instance[unit](2), "yuga"],
+      ]
+    ),
     ["add(value, unit)", (instance) => instance.add(1, "month"), "yuga"],
     ["add(value)", (instance) => instance.add(1), "yuga"],
     ["subtract(value, unit)", (instance) => instance.subtract(1.5, "week"), "yuga"],
@@ -241,7 +271,6 @@ export const describeSanity = (module: typeof Module, addons: Addon<undefined, a
         "date",
         "day",
         "daysInMonth",
-        "get",
         "h",
         "hour",
         "isUTC",
@@ -256,16 +285,11 @@ export const describeSanity = (module: typeof Module, addons: Addon<undefined, a
         "quarter",
         "s",
         "second",
-        "set",
         "subtract",
         "toDate",
-        "toISOString",
         "toInstant",
-        "toJSON",
         "toPlainDate",
-        "toString",
         "toTemporal",
-        "toUTCString",
         "tz",
         "unix",
         "utc",
@@ -480,9 +504,8 @@ export const describeSanity = (module: typeof Module, addons: Addon<undefined, a
       const instance = yuga.tz("2024-05-15 10:20:30.040", "Asia/Kathmandu");
 
       expect(instance.toString()).toBe("Wed May 15 2024 10:20:30 GMT+0545 (Nepal Time)");
-      expect(base.tz("2024-05-15 10:20:30.040", "Asia/Kathmandu").toString()).toBe(
-        "Wed May 15 2024 10:20:30 GMT+0545"
-      );
+      // NOTE: Core has no string outputs, they are addons.
+      expect(String(base.tz("2024-05-15 10:20:30.040", "Asia/Kathmandu"))).toBe("[object Object]");
       expect(instance.toUTCString()).toBe("Wed, 15 May 2024 04:35:30 GMT");
       expect(instance.toISOString()).toBe("2024-05-15T04:35:30.040Z");
       expect(instance.format()).toBe("2024-05-15T10:20:30+05:45");

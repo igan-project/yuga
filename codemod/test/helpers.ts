@@ -65,3 +65,15 @@ export const moduleOf = (...files: [string, string][]): string => {
  */
 export const code = (strings: TemplateStringsArray, ...values: string[]): string =>
   strings.reduce((text, part, index) => text + (values[index - 1] ?? "") + part).replace(/^\n/, "");
+
+/**
+ * What every generated module installs first (Day.js core), as the arguments of `with`.
+ */
+export const core =
+  "diff, bounds, format, get, isoString, lenientParse, rfc2822, setters, zoneNames";
+
+/**
+ * The `yugajs/addons` import line of a module: the core and `names`, sorted.
+ */
+export const addonsImport = (...names: string[]): string =>
+  `import { ${[...new Set([...core.split(", "), ...names])].toSorted().join(", ")} } from "yugajs/addons";`;

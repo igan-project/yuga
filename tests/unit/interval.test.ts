@@ -1,3 +1,7 @@
+import { zoneNames } from "@/addons/zone-names/index.js";
+import { get } from "@/addons/get/index.js";
+import { setters } from "@/addons/setters/index.js";
+import { isoString } from "@/addons/iso-string/index.js";
 import { bounds } from "@/addons/bounds/index.js";
 // cspell:ignore mai juin
 import { chronology } from "@/addons/chronology/index.js";
@@ -16,7 +20,19 @@ import { inspect } from "./helpers.js";
 import { zones } from "./arbitraries.js";
 import { checkRatio, useSystemZone } from "./helpers.js";
 
-const yuga = core.with(interval, recurrence, chronology, isoExtension, diff, bounds, rfc2822);
+const yuga = core.with(
+  interval,
+  recurrence,
+  chronology,
+  isoExtension,
+  diff,
+  bounds,
+  rfc2822,
+  isoString,
+  setters,
+  get,
+  zoneNames
+);
 
 // NOTE: A unit only an addon knows, the decade of the year, by `startOf`, `endOf` and `diff`.
 const decade = (value: yugaType.Yuga) => Math.floor(value.year() / 10);
@@ -28,12 +44,12 @@ const original = {
   diff: diffProto["diff"]!,
 };
 
-diffProto["startOf"] = function (this: yugaType.Yuga<"bounds">, unit: string) {
+diffProto["startOf"] = function (this: yugaType.Yuga<"bounds" | "setters">, unit: string) {
   return unit === "decade"
     ? this.year(decade(this) * 10).startOf("year")
     : original.startOf.call(this, unit);
 };
-diffProto["endOf"] = function (this: yugaType.Yuga<"bounds">, unit: string) {
+diffProto["endOf"] = function (this: yugaType.Yuga<"bounds" | "setters">, unit: string) {
   return unit === "decade"
     ? this.year(decade(this) * 10 + 9).endOf("year")
     : original.endOf.call(this, unit);
@@ -1716,7 +1732,7 @@ const range = (from: string, to: string) => yuga.interval(from, to);
 const text = (list: readonly yugaType.Interval[]) => list.map((item) => item.toISOString());
 // NOTE: The day in UTC, the rules here start at 09:00Z: in the system's zone (Pago Pago's) it is
 // the day before.
-const days = (list: readonly yugaType.Yuga[]) =>
+const days = (list: readonly yugaType.Yuga<"isoString">[]) =>
   list.map((date) => date.toISOString().slice(8, 10));
 // NOTE: The 09:00 to 11:00 interval of each of the first `count` days.
 const hours = (count: number) =>

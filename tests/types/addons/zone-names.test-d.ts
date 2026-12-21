@@ -25,3 +25,13 @@ test("addons/zone-names types, a factory without it doesn't", () => {
   // @ts-expect-error -- not installed.
   yuga().offsetName();
 });
+
+test("addons/zone-names types, toString and toUTCString", () => {
+  expectTypeOf(factory().toString()).toEqualTypeOf<string>();
+  expectTypeOf(factory().toUTCString()).toEqualTypeOf<string>();
+});
+
+test("addons/zone-names types, a factory without it has no toUTCString", () => {
+  // @ts-expect-error -- not installed.
+  yuga().toUTCString();
+});

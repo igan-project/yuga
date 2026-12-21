@@ -44,11 +44,6 @@ declare module "yugajs" {
 
       export type Values = Record<Unit.Short, number>;
 
-      export type Mutators<Ids extends string = never> = Record<
-        Unit.Long,
-        (value: number) => Yuga<Ids>
-      >;
-
       export type Accessors = Record<Unit.Long, () => number>;
     }
 
@@ -63,7 +58,6 @@ declare module "yugajs" {
         Record<Fields.Temporal, globalThis.Temporal.ZonedDateTime | null> &
         Record<Fields.Valid, boolean> &
         Fields.Values &
-        Fields.Mutators<Ids> &
         Fields.Accessors
     > {}
   }

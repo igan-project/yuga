@@ -5,10 +5,11 @@ import { test } from "vitest";
 import { yuga as base, type yuga as yugaType } from "yugajs";
 import { bounds } from "yugajs/addons/bounds";
 import { diff } from "yugajs/addons/diff";
+import { setters } from "yugajs/addons/setters";
 import { zoneNames } from "yugajs/addons/zone-names";
 
 // NOTE: `diff` and `offsetName` are addons now, the rest of these plugins is core.
-const yuga = base.with(diff, zoneNames, bounds);
+const yuga = base.with(diff, zoneNames, bounds, setters);
 
 const day = yuga("2024-05-15T10:20:30Z");
 

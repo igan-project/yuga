@@ -40,6 +40,57 @@ const iso = (days: number) => {
 };
 
 describe("Addons", () => {
+  // NOTE: The first ones, the other entries write their results with `toISOString` and `set`.
+  it("iso-string: toISOString and toJSON", async () => {
+    expect("toISOString" in utc("2024-05-15")).toBe(false);
+
+    await load("iso-string", "isoString");
+
+    expect(utc("2024-05-15T10:20:30.040").toISOString()).toBe("2024-05-15T10:20:30.040Z");
+    expect(utc("2024-05-15T10:20:30").toISOString(true)).toBe(
+      "2024-05-15T10:20:30.000Z".slice(0, -1) + "+00:00"
+    );
+    expect(JSON.stringify({ at: utc("2024-05-15") })).toBe('{"at":"2024-05-15T00:00:00.000Z"}');
+    expect(utc("garbage").toJSON()).toBeNull();
+  });
+
+  it("setters: set and the setter forms of the units", async () => {
+    expect(() =>
+      (<{ hour(value: number): unknown }>(<unknown>utc("2024-05-15"))).hour(5)
+    ).not.toThrow();
+    expect(utc("2024-05-15T10:20").hour()).toBe(10);
+
+    await load("setters", "setters");
+
+    expect(utc("2024-05-15T10:20").hour(5).toISOString()).toBe("2024-05-15T05:20:00.000Z");
+    expect(utc("2024-01-31").set("month", 1).toISOString()).toBe("2024-02-29T00:00:00.000Z");
+  });
+
+  it("get: get by unit name", async () => {
+    expect("get" in utc("2024-05-15")).toBe(false);
+
+    await load("get", "get");
+
+    expect(utc("2024-05-15T10:20").get("hour")).toBe(10);
+    expect(utc("2024-05-15").get("Months")).toBe(4);
+  });
+
+  it("augment: changes core's class for every factory", async () => {
+    expect("augment" in yuga).toBe(false);
+
+    await load("augment", "augment");
+
+    yuga.augment(
+      (Class) => {
+        (<Record<string, unknown>>(<unknown>Class.prototype))["augmented"] = () => 42;
+      },
+      { warn: false }
+    );
+
+    expect((<{ augmented(): number }>(<unknown>utc("2024-05-15"))).augmented()).toBe(42);
+    expect((<{ augmented(): number }>(<unknown>base("2024-05-15"))).augmented()).toBe(42);
+  });
+
   it("bounds: startOf, endOf and the comparisons by unit", async () => {
     expect("startOf" in utc("2024-05-15")).toBe(false);
 
@@ -109,11 +160,11 @@ describe("Addons", () => {
   });
 
   it("zone-names: offsetName and the name in toString", async () => {
-    expect(yuga.tz("2024-05-15 12:00", "America/New_York").toString()).toBe(
-      "Wed May 15 2024 12:00:00 GMT-0400"
-    );
+    expect("toUTCString" in yuga.tz("2024-05-15 12:00", "America/New_York")).toBe(false);
 
     await load("zone-names", "zoneNames");
+
+    expect(utc("2024-05-15T10:00").toUTCString()).toBe("Wed, 15 May 2024 10:00:00 GMT");
 
     expect(yuga.tz("2024-05-15 12:00", "America/New_York").offsetName()).toBe("EDT");
     expect(yuga.tz("2024-05-15 12:00", "America/New_York").toString()).toBe(

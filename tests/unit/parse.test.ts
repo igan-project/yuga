@@ -1,3 +1,4 @@
+import { isoString } from "@/addons/iso-string/index.js";
 import { locales } from "@/addons/locales/index.js";
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 import { inputs } from "@/addons/inputs/index.js";
@@ -14,7 +15,7 @@ import "moment/locale/fr.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { checkRatio, useSystemZone } from "./helpers.js";
 
-const yuga = base.with(locales, customParseFormat, inputs, lenientParse);
+const yuga = base.with(locales, customParseFormat, inputs, lenientParse, isoString);
 // NOTE: The class of the factory's instances, the root class has none of its addons.
 const Yuga = <Types.YugaClass>yuga().constructor;
 

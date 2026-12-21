@@ -1,17 +1,19 @@
+import { setters } from "@/addons/setters/index.js";
+import { isoString } from "@/addons/iso-string/index.js";
 import { bounds } from "@/addons/bounds/index.js";
 import { format } from "@/addons/format/index.js";
 import { locales } from "@/addons/locales/index.js";
-import { Yuga, yuga as base } from "@/index.js";
+import { yuga as base } from "@/index.js";
 import { boundsOf } from "@/bounds.js";
 import dayjs from "dayjs";
 import moment from "moment";
 import utc from "dayjs/plugin/utc.js";
 import { fc, test } from "@fast-check/vitest";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import * as arb from "./arbitraries.js";
 import { useSystemZone } from "./helpers.js";
 
-const yuga = base.with(bounds, format, locales);
+const yuga = base.with(bounds, format, locales, isoString, setters);
 
 const zoned = (wall: string, zone: string) =>
   yuga(Temporal.PlainDateTime.from(wall).toZonedDateTime(zone));
@@ -1156,21 +1158,13 @@ describe("Manipulate", () => {
         ["quarter", "q"],
         ["year", "y"],
       ] as const;
-      const spy = vi.spyOn(Yuga.prototype, "set");
+      for (const [name, unit] of calls) {
+        const instance = yuga("2024-05-15T10:20:30.040Z");
+        const accessor = (<Record<string, (value?: number) => { valueOf(): number }>>(
+          (<unknown>instance)
+        ))[name]!;
 
-      try {
-        for (const [name, unit] of calls) {
-          spy.mockClear();
-
-          const instance = yuga("2024-05-15T10:20:30.040Z");
-
-          (<Record<string, (value?: number) => unknown>>(<unknown>instance))[name]!(3);
-
-          expect(spy).toHaveBeenCalledTimes(1);
-          expect(spy).toHaveBeenCalledWith(unit, 3);
-        }
-      } finally {
-        spy.mockRestore();
+        expect(accessor.call(instance, 3).valueOf()).toBe(instance.set(unit, 3).valueOf());
       }
     });
 

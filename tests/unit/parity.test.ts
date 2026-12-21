@@ -1,3 +1,7 @@
+import { zoneNames } from "@/addons/zone-names/index.js";
+import { isoString } from "@/addons/iso-string/index.js";
+import { get } from "@/addons/get/index.js";
+import { setters } from "@/addons/setters/index.js";
 import { bounds } from "@/addons/bounds/index.js";
 import { lenientParse } from "@/addons/lenient-parse/index.js";
 import { Yuga, yuga as base } from "@/index.js";
@@ -7,7 +11,7 @@ import moment from "moment";
 import { describe, expect, it, vi } from "vitest";
 import { useSystemZone } from "./helpers.js";
 
-const yuga = base.with(bounds, lenientParse);
+const yuga = base.with(bounds, lenientParse, setters, get, isoString, zoneNames);
 
 dayjs.extend(utc);
 
@@ -394,7 +398,7 @@ describe("Optimized paths parity", () => {
     });
 
     it.each(epochs)("should get every unit of %d in UTC", (epoch) => {
-      const instance = new Yuga({ parsable: epoch, utc: true });
+      const instance = yuga.utc(epoch);
       const expected = dayjs.utc(epoch);
 
       for (const unit of units) expect(instance.get(unit)).toBe(expected.get(unit));
@@ -417,7 +421,7 @@ describe("Optimized paths parity", () => {
     const values = [-25, -13, -12, -1.5, -1, -0.5, 0, 0.5, 1, 1.7, 11, 12, 13.9, 24, 100];
     const local = yuga("2024-01-31 10:20:30.040");
     const expectedLocal = dayjs("2024-01-31 10:20:30.040");
-    const utcInstance = new Yuga({ parsable: "2024-01-31T10:20:30.040Z", utc: true });
+    const utcInstance = yuga.utc("2024-01-31T10:20:30.040Z");
     const expectedUTC = dayjs.utc("2024-01-31T10:20:30.040Z");
 
     it.each(values)("should truncate and overflow the month %d", (value) => {
@@ -434,9 +438,7 @@ describe("Optimized paths parity", () => {
 
         for (const date of [...dates, "2024-05-15 10:20"]) {
           expect(+yuga(date).year(value)).toBe(+dayjs(date).year(value));
-          expect(+new Yuga({ parsable: date, utc: true }).year(value)).toBe(
-            +dayjs.utc(date).year(value)
-          );
+          expect(+yuga.utc(date).year(value)).toBe(+dayjs.utc(date).year(value));
         }
       }
     );

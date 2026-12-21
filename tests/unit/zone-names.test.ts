@@ -98,34 +98,31 @@ describe("the time zone name in toString()", () => {
   });
 
   it("should end at the offset without the addon, in every engine", () => {
-    expect(base.tz("2026-12-21 10:00", "Asia/Jerusalem").toString()).toBe(
-      "Mon Dec 21 2026 10:00:00 GMT+0200"
-    );
-    expect(base.tz("2024-05-15 12:00", "America/New_York").toString()).toBe(
-      "Wed May 15 2024 12:00:00 GMT-0400"
-    );
+    // NOTE: Core has no `toString` of its own now, the addon adds it.
+    expect(String(base.tz("2026-12-21 10:00", "Asia/Jerusalem"))).toBe("[object Object]");
+    expect(String(base.tz("2024-05-15 12:00", "America/New_York"))).toBe("[object Object]");
   });
 
   it("should end at +0000 for UTC without the addon", () => {
-    expect(base("2026-12-21T10:00:00Z").utc().toString()).toBe("Mon Dec 21 2026 10:00:00 GMT+0000");
+    expect(String(base("2026-12-21T10:00:00Z").utc())).toBe("[object Object]");
   });
 
   it("should be Invalid Date when invalid, with and without the addon", () => {
-    expect(base(NaN).toString()).toBe("Invalid Date");
+    expect(String(base(NaN))).toBe("[object Object]");
     expect(yuga(NaN).toString()).toBe("Invalid Date");
   });
 
   it("should be the string of Date in the system's time zone, with and without the addon", () => {
     const date = new Date(2024, 4, 15, 12);
 
-    expect(base(date).toString()).toBe(date.toString());
+    expect(String(base(date))).toBe("[object Object]");
     expect(yuga(date).toString()).toBe(date.toString());
   });
 
   it("should leave toUTCString() as it is", () => {
     const epoch = Date.UTC(2026, 11, 21, 8);
 
-    expect(base.tz(epoch, "Asia/Jerusalem").toUTCString()).toBe(new Date(epoch).toUTCString());
+    expect("toUTCString" in base.tz(epoch, "Asia/Jerusalem")).toBe(false);
     expect(yuga.tz(epoch, "Asia/Jerusalem").toUTCString()).toBe(new Date(epoch).toUTCString());
   });
 });
@@ -135,5 +132,36 @@ describe("zoneNames", () => {
     expect("offsetName" in base(0)).toBe(false);
     expect("offsetName" in yuga(0)).toBe(true);
     expect("offsetName" in base.with(locales)(0)).toBe(false);
+  });
+});
+
+describe("toString() and toUTCString() are the addon's", () => {
+  const epochs = [0, Date.UTC(2024, 4, 15, 10, 20, 30), Date.UTC(2026, 11, 21), -62198755200000];
+
+  it("should write toUTCString() the same as Date, in any zone", () => {
+    for (const epoch of epochs) {
+      expect(yuga.tz(epoch, "Asia/Tokyo").toUTCString()).toBe(new Date(epoch).toUTCString());
+    }
+
+    expect(yuga(NaN).toUTCString()).toBe("Invalid Date");
+  });
+
+  it("should write toString() the same as Date up to the name, in a named zone", () => {
+    for (const epoch of epochs) {
+      expect(yuga.tz(epoch, "UTC").toString()).toMatch(
+        new RegExp(`^${new Date(epoch).toUTCString().slice(0, 3)} `)
+      );
+    }
+
+    expect(yuga.tz(Date.UTC(-1, 0, 1), "UTC").toString()).toBe(
+      "Fri Jan 01 -0001 00:00:00 GMT+0000 (Coordinated Universal Time)"
+    );
+  });
+
+  it("should not have either without the addon", () => {
+    const plain = base.utc("2024-05-15");
+
+    expect("toUTCString" in plain).toBe(false);
+    expect(String(plain)).toBe("[object Object]");
   });
 });

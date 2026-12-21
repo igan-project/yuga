@@ -67,11 +67,28 @@ export const isAbsoluteSpecifier = (specifier: string): boolean =>
 const oneLine = (text: string): string => text.replaceAll(/\s+/g, " ");
 
 /**
+ * What Day.js has in core and yugajs has as addons, always installed first (`format` installs
+ * `locales`).
+ */
+const dayjsCore = [
+  "diff",
+  "bounds",
+  "format",
+  "get",
+  "isoString",
+  "lenientParse",
+  "rfc2822",
+  "setters",
+  "zoneNames",
+] as const;
+
+/**
  * The source of the module and what it couldn't carry over: `export const yuga = base.with(diff, a,
  * b).with(c, config)`, the addons in the order they were installed, each once, one `with` for a run
  * of addons and one for each config.
  *
- * `diff` is always installed, first: it is a Day.js core method that is an addon in yugajs.
+ * `diff` and the rest of Day.js's core (`dayjsCore`) are always installed, first: they are Day.js
+ * core methods that are addons in yugajs.
  *
  * An addon installed twice keeps its first config. A later one with another config is dropped with
  * a `// TODO(yuga):` line in the module and a finding (the same source text is no conflict).
@@ -82,9 +99,9 @@ export const buildModule = (
   installs: readonly Install[],
   module: string
 ): { source: string; findings: string[] } => {
-  const kept = new Map<string, string | undefined>([["diff", undefined]]);
+  const kept = new Map<string, string | undefined>(dayjsCore.map((name) => [name, undefined]));
   const calls: string[][] = [];
-  let run: string[] = ["diff"];
+  let run: string[] = [...dayjsCore];
   const todos: string[] = [];
   const findings: string[] = [];
   const todo = (text: string): void => {

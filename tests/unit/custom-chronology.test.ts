@@ -1,3 +1,4 @@
+import { setters } from "@/addons/setters/index.js";
 import { bounds } from "@/addons/bounds/index.js";
 import { chronology } from "@/addons/chronology/index.js";
 import {
@@ -607,7 +608,7 @@ const fresh = (order: ("chronology" | "shift" | "custom")[], calendars: object):
           : name === "custom"
             ? factory.with(customChronology, <never>{ calendars })
             : factory.with(chronology),
-      root.with(bounds, customParseFormat)
+      root.with(bounds, customParseFormat, setters)
     )
   );
 

@@ -5,6 +5,7 @@ import { locales } from "@/addons/locales/index.js";
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 import { duration } from "@/addons/duration/index.js";
 import { durationFormat } from "@/addons/duration-format/index.js";
+import { isoString } from "@/addons/iso-string/index.js";
 import { isDST } from "@/addons/is-dst/index.js";
 import { isLeapYear } from "@/addons/is-leap-year/index.js";
 import { minMax } from "@/addons/min-max/index.js";
@@ -189,8 +190,17 @@ describe("augment", () => {
     vi.unstubAllGlobals();
   });
 
+  // NOTE: `augment` is an addon: the factory the tests call it on has it, `core` is the root one.
+  // oxlint-disable-next-line unicorn/consistent-function-scoping -- it reads `fresh` of this block.
+  const freshAugment = async () => {
+    const module = await fresh();
+    const { augment } = await import("@/addons/augment/index.js");
+
+    return { ...module, core: module.yuga, yuga: module.yuga.with(augment) };
+  };
+
   it.runIf(node)("changes every factory, the ones made before too", async () => {
-    const { yuga: root } = await fresh();
+    const { yuga: root, core } = await freshAugment();
     const { isLeapYear: leap } = await import("@/addons/is-leap-year/index.js");
     const { isDST: dst } = await import("@/addons/is-dst/index.js");
     const before = root.with(leap);
@@ -219,15 +229,15 @@ describe("augment", () => {
     for (const factory of [root, before, after, root.with(dst), after.with(leap)]) {
       expect((<Record<string, () => number>>(<unknown>factory))["answered"]!()).toBe(43);
     }
-    expect((<Record<string, () => string>>(<unknown>root))["isYuga"]!()).toBe("root");
+    expect((<Record<string, () => string>>(<unknown>core))["isYuga"]!()).toBe("root");
     expect(before.isYuga(before("2024-05-15"))).toBe(true);
     expect(after.isYuga(after("2024-05-15"))).toBe(true);
-    expect(received[1]).toBe(root);
+    expect(received[1]).toBe(core);
     expect(received[0]).toBe(Object.getPrototypeOf(root.with(leap)("2024-05-15").constructor));
   });
 
   it.runIf(node)("replaces a method of core, and runs every function in order", async () => {
-    const { yuga: root } = await fresh();
+    const { yuga: root } = await freshAugment();
     const calls: number[] = [];
     const child = root.with();
 
@@ -236,24 +246,24 @@ describe("augment", () => {
       (Class) => {
         calls.push(2);
 
-        const { toISOString } = Class.prototype;
+        const { daysInMonth } = Class.prototype;
 
-        Class.prototype.toISOString = function (keepOffset) {
-          return `${toISOString.call(this, keepOffset)}!`;
+        Class.prototype.daysInMonth = function () {
+          return daysInMonth.call(this) + 1000;
         };
       },
       () => calls.push(3),
       { warn: false }
     );
     expect(calls).toEqual([1, 2, 3]);
-    expect(root("2024-05-15T10:00:00Z").toISOString()).toMatch(/!$/);
-    expect(child("2024-05-15T10:00:00Z").toISOString()).toMatch(/!$/);
+    expect(root("2024-05-15T10:00:00Z", { utc: true }).daysInMonth()).toBe(1031);
+    expect(child("2024-05-15T10:00:00Z", { utc: true }).daysInMonth()).toBe(1031);
   });
 
   it.runIf(node)(
     "reaches the methods addons wrap, in factories made before and after",
     async () => {
-      const { yuga: root } = await fresh();
+      const { yuga: root } = await freshAugment();
       const { shift } = await import("@/addons/shift/index.js");
       const { chronology } = await import("@/addons/chronology/index.js");
       const { duration: durations } = await import("@/addons/duration/index.js");
@@ -286,7 +296,7 @@ describe("augment", () => {
   );
 
   it.runIf(node)("reaches the methods custom chronologies wrap", async () => {
-    const { yuga: root } = await fresh();
+    const { yuga: root } = await freshAugment();
     const { customChronology } = await import("@/addons/custom-chronology/index.js");
     const before = root.with(customChronology, { calendars: {} });
 
@@ -311,7 +321,7 @@ describe("augment", () => {
   });
 
   it.runIf(node)("reports a function of augment that returns a rejected promise", async () => {
-    const { yuga: root } = await fresh();
+    const { yuga: root } = await freshAugment();
     const error = new Error("late");
     const rejecting = () => Promise.reject(error);
     const unhandled = vi.fn<() => void>();
@@ -325,7 +335,7 @@ describe("augment", () => {
   });
 
   it.runIf(node)("warns once in development, and not for { warn: false }", async () => {
-    const { yuga: root } = await fresh();
+    const { yuga: root } = await freshAugment();
 
     root.augment(() => {}, { warn: false });
     expect(warn).not.toHaveBeenCalled();
@@ -338,7 +348,7 @@ describe("augment", () => {
   });
 
   it.runIf(node)("says nothing in production, or without a process", async () => {
-    const { yuga: root } = await fresh();
+    const { yuga: root } = await freshAugment();
 
     vi.stubEnv("NODE_ENV", "production");
     root.augment(() => {});
@@ -355,7 +365,7 @@ describe("augment", () => {
   });
 
   it.runIf(node)("catches a function that throws, reports it, and runs the others", async () => {
-    const { yuga: root } = await fresh();
+    const { yuga: root } = await freshAugment();
     const error = new Error("broken");
     const thrower = () => {
       throw error;
@@ -375,7 +385,7 @@ describe("augment", () => {
   });
 
   it.runIf(node)("does nothing for an addon, or for what isn't a function", async () => {
-    const { yuga: root, defineAddon: define } = await fresh();
+    const { yuga: root, defineAddon: define } = await freshAugment();
     const { isLeapYear: leap } = await import("@/addons/is-leap-year/index.js");
     const ran: unknown[] = [];
     const own = define<undefined>((...args) => ran.push(args));
@@ -492,8 +502,14 @@ describe("with", () => {
         return add.apply(this, args);
       } as typeof add;
     });
-    const once = base.with(counting, inputs, duration);
-    const chained = base.with(counting).with(isLeapYear).with(inputs).with(duration).with(isDST);
+    const once = base.with(counting, inputs, duration, isoString);
+    const chained = base
+      .with(counting)
+      .with(isLeapYear)
+      .with(inputs)
+      .with(duration)
+      .with(isDST)
+      .with(isoString);
     const run = (factory: typeof once) => {
       calls.length = 0;
       const set = factory("2024-05-15").set({ year: 2025 }).toISOString();
@@ -623,8 +639,8 @@ describe("with", () => {
   });
 
   it("makes the instances of a factory method belong to its factory", () => {
-    const first = base.with(minMax);
-    const second = base.with(minMax);
+    const first = base.with(minMax, isoString);
+    const second = base.with(minMax, isoString);
     const early = first("2024-01-01");
     const late = second("2024-06-01");
 
@@ -698,8 +714,8 @@ describe("with", () => {
   });
 
   it("returns the instances of the receiver's factory, and moves an instance with the factory call", () => {
-    const first = base.with(isLeapYear, diff);
-    const second = base.with(isDST);
+    const first = base.with(isLeapYear, diff, isoString);
+    const second = base.with(isDST, isoString);
     const a = first("2024-05-15T10:00:00Z");
     const moved = second(a);
 

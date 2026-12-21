@@ -1,3 +1,5 @@
+import { isoString } from "@/addons/iso-string/index.js";
+import { setters } from "@/addons/setters/index.js";
 import { bounds } from "@/addons/bounds/index.js";
 import { format as formatAddon } from "@/addons/format/index.js";
 import { locales } from "@/addons/locales/index.js";
@@ -30,7 +32,15 @@ const addons = {
   customParseFormat,
 };
 
-type Ids = "inputs" | "duration" | "preParsePostFormat" | "bounds" | "format" | "locales";
+type Ids =
+  | "inputs"
+  | "duration"
+  | "preParsePostFormat"
+  | "bounds"
+  | "format"
+  | "locales"
+  | "isoString"
+  | "setters";
 let yuga = <yugaType.Factory<Ids>>(<unknown>root);
 
 /**
@@ -50,6 +60,8 @@ const install = (order: readonly Name[]): void => {
     formatAddon,
     locales,
     lenientParse,
+    isoString,
+    setters,
     ...order.map((name) => addons[name])
   ));
 };
@@ -234,7 +246,8 @@ describe("core hooks", () => {
     }
 
     const handler = vi.fn<(instance: yugaType.Yuga, time: Time) => yugaType.Yuga>(
-      (instance, time) => instance.set("hour", time.hour).set("minute", time.minute)
+      (instance, time) =>
+        (<yugaType.Yuga<"setters">>instance).set("hour", time.hour).set("minute", time.minute)
     );
     const instance = yuga("2024-05-15T10:20:30");
     const time = new Time(7, 45);

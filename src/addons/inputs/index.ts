@@ -1,4 +1,5 @@
 import { defineAddon, type yuga as yugaType, type Addon } from "yugajs";
+import { setters } from "yugajs/addons/setters";
 
 declare module "yugajs" {
   export namespace yuga {
@@ -70,11 +71,15 @@ declare module "yugajs" {
  * Applies a method for each key of the object in order, on the result of the previous one.
  */
 const each = (
-  that: yugaType.Yuga,
+  that: yugaType.Yuga<"setters">,
   values: yugaType.UnitValues,
-  apply: (instance: yugaType.Yuga, value: number, unit: yugaType.Unit) => yugaType.Yuga,
+  apply: (
+    instance: yugaType.Yuga<"setters">,
+    value: number,
+    unit: yugaType.Unit
+  ) => yugaType.Yuga<"setters">,
   sign: 1 | -1
-): yugaType.Yuga => {
+): yugaType.Yuga<"setters"> => {
   let chain = that;
 
   for (const key of <yugaType.Unit[]>Object.keys(values)) {
@@ -137,7 +142,10 @@ const parse = (
  * the same as Day.js. Years 0-99 stay as written, Day.js reads them as 19xx (but `year: 0` is the
  * current year, also the same).
  */
-export const inputs: Addon<undefined, "inputs"> = defineAddon<undefined, "inputs">(
+export const inputs: Addon<undefined, "inputs" | "setters"> = defineAddon<
+  undefined,
+  "inputs" | "setters"
+>(
   (_, Class, factory) => {
     const { handlers } = factory.$;
 
@@ -212,11 +220,22 @@ export const inputs: Addon<undefined, "inputs"> = defineAddon<undefined, "inputs
       },
       // NOTE: Day.js adds the negated values to subtract, the same as `subtract` of a number.
       add: (instance, values: yugaType.UnitValues, sign) =>
-        each(instance, values, (chain, number, key) => chain.add(number, key), sign),
+        each(
+          <yugaType.Yuga<"setters">>instance,
+          values,
+          (chain, number, key) => chain.add(number, key),
+          sign
+        ),
       // NOTE: A handler rather than a wrapper of `Yuga.prototype.set`: a `set` of a unit (and every
       // unit setter) doesn't pay for objects, and the order addons are installed in can't matter.
       set: (instance, values: yugaType.UnitValues) =>
-        each(instance, values, (chain, number, key) => chain.set(key, number), 1),
+        each(
+          <yugaType.Yuga<"setters">>instance,
+          values,
+          (chain, number, key) => chain.set(key, number),
+          1
+        ),
     });
-  }
+  },
+  [setters]
 );

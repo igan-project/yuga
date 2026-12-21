@@ -1,8 +1,9 @@
 import { defineAddon, type yuga, type Addon } from "yugajs";
 import { bounds } from "yugajs/addons/bounds";
+import { setters } from "yugajs/addons/setters";
 
 // NOTE: The ids of a factory with the addon: its own, and `bounds` that it installs.
-type Id = "round" | "bounds";
+type Id = "round" | "bounds" | "setters";
 
 type Instance = yuga.Yuga<Id>;
 
@@ -188,5 +189,5 @@ export const round: Addon<undefined, Id> = defineAddon<undefined, Id>(
     prototype.floor = method("floor");
     prototype.ceil = method("ceil");
   },
-  [bounds]
+  [bounds, setters]
 );

@@ -1,3 +1,6 @@
+import { zoneNames } from "@/addons/zone-names/index.js";
+import { get } from "@/addons/get/index.js";
+import { isoString } from "@/addons/iso-string/index.js";
 // cspell:ignore heures dans hier
 import { relativeTime } from "@/addons/relative-time/index.js";
 import { yuga as core, type yuga as yugaType } from "@/index.js";
@@ -14,7 +17,7 @@ import { inspect } from "./helpers.js";
 import { durationInput, durationObject, wallClock } from "./arbitraries.js";
 import { checkRatio } from "./helpers.js";
 
-const yuga = core.with(duration, relativeTime, chronology);
+const yuga = core.with(duration, relativeTime, chronology, isoString, get, zoneNames);
 dayjs.extend(dayjsDuration);
 dayjs.extend(dayjsRelativeTime);
 
@@ -1305,8 +1308,8 @@ describe("duration mutation gaps", () => {
 
 describe("duration isolation between factories", () => {
   it("gives each factory its own durations, still durations to every factory", () => {
-    const first = core.with(duration);
-    const second = core.with(duration);
+    const first = core.with(duration, isoString);
+    const second = core.with(duration, isoString);
     const made = first.duration(90_000);
 
     expect(second.isDuration(made)).toBe(true);
@@ -1317,8 +1320,8 @@ describe("duration isolation between factories", () => {
   });
 
   it("does not move what one factory adds to its durations to another", () => {
-    const first = core.with(duration);
-    const second = core.with(duration);
+    const first = core.with(duration, isoString);
+    const second = core.with(duration, isoString);
 
     (<Record<string, unknown>>(<object>first.duration(1)).constructor.prototype)["extra"] = () =>
       "first";
@@ -1326,13 +1329,13 @@ describe("duration isolation between factories", () => {
     expect("extra" in first.duration(1).add(1)).toBe(true);
     expect("extra" in first.duration(1).clone()).toBe(true);
     expect("extra" in second.duration(1)).toBe(false);
-    expect("extra" in core.with(duration).duration(1)).toBe(false);
+    expect("extra" in core.with(duration, isoString).duration(1)).toBe(false);
   });
 });
 
 describe("durations across factories", () => {
-  const first = core.with(duration);
-  const second = core.with(duration);
+  const first = core.with(duration, isoString);
+  const second = core.with(duration, isoString);
 
   it("should move an instance by a duration of another factory like by its own months", () => {
     const date = second("2024-01-31T10:00:00Z");
@@ -1369,8 +1372,8 @@ describe("durations across factories", () => {
 });
 
 describe("durations as data", () => {
-  const first = core.with(duration);
-  const second = core.with(duration);
+  const first = core.with(duration, isoString);
+  const second = core.with(duration, isoString);
 
   it("should be cloned by structuredClone", () => {
     const value = first.duration({ months: 1, hours: 2 });

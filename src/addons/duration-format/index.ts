@@ -830,7 +830,7 @@ function format(
   return output.join("").replace(/^[, :.]+|([^, :.])[, :.]+$/g, "$1");
 }
 
-type Id = "durationFormat" | "duration" | "locales";
+type Id = "durationFormat" | "duration" | "locales" | "setters";
 
 /**
  * Formats durations, `duration.toLocaleString(options)` with `Intl.DurationFormat` and

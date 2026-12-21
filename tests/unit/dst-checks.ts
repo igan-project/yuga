@@ -40,18 +40,22 @@ export type Context = {
   /**
    * The instance of epoch milliseconds in a time zone.
    */
-  of: (epoch: number, zone: Zone) => yuga.Yuga<"diff" | "bounds" | "format">;
+  of: (epoch: number, zone: Zone) => yuga.Yuga<"diff" | "bounds" | "format" | "setters">;
   /**
    * Parses a wall clock in a time zone, without a format and with one.
    */
-  parse: (text: string, zone: Zone, format?: string) => yuga.Yuga<"diff" | "bounds" | "format">;
+  parse: (
+    text: string,
+    zone: Zone,
+    format?: string
+  ) => yuga.Yuga<"diff" | "bounds" | "format" | "setters">;
   /**
    * The instance in UTC and back in its time zone (`utc().local()` in the system's).
    */
   back: (
-    instance: yuga.Yuga<"diff" | "bounds" | "format">,
+    instance: yuga.Yuga<"diff" | "bounds" | "format" | "setters">,
     zone: Zone
-  ) => yuga.Yuga<"diff" | "bounds" | "format">;
+  ) => yuga.Yuga<"diff" | "bounds" | "format" | "setters">;
 };
 
 const instant = (epoch: number): Temporal.Instant => Temporal.Instant.fromEpochMilliseconds(epoch);

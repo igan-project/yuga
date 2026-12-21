@@ -3,6 +3,7 @@
 // Export names are unique across addons (`tests/bundle/names.test.ts`).
 
 export { advancedFormat } from "./advanced-format/index.js";
+export { augment } from "./augment/index.js";
 export { bounds } from "./bounds/index.js";
 export { buddhistEra } from "./buddhist-era/index.js";
 export { businessDays, type BusinessDaysConfig } from "./business-days/index.js";
@@ -22,6 +23,7 @@ export { diff } from "./diff/index.js";
 export { duration } from "./duration/index.js";
 export { durationFormat } from "./duration-format/index.js";
 export { format } from "./format/index.js";
+export { get } from "./get/index.js";
 export { inputs } from "./inputs/index.js";
 export { interval } from "./interval/index.js";
 export { isBetween } from "./is-between/index.js";
@@ -29,6 +31,7 @@ export { isDST } from "./is-dst/index.js";
 export { isLeapYear } from "./is-leap-year/index.js";
 export { isToday } from "./is-today/index.js";
 export { iso } from "./iso/index.js";
+export { isoString } from "./iso-string/index.js";
 export { localeData } from "./locale-data/index.js";
 export { lenientParse } from "./lenient-parse/index.js";
 export { locales } from "./locales/index.js";
@@ -52,6 +55,7 @@ export {
 } from "./relative-time/index.js";
 export { rfc2822 } from "./rfc2822/index.js";
 export { round } from "./round/index.js";
+export { setters } from "./setters/index.js";
 export { shift } from "./shift/index.js";
 export { toArray } from "./to-array/index.js";
 export { toObject } from "./to-object/index.js";

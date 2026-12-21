@@ -12,6 +12,8 @@ import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, test, vi } from "vitest";
 
+import { addonsImport, core } from "./helpers.ts";
+
 const cli = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
 const folder = mkdtempSync(`${tmpdir()}/yugajs-codemod-`);
 const source = `import dayjs from "dayjs";\nexport const s = dayjs().toString();\n`;
@@ -132,9 +134,9 @@ describe("cli", () => {
       expect(readFileSync(`${root}/src/lib/yuga.ts`, "utf8")).toBe(
         [
           `import { yuga as base } from "yugajs";`,
-          `import { diff, duration, inputs } from "yugajs/addons";`,
+          addonsImport("duration", "inputs"),
           ``,
-          `export const yuga = base.with(diff, duration, inputs);`,
+          `export const yuga = base.with(${core}, duration, inputs);`,
           ``,
         ].join("\n")
       );
@@ -157,7 +159,7 @@ describe("cli", () => {
       mkdirSync(`${root}/config`);
       expect(yugaCodemod(`${root}/src`, "--module", module).status).toBe(0);
       expect(readFileSync(module, "utf8")).toContain(
-        "export const yuga = base.with(diff, duration, inputs);"
+        `export const yuga = base.with(${core}, duration, inputs);`
       );
       expect(readFileSync(`${root}/src/a.ts`, "utf8")).toContain(
         `import { yuga } from "../config/yuga.js";`
@@ -168,7 +170,7 @@ describe("cli", () => {
       writeFileSync(`${bare}/a.ts`, source);
       expect(yugaCodemod(bare, "-m", `${bare}/yuga.ts`).status).toBe(0);
       expect(readFileSync(`${bare}/yuga.ts`, "utf8")).toContain(
-        "export const yuga = base.with(diff);"
+        `export const yuga = base.with(${core});`
       );
       expect(readFileSync(`${bare}/a.ts`, "utf8")).toContain(`import { yuga } from "./yuga";`);
     });
@@ -200,7 +202,7 @@ describe("cli", () => {
         `import dayjs from "dayjs";\nimport minMax from "dayjs/plugin/minMax";\ndayjs.extend(minMax);\n`
       );
       yugaCodemod(root);
-      expect(readFileSync(`${root}/yuga.js`, "utf8")).toContain("base.with(diff, minMax)");
+      expect(readFileSync(`${root}/yuga.js`, "utf8")).toContain(`base.with(${core}, minMax)`);
     });
   });
 });

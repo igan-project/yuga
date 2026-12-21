@@ -1,15 +1,11 @@
 import {
   classOf,
   daysInMonth,
-  fieldsAt,
   fieldsOf,
   fromEpoch,
   isYuga,
   isUndefined,
-  lengths,
   offsetMinutes,
-  sameWindow,
-  shortUnit,
   systemZoneId,
   timeClip,
   toNumber,
@@ -17,10 +13,10 @@ import {
   wallOf,
   weekOfYear,
   zoneIdOf,
-  type Fields,
   type Writable,
 } from "./internal.js";
 import { valueOfAdd } from "./manipulate.js";
+import { coreMethods, defined, methodsOf } from "./methods.js";
 import { isoYear, offsetString, pad } from "./text.js";
 import { createUtils, setDefaultZone, type Settings } from "./utils.js";
 
@@ -75,41 +71,6 @@ const move = (instance: yuga.Yuga, zone: string | undefined, keepLocalTime?: boo
   );
 
 /**
- * The days since the Unix Epoch of the last `toISOString`, and its `YYYY-MM-DD`.
- */
-let isoDay = NaN;
-let isoDate = "";
-
-/**
- * The index of a cached unit in the fields of an instance (the wall clock, then the day of the
- * week), -1 for the others.
- *
- * NOTE: perf, a `switch` is several times faster than a lookup in an object or a list.
- */
-const fieldIndex = (unit: yuga.Unit.Short): number => {
-  switch (unit) {
-    case "y":
-      return 0;
-    case "M":
-      return 1;
-    case "D":
-      return 2;
-    case "h":
-      return 3;
-    case "m":
-      return 4;
-    case "s":
-      return 5;
-    case "ms":
-      return 6;
-    case "d":
-      return 7;
-    default:
-      return -1;
-  }
-};
-
-/**
  * A new instance at an epoch, in the time zone, locale and chronology of another.
  */
 const derive = (instance: yuga.Yuga, epoch: number): yuga.Yuga =>
@@ -131,18 +92,6 @@ const shiftBy = (
   classOf(instance)
     .$.handlers.get(<object>value?.constructor)
     ?.add?.(instance, <never>value, sign) ?? instance.add(toNumber(value) * sign, unit);
-
-/**
- * Sets an instance by an object (or `null`) with its `set` handler when an addon added one (see
- * `yuga.$.handlers`), nothing without one: `set` then reads it as a unit, the same as before.
- *
- * NOTE: perf, out of `set` for the same reason as `shiftBy`: the handlers call `set` again, inlined
- * into it V8 would run out of its inlining budget (and `set` is behind every unit setter).
- */
-const setBy = (instance: yuga.Yuga, values: object | null): yuga.Yuga | undefined =>
-  classOf(instance)
-    .$.handlers.get(<object>values?.constructor)
-    ?.set?.(instance, <never>values);
 
 // NOTE: Addons add methods to `yuga.Yuga` (see `yuga.with`), which the class itself doesn't
 // have, so the class merges with the interface instead of implementing it.
@@ -366,73 +315,6 @@ export class Yuga {
     return instance;
   }
 
-  get(): string;
-  get(unit: yuga.Unit): number;
-  get(uglyUnit?: yuga.Unit): string | number {
-    if (isUndefined(uglyUnit)) return this.toString();
-
-    const unit = shortUnit(uglyUnit);
-    const index = fieldIndex(unit);
-
-    // NOTE: perf, a keyed load of an accessor with a varying key is slow, the cached fields are read
-    // by index. `w` and `q` go through their property, an unknown unit is `NaN`.
-    return index < 0 ? (unit ? this[unit] : NaN) : fieldsOf(this)[index]!;
-  }
-
-  // NOTE: The value is optional for the object form addons add (`set({ hour: 1 })`), the class
-  // must stay assignable to the interface once they add overloads.
-  set(uglyUnit: yuga.Unit, value?: number): yuga.Yuga {
-    if (!this.$v) return this;
-
-    // NOTE: perf, units pay one `typeof`, objects go through `setBy` (the same as `add`). An object
-    // without a handler is read as a unit below, as it was.
-    const handled = typeof uglyUnit === "object" && setBy(this, uglyUnit);
-
-    if (handled) return handled;
-
-    const unit = shortUnit(uglyUnit);
-
-    // NOTE: A bigint is its number, a value that isn't one (a symbol) is `NaN`, an invalid instance.
-    value = toNumber(value);
-
-    // NOTE: Moving by the difference is the same as setting: fractional weeks are rounded the same
-    // as Day.js's `add` (and Moment.js's above 0), months and years are truncated the same as
-    // `Date#setMonth` and `Date#setFullYear` and clamp the date to the end of the month
-    // (Jan 31 -> Feb 29). A quarter keeps the month within it, the same as Day.js's `quarterOfYear`
-    // and Moment.js.
-    //
-    // The wall clock keeps the instance's offset when it is still valid (Temporal's `with`), see
-    // `fromWall`.
-    if (unit === "w" || unit === "M" || unit === "y" || unit === "q") {
-      return derive(this, valueOfAdd(this, value! - this[unit], unit, true));
-    }
-
-    // NOTE: perf, whole numbers of a unit shorter than a month inside one offset window move the
-    // epoch by the difference, the same as the wall clock (the instance's offset is kept).
-    const size = unit === "D" ? 864e5 : lengths[unit];
-
-    if (size && Number.isInteger(value)) {
-      const epoch = this.$e + (value! - this[unit]) * size;
-
-      if (sameWindow(this, epoch, epoch, 0)) return derive(this, epoch);
-    }
-
-    const wall = wallOf(this);
-
-    if (unit === "d") {
-      // NOTE: Moves within the current Sunday to Saturday week.
-      wall[2] += value! - this.d;
-    } else if (unit in classOf(this).$.wall) {
-      // NOTE: Out of range values overflow the same as `Date`'s setters (`date(32)`, `hour(25)`).
-      wall[classOf(this).$.wall[<keyof yuga.Utils["wall"]>unit]] = value!;
-    } else {
-      // NOTE: An unknown unit.
-      return derive(this, NaN);
-    }
-
-    return derive(this, wallEpoch(this, wall, this.$z, this));
-  }
-
   // NOTE: perf, numbers pay one `typeof`, objects go through `shiftBy`.
   add(value: number, unit?: yuga.Unit): yuga.Yuga {
     // NOTE: perf, an invalid instance is immutable and every result is invalid, the same as `set`.
@@ -516,75 +398,10 @@ export class Yuga {
     return this.$v ? new Temporal.PlainDate(this.y, this.M + 1, this.D) : null;
   }
 
-  toJSON(): string | null {
-    return this.$v ? this.toISOString() : null;
-  }
-
-  toISOString(keepOffset?: boolean): string {
-    // NOTE: At the offset in whole minutes, the wall clock moves by it so the string is the same
-    // moment (Moment.js's). Apart from the UTC string, which is the hot path.
-    if (keepOffset && this.$v) {
-      const minutes = Math.trunc(secondsOf(this) / 60);
-
-      return (
-        classOf(this)
-          .create(this.$e + minutes * 6e4, "UTC")
-          .toISOString()
-          .slice(0, -1) + offsetString(minutes, ":")
-      );
-    }
-
-    const epoch = this.$e;
-    const day = Math.floor(epoch / 864e5);
-    const time = epoch - day * 864e5;
-
-    // NOTE: perf, `Date#toISOString` is slow in V8. The date of the last day is cached and the time
-    // is plain arithmetic. Invalid instances are "Invalid Date" (`Date` and Day.js throw a
-    // `RangeError`).
-    if (day !== isoDay) {
-      const [year, month, date] = <Fields>fieldsAt(epoch, "UTC");
-
-      if (year !== year) return "Invalid Date";
-
-      isoDay = day;
-      isoDate = `${isoYear(year)}-${pad(month + 1)}-${pad(date)}`;
-    }
-
-    return `${isoDate}T${pad(~~(time / 36e5))}:${pad(~~(time / 6e4) % 60)}:${pad(~~(time / 1e3) % 60)}.${pad(time % 1e3, 3)}Z`;
-  }
-
-  toString(): string {
-    const zone = this.$z;
-
-    // NOTE: `Date` already formats the system's time zone (and "Invalid Date").
-    if (isUndefined(zone) || !this.$v) return this.toDate().toString();
-
-    const [y, M, D, h, m, s, , d, seconds] = fieldsOf(this);
-
-    // NOTE: Built from the cached fields and offset, a `Date` shifted by the offset can leave its
-    // range near the ends (±8.64e15). Years are signed and padded the same as `Date#toString`.
-    return `${nameAt(DAYS, d!)} ${nameAt(MONTHS, M!)} ${pad(D!)} ${y! < 0 ? "-" : ""}${pad(Math.abs(y!), 4)} ${pad(h!)}:${pad(m!)}:${pad(s!)} GMT${offsetString(seconds! / 60, "")}`;
-  }
-
-  toUTCString(): string {
-    // NOTE: perf, built from the UTC fields instead of through a `Date`. Years are signed and padded
-    // the same as `Date#toUTCString`, and invalid instances are "Invalid Date".
-    const [y, M, D, h, m, s, , d] = fieldsAt(this.$e, "UTC");
-
-    if (y! !== y!) return "Invalid Date";
-
-    return `${nameAt(DAYS, d!)}, ${pad(D!)} ${nameAt(MONTHS, M!)} ${y! < 0 ? "-" : ""}${pad(Math.abs(y!), 4)} ${pad(h!)}:${pad(m!)}:${pad(s!)} GMT`;
-  }
-
   valueOf(): number {
     return this.$e;
   }
 }
-
-// NOTE: The short English names of `toString` and `toUTCString` (the same as `Date`'s).
-const DAYS = "SunMonTueWedThuFriSat";
-const MONTHS = "JanFebMarAprMayJunJulAugSepOctNovDec";
-const nameAt = (names: string, at: number): string => names.slice(at * 3, at * 3 + 3);
 
 const prototype: yuga.Mutable = Yuga.prototype;
 
@@ -600,139 +417,36 @@ prototype.$isYugaClass = true;
   return `Yuga<${this.$v ? `${isoYear(y!)}-${pad(M! + 1)}-${pad(D!)}T${pad(h!)}:${pad(m!)}:${pad(s!)}.${pad(ms!, 3)}${offsetString(this.utcOffset(), ":")}` : "Invalid Date"} ${this.tz()}>`;
 };
 
-// NOTE: perf, the setter of every accessor is its own function, called from a slot of a list. V8
-// folds a call into the function that makes it, so `this.set(...)` made the accessors' optimized code
-// (recompiled once a setter ran) carry `set` and everything it calls, 800 bytes of bytecode. Callers
-// then stopped inlining the getters (`hour()` 20% slower in a loop, once `hour(5)` had run). A call through
-// a slot of a list has no known target, so the accessors keep to their own few bytes, and each setter
-// still folds `set` with its unit as a constant.
-const setters: Array<(this: Yuga, value?: number) => yuga.Yuga> = [
-  function (value) {
-    return this.set("ms", value);
-  },
-  function (value) {
-    return this.set("s", value);
-  },
-  function (value) {
-    return this.set("m", value);
-  },
-  function (value) {
-    return this.set("h", value);
-  },
-  function (value) {
-    return this.set("d", value);
-  },
-  function (value) {
-    return this.set("w", value);
-  },
-  function (value) {
-    return this.set("D", value);
-  },
-  function (value) {
-    return this.set("M", value);
-  },
-  function (value) {
-    return this.set("q", value);
-  },
-  function (value) {
-    return this.set("y", value);
-  },
-];
-
-prototype.millisecond = function (this: yuga.Yuga, value?: number) {
-  return isUndefined(value) ? fieldsOf(this)[6] : setters[0]!.call(this, value);
+prototype.millisecond = function (this: yuga.Yuga) {
+  return fieldsOf(this)[6];
 } as never;
-prototype.second = function (this: yuga.Yuga, value?: number) {
-  return isUndefined(value) ? fieldsOf(this)[5] : setters[1]!.call(this, value);
+prototype.second = function (this: yuga.Yuga) {
+  return fieldsOf(this)[5];
 } as never;
-prototype.minute = function (this: yuga.Yuga, value?: number) {
-  return isUndefined(value) ? fieldsOf(this)[4] : setters[2]!.call(this, value);
+prototype.minute = function (this: yuga.Yuga) {
+  return fieldsOf(this)[4];
 } as never;
-prototype.hour = function (this: yuga.Yuga, value?: number) {
-  return isUndefined(value) ? fieldsOf(this)[3] : setters[3]!.call(this, value);
+prototype.hour = function (this: yuga.Yuga) {
+  return fieldsOf(this)[3];
 } as never;
-prototype.day = function (this: yuga.Yuga, value?: number) {
-  return isUndefined(value) ? fieldsOf(this)[7] : setters[4]!.call(this, value);
+prototype.day = function (this: yuga.Yuga) {
+  return fieldsOf(this)[7];
 } as never;
-prototype.week = function (this: yuga.Yuga, value?: number) {
-  return isUndefined(value) ? this.w : setters[5]!.call(this, value);
+prototype.week = function (this: yuga.Yuga) {
+  return this.w;
 } as never;
-prototype.date = function (this: yuga.Yuga, value?: number) {
-  return isUndefined(value) ? fieldsOf(this)[2] : setters[6]!.call(this, value);
+prototype.date = function (this: yuga.Yuga) {
+  return fieldsOf(this)[2];
 } as never;
-prototype.month = function (this: yuga.Yuga, value?: number) {
-  return isUndefined(value) ? fieldsOf(this)[1] : setters[7]!.call(this, value);
+prototype.month = function (this: yuga.Yuga) {
+  return fieldsOf(this)[1];
 } as never;
-prototype.quarter = function (this: yuga.Yuga, value?: number) {
-  return isUndefined(value) ? this.q : setters[8]!.call(this, value);
+prototype.quarter = function (this: yuga.Yuga) {
+  return this.q;
 } as never;
-prototype.year = function (this: yuga.Yuga, value?: number) {
-  return isUndefined(value) ? fieldsOf(this)[0] : setters[9]!.call(this, value);
+prototype.year = function (this: yuga.Yuga) {
+  return fieldsOf(this)[0];
 } as never;
-
-// NOTE: The addons made by `defineAddon`, so `augment` can leave them alone.
-const addons = new WeakSet<object>();
-
-// NOTE: The holders of the methods of core's class that addons wrap (`yuga.$.previous`).
-const coreMethods: Record<string, { f: Function }> = Object.create(null);
-const methodsOf = (Class: typeof Yuga) => <Record<string, Function>>(<unknown>Class.prototype);
-
-// NOTE: Whether the escape hatch warning was logged already, once per process.
-let isAugmentWarned = false;
-
-// NOTE: Changes core's class and the root factory, so every factory sees it (a factory's class
-// extends core's). A function that throws is caught and reported, and the rest still run. An
-// addon is skipped, `defineAddon` made it for `with`.
-const augment = (...args: unknown[]): void => {
-  // NOTE: Development only, and never a throw: `process.env.NODE_ENV` is written the way bundlers
-  // replace it (the same as `fromIntl`'s warning), a runtime without `process` has no warning, and a
-  // production bundle has no code of any warning left. `warn` is taken apart so the bundle has no
-  // `console.` call.
-  try {
-    const last = args[args.length - 1];
-
-    if (
-      // @ts-expect-error `noPropertyAccessFromIndexSignature` asks for one.
-      process.env.NODE_ENV !== "production" &&
-      !isAugmentWarned &&
-      (typeof last === "function" ? undefined : <yuga.AugmentOptions | null>last)?.warn !== false
-    ) {
-      const { warn } = console;
-
-      isAugmentWarned = true;
-      warn(
-        "yugajs: `augment` is an escape hatch that changes every factory, install addons with `with`."
-      );
-    }
-  } catch {}
-
-  for (const fn of args) {
-    if (typeof fn !== "function" || addons.has(fn)) continue;
-
-    const report = (error: unknown) => {
-      try {
-        if (
-          // @ts-expect-error `noPropertyAccessFromIndexSignature` asks for one.
-          process.env.NODE_ENV !== "production"
-        ) {
-          const { warn } = console;
-
-          warn("yugajs: a function of `augment` threw.", fn, error);
-        }
-      } catch {}
-    };
-
-    try {
-      // NOTE: A promise that rejects is reported the same, not left unhandled.
-      Promise.resolve(fn(Yuga, yuga)).catch(report);
-    } catch (error) {
-      report(error);
-    }
-  }
-
-  // NOTE: Addons that wrap a method of core's class see the new one.
-  for (const name in coreMethods) coreMethods[name]!.f = methodsOf(Yuga)[name]!;
-};
 
 /**
  * Makes a factory on its own class (a subclass of core's, or core's own for the root), with its own
@@ -835,7 +549,6 @@ const make = (Class: typeof Yuga, parent?: typeof Yuga): yuga.Factory => {
       : (plainEpoch(that) ?? $.parse({ parsable: that }, $.zone({ parsable: that })));
 
   yuga.isYuga = isYuga;
-  yuga.augment = augment;
 
   yuga.with = <yuga.Factory["with"]>(<unknown>((...args: unknown[]) => {
     // NOTE: `with(addon, config)` or any number of addons, a config is never a function.
@@ -971,23 +684,17 @@ declare namespace yuga {
      * Get the current millisecond.
      */
     millisecond(): number;
-    millisecond(value: number): Yuga<Ids>;
 
     second(): number;
-    second(value: number): Yuga<Ids>;
 
     minute(): number;
-    minute(value: number): Yuga<Ids>;
 
     hour(): number;
-    hour(value: number): Yuga<Ids>;
 
     day(): number;
-    day(value: number): Yuga<Ids>;
 
     /**
-     * Get the ISO week of the year (weeks start on Monday, the first week contains January 4th), or
-     * set it.
+     * Get the ISO week of the year (weeks start on Monday, the first week contains January 4th).
      *
      * NOTE: Not Day.js's `weekOfYear`, which is the week of the locale
      * (`dayjs("2023-01-01").week()` is 1, `yuga("2023-01-01").week()` is 52). With
@@ -995,19 +702,14 @@ declare namespace yuga {
      * the same as `format("W")`.
      */
     week(): number;
-    week(value: number): Yuga<Ids>;
 
     date(): number;
-    date(value: number): Yuga<Ids>;
 
     month(): number;
-    month(value: number): Yuga<Ids>;
 
     quarter(): number;
-    quarter(value: number): Yuga<Ids>;
 
     year(): number;
-    year(value: number): Yuga<Ids>;
 
     /**
      * Creates a clone of the current `Yuga` class.
@@ -1017,39 +719,6 @@ declare namespace yuga {
      * does not provide such addons.
      */
     clone(): Yuga<Ids>;
-
-    /**
-     * Get the string value of the class.
-     *
-     * Equivalent to yuga().toString()
-     */
-    get(): string;
-    /**
-     * Get the numeric value of the provided unit.
-     *
-     * NOTE: Equivalent to yuga()[unit](). `NaN` for an unknown unit (see `Unit`).
-     *
-     * @param { Unit } unit - The unit of the desired value to get.
-     */
-    get(unit: Unit): number;
-
-    /**
-     * Set the numeric value of the provided unit.
-     *
-     * NOTE: Equivalent to `yuga()[unit](value)`.
-     *
-     * In the repeated hour of a DST fall back the instance's offset is kept when it's valid for the
-     * new wall clock (`set("minute", 0)` of the second 01:30 is the second 01:00), the same as
-     * Temporal's `with` and Luxon. Other wall clocks the time zone repeats are the earlier offset,
-     * and ones it skips move forward.
-     *
-     * NOTE: An unknown unit, or a value that isn't a number (a bigint is its number), is an invalid
-     * instance.
-     *
-     * @param { Unit } unit - The unit of the desired value to set.
-     * @param { Number } value - The new value.
-     */
-    set(unit: Unit, value: number): Yuga<Ids>;
 
     /**
      * Adds an amount of a unit (milliseconds by default), Day.js's `add`.
@@ -1179,43 +848,6 @@ declare namespace yuga {
     toPlainDate(): Temporal.PlainDate | null;
 
     /**
-     * Serializes to the ISO 8601 string, or `null` when invalid (used by `JSON.stringify`).
-     */
-    toJSON(): string | null;
-
-    /**
-     * Formats to an ISO 8601 string in UTC with milliseconds (`"2024-05-15T10:00:00.000Z"`), or at
-     * the instance's own offset with `keepOffset` (`"2024-05-15T12:00:00.000+02:00"`, Moment.js's
-     * `toISOString(true)`).
-     *
-     * NOTE: Equivalent to `yuga().toDate().toISOString()`, `"Invalid Date"` when invalid (`Date`
-     * and Day.js throw a `RangeError`). For the time zone too, RFC 9557's
-     * `"2024-05-15T12:00:00+02:00[Europe/Paris]"`, use `toTemporal().toString()`: `yuga()` parses
-     * it back to the same instance.
-     */
-    toISOString(keepOffset?: boolean): string;
-
-    /**
-     * Formats to a string in the instance's time zone (`"Wed May 15 2024 06:00:00 GMT-0400"`),
-     * "Invalid Date" when invalid. The name of the time zone in parentheses (`"(Eastern Daylight
-     * Time)"`) is `yugajs/addons/zone-names`'s, the system's time zone has it from `Date`.
-     *
-     * NOTE: Equivalent to `yuga().toDate().toString()` in the system's time zone. Day.js returns
-     * the UTC string instead, see `toUTCString`. The day and month names are `yuga.en`'s, so
-     * changing them changes this string too.
-     */
-    toString(): string;
-
-    /**
-     * Formats to a UTC string (`"Wed, 15 May 2024 10:00:00 GMT"`), "Invalid Date" when invalid.
-     *
-     * NOTE: Equivalent to `yuga().toDate().toUTCString()` and Day.js's `toString()`. The day and
-     * month names are `yuga.en`'s, so changing them changes this string too (and it's no longer an
-     * RFC 7231 date that `Date.parse` reads back).
-     */
-    toUTCString(): string;
-
-    /**
      * Get the number of milliseconds since the Unix Epoch of the Yuga class.
      *
      * NOTE: Equivalent to `yuga().toDate().valueOf()`, `NaN` when invalid.
@@ -1242,9 +874,9 @@ declare namespace yuga {
       toTemporal(): Temporal.ZonedDateTime;
       toInstant(): Temporal.Instant;
       toPlainDate(): Temporal.PlainDate;
-      toJSON(): string;
       // NOTE: The overrides first: they are the overloads a call tries first.
-    } & Yuga<Ids>;
+    } & Kinds<Ids, "Valid"> &
+      Yuga<Ids>;
   }
 
   /**
@@ -1476,56 +1108,6 @@ declare namespace yuga {
       ...args: yuga.ConfigArgs<T>
     ): Factory<Ids | Added>;
     with<Added extends string = never>(...addons: Addon<undefined, Added>[]): Factory<Ids | Added>;
-
-    /**
-     * An escape hatch that changes yuga for every factory, not the way to add features (that is
-     * `with`). Each function is called with core's class and the root factory, so every factory
-     * sees what it changes, the ones made before too (their classes extend core's), whichever
-     * factory `augment` is called on. For a local fix before a patched release, or to reshape the
-     * whole library.
-     *
-     * - A last argument that isn't a function is the options, see `AugmentOptions`.
-     * - Addons can't be passed (a type error, and at runtime they're skipped): install them with
-     *   `with`.
-     * - A function that throws is caught and reported with a `console.warn` in development, the rest
-     *   still run.
-     * - In development (`process.env.NODE_ENV` isn't `"production"`) the first call that doesn't turn
-     *   it off logs one warning.
-     * - New methods need types: declare them on `yuga.YugaMembers` (instance methods) or
-     *   `yuga.FactoryMembers` (members of the factory) with `declare module "yugajs"`. Replacing an
-     *   existing method needs none.
-     *
-     * @example
-     *   yuga.augment(
-     *     (Class) => {
-     *       Class.prototype.isWeekend = function () {
-     *         return this.day() % 6 === 0;
-     *       };
-     *     },
-     *     { warn: false }
-     *   );
-     */
-    augment(
-      ...args: [Augmenter, ...Augmenter[]] | [Augmenter, ...Augmenter[], AugmentOptions]
-    ): void;
-  }
-
-  /**
-   * A function of `yuga.augment`: it gets core's class and the root factory. A type error for an
-   * addon (the brand of `Addon` is `never` here).
-   */
-  export type Augmenter = ((yugaClass: YugaClass, yugaFactory: Factory) => void) & {
-    readonly $addon?: never;
-  };
-
-  /**
-   * The options of `yuga.augment`.
-   */
-  export interface AugmentOptions {
-    /**
-     * `false` turns off the warning the first call logs in development.
-     */
-    warn?: boolean;
   }
 
   /**
@@ -1636,12 +1218,12 @@ declare namespace yuga {
    * ```
    *
    * Declaring the entry adds no member to any type: a factory merges the entries of its own ids
-   * only. An entry says which value it extends by the kind: `Yuga`, `Factory`, `Recurrence`,
-   * `Duration`, `Interval`, `Value` (what a rule reads its `duration` as), `Options` (the options
-   * of `yuga(parsable, options)`), `Locale` (fields of a locale object) and `Utils` (members merged
-   * into the type, which may use `Ids` to name the factory's own types), and `Input` (a union
-   * member of what `yuga()` parses). A member that needs another addon is gated on its id:
-   * `"recurrence" extends Ids ? { ... } : {}`.
+   * only. An entry says which value it extends by the kind: `Yuga`, `Valid` (what a valid instance
+   * narrows the methods of `Yuga` to), `Factory`, `Recurrence`, `Duration`, `Interval`, `Value`
+   * (what a rule reads its `duration` as), `Options` (the options of `yuga(parsable, options)`),
+   * `Locale` (fields of a locale object) and `Utils` (members merged into the type, which may use
+   * `Ids` to name the factory's own types), and `Input` (a union member of what `yuga()` parses). A
+   * member that needs another addon is gated on its id: `"recurrence" extends Ids ? { ... } : {}`.
    */
   // oxlint-disable-next-line typescript/no-empty-object-type
   export interface AddonKinds<Ids extends string> {}
@@ -1690,7 +1272,7 @@ export const defineAddon = <TConfig, Ids extends string = never>(
   addon: (config: TConfig, Class: yuga.YugaClass<Ids>, factory: yuga.Factory<Ids>) => void,
   dependencies?: readonly Addon<never, Ids>[]
 ): Addon<TConfig, Ids> => {
-  addons.add(addon);
+  defined.add(addon);
 
   return <Addon<TConfig, Ids>>(
     (<unknown>(dependencies ? Object.assign(addon, { dependencies }) : addon))

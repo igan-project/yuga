@@ -1,5 +1,6 @@
 import { defineAddon, type yuga as yugaType, type Addon } from "yugajs";
 import { locales } from "yugajs/addons/locales";
+import { setters } from "yugajs/addons/setters";
 import {
   relativeWords,
   wordsOptions,
@@ -709,11 +710,11 @@ const dayCount = (year: number, month: number, date: number): number => {
  * years and months in a copy in UTC, its months aren't ISO's.
  */
 const moveDate = (
-  instance: yugaType.Yuga,
+  instance: yugaType.Yuga<"setters">,
   years: number,
   months: number,
   days: number
-): yugaType.Yuga => {
+): yugaType.Yuga<"setters"> => {
   if (years || months) {
     // NOTE: perf, years or months alone are one move of the instance, already resolved once.
     if (!days && !years !== !months)
@@ -742,7 +743,7 @@ const moveDate = (
   return days === 0 ? instance : instance.add(days, "d");
 };
 
-type Id = "duration" | "locales";
+type Id = "duration" | "locales" | "setters";
 
 /**
  * Durations, Day.js's `duration` plugin: `yuga.duration()`, `yuga.isDuration()` and
@@ -818,9 +819,14 @@ export const duration: Addon<undefined, Id> = defineAddon<undefined, Id>(
         // NOTE: Rounded each the same as `add(weeks, "w")` and `add(days, "d")`.
         const days = Math.round((d["w"] || 0) * sign * 7) + Math.round((d["d"] || 0) * sign);
 
-        return moveDate(instance, (d["y"] || 0) * sign, (d["M"] || 0) * sign, days).add(time);
+        return moveDate(
+          <yugaType.Yuga<"setters">>instance,
+          (d["y"] || 0) * sign,
+          (d["M"] || 0) * sign,
+          days
+        ).add(time);
       },
     });
   },
-  [locales]
+  [locales, setters]
 );

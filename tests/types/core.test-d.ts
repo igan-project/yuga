@@ -18,6 +18,7 @@ import { round } from "yugajs/addons/round";
 import { toArray } from "yugajs/addons/to-array";
 import { toObject } from "yugajs/addons/to-object";
 import { weeks } from "yugajs/addons/weeks";
+import { augment } from "yugajs/addons/augment";
 import { recurrence } from "yugajs/addons/recurrence";
 
 // Exported types.
@@ -113,7 +114,6 @@ const values: yuga.Fields.Values = {
   y: 2024,
 };
 const accessors: yuga.Fields.Accessors["year"] = day.year;
-const mutators: yuga.Fields.Mutators["year"] = day.year;
 const marker: yuga.Fields.Marker = "$isYugaClass";
 const state: [
   yuga.Fields.Valid,
@@ -199,8 +199,11 @@ export const chained: yuga.Factory = yuga
 
 // An instance.
 day.clone();
-const get: string = day.get();
-const unit: number = day.get("month");
+// @ts-expect-error -- yugajs/addons/get.
+day.get();
+// @ts-expect-error -- yugajs/addons/get.
+day.get("month");
+// @ts-expect-error -- yugajs/addons/setters.
 day.set("month", 0);
 day.add(1, "month").subtract(2, "weeks");
 // @ts-expect-error -- not installed.
@@ -239,23 +242,8 @@ const outputs: [
   Temporal.ZonedDateTime | null,
   Temporal.Instant | null,
   Temporal.PlainDate | null,
-  string | null,
-  string,
-  string,
-  string,
   number,
-] = [
-  day.unix(),
-  day.toDate(),
-  day.toTemporal(),
-  day.toInstant(),
-  day.toPlainDate(),
-  day.toJSON(),
-  day.toISOString(true),
-  day.toString(),
-  day.toUTCString(),
-  day.valueOf(),
-];
+] = [day.unix(), day.toDate(), day.toTemporal(), day.toInstant(), day.toPlainDate(), day.valueOf()];
 const getters: number[] = [
   day.millisecond(),
   day.second(),
@@ -268,18 +256,14 @@ const getters: number[] = [
   day.quarter(),
   day.year(),
 ];
-const setters: yuga.Yuga[] = [
-  day.millisecond(1),
-  day.second(1),
-  day.minute(1),
-  day.hour(1),
-  day.day(1),
-  day.week(1),
-  day.date(1),
-  day.month(1),
-  day.quarter(1),
-  day.year(1),
-];
+// @ts-expect-error -- yugajs/addons/iso-string.
+day.toISOString(true);
+// @ts-expect-error -- yugajs/addons/iso-string.
+day.toJSON();
+// @ts-expect-error -- yugajs/addons/zone-names.
+day.toUTCString();
+// @ts-expect-error -- yugajs/addons/setters: core's `hour` takes no argument.
+day.hour(1);
 export const created: Yuga[] = [
   new Yuga({ parsable: "2024-05-15" }),
   new Yuga(0, "UTC", "en", "iso8601", null),
@@ -401,7 +385,6 @@ export {
   factory,
   fields,
   formatted,
-  get,
   getters,
   global,
   guess,
@@ -416,7 +399,6 @@ export {
   ls,
   marker,
   monthsInDate,
-  mutators,
   notMonths,
   notUnit,
   offset,
@@ -428,12 +410,10 @@ export {
   plural,
   same,
   set,
-  setters,
   short,
   shortUnit,
   state,
   temporal,
-  unit,
   unitMap,
   units,
   utils,
@@ -449,12 +429,11 @@ if (day.isValid()) {
   const zoned: Temporal.ZonedDateTime = day.toTemporal();
   const instant: Temporal.Instant = day.toInstant();
   const date: Temporal.PlainDate = day.toPlainDate();
-  const json: string = day.toJSON();
 
   // @ts-expect-error -- Another instance isn't checked.
   const moved: Temporal.ZonedDateTime = day.add(1, "day").toTemporal();
 
-  void [zoned, instant, date, json, moved];
+  void [zoned, instant, date, moved];
 } else {
   // @ts-expect-error -- `null` when invalid.
   const unchecked: Temporal.ZonedDateTime = day.toTemporal();
@@ -471,7 +450,7 @@ export const instantUnchecked: Temporal.Instant = day.toInstant();
 // has what they add. The ids must include the dependencies' (the list is checked against them).
 const bundle = defineAddon<
   undefined,
-  "recurrence" | "inputs" | "zoneNames" | "bounds" | "format" | "locales"
+  "recurrence" | "inputs" | "zoneNames" | "bounds" | "format" | "locales" | "setters"
 >(() => {}, [recurrence, inputs]);
 export const bundled: Yuga = yuga.with(bundle).recurrence("FREQ=DAILY").all()[0]!.add({ days: 1 });
 // @ts-expect-error the ids of the dependencies are missing from the addon's
@@ -497,31 +476,8 @@ many("2024-05-15").add(1, "day").nope();
 // @ts-expect-error -- The plain factory has none of them.
 yuga("2024-05-15").add(1, "day").isLeapYear();
 
-// `augment` takes functions of core's class and the root factory, and the options last.
-yuga.augment((Class, root) => {
-  const proto: yuga.Yuga = Class.prototype;
-  const rooted: yuga.Factory = root;
-
-  void [proto, rooted];
-});
-yuga.augment(
-  () => {},
-  () => {},
-  { warn: false }
-);
-yuga.with(inputs).augment(() => {}, { warn: true });
-// @ts-expect-error -- Nothing to augment with.
-yuga.augment();
-// @ts-expect-error -- The options come last, after one function at least.
-yuga.augment({ warn: false });
-// @ts-expect-error -- An addon is not a function of `augment`, install it with `with`.
-yuga.augment(inputs);
-// @ts-expect-error -- Not with the options, nor in the middle of the functions.
-yuga.augment(() => {}, recurrence, { warn: false });
-// @ts-expect-error -- An addon made by `defineAddon` neither.
-yuga.augment(defineAddon<undefined>(() => {}));
-// @ts-expect-error -- `warn` is a boolean.
-yuga.augment(() => {}, { warn: "no" });
+// @ts-expect-error -- yugajs/addons/augment.
+yuga.augment(() => {});
 
 // New members of a global patch are typed on `YugaMembers` (and `FactoryMembers`), the pattern the
 // codemod points to.
@@ -538,7 +494,7 @@ declare module "yugajs" {
   }
 }
 
-yuga.augment((Class, root) => {
+yuga.with(augment).augment((Class, root) => {
   Class.prototype.isPatchedWeekend = () => true;
   root.patchedAnswer = () => 42;
 });

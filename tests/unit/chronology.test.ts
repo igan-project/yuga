@@ -1,3 +1,7 @@
+import { zoneNames } from "@/addons/zone-names/index.js";
+import { isoString } from "@/addons/iso-string/index.js";
+import { get } from "@/addons/get/index.js";
+import { setters } from "@/addons/setters/index.js";
 // cspell:ignore rgsa Pago אייר
 import { bounds } from "@/addons/bounds/index.js";
 import { chronology } from "@/addons/chronology/index.js";
@@ -29,7 +33,11 @@ const yuga = base.with(
   chronology,
   relativeTime,
   preciseDiff,
-  diff
+  diff,
+  isoString,
+  get,
+  setters,
+  zoneNames
 );
 
 dayjs.extend(jalaliday);
@@ -54,7 +62,9 @@ const load = async () => {
   const { yuga: fresh } = await import("@/index.js");
   const { chronology: extension } = await import("@/addons/chronology/index.js");
 
-  return fresh.with(extension);
+  const { setters: setter } = await import("@/addons/setters/index.js");
+
+  return fresh.with(extension, setter);
 };
 
 /**
@@ -1895,7 +1905,7 @@ describe("Never throws", () => {
     const { yuga: core } = await import("@/index.js");
     const { diff: diffAddon } = await import("@/addons/diff/index.js");
     const { chronology: extension } = await import("@/addons/chronology/index.js");
-    const fresh = core.with(extension, diffAddon);
+    const fresh = core.with(extension, diffAddon, setters);
 
     Temporal.PlainDate = throwing;
 

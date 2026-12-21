@@ -1272,13 +1272,9 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
       );
     };
 
-    // NOTE: The ISO date, `Date`'s string and the default format (ISO 8601) are in the ISO calendar,
+    // NOTE: The ISO date and the default format (ISO 8601) are in the ISO calendar,
     // the fields are the calendar's.
-    for (const name of <("toPlainDate" | "toString" | "format")[]>[
-      "toPlainDate",
-      "toString",
-      "format",
-    ]) {
+    for (const name of <("toPlainDate" | "format")[]>["toPlainDate", "format"]) {
       const method = previous(name);
 
       // NOTE: Only `format` takes an argument, a template (one that isn't a string is the default).

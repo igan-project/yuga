@@ -1,5 +1,6 @@
 import { defineAddon, type yuga, type Addon } from "yugajs";
 import { format } from "yugajs/addons/format";
+import { setters } from "yugajs/addons/setters";
 import { weekYear } from "../../helpers/week-year.js";
 
 type Instance = yuga.Yuga;
@@ -60,7 +61,7 @@ declare module "yugajs" {
 
 const pad = (value: number): string => String(value).padStart(2, "0");
 
-type Id = "weeks" | "format" | "locales";
+type Id = "weeks" | "format" | "locales" | "setters";
 
 /**
  * Week getters and setters from Day.js's `weekday`, `isoWeek`, `weekYear` and `isoWeeksInYear`
@@ -184,5 +185,5 @@ export const weeks: Addon<undefined, Id> = defineAddon<undefined, Id>(
       return last === 4 || (last === 5 && !(y % 4) && (y % 100 || !(y % 400))) ? 53 : 52;
     };
   },
-  [format]
+  [format, setters]
 );

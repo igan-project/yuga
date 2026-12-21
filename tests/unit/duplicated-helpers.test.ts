@@ -1,3 +1,4 @@
+import { isoString } from "@/addons/iso-string/index.js";
 import { advancedFormat } from "@/addons/advanced-format/index.js";
 import { format } from "@/addons/format/index.js";
 import { locales as localesAddon } from "@/addons/locales/index.js";
@@ -19,7 +20,8 @@ const yuga = base.with(
   dayOfYear,
   isLeapYear,
   weeks,
-  chronology
+  chronology,
+  isoString
 );
 
 /**
@@ -39,7 +41,14 @@ const utc = (
   month: number,
   day: number
 ): Types.Yuga<
-  "format" | "locales" | "advancedFormat" | "dayOfYear" | "isLeapYear" | "weeks" | "chronology"
+  | "format"
+  | "locales"
+  | "advancedFormat"
+  | "dayOfYear"
+  | "isLeapYear"
+  | "weeks"
+  | "chronology"
+  | "isoString"
 > => yuga(Temporal.PlainDate.from({ year, month, day }).toZonedDateTime("UTC"));
 
 describe("the leap-year test", () => {

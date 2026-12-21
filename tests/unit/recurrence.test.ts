@@ -1,3 +1,6 @@
+import { zoneNames } from "@/addons/zone-names/index.js";
+import { get } from "@/addons/get/index.js";
+import { isoString } from "@/addons/iso-string/index.js";
 // cspell:ignore BYEASTER VEVENT VTODO VALARM valarm nrrule lundi Dezember Dienstag Monate dimanche jeudi vendredi février juillet août avril décembre novembre octobre septembre mois semaine semaines chaque tous toutes fois partir jusqu totext مارس شهران ديسمبر الثلاثاء März مايو juin dans WEEKNO SETPOS
 import { chronology } from "@/addons/chronology/index.js";
 import {
@@ -115,35 +118,37 @@ const rare = (period: number): CustomChronology => {
 
 let reads = 0;
 
-const yuga = core.with(recurrence, durations, chronology, inputs).with(customChronology, {
-  calendars: {
-    "flat-360": flat(12, 30),
-    "flat-zero": flat(12, 30, () => 0),
-    "flat-negative": flat(12, 30, () => -5),
-    "flat-nan": flat(12, 30, () => NaN),
-    "flat-huge": flat(12, 30, () => 1e9),
-    "flat-13": flat(13, 28),
-    "flat-leap": leapMonths,
-    "flat-rare-a": rare(300),
-    "flat-rare-b": rare(300),
-    "flat-sparse": rare(600),
-    // NOTE: Can't read the years after 70 (to 2040), in a calendar with `M12L` every other year.
-    "flat-rare-late": { ...rare(2), daysInMonth: (year) => (year > 70 ? NaN : 30) },
-    // NOTE: Reads the years to 2040 (the year 71 on), then a month length that is not a number.
-    // NOTE: Can't read the year 55 (2023-2024, the year before the start of the rules below).
-    "flat-early": flat(12, 30, (year) => (year === 55 ? NaN : 30)),
-    "flat-late": flat(12, 30, (year) => (year > 70 ? NaN : 30)),
-    // NOTE: The same, counting its reads.
-    "flat-late-counted": {
-      ...flat(12, 30, (year) => (year > 70 ? NaN : 30)),
-      daysInMonth: (year, month) => {
-        reads++;
+const yuga = core
+  .with(recurrence, durations, chronology, inputs, isoString, get, zoneNames)
+  .with(customChronology, {
+    calendars: {
+      "flat-360": flat(12, 30),
+      "flat-zero": flat(12, 30, () => 0),
+      "flat-negative": flat(12, 30, () => -5),
+      "flat-nan": flat(12, 30, () => NaN),
+      "flat-huge": flat(12, 30, () => 1e9),
+      "flat-13": flat(13, 28),
+      "flat-leap": leapMonths,
+      "flat-rare-a": rare(300),
+      "flat-rare-b": rare(300),
+      "flat-sparse": rare(600),
+      // NOTE: Can't read the years after 70 (to 2040), in a calendar with `M12L` every other year.
+      "flat-rare-late": { ...rare(2), daysInMonth: (year) => (year > 70 ? NaN : 30) },
+      // NOTE: Reads the years to 2040 (the year 71 on), then a month length that is not a number.
+      // NOTE: Can't read the year 55 (2023-2024, the year before the start of the rules below).
+      "flat-early": flat(12, 30, (year) => (year === 55 ? NaN : 30)),
+      "flat-late": flat(12, 30, (year) => (year > 70 ? NaN : 30)),
+      // NOTE: The same, counting its reads.
+      "flat-late-counted": {
+        ...flat(12, 30, (year) => (year > 70 ? NaN : 30)),
+        daysInMonth: (year, month) => {
+          reads++;
 
-        return flat(12, 30, (y) => (y > 70 ? NaN : 30)).daysInMonth(year, month);
+          return flat(12, 30, (y) => (y > 70 ? NaN : 30)).daysInMonth(year, month);
+        },
       },
     },
-  },
-});
+  });
 
 // NOTE: The types of this factory's rules, the plain ones are another factory's.
 type Rule = ReturnType<typeof yuga.recurrence>;
@@ -9389,8 +9394,8 @@ describe("recurrence isolation between factories", () => {
 });
 
 describe("recurrence with instances of another factory", () => {
-  const first = core.with(recurrence);
-  const second = core.with(recurrence);
+  const first = core.with(recurrence, isoString);
+  const second = core.with(recurrence, isoString);
 
   it("returns every date in the factory of the rule when its start is from another factory", () => {
     const start = second("2024-05-01T10:00Z");

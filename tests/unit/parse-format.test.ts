@@ -1,3 +1,4 @@
+import { isoString } from "@/addons/iso-string/index.js";
 import { bounds } from "@/addons/bounds/index.js";
 import { locales } from "@/addons/locales/index.js";
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
@@ -9,7 +10,7 @@ import momentParseFormat from "moment-parseformat";
 import { describe, expect, it } from "vitest";
 import * as arb from "./arbitraries.js";
 
-const yuga = base.with(locales, customParseFormat, parseFormat, bounds);
+const yuga = base.with(locales, customParseFormat, parseFormat, bounds, isoString);
 
 // NOTE: The strings of moment-parseformat's own tests (https://github.com/gr2m/moment-parseformat,
 // its `test` directory has 3800 of them): the dates, times and offsets it combines, and the ones it

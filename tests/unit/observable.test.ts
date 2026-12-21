@@ -1,3 +1,5 @@
+import { setters } from "@/addons/setters/index.js";
+import { isoString } from "@/addons/iso-string/index.js";
 import { yuga as base, defineAddon, yuga as root, type yuga as yugaType } from "@/index.js";
 import { observable } from "@/addons/observable/index.js";
 import { isBetween } from "@/addons/is-between/index.js";
@@ -5,7 +7,7 @@ import { recurrence } from "@/addons/recurrence/index.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { interval } from "@/addons/interval/index.js";
 
-const yuga = base.with(recurrence, observable);
+const yuga = base.with(recurrence, observable, isoString, setters);
 
 const browser = typeof window !== "undefined";
 const max = 2 ** 31 - 1;
@@ -29,7 +31,7 @@ const at = (iso: string) => vi.setSystemTime(new Date(iso));
 /**
  * Subscribes to a source and collects what it emits as ISO strings.
  */
-const collect = (source: base.Source<base.Yuga<"format" | "locales">>) => {
+const collect = (source: base.Source<base.Yuga<"format" | "locales" | "isoString">>) => {
   const times: string[] = [];
   const stop = source.subscribe((now) => times.push(now.toISOString()));
 
@@ -94,7 +96,7 @@ describe("observable", () => {
     it("should emit instances in the zone of the source, with the global locale", () => {
       at("2024-05-15T10:20:30.500Z");
 
-      const seen: base.Yuga<"format" | "locales">[] = [];
+      const seen: base.Yuga<"format" | "locales" | "isoString">[] = [];
 
       yuga.every("minute", { zone: "Asia/Tokyo" }).subscribe((now) => seen.push(now));
       vi.advanceTimersByTime(29_500);
@@ -107,7 +109,7 @@ describe("observable", () => {
       // NOTE: 00:30 on 2024-03-31, the day lasts until 22:00 UTC on the same date.
       at("2024-03-30T23:30:00.000Z");
 
-      const seen: base.Yuga<"format" | "locales">[] = [];
+      const seen: base.Yuga<"format" | "locales" | "isoString">[] = [];
 
       yuga.every("day", { zone: "Europe/Paris" }).subscribe((now) => seen.push(now));
       vi.advanceTimersByTime(22.5 * 3_600_000 - 1);
@@ -121,7 +123,7 @@ describe("observable", () => {
     it("should follow the 25-hour day of a fall back in Paris", () => {
       at("2024-10-26T21:30:00.000Z");
 
-      const seen: base.Yuga<"format" | "locales">[] = [];
+      const seen: base.Yuga<"format" | "locales" | "isoString">[] = [];
 
       yuga.every("day", { zone: "Europe/Paris" }).subscribe((now) => seen.push(now));
       vi.advanceTimersByTime(30 * 60_000);
@@ -141,7 +143,7 @@ describe("observable", () => {
       // NOTE: 01:30 on 2024-03-31 in Paris, 02:00 does not exist and 03:00 comes an hour later.
       at("2024-03-31T00:30:00.000Z");
 
-      const seen: base.Yuga<"format" | "locales">[] = [];
+      const seen: base.Yuga<"format" | "locales" | "isoString">[] = [];
 
       yuga.every("hour", { zone: "Europe/Paris" }).subscribe((now) => seen.push(now));
       vi.advanceTimersByTime(30 * 60_000);
@@ -438,7 +440,7 @@ describe("observable", () => {
 
       vi.advanceTimersByTime(10_000);
 
-      const seen: base.Yuga<"format" | "locales">[] = [];
+      const seen: base.Yuga<"format" | "locales" | "isoString">[] = [];
 
       clock.subscribe((now) => seen.push(now));
       expect(clock.current).toBe(made);
@@ -503,12 +505,14 @@ describe("observable", () => {
       const first = await iterator.next();
 
       expect(first.done).toBe(false);
-      expect((<base.Yuga<"format" | "locales">>first.value).format("ss")).toBe("33");
+      expect((<base.Yuga<"format" | "locales" | "isoString">>first.value).format("ss")).toBe("33");
 
       const waiting = iterator.next();
 
       await vi.advanceTimersByTimeAsync(1000);
-      expect((<base.Yuga<"format" | "locales">>(await waiting).value).format("ss")).toBe("34");
+      expect(
+        (<base.Yuga<"format" | "locales" | "isoString">>(await waiting).value).format("ss")
+      ).toBe("34");
       expect(iterator[Symbol.asyncIterator]()).toBe(iterator);
     });
 
@@ -532,9 +536,13 @@ describe("observable", () => {
       const [a, b] = [iterator.next(), iterator.next()];
 
       await vi.advanceTimersByTimeAsync(1000);
-      expect((<base.Yuga<"format" | "locales">>(await a).value).format("ss")).toBe("31");
+      expect((<base.Yuga<"format" | "locales" | "isoString">>(await a).value).format("ss")).toBe(
+        "31"
+      );
       await vi.advanceTimersByTimeAsync(1000);
-      expect((<base.Yuga<"format" | "locales">>(await b).value).format("ss")).toBe("32");
+      expect((<base.Yuga<"format" | "locales" | "isoString">>(await b).value).format("ss")).toBe(
+        "32"
+      );
       await iterator.return!();
     });
 
@@ -564,9 +572,9 @@ describe("observable", () => {
       const clock = yuga.every("second", { zone: "UTC", immediate: true });
       const iterator = clock[Symbol.asyncIterator]();
 
-      expect((<base.Yuga<"format" | "locales">>(await iterator.next()).value).format("ss")).toBe(
-        "30"
-      );
+      expect(
+        (<base.Yuga<"format" | "locales" | "isoString">>(await iterator.next()).value).format("ss")
+      ).toBe("30");
       await iterator.return!();
     });
   });
@@ -623,7 +631,7 @@ describe("observable", () => {
       at("2024-05-15T10:20:00Z");
 
       const clock = yuga.every("minute", { zone: "UTC", immediate: true });
-      const settled = vi.fn<(value: base.Yuga | null) => void>();
+      const settled = vi.fn<(value: base.Yuga<"isoString"> | null) => void>();
       const pending = clock.once().then(settled);
 
       vi.advanceTimersByTime(15_000);
@@ -1146,8 +1154,9 @@ const loadFresh = async () => {
 
   const { yuga: fresh } = await import("@/index.js");
   const { observable: fresher } = await import("@/addons/observable/index.js");
+  const { isoString: freshIso } = await import("@/addons/iso-string/index.js");
 
-  return fresh.with(fresher);
+  return fresh.with(fresher, freshIso);
 };
 
 describe("subscribe", () => {
@@ -1934,9 +1943,9 @@ describe("subscribe", () => {
         const received: string[] = [];
         // NOTE: What RxJS's `from` does: call the method under the key, then `subscribe` it with an
         // observer.
-        const source = (<{ "@@observable"(): yugaType.Yuga<"observable"> }>(<unknown>day))[
-          "@@observable"
-        ]();
+        const source = (<{ "@@observable"(): yugaType.Yuga<"observable" | "isoString"> }>(
+          (<unknown>day)
+        ))["@@observable"]();
         const stop = source.subscribe({
           next: (next) => received.push(next.toISOString()),
         });

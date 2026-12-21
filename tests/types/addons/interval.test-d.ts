@@ -6,7 +6,15 @@ import { recurrence } from "yugajs/addons/recurrence";
 
 const yuga = base.with(interval);
 
-type Ids = "interval" | "duration" | "diff" | "bounds" | "format" | "locales";
+type Ids =
+  | "interval"
+  | "duration"
+  | "diff"
+  | "bounds"
+  | "format"
+  | "locales"
+  | "setters"
+  | "isoString";
 type Interval = yugaType.Interval<Ids>;
 type Instance = yugaType.Yuga<Ids>;
 
@@ -131,20 +139,60 @@ test("addons/interval types, the ends and the intervals made from one are the fa
   const range = f.interval({ start: [2024, 4, 15], end: [2024, 4, 16] });
 
   expectTypeOf(range.start).toEqualTypeOf<
-    yugaType.Yuga<"interval" | "duration" | "diff" | "bounds" | "inputs" | "format" | "locales">
+    yugaType.Yuga<
+      | "interval"
+      | "duration"
+      | "diff"
+      | "bounds"
+      | "inputs"
+      | "format"
+      | "locales"
+      | "setters"
+      | "isoString"
+    >
   >();
   expectTypeOf(range.end.add({ days: 1 })).toEqualTypeOf<
-    yugaType.Yuga<"interval" | "duration" | "diff" | "bounds" | "inputs" | "format" | "locales">
+    yugaType.Yuga<
+      | "interval"
+      | "duration"
+      | "diff"
+      | "bounds"
+      | "inputs"
+      | "format"
+      | "locales"
+      | "setters"
+      | "isoString"
+    >
   >();
   expectTypeOf(range.splitBy(1, "day")).toEqualTypeOf<(typeof range)[]>();
   expectTypeOf(range.tz("UTC").locale("fr").withStart([2024, 1, 1])).toEqualTypeOf<typeof range>();
   expectTypeOf(range.union(range)).toEqualTypeOf<typeof range>();
   expectTypeOf(f.interval.merge([range])).toEqualTypeOf<(typeof range)[]>();
   expectTypeOf([...range.iterate(1, "day")]).toEqualTypeOf<
-    yugaType.Yuga<"interval" | "duration" | "diff" | "bounds" | "inputs" | "format" | "locales">[]
+    yugaType.Yuga<
+      | "interval"
+      | "duration"
+      | "diff"
+      | "bounds"
+      | "inputs"
+      | "format"
+      | "locales"
+      | "setters"
+      | "isoString"
+    >[]
   >();
   expectTypeOf(range.duration()).toEqualTypeOf<
-    yugaType.Duration<"interval" | "duration" | "diff" | "bounds" | "inputs" | "format" | "locales">
+    yugaType.Duration<
+      | "interval"
+      | "duration"
+      | "diff"
+      | "bounds"
+      | "inputs"
+      | "format"
+      | "locales"
+      | "setters"
+      | "isoString"
+    >
   >();
   // @ts-expect-error -- the plain factory's array input is the inputs addon's.
   yuga.interval([2024, 4, 15], [2024, 4, 16]);
@@ -169,6 +217,8 @@ test("addons/interval types, rules read their occurrences as intervals with recu
       | "zoneNames"
       | "format"
       | "locales"
+      | "setters"
+      | "isoString"
     >[]
   >();
   // @ts-expect-error -- the recurrence addon alone has no `intervals`.

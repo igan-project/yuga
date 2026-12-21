@@ -1,10 +1,14 @@
 import { bounds } from "yugajs/addons/bounds";
+import { augment } from "yugajs/addons/augment";
 import * as module from "yugajs";
 import { yuga } from "yugajs";
 import { customParseFormat } from "yugajs/addons/custom-parse-format";
 import { diff } from "yugajs/addons/diff";
 import { format } from "yugajs/addons/format";
+import { get } from "yugajs/addons/get";
+import { isoString } from "yugajs/addons/iso-string";
 import { locales } from "yugajs/addons/locales";
+import { setters } from "yugajs/addons/setters";
 import { zoneNames } from "yugajs/addons/zone-names";
 import { inspect } from "node:util";
 import { describe, expect, it } from "vitest";
@@ -87,7 +91,7 @@ describe("Public API", () => {
       Date.UTC(2024, 4, 15, 8, 20, 30)
     );
     expect(+yuga("2024-05-15 10:20", { utc: true })).toBe(Date.UTC(2024, 4, 15, 10, 20));
-    expect(yuga.tz("2024-05-15 10:20", "Asia/Tokyo").toISOString()).toBe(
+    expect(yuga.with(isoString).tz("2024-05-15 10:20", "Asia/Tokyo").toISOString()).toBe(
       "2024-05-15T01:20:00.000Z"
     );
     expect(yuga("2024-05-15T10:00:00Z").tz("Asia/Tokyo").hour()).toBe(19);
@@ -112,4 +116,14 @@ describe("Public API", () => {
 
 // NOTE: The same smoke tests as `tests/unit/sanity.test.ts`, against the built bundle.
 
-describeSanity(module, [bounds, diff, format, locales, zoneNames]);
+describeSanity(module, [
+  augment,
+  bounds,
+  diff,
+  format,
+  get,
+  isoString,
+  locales,
+  setters,
+  zoneNames,
+]);

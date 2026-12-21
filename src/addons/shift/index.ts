@@ -1,6 +1,7 @@
 import { defineAddon, type yuga as yugaType, type Addon } from "yugajs";
 import { diff } from "yugajs/addons/diff";
 import { format as formatAddon } from "yugajs/addons/format";
+import { setters } from "yugajs/addons/setters";
 import { dayOf, isoOf } from "./days.js";
 
 type Instance = yugaType.Yuga;
@@ -339,7 +340,7 @@ const fieldsOf = (instance: Instance): number[] => (<Writable>(<unknown>instance
 const valid = (instance: Instance): Params | undefined =>
   instance.$v ? paramsOf(instance.$k) : undefined;
 
-type Id = "shift" | "diff" | "format" | "locales";
+type Id = "shift" | "diff" | "format" | "locales" | "setters";
 
 /**
  * Shifted periods: `yuga.shifted(input, { year: "08-01", month: 11, day: "06:00", week: 1 })`, an
@@ -805,9 +806,9 @@ export const shift: Addon<undefined, Id> = defineAddon<undefined, Id>(
       return monthStart(p, index + 1) - monthStart(p, index);
     };
 
-    // NOTE: The ISO date, `Date`'s string and the default format are the real moment, the fields are
+    // NOTE: The ISO date and the default format are the real moment, the fields are
     // the shifted ones.
-    for (const name of <const>["toPlainDate", "toString", "format"]) {
+    for (const name of <const>["toPlainDate", "format"]) {
       const original = inherited(name);
 
       proto[name] = function (this: Instance, template?: string) {
@@ -859,5 +860,5 @@ export const shift: Addon<undefined, Id> = defineAddon<undefined, Id>(
         : <Shifted>invalid(result);
     };
   },
-  [diff, formatAddon]
+  [diff, formatAddon, setters]
 );

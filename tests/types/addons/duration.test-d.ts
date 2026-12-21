@@ -7,8 +7,8 @@ const factory = yuga.with(duration);
 
 const object: yuga.DurationObject = { hours: 1, minute: 30, s: 15, weeks: 1, years: 1, ms: 5 };
 const temporal: Temporal.Duration = Temporal.Duration.from({ hours: 2 });
-const other: yuga.Duration<"duration" | "locales"> = factory.duration(5, "minutes");
-const inputs: yuga.DurationInput<"duration" | "locales">[] = [
+const other: yuga.Duration<"duration" | "locales" | "setters"> = factory.duration(5, "minutes");
+const inputs: yuga.DurationInput<"duration" | "locales" | "setters">[] = [
   1000,
   "P1DT2H",
   object,
@@ -16,7 +16,7 @@ const inputs: yuga.DurationInput<"duration" | "locales">[] = [
   other,
 ];
 
-export const durations: yuga.Duration<"duration" | "locales">[] = [
+export const durations: yuga.Duration<"duration" | "locales" | "setters">[] = [
   factory.duration(),
   factory.duration(1000),
   factory.duration(90, "minutes"),
@@ -61,7 +61,7 @@ export const totals: number[] = [
   other.asYears(),
   other.valueOf(),
 ];
-export const derived: yuga.Duration<"duration" | "locales">[] = [
+export const derived: yuga.Duration<"duration" | "locales" | "setters">[] = [
   other.add(1),
   other.add(1, "hour"),
   other.add(object),
@@ -89,7 +89,7 @@ export const strings: string[] = [
 ];
 export const asTemporal: Temporal.Duration | null = other.toTemporal();
 
-export const added: yuga.Yuga<"duration" | "locales">[] = [
+export const added: yuga.Yuga<"duration" | "locales" | "setters">[] = [
   factory().add(other),
   factory().add(1000),
   factory().subtract(other),
@@ -118,7 +118,7 @@ const spellings = <const>[
 
 export const everyUnit: yuga.DurationUnit[] = spellings.flat();
 export const everyKey: yuga.DurationObject[] = spellings.flat().map((unit) => ({ [unit]: 1 }));
-export const byUnit: yuga.Duration<"duration" | "locales">[] = spellings
+export const byUnit: yuga.Duration<"duration" | "locales" | "setters">[] = spellings
   .flat()
   .flatMap((unit) => [factory.duration(1, unit), other.add(1, unit), other.subtract(1, unit)]);
 export const inUnit: number[] = spellings
@@ -177,19 +177,25 @@ yuga.isDuration(1);
 yuga().add(other);
 
 test("addons/duration types", () => {
-  expectTypeOf(factory.duration(1)).toEqualTypeOf<yuga.Duration<"duration" | "locales">>();
-  expectTypeOf(other.add(other)).toEqualTypeOf<yuga.Duration<"duration" | "locales">>();
-  expectTypeOf(factory().add(other)).toEqualTypeOf<yuga.Yuga<"duration" | "locales">>();
-  expectTypeOf(factory().subtract(other)).toEqualTypeOf<yuga.Yuga<"duration" | "locales">>();
+  expectTypeOf(factory.duration(1)).toEqualTypeOf<
+    yuga.Duration<"duration" | "locales" | "setters">
+  >();
+  expectTypeOf(other.add(other)).toEqualTypeOf<yuga.Duration<"duration" | "locales" | "setters">>();
+  expectTypeOf(factory().add(other)).toEqualTypeOf<yuga.Yuga<"duration" | "locales" | "setters">>();
+  expectTypeOf(factory().subtract(other)).toEqualTypeOf<
+    yuga.Yuga<"duration" | "locales" | "setters">
+  >();
 });
 
 test("addons/duration types keep the factory through an instance", () => {
   const both = yuga.with(duration).with(isLeapYear);
   const span = both.duration(1, "day");
 
-  expectTypeOf(both().add(span)).toEqualTypeOf<yuga.Yuga<"duration" | "locales" | "isLeapYear">>();
+  expectTypeOf(both().add(span)).toEqualTypeOf<
+    yuga.Yuga<"duration" | "locales" | "setters" | "isLeapYear">
+  >();
   expectTypeOf(both().add(span).subtract(span).isLeapYear()).toBeBoolean();
   expectTypeOf(span.add(span)).toEqualTypeOf<
-    yuga.Duration<"duration" | "locales" | "isLeapYear">
+    yuga.Duration<"duration" | "locales" | "setters" | "isLeapYear">
   >();
 });

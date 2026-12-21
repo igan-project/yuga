@@ -1,6 +1,7 @@
 // cspell:ignore VALARM
 import { defineAddon, type yuga as yugaType, type Addon } from "yugajs";
 import { bounds } from "yugajs/addons/bounds";
+import { setters } from "yugajs/addons/setters";
 import { zoneNames } from "yugajs/addons/zone-names";
 import { format } from "yugajs/addons/format";
 import { type Calendar, calendarOf } from "./calendar.js";
@@ -513,8 +514,8 @@ declare module "yugajs" {
      * registers it as the `Duration` of its entry), the text of the rule's `DURATION` without it.
      */
     export type RuleDuration<Ids extends string> = "duration" extends Ids
-      ? "duration" extends keyof AddonKinds<Ids>
-        ? AddonKinds<Ids>["duration"] extends { Value: infer Value }
+      ? "duration" extends keyof yuga.AddonKinds<Ids>
+        ? yuga.AddonKinds<Ids>["duration"] extends { Value: infer Value }
           ? Value
           : never
         : never
@@ -916,7 +917,7 @@ declare module "yugajs" {
 // oxlint-disable-next-line typescript/no-extraneous-class
 class RuleBase {}
 
-type Id = "recurrence" | "zoneNames" | "bounds" | "format" | "locales";
+type Id = "recurrence" | "zoneNames" | "bounds" | "format" | "locales" | "setters";
 
 const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
   (__, Yuga, factory) => {
@@ -5435,7 +5436,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       (<unknown>factory)
     )).interval?.$w?.(Recurrence.prototype, factory);
   },
-  [zoneNames, bounds, format]
+  [zoneNames, bounds, format, setters]
 );
 
 export { addon as recurrence };

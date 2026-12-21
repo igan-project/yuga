@@ -1,6 +1,8 @@
 import { Yuga, yuga } from "yugajs";
 import { duration } from "yugajs/addons/duration";
+import { isoString } from "yugajs/addons/iso-string";
 import { locales } from "yugajs/addons/locales";
+import { zoneNames } from "yugajs/addons/zone-names";
 import { inspect } from "node:util";
 import { describe, expect, it } from "vitest";
 
@@ -29,11 +31,16 @@ describe("Names the minifier keeps", () => {
   });
 
   it("should convert to a string like a Date", () => {
-    expect(String(instance)).toBe("Wed May 15 2024 10:20:30 GMT+0000");
-    expect(`${instance}`).toBe(instance.toString());
-    expect(String(yuga("garbage"))).toBe("Invalid Date");
-    expect(JSON.stringify({ at: instance })).toBe('{"at":"2024-05-15T10:20:30.040Z"}');
-    expect(JSON.stringify(yuga("garbage"))).toBe("null");
+    const named = yuga.with(isoString, zoneNames);
+    const value = named.utc("2024-05-15T10:20:30.040");
+
+    expect(String(value)).toBe("Wed May 15 2024 10:20:30 GMT+0000 (Coordinated Universal Time)");
+    expect(`${value}`).toBe(value.toString());
+    expect(String(named("garbage"))).toBe("Invalid Date");
+    expect(JSON.stringify({ at: value })).toBe('{"at":"2024-05-15T10:20:30.040Z"}');
+    expect(JSON.stringify(named("garbage"))).toBe("null");
+    // NOTE: Core has neither, an instance is a plain object to `String`.
+    expect(String(instance)).toBe("[object Object]");
   });
 
   it("should be a plain object to Object.prototype.toString", () => {
@@ -60,10 +67,10 @@ describe("Names the minifier keeps", () => {
 
   it("should keep the names of the instance's methods", () => {
     expect(methods.toSorted()).toEqual(
-      `constructor $v $T q w $isYugaClass clone get set add subtract isValid
+      `constructor $v $T q w $isYugaClass clone add subtract isValid
         tz utc local isUTC
         daysInMonth utcOffset unix toDate toTemporal toInstant
-        toPlainDate toJSON toISOString toString toUTCString valueOf
+        toPlainDate valueOf
         y M D d h m s ms
         millisecond second minute hour day week date month quarter year`
         .split(/\s+/)
@@ -73,7 +80,7 @@ describe("Names the minifier keeps", () => {
 
   it("should keep the names of the statics and the fields", () => {
     expect(statics.filter((name) => !["length", "name"].includes(name)).toSorted()).toEqual(
-      ["$", "isYuga", "unix", "tz", "utc", "with", "augment"].toSorted()
+      ["$", "isYuga", "unix", "tz", "utc", "with"].toSorted()
     );
     expect(
       Object.getOwnPropertyNames(yuga.with(locales))
@@ -118,7 +125,7 @@ describe("Errors", () => {
     expect(invalid.toTemporal()).toBeNull();
     expect(invalid.toInstant()).toBeNull();
     expect(invalid.toPlainDate()).toBeNull();
-    expect(invalid.toISOString()).toBe("Invalid Date");
+    expect(yuga.with(isoString)("garbage").toISOString()).toBe("Invalid Date");
   });
 
   it("should be invalid, not throw, for an unknown time zone", () => {

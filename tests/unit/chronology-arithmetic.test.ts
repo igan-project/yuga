@@ -1,3 +1,4 @@
+import { setters } from "@/addons/setters/index.js";
 // NOTE: The arithmetic calendars of `yugajs/addons/chronology` against Temporal, the
 // oracle: every day of three centuries, samples across the whole range of dates, and properties of
 // what moves through months and years (add, set, startOf, endOf, diff) anywhere in the range.
@@ -12,7 +13,7 @@ import * as fc from "fast-check";
 import { afterEach, describe, expect, it } from "vitest";
 import * as arb from "./arbitraries.js";
 
-const yuga = base.with(bounds, dayOfYear, isLeapYear, chronology, diff);
+const yuga = base.with(bounds, dayOfYear, isLeapYear, chronology, diff, setters);
 
 afterEach(() => {
   yuga.chronology("iso8601");
