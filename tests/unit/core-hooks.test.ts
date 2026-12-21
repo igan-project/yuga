@@ -1,4 +1,3 @@
-import { isoString } from "@/addons/iso-string/index.js";
 import { setters } from "@/addons/setters/index.js";
 import { bounds } from "@/addons/bounds/index.js";
 import { format as formatAddon } from "@/addons/format/index.js";
@@ -39,7 +38,6 @@ type Ids =
   | "bounds"
   | "format"
   | "locales"
-  | "isoString"
   | "setters";
 let yuga = <yugaType.Factory<Ids>>(<unknown>root);
 
@@ -60,7 +58,6 @@ const install = (order: readonly Name[]): void => {
     formatAddon,
     locales,
     lenientParse,
-    isoString,
     setters,
     ...order.map((name) => addons[name])
   ));

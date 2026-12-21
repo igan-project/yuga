@@ -1,7 +1,6 @@
 import { setters } from "@/addons/setters/index.js";
 import { zoneNames } from "@/addons/zone-names/index.js";
 import { get } from "@/addons/get/index.js";
-import { isoString } from "@/addons/iso-string/index.js";
 // cspell:ignore août
 import { bounds } from "@/addons/bounds/index.js";
 import { chronology } from "@/addons/chronology/index.js";
@@ -24,7 +23,6 @@ const yuga = base.with(
   isLeapYear,
   chronology,
   inputs,
-  isoString,
   get,
   zoneNames,
   shift
@@ -42,7 +40,7 @@ const at = (input: string, shifts?: Shifts, zone = "UTC") => yuga.shifted(input,
  */
 const parts = (value: base.Yuga) => [value.year(), value.month(), value.date(), value.hour()];
 
-const iso = (value: base.Yuga<"isoString">) => value.toISOString();
+const iso = (value: base.Yuga) => value.toISOString();
 
 describe("Year", () => {
   it("should name a year after the calendar year it ends in", () => {
@@ -454,7 +452,7 @@ describe("What is shifted", () => {
 
     const narrowed = value.isValid() ? value : null;
     const real: Temporal.ZonedDateTime | undefined = narrowed?.toTemporal();
-    const unshifted: base.Yuga.Valid<"isoString"> | undefined = narrowed?.unshift();
+    const unshifted: base.Yuga.Valid | undefined = narrowed?.unshift();
 
     expect(real?.year).toBe(2024);
     expect(unshifted?.toJSON()).toBe(value.toJSON());
@@ -754,14 +752,14 @@ const fresh = (order: ("chronology" | "weeks" | "shift")[]): typeof yuga =>
     (<unknown>(
       order.reduce(
         (factory, name) => factory.with(addons[name]),
-        base.with(bounds, setters, isoString, zoneNames)
+        base.with(bounds, setters, zoneNames)
       )
     ))
   );
 
 describe("Installing", () => {
   it("should parse with a format while shift is installed", () => {
-    const core = base.with(customParseFormat, shift, isoString);
+    const core = base.with(customParseFormat, shift);
 
     expect(core("2024-05-17 10:20", "YYYY-MM-DD HH:mm").valueOf()).toBe(
       core("2024-05-17T10:20").valueOf()

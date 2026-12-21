@@ -256,10 +256,15 @@ const getters: number[] = [
   day.quarter(),
   day.year(),
 ];
-// @ts-expect-error -- yugajs/addons/iso-string.
-day.toISOString(true);
-// @ts-expect-error -- yugajs/addons/iso-string.
-day.toJSON();
+export const serialized: [string, string, string | null, string] = [
+  day.toISOString(),
+  day.toISOString(true),
+  day.toJSON(),
+  day.toString(),
+];
+// @ts-expect-error -- keepOffset is a boolean.
+day.toISOString("yes");
+export const validJson: string | null = day.isValid() ? day.toJSON() : null;
 // @ts-expect-error -- yugajs/addons/zone-names.
 day.toUTCString();
 // @ts-expect-error -- yugajs/addons/setters: core's `hour` takes no argument.

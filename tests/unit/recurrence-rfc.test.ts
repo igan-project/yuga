@@ -1,9 +1,8 @@
-import { isoString } from "@/addons/iso-string/index.js";
 import { yuga as core } from "@/index.js";
 import { recurrence } from "@/addons/recurrence/index.js";
 import { describe, expect, it } from "vitest";
 
-const yuga = core.with(recurrence, isoString);
+const yuga = core.with(recurrence);
 
 // NOTE: Every example of RFC 5545 section 3.8.5.3 (Recurrence Rule), in its time zone, with the dates
 // it lists. The examples without an end list their first dates, compared with as many.

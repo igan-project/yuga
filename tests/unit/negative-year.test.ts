@@ -1,11 +1,10 @@
-import { isoString } from "@/addons/iso-string/index.js";
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 import { yuga as base } from "@/index.js";
 import { test } from "@fast-check/vitest";
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
-const yuga = base.with(customParseFormat, isoString);
+const yuga = base.with(customParseFormat);
 
 // NOTE: The expected values are built with the `Date` setters and Temporal, not by parsing: WebKit's
 // `Date` reads expanded negative years (`-000001`) as positive ones.

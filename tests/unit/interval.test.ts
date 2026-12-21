@@ -1,7 +1,6 @@
 import { zoneNames } from "@/addons/zone-names/index.js";
 import { get } from "@/addons/get/index.js";
 import { setters } from "@/addons/setters/index.js";
-import { isoString } from "@/addons/iso-string/index.js";
 import { bounds } from "@/addons/bounds/index.js";
 // cspell:ignore mai juin
 import { chronology } from "@/addons/chronology/index.js";
@@ -28,7 +27,6 @@ const yuga = core.with(
   diff,
   bounds,
   rfc2822,
-  isoString,
   setters,
   get,
   zoneNames
@@ -184,7 +182,7 @@ describe("Creating", () => {
   it("should take every pair of start, end and duration, against Luxon", () => {
     const start = "2024-03-09T02:30:00";
     const end = "2024-04-30T10:00:00";
-    const durations: [yugaType.DurationInput, object][] = [
+    const durations: [NonNullable<Parameters<typeof yuga.duration>[0]>, object][] = [
       [{ hours: 30 }, { hours: 30 }],
       [{ days: 1 }, { days: 1 }],
       [
@@ -1732,7 +1730,7 @@ const range = (from: string, to: string) => yuga.interval(from, to);
 const text = (list: readonly yugaType.Interval[]) => list.map((item) => item.toISOString());
 // NOTE: The day in UTC, the rules here start at 09:00Z: in the system's zone (Pago Pago's) it is
 // the day before.
-const days = (list: readonly yugaType.Yuga<"isoString">[]) =>
+const days = (list: readonly yugaType.Yuga[]) =>
   list.map((date) => date.toISOString().slice(8, 10));
 // NOTE: The 09:00 to 11:00 interval of each of the first `count` days.
 const hours = (count: number) =>
@@ -2032,7 +2030,7 @@ describe("Recurrence rules with durations (#302)", () => {
       expect(list).toHaveLength(7);
       for (const item of list) {
         expect(item.end.valueOf()).toBe(
-          item.start.add(<yugaType.Duration>daily.duration).valueOf()
+          item.start.add(<ReturnType<typeof yuga.duration>>daily.duration).valueOf()
         );
       }
     }

@@ -5,10 +5,10 @@ import { format } from "yugajs/addons/format";
  * The year of the Buddhist Era of an instance: its ISO year plus 543, the same in every calendar
  * (`yugajs/addons/chronology`).
  */
-const year = ({ $ }: yuga.Factory<"buddhistEra">, instance: yuga.Yuga<"buddhistEra">): string =>
-  String($.isoWallOf(instance)[0]! + 543);
-
 type Id = "buddhistEra" | "format" | "locales";
+
+const year = ({ $ }: yuga.Factory<Id>, instance: yuga.Yuga): string =>
+  String($.isoWallOf(instance)[0]! + 543);
 
 /**
  * Day.js's `buddhistEra` tokens, the year of the Buddhist Era (the year plus 543):

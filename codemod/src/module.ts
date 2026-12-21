@@ -89,7 +89,6 @@ const dayjsCore = [
   "bounds",
   "format",
   "get",
-  "isoString",
   "lenientParse",
   "rfc2822",
   "setters",

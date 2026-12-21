@@ -5,7 +5,6 @@ import { locales } from "@/addons/locales/index.js";
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 import { duration } from "@/addons/duration/index.js";
 import { durationFormat } from "@/addons/duration-format/index.js";
-import { isoString } from "@/addons/iso-string/index.js";
 import { isDST } from "@/addons/is-dst/index.js";
 import { isLeapYear } from "@/addons/is-leap-year/index.js";
 import { minMax } from "@/addons/min-max/index.js";
@@ -510,14 +509,8 @@ describe("with", () => {
         return add.apply(this, args);
       } as typeof add;
     });
-    const once = base.with(counting, inputs, duration, isoString);
-    const chained = base
-      .with(counting)
-      .with(isLeapYear)
-      .with(inputs)
-      .with(duration)
-      .with(isDST)
-      .with(isoString);
+    const once = base.with(counting, inputs, duration);
+    const chained = base.with(counting).with(isLeapYear).with(inputs).with(duration).with(isDST);
     const run = (factory: typeof once) => {
       calls.length = 0;
       const set = factory("2024-05-15").set({ year: 2025 }).toISOString();
@@ -647,8 +640,8 @@ describe("with", () => {
   });
 
   it("makes the instances of a factory method belong to its factory", () => {
-    const first = base.with(minMax, isoString);
-    const second = base.with(minMax, isoString);
+    const first = base.with(minMax);
+    const second = base.with(minMax);
     const early = first("2024-01-01");
     const late = second("2024-06-01");
 
@@ -722,8 +715,8 @@ describe("with", () => {
   });
 
   it("returns the instances of the receiver's factory, and moves an instance with the factory call", () => {
-    const first = base.with(isLeapYear, diff, isoString);
-    const second = base.with(isDST, isoString);
+    const first = base.with(isLeapYear, diff);
+    const second = base.with(isDST);
     const a = first("2024-05-15T10:00:00Z");
     const moved = second(a);
 
@@ -1263,6 +1256,63 @@ describe("Temporal conversions", () => {
     expect(+yuga(instance.toTemporal())).toBe(+instance);
     expect(+yuga(instance.toInstant())).toBe(+instance);
     expect(+yuga(instance.toPlainDate())).toBe(+instance.startOf("day"));
+  });
+});
+
+describe("toISOString, toJSON and toString", () => {
+  it("should write the UTC ISO string with milliseconds", () => {
+    expect(base.utc("2024-05-15T10:20:30.040").toISOString()).toBe("2024-05-15T10:20:30.040Z");
+    expect(base.tz("2024-05-15 10:20", "Asia/Tokyo").toISOString()).toBe(
+      "2024-05-15T01:20:00.000Z"
+    );
+    expect(base(0).toISOString()).toBe("1970-01-01T00:00:00.000Z");
+  });
+
+  it("should write signed, padded years like Date", () => {
+    expect(base(Date.UTC(-1, 0, 1)).toISOString()).toBe(new Date(Date.UTC(-1, 0, 1)).toISOString());
+    expect(base(8.64e15).toISOString()).toBe(new Date(8.64e15).toISOString());
+    expect(base(-8.64e15).toISOString()).toBe(new Date(-8.64e15).toISOString());
+  });
+
+  it("should keep the offset with keepOffset", () => {
+    expect(base.tz("2024-05-15 12:00", "Europe/Paris").toISOString(true)).toBe(
+      "2024-05-15T12:00:00.000+02:00"
+    );
+    expect(base.tz("2024-05-15 12:00", "America/New_York").toISOString(true)).toBe(
+      "2024-05-15T12:00:00.000-04:00"
+    );
+  });
+
+  it("should be Invalid Date, not a throw, when invalid", () => {
+    expect(base("garbage").toISOString()).toBe("Invalid Date");
+    expect(base("garbage").toISOString(true)).toBe("Invalid Date");
+  });
+
+  it("should serialize to JSON, null when invalid", () => {
+    expect(JSON.stringify({ at: base.utc("2024-05-15") })).toBe(
+      '{"at":"2024-05-15T00:00:00.000Z"}'
+    );
+    expect(base("garbage").toJSON()).toBeNull();
+    expect(JSON.stringify(base("garbage"))).toBe("null");
+  });
+
+  it("should write toString with the numeric offset, never the zone's name", () => {
+    expect(String(base.tz("2026-12-21 10:00", "Asia/Jerusalem"))).toBe(
+      "Mon Dec 21 2026 10:00:00 GMT+0200"
+    );
+    expect(`${base.tz("2024-05-15 12:00", "America/New_York")}`).toBe(
+      "Wed May 15 2024 12:00:00 GMT-0400"
+    );
+    expect(base.tz(Date.UTC(-1, 0, 1), "UTC").toString()).toBe(
+      "Fri Jan 01 -0001 00:00:00 GMT+0000"
+    );
+    expect(base("garbage").toString()).toBe("Invalid Date");
+  });
+
+  it("should write toString the same as Date up to the zone's name, in the system's zone", () => {
+    for (const value of [0, Date.UTC(2024, 4, 15, 10, 20, 30), Date.UTC(2026, 11, 21)]) {
+      expect(base(value).toString()).toBe(new Date(value).toString().replace(/ \(.*\)$/, ""));
+    }
   });
 });
 

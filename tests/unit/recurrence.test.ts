@@ -1,6 +1,5 @@
 import { zoneNames } from "@/addons/zone-names/index.js";
 import { get } from "@/addons/get/index.js";
-import { isoString } from "@/addons/iso-string/index.js";
 // cspell:ignore BYEASTER VEVENT VTODO VALARM valarm nrrule lundi Dezember Dienstag Monate dimanche jeudi vendredi février juillet août avril décembre novembre octobre septembre mois semaine semaines chaque tous toutes fois partir jusqu totext مارس شهران ديسمبر الثلاثاء März مايو juin dans WEEKNO SETPOS
 import { chronology } from "@/addons/chronology/index.js";
 import {
@@ -119,7 +118,7 @@ const rare = (period: number): CustomChronology => {
 let reads = 0;
 
 const yuga = core
-  .with(recurrence, durations, chronology, inputs, isoString, get, zoneNames)
+  .with(recurrence, durations, chronology, inputs, get, zoneNames)
   .with(customChronology, {
     calendars: {
       "flat-360": flat(12, 30),
@@ -9394,8 +9393,8 @@ describe("recurrence isolation between factories", () => {
 });
 
 describe("recurrence with instances of another factory", () => {
-  const first = core.with(recurrence, isoString);
-  const second = core.with(recurrence, isoString);
+  const first = core.with(recurrence);
+  const second = core.with(recurrence);
 
   it("returns every date in the factory of the rule when its start is from another factory", () => {
     const start = second("2024-05-01T10:00Z");

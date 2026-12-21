@@ -222,7 +222,7 @@ declare module "yugajs" {
 
 // NOTE: The factory of a duration, the class is shared by every factory (`$f` of `duration`).
 const factoryOf = (
-  value: yugaType.Duration<"duration" | "locales">
+  value: yugaType.Duration<"duration">
 ): yugaType.Factory<"duration" | "locales"> =>
   (<{ $f: yugaType.Factory<"duration" | "locales"> }>(<unknown>value)).$f;
 

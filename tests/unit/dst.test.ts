@@ -1,5 +1,4 @@
 import { setters } from "@/addons/setters/index.js";
-import { isoString } from "@/addons/iso-string/index.js";
 import { format as formatAddon } from "@/addons/format/index.js";
 import { bounds } from "@/addons/bounds/index.js";
 import { diff } from "@/addons/diff/index.js";
@@ -10,7 +9,7 @@ import { describe, expect, it, vi } from "vitest";
 import { defineDstSuite } from "./dst-checks.js";
 import { useSystemZone } from "./helpers.js";
 
-const yuga = base.with(bounds, customParseFormat, diff, formatAddon, locales, isoString, setters);
+const yuga = base.with(bounds, customParseFormat, diff, formatAddon, locales, setters);
 
 // NOTE: The checks against Temporal in time zones other than the system's (`yuga.tz`), the system's
 // time zone runs the same ones in `dst-system.test.ts` (Node.js only).

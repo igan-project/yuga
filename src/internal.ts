@@ -296,12 +296,12 @@ export const fromEpoch = (
  */
 const cycle = 12_622_780_800_000;
 
-type OffsetWindow = [start: number, end: number, offset: number];
-
 /**
  * The unit fields `fieldsAt` gives, as a tuple: the wall clock (`Wall`) and the day of the week.
  */
-export type Fields = [...Wall, d: number];
+type Fields = [...Wall, d: number];
+
+type OffsetWindow = [start: number, end: number, offset: number];
 
 /**
  * The offsets a time zone had and the epochs they apply to (between two transitions), by the bucket

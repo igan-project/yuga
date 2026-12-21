@@ -1,4 +1,3 @@
-import { isoString } from "@/addons/iso-string/index.js";
 import { lenientParse } from "@/addons/lenient-parse/index.js";
 import { rfc2822 } from "@/addons/rfc2822/index.js";
 import { format as formatAddon } from "@/addons/format/index.js";
@@ -15,7 +14,7 @@ import moment from "moment";
 import { describe, expect, it, onTestFinished } from "vitest";
 import { useSystemZone } from "./helpers.js";
 
-const withZone = base.with(locales, formatAddon, lenientParse, rfc2822, parseZone, isoString);
+const withZone = base.with(locales, formatAddon, lenientParse, rfc2822, parseZone);
 const yuga = withZone;
 
 const pad = (value: number) => String(value).padStart(2, "0");

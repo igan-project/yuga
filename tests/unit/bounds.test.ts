@@ -1,11 +1,10 @@
-import { isoString } from "@/addons/iso-string/index.js";
 import { bounds } from "@/addons/bounds/index.js";
 import { format } from "@/addons/format/index.js";
 import { isBetween } from "@/addons/is-between/index.js";
 import { yuga as base } from "@/index.js";
 import { describe, expect, it } from "vitest";
 
-const yuga = base.with(bounds, format, isoString);
+const yuga = base.with(bounds, format);
 
 const methods = [
   "startOf",

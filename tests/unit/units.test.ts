@@ -1,6 +1,5 @@
 import { setters } from "@/addons/setters/index.js";
 import { get } from "@/addons/get/index.js";
-import { isoString } from "@/addons/iso-string/index.js";
 import { bounds } from "@/addons/bounds/index.js";
 import { diff } from "@/addons/diff/index.js";
 import { locales } from "@/addons/locales/index.js";
@@ -19,7 +18,7 @@ import { describe, expect, it } from "vitest";
 import * as arb from "./arbitraries.js";
 import { useSystemZone } from "./helpers.js";
 
-const yuga = base.with(bounds, customParseFormat, inputs, diff, locales, get, isoString, setters);
+const yuga = base.with(bounds, customParseFormat, inputs, diff, locales, get, setters);
 
 dayjs.extend(isoWeek);
 dayjs.extend(quarterOfYear);

@@ -768,8 +768,8 @@ export const duration: Addon<undefined, Id> = defineAddon<undefined, Id>(
     const Own = { Duration: class extends Duration {} }.Duration;
 
     Own.prototype.$f = yuga;
-    yuga.duration = (input, unit) => new Own(input, unit, yuga.locale(), yuga);
-    yuga.isDuration = (value): value is yugaType.Duration => value instanceof Duration;
+    yuga.duration = (input, unit) => <never>new Own(input, unit, yuga.locale(), yuga);
+    yuga.isDuration = ((value: unknown) => value instanceof Duration) as never;
 
     // NOTE: A duration of another factory is copied with its parts as this factory's own before an
     // instance moves by it, the handler is the class's (see `handlers` below).

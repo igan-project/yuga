@@ -58,7 +58,7 @@ export default defineConfig({
           duration: ["locales", "setters"],
           "duration-format": ["duration", "locales", "setters"],
           format: ["locales"],
-          interval: ["duration", "diff", "bounds", "format", "setters", "iso-string"],
+          interval: ["duration", "diff", "bounds", "format", "setters"],
           "is-between": ["bounds"],
           "locale-data": ["format"],
           "localized-format": ["format"],

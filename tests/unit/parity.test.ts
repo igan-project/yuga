@@ -1,5 +1,4 @@
 import { zoneNames } from "@/addons/zone-names/index.js";
-import { isoString } from "@/addons/iso-string/index.js";
 import { get } from "@/addons/get/index.js";
 import { setters } from "@/addons/setters/index.js";
 import { bounds } from "@/addons/bounds/index.js";
@@ -11,7 +10,7 @@ import moment from "moment";
 import { describe, expect, it, vi } from "vitest";
 import { useSystemZone } from "./helpers.js";
 
-const yuga = base.with(bounds, lenientParse, setters, get, isoString, zoneNames);
+const yuga = base.with(bounds, lenientParse, setters, get, zoneNames);
 
 dayjs.extend(utc);
 

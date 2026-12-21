@@ -1,5 +1,4 @@
 import { zoneNames } from "@/addons/zone-names/index.js";
-import { isoString } from "@/addons/iso-string/index.js";
 import { get } from "@/addons/get/index.js";
 import { setters } from "@/addons/setters/index.js";
 // cspell:ignore rgsa Pago אייר
@@ -34,7 +33,6 @@ const yuga = base.with(
   relativeTime,
   preciseDiff,
   diff,
-  isoString,
   get,
   setters,
   zoneNames

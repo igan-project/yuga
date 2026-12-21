@@ -38,7 +38,6 @@ import {
   format,
   get,
   inputs,
-  isoString,
   lenientParse,
   relativeTime,
   rfc2822,
@@ -47,19 +46,7 @@ import {
 } from "yugajs/addons";
 
 export const yuga = base
-  .with(
-    diff,
-    bounds,
-    format,
-    get,
-    isoString,
-    lenientParse,
-    rfc2822,
-    setters,
-    zoneNames,
-    duration,
-    inputs
-  )
+  .with(diff, bounds, format, get, lenientParse, rfc2822, setters, zoneNames, duration, inputs)
   .with(relativeTime, { thresholds: [] });
 export type Yuga = ReturnType<typeof yuga>;
 ```
@@ -81,9 +68,9 @@ export type Yuga = ReturnType<typeof yuga>;
 - Every project that uses Day.js gets a module, even with no `extend` (next to the first file that
   uses Day.js, or at `--module`). It always installs the addons that cover Day.js's core API, which
   is addons in yugajs: `diff`, `bounds` (`startOf`, `endOf`, `isBefore`...), `format` (it installs
-  `locales`, so a locale switched by a tag needs nothing more), `get`, `isoString`, `lenientParse`
+  `locales`, so a locale switched by a tag needs nothing more), `get`, `lenientParse`
   (`2024/05/15` and the other loose forms), `rfc2822`, `setters` (`set`, `hour(5)`) and `zoneNames`
-  (`toString`, `toUTCString`, `offsetName`). They are listed first, then the addons of the `extend`
+  (the zone's name in `toString`, `toUTCString`, `offsetName`). They are listed first, then the addons of the `extend`
   calls.
 - A config is copied as written: if it uses a local variable, the module has to import it.
 

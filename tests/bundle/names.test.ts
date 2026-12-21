@@ -1,6 +1,5 @@
 import { Yuga, yuga } from "yugajs";
 import { duration } from "yugajs/addons/duration";
-import { isoString } from "yugajs/addons/iso-string";
 import { locales } from "yugajs/addons/locales";
 import { zoneNames } from "yugajs/addons/zone-names";
 import { inspect } from "node:util";
@@ -31,16 +30,15 @@ describe("Names the minifier keeps", () => {
   });
 
   it("should convert to a string like a Date", () => {
-    const named = yuga.with(isoString, zoneNames);
+    const named = yuga.with(zoneNames);
     const value = named.utc("2024-05-15T10:20:30.040");
 
+    expect(String(yuga.utc("2024-05-15T10:20:30.040"))).toBe("Wed May 15 2024 10:20:30 GMT+0000");
     expect(String(value)).toBe("Wed May 15 2024 10:20:30 GMT+0000 (Coordinated Universal Time)");
     expect(`${value}`).toBe(value.toString());
     expect(String(named("garbage"))).toBe("Invalid Date");
     expect(JSON.stringify({ at: value })).toBe('{"at":"2024-05-15T10:20:30.040Z"}');
     expect(JSON.stringify(named("garbage"))).toBe("null");
-    // NOTE: Core has neither, an instance is a plain object to `String`.
-    expect(String(instance)).toBe("[object Object]");
   });
 
   it("should be a plain object to Object.prototype.toString", () => {
@@ -70,7 +68,7 @@ describe("Names the minifier keeps", () => {
       `constructor $v $T q w $isYugaClass clone add subtract isValid
         tz utc local isUTC
         daysInMonth utcOffset unix toDate toTemporal toInstant
-        toPlainDate valueOf
+        toPlainDate valueOf toISOString toJSON toString
         y M D d h m s ms
         millisecond second minute hour day week date month quarter year`
         .split(/\s+/)
@@ -125,7 +123,7 @@ describe("Errors", () => {
     expect(invalid.toTemporal()).toBeNull();
     expect(invalid.toInstant()).toBeNull();
     expect(invalid.toPlainDate()).toBeNull();
-    expect(yuga.with(isoString)("garbage").toISOString()).toBe("Invalid Date");
+    expect(yuga("garbage").toISOString()).toBe("Invalid Date");
   });
 
   it("should be invalid, not throw, for an unknown time zone", () => {

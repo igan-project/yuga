@@ -1,4 +1,3 @@
-import { isoString } from "@/addons/iso-string/index.js";
 // cspell:ignore rrulestr WEEKNO SETPOS
 import { yuga as core, type yuga as yugaType } from "@/index.js";
 import { recurrence } from "@/addons/recurrence/index.js";
@@ -7,7 +6,7 @@ import { rrulestr } from "rrule";
 import { RRuleTemporal } from "rrule-temporal";
 import { describe, expect, it } from "vitest";
 
-const yuga = core.with(recurrence, isoString);
+const yuga = core.with(recurrence);
 
 // NOTE: Random rules against rrule-temporal (and rrule.js in UTC): every frequency and `BY*` part,
 // `COUNT`, time zones with DST, negative indices, `BYSETPOS` and leap years. Only the combinations
@@ -180,7 +179,7 @@ const candidatesNearGap = (
 /**
  * Our occurrences as ISO strings. A safety cap ends them early, it doesn't throw.
  */
-const ours = (read: () => (yugaType.Yuga<"isoString"> | null)[]): string[] =>
+const ours = (read: () => (yugaType.Yuga | null)[]): string[] =>
   read().map((date) => (date ? date.toISOString() : "null"));
 
 /**

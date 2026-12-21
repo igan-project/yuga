@@ -1,6 +1,7 @@
 import {
   classOf,
   daysInMonth,
+  fieldsAt,
   fieldsOf,
   fromEpoch,
   isYuga,
@@ -18,6 +19,7 @@ import {
 } from "./internal.js";
 import { valueOfAdd } from "./manipulate.js";
 import { coreMethods, defined, methodsOf } from "./methods.js";
+import { dateYear, dayName, monthName } from "./date-text.js";
 import { isoYear, offsetString, pad } from "./text.js";
 import { createUtils, setDefaultZone, type Settings } from "./utils.js";
 
@@ -25,6 +27,34 @@ import { createUtils, setDefaultZone, type Settings } from "./utils.js";
  * The offset of an instance in seconds east of UTC, cached along with its fields.
  */
 const secondsOf = (instance: yuga.Yuga): number => fieldsOf(instance)[8]!;
+
+/**
+ * The days since the Unix Epoch of the last `toISOString`, and its `YYYY-MM-DD`.
+ */
+let isoDay = NaN;
+let isoDate = "";
+
+/**
+ * The UTC ISO string of an epoch, "Invalid Date" for `NaN`.
+ */
+const utcString = (epoch: number): string => {
+  const day = Math.floor(epoch / 864e5);
+  const time = epoch - day * 864e5;
+
+  // NOTE: perf, `Date#toISOString` is slow in V8. The date of the last day is cached and the time
+  // is plain arithmetic. Invalid instances are "Invalid Date" (`Date` and Day.js throw a
+  // `RangeError`).
+  if (day !== isoDay) {
+    const [year, month, date] = fieldsAt(epoch, "UTC");
+
+    if (year! !== year!) return "Invalid Date";
+
+    isoDay = day;
+    isoDate = `${isoYear(year!)}-${pad(month! + 1)}-${pad(date!)}`;
+  }
+
+  return `${isoDate}T${pad(~~(time / 36e5))}:${pad(~~(time / 6e4) % 60)}:${pad(~~(time / 1e3) % 60)}.${pad(time % 1e3, 3)}Z`;
+};
 
 /**
  * An instance at a fixed offset (see `Yuga#utcOffset`).
@@ -406,6 +436,32 @@ export class Yuga {
 
   valueOf(): number {
     return this.$e;
+  }
+
+  toISOString(keepOffset?: boolean): string {
+    // NOTE: At the offset in whole minutes, the wall clock moves by it so the string is the same
+    // moment (Moment.js's). Apart from the UTC string, which is the hot path.
+    if (keepOffset && this.$v) {
+      const minutes = Math.trunc(secondsOf(this) / 60);
+
+      return utcString(this.$e + minutes * 6e4).slice(0, -1) + offsetString(minutes, ":");
+    }
+
+    return utcString(this.$e);
+  }
+
+  toJSON(): string | null {
+    return this.$v ? this.toISOString() : null;
+  }
+
+  toString(): string {
+    // NOTE: Built from the fields of the real moment, not the instance's (another calendar,
+    // `shift`), with the numeric offset instead of the name, so it's the same in every engine.
+    const [y, M, D, h, m, s, , d, seconds] = fieldsAt(this.$e, this.$z);
+
+    return this.$v
+      ? `${dayName(d!)} ${monthName(M!)} ${pad(D!)} ${dateYear(y!)} ${pad(h!)}:${pad(m!)}:${pad(s!)} GMT${offsetString(seconds! / 60, "")}`
+      : "Invalid Date";
   }
 }
 
@@ -859,6 +915,34 @@ declare namespace yuga {
      * NOTE: Equivalent to `yuga().toDate().valueOf()`, `NaN` when invalid.
      */
     valueOf(): number;
+
+    /**
+     * Formats to an ISO 8601 string in UTC with milliseconds (`"2024-05-15T10:00:00.000Z"`), or at
+     * the instance's own offset with `keepOffset` (`"2024-05-15T12:00:00.000+02:00"`, Moment.js's
+     * `toISOString(true)`).
+     *
+     * NOTE: Equivalent to `yuga().toDate().toISOString()`, `"Invalid Date"` when invalid (`Date`
+     * and Day.js throw a `RangeError`). For the time zone too, RFC 9557's
+     * `"2024-05-15T12:00:00+02:00[Europe/Paris]"`, use `toTemporal().toString()`: `yuga()` parses
+     * it back to the same instance.
+     */
+    toISOString(keepOffset?: boolean): string;
+
+    /**
+     * Serializes to the ISO 8601 string of `toISOString()`, or `null` when invalid (used by
+     * `JSON.stringify`).
+     */
+    toJSON(): string | null;
+
+    /**
+     * Formats to a string in the instance's time zone with its numeric offset (`"Wed May 15 2024
+     * 06:00:00 GMT-0400"`), the same in every engine, "Invalid Date" when invalid.
+     *
+     * NOTE: Like `Date#toString` without the zone's name in parentheses (that is
+     * `yugajs/addons/zone-names`, which adds it: `"Wed May 15 2024 06:00:00 GMT-0400 (Eastern
+     * Daylight Time)"`). Day.js returns the UTC string instead, see `toUTCString` of the addon.
+     */
+    toString(): string;
   }
 
   /**
@@ -880,6 +964,7 @@ declare namespace yuga {
       toTemporal(): Temporal.ZonedDateTime;
       toInstant(): Temporal.Instant;
       toPlainDate(): Temporal.PlainDate;
+      toJSON(): string;
       // NOTE: The overrides first: they are the overloads a call tries first.
     } & Kinds<Ids, "Valid"> &
       Yuga<Ids>;

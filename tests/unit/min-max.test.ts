@@ -1,5 +1,4 @@
 import { zoneNames } from "@/addons/zone-names/index.js";
-import { isoString } from "@/addons/iso-string/index.js";
 import { yuga as base } from "@/index.js";
 import { minMax } from "@/addons/min-max/index.js";
 import dayjs from "dayjs";
@@ -174,8 +173,8 @@ describe("minMax across factories", () => {
 });
 
 describe("min and max with instances of another factory", () => {
-  const first = base.with(minMax, isoString);
-  const second = base.with(minMax, isoString);
+  const first = base.with(minMax);
+  const second = base.with(minMax);
 
   it("returns an instance of the factory it is called on", () => {
     const early = second("2024-01-01T00:00Z");

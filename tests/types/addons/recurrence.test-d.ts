@@ -311,7 +311,6 @@ test("addons/recurrence with interval types", () => {
       | "format"
       | "locales"
       | "setters"
-      | "isoString"
     >[]
   >();
   // Each addon alone, in either order.

@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 /**
  * Everything observable about an instance: its state, its unit fields and its outputs.
  */
-const snapshot = (instance: yuga.Yuga<"format" | "isoString">) => ({
+const snapshot = (instance: yuga.Yuga<"format">) => ({
   state: [instance.$e, instance.$z, instance.$l, instance.$v],
   fields: [
     instance.y,
@@ -37,15 +37,7 @@ export const describeSanity = (module: typeof Module, addons: Addon<undefined, a
   // that has them, core's own is `base`.
   const base = module.yuga;
   const yuga = base.with<
-    | "augment"
-    | "bounds"
-    | "diff"
-    | "format"
-    | "get"
-    | "isoString"
-    | "locales"
-    | "setters"
-    | "zoneNames"
+    "augment" | "bounds" | "diff" | "format" | "get" | "locales" | "setters" | "zoneNames"
   >(...addons);
 
   /**
@@ -114,7 +106,7 @@ export const describeSanity = (module: typeof Module, addons: Addon<undefined, a
     name: string,
     call: (
       instance: yuga.Yuga<
-        "bounds" | "diff" | "format" | "get" | "isoString" | "locales" | "setters" | "zoneNames"
+        "bounds" | "diff" | "format" | "get" | "locales" | "setters" | "zoneNames"
       >
     ) => unknown,
     kind: Kind,
@@ -143,7 +135,7 @@ export const describeSanity = (module: typeof Module, addons: Addon<undefined, a
         string,
         (
           instance: yuga.Yuga<
-            "bounds" | "diff" | "format" | "get" | "isoString" | "locales" | "setters" | "zoneNames"
+            "bounds" | "diff" | "format" | "get" | "locales" | "setters" | "zoneNames"
           >
         ) => unknown,
         Kind,
@@ -287,8 +279,11 @@ export const describeSanity = (module: typeof Module, addons: Addon<undefined, a
         "second",
         "subtract",
         "toDate",
+        "toISOString",
         "toInstant",
+        "toJSON",
         "toPlainDate",
+        "toString",
         "toTemporal",
         "tz",
         "unix",
@@ -504,8 +499,10 @@ export const describeSanity = (module: typeof Module, addons: Addon<undefined, a
       const instance = yuga.tz("2024-05-15 10:20:30.040", "Asia/Kathmandu");
 
       expect(instance.toString()).toBe("Wed May 15 2024 10:20:30 GMT+0545 (Nepal Time)");
-      // NOTE: Core has no string outputs, they are addons.
-      expect(String(base.tz("2024-05-15 10:20:30.040", "Asia/Kathmandu"))).toBe("[object Object]");
+      // NOTE: Core's own `toString` has the offset where the name is.
+      expect(String(base.tz("2024-05-15 10:20:30.040", "Asia/Kathmandu"))).toBe(
+        "Wed May 15 2024 10:20:30 GMT+0545"
+      );
       expect(instance.toUTCString()).toBe("Wed, 15 May 2024 04:35:30 GMT");
       expect(instance.toISOString()).toBe("2024-05-15T04:35:30.040Z");
       expect(instance.format()).toBe("2024-05-15T10:20:30+05:45");

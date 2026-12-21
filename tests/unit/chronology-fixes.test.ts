@@ -1,4 +1,3 @@
-import { isoString } from "@/addons/iso-string/index.js";
 import { chronology } from "@/addons/chronology/index.js";
 import { diff } from "@/addons/diff/index.js";
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
@@ -9,15 +8,7 @@ import { recurrence } from "@/addons/recurrence/index.js";
 import { afterEach, describe, expect, it } from "vitest";
 import { useSystemZone } from "./helpers.js";
 
-const yuga = base.with(
-  weeks,
-  customParseFormat,
-  chronology,
-  recurrence,
-  localizedFormat,
-  diff,
-  isoString
-);
+const yuga = base.with(weeks, customParseFormat, chronology, recurrence, localizedFormat, diff);
 
 afterEach(() => {
   yuga.chronology("iso8601");

@@ -6,15 +6,7 @@ import { recurrence } from "yugajs/addons/recurrence";
 
 const yuga = base.with(interval);
 
-type Ids =
-  | "interval"
-  | "duration"
-  | "diff"
-  | "bounds"
-  | "format"
-  | "locales"
-  | "setters"
-  | "isoString";
+type Ids = "interval" | "duration" | "diff" | "bounds" | "format" | "locales" | "setters";
 type Interval = yugaType.Interval<Ids>;
 type Instance = yugaType.Yuga<Ids>;
 
@@ -140,28 +132,12 @@ test("addons/interval types, the ends and the intervals made from one are the fa
 
   expectTypeOf(range.start).toEqualTypeOf<
     yugaType.Yuga<
-      | "interval"
-      | "duration"
-      | "diff"
-      | "bounds"
-      | "inputs"
-      | "format"
-      | "locales"
-      | "setters"
-      | "isoString"
+      "interval" | "duration" | "diff" | "bounds" | "inputs" | "format" | "locales" | "setters"
     >
   >();
   expectTypeOf(range.end.add({ days: 1 })).toEqualTypeOf<
     yugaType.Yuga<
-      | "interval"
-      | "duration"
-      | "diff"
-      | "bounds"
-      | "inputs"
-      | "format"
-      | "locales"
-      | "setters"
-      | "isoString"
+      "interval" | "duration" | "diff" | "bounds" | "inputs" | "format" | "locales" | "setters"
     >
   >();
   expectTypeOf(range.splitBy(1, "day")).toEqualTypeOf<(typeof range)[]>();
@@ -170,28 +146,12 @@ test("addons/interval types, the ends and the intervals made from one are the fa
   expectTypeOf(f.interval.merge([range])).toEqualTypeOf<(typeof range)[]>();
   expectTypeOf([...range.iterate(1, "day")]).toEqualTypeOf<
     yugaType.Yuga<
-      | "interval"
-      | "duration"
-      | "diff"
-      | "bounds"
-      | "inputs"
-      | "format"
-      | "locales"
-      | "setters"
-      | "isoString"
+      "interval" | "duration" | "diff" | "bounds" | "inputs" | "format" | "locales" | "setters"
     >[]
   >();
   expectTypeOf(range.duration()).toEqualTypeOf<
     yugaType.Duration<
-      | "interval"
-      | "duration"
-      | "diff"
-      | "bounds"
-      | "inputs"
-      | "format"
-      | "locales"
-      | "setters"
-      | "isoString"
+      "interval" | "duration" | "diff" | "bounds" | "inputs" | "format" | "locales" | "setters"
     >
   >();
   // @ts-expect-error -- the plain factory's array input is the inputs addon's.
@@ -218,7 +178,6 @@ test("addons/interval types, rules read their occurrences as intervals with recu
       | "format"
       | "locales"
       | "setters"
-      | "isoString"
     >[]
   >();
   // @ts-expect-error -- the recurrence addon alone has no `intervals`.

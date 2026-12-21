@@ -1,6 +1,5 @@
 import { setters } from "@/addons/setters/index.js";
 import { get } from "@/addons/get/index.js";
-import { isoString } from "@/addons/iso-string/index.js";
 import { bounds } from "@/addons/bounds/index.js";
 import { diff } from "@/addons/diff/index.js";
 import { locales } from "@/addons/locales/index.js";
@@ -17,17 +16,7 @@ import { describe, expect, it, vi } from "vitest";
 import * as arb from "./arbitraries.js";
 import { temporalCache as cache } from "./helpers.js";
 
-const yuga = base.with(
-  bounds,
-  customParseFormat,
-  inputs,
-  diff,
-  locales,
-  zoneNames,
-  get,
-  isoString,
-  setters
-);
+const yuga = base.with(bounds, customParseFormat, inputs, diff, locales, zoneNames, get, setters);
 // NOTE: The class of the factory's instances, the root class has none of its addons.
 const Yuga = <Types.YugaClass>yuga().constructor;
 
@@ -332,9 +321,9 @@ describe("Temporal", () => {
       expect(yuga("0050-01-01").month()).toBe(0);
       expect(yuga("0005-06-15 10:20").year()).toBe(5);
       expect(yuga("0050-01-01", "YYYY-MM-DD").year()).toBe(50);
-      expect(
-        (<Types.Yuga<"isoString">>new Yuga({ parsable: "0050-01-01", utc: true })).toISOString()
-      ).toBe("0050-01-01T00:00:00.000Z");
+      expect((<Types.Yuga>new Yuga({ parsable: "0050-01-01", utc: true })).toISOString()).toBe(
+        "0050-01-01T00:00:00.000Z"
+      );
       expect(yuga(zoned).set("year", 50).year()).toBe(50);
     });
 

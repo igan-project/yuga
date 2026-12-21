@@ -27,10 +27,9 @@ describe("Importing has no side effects", () => {
   >run(`
     import { yuga as core, Yuga } from "yugajs";
     import { format } from "yugajs/addons/format";
-    import { isoString } from "yugajs/addons/iso-string";
 
     // NOTE: The factory the snapshot and the formats read (format and locales are addons).
-    const yuga = core.with(format, isoString);
+    const yuga = core.with(format);
 
     // NOTE: What an app can observe of the library and the platform: the names (and kinds) of what
     // core, the instances and the built-ins have.

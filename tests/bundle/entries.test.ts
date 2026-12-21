@@ -40,18 +40,15 @@ const iso = (days: number) => {
 };
 
 describe("Addons", () => {
-  // NOTE: The first ones, the other entries write their results with `toISOString` and `set`.
-  it("iso-string: toISOString and toJSON", async () => {
-    expect("toISOString" in utc("2024-05-15")).toBe(false);
-
-    await load("iso-string", "isoString");
-
+  // NOTE: Core's own, the other entries write their results with `toISOString` and `set`.
+  it("core: toISOString, toJSON and toString", () => {
     expect(utc("2024-05-15T10:20:30.040").toISOString()).toBe("2024-05-15T10:20:30.040Z");
     expect(utc("2024-05-15T10:20:30").toISOString(true)).toBe(
       "2024-05-15T10:20:30.000Z".slice(0, -1) + "+00:00"
     );
     expect(JSON.stringify({ at: utc("2024-05-15") })).toBe('{"at":"2024-05-15T00:00:00.000Z"}');
     expect(utc("garbage").toJSON()).toBeNull();
+    expect(String(utc("2024-05-15T10:20:30"))).toBe("Wed May 15 2024 10:20:30 GMT+0000");
   });
 
   it("setters: set and the setter forms of the units", async () => {

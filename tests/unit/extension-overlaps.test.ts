@@ -1,4 +1,3 @@
-import { isoString } from "@/addons/iso-string/index.js";
 // NOTE: Addons that meet: two of the same name, and the ones that read the date of an instance
 // in another calendar (`yugajs/addons/chronology`). Each test builds a factory with `with`, in every
 // order: none depends on the order.
@@ -207,7 +206,7 @@ describe("other addons in another calendar", () => {
   });
 
   it("should parse a week of a year in the calendar's year", () => {
-    const yuga = base.with(customParseFormat, weeks, chronology, isoString);
+    const yuga = base.with(customParseFormat, weeks, chronology);
 
     // NOTE: The week is the locale's week of the ISO date, the year the calendar's: week 10 from the
     // 1st of Farvardin 1403 (2024-03-20, a Wednesday) is the Wednesday of week 10 of 2024.

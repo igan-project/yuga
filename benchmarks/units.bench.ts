@@ -3,7 +3,6 @@ import timezone from "dayjs/plugin/timezone.js";
 import isoWeek from "dayjs/plugin/isoWeek.js";
 import quarterOfYear from "dayjs/plugin/quarterOfYear.js";
 import { get as getAddon } from "yugajs/addons/get";
-import { isoString } from "yugajs/addons/iso-string";
 import { setters } from "yugajs/addons/setters";
 import { describe, test } from "vitest";
 import {
@@ -19,7 +18,7 @@ import {
 
 const { yuga: base, DateTime, dayjs, moment } = libraries;
 // NOTE: The setters, `get()` and the ISO string are addons, core has none of them.
-const yuga = base.with(getAddon, isoString, setters);
+const yuga = base.with(getAddon, setters);
 const {
   TZDate,
   getDate,

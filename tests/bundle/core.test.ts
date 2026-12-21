@@ -25,7 +25,7 @@ const scripts = distScripts();
 const dependents = scripts.filter(
   (file) =>
     file !== "dist/index.js" &&
-    !/^dist\/(internal|text|manipulate|methods)-[0-9a-f]+\.js$/.test(file)
+    !/^dist\/(internal|text|date-text|manipulate|methods)-[0-9a-f]+\.js$/.test(file)
 );
 
 const edges = dependents.flatMap((file) =>
@@ -59,7 +59,7 @@ const chunksOf = (from: string) =>
 
 describe("One copy of core", () => {
   it("should import core and other entries by their package subpath, or a chunk by its path", () => {
-    expect(entries).toHaveLength(1 + 43 + 1);
+    expect(entries).toHaveLength(1 + 42 + 1);
     expect(scripts).toContain("dist/addons/index.js");
 
     const specifiers = dependents.flatMap((file) =>

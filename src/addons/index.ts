@@ -31,7 +31,6 @@ export { isDST } from "./is-dst/index.js";
 export { isLeapYear } from "./is-leap-year/index.js";
 export { isToday } from "./is-today/index.js";
 export { iso } from "./iso/index.js";
-export { isoString } from "./iso-string/index.js";
 export { localeData } from "./locale-data/index.js";
 export { lenientParse } from "./lenient-parse/index.js";
 export { locales } from "./locales/index.js";
