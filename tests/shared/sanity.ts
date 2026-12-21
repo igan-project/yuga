@@ -620,7 +620,12 @@ export const describeSanity = (
 
   describe("Exports", () => {
     it("should export the factory and the class by name", () => {
-      expect(Object.keys(module).toSorted()).toEqual(["Yuga", "defineAddon", "yuga"]);
+      // NOTE: The build's `index.js` also exports bindings that addons import (`$ab`), not API.
+      expect(
+        Object.keys(module)
+          .filter((name) => !/^\$[a-zA-Z]{1,3}$/.test(name))
+          .toSorted()
+      ).toEqual(["Yuga", "defineAddon", "yuga"]);
       expect(module.yuga).toBe(base);
       expect(module.Yuga).toBe(Yuga);
       expect(module.yuga.isYuga(new module.Yuga({ parsable: 0 }))).toBe(true);
