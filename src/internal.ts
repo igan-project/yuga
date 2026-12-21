@@ -745,6 +745,10 @@ export const weekOfYear = (instance: yuga.Yuga, weekStart: number, minimalDays: 
  * C (`week()` goes from 5 to 14 ns). The last value, near a transition (see `boundsOf`), is `false`
  * rather than `0`: V8 then keeps the array as plain values, and moves the caches it meets to plain
  * values too, which still hold small integers.
+ *
+ * NOTE: It is typed `number[]`, the type of every fields cache, though its last value is `false`:
+ * that slot is only ever read as a number (a falsy one) or replaced, and a type with the boolean
+ * would need a cast at each of the readers.
  */
 const invalidFields = <number[]>(<unknown>[NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, false]);
 

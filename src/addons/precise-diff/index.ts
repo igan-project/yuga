@@ -372,8 +372,8 @@ export const preciseDiff: Addon<undefined, "preciseDiff" | "duration" | "locales
             span = until(this, that, {});
           }
 
-          // NOTE: In the instance's locale, set as is (`locale()` would
-          // rebalance the parts from the milliseconds).
+          // NOTE: The duration is in the instance's locale, set as is, because `locale()` would
+          // rebalance the parts from the milliseconds.
           return Object.assign(
             factory.duration(
               Array.isArray(span)

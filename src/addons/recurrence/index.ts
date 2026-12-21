@@ -4140,8 +4140,8 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       return <typeof options & yugaType.RecurrenceOptions>options;
     };
 
-    // NOTE: `$p` is for the interval addon, which adds to the rules when it is installed second. `$e` is for
-    // `recurrenceConflicts`: what it reads from the engine.
+    // NOTE: `$p` is for the interval addon, which adds to the rules when it is installed second.
+    // `$e` is for `recurrenceConflicts`, which reads the engine from it.
     factory.recurrence = Object.assign(
       (
         input: string | yugaType.RecurrenceOptions,
@@ -4151,8 +4151,9 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       {
         $p: Recurrence.prototype,
         $x: hooks,
-        // NOTE: The engine's functions take the class, `Engine` types the rule as the members it shares with
-        // `recurrenceConflicts` (a function of the class is no function of that, parameters differ).
+        // NOTE: The engine's functions take the class, while `Engine` types the rule as the members it
+        // shares with `recurrenceConflicts`: a function of the class is no function of that, because
+        // the parameters differ.
         $e: <Engine>(
           (<unknown>[
             Recurrence,

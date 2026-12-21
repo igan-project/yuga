@@ -316,21 +316,23 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
               (isYuga(that.parsable) ? that.parsable.$l : settings.l)
           ]) ?? en;
 
-    prototype.locale = function (
-      this: yuga.Yuga,
-      preset?: string | yuga.Locale,
-      object?: yuga.Locale
-    ): string | yuga.Yuga {
-      if (!preset) return this.$l;
+    prototype.locale = <yuga.Yuga<"locales">["locale"]>(
+      function (
+        this: yuga.Yuga,
+        preset?: string | yuga.Locale,
+        object?: yuga.Locale
+      ): string | yuga.Yuga {
+        if (!preset) return this.$l;
 
-      const instance = <{ $l: string }>this.clone();
+        const instance = <{ $l: string }>this.clone();
 
-      // NOTE: An unknown locale keeps the current one, the same as Day.js. The language only, the
-      // chronology (and the fields in it) stays.
-      instance.$l = locale(resolve, preset, object) ?? this.$l;
+        // NOTE: An unknown locale keeps the current one, the same as Day.js. The language only, the
+        // chronology (and the fields in it) stays.
+        instance.$l = locale(resolve, preset, object) ?? this.$l;
 
-      return <yuga.Yuga>instance;
-    } as never;
+        return <yuga.Yuga>instance;
+      }
+    );
 
     factory.locale = <typeof factory.locale>(
       ((preset?: string | yuga.Locale, object?: yuga.Locale, isLocal?: boolean) => {
