@@ -733,12 +733,17 @@ declare const idsOf: unique symbol;
 
 declare namespace yuga {
   /**
-   * What makes the compiler compare the types of two factories member by member. The ids are in
-   * what a member takes and what it returns, which it reads as invariant (an instance of a factory
-   * with addons wouldn't go where a plain `Yuga` is expected). A mapped type over the ids marks
-   * them as not reliably measured, so it falls back to comparing the members.
+   * What makes a value of a factory with more addons assignable to the type of one with fewer, and
+   * not the other way. The ids are in what a member takes and what it returns, which the compiler
+   * reads as invariant, so a mapped type over the ids marks them as not reliably measured and it
+   * compares the members instead. But an addon that adds no member (`lenientParse`) would then be
+   * lost: every id is a required key, so a value with fewer ids lacks a key the type with more
+   * has.
+   *
+   * NOTE: In types only, the key of this brand (`[idsOf]`) is optional and never exists. Durations,
+   * intervals and recurrences have their own (`$ids`).
    */
-  export type IdsOf<Ids extends string> = { [Id in Ids]?: never };
+  export type IdsOf<Ids extends string> = { [Id in Ids]: true };
 
   export interface YugaMembers<Ids extends string = never> extends Fields<Ids> {
     readonly [idsOf]?: IdsOf<Ids>;
@@ -1198,6 +1203,9 @@ declare namespace yuga {
      *   config. One that's installed already is never installed again, its config stays.
      * - An instance of any factory works in the others (`isSame`, `diff`, `isYuga`), the instances a
      *   factory returns are its own, and `yuga(instance)` moves an instance into a factory.
+     * - In types, what a factory returns (an instance, a duration, an interval, a rule) from one with
+     *   fewer addons isn't the type of one with more: `const a: Yuga<"format"> = yuga()` is a type
+     *   error. The other way, more to fewer, is fine.
      *
      * @example
      *   const yuga = base.with(format, [relativeTime, { rounding: Math.floor }]);

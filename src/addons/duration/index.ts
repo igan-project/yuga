@@ -82,10 +82,10 @@ declare module "yugajs" {
      */
     export interface DurationMembers<Ids extends string = never> {
       /**
-       * In types only, so the compiler compares the durations of two factories member by member
-       * (see `IdsOf`).
+       * In types only, the ids of the factory (see `IdsOf`): a duration of a factory with fewer
+       * addons isn't assignable to the type of one with more.
        */
-      readonly $ids?: { [Key in Ids]?: never };
+      readonly $ids?: { [Key in Ids]: true };
 
       /**
        * A part of the duration: `milliseconds` is the total modulo 1000, `weeks` the total divided

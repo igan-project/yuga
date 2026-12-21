@@ -349,15 +349,15 @@ test("addons/recurrence types, the rule's `duration` follows the factory", () =>
   expectTypeOf(base.with(recurrence).recurrence("FREQ=DAILY").duration).toEqualTypeOf<
     string | null
   >();
-  // NOTE: Both ways assignable, the types of the two orders are the same duration.
+  // NOTE: The types of the two orders are the same duration, and it goes where one of a factory
+  // with fewer addons is expected (not the other way).
   type Length = yugaType.Duration<"recurrence" | "duration" | "locales" | "setters"> | null;
   const first = base.with(recurrence, duration).recurrence("FREQ=DAILY").duration;
   const second = base.with(duration, recurrence).recurrence("FREQ=DAILY").duration;
 
   expectTypeOf(first).toExtend<Length>();
-  expectTypeOf<Length>().toExtend<typeof first>();
-  expectTypeOf(second).toExtend<Length>();
-  expectTypeOf<Length>().toExtend<typeof second>();
+  expectTypeOf<Length>().not.toExtend<typeof first>();
+  expectTypeOf(first).toEqualTypeOf<typeof second>();
 });
 
 test("addons/recurrence types, a rule keeps its factory through every method", () => {
@@ -380,8 +380,9 @@ test("addons/recurrence types, a rule keeps its factory through every method", (
   expectTypeOf(daily.isValid() ? daily.with({ count: 1 }) : null).toEqualTypeOf<
     typeof daily | null
   >();
-  // Rules work across factories, as instances do: one of the plain factory goes where a rule of
-  // this one is taken.
+  // Rules work across factories at runtime, but the type of one of a factory with fewer addons isn't
+  // the type of a rule of this one.
+  // @ts-expect-error -- the rule of the plain factory has fewer addons.
   f.recurrence.conflicts([base.with(recurrence).recurrence("FREQ=DAILY")]);
 });
 

@@ -12,6 +12,8 @@ import { inputs } from "yugajs/addons/inputs";
 import { isDST } from "yugajs/addons/is-dst";
 import { isLeapYear } from "yugajs/addons/is-leap-year";
 import { isToday } from "yugajs/addons/is-today";
+import { lenientParse } from "yugajs/addons/lenient-parse";
+import { interval } from "yugajs/addons/interval";
 import { minMax } from "yugajs/addons/min-max";
 import { relativeTime } from "yugajs/addons/relative-time";
 import { round } from "yugajs/addons/round";
@@ -379,6 +381,67 @@ yuga.max(day);
 yuga.parseFormat("2024-01-01");
 // @ts-expect-error -- yugajs/addons/parse-zone.
 yuga.parseZone("2024-01-01T10:00:00+05:00");
+
+// Values of a factory with fewer addons aren't assignable to the type of one with more, the other
+// way is: for every addon, also the ones that add no member to the types (`lenientParse`).
+const fewer = yuga.with(formatAddon);
+const more = yuga.with(formatAddon, isLeapYear);
+const quiet = yuga.with(formatAddon, lenientParse);
+// NOTE: The usage the codemod writes, `export type Yuga = ReturnType<typeof yuga>`.
+type Day = ReturnType<typeof fewer>;
+type MoreDay = ReturnType<typeof more>;
+type QuietDay = ReturnType<typeof quiet>;
+const inMore: MoreDay[] = [more()];
+const inFewer: Day[] = [more(), quiet(), fewer()];
+const inQuiet: QuietDay[] = [quiet(), quiet.utc(), quiet("2024-05-15").add(1, "day")];
+export const brands: [Day[], MoreDay[], QuietDay[], Yuga[]] = [
+  inFewer,
+  inMore,
+  inQuiet,
+  // NOTE: Every factory's instances go where core's own type is expected.
+  [more(), quiet(), fewer(), yuga()],
+];
+// @ts-expect-error -- plain core has less than `yugajs/addons/format`.
+export const fromCore: Day = yuga();
+// @ts-expect-error -- `yugajs/addons/is-leap-year` isn't in `fewer`.
+export const addMember: MoreDay = fewer();
+// @ts-expect-error -- `yugajs/addons/lenient-parse` adds no member, but it is in the brand.
+export const addQuiet: QuietDay = fewer();
+// @ts-expect-error -- the other way too.
+export const addQuietBack: MoreDay = quiet();
+// @ts-expect-error -- a valid instance of a factory with fewer addons.
+export const validFewer: yuga.Yuga.Valid<"format" | "lenientParse"> =
+  fewer() as yuga.Yuga.Valid<"format">;
+// @ts-expect-error -- factories follow the instances.
+export const factoryFewer: yuga.Factory<"format" | "isLeapYear"> = fewer;
+export const factoryMore: yuga.Factory<"format"> = more;
+// @ts-expect-error -- `lenientParse` adds nothing to factories either.
+export const factoryQuiet: typeof quiet = fewer;
+export const factoryOfQuiet: typeof fewer = quiet;
+// @ts-expect-error -- in a call.
+void ((value: QuietDay) => value)(fewer());
+
+// A duration, an interval and a rule of a factory with fewer addons.
+const rich = yuga.with(interval, recurrence);
+const richer = rich.with(isLeapYear);
+const richerQuiet = rich.with(lenientParse);
+export const durationFewer: ReturnType<typeof rich.duration> = richer.duration(1);
+// @ts-expect-error -- not the other way.
+export const durationMore: ReturnType<typeof richer.duration> = rich.duration(1);
+// @ts-expect-error -- not with an addon that adds no member either.
+export const durationQuiet: ReturnType<typeof richerQuiet.duration> = rich.duration(1);
+export const spanFewer: ReturnType<typeof rich.interval> = richer.interval("2024-05-15/P1D");
+// @ts-expect-error -- not the other way.
+export const spanMore: ReturnType<typeof richer.interval> = rich.interval("2024-05-15/P1D");
+// @ts-expect-error -- not with an addon that adds no member either.
+export const spanQuiet: ReturnType<typeof richerQuiet.interval> = rich.interval("2024-05-15/P1D");
+export const ruleFewer: ReturnType<typeof rich.recurrence> = richer.recurrence({
+  frequency: "daily",
+});
+// @ts-expect-error -- not the other way.
+export const ruleMore: ReturnType<typeof richer.recurrence> = rich.recurrence({
+  frequency: "daily",
+});
 
 export type { Checks };
 export {
