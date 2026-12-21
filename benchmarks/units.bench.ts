@@ -195,6 +195,18 @@ describe("Units", () => {
     })
   );
 
+  // NOTE: A new instance for each read, the week is not cached on the instance (a cold read).
+  test(
+    "week of a new instance (×100)",
+    batch({
+      yugajs: () => yuga(date).week(),
+      dayjs: () => dayjs(date).isoWeek(),
+      luxon: () => DateTime.fromJSDate(date).weekNumber,
+      moment: () => moment(date).isoWeek(),
+      "date-fns": () => getISOWeek(date),
+    })
+  );
+
   test(
     "week and quarter (×100)",
     batch({

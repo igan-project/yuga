@@ -1,4 +1,6 @@
 import { conversions } from "@/addons/conversions/index.js";
+import { shift } from "@/addons/shift/index.js";
+import { chronology } from "@/addons/chronology/index.js";
 import { yuga as base } from "@/index.js";
 import { describe, expect, it } from "vitest";
 
@@ -39,6 +41,31 @@ describe("Conversions addon", () => {
   it("should convert to null when invalid", () => {
     expect(yuga(null).toInstant()).toBeNull();
     expect(yuga(null).toPlainDate()).toBeNull();
+  });
+
+  it.each([
+    ["2024-03-15T03:00:00", "06:00", "2024-03-15"],
+    ["2024-03-15T05:59:59", "06:00", "2024-03-15"],
+    ["2024-03-15T06:00:00", "06:00", "2024-03-15"],
+    ["2024-03-01T00:30:00", "06:00", "2024-03-01"],
+    ["2024-03-15T03:00:00", "23:00", "2024-03-15"],
+    ["2024-03-15T12:00:00", "23:00", "2024-03-15"],
+    ["2024-03-15T00:30:00", "23:00", "2024-03-15"],
+    ["2024-03-15T23:30:00", "23:00", "2024-03-15"],
+  ])("should convert %s shifted to a day at %s to the real date %s", (value, day, expected) => {
+    for (const lib of [base.with(shift, conversions), base.with(conversions, shift)]) {
+      expect(lib.shifted(value, { day }, { zone: "UTC" }).toPlainDate()!.toString()).toBe(expected);
+    }
+  });
+
+  it("should convert an instance in another calendar to the real ISO date", () => {
+    expect(
+      base
+        .with(chronology, conversions)("2024-03-15T03:00:00", { zone: "UTC" })
+        .chronology("persian")
+        .toPlainDate()!
+        .toString()
+    ).toBe("2024-03-15");
   });
 
   it("should not add its methods to a factory without it", () => {

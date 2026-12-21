@@ -1,6 +1,7 @@
 import { bounds } from "@/addons/bounds/index.js";
 import { chronology } from "@/addons/chronology/index.js";
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
+import { shift } from "@/addons/shift/index.js";
 import { weeks } from "@/addons/weeks/index.js";
 import { yuga as base } from "@/index.js";
 import { weekYear as weekYearOf } from "@/helpers/index.js";
@@ -463,5 +464,36 @@ describe("week() of the weeks addon", () => {
     // NOTE: 2021-01-03 (Sunday) belongs to the last week of 2020.
     expect(yuga(new Date(2021, 0, 3)).week()).toBe(53);
     expect(yuga(new Date(2021, 0, 4)).week()).toBe(1);
+  });
+});
+
+describe("week(n) and isoWeek(n)", () => {
+  const factories = {
+    "weeks only": base.with(weeks),
+    "shift only": base.with(shift),
+    "shift then weeks": base.with(shift, weeks),
+    "weeks then shift": base.with(weeks, shift),
+  };
+
+  it.each(Object.keys(factories))("should be the same ISO week with %s", (name) => {
+    const lib = factories[<keyof typeof factories>name];
+    const reference = base.with(weeks);
+
+    for (const date of ["2024-05-15", "2021-01-03", "2024-12-30", "2020-12-31"]) {
+      for (const n of [53, 0, 1, 20, -1]) {
+        const expected = reference.utc(date).isoWeek(n);
+        const actual = lib.utc(date).week(n);
+
+        expect([name, date, n, actual.valueOf()]).toEqual([name, date, n, expected.valueOf()]);
+        expect(lib.utc(date).week()).toBe(reference.utc(date).isoWeek());
+
+        const iso = (<ReturnType<typeof reference.utc>>(<unknown>lib.utc(date))).isoWeek;
+
+        // NOTE: `isoWeek` is `weeks`', a factory without it has none.
+        expect(iso === undefined ? expected.valueOf() : iso.call(lib.utc(date), n).valueOf()).toBe(
+          expected.valueOf()
+        );
+      }
+    }
   });
 });
