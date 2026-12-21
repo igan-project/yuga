@@ -22,7 +22,12 @@
       // NOTE: An extension's `import type { yuga }` and the `namespace yuga` it augments inside
       // `declare module "yugajs"` are the same namespace, not a shadow (a value import isn't reported).
       "files": ["src/addons/**"],
-      "rules": { "no-shadow": ["error", { "allow": ["yuga"] }] }
+      // NOTE: `Ids` of an addon's `AddonKinds` entry is declared for the entries that name the
+      // factory's types, the registry has the same parameter for every addon.
+      "rules": {
+        "no-shadow": ["error", { "allow": ["yuga"] }],
+        "no-unused-vars": ["error", { "varsIgnorePattern": "^Ids$" }]
+      }
     },
     {
       "files": ["tests/**"],

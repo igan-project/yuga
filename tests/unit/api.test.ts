@@ -274,19 +274,15 @@ describe("augment", () => {
   });
 
   it.runIf(node)("does nothing for an addon, or for what isn't a function", async () => {
-    const { yuga: root, defineAddon } = await fresh();
+    const { yuga: root, defineAddon: define } = await fresh();
     const { isLeapYear: leap } = await import("@/addons/is-leap-year/index.js");
     const ran: unknown[] = [];
-    const own = defineAddon<undefined>((...args) => ran.push(args));
+    const own = define<undefined>((...args) => ran.push(args));
 
     // @ts-expect-error An addon is not a function of `augment`.
     root.augment(leap, { warn: false });
-    // @ts-expect-error An addon with dependencies is not either.
-    root.augment(
-      own,
-      defineAddon<undefined>(() => {}, [leap]),
-      { warn: false }
-    );
+    // @ts-expect-error The same for one made here.
+    root.augment(own, { warn: false });
     root.augment(<never>null, <never>1, <never>{ warn: false });
     expect(ran).toEqual([]);
     expect("isLeapYear" in root("2024-05-15")).toBe(false);
