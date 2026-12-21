@@ -1024,8 +1024,9 @@ describe("core without the locales addon", () => {
     expect(intl.locale()).toBe("pt");
     expect(intl("2024-05-15").locale("ja").locale()).toBe("ja");
     expect(intl("2024-05-15", { locale: "uk" }).locale()).toBe("uk");
-    expect(intl.locale("he", <never>{ weekStart: 3 })).toBe("he");
-    expect(locales["he"]?.weekStart).toBe(3);
+    // NOTE: Registered locales are shared by every factory, so this uses a tag no other test reads.
+    expect(intl.locale("nl", <never>{ weekStart: 3 })).toBe("nl");
+    expect(locales["nl"]?.weekStart).toBe(3);
     expect(intl.locale("en")).toBe("en");
   });
 });
