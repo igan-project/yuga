@@ -1142,27 +1142,33 @@ const matches = (rule: Compiled, day: number, [year, month, date] = dateOf(day))
 /**
  * The ordinal months (from 0) of a calendar year that `byMonth` selects, with `skip` (RFC 7529
  * 4.1): a month the year doesn't have (the leap `5L` of a common year) is left out, or moves to the
- * previous (the regular 5) or the next month (6), none when there isn't one. All of them without
- * `byMonth`.
+ * previous (the regular 5) or the next month (6), which is the first month of the next year when
+ * the missing one would have come last (`12L`). All of them without `byMonth`.
  */
-const monthsSel = (rule: Compiled, months: CalendarMonthList): number[] => {
-  if (!rule.calMonths) return months.map((_, at) => at);
+const monthsSel = (
+  rule: Compiled,
+  months: CalendarMonthList,
+  year: number
+): CalendarMonthList[number][] => {
+  if (!rule.calMonths) return months;
 
-  const chosen = new Set<number>();
+  const chosen = new Set<CalendarMonthList[number]>();
 
   for (const [num, leap] of rule.calMonths) {
     const at = months.findIndex((month) => month.num === num && month.leap === leap);
 
-    if (at >= 0) chosen.add(at);
+    if (at >= 0) chosen.add(months[at]!);
     // NOTE: A monthly rule limits to the months, only a yearly one expands them (and moves them).
     else if (rule.skip && !rule.f) {
       // NOTE: A month's place in the year: the leap month is right after the regular one.
       const place = num * 2 + +leap;
       const before = months.findLastIndex((month) => month.num * 2 + +month.leap < place);
       const after = months.findIndex((month) => month.num * 2 + +month.leap > place);
-      const moved = rule.skip < 0 ? before : after;
+      // NOTE: Forward from the last month of the year is the first of the next, if it can be read.
+      const moved =
+        rule.skip < 0 ? months[before] : (months[after] ?? rule.cal!.year(year + 1)?.months[0]);
 
-      if (moved >= 0) chosen.add(moved);
+      if (moved) chosen.add(moved);
     }
   }
 
@@ -1191,14 +1197,14 @@ const imageOf = (rule: Compiled, year: number, only?: number): [number[], Set<nu
 
   if (calendarYear) {
     const { months, first: from, end } = calendarYear;
-    let selected = monthsSel(rule, months);
+    let selected = monthsSel(rule, months, year);
 
     if (only !== undefined)
-      selected = rule.calMonths ? selected.filter((at) => at === only) : [only];
+      selected = rule.calMonths
+        ? selected.filter((month) => month === months[only])
+        : [months[only]!];
 
-    for (const at of selected) {
-      const { first, length } = months[at]!;
-
+    for (const { first, length } of selected) {
       if (byMonthDay) {
         for (const value of byMonthDay) {
           const date = value > 0 ? value : length + value + 1;
