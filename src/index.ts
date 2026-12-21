@@ -1480,6 +1480,28 @@ declare namespace yuga {
 /**
  * Makes an addon (installed with `yuga.with`). It returns the addon as it is, the call types its
  * arguments and lists the addons it needs (the brand of the `Addon` type exists in types only).
+ *
+ * The addon runs once for each factory that has it, with its config, the factory's class and the
+ * factory: add methods to `Class.prototype`, functions to the factory, and hooks through
+ * `factory.$`.
+ *
+ * To wrap a method that exists (core's, or another addon's installed before this one), get it from
+ * `factory.$.previous(name)`. It returns a holder, `{ f }`: call `f` in the wrapper rather than
+ * copying it when the addon is installed, so a later change of the method (`yuga.augment`) is
+ * seen.
+ *
+ * ```ts
+ * import { defineAddon, type yuga } from "yugajs";
+ *
+ * // A `toString` that is the ISO string.
+ * export const isoToString = defineAddon<undefined>((_, { prototype }, { $ }) => {
+ *   const previous = $.previous("toString");
+ *
+ *   prototype.toString = function (this: yuga.Yuga): string {
+ *     return this.isValid() ? this.toISOString() : previous.f.call(this);
+ *   };
+ * });
+ * ```
  */
 export const defineAddon = <TConfig, Ids extends string = never>(
   addon: (config: TConfig, Class: yuga.YugaClass<Ids>, factory: yuga.Factory<Ids>) => void,

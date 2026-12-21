@@ -52,9 +52,24 @@ declare module "yugajs" {
 
       /**
        * The method an addon wraps, in the `f` of a holder: the one another addon set on this
-       * factory's class before, or core's, and a later `yuga.augment` that replaces core's method
-       * is in `f` too. Read `f` in the wrapper (`const add = previous("add")`, then
-       * `add.f.call(this, ...)`), don't copy it when installing the addon.
+       * factory's class before this one, or core's own. A later `yuga.augment` that replaces core's
+       * method is in `f` too. Public, for addons made with `defineAddon`:
+       *
+       * ```ts
+       * defineAddon<undefined>((_, { prototype }, { $ }) => {
+       *   const add = $.previous("add");
+       *
+       *   prototype.add = function (this: yuga.Yuga, value: number, unit?: yuga.Unit) {
+       *     return add.f.call(this, value, unit);
+       *   };
+       * });
+       * ```
+       *
+       * - Read `f` in the wrapper (`add.f.call(this, ...)`), don't copy it when installing the addon,
+       *   or a wrapper that `augment` or an addon installed later changes isn't followed.
+       * - Call it with the instance as `this`, like the method itself.
+       * - A name that no method has gives a holder whose `f` isn't a function, so wrap only methods
+       *   that core or an addon of the factory has (list that addon in `dependencies`).
        */
       previous: (name: string) => { readonly f: Function };
 
