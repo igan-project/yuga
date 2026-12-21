@@ -847,3 +847,9 @@ export const wallOfMatch = (
     ],
     match[8] ? "UTC" : timeZone
   );
+
+/**
+ * Whether a value is a `String` object (`new String("2024-05-15")`), read as its string.
+ */
+export const isStringObject = (value: unknown): boolean =>
+  typeof value === "object" && Object.prototype.toString.call(value) === "[object String]";

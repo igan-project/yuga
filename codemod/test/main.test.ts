@@ -211,7 +211,11 @@ export const c = dayjs().toISOString(true);
 
     const none = `${folder}/needs-only`;
     write(none, "deep/x/a.ts", `import dayjs from "dayjs";\nexport const d = dayjs();\n`);
-    write(none, "b.ts", `import dayjs from "dayjs";\nimport "dayjs/locale/ja";\nexport const d = dayjs();\n`);
+    write(
+      none,
+      "b.ts",
+      `import dayjs from "dayjs";\nimport "dayjs/locale/ja";\nexport const d = dayjs();\n`
+    );
     expect((await codemod(none)).status).toBe(0);
     expect(read(`${none}/yuga.ts`)).toContain("base.with(");
   });

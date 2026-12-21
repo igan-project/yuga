@@ -889,9 +889,9 @@ export const f = (d: Dayjs) => dayjs(d);
     ).toBe(
       `import type { Yuga } from "./yuga";\nimport type { yuga } from "yugajs";\nexport let d: Yuga, c: yuga.Parsable;\n`
     );
-    expect(
-      migrate(`let t: import("dayjs").Dayjs;\n`, "src/a.ts", { module: "src/yuga.ts" })
-    ).toBe(`let t: import("./yuga").Yuga;\n`);
+    expect(migrate(`let t: import("dayjs").Dayjs;\n`, "src/a.ts", { module: "src/yuga.ts" })).toBe(
+      `let t: import("./yuga").Yuga;\n`
+    );
     expect(
       migrate(`/** @type {import("dayjs").Dayjs} */\nlet t;\n`, "src/a.js", {
         module: "src/yuga.js",
@@ -1013,10 +1013,10 @@ export type Yuga = ReturnType<typeof yuga>;
   });
 
   test("a JavaScript module has the type of its factory as a typedef", () => {
-    const { source } = buildModule([], "/p/yuga.js");
+    const js = buildModule([], "/p/yuga.js").source;
 
-    expect(source).toContain("/** @typedef {ReturnType<typeof yuga>} Yuga */");
-    expect(source).not.toContain("export type");
+    expect(js).toContain("/** @typedef {ReturnType<typeof yuga>} Yuga */");
+    expect(js).not.toContain("export type");
     expect(buildModule([], "/p/yuga.mts").source).toContain(
       "export type Yuga = ReturnType<typeof yuga>;"
     );

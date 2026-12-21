@@ -38,8 +38,7 @@ const tsFile = /\.[cm]?tsx?$/;
 
 /**
  * Where the configured module goes by default: next to the first `extend` call (else the shallowest
- * file that uses Day.js), named `yuga.ts`
- * (`yuga.js` when that file is JavaScript).
+ * file that uses Day.js), named `yuga.ts` (`yuga.js` when that file is JavaScript).
  */
 export const defaultModule = (file: string): string =>
   resolve(dirname(file), tsFile.test(file) ? "yuga.ts" : "yuga.js");

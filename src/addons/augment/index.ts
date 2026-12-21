@@ -133,12 +133,12 @@ export const augment: Addon<undefined, "augment"> = defineAddon<undefined, "augm
         // and a method `fn` wraps would be wrapped twice. `fn` is given the class with a prototype
         // that stands in front of the real one, and only what it sets on the names the class owns
         // (the methods addons added, which shadow core's) is kept.
-        const run = (Class: typeof core) => {
-          const { prototype } = Class;
+        const run = (target: typeof core) => {
+          const { prototype } = target;
           const stand = Object.create(prototype);
           // NOTE: Not a `Proxy`, a class's `prototype` is not configurable. What `fn` sets on the class
           // itself (not its prototype) is core's run.
-          const view = Object.create(Class, { prototype: { value: stand }, f: { value: core.f } });
+          const view = Object.create(target, { prototype: { value: stand }, f: { value: core.f } });
 
           try {
             // NOTE: A promise that rejects is reported the same, not left unhandled.
@@ -161,11 +161,11 @@ export const augment: Addon<undefined, "augment"> = defineAddon<undefined, "augm
           report(error);
         }
         augmented.all = augmented.all.filter((ref) => {
-          const Class = ref.deref();
+          const alive = ref.deref();
 
-          if (Class) run(<typeof core>(<unknown>Class));
+          if (alive) run(<typeof core>(<unknown>alive));
 
-          return Class;
+          return alive;
         });
         augmented.fns.push(<never>run);
       }

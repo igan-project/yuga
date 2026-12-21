@@ -22,8 +22,12 @@ export const methodsOf = (Class: typeof Yuga): Record<string, Function> =>
  * factory nobody uses is collected) and the functions to run on a class made later.
  */
 export const augmented: {
-  /** The classes of the factories made by `with`. */
+  /**
+   * The classes of the factories made by `with`.
+   */
   all: WeakRef<typeof Yuga>[];
-  /** What `augment` was given, each one runs on a class once it is installed. */
+  /**
+   * What `augment` was given, each one runs on a class once it is installed.
+   */
   fns: ((Class: typeof Yuga) => void)[];
 } = { all: [], fns: [] };

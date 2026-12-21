@@ -373,7 +373,11 @@ describe("Plain inputs", () => {
     it.each([{}, true, false, [2024, 4, 15], { toString: () => "2024/05/15" }])(
       "should read %j as invalid without an addon that reads it",
       (value) => {
-        expect(base.with(customParseFormat)(value as never).isValid()).toBe(false);
+        expect(
+          base
+            .with(customParseFormat)(value as never)
+            .isValid()
+        ).toBe(false);
         expect(base(value as never).valueOf()).toBeNaN();
       }
     );
@@ -382,9 +386,11 @@ describe("Plain inputs", () => {
       "should read a String object as its string %s, hooks included",
       (value) => {
         expect(base(new String(value) as never).valueOf()).toEqual(base(value).valueOf());
-        expect(base.with(lenientParse)(new String(value) as never).valueOf()).toEqual(
-          base.with(lenientParse)(value).valueOf()
-        );
+        expect(
+          base
+            .with(lenientParse)(new String(value) as never)
+            .valueOf()
+        ).toEqual(base.with(lenientParse)(value).valueOf());
         expect(base.utc(new String(value) as never).valueOf()).toEqual(base.utc(value).valueOf());
       }
     );
