@@ -5219,6 +5219,34 @@ const chineseDay = (year: number, code: string) =>
     .withCalendar("iso8601")
     .toString();
 
+// NOTE: The name `Intl` gives a month code of a calendar, from a date of a year that has it.
+const intlMonth = (calendar: string, locale: string, code: string) => {
+  for (let year = 5780; year < 5900; year++) {
+    const date = (() => {
+      try {
+        return Temporal.PlainDate.from(
+          { year: calendar === "hebrew" ? year : year - 3760, monthCode: code, day: 1, calendar },
+          { overflow: "reject" }
+        );
+      } catch {
+        return undefined;
+      }
+    })();
+
+    if (date) {
+      const day = date.withCalendar("iso8601");
+
+      return new Intl.DateTimeFormat(locale, { calendar, month: "long", timeZone: "UTC" })
+        .formatToParts(Date.UTC(day.year, day.month - 1, day.day, 12))
+        .filter((item) => item.type === "month")
+        .map((item) => item.value)
+        .join("");
+    }
+  }
+
+  return "";
+};
+
 describe("RSCALE and SKIP (RFC 7529)", () => {
   const start = rscaleStart;
   const ours = (rule: string) => isoDays(yuga.recurrence(`${start}${rule}`).all());
@@ -5528,10 +5556,70 @@ describe("RSCALE and SKIP (RFC 7529)", () => {
     ).toEqual([5]);
   });
 
-  it("should write the months of a rule in another calendar as numbers", () => {
-    expect(spoken("RSCALE=HEBREW;FREQ=YEARLY;BYMONTH=5L,6;BYMONTHDAY=1")).toContain("in 5L and 6");
+  it("should name the months of a Hebrew rule in the calendar, leap or not", () => {
+    const adarI = intlMonth("hebrew", "en", "M05L");
+
+    expect(adarI).not.toBe("");
+    expect(spoken("RSCALE=HEBREW;FREQ=YEARLY;BYMONTH=5L,6;BYMONTHDAY=1")).toContain(
+      `in ${adarI} and ${intlMonth("hebrew", "en", "M06")}`
+    );
+    expect(spoken("RSCALE=HEBREW;FREQ=YEARLY;BYMONTH=1")).toContain(
+      `every year in ${intlMonth("hebrew", "en", "M01")}`
+    );
+    expect(spoken("RSCALE=HEBREW;FREQ=YEARLY;BYMONTH=5L,6;BYMONTHDAY=1")).not.toContain("5L");
+  });
+
+  it("should name the months of Islamic and Chinese rules, a leap month too", () => {
+    expect(spoken("RSCALE=ISLAMIC-UMALQURA;FREQ=YEARLY;BYMONTH=9")).toContain(
+      `in ${intlMonth("islamic-umalqura", "en", "M09")}`
+    );
+
+    const leap = intlMonth("chinese", "en", "M04L");
+
+    expect(leap).not.toBe("");
+    expect(spoken("RSCALE=CHINESE;FREQ=YEARLY;BYMONTH=4L")).toContain(`in ${leap}`);
+  });
+
+  it("should name the months of a rule in another calendar in the rule's locale", () => {
+    const rule = yuga.recurrence(`${rscaleStart}RSCALE=HEBREW;FREQ=YEARLY;BYMONTH=5L,1`);
+
+    expect(rule.locale("fr").humanize({ zone: false })).toContain(
+      `in ${intlMonth("hebrew", "fr", "M01")} and ${intlMonth("hebrew", "fr", "M05L")}`
+    );
+    expect(rule.locale("he").humanize({ zone: false })).toContain(
+      intlMonth("hebrew", "he", "M05L")
+    );
+  });
+
+  it("should write the Gregorian months in the locale and a month no year has as its number", () => {
     expect(spoken("RSCALE=GREGORIAN;FREQ=YEARLY;BYMONTH=3;BYMONTHDAY=1")).toContain("March");
     expect(spoken("FREQ=YEARLY;BYMONTH=3;BYMONTHDAY=1")).toContain("March");
+    expect(rareRule("flat-rare-a", "2024-01-01").humanize()).toBe("every year in 12L");
+  });
+
+  it("should describe SKIP of a rule", () => {
+    const text = (skip: string) => spoken(`RSCALE=HEBREW;FREQ=YEARLY;BYMONTH=5L;SKIP=${skip}`);
+
+    expect(text("BACKWARD")).toBe(
+      `every year in ${intlMonth("hebrew", "en", "M05L")} or the previous valid date if it doesn't exist at 9:00 AM UTC`
+    );
+    expect(text("FORWARD")).toContain("or the next valid date if it doesn't exist");
+    expect(text("OMIT")).not.toContain("valid date");
+    expect(spoken("RSCALE=HEBREW;FREQ=WEEKLY;SKIP=FORWARD")).not.toContain("valid date");
+
+    const named = { ...yuga.en, name: "x-humanize-skip", recurrence: { skipBackward: "before" } };
+
+    try {
+      yuga.locale(named);
+      expect(
+        yuga
+          .recurrence(`${rscaleStart}RSCALE=HEBREW;FREQ=MONTHLY;SKIP=BACKWARD`)
+          .locale("x-humanize-skip")
+          .humanize({ zone: false })
+      ).toContain("before");
+    } finally {
+      delete yuga.locales["x-humanize-skip"];
+    }
   });
 
   it("should keep RSCALE through with, tz and strict", () => {

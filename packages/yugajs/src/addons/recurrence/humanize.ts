@@ -2,6 +2,7 @@ import { type yuga as yugaType } from "yugajs";
 import { en, locales } from "../locales/registry.js";
 import { templateFor } from "../../helpers/localized-format.js";
 import { unitWords } from "../../helpers/relative-words.js";
+import { type Calendar } from "./calendar.js";
 
 const words: yugaType.RecurrenceWords = {
   every: "every",
@@ -31,6 +32,8 @@ const words: yugaType.RecurrenceWords = {
   last: "last",
   toLast: "to last",
   startingFrom: "starting from %s",
+  skipBackward: "or the previous valid date if it doesn't exist",
+  skipForward: "or the next valid date if it doesn't exist",
 };
 
 const units = <const>{ yearly: "y", monthly: "M", weekly: "w", daily: "d", hourly: "h" };
@@ -57,7 +60,8 @@ const maxTimes = 100;
  */
 export const humanize = (
   rule: yugaType.RecurrenceRule,
-  options: yugaType.RecurrenceHumanizeOptions | undefined
+  options: yugaType.RecurrenceHumanizeOptions | undefined,
+  cal?: Calendar
 ): string => {
   const { frequency, interval, count, until, byMonth, byWeekNumber, byYearDay, byMonthDay, byDay } =
     rule;
@@ -132,23 +136,46 @@ export const humanize = (
     out.push(w.on, join(weekdays.map(nameOf)));
   }
 
-  if (byMonth)
-    out.push(
-      w.in,
-      join(
-        byMonth.map((month) =>
-          // NOTE: The months of another calendar are numbers, the names are Gregorian's.
-          typeof month !== "number"
-            ? `${month.month}L`
-            : rule.calendar && rule.calendar !== "gregory"
-              ? String(month)
-              : locale.months[month - 1] || en.months[month - 1]!
-        )
-      )
-    );
+  // NOTE: A month of another calendar is named by the chronology, in the locale, from the first day
+  // of a year of the calendar that has it (a leap month needs a leap year), the way `format("MMMM")`
+  // writes it. The month's number (`5L`) is left when no year in reach has it.
+  const monthName = (month: yugaType.RecurrenceMonth | 13 | yugaType.RecurrenceLeapMonth) => {
+    const leap = typeof month === "object";
+    const num = leap ? month.month : month;
+
+    if (cal && !cal.gregorian) {
+      const around = cal.of(Math.floor(start.$e / 864e5))[0];
+
+      for (let gap = 0; gap < 200; gap++) {
+        for (const year of [around + gap, around - gap]) {
+          const found = cal.year(year)?.months.find((own) => own.num === num && own.leap === leap);
+
+          if (found) {
+            return (<yugaType.Yuga<"format" | "locales">>(
+              (<yugaType.YugaClass>start.constructor).create(
+                found.first * 864e5 + 432e5,
+                "UTC",
+                locale.name,
+                cal.id
+              )
+            )).format("MMMM");
+          }
+        }
+      }
+
+      return num + "L".repeat(+leap);
+    }
+
+    return locale.months[num - 1] || en.months[num - 1]!;
+  };
+
+  if (byMonth) out.push(w.in, join(byMonth.map(monthName)));
   if (byMonthDay) out.push(w.onThe, join(signed(byMonthDay)), w.dayOfMonth);
   if (byYearDay) out.push(w.onThe, join(signed(byYearDay)), w.dayOfYear);
   if (byWeekNumber) out.push(w.inWeek, join(byWeekNumber.map(String)));
+  if (rule.skip !== "omit" && (frequency === "yearly" || frequency === "monthly")) {
+    out.push(rule.skip === "backward" ? w.skipBackward : w.skipForward);
+  }
 
   const timed =
     !allDay && (byHour || (!hourly && (byMinute || bySecond || start.h || start.m || start.s)));
