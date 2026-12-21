@@ -187,8 +187,10 @@ export const inputs: Addon<undefined, "inputs" | "setters"> = defineAddon<
         const parsable = <yugaType.UnitValues>config.parsable;
         const keys = Object.keys(parsable);
 
-        // NOTE: An empty object is now, the same as `undefined`.
-        if (!keys.length) return factory.$.parse({ ...config, parsable: undefined }, timeZone);
+        // NOTE: An empty object is now, the same as `undefined`. A proxy whose `has` trap throws (keys
+        // don't ask it) isn't an empty object, the `in` throws and the value is invalid.
+        if (!keys.length && !("" in parsable))
+          return factory.$.parse({ ...config, parsable: undefined }, timeZone);
 
         const values: Partial<Record<string, number>> = {};
 

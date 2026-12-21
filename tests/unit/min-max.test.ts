@@ -5,7 +5,7 @@ import dayjs from "dayjs";
 import dayjsMinMax from "dayjs/plugin/minMax.js";
 import moment from "moment";
 import { describe, expect, it, onTestFinished } from "vitest";
-import { unreadableValues } from "./helpers.js";
+import { unreadableLists, unreadableValues } from "./helpers.js";
 
 const yuga = base.with(minMax, zoneNames);
 dayjs.extend(dayjsMinMax);
@@ -206,6 +206,16 @@ describe("min, max and median with a value that can't be read", () => {
         yuga.max("2024-01-01", value),
         yuga.median([value]),
       ]) {
+        expect(result?.isValid()).toBe(false);
+      }
+    }
+  });
+});
+
+describe("min, max and median of a list that can't be read", () => {
+  it("are an invalid instance, never a throw", () => {
+    for (const list of unreadableLists() as never[]) {
+      for (const result of [yuga.min(list), yuga.max(list), yuga.median(list)]) {
         expect(result?.isValid()).toBe(false);
       }
     }

@@ -78,15 +78,20 @@ export const minMax: Addon<undefined, "minMax"> = defineAddon<undefined, "minMax
       let result: yugaType.Yuga<"minMax"> | null = null;
       let invalid: yugaType.Yuga<"minMax"> | undefined;
 
-      for (const item of listOf(args)) {
-        const instance = instanceOf(item);
+      try {
+        for (const item of listOf(args)) {
+          const instance = instanceOf(item);
 
-        // NOTE: `NaN` is the only value not equal to itself.
-        if (instance.$e !== instance.$e) {
-          invalid = instance;
-        } else if (!result || (instance.$e - result.$e) * sign > 0) {
-          result = instance;
+          // NOTE: `NaN` is the only value not equal to itself.
+          if (instance.$e !== instance.$e) {
+            invalid = instance;
+          } else if (!result || (instance.$e - result.$e) * sign > 0) {
+            result = instance;
+          }
         }
+      } catch {
+        // NOTE: A list that can't be read (an array proxy whose trap throws) is one invalid input.
+        return yuga(NaN);
       }
 
       return invalid ?? result;
@@ -97,7 +102,13 @@ export const minMax: Addon<undefined, "minMax"> = defineAddon<undefined, "minMax
     yuga.max = (...args: unknown[]) => extreme(args, 1);
 
     yuga.median = (...args: unknown[]) => {
-      const instances = listOf(args).map(instanceOf);
+      let instances: yugaType.Yuga<"minMax">[];
+
+      try {
+        instances = listOf(args).map(instanceOf);
+      } catch {
+        return yuga(NaN);
+      }
 
       // NOTE: `toSorted` is stable, so equal instances keep their input order.
       return (

@@ -567,13 +567,14 @@ prototype.year = function (this: yuga.Yuga) {
   return fieldsOf(this)[0];
 } as never;
 
-// NOTE: A value that can't be read (a revoked proxy, a trap that throws) is no `Temporal.ZonedDateTime`.
+// NOTE: A value that can't be read (a revoked proxy, a trap that throws) is no `Temporal.ZonedDateTime`,
+// nor is a proxy of one: it has the prototype and none of the brand, reading its zone throws.
 const isZoned = (value: unknown): value is Temporal.ZonedDateTime => {
   // NOTE: Read outside the `try`, without `Temporal` it throws: an instance needs it, not a value.
   const { ZonedDateTime } = Temporal;
 
   try {
-    return value instanceof ZonedDateTime;
+    return value instanceof ZonedDateTime && typeof value.timeZoneId === "string";
   } catch {
     return false;
   }

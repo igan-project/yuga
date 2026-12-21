@@ -9,6 +9,7 @@ import objectSupportPlugin from "dayjs/plugin/objectSupport.js";
 import quarterPlugin from "dayjs/plugin/quarterOfYear.js";
 import utcPlugin from "dayjs/plugin/utc.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { unreadableValues } from "./helpers.js";
 import bigIntSupportPlugin from "dayjs/plugin/bigIntSupport.js";
 
 describe("arrays and objects", () => {
@@ -513,5 +514,16 @@ describe("without Temporal", () => {
     );
     // NOTE: The plain dates' handlers weren't set, there was no `Temporal` to key them by.
     expect(factory!(Temporal.PlainDate.from("2024-05-15")).isValid()).toBe(false);
+  });
+});
+
+describe("a value that can't be read, with inputs", () => {
+  it("is an invalid instance, as without them", () => {
+    const factory = base.with(inputs);
+
+    for (const value of unreadableValues() as never[]) {
+      expect(factory(value).isValid()).toBe(false);
+      expect(factory(value, { utc: true }).isValid()).toBe(false);
+    }
   });
 });

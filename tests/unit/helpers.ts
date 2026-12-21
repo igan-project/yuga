@@ -198,8 +198,8 @@ const revoked = (target: object) => {
 
 /**
  * Values that throw when they're read, each made new: revoked proxies (of an object, a function and
- * a `Date`), proxies whose `getPrototypeOf`, `has`, `get` or `ownKeys` trap throws, and a proxy of
- * a `Date` (it has the prototype and none of the brand).
+ * a `Date`), proxies whose `getPrototypeOf`, `has`, `get` or `ownKeys` trap throws, and proxies of
+ * a `Date` or a Temporal object (they have the prototype and none of the brand).
  */
 export const unreadableValues = (): unknown[] => {
   return [
@@ -212,5 +212,15 @@ export const unreadableValues = (): unknown[] => {
     new Proxy({}, { ownKeys: throwing }),
     new Proxy(new Date(0), { get: throwing }),
     new Proxy(new Date(0), {}),
+    new Proxy(Temporal.Now.zonedDateTimeISO("UTC"), {}),
+    new Proxy(Temporal.Now.instant(), {}),
+    new Proxy(Temporal.Now.plainDateISO(), {}),
+    new Proxy(Temporal.Now.plainDateTimeISO(), {}),
   ];
 };
+
+/**
+ * Lists (arrays, each made new) that throw when they're read: a revoked proxy and one whose `get`
+ * trap throws.
+ */
+export const unreadableLists = (): unknown[] => [revoked([]), new Proxy([], { get: throwing })];
