@@ -131,9 +131,7 @@ describe("relativeTime thresholds and rounding", () => {
     );
 
     expect(
-      relativeWords(measure(-30), "test-qq", false, {
-        thresholds: [{ l: "qq", d: "second" }],
-      })
+      relativeWords(measure(-30), "test-qq", false, { thresholds: [{ l: "qq", d: "second" }] })
     ).toBe("30 qs ago");
   });
 
@@ -202,11 +200,7 @@ describe("relativeTime other locales", () => {
   it("Should use Intl.NumberFormat without the suffix", () => {
     for (const locale of ["fr", "de", "ru"]) {
       const number = (unit: string) =>
-        new Intl.NumberFormat(locale, {
-          style: "unit",
-          unit,
-          unitDisplay: "long",
-        });
+        new Intl.NumberFormat(locale, { style: "unit", unit, unitDisplay: "long" });
 
       expect(at(locale).from(yuga(base).add(2, "hour"), true)).toBe(number("hour").format(2));
       expect(at(locale).to(yuga(base).add(5, "day"), true)).toBe(number("day").format(5));
@@ -279,11 +273,7 @@ const spacedWords = (count: number) => {
       months: yuga.en.months,
       weekdays: yuga.en.weekdays,
       ordinal: String,
-      relativeTime: {
-        future: "in %s",
-        past: "%s back",
-        mm: `mins${" ".repeat(count)}x %d`,
-      },
+      relativeTime: { future: "in %s", past: "%s back", mm: `mins${" ".repeat(count)}x %d` },
     },
     undefined,
     true
@@ -511,11 +501,7 @@ describe("relativeTime numeric", () => {
 
   it("Should write a locale's words without future or past as they are", () => {
     yuga.locale(
-      {
-        ...yuga.en,
-        name: "test-bare",
-        relativeTime: <never>{ s: "x", m: "y", mm: "%d mins" },
-      },
+      { ...yuga.en, name: "test-bare", relativeTime: <never>{ s: "x", m: "y", mm: "%d mins" } },
       undefined,
       true
     );
@@ -528,21 +514,23 @@ describe("relativeTime numeric", () => {
     expect(relativeWords(() => -3, "no-such", false)).toBe("a few seconds ago");
   });
 
-  it("Should write a Japanese unit as the engine does, whatever the number looks like", () => {
-    // NOTE: The spacing between the number and the unit is the engine's own data ("2 か月" in
-    // Chromium and Firefox, "2か月" in Safari).
-    for (const locale of ["ja", "ja-u-nu-hanidec", "ja-u-nu-fullwide", "zh"]) {
-      const format = new Intl.NumberFormat(locale, {
-        style: "unit",
-        unit: "month",
-        unitDisplay: "long",
-      });
+  it("Should have the space before a Japanese unit, whatever the number looks like", () => {
+    // NOTE: WebKit has no space between the number and the unit ("2か月"), the other engines do.
+    for (const [locale, texts] of [
+      ["ja", ["1.5 か月", "1,234 か月", "-1 か月", "2 か月"]],
+      ["ja-u-nu-hanidec", ["一.五 か月", "一,二三四 か月", "-一 か月", "二 か月"]],
+      ["ja-u-nu-fullwide", ["１.５ か月", "１,２３４ か月", "-１ か月", "２ か月"]],
+    ] as const) {
       yuga(base).locale(locale);
 
       expect(
         [1.5, 1234, -1, 2].map((n) => unitWords("MM", n, true, locale, true, "always"))
-      ).toEqual([1.5, 1234, -1, 2].map((n) => format.format(n)));
+      ).toEqual(texts);
     }
+
+    // NOTE: Chinese has no space in any engine.
+    yuga(base).locale("zh");
+    expect(unitWords("MM", 2, true, "zh", true, "always")).toBe("2个月");
   });
 
   it("Should give the words of an exact count with unitWords", () => {
@@ -561,11 +549,7 @@ describe("relativeTime numeric", () => {
 
   it("Should use English's first letter for a key neither the locale nor English has", () => {
     yuga.locale(
-      {
-        ...yuga.en,
-        name: "test-no-m",
-        relativeTime: { future: "in %s", past: "%s ago" },
-      },
+      { ...yuga.en, name: "test-no-m", relativeTime: { future: "in %s", past: "%s ago" } },
       undefined,
       true
     );
@@ -596,9 +580,7 @@ describe("relativeTime never throws", () => {
 
   it("Should be invalid when a rounding makes the difference finite", () => {
     expect(
-      yuga("invalid").from(yuga("2024-01-01"), <never>{
-        rounding: (n: number) => n | 0,
-      })
+      yuga("invalid").from(yuga("2024-01-01"), <never>{ rounding: (n: number) => n | 0 })
     ).toBe("Invalid Date");
   });
 
@@ -626,12 +608,7 @@ describe("relativeTime never throws", () => {
       {
         ...yuga.en,
         name: "en-weeks",
-        relativeTime: {
-          future: "in %s",
-          past: "%s ago",
-          w: "a week",
-          ww: "%d weeks",
-        },
+        relativeTime: { future: "in %s", past: "%s ago", w: "a week", ww: "%d weeks" },
       },
       undefined,
       true
