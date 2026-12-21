@@ -1343,6 +1343,7 @@ const indexAt = (rule: Compiled, epoch: number): number => {
 
   const { f, interval } = rule;
   const { y, M, D, h, m, s } = dateIn(rule, epoch);
+  const offset = (at: number) => factory.$.offsetWindow(at, rule.zone ?? factory.tz.guess())[2]!;
   const day = dayNumber(y, M, D);
   // NOTE: In the rule's calendar, a yearly or monthly period is the calendar's.
   const at = rule.cal && f < 2 ? rule.cal.of(day) : undefined;
@@ -1356,7 +1357,12 @@ const indexAt = (rule: Compiled, epoch: number): number => {
         ? (y - rule.year) * 12 + M - rule.month
         : f === 2
           ? (weekOf(day, rule.weekStart) - rule.week) / 7
-          : periodOf(f, day, h, m, s) - rule.period;
+          : // NOTE: A wall clock in a gap is the same time past it (`02:15` is `02:45` in a 30-minute
+            // gap), so its period is before the epoch's by up to the gap: an hour before the epoch
+            // tells it (a few periods more are read, the ones before `from` are left out).
+            periodOf(f, day, h, m, s) -
+            rule.period -
+            Math.max(0, Math.ceil(((offset(epoch) - offset(epoch - 36e5)) * perDay[f]!) / 864e5));
 
   return Math.max(0, Math.floor(distance / interval));
 };
