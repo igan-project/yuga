@@ -464,10 +464,8 @@ const observe = function (this: yugaType.Recurrence, options?: yugaType.ObserveO
 };
 
 /**
- * Subscribing to the instances made from an instance (`subscribe`).
- */
-/**
- * One subscription, shared by every instance it is attached to.
+ * One subscription (`subscribe` subscribes to the instances made from an instance), shared by every
+ * instance it is attached to.
  */
 interface Subscription {
   fn: (next: yugaType.Yuga, previous: yugaType.Yuga) => void;

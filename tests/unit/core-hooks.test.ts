@@ -276,7 +276,7 @@ describe("core hooks", () => {
     ]);
 
     // NOTE: A unit is a string, an object that reads as one (`String` of it, Day.js's) is unknown.
-    // With `object-support` a plain object is values by unit: its key `toString` is unknown too.
+    // With `inputs` a plain object is values by unit: its key `toString` is unknown too.
     const unit = { toString: () => "hour" };
 
     expect(instance.set(<never>unit, 3).isValid()).toBe(false);

@@ -121,8 +121,8 @@ describe("arrays and objects", () => {
 
     it("reads the wall clock of the first day of the range, the same as core", () => {
       // NOTE: The first valid epoch is -271821-04-20T00:00Z, 19:03:58 of the 19th in New York (its
-      // offset is LMT, -4:56:02). array-support was NaN here: it read the wall clock in UTC first,
-      // before the range.
+      // offset is LMT, -4:56:02). reading the wall clock in UTC first was NaN here, before
+      // the range.
       const wall = [-271821, 3, 19, 23];
       const date = yuga.tz(wall, "America/New_York");
 
@@ -493,16 +493,23 @@ describe("bigint", () => {
 });
 
 describe("without Temporal", () => {
-  it("is installed without throwing, the other inputs still work", () => {
+  it("builds a factory without throwing, whose arrays and objects parse once Temporal is there", () => {
+    let factory: typeof base | undefined;
+
     vi.stubGlobal("Temporal", undefined);
 
     try {
-      expect(() => base.with(inputs)).not.toThrow();
+      expect(() => (factory = base.with(inputs))).not.toThrow();
     } finally {
       // cspell:words unstub
       vi.unstubAllGlobals();
     }
 
-    expect(base.with(inputs)([2024, 4, 15]).isValid()).toBe(true);
+    expect(factory!.utc([2024, 4, 15]).toISOString()).toBe("2024-05-15T00:00:00.000Z");
+    expect(factory!.utc({ year: 2024, month: 4, date: 15 }).toISOString()).toBe(
+      "2024-05-15T00:00:00.000Z"
+    );
+    // NOTE: The plain dates' handlers weren't set, there was no `Temporal` to key them by.
+    expect(factory!(Temporal.PlainDate.from("2024-05-15")).isValid()).toBe(false);
   });
 });

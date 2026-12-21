@@ -51,12 +51,12 @@ Built from `src/mapping.ts`, which covers every official Day.js plugin:
 - Core (nothing to install): `utc`, `timezone`, `isSameOrBefore`, `isSameOrAfter`, `quarterOfYear`,
   `weekOfYear`, `negativeYear`.
 - Addons (`yuga.with`): `inputs` (`arraySupport`, `bigIntSupport`, `objectSupport`),
-  `advancedFormat`, `buddhistEra`, `localizedFormat`, `calendar`,
-  `customParseFormat`, `dayOfYear`, `isBetween`, `isLeapYear`, `isToday` (with
-  `isTomorrow` and `isYesterday`), `preParsePostFormat`, `relativeTime`, `toArray`, `toObject`, `weeks` (`weekday`, `weekYear`,
-  `isoWeek`, `isoWeeksInYear`), `duration`, `minMax`, `localeData` (with `updateLocale`).
-- Unsupported, left as they are with a TODO: `badMutable`, `devHelper`, `isMoment`, `pluralGetSet` (use the singular methods:
-  `minutes()` is `minute()`).
+  `advancedFormat`, `buddhistEra`, `localizedFormat`, `calendar`, `customParseFormat`, `dayOfYear`,
+  `isBetween`, `isLeapYear`, `isToday` (with `isTomorrow` and `isYesterday`), `preParsePostFormat`,
+  `relativeTime`, `toArray`, `toObject`, `weeks` (`weekday`, `weekYear`, `isoWeek`,
+  `isoWeeksInYear`), `duration`, `minMax`, `localeData` (with `updateLocale`).
+- Unsupported, left as they are with a TODO: `badMutable`, `devHelper`, `isMoment`, `pluralGetSet`
+  (use the singular methods: `minutes()` is `minute()`).
 
 Plugins that map to the same yuga module are installed once. A plugin that isn't an official one
 (your own, or from npm) is passed to `with` as it is, with a TODO: Day.js plugins reach into `$d`
