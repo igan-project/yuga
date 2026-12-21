@@ -224,6 +224,12 @@ export const createUtils = (settings: Settings): yuga.Utils => {
           }
         }
 
+        // NOTE: Day.js's loose forms are `yugajs/addons/lenient-parse`'s, read here and not by a hook
+        // so a hook of another addon (`iso` reads `202405` as invalid) can't claim them first.
+        const lenient = this.lenient?.(parsable, timeZone);
+
+        if (!isUndefined(lenient)) return lenient;
+
         // NOTE: Strings the regex doesn't read go to `parseString` (`Date` reads some ISO 8601 week and
         // ordinal dates as years). Anything it doesn't read is invalid.
         return this.parseString?.(parsable, config, timeZone) ?? NaN;

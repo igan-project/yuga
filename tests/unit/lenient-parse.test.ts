@@ -1,3 +1,4 @@
+import { iso } from "@/addons/iso/index.js";
 import { lenientParse } from "@/addons/lenient-parse/index.js";
 import { yuga as base } from "@/index.js";
 import dayjs from "dayjs";
@@ -50,5 +51,20 @@ describe("The lenientParse addon", () => {
     );
     expect(yuga("2024/05/15 10:00Z").valueOf()).toBe(Date.parse("2024/05/15 10:00Z"));
     expect(yuga("May").isValid()).toBe(false);
+  });
+
+  it.each([
+    "202405",
+    "199912",
+    "202311T10:20:30",
+    "202411 10:20-08:00",
+    "20240515 10:20:30.5",
+    "20240515",
+    "2024/05/15",
+  ])("should read %s the same as Day.js with the iso addon, in either order", (value) => {
+    const expected = dayjs(value).valueOf();
+
+    expect(base.with(lenientParse, iso)(value).valueOf()).toBe(expected);
+    expect(base.with(iso, lenientParse)(value).valueOf()).toBe(expected);
   });
 });

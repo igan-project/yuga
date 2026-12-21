@@ -393,6 +393,21 @@ declare module "yugajs" {
       parseFormat?: (format: string, config: Config) => string;
 
       /**
+       * The epoch of a string in RFC 2822 form (`yugajs/addons/rfc2822`), `NaN` when it looks like
+       * one and isn't a date (a field out of range, a wrong weekday), `undefined` for any other
+       * string (core goes on with it). Unset by default.
+       */
+      rfc?: (input: string) => number | undefined;
+
+      /**
+       * The epoch of a string in Day.js's loose form (`yugajs/addons/lenient-parse`: `20240515`,
+       * `2024/05/15`, `202405`), `undefined` for any other string. Core calls it after its own
+       * regexes and before `parseString`, so what it reads doesn't depend on the order addons are
+       * installed in. Unset by default.
+       */
+      lenient?: (input: string, timeZone: string | undefined) => number | undefined;
+
+      /**
        * Reads a string `parse` can't read itself (`yugajs/addons/iso`'s RFC 9557 strings, week
        * dates…), unset by default. Strings that don't match Day.js's loose regex get here before
        * `Date` reads them, strings in UTC or with an offset only when `Date` finds them invalid.
@@ -402,13 +417,6 @@ declare module "yugajs" {
        * call `yuga.$.parse` with another parsable. Set it with `hook`, another addon may read other
        * strings.
        */
-      /**
-       * The epoch of a string in RFC 2822 form (`yugajs/addons/rfc2822`), `NaN` when it looks like
-       * one and isn't a date (a field out of range, a wrong weekday), `undefined` for any other
-       * string (core goes on with it). Unset by default.
-       */
-      rfc?: (input: string) => number | undefined;
-
       parseString?: (
         input: string,
         config: Config,
