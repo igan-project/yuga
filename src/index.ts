@@ -1561,7 +1561,8 @@ declare namespace yuga {
  * Instances don't expose their internals in types (the short getters `y M D h m s ms d q w` and the
  * fields `$e $z $l $k $T`, `$v`). An addon that reads them adds `import type {} from
  * "yugajs/declarations/internal"`, which types them on `yuga.Yuga` again (types only, nothing at
- * runtime).
+ * runtime). It is a global augmentation, so an addon whose published d.ts mentions internal members
+ * makes its consumers import it too.
  *
  * To wrap a method that exists (core's, or another addon's installed before this one), get it from
  * `factory.$.previous(name)`. It returns a holder, `{ f }`: call `f` in the wrapper rather than

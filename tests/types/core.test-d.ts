@@ -282,6 +282,8 @@ Yuga.create(0, undefined);
 
 // `Utils` (declarations/utils.d.ts).
 const utils: yuga.Utils = yuga.$;
+export const tokenFormatter: yuga.TokenFormatter = (instance, tokenLocale, format) =>
+  format(instance, "YYYY", tokenLocale) + instance.year();
 const shortUnit: yuga.Unit.Short | null = yuga.$.unit("months");
 // @ts-expect-error -- Removed, `yuga.$.unit(name)` resolves a unit.
 void yuga.$.short;
