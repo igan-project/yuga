@@ -1015,15 +1015,17 @@ describe("core without the locales addon", () => {
     }
   });
 
+  // NOTE: Locales every engine has data for: Chromium's ICU has no Welsh, Basque, Galician or Interlingua, so
+  // `Intl` falls back to English for them there.
   it("should build the same tags with the addon", () => {
     const intl = base.with(localesAddon);
 
-    expect(intl.locale("cy")).toBe("cy");
-    expect(intl.locale()).toBe("cy");
-    expect(intl("2024-05-15").locale("eu").locale()).toBe("eu");
-    expect(intl("2024-05-15", { locale: "gl" }).locale()).toBe("gl");
-    expect(intl.locale("ia", <never>{ weekStart: 3 })).toBe("ia");
-    expect(locales["ia"]?.weekStart).toBe(3);
+    expect(intl.locale("pt")).toBe("pt");
+    expect(intl.locale()).toBe("pt");
+    expect(intl("2024-05-15").locale("ja").locale()).toBe("ja");
+    expect(intl("2024-05-15", { locale: "uk" }).locale()).toBe("uk");
+    expect(intl.locale("he", <never>{ weekStart: 3 })).toBe("he");
+    expect(locales["he"]?.weekStart).toBe(3);
     expect(intl.locale("en")).toBe("en");
   });
 });
