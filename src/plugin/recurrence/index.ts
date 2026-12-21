@@ -1690,6 +1690,10 @@ function* expand(
       // (rrule.js's reading): a week across New Year has days in both years.
       first = f === 2 ? rule.week + index * interval * 7 : dayNumber(year, month, 1);
       last = f === 2 ? first + 6 : dayNumber(year, month + (f ? 1 : 12), 0);
+      // NOTE: A weekly rule in a calendar ends at the first week wholly in a year it can't read,
+      // as a yearly or monthly one does. A week across New Year keeps the days it can read.
+      if (rule.cal && !rule.cal.year(rule.cal.of(first)[0]) && !rule.cal.year(rule.cal.of(last)[0]))
+        return;
       scanned[0]++;
     } else {
       const perPeriod = 86400 / perDay[f]!;
@@ -1706,6 +1710,8 @@ function* expand(
 
       if (day !== checked) {
         checked = day;
+        // NOTE: A rule in a calendar ends at the first day in a year it can't read.
+        if (rule.cal && !rule.cal.year(rule.cal.of(day)[0])) return;
         matched = matches(rule, day);
         scanned[1]++;
       }
