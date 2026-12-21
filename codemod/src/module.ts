@@ -14,7 +14,8 @@ export interface Install {
    */
   conditional: boolean;
   /**
-   * The name of the yugajs addon that replaces the plugin.
+   * The name of the yugajs addon that replaces the plugin, or that the code needs (`locales` for a
+   * locale switched by tag, `zoneNames` for `offsetName` and the `timezone` plugin).
    */
   addon?: string;
   /**
@@ -66,9 +67,11 @@ export const isAbsoluteSpecifier = (specifier: string): boolean =>
 const oneLine = (text: string): string => text.replaceAll(/\s+/g, " ");
 
 /**
- * The source of the module and what it couldn't carry over: `export const yuga = base.with(a,
+ * The source of the module and what it couldn't carry over: `export const yuga = base.with(diff, a,
  * b).with(c, config)`, the addons in the order they were installed, each once, one `with` for a run
  * of addons and one for each config.
+ *
+ * `diff` is always installed, first: it is a Day.js core method that is an addon in yugajs.
  *
  * An addon installed twice keeps its first config. A later one with another config is dropped with
  * a `// TODO(yuga):` line in the module and a finding (the same source text is no conflict).
@@ -79,9 +82,9 @@ export const buildModule = (
   installs: readonly Install[],
   module: string
 ): { source: string; findings: string[] } => {
-  const kept = new Map<string, string | undefined>();
+  const kept = new Map<string, string | undefined>([["diff", undefined]]);
   const calls: string[][] = [];
-  let run: string[] = [];
+  let run: string[] = ["diff"];
   const todos: string[] = [];
   const findings: string[] = [];
   const todo = (text: string): void => {
