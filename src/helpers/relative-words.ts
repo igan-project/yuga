@@ -253,9 +253,13 @@ const wordsOf = (
 
   const id = `n ${name} ${unit}`;
 
-  return (<Intl.NumberFormat>(
+  const text = (<Intl.NumberFormat>(
     (cache[id] ??= new Intl.NumberFormat(name, { style: "unit", unit, unitDisplay: "long" }))
   )).format(amount);
+
+  // NOTE: Japanese long units have a space after the number in CLDR ("2 か月", Chromium and Firefox),
+  // WebKit leaves it out ("2か月").
+  return name.startsWith("ja") ? text.replace(/^(\d+)(?=[^\d\s])/, "$1 ") : text;
 };
 
 /**
