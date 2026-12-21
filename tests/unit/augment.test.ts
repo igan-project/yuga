@@ -2,6 +2,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 type Proto = Record<string, (this: unknown, ...args: unknown[]) => unknown>;
 
+// NOTE: `vi.resetModules` doesn't reset modules in the browser projects (Node.js only), where the
+// once-per-process warnings of an earlier test are spent already.
+const node = Boolean(
+  (<{ process?: { versions?: { node?: string } } }>globalThis).process?.versions?.node
+);
+
 const protoOf = (Class: { prototype: unknown }): Proto => <Proto>Class.prototype;
 
 /**
@@ -280,6 +286,78 @@ describe("Augment addon", () => {
     // NOTE: The escape hatch's warning, and the throw's once for all the factories.
     expect(warn).toHaveBeenCalledTimes(2);
   });
+
+  it.runIf(node)(
+    "should warn once, in development, when factories exist from before augment was installed",
+    async () => {
+      const { yuga, augment, setters } = await load();
+      const warn = vi.mocked(console.warn);
+
+      yuga.with(setters);
+      yuga.with(setters).with(setters, [setters]);
+      yuga.with(setters, augment);
+
+      const factory = yuga.with(augment);
+
+      factory.augment(() => {});
+
+      expect(warn).toHaveBeenCalledTimes(2);
+      expect(warn.mock.calls[1]![0]).toContain(
+        "factories were made before `augment` was installed"
+      );
+      expect(warn.mock.calls[1]![0]).toContain("install `augment` before building other factories");
+
+      warn.mockClear();
+      factory.augment(() => {});
+      expect(warn).not.toHaveBeenCalled();
+    }
+  );
+
+  it.runIf(node)(
+    "should word one earlier factory in the singular, and never throw for options whose warn getter throws",
+    async () => {
+      const { yuga, augment, setters } = await load();
+      const warn = vi.mocked(console.warn);
+
+      yuga.with(setters);
+
+      const factory = yuga.with(augment);
+
+      expect(() =>
+        factory.augment(() => {}, <never>{
+          get warn() {
+            throw new Error("x");
+          },
+        })
+      ).not.toThrow();
+      factory.augment(() => {});
+
+      const messages = warn.mock.calls.map(([message]) => String(message));
+
+      expect(messages.some((message) => message.includes("1 factory was made before"))).toBe(true);
+    }
+  );
+
+  it.runIf(node)(
+    "should not warn about earlier factories when augment is installed first or warn is false",
+    async () => {
+      const first = await load();
+      const warn = vi.mocked(console.warn);
+
+      first.yuga.with(first.augment).with(first.setters);
+      first.yuga.with(first.augment).augment(() => {});
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn.mock.calls[0]![0]).toContain("escape hatch");
+
+      warn.mockClear();
+
+      const late = await load();
+
+      late.yuga.with(late.setters);
+      late.yuga.with(late.augment).augment(() => {}, { warn: false });
+      expect(warn).not.toHaveBeenCalled();
+    }
+  );
 
   it("should reach every factory of many, and keep up with the ones made later", async () => {
     const { yuga, augment, chronology } = await load();

@@ -795,6 +795,19 @@ const make = (Class: typeof Yuga, parent?: typeof Yuga): yuga.Factory => {
         // NOTE: Only `augment` sets it.
         onFactory.f?.(Child);
 
+        // NOTE: Until then, in development only (the condition is replaced by bundlers, so a
+        // production build has no code of it), the factories made are counted for the warning of
+        // `augment`. Never a throw, a `process` without `env` is none.
+        if (!onFactory.f) {
+          try {
+            if (
+              // @ts-expect-error `noPropertyAccessFromIndexSignature` asks for one.
+              process.env.NODE_ENV !== "production"
+            )
+              onFactory.n = (onFactory.n ?? 0) + 1;
+          } catch {}
+        }
+
         return child;
       }
 
@@ -1297,8 +1310,8 @@ declare namespace yuga {
      * - An addon with a config is given as a tuple, `[addon, config]`: `with([tz, { zone: "UTC" }],
      *   format)`. A bare addon has the default config. The config is checked against the addon's
      *   own type. A bare object (the old `with(addon, config)`) is a type error and is ignored at
-     *   runtime, it never throws. Tuples and bare addons mix in up to 8 entries, any number of bare
-     *   ones.
+     *   runtime, it never throws. Tuples and bare addons mix in any number of them, and the
+     *   factory's type has every addon's.
      * - Installing an addon again with the same config object (`===`) returns the factory itself, a
      *   different one replaces the config in the new factory only. That includes no config:
      *   `f.with(a)` on a factory that has `a` with a config gives a child with the default config.
@@ -1313,122 +1326,11 @@ declare namespace yuga {
      * @example
      *   const yuga = base.with(format, [relativeTime, { rounding: Math.floor }]);
      */
-    with<Added extends string = never>(...addons: Addon<undefined, Added>[]): Factory<Ids | Added>;
-    with<C1, A1 extends string>(entry1: WithEntry<C1, A1>): Factory<Ids | A1>;
-    with<C1, A1 extends string, C2, A2 extends string>(
-      entry1: WithEntry<C1, A1>,
-      entry2: WithEntry<C2, A2>
-    ): Factory<Ids | A1 | A2>;
-    with<C1, A1 extends string, C2, A2 extends string, C3, A3 extends string>(
-      entry1: WithEntry<C1, A1>,
-      entry2: WithEntry<C2, A2>,
-      entry3: WithEntry<C3, A3>
-    ): Factory<Ids | A1 | A2 | A3>;
-    with<
-      C1,
-      A1 extends string,
-      C2,
-      A2 extends string,
-      C3,
-      A3 extends string,
-      C4,
-      A4 extends string,
-    >(
-      entry1: WithEntry<C1, A1>,
-      entry2: WithEntry<C2, A2>,
-      entry3: WithEntry<C3, A3>,
-      entry4: WithEntry<C4, A4>
-    ): Factory<Ids | A1 | A2 | A3 | A4>;
-    with<
-      C1,
-      A1 extends string,
-      C2,
-      A2 extends string,
-      C3,
-      A3 extends string,
-      C4,
-      A4 extends string,
-      C5,
-      A5 extends string,
-    >(
-      entry1: WithEntry<C1, A1>,
-      entry2: WithEntry<C2, A2>,
-      entry3: WithEntry<C3, A3>,
-      entry4: WithEntry<C4, A4>,
-      entry5: WithEntry<C5, A5>
-    ): Factory<Ids | A1 | A2 | A3 | A4 | A5>;
-    with<
-      C1,
-      A1 extends string,
-      C2,
-      A2 extends string,
-      C3,
-      A3 extends string,
-      C4,
-      A4 extends string,
-      C5,
-      A5 extends string,
-      C6,
-      A6 extends string,
-    >(
-      entry1: WithEntry<C1, A1>,
-      entry2: WithEntry<C2, A2>,
-      entry3: WithEntry<C3, A3>,
-      entry4: WithEntry<C4, A4>,
-      entry5: WithEntry<C5, A5>,
-      entry6: WithEntry<C6, A6>
-    ): Factory<Ids | A1 | A2 | A3 | A4 | A5 | A6>;
-    with<
-      C1,
-      A1 extends string,
-      C2,
-      A2 extends string,
-      C3,
-      A3 extends string,
-      C4,
-      A4 extends string,
-      C5,
-      A5 extends string,
-      C6,
-      A6 extends string,
-      C7,
-      A7 extends string,
-    >(
-      entry1: WithEntry<C1, A1>,
-      entry2: WithEntry<C2, A2>,
-      entry3: WithEntry<C3, A3>,
-      entry4: WithEntry<C4, A4>,
-      entry5: WithEntry<C5, A5>,
-      entry6: WithEntry<C6, A6>,
-      entry7: WithEntry<C7, A7>
-    ): Factory<Ids | A1 | A2 | A3 | A4 | A5 | A6 | A7>;
-    with<
-      C1,
-      A1 extends string,
-      C2,
-      A2 extends string,
-      C3,
-      A3 extends string,
-      C4,
-      A4 extends string,
-      C5,
-      A5 extends string,
-      C6,
-      A6 extends string,
-      C7,
-      A7 extends string,
-      C8,
-      A8 extends string,
-    >(
-      entry1: WithEntry<C1, A1>,
-      entry2: WithEntry<C2, A2>,
-      entry3: WithEntry<C3, A3>,
-      entry4: WithEntry<C4, A4>,
-      entry5: WithEntry<C5, A5>,
-      entry6: WithEntry<C6, A6>,
-      entry7: WithEntry<C7, A7>,
-      entry8: WithEntry<C8, A8>
-    ): Factory<Ids | A1 | A2 | A3 | A4 | A5 | A6 | A7 | A8>;
+    with<const Entries extends readonly AnyWithEntry[], const Configs extends readonly unknown[]>(
+      ...entries: Entries & { [K in keyof Configs]: WithEntry<Configs[K], string> } & {
+        [K in keyof Entries]: NoExtraKeys<Entries[K]>;
+      }
+    ): Factory<Ids | WithIds<Entries[number]>>;
   }
 
   /**
@@ -1452,6 +1354,42 @@ declare namespace yuga {
     | Addon<undefined, Added>
     | readonly [addon: Addon<undefined, Added>]
     | readonly [addon: Addon<C, Added>, config: Exclude<C, undefined>];
+
+  type AnyAddon = Addon<never, string>;
+
+  /**
+   * What `with` takes before each entry is checked: any addon, or a tuple of one with a config.
+   */
+  type AnyWithEntry =
+    | AnyAddon
+    | readonly [addon: AnyAddon]
+    | readonly [addon: AnyAddon, config: unknown];
+
+  type ConfigOf<A> = A extends (config: infer C, ...rest: never[]) => void ? C : never;
+
+  type KeysOf<T> = T extends unknown ? keyof T : never;
+
+  /**
+   * What a tuple entry's config can't have: a key its addon's config type lacks (`WithEntry` checks
+   * the rest). A bare addon has no such check.
+   */
+  type NoExtraKeys<Entry> = Entry extends readonly [infer A, infer Given]
+    ? readonly [
+        addon: unknown,
+        config: { [Key in Exclude<keyof Given, KeysOf<ConfigOf<A>>>]: never },
+      ]
+    : unknown;
+
+  /**
+   * The ids an entry of `with` adds, of any number of entries.
+   */
+  type WithIds<Entry> = Entry extends unknown
+    ? (Entry extends readonly [infer A, ...unknown[]] ? A : Entry) extends {
+        readonly $ids?: readonly (infer Id extends string)[];
+      }
+      ? Id
+      : never
+    : never;
 
   /**
    * Every value `yuga()` can parse, see `yuga.$.parse` for how each is read.

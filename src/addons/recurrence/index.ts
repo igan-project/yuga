@@ -675,7 +675,7 @@ declare module "yugajs" {
        * @returns `at` is the first shared instant, or the start of the first overlap (the later
        *   start of the two windows), `null` without a conflict.
        */
-      conflicts(other: Recurrence<Ids>): RecurrenceConflict<Ids>;
+      conflicts(other: AnyRecurrence): RecurrenceConflict<Ids>;
       /**
        * Whether this rule conflicts with each of a list of rules: an array of the same length as
        * the list, `results[i]` the same as `conflicts(rules[i])` (the single form), a result for
@@ -686,7 +686,7 @@ declare module "yugajs" {
        * calculated from is read once, and a rule that is on other times of the day than this one is
        * decided without a search.
        */
-      conflicts(rules: readonly Recurrence<Ids>[]): RecurrenceConflict<Ids>[];
+      conflicts(rules: readonly AnyRecurrence[]): RecurrenceConflict<Ids>[];
 
       /**
        * A new rule with some options changed (`undefined` or `null` removes one).
@@ -846,7 +846,7 @@ declare module "yugajs" {
        * @example
        *   yuga.recurrence.conflicts([standup, review, lunch]).map(({ a, b, at }) => [a, b, at]);
        */
-      conflicts(rules: readonly Recurrence<Ids>[]): RecurrencePair<Ids>[];
+      conflicts(rules: readonly AnyRecurrence[]): RecurrencePair<Ids>[];
     }
 
     /**
@@ -869,6 +869,11 @@ declare module "yugajs" {
         };
       };
     }
+
+    /**
+     * A rule of any factory, what a method that reads another rule takes.
+     */
+    export type AnyRecurrence = RecurrenceMembers<any>;
 
     /**
      * A rule of a factory with the addons `Ids`: its occurrences are that factory's instances, and
@@ -2551,9 +2556,9 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         return endless(this) ? Infinity : this.all().length;
       }
 
-      conflicts(other: Recurrence): Conflict;
-      conflicts(rules: readonly Recurrence[]): Conflict[];
-      conflicts(other: Recurrence | readonly Recurrence[]): Conflict | Conflict[] {
+      conflicts(other: yugaType.AnyRecurrence): Conflict;
+      conflicts(rules: readonly yugaType.AnyRecurrence[]): Conflict[];
+      conflicts(other: unknown): Conflict | Conflict[] {
         // NOTE: A list: each rule's result (`Array.from` also reads the holes of a sparse list, as
         // invalid entries). A list longer than `listCap` (a sparse one of 2^32 - 1 holes) is none.
         if (Array.isArray(other)) {
@@ -2562,18 +2567,18 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
         const result: Conflict = { conflict: false, decided: false, at: null, method: "generated" };
 
-        other = <Recurrence>ownRule(other);
+        const peer = ownRule(other);
 
-        if (!this.$r || !(other instanceof Recurrence) || !other.$r) return result;
+        if (!this.$r || !(peer instanceof Recurrence) || !peer.$r) return result;
 
-        if (!hooks.force && sizeOf(this) + sizeOf(other) > tiny) {
-          const calculated = calculate(this, other);
+        if (!hooks.force && sizeOf(this) + sizeOf(peer) > tiny) {
+          const calculated = calculate(this, peer);
 
           if (calculated) return calculated;
         }
 
         // NOTE: A rule without a duration has windows of no length (instants), an all-day one a day.
-        const sides = [this, other].map((rule) => {
+        const sides = [this, peer].map((rule) => {
           const { maximumOccurrences } = rule.$r;
           const iterator = stream(rule, -Infinity);
           let seen = 0;
@@ -5353,7 +5358,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
      * `conflicts` generates them. A sweep along the circle of a day finds the pairs whose times do
      * meet.
      */
-    const pairsOf = (rules: readonly Recurrence[]): yugaType.RecurrencePair<Id>[] => {
+    const pairsOf = (rules: readonly yugaType.AnyRecurrence[]): yugaType.RecurrencePair<Id>[] => {
       if (!Array.isArray(rules) || rules.length > listCap) return [];
 
       const list = <Recurrence[]>Array.from(rules, ownRule);
@@ -5403,7 +5408,10 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
       for (const key of [...pairs].toSorted(ascending)) {
         const [a, b] = [list[mathFloor(key / length)]!, list[key % length]!];
-        const result = a instanceof Recurrence ? a.conflicts(b) : conflictOf();
+        const result =
+          a instanceof Recurrence
+            ? a.conflicts(<yugaType.AnyRecurrence>(<unknown>b))
+            : conflictOf();
 
         if (result.conflict || !result.decided) found.push({ a, b, ...result });
       }
