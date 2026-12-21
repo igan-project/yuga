@@ -211,6 +211,9 @@ describe("utcOffset(offset, keepLocalTime?)", () => {
     expect(yuga.tz("2024-05-15T10:00:00Z", "America/New_York").utcOffset(0, true).format()).toBe(
       "2024-05-15T06:00:00Z"
     );
+    expect(yuga.utc("2024-05-15T10:20").utcOffset(-240, true).toISOString()).toBe(
+      "2024-05-15T14:20:00.000Z"
+    );
   });
 
   it("should keep the getter", () => {
@@ -234,12 +237,6 @@ describe("utcOffset(offset, keepLocalTime?)", () => {
     expect(instance.utcOffset(-4).utcOffset()).toBe(-240);
     expect(instance.utcOffset("+05:30").utcOffset()).toBe(330);
     expect(instance.utcOffset("nonsense")).toBe(instance);
-  });
-
-  it("should keep the wall clock with keepLocalTime", () => {
-    expect(yuga.utc("2024-05-15T10:20").utcOffset(-240, true).toISOString()).toBe(
-      "2024-05-15T14:20:00.000Z"
-    );
   });
 
   it("should be invalid for an offset of a day or more, or one that isn't a number", () => {
