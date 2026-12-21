@@ -109,7 +109,7 @@ declare module "yugajs" {
            */
           resolveLocale: (
             name: string,
-            partial?: object
+            partial?: Partial<Locale<Ids>>
           ) => [name: string, locale: Locale] | undefined;
         };
       };
@@ -168,7 +168,7 @@ const withoutCalendar = (tag: string): string =>
  * NOTE: The descriptors are copied as they are, the non-configurable properties of a frozen custom
  * locale stay so.
  */
-const merge = (base: yuga.Locale, partial: object): yuga.Locale =>
+const merge = (base: yuga.Locale, partial: Partial<yuga.Locale>): yuga.Locale =>
   Object.defineProperties(Object.create(Object.getPrototypeOf(base)), {
     ...Object.getOwnPropertyDescriptors(base),
     // NOTE: The partial's values, read here.

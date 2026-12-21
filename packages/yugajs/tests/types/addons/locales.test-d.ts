@@ -76,3 +76,24 @@ test("addons/locales types, a factory without it has none of its members", () =>
   // @ts-expect-error -- and a factory with another addon doesn't have them.
   void yuga.with(defineOther).locales;
 });
+
+test("addons/locales types, resolveLocale takes a partial locale", () => {
+  const { resolveLocale } = factory.$;
+
+  expectTypeOf(resolveLocale)
+    .parameter(1)
+    .toEqualTypeOf<Partial<yuga.Locale<"locales">> | undefined>();
+  expectTypeOf(resolveLocale("fr")).toEqualTypeOf<
+    [name: string, locale: yuga.Locale] | undefined
+  >();
+  resolveLocale("fr", { weekStart: 1 });
+  resolveLocale("fr", { name: "fr", months: factory.en.months });
+  // @ts-expect-error -- not a field of a locale.
+  resolveLocale("fr", { bogus: 1 });
+  // @ts-expect-error -- a week start is a weekday.
+  resolveLocale("fr", { weekStart: 9 });
+  // @ts-expect-error -- not an object.
+  resolveLocale("fr", 1);
+  // @ts-expect-error -- not an object.
+  resolveLocale("fr", "de");
+});
