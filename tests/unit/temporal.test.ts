@@ -5,6 +5,7 @@ import { get } from "@/addons/get/index.js";
 import { bounds } from "@/addons/bounds/index.js";
 import { diff } from "@/addons/diff/index.js";
 import { locales } from "@/addons/locales/index.js";
+import { preciseDiff } from "@/addons/precise-diff/index.js";
 import { zoneNames } from "@/addons/zone-names/index.js";
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 import { inputs } from "@/addons/inputs/index.js";
@@ -24,6 +25,7 @@ const yuga = base.with(
   inputs,
   diff,
   locales,
+  preciseDiff,
   zoneNames,
   get,
   setters,

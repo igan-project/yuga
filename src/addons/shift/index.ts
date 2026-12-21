@@ -103,12 +103,12 @@ declare module "yugajs" {
            * shifted periods.
            *
            * - Getters and setters (`year()`, `quarter()`, `month()`, `date()`, `day()`, `hour()`,
-           *   `week()`, `get`, `set`…), `startOf`, `endOf`, `add`, `subtract`, `diff`,
-           *   `daysInMonth`, `dayOfYear` and `isLeapYear` (the shifted year's length), the
-           *   comparisons with a unit and the numeric format tokens (`YYYY`, `Q`, `MM`, `DD`, `HH`,
-           *   `w`…) are shifted. `month()` is the position in the shifted year (0 for the first
-           *   month), `date()` counts from the start of the shifted month and `hour()` from the
-           *   start of the shifted day.
+           *   `week()`, `get`, `set`…), `startOf`, `endOf`, `add`, `subtract`, `diff` (`exact:
+           *   true`, of the `precise-diff` addon, counts ISO periods), `daysInMonth`, `dayOfYear`
+           *   and `isLeapYear` (the shifted year's length), the comparisons with a unit and the
+           *   numeric format tokens (`YYYY`, `Q`, `MM`, `DD`, `HH`, `w`…) are shifted. `month()` is
+           *   the position in the shifted year (0 for the first month), `date()` counts from the
+           *   start of the shifted month and `hour()` from the start of the shifted day.
            * - The names stay real: `MMMM` is the calendar month the shifted month starts in.
            * - Input and output are the real instant: `toISOString()`, `toJSON()`, `valueOf()`,
            *   `toDate()`, the Temporal methods, `toString()`, `toPlainDate()` and `format()`
@@ -794,7 +794,8 @@ export const shift: Addon<undefined, Id> = defineAddon<undefined, Id>(
       unit?: yugaType.Unit,
       options?: boolean | yugaType.DiffOptions
     ) {
-      // NOTE: The exact difference counts the calendar's periods (the ISO ones).
+      // NOTE: The exact difference (the `precise-diff` addon's `exact` option, ignored without it) counts
+      // the ISO periods, not the shifted ones.
       let exact: boolean | undefined;
 
       // NOTE: Options that can't be read (a revoked proxy, a trap that throws) are ignored.

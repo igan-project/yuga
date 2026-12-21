@@ -1,4 +1,5 @@
 // cspell:ignore truncx xtrunc
+import { chronology } from "@/addons/chronology/index.js";
 import { diff } from "@/addons/diff/index.js";
 import { locales } from "@/addons/locales/index.js";
 import { preciseDiff } from "@/addons/precise-diff/index.js";
@@ -12,7 +13,8 @@ import * as fc from "fast-check";
 import moment from "moment";
 // @ts-expect-error -- Vite's `?raw` text import has no types here.
 import momentPreciseRange from "moment-precise-range-plugin/moment-precise-range.js?raw";
-import { beforeEach, describe, expect, it } from "vitest";
+import { Temporal as Oracle } from "temporal-polyfill/implementation";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as arb from "./arbitraries.js";
 import { useDateBackedZone, useSystemZone, unreadableValues } from "./helpers.js";
 
@@ -1013,5 +1015,448 @@ describe("options on a prototype", () => {
 
     expect(a.preciseDiff(b, options)).toEqual(a.preciseDiff(b, { smallest: "day" }));
     expect(a.preciseDiff(b, options)).not.toEqual(a.preciseDiff(b));
+  });
+});
+
+const diffUnits = ["ms", "s", "m", "h", "d", "w", "M", "Q", "y"] as const;
+
+const lengths = { ms: 1, s: 1e3, m: 6e4, h: 36e5, d: 864e5, w: 6048e5 } as const;
+
+const exactTimePairs: [string, string][] = [
+  ["2024-05-15", "2024-01-31"],
+  ["2024-01-31", "2024-05-15"],
+  ["2024-03-10 03:30", "2024-03-10 01:30"],
+  ["2024-11-03 12:00", "2024-11-02 12:00:01"],
+];
+
+// NOTE: Wall-clock values in a time zone other than the system's.
+const zoned = (wall: string, timeZone: string) =>
+  yuga(Temporal.PlainDateTime.from(wall).toZonedDateTime(timeZone));
+
+const exact = (a: string, b: string, unit?: yugaType.Unit, float?: boolean) =>
+  yuga(a).diff(b, unit, { exact: true, float });
+
+/**
+ * `exact` with both dates in New York, for the differences its DST changes (2024-03-10 and
+ * 2024-11-03) and its offsets give.
+ */
+const exactInNewYork = (a: string, b: string, unit?: yugaType.Unit, float?: boolean) =>
+  yuga.tz(a, "America/New_York").diff(yuga.tz(b, "America/New_York"), unit, { exact: true, float });
+
+describe("diff with the exact option", () => {
+  describe("diff with exact", () => {
+    it("should diff calendar months", () => {
+      // NOTE: Jan 31 + 1 month is Feb 29.
+      expect(exactInNewYork("2024-02-29", "2024-01-31", "M", true)).toBe(1);
+      // NOTE: Feb 29 + 1 month is Mar 29, 2 days short of Mar 31 (of the 31 days to Apr 29, no DST
+      // change in New York). Day.js anchors on Mar 31 - 1 month (Feb 29) instead and gives exactly 1.
+      expect(exactInNewYork("2024-03-31", "2024-02-29", "M", true)).toBe(1 + 2 / 31);
+      expect(yuga("2024-03-31").diff("2024-02-29", "M", true)).toBe(1);
+      expect(exactInNewYork("2024-02-28", "2024-01-31", "M")).toBe(0);
+      expect(exactInNewYork("2024-05-15", "2024-01-31", "M")).toBe(3);
+      expect(exactInNewYork("2024-05-15", "2024-01-31", "M", true)).toBeCloseTo(3 + 15 / 31, 10);
+      expect(exactInNewYork("2024-01-31", "2024-05-15", "M")).toBe(-3);
+    });
+
+    it("should diff calendar years and quarters", () => {
+      expect(exactInNewYork("2025-02-28", "2024-02-29", "y", true)).toBe(1);
+      expect(exactInNewYork("2024-02-29", "2023-02-28", "y", true)).toBeCloseTo(1 + 1 / 366, 10);
+      expect(exactInNewYork("2024-07-31", "2024-01-31", "Q", true)).toBe(2);
+      expect(exactInNewYork("2024-07-30", "2024-01-31", "quarter")).toBe(1);
+    });
+
+    it("should diff calendar days and weeks across DST", () => {
+      // NOTE: 2024-03-10 is 23 hours long in New York.
+      expect(exactInNewYork("2024-03-11", "2024-03-10", "d", true)).toBe(1);
+      expect(exactInNewYork("2024-03-11 12:00", "2024-03-10", "d", true)).toBe(1.5);
+      expect(exactInNewYork("2024-03-17", "2024-03-10", "w", true)).toBe(1);
+      expect(exactInNewYork("2024-03-11", "2024-03-10", "h")).toBe(23);
+    });
+
+    it("should match the epoch difference for time units", () => {
+      for (const [a, b] of exactTimePairs) {
+        for (const unit of ["ms", "s", "m", "h"] as const) {
+          const gap = (+yuga(a) - +yuga(b)) / lengths[unit];
+
+          expect(exact(a, b, unit, true)).toBe(gap);
+          expect(exact(a, b, unit)).toBe(Math.trunc(gap) + 0);
+        }
+      }
+    });
+
+    it("should default to milliseconds", () => {
+      expect(exact("2024-05-15 10:20", "2024-05-15 10:19:59.999")).toBe(1);
+    });
+
+    it("should diff instances in different time zones", () => {
+      const tokyo = zoned("2024-03-01T12:00", "Asia/Tokyo");
+
+      expect(tokyo.diff(zoned("2024-01-31T22:00", "America/New_York"), "M", { exact: true })).toBe(
+        1
+      );
+    });
+  });
+
+  describe("diff with exact against Temporal", () => {
+    const zones = [undefined, "UTC", "Asia/Tokyo", "Europe/London", "America/Santiago"];
+    const temporalUnits = {
+      ms: "millisecond",
+      s: "second",
+      m: "minute",
+      h: "hour",
+      d: "day",
+      w: "week",
+      M: "month",
+      y: "year",
+    } as const;
+
+    // NOTE: Temporal can't total the units of days and longer from the edges of the range
+    // (±8.64e15), see below.
+    const inRange = arb.epoch({ edges: false });
+
+    test.prop([inRange, inRange, fc.constantFrom(...zones)], { numRuns: 150 })(
+      "should be Temporal's `until` totaled in the unit in any time zone",
+      (epoch, other, timeZone) => {
+        const a = yuga.tz(epoch, timeZone);
+        const b = yuga.tz(other, timeZone);
+        const start = b.$T as Temporal.ZonedDateTime;
+        const end = a.$T as Temporal.ZonedDateTime;
+
+        for (const [unit, temporalUnit] of Object.entries(temporalUnits)) {
+          const total = start
+            .until(end, { largestUnit: temporalUnit })
+            .total({ unit: temporalUnit, relativeTo: start });
+
+          expect(a.diff(b, unit as yugaType.Unit, { exact: true, float: true })).toBe(total + 0);
+          expect(a.diff(b, unit as yugaType.Unit, { exact: true })).toBe(Math.trunc(total) + 0);
+        }
+
+        const months = start.until(end, { largestUnit: "month" }).total({
+          unit: "month",
+          relativeTo: start,
+        });
+
+        expect(a.diff(b, "Q", { exact: true, float: true })).toBe(months / 3 + 0);
+        expect(a.diff(b, "q", { exact: true })).toBe(Math.trunc(months / 3) + 0);
+      }
+    );
+
+    // NOTE: From the edges of the range, the unit after the whole ones can end past it and
+    // Temporal's `total` throws, the exact difference is `NaN` there (#122), never a throw.
+    test.prop([arb.edge, arb.epoch(), arb.unit(diffUnits), fc.constantFrom(...zones)], {
+      numRuns: 200,
+      examples: [
+        // NOTE: The shrunk counterexample (seed 20261202, path "0"), it threw "epoch days exceed
+        // maximum range".
+        [8.64e15, -8.64e15, "w", undefined],
+        [-8.64e15, 0, "d", undefined],
+      ],
+    })(
+      "should diff exactly from the edges of the range as Temporal, or NaN where it throws",
+      (epoch, other, unit, timeZone) => {
+        const a = yuga.tz(epoch, timeZone);
+        const b = yuga.tz(other, timeZone);
+        const start = b.$T as Temporal.ZonedDateTime;
+        const end = a.$T as Temporal.ZonedDateTime;
+        const temporalUnit = temporalUnits[unit === "Q" ? "M" : unit];
+
+        // NOTE: Time units are exact time, they never use Temporal (and always have a number).
+        if (["ms", "s", "m", "h"].includes(unit)) {
+          expect(a.diff(b, unit, { exact: true, float: true })).toBe(
+            (epoch - other) / lengths[unit as "ms" | "s" | "m" | "h"]
+          );
+
+          return;
+        }
+
+        let total = Number.NaN;
+
+        try {
+          total = start.until(end).total({ unit: temporalUnit, relativeTo: start });
+        } catch {
+          // NOTE: Past the range of Temporal, `NaN`.
+        }
+
+        const expected = (unit === "Q" ? total / 3 : total) + 0;
+
+        expect(a.diff(b, unit, { exact: true, float: true })).toBe(expected);
+        expect(a.diff(b, unit, { exact: true })).toBe(Math.trunc(expected) + 0);
+      }
+    );
+
+    it("should diff exactly from the edges of the range", () => {
+      // NOTE: The counterexamples, Temporal can't total them.
+      expect(yuga(8.64e15).diff(-8.64e15, "w", { exact: true })).toBeNaN();
+      expect(yuga(-8.64e15).diff(0, "d", { exact: true, float: true })).toBeNaN();
+      expect(yuga.utc(8.64e15).diff(yuga.utc(0), "M", { exact: true })).toBeNaN();
+      // NOTE: From the edge back to the epoch, Temporal's own total (New York's local mean time
+      // was -04:56:02 at the edge).
+      expect(
+        yuga.tz(0, "America/New_York").diff(-8.64e15, "d", { exact: true, float: true })
+      ).toBeCloseTo(99_999_999 + 86_162 / 86_400, 6);
+      expect(yuga.utc(0).diff(yuga.utc(8.64e15), "M", { exact: true })).toBe(-3_285_488);
+      // NOTE: Time units are exact time.
+      expect(yuga(8.64e15).diff(-8.64e15, "h", { exact: true })).toBe(4_800_000_000);
+    });
+
+    it("should diff the instance's time zone against another one's", () => {
+      // NOTE: `that` is moved into the instance's time zone first, the same as the default mode.
+      const tokyo = zoned("2024-03-31T12:00", "Asia/Tokyo");
+      const newYork = zoned("2024-02-29T22:00", "America/New_York");
+      const start = Temporal.ZonedDateTime.from("2024-02-29T22:00[America/New_York]").withTimeZone(
+        "Asia/Tokyo"
+      );
+      const end = Temporal.ZonedDateTime.from("2024-03-31T12:00[Asia/Tokyo]");
+
+      for (const unit of ["d", "M", "y"] as const) {
+        expect(tokyo.diff(newYork, unit, { exact: true, float: true })).toBe(
+          start
+            .until(end, { largestUnit: unit === "d" ? "day" : unit === "M" ? "month" : "year" })
+            .total({
+              unit: unit === "d" ? "day" : unit === "M" ? "month" : "year",
+              relativeTo: start,
+            })
+        );
+      }
+      // NOTE: Mar 1 12:00 to Mar 31 12:00 in Tokyo.
+      expect(tokyo.diff(newYork, "d", { exact: true })).toBe(30);
+      expect(tokyo.diff(newYork.$e, "M", { exact: true, float: true })).toBe(30 / 31);
+    });
+
+    it("should diff dates in milliseconds, unknown units are NaN", () => {
+      // NOTE: "D" (date) isn't a Temporal unit, it falls back to milliseconds the same as the
+      // default mode. An unknown unit is `NaN` in both.
+      expect(exact("2024-05-15", "2024-05-14", "D")).toBe(864e5);
+      expect(exact("2024-05-15", "2024-05-14", "foo" as yugaType.Unit)).toBeNaN();
+      expect(yuga("2024-05-15").diff("2024-05-14", "foo" as yugaType.Unit)).toBeNaN();
+      expect(exactInNewYork("2024-03-11", "2024-03-10", "D")).toBe(23 * 36e5);
+      expect(exact("2024-05-15", "2024-05-14", undefined, true)).toBe(864e5);
+    });
+
+    it("should only read float and exact from the options", () => {
+      expect(yuga("2024-05-15").diff("2024-05-14 12:00", "d", {})).toBe(0);
+      expect(yuga("2024-05-15").diff("2024-05-14 12:00", "d", { float: true })).toBe(0.5);
+      expect(yuga("2024-05-15").diff("2024-05-14 12:00", "d", false)).toBe(0);
+      expect(yuga("2024-05-15").diff("2024-05-14 12:00", "d", { exact: false, float: true })).toBe(
+        0.5
+      );
+    });
+  });
+});
+
+describe("diff with exact, more", () => {
+  it("should read float and exact from the options", () => {
+    expect(yuga("2024-05-15").diff("2024-05-14 12:00", "d", { exact: false, float: true })).toBe(
+      0.5
+    );
+    expect(yuga("2024-05-15").diff("2024-05-14 12:00", "d", { exact: true })).toBe(0);
+    expect(yuga("2024-05-15").diff("2024-05-14 12:00", "d", { exact: true, float: true })).toBe(
+      0.5
+    );
+  });
+
+  it("should count exact quarters in months", () => {
+    expect(yuga("2024-07-31").diff("2024-01-31", "q", { exact: true })).toBe(2);
+  });
+
+  it("should be NaN for an invalid date or any unit in exact mode", () => {
+    for (const unit of [undefined, ...diffUnits, "q", "D", "foo"] as (
+      | yugaType.Unit
+      | undefined
+    )[]) {
+      for (const options of [{ exact: true }, { exact: true, float: true }]) {
+        expect(yuga(null).diff("2024-01-01", unit, options)).toBeNaN();
+        expect(yuga("2024-01-01").diff(new Date(Number.NaN), unit, options)).toBeNaN();
+        expect(yuga(Number.NaN).diff(Number.NaN, unit, options)).toBeNaN();
+      }
+    }
+
+    expect(yuga("2024-01-01").diff("nope", "d", { exact: true })).toBeNaN();
+  });
+});
+
+// NOTE: `diff(…, { exact: true })` in days, weeks, months, quarters and years against Temporal's
+// `until(…).total({ unit, relativeTo })`, the oracle: random pairs of epochs anywhere in the range,
+// pairs a few days or months apart, DST days, month ends, and the ends of the range.
+const exactYuga = core.with(preciseDiff, diff, chronology);
+const exactUnits = ["day", "week", "month", "quarter", "year"] as const;
+
+/**
+ * Temporal's total, `NaN` where it throws (a bound past the range). It uses the pure polyfill, as
+ * Node 26's native Temporal throws an internal error from `Duration.total(relativeTo)` when the end
+ * is in a repeated hour (1971-01-28 to 2017-10-29T02:00 in Africa/Casablanca).
+ */
+const exactOracle = (a: number, b: number, id: string, unit: (typeof exactUnits)[number]) => {
+  const start = Oracle.Instant.fromEpochMilliseconds(b).toZonedDateTimeISO(id);
+  const end = Oracle.Instant.fromEpochMilliseconds(a).toZonedDateTimeISO(id);
+
+  try {
+    return (
+      start.until(end).total({ unit: unit === "quarter" ? "month" : unit, relativeTo: start }) /
+      (unit === "quarter" ? 3 : 1)
+    );
+  } catch {
+    return NaN;
+  }
+};
+
+/**
+ * The zones of the properties: the system's (`undefined`, `Temporal.Now.timeZoneId()`), UTC, and
+ * DST zones with odd transitions: Lord Howe's 30 minutes, the day Apia skipped, Dublin's negative
+ * DST.
+ */
+const exactZones = [
+  undefined,
+  "UTC",
+  "America/New_York",
+  "Australia/Lord_Howe",
+  "Pacific/Apia",
+  "Europe/Dublin",
+  "America/Sao_Paulo",
+  "Pacific/Chatham",
+  "Africa/Casablanca",
+];
+const exactZone = fc.oneof(fc.constantFrom(...exactZones), arb.zone);
+
+/**
+ * A pair of epochs: anywhere, close (hours to months apart, on DST days and month ends), and at the
+ * ends of the range.
+ */
+const exactPair = fc.oneof(
+  fc.tuple(
+    fc.integer({ min: -8.64e15, max: 8.64e15 }),
+    fc.integer({ min: -8.64e15, max: 8.64e15 })
+  ),
+  fc.tuple(arb.epoch(), arb.epoch()),
+  fc
+    .tuple(
+      arb.epoch({ edges: false }),
+      fc.oneof(
+        fc.integer({ min: -864e5 * 3, max: 864e5 * 3 }),
+        fc.integer({ min: -864e5 * 400, max: 864e5 * 400 }),
+        fc.constantFrom(0, 1, -1, 36e5, -36e5, 864e5, -864e5, 6048e5, -6048e5)
+      )
+    )
+    .map(([a, delta]) => [a, a + delta] as [number, number]),
+  fc
+    .tuple(arb.edge, fc.integer({ min: -864e5 * 800, max: 864e5 * 800 }))
+    .map(
+      ([edge, delta]) =>
+        [edge, Math.max(-8.64e15, Math.min(8.64e15, edge - delta))] as [number, number]
+    )
+);
+
+describe("diff(…, { exact: true }) against Temporal's total", () => {
+  test.prop([exactPair, exactZone, fc.constantFrom(...exactUnits)], { numRuns: 3000 })(
+    "should be Temporal's total, to the last bit",
+    ([a, b], id, unit) => {
+      const of = (epoch: number) => (id ? exactYuga.tz(epoch, id) : exactYuga(epoch));
+      const total = exactOracle(a, b, id ?? Temporal.Now.timeZoneId(), unit);
+
+      expect(of(a).diff(of(b), unit, { exact: true, float: true })).toBe(total + 0);
+      expect(of(a).diff(of(b), unit, { exact: true })).toBe(Math.trunc(total) + 0);
+    }
+  );
+
+  it("should count DST days and month ends the same as Temporal", () => {
+    const cases: [string, string, string][] = [
+      ["2024-03-10T12:00", "2024-03-09T12:00", "America/New_York"],
+      ["2024-03-11T01:30", "2024-03-10T01:30", "America/New_York"],
+      ["2024-11-03T01:30", "2024-11-02T01:30", "America/New_York"],
+      ["2024-11-04T00:30", "2024-11-03T01:30", "America/New_York"],
+      ["2024-03-31T23:00", "2024-01-31T23:00", "Europe/Dublin"],
+      ["2011-12-31T12:00", "2011-12-29T12:00", "Pacific/Apia"],
+      ["2024-04-07T01:45", "2024-04-06T01:45", "Australia/Lord_Howe"],
+      ["2024-02-29T00:00", "2023-02-28T00:00", "UTC"],
+      ["2023-02-28T00:00", "2024-02-29T00:00", "UTC"],
+    ];
+
+    for (const [a, b, timeZone] of cases)
+      for (const unit of exactUnits) {
+        const epoch = (text: string) =>
+          Temporal.PlainDateTime.from(text).toZonedDateTime(timeZone).epochMilliseconds;
+
+        expect([
+          a,
+          b,
+          unit,
+          exactYuga
+            .tz(epoch(a), timeZone)
+            .diff(exactYuga.tz(epoch(b), timeZone), unit, { exact: true, float: true }),
+        ]).toEqual([a, b, unit, exactOracle(epoch(a), epoch(b), timeZone, unit)]);
+      }
+  });
+
+  test.prop(
+    [
+      exactPair,
+      exactZone,
+      fc.constantFrom(...exactUnits),
+      fc.constantFrom("persian", "hebrew", "chinese"),
+    ],
+    {
+      numRuns: 300,
+    }
+  )("should count ISO units for an instance in another calendar", ([a, b], id, unit, calendar) => {
+    const of = (epoch: number) =>
+      (id ? exactYuga.tz(epoch, id) : exactYuga(epoch)).chronology(calendar);
+
+    const total = exactOracle(a, b, id ?? Temporal.Now.timeZoneId(), unit);
+
+    expect(of(a).diff(of(b), unit, { exact: true, float: true })).toBe(total + 0);
+  });
+
+  it("should measure a day over the day after when a day back is in a day the zone skips (#282)", () => {
+    const apia = "Pacific/Apia";
+    const a = exactYuga(1325239200000).tz(apia); // 2011-12-31T00:00:00+14:00, after the skipped 12-30
+    const later = (ms: number) => exactYuga(1325239200000 + ms).tz(apia);
+
+    expect(a.diff(later(1), "d", { exact: true })).toBe(0);
+    expect(a.diff(later(1), "d", { exact: true, float: true })).toBe(-1.1574074074074074e-8);
+    expect(a.diff(later(36e5), "d", { exact: true })).toBe(0);
+    expect(a.diff(later(36e5), "d", { exact: true, float: true })).toBe(-0.041666666666666664);
+  });
+
+  it("should not jump by a day around the day Apia skipped (#282)", () => {
+    const apia = "Pacific/Apia";
+    const a = exactYuga(1325239200000).tz(apia);
+    let last = 0;
+
+    for (const k of [1, 2, 1000, 36e5, 432e5, 864e5 - 1, 864e5, 864e5 + 1, 9e7]) {
+      const value = a.diff(exactYuga(1325239200000 + k).tz(apia), "d", {
+        exact: true,
+        float: true,
+      });
+
+      expect(Math.abs(value)).toBeGreaterThanOrEqual(last);
+      expect(Math.abs(value) - last).toBeLessThan(1);
+      last = Math.abs(value);
+    }
+  });
+
+  it("should divide by a 24-hour day across a skipped wall time (#283)", () => {
+    const a = exactYuga(1710054000000).tz("America/New_York"); // 2024-03-10T03:00 EDT
+    const b = a.add(94608000007);
+
+    expect(a.diff(b, "d", { exact: true, float: true })).toBe(-1095.0000000810185);
+    expect(a.diff(b, "d", { exact: true })).toBe(-1095);
+  });
+
+  it("should answer without Temporal (#297)", () => {
+    const spy = vi.spyOn(Temporal.ZonedDateTime.prototype, "until");
+
+    try {
+      const a = exactYuga("2024-01-15T10:00:00").tz("America/New_York");
+      const b = exactYuga("2024-03-20T08:00:00").tz("America/New_York");
+
+      for (const unit of ["d", "w", "M", "y"] as const) {
+        a.diff(b, unit, { exact: true });
+        b.diff(a, unit, { exact: true });
+      }
+
+      expect(spy).not.toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

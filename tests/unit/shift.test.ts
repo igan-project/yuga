@@ -11,6 +11,7 @@ import { inputs } from "@/addons/inputs/index.js";
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 import { weeks } from "@/addons/weeks/index.js";
 import { yuga as base } from "@/index.js";
+import { preciseDiff } from "@/addons/precise-diff/index.js";
 import { shift } from "@/addons/shift/index.js";
 import { test } from "@fast-check/vitest";
 import * as fc from "fast-check";
@@ -27,7 +28,8 @@ const yuga = base.with(
   get,
   zoneNames,
   shift,
-  conversions
+  conversions,
+  preciseDiff
 );
 
 type Shifts = base.Shifts;
@@ -874,6 +876,20 @@ describe("Fallbacks", () => {
       value.unshift().diff(later.unshift(), "month", { exact: true })
     );
     expect(value.diff(later, "day", { exact: false })).toBe(-61);
+  });
+
+  it("should count the exact difference when precise-diff is installed before shift", () => {
+    const early = base.with(preciseDiff, shift);
+    const value = early.shifted("2024-08-12", { year: "08-01" }, { zone: "UTC" });
+    const later = early.shifted("2024-10-12", { year: "08-01" }, { zone: "UTC" });
+
+    for (const unit of ["day", "week", "month", "quarter", "year"] as const)
+      expect(value.diff(later, unit, { exact: true, float: true })).toBe(
+        value.unshift().diff(later.unshift(), unit, { exact: true, float: true })
+      );
+
+    expect(value.diff(later, "month", { exact: true })).toBe(-2);
+    expect(value.diff(later, "day", { float: true })).toBe(-61);
   });
 
   it("should add an object as core does", () => {

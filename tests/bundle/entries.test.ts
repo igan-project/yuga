@@ -122,12 +122,15 @@ describe("Addons", () => {
     expect(utc("2024/05/15 10:20").toISOString()).toBe("2024-05-15T10:20:00.000Z");
   });
 
-  it("diff: Day.js's difference and the exact one", async () => {
+  it("diff: Day.js's difference", async () => {
     await load("diff", "diff");
 
     expect(utc("2024-05-15").diff(utc("2024-01-31"), "month", true)).toBeCloseTo(3.48, 2);
-    expect(utc("2024-02-29").diff(utc("2024-01-31"), "month", { exact: true })).toBe(1);
     expect(utc("2024-05-15").diff(utc("2024-05-13"), "day")).toBe(2);
+    // NOTE: The exact option is the precise-diff addon's, ignored here.
+    expect(utc("2024-03-31").diff(utc("2024-02-29"), "month", { exact: true, float: true })).toBe(
+      utc("2024-03-31").diff(utc("2024-02-29"), "month", true)
+    );
   });
 
   it("locales: the registry and the locales Intl builds for any tag", async () => {
@@ -427,6 +430,8 @@ describe("Addons", () => {
 
   it("precise-diff: calendar aware durations, an object and words", async () => {
     await load("precise-diff", "preciseDiff");
+
+    expect(utc("2024-02-29").diff(utc("2024-01-31"), "month", { exact: true })).toBe(1);
 
     const date = utc("2025-03-01T10:00:00");
 

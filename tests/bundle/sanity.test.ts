@@ -58,7 +58,6 @@ describe("Public API", () => {
     const withDiff = yuga.with(diff);
 
     expect(withDiff("2024-05-15").diff("2024-01-31", "month", true)).toBeCloseTo(3.48, 2);
-    expect(withDiff("2024-02-29").diff("2024-01-31", "month", { exact: true })).toBe(1);
     expect(yuga.with(bounds)("2024-05-13").isSame("2024-05-12", "week")).toBe(true);
     expect(yuga.with(bounds)("2024-05-13").isBefore("2024-05-14", "day")).toBe(true);
     expect(yuga.with(bounds)("2024-05-13").isAfter("2024-05-12")).toBe(true);

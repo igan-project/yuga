@@ -13,7 +13,9 @@ const zone = env["TZ"];
  * A yugajs of each test's own (with custom-parse-format and the diff and locales addons): it reads
  * the system's time zone once, on first use, so each test sets `TZ` before its module reads it.
  */
-let yuga: Yuga.Factory<"bounds" | "customParseFormat" | "diff" | "format" | "locales" | "setters">;
+let yuga: Yuga.Factory<
+  "bounds" | "customParseFormat" | "diff" | "format" | "locales" | "preciseDiff" | "setters"
+>;
 
 describe("DST in the system's time zone", () => {
   beforeEach(async () => {
@@ -22,6 +24,7 @@ describe("DST in the system's time zone", () => {
     const { bounds } = await import("@/addons/bounds/index.js");
     const { diff } = await import("@/addons/diff/index.js");
     const { locales } = await import("@/addons/locales/index.js");
+    const { preciseDiff } = await import("@/addons/precise-diff/index.js");
     const { format } = await import("@/addons/format/index.js");
     const { setters } = await import("@/addons/setters/index.js");
     const { weeks } = await import("@/addons/weeks/index.js");
@@ -31,6 +34,7 @@ describe("DST in the system's time zone", () => {
       diff,
       format,
       locales,
+      preciseDiff,
       setters,
       weeks
     );

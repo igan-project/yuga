@@ -609,7 +609,8 @@ export const customChronology: Addon<CustomChronologyOptions, Id> = defineAddon<
 
     const inheritedDiff = previous("diff");
 
-    // NOTE: Core counts years as months over 12, a calendar's years have their own months.
+    // NOTE: Core counts years as months over 12, a calendar's years have their own months. The exact
+    // difference (the `precise-diff` addon's `exact` option, ignored without it) counts ISO years.
     prototype.diff = function (this: Instance, that, unit, how) {
       let float: boolean | undefined;
       let exact: boolean | undefined;
