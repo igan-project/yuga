@@ -248,8 +248,8 @@ interface Plan<T> {
  * One subscription.
  */
 interface Entry<T> {
-  next(value: T): unknown;
-  complete(): unknown;
+  next(value: T): void;
+  complete(): void;
   on: boolean;
 }
 
@@ -344,7 +344,7 @@ const makeSource = <T>(
     clearTimeout(timer);
     notify(ended.map((entry) => entry.complete));
   };
-  const add = (next: (value: T) => unknown, complete: () => unknown): Stop => {
+  const add = (next: (value: T) => void, complete: () => void): Stop => {
     // NOTE: Checked at the call, a subscriber stopped by an earlier one in the same round isn't
     // called.
     const entry: Entry<T> = {

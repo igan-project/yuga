@@ -87,7 +87,7 @@ const dayOf = (instance: yugaType.Yuga) => Math.floor(instance.$e / 864e5);
  * the one behind `year()`, `month()` and `startOf()`.
  */
 export const calendarOf = (
-  id: unknown,
+  id: string | undefined,
   Yuga: yugaType.YugaClass,
   daysInMonth: (year: number, month: number) => number
 ): Calendar | undefined => {

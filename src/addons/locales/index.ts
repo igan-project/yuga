@@ -208,7 +208,7 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
     const settings = (<typeof Class & { s: Settings }>Class).s;
     const { ordinal } = en;
 
-    const parts: Record<string, (tag: Tag) => unknown> = {
+    const parts: Record<string, (tag: Tag) => number | typeof ordinal | StringConstructor> = {
       // NOTE: Intl's `firstDay` is 1 (Monday) to 7 (Sunday), Day.js's `weekStart` is 0 (Sunday) to 6.
       weekStart: (tag) => tag.getWeekInfo().firstDay % 7,
       // NOTE: Day.js's `yearStart`, the days of the new year the first week needs. Intl's

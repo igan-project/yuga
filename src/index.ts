@@ -615,7 +615,7 @@ const isZoned = (value: unknown): value is Temporal.ZonedDateTime => {
 // NOTE: The time of a `Date`, `undefined` for anything else. A value that can't be read (a revoked
 // proxy, a trap that throws) is no `Date`, and a proxy of one is invalid (`NaN`): it has no time to
 // read.
-const dateTime = (value: unknown): number | undefined => {
+const dateTime = (value: yuga.Parsable): number | undefined => {
   try {
     return value instanceof Date ? Date.prototype.getTime.call(value) : undefined;
   } catch {
@@ -737,7 +737,7 @@ const make = (Class: typeof Yuga, parent?: typeof Yuga): yuga.Factory => {
 
   yuga.isYuga = isYuga;
 
-  yuga.with = <yuga.Factory["with"]>((...args: unknown[]) => {
+  yuga.with = <yuga.Factory["with"]>((...args: yuga.WithEntry<never>[]) => {
     // NOTE: Any number of addons, or `[addon, config]`. What is neither (a bare config object, the
     // old `with(addon, config)`) is skipped by `add`: it's not a function. An entry that throws
     // when read (a proxy) is ignored.

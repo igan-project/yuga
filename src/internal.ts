@@ -98,7 +98,7 @@ for (const [unit, name] of <[yuga.Unit.Short, yuga.Unit.Long][]>Object.entries(l
  * Whether a unit that `shortUnit` reads as a week is an ISO week (`"isoWeek"`), whose bounds start
  * on Monday rather than on the locale's `weekStart`.
  */
-export const isoWeek = (uglyUnit: unknown): boolean =>
+export const isoWeek = (uglyUnit: string | undefined): boolean =>
   typeof uglyUnit === "string" && /^iso/i.test(uglyUnit);
 
 /**
@@ -144,7 +144,7 @@ export const shortUnit = (uglyUnit: string): yuga.Unit.Short => {
  * in `spellings` once. Units can be user input, so unknown ones are never cached and the memo is
  * capped.
  */
-const slowUnit = (uglyUnit: unknown): yuga.Unit.Short => {
+const slowUnit = (uglyUnit: string): yuga.Unit.Short => {
   // NOTE: Typed as a unit though it is `null` for none: the callers index tables of units with it,
   // where `null` is a miss, and the public `unit` util is typed with the `null`.
   if (typeof uglyUnit !== "string") return <yuga.Unit.Short>(<unknown>null);
@@ -678,7 +678,7 @@ export const hasCalendar = (instance: yuga.Yuga): boolean =>
  * An integer from `min` to `max`, otherwise `fallback`. `>>> 0` is the value only for integers from
  * 0 up (a string, a fraction, `NaN` and negative numbers aren't).
  */
-const inRange = (value: unknown, min: number, max: number, fallback: number): number =>
+const inRange = (value: number | undefined, min: number, max: number, fallback: number): number =>
   <number>value >>> 0 === value && <number>value >= min && <number>value <= max
     ? <number>value
     : fallback;

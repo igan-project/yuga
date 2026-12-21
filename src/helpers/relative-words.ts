@@ -302,7 +302,7 @@ const writes = (locale: yuga.Locale, key: string): boolean => {
  * defaults are used instead. A step's unit is `diff`'s, an unknown one makes the words invalid.
  */
 const thresholdsOf = (
-  thresholds: unknown,
+  thresholds: readonly RelativeTimeThreshold[] | undefined,
   locale?: yuga.Locale
 ): readonly RelativeTimeThreshold[] | undefined =>
   Array.isArray(thresholds) &&

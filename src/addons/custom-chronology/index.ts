@@ -165,7 +165,7 @@ const read = (
 /**
  * A whole number a calendar returned, `NaN` for anything else or when it throws.
  */
-const count = (call: () => unknown): number => {
+const count = (call: () => number): number => {
   try {
     const value = <number>call();
 
@@ -573,7 +573,7 @@ export const customChronology: Addon<CustomChronologyOptions, Id> = defineAddon<
 
       if (!calendar) return before.names?.(instance, type, style, withDay, locale);
 
-      let name: unknown;
+      let name: string | undefined;
 
       try {
         const own = fieldsOf(instance, calendar);
@@ -611,8 +611,8 @@ export const customChronology: Addon<CustomChronologyOptions, Id> = defineAddon<
 
     // NOTE: Core counts years as months over 12, a calendar's years have their own months.
     prototype.diff = function (this: Instance, that, unit, how) {
-      let float: unknown;
-      let exact: unknown;
+      let float: boolean | undefined;
+      let exact: boolean | undefined;
 
       // NOTE: Options that can't be read (a revoked proxy, a trap that throws) are ignored.
       try {

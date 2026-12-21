@@ -878,12 +878,14 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       ms: 1,
     };
 
+    type DurationOption = NonNullable<yugaType.RecurrenceOptions["duration"]>;
+
     /**
      * The nominal days and the total milliseconds of a duration: a duration of the duration addon
      * (its `$n` and `$ms`), a number of milliseconds, an ISO 8601 string or an object of parts
      * (with or without the addon). `NaN` for anything else, and for years and months.
      */
-    const split = (input: unknown): [number, number] => {
+    const split = (input: DurationOption): [number, number] => {
       if (typeof input === "number") return [0, input];
 
       if (typeof input === "string") return readDuration(input) ?? [NaN, NaN];
@@ -922,7 +924,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
      *
      * @throws { RangeError } When it is none of them, the constructor catches it.
      */
-    const durationOf = (input: unknown): string => {
+    const durationOf = (input: DurationOption): string => {
       const [days, total] = split(input);
       // NOTE: A rounding error of a fraction of a millisecond isn't one.
       let ms = total - days * 864e5;
@@ -2269,19 +2271,23 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       }
 
       // NOTE: The types of `from` and `to` are open for the interval addon's range.
-      between(from: unknown, to?: unknown, inclusive?: boolean): yugaType.Yuga<Id>[] {
+      between(
+        from: yugaType.Parsable<Id>,
+        to?: yugaType.Parsable<Id>,
+        inclusive?: boolean
+      ): yugaType.Yuga<Id>[] {
         return this.$b(from, to, !!inclusive, !!inclusive);
       }
 
       // NOTE: For the interval addon (see `wire` in it), which reads an interval as the range of
       // `between` (its start in, its end out) and adds `intervals`.
       $b(
-        from: unknown,
-        to: unknown,
+        from: yugaType.Parsable<Id>,
+        to: yugaType.Parsable<Id> | undefined,
         startIncluded: boolean,
         endIncluded: boolean
       ): yugaType.Yuga<Id>[] {
-        const start = factory.$.epoch(<yugaType.Parsable<Id>>from);
+        const start = factory.$.epoch(from);
         const end = factory.$.epoch(<yugaType.Parsable<Id>>to);
         const result: yugaType.Yuga<Id>[] = [];
 

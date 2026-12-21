@@ -55,7 +55,7 @@ const getters: PropertyDescriptorMap = {};
  */
 export const lazy = (
   key: string,
-  read: (locale: yuga.Locale) => unknown
+  read: (locale: yuga.Locale) => yuga.Locale[keyof yuga.Locale]
 ): PropertyDescriptorMap => {
   getters[key] = {
     configurable: true,

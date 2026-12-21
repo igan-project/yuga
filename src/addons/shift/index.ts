@@ -229,11 +229,13 @@ const monthOf = (p: Params, day: number): number => {
  * The shifts, checked, `undefined` for any that isn't valid (and for anything that isn't an object
  * of them).
  */
-const read = (shifts: unknown): Params | undefined => {
+const read = <M extends number, W extends number>(
+  shifts: yugaType.Shifts<M, W> | undefined
+): Params | undefined => {
   try {
     if (typeof shifts !== "object" || shifts === null || Array.isArray(shifts)) return undefined;
 
-    const { year, month, day, week, ...rest } = <Record<string, unknown>>shifts;
+    const { year, month, day, week, ...rest } = shifts;
 
     if (Object.keys(rest).length) return undefined;
 
@@ -301,7 +303,7 @@ const read = (shifts: unknown): Params | undefined => {
  */
 const cache = new Map<string, Params | undefined>();
 
-const paramsOf = (id: unknown): Params | undefined => {
+const paramsOf = (id: string): Params | undefined => {
   if (typeof id !== "string" || !id.startsWith(PREFIX)) return undefined;
 
   let params = cache.get(id);
@@ -750,7 +752,11 @@ export const shift: Addon<undefined, Id> = defineAddon<undefined, Id>(
     for (const name of <const>["add", "subtract"]) {
       const original = inherited(name);
 
-      proto[name] = function (this: Instance, value: unknown, unit?: string) {
+      proto[name] = function (
+        this: Instance,
+        value: number | yugaType.DurationInput<Id>,
+        unit?: yugaType.Unit
+      ) {
         const p = valid(this);
         const short = typeof value === "object" ? null : factory.$.unit(<string>unit);
 
@@ -783,9 +789,14 @@ export const shift: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
     const inheritedDiff = inherited("diff");
 
-    proto.diff = function (this: Instance, that: unknown, unit: unknown, options: unknown) {
+    proto.diff = function (
+      this: Instance,
+      that: yugaType.Parsable<Id>,
+      unit?: yugaType.Unit,
+      options?: boolean | yugaType.DiffOptions
+    ) {
       // NOTE: The exact difference counts the calendar's periods (the ISO ones).
-      let exact: unknown;
+      let exact: boolean | undefined;
 
       // NOTE: Options that can't be read (a revoked proxy, a trap that throws) are ignored.
       try {
@@ -844,8 +855,12 @@ export const shift: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
     const locale = inherited("locale");
 
-    proto.locale = function (this: Instance, ...args: unknown[]) {
-      const result = locale.f.apply(this, args);
+    proto.locale = function (
+      this: Instance,
+      preset?: string | yugaType.Locale,
+      object?: yugaType.Locale
+    ) {
+      const result = locale.f.call(this, <string>preset, object);
 
       return paramsOf(this.$k) && typeof result === "object" && result.$k !== this.$k
         ? invalid(this)

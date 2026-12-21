@@ -297,7 +297,11 @@ const lengthOf = (unit: string, factory: yugaType.Factory): number =>
  *
  * NOTE: perf, out of the constructor, which stays small enough to inline.
  */
-const scaled = (value: unknown, unit: string, factory: yugaType.Factory): number =>
+const scaled = (
+  value: yugaType.DurationInput | undefined,
+  unit: string,
+  factory: yugaType.Factory
+): number =>
   (typeof value === "number" ? value : factory.$.number(value)) * lengthOf(unit, factory);
 
 // oxlint-disable-next-line typescript/no-unsafe-declaration-merging
@@ -315,7 +319,12 @@ class Duration {
   // instance: it stays plain data, `structuredClone` copies it).
   declare $f: yugaType.Factory<"locales">;
 
-  constructor(input: unknown, unit: string | undefined, locale: string, factory: yugaType.Factory) {
+  constructor(
+    input: yugaType.DurationInput | undefined,
+    unit: string | undefined,
+    locale: string,
+    factory: yugaType.Factory
+  ) {
     this.$locale = locale;
 
     let nominal = 0;
@@ -652,7 +661,10 @@ const isTemporal = (value: unknown): value is Temporal.Duration => {
 /**
  * The parts of an object, an ISO 8601 string or a `Temporal.Duration`, nothing for anything else.
  */
-const partsOf = (input: unknown, factory: yugaType.Factory): Parts | undefined => {
+const partsOf = (
+  input: yugaType.DurationInput | undefined,
+  factory: yugaType.Factory
+): Parts | undefined => {
   if (isTemporal(input)) {
     return {
       y: input.years,
@@ -829,7 +841,7 @@ export const duration: Addon<undefined, Id> = defineAddon<undefined, Id>(
     // them.
     // NOTE: A proxy of a duration whose parts can't be read (a trap that throws) is `NaN` too.
     // NOTE: perf, one `isDuration` and a `try` only for a duration, a number or a unit skips both.
-    const own = (value: unknown): unknown => {
+    const own = (value: yugaType.DurationInput | undefined): yugaType.DurationInput | undefined => {
       if (!isDuration(value)) return value;
 
       try {
@@ -851,7 +863,11 @@ export const duration: Addon<undefined, Id> = defineAddon<undefined, Id>(
     for (const name of ["add", "subtract"] as const) {
       const method = yuga.$.previous(name);
 
-      Class.prototype[name] = function (this: yugaType.Yuga, value: unknown, unit?: unknown) {
+      Class.prototype[name] = function (
+        this: yugaType.Yuga,
+        value: yugaType.DurationInput | undefined,
+        unit?: yugaType.DurationUnit
+      ) {
         return method.f.call(this, own(value), unit);
       };
     }

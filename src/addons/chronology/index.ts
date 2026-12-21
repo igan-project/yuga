@@ -632,7 +632,7 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
      * Temporal's id of a calendar (`"islamicc"` is `"islamic-civil"`), `""` for an unknown one (or
      * anything but a string, where Temporal throws). Unknown ids aren't kept.
      */
-    const canonical = (id: unknown): string => {
+    const canonical = (id: string | undefined): string => {
       try {
         // NOTE: perf, nothing (most configs) isn't looked up, Temporal throws for it.
         return id
@@ -655,11 +655,12 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
      * Temporal's id of the calendar of a locale tag (see `CA`), `""` for none or an unknown one
      * (`Intl` ignores those).
      */
-    const tagged = (tag: unknown): string => {
+    const tagged = (tag: string | yuga.Locale | undefined): string => {
       const keys = typeof tag === "string" && U.exec(tag.toLowerCase());
 
       // NOTE: perf, a name without a calendar isn't looked up.
-      return canonical(keys && !keys[1] && CA.exec(keys[0])?.[1]!.slice(1));
+      // NOTE: `false` and `null` (no tag, or one with a calendar) are none for `canonical`, like `undefined`.
+      return canonical(<string | undefined>(keys && !keys[1] && CA.exec(keys[0])?.[1]!.slice(1)));
     };
 
     /**
@@ -856,7 +857,7 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
      * The calendar of a locale tag core resolves, `""` for the others (an unknown locale keeps the
      * locale, and the chronology too).
      */
-    const resolvedTag = (tag: unknown, object?: yuga.Locale): string => {
+    const resolvedTag = (tag: string | yuga.Locale | undefined, object?: yuga.Locale): string => {
       const id = tagged(tag);
 
       return id && resolve(<string>tag, object, true) ? id : "";
