@@ -98,13 +98,14 @@ export const c = dayjs().toISOString(true);
     expect(out).toContain("yugajs-codemod failed:");
   });
 
-  test("main without an extend and --module imports yugajs itself, no module", async () => {
+  test("main without an extend writes the module next to the first Day.js file", async () => {
     const root = `${folder}/plain`;
     const file = write(root, "a.ts", `import dayjs from "dayjs";\nexport const d = dayjs();\n`);
     const { out, status } = await codemod(root);
     expect(status).toBe(0);
-    expect(out).not.toContain("configured module");
-    expect(read(file)).toContain(`from "yugajs"`);
+    expect(out).toContain(`Wrote the configured module ${root}/yuga.ts`);
+    expect(read(`${root}/yuga.ts`)).toContain(`base.with(${core});`);
+    expect(read(file)).toContain(`from "./yuga"`);
   });
 
   test("main writes the module in a directory that doesn't exist yet", async () => {

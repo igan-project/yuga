@@ -122,6 +122,10 @@ export const buildModule = (
       }
       continue;
     }
+    if (addon === "locales" && config === undefined) {
+      // `format` installs it.
+      continue;
+    }
     kept.set(addon, config);
     if (config === undefined) {
       run.push(addon);

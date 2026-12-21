@@ -81,16 +81,16 @@ describe("cli", () => {
     expect(readFileSync(`${folder}/src/a.ts`, "utf8")).toBe(source);
 
     const real = yugaCodemod(folder);
-    expect(real.stdout).toContain("Changed 1 file, 1 unchanged, 0 failed.");
+    expect(real.stdout).toContain("Changed 1 file, 2 unchanged, 0 failed.");
     expect(real.stdout).toContain("line 2: toString()");
     expect(real.stdout).toContain("1 TODO(yuga) comment to review:");
     expect(real.stdout).toContain("remove dayjs and add yugajs");
     const output = readFileSync(`${folder}/src/a.ts`, "utf8");
-    expect(output).toContain(`import { yuga } from "yugajs";`);
+    expect(output).toContain(`import { yuga } from "./yuga";`);
     expect(readFileSync(`${folder}/node_modules/dep/index.js`, "utf8")).toBe(source);
 
     // Running again changes nothing.
-    expect(yugaCodemod(folder).stdout).toContain("Changed 0 files, 2 unchanged, 0 failed.");
+    expect(yugaCodemod(folder).stdout).toContain("Changed 0 files, 3 unchanged, 0 failed.");
     expect(readFileSync(`${folder}/src/a.ts`, "utf8")).toBe(output);
   });
 

@@ -1002,7 +1002,7 @@ export const yuga = base.with(${core});
 `);
   });
 
-  test("a locale switched by a tag, or a Day.js locale import, installs locales", () => {
+  test("a locale switched by a tag, or a Day.js locale import, needs no extra addon (format installs locales)", () => {
     const modules = [
       `import dayjs from "dayjs";\ndayjs.locale("fr");\n`,
       `import dayjs from "dayjs";\nexport const d = dayjs().locale(\`fr\`);\n`,
@@ -1011,10 +1011,10 @@ export const yuga = base.with(${core});
       `import dayjs from "dayjs";\nimport fr from "dayjs/locale/fr";\nexport const d = fr;\n`,
     ].map((input) => moduleOf(["src/a.ts", input]));
 
-    for (const module of modules) expect(module).toContain(`base.with(${core}, locales);`);
+    for (const module of modules) expect(module).toContain(`base.with(${core});`);
   });
 
-  test("a locale object or a call without a tag needs no locales", () => {
+  test("a locale object or a call without a tag needs nothing either", () => {
     const module = moduleOf([
       "src/a.ts",
       `import dayjs from "dayjs";\nexport const d = dayjs().locale();\ndayjs.locale(custom);\n`,
