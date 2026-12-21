@@ -21,6 +21,7 @@ export { dayOfYear } from "./day-of-year/index.js";
 export { diff } from "./diff/index.js";
 export { duration } from "./duration/index.js";
 export { durationFormat } from "./duration-format/index.js";
+export { format } from "./format/index.js";
 export { inputs } from "./inputs/index.js";
 export { interval } from "./interval/index.js";
 export { isBetween } from "./is-between/index.js";

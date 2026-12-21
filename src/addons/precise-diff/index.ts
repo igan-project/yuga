@@ -173,9 +173,9 @@ const timeOf = (wall: number[]): number =>
  *
  * NOTE: Installs the `duration` addon (`yugajs/addons/duration`) for durations.
  */
-export const preciseDiff: Addon<undefined, "preciseDiff" | "duration"> = defineAddon<
+export const preciseDiff: Addon<undefined, "preciseDiff" | "duration" | "locales"> = defineAddon<
   undefined,
-  "preciseDiff" | "duration"
+  "preciseDiff" | "duration" | "locales"
 >(
   (_, { prototype }, factory) => {
     const { fromWall, isoWallOf, daysInMonth } = factory.$;

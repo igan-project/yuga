@@ -1,4 +1,5 @@
 import { defineAddon, type yuga, type Addon } from "yugajs";
+import { format as formatAddon } from "yugajs/addons/format";
 
 declare module "yugajs" {
   export namespace yuga {
@@ -54,7 +55,7 @@ type Parser = [
  * factory has its own, and `compiled` counts them.
  */
 interface Context {
-  $: yuga.Utils<"customParseFormat">;
+  $: yuga.Utils<Id>;
   create: yuga.YugaClass["create"];
   parsers: Record<string, Parser>;
   compiled: number;
@@ -484,10 +485,14 @@ const parseOne = (
   const strict = parser[2].replace(/\0/g, () => raws[at++]!);
 
   return String(config.parsable) ===
-    create(epoch, timeZone, $.localeOf(config).name, $.calendar.chronology?.(config)).format(strict)
+    (<yuga.Yuga<Id>>(
+      create(epoch, timeZone, $.localeOf(config).name, $.calendar.chronology?.(config))
+    )).format(strict)
     ? epoch
     : NaN;
 };
+
+type Id = "customParseFormat" | "format" | "locales";
 
 /**
  * Day.js's `customParseFormat`: strings in a format, `yuga(string, format, locale?, strict?)`, a
@@ -516,39 +521,39 @@ const parseOne = (
  * yuga("15/05/2024", "DD/MM/YYYY");
  * ```
  */
-export const customParseFormat: Addon<undefined, "customParseFormat"> = defineAddon<
-  undefined,
-  "customParseFormat"
->((_, Class, { $ }) => {
-  const context: Context = {
-    $,
-    create: Class.create,
-    parsers: Object.create(null),
-    compiled: 0,
-  };
+export const customParseFormat: Addon<undefined, Id> = defineAddon<undefined, Id>(
+  (_, Class, { $ }) => {
+    const context: Context = {
+      $,
+      create: Class.create,
+      parsers: Object.create(null),
+      compiled: 0,
+    };
 
-  Object.assign($, {
-    tokensMap,
-    // NOTE: The same pivot as Day.js and Moment.js, "69" is 1969 and "68" is 2068.
-    parseTwoDigitYear: (input: string) => +input + (+input > 68 ? 1900 : 2000),
-    parseFormatted(input: string, config: yuga.Config, timeZone: string | undefined): number {
-      const { format } = config;
+    Object.assign($, {
+      tokensMap,
+      // NOTE: The same pivot as Day.js and Moment.js, "69" is 1969 and "68" is 2068.
+      parseTwoDigitYear: (input: string) => +input + (+input > 68 ? 1900 : 2000),
+      parseFormatted(input: string, config: yuga.Config, timeZone: string | undefined): number {
+        const { format } = config;
 
-      if (typeof format === "string") return parseOne(input, format, config, timeZone, context);
+        if (typeof format === "string") return parseOne(input, format, config, timeZone, context);
 
-      // NOTE: The first format that parses (strictly, when asked), none is invalid (an empty list
-      // too). A format that isn't a string or a list (`true`, a number) reads nothing, the same as
-      // core without the addon, and so does an item that isn't a string.
-      if (Array.isArray(format)) {
-        for (const item of format) {
-          const epoch =
-            typeof item === "string" ? parseOne(input, item, config, timeZone, context) : NaN;
+        // NOTE: The first format that parses (strictly, when asked), none is invalid (an empty list
+        // too). A format that isn't a string or a list (`true`, a number) reads nothing, the same as
+        // core without the addon, and so does an item that isn't a string.
+        if (Array.isArray(format)) {
+          for (const item of format) {
+            const epoch =
+              typeof item === "string" ? parseOne(input, item, config, timeZone, context) : NaN;
 
-          if (epoch === epoch) return epoch;
+            if (epoch === epoch) return epoch;
+          }
         }
-      }
 
-      return NaN;
-    },
-  });
-});
+        return NaN;
+      },
+    });
+  },
+  [formatAddon]
+);

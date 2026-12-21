@@ -1,3 +1,4 @@
+import { format } from "@/addons/format/index.js";
 import { lenientParse } from "@/addons/lenient-parse/index.js";
 import { yuga as base } from "@/index.js";
 import { test } from "@fast-check/vitest";
@@ -6,7 +7,7 @@ import * as fc from "fast-check";
 import dayjs from "dayjs";
 import { describe, expect, it } from "vitest";
 
-const yuga = base.with(lenientParse);
+const yuga = base.with(lenientParse, format);
 
 /**
  * Epoch milliseconds from 1000 to 9999 (4-digit years), DST transitions included.

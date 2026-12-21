@@ -1,4 +1,5 @@
-import { yuga, type yuga as yugaType } from "yugajs";
+import { type yuga as yugaType } from "yugajs";
+import { en, locales } from "../locales/registry.js";
 import { templateFor } from "../../helpers/localized-format.js";
 import { unitWords } from "../../helpers/relative-words.js";
 
@@ -76,7 +77,7 @@ export const humanize = (
   const { frequency, interval, count, until, byMonth, byWeekNumber, byYearDay, byMonthDay, byDay } =
     rule;
   const { byHour, byMinute, bySecond, byPosition, weekStart, dates, except, start, allDay } = rule;
-  const locale = <yugaType.Locale<"recurrence">>(yuga.locales[start.$l] ?? yuga.en);
+  const locale = <yugaType.Locale<"recurrence">>(locales[start.$l] ?? en);
   // NOTE: Each word the locale has as a string falls back to English's on its own.
   const w = <yugaType.RecurrenceWords>{ ...words };
 
@@ -97,7 +98,7 @@ export const humanize = (
   const ordinalOf = (n: number) =>
     safely(
       () => String(locale.ordinal(n)).replace(/^\[|]$/g, ""),
-      () => String(yuga.en.ordinal(n))
+      () => String(en.ordinal(n))
     );
   const ordinal = (n: number) =>
     n < 0 ? (n === -1 ? w.last : `${ordinalOf(-n)} ${w.toLast}`) : ordinalOf(n);
@@ -105,9 +106,10 @@ export const humanize = (
   // are sorted the other way, `-1` first).
   const signed = (list: readonly number[]) =>
     [...list.filter((n) => n > 0), ...list.filter((n) => n < 0)].map(ordinal);
-  const date = (value: yugaType.Yuga) => value.format(templateFor(locale, "LL"));
+  const date = (value: yugaType.Yuga) =>
+    (<yugaType.Yuga<"format" | "locales">>value).format(templateFor(locale, "LL"));
   const clock = (h: number, m: number, s: number) =>
-    (<yugaType.YugaClass>start.constructor)
+    (<yugaType.YugaClass<"format" | "locales">>start.constructor)
       .create(Date.UTC(2e3, 0, 1, h, m, s), "UTC", locale.name, "iso8601")
       .format(templateFor(locale, s ? "LTS" : "LT"));
   const unit = units[<keyof typeof units>frequency];
@@ -139,7 +141,7 @@ export const humanize = (
     const at = weekdayNames.indexOf(typeof day === "object" ? day.weekday : day);
     const name = safely(
       () => named(locale.weekdays[at]),
-      () => yuga.en.weekdays[at]!
+      () => en.weekdays[at]!
     );
 
     return n ? `${ordinal(n)} ${name}` : name;
@@ -167,7 +169,7 @@ export const humanize = (
               ? String(month)
               : safely(
                   () => named(locale.months[month - 1]),
-                  () => yuga.en.months[month - 1]!
+                  () => en.months[month - 1]!
                 )
         )
       )

@@ -1,7 +1,10 @@
 import { bounds } from "@/addons/bounds/index.js";
+import { format as formatAddon } from "@/addons/format/index.js";
+import { locales } from "@/addons/locales/index.js";
 import { inputs } from "@/addons/inputs/index.js";
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 import { iso } from "@/addons/iso/index.js";
+import { lenientParse } from "@/addons/lenient-parse/index.js";
 import { localizedFormat } from "@/addons/localized-format/index.js";
 import { preParsePostFormat } from "@/addons/pre-parse-post-format/index.js";
 import { defineAddon, yuga as root, type Addon, type yuga as yugaType } from "@/index.js";
@@ -27,7 +30,7 @@ const addons = {
   customParseFormat,
 };
 
-type Ids = "inputs" | "duration" | "preParsePostFormat" | "bounds";
+type Ids = "inputs" | "duration" | "preParsePostFormat" | "bounds" | "format" | "locales";
 let yuga = <yugaType.Factory<Ids>>(<unknown>root);
 
 /**
@@ -44,6 +47,9 @@ const install = (order: readonly Name[]): void => {
   yuga = <yugaType.Factory<Ids>>(<unknown>root.with(
     defineAddon<undefined>(() => {}),
     bounds,
+    formatAddon,
+    locales,
+    lenientParse,
     ...order.map((name) => addons[name])
   ));
 };

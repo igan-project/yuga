@@ -8,7 +8,7 @@ const factory = yuga.with(preciseDiff);
 const day = factory();
 
 // the duration, with or without options
-export const spans: yuga.Duration<"preciseDiff" | "duration">[] = [
+export const spans: yuga.Duration<"preciseDiff" | "duration" | "locales">[] = [
   day.preciseDiff("2024-01-31"),
   day.preciseDiff(factory("2024-01-31"), {}),
   day.preciseDiff(0, { largest: "year", smallest: "day", roundingMode: "ceil" }),
@@ -22,7 +22,7 @@ export const words: string = factory.preciseDiff(day, "2024-01-31");
 
 test("addons/precise-diff types", () => {
   expectTypeOf(day.preciseDiff("2024-01-31")).toEqualTypeOf<
-    yuga.Duration<"preciseDiff" | "duration">
+    yuga.Duration<"preciseDiff" | "duration" | "locales">
   >();
   expectTypeOf(day.preciseDiff("2024-01-31", true)).toEqualTypeOf<yuga.PreciseDiffObject>();
   expectTypeOf(day.preciseDiff("2024-01-31", true).firstDateWasLater).toBeBoolean();
@@ -39,9 +39,11 @@ test("addons/precise-diff types keep the factory through the duration", () => {
   const both = yuga.with(preciseDiff).with(isLeapYear);
   const span = both().preciseDiff("2024-01-31");
 
-  expectTypeOf(span).toEqualTypeOf<yuga.Duration<"preciseDiff" | "duration" | "isLeapYear">>();
+  expectTypeOf(span).toEqualTypeOf<
+    yuga.Duration<"preciseDiff" | "duration" | "locales" | "isLeapYear">
+  >();
   expectTypeOf(both().add(span)).toEqualTypeOf<
-    yuga.Yuga<"preciseDiff" | "duration" | "isLeapYear">
+    yuga.Yuga<"preciseDiff" | "duration" | "locales" | "isLeapYear">
   >();
 });
 

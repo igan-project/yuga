@@ -13,7 +13,11 @@ const formats: CalendarFormats = {
   lastWeek: "[Last] dddd",
   sameElse: "DD/MM/YYYY",
 };
-const locale: yuga.Locale<"calendar"> = { ...yuga.en, name: "en-calendar", calendar: formats };
+const locale: yuga.Locale<"calendar" | "format" | "locales"> = {
+  ...factory.en,
+  name: "en-calendar",
+  calendar: formats,
+};
 
 export const text: string[] = [
   factory().calendar(),
@@ -22,7 +26,7 @@ export const text: string[] = [
 ];
 export const withLocale: string = factory().locale(locale).calendar();
 // @ts-expect-error -- `calendar` is a locale field only with the addon.
-export const plainLocale: yuga.Locale = { ...yuga.en, name: "en-calendar", calendar: formats };
+export const plainLocale: yuga.Locale = { ...factory.en, name: "en-calendar", calendar: formats };
 // @ts-expect-error -- the plain factory has no `calendar()`.
 yuga().calendar();
 export { locale };

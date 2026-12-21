@@ -1,11 +1,13 @@
 import { expectTypeOf, test } from "vitest";
 import { yuga } from "yugajs";
+import { format } from "yugajs/addons/format";
+import { locales } from "yugajs/addons/locales";
 import { preParsePostFormat } from "yugajs/addons/pre-parse-post-format";
 
-const factory = yuga.with(preParsePostFormat);
+const factory = yuga.with(format, preParsePostFormat);
 
-const locale: yuga.Locale<"preParsePostFormat"> = {
-  ...yuga.en,
+const locale: yuga.Locale<"preParsePostFormat" | "locales"> = {
+  ...factory.en,
   name: "en-digits",
   preparse: (input) => input.replaceAll("٠", "0"),
   postformat: (output) => output.replaceAll("0", "٠"),
@@ -21,8 +23,8 @@ test("addons/pre-parse-post-format types, a factory with the addon takes the hoo
 });
 
 test("addons/pre-parse-post-format types, a factory without it rejects the hooks", () => {
-  yuga.locale("en-digits-plain", {
-    ...yuga.en,
+  yuga.with(locales).locale("en-digits-plain", {
+    ...factory.en,
     name: "en-digits-plain",
     // @ts-expect-error -- not a field of a locale without the addon.
     preparse: (input: string) => input,

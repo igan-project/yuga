@@ -1,14 +1,117 @@
 import { defineAddon, type yuga, type Addon } from "yugajs";
+import { isYuga } from "../../internal.js";
+import type { Settings } from "../../utils.js";
+import { intlName } from "./intl-name.js";
+import { en, lazy, locale, locales as registry } from "./registry.js";
 
 declare module "yugajs" {
   export namespace yuga {
     /**
-     * What the locales addon adds to the types of a factory that has it: nothing, it makes
-     * `yuga.locale(tag)` build the locale of any BCP 47 tag.
+     * What the locales addon adds to the types of a factory that has it: the locale registry, an
+     * instance's locale, and the `locale` option.
      */
     export interface AddonKinds<Ids extends string> {
-      // oxlint-disable-next-line typescript/no-empty-object-type
-      locales: {};
+      locales: {
+        Yuga: {
+          /**
+           * Get the name of the instance's locale (`"en"`).
+           */
+          locale(): string;
+          /**
+           * A clone in another locale, Day.js's `locale`. Names are registered locales (`en` is
+           * built in) or any BCP 47 tag (built out of `Intl`), an object registers it under the
+           * name. An unknown locale keeps the current one. The language only: a calendar in the
+           * name (`"he-u-ca-hebrew"` is `"he"`) is the chronology of `yugajs/addons/chronology`,
+           * ignored without it.
+           *
+           * NOTE: The global locale stays as is, see `yuga.locale`.
+           *
+           * @example
+           *   yuga("2024-05-15").locale("fr").format("dddd D MMMM"); // "mercredi 15 mai"
+           */
+          locale<W extends number = Weekday, Y extends number = 1 | 2 | 3 | 4 | 5 | 6 | 7>(
+            preset: string | LocaleInput<W, Y, Ids>,
+            object?: LocaleInput<W, Y, Ids>
+          ): yuga.Yuga<Ids>;
+        };
+
+        Factory: {
+          /**
+           * Get the global locale's name (`"en"`).
+           */
+          locale(): string;
+          /**
+           * Set the global locale (the one new instances use) and return its name. Names are
+           * registered locales (lowercased: `"en-GB"` is `"en-gb"`, `en` is built in) or any BCP 47
+           * tag (built out of `Intl`). A name with an object registers the object (overriding
+           * `Intl`), and a locale object registers it under its own name. Unknown locales keep the
+           * global one. A calendar in the name (`"he-u-ca-hebrew"` is `"he"`) is the chronology of
+           * `yugajs/addons/chronology`, ignored without it.
+           *
+           * NOTE: At most 512 tags are built out of `Intl` (every valid tag is a locale,
+           * `en-x-u123` too), another tag is unknown after that. Locales registered with an object
+           * aren't limited.
+           */
+          locale<W extends number = Weekday, Y extends number = 1 | 2 | 3 | 4 | 5 | 6 | 7>(
+            preset: string | LocaleInput<W, Y, Ids>,
+            object?: LocaleInput<W, Y, Ids>
+          ): string;
+          /**
+           * Resolve (and register) a locale without setting the global one, its name or `null` when
+           * unknown (an invalid or unsupported tag, or one past the 512 it builds out of `Intl`).
+           */
+          locale<W extends number = Weekday, Y extends number = 1 | 2 | 3 | 4 | 5 | 6 | 7>(
+            preset: string | LocaleInput<W, Y, Ids>,
+            object: LocaleInput<W, Y, Ids> | undefined,
+            isLocal: true
+          ): string | null;
+
+          /**
+           * Every registered locale, keyed by name (built-in `en`, and every locale resolved so
+           * far). Shared by every factory.
+           */
+          locales: Record<string, Locale<Ids>>;
+
+          /**
+           * Day.js's name of `locales`.
+           */
+          Ls: Record<string, Locale<Ids>>;
+
+          /**
+           * The built-in English locale (Day.js's `en`).
+           */
+          en: Locale<Ids>;
+        };
+
+        Options: {
+          /**
+           * The locale of the instance, a name or an object to register (see `yuga.locale`). The
+           * global locale by default, or the locale of a parsed instance. A calendar in the name
+           * (`"he-u-ca-hebrew"`) is the chronology of `yugajs/addons/chronology`, ignored without
+           * it.
+           */
+          locale?: string | Locale<Ids>;
+        };
+
+        Utils: {
+          /**
+           * The locale of an instance, or of a config (its `locale`, the locale of the instance it
+           * parses, or the global one), `en` when unknown. Addons use it rather than looking
+           * locales up.
+           */
+          localeOf: (that: Yuga | Config) => Locale;
+
+          /**
+           * Builds the locale of a name: given a lowercase name and optionally a partial locale
+           * object to merge over it, returns the name to register it under (without its calendar)
+           * and the locale, or `undefined` when unknown. Never throws.
+           */
+          resolveLocale: (
+            name: string,
+            partial?: object
+          ) => [name: string, locale: Locale] | undefined;
+        };
+      };
     }
   }
 }
@@ -98,9 +201,10 @@ const periodOf = (format: Intl.DateTimeFormat, date: Date): string =>
  * for ordinal suffixes so only English has them.
  */
 export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "locales">(
-  (_, __, factory) => {
-    const { $, en, locales: registry } = factory;
-    const { intlName, lazy } = $;
+  (_, Class, factory) => {
+    const { $ } = factory;
+    const { prototype } = Class;
+    const settings = (<{ s: Settings }>(<unknown>Class)).s;
     const { ordinal } = en;
 
     const parts: Record<string, (tag: Tag) => unknown> = {
@@ -175,7 +279,7 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
       );
     };
 
-    $.resolveLocale = (key, object) => {
+    const resolve: yuga.Utils<"locales">["resolveLocale"] = (key, object) => {
       let name = key;
       // NOTE: A name is looked up as given (perf, a registered name has no calendar), then without
       // its calendar.
@@ -185,14 +289,59 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
       // or built out of `Intl`): a copy with the base's own properties then the object's (its
       // `name` is ignored, the name is the key), so the lazy names of an `Intl` locale keep working
       // and nothing is chained.
-      const prototype = object && Object.getPrototypeOf(object);
+      const objectPrototype = object && Object.getPrototypeOf(object);
       const base =
         object == null
           ? lookup()
-          : (prototype === Object.prototype || prototype === null) && lookup();
+          : (objectPrototype === Object.prototype || objectPrototype === null) && lookup();
       const resolved = base && object ? merge(base, object) : base;
 
       return resolved ? [name, resolved] : undefined;
     };
+
+    $.resolveLocale = resolve;
+    // NOTE: A config's locale: its own, resolved and registered (core falls back to the locale of
+    // the instance it parses, or the global one).
+    $.localeName = (preset) => locale(resolve, preset);
+    // NOTE: perf, `en` is read by name: a lookup by a name that varies (`en`, then `fr`…) is a slow
+    // keyed load once it has seen two, and the default is the one most instances have.
+    $.localeOf = (that) =>
+      (isYuga(that)
+        ? that.$l === "en"
+          ? registry["en"]
+          : registry[that.$l]
+        : registry[
+            (that.locale && locale(resolve, that.locale)) ||
+              (isYuga(that.parsable) ? that.parsable.$l : settings.l)
+          ]) ?? en;
+
+    prototype.locale = function (
+      this: yuga.Yuga,
+      preset?: string | yuga.Locale,
+      object?: yuga.Locale
+    ): string | yuga.Yuga {
+      if (!preset) return this.$l;
+
+      const instance = <{ $l: string }>(<unknown>this.clone());
+
+      // NOTE: An unknown locale keeps the current one, the same as Day.js. The language only, the
+      // chronology (and the fields in it) stays.
+      instance.$l = locale(resolve, preset, object) ?? this.$l;
+
+      return <yuga.Yuga>(<unknown>instance);
+    } as never;
+
+    factory.locale = <typeof factory.locale>(
+      ((preset?: string | yuga.Locale, object?: yuga.Locale, isLocal?: boolean) => {
+        if (!preset) return settings.l;
+
+        const name = locale(resolve, preset, object);
+
+        return isLocal ? name : (settings.l = name ?? settings.l);
+      })
+    );
+
+    factory.locales = factory.Ls = registry;
+    factory.en = en;
   }
 );

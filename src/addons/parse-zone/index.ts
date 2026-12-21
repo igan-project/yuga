@@ -1,4 +1,5 @@
 import { defineAddon, type yuga as yugaType, type Addon } from "yugajs";
+import { locales } from "yugajs/addons/locales";
 
 declare module "yugajs" {
   export namespace yuga {
@@ -52,6 +53,8 @@ declare module "yugajs" {
  */
 const DATE_ZONE = /(?:GMT|UTC)([+-]\d\d:?\d\d)|\b(?:([ECMP])([SD])T|UTC?|GMT|Z)\b/;
 
+type Id = "parseZone" | "locales";
+
 /**
  * Moment.js's `moment.parseZone`: `yuga.parseZone(string)` is at the offset written in the string.
  *
@@ -65,7 +68,7 @@ const DATE_ZONE = /(?:GMT|UTC)([+-]\d\d:?\d\d)|\b(?:([ECMP])([SD])T|UTC?|GMT|Z)\
  * NOTE: There is no `instance.parseZone()`. An instance doesn't keep the string it was parsed from,
  * and keeping it on every instance to serve this one method isn't worth it.
  */
-export const parseZone: Addon<undefined, "parseZone"> = defineAddon<undefined, "parseZone">(
+export const parseZone: Addon<undefined, Id> = defineAddon<undefined, Id>(
   (_, { create }, yuga) => {
     const { $ } = yuga;
 
@@ -125,5 +128,6 @@ export const parseZone: Addon<undefined, "parseZone"> = defineAddon<undefined, "
         $.calendar.chronology?.(config)
       );
     };
-  }
+  },
+  [locales]
 );

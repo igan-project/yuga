@@ -1,6 +1,8 @@
 import { defineAddon, type yuga, type Addon } from "yugajs";
 import { locales } from "yugajs/addons/locales";
+import { format as formatAddon } from "yugajs/addons/format";
 import { dayOf, isoOf } from "./days.js";
+import { intlName } from "../locales/intl-name.js";
 
 const { abs: mathAbs, min: mathMin, trunc: mathTrunc } = Math;
 
@@ -596,6 +598,8 @@ const lunarEarliest = (id: string, year: number, index: number): number | undefi
   }
 };
 
+type Id = "chronology" | "locales" | "format";
+
 /**
  * Adds `chronology()` and `chronology(id)` to instances, `yuga.chronology(id?)` and the
  * `chronology` of a config: the calendars of every `Temporal` calendar, and what `month`, `date`
@@ -610,16 +614,12 @@ const lunarEarliest = (id: string, year: number, index: number): number | undefi
  * `dayOfYear()` of `yugajs/addons/day-of-year` and `isLeapYear()` of `yugajs/addons/is-leap-year`
  * are the calendar's (through `yuga.$.calendar`), whichever order the addons are installed in.
  */
-export const chronology: Addon<undefined, "chronology" | "locales"> = defineAddon<
-  undefined,
-  "chronology" | "locales"
->(
+export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
   (_, Yuga, factory) => {
-    const prototype = <yuga.Mutable<"chronology">>Yuga.prototype;
+    const prototype = <yuga.Mutable<Id>>Yuga.prototype;
     const { calendar: hooks, formatToken, isoWallOf, previous } = factory.$;
 
     const calendars = hooks;
-    const { intlName } = factory.$;
     const guess = <(epoch?: number) => string>factory.tz.guess;
 
     /**
@@ -1209,7 +1209,7 @@ export const chronology: Addon<undefined, "chronology" | "locales"> = defineAddo
             canonical(id) || this.$k,
             (<{ $d?: Temporal.ZonedDateTime | null }>(<unknown>this)).$d
           );
-    } as yuga.Yuga<"chronology">["chronology"];
+    } as yuga.Yuga<Id>["chronology"];
 
     // NOTE: An unknown calendar is ignored, the chronology in use stays.
     factory.chronology = (id?: string) => (hooks.id = canonical(id) || hooks.id) as yuga.Chronology;
@@ -1229,9 +1229,9 @@ export const chronology: Addon<undefined, "chronology" | "locales"> = defineAddo
       return id && id !== this.$k
         ? Yuga.create(this.$e, this.$z, (<Instance>result).$l, id)
         : result;
-    } as yuga.Yuga<"chronology">["locale"];
+    } as yuga.Yuga<Id>["locale"];
 
-    factory.locale = <yuga.Factory<"chronology">["locale"]>(
+    factory.locale = <yuga.Factory<Id>["locale"]>(
       ((preset?: string | yuga.Locale, object?: yuga.Locale, isLocal?: boolean) => {
         if (!isLocal) hooks.id = resolvedTag(preset, object) || hooks.id;
 
@@ -1354,5 +1354,5 @@ export const chronology: Addon<undefined, "chronology" | "locales"> = defineAddo
       ).padStart(4, "0");
     });
   },
-  [locales]
+  [locales, formatAddon]
 );

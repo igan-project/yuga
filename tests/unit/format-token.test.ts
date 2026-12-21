@@ -1,5 +1,6 @@
+import { format as formatAddon } from "@/addons/format/index.js";
 import { locales } from "@/addons/locales/index.js";
-import { defineAddon, yuga as base } from "@/index.js";
+import { defineAddon, yuga as base, type yuga as yugaType } from "@/index.js";
 import moment from "moment";
 import "moment/locale/fr.js";
 import { describe, expect, it, onTestFinished } from "vitest";
@@ -12,7 +13,7 @@ moment.locale("en");
  */
 const k = ({ h }: { h: number }) => h || 24;
 
-const yuga = base.with(locales);
+const yuga = base.with(formatAddon, locales);
 
 /**
  * Adding tokens changes every template, so these tests have a file of their own. A token can't be
@@ -66,7 +67,9 @@ describe("yuga.$.formatToken", () => {
   it("should stand for a template in each locale by formatting it", () => {
     const templates: Record<string, string> = { en: "MMMM D, YYYY", fr: "D MMMM YYYY" };
 
-    yuga.$.formatToken("LL", (date, locale) => date.format(templates[locale.name] ?? "YYYY-MM-DD"));
+    yuga.$.formatToken("LL", (date, locale) =>
+      (<yugaType.Yuga<"format">>date).format(templates[locale.name] ?? "YYYY-MM-DD")
+    );
 
     for (const name of ["en", "fr"]) {
       expect(instance.locale(name).format("LL [at] HH:mm")).toBe(
@@ -217,7 +220,10 @@ describe("yuga.$.formatToken", () => {
   it("should work from an addon", () => {
     const extended = yuga.with(
       defineAddon<undefined>((_, __, factory) => {
-        factory.$.formatToken("TEST", ({ y }) => `year ${y}`);
+        (<yugaType.Factory<"format">>(<unknown>factory)).$.formatToken(
+          "TEST",
+          ({ y }) => `year ${y}`
+        );
       })
     );
 

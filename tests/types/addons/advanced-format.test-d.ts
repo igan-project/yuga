@@ -2,7 +2,8 @@ import { expectTypeOf, test } from "vitest";
 import { yuga } from "yugajs";
 import { advancedFormat } from "yugajs/addons/advanced-format";
 
-const extension: yuga.Addon<undefined, "advancedFormat" | "zoneNames"> = advancedFormat;
+const extension: yuga.Addon<undefined, "advancedFormat" | "zoneNames" | "format" | "locales"> =
+  advancedFormat;
 
 const factory = yuga.with(advancedFormat);
 

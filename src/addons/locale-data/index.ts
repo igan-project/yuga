@@ -1,4 +1,5 @@
 import { defineAddon, type yuga, type Addon } from "yugajs";
+import { format } from "yugajs/addons/format";
 import { templateFor } from "../../helpers/localized-format.js";
 
 declare module "yugajs" {
@@ -185,7 +186,7 @@ class Data implements yuga.LocaleData<"localeData"> {
 Object.entries(accessors).forEach(([name, [own, long, length, token]]) => {
   (<Record<string, unknown>>(<unknown>Data.prototype))[name] = function (
     this: Data,
-    instance?: yuga.Yuga<"localeData">
+    instance?: yuga.Yuga<Id>
   ) {
     // NOTE: Day.js's global `months(instance)` ignores the instance, the same as `yuga.months`.
     // Anything but an instance is no instance.
@@ -200,6 +201,8 @@ Object.entries(accessors).forEach(([name, [own, long, length, token]]) => {
   };
 });
 
+type Id = "localeData" | "format" | "locales";
+
 /**
  * Day.js's `localeData` and `updateLocale` plugins: the global locale's data and names
  * (`yuga.localeData()`, `yuga.months()`, `yuga.weekdays()`…), and `yuga.updateLocale`. Also adds
@@ -213,7 +216,7 @@ Object.entries(accessors).forEach(([name, [own, long, length, token]]) => {
  * data("2024-05-15").locale("fr").localeData().months(); // ["janvier", …]
  * ```
  */
-export const localeData: Addon<undefined, "localeData"> = defineAddon<undefined, "localeData">(
+export const localeData: Addon<undefined, Id> = defineAddon<undefined, Id>(
   (_, Yuga, yuga) => {
     // NOTE: `longDateFormat` reads the templates of `yugajs/addons/localized-format` (install it for
     // the `LT`… format tokens).
@@ -288,5 +291,6 @@ export const localeData: Addon<undefined, "localeData"> = defineAddon<undefined,
         ? <yuga.Locale>updated
         : null;
     };
-  }
+  },
+  [format]
 );

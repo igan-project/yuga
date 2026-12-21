@@ -1,8 +1,9 @@
+import { format as formatAddon } from "@/addons/format/index.js";
 import { locales as localesAddon } from "@/addons/locales/index.js";
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 // cspell:disable -- Weekday names in other languages.
 import { type yuga as Types, yuga as base } from "@/index.js";
-import { locale, locales } from "@/locale.js";
+import { locale, locales } from "@/addons/locales/registry.js";
 import dayjs from "dayjs";
 import customParseFormatPlugin from "dayjs/plugin/customParseFormat.js";
 import weekOfYear from "dayjs/plugin/weekOfYear.js";
@@ -10,7 +11,7 @@ import moment from "moment";
 import "moment/locale/fr.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const yuga = base.with(localesAddon, customParseFormat);
+const yuga = base.with(formatAddon, localesAddon, customParseFormat);
 
 dayjs.extend(customParseFormatPlugin);
 dayjs.extend(weekOfYear);
@@ -18,7 +19,7 @@ dayjs.extend(weekOfYear);
 moment.locale("en");
 
 afterEach(() => {
-  locale("en");
+  yuga.locale("en");
 });
 
 /**
@@ -55,7 +56,7 @@ describe("weekday names", () => {
 
   it("should round-trip format and parse in every form, in Intl locales", () => {
     for (const name of ["en", "fr", "de", "es", "ru", "ja", "ar", "pl", "he", "en-gb"]) {
-      const resolved = locales[<string>locale(name, undefined, yuga.$.resolveLocale)]!;
+      const resolved = locales[<string>locale(yuga.$.resolveLocale, name)]!;
 
       for (let date = 12; date < 19; date += 1) {
         const value = yuga(`2024-05-${date}`, { locale: name });

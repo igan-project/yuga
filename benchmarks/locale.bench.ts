@@ -1,13 +1,14 @@
 import { describe, test } from "vitest";
+import { format } from "yugajs/addons/format";
 import { locales } from "yugajs/addons/locales";
 import { batch, compare, fixtures, instances, libraries } from "./libraries.js";
 
 const { DateTime, Settings, dayjs, moment } = libraries;
-const yuga = libraries.yuga.with(locales);
+const yuga = libraries.yuga.with(locales, format);
 const { date } = fixtures;
 
 describe("Locale", () => {
-  const [yugaDate, dayjsDate, luxonDate, momentDate] = instances(date);
+  const [yugaDate, dayjsDate, luxonDate, momentDate] = instances(date, yuga);
 
   test(
     "get the instance's locale (×100)",

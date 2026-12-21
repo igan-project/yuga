@@ -56,7 +56,7 @@ describe("Addons", () => {
   });
 
   it("rfc2822: RFC 2822 dates, a wrong weekday is invalid", async () => {
-    expect(utc("Wed, 15 May 2024 10:20:30 +0200").isValid()).toBe(true);
+    expect(utc("Wed, 15 May 2024 10:20:30 +0200").isValid()).toBe(false);
 
     await load("rfc2822", "rfc2822");
 
@@ -66,6 +66,7 @@ describe("Addons", () => {
 
   it("lenient-parse: Day.js's loose strings", async () => {
     expect(utc("20240515").isValid()).toBe(false);
+    expect(utc("2024/05/15").isValid()).toBe(false);
 
     await load("lenient-parse", "lenientParse");
 
@@ -81,15 +82,30 @@ describe("Addons", () => {
     expect(utc("2024-05-15").diff(utc("2024-05-13"), "day")).toBe(2);
   });
 
-  it("locales: names, weeks and day periods from Intl for any tag", async () => {
-    expect(utc("2024-05-15").locale("fr").locale()).toBe("en");
+  it("locales: the registry and the locales Intl builds for any tag", async () => {
+    expect("locale" in utc("2024-05-15")).toBe(false);
+    expect("locales" in yuga).toBe(false);
 
     await load("locales", "locales");
 
-    expect(utc("2024-05-15").locale("fr").format("dddd D MMMM")).toBe("mercredi 15 mai");
-    expect(utc("2024-05-15T13:00").locale("ja").format("A h")).toBe("午後 1");
+    expect(utc("2024-05-15").locale("fr").locale()).toBe("fr");
     expect(yuga.locale("de", undefined, true)).toBe("de");
     expect(yuga.locales["de"]!.weekStart).toBe(1);
+    expect(yuga.locales["fr"]!.months![4]).toBe("mai");
+  });
+
+  it("format: templates, tokens and the locale's names", async () => {
+    expect("format" in utc("2024-05-15")).toBe(false);
+
+    await load("format", "format");
+
+    expect(utc("2024-05-15").locale("fr").format("dddd D MMMM")).toBe("mercredi 15 mai");
+    expect(utc("2024-05-15T13:00").locale("ja").format("A h")).toBe("午後 1");
+    expect(utc("2024-05-15T10:20:30").format("YYYY-MM-DD HH:mm:ss Z")).toBe(
+      "2024-05-15 10:20:30 +00:00"
+    );
+    expect(yuga.$.formatToken("zz", () => "x")).toBe(null);
+    expect(utc("2024-05-15").format("zz")).toBe("x");
   });
 
   it("zone-names: offsetName and the name in toString", async () => {

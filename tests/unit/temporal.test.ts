@@ -73,7 +73,7 @@ const epochOr = (temporal: () => Temporal.ZonedDateTime) => {
  * Checks an instance at an epoch in a time zone round trips through every Temporal conversion.
  */
 const roundTrips = (epoch: number, zone: string) => {
-  const instance = Yuga.create(epoch, zone);
+  const instance = <Types.Yuga<"format">>Yuga.create(epoch, zone);
   const expected = at(epoch, zone);
   const zoned = instance.toTemporal();
 
@@ -1135,7 +1135,7 @@ describe("Other calendars", () => {
  * Checks the unit fields and the formatted wall clock of an epoch in a time zone against Temporal.
  */
 const checkFields = (epoch: number, zone: string) => {
-  const instance = Yuga.create(epoch, zone);
+  const instance = <Types.Yuga<"format">>Yuga.create(epoch, zone);
   const expected = Temporal.Instant.fromEpochMilliseconds(epoch).toZonedDateTimeISO(zone);
 
   expect([epoch, zone, fieldsOf(instance)]).toEqual([epoch, zone, temporalFieldsOf(expected)]);

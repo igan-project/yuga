@@ -1,4 +1,6 @@
 import { advancedFormat } from "@/addons/advanced-format/index.js";
+import { format } from "@/addons/format/index.js";
+import { locales as localesAddon } from "@/addons/locales/index.js";
 import { dayOf, isoOf } from "@/addons/chronology/days.js";
 import { chronology } from "@/addons/chronology/index.js";
 import { dayOfYear } from "@/addons/day-of-year/index.js";
@@ -10,7 +12,15 @@ import { dateOf, dayNumber } from "@/addons/recurrence/days.js";
 import { dayOf as shiftDayOf, isoOf as shiftIsoOf } from "@/addons/shift/days.js";
 import { describe, expect, it } from "vitest";
 
-const yuga = base.with(advancedFormat, dayOfYear, isLeapYear, weeks, chronology);
+const yuga = base.with(
+  format,
+  localesAddon,
+  advancedFormat,
+  dayOfYear,
+  isLeapYear,
+  weeks,
+  chronology
+);
 
 /**
  * Pins the helpers addons duplicate rather than import (see the helper policy in
@@ -28,8 +38,9 @@ const utc = (
   year: number,
   month: number,
   day: number
-): Types.Yuga<"advancedFormat" | "dayOfYear" | "isLeapYear" | "weeks" | "chronology"> =>
-  yuga(Temporal.PlainDate.from({ year, month, day }).toZonedDateTime("UTC"));
+): Types.Yuga<
+  "format" | "locales" | "advancedFormat" | "dayOfYear" | "isLeapYear" | "weeks" | "chronology"
+> => yuga(Temporal.PlainDate.from({ year, month, day }).toZonedDateTime("UTC"));
 
 describe("the leap-year test", () => {
   it("should agree between isLeapYear, dayOfYear, daysInMonth and isoWeeksInYear", () => {

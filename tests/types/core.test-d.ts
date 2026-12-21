@@ -6,6 +6,7 @@ import { test } from "vitest";
  */
 import { defineAddon, Yuga, yuga } from "yugajs";
 import { bounds } from "yugajs/addons/bounds";
+import { format as formatAddon } from "yugajs/addons/format";
 import { dayOfYear } from "yugajs/addons/day-of-year";
 import { inputs } from "yugajs/addons/inputs";
 import { isDST } from "yugajs/addons/is-dst";
@@ -32,9 +33,10 @@ const config: yuga.Config = {
   strict: true,
   utc: false,
   zone: "UTC",
-  locale: "en",
 };
-const options: yuga.Options = { utc: true, locale: "fr" };
+const options: yuga.Options = { utc: true };
+// @ts-expect-error -- `locale` is an option of yugajs/addons/locales (and of format, which installs it).
+export const localeOption: yuga.Options = { utc: true, locale: "fr" };
 const parsables: yuga.Parsable[] = [
   undefined,
   null,
@@ -87,7 +89,10 @@ const locale: yuga.Locale = {
   invalidDate: "Invalid",
 };
 
-const monthsInDate: readonly string[] | undefined = yuga.en.$months;
+// The locales members come from a factory with `format` (it installs `locales`).
+const withFormat = yuga.with(formatAddon);
+const formattedDay = withFormat("2024-05-15 10:20");
+const monthsInDate: readonly string[] | undefined = withFormat.en.$months;
 // @ts-expect-error -- Names are strings.
 const notMonths: yuga.Locale["$monthsShort"] = [1];
 
@@ -145,37 +150,37 @@ yuga.tz.setDefault();
 yuga.utc();
 yuga.utc("2024-05-15", "YYYY-MM-DD", "en", true);
 yuga.utc("15/05/2024", ["DD/MM/YYYY", "YYYY-MM-DD"], "en", true);
-const global: string = yuga.locale();
-const set: string = yuga.locale("en-work", locale);
-const local: string | null = yuga.locale("en-work", undefined, true);
-const locales: Record<string, yuga.Locale> = yuga.locales;
-const ls: Record<string, yuga.Locale> = yuga.Ls;
+const global: string = withFormat.locale();
+const set: string = withFormat.locale("en-work", locale);
+const local: string | null = withFormat.locale("en-work", undefined, true);
+const locales: Record<string, yuga.Locale> = withFormat.locales;
+const ls: Record<string, yuga.Locale> = withFormat.Ls;
 // `weekStart` is a `Weekday` and `yearStart` 1 to 7: a literal out of range is a type error, a
 // `number` isn't (the runtime keeps integers in range and uses the default for anything else).
 const weekday: yuga.Weekday = 6;
 // @ts-expect-error -- 7 is not a weekday.
 export const notWeekday: yuga.Weekday = 7;
 const wide: number = Math.random() * 7;
-const base = { ...yuga.en, name: "en-wide" };
-yuga.locale({ ...base, weekStart: 1, yearStart: 4 });
-yuga.locale({ ...base, weekStart: wide, yearStart: wide });
-yuga.locale("en-wide", { ...base, weekStart: weekday, yearStart: 7 });
-yuga.locale("en-wide", { ...base, weekStart: wide }, true);
-day.locale({ ...base, weekStart: 6, yearStart: 1 });
-day.locale({ ...base, weekStart: wide });
+const base = { ...withFormat.en, name: "en-wide" };
+withFormat.locale({ ...base, weekStart: 1, yearStart: 4 });
+withFormat.locale({ ...base, weekStart: wide, yearStart: wide });
+withFormat.locale("en-wide", { ...base, weekStart: weekday, yearStart: 7 });
+withFormat.locale("en-wide", { ...base, weekStart: wide }, true);
+formattedDay.locale({ ...base, weekStart: 6, yearStart: 1 });
+formattedDay.locale({ ...base, weekStart: wide });
 // @ts-expect-error -- weekStart is 0 to 6.
-yuga.locale({ ...base, weekStart: 9 });
+withFormat.locale({ ...base, weekStart: 9 });
 // @ts-expect-error -- weekStart is 0 to 6.
-yuga.locale({ ...base, weekStart: -1 });
+withFormat.locale({ ...base, weekStart: -1 });
 // @ts-expect-error -- yearStart is 1 to 7.
-yuga.locale({ ...base, yearStart: 0 });
+withFormat.locale({ ...base, yearStart: 0 });
 // @ts-expect-error -- yearStart is 1 to 7.
-yuga.locale("en-wide", { ...base, yearStart: 8 });
+withFormat.locale("en-wide", { ...base, yearStart: 8 });
 // @ts-expect-error -- weekStart is 0 to 6.
-day.locale({ ...base, weekStart: 7 });
+formattedDay.locale({ ...base, weekStart: 7 });
 // @ts-expect-error -- weekStart is a number.
-yuga.locale({ ...base, weekStart: "1" });
-const en: yuga.Locale = yuga.en;
+withFormat.locale({ ...base, weekStart: "1" });
+const en: yuga.Locale = withFormat.en;
 
 // Addons of an app's own (declarations/addons.d.ts).
 const extension = defineAddon<{ suffix: string }>((extensionConfig, Class) => {
@@ -215,11 +220,11 @@ day.isAfter(Temporal.Now.instant(), "D");
 const compare: boolean[] = [day.isValid(), day.isUTC()];
 // @ts-expect-error -- yugajs/addons/diff.
 day.diff("2024-01-31", "month", true);
-const formatted: string = day.format("dddd, MMMM Do YYYY");
-const instanceLocale: string = day.locale();
-day.locale("fr");
-day.locale(locale);
-day.locale("en-work", locale);
+const formatted: string = formattedDay.format("dddd, MMMM Do YYYY");
+const instanceLocale: string = formattedDay.locale();
+formattedDay.locale("fr");
+formattedDay.locale(locale);
+formattedDay.locale("en-work", locale);
 const instanceZone: string = day.tz();
 day.tz("Asia/Tokyo", true).utc(true).local(true);
 // @ts-expect-error -- yugajs/addons/zone-names.
@@ -286,7 +291,9 @@ const utils: yuga.Utils = yuga.$;
 const shortUnit: yuga.Unit.Short | null = yuga.$.unit("months");
 // @ts-expect-error -- Removed, `yuga.$.unit(name)` resolves a unit.
 void yuga.$.short;
-yuga.$.formatToken("QQ", (instance, tokenLocale, format) => format(instance, "Q", tokenLocale));
+withFormat.$.formatToken("QQ", (instance, tokenLocale, format) =>
+  format(instance, "Q", tokenLocale)
+);
 const parsed: number = yuga.$.parse(config, undefined);
 const parsedZone: string | undefined = yuga.$.zone(config);
 // @ts-expect-error -- Removed, the unit fields are computed by the instance.
@@ -318,6 +325,22 @@ type Checks = [
 ];
 
 // Not in core: each needs its addon or addon.
+// @ts-expect-error -- yugajs/addons/format.
+day.format("YYYY");
+// @ts-expect-error -- yugajs/addons/locales (installed by yugajs/addons/format).
+day.locale();
+// @ts-expect-error -- yugajs/addons/locales.
+yuga.locale();
+// @ts-expect-error -- yugajs/addons/locales.
+void yuga.locales;
+// @ts-expect-error -- yugajs/addons/locales.
+void yuga.Ls;
+// @ts-expect-error -- yugajs/addons/locales.
+void yuga.en;
+// @ts-expect-error -- yugajs/addons/locales, `locale` isn't an option of core.
+yuga("2024", { locale: "fr" });
+// @ts-expect-error -- yugajs/addons/format.
+yuga.$.formatToken("QQ", () => "");
 // @ts-expect-error -- yugajs/addons/day-of-year.
 day.dayOfYear();
 // @ts-expect-error -- yugajs/addons/relative-time.
@@ -446,10 +469,10 @@ export const instantUnchecked: Temporal.Instant = day.toInstant();
 
 // An addon that installs others (`dependencies`) names their ids in its own, so the factory's type
 // has what they add. The ids must include the dependencies' (the list is checked against them).
-const bundle = defineAddon<undefined, "recurrence" | "inputs" | "zoneNames" | "bounds">(() => {}, [
-  recurrence,
-  inputs,
-]);
+const bundle = defineAddon<
+  undefined,
+  "recurrence" | "inputs" | "zoneNames" | "bounds" | "format" | "locales"
+>(() => {}, [recurrence, inputs]);
 export const bundled: Yuga = yuga.with(bundle).recurrence("FREQ=DAILY").all()[0]!.add({ days: 1 });
 // @ts-expect-error the ids of the dependencies are missing from the addon's
 defineAddon<undefined, "recurrence">(() => {}, [recurrence, inputs]);

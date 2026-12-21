@@ -1,4 +1,5 @@
 import { defineAddon, type yuga as yugaType, type Addon } from "yugajs";
+import { locales } from "yugajs/addons/locales";
 import {
   relativeWords,
   wordsOptions,
@@ -83,7 +84,7 @@ declare module "yugajs" {
        * In types only, so the compiler compares the durations of two factories member by member
        * (see `IdsOf`).
        */
-      readonly $ids?: { [Id in Ids]?: never };
+      readonly $ids?: { [Key in Ids]?: never };
 
       /**
        * A part of the duration: `milliseconds` is the total modulo 1000, `weeks` the total divided
@@ -310,7 +311,7 @@ class Duration {
   $locale: string;
   // NOTE: The factory of the duration, set on the prototype of the factory's own class (not on the
   // instance: it stays plain data, `structuredClone` copies it).
-  declare $f: yugaType.Factory;
+  declare $f: yugaType.Factory<"locales">;
 
   constructor(input: unknown, unit: string | undefined, locale: string, factory: yugaType.Factory) {
     this.$locale = locale;
@@ -741,6 +742,8 @@ const moveDate = (
   return days === 0 ? instance : instance.add(days, "d");
 };
 
+type Id = "duration" | "locales";
+
 /**
  * Durations, Day.js's `duration` plugin: `yuga.duration()`, `yuga.isDuration()` and
  * `instance.add(duration)` / `instance.subtract(duration)`.
@@ -756,7 +759,7 @@ const moveDate = (
  *
  * NOTE: `humanize` uses the words and thresholds of `relativeTime` (`yugajs/addons/relative-time`).
  */
-export const duration: Addon<undefined, "duration"> = defineAddon<undefined, "duration">(
+export const duration: Addon<undefined, Id> = defineAddon<undefined, Id>(
   (_, Class, yuga) => {
     // NOTE: The class is shared by every factory, so each gets its own subclass: what another addon
     // (`duration-format`) sets on the durations of a factory stays with it. Its durations are built
@@ -818,5 +821,6 @@ export const duration: Addon<undefined, "duration"> = defineAddon<undefined, "du
         return moveDate(instance, (d["y"] || 0) * sign, (d["M"] || 0) * sign, days).add(time);
       },
     });
-  }
+  },
+  [locales]
 );

@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 /**
  * Everything observable about an instance: its state, its unit fields and its outputs.
  */
-const snapshot = (instance: yuga.Yuga) => ({
+const snapshot = (instance: yuga.Yuga<"format">) => ({
   state: [instance.$e, instance.$z, instance.$l, instance.$v],
   fields: [
     instance.y,
@@ -31,15 +31,12 @@ const snapshot = (instance: yuga.Yuga) => ({
  */
 const noop = (): void => {};
 
-export const describeSanity = (
-  module: typeof Module,
-  addons: Addon<undefined, "bounds" | "diff" | "locales" | "zoneNames">[]
-): void => {
+export const describeSanity = (module: typeof Module, addons: Addon<undefined, any>[]): void => {
   const { Yuga } = module;
   // NOTE: The methods the addons add (`diff`, `offsetName`, locales of any tag) are called on a factory
   // that has them, core's own is `base`.
   const base = module.yuga;
-  const yuga = base.with(...addons);
+  const yuga = base.with<"bounds" | "diff" | "format" | "locales" | "zoneNames">(...addons);
 
   /**
    * What a call returns: an instance, a primitive (by `typeof`) or an instance of a class.
@@ -163,10 +160,14 @@ export const describeSanity = (
       (instance) => (<yuga.Yuga<"diff">>instance).diff(0, "y", { exact: true }),
       "number",
     ],
-    ["format()", (instance) => instance.format(), "string"],
-    ["format(template)", (instance) => instance.format("dddd, MMMM Do YYYY [at] h A Z"), "string"],
-    ["locale()", (instance) => instance.locale(), "string"],
-    ["locale(preset)", (instance) => instance.locale("de"), "yuga"],
+    ["format()", (instance) => (<yuga.Yuga<"format">>instance).format(), "string"],
+    [
+      "format(template)",
+      (instance) => (<yuga.Yuga<"format">>instance).format("dddd, MMMM Do YYYY [at] h A Z"),
+      "string",
+    ],
+    ["locale()", (instance) => (<yuga.Yuga<"locales">>instance).locale(), "string"],
+    ["locale(preset)", (instance) => (<yuga.Yuga<"locales">>instance).locale("de"), "yuga"],
     ["tz()", (instance) => instance.tz(), "string"],
     ["tz(zone)", (instance) => instance.tz("Asia/Kathmandu"), "yuga"],
     ["tz(zone, keepLocalTime)", (instance) => instance.tz("Europe/Berlin", true), "yuga"],
@@ -240,14 +241,12 @@ export const describeSanity = (
         "date",
         "day",
         "daysInMonth",
-        "format",
         "get",
         "h",
         "hour",
         "isUTC",
         "isValid",
         "local",
-        "locale",
         "m",
         "millisecond",
         "minute",
@@ -590,7 +589,7 @@ export const describeSanity = (
         child("2024-05-15", { utc: true }) as unknown as { tomorrow(): yuga.Yuga }
       ).tomorrow();
 
-      expect(tomorrow.format("YYYY-MM-DD")).toBe("2024-05-16");
+      expect((<yuga.Yuga<"format">>tomorrow).format("YYYY-MM-DD")).toBe("2024-05-16");
       expect("tomorrow" in yuga("2024-05-15")).toBe(false);
     });
   });

@@ -11,10 +11,13 @@ const REGEX_PARSE =
 
 /**
  * Reads Day.js's loose strings as wall-clock values: `2024/05/15`, `20240515`, `2024-5-5`, with
- * optional separators. `yugajs/addons/lenient-parse`.
+ * optional separators, and every other string the way the engine's `Date` does (`"May 15, 2024"`,
+ * `"2024/05/15 10:00 +01:00"`), as Day.js falls back to `new Date(string)`.
+ * `yugajs/addons/lenient-parse`.
  *
  * NOTE: Without it only ISO 8601 shapes (`2024-05-15`, `2024-05-15T10:20:30.5+02:00`…) are read by
- * core, `20240515` is invalid and the other forms are left to `Date`, which differs by engine.
+ * core, any other string is invalid, the same in every engine. What `Date` reads differs by engine
+ * (`202405` is the year 202405 in V8), so it is the same with this addon.
  */
 export const lenientParse: Addon<undefined, "lenientParse"> = defineAddon<
   undefined,
@@ -25,8 +28,23 @@ export const lenientParse: Addon<undefined, "lenientParse"> = defineAddon<
 
     // NOTE: Same as Day.js, local time, "00" is a valid (overflowing) date and only the first 3
     // digits of the fraction are read as is ("5" is 5ms), with an offset as ISO 8601 (500ms).
-    return match && (!match[8] || text.charCodeAt(0) < 48)
-      ? wallOfMatch(match, timeZone, $)
-      : previous?.(text, config, timeZone);
+    if (match && (!match[8] || text.charCodeAt(0) < 48)) return wallOfMatch(match, timeZone, $);
+
+    const epoch = previous?.(text, config, timeZone);
+
+    // NOTE: perf, `Date` reads no date without a digit ("May" and "now" are invalid in every engine),
+    // and is slow to reject a string (about 70 ns).
+    if (epoch !== undefined || !/\d/.test(text)) return epoch;
+
+    // NOTE: Strings in UTC or with an offset are read at it (as written, see `yuga.$.offset`), the
+    // rest in the engine's own rules, with no offset.
+    const offset =
+      (text.charCodeAt(text.length - 1) | 32) === 122 ? undefined : /[+-]\d\d:?\d\d$/.exec(text);
+    const isLocal =
+      offset === null || (offset && text.search(/[t\s]/i) < 0) || text.charCodeAt(0) < 48;
+
+    $.offset = isLocal ? "" : (offset?.[0] ?? "Z");
+
+    return Date.parse(text);
   });
 });

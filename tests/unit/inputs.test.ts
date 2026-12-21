@@ -1,4 +1,5 @@
 import { bounds } from "@/addons/bounds/index.js";
+import { format } from "@/addons/format/index.js";
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 import { inputs } from "@/addons/inputs/index.js";
 import { yuga as base, type yuga as yugaType } from "@/index.js";
@@ -464,7 +465,7 @@ describe("arrays and objects", () => {
 
 describe("bigint", () => {
   dayjs.extend(bigIntSupportPlugin);
-  const yuga = base.with(inputs, bounds);
+  const yuga = base.with(inputs, bounds, format);
 
   describe("BigInt support", () => {
     it.each([1715767200000n, 0n, -86400000n, 1715767200123n])("should parse %s ms", (value) => {

@@ -1,4 +1,5 @@
 import { bounds } from "yugajs/addons/bounds";
+import { locales } from "yugajs/addons/locales";
 import utc from "dayjs/plugin/utc.js";
 import timezone from "dayjs/plugin/timezone.js";
 import isoWeek from "dayjs/plugin/isoWeek.js";
@@ -27,7 +28,7 @@ const {
 const { date, later, zone } = fixtures;
 
 // NOTE: yugajs with `bounds` installed, the comparisons are its addon's.
-const yuga = base.with(bounds);
+const yuga = base.with(bounds, locales);
 
 for (const plugin of [utc, timezone, isoWeek, isSameOrBefore, isSameOrAfter]) dayjs.extend(plugin);
 
@@ -66,8 +67,8 @@ describe("Comparison", () => {
   const yugaZoned = yuga.tz(date, zone);
   const dayjsZoned = dayjs(date).tz(zone);
   const luxonZoned = luxonDate.setZone(zone);
-  const [, dayjsFrench, luxonFrench, momentFrench] = inFrench(dates);
   const yugaFrench = yugaDate.locale("fr");
+  const [, dayjsFrench, luxonFrench, momentFrench] = inFrench(dates, yugaFrench);
   const dateFnsZoned = new TZDate(+date, zone);
 
   test(

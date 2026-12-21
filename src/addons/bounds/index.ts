@@ -103,7 +103,16 @@ export const bounds: Addon<undefined, "bounds"> = defineAddon<undefined, "bounds
     ): [number, number] =>
       unit === undefined
         ? [instance.$e, instance.$e]
-        : boundsOf(instance, unit, weekStartOf($.localeOf(instance)), which);
+        : boundsOf(
+            instance,
+            unit,
+            // NOTE: Without `locales` every instance is `en`, the week starts on Sunday. Read when called, the addon
+            // can be installed before `locales`.
+            ((localeOf) => (localeOf ? weekStartOf(localeOf(instance)) : 0))(
+              (<{ localeOf?: yuga.Utils<"locales">["localeOf"] }>$).localeOf
+            ),
+            which
+          );
 
     const derive = (instance: yuga.Yuga, epoch: number): yuga.Yuga<"bounds"> =>
       <yuga.Yuga<"bounds">>create(epoch, instance.$z, instance.$l, instance.$k);

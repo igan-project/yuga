@@ -1,5 +1,6 @@
 import { defineAddon, type yuga as yugaType, type Addon } from "yugajs";
 import { diff } from "yugajs/addons/diff";
+import { format as formatAddon } from "yugajs/addons/format";
 import { dayOf, isoOf } from "./days.js";
 
 type Instance = yugaType.Yuga;
@@ -338,7 +339,7 @@ const fieldsOf = (instance: Instance): number[] => (<Writable>(<unknown>instance
 const valid = (instance: Instance): Params | undefined =>
   instance.$v ? paramsOf(instance.$k) : undefined;
 
-type Id = "shift" | "diff";
+type Id = "shift" | "diff" | "format" | "locales";
 
 /**
  * Shifted periods: `yuga.shifted(input, { year: "08-01", month: 11, day: "06:00", week: 1 })`, an
@@ -858,5 +859,5 @@ export const shift: Addon<undefined, Id> = defineAddon<undefined, Id>(
         : <Shifted>invalid(result);
     };
   },
-  [diff]
+  [diff, formatAddon]
 );

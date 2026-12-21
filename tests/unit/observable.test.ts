@@ -29,7 +29,7 @@ const at = (iso: string) => vi.setSystemTime(new Date(iso));
 /**
  * Subscribes to a source and collects what it emits as ISO strings.
  */
-const collect = (source: base.Source<base.Yuga>) => {
+const collect = (source: base.Source<base.Yuga<"format" | "locales">>) => {
   const times: string[] = [];
   const stop = source.subscribe((now) => times.push(now.toISOString()));
 
@@ -94,7 +94,7 @@ describe("observable", () => {
     it("should emit instances in the zone of the source, with the global locale", () => {
       at("2024-05-15T10:20:30.500Z");
 
-      const seen: base.Yuga[] = [];
+      const seen: base.Yuga<"format" | "locales">[] = [];
 
       yuga.every("minute", { zone: "Asia/Tokyo" }).subscribe((now) => seen.push(now));
       vi.advanceTimersByTime(29_500);
@@ -107,7 +107,7 @@ describe("observable", () => {
       // NOTE: 00:30 on 2024-03-31, the day lasts until 22:00 UTC on the same date.
       at("2024-03-30T23:30:00.000Z");
 
-      const seen: base.Yuga[] = [];
+      const seen: base.Yuga<"format" | "locales">[] = [];
 
       yuga.every("day", { zone: "Europe/Paris" }).subscribe((now) => seen.push(now));
       vi.advanceTimersByTime(22.5 * 3_600_000 - 1);
@@ -121,7 +121,7 @@ describe("observable", () => {
     it("should follow the 25-hour day of a fall back in Paris", () => {
       at("2024-10-26T21:30:00.000Z");
 
-      const seen: base.Yuga[] = [];
+      const seen: base.Yuga<"format" | "locales">[] = [];
 
       yuga.every("day", { zone: "Europe/Paris" }).subscribe((now) => seen.push(now));
       vi.advanceTimersByTime(30 * 60_000);
@@ -141,7 +141,7 @@ describe("observable", () => {
       // NOTE: 01:30 on 2024-03-31 in Paris, 02:00 does not exist and 03:00 comes an hour later.
       at("2024-03-31T00:30:00.000Z");
 
-      const seen: base.Yuga[] = [];
+      const seen: base.Yuga<"format" | "locales">[] = [];
 
       yuga.every("hour", { zone: "Europe/Paris" }).subscribe((now) => seen.push(now));
       vi.advanceTimersByTime(30 * 60_000);
@@ -438,7 +438,7 @@ describe("observable", () => {
 
       vi.advanceTimersByTime(10_000);
 
-      const seen: base.Yuga[] = [];
+      const seen: base.Yuga<"format" | "locales">[] = [];
 
       clock.subscribe((now) => seen.push(now));
       expect(clock.current).toBe(made);
@@ -503,12 +503,12 @@ describe("observable", () => {
       const first = await iterator.next();
 
       expect(first.done).toBe(false);
-      expect((<base.Yuga>first.value).format("ss")).toBe("33");
+      expect((<base.Yuga<"format" | "locales">>first.value).format("ss")).toBe("33");
 
       const waiting = iterator.next();
 
       await vi.advanceTimersByTimeAsync(1000);
-      expect((<base.Yuga>(await waiting).value).format("ss")).toBe("34");
+      expect((<base.Yuga<"format" | "locales">>(await waiting).value).format("ss")).toBe("34");
       expect(iterator[Symbol.asyncIterator]()).toBe(iterator);
     });
 
@@ -532,9 +532,9 @@ describe("observable", () => {
       const [a, b] = [iterator.next(), iterator.next()];
 
       await vi.advanceTimersByTimeAsync(1000);
-      expect((<base.Yuga>(await a).value).format("ss")).toBe("31");
+      expect((<base.Yuga<"format" | "locales">>(await a).value).format("ss")).toBe("31");
       await vi.advanceTimersByTimeAsync(1000);
-      expect((<base.Yuga>(await b).value).format("ss")).toBe("32");
+      expect((<base.Yuga<"format" | "locales">>(await b).value).format("ss")).toBe("32");
       await iterator.return!();
     });
 
@@ -564,7 +564,9 @@ describe("observable", () => {
       const clock = yuga.every("second", { zone: "UTC", immediate: true });
       const iterator = clock[Symbol.asyncIterator]();
 
-      expect((<base.Yuga>(await iterator.next()).value).format("ss")).toBe("30");
+      expect((<base.Yuga<"format" | "locales">>(await iterator.next()).value).format("ss")).toBe(
+        "30"
+      );
       await iterator.return!();
     });
   });

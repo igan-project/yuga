@@ -3,6 +3,7 @@ import * as module from "yugajs";
 import { yuga } from "yugajs";
 import { customParseFormat } from "yugajs/addons/custom-parse-format";
 import { diff } from "yugajs/addons/diff";
+import { format } from "yugajs/addons/format";
 import { locales } from "yugajs/addons/locales";
 import { zoneNames } from "yugajs/addons/zone-names";
 import { inspect } from "node:util";
@@ -60,18 +61,20 @@ describe("Public API", () => {
   });
 
   it("Should format in locales", () => {
-    expect(yuga("2024-05-15 13:00").format("dddd, MMMM Do YYYY h A")).toBe(
+    const formatted = yuga.with(format);
+
+    expect(formatted("2024-05-15 13:00").format("dddd, MMMM Do YYYY h A")).toBe(
       "Wednesday, May 15th 2024 1 PM"
     );
-    expect(yuga("2024-05-15").locale("fr").locale()).toBe("en");
+    expect("locale" in yuga("2024-05-15")).toBe(false);
 
-    const anyTag = yuga.with(locales);
+    const anyTag = yuga.with(locales, format);
 
     expect(anyTag("2024-05-15").locale("fr").format("dddd D MMMM")).toBe("mercredi 15 mai");
     expect(anyTag("2024-05-15", { locale: "de" }).locale()).toBe("de");
-    expect(yuga.locale()).toBe("en");
-    expect(yuga.Ls).toBe(yuga.locales);
-    expect(yuga.en.name).toBe("en");
+    expect(anyTag.locale()).toBe("en");
+    expect(anyTag.Ls).toBe(anyTag.locales);
+    expect(anyTag.en.name).toBe("en");
   });
 
   it("Should parse formats, options and time zones", () => {
@@ -109,4 +112,4 @@ describe("Public API", () => {
 
 // NOTE: The same smoke tests as `tests/unit/sanity.test.ts`, against the built bundle.
 
-describeSanity(module, [bounds, diff, locales, zoneNames]);
+describeSanity(module, [bounds, diff, format, locales, zoneNames]);

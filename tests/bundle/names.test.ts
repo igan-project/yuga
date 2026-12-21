@@ -1,5 +1,6 @@
 import { Yuga, yuga } from "yugajs";
 import { duration } from "yugajs/addons/duration";
+import { locales } from "yugajs/addons/locales";
 import { inspect } from "node:util";
 import { describe, expect, it } from "vitest";
 
@@ -60,7 +61,7 @@ describe("Names the minifier keeps", () => {
   it("should keep the names of the instance's methods", () => {
     expect(methods.toSorted()).toEqual(
       `constructor $v $T q w $isYugaClass clone get set add subtract isValid
-        format locale tz utc local isUTC
+        tz utc local isUTC
         daysInMonth utcOffset unix toDate toTemporal toInstant
         toPlainDate toJSON toISOString toString toUTCString valueOf
         y M D d h m s ms
@@ -72,21 +73,14 @@ describe("Names the minifier keeps", () => {
 
   it("should keep the names of the statics and the fields", () => {
     expect(statics.filter((name) => !["length", "name"].includes(name)).toSorted()).toEqual(
-      [
-        "$",
-        "isYuga",
-        "unix",
-        "tz",
-        "utc",
-        "with",
-        "augment",
-        "locale",
-        "Ls",
-        "locales",
-        "en",
-      ].toSorted()
+      ["$", "isYuga", "unix", "tz", "utc", "with", "augment"].toSorted()
     );
-    expect(Object.keys(yuga.en)).toEqual(["name", "weekdays", "months", "ordinal"]);
+    expect(
+      Object.getOwnPropertyNames(yuga.with(locales))
+        .filter((name) => !statics.includes(name))
+        .toSorted()
+    ).toEqual(["locale", "Ls", "locales", "en"].toSorted());
+    expect(Object.keys(yuga.with(locales).en)).toEqual(["name", "weekdays", "months", "ordinal"]);
     expect(Object.keys(yuga.tz)).toEqual(["guess", "setDefault"]);
     expect(Object.keys(instance)).toEqual(["$e", "$z", "$l", "$k", "$d", "$c", "$w"]);
     expect([

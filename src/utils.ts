@@ -18,7 +18,6 @@ import {
   utcNames,
   wallIndex,
 } from "./internal.js";
-import { en, intlName, lazy, locale, locales } from "./locale.js";
 import { valueOfAdd } from "./manipulate.js";
 
 /**
@@ -91,17 +90,10 @@ const scan = (text: string): Wall | undefined => {
 
 // NOTE: Addons add their own members to `yuga.Utils` (`tokensMap`…), core has the rest. Every
 // factory has its own hooks.
-export const createUtils = (
-  settings: Settings,
-  formatToken: yuga.Utils["formatToken"]
-): yuga.Utils => {
+export const createUtils = (settings: Settings): yuga.Utils => {
   const utils = <yuga.Utils>{
     unit: <yuga.Utils["unit"]>shortUnit,
     number: toNumber,
-    intlName,
-    lazy,
-    localeOf: (that) =>
-      locales[isYuga(that) ? that.$l : localeNameOf(that, settings.l, utils.resolveLocale)] ?? en,
     wall: wallIndex,
     weekOfYear,
     weekStart: weekStartOf,
@@ -109,8 +101,6 @@ export const createUtils = (
     daysInMonth,
     valueOfAdd,
     fromWall: <yuga.Utils["fromWall"]>fromWall,
-    format: "YYYY-MM-DDTHH:mm:ssZ",
-    formatToken,
     zone(config) {
       const { parsable, utc, zone } = config;
 
@@ -204,38 +194,39 @@ export const createUtils = (
         // NOTE: Made the same in every engine for the ISO 8601 shapes (`YYYY-MM-DDTHH:mm:ss[.SSS]` with `Z` or
         // an offset): Firefox's and WebKit's `Date` reject a lowercase `t` (after the date) or `z`, WebKit's
         // reads a leap second (`23:59:60Z`) as the next minute and rounds a fraction past 3 digits (the
-        // others truncate it). perf, checked at their place. Other shapes `Date` reads (`2024-05-15Z`,
-        // `2024-05-15 10:20:30 +01:00`) are its own, they differ by engine.
-        let input = parsable;
+        // others truncate it). perf, checked at their place. Only those shapes are read by `Date`, any other
+        // string it reads (`2024-05-15Z`, `May 15, 2024 10:00 +01:00`) differs by engine, the native
+        // fallback of Day.js is `yugajs/addons/lenient-parse`'s.
+        if (!local) {
+          let input = parsable;
+          // NOTE: With a time, a date alone with an offset (`2024-05-15Z`) is not ISO 8601.
+          if (REGEX_ISO.exec(input)?.[4]) {
+            if (input.charCodeAt(10) === 116 || input.charCodeAt(input.length - 1) === 122) {
+              input = input.toUpperCase();
+            }
+            if (input.charCodeAt(17) === 54) input = input.replace(":60", ":59");
+            if (input.charCodeAt(19) === 46 && (input.charCodeAt(23) ^ 48) < 10) {
+              input = input.replace(/(:\d\d\.\d{3})\d+/, "$1");
+            }
+            // NOTE: The offset as written (see `yuga.$.offset`), perf, the text without converting it.
+            this.offset = offset?.[0] ?? "Z";
 
-        if (input.charCodeAt(10) === 116 || input.charCodeAt(input.length - 1) === 122) {
-          input = input.toUpperCase();
+            let epoch = Date.parse(input);
+
+            // NOTE: A nonexistent day (`02-30`) overflows to the next month like in V8 and Firefox,
+            // WebKit rejects it: read as the 28th and moved by the days after it.
+            const day = epoch !== epoch && /^\d{4}-\d\d-(29|3[01])/.exec(input)?.[1];
+
+            if (day) {
+              epoch = Date.parse(input.slice(0, 8) + 28 + input.slice(10)) + (+day - 28) * 864e5;
+            }
+            if (epoch === epoch) return epoch;
+          }
         }
-        if (input.charCodeAt(17) === 54) input = input.replace(":60", ":59");
-        if (input.charCodeAt(19) === 46 && (input.charCodeAt(23) ^ 48) < 10) {
-          input = input.replace(/(:\d\d\.\d{3})\d+/, "$1");
-        }
-        // NOTE: The offset as written (see `yuga.$.offset`), perf, the text without converting it.
-        if (!local) this.offset = offset?.[0] ?? "Z";
 
-        // NOTE: Strings the regex doesn't read go to `parseString` first (`Date` reads some ISO 8601
-        // week and ordinal dates as years), strings in UTC or with an offset only when `Date` can't
-        // read them (perf, they're the most common).
-        let epoch = local ? NaN : Date.parse(input);
-
-        // NOTE: A nonexistent day (`02-30`) overflows to the next month like in V8 and Firefox, WebKit
-        // rejects it: read as the 28th and moved by the days after it.
-        const day = epoch !== epoch && !local && /^\d{4}-\d\d-(29|3[01])/.exec(input)?.[1];
-
-        if (day) epoch = Date.parse(input.slice(0, 8) + 28 + input.slice(10)) + (+day - 28) * 864e5;
-
-        // NOTE: perf, `Date` reads no date without a digit ("May" and "now" are invalid in every
-        // engine), and is slow to reject a string (about 70 ns). Strings in UTC or with an offset
-        // already went through it.
-        return epoch === epoch
-          ? epoch
-          : (this.parseString?.(parsable, config, timeZone) ??
-              (local && /\d/.test(input) ? ((this.offset = ""), Date.parse(input)) : NaN));
+        // NOTE: Strings the regex doesn't read go to `parseString` (`Date` reads some ISO 8601 week and
+        // ordinal dates as years). Anything it doesn't read is invalid.
+        return this.parseString?.(parsable, config, timeZone) ?? NaN;
       }
       if (parsable instanceof Date) return parsable.getTime();
       if (isYuga(parsable)) return parsable.$e;
@@ -261,14 +252,3 @@ export const createUtils = (
 
   return utils;
 };
-
-/**
- * The name of the locale of a config: its `locale` (resolved and registered), the locale of the
- * instance it parses, or the global one. Unknown locales are the global one, the same as Day.js.
- */
-export const localeNameOf = (
-  { locale: preset, parsable }: yuga.Config,
-  current: string,
-  resolve?: yuga.Utils["resolveLocale"]
-): string =>
-  (preset && locale(preset, undefined, resolve)) || (isYuga(parsable) ? parsable.$l : current);

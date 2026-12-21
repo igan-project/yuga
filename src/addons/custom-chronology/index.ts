@@ -1,11 +1,12 @@
 import { defineAddon, type yuga, type Addon } from "yugajs";
 import { chronology } from "yugajs/addons/chronology";
 import { diff } from "yugajs/addons/diff";
+import { format as formatAddon } from "yugajs/addons/format";
 
 /**
  * Its own id and the one of its dependency.
  */
-type Id = "customChronology" | "chronology" | "diff" | "locales";
+type Id = "customChronology" | "chronology" | "diff" | "locales" | "format";
 
 type Instance = yuga.Yuga;
 
@@ -630,5 +631,5 @@ export const customChronology: Addon<CustomChronologyOptions, Id> = defineAddon<
       return (float ? years + (sign * (this.$e - start)) / (next - start) : years) + 0;
     };
   },
-  [chronology, diff]
+  [chronology, diff, formatAddon]
 );

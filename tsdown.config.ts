@@ -41,24 +41,37 @@ export default defineConfig({
       // NOTE: Some addons use types another entry declares (`duration-format` adds to `yuga.Duration`,
       // `interval` takes `yuga.DurationInput`, `precise-diff` returns `yuga.Duration`, `shift` and
       // `relative-time` call `diff`, `advanced-format` and `recurrence` read zone names, six addons
-      // call `startOf` and the comparisons of `bounds`). `observable` declares
+      // call `startOf` and the comparisons of `bounds`, `format` and `locales` are what the addons that format or read
+      // locales declare). `observable` declares
       // `yuga.Recurrence.observe` itself, which merges with the recurrence addon's interface when that
       // is imported too, and imports nothing of it, so `yuga.recurrence` isn't typed by importing it
       // alone. The import is only for types, so the bundler drops it from the declaration.
       await Promise.all(
         Object.entries({
-          "business-days": ["bounds"],
-          "duration-format": ["duration"],
-          interval: ["duration", "diff", "bounds"],
+          "advanced-format": ["zone-names", "format"],
+          "buddhist-era": ["format"],
+          "business-days": ["bounds", "locales"],
+          calendar: ["format"],
+          chronology: ["locales", "format"],
+          "custom-chronology": ["chronology", "diff", "format"],
+          "custom-parse-format": ["format"],
+          duration: ["locales"],
+          "duration-format": ["duration", "locales"],
+          format: ["locales"],
+          interval: ["duration", "diff", "bounds", "format"],
           "is-between": ["bounds"],
+          "locale-data": ["format"],
+          "localized-format": ["format"],
           observable: ["bounds"],
+          "parse-format": ["locales"],
+          "parse-zone": ["locales"],
+          "pre-parse-post-format": ["locales"],
+          "precise-diff": ["duration", "locales"],
+          recurrence: ["zone-names", "bounds", "format"],
           round: ["bounds"],
-          "precise-diff": ["duration"],
-          "custom-chronology": ["chronology", "diff"],
-          shift: ["diff"],
+          shift: ["diff", "format"],
           "relative-time": ["diff"],
-          "advanced-format": ["zone-names"],
-          recurrence: ["zone-names", "bounds"],
+          weeks: ["format"],
         }).map(async ([addon, dependencies]) => {
           const file = `dist/addons/${addon}/index.d.ts`;
 

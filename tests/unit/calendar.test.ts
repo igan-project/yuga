@@ -155,9 +155,9 @@ describe("calendar (en, against Day.js)", () => {
     const seen: string[] = [];
     const formats = {
       sameDay(this: base.Yuga, now: base.Yuga) {
-        seen.push(now.format());
+        seen.push((<base.Yuga<"format">>now).format());
 
-        return `same ${this.format("HH")}`;
+        return `same ${(<base.Yuga<"format">>this).format("HH")}`;
       },
       nextWeek: "[Next] dddd",
     };

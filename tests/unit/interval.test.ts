@@ -5,6 +5,7 @@ import { diff } from "@/addons/diff/index.js";
 import { iso as isoExtension } from "@/addons/iso/index.js";
 import { Yuga, yuga as core, type yuga as yugaType } from "@/index.js";
 import { interval } from "@/addons/interval/index.js";
+import { rfc2822 } from "@/addons/rfc2822/index.js";
 import { recurrence } from "@/addons/recurrence/index.js";
 import { test } from "@fast-check/vitest";
 import * as fc from "fast-check";
@@ -15,7 +16,7 @@ import { inspect } from "./helpers.js";
 import { zones } from "./arbitraries.js";
 import { checkRatio, useSystemZone } from "./helpers.js";
 
-const yuga = core.with(interval, recurrence, chronology, isoExtension, diff, bounds);
+const yuga = core.with(interval, recurrence, chronology, isoExtension, diff, bounds, rfc2822);
 
 // NOTE: A unit only an addon knows, the decade of the year, by `startOf`, `endOf` and `diff`.
 const decade = (value: yugaType.Yuga) => Math.floor(value.year() / 10);
@@ -1724,7 +1725,7 @@ const hours = (count: number) =>
     (_, at) => `2024-05-${15 + at}T09:00:00.000Z/2024-05-${15 + at}T11:00:00.000Z`
   );
 
-const format = (date: yugaType.Yuga) => date.format("YYYY-MM-DD HH:mmZ");
+const format = (date: yugaType.Yuga<"format">) => date.format("YYYY-MM-DD HH:mmZ");
 
 const nightly = (options: object) =>
   yuga.recurrence(

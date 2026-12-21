@@ -97,10 +97,12 @@ test("addons/observable types, a rule has `observe` only with both addons, in ei
   const source = rule.observe({ signal: AbortSignal.abort() });
 
   expectTypeOf(source.current).toEqualTypeOf<yugaType.Yuga<
-    "recurrence" | "observable" | "bounds" | "zoneNames"
+    "recurrence" | "observable" | "bounds" | "zoneNames" | "format" | "locales"
   > | null>();
   expectTypeOf(source.once()).toEqualTypeOf<
-    Promise<yugaType.Yuga<"recurrence" | "observable" | "bounds" | "zoneNames"> | null>
+    Promise<yugaType.Yuga<
+      "recurrence" | "observable" | "bounds" | "zoneNames" | "format" | "locales"
+    > | null>
   >();
   expectTypeOf(other.recurrence("FREQ=DAILY").observe).toBeFunction();
   // A rule made from one still has it.

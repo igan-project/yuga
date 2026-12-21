@@ -2,6 +2,7 @@
 import { defineAddon, type yuga as yugaType, type Addon } from "yugajs";
 import { bounds } from "yugajs/addons/bounds";
 import { zoneNames } from "yugajs/addons/zone-names";
+import { format } from "yugajs/addons/format";
 import { type Calendar, calendarOf } from "./calendar.js";
 import { dateOf, dayNumber, mod } from "./days.js";
 import { humanize, weekdayNames as weekdays } from "./humanize.js";
@@ -915,7 +916,7 @@ declare module "yugajs" {
 // oxlint-disable-next-line typescript/no-extraneous-class
 class RuleBase {}
 
-type Id = "recurrence" | "zoneNames" | "bounds";
+type Id = "recurrence" | "zoneNames" | "bounds" | "format" | "locales";
 
 const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
   (__, Yuga, factory) => {
@@ -5434,7 +5435,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       (<unknown>factory)
     )).interval?.$w?.(Recurrence.prototype, factory);
   },
-  [zoneNames, bounds]
+  [zoneNames, bounds, format]
 );
 
 export { addon as recurrence };

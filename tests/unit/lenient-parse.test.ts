@@ -27,4 +27,28 @@ describe("The lenientParse addon", () => {
     expect(base("2024-05").valueOf()).toBe(dayjs("2024-05").valueOf());
     expect(base("2024").valueOf()).toBe(dayjs("2024").valueOf());
   });
+
+  it.each([
+    "2024/05/15",
+    "202405",
+    "2024-5-5",
+    "12345",
+    "May 15, 2024",
+    "2024 May 15",
+    "2024-05-15Z",
+    "2024-05-15T10:00 +01:00",
+    "May 15, 2024 10:00 +01:00",
+    "2024/05/15 10:00Z",
+    "Wed, 15 May 2024 10:20:30 +0200",
+  ])("should leave %s to the addon, core never hands text to Date", (value) => {
+    expect(base(value).isValid()).toBe(false);
+  });
+
+  it("should read what Date reads with it, offset as written", () => {
+    expect(yuga("May 15, 2024 10:00 +01:00").valueOf()).toBe(
+      Date.parse("May 15, 2024 10:00 +01:00")
+    );
+    expect(yuga("2024/05/15 10:00Z").valueOf()).toBe(Date.parse("2024/05/15 10:00Z"));
+    expect(yuga("May").isValid()).toBe(false);
+  });
 });

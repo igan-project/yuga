@@ -1,3 +1,4 @@
+import { format } from "@/addons/format/index.js";
 import { businessDays } from "@/addons/business-days/index.js";
 import { chronology } from "@/addons/chronology/index.js";
 import { diff } from "@/addons/diff/index.js";
@@ -19,12 +20,13 @@ new Function("require", "module", <string>momentBusinessDays)(() => moment);
 // NOTE: The addon's own config is a holiday for every locale without its own: Christmas 2024,
 // given as a string and as an instance (the instance keeps its own calendar day).
 type Instance = yugaType.Yuga<"businessDays">;
+type Formatted = yugaType.Yuga<"businessDays" | "format">;
 type Locale = yugaType.Locale<"businessDays">;
 
 const configured = base.with(businessDays, {
   holidays: ["2024-12-25", base.tz("2024-12-26T23:30", "Asia/Tokyo")],
 });
-const yuga = configured.with(diff, locales);
+const yuga = configured.with(diff, locales, format);
 
 let names = 0;
 
@@ -222,7 +224,10 @@ const walk = (start: Instance, count: number): Instance => {
 const walkCount = (from: Instance, to: Instance): number => {
   let total = 0;
 
-  for (let current = from; current.format("YYYY-MM-DD") < to.format("YYYY-MM-DD");) {
+  for (
+    let current = from;
+    (<Formatted>current).format("YYYY-MM-DD") < (<Formatted>to).format("YYYY-MM-DD");
+  ) {
     if (current.isBusinessDay()) total++;
 
     current = current.add(1, "day");
@@ -255,7 +260,7 @@ describe("Any weekend, holidays and time zone, against a day at a time", () => {
       const start = yuga.tz(at * day + time, zoneName ?? "UTC").locale(
         withConfig({
           workingDays: config.workingDays,
-          holidays: (instance) => dates.has(instance.format("YYYY-MM-DD")),
+          holidays: (instance) => dates.has((<Formatted>instance).format("YYYY-MM-DD")),
         })
       );
 
@@ -571,7 +576,7 @@ describe("Holidays", () => {
     const seen: string[] = [];
     const spy = withConfig({
       holidays: (instance) => {
-        seen.push(instance.format());
+        seen.push((<Formatted>instance).format());
 
         return false;
       },
@@ -765,7 +770,7 @@ describe("Holidays as a function, and units, are bounded", () => {
     const seen: string[] = [];
     const locale = withConfig({
       holidays: (instance) => {
-        seen.push(instance.format("YYYY-MM-DD"));
+        seen.push((<Formatted>instance).format("YYYY-MM-DD"));
 
         return instance.date() % 5 === 0;
       },
@@ -942,8 +947,8 @@ describe.runIf(node)("The calendar day in a system time zone with an offset", ()
 });
 
 describe("business days with instances of another factory", () => {
-  const first = base.with(businessDays);
-  const second = base.with(businessDays);
+  const first = base.with(businessDays, format);
+  const second = base.with(businessDays, format);
 
   it("counts the days to an instance of another factory and returns its own instances", () => {
     const friday = first("2024-05-03T10:00");
@@ -959,7 +964,7 @@ describe("business days with instances of another factory", () => {
 
   it("reads holidays that are instances of another factory", () => {
     const holiday = second("2024-05-06T00:00");
-    const calendar = base.with(businessDays, { holidays: [holiday] });
+    const calendar = base.with(format).with(businessDays, { holidays: [holiday] });
     const next = calendar("2024-05-03T10:00").businessAdd(1);
 
     expect(next.format("YYYY-MM-DD")).toBe("2024-05-07");

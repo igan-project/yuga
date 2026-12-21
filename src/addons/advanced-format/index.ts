@@ -1,5 +1,6 @@
 import { defineAddon, type yuga, type Addon } from "yugajs";
 import { zoneNames } from "yugajs/addons/zone-names";
+import { format } from "yugajs/addons/format";
 import { weekYear } from "../../helpers/week-year.js";
 
 /**
@@ -9,6 +10,8 @@ import { weekYear } from "../../helpers/week-year.js";
 // would load the whole addon for a small function.
 const localeWeek = ({ $ }: yuga.Factory, instance: yuga.Yuga, locale: yuga.Locale): number =>
   $.weekOfYear(instance, $.weekStart(locale), $.yearStart(locale));
+
+type Id = "advancedFormat" | "zoneNames" | "format" | "locales";
 
 /**
  * Day.js's `advancedFormat` tokens that the core doesn't format (`Q` and `Do` are in the core, `w`,
@@ -21,10 +24,7 @@ const localeWeek = ({ $ }: yuga.Factory, instance: yuga.Yuga, locale: yuga.Local
  * - `z` the short time zone name, `zzz` the long one (always in `en-US`, the `zone-names` addon,
  *   which this installs).
  */
-export const advancedFormat: Addon<undefined, "advancedFormat" | "zoneNames"> = defineAddon<
-  undefined,
-  "advancedFormat" | "zoneNames"
->(
+export const advancedFormat: Addon<undefined, Id> = defineAddon<undefined, Id>(
   (_, __, factory) => {
     const { $ } = factory;
 
@@ -44,5 +44,5 @@ export const advancedFormat: Addon<undefined, "advancedFormat" | "zoneNames"> = 
     $.formatToken("z", (instance) => (<yuga.Yuga<"zoneNames">>instance).offsetName());
     $.formatToken("zzz", (instance) => (<yuga.Yuga<"zoneNames">>instance).offsetName("long"));
   },
-  [zoneNames]
+  [zoneNames, format]
 );

@@ -6,7 +6,7 @@ import { recurrence } from "yugajs/addons/recurrence";
 
 const yuga = base.with(interval);
 
-type Ids = "interval" | "duration" | "diff" | "bounds";
+type Ids = "interval" | "duration" | "diff" | "bounds" | "format" | "locales";
 type Interval = yugaType.Interval<Ids>;
 type Instance = yugaType.Yuga<Ids>;
 
@@ -131,20 +131,20 @@ test("addons/interval types, the ends and the intervals made from one are the fa
   const range = f.interval({ start: [2024, 4, 15], end: [2024, 4, 16] });
 
   expectTypeOf(range.start).toEqualTypeOf<
-    yugaType.Yuga<"interval" | "duration" | "diff" | "bounds" | "inputs">
+    yugaType.Yuga<"interval" | "duration" | "diff" | "bounds" | "inputs" | "format" | "locales">
   >();
   expectTypeOf(range.end.add({ days: 1 })).toEqualTypeOf<
-    yugaType.Yuga<"interval" | "duration" | "diff" | "bounds" | "inputs">
+    yugaType.Yuga<"interval" | "duration" | "diff" | "bounds" | "inputs" | "format" | "locales">
   >();
   expectTypeOf(range.splitBy(1, "day")).toEqualTypeOf<(typeof range)[]>();
   expectTypeOf(range.tz("UTC").locale("fr").withStart([2024, 1, 1])).toEqualTypeOf<typeof range>();
   expectTypeOf(range.union(range)).toEqualTypeOf<typeof range>();
   expectTypeOf(f.interval.merge([range])).toEqualTypeOf<(typeof range)[]>();
   expectTypeOf([...range.iterate(1, "day")]).toEqualTypeOf<
-    yugaType.Yuga<"interval" | "duration" | "diff" | "bounds" | "inputs">[]
+    yugaType.Yuga<"interval" | "duration" | "diff" | "bounds" | "inputs" | "format" | "locales">[]
   >();
   expectTypeOf(range.duration()).toEqualTypeOf<
-    yugaType.Duration<"interval" | "duration" | "diff" | "bounds" | "inputs">
+    yugaType.Duration<"interval" | "duration" | "diff" | "bounds" | "inputs" | "format" | "locales">
   >();
   // @ts-expect-error -- the plain factory's array input is the inputs addon's.
   yuga.interval([2024, 4, 15], [2024, 4, 16]);
@@ -160,7 +160,16 @@ test("addons/interval types, rules read their occurrences as intervals with recu
   const rule = f.recurrence({ frequency: "daily", duration: "PT2H" });
 
   expectTypeOf(rule.intervals("2024-01-01", "2024-01-08")).toEqualTypeOf<
-    yugaType.Interval<"interval" | "duration" | "diff" | "bounds" | "recurrence" | "zoneNames">[]
+    yugaType.Interval<
+      | "interval"
+      | "duration"
+      | "diff"
+      | "bounds"
+      | "recurrence"
+      | "zoneNames"
+      | "format"
+      | "locales"
+    >[]
   >();
   // @ts-expect-error -- the recurrence addon alone has no `intervals`.
   base.with(recurrence).recurrence("FREQ=DAILY").intervals("2024-01-01", "2024-01-08");

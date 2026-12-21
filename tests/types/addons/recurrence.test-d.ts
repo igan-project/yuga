@@ -3,11 +3,12 @@ import { yuga as base, type yuga as yugaType } from "yugajs";
 import { duration } from "yugajs/addons/duration";
 import { inputs } from "yugajs/addons/inputs";
 import { interval } from "yugajs/addons/interval";
+import { locales } from "yugajs/addons/locales";
 import { recurrence } from "yugajs/addons/recurrence";
 
 const yuga = base.with(duration, recurrence);
 
-type Ids = "duration" | "recurrence" | "bounds" | "zoneNames";
+type Ids = "duration" | "recurrence" | "bounds" | "zoneNames" | "format" | "locales";
 type Rule = yugaType.Recurrence<Ids>;
 type Instance = yugaType.Yuga<Ids>;
 
@@ -251,13 +252,13 @@ test("addons/recurrence factory types", () => {
   const date = dailyRule.all()[0]!;
 
   expectTypeOf(date).toEqualTypeOf<
-    yugaType.Yuga<"recurrence" | "inputs" | "bounds" | "zoneNames">
+    yugaType.Yuga<"recurrence" | "inputs" | "bounds" | "zoneNames" | "format" | "locales">
   >();
   expectTypeOf(dailyRule.next()).toEqualTypeOf<yugaType.Yuga<
-    "recurrence" | "inputs" | "bounds" | "zoneNames"
+    "recurrence" | "inputs" | "bounds" | "zoneNames" | "format" | "locales"
   > | null>();
   expectTypeOf(dailyRule.between("2024-01-01", [2024, 1, 7])).toEqualTypeOf<
-    yugaType.Yuga<"recurrence" | "inputs" | "bounds" | "zoneNames">[]
+    yugaType.Yuga<"recurrence" | "inputs" | "bounds" | "zoneNames" | "format" | "locales">[]
   >();
   date.add({ days: 1 }).startOf("day").week();
   dailyRule.all().map((item) => item.set({ hour: 1 }));
@@ -273,7 +274,7 @@ test("addons/recurrence factory types", () => {
     typeof dailyRule
   >();
   expectTypeOf(dailyRule.conflicts(dailyRule).at).toEqualTypeOf<yugaType.Yuga<
-    "recurrence" | "inputs" | "bounds" | "zoneNames"
+    "recurrence" | "inputs" | "bounds" | "zoneNames" | "format" | "locales"
   > | null>();
   expectTypeOf(f.isRecurrence).toBeFunction();
 
@@ -296,7 +297,16 @@ test("addons/recurrence with interval types", () => {
 
   expectTypeOf(single).toBeArray();
   expectTypeOf(dailyRule.between(single[0]!)).toEqualTypeOf<
-    yugaType.Yuga<"recurrence" | "interval" | "duration" | "diff" | "bounds" | "zoneNames">[]
+    yugaType.Yuga<
+      | "recurrence"
+      | "interval"
+      | "duration"
+      | "diff"
+      | "bounds"
+      | "zoneNames"
+      | "format"
+      | "locales"
+    >[]
   >();
   // Each addon alone, in either order.
   base.with(interval, recurrence).recurrence("FREQ=DAILY").intervals("2024-01-01", "2024-01-08");
@@ -311,6 +321,7 @@ test("addons/recurrence with interval types", () => {
 
 test("addons/recurrence types, a locale takes `recurrence` only with the addon", () => {
   const withRule = base.with(recurrence);
+  const plainLocales = base.with(locales);
 
   withRule.locale("en-recurrence-types", {
     ...withRule.en,
@@ -320,8 +331,8 @@ test("addons/recurrence types, a locale takes `recurrence` only with the addon",
   expectTypeOf<yugaType.Locale<"recurrence">["recurrence"]>().toEqualTypeOf<
     Partial<yugaType.RecurrenceWords> | undefined
   >();
-  base.locale("en-recurrence-plain", {
-    ...base.en,
+  plainLocales.locale("en-recurrence-plain", {
+    ...plainLocales.en,
     name: "en-recurrence-plain",
     // @ts-expect-error -- not a field of a locale without the addon.
     recurrence: { every: "each" },
@@ -334,7 +345,7 @@ test("addons/recurrence types, the rule's `duration` follows the factory", () =>
     string | null
   >();
   // NOTE: Both ways assignable, the types of the two orders are the same duration.
-  type Length = yugaType.Duration<"recurrence" | "duration"> | null;
+  type Length = yugaType.Duration<"recurrence" | "duration" | "locales"> | null;
   const first = base.with(recurrence, duration).recurrence("FREQ=DAILY").duration;
   const second = base.with(duration, recurrence).recurrence("FREQ=DAILY").duration;
 
@@ -349,13 +360,13 @@ test("addons/recurrence types, a rule keeps its factory through every method", (
   const daily = f.recurrence("FREQ=DAILY;COUNT=3");
 
   expectTypeOf(daily.options.start).toEqualTypeOf<
-    yugaType.Yuga<"recurrence" | "inputs" | "bounds" | "zoneNames">
+    yugaType.Yuga<"recurrence" | "inputs" | "bounds" | "zoneNames" | "format" | "locales">
   >();
   expectTypeOf(daily.options.dates[0]).toEqualTypeOf<
-    yugaType.Yuga<"recurrence" | "inputs" | "bounds" | "zoneNames">
+    yugaType.Yuga<"recurrence" | "inputs" | "bounds" | "zoneNames" | "format" | "locales">
   >();
   expectTypeOf(daily.iterate().next().value).toEqualTypeOf<yugaType.Yuga<
-    "recurrence" | "inputs" | "bounds" | "zoneNames"
+    "recurrence" | "inputs" | "bounds" | "zoneNames" | "format" | "locales"
   > | void>();
   expectTypeOf(daily.isValid() ? daily.with({ count: 1 }) : null).toEqualTypeOf<
     typeof daily | null

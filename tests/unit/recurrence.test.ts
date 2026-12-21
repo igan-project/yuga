@@ -151,10 +151,12 @@ type Pair = ReturnType<typeof yuga.recurrence.conflicts>[number];
 type Conflict = Omit<Pair, "a" | "b">;
 
 const paris = (input: string) => yuga.tz(input, "Europe/Paris");
-const iso = (list: readonly core.Yuga[]) => list.map((date) => date.format("YYYY-MM-DDTHH:mm:ssZ"));
+const iso = (list: readonly core.Yuga<"format">[]) =>
+  list.map((date) => date.format("YYYY-MM-DDTHH:mm:ssZ"));
 // NOTE: A copy with the same date parts.
 const copy = (rule: Rule) => rule.with({ interval: 2 });
-const local = (list: readonly core.Yuga[]) => list.map((date) => date.format("YYYY-MM-DD HH:mm"));
+const local = (list: readonly core.Yuga<"format">[]) =>
+  list.map((date) => date.format("YYYY-MM-DD HH:mm"));
 
 /**
  * The work of a query on `rule`, counted rather than timed (a timed ratio of two different
@@ -2545,7 +2547,7 @@ const periodKey = (date: core.Yuga, frequency: SetPosFreq, weekStart: number) =>
  */
 const everyWallClock = (
   options: core.RecurrenceOptions & { frequency: SetPosFreq },
-  first: core.Yuga,
+  first: core.Yuga<"format">,
   end: core.Yuga
 ) => {
   const { frequency, byPosition, count, until: _, ...rest } = options;
@@ -7992,7 +7994,8 @@ describe("strict", () => {
 
 // NOTE: RFC 7529 (`RSCALE` and `SKIP`): the rules recur in the calendar of a chronology, the dates stay
 // Gregorian instants. rrule-temporal (Chinese, Hebrew, Indian) and Temporal are the oracles.
-const isoDays = (list: readonly core.Yuga[]) => list.map((date) => date.format("YYYY-MM-DD"));
+const isoDays = (list: readonly core.Yuga<"format">[]) =>
+  list.map((date) => date.format("YYYY-MM-DD"));
 const hijriOf = (at: string) => Temporal.PlainDate.from(at).withCalendar("islamic-civil");
 
 declare module "yugajs" {

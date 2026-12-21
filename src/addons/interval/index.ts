@@ -2,6 +2,8 @@ import { defineAddon, type yuga as yugaType, type Addon } from "yugajs";
 import { bounds as boundsAddon } from "yugajs/addons/bounds";
 import { diff } from "yugajs/addons/diff";
 import { duration } from "yugajs/addons/duration";
+import { format as formatAddon } from "yugajs/addons/format";
+import { intlName } from "../locales/intl-name.js";
 
 declare module "yugajs" {
   export namespace yuga {
@@ -308,7 +310,7 @@ declare module "yugajs" {
 }
 
 // NOTE: The ids of a factory with the addon: its own, and `duration` that it installs.
-type Id = "interval" | "duration" | "diff" | "bounds";
+type Id = "interval" | "duration" | "diff" | "bounds" | "format" | "locales";
 
 type Factory = yugaType.Factory<Id>;
 
@@ -1052,7 +1054,7 @@ const formatter = (
   let format = key === undefined ? undefined : formats.get(key);
 
   if (!format) {
-    format = new Intl.DateTimeFormat(factory.$.intlName($l), settings);
+    format = new Intl.DateTimeFormat(intlName($l), settings);
 
     if (key !== undefined) {
       if (formats.size > 999) formats.clear();
@@ -1242,5 +1244,5 @@ export const interval: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
     if (rule) wire(rule, yuga);
   },
-  [duration, diff, boundsAddon]
+  [duration, diff, boundsAddon, formatAddon]
 );

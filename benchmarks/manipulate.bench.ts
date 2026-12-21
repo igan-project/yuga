@@ -1,4 +1,5 @@
 import { bounds } from "yugajs/addons/bounds";
+import { locales } from "yugajs/addons/locales";
 import utc from "dayjs/plugin/utc.js";
 import timezone from "dayjs/plugin/timezone.js";
 import isoWeek from "dayjs/plugin/isoWeek.js";
@@ -29,7 +30,7 @@ const {
 const { date, dstDay, monthEnd, zone } = fixtures;
 
 // NOTE: yugajs with `bounds` installed, `startOf` and `endOf` are its addon's.
-const yuga = base.with(bounds);
+const yuga = base.with(bounds, locales);
 
 for (const plugin of [utc, timezone, isoWeek, quarterOfYear]) dayjs.extend(plugin);
 
@@ -42,8 +43,8 @@ describe("Manipulate", () => {
   const yugaZoned = yuga.tz(date, zone);
   const dayjsZoned = dayjsDate.tz(zone);
   const luxonZoned = luxonDate.setZone(zone);
-  const [, dayjsFrench, luxonFrench, momentFrench] = inFrench(dates);
   const yugaFrench = yugaDate.locale("fr");
+  const [, dayjsFrench, luxonFrench, momentFrench] = inFrench(dates, yugaFrench);
   const dateFnsUTC = new TZDate(+date, "UTC");
   const dateFnsZoned = new TZDate(+date, zone);
 

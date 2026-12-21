@@ -1,9 +1,10 @@
 import { bounds } from "@/addons/bounds/index.js";
+import { format } from "@/addons/format/index.js";
 import { isBetween } from "@/addons/is-between/index.js";
 import { yuga as base } from "@/index.js";
 import { describe, expect, it } from "vitest";
 
-const yuga = base.with(bounds);
+const yuga = base.with(bounds, format);
 
 const methods = [
   "startOf",
@@ -24,7 +25,7 @@ describe("The bounds addon", () => {
   });
 
   it("should be installed by an addon that needs it, without a second install", () => {
-    const factory = base.with(isBetween);
+    const factory = base.with(isBetween, format);
 
     expect(factory("2024-05-15").startOf("month").format()).toBe(
       yuga("2024-05-15").startOf("month").format()

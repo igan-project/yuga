@@ -1,3 +1,4 @@
+import { format } from "@/addons/format/index.js";
 import { bounds } from "@/addons/bounds/index.js";
 import { locales as localesAddon } from "@/addons/locales/index.js";
 // cspell:ignore Januar
@@ -14,7 +15,14 @@ import dayjsLocalizedFormat from "dayjs/plugin/localizedFormat.js";
 import dayjsUpdateLocale from "dayjs/plugin/updateLocale.js";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-const yuga = base.with(localesAddon, customParseFormat, localizedFormat, localeData, bounds);
+const yuga = base.with(
+  localesAddon,
+  format,
+  customParseFormat,
+  localizedFormat,
+  localeData,
+  bounds
+);
 
 dayjs.extend(dayjsLocalizedFormat);
 dayjs.extend(dayjsLocaleData);

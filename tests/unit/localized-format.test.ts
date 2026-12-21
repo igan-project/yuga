@@ -1,3 +1,4 @@
+import { format as formatAddon } from "@/addons/format/index.js";
 import { locales as localesAddon } from "@/addons/locales/index.js";
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 import { localizedFormat } from "@/addons/localized-format/index.js";
@@ -11,7 +12,7 @@ import * as fc from "fast-check";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as arb from "./arbitraries.js";
 
-const yuga = base.with(localesAddon, customParseFormat, localizedFormat);
+const yuga = base.with(localesAddon, formatAddon, customParseFormat, localizedFormat);
 
 dayjs.extend(customParseFormatPlugin);
 dayjs.extend(dayjsLocalizedFormat);

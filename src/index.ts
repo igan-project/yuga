@@ -1,4 +1,3 @@
-import { createFormat, isoYear, offsetString, pad } from "./format.js";
 import {
   classOf,
   daysInMonth,
@@ -21,18 +20,9 @@ import {
   type Fields,
   type Writable,
 } from "./internal.js";
-import { en, locale, locales } from "./locale.js";
 import { valueOfAdd } from "./manipulate.js";
-import { createUtils, localeNameOf, setDefaultZone, type Settings } from "./utils.js";
-
-/**
- * The locale object of an instance, `en` when its name isn't registered.
- *
- * NOTE: perf, `en` is read by name: a lookup by a name that varies (`en`, then `fr`…) is a slow
- * keyed load once it has seen two, and the default is the one most instances have.
- */
-const localeOf = ({ $l }: yuga.Yuga): yuga.Locale =>
-  ($l === "en" ? locales["en"] : locales[$l]) ?? en;
+import { isoYear, offsetString, pad } from "./text.js";
+import { createUtils, setDefaultZone, type Settings } from "./utils.js";
 
 /**
  * The offset of an instance in seconds east of UTC, cached along with its fields.
@@ -163,11 +153,10 @@ export class Yuga {
   declare readonly $isYugaClass: true;
 
   // NOTE: The state of a factory, set by `make` on its class (every factory has its own class, see
-  // `yuga.with`): the hooks, the settings, the factory, the formatter and the addons installed.
+  // `yuga.with`): the hooks, the settings, the factory and the addons installed.
   declare static $: yuga.Utils;
   declare static s: Settings;
   declare static f: yuga.Factory;
-  declare static g: ReturnType<typeof createFormat>["format"];
   declare static a: readonly (readonly [Addon<never>, unknown])[];
 
   get $v(): boolean {
@@ -322,7 +311,9 @@ export class Yuga {
     // unknown time zone (`""`, see `zoneIdOf`) is an invalid instance in the default one.
     instance.$e = zone === "" ? NaN : $.parse(config, zone);
     instance.$z = zone === "" ? s.z : zone;
-    instance.$l = localeNameOf(config, s.l, $.resolveLocale);
+    // NOTE: The locale of the config, with `yugajs/addons/locales` (without it every instance is `en`).
+    instance.$l =
+      (config.locale && $.localeName?.(config.locale)) || (isYuga(parsable) ? parsable.$l : s.l);
     // NOTE: The global chronology, ISO without `yugajs/addons/chronology`, whose `fields` hook
     // reads the config's (see `yuga.$.calendar`).
     instance.$k = $.calendar.id;
@@ -464,38 +455,6 @@ export class Yuga {
     return this.$v;
   }
 
-  format(template?: string): string {
-    // NOTE: The same as Day.js's `utc` plugin and Moment.js, UTC is "Z" rather than "+00:00". A
-    // template that isn't a string is the default.
-    const result = classOf(this).g(
-      this,
-      (typeof template === "string" && template) ||
-        (this.$z === "UTC" ? "YYYY-MM-DDTHH:mm:ss[Z]" : classOf(this).$.format),
-      localeOf(this)
-    );
-
-    // NOTE: Tokens that format again (`LT`, `L`…) use the formatter they're given, not this method,
-    // so only the outermost result goes through `postformat`.
-    return classOf(this).$.postformat?.(result, this) ?? result;
-  }
-
-  locale(): string;
-  locale<W extends number = yuga.Weekday, Y extends number = 1 | 2 | 3 | 4 | 5 | 6 | 7>(
-    preset: string | yuga.LocaleInput<W, Y>,
-    object?: yuga.LocaleInput<W, Y>
-  ): yuga.Yuga;
-  locale(preset?: string | yuga.Locale, object?: yuga.Locale): string | yuga.Yuga {
-    if (!preset) return this.$l;
-
-    const instance = <Writable>this.clone();
-
-    // NOTE: An unknown locale keeps the current one, the same as Day.js. The language only, the
-    // chronology (and the fields in it) stays.
-    instance.$l = locale(preset, object, classOf(this).$.resolveLocale) ?? this.$l;
-
-    return instance;
-  }
-
   tz(): string;
   tz(zone: string, keepLocalTime?: boolean): yuga.Yuga;
   tz(zone?: string, keepLocalTime?: boolean): string | yuga.Yuga {
@@ -604,7 +563,7 @@ export class Yuga {
 
     // NOTE: Built from the cached fields and offset, a `Date` shifted by the offset can leave its
     // range near the ends (±8.64e15). Years are signed and padded the same as `Date#toString`.
-    return `${en.weekdays[d!]!.slice(0, 3)} ${en.months[M!]!.slice(0, 3)} ${pad(D!)} ${y! < 0 ? "-" : ""}${pad(Math.abs(y!), 4)} ${pad(h!)}:${pad(m!)}:${pad(s!)} GMT${offsetString(seconds! / 60, "")}`;
+    return `${nameAt(DAYS, d!)} ${nameAt(MONTHS, M!)} ${pad(D!)} ${y! < 0 ? "-" : ""}${pad(Math.abs(y!), 4)} ${pad(h!)}:${pad(m!)}:${pad(s!)} GMT${offsetString(seconds! / 60, "")}`;
   }
 
   toUTCString(): string {
@@ -614,13 +573,18 @@ export class Yuga {
 
     if (y! !== y!) return "Invalid Date";
 
-    return `${en.weekdays[d!]!.substring(0, 3)}, ${pad(D!)} ${en.months[M!]!.substring(0, 3)} ${y! < 0 ? "-" : ""}${pad(Math.abs(y!), 4)} ${pad(h!)}:${pad(m!)}:${pad(s!)} GMT`;
+    return `${nameAt(DAYS, d!)}, ${pad(D!)} ${nameAt(MONTHS, M!)} ${y! < 0 ? "-" : ""}${pad(Math.abs(y!), 4)} ${pad(h!)}:${pad(m!)}:${pad(s!)} GMT`;
   }
 
   valueOf(): number {
     return this.$e;
   }
 }
+
+// NOTE: The short English names of `toString` and `toUTCString` (the same as `Date`'s).
+const DAYS = "SunMonTueWedThuFriSat";
+const MONTHS = "JanFebMarAprMayJunJulAugSepOctNovDec";
+const nameAt = (names: string, at: number): string => names.slice(at * 3, at * 3 + 3);
 
 const prototype: yuga.Mutable = Yuga.prototype;
 
@@ -631,7 +595,9 @@ prototype.$isYugaClass = true;
 (<Record<symbol, unknown>>prototype)[Symbol.for("nodejs.util.inspect.custom")] = function (
   this: yuga.Yuga
 ) {
-  return `Yuga<${this.$v ? classOf(this).g(this, "YYYY-MM-DDTHH:mm:ss.SSSZ", en) : "Invalid Date"} ${this.tz()}>`;
+  const [y, M, D, h, m, s, ms] = fieldsOf(this);
+
+  return `Yuga<${this.$v ? `${isoYear(y!)}-${pad(M! + 1)}-${pad(D!)}T${pad(h!)}:${pad(m!)}:${pad(s!)}.${pad(ms!, 3)}${offsetString(this.utcOffset(), ":")}` : "Invalid Date"} ${this.tz()}>`;
 };
 
 // NOTE: perf, the setter of every accessor is its own function, called from a slot of a list. V8
@@ -776,8 +742,7 @@ const augment = (...args: unknown[]): void => {
  */
 const make = (Class: typeof Yuga, parent?: typeof Yuga): yuga.Factory => {
   const settings: Settings = { ...(parent?.s ?? { l: "en", z: undefined }) };
-  const { format, formatToken } = createFormat();
-  const $ = createUtils(settings, formatToken);
+  const $ = createUtils(settings);
   const { parse: coreParse, zone: coreZone } = $;
 
   // NOTE: The default chronology (`yuga.chronology(id)`, a locale tag with a calendar) is a setting
@@ -851,7 +816,6 @@ const make = (Class: typeof Yuga, parent?: typeof Yuga): yuga.Factory => {
   Class.$ = yuga.$ = $;
   Class.s = settings;
   Class.f = yuga;
-  Class.g = format;
   Class.a = [];
   Class.create = (epoch, zone, localeName, chronology, temporal) =>
     new Class(epoch, zone, localeName, chronology, temporal);
@@ -983,20 +947,6 @@ const make = (Class: typeof Yuga, parent?: typeof Yuga): yuga.Factory => {
     preset?: string | yuga.Locale | boolean,
     strict?: boolean
   ) => build(parsable, template, preset, strict, true);
-
-  yuga.locale = <yuga.Factory["locale"]>(
-    ((preset?: string | yuga.Locale, object?: yuga.Locale, isLocal?: boolean) => {
-      if (!preset) return settings.l;
-
-      const name = locale(preset, object, $.resolveLocale);
-
-      return isLocal ? name : (settings.l = name ?? settings.l);
-    })
-  );
-
-  yuga.locales = yuga.Ls = locales;
-
-  yuga.en = en;
 
   return yuga;
 };
@@ -1134,52 +1084,6 @@ declare namespace yuga {
      * `toJSON` aren't `null` (see `Yuga.Valid`).
      */
     isValid(): this is Yuga.Valid<Ids>;
-
-    /**
-     * Formats with a template, Day.js's `format` and the `Do` and `Q` tokens of its
-     * `advancedFormat`, in the instance's locale. Text in brackets is escaped (`"[Today is]
-     * dddd"`).
-     *
-     * - `YY YYYY M MM MMM MMMM D DD Do d dd ddd dddd H HH h hh a A m mm s ss SSS Z ZZ Q`
-     * - `yugajs/addons/weeks` adds `w ww` (the week of the locale, its `weekStart` and `yearStart`)
-     *   and `W WW` (the ISO week), without it they are literal text.
-     * - `yugajs/addons/advanced-format` adds `X x k kk wo gggg GGGG z zzz`, and
-     *   `yugajs/addons/localized-format` adds `LT LTS L LL LLL LLLL` and the short `l ll lll
-     *   llll`.
-     *
-     * NOTE: With no template (or one that isn't a string) it is ISO 8601 with the offset
-     * (`"2024-05-15T06:00:00-04:00"`, and `"…Z"` in UTC), invalid instances are the locale's
-     * `invalidDate` (`"Invalid Date"`).
-     *
-     * NOTE: A bracket literal of more than 256 characters isn't literal, its text is formatted as
-     * tokens (Day.js keeps it), and the `[` and `]` stay in the output as literal characters:
-     * `format("[" + "a".repeat(300) + "]")` keeps the brackets and formats each `a` as `am`/`pm`.
-     *
-     * @example
-     *   yuga("2024-05-15").format("dddd, MMMM Do YYYY"); // "Wednesday, May 15th 2024"
-     */
-    format(template?: string): string;
-
-    /**
-     * Get the name of the instance's locale (`"en"`).
-     */
-    locale(): string;
-    /**
-     * A clone in another locale, Day.js's `locale`. Names are registered locales (`en` is built
-     * in), or any BCP 47 tag with `yugajs/addons/locales` (built out of `Intl`), an object
-     * registers it under the name. An unknown locale keeps the current one. The language only: a
-     * calendar in the name (`"he-u-ca-hebrew"` is `"he"`) is the chronology of
-     * `yugajs/addons/chronology`, ignored without it.
-     *
-     * NOTE: The global locale stays as is, see `yuga.locale`.
-     *
-     * @example
-     *   yuga("2024-05-15").locale("fr").format("dddd D MMMM"); // "mercredi 15 mai"
-     */
-    locale<W extends number = Weekday, Y extends number = 1 | 2 | 3 | 4 | 5 | 6 | 7>(
-      preset: string | LocaleInput<W, Y, Ids>,
-      object?: LocaleInput<W, Y, Ids>
-    ): Yuga<Ids>;
 
     /**
      * Get the IANA time zone of the instance (the system's when it has none of its own).
@@ -1415,7 +1319,10 @@ declare namespace yuga {
    * The options of `yuga(parsable, options)` of a factory with the addons `Ids`: the fields of
    * `Config` but the parsable, plus the ones each addon adds (their `Options` kind).
    */
-  export type Options<Ids extends string = never> = Omit<Config, "parsable" | "chronology"> &
+  export type Options<Ids extends string = never> = Omit<
+    Config,
+    "parsable" | "chronology" | "locale"
+  > &
     Kinds<Ids, "Options">;
 
   export interface FactoryMembers<Ids extends string = never> {
@@ -1544,54 +1451,6 @@ declare namespace yuga {
       locale?: string | Locale<Ids> | boolean,
       strict?: boolean
     ): Yuga<Ids>;
-
-    /**
-     * Get the global locale's name (`"en"`).
-     */
-    locale(): string;
-    /**
-     * Set the global locale (the one new instances use) and return its name. Names are registered
-     * locales (lowercased: `"en-GB"` is `"en-gb"`, `en` is built in) or, with
-     * `yugajs/addons/locales`, any BCP 47 tag (built out of `Intl`). A name with an object
-     * registers the object (overriding `Intl`), and a locale object registers it under its own
-     * name. Unknown locales keep the global one, and without that addon every name that isn't
-     * registered is unknown (in development a warning says so once). A calendar in the name
-     * (`"he-u-ca-hebrew"` is `"he"`) is the chronology of `yugajs/addons/chronology`, ignored
-     * without it.
-     *
-     * NOTE: The `locales` addon builds at most 512 tags out of `Intl` (every valid tag is a locale,
-     * `en-x-u123` too), another tag is unknown after that. Locales registered with an object aren't
-     * limited.
-     */
-    locale<W extends number = Weekday, Y extends number = 1 | 2 | 3 | 4 | 5 | 6 | 7>(
-      preset: string | LocaleInput<W, Y, Ids>,
-      object?: LocaleInput<W, Y, Ids>
-    ): string;
-    /**
-     * Resolve (and register) a locale without setting the global one, its name or `null` when
-     * unknown (not registered without `yugajs/addons/locales`, an invalid or unsupported tag, or
-     * one past the 512 it builds out of `Intl`).
-     */
-    locale<W extends number = Weekday, Y extends number = 1 | 2 | 3 | 4 | 5 | 6 | 7>(
-      preset: string | LocaleInput<W, Y, Ids>,
-      object: LocaleInput<W, Y, Ids> | undefined,
-      isLocal: true
-    ): string | null;
-
-    /**
-     * Every registered locale, keyed by name (built-in `en`, and every locale resolved so far).
-     */
-    locales: Record<string, Locale<Ids>>;
-
-    /**
-     * Day.js's name of `locales`.
-     */
-    Ls: Record<string, Locale<Ids>>;
-
-    /**
-     * The built-in English locale (Day.js's `en`).
-     */
-    en: Locale<Ids>;
 
     /**
      * A new factory with addons installed, the factory it's called on is left as it is, and calls

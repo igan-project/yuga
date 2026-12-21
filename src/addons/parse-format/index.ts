@@ -1,4 +1,6 @@
 import { defineAddon, type yuga as yugaType, type Addon } from "yugajs";
+import { locales } from "yugajs/addons/locales";
+import { intlName } from "../locales/intl-name.js";
 
 declare module "yugajs" {
   export namespace yuga {
@@ -98,6 +100,8 @@ const dateOf = (letters: string, numbers: string[], separator: string) =>
     })
     .join(separator);
 
+type Id = "parseFormat" | "locales";
+
 /**
  * Moment.js's `moment.parseFormat` plugin: `yuga.parseFormat("Thursday, February 6th, 2014
  * 9:20pm")` is `"dddd, MMMM Do, YYYY h:mma"`.
@@ -109,7 +113,7 @@ const dateOf = (letters: string, numbers: string[], separator: string) =>
  * yuga.parseFormat("2014-09-04T01:20:28+02:00"); // "YYYY-MM-DDTHH:mm:ssZ"
  * ```
  */
-export const parseFormat: Addon<undefined, "parseFormat"> = defineAddon<undefined, "parseFormat">(
+export const parseFormat: Addon<undefined, Id> = defineAddon<undefined, Id>(
   (_, __, yuga) => {
     yuga.parseFormat = (input, options) => {
       // NOTE: `null` options are none, and text that isn't a string or a number is empty.
@@ -144,7 +148,7 @@ export const parseFormat: Addon<undefined, "parseFormat"> = defineAddon<undefine
 
       // NOTE: perf, the order of the locale is only built for the dates that need it.
       const orderOf = (): string =>
-        (order ??= new Intl.DateTimeFormat(yuga.$.intlName(data.name), { calendar: "gregory" })
+        (order ??= new Intl.DateTimeFormat(intlName(data.name), { calendar: "gregory" })
           .formatToParts(0)
           .map(({ type }) => ({ year: "Y", month: "M", day: "D" })[<"day">type] ?? "")
           .join(""));
@@ -408,5 +412,6 @@ export const parseFormat: Addon<undefined, "parseFormat"> = defineAddon<undefine
       // NOTE: Brackets and `T` don't make a date.
       return /[A-Za-z]/.test(format.replace(/\[[^\]]*]|T/g, "")) ? format : null;
     };
-  }
+  },
+  [locales]
 );

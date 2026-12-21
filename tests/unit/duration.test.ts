@@ -702,7 +702,7 @@ describe("instance add / subtract with a duration (against Day.js)", () => {
 
           return (sign === 1 ? start.add(span) : start.subtract(span)).epochMilliseconds;
         };
-        const view = (date: yugaType.Yuga) =>
+        const view = (date: yugaType.Yuga<"format">) =>
           crosses ? +date : date.format("YYYY-MM-DDTHH:mm:ss.SSS Z");
 
         expect(view(one.add(yuga.duration(input)))).toBe(expected(1));

@@ -44,11 +44,11 @@ declare module "yugajs" {
       readonly number: (value: unknown) => number;
 
       /**
-       * The locale of an instance, or of a config (its `locale`, the locale of the instance it
-       * parses, or the global one), `en` when unknown. Addons use it rather than looking locales
-       * up.
+       * The name of the locale a config asks for (its `locale`, resolved and registered), `null`
+       * for an unknown one. Set by `yugajs/addons/locales`: without it the `locale` of a config is
+       * ignored and every instance is `en`. Core calls it for the `locale` of a config.
        */
-      readonly localeOf: (that: Yuga | Config) => Locale;
+      localeName?: (preset: string | Locale) => string | null;
 
       /**
        * The method an addon wraps, in the `f` of a holder: the one another addon set on this
@@ -57,37 +57,6 @@ declare module "yugajs" {
        * `add.f.call(this, ...)`), don't copy it when installing the addon.
        */
       previous: (name: string) => { readonly f: Function };
-
-      /**
-       * The locale name to give `Intl`: the name when `Intl` has data for it, otherwise `"en"`. A
-       * custom locale (`"custom"`) or a malformed name (`"x_y"`, which `Intl` throws for) is
-       * English everywhere, rather than the host's locale where `Intl` falls back to it. Addons
-       * pass it to every `Intl` constructor. `of` is the constructor whose data is checked
-       * (`Intl.DurationFormat`…), `Intl.DateTimeFormat` by default.
-       */
-      readonly intlName: (
-        name: string,
-        of?: { supportedLocalesOf(name: string): string[] }
-      ) => string;
-
-      /**
-       * Adds a getter to the locales built out of `Intl` that reads its value once, then replaces
-       * itself with it (building formatters and `Intl.Locale`s is slow, most locales are only used
-       * for a few tokens). Returns the getters of every such locale, to define on a new one: the
-       * names of months and weekdays come with core's, `yugajs/addons/locales` adds the rest.
-       */
-      readonly lazy: (key: string, read: (locale: Locale) => unknown) => PropertyDescriptorMap;
-
-      /**
-       * Builds the locale of a name, set by `yugajs/addons/locales` (a registered name resolves
-       * without it): given a lowercase name and optionally a partial locale object to merge over
-       * it, returns the name to register it under (without its calendar) and the locale, or
-       * `undefined` when unknown. Never throws.
-       */
-      resolveLocale?: (
-        name: string,
-        partial?: object
-      ) => [name: string, locale: Locale] | undefined;
 
       /**
        * The first day of a locale's week (0 is Sunday): its `weekStart` when it is an integer from
@@ -300,57 +269,6 @@ declare module "yugajs" {
          */
         inLeapYear?: (instance: Yuga) => boolean | undefined;
       };
-
-      /**
-       * The default display format, ISO 8601 with the local offset (the same as Day.js).
-       *
-       * @constant "YYYY-MM-DDTHH:mm:ssZ"
-       */
-      readonly format: string;
-
-      /**
-       * Adds a format token, or replaces one: `format` calls `formatter` with the instance and its
-       * locale. This is how addons add tokens (e.g. `k`, the hour from 1 to 24):
-       *
-       * ```ts
-       * yuga.$.formatToken("k", ({ h }) => h || 24);
-       * ```
-       *
-       * NOTE: The default templates, `"YYYY-MM-DDTHH:mm:ssZ"` and `"YYYY-MM-DDTHH:mm:ss[Z]"` (what
-       * `format()` uses, and the UTC one), don't read the tokens, so replacing `YYYY`, `HH` and the
-       * like doesn't change them. This holds for any template equal to either string, not only
-       * `format()` without a template.
-       *
-       * Templates already used are compiled again, they may have read the token as literal text.
-       * Parsing doesn't read the token (see `parseTokens`).
-       *
-       * A name is any text, matched as written (`"+"` and `"."` are those characters, not a regex),
-       * and a longer token wins over a shorter one that shares its prefix, whichever was added
-       * first. Text in brackets is matched before tokens, a token is never read inside it (`[k]`
-       * stays the literal `k`), only a token named as the whole bracket (`"[k]"`) replaces it. An
-       * empty name (it would match everywhere), one that isn't a string or a formatter that isn't a
-       * function adds nothing.
-       *
-       * It returns the formatter it replaced (`null` for a new token), so a formatter can leave the
-       * instances it doesn't format to it. `inDate` sets the formatter of a month name (`MMM`,
-       * `MMMM`) in a template with a day before the month (`D MMMM`), core keeps those apart (the
-       * names a locale's `$months` has).
-       *
-       * A token that stands for a template in each locale (`LT` is `h:mm A` in `en`) formats it
-       * with the `format` it's given (`instance.format` would apply `postformat` to the inner
-       * result):
-       *
-       * ```ts
-       * yuga.$.formatToken("LT", (instance, locale, format) =>
-       *   format(instance, templateOf(locale), locale)
-       * );
-       * ```
-       */
-      formatToken(
-        token: string,
-        formatter: TokenFormatter,
-        inDate?: boolean
-      ): TokenFormatter | null;
 
       /**
        * The time zone an instance of the config is in, `undefined` is the system's.

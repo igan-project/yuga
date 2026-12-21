@@ -1,4 +1,5 @@
 import { diff } from "@/addons/diff/index.js";
+import { format } from "@/addons/format/index.js";
 import { locales } from "@/addons/locales/index.js";
 import { yuga as base } from "@/index.js";
 import dayjs from "dayjs";
@@ -6,7 +7,7 @@ import { test } from "@fast-check/vitest";
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
-const yuga = base.with(diff, locales);
+const yuga = base.with(diff, locales, format);
 
 // NOTE: Wall-clock values in a time zone other than the system's, as the shared helper but built by
 // the factory that has `diff`.

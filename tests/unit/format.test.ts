@@ -1,11 +1,15 @@
-import { Yuga, yuga } from "@/index.js";
-import { en } from "@/locale.js";
+import { format } from "@/addons/format/index.js";
+import { locales } from "@/addons/locales/index.js";
+import { en } from "@/addons/locales/registry.js";
+import { yuga as base } from "@/index.js";
 import dayjs from "dayjs";
 import moment from "moment";
 import { test } from "@fast-check/vitest";
 import { describe, expect, it } from "vitest";
 import * as arb from "./arbitraries.js";
 import { checkRatio } from "./helpers.js";
+
+const yuga = base.with(format, locales);
 
 /**
  * Compares `format` against Day.js core, `TZ` is pinned to "America/New_York" (see
@@ -227,7 +231,7 @@ describe("format", () => {
     });
 
     it("should format UTC instances", () => {
-      const instance = new Yuga({ parsable: "2024-05-15 10:20:30", utc: true });
+      const instance = yuga("2024-05-15 10:20:30", { utc: true });
 
       // NOTE: The same as Day.js's `utc` plugin and Moment.js.
       expect(instance.format()).toBe("2024-05-15T10:20:30Z");

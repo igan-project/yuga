@@ -1,5 +1,6 @@
 import { bounds } from "@/addons/bounds/index.js";
 import { diff } from "@/addons/diff/index.js";
+import { format as formatAddon } from "@/addons/format/index.js";
 import { locales } from "@/addons/locales/index.js";
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 import { duration } from "@/addons/duration/index.js";
@@ -262,7 +263,7 @@ describe("augment", () => {
         (Class) => {
           const prototype = <Record<string, unknown>>(<unknown>Class.prototype);
 
-          for (const name of ["add", "subtract", "daysInMonth", "format", "toString"])
+          for (const name of ["add", "subtract", "daysInMonth", "toString"])
             prototype[name] = () => `core ${name}`;
         },
         { warn: false }
@@ -279,7 +280,6 @@ describe("augment", () => {
         expect(date["add"]!(factory.duration(1, "day"))).toBe("core add");
         expect(date["subtract"]!(1, "day")).toBe("core subtract");
         expect(date["daysInMonth"]!()).toBe("core daysInMonth");
-        expect(date["format"]!()).toBe("core format");
         expect(date["toString"]!()).toBe("core toString");
       }
     }
@@ -580,21 +580,31 @@ describe("with", () => {
     const thrower = defineAddon<undefined>((_, Class, factory) => {
       (<Record<string, unknown>>(<unknown>Class.prototype))["leak"] = () => 1;
       (<Record<string, unknown>>(<unknown>factory))["leakFactory"] = () => 1;
-      factory.locale("fr");
+      (<yugaType.Factory<"locales">>(<unknown>factory)).locale("fr");
       throw error;
     });
-    const child = base.with(thrower, isLeapYear);
+    const localized = base.with(formatAddon, locales);
+    const child = localized.with(thrower, isLeapYear);
 
     expect("leak" in child("2024-05-15")).toBe(false);
     expect("leakFactory" in child).toBe(false);
     expect(child("2024-05-15").format("YYYY-MM-DD dddd")).toBe("2024-05-15 Wednesday");
     expect(child.locale()).toBe("en");
     expect(child("2024-05-15").isLeapYear()).toBe(true);
-    expect(base.with(thrower)).toBe(base);
+    expect(localized.with(thrower)).toBe(localized);
     expect(warn).toHaveBeenCalledWith(
       expect.stringContaining("an addon threw when installed"),
       thrower,
       error
+    );
+  });
+
+  it("has no format or locale in core, and ignores the locale option without locales", () => {
+    expect(typeof (base() as any).format).toBe("undefined");
+    expect(typeof (base() as any).locale).toBe("undefined");
+    expect(typeof (base as any).locale).toBe("undefined");
+    expect((base as any)("2024-05-15", { locale: "fr" }).valueOf()).toBe(
+      base("2024-05-15").valueOf()
     );
   });
 
@@ -627,7 +637,8 @@ describe("with", () => {
   });
 
   it("copies the settings of the receiver, then they are independent", () => {
-    const parent = base.with(isLeapYear);
+    const root = base.with(formatAddon, locales);
+    const parent = root.with(isLeapYear);
 
     parent.locale("fr");
     parent.tz.setDefault("Asia/Tokyo");
@@ -648,12 +659,13 @@ describe("with", () => {
     expect(parent("2024-05-15T00:00:00Z").tz()).toBe("Asia/Tokyo");
     expect(child("2024-05-15T00:00:00Z").tz()).toBe("America/New_York");
     // NOTE: Not the root's.
-    expect(base.locale()).toBe("en");
+    expect(root.locale()).toBe("en");
   });
 
   it("shares the registered locales, and keeps the current locale per factory", () => {
-    const first = base.with(isLeapYear);
-    const second = base.with(isDST);
+    const root = base.with(formatAddon, locales);
+    const first = root.with(isLeapYear);
+    const second = root.with(isDST);
 
     first.locale({ ...first.en, name: "with-test" }, undefined, true);
 
@@ -837,7 +849,11 @@ describe("Locale on instances", () => {
     try {
       expect(before.locale()).toBe("en");
       expect(yuga("2024-05-15").locale()).toBe("fr");
-      expect((<yugaType.YugaClass>yuga().constructor).create(0, undefined).locale()).toBe("fr");
+      expect(
+        (<yugaType.Yuga<"locales">>(
+          (<yugaType.YugaClass>yuga().constructor).create(0, undefined)
+        )).locale()
+      ).toBe("fr");
       expect(yuga("2024-05-15").format("dddd")).toBe("mercredi");
     } finally {
       dayjs.locale("en");

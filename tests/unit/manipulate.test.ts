@@ -1,4 +1,6 @@
 import { bounds } from "@/addons/bounds/index.js";
+import { format } from "@/addons/format/index.js";
+import { locales } from "@/addons/locales/index.js";
 import { Yuga, yuga as base } from "@/index.js";
 import { boundsOf } from "@/bounds.js";
 import dayjs from "dayjs";
@@ -9,7 +11,7 @@ import { describe, expect, it, vi } from "vitest";
 import * as arb from "./arbitraries.js";
 import { useSystemZone } from "./helpers.js";
 
-const yuga = base.with(bounds);
+const yuga = base.with(bounds, format, locales);
 
 const zoned = (wall: string, zone: string) =>
   yuga(Temporal.PlainDateTime.from(wall).toZonedDateTime(zone));
@@ -131,7 +133,7 @@ const boundaries: Record<string, [string, string]> = {
 /**
  * Whether a start of a unit has the wall clock of the unit's start, a DST gap didn't move it.
  */
-const onBoundary = (start: base.Yuga<"bounds">, unit: string) => {
+const onBoundary = (start: base.Yuga<"bounds" | "format">, unit: string) => {
   const [template, value] = boundaries[unit === "q" ? "M" : unit]!;
 
   return start.format(template) === value && (unit !== "q" || start.month() % 3 === 0);
