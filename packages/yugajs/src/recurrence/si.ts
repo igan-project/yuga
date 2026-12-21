@@ -1,0 +1,40 @@
+import { type yuga } from "yugajs";
+
+export default <yuga.RecurrencePack>{
+  recurrence: {
+    every: {
+      y: { one: "සෑම වසරකම", other: "වසර {n}කට වරක්" },
+      M: { one: "සෑම මාසයකම", other: "මාස {n}කට වරක්" },
+      w: { one: "සෑම සතියකම", other: "සති {n}කට වරක්" },
+      d: { one: "සෑම දිනකම", other: "දින {n}කට වරක්" },
+      h: { one: "සෑම පැයකම", other: "පැය {n}කට වරක්" },
+      m: { one: "සෑම මිනිත්තුවකම", other: "මිනිත්තු {n}කට වරක්" },
+      s: { one: "සෑම තත්පරයකම", other: "තත්පර {n}කට වරක්" },
+    },
+    weekday: "සෑම වැඩ දිනකම",
+    on: "{days} දින",
+    in: "{months} මාසවල",
+    monthDay: "{days} දිනයේ",
+    yearDay: "{days} දිනයේ",
+    weekNumber: "සතිය {weeks} හි",
+    position: "{positions} ස්ථානයේ",
+    skipBackward: "හෝ එම දිනය නොමැති නම් පෙර වලංගු දිනයේ",
+    skipForward: "හෝ එම දිනය නොමැති නම් ඊළඟ වලංගු දිනයේ",
+    at: "{times}ට",
+    atMinute: "මිනිත්තු {minutes}ට",
+    atSecond: "තත්පර {seconds}ට",
+    from: "{date} සිට",
+    until: "{date} දක්වා",
+    count: "වාර {n}ක්",
+    nth: "{ordinal} {day}",
+    last: "අවසන්",
+    toLast: "අවසානයේ සිට {ordinal}",
+    weekStart: "සතිය {day} සිට ආරම්භ වේ",
+    extraDates: "අමතර දින {n}ක් සමඟ",
+    exceptDates: "දින {n}ක් හැර",
+    and: "",
+    ordinal: "{n} වන",
+    order:
+      "{from} {every} {on} {in} {monthDay} {yearDay} {weekNumber} {skip} {position} {at} {until} {count} {weekStart} {extra} {except}",
+  },
+};

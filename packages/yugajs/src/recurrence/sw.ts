@@ -1,0 +1,30 @@
+import { type yuga } from "yugajs";
+
+export default <yuga.RecurrencePack>{
+  recurrence: {
+    every: "kila {unit}",
+    weekday: "kila siku ya kazi",
+    on: "siku ya {days}",
+    in: "mwezi wa {months}",
+    monthDay: "siku ya {days} ya mwezi",
+    yearDay: "siku ya {days} ya mwaka",
+    weekNumber: "wiki ya {weeks}",
+    position: "kwa tukio la {positions}",
+    skipBackward: "au tarehe halali ya awali ikiwa haipo",
+    skipForward: "au tarehe halali inayofuata ikiwa haipo",
+    at: "saa {times}",
+    atMinute: "dakika ya {minutes}",
+    atSecond: "sekunde ya {seconds}",
+    from: "kuanzia {date}",
+    until: "hadi {date}",
+    count: "mara {n}",
+    nth: "{day} ya {ordinal}",
+    last: "mwisho",
+    toLast: "{n} kutoka mwisho",
+    weekStart: "wiki huanza siku ya {day}",
+    extraDates: { one: "na tarehe {n} ya ziada", other: "na tarehe {n} za ziada" },
+    exceptDates: "bila tarehe {n}",
+    and: "",
+    ordinal: "{n}",
+  },
+};

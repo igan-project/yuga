@@ -1,0 +1,38 @@
+import { type yuga } from "yugajs";
+
+export default <yuga.RecurrencePack>{
+  recurrence: {
+    every: {
+      y: { 1: "매년", other: "{n}년마다" },
+      M: { 1: "매월", other: "{n}개월마다" },
+      w: { 1: "매주", other: "{n}주마다" },
+      d: { 1: "매일", other: "{n}일마다" },
+      h: { 1: "매시간", other: "{n}시간마다" },
+      m: { 1: "매분", other: "{n}분마다" },
+      s: { 1: "매초", other: "{n}초마다" },
+    },
+    weekday: "평일(월요일~금요일)",
+    on: "{days}",
+    in: "{months}",
+    monthDay: "{days}",
+    yearDay: "연중 {days}",
+    weekNumber: "{weeks}번째 주",
+    position: "각 기간의 {positions}",
+    skipBackward: "(해당 날짜가 없으면 이전 유효한 날짜)",
+    skipForward: "(해당 날짜가 없으면 다음 유효한 날짜)",
+    at: "{times}",
+    atMinute: "{minutes}분",
+    atSecond: "{seconds}초",
+    from: "{date}부터",
+    until: "{date}까지",
+    count: "{n}회",
+    nth: "{ordinal} {day}",
+    last: { D: "마지막 날", other: "마지막" },
+    toLast: { D: "끝에서 {n}번째 날", other: "끝에서 {n}번째" },
+    weekStart: "한 주의 시작은 {day}",
+    extraDates: "추가 날짜 {n}개",
+    exceptDates: "제외 날짜 {n}개",
+    and: "",
+    ordinal: { D: "{n}일", other: "{n}번째" },
+  },
+};

@@ -1,0 +1,38 @@
+import { type yuga } from "yugajs";
+
+export default <yuga.RecurrencePack>{
+  recurrence: {
+    every: {
+      y: { one: "har yili", other: "har {n} yilda" },
+      M: { one: "har oy", other: "har {n} oyda" },
+      w: { one: "har hafta", other: "har {n} haftada" },
+      d: { one: "har kuni", other: "har {n} kunda" },
+      h: { one: "har soat", other: "har {n} soatda" },
+      m: { one: "har daqiqa", other: "har {n} daqiqada" },
+      s: { one: "har soniya", other: "har {n} soniyada" },
+    },
+    weekday: "har ish kuni",
+    on: "{days} kuni",
+    in: "{months} oylarida",
+    monthDay: "{days} kuni",
+    yearDay: "yilning {days} kuni",
+    weekNumber: "yilning {weeks}-haftasida",
+    position: "{positions} o‘rinda",
+    skipBackward: "yoki mavjud bo‘lmasa, oldingi to‘g‘ri sanada",
+    skipForward: "yoki mavjud bo‘lmasa, keyingi to‘g‘ri sanada",
+    at: "soat {times}",
+    atMinute: "{minutes} daqiqalarda",
+    atSecond: "{seconds} soniyalarda",
+    from: "{date} dan boshlab",
+    until: "{date} gacha",
+    count: "{n} marta",
+    nth: "{ordinal}{day}",
+    last: "oxirgi ",
+    toLast: "oxiridan {ordinal}",
+    weekStart: "hafta {day} kuni boshlanadi",
+    extraDates: "{n} ta qo‘shimcha sana bilan",
+    exceptDates: "{n} ta sanadan tashqari",
+    and: "",
+    ordinal: { D: "{n}", other: "{n}-" },
+  },
+};

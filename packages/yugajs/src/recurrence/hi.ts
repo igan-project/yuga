@@ -1,0 +1,40 @@
+import { type yuga } from "yugajs";
+
+export default <yuga.RecurrencePack>{
+  recurrence: {
+    every: {
+      y: { one: "हर साल", other: "हर {n} साल" },
+      M: { one: "हर महीने", other: "हर {n} महीने" },
+      w: { one: "हर हफ़्ते", other: "हर {n} हफ़्ते" },
+      d: { one: "हर दिन", other: "हर {n} दिन" },
+      h: { one: "हर घंटे", other: "हर {n} घंटे" },
+      m: { one: "हर मिनट", other: "हर {n} मिनट" },
+      s: { one: "हर सेकंड", other: "हर {n} सेकंड" },
+    },
+    weekday: "हर कार्यदिवस",
+    on: "{days} को",
+    in: "{months} में",
+    monthDay: "{days} दिन",
+    yearDay: "{days} दिन",
+    weekNumber: "सप्ताह {weeks} में",
+    position: "{positions} स्थान पर",
+    skipBackward: "या वह तारीख़ न हो तो पिछली मान्य तारीख़ को",
+    skipForward: "या वह तारीख़ न हो तो अगली मान्य तारीख़ को",
+    at: "{times} पर",
+    atMinute: "{minutes} मिनट पर",
+    atSecond: "{seconds} सेकंड पर",
+    from: "{date} से",
+    until: "{date} तक",
+    count: "{n} बार",
+    nth: "{ordinal} {day}",
+    last: "अंतिम",
+    toLast: "अंत से {ordinal}",
+    weekStart: "सप्ताह {day} से शुरू होता है",
+    extraDates: { one: "{n} अतिरिक्त तारीख़ के साथ", other: "{n} अतिरिक्त तारीख़ों के साथ" },
+    exceptDates: { one: "{n} तारीख़ को छोड़कर", other: "{n} तारीख़ों को छोड़कर" },
+    and: "",
+    ordinal: { one: "पहले", two: "{n}रे", few: "{n}थे", many: "{n}ठे", other: "{n}वें" },
+    order:
+      "{from} {every} {on} {in} {monthDay} {yearDay} {weekNumber} {skip} {position} {at} {until} {count} {weekStart} {extra} {except}",
+  },
+};

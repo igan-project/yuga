@@ -1,0 +1,38 @@
+import { type yuga } from "yugajs";
+
+export default <yuga.RecurrencePack>{
+  recurrence: {
+    every: {
+      y: { one: "በየዓመቱ", other: "በየ{n} ዓመቱ" },
+      M: { one: "በየወሩ", other: "በየ{n} ወሩ" },
+      w: { one: "በየሳምንቱ", other: "በየ{n} ሳምንቱ" },
+      d: { one: "በየቀኑ", other: "በየ{n} ቀኑ" },
+      h: { one: "በየሰዓቱ", other: "በየ{n} ሰዓቱ" },
+      m: { one: "በየደቂቃው", other: "በየ{n} ደቂቃው" },
+      s: { one: "በየሰከንዱ", other: "በየ{n} ሰከንዱ" },
+    },
+    weekday: "በየሥራ ቀኑ",
+    on: "በ{days}",
+    in: "በ{months}",
+    monthDay: "{days} ቀን",
+    yearDay: "{days} ቀን",
+    weekNumber: "በሳምንት {weeks}",
+    position: "በ{positions} ቦታ",
+    skipBackward: "ወይም ካልኖረ ቀዳሚው ትክክለኛ ቀን",
+    skipForward: "ወይም ካልኖረ ቀጣዩ ትክክለኛ ቀን",
+    at: "በ{times}",
+    atMinute: "በደቂቃ {minutes}",
+    atSecond: "በሰከንድ {seconds}",
+    from: "ከ{date} ጀምሮ",
+    until: "እስከ {date}",
+    count: "{n} ጊዜ",
+    nth: "{ordinal} {day}",
+    last: "መጨረሻ",
+    toLast: "{n}ኛ ከመጨረሻ",
+    weekStart: "ሳምንቱ የሚጀምረው በ{day} ነው",
+    extraDates: "ከ{n} ተጨማሪ ቀኖች ጋር",
+    exceptDates: "{n} ቀኖች ሳይጨምር",
+    and: "",
+    ordinal: "{n}ኛ",
+  },
+};

@@ -1,0 +1,38 @@
+import { type yuga } from "yugajs";
+
+export default <yuga.RecurrencePack>{
+  recurrence: {
+    every: {
+      y: { one: "her ýyl", other: "her {n} ýylda" },
+      M: { one: "her aý", other: "her {n} aýda" },
+      w: { one: "her hepde", other: "her {n} hepdede" },
+      d: { one: "her gün", other: "her {n} günde" },
+      h: { one: "her sagat", other: "her {n} sagatda" },
+      m: { one: "her minut", other: "her {n} minutda" },
+      s: { one: "her sekunt", other: "her {n} sekuntda" },
+    },
+    weekday: "her iş güni",
+    on: "{days} güni",
+    in: "{months} aýlarynda",
+    monthDay: "{days} güni",
+    yearDay: "ýylyň {days} güni",
+    weekNumber: "ýylyň {weeks}-nji hepdesinde",
+    position: "{positions} orunda",
+    skipBackward: "ýa-da ýok bolsa, öňki dogry senede",
+    skipForward: "ýa-da ýok bolsa, indiki dogry senede",
+    at: "sagat {times}",
+    atMinute: "{minutes} minutlarynda",
+    atSecond: "{seconds} sekuntlarynda",
+    from: "{date} senesinden başlap",
+    until: "{date} senesine çenli",
+    count: "{n} gezek",
+    nth: "{ordinal} {day}",
+    last: "soňky",
+    toLast: "soňundan {ordinal}",
+    weekStart: "hepde {day} güni başlanýar",
+    extraDates: "{n} goşmaça sene bilen",
+    exceptDates: "{n} sene çykarylyp",
+    and: "",
+    ordinal: { few: "{n}-njy", other: "{n}-nji" },
+  },
+};

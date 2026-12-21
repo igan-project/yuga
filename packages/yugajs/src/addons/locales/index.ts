@@ -2,7 +2,10 @@ import { defineAddon, type yuga, type Addon } from "yugajs";
 import { isYuga } from "../../internal.js";
 import type { Settings } from "../../utils.js";
 import { intlName } from "./intl-name.js";
+import { packs } from "./packs.js";
 import { en, lazy, locale, locales as registry } from "./registry.js";
+
+export { registerPacks, type PackLoader, type PackMap } from "./packs.js";
 
 declare module "yugajs" {
   export namespace yuga {
@@ -32,40 +35,57 @@ declare module "yugajs" {
            */
           locale<W extends number = Weekday, Y extends number = 1 | 2 | 3 | 4 | 5 | 6 | 7>(
             preset: string | LocaleInput<W, Y, Ids>,
-            object?: LocaleInput<W, Y, Ids>
+            object?: LocaleInput<W, Y, Ids> | LocalePartial<W, Y, Ids>
           ): yuga.Yuga<Ids>;
         };
 
         Factory: {
-          /**
-           * Get the global locale's name (`"en"`).
-           */
-          locale(): string;
-          /**
-           * Set the global locale (the one new instances use) and return its name. Names are
-           * registered locales (lowercased: `"en-GB"` is `"en-gb"`, `en` is built in) or any BCP 47
-           * tag (built out of `Intl`). A name with an object registers the object (overriding
-           * `Intl`), and a locale object registers it under its own name. Unknown locales keep the
-           * global one. A calendar in the name (`"he-u-ca-hebrew"` is `"he"`) is the chronology of
-           * `yugajs/addons/chronology`, ignored without it.
-           *
-           * NOTE: At most 512 tags are built out of `Intl` (every valid tag is a locale,
-           * `en-x-u123` too), another tag is unknown after that. Locales registered with an object
-           * aren't limited.
-           */
-          locale<W extends number = Weekday, Y extends number = 1 | 2 | 3 | 4 | 5 | 6 | 7>(
-            preset: string | LocaleInput<W, Y, Ids>,
-            object?: LocaleInput<W, Y, Ids>
-          ): string;
-          /**
-           * Resolve (and register) a locale without setting the global one, its name or `null` when
-           * unknown (an invalid or unsupported tag, or one past the 512 it builds out of `Intl`).
-           */
-          locale<W extends number = Weekday, Y extends number = 1 | 2 | 3 | 4 | 5 | 6 | 7>(
-            preset: string | LocaleInput<W, Y, Ids>,
-            object: LocaleInput<W, Y, Ids> | undefined,
-            isLocal: true
-          ): string | null;
+          locale: {
+            /**
+             * Get the global locale's name (`"en"`).
+             */
+            (): string;
+            /**
+             * Set the global locale (the one new instances use) and return its name. Names are
+             * registered locales (lowercased: `"en-GB"` is `"en-gb"`, `en` is built in) or any BCP
+             * 47 tag (built out of `Intl`). A name with an object registers the object (overriding
+             * `Intl`), and a locale object registers it under its own name. Unknown locales keep
+             * the global one. A calendar in the name (`"he-u-ca-hebrew"` is `"he"`) is the
+             * chronology of `yugajs/addons/chronology`, ignored without it.
+             *
+             * NOTE: At most 512 tags are built out of `Intl` (every valid tag is a locale,
+             * `en-x-u123` too), another tag is unknown after that. Locales registered with an
+             * object aren't limited.
+             */
+            <W extends number = Weekday, Y extends number = 1 | 2 | 3 | 4 | 5 | 6 | 7>(
+              preset: string | LocaleInput<W, Y, Ids>,
+              object?: LocaleInput<W, Y, Ids> | LocalePartial<W, Y, Ids>
+            ): string;
+            /**
+             * Resolve (and register) a locale without setting the global one, its name or `null`
+             * when unknown (an invalid or unsupported tag, or one past the 512 it builds out of
+             * `Intl`).
+             */
+            <W extends number = Weekday, Y extends number = 1 | 2 | 3 | 4 | 5 | 6 | 7>(
+              preset: string | LocaleInput<W, Y, Ids>,
+              object: LocaleInput<W, Y, Ids> | LocalePartial<W, Y, Ids> | undefined,
+              isLocal: true
+            ): string | null;
+            /**
+             * Loads the word packs of a language for the addons that have them
+             * (`yugajs/recurrence/*` of `recurrence`, a rule's `humanize()`), as chunks of their
+             * own that a bundler splits out, and merges each over the locale of the tag
+             * (`yuga.locale("fr-CA")` has the French pack after `await yuga.locale.load("fr-CA")`)
+             * and over the locale of the pack's language (`fr`).
+             *
+             * The pack is looked up by BCP 47 truncation of the tag with its likely script and
+             * region added (`zh-TW` is `zh-Hant-TW`, then `zh-Hant`, then `zh`; `fr-CA` is
+             * `fr-Latn-CA`, then `fr`), `nb` is `no`. A tag with no pack, English included, or an
+             * invalid one, loads nothing and resolves: packs only make the text of a locale more
+             * natural, everything works without them. A chunk that fails to download rejects.
+             */
+            load(tag: string): Promise<void>;
+          };
 
           /**
            * Every registered locale, keyed by name (built-in `en`, and every locale resolved so
@@ -344,6 +364,51 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
       })
     );
 
+    // NOTE: Each addon's pack of the tag (found by truncating its likely script and region, `fr-CA` is `fr-Latn-CA`,
+    // `fr-Latn`, `fr`), loaded together, then merged over the tag's locale and the pack's own.
+    factory.locale.load = async (tag) => {
+      const names: string[] = [];
+
+      try {
+        const likely = new Intl.Locale(tag).maximize();
+        const pieces = likely.baseName.split("-");
+
+        // NOTE: The language alone is the pack of its own script only: `az-Cyrl` isn't Latin
+        // Azerbaijani's, `pa-Arab` isn't the default script of `pa`.
+        for (; pieces.length; pieces.pop())
+          if (
+            pieces.length !== 1 ||
+            new Intl.Locale(pieces[0]!).maximize().script === likely.script
+          )
+            names.push(pieces.join("-").replace(/^nb\b/, "no"));
+      } catch {
+        return;
+      }
+
+      const found = await Promise.all(
+        Object.values(packs).map(async (map) => {
+          const loaders = (await map()).default;
+          const name = names.find((own) => loaders[own]);
+
+          return name
+            ? ([name, <yuga.Locale>(await loaders[name]!()).default] as const)
+            : undefined;
+        })
+      );
+
+      // NOTE: What a locale registered with an object already has isn't replaced, the pack only
+      // fills in: the user's own `recurrence` stays.
+      for (const [name, pack] of found.filter((own) => own !== undefined))
+        for (const key of [tag, name]) {
+          const own = resolve(key.toLowerCase())?.[1];
+          const missing = Object.fromEntries(
+            Object.entries(pack).filter(([part]) => !own || !Object.hasOwn(own, part))
+          );
+
+          // NOTE: A locale that has all of the pack is left as it is.
+          if (Object.keys(missing).length) locale(resolve, key, <yuga.Locale>missing);
+        }
+    };
     factory.locales = factory.Ls = registry;
     factory.en = en;
   }

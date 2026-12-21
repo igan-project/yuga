@@ -1,0 +1,30 @@
+import { type yuga } from "yugajs";
+
+export default <yuga.RecurrencePack>{
+  recurrence: {
+    every: "每{unit}",
+    weekday: "每个工作日",
+    on: "{days}",
+    in: "{months}",
+    monthDay: "{days}",
+    yearDay: "{days}",
+    weekNumber: "第{weeks}个星期",
+    position: "集合中{positions}",
+    skipBackward: "（如果嗰日唔存在，就改为上一个有效日子）",
+    skipForward: "（如果嗰日唔存在，就改为下一个有效日子）",
+    at: "{times}",
+    atMinute: "第{minutes}分钟",
+    atSecond: "第{seconds}秒",
+    from: "由{date}开始",
+    until: "直至{date}",
+    count: "共{n}次",
+    nth: "{ordinal}{day}",
+    last: { D: "最后一日", other: "最后一个" },
+    toLast: { D: "倒数第{n}日", other: "倒数第{n}个" },
+    weekStart: "每个星期由{day}开始",
+    extraDates: "另加{n}个日期",
+    exceptDates: "不包括{n}个日期",
+    and: "",
+    ordinal: { D: "第{n}日", other: "第{n}个" },
+  },
+};

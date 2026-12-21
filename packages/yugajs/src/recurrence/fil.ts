@@ -1,0 +1,38 @@
+import { type yuga } from "yugajs";
+
+export default <yuga.RecurrencePack>{
+  recurrence: {
+    every: {
+      y: { one: "taon-taon", other: "bawat {unit}" },
+      M: { one: "buwan-buwan", other: "bawat {unit}" },
+      w: { one: "linggo-linggo", other: "bawat {unit}" },
+      d: { one: "araw-araw", other: "bawat {unit}" },
+      h: { one: "oras-oras", other: "bawat {unit}" },
+      m: { one: "bawat minuto", other: "bawat {unit}" },
+      s: { one: "bawat segundo", other: "bawat {unit}" },
+    },
+    weekday: "tuwing araw ng trabaho",
+    on: "tuwing {days}",
+    in: "sa {months}",
+    monthDay: "sa {days} ng buwan",
+    yearDay: "sa {days} ng taon",
+    weekNumber: "sa linggo {weeks}",
+    position: "sa posisyong {positions}",
+    skipBackward: "o ang nakaraang wastong petsa kung wala ito",
+    skipForward: "o ang susunod na wastong petsa kung wala ito",
+    at: "sa {times}",
+    atMinute: "sa minutong {minutes}",
+    atSecond: "sa segundong {seconds}",
+    from: "simula {date}",
+    until: "hanggang {date}",
+    count: "{n} beses",
+    nth: "{ordinal} {day}",
+    last: { D: "huling araw", other: "huling" },
+    toLast: { D: "ika-{n} na huling araw", other: "ika-{n} na huling" },
+    weekStart: "nagsisimula ang linggo sa {day}",
+    extraDates: "may {n} karagdagang petsa",
+    exceptDates: "maliban sa {n} petsa",
+    and: "",
+    ordinal: { D: "ika-{n}", other: "ika-{n}" },
+  },
+};

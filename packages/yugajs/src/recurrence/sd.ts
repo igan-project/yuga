@@ -1,0 +1,30 @@
+import { type yuga } from "yugajs";
+
+export default <yuga.RecurrencePack>{
+  recurrence: {
+    every: "هر {unit}",
+    weekday: "هر ڪم جو ڏينهن",
+    on: "{days} تي",
+    in: "{months} ۾",
+    monthDay: "مھيني جي {days} تاريخ تي",
+    yearDay: "سال جي {days} ڏينهن تي",
+    weekNumber: "هفتي {weeks} ۾",
+    position: "{positions} جاءِ تي",
+    skipBackward: "يا جيڪڏهن موجود نه هجي ته اڳيون صحيح تاريخ",
+    skipForward: "يا جيڪڏهن موجود نه هجي ته ايندڙ صحيح تاريخ",
+    at: "{times} تي",
+    atMinute: "منٽ {minutes} تي",
+    atSecond: "سيڪنڊ {seconds} تي",
+    from: "{date} کان",
+    until: "{date} تائين",
+    count: "{n} ڀيرا",
+    nth: "{ordinal} {day}",
+    last: "آخري",
+    toLast: { 2: "آخري کان اڳيون", other: "آخر کان {ordinal}" },
+    weekStart: "هفتو {day} کان شروع ٿئي ٿو",
+    extraDates: "{n} اضافي تاريخ سان",
+    exceptDates: "{n} تاريخ کان سواءِ",
+    and: "",
+    ordinal: { D: "{n}", other: "{n}ون" },
+  },
+};
