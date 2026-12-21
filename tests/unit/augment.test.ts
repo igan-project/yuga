@@ -286,6 +286,7 @@ describe("Augment addon", () => {
     const warn = vi.mocked(console.warn);
 
     yuga.with(setters);
+    yuga.with(setters).with(setters, [setters]);
     yuga.with(setters, augment);
 
     const factory = yuga.with(augment);
@@ -293,12 +294,34 @@ describe("Augment addon", () => {
     factory.augment(() => {});
 
     expect(warn).toHaveBeenCalledTimes(2);
-    expect(warn.mock.calls[1]![0]).toContain("made before `augment` was installed");
+    expect(warn.mock.calls[1]![0]).toContain("factories were made before `augment` was installed");
     expect(warn.mock.calls[1]![0]).toContain("install `augment` before building other factories");
 
     warn.mockClear();
     factory.augment(() => {});
     expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("should word one earlier factory in the singular, and never throw for options whose warn getter throws", async () => {
+    const { yuga, augment, setters } = await load();
+    const warn = vi.mocked(console.warn);
+
+    yuga.with(setters);
+
+    const factory = yuga.with(augment);
+
+    expect(() =>
+      factory.augment(() => {}, <never>{
+        get warn() {
+          throw new Error("x");
+        },
+      })
+    ).not.toThrow();
+    factory.augment(() => {});
+
+    const messages = warn.mock.calls.map(([message]) => String(message));
+
+    expect(messages.some((message) => message.includes("1 factory was made before"))).toBe(true);
   });
 
   it("should not warn about earlier factories when augment is installed first or warn is false", async () => {

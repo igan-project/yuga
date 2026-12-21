@@ -1278,6 +1278,46 @@ describe("Bad input", () => {
     invalid,
   ];
 
+  describe("Interval inputs that throw", () => {
+    const f = core.with(interval);
+    const revoked = Proxy.revocable({}, {});
+
+    revoked.revoke();
+
+    const trapped = new Proxy(
+      {},
+      {
+        getPrototypeOf() {
+          throw new Error("trap");
+        },
+      }
+    );
+    const throwing = {
+      get start(): never {
+        throw new Error("getter");
+      },
+      end: "2024-05-16",
+    };
+    const range = f.interval("2024-05-15/2024-05-16");
+
+    it("should give no value for a proxy that throws on its prototype, or a revoked one", () => {
+      for (const other of <never[]>[trapped, revoked.proxy]) {
+        expect(range.overlaps(other)).toBe(false);
+        expect(range.intersection(other)).toBeNull();
+        expect(range.difference(other)).toHaveLength(1);
+        expect(f.isInterval(<never>other)).toBe(false);
+      }
+    });
+
+    it("should make an invalid interval from a value whose getter or trap throws", () => {
+      expect(f.interval(<never>throwing).isValid()).toBe(false);
+      expect(f.interval(<never>trapped).isValid()).toBe(false);
+      expect(f.interval(<never>revoked.proxy).isValid()).toBe(false);
+      expect(() => f.interval.merge(<never>[throwing, range])).not.toThrow();
+      expect(() => f.interval.xor(<never>[throwing, range])).not.toThrow();
+    });
+  });
+
   describe("Interval never throws", () => {
     const methods = Object.getOwnPropertyNames(Object.getPrototypeOf(value)).filter(
       (name) => name !== "constructor"

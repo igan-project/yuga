@@ -197,11 +197,12 @@ export const augment: Addon<undefined, "augment"> = defineAddon<undefined, "augm
       // bundlers replace it (the same as `fromIntl`'s warning), a runtime without `process` has no
       // warning, and a production bundle has no code of any warning left. `warn` is taken apart so
       // the bundle has no `console.` call.
-      const last = args[args.length - 1];
-      const shouldWarn =
-        (typeof last === "function" ? undefined : <yuga.AugmentOptions | null>last)?.warn !== false;
-
       try {
+        const last = args[args.length - 1];
+        const shouldWarn =
+          (typeof last === "function" ? undefined : <yuga.AugmentOptions | null>last)?.warn !==
+          false;
+
         if (
           // @ts-expect-error `noPropertyAccessFromIndexSignature` asks for one.
           process.env.NODE_ENV !== "production" &&
@@ -227,7 +228,7 @@ export const augment: Addon<undefined, "augment"> = defineAddon<undefined, "augm
 
           isEarlyWarned = true;
           warn(
-            `yugajs: ${onFactory.n} factories were made before \`augment\` was installed, it doesn't reach them, install \`augment\` before building other factories.`
+            `yugajs: ${onFactory.n} factor${onFactory.n === 1 ? "y was" : "ies were"} made before \`augment\` was installed, it isn't reached, install \`augment\` before building other factories.`
           );
         }
       } catch {}
