@@ -6,44 +6,39 @@
  */
 export type Mapping =
   /**
-   * Part of yuga's core: no import, no `extend`.
+   * Part of yuga's core: no import, no `with`.
    */
   | { kind: "core" }
   /**
-   * `yuga.extend(name)`, from `yugajs/addons/<path>`.
+   * `base.with(name)`, from `yugajs/addons/<path>`.
    */
-  | { kind: "extension"; path: string; name: string }
-  /**
-   * `yuga.plug(name)`, from `yugajs/addons/<path>`.
-   */
-  | { kind: "plugin"; path: string; name: string }
+  | { kind: "addon"; path: string; name: string }
   /**
    * No equivalent: left as is, with a TODO.
    */
   | { kind: "unsupported"; reason: string };
 
 const core: Mapping = { kind: "core" };
-const extension = (path: string, name: string): Mapping => ({ kind: "extension", path, name });
-const plugin = (path: string, name: string): Mapping => ({ kind: "plugin", path, name });
+const addon = (path: string, name: string): Mapping => ({ kind: "addon", path, name });
 const unsupported = (reason: string): Mapping => ({ kind: "unsupported", reason });
 
-const weeks = extension("weeks", "weeks");
-const isToday = extension("is-today", "isToday");
-const localeData = plugin("locale-data", "localeData");
+const weeks = addon("weeks", "weeks");
+const isToday = addon("is-today", "isToday");
+const localeData = addon("locale-data", "localeData");
 
 export const plugins: Readonly<Record<string, Mapping>> = {
-  advancedFormat: extension("advanced-format", "advancedFormat"),
-  arraySupport: extension("array-support", "arraySupport"),
+  advancedFormat: addon("advanced-format", "advancedFormat"),
+  arraySupport: addon("array-support", "arraySupport"),
   badMutable: unsupported("yuga is immutable by design (badMutable is not planned)"),
-  bigIntSupport: extension("big-int-support", "bigIntSupport"),
-  buddhistEra: extension("buddhist-era", "buddhistEra"),
-  calendar: extension("calendar", "calendar"),
-  customParseFormat: extension("custom-parse-format", "customParseFormat"),
-  dayOfYear: extension("day-of-year", "dayOfYear"),
+  bigIntSupport: addon("big-int-support", "bigIntSupport"),
+  buddhistEra: addon("buddhist-era", "buddhistEra"),
+  calendar: addon("calendar", "calendar"),
+  customParseFormat: addon("custom-parse-format", "customParseFormat"),
+  dayOfYear: addon("day-of-year", "dayOfYear"),
   devHelper: unsupported("devHelper is a Moment.js migration helper (not planned)"),
-  duration: plugin("duration", "duration"),
-  isBetween: extension("is-between", "isBetween"),
-  isLeapYear: extension("is-leap-year", "isLeapYear"),
+  duration: addon("duration", "duration"),
+  isBetween: addon("is-between", "isBetween"),
+  isLeapYear: addon("is-leap-year", "isLeapYear"),
   isMoment: unsupported("isMoment is a Moment.js migration helper (not planned)"),
   isSameOrAfter: core,
   isSameOrBefore: core,
@@ -53,17 +48,17 @@ export const plugins: Readonly<Record<string, Mapping>> = {
   isoWeek: weeks,
   isoWeeksInYear: weeks,
   localeData,
-  localizedFormat: extension("localized-format", "localizedFormat"),
-  minMax: plugin("min-max", "minMax"),
+  localizedFormat: addon("localized-format", "localizedFormat"),
+  minMax: addon("min-max", "minMax"),
   negativeYear: core,
-  objectSupport: extension("object-support", "objectSupport"),
-  pluralGetSet: extension("plural-get-set", "pluralGetSet"),
-  preParsePostFormat: extension("pre-parse-post-format", "preParsePostFormat"),
+  objectSupport: addon("object-support", "objectSupport"),
+  pluralGetSet: addon("plural-get-set", "pluralGetSet"),
+  preParsePostFormat: addon("pre-parse-post-format", "preParsePostFormat"),
   quarterOfYear: core,
-  relativeTime: extension("relative-time", "relativeTime"),
+  relativeTime: addon("relative-time", "relativeTime"),
   timezone: core,
-  toArray: extension("to-array", "toArray"),
-  toObject: extension("to-object", "toObject"),
+  toArray: addon("to-array", "toArray"),
+  toObject: addon("to-object", "toObject"),
   updateLocale: localeData,
   utc: core,
   weekOfYear: core,

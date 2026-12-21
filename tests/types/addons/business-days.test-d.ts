@@ -2,10 +2,10 @@ import { test } from "vitest";
 import { yuga } from "yugajs";
 import { businessDays, type BusinessDaysConfig } from "yugajs/addons/business-days";
 
-yuga.extend(businessDays);
-yuga.extend(businessDays, { workingDays: [0, 1, 2, 3, 4] });
-yuga.extend(businessDays, { holidays: ["2024-12-25", new Date(), yuga(), 0] });
-yuga.extend(businessDays, { holidays: (instance) => instance.month() === 11 });
+yuga.with(businessDays);
+yuga.with(businessDays, { workingDays: [0, 1, 2, 3, 4] });
+yuga.with(businessDays, { holidays: ["2024-12-25", new Date(), yuga(), 0] });
+yuga.with(businessDays, { holidays: (instance) => instance.month() === 11 });
 
 const day = yuga();
 const config: BusinessDaysConfig = { workingDays: [1, 2], holidays: [] };
@@ -38,11 +38,11 @@ day.businessAdd(1, "fortnight");
 // @ts-expect-error -- a number of days.
 day.businessAdd("1");
 // @ts-expect-error -- the working days are numbers.
-yuga.extend(businessDays, { workingDays: ["monday"] });
+yuga.with(businessDays, { workingDays: ["monday"] });
 // @ts-expect-error -- a list of dates or a function of an instance.
-yuga.extend(businessDays, { holidays: "2024-12-25" });
+yuga.with(businessDays, { holidays: "2024-12-25" });
 // @ts-expect-error -- no such key.
-yuga.extend(businessDays, { weekend: [6, 0] });
+yuga.with(businessDays, { weekend: [6, 0] });
 
 test("addons/business-days types", () => {});
 

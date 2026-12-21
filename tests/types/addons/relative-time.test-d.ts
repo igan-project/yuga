@@ -32,9 +32,9 @@ const threshold: RelativeTimeThreshold = { l: "s", r: 44, d: "second" };
 const config: RelativeTimeConfig = { thresholds: [threshold], rounding: Math.floor };
 const locale: yuga.Locale = { ...yuga.en, name: "en-relative", relativeTime: strings };
 
-yuga.extend(relativeTime);
-yuga.extend(relativeTime, config);
-yuga.extend(relativeTime, { numeric: "always" });
+yuga.with(relativeTime);
+yuga.with(relativeTime, config);
+yuga.with(relativeTime, { numeric: "always" });
 
 yuga().fromNow({ numeric: "never" });
 // @ts-expect-error `numeric` is "auto", "always" or "never"

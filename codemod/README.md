@@ -28,18 +28,18 @@ your `package.json`: remove `dayjs` and add `yugajs` yourself.
 
 ## What it rewrites
 
-| Day.js                                                                                                     | yugajs                                                                              |
-| ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| `import dayjs from "dayjs"` (any local name, `dayjs/esm`, `import * as`), `const dayjs = require("dayjs")` | `import { yuga } from "yugajs"`, every reference renamed to `yuga`                  |
-| a name conflict (`yuga` is already a binding)                                                              | `import { yuga as dayjs } from "yugajs"`, references stay                           |
-| `dayjs.isDayjs(x)`                                                                                         | `yuga.isYuga(x)`                                                                    |
-| `Dayjs`, `dayjs.Dayjs`                                                                                     | `Yuga` (`import type`)                                                              |
-| `ConfigType`, `OpUnitType`, `UnitType`, `QUnitType`, `ManipulateType`, `Duration`, `Locale`                | `yuga.Parsable`, `yuga.Unit`, `yuga.Duration`, `yuga.Locale`                        |
-| `import "dayjs/locale/fr"` (and `require`)                                                                 | removed, yuga builds every `Intl` locale, `.locale("fr")` stays                     |
-| `import utc from "dayjs/plugin/utc"` and `dayjs.extend(utc)`                                               | removed for the plugins in yuga's core                                              |
-| `dayjs.extend(customParseFormat)`                                                                          | `yuga.extend(customParseFormat)`, imported from `yugajs/addons/custom-parse-format` |
-| `dayjs.extend(duration)`                                                                                   | `yuga.plug(duration)`, imported from `yugajs/addons/duration`                       |
-| consecutive `dayjs.extend(...)` statements                                                                 | one chain in the same order: `yuga.plug(minMax).extend(customParseFormat)`          |
+| Day.js                                                                                                     | yugajs                                                                                                |
+| ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `import dayjs from "dayjs"` (any local name, `dayjs/esm`, `import * as`), `const dayjs = require("dayjs")` | `import { yuga } from "yugajs"`, every reference renamed to `yuga`                                    |
+| a name conflict (`yuga` is already a binding)                                                              | `import { yuga as dayjs } from "yugajs"`, references stay                                             |
+| `dayjs.isDayjs(x)`                                                                                         | `yuga.isYuga(x)`                                                                                      |
+| `Dayjs`, `dayjs.Dayjs`                                                                                     | `Yuga` (`import type`)                                                                                |
+| `ConfigType`, `OpUnitType`, `UnitType`, `QUnitType`, `ManipulateType`, `Duration`, `Locale`                | `yuga.Parsable`, `yuga.Unit`, `yuga.Duration`, `yuga.Locale`                                          |
+| `import "dayjs/locale/fr"` (and `require`)                                                                 | removed, yuga builds every `Intl` locale, `.locale("fr")` stays                                       |
+| `import utc from "dayjs/plugin/utc"` and `dayjs.extend(utc)`                                               | removed for the plugins in yuga's core                                                                |
+| `dayjs.extend(customParseFormat)`                                                                          | `export const yuga = base.with(customParseFormat)`, imported from `yugajs/addons/custom-parse-format` |
+| `dayjs.extend(duration)`                                                                                   | `base.with(duration)`, imported from `yugajs/addons/duration`                                         |
+| consecutive `dayjs.extend(...)` statements                                                                 | one `base.with(minMax, customParseFormat)` in the same order                                          |
 
 `import dayjs from "dayjs/esm"` and the `dayjs/esm/plugin/*` paths are read like the CommonJS ones,
 and so are paths with `.js`.
@@ -50,17 +50,18 @@ Built from `src/mapping.ts`, which covers every official Day.js plugin:
 
 - Core (nothing to install): `utc`, `timezone`, `isSameOrBefore`, `isSameOrAfter`, `quarterOfYear`,
   `weekOfYear`, `negativeYear`.
-- Extensions (`yuga.extend`): `advancedFormat`, `arraySupport`, `bigIntSupport`, `buddhistEra`,
+- Addons (`yuga.with`): `advancedFormat`, `arraySupport`, `bigIntSupport`, `buddhistEra`,
   `calendar`, `customParseFormat`, `dayOfYear`, `isBetween`, `isLeapYear`, `isToday` (with
   `isTomorrow` and `isYesterday`), `localizedFormat`, `objectSupport`, `pluralGetSet`,
   `preParsePostFormat`, `relativeTime`, `toArray`, `toObject`, `weeks` (`weekday`, `weekYear`,
-  `isoWeek`, `isoWeeksInYear`).
-- Plugins (`yuga.plug`): `duration`, `minMax`, `localeData` (with `updateLocale`).
+  `isoWeek`, `isoWeeksInYear`), `duration`, `minMax`, `localeData` (with `updateLocale`).
 - Unsupported, left as they are with a TODO: `badMutable`, `devHelper`, `isMoment`.
 
 Plugins that map to the same yuga module are installed once. A plugin that isn't an official one
-(your own, or from npm) is left as it is, with a TODO: Day.js plugins reach into `$d` and `$utils`,
-which yuga doesn't have, so they have to be ported.
+(your own, or from npm) is passed to `with` as it is, with a TODO: Day.js plugins reach into `$d`
+and `$utils`, which yuga doesn't have, so they have to be ported to an addon (`defineAddon`). The
+addons of a block are one factory, `export const yuga = base.with(...)`: `yuga` imported from
+`yugajs` is renamed `base`, and the other files of your project import the factory from this one.
 
 ## What it flags
 

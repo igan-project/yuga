@@ -4,7 +4,7 @@ import { recurrence } from "yugajs/addons/recurrence";
 
 // NOTE: Only the recurrence plugin, so `duration` reads as ISO 8601 text (a program that also has
 // the duration plugin's types reads it as a `yuga.Duration`, see `recurrence.test-d.ts`).
-yuga.plug(recurrence);
+yuga.with(recurrence);
 
 export const text: string | null = yuga.recurrence({
   frequency: "day",

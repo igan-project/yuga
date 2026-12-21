@@ -1,5 +1,5 @@
 import { test } from "vitest";
-import { yuga } from "yugajs";
+import { yuga as base, type yuga as yugaType } from "yugajs";
 import { advancedFormat } from "yugajs/addons/advanced-format";
 import { arraySupport } from "yugajs/addons/array-support";
 import { bigIntSupport } from "yugajs/addons/big-int-support";
@@ -14,7 +14,6 @@ import { isDST } from "yugajs/addons/is-dst";
 import { isLeapYear } from "yugajs/addons/is-leap-year";
 import { iso } from "yugajs/addons/iso";
 import { isToday } from "yugajs/addons/is-today";
-import { localeDataExtension } from "yugajs/addons/locale-data";
 import { localizedFormat } from "yugajs/addons/localized-format";
 import { objectSupport } from "yugajs/addons/object-support";
 import { plainDateSupport } from "yugajs/addons/plain-date-support";
@@ -36,56 +35,58 @@ import { parseZone } from "yugajs/addons/parse-zone";
 import { recurrence } from "yugajs/addons/recurrence";
 import { shift } from "yugajs/addons/shift";
 
-yuga.extend(advancedFormat);
-yuga.extend(arraySupport);
-yuga.extend(bigIntSupport);
-yuga.extend(buddhistEra);
-yuga.extend(businessDays, { workingDays: [1, 2], holidays: ["2024-12-25"] });
-yuga.extend(calendar);
-yuga.extend(chronology);
-yuga.extend(customParseFormat);
-yuga.extend(dayOfYear);
-yuga.extend(isBetween);
-yuga.extend(isDST);
-yuga.extend(isLeapYear);
-yuga.extend(iso);
-yuga.extend(isToday);
-yuga.extend(localeDataExtension);
-yuga.extend(localizedFormat);
-yuga.extend(objectSupport);
-yuga.extend(plainDateSupport);
-yuga.extend(pluralGetSet);
-yuga.extend(preParsePostFormat);
-yuga.extend(preciseDiff);
-yuga.extend(relativeTime);
-yuga.extend(round);
-yuga.extend(toArray);
-yuga.extend(toObject);
-yuga.extend(weeks);
-// NOTE: The built-in extensions without a config are `Extension<undefined>`, they take none.
+const yuga = base
+  .with(businessDays, { workingDays: [1, 2], holidays: ["2024-12-25"] })
+  .with(
+    advancedFormat,
+    arraySupport,
+    bigIntSupport,
+    buddhistEra,
+    calendar,
+    chronology,
+    customParseFormat,
+    dayOfYear,
+    isBetween,
+    isDST,
+    isLeapYear,
+    iso,
+    isToday,
+    localizedFormat,
+    objectSupport,
+    plainDateSupport,
+    pluralGetSet,
+    preParsePostFormat,
+    preciseDiff,
+    relativeTime,
+    round,
+    toArray,
+    toObject,
+    weeks,
+    duration,
+    durationFormat,
+    interval,
+    localeData,
+    minMax,
+    parseFormat,
+    parseZone,
+    recurrence,
+    shift
+  );
+// NOTE: The built-in addons without a config are `Addon<undefined>`, they take none.
 // @ts-expect-error there is no config to give
-yuga.extend(iso, undefined);
+base.with(iso, undefined);
 // @ts-expect-error there is no config to give
-yuga.extend(isToday, {});
+base.with(isToday, {});
 // @ts-expect-error there is no config to give
-yuga.extend(localizedFormat, undefined);
+base.with(localizedFormat, undefined);
 // @ts-expect-error there is no config to give
-yuga.extend(objectSupport, {});
-yuga.plug(duration);
-yuga.plug(durationFormat);
-yuga.plug(interval);
-yuga.plug(localeData);
-yuga.plug(minMax);
-yuga.plug(parseFormat);
-yuga.plug(parseZone);
-yuga.plug(recurrence);
-yuga.plug(shift);
+base.with(objectSupport, {});
 
 const day = yuga();
 const span = yuga.duration({ days: 1, hours: 2 });
 const temporalDuration: Temporal.Duration = Temporal.Duration.from({ hours: 1 });
 
-// plural getters and setters (extension), the factory's names (plugin), a duration's (plugin)
+// plural getters and setters (addon), the factory's names (addon), a duration's (addon)
 export const plural: number[] = [
   day.months(),
   day.weeks(),
@@ -96,7 +97,7 @@ export const plural: number[] = [
   day.milliseconds(),
   day.years(),
 ];
-export const pluralSet: yuga.Yuga[] = [
+export const pluralSet: yugaType.Yuga[] = [
   day.months(1),
   day.weeks(1),
   day.days(1),
@@ -121,7 +122,7 @@ export const durationNumbers: number[] = [
 ];
 
 // add, subtract and set: core's number + unit, object-support's object, duration's duration
-export const arithmetic: yuga.Yuga[] = [
+export const arithmetic: yugaType.Yuga[] = [
   day.add(1, "day"),
   day.add(1),
   day.add({ days: 1, hours: 2 }),
@@ -133,7 +134,7 @@ export const arithmetic: yuga.Yuga[] = [
   day.set({ hour: 9, minute: 30 }),
   day.set("date", 1).add(span).subtract({ hours: 1 }),
 ];
-export const spans: yuga.Duration[] = [
+export const spans: yugaType.Duration[] = [
   yuga.duration({ hours: 1 }),
   yuga.duration(temporalDuration),
   span.add({ hours: 1 }),
@@ -141,17 +142,17 @@ export const spans: yuga.Duration[] = [
   span.subtract(1, "hour"),
 ];
 
-// the instance's localeData from the extension and the plugin, one type
-export const data: yuga.LocaleData = day.localeData();
-export const factoryData: yuga.LocaleData = yuga.localeData();
+// the instance's localeData from the one addon
+export const data: yugaType.LocaleData = day.localeData();
+export const factoryData: yugaType.LocaleData = yuga.localeData();
 export const fromBoth: string[][] = [data.months(), factoryData.weekdays(), data.weekdaysMin()];
 export const monthName: string | string[] = data.months(day);
-export const updated: yuga.Locale | null = yuga.updateLocale("en", {
+export const updated: yugaType.Locale | null = yuga.updateLocale("en", {
   months: ["Jan."],
   formats: { LT: "H:mm" },
 });
 
-// the fields every extension adds to one locale
+// the fields every addon adds to one locale
 const calendarFormats: CalendarFormats = { sameDay: "[Today]", sameElse: "L" };
 const relativeStrings: RelativeTimeStrings = {
   future: "in %s",
@@ -168,7 +169,7 @@ const relativeStrings: RelativeTimeStrings = {
   y: "a year",
   yy: "%d years",
 };
-const locale: yuga.Locale = {
+const locale: yugaType.Locale = {
   ...yuga.en,
   name: "en-all",
   calendar: calendarFormats,
@@ -189,7 +190,7 @@ export const localized: string[] = [
 ];
 
 // everything else still works together
-export const others: (yuga.Yuga | null)[] = [
+export const others: (yugaType.Yuga | null)[] = [
   yuga.min(day, "2024-01-01"),
   yuga.max([day, day.add(span)]),
   yuga.median(day),
@@ -197,8 +198,8 @@ export const others: (yuga.Yuga | null)[] = [
   yuga.parseZone("2024-01-01T10:00:00+05:00"),
   yuga.parseZone("2024-01-01 10:00 +05:00", "YYYY-MM-DD HH:mm Z", true),
 ];
-// calendar systems (extension) next to the calendar words of `calendar()`, each with its own methods
-export const calendars: (yuga.Yuga | string | number)[] = [
+// calendar systems next to the calendar words of `calendar()`, each with its own methods
+export const calendars: (yugaType.Yuga | string | number)[] = [
   day.chronology("persian").add(1, "month"),
   day.chronology("hebrew").monthCode(),
   day.chronology("islamic-umalqura").year(),
@@ -206,20 +207,20 @@ export const calendars: (yuga.Yuga | string | number)[] = [
   yuga.chronology("persian"),
   yuga("2024-05-15", { chronology: "persian" }),
 ];
-// shifted years, months, days and weeks (plugin) next to core's units
-export const shifted: (number | yuga.Yuga)[] = [
+// shifted years, months, days and weeks next to core's units
+export const shifted: (number | yugaType.Yuga)[] = [
   yuga.shifted(day, { year: "10-01" }).year(),
   yuga.shifted("2024-05-15", { year: "08-01", month: 11, day: "06:00", week: 1 }, { utc: true }),
   yuga.shifted().startOf("quarter").endOf("year").add(1, "month").unshift(),
 ];
-// round, floor and ceil (extension) next to core's startOf
-export const rounded: yuga.Yuga[] = [
+// round, floor and ceil next to core's startOf
+export const rounded: yugaType.Yuga[] = [
   day.round(15, "minute"),
   day.floor("day").startOf("hour"),
   day.ceil(1, "month").add(span),
 ];
-// business days (extension) next to core's add and diff
-export const business: (yuga.Yuga | number | boolean)[] = [
+// business days next to core's add and diff
+export const business: (yugaType.Yuga | number | boolean)[] = [
   day.businessAdd(5),
   day.businessSubtract(1, "week").nextBusinessDay().previousBusinessDay(),
   day.businessDiff(day.add(1, "month"), true),
@@ -228,16 +229,19 @@ export const business: (yuga.Yuga | number | boolean)[] = [
   ...day.monthBusinessDays(),
   ...day.monthBusinessWeeks().flat(),
 ];
-// preciseDiff (extension): a duration, the object form and the string form
-export const precise: [yuga.Duration, yuga.PreciseDiffObject, string] = [
+// preciseDiff: a duration, the object form and the string form
+export const precise: [yugaType.Duration, yugaType.PreciseDiffObject, string] = [
   day
     .preciseDiff("2024-01-31", { largest: "year", smallest: "day", roundingMode: "ceil" })
     .add(span),
   day.preciseDiff("2024-01-31", true),
   yuga.preciseDiff(day, "2024-01-31"),
 ];
-// an interval's duration is the duration plugin's, its ends have every extension's methods
-export const week: yuga.Interval = yuga.interval({ start: day, duration: span.add({ days: 6 }) });
+// an interval's duration is the duration addon's, its ends have every addon's methods
+export const week: yugaType.Interval = yuga.interval({
+  start: day,
+  duration: span.add({ days: 6 }),
+});
 export const intervalValues: (number | boolean | string)[] = [
   week.duration().asDays(),
   week.start.isToday(),

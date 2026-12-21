@@ -4,17 +4,13 @@
 import { chronology } from "@/addons/chronology/index.js";
 import { dayOfYear } from "@/addons/day-of-year/index.js";
 import { isLeapYear } from "@/addons/is-leap-year/index.js";
-import { yuga } from "@/index.js";
+import { yuga as base } from "@/index.js";
 import { test } from "@fast-check/vitest";
 import * as fc from "fast-check";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import * as arb from "./arbitraries.js";
 
-beforeAll(() => {
-  yuga.extend(dayOfYear);
-  yuga.extend(isLeapYear);
-  yuga.extend(chronology);
-});
+const yuga = base.with(dayOfYear, isLeapYear, chronology);
 
 afterEach(() => {
   yuga.chronology("iso8601");
@@ -25,7 +21,7 @@ afterEach(() => {
  * The calendars the extension computes, the others are Temporal's (and the Persian years after
  * 1501, Umm al-Qura's 1300 to 1600).
  */
-const calendars: yuga.Chronology[] = [
+const calendars: base.Chronology[] = [
   "japanese",
   "buddhist",
   "roc",
@@ -43,13 +39,13 @@ const calendars: yuga.Chronology[] = [
 /**
  * The ISO date of days since 1970-01-01 as a Temporal date in a calendar.
  */
-const plainOf = (day: number, calendar: yuga.Chronology) =>
+const plainOf = (day: number, calendar: base.Chronology) =>
   Temporal.PlainDate.from("1970-01-01").add({ days: day }).withCalendar(calendar);
 
 /**
  * What an instance reads of its date, and Temporal's.
  */
-const read = (date: yuga.Yuga) => [
+const read = (date: base.Yuga) => [
   date.year(),
   date.month(),
   date.date(),
@@ -106,7 +102,7 @@ const zone = fc.oneof(fc.constant(undefined), arb.zone);
  * An instance of an epoch in a time zone (`undefined` is the system's) and a calendar, and the same
  * moment in Temporal.
  */
-const both = (epoch: number, id: string | undefined, calendar: yuga.Chronology) => {
+const both = (epoch: number, id: string | undefined, calendar: base.Chronology) => {
   const date = (id ? yuga.tz(epoch, id) : yuga(epoch)).chronology(calendar);
   const zoned = Temporal.Instant.fromEpochMilliseconds(epoch)
     .toZonedDateTimeISO(id ?? Temporal.Now.timeZoneId())
@@ -344,7 +340,7 @@ describe.each(
 /**
  * The date of days since 1970-01-01 in a calendar.
  */
-const dateIn = (day: number, calendar: yuga.Chronology) =>
+const dateIn = (day: number, calendar: base.Chronology) =>
   yuga
     .utc(day * 864e5)
     .chronology(calendar)
@@ -390,7 +386,7 @@ const hebrew = (text: string) => yuga.utc(text).chronology("hebrew");
 const intl = (
   epoch: number,
   locale: string,
-  calendar: yuga.Chronology,
+  calendar: base.Chronology,
   style: "long" | "short",
   day: boolean
 ) => {

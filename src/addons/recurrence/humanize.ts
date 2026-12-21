@@ -1,4 +1,4 @@
-import { Yuga, yuga, type yuga as yugaType } from "yugajs";
+import { yuga, type yuga as yugaType } from "yugajs";
 import { templateFor } from "../../helpers/localized-format.js";
 import { unitWords } from "../../helpers/relative-words.js";
 
@@ -107,9 +107,9 @@ export const humanize = (
     [...list.filter((n) => n > 0), ...list.filter((n) => n < 0)].map(ordinal);
   const date = (value: yugaType.Yuga) => value.format(templateFor(locale, "LL"));
   const clock = (h: number, m: number, s: number) =>
-    Yuga.create(Date.UTC(2e3, 0, 1, h, m, s), "UTC", locale.name, "iso8601").format(
-      templateFor(locale, s ? "LTS" : "LT")
-    );
+    (<yugaType.YugaClass>start.constructor)
+      .create(Date.UTC(2e3, 0, 1, h, m, s), "UTC", locale.name, "iso8601")
+      .format(templateFor(locale, s ? "LTS" : "LT"));
   const unit = units[<keyof typeof units>frequency];
   const unitOf = (key: string, n: number) => {
     // NOTE: The words of a count (`"2 weeks"`) without it for 1 (`"week"`), the unit alone. Day.js's

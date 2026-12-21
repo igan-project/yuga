@@ -76,7 +76,7 @@ type Loose = Record<string, unknown>;
 const fresh = (name: string): Loose => {
   delete locales[name];
 
-  expect(locale(name, undefined, true)).toBe(name);
+  expect(locale(name)).toBe(name);
 
   return <Loose>(<unknown>locales[name]);
 };

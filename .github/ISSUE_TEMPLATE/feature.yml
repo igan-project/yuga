@@ -1,11 +1,11 @@
-name: Feature or plugin
-description: A new API, extension or plugin, agreed in Discussions or small enough to describe here.
+name: Feature or addon
+description: A new API or addon, agreed in Discussions or small enough to describe here.
 labels: [enhancement]
 body:
   - type: markdown
     attributes:
       value: |
-        Bigger ideas start in [Discussions, Ideas](https://github.com/igan-project/yuga/discussions/categories/ideas). Size matters in yugajs: rarer features belong in extensions and plugins, not in core.
+        Bigger ideas start in [Discussions, Ideas](https://github.com/igan-project/yuga/discussions/categories/ideas). Size matters in yugajs: rarer features belong in addons, not in core.
   - type: textarea
     id: problem
     attributes:
@@ -19,14 +19,14 @@ body:
       label: Proposed API
       render: ts
       placeholder: |
-        yuga.extend(interval);
+        const yuga = base.with(interval);
         yuga.interval("2024-05-15", "2024-05-20").splitBy(1, "day");
   - type: dropdown
     id: where
     attributes:
       label: Where it belongs
       options:
-        - An extension or plugin
+        - An addon
         - Core
         - Not sure
     validations:

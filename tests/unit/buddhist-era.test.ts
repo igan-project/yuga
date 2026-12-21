@@ -1,14 +1,12 @@
 import { buddhistEra } from "@/addons/buddhist-era/index.js";
-import { yuga } from "@/index.js";
+import { yuga as base } from "@/index.js";
 import dayjs from "dayjs";
 import buddhistEraPlugin from "dayjs/plugin/buddhistEra.js";
-import { beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 dayjs.extend(buddhistEraPlugin);
 
-beforeAll(() => {
-  yuga.extend(buddhistEra);
-});
+const yuga = base.with(buddhistEra);
 
 describe("buddhistEra", () => {
   const dates = ["2024-05-15T10:20:30", "1999-12-31", "2457-02-29", "1970-01-01"];

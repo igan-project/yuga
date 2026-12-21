@@ -1,5 +1,5 @@
 // cspell:ignore heure mylocale hanidec mymr tibt
-import { yuga } from "@/index.js";
+import { yuga as core, type yuga as yugaType } from "@/index.js";
 import { durationFormat } from "@/addons/duration-format/index.js";
 import { duration } from "@/addons/duration/index.js";
 import { test } from "@fast-check/vitest";
@@ -8,8 +8,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { durationInput } from "./arbitraries.js";
 import { checkRatio } from "./helpers.js";
 
-// NOTE: Installs the duration plugin too.
-yuga.plug(durationFormat);
+// NOTE: Installs the duration addon too.
+const yuga = core.with(durationFormat);
 
 type Input = string | number | Record<string, number>;
 
@@ -52,16 +52,18 @@ const balanced = (ms: number) => {
   };
 };
 
-describe("duration-format plugin", () => {
-  it("Should install the duration plugin, and keep its method when it is plugged again", () => {
+describe("duration-format addon", () => {
+  it("Should install the duration addon, and keep one method in every factory", () => {
     const toLocaleString = Object.getPrototypeOf(yuga.duration()).toLocaleString;
 
     expect(yuga.isDuration(yuga.duration(1))).toBe(true);
     expect(toLocaleString).not.toBe(Object.prototype.toLocaleString);
 
-    yuga.plug(duration);
-    yuga.plug(durationFormat);
-    expect(Object.getPrototypeOf(yuga.duration()).toLocaleString).toBe(toLocaleString);
+    // NOTE: The duration class is shared, a second factory sets the same methods again.
+    const other = core.with(duration, durationFormat);
+
+    expect(Object.getPrototypeOf(other.duration()).toLocaleString).toBe(toLocaleString);
+    expect(other.duration(5_400_000).toLocaleString()).toBe("1 hr, 30 min");
     expect(yuga.duration(5_400_000).toLocaleString()).toBe("1 hr, 30 min");
   });
 });
@@ -98,7 +100,7 @@ describe("duration toLocaleString (against Intl.DurationFormat)", () => {
     // NOTE: The global locale, `duration.locale(name)` balances an object's parts again.
     yuga.locale(locale);
 
-    let one: yuga.Duration;
+    let one: yugaType.Duration;
 
     try {
       one = yuga.duration(input);
@@ -519,7 +521,7 @@ const badArguments: unknown[] = [
 /**
  * Every way an argument reaches `format` and `toLocaleString`.
  */
-const callsOf = (subject: yuga.Duration): ((value: unknown) => unknown)[] => [
+const callsOf = (subject: yugaType.Duration): ((value: unknown) => unknown)[] => [
   (value) => subject.format(<never>value),
   (value) => subject.format("h", <never>value),
   (value) =>
@@ -959,5 +961,34 @@ describe("duration-format mutation gaps", () => {
       expect(invalid.format("s", { trim: "final", roundingMode: "ceil" })).toBe("");
       expect(invalid.format("s", { trim: false, minValue: 1 })).toBe("0");
     });
+  });
+});
+
+const text = (value: object): string =>
+  (<{ toLocaleString(locale: string): string }>value).toLocaleString("en");
+
+describe("durationFormat isolation between factories", () => {
+  it("leaves the durations of an earlier factory and of the root unformatted", () => {
+    const earlier = core.with(duration);
+    const formatted = earlier.with(durationFormat);
+    const other = core.with(duration);
+    const input = 5_400_000;
+
+    expect(text(formatted.duration(input))).toBe("1 hr, 30 min");
+    expect(formatted.duration(input).format("h:mm")).toBe("1:30");
+    expect(text(earlier.duration(input))).toBe("[object Object]");
+    expect(text(other.duration(input))).toBe("[object Object]");
+    expect(earlier.duration(input).format).not.toBe(formatted.duration(input).format);
+    expect(other.duration(input).format).not.toBe(formatted.duration(input).format);
+    expect(text(core.with(duration).duration(input))).toBe("[object Object]");
+  });
+
+  it("keeps the formatting on the durations a formatted duration makes", () => {
+    const formatted = core.with(durationFormat);
+    const made = formatted.duration(3_600_000).add(1_800_000);
+
+    expect(made.format("h:mm")).toBe("1:30");
+    expect(made.clone().format("h:mm")).toBe("1:30");
+    expect(made.subtract(1_800_000).locale("en").format("h:mm")).toBe("1:00");
   });
 });

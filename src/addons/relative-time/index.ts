@@ -1,7 +1,8 @@
-import { Yuga, yuga } from "yugajs";
+import { defineAddon, type yuga, type Addon } from "yugajs";
 import {
   configureWords,
   relativeWords,
+  wordsOptions,
   type RelativeTimeConfig,
   type RelativeTimeOptions,
   type RelativeTimeStrings,
@@ -63,7 +64,8 @@ const wordsBetween = (
   from: yuga.Yuga,
   to: yuga.Yuga,
   locale: string,
-  withoutSuffix: boolean | RelativeTimeOptions | undefined
+  withoutSuffix: boolean | RelativeTimeOptions | undefined,
+  options: RelativeTimeConfig
 ): string => {
   const ms = from.$e - to.$e;
   const settings = typeof withoutSuffix === "object" && withoutSuffix ? withoutSuffix : undefined;
@@ -84,40 +86,42 @@ const wordsBetween = (
                 : from.diff(to, unit, true),
     locale,
     settings ? settings.withoutSuffix : <boolean | undefined>withoutSuffix,
-    settings
+    settings,
+    options
   );
 };
-
-// NOTE: Now in the instance's zone, locale and chronology, so its month difference needs no
-// conversion.
-const now = (instance: yuga.Yuga): yuga.Yuga =>
-  Yuga.create(Date.now(), instance.$z, instance.$l, instance.$k);
 
 /**
  * Relative time, Day.js's `relativeTime` plugin: `fromNow`, `from`, `toNow` and `to`.
  *
  * ```ts
- * yuga.extend(relativeTime, { thresholds, rounding });
+ * yuga.with(relativeTime, { thresholds, rounding });
  * ```
  *
  * NOTE: `en` is Day.js's English ("a few seconds ago"), other locales use `Intl.RelativeTimeFormat`
  * ("il y a 2 heures") unless they have a `relativeTime` object. `numeric` picks words or counts in
  * every locale (`"a minute ago"`, `"1 minute ago"` or `"minutes ago"`).
  */
-export const relativeTime: yuga.Extension<RelativeTimeConfig | undefined> = (config) => {
-  configureWords(config);
+export const relativeTime: Addon<RelativeTimeConfig | undefined> = defineAddon<
+  RelativeTimeConfig | undefined
+>((config, Class, factory) => {
+  configureWords(factory, config);
 
-  const prototype = <yuga.Mutable>Yuga.prototype;
+  // NOTE: Now in the instance's zone, locale and chronology, so its month difference needs no
+  // conversion.
+  const now = (instance: yuga.Yuga): yuga.Yuga =>
+    Class.create(Date.now(), instance.$z, instance.$l, instance.$k);
+  const prototype = <yuga.Mutable>Class.prototype;
   prototype.fromNow = function (withoutSuffix) {
-    return wordsBetween(this, now(this), this.$l, withoutSuffix);
+    return wordsBetween(this, now(this), this.$l, withoutSuffix, wordsOptions(factory));
   };
   prototype.from = function (date, withoutSuffix) {
-    return wordsBetween(this, yuga(date), this.$l, withoutSuffix);
+    return wordsBetween(this, factory(date), this.$l, withoutSuffix, wordsOptions(factory));
   };
   prototype.toNow = function (withoutSuffix) {
-    return wordsBetween(now(this), this, this.$l, withoutSuffix);
+    return wordsBetween(now(this), this, this.$l, withoutSuffix, wordsOptions(factory));
   };
   prototype.to = function (date, withoutSuffix) {
-    return wordsBetween(yuga(date), this, this.$l, withoutSuffix);
+    return wordsBetween(factory(date), this, this.$l, withoutSuffix, wordsOptions(factory));
   };
-};
+});

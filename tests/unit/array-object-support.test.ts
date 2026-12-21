@@ -1,25 +1,20 @@
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 import { arraySupport } from "@/addons/array-support/index.js";
 import { objectSupport } from "@/addons/object-support/index.js";
-import { yuga } from "@/index.js";
+import { yuga as base } from "@/index.js";
 import dayjs from "dayjs";
 import arraySupportPlugin from "dayjs/plugin/arraySupport.js";
 import objectSupportPlugin from "dayjs/plugin/objectSupport.js";
 import quarterPlugin from "dayjs/plugin/quarterOfYear.js";
 import utcPlugin from "dayjs/plugin/utc.js";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-
-yuga.extend(customParseFormat);
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 dayjs.extend(utcPlugin);
 dayjs.extend(quarterPlugin);
 dayjs.extend(arraySupportPlugin);
 dayjs.extend(objectSupportPlugin);
 
-beforeAll(() => {
-  yuga.extend(arraySupport);
-  yuga.extend(objectSupport);
-});
+const yuga = base.with(customParseFormat, arraySupport, objectSupport);
 
 afterEach(() => {
   vi.useRealTimers();

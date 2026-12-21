@@ -1,4 +1,4 @@
-import { yuga } from "yugajs";
+import { yuga as base } from "yugajs";
 import { relativeTime } from "yugajs/addons/relative-time";
 import { isToday } from "yugajs/addons/is-today";
 import { preciseDiff } from "yugajs/addons/precise-diff";
@@ -16,17 +16,11 @@ import { shift } from "yugajs/addons/shift";
 const native = typeof globalThis.Temporal === "object";
 if (!native) await import("temporal-polyfill/global");
 
-yuga.extend(relativeTime);
-yuga.extend(isToday);
-yuga.extend(preciseDiff);
-yuga.extend(round);
-yuga.extend(businessDays, { holidays: ["2024-12-25"] });
-yuga.plug(durationFormat);
-yuga.plug(interval);
-yuga.extend(isDST);
-yuga.extend(chronology);
-yuga.plug(recurrence);
-yuga.plug(shift);
+// Addons: `base.with(…)` makes a factory with them, `base` is left as it is.
+const yuga = base
+  .with(relativeTime, isToday, preciseDiff, round, durationFormat, interval, isDST, chronology)
+  .with(recurrence, shift)
+  .with(businessDays, { holidays: ["2024-12-25"] });
 
 const show = (label: string, value: unknown) => console.log(label.padEnd(48), value);
 
@@ -77,7 +71,7 @@ show("date.utc()", date.utc().format());
 show("date.toTemporal()", date.toTemporal().toString());
 show("date.toPlainDate()", date.toPlainDate().toString());
 
-// Extensions: `yuga.extend(…)` adds methods (see the imports above).
+// Addons that add methods to instances (see the imports above).
 show("date.fromNow()", date.fromNow());
 show('yuga().add(3, "hour").fromNow()', yuga().add(3, "hour").fromNow());
 show(
@@ -102,7 +96,7 @@ show(
   yuga("2024-03-20").chronology("persian").format("D MMMM YYYY")
 );
 
-// Plugins: `yuga.plug(…)` adds to the factory. `duration-format` installs `duration` too.
+// Addons that add to the factory. `duration-format` installs `duration` too.
 const trip = yuga.duration({ days: 2, hours: 2, minutes: 30 });
 
 show("yuga.duration({ days: 2, hours: 2, minutes: 30 })", trip.toISOString());
@@ -110,7 +104,7 @@ show("trip.humanize()", trip.humanize());
 show('trip.toLocaleString({ style: "long" })', trip.toLocaleString({ style: "long" }));
 show('trip.locale("fr").toLocaleString()', trip.locale("fr").toLocaleString());
 
-// Plugins: `yuga.plug(…)` adds to the factory. An interval contains its start but not its end.
+// Addons that add to the factory. An interval contains its start but not its end.
 const stay = yuga.interval("2024-05-15T10:00/P2DT2H");
 
 show('yuga.interval("2024-05-15T10:00/P2DT2H")', stay.toISOString());
@@ -122,7 +116,7 @@ show(
   stay.splitBy(1, "day").map((part) => part.format("ddd HH:mm", " – "))
 );
 
-// Plugins: `yuga.plug(…)` adds to the factory, here RFC 5545 recurrence rules.
+// Addons that add to the factory, here RFC 5545 recurrence rules.
 const meetings = yuga.recurrence(
   { frequency: "monthly", byDay: { weekday: "friday", nth: -1 }, count: 3 },
   yuga.tz("2024-05-01 09:00", "Europe/Paris")

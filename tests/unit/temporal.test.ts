@@ -1,6 +1,6 @@
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 import { plainDateSupport } from "@/addons/plain-date-support/index.js";
-import { Yuga, yuga } from "@/index.js";
+import { type yuga as Types, yuga as base } from "@/index.js";
 import { zoneIds } from "@/internal.js";
 import dayjs from "dayjs";
 import utcPlugin from "dayjs/plugin/utc.js";
@@ -10,10 +10,11 @@ import { describe, expect, it, vi } from "vitest";
 import * as arb from "./arbitraries.js";
 import { temporalCache as cache } from "./helpers.js";
 
-yuga.extend(customParseFormat);
+const yuga = base.with(customParseFormat, plainDateSupport);
+// NOTE: The class of the factory's instances, the root class has none of its addons.
+const Yuga = <Types.YugaClass>yuga().constructor;
 
 dayjs.extend(utcPlugin);
-yuga.extend(plainDateSupport);
 
 /**
  * An offset in minutes the way the `Z` token formats it (`"+05:45"`).
@@ -26,7 +27,7 @@ const offsetOf = (minutes: number) =>
 /**
  * Every unit field of an instance (`y M D d h m s ms`), and the same of a zoned date time.
  */
-const fieldsOf = (instance: yuga.Yuga) => [
+const fieldsOf = (instance: Types.Yuga) => [
   instance.y,
   instance.M,
   instance.D,
@@ -581,26 +582,6 @@ describe("Temporal", () => {
       expect(Yuga.create(8.64e15, "America/New_York").h).toBe(20);
       expect(Yuga.create(8.64e15, "America/New_York").hour(23).isValid()).toBe(false);
       expect(Yuga.create(-8.64e15, "Asia/Tokyo").hour(0).isValid()).toBe(false);
-    });
-  });
-
-  describe("Factory", () => {
-    it("should plug a plugin once", () => {
-      const plugin = vi.fn<yuga.Plugin<undefined>>();
-
-      yuga.plug(plugin);
-      yuga.plug(plugin);
-
-      expect(plugin).toHaveBeenCalledTimes(1);
-      expect(plugin).toHaveBeenCalledWith(undefined, yuga, Yuga);
-    });
-
-    it("should extend with the class and config", () => {
-      const extension = vi.fn<yuga.Extension<{ option: boolean }>>();
-
-      yuga.extend(extension, { option: true });
-
-      expect(extension).toHaveBeenCalledWith({ option: true }, Yuga, yuga);
     });
   });
 });

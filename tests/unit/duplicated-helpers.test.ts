@@ -4,17 +4,13 @@ import { chronology } from "@/addons/chronology/index.js";
 import { dayOfYear } from "@/addons/day-of-year/index.js";
 import { isLeapYear } from "@/addons/is-leap-year/index.js";
 import { weeks } from "@/addons/weeks/index.js";
-import { yuga } from "@/index.js";
+import { type yuga as Types, yuga as base } from "@/index.js";
 import * as fc from "fast-check";
 import { dateOf, dayNumber } from "@/addons/recurrence/days.js";
 import { dayOf as shiftDayOf, isoOf as shiftIsoOf } from "@/addons/shift/days.js";
 import { describe, expect, it } from "vitest";
 
-yuga.extend(advancedFormat);
-yuga.extend(dayOfYear);
-yuga.extend(isLeapYear);
-yuga.extend(weeks);
-yuga.extend(chronology);
+const yuga = base.with(advancedFormat, dayOfYear, isLeapYear, weeks, chronology);
 
 /**
  * Pins the helpers addons duplicate rather than import (see the helper policy in
@@ -28,7 +24,7 @@ yuga.extend(chronology);
 /**
  * A date of a year in UTC, years 0-99 and negative ones as written.
  */
-const utc = (year: number, month: number, day: number): yuga.Yuga =>
+const utc = (year: number, month: number, day: number): Types.Yuga =>
   yuga(Temporal.PlainDate.from({ year, month, day }).toZonedDateTime("UTC"));
 
 describe("the leap-year test", () => {
@@ -209,7 +205,7 @@ describe("the calendar of a locale tag in core and chronology", () => {
         const id = yuga().locale(name).chronology();
         // NOTE: `Intl.Locale` ignores a calendar it doesn't know ("latn"), chronology too.
         const known =
-          expected.calendar && yuga.utc(0).chronology(<yuga.Chronology>expected.calendar);
+          expected.calendar && yuga.utc(0).chronology(<Types.Chronology>expected.calendar);
 
         expect(id).toBe(known ? known.chronology() : "iso8601");
         expect(new Intl.Locale(language).calendar).toBeUndefined();

@@ -2,7 +2,7 @@ import { expectTypeOf, test } from "vitest";
 import { yuga } from "yugajs";
 import { subscribable } from "yugajs/addons/subscribable";
 
-yuga.extend(subscribable);
+yuga.with(subscribable);
 
 /**
  * The shapes TC39-style libraries (RxJS's `from` and other libraries) look for.

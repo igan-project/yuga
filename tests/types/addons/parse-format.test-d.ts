@@ -2,7 +2,7 @@ import { test } from "vitest";
 import { yuga } from "yugajs";
 import { parseFormat } from "yugajs/addons/parse-format";
 
-yuga.plug(parseFormat);
+yuga.with(parseFormat);
 
 export const formats: (string | null)[] = [
   yuga.parseFormat("Thursday, February 6th, 2014 9:20pm"),

@@ -1,4 +1,4 @@
-import type { yuga as yugaType } from "yugajs";
+import { defineAddon, type yuga as yugaType, type Addon } from "yugajs";
 
 declare module "yugajs" {
   export namespace yuga {
@@ -50,14 +50,14 @@ const DATE_ZONE = /(?:GMT|UTC)([+-]\d\d:?\d\d)|\b(?:([ECMP])([SD])T|UTC?|GMT|Z)\
  * ```ts
  * import { parseZone } from "yugajs/addons/parse-zone";
  *
- * yuga.plug(parseZone);
+ * yuga.with(parseZone);
  * yuga.parseZone("2024-01-01T10:00:00+05:00").utcOffset(); // 300
  * ```
  *
  * NOTE: There is no `instance.parseZone()`. An instance doesn't keep the string it was parsed from,
  * and keeping it on every instance to serve this one method isn't worth it.
  */
-export const parseZone: yugaType.Plugin<undefined> = (_, yuga, { create }) => {
+export const parseZone: Addon<undefined> = defineAddon<undefined>((_, { create }, yuga) => {
   const { $ } = yuga;
 
   yuga.parseZone = (parsable, format, preset, strict) => {
@@ -115,4 +115,4 @@ export const parseZone: yugaType.Plugin<undefined> = (_, yuga, { create }) => {
       $.calendar.chronology?.(config)
     );
   };
-};
+});

@@ -2,7 +2,7 @@ import { expectTypeOf, test } from "vitest";
 import { yuga } from "yugajs";
 import { preciseDiff } from "yugajs/addons/precise-diff";
 
-yuga.extend(preciseDiff);
+yuga.with(preciseDiff);
 
 const day = yuga();
 

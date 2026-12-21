@@ -2,7 +2,7 @@ import { test } from "vitest";
 import { yuga } from "yugajs";
 import { shift } from "yugajs/addons/shift";
 
-yuga.plug(shift);
+yuga.with(shift);
 
 export const results: yuga.Yuga[] = [
   yuga.shifted(),

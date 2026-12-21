@@ -22,13 +22,6 @@ const ordinal = (number: number): string => {
 export const locales: Record<string, yuga.Locale> = Object.create(Object.create(null));
 
 /**
- * The name of the global locale, the one new instances use.
- *
- * NOTE: Exported as a live binding, instances read it without a call.
- */
-export let current = "en";
-
-/**
  * CLDR's territories whose first week of the year needs 4 days (`<minDays count="4">`), two letters
  * each with no separator (matched at even offsets).
  */
@@ -299,7 +292,7 @@ const merge = (base: yuga.Locale, partial: object): yuga.Locale =>
   });
 
 /**
- * Gets the global locale's name, or sets it (Day.js's `dayjs.locale`).
+ * Resolves a locale (Day.js's `dayjs.locale`).
  *
  * - A name resolves a registered locale, otherwise it is built out of `Intl` (any BCP 47 tag) and
  *   registered. Names are lowercase (`"en-GB"` is `"en-gb"`) and without a calendar
@@ -316,19 +309,13 @@ const merge = (base: yuga.Locale, partial: object): yuga.Locale =>
  *   first one refused logs a `console.warn` in development (not when `process.env.NODE_ENV` is
  *   `"production"`), register the locales you need with an object instead.
  *
- * @param isLocal - Only resolve (and register) the locale, keep the global one as is. This is what
- *   instances use for `.locale(preset)`.
- * @returns The name of the resolved locale. An unknown locale (an invalid or unsupported tag, or
- *   one past the 512 built out of `Intl`) keeps the global locale and returns its name, or `null`
- *   when `isLocal`.
+ * Only resolves and registers (every factory shares the registry), a factory keeps its own current
+ * locale (see `yuga.locale`).
+ *
+ * @returns The name of the resolved locale, `null` for an unknown one (an invalid or unsupported
+ *   tag, or one past the 512 built out of `Intl`).
  */
-export const locale = (
-  preset?: string | yuga.Locale,
-  object?: yuga.Locale,
-  isLocal?: boolean
-): string | null => {
-  if (!preset) return current;
-
+export const locale = (preset?: string | yuga.Locale, object?: yuga.Locale): string | null => {
   let name: string | null = null;
 
   // NOTE: A getter or a proxy trap of an object that throws registers nothing, the same as an
@@ -360,5 +347,5 @@ export const locale = (
     }
   } catch {}
 
-  return isLocal ? name : (current = name ?? current);
+  return name;
 };

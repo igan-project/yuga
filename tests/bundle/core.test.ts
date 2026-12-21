@@ -187,14 +187,15 @@ describe("One copy of core", () => {
     }
   });
 
-  it("should extend the instances of the core the app imports", () => {
+  it("should give a factory its own instances on the core the app imports", () => {
     expect((yuga() as unknown as Record<string, unknown>)["isLeapYear"]).toBeUndefined();
 
-    yuga.extend(isLeapYear);
+    const extended = yuga.with(isLeapYear);
 
-    expect(yuga("2024-05-15").isLeapYear()).toBe(true);
-    expect(Yuga.prototype.isLeapYear).toBeTypeOf("function");
-    expect(yuga(0).isLeapYear()).toBe(false);
+    expect(extended("2024-05-15").isLeapYear()).toBe(true);
+    expect(Object.getPrototypeOf(extended().constructor.prototype)).toBe(Yuga.prototype);
+    expect(extended(0).isLeapYear()).toBe(false);
+    expect((yuga() as unknown as Record<string, unknown>)["isLeapYear"]).toBeUndefined();
   });
 
   it("should resolve every import to the one module, in Node.js", () => {
@@ -216,13 +217,12 @@ describe("One copy of core", () => {
         // NOTE: The same module, not a second copy that the URL and the specifier load apart.
         if ((await import(specifier)) !== (await import(url(target(specifier))))) different.push(specifier);
       }
-      // NOTE: An extension installed from the subpath changes the instances of core loaded by its URL.
+      // NOTE: A factory made from the subpath has an addon from the subpath, on the core loaded by its URL.
       const byUrl = await import(url("dist/index.js"));
       const bySubpath = await import("yugajs");
       const { isLeapYear } = await import("yugajs/addons/is-leap-year");
       const before = typeof byUrl.yuga().isLeapYear;
-      bySubpath.yuga.extend(isLeapYear);
-      const extended = [before === "undefined", byUrl.yuga("2024-05-15").isLeapYear(), byUrl.Yuga === bySubpath.Yuga];
+      const extended = [before === "undefined", bySubpath.yuga.with(isLeapYear)("2024-05-15").isLeapYear(), byUrl.Yuga === bySubpath.Yuga];
       console.log(JSON.stringify({ unresolved, different, extended }));
     `);
 

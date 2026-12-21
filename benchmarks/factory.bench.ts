@@ -1,4 +1,5 @@
 import utc from "dayjs/plugin/utc.js";
+import { defineAddon } from "yugajs";
 import { describe, test } from "vitest";
 import { batch, dateFns, fixtures, instances, libraries } from "./libraries.js";
 
@@ -6,6 +7,8 @@ const { yuga, DateTime, dayjs, moment } = libraries;
 const { TZDate, fromUnixTime } = dateFns;
 const { date } = fixtures;
 const extension = () => {};
+const addon = defineAddon<undefined>(() => {});
+const withExtension = yuga.with(addon);
 
 dayjs.extend(utc);
 
@@ -44,33 +47,19 @@ describe("Factory", () => {
   );
 
   test(
-    "extend (installed already) (×100)",
+    "with (an addon installed already) (×100)",
     batch({
-      yugajs: () => yuga.extend(extension),
+      yugajs: () => withExtension.with(addon),
       dayjs: () => dayjs.extend(extension),
     })
   );
 
   test(
-    "extend (first install) (×100)",
+    "with (first install) (×100)",
     batch({
-      // NOTE: A new extension every time, each is installed once.
-      yugajs: () => yuga.extend(() => {}),
+      // NOTE: A new addon every time, each makes a new factory.
+      yugajs: () => yuga.with(defineAddon<undefined>(() => {})),
       dayjs: () => dayjs.extend(() => {}),
-    })
-  );
-
-  test(
-    "plug (first install) (×100)",
-    batch({
-      yugajs: () => yuga.plug(() => {}),
-    })
-  );
-
-  test(
-    "plug (installed already) (×100)",
-    batch({
-      yugajs: () => yuga.plug(extension),
     })
   );
 

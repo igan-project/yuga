@@ -5,7 +5,7 @@ contact_links:
     about: How to do something with yugajs, or why it behaves the way it does.
   - name: Idea
     url: https://github.com/igan-project/yuga/discussions/categories/ideas
-    about: Features and plugins to discuss before an issue.
+    about: Features and addons to discuss before an issue.
   - name: Security vulnerability
     url: https://github.com/igan-project/yuga/security/advisories/new
     about: Report it privately, never in a public issue.

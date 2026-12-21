@@ -2,7 +2,7 @@ import { test } from "vitest";
 import { yuga } from "yugajs";
 import { round } from "yugajs/addons/round";
 
-yuga.extend(round);
+yuga.with(round);
 
 const day = yuga();
 

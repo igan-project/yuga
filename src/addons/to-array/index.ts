@@ -1,4 +1,4 @@
-import type { yuga } from "yugajs";
+import { defineAddon, type yuga, type Addon } from "yugajs";
 
 declare module "yugajs" {
   export namespace yuga {
@@ -15,8 +15,8 @@ declare module "yugajs" {
 /**
  * Adds `toArray()`. `yugajs/addons/to-array`.
  */
-export const toArray: yuga.Extension<undefined> = (_, Yuga) => {
-  Yuga.prototype.toArray = function (this: yuga.Yuga) {
+export const toArray: Addon<undefined> = defineAddon<undefined>((_, Class) => {
+  Class.prototype.toArray = function (this: yuga.Yuga) {
     return [this.y, this.M, this.D, this.h, this.m, this.s, this.ms];
   };
-};
+});

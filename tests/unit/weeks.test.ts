@@ -1,7 +1,7 @@
 import { chronology } from "@/addons/chronology/index.js";
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 import { weeks } from "@/addons/weeks/index.js";
-import { yuga } from "@/index.js";
+import { yuga as base } from "@/index.js";
 import { weekYear as weekYearOf } from "@/helpers/index.js";
 import dayjs from "dayjs";
 import ar from "dayjs/locale/ar.js";
@@ -36,9 +36,7 @@ dayjs.extend(weekOfYear);
 dayjs.extend(weekYear);
 dayjs.extend(weekday);
 // NOTE: `weeks` first, `custom-parse-format` second (`custom-parse-format.test.ts` has the other order).
-yuga.extend(weeks);
-yuga.extend(customParseFormat);
-yuga.extend(chronology);
+const yuga = base.with(weeks, customParseFormat, chronology);
 
 /**
  * Compares the week extension against Day.js's `weekday`, `isoWeek`, `weekYear` and

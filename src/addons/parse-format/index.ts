@@ -1,4 +1,4 @@
-import type { yuga as yugaType } from "yugajs";
+import { defineAddon, type yuga as yugaType, type Addon } from "yugajs";
 
 declare module "yugajs" {
   export namespace yuga {
@@ -95,11 +95,11 @@ const dateOf = (letters: string, numbers: string[], separator: string) =>
  * ```ts
  * import { parseFormat } from "yugajs/addons/parse-format";
  *
- * yuga.plug(parseFormat);
+ * yuga.with(parseFormat);
  * yuga.parseFormat("2014-09-04T01:20:28+02:00"); // "YYYY-MM-DDTHH:mm:ssZ"
  * ```
  */
-export const parseFormat: yugaType.Plugin<undefined> = (_, yuga) => {
+export const parseFormat: Addon<undefined> = defineAddon<undefined>((_, __, yuga) => {
   yuga.parseFormat = (input, options) => {
     // NOTE: `null` options are none, and text that isn't a string or a number is empty.
     const { preferredOrder, locale } = options ?? {};
@@ -393,4 +393,4 @@ export const parseFormat: yugaType.Plugin<undefined> = (_, yuga) => {
     // NOTE: Brackets and `T` don't make a date.
     return /[A-Za-z]/.test(format.replace(/\[[^\]]*]|T/g, "")) ? format : null;
   };
-};
+});

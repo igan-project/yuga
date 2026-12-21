@@ -2,7 +2,7 @@ import { test } from "vitest";
 import { yuga } from "yugajs";
 import { objectSupport } from "yugajs/addons/object-support";
 
-yuga.extend(objectSupport);
+yuga.with(objectSupport);
 
 const values: yuga.UnitValues = { year: 2024, M: 4, date: 15, hours: 10 };
 const object: yuga.ExpandableParsable["object"] = values;

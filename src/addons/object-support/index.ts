@@ -1,4 +1,4 @@
-import { Yuga, type yuga as yugaType, yuga } from "yugajs";
+import { defineAddon, type yuga as yugaType, type Addon } from "yugajs";
 
 declare module "yugajs" {
   export namespace yuga {
@@ -75,20 +75,20 @@ const each = (
  * the same as Day.js. Years 0-99 stay as written, Day.js reads them as 19xx (but `year: 0` is the
  * current year, also the same).
  */
-export const objectSupport: yugaType.Extension<undefined> = () => {
-  yuga.$.handlers.set(Object, {
+export const objectSupport: Addon<undefined> = defineAddon<undefined>((_, Class, factory) => {
+  factory.$.handlers.set(Object, {
     parse(config, timeZone) {
       const parsable = <yugaType.UnitValues>config.parsable;
       const keys = Object.keys(parsable);
 
       // NOTE: An empty object is now, the same as `undefined`.
-      if (!keys.length) return yuga.$.parse({ ...config, parsable: undefined }, timeZone);
+      if (!keys.length) return factory.$.parse({ ...config, parsable: undefined }, timeZone);
 
       const values: Partial<Record<string, number>> = {};
 
       for (const key of keys) {
         // NOTE: `day` and `d` are the date inside objects (Day.js renames `date` to `day`).
-        const unit = yuga.$.unit(key);
+        const unit = factory.$.unit(key);
 
         if (unit) values[unit === "d" ? "D" : unit] = (<Record<string, number>>parsable)[key];
       }
@@ -97,9 +97,9 @@ export const objectSupport: yugaType.Extension<undefined> = () => {
       // falsy values are missing (`year: 0` is the current year), the date and month depend on each
       // other. The values are ISO's, the current ones too (the ISO date in another calendar, see
       // `yugajs/addons/chronology`).
-      const now = (): number[] => yuga.$.isoWallOf(Yuga.create(Date.now(), timeZone));
+      const now = (): number[] => factory.$.isoWallOf(Class.create(Date.now(), timeZone));
       const { y: year, M: month, D: day } = values;
-      return yuga.$.fromWall(
+      return factory.$.fromWall(
         [
           year || now()[0]!,
           month! >= 0 ? month! : !year && !day ? now()[1]! : 0,
@@ -120,4 +120,4 @@ export const objectSupport: yugaType.Extension<undefined> = () => {
     set: (instance, values: yugaType.UnitValues) =>
       each(instance, values, (chain, number, key) => chain.set(key, number), 1),
   });
-};
+});

@@ -2,7 +2,7 @@ import { test } from "vitest";
 import { yuga } from "yugajs";
 import { chronology } from "yugajs/addons/chronology";
 
-yuga.extend(chronology);
+yuga.with(chronology);
 
 const day = yuga("2024-05-15");
 

@@ -2,16 +2,14 @@
 // `until(…).total({ unit, relativeTo })`, the oracle: random pairs of epochs anywhere in the range,
 // pairs a few days or months apart, DST days, month ends, and the ends of the range.
 import { chronology } from "@/addons/chronology/index.js";
-import { yuga } from "@/index.js";
+import { yuga as base } from "@/index.js";
 import { test } from "@fast-check/vitest";
 import * as fc from "fast-check";
 import { Temporal as Oracle } from "temporal-polyfill/implementation";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import * as arb from "./arbitraries.js";
 
-beforeAll(() => {
-  yuga.extend(chronology);
-});
+const yuga = base.with(chronology);
 
 const units = ["day", "week", "month", "quarter", "year"] as const;
 

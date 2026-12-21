@@ -1,4 +1,4 @@
-import type { yuga } from "./index.js";
+import type { Yuga, yuga } from "./index.js";
 
 /**
  * NOTE: The purpose of these functions is to minimize the overall size of the library. They are not
@@ -7,10 +7,16 @@ import type { yuga } from "./index.js";
  */
 
 /**
- * The hooks of `yugajs/addons/chronology` (`yuga.$.calendar`), each unset until it is installed,
- * see their declaration, and the global chronology (ISO until the extension sets another).
+ * The class of an instance, its factory's (see `yuga.with`).
  */
-export const calendar: yuga.Utils["calendar"] = { id: "iso8601" };
+export const classOf = (instance: yuga.Yuga): typeof Yuga => <typeof Yuga>instance.constructor;
+
+/**
+ * The hooks of `yugajs/addons/chronology` of an instance's factory (`yuga.$.calendar`), each unset
+ * until it is installed, see their declaration.
+ */
+export const calendarOf = (instance: yuga.Yuga): yuga.Utils["calendar"] =>
+  classOf(instance).$.calendar;
 
 /**
  * Checks if the provided value is undefined.
@@ -628,7 +634,8 @@ export const wallEpoch = (
   wall: Wall,
   zone: string | undefined,
   prefer?: yuga.Yuga
-): number => calendar.fromWall?.(instance, wall, zone, prefer) ?? fromWall(wall, zone, prefer);
+): number =>
+  calendarOf(instance).fromWall?.(instance, wall, zone, prefer) ?? fromWall(wall, zone, prefer);
 
 /**
  * 1 in a leap year, 0 in a common one, for a whole year (any year, 0-99 and negative ones

@@ -2,7 +2,7 @@ import { test } from "vitest";
 import { yuga } from "yugajs";
 import { pluralGetSet } from "yugajs/addons/plural-get-set";
 
-yuga.extend(pluralGetSet);
+yuga.with(pluralGetSet);
 
 const day = yuga();
 

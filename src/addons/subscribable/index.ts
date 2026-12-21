@@ -1,4 +1,4 @@
-import { yuga } from "yugajs";
+import { defineAddon, type yuga, type Addon } from "yugajs";
 import {
   notify,
   observableKeys,
@@ -97,7 +97,12 @@ interface State {
 /**
  * Adds the subscriptions to an instance, wrapping its methods the first time.
  */
-const attach = (states: WeakMap<object, State>, that: yuga.Yuga, entries: Entry[]): State => {
+const attach = (
+  factory: yuga.Factory,
+  states: WeakMap<object, State>,
+  that: yuga.Yuga,
+  entries: Entry[]
+): State => {
   let state = states.get(that);
 
   if (!state) {
@@ -139,7 +144,7 @@ const attach = (states: WeakMap<object, State>, that: yuga.Yuga, entries: Entry[
             try {
               const result = method.apply(this, args);
 
-              if (result !== this && yuga.isYuga(result)) {
+              if (result !== this && factory.isYuga(result)) {
                 // NOTE: A snapshot, a subscriber added by a subscriber (it pushes onto the
                 // instance's list) is for the next notification, and can't make this one endless.
                 const active = own.entries.filter((entry) => entry.on);
@@ -153,7 +158,8 @@ const attach = (states: WeakMap<object, State>, that: yuga.Yuga, entries: Entry[
 
                 // NOTE: Without a deep subscription the result is left alone, with no wrappers.
                 // A frozen result can't take them.
-                if (deep.length && Object.isExtensible(result)) attach(states, result, deep);
+                if (deep.length && Object.isExtensible(result))
+                  attach(factory, states, result, deep);
               }
 
               return result;
@@ -185,7 +191,7 @@ function observable(this: yuga.Yuga) {
  * NOTE: The prototype's methods are not patched, so an instance nobody subscribed to costs nothing.
  * Subscribing wraps the methods on that instance only.
  */
-export const subscribable: yuga.Extension<undefined> = (_, yugaClass) => {
+export const subscribable: Addon<undefined> = defineAddon<undefined>((_, yugaClass, factory) => {
   const states = new WeakMap<object, State>();
 
   Object.assign(yugaClass.prototype, {
@@ -204,7 +210,7 @@ export const subscribable: yuga.Extension<undefined> = (_, yugaClass) => {
       // stop function does nothing.
       if (!Object.isExtensible(this)) return stopper(() => {});
 
-      const state = attach(states, this, [entry]);
+      const state = attach(factory, states, this, [entry]);
 
       return stopper(() => {
         entry.on = false;
@@ -216,4 +222,4 @@ export const subscribable: yuga.Extension<undefined> = (_, yugaClass) => {
   });
 
   for (const key of readObservableKeys()) Object.assign(yugaClass.prototype, { [key]: observable });
-};
+});

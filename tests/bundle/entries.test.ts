@@ -1,4 +1,4 @@
-import { yuga } from "yugajs";
+import { type Addon, yuga as base } from "yugajs";
 import { describe, expect, it } from "vitest";
 import { addons } from "./helpers.js";
 
@@ -7,32 +7,26 @@ import { addons } from "./helpers.js";
 // token, a unit, a locale key) the `src` tests can't see, so each one checks a result its unit tests
 // assert, in UTC or a fixed zone so the system's time zone doesn't matter.
 //
-// NOTE: They install on one core, in this order (a test file has its own copy of the modules), none of
-// them depends on another being installed first.
+// NOTE: They install on one factory, in this order (a test file has its own copy of the modules), none
+// of them depends on another being installed first.
 
 type Module = Record<string, unknown>;
 
+let yuga = base;
+
 const tested = new Set<string>();
-
-const extension = async (name: string, install: string) => {
-  const module = <Module>await import(/* @vite-ignore */ `yugajs/addons/${name}`);
-
-  expect(module[install], `${name} exports ${install}`).toBeTypeOf("function");
-  tested.add(name);
-  yuga.extend(<yuga.Extension<undefined>>module[install]);
-
-  return module;
-};
 
 const plugin = async (name: string, install: string) => {
   const module = <Module>await import(/* @vite-ignore */ `yugajs/addons/${name}`);
 
   expect(module[install], `${name} exports ${install}`).toBeTypeOf("function");
   tested.add(name);
-  yuga.plug(<yuga.Plugin<undefined>>module[install]);
+  yuga = yuga.with(<Addon<undefined>>module[install]);
 
   return module;
 };
+
+const extension = plugin;
 
 // NOTE: `yuga.utc("…")` and `yuga.tz` instead of the system's zone.
 const utc = (input: string) => yuga.utc(input);
@@ -168,7 +162,7 @@ describe("Extensions", () => {
       names: () => ({ months: Array.from({ length: 10 }, (_, at) => `Decade ${at + 1}`) }),
     };
 
-    yuga.extend(<yuga.Extension<unknown>>module["customChronology"], {
+    yuga = yuga.with(<Addon<unknown>>module["customChronology"], {
       calendars: { decimal: calendar },
     });
 
@@ -254,7 +248,7 @@ describe("Extensions", () => {
   });
 
   it("locale-data: the instance's locale data", async () => {
-    await extension("locale-data", "localeDataExtension");
+    await extension("locale-data", "localeData");
 
     const data = yuga().localeData();
 

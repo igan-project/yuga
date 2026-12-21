@@ -4,7 +4,7 @@ import { pluralGetSet } from "@/addons/plural-get-set/index.js";
 import { toArray } from "@/addons/to-array/index.js";
 import { toObject } from "@/addons/to-object/index.js";
 import { weeks } from "@/addons/weeks/index.js";
-import { Yuga, yuga } from "@/index.js";
+import { type yuga as Types, yuga as base } from "@/index.js";
 import dayjs from "dayjs";
 import dayOfYearPlugin from "dayjs/plugin/dayOfYear.js";
 import isLeapYearPlugin from "dayjs/plugin/isLeapYear.js";
@@ -17,6 +17,10 @@ import toObjectPlugin from "dayjs/plugin/toObject.js";
 import utc from "dayjs/plugin/utc.js";
 import { describe, expect, it } from "vitest";
 
+const yuga = base.with(weeks, dayOfYear, isLeapYear, toArray, toObject, pluralGetSet);
+// NOTE: The class of the factory's instances, the root class has none of its addons.
+const Yuga = <Types.YugaClass>yuga().constructor;
+
 dayjs.extend(utc);
 dayjs.extend(timezone);
 dayjs.extend(isoWeekPlugin);
@@ -26,12 +30,6 @@ dayjs.extend(isLeapYearPlugin);
 dayjs.extend(toArrayPlugin);
 dayjs.extend(toObjectPlugin);
 dayjs.extend(pluralGetSetPlugin);
-yuga.extend(weeks);
-yuga.extend(dayOfYear);
-yuga.extend(isLeapYear);
-yuga.extend(toArray);
-yuga.extend(toObject);
-yuga.extend(pluralGetSet);
 
 /**
  * Compares the helper extensions against Day.js's `dayOfYear`, `isLeapYear`, `toArray`, `toObject`

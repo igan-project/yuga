@@ -4,7 +4,7 @@ import { iso } from "@/addons/iso/index.js";
 import { localizedFormat } from "@/addons/localized-format/index.js";
 import { objectSupport } from "@/addons/object-support/index.js";
 import { preParsePostFormat } from "@/addons/pre-parse-post-format/index.js";
-import { Yuga, yuga } from "@/index.js";
+import { defineAddon, Yuga, yuga as root, type Addon, type yuga as yugaType } from "@/index.js";
 
 import { duration } from "@/addons/duration/index.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -20,37 +20,32 @@ const names = [
 
 type Name = (typeof names)[number];
 
-/**
- * Each extension's install, called directly: `yuga.extend` installs once.
- */
-const installers: Record<Name, () => void> = {
-  arraySupport: () => arraySupport(undefined, Yuga, yuga),
-  objectSupport: () => objectSupport(undefined, Yuga, yuga),
-  preParsePostFormat: () => preParsePostFormat(undefined, Yuga, yuga),
-  localizedFormat: () => localizedFormat(undefined, Yuga, yuga),
-  duration: () => duration(undefined, yuga, Yuga),
-  customParseFormat: () => customParseFormat(undefined, Yuga, yuga),
+const addons = {
+  arraySupport,
+  objectSupport,
+  preParsePostFormat,
+  localizedFormat,
+  duration,
+  customParseFormat,
 };
 
+let yuga = root;
+
 /**
- * Removes every hook the extensions set, then installs the extensions in `order`.
- *
- * NOTE: The same module instance throughout, `vi.resetModules` doesn't run modules again in the
- * browser project.
+ * An addon installed on the current factory itself, after what is set on it.
+ */
+const direct = (addon: Addon<undefined>): void =>
+  addon(undefined, <yugaType.YugaClass>yuga().constructor, yuga);
+
+/**
+ * A factory with the addons installed in `order`, whatever the order the hooks compose the same.
  */
 const install = (order: readonly Name[]): void => {
-  yuga.$.handlers.clear();
-  delete yuga.$.preparse;
-  delete yuga.$.parseFormat;
-  delete yuga.$.postformat;
-  delete yuga.$.parseFormatted;
-  delete yuga.$.parseString;
-  delete yuga.$.zoneOf;
-  delete yuga.$.parseTokens;
-  delete (<{ tokensMap?: unknown }>yuga.$).tokensMap;
-  delete (<Partial<typeof yuga.$>>yuga.$).parseTwoDigitYear;
-
-  for (const name of order) installers[name]();
+  // NOTE: Always a new factory, so the hooks a test sets are its own.
+  yuga = root.with(
+    defineAddon<undefined>(() => {}),
+    ...order.map((name) => addons[name])
+  );
 };
 
 /**
@@ -218,7 +213,7 @@ describe("core hooks", () => {
 
     install(names);
 
-    expect(Yuga.prototype.set).toBe(set);
+    expect(yuga().constructor.prototype.set).toBe(set);
     expect(yuga.$.handlers.get(Object)?.set).toBeTypeOf("function");
     expect(yuga("2024-05-15T10:20:30").set({ hour: 1, minute: 2 }).format("HH:mm:ss")).toBe(
       "01:02:30"
@@ -235,8 +230,8 @@ describe("core hooks", () => {
       ) {}
     }
 
-    const handler = vi.fn<(instance: yuga.Yuga, time: Time) => yuga.Yuga>((instance, time) =>
-      instance.set("hour", time.hour).set("minute", time.minute)
+    const handler = vi.fn<(instance: yugaType.Yuga, time: Time) => yugaType.Yuga>(
+      (instance, time) => instance.set("hour", time.hour).set("minute", time.minute)
     );
     const instance = yuga("2024-05-15T10:20:30");
     const time = new Time(7, 45);
@@ -349,9 +344,9 @@ describe("core hooks", () => {
   });
 });
 
-const installIso = (): void => iso(undefined, Yuga, yuga);
+const installIso = (): void => direct(iso);
 
-const identity: NonNullable<yuga.Utils["preparse"]> = (input) => input;
+const identity: NonNullable<yugaType.Utils["preparse"]> = (input) => input;
 
 /**
  * An extension of the test's own that reads and writes dates with slashes, on top of the hooks
@@ -380,7 +375,6 @@ const short = (): void =>
   );
 
 describe("yuga.$.hook", () => {
-  const { parse } = yuga.$;
   const seen: unknown[] = [];
 
   /**
@@ -391,7 +385,7 @@ describe("yuga.$.hook", () => {
     yuga.$.hook(
       "parseString",
       (previous) =>
-        function (this: yuga.Utils, input, config, timeZone) {
+        function (this: yugaType.Utils, input, config, timeZone) {
           seen.push(this);
 
           return input.startsWith("tokyo ")
@@ -414,7 +408,7 @@ describe("yuga.$.hook", () => {
   });
 
   it("should pass undefined as the previous hook when none is set", () => {
-    const wrap = vi.fn<(previous: yuga.Utils["preparse"]) => typeof identity>(() => identity);
+    const wrap = vi.fn<(previous: yugaType.Utils["preparse"]) => typeof identity>(() => identity);
 
     yuga.$.hook("preparse", wrap);
 
@@ -426,6 +420,8 @@ describe("yuga.$.hook", () => {
     ["iso first", [installIso, tokyo]],
     ["iso last", [tokyo, installIso]],
   ])("should chain parseString and zoneOf with iso's, %s", (_, order) => {
+    const { parse } = yuga.$;
+
     for (const add of order) add();
 
     // NOTE: `iso`'s own strings: a week date (it calls `this.parse`), an annotation (`zoneOf` calls
@@ -505,11 +501,11 @@ describe("yuga.$.hook", () => {
     (position) => {
       registerLocale();
 
-      if (position === "first") installers.preParsePostFormat();
+      if (position === "first") direct(preParsePostFormat);
 
       slashes();
 
-      if (position === "last") installers.preParsePostFormat();
+      if (position === "last") direct(preParsePostFormat);
 
       const instance = yuga("٢٠٢٤/٠٥/١٥", { locale: "hooks" });
 
@@ -520,9 +516,9 @@ describe("yuga.$.hook", () => {
   );
 
   it("should compose parseFormat, localized-format expands the format of the previous hook", () => {
-    installers.customParseFormat();
+    direct(customParseFormat);
     short();
-    installers.localizedFormat();
+    direct(localizedFormat);
 
     expect(yuga("05/15/2024", "short").valueOf()).toBe(new Date(2024, 4, 15).getTime());
     expect(yuga("05/15/2024 10:20 AM", "L LT").valueOf()).toBe(
@@ -531,7 +527,7 @@ describe("yuga.$.hook", () => {
 
     // NOTE: The other way around nothing expands the `L` it writes, the order is the caller's.
     delete yuga.$.parseFormat;
-    installers.localizedFormat();
+    direct(localizedFormat);
     short();
 
     expect(yuga("05/15/2024", "short").isValid()).toBe(false);

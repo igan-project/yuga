@@ -1,4 +1,4 @@
-import { yuga } from "yugajs";
+import { defineAddon, type Addon } from "yugajs";
 
 declare module "yugajs" {
   export namespace yuga {
@@ -26,17 +26,17 @@ declare module "yugajs" {
  * object that has them. Unlike Day.js, `fromNow` and `toNow` (`relativeTime`) don't apply
  * `postformat`.
  */
-export const preParsePostFormat: yuga.Extension<undefined> = () => {
+export const preParsePostFormat: Addon<undefined> = defineAddon<undefined>((_, __, factory) => {
   // NOTE: Both compose with the hooks of other extensions (`hook`), the locale's rewrites what the
   // one set before returns.
-  yuga.$.hook("preparse", (previous) => (input, config) => {
+  factory.$.hook("preparse", (previous) => (input, config) => {
     input = previous?.(input, config) ?? input;
 
-    return yuga.$.localeOf(config).preparse?.(input) ?? input;
+    return factory.$.localeOf(config).preparse?.(input) ?? input;
   });
-  yuga.$.hook("postformat", (previous) => (output, instance) => {
+  factory.$.hook("postformat", (previous) => (output, instance) => {
     output = previous?.(output, instance) ?? output;
 
-    return yuga.$.localeOf(instance).postformat?.(output) ?? output;
+    return factory.$.localeOf(instance).postformat?.(output) ?? output;
   });
-};
+});

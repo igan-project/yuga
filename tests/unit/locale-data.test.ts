@@ -1,6 +1,7 @@
+// cspell:ignore Januar
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 import { localizedFormat } from "@/addons/localized-format/index.js";
-import { yuga } from "@/index.js";
+import { yuga as base } from "@/index.js";
 import { localeData } from "@/addons/locale-data/index.js";
 import dayjs from "dayjs";
 import "dayjs/locale/de.js";
@@ -9,9 +10,9 @@ import "dayjs/locale/ru.js";
 import dayjsLocaleData from "dayjs/plugin/localeData.js";
 import dayjsLocalizedFormat from "dayjs/plugin/localizedFormat.js";
 import dayjsUpdateLocale from "dayjs/plugin/updateLocale.js";
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-yuga.extend(customParseFormat);
+const yuga = base.with(customParseFormat, localizedFormat, localeData);
 
 dayjs.extend(dayjsLocalizedFormat);
 dayjs.extend(dayjsLocaleData);
@@ -20,11 +21,6 @@ dayjs.extend(dayjsUpdateLocale);
 const locales = ["en", "fr", "de", "ru"];
 const names = ["months", "monthsShort", "weekdays", "weekdaysShort", "weekdaysMin"] as const;
 const date = "2024-05-15T10:20:30";
-
-beforeAll(() => {
-  yuga.extend(localizedFormat);
-  yuga.plug(localeData);
-});
 
 /**
  * The registered locales of both libraries, set back after each test: `updateLocale` replaces
@@ -428,7 +424,23 @@ describe("Mutation gaps of longDateFormat and meridiem", () => {
   });
 
   it("should give PM at noon on a locale without a meridiem", () => {
-    const locale: yuga.Locale = { name: "no-meridiem", months: [], weekdays: [], ordinal: String };
+    const locale: base.Locale = { name: "no-meridiem", months: [], weekdays: [], ordinal: String };
     expect(yuga().locale(locale).localeData().meridiem(12, 0, false)).toBe("PM");
+  });
+});
+
+describe("Factories", () => {
+  it("should read the locale of the factory the data was made by", () => {
+    const first = base.with(localeData);
+    const second = base.with(localeData);
+
+    first.locale("fr");
+    second.locale("de");
+
+    expect(first.months()[0]).toBe("janvier");
+    expect(second.months()[0]).toBe("Januar");
+    expect(first("2024-05-15").localeData().months()[0]).toBe("janvier");
+    expect(second("2024-05-15").localeData().months()[0]).toBe("Januar");
+    expect(first("2024-05-15").locale("de").localeData().months()[0]).toBe("Januar");
   });
 });

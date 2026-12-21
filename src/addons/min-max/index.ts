@@ -1,12 +1,12 @@
-import type { yuga as yugaType } from "yugajs";
+import { defineAddon, type yuga as yugaType, type Addon } from "yugajs";
 
 declare module "yugajs" {
   export namespace yuga {
     export interface Factory {
       /**
-       * The earliest of the instances (or parsables), the same object that was passed in (the first
-       * one on ties). `null` with no input, and an invalid instance as soon as one input is
-       * invalid.
+       * The earliest of the instances (or parsables), the same object that was passed in for an
+       * instance of the factory (the first one on ties). `null` with no input, and an invalid
+       * instance as soon as one input is invalid.
        *
        * NOTE: Parsables are a yugajs addition, Day.js's `minMax` throws on non-instances.
        */
@@ -14,19 +14,19 @@ declare module "yugajs" {
       min(instances: yugaType.Parsable[]): yugaType.Yuga | null;
 
       /**
-       * The latest of the instances (or parsables), the same object that was passed in (the first
-       * one on ties). `null` with no input, and an invalid instance as soon as one input is
-       * invalid.
+       * The latest of the instances (or parsables), the same object that was passed in for an
+       * instance of the factory (the first one on ties). `null` with no input, and an invalid
+       * instance as soon as one input is invalid.
        */
       max(...instances: yugaType.Parsable[]): yugaType.Yuga | null;
       max(instances: yugaType.Parsable[]): yugaType.Yuga | null;
 
       /**
-       * The middle instance by time, the same object that was passed in. With an even count it's
-       * the earlier of the two middle ones (so it's always one of the inputs), and the first one on
-       * ties (equal instances keep their input order, so the middle one of three equal inputs is
-       * the second). `null` with no input, and an invalid instance as soon as one input is
-       * invalid.
+       * The middle instance by time, the same object that was passed in for an instance of the
+       * factory. With an even count it's the earlier of the two middle ones (so it's always one of
+       * the inputs), and the first one on ties (equal instances keep their input order, so the
+       * middle one of three equal inputs is the second). `null` with no input, and an invalid
+       * instance as soon as one input is invalid.
        */
       median(...instances: yugaType.Parsable[]): yugaType.Yuga | null;
       median(instances: yugaType.Parsable[]): yugaType.Yuga | null;
@@ -43,8 +43,10 @@ const listOf = (args: unknown[]) =>
 /**
  * Min / max / median of instances, Day.js's `minMax` plugin plus `median`.
  */
-export const minMax: yugaType.Plugin<undefined> = (_, yuga) => {
-  const instanceOf = (item: yugaType.Parsable) => (yuga.isYuga(item) ? item : yuga(item));
+export const minMax: Addon<undefined> = defineAddon<undefined>((_, Class, yuga) => {
+  // NOTE: An instance of another factory is copied into this one, the result belongs to it.
+  const instanceOf = (item: yugaType.Parsable) =>
+    item instanceof Class ? <yugaType.Yuga>item : yuga(item);
 
   /**
    * The earliest (`-1`) or latest (`1`) one, `null` when there are none. Like Day.js, the last
@@ -84,4 +86,4 @@ export const minMax: yugaType.Plugin<undefined> = (_, yuga) => {
       null
     );
   };
-};
+});

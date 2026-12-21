@@ -5,13 +5,13 @@ import { recurrence } from "yugajs/addons/recurrence";
 import { afterAll, describe, test } from "vitest";
 import { compare, libraries } from "./libraries.js";
 
-const { yuga } = libraries;
+const { yuga: base } = libraries;
 // NOTE: Bound once, an import is a getter (see `libraries`), read on every call of a benchmarked
 // function.
 const TemporalRule = RRuleTemporal;
 const ruleFromString = rrulestr;
 
-yuga.plug(recurrence);
+const yuga = base.with(recurrence);
 
 // NOTE: rrule.js has no time zones, its rules are in UTC. rrule-temporal and yugajs expand in New York.
 const zoned = "DTSTART;TZID=America/New_York:20240101T090000\nRRULE:";

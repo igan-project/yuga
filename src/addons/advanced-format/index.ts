@@ -1,4 +1,4 @@
-import { yuga } from "yugajs";
+import { defineAddon, type yuga, type Addon } from "yugajs";
 import { weekYear } from "../../helpers/week-year.js";
 
 /**
@@ -6,8 +6,8 @@ import { weekYear } from "../../helpers/week-year.js";
  */
 // NOTE: The same as `localeWeek` of `yugajs/addons/weeks`, duplicated because importing that module
 // would load the whole addon for a small function.
-const localeWeek = (instance: yuga.Yuga, locale: yuga.Locale): number =>
-  yuga.$.weekOfYear(instance, yuga.$.weekStart(locale), yuga.$.yearStart(locale));
+const localeWeek = ({ $ }: yuga.Factory, instance: yuga.Yuga, locale: yuga.Locale): number =>
+  $.weekOfYear(instance, $.weekStart(locale), $.yearStart(locale));
 
 /**
  * Day.js's `advancedFormat` tokens that the core doesn't format (`Q` and `Do` are in the core, `w`,
@@ -19,20 +19,22 @@ const localeWeek = (instance: yuga.Yuga, locale: yuga.Locale): number =>
  * - `gggg` the year of the locale's week, `GGGG` the year of the ISO week.
  * - `z` the short time zone name, `zzz` the long one (always in `en-US`).
  */
-export const advancedFormat: yuga.Extension<undefined> = () => {
-  yuga.$.formatToken("X", ({ $e }) => Math.floor($e / 1e3));
-  yuga.$.formatToken("x", ({ $e }) => $e);
-  yuga.$.formatToken("k", ({ h }) => h || 24);
-  yuga.$.formatToken("kk", ({ h }) => String(h || 24).padStart(2, "0"));
+export const advancedFormat: Addon<undefined> = defineAddon<undefined>((_, __, factory) => {
+  const { $ } = factory;
+
+  $.formatToken("X", ({ $e }) => Math.floor($e / 1e3));
+  $.formatToken("x", ({ $e }) => $e);
+  $.formatToken("k", ({ h }) => h || 24);
+  $.formatToken("kk", ({ h }) => String(h || 24).padStart(2, "0"));
   // NOTE: Day.js-style locales wrap ordinals in brackets (`[20th]`), the same as `Do`.
-  yuga.$.formatToken("wo", (instance, locale) =>
-    String(locale.ordinal(localeWeek(instance, locale), "W")).replace(/^\[|]$/g, "")
+  $.formatToken("wo", (instance, locale) =>
+    String(locale.ordinal(localeWeek(factory, instance, locale), "W")).replace(/^\[|]$/g, "")
   );
-  yuga.$.formatToken("gggg", (instance, locale) =>
-    weekYear(instance, yuga.$.weekStart(locale), yuga.$.yearStart(locale))
+  $.formatToken("gggg", (instance, locale) =>
+    weekYear(instance, $.weekStart(locale), $.yearStart(locale))
   );
-  yuga.$.formatToken("GGGG", (instance) => weekYear(instance, 1, 4));
+  $.formatToken("GGGG", (instance) => weekYear(instance, 1, 4));
   // NOTE: The time zone's name in `en-US`, the same as Day.js (see `offsetName`).
-  yuga.$.formatToken("z", (instance) => instance.offsetName());
-  yuga.$.formatToken("zzz", (instance) => instance.offsetName("long"));
-};
+  $.formatToken("z", (instance) => instance.offsetName());
+  $.formatToken("zzz", (instance) => instance.offsetName("long"));
+});

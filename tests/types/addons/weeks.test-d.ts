@@ -3,7 +3,7 @@ import { yuga } from "yugajs";
 import { weeks } from "yugajs/addons/weeks";
 import { weekYear } from "yugajs/helpers";
 
-yuga.extend(weeks);
+yuga.with(weeks);
 
 const day = yuga();
 

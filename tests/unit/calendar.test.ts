@@ -1,18 +1,15 @@
 // cspell:ignore aujourd demain hier mañana
 import { calendar } from "@/addons/calendar/index.js";
 import { localizedFormat } from "@/addons/localized-format/index.js";
-import { yuga } from "@/index.js";
+import { yuga as base } from "@/index.js";
 import dayjs from "dayjs";
 import dayjsCalendar from "dayjs/plugin/calendar.js";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 dayjs.extend(dayjsCalendar);
 
-beforeAll(() => {
-  // NOTE: Only the expectations use localized formats, `calendar` itself needs none.
-  yuga.extend(calendar);
-  yuga.extend(localizedFormat);
-});
+// NOTE: Only the expectations use localized formats, `calendar` itself needs none.
+const yuga = base.with(calendar, localizedFormat);
 
 afterEach(() => {
   vi.useRealTimers();
@@ -64,11 +61,11 @@ describe("calendar (en, against Day.js)", () => {
     // and the instant, in days, are the oracle of the bucket. The wording is Day.js's.
     const zone = Temporal.Now.timeZoneId();
     for (const day of ["2024-03-10", "2024-03-09", "2024-03-11", "2024-11-03", "2024-11-02"]) {
-      const base = Temporal.PlainDate.from(day).toZonedDateTime(zone);
+      const first = Temporal.PlainDate.from(day).toZonedDateTime(zone);
 
       for (const hours of [-1, 0, 1, 12, 23, 24, 25, 47, 48, 49, 144, 145, 167, 168, 169]) {
         for (const sign of [-1, 1]) {
-          const at = base.add({ hours: sign * hours });
+          const at = first.add({ hours: sign * hours });
 
           for (const ref of [`${day}T12:00:00`, `${day}T00:00:00`, `${day}T23:59:59.999`]) {
             const refStart = Temporal.PlainDateTime.from(ref).toZonedDateTime(zone).startOfDay();
@@ -156,7 +153,7 @@ describe("calendar (en, against Day.js)", () => {
 
     const seen: string[] = [];
     const formats = {
-      sameDay(this: yuga.Yuga, now: yuga.Yuga) {
+      sameDay(this: base.Yuga, now: base.Yuga) {
         seen.push(now.format());
 
         return `same ${this.format("HH")}`;

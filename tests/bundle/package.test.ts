@@ -189,14 +189,14 @@ describe("require", () => {
   });
 
   it("should share one core between `require` and `import`", () => {
-    // NOTE: No dual package hazard, there is one build: an extension installed through `require` is
+    // NOTE: No dual package hazard, there is one build: an addon installed through `require` is
     // installed on the core `import` gives.
     expect(
       required(
         `const { yuga } = require("yugajs");
-         yuga.extend(require("yugajs/addons/is-leap-year").isLeapYear);
+         const extended = yuga.with(require("yugajs/addons/is-leap-year").isLeapYear);
          import("yugajs").then((core) =>
-           console.log(JSON.stringify([core.yuga === yuga, core.yuga.utc("2024-01-01").isLeapYear()]))
+           console.log(JSON.stringify([core.yuga === yuga, extended.utc("2024-01-01").isLeapYear()]))
          )`
       )
     ).toEqual([true, true]);

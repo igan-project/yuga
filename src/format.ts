@@ -71,7 +71,7 @@ const meridiem = (instance: yuga.Yuga, locale: yuga.Locale, isLowercase: boolean
  * Every token and how it formats, Day.js core's plus `Do` and `Q` (Day.js's `advancedFormat`
  * plugin). `yugajs/addons/weeks` adds `w`, `ww`, `W` and `WW`.
  */
-const tokens: Record<string, Token> = {
+const baseTokens: Record<string, Token> = {
   // NOTE: The last 2 digits, with the sign of a negative year like Moment.js (`-1` is `-01`, `-100` is
   // `00`), so a year before 0 doesn't read as one after.
   YY: ({ y }) => (y % 100 < 0 ? "-" : "") + isoYear(y).slice(-2),
@@ -103,8 +103,8 @@ for (const [token, value] of [
   ["m", ({ m }) => m],
   ["s", ({ s }) => s],
 ] as const satisfies [string, (instance: yuga.Yuga) => number][]) {
-  tokens[token] = value;
-  tokens[token + token] = (instance) => pad(value(instance));
+  baseTokens[token] = value;
+  baseTokens[token + token] = (instance) => pad(value(instance));
 }
 
 /**
@@ -123,7 +123,7 @@ const MONTHS_IN_FORMAT = /D[oD]?(\[[^[\]]*]|[.,]?\s)+MMMM?/;
  * `MMM` and `MMMM` of templates with a day before the month (see `MONTHS_IN_FORMAT`), the
  * standalone names when the locale has no others.
  */
-const inDate: Record<string, Token> = {
+const baseInDate: Record<string, Token> = {
   MMM: ({ M }, locale) =>
     locale.$monthsShort?.[M] ?? short(locale.monthsShort, locale.months, M, 3),
   MMMM: ({ M }, locale) => (locale.$months ?? locale.months)[M] ?? "",
@@ -144,98 +144,112 @@ const tokenRegex = (names: string[]): RegExp =>
       .join("|")})`
   );
 
-let REGEX_FORMAT = tokenRegex(Object.keys(tokens));
-
 /**
- * Compiled templates: literal text, and the tokens' formatters. The prototype is `null` so
- * templates such as "constructor" are safe to use.
+ * A formatter with its own tokens and compiled templates: every factory has one, so a token added
+ * in one (see `yuga.$.formatToken`) is no other's.
  */
-let templates: Record<string, (string | Token)[]> = Object.create(null);
+export const createFormat = (): {
+  format: (instance: yuga.Yuga, template: string, locale: yuga.Locale) => string;
+  formatToken: (token: string, formatter: Token, isInDate?: boolean) => Token | null;
+} => {
+  const tokens = { ...baseTokens };
+  const inDate = { ...baseInDate };
+  let REGEX_FORMAT = tokenRegex(Object.keys(tokens));
 
-/**
- * How many templates are compiled, at most 1000: an application that formats with templates without
- * end (`"[order 123] HH:mm"`) would otherwise keep every one of them.
- */
-let compiled = 0;
+  /**
+   * Compiled templates: literal text, and the tokens' formatters. The prototype is `null` so
+   * templates such as "constructor" are safe to use.
+   */
+  let templates: Record<string, (string | Token)[]> = Object.create(null);
 
-/**
- * Adds (or replaces) a format token, see `yuga.$.formatToken`, and returns the one it replaced
- * (`null` for none). Templates compiled before it are dropped, they may have read the token as
- * literal text. An empty name (it would match everywhere), one that isn't a string or a formatter
- * that isn't a function adds nothing.
- */
-export const formatToken = (token: string, formatter: Token, isInDate?: boolean): Token | null => {
-  if (!token || typeof token !== "string" || typeof formatter !== "function") return null;
+  /**
+   * How many templates are compiled, at most 1000: an application that formats with templates
+   * without end (`"[order 123] HH:mm"`) would otherwise keep every one of them.
+   */
+  let compiled = 0;
 
-  // NOTE: The regex is built before the token is stored, a name that can't be compiled (too long
-  // for a regex) leaves the tokens as they were (a replaced token is in the alternation twice, the
-  // same match).
-  try {
-    const next = tokenRegex([...Object.keys(tokens), ...Object.keys(inDate), token]);
+  /**
+   * Adds (or replaces) a format token, see `yuga.$.formatToken`, and returns the one it replaced
+   * (`null` for none). Templates compiled before it are dropped, they may have read the token as
+   * literal text. An empty name (it would match everywhere), one that isn't a string or a formatter
+   * that isn't a function adds nothing.
+   */
+  const formatToken = (token: string, formatter: Token, isInDate?: boolean): Token | null => {
+    if (!token || typeof token !== "string" || typeof formatter !== "function") return null;
 
-    // NOTE: V8 compiles a regex on its first use, so a name too long for it (32,767 characters)
-    // only throws here, not in the constructor.
-    next.test("");
-    REGEX_FORMAT = next;
-  } catch {
-    return null;
-  }
+    // NOTE: The regex is built before the token is stored, a name that can't be compiled (too long
+    // for a regex) leaves the tokens as they were (a replaced token is in the alternation twice, the
+    // same match).
+    try {
+      const next = tokenRegex([...Object.keys(tokens), ...Object.keys(inDate), token]);
 
-  const map = isInDate ? inDate : tokens;
-  const previous = Object.hasOwn(map, token) ? map[token]! : null;
+      // NOTE: V8 compiles a regex on its first use, so a name too long for it (32,767 characters)
+      // only throws here, not in the constructor.
+      next.test("");
+      REGEX_FORMAT = next;
+    } catch {
+      return null;
+    }
 
-  map[token] = formatter;
-  templates = Object.create(null);
-  compiled = 0;
+    const map = isInDate ? inDate : tokens;
+    const previous = Object.hasOwn(map, token) ? map[token]! : null;
 
-  return previous;
-};
-
-/**
- * Splits a template into literal text and the tokens' formatters, and caches them.
- *
- * NOTE: perf, a function of its own so `format` doesn't capture `template` in a closure.
- *
- * NOTE: When the cache is full every template is dropped, the ones still in use are compiled again
- * (the same as `offsetWindows`). Counted here, a cached template costs `format` nothing more.
- */
-const compile = (template: string): (string | Token)[] => {
-  const isInDate = MONTHS_IN_FORMAT.test(template);
-
-  if (++compiled > 1000) {
+    map[token] = formatter;
     templates = Object.create(null);
-    compiled = 1;
-  }
+    compiled = 0;
 
-  return (templates[template] = template
-    .split(REGEX_FORMAT)
-    .map((part, index) =>
-      index % 2
-        ? (isInDate && inDate[part]) || tokens[part] || inDate[part] || part.slice(1, -1)
-        : part
-    ));
-};
+    return previous;
+  };
 
-/**
- * Formats an instance with a template in a locale, Day.js's `format` (see `Yuga#format`).
- *
- * NOTE: Templates are compiled once and cached (see `compile`).
- */
-export const format = (instance: yuga.Yuga, template: string, locale: yuga.Locale): string => {
-  if (!instance.$v) return locale.invalidDate || "Invalid Date";
+  /**
+   * Splits a template into literal text and the tokens' formatters, and caches them.
+   *
+   * NOTE: perf, a function of its own so `format` doesn't capture `template` in a closure.
+   *
+   * NOTE: When the cache is full every template is dropped, the ones still in use are compiled
+   * again (the same as `offsetWindows`). Counted here, a cached template costs `format` nothing
+   * more.
+   */
+  const compile = (template: string): (string | Token)[] => {
+    const isInDate = MONTHS_IN_FORMAT.test(template);
 
-  // NOTE: perf, the default templates (see `Yuga#format`) skip the token loop.
-  if (template === "YYYY-MM-DDTHH:mm:ssZ" || template === "YYYY-MM-DDTHH:mm:ss[Z]") {
-    const { y, M, D, h, m, s } = instance;
+    if (++compiled > 1000) {
+      templates = Object.create(null);
+      compiled = 1;
+    }
 
-    return `${isoYear(y)}-${pad(M + 1)}-${pad(D)}T${pad(h)}:${pad(m)}:${pad(s)}${template[19] === "Z" ? offset(instance, ":") : "Z"}`;
-  }
+    return (templates[template] = template
+      .split(REGEX_FORMAT)
+      .map((part, index) =>
+        index % 2
+          ? (isInDate && inDate[part]) || tokens[part] || inDate[part] || part.slice(1, -1)
+          : part
+      ));
+  };
 
-  const parts = templates[template] ?? compile(template);
-  let result = "";
+  /**
+   * Formats an instance with a template in a locale, Day.js's `format` (see `Yuga#format`).
+   *
+   * NOTE: Templates are compiled once and cached (see `compile`).
+   */
+  const format = (instance: yuga.Yuga, template: string, locale: yuga.Locale): string => {
+    if (!instance.$v) return locale.invalidDate || "Invalid Date";
 
-  for (const part of parts)
-    result += typeof part === "string" ? part : part(instance, locale, format);
+    // NOTE: perf, the default templates (see `Yuga#format`) skip the token loop.
+    if (template === "YYYY-MM-DDTHH:mm:ssZ" || template === "YYYY-MM-DDTHH:mm:ss[Z]") {
+      const { y, M, D, h, m, s } = instance;
 
-  return result;
+      return `${isoYear(y)}-${pad(M + 1)}-${pad(D)}T${pad(h)}:${pad(m)}:${pad(s)}${template[19] === "Z" ? offset(instance, ":") : "Z"}`;
+    }
+
+    const parts = templates[template] ?? compile(template);
+    let result = "";
+
+    for (const part of parts)
+      result += typeof part === "string" ? part : part(instance, locale, format);
+
+    return result;
+  };
+
+  return { format, formatToken };
 };

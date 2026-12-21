@@ -1,11 +1,11 @@
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
-import { yuga } from "@/index.js";
+import { yuga as base } from "@/index.js";
 import dayjs from "dayjs";
 import timezone from "dayjs/plugin/timezone.js";
 import utc from "dayjs/plugin/utc.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-yuga.extend(customParseFormat);
+const yuga = base.with(customParseFormat);
 
 dayjs.extend(utc);
 dayjs.extend(timezone);

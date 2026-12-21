@@ -4,14 +4,14 @@ import { describe, test } from "vitest";
 import { round } from "yugajs/addons/round";
 import { compare, fixtures, libraries } from "./libraries.js";
 
-const { yuga, dayjs } = libraries;
+const { yuga: base, dayjs } = libraries;
 const { date, zone } = fixtures;
 
 // NOTE: yugajs's `round` extension against Temporal's `ZonedDateTime#round` (the same results) and
 // Day.js's `dayjs-plugin-round` (whole units, no increment). Away from a transition yugajs moves the
 // epoch with arithmetic, across one it builds the wall clock (`set`) and resolves it with the
 // cached offsets on either side of the transition.
-yuga.extend(round);
+const yuga = base.with(round);
 
 for (const plugin of [utc, dayjsRound]) dayjs.extend(plugin);
 

@@ -1,4 +1,4 @@
-import type { yuga } from "yugajs";
+import { defineAddon, type yuga, type Addon } from "yugajs";
 
 declare module "yugajs" {
   export namespace yuga {
@@ -18,8 +18,8 @@ declare module "yugajs" {
  * NOTE: Another calendar's leap years come from `yuga.$.calendar.inLeapYear`, read when it's
  * called, so `yugajs/addons/chronology` can be installed before or after.
  */
-export const isLeapYear: yuga.Extension<undefined> = (_, Yuga, { $ }) => {
-  Yuga.prototype.isLeapYear = function (this: yuga.Yuga): boolean {
+export const isLeapYear: Addon<undefined> = defineAddon<undefined>((_, Class, { $ }) => {
+  Class.prototype.isLeapYear = function (this: yuga.Yuga): boolean {
     const { y } = this;
 
     // NOTE: The leap-year test is duplicated in `yugajs/addons/day-of-year` and in the
@@ -27,4 +27,4 @@ export const isLeapYear: yuga.Extension<undefined> = (_, Yuga, { $ }) => {
     // Core's `leapDay` is for whole years, this one is `false` for the `NaN` of an invalid instance.
     return $.calendar.inLeapYear?.(this) ?? ((y % 4 === 0 && y % 100 !== 0) || y % 400 === 0);
   };
-};
+});

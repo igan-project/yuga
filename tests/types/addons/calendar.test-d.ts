@@ -2,7 +2,7 @@ import { test } from "vitest";
 import { yuga } from "yugajs";
 import { calendar, type CalendarFormat, type CalendarFormats } from "yugajs/addons/calendar";
 
-yuga.extend(calendar);
+const factory = yuga.with(calendar);
 
 const format: CalendarFormat = (now) => (now.isValid() ? "[Today]" : "L");
 const formats: CalendarFormats = {
@@ -16,9 +16,9 @@ const formats: CalendarFormats = {
 const locale: yuga.Locale = { ...yuga.en, name: "en-calendar", calendar: formats };
 
 export const text: string[] = [
-  yuga().calendar(),
-  yuga().calendar("2024-05-15", formats),
-  yuga().calendar(undefined, { sameDay: "[Now]" }),
+  factory().calendar(),
+  factory().calendar("2024-05-15", formats),
+  factory().calendar(undefined, { sameDay: "[Now]" }),
 ];
 export { locale };
 

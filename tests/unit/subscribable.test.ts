@@ -1,12 +1,9 @@
 import { subscribable } from "@/addons/subscribable/index.js";
-import { yuga } from "@/index.js";
+import { defineAddon, yuga as root, type yuga as yugaType } from "@/index.js";
 import { interval } from "@/addons/interval/index.js";
-import { afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-beforeAll(() => {
-  yuga.extend(subscribable);
-  yuga.plug(interval);
-});
+const yuga = root.with(subscribable, interval);
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -19,7 +16,7 @@ type Call = [next: string, previous: string];
 /**
  * Subscribes to an instance and collects `[next, previous]` as ISO strings.
  */
-const watch = (day: yuga.Yuga, options?: { deep?: boolean }) => {
+const watch = (day: yugaType.Yuga, options?: { deep?: boolean }) => {
   const calls: Call[] = [];
   const stop = day.subscribe(
     (next, previous) => calls.push([next.toISOString(), previous.toISOString()]),
@@ -31,7 +28,7 @@ const watch = (day: yuga.Yuga, options?: { deep?: boolean }) => {
 
 const replacement = () => "replaced";
 
-const base = () => yuga.utc("2024-05-15T10:00:00.000Z");
+const base = (factory = yuga) => factory.utc("2024-05-15T10:00:00.000Z");
 
 /**
  * Loads fresh copies of the modules, so the observable key is read again.
@@ -44,22 +41,21 @@ const load = async () => {
   const { yuga: fresh } = await import("@/index.js");
   const { subscribable: fresher } = await import("@/addons/subscribable/index.js");
 
-  fresh.extend(fresher);
-
-  return fresh;
+  return fresh.with(fresher);
 };
 
-const addMax = () => {
-  yuga.extend((_, yugaClass) => {
-    Object.assign(yugaClass.prototype, {
-      clamp(this: yuga.Yuga, _min: yuga.Yuga, max: yuga.Yuga) {
-        return max;
-      },
-    });
-  });
-};
+const withMax = () =>
+  yuga.with(
+    defineAddon<undefined>((_, yugaClass) => {
+      Object.assign(yugaClass.prototype, {
+        clamp(this: yugaType.Yuga, _min: yugaType.Yuga, max: yugaType.Yuga) {
+          return max;
+        },
+      });
+    })
+  );
 
-type Clamp = { clamp(min: yuga.Yuga, max: yuga.Yuga): yuga.Yuga };
+type Clamp = { clamp(min: yugaType.Yuga, max: yugaType.Yuga): yugaType.Yuga };
 
 describe("subscribable", () => {
   describe("what notifies", () => {
@@ -96,7 +92,7 @@ describe("subscribable", () => {
 
     it("should pass the instances themselves, and the method still returns its result", () => {
       const day = base();
-      const received: yuga.Yuga[][] = [];
+      const received: yugaType.Yuga[][] = [];
 
       day.subscribe((...args) => received.push(args));
 
@@ -308,7 +304,7 @@ describe("subscribable", () => {
 
     it("should pass an invalid date to next like any other", () => {
       const day = yuga.utc("not a date");
-      const received: yuga.Yuga[] = [];
+      const received: yugaType.Yuga[] = [];
 
       day.subscribe((next) => received.push(next));
 
@@ -320,18 +316,20 @@ describe("subscribable", () => {
     });
 
     it("should notify for a method added by an extension installed after this one", () => {
-      yuga.extend((_, yugaClass) => {
-        Object.assign(yugaClass.prototype, {
-          nextWeekLater(this: yuga.Yuga) {
-            return this.add(1, "week");
-          },
-        });
-      });
+      const factory = yuga.with(
+        defineAddon<undefined>((_, yugaClass) => {
+          Object.assign(yugaClass.prototype, {
+            nextWeekLater(this: yugaType.Yuga) {
+              return this.add(1, "week");
+            },
+          });
+        })
+      );
 
-      const day = base();
+      const day = base(factory);
       const { calls } = watch(day);
 
-      (day as unknown as { nextWeekLater(): yuga.Yuga }).nextWeekLater();
+      (day as unknown as { nextWeekLater(): yugaType.Yuga }).nextWeekLater();
 
       expect(calls).toEqual([["2024-05-22T10:00:00.000Z", "2024-05-15T10:00:00.000Z"]]);
     });
@@ -541,9 +539,8 @@ describe("subscribable", () => {
 
   describe("a result that is frozen or already subscribed", () => {
     it("should not throw for a frozen result with a deep subscription", () => {
-      addMax();
-
-      const day = base();
+      const factory = withMax();
+      const day = base(factory);
       const fn = vi.fn<(...args: unknown[]) => void>();
 
       day.subscribe(fn, { deep: true });
@@ -555,9 +552,7 @@ describe("subscribable", () => {
     });
 
     it("should notify once per call on a result that already has the subscription", () => {
-      addMax();
-
-      const day = base();
+      const day = base(withMax());
       const max = base().add(1, "day");
       const fn = vi.fn<(...args: unknown[]) => void>();
 
@@ -647,32 +642,6 @@ describe("subscribable", () => {
 
       expect(yuga.interval(start, end).isSame(yuga.interval(start, end), "day")).toBe(true);
       expect(endOf).toHaveBeenCalled();
-    });
-  });
-
-  describe("extensions installed after subscribing", () => {
-    it("should run the implementation an extension installed after subscribing", () => {
-      const day = base();
-      const { calls } = watch(day);
-      const prototype = Object.getPrototypeOf(day);
-      const original = Object.getOwnPropertyDescriptor(prototype, "add")!;
-
-      try {
-        yuga.extend((_, yugaClass) => {
-          Object.assign(yugaClass.prototype, {
-            add(this: yuga.Yuga) {
-              return this.clone();
-            },
-          });
-        });
-
-        const result = day.add(1, "day");
-
-        expect(result.toISOString()).toBe("2024-05-15T10:00:00.000Z");
-        expect(calls).toEqual([["2024-05-15T10:00:00.000Z", "2024-05-15T10:00:00.000Z"]]);
-      } finally {
-        Object.defineProperty(prototype, "add", original);
-      }
     });
   });
 
@@ -810,9 +779,7 @@ describe("subscribable", () => {
         Object.defineProperty(Symbol, "observable", { value: observable, configurable: true });
 
         try {
-          fresh.extend(fresher);
-
-          const day = fresh.utc("2024-05-15");
+          const day = fresh.with(fresher).utc("2024-05-15");
           const key = observable as unknown as "@@observable";
 
           expect(day[key]()).toBe(day);
@@ -829,7 +796,7 @@ describe("subscribable", () => {
       const received: string[] = [];
       // NOTE: What RxJS's `from` does: call the method under the key, then `subscribe` it with an
       // observer.
-      const source = (<{ "@@observable"(): yuga.Yuga }>(<unknown>day))["@@observable"]();
+      const source = (<{ "@@observable"(): yugaType.Yuga }>(<unknown>day))["@@observable"]();
       const stop = source.subscribe({
         next: (next) => received.push(next.toISOString()),
       });
@@ -844,30 +811,27 @@ describe("subscribable", () => {
 
   describe("what is wrapped", () => {
     it("should call a subscriber only for a method that returns another instance", () => {
-      onTestFinished(() => {
-        // NOTE: The prototype is shared, nothing is to be left on it.
-        delete (<Record<string, unknown>>Object.getPrototypeOf(base()))["self"];
-        delete (<Record<string, unknown>>Object.getPrototypeOf(base()))["tag"];
-      });
-      yuga.extend((_, yugaClass) => {
-        Object.assign(yugaClass.prototype, {
-          self(this: yuga.Yuga) {
-            return this;
-          },
-          tag(this: yuga.Yuga) {
-            return "tag";
-          },
-        });
-      });
+      const factory = yuga.with(
+        defineAddon<undefined>((_, yugaClass) => {
+          Object.assign(yugaClass.prototype, {
+            self(this: yugaType.Yuga) {
+              return this;
+            },
+            tag(this: yugaType.Yuga) {
+              return "tag";
+            },
+          });
+        })
+      );
 
-      const day = base();
+      const day = base(factory);
       const received: unknown[] = [];
 
       day.subscribe((next) => received.push(next));
 
       // NOTE: Not an instance (a string, a number, a boolean, a date), and the same instance.
-      (<yuga.Yuga & { self(): yuga.Yuga; tag(): string }>day).tag();
-      (<yuga.Yuga & { self(): yuga.Yuga; tag(): string }>day).self();
+      (<yugaType.Yuga & { self(): yugaType.Yuga; tag(): string }>day).tag();
+      (<yugaType.Yuga & { self(): yugaType.Yuga; tag(): string }>day).self();
       day.format();
       day.valueOf();
       day.isValid();
@@ -891,18 +855,16 @@ describe("subscribable", () => {
     });
 
     it("should leave a value that isn't a method as it is", () => {
-      onTestFinished(() => {
-        delete (<Record<string, unknown>>Object.getPrototypeOf(base()))["answer"];
-        delete (<Record<string, unknown>>Object.getPrototypeOf(base()))["lazy"];
-      });
-      yuga.extend((_, yugaClass) => {
-        Object.defineProperties(yugaClass.prototype, {
-          answer: { value: 42, configurable: true, writable: true },
-          lazy: { get: () => "lazy", configurable: true },
-        });
-      });
+      const factory = yuga.with(
+        defineAddon<undefined>((_, yugaClass) => {
+          Object.defineProperties(yugaClass.prototype, {
+            answer: { value: 42, configurable: true, writable: true },
+            lazy: { get: () => "lazy", configurable: true },
+          });
+        })
+      );
 
-      const day = <yuga.Yuga & { answer: number; lazy: string }>base();
+      const day = <yugaType.Yuga & { answer: number; lazy: string }>base(factory);
 
       day.subscribe(() => {});
 

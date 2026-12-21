@@ -19,9 +19,9 @@ const { createRequire } = (<
 
 createRequire(import.meta.url)("moment-duration-format");
 
-const { yuga, moment } = libraries;
+const { yuga: base, moment } = libraries;
 
-yuga.plug(durationFormat);
+const yuga = base.with(durationFormat);
 
 /**
  * The method moment-duration-format adds to Moment.js's durations.

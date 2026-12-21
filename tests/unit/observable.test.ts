@@ -1,10 +1,10 @@
-import { yuga } from "@/index.js";
+import { yuga as base } from "@/index.js";
 import { observable } from "@/addons/observable/index.js";
+import { isBetween } from "@/addons/is-between/index.js";
 import { recurrence } from "@/addons/recurrence/index.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-yuga.plug(recurrence);
-yuga.plug(observable);
+const yuga = base.with(recurrence, observable);
 
 const browser = typeof window !== "undefined";
 const max = 2 ** 31 - 1;
@@ -28,7 +28,7 @@ const at = (iso: string) => vi.setSystemTime(new Date(iso));
 /**
  * Subscribes to a source and collects what it emits as ISO strings.
  */
-const collect = (source: yuga.Source<yuga.Yuga>) => {
+const collect = (source: base.Source<base.Yuga>) => {
   const times: string[] = [];
   const stop = source.subscribe((now) => times.push(now.toISOString()));
 
@@ -36,21 +36,12 @@ const collect = (source: yuga.Source<yuga.Yuga>) => {
 };
 
 /**
- * Loads fresh copies of the modules and installs the plugins in the order given.
+ * A factory with the addons installed in the order given.
  */
-const load = async (...order: ("observable" | "recurrence")[]) => {
-  vi.resetModules();
+const load = (...order: ("observable" | "recurrence")[]) =>
+  order.reduce((factory, name) => factory.with(addons[name]), base);
 
-  const { yuga: fresh } = await import("@/index.js");
-  const modules = {
-    observable: (await import("@/addons/observable/index.js")).observable,
-    recurrence: (await import("@/addons/recurrence/index.js")).recurrence,
-  };
-
-  for (const name of order) fresh.plug(<yuga.Plugin<undefined>>modules[name]);
-
-  return fresh;
-};
+const addons = { observable, recurrence };
 
 describe("observable", () => {
   describe("yuga.every boundaries", () => {
@@ -100,7 +91,7 @@ describe("observable", () => {
     it("should emit instances in the zone of the source, with the global locale", () => {
       at("2024-05-15T10:20:30.500Z");
 
-      const seen: yuga.Yuga[] = [];
+      const seen: base.Yuga[] = [];
 
       yuga.every("minute", { zone: "Asia/Tokyo" }).subscribe((now) => seen.push(now));
       vi.advanceTimersByTime(29_500);
@@ -113,7 +104,7 @@ describe("observable", () => {
       // NOTE: 00:30 on 2024-03-31, the day lasts until 22:00 UTC on the same date.
       at("2024-03-30T23:30:00.000Z");
 
-      const seen: yuga.Yuga[] = [];
+      const seen: base.Yuga[] = [];
 
       yuga.every("day", { zone: "Europe/Paris" }).subscribe((now) => seen.push(now));
       vi.advanceTimersByTime(22.5 * 3_600_000 - 1);
@@ -127,7 +118,7 @@ describe("observable", () => {
     it("should follow the 25-hour day of a fall back in Paris", () => {
       at("2024-10-26T21:30:00.000Z");
 
-      const seen: yuga.Yuga[] = [];
+      const seen: base.Yuga[] = [];
 
       yuga.every("day", { zone: "Europe/Paris" }).subscribe((now) => seen.push(now));
       vi.advanceTimersByTime(30 * 60_000);
@@ -147,7 +138,7 @@ describe("observable", () => {
       // NOTE: 01:30 on 2024-03-31 in Paris, 02:00 does not exist and 03:00 comes an hour later.
       at("2024-03-31T00:30:00.000Z");
 
-      const seen: yuga.Yuga[] = [];
+      const seen: base.Yuga[] = [];
 
       yuga.every("hour", { zone: "Europe/Paris" }).subscribe((now) => seen.push(now));
       vi.advanceTimersByTime(30 * 60_000);
@@ -444,7 +435,7 @@ describe("observable", () => {
 
       vi.advanceTimersByTime(10_000);
 
-      const seen: yuga.Yuga[] = [];
+      const seen: base.Yuga[] = [];
 
       clock.subscribe((now) => seen.push(now));
       expect(clock.current).toBe(made);
@@ -509,12 +500,12 @@ describe("observable", () => {
       const first = await iterator.next();
 
       expect(first.done).toBe(false);
-      expect((<yuga.Yuga>first.value).format("ss")).toBe("33");
+      expect((<base.Yuga>first.value).format("ss")).toBe("33");
 
       const waiting = iterator.next();
 
       await vi.advanceTimersByTimeAsync(1000);
-      expect((<yuga.Yuga>(await waiting).value).format("ss")).toBe("34");
+      expect((<base.Yuga>(await waiting).value).format("ss")).toBe("34");
       expect(iterator[Symbol.asyncIterator]()).toBe(iterator);
     });
 
@@ -538,9 +529,9 @@ describe("observable", () => {
       const [a, b] = [iterator.next(), iterator.next()];
 
       await vi.advanceTimersByTimeAsync(1000);
-      expect((<yuga.Yuga>(await a).value).format("ss")).toBe("31");
+      expect((<base.Yuga>(await a).value).format("ss")).toBe("31");
       await vi.advanceTimersByTimeAsync(1000);
-      expect((<yuga.Yuga>(await b).value).format("ss")).toBe("32");
+      expect((<base.Yuga>(await b).value).format("ss")).toBe("32");
       await iterator.return!();
     });
 
@@ -570,7 +561,7 @@ describe("observable", () => {
       const clock = yuga.every("second", { zone: "UTC", immediate: true });
       const iterator = clock[Symbol.asyncIterator]();
 
-      expect((<yuga.Yuga>(await iterator.next()).value).format("ss")).toBe("30");
+      expect((<base.Yuga>(await iterator.next()).value).format("ss")).toBe("30");
       await iterator.return!();
     });
   });
@@ -611,8 +602,8 @@ describe("observable", () => {
       at("2024-05-15T10:20:00Z");
 
       const clock = yuga.every("minute", { zone: "UTC", immediate: true });
-      const first: yuga.Yuga[] = [];
-      const second: yuga.Yuga[] = [];
+      const first: base.Yuga[] = [];
+      const second: base.Yuga[] = [];
 
       clock.subscribe((now) => first.push(now));
       vi.advanceTimersByTime(15_000);
@@ -627,7 +618,7 @@ describe("observable", () => {
       at("2024-05-15T10:20:00Z");
 
       const clock = yuga.every("minute", { zone: "UTC", immediate: true });
-      const settled = vi.fn<(value: yuga.Yuga | null) => void>();
+      const settled = vi.fn<(value: base.Yuga | null) => void>();
       const pending = clock.once().then(settled);
 
       vi.advanceTimersByTime(15_000);
@@ -699,7 +690,7 @@ describe("observable", () => {
     it("should work for a library that calls the key and subscribes with an observer", () => {
       const clock = yuga.every("second");
       const received: number[] = [];
-      const source = <{ subscribe(observer: { next(value: yuga.Yuga): void }): () => void }>(
+      const source = <{ subscribe(observer: { next(value: base.Yuga): void }): () => void }>(
         (<Record<string, () => unknown>>(<unknown>clock))["@@observable"]!()
       );
 
@@ -1092,56 +1083,53 @@ describe("observable", () => {
   });
 
   describe("installing", () => {
-    it("should add observe to rules when recurrence was plugged first", () => {
+    it("should add observe to rules when recurrence was installed first", () => {
       expect(yuga.recurrence("FREQ=DAILY").observe).toBeTypeOf("function");
     });
 
-    it.skipIf(browser)("should add observe when recurrence is plugged after it", async () => {
-      // NOTE: A browser doesn't load the modules again (`vi.resetModules` only clears Node's).
-      const fresh = await load("observable", "recurrence");
+    it("should add observe when recurrence is installed after it", () => {
+      const fresh = load("observable", "recurrence");
 
       expect(fresh.recurrence("FREQ=DAILY").observe).toBeTypeOf("function");
       expect(fresh.isRecurrence(fresh.recurrence("FREQ=DAILY"))).toBe(true);
       expect(fresh.every("second")).toBeDefined();
     });
 
-    it.skipIf(browser)("should add observe when another plugin comes in between", async () => {
-      const fresh = await load("observable");
-
-      // NOTE: While it waits for recurrence, `plug` still returns the factory to chain on.
-      expect(fresh.plug(() => {})).toBe(fresh);
-      expect("recurrence" in fresh).toBe(false);
-
-      const { recurrence: plugin } = await import("@/addons/recurrence/index.js");
-
-      expect(fresh.plug(<yuga.Plugin<undefined>>plugin)).toBe(fresh);
+    it("should add observe when another addon comes in between", () => {
+      const fresh = load("observable").with(isBetween, recurrence);
 
       expect(fresh.recurrence("FREQ=DAILY").observe).toBeTypeOf("function");
     });
 
-    it.skipIf(browser)("should add observe when recurrence was plugged first", async () => {
-      const fresh = await load("recurrence", "observable");
+    it("should add observe when recurrence was installed first, on the factory it builds", () => {
+      const fresh = load("recurrence", "observable");
 
       expect(fresh.recurrence("FREQ=DAILY").observe).toBeTypeOf("function");
     });
 
-    it.skipIf(browser)("should work without recurrence, and leave rules to it", async () => {
-      const fresh = await load("observable");
+    it("should work without recurrence, and leave rules to it", () => {
+      const fresh = load("observable");
 
-      expect("recurrence" in fresh).toBe(false);
+      expect(fresh.recurrence).toBeUndefined();
       expect(Object.keys(fresh)).not.toContain("recurrence");
       expect(fresh.every("second").current.isValid()).toBe(true);
     });
 
-    it.skipIf(browser)(
-      "should leave rules without observe when the plugin isn't installed",
-      async () => {
-        const fresh = await load("recurrence");
+    it("should not change the factory it was installed on", () => {
+      expect("every" in base).toBe(false);
+      expect(base.with(observable).every).toBeTypeOf("function");
+    });
+  });
+});
 
-        expect(
-          (<{ observe?: unknown }>(<unknown>fresh.recurrence("FREQ=DAILY"))).observe
-        ).toBeUndefined();
-      }
-    );
+describe("observable isolation between factories", () => {
+  it("adds observe to the rules of its own factory only", () => {
+    const earlier = base.with(recurrence);
+    const observed = earlier.with(observable);
+    const later = base.with(recurrence);
+
+    expect(typeof observed.recurrence("FREQ=DAILY").observe).toBe("function");
+    expect("observe" in earlier.recurrence("FREQ=DAILY")).toBe(false);
+    expect("observe" in later.recurrence("FREQ=DAILY")).toBe(false);
   });
 });

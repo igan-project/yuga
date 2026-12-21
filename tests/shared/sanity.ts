@@ -29,6 +29,8 @@ const snapshot = (instance: yuga.Yuga) => ({
  * and the built bundle (`tests/bundle/sanity.test.ts`). They don't depend on the system's time
  * zone.
  */
+const noop = (): void => {};
+
 export const describeSanity = (module: typeof Module): void => {
   const { Yuga, yuga } = module;
 
@@ -166,21 +168,20 @@ export const describeSanity = (module: typeof Module): void => {
 
   describe("API surface", () => {
     it("should expose the factory's statics", () => {
-      for (const name of ["isYuga", "unix", "tz", "locale", "extend", "plug"] as const) {
+      for (const name of ["isYuga", "unix", "tz", "locale", "with"] as const) {
         expect(yuga[name]).toBeTypeOf("function");
       }
       expect(Object.keys(yuga).toSorted()).toEqual([
         "$",
         "Ls",
         "en",
-        "extend",
         "isYuga",
         "locale",
         "locales",
-        "plug",
         "tz",
         "unix",
         "utc",
+        "with",
       ]);
       expect(yuga.Ls).toBe(yuga.locales);
       expect(yuga.locales["en"]).toBe(yuga.en);
@@ -520,65 +521,47 @@ export const describeSanity = (module: typeof Module): void => {
     });
   });
 
-  describe("Extensions and plugins", () => {
-    it("should install an extension once, with its config and the class", () => {
-      const extension = vi.fn<yuga.Extension<{ option: number }>>();
-
-      yuga.extend(extension, { option: 1 });
-      yuga.extend(extension, { option: 2 });
-
-      expect(extension).toHaveBeenCalledTimes(1);
-      expect(extension).toHaveBeenCalledWith({ option: 1 }, Yuga, yuga);
+  describe("Addons", () => {
+    it("should return the function it is given from defineAddon", () => {
+      expect(module.defineAddon<undefined>(noop)).toBe(noop);
+      expect(module.defineAddon<undefined>(noop, [])).toBe(noop);
+      expect(module.defineAddon<undefined>(noop, [])).toHaveProperty("dependencies", []);
     });
 
-    it("should install a plugin once, with its config and the factory", () => {
-      const plugin = vi.fn<yuga.Plugin<string>>();
+    it("should install an addon with its config, its class and its factory", () => {
+      const install =
+        vi.fn<(config: { option: number }, Class: unknown, factory: unknown) => void>();
+      const addon = module.defineAddon<{ option: number }>(install);
+      const child = yuga.with(addon, { option: 1 });
 
-      yuga.plug(plugin, "first");
-      yuga.plug(plugin, "second");
-
-      expect(plugin).toHaveBeenCalledTimes(1);
-      expect(plugin).toHaveBeenCalledWith("first", yuga, Yuga);
+      expect(install).toHaveBeenCalledTimes(1);
+      expect(install).toHaveBeenCalledWith({ option: 1 }, child().constructor, child);
+      expect(child).not.toBe(yuga);
     });
 
-    it("should install different functions separately", () => {
-      const first = vi.fn<yuga.Extension<undefined>>();
-      const second = vi.fn<yuga.Extension<undefined>>();
-
-      yuga.extend(first);
-      yuga.extend(second);
-      yuga.plug(first as unknown as yuga.Plugin<undefined>);
-
-      expect(first).toHaveBeenCalledTimes(1);
-      expect(second).toHaveBeenCalledTimes(1);
-    });
-
-    it("should let an extension add methods to every instance", () => {
-      const prototype = Yuga.prototype as unknown as Record<string, unknown>;
-
-      try {
-        yuga.extend((_, YugaClass) => {
-          (YugaClass.prototype as unknown as Record<string, unknown>)["tomorrow"] = function (
+    it("should let an addon add methods to every instance of its factory only", () => {
+      const child = yuga.with(
+        module.defineAddon<undefined>((_, Class) => {
+          (Class.prototype as unknown as Record<string, unknown>)["tomorrow"] = function (
             this: yuga.Yuga
           ) {
             return this.add(1, "day");
           };
-        });
+        })
+      );
 
-        const tomorrow = (
-          yuga("2024-05-15", { utc: true }) as unknown as { tomorrow(): yuga.Yuga }
-        ).tomorrow();
+      const tomorrow = (
+        child("2024-05-15", { utc: true }) as unknown as { tomorrow(): yuga.Yuga }
+      ).tomorrow();
 
-        expect(tomorrow.format("YYYY-MM-DD")).toBe("2024-05-16");
-      } finally {
-        delete prototype["tomorrow"];
-      }
+      expect(tomorrow.format("YYYY-MM-DD")).toBe("2024-05-16");
+      expect("tomorrow" in yuga("2024-05-15")).toBe(false);
     });
   });
 
   describe("Exports", () => {
     it("should export the factory and the class by name", () => {
-      expect(Object.keys(module).toSorted()).toEqual(["Yuga", "yuga"]);
+      expect(Object.keys(module).toSorted()).toEqual(["Yuga", "defineAddon", "yuga"]);
       expect(module.yuga).toBe(yuga);
       expect(module.Yuga).toBe(Yuga);
       expect(module.yuga.isYuga(new module.Yuga({ parsable: 0 }))).toBe(true);

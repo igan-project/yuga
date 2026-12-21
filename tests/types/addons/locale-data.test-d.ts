@@ -2,7 +2,7 @@ import { test } from "vitest";
 import { yuga } from "yugajs";
 import { localeData } from "yugajs/addons/locale-data";
 
-yuga.plug(localeData);
+yuga.with(localeData);
 
 const data: yuga.LocaleData = yuga.localeData();
 
@@ -35,12 +35,12 @@ export const first: number = data.firstDayOfWeek();
 export const template: string | null = data.longDateFormat("LT");
 export const ordinal: string | number = data.ordinal(1, "D");
 
-// the plugin installs the instance method too
+// the addon installs the instance method too
 export const instanceData: yuga.LocaleData = yuga().localeData();
 
 export const updated: yuga.Locale | null = yuga.updateLocale("en", { months: ["Jan."] });
 
-// the instance method alone
+// the instance method, again
 const extensionData: yuga.LocaleData = yuga().localeData();
 
 export const extensionNames: string[][] = [

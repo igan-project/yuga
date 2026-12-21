@@ -1,6 +1,6 @@
 // cspell:ignore truncx xtrunc
 import { preciseDiff } from "@/addons/precise-diff/index.js";
-import { yuga } from "@/index.js";
+import { yuga as core, type yuga as yugaType } from "@/index.js";
 import { test } from "@fast-check/vitest";
 import dayjs from "dayjs";
 import utc from "dayjs/plugin/utc.js";
@@ -10,7 +10,7 @@ import * as fc from "fast-check";
 import moment from "moment";
 // @ts-expect-error -- Vite's `?raw` text import has no types here.
 import momentPreciseRange from "moment-precise-range-plugin/moment-precise-range.js?raw";
-import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import * as arb from "./arbitraries.js";
 import { useDateBackedZone, useSystemZone } from "./helpers.js";
 
@@ -21,9 +21,7 @@ new Function("require", <string>momentPreciseRange)(() => moment);
 dayjs.extend(utc);
 dayjs.extend(dayjsPreciseRange);
 
-beforeAll(() => {
-  yuga.extend(preciseDiff);
-});
+const yuga = core.with(preciseDiff);
 
 const moments = <(a: unknown, b: unknown, object?: boolean) => unknown>(
   (<{ preciseDiff: unknown }>(<unknown>moment)).preciseDiff
@@ -76,8 +74,8 @@ const symmetric = ["expand", "trunc", "halfExpand", "halfTrunc", "halfEven"] as 
  * `a`, negated when `a` is the earlier.
  */
 const temporal = (
-  a: yuga.Yuga,
-  b: yuga.Yuga,
+  a: yugaType.Yuga,
+  b: yugaType.Yuga,
   largestUnit: string,
   smallestUnit: string,
   roundingMode: string,
@@ -111,7 +109,7 @@ const temporal = (
   }
 };
 
-const parts = (span: yuga.Duration) => {
+const parts = (span: yugaType.Duration) => {
   const { years, months, weeks, days, hours, minutes, seconds, milliseconds } = span.toTemporal()!;
 
   return [years, months, weeks, days, hours, minutes, seconds, milliseconds];
@@ -128,7 +126,7 @@ const temporalParts = (span: Temporal.Duration) => {
  * the first, so a fold day (25 hours) does. At most 5000 transitions are looked at, a longer span
  * (hundreds of thousands of years of rules) is taken to have one.
  */
-const hasFold = (a: yuga.Yuga, b: yuga.Yuga): boolean => {
+const hasFold = (a: yugaType.Yuga, b: yugaType.Yuga): boolean => {
   const [from, to] = a.$e > b.$e ? [b, a] : [a, b];
   const id = a.toTemporal()!.timeZoneId;
   let current = from.toTemporal()!.withTimeZone(id);
@@ -160,8 +158,8 @@ const hasFold = (a: yuga.Yuga, b: yuga.Yuga): boolean => {
  */
 const foldFallback = (
   error: unknown,
-  a: yuga.Yuga,
-  b: yuga.Yuga,
+  a: yugaType.Yuga,
+  b: yugaType.Yuga,
   largest: string,
   mode: string
 ): number[] | null => {
@@ -454,11 +452,11 @@ describe("preciseDiff", () => {
       const date = yuga.utc("2025-03-02");
 
       expect(
-        date.preciseDiff(newYear, <yuga.PreciseDiffOptions>(<unknown>null)).toISOString()
+        date.preciseDiff(newYear, <yugaType.PreciseDiffOptions>(<unknown>null)).toISOString()
       ).toBe("P1Y2MT19H");
-      expect(date.preciseDiff(newYear, <yuga.PreciseDiffOptions>(<unknown>0)).toISOString()).toBe(
-        "P1Y2MT19H"
-      );
+      expect(
+        date.preciseDiff(newYear, <yugaType.PreciseDiffOptions>(<unknown>0)).toISOString()
+      ).toBe("P1Y2MT19H");
       expect(date.preciseDiff("2024-01-01", { largest: <never>"isoWeek" }).weeks()).toBe(60);
       expect(date.preciseDiff("2024-01-01", { smallest: <never>1n }).asMilliseconds()).toBeNaN();
     });
@@ -961,5 +959,35 @@ describe("A Date-backed system time zone", () => {
     expect(yuga(later).preciseDiff(earlier, options).toISOString()).toBe(named.toISOString());
     expect(named.toISOString()).toBe("P1MT3H15M");
     expect(yuga(earlier).preciseDiff(later, options).toISOString()).toBe("-P1MT3H15M");
+  });
+});
+
+describe("preciseDiff isolation between factories", () => {
+  it("adds preciseDiff to its own factory only", async () => {
+    const { duration } = await import("@/addons/duration/index.js");
+    const earlier = core.with(duration);
+    const installed = earlier.with(preciseDiff);
+    const diff = installed("2024-01-01").preciseDiff("2024-02-02");
+
+    expect(typeof installed("2024-01-01").preciseDiff).toBe("function");
+    expect("preciseDiff" in earlier("2024-01-01")).toBe(false);
+    expect("preciseDiff" in core("2024-01-01")).toBe(false);
+    expect(earlier.isDuration(diff)).toBe(true);
+    expect(diff.toISOString()).toBe("-P1M1D");
+  });
+});
+
+describe("preciseDiff with instances of another factory", () => {
+  const first = core.with(preciseDiff);
+  const second = core.with(preciseDiff);
+
+  it("measures against an instance of another factory", () => {
+    const later = first("2025-03-01T00:00Z");
+    const earlier = second("2024-01-31T00:00Z");
+
+    expect(later.preciseDiff(earlier)).toEqual(
+      first("2025-03-01T00:00Z").preciseDiff(first("2024-01-31T00:00Z"))
+    );
+    expect(earlier.constructor).toBe(second().constructor);
   });
 });

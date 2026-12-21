@@ -3,8 +3,7 @@ import { yuga } from "yugajs";
 import { duration } from "yugajs/addons/duration";
 import { recurrence } from "yugajs/addons/recurrence";
 
-yuga.plug(duration);
-yuga.plug(recurrence);
+yuga.with(duration, recurrence);
 
 const start = yuga.tz("2024-01-01 09:00", "Europe/Paris");
 const options: yuga.RecurrenceOptions = {

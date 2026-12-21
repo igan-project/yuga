@@ -4,7 +4,7 @@ import { test } from "vitest";
  * repository's `paths` to `src` or its `src/declarations`. Every exported type and every member of
  * `yuga`, an instance and `yuga.$`, and what core doesn't have without an extension.
  */
-import { Yuga, yuga } from "yugajs";
+import { defineAddon, Yuga, yuga } from "yugajs";
 
 // Exported types.
 type Assert<T extends true> = T;
@@ -165,18 +165,18 @@ day.locale({ ...base, weekStart: 7 });
 yuga.locale({ ...base, weekStart: "1" });
 const en: yuga.Locale = yuga.en;
 
-// Extensions and plugins of an app's own (declarations/addons.d.ts).
-const extension: yuga.Extension<{ suffix: string }> = (extensionConfig, Class) => {
+// Addons of an app's own (declarations/addons.d.ts).
+const extension = defineAddon<{ suffix: string }>((extensionConfig, Class) => {
   const suffix: string = extensionConfig.suffix;
   return new Class({ parsable: suffix });
-};
-const plugin: yuga.Plugin<undefined> = (_, yugaFactory) => {
+});
+const plugin = defineAddon<undefined>((_, __, yugaFactory) => {
   return yugaFactory();
-};
+});
 export const chained: yuga.Factory = yuga
-  .extend(extension, { suffix: "!" })
-  .plug(plugin)
-  .extend(extension, {
+  .with(extension, { suffix: "!" })
+  .with(plugin)
+  .with(extension, {
     suffix: "?",
   });
 

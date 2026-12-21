@@ -1,11 +1,11 @@
 import { bigIntSupport } from "@/addons/big-int-support/index.js";
-import { yuga } from "@/index.js";
+import { yuga as base } from "@/index.js";
 import dayjs from "dayjs";
 import bigIntSupportPlugin from "dayjs/plugin/bigIntSupport.js";
 import { describe, expect, it } from "vitest";
 
 dayjs.extend(bigIntSupportPlugin);
-yuga.extend(bigIntSupport);
+const yuga = base.with(bigIntSupport);
 
 describe("BigInt support", () => {
   it.each([1715767200000n, 0n, -86400000n, 1715767200123n])("should parse %s ms", (value) => {

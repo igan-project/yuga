@@ -1,6 +1,6 @@
 import { test } from "vitest";
 /*
- * The API of the Day.js plugins that yuga has in core (no extension to install), one section each.
+ * The API of the Day.js plugins that yuga has in core (no addon to install), one section each.
  */
 import { yuga } from "yugajs";
 

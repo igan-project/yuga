@@ -1,7 +1,75 @@
-import { Yuga, type yuga as yugaType } from "yugajs";
-import { localeDataExtension } from "./instance.js";
+import { defineAddon, type yuga, type Addon } from "yugajs";
+import { templateFor } from "../../helpers/localized-format.js";
 
-export { localeDataExtension } from "./instance.js";
+declare module "yugajs" {
+  export namespace yuga {
+    /**
+     * A locale's data, Day.js's `localeData` object.
+     */
+    export interface LocaleData {
+      /**
+       * The month names, January first. With an instance, that instance's month name (`MMMM`).
+       */
+      months(): string[];
+      months(instance: yuga.Yuga): string;
+
+      /**
+       * The short month names. With an instance, that instance's short month name (`MMM`).
+       */
+      monthsShort(): string[];
+      monthsShort(instance: yuga.Yuga): string;
+
+      /**
+       * The weekday names, Sunday first. With an instance, that instance's weekday name (`dddd`).
+       */
+      weekdays(): string[];
+      weekdays(instance: yuga.Yuga): string;
+
+      /**
+       * The short weekday names. With an instance, that instance's short weekday name (`ddd`).
+       */
+      weekdaysShort(): string[];
+      weekdaysShort(instance: yuga.Yuga): string;
+
+      /**
+       * The minimal weekday names. With an instance, that instance's minimal weekday name (`dd`).
+       */
+      weekdaysMin(): string[];
+      weekdaysMin(instance: yuga.Yuga): string;
+
+      /**
+       * The first day of the week, 0 is Sunday.
+       */
+      firstDayOfWeek(): number;
+
+      /**
+       * The template of a localized format (`"LT"`, `"LTS"`, `"L"`, `"LL"`, `"LLL"`, `"LLLL"`, and
+       * their short forms), `null` for any other token.
+       */
+      longDateFormat(token: string): string | null;
+
+      /**
+       * The meridiem of an hour (`"AM"` / `"PM"` by default).
+       */
+      meridiem(hour: number, minute: number, isLowercase: boolean): string;
+
+      /**
+       * The ordinal of a number (`"1st"` in English).
+       */
+      ordinal(number: number, token?: string): string | number;
+    }
+
+    export interface Yuga {
+      /**
+       * The data of the instance's locale: names, first day of the week, formats, meridiem and
+       * ordinal. `months(instance)` and its siblings return the name for that instance.
+       *
+       * Available with `yugajs/addons/locale-data`.
+       */
+      localeData(): yuga.LocaleData;
+    }
+  }
+}
 
 declare module "yugajs" {
   export namespace yuga {
@@ -58,22 +126,100 @@ declare module "yugajs" {
 }
 
 /**
+ * The accessors of the names, by method: the locale's own list, the long list it is cut from, the
+ * length to cut it to, and the token of an instance's name.
+ */
+const accessors = {
+  months: ["months", "months", 0, "MMMM"],
+  monthsShort: ["monthsShort", "months", 3, "MMM"],
+  weekdays: ["weekdays", "weekdays", 0, "dddd"],
+  weekdaysShort: ["weekdaysShort", "weekdays", 3, "ddd"],
+  weekdaysMin: ["weekdaysMin", "weekdays", 2, "dd"],
+} as const;
+
+// NOTE: perf, a class with its methods on the prototype, a call only creates one small object.
+class Data implements yuga.LocaleData {
+  declare months: yuga.LocaleData["months"];
+  declare monthsShort: yuga.LocaleData["monthsShort"];
+  declare weekdays: yuga.LocaleData["weekdays"];
+  declare weekdaysShort: yuga.LocaleData["weekdaysShort"];
+  declare weekdaysMin: yuga.LocaleData["weekdaysMin"];
+
+  constructor(
+    readonly $locale: yuga.Locale,
+    readonly $global: boolean,
+    readonly $factory: yuga.Factory
+  ) {}
+
+  firstDayOfWeek(): number {
+    return this.$factory.$.weekStart(this.$locale);
+  }
+
+  longDateFormat(token: string): string | null {
+    return typeof token === "string" && /^(LTS?|L{1,4})$/i.test(token)
+      ? templateFor(this.$locale, token)
+      : null;
+  }
+
+  meridiem(hour: number, minute: number, isLowercase: boolean): string {
+    // NOTE: Numbers, a value that isn't one is `NaN` (PM).
+    hour = this.$factory.$.number(hour);
+    minute = this.$factory.$.number(minute);
+
+    const period = hour < 12 ? "AM" : "PM";
+
+    return this.$locale.meridiem
+      ? this.$locale.meridiem(hour, minute, isLowercase)
+      : isLowercase
+        ? period.toLowerCase()
+        : period;
+  }
+
+  ordinal(number: number, token?: string): string | number {
+    return this.$locale.ordinal(this.$factory.$.number(number), token);
+  }
+}
+
+Object.entries(accessors).forEach(([name, [own, long, length, token]]) => {
+  (<Record<string, unknown>>(<unknown>Data.prototype))[name] = function (
+    this: Data,
+    instance?: yuga.Yuga
+  ) {
+    // NOTE: Day.js's global `months(instance)` ignores the instance, the same as `yuga.months`.
+    // Anything but an instance is no instance.
+    if (this.$factory.isYuga(instance) && !this.$global) return instance.format(token);
+
+    const names = this.$locale[own];
+
+    // NOTE: Always a copy, a locale's list isn't handed out.
+    return Array.isArray(names)
+      ? [...names]
+      : this.$locale[long].map((full) => String(full).slice(0, length));
+  };
+});
+
+/**
  * Day.js's `localeData` and `updateLocale` plugins: the global locale's data and names
- * (`yuga.localeData()`, `yuga.months()`, `yuga.weekdays()`…), and `yuga.updateLocale`. Also
- * installs `localeDataExtension` (same entry), the `.localeData()` instance method.
+ * (`yuga.localeData()`, `yuga.months()`, `yuga.weekdays()`…), and `yuga.updateLocale`. Also adds
+ * the `.localeData()` instance method.
  *
  * ```ts
  * import { localeData } from "yugajs/addons/locale-data";
  *
- * yuga.plug(localeData);
- * yuga.weekdays(true); // ["Sunday", …] (starting on the locale's first day)
+ * const data = yuga.with(localeData);
+ * data.weekdays(true); // ["Sunday", …] (starting on the locale's first day)
+ * data("2024-05-15").locale("fr").localeData().months(); // ["janvier", …]
  * ```
  */
-export const localeData: yugaType.Plugin<undefined> = (_, yuga) => {
-  yuga.extend(localeDataExtension);
+export const localeData: Addon<undefined> = defineAddon<undefined>((_, Yuga, yuga) => {
+  // NOTE: `longDateFormat` reads the templates of `yugajs/addons/localized-format` (install it for
+  // the `LT`… format tokens).
+  Yuga.prototype.localeData = function (this: yuga.Yuga): yuga.LocaleData {
+    return new Data(yuga.$.localeOf(this), !yuga.isYuga(this), yuga);
+  };
 
   // NOTE: Called on a config, `localeData` is the global locale's, no instance is created.
-  yuga.localeData = () => Yuga.prototype.localeData.call(<Yuga>{});
+  yuga.localeData = () => Yuga.prototype.localeData.call(<yuga.Yuga>{});
 
   (["months", "monthsShort", "weekdays", "weekdaysShort", "weekdaysMin"] as const).forEach(
     (name) => {
@@ -130,13 +276,13 @@ export const localeData: yugaType.Plugin<undefined> = (_, yuga) => {
     }
 
     // NOTE: An update that leaves no locale (`months: 1`) is ignored, the registered one stays.
-    const result = <yugaType.Locale>updated;
+    const result = <yuga.Locale>updated;
 
     return Array.isArray(result.months) &&
       Array.isArray(result.weekdays) &&
       typeof result.ordinal === "function" &&
-      yuga.locale(key, <yugaType.Locale>updated, true)
-      ? <yugaType.Locale>updated
+      yuga.locale(key, <yuga.Locale>updated, true)
+      ? <yuga.Locale>updated
       : null;
   };
-};
+});

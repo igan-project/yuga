@@ -2,7 +2,7 @@ import { test } from "vitest";
 import { yuga } from "yugajs";
 import { observable } from "yugajs/addons/observable";
 
-yuga.plug(observable);
+yuga.with(observable);
 
 test("importing observable alone doesn't type the recurrence plugin", () => {
   // @ts-expect-error `recurrence` is the recurrence plugin's, observable doesn't import it.

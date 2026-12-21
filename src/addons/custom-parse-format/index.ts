@@ -1,4 +1,4 @@
-import { Yuga, yuga } from "yugajs";
+import { defineAddon, type yuga, type Addon } from "yugajs";
 
 declare module "yugajs" {
   export namespace yuga {
@@ -40,12 +40,17 @@ type Parser = [
 ];
 
 /**
- * Core's utilities and `Yuga.create`, read once.
+ * What a factory's parsing needs: its utilities, its class' `create` and its compiled formats.
  *
- * NOTE: perf, bundlers and test runners can turn the imports into getters.
+ * NOTE: The compiled formats depend on the factory's tokens (`parseTokens`, `tokensMap`), each
+ * factory has its own, and `compiled` counts them.
  */
-const { $ } = yuga;
-const { create } = Yuga;
+interface Context {
+  $: yuga.Utils;
+  create: yuga.YugaClass["create"];
+  parsers: Record<string, Parser>;
+  compiled: number;
+}
 
 /**
  * The tokens that are only parsed, `format` can't write them.
@@ -57,22 +62,12 @@ const PARSE_ONLY = /^(?:S|SS|Y|X|x)$/;
  */
 const REGEX_SPECIAL = /[.*+?^${}()|[\]\\]/g;
 
-/**
- * Compiled formats, the prototype is `null` so formats such as "constructor" are safe to use.
- *
- * NOTE: Formats are compiled once, changes to `tokensMap` and `parseTokens` don't apply to formats
- * already used (until the cache is full, see `compiled`).
- */
-const parsers: Record<string, Parser> = Object.create(null);
-
-/**
- * How many formats are compiled, at most 1000: when full every format is dropped, the ones still in
- * use are compiled again (the same as core's templates).
- *
- * NOTE: perf, counted in `compile` so a cached format costs nothing more, and the formats are
- * deleted rather than replaced: `parsers` stays a constant, which is faster to read.
- */
-let compiled = 0;
+// NOTE: A context's `parsers` are its compiled formats, the prototype is `null` so formats such as
+// "constructor" are safe to use. Formats are compiled once, changes to `tokensMap` and `parseTokens`
+// don't apply to formats already used (until the cache is full). `compiled` is how many there are,
+// at most 1000: when full every format is dropped, the ones still in use are compiled again (the
+// same as core's templates). perf, counted in `compile` so a cached format costs nothing more, and
+// the formats are deleted rather than replaced: `parsers` stays a constant, which is faster to read.
 
 /**
  * A word in a parsed string (a month name, it can start with a digit: Japanese "5月"), and words
@@ -132,7 +127,8 @@ const tokensMap: Record<string, string> = {
  *
  * NOTE: Text after the format is ignored, the same as Day.js and Moment.js (`"2024-05-15 extra"`).
  */
-const compile = (format: string): Parser => {
+const compile = (format: string, context: Context): Parser => {
+  const { $, parsers } = context;
   const custom = $.parseTokens ?? {};
   const map = $.tokensMap;
   const tokens: string[] = [];
@@ -140,9 +136,9 @@ const compile = (format: string): Parser => {
   let strict = "";
   let ends = false;
 
-  if (++compiled > 1000) {
+  if (++context.compiled > 1000) {
     for (const key in parsers) delete parsers[key];
-    compiled = 1;
+    context.compiled = 1;
   }
 
   // NOTE: Each bracket, token or other character in turn, tokens come before single characters.
@@ -333,7 +329,8 @@ const fromMatch = (
   [, tokens, , applies, ends]: Parser,
   match: RegExpExecArray,
   timeZone: string | undefined,
-  config: yuga.Config
+  config: yuga.Config,
+  { $, create }: Context
 ): number => {
   const wall: (number | undefined)[] = [];
 
@@ -445,14 +442,16 @@ const parseOne = (
   input: string,
   template: string,
   config: yuga.Config,
-  timeZone: string | undefined
+  timeZone: string | undefined,
+  context: Context
 ): number => {
+  const { $, create, parsers } = context;
   const format = $.parseFormat?.(template, config) ?? template;
   let parser: Parser;
   let match: RegExpExecArray | null;
 
   try {
-    parser = parsers[format] ??= compile(format);
+    parser = parsers[format] ??= compile(format, context);
     match = parser[0].exec(input);
   } catch {
     // NOTE: A format too long for a regex (a megabyte of tokens) reads nothing. The engine compiles
@@ -463,7 +462,7 @@ const parseOne = (
   // NOTE: Strings that don't start with the format are invalid, the same as `customParseFormat`.
   if (!match) return NaN;
 
-  const epoch = fromMatch(parser, match, timeZone, config);
+  const epoch = fromMatch(parser, match, timeZone, config, context);
 
   // NOTE: The offset of a format that read a date, a format that fails on a name after its `Z`
   // leaves none. Set before the strict check: `yugajs/addons/parse-zone` checks again at it.
@@ -505,11 +504,18 @@ const parseOne = (
  * ```ts
  * import { customParseFormat } from "yugajs/addons/custom-parse-format";
  *
- * yuga.extend(customParseFormat);
+ * const yuga = base.with(customParseFormat);
  * yuga("15/05/2024", "DD/MM/YYYY");
  * ```
  */
-export const customParseFormat: yuga.Extension<undefined> = () => {
+export const customParseFormat: Addon<undefined> = defineAddon<undefined>((_, Class, { $ }) => {
+  const context: Context = {
+    $,
+    create: Class.create,
+    parsers: Object.create(null),
+    compiled: 0,
+  };
+
   Object.assign($, {
     tokensMap,
     // NOTE: The same pivot as Day.js and Moment.js, "69" is 1969 and "68" is 2068.
@@ -517,14 +523,15 @@ export const customParseFormat: yuga.Extension<undefined> = () => {
     parseFormatted(input: string, config: yuga.Config, timeZone: string | undefined): number {
       const { format } = config;
 
-      if (typeof format === "string") return parseOne(input, format, config, timeZone);
+      if (typeof format === "string") return parseOne(input, format, config, timeZone, context);
 
       // NOTE: The first format that parses (strictly, when asked), none is invalid (an empty list
       // too). A format that isn't a string or a list (`true`, a number) reads nothing, the same as
       // core without the extension, and so does an item that isn't a string.
       if (Array.isArray(format)) {
         for (const item of format) {
-          const epoch = typeof item === "string" ? parseOne(input, item, config, timeZone) : NaN;
+          const epoch =
+            typeof item === "string" ? parseOne(input, item, config, timeZone, context) : NaN;
 
           if (epoch === epoch) return epoch;
         }
@@ -533,4 +540,4 @@ export const customParseFormat: yuga.Extension<undefined> = () => {
       return NaN;
     },
   });
-};
+});
