@@ -7768,6 +7768,21 @@ describe("RSCALE and SKIP (RFC 7529)", () => {
       }
     });
 
+    it.each(["MO", "WE", "FR", "SU"])(
+      "should start a weekly rule whose first week starts in a year it can't read, WKST=%s",
+      (wkst) => {
+        const rule = yuga.recurrence(
+          `DTSTART;TZID=UTC:20240319T090000\nRRULE:RSCALE=FLAT-EARLY;FREQ=WEEKLY;WKST=${wkst};COUNT=3`
+        );
+
+        expect(rule.all().map((date) => date.format("YYYY-MM-DD"))).toEqual([
+          "2024-03-19",
+          "2024-03-26",
+          "2024-04-02",
+        ]);
+      }
+    );
+
     it("should read a leap month a calendar has once in a long while, whatever the clock says", () => {
       try {
         // NOTE: The same calendar under another id, each read under its own clock.
