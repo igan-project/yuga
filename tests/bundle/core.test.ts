@@ -21,12 +21,7 @@ import {
 
 const entries = entryScripts();
 const scripts = distScripts();
-// NOTE: Not the chunk of core's internals, which is core's own code that the addons reading it share.
-const dependents = scripts.filter(
-  (file) =>
-    file !== "dist/index.js" &&
-    !/^dist\/(internal|text|date-text|manipulate|methods)-[0-9a-f]+\.js$/.test(file)
-);
+const dependents = scripts.filter((file) => file !== "dist/index.js");
 
 const edges = dependents.flatMap((file) =>
   importsOf(file).map((specifier) => ({ from: file.replace(/^dist\//, ""), specifier }))
@@ -72,9 +67,17 @@ describe("One copy of core", () => {
     expect(
       chunkImports.filter(({ file, specifier }) => !scripts.includes(resolved(file, specifier)))
     ).toEqual([]);
-    expect(
-      chunkImports.filter(({ file, specifier }) => resolved(file, specifier) === "dist/index.js")
-    ).toEqual([]);
+    // NOTE: Except the bindings of core that addons import (`$ab`, the names `index.js` exports for
+    // them), from `index.js` itself: they aren't API, so `yugajs` doesn't declare them.
+    for (const { file, specifier } of chunkImports.filter(
+      (chunkImport) => resolved(chunkImport.file, chunkImport.specifier) === "dist/index.js"
+    ))
+      expect(
+        [...read(file).matchAll(/import\{([^}]*)\}from"[^"]*index\.js"/g)]
+          .flatMap((match) => match[1]!.split(","))
+          .every((part) => /^\$[a-zA-Z]{1,3} as /.test(part.trim())),
+        `${file} imports ${specifier}`
+      ).toBe(true);
     expect(
       specifiers.filter(
         ({ specifier }) =>

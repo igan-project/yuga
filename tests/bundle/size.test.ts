@@ -42,14 +42,17 @@ afterAll(() => rmSync(output, { recursive: true, force: true }));
 
 /**
  * The brotli size of an entry, with the chunks it shares with the others (the code a bundler takes
- * with it when it is the only entry an app imports).
+ * with it when it is the only entry an app imports). Not core's `index.js` for an addon: every
+ * addon imports it, its bindings (`$ab`) and `yugajs`, and an app always has it. It's measured as
+ * `index`, whose budget also covers the internals of core's modules that only addons read (they are
+ * in `index.js` too, as one file).
  */
 const brotli = (file: string) =>
   brotliCompressSync(
     Buffer.concat(
-      closureOf(file.replace(/^dist\//, ""), `${output}/`).map((part) =>
-        readFileSync(join(output, part))
-      )
+      closureOf(file.replace(/^dist\//, ""), `${output}/`)
+        .filter((part) => part !== "index.js" || file === "dist/index.js")
+        .map((part) => readFileSync(join(output, part)))
     )
   ).length;
 

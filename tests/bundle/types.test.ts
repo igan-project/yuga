@@ -16,7 +16,12 @@ const exportedNames = (code: string, declaration: boolean) => {
       // NOTE: `export { type X }` is a type.
       if (!item || /^type\s/.test(item)) continue;
 
-      names.add(item.split(/\s+as\s+/).at(-1)!);
+      const name = item.split(/\s+as\s+/).at(-1)!;
+
+      // NOTE: The bindings of core that addons import, `index.js` exports them as `$ab`, not API.
+      if (!declaration && /^\$[a-zA-Z]{1,3}$/.test(name)) continue;
+
+      names.add(name);
     }
   }
 
