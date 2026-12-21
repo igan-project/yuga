@@ -7358,6 +7358,7 @@ declare module "yugajs" {
       "flat-13": true;
       "flat-leap": true;
       "flat-late": true;
+      "flat-late-counted": true;
       "flat-early": true;
       "flat-rare-a": true;
       "flat-rare-b": true;
@@ -7455,6 +7456,8 @@ const rare = (period: number): Calendar => {
   };
 };
 
+let reads = 0;
+
 yuga.extend(customChronology, {
   calendars: {
     "flat-360": flat(12, 30),
@@ -7473,6 +7476,15 @@ yuga.extend(customChronology, {
     // NOTE: Can't read the year 55 (2023-2024, the year before the start of the rules below).
     "flat-early": flat(12, 30, (year) => (year === 55 ? NaN : 30)),
     "flat-late": flat(12, 30, (year) => (year > 70 ? NaN : 30)),
+    // NOTE: The same, counting its reads.
+    "flat-late-counted": {
+      ...flat(12, 30, (year) => (year > 70 ? NaN : 30)),
+      daysInMonth: (year, month) => {
+        reads++;
+
+        return flat(12, 30, (y) => (y > 70 ? NaN : 30)).daysInMonth(year, month);
+      },
+    },
   },
 });
 
@@ -7933,15 +7945,27 @@ describe("RSCALE and SKIP (RFC 7529)", () => {
       }
     });
 
-    it.each(["WEEKLY"])(
-      "should not match a day of a year it can't read, %s, never throw",
+    it.each(["WEEKLY", "DAILY", "HOURLY", "MINUTELY"])(
+      "should stop at the first year it can't read for a %s rule, never throw",
       (freq) => {
-        const rule = customRule("FLAT-LATE", `FREQ=${freq}`);
+        const open = customRule("FLAT-LATE", `FREQ=${freq}`);
 
-        expect(rule.contains("2050-01-01T09:00:00Z")).toBe(false);
-        expect(rule.next("2050-01-01")).toBe(null);
-        expect(rule.previous("2050-01-01")?.isValid()).toBe(true);
-        expect(rule.between("2050-01-01", "2050-02-01")).toEqual([]);
+        expect(open.contains("2050-01-01T09:00:00Z")).toBe(false);
+        expect(open.next("2050-01-01")).toBe(null);
+        expect(open.previous("2050-01-01")?.isValid()).toBe(true);
+        expect(open.between("2050-01-01", "2050-02-01")).toEqual([]);
+      }
+    );
+
+    it.each(["WEEKLY", "DAILY", "HOURLY"])(
+      "should not keep reading years it can't read for a %s rule",
+      (freq) => {
+        const open = customRule("FLAT-LATE-COUNTED", `FREQ=${freq}`);
+
+        reads = 0;
+        open.next("2050-01-01");
+        open.between("2050-01-01", "2050-02-01");
+        expect(reads).toBeLessThan(20);
       }
     );
 
@@ -7953,6 +7977,21 @@ describe("RSCALE and SKIP (RFC 7529)", () => {
         expect(rule.all().length).toBe(3);
       }
     });
+
+    it.each(["MO", "WE", "FR", "SU"])(
+      "should start a weekly rule whose first week starts in a year it can't read, WKST=%s",
+      (wkst) => {
+        const rule = yuga.recurrence(
+          `DTSTART;TZID=UTC:20240319T090000\nRRULE:RSCALE=FLAT-EARLY;FREQ=WEEKLY;WKST=${wkst};COUNT=3`
+        );
+
+        expect(rule.all().map((date) => date.format("YYYY-MM-DD"))).toEqual([
+          "2024-03-19",
+          "2024-03-26",
+          "2024-04-02",
+        ]);
+      }
+    );
 
     it("should read a leap month a calendar has once in a long while, whatever the clock says", () => {
       try {
