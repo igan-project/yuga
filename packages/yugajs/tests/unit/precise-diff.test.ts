@@ -114,6 +114,9 @@ const temporal = (
 };
 
 const parts = (span: yugaType.Duration) => {
+  // NOTE: Past the range of dates the duration is invalid, like Temporal's `RangeError`.
+  if (!span.isValid()) throw new RangeError("Invalid Duration");
+
   const { years, months, weeks, days, hours, minutes, seconds, milliseconds } = span.toTemporal()!;
 
   return [years, months, weeks, days, hours, minutes, seconds, milliseconds];

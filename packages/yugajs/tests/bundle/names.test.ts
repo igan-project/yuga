@@ -107,7 +107,7 @@ describe("Names the minifier keeps", () => {
     expect(
       Object.getOwnPropertyNames(Object.getPrototypeOf(Object.getPrototypeOf(value))).toSorted()
     ).toEqual(
-      `constructor get as valueOf add subtract format toISOString toJSON humanize
+      `constructor get as valueOf add subtract format toISOString toJSON isValid humanize
         locale clone toTemporal
         years asYears months asMonths weeks asWeeks days asDays hours asHours
         minutes asMinutes seconds asSeconds milliseconds asMilliseconds`

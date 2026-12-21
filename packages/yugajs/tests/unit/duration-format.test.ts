@@ -909,8 +909,7 @@ describe("duration-format mutation gaps", () => {
       expect(yuga.duration(0).format("s")).toBe("0");
     });
 
-    it("Should print nothing for an invalid duration under the minimum, in every rounding mode", () => {
-      const invalid = yuga.duration(NaN);
+    it("Should be Invalid Duration for an invalid duration, whatever the arguments", () => {
       const modes = [
         "ceil",
         "floor",
@@ -923,20 +922,33 @@ describe("duration-format mutation gaps", () => {
         "halfEven",
       ] as const;
 
-      // NOTE: Deliberately not moment-duration-format's, it prints "0" for an invalid duration that
-      // isn't cut. An invalid duration has no size: `trim: "final"` drops its only unit.
-      for (const roundingMode of modes) {
-        expect(invalid.format("s", { trim: "final", minValue: 1, roundingMode })).toBe("");
-        // NOTE: A valid zero is under the minimum.
-        expect(yuga.duration(0).format("s", { trim: "final", minValue: 1, roundingMode })).toBe(
-          "< 1"
-        );
+      // NOTE: The same text as the plain `format` and `toISOString`, not the locale's `invalidDate`
+      // (`toLocaleString`'s), and not a zero: an invalid duration has no size.
+      for (const invalid of [
+        yuga.duration(NaN),
+        yuga.duration("nonsense"),
+        yuga.duration({ hours: NaN }),
+        yuga.duration(Infinity),
+        yuga.duration(1, <never>"quarter"),
+      ]) {
+        expect(invalid.format()).toBe("Invalid Duration");
+        expect(invalid.format("h [hrs], m [min]")).toBe("Invalid Duration");
+        expect(invalid.format("s", 2, { trim: false })).toBe("Invalid Duration");
+        expect(invalid.format({ largest: 2, minValue: 1, maxValue: 5 })).toBe("Invalid Duration");
+        expect(invalid.format(() => "s")).toBe("Invalid Duration");
+        expect(invalid.format("s", { userLocale: "fr" })).toBe("Invalid Duration");
+
+        for (const roundingMode of modes) {
+          expect(invalid.format("s", { trim: "final", minValue: 1, roundingMode })).toBe(
+            "Invalid Duration"
+          );
+        }
       }
 
-      expect(invalid.format("s", { trim: "final", minValue: 1 })).toBe("");
-      expect(invalid.format("s", { trim: "final", minValue: 0, roundingMode: "ceil" })).toBe("");
-      expect(invalid.format("s", { trim: "final", roundingMode: "ceil" })).toBe("");
-      expect(invalid.format("s", { trim: false, minValue: 1 })).toBe("0");
+      expect(yuga.duration(NaN).locale("fr").format("s")).toBe("Invalid Duration");
+      // NOTE: A valid zero is a size, under the minimum.
+      expect(yuga.duration(0).format("s", { trim: "final", minValue: 1 })).toBe("< 1");
+      expect(yuga.duration(0).format("s", { trim: false })).toBe("0");
     });
   });
 });

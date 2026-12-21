@@ -80,13 +80,13 @@ export const strings: string[] = [
   other.format(),
   other.format("HH:mm:ss"),
   other.toISOString(),
-  other.toJSON(),
   other.humanize(),
   other.humanize(true),
   other.humanize({ withSuffix: true, numeric: "always", round: false }),
   other.humanize({}),
   other.locale(),
 ];
+export const json: string | null = other.toJSON();
 export const asTemporal: Temporal.Duration | null = other.toTemporal();
 
 export const added: yuga.Yuga<"duration" | "locales" | "setters">[] = [
@@ -207,4 +207,13 @@ test("addons/duration types, a method taking a duration accepts one of any facto
   expectTypeOf(wider().add(smaller)).toEqualTypeOf<ReturnType<typeof wider>>();
   expectTypeOf(wider().subtract(smaller)).toEqualTypeOf<ReturnType<typeof wider>>();
   expectTypeOf(wider.duration(1).add(smaller)).not.toBeAny();
+});
+
+test("addons/duration types, isValid narrows toJSON like an interval's", () => {
+  const span = yuga.with(duration).duration(1, "day");
+
+  expectTypeOf(span.toJSON()).toEqualTypeOf<string | null>();
+  expectTypeOf(span.isValid()).toBeBoolean();
+
+  if (span.isValid()) expectTypeOf(span.toJSON()).toEqualTypeOf<string>();
 });

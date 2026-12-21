@@ -525,6 +525,36 @@ describe("Reading", () => {
     expect(value.length()).toBeNaN();
     expect(value.duration().asMilliseconds()).toBeNaN();
   });
+
+  it("should give a duration that is valid, an invalid one when the interval is (#495)", () => {
+    const valid = yuga.interval("2024-05-15", "2024-05-16");
+    const invalid = yuga.interval("2024-05-16", "2024-05-15");
+
+    expect(valid.duration().isValid()).toBe(true);
+    expect(invalid.duration().isValid()).toBe(false);
+    expect(invalid.duration().toISOString()).toBe("Invalid Duration");
+    expect(invalid.duration().toJSON()).toBeNull();
+    expect(invalid.start.add(invalid.duration()).isValid()).toBe(false);
+  });
+
+  it("should have the same shape as a rule's duration, a method (#495)", () => {
+    const rule = yuga.recurrence({ frequency: "day", duration: "PT1H" }, "2024-05-15");
+
+    expect(typeof yuga.interval("2024-05-15", "2024-05-16").duration).toBe("function");
+    expect(typeof rule.duration).toBe("function");
+    expect(rule.duration()).toBeInstanceOf(Object);
+    expect(rule.duration()!.asHours()).toBe(1);
+  });
+
+  it("should be an invalid interval for an invalid duration (#495)", () => {
+    expect(yuga.interval({ start: "2024-05-15", duration: yuga.duration("x") }).isValid()).toBe(
+      false
+    );
+    expect(yuga.interval({ duration: yuga.duration("x"), end: "2024-05-15" }).isValid()).toBe(
+      false
+    );
+    expect(yuga.interval("2024-05-15", "2024-05-16").splitBy(yuga.duration("x"))).toEqual([]);
+  });
 });
 
 describe("Comparing", () => {
@@ -2068,7 +2098,7 @@ describe("Recurrence rules with durations (#302)", () => {
       expect(list).toHaveLength(7);
       for (const item of list) {
         expect(item.end.valueOf()).toBe(
-          item.start.add(<ReturnType<typeof yuga.duration>>daily.duration).valueOf()
+          item.start.add(<ReturnType<typeof yuga.duration>>daily.duration()).valueOf()
         );
       }
     }

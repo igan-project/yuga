@@ -3155,7 +3155,7 @@ describe("Durations (#302)", () => {
       const rule = make(duration);
 
       expect(rule.isValid()).toBe(false);
-      expect(rule.duration).toBeNull();
+      expect(rule.duration()).toBeNull();
       expect(rule.toString()).not.toContain("DURATION:PT");
     }
 
@@ -3190,17 +3190,19 @@ describe("Durations (#302)", () => {
       ["P1DT2H", "P1DT2H"],
       [36e5, "PT1H"],
     ] as const) {
-      const { duration } = make(input);
+      const duration = make(input).duration();
 
       expect(yuga.isDuration(duration)).toBe(true);
       expect((<core.Duration>duration).toISOString()).toBe(text);
     }
 
-    expect((<core.Duration>make("P1D").duration).asDays()).toBe(1);
+    expect((<core.Duration>make("P1D").duration()).asDays()).toBe(1);
     // NOTE: A week count is days in a duration.
-    expect((<core.Duration>make("P2W").duration).toISOString()).toBe("P14D");
+    expect((<core.Duration>make("P2W").duration()).toISOString()).toBe("P14D");
     expect(make("P2W").options.duration).toBe("P2W");
-    expect(make("P1D").with({ duration: make("P1DT2H").duration }).options.duration).toBe("P1DT2H");
+    expect(make("P1D").with({ duration: make("P1DT2H").duration() }).options.duration).toBe(
+      "P1DT2H"
+    );
     expect(make("P1D").with({ duration: "PT2H" }).options.duration).toBe("PT2H");
   });
 
@@ -3209,26 +3211,56 @@ describe("Durations (#302)", () => {
 
     const rule = fresh.recurrence({ frequency: "weekly", duration: "P1DT2H" }, "2024-01-01 09:00");
 
-    expect(rule.duration).toBe("P1DT2H");
-    expect(fresh.recurrence({ frequency: "weekly" }, "2024-01-01 09:00").duration).toBeNull();
+    expect(rule.duration()).toBe("P1DT2H");
+    expect(fresh.recurrence({ frequency: "weekly" }, "2024-01-01 09:00").duration()).toBeNull();
     expect(
-      fresh.recurrence({ frequency: "weekly", duration: "bogus" }, "2024-01-01").duration
+      fresh.recurrence({ frequency: "weekly", duration: "bogus" }, "2024-01-01").duration()
     ).toBeNull();
 
     // NOTE: A factory with the duration addon reads it as a duration.
     const withDuration = fresh.with(durations);
     const read = withDuration.recurrence({ frequency: "weekly", duration: "P1DT2H" }, "2024-01-01");
 
-    expect(withDuration.isDuration(read.duration)).toBe(true);
-    expect((<core.Duration>read.duration).toISOString()).toBe("P1DT2H");
+    expect(withDuration.isDuration(read.duration())).toBe(true);
+    expect((<core.Duration>read.duration()).toISOString()).toBe("P1DT2H");
+  });
+
+  it("should read `duration()` as a method, like an interval's, null when invalid (#495)", () => {
+    const rule = core
+      .with(recurrence, durations)
+      .recurrence({ frequency: "weekly", duration: "PT1H" }, "2024-01-01 09:00");
+    const invalid = core.with(recurrence, durations).recurrence("bogus");
+
+    expect(typeof rule.duration).toBe("function");
+    expect(rule.duration()!.asHours()).toBe(1);
+    // NOTE: A new duration at each read, the rule's `options.duration` is the part.
+    expect(rule.duration()).not.toBe(rule.duration());
+    expect(rule.options.duration).toBe("PT1H");
+    expect(invalid.isValid()).toBe(false);
+    expect(invalid.duration()).toBeNull();
+  });
+
+  it("should be an invalid rule for an invalid duration option (#495)", () => {
+    const fresh = core.with(recurrence, durations);
+
+    expect(
+      fresh
+        .recurrence({ frequency: "weekly", duration: fresh.duration("x") }, "2024-01-01")
+        .isValid()
+    ).toBe(false);
+    expect(
+      fresh
+        .recurrence({ frequency: "weekly", duration: fresh.duration("PT1H") }, "2024-01-01")
+        .isValid()
+    ).toBe(true);
   });
 
   it("should have no duration unless it is set", () => {
     const rule = yuga.recurrence(weekly, start);
 
-    expect(rule.duration).toBeNull();
+    expect(rule.duration()).toBeNull();
     expect(rule.options.duration).toBeNull();
-    expect(yuga.recurrence({ ...weekly, duration: null }, start).duration).toBeNull();
+    expect(yuga.recurrence({ ...weekly, duration: null }, start).duration()).toBeNull();
     expect(yuga.recurrence(weekly, start).toString()).not.toContain("DURATION");
   });
 
@@ -3306,7 +3338,7 @@ describe("Durations (#302)", () => {
       const rule = make(duration);
 
       expect(rule.isValid()).toBe(false);
-      expect(rule.duration).toBeNull();
+      expect(rule.duration()).toBeNull();
     }
   });
 
@@ -3327,7 +3359,7 @@ describe("Durations (#302)", () => {
       const rule = make(<never>duration);
 
       expect(rule.isValid()).toBe(false);
-      expect(rule.duration).toBeNull();
+      expect(rule.duration()).toBeNull();
     }
 
     expect(make({ hours: 1, minutes: 30 }).options.duration).toBe("PT1H30M");
@@ -3341,7 +3373,7 @@ describe("Durations (#302)", () => {
     const rule = make("PT9999999999999999999999H");
 
     expect(rule.isValid()).toBe(false);
-    expect(rule.duration).toBeNull();
+    expect(rule.duration()).toBeNull();
     // NOTE: 8.64e15 milliseconds, the dates' range: 2.4e9 hours or 1e8 days.
     expect(make("PT2400000000H").options.duration).toBe("PT2400000000H");
     expect(make("PT2400000001H").isValid()).toBe(false);
@@ -3354,8 +3386,8 @@ describe("Durations (#302)", () => {
     expect(make(yuga.duration(1e8, "d")).options.duration).toBe("P100000000D");
     expect(make(yuga.duration(1e8 + 1, "d")).isValid()).toBe(false);
     // NOTE: What it writes reads back, without an exponent.
-    expect(yuga.recurrence(make(8.64e15).toString()).duration).not.toBeNull();
-    expect(yuga.recurrence(make("P100000000D").toString()).duration).not.toBeNull();
+    expect(yuga.recurrence(make(8.64e15).toString()).duration()).not.toBeNull();
+    expect(yuga.recurrence(make("P100000000D").toString()).duration()).not.toBeNull();
   });
 
   it("should make a rule with an invalid duration invalid", () => {
@@ -3397,7 +3429,7 @@ describe("Durations (#302)", () => {
       const rule = yuga.recurrence({ ...weekly, duration: <never>duration }, start);
 
       expect(rule.isValid()).toBe(false);
-      expect(rule.duration).toBeNull();
+      expect(rule.duration()).toBeNull();
       expect(rule.all()).toEqual([]);
     }
 
@@ -3412,8 +3444,8 @@ describe("Durations (#302)", () => {
 
     expect(rule.with({ duration: "PT2H" }).options.duration).toBe("PT2H");
     expect(rule.with({ duration: 1e3 }).options.duration).toBe("PT1S");
-    expect(rule.with({ duration: null }).duration).toBeNull();
-    expect(rule.with({ duration: undefined }).duration).toBeNull();
+    expect(rule.with({ duration: null }).duration()).toBeNull();
+    expect(rule.with({ duration: undefined }).duration()).toBeNull();
     expect(rule.with({ interval: 2 }).options.duration).toBe("PT1H");
     expect(units(rule.with({ interval: 2 }))).toEqual([0, 36e5]);
     expect(rule.with({ duration: "bogus" }).isValid()).toBe(false);
@@ -3465,7 +3497,7 @@ describe("Durations (#302)", () => {
     expect(
       yuga.recurrence(`FREQ=DAILY\nDURATION:PT1H\n${alarm("DURATION:PT15M")}`, start).isValid()
     ).toBe(true);
-    expect(yuga.recurrence(`FREQ=DAILY\n${alarm("DURATION:PT15M")}`, start).duration).toBeNull();
+    expect(yuga.recurrence(`FREQ=DAILY\n${alarm("DURATION:PT15M")}`, start).duration()).toBeNull();
     expect(yuga.recurrence(`FREQ=DAILY\n${alarm("DURATION:PT15M")}`, start).isValid()).toBe(true);
     expect(
       yuga.recurrence(`FREQ=DAILY\n${alarm("DURATION:PT15M")}`, start).options.duration
@@ -3493,10 +3525,10 @@ describe("Durations (#302)", () => {
     for (const text of ["P1D", "PT24H", "P2W", "P1DT2H"]) {
       const rule = make(text);
 
-      expect(rule.with({ duration: rule.duration }).duration?.toString()).toBe(
-        rule.duration?.toString()
+      expect(rule.with({ duration: rule.duration() }).duration()?.toString()).toBe(
+        rule.duration()?.toString()
       );
-      expect(rule.with({ duration: rule.duration }).options.duration).toBe(text);
+      expect(rule.with({ duration: rule.duration() }).options.duration).toBe(text);
       expect(yuga.recurrence(rule.toString()).options.duration).toBe(text);
     }
   });

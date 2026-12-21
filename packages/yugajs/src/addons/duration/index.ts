@@ -105,7 +105,7 @@ declare module "yugajs" {
 
       /**
        * The whole duration in a unit (`duration(90, "minutes").as("hours")` is 1.5), `NaN` for an
-       * unknown unit.
+       * unknown unit and when invalid.
        */
       as(unit: DurationUnit): number;
       asMilliseconds(): number;
@@ -117,7 +117,7 @@ declare module "yugajs" {
       asMonths(): number;
       asYears(): number;
       /**
-       * The milliseconds, so durations compare and subtract.
+       * The milliseconds, so durations compare and subtract. `NaN` when invalid.
        */
       valueOf(): number;
 
@@ -132,6 +132,8 @@ declare module "yugajs" {
        * The duration with tokens `Y YY YYYY M MM D DD H HH m mm s ss SSS` and `[escaped text]`,
        * `"YYYY-MM-DDTHH:mm:ss"` by default.
        *
+       * `"Invalid Duration"` when invalid.
+       *
        * NOTE: A part the duration doesn't have is `0` (Day.js prints "undefined"). Installing the
        * `duration-format` addon replaces this method for every duration with
        * moment-duration-format's templates (`y M w d h m s S`, no `YYYY`, `HH`, `SSS`...):
@@ -139,10 +141,23 @@ declare module "yugajs" {
        */
       format(template?: string): string;
       /**
-       * ISO 8601 (`"P1DT2H"`), weeks become days, `"P0D"` when empty.
+       * ISO 8601 (`"P1DT2H"`), weeks become days, `"P0D"` when empty, `"Invalid Duration"` when
+       * invalid.
        */
       toISOString(): string;
-      toJSON(): string;
+      /**
+       * `toISOString()`, `null` when invalid (the same as an invalid date, interval or rule).
+       */
+      toJSON(): string | null;
+      /**
+       * Whether the duration is valid: its input could be read (a number, a unit it knows, an ISO
+       * 8601 string, parts it knows or another valid duration) and is finite. The opposite of `NaN`
+       * milliseconds; an invalid duration has `NaN` getters and totals, `"Invalid Duration"` as its
+       * text, `null` as its JSON and `Temporal`, and an invalid result when added to or subtracted
+       * from (also by a date's `add`). A type guard: after it, `toJSON` isn't `null` (see
+       * `Duration.Valid`).
+       */
+      isValid(): this is Duration.Valid<Ids>;
       /**
        * The duration in words (`"2 hours"`, `"in 2 hours"`), Day.js's `humanize` with the
        * thresholds of `relativeTime`.
@@ -165,8 +180,8 @@ declare module "yugajs" {
        * sign.
        *
        * NOTE: Temporal needs whole years, months, weeks and days, parts of one sign and in its
-       * range: `null` otherwise (Temporal throws a `RangeError`), an invalid duration is empty.
-       * Fractions of hours, minutes and seconds go to the smaller parts.
+       * range: `null` otherwise (Temporal throws a `RangeError`), and when invalid. Fractions of
+       * hours, minutes and seconds go to the smaller parts.
        */
       toTemporal(): Temporal.Duration | null;
     }
@@ -176,6 +191,16 @@ declare module "yugajs" {
      */
     export type Duration<Ids extends string = never> = DurationMembers<Ids> &
       yugaType.Kinds<Ids, "Duration">;
+
+    export namespace Duration {
+      /**
+       * A valid duration (`isValid()` narrows to it).
+       */
+      export type Valid<Ids extends string = never> = {
+        toJSON(): string;
+        // NOTE: The override first: it is the overload a call tries first.
+      } & Duration<Ids>;
+    }
 
     /**
      * What the duration addon adds to the types of a factory that has it.
@@ -196,8 +221,10 @@ declare module "yugajs" {
            * 90).
            *
            * NOTE: Passing a duration is a yugajs addition (Day.js gives `NaN`). An unknown unit, or
-           * a value that isn't a number (a bigint is its number), is an invalid duration: `NaN`
-           * milliseconds (its `toJSON` and `toISOString` stay `"P0D"`, the same as Day.js).
+           * a value that can't be read (text that isn't ISO 8601, a number that isn't one, an
+           * object with a key that isn't a unit, a `NaN` part), is an invalid duration (see
+           * `isValid`): `NaN` milliseconds, and `"Invalid Duration"` as its text. Day.js gives a
+           * zero duration for `duration("x")`, yugajs keeps a typo from becoming zero.
            *
            * @example
            *   yuga.duration({ hours: 1, minutes: 30 }).asMinutes(); // 90
@@ -236,6 +263,7 @@ declare module "yugajs" {
 }
 
 const day = 864e5;
+const invalid = "Invalid Duration";
 // NOTE: The short unit, the plural (the getters) and the length.
 const units = <const>[
   ["y", "years", day * 365],
@@ -293,7 +321,8 @@ const lengthOf = (unit: string, factory: yugaType.Factory): number =>
   lengths[<string>factory.$.unit(unit)]!;
 
 /**
- * The milliseconds of a number of a unit (`NaN` for an unknown unit, a bigint is its number).
+ * The milliseconds of a number of a unit (`NaN` for an unknown unit, `null` and a boolean, a bigint
+ * is its number).
  *
  * NOTE: perf, out of the constructor, which stays small enough to inline.
  */
@@ -302,7 +331,12 @@ const scaled = (
   unit: string,
   factory: yugaType.Factory
 ): number =>
-  (typeof value === "number" ? value : factory.$.number(value)) * lengthOf(unit, factory);
+  (typeof value === "number"
+    ? value
+    : // NOTE: `null` and a boolean aren't numbers here (core's `number` reads them as 0 and 1).
+      value === null || typeof value === "boolean"
+      ? NaN
+      : factory.$.number(value)) * lengthOf(unit, factory);
 
 // oxlint-disable-next-line typescript/no-unsafe-declaration-merging
 interface Duration extends yugaType.DurationMembers<"duration"> {}
@@ -392,7 +426,13 @@ class Duration {
     return this.add(input, unit, true);
   }
 
+  isValid(): this is yugaType.Duration.Valid<"duration"> {
+    return Number.isFinite(this.$ms);
+  }
+
   format(template?: string): string {
+    if (!this.isValid()) return invalid;
+
     return (template || "YYYY-MM-DDTHH:mm:ss").replace(formatPattern, (match, escaped) => {
       if (escaped) return <string>escaped;
 
@@ -403,6 +443,8 @@ class Duration {
   }
 
   toISOString(): string {
+    if (!this.isValid()) return invalid;
+
     const { y = 0, M = 0, w = 0, h = 0, m = 0, ms = 0 } = this.$d;
     // NOTE: Day.js's rules: weeks are days, zero parts are left out, milliseconds are decimals of
     // the seconds, and a negative part makes the whole string negative.
@@ -417,8 +459,8 @@ class Duration {
     return result === "P" ? "P0D" : result;
   }
 
-  toJSON(): string {
-    return this.toISOString();
+  toJSON(): string | null {
+    return this.isValid() ? this.toISOString() : null;
   }
 
   humanize(withSuffix?: boolean | yugaType.HumanizeOptions): string {
@@ -444,6 +486,8 @@ class Duration {
   }
 
   toTemporal(): Temporal.Duration | null {
+    if (!this.isValid()) return null;
+
     const { $d: d } = this;
     // NOTE: Numbers, a string part (`{ hours: "1" }`) would be concatenated with the spill.
     const time = [d["h"], d["m"], d["s"], d["ms"]].map((value) => +value! || 0);
@@ -573,9 +617,7 @@ const humanized = function (
 };
 
 // NOTE: How `console.log` and `util.inspect` print durations in Node.js (`Duration<PT1H30M>`),
-// assigned here since the key isn't a `unique symbol` TypeScript can declare. An invalid (`NaN`) or
-// infinite duration is invalid, the same as for `humanize`, where `toISOString` is `"P0D"` (Day.js's)
-// or `"PInfinityY"`.
+// assigned here since the key isn't a `unique symbol` TypeScript can declare.
 // Development only, production builds drop it (`console.log` shows the raw object).
 try {
   if (
@@ -585,7 +627,7 @@ try {
     (<Duration & Record<symbol, unknown>>Duration.prototype)[
       Symbol.for("nodejs.util.inspect.custom")
     ] = function (this: Duration) {
-      return `Duration<${Number.isFinite(this.$ms) ? this.toISOString() : "Invalid Duration"}>`;
+      return `Duration<${this.toISOString()}>`;
     };
 } catch {}
 
@@ -596,10 +638,11 @@ try {
 const assign = (duration: Duration, parts: Parts | undefined): void => {
   let total = parts ? 0 : NaN;
 
-  for (const key in parts) total += (parts[key] || 0) * <number>lengths[key];
+  // NOTE: A `NaN` part is an invalid duration, a missing one is 0.
+  for (const key in parts) total += (parts[key] ?? 0) * <number>lengths[key];
 
   // NOTE: perf, `$ms` before `$d` the same as `balance`, one shape for every duration.
-  duration.$ms = total;
+  duration.$ms = total - total === 0 ? total : NaN;
   duration.$d = parts ?? {};
 };
 
@@ -611,7 +654,8 @@ const assign = (duration: Duration, parts: Parts | undefined): void => {
  * them.
  */
 const balance = (duration: Duration, ms: number): void => {
-  duration.$ms = ms;
+  // NOTE: An infinite duration is invalid, the same as a date.
+  duration.$ms = ms - ms === 0 ? ms : NaN;
 
   const y = truncate(ms / <number>lengths["y"]);
   ms %= <number>lengths["y"];
@@ -701,11 +745,13 @@ const partsOf = (
  * (truncated), `0` for a missing, `NaN` or unknown one.
  */
 const part = (duration: Duration, key: string): number =>
-  (key === "ms"
-    ? duration.$ms % 1e3
-    : key === "w"
-      ? truncate(duration.$ms / <number>lengths["w"])
-      : duration.$d[key]) || 0;
+  duration.isValid()
+    ? (key === "ms"
+        ? duration.$ms % 1e3
+        : key === "w"
+          ? truncate(duration.$ms / <number>lengths["w"])
+          : duration.$d[key]) || 0
+    : NaN;
 
 // NOTE: The getters (`hours()`) and totals (`asHours()`) come from the list of units.
 for (const [key, plural] of units) {
@@ -819,7 +865,7 @@ export const duration: Addon<undefined, Id> = defineAddon<undefined, Id>(
     const own = (value: yugaType.DurationInput | undefined): yugaType.DurationInput | undefined => {
       if (!isDuration(value)) return value;
 
-      return typeof value.$d !== "object"
+      return !value.isValid() || typeof value.$d !== "object"
         ? NaN
         : value.constructor === Own
           ? value
