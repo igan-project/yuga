@@ -1307,8 +1307,17 @@ export default function transform(
     return node;
   };
   const created: Node[] = [];
-  const value = needYuga && existingYuga.size() === 0;
   const topTypes = [...wanted.values()].filter((entry) => entry.module === "yugajs");
+  // NOTE: A file that only keeps the type (the removed `dayjs.extend(…)` was its use of the factory)
+  // imports the type only, an unused `yuga` trips `noUnusedLocals`.
+  const value =
+    needYuga &&
+    existingYuga.size() === 0 &&
+    (!topTypes.some(isModuleType) ||
+      root
+        .find(j.Identifier, { name: ns })
+        .filter((path) => isReference(path))
+        .size() > 0);
   const imported = (entries: { name: string }[], inline: boolean): Node[] =>
     entries.map((entry) => specifier(entry.name, aliases.get(`yugajs#${entry.name}`)!, inline));
   const addEsm = (): void => {

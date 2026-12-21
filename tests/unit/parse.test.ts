@@ -370,17 +370,53 @@ describe("Plain inputs", () => {
 
     // NOTE: Not parsables (without `yugajs/addons/inputs`), Day.js falls back to the `Date`
     // constructor, which reads each of them differently in each engine: they are invalid.
-    it.each([{}, true, false, [2024, 4, 15], { toString: () => "2024/05/15" }])(
-      "should read %j as invalid without an addon that reads it",
-      (value) => {
-        expect(
-          base
-            .with(customParseFormat)(value as never)
-            .isValid()
-        ).toBe(false);
-        expect(base(value as never).valueOf()).toBeNaN();
-      }
-    );
+    it.each([
+      { name: "an empty object", value: {} },
+      { name: "true", value: true },
+      { name: "false", value: false },
+      { name: "an array of fields", value: [2024, 4, 15] },
+      { name: "an object with a toString", value: { toString: () => "2024/05/15" } },
+    ])("should read $name as invalid without an addon that reads it", ({ value }) => {
+      expect(
+        base
+          .with(customParseFormat)(value as never)
+          .isValid()
+      ).toBe(false);
+      expect(base(value as never).valueOf()).toBeNaN();
+    });
+
+    // NOTE: `String(value)` throws on each of these, reading one never does.
+    it("should read a String object whose toString throws as its string", () => {
+      const value = Object.assign(new String("2024-05-15"), {
+        toString() {
+          throw new Error("boom");
+        },
+      });
+
+      expect(base(value as never).valueOf()).toBe(base("2024-05-15").valueOf());
+    });
+
+    it.each([
+      {
+        name: "a null-prototype object tagged as a String",
+        make: () => Object.create(null, { [Symbol.toStringTag]: { value: "String" } }),
+      },
+      {
+        name: "an object tagged as a String whose toString throws",
+        make: () => ({
+          [Symbol.toStringTag]: "String",
+          toString() {
+            throw new Error("boom");
+          },
+        }),
+      },
+    ])("should read $name as invalid, and never throw with the inputs addon", ({ make }) => {
+      expect(() => base(make() as never)).not.toThrow();
+      expect(base(make() as never).isValid()).toBe(false);
+      expect(base.utc(make() as never).isValid()).toBe(false);
+      // NOTE: `inputs` reads an object as fields, whether it is a date is its call, not a throw.
+      expect(() => base.with(inputs)(make() as never)).not.toThrow();
+    });
 
     it.each(["May 15, 2024", "2024-05-15T10:20:30", "2024-05-15T10:20:30+02:00", "garbage"])(
       "should read a String object as its string %s, hooks included",

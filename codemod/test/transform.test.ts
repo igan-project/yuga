@@ -865,6 +865,23 @@ export const now = yuga();
     expect(output).not.toContain("dayjs");
   });
 
+  test("a file that only uses the type after its extend is removed imports the type only", () => {
+    expect(
+      migrate(
+        code`
+import dayjs, { Dayjs } from "dayjs";
+import isBetween from "dayjs/plugin/isBetween";
+dayjs.extend(isBetween);
+export const h = (d: Dayjs): boolean => d.isBetween("2024-01-01", "2025-01-01");
+`,
+        "src/a.ts",
+        { module: "src/yuga.ts" }
+      )
+    ).toBe(
+      `import type { Yuga } from "./yuga";\nexport const h = (d: Yuga): boolean => d.isBetween("2024-01-01", "2025-01-01");\n`
+    );
+  });
+
   test("Dayjs is the type of the module's factory, the other types come from yugajs", () => {
     const output = migrate(
       code`

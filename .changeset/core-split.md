@@ -52,5 +52,6 @@ export const yuga = base.with(
 - The Day.js codemod (`yugajs-codemod`) writes a module that installs `diff`, `bounds`, `format`, `get`, `isoString`, `lenientParse`, `rfc2822`, `setters` and `zoneNames` for every Day.js project (even one with no `extend`), then the addons of the `extend` calls.
 - `yuga.$` loses `localeOf`, `format`, `formatToken` and `intlName` (public in 0.4.0): the `locales` and `format` addons set `localeOf`, `format` and `formatToken` on their factories, `intlName` is internal to the `locales` addon (and `intlNameOf` stays in `yugajs/helpers`). It gains `rfc` (the hook of `rfc2822`) and `localeName` (the hook of `locales`), both for addons, and `valueOfAdd`.
 - The type `yuga.Fields.Mutators` is removed. `yuga.Augmenter` and `yuga.AugmentOptions` are the `augment` addon's. The type of `toJSON` is on `yuga.Yuga.Valid` only with `isoString`.
+- `augment` changes core's own class, which every factory inherits. The methods an addon installs (`format`, …) belong to that addon's factories, so `augment` doesn't change them: to change one, write an addon with `defineAddon` that wraps the method (`previous`).
 - `yuga.$.lazy` and `yuga.$.resolveLocale` are no longer on `$` (internal to `locales`).
 - The new addon `isoString` is not the `iso` addon (ISO week and ordinal date strings).

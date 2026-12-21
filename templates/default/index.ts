@@ -92,7 +92,10 @@ show(
   yuga().subtract(2, "day").locale("de").fromNow()
 );
 show("yuga().isToday()", yuga().isToday());
-show('date.format("[FY]FY [Q]FQ")', date.format("[FY]FY [Q]FQ"));
+// The fiscal year starts on October 1st and is named after the year it ends in: FY2024 Q3.
+const fy = yuga.shifted(date, { year: "10-01" });
+
+show('yuga.shifted(date, { year: "10-01" })', `FY${fy.year()} Q${fy.quarter()}`);
 show('date.round(15, "minute")', date.round(15, "minute").format("HH:mm"));
 show('date.ceil("hour")', date.ceil("hour").format("HH:mm"));
 show("date.businessAdd(5)", date.businessAdd(5).format("YYYY-MM-DD"));

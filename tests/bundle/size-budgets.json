@@ -1,8 +1,8 @@
 {
-  "index": 5850,
+  "index": 5800,
   "addons/advanced-format": 410,
-  "addons/augment": 440,
-  "addons/bounds": 3650,
+  "addons/augment": 300,
+  "addons/bounds": 3700,
   "addons/buddhist-era": 210,
   "addons/business-days": 1650,
   "addons/calendar": 2800,
@@ -14,7 +14,7 @@
   "addons/duration": 4250,
   "addons/duration-format": 2900,
   "addons/format": 1350,
-  "addons/get": 2800,
+  "addons/get": 2850,
   "addons/inputs": 620,
   "addons/interval": 3600,
   "addons/is-between": 260,
@@ -42,6 +42,6 @@
   "addons/to-array": 110,
   "addons/to-object": 130,
   "addons/weeks": 770,
-  "addons/zone-names": 3200,
+  "addons/zone-names": 3250,
   "helpers": 2500
 }

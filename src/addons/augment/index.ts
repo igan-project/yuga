@@ -34,6 +34,11 @@ declare module "yugajs" {
            * whichever factory `augment` is called on. For a local fix before a patched release, or
            * to reshape the whole library.
            *
+           * It changes core's own class, which every factory inherits. The methods an addon
+           * installs (`format`, …) belong to that addon's factories, so `augment` doesn't change
+           * them: to change one, write an addon with `defineAddon` that wraps the method
+           * (`previous`).
+           *
            * - A last argument that isn't a function is the options, see `AugmentOptions`.
            * - Addons can't be passed (a type error, and at runtime they're skipped): install them
            *   with `with`.
@@ -69,7 +74,8 @@ let isAugmentWarned = false;
 
 /**
  * Adds `yuga.augment`, an escape hatch that changes core's class and the root factory for every
- * factory. `yugajs/addons/augment`.
+ * factory. `yugajs/addons/augment`. It doesn't change the methods other addons installed, wrap
+ * those with an addon made by `defineAddon`.
  *
  * NOTE: Without it a factory has no `augment`, install addons with `with`.
  */

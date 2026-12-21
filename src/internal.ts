@@ -849,7 +849,14 @@ export const wallOfMatch = (
   );
 
 /**
- * Whether a value is a `String` object (`new String("2024-05-15")`), read as its string.
+ * The string of a `String` object (`new String("2024-05-15")`), `null` for anything else. A brand
+ * check that no override of `valueOf`, `toString` or `Symbol.toStringTag` can fool or make throw.
  */
-export const isStringObject = (value: unknown): boolean =>
-  typeof value === "object" && Object.prototype.toString.call(value) === "[object String]";
+export const stringObjectValue = (value: unknown): string | null => {
+  if (typeof value !== "object" || value === null) return null;
+  try {
+    return String.prototype.valueOf.call(<never>value);
+  } catch {
+    return null;
+  }
+};

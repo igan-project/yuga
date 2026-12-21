@@ -4,7 +4,7 @@ import {
   fieldsOf,
   fromEpoch,
   isYuga,
-  isStringObject,
+  stringObjectValue,
   isUndefined,
   offsetMinutes,
   systemZoneId,
@@ -255,7 +255,9 @@ export class Yuga {
     }
 
     // NOTE: A `String` object is read as its string, by the same path (the zone of an annotation too).
-    if (isStringObject(config.parsable)) config = { ...config, parsable: String(config.parsable) };
+    const text = stringObjectValue(config.parsable);
+
+    if (text !== null) config = { ...config, parsable: text };
 
     zone = $.zone(config);
     const { parsable } = config;

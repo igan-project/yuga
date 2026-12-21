@@ -1,4 +1,5 @@
 import { augment } from "@/addons/augment/index.js";
+import { format } from "@/addons/format/index.js";
 import { setters } from "@/addons/setters/index.js";
 import { yuga as base } from "@/index.js";
 import { describe, expect, it, vi } from "vitest";
@@ -29,6 +30,28 @@ describe("Augment addon", () => {
     );
     expect(calls).toHaveLength(1);
     expect(calls[0]![1]).toBe(base);
+  });
+
+  it("should change a method of core on factories made before and after, not one an addon installed", () => {
+    const early = base.with(format, setters);
+    const factory = base.with(augment);
+
+    factory.augment(
+      (Class) => {
+        const prototype = <Record<string, (this: unknown) => unknown>>(<unknown>Class.prototype);
+
+        prototype["daysInMonth"] = () => "changed";
+        prototype["format"] = () => "changed";
+      },
+      { warn: false }
+    );
+
+    const later = base.with(format, setters);
+
+    expect(early("2024-05-15").daysInMonth()).toBe("changed");
+    expect(later("2024-05-15").daysInMonth()).toBe("changed");
+    expect(early("2024-05-15").format("YYYY")).toBe("2024");
+    expect(later("2024-05-15").format("YYYY")).toBe("2024");
   });
 
   it("should catch a function that throws and run the rest", () => {
