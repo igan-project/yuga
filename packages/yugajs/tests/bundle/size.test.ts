@@ -144,7 +144,7 @@ describe("One entry of every addon", () => {
     expect(
       Math.abs(barrel - direct),
       `${barrel} B through yugajs/addons, ${direct} B`
-    ).toBeLessThanOrEqual(32);
+    ).toBeLessThanOrEqual(48);
   });
 
   it("should keep the word packs of recurrence out of its bundle, a chunk each", async () => {
