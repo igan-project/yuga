@@ -405,8 +405,31 @@ const unitKey = (value: number, unit: "y" | "Q" | "M" | "w" | "isoWeek" | "d" | 
       return date.subtract({ days: date.dayOfWeek - 1 }).toString();
     case "d":
       return date.toString();
-    case "h":
-      return `${zoned.round({ smallestUnit: "hour", roundingMode: "floor" }).epochMilliseconds}`;
+    case "h": {
+      const floor = zoned.round({ smallestUnit: "hour", roundingMode: "floor" }).epochMilliseconds;
+      const transition = Temporal.Instant.fromEpochMilliseconds(value + 1)
+        .toZonedDateTimeISO(zoned.timeZoneId)
+        .getTimeZoneTransition("previous")?.epochMilliseconds;
+      // NOTE: The wall-clock hour of an instant, as a number of hours.
+      const hourOf = (ms: number) =>
+        Math.floor(
+          (ms +
+            Temporal.Instant.fromEpochMilliseconds(ms).toZonedDateTimeISO(zoned.timeZoneId)
+              .offsetNanoseconds /
+              1e6) /
+            36e5
+        );
+
+      // NOTE: Temporal's floor, but a transition is the start of the hour when the floor is after
+      // the instant, as a gap moves the floor forward (03:45 where Chatham skipped from 02:45 floors
+      // to 04:00), or when the wall clock changes hour there (back from 03:45 to 02:45 in Chatham).
+      // One that stays in the hour isn't (back from 02:00 to 01:30 on Lord Howe).
+      return transition !== undefined &&
+        transition > (floor > value ? -Infinity : floor) &&
+        (floor > value || hourOf(transition - 1) !== hourOf(transition))
+        ? `${transition}`
+        : `${floor}`;
+    }
   }
 };
 
@@ -492,6 +515,18 @@ describe("Comparisons", () => {
           unitKey(epoch, unit) === unitKey(other, unit)
         );
     }
+  });
+
+  it("should tell the short hour of a gap in Chatham from the next in isSame", () => {
+    // NOTE: Chatham skipped from 02:45 to 03:45 on 1979-10-28: its hour of 03:00 is 15 minutes long.
+    const short = yuga.tz("1979-10-28 03:45", "Pacific/Chatham");
+    const next = yuga.tz("1979-10-28 04:00", "Pacific/Chatham");
+
+    expect(+short.startOf("hour")).toBe(+short);
+    expect(+short.endOf("hour")).toBe(+next - 1);
+    expect(short.isSame(next, "hour")).toBe(false);
+    expect(short.isSame(+next - 1, "hour")).toBe(true);
+    expect(next.isSame(+short, "hour")).toBe(false);
   });
 
   it("should be false for invalid instances", () => {
