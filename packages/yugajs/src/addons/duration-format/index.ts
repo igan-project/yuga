@@ -2,6 +2,7 @@ import { defineAddon, type yuga as yugaType, type Addon } from "yugajs";
 import { duration } from "yugajs/addons/duration";
 import { locales } from "yugajs/addons/locales";
 import { intlName } from "../locales/intl-name.js";
+import { cldr } from "./cldr.js";
 
 // NOTE: `T` when it is `DurationTrim` words split by spaces or commas, else `DurationTrim` (a wrong
 // literal is an error), and any `string` for a wide `T`.
@@ -250,6 +251,125 @@ for (const unit of [
 }
 
 /**
+ * What a locale's `cldr` data is, the nearest of its name's parents (`"de-AT"`, `"de"`).
+ */
+const entryOf = (name: string): (typeof cldr)[string] | undefined => {
+  const names = name.toLowerCase().replace(/-u-.*/, "").split("-");
+
+  while (names.length) {
+    const key = names.join("-");
+
+    if (Object.hasOwn(cldr, key)) return cldr[key];
+    names.pop();
+  }
+
+  return undefined;
+};
+
+// cspell:ignore Mwdhms
+const letters = "yMwdhmsSun";
+const durationUnits = [
+  "year",
+  "month",
+  "week",
+  "day",
+  "hour",
+  "minute",
+  "second",
+  "millisecond",
+  "microsecond",
+  "nanosecond",
+];
+
+/**
+ * The text of a duration in CLDR's words: where Apple's data (Safari on macOS) differs, the unit
+ * words and the list joiners of `cldr`, otherwise what the engine wrote.
+ */
+const cldrText = (
+  formatter: Intl.DurationFormat,
+  name: string,
+  total: Temporal.Duration
+): string => {
+  const entry = entryOf(name);
+
+  // NOTE: Apple's data (Safari on macOS) wraps parts in isolates for numbering systems other than
+  // Latin, CLDR's text has none.
+  if (!entry) return formatter.format(total).replace(/[\u2068\u2069]/g, "");
+
+  const options = <Record<string, string>>(<unknown>formatter.resolvedOptions());
+  const style = options["style"]!;
+  const listStyle = style === "digital" ? "s" : style[0]!;
+  const parts = formatter.formatToParts(total);
+  const groups: { unit: string; text: string; number: string }[] = [];
+  const separators: string[] = [];
+  let joined = false;
+  let sign = "";
+  const numeric = (unit?: string) => !!unit && !/^(long|short|narrow)$/.test(options[`${unit}s`]!);
+
+  parts.forEach(({ type, value, unit }, index) => {
+    const last = groups.at(-1);
+
+    if (!unit) {
+      // NOTE: The `:` of "1:30:00" (between numbers) isn't a joiner of the list.
+      if (type !== "literal") {
+        // NOTE: The sign, before the first number (the engine's unit, if it has none).
+        if (last) last.text += value;
+        else sign = value;
+      } else if (last && numeric(last.unit) && numeric(parts[index + 1]?.unit)) {
+        last.text += value;
+        joined = true;
+      } else separators.push(value);
+    } else {
+      const group =
+        joined || last?.unit === unit || (numeric(unit) && numeric(last?.unit))
+          ? last!
+          : (groups[groups.length] = { unit, text: sign, number: sign });
+
+      sign = "";
+      group.text += value;
+      if (/^(integer|group|decimal|fraction|minusSign|plusSign)$/.test(type)) group.number += value;
+      joined = false;
+    }
+  });
+
+  const entries = <Record<string, Record<string, string | string[] | Record<string, string>>>>(
+    (<unknown>entry)
+  );
+  const joiners = <string[] | undefined>entries[listStyle]?.["L"];
+  const texts = groups.map(({ unit, text, number }) => {
+    const word = numeric(unit)
+      ? undefined
+      : entries[options[`${unit}s`]![0]!]?.[letters[durationUnits.indexOf(unit)]!];
+    const count = Math.abs(<number>(<Record<string, unknown>>(<unknown>total))[`${unit}s`]);
+
+    return word
+      ? (typeof word === "string"
+          ? word
+          : (<Record<string, string>>word)[new Intl.PluralRules(options["locale"]).select(count)]!
+        ).replace(
+          "{0}",
+          number ||
+            new Intl.NumberFormat(options["locale"], {
+              numberingSystem: options["numberingSystem"],
+            }).format(count)
+        )
+      : text;
+  });
+
+  return texts
+    .map(
+      (text, index) =>
+        (index
+          ? joiners
+            ? joiners[texts.length === 2 ? 0 : index === 1 ? 1 : index === texts.length - 1 ? 3 : 2]
+            : (separators[index - 1] ?? "")
+          : "") + text
+    )
+    .join("")
+    .replace(/[\u2068\u2069]/g, "");
+};
+
+/**
  * The cached `Intl.DurationFormat` of a locale and options, `undefined` for options `Intl` rejects
  * (or can't read). A locale `Intl` has no data for (a custom one, `"x_y"` or `"custom"`) is English
  * rather than the host's.
@@ -273,7 +393,13 @@ const formatterOf = (
     let formatter = formatters.get(key);
 
     if (!formatter) {
-      formatter = new Intl.DurationFormat(intlName(name, Intl.DurationFormat), options);
+      const nu = entryOf(name)?.N;
+
+      // NOTE: Apple's default numbering system (Latin) isn't CLDR's for Bengali and Marathi.
+      formatter = new Intl.DurationFormat(
+        intlName(name, Intl.DurationFormat) + (nu && !name.includes("-u-") ? `-u-nu-${nu}` : ""),
+        options
+      );
       if (formatters.size > 255) formatters.clear();
       formatters.set(key, formatter);
     }
@@ -304,12 +430,12 @@ function toLocaleString(
     const formatter = formatterOf(name, options) ?? formatterOf(name)!;
 
     try {
-      return formatter.format(this.toTemporal()!);
+      return cldrText(formatter, name, this.toTemporal()!);
     } catch {
       // NOTE: Parts Temporal can't hold (`null`), balanced from the milliseconds (`{ days: 1.5 }`
       // is a day and 12 hours). A duration too long for Temporal throws again.
       try {
-        return formatter.format(factory.duration(ms).toTemporal()!);
+        return cldrText(formatter, name, factory.duration(ms).toTemporal()!);
       } catch {}
     }
   }

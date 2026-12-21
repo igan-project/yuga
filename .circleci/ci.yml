@@ -38,7 +38,7 @@ executors:
   # Apple silicon (`m4pro.medium`), nothing else needs it.
   macos:
     macos:
-      xcode: "26.0.0"
+      xcode: "27.3"
     resource_class: m4pro.medium
 
 commands:
