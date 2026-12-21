@@ -517,6 +517,14 @@ describe("flags", () => {
     expect(flagged(`dayjs().add(1, "day");`)).toEqual([]);
   });
 
+  test("duration of text that is not ISO 8601 is invalid (#495)", () => {
+    expect(flagged(`dayjs.duration("x");`)).toEqual(['duration("text") that is not ISO 8601 is']);
+    expect(flagged(`dayjs.duration("");`)).toHaveLength(1);
+    expect(flagged(`dayjs.duration("PT1H");`)).toEqual([]);
+    expect(flagged(`dayjs.duration("p1d");`)).toEqual([]);
+    expect(flagged(`dayjs.duration(1, "day");`)).toEqual([]);
+  });
+
   test("toString, toISOString(true), format with q", () => {
     expect(flagged(`dayjs().toString();`)).toHaveLength(1);
     expect(flagged(`dayjs().toISOString(true);`)).toHaveLength(1);

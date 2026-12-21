@@ -208,3 +208,12 @@ test("addons/duration types, a method taking a duration accepts one of any facto
   expectTypeOf(wider().subtract(smaller)).toEqualTypeOf<ReturnType<typeof wider>>();
   expectTypeOf(wider.duration(1).add(smaller)).not.toBeAny();
 });
+
+test("addons/duration types, isValid narrows toJSON like an interval's", () => {
+  const span = yuga.with(duration).duration(1, "day");
+
+  expectTypeOf(span.toJSON()).toEqualTypeOf<string | null>();
+  expectTypeOf(span.isValid()).toBeBoolean();
+
+  if (span.isValid()) expectTypeOf(span.toJSON()).toEqualTypeOf<string>();
+});
