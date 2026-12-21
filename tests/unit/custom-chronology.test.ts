@@ -151,52 +151,58 @@ const utc = (text: string) => yuga(text, { zone: "UTC" });
 const make = (text: string, zone: string | undefined, id = "fiscal-445") =>
   (zone ? yuga.tz(text, zone) : yuga(text)).chronology(<"fiscal-445">id);
 
-let yuga = root;
+/**
+ * The factory under test, with the calendars registered.
+ */
+const build = (calendars: Record<string, CustomChronology>) =>
+  root
+    .with(dayOfYear, isLeapYear, customParseFormat, chronology, interval)
+    .with(customChronology, { calendars });
+
+type Lib = ReturnType<typeof build>;
+
+let yuga: Lib = <never>root;
 
 beforeAll(() => {
-  yuga = root
-    .with(dayOfYear, isLeapYear, customParseFormat, chronology, interval)
-    .with(customChronology, {
-      calendars: {
-        "fiscal-445": fiscal,
-        "lunar-code": lunisolar(true),
-        "lunar-plain": lunisolar(false),
-        "fiscal-boom": broken({ fieldsOf: boom }),
-        "fiscal-nan": broken({
-          isoOf: () => ({ year: NaN, month: NaN, day: NaN }),
-        }),
-        "fiscal-add": broken({ addMonths: boom, daysInMonth: boom }),
-        "fiscal-names": broken({
-          names: boom,
-          fieldsOf: (iso: CustomChronologyDate) => ({
-            ...fiscal.fieldsOf(iso),
-            era: undefined,
-            eraYear: undefined,
-            monthCode: undefined,
-          }),
-        }),
-        "fiscal-leap": broken({ inLeapYear: (year: number) => year === 2024 }),
-        "fiscal-plain": broken({ inLeapYear: undefined }),
-        "fiscal-leap-boom": broken({ inLeapYear: boom }),
-        "fiscal-bare": broken({ names: undefined }),
-        "fiscal-late": broken({
-          fieldsOf: (iso: CustomChronologyDate) => (late.fail ? boom() : fiscal.fieldsOf(iso)),
-        }),
-        "fiscal-count": broken({ monthsInYear: () => 12.5, daysInMonth: () => 28.5 }),
-        "fiscal-neg": broken({
-          fieldsOf: (iso: CustomChronologyDate) => ({ ...fiscal.fieldsOf(iso), eraYear: -5 }),
-        }),
-        decimal: regular(10, 36),
-        thirteen,
-        // NOTE: The ISO base isn't an alternate calendar, refused (it would be ignored by the chronology
-        // addon's wrappers), in any casing.
-        gregory: fiscal,
-        GREGORY: fiscal,
-        iso8601: fiscal,
-        // NOTE: Missing `monthsInYear`, not registered.
-        "fiscal-incomplete": <CustomChronology>(<unknown>{ ...fiscal, monthsInYear: undefined }),
-      },
-    });
+  yuga = build({
+    "fiscal-445": fiscal,
+    "lunar-code": lunisolar(true),
+    "lunar-plain": lunisolar(false),
+    "fiscal-boom": broken({ fieldsOf: boom }),
+    "fiscal-nan": broken({
+      isoOf: () => ({ year: NaN, month: NaN, day: NaN }),
+    }),
+    "fiscal-add": broken({ addMonths: boom, daysInMonth: boom }),
+    "fiscal-names": broken({
+      names: boom,
+      fieldsOf: (iso: CustomChronologyDate) => ({
+        ...fiscal.fieldsOf(iso),
+        era: undefined,
+        eraYear: undefined,
+        monthCode: undefined,
+      }),
+    }),
+    "fiscal-leap": broken({ inLeapYear: (year: number) => year === 2024 }),
+    "fiscal-plain": broken({ inLeapYear: undefined }),
+    "fiscal-leap-boom": broken({ inLeapYear: boom }),
+    "fiscal-bare": broken({ names: undefined }),
+    "fiscal-late": broken({
+      fieldsOf: (iso: CustomChronologyDate) => (late.fail ? boom() : fiscal.fieldsOf(iso)),
+    }),
+    "fiscal-count": broken({ monthsInYear: () => 12.5, daysInMonth: () => 28.5 }),
+    "fiscal-neg": broken({
+      fieldsOf: (iso: CustomChronologyDate) => ({ ...fiscal.fieldsOf(iso), eraYear: -5 }),
+    }),
+    decimal: regular(10, 36),
+    thirteen,
+    // NOTE: The ISO base isn't an alternate calendar, refused (it would be ignored by the chronology
+    // addon's wrappers), in any casing.
+    gregory: fiscal,
+    GREGORY: fiscal,
+    iso8601: fiscal,
+    // NOTE: Missing `monthsInYear`, not registered.
+    "fiscal-incomplete": <CustomChronology>(<unknown>{ ...fiscal, monthsInYear: undefined }),
+  });
 });
 
 describe("customChronology", () => {
@@ -578,17 +584,29 @@ function regular(months: number, length: number): CustomChronology {
 }
 
 /**
+ * The type of a factory with every addon of these tests (`fresh` installs only some, in an order).
+ */
+const library = (calendars: object) =>
+  root
+    .with(customParseFormat, chronology, shift, dayOfYear, isLeapYear, interval)
+    .with(customChronology, <never>{ calendars });
+
+type Fresh = ReturnType<typeof library>;
+
+/**
  * A factory with the addons installed, in an order.
  */
-const fresh = (order: ("chronology" | "shift" | "custom")[], calendars: object) =>
-  order.reduce(
-    (factory, name) =>
-      name === "shift"
-        ? factory.with(shift)
-        : name === "custom"
-          ? factory.with(customChronology, <never>{ calendars })
-          : factory.with(chronology),
-    root.with(customParseFormat)
+const fresh = (order: ("chronology" | "shift" | "custom")[], calendars: object): Fresh =>
+  <never>(
+    order.reduce(
+      (factory, name) =>
+        name === "shift"
+          ? factory.with(shift)
+          : name === "custom"
+            ? factory.with(customChronology, <never>{ calendars })
+            : factory.with(chronology),
+      root.with(customParseFormat)
+    )
   );
 
 describe("customChronology installed with others", () => {
@@ -984,7 +1002,7 @@ describe("customChronology years of a lunisolar calendar", () => {
 // would otherwise leak into the other suites of the file, or only register after another test has
 // cleared the addon's mark (an addon installs once, the first config wins).
 describe("customChronology hardening", () => {
-  let lib: typeof yuga;
+  let lib: Fresh;
 
   const inUtc = (text: string) => lib(text, { zone: "UTC" });
   const lunar = lunisolar(true);
@@ -1142,7 +1160,7 @@ const same = (changes: Partial<CustomChronology> = {}): CustomChronology => ({
 // NOTE: Node.js only, a library of its own (see "customChronology hardening"): calendars that fail
 // in one place each, to see that every guard of what a calendar returns holds.
 describe("customChronology guards of what a calendar returns", () => {
-  let lib: typeof yuga;
+  let lib: Fresh;
 
   const inUtc = (text: string) => lib(text, { zone: "UTC" });
   /**

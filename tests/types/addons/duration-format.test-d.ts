@@ -1,11 +1,12 @@
-import { test } from "vitest";
+import { expectTypeOf, test } from "vitest";
 import { yuga } from "yugajs";
+import { duration } from "yugajs/addons/duration";
 import { durationFormat } from "yugajs/addons/duration-format";
 
 // NOTE: Installs the duration addon too, its types come with this import.
-yuga.with(durationFormat);
+const factory = yuga.with(durationFormat);
 
-const other: yuga.Duration = yuga.duration(5, "minutes");
+const other: yuga.Duration<"durationFormat" | "duration"> = factory.duration(5, "minutes");
 
 // NOTE: `Intl.DurationFormat`'s options, every style and the per-unit ones.
 const options: Intl.DurationFormatOptions = {
@@ -24,7 +25,7 @@ export const localized: string[] = [
   other.toLocaleString({ hoursDisplay: "always", seconds: "numeric" }),
   other.toLocaleString(options),
   other.locale("fr").toLocaleString({ style: "long" }),
-  yuga.duration({ hours: 1, minutes: 30 }).toLocaleString(),
+  factory.duration({ hours: 1, minutes: 30 }).toLocaleString(),
 ];
 
 // @ts-expect-error not a style of `Intl.DurationFormat`
@@ -55,7 +56,9 @@ export const formatted: string[] = [
 other.format("m", { roundingMode: "round" });
 declare const computed: number;
 const digits: yuga.DurationPrecision = 3;
-const settings: yuga.DurationFormatSettings = { precision: computed };
+const settings: yuga.DurationFormatSettings<number, string, "durationFormat" | "duration"> = {
+  precision: computed,
+};
 
 // NOTE: A `number` is checked when formatting, only a literal has to be 0 to 9.
 export const precise: string[] = [
@@ -101,7 +104,9 @@ export const trims: string[] = [
   other.format({ trim: "all" }),
   other.format({ trim: "large mid" }),
 ];
-const trimSettings: yuga.DurationFormatSettings = { trim: wideTrim };
+const trimSettings: yuga.DurationFormatSettings<number, string, "durationFormat" | "duration"> = {
+  trim: wideTrim,
+};
 
 export const trimmed = other.format("h:mm", trimSettings);
 
@@ -114,4 +119,21 @@ other.format("h:mm", { trim: "first mid" });
 // @ts-expect-error not a word
 other.format("h:mm", { trim: ["large", "mdi"] });
 
-test("addons/duration-format types", () => {});
+// A factory with the duration addon only has no `toLocaleString` with options, and the options of
+// `format` are the moment-duration-format's only with this addon.
+const plain = yuga.with(duration);
+// @ts-expect-error -- `toLocaleString` with options is this addon's.
+plain.duration(1).toLocaleString({ style: "long" });
+// @ts-expect-error -- `precision` is this addon's.
+plain.duration(1).format("h", 2);
+
+test("addons/duration-format types", () => {
+  expectTypeOf(other.toLocaleString).toBeFunction();
+  expectTypeOf(other.toLocaleString({ style: "long" })).toBeString();
+  expectTypeOf(other.format("h:mm", 2)).toBeString();
+});
+
+test("addons/duration-format types install the duration addon", () => {
+  expectTypeOf(factory.duration).toBeFunction();
+  expectTypeOf(factory().add(other)).toEqualTypeOf<yuga.Yuga<"durationFormat" | "duration">>();
+});

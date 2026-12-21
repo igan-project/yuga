@@ -2,18 +2,21 @@ import { test } from "vitest";
 import { yuga } from "yugajs";
 import { chronology } from "yugajs/addons/chronology";
 
-yuga.with(chronology);
+const factory = yuga.with(chronology);
 
-const day = yuga("2024-05-15");
+const day = factory("2024-05-15");
 
 export const id: yuga.Chronology = day.chronology();
-export const persian: yuga.Yuga = day.chronology("persian");
-export const other: yuga.Yuga = day.chronology("islamic-umalqura").add(1, "month");
-export const alias: yuga.Yuga = day.chronology("islamicc");
+export const persian: yuga.Yuga<"chronology"> = day.chronology("persian");
+export const other: yuga.Yuga<"chronology"> = day.chronology("islamic-umalqura").add(1, "month");
+export const alias: yuga.Yuga<"chronology"> = day.chronology("islamicc");
 export const code: string = day.monthCode();
-export const global: string = yuga.chronology("persian");
-export const current: string = yuga.chronology();
-export const options: yuga.Yuga = yuga("2024-05-15", { chronology: "hebrew", zone: "UTC" });
+export const global: string = factory.chronology("persian");
+export const current: string = factory.chronology();
+export const options: yuga.Yuga<"chronology"> = factory("2024-05-15", {
+  chronology: "hebrew",
+  zone: "UTC",
+});
 export const era: string = persian.format("N NNNN yyyy");
 
 // @ts-expect-error -- a calendar is a string.
@@ -23,15 +26,15 @@ day.chronology("jalali");
 // @ts-expect-error -- any string isn't a calendar.
 day.chronology(String(1));
 // @ts-expect-error -- the config's too.
-yuga("2024-05-15", { chronology: "jalali" });
+factory("2024-05-15", { chronology: "jalali" });
 // @ts-expect-error -- and the global one's.
-yuga.chronology("jalali");
+factory.chronology("jalali");
 // @ts-expect-error -- removed, `chronology`.
 day.withCalendar("persian");
 // @ts-expect-error -- removed, `chronology()`.
 day.calendarId();
 // @ts-expect-error -- removed, the config's `chronology`.
-yuga("2024-05-15", { calendar: "persian" });
+factory("2024-05-15", { calendar: "persian" });
 
 // NOTE: A calendar of an addon's, through declaration merging.
 declare module "yugajs" {
@@ -42,8 +45,23 @@ declare module "yugajs" {
   }
 }
 
-export const merged: yuga.Yuga = day.chronology("test-lunar");
+export const merged: yuga.Yuga<"chronology"> = day.chronology("test-lunar");
 // NOTE: The locale keeps its name, the language only.
 export const language: string = day.locale("he-u-ca-hebrew").locale();
+
+export const chained: yuga.Chronology = day
+  .add(1, "day")
+  .chronology("persian")
+  .add(1, "day")
+  .chronology();
+
+// @ts-expect-error -- the plain factory has no `chronology()`.
+yuga("2024-05-15").chronology();
+// @ts-expect-error -- nor `monthCode()`.
+yuga("2024-05-15").monthCode();
+// @ts-expect-error -- nor the global `chronology()`.
+yuga.chronology();
+// @ts-expect-error -- `chronology` is an option only with the addon.
+yuga("2024-05-15", { chronology: "hebrew" });
 
 test("addons/chronology types", () => {});

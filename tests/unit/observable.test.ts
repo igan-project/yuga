@@ -40,7 +40,7 @@ const collect = (source: base.Source<base.Yuga>) => {
  * A factory with the addons installed in the order given.
  */
 const load = (...order: ("observable" | "recurrence")[]) =>
-  <yugaType.Factory<"recurrence">>(
+  <yugaType.Factory<"recurrence" | "observable">>(
     (<unknown>order.reduce((factory, name) => factory.with(addons[name]), base))
   );
 
@@ -1162,7 +1162,7 @@ describe("subscribe", () => {
   /**
    * Subscribes to an instance and collects `[next, previous]` as ISO strings.
    */
-  const watch = (day: yugaType.Yuga, options?: { deep?: boolean }) => {
+  const watch = (day: ReturnType<typeof stream>, options?: { deep?: boolean }) => {
     const calls: Call[] = [];
     const stop = day.subscribe(
       (next, previous) => calls.push([next.toISOString(), previous.toISOString()]),
@@ -1932,7 +1932,9 @@ describe("subscribe", () => {
         const received: string[] = [];
         // NOTE: What RxJS's `from` does: call the method under the key, then `subscribe` it with an
         // observer.
-        const source = (<{ "@@observable"(): yugaType.Yuga }>(<unknown>day))["@@observable"]();
+        const source = (<{ "@@observable"(): yugaType.Yuga<"observable"> }>(<unknown>day))[
+          "@@observable"
+        ]();
         const stop = source.subscribe({
           next: (next) => received.push(next.toISOString()),
         });
@@ -1966,8 +1968,8 @@ describe("subscribe", () => {
         day.subscribe((next) => received.push(next));
 
         // NOTE: Not an instance (a string, a number, a boolean, a date), and the same instance.
-        (<yugaType.Yuga & { self(): yugaType.Yuga; tag(): string }>day).tag();
-        (<yugaType.Yuga & { self(): yugaType.Yuga; tag(): string }>day).self();
+        (<typeof day & { self(): typeof day; tag(): string }>day).tag();
+        (<typeof day & { self(): typeof day; tag(): string }>day).self();
         day.format();
         day.valueOf();
         day.isValid();
@@ -2000,7 +2002,7 @@ describe("subscribe", () => {
           })
         );
 
-        const day = <yugaType.Yuga & { answer: number; lazy: string }>utcDay(factory);
+        const day = <ReturnType<typeof utcDay> & { answer: number; lazy: string }>utcDay(factory);
 
         day.subscribe(() => {});
 

@@ -121,7 +121,7 @@ const nearTransition = (zone: string) =>
  * (checked against it above), which doesn't keep this order: on Chatham's spring forward (02:45 to
  * 03:45) the floor of 03:45 to the hour is 03:00, skipped, so 04:00.
  */
-const expectBetween = (instance: yugaType.Yuga, unit: yugaType.Unit | "isoWeek") => {
+const expectBetween = (instance: yugaType.Yuga<"round">, unit: yugaType.Unit | "isoWeek") => {
   const floor = +instance.floor(unit);
   const ceil = +instance.ceil(unit);
 

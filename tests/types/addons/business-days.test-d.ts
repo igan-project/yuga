@@ -2,14 +2,14 @@ import { test } from "vitest";
 import { yuga } from "yugajs";
 import { businessDays, type BusinessDaysConfig } from "yugajs/addons/business-days";
 
-yuga.with(businessDays);
+const factory = yuga.with(businessDays);
 yuga.with(businessDays, { workingDays: [0, 1, 2, 3, 4] });
 yuga.with(businessDays, { holidays: ["2024-12-25", new Date(), yuga(), 0] });
 yuga.with(businessDays, { holidays: (instance) => instance.month() === 11 });
 
-const day = yuga();
+const day = factory();
 const config: BusinessDaysConfig = { workingDays: [1, 2], holidays: [] };
-const locale: yuga.Locale = {
+const locale: yuga.Locale<"businessDays"> = {
   name: "x",
   months: [],
   weekdays: [],
@@ -17,7 +17,9 @@ const locale: yuga.Locale = {
   businessDays: config,
 };
 
-export const business: (yuga.Yuga | yuga.Yuga[] | yuga.Yuga[][] | number | boolean)[] = [
+type Instance = yuga.Yuga<"businessDays">;
+
+export const business: (Instance | Instance[] | Instance[][] | number | boolean)[] = [
   day.isBusinessDay(),
   day.isHoliday(),
   day.businessAdd(5),
@@ -43,6 +45,17 @@ yuga.with(businessDays, { workingDays: ["monday"] });
 yuga.with(businessDays, { holidays: "2024-12-25" });
 // @ts-expect-error -- no such key.
 yuga.with(businessDays, { weekend: [6, 0] });
+
+export const chained: boolean = day.add(1, "day").isBusinessDay();
+export const monthChain: boolean = day.monthBusinessDays()[0]!.nextBusinessDay().isHoliday();
+export const withLocale: number = factory().locale(locale).businessDiff("2024-01-01");
+// @ts-expect-error -- `businessDays` is a locale field only with the addon.
+export const plainLocale: yuga.Locale = { ...yuga.en, name: "x", businessDays: config };
+
+// @ts-expect-error -- the plain factory has no business days.
+yuga().isBusinessDay();
+// @ts-expect-error -- nor `businessAdd`.
+yuga().businessAdd(1);
 
 test("addons/business-days types", () => {});
 

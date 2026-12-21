@@ -19,7 +19,10 @@ const localeWeek = ({ $ }: yuga.Factory, instance: yuga.Yuga, locale: yuga.Local
  * - `gggg` the year of the locale's week, `GGGG` the year of the ISO week.
  * - `z` the short time zone name, `zzz` the long one (always in `en-US`).
  */
-export const advancedFormat: Addon<undefined> = defineAddon<undefined>((_, __, factory) => {
+export const advancedFormat: Addon<undefined, "advancedFormat"> = defineAddon<
+  undefined,
+  "advancedFormat"
+>((_, __, factory) => {
   const { $ } = factory;
 
   $.formatToken("X", ({ $e }) => Math.floor($e / 1e3));

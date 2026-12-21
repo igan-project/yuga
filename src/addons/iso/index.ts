@@ -67,7 +67,7 @@ const calendar = (input: string): string | undefined => {
  * `ISO` matches are read by Temporal (`ZonedDateTime`, `Instant`, or a `PlainDateTime` that core
  * reads in the instance's time zone). Strings it doesn't match are left to `Date`.
  */
-export const iso: Addon<undefined> = defineAddon<undefined>((_, __, { $ }) => {
+export const iso: Addon<undefined, "iso"> = defineAddon<undefined, "iso">((_, __, { $ }) => {
   // NOTE: Added with `hook`, on top of the hooks of other addons: a string that isn't ISO 8601
   // (or has no annotation) is left to the one set before, a date that doesn't exist is invalid.
   $.hook(

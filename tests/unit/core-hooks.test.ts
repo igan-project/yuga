@@ -26,12 +26,13 @@ const addons = {
   customParseFormat,
 };
 
-let yuga = <yugaType.Factory<"inputs">>(<unknown>root);
+type Ids = "inputs" | "duration" | "preParsePostFormat";
+let yuga = <yugaType.Factory<Ids>>(<unknown>root);
 
 /**
  * An addon installed on the current factory itself, after what is set on it.
  */
-const direct = (addon: Addon<undefined>): void =>
+const direct = (addon: Addon<undefined, string>): void =>
   addon(undefined, <yugaType.YugaClass>yuga().constructor, yuga);
 
 /**
@@ -39,7 +40,7 @@ const direct = (addon: Addon<undefined>): void =>
  */
 const install = (order: readonly Name[]): void => {
   // NOTE: Always a new factory, so the hooks a test sets are its own.
-  yuga = <yugaType.Factory<"inputs">>(<unknown>root.with(
+  yuga = <yugaType.Factory<Ids>>(<unknown>root.with(
     defineAddon<undefined>(() => {}),
     ...order.map((name) => addons[name])
   ));

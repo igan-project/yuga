@@ -4,16 +4,23 @@ import { templateFor } from "../../helpers/localized-format.js";
 
 declare module "yugajs" {
   export namespace yuga {
-    export interface Locale {
-      /**
-       * The templates of the localized formats (`LT`, `LTS`, `L`, `LL`, `LLL`, `LLLL`), the same as
-       * Day.js's locales' `formats`. They win over the ones derived from `Intl`. A short form (`l`,
-       * `ll`, `lll`, `llll`) is its long one with shorter names (`MMM`, `ddd`) and numbers (`M`,
-       * `D`), unless it has a template of its own.
-       *
-       * Available with `yugajs/addons/localized-format`.
-       */
-      formats?: Partial<Record<string, string>>;
+    /**
+     * What the localizedFormat addon adds to the types of a factory that has it.
+     */
+    export interface AddonKinds<Ids extends string> {
+      localizedFormat: {
+        Locale: {
+          /**
+           * The templates of the localized formats (`LT`, `LTS`, `L`, `LL`, `LLL`, `LLLL`), the
+           * same as Day.js's locales' `formats`. They win over the ones derived from `Intl`. A
+           * short form (`l`, `ll`, `lll`, `llll`) is its long one with shorter names (`MMM`, `ddd`)
+           * and numbers (`M`, `D`), unless it has a template of its own.
+           *
+           * Available with `yugajs/addons/localized-format`.
+           */
+          formats?: Partial<Record<string, string>>;
+        };
+      };
     }
   }
 }
@@ -46,7 +53,10 @@ const REGEX_TOKEN = /(\[[^\]]{1,256}])|(LTS?|l{1,4}|L{1,4})/g;
  * yuga("2024-05-15T10:20").format("LLL"); // "May 15, 2024 10:20 AM"
  * ```
  */
-export const localizedFormat: Addon<undefined> = defineAddon<undefined>((_, __, { $ }) => {
+export const localizedFormat: Addon<undefined, "localizedFormat"> = defineAddon<
+  undefined,
+  "localizedFormat"
+>((_, __, { $ }) => {
   ["LT", "LTS", "L", "LL", "LLL", "LLLL", "l", "ll", "lll", "llll"].forEach((token) =>
     $.formatToken(token, (instance, locale, format) =>
       format(instance, templateFor(locale, token), locale)

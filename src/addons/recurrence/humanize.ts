@@ -76,7 +76,7 @@ export const humanize = (
   const { frequency, interval, count, until, byMonth, byWeekNumber, byYearDay, byMonthDay, byDay } =
     rule;
   const { byHour, byMinute, bySecond, byPosition, weekStart, dates, except, start, allDay } = rule;
-  const locale = yuga.locales[start.$l] ?? yuga.en;
+  const locale = <yugaType.Locale<"recurrence">>(yuga.locales[start.$l] ?? yuga.en);
   // NOTE: Each word the locale has as a string falls back to English's on its own.
   const w = <yugaType.RecurrenceWords>{ ...words };
 

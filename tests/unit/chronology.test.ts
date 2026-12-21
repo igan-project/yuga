@@ -1330,7 +1330,12 @@ describe("Setting and moving", () => {
  * NOTE: At the start of the range, V8's `with` throws for a date whose offset it would prefer
  * (-271821-04-19T19:03:58-04:56:02 in New York, -8.64e15), the date without it is valid.
  */
-const addedByTemporal = (instance: base.Yuga, months: number): number[] => {
+/**
+ * An instance of the factory under test, with every addon of it.
+ */
+type Instance = ReturnType<typeof yuga>;
+
+const addedByTemporal = (instance: Instance, months: number): number[] => {
   try {
     const zoned = zonedOf(+instance, instance.tz(), instance.chronology());
     const { year, month, day } = zoned.toPlainDate().add({ months });
@@ -1365,7 +1370,7 @@ const isLunar = (id: base.Chronology): boolean => {
 /**
  * The same day of the next leap month (Temporal's), the instance itself past the range of dates.
  */
-const inLeapMonth = (instance: base.Yuga): base.Yuga => {
+const inLeapMonth = (instance: Instance): Instance => {
   try {
     const zoned = zonedOf(+instance, instance.tz(), instance.chronology());
 
@@ -1762,11 +1767,11 @@ describe("Never throws", () => {
       // instant is at midnight, an hour on is another day).
       useSystemZone("America/New_York");
 
-      const [bottom, top] = <[base.Yuga, base.Yuga]>(
+      const [bottom, top] = <[Instance, Instance]>(
         [-8.64e15, 8.64e15].map((value) => yuga(value).chronology(id))
       );
       // NOTE: A day of M11 of 2026 (30 days) or of a leap month at the time of an end, `hours` on.
-      const at = (month: string, day: number, end: base.Yuga, hours: number) =>
+      const at = (month: string, day: number, end: Instance, hours: number) =>
         yuga(month)
           .chronology(id)
           .date(day)
@@ -1793,7 +1798,7 @@ describe("Never throws", () => {
 
           const now = yuga().chronology(id);
 
-          for (const [from, to] of <[base.Yuga, base.Yuga][]>[
+          for (const [from, to] of <[Instance, Instance][]>[
             [bottom, now],
             [now, bottom],
             [now, top],

@@ -815,6 +815,57 @@ prototype.year = function (this: yuga.Yuga, value?: number) {
  *
  * @param parent - The factory it's made from by `with`, its settings are copied.
  */
+// NOTE: The addons made by `defineAddon`, so `augment` can leave them alone.
+const addons = new WeakSet<object>();
+
+// NOTE: Whether the escape hatch warning was logged already, once per process.
+let isAugmentWarned = false;
+
+// NOTE: Development only, and never a throw: `process.env.NODE_ENV` is written the way bundlers
+// replace it (the same as `fromIntl`'s warning and the addons that throw in `with`), a runtime
+// without `process` has no warning. `warn` is taken apart so the bundle has no `console.` call.
+const warnInDevelopment = (...message: unknown[]): void => {
+  try {
+    if (
+      // @ts-expect-error `noPropertyAccessFromIndexSignature` asks for one.
+      process.env.NODE_ENV !== "production"
+    ) {
+      const { warn } = console;
+
+      warn(...message);
+    }
+  } catch {}
+};
+
+// NOTE: Changes core's class and the root factory, so every factory sees it (a factory's class
+// extends core's). A function that throws is caught and reported, and the rest still run. An
+// addon is skipped, `defineAddon` made it for `with`.
+const augment = (...args: unknown[]): void => {
+  const last = args[args.length - 1];
+  const options = typeof last === "function" ? undefined : <yuga.AugmentOptions | null>last;
+
+  if (!isAugmentWarned && options?.warn !== false) {
+    isAugmentWarned = true;
+    warnInDevelopment(
+      "yugajs: `augment` is an escape hatch that changes yuga for every factory. Install addons with `with` instead."
+    );
+  }
+
+  for (const fn of args) {
+    if (typeof fn !== "function" || addons.has(fn)) continue;
+
+    try {
+      fn(Yuga, yuga);
+    } catch (error) {
+      warnInDevelopment(
+        "yugajs: a function given to `augment` threw, it is left as it was.",
+        fn,
+        error
+      );
+    }
+  }
+};
+
 const make = (Class: typeof Yuga, parent?: typeof Yuga): yuga.Factory => {
   const settings: Settings = { ...(parent?.s ?? { l: "en", z: undefined }) };
   const { format, formatToken } = createFormat();
@@ -901,6 +952,7 @@ const make = (Class: typeof Yuga, parent?: typeof Yuga): yuga.Factory => {
       : (plainEpoch(that) ?? $.parse({ parsable: that }, $.zone({ parsable: that })));
 
   yuga.isYuga = isYuga;
+  yuga.augment = augment;
 
   yuga.with = <yuga.Factory["with"]>(<unknown>((...args: unknown[]) => {
     // NOTE: `with(addon, config)` or any number of addons, a config is never a function.
@@ -1735,6 +1787,55 @@ declare namespace yuga {
       ...args: yuga.ConfigArgs<T>
     ): Factory<Ids | Added>;
     with<Added extends string = never>(...addons: Addon<undefined, Added>[]): Factory<Ids | Added>;
+
+    /**
+     * An escape hatch that changes yuga for every factory, not the way to add features (that is
+     * `with`). Each function is called with core's class and the root factory, so every factory
+     * sees what it changes, the ones made before too (their classes extend core's), whichever
+     * factory `augment` is called on. For a local fix before a patched release, or to reshape the
+     * whole library.
+     *
+     * - A last argument that isn't a function is the options, see `AugmentOptions`.
+     * - Addons can't be passed (a type error, and at runtime they're skipped): install them with
+     *   `with`.
+     * - A function that throws is caught and reported with a `console.warn` in development, the rest
+     *   still run.
+     * - In development (`process.env.NODE_ENV` isn't `"production"`) the first call that doesn't turn
+     *   it off logs one warning.
+     * - New methods need types: declare them with `declare module "yugajs"` as for any global patch.
+     *   Replacing an existing method needs none.
+     *
+     * @example
+     *   yuga.augment(
+     *     (Class) => {
+     *       Class.prototype.isWeekend = function () {
+     *         return this.day() % 6 === 0;
+     *       };
+     *     },
+     *     { warn: false }
+     *   );
+     */
+    augment(
+      ...args: [Augmenter, ...Augmenter[]] | [Augmenter, ...Augmenter[], AugmentOptions]
+    ): void;
+  }
+
+  /**
+   * A function of `yuga.augment`: it gets core's class and the root factory. A type error for an
+   * addon (the brand of `Addon` is `never` here).
+   */
+  export type Augmenter = ((yugaClass: YugaClass, yugaFactory: Factory) => void) & {
+    readonly $addon?: never;
+  };
+
+  /**
+   * The options of `yuga.augment`.
+   */
+  export interface AugmentOptions {
+    /**
+     * `false` turns off the warning the first call logs in development.
+     */
+    warn?: boolean;
   }
 
   /**
@@ -1766,7 +1867,7 @@ declare namespace yuga {
   /**
    * Every value `yuga()` can parse, see `yuga.$.parse` for how each is read.
    */
-  export interface ExpandableParsable {
+  export interface ExpandableParsable<Ids extends string = never> {
     /**
      * Returns yuga representation of `now` equivalent to `yuga(new Date())`.
      */
@@ -1784,13 +1885,13 @@ declare namespace yuga {
     dateString: string;
     timestamp: number;
     dateClass: Date;
-    itself: Yuga;
+    itself: Yuga | Yuga<Ids>;
     zonedDateTime: Temporal.ZonedDateTime;
     instant: Temporal.Instant;
   }
 
   export type Parsable<Ids extends string = never> =
-    | ExpandableParsable[keyof ExpandableParsable]
+    | ExpandableParsable<Ids>[keyof ExpandableParsable<Ids>]
     | Inputs<Ids>;
 
   /**
@@ -1846,11 +1947,10 @@ declare namespace yuga {
    *
    * Declaring the entry adds no member to any type: a factory merges the entries of its own ids
    * only. An entry says which value it extends by the kind: `Yuga`, `Factory`, `Recurrence`,
-   * `Duration`, `Interval`, `Options` (the options of `yuga(parsable, options)`), `Locale` (fields of
-   * a locale object) and `Utils` (members merged into
-   * the type, which may use `Ids` to name the factory's own types), and `Input` (a union member of
-   * what `yuga()` parses). A member that needs another addon is gated on its id:
-   * `"recurrence" extends Ids ? { ... } : {}`.
+   * `Duration`, `Interval`, `Options` (the options of `yuga(parsable, options)`), `Locale` (fields
+   * of a locale object) and `Utils` (members merged into the type, which may use `Ids` to name the
+   * factory's own types), and `Input` (a union member of what `yuga()` parses). A member that needs
+   * another addon is gated on its id: `"recurrence" extends Ids ? { ... } : {}`.
    */
   // oxlint-disable-next-line typescript/no-empty-object-type
   export interface AddonKinds<Ids extends string> {}
@@ -1889,7 +1989,6 @@ declare namespace yuga {
         : never
       : never;
   }[Ids];
-
 }
 
 /**
@@ -1899,8 +1998,13 @@ declare namespace yuga {
 export const defineAddon = <TConfig, Ids extends string = never>(
   addon: (config: TConfig, Class: yuga.YugaClass<Ids>, factory: yuga.Factory<Ids>) => void,
   dependencies?: readonly Addon<never, Ids>[]
-): Addon<TConfig, Ids> =>
-  <Addon<TConfig, Ids>>(<unknown>(dependencies ? Object.assign(addon, { dependencies }) : addon));
+): Addon<TConfig, Ids> => {
+  addons.add(addon);
+
+  return <Addon<TConfig, Ids>>(
+    (<unknown>(dependencies ? Object.assign(addon, { dependencies }) : addon))
+  );
+};
 
 export type Addon<TConfig, Ids extends string = never> = yuga.Addon<TConfig, Ids>;
 

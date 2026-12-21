@@ -67,62 +67,18 @@ declare module "yugajs" {
      * What `yuga.duration` and `duration.add` take: a number (of milliseconds, or of a unit), an
      * object, an ISO 8601 string (`"P1DT2H"`), a `Temporal.Duration` or another duration.
      */
-    export type DurationInput = number | string | DurationObject | Temporal.Duration | Duration;
-
-    export interface RecurrenceDurations {
-      duration: Duration;
-    }
-
-    export interface Factory {
-      /**
-       * A duration of a number of a unit (milliseconds by default), an object, an ISO 8601 string,
-       * a `Temporal.Duration` or another duration, Day.js's `duration` plugin.
-       *
-       * A number is balanced into parts (`duration(90, "minutes")` is 1 hour 30 minutes), an object
-       * or string keeps its parts as given (`duration({ minutes: 90 }).minutes()` is 90).
-       *
-       * NOTE: Passing a duration is a yugajs addition (Day.js gives `NaN`). An unknown unit, or a
-       * value that isn't a number (a bigint is its number), is an invalid duration: `NaN`
-       * milliseconds (its `toJSON` and `toISOString` stay `"P0D"`, the same as Day.js).
-       *
-       * @example
-       *   yuga.duration({ hours: 1, minutes: 30 }).asMinutes(); // 90
-       */
-      duration(value?: DurationInput, unit?: DurationUnit): Duration;
-
-      /**
-       * Whether a value is a duration.
-       */
-      isDuration(value: unknown): value is Duration;
-    }
-
-    export interface Yuga {
-      /**
-       * Adds a duration the same as Temporal: years and months (the end of a month clamped once,
-       * after both), then weeks and days move the date, the wall clock is resolved once at the new
-       * date (a time the time zone skips moves forward, a repeated one is the earlier), then the
-       * time is added as absolute time. A date on the way that a DST gap skips doesn't move the
-       * result: Santiago's 1971-01-30 00:00 plus 2 years 8 months and 28 days is 1973-10-28 00:00,
-       * though 1973-09-30 00:00 was skipped.
-       *
-       * NOTE: Day.js drops a duration's weeks, yugajs adds them. Day.js also clamps after the years
-       * and again after the months: February 29, 2020 plus 1 year and 1 month is March 28, 2021
-       * there, March 29 here.
-       */
-      // NOTE: `number | Duration` rather than a second overload, the class's own `add` takes a number
-      // (parameters of methods are bivariant) and would stop being assignable to this interface.
-      add(duration: number | Duration): yugaType.Yuga;
-      /**
-       * Subtracts a duration, `add` with every part negated.
-       */
-      subtract(duration: number | Duration): yugaType.Yuga;
-    }
+    export type DurationInput<Ids extends string = never> =
+      | number
+      | string
+      | DurationObject
+      | Temporal.Duration
+      | Duration<Ids>;
 
     /**
      * An amount of time, immutable. Lengths are fixed (a week is 7 days, a year 365 days and a
      * month 365 / 12 days), the same as Day.js.
      */
-    export interface Duration {
+    export interface DurationMembers<Ids extends string = never> {
       /**
        * A part of the duration: `milliseconds` is the total modulo 1000, `weeks` the total divided
        * by 7 days (truncated), others are the part (balanced for a number, as given for an object).
@@ -160,8 +116,8 @@ declare module "yugajs" {
        * A new duration with a value added (a number of the unit, an object, a string or a
        * duration), balanced like a number. An unknown unit is an invalid duration.
        */
-      add(value: DurationInput, unit?: DurationUnit): Duration;
-      subtract(value: DurationInput, unit?: DurationUnit): Duration;
+      add(value: DurationInput<Ids>, unit?: DurationUnit): Duration<Ids>;
+      subtract(value: DurationInput<Ids>, unit?: DurationUnit): Duration<Ids>;
 
       /**
        * The duration with tokens `Y YY YYYY M MM D DD H HH m mm s ss SSS` and `[escaped text]`,
@@ -193,8 +149,8 @@ declare module "yugajs" {
        * created. An unknown locale keeps the current one.
        */
       locale(): string;
-      locale(preset: string | yugaType.Locale): Duration;
-      clone(): Duration;
+      locale(preset: string | yugaType.Locale<Ids>): Duration<Ids>;
+      clone(): Duration<Ids>;
       /**
        * A `Temporal.Duration` with the same parts. A number's balanced parts are all of the same
        * sign.
@@ -204,6 +160,64 @@ declare module "yugajs" {
        * Fractions of hours, minutes and seconds go to the smaller parts.
        */
       toTemporal(): Temporal.Duration | null;
+    }
+
+    /**
+     * An amount of time, immutable (see `DurationMembers`), with what the addons `Ids` add to it.
+     */
+    export type Duration<Ids extends string = never> = DurationMembers<Ids> &
+      Kinds<Ids, "Duration">;
+
+    /**
+     * What the duration addon adds to the types of a factory that has it.
+     */
+    export interface AddonKinds<Ids extends string> {
+      duration: {
+        Factory: {
+          /**
+           * A duration of a number of a unit (milliseconds by default), an object, an ISO 8601
+           * string, a `Temporal.Duration` or another duration, Day.js's `duration` plugin.
+           *
+           * A number is balanced into parts (`duration(90, "minutes")` is 1 hour 30 minutes), an
+           * object or string keeps its parts as given (`duration({ minutes: 90 }).minutes()` is
+           * 90).
+           *
+           * NOTE: Passing a duration is a yugajs addition (Day.js gives `NaN`). An unknown unit, or
+           * a value that isn't a number (a bigint is its number), is an invalid duration: `NaN`
+           * milliseconds (its `toJSON` and `toISOString` stay `"P0D"`, the same as Day.js).
+           *
+           * @example
+           *   yuga.duration({ hours: 1, minutes: 30 }).asMinutes(); // 90
+           */
+          duration(value?: DurationInput<Ids>, unit?: DurationUnit): Duration<Ids>;
+
+          /**
+           * Whether a value is a duration.
+           */
+          isDuration(value: unknown): value is Duration<Ids>;
+        };
+        Yuga: {
+          /**
+           * Adds a duration the same as Temporal: years and months (the end of a month clamped
+           * once, after both), then weeks and days move the date, the wall clock is resolved once
+           * at the new date (a time the time zone skips moves forward, a repeated one is the
+           * earlier), then the time is added as absolute time. A date on the way that a DST gap
+           * skips doesn't move the result: Santiago's 1971-01-30 00:00 plus 2 years 8 months and 28
+           * days is 1973-10-28 00:00, though 1973-09-30 00:00 was skipped.
+           *
+           * NOTE: Day.js drops a duration's weeks, yugajs adds them. Day.js also clamps after the
+           * years and again after the months: February 29, 2020 plus 1 year and 1 month is March
+           * 28, 2021 there, March 29 here.
+           */
+          // NOTE: `number | Duration` rather than a second overload, the class's own `add` takes a number
+          // (parameters of methods are bivariant) and would stop being assignable to this interface.
+          add(duration: number | Duration<Ids>): yugaType.Yuga<Ids>;
+          /**
+           * Subtracts a duration, `add` with every part negated.
+           */
+          subtract(duration: number | Duration<Ids>): yugaType.Yuga<Ids>;
+        };
+      };
     }
   }
 }
@@ -271,7 +285,7 @@ const scaled = (value: unknown, unit: string, factory: yugaType.Factory): number
   (typeof value === "number" ? value : factory.$.number(value)) * lengthOf(unit, factory);
 
 // oxlint-disable-next-line typescript/no-unsafe-declaration-merging
-interface Duration extends yugaType.Duration {}
+interface Duration extends yugaType.DurationMembers<"duration"> {}
 // oxlint-disable-next-line typescript/no-unsafe-declaration-merging
 class Duration {
   // NOTE: perf, set once by `balance` or `assign` (no initial empty object).
@@ -721,63 +735,69 @@ const moveDate = (
  *
  * NOTE: `humanize` uses the words and thresholds of `relativeTime` (`yugajs/addons/relative-time`).
  */
-export const duration: Addon<undefined> = defineAddon<undefined>((_, Class, yuga) => {
-  // NOTE: The class is shared by every factory, so each gets its own subclass: what another addon
-  // (`duration-format`) sets on the durations of a factory stays with it. Its durations are built
-  // as the class of the receiver (`add`, `locale`, `clone`).
-  const Own = { Duration: class extends Duration {} }.Duration;
+export const duration: Addon<undefined, "duration"> = defineAddon<undefined, "duration">(
+  (_, Class, yuga) => {
+    // NOTE: The class is shared by every factory, so each gets its own subclass: what another addon
+    // (`duration-format`) sets on the durations of a factory stays with it. Its durations are built
+    // as the class of the receiver (`add`, `locale`, `clone`).
+    const Own = { Duration: class extends Duration {} }.Duration;
 
-  Own.prototype.$f = yuga;
-  yuga.duration = (input, unit) => new Own(input, unit, yuga.locale(), yuga);
-  yuga.isDuration = (value): value is yugaType.Duration => value instanceof Duration;
+    Own.prototype.$f = yuga;
+    yuga.duration = (input, unit) => new Own(input, unit, yuga.locale(), yuga);
+    yuga.isDuration = (value): value is yugaType.Duration => value instanceof Duration;
 
-  // NOTE: A duration of another factory is copied with its parts as this factory's own before an
-  // instance moves by it, the handler is the class's (see `handlers` below).
-  // NOTE: Never throws: what is a Duration without its parts (`Object.create(Duration.prototype)`)
-  // is invalid, `NaN`. The parts are read through the prototype, a value made from a duration has
-  // them.
-  const own = (value: unknown): unknown =>
-    value instanceof Duration && typeof value.$d !== "object"
-      ? NaN
-      : value instanceof Duration && value.constructor !== Own
-        ? Object.assign(Object.create(Own.prototype), {
-            $ms: value.$ms,
-            $d: value.$d,
-            $n: value.$n,
-            $locale: value.$locale,
-          })
-        : value;
+    // NOTE: A duration of another factory is copied with its parts as this factory's own before an
+    // instance moves by it, the handler is the class's (see `handlers` below).
+    // NOTE: Never throws: what is a Duration without its parts (`Object.create(Duration.prototype)`)
+    // is invalid, `NaN`. The parts are read through the prototype, a value made from a duration has
+    // them.
+    const own = (value: unknown): unknown =>
+      value instanceof Duration && typeof value.$d !== "object"
+        ? NaN
+        : value instanceof Duration && value.constructor !== Own
+          ? Object.assign(Object.create(Own.prototype), {
+              $ms: value.$ms,
+              $d: value.$d,
+              $n: value.$n,
+              $locale: value.$locale,
+            })
+          : value;
 
-  for (const name of ["add", "subtract"] as const) {
-    const method = <(this: yugaType.Yuga, value: unknown, unit?: unknown) => yugaType.Yuga>(
-      Class.prototype[name]
-    );
+    for (const name of ["add", "subtract"] as const) {
+      const method = <(this: yugaType.Yuga, value: unknown, unit?: unknown) => yugaType.Yuga>(
+        Class.prototype[name]
+      );
 
-    Class.prototype[name] = <never>function (this: yugaType.Yuga, value: unknown, unit?: unknown) {
-      return method.call(this, own(value), unit);
-    };
+      Class.prototype[name] = <never>(
+        function (this: yugaType.Yuga, value: unknown, unit?: unknown) {
+          return method.call(this, own(value), unit);
+        }
+      );
+    }
+
+    /**
+     * The instance moved by the parts of a duration: the date by the years, months, weeks and days,
+     * the wall clock resolved once at the new date (Temporal's `add`), then the time as one
+     * absolute amount.
+     *
+     * NOTE: The years and months move the date fields (`dayCount`), not the instance: moved in its
+     * time zone, a date whose time a DST gap skips would move the wall clock forward for the parts
+     * after it. The days between the two dates are then added to the instance, the one resolve.
+     *
+     * NOTE: Raw parts rather than the getters, `weeks()` is the total's weeks (a duration of 10
+     * days has 1) and `milliseconds()` is the total modulo 1000. perf, no temporary arrays or
+     * copies.
+     */
+    yuga.$.handlers.set(Own, {
+      add(instance, { $d: d }: Duration, sign) {
+        const time =
+          ((d["h"] || 0) * 36e5 + (d["m"] || 0) * 6e4 + (d["s"] || 0) * 1e3 + (d["ms"] || 0)) *
+          sign;
+        // NOTE: Rounded each the same as `add(weeks, "w")` and `add(days, "d")`.
+        const days = Math.round((d["w"] || 0) * sign * 7) + Math.round((d["d"] || 0) * sign);
+
+        return moveDate(instance, (d["y"] || 0) * sign, (d["M"] || 0) * sign, days).add(time);
+      },
+    });
   }
-
-  /**
-   * The instance moved by the parts of a duration: the date by the years, months, weeks and days,
-   * the wall clock resolved once at the new date (Temporal's `add`), then the time as one absolute
-   * amount.
-   *
-   * NOTE: The years and months move the date fields (`dayCount`), not the instance: moved in its
-   * time zone, a date whose time a DST gap skips would move the wall clock forward for the parts
-   * after it. The days between the two dates are then added to the instance, the one resolve.
-   *
-   * NOTE: Raw parts rather than the getters, `weeks()` is the total's weeks (a duration of 10 days
-   * has 1) and `milliseconds()` is the total modulo 1000. perf, no temporary arrays or copies.
-   */
-  yuga.$.handlers.set(Own, {
-    add(instance, { $d: d }: Duration, sign) {
-      const time =
-        ((d["h"] || 0) * 36e5 + (d["m"] || 0) * 6e4 + (d["s"] || 0) * 1e3 + (d["ms"] || 0)) * sign;
-      // NOTE: Rounded each the same as `add(weeks, "w")` and `add(days, "d")`.
-      const days = Math.round((d["w"] || 0) * sign * 7) + Math.round((d["d"] || 0) * sign);
-
-      return moveDate(instance, (d["y"] || 0) * sign, (d["M"] || 0) * sign, days).add(time);
-    },
-  });
-});
+);

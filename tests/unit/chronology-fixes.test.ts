@@ -293,7 +293,9 @@ describe("Factories", () => {
 
     expect(first("2024-05-15", { zone: "UTC" }).chronology()).toBe("persian");
     expect(second("2024-05-15", { zone: "UTC" }).chronology()).toBe("hebrew");
-    expect(base("2024-05-15", { zone: "UTC" }).chronology?.()).toBeUndefined();
+    expect(
+      (<{ chronology?(): unknown }>(<unknown>base("2024-05-15", { zone: "UTC" }))).chronology?.()
+    ).toBeUndefined();
     expect(first.chronology()).toBe("persian");
     expect(second.chronology()).toBe("hebrew");
   });
@@ -302,7 +304,9 @@ describe("Factories", () => {
     const plain = base.with(weeks);
     const withChronology = plain.with(chronology);
 
-    expect(plain("2024-05-15").chronology?.()).toBeUndefined();
+    expect(
+      (<{ chronology?(): unknown }>(<unknown>plain("2024-05-15"))).chronology?.()
+    ).toBeUndefined();
     expect(withChronology("2024-05-15").chronology()).toBe("iso8601");
   });
 });

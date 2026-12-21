@@ -145,10 +145,15 @@ const yuga = core.with(recurrence, durations, chronology, inputs).with(customChr
   },
 });
 
+// NOTE: The types of this factory's rules, the plain ones are another factory's.
+type Rule = ReturnType<typeof yuga.recurrence>;
+type Pair = ReturnType<typeof yuga.recurrence.conflicts>[number];
+type Conflict = Omit<Pair, "a" | "b">;
+
 const paris = (input: string) => yuga.tz(input, "Europe/Paris");
 const iso = (list: readonly core.Yuga[]) => list.map((date) => date.format("YYYY-MM-DDTHH:mm:ssZ"));
 // NOTE: A copy with the same date parts.
-const copy = (rule: core.Recurrence) => rule.with({ interval: 2 });
+const copy = (rule: Rule) => rule.with({ interval: 2 });
 const local = (list: readonly core.Yuga[]) => list.map((date) => date.format("YYYY-MM-DD HH:mm"));
 
 /**
@@ -159,11 +164,7 @@ const local = (list: readonly core.Yuga[]) => list.map((date) => date.format("YY
  * (`yuga.$`). Past `budget`, the next one throws, so a query past its caps ends there rather than
  * at the end of the range of dates.
  */
-const workOf = (
-  rule: core.Recurrence,
-  query: (rule: core.Recurrence) => unknown,
-  budget = Infinity
-): number => {
+const workOf = (rule: Rule, query: (rule: Rule) => unknown, budget = Infinity): number => {
   const { daysInMonth, fromWall } = yuga.$;
   const compiled = (<{ $r?: Record<string, unknown> }>(<unknown>rule)).$r;
   const over = new Error("over budget");
@@ -256,7 +257,7 @@ const dailyIn = (start: string, zone: string, options: Partial<core.RecurrenceOp
 /**
  * An invalid rule, the same as an invalid date: no occurrences, and the rules from it invalid too.
  */
-const expectInvalid = (rule: core.Recurrence) => {
+const expectInvalid = (rule: Rule) => {
   expect(rule.isValid()).toBe(false);
   expect(yuga.isRecurrence(rule)).toBe(true);
   expect(rule.toString()).toBe("Invalid Recurrence");
@@ -2982,8 +2983,7 @@ describe("Never throwing", () => {
 
       for (const list of sweep.args) {
         for (const query of queries) {
-          const run = (of: core.Recurrence) =>
-            (<(...args: unknown[]) => unknown>of[query]).apply(of, list);
+          const run = (of: Rule) => (<(...args: unknown[]) => unknown>of[query]).apply(of, list);
 
           if (workOf(rule, run, budget) > budget) {
             over.push(`${String(start)}: ${query}(${list.map(String).join(", ")})`);
@@ -3127,7 +3127,7 @@ describe("The cached system time zone", () => {
 });
 
 // NOTE: The days and milliseconds the interval addon reads.
-const units = (rule: core.Recurrence) => (<{ $u: [number, number] | null }>(<unknown>rule)).$u;
+const units = (rule: Rule) => (<{ $u: [number, number] | null }>(<unknown>rule)).$u;
 const make = (duration: core.RecurrenceOptions["duration"]) =>
   yuga.recurrence({ frequency: "weekly", byDay: ["monday"], duration }, "2024-01-01 09:00");
 
@@ -3647,7 +3647,7 @@ const allDayUntil = (day: "monday" | "tuesday") =>
   makeRule({ frequency: "weekly", byDay: [day], allDay: true, until: "2024-06-01" }, "2024-01-01");
 const timedMonday = (duration = "PT1H") =>
   makeRule({ frequency: "weekly", byDay: ["monday"], duration }, "2024-01-01 10:00");
-const bothPaths = (a: core.Recurrence, b: core.Recurrence) => {
+const bothPaths = (a: Rule, b: Rule) => {
   const result = [a.conflicts(b)];
 
   hooks.force = true;
@@ -4199,7 +4199,7 @@ describe("conflicts", () => {
 });
 
 // NOTE: The result of a pair as plain values, and a list of rules of many shapes.
-const plain = (result: core.RecurrenceConflict) => ({
+const plain = (result: Conflict) => ({
   conflict: result.conflict,
   decided: result.decided,
   at: result.at && [result.at.valueOf(), result.at.tz()],
@@ -4244,7 +4244,7 @@ const expected = (list: unknown[]) => {
       const a = list[i];
       const result =
         a instanceof Object && "conflicts" in a
-          ? (<core.Recurrence>a).conflicts(<never>list[j])
+          ? (<Rule>a).conflicts(<never>list[j])
           : { conflict: false, decided: false, at: null, method: "generated" as const };
 
       if (result.conflict || !result.decided)
@@ -4254,7 +4254,7 @@ const expected = (list: unknown[]) => {
 
   return pairs;
 };
-const plainPair = (pair: core.RecurrencePair) => ({
+const plainPair = (pair: Pair) => ({
   a: idOf(pair.a),
   b: idOf(pair.b),
   ...plain(pair),
@@ -4291,7 +4291,7 @@ describe("conflicts of lists", () => {
     expect(results.slice(0, 7).every((result) => !result.conflict && !result.decided)).toBe(true);
     expect(results[7]).toMatchObject({ conflict: true, decided: true });
     // NOTE: A hole of a sparse list is an entry that isn't a rule.
-    const holes: core.Recurrence[] = [];
+    const holes: Rule[] = [];
 
     holes[1] = rule;
 
@@ -4309,14 +4309,14 @@ describe("conflicts of lists", () => {
     { timeout: 2000 },
     () => {
       const rule = makeRule({ frequency: "daily" }, "2024-01-01 09:00");
-      const huge: core.Recurrence[] = [];
+      const huge: Rule[] = [];
 
       huge.length = 2 ** 32 - 1;
 
       expect(rule.conflicts(huge)).toEqual([]);
       expect(yuga.recurrence.conflicts(huge)).toEqual([]);
 
-      const sparse: core.Recurrence[] = [];
+      const sparse: Rule[] = [];
 
       sparse.length = 5;
       sparse[1] = rule;
@@ -4324,7 +4324,7 @@ describe("conflicts of lists", () => {
 
       expect(rule.conflicts(sparse).map(plain)).toEqual(
         [undefined, rule, undefined, rule, undefined].map((other) =>
-          plain(rule.conflicts(<core.Recurrence>other))
+          plain(rule.conflicts(<Rule>other))
         )
       );
       expect(
@@ -4421,7 +4421,7 @@ describe("conflicts of lists", () => {
     expect(yuga.recurrence.conflicts(<never>"abc")).toEqual([]);
     expect(yuga.recurrence.conflicts(<never>null)).toEqual([]);
     expect(yuga.recurrence.conflicts(<never>undefined)).toEqual([]);
-    const holes: core.Recurrence[] = [];
+    const holes: Rule[] = [];
 
     holes[1] = x;
 
@@ -4531,7 +4531,7 @@ const calendarParts = (input: {
   return <never>options;
 };
 
-const bothWays = (a: core.Recurrence, b: core.Recurrence) => {
+const bothWays = (a: Rule, b: Rule) => {
   hooks.force = true;
 
   const generated = a.conflicts(b);
@@ -4789,7 +4789,7 @@ describe("conflicts by calculation", () => {
           // and must find that conflict first (or none).
           const lastStart = Math.max(a.options.start.$e, b.options.start.$e);
           const till = calculated.at?.$e ?? lastStart + 730 * 864e5;
-          const cut = (rule: core.Recurrence) =>
+          const cut = (rule: Rule) =>
             rule.options.count === null && !rule.options.until
               ? rule.with({ until: yuga(till) })
               : rule;
@@ -5023,7 +5023,7 @@ describe("conflicts by calculation", () => {
         { frequency: "hourly", count: 100000 },
         `2024-01-01 00:${String(minute).padStart(2, "0")}`
       );
-    const cases: [core.Recurrence, core.Recurrence][] = [
+    const cases: [Rule, Rule][] = [
       [hourly(30), utcRule({ frequency: "daily" }, "2024-01-01 09:30")],
       [
         utcRule({ frequency: "daily" }, "2024-01-01 09:00"),
@@ -5101,7 +5101,7 @@ describe("conflicts by calculation", () => {
   });
 
   it("should generate nothing for calendar pairs, and give what generation gives", () => {
-    const cases: [core.Recurrence, core.Recurrence, string | null][] = [
+    const cases: [Rule, Rule, string | null][] = [
       // NOTE: The 2nd Monday of each month against every day at the same time.
       [
         utcRule(
@@ -5173,7 +5173,7 @@ describe("conflicts by calculation", () => {
   it("should calculate hourly and faster rules with day and hour parts, all-day rules and includeStart", () => {
     const hourly = (options: Omit<core.RecurrenceOptions, "frequency">, time = "00:00") =>
       utcRule({ frequency: "hourly", ...options }, dayAt("2024-01-01", time));
-    const cases: [core.Recurrence, core.Recurrence][] = [
+    const cases: [Rule, Rule][] = [
       // NOTE: A weekday filter, then a month day and month with an interval across days.
       [
         hourly({ byDay: ["monday"] }),
@@ -5254,7 +5254,7 @@ describe("conflicts by calculation", () => {
 
   it("should generate nothing for BYSETPOS, a clock change of an endless pair, and extra dates", () => {
     const finite = { until: "2034-01-01" };
-    const cases: [core.Recurrence, core.Recurrence][] = [
+    const cases: [Rule, Rule][] = [
       // NOTE: The last weekday of a month, and the 2nd of two month days, by position.
       [
         utcRule(
@@ -5604,7 +5604,7 @@ describe("conflicts by calculation", () => {
   });
 
   it("should calculate filtered secondly and minutely rules in time zones by classes of times and days, not by walking candidates", () => {
-    const pairs: [core.Recurrence, core.Recurrence][] = [
+    const pairs: [Rule, Rule][] = [
       [
         zoneRule(
           "Pacific/Chatham",
@@ -5751,7 +5751,7 @@ describe("conflicts by calculation", () => {
       { frequency: "hourly", duration: "PT31M" },
       "2024-12-30 06:45"
     );
-    const pairs: [core.Recurrence, core.Recurrence][] = [
+    const pairs: [Rule, Rule][] = [
       [filtered, windows],
       [
         zoneRule(
@@ -6355,7 +6355,7 @@ describe("humanize (#388)", () => {
   });
 
   it("should use the connecting words and the unit words a locale supplies", () => {
-    const fr: core.Locale = {
+    const fr: core.Locale<"recurrence" | "relativeTime" | "localizedFormat"> = {
       name: "x-fr",
       months:
         "janvier février mars avril mai juin juillet août septembre octobre novembre décembre".split(

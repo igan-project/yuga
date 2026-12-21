@@ -52,60 +52,70 @@ declare module "yugajs" {
       firstDateWasLater: boolean;
     }
 
-    export interface Factory {
-      /**
-       * The difference between two parsables in words, "1 year 2 months 3 days" (the English
-       * strings of moment-precise-range-plugin's `moment.preciseDiff`, the `precise-diff` addon):
-       * years down to seconds, the parts that are 0 left out, and `""` when they are all 0 (or
-       * invalid). The sign is dropped, see `preciseDiff`.
-       *
-       * NOTE: For other locales, `preciseDiff(...).toLocaleString()` of the `duration-format` addon
-       * writes the duration.
-       *
-       * @example
-       *   yuga.preciseDiff("2024-01-31", "2025-03-01"); // "1 year 1 month 1 day"
-       */
-      preciseDiff(a: yuga.Parsable, b: yuga.Parsable): string;
-    }
+    /**
+     * What the preciseDiff addon adds to the types of a factory that has it (it installs the
+     * duration addon).
+     */
+    export interface AddonKinds<Ids extends string> {
+      preciseDiff: {
+        Factory: {
+          /**
+           * The difference between two parsables in words, "1 year 2 months 3 days" (the English
+           * strings of moment-precise-range-plugin's `moment.preciseDiff`, the `precise-diff`
+           * addon): years down to seconds, the parts that are 0 left out, and `""` when they are
+           * all 0 (or invalid). The sign is dropped, see `preciseDiff`.
+           *
+           * NOTE: For other locales, `preciseDiff(...).toLocaleString()` of the `duration-format`
+           * addon writes the duration.
+           *
+           * @example
+           *   yuga.preciseDiff("2024-01-31", "2025-03-01"); // "1 year 1 month 1 day"
+           */
+          preciseDiff(a: yuga.Parsable<Ids>, b: yuga.Parsable<Ids>): string;
+        };
+        Yuga: {
+          /**
+           * The difference from `other` as a duration of years, months, days and the time (the
+           * `duration` addon is installed by the `precise-diff` addon), calendar aware: from
+           * January 31 to March 1, 2025 is 1 month and 1 day. Signed like `diff`: negative when the
+           * instance is before `other`.
+           *
+           * Calendar units are measured on the wall clock in the instance's time zone (`other` is
+           * moved into it), from the earlier of the two, time units are exact. A month end follows
+           * Temporal (January 31 plus 1 month is the last day of February, the same as `add`): the
+           * earlier instance plus the duration is the later, and `a.preciseDiff(b)` is
+           * `b.preciseDiff(a)` negated. Invalid instances give an invalid duration, and so do valid
+           * ones when Temporal can't count calendar units without leaving the range of dates
+           * (`largest: "hour"` or less always can, the same as `diff` gives `NaN`).
+           *
+           * The duration is in the instance's locale (`toLocaleString()` of `duration-format`).
+           * Near the end of the range of dates, where Temporal can't count forward from the earlier
+           * one, the duration is counted back from the later one.
+           *
+           * NOTE: An unknown unit (the quarter too), a smallest unit larger than the largest or an
+           * unknown rounding mode is an invalid duration (Temporal throws a `RangeError`). `null`
+           * options are the defaults.
+           *
+           * @example
+           *   yuga("2025-03-01").preciseDiff("2024-01-31", { smallest: "day" }); // 1 year 1 month 1 day
+           */
+          preciseDiff(
+            other: yuga.Parsable<Ids>,
+            options?: yuga.PreciseDiffOptions
+          ): yuga.Duration<Ids>;
 
-    export interface Yuga {
-      /**
-       * The difference from `other` as a duration of years, months, days and the time (the
-       * `duration` addon is installed by the `precise-diff` addon), calendar aware: from January 31
-       * to March 1, 2025 is 1 month and 1 day. Signed like `diff`: negative when the instance is
-       * before `other`.
-       *
-       * Calendar units are measured on the wall clock in the instance's time zone (`other` is moved
-       * into it), from the earlier of the two, time units are exact. A month end follows Temporal
-       * (January 31 plus 1 month is the last day of February, the same as `add`): the earlier
-       * instance plus the duration is the later, and `a.preciseDiff(b)` is `b.preciseDiff(a)`
-       * negated. Invalid instances give an invalid duration, and so do valid ones when Temporal
-       * can't count calendar units without leaving the range of dates (`largest: "hour"` or less
-       * always can, the same as `diff` gives `NaN`).
-       *
-       * The duration is in the instance's locale (`toLocaleString()` of `duration-format`). Near
-       * the end of the range of dates, where Temporal can't count forward from the earlier one, the
-       * duration is counted back from the later one.
-       *
-       * NOTE: An unknown unit (the quarter too), a smallest unit larger than the largest or an
-       * unknown rounding mode is an invalid duration (Temporal throws a `RangeError`). `null`
-       * options are the defaults.
-       *
-       * @example
-       *   yuga("2025-03-01").preciseDiff("2024-01-31", { smallest: "day" }); // 1 year 1 month 1 day
-       */
-      preciseDiff(other: yuga.Parsable, options?: yuga.PreciseDiffOptions): yuga.Duration;
-
-      /**
-       * Moment-precise-range-plugin's object: the difference in years, months, days, hours, minutes
-       * and seconds (the rest is cut off), none of them negative, and whether the instance is after
-       * `other`.
-       *
-       * NOTE: The parts are measured from the earlier of the two, the same as the plugin: they can
-       * differ from the duration's at a month end (Temporal's, see the plugin's disagreements in
-       * the tests).
-       */
-      preciseDiff(other: yuga.Parsable, object: true): yuga.PreciseDiffObject;
+          /**
+           * Moment-precise-range-plugin's object: the difference in years, months, days, hours,
+           * minutes and seconds (the rest is cut off), none of them negative, and whether the
+           * instance is after `other`.
+           *
+           * NOTE: The parts are measured from the earlier of the two, the same as the plugin: they
+           * can differ from the duration's at a month end (Temporal's, see the plugin's
+           * disagreements in the tests).
+           */
+          preciseDiff(other: yuga.Parsable<Ids>, object: true): yuga.PreciseDiffObject;
+        };
+      };
     }
   }
 }
@@ -163,7 +173,10 @@ const timeOf = (wall: number[]): number =>
  *
  * NOTE: Installs the `duration` addon (`yugajs/addons/duration`) for durations.
  */
-export const preciseDiff: Addon<undefined> = defineAddon<undefined>(
+export const preciseDiff: Addon<undefined, "preciseDiff" | "duration"> = defineAddon<
+  undefined,
+  "preciseDiff" | "duration"
+>(
   (_, { prototype }, factory) => {
     const { fromWall, isoWallOf, daysInMonth } = factory.$;
 

@@ -7,6 +7,10 @@ import { recurrence } from "yugajs/addons/recurrence";
 
 const yuga = base.with(duration, recurrence);
 
+type Ids = "duration" | "recurrence";
+type Rule = yugaType.Recurrence<Ids>;
+type Instance = yugaType.Yuga<Ids>;
+
 const start = yuga.tz("2024-01-01 09:00", "Europe/Paris");
 const options: yugaType.RecurrenceOptions = {
   frequency: "weekly",
@@ -31,17 +35,13 @@ const options: yugaType.RecurrenceOptions = {
   maximumCandidates: 1000,
   maximumOccurrences: 500,
 };
-const rule: yugaType.Recurrence = yuga.recurrence(options, start);
-const fromText: yugaType.Recurrence = yuga.recurrence(
+const rule: Rule = yuga.recurrence(options, start);
+const fromText: Rule = yuga.recurrence(
   "DTSTART;TZID=Europe/Paris:20240101T090000\nRRULE:FREQ=WEEKLY"
 );
 
-export const one: (yugaType.Yuga | null)[] = [
-  rule.next(),
-  rule.previous(start, true),
-  rule.next(0),
-];
-export const many: yugaType.Yuga[][] = [
+export const one: (Instance | null)[] = [rule.next(), rule.previous(start, true), rule.next(0)];
+export const many: Instance[][] = [
   rule.all(),
   rule.all(5),
   rule.between(start, "2024-06-01", true),
@@ -61,7 +61,7 @@ export const facts: (boolean | number | string | null)[] = [
   rule.locale(),
   yuga.isRecurrence(rule),
 ];
-export const rules: yugaType.Recurrence[] = [
+export const rules: Rule[] = [
   fromText.with({ count: 3 }),
   rule.tz("Asia/Tokyo"),
   rule.tz("Asia/Tokyo", true),
@@ -75,9 +75,9 @@ export const rules: yugaType.Recurrence[] = [
 ];
 // @ts-expect-error -- `strict` is a boolean.
 yuga.recurrence("FREQ=DAILY", start, "strict");
-export const normalized: yugaType.RecurrenceRule = rule.options;
+export const normalized: yugaType.RecurrenceRule<Ids> = rule.options;
 // the duration is a number of milliseconds, ISO 8601 text or a duration, and reads as a duration (the duration addon is plugged here)
-export const lasts: (yugaType.Duration | null)[] = [
+export const lasts: (yugaType.Duration<Ids> | null)[] = [
   yuga.recurrence({ frequency: "day", duration: 36e5 }).duration,
   yuga.recurrence({ frequency: "day", duration: "P1D" }).duration,
   yuga.recurrence({ frequency: "day", duration: yuga.duration({ hours: 1 }) }).duration,
@@ -85,13 +85,13 @@ export const lasts: (yugaType.Duration | null)[] = [
 export const frequency: yugaType.RecurrenceFrequency = rule.options.frequency;
 export const weekStart: yugaType.RecurrenceWeekday = rule.options.weekStart;
 // NOTE: An unset option is `null`, and the options read back.
-export const unset: [
-  number | null,
-  yugaType.Yuga | null,
-  readonly yugaType.RecurrenceDay[] | null,
-] = [rule.options.count, rule.options.until, rule.options.byDay];
-export const readBack: yugaType.Recurrence = yuga.recurrence(rule.options);
-export const nulls: yugaType.Recurrence = yuga.recurrence({
+export const unset: [number | null, Instance | null, readonly yugaType.RecurrenceDay[] | null] = [
+  rule.options.count,
+  rule.options.until,
+  rule.options.byDay,
+];
+export const readBack: Rule = yuga.recurrence(rule.options);
+export const nulls: Rule = yuga.recurrence({
   frequency: "daily",
   count: null,
   byDay: null,
@@ -128,7 +128,7 @@ rule.options.count = 1;
 // A wide `number` passes, only a literal out of range is a type error.
 const wide: number = Math.random();
 const wides: number[] = [wide];
-export const ranged: yugaType.Recurrence[] = [
+export const ranged: Rule[] = [
   yuga.recurrence({
     frequency: "yearly",
     byMonth: [1, 12],
@@ -200,29 +200,29 @@ yuga.recurrence({
 });
 
 // `isValid()` narrows: `toJSON` isn't `null` after it.
-export const checkedJson: string | null = rule.isValid() ? rule.toJSON() : null;
+export const checkedJson: string | undefined = rule.isValid() ? rule.toJSON() : undefined;
 
 // `conflicts()` returns whether, whether it is decided, and where.
 const conflicts = rule.conflicts(rule);
 export const conflict: boolean = conflicts.conflict;
 export const decided: boolean = conflicts.decided;
-export const conflictAt: yugaType.Yuga | null = conflicts.at;
+export const conflictAt: Instance | null = conflicts.at;
 export const conflictMethod: "calculated" | "generated" = conflicts.method;
 // @ts-expect-error only the two methods
 export const otherMethod: "other" = conflicts.method;
 // @ts-expect-error not a rule
 rule.conflicts("2024-01-01");
 // @ts-expect-error `at` can be null
-export const conflictAtDate: yugaType.Yuga = conflicts.at;
+export const conflictAtDate: Instance = conflicts.at;
 
 // A list gives a list of results, and the static form the pairs, with the rules themselves.
-const results: yugaType.RecurrenceConflict[] = rule.conflicts([rule, rule]);
+const results: yugaType.RecurrenceConflict<Ids>[] = rule.conflicts([rule, rule]);
 export const firstConflict: boolean = results[0]!.conflict;
-const pairs: yugaType.RecurrencePair[] = yuga.recurrence.conflicts([rule, rule]);
-export const pairA: yugaType.Recurrence = pairs[0]!.a;
-export const pairB: yugaType.Recurrence = pairs[0]!.b;
+const pairs: yugaType.RecurrencePair<Ids>[] = yuga.recurrence.conflicts([rule, rule]);
+export const pairA: Rule = pairs[0]!.a;
+export const pairB: Rule = pairs[0]!.b;
 export const pairDecided: boolean = pairs[0]!.decided;
-export const pairAt: yugaType.Yuga | null = pairs[0]!.at;
+export const pairAt: Instance | null = pairs[0]!.at;
 // @ts-expect-error a list is not a result
 export const notAResult: boolean = rule.conflicts([rule]).conflict;
 // @ts-expect-error not a list of rules
@@ -292,7 +292,7 @@ test("addons/recurrence with interval types", () => {
 
   expectTypeOf(single).toBeArray();
   expectTypeOf(dailyRule.between(single[0]!)).toEqualTypeOf<
-    yugaType.Yuga<"recurrence" | "interval">[]
+    yugaType.Yuga<"recurrence" | "interval" | "duration">[]
   >();
   // Each addon alone, in either order.
   base.with(interval, recurrence).recurrence("FREQ=DAILY").intervals("2024-01-01", "2024-01-08");
@@ -303,4 +303,54 @@ test("addons/recurrence with interval types", () => {
   base.with(recurrence).recurrence("FREQ=DAILY").intervals("2024-01-01", "2024-01-08");
   // @ts-expect-error nor an interval for `between`
   base.with(recurrence).recurrence("FREQ=DAILY").between(single[0]!);
+});
+
+test("addons/recurrence types, a locale takes `recurrence` only with the addon", () => {
+  const withRule = base.with(recurrence);
+
+  withRule.locale("en-recurrence-types", {
+    ...withRule.en,
+    name: "en-recurrence-types",
+    recurrence: { every: "each", and: "&" },
+  });
+  expectTypeOf<yugaType.Locale<"recurrence">["recurrence"]>().toEqualTypeOf<
+    Partial<yugaType.RecurrenceWords> | undefined
+  >();
+  base.locale("en-recurrence-plain", {
+    ...base.en,
+    name: "en-recurrence-plain",
+    // @ts-expect-error -- not a field of a locale without the addon.
+    recurrence: { every: "each" },
+  });
+});
+
+test("addons/recurrence types, the rule's `duration` follows the factory", () => {
+  // Text without the duration addon, a duration with it, whatever the order.
+  expectTypeOf(base.with(recurrence).recurrence("FREQ=DAILY").duration).toEqualTypeOf<
+    string | null
+  >();
+  expectTypeOf(
+    base.with(recurrence, duration).recurrence("FREQ=DAILY").duration
+  ).toEqualTypeOf<yugaType.Duration<"recurrence" | "duration"> | null>();
+  expectTypeOf(
+    base.with(duration, recurrence).recurrence("FREQ=DAILY").duration
+  ).toEqualTypeOf<yugaType.Duration<"recurrence" | "duration"> | null>();
+});
+
+test("addons/recurrence types, a rule keeps its factory through every method", () => {
+  const f = base.with(recurrence, inputs);
+  const daily = f.recurrence("FREQ=DAILY;COUNT=3");
+
+  expectTypeOf(daily.options.start).toEqualTypeOf<yugaType.Yuga<"recurrence" | "inputs">>();
+  expectTypeOf(daily.options.dates[0]).toEqualTypeOf<
+    yugaType.Yuga<"recurrence" | "inputs"> | undefined
+  >();
+  expectTypeOf(daily.iterate().next().value).toEqualTypeOf<yugaType.Yuga<
+    "recurrence" | "inputs"
+  > | void>();
+  expectTypeOf(daily.isValid() ? daily.with({ count: 1 }) : null).toEqualTypeOf<
+    typeof daily | null
+  >();
+  // @ts-expect-error a rule of the plain factory isn't one of this factory
+  f.recurrence.conflicts([base.with(recurrence).recurrence("FREQ=DAILY")]);
 });

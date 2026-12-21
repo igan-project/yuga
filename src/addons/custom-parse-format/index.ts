@@ -2,26 +2,34 @@ import { defineAddon, type yuga, type Addon } from "yugajs";
 
 declare module "yugajs" {
   export namespace yuga {
-    export interface Utils {
-      /**
-       * The regex of each built-in format parsing token, every token has a single capturing group.
-       * A longer token is read before a shorter one that shares its prefix (`YYYY` before `YY`),
-       * whatever the order of the keys. Addons add tokens with `parseTokens` instead.
-       *
-       * NOTE: Formats are compiled once and cached, changes only apply to formats not used yet.
-       *
-       * Available with `yugajs/addons/custom-parse-format`.
-       */
-      readonly tokensMap: Readonly<Record<string, string>>;
+    /**
+     * What the customParseFormat addon adds to the types of a factory that has it.
+     */
+    export interface AddonKinds<Ids extends string> {
+      customParseFormat: {
+        Utils: {
+          /**
+           * The regex of each built-in format parsing token, every token has a single capturing
+           * group. A longer token is read before a shorter one that shares its prefix (`YYYY`
+           * before `YY`), whatever the order of the keys. Addons add tokens with `parseTokens`
+           * instead.
+           *
+           * NOTE: Formats are compiled once and cached, changes only apply to formats not used yet.
+           *
+           * Available with `yugajs/addons/custom-parse-format`.
+           */
+          readonly tokensMap: Readonly<Record<string, string>>;
 
-      /**
-       * The year of a two-digit year (`YY`) as written, `"69"` is 1969 and `"68"` is 2068 by
-       * default (the same as Day.js and Moment.js). Replace it to change the pivot, Day.js's
-       * `parseTwoDigitYear` option.
-       *
-       * Available with `yugajs/addons/custom-parse-format`.
-       */
-      parseTwoDigitYear(input: string): number;
+          /**
+           * The year of a two-digit year (`YY`) as written, `"69"` is 1969 and `"68"` is 2068 by
+           * default (the same as Day.js and Moment.js). Replace it to change the pivot, Day.js's
+           * `parseTwoDigitYear` option.
+           *
+           * Available with `yugajs/addons/custom-parse-format`.
+           */
+          parseTwoDigitYear(input: string): number;
+        };
+      };
     }
   }
 }
@@ -46,7 +54,7 @@ type Parser = [
  * factory has its own, and `compiled` counts them.
  */
 interface Context {
-  $: yuga.Utils;
+  $: yuga.Utils<"customParseFormat">;
   create: yuga.YugaClass["create"];
   parsers: Record<string, Parser>;
   compiled: number;
@@ -508,7 +516,10 @@ const parseOne = (
  * yuga("15/05/2024", "DD/MM/YYYY");
  * ```
  */
-export const customParseFormat: Addon<undefined> = defineAddon<undefined>((_, Class, { $ }) => {
+export const customParseFormat: Addon<undefined, "customParseFormat"> = defineAddon<
+  undefined,
+  "customParseFormat"
+>((_, Class, { $ }) => {
   const context: Context = {
     $,
     create: Class.create,

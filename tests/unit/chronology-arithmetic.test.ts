@@ -45,7 +45,7 @@ const plainOf = (day: number, calendar: base.Chronology) =>
 /**
  * What an instance reads of its date, and Temporal's.
  */
-const read = (date: base.Yuga) => [
+const read = (date: ReturnType<typeof yuga>) => [
   date.year(),
   date.month(),
   date.date(),

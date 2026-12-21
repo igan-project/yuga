@@ -440,4 +440,26 @@ defineAddon<undefined, "recurrence">(() => {}, [recurrence, inputs]);
 // @ts-expect-error without the dependencies' ids the factory has nothing of them
 void yuga.with(defineAddon<undefined>(() => {})).recurrence;
 
+// `augment` takes functions of core's class and the root factory, and the options last.
+yuga.augment((Class, root) => {
+  const proto: yuga.Yuga = Class.prototype;
+  const rooted: yuga.Factory = root;
+
+  void [proto, rooted];
+});
+yuga.augment(() => {}, () => {}, { warn: false });
+yuga.with(inputs).augment(() => {}, { warn: true });
+// @ts-expect-error -- Nothing to augment with.
+yuga.augment();
+// @ts-expect-error -- The options come last, after one function at least.
+yuga.augment({ warn: false });
+// @ts-expect-error -- An addon is not a function of `augment`, install it with `with`.
+yuga.augment(inputs);
+// @ts-expect-error -- Not with the options, nor in the middle of the functions.
+yuga.augment(() => {}, recurrence, { warn: false });
+// @ts-expect-error -- An addon made by `defineAddon` neither.
+yuga.augment(defineAddon<undefined>(() => {}));
+// @ts-expect-error -- `warn` is a boolean.
+yuga.augment(() => {}, { warn: "no" });
+
 test("core types", () => {});

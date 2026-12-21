@@ -1,12 +1,18 @@
-import { test } from "vitest";
-import { yuga } from "yugajs";
+import { expectTypeOf, test } from "vitest";
+import { yuga as base, type yuga as yugaType } from "yugajs";
+import { inputs } from "yugajs/addons/inputs";
 import { interval } from "yugajs/addons/interval";
+import { recurrence } from "yugajs/addons/recurrence";
 
-yuga.with(interval);
+const yuga = base.with(interval);
+
+type Ids = "interval" | "duration";
+type Interval = yugaType.Interval<Ids>;
+type Instance = yugaType.Yuga<Ids>;
 
 const start = yuga("2024-05-15");
-const span: yuga.Duration = yuga.duration({ hours: 2 });
-const objects: yuga.IntervalObject[] = [
+const span: yugaType.Duration<Ids> = yuga.duration({ hours: 2 });
+const objects: yugaType.IntervalObject<Ids>[] = [
   { start, end: "2024-05-16" },
   { start: "2024-05-15", duration: { hours: 2 } },
   { start: new Date(), duration: "PT2H" },
@@ -14,7 +20,7 @@ const objects: yuga.IntervalObject[] = [
   { duration: Temporal.Duration.from({ days: 1 }), end: 0 },
 ];
 
-export const intervals: yuga.Interval[] = [
+export const intervals: Interval[] = [
   yuga.interval(start, "2024-05-16"),
   yuga.interval(new Date(), Temporal.Now.instant()),
   yuga.interval("2024-05-15T10:00Z/PT2H"),
@@ -25,14 +31,14 @@ export const intervals: yuga.Interval[] = [
 const value = intervals[0]!;
 const other = intervals[1]!;
 
-export const ends: yuga.Yuga[] = [value.start, value.end];
+export const ends: Instance[] = [value.start, value.end];
 export const numbers: number[] = [
   value.length(),
   value.length("hours", true),
   value.count(),
   value.count("isoWeek"),
 ];
-export const lengthAsDuration: yuga.Duration = value.duration();
+export const lengthAsDuration: yugaType.Duration<Ids> = value.duration();
 export const flags: boolean[] = [
   value.isValid(),
   value.isEmpty(),
@@ -47,8 +53,8 @@ export const flags: boolean[] = [
   value.isSame(other, "month"),
   yuga.isInterval(value),
 ];
-export const combined: (yuga.Interval | null)[] = [value.intersection(other), value.union(other)];
-export const lists: yuga.Interval[][] = [
+export const combined: (Interval | null)[] = [value.intersection(other), value.union(other)];
+export const lists: Interval[][] = [
   value.difference(),
   value.difference(other, other),
   yuga.interval.merge(intervals),
@@ -60,11 +66,8 @@ export const lists: yuga.Interval[][] = [
   value.splitAt("2024-05-15T12:00", start),
   value.divideEqually(3),
 ];
-export const moments: yuga.Yuga[] = [
-  ...value.iterate(1, "hour"),
-  ...value.iterate({ minutes: 30 }),
-];
-export const changed: yuga.Interval[] = [
+export const moments: Instance[] = [...value.iterate(1, "hour"), ...value.iterate({ minutes: 30 })];
+export const changed: Interval[] = [
   value.withStart("2024-05-14"),
   value.withStart((instance) => instance.subtract(1, "day")),
   value.withEnd((instance) => instance.add(span)),
@@ -112,4 +115,52 @@ export const uncheckedStart: Temporal.ZonedDateTime = value.start.toTemporal();
 // @ts-expect-error -- The interval addon alone has no `yuga.recurrence`, it is yugajs/addons/recurrence's.
 yuga.recurrence("FREQ=DAILY");
 
-test("addons/interval types", () => {});
+test("addons/interval types, a factory without the addon has no intervals", () => {
+  // @ts-expect-error -- not installed.
+  base.interval("2024-05-15/2024-05-16");
+  // @ts-expect-error -- not installed.
+  base.isInterval(1);
+  // @ts-expect-error -- the interval addon installs `duration`, a factory without it has none.
+  base.duration(1);
+  expectTypeOf(yuga.duration).toBeFunction();
+  expectTypeOf(base.with(inputs).with(interval).interval).toBeFunction();
+});
+
+test("addons/interval types, the ends and the intervals made from one are the factory's", () => {
+  const f = base.with(interval, inputs);
+  const range = f.interval({ start: [2024, 4, 15], end: [2024, 4, 16] });
+
+  expectTypeOf(range.start).toEqualTypeOf<yugaType.Yuga<"interval" | "duration" | "inputs">>();
+  expectTypeOf(range.end.add({ days: 1 })).toEqualTypeOf<
+    yugaType.Yuga<"interval" | "duration" | "inputs">
+  >();
+  expectTypeOf(range.splitBy(1, "day")).toEqualTypeOf<(typeof range)[]>();
+  expectTypeOf(range.tz("UTC").locale("fr").withStart([2024, 1, 1])).toEqualTypeOf<typeof range>();
+  expectTypeOf(range.union(range)).toEqualTypeOf<typeof range>();
+  expectTypeOf(f.interval.merge([range])).toEqualTypeOf<(typeof range)[]>();
+  expectTypeOf([...range.iterate(1, "day")]).toEqualTypeOf<
+    yugaType.Yuga<"interval" | "duration" | "inputs">[]
+  >();
+  expectTypeOf(range.duration()).toEqualTypeOf<
+    yugaType.Duration<"interval" | "duration" | "inputs">
+  >();
+  // @ts-expect-error -- the plain factory's array input is the inputs addon's.
+  yuga.interval([2024, 4, 15], [2024, 4, 16]);
+  // @ts-expect-error -- its ends have no `add` by object.
+  yuga.interval("2024-05-15/2024-05-16").end.add({ days: 1 });
+  // @ts-expect-error -- an interval of the plain factory isn't one of this factory.
+  range.overlaps(yuga.interval("2024-05-15/2024-05-16"));
+});
+
+test("addons/interval types, rules read their occurrences as intervals with recurrence", () => {
+  const f = base.with(interval, recurrence);
+  const rule = f.recurrence({ frequency: "daily", duration: "PT2H" });
+
+  expectTypeOf(rule.intervals("2024-01-01", "2024-01-08")).toEqualTypeOf<
+    yugaType.Interval<"interval" | "duration" | "recurrence">[]
+  >();
+  // @ts-expect-error -- the recurrence addon alone has no `intervals`.
+  base.with(recurrence).recurrence("FREQ=DAILY").intervals("2024-01-01", "2024-01-08");
+  // @ts-expect-error -- the interval addon alone has no rules.
+  void base.with(interval).recurrence;
+});

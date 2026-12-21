@@ -66,5 +66,6 @@ test("addons/inputs types", () => {
   // The addons of the parent factory stay in the child.
   const child = factory.with(isLeapYear);
   child([2024, 1, 1]).add({ days: 1 });
-  expectTypeOf(child).toEqualTypeOf<yuga.Factory<"inputs">>();
+  expectTypeOf(child).toEqualTypeOf<yuga.Factory<"inputs" | "isLeapYear">>();
+  expectTypeOf(child().isLeapYear).toBeFunction();
 });

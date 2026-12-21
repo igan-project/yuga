@@ -52,64 +52,70 @@ declare module "yugajs" {
      */
     export type Chronology = Extract<keyof Chronologies, string>;
 
-    export interface Yuga {
-      /**
-       * The calendar of the instance, its chronology (`"persian"`, `"islamic-umalqura"`,
-       * `"hebrew"`, `"gregory"`…, Temporal's id), `"iso8601"` by default.
-       */
-      chronology(): Chronology;
+    /**
+     * What the chronology addon adds to the types of a factory that has it.
+     */
+    export interface AddonKinds<Ids extends string> {
+      chronology: {
+        Yuga: {
+          /**
+           * The calendar of the instance, its chronology (`"persian"`, `"islamic-umalqura"`,
+           * `"hebrew"`, `"gregory"`…, Temporal's id), `"iso8601"` by default.
+           */
+          chronology(): Chronology;
 
-      /**
-       * The same moment in another calendar (`"persian"`, `"islamic-umalqura"`, `"hebrew"`,
-       * `"gregory"`, `"iso8601"`…, every calendar `Temporal` has), Temporal's `withCalendar`: its
-       * years, months and dates are the calendar's (`year()`, `month()`, `date()`, `daysInMonth()`,
-       * their setters, `startOf`, `endOf`, `add`, `subtract`, `diff`, `format` and the parsing of
-       * `custom-parse-format`). The chronology is apart from the locale, which is the language
-       * only: `locale("he")` keeps it, and a locale tag that names a calendar sets it
-       * (`locale("he-u-ca-hebrew")` is the language `"he"` in the Hebrew calendar).
-       *
-       * NOTE: Months are 0-based like the core's, `month()` is the ordinal month of the year (the
-       * Hebrew Adar I is 5 in a leap year) and `monthCode()` names it. The time and the day of the
-       * week are the same in every calendar. These are ISO's: the weeks (`week()`, `isoWeek()`,
-       * `weekYear()`, the `W` and `w` tokens), `toPlainDate()`, `toTemporal()`, `toString()`, the
-       * default `format()` and the dates of the recurrences of `yugajs/addons/recurrence` (its
-       * rules recur in the ISO calendar, or in another one with `calendar`, RFC 7529), `diff(…,
-       * "year")` is whole months over 12 (the months are the calendar's), and `exact: true` counts
-       * ISO months. In the repeated hour of a fall back, setting a date keeps the earlier offset. A
-       * two-digit `YY` of a parsed format is read as a year of the ISO century (`"03"` is the year
-       * 2003 of the calendar), use `YYYY`.
-       *
-       * NOTE: Not `calendar(id)`: that is the calendar time of `yugajs/addons/calendar` ("Tomorrow
-       * at 10:20 AM"), both addons can be installed together.
-       *
-       * NOTE: An unknown calendar is ignored, the copy keeps the instance's.
-       */
-      chronology(id: Chronology): yuga.Yuga;
+          /**
+           * The same moment in another calendar (`"persian"`, `"islamic-umalqura"`, `"hebrew"`,
+           * `"gregory"`, `"iso8601"`…, every calendar `Temporal` has), Temporal's `withCalendar`:
+           * its years, months and dates are the calendar's (`year()`, `month()`, `date()`,
+           * `daysInMonth()`, their setters, `startOf`, `endOf`, `add`, `subtract`, `diff`, `format`
+           * and the parsing of `custom-parse-format`). The chronology is apart from the locale,
+           * which is the language only: `locale("he")` keeps it, and a locale tag that names a
+           * calendar sets it (`locale("he-u-ca-hebrew")` is the language `"he"` in the Hebrew
+           * calendar).
+           *
+           * NOTE: Months are 0-based like the core's, `month()` is the ordinal month of the year
+           * (the Hebrew Adar I is 5 in a leap year) and `monthCode()` names it. The time and the
+           * day of the week are the same in every calendar. These are ISO's: the weeks (`week()`,
+           * `isoWeek()`, `weekYear()`, the `W` and `w` tokens), `toPlainDate()`, `toTemporal()`,
+           * `toString()`, the default `format()` and the dates of the recurrences of
+           * `yugajs/addons/recurrence` (its rules recur in the ISO calendar, or in another one with
+           * `calendar`, RFC 7529), `diff(…, "year")` is whole months over 12 (the months are the
+           * calendar's), and `exact: true` counts ISO months. In the repeated hour of a fall back,
+           * setting a date keeps the earlier offset. A two-digit `YY` of a parsed format is read as
+           * a year of the ISO century (`"03"` is the year 2003 of the calendar), use `YYYY`.
+           *
+           * NOTE: Not `calendar(id)`: that is the calendar time of `yugajs/addons/calendar`
+           * ("Tomorrow at 10:20 AM"), both addons can be installed together.
+           *
+           * NOTE: An unknown calendar is ignored, the copy keeps the instance's.
+           */
+          chronology(id: Chronology): yuga.Yuga<Ids>;
 
-      /**
-       * The code of the instance's month (`"M05L"` is a leap month), the same in every year, where
-       * `month()` is the position in the year. `"M01"` to `"M12"` in the ISO calendar, empty when
-       * invalid.
-       */
-      monthCode(): string;
-    }
-
-    export interface Factory {
-      /**
-       * The chronology of new instances, ISO by default, apart from the global locale (which a
-       * locale tag with a calendar sets too: `yuga.locale("fa-u-ca-persian")`). Returns the
-       * chronology in use. An unknown calendar is ignored.
-       */
-      chronology(id?: Chronology): Chronology;
-    }
-
-    export interface Config {
-      /**
-       * The chronology of the instance (`"persian"`, `"hebrew"`…). The calendar its `locale` names
-       * (`"he-u-ca-hebrew"`) by default, the chronology of a parsed instance, or the global one. An
-       * unknown calendar is ignored.
-       */
-      chronology?: Chronology;
+          /**
+           * The code of the instance's month (`"M05L"` is a leap month), the same in every year,
+           * where `month()` is the position in the year. `"M01"` to `"M12"` in the ISO calendar,
+           * empty when invalid.
+           */
+          monthCode(): string;
+        };
+        Factory: {
+          /**
+           * The chronology of new instances, ISO by default, apart from the global locale (which a
+           * locale tag with a calendar sets too: `yuga.locale("fa-u-ca-persian")`). Returns the
+           * chronology in use. An unknown calendar is ignored.
+           */
+          chronology(id?: Chronology): Chronology;
+        };
+        Options: {
+          /**
+           * The chronology of the instance (`"persian"`, `"hebrew"`…). The calendar its `locale`
+           * names (`"he-u-ca-hebrew"`) by default, the chronology of a parsed instance, or the
+           * global one. An unknown calendar is ignored.
+           */
+          chronology?: Chronology;
+        };
+      };
     }
   }
 }
@@ -601,734 +607,745 @@ const lunarEarliest = (id: string, year: number, index: number): number | undefi
  * `dayOfYear()` of `yugajs/addons/day-of-year` and `isLeapYear()` of `yugajs/addons/is-leap-year`
  * are the calendar's (through `yuga.$.calendar`), whichever order the addons are installed in.
  */
-export const chronology: Addon<undefined> = defineAddon<undefined>((_, Yuga, factory) => {
-  const { prototype } = Yuga;
-  const { calendar: hooks, formatToken, isoWallOf } = factory.$;
+export const chronology: Addon<undefined, "chronology"> = defineAddon<undefined, "chronology">(
+  (_, Yuga, factory) => {
+    const prototype = <yuga.Mutable<"chronology">>Yuga.prototype;
+    const { calendar: hooks, formatToken, isoWallOf } = factory.$;
 
-  const calendars = hooks;
-  const { intlName } = factory.$;
-  const guess = <(epoch?: number) => string>factory.tz.guess;
+    const calendars = hooks;
+    const { intlName } = factory.$;
+    const guess = <(epoch?: number) => string>factory.tz.guess;
 
-  /**
-   * `yuga.$.calendar`, set when the addon is installed (`known` and `names` are read from it).
-   */
+    /**
+     * `yuga.$.calendar`, set when the addon is installed (`known` and `names` are read from it).
+     */
 
-  /**
-   * Temporal's id of a calendar (`"islamicc"` is `"islamic-civil"`), `""` for an unknown one (or
-   * anything but a string, where Temporal throws). Unknown ids aren't kept.
-   */
-  const canonical = (id: unknown): string => {
-    try {
-      // NOTE: perf, nothing (most configs) isn't looked up, Temporal throws for it.
-      return id
-        ? calendars.known?.(<string>id)
-          ? typeof id === "string"
-            ? id.toLowerCase()
-            : ""
-          : cached(
-              canonicals,
-              <string>id,
-              () => new Temporal.PlainDate(1970, 1, 1, <string>id).calendarId
-            )
-        : "";
-    } catch {
-      return "";
-    }
-  };
-
-  /**
-   * Temporal's id of the calendar of a locale tag (see `CA`), `""` for none or an unknown one
-   * (`Intl` ignores those).
-   */
-  const tagged = (tag: unknown): string => {
-    const keys = typeof tag === "string" && U.exec(tag.toLowerCase());
-
-    // NOTE: perf, a name without a calendar isn't looked up.
-    return canonical(keys && !keys[1] && CA.exec(keys[0])?.[1]!.slice(1));
-  };
-
-  /**
-   * The last chronology `idOf` read and its calendar.
-   */
-  let last = "";
-  let lastId = "";
-
-  /**
-   * The calendar of a chronology for the hooks (called on every `add` and `startOf` of a year or
-   * month, instances in the ISO calendar pay a lookup), `""` when its fields are ISO's (the ISO and
-   * Gregorian calendars, and an unknown id of `Yuga.create`).
-   *
-   * NOTE: perf, most instances have the chronology of the last one.
-   */
-  const idOf = (kind: string): string => {
-    if (kind === last) return lastId;
-
-    const id = canonical(kind);
-
-    return ((last = kind), (lastId = id === "gregory" || id === "iso8601" ? "" : id));
-  };
-
-  /**
-   * The `Intl` formatters of the names of a locale, calendar and time zone (and style), at most 1000.
-   */
-  const formatters = new Map<string, Intl.DateTimeFormat>();
-
-  /**
-   * `yuga.$.intlName`, set when the addon is installed.
-   */
-
-  /**
-   * `yuga.tz.guess`, core's system time zone (read once), set when the addon is installed.
-   */
-
-  /**
-   * A part of the date of epoch milliseconds as `Intl` writes it in a locale, calendar and time
-   * zone, `undefined` where `Intl` can't (ICU's Chinese calendar throws near the end of the
-   * range).
-   *
-   * NOTE: The names come from `Intl`, a formatter for each locale, calendar, time zone and style.
-   */
-  const partOf = (
-    locale: yuga.Locale,
-    calendar: string,
-    zone: string,
-    epoch: number,
-    type: "month" | "era",
-    style: "long" | "short" | "narrow",
-    withDay?: boolean
-  ): string | undefined => {
-    let parts: Intl.DateTimeFormatPart[];
-
-    try {
-      parts = cached(
-        formatters,
-        `${locale.name}|${calendar}|${zone}|${type}|${style}|${withDay}`,
-        () =>
-          new Intl.DateTimeFormat(intlName(locale.name), {
-            calendar,
-            timeZone: zone,
-            [type]: style,
-            day: withDay ? "numeric" : undefined,
-          })
-      ).formatToParts(epoch);
-    } catch {
-      return undefined;
-    }
-
-    // NOTE: A month alone has what follows it (Japanese's "5月").
-    const from = parts.findIndex((part) => part.type === type);
-
-    return parts
-      .filter((__, at) => at === from || (type === "month" && !withDay && at > from))
-      .map((part) => part.value)
-      .join("");
-  };
-
-  /**
-   * A part of an instance's date in its locale and calendar, see `partOf`. Where `Intl` can't write
-   * it, the month is its number (from 1) and the era is empty.
-   */
-  const instancePartOf = (
-    instance: Instance,
-    locale: yuga.Locale,
-    type: "month" | "era",
-    style: "long" | "short",
-    withDay?: boolean
-  ): string =>
-    calendars.names?.(instance, type, style, withDay, locale.name) ??
-    partOf(
-      locale,
-      idOf(instance.$k) || "gregory",
-      instance.$z ?? guess(instance.$e),
-      instance.$e,
-      type,
-      style,
-      withDay
-    ) ??
-    (type === "month" ? String(instance.M + 1) : "");
-
-  /**
-   * The month names of a locale and an arithmetic calendar, by style and template form and by the
-   * months of the year (a Hebrew leap year has Adar I and II), at most 1000.
-   */
-  const names = new Map<string, string[]>();
-
-  /**
-   * The name of an instance's month in its locale and calendar.
-   *
-   * NOTE: perf, `formatToParts` takes about 800 ns. The names of an arithmetic calendar are the
-   * same every year with the same months, they are written once (from the dates of the instance's
-   * year) and read by the month. Before 1583, `Intl` has Julian dates in the Gregorian calendars
-   * (its Japanese months aren't Temporal's), the names are read off the instance.
-   */
-  const monthName = (
-    instance: Instance,
-    locale: yuga.Locale,
-    style: "long" | "short",
-    withDay: boolean
-  ): string => {
-    const id = idOf(instance.$k);
-    const { y, M } = instance;
-    const calendar = rulesOf(id, y);
-
-    if (!calendar || (<{ $c: number[] }>(<unknown>instance)).$c[10]! < 1583)
-      return instancePartOf(instance, locale, "month", style, withDay);
-
-    const months = monthsIn(calendar, y);
-    const key = `${locale.name}|${id}|${style}|${withDay}|${months}`;
-    let list = names.get(key);
-
-    if (!list) {
-      list = [];
-
-      // NOTE: A month of the last year can be past the range of dates (`Intl` throws), its own name
-      // is read.
-      for (let month = 0; month < months; month++) {
-        // NOTE: The middle of the month, an engine whose calendar is a day off from the rules
-        // (WebKit's Hebrew years on Linux) still names the month, and the 5 or 6 days of the Coptic
-        // and Ethiopic 13th month are its own (their 15th was the next year's first month).
-        const [first, length] = monthAt(calendar, monthsBefore(calendar, y) + month)!;
-        const day = first! + (length! >> 1);
-        const name =
-          Math.abs(day) <= 1e8 && partOf(locale, id, "UTC", day * 864e5, "month", style, withDay);
-
-        if (typeof name !== "string")
-          return instancePartOf(instance, locale, "month", style, withDay);
-
-        list.push(name);
-      }
-
-      if (names.size > 999) names.clear();
-      names.set(key, list);
-    }
-
-    return list[M]!;
-  };
-
-  const { daysInMonth } = prototype;
-  const fromWall = <(wall: number[], zone?: string, prefer?: Instance) => number>factory.$.fromWall;
-
-  /**
-   * The ISO date of an instance as days since 1970-01-01.
-   */
-  const isoDayOf = (instance: Instance): number => {
-    const [year, month, date] = isoWallOf(instance);
-
-    return dayOf(year!, month! + 1, date!);
-  };
-
-  /**
-   * The epoch milliseconds of a day (since 1970-01-01) and a time in a time zone, see `fromWall`.
-   *
-   * NOTE: The date is written out rather than overflowing January 1970: past `Date`'s range,
-   * `fromWall` moves a wall clock by 400 years toward the year 0, which has to be the date's.
-   */
-  const epochOf = (day: number, time: number[], zone?: string, prefer?: Instance): number => {
-    const [year, month, date] = isoOf(day);
-
-    return fromWall([year!, month! - 1, date!, ...time], zone, prefer);
-  };
-
-  /**
-   * The chronology of a config: its own, the calendar its locale names, the parsed instance's or
-   * the global one (see `yuga.$.calendar.chronology`). An unknown calendar is the next one.
-   */
-  const resolve = factory.locale;
-  /**
-   * The calendar of a locale tag core resolves, `""` for the others (an unknown locale keeps the
-   * locale, and the chronology too).
-   */
-  const resolvedTag = (tag: unknown, object?: yuga.Locale): string => {
-    const id = tagged(tag);
-
-    return id && resolve(<string>tag, object, true) ? id : "";
-  };
-  const chronologyOf = ({ chronology: id, locale, parsable }: yuga.Config): string =>
-    canonical(id) || resolvedTag(locale) || (factory.isYuga(parsable) ? parsable.$k : hooks.id);
-
-  hooks.chronology = chronologyOf;
-
-  // NOTE: Called when an instance is created, with the fields of the ISO calendar built first. An
-  // instance parsed from a config gets the config's chronology first.
-  hooks.fields = (instance, config) => {
-    if (config) (<{ $k: string }>(<unknown>instance)).$k = chronologyOf(config);
-
-    const id = idOf(instance.$k);
-
-    if (id && instance.$v) {
-      const writable = <{ $c?: number[] }>(<unknown>instance);
-
-      // NOTE: A call builds the fields, the ISO ones (the wall clock), not a clone's cache.
-      writable.$c = undefined;
-      instance.year();
-
-      const fields = writable.$c!;
-      const calendar = arithmetic[id];
-
-      // NOTE: The ISO date at indexes 10 to 12, after the offset and its window (the system's
-      // time zone has neither until they are read).
-      fields[10] = fields[0]!;
-      fields[11] = fields[1]!;
-      fields[12] = fields[2]!;
-
-      // NOTE: The ISO fields are the wall clock, a date in another calendar needs no time zone (and
-      // the ends of the range of epochs are inside the range of dates, in any calendar).
-      const isoDay = dayOf(fields[0]!, fields[1]! + 1, fields[2]!);
-      const [year, month, date] =
-        (calendar && dateOf(calendar, isoDay)) ||
-        (lunar(id) && lunarDateOf(id, isoDay, fields[0]!)) ||
-        (({ year: y, month: M, day }) => [y, M, day])(
-          new Temporal.PlainDate(fields[0]!, fields[1]! + 1, fields[2]!, id)
-        );
-
-      // NOTE: perf, 32-bit integers keep the cache an array of small integers.
-      fields[0] = year! | 0;
-      fields[1] = (month! - 1) | 0;
-      fields[2] = date! | 0;
-
-      return fields;
-    }
-
-    // NOTE: Only the constructor calls this, before `$c` is set, so there are no fields to keep.
-    return undefined;
-  };
-
-  hooks.fromWall = (of, wall, zone, prefer) => {
-    const id = idOf((<Instance>of).$k ?? chronologyOf(<yuga.Config>of));
-
-    if (!id) return undefined;
-
-    // NOTE: Dates overflow the same as `Date`'s (month 12 is the first of the next year): the
-    // month is added to the first of the year, then the days to the first of the month. The time
-    // is core's, with the ISO date.
-    const [year, month, date, ...time] = wall;
-    const whole = Math.trunc(year!);
-    const calendar = rulesOf(id, whole);
-    const start = calendar?.[0](whole);
-    const day =
-      calendar && monthAt(calendar, monthsBefore(calendar, whole) + Math.trunc(month!))?.[0];
-
-    // NOTE: The first of the year and of the month are day numbers, not Temporal's dates, so they
-    // may be past the range (the first of the month of the earliest date is): only the date they
-    // add up to has to be within it, `epochOf` writes it out as an ISO date. The epoch is then
-    // within the range of epochs. This is what `set("date")` far from the ends gets from core's
-    // arithmetic, which skips `fromWall` there (see `sameWindow`).
-    if (day !== undefined && start !== undefined) {
-      const result = day + Math.trunc(date!) - 1;
-
-      return inRange(result) ? epochOf(result, time, zone, prefer) : NaN;
-    }
-
-    // NOTE: The Chinese and Dangi year of the earliest date starts before the range, where Temporal
-    // can't read it (see `lunarYearOf`), nor can its first of the year (it throws): the months come
-    // from the date of the earliest day instead (see `lunarEarliest`), and only the date they add
-    // up to has to be within the range, as in the arithmetic calendars'.
-    const index = Math.trunc(month!);
-    const first = lunar(id)
-      ? (lunarMonthAt(id, whole, index) ?? lunarEarliest(id, whole, index))
-      : undefined;
-
-    if (first !== undefined) {
-      const result = first + Math.trunc(date!) - 1;
-
-      return inRange(result) ? epochOf(result, time, zone, prefer) : NaN;
-    }
-
-    try {
-      const iso = Temporal.PlainDate.from({
-        calendar: id,
-        year: Math.trunc(year!),
-        month: 1,
-        day: 1,
-      })
-        .add({ months: Math.trunc(month!) })
-        .add({ days: Math.trunc(date!) - 1 })
-        .withCalendar("iso8601");
-
-      return fromWall([iso.year, iso.month - 1, iso.day, ...time], zone, prefer);
-    } catch {
-      return NaN;
-    }
-  };
-
-  // NOTE: The months between their year months, whatever the dates.
-  hooks.months = (a, b) => {
-    const id = idOf(a.$k);
-
-    if (!id) return undefined;
-
-    const calendar = arithmetic[id];
-    const from = calendar && dateOf(calendar, isoDayOf(<Instance>a));
-    const to = calendar && dateOf(calendar, isoDayOf(<Instance>b));
-
-    if (from && to)
-      return (
-        monthsBefore(calendar!, to[0]!) + to[1]! - monthsBefore(calendar!, from[0]!) - from[1]!
-      );
-
-    if (!lunar(id)) return (b.y - a.y) * 12 + b.M - a.M;
-
-    // NOTE: Not Temporal's `until`, whose time grows with the square of the span (a second for
-    // 20,000 Chinese years). The other calendars have 12 months a year. A Chinese (and Dangi) month
-    // starts on a new moon: the days between the first days of the months over the mean synodic
-    // month are within 0.04 of a whole number of months, in the whole range of dates.
-    const lunarCount = Math.round((isoDayOf(b) - b.D - isoDayOf(a) + a.D) / 29.530588853);
-
-    // NOTE: An engine whose months aren't lunar (WebKit's ISO ones past about 10,000 years) has
-    // them in `hooks.add` (Temporal's): the count is the months its `add` takes to the month of `b`.
-    // A month has at most 31 days, the days left over 31 are months that don't pass it (nor the
-    // end of the range), a few steps. Not its `until`, which WebKit on Linux doesn't count the same
-    // as its `add` (8,000 years short from now to the end of the range), and whose time grows with
-    // the square of the span where its months are lunar.
-    if (!isLunar(id)) {
+    /**
+     * Temporal's id of a calendar (`"islamicc"` is `"islamic-civil"`), `""` for an unknown one (or
+     * anything but a string, where Temporal throws). Unknown ids aren't kept.
+     */
+    const canonical = (id: unknown): string => {
       try {
-        const start = zonedOf(<Instance>a, id).toPlainDate();
-        const end = zonedOf(<Instance>b, id).toPlainDate();
-        let count = 0;
-
-        for (let tries = 0; tries < 99; tries++) {
-          let moved: Temporal.PlainDate;
-
-          try {
-            moved = start.add({ months: count });
-          } catch {
-            // NOTE: The date is past the range: the steps don't pass the month of `b`, only its
-            // month can be (with a date later than `b`'s at an end of the range).
-            return count;
-          }
-
-          if (moved.year === end.year && moved.monthCode === end.monthCode) return count;
-
-          const days = daysOf(end) - daysOf(moved);
-
-          count += Math.trunc(days / 31) || Math.sign(days);
-        }
+        // NOTE: perf, nothing (most configs) isn't looked up, Temporal throws for it.
+        return id
+          ? calendars.known?.(<string>id)
+            ? typeof id === "string"
+              ? id.toLowerCase()
+              : ""
+            : cached(
+                canonicals,
+                <string>id,
+                () => new Temporal.PlainDate(1970, 1, 1, <string>id).calendarId
+              )
+          : "";
       } catch {
-        // NOTE: The engine can't (WebKit's dates about 80,000 years on), the moon still can.
+        return "";
       }
-    }
+    };
 
-    return lunarCount;
-  };
+    /**
+     * Temporal's id of the calendar of a locale tag (see `CA`), `""` for none or an unknown one
+     * (`Intl` ignores those).
+     */
+    const tagged = (tag: unknown): string => {
+      const keys = typeof tag === "string" && U.exec(tag.toLowerCase());
 
-  /**
-   * The epoch of an instance's time on a day (since 1970-01-01), the date of `hooks.add` clamped to
-   * the end of the month (Temporal's `"constrain"`). A set keeps the offset of the instance in a
-   * repeated hour (`fromWall`'s `prefer`), `add` is Temporal's `"compatible"`.
-   */
-  const onDay = (instance: Instance, day: number, prefer?: boolean): number =>
-    epochOf(
-      day,
-      [instance.h, instance.m, instance.s, instance.ms],
-      instance.$z,
-      prefer ? instance : undefined
+      // NOTE: perf, a name without a calendar isn't looked up.
+      return canonical(keys && !keys[1] && CA.exec(keys[0])?.[1]!.slice(1));
+    };
+
+    /**
+     * The last chronology `idOf` read and its calendar.
+     */
+    let last = "";
+    let lastId = "";
+
+    /**
+     * The calendar of a chronology for the hooks (called on every `add` and `startOf` of a year or
+     * month, instances in the ISO calendar pay a lookup), `""` when its fields are ISO's (the ISO
+     * and Gregorian calendars, and an unknown id of `Yuga.create`).
+     *
+     * NOTE: perf, most instances have the chronology of the last one.
+     */
+    const idOf = (kind: string): string => {
+      if (kind === last) return lastId;
+
+      const id = canonical(kind);
+
+      return ((last = kind), (lastId = id === "gregory" || id === "iso8601" ? "" : id));
+    };
+
+    /**
+     * The `Intl` formatters of the names of a locale, calendar and time zone (and style), at most 1000.
+     */
+    const formatters = new Map<string, Intl.DateTimeFormat>();
+
+    /**
+     * `yuga.$.intlName`, set when the addon is installed.
+     */
+
+    /**
+     * `yuga.tz.guess`, core's system time zone (read once), set when the addon is installed.
+     */
+
+    /**
+     * A part of the date of epoch milliseconds as `Intl` writes it in a locale, calendar and time
+     * zone, `undefined` where `Intl` can't (ICU's Chinese calendar throws near the end of the
+     * range).
+     *
+     * NOTE: The names come from `Intl`, a formatter for each locale, calendar, time zone and style.
+     */
+    const partOf = (
+      locale: yuga.Locale,
+      calendar: string,
+      zone: string,
+      epoch: number,
+      type: "month" | "era",
+      style: "long" | "short" | "narrow",
+      withDay?: boolean
+    ): string | undefined => {
+      let parts: Intl.DateTimeFormatPart[];
+
+      try {
+        parts = cached(
+          formatters,
+          `${locale.name}|${calendar}|${zone}|${type}|${style}|${withDay}`,
+          () =>
+            new Intl.DateTimeFormat(intlName(locale.name), {
+              calendar,
+              timeZone: zone,
+              [type]: style,
+              day: withDay ? "numeric" : undefined,
+            })
+        ).formatToParts(epoch);
+      } catch {
+        return undefined;
+      }
+
+      // NOTE: A month alone has what follows it (Japanese's "5月").
+      const from = parts.findIndex((part) => part.type === type);
+
+      return parts
+        .filter((__, at) => at === from || (type === "month" && !withDay && at > from))
+        .map((part) => part.value)
+        .join("");
+    };
+
+    /**
+     * A part of an instance's date in its locale and calendar, see `partOf`. Where `Intl` can't
+     * write it, the month is its number (from 1) and the era is empty.
+     */
+    const instancePartOf = (
+      instance: Instance,
+      locale: yuga.Locale,
+      type: "month" | "era",
+      style: "long" | "short",
+      withDay?: boolean
+    ): string =>
+      calendars.names?.(instance, type, style, withDay, locale.name) ??
+      partOf(
+        locale,
+        idOf(instance.$k) || "gregory",
+        instance.$z ?? guess(instance.$e),
+        instance.$e,
+        type,
+        style,
+        withDay
+      ) ??
+      (type === "month" ? String(instance.M + 1) : "");
+
+    /**
+     * The month names of a locale and an arithmetic calendar, by style and template form and by the
+     * months of the year (a Hebrew leap year has Adar I and II), at most 1000.
+     */
+    const names = new Map<string, string[]>();
+
+    /**
+     * The name of an instance's month in its locale and calendar.
+     *
+     * NOTE: perf, `formatToParts` takes about 800 ns. The names of an arithmetic calendar are the
+     * same every year with the same months, they are written once (from the dates of the instance's
+     * year) and read by the month. Before 1583, `Intl` has Julian dates in the Gregorian calendars
+     * (its Japanese months aren't Temporal's), the names are read off the instance.
+     */
+    const monthName = (
+      instance: Instance,
+      locale: yuga.Locale,
+      style: "long" | "short",
+      withDay: boolean
+    ): string => {
+      const id = idOf(instance.$k);
+      const { y, M } = instance;
+      const calendar = rulesOf(id, y);
+
+      if (!calendar || (<{ $c: number[] }>(<unknown>instance)).$c[10]! < 1583)
+        return instancePartOf(instance, locale, "month", style, withDay);
+
+      const months = monthsIn(calendar, y);
+      const key = `${locale.name}|${id}|${style}|${withDay}|${months}`;
+      let list = names.get(key);
+
+      if (!list) {
+        list = [];
+
+        // NOTE: A month of the last year can be past the range of dates (`Intl` throws), its own name
+        // is read.
+        for (let month = 0; month < months; month++) {
+          // NOTE: The middle of the month, an engine whose calendar is a day off from the rules
+          // (WebKit's Hebrew years on Linux) still names the month, and the 5 or 6 days of the Coptic
+          // and Ethiopic 13th month are its own (their 15th was the next year's first month).
+          const [first, length] = monthAt(calendar, monthsBefore(calendar, y) + month)!;
+          const day = first! + (length! >> 1);
+          const name =
+            Math.abs(day) <= 1e8 && partOf(locale, id, "UTC", day * 864e5, "month", style, withDay);
+
+          if (typeof name !== "string")
+            return instancePartOf(instance, locale, "month", style, withDay);
+
+          list.push(name);
+        }
+
+        if (names.size > 999) names.clear();
+        names.set(key, list);
+      }
+
+      return list[M]!;
+    };
+
+    const { daysInMonth } = prototype;
+    const fromWall = <(wall: number[], zone?: string, prefer?: Instance) => number>(
+      factory.$.fromWall
     );
 
-  // NOTE: Years, quarters and months, core moves the days (the same in every calendar).
-  hooks.add = (instance, value, unit, prefer) => {
-    const id = idOf(instance.$k);
-    const { y, M, D } = instance;
-    // NOTE: The rules of a year that is Temporal's still count its months (12, Hebrew's are always
-    // the rules').
-    const calendar = arithmetic[id];
-    // NOTE: Truncated the same as core (`Date`'s setters): the year and month it lands on.
-    const by = (current: number, times: number) => Math.trunc(current + value * times) - current;
-    const years = unit === "y" ? by(y, 1) : 0;
-    const months = unit === "y" ? 0 : by(M, unit === "q" ? 3 : 1);
+    /**
+     * The ISO date of an instance as days since 1970-01-01.
+     */
+    const isoDayOf = (instance: Instance): number => {
+      const [year, month, date] = isoWallOf(instance);
 
-    // NOTE: Nothing added is the instance itself (the second 01:30 of a DST fall back too), and far
-    // past the range of dates (or `NaN`) is invalid without Temporal.
-    if (years === 0 && months === 0) return instance.$e;
-    if (!(Math.abs(years * 12 + months) < 1e8)) return NaN;
+      return dayOf(year!, month! + 1, date!);
+    };
 
-    if (calendar) {
-      const year = y + years;
-      let month = M;
+    /**
+     * The epoch milliseconds of a day (since 1970-01-01) and a time in a time zone, see `fromWall`.
+     *
+     * NOTE: The date is written out rather than overflowing January 1970: past `Date`'s range,
+     * `fromWall` moves a wall clock by 400 years toward the year 0, which has to be the date's.
+     */
+    const epochOf = (day: number, time: number[], zone?: string, prefer?: Instance): number => {
+      const [year, month, date] = isoOf(day);
 
-      // NOTE: A year keeps the month code (Temporal's `"constrain"`): Adar I (`M05L`) is Adar in a
-      // common Hebrew year, the months after it move by one.
-      if (!calendar[3] && years) {
-        const leap = monthsIn(calendar, y) > 12;
-        const to = monthsIn(calendar, year) > 12;
+      return fromWall([year!, month! - 1, date!, ...time], zone, prefer);
+    };
 
-        if (leap && !to && M > 5) month--;
-        else if (!leap && to && M > 4) month++;
+    /**
+     * The chronology of a config: its own, the calendar its locale names, the parsed instance's or
+     * the global one (see `yuga.$.calendar.chronology`). An unknown calendar is the next one.
+     */
+    const resolve = factory.locale;
+    /**
+     * The calendar of a locale tag core resolves, `""` for the others (an unknown locale keeps the
+     * locale, and the chronology too).
+     */
+    const resolvedTag = (tag: unknown, object?: yuga.Locale): string => {
+      const id = tagged(tag);
+
+      return id && resolve(<string>tag, object, true) ? id : "";
+    };
+    const chronologyOf = ({
+      chronology: id,
+      locale,
+      parsable,
+    }: yuga.Config & { chronology?: yuga.Chronology }): string =>
+      canonical(id) || resolvedTag(locale) || (factory.isYuga(parsable) ? parsable.$k : hooks.id);
+
+    hooks.chronology = chronologyOf;
+
+    // NOTE: Called when an instance is created, with the fields of the ISO calendar built first. An
+    // instance parsed from a config gets the config's chronology first.
+    hooks.fields = (instance, config) => {
+      if (config) (<{ $k: string }>(<unknown>instance)).$k = chronologyOf(config);
+
+      const id = idOf(instance.$k);
+
+      if (id && instance.$v) {
+        const writable = <{ $c?: number[] }>(<unknown>instance);
+
+        // NOTE: A call builds the fields, the ISO ones (the wall clock), not a clone's cache.
+        writable.$c = undefined;
+        instance.year();
+
+        const fields = writable.$c!;
+        const calendar = arithmetic[id];
+
+        // NOTE: The ISO date at indexes 10 to 12, after the offset and its window (the system's
+        // time zone has neither until they are read).
+        fields[10] = fields[0]!;
+        fields[11] = fields[1]!;
+        fields[12] = fields[2]!;
+
+        // NOTE: The ISO fields are the wall clock, a date in another calendar needs no time zone (and
+        // the ends of the range of epochs are inside the range of dates, in any calendar).
+        const isoDay = dayOf(fields[0]!, fields[1]! + 1, fields[2]!);
+        const [year, month, date] =
+          (calendar && dateOf(calendar, isoDay)) ||
+          (lunar(id) && lunarDateOf(id, isoDay, fields[0]!)) ||
+          (({ year: y, month: M, day }) => [y, M, day])(
+            new Temporal.PlainDate(fields[0]!, fields[1]! + 1, fields[2]!, id)
+          );
+
+        // NOTE: perf, 32-bit integers keep the cache an array of small integers.
+        fields[0] = year! | 0;
+        fields[1] = (month! - 1) | 0;
+        fields[2] = date! | 0;
+
+        return fields;
       }
 
-      const found = monthAt(calendar, monthsBefore(calendar, year) + month + months);
+      // NOTE: Only the constructor calls this, before `$c` is set, so there are no fields to keep.
+      return undefined;
+    };
 
-      if (found) return onDay(instance, found[0]! + Math.min(D, found[1]!) - 1, prefer);
-    }
+    hooks.fromWall = (of, wall, zone, prefer) => {
+      const id = idOf((<Instance>of).$k ?? chronologyOf(<yuga.Config>of));
 
-    try {
-      let date: Temporal.PlainDate;
+      if (!id) return undefined;
+
+      // NOTE: Dates overflow the same as `Date`'s (month 12 is the first of the next year): the
+      // month is added to the first of the year, then the days to the first of the month. The time
+      // is core's, with the ISO date.
+      const [year, month, date, ...time] = wall;
+      const whole = Math.trunc(year!);
+      const calendar = rulesOf(id, whole);
+      const start = calendar?.[0](whole);
+      const day =
+        calendar && monthAt(calendar, monthsBefore(calendar, whole) + Math.trunc(month!))?.[0];
+
+      // NOTE: The first of the year and of the month are day numbers, not Temporal's dates, so they
+      // may be past the range (the first of the month of the earliest date is): only the date they
+      // add up to has to be within it, `epochOf` writes it out as an ISO date. The epoch is then
+      // within the range of epochs. This is what `set("date")` far from the ends gets from core's
+      // arithmetic, which skips `fromWall` there (see `sameWindow`).
+      if (day !== undefined && start !== undefined) {
+        const result = day + Math.trunc(date!) - 1;
+
+        return inRange(result) ? epochOf(result, time, zone, prefer) : NaN;
+      }
+
+      // NOTE: The Chinese and Dangi year of the earliest date starts before the range, where Temporal
+      // can't read it (see `lunarYearOf`), nor can its first of the year (it throws): the months come
+      // from the date of the earliest day instead (see `lunarEarliest`), and only the date they add
+      // up to has to be within the range, as in the arithmetic calendars'.
+      const index = Math.trunc(month!);
+      const first = lunar(id)
+        ? (lunarMonthAt(id, whole, index) ?? lunarEarliest(id, whole, index))
+        : undefined;
+
+      if (first !== undefined) {
+        const result = first + Math.trunc(date!) - 1;
+
+        return inRange(result) ? epochOf(result, time, zone, prefer) : NaN;
+      }
+
+      try {
+        const iso = Temporal.PlainDate.from({
+          calendar: id,
+          year: Math.trunc(year!),
+          month: 1,
+          day: 1,
+        })
+          .add({ months: Math.trunc(month!) })
+          .add({ days: Math.trunc(date!) - 1 })
+          .withCalendar("iso8601");
+
+        return fromWall([iso.year, iso.month - 1, iso.day, ...time], zone, prefer);
+      } catch {
+        return NaN;
+      }
+    };
+
+    // NOTE: The months between their year months, whatever the dates.
+    hooks.months = (a, b) => {
+      const id = idOf(a.$k);
+
+      if (!id) return undefined;
+
+      const calendar = arithmetic[id];
+      const from = calendar && dateOf(calendar, isoDayOf(<Instance>a));
+      const to = calendar && dateOf(calendar, isoDayOf(<Instance>b));
+
+      if (from && to)
+        return (
+          monthsBefore(calendar!, to[0]!) + to[1]! - monthsBefore(calendar!, from[0]!) - from[1]!
+        );
+
+      if (!lunar(id)) return (b.y - a.y) * 12 + b.M - a.M;
+
+      // NOTE: Not Temporal's `until`, whose time grows with the square of the span (a second for
+      // 20,000 Chinese years). The other calendars have 12 months a year. A Chinese (and Dangi) month
+      // starts on a new moon: the days between the first days of the months over the mean synodic
+      // month are within 0.04 of a whole number of months, in the whole range of dates.
+      const lunarCount = Math.round((isoDayOf(b) - b.D - isoDayOf(a) + a.D) / 29.530588853);
+
+      // NOTE: An engine whose months aren't lunar (WebKit's ISO ones past about 10,000 years) has
+      // them in `hooks.add` (Temporal's): the count is the months its `add` takes to the month of `b`.
+      // A month has at most 31 days, the days left over 31 are months that don't pass it (nor the
+      // end of the range), a few steps. Not its `until`, which WebKit on Linux doesn't count the same
+      // as its `add` (8,000 years short from now to the end of the range), and whose time grows with
+      // the square of the span where its months are lunar.
+      if (!isLunar(id)) {
+        try {
+          const start = zonedOf(<Instance>a, id).toPlainDate();
+          const end = zonedOf(<Instance>b, id).toPlainDate();
+          let count = 0;
+
+          for (let tries = 0; tries < 99; tries++) {
+            let moved: Temporal.PlainDate;
+
+            try {
+              moved = start.add({ months: count });
+            } catch {
+              // NOTE: The date is past the range: the steps don't pass the month of `b`, only its
+              // month can be (with a date later than `b`'s at an end of the range).
+              return count;
+            }
+
+            if (moved.year === end.year && moved.monthCode === end.monthCode) return count;
+
+            const days = daysOf(end) - daysOf(moved);
+
+            count += Math.trunc(days / 31) || Math.sign(days);
+          }
+        } catch {
+          // NOTE: The engine can't (WebKit's dates about 80,000 years on), the moon still can.
+        }
+      }
+
+      return lunarCount;
+    };
+
+    /**
+     * The epoch of an instance's time on a day (since 1970-01-01), the date of `hooks.add` clamped
+     * to the end of the month (Temporal's `"constrain"`). A set keeps the offset of the instance in
+     * a repeated hour (`fromWall`'s `prefer`), `add` is Temporal's `"compatible"`.
+     */
+    const onDay = (instance: Instance, day: number, prefer?: boolean): number =>
+      epochOf(
+        day,
+        [instance.h, instance.m, instance.s, instance.ms],
+        instance.$z,
+        prefer ? instance : undefined
+      );
+
+    // NOTE: Years, quarters and months, core moves the days (the same in every calendar).
+    hooks.add = (instance, value, unit, prefer) => {
+      const id = idOf(instance.$k);
+      const { y, M, D } = instance;
+      // NOTE: The rules of a year that is Temporal's still count its months (12, Hebrew's are always
+      // the rules').
+      const calendar = arithmetic[id];
+      // NOTE: Truncated the same as core (`Date`'s setters): the year and month it lands on.
+      const by = (current: number, times: number) => Math.trunc(current + value * times) - current;
+      const years = unit === "y" ? by(y, 1) : 0;
+      const months = unit === "y" ? 0 : by(M, unit === "q" ? 3 : 1);
+
+      // NOTE: Nothing added is the instance itself (the second 01:30 of a DST fall back too), and far
+      // past the range of dates (or `NaN`) is invalid without Temporal.
+      if (years === 0 && months === 0) return instance.$e;
+      if (!(Math.abs(years * 12 + months) < 1e8)) return NaN;
 
       if (calendar) {
-        // NOTE: perf, the month of a year that is Temporal's (Umm al-Qura's table, the Persian years
-        // after 1501) is built from its fields, not Temporal's `add` (whose time grows with the
-        // months, half a millisecond for 3 million Umm al-Qura months in V8). A year has 12 months.
-        const index = 12 * (y + years) + M + months;
-        const year = floor(index / 12);
+        const year = y + years;
+        let month = M;
 
-        date = Temporal.PlainDate.from({
-          calendar: id,
-          year,
-          month: index - 12 * year + 1,
-          day: D,
-        });
-      } else if (months && lunar(id) && isLunar(id)) {
-        // NOTE: perf, Temporal's `add` of Chinese (and Dangi) months takes time that grows with
-        // them (30 ms for 6.77 million in V8). A month starts on a new moon (see `hooks.months`):
-        // the first day of the month so many months on is within 2 days of the mean synodic
-        // month's, its 16th day is in it (or the month is past the range of dates). A leap month is
-        // a month, the same as Temporal's.
-        const estimate = isoDayOf(instance) - D + 1 + Math.round(months * 29.530588853);
-        const middle = Math.min(Math.max(estimate + 15, -1e8), 1e8);
-        const [year, month, day] = isoOf(middle);
-        const read = new Temporal.PlainDate(year!, month!, day!, id);
-        const first = middle - read.day + 1;
+        // NOTE: A year keeps the month code (Temporal's `"constrain"`): Adar I (`M05L`) is Adar in a
+        // common Hebrew year, the months after it move by one.
+        if (!calendar[3] && years) {
+          const leap = monthsIn(calendar, y) > 12;
+          const to = monthsIn(calendar, year) > 12;
 
-        return Math.abs(first - estimate) < 9
-          ? onDay(instance, first + Math.min(D, read.daysInMonth) - 1, prefer)
-          : NaN;
-      } else
-        date = zonedOf(instance, id)
-          .toPlainDate()
-          .add(unit === "y" ? { years } : { months });
+          if (leap && !to && M > 5) month--;
+          else if (!leap && to && M > 4) month++;
+        }
 
-      const { year, month, day } = date.withCalendar("iso8601");
+        const found = monthAt(calendar, monthsBefore(calendar, year) + month + months);
 
-      return onDay(instance, dayOf(year, month, day), prefer);
-    } catch {
-      return NaN;
-    }
-  };
-
-  hooks.bounds = (instance, unit, weekStart, which) => {
-    const id = idOf(instance.$k);
-    const fields = (<{ $c: number[] }>(<unknown>instance)).$c;
-    const { y, M } = instance;
-    const calendar = rulesOf(id, y);
-    let start: number | undefined;
-    let end: number | undefined;
-
-    if (unit === "w" || unit === "d" || unit === "D") {
-      // NOTE: A day is the same in every calendar, the ISO date's.
-      const days = unit === "w" ? 7 : 1;
-
-      start = isoDayOf(instance) - (days > 1 ? (fields[7]! - weekStart + 7) % 7 : 0);
-      end = start + days;
-    } else if (calendar) {
-      // NOTE: Quarters are 3 months from the first of the year, by position.
-      const first = monthsBefore(calendar, y) + (unit === "y" ? 0 : M - (unit === "q" ? M % 3 : 0));
-      const [day, length] = monthAt(calendar, first)!;
-
-      start = day;
-      end =
-        unit === "M"
-          ? day! + length!
-          : monthAt(calendar, unit === "y" ? monthsBefore(calendar, y + 1) : first + 3)?.[0];
-    } else if (lunar(id)) {
-      // NOTE: perf, Temporal's Chinese and Dangi months are slow in WebKit (see `lunarYears`).
-      const first = unit === "y" ? 0 : M - (unit === "q" ? M % 3 : 0);
-
-      start = lunarMonthAt(id, y, first);
-      end =
-        start === undefined
-          ? undefined
-          : unit === "y"
-            ? lunarMonthAt(id, y + 1, 0)
-            : lunarMonthAt(id, y, first + (unit === "M" ? 1 : 3));
-    }
-
-    // NOTE: Temporal's dates are within its range (the first day, then the next first day when
-    // the end is read), and either bound past the range of epochs is both (it throws).
-    if (end !== undefined) {
-      const at = (day: number) => epochOf(day, [0, 0, 0, 0], instance.$z);
-      const from = which === 2 ? NaN : at(start!);
-      const to = which === 1 ? NaN : inRange(end) ? at(end) - 1 : NaN;
-
-      return inRange(start!) && (which < 3 || (from === from && to === to))
-        ? [from, to]
-        : [NaN, NaN];
-    }
-
-    try {
-      const zoned = zonedOf(instance, id);
-      const date = zoned.toPlainDate();
-      let first = date;
-      let step: Temporal.DurationLike = { years: 1 };
-
-      if (unit === "M" || unit === "q") {
-        first = date.with({
-          month: unit === "q" ? date.month - ((date.month - 1) % 3) : date.month,
-          day: 1,
-        });
-        step = { months: unit === "q" ? 3 : 1 };
-      } else {
-        first = date.with({ month: 1, day: 1 });
+        if (found) return onDay(instance, found[0]! + Math.min(D, found[1]!) - 1, prefer);
       }
 
-      const at = (day: Temporal.PlainDate) =>
-        day.toZonedDateTime(zoned.timeZoneId).epochMilliseconds;
+      try {
+        let date: Temporal.PlainDate;
 
-      return [which === 2 ? NaN : at(first), which === 1 ? NaN : at(first.add(step)) - 1];
-    } catch {
-      return [NaN, NaN];
-    }
-  };
+        if (calendar) {
+          // NOTE: perf, the month of a year that is Temporal's (Umm al-Qura's table, the Persian years
+          // after 1501) is built from its fields, not Temporal's `add` (whose time grows with the
+          // months, half a millisecond for 3 million Umm al-Qura months in V8). A year has 12 months.
+          const index = 12 * (y + years) + M + months;
+          const year = floor(index / 12);
 
-  prototype.chronology = function (this: Instance, id?: string) {
-    // NOTE: An unknown calendar is ignored, the copy keeps the instance's.
-    return id === undefined
-      ? this.$k
-      : Yuga.create(
-          this.$e,
-          this.$z,
-          this.$l,
-          canonical(id) || this.$k,
-          (<{ $d?: Temporal.ZonedDateTime | null }>(<unknown>this)).$d
-        );
-  } as Instance["chronology"];
+          date = Temporal.PlainDate.from({
+            calendar: id,
+            year,
+            month: index - 12 * year + 1,
+            day: D,
+          });
+        } else if (months && lunar(id) && isLunar(id)) {
+          // NOTE: perf, Temporal's `add` of Chinese (and Dangi) months takes time that grows with
+          // them (30 ms for 6.77 million in V8). A month starts on a new moon (see `hooks.months`):
+          // the first day of the month so many months on is within 2 days of the mean synodic
+          // month's, its 16th day is in it (or the month is past the range of dates). A leap month is
+          // a month, the same as Temporal's.
+          const estimate = isoDayOf(instance) - D + 1 + Math.round(months * 29.530588853);
+          const middle = Math.min(Math.max(estimate + 15, -1e8), 1e8);
+          const [year, month, day] = isoOf(middle);
+          const read = new Temporal.PlainDate(year!, month!, day!, id);
+          const first = middle - read.day + 1;
 
-  // NOTE: An unknown calendar is ignored, the chronology in use stays.
-  factory.chronology = (id?: string) => (hooks.id = canonical(id) || hooks.id) as yuga.Chronology;
+          return Math.abs(first - estimate) < 9
+            ? onDay(instance, first + Math.min(D, read.daysInMonth) - 1, prefer)
+            : NaN;
+        } else
+          date = zonedOf(instance, id)
+            .toPlainDate()
+            .add(unit === "y" ? { years } : { months });
 
-  // NOTE: A locale tag with a calendar sets the chronology too (`"he-u-ca-hebrew"`), core keeps the
-  // language. An unknown calendar is ignored, the same as an unknown language.
-  const { locale: localeOf } = prototype;
+        const { year, month, day } = date.withCalendar("iso8601");
 
-  prototype.locale = function (
-    this: Instance,
-    preset?: string | yuga.Locale,
-    object?: yuga.Locale
-  ) {
-    const result = localeOf.call(this, <string>preset, object);
-    const id = resolvedTag(preset, object);
-
-    return id && id !== this.$k ? Yuga.create(this.$e, this.$z, (<Instance>result).$l, id) : result;
-  } as Instance["locale"];
-
-  factory.locale = <yuga.Factory["locale"]>(
-    ((preset?: string | yuga.Locale, object?: yuga.Locale, isLocal?: boolean) => {
-      if (!isLocal) hooks.id = resolvedTag(preset, object) || hooks.id;
-
-      // Stryker disable next-line BooleanLiteral: it can't place a mutant of the literal type `true`.
-      return resolve(<string>preset, object, <true>isLocal);
-    })
-  );
-
-  prototype.monthCode = function (this: Instance) {
-    const id = idOf(this.$k);
-    const { y, M } = this;
-    const calendar = rulesOf(id, y);
-    let month = M + 1;
-
-    if (!this.$v) return "";
-    if (id && !calendar) return zonedOf(this, id).monthCode;
-
-    // NOTE: A Hebrew leap year has Adar I (`M05L`) as its 6th month, the months after it are one
-    // later than their codes.
-    if (calendar && !calendar[3] && monthsIn(calendar, y) > 12)
-      if (month === 6) return "M05L";
-      else if (month > 6) month--;
-
-    return `M${String(month).padStart(2, "0")}`;
-  };
-
-  prototype.daysInMonth = function (this: Instance) {
-    const id = idOf(this.$k);
-
-    if (!id) return daysInMonth.call(this);
-    if (!this.$v) return NaN;
-
-    const calendar = rulesOf(id, this.y);
-
-    return (
-      (calendar && monthAt(calendar, monthsBefore(calendar, this.y) + this.M)?.[1]) ??
-      zonedOf(this, id).daysInMonth
-    );
-  };
-
-  // NOTE: The ISO date, `Date`'s string and the default format (ISO 8601) are in the ISO calendar,
-  // the fields are the calendar's.
-  for (const name of <("toPlainDate" | "toString" | "format")[]>[
-    "toPlainDate",
-    "toString",
-    "format",
-  ]) {
-    const method = <Function>prototype[name];
-
-    // NOTE: Only `format` takes an argument, a template (one that isn't a string is the default).
-    prototype[name] = <never>function (this: Instance, template?: string) {
-      const own = name === "format" && typeof template === "string" ? template : "";
-
-      return idOf(this.$k) && !own
-        ? Yuga.create(this.$e, this.$z, this.$l, "iso8601")[name]()
-        : method.call(this, own || undefined);
+        return onDay(instance, dayOf(year, month, day), prefer);
+      } catch {
+        return NaN;
+      }
     };
-  }
 
-  // NOTE: Hooks rather than wrappers of `dayOfYear()` and `isLeapYear()`, read when they are called,
-  // so the addons can be installed in any order.
-  hooks.dayOfYear = (instance) => {
-    const id = idOf(instance.$k);
+    hooks.bounds = (instance, unit, weekStart, which) => {
+      const id = idOf(instance.$k);
+      const fields = (<{ $c: number[] }>(<unknown>instance)).$c;
+      const { y, M } = instance;
+      const calendar = rulesOf(id, y);
+      let start: number | undefined;
+      let end: number | undefined;
 
-    if (!id) return undefined;
-    if (!instance.$v) return NaN;
+      if (unit === "w" || unit === "d" || unit === "D") {
+        // NOTE: A day is the same in every calendar, the ISO date's.
+        const days = unit === "w" ? 7 : 1;
 
-    const { y } = instance;
-    const calendar = rulesOf(id, y);
+        start = isoDayOf(instance) - (days > 1 ? (fields[7]! - weekStart + 7) % 7 : 0);
+        end = start + days;
+      } else if (calendar) {
+        // NOTE: Quarters are 3 months from the first of the year, by position.
+        const first =
+          monthsBefore(calendar, y) + (unit === "y" ? 0 : M - (unit === "q" ? M % 3 : 0));
+        const [day, length] = monthAt(calendar, first)!;
 
-    return calendar ? isoDayOf(instance) - calendar[0](y) + 1 : zonedOf(instance, id).dayOfYear;
-  };
-  hooks.inLeapYear = (instance) => {
-    const id = idOf(instance.$k);
+        start = day;
+        end =
+          unit === "M"
+            ? day! + length!
+            : monthAt(calendar, unit === "y" ? monthsBefore(calendar, y + 1) : first + 3)?.[0];
+      } else if (lunar(id)) {
+        // NOTE: perf, Temporal's Chinese and Dangi months are slow in WebKit (see `lunarYears`).
+        const first = unit === "y" ? 0 : M - (unit === "q" ? M % 3 : 0);
 
-    if (!id) return undefined;
-    if (!instance.$v) return false;
+        start = lunarMonthAt(id, y, first);
+        end =
+          start === undefined
+            ? undefined
+            : unit === "y"
+              ? lunarMonthAt(id, y + 1, 0)
+              : lunarMonthAt(id, y, first + (unit === "M" ? 1 : 3));
+      }
 
-    const { y } = instance;
-    const calendar = rulesOf(id, y);
+      // NOTE: Temporal's dates are within its range (the first day, then the next first day when
+      // the end is read), and either bound past the range of epochs is both (it throws).
+      if (end !== undefined) {
+        const at = (day: number) => epochOf(day, [0, 0, 0, 0], instance.$z);
+        const from = which === 2 ? NaN : at(start!);
+        const to = which === 1 ? NaN : inRange(end) ? at(end) - 1 : NaN;
 
-    if (!calendar) return zonedOf(instance, id).inLeapYear;
-    // NOTE: A leap year has a 13th month in the Hebrew calendar, a day more in the others.
-    if (!calendar[3]) return monthsIn(calendar, y) > 12;
+        return inRange(start!) && (which < 3 || (from === from && to === to))
+          ? [from, to]
+          : [NaN, NaN];
+      }
 
-    const days = calendar[0](y + 1) - calendar[0](y);
+      try {
+        const zoned = zonedOf(instance, id);
+        const date = zoned.toPlainDate();
+        let first = date;
+        let step: Temporal.DurationLike = { years: 1 };
 
-    return days === 355 || days === 366;
-  };
+        if (unit === "M" || unit === "q") {
+          first = date.with({
+            month: unit === "q" ? date.month - ((date.month - 1) % 3) : date.month,
+            day: 1,
+          });
+          step = { months: unit === "q" ? 3 : 1 };
+        } else {
+          first = date.with({ month: 1, day: 1 });
+        }
 
-  // NOTE: The month names of each template form (`D MMMM` has the names used in a date), for
-  // instances in another calendar. The others are the token's own (`formatToken` returns it).
-  for (const token of ["MMM", "MMMM"])
-    for (const inDate of [false, true]) {
-      const style = token === "MMM" ? "short" : "long";
-      const other = formatToken(
-        token,
-        (instance, locale, format) =>
-          // NOTE: A calendar with its own names (a registered one, built in or not) comes first.
-          calendars.names?.(instance, "month", style, inDate, locale.name) ??
-          (idOf(instance.$k)
-            ? monthName(instance, locale, style, inDate)
-            : other!(instance, locale, format)),
-        inDate
+        const at = (day: Temporal.PlainDate) =>
+          day.toZonedDateTime(zoned.timeZoneId).epochMilliseconds;
+
+        return [which === 2 ? NaN : at(first), which === 1 ? NaN : at(first.add(step)) - 1];
+      } catch {
+        return [NaN, NaN];
+      }
+    };
+
+    prototype.chronology = function (this: Instance, id?: string) {
+      // NOTE: An unknown calendar is ignored, the copy keeps the instance's.
+      return id === undefined
+        ? this.$k
+        : Yuga.create(
+            this.$e,
+            this.$z,
+            this.$l,
+            canonical(id) || this.$k,
+            (<{ $d?: Temporal.ZonedDateTime | null }>(<unknown>this)).$d
+          );
+    } as yuga.Yuga<"chronology">["chronology"];
+
+    // NOTE: An unknown calendar is ignored, the chronology in use stays.
+    factory.chronology = (id?: string) => (hooks.id = canonical(id) || hooks.id) as yuga.Chronology;
+
+    // NOTE: A locale tag with a calendar sets the chronology too (`"he-u-ca-hebrew"`), core keeps the
+    // language. An unknown calendar is ignored, the same as an unknown language.
+    const { locale: localeOf } = prototype;
+
+    prototype.locale = function (
+      this: Instance,
+      preset?: string | yuga.Locale,
+      object?: yuga.Locale
+    ) {
+      const result = localeOf.call(this, <string>preset, object);
+      const id = resolvedTag(preset, object);
+
+      return id && id !== this.$k
+        ? Yuga.create(this.$e, this.$z, (<Instance>result).$l, id)
+        : result;
+    } as yuga.Yuga<"chronology">["locale"];
+
+    factory.locale = <yuga.Factory<"chronology">["locale"]>(
+      ((preset?: string | yuga.Locale, object?: yuga.Locale, isLocal?: boolean) => {
+        if (!isLocal) hooks.id = resolvedTag(preset, object) || hooks.id;
+
+        // Stryker disable next-line BooleanLiteral: it can't place a mutant of the literal type `true`.
+        return resolve(<string>preset, object, <true>isLocal);
+      })
+    );
+
+    prototype.monthCode = function (this: Instance) {
+      const id = idOf(this.$k);
+      const { y, M } = this;
+      const calendar = rulesOf(id, y);
+      let month = M + 1;
+
+      if (!this.$v) return "";
+      if (id && !calendar) return zonedOf(this, id).monthCode;
+
+      // NOTE: A Hebrew leap year has Adar I (`M05L`) as its 6th month, the months after it are one
+      // later than their codes.
+      if (calendar && !calendar[3] && monthsIn(calendar, y) > 12)
+        if (month === 6) return "M05L";
+        else if (month > 6) month--;
+
+      return `M${String(month).padStart(2, "0")}`;
+    };
+
+    prototype.daysInMonth = function (this: Instance) {
+      const id = idOf(this.$k);
+
+      if (!id) return daysInMonth.call(this);
+      if (!this.$v) return NaN;
+
+      const calendar = rulesOf(id, this.y);
+
+      return (
+        (calendar && monthAt(calendar, monthsBefore(calendar, this.y) + this.M)?.[1]) ??
+        zonedOf(this, id).daysInMonth
       );
+    };
+
+    // NOTE: The ISO date, `Date`'s string and the default format (ISO 8601) are in the ISO calendar,
+    // the fields are the calendar's.
+    for (const name of <("toPlainDate" | "toString" | "format")[]>[
+      "toPlainDate",
+      "toString",
+      "format",
+    ]) {
+      const method = <Function>prototype[name];
+
+      // NOTE: Only `format` takes an argument, a template (one that isn't a string is the default).
+      prototype[name] = <never>function (this: Instance, template?: string) {
+        const own = name === "format" && typeof template === "string" ? template : "";
+
+        return idOf(this.$k) && !own
+          ? Yuga.create(this.$e, this.$z, this.$l, "iso8601")[name]()
+          : method.call(this, own || undefined);
+      };
     }
 
-  // NOTE: Moment.js's era tokens: `N` the abbreviated era (`AD`), `NNNN` its name, and the era's
-  // year (`yyyy`, at least 4 digits). The Gregorian era in the ISO calendar.
-  formatToken("N", (instance, locale) => instancePartOf(instance, locale, "era", "short"));
-  formatToken("NNNN", (instance, locale) => instancePartOf(instance, locale, "era", "long"));
-  formatToken("yyyy", (instance) => {
-    const id = idOf(instance.$k);
-    const { y } = instance;
+    // NOTE: Hooks rather than wrappers of `dayOfYear()` and `isLeapYear()`, read when they are called,
+    // so the addons can be installed in any order.
+    hooks.dayOfYear = (instance) => {
+      const id = idOf(instance.$k);
 
-    // NOTE: perf, the Gregorian era's year is arithmetic (the year 0 is 1 BCE), another calendar's
-    // can depend on the date (the Japanese eras).
-    return String(
-      id ? (({ eraYear, year }) => eraYear ?? year)(zonedOf(instance, id)) : y > 0 ? y : 1 - y
-    ).padStart(4, "0");
-  });
-});
+      if (!id) return undefined;
+      if (!instance.$v) return NaN;
+
+      const { y } = instance;
+      const calendar = rulesOf(id, y);
+
+      return calendar ? isoDayOf(instance) - calendar[0](y) + 1 : zonedOf(instance, id).dayOfYear;
+    };
+    hooks.inLeapYear = (instance) => {
+      const id = idOf(instance.$k);
+
+      if (!id) return undefined;
+      if (!instance.$v) return false;
+
+      const { y } = instance;
+      const calendar = rulesOf(id, y);
+
+      if (!calendar) return zonedOf(instance, id).inLeapYear;
+      // NOTE: A leap year has a 13th month in the Hebrew calendar, a day more in the others.
+      if (!calendar[3]) return monthsIn(calendar, y) > 12;
+
+      const days = calendar[0](y + 1) - calendar[0](y);
+
+      return days === 355 || days === 366;
+    };
+
+    // NOTE: The month names of each template form (`D MMMM` has the names used in a date), for
+    // instances in another calendar. The others are the token's own (`formatToken` returns it).
+    for (const token of ["MMM", "MMMM"])
+      for (const inDate of [false, true]) {
+        const style = token === "MMM" ? "short" : "long";
+        const other = formatToken(
+          token,
+          (instance, locale, format) =>
+            // NOTE: A calendar with its own names (a registered one, built in or not) comes first.
+            calendars.names?.(instance, "month", style, inDate, locale.name) ??
+            (idOf(instance.$k)
+              ? monthName(instance, locale, style, inDate)
+              : other!(instance, locale, format)),
+          inDate
+        );
+      }
+
+    // NOTE: Moment.js's era tokens: `N` the abbreviated era (`AD`), `NNNN` its name, and the era's
+    // year (`yyyy`, at least 4 digits). The Gregorian era in the ISO calendar.
+    formatToken("N", (instance, locale) => instancePartOf(instance, locale, "era", "short"));
+    formatToken("NNNN", (instance, locale) => instancePartOf(instance, locale, "era", "long"));
+    formatToken("yyyy", (instance) => {
+      const id = idOf(instance.$k);
+      const { y } = instance;
+
+      // NOTE: perf, the Gregorian era's year is arithmetic (the year 0 is 1 BCE), another calendar's
+      // can depend on the date (the Japanese eras).
+      return String(
+        id ? (({ eraYear, year }) => eraYear ?? year)(zonedOf(instance, id)) : y > 0 ? y : 1 - y
+      ).padStart(4, "0");
+    });
+  }
+);

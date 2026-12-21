@@ -1,33 +1,34 @@
-import { test } from "vitest";
+import { expectTypeOf, test } from "vitest";
 import { yuga } from "yugajs";
+import { isLeapYear } from "yugajs/addons/is-leap-year";
 import { duration } from "yugajs/addons/duration";
 
-yuga.with(duration);
+const factory = yuga.with(duration);
 
 const object: yuga.DurationObject = { hours: 1, minute: 30, s: 15, weeks: 1, years: 1, ms: 5 };
 const temporal: Temporal.Duration = Temporal.Duration.from({ hours: 2 });
-const other: yuga.Duration = yuga.duration(5, "minutes");
-const inputs: yuga.DurationInput[] = [1000, "P1DT2H", object, temporal, other];
+const other: yuga.Duration<"duration"> = factory.duration(5, "minutes");
+const inputs: yuga.DurationInput<"duration">[] = [1000, "P1DT2H", object, temporal, other];
 
-export const durations: yuga.Duration[] = [
-  yuga.duration(),
-  yuga.duration(1000),
-  yuga.duration(90, "minutes"),
-  yuga.duration(object),
-  yuga.duration("PT1H"),
-  yuga.duration(temporal),
-  yuga.duration(other),
-  ...inputs.map((input) => yuga.duration(input)),
+export const durations: yuga.Duration<"duration">[] = [
+  factory.duration(),
+  factory.duration(1000),
+  factory.duration(90, "minutes"),
+  factory.duration(object),
+  factory.duration("PT1H"),
+  factory.duration(temporal),
+  factory.duration(other),
+  ...inputs.map((input) => factory.duration(input)),
 ];
 export const is: boolean[] = [
-  yuga.isDuration(other),
-  yuga.isDuration(1),
-  yuga.isDuration(undefined),
+  factory.isDuration(other),
+  factory.isDuration(1),
+  factory.isDuration(undefined),
 ];
 
 const value: unknown = other;
 
-if (yuga.isDuration(value)) {
+if (factory.isDuration(value)) {
   value.asHours();
 }
 
@@ -54,7 +55,7 @@ export const totals: number[] = [
   other.asYears(),
   other.valueOf(),
 ];
-export const derived: yuga.Duration[] = [
+export const derived: yuga.Duration<"duration">[] = [
   other.add(1),
   other.add(1, "hour"),
   other.add(object),
@@ -66,7 +67,7 @@ export const derived: yuga.Duration[] = [
   other.subtract(object),
   other.subtract(other),
   other.locale("fr"),
-  other.locale(yuga.locale()),
+  other.locale(factory.locale()),
   other.clone(),
 ];
 export const strings: string[] = [
@@ -82,11 +83,11 @@ export const strings: string[] = [
 ];
 export const asTemporal: Temporal.Duration | null = other.toTemporal();
 
-export const added: yuga.Yuga[] = [
-  yuga().add(other),
-  yuga().add(1000),
-  yuga().subtract(other),
-  yuga().subtract(1000),
+export const added: yuga.Yuga<"duration">[] = [
+  factory().add(other),
+  factory().add(1000),
+  factory().subtract(other),
+  factory().subtract(1000),
 ];
 
 // NOTE: Every spelling of a unit a duration has, as a key and as a unit.
@@ -111,9 +112,9 @@ const spellings = <const>[
 
 export const everyUnit: yuga.DurationUnit[] = spellings.flat();
 export const everyKey: yuga.DurationObject[] = spellings.flat().map((unit) => ({ [unit]: 1 }));
-export const byUnit: yuga.Duration[] = spellings
+export const byUnit: yuga.Duration<"duration">[] = spellings
   .flat()
-  .flatMap((unit) => [yuga.duration(1, unit), other.add(1, unit), other.subtract(1, unit)]);
+  .flatMap((unit) => [factory.duration(1, unit), other.add(1, unit), other.subtract(1, unit)]);
 export const inUnit: number[] = spellings
   .flat()
   .flatMap((unit) => [other.as(unit), other.get(unit)]);
@@ -139,17 +140,17 @@ export const leftOut: Exclude<yuga.Unit, yuga.DurationUnit>[] = [
 ];
 
 // @ts-expect-error a duration has no quarters (`NaN` at runtime, the same as Day.js)
-yuga.duration({ quarters: 1 });
+factory.duration({ quarters: 1 });
 // @ts-expect-error nor the short quarter
-yuga.duration({ q: 1 });
+factory.duration({ q: 1 });
 // @ts-expect-error `D` is the date, days are `d`
-yuga.duration({ D: 1 });
+factory.duration({ D: 1 });
 // @ts-expect-error a duration has no date
-yuga.duration({ date: 1 });
+factory.duration({ date: 1 });
 // @ts-expect-error a quarter has no length
-yuga.duration(1, "quarter");
+factory.duration(1, "quarter");
 // @ts-expect-error a date has no length
-yuga.duration(1, "date");
+factory.duration(1, "date");
 // @ts-expect-error the same for `add`
 other.add(1, "quarter");
 // @ts-expect-error and `subtract`
@@ -161,4 +162,26 @@ other.get("D");
 // @ts-expect-error `toLocaleString` with options is `yugajs/addons/duration-format`'s
 other.toLocaleString({ style: "long" });
 
-test("addons/duration types", () => {});
+// A plain factory has no duration, and an instance of it no duration to add.
+// @ts-expect-error -- `duration` is only on a factory with the addon.
+yuga.duration(1);
+// @ts-expect-error -- `isDuration` is only on a factory with the addon.
+yuga.isDuration(1);
+// @ts-expect-error -- a plain instance adds a number only.
+yuga().add(other);
+
+test("addons/duration types", () => {
+  expectTypeOf(factory.duration(1)).toEqualTypeOf<yuga.Duration<"duration">>();
+  expectTypeOf(other.add(other)).toEqualTypeOf<yuga.Duration<"duration">>();
+  expectTypeOf(factory().add(other)).toEqualTypeOf<yuga.Yuga<"duration">>();
+  expectTypeOf(factory().subtract(other)).toEqualTypeOf<yuga.Yuga<"duration">>();
+});
+
+test("addons/duration types keep the factory through an instance", () => {
+  const both = yuga.with(duration).with(isLeapYear);
+  const span = both.duration(1, "day");
+
+  expectTypeOf(both().add(span)).toEqualTypeOf<yuga.Yuga<"duration" | "isLeapYear">>();
+  expectTypeOf(both().add(span).subtract(span).isLeapYear()).toBeBoolean();
+  expectTypeOf(span.add(span)).toEqualTypeOf<yuga.Duration<"duration" | "isLeapYear">>();
+});
