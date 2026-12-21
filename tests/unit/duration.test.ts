@@ -1426,3 +1426,19 @@ describe("humanize options that can't be read", () => {
     expect(hour.humanize(Object.create({ withSuffix: true }))).toBe(hour.humanize(true));
   });
 });
+
+describe("a proxy of a duration that can't be read", () => {
+  it("is an invalid duration, added to or subtracted from an instance, never a throw", () => {
+    const hostile = new Proxy(yuga.duration({ hours: 1 }), {
+      get() {
+        throw new Error("part");
+      },
+    });
+    const base = yuga("2024-01-01");
+
+    expect(base.add(<never>hostile).isValid()).toBe(false);
+    expect(base.subtract(<never>hostile).isValid()).toBe(false);
+    expect(Number.isNaN(+yuga.duration(<never>hostile))).toBe(true);
+    expect(Number.isNaN(+yuga.duration({ hours: 1 }).add(<never>hostile))).toBe(true);
+  });
+});

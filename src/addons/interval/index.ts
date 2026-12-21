@@ -461,13 +461,13 @@ const listOf = (values: unknown, factory: Factory): Interval[] => {
 };
 
 /**
- * What a function gives for an end, `undefined` (an end of now) when it throws.
+ * What a function gives for an end, `NaN` (an invalid end) when it throws.
  */
 const called = (fn: Function, end: unknown): unknown => {
   try {
     return fn(end);
   } catch {
-    return undefined;
+    return NaN;
   }
 };
 
@@ -516,8 +516,12 @@ const partsOf = (
     : factory.duration(<yugaType.DurationInput<Id>>value);
 
   // NOTE: `NaN` is the only value not equal to itself. The raw parts of the duration addon
-  // (`yuga.Duration` doesn't expose them).
-  return +span === +span ? (<{ $d: Parts }>(<unknown>span)).$d : undefined;
+  // (`yuga.Duration` doesn't expose them). A proxy of a duration that can't be read is none.
+  try {
+    return +span === +span ? (<{ $d: Parts }>(<unknown>span)).$d : undefined;
+  } catch {
+    return;
+  }
 };
 
 /**

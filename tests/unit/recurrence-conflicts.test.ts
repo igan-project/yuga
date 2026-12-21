@@ -3167,3 +3167,37 @@ describe("a rule or list that can't be read", () => {
     expect(bare.recurrence.conflicts(<never>list)).toEqual([]);
   });
 });
+
+describe("a list whose items or iterator throw", () => {
+  it("is no list for conflicts, whichever read throws", () => {
+    const bare = core.with(recurrence, recurrenceConflicts);
+    const rule = bare.recurrence("FREQ=DAILY;COUNT=3", "2024-01-01T00:00:00Z");
+    const item = new Proxy([1], {
+      get(target, key) {
+        if (key === "0") throw new Error("item");
+
+        return Reflect.get(target, key);
+      },
+    });
+    const iterator = new Proxy([1], {
+      get(target, key) {
+        if (key === Symbol.iterator) throw new Error("iterator");
+
+        return Reflect.get(target, key);
+      },
+    });
+    let lengthReads = 0;
+    const late = new Proxy([1], {
+      get(target, key) {
+        if (key === "length" && ++lengthReads > 1) throw new Error("length");
+
+        return Reflect.get(target, key);
+      },
+    });
+
+    for (const list of [item, iterator, late]) {
+      expect(rule.conflicts(<never>list).conflict).toBe(false);
+      expect(bare.recurrence.conflicts(<never>list)).toEqual([]);
+    }
+  });
+});

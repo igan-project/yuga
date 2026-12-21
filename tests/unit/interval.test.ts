@@ -2476,3 +2476,25 @@ describe("a list that can't be read", () => {
     ).not.toThrow();
   });
 });
+
+const fail = () => {
+  throw new Error("fn");
+};
+
+describe("a duration that can't be read, and a function that throws", () => {
+  it("splits an interval by a hostile proxy of a duration into none", () => {
+    const hostile = new Proxy(yuga.duration({ hours: 1 }), {
+      get() {
+        throw new Error("part");
+      },
+    });
+
+    expect(yuga.interval("2024-01-01", "2024-01-02").splitBy(<never>hostile)).toEqual([]);
+  });
+
+  it("makes an invalid interval of a withStart or withEnd function that throws", () => {
+    const span = yuga.interval("2024-01-01", "2024-01-02");
+    expect(span.withStart(fail).isValid()).toBe(false);
+    expect(span.withEnd(fail).isValid()).toBe(false);
+  });
+});

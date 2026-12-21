@@ -334,8 +334,14 @@ class Duration {
     }
     // NOTE: A duration is rebalanced from its milliseconds, the same as Day.js's `clone`.
     else if (isDuration(input)) {
-      nominal = input.$n;
-      input = input.$ms;
+      // NOTE: A proxy of a duration whose parts can't be read is invalid.
+      try {
+        nominal = input.$n;
+        input = input.$ms;
+      } catch {
+        nominal = NaN;
+        input = NaN;
+      }
     } else if (typeof input === "bigint") input = Number(input);
 
     // NOTE: perf, the other inputs are parsed outside, a small constructor is inlined (and its
@@ -819,17 +825,23 @@ export const duration: Addon<undefined, Id> = defineAddon<undefined, Id>(
     // NOTE: Never throws: what is a Duration without its parts (`Object.create(Duration.prototype)`)
     // is invalid, `NaN`. The parts are read through the prototype, a value made from a duration has
     // them.
-    const own = (value: unknown): unknown =>
-      isDuration(value) && typeof value.$d !== "object"
-        ? NaN
-        : isDuration(value) && value.constructor !== Own
-          ? Object.assign(Object.create(Own.prototype), {
-              $ms: value.$ms,
-              $d: value.$d,
-              $n: value.$n,
-              $locale: value.$locale,
-            })
-          : value;
+    // NOTE: A proxy of a duration whose parts can't be read (a trap that throws) is `NaN` too.
+    const own = (value: unknown): unknown => {
+      try {
+        return isDuration(value) && typeof value.$d !== "object"
+          ? NaN
+          : isDuration(value) && value.constructor !== Own
+            ? Object.assign(Object.create(Own.prototype), {
+                $ms: value.$ms,
+                $d: value.$d,
+                $n: value.$n,
+                $locale: value.$locale,
+              })
+            : value;
+      } catch {
+        return NaN;
+      }
+    };
 
     for (const name of ["add", "subtract"] as const) {
       const method = yuga.$.previous(name);

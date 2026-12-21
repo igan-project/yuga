@@ -302,3 +302,22 @@ describe("formats on a prototype", () => {
     expect(yuga(reference).calendar("2020-01-01", formats)).toBe("proto");
   });
 });
+
+describe("a calendar format that can't be used", () => {
+  it("gives the invalid date's text for a revoked or throwing function", () => {
+    const { proxy, revoke } = Proxy.revocable(() => "x", {});
+
+    revoke();
+
+    expect(yuga("2020-06-01").calendar("2020-01-01", { sameElse: <never>proxy })).toBe(
+      yuga(NaN).calendar()
+    );
+    expect(
+      yuga("2020-06-01").calendar("2020-01-01", {
+        sameElse() {
+          throw new Error("format");
+        },
+      })
+    ).toBe("Invalid Date");
+  });
+});

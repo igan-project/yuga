@@ -117,7 +117,16 @@ export const parseFormat: Addon<undefined, Id> = defineAddon<undefined, Id>(
   (_, __, yuga) => {
     yuga.parseFormat = (input, options) => {
       // NOTE: `null` options are none, and text that isn't a string or a number is empty.
-      const { preferredOrder, locale } = options ?? {};
+      let preferredOrder: unknown;
+      let locale: unknown;
+
+      // NOTE: Options that can't be read (a revoked proxy, a getter that throws) are none.
+      try {
+        ({ preferredOrder, locale } = options ?? {});
+      } catch {
+        // NOTE: Each one stays unset.
+      }
+
       const text = typeof input === "number" ? `${input}` : typeof input === "string" ? input : "";
       const data = yuga.$.localeOf(<yugaType.Config>{ locale });
       const regex = new RegExp(PARTS);

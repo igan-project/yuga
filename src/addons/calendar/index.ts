@@ -133,8 +133,14 @@ export const calendar: Addon<undefined, Id> = defineAddon<undefined, Id>(
         own = english[bucket];
       }
 
-      if (typeof own === "function") return own.call(this, factory());
-      if (own !== undefined) return this.format(own);
+      // NOTE: A format that can't be called or read (a revoked proxy, a function that throws) is
+      // what an invalid format gives, the invalid date's text.
+      try {
+        if (typeof own === "function") return own.call(this, factory());
+        if (own !== undefined) return this.format(own);
+      } catch {
+        return Class.create(NaN, this.$z).format();
+      }
 
       // NOTE: A locale `Intl` has no data for (a custom locale's "x_y") uses English, the same as Day.js,
       // and so does `en` in any chronology (see `intlNameOf`).

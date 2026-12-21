@@ -2060,3 +2060,15 @@ describe("a signal that can't be read", () => {
     }
   });
 });
+
+describe("an observer that can't be read", () => {
+  it("does nothing when subscribed, and unsubscribes", () => {
+    const { proxy, revoke } = Proxy.revocable({ next() {} }, {});
+
+    revoke();
+
+    const stop = yuga.every("minute").subscribe(<never>proxy);
+
+    expect(() => stop()).not.toThrow();
+  });
+});
