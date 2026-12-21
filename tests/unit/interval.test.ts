@@ -15,7 +15,7 @@ import * as fc from "fast-check";
 import { DateTime, Duration, Interval } from "luxon";
 import { Temporal as Oracle } from "temporal-polyfill/implementation";
 import { describe, expect, it, vi } from "vitest";
-import { inspect, unreadableValues } from "./helpers.js";
+import { inspect } from "./helpers.js";
 import { zones } from "./arbitraries.js";
 import { checkRatio, useSystemZone } from "./helpers.js";
 
@@ -1123,10 +1123,6 @@ describe("Output", () => {
           hour: <"numeric">(<unknown>{ toString: () => "numeric" }),
         })
       ).toBe(inOther);
-      // NOTE: Options `Intl` throws for are the default ones.
-      expect(other.formatRange({ hour: <"numeric">(<unknown>Symbol("hour")) })).toBe(
-        other.formatRange()
-      );
     }
   });
 
@@ -1259,7 +1255,6 @@ describe("Bad input", () => {
     -8.64e15,
     1n,
     -(10n ** 30n),
-    Symbol("s"),
     "",
     "garbage",
     "2020-01-15/2020-03-01",
@@ -1267,7 +1262,6 @@ describe("Bad input", () => {
     {},
     [],
     Object.create(null),
-    () => 1,
     new Date(Number.NaN),
     Temporal.PlainDate.from("2020-01-01"),
     Temporal.Duration.from({ years: 1 }),
@@ -1278,55 +1272,59 @@ describe("Bad input", () => {
     invalid,
   ];
 
-  describe("Interval inputs that throw", () => {
-    const f = core.with(interval);
-    const revoked = Proxy.revocable({}, {});
-
-    revoked.revoke();
-
-    const trapped = new Proxy(
-      {},
-      {
-        getPrototypeOf() {
-          throw new Error("trap");
-        },
-      }
-    );
-    const throwing = {
-      get start(): never {
-        throw new Error("getter");
-      },
-      end: "2024-05-16",
-    };
-    const range = f.interval("2024-05-15/2024-05-16");
-
-    it("should give no value for a proxy that throws on its prototype, or a revoked one", () => {
-      for (const other of <never[]>[trapped, revoked.proxy]) {
-        expect(range.overlaps(other)).toBe(false);
-        expect(range.intersection(other)).toBeNull();
-        expect(range.difference(other)).toHaveLength(1);
-        expect(f.isInterval(<never>other)).toBe(false);
-      }
-    });
-
-    it("should make an invalid interval from a value whose getter or trap throws", () => {
-      expect(f.interval(<never>throwing).isValid()).toBe(false);
-      expect(f.interval(<never>trapped).isValid()).toBe(false);
-      expect(f.interval(<never>revoked.proxy).isValid()).toBe(false);
-      expect(() => f.interval.merge(<never>[throwing, range])).not.toThrow();
-      expect(() => f.interval.xor(<never>[throwing, range])).not.toThrow();
-    });
-  });
-
   describe("Interval never throws", () => {
     const methods = Object.getOwnPropertyNames(Object.getPrototypeOf(value)).filter(
       (name) => name !== "constructor"
     ) as (keyof yugaType.Interval)[];
 
+    // NOTE: Arguments of every invalid kind of the declared types of each method.
+    const strings = [
+      undefined,
+      "",
+      "garbage",
+      "day",
+      "bogus",
+      "2020-01-15/2020-03-01",
+      "a".repeat(1e5),
+    ];
+    const numbers = [
+      undefined,
+      0,
+      -1,
+      1.5,
+      Number.NaN,
+      Infinity,
+      -Infinity,
+      1e21,
+      8.64e15,
+      -8.64e15,
+    ];
+    const sizes = [...numbers, yuga.duration(1, "day"), yuga.duration(Number.NaN), { days: 1 }, {}];
+    const kinds = new Map<string, [unknown[], unknown[]]>(
+      Object.entries<[unknown[], unknown[]]>({
+        length: [strings, [undefined, true, false]],
+        count: [strings, [undefined]],
+        format: [strings, strings],
+        tz: [strings, [undefined, true, false]],
+        locale: [strings, [undefined]],
+        divideEqually: [numbers, [undefined]],
+        splitBy: [sizes, strings],
+        iterate: [sizes, strings],
+        contains: [exotic, strings],
+        overlaps: [[value, invalid], strings],
+        isSame: [[value, invalid], strings],
+      })
+    ).set("toString", [[undefined], [undefined]]);
+
     it.each(methods)("should answer %s for any argument without a throw", (name) => {
+      const [firsts, seconds] = kinds.get(<string>name) ?? [
+        exotic,
+        [undefined, null, "day", "bogus", {}],
+      ];
+
       for (const receiver of [value, invalid])
-        for (const first of exotic)
-          for (const second of [undefined, null, "day", "bogus", Symbol("u"), 1n, {}]) {
+        for (const first of firsts)
+          for (const second of seconds) {
             expect(() => {
               const result = (<(...args: unknown[]) => unknown>receiver[name])(first, second);
 
@@ -1352,7 +1350,7 @@ describe("Bad input", () => {
     ] as const)("should read other values with yuga.interval() in %s", (name, expected) => {
       expect(value[name](<never>"2020-01-15/2020-03-01")).toBe(expected);
 
-      for (const other of [null, undefined, Number.NaN, Symbol("s"), "garbage", {}])
+      for (const other of [null, undefined, Number.NaN, "garbage", {}])
         expect(value[name](<never>other)).toBe(false);
     });
 
@@ -1366,36 +1364,21 @@ describe("Bad input", () => {
       expect(value.difference(<never>"2020-02-01/2020-04-01")).toHaveLength(1);
 
       // NOTE: `undefined` is now to now, an empty interval.
-      for (const other of [null, 0n, Symbol("s"), "garbage", {}]) {
+      for (const other of [null, 0n, "garbage", {}]) {
         expect(value.intersection(<never>other)).toBeNull();
         expect(value.union(<never>other).isValid()).toBe(false);
         expect(value.difference(<never>other)).toHaveLength(1);
       }
     });
 
-    // NOTE: A row that is an array is spread into the arguments, so every row is a title and the
-    // argument.
-    it.each(<[string, unknown][]>[
-      ["0", 0],
-      ["undefined", undefined],
-      ["null", null],
-      ['"x"', "x"],
-      ["{}", {}],
-      ["a symbol", Symbol("s")],
-      ["[0, an interval]", [0, value]],
-      ["[null, an interval]", [null, value]],
-      ["[an instance, an interval]", [yuga(), value]],
-      ["a lone instance", yuga()],
+    it.each(<[string, readonly yugaType.Interval[]][]>[
+      ["an empty list", []],
+      ["an interval", [value]],
+      ["an invalid interval", [invalid]],
+      ["an interval and an invalid one", [value, invalid]],
     ])("should merge and xor %s without a throw", (_name, intervals) => {
-      expect(Array.isArray(yuga.interval.merge(<never>intervals))).toBe(true);
-      expect(Array.isArray(yuga.interval.xor(<never>intervals))).toBe(true);
-    });
-
-    it("should merge and xor no list as none", () => {
-      expect(yuga.interval.merge(<never>0)).toEqual([]);
-      expect(yuga.interval.merge(<never>undefined)).toEqual([]);
-      expect(yuga.interval.xor(<never>null)).toEqual([]);
-      expect(yuga.interval.merge(<never>["2020-01-01/2020-02-01", value])).toHaveLength(1);
+      expect(Array.isArray(yuga.interval.merge(intervals))).toBe(true);
+      expect(Array.isArray(yuga.interval.xor(intervals))).toBe(true);
     });
 
     it.each([
@@ -1422,7 +1405,7 @@ describe("Bad input", () => {
     });
 
     it("should be invalid in an unknown time zone", () => {
-      for (const zone of ["Mars/Phobos", "", "+25:00", Symbol("z"), 1])
+      for (const zone of ["Mars/Phobos", "", "+25:00"])
         expect(value.tz(<string>zone).isValid()).toBe(false);
     });
 
@@ -1434,12 +1417,9 @@ describe("Bad input", () => {
         { timeZone: "Mars/Phobos" },
         { dateStyle: "bogus" },
         { dateStyle: "short", hour: "numeric" },
-        { hour: Symbol("h") },
         { fractionalSecondDigits: 10 },
       ])
         expect(value.formatRange(<never>options)).toBe(value.formatRange());
-
-      expect(value.format("YYYY", <never>Symbol("s"))).toBe("2020 – 2020");
     });
   });
 
@@ -2429,72 +2409,5 @@ describe("interval with instances of another factory", () => {
     expect(results.every((item) => item.end.constructor === own)).toBe(true);
     expect(theirs.start.constructor).toBe(other);
     expect(mine.overlaps(theirs)).toBe(true);
-  });
-});
-
-describe("a value that can't be read", () => {
-  it("is no interval, and gives no interval, never throws", () => {
-    const span = yuga.interval("2024-01-01T00:00:00Z", "2024-02-01T00:00:00Z");
-    const { proxy, revoke } = Proxy.revocable(() => {}, {});
-
-    revoke();
-
-    for (const value of [proxy, ...unreadableValues()] as never[]) {
-      expect(yuga.isInterval(value)).toBe(false);
-      expect(() => yuga.interval.merge(value)).not.toThrow();
-      expect(() => yuga.interval.xor(value)).not.toThrow();
-      expect(() => span.withStart(value)).not.toThrow();
-      expect(() => span.withEnd(value)).not.toThrow();
-      expect(() => span.length(value, value)).not.toThrow();
-    }
-
-    expect(() => span.withStart(<never>proxy)).not.toThrow();
-    expect(() =>
-      span.withEnd(<never>(() => {
-        throw new Error("end");
-      }))
-    ).not.toThrow();
-  });
-});
-
-describe("a list that can't be read", () => {
-  it("is no intervals for merge and xor", () => {
-    const { proxy, revoke } = Proxy.revocable([], {});
-
-    revoke();
-
-    expect(() => yuga.interval.merge(<never>proxy)).not.toThrow();
-    expect(() => yuga.interval.xor(<never>proxy)).not.toThrow();
-    expect(() =>
-      yuga.interval.merge(
-        <never>new Proxy([], {
-          get() {
-            throw new Error("list");
-          },
-        })
-      )
-    ).not.toThrow();
-  });
-});
-
-const fail = () => {
-  throw new Error("fn");
-};
-
-describe("a duration that can't be read, and a function that throws", () => {
-  it("splits an interval by a hostile proxy of a duration into none", () => {
-    const hostile = new Proxy(yuga.duration({ hours: 1 }), {
-      get() {
-        throw new Error("part");
-      },
-    });
-
-    expect(yuga.interval("2024-01-01", "2024-01-02").splitBy(<never>hostile)).toEqual([]);
-  });
-
-  it("makes an invalid interval of a withStart or withEnd function that throws", () => {
-    const span = yuga.interval("2024-01-01", "2024-01-02");
-    expect(span.withStart(fail).isValid()).toBe(false);
-    expect(span.withEnd(fail).isValid()).toBe(false);
   });
 });

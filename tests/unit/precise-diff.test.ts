@@ -16,7 +16,7 @@ import momentPreciseRange from "moment-precise-range-plugin/moment-precise-range
 import { Temporal as Oracle } from "temporal-polyfill/implementation";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as arb from "./arbitraries.js";
-import { useDateBackedZone, useSystemZone, unreadableValues } from "./helpers.js";
+import { useDateBackedZone, useSystemZone } from "./helpers.js";
 
 // NOTE: The plugin is a script that `require`s Moment.js, in a browser the one Vite serves has no
 // `fn` (see `round.test.ts`): it is run with the Moment.js the tests import.
@@ -429,8 +429,6 @@ describe("preciseDiff", () => {
         { smallest: <never>"fortnight" },
         { largest: "day", smallest: "year" },
         { roundingMode: <never>"up" },
-        { roundingMode: <never>Symbol() },
-        { largest: <never>Object.create(null) },
       ] as const)
         expect(date.preciseDiff("2024-01-01", options).asMilliseconds()).toBeNaN();
     });
@@ -452,17 +450,10 @@ describe("preciseDiff", () => {
       expect(yuga.utc("2025-03-02").preciseDiff("2024-01-01").locale()).toBe("en");
     });
 
-    it("should take any options", () => {
+    it("should take isoWeek as the largest unit", () => {
       const date = yuga.utc("2025-03-02");
 
-      expect(
-        date.preciseDiff(newYear, <yugaType.PreciseDiffOptions>(<unknown>null)).toISOString()
-      ).toBe("P1Y2MT19H");
-      expect(
-        date.preciseDiff(newYear, <yugaType.PreciseDiffOptions>(<unknown>0)).toISOString()
-      ).toBe("P1Y2MT19H");
       expect(date.preciseDiff("2024-01-01", { largest: <never>"isoWeek" }).weeks()).toBe(60);
-      expect(date.preciseDiff("2024-01-01", { smallest: <never>1n }).asMilliseconds()).toBeNaN();
     });
 
     it("should be the object and the string of the addons down to the second", () => {
@@ -993,17 +984,6 @@ describe("preciseDiff with instances of another factory", () => {
       first("2025-03-01T00:00Z").preciseDiff(first("2024-01-31T00:00Z"))
     );
     expect(earlier.constructor).toBe(second().constructor);
-  });
-});
-
-describe("options that can't be read", () => {
-  it("are ignored", () => {
-    const a = yuga("2024-01-01T00:00:00Z");
-    const b = yuga("2024-05-15T10:00:00Z");
-
-    for (const value of unreadableValues() as never[]) {
-      expect(a.preciseDiff(b, value)).toEqual(a.preciseDiff(b));
-    }
   });
 });
 

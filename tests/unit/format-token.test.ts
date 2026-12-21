@@ -128,8 +128,6 @@ describe("yuga.$.formatToken", () => {
     yuga.$.formatToken("k", k);
 
     expect(yuga.$.formatToken("", () => "empty")).toBeNull();
-    expect(yuga.$.formatToken(<never>1, () => "number")).toBeNull();
-    expect(yuga.$.formatToken("kkkk", <never>1)).toBeNull();
     expect(instance.format("YYYY-MM-DD k")).toBe("2024-05-15 24");
     expect(() => yuga.$.formatToken("kkk", () => "three")).not.toThrow();
     expect(instance.format("kkk")).toBe("three");

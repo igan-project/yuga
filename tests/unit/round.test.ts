@@ -394,13 +394,7 @@ describe("round", () => {
       // NOTE: Temporal's other rounding modes aren't directions.
       expect(date.round(1, "hour", <never>"halfEven").isValid()).toBe(false);
       expect(yuga(null).round(7, "minute").isValid()).toBe(false);
-      for (const value of [0n, Symbol(), Object.create(null), Temporal.Now.instant(), null])
-        expect(date.round(<never>value, <never>true).isValid()).toBe(false);
-      expect(date.round(<never>Symbol()).isValid()).toBe(false);
-      expect((<(...args: unknown[]) => yugaType.Yuga>date.round).call(date).isValid()).toBe(false);
-      expect(date.ceil(1, <never>Symbol()).isValid()).toBe(false);
       expect(date.round(Number.NaN, "hour").isValid()).toBe(false);
-      expect(date.round(1n as never, "hour").format("HH:mm")).toBe("10:00");
     });
   });
 

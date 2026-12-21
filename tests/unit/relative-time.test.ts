@@ -8,7 +8,7 @@ import { Yuga, yuga as root } from "@/index.js";
 import dayjs from "dayjs";
 import dayjsRelativeTime from "dayjs/plugin/relativeTime.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { checkRatio, unreadableValues } from "./helpers.js";
+import { checkRatio } from "./helpers.js";
 
 const yuga = root.with(locales, formatAddon, relativeTime);
 const Class = <typeof Yuga>yuga().constructor;
@@ -119,7 +119,7 @@ describe("relativeTime thresholds and rounding", () => {
     expect(relativeWords(measure(7500), "en", true, {})).toBe("2 hours");
   });
 
-  it("Should use the keys only a locale has, and fall back to the defaults for steps that aren't", () => {
+  it("Should use the keys only a locale has", () => {
     yuga.locale(
       {
         ...yuga.en,
@@ -133,14 +133,6 @@ describe("relativeTime thresholds and rounding", () => {
     expect(
       relativeWords(measure(-30), "test-qq", false, { thresholds: [{ l: "qq", d: "second" }] })
     ).toBe("30 qs ago");
-
-    const defaults = relativeWords(measure(-30), "en", false);
-
-    for (const thresholds of [[{ r: 5, d: "second" }], [null], [{ l: "s", d: "second" }, null]]) {
-      expect(relativeWords(measure(-30), "en", false, <never>{ thresholds })).toBe(
-        thresholds.length === 2 ? "a few seconds ago" : defaults
-      );
-    }
   });
 
   it("Should end on the last custom step, and use the step before for a count of 1 or less", () => {
@@ -576,26 +568,14 @@ describe("relativeTime never throws", () => {
   });
 
   it("Should use the default thresholds and rounding for ones that aren't", () => {
-    for (const thresholds of [{}, [], [{ l: "x" }], [{ l: "ww", d: "week" }], null, 1, Symbol()]) {
-      const options = <never>{ thresholds, rounding: thresholds };
+    for (const thresholds of [[], [{ l: "x" }], [{ l: "ww", d: "week" }]]) {
+      const options = <never>{ thresholds };
 
       expect(start.from(after, options)).toBe(expected);
       expect(start.to(after, options)).toBe(after.from(start));
       expect(typeof start.fromNow(options)).toBe("string");
       expect(typeof start.toNow(options)).toBe("string");
     }
-  });
-
-  it("Should be English for a locale whose name isn't a string", () => {
-    yuga.locales["test-name-num"] = <never>{ ...yuga.en, name: 5, relativeTime: undefined };
-    yuga.locales["test-name-list"] = <never>{ ...yuga.en, name: ["fr"], relativeTime: undefined };
-
-    expect(yuga("2024-01-01T00:00").locale("test-name-num").from(yuga("2024-01-01T02:00"))).toBe(
-      "2 hours ago"
-    );
-    expect(yuga("2024-01-01T00:00").locale("test-name-list").from(yuga("2024-01-01T02:00"))).toBe(
-      "2 hours ago"
-    );
   });
 
   it("Should be invalid when a rounding makes the difference finite", () => {
@@ -645,12 +625,6 @@ describe("relativeTime never throws", () => {
     // NOTE: English has no week words, its steps are the defaults.
     expect(yuga("2024-05-01").from(yuga("2024-05-22"))).toMatch(/^21 days/);
   });
-
-  it("Should use the defaults when installed with ones that aren't", () => {
-    relativeTime(<never>{ thresholds: {}, rounding: 1 }, Class, yuga);
-
-    expect(start.from(after)).toBe(expected);
-  });
 });
 
 describe("relative time with instances of another factory", () => {
@@ -664,26 +638,6 @@ describe("relative time with instances of another factory", () => {
     expect(from.to(other)).toBe("in 2 days");
     expect(from.from(other)).toBe("2 days ago");
     expect(other.constructor).toBe(second().constructor);
-  });
-});
-
-describe("an argument that can't be read", () => {
-  it("is ignored by the options of from, fromNow, to and toNow", () => {
-    const early = yuga("2024-05-15T10:00:00Z");
-    const other = yuga("2024-05-15T12:00:00Z");
-
-    // NOTE: A function is no options object, it is a truthy `withoutSuffix` as it was.
-    for (const value of unreadableValues() as never[]) {
-      expect(typeof early.fromNow(value)).toBe("string");
-      expect(typeof early.toNow(value)).toBe("string");
-    }
-
-    for (const value of (unreadableValues() as never[]).filter(
-      (item) => typeof item === "object"
-    )) {
-      expect(early.from(other, value)).toBe(early.from(other));
-      expect(early.to(other, value)).toBe(early.to(other));
-    }
   });
 });
 

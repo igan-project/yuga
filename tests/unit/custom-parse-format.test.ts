@@ -321,18 +321,6 @@ describe("core with custom-parse-format", () => {
 });
 
 describe("Bad input", () => {
-  it("should be invalid for a format that isn't a string, or a list of them", () => {
-    for (const format of [Symbol("s"), 1n, () => 0]) {
-      expect(yuga("2024-05-15", <never>format).isValid()).toBe(false);
-    }
-  });
-
-  it("should skip the items of a list that aren't strings", () => {
-    expect(yuga("15/05/2024", <never>[1, null, "DD/MM/YYYY"]).format("YYYY-MM-DD")).toBe(
-      "2024-05-15"
-    );
-  });
-
   it("should be invalid for a format too long to compile", () => {
     expect(yuga("2024", "Y".repeat(1e6)).isValid()).toBe(false);
     // NOTE: The engine compiles a regex when it first runs it.

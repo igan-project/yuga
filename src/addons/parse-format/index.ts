@@ -116,18 +116,8 @@ type Id = "parseFormat" | "locales";
 export const parseFormat: Addon<undefined, Id> = defineAddon<undefined, Id>(
   (_, __, yuga) => {
     yuga.parseFormat = (input, options) => {
-      // NOTE: `null` options are none, and text that isn't a string or a number is empty.
-      let preferredOrder: "MDY" | "DMY" | "YMD" | undefined;
-      let locale: string | yugaType.Locale | undefined;
-
-      // NOTE: Options that can't be read (a revoked proxy, a getter that throws) are none.
-      try {
-        ({ preferredOrder, locale } = options ?? {});
-      } catch {
-        // NOTE: Each one stays unset.
-      }
-
-      const text = typeof input === "number" ? `${input}` : typeof input === "string" ? input : "";
+      const { preferredOrder, locale } = options ?? {};
+      const text = `${input}`;
       const data = yuga.$.localeOf(<yugaType.Config>{ locale });
       const regex = new RegExp(PARTS);
       // NOTE: The parts of the format and the text between them. The numbers that can't be placed

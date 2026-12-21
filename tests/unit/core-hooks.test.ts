@@ -145,26 +145,6 @@ describe("core hooks", () => {
     ).toBe(0);
   });
 
-  it("should read a value whose handler throws as invalid", () => {
-    class Foo {
-      valueOf() {
-        return 5000;
-      }
-    }
-
-    yuga.$.handlers.set(Foo, {
-      parse: () => {
-        throw new Error("boom");
-      },
-    });
-
-    try {
-      expect(yuga(<never>new Foo()).isValid()).toBe(false);
-    } finally {
-      yuga.$.handlers.delete(Foo);
-    }
-  });
-
   it("should read a value whose class has a handler without parse as invalid", () => {
     class Foo {
       valueOf() {
@@ -280,49 +260,9 @@ describe("core hooks", () => {
         .isValid()
     ).toBe(false);
     expect(handler).toHaveBeenCalledTimes(1);
-    // NOTE: By the value's own class: a plain object isn't a `Time`, and `add` has no handler here.
-    expect(instance.set(<never>{ hour: 7 }).isValid()).toBe(false);
+    // NOTE: By the value's own class: `add` has no handler here.
     expect(instance.add(<never>time).isValid()).toBe(false);
     expect(handler).toHaveBeenCalledTimes(1);
-  });
-
-  it("should read an object given to `set` as a unit without a handler, an unknown one", () => {
-    install([]);
-    const instance = yuga("2024-05-15T10:20:30");
-    const handlers = vi.spyOn(yuga.$.handlers, "get");
-
-    // NOTE: No unit is an object (or `null`), so the instance is invalid, the same as any unknown
-    // unit.
-    // NOTE: The class of a date, not `Date`: a faked `Date` (`YUGA_NOW`) makes native dates.
-    const date = new Date(0);
-
-    for (const values of [{ hour: 1 }, {}, null, [1], date]) {
-      expect(instance.set(<never>values).isValid()).toBe(false);
-      expect(instance.set(<never>values, 5).isValid()).toBe(false);
-    }
-
-    expect(handlers.mock.calls.map(([key]) => key)).toEqual([
-      Object,
-      Object,
-      Object,
-      Object,
-      undefined,
-      undefined,
-      Array,
-      Array,
-      date.constructor,
-      date.constructor,
-    ]);
-
-    // NOTE: A unit is a string, an object that reads as one (`String` of it, Day.js's) is unknown.
-    // With `inputs` a plain object is values by unit: its key `toString` is unknown too.
-    const unit = { toString: () => "hour" };
-
-    expect(instance.set(<never>unit, 3).isValid()).toBe(false);
-    install(names);
-    expect(instance.set(<never>unit, 3).isValid()).toBe(false);
-    expect(instance.set(<never>null).isValid()).toBe(false);
-    expect(instance.set(<never>[1]).isValid()).toBe(false);
   });
 
   it("should read other values as before without the addons", () => {

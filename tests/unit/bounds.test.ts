@@ -2,7 +2,6 @@ import { bounds } from "@/addons/bounds/index.js";
 import { format } from "@/addons/format/index.js";
 import { isBetween } from "@/addons/is-between/index.js";
 import { yuga as base } from "@/index.js";
-import { unreadableValues } from "./helpers.js";
 import { describe, expect, it } from "vitest";
 
 const yuga = base.with(bounds, format);
@@ -60,30 +59,5 @@ describe("The bounds addon", () => {
     expect(at.isSameOrAfter("2024-05-16T00:00:00Z", "day")).toBe(false);
     expect(at.isSame(at, <never>"fortnight")).toBe(false);
     expect(at.startOf(<never>"fortnight").isValid()).toBe(false);
-  });
-});
-
-describe("The bounds addon with a value that can't be read", () => {
-  it("compares false and never throws, whatever the unit", () => {
-    const at = yuga("2024-05-15T10:00:00Z");
-
-    for (const value of unreadableValues() as never[]) {
-      for (const unit of [undefined, "day", "month"] as const) {
-        expect(at.isBefore(value, unit)).toBe(false);
-        expect(at.isAfter(value, unit)).toBe(false);
-        expect(at.isSame(value, unit)).toBe(false);
-        expect(at.isSameOrBefore(value, unit)).toBe(false);
-        expect(at.isSameOrAfter(value, unit)).toBe(false);
-      }
-    }
-  });
-
-  it("an unreadable bound makes isBetween false", () => {
-    const at = base.with(bounds, isBetween)("2024-05-15T10:00:00Z");
-
-    for (const value of unreadableValues() as never[]) {
-      expect(at.isBetween(value, "2024-06-01")).toBe(false);
-      expect(at.isBetween("2024-01-01", value)).toBe(false);
-    }
   });
 });

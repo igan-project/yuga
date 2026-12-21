@@ -254,7 +254,7 @@ export const businessDays: Addon<BusinessDaysConfig | undefined, Id> = defineAdd
         }
 
         // NOTE: Anything but a weekday (an integer from 0 to 6) is ignored, the mask can be empty.
-        const mask = (Array.isArray(workingDays) ? workingDays : []).reduce(
+        const mask = workingDays.reduce(
           (bits: number, day) =>
             bits | (Number.isInteger((day = $.number(day))) && day >= 0 && day < 7 ? 1 << day : 0),
           0
@@ -271,7 +271,7 @@ export const businessDays: Addon<BusinessDaysConfig | undefined, Id> = defineAdd
               ? []
               : [
                   ...new Set(
-                    (Array.isArray(holidays) ? holidays : []).map((holiday: yuga.Parsable<Id>) =>
+                    (<readonly yuga.Parsable<Id>[] | undefined>holidays ?? []).map((holiday) =>
                       dayOf(factory(holiday))
                     )
                   ),

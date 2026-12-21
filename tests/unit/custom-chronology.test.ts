@@ -20,15 +20,12 @@ declare module "yugajs" {
   export namespace yuga {
     export interface Chronologies {
       "fiscal-445": true;
-      "fiscal-boom": true;
       "fiscal-nan": true;
-      "fiscal-add": true;
       "fiscal-names": true;
+      "fiscal-late": true;
       "fiscal-leap": true;
       "fiscal-plain": true;
-      "fiscal-leap-boom": true;
       "fiscal-bare": true;
-      "fiscal-late": true;
       "fiscal-count": true;
       "fiscal-neg": true;
       decimal: true;
@@ -137,13 +134,9 @@ const broken = (changes: Partial<Record<keyof CustomChronology, unknown>>): Cust
 });
 
 /**
- * Makes `fiscal-late` fail after the fields of an instance are read.
+ * Makes `fiscal-late` return an invalid date after the fields of an instance are read.
  */
 const late = { fail: false };
-
-const boom = (): never => {
-  throw new Error("boom");
-};
 
 /**
  * The zones the fixture is tested in: the system's and another.
@@ -181,13 +174,11 @@ beforeAll(() => {
     "fiscal-445": fiscal,
     "lunar-code": lunisolar(true),
     "lunar-plain": lunisolar(false),
-    "fiscal-boom": broken({ fieldsOf: boom }),
     "fiscal-nan": broken({
       isoOf: () => ({ year: NaN, month: NaN, day: NaN }),
     }),
-    "fiscal-add": broken({ addMonths: boom, daysInMonth: boom }),
     "fiscal-names": broken({
-      names: boom,
+      names: () => ({}),
       fieldsOf: (iso: CustomChronologyDate) => ({
         ...fiscal.fieldsOf(iso),
         era: undefined,
@@ -195,13 +186,13 @@ beforeAll(() => {
         monthCode: undefined,
       }),
     }),
+    "fiscal-late": broken({
+      fieldsOf: (iso: CustomChronologyDate) =>
+        late.fail ? { year: NaN, month: NaN, day: NaN } : fiscal.fieldsOf(iso),
+    }),
     "fiscal-leap": broken({ inLeapYear: (year: number) => year === 2024 }),
     "fiscal-plain": broken({ inLeapYear: undefined }),
-    "fiscal-leap-boom": broken({ inLeapYear: boom }),
     "fiscal-bare": broken({ names: undefined }),
-    "fiscal-late": broken({
-      fieldsOf: (iso: CustomChronologyDate) => (late.fail ? boom() : fiscal.fieldsOf(iso)),
-    }),
     "fiscal-count": broken({ monthsInYear: () => 12.5, daysInMonth: () => 28.5 }),
     "fiscal-neg": broken({
       fieldsOf: (iso: CustomChronologyDate) => ({ ...fiscal.fieldsOf(iso), eraYear: -5 }),
@@ -394,28 +385,6 @@ describe("customChronology", () => {
   });
 
   describe("never throwing", () => {
-    it("should make the instance invalid when fieldsOf throws", () => {
-      const date = make("2024-08-12", undefined, "fiscal-boom");
-
-      expect(date.isValid()).toBe(false);
-      expect(date.format("YYYY-MM-DD")).toBe("Invalid Date");
-      expect(date.year()).toBeNaN();
-      expect(date.daysInMonth()).toBeNaN();
-      expect(date.dayOfYear()).toBeNaN();
-      expect(date.isLeapYear()).toBe(false);
-      expect(date.monthCode()).toBe("");
-      expect(date.add(1, "month").isValid()).toBe(false);
-      expect(date.startOf("month").isValid()).toBe(false);
-      expect(date.endOf("year").isValid()).toBe(false);
-      expect(date.month(2).isValid()).toBe(false);
-      expect(
-        yuga("2024-08-12", {
-          format: "YYYY-MM-DD",
-          chronology: "fiscal-boom",
-        }).isValid()
-      ).toBe(false);
-    });
-
     it("should make the instance invalid when isoOf returns a value that isn't a date", () => {
       const date = make("2024-08-12", undefined, "fiscal-nan");
 
@@ -435,17 +404,7 @@ describe("customChronology", () => {
       ).toBe(false);
     });
 
-    it("should make the instance invalid when addMonths or daysInMonth throws", () => {
-      const date = make("2024-08-12", undefined, "fiscal-add");
-
-      expect(date.add(1, "month").isValid()).toBe(false);
-      expect(date.add(1, "year").isValid()).toBe(false);
-      expect(date.add(1, "day").isValid()).toBe(true);
-      expect(date.daysInMonth()).toBeNaN();
-      expect(date.diff(make("2024-01-12", undefined, "fiscal-add"), "month")).toBeNaN();
-    });
-
-    it("should name a month by its number and no era when names throw or are missing", () => {
+    it("should name a month by its number and no era when names are empty", () => {
       const date = make("2024-08-12", undefined, "fiscal-names");
 
       expect(date.format("MMMM MMM N NNNN")).toBe("8 8  ");
@@ -462,19 +421,6 @@ describe("customChronology", () => {
         expect(yuga("2024-08-12", { chronology: <"fiscal-445">id }).chronology()).toBe("iso8601");
         expect(yuga.chronology(<"fiscal-445">id)).toBe("iso8601");
       }
-    });
-
-    it("should register nothing for options without calendars", () => {
-      for (const options of [undefined, null, 1, {}, { calendars: null }, { calendars: [1, null] }])
-        expect(() =>
-          customChronology(<never>options, <never>{ prototype: {} }, <never>{
-            $: {
-              calendar: { id: "iso8601", fields: () => undefined },
-              formatToken: () => undefined,
-              previous: () => ({ f: () => undefined }),
-            },
-          })
-        ).not.toThrow();
     });
   });
 
@@ -758,20 +704,11 @@ describe("customChronology installed with others", () => {
 });
 
 describe("customChronology edge cases", () => {
-  it("should cover the calendars' failures and gaps", () => {
+  it("should cover the calendars' gaps", () => {
     const date = yuga.utc("2024-08-12");
-    const broke = date.chronology("fiscal-boom");
     const count = date.chronology("fiscal-count");
     const bare = date.chronology("fiscal-bare");
 
-    expect(broke.startOf("month").isValid()).toBe(false);
-    expect(broke.endOf("year").isValid()).toBe(false);
-    expect(broke.add(1, "month").isValid()).toBe(false);
-    expect(broke.dayOfYear()).toBeNaN();
-    expect(broke.isLeapYear()).toBe(false);
-    expect(broke.diff(date.chronology("fiscal-445"), "month")).toBeNaN();
-    expect(date.chronology("fiscal-445").diff(broke, "month")).toBeNaN();
-    expect(broke.format("N")).toBe("Invalid Date");
     const later = date.chronology("fiscal-late");
 
     expect(later.year()).toBe(2024);
@@ -779,7 +716,6 @@ describe("customChronology edge cases", () => {
     expect(later.startOf("month").isValid()).toBe(false);
     expect(later.format("N yyyy")).toBe(" 0NaN");
     late.fail = false;
-    expect(date.chronology("fiscal-leap-boom").isLeapYear()).toBe(false);
     expect(Number.isNaN(count.daysInMonth())).toBe(true);
     expect(count.diff(count.add(1, "year"), "month")).toBeNaN();
     expect(bare.format("MMMM MMM N")).toBe("8 8 ");
@@ -791,15 +727,19 @@ describe("customChronology edge cases", () => {
     ).toBe(true);
   });
 
-  it("should make an instance invalid for good, its Temporal view too", () => {
-    const date = yuga.utc("2024-08-12");
+  it("should read an invalid instance as invalid in a registered calendar", () => {
+    const invalid = yuga(NaN).chronology("fiscal-445");
 
-    expect(date.toTemporal()).not.toBeNull();
-
-    const broke = date.chronology(<"fiscal-445">"fiscal-boom");
-
-    expect(broke.isValid()).toBe(false);
-    expect(broke.toTemporal()).toBeNull();
+    expect(invalid.isValid()).toBe(false);
+    expect(invalid.year()).toBeNaN();
+    expect(invalid.daysInMonth()).toBeNaN();
+    expect(invalid.dayOfYear()).toBeNaN();
+    expect(invalid.monthCode()).toBe("");
+    expect(invalid.format("N yyyy MMMM")).toBe("Invalid Date");
+    expect(invalid.startOf("month").isValid()).toBe(false);
+    expect(invalid.endOf("year").isValid()).toBe(false);
+    expect(invalid.add(1, "month").isValid()).toBe(false);
+    expect(invalid.isLeapYear()).toBe(false);
   });
 
   it("should truncate the landing year and month of a fractional add as core does", () => {
@@ -893,10 +833,9 @@ describe("customChronology registrations and years", () => {
 
   it("should keep the other counts of the year difference", () => {
     const date = utc("2024-08-12").chronology(<never>"decimal");
-    const broke = utc("2025-08-12").chronology(<never>"fiscal-add");
 
-    // NOTE: The exact one counts ISO years, a plain or invalid other is read, a broken calendar
-    // and an invalid instance are `NaN`.
+    // NOTE: The exact one counts ISO years, a plain or invalid other is read, an invalid
+    // instance is `NaN`.
     expect(date.add(1, "year").diff(date, "year", { exact: true })).toBeLessThan(1);
     expect(date.diff("2023-08-12", "year")).toBeGreaterThanOrEqual(0);
     expect(date.diff(NaN, "year")).toBeNaN();
@@ -905,7 +844,6 @@ describe("customChronology registrations and years", () => {
         .chronology(<never>"decimal")
         .diff(date, "year")
     ).toBeNaN();
-    expect(broke.diff(utc("2024-08-12").chronology(<never>"fiscal-add"), "year")).toBeNaN();
     expect(utc("2025-08-12").diff(utc("2024-08-12"), "year")).toBe(1);
   });
 });
@@ -1028,37 +966,11 @@ describe("customChronology hardening", () => {
   let lib: Fresh;
 
   const inUtc = (text: string) => lib(text, { zone: "UTC" });
-  const lunar = lunisolar(true);
-  const code = (value: unknown): CustomChronology => ({
-    ...lunar,
-    fieldsOf: (iso) => ({ ...lunar.fieldsOf(iso), monthCode: <never>value }),
-  });
 
   beforeAll(() => {
     lib = fresh(["chronology", "custom"], <Record<string, CustomChronology>>{
       "Case-Id": fiscal,
-      "code-number": code(13),
       "huge-year": broken({ monthsInYear: () => 1e12 }),
-      "trap-proxy": broken({
-        fieldsOf: () =>
-          new Proxy(
-            {},
-            {
-              get() {
-                throw new Error("trap");
-              },
-            }
-          ),
-      }),
-      "trap-code": {
-        ...lunar,
-        fieldsOf: (iso) => ({
-          ...lunar.fieldsOf(iso),
-          get monthCode(): string {
-            throw new Error("trap");
-          },
-        }),
-      },
       "far-year": broken({ fieldsOf: (iso: { year: number }) => ({ ...iso, year: 2e9 }) }),
       "wide-year": {
         ...fiscal,
@@ -1067,35 +979,6 @@ describe("customChronology hardening", () => {
       },
       persian: fiscal,
     });
-  });
-
-  it("should treat a month code that isn't a string as none", () => {
-    const date = inUtc("2024-08-12").chronology(<never>"code-number");
-
-    expect(() => date.add(1, "year")).not.toThrow();
-    expect(date.add(1, "year").isValid()).toBe(true);
-    expect(date.add(1, "year").month()).toBe(date.month());
-  });
-
-  it("should not read a calendar's object more than once, nor throw from it", () => {
-    for (const id of ["trap-proxy", "trap-code"]) {
-      const date = inUtc("2024-08-12").chronology(<never>id);
-
-      expect(() => date.add(1, "year")).not.toThrow();
-      expect(() => date.monthCode()).not.toThrow();
-      expect(() => date.format("yyyy N")).not.toThrow();
-    }
-
-    expect(
-      inUtc("2024-08-12")
-        .chronology(<never>"trap-proxy")
-        .isValid()
-    ).toBe(false);
-    expect(
-      inUtc("2024-08-12")
-        .chronology(<never>"trap-code")
-        .isValid()
-    ).toBe(false);
   });
 
   it("should treat a year past the limit as invalid", () => {
@@ -1213,10 +1096,6 @@ describe("customChronology guards of what a calendar returns", () => {
     "iso-edge": same({ isoOf: () => ({ year: 2024, month: 12, day: 31 }) }),
     "own-edge": same({ fieldsOf: () => ({ year: 2024, month: 13, day: 40 }) }),
     "own-first": same({ fieldsOf: () => ({ year: 2024, month: 1, day: 1 }) }),
-    "era-number": same({
-      fieldsOf: (iso) => ({ ...iso, era: <never>5 }),
-      names: () => ({ months: [], eras: { 5: "Five" } }),
-    }),
     "bad-aug": same({
       isoOf: (date) => (date.month === 8 ? { year: 2024, month: 13, day: 1 } : { ...date }),
     }),
@@ -1293,10 +1172,6 @@ describe("customChronology guards of what a calendar returns", () => {
       expect(date.date()).toBeNaN();
       expect(date.format("YYYY-MM-DD")).toBe("Invalid Date");
     }
-  });
-
-  it("should name an era by a string only", () => {
-    expect(of("2024-08-12", "era-number").format("N")).toBe("");
   });
 
   it("should end a month on the day before the next one, the last but one too", () => {

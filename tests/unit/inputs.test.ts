@@ -10,7 +10,6 @@ import objectSupportPlugin from "dayjs/plugin/objectSupport.js";
 import quarterPlugin from "dayjs/plugin/quarterOfYear.js";
 import utcPlugin from "dayjs/plugin/utc.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { unreadableValues } from "./helpers.js";
 import bigIntSupportPlugin from "dayjs/plugin/bigIntSupport.js";
 
 describe("arrays and objects", () => {
@@ -432,19 +431,6 @@ describe("arrays and objects", () => {
       expect(start.format("YYYY-MM-DD HH:mm")).toBe("2024-01-31 10:00");
     });
 
-    it("sets plain objects only, anything else is an unknown unit", () => {
-      const start = yuga("2024-01-31T10:00:00");
-
-      class Values {
-        hour = 1;
-      }
-
-      expect(start.set(<never>new Values()).isValid()).toBe(false);
-      expect(start.set(<never>null).isValid()).toBe(false);
-      expect(start.set(<never>[1]).isValid()).toBe(false);
-      expect(start.hour(3).minute(4).format("HH:mm")).toBe("03:04");
-    });
-
     it("skips a key that isn't a unit", () => {
       expect(yuga({ year: 2024, month: 4, foo: 5 } as never).toISOString()).toBe(
         yuga({ year: 2024, month: 4 }).toISOString()
@@ -515,17 +501,6 @@ describe("without Temporal", () => {
     );
     // NOTE: The plain dates' handlers weren't set, there was no `Temporal` to key them by.
     expect(factory!(Temporal.PlainDate.from("2024-05-15")).isValid()).toBe(false);
-  });
-});
-
-describe("a value that can't be read, with inputs", () => {
-  it("is an invalid instance, as without them", () => {
-    const factory = base.with(inputs);
-
-    for (const value of unreadableValues() as never[]) {
-      expect(factory(value).isValid()).toBe(false);
-      expect(factory(value, { utc: true }).isValid()).toBe(false);
-    }
   });
 });
 

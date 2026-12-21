@@ -108,7 +108,7 @@ export const calendarOf = (
   const probe = make(0, "iso8601");
   const canonical =
     typeof probe.chronology === "function"
-      ? String(probe.chronology(<yugaType.Chronology>name).chronology())
+      ? probe.chronology(<yugaType.Chronology>name).chronology()
       : "";
 
   if (!canonical || canonical === "iso8601") return undefined;

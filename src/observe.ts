@@ -67,14 +67,7 @@ export const toCallback = <T extends unknown[]>(
 ): ((...args: T) => void) => {
   if (typeof fnOrObserver === "function") return fnOrObserver;
 
-  let next: ((...args: T) => void) | undefined;
-
-  // NOTE: An observer that can't be read (a revoked proxy, a getter that throws) does nothing.
-  try {
-    next = fnOrObserver?.next;
-  } catch {
-    // NOTE: No `next`.
-  }
+  const next = fnOrObserver?.next;
 
   return typeof next === "function" ? (...args) => next.apply(fnOrObserver, args) : () => {};
 };

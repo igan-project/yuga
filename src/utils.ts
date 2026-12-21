@@ -107,22 +107,15 @@ export const createUtils = (settings: Settings): yuga.Utils => {
       // NOTE: Most parsables have no time zone of their own, skip the checks for them. Only a string
       // can (`zoneOf`, an RFC 9557 annotation with `yugajs/addons/iso`), the others never reach the
       // hook, so installing one keeps the fast path of numbers, dates and now.
-      try {
-        if (typeof parsable !== "object" || parsable === null || parsable instanceof Date) {
-          return utc
-            ? "UTC"
-            : (typeof parsable === "string" && this.zoneOf?.(config)) || settings.z;
-        }
-        if (isYuga(parsable)) return parsable.$z;
-        if (parsable instanceof Temporal.ZonedDateTime) {
-          const id = parsable.timeZoneId;
+      if (typeof parsable !== "object" || parsable === null || parsable instanceof Date) {
+        return utc ? "UTC" : (typeof parsable === "string" && this.zoneOf?.(config)) || settings.z;
+      }
+      if (isYuga(parsable)) return parsable.$z;
+      if (parsable instanceof Temporal.ZonedDateTime) {
+        const id = parsable.timeZoneId;
 
-          // NOTE: Temporal already validated and case-normalized the id, only the names of UTC change.
-          return utcNames.test(id) ? "UTC" : id;
-        }
-      } catch {
-        // NOTE: A parsable that can't be read (a revoked proxy, a trap that throws) has no zone of
-        // its own, `parse` makes it invalid.
+        // NOTE: Temporal already validated and case-normalized the id, only the names of UTC change.
+        return utcNames.test(id) ? "UTC" : id;
       }
 
       return utc ? "UTC" : settings.z;
@@ -243,27 +236,21 @@ export const createUtils = (settings: Settings): yuga.Utils => {
         // ordinal dates as years). Anything it doesn't read is invalid.
         return this.parseString?.(parsable, config, timeZone) ?? NaN;
       }
-      // NOTE: Never a throw: a parsable that can't be read (a revoked proxy, a trap that throws, a
-      // proxy of a `Date`) is invalid.
-      try {
-        if (parsable instanceof Date) return parsable.getTime();
-        if (isYuga(parsable)) return parsable.$e;
-        if (parsable instanceof Temporal.ZonedDateTime || parsable instanceof Temporal.Instant) {
-          return parsable.epochMilliseconds;
-        }
-
-        // NOTE: The addons' parsables (arrays, plain objects, bigints…) by constructor, so the order
-        // they're installed in doesn't matter (the inputs above never get here, they pay nothing).
-        // What no handler reads is invalid, not what the engine's `Date` makes of it (`true`, an array
-        // or an object with a `toString` are different dates in each engine).
-        return (
-          this.handlers
-            .get(Array.isArray(parsable) ? Array : (<object>parsable).constructor)
-            ?.parse?.(config, timeZone) ?? NaN
-        );
-      } catch {
-        return NaN;
+      if (parsable instanceof Date) return parsable.getTime();
+      if (isYuga(parsable)) return parsable.$e;
+      if (parsable instanceof Temporal.ZonedDateTime || parsable instanceof Temporal.Instant) {
+        return parsable.epochMilliseconds;
       }
+
+      // NOTE: The addons' parsables (arrays, plain objects, bigints…) by constructor, so the order
+      // they're installed in doesn't matter (the inputs above never get here, they pay nothing).
+      // What no handler reads is invalid, not what the engine's `Date` makes of it (`true`, an array
+      // or an object with a `toString` are different dates in each engine).
+      return (
+        this.handlers
+          .get(Array.isArray(parsable) ? Array : (<object>parsable).constructor)
+          ?.parse?.(config, timeZone) ?? NaN
+      );
     },
   };
 

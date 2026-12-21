@@ -36,12 +36,11 @@ declare module "yugajs" {
       readonly unit: (name: string) => Unit.Short | null;
 
       /**
-       * Any value as a number, `NaN` where `Number` throws (a symbol, an object without a
-       * primitive, a `Temporal` value): a bigint is its number (`1n` is 1). Addons read every
-       * numeric argument with it, so a value that isn't a number is `NaN` (an invalid instance)
-       * rather than a throw.
+       * A number, bigint, string or object as a number (a bigint is its number, `1n` is 1, an
+       * object without a number is `NaN`). Addons read every numeric argument with it. An object
+       * whose primitive throws (a `Temporal` value) throws.
        */
-      readonly number: (value: unknown) => number;
+      readonly number: (value: number | bigint | string | object | null | undefined) => number;
 
       /**
        * The name of the locale a config asks for (its `locale`, resolved and registered), `null`

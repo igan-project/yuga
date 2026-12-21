@@ -189,10 +189,7 @@ const cache: Record<string, Intl.RelativeTimeFormat | Intl.NumberFormat | string
  * NOTE: perf, `supportedLocalesOf` takes about 700 ns.
  */
 export const intlNameOf = (name: string): string =>
-  // NOTE: A locale registered without a name (or with one that isn't a string) is English.
-  typeof name === "string"
-    ? <string>(cache[`i ${name}`] ??= intlName(name, Intl.RelativeTimeFormat))
-    : "en";
+  <string>(cache[`i ${name}`] ??= intlName(name, Intl.RelativeTimeFormat));
 
 /**
  * The cached `Intl.RelativeTimeFormat` of a locale, `auto` says "yesterday" and "tomorrow" for a
@@ -298,19 +295,15 @@ const writes = (locale: yuga.Locale, key: string): boolean => {
 
 /**
  * Thresholds when they are ones: a list of steps, each with a key of the words (`"mm"`) the locale
- * has (any string without a locale). `undefined` for anything else (`{}`, a step `{ l: "x" }`), the
- * defaults are used instead. A step's unit is `diff`'s, an unknown one makes the words invalid.
+ * has (any string without a locale). `undefined` for an empty list or a step `{ l: "x" }` the
+ * locale has no words for, the defaults are used instead. A step's unit is `diff`'s, an unknown one
+ * makes the words invalid.
  */
 const thresholdsOf = (
   thresholds: readonly RelativeTimeThreshold[] | undefined,
   locale?: yuga.Locale
 ): readonly RelativeTimeThreshold[] | undefined =>
-  Array.isArray(thresholds) &&
-  thresholds.length &&
-  thresholds.every(
-    (step: RelativeTimeThreshold | null) =>
-      typeof step?.l === "string" && (!locale || writes(locale, step.l))
-  )
+  thresholds?.length && thresholds.every((step) => !locale || writes(locale, step.l))
     ? thresholds
     : undefined;
 
@@ -344,7 +337,7 @@ const phrase = (
 
   const wrap = <RelativeTimeWrapper | undefined>(isFuture ? strings.future : strings.past);
 
-  return typeof wrap === "function" ? wrap(words) : String(wrap ?? "%s").replace("%s", words);
+  return typeof wrap === "function" ? wrap(words) : (wrap ?? "%s").replace("%s", words);
 };
 
 /**
@@ -406,8 +399,7 @@ export const relativeWords = (
     thresholdsOf(config?.thresholds, locale) ??
     thresholdsOf(options.thresholds, locale) ??
     defaultThresholds;
-  const rounding = config?.rounding;
-  const round = typeof rounding === "function" ? rounding : (options.rounding ?? Math.round);
+  const round = config?.rounding ?? options.rounding ?? Math.round;
   let result = 0;
   let step = thresholds[0]!;
   let count = 0;
@@ -448,13 +440,10 @@ export const relativeWords = (
  * @internal
  */
 export const configureWords = (factory: object, config?: RelativeTimeConfig): void => {
-  const rounding = config?.rounding;
-
-  // NOTE: Thresholds and a rounding that aren't ones (`{}`, a step with an unknown key) are the
-  // defaults.
+  // NOTE: Thresholds that aren't ones (an empty list, a step with an unknown key) are the defaults.
   installed.set(factory, {
     thresholds: thresholdsOf(config?.thresholds),
-    rounding: typeof rounding === "function" ? rounding : undefined,
+    rounding: config?.rounding,
     numeric: config?.numeric,
   });
 };

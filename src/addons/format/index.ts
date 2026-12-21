@@ -113,12 +113,10 @@ export const format: Addon<undefined, Id> = defineAddon<undefined, Id>(
     $.formatToken = formatToken;
 
     prototype.format = function (this: yuga.Yuga<Id>, template?: string): string {
-      // NOTE: The same as Day.js's `utc` plugin and Moment.js, UTC is "Z" rather than "+00:00". A
-      // template that isn't a string is the default.
+      // NOTE: The same as Day.js's `utc` plugin and Moment.js, UTC is "Z" rather than "+00:00".
       const result = formatter(
         this,
-        (typeof template === "string" && template) ||
-          (this.$z === "UTC" ? "YYYY-MM-DDTHH:mm:ss[Z]" : $.format),
+        template || (this.$z === "UTC" ? "YYYY-MM-DDTHH:mm:ss[Z]" : $.format),
         $.localeOf(this)
       );
 

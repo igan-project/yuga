@@ -147,10 +147,6 @@ describe("en", () => {
   });
 });
 
-const throwing = (): never => {
-  throw new Error("no");
-};
-
 describe("locale", () => {
   it("should be English for an instance whose locale is no longer registered", () => {
     const instance = yuga("2024-05-15T10:00:00Z")
@@ -324,44 +320,12 @@ describe("locale", () => {
     expect(locales["de"]).toBe(before);
   });
 
-  it.each([1, [], "text", true])("should ignore %j over a name", (object) => {
+  it("should ignore an array over a name", () => {
     const before = locales["de"];
 
-    expect(locale("de", object as never)).toBeNull();
+    expect(locale("de", <never>[])).toBeNull();
     expect(locales["de"]).toBe(before);
   });
-
-  it("should register nothing for an object that throws", () => {
-    const before = locales["de"];
-
-    for (const object of [
-      {
-        get months() {
-          return throwing();
-        },
-      },
-      new Proxy({}, { getPrototypeOf: throwing, get: throwing, ownKeys: throwing }),
-    ]) {
-      expect(locale("de", <never>object)).toBeNull();
-      expect(locale(<never>object)).toBeNull();
-    }
-
-    expect(locales["de"]).toBe(before);
-  });
-
-  it.each(["weekdays", "ordinal", "meridiem"])(
-    "should register nothing for a partial with a throwing %s getter",
-    (key) => {
-      const before = locales["de"];
-      const partial = Object.defineProperty({}, key, { get: throwing, enumerable: true });
-
-      expect(locale("de", <never>partial)).toBeNull();
-      expect(yuga.locale("de", <never>partial)).toBe("en");
-      expect(yuga.locale()).toBe("en");
-      expect(locales["de"]).toBe(before);
-      expect(yuga("2024-05-15").locale("de").format("MMMM dddd Do A")).toBe("Mai Mittwoch 15 AM");
-    }
-  );
 
   it("should merge over a locale whose name is inherited", () => {
     locale(<never>Object.create(yuga.en));

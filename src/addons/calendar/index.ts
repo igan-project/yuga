@@ -120,24 +120,11 @@ export const calendar: Addon<undefined, Id> = defineAddon<undefined, Id>(
                       : "sameElse";
         const locale = <yuga.Locale<Id>>$.localeOf(this);
         const set = formats ?? locale.calendar;
-        // NOTE: Like Day.js, an empty format (`""`, `null`) is English's.
-        let own: CalendarFormats[Bucket] | undefined;
+        // NOTE: Like Day.js, an empty format (`""`) is English's.
+        const own = set ? set[bucket] || english[bucket] : undefined;
 
-        // NOTE: Formats that can't be read (a revoked proxy, a trap that throws) are English's.
-        try {
-          own = set ? set[bucket] || english[bucket] : undefined;
-        } catch {
-          own = english[bucket];
-        }
-
-        // NOTE: A format that can't be called or read (a revoked proxy, a function that throws) is
-        // what an invalid format gives, the invalid date's text.
-        try {
-          if (typeof own === "function") return own.call(this, factory());
-          if (own !== undefined) return this.format(own);
-        } catch {
-          return Class.create(NaN, this.$z).format();
-        }
+        if (typeof own === "function") return own.call(this, factory());
+        if (own !== undefined) return this.format(own);
 
         // NOTE: A locale `Intl` has no data for (a custom locale's "x_y") uses English, the same as Day.js,
         // and so does `en` in any chronology (see `intlNameOf`).

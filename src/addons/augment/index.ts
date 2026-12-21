@@ -56,8 +56,8 @@ declare module "yugajs" {
            * - A last argument that isn't a function is the options, see `AugmentOptions`.
            * - Addons can't be passed (a type error, and at runtime they're skipped): install them
            *   with `with`.
-           * - A function that throws (or returns a rejected promise) is caught and reported once with
-           *   a `console.warn` in development, the rest still run. `augment` never throws.
+           * - A function that throws reaches the caller (of `augment`, or of the `with` that made the
+           *   factory), like a callback of `Array.prototype.map`.
            * - In development (`process.env.NODE_ENV` isn't `"production"`) the first call that
            *   doesn't pass `{ warn: false }` logs one warning, an escape hatch.
            * - New methods need types: declare them on `yuga.YugaMembers` (instance methods) or
@@ -93,10 +93,6 @@ type Class = typeof Yuga;
 interface Entry {
   readonly fn: (yugaClass: Class, yugaFactory: yuga.Factory) => void;
   /**
-   * Reported once, a function that throws for every factory isn't a flood.
-   */
-  isReported: boolean;
-  /**
    * While it runs, a factory it creates doesn't get it, so it ends.
    */
   isRunning: boolean;
@@ -110,21 +106,6 @@ let refs: WeakRef<Class>[] = [];
 let limit = 64;
 // NOTE: The functions a class has run, once each.
 const applied = new WeakMap<Class, Set<Entry>>();
-
-const report = (entry: Entry, error: unknown) => {
-  try {
-    if (
-      // @ts-expect-error `noPropertyAccessFromIndexSignature` asks for one.
-      process.env.NODE_ENV !== "production" &&
-      !entry.isReported
-    ) {
-      const { warn } = console;
-
-      entry.isReported = true;
-      warn("yugajs: a function of `augment` threw.", entry.fn, error);
-    }
-  } catch {}
-};
 
 /**
  * Runs a function on a class once. Core's class (the root factory) gets it as it is. A factory's
@@ -147,12 +128,7 @@ const run = (Class: Class, entry: Entry, isCore: boolean) => {
   const before = targets.map((target) => new Set(Reflect.ownKeys(target)));
 
   try {
-    // NOTE: A promise that rejects is reported the same, not left unhandled.
-    Promise.resolve(entry.fn(Class, isCore ? Class.f : Object.create(Class.f))).catch((error) =>
-      report(entry, error)
-    );
-  } catch (error) {
-    report(entry, error);
+    entry.fn(Class, isCore ? Class.f : Object.create(Class.f));
   } finally {
     entry.isRunning = false;
 
@@ -168,13 +144,11 @@ const prune = () => {
 };
 
 const register = (Child: Class) => {
-  try {
-    refs.push(new WeakRef(Child));
+  refs.push(new WeakRef(Child));
 
-    if (refs.length > limit) prune();
+  if (refs.length > limit) prune();
 
-    for (const entry of entries.slice()) run(Child, entry, false);
-  } catch {}
+  for (const entry of entries.slice()) run(Child, entry, false);
 };
 
 /**
@@ -193,7 +167,7 @@ export const augment: Addon<undefined, "augment"> = defineAddon<undefined, "augm
     onFactory.f = register;
 
     factory.augment = (...args: (yuga.Augmenter | yuga.AugmentOptions)[]): void => {
-      // NOTE: Development only, and never a throw: `process.env.NODE_ENV` is written the way
+      // NOTE: Development only: `process.env.NODE_ENV` is written the way
       // bundlers replace it (the same as `fromIntl`'s warning), a runtime without `process` has no
       // warning, and a production bundle has no code of any warning left. `warn` is taken apart so
       // the bundle has no `console.` call.
@@ -248,7 +222,7 @@ export const augment: Addon<undefined, "augment"> = defineAddon<undefined, "augm
         if (typeof fn !== "function" || defined.has(fn) || entries.some((e) => e.fn === fn))
           continue;
 
-        const entry: Entry = { fn: <Entry["fn"]>fn, isReported: false, isRunning: false };
+        const entry: Entry = { fn: <Entry["fn"]>fn, isRunning: false };
 
         entries.push(entry);
         run(core, entry, true);

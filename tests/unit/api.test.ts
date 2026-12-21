@@ -14,7 +14,6 @@ import { inputs } from "@/addons/inputs/index.js";
 import { relativeTime } from "@/addons/relative-time/index.js";
 // cspell:disable -- Month and weekday names in other languages.
 import { type Addon, defineAddon, yuga as base, type yuga as yugaType } from "@/index.js";
-import { unreadableValues } from "./helpers.js";
 import dayjs from "dayjs";
 import enGb from "dayjs/locale/en-gb.js";
 import es from "dayjs/locale/es.js";
@@ -208,6 +207,13 @@ describe("augment", () => {
     return { ...module, core: module.yuga, yuga: module.yuga.with(augment) };
   };
 
+  it("returns the same factory for addons it has installed already", () => {
+    const withLeap = base.with(isLeapYear);
+
+    expect(withLeap.with(isLeapYear)).toBe(withLeap);
+    expect(withLeap.with()).toBe(withLeap);
+  });
+
   it.runIf(node)("combines with a factory that has augment", async () => {
     const { yuga: root, core } = await freshAugment();
     const { isLeapYear: leap } = await import("@/addons/is-leap-year/index.js");
@@ -338,20 +344,6 @@ describe("augment", () => {
     }
   });
 
-  it.runIf(node)("reports a function of augment that returns a rejected promise", async () => {
-    const { yuga: root } = await freshAugment();
-    const error = new Error("late");
-    const rejecting = () => Promise.reject(error);
-    const unhandled = vi.fn<() => void>();
-
-    process.on("unhandledRejection", unhandled);
-    root.augment(<never>rejecting, { warn: false });
-    await new Promise((resolve) => setTimeout(resolve, 10));
-    process.off("unhandledRejection", unhandled);
-    expect(unhandled).not.toHaveBeenCalled();
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining("threw"), rejecting, error);
-  });
-
   it.runIf(node)("warns once in development, and not for { warn: false }", async () => {
     const { yuga: root } = await freshAugment();
 
@@ -370,37 +362,10 @@ describe("augment", () => {
 
     vi.stubEnv("NODE_ENV", "production");
     root.augment(() => {});
-    root.augment(
-      () => {
-        throw new Error("broken");
-      },
-      { warn: false }
-    );
     vi.unstubAllEnvs();
     vi.stubGlobal("process", undefined);
     expect(() => root.augment(() => {})).not.toThrow();
     expect(warn).not.toHaveBeenCalled();
-  });
-
-  it.runIf(node)("catches a function that throws, reports it, and runs the others", async () => {
-    const { yuga: root } = await freshAugment();
-    const error = new Error("broken");
-    const thrower = () => {
-      throw error;
-    };
-    let ran = 0;
-
-    expect(() =>
-      root.augment(
-        () => ran++,
-        thrower,
-        () => ran++,
-        { warn: false }
-      )
-    ).not.toThrow();
-    expect(ran % 2).toBe(0);
-    expect(ran).toBeGreaterThanOrEqual(2);
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining("threw"), thrower, error);
   });
 
   it.runIf(node)("does nothing for an addon, or for what isn't a function", async () => {
@@ -463,11 +428,10 @@ describe("with", () => {
     expect(chained).not.toBe(together);
   });
 
-  it("returns the receiver for nothing to install, and ignores what isn't an addon", () => {
+  it("returns the receiver for nothing to install", () => {
     const child = base.with(isLeapYear);
 
     expect(base.with()).toBe(base);
-    expect(base.with(<never>null)).toBe(base);
     expect(child.with(isLeapYear)).toBe(child);
   });
 
@@ -487,30 +451,6 @@ describe("with", () => {
 
     expect(base.with(second, [first, options], isLeapYear)).not.toBe(base);
     expect(seen).toEqual([undefined, options]);
-  });
-
-  it("ignores a bare config object and what isn't an entry, never throws", () => {
-    const seen: unknown[] = [];
-    const addon = defineAddon<{ option: number } | undefined>((config) => seen.push(config));
-    const bare = <never>{ option: 1 };
-
-    // NOTE: The old `with(addon, config)`, the config is no entry and no config is given.
-    expect(() => base.with(addon, bare)).not.toThrow();
-    expect(seen).toEqual([undefined]);
-    seen.length = 0;
-    for (const entry of [
-      <never>[],
-      <never>[bare],
-      <never>[bare, addon],
-      <never>[null, bare],
-      <never>1,
-    ]) {
-      expect(() => base.with(entry)).not.toThrow();
-      expect(base.with(entry)).toBe(base);
-    }
-    expect(seen).toEqual([]);
-    expect(base.with(<never>[addon])).not.toBe(base);
-    expect(seen).toEqual([undefined]);
   });
 
   it("gives a new config to the child only", () => {
@@ -584,61 +524,6 @@ describe("with", () => {
     expect(configOf(parent.with(dependent, [cfgAddon, d]))).toBe(d);
   });
 
-  it("never throws on an entry it can't read", () => {
-    const throwing = new Proxy([isLeapYear], {
-      get() {
-        throw new Error("no");
-      },
-    });
-    const { proxy, revoke } = Proxy.revocable([isLeapYear], {});
-
-    revoke();
-
-    expect(base.with(<never>throwing)).toBe(base);
-    expect(base.with(<never>proxy)).toBe(base);
-    expect(
-      base
-        .with(
-          <never>throwing,
-          isLeapYear
-        )("2024-05-15")
-        .isLeapYear()
-    ).toBe(true);
-  });
-
-  it("never throws on an addon whose dependencies it can't read", () => {
-    const getter = Object.defineProperty(() => {}, "dependencies", {
-      get() {
-        throw new Error("no");
-      },
-    });
-    const revokedList = Proxy.revocable([isLeapYear], {});
-    const throwingList = new Proxy([isLeapYear], {
-      get() {
-        throw new Error("no");
-      },
-    });
-    const revokedAddon = Proxy.revocable(() => {}, {});
-
-    revokedList.revoke();
-    revokedAddon.revoke();
-
-    for (const addon of [
-      getter,
-      Object.assign(() => {}, { dependencies: revokedList.proxy }),
-      Object.assign(() => {}, { dependencies: throwingList }),
-      revokedAddon.proxy,
-    ])
-      expect(
-        base
-          .with(
-            <never>addon,
-            isLeapYear
-          )("2024-05-15")
-          .isLeapYear()
-      ).toBe(true);
-  });
-
   it("wraps once whatever the chain, and leaves the receiver alone", () => {
     const calls: string[] = [];
     const counting = defineAddon<undefined>((_, Class) => {
@@ -672,7 +557,7 @@ describe("with", () => {
     expect(chained("2024-05-15").isLeapYear()).toBe(true);
   });
 
-  it("never throws, a dependency list that is not one or has a cycle is skipped", () => {
+  it("skips an addon met twice in a dependency cycle", () => {
     const itself: Addon<undefined> = defineAddon<undefined>(() => {});
     const loop: Addon<undefined>[] = [];
     const first = defineAddon<undefined>(() => {}, loop);
@@ -681,9 +566,6 @@ describe("with", () => {
     (<{ dependencies?: unknown }>itself).dependencies = [itself];
     loop.push(second);
 
-    expect(base.with(<never>Object.assign(() => {}, { dependencies: null }))).not.toBe(base);
-    expect(base.with(<never>Object.assign(() => {}, { dependencies: 1 }))).not.toBe(base);
-    expect(base.with(<never>Object.assign(() => {}, { dependencies: [null, 1] }))).not.toBe(base);
     expect(base.with(itself)).not.toBe(base);
     expect(base.with(first)).not.toBe(base);
     expect(base.with(first)("2024-05-15").isValid()).toBe(true);
@@ -1528,38 +1410,6 @@ describe("combining factories", () => {
     expect(base.with(deep).min).toBeTypeOf("function");
   });
 
-  it("with(factory) never throws for a function that is not a factory", () => {
-    const a = base.with(isLeapYear);
-    const fake = Object.assign(() => {}, { a: [[isDST, undefined]], f: base });
-    const bound = base.with(isDST).bind(null);
-    const proxied = new Proxy(base.with(isDST), {});
-    const revoked = Proxy.revocable(() => {}, {});
-
-    revoked.revoke();
-    for (const entry of [
-      fake,
-      bound,
-      proxied,
-      revoked.proxy,
-      new Proxy(
-        {},
-        {
-          getPrototypeOf() {
-            throw new Error("x");
-          },
-        }
-      ),
-      {
-        get a() {
-          throw new Error("x");
-        },
-      },
-    ]) {
-      expect(() => a.with(<never>entry)).not.toThrow();
-      expect(a.with(<never>entry)("2024-05-15")).not.toHaveProperty("isDST");
-    }
-  });
-
   it("a factory called with a factory is the same as with(factory)", () => {
     const a = base.with(isLeapYear);
     const b = base.with([relativeTime, floor]);
@@ -1588,37 +1438,6 @@ describe("combining factories", () => {
     expect(a(<never>Object.assign(() => {}, { a: [] })).isValid()).toBe(false);
     expect(a(<never>base.with(isDST).bind(null)).isValid()).toBe(false);
     expect(a(<never>new Proxy(base.with(isDST), {})).isValid()).toBe(false);
-  });
-
-  it("a factory called with a value that can't be read is an invalid instance", () => {
-    const revoked = Proxy.revocable({}, {});
-    const trapped = new Proxy(
-      {},
-      {
-        getPrototypeOf() {
-          throw new Error("x");
-        },
-      }
-    );
-
-    revoked.revoke();
-    for (const value of [
-      revoked.proxy,
-      trapped,
-      {
-        get a() {
-          throw new Error("x");
-        },
-      },
-    ]) {
-      expect(() => base(<never>value)).not.toThrow();
-      expect(base(<never>value).isValid()).toBe(false);
-      expect(
-        base
-          .with(isLeapYear)(<never>value)
-          .isValid()
-      ).toBe(false);
-    }
   });
 
   it("a factory called with an instance of a factory is an instance, with a factory it is a factory", () => {
@@ -1654,103 +1473,8 @@ describe("combining factories and configs", () => {
   });
 });
 
-describe("a value that can't be read", () => {
-  it("is an invalid instance in every form of the factory", () => {
-    const a = base.with(isLeapYear, customParseFormat);
-
-    for (const value of unreadableValues() as never[]) {
-      for (const result of [
-        a(value),
-        a(value, "YYYY"),
-        a(value, "YYYY", "en", true),
-        a(value, {}),
-        a(value, { utc: true }),
-        a(value, { zone: "UTC" }),
-        a.utc(value),
-        a.utc(value, "YYYY"),
-        a.tz(value, "UTC"),
-        a.tz(value, "YYYY", "UTC"),
-      ]) {
-        expect(result.isValid()).toBe(false);
-      }
-    }
-  });
-
-  it("is not an instance of a factory", () => {
-    for (const value of unreadableValues() as never[]) expect(base.isYuga(value)).toBe(false);
-  });
-
-  it("is invalid for a factory with a parse hook, as for the core's", () => {
-    const hooked = base.with(
-      defineAddon((_, __, factory) => {
-        const { parse } = factory.$;
-
-        factory.$.parse = (config, zone) => parse.call(factory.$, config, zone);
-      })
-    );
-
-    for (const value of unreadableValues() as never[]) {
-      expect(hooked(value).isValid()).toBe(false);
-      expect(hooked(value, {}).isValid()).toBe(false);
-    }
-  });
-});
-
-describe("a unit or amount that can't be read", () => {
-  const a = base.with(inputs, duration);
-  const date = () => a("2024-05-15T10:00:00Z");
-
-  it("makes add, subtract and set invalid, never throws", () => {
-    const { proxy, revoke } = Proxy.revocable({}, {});
-
-    revoke();
-
-    for (const value of [proxy, ...unreadableValues()] as never[]) {
-      expect(date().add(1, value).isValid()).toBe(false);
-      expect(date().subtract(1, value).isValid()).toBe(false);
-      expect(() => date().add(value, value)).not.toThrow();
-      expect(() => date().set(value, 1)).not.toThrow();
-    }
-
-    expect(date().add(proxy).isValid()).toBe(false);
-    expect(date().subtract(proxy).isValid()).toBe(false);
-    expect(date().set(proxy).isValid()).toBe(false);
-    expect(date().set(proxy, 1).isValid()).toBe(false);
-  });
-});
-
-describe("options of a factory call that can't be read", () => {
-  it("are ignored, and options on a prototype are honoured", () => {
-    for (const value of unreadableValues() as never[]) {
-      expect(() => base("2024-05-15T10:00:00Z", value)).not.toThrow();
-    }
-
+describe("options of a factory call", () => {
+  it("honours options on a prototype", () => {
     expect(base("2024-05-15T10:00:00Z", Object.create({ utc: true })).utcOffset()).toBe(0);
-  });
-});
-
-const revokedOf = (target: object) => {
-  const { proxy, revoke } = Proxy.revocable(target, {});
-
-  revoke();
-
-  return proxy;
-};
-const trap = () => {
-  throw new Error("trap");
-};
-
-describe("lists, functions and options that throw on a read", () => {
-  it("are ignored as the options and the template of a factory call", () => {
-    for (const value of [
-      revokedOf([]),
-      revokedOf(() => {}),
-      new Proxy([], { get: trap }),
-      new Proxy(() => {}, { get: trap }),
-    ] as never[]) {
-      expect(() => base("2024-05-15T10:00:00Z", value)).not.toThrow();
-      expect(() => base("2024-05-15T10:00:00Z", value, "en")).not.toThrow();
-      expect(() => base.utc("2024-05-15T10:00:00Z", value)).not.toThrow();
-    }
   });
 });

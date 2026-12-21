@@ -65,7 +65,8 @@ export interface CustomChronologyNames {
 /**
  * A calendar that `Temporal` and `Intl` don't know. Every function is called with whole numbers
  * only, and must not depend on the time zone or the time of day: dates are the calendar's days. One
- * that throws or returns anything but the type given makes the instance invalid.
+ * that returns anything but the type given (a month or a day that isn't a whole number, a date past
+ * the limit) makes the instance invalid.
  */
 export interface CustomChronology {
   /**
@@ -132,47 +133,38 @@ const LIMIT = 1e6;
 /**
  * The calendar's date of a call, copied once into a plain object (nothing of the calendar's own
  * object is read again): whole numbers (and a positive day and month for a calendar's date) and a
- * year within the limit, `undefined` for anything else or when it throws. A month code or an era
- * that isn't a string, or an era year that isn't a whole number, is none.
+ * year within the limit, `undefined` for anything else. An era year that isn't a whole number is
+ * none.
  */
 const read = (
   call: () => CustomChronologyFields,
   iso?: boolean
 ): CustomChronologyFields | undefined => {
-  try {
-    const value = call();
-    const { year, month, day, monthCode, era, eraYear } = value;
+  const { year, month, day, monthCode, era, eraYear } = call();
 
-    return Number.isInteger(year) &&
-      Math.abs(year) <= LIMIT &&
-      Number.isInteger(month) &&
-      Number.isInteger(day) &&
-      (iso ? month >= 1 && month <= 12 && day >= 1 && day <= 31 : month >= 1 && day >= 1)
-      ? {
-          year,
-          month,
-          day,
-          monthCode: typeof monthCode === "string" ? monthCode : undefined,
-          era: typeof era === "string" ? era : undefined,
-          eraYear: Number.isInteger(eraYear) ? eraYear : undefined,
-        }
-      : undefined;
-  } catch {
-    return undefined;
-  }
+  return Number.isInteger(year) &&
+    Math.abs(year) <= LIMIT &&
+    Number.isInteger(month) &&
+    Number.isInteger(day) &&
+    (iso ? month >= 1 && month <= 12 && day >= 1 && day <= 31 : month >= 1 && day >= 1)
+    ? {
+        year,
+        month,
+        day,
+        monthCode,
+        era,
+        eraYear: Number.isInteger(eraYear) ? eraYear : undefined,
+      }
+    : undefined;
 };
 
 /**
- * A whole number a calendar returned, `NaN` for anything else or when it throws.
+ * A whole number a calendar returned, `NaN` for anything else.
  */
 const count = (call: () => number): number => {
-  try {
-    const value = <number>call();
+  const value = call();
 
-    return Number.isInteger(value) ? value : NaN;
-  } catch {
-    return NaN;
-  }
+  return Number.isInteger(value) ? value : NaN;
 };
 
 /**
@@ -213,10 +205,10 @@ const dayOf = ({ year, month, day }: CustomChronologyDate): number => {
  * A calendar without `inLeapYear` has no leap years, `isLeapYear()` is `false`: supply
  * `inLeapYear(year)` for the calendar's leap years.
  *
- * NOTE: It never throws. A calendar function that throws or returns something that isn't a date
- * makes the instance invalid (`"Invalid Date"`, `NaN` getters), and a calendar missing a function
- * isn't registered. The parsing of month names (`MMMM`) in other calendars is
- * `custom-parse-format`'s limit, use numbers.
+ * NOTE: A calendar function that returns something that isn't a date (a month that isn't a whole
+ * number) makes the instance invalid (`"Invalid Date"`, `NaN` getters), and a calendar missing a
+ * function isn't registered. A calendar function that throws throws to the caller. The parsing of
+ * month names (`MMMM`) in other calendars is `custom-parse-format`'s limit, use numbers.
  *
  * NOTE: A registered id replaces a built-in calendar of the same id (`"persian"`, `"coptic"`…),
  * except `"gregory"` and `"iso8601"` (in any casing), the ISO calendar the others are read from:
@@ -234,26 +226,22 @@ export const customChronology: Addon<CustomChronologyOptions, Id> = defineAddon<
     );
     const calendars = new Map<string, CustomChronology>();
     // NOTE: Ids are read case-insensitively, kept lowercase.
-    const pick = (id: string) => calendars.get(String(id).toLowerCase());
+    const pick = (id: string) => calendars.get(id.toLowerCase());
 
-    try {
-      for (const [id, calendar] of Object.entries(options.calendars))
-        // NOTE: `gregory` and `iso8601` are the ISO base the chronology addon reads fields from,
-        // not alternate calendars: they are refused (any casing, ids are read case-insensitively).
-        if (
-          !/^(gregory|iso8601)$/i.test(id) &&
-          (<(keyof CustomChronology)[]>[
-            "fieldsOf",
-            "isoOf",
-            "addMonths",
-            "daysInMonth",
-            "monthsInYear",
-          ]).every((name) => typeof calendar?.[name] === "function")
-        )
-          calendars.set(id.toLowerCase(), calendar);
-    } catch {
-      // NOTE: Options that aren't an object register nothing.
-    }
+    for (const [id, calendar] of Object.entries(options.calendars))
+      // NOTE: `gregory` and `iso8601` are the ISO base the chronology addon reads fields from,
+      // not alternate calendars: they are refused (any casing, ids are read case-insensitively).
+      if (
+        !/^(gregory|iso8601)$/i.test(id) &&
+        (<(keyof CustomChronology)[]>[
+          "fieldsOf",
+          "isoOf",
+          "addMonths",
+          "daysInMonth",
+          "monthsInYear",
+        ]).every((name) => typeof calendar[name] === "function")
+      )
+        calendars.set(id.toLowerCase(), calendar);
 
     // NOTE: Each hook is read once (the shift addon's are accessors, they chain what is assigned),
     // then made a plain value, so what is assigned below goes first and calls what was there.
@@ -409,8 +397,7 @@ export const customChronology: Addon<CustomChronologyOptions, Id> = defineAddon<
 
           return undefined;
         };
-        // NOTE: A code that isn't a string is none.
-        const code = typeof own.monthCode === "string" ? own.monthCode : "";
+        const code = own.monthCode ?? "";
         const month =
           (code && (find(code) ?? find(code.replace(/L$/, "")))) || Math.min(own.month, length);
 
@@ -533,11 +520,7 @@ export const customChronology: Addon<CustomChronologyOptions, Id> = defineAddon<
 
       const { y } = instance;
 
-      try {
-        return calendar.inLeapYear?.(y) === true;
-      } catch {
-        return false;
-      }
+      return calendar.inLeapYear?.(y) === true;
     };
 
     const daysInMonth = previous("daysInMonth");
@@ -561,11 +544,7 @@ export const customChronology: Addon<CustomChronologyOptions, Id> = defineAddon<
       const own = fieldsOf(this, calendar);
       const code = own?.monthCode;
 
-      return own
-        ? typeof code === "string"
-          ? code
-          : `M${String(this.M + 1).padStart(2, "0")}`
-        : "";
+      return own ? (code ?? `M${String(this.M + 1).padStart(2, "0")}`) : "";
     };
 
     hooks.names = (instance, type, style, withDay, locale) => {
@@ -573,24 +552,17 @@ export const customChronology: Addon<CustomChronologyOptions, Id> = defineAddon<
 
       if (!calendar) return before.names?.(instance, type, style, withDay, locale);
 
-      let name: string | undefined;
-
-      try {
-        const own = fieldsOf(instance, calendar);
-        const names = calendar.names?.(locale);
-
-        name =
-          type === "era"
-            ? names?.eras?.[own?.era ?? ""]
-            : (style === "short" && names?.monthsShort ? names.monthsShort : names?.months)?.[
-                instance.M
-              ];
-      } catch {
-        // NOTE: No name, below.
-      }
+      const own = fieldsOf(instance, calendar);
+      const names = calendar.names?.(locale);
+      const name =
+        type === "era"
+          ? names?.eras?.[own?.era ?? ""]
+          : (style === "short" && names?.monthsShort ? names.monthsShort : names?.months)?.[
+              instance.M
+            ];
 
       // NOTE: Never `Intl`'s, it ignores a calendar it doesn't know (the locale's own is used).
-      return typeof name === "string" ? name : type === "month" ? String(instance.M + 1) : "";
+      return name ?? (type === "month" ? String(instance.M + 1) : "");
     };
 
     // NOTE: The era year, the year by default.
@@ -612,15 +584,9 @@ export const customChronology: Addon<CustomChronologyOptions, Id> = defineAddon<
     // NOTE: Core counts years as months over 12, a calendar's years have their own months. The exact
     // difference (the `precise-diff` addon's `exact` option, ignored without it) counts ISO years.
     prototype.diff = function (this: Instance, that, unit, how) {
-      let float: boolean | undefined;
-      let exact: boolean | undefined;
-
-      // NOTE: Options that can't be read (a revoked proxy, a trap that throws) are ignored.
-      try {
-        ({ float, exact } = how && typeof how === "object" ? how : { float: how });
-      } catch {
-        // NOTE: Nothing set.
-      }
+      const { float, exact } = <{ float?: boolean; exact?: boolean }>(
+        (how && typeof how === "object" ? how : { float: how })
+      );
       // NOTE: The milliseconds from the other instance, `NaN` for an invalid pair.
       const gap =
         !!pick(this.$k) && !exact && factory.$.unit(<string>unit) === "y"

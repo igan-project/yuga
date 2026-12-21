@@ -13,7 +13,6 @@ const yuga = base.with(diff, locales, format);
 const zoned = (wall: string, zone: string) =>
   yuga(Temporal.PlainDateTime.from(wall).toZonedDateTime(zone));
 import * as arb from "./arbitraries.js";
-import { unreadableValues } from "./helpers.js";
 
 const units = ["ms", "s", "m", "h", "d", "w", "M", "Q", "y"] as const;
 
@@ -673,17 +672,6 @@ describe("diff", () => {
   });
 });
 
-describe("diff with a value that can't be read", () => {
-  it("is NaN and never throws, in any unit", () => {
-    const anchor = yuga("2024-05-15T10:00:00Z");
-
-    for (const value of unreadableValues() as never[]) {
-      expect(anchor.diff(value)).toBeNaN();
-      expect(anchor.diff(value, "month", true)).toBeNaN();
-    }
-  });
-});
-
 describe("diff without the precise-diff addon", () => {
   it("should ignore the exact option", () => {
     const a = yuga("2024-03-31");
@@ -705,39 +693,11 @@ describe("diff without the precise-diff addon", () => {
   });
 });
 
-describe("diff options that can't be read", () => {
-  it("are ignored, and options on a prototype are honoured", () => {
+describe("diff options", () => {
+  it("honours options on a prototype", () => {
     const a = yuga("2024-05-15T10:00:00Z");
     const b = yuga("2024-01-01T00:00:00Z");
-
-    // NOTE: A function is no options object, it is a truthy `float` as it was.
-    for (const value of unreadableValues() as never[]) {
-      expect(() => a.diff(b, "day", value)).not.toThrow();
-    }
-
-    for (const value of (unreadableValues() as never[]).filter(
-      (item) => typeof item === "object"
-    )) {
-      expect(a.diff(b, "day", value)).toBe(a.diff(b, "day"));
-    }
 
     expect(a.diff(b, "day", Object.create({ float: true }))).toBe(a.diff(b, "day", true));
-  });
-});
-
-describe("diff options that throw on one key", () => {
-  it("are ignored", () => {
-    const a = yuga("2024-05-15T10:00:00Z");
-    const b = yuga("2024-01-01T00:00:00Z");
-    const options = new Proxy(
-      {},
-      {
-        get() {
-          throw new Error("float");
-        },
-      }
-    );
-
-    expect(a.diff(b, "day", options)).toBe(a.diff(b, "day"));
   });
 });

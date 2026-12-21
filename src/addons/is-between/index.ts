@@ -51,10 +51,8 @@ export const isBetween: Addon<undefined, Id> = defineAddon<undefined, Id>(
         open ? this.isBefore(x, unit) : !this.isAfter(x, unit);
       const from = $.epoch(a);
       const to = $.epoch(b);
-      // NOTE: Anything but a string is `"()"`.
-      const text = typeof inclusivity === "string" ? inclusivity : "()";
-      const openFrom = text[0] === "(";
-      const openTo = text[1] === ")";
+      const openFrom = inclusivity[0] === "(";
+      const openTo = inclusivity[1] === ")";
 
       // NOTE: An unknown unit is false (`!isBefore` would be true): one the core doesn't know is
       // known when an addon compares by it (a `"decade"`, an instance is the same as

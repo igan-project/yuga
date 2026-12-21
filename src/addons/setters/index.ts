@@ -83,17 +83,12 @@ declare module "yugajs" {
  * inlined into it V8 would run out of its inlining budget (and `set` is behind every unit setter).
  */
 const setBy = (instance: yuga.Yuga, values: object | null): yuga.Yuga | undefined => {
-  // NOTE: An object that can't be read (a revoked proxy, a trap that throws) is an invalid date.
-  try {
-    return (
-      classOf(instance)
-        .$.handlers.get(<object>values?.constructor)
-        // NOTE: `never`, the handlers of every class share one signature (`yuga.$.handlers`).
-        ?.set?.(instance, <never>values)
-    );
-  } catch {
-    return classOf(instance).create(NaN, instance.$z, instance.$l, instance.$k);
-  }
+  return (
+    classOf(instance)
+      .$.handlers.get(<object>values?.constructor)
+      // NOTE: `never`, the handlers of every class share one signature (`yuga.$.handlers`).
+      ?.set?.(instance, <never>values)
+  );
 };
 
 /**
@@ -122,7 +117,7 @@ export const setters: Addon<undefined, "setters"> = defineAddon<undefined, "sett
 
       const unit = shortUnit(uglyUnit);
 
-      // NOTE: A bigint is its number, a value that isn't one (a symbol) is `NaN`, an invalid instance.
+      // NOTE: A bigint is its number.
       value = toNumber(value);
 
       // NOTE: Moving by the difference is the same as setting: fractional weeks are rounded the same

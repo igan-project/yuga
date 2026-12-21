@@ -136,11 +136,10 @@ export const createFormat = (): {
   /**
    * Adds (or replaces) a format token, see `yuga.$.formatToken`, and returns the one it replaced
    * (`null` for none). Templates compiled before it are dropped, they may have read the token as
-   * literal text. An empty name (it would match everywhere), one that isn't a string or a formatter
-   * that isn't a function adds nothing.
+   * literal text. An empty name (it would match everywhere) adds nothing.
    */
   const formatToken = (token: string, formatter: Token, isInDate?: boolean): Token | null => {
-    if (!token || typeof token !== "string" || typeof formatter !== "function") return null;
+    if (!token) return null;
 
     // NOTE: The regex is built before the token is stored, a name that can't be compiled (too long
     // for a regex) leaves the tokens as they were (a replaced token is in the alternation twice, the

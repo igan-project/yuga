@@ -159,23 +159,6 @@ describe("Units", () => {
     expect(yuga(null).get("year")).toBeNaN();
   });
 
-  it("should have no unit for anything but a string", () => {
-    // NOTE: Day.js reads `String` of it, `["isoWeek"]` would be a locale's week (`"week"`).
-    for (const value of [["day"], ["isoWeek"], { toString: () => "day" }, 1, Symbol("day")]) {
-      expect(yuga.$.unit(<never>value)).toBeNull();
-      expect(
-        yuga("2024-05-15")
-          .startOf(<never>value)
-          .isValid()
-      ).toBe(false);
-      expect(
-        yuga("2024-05-15")
-          .add(1, <never>value)
-          .isValid()
-      ).toBe(false);
-    }
-  });
-
   it("should bound the memo and never memoise unknown units", () => {
     expect(memo["Nope"]).toBeUndefined();
     expect(yuga.$.unit(<Types.Unit>"Nope")).toBeNull();
