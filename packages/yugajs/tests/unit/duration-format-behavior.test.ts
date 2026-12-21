@@ -137,11 +137,19 @@ describe("duration format", () => {
     expect(format(hour, "[x] ")).toBe("x ");
   });
 
-  it("Should write an invalid or infinite duration as zero", () => {
-    expect(yuga.duration(Number.NaN).format()).toBe("0 seconds");
-    expect(yuga.duration("nonsense").format("h:mm", undefined, { trim: false })).toBe("0:00");
-    expect(yuga.duration(Infinity).format("s", undefined, { minValue: 1 })).toBe("0");
-    expect(yuga.duration(Number.NaN).format("s [s]", undefined, { minValue: 1 })).toBe("0 s");
+  it("Should write an invalid or infinite duration as Invalid Duration", () => {
+    // NOTE: Not moment-duration-format's zero: an invalid duration has no size, `format()` of the
+    // duration addon says the same.
+    expect(yuga.duration(Number.NaN).format()).toBe("Invalid Duration");
+    expect(yuga.duration("nonsense").format("h:mm", undefined, { trim: false })).toBe(
+      "Invalid Duration"
+    );
+    expect(yuga.duration(Infinity).format("s", undefined, { minValue: 1 })).toBe(
+      "Invalid Duration"
+    );
+    expect(yuga.duration(Number.NaN).format("s [s]", undefined, { minValue: 1 })).toBe(
+      "Invalid Duration"
+    );
   });
 
   it("Should write a negative duration with one sign", () => {
