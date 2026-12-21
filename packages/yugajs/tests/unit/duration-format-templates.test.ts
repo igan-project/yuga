@@ -345,11 +345,11 @@ describe("duration format (moment-duration-format's templates)", () => {
       expect(unsigned(actual)).toBe(unsigned(expected));
     });
 
-    test.prop(
-      [fc.oneof(short, fc.constantFrom(Number.NaN, 0, 1, 1e3, 6e4, hour, day, 7 * day)), settings],
-      { numRuns: 600 }
-    )("Should write the default template the same", (ms, options) => {
-      // NOTE: A day or more has the last unit trimmed (`"both"`) by the template, so it's in hours.
+    test.prop([fc.oneof(short, fc.constantFrom(0, 1, 1e3, 6e4, hour, day, 7 * day)), settings], {
+      numRuns: 600,
+    })("Should write the default template the same", (ms, options) => {
+      // NOTE: No `NaN`: moment-duration-format writes zero for it, yuga "Invalid Duration".
+      // A day or more has the last unit trimmed (`"both"`) by the template, so it's in hours.
       const whole = Math.abs(ms) >= day ? Math.round(ms / hour) * hour : ms;
       const { expected, actual } = both(calm(whole, undefined, 0), undefined, [keeping(options)]);
 

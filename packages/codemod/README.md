@@ -150,7 +150,8 @@ a static pattern can find:
 - `dayjs(input, "format")`: the literal text of a format has to match.
 - `tz.setDefault(zone)`, `isToday()` and its siblings on a `tz`/`utc` instance, `offsetName()`
   (throws on invalid).
-- `dayjs.duration("-P1D")` (negative), `duration.format()`, `weeks()` / `isoWeeks()`,
+- `dayjs.duration("-P1D")` (negative), `dayjs.duration("text")` that isn't ISO 8601 (an invalid
+  duration, Day.js gives zero), `duration.format()`, `weeks()` / `isoWeeks()`,
   `localeData().longDateFormat(...)`, `updateLocale(...)`.
 - `dayjs(10n)`: a BigInt needs the `inputs` addon, and is invalid without it.
 - Day.js internals: `.$d`, `.$L`, `.$u`, `.$utils`...
