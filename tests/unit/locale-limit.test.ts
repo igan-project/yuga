@@ -1,5 +1,6 @@
 // cspell:ignore unstub
-import { yuga } from "@/index.js";
+import { locales } from "@/addons/locales/index.js";
+import { yuga as base } from "@/index.js";
 import { afterAll, describe, expect, it, vi } from "vitest";
 
 /**
@@ -12,6 +13,8 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 const node = Boolean(
   (<{ process?: { versions?: { node?: string } } }>globalThis).process?.versions?.node
 );
+
+const yuga = base.with(locales);
 
 describe("the limit of locales built out of Intl", { shuffle: false }, () => {
   const pirate: yuga.Locale = { ...yuga.en, name: "pirate", weekStart: 1 };
@@ -30,7 +33,11 @@ describe("the limit of locales built out of Intl", { shuffle: false }, () => {
     vi.resetModules();
     warn.mockClear();
 
-    const { yuga: fresh } = await import("@/index.js");
+    const [{ yuga: core }, { locales: addon }] = await Promise.all([
+      import("@/index.js"),
+      import("@/addons/locales/index.js")
+    ]);
+    const fresh = core.with(addon);
 
     for (let index = 0; index < count; index += 1) fresh.locale(`en-x-u${index}`, undefined, true);
 

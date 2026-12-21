@@ -1,9 +1,11 @@
+import { diff } from "yugajs/addons/diff";
 import utc from "dayjs/plugin/utc.js";
 import timezone from "dayjs/plugin/timezone.js";
 import { describe, test } from "vitest";
 import { batch, compare, dateFns, fixtures, instances, libraries } from "./libraries.js";
 
-const { yuga, DateTime, dayjs, moment } = libraries;
+const { yuga: base, DateTime, dayjs, moment } = libraries;
+const yuga = base.with(diff);
 const {
   TZDate,
   differenceInDays,
@@ -19,8 +21,11 @@ const { date, monthEnd, zone } = fixtures;
 for (const plugin of [utc, timezone]) dayjs.extend(plugin);
 
 describe("Diff", () => {
-  const [yugaDate, dayjsDate, luxonDate, momentDate] = instances(date);
-  const [yugaEnd, dayjsEnd, luxonEnd, momentEnd] = instances(monthEnd);
+  // NOTE: `instances` builds yugajs from the factory without the `diff` addon, these two come from `yuga`.
+  const [, dayjsDate, luxonDate, momentDate] = instances(date);
+  const [, dayjsEnd, luxonEnd, momentEnd] = instances(monthEnd);
+  const yugaDate = yuga(date);
+  const yugaEnd = yuga(monthEnd);
 
   test(
     "milliseconds (×100)",

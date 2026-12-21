@@ -2,6 +2,7 @@
 // oracle: every day of three centuries, samples across the whole range of dates, and properties of
 // what moves through months and years (add, set, startOf, endOf, diff) anywhere in the range.
 import { chronology } from "@/addons/chronology/index.js";
+import { diff } from "@/addons/diff/index.js";
 import { dayOfYear } from "@/addons/day-of-year/index.js";
 import { isLeapYear } from "@/addons/is-leap-year/index.js";
 import { yuga as base } from "@/index.js";
@@ -10,7 +11,7 @@ import * as fc from "fast-check";
 import { afterEach, describe, expect, it } from "vitest";
 import * as arb from "./arbitraries.js";
 
-const yuga = base.with(dayOfYear, isLeapYear, chronology);
+const yuga = base.with(dayOfYear, isLeapYear, chronology, diff);
 
 afterEach(() => {
   yuga.chronology("iso8601");

@@ -1,3 +1,6 @@
+import { diff } from "@/addons/diff/index.js";
+import { locales } from "@/addons/locales/index.js";
+import { zoneNames } from "@/addons/zone-names/index.js";
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 import { inputs } from "@/addons/inputs/index.js";
 import { type yuga as Types, yuga as base } from "@/index.js";
@@ -10,7 +13,7 @@ import { describe, expect, it, vi } from "vitest";
 import * as arb from "./arbitraries.js";
 import { temporalCache as cache } from "./helpers.js";
 
-const yuga = base.with(customParseFormat, inputs);
+const yuga = base.with(customParseFormat, inputs, diff, locales, zoneNames);
 // NOTE: The class of the factory's instances, the root class has none of its addons.
 const Yuga = <Types.YugaClass>yuga().constructor;
 

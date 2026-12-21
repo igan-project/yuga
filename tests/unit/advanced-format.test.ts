@@ -1,4 +1,5 @@
 import { advancedFormat } from "@/addons/advanced-format/index.js";
+import { locales } from "@/addons/locales/index.js";
 import { weeks } from "@/addons/weeks/index.js";
 import { yuga as base } from "@/index.js";
 import dayjs from "dayjs";
@@ -18,7 +19,7 @@ dayjs.extend(weekOfYear);
 dayjs.extend(weekYear);
 dayjs.extend(advancedFormatPlugin);
 // NOTE: `w` and `W` (Day.js's `weekOfYear` and `isoWeek` plugins).
-const yuga = base.with(advancedFormat, weeks);
+const yuga = base.with(advancedFormat, weeks, locales);
 
 const custom = (ordinal: base.Locale["ordinal"]): base.Locale => ({
   name: "wo-custom",

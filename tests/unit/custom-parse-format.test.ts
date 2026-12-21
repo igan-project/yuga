@@ -1,5 +1,6 @@
 // cspell:ignore pagi siang malam
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
+import { locales } from "@/addons/locales/index.js";
 import { weeks } from "@/addons/weeks/index.js";
 import { localizedFormat } from "@/addons/localized-format/index.js";
 import { yuga as base } from "@/index.js";
@@ -33,7 +34,7 @@ describe("core without custom-parse-format", () => {
     () => base("2024-05-15T10:20:30Z", "YYYY-MM-DDTHH:mm:ssZ"),
   ].map((create) => read(create()));
   const kept = [
-    base("15 mai 2024", "D MMMM YYYY", "fr").locale(),
+    base.with(locales)("15 mai 2024", "D MMMM YYYY", "fr").locale(),
     base.utc("2024-05-15", "YYYY-MM-DD").tz(),
     base.tz("2024-05-15", "YYYY-MM-DD", "Asia/Tokyo").tz(),
   ];
@@ -99,7 +100,7 @@ describe("core without custom-parse-format", () => {
   });
 });
 
-const yuga = base.with(customParseFormat);
+const yuga = base.with(customParseFormat, locales);
 
 /**
  * A parse token of a week of `length` digits, counted from January 1st.

@@ -1,10 +1,18 @@
-import { Yuga, yuga } from "@/index.js";
+import { diff } from "@/addons/diff/index.js";
+import { locales } from "@/addons/locales/index.js";
+import { yuga as base } from "@/index.js";
 import dayjs from "dayjs";
 import { test } from "@fast-check/vitest";
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
+
+const yuga = base.with(diff, locales);
+
+// NOTE: Wall-clock values in a time zone other than the system's, as the shared helper but built by
+// the factory that has `diff`.
+const zoned = (wall: string, zone: string) =>
+  yuga(Temporal.PlainDateTime.from(wall).toZonedDateTime(zone));
 import * as arb from "./arbitraries.js";
-import { zoned } from "./helpers.js";
 
 const units = ["ms", "s", "m", "h", "d", "w", "M", "Q", "y"] as const;
 
@@ -315,6 +323,20 @@ const monthsExpected: [number, number][][][] = [
     ],
   ],
 ];
+
+describe("the diff addon", () => {
+  it("should leave a factory without it with no diff", () => {
+    expect("diff" in base(0)).toBe(false);
+    expect("diff" in base.with(locales)(0)).toBe(false);
+  });
+
+  it("should give the factory that has it diff", () => {
+    const withDiff = base.with(diff);
+
+    expect("diff" in withDiff(0)).toBe(true);
+    expect(withDiff("2024-05-15").diff("2024-05-14", "day")).toBe(1);
+  });
+});
 
 describe("diff", () => {
   describe("Day.js units over Temporal's zones", () => {

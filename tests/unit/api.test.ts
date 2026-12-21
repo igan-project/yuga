@@ -1,3 +1,5 @@
+import { diff } from "@/addons/diff/index.js";
+import { locales } from "@/addons/locales/index.js";
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 import { duration } from "@/addons/duration/index.js";
 import { durationFormat } from "@/addons/duration-format/index.js";
@@ -33,7 +35,7 @@ const node = Boolean(
   (<{ process?: { versions?: { node?: string } } }>globalThis).process?.versions?.node
 );
 
-const yuga = base.with(customParseFormat, inputs);
+const yuga = base.with(customParseFormat, inputs, diff, locales);
 
 // NOTE: `customParseFormat` is the Day.js plugin yuga's format parsing follows.
 dayjs.extend(customParseFormatPlugin);
@@ -259,7 +261,7 @@ describe("augment", () => {
         (Class) => {
           const prototype = <Record<string, unknown>>(<unknown>Class.prototype);
 
-          for (const name of ["add", "subtract", "diff", "daysInMonth", "format", "toString"])
+          for (const name of ["add", "subtract", "daysInMonth", "format", "toString"])
             prototype[name] = () => `core ${name}`;
         },
         { warn: false }
@@ -275,7 +277,6 @@ describe("augment", () => {
         expect(date["add"]!(1, "day")).toBe("core add");
         expect(date["add"]!(factory.duration(1, "day"))).toBe("core add");
         expect(date["subtract"]!(1, "day")).toBe("core subtract");
-        expect(date["diff"]!(factory("2024-05-16"))).toBe("core diff");
         expect(date["daysInMonth"]!()).toBe("core daysInMonth");
         expect(date["format"]!()).toBe("core format");
         expect(date["toString"]!()).toBe("core toString");
@@ -292,7 +293,6 @@ describe("augment", () => {
       (Class) => {
         const prototype = <Record<string, unknown>>(<unknown>Class.prototype);
 
-        prototype["diff"] = () => "core diff";
         prototype["daysInMonth"] = () => "core daysInMonth";
       },
       { warn: false }
@@ -305,7 +305,6 @@ describe("augment", () => {
         (<unknown>factory("2024-05-15"))
       );
 
-      expect(date["diff"]!(factory("2024-05-16"), "year")).toBe("core diff");
       expect(date["daysInMonth"]!()).toBe("core daysInMonth");
     }
   });
@@ -670,7 +669,7 @@ describe("with", () => {
   });
 
   it("compares across factories, and every instance is a yuga", () => {
-    const first = base.with(isLeapYear);
+    const first = base.with(isLeapYear, diff);
     const second = base.with(isDST);
     const a = first("2024-05-15T10:00:00Z");
     const b = second("2024-05-16T10:00:00Z");
@@ -686,7 +685,7 @@ describe("with", () => {
   });
 
   it("returns the instances of the receiver's factory, and moves an instance with the factory call", () => {
-    const first = base.with(isLeapYear);
+    const first = base.with(isLeapYear, diff);
     const second = base.with(isDST);
     const a = first("2024-05-15T10:00:00Z");
     const moved = second(a);

@@ -1,6 +1,7 @@
 // NOTE: `diff(…, { exact: true })` in days, weeks, months, quarters and years against Temporal's
 // `until(…).total({ unit, relativeTo })`, the oracle: random pairs of epochs anywhere in the range,
 // pairs a few days or months apart, DST days, month ends, and the ends of the range.
+import { diff } from "@/addons/diff/index.js";
 import { chronology } from "@/addons/chronology/index.js";
 import { yuga as base } from "@/index.js";
 import { test } from "@fast-check/vitest";
@@ -9,7 +10,7 @@ import { Temporal as Oracle } from "temporal-polyfill/implementation";
 import { describe, expect, it, vi } from "vitest";
 import * as arb from "./arbitraries.js";
 
-const yuga = base.with(chronology);
+const yuga = base.with(chronology, diff);
 
 const units = ["day", "week", "month", "quarter", "year"] as const;
 

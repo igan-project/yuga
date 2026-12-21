@@ -1,5 +1,7 @@
 import { businessDays } from "@/addons/business-days/index.js";
 import { chronology } from "@/addons/chronology/index.js";
+import { diff } from "@/addons/diff/index.js";
+import { locales } from "@/addons/locales/index.js";
 import { yuga as base, type yuga as yugaType } from "@/index.js";
 import { fc, test } from "@fast-check/vitest";
 import moment from "moment";
@@ -22,7 +24,7 @@ type Locale = yugaType.Locale<"businessDays">;
 const configured = base.with(businessDays, {
   holidays: ["2024-12-25", base.tz("2024-12-26T23:30", "Asia/Tokyo")],
 });
-const yuga = configured;
+const yuga = configured.with(diff, locales);
 
 let names = 0;
 

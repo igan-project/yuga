@@ -10,7 +10,7 @@ const { env } = (globalThis as unknown as { process: { env: Record<string, strin
 const zone = env["TZ"];
 
 /**
- * A yugajs of each test's own (with custom-parse-format): it reads the system's time zone once, on
+ * A yugajs of each test's own (with custom-parse-format and the diff and locales addons): it reads the system's time zone once, on
  * first use, so each test sets `TZ` before its module reads it.
  */
 let yuga: typeof Yuga;
@@ -19,7 +19,9 @@ describe("DST in the system's time zone", () => {
   beforeEach(async () => {
     vi.resetModules();
     const { customParseFormat } = await import("@/addons/custom-parse-format/index.js");
-    yuga = (await import("@/index.js")).yuga.with(customParseFormat);
+    const { diff } = await import("@/addons/diff/index.js");
+    const { locales } = await import("@/addons/locales/index.js");
+    yuga = (await import("@/index.js")).yuga.with(customParseFormat, diff, locales);
   });
 
   afterEach(() => {

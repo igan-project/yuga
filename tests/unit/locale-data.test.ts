@@ -1,3 +1,4 @@
+import { locales as localesAddon } from "@/addons/locales/index.js";
 // cspell:ignore Januar
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 import { localizedFormat } from "@/addons/localized-format/index.js";
@@ -12,7 +13,7 @@ import dayjsLocalizedFormat from "dayjs/plugin/localizedFormat.js";
 import dayjsUpdateLocale from "dayjs/plugin/updateLocale.js";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-const yuga = base.with(customParseFormat, localizedFormat, localeData);
+const yuga = base.with(localesAddon, customParseFormat, localizedFormat, localeData);
 
 dayjs.extend(dayjsLocalizedFormat);
 dayjs.extend(dayjsLocaleData);
@@ -431,8 +432,8 @@ describe("Mutation gaps of longDateFormat and meridiem", () => {
 
 describe("Factories", () => {
   it("should read the locale of the factory the data was made by", () => {
-    const first = base.with(localeData);
-    const second = base.with(localeData);
+    const first = base.with(localesAddon, localeData);
+    const second = base.with(localesAddon, localeData);
 
     first.locale("fr");
     second.locale("de");

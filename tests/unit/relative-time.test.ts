@@ -1,3 +1,4 @@
+import { locales } from "@/addons/locales/index.js";
 // cspell:ignore heures heure Stunden dans mois demain hier dernier gestern Wochen
 import { relativeTime, type RelativeTimeThreshold } from "@/addons/relative-time/index.js";
 import { relativeWords, unitWords } from "@/helpers/index.js";
@@ -8,7 +9,7 @@ import dayjsRelativeTime from "dayjs/plugin/relativeTime.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { checkRatio } from "./helpers.js";
 
-const yuga = root.with(relativeTime);
+const yuga = root.with(locales, relativeTime);
 const Class = <typeof Yuga>yuga().constructor;
 dayjs.extend(dayjsRelativeTime);
 

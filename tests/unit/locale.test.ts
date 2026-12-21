@@ -1,7 +1,8 @@
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
+import { locales as localesAddon } from "@/addons/locales/index.js";
 // cspell:disable -- Month, weekday and meridiem names in other languages.
 import { type yuga as Types, yuga as base } from "@/index.js";
-import { en, locale, locales } from "@/locale.js";
+import { en, locale as resolve, locales } from "@/locale.js";
 import dayjs from "dayjs";
 import ar from "dayjs/locale/ar.js";
 import cs from "dayjs/locale/cs.js";
@@ -28,7 +29,11 @@ import "moment/locale/uk.js";
 import { afterEach, describe, expect, it } from "vitest";
 import { checkRatio } from "./helpers.js";
 
-const yuga = base.with(customParseFormat);
+const yuga = base.with(localesAddon, customParseFormat);
+
+// NOTE: The module's `locale` with the resolver of the `locales` addon, the one `yuga.locale` passes.
+const locale = (preset?: string | Types.Locale, object?: Types.Locale) =>
+  resolve(preset, object, yuga.$.resolveLocale);
 
 // NOTE: `Do` is a token of Day.js's `advancedFormat` plugin, parsing formats its `customParseFormat`.
 dayjs.extend(advancedFormat);
@@ -163,7 +168,7 @@ describe("locale", () => {
   });
 
   it("should set the locale of a factory only", () => {
-    const other = base.with(customParseFormat);
+    const other = base.with(localesAddon, customParseFormat);
 
     expect(yuga.locale("fr")).toBe("fr");
     expect(yuga.locale()).toBe("fr");

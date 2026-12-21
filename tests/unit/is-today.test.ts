@@ -1,8 +1,9 @@
 import { isToday } from "@/addons/is-today/index.js";
+import { locales } from "@/addons/locales/index.js";
 import { yuga as base } from "@/index.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const yuga = base.with(isToday);
+const yuga = base.with(isToday, locales);
 
 afterEach(() => {
   vi.useRealTimers();

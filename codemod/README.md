@@ -30,14 +30,15 @@ imports it:
 ```ts
 // src/yuga.ts, generated
 import { yuga as base } from "yugajs";
-import { duration, inputs, relativeTime } from "yugajs/addons";
+import { diff, duration, inputs, relativeTime } from "yugajs/addons";
 
-export const yuga = base.with(duration, inputs).with(relativeTime, { thresholds: [] });
+export const yuga = base.with(diff, duration, inputs).with(relativeTime, { thresholds: [] });
 ```
 
 - The `extend` calls of every file, in order, become the module: the addons once each (the three
   `arraySupport`, `bigIntSupport`, `objectSupport` plugins are one `inputs`), a plugin with a config
-  gets its own `with`. The original `extend` calls are removed.
+  gets its own `with`. The original `extend` calls are removed. A call to `diff` makes a module even
+  with no `extend`.
 - Every `dayjs` import and `require` in every file is rewritten to import `yuga` from the module,
   with a path computed per file (`./yuga`, `../yuga`). A TypeScript module is imported without
   the extension, a `.js` one with it (Node.js ESM needs it), a `.mts` one as `.mjs` and a `.cts`
@@ -48,8 +49,10 @@ export const yuga = base.with(duration, inputs).with(relativeTime, { thresholds:
 - An unsupported, unofficial or custom plugin can't be moved, the module gets a `// TODO(yuga):`
   line for it and the file a TODO.
 - With no `extend` anywhere and no `--module`, there is no module and files import `yuga` from
-  `yugajs`. With `--module` the module is always written (`export const yuga = base;` for no
-  addons).
+  `yugajs`. With `--module` the module is always written. The module always installs `diff` (a Day.js
+  core method that is an addon in yugajs), `locales` when the code switches a locale by a tag
+  (`dayjs.locale("fr")`, `.locale("fr")`) or imports a Day.js locale, and `zoneNames` for
+  `offsetName()` and the `timezone` plugin.
 - A config is copied as written: if it uses a local variable, the module has to import it.
 
 The codemod is a [jscodeshift](https://github.com/facebook/jscodeshift) transform (`src/transform.ts`,

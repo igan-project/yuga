@@ -1,3 +1,4 @@
+import { locales } from "@/addons/locales/index.js";
 import { chronology } from "@/addons/chronology/index.js";
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 import { iso } from "@/addons/iso/index.js";
@@ -10,7 +11,7 @@ import moment from "moment";
 import { describe, expect, it, onTestFinished } from "vitest";
 import { useSystemZone } from "./helpers.js";
 
-const withZone = base.with(parseZone);
+const withZone = base.with(locales, parseZone);
 const yuga = withZone;
 
 const pad = (value: number) => String(value).padStart(2, "0");

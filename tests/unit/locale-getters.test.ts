@@ -1,5 +1,9 @@
+import { locales as addon } from "@/addons/locales/index.js";
+import { yuga as base } from "@/index.js";
 import { en, locale, locales } from "@/locale.js";
 import { describe, expect, it } from "vitest";
+
+const intl = base.with(addon);
 
 /**
  * A golden record of the lazy getters of `Intl` locales (`getters` of `src/locale.ts`): the keys
@@ -76,7 +80,7 @@ type Loose = Record<string, unknown>;
 const fresh = (name: string): Loose => {
   delete locales[name];
 
-  expect(locale(name)).toBe(name);
+  expect(locale(name, undefined, intl.$.resolveLocale)).toBe(name);
 
   return <Loose>(<unknown>locales[name]);
 };

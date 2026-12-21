@@ -1,4 +1,6 @@
 // cspell:ignore truncx xtrunc
+import { diff } from "@/addons/diff/index.js";
+import { locales } from "@/addons/locales/index.js";
 import { preciseDiff } from "@/addons/precise-diff/index.js";
 import { yuga as core, type yuga as yugaType } from "@/index.js";
 import { test } from "@fast-check/vitest";
@@ -21,7 +23,7 @@ new Function("require", <string>momentPreciseRange)(() => moment);
 dayjs.extend(utc);
 dayjs.extend(dayjsPreciseRange);
 
-const yuga = core.with(preciseDiff);
+const yuga = core.with(preciseDiff, diff, locales);
 
 const moments = <(a: unknown, b: unknown, object?: boolean) => unknown>(
   (<{ preciseDiff: unknown }>(<unknown>moment)).preciseDiff

@@ -1,6 +1,7 @@
 // cspell:ignore rgsa Pago אייר
 import { chronology } from "@/addons/chronology/index.js";
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
+import { diff } from "@/addons/diff/index.js";
 import { dayOfYear } from "@/addons/day-of-year/index.js";
 import { isLeapYear } from "@/addons/is-leap-year/index.js";
 import { localizedFormat } from "@/addons/localized-format/index.js";
@@ -25,7 +26,8 @@ const yuga = base.with(
   customParseFormat,
   chronology,
   relativeTime,
-  preciseDiff
+  preciseDiff,
+  diff
 );
 
 dayjs.extend(jalaliday);
@@ -1889,8 +1891,9 @@ describe("Never throws", () => {
     vi.resetModules();
 
     const { yuga: core } = await import("@/index.js");
+    const { diff: diffAddon } = await import("@/addons/diff/index.js");
     const { chronology: extension } = await import("@/addons/chronology/index.js");
-    const fresh = core.with(extension);
+    const fresh = core.with(extension, diffAddon);
 
     Temporal.PlainDate = throwing;
 

@@ -1,4 +1,5 @@
-import { defineAddon, yuga } from "@/index.js";
+import { locales } from "@/addons/locales/index.js";
+import { defineAddon, yuga as base } from "@/index.js";
 import moment from "moment";
 import "moment/locale/fr.js";
 import { describe, expect, it, onTestFinished } from "vitest";
@@ -16,6 +17,8 @@ const k = ({ h }: { h: number }) => h || 24;
  * removed: each test adds the ones it reads (in any order, `--sequence.shuffle`), and sets back the
  * built-in ones it replaces.
  */
+const yuga = base.with(locales);
+
 describe("yuga.$.formatToken", () => {
   const instance = yuga("2024-05-15T00:30:45");
 
