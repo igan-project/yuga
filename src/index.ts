@@ -124,6 +124,66 @@ const shiftBy = (
     .$.handlers.get(<object>value?.constructor)
     ?.add?.(instance, <never>value, sign) ?? instance.add(toNumber(value) * sign, unit);
 
+// NOTE: perf, the constructor's work is out of the class so the class of a factory made by `with`
+// can be a plain function that calls it: `new` of a derived class was 35% slower in every method
+// that creates an instance (`create` is `new Class`), a function is as fast as core's class.
+const initialize = (
+  instance: Writable,
+  config: yuga.Config | number,
+  zone?: string,
+  localeName?: string,
+  chronology?: string,
+  temporal?: Temporal.ZonedDateTime | null
+): void => {
+  const { $, s } = classOf(instance);
+
+  if (typeof config === "number") {
+    instance.$e = config;
+    instance.$z = zone;
+    instance.$l = localeName ?? s.l;
+    instance.$k = chronology ?? $.calendar.id;
+    instance.$d = temporal;
+    instance.$c = $.calendar.fields?.(instance);
+    instance.$w = undefined;
+
+    return;
+  }
+
+  // NOTE: A `String` object is read as its string, by the same path (the zone of an annotation too).
+  const text = stringObjectValue(config.parsable);
+
+  if (text !== null) config = { ...config, parsable: text };
+
+  zone = $.zone(config);
+  const { parsable } = config;
+
+  // NOTE: The fields are assigned in the same order everywhere, instances share a single shape. An
+  // unknown time zone (`""`, see `zoneIdOf`) is an invalid instance in the default one.
+  instance.$e = zone === "" ? NaN : $.parse(config, zone);
+  instance.$z = zone === "" ? s.z : zone;
+  // NOTE: The locale of the config, with `yugajs/addons/locales` (without it every instance is `en`).
+  instance.$l =
+    (config.locale && $.localeName?.(config.locale)) || (isYuga(parsable) ? parsable.$l : s.l);
+  // NOTE: The global chronology, ISO without `yugajs/addons/chronology`, whose `fields` hook
+  // reads the config's (see `yuga.$.calendar`).
+  instance.$k = $.calendar.id;
+  // NOTE: A parsed zoned date time in the same time zone is its own cache, when it's the same
+  // value the cache would hold: ISO calendar, whole milliseconds.
+  instance.$d = isYuga(parsable)
+    ? parsable.$z === zone
+      ? (<Writable>parsable).$d
+      : undefined
+    : parsable instanceof Temporal.ZonedDateTime &&
+        parsable.timeZoneId === zone &&
+        parsable.calendarId === "iso8601" &&
+        !parsable.microsecond &&
+        !parsable.nanosecond
+      ? parsable
+      : undefined;
+  instance.$c = $.calendar.fields?.(instance, config);
+  instance.$w = undefined;
+};
+
 // NOTE: Addons add methods to `yuga.Yuga` (see `yuga.with`), which the class itself doesn't
 // have, so the class merges with the interface instead of implementing it.
 // oxlint-disable-next-line typescript/no-unsafe-declaration-merging
@@ -269,54 +329,7 @@ export class Yuga {
     chronology?: string,
     temporal?: Temporal.ZonedDateTime | null
   ) {
-    const instance = <Writable>(<unknown>this);
-    const { $, s } = classOf(this);
-
-    if (typeof config === "number") {
-      instance.$e = config;
-      instance.$z = zone;
-      instance.$l = localeName ?? s.l;
-      instance.$k = chronology ?? $.calendar.id;
-      instance.$d = temporal;
-      instance.$c = $.calendar.fields?.(instance);
-      instance.$w = undefined;
-
-      return;
-    }
-
-    // NOTE: A `String` object is read as its string, by the same path (the zone of an annotation too).
-    const text = stringObjectValue(config.parsable);
-
-    if (text !== null) config = { ...config, parsable: text };
-
-    zone = $.zone(config);
-    const { parsable } = config;
-
-    // NOTE: The fields are assigned in the same order everywhere, instances share a single shape. An
-    // unknown time zone (`""`, see `zoneIdOf`) is an invalid instance in the default one.
-    instance.$e = zone === "" ? NaN : $.parse(config, zone);
-    instance.$z = zone === "" ? s.z : zone;
-    // NOTE: The locale of the config, with `yugajs/addons/locales` (without it every instance is `en`).
-    instance.$l =
-      (config.locale && $.localeName?.(config.locale)) || (isYuga(parsable) ? parsable.$l : s.l);
-    // NOTE: The global chronology, ISO without `yugajs/addons/chronology`, whose `fields` hook
-    // reads the config's (see `yuga.$.calendar`).
-    instance.$k = $.calendar.id;
-    // NOTE: A parsed zoned date time in the same time zone is its own cache, when it's the same
-    // value the cache would hold: ISO calendar, whole milliseconds.
-    instance.$d = isYuga(parsable)
-      ? parsable.$z === zone
-        ? (<Writable>parsable).$d
-        : undefined
-      : parsable instanceof Temporal.ZonedDateTime &&
-          parsable.timeZoneId === zone &&
-          parsable.calendarId === "iso8601" &&
-          !parsable.microsecond &&
-          !parsable.nanosecond
-        ? parsable
-        : undefined;
-    instance.$c = $.calendar.fields?.(instance, config);
-    instance.$w = undefined;
+    initialize(<Writable>(<unknown>this), config, zone, localeName, chronology, temporal);
   }
 
   /**
@@ -682,7 +695,25 @@ const make = (Class: typeof Yuga, parent?: typeof Yuga): yuga.Factory => {
     let list = installs;
 
     for (;;) {
-      const Child = class extends Yuga {};
+      // NOTE: The class of the factory, a function the same as `class extends Yuga {}` (the
+      // constructor and the statics are inherited), see `initialize`.
+      const Child = <typeof Yuga>(
+        (<unknown>(
+          function (
+            this: Yuga,
+            config: yuga.Config | number,
+            zone?: string,
+            localeName?: string,
+            chronology?: string,
+            temporal?: Temporal.ZonedDateTime | null
+          ) {
+            initialize(<Writable>(<unknown>this), config, zone, localeName, chronology, temporal);
+          }
+        ))
+      );
+
+      Object.setPrototypeOf(Child, Yuga);
+      Object.setPrototypeOf(Child.prototype, Yuga.prototype);
       const child = make(Child, Class);
       let thrower = -1;
 
