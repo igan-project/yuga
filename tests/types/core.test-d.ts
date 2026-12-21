@@ -569,3 +569,20 @@ yuga.with(inputs)([2024]).isPatchedWeekend() satisfies boolean;
 yuga("2024-05-15").isPatchedNever();
 
 test("core types", () => {});
+
+// A factory is an entry of `with`, and called with a factory it's the same.
+const combinedA = yuga.with(formatAddon);
+const combinedB = yuga.with(isLeapYear);
+const combined: yuga.Factory<"format" | "isLeapYear"> = combinedA.with(combinedB);
+export const combinedDay: yuga.Yuga<"format" | "isLeapYear"> = combined("2024-05-15");
+void combinedA
+  .with(combinedB, isDST, [relativeTime, { rounding: Math.floor }])("2024-05-15")
+  .isDST();
+combinedA.with(combinedB)("2024-05-15").format("YYYY");
+combinedA.with(combinedB)("2024-05-15").isLeapYear();
+combinedA(combinedB)("2024-05-15").isLeapYear();
+combinedA(combinedB)("2024-05-15").format("YYYY");
+// @ts-expect-error -- the instance of the one with fewer addons lacks the other's.
+combinedA.with(combinedA)("2024-05-15").isLeapYear();
+// @ts-expect-error -- an addon with a required config alone is not an entry, a factory is.
+void yuga.with(1);

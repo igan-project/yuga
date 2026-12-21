@@ -567,6 +567,9 @@ prototype.year = function (this: yuga.Yuga) {
   return fieldsOf(this)[0];
 } as never;
 
+// NOTE: The class of each factory, so `with` can read the addons of a factory it's given.
+const classes = new WeakMap<object, typeof Yuga>();
+
 /**
  * Makes a factory on its own class (a subclass of core's, or core's own for the root), with its own
  * hooks, settings and format tokens.
@@ -637,10 +640,12 @@ const make = (Class: typeof Yuga, parent?: typeof Yuga): yuga.Factory => {
       preset?: string | yuga.Locale | boolean,
       strict?: boolean
     ): yuga.Yuga =>
-      typeof options === "object" && !Array.isArray(options)
-        ? new Class({ ...options, parsable })
-        : ((isUndefined(options) && isUndefined(preset) ? plain(parsable) : undefined) ??
-          build(parsable, options, preset, strict)))
+      classes.has(<object>parsable)
+        ? <never>yuga.with(<never>parsable)
+        : typeof options === "object" && !Array.isArray(options)
+          ? new Class({ ...options, parsable })
+          : ((isUndefined(options) && isUndefined(preset) ? plain(parsable) : undefined) ??
+            build(parsable, options, preset, strict)))
   );
 
   // NOTE: A factory made by `with` finds the members `augment` adds to the root one, its own win.
@@ -650,6 +655,7 @@ const make = (Class: typeof Yuga, parent?: typeof Yuga): yuga.Factory => {
   Class.s = settings;
   Class.f = yuga;
   Class.a = [];
+  classes.set(yuga, Class);
   Class.create = (epoch, zone, localeName, chronology, temporal) =>
     new Class(epoch, zone, localeName, chronology, temporal);
 
@@ -681,6 +687,18 @@ const make = (Class: typeof Yuga, parent?: typeof Yuga): yuga.Factory => {
 
     for (const entry of args)
       try {
+        // NOTE: A factory is its addons with their configs, in order, as if given as tuples.
+        const factory = classes.get(<object>entry);
+
+        if (factory) {
+          for (const [addon, config] of factory.a) {
+            pairs.push([addon, config]);
+            explicit.set(addon, config);
+          }
+
+          continue;
+        }
+
         const [addon, config] = Array.isArray(entry) ? entry : [entry];
 
         pairs.push([addon, config]);
@@ -1188,6 +1206,15 @@ declare namespace yuga {
      */
     (parsable?: Parsable<Ids>): Yuga<Ids>;
     /**
+     * A factory given to a factory combines them, the same as `with(factory)`: a new factory with
+     * the addons of both (the given one's configs win), or this one when nothing is new. An addon
+     * or any other function is no factory, it's parsed (an invalid instance).
+     *
+     * @example
+     *   const both = yuga.with(format)(yuga.with(isLeapYear));
+     */
+    <F extends Factory<string>>(factory: F): Factory<Ids | FactoryIds<F>>;
+    /**
      * Create an instance from a string in a format (Day.js's `customParseFormat`), and optionally
      * in a locale (for the names of months and weekdays, and the instance's locale).
      *
@@ -1312,6 +1339,10 @@ declare namespace yuga {
      *   own type. A bare object (the old `with(addon, config)`) is a type error and is ignored at
      *   runtime, it never throws. Tuples and bare addons mix in any number of them, and the
      *   factory's type has every addon's.
+     * - A factory is an entry too, `a.with(b)`: b's addons are installed after a's, each with the
+     *   config it has in b (the later one wins, as with tuples), the same as
+     *   `yuga.with(addonA).with(addonB)`. It mixes with addons and tuples: `a.with(b, [tz, { zone:
+     *   "UTC" }])`. Calling a factory with a factory (`a(b)`) does the same.
      * - Installing an addon again with the same config object (`===`) returns the factory itself, a
      *   different one replaces the config in the new factory only. That includes no config:
      *   `f.with(a)` on a factory that has `a` with a config gives a child with the default config.
@@ -1351,6 +1382,7 @@ declare namespace yuga {
    * tuple, and the config is checked against the type of that addon.
    */
   export type WithEntry<C, Added extends string = never> =
+    | Factory<string>
     | Addon<undefined, Added>
     | readonly [addon: Addon<undefined, Added>]
     | readonly [addon: Addon<C, Added>, config: Exclude<C, undefined>];
@@ -1361,6 +1393,7 @@ declare namespace yuga {
    * What `with` takes before each entry is checked: any addon, or a tuple of one with a config.
    */
   type AnyWithEntry =
+    | Factory<string>
     | AnyAddon
     | readonly [addon: AnyAddon]
     | readonly [addon: AnyAddon, config: unknown];
@@ -1381,14 +1414,23 @@ declare namespace yuga {
     : unknown;
 
   /**
+   * The ids of a factory.
+   */
+  type FactoryIds<F> = F extends { readonly [idsOf]?: infer M }
+    ? keyof NonNullable<M> & string
+    : never;
+
+  /**
    * The ids an entry of `with` adds, of any number of entries.
    */
   type WithIds<Entry> = Entry extends unknown
-    ? (Entry extends readonly [infer A, ...unknown[]] ? A : Entry) extends {
-        readonly $ids?: readonly (infer Id extends string)[];
-      }
-      ? Id
-      : never
+    ? Entry extends Factory<string>
+      ? FactoryIds<Entry>
+      : (Entry extends readonly [infer A, ...unknown[]] ? A : Entry) extends {
+            readonly $ids?: readonly (infer Id extends string)[];
+          }
+        ? Id
+        : never
     : never;
 
   /**

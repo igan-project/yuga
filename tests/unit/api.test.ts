@@ -1509,3 +1509,133 @@ describe("Methods", () => {
     );
   });
 });
+
+const from = (factory: { (parsable?: never): unknown }) =>
+  (<{ (p: string): { from(o: string): string } }>(<unknown>factory))("2024-05-15T10:00:00Z").from(
+    "2024-05-15T11:40:00Z"
+  );
+const configsOf = (factory: typeof base) =>
+  (<{ a: readonly (readonly [unknown, unknown])[] }>(<unknown>factory("2024-01-01").constructor)).a;
+
+describe("combining factories", () => {
+  const floor = { rounding: Math.floor };
+  const ceil = { rounding: Math.ceil };
+  it("with(factory) has the addons of both, as the two built in a row", () => {
+    const a = base.with(isLeapYear);
+    const b = base.with(isDST);
+    const both = a.with(b);
+
+    expect(both("2024-05-15").isLeapYear()).toBe(true);
+    expect(both("2024-05-15").isDST()).toBe(false);
+    expect(configsOf(both).map(([addon]) => addon)).toEqual(
+      configsOf(base.with(isLeapYear).with(isDST)).map(([addon]) => addon)
+    );
+    expect(a("2024-05-15")).not.toHaveProperty("isDST");
+  });
+
+  it("with(factory) keeps the config the addon has in the given factory", () => {
+    const a = base.with(isLeapYear);
+    const b = base.with([relativeTime, floor]);
+
+    expect(from(<never>a.with(b))).toBe("an hour ago");
+    expect(configsOf(a.with(b))).toContainEqual([relativeTime, floor]);
+  });
+
+  it("with(factory) takes the config of the given factory over the one it has", () => {
+    const a = base.with([relativeTime, floor]);
+    const b = base.with([relativeTime, ceil]);
+
+    expect(from(<never>a.with(b))).toBe("2 hours ago");
+    expect(from(<never>b.with(a))).toBe("an hour ago");
+  });
+
+  it("with(factory) is installed in the order of the list: the one given first goes first", () => {
+    const order: string[] = [];
+    const first = defineAddon<undefined>(() => void order.push("first"));
+    const second = defineAddon<undefined>(() => void order.push("second"));
+
+    base.with(first).with(base.with(second));
+    expect(order).toEqual(["first", "second", "first", "second"]);
+  });
+
+  it("with(factory) mixes with addons and tuples in one call", () => {
+    const both = base.with(isLeapYear).with(base.with(isDST), minMax, [relativeTime, ceil]);
+
+    expect(both("2024-05-15").isLeapYear()).toBe(true);
+    expect(both("2024-05-15").isDST()).toBe(false);
+    expect(both.min).toBeTypeOf("function");
+    expect(from(<never>both)).toBe("2 hours ago");
+  });
+
+  it("with(factory) of a factory with no addons returns the factory itself", () => {
+    const a = base.with(isLeapYear);
+
+    expect(a.with(base)).toBe(a);
+    expect(base.with(base)).toBe(base);
+  });
+
+  it("with(factory) of a factory that has nothing new returns the factory itself", () => {
+    const a = base.with(isLeapYear, isDST);
+
+    expect(a.with(a)).toBe(a);
+    expect(a.with(base.with(isDST))).toBe(a);
+  });
+
+  it("with(factory) of a root factory with addons gives them to the root", () => {
+    const b = base.with(isLeapYear);
+
+    expect(base.with(b)("2024-05-15").isLeapYear()).toBe(true);
+    expect(configsOf(base.with(b))).toEqual(configsOf(b));
+  });
+
+  it("with(factory) leaves both factories as they are", () => {
+    const a = base.with(isLeapYear);
+    const b = base.with(isDST);
+
+    a.with(b);
+    expect(configsOf(a)).toHaveLength(1);
+    expect(configsOf(b)).toHaveLength(1);
+  });
+
+  it("with(factory) never throws for a function that is not a factory", () => {
+    const a = base.with(isLeapYear);
+    const fake = Object.assign(() => {}, { a: [[isDST, undefined]] });
+
+    expect(() => a.with(<never>fake)).not.toThrow();
+    expect(a.with(<never>fake)("2024-05-15")).not.toHaveProperty("isDST");
+    expect(() => a.with(<never>new Proxy({}, {}), <never>Symbol("x"), <never>1n)).not.toThrow();
+  });
+
+  it("a factory called with a factory is the same as with(factory)", () => {
+    const a = base.with(isLeapYear);
+    const b = base.with([relativeTime, floor]);
+    const called = a(b);
+
+    expect(configsOf(<never>called)).toEqual(configsOf(a.with(b)));
+    expect(from(<never>called)).toBe("an hour ago");
+    expect(called("2024-05-15").isLeapYear()).toBe(true);
+  });
+
+  it("a factory called with a factory takes the config of the given one", () => {
+    const a = base.with([relativeTime, floor]);
+    const b = base.with([relativeTime, ceil]);
+
+    expect(from(<never>a(b))).toBe("2 hours ago");
+  });
+
+  it("a factory called with itself or one with nothing new is itself", () => {
+    const a = base.with(isLeapYear);
+
+    expect(a(a)).toBe(a);
+    expect(a(base)).toBe(a);
+    expect(base(base)).toBe(base);
+  });
+
+  it("a factory called with an addon or another function parses it as invalid", () => {
+    const a = base.with(isLeapYear);
+
+    expect(a(<never>isDST).isValid()).toBe(false);
+    expect(a(<never>(() => {})).isValid()).toBe(false);
+    expect(a(<never>Object.assign(() => {}, { a: [] })).isValid()).toBe(false);
+  });
+});

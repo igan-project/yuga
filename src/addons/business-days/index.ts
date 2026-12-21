@@ -272,7 +272,7 @@ export const businessDays: Addon<BusinessDaysConfig | undefined, Id> = defineAdd
               : [
                   ...new Set(
                     (Array.isArray(holidays) ? holidays : []).map((holiday) =>
-                      dayOf(factory(holiday))
+                      dayOf(factory(<never>holiday))
                     )
                   ),
                 ]
