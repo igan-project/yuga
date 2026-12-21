@@ -129,8 +129,18 @@ export const humanize = (
       return make("en");
     }
   };
-  // NOTE: Numbers are written in the locale's digits when it has no phrases.
-  const digits = (n: number) => (terse ? intl((tag) => new Intl.NumberFormat(tag)).format(n) : n);
+  // NOTE: Numbers are written in the locale's digits when it has no phrases. WebKit's number
+  // format of "ar" is Arabic-Indic, the others' (and every engine's date format) Latin: the date
+  // text's numbering system is used for the numbers, too.
+  const digits = (n: number) =>
+    terse
+      ? intl(
+          (tag) =>
+            new Intl.NumberFormat(tag, {
+              numberingSystem: new Intl.DateTimeFormat(tag).resolvedOptions().numberingSystem,
+            })
+        ).format(n)
+      : n;
   const plural = intl((tag) => new Intl.PluralRules(tag));
   const ordinals = intl((tag) => new Intl.PluralRules(tag, { type: "ordinal" }));
   const join = (list: readonly string[]) =>
