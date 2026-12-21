@@ -421,9 +421,9 @@ const unitKey = (value: number, unit: "y" | "Q" | "M" | "w" | "isoWeek" | "d" | 
         );
 
       // NOTE: Temporal's floor, but a transition is the start of the hour when the floor is after
-      // it (a gap moved the floor forward, 03:45 where Chatham skipped from 02:45 floors to 04:00)
-      // or when the wall clock changes hour there (back from 03:45 to 02:45 in Chatham). One that
-      // stays in the hour isn't (back from 02:00 to 01:30 on Lord Howe).
+      // the instant, as a gap moves the floor forward (03:45 where Chatham skipped from 02:45 floors
+      // to 04:00), or when the wall clock changes hour there (back from 03:45 to 02:45 in Chatham).
+      // One that stays in the hour isn't (back from 02:00 to 01:30 on Lord Howe).
       return transition !== undefined &&
         transition > (floor > value ? -Infinity : floor) &&
         (floor > value || hourOf(transition - 1) !== hourOf(transition))
