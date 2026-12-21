@@ -1461,6 +1461,14 @@ describe("invalid durations (#495)", () => {
     }
   });
 
+  it("Should humanize a rounding that isn't finite as invalid, a valid duration (#495)", () => {
+    const custom = core.with(duration, [relativeTime, { rounding: () => Infinity }]);
+    const value = custom.duration(1000);
+
+    expect(value.isValid()).toBe(true);
+    expect(value.humanize()).toBe("Invalid Date");
+  });
+
   it("Should keep the locale of an invalid duration through locale and clone", () => {
     const invalid = yuga.duration("x");
 

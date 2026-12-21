@@ -80,13 +80,13 @@ export const strings: string[] = [
   other.format(),
   other.format("HH:mm:ss"),
   other.toISOString(),
-  other.toJSON(),
   other.humanize(),
   other.humanize(true),
   other.humanize({ withSuffix: true, numeric: "always", round: false }),
   other.humanize({}),
   other.locale(),
 ];
+export const json: string | null = other.toJSON();
 export const asTemporal: Temporal.Duration | null = other.toTemporal();
 
 export const added: yuga.Yuga<"duration" | "locales" | "setters">[] = [
