@@ -650,10 +650,17 @@ const make = (Class: typeof Yuga, parent?: typeof Yuga): yuga.Factory => {
       const at = installs.findIndex(([installed]) => installed === addon);
 
       if (at < 0) {
-        const { dependencies } = addon;
+        let dependencies: Addon<never>[];
 
-        for (const dependency of Array.isArray(dependencies) ? dependencies : [])
-          add(dependency, undefined, true);
+        // NOTE: An addon whose dependencies can't be read (a throwing getter, a revoked proxy) is
+        // skipped.
+        try {
+          dependencies = Array.isArray(addon.dependencies) ? [...addon.dependencies] : [];
+        } catch {
+          return;
+        }
+
+        for (const dependency of dependencies) add(dependency, undefined, true);
         installs.push([addon, config]);
         changed = true;
       } else if (!isDependency && installs[at]![1] !== config) {

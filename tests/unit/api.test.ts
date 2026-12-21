@@ -594,6 +594,39 @@ describe("with", () => {
     ).toBe(true);
   });
 
+  it("never throws on an addon whose dependencies it can't read", () => {
+    const getter = Object.defineProperty(() => {}, "dependencies", {
+      get() {
+        throw new Error("no");
+      },
+    });
+    const revokedList = Proxy.revocable([isLeapYear], {});
+    const throwingList = new Proxy([isLeapYear], {
+      get() {
+        throw new Error("no");
+      },
+    });
+    const revokedAddon = Proxy.revocable(() => {}, {});
+
+    revokedList.revoke();
+    revokedAddon.revoke();
+
+    for (const addon of [
+      getter,
+      Object.assign(() => {}, { dependencies: revokedList.proxy }),
+      Object.assign(() => {}, { dependencies: throwingList }),
+      revokedAddon.proxy,
+    ])
+      expect(
+        base
+          .with(
+            <never>addon,
+            isLeapYear
+          )("2024-05-15")
+          .isLeapYear()
+      ).toBe(true);
+  });
+
   it("wraps once whatever the chain, and leaves the receiver alone", () => {
     const calls: string[] = [];
     const counting = defineAddon<undefined>((_, Class) => {
