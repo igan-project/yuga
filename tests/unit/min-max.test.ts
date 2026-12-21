@@ -5,6 +5,7 @@ import dayjs from "dayjs";
 import dayjsMinMax from "dayjs/plugin/minMax.js";
 import moment from "moment";
 import { describe, expect, it, onTestFinished } from "vitest";
+import { unreadableValues } from "./helpers.js";
 
 const yuga = base.with(minMax, zoneNames);
 dayjs.extend(dayjsMinMax);
@@ -191,5 +192,22 @@ describe("min and max with instances of another factory", () => {
     expect(first.min(early, late)!.toISOString()).toBe("2024-01-01T00:00:00.000Z");
     expect(first.max(early, late)!.toISOString()).toBe("2024-06-01T00:00:00.000Z");
     expect(early.constructor).toBe(second().constructor);
+  });
+});
+
+describe("min, max and median with a value that can't be read", () => {
+  it("are an invalid instance, never a throw", () => {
+    for (const value of unreadableValues() as never[]) {
+      for (const result of [
+        yuga.min(value),
+        yuga.max(value),
+        yuga.median(value),
+        yuga.min([value, "2024-01-01"]),
+        yuga.max("2024-01-01", value),
+        yuga.median([value]),
+      ]) {
+        expect(result?.isValid()).toBe(false);
+      }
+    }
   });
 });

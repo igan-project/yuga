@@ -259,6 +259,9 @@ const revoked = () => {
 
   return proxy;
 };
+const boom = () => {
+  throw new Error("x");
+};
 const trapped = () =>
   new Proxy(
     {},
@@ -278,6 +281,34 @@ describe("An object that can't be read", () => {
       expect(withLeap(value).isValid()).toBe(false);
       expect(yuga.utc(value).isValid()).toBe(false);
       expect(yuga.with(isLeapYear)(value).isValid()).toBe(false);
+    }
+  });
+});
+
+describe("An object that can't be read in the other forms of the factory", () => {
+  it("is an invalid instance from the built package, not a throw", () => {
+    const a = yuga.with(isLeapYear);
+
+    for (const value of [revoked(), trapped()] as never[]) {
+      expect(yuga(value, {}).isValid()).toBe(false);
+      expect(yuga(value, { utc: true }).isValid()).toBe(false);
+      expect(yuga(value, "YYYY").isValid()).toBe(false);
+      expect(a(value, {}).isValid()).toBe(false);
+      expect(yuga.tz(value, "UTC").isValid()).toBe(false);
+      expect(a.tz(value, "UTC").isValid()).toBe(false);
+      expect(yuga.isYuga(value)).toBe(false);
+    }
+  });
+
+  it("is invalid for a proxy whose has or get trap throws, or of a Date", () => {
+    for (const value of [
+      new Proxy({}, { has: boom }),
+      new Proxy({}, { get: boom }),
+      new Proxy(new Date(0), {}),
+    ] as never[]) {
+      expect(yuga(value).isValid()).toBe(false);
+      expect(yuga(value, {}).isValid()).toBe(false);
+      expect(yuga.tz(value, "UTC").isValid()).toBe(false);
     }
   });
 });

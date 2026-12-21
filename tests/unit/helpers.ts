@@ -184,3 +184,33 @@ export const useDateBackedZone = (zone: string): void => {
     forgetSystemZone();
   });
 };
+
+const throwing = () => {
+  throw new Error("trap");
+};
+const revoked = (target: object) => {
+  const { proxy, revoke } = Proxy.revocable(target, {});
+
+  revoke();
+
+  return proxy;
+};
+
+/**
+ * Values that throw when they're read, each made new: revoked proxies (of an object, a function and
+ * a `Date`), proxies whose `getPrototypeOf`, `has`, `get` or `ownKeys` trap throws, and a proxy of
+ * a `Date` (it has the prototype and none of the brand).
+ */
+export const unreadableValues = (): unknown[] => {
+  return [
+    revoked({}),
+    revoked(() => {}),
+    revoked(new Date(0)),
+    new Proxy({}, { getPrototypeOf: throwing }),
+    new Proxy({}, { has: throwing }),
+    new Proxy({}, { get: throwing }),
+    new Proxy({}, { ownKeys: throwing }),
+    new Proxy(new Date(0), { get: throwing }),
+    new Proxy(new Date(0), {}),
+  ];
+};

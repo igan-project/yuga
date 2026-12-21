@@ -41,8 +41,16 @@ declare module "yugajs" {
 /**
  * The arguments as a list, spread or a single array.
  */
-const listOf = (args: unknown[]) =>
-  <yugaType.Parsable<"minMax">[]>(args.length === 1 && Array.isArray(args[0]) ? args[0] : args);
+const listOf = (args: unknown[]) => {
+  try {
+    return <yugaType.Parsable<"minMax">[]>(
+      (args.length === 1 && Array.isArray(args[0]) ? args[0] : args)
+    );
+  } catch {
+    // NOTE: A single value that can't be read (a revoked proxy) is one invalid input.
+    return <yugaType.Parsable<"minMax">[]>args;
+  }
+};
 
 /**
  * Min / max / median of instances, Day.js's `minMax` plugin plus `median`.
@@ -50,8 +58,15 @@ const listOf = (args: unknown[]) =>
 export const minMax: Addon<undefined, "minMax"> = defineAddon<undefined, "minMax">(
   (_, Class, yuga) => {
     // NOTE: An instance of another factory is copied into this one, the result belongs to it.
-    const instanceOf = (item: yugaType.Parsable<"minMax">) =>
-      item instanceof Class ? <yugaType.Yuga<"minMax">>(<unknown>item) : yuga(item);
+    const instanceOf = (item: yugaType.Parsable<"minMax">) => {
+      try {
+        if (item instanceof Class) return <yugaType.Yuga<"minMax">>(<unknown>item);
+      } catch {
+        // NOTE: An item that can't be read (a revoked proxy) is invalid, `yuga` says so.
+      }
+
+      return yuga(item);
+    };
 
     /**
      * The earliest (`-1`) or latest (`1`) one, `null` when there are none. Like Day.js, the last

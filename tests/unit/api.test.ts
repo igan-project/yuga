@@ -12,6 +12,7 @@ import { inputs } from "@/addons/inputs/index.js";
 import { relativeTime } from "@/addons/relative-time/index.js";
 // cspell:disable -- Month and weekday names in other languages.
 import { type Addon, defineAddon, yuga as base, type yuga as yugaType } from "@/index.js";
+import { unreadableValues } from "./helpers.js";
 import dayjs from "dayjs";
 import enGb from "dayjs/locale/en-gb.js";
 import es from "dayjs/locale/es.js";
@@ -1749,5 +1750,47 @@ describe("combining factories and configs", () => {
     const a = base.with([optionAddon, { option: 1 }]);
 
     expect(option(a.with(base.with([optionAddon, { option: 2 }])))).toBe(2);
+  });
+});
+
+describe("a value that can't be read", () => {
+  it("is an invalid instance in every form of the factory", () => {
+    const a = base.with(isLeapYear, customParseFormat);
+
+    for (const value of unreadableValues() as never[]) {
+      for (const result of [
+        a(value),
+        a(value, "YYYY"),
+        a(value, "YYYY", "en", true),
+        a(value, {}),
+        a(value, { utc: true }),
+        a(value, { zone: "UTC" }),
+        a.utc(value),
+        a.utc(value, "YYYY"),
+        a.tz(value, "UTC"),
+        a.tz(value, "YYYY", "UTC"),
+      ]) {
+        expect(result.isValid()).toBe(false);
+      }
+    }
+  });
+
+  it("is not an instance of a factory", () => {
+    for (const value of unreadableValues() as never[]) expect(base.isYuga(value)).toBe(false);
+  });
+
+  it("is invalid for a factory with a parse hook, as for the core's", () => {
+    const hooked = base.with(
+      defineAddon((_, __, factory) => {
+        const { parse } = factory.$;
+
+        factory.$.parse = (config, zone) => parse.call(factory.$, config, zone);
+      })
+    );
+
+    for (const value of unreadableValues() as never[]) {
+      expect(hooked(value).isValid()).toBe(false);
+      expect(hooked(value, {}).isValid()).toBe(false);
+    }
   });
 });
