@@ -374,7 +374,7 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
         const pieces = likely.baseName.split("-");
 
         // NOTE: The language alone is the pack of its own script only: `az-Cyrl` isn't Latin
-        // Azerbaijani's, `pa-Arab` isn't Gurmukhi Punjabi's.
+        // Azerbaijani's, `pa-Arab` isn't the default script of `pa`.
         for (; pieces.length; pieces.pop())
           if (
             pieces.length !== 1 ||
@@ -405,7 +405,7 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
             Object.entries(pack).filter(([part]) => !own || !Object.hasOwn(own, part))
           );
 
-          locale(resolve, key, missing);
+          locale(resolve, key, <yuga.Locale>missing);
         }
     };
     factory.locales = factory.Ls = registry;
