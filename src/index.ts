@@ -812,90 +812,58 @@ const make = (Class: typeof Yuga, parent?: typeof Yuga): yuga.Factory => {
     if (!changed) return yuga;
 
     // NOTE: Every factory is a subclass of core's own class with its list installed again, the
-    // parent's then the new ones, so the prototype chain stays 2 deep and nothing wraps twice.
+    // parent's then the new ones, so the prototype chain stays 2 deep and nothing wraps twice. An addon
+    // that throws is the caller's own code, its throw reaches them.
     //
-    // NOTE: An addon that throws (a class, `Map`, a bug) is left out, and the factory is made again
-    // without it (a throw leaves what it assigned before it: methods, hooks), so the result holds
-    // nothing of it. Its dependencies stay installed. Each round drops one, so it ends.
-    let list = installs;
-
-    for (;;) {
-      // NOTE: The class of the factory, a function the same as `class extends Yuga {}` (the
-      // constructor and the statics are inherited), see `initialize`. The cast through `unknown` is the
-      // one TypeScript can't check: a function has no construct signature, it is made one here.
-      const Child = <typeof Yuga>(
-        (<unknown>(
-          function (
-            this: Yuga,
-            config: yuga.Config | number,
-            zone?: string,
-            localeName?: string,
-            chronology?: string,
-            temporal?: Temporal.ZonedDateTime | null
-          ) {
-            initialize(<Writable>(<yuga.Yuga>this), config, zone, localeName, chronology, temporal);
-          }
-        ))
-      );
-
-      Object.setPrototypeOf(Child, Yuga);
-      Object.setPrototypeOf(Child.prototype, Yuga.prototype);
-      const child = make(Child, Class);
-      let thrower = -1;
-
-      Child.a = list;
-
-      for (const [at, [addon, config]] of list.entries()) {
-        try {
-          // NOTE: `never` is what every addon's own config type accepts (see `AnyAddon`).
-          addon(<never>config, Child, child);
-        } catch (error) {
-          thrower = at;
-
-          try {
-            if (
-              // @ts-expect-error `noPropertyAccessFromIndexSignature` asks for one.
-              process.env.NODE_ENV !== "production"
-            ) {
-              const { warn } = console;
-
-              warn(
-                `yugajs: ${addon.name ? `"${addon.name}"` : "an addon"} threw when installed, it is left out of \`with\`.`,
-                addon,
-                error
-              );
-            }
-          } catch {}
-
-          break;
+    // NOTE: The class of the factory, a function the same as `class extends Yuga {}` (the
+    // constructor and the statics are inherited), see `initialize`. The cast through `unknown` is the
+    // one TypeScript can't check: a function has no construct signature, it is made one here.
+    const Child = <typeof Yuga>(
+      (<unknown>(
+        function (
+          this: Yuga,
+          config: yuga.Config | number,
+          zone?: string,
+          localeName?: string,
+          chronology?: string,
+          temporal?: Temporal.ZonedDateTime | null
+        ) {
+          initialize(<Writable>(<yuga.Yuga>this), config, zone, localeName, chronology, temporal);
         }
-      }
+      ))
+    );
 
-      if (thrower < 0) {
-        if (list.length === Class.a.length && list.every((entry, at) => entry === Class.a[at]))
-          return yuga;
+    Object.setPrototypeOf(Child, Yuga);
+    Object.setPrototypeOf(Child.prototype, Yuga.prototype);
+    const child = make(Child, Class);
 
-        // NOTE: Only `augment` sets it.
-        onFactory.f?.(Child);
+    Child.a = installs;
 
-        // NOTE: Until then, in development only (the condition is replaced by bundlers, so a
-        // production build has no code of it), the factories made are counted for the warning of
-        // `augment`. Never a throw, a `process` without `env` is none.
-        if (!onFactory.f) {
-          try {
-            if (
-              // @ts-expect-error `noPropertyAccessFromIndexSignature` asks for one.
-              process.env.NODE_ENV !== "production"
-            )
-              onFactory.n = (onFactory.n ?? 0) + 1;
-          } catch {}
-        }
-
-        return child;
-      }
-
-      list = list.filter((_, at) => at !== thrower);
+    for (const [addon, config] of installs) {
+      // NOTE: `never` is what every addon's own config type accepts (see `AnyAddon`).
+      addon(<never>config, Child, child);
     }
+
+    if (installs.length === Class.a.length && installs.every((entry, at) => entry === Class.a[at]))
+      return yuga;
+
+    // NOTE: Only `augment` sets it.
+    onFactory.f?.(Child);
+
+    // NOTE: Until then, in development only (the condition is replaced by bundlers, so a
+    // production build has no code of it), the factories made are counted for the warning of
+    // `augment`. Never a throw, a `process` without `env` is none.
+    if (!onFactory.f) {
+      try {
+        if (
+          // @ts-expect-error `noPropertyAccessFromIndexSignature` asks for one.
+          process.env.NODE_ENV !== "production"
+        )
+          onFactory.n = (onFactory.n ?? 0) + 1;
+      } catch {}
+    }
+
+    return child;
   });
 
   // NOTE: A number first, a BigInt (Day.js's `bigIntSupport`) can't be multiplied by a number. It
