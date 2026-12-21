@@ -25,3 +25,31 @@ test("addons/custom-parse-format types, a factory without it doesn't", () => {
   // @ts-expect-error -- not installed.
   expectTypeOf(yuga.$.tokensMap).toBeObject();
 });
+
+test("addons/custom-parse-format types, a format is accepted with the addon only (#492)", () => {
+  const formats = ["DD/MM/YYYY", "YYYY-MM-DD"];
+
+  // Every call with a format type-checks with the addon.
+  factory("2024", { format: "YYYY" });
+  factory("2024-02-30", { format: formats, strict: true });
+  factory("2024", "YYYY", "fr", true);
+  factory("2024", formats, true);
+  factory.utc("2024", formats, "en", true);
+  factory.tz("2024", "YYYY", "UTC");
+  // A list of formats, as the main call and `utc` take.
+  factory.tz("2024", formats, "UTC");
+  expectTypeOf(factory.tz("2024", formats, "UTC")).toEqualTypeOf(factory());
+  expectTypeOf(factory.utc("2024", "YYYY")).toEqualTypeOf(factory());
+
+  // And none does without it.
+  // @ts-expect-error -- No `format` option without the addon.
+  yuga("2024", { format: "YYYY" });
+  // @ts-expect-error -- No `strict` option without the addon.
+  yuga("2024-02-30", { strict: true });
+  // @ts-expect-error -- No format overload without the addon.
+  yuga("2024", "YYYY");
+  // @ts-expect-error -- Nor for `tz`.
+  yuga.tz("2024", "YYYY", "UTC");
+  // @ts-expect-error -- Nor for `utc`.
+  yuga.utc("2024", "YYYY");
+});
