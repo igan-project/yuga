@@ -3832,6 +3832,31 @@ describe("humanize (#388)", () => {
     });
   });
 
+  it("should give a locale with empty or missing names, or an empty every, English's one at a time", () => {
+    const text = "DTSTART;TZID=UTC:20250106T093000\nRRULE:FREQ=YEARLY;BYMONTH=3,5;BYDAY=MO,TU";
+    const blank = { ...yuga.en, name: "x-humanize-blank" };
+    const short = { ...yuga.en, name: "x-humanize-short" };
+    const every = { ...yuga.en, name: "x-humanize-every", recurrence: { every: () => "" } };
+
+    blank.weekdays = ["", "", "Dienstag", "", "", "", ""];
+    blank.months = ["", "", "", "", "Mai", "", "", "", "", "", "", ""];
+    short.weekdays = [];
+    short.months = ["Jan"];
+    for (const locale of [blank, short, every]) yuga.locale(<never>locale, undefined, true);
+
+    const words = (name: string) => yuga.recurrence(text).locale(name).humanize({ zone: false });
+
+    expect(words("x-humanize-blank")).toBe(
+      "every year on Monday and Dienstag in March and Mai at 9:30 AM"
+    );
+    expect(words("x-humanize-short")).toBe(
+      "every year on Monday and Tuesday in March and May at 9:30 AM"
+    );
+    expect(words("x-humanize-every")).toBe(
+      "every year on Monday and Tuesday in March and May at 9:30 AM"
+    );
+  });
+
   it("should count the additional dates and the excluded one, singular or plural, as toText does", () => {
     const start = "DTSTART;TZID=Europe/Paris:20250106T093000\nRRULE:FREQ=DAILY";
 

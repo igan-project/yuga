@@ -254,6 +254,9 @@ export const localeData: Addon<undefined, Id> = defineAddon<undefined, Id>(
       const updated = Object.defineProperties({}, descriptors);
 
       for (const [property, value] of Object.entries(partial)) {
+        // NOTE: A required field set to `undefined` keeps its value, an optional one is unset.
+        if (value === undefined && /^(name|months|weekdays|ordinal)$/.test(property)) continue;
+
         const own = (<typeof locale & Record<string, unknown>>locale)[property];
 
         Object.defineProperty(updated, property, {

@@ -63,7 +63,8 @@ export const humanize = (
     rule;
   const { byHour, byMinute, bySecond, byPosition, weekStart, dates, except, start, allDay } = rule;
   const locale = <yugaType.Locale<"recurrence">>(locales[start.$l] ?? en);
-  // NOTE: Each word the locale has as a string falls back to English's on its own.
+  // NOTE: Each word the locale has as a string falls back to English's on its own, so do the names
+  // and the `every` it leaves empty or short.
   const w = <yugaType.RecurrenceWords>{ ...words };
 
   for (const [name, value] of Object.entries(locale.recurrence ?? {})) {
@@ -110,12 +111,13 @@ export const humanize = (
   const all = set.size === 7;
   const every = w.every;
   const out: string[] = [
-    typeof every === "function" ? every(interval, unit ?? frequency[0]!) : every,
+    (typeof every === "function" ? every(interval, unit ?? frequency[0]!) : every) ||
+      <string>words.every,
   ];
   const nameOf = (day: yugaType.RecurrenceNormalDay) => {
     const n = typeof day === "object" ? day.nth : 0;
     const at = weekdayNames.indexOf(typeof day === "object" ? day.weekday : day);
-    const name = locale.weekdays[at]!;
+    const name = locale.weekdays[at] || en.weekdays[at]!;
 
     return n ? `${ordinal(n)} ${name}` : name;
   };
@@ -140,7 +142,7 @@ export const humanize = (
             ? `${month.month}L`
             : rule.calendar && rule.calendar !== "gregory"
               ? String(month)
-              : locale.months[month - 1]!
+              : locale.months[month - 1] || en.months[month - 1]!
         )
       )
     );

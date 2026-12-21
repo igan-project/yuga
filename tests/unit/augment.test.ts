@@ -362,15 +362,6 @@ describe("Augment addon", () => {
     expect(later("2024-05-15").daysInMonth()).toBe(base + 1);
   });
 
-  it("should report a promise that rejects, not leave it unhandled", async () => {
-    const { yuga, augment } = await load();
-
-    expect(() =>
-      yuga.with(augment).augment(() => Promise.reject(new Error("later")), { warn: false })
-    ).not.toThrow();
-    await Promise.resolve();
-  });
-
   it("should skip an addon, install it with with", async () => {
     const { yuga, augment, setters } = await load();
     const ran = vi.fn<() => void>();

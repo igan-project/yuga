@@ -246,6 +246,12 @@ describe("updateLocale against Day.js", () => {
     expect(yuga("2024-01-05").format("MMM")).toBe("Jan");
   });
 
+  it("should keep the value of a required field set to undefined", () => {
+    yuga.updateLocale("en", { months: undefined, weekdays: undefined, ordinal: undefined });
+    expect(yuga(date).format("MMMM dddd Do")).toBe("May Wednesday 15th");
+    expect(yuga(date).locale("en").localeData().months(yuga(date))).toBe("May");
+  });
+
   it("should merge objects and replace anything else", () => {
     yuga.updateLocale("en", { formats: { LT: "HH:mm" } });
     yuga.updateLocale("en", { formats: { LTS: "HH:mm:ss" } });
