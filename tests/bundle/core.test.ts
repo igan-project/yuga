@@ -54,7 +54,7 @@ const chunksOf = (from: string) =>
 
 describe("One copy of core", () => {
   it("should import core and other entries by their package subpath, or a chunk by its path", () => {
-    expect(entries).toHaveLength(1 + 37 + 1);
+    expect(entries).toHaveLength(1 + 32 + 1);
     expect(scripts).toContain("dist/addons/index.js");
 
     const specifiers = dependents.flatMap((file) =>
@@ -113,8 +113,6 @@ describe("One copy of core", () => {
   it("should import the helpers and addons it needs", () => {
     expect(chunksOf("addons/calendar")).toEqual(["localized-format", "relative-words"]);
     expect(chunksOf("addons/locale-data")).toContain("localized-format");
-    // NOTE: It reads a wall clock with `yuga.$.fromWall`, not with array-support.
-    expect(imports("addons/object-support")).not.toContain("yugajs/addons/array-support");
     expect(chunksOf("addons/duration")).toEqual(["relative-words"]);
     expect(chunksOf("addons/recurrence")).toEqual(
       expect.arrayContaining(["localized-format", "relative-words"])

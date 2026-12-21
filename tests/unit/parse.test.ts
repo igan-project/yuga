@@ -1,5 +1,5 @@
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
-import { plainDateSupport } from "@/addons/plain-date-support/index.js";
+import { inputs } from "@/addons/inputs/index.js";
 import { type yuga as Types, yuga as base } from "@/index.js";
 import dayjs from "dayjs";
 import "dayjs/locale/es.js";
@@ -12,7 +12,7 @@ import "moment/locale/fr.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { checkRatio, useSystemZone } from "./helpers.js";
 
-const yuga = base.with(customParseFormat, plainDateSupport);
+const yuga = base.with(customParseFormat, inputs);
 // NOTE: The class of the factory's instances, the root class has none of its addons.
 const Yuga = <Types.YugaClass>yuga().constructor;
 
@@ -365,9 +365,12 @@ describe("Plain inputs", () => {
       expect(yuga("123").valueOf()).toBe(new Date("123").getTime());
     });
 
-    // NOTE: Not parsables, both libraries fall back to the `Date` constructor.
+    // NOTE: Not parsables (without `yugajs/addons/inputs`), both libraries fall back to the `Date`
+    // constructor.
     it.each([{}, true, false, [2024, 4, 15]])("should read %j the same as Day.js", (value) => {
-      expect(stateOf(yuga(value as never))).toEqual(stateOf(dayjs(value as never)));
+      expect(stateOf(base.with(customParseFormat)(value as never))).toEqual(
+        stateOf(dayjs(value as never))
+      );
     });
   });
 });

@@ -1165,7 +1165,7 @@ export default function transform(
       if (method === "weeks" || method === "isoWeeks") {
         on(
           "weeks-plural",
-          "weeks() and isoWeeks() (plural-get-set) are the ISO week, Day.js's weeks() is the locale's."
+          "weeks() and isoWeeks() are plural getters, yuga has none: use week() and isoWeek()."
         );
       }
       if (method === "longDateFormat") {

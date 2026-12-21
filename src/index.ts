@@ -990,7 +990,7 @@ const make = (Class: typeof Yuga, parent?: typeof Yuga): yuga.Factory => {
   };
 
   // NOTE: A number first, a BigInt (Day.js's `bigIntSupport`) can't be multiplied by a number. It
-  // stays in core: without it `yuga.unix(1n)` would throw, and `yuga(1n)` needs `big-int-support`.
+  // stays in core: without it `yuga.unix(1n)` would throw, and `yuga(1n)` needs `yugajs/addons/inputs`.
   yuga.unix = (timestamp: number | bigint) =>
     plain(toNumber(timestamp) * 1e3) ?? new Class({ parsable: toNumber(timestamp) * 1e3 });
 

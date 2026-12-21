@@ -1,5 +1,5 @@
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
-import { plainDateSupport } from "@/addons/plain-date-support/index.js";
+import { inputs } from "@/addons/inputs/index.js";
 import { type yuga as Types, yuga as base } from "@/index.js";
 import { shortUnits, spellings as memo } from "@/internal.js";
 import dayjs from "dayjs";
@@ -13,7 +13,7 @@ import { describe, expect, it } from "vitest";
 import * as arb from "./arbitraries.js";
 import { useSystemZone } from "./helpers.js";
 
-const yuga = base.with(customParseFormat, plainDateSupport);
+const yuga = base.with(customParseFormat, inputs);
 
 dayjs.extend(isoWeek);
 dayjs.extend(quarterOfYear);

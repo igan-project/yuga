@@ -3,7 +3,7 @@ import utc from "dayjs/plugin/utc.js";
 import timezone from "dayjs/plugin/timezone.js";
 import { customParseFormat as yugaCustomParseFormat } from "yugajs/addons/custom-parse-format";
 import { describe, test } from "vitest";
-import { plainDateSupport } from "yugajs/addons/plain-date-support";
+import { inputs } from "yugajs/addons/inputs";
 import { batch, compare, dateFns, fixtures, libraries } from "./libraries.js";
 import { jsJoda } from "./js-joda.js";
 
@@ -227,7 +227,7 @@ describe("Parsing", () => {
   );
 
   // NOTE: Since #128 Temporal plain dates are read by an extension, without it they are invalid.
-  const plain = yuga.with(plainDateSupport);
+  const plain = yuga.with(inputs);
 
   const plainDate = Temporal.PlainDate.from("2024-05-15");
 

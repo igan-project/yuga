@@ -1,5 +1,5 @@
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
-import { plainDateSupport } from "@/addons/plain-date-support/index.js";
+import { inputs } from "@/addons/inputs/index.js";
 import { type yuga as Types, yuga as base } from "@/index.js";
 import { zoneIds } from "@/internal.js";
 import dayjs from "dayjs";
@@ -10,7 +10,7 @@ import { describe, expect, it, vi } from "vitest";
 import * as arb from "./arbitraries.js";
 import { temporalCache as cache } from "./helpers.js";
 
-const yuga = base.with(customParseFormat, plainDateSupport);
+const yuga = base.with(customParseFormat, inputs);
 // NOTE: The class of the factory's instances, the root class has none of its addons.
 const Yuga = <Types.YugaClass>yuga().constructor;
 

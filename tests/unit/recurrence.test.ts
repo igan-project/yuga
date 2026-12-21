@@ -6,7 +6,7 @@ import {
   type CustomChronologyDate,
 } from "@/addons/custom-chronology/index.js";
 import { yuga as core } from "@/index.js";
-import { plainDateSupport } from "@/addons/plain-date-support/index.js";
+import { inputs } from "@/addons/inputs/index.js";
 import { duration as durations } from "@/addons/duration/index.js";
 import { recurrence } from "@/addons/recurrence/index.js";
 import { interval as intervalAddon } from "@/addons/interval/index.js";
@@ -115,7 +115,7 @@ const rare = (period: number): CustomChronology => {
 
 let reads = 0;
 
-const yuga = core.with(recurrence, durations, chronology, plainDateSupport).with(customChronology, {
+const yuga = core.with(recurrence, durations, chronology, inputs).with(customChronology, {
   calendars: {
     "flat-360": flat(12, 30),
     "flat-zero": flat(12, 30, () => 0),
@@ -2912,7 +2912,7 @@ describe("Never throwing", () => {
       {
         frequency: "daily",
         start: Temporal?.Now.instant() ?? Symbol("instant"),
-        until: {},
+        until: new Map(),
       },
     ]) {
       expectInvalid(yuga.recurrence(<never>input));

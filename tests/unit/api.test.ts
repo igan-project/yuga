@@ -4,9 +4,8 @@ import { durationFormat } from "@/addons/duration-format/index.js";
 import { isDST } from "@/addons/is-dst/index.js";
 import { isLeapYear } from "@/addons/is-leap-year/index.js";
 import { minMax } from "@/addons/min-max/index.js";
-import { objectSupport } from "@/addons/object-support/index.js";
+import { inputs } from "@/addons/inputs/index.js";
 import { relativeTime } from "@/addons/relative-time/index.js";
-import { plainDateSupport } from "@/addons/plain-date-support/index.js";
 // cspell:disable -- Month and weekday names in other languages.
 import { type Addon, defineAddon, yuga as base, type yuga as yugaType } from "@/index.js";
 import dayjs from "dayjs";
@@ -25,7 +24,7 @@ const node = Boolean(
   (<{ process?: { versions?: { node?: string } } }>globalThis).process?.versions?.node
 );
 
-const yuga = base.with(customParseFormat, plainDateSupport);
+const yuga = base.with(customParseFormat, inputs);
 
 // NOTE: `customParseFormat` is the Day.js plugin yuga's format parsing follows.
 dayjs.extend(customParseFormatPlugin);
@@ -254,13 +253,8 @@ describe("with", () => {
         return add.apply(this, args);
       } as typeof add;
     });
-    const once = base.with(counting, objectSupport, duration);
-    const chained = base
-      .with(counting)
-      .with(isLeapYear)
-      .with(objectSupport)
-      .with(duration)
-      .with(isDST);
+    const once = base.with(counting, inputs, duration);
+    const chained = base.with(counting).with(isLeapYear).with(inputs).with(duration).with(isDST);
     const run = (factory: typeof base) => {
       calls.length = 0;
       const set = factory("2024-05-15").set({ year: 2025 }).toISOString();
