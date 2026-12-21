@@ -114,7 +114,17 @@ const derive = (instance: yuga.Yuga, epoch: number): yuga.Yuga =>
  */
 const configOf = (options: object | null, parsable?: yuga.Parsable): yuga.Config | undefined => {
   try {
-    return Array.isArray(options) ? undefined : { ...options, parsable };
+    if (Array.isArray(options)) return;
+
+    // NOTE: `for...in` and not a spread, so options inherited from a prototype are read too, as
+    // Day.js reads them.
+    const config: Record<string, unknown> = {};
+
+    for (const key in options) config[key] = (<Record<string, unknown>>options)[key];
+
+    config["parsable"] = parsable;
+
+    return config;
   } catch {
     return { parsable };
   }
