@@ -83,8 +83,11 @@ const installsOf = (files: string[]): Install[] => {
   };
   const collect: Install[] = [];
   for (const path of files) {
+    // NOTE: A file that fails partway adds none of its installs, the run reports it.
+    const own: Install[] = [];
     try {
-      transform({ path, source: readFileSync(path, "utf8") }, api, { collect });
+      transform({ path, source: readFileSync(path, "utf8") }, api, { collect: own });
+      collect.push(...own);
     } catch {
       // The run reports it.
     }
@@ -216,7 +219,7 @@ export const main = async (
   try {
     return await run(argv, write);
   } catch (error) {
-    write(`yugajs-codemod failed: ${(error as Error).message}\n`);
+    write(`yugajs-codemod failed: ${(error as Error).stack ?? String(error)}\n`);
     return 1;
   }
 };
