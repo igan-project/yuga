@@ -144,8 +144,8 @@ export const describeSanity = (
         ) => unknown,
         Kind,
       ][] => [
-        [`${unit}()`, (instance) => instance[unit](), "number"],
-        [`${unit}(value)`, (instance) => instance[unit](2), "yuga"],
+        [`${unit}()`, (instance) => (<yuga.Yuga<"weeks">>(<unknown>instance))[unit](), "number"],
+        [`${unit}(value)`, (instance) => (<yuga.Yuga<"weeks">>(<unknown>instance))[unit](2), "yuga"],
       ]
     ),
     ["add(value, unit)", (instance) => instance.add(1, "month"), "yuga"],

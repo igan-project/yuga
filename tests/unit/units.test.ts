@@ -115,7 +115,7 @@ const unitsOf = (instance: Types.Yuga) => ({
   date: instance.date(),
   month: instance.month(),
   year: instance.year(),
-  week: instance.week(),
+  week: (<Types.Yuga<"weeks">>(<unknown>instance)).week(),
   quarter: instance.quarter(),
 });
 

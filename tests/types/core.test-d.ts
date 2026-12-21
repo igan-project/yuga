@@ -240,23 +240,29 @@ day.tz("Asia/Tokyo", true).utc(true).local(true);
 day.offsetName("long");
 const daysInMonth: number = day.daysInMonth();
 const offset: number = day.utcOffset();
+// @ts-expect-error -- yugajs/addons/setters.
 day.utcOffset("+05:00", true);
+// @ts-expect-error -- yugajs/addons/setters.
 day.utcOffset(-300);
-const outputs: [
-  number,
-  Date,
-  Temporal.ZonedDateTime | null,
-  Temporal.Instant | null,
-  Temporal.PlainDate | null,
-  number,
-] = [day.unix(), day.toDate(), day.toTemporal(), day.toInstant(), day.toPlainDate(), day.valueOf()];
+const outputs: [Date, Temporal.ZonedDateTime | null, number] = [
+  day.toDate(),
+  day.toTemporal(),
+  day.valueOf(),
+];
+// @ts-expect-error -- yugajs/addons/conversions.
+day.unix();
+// @ts-expect-error -- yugajs/addons/conversions.
+day.toInstant();
+// @ts-expect-error -- yugajs/addons/conversions.
+day.toPlainDate();
+// @ts-expect-error -- yugajs/addons/weeks.
+day.week();
 const getters: number[] = [
   day.millisecond(),
   day.second(),
   day.minute(),
   day.hour(),
   day.day(),
-  day.week(),
   day.date(),
   day.month(),
   day.quarter(),
@@ -491,24 +497,17 @@ export {
 // call that returns another instance).
 if (day.isValid()) {
   const zoned: Temporal.ZonedDateTime = day.toTemporal();
-  const instant: Temporal.Instant = day.toInstant();
-  const date: Temporal.PlainDate = day.toPlainDate();
 
   // @ts-expect-error -- Another instance isn't checked.
   const moved: Temporal.ZonedDateTime = day.add(1, "day").toTemporal();
 
-  void [zoned, instant, date, moved];
+  void [zoned, moved];
 } else {
   // @ts-expect-error -- `null` when invalid.
   const unchecked: Temporal.ZonedDateTime = day.toTemporal();
 
   void unchecked;
 }
-export const checked: Temporal.PlainDate | null = day.isValid() ? day.toPlainDate() : null;
-// @ts-expect-error -- Without the check it can be `null`.
-export const plain: Temporal.PlainDate = day.toPlainDate();
-// @ts-expect-error -- Without the check it can be `null`.
-export const instantUnchecked: Temporal.Instant = day.toInstant();
 
 // An addon that installs others (`dependencies`) names their ids in its own, so the factory's type
 // has what they add. The ids must include the dependencies' (the list is checked against them).
