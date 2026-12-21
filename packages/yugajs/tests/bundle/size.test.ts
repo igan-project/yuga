@@ -81,21 +81,24 @@ describe("Size budgets", () => {
   }
 });
 
-const sizeOf = (file: string) =>
-  brotliCompressSync(readFileSync(join(output, "duration", file))).length;
+const sizeOf = (path: string) => brotliCompressSync(readFileSync(join(output, path))).length;
 
 describe("Packs of duration", () => {
-  // NOTE: The builder every pack imports (once, a pack is its words): the default addon stays small.
-  it("should have the builder within its budget", () => {
-    expect(sizeOf("_build.js")).toBeLessThanOrEqual(700);
+  // NOTE: The builder every pack imports (once, a pack is its words) is a chunk of the build, not an
+  // entry: `yugajs/duration/<tag>` is a pack and nothing else.
+  it("should have the builder within its budget, a chunk and no path of the package", () => {
+    const chunk = /from"\.\.\/([^"]+\.js)"/.exec(
+      readFileSync(join(output, "duration", "de.js"), "utf8")
+    )![1]!;
+
+    expect(sizeOf(chunk)).toBeLessThanOrEqual(700);
+    expect(readdirSync(join(output, "duration")).filter((file) => /^_/.test(file))).toEqual([]);
   });
 
   // NOTE: The largest are Arabic's (ar 215 B).
   it("should have no pack over its budget", () => {
-    const packs = readdirSync(join(output, "duration")).filter(
-      (file) => file.endsWith(".js") && file !== "_build.js"
-    );
-    const sizes = packs.map((file) => [file, sizeOf(file)]);
+    const packs = readdirSync(join(output, "duration")).filter((file) => file.endsWith(".js"));
+    const sizes = packs.map((file) => [file, sizeOf(`duration/${file}`)]);
 
     expect(packs.length).toBeGreaterThan(60);
     expect(sizes.filter(([, size]) => size! > 250)).toEqual([]);

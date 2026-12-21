@@ -29,7 +29,13 @@ export const intlName = (
 };
 
 /**
- * Whether `Intl` has data for a locale name (it is the name, with a numbering system maybe, and not
- * English's fallback).
+ * Whether `Intl` has data for a locale name (not English's fallback for a name it has none of).
  */
-export const hasIntlData = (name: string): boolean => intlName(name).startsWith(name);
+export const hasIntlData = (name: string): boolean => {
+  try {
+    return !!Intl.DateTimeFormat.supportedLocalesOf(name)[0];
+  } catch {
+    // NOTE: Malformed tags (`"en_US"`) throw a `RangeError`.
+    return false;
+  }
+};

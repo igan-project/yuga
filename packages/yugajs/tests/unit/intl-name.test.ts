@@ -97,6 +97,10 @@ describe("intlName", () => {
     expect(yuga.locale("x_y", undefined, true)).toBeNull();
   });
 
+  it("should not take a start of English's name for a locale", () => {
+    expect(yuga.locale("e", undefined, true)).toBeNull();
+  });
+
   it("should check the data of the constructor it is given", () => {
     const none = { supportedLocalesOf: (): string[] => [] };
 

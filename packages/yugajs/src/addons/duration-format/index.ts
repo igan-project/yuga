@@ -58,7 +58,7 @@ declare module "yugajs" {
     }
 
     /**
-     * The text of a duration in CLDR's words, what a pack holds (see `yugajs/duration/_build`).
+     * The text of a duration in CLDR's words, what a pack holds (see `build.ts`).
      */
     export type DurationFormatter = (
       formatter: Intl.DurationFormat,
@@ -347,7 +347,7 @@ function toLocaleString(
     // NOTE: Options `Intl` rejects are the default ones.
     const formatter = formatterOf(name, options) ?? formatterOf(name)!;
 
-    // NOTE: A pack's (`build`, CLDR's words, see `yugajs/duration/_build`), otherwise what the engine
+    // NOTE: A pack's (`build`, CLDR's words, see `build.ts`), otherwise what the engine
     // wrote, but Apple's data (Safari on macOS) wraps parts in isolates for numbering systems other
     // than Latin, CLDR's text has none.
     const text = (total: Temporal.Duration): string =>
