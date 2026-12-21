@@ -6553,3 +6553,19 @@ describe("contains on a long counted rule, in any time zone", () => {
     }
   });
 });
+
+// cspell:disable
+describe("humanize digits the same in every engine", () => {
+  it.each([
+    ["bn", "every ২ দিন at 9:30 AM EST starting from 6 জানুয়ারি, 2025 for 12 times"],
+    ["mr", "every २ दिवस at 9:30 AM EST starting from 6 जानेवारी, 2025 for 12 times"],
+    ["ur-IN", "every ۲ دن at 9:30 AM EST starting from 6 جنوری، 2025 for 12 times"],
+  ])("should write the interval of %s in its own digits", (name, expected) => {
+    const rule = yuga.recurrence(
+      "DTSTART;TZID=America/New_York:20250106T093000\nRRULE:FREQ=DAILY;INTERVAL=2;COUNT=12"
+    );
+
+    expect(rule.locale(name).humanize({ start: true })).toBe(expected);
+  });
+});
+// cspell:enable

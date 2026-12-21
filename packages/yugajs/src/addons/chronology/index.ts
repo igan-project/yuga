@@ -407,6 +407,21 @@ const monthAt = (calendar: Arithmetic, index: number): number[] | undefined => {
 const lunar = (id: string): boolean => id === "chinese" || id === "dangi";
 
 /**
+ * Whether the engine can't add months to a day (since 1970-01-01) of the Chinese or Dangi calendar
+ * `id`: WebKit's can't far from now (about 80,000 years on), and nothing can in the last month of
+ * the range of dates.
+ */
+const cantAdd = (id: string, day: number): boolean => {
+  try {
+    lunarAt(id, day).add({ months: 1 });
+
+    return false;
+  } catch {
+    return true;
+  }
+};
+
+/**
  * Whether the engine's months of the Chinese (or Dangi) calendar are lunar to the end of the range,
  * by calendar. WebKit's (macOS and Linux) are ISO's past about 10,000 years, its `add` and `until`
  * count those (and take no time there). An engine that can't build the date isn't counted on
@@ -1002,22 +1017,37 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
       // end of the range), a few steps. Not its `until`, which WebKit on Linux doesn't count the same
       // as its `add` (8,000 years short from now to the end of the range), and whose time grows with
       // the square of the span where its months are lunar.
+      // NOTE: Where the engine can't add months (WebKit's past about 80,000 years), `hooks.add` moves a
+      // date by the mean month: the whole months are the ones it takes to reach `b` from `a`.
+      const moon = (): number => {
+        const at = (months: number) =>
+          a.$e + (mathMin(a.D, 29) - a.D + Math.round(months * 29.530588853)) * 864e5;
+        const forward = b.$e >= a.$e;
+        let months = Math.trunc((b.$e - at(0)) / (29.530588853 * 864e5));
+
+        // NOTE: The whole months toward `b`: the last date of the steps that doesn't pass it.
+        if (forward) {
+          while (at(months + 1) <= b.$e) months++;
+          while (at(months) > b.$e) months--;
+        } else {
+          while (at(months - 1) >= b.$e) months--;
+          while (at(months) < b.$e) months++;
+        }
+
+        return months;
+      };
+
       if (!isLunar(id)) {
+        // NOTE: Where the engine can't add months, `hooks.add` moves by the mean month.
+        if (cantAdd(id, isoDayOf(<Instance>a)) || cantAdd(id, isoDayOf(<Instance>b))) return moon();
+
         try {
           const start = zonedOf(<Instance>a, id).toPlainDate();
           const end = zonedOf(<Instance>b, id).toPlainDate();
           let count = 0;
 
           for (let tries = 0; tries < 99; tries++) {
-            let moved: Temporal.PlainDate;
-
-            try {
-              moved = start.add({ months: count });
-            } catch {
-              // NOTE: The date is past the range: the steps don't pass the month of `b`, only its
-              // month can be (with a date later than `b`'s at an end of the range).
-              return count;
-            }
+            const moved = start.add({ months: count });
 
             if (moved.year === end.year && moved.monthCode === end.monthCode) return count;
 
@@ -1025,9 +1055,7 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
             count += mathTrunc(days / 31) || Math.sign(days);
           }
-        } catch {
-          // NOTE: The engine can't (WebKit's dates about 80,000 years on), the moon still can.
-        }
+        } catch {}
       }
 
       return lunarCount;
@@ -1113,10 +1141,25 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
           return mathAbs(first - estimate) < 9
             ? onDay(instance, first + mathMin(D, read.daysInMonth) - 1, prefer)
             : NaN;
-        } else
-          date = zonedOf(instance, id)
-            .toPlainDate()
-            .add(unit === "y" ? { years } : { months });
+        } else {
+          try {
+            if (months && lunar(id) && cantAdd(id, isoDayOf(instance))) throw new RangeError();
+
+            date = zonedOf(instance, id)
+              .toPlainDate()
+              .add(unit === "y" ? { years } : { months });
+          } catch (error) {
+            if (!(months && lunar(id))) throw error;
+
+            // NOTE: An engine whose months aren't lunar far from now (WebKit's) can't add them past
+            // about 80,000 years: the month is the moon's, the mean synodic month (see above).
+            return onDay(
+              instance,
+              isoDayOf(instance) - D + Math.round(months * 29.530588853) + mathMin(D, 29),
+              prefer
+            );
+          }
+        }
 
         const { year, month, day } = date.withCalendar("iso8601");
 

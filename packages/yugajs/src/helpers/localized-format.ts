@@ -52,6 +52,8 @@ const apple: [language: RegExp, apple: RegExp, cldr: string][] = [
   [/^hi/, /A (h+:mm(:ss)?)/, "$1 A"],
   [/^hi/, /, (?=h)/, " को "],
   [/^hi/, /(?<=D.*A)$/, " बजे"],
+  // NOTE: Urdu's day period after the time too.
+  [/^ur/, /A (h+:mm(:ss)?)/, "$1 A"],
   // NOTE: Polish has no "o" before the time, Swedish has "kl.", Vietnamese has no "ngày".
   [/^pl/, /\[ o ]/, " "],
   [/^sv/, /YYYY (?=H)/, "YYYY[ kl. ]"],

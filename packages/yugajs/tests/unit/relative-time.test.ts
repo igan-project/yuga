@@ -708,3 +708,16 @@ describe("the words the same in every engine (#444)", () => {
     }
   });
 });
+
+// cspell:disable
+describe("digits of the same text in every engine", () => {
+  it.each([
+    ["bn", "১২ দিন আগে"],
+    ["mr", "१२ दिवसांपूर्वी"],
+    ["ur-IN", "۱۲ دنوں پہلے"],
+  ])("should write the count of %s in its own digits", (name, expected) => {
+    expect(yuga("2024-01-13").locale(name).from("2024-01-25")).toBe(expected);
+    expect(yuga("2024-01-25").locale("en").from("2024-01-13")).toBe("in 12 days");
+  });
+});
+// cspell:enable

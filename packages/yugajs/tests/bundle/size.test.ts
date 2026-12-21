@@ -81,14 +81,21 @@ describe("Size budgets", () => {
   }
 });
 
+const sizeOf = (file: string) =>
+  brotliCompressSync(readFileSync(join(output, "duration", file))).length;
+
 describe("Packs of duration", () => {
-  // NOTE: The largest are Arabic's (ar 198 B).
+  // NOTE: The builder every pack imports (once, a pack is its words): the default addon stays small.
+  it("should have the builder within its budget", () => {
+    expect(sizeOf("_build.js")).toBeLessThanOrEqual(700);
+  });
+
+  // NOTE: The largest are Arabic's (ar 215 B).
   it("should have no pack over its budget", () => {
-    const packs = readdirSync(join(output, "duration")).filter((file) => file.endsWith(".js"));
-    const sizes = packs.map((file) => [
-      file,
-      brotliCompressSync(readFileSync(join(output, "duration", file))).length,
-    ]);
+    const packs = readdirSync(join(output, "duration")).filter(
+      (file) => file.endsWith(".js") && file !== "_build.js"
+    );
+    const sizes = packs.map((file) => [file, sizeOf(file)]);
 
     expect(packs.length).toBeGreaterThan(60);
     expect(sizes.filter(([, size]) => size! > 250)).toEqual([]);

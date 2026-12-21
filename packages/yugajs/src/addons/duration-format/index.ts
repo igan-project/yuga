@@ -1,6 +1,7 @@
 import { defineAddon, type yuga as yugaType, type Addon } from "yugajs";
 import { duration } from "yugajs/addons/duration";
 import { locales } from "yugajs/addons/locales";
+import { decimalsOf } from "../locales/decimals.js";
 import { intlName } from "../locales/intl-name.js";
 
 // NOTE: `T` when it is `DurationTrim` words split by spaces or commas, else `DurationTrim` (a wrong
@@ -53,8 +54,16 @@ declare module "yugajs" {
      * A pack of `toLocaleString`'s words, merged into a locale: `yuga.locale("de", de)`.
      */
     export interface DurationFormatPack {
-      duration: DurationFormatWords;
+      duration: DurationFormatter;
     }
+
+    /**
+     * The text of a duration in CLDR's words, what a pack holds (see `yugajs/duration/_build`).
+     */
+    export type DurationFormatter = (
+      formatter: Intl.DurationFormat,
+      total: Temporal.Duration
+    ) => string;
 
     /**
      * The words of `trim`: which zero units to drop.
@@ -170,7 +179,7 @@ declare module "yugajs" {
            * The text of `duration.toLocaleString()` in CLDR's words, from a pack
            * (`yugajs/duration/de`); without it, the engine's own.
            */
-          duration?: DurationFormatWords;
+          duration?: DurationFormatter;
         };
         Duration: {
           /**
@@ -283,107 +292,6 @@ for (const unit of [
   optionNames.push(unit, `${unit}Display`);
 }
 
-// cspell:ignore Mwdhms
-const letters = "yMwdhmsSun";
-const durationUnits = [
-  "year",
-  "month",
-  "week",
-  "day",
-  "hour",
-  "minute",
-  "second",
-  "millisecond",
-  "microsecond",
-  "nanosecond",
-];
-
-/**
- * The text of a duration in CLDR's words: where Apple's data (Safari on macOS) differs, the unit
- * words and the list joiners of `cldr`, otherwise what the engine wrote.
- */
-const cldrText = (
-  formatter: Intl.DurationFormat,
-  entry: yugaType.DurationFormatWords | undefined,
-  total: Temporal.Duration
-): string => {
-  // NOTE: Apple's data (Safari on macOS) wraps parts in isolates for numbering systems other than
-  // Latin, CLDR's text has none.
-  if (!entry) return formatter.format(total).replace(/[\u2068\u2069]/g, "");
-
-  const options = <Record<string, string>>(<unknown>formatter.resolvedOptions());
-  const style = options["style"]!;
-  const listStyle = style === "digital" ? "s" : style[0]!;
-  const parts = formatter.formatToParts(total);
-  const groups: { unit: string; text: string; number: string }[] = [];
-  const separators: string[] = [];
-  let joined = false;
-  let sign = "";
-  const numeric = (unit?: string) => !!unit && !/^(long|short|narrow)$/.test(options[`${unit}s`]!);
-
-  parts.forEach(({ type, value, unit }, index) => {
-    const last = groups.at(-1);
-
-    if (!unit) {
-      // NOTE: The `:` of "1:30:00" (between numbers) isn't a joiner of the list.
-      if (type !== "literal") {
-        // NOTE: The sign, before the first number (the engine's unit, if it has none).
-        if (last) last.text += value;
-        else sign = value;
-      } else if (last && numeric(last.unit) && numeric(parts[index + 1]?.unit)) {
-        last.text += value;
-        joined = true;
-      } else separators.push(value);
-    } else {
-      const group =
-        joined || last?.unit === unit || (numeric(unit) && numeric(last?.unit))
-          ? last!
-          : (groups[groups.length] = { unit, text: sign, number: sign });
-
-      sign = "";
-      group.text += value;
-      if (/^(integer|group|decimal|fraction|minusSign|plusSign)$/.test(type)) group.number += value;
-      joined = false;
-    }
-  });
-
-  const entries = <Record<string, Record<string, string | string[] | Record<string, string>>>>(
-    (<unknown>entry)
-  );
-  const joiners = <string[] | undefined>entries[listStyle]?.["L"];
-  const texts = groups.map(({ unit, text, number }) => {
-    const word = numeric(unit)
-      ? undefined
-      : entries[options[`${unit}s`]![0]!]?.[letters[durationUnits.indexOf(unit)]!];
-    const count = Math.abs(<number>(<Record<string, unknown>>(<unknown>total))[`${unit}s`]);
-
-    return word
-      ? (typeof word === "string"
-          ? word
-          : (<Record<string, string>>word)[new Intl.PluralRules(options["locale"]).select(count)]!
-        ).replace(
-          "{0}",
-          number ||
-            new Intl.NumberFormat(options["locale"], {
-              numberingSystem: options["numberingSystem"],
-            }).format(count)
-        )
-      : text;
-  });
-
-  return texts
-    .map(
-      (text, index) =>
-        (index
-          ? joiners
-            ? joiners[texts.length === 2 ? 0 : index === 1 ? 1 : index === texts.length - 1 ? 3 : 2]
-            : (separators[index - 1] ?? "")
-          : "") + text
-    )
-    .join("")
-    .replace(/[\u2068\u2069]/g, "");
-};
-
 /**
  * The cached `Intl.DurationFormat` of a locale and options, `undefined` for options `Intl` rejects
  * (or can't read). A locale `Intl` has no data for (a custom one, `"x_y"` or `"custom"`) is English
@@ -428,8 +336,7 @@ function toLocaleString(
 ): string {
   const factory = factoryOf(this);
   const name = this.locale();
-  const words = (<{ duration?: yugaType.DurationFormatWords }>(factory.locales[name] ?? {}))
-    .duration;
+  const build = (<{ duration?: yugaType.DurationFormatter }>(factory.locales[name] ?? {})).duration;
   const ms = this.valueOf();
 
   // NOTE: `NaN` (the same as `humanize`) and infinite milliseconds have no parts.
@@ -440,13 +347,22 @@ function toLocaleString(
     // NOTE: Options `Intl` rejects are the default ones.
     const formatter = formatterOf(name, options) ?? formatterOf(name)!;
 
+    // NOTE: A pack's (`build`, CLDR's words, see `yugajs/duration/_build`), otherwise what the engine
+    // wrote, but Apple's data (Safari on macOS) wraps parts in isolates for numbering systems other
+    // than Latin, CLDR's text has none.
+    const text = (total: Temporal.Duration): string =>
+      decimalsOf(
+        name,
+        build?.(formatter, total) ?? formatter.format(total).replace(/[\u2068\u2069]/g, "")
+      );
+
     try {
-      return cldrText(formatter, words, this.toTemporal()!);
+      return text(this.toTemporal()!);
     } catch {
       // NOTE: Parts Temporal can't hold (`null`), balanced from the milliseconds (`{ days: 1.5 }`
       // is a day and 12 hours). A duration too long for Temporal throws again.
       try {
-        return cldrText(formatter, words, factory.duration(ms).toTemporal()!);
+        return text(factory.duration(ms).toTemporal()!);
       } catch {}
     }
   }
@@ -843,10 +759,13 @@ function format(
     if (item.l) item.v = +item.e;
 
     // NOTE: Not grouped when padded (`"0,015"` of 15 seconds in `ssss`, moment-duration-format's).
-    item.t = numberFormat(locale, {
-      ...options,
-      useGrouping: o.useGrouping && String(Math.trunc(item.v)).length >= minimum,
-    }).format(item.v);
+    item.t = decimalsOf(
+      locale,
+      numberFormat(locale, {
+        ...options,
+        useGrouping: o.useGrouping && String(Math.trunc(item.v)).length >= minimum,
+      }).format(item.v)
+    );
 
     if (!found && (+item.e > 0 || mode === "" || stop[item.u])) found = true;
   };

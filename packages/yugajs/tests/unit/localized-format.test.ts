@@ -333,3 +333,13 @@ describe("localized formats the same in every engine (#444)", () => {
     expect(at("ar", "LTS")).toBe("1:05:09 م");
   });
 });
+
+// cspell:disable
+describe("day periods of Urdu and Pashto", () => {
+  it("should put the day period of ur after the time, AM and PM as CLDR's", () => {
+    expect(at("ur", "LT")).toBe("1:05 PM");
+    expect(at("ur-IN", "LTS")).toBe("1:05:09 PM");
+    expect(at("ur", "LLL")).toBe("31 دسمبر، 2027 کو 1:05 PM");
+  });
+});
+// cspell:enable

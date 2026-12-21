@@ -3,6 +3,7 @@
 // has no data for is English everywhere, not the host's locale (what `Intl` falls back to for a
 // well-formed tag) in some places and English in others.
 import { format } from "@/addons/format/index.js";
+import { decimalsOf } from "@/addons/locales/decimals.js";
 import { intlName } from "@/addons/locales/intl-name.js";
 import { businessDays } from "@/addons/business-days/index.js";
 import { chronology } from "@/addons/chronology/index.js";
@@ -206,5 +207,21 @@ describe("intlName numbering systems", () => {
     expect(new Intl.NumberFormat(intlName("bn")).format(2)).toBe("২");
     expect(new Intl.NumberFormat(intlName("mr")).format(2)).toBe("२");
     expect(new Intl.NumberFormat(intlName("ur-IN")).format(2)).toBe("۲");
+  });
+});
+
+describe("decimalsOf", () => {
+  it.each([
+    ["fr-CH", "1.5", "1,5"],
+    ["fr-CH", "1:30:30.5", "1:30:30,5"],
+    ["fr-CH", "12'345.25 h 3.0.1", "12'345,25 h 3,0,1"],
+    ["fr-ch-u-nu-latn", "0.5", "0,5"],
+    ["fr-CH", "a.b 1. .5", "a.b 1. .5"],
+    ["fr", "1.5", "1.5"],
+    ["fr-CHX", "1.5", "1.5"],
+    ["de-CH", "1.5", "1.5"],
+    ["en", "1.5", "1.5"],
+  ])("should write %s's %s as %s", (name, text, expected) => {
+    expect(decimalsOf(name, text)).toBe(expected);
   });
 });

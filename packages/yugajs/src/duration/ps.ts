@@ -1,9 +1,10 @@
 import { type yuga } from "yugajs";
+import { build } from "./_build.js";
 
 export default <yuga.DurationFormatPack>{
-  duration: {
+  duration: build({
     l: { L: [" او ", ", ", ", ", ", "] },
     s: { L: [" و ", ", ", ", ", ", "] },
     n: { L: [" ", " ", " ", " "] },
-  },
+  }),
 };

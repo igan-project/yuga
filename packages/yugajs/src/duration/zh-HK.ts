@@ -1,7 +1,8 @@
 import { type yuga } from "yugajs";
+import { build } from "./_build.js";
 
 export default <yuga.DurationFormatPack>{
-  duration: {
+  duration: build({
     l: {
       y: "{0} 年",
       M: "{0} 個月",
@@ -28,5 +29,5 @@ export default <yuga.DurationFormatPack>{
       n: "{0} 納秒",
       L: [" ", " ", " ", " "],
     },
-  },
+  }),
 };

@@ -1413,6 +1413,27 @@ const inLeapMonth = (instance: Instance): Instance => {
   return instance;
 };
 
+/**
+ * What Temporal gives for months added, except where an engine whose Chinese and Dangi months
+ * aren't lunar (WebKit's, past about 10,000 years) can't add them past about 80,000 years: yuga
+ * gives the moon's month there (the mean synodic month, within 35 days), so the differences of the
+ * range end are finite numbers.
+ */
+const expectedMoved = (
+  id: string,
+  instance: ReturnType<typeof yuga>,
+  months: number,
+  got: number[]
+): (number | undefined)[] =>
+  addedByTemporal(instance, months).map((expected, index) =>
+    /chinese|dangi/.test(id) &&
+    (Number.isNaN(expected) || Math.abs(+instance) > 2.5e14 || Math.abs(expected) > 2.5e14) &&
+    !isLunar(<base.Chronology>id) &&
+    Math.abs(got[index]! - (+instance + months * 29.530588853 * 864e5)) < 35 * 864e5
+      ? got[index]
+      : expected
+  );
+
 describe.each(<base.Chronology[]>["chinese", "dangi", "islamic-umalqura", "persian"])(
   "Adding months in %s the same as Temporal",
   (id) => {
@@ -1444,7 +1465,7 @@ describe.each(<base.Chronology[]>["chinese", "dangi", "islamic-umalqura", "persi
       const moved =
         how === "set" ? instance.month(instance.month() + value) : instance.add(value, how);
 
-      expect(+moved).toBe(addedByTemporal(instance, months)[+(how === "set")]);
+      expect(+moved).toBe(expectedMoved(id, instance, months, [+moved, +moved])[+(how === "set")]);
     });
 
     // NOTE: From the ends of the range (and the days of their months inside it) to the months at
@@ -1473,7 +1494,7 @@ describe.each(<base.Chronology[]>["chinese", "dangi", "islamic-umalqura", "persi
               expect([+instance, months, ...moved]).toEqual([
                 +instance,
                 months,
-                ...addedByTemporal(instance, months),
+                ...expectedMoved(id, instance, months, moved),
               ]);
               valid += +(moved[0] === moved[0]);
             }
@@ -1975,6 +1996,44 @@ describe("Never throws", () => {
         expect(counted).toBeGreaterThan(monthsFloor - 1);
         expect(counted).toBeLessThanOrEqual(count!);
         expect(Number.isInteger(counted!)).toBe(true);
+      } finally {
+        PlainDate.prototype.add = add;
+      }
+    });
+
+    it("should count and add the months by the moon far from now when the engine's add fails there", async () => {
+      const { add } = PlainDate.prototype;
+      const fresh = await load();
+      const from = fresh.utc("2024-05-15").chronology("chinese");
+      const to = fresh(8.64e15 - 864e5 * 40).chronology("chinese");
+      const first = fresh(-8.64e15 + 864e5 * 40).chronology("chinese");
+      const count = yuga.$.calendar.months!(
+        yuga.utc("2024-05-15").chronology("chinese"),
+        yuga(8.64e15 - 864e5 * 40).chronology("chinese")
+      );
+      const expected = +yuga.utc("2024-05-15").chronology("chinese").add(-3e6, "month");
+
+      // NOTE: WebKit's months are ISO's past about 10,000 years and its `add` fails from about 80,000
+      // years on: the months are the mean synodic month's (within 35 days of Temporal's).
+      fake(([year, month, day]) => {
+        if (year === 275759 && month === 1 && day === 15) throw new RangeError("not lunar");
+      });
+      PlainDate.prototype.add = function (duration, options) {
+        if (Math.abs(this.year) > 2e5) throw new RangeError("past the range");
+
+        return add.call(this, duration, options);
+      };
+
+      try {
+        const counted = fresh.$.calendar.months!(from, to);
+        const back = fresh.$.calendar.months!(to, from);
+        const moved = +from.add(-3e6, "month");
+
+        expect(Math.abs(counted! - count!)).toBeLessThanOrEqual(1);
+        expect(back).toBe(-counted!);
+        expect(Math.abs(moved - expected)).toBeLessThan(35 * 864e5);
+        expect(+first.add(1, "month")).toBeGreaterThan(+first);
+        expect(Number.isFinite(+to.add(-1, "month"))).toBe(true);
       } finally {
         PlainDate.prototype.add = add;
       }

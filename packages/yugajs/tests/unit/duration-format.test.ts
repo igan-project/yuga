@@ -1317,3 +1317,29 @@ describe("toLocaleString in CLDR's words", () => {
   });
 });
 // cspell:enable
+
+// cspell:disable
+describe("numbers of the same text in every engine", () => {
+  it.each([
+    ["bn", "১ h ৩০.৫ m"],
+    ["mr", "१ h ३०.५ m"],
+    ["ur-IN", "۱ h ۳۰٫۵ m"],
+    ["fr-CH", "1 h 30,5 m"],
+    ["fr", "1 h 30,5 m"],
+  ])("should write the digits and the decimal separator of %s in a template", (name, expected) => {
+    expect(yuga.duration(5430500).locale(name).format("h [h] m [m]", 1)).toBe(expected);
+  });
+
+  // NOTE: Not Urdu (India): Firefox writes the colons of its clock as "٫" (its own bug, #444).
+  it.each([
+    ["bn", "১:৩০:৩০.৫"],
+    ["mr", "१:३०:३०.५"],
+    ["fr-CH", "1:30:30,5"],
+    ["fr", "1:30:30,5"],
+  ])("should write the digits and the decimal separator of %s in a clock", (name, expected) => {
+    expect(
+      yuga.duration(5430500).locale(name).toLocaleString({ style: "digital", fractionalDigits: 1 })
+    ).toBe(expected);
+  });
+});
+// cspell:enable

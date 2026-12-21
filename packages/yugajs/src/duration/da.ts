@@ -1,7 +1,8 @@
 import { type yuga } from "yugajs";
+import { build } from "./_build.js";
 
 export default <yuga.DurationFormatPack>{
-  duration: {
+  duration: build({
     n: {
       M: "{0} m",
       w: "{0} u",
@@ -14,5 +15,5 @@ export default <yuga.DurationFormatPack>{
       n: "{0}ns",
       L: [" og ", ", ", ", ", " og "],
     },
-  },
+  }),
 };
