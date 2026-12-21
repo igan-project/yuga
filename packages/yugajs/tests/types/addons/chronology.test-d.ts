@@ -28,6 +28,13 @@ export const era: string = persian.format("N NNNN yyyy");
 day.chronology(1);
 // @ts-expect-error -- an unknown calendar (ignored at runtime).
 day.chronology("jalali");
+// @ts-expect-error -- no engine's Temporal reads it, it is the ISO calendar at runtime.
+day.chronology("islamic");
+// @ts-expect-error -- no engine's Temporal reads it, it is the ISO calendar at runtime.
+day.chronology("islamic-rgsa");
+// The calendars they read are ids.
+day.chronology("islamic-civil");
+day.chronology("islamic-tbla");
 // @ts-expect-error -- any string isn't a calendar.
 day.chronology(String(1));
 // @ts-expect-error -- the config's too.

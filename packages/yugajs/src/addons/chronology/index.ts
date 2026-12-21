@@ -12,10 +12,10 @@ type Instance = yuga.Yuga;
 declare module "yugajs" {
   export namespace yuga {
     /**
-     * The ids of the chronologies (the calendars of `yugajs/addons/chronology`), its keys: every
-     * calendar of `Intl` (`Intl.supportedValuesOf("calendar")`) and the aliases Temporal reads
-     * (`"islamicc"` is `"islamic-civil"`, `"ethiopic-amete-alem"` is `"ethioaa"`). An addon that
-     * adds calendars adds their ids to it (declaration merging):
+     * The ids of the chronologies (the calendars of `yugajs/addons/chronology`), its keys: the
+     * calendars Temporal has rules for in every engine (V8, SpiderMonkey and JavaScriptCore) and
+     * the aliases it reads (`"islamicc"` is `"islamic-civil"`, `"ethiopic-amete-alem"` is
+     * `"ethioaa"`). An addon that adds calendars adds their ids to it (declaration merging):
      *
      * ```ts
      * declare module "yugajs" {
@@ -27,8 +27,9 @@ declare module "yugajs" {
      * }
      * ```
      *
-     * NOTE: `"islamic"` and `"islamic-rgsa"` are `Intl`'s, Temporal has no rules for them in some
-     * engines (V8): there they are unknown, ignored at runtime.
+     * NOTE: Not `"islamic"` and `"islamic-rgsa"`: no engine's Temporal reads them (and
+     * `Intl.supportedValuesOf("calendar")` doesn't list them), so they are unknown ids, ignored at
+     * runtime (the ISO calendar).
      */
     export interface Chronologies {
       buddhist: true;
@@ -41,9 +42,7 @@ declare module "yugajs" {
       gregory: true;
       hebrew: true;
       indian: true;
-      islamic: true;
       "islamic-civil": true;
-      "islamic-rgsa": true;
       "islamic-tbla": true;
       "islamic-umalqura": true;
       islamicc: true;
