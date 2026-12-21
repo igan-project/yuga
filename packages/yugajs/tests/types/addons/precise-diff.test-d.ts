@@ -92,3 +92,10 @@ day.preciseDiff("2024-01-31", { largest: "quarter" });
 day.preciseDiff("2024-01-31", { smallest: "Q" });
 // The week and the date are honoured (counted and rounded in days).
 day.preciseDiff("2024-01-31", { largest: "week", smallest: "isoWeek" });
+// Every spelling of the quarter is out.
+export const quarters: Extract<
+  yuga.Unit,
+  "q" | "Q" | "quarter" | "quarters" | "Quarter" | "Quarters" | "QUARTER" | "QUARTERS"
+> = "q";
+// @ts-expect-error -- the quarter in every spelling is not a `PreciseUnit`.
+export const quarterUnit: yuga.PreciseUnit = <typeof quarters>"q";
