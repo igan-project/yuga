@@ -206,3 +206,15 @@ test("addons/interval types, a method taking an interval accepts one of any fact
   expectTypeOf(yuga.interval.merge([smaller, wide])).toEqualTypeOf<Interval[]>();
   expectTypeOf(yuga.interval.xor([smaller])).toEqualTypeOf<Interval[]>();
 });
+
+// The quarter is a core unit (no addon is needed to add, diff and bound quarters), so the interval's
+// unit methods take it: `length` counts whole quarters, `count` the quarters it touches.
+test("addons/interval types, the quarter is a core unit", () => {
+  expectTypeOf(value.length("quarter")).toBeNumber();
+  expectTypeOf(value.count("Q")).toBeNumber();
+  expectTypeOf(value.contains(start, "quarters")).toBeBoolean();
+  expectTypeOf(value.overlaps(other, "quarter")).toBeBoolean();
+  expectTypeOf(value.isSame(other, "q")).toBeBoolean();
+  // @ts-expect-error -- not a unit.
+  value.length("fortnight");
+});

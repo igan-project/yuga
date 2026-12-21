@@ -456,7 +456,12 @@ const checkDiff = (
       return;
     }
 
-    expect(instance.diff(that, unit, { exact: true, float: true })).toBeCloseTo(exact, 9);
+    expect(
+      (<yuga.Yuga<"preciseDiff" | "diff">>(<unknown>instance)).diff(that, unit, {
+        exact: true,
+        float: true,
+      })
+    ).toBeCloseTo(exact, 9);
   }
 };
 
