@@ -39,7 +39,7 @@
   "addons/rfc2822": 700,
   "addons/round": 540,
   "addons/setters": 720,
-  "addons/shift": 3150,
+  "addons/shift": 3100,
   "addons/to-array": 110,
   "addons/to-object": 130,
   "addons/weeks": 980,

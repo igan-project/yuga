@@ -380,7 +380,7 @@ export const shift: Addon<undefined, Id> = defineAddon<undefined, Id>(
     );
     const proto = <
       Record<
-        "add" | "subtract" | "diff" | "daysInMonth" | "locale" | "toString" | "week" | "format",
+        "add" | "subtract" | "daysInMonth" | "locale" | "toString" | "week" | "format",
         Function
       > & { chronology?: Function }
     >(<unknown>prototype);
@@ -785,36 +785,6 @@ export const shift: Addon<undefined, Id> = defineAddon<undefined, Id>(
         return original.f.call(this, value, unit);
       };
     }
-
-    const inheritedDiff = inherited("diff");
-
-    proto.diff = function (
-      this: Instance,
-      that: yugaType.Parsable<Id>,
-      unit?: yugaType.Unit,
-      options?: boolean | yugaType.DiffOptions
-    ) {
-      // NOTE: The exact difference (the `precise-diff` addon's `exact` option, ignored without it) counts
-      // the ISO periods, not the shifted ones.
-      let exact: boolean | undefined;
-
-      // NOTE: Options that can't be read (a revoked proxy, a trap that throws) are ignored.
-      try {
-        exact =
-          valid(this) &&
-          options &&
-          typeof options === "object" &&
-          (<yugaType.DiffOptions>options).exact;
-      } catch {
-        // NOTE: Not exact.
-      }
-
-      return exact
-        ? (<Shifted>this)
-            .unshift()
-            .diff(<yugaType.Parsable<Id>>that, <yugaType.Unit>unit, <boolean>options)
-        : inheritedDiff.f.call(this, that, unit, options);
-    };
 
     const daysInMonth = inherited("daysInMonth");
 
