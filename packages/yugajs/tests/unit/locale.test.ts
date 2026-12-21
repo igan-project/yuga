@@ -1016,6 +1016,12 @@ describe("locale.load, the word packs of a language", () => {
     "pa-arab",
     "pa",
     "ja",
+    "sr",
+    "sr-latn",
+    "uz",
+    "uz-cyrl",
+    "zh-latn",
+    "zh-hans",
   ];
 
   afterAll(() => {
@@ -1064,7 +1070,19 @@ describe("locale.load, the word packs of a language", () => {
   it("should load nothing for a tag with no pack, English, or an invalid tag, and never throw", async () => {
     const intl = base.with(localesAddon);
 
-    for (const tag of ["en-GB", "xx", "tlh-x-private", "", "not a tag", "x-", "e", "-", "fr_CA"])
+    for (const tag of [
+      "en",
+      "en-US",
+      "en-GB",
+      "xx",
+      "tlh-x-private",
+      "",
+      "not a tag",
+      "x-",
+      "e",
+      "-",
+      "fr_CA",
+    ])
       // oxlint-disable-next-line no-await-in-loop -- one at a time.
       await expect(intl.locale.load(tag)).resolves.toBeUndefined();
 
@@ -1090,6 +1108,49 @@ describe("locale.load, the word packs of a language", () => {
     await intl.locale.load("pa");
     expect(locales["az"]).toMatchObject({ packA: "a-az" });
     expect(locales["pa"]).toMatchObject({ packA: "a-pa" });
+  });
+
+  it("should give a language's pack to the tags of its default script only: sr, uz and zh", async () => {
+    const intl = base.with(localesAddon);
+
+    registerPacks("test-a", async () => ({
+      default: {
+        sr: pack("packA", "a-sr"),
+        uz: pack("packA", "a-uz"),
+        zh: pack("packA", "a-zh"),
+      },
+    }));
+    // NOTE: Serbian is Cyrillic by default, Uzbek Latin, Chinese Simplified.
+    await intl.locale.load("sr-Latn");
+    await intl.locale.load("uz-Cyrl");
+    await intl.locale.load("zh-Latn");
+    expect(locales["sr-latn"]?.["packA" as never]).toBeUndefined();
+    expect(locales["uz-cyrl"]?.["packA" as never]).toBeUndefined();
+    expect(locales["zh-latn"]?.["packA" as never]).toBeUndefined();
+    expect(locales["sr"]?.["packA" as never]).toBeUndefined();
+    await intl.locale.load("sr-Cyrl-RS");
+    await intl.locale.load("uz-UZ");
+    await intl.locale.load("zh-Hans");
+    expect(locales["sr"]).toMatchObject({ packA: "a-sr" });
+    expect(locales["uz"]).toMatchObject({ packA: "a-uz" });
+    expect(locales["zh-hans"]).toMatchObject({ packA: "a-zh" });
+    expect(locales["zh"]).toMatchObject({ packA: "a-zh" });
+  });
+
+  it("should leave a locale that has the whole pack as it is, a second load or the language after its tag", async () => {
+    const intl = base.with(localesAddon);
+
+    registerPacks("test-a", async () => ({ default: { pt: pack("packA", "a-pt") } }));
+    await intl.locale.load("pt-BR");
+
+    const [tag, language] = [locales["pt-br"], locales["pt"]];
+
+    expect(tag).toMatchObject({ packA: "a-pt" });
+    expect(language).toMatchObject({ packA: "a-pt" });
+    await intl.locale.load("pt-BR");
+    await intl.locale.load("pt");
+    expect(locales["pt-br"]).toBe(tag);
+    expect(locales["pt"]).toBe(language);
   });
 
   it("should fill in a locale registered with an object, never replace what it has", async () => {

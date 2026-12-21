@@ -6868,21 +6868,56 @@ describe("humanize in the language packs (#491)", () => {
       });
     }
 
-    it.each(["ar", "he", "fa"])(
-      "should write a position from the end in %s as Intl writes the number, with its sign mark",
-      (tag) => {
-        // NOTE: A browser without the locale's data (a headless Chromium) writes English.
-        if (!Intl.DateTimeFormat.supportedLocalesOf(tag).length) return;
+    // NOTE: A browser without the locale's data (a headless Chromium) writes English.
+    for (const tag of ["ar", "he", "fa"]) {
+      it.skipIf(!Intl.DateTimeFormat.supportedLocalesOf(tag).length)(
+        `should write a position from the end in ${tag} as Intl writes the number, with its sign mark`,
+        () => {
+          const text = yuga
+            .recurrence("DTSTART;VALUE=DATE:20250106\nRRULE:FREQ=MONTHLY;BYMONTHDAY=-2")
+            .locale(tag)
+            .humanize({ zone: false });
 
+          // NOTE: WebKit isolates the element of a list, the text is the same without it.
+          expect(text.split(" · ")[1]!.replace(/[\u2068\u2069]/g, "")).toBe(
+            new Intl.NumberFormat(tag).format(-2)
+          );
+        }
+      );
+    }
+
+    it.skipIf(!Intl.DateTimeFormat.supportedLocalesOf("he").length)(
+      "should space Hebrew's conjunction that ends with a hyphen from a negative number",
+      () => {
+        const negative = new Intl.NumberFormat("he").format(-3);
+        const [first, and, last] = new Intl.ListFormat("he")
+          .formatToParts(["1", negative])
+          .map(({ value }) => value.replace(/[\u2068\u2069]/g, ""));
         const text = yuga
-          .recurrence("DTSTART;VALUE=DATE:20250106\nRRULE:FREQ=MONTHLY;BYMONTHDAY=-2")
-          .locale(tag)
+          .recurrence("DTSTART;VALUE=DATE:20250106\nRRULE:FREQ=MONTHLY;BYMONTHDAY=1,-3")
+          .locale("he")
           .humanize({ zone: false });
 
-        expect(text).toContain(new Intl.NumberFormat(tag).format(-2));
-        delete yuga.locales[tag];
+        // NOTE: Intl's own "ו-" and the number with its mark, a space between them.
+        expect(and).toMatch(/-$/);
+        expect(text.split(" · ")[1]!.replace(/[\u2068\u2069]/g, "")).toBe(`${first}${and} ${last}`);
+        expect(text).not.toContain("--");
       }
     );
+
+    for (const tag of ["ko", "vi", "ja"]) {
+      it(`should write the start of a rule in ${tag} the way Intl writes a long date`, () => {
+        const text = yuga
+          .recurrence("DTSTART;VALUE=DATE:20250106\nRRULE:FREQ=MONTHLY;BYMONTHDAY=1")
+          .locale(tag)
+          .humanize({ zone: false, start: true });
+        const date = new Intl.DateTimeFormat(tag, { dateStyle: "long", timeZone: "UTC" }).format(
+          Date.UTC(2025, 0, 6)
+        );
+
+        expect(text).toContain(date);
+      });
+    }
 
     it("should give the pack of a language to a tag after locale.load, its chunk imported", async () => {
       try {

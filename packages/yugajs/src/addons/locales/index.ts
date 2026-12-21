@@ -405,7 +405,8 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
             Object.entries(pack).filter(([part]) => !own || !Object.hasOwn(own, part))
           );
 
-          locale(resolve, key, <yuga.Locale>missing);
+          // NOTE: A locale that has all of the pack is left as it is.
+          if (Object.keys(missing).length) locale(resolve, key, <yuga.Locale>missing);
         }
     };
     factory.locales = factory.Ls = registry;

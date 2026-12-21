@@ -138,7 +138,17 @@ export const humanize = (
       ? list.length < 2
         ? list.join("")
         : `${list.slice(0, -1).join(", ")} ${w.and} ${list.at(-1)}`
-      : intl((tag) => new Intl.ListFormat(tag)).format(list);
+      : // NOTE: WebKit's lists isolate each element (U+2068, U+2069), the others' don't, the text is
+        // the same without them. A conjunction that ends with a hyphen (Hebrew's "ו-") is spaced
+        // from a negative number after it, "ו--3" would read as one long dash.
+        intl((tag) => new Intl.ListFormat(tag).formatToParts(list))
+          .map(({ value }) => value.replace(/[\u2068\u2069]/g, ""))
+          .map((value, at, all) =>
+            value.endsWith("-") && /^[\u200e\u200f]?[-\u2212]/.test(String(all[at + 1]))
+              ? `${value} `
+              : value
+          )
+          .join("");
   // NOTE: `key` is a weekday's number, or `D` for the days of a month or year and positions.
   const ordinalOf = (n: number, key: string) =>
     w.ordinal
