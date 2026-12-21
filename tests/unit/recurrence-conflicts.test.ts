@@ -12,6 +12,7 @@ import { recurrence } from "@/addons/recurrence/index.js";
 import { recurrenceConflicts } from "@/addons/recurrence-conflicts/index.js";
 import { fc, test } from "@fast-check/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { unreadableValues } from "./helpers.js";
 
 const daysOf = ({ year, month, day }: CustomChronologyDate) =>
   Date.UTC(year, month - 1, day) / 864e5;
@@ -3140,5 +3141,63 @@ describe("the recurrence-conflicts addon", () => {
     const rule = yuga.recurrence({ frequency: "secondly", count: 999999999 }, start);
 
     expect(rule.contains(start.add(1e6, "s"))).toBe(true);
+  });
+});
+
+describe("a rule or list that can't be read", () => {
+  const bare = core.with(recurrence, recurrenceConflicts);
+  const rule = bare.recurrence("FREQ=DAILY;COUNT=3", "2024-01-01T00:00:00Z");
+
+  it("makes conflicts answer, never throw", () => {
+    for (const value of unreadableValues() as never[]) {
+      expect(rule.conflicts(value).conflict).toBe(false);
+      expect(rule.conflicts([value])[0]!.conflict).toBe(false);
+      expect(bare.recurrence.conflicts(<never>value)).toEqual([]);
+    }
+  });
+
+  it("is no rules for conflicts when a list can't be read", () => {
+    const list = new Proxy([], {
+      get() {
+        throw new Error("list");
+      },
+    });
+
+    expect(rule.conflicts(<never>list).conflict).toBe(false);
+    expect(bare.recurrence.conflicts(<never>list)).toEqual([]);
+  });
+});
+
+describe("a list whose items or iterator throw", () => {
+  it("is no list for conflicts, whichever read throws", () => {
+    const bare = core.with(recurrence, recurrenceConflicts);
+    const rule = bare.recurrence("FREQ=DAILY;COUNT=3", "2024-01-01T00:00:00Z");
+    const item = new Proxy([1], {
+      get(target, key) {
+        if (key === "0") throw new Error("item");
+
+        return Reflect.get(target, key);
+      },
+    });
+    const iterator = new Proxy([1], {
+      get(target, key) {
+        if (key === Symbol.iterator) throw new Error("iterator");
+
+        return Reflect.get(target, key);
+      },
+    });
+    let lengthReads = 0;
+    const late = new Proxy([1], {
+      get(target, key) {
+        if (key === "length" && ++lengthReads > 1) throw new Error("length");
+
+        return Reflect.get(target, key);
+      },
+    });
+
+    for (const list of [item, iterator, late]) {
+      expect(rule.conflicts(<never>list).conflict).toBe(false);
+      expect(bare.recurrence.conflicts(<never>list)).toEqual([]);
+    }
   });
 });

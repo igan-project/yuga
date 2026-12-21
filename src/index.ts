@@ -108,6 +108,29 @@ const derive = (instance: yuga.Yuga, epoch: number): yuga.Yuga =>
   classOf(instance).create(epoch, instance.$z, instance.$l, instance.$k);
 
 /**
+ * The config of a call with options: the options and the parsable, the parsable alone when the
+ * options can't be read (a revoked proxy, a trap that throws), `undefined` for a list (the
+ * template).
+ */
+const configOf = (options: object | null, parsable?: yuga.Parsable): yuga.Config | undefined => {
+  try {
+    if (Array.isArray(options)) return;
+
+    // NOTE: `for...in` and not a spread, so options inherited from a prototype are read too, as
+    // Day.js reads them.
+    const config: Record<string, unknown> = {};
+
+    for (const key in options) config[key] = (<Record<string, unknown>>options)[key];
+
+    config["parsable"] = parsable;
+
+    return config;
+  } catch {
+    return { parsable };
+  }
+};
+
+/**
  * Moves an instance by an object (or `null`): by its `add` handler when an addon added one (see
  * `yuga.$.handlers`), otherwise read as a number the same as before.
  *
@@ -119,10 +142,18 @@ const shiftBy = (
   value: object | null,
   unit: yuga.Unit | undefined,
   sign: 1 | -1
-): yuga.Yuga =>
-  classOf(instance)
-    .$.handlers.get(<object>value?.constructor)
-    ?.add?.(instance, <never>value, sign) ?? instance.add(toNumber(value) * sign, unit);
+): yuga.Yuga => {
+  // NOTE: An object that can't be read (a revoked proxy, a trap that throws) is an invalid date.
+  try {
+    return (
+      classOf(instance)
+        .$.handlers.get(<object>value?.constructor)
+        ?.add?.(instance, <never>value, sign) ?? instance.add(toNumber(value) * sign, unit)
+    );
+  } catch {
+    return derive(instance, NaN);
+  }
+};
 
 // NOTE: perf, the constructor's work is out of the class so the class of a factory made by `with`
 // can be a plain function that calls it: `new` of a derived class was 35% slower in every method
@@ -666,11 +697,14 @@ const make = (Class: typeof Yuga, parent?: typeof Yuga): yuga.Factory => {
       options?: string | readonly string[] | yuga.Options,
       preset?: string | yuga.Locale | boolean,
       strict?: boolean
-    ): yuga.Yuga =>
-      typeof options === "object" && !Array.isArray(options)
-        ? new Class({ ...options, parsable })
+    ): yuga.Yuga => {
+      const config = typeof options === "object" ? configOf(options, parsable) : undefined;
+
+      return config
+        ? new Class(config)
         : ((isUndefined(options) && isUndefined(preset) ? plain(parsable) : undefined) ??
-          build(parsable, options, preset, strict)))
+            build(parsable, <string | readonly string[] | undefined>options, preset, strict));
+    })
   );
 
   // NOTE: A factory made by `with` finds the members `augment` adds to the root one, its own win.

@@ -451,8 +451,25 @@ const intervalOf = (value: unknown, factory: Factory): Interval =>
 /**
  * The intervals of a list (see `intervalOf`), none for anything else.
  */
-const listOf = (values: unknown, factory: Factory): Interval[] =>
-  Array.isArray(values) ? values.map((value) => intervalOf(value, factory)) : [];
+const listOf = (values: unknown, factory: Factory): Interval[] => {
+  try {
+    return Array.isArray(values) ? values.map((value) => intervalOf(value, factory)) : [];
+  } catch {
+    // NOTE: A list that can't be read (a revoked proxy, a trap that throws) is none.
+    return [];
+  }
+};
+
+/**
+ * What a function gives for an end, `NaN` (an invalid end) when it throws.
+ */
+const called = (fn: Function, end: unknown): unknown => {
+  try {
+    return fn(end);
+  } catch {
+    return NaN;
+  }
+};
 
 /**
  * The length of each part of a duration, in the order they're added. A fraction of a year, a month,
@@ -499,8 +516,12 @@ const partsOf = (
     : factory.duration(<yugaType.DurationInput<Id>>value);
 
   // NOTE: `NaN` is the only value not equal to itself. The raw parts of the duration addon
-  // (`yuga.Duration` doesn't expose them).
-  return +span === +span ? (<{ $d: Parts }>(<unknown>span)).$d : undefined;
+  // (`yuga.Duration` doesn't expose them). A proxy of a duration that can't be read is none.
+  try {
+    return +span === +span ? (<{ $d: Parts }>(<unknown>span)).$d : undefined;
+  } catch {
+    return;
+  }
 };
 
 /**
@@ -891,9 +912,7 @@ class Interval {
   withStart(value: unknown): Interval {
     return new Interval(
       instanceOf(
-        typeof value === "function"
-          ? (<(start: yugaType.Yuga<Id>) => unknown>value)(this.start)
-          : value,
+        typeof value === "function" ? called(value, this.start) : value,
         factoryOf(this.start)
       ),
       this.end
@@ -904,9 +923,7 @@ class Interval {
     return new Interval(
       this.start,
       instanceOf(
-        typeof value === "function"
-          ? (<(end: yugaType.Yuga<Id>) => unknown>value)(this.end)
-          : value,
+        typeof value === "function" ? called(value, this.end) : value,
         factoryOf(this.start)
       )
     );

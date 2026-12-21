@@ -69,7 +69,7 @@ declare module "yugajs" {
  *
  * NOTE: perf, a full `diff` per step is slow. Days and any other unit use `diff` (DST aware).
  */
-const wordsBetween = (
+const wordsOf = (
   from: yuga.Yuga,
   to: yuga.Yuga,
   locale: string,
@@ -99,6 +99,23 @@ const wordsBetween = (
     settings,
     options
   );
+};
+
+/**
+ * `wordsOf`, with the options that can't be read (a revoked proxy, a trap that throws) ignored.
+ */
+const wordsBetween = (
+  from: yuga.Yuga,
+  to: yuga.Yuga,
+  locale: string,
+  withoutSuffix: boolean | RelativeTimeOptions | undefined,
+  options: RelativeTimeConfig
+): string => {
+  try {
+    return wordsOf(from, to, locale, withoutSuffix, options);
+  } catch {
+    return wordsOf(from, to, locale, undefined, options);
+  }
 };
 
 /**

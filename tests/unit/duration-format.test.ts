@@ -7,7 +7,7 @@ import { test } from "@fast-check/vitest";
 import * as fc from "fast-check";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { durationInput } from "./arbitraries.js";
-import { checkRatio } from "./helpers.js";
+import { checkRatio, unreadableValues } from "./helpers.js";
 
 // NOTE: Installs the duration addon too.
 const yuga = core.with(localesAddon, durationFormat);
@@ -989,5 +989,41 @@ describe("durationFormat isolation between factories", () => {
     expect(made.format("h:mm")).toBe("1:30");
     expect(made.clone().format("h:mm")).toBe("1:30");
     expect(made.subtract(1_800_000).locale("en").format("h:mm")).toBe("1:00");
+  });
+});
+
+describe("format arguments that can't be read", () => {
+  it("are ignored, and a template function that throws is the default template", () => {
+    const hour = yuga.duration({ hours: 1 });
+
+    for (const value of unreadableValues() as never[]) {
+      expect(hour.format(<never>value)).toBe(hour.format());
+    }
+
+    expect(
+      hour.format(() => {
+        throw new Error("template");
+      })
+    ).toBe(hour.format());
+  });
+});
+
+describe("a trim that can't be read", () => {
+  it("is no trim, and settings that throw on a read are none", () => {
+    const hour = yuga.duration({ hours: 25 });
+    const { proxy, revoke } = Proxy.revocable([], {});
+
+    revoke();
+
+    expect(hour.format({ trim: <never>proxy })).toBe(hour.format());
+    expect(() =>
+      hour.format({
+        trim: <never>new Proxy([], {
+          get() {
+            throw new Error("trim");
+          },
+        }),
+      })
+    ).not.toThrow();
   });
 });

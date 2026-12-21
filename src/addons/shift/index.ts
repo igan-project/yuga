@@ -753,7 +753,7 @@ export const shift: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
       proto[name] = function (this: Instance, value: unknown, unit?: string) {
         const p = valid(this);
-        const short = typeof value === "object" ? null : factory.$.unit(String(unit));
+        const short = typeof value === "object" ? null : factory.$.unit(<string>unit);
 
         // NOTE: Days and weeks are the same wall-clock time of another shifted day, core adds them to
         // the ISO wall clock, whose time isn't the shifted one.
@@ -786,10 +786,20 @@ export const shift: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
     proto.diff = function (this: Instance, that: unknown, unit: unknown, options: unknown) {
       // NOTE: The exact difference counts the calendar's periods (the ISO ones).
-      return valid(this) &&
-        options &&
-        typeof options === "object" &&
-        (<{ exact?: boolean }>options).exact
+      let exact: unknown;
+
+      // NOTE: Options that can't be read (a revoked proxy, a trap that throws) are ignored.
+      try {
+        exact =
+          valid(this) &&
+          options &&
+          typeof options === "object" &&
+          (<{ exact?: boolean }>options).exact;
+      } catch {
+        // NOTE: Not exact.
+      }
+
+      return exact
         ? (<Shifted>this).unshift().diff(<never>that, <never>unit, <never>options)
         : inheritedDiff.f.call(this, that, unit, options);
     };

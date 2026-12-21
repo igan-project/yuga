@@ -365,7 +365,14 @@ export const preciseDiff: Addon<undefined, "preciseDiff" | "duration" | "locales
         if (that.$z !== this.$z) that = this.$z === undefined ? factory(that.$e) : that.tz(this.$z);
 
         if (options !== true) {
-          const span = until(this, that, options || {});
+          let span: ReturnType<typeof until>;
+
+          // NOTE: Options that can't be read (a revoked proxy, a trap that throws) are ignored.
+          try {
+            span = until(this, that, options || {});
+          } catch {
+            span = until(this, that, {});
+          }
 
           // NOTE: `never` for both overloads. In the instance's locale, set as is (`locale()` would
           // rebalance the parts from the milliseconds).

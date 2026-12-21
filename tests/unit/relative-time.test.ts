@@ -8,7 +8,7 @@ import { Yuga, yuga as root } from "@/index.js";
 import dayjs from "dayjs";
 import dayjsRelativeTime from "dayjs/plugin/relativeTime.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { checkRatio } from "./helpers.js";
+import { checkRatio, unreadableValues } from "./helpers.js";
 
 const yuga = root.with(locales, formatAddon, relativeTime);
 const Class = <typeof Yuga>yuga().constructor;
@@ -664,5 +664,36 @@ describe("relative time with instances of another factory", () => {
     expect(from.to(other)).toBe("in 2 days");
     expect(from.from(other)).toBe("2 days ago");
     expect(other.constructor).toBe(second().constructor);
+  });
+});
+
+describe("an argument that can't be read", () => {
+  it("is ignored by the options of from, fromNow, to and toNow", () => {
+    const early = yuga("2024-05-15T10:00:00Z");
+    const other = yuga("2024-05-15T12:00:00Z");
+
+    // NOTE: A function is no options object, it is a truthy `withoutSuffix` as it was.
+    for (const value of unreadableValues() as never[]) {
+      expect(typeof early.fromNow(value)).toBe("string");
+      expect(typeof early.toNow(value)).toBe("string");
+    }
+
+    for (const value of (unreadableValues() as never[]).filter(
+      (item) => typeof item === "object"
+    )) {
+      expect(early.from(other, value)).toBe(early.from(other));
+      expect(early.to(other, value)).toBe(early.to(other));
+    }
+  });
+});
+
+describe("options on a prototype", () => {
+  it("are honoured, the same as own ones", () => {
+    const early = yuga("2024-05-15T10:00:00Z");
+    const other = yuga("2024-05-15T12:00:00Z");
+    const options = Object.create({ withoutSuffix: true });
+
+    expect(early.from(other, options)).toBe(early.from(other, true));
+    expect(early.from(other, options)).not.toBe(early.from(other));
   });
 });

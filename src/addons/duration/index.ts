@@ -333,9 +333,15 @@ class Duration {
             : 0;
     }
     // NOTE: A duration is rebalanced from its milliseconds, the same as Day.js's `clone`.
-    else if (input instanceof Duration) {
-      nominal = input.$n;
-      input = input.$ms;
+    else if (isDuration(input)) {
+      // NOTE: A proxy of a duration whose parts can't be read is invalid.
+      try {
+        nominal = input.$n;
+        input = input.$ms;
+      } catch {
+        nominal = NaN;
+        input = NaN;
+      }
     } else if (typeof input === "bigint") input = Number(input);
 
     // NOTE: perf, the other inputs are parsed outside, a small constructor is inlined (and its
@@ -416,44 +422,12 @@ class Duration {
   }
 
   humanize(withSuffix?: boolean | yugaType.HumanizeOptions): string {
-    const ms = this.$ms;
-    const options = typeof withSuffix === "object" && withSuffix ? withSuffix : undefined;
-    const suffix = options ? options.withSuffix : withSuffix;
-    const numeric = options?.numeric;
-
-    // NOTE: An invalid duration is the locale's invalid text, the same as with the thresholds.
-    if (options?.round === false && ms === ms) {
-      const size = Math.abs(ms);
-
-      // NOTE: The largest whole unit, the same as the balanced parts (weeks are days).
-      for (const [key, , length] of units) {
-        if (key === "w" || key === "ms" || size < length) continue;
-
-        const count = Math.trunc(size / length);
-
-        return unitWords(
-          count === 1 ? key : key + key,
-          count,
-          ms > 0,
-          this.$locale,
-          !suffix,
-          numeric,
-          wordsOptions(this.$f)
-        );
-      }
-
-      return unitWords("s", 0, ms > 0, this.$locale, !suffix, numeric, wordsOptions(this.$f));
+    // NOTE: Options that can't be read (a revoked proxy, a trap that throws) are ignored.
+    try {
+      return humanized.call(this, withSuffix);
+    } catch {
+      return humanized.call(this, undefined);
     }
-
-    // NOTE: perf, the duration is the difference, fixed lengths need no instances. The thresholds
-    // are `relativeTime`'s.
-    return relativeWords(
-      (unit) => ms / lengthOf(unit, this.$f),
-      this.$locale,
-      !suffix,
-      numeric ? { numeric } : undefined,
-      wordsOptions(this.$f)
-    );
   }
 
   locale(): string;
@@ -556,6 +530,53 @@ class Duration {
   }
 }
 
+/**
+ * `Duration#humanize`, see `yuga.Duration`.
+ */
+const humanized = function (
+  this: Duration,
+  withSuffix?: boolean | yugaType.HumanizeOptions
+): string {
+  const ms = this.$ms;
+  const options = typeof withSuffix === "object" && withSuffix ? withSuffix : undefined;
+  const suffix = options ? options.withSuffix : withSuffix;
+  const numeric = options?.numeric;
+
+  // NOTE: An invalid duration is the locale's invalid text, the same as with the thresholds.
+  if (options?.round === false && ms === ms) {
+    const size = Math.abs(ms);
+
+    // NOTE: The largest whole unit, the same as the balanced parts (weeks are days).
+    for (const [key, , length] of units) {
+      if (key === "w" || key === "ms" || size < length) continue;
+
+      const count = Math.trunc(size / length);
+
+      return unitWords(
+        count === 1 ? key : key + key,
+        count,
+        ms > 0,
+        this.$locale,
+        !suffix,
+        numeric,
+        wordsOptions(this.$f)
+      );
+    }
+
+    return unitWords("s", 0, ms > 0, this.$locale, !suffix, numeric, wordsOptions(this.$f));
+  }
+
+  // NOTE: perf, the duration is the difference, fixed lengths need no instances. The thresholds
+  // are `relativeTime`'s.
+  return relativeWords(
+    (unit) => ms / lengthOf(unit, this.$f),
+    this.$locale,
+    !suffix,
+    numeric ? { numeric } : undefined,
+    wordsOptions(this.$f)
+  );
+};
+
 // NOTE: How `console.log` and `util.inspect` print durations in Node.js (`Duration<PT1H30M>`),
 // assigned here since the key isn't a `unique symbol` TypeScript can declare. An invalid (`NaN`) or
 // infinite duration is invalid, the same as for `humanize`, where `toISOString` is `"P0D"` (Day.js's)
@@ -605,10 +626,33 @@ const balance = (duration: Duration, ms: number): void => {
 };
 
 /**
+ * Checks if a value is a duration of any factory, `false` for one that can't be read (a revoked
+ * proxy, a `getPrototypeOf` trap that throws).
+ */
+const isDuration = (value: unknown): value is Duration => {
+  try {
+    return value instanceof Duration;
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * Checks if a value is a `Temporal.Duration`, `false` for one that can't be read.
+ */
+const isTemporal = (value: unknown): value is Temporal.Duration => {
+  try {
+    return value instanceof Temporal.Duration;
+  } catch {
+    return false;
+  }
+};
+
+/**
  * The parts of an object, an ISO 8601 string or a `Temporal.Duration`, nothing for anything else.
  */
 const partsOf = (input: unknown, factory: yugaType.Factory): Parts | undefined => {
-  if (input instanceof Temporal.Duration) {
+  if (isTemporal(input)) {
     return {
       y: input.years,
       M: input.months,
@@ -625,11 +669,16 @@ const partsOf = (input: unknown, factory: yugaType.Factory): Parts | undefined =
   if (typeof input === "object" && input) {
     const parts: Parts = {};
 
-    // NOTE: Each value as a number (a bigint is its number, a symbol `NaN`), a missing one stays.
-    for (const key of Object.keys(input)) {
-      const value = (<Parts>input)[key];
+    // NOTE: An object that can't be read (a revoked proxy, a trap that throws) has no parts.
+    try {
+      // NOTE: Each value as a number (a bigint is its number, a symbol `NaN`), a missing one stays.
+      for (const key of Object.keys(input)) {
+        const value = (<Parts>input)[key];
 
-      parts[factory.$.unit(key) ?? key] = value === undefined ? value : factory.$.number(value);
+        parts[factory.$.unit(key) ?? key] = value === undefined ? value : factory.$.number(value);
+      }
+    } catch {
+      return;
     }
 
     return parts;
@@ -769,24 +818,33 @@ export const duration: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
     Own.prototype.$f = yuga;
     yuga.duration = (input, unit) => <never>new Own(input, unit, yuga.locale(), yuga);
-    yuga.isDuration = ((value: unknown) => value instanceof Duration) as never;
+    yuga.isDuration = <never>isDuration;
 
     // NOTE: A duration of another factory is copied with its parts as this factory's own before an
     // instance moves by it, the handler is the class's (see `handlers` below).
     // NOTE: Never throws: what is a Duration without its parts (`Object.create(Duration.prototype)`)
     // is invalid, `NaN`. The parts are read through the prototype, a value made from a duration has
     // them.
-    const own = (value: unknown): unknown =>
-      value instanceof Duration && typeof value.$d !== "object"
-        ? NaN
-        : value instanceof Duration && value.constructor !== Own
-          ? Object.assign(Object.create(Own.prototype), {
-              $ms: value.$ms,
-              $d: value.$d,
-              $n: value.$n,
-              $locale: value.$locale,
-            })
-          : value;
+    // NOTE: A proxy of a duration whose parts can't be read (a trap that throws) is `NaN` too.
+    // NOTE: perf, one `isDuration` and a `try` only for a duration, a number or a unit skips both.
+    const own = (value: unknown): unknown => {
+      if (!isDuration(value)) return value;
+
+      try {
+        return typeof value.$d !== "object"
+          ? NaN
+          : value.constructor === Own
+            ? value
+            : Object.assign(Object.create(Own.prototype), {
+                $ms: value.$ms,
+                $d: value.$d,
+                $n: value.$n,
+                $locale: value.$locale,
+              });
+      } catch {
+        return NaN;
+      }
+    };
 
     for (const name of ["add", "subtract"] as const) {
       const method = yuga.$.previous(name);

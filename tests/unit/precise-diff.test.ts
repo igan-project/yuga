@@ -14,7 +14,7 @@ import moment from "moment";
 import momentPreciseRange from "moment-precise-range-plugin/moment-precise-range.js?raw";
 import { beforeEach, describe, expect, it } from "vitest";
 import * as arb from "./arbitraries.js";
-import { useDateBackedZone, useSystemZone } from "./helpers.js";
+import { useDateBackedZone, useSystemZone, unreadableValues } from "./helpers.js";
 
 // NOTE: The plugin is a script that `require`s Moment.js, in a browser the one Vite serves has no
 // `fn` (see `round.test.ts`): it is run with the Moment.js the tests import.
@@ -991,5 +991,27 @@ describe("preciseDiff with instances of another factory", () => {
       first("2025-03-01T00:00Z").preciseDiff(first("2024-01-31T00:00Z"))
     );
     expect(earlier.constructor).toBe(second().constructor);
+  });
+});
+
+describe("options that can't be read", () => {
+  it("are ignored", () => {
+    const a = yuga("2024-01-01T00:00:00Z");
+    const b = yuga("2024-05-15T10:00:00Z");
+
+    for (const value of unreadableValues() as never[]) {
+      expect(a.preciseDiff(b, value)).toEqual(a.preciseDiff(b));
+    }
+  });
+});
+
+describe("options on a prototype", () => {
+  it("are honoured, the same as own ones", () => {
+    const a = yuga("2024-01-01T00:00:00Z");
+    const b = yuga("2024-05-15T10:00:00Z");
+    const options = Object.create({ smallest: "day" });
+
+    expect(a.preciseDiff(b, options)).toEqual(a.preciseDiff(b, { smallest: "day" }));
+    expect(a.preciseDiff(b, options)).not.toEqual(a.preciseDiff(b));
   });
 });

@@ -1152,17 +1152,46 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
     };
 
     /**
+     * `Array.isArray` of a list whose length can be read, `false` for a value that can't be read (a
+     * revoked proxy, a trap that throws).
+     */
+    const isArray = (value: unknown): value is unknown[] => {
+      try {
+        return Array.isArray(value) && value.length >= 0;
+      } catch {
+        return false;
+      }
+    };
+
+    /**
+     * Checks if a value is a rule of this factory, `false` for one that can't be read (a revoked
+     * proxy, a `getPrototypeOf` trap that throws).
+     */
+    const isOwn = (value: unknown): value is Recurrence => {
+      try {
+        return value instanceof Recurrence;
+      } catch {
+        return false;
+      }
+    };
+
+    /**
      * A rule of this factory: a rule of another factory (its options hold the dates, a rule's class
      * is the factory's own) is made again in this one, anything else is as it is.
      */
-    const ownRule = (rule: unknown): unknown =>
-      typeof rule === "object" && rule && !(rule instanceof Recurrence) && "$s" in rule
-        ? new Recurrence(
-            <yugaType.RecurrenceOptions>(<Recurrence>rule).options,
-            undefined,
-            (<Recurrence>rule).$s
-          )
-        : rule;
+    const ownRule = (rule: unknown): unknown => {
+      try {
+        return typeof rule === "object" && rule && !isOwn(rule) && "$s" in rule
+          ? new Recurrence(
+              <yugaType.RecurrenceOptions>(<Recurrence>rule).options,
+              undefined,
+              (<Recurrence>rule).$s
+            )
+          : rule;
+      } catch {
+        return rule;
+      }
+    };
 
     /**
      * The pairs of rules, in the order of the list, that conflict or are undecided (`conflicts` of
@@ -1176,9 +1205,18 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
      * meet.
      */
     const pairsOf = (rules: readonly yugaType.AnyRecurrence[]): yugaType.RecurrencePair<Id>[] => {
-      if (!Array.isArray(rules) || rules.length > listCap) return [];
+      if (!isArray(rules)) return [];
 
-      const list = <Recurrence[]>Array.from(rules, ownRule);
+      let list: Recurrence[];
+
+      try {
+        if (rules.length > listCap) return [];
+
+        list = <Recurrence[]>Array.from(rules, ownRule);
+      } catch {
+        return [];
+      }
+
       const { length } = list;
       const pairs = new Set<number>();
       // NOTE: A pair by the position of the first rule and the second (`first * length + second`).
@@ -1188,10 +1226,7 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
       const small: number[] = [];
 
       for (const [at, rule] of list.entries()) {
-        const known =
-          !hooks.force && rule instanceof Recurrence && rule.$r
-            ? arcsOf(rule, profileOf(rule))
-            : null;
+        const known = !hooks.force && isOwn(rule) && rule.$r ? arcsOf(rule, profileOf(rule)) : null;
 
         if (known) {
           for (const [start, end] of known) arcs.push([start, end, at]);
@@ -1225,10 +1260,7 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
 
       for (const key of [...pairs].toSorted(ascending)) {
         const [a, b] = [list[mathFloor(key / length)]!, list[key % length]!];
-        const result =
-          a instanceof Recurrence
-            ? a.conflicts(<yugaType.AnyRecurrence>(<unknown>b))
-            : conflictOf();
+        const result = isOwn(a) ? a.conflicts(<yugaType.AnyRecurrence>(<unknown>b)) : conflictOf();
 
         if (result.conflict || !result.decided)
           found.push({
@@ -1254,15 +1286,26 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
     function conflicts(this: Recurrence, other: unknown): Conflict | Conflict[] {
       // NOTE: A list: each rule's result (`Array.from` also reads the holes of a sparse list, as
       // invalid entries). A list longer than `listCap` (a sparse one of 2^32 - 1 holes) is none.
-      if (Array.isArray(other)) {
-        return other.length > listCap ? [] : Array.from(other, (rule) => this.conflicts(rule));
+      // NOTE: A list that can't be read (an item or an iterator that throws) is no list.
+      if (isArray(other)) {
+        let rules: unknown[] | undefined;
+
+        try {
+          if (other.length > listCap) return [];
+
+          rules = Array.from(other);
+        } catch {
+          // NOTE: Read below as a value that is no rule.
+        }
+
+        if (rules) return rules.map((rule) => this.conflicts(<never>rule));
       }
 
       const result: Conflict = { conflict: false, decided: false, at: null, method: "generated" };
 
       const peer = ownRule(other);
 
-      if (!this.$r || !(peer instanceof Recurrence) || !peer.$r) return result;
+      if (!this.$r || !isOwn(peer) || !peer.$r) return result;
 
       if (!hooks.force && sizeOf(this) + sizeOf(peer) > tiny) {
         const calculated = calculate(this, peer);

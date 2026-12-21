@@ -496,8 +496,14 @@ const parse = (template: string, left?: boolean): Token[] => {
 /**
  * The strings of a setting that is one or a list of them, the rest is left out.
  */
-const strings = (value: unknown): string[] =>
-  [value].flat().filter((item): item is string => typeof item === "string");
+const strings = (value: unknown): string[] => {
+  try {
+    return [value].flat().filter((item): item is string => typeof item === "string");
+  } catch {
+    // NOTE: A list that can't be read (a revoked proxy, a trap that throws) holds none.
+    return [];
+  }
+};
 
 const numberFormat = (locale: string, options: Intl.NumberFormatOptions): Intl.NumberFormat => {
   const key = locale + JSON.stringify(options);
@@ -576,9 +582,14 @@ function format(
   for (const argument of [template, precision, settings]) {
     if (typeof argument === "number") o.precision = argument;
     else if (typeof argument === "object") {
-      // NOTE: A setting that is `undefined` is not set (it doesn't replace the default).
-      for (const [key, value] of Object.entries(argument ?? {})) {
-        if (value !== undefined) (<Record<string, unknown>>o)[key] = value;
+      // NOTE: A setting that is `undefined` is not set (it doesn't replace the default). Settings
+      // that can't be read (a revoked proxy, a trap that throws) are none.
+      try {
+        for (const [key, value] of Object.entries(argument ?? {})) {
+          if (value !== undefined) (<Record<string, unknown>>o)[key] = value;
+        }
+      } catch {
+        // NOTE: The ones read before stay.
       }
     } else if (typeof argument === "string" || typeof argument === "function") {
       o.template = argument;
@@ -606,7 +617,14 @@ function format(
   // default one.
   let text: unknown = o.template;
 
-  if (typeof text === "function") text = (<() => unknown>text).call(o);
+  if (typeof text === "function") {
+    // NOTE: A template function that throws (a revoked proxy of one too) is the default template.
+    try {
+      text = (<() => unknown>text).call(o);
+    } catch {
+      text = undefined;
+    }
+  }
   if (typeof text !== "string") text = defaultTemplate.call(o);
 
   const tokens = parse(
@@ -625,7 +643,12 @@ function format(
 
   if (!present.length) return tokens.map((token) => token.x).join("");
 
-  if (Array.isArray(trim)) trim = strings(trim).join(" ");
+  try {
+    if (Array.isArray(trim)) trim = strings(trim).join(" ");
+  } catch {
+    // NOTE: A list that can't be read (a revoked proxy) is no trim.
+    trim = undefined;
+  }
   if (trim == null && (largest || maxValue)) trim = "all";
   if (trim == null || trim === true) trim = "large";
 

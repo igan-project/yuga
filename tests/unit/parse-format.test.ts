@@ -892,3 +892,19 @@ describe("parseFormat mutation gaps", () => {
     expect(yuga.parseFormat("x 12 2024")).toBe("[x] M YYYY");
   });
 });
+
+describe("options that can't be read", () => {
+  it("are none for a getter that throws or a revoked proxy", () => {
+    const { proxy, revoke } = Proxy.revocable({}, {});
+    const getter = {
+      get locale(): string {
+        throw new Error("locale");
+      },
+    };
+
+    revoke();
+
+    expect(yuga.parseFormat("Jan 5 2024", <never>getter)).toBe(yuga.parseFormat("Jan 5 2024"));
+    expect(yuga.parseFormat("Jan 5 2024", <never>proxy)).toBe(yuga.parseFormat("Jan 5 2024"));
+  });
+});

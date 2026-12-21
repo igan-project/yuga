@@ -16,7 +16,7 @@ import { fc, test } from "@fast-check/vitest";
 import { toText } from "rrule-temporal/totext";
 import { RRuleTemporal } from "rrule-temporal";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { checkRatio, inspect, stubSystemZone } from "./helpers.js";
+import { checkRatio, inspect, stubSystemZone, unreadableValues } from "./helpers.js";
 
 declare global {
   interface ImportMeta {
@@ -6548,5 +6548,43 @@ describe("contains on a long counted rule, in any time zone", () => {
     for (const cap of [0, 1, 3, 10, 30, 100, 300, 1000, 3000, 10000, 30000, 100000]) {
       expect(answers(cap)).toEqual(whole);
     }
+  });
+});
+
+describe("a value that can't be read", () => {
+  it("is an invalid rule, and no rule", () => {
+    const rule = core.with(recurrence);
+
+    for (const value of unreadableValues() as never[]) {
+      expect(rule.isRecurrence(value)).toBe(false);
+      expect(() => rule.recurrence(<never>value, "UTC")).not.toThrow();
+      expect(() => rule.recurrence(<never>value, <never>{})).not.toThrow();
+      expect(() => rule.recurrence(<never>value).all()).not.toThrow();
+    }
+
+    const { proxy, revoke } = Proxy.revocable({}, {});
+
+    revoke();
+    expect(rule.recurrence(<never>proxy).isValid()).toBe(false);
+    expect(rule.recurrence(<never>proxy, "UTC").isValid()).toBe(false);
+    expect(rule.recurrence(<never>proxy).all()).toEqual([]);
+  });
+});
+
+describe("options that can't be read", () => {
+  it("make with answer, never throw", () => {
+    const rule = core.with(recurrence).recurrence("FREQ=DAILY;COUNT=3", "2024-01-01T00:00:00Z");
+
+    for (const value of unreadableValues() as never[]) {
+      expect(() => rule.with(value)).not.toThrow();
+    }
+  });
+
+  it("is ignored by with when it can't be read", () => {
+    const rule = core.with(recurrence).recurrence("FREQ=DAILY;COUNT=3", "2024-01-01T00:00:00Z");
+    const { proxy, revoke } = Proxy.revocable({}, {});
+
+    revoke();
+    expect(rule.with(<never>proxy).all()).toEqual(rule.all());
   });
 });
