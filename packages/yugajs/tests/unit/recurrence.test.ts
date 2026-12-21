@@ -6662,6 +6662,11 @@ const weekdayIn = (tag: string, date: number) =>
 const readPackRule = (rule: string, tag: string) =>
   spaced(yuga.recurrence(rule).locale(tag).humanize({ zone: false }));
 
+// NOTE: Plain `ar` is written in Latin digits, as CLDR 42+ (and the date text) does, in an engine with
+// older data (Linux WebKit's Arabic-Indic) too.
+const numbers = (tag: string) =>
+  new Intl.NumberFormat(tag, tag === "ar" ? { numberingSystem: "latn" } : {});
+
 describe("humanize in the language packs (#491)", () => {
   const rules = [
     "FREQ=DAILY",
@@ -6853,7 +6858,7 @@ describe("humanize in the language packs (#491)", () => {
 
         const text = yuga.recurrence(rule).locale(tag).humanize({ zone: false });
         const list = new Intl.ListFormat(tag).format([weekdayIn(tag, 6), weekdayIn(tag, 8)]);
-        const count = `${new Intl.NumberFormat(tag).format(3)}×`;
+        const count = `${numbers(tag).format(3)}×`;
 
         expect(text).not.toBe("");
         expect(text).not.toMatch(/\b(every|until|times|weekday)\b|[{}]/i);
@@ -6880,7 +6885,7 @@ describe("humanize in the language packs (#491)", () => {
 
           // NOTE: WebKit isolates the element of a list, the text is the same without it.
           expect(text.split(" · ")[1]!.replace(/[\u2068\u2069]/g, "")).toBe(
-            new Intl.NumberFormat(tag).format(-2)
+            numbers(tag).format(-2)
           );
         }
       );
