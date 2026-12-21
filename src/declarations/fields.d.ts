@@ -47,9 +47,16 @@ declare module "yugajs" {
       export type Accessors = Record<Unit.Long, () => number>;
     }
 
-    // NOTE: `D` (date) references the month date, while `d` (day) references the weekday (0 is
-    // Sunday). `M` is 0-indexed. All of them are `NaN` when invalid.
-    export interface Fields<Ids extends string = never> extends Readonly<
+    /**
+     * The members of an instance that aren't public API: the short getters (`y M D h m s ms d q w`,
+     * fast reads of the unit fields) and the state (`$e $z $l $k $T`, `$v`, the marker). Core and
+     * addons read them, apps shouldn't. They aren't on `yuga.Yuga`: an addon (or an app) opts in
+     * with `import type {} from "yugajs/declarations/internal"`.
+     *
+     * NOTE: `D` (date) references the month date, while `d` (day) references the weekday (0 is
+     * Sunday). `M` is 0-indexed. All of them are `NaN` when invalid.
+     */
+    export interface Internals extends Readonly<
       Record<Fields.Marker, true> &
         Record<Fields.Epoch, number> &
         Record<Fields.Zone, string | undefined> &
@@ -57,8 +64,10 @@ declare module "yugajs" {
         Record<Fields.Chronology, string> &
         Record<Fields.Temporal, globalThis.Temporal.ZonedDateTime | null> &
         Record<Fields.Valid, boolean> &
-        Fields.Values &
-        Fields.Accessors
+        Fields.Values
     > {}
+
+    // NOTE: The long unit methods only, the rest of `Internals` is hidden from the public type.
+    export interface Fields<Ids extends string = never> extends Readonly<Fields.Accessors> {}
   }
 }

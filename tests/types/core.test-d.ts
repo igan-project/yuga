@@ -103,34 +103,29 @@ const notMonths: yuga.Locale["$monthsShort"] = [1];
 const day: Yuga = yuga("2024-05-15 10:20");
 const same: yuga.Yuga = day;
 const fields: yuga.Fields = day;
-const values: yuga.Fields.Values = {
-  ms: 0,
-  s: 0,
-  m: 20,
-  h: 10,
-  d: 3,
-  w: 20,
-  D: 15,
-  M: 4,
-  q: 2,
-  y: 2024,
-};
 const accessors: yuga.Fields.Accessors["year"] = day.year;
-const marker: yuga.Fields.Marker = "$isYugaClass";
-const state: [
-  yuga.Fields.Valid,
-  yuga.Fields.Epoch,
-  yuga.Fields.Zone,
-  yuga.Fields.Locale,
-  yuga.Fields.Temporal,
-] = ["$v", "$e", "$z", "$l", "$T"];
-const valid: boolean = day.$v;
-const epoch: number = day.$e;
-const zone: string | undefined = day.$z;
-const localeName: string = day.$l;
-const temporal: Temporal.ZonedDateTime | null = day.$T;
-const cached: number =
-  day.y + day.M + day.D + day.d + day.h + day.m + day.s + day.ms + day.w + day.q;
+
+// The short getters and the `$` fields are internal: not on instances (`yugajs/declarations/internal` opens them, see `internal.test-d.ts`).
+// @ts-expect-error -- `y` is hidden.
+export const hiddenYear: number = day.y;
+// @ts-expect-error -- `D` is hidden.
+export const hiddenDate: number = day.D;
+// @ts-expect-error -- `q` is hidden.
+export const hiddenQuarter: number = day.q;
+// @ts-expect-error -- `w` is hidden.
+export const hiddenWeek: number = day.w;
+// @ts-expect-error -- `$e` is hidden.
+export const hiddenEpoch: number = day.$e;
+// @ts-expect-error -- `$z` is hidden.
+export const hiddenZone: string | undefined = day.$z;
+// @ts-expect-error -- `$l` is hidden.
+export const hiddenLocale: string = day.$l;
+// @ts-expect-error -- `$k` is hidden.
+export const hiddenChronology: string = day.$k;
+// @ts-expect-error -- `$T` is hidden.
+export const hiddenTemporal: Temporal.ZonedDateTime | null = day.$T;
+// @ts-expect-error -- `$v` is hidden.
+export const hiddenValid: boolean = day.$v;
 
 // `Mutable` (declarations/mutable.d.ts).
 const mutable: yuga.Mutable = <yuga.Mutable>day.clone();
@@ -280,14 +275,15 @@ export const validJson: string | null = day.isValid() ? day.toJSON() : null;
 day.toUTCString();
 // @ts-expect-error -- yugajs/addons/setters: core's `hour` takes no argument.
 day.hour(1);
-export const created: Yuga[] = [
-  new Yuga({ parsable: "2024-05-15" }),
-  new Yuga(0, "UTC", "en", "iso8601", null),
-];
+export const created: Yuga[] = [new Yuga({ parsable: "2024-05-15" })];
+// @ts-expect-error -- The constructor from epoch milliseconds is internal, `Yuga.create` is public.
+export const fromEpoch = new Yuga(0, "UTC", "en", "iso8601", null);
 Yuga.create(0, undefined);
 
 // `Utils` (declarations/utils.d.ts).
 const utils: yuga.Utils = yuga.$;
+export const tokenFormatter: yuga.TokenFormatter = (instance, tokenLocale, format) =>
+  format(instance, "YYYY", tokenLocale) + instance.year();
 const shortUnit: yuga.Unit.Short | null = yuga.$.unit("months");
 // @ts-expect-error -- Removed, `yuga.$.unit(name)` resolves a unit.
 void yuga.$.short;
@@ -452,11 +448,9 @@ export const ruleMore: ReturnType<typeof richer.recurrence> = rich.recurrence({
 export type { Checks };
 export {
   accessors,
-  cached,
   compare,
   daysInMonth,
   en,
-  epoch,
   epochOfParsable,
   expandable,
   factory,
@@ -469,12 +463,10 @@ export {
   instanceZone,
   isYuga,
   local,
-  localeName,
   locales,
   long,
   loose,
   ls,
-  marker,
   monthsInDate,
   notMonths,
   notUnit,
@@ -489,15 +481,10 @@ export {
   set,
   short,
   shortUnit,
-  state,
-  temporal,
   unitMap,
   units,
   utils,
-  valid,
-  values,
   yugaClass,
-  zone,
 };
 
 // `isValid()` narrows: the conversions aren't `null` after it, and are without it (or after a
