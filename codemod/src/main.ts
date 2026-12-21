@@ -14,6 +14,7 @@ import { dirname, join, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
+import { mergeModule } from "./merge.ts";
 import { buildModule, defaultModule, type Install } from "./module.ts";
 import transform from "./transform.ts";
 
@@ -133,25 +134,52 @@ const run = async (argv: string[], write: (text: string) => void): Promise<numbe
   // NOTE: The module is next to the first `extend` call, or where `--module` says. With no `extend`
   // it is next to the first file that uses Day.js: Day.js's core methods are addons in yugajs.
   const { installs, users } = installsOf(filesOf(positionals));
+  // NOTE: A run that finds no Day.js use writes no module, even with `--module`.
+  const uses = installs.length > 0 || users.length > 0;
   const first = firstInstall(installs.filter(({ needed }) => !needed)) ?? firstInstall(users);
-  const module =
-    values.module !== undefined ? resolve(values.module) : first && defaultModule(first.file);
+  const module = !uses
+    ? undefined
+    : values.module !== undefined
+      ? resolve(values.module)
+      : first && defaultModule(first.file);
   const built = module === undefined ? undefined : buildModule(installs, module);
-  if (module !== undefined && existsSync(module)) {
-    if (statSync(module).isDirectory()) {
-      write(`${module} is a directory: choose a file with --module, nothing was changed.\n`);
-      return 1;
-    }
-    if (readFileSync(module, "utf8") !== built?.source) {
-      write(`${module} already exists: choose another path with --module, nothing was changed.\n`);
-      return 1;
+  // NOTE: What happens to the module: a new one is written, one the codemod wrote earlier gets the
+  // addons it lacks, a hand-written one (or one that can't be read or parsed) is left alone.
+  let outcome: "none" | "write" | "update" | "unchanged" | "hand-written" = "none";
+  let moduleSource = built?.source;
+  let added: string[] = [];
+  let missing: string[] = [];
+  if (module !== undefined && built !== undefined) {
+    outcome = "write";
+    if (existsSync(module)) {
+      if (statSync(module).isDirectory()) {
+        write(`${module} is a directory: choose a file with --module, nothing was changed.\n`);
+        return 1;
+      }
+      let text: string | undefined;
+      try {
+        text = readFileSync(module, "utf8");
+      } catch {
+        // Treated as hand-written.
+      }
+      const merged = text === undefined ? undefined : mergeModule(text, built.addons);
+      if (merged === undefined) {
+        outcome = "hand-written";
+        missing = [...built.addons]
+          .filter(([name]) => text === undefined || !new RegExp(`\\b${name}\\b`).test(text))
+          .map(([name, config]) => (config === undefined ? name : `[${name}, ${config}]`));
+      } else {
+        moduleSource = merged.source;
+        added = merged.added;
+        outcome = added.length > 0 ? "update" : "unchanged";
+      }
     }
   }
   // NOTE: Written first: when it can't be, nothing else was changed.
-  if (module !== undefined && built !== undefined && !values.dry) {
+  if ((outcome === "write" || outcome === "update") && module !== undefined && !values.dry) {
     try {
       mkdirSync(dirname(module), { recursive: true });
-      writeFileSync(module, built.source);
+      writeFileSync(module, moduleSource!);
     } catch (error) {
       write(`Couldn't write ${module}: ${(error as Error).message}. Nothing was changed.\n`);
       return 1;
@@ -191,15 +219,36 @@ const run = async (argv: string[], write: (text: string) => void): Promise<numbe
     rmSync(folder, { recursive: true, force: true });
   }
 
+  const moduleLines = (): string[] => {
+    const dry = values.dry;
+    switch (outcome) {
+      case "write":
+        return [`${dry ? "Would write" : "Wrote"} the configured module ${module}`];
+      case "update":
+        return [
+          `${dry ? "Would add" : "Added"} ${added.join(", ")} to the configured module ${module}`,
+        ];
+      case "unchanged":
+        return [`The configured module ${module} has every addon the code needs.`];
+      case "hand-written":
+        return [
+          `${module} already exists and wasn't written by the codemod: left untouched.`,
+          missing.length > 0
+            ? `Add what the code needs to its yuga factory: .with(${missing.join(", ")}) (import them from "yugajs/addons").`
+            : "It already mentions every addon the code needs.",
+        ];
+      default:
+        return [];
+    }
+  };
+
   write(
     [
       "",
       `${values.dry ? "Would change" : "Changed"} ${result.ok} ${result.ok === 1 ? "file" : "files"}, ${result.nochange + result.skip} unchanged, ${result.error} failed.`,
-      ...(module === undefined
-        ? []
-        : [`${values.dry ? "Would write" : "Wrote"} the configured module ${module}`]),
+      ...moduleLines(),
       ...summarize(findings),
-      ...(built && built.findings.length > 0
+      ...(built && outcome === "write" && built.findings.length > 0
         ? ["Not carried over to the module:", ...built.findings.map((finding) => `  ${finding}`)]
         : []),
       "",
