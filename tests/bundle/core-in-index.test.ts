@@ -49,6 +49,18 @@ describe("The plugin that keeps core in index.js", () => {
     );
   });
 
+  it("should keep the source map comment after the export list", () => {
+    plugin.transform.handler(read("src/index.ts"), index);
+
+    const files = bundle(`${core}\n//# sourceMappingURL=index.js.map\n`, "");
+
+    generate(files);
+
+    expect(files["index.js"]!.code).toBe(
+      "const a=1,b=2,c=3;class Yuga{}const yuga=1;export{a as $aa,b as $ba,Yuga,yuga,c as defineAddon}\n//# sourceMappingURL=index.js.map\n"
+    );
+  });
+
   it("should keep an export of src/index.ts that it doesn't know", () => {
     plugin.transform.handler(`${read("src/index.ts")}\nexport const newApi = 1;`, index);
 

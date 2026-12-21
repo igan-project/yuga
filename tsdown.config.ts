@@ -96,7 +96,10 @@ const coreInIndex: Extract<NonNullable<UserConfig["plugins"]>, unknown[]>[number
 
     if (entry?.type !== "chunk") throw new Error("The build has no index.js chunk");
 
-    const exported = /export\s*\{([^}]*)\}\s*;?\s*$/.exec(entry.code);
+    // NOTE: A source map adds a `//# sourceMappingURL` comment after the list, kept as it is.
+    const exported = /export\s*\{([^}]*)\}\s*;?(\s*\/\/# sourceMappingURL=[^\n]*)?\s*$/.exec(
+      entry.code
+    );
 
     if (publicNames.size === 0) throw new Error("The public names of src/index.ts weren't read");
 
@@ -130,7 +133,7 @@ const coreInIndex: Extract<NonNullable<UserConfig["plugins"]>, unknown[]>[number
 
         return renamed === local ? local : `${local} as ${renamed}`;
       })
-      .join(",")}}`;
+      .join(",")}}${exported[2] ? `\n${exported[2].trim()}\n` : ""}`;
 
     for (const chunk of Object.values(bundle)) {
       if (chunk.type !== "chunk" || chunk === entry) continue;
