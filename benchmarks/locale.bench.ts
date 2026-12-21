@@ -1,7 +1,9 @@
 import { describe, test } from "vitest";
+import { locales } from "yugajs/addons/locales";
 import { batch, compare, fixtures, instances, libraries } from "./libraries.js";
 
-const { yuga, DateTime, Settings, dayjs, moment } = libraries;
+const { DateTime, Settings, dayjs, moment } = libraries;
+const yuga = libraries.yuga.with(locales);
 const { date } = fixtures;
 
 describe("Locale", () => {

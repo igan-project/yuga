@@ -85,3 +85,7 @@ test("addons/relative-time types, a factory without it doesn't have its members"
   // @ts-expect-error -- not installed.
   yuga().toNow();
 });
+
+test("addons/relative-time types, the instance has the diff addon's method it installs", () => {
+  expectTypeOf(factory().diff).returns.toEqualTypeOf<number>();
+});

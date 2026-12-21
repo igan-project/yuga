@@ -515,7 +515,9 @@ describe("Mutation gaps of the caps and the fallbacks", () => {
     const locale = withConfig({
       workingDays: [0, 1, 2, 3, 4, 5, 6],
       holidays: (date) => {
-        const offset = Math.round(date.diff(start, "day", true));
+        const offset = Math.round(
+          (<yugaType.Yuga<"businessDays" | "diff">>date).diff(start, "day", true)
+        );
         return offset >= 1 && offset <= 100001;
       },
     });
@@ -527,7 +529,9 @@ describe("Mutation gaps of the caps and the fallbacks", () => {
     const locale = withConfig({
       workingDays: [1],
       holidays: (date) => {
-        const offset = Math.round(date.diff(start, "day", true));
+        const offset = Math.round(
+          (<yugaType.Yuga<"businessDays" | "diff">>date).diff(start, "day", true)
+        );
         return offset >= 7 && offset <= 1e5 + 2;
       },
     });
@@ -539,7 +543,9 @@ describe("Mutation gaps of the caps and the fallbacks", () => {
     const locale = withConfig({
       workingDays: [1],
       holidays: (date) => {
-        const offset = Math.round(date.diff(start, "day", true));
+        const offset = Math.round(
+          (<yugaType.Yuga<"businessDays" | "diff">>date).diff(start, "day", true)
+        );
         return offset >= 7 && offset <= 1e5 + 50;
       },
     });

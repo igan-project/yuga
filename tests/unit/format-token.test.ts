@@ -12,13 +12,13 @@ moment.locale("en");
  */
 const k = ({ h }: { h: number }) => h || 24;
 
+const yuga = base.with(locales);
+
 /**
  * Adding tokens changes every template, so these tests have a file of their own. A token can't be
  * removed: each test adds the ones it reads (in any order, `--sequence.shuffle`), and sets back the
  * built-in ones it replaces.
  */
-const yuga = base.with(locales);
-
 describe("yuga.$.formatToken", () => {
   const instance = yuga("2024-05-15T00:30:45");
 

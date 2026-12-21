@@ -31,7 +31,7 @@ const snapshot = (instance: yuga.Yuga) => ({
  */
 const noop = (): void => {};
 
-export const describeSanity = (module: typeof Module, addons: Addon<undefined>[]): void => {
+export const describeSanity = (module: typeof Module, addons: Addon<undefined, "diff" | "locales" | "zoneNames">[]): void => {
   const { Yuga } = module;
   // NOTE: The methods the addons add (`diff`, `offsetName`, locales of any tag) are called on a factory
   // that has them, core's own is `base`.
@@ -522,8 +522,8 @@ export const describeSanity = (module: typeof Module, addons: Addon<undefined>[]
         expect(invalid.isSame(invalid)).toBe(expected.isSame(expected));
         expect(invalid.isBefore(0)).toBe(expected.isBefore(0));
         expect(invalid.isAfter(0)).toBe(expected.isAfter(0));
-        expect(invalid.diff(0, "ms")).toBe(expected.diff(0, "ms"));
-        expect(yuga(0).diff(invalid)).toBeNaN();
+        expect((<yuga.Yuga<"diff">>invalid).diff(0, "ms")).toBe(expected.diff(0, "ms"));
+        expect(yuga(0).diff(<never>invalid)).toBeNaN();
       }
     });
 

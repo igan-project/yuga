@@ -7,7 +7,7 @@ import { recurrence } from "yugajs/addons/recurrence";
 
 const yuga = base.with(duration, recurrence);
 
-type Ids = "duration" | "recurrence";
+type Ids = "duration" | "recurrence" | "zoneNames";
 type Rule = yugaType.Recurrence<Ids>;
 type Instance = yugaType.Yuga<Ids>;
 
@@ -250,10 +250,12 @@ test("addons/recurrence factory types", () => {
   const dailyRule = f.recurrence("FREQ=DAILY;COUNT=3");
   const date = dailyRule.all()[0]!;
 
-  expectTypeOf(date).toEqualTypeOf<yugaType.Yuga<"recurrence" | "inputs">>();
-  expectTypeOf(dailyRule.next()).toEqualTypeOf<yugaType.Yuga<"recurrence" | "inputs"> | null>();
+  expectTypeOf(date).toEqualTypeOf<yugaType.Yuga<"recurrence" | "inputs" | "zoneNames">>();
+  expectTypeOf(dailyRule.next()).toEqualTypeOf<yugaType.Yuga<
+    "recurrence" | "inputs" | "zoneNames"
+  > | null>();
   expectTypeOf(dailyRule.between("2024-01-01", [2024, 1, 7])).toEqualTypeOf<
-    yugaType.Yuga<"recurrence" | "inputs">[]
+    yugaType.Yuga<"recurrence" | "inputs" | "zoneNames">[]
   >();
   date.add({ days: 1 }).startOf("day").week();
   dailyRule.all().map((item) => item.set({ hour: 1 }));
@@ -269,7 +271,7 @@ test("addons/recurrence factory types", () => {
     typeof dailyRule
   >();
   expectTypeOf(dailyRule.conflicts(dailyRule).at).toEqualTypeOf<yugaType.Yuga<
-    "recurrence" | "inputs"
+    "recurrence" | "inputs" | "zoneNames"
   > | null>();
   expectTypeOf(f.isRecurrence).toBeFunction();
 
@@ -292,7 +294,7 @@ test("addons/recurrence with interval types", () => {
 
   expectTypeOf(single).toBeArray();
   expectTypeOf(dailyRule.between(single[0]!)).toEqualTypeOf<
-    yugaType.Yuga<"recurrence" | "interval" | "duration">[]
+    yugaType.Yuga<"recurrence" | "interval" | "duration" | "diff" | "zoneNames">[]
   >();
   // Each addon alone, in either order.
   base.with(interval, recurrence).recurrence("FREQ=DAILY").intervals("2024-01-01", "2024-01-08");
@@ -341,10 +343,14 @@ test("addons/recurrence types, a rule keeps its factory through every method", (
   const f = base.with(recurrence, inputs);
   const daily = f.recurrence("FREQ=DAILY;COUNT=3");
 
-  expectTypeOf(daily.options.start).toEqualTypeOf<yugaType.Yuga<"recurrence" | "inputs">>();
-  expectTypeOf(daily.options.dates[0]).toEqualTypeOf<yugaType.Yuga<"recurrence" | "inputs">>();
+  expectTypeOf(daily.options.start).toEqualTypeOf<
+    yugaType.Yuga<"recurrence" | "inputs" | "zoneNames">
+  >();
+  expectTypeOf(daily.options.dates[0]).toEqualTypeOf<
+    yugaType.Yuga<"recurrence" | "inputs" | "zoneNames">
+  >();
   expectTypeOf(daily.iterate().next().value).toEqualTypeOf<yugaType.Yuga<
-    "recurrence" | "inputs"
+    "recurrence" | "inputs" | "zoneNames"
   > | void>();
   expectTypeOf(daily.isValid() ? daily.with({ count: 1 }) : null).toEqualTypeOf<
     typeof daily | null
@@ -352,4 +358,10 @@ test("addons/recurrence types, a rule keeps its factory through every method", (
   // Rules work across factories, as instances do: one of the plain factory goes where a rule of
   // this one is taken.
   f.recurrence.conflicts([base.with(recurrence).recurrence("FREQ=DAILY")]);
+});
+
+test("addons/recurrence types, the dates have the zone names' method it installs", () => {
+  expectTypeOf(
+    yuga.recurrence("FREQ=DAILY;COUNT=1").all()[0]!.offsetName
+  ).returns.toEqualTypeOf<string>();
 });

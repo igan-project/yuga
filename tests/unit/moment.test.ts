@@ -132,8 +132,8 @@ describe("Moment parity", () => {
           const references = zoneDependent.has(value);
 
           expect([
-            +yuga(value).add(amount, unit as yuga.Unit),
-            +yuga(value).subtract(amount, unit as yuga.Unit),
+            +yuga(value).add(amount, unit as base.Unit),
+            +yuga(value).subtract(amount, unit as base.Unit),
           ]).toEqual([
             moved.add({ months: 3 * amount }).epochMilliseconds,
             moved.subtract({ months: 3 * amount }).epochMilliseconds,
@@ -147,8 +147,8 @@ describe("Moment parity", () => {
                 ],
               ]) {
             expect([
-              +yuga(value).add(amount, unit as yuga.Unit),
-              +yuga(value).subtract(amount, unit as yuga.Unit),
+              +yuga(value).add(amount, unit as base.Unit),
+              +yuga(value).subtract(amount, unit as base.Unit),
             ]).toEqual(reference);
           }
         }
@@ -182,8 +182,8 @@ describe("Moment parity", () => {
         const [start, next] = boundaries(zonedAt(value), unit === "isoWeek" ? unit : "Q");
 
         const mine = [
-          +yuga(value).startOf(unit as yuga.Unit),
-          +yuga(value).endOf(unit as yuga.Unit),
+          +yuga(value).startOf(unit as base.Unit),
+          +yuga(value).endOf(unit as base.Unit),
         ];
 
         expect(mine).toEqual([start, next - 1]);
@@ -278,8 +278,8 @@ describe("Moment parity", () => {
 
         for (const unit of ["M", "months", "Q", "quarters", "y", "years"]) {
           const mine = [
-            yuga(x).diff(y, unit as yuga.Unit, true),
-            yuga(x).diff(y, unit as yuga.Unit),
+            yuga(x).diff(y, unit as base.Unit, true),
+            yuga(x).diff(y, unit as base.Unit),
           ];
 
           expect(mine).toEqual([exact[unit]! + 0, Math.trunc(exact[unit]!) + 0]);

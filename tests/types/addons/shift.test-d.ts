@@ -80,7 +80,7 @@ yuga().unshift();
 test("addons/shift types", () => {
   expectTypeOf(factory.shifted).toBeFunction();
   expectTypeOf(factory.shifted("2024-08-12", { year: "08-01" })).toEqualTypeOf<
-    yuga.Yuga<"shift">
+    yuga.Yuga<"shift" | "diff">
   >();
   expectTypeOf(factory.shifted("2024-08-12").unshift).toBeFunction();
 });
@@ -89,7 +89,11 @@ test("addons/shift types keep the factory through a chain", () => {
   const both = yuga.with(shift).with(isLeapYear);
   const shifted = both.shifted("2024-08-12", { year: "08-01" });
 
-  expectTypeOf(shifted).toEqualTypeOf<yuga.Yuga<"shift" | "isLeapYear">>();
+  expectTypeOf(shifted).toEqualTypeOf<yuga.Yuga<"shift" | "diff" | "isLeapYear">>();
   expectTypeOf(shifted.unshift().isLeapYear()).toBeBoolean();
   expectTypeOf(shifted.add(1, "day").unshift().isLeapYear()).toBeBoolean();
+});
+
+test("addons/shift types, the instance has the diff addon's method it installs", () => {
+  expectTypeOf(factory().diff).returns.toEqualTypeOf<number>();
 });

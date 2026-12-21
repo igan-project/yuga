@@ -6,7 +6,7 @@ import { recurrence } from "yugajs/addons/recurrence";
 
 const yuga = base.with(interval);
 
-type Ids = "interval" | "duration";
+type Ids = "interval" | "duration" | "diff";
 type Interval = yugaType.Interval<Ids>;
 type Instance = yugaType.Yuga<Ids>;
 
@@ -130,19 +130,21 @@ test("addons/interval types, the ends and the intervals made from one are the fa
   const f = base.with(interval, inputs);
   const range = f.interval({ start: [2024, 4, 15], end: [2024, 4, 16] });
 
-  expectTypeOf(range.start).toEqualTypeOf<yugaType.Yuga<"interval" | "duration" | "inputs">>();
+  expectTypeOf(range.start).toEqualTypeOf<
+    yugaType.Yuga<"interval" | "duration" | "diff" | "inputs">
+  >();
   expectTypeOf(range.end.add({ days: 1 })).toEqualTypeOf<
-    yugaType.Yuga<"interval" | "duration" | "inputs">
+    yugaType.Yuga<"interval" | "duration" | "diff" | "inputs">
   >();
   expectTypeOf(range.splitBy(1, "day")).toEqualTypeOf<(typeof range)[]>();
   expectTypeOf(range.tz("UTC").locale("fr").withStart([2024, 1, 1])).toEqualTypeOf<typeof range>();
   expectTypeOf(range.union(range)).toEqualTypeOf<typeof range>();
   expectTypeOf(f.interval.merge([range])).toEqualTypeOf<(typeof range)[]>();
   expectTypeOf([...range.iterate(1, "day")]).toEqualTypeOf<
-    yugaType.Yuga<"interval" | "duration" | "inputs">[]
+    yugaType.Yuga<"interval" | "duration" | "diff" | "inputs">[]
   >();
   expectTypeOf(range.duration()).toEqualTypeOf<
-    yugaType.Duration<"interval" | "duration" | "inputs">
+    yugaType.Duration<"interval" | "duration" | "diff" | "inputs">
   >();
   // @ts-expect-error -- the plain factory's array input is the inputs addon's.
   yuga.interval([2024, 4, 15], [2024, 4, 16]);
@@ -157,10 +159,14 @@ test("addons/interval types, rules read their occurrences as intervals with recu
   const rule = f.recurrence({ frequency: "daily", duration: "PT2H" });
 
   expectTypeOf(rule.intervals("2024-01-01", "2024-01-08")).toEqualTypeOf<
-    yugaType.Interval<"interval" | "duration" | "recurrence">[]
+    yugaType.Interval<"interval" | "duration" | "diff" | "recurrence" | "zoneNames">[]
   >();
   // @ts-expect-error -- the recurrence addon alone has no `intervals`.
   base.with(recurrence).recurrence("FREQ=DAILY").intervals("2024-01-01", "2024-01-08");
   // @ts-expect-error -- the interval addon alone has no rules.
   void base.with(interval).recurrence;
+});
+
+test("addons/interval types, the instance has the diff addon's method it installs", () => {
+  expectTypeOf(yuga().diff).returns.toEqualTypeOf<number>();
 });

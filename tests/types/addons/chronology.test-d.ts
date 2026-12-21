@@ -1,4 +1,4 @@
-import { test } from "vitest";
+import { expectTypeOf, test } from "vitest";
 import { yuga } from "yugajs";
 import { chronology } from "yugajs/addons/chronology";
 
@@ -65,3 +65,7 @@ yuga.chronology();
 yuga("2024-05-15", { chronology: "hebrew" });
 
 test("addons/chronology types", () => {});
+
+test("addons/chronology types, a locale tag is typed with the locales addon it installs", () => {
+  expectTypeOf(factory().locale("fr")).toEqualTypeOf<typeof day>();
+});

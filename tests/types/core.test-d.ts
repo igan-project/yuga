@@ -34,7 +34,6 @@ const config: yuga.Config = {
   locale: "en",
 };
 const options: yuga.Options = { utc: true, locale: "fr" };
-const diffOptions: yuga.DiffOptions = { float: true, exact: true };
 const parsables: yuga.Parsable[] = [
   undefined,
   null,
@@ -208,11 +207,8 @@ const compare: boolean[] = [
   day.isValid(),
   day.isUTC(),
 ];
-const diffs: number[] = [
-  day.diff(),
-  day.diff("2024-01-31", "month", true),
-  day.diff("2024-01-31", "M", diffOptions),
-];
+// @ts-expect-error -- yugajs/addons/diff.
+day.diff("2024-01-31", "month", true);
 const formatted: string = day.format("dddd, MMMM Do YYYY");
 const instanceLocale: string = day.locale();
 day.locale("fr");
@@ -220,7 +216,8 @@ day.locale(locale);
 day.locale("en-work", locale);
 const instanceZone: string = day.tz();
 day.tz("Asia/Tokyo", true).utc(true).local(true);
-const offsetName: string = day.offsetName("long");
+// @ts-expect-error -- yugajs/addons/zone-names.
+day.offsetName("long");
 const daysInMonth: number = day.daysInMonth();
 const offset: number = day.utcOffset();
 day.utcOffset("+05:00", true);
@@ -366,7 +363,6 @@ export {
   cached,
   compare,
   daysInMonth,
-  diffs,
   en,
   epoch,
   epochOfParsable,
@@ -393,7 +389,6 @@ export {
   notMonths,
   notUnit,
   offset,
-  offsetName,
   options,
   outputs,
   parsables,
@@ -443,7 +438,10 @@ export const instantUnchecked: Temporal.Instant = day.toInstant();
 
 // An addon that installs others (`dependencies`) names their ids in its own, so the factory's type
 // has what they add. The ids must include the dependencies' (the list is checked against them).
-const bundle = defineAddon<undefined, "recurrence" | "inputs">(() => {}, [recurrence, inputs]);
+const bundle = defineAddon<undefined, "recurrence" | "inputs" | "zoneNames">(() => {}, [
+  recurrence,
+  inputs,
+]);
 export const bundled: Yuga = yuga.with(bundle).recurrence("FREQ=DAILY").all()[0]!.add({ days: 1 });
 // @ts-expect-error the ids of the dependencies are missing from the addon's
 defineAddon<undefined, "recurrence">(() => {}, [recurrence, inputs]);
