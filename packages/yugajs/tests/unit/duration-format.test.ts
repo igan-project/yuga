@@ -1369,15 +1369,15 @@ describe("toLocaleString in CLDR's words", () => {
   it("Should write the word of the plural `other` for a plural a pack doesn't have", () => {
     const own = core.with(localesAddon, durationFormat);
 
-    own.locale("mylocale", { duration: build({ l: { d: { other: "{0} dd" } } }) });
+    own.locale("de", { duration: build({ l: { d: { other: "{0} dd" } } }) });
 
     try {
       for (const days of [1, 3])
-        expect(own.duration({ days }).locale("mylocale").toLocaleString({ style: "long" })).toBe(
+        expect(own.duration({ days }).locale("de").toLocaleString({ style: "long" })).toBe(
           `${days} dd`
         );
     } finally {
-      delete own.locales["mylocale"];
+      delete own.locales["de"];
     }
   });
 });
