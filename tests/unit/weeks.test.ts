@@ -487,10 +487,10 @@ describe("week(n) and isoWeek(n)", () => {
         expect([name, date, n, actual.valueOf()]).toEqual([name, date, n, expected.valueOf()]);
         expect(lib.utc(date).week()).toBe(reference.utc(date).isoWeek());
 
-        const iso = (<ReturnType<typeof reference.utc>>(<unknown>lib.utc(date))).isoWeek;
+        const instance = lib.utc(date);
 
         // NOTE: `isoWeek` is `weeks`', a factory without it has none.
-        expect(iso === undefined ? expected.valueOf() : iso.call(lib.utc(date), n).valueOf()).toBe(
+        expect(("isoWeek" in instance ? instance.isoWeek(n) : expected).valueOf()).toBe(
           expected.valueOf()
         );
       }
