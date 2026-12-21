@@ -3,8 +3,8 @@ import { yuga } from "yugajs";
 import { chronology } from "yugajs/addons/chronology";
 import {
   customChronology,
-  type Calendar,
-  type CalendarDate,
+  type CustomChronology,
+  type CustomChronologyDate,
   type CustomChronologyOptions,
 } from "yugajs/addons/custom-chronology";
 
@@ -17,10 +17,10 @@ declare module "yugajs" {
   }
 }
 
-const calendar: Calendar = {
+const calendar: CustomChronology = {
   fieldsOf: ({ year, month, day }) => ({ year, month, day, era: "fy", eraYear: year }),
   isoOf: (date) => date,
-  addMonths: (date: CalendarDate, months: number) => ({
+  addMonths: (date: CustomChronologyDate, months: number) => ({
     ...date,
     month: date.month + months,
   }),

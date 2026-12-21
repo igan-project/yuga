@@ -2,8 +2,8 @@
 import { chronology } from "@/addons/chronology/index.js";
 import {
   customChronology,
-  type Calendar,
-  type CalendarDate,
+  type CustomChronology,
+  type CustomChronologyDate,
 } from "@/addons/custom-chronology/index.js";
 import { yuga } from "@/index.js";
 import { plainDateSupport } from "@/addons/plain-date-support/index.js";
@@ -7932,9 +7932,9 @@ declare module "yugajs" {
   }
 }
 
-const daysOf = ({ year, month, day }: CalendarDate) =>
+const daysOf = ({ year, month, day }: CustomChronologyDate) =>
   Date.UTC(year, month - 1, day) / 864e5;
-const isoDateOf = (day: number): CalendarDate => {
+const isoDateOf = (day: number): CustomChronologyDate => {
   const date = new Date(day * 864e5);
 
   return { year: date.getUTCFullYear(), month: date.getUTCMonth() + 1, day: date.getUTCDate() };
@@ -7947,7 +7947,7 @@ const flat = (
   months: number,
   length: number,
   lengthOf = (_year: number, _month: number) => length
-): Calendar => {
+): CustomChronology => {
   const at = (index: number, date: number) => ({
     year: Math.floor(index / months) + 1,
     month: index - Math.floor(index / months) * months + 1,
@@ -7972,7 +7972,7 @@ const flat = (
 /**
  * 13 months of 30 days a year, the last is the leap month `M12L`.
  */
-const leapMonths: Calendar = {
+const leapMonths: CustomChronology = {
   ...flat(13, 30),
   fieldsOf: (date) => {
     const fields = flat(13, 30).fieldsOf(date);
@@ -7985,7 +7985,7 @@ const leapMonths: Calendar = {
  * Months of 30 days with a 13th, the leap month `M12L`, in the years before a multiple of `period`
  * (the year 1 starts on 1970-01-01).
  */
-const rare = (period: number): Calendar => {
+const rare = (period: number): CustomChronology => {
   const first = (year: number) => (year - 1) * 360 + 30 * Math.max(0, Math.floor(year / period));
   const months = (year: number) => 12 + +(year % period === period - 1);
 

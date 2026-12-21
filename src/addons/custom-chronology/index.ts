@@ -5,7 +5,7 @@ type Instance = yuga.Yuga;
 /**
  * A date in a calendar (or an ISO one): its year, its month from 1 and its day from 1.
  */
-export interface CalendarDate {
+export interface CustomChronologyDate {
   year: number;
   month: number;
   day: number;
@@ -14,7 +14,7 @@ export interface CalendarDate {
 /**
  * The fields of a date in a custom calendar, what `fieldsOf` returns.
  */
-export interface CalendarFields extends CalendarDate {
+export interface CustomChronologyFields extends CustomChronologyDate {
   /**
    * The code of the era (`"ce"`), the key of `names(locale).eras`. For the era token `N`.
    */
@@ -36,7 +36,7 @@ export interface CalendarFields extends CalendarDate {
 /**
  * The names of a calendar in a locale.
  */
-export interface CalendarNames {
+export interface CustomChronologyNames {
   /**
    * The names of the months, from the first month (`MMMM`).
    */
@@ -58,11 +58,11 @@ export interface CalendarNames {
  * only, and must not depend on the time zone or the time of day: dates are the calendar's days. One
  * that throws or returns anything but the type given makes the instance invalid.
  */
-export interface Calendar {
+export interface CustomChronology {
   /**
    * The calendar's date of an ISO date (the proleptic Gregorian one, the month from 1).
    */
-  fieldsOf(iso: CalendarDate): CalendarFields;
+  fieldsOf(iso: CustomChronologyDate): CustomChronologyFields;
 
   /**
    * The ISO date of a date in the calendar. A month or a day past the end carries over to the next
@@ -70,14 +70,14 @@ export interface Calendar {
    * first month of the next, month 0 is the last of the previous): `set` and the parsing of
    * `yuga(text, { format, chronology })` rely on it.
    */
-  isoOf(date: CalendarDate): CalendarDate;
+  isoOf(date: CustomChronologyDate): CustomChronologyDate;
 
   /**
    * The date `months` months after another (or before it when negative), its day kept when the new
    * month has it and the month's last day otherwise (the clamping of `add`). The result is the
    * calendar's date.
    */
-  addMonths(date: CalendarDate, months: number): CalendarDate;
+  addMonths(date: CustomChronologyDate, months: number): CustomChronologyDate;
 
   /**
    * The days in a month of a year (the month from 1).
@@ -99,7 +99,7 @@ export interface Calendar {
    * The names of the calendar in a locale (the locale's name, `"en"`), for the tokens `MMMM`,
    * `MMM`, `N` and `NNNN` of `format`. A month is its number when there are none.
    */
-  names?(locale: string): CalendarNames;
+  names?(locale: string): CustomChronologyNames;
 }
 
 /**
@@ -111,7 +111,7 @@ export interface CustomChronologyOptions {
    * `daysInMonth` and `monthsInYear` isn't registered (its id is unknown, as any unknown id of
    * `chronology()`), and neither is `"gregory"` or `"iso8601"`.
    */
-  calendars: Record<string, Calendar>;
+  calendars: Record<string, CustomChronology>;
 }
 
 /**
@@ -127,9 +127,9 @@ const LIMIT = 1e6;
  * that isn't a string, or an era year that isn't a whole number, is none.
  */
 const read = (
-  call: () => CalendarFields,
+  call: () => CustomChronologyFields,
   iso?: boolean
-): CalendarFields | undefined => {
+): CustomChronologyFields | undefined => {
   try {
     const value = call();
     const { year, month, day, monthCode, era, eraYear } = value;
@@ -169,7 +169,7 @@ const count = (call: () => unknown): number => {
 /**
  * The days since 1970-01-01 of an ISO date (the month from 1), `NaN` past the range of dates.
  */
-const dayOf = ({ year, month, day }: CalendarDate): number => {
+const dayOf = ({ year, month, day }: CustomChronologyDate): number => {
   const date = new Date(0);
 
   date.setUTCFullYear(year, month - 1, day);
@@ -220,7 +220,7 @@ export const customChronology: yuga.Extension<CustomChronologyOptions> = (
   const { prototype } = Yuga;
   const { calendar: hooks, formatToken, isoWallOf } = factory.$;
   const fromWall = <(wall: number[], zone?: string, prefer?: Instance) => number>factory.$.fromWall;
-  const calendars = new Map<string, Calendar>();
+  const calendars = new Map<string, CustomChronology>();
   // NOTE: Ids are read case-insensitively, kept lowercase.
   const pick = (id: string) => calendars.get(String(id).toLowerCase());
 
@@ -260,7 +260,7 @@ export const customChronology: yuga.Extension<CustomChronologyOptions> = (
       configurable: true,
     });
 
-  const calendarOf = (instance: Instance | yuga.Config): Calendar | undefined =>
+  const calendarOf = (instance: Instance | yuga.Config): CustomChronology | undefined =>
     pick((<Instance>instance).$k ?? hooks.chronology!(<yuga.Config>instance));
 
   /**
@@ -268,8 +268,8 @@ export const customChronology: yuga.Extension<CustomChronologyOptions> = (
    */
   const fieldsOf = (
     instance: Instance,
-    calendar: Calendar
-  ): CalendarFields | undefined => {
+    calendar: CustomChronology
+  ): CustomChronologyFields | undefined => {
     const [year, month, day] = isoWallOf(instance);
 
     return instance.$v
@@ -362,7 +362,7 @@ export const customChronology: yuga.Extension<CustomChronologyOptions> = (
   /**
    * The epoch of the start of an ISO date's day.
    */
-  const startOfDay = (date: CalendarDate, zone: string | undefined, days = 0): number =>
+  const startOfDay = (date: CustomChronologyDate, zone: string | undefined, days = 0): number =>
     (<(wall: number[], zone?: string) => number>fromWall)(
       [date.year, date.month - 1, date.day + days, 0, 0, 0, 0],
       zone
@@ -382,7 +382,7 @@ export const customChronology: yuga.Extension<CustomChronologyOptions> = (
     if (!own || !(Math.abs(years * 12 + months) < 1e8)) return NaN;
     if (!years && !months) return instance.$e;
 
-    let date: CalendarDate | undefined = own;
+    let date: CustomChronologyDate | undefined = own;
 
     if (years) {
       const year = own.year + years;
@@ -434,8 +434,8 @@ export const customChronology: yuga.Extension<CustomChronologyOptions> = (
     const own = fieldsOf(instance, calendar);
     const [year, month, day] = isoWallOf(instance);
     const today = { year: year!, month: month! + 1, day: day! };
-    let from: CalendarDate | undefined = today;
-    let to: CalendarDate | undefined;
+    let from: CustomChronologyDate | undefined = today;
+    let to: CustomChronologyDate | undefined;
     let days = 1;
 
     if (!own) return [NaN, NaN];
@@ -502,7 +502,7 @@ export const customChronology: yuga.Extension<CustomChronologyOptions> = (
   /**
    * The ISO date of the first day of a year.
    */
-  const firstOf = (calendar: Calendar, year: number) =>
+  const firstOf = (calendar: CustomChronology, year: number) =>
     read(() => calendar.isoOf({ year, month: 1, day: 1 }), true);
 
   hooks.dayOfYear = (instance) => {
