@@ -9,7 +9,7 @@ const day = factory();
 
 // the exact option of diff
 export const exact: number = day.diff("2024-01-31", "month", { float: true, exact: true });
-export const exactOptions: yuga.DiffOptions = { float: true, exact: true };
+export const exactOptions: yuga.PreciseDiffExactOptions = { float: true, exact: true };
 
 // the duration, with or without options
 export const spans: yuga.Duration<"preciseDiff" | "diff" | "duration" | "locales" | "setters">[] = [
@@ -63,3 +63,32 @@ day.preciseDiff("2024-01-31", { smallest: 1 });
 day.preciseDiff();
 // @ts-expect-error -- two parsables.
 factory.preciseDiff(day);
+
+// `exact` is the addon's: `diff` takes it with the addon only.
+// @ts-expect-error -- a factory without the addon doesn't take `exact`.
+yuga().diff("2024-01-31", "month", { exact: true });
+// @ts-expect-error -- `exact` is not an option of the plain `DiffOptions`.
+export const plainOptions: yuga.DiffOptions = { exact: true };
+// @ts-expect-error -- not a boolean.
+day.diff("2024-01-31", "month", { exact: "yes" });
+
+// `largest` and `smallest` take the units the duration has parts for, in every spelling.
+export const units: yuga.PreciseUnit[] = [
+  "year",
+  "months",
+  "d",
+  "D",
+  "date",
+  "Hours",
+  "MINUTE",
+  "s",
+  "ms",
+  "millisecond",
+];
+day.preciseDiff("2024-01-31", { largest: "years", smallest: "MILLISECONDS" });
+// @ts-expect-error -- Temporal has no quarter.
+day.preciseDiff("2024-01-31", { largest: "quarter" });
+// @ts-expect-error -- Temporal has no quarter.
+day.preciseDiff("2024-01-31", { smallest: "Q" });
+// The week and the date are honoured (counted and rounded in days).
+day.preciseDiff("2024-01-31", { largest: "week", smallest: "isoWeek" });
