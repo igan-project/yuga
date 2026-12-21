@@ -1011,6 +1011,11 @@ describe("locale.load, the word packs of a language", () => {
     "pt",
     "en-gb",
     "xx",
+    "az-cyrl",
+    "az",
+    "pa-arab",
+    "pa",
+    "ja",
   ];
 
   afterAll(() => {
@@ -1066,6 +1071,42 @@ describe("locale.load, the word packs of a language", () => {
     await expect(intl.locale.load(<never>undefined)).resolves.toBeUndefined();
     await expect(intl.locale.load(<never>12)).resolves.toBeUndefined();
     await expect(intl.locale.load(<never>{})).resolves.toBeUndefined();
+  });
+
+  it("should not give a language's pack to a tag of another script", async () => {
+    const intl = base.with(localesAddon);
+
+    registerPacks("test-a", async () => ({
+      default: { az: pack("packA", "a-az"), pa: pack("packA", "a-pa") },
+    }));
+
+    await intl.locale.load("az-Cyrl");
+    await intl.locale.load("pa-Arab");
+    expect(locales["az-cyrl"]?.["packA" as never]).toBeUndefined();
+    expect(locales["pa-arab"]?.["packA" as never]).toBeUndefined();
+    expect(locales["az"]?.["packA" as never]).toBeUndefined();
+    // NOTE: The script the language is written in by default, and the tag that names it.
+    await intl.locale.load("az-Latn-AZ");
+    await intl.locale.load("pa");
+    expect(locales["az"]).toMatchObject({ packA: "a-az" });
+    expect(locales["pa"]).toMatchObject({ packA: "a-pa" });
+  });
+
+  it("should fill in a locale registered with an object, never replace what it has", async () => {
+    const intl = base.with(localesAddon);
+
+    registerPacks("test-a", async () => ({
+      default: {
+        ja: async () => ({ default: { packA: "a-ja", packB: "b-ja" } }),
+      },
+    }));
+    intl.locale("ja", { packA: "mine" } as never, true);
+    await intl.locale.load("ja");
+    expect(locales["ja"]).toMatchObject({ packA: "mine", packB: "b-ja" });
+    // NOTE: The same after the user registers again.
+    intl.locale("ja", { packB: "mine too" } as never, true);
+    await intl.locale.load("ja");
+    expect(locales["ja"]).toMatchObject({ packA: "mine", packB: "mine too" });
   });
 
   it("should reject when a pack can't be loaded, the environment's failure", async () => {

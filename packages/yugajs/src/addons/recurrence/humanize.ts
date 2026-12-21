@@ -144,15 +144,19 @@ export const humanize = (
     w.ordinal
       ? fill(pick(w.ordinal, key, `#${n}`, ordinals.select(n)), { n: digits(n) })
       : String(locale.ordinal(n)).replace(/^\[|]$/g, "");
+  // NOTE: Without phrases a position from the end is the negative number `Intl` writes (right to
+  // left it has the mark that keeps its sign in front, a bare hyphen would show behind the digits).
   const ordinal = (n: number, key: string) =>
-    n < 0
-      ? fill(
-          n === -1
-            ? pick(w.last, key)
-            : pick(w.toLast, String(-n), key, plural.select(-n), ordinals.select(-n)),
-          { ordinal: ordinalOf(-n, key), n: digits(-n) }
-        )
-      : ordinalOf(n, key);
+    n < 0 && terse
+      ? String(digits(n))
+      : n < 0
+        ? fill(
+            n === -1
+              ? pick(w.last, key)
+              : pick(w.toLast, String(-n), key, plural.select(-n), ordinals.select(-n)),
+            { ordinal: ordinalOf(-n, key), n: digits(-n) }
+          )
+        : ordinalOf(n, key);
   // NOTE: The positions from the start of the period first, then the ones from its end (the options
   // are sorted the other way, `-1` first).
   const signed = (list: readonly number[]) =>

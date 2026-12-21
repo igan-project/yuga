@@ -6868,6 +6868,22 @@ describe("humanize in the language packs (#491)", () => {
       });
     }
 
+    it.each(["ar", "he", "fa"])(
+      "should write a position from the end in %s as Intl writes the number, with its sign mark",
+      (tag) => {
+        // NOTE: A browser without the locale's data (a headless Chromium) writes English.
+        if (!Intl.DateTimeFormat.supportedLocalesOf(tag).length) return;
+
+        const text = yuga
+          .recurrence("DTSTART;VALUE=DATE:20250106\nRRULE:FREQ=MONTHLY;BYMONTHDAY=-2")
+          .locale(tag)
+          .humanize({ zone: false });
+
+        expect(text).toContain(new Intl.NumberFormat(tag).format(-2));
+        delete yuga.locales[tag];
+      }
+    );
+
     it("should give the pack of a language to a tag after locale.load, its chunk imported", async () => {
       try {
         expect(read("fr-CA")).toContain(" · ");

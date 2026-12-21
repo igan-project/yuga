@@ -370,9 +370,17 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
       const names: string[] = [];
 
       try {
-        const pieces = new Intl.Locale(tag).maximize().baseName.split("-");
+        const likely = new Intl.Locale(tag).maximize();
+        const pieces = likely.baseName.split("-");
 
-        for (; pieces.length; pieces.pop()) names.push(pieces.join("-").replace(/^nb\b/, "no"));
+        // NOTE: The language alone is the pack of its own script only: `az-Cyrl` isn't Latin
+        // Azerbaijani's, `pa-Arab` isn't Gurmukhi Punjabi's.
+        for (; pieces.length; pieces.pop())
+          if (
+            pieces.length !== 1 ||
+            new Intl.Locale(pieces[0]!).maximize().script === likely.script
+          )
+            names.push(pieces.join("-").replace(/^nb\b/, "no"));
       } catch {
         return;
       }
@@ -388,10 +396,17 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
         })
       );
 
-      for (const [name, pack] of found.filter((own) => own !== undefined)) {
-        locale(resolve, tag, pack);
-        locale(resolve, name, pack);
-      }
+      // NOTE: What a locale registered with an object already has isn't replaced, the pack only
+      // fills in: the user's own `recurrence` stays.
+      for (const [name, pack] of found.filter((own) => own !== undefined))
+        for (const key of [tag, name]) {
+          const own = resolve(key.toLowerCase())?.[1];
+          const missing = Object.fromEntries(
+            Object.entries(pack).filter(([part]) => !own || !Object.hasOwn(own, part))
+          );
+
+          locale(resolve, key, missing);
+        }
     };
     factory.locales = factory.Ls = registry;
     factory.en = en;
