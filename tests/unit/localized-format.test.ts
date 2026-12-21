@@ -261,7 +261,7 @@ describe("localized format, edge cases", () => {
   });
 
   it("should keep brackets of a locale's long format in its short form", () => {
-    const locale: base.Locale = {
+    const locale: base.Locale<"localizedFormat"> = {
       name: "bracketed-ll",
       months: [
         "January",

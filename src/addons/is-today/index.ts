@@ -2,24 +2,31 @@ import { defineAddon, type yuga as yugaType, type Addon } from "yugajs";
 
 declare module "yugajs" {
   export namespace yuga {
-    export interface Yuga {
-      /**
-       * Checks if the instance is today, in its time zone (Day.js's `isToday` plugin).
-       *
-       * NOTE: Day.js compares with the system's time zone, yugajs with the instance's, the same as
-       * `isSame(…, "day")`. It's `false` when invalid.
-       */
-      isToday(): boolean;
+    /**
+     * What the isToday addon adds to the types of a factory that has it.
+     */
+    export interface AddonKinds<Ids extends string> {
+      isToday: {
+        Yuga: {
+          /**
+           * Checks if the instance is today, in its time zone (Day.js's `isToday` plugin).
+           *
+           * NOTE: Day.js compares with the system's time zone, yugajs with the instance's, the same
+           * as `isSame(…, "day")`. It's `false` when invalid.
+           */
+          isToday(): boolean;
 
-      /**
-       * Checks if the instance is tomorrow, in its time zone (Day.js's `isTomorrow` plugin).
-       */
-      isTomorrow(): boolean;
+          /**
+           * Checks if the instance is tomorrow, in its time zone (Day.js's `isTomorrow` plugin).
+           */
+          isTomorrow(): boolean;
 
-      /**
-       * Checks if the instance is yesterday, in its time zone (Day.js's `isYesterday` plugin).
-       */
-      isYesterday(): boolean;
+          /**
+           * Checks if the instance is yesterday, in its time zone (Day.js's `isYesterday` plugin).
+           */
+          isYesterday(): boolean;
+        };
+      };
     }
   }
 }
@@ -47,16 +54,18 @@ const isDayFromToday = (
  * NOTE: The class is the one the addon is given (`yugaClass.create`), not an import of `yugajs`'s:
  * the addon imports types only.
  */
-export const isToday: Addon<undefined> = defineAddon<undefined>((_, yugaClass, { $ }) => {
-  Object.assign(yugaClass.prototype, {
-    isToday(this: yugaType.Yuga) {
-      return isDayFromToday($, yugaClass, this, 0);
-    },
-    isTomorrow(this: yugaType.Yuga) {
-      return isDayFromToday($, yugaClass, this, 1);
-    },
-    isYesterday(this: yugaType.Yuga) {
-      return isDayFromToday($, yugaClass, this, -1);
-    },
-  });
-});
+export const isToday: Addon<undefined, "isToday"> = defineAddon<undefined, "isToday">(
+  (_, yugaClass, { $ }) => {
+    Object.assign(yugaClass.prototype, {
+      isToday(this: yugaType.Yuga) {
+        return isDayFromToday($, yugaClass, this, 0);
+      },
+      isTomorrow(this: yugaType.Yuga) {
+        return isDayFromToday($, yugaClass, this, 1);
+      },
+      isYesterday(this: yugaType.Yuga) {
+        return isDayFromToday($, yugaClass, this, -1);
+      },
+    });
+  }
+);

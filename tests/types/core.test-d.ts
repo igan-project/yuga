@@ -5,6 +5,18 @@ import { test } from "vitest";
  * `yuga`, an instance and `yuga.$`, and what core doesn't have without an addon.
  */
 import { defineAddon, Yuga, yuga } from "yugajs";
+import { dayOfYear } from "yugajs/addons/day-of-year";
+import { inputs } from "yugajs/addons/inputs";
+import { isDST } from "yugajs/addons/is-dst";
+import { isLeapYear } from "yugajs/addons/is-leap-year";
+import { isToday } from "yugajs/addons/is-today";
+import { minMax } from "yugajs/addons/min-max";
+import { relativeTime } from "yugajs/addons/relative-time";
+import { round } from "yugajs/addons/round";
+import { toArray } from "yugajs/addons/to-array";
+import { toObject } from "yugajs/addons/to-object";
+import { weeks } from "yugajs/addons/weeks";
+import { recurrence } from "yugajs/addons/recurrence";
 
 // Exported types.
 type Assert<T extends true> = T;
@@ -428,5 +440,83 @@ export const checked: Temporal.PlainDate | null = day.isValid() ? day.toPlainDat
 export const plain: Temporal.PlainDate = day.toPlainDate();
 // @ts-expect-error -- Without the check it can be `null`.
 export const instantUnchecked: Temporal.Instant = day.toInstant();
+
+// An addon that installs others (`dependencies`) names their ids in its own, so the factory's type
+// has what they add. The ids must include the dependencies' (the list is checked against them).
+const bundle = defineAddon<undefined, "recurrence" | "inputs">(() => {}, [recurrence, inputs]);
+export const bundled: Yuga = yuga.with(bundle).recurrence("FREQ=DAILY").all()[0]!.add({ days: 1 });
+// @ts-expect-error the ids of the dependencies are missing from the addon's
+defineAddon<undefined, "recurrence">(() => {}, [recurrence, inputs]);
+// @ts-expect-error without the dependencies' ids the factory has nothing of them
+void yuga.with(defineAddon<undefined>(() => {})).recurrence;
+
+// Twelve addons chained: the type keeps every one through the chain, and an error names the
+// factory's type, not a dump of its members (`Yuga<"dayOfYear" | "inputs" | ...>`).
+const many = yuga
+  .with(isLeapYear, isDST, isToday)
+  .with(dayOfYear, toArray, toObject)
+  .with(weeks, round, minMax)
+  .with(relativeTime, inputs, recurrence);
+export const manyChained: [number, boolean, number[]] = [
+  many([2024, 4, 15]).add(1, "day").startOf("week").dayOfYear(),
+  many("2024-05-15").add(1, "day").isLeapYear(),
+  many.recurrence("FREQ=DAILY").all(2)[0]!.add(1, "day").toArray(),
+];
+// @ts-expect-error -- Not an addon of this factory: `Property 'nope' does not exist on type
+// 'Yuga<"dayOfYear" | "inputs" | "isDST" | "isLeapYear" | ...>'`.
+many("2024-05-15").add(1, "day").nope();
+// @ts-expect-error -- The plain factory has none of them.
+yuga("2024-05-15").add(1, "day").isLeapYear();
+
+// `augment` takes functions of core's class and the root factory, and the options last.
+yuga.augment((Class, root) => {
+  const proto: yuga.Yuga = Class.prototype;
+  const rooted: yuga.Factory = root;
+
+  void [proto, rooted];
+});
+yuga.augment(
+  () => {},
+  () => {},
+  { warn: false }
+);
+yuga.with(inputs).augment(() => {}, { warn: true });
+// @ts-expect-error -- Nothing to augment with.
+yuga.augment();
+// @ts-expect-error -- The options come last, after one function at least.
+yuga.augment({ warn: false });
+// @ts-expect-error -- An addon is not a function of `augment`, install it with `with`.
+yuga.augment(inputs);
+// @ts-expect-error -- Not with the options, nor in the middle of the functions.
+yuga.augment(() => {}, recurrence, { warn: false });
+// @ts-expect-error -- An addon made by `defineAddon` neither.
+yuga.augment(defineAddon<undefined>(() => {}));
+// @ts-expect-error -- `warn` is a boolean.
+yuga.augment(() => {}, { warn: "no" });
+
+// New members of a global patch are typed on `YugaMembers` (and `FactoryMembers`), the pattern the
+// codemod points to.
+declare module "yugajs" {
+  namespace yuga {
+    // oxlint-disable-next-line no-unused-vars -- The parameters have to match the declarations.
+    interface YugaMembers<Ids extends string = never> {
+      isPatchedWeekend(): boolean;
+    }
+    // oxlint-disable-next-line no-unused-vars -- The same.
+    interface FactoryMembers<Ids extends string = never> {
+      patchedAnswer(): number;
+    }
+  }
+}
+
+yuga.augment((Class, root) => {
+  Class.prototype.isPatchedWeekend = () => true;
+  root.patchedAnswer = () => 42;
+});
+yuga("2024-05-15").isPatchedWeekend() satisfies boolean;
+yuga.with(inputs).patchedAnswer() satisfies number;
+yuga.with(inputs)([2024]).isPatchedWeekend() satisfies boolean;
+// @ts-expect-error -- Only what is declared.
+yuga("2024-05-15").isPatchedNever();
 
 test("core types", () => {});

@@ -4,7 +4,7 @@ import { defineAddon, type yuga, type Addon } from "yugajs";
  * The year of the Buddhist Era of an instance: its ISO year plus 543, the same in every calendar
  * (`yugajs/addons/chronology`).
  */
-const year = ({ $ }: yuga.Factory, instance: yuga.Yuga): string =>
+const year = ({ $ }: yuga.Factory<"buddhistEra">, instance: yuga.Yuga<"buddhistEra">): string =>
   String($.isoWallOf(instance)[0]! + 543);
 
 /**
@@ -16,9 +16,11 @@ const year = ({ $ }: yuga.Factory, instance: yuga.Yuga): string =>
  * NOTE: Day.js rewrites the template before formatting, here they are format tokens (the same
  * output, and brackets still escape them).
  */
-export const buddhistEra: Addon<undefined> = defineAddon<undefined>((_, __, factory) => {
-  const { $ } = factory;
+export const buddhistEra: Addon<undefined, "buddhistEra"> = defineAddon<undefined, "buddhistEra">(
+  (_, __, factory) => {
+    const { $ } = factory;
 
-  $.formatToken("BBBB", (instance) => year(factory, instance).padStart(4, "0"));
-  $.formatToken("BB", (instance) => year(factory, instance).slice(-2).padStart(2, "0"));
-});
+    $.formatToken("BBBB", (instance) => year(factory, instance).padStart(4, "0"));
+    $.formatToken("BB", (instance) => year(factory, instance).slice(-2).padStart(2, "0"));
+  }
+);

@@ -1,29 +1,36 @@
-import { test } from "vitest";
+import { expectTypeOf, test } from "vitest";
 import { yuga } from "yugajs";
 import { parseZone } from "yugajs/addons/parse-zone";
 
-yuga.with(parseZone);
+const factory = yuga.with(parseZone);
 
-export const results: yuga.Yuga[] = [
-  yuga.parseZone("2024-01-01T10:00:00+05:00"),
-  yuga.parseZone(),
-  yuga.parseZone(new Date()),
-  yuga.parseZone(0),
-  yuga.parseZone(yuga()),
-  yuga.parseZone("2024-01-01 10:00 +05:00", "YYYY-MM-DD HH:mm Z"),
-  yuga.parseZone("2024-01-01 10:00 +05:00", ["YYYY-MM-DD HH:mm Z", "YYYY-MM-DD"]),
-  yuga.parseZone("2024-01-01 10:00 +05:00", "YYYY-MM-DD HH:mm Z", true),
-  yuga.parseZone("2024-01-01 10:00 +05:00", "YYYY-MM-DD HH:mm Z", "fr"),
-  yuga.parseZone("2024-01-01 10:00 +05:00", "YYYY-MM-DD HH:mm Z", "fr", true),
-  yuga.parseZone("2024-01-01 10:00 +05:00", undefined, "fr"),
+export const results = [
+  factory.parseZone("2024-01-01T10:00:00+05:00"),
+  factory.parseZone(),
+  factory.parseZone(new Date()),
+  factory.parseZone(0),
+  factory.parseZone(factory()),
+  factory.parseZone("2024-01-01 10:00 +05:00", "YYYY-MM-DD HH:mm Z"),
+  factory.parseZone("2024-01-01 10:00 +05:00", ["YYYY-MM-DD HH:mm Z", "YYYY-MM-DD"]),
+  factory.parseZone("2024-01-01 10:00 +05:00", "YYYY-MM-DD HH:mm Z", true),
+  factory.parseZone("2024-01-01 10:00 +05:00", "YYYY-MM-DD HH:mm Z", "fr"),
+  factory.parseZone("2024-01-01 10:00 +05:00", "YYYY-MM-DD HH:mm Z", "fr", true),
+  factory.parseZone("2024-01-01 10:00 +05:00", undefined, "fr"),
 ];
 
-export const offset: number = yuga.parseZone("2024-01-01T10:00:00+05:00").utcOffset();
+export const offset: number = factory.parseZone("2024-01-01T10:00:00+05:00").utcOffset();
 
 // NOTE: Core's offset of the last string it parsed, the text as written.
-export const parsed: string | undefined = yuga.$.offset;
+export const parsed: string | undefined = factory.$.offset;
 
 // @ts-expect-error -- not an options object, the arguments are Moment.js's.
-yuga.parseZone("2024-01-01", { utc: true });
+factory.parseZone("2024-01-01", { utc: true });
 
-test("addons/parse-zone types", () => {});
+test("addons/parse-zone types, the instance keeps the factory's type", () => {
+  expectTypeOf(factory.parseZone("2024-01-01T10:00:00+05:00")).toEqualTypeOf(factory());
+});
+
+test("addons/parse-zone types, a factory without it doesn't have it", () => {
+  // @ts-expect-error -- not installed.
+  yuga.parseZone("2024-01-01T10:00:00+05:00");
+});

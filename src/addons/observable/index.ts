@@ -123,95 +123,106 @@ declare module "yugajs" {
       signal?: AbortSignal;
     }
 
-    export interface Factory {
-      /**
-       * A source that emits the time at each wall-clock boundary of a unit: every new second,
-       * minute, hour, day, week, month or year, in the zone, with the locale and chronology the
-       * global ones were when it was made (the `observable` addon).
-       *
-       * - The first emission is at the next boundary, not a unit after subscribing.
-       * - Boundaries are wall clock: `"day"` is local midnight, on 23 and 25 hour days too.
-       * - No drift: each timer is set for the next boundary from the current time. After a sleep or a
-       *   clock change the next emission realigns, missed boundaries aren't replayed.
-       * - A delay longer than `setTimeout` allows (a month, a year) is re-armed until the boundary.
-       *
-       * ```ts
-       * const stop = yuga.every("minute").subscribe((now) => render(now.format("HH:mm")));
-       * ```
-       *
-       * @param unit - `"second"`, `"minute"`, `"hour"`, `"day"`, `"week"`, `"month"` or `"year"`.
-       *   Any other makes a source that ends at once.
-       */
-      every(
-        unit: "second" | "minute" | "hour" | "day" | "week" | "month" | "year",
-        options?: EveryOptions
-      ): Source<yuga.Yuga, yuga.Yuga>;
-    }
-
-    export interface Recurrence {
-      /**
-       * A source that emits each future occurrence of the rule when it arrives, like a cron (the
-       * `observable` addon, with the recurrence addon installed). One timer is set at a time, for
-       * the next occurrence after now, with the same long delay handling and realignment as
-       * `yuga.every`.
-       *
-       * It completes when the rule has no more occurrences (`count`, `until`, or an invalid rule):
-       * subscribers' `complete` is called, loops end and `once()` resolves to `null`. Its `current`
-       * is `null` until the first occurrence.
-       */
-      observe(options?: ObserveOptions): Source<yuga.Yuga>;
-    }
-
-    export interface Yuga {
-      /**
-       * Subscribes to the instances made from this instance (the `observable` addon).
-       *
-       * Every method called on it that returns a new instance (`add`, `subtract`, `set`, `startOf`,
-       * `endOf`, `tz`, `utc`, `locale`…) calls the subscribers, synchronously and in the order they
-       * subscribed, before it returns, with `(next, previous)`: the new instance and this one.
-       * Getters and formatting return no instance and notify nothing. `clone()` returns a new
-       * instance, so it notifies.
-       *
-       * By default only the direct results notify, the new instance inherits nothing. With `{ deep:
-       * true }` every instance made from a result carries the subscription too.
-       *
-       * A subscriber that throws doesn't stop the method or the other subscribers, its error is
-       * reported with `reportError` (in a page) or `console.error`. An invalid date is passed like
-       * any other. A frozen or non-extensible instance can't be subscribed to: the returned
-       * function does nothing.
-       *
-       * Only the calls made on the subscribed instance notify. The `interval` addon reads its
-       * bounds without notifying, but an addon that calls these methods on an instance you passed
-       * it (for example `recurrence`) may.
-       *
-       * It also takes an observer object, `{ next }` (only `next` is used), so instances work with
-       * `Symbol.observable` libraries such as RxJS's `from(day)`.
-       *
-       * @param callback Called with `(next, previous)`, or an observer object with a `next` method.
-       * @param options `deep` follows the instances made from the results too.
-       * @returns A function that unsubscribes, calling it again does nothing. It has an
-       *   `unsubscribe` property that is the same function, and is disposable (`using`) when the
-       *   runtime has `Symbol.dispose`.
-       */
-      subscribe(
-        callback:
-          | ((next: yuga.Yuga, previous: yuga.Yuga) => void)
-          | { next?(next: yuga.Yuga): void },
-        options?: { deep?: boolean }
-      ): Stop;
-      /**
-       * The interop key of `Symbol.observable` libraries (RxJS's `from(day)`): returns this
-       * instance, which is the observable.
-       */
-      "@@observable"(): {
-        subscribe(observer: { next?(next: yuga.Yuga): void }): Stop;
-      };
-      /**
-       * The same, under the key of `Symbol.observable` (RxJS's `InteropObservable`), where a
-       * polyfill defines it before the addon is installed.
-       */
-      [Symbol.observable](): {
-        subscribe(observer: { next?(next: yuga.Yuga): void }): Stop;
+    /**
+     * What the observable addon adds to the types of a factory that has it: `every`, `subscribe`,
+     * and with the recurrence addon too, `observe` on the rules.
+     */
+    export interface AddonKinds<Ids extends string> {
+      observable: {
+        Factory: {
+          /**
+           * A source that emits the time at each wall-clock boundary of a unit: every new second,
+           * minute, hour, day, week, month or year, in the zone, with the locale and chronology the
+           * global ones were when it was made (the `observable` addon).
+           *
+           * - The first emission is at the next boundary, not a unit after subscribing.
+           * - Boundaries are wall clock: `"day"` is local midnight, on 23 and 25 hour days too.
+           * - No drift: each timer is set for the next boundary from the current time. After a sleep
+           *   or a clock change the next emission realigns, missed boundaries aren't replayed.
+           * - A delay longer than `setTimeout` allows (a month, a year) is re-armed until the
+           *   boundary.
+           *
+           * ```ts
+           * const stop = yuga.every("minute").subscribe((now) => render(now.format("HH:mm")));
+           * ```
+           *
+           * @param unit - `"second"`, `"minute"`, `"hour"`, `"day"`, `"week"`, `"month"` or
+           *   `"year"`. Any other makes a source that ends at once.
+           */
+          every(
+            unit: "second" | "minute" | "hour" | "day" | "week" | "month" | "year",
+            options?: EveryOptions
+          ): Source<yuga.Yuga<Ids>, yuga.Yuga<Ids>>;
+        };
+        // oxlint-disable-next-line typescript/no-empty-object-type
+        Recurrence: "recurrence" extends Ids
+          ? {
+              /**
+               * A source that emits each future occurrence of the rule when it arrives, like a cron
+               * (the `observable` addon, with the recurrence addon installed). One timer is set at
+               * a time, for the next occurrence after now, with the same long delay handling and
+               * realignment as `yuga.every`.
+               *
+               * It completes when the rule has no more occurrences (`count`, `until`, or an invalid
+               * rule): subscribers' `complete` is called, loops end and `once()` resolves to
+               * `null`. Its `current` is `null` until the first occurrence.
+               */
+              observe(options?: ObserveOptions): Source<yuga.Yuga<Ids>>;
+            }
+          : {};
+        Yuga: {
+          /**
+           * Subscribes to the instances made from this instance (the `observable` addon).
+           *
+           * Every method called on it that returns a new instance (`add`, `subtract`, `set`,
+           * `startOf`, `endOf`, `tz`, `utc`, `locale`…) calls the subscribers, synchronously and in
+           * the order they subscribed, before it returns, with `(next, previous)`: the new instance
+           * and this one. Getters and formatting return no instance and notify nothing. `clone()`
+           * returns a new instance, so it notifies.
+           *
+           * By default only the direct results notify, the new instance inherits nothing. With `{
+           * deep: true }` every instance made from a result carries the subscription too.
+           *
+           * A subscriber that throws doesn't stop the method or the other subscribers, its error is
+           * reported with `reportError` (in a page) or `console.error`. An invalid date is passed
+           * like any other. A frozen or non-extensible instance can't be subscribed to: the
+           * returned function does nothing.
+           *
+           * Only the calls made on the subscribed instance notify. The `interval` addon reads its
+           * bounds without notifying, but an addon that calls these methods on an instance you
+           * passed it (for example `recurrence`) may.
+           *
+           * It also takes an observer object, `{ next }` (only `next` is used), so instances work
+           * with `Symbol.observable` libraries such as RxJS's `from(day)`.
+           *
+           * @param callback Called with `(next, previous)`, or an observer object with a `next`
+           *   method.
+           * @param options `deep` follows the instances made from the results too.
+           * @returns A function that unsubscribes, calling it again does nothing. It has an
+           *   `unsubscribe` property that is the same function, and is disposable (`using`) when
+           *   the runtime has `Symbol.dispose`.
+           */
+          subscribe(
+            callback:
+              | ((next: yuga.Yuga<Ids>, previous: yuga.Yuga<Ids>) => void)
+              | { next?(next: yuga.Yuga<Ids>): void },
+            options?: { deep?: boolean }
+          ): Stop;
+          /**
+           * The interop key of `Symbol.observable` libraries (RxJS's `from(day)`): returns this
+           * instance, which is the observable.
+           */
+          "@@observable"(): {
+            subscribe(observer: { next?(next: yuga.Yuga<Ids>): void }): Stop;
+          };
+          /**
+           * The same, under the key of `Symbol.observable` (RxJS's `InteropObservable`), where a
+           * polyfill defines it before the addon is installed.
+           */
+          [Symbol.observable](): {
+            subscribe(observer: { next?(next: yuga.Yuga<Ids>): void }): Stop;
+          };
+        };
       };
     }
   }
@@ -602,78 +613,80 @@ const wire = (make: (input: string) => object) => {
  * factory's own (every factory has its own `Recurrence`), so a factory with observable has
  * `observe` on its rules and one without it doesn't.
  */
-export const observable: Addon<undefined> = defineAddon<undefined>((_, yugaClass, yuga) => {
-  const states = new WeakMap<object, State>();
+export const observable: Addon<undefined, "observable"> = defineAddon<undefined, "observable">(
+  (_, yugaClass, yuga) => {
+    const states = new WeakMap<object, State>();
 
-  Object.assign(yugaClass.prototype, {
-    subscribe(
-      this: yugaType.Yuga,
-      callback: Subscriber<[yugaType.Yuga, yugaType.Yuga]>,
-      options?: { deep?: boolean }
-    ): Stop {
-      const entry: Subscription = {
-        fn: toCallback(callback),
-        deep: !!options?.deep,
-        on: true,
-      };
-
-      // NOTE: A frozen or sealed instance can't take the wrappers: nothing is registered and the
-      // stop function does nothing.
-      if (!Object.isExtensible(this)) return stopper(() => {});
-
-      const state = attach(yuga, states, this, [entry]);
-
-      return stopper(() => {
-        entry.on = false;
-        // NOTE: Dropped here so the subscribed instance lets go of it, the instances a deep
-        // subscription reached skip it (`on`) and drop it at their next notification.
-        state.entries = state.entries.filter((other) => other.on);
-      });
-    },
-  });
-
-  for (const key of readObservableKeys()) Object.assign(yugaClass.prototype, { [key]: self });
-
-  yuga.every = (unit, options) => {
-    const { zone, immediate, signal } = options ?? {};
-    const origin = zone ? yuga.tz(Date.now(), zone) : yuga();
-    const now = () => yugaClass.create(Date.now(), origin.$z, origin.$l, origin.$k);
-    const source = makeSource<yugaType.Yuga>(
-      () => {
-        if (!origin.isValid() || !units.has(unit)) return null;
-
-        const time = now();
-
-        return {
-          // NOTE: Added first, then floored: a day that has no midnight (a DST gap) starts later,
-          // and adding to that start would land an hour late on the next day. Always after now, a boundary that isn't (a unit the date can't add) would make
-          // the timer fire again at once, forever.
-          at: Math.max(time.add(1, unit).startOf(unit).valueOf(), time.valueOf() + 1),
-          make: now,
+    Object.assign(yugaClass.prototype, {
+      subscribe(
+        this: yugaType.Yuga,
+        callback: Subscriber<[yugaType.Yuga, yugaType.Yuga]>,
+        options?: { deep?: boolean }
+      ): Stop {
+        const entry: Subscription = {
+          fn: toCallback(callback),
+          deep: !!options?.deep,
+          on: true,
         };
-      },
-      now(),
-      immediate ? now : undefined,
-      signal
-    );
 
-    return source;
-  };
+        // NOTE: A frozen or sealed instance can't take the wrappers: nothing is registered and the
+        // stop function does nothing.
+        if (!Object.isExtensible(this)) return stopper(() => {});
 
-  const target = <{ recurrence?: (input: string) => object }>(<unknown>yuga);
+        const state = attach(yuga, states, this, [entry]);
 
-  if (target.recurrence) wire(target.recurrence);
-  else
-    Object.defineProperty(yuga, "recurrence", {
-      configurable: true,
-      set(value: (input: string) => object) {
-        Object.defineProperty(yuga, "recurrence", {
-          configurable: true,
-          enumerable: true,
-          value,
-          writable: true,
+        return stopper(() => {
+          entry.on = false;
+          // NOTE: Dropped here so the subscribed instance lets go of it, the instances a deep
+          // subscription reached skip it (`on`) and drop it at their next notification.
+          state.entries = state.entries.filter((other) => other.on);
         });
-        wire(value);
       },
     });
-});
+
+    for (const key of readObservableKeys()) Object.assign(yugaClass.prototype, { [key]: self });
+
+    yuga.every = (unit, options) => {
+      const { zone, immediate, signal } = options ?? {};
+      const origin = zone ? yuga.tz(Date.now(), zone) : yuga();
+      const now = () => yugaClass.create(Date.now(), origin.$z, origin.$l, origin.$k);
+      const source = makeSource<yugaType.Yuga<"observable">>(
+        () => {
+          if (!origin.isValid() || !units.has(unit)) return null;
+
+          const time = now();
+
+          return {
+            // NOTE: Added first, then floored: a day that has no midnight (a DST gap) starts later,
+            // and adding to that start would land an hour late on the next day. Always after now, a boundary that isn't (a unit the date can't add) would make
+            // the timer fire again at once, forever.
+            at: Math.max(time.add(1, unit).startOf(unit).valueOf(), time.valueOf() + 1),
+            make: now,
+          };
+        },
+        now(),
+        immediate ? now : undefined,
+        signal
+      );
+
+      return source;
+    };
+
+    const target = <{ recurrence?: (input: string) => object }>(<unknown>yuga);
+
+    if (target.recurrence) wire(target.recurrence);
+    else
+      Object.defineProperty(yuga, "recurrence", {
+        configurable: true,
+        set(value: (input: string) => object) {
+          Object.defineProperty(yuga, "recurrence", {
+            configurable: true,
+            enumerable: true,
+            value,
+            writable: true,
+          });
+          wire(value);
+        },
+      });
+  }
+);

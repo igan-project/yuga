@@ -106,7 +106,9 @@ export const arithmetic: yugaType.Yuga[] = [
   day.subtract(span),
   day.set("hour", 9),
   day.set({ hour: 9, minute: 30 }),
-  day.set("date", 1).add(span).subtract({ hours: 1 }),
+  // NOTE: The duration addon still declares `add(span)` globally, so what it returns is a plain
+  // instance (it follows the factory once the addon does).
+  day.set("date", 1).subtract({ hours: 1 }).add(span),
 ];
 export const spans: yugaType.Duration[] = [
   yuga.duration({ hours: 1 }),
@@ -143,7 +145,7 @@ const relativeStrings: RelativeTimeStrings = {
   y: "a year",
   yy: "%d years",
 };
-const locale: yugaType.Locale = {
+const locale: Exclude<Parameters<typeof yuga.locale>[0], string> = {
   ...yuga.en,
   name: "en-all",
   calendar: calendarFormats,
@@ -212,7 +214,7 @@ export const precise: [yugaType.Duration, yugaType.PreciseDiffObject, string] = 
   yuga.preciseDiff(day, "2024-01-31"),
 ];
 // an interval's duration is the duration addon's, its ends have every addon's methods
-export const week: yugaType.Interval = yuga.interval({
+export const week: ReturnType<typeof yuga.interval> = yuga.interval({
   start: day,
   duration: span.add({ days: 6 }),
 });

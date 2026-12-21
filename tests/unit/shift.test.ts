@@ -733,8 +733,8 @@ const addons = { chronology, weeks, shift };
 /**
  * A factory with the addons installed in an order.
  */
-const fresh = (order: ("chronology" | "weeks" | "shift")[]) =>
-  order.reduce((factory, name) => factory.with(addons[name]), base);
+const fresh = (order: ("chronology" | "weeks" | "shift")[]): typeof yuga =>
+  <typeof yuga>(<unknown>order.reduce((factory, name) => factory.with(addons[name]), base));
 
 describe("Installing", () => {
   it("should parse with a format while shift is installed", () => {

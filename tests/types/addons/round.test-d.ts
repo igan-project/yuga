@@ -1,12 +1,12 @@
-import { test } from "vitest";
+import { expectTypeOf, test } from "vitest";
 import { yuga } from "yugajs";
 import { round } from "yugajs/addons/round";
 
-yuga.with(round);
+const factory = yuga.with(round);
 
-const day = yuga();
+const day = factory();
 
-export const rounded: yuga.Yuga[] = [
+export const rounded: (typeof day)[] = [
   day.round("hour"),
   day.round("Minutes"),
   day.round("date"),
@@ -23,6 +23,22 @@ export const rounded: yuga.Yuga[] = [
   day.ceil(30, "second"),
 ];
 
+test("addons/round types, the results keep the factory's type", () => {
+  expectTypeOf(day.round("hour")).toEqualTypeOf(day);
+  expectTypeOf(day.floor(15, "minute")).toEqualTypeOf(day);
+  expectTypeOf(day.ceil("day").round("hour")).toEqualTypeOf(day);
+  expectTypeOf(day.round("hour").startOf("day")).toEqualTypeOf(day);
+});
+
+test("addons/round types, a factory without it doesn't have them", () => {
+  // @ts-expect-error -- not installed.
+  yuga().round("hour");
+  // @ts-expect-error -- not installed.
+  yuga().floor("hour");
+  // @ts-expect-error -- not installed.
+  yuga().ceil("hour");
+});
+
 // @ts-expect-error -- not a unit.
 day.round("fortnight");
 // @ts-expect-error -- the directions of moment-round, not Temporal's other rounding modes.
@@ -33,5 +49,3 @@ day.round("minute", 15);
 day.floor(15, "minute", "ceil");
 // @ts-expect-error -- a unit is needed.
 day.ceil();
-
-test("addons/round types", () => {});

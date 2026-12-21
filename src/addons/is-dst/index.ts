@@ -2,25 +2,33 @@ import { defineAddon, type yuga, type Addon } from "yugajs";
 
 declare module "yugajs" {
   export namespace yuga {
-    export interface Yuga {
-      /**
-       * Checks if the instance is in daylight saving time in its time zone (Moment.js's `isDST`):
-       * its offset is ahead of the smaller of the zone's offsets in January and June of its year.
-       *
-       * NOTE: The same as Moment.js, a zone with negative DST in the tz database (`Europe/Dublin`,
-       * whose winter time is the "daylight" one) is in DST in summer, and a zone that moved its
-       * standard offset ahead during a year is in DST for the rest of that year. UTC and fixed
-       * offsets (`"+05:00"`) never are. It's `false` when invalid.
-       *
-       * NOTE: It differs from Moment.js in two ways. The offsets of January and June are taken on
-       * the 15th, Moment.js's on the instance's own day: in a year when a zone's offset changed in
-       * January or June, the answers can differ for many dates of that year, not only the days
-       * around the change (New York started DST on 1974-01-06). The offsets are `utcOffset()`'s,
-       * rounded to 15 minutes the same as Day.js: in the year a zone left its local mean time, the
-       * new offset can round to the old one, and is not DST (`Africa/Nairobi` went from +02:27 to
-       * +02:30 in 1908, Moment.js says DST).
-       */
-      isDST(): boolean;
+    /**
+     * What the isDST addon adds to the types of a factory that has it.
+     */
+    export interface AddonKinds<Ids extends string> {
+      isDST: {
+        Yuga: {
+          /**
+           * Checks if the instance is in daylight saving time in its time zone (Moment.js's
+           * `isDST`): its offset is ahead of the smaller of the zone's offsets in January and June
+           * of its year.
+           *
+           * NOTE: The same as Moment.js, a zone with negative DST in the tz database
+           * (`Europe/Dublin`, whose winter time is the "daylight" one) is in DST in summer, and a
+           * zone that moved its standard offset ahead during a year is in DST for the rest of that
+           * year. UTC and fixed offsets (`"+05:00"`) never are. It's `false` when invalid.
+           *
+           * NOTE: It differs from Moment.js in two ways. The offsets of January and June are taken
+           * on the 15th, Moment.js's on the instance's own day: in a year when a zone's offset
+           * changed in January or June, the answers can differ for many dates of that year, not
+           * only the days around the change (New York started DST on 1974-01-06). The offsets are
+           * `utcOffset()`'s, rounded to 15 minutes the same as Day.js: in the year a zone left its
+           * local mean time, the new offset can round to the old one, and is not DST
+           * (`Africa/Nairobi` went from +02:27 to +02:30 in 1908, Moment.js says DST).
+           */
+          isDST(): boolean;
+        };
+      };
     }
   }
 }
@@ -34,8 +42,8 @@ const standards = new Map<string, number>();
 /**
  * Adds `isDST()`. `yugajs/addons/is-dst`.
  */
-export const isDST: Addon<undefined> = defineAddon<undefined>((_, Class) => {
-  Class.prototype.isDST = function (this: yuga.Yuga): boolean {
+export const isDST: Addon<undefined, "isDST"> = defineAddon<undefined, "isDST">((_, Class) => {
+  (<yuga.Mutable<"isDST">>Class.prototype).isDST = function (this: yuga.Yuga<"isDST">): boolean {
     const { y, $z } = this;
     // NOTE: The system's time zone is keyed apart (an empty id), its `tz()` can be a fixed offset
     // (`"-04:00"`) that another instance has by its own. perf, looking it up costs more than the

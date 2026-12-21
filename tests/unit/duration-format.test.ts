@@ -96,7 +96,7 @@ describe("duration toLocaleString (against Intl.DurationFormat)", () => {
     // NOTE: The global locale, `duration.locale(name)` balances an object's parts again.
     yuga.locale(locale);
 
-    let one: yugaType.Duration;
+    let one: yugaType.Duration<"durationFormat" | "duration">;
 
     try {
       one = yuga.duration(input);
@@ -517,7 +517,9 @@ const badArguments: unknown[] = [
 /**
  * Every way an argument reaches `format` and `toLocaleString`.
  */
-const callsOf = (subject: yugaType.Duration): ((value: unknown) => unknown)[] => [
+const callsOf = (
+  subject: yugaType.Duration<"durationFormat" | "duration">
+): ((value: unknown) => unknown)[] => [
   (value) => subject.format(<never>value),
   (value) => subject.format("h", <never>value),
   (value) =>

@@ -24,7 +24,11 @@ const yuga = base.with(advancedFormat, dayOfYear, isLeapYear, weeks, chronology)
 /**
  * A date of a year in UTC, years 0-99 and negative ones as written.
  */
-const utc = (year: number, month: number, day: number): Types.Yuga =>
+const utc = (
+  year: number,
+  month: number,
+  day: number
+): Types.Yuga<"advancedFormat" | "dayOfYear" | "isLeapYear" | "weeks" | "chronology"> =>
   yuga(Temporal.PlainDate.from({ year, month, day }).toZonedDateTime("UTC"));
 
 describe("the leap-year test", () => {

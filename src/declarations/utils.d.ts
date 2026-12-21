@@ -2,10 +2,6 @@ import "yugajs";
 
 declare module "yugajs" {
   export namespace yuga {
-    export interface Factory {
-      $: Utils;
-    }
-
     /**
      * How a format token formats an instance (see `Utils.formatToken`).
      */
@@ -15,7 +11,7 @@ declare module "yugajs" {
       format: (instance: Yuga, template: string, locale: Locale) => string
     ) => string | number;
 
-    export interface Utils {
+    export interface UtilsMembers {
       /**
        * The index of each settable unit in the wall-clock values `[y, M, D, h, m, s, ms]`, the same
        * order as the `Date` constructor's arguments (the month is 0-indexed).
@@ -53,6 +49,14 @@ declare module "yugajs" {
        * up.
        */
       readonly localeOf: (that: Yuga | Config) => Locale;
+
+      /**
+       * The method an addon wraps, in the `f` of a holder: the one another addon set on this
+       * factory's class before, or core's, and a later `yuga.augment` that replaces core's method
+       * is in `f` too. Read `f` in the wrapper (`const add = previous("add")`, then
+       * `add.f.call(this, ...)`), don't copy it when installing the addon.
+       */
+      previous: (name: string) => { readonly f: Function };
 
       /**
        * The locale name to give `Intl`: the name when `Intl` has data for it, otherwise `"en"`. A
@@ -419,7 +423,7 @@ declare module "yugajs" {
        */
       hook<K extends "parseString" | "zoneOf" | "preparse" | "postformat" | "parseFormat">(
         name: K,
-        wrap: (previous: NonNullable<Utils[K]> | undefined) => NonNullable<Utils[K]>
+        wrap: (previous: NonNullable<UtilsMembers[K]> | undefined) => NonNullable<UtilsMembers[K]>
       ): void;
 
       /**
@@ -496,5 +500,11 @@ declare module "yugajs" {
        */
       postformat?: (output: string, instance: Yuga) => string;
     }
+
+    /**
+     * The helpers of a factory with the addons `Ids` (`yuga.$`): core's, plus the ones each addon
+     * adds. `Utils` is plain core.
+     */
+    export type Utils<Ids extends string = never> = UtilsMembers & Kinds<Ids, "Utils">;
   }
 }

@@ -1728,7 +1728,7 @@ const nightly = (options: object) =>
     { frequency: "daily", duration: "PT2H", ...options },
     yuga.tz("2024-05-15 23:00", "Europe/Paris")
   );
-const starts = (list: yugaType.Recurrence) =>
+const starts = (list: ReturnType<typeof yuga.recurrence>) =>
   list
     .intervals("2024-05-17T00:00+02:00", "2024-05-19T00:00+02:00")
     .map((item) => format(item.start));
@@ -1800,7 +1800,7 @@ describe("Recurrence rules with durations (#302)", () => {
 
   it("should read an all-day rule's occurrences as days, an explicit duration wins", () => {
     const window = ["2024-03-29T00:00+01:00", "2024-04-05T00:00+02:00"] as const;
-    const pairs = (list: yugaType.Recurrence) =>
+    const pairs = (list: ReturnType<typeof yuga.recurrence>) =>
       list.intervals(...window).map((item) => [format(item.start), format(item.end)]);
 
     expect(pairs(allDays({}))).toEqual([

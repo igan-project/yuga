@@ -17,7 +17,16 @@ import moment from "moment";
 import "moment/locale/fr.js";
 import { test } from "@fast-check/vitest";
 import * as fc from "fast-check";
-import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type MockInstance,
+  onTestFinished,
+  vi,
+} from "vitest";
 import { temporalCache as cache } from "./helpers.js";
 
 const node = Boolean(
@@ -153,6 +162,236 @@ describe("Factory", () => {
   });
 });
 
+// NOTE: A copy of the library no other test has touched.
+const fresh = async () => {
+  vi.resetModules();
+
+  return import("@/index.js");
+};
+
+// NOTE: `augment` changes core's class for good, so each test runs a fresh copy of the library
+// (`vi.resetModules` doesn't in the browser project: Node.js only).
+describe("augment", () => {
+  // NOTE: Made before each test: other tests restore every mock, which would undo a spy made once.
+  let warn: MockInstance<typeof console.warn>;
+
+  beforeEach(() => {
+    warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    warn.mockRestore();
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  it.runIf(node)("changes every factory, the ones made before too", async () => {
+    const { yuga: root } = await fresh();
+    const { isLeapYear: leap } = await import("@/addons/is-leap-year/index.js");
+    const { isDST: dst } = await import("@/addons/is-dst/index.js");
+    const before = root.with(leap);
+    const after = before.with(dst);
+    let received: unknown[] = [];
+
+    // NOTE: Called on a child factory, it still changes the root one.
+    after.augment(
+      (Class, factory) => {
+        received = [Class, factory];
+        (<Record<string, unknown>>(<unknown>Class.prototype))["answer"] = () => 42;
+        (<Record<string, unknown>>(<unknown>factory))["answered"] = () => 43;
+        // NOTE: A member the others have of their own (every factory has `with`) is theirs.
+        (<Record<string, unknown>>(<unknown>factory))["isYuga"] = () => "root";
+      },
+      { warn: false }
+    );
+
+    for (const factory of [root, before, after, root.with(dst), after.with(leap)]) {
+      const instance = <Record<string, () => number>>(<unknown>factory("2024-05-15"));
+
+      expect(instance["answer"]!()).toBe(42);
+    }
+    // NOTE: A member the root gets is reachable from every factory, before and after, and a
+    // factory's own members win.
+    for (const factory of [root, before, after, root.with(dst), after.with(leap)]) {
+      expect((<Record<string, () => number>>(<unknown>factory))["answered"]!()).toBe(43);
+    }
+    expect((<Record<string, () => string>>(<unknown>root))["isYuga"]!()).toBe("root");
+    expect(before.isYuga(before("2024-05-15"))).toBe(true);
+    expect(after.isYuga(after("2024-05-15"))).toBe(true);
+    expect(received[1]).toBe(root);
+    expect(received[0]).toBe(Object.getPrototypeOf(root.with(leap)("2024-05-15").constructor));
+  });
+
+  it.runIf(node)("replaces a method of core, and runs every function in order", async () => {
+    const { yuga: root } = await fresh();
+    const calls: number[] = [];
+    const child = root.with();
+
+    root.augment(
+      () => calls.push(1),
+      (Class) => {
+        calls.push(2);
+
+        const { toISOString } = Class.prototype;
+
+        Class.prototype.toISOString = function (keepOffset) {
+          return `${toISOString.call(this, keepOffset)}!`;
+        };
+      },
+      () => calls.push(3),
+      { warn: false }
+    );
+    expect(calls).toEqual([1, 2, 3]);
+    expect(root("2024-05-15T10:00:00Z").toISOString()).toMatch(/!$/);
+    expect(child("2024-05-15T10:00:00Z").toISOString()).toMatch(/!$/);
+  });
+
+  it.runIf(node)(
+    "reaches the methods addons wrap, in factories made before and after",
+    async () => {
+      const { yuga: root } = await fresh();
+      const { shift } = await import("@/addons/shift/index.js");
+      const { chronology } = await import("@/addons/chronology/index.js");
+      const { duration: durations } = await import("@/addons/duration/index.js");
+      const before = root.with(shift, chronology, durations);
+
+      root.augment(
+        (Class) => {
+          const prototype = <Record<string, unknown>>(<unknown>Class.prototype);
+
+          for (const name of ["add", "subtract", "diff", "daysInMonth", "format", "toString"])
+            prototype[name] = () => `core ${name}`;
+        },
+        { warn: false }
+      );
+
+      const after = root.with(durations, shift).with(chronology);
+
+      for (const factory of [before, after]) {
+        const date = <Record<string, (...args: unknown[]) => unknown>>(
+          (<unknown>factory("2024-05-15"))
+        );
+
+        expect(date["add"]!(1, "day")).toBe("core add");
+        expect(date["add"]!(factory.duration(1, "day"))).toBe("core add");
+        expect(date["subtract"]!(1, "day")).toBe("core subtract");
+        expect(date["diff"]!(factory("2024-05-16"))).toBe("core diff");
+        expect(date["daysInMonth"]!()).toBe("core daysInMonth");
+        expect(date["format"]!()).toBe("core format");
+        expect(date["toString"]!()).toBe("core toString");
+      }
+    }
+  );
+
+  it.runIf(node)("reaches the methods custom chronologies wrap", async () => {
+    const { yuga: root } = await fresh();
+    const { customChronology } = await import("@/addons/custom-chronology/index.js");
+    const before = root.with(customChronology, { calendars: {} });
+
+    root.augment(
+      (Class) => {
+        const prototype = <Record<string, unknown>>(<unknown>Class.prototype);
+
+        prototype["diff"] = () => "core diff";
+        prototype["daysInMonth"] = () => "core daysInMonth";
+      },
+      { warn: false }
+    );
+
+    const after = root.with(customChronology, { calendars: {} });
+
+    for (const factory of [before, after]) {
+      const date = <Record<string, (...args: unknown[]) => unknown>>(
+        (<unknown>factory("2024-05-15"))
+      );
+
+      expect(date["diff"]!(factory("2024-05-16"), "year")).toBe("core diff");
+      expect(date["daysInMonth"]!()).toBe("core daysInMonth");
+    }
+  });
+
+  it.runIf(node)("reports a function of augment that returns a rejected promise", async () => {
+    const { yuga: root } = await fresh();
+    const error = new Error("late");
+    const rejecting = () => Promise.reject(error);
+    const unhandled = vi.fn<() => void>();
+
+    process.on("unhandledRejection", unhandled);
+    root.augment(<never>rejecting, { warn: false });
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    process.off("unhandledRejection", unhandled);
+    expect(unhandled).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("threw"), rejecting, error);
+  });
+
+  it.runIf(node)("warns once in development, and not for { warn: false }", async () => {
+    const { yuga: root } = await fresh();
+
+    root.augment(() => {}, { warn: false });
+    expect(warn).not.toHaveBeenCalled();
+    root.augment(() => {});
+    root.augment(() => {});
+    root.with().augment(() => {});
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("escape hatch"));
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("`with`"));
+  });
+
+  it.runIf(node)("says nothing in production, or without a process", async () => {
+    const { yuga: root } = await fresh();
+
+    vi.stubEnv("NODE_ENV", "production");
+    root.augment(() => {});
+    root.augment(
+      () => {
+        throw new Error("broken");
+      },
+      { warn: false }
+    );
+    vi.unstubAllEnvs();
+    vi.stubGlobal("process", undefined);
+    expect(() => root.augment(() => {})).not.toThrow();
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it.runIf(node)("catches a function that throws, reports it, and runs the others", async () => {
+    const { yuga: root } = await fresh();
+    const error = new Error("broken");
+    const thrower = () => {
+      throw error;
+    };
+    let ran = 0;
+
+    expect(() =>
+      root.augment(
+        () => ran++,
+        thrower,
+        () => ran++,
+        { warn: false }
+      )
+    ).not.toThrow();
+    expect(ran).toBe(2);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("threw"), thrower, error);
+  });
+
+  it.runIf(node)("does nothing for an addon, or for what isn't a function", async () => {
+    const { yuga: root, defineAddon: define } = await fresh();
+    const { isLeapYear: leap } = await import("@/addons/is-leap-year/index.js");
+    const ran: unknown[] = [];
+    const own = define<undefined>((...args) => ran.push(args));
+
+    // @ts-expect-error An addon is not a function of `augment`.
+    root.augment(leap, { warn: false });
+    // @ts-expect-error The same for one made here.
+    root.augment(own, { warn: false });
+    root.augment(<never>null, <never>1, <never>{ warn: false });
+    expect(ran).toEqual([]);
+    expect("isLeapYear" in root("2024-05-15")).toBe(false);
+    expect(warn).not.toHaveBeenCalled();
+    expect(root.with(leap)("2024-05-15").isLeapYear()).toBe(true);
+  });
+});
+
 describe("with", () => {
   beforeEach(() => {
     // NOTE: A throwing addon warns in development, the tests below that install one stay quiet.
@@ -255,7 +494,7 @@ describe("with", () => {
     });
     const once = base.with(counting, inputs, duration);
     const chained = base.with(counting).with(isLeapYear).with(inputs).with(duration).with(isDST);
-    const run = (factory: typeof base) => {
+    const run = (factory: typeof once) => {
       calls.length = 0;
       const set = factory("2024-05-15").set({ year: 2025 }).toISOString();
       const added = factory("2024-05-15")

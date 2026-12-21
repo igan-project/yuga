@@ -99,7 +99,9 @@ export const calendarOf = (
   }
 
   const make = (day: number, chronology: string) =>
-    <yugaType.Yuga>(<unknown>Yuga.create(day * 864e5 + 432e5, "UTC", "en", <never>chronology));
+    <yugaType.Yuga<"chronology">>(
+      (<unknown>Yuga.create(day * 864e5 + 432e5, "UTC", "en", <never>chronology))
+    );
   // NOTE: The `chronology` method (the addon's) validates the id, `create` takes any. Without
   // the addon, or for an unknown id, the instance stays in the ISO calendar.
   const probe = make(0, "iso8601");
@@ -186,8 +188,8 @@ export const calendarOf = (
         let built: CalendarYear | null = null;
         // NOTE: A day of the year, then its first day (the instances don't throw, an invalid one is
         // `NaN`).
-        const first = <yugaType.Yuga>(<unknown>at(1e4).year(year).startOf("year"));
-        const end = <yugaType.Yuga>(<unknown>first.endOf("year"));
+        const first = <yugaType.Yuga<"chronology">>(<unknown>at(1e4).year(year).startOf("year"));
+        const end = <yugaType.Yuga<"chronology">>(<unknown>first.endOf("year"));
         const from = dayOf(first);
         const to = dayOf(end) + 1;
         const months: CalendarMonth[] = [];

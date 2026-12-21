@@ -168,12 +168,13 @@ export const describeSanity = (module: typeof Module): void => {
 
   describe("API surface", () => {
     it("should expose the factory's statics", () => {
-      for (const name of ["isYuga", "unix", "tz", "locale", "with"] as const) {
+      for (const name of ["isYuga", "unix", "tz", "locale", "with", "augment"] as const) {
         expect(yuga[name]).toBeTypeOf("function");
       }
       expect(Object.keys(yuga).toSorted()).toEqual([
         "$",
         "Ls",
+        "augment",
         "en",
         "isYuga",
         "locale",

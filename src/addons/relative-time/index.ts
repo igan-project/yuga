@@ -20,36 +20,44 @@ export type {
 
 declare module "yugajs" {
   export namespace yuga {
-    export interface Locale {
-      /**
-       * The strings of relative time (`fromNow`, `from`, `toNow`, `to`), the same shape as Day.js's
-       * `relativeTime`. Locales without it use `Intl` (`en` has Day.js's English ones).
-       */
-      relativeTime?: RelativeTimeStrings;
-    }
-
-    export interface Yuga {
-      /**
-       * The time from now to the instance in words (`"2 hours ago"`, `"in a day"`), Day.js's
-       * `relativeTime` addon. Past is "ago", future is "in".
-       *
-       * @param withoutSuffix - Drop the "ago" / "in" (`"2 hours"`), or the options.
-       */
-      fromNow(withoutSuffix?: boolean | RelativeTimeOptions): string;
-      /**
-       * The time from a date to the instance in words, `yuga("2024-01-01").from("2024-01-03")` is
-       * `"2 days ago"`.
-       */
-      from(date?: yuga.Parsable, withoutSuffix?: boolean | RelativeTimeOptions): string;
-      /**
-       * The time from the instance to now in words (`"in 2 hours"` for an instance in the past).
-       */
-      toNow(withoutSuffix?: boolean | RelativeTimeOptions): string;
-      /**
-       * The time from the instance to a date in words, `yuga("2024-01-01").to("2024-01-03")` is
-       * `"in 2 days"`.
-       */
-      to(date?: yuga.Parsable, withoutSuffix?: boolean | RelativeTimeOptions): string;
+    /**
+     * What the relativeTime addon adds to the types of a factory that has it.
+     */
+    export interface AddonKinds<Ids extends string> {
+      relativeTime: {
+        Locale: {
+          /**
+           * The strings of relative time (`fromNow`, `from`, `toNow`, `to`), the same shape as
+           * Day.js's `relativeTime`. Locales without it use `Intl` (`en` has Day.js's English
+           * ones).
+           */
+          relativeTime?: RelativeTimeStrings;
+        };
+        Yuga: {
+          /**
+           * The time from now to the instance in words (`"2 hours ago"`, `"in a day"`), Day.js's
+           * `relativeTime` addon. Past is "ago", future is "in".
+           *
+           * @param withoutSuffix - Drop the "ago" / "in" (`"2 hours"`), or the options.
+           */
+          fromNow(withoutSuffix?: boolean | RelativeTimeOptions): string;
+          /**
+           * The time from a date to the instance in words, `yuga("2024-01-01").from("2024-01-03")`
+           * is `"2 days ago"`.
+           */
+          from(date?: yuga.Parsable<Ids>, withoutSuffix?: boolean | RelativeTimeOptions): string;
+          /**
+           * The time from the instance to now in words (`"in 2 hours"` for an instance in the
+           * past).
+           */
+          toNow(withoutSuffix?: boolean | RelativeTimeOptions): string;
+          /**
+           * The time from the instance to a date in words, `yuga("2024-01-01").to("2024-01-03")` is
+           * `"in 2 days"`.
+           */
+          to(date?: yuga.Parsable<Ids>, withoutSuffix?: boolean | RelativeTimeOptions): string;
+        };
+      };
     }
   }
 }
@@ -102,8 +110,9 @@ const wordsBetween = (
  * ("il y a 2 heures") unless they have a `relativeTime` object. `numeric` picks words or counts in
  * every locale (`"a minute ago"`, `"1 minute ago"` or `"minutes ago"`).
  */
-export const relativeTime: Addon<RelativeTimeConfig | undefined> = defineAddon<
-  RelativeTimeConfig | undefined
+export const relativeTime: Addon<RelativeTimeConfig | undefined, "relativeTime"> = defineAddon<
+  RelativeTimeConfig | undefined,
+  "relativeTime"
 >((config, Class, factory) => {
   configureWords(factory, config);
 
@@ -111,7 +120,7 @@ export const relativeTime: Addon<RelativeTimeConfig | undefined> = defineAddon<
   // conversion.
   const now = (instance: yuga.Yuga): yuga.Yuga =>
     Class.create(Date.now(), instance.$z, instance.$l, instance.$k);
-  const prototype = <yuga.Mutable>Class.prototype;
+  const prototype = <yuga.Mutable<"relativeTime">>Class.prototype;
   prototype.fromNow = function (withoutSuffix) {
     return wordsBetween(this, now(this), this.$l, withoutSuffix, wordsOptions(factory));
   };

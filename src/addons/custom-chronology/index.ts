@@ -1,6 +1,11 @@
 import { defineAddon, type yuga, type Addon } from "yugajs";
 import { chronology } from "yugajs/addons/chronology";
 
+/**
+ * Its own id and the one of its dependency.
+ */
+type Id = "customChronology" | "chronology";
+
 type Instance = yuga.Yuga;
 
 /**
@@ -211,11 +216,11 @@ const dayOf = ({ year, month, day }: CustomChronologyDate): number => {
  * except `"gregory"` and `"iso8601"` (in any casing), the ISO calendar the others are read from:
  * those are refused, like any unusable registration.
  */
-export const customChronology: Addon<CustomChronologyOptions> =
-  defineAddon<CustomChronologyOptions>(
+export const customChronology: Addon<CustomChronologyOptions, "customChronology" | "chronology"> =
+  defineAddon<CustomChronologyOptions, Id>(
     (options, Yuga, factory) => {
       const { prototype } = Yuga;
-      const { calendar: hooks, formatToken, isoWallOf } = factory.$;
+      const { calendar: hooks, formatToken, isoWallOf, previous } = factory.$;
       const fromWall = <(wall: number[], zone?: string, prefer?: Instance) => number>(
         factory.$.fromWall
       );
@@ -286,7 +291,7 @@ export const customChronology: Addon<CustomChronologyOptions> =
         // one: invalid, as it is in a built-in calendar (the shift addon's rule, in any order).
         if (
           factory.isYuga(parsable) &&
-          hooks.chronology!({ chronology: <yuga.Chronology>parsable.$k }) !== parsable.$k
+          hooks.chronology!(<yuga.Config>{ chronology: parsable.$k }) !== parsable.$k
         ) {
           writable.$e = NaN;
           writable.$c = undefined;
@@ -524,7 +529,8 @@ export const customChronology: Addon<CustomChronologyOptions> =
         }
       };
 
-      const { daysInMonth, monthCode } = prototype;
+      const daysInMonth = previous("daysInMonth");
+      const monthCode = previous("monthCode");
 
       prototype.daysInMonth = function (this: Instance) {
         const calendar = pick(this.$k);
@@ -533,13 +539,13 @@ export const customChronology: Addon<CustomChronologyOptions> =
           ? this.$v
             ? count(() => calendar.daysInMonth(this.y, this.M + 1))
             : NaN
-          : daysInMonth.call(this);
+          : daysInMonth.f.call(this);
       };
 
       prototype.monthCode = function (this: Instance) {
         const calendar = pick(this.$k);
 
-        if (!calendar) return monthCode.call(this);
+        if (!calendar) return monthCode.f.call(this);
 
         const own = fieldsOf(this, calendar);
         const code = own?.monthCode;
@@ -590,7 +596,7 @@ export const customChronology: Addon<CustomChronologyOptions> =
         return (year < 0 ? "-" : "") + String(Math.abs(year)).padStart(4, "0");
       });
 
-      const { diff } = prototype;
+      const diff = previous("diff");
 
       // NOTE: Core counts years as months over 12, a calendar's years have their own months.
       prototype.diff = function (this: Instance, that, unit, how) {
@@ -598,10 +604,10 @@ export const customChronology: Addon<CustomChronologyOptions> =
         // NOTE: The milliseconds from the other instance, `NaN` for an invalid pair.
         const gap =
           !!pick(this.$k) && !exact && factory.$.unit(<string>unit) === "y"
-            ? diff.call(this, that, "millisecond")
+            ? diff.f.call(this, that, "millisecond")
             : NaN;
 
-        if (gap !== gap) return diff.call(this, that, unit, how);
+        if (gap !== gap) return diff.f.call(this, that, unit, how);
 
         const from = Yuga.create(this.$e - gap, this.$z, this.$l, this.$k);
         const sign = gap < 0 ? -1 : 1;
@@ -617,7 +623,7 @@ export const customChronology: Addon<CustomChronologyOptions> =
         const next = anchor(years + sign);
 
         // NOTE: Past the range of dates, as core's `monthDiff` falls back.
-        if (start !== start || next !== next) return diff.call(this, that, unit, how);
+        if (start !== start || next !== next) return diff.f.call(this, that, unit, how);
 
         return (float ? years + (sign * (this.$e - start)) / (next - start) : years) + 0;
       };

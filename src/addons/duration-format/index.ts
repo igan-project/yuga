@@ -38,12 +38,16 @@ declare module "yugajs" {
      * be a `DurationPrecision`. `T` is the `trim` string's type: a `string` is taken, a literal has
      * to be `DurationTrim` words, split by spaces or commas (`"large mid"`).
      */
-    export interface DurationFormatSettings<P extends number = number, T extends string = string> {
+    export interface DurationFormatSettings<
+      P extends number = number,
+      T extends string = string,
+      Ids extends string = never,
+    > {
       /**
        * The template (when it isn't the first argument), or a function that returns it, called with
        * the settings as `this` (`this.duration` is the duration).
        */
-      template?: string | ((this: DurationFormatSettings) => string);
+      template?: string | ((this: DurationFormatSettings<number, string, Ids>) => string);
       /**
        * Decimal places of the last unit, an integer from 0 to 9 (`Intl.DurationFormat`'s
        * `fractionalDigits`), `0` by default; anything else is the default. Past them the number is
@@ -124,91 +128,99 @@ declare module "yugajs" {
       /**
        * The duration, set for a template function.
        */
-      readonly duration?: Duration;
+      readonly duration?: Duration<Ids>;
     }
 
-    export interface Duration {
-      /**
-       * The duration with a template, moment-duration-format's `format` (`"h [hrs], m [min]"` is
-       * `"1 hr, 1 min"`), the `duration-format` addon. It replaces the plain `format`.
-       *
-       * The tokens are `y M w d h m s S` (repeated to pad, `hh`), `[escaped text]` and a `*` before
-       * a token to stop trimming at it. `__` and `_` in the text are the unit's name in the
-       * duration's locale, the long and the short one (`"h __"` is `"1 hour"`, `"2 hours"`). The
-       * units in the template are the only ones shown, the rest is carried into them (`format("m")`
-       * of 2 hours is `"120"`), and the last one is cut to `precision` decimals (`roundingMode`
-       * rounds it). Without a template it is the largest units the duration has (`"2:03:00"`, `"10
-       * years, 3 months"`).
-       *
-       * NOTE: Installing the addon replaces the `duration` addon's `format` (Day.js's tokens `YYYY
-       * MM DD HH mm ss SSS`, `"YYYY-MM-DDTHH:mm:ss"` by default) for every duration: the same
-       * template means something else (`format("HH:mm:ss")` of 30 seconds is `"30"`, not
-       * `"00:00:30"`), as the addon is meant to.
-       *
-       * NOTE: A year is 365 days and a month 365 / 12 days as everywhere in `duration`
-       * (moment-duration-format has moment's 365.2425 and 30.436875). Numbers and unit names are
-       * `Intl`'s: `_` is its short name ("hr", "min") and not moment-duration-format's ("hrs",
-       * "mins"). An invalid duration is a zero one. The settings of its own number formatter
-       * (`useToLocaleString`, `groupingSeparator`, `decimalSeparator`, `grouping`) are left out.
-       * Where moment-duration-format is wrong, this isn't: the last unit is cut and not rounded by
-       * default (`"0:59"` for 59.6 seconds, as `Intl.DurationFormat`'s), the rounding is exact,
-       * `trim` looks at the value that is printed (not its floor), milliseconds carry into seconds,
-       * a padded number isn't grouped, `undefined` settings are not set, and every `__` and `_` of
-       * a text is a name.
-       *
-       * @example
-       *   yuga.duration(3661, "seconds").format("h [hrs], m [min]"); // "1 hr, 1 min"
-       *   yuga.duration(123, "minutes").format("h [hrs]", 2); // "2.05 hrs"
-       *   yuga.duration(2, "hours").format("m"); // "120"
-       *
-       *   NOTE: Arguments that aren't what they should be are the defaults (a template that isn't a
-       *   string or a function, a setting of the wrong type), and the numbers are clamped to what
-       *   `Intl` takes: a precision of 0 to 9, a token of at most 21 digits.
-       *
-       * @param template - By the size of the duration when omitted.
-       * @param precision - Decimal places of the last unit.
-       * @param settings - See `DurationFormatSettings`.
-       */
-      format<P extends number = DurationPrecision, T extends string = string>(
-        template?:
-          | string
-          | DurationFormatSettings<P, NoInfer<T>>
-          | ((this: DurationFormatSettings) => string),
-        precision?: DurationFormatSettings<P>["precision"] | DurationFormatSettings<P, T>,
-        settings?: DurationFormatSettings<P, T>
-      ): string;
-      /**
-       * The whole duration in words, every part, in the duration's locale with
-       * `Intl.DurationFormat` (`"1 hr, 30 min"`, `"2 heures et 30 minutes"`, `"1:30:00"`), the
-       * `duration-format` addon. `humanize` is one rounded unit instead.
-       *
-       * The parts are `toTemporal`'s: a number's are balanced, an object's are as given (its weeks
-       * stay weeks), a negative duration has one sign. Parts `Intl` can't take (a fraction of
-       * years, months, weeks or days, or parts of different signs) are balanced from the
-       * milliseconds instead, the fixed lengths of `as`. An invalid duration, and one too long for
-       * `Intl`, is the locale's `invalidDate`.
-       *
-       * NOTE: Where `Intl.DurationFormat` is missing (before Node 23, Chrome 129, Safari 16.4,
-       * Firefox 136) it is `format()` (the largest units, `"1:30:00"`), and options `Intl` rejects
-       * (`{ style: "bogus" }`, anything that isn't an object) are the default ones. A zero duration
-       * is `""` in every style but `digital`, the same as `Intl` (`{ secondsDisplay: "always" }` is
-       * `"0 sec"`). The microseconds and nanoseconds of a `Temporal.Duration` are kept as a
-       * fraction of its milliseconds, `{ microseconds: 1500 }` is `"1 ms, 500 μs"`.
-       *
-       * @example
-       *   yuga.duration({ hours: 1, minutes: 30 }).toLocaleString({ style: "long" }); // "1 hour, 30 minutes"
-       *   yuga.duration(5400000).toLocaleString({ style: "digital" }); // "1:30:00"
-       *
-       * @param options - `Intl.DurationFormat`'s, `style` is `"short"` by default.
-       */
-      toLocaleString(options?: Intl.DurationFormatOptions): string;
+    /**
+     * What the durationFormat addon adds to the types of a factory that has it.
+     */
+    export interface AddonKinds<Ids extends string> {
+      durationFormat: {
+        Duration: {
+          /**
+           * The duration with a template, moment-duration-format's `format` (`"h [hrs], m [min]"`
+           * is `"1 hr, 1 min"`), the `duration-format` addon. It replaces the plain `format`.
+           *
+           * The tokens are `y M w d h m s S` (repeated to pad, `hh`), `[escaped text]` and a `*`
+           * before a token to stop trimming at it. `__` and `_` in the text are the unit's name in
+           * the duration's locale, the long and the short one (`"h __"` is `"1 hour"`, `"2
+           * hours"`). The units in the template are the only ones shown, the rest is carried into
+           * them (`format("m")` of 2 hours is `"120"`), and the last one is cut to `precision`
+           * decimals (`roundingMode` rounds it). Without a template it is the largest units the
+           * duration has (`"2:03:00"`, `"10 years, 3 months"`).
+           *
+           * NOTE: Installing the addon replaces the `duration` addon's `format` (Day.js's tokens
+           * `YYYY MM DD HH mm ss SSS`, `"YYYY-MM-DDTHH:mm:ss"` by default) for every duration: the
+           * same template means something else (`format("HH:mm:ss")` of 30 seconds is `"30"`, not
+           * `"00:00:30"`), as the addon is meant to.
+           *
+           * NOTE: A year is 365 days and a month 365 / 12 days as everywhere in `duration`
+           * (moment-duration-format has moment's 365.2425 and 30.436875). Numbers and unit names
+           * are `Intl`'s: `_` is its short name ("hr", "min") and not moment-duration-format's
+           * ("hrs", "mins"). An invalid duration is a zero one. The settings of its own number
+           * formatter (`useToLocaleString`, `groupingSeparator`, `decimalSeparator`, `grouping`)
+           * are left out. Where moment-duration-format is wrong, this isn't: the last unit is cut
+           * and not rounded by default (`"0:59"` for 59.6 seconds, as `Intl.DurationFormat`'s), the
+           * rounding is exact, `trim` looks at the value that is printed (not its floor),
+           * milliseconds carry into seconds, a padded number isn't grouped, `undefined` settings
+           * are not set, and every `__` and `_` of a text is a name.
+           *
+           * @example
+           *   yuga.duration(3661, "seconds").format("h [hrs], m [min]"); // "1 hr, 1 min"
+           *   yuga.duration(123, "minutes").format("h [hrs]", 2); // "2.05 hrs"
+           *   yuga.duration(2, "hours").format("m"); // "120"
+           *
+           *   NOTE: Arguments that aren't what they should be are the defaults (a template that isn't a
+           *   string or a function, a setting of the wrong type), and the numbers are clamped to what
+           *   `Intl` takes: a precision of 0 to 9, a token of at most 21 digits.
+           *
+           * @param template - By the size of the duration when omitted.
+           * @param precision - Decimal places of the last unit.
+           * @param settings - See `DurationFormatSettings`.
+           */
+          format<P extends number = DurationPrecision, T extends string = string>(
+            template?:
+              | string
+              | DurationFormatSettings<P, NoInfer<T>, Ids>
+              | ((this: DurationFormatSettings<number, string, Ids>) => string),
+            precision?: DurationFormatSettings<P>["precision"] | DurationFormatSettings<P, T, Ids>,
+            settings?: DurationFormatSettings<P, T, Ids>
+          ): string;
+          /**
+           * The whole duration in words, every part, in the duration's locale with
+           * `Intl.DurationFormat` (`"1 hr, 30 min"`, `"2 heures et 30 minutes"`, `"1:30:00"`), the
+           * `duration-format` addon. `humanize` is one rounded unit instead.
+           *
+           * The parts are `toTemporal`'s: a number's are balanced, an object's are as given (its
+           * weeks stay weeks), a negative duration has one sign. Parts `Intl` can't take (a
+           * fraction of years, months, weeks or days, or parts of different signs) are balanced
+           * from the milliseconds instead, the fixed lengths of `as`. An invalid duration, and one
+           * too long for `Intl`, is the locale's `invalidDate`.
+           *
+           * NOTE: Where `Intl.DurationFormat` is missing (before Node 23, Chrome 129, Safari 16.4,
+           * Firefox 136) it is `format()` (the largest units, `"1:30:00"`), and options `Intl`
+           * rejects (`{ style: "bogus" }`, anything that isn't an object) are the default ones. A
+           * zero duration is `""` in every style but `digital`, the same as `Intl` (`{
+           * secondsDisplay: "always" }` is `"0 sec"`). The microseconds and nanoseconds of a
+           * `Temporal.Duration` are kept as a fraction of its milliseconds, `{ microseconds: 1500
+           * }` is `"1 ms, 500 μs"`.
+           *
+           * @example
+           *   yuga.duration({ hours: 1, minutes: 30 }).toLocaleString({ style: "long" }); // "1 hour, 30 minutes"
+           *   yuga.duration(5400000).toLocaleString({ style: "digital" }); // "1:30:00"
+           *
+           * @param options - `Intl.DurationFormat`'s, `style` is `"short"` by default.
+           */
+          toLocaleString(options?: Intl.DurationFormatOptions): string;
+        };
+      };
     }
   }
 }
 
 // NOTE: The factory of a duration, the class is shared by every factory (`$f` of `duration`).
-const factoryOf = (value: yugaType.Duration): yugaType.Factory =>
-  (<{ $f: yugaType.Factory }>(<unknown>value)).$f;
+const factoryOf = (value: yugaType.Duration<"duration">): yugaType.Factory<"duration"> =>
+  (<{ $f: yugaType.Factory<"duration"> }>(<unknown>value)).$f;
 
 // NOTE: perf, building `Intl` formatters is slow, they're built on first use and cached by locale
 // and options. When the cache is full every formatter is dropped (the same as the core's templates).
@@ -239,7 +251,7 @@ for (const unit of [
  * rather than the host's.
  */
 const formatterOf = (
-  factory: yugaType.Factory,
+  factory: yugaType.Factory<"duration">,
   name: string,
   options?: Intl.DurationFormatOptions
 ): Intl.DurationFormat | undefined => {
@@ -272,7 +284,10 @@ const formatterOf = (
 /**
  * `Duration#toLocaleString` (see `yuga.Duration`).
  */
-function toLocaleString(this: yugaType.Duration, options?: Intl.DurationFormatOptions): string {
+function toLocaleString(
+  this: yugaType.Duration<"duration">,
+  options?: Intl.DurationFormatOptions
+): string {
   const factory = factoryOf(this);
   const name = this.locale();
   const ms = this.valueOf();
@@ -299,7 +314,7 @@ function toLocaleString(this: yugaType.Duration, options?: Intl.DurationFormatOp
   return (factory.locales[name] ?? factory.en).invalidDate ?? "Invalid Date";
 }
 
-type Settings = yugaType.DurationFormatSettings;
+type Settings = yugaType.DurationFormatSettings<number, string, "duration">;
 
 // NOTE: By unit (`y M w d h m s S`, the order of a template's groups): the length in milliseconds
 // (fixed, the same as `duration`), the long and the short English name (`usePlural` swaps the
@@ -482,7 +497,7 @@ const strings = (value: unknown): string[] =>
   [value].flat().filter((item): item is string => typeof item === "string");
 
 const numberFormat = (
-  factory: yugaType.Factory,
+  factory: yugaType.Factory<"duration">,
   locale: string,
   options: Intl.NumberFormatOptions
 ): Intl.NumberFormat => {
@@ -542,7 +557,7 @@ function defaultTemplate(this: Settings): string {
  * `Duration#format` (see `yuga.Duration`), moment-duration-format's.
  */
 function format(
-  this: yugaType.Duration,
+  this: yugaType.Duration<"duration">,
   template?: string | Settings | ((this: Settings) => string),
   precision?: number | Settings,
   settings?: Settings
@@ -826,7 +841,10 @@ function format(
  * const yuga = base.with(durationFormat);
  * ```
  */
-export const durationFormat: Addon<undefined> = defineAddon<undefined>(
+export const durationFormat: Addon<undefined, "durationFormat" | "duration"> = defineAddon<
+  undefined,
+  "durationFormat" | "duration"
+>(
   (_, __, { duration: create }) => {
     // NOTE: The prototype of the factory's own duration class (`duration` makes one per factory), the
     // addon doesn't export its class. Nothing is shared with another factory.

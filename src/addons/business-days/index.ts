@@ -1,6 +1,6 @@
 import { defineAddon, type yuga, type Addon } from "yugajs";
 
-type Instance = yuga.Yuga;
+type Instance = yuga.Yuga<"businessDays">;
 
 /**
  * The config of business days, for `yuga.with(businessDays, config)` and for a locale
@@ -16,7 +16,7 @@ type Instance = yuga.Yuga;
  * NOTE: `yuga.with` and `locale.businessDays` take the default, any number, because their types are
  * not generic.
  */
-export interface BusinessDaysConfig<W extends number = number> {
+export interface BusinessDaysConfig<W extends number = number, Ids extends string = never> {
   /**
    * The weekdays that are working days (0 is Sunday). The locale's non-weekend days by default
    * (`Intl.Locale#getWeekInfo()`: Monday to Friday in `en`, Sunday to Thursday in `he-IL`).
@@ -40,109 +40,116 @@ export interface BusinessDaysConfig<W extends number = number> {
    *   It is called for every day counted, so a span of more than 100,000 days (about 270 years) is
    *   `NaN` (an invalid instance for `businessAdd`).
    */
-  holidays?: readonly yuga.Parsable[] | ((instance: yuga.Yuga) => boolean);
+  holidays?: readonly yuga.Parsable<Ids>[] | ((instance: yuga.Yuga<Ids>) => boolean);
 }
 
 declare module "yugajs" {
   export namespace yuga {
-    export interface Locale {
-      /**
-       * The working days and holidays of the locale, over the config of the addon (the same as
-       * `moment-business-days`'s `updateLocale` config).
-       *
-       * NOTE: Read on the first use of the locale and kept, a locale's config isn't watched.
-       */
-      businessDays?: BusinessDaysConfig;
-    }
+    /**
+     * What the businessDays addon adds to the types of a factory that has it.
+     */
+    export interface AddonKinds<Ids extends string> {
+      businessDays: {
+        Locale: {
+          /**
+           * The working days and holidays of the locale, over the config of the addon (the same as
+           * `moment-business-days`'s `updateLocale` config).
+           *
+           * NOTE: Read on the first use of the locale and kept, a locale's config isn't watched.
+           */
+          businessDays?: BusinessDaysConfig<number, Ids>;
+        };
+        Yuga: {
+          /**
+           * Checks if the instance's calendar day is a working day: its weekday is one of the
+           * locale's working days and it isn't a holiday. `false` when invalid.
+           */
+          isBusinessDay(): boolean;
 
-    export interface Yuga {
-      /**
-       * Checks if the instance's calendar day is a working day: its weekday is one of the locale's
-       * working days and it isn't a holiday. `false` when invalid.
-       */
-      isBusinessDay(): boolean;
+          /**
+           * Checks if the instance's calendar day is a holiday (the config's `holidays`, on a
+           * working weekday or not). `false` when invalid.
+           */
+          isHoliday(): boolean;
 
-      /**
-       * Checks if the instance's calendar day is a holiday (the config's `holidays`, on a working
-       * weekday or not). `false` when invalid.
-       */
-      isHoliday(): boolean;
+          /**
+           * Moves by working days, keeping the wall clock: the result is the `n`th working day
+           * after (before, when negative) the instance's day, from a non-working day too (the first
+           * step goes to the next working day, the same as `moment-business-days`). `0` is the
+           * instance, any other count ends on a working day. Fractions are truncated
+           * (`moment-business-days` rounds them).
+           *
+           * Whole weeks are counted first, then the days left and the holidays (a binary search of
+           * the sorted ones), not a day at a time: `businessAdd(250)` takes a few steps. Holidays
+           * given as a function are called for every working weekday in the range, there's no other
+           * way to count them.
+           *
+           * Another unit than `"day"` moves by that unit, counting only those that land on a
+           * working day (`moment-business-days`'s). Invalid stays invalid.
+           *
+           * NOTE: Days are counted by weekday arithmetic, a calendar day that a time zone skipped
+           * (Apia's 2011-12-30) counts as a day, and `add` moves past it. From a non-working day, a
+           * unit that keeps the weekday (`"week"`) never lands on a working day: it goes on to the
+           * end of the range, and the result is invalid.
+           *
+           * @example
+           *   yuga("2024-05-17").businessAdd(1); // Friday to Monday, 2024-05-20
+           */
+          businessAdd(n: number, unit?: yuga.Unit): yuga.Yuga<Ids>;
 
-      /**
-       * Moves by working days, keeping the wall clock: the result is the `n`th working day after
-       * (before, when negative) the instance's day, from a non-working day too (the first step goes
-       * to the next working day, the same as `moment-business-days`). `0` is the instance, any
-       * other count ends on a working day. Fractions are truncated (`moment-business-days` rounds
-       * them).
-       *
-       * Whole weeks are counted first, then the days left and the holidays (a binary search of the
-       * sorted ones), not a day at a time: `businessAdd(250)` takes a few steps. Holidays given as
-       * a function are called for every working weekday in the range, there's no other way to count
-       * them.
-       *
-       * Another unit than `"day"` moves by that unit, counting only those that land on a working
-       * day (`moment-business-days`'s). Invalid stays invalid.
-       *
-       * NOTE: Days are counted by weekday arithmetic, a calendar day that a time zone skipped
-       * (Apia's 2011-12-30) counts as a day, and `add` moves past it. From a non-working day, a
-       * unit that keeps the weekday (`"week"`) never lands on a working day: it goes on to the end
-       * of the range, and the result is invalid.
-       *
-       * @example
-       *   yuga("2024-05-17").businessAdd(1); // Friday to Monday, 2024-05-20
-       */
-      businessAdd(n: number, unit?: yuga.Unit): yuga.Yuga;
+          /**
+           * `businessAdd` of `-n`.
+           */
+          businessSubtract(n: number, unit?: yuga.Unit): yuga.Yuga<Ids>;
 
-      /**
-       * `businessAdd` of `-n`.
-       */
-      businessSubtract(n: number, unit?: yuga.Unit): yuga.Yuga;
+          /**
+           * The next working day, `businessAdd(1)`.
+           */
+          nextBusinessDay(): yuga.Yuga<Ids>;
 
-      /**
-       * The next working day, `businessAdd(1)`.
-       */
-      nextBusinessDay(): yuga.Yuga;
+          /**
+           * The previous working day, `businessAdd(-1)`.
+           */
+          previousBusinessDay(): yuga.Yuga<Ids>;
 
-      /**
-       * The previous working day, `businessAdd(-1)`.
-       */
-      previousBusinessDay(): yuga.Yuga;
+          /**
+           * The working days between the instance and another one, not counting the end, signed
+           * like `diff` (positive when the instance is later). They are counted by calendar day in
+           * the instance's time zone: Friday to Monday is 1, whatever the times of day.
+           *
+           * Counted from whole weeks and the holidays in the range, see `businessAdd`.
+           *
+           * NOTE: It differs from `moment-business-days`, which compares the times of day too
+           * (Friday 12:00 to Monday 18:00 is 2 there).
+           *
+           * @param float - With the times of day: the time of day counts only on a working day
+           *   (Friday 12:00 to Monday 06:00 is 0.75).
+           * @returns `NaN` when either is invalid.
+           */
+          businessDiff(that?: yuga.Parsable<Ids>, float?: boolean): number;
 
-      /**
-       * The working days between the instance and another one, not counting the end, signed like
-       * `diff` (positive when the instance is later). They are counted by calendar day in the
-       * instance's time zone: Friday to Monday is 1, whatever the times of day.
-       *
-       * Counted from whole weeks and the holidays in the range, see `businessAdd`.
-       *
-       * NOTE: It differs from `moment-business-days`, which compares the times of day too (Friday
-       * 12:00 to Monday 18:00 is 2 there).
-       *
-       * @param float - With the times of day: the time of day counts only on a working day (Friday
-       *   12:00 to Monday 06:00 is 0.75).
-       * @returns `NaN` when either is invalid.
-       */
-      businessDiff(that?: yuga.Parsable, float?: boolean): number;
+          /**
+           * The number of working days of the instance's month up to its day, itself included
+           * (`moment-business-days`'s `businessDaysIntoMonth`): a non-working day counts the days
+           * up to the one before. `NaN` when invalid.
+           */
+          businessDaysIntoMonth(): number;
 
-      /**
-       * The number of working days of the instance's month up to its day, itself included
-       * (`moment-business-days`'s `businessDaysIntoMonth`): a non-working day counts the days up to
-       * the one before. `NaN` when invalid.
-       */
-      businessDaysIntoMonth(): number;
+          /**
+           * The working days of the instance's month, each at the start of its day. Empty when
+           * invalid.
+           */
+          monthBusinessDays(): yuga.Yuga<Ids>[];
 
-      /**
-       * The working days of the instance's month, each at the start of its day. Empty when invalid.
-       */
-      monthBusinessDays(): yuga.Yuga[];
-
-      /**
-       * The working days of the instance's month by the locale's weeks (its `weekStart`), the days
-       * of each week together. A week without working days isn't in it.
-       *
-       * NOTE: `moment-business-days` always splits at Friday, and counts holidays as days.
-       */
-      monthBusinessWeeks(): yuga.Yuga[][];
+          /**
+           * The working days of the instance's month by the locale's weeks (its `weekStart`), the
+           * days of each week together. A week without working days isn't in it.
+           *
+           * NOTE: `moment-business-days` always splits at Friday, and counts holidays as days.
+           */
+          monthBusinessWeeks(): yuga.Yuga<Ids>[][];
+        };
+      };
     }
   }
 }
@@ -186,10 +193,11 @@ const below = (days: number[], day: number): number => {
  * `monthBusinessWeeks`, the ones of Moment.js's `moment-business-days` with the weekend of the
  * locale. `yugajs/addons/business-days`.
  */
-export const businessDays: Addon<BusinessDaysConfig | undefined> = defineAddon<
-  BusinessDaysConfig | undefined
+export const businessDays: Addon<BusinessDaysConfig | undefined, "businessDays"> = defineAddon<
+  BusinessDaysConfig | undefined,
+  "businessDays"
 >((config, Class, factory) => {
-  const { prototype } = Class;
+  const prototype = <yuga.Mutable<"businessDays">>Class.prototype;
   const { $ } = factory;
   const resolved = new WeakMap<yuga.Locale, Resolved>();
 
@@ -215,7 +223,7 @@ export const businessDays: Addon<BusinessDaysConfig | undefined> = defineAddon<
    * locale.
    */
   const resolve = (instance: Instance): Resolved => {
-    const locale = $.localeOf(instance);
+    const locale = <yuga.Locale<"businessDays">>$.localeOf(instance);
     let result = resolved.get(locale);
 
     if (!result) {

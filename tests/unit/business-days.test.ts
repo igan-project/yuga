@@ -16,6 +16,9 @@ new Function("require", "module", <string>momentBusinessDays)(() => moment);
 
 // NOTE: The addon's own config is a holiday for every locale without its own: Christmas 2024,
 // given as a string and as an instance (the instance keeps its own calendar day).
+type Instance = yugaType.Yuga<"businessDays">;
+type Locale = yugaType.Locale<"businessDays">;
+
 const configured = base.with(businessDays, {
   holidays: ["2024-12-25", base.tz("2024-12-26T23:30", "Asia/Tokyo")],
 });
@@ -27,7 +30,7 @@ let names = 0;
  * A locale of its own (`locale.businessDays`), so every property has its own config. Its name isn't
  * a tag, a weekend isn't read from it.
  */
-const withConfig = (config: yugaType.Locale["businessDays"]): yugaType.Locale => ({
+const withConfig = (config: Locale["businessDays"]): Locale => ({
   name: `bd-${names++}`,
   months: [],
   weekdays: [],
@@ -79,7 +82,7 @@ const make = (
     .tz(at * day + time, zoneName ?? "UTC")
     .locale(withConfig({ workingDays: config.workingDays, holidays: config.holidays.map(iso) }));
 
-const fourthThursday = (instance: yugaType.Yuga) =>
+const fourthThursday = (instance: Instance) =>
   instance.month() === 10 && instance.day() === 4 && Math.ceil(instance.date() / 7) === 4;
 
 /**
@@ -197,7 +200,7 @@ describe("moment-business-days", () => {
 /**
  * Steps a day at a time, the straightforward answer.
  */
-const walk = (start: yugaType.Yuga, count: number): yugaType.Yuga => {
+const walk = (start: Instance, count: number): Instance => {
   // NOTE: From the start each time, a wall clock that doesn't exist on a DST day (02:30) moves
   // forward there only.
   let current = start;
@@ -214,7 +217,7 @@ const walk = (start: yugaType.Yuga, count: number): yugaType.Yuga => {
 /**
  * The working days from one instance up to another, a day at a time.
  */
-const walkCount = (from: yugaType.Yuga, to: yugaType.Yuga): number => {
+const walkCount = (from: Instance, to: Instance): number => {
   let total = 0;
 
   for (let current = from; current.format("YYYY-MM-DD") < to.format("YYYY-MM-DD");) {
@@ -866,7 +869,7 @@ describe("never throws", () => {
   it("should take any config", () => {
     const sample = chronologic.utc("2024-05-15");
 
-    for (const config of <yugaType.Locale["businessDays"][]>[
+    for (const config of <Locale["businessDays"][]>[
       { holidays: <never>5 },
       { holidays: <never>"2024-05-15" },
       { workingDays: <never>[Symbol(), 1n, "x"] },

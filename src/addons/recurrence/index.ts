@@ -81,15 +81,6 @@ declare module "yugajs" {
       toLast: string;
     }
 
-    export interface Locale {
-      /**
-       * The words of `rule.humanize()` the locale translates, English's for the rest.
-       *
-       * Available with `yugajs/addons/recurrence`.
-       */
-      recurrence?: Partial<RecurrenceWords>;
-    }
-
     /**
      * The options of a rule's `humanize`.
      */
@@ -474,12 +465,12 @@ declare module "yugajs" {
      * and `{ weekday, nth }` objects), every date an instance in the rule's time zone and locale,
      * `null` for an option that is unset.
      */
-    export interface RecurrenceRule {
+    export interface RecurrenceRule<Ids extends string = never> {
       readonly frequency: RecurrenceFrequency;
-      readonly start: yugaType.Yuga;
+      readonly start: yugaType.Yuga<Ids>;
       readonly interval: number;
       readonly count: number | null;
-      readonly until: yugaType.Yuga | null;
+      readonly until: yugaType.Yuga<Ids> | null;
       readonly byMonth: readonly (RecurrenceMonth | 13 | RecurrenceLeapMonth)[] | null;
       /**
        * The calendar of the rule (`"hebrew"`, `"gregory"`…), `null` for the default.
@@ -495,8 +486,8 @@ declare module "yugajs" {
       readonly bySecond: readonly number[] | null;
       readonly byPosition: readonly number[] | null;
       readonly weekStart: RecurrenceWeekday;
-      readonly dates: readonly yugaType.Yuga[];
-      readonly except: readonly yugaType.Yuga[];
+      readonly dates: readonly yugaType.Yuga<Ids>[];
+      readonly except: readonly yugaType.Yuga<Ids>[];
       readonly includeStart: boolean;
       readonly allDay: boolean;
       readonly maximumIterations: number;
@@ -506,11 +497,16 @@ declare module "yugajs" {
     }
 
     /**
-     * What `Recurrence#duration` reads as. Empty here: the duration addon declares `duration:
-     * Duration` in it, and then the getter is typed as a duration (otherwise as text).
+     * The type of a rule's `duration`: a duration of the factory with the duration addon (it
+     * registers it as the `Duration` of its entry), the text of the rule's `DURATION` without it.
      */
-    // oxlint-disable-next-line typescript/no-empty-interface
-    export interface RecurrenceDurations {}
+    export type RuleDuration<Ids extends string> = "duration" extends Ids
+      ? "duration" extends keyof AddonKinds<Ids>
+        ? AddonKinds<Ids>["duration"] extends { Value: infer Value }
+          ? Value
+          : never
+        : never
+      : string;
 
     /**
      * A recurrence rule (RFC 5545's `RRULE`, `RDATE` and `EXDATE`), immutable. Its occurrences are
@@ -538,12 +534,14 @@ declare module "yugajs" {
      *   `"Invalid Recurrence"`), the same as an invalid date: it has no occurrences, and a rule
      *   from it (`with`, `tz`, `locale`) is invalid too. Nothing throws.
      */
-    export interface Recurrence extends Iterable<yugaType.Yuga> {
+    export interface RecurrenceMembers<Ids extends string = never> extends Iterable<
+      yugaType.Yuga<Ids>
+    > {
       /**
        * The normalized options, `with` takes them. An invalid rule's are the options as given (as
        * read from text, none when it can't be read).
        */
-      readonly options: RecurrenceRule;
+      readonly options: RecurrenceRule<Ids>;
 
       /**
        * How long each occurrence lasts (`options.duration`, whole milliseconds):
@@ -557,13 +555,13 @@ declare module "yugajs" {
        *
        * Typed as a duration when the duration addon's types are loaded, as text otherwise.
        */
-      readonly duration: (RecurrenceDurations extends { duration: infer D } ? D : string) | null;
+      readonly duration: RuleDuration<Ids> | null;
 
       /**
        * Whether the text or the options are valid, opposite of "Invalid Recurrence". A type guard:
        * after it, `toJSON` isn't `null` (see `Recurrence.Valid`).
        */
-      isValid(): this is Recurrence.Valid;
+      isValid(): this is Recurrence.Valid<Ids>;
 
       /**
        * The first occurrence after a date (now by default), `null` when there is none (or the date
@@ -571,35 +569,39 @@ declare module "yugajs" {
        *
        * @param inclusive - An occurrence at the date itself counts.
        */
-      next(after?: yugaType.Parsable, inclusive?: boolean): yugaType.Yuga | null;
+      next(after?: yugaType.Parsable<Ids>, inclusive?: boolean): yugaType.Yuga<Ids> | null;
       /**
        * The last occurrence before a date (now by default), `null` when there is none (or the date
        * is invalid).
        *
        * @param inclusive - An occurrence at the date itself counts.
        */
-      previous(before?: yugaType.Parsable, inclusive?: boolean): yugaType.Yuga | null;
+      previous(before?: yugaType.Parsable<Ids>, inclusive?: boolean): yugaType.Yuga<Ids> | null;
       /**
        * The occurrences between two dates, `maximumOccurrences` at most. None for a date it can't
        * read.
        *
        * @param inclusive - Occurrences at either date count.
        */
-      between(from: yugaType.Parsable, to: yugaType.Parsable, inclusive?: boolean): yugaType.Yuga[];
+      between(
+        from: yugaType.Parsable<Ids>,
+        to: yugaType.Parsable<Ids>,
+        inclusive?: boolean
+      ): yugaType.Yuga<Ids>[];
       /**
        * Every occurrence, or the first `limit` ones, `maximumOccurrences` at most (100,000 by
        * default): a rule without `count` or `until` gives its first `maximumOccurrences`.
        */
-      all(limit?: number): yugaType.Yuga[];
+      all(limit?: number): yugaType.Yuga<Ids>[];
       /**
        * The occurrences at or after a date (all of them by default), lazily: a loop can stop
        * anywhere, even in a rule without an end.
        */
-      iterate(from?: yugaType.Parsable): Generator<yugaType.Yuga, void, undefined>;
+      iterate(from?: yugaType.Parsable<Ids>): Generator<yugaType.Yuga<Ids>, void, undefined>;
       /**
        * Every occurrence, lazily (`for (const date of rule)`).
        */
-      [Symbol.iterator](): Generator<yugaType.Yuga, void, undefined>;
+      [Symbol.iterator](): Generator<yugaType.Yuga<Ids>, void, undefined>;
       /**
        * Whether a date is an occurrence, at the same moment. With a unit, whether an occurrence is
        * in the same unit as the date, in the rule's time zone (`"day"` is whether the rule occurs
@@ -610,7 +612,7 @@ declare module "yugajs" {
        * 5545). The answer is the rule's own (`count`, `until`, `dates` and `except`): it isn't cut
        * at `maximumOccurrences`, as `all()` is. `false` for a date or a unit it can't read.
        */
-      contains(date: yugaType.Parsable, unit?: yugaType.Unit | "isoWeek"): boolean;
+      contains(date: yugaType.Parsable<Ids>, unit?: yugaType.Unit | "isoWeek"): boolean;
       /**
        * The number of occurrences, `all().length`: `maximumOccurrences` at most (`COUNT=999999999`
        * counts 100,000 by default). `Infinity` for a rule without `count` or `until`, it has no
@@ -660,7 +662,7 @@ declare module "yugajs" {
        * @returns `at` is the first shared instant, or the start of the first overlap (the later
        *   start of the two windows), `null` without a conflict.
        */
-      conflicts(other: Recurrence): RecurrenceConflict;
+      conflicts(other: Recurrence<Ids>): RecurrenceConflict<Ids>;
       /**
        * Whether this rule conflicts with each of a list of rules: an array of the same length as
        * the list, `results[i]` the same as `conflicts(rules[i])` (the single form), a result for
@@ -671,7 +673,7 @@ declare module "yugajs" {
        * calculated from is read once, and a rule that is on other times of the day than this one is
        * decided without a search.
        */
-      conflicts(rules: readonly Recurrence[]): RecurrenceConflict[];
+      conflicts(rules: readonly Recurrence<Ids>[]): RecurrenceConflict<Ids>[];
 
       /**
        * A new rule with some options changed (`undefined` or `null` removes one).
@@ -683,14 +685,14 @@ declare module "yugajs" {
         S extends number = RecurrenceSixty,
       >(
         options: Partial<RecurrenceOptions<M, H, I, S>>
-      ): Recurrence;
+      ): Recurrence<Ids>;
       /**
        * The same rule in another time zone: the same moments (`start.tz(zone)`), so a 09:00 rule in
        * New York is a 15:00 rule in Paris. An all-day rule keeps its dates.
        *
        * @param keepLocalTime - Keep the wall clock of every date (a 09:00 rule stays at 09:00).
        */
-      tz(zone: string, keepLocalTime?: boolean): Recurrence;
+      tz(zone: string, keepLocalTime?: boolean): Recurrence<Ids>;
       /**
        * The name of the locale of the occurrences.
        */
@@ -698,7 +700,7 @@ declare module "yugajs" {
       /**
        * The same rule with occurrences in another locale.
        */
-      locale(preset: string | yugaType.Locale): Recurrence;
+      locale(preset: string | yugaType.Locale<Ids>): Recurrence<Ids>;
 
       /**
        * The iCalendar lines (`DTSTART`, `RRULE`, `RDATE`, `EXDATE` and `DURATION`, as `PT1H30M`,
@@ -723,7 +725,7 @@ declare module "yugajs" {
     /**
      * The result of `conflicts`, see `Recurrence#conflicts`.
      */
-    export interface RecurrenceConflict {
+    export interface RecurrenceConflict<Ids extends string = never> {
       /**
        * Whether the two rules share an instant, or their windows overlap.
        */
@@ -736,7 +738,7 @@ declare module "yugajs" {
       /**
        * The first shared instant, or the start of the first overlap, `null` without a conflict.
        */
-      at: yugaType.Yuga | null;
+      at: yugaType.Yuga<Ids> | null;
       /**
        * How the result was found: by arithmetic on the rules, or by generating their occurrences.
        */
@@ -746,21 +748,21 @@ declare module "yugajs" {
     /**
      * A pair of rules of `yuga.recurrence.conflicts` with their result.
      */
-    export interface RecurrencePair extends RecurrenceConflict {
+    export interface RecurrencePair<Ids extends string = never> extends RecurrenceConflict<Ids> {
       /**
        * The rule that comes first in the list.
        */
-      a: Recurrence;
+      a: Recurrence<Ids>;
       /**
        * The rule that comes after `a` in the list.
        */
-      b: Recurrence;
+      b: Recurrence<Ids>;
     }
 
     /**
      * `yuga.recurrence`: a function that makes a rule, with the functions that are about many.
      */
-    export interface RecurrenceFactory {
+    export interface RecurrenceFactory<Ids extends string = never> {
       /**
        * A recurrence rule from iCalendar text: `DTSTART`, `RRULE`, `RDATE` and `EXDATE` lines
        * (`"DTSTART;TZID=Europe/Paris:20240101T090000\nRRULE:FREQ=WEEKLY;BYDAY=MO,WE"`), or a bare
@@ -788,7 +790,7 @@ declare module "yugajs" {
        *   `X-YUGA-TZID` only on an all-day rule), and a leap second (60) is read as the next
        *   minute.
        */
-      (text: string, start?: yugaType.Parsable, strict?: boolean): Recurrence;
+      (text: string, start?: yugaType.Parsable<Ids>, strict?: boolean): Recurrence<Ids>;
       /**
        * A recurrence rule from options.
        *
@@ -811,9 +813,9 @@ declare module "yugajs" {
         S extends number = RecurrenceSixty,
       >(
         options: RecurrenceOptions<M, H, I, S>,
-        start?: yugaType.Parsable,
+        start?: yugaType.Parsable<Ids>,
         strict?: boolean
-      ): Recurrence;
+      ): Recurrence<Ids>;
       /**
        * Every pair of a list of rules that conflicts, or whose conflict is undecided (`decided` is
        * `false`), with the result of `a.conflicts(b)`: `a` is the rule that comes first in the
@@ -831,24 +833,45 @@ declare module "yugajs" {
        * @example
        *   yuga.recurrence.conflicts([standup, review, lunch]).map(({ a, b, at }) => [a, b, at]);
        */
-      conflicts(rules: readonly Recurrence[]): RecurrencePair[];
+      conflicts(rules: readonly Recurrence<Ids>[]): RecurrencePair<Ids>[];
     }
 
-    export interface Factory {
-      recurrence: RecurrenceFactory;
-      /**
-       * Whether a value is a recurrence rule.
-       */
-      isRecurrence(value: unknown): value is Recurrence;
+    /**
+     * What the recurrence addon adds to the types of a factory that has it.
+     */
+    export interface AddonKinds<Ids extends string> {
+      recurrence: {
+        Factory: {
+          recurrence: RecurrenceFactory<Ids>;
+          /**
+           * Whether a value is a recurrence rule.
+           */
+          isRecurrence(value: unknown): value is Recurrence<Ids>;
+        };
+        Locale: {
+          /**
+           * The words of `rule.humanize()` the locale translates, English's for the rest.
+           */
+          recurrence?: Partial<RecurrenceWords>;
+        };
+      };
     }
+
+    /**
+     * A rule of a factory with the addons `Ids`: its occurrences are that factory's instances, and
+     * the rules made from it its own. Without addons it is `Recurrence`.
+     */
+    export type Recurrence<Ids extends string = never> = RecurrenceMembers<Ids> &
+      yugaType.Kinds<Ids, "Recurrence">;
 
     export namespace Recurrence {
       /**
        * A valid rule (`isValid()` narrows to it).
        */
-      export interface Valid extends Recurrence {
+      export type Valid<Ids extends string = never> = {
         toJSON(): string;
-      }
+        // NOTE: The override first: it is the overload a call tries first.
+      } & Recurrence<Ids>;
     }
   }
 }
@@ -881,7 +904,12 @@ declare module "yugajs" {
 // oxlint-disable-next-line typescript/no-extraneous-class
 class RuleBase {}
 
-const addon: Addon<undefined> = defineAddon<undefined>((__, Yuga, factory) => {
+type Id = "recurrence";
+
+const addon: Addon<undefined, Id> = defineAddon<undefined, Id>((__, Yuga, factory) => {
+  // NOTE: The duration addon's part of the factory, when it is installed (in either order).
+  const durations = (): Partial<yugaType.Factory<"duration">> =>
+    <Partial<yugaType.Factory<"duration">>>(<unknown>factory);
   const frequencies = <const>[
     "yearly",
     "monthly",
@@ -947,7 +975,7 @@ const addon: Addon<undefined> = defineAddon<undefined>((__, Yuga, factory) => {
 
     if (typeof input === "string") return readDuration(input) ?? [NaN, NaN];
 
-    if (factory.isDuration?.(input)) {
+    if (durations().isDuration?.(input)) {
       const { $n, $ms } = <{ $n: number; $ms: number }>(<unknown>input);
 
       return [$n, $ms];
@@ -1081,8 +1109,8 @@ const addon: Addon<undefined> = defineAddon<undefined>((__, Yuga, factory) => {
     maximumIterations: number;
     maximumCandidates: number;
     maximumOccurrences: number;
-    startInstance: yugaType.Yuga;
-    dates: yugaType.Yuga[];
+    startInstance: yugaType.Yuga<Id>;
+    dates: yugaType.Yuga<Id>[];
     except: Set<number>;
     // NOTE: What `conflicts` derives from the rule once (`calcOf`), and reuses in each call.
     calc?: Calc;
@@ -1385,7 +1413,7 @@ const addon: Addon<undefined> = defineAddon<undefined>((__, Yuga, factory) => {
    * The date of a rule at an epoch, in its time zone and locale, in the ISO calendar (RFC 5545's,
    * whatever the global chronology of `yugajs/addons/chronology`).
    */
-  const dateIn = (rule: Compiled, epoch: number): yugaType.Yuga =>
+  const dateIn = (rule: Compiled, epoch: number): yugaType.Yuga<Id> =>
     Yuga.create(epoch, rule.zone, rule.locale, "iso8601");
 
   /**
@@ -1438,7 +1466,7 @@ const addon: Addon<undefined> = defineAddon<undefined>((__, Yuga, factory) => {
   /**
    * Instances by time, without duplicates (at the same moment).
    */
-  const sortDates = (list: yugaType.Yuga[]): yugaType.Yuga[] =>
+  const sortDates = (list: yugaType.Yuga<Id>[]): yugaType.Yuga<Id>[] =>
     list
       .toSorted((a, b) => a.$e - b.$e)
       .filter((date, at, sorted) => !at || date.$e !== sorted[at - 1]!.$e);
@@ -1446,7 +1474,7 @@ const addon: Addon<undefined> = defineAddon<undefined>((__, Yuga, factory) => {
   /**
    * Whether an instance has a wall clock, to the second.
    */
-  const sameWall = ({ y, M, D, h, m, s }: yugaType.Yuga, wall: Wall): boolean =>
+  const sameWall = ({ y, M, D, h, m, s }: yugaType.Yuga<Id>, wall: Wall): boolean =>
     y === wall[0] &&
     M === wall[1] &&
     D === wall[2] &&
@@ -1682,7 +1710,7 @@ const addon: Addon<undefined> = defineAddon<undefined>((__, Yuga, factory) => {
     end = Infinity,
     scanned: [periods: number, candidates: number] = [0, 0],
     from = -Infinity
-  ): Generator<yugaType.Yuga, void, undefined> {
+  ): Generator<yugaType.Yuga<Id>, void, undefined> {
     const { f, interval, times, byPosition } = rule;
 
     // NOTE: `byPosition` counts the occurrences before `from`.
@@ -1903,7 +1931,7 @@ const addon: Addon<undefined> = defineAddon<undefined>((__, Yuga, factory) => {
    *
    * @throws { RangeError } When it is invalid.
    */
-  const epochOf = (parsable: yugaType.Parsable): number => {
+  const epochOf = (parsable: yugaType.Parsable<Id>): number => {
     const epoch = factory.$.epoch(parsable);
 
     return epoch === epoch ? epoch : fail();
@@ -1949,7 +1977,7 @@ const addon: Addon<undefined> = defineAddon<undefined>((__, Yuga, factory) => {
   const months = (
     value: yugaType.RecurrenceOptions["byMonth"],
     calendar: Calendar | undefined,
-    start: yugaType.Yuga
+    start: yugaType.Yuga<Id>
   ): (number | { month: number; leap: true })[] | null => {
     const list = value == null ? [] : [value].flat();
     const normal: (number | { month: number; leap: true })[] = [];
@@ -2060,7 +2088,7 @@ const addon: Addon<undefined> = defineAddon<undefined>((__, Yuga, factory) => {
    * An instance as an RFC 5545 date (`20240101`) or date-time (`20240101T090000`, UTC ones with a
    * `Z`), with its wall clock.
    */
-  const icsDate = (instance: yugaType.Yuga, date?: boolean): string =>
+  const icsDate = (instance: yugaType.Yuga<Id>, date?: boolean): string =>
     pad(instance.y, 4) +
     pad(instance.M + 1) +
     pad(instance.D) +
@@ -2136,7 +2164,7 @@ const addon: Addon<undefined> = defineAddon<undefined>((__, Yuga, factory) => {
   const normalize = (
     input: yugaType.RecurrenceOptions,
     strict?: boolean
-  ): [options: yugaType.RecurrenceRule, f: number] => {
+  ): [options: yugaType.RecurrenceRule<Id>, f: number] => {
     // NOTE: Not read through a `TypeError` (caught, slow to make) when there are no options.
     const { frequency } = input ?? {};
     const name = typeof frequency === "string" ? frequency.toLowerCase() : "";
@@ -2153,7 +2181,7 @@ const addon: Addon<undefined> = defineAddon<undefined>((__, Yuga, factory) => {
     const locale = base.$l;
     // NOTE: Every date is in the rule's time zone and locale, to the second (at its start of day in an
     // all-day rule).
-    const instance = (parsable: yugaType.Parsable, read = epochOf) => {
+    const instance = (parsable: yugaType.Parsable<Id>, read = epochOf) => {
       // NOTE: RFC 5545's calendar is the ISO one, the chronology of the start is dropped
       // (`yugajs/addons/chronology`).
       const date = Yuga.create(toSecond(read(parsable)), zone, locale, "iso8601");
@@ -2166,10 +2194,10 @@ const addon: Addon<undefined> = defineAddon<undefined>((__, Yuga, factory) => {
     // NOTE: RFC 5545 reads `RDATE`, `EXDATE` and `UNTIL` in the start's time zone: a wall clock (a string
     // without an offset) is read in it, as `yuga.tz(parsable, zone)` does (a gap or overlap resolves
     // the same), a moment keeps its own.
-    const inZone = (parsable: yugaType.Parsable) => epochOf(factory.tz(parsable, zone));
+    const inZone = (parsable: yugaType.Parsable<Id>) => epochOf(factory.tz(parsable, zone));
 
     const start = instance(base);
-    const options = <Mutable<yugaType.RecurrenceRule>>{
+    const options = <Mutable<yugaType.RecurrenceRule<Id>>>{
       frequency: frequencies[f],
       start,
       interval: positive(input.interval, 1),
@@ -2282,10 +2310,10 @@ const addon: Addon<undefined> = defineAddon<undefined>((__, Yuga, factory) => {
     $r?.maximumIterations >= 0 && !options.count && !options.until;
 
   // oxlint-disable-next-line typescript/no-unsafe-declaration-merging
-  interface Recurrence extends yugaType.Recurrence {}
+  interface Recurrence extends yugaType.RecurrenceMembers<Id> {}
   // oxlint-disable-next-line typescript/no-unsafe-declaration-merging
   class Recurrence extends RuleBase {
-    declare readonly options: yugaType.RecurrenceRule;
+    declare readonly options: yugaType.RecurrenceRule<Id>;
     // NOTE: The days and milliseconds of the duration, for the interval addon.
     declare $u: [number, number] | null;
     // NOTE: The window of an occurrence, `$u` or one calendar day for an all-day rule without a
@@ -2296,8 +2324,8 @@ const addon: Addon<undefined> = defineAddon<undefined>((__, Yuga, factory) => {
     // (from its start, expanded as far as a query needs them, `$g` is what's left to expand).
     declare $r: Compiled;
     declare $f: Recurrence | undefined;
-    declare $c: yugaType.Yuga[] | undefined;
-    declare $g: Iterator<yugaType.Yuga, void> | undefined;
+    declare $c: yugaType.Yuga<Id>[] | undefined;
+    declare $g: Iterator<yugaType.Yuga<Id>, void> | undefined;
     // NOTE: Whether the expansion of `$g` ended at a safety cap.
     declare $k: boolean | undefined;
     // NOTE: What `conflicts` reads from the rule once (see `profileOf`).
@@ -2307,7 +2335,7 @@ const addon: Addon<undefined> = defineAddon<undefined>((__, Yuga, factory) => {
 
     constructor(
       text: string | yugaType.RecurrenceOptions,
-      at?: yugaType.Parsable,
+      at?: yugaType.Parsable<Id>,
       strict?: boolean
     ) {
       super();
@@ -2336,20 +2364,18 @@ const addon: Addon<undefined> = defineAddon<undefined>((__, Yuga, factory) => {
       }
     }
 
-    get duration(): yugaType.Recurrence["duration"] {
+    get duration(): yugaType.Recurrence<Id>["duration"] {
       const text = this.$r && this.$u ? this.options.duration! : null;
 
       // NOTE: Checked at the read, not when installed, so the order of the addons doesn't matter.
-      return <never>(
-        (text && (<Partial<yugaType.Factory>>factory).duration ? factory.duration(text) : text)
-      );
+      return <never>(text && durations().duration ? durations().duration!(text) : text);
     }
 
-    isValid(): this is yugaType.Recurrence.Valid {
+    isValid(): this is yugaType.Recurrence.Valid<Id> {
       return !!this.$r;
     }
 
-    next(after?: yugaType.Parsable, inclusive?: boolean): yugaType.Yuga | null {
+    next(after?: yugaType.Parsable<Id>, inclusive?: boolean): yugaType.Yuga<Id> | null {
       const from = factory.$.epoch(after);
 
       for (const instance of stream(this, inclusive ? from : from + 1)) return instance;
@@ -2357,7 +2383,7 @@ const addon: Addon<undefined> = defineAddon<undefined>((__, Yuga, factory) => {
       return null;
     }
 
-    previous(before?: yugaType.Parsable, inclusive?: boolean): yugaType.Yuga | null {
+    previous(before?: yugaType.Parsable<Id>, inclusive?: boolean): yugaType.Yuga<Id> | null {
       // NOTE: The last occurrence before `to` (excluded).
       const to = factory.$.epoch(before) + +!!inclusive;
 
@@ -2382,16 +2408,21 @@ const addon: Addon<undefined> = defineAddon<undefined>((__, Yuga, factory) => {
     }
 
     // NOTE: The types of `from` and `to` are open for the interval addon's range.
-    between(from: unknown, to?: unknown, inclusive?: boolean): yugaType.Yuga[] {
+    between(from: unknown, to?: unknown, inclusive?: boolean): yugaType.Yuga<Id>[] {
       return this.$b(from, to, !!inclusive, !!inclusive);
     }
 
     // NOTE: For the interval addon (see `wire` in it), which reads an interval as the range of
     // `between` (its start in, its end out) and adds `intervals`.
-    $b(from: unknown, to: unknown, startIncluded: boolean, endIncluded: boolean): yugaType.Yuga[] {
-      const start = factory.$.epoch(<yugaType.Parsable>from);
-      const end = factory.$.epoch(<yugaType.Parsable>to);
-      const result: yugaType.Yuga[] = [];
+    $b(
+      from: unknown,
+      to: unknown,
+      startIncluded: boolean,
+      endIncluded: boolean
+    ): yugaType.Yuga<Id>[] {
+      const start = factory.$.epoch(<yugaType.Parsable<Id>>from);
+      const end = factory.$.epoch(<yugaType.Parsable<Id>>to);
+      const result: yugaType.Yuga<Id>[] = [];
 
       // NOTE: A number the stream only compares, never read as a date (one past the latest is fine).
       for (const instance of stream(this, startIncluded ? start : start + 1)) {
@@ -2406,8 +2437,8 @@ const addon: Addon<undefined> = defineAddon<undefined>((__, Yuga, factory) => {
       return result;
     }
 
-    all(limit?: number): yugaType.Yuga[] {
-      const result: yugaType.Yuga[] = [];
+    all(limit?: number): yugaType.Yuga<Id>[] {
+      const result: yugaType.Yuga<Id>[] = [];
       // NOTE: `NaN` for an invalid rule, and for a limit that isn't a number.
       const most = Math.min(factory.$.number(limit ?? Infinity), this.$r?.maximumOccurrences);
 
@@ -2420,15 +2451,15 @@ const addon: Addon<undefined> = defineAddon<undefined>((__, Yuga, factory) => {
       return result;
     }
 
-    iterate(from?: yugaType.Parsable): Generator<yugaType.Yuga, void, undefined> {
+    iterate(from?: yugaType.Parsable<Id>): Generator<yugaType.Yuga<Id>, void, undefined> {
       return stream(this, from === undefined ? -Infinity : factory.$.epoch(from));
     }
 
-    [Symbol.iterator](): Generator<yugaType.Yuga, void, undefined> {
+    [Symbol.iterator](): Generator<yugaType.Yuga<Id>, void, undefined> {
       return stream(this, -Infinity);
     }
 
-    contains(date: yugaType.Parsable, unit?: yugaType.Unit | "isoWeek"): boolean {
+    contains(date: yugaType.Parsable<Id>, unit?: yugaType.Unit | "isoWeek"): boolean {
       if (!this.$r) return false;
 
       // NOTE: A wall clock (a plain date, a string without an offset) is read in the rule's time zone,
@@ -2528,7 +2559,7 @@ const addon: Addon<undefined> = defineAddon<undefined>((__, Yuga, factory) => {
           capped: false,
           // NOTE: Whether a search ended at a cap, the extra dates after it don't clear it.
           cut: false,
-          at: undefined as yugaType.Yuga | undefined,
+          at: undefined as yugaType.Yuga<Id> | undefined,
           end: 0,
           next() {
             cut = false;
@@ -2594,7 +2625,7 @@ const addon: Addon<undefined> = defineAddon<undefined>((__, Yuga, factory) => {
 
       const { start, until, dates, except, allDay } = this.options;
       // NOTE: An all-day rule keeps its dates.
-      const move = (date: yugaType.Yuga) => date.tz(zone, keepLocalTime || allDay);
+      const move = (date: yugaType.Yuga<Id>) => date.tz(zone, keepLocalTime || allDay);
 
       return this.with({
         start: move(start),
@@ -2635,7 +2666,7 @@ const addon: Addon<undefined> = defineAddon<undefined>((__, Yuga, factory) => {
       // no `TZID` (RFC 5545 3.2.19) and no `Z`: the zone of the days is `X-YUGA-TZID`, UTC too, without
       // it they are read in the system's zone.
       const params = allDay ? ";VALUE=DATE" : zone && zone !== "UTC" ? `;TZID=${zone}` : "";
-      const line = (name: string, list: readonly yugaType.Yuga[]) =>
+      const line = (name: string, list: readonly yugaType.Yuga<Id>[]) =>
         list.length
           ? `\n${name}${params}:${list.map((date) => icsDate(date, allDay)).join(",")}`
           : "";
@@ -2695,7 +2726,7 @@ const addon: Addon<undefined> = defineAddon<undefined>((__, Yuga, factory) => {
    * out are the start's (the time, the day of the month of a monthly rule, the weekday of a weekly
    * one…).
    */
-  const compile = (options: yugaType.RecurrenceRule, f: number): Compiled => {
+  const compile = (options: yugaType.RecurrenceRule<Id>, f: number): Compiled => {
     const { start, byWeekNumber, byYearDay, byMonthDay, byDay, byHour, byMinute, bySecond } =
       options;
     const { y, M, D, d } = start;
@@ -2837,7 +2868,7 @@ const addon: Addon<undefined> = defineAddon<undefined>((__, Yuga, factory) => {
    *
    * @yields The occurrences, in order.
    */
-  function* counted(rule: Compiled): Generator<yugaType.Yuga, void, undefined> {
+  function* counted(rule: Compiled): Generator<yugaType.Yuga<Id>, void, undefined> {
     const occurrences = expand(rule, 0);
     // NOTE: The occurrences are cached (see `cachedAt`), `maximumOccurrences` at most.
     let left = Math.min(rule.count!, rule.maximumOccurrences);
@@ -2868,7 +2899,7 @@ const addon: Addon<undefined> = defineAddon<undefined>((__, Yuga, factory) => {
    *
    * NOTE: perf, expanded once and cached on the rule as far as a query needs.
    */
-  const cachedAt = (recurrence: Recurrence, at: number): yugaType.Yuga | undefined => {
+  const cachedAt = (recurrence: Recurrence, at: number): yugaType.Yuga<Id> | undefined => {
     let cache = recurrence.$c;
 
     if (!cache) {
@@ -2901,7 +2932,7 @@ const addon: Addon<undefined> = defineAddon<undefined>((__, Yuga, factory) => {
   function* ruleFrom(
     recurrence: Recurrence,
     from: number
-  ): Generator<yugaType.Yuga, void, undefined> {
+  ): Generator<yugaType.Yuga<Id>, void, undefined> {
     const rule = recurrence.$r;
 
     if (rule.count !== null) {
@@ -2934,7 +2965,7 @@ const addon: Addon<undefined> = defineAddon<undefined>((__, Yuga, factory) => {
   function* stream(
     recurrence: Recurrence,
     from: number
-  ): Generator<yugaType.Yuga, void, undefined> {
+  ): Generator<yugaType.Yuga<Id>, void, undefined> {
     // NOTE: An invalid rule or date (`NaN`) has none.
     if (!recurrence.$r || from !== from) return;
 
@@ -2978,7 +3009,7 @@ const addon: Addon<undefined> = defineAddon<undefined>((__, Yuga, factory) => {
    * (the days that `matches`, and the hours, minutes and seconds the parts set) its moments pass.
    */
   type Progressions = Progression[] & { rule?: Compiled; slots?: [number, number][] };
-  type Conflict = yugaType.RecurrenceConflict;
+  type Conflict = yugaType.RecurrenceConflict<Id>;
 
   const gcd = (a: bigint, b: bigint): bigint => (b ? gcd(b, a % b) : a);
   const ceilDiv = (a: bigint, b: bigint): bigint => (a + b - 1n) / b;
@@ -3190,7 +3221,7 @@ const addon: Addon<undefined> = defineAddon<undefined>((__, Yuga, factory) => {
    * The end of the window of an occurrence of a rule (its duration's days are calendar days, `$a`:
    * one day for an all-day rule without a duration, which ends at the start of the next day).
    */
-  const endOf$ = (rule: Recurrence, instance: yugaType.Yuga): number => {
+  const endOf$ = (rule: Recurrence, instance: yugaType.Yuga<Id>): number => {
     const [days, ms] = rule.$a || [0, 0];
 
     if (!days) return instance.$e + ms;
@@ -3203,7 +3234,7 @@ const addon: Addon<undefined> = defineAddon<undefined>((__, Yuga, factory) => {
   /**
    * The window of an occurrence of a rule.
    */
-  const spanOf = (rule: Recurrence, instance: yugaType.Yuga): Span => [
+  const spanOf = (rule: Recurrence, instance: yugaType.Yuga<Id>): Span => [
     instance.$e,
     endOf$(rule, instance),
   ];
@@ -4555,7 +4586,7 @@ const addon: Addon<undefined> = defineAddon<undefined>((__, Yuga, factory) => {
     const memo = new Map<string, number[]>();
     const zones = rules.map(({ $r }) => $r.zone ?? factory.tz.guess());
     const result: Conflict = { conflict: false, decided: true, at: null, method: "calculated" };
-    const found: [number, yugaType.Yuga][] = [];
+    const found: [number, yugaType.Yuga<Id>][] = [];
     // NOTE: A window of days is longer than its total by the clock changes in it (a day added in a
     // time zone, a 25-hour day, a 32-hour day where the clock went back 8 hours), so the reads that
     // look for it read that further.
@@ -4571,7 +4602,7 @@ const addon: Addon<undefined> = defineAddon<undefined>((__, Yuga, factory) => {
     const lo = Math.max(a.$r.start, b.$r.start);
     // NOTE: The later one of a pair is at most `reach` after the end of the shorter rule.
     const hi = Math.min(<number>ends[0], <number>ends[1]) + reach;
-    const pick = (x: number, y: number): [number, yugaType.Yuga] => [
+    const pick = (x: number, y: number): [number, yugaType.Yuga<Id>] => [
       Math.max(x, y),
       x > y ? dateIn(a.$r, x) : dateIn(b.$r, y),
     ];
@@ -4814,10 +4845,10 @@ const addon: Addon<undefined> = defineAddon<undefined>((__, Yuga, factory) => {
    * daily or faster one steps back over the days that don't match, and its windows stay within a
    * day.
    */
-  const rulePrevious = (recurrence: Recurrence, to: number): yugaType.Yuga | undefined => {
+  const rulePrevious = (recurrence: Recurrence, to: number): yugaType.Yuga<Id> | undefined => {
     const rule = recurrence.$r;
     const { f, interval } = rule;
-    let result: yugaType.Yuga | undefined;
+    let result: yugaType.Yuga<Id> | undefined;
 
     if (rule.count !== null) {
       for (let at = 0, instance; (instance = cachedAt(recurrence, at)) && instance.$e < to; at++) {
@@ -5002,7 +5033,7 @@ const addon: Addon<undefined> = defineAddon<undefined>((__, Yuga, factory) => {
    */
   const parse = (
     text: string,
-    start?: yugaType.Parsable,
+    start?: yugaType.Parsable<Id>,
     strict?: boolean
   ): yugaType.RecurrenceOptions => {
     const options: Record<string, unknown> = {};
@@ -5262,7 +5293,7 @@ const addon: Addon<undefined> = defineAddon<undefined>((__, Yuga, factory) => {
    * `conflicts` generates them. A sweep along the circle of a day finds the pairs whose times do
    * meet.
    */
-  const pairsOf = (rules: readonly Recurrence[]): yugaType.RecurrencePair[] => {
+  const pairsOf = (rules: readonly Recurrence[]): yugaType.RecurrencePair<Id>[] => {
     if (!Array.isArray(rules) || rules.length > listCap) return [];
 
     const list = <Recurrence[]>Array.from(rules, ownRule);
@@ -5308,7 +5339,7 @@ const addon: Addon<undefined> = defineAddon<undefined>((__, Yuga, factory) => {
       }
     }
 
-    const found: yugaType.RecurrencePair[] = [];
+    const found: yugaType.RecurrencePair<Id>[] = [];
 
     for (const key of [...pairs].toSorted(ascending)) {
       const [a, b] = [list[Math.floor(key / length)]!, list[key % length]!];
@@ -5332,13 +5363,13 @@ const addon: Addon<undefined> = defineAddon<undefined>((__, Yuga, factory) => {
 
   // NOTE: `$p` is for the interval addon, which adds to the rules when it is installed second.
   factory.recurrence = Object.assign(
-    (input: string | yugaType.RecurrenceOptions, start?: yugaType.Parsable, strict?: boolean) =>
+    (input: string | yugaType.RecurrenceOptions, start?: yugaType.Parsable<Id>, strict?: boolean) =>
       new Recurrence(input, start, !!strict),
     { $p: Recurrence.prototype, $x: hooks, conflicts: pairsOf }
   );
   // NOTE: A rule of any factory, the same as `isDuration` and `isInterval`.
-  factory.isRecurrence = (value): value is yugaType.Recurrence => value instanceof RuleBase;
-  (<{ interval?: { $w?: (rule: object, factory: yugaType.Factory) => void } }>(
+  factory.isRecurrence = (value): value is yugaType.Recurrence<Id> => value instanceof RuleBase;
+  (<{ interval?: { $w?: (rule: object, factory: yugaType.Factory<Id>) => void } }>(
     (<unknown>factory)
   )).interval?.$w?.(Recurrence.prototype, factory);
 });
