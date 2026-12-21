@@ -44,14 +44,9 @@ type Args = (yugaType.Parsable<"minMax"> | yugaType.Parsable<"minMax">[])[];
  * The arguments as a list, spread or a single array.
  */
 const listOf = (args: Args) => {
-  try {
-    return <yugaType.Parsable<"minMax">[]>(
-      (args.length === 1 && Array.isArray(args[0]) ? args[0] : args)
-    );
-  } catch {
-    // NOTE: A single value that can't be read (a revoked proxy) is one invalid input.
-    return <yugaType.Parsable<"minMax">[]>args;
-  }
+  return <yugaType.Parsable<"minMax">[]>(
+    (args.length === 1 && Array.isArray(args[0]) ? args[0] : args)
+  );
 };
 
 /**
@@ -61,11 +56,7 @@ export const minMax: Addon<undefined, "minMax"> = defineAddon<undefined, "minMax
   (_, Class, yuga) => {
     // NOTE: An instance of another factory is copied into this one, the result belongs to it.
     const instanceOf = (item: yugaType.Parsable<"minMax">) => {
-      try {
-        if (item instanceof Class) return <yugaType.Yuga<"minMax">>item;
-      } catch {
-        // NOTE: An item that can't be read (a revoked proxy) is invalid, `yuga` says so.
-      }
+      if (item instanceof Class) return <yugaType.Yuga<"minMax">>item;
 
       return yuga(item);
     };
@@ -80,20 +71,15 @@ export const minMax: Addon<undefined, "minMax"> = defineAddon<undefined, "minMax
       let result: yugaType.Yuga<"minMax"> | null = null;
       let invalid: yugaType.Yuga<"minMax"> | undefined;
 
-      try {
-        for (const item of listOf(args)) {
-          const instance = instanceOf(item);
+      for (const item of listOf(args)) {
+        const instance = instanceOf(item);
 
-          // NOTE: `NaN` is the only value not equal to itself.
-          if (instance.$e !== instance.$e) {
-            invalid = instance;
-          } else if (!result || (instance.$e - result.$e) * sign > 0) {
-            result = instance;
-          }
+        // NOTE: `NaN` is the only value not equal to itself.
+        if (instance.$e !== instance.$e) {
+          invalid = instance;
+        } else if (!result || (instance.$e - result.$e) * sign > 0) {
+          result = instance;
         }
-      } catch {
-        // NOTE: A list that can't be read (an array proxy whose trap throws) is one invalid input.
-        return yuga(NaN);
       }
 
       return invalid ?? result;
@@ -104,13 +90,7 @@ export const minMax: Addon<undefined, "minMax"> = defineAddon<undefined, "minMax
     yuga.max = (...args: Args) => extreme(args, 1);
 
     yuga.median = (...args: Args) => {
-      let instances: yugaType.Yuga<"minMax">[];
-
-      try {
-        instances = listOf(args).map(instanceOf);
-      } catch {
-        return yuga(NaN);
-      }
+      const instances = listOf(args).map(instanceOf);
 
       // NOTE: `toSorted` is stable, so equal instances keep their input order.
       return (

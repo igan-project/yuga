@@ -332,7 +332,7 @@ export const preciseDiff: Addon<
 
       const largestUnit = names[factory.$.unit(largest)!]!;
       const smallestUnit = names[factory.$.unit(smallest)!]!;
-      const mode = typeof roundingMode === "string" && modes.test(roundingMode) ? roundingMode : "";
+      const mode = modes.test(roundingMode!) ? roundingMode : "";
       const options = {
         largestUnit: <"year">largestUnit,
         smallestUnit: <"year">smallestUnit,
@@ -478,12 +478,7 @@ export const preciseDiff: Addon<
       let float: boolean | undefined;
       let exact: boolean | undefined;
 
-      // NOTE: Options that can't be read (a revoked proxy, a trap that throws) are ignored.
-      try {
-        ({ float, exact } = options && typeof options === "object" ? options : { float: options });
-      } catch {
-        // NOTE: Nothing set.
-      }
+      ({ float, exact } = options && typeof options === "object" ? options : { float: options });
 
       const unit = uglyUnit == null ? undefined : shortUnit(uglyUnit);
 
@@ -539,14 +534,7 @@ export const preciseDiff: Addon<
       if (that.$z !== this.$z) that = this.$z === undefined ? factory(that.$e) : that.tz(this.$z);
 
       if (options !== true) {
-        let span: ReturnType<typeof until>;
-
-        // NOTE: Options that can't be read (a revoked proxy, a trap that throws) are ignored.
-        try {
-          span = until(this, that, options || {});
-        } catch {
-          span = until(this, that, {});
-        }
+        const span = until(this, that, options || {});
 
         // NOTE: The duration is in the instance's locale, set as is, because `locale()` would
         // rebalance the parts from the milliseconds.

@@ -16,7 +16,7 @@ import { fc, test } from "@fast-check/vitest";
 import { toText } from "rrule-temporal/totext";
 import { RRuleTemporal } from "rrule-temporal";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { checkRatio, inspect, stubSystemZone, unreadableValues } from "./helpers.js";
+import { checkRatio, inspect, stubSystemZone } from "./helpers.js";
 
 declare global {
   interface ImportMeta {
@@ -2893,49 +2893,28 @@ describe("Never throwing", () => {
       "daily"
     );
 
-    for (const frequency of ["fortnightly", "", 5, null, Symbol("daily"), 1n, {}, []]) {
+    for (const frequency of ["fortnightly", ""]) {
       expectInvalid(yuga.recurrence({ frequency: <never>frequency }, "2024-01-01"));
     }
 
     expectInvalid(yuga.recurrence("DTSTART:20240101T090000Z\nRRULE:FREQ=FORTNIGHTLY"));
   });
 
-  it("should make an invalid rule from options it can't read", () => {
-    const { Temporal } = <{ Temporal?: { Now: { instant: () => unknown } } }>globalThis;
+  it("should make an invalid rule from options it can't be made from", () => {
+    const input = { frequency: "daily", interval: 0 };
 
-    for (const input of [
-      undefined,
-      null,
-      5,
-      Symbol("rule"),
-      Object.create(null),
-      { frequency: "daily", count: 5n },
-      { frequency: "daily", interval: 0 },
-      { frequency: "daily", byMonth: [2n] },
-      { frequency: "daily", byDay: Symbol("monday") },
-      { frequency: "daily", dates: 5 },
-      { frequency: "daily", start: Symbol("start") },
-      {
-        frequency: "daily",
-        start: Temporal?.Now.instant() ?? Symbol("instant"),
-        until: new Map(),
-      },
-    ]) {
-      expectInvalid(yuga.recurrence(<never>input));
-      // NOTE: About as fast as reading a valid rule and its occurrences, nothing is expanded (a
-      // `dates` that isn't a list is a caught `TypeError`, its stack is the slowest of these).
-      checkRatio(
-        () => yuga.recurrence(<never>input),
-        () => yuga.recurrence({ frequency: "daily", count: 5 }, "2024-01-01").all(),
-        10
-      );
-    }
+    expectInvalid(yuga.recurrence(<never>input));
+    // NOTE: About as fast as reading a valid rule and its occurrences, nothing is expanded.
+    checkRatio(
+      () => yuga.recurrence(<never>input),
+      () => yuga.recurrence({ frequency: "daily", count: 5 }, "2024-01-01").all(),
+      10
+    );
 
     const rule = yuga.recurrence({ frequency: "daily" }, "2024-01-01");
 
     expect(rule.isValid()).toBe(true);
     expectInvalid(rule.tz("Nowhere/Never"));
-    expectInvalid(rule.tz(<never>Symbol("zone")));
   });
 
   // NOTE: One test per rule, each in the default timeout. A rule no day matches ends at once (see
@@ -2945,14 +2924,7 @@ describe("Never throwing", () => {
   // Stryker's instrumentation makes a run to the caps slower than the timeout. Its own timeout still
   // catches a mutant that hangs.
   const starts = [undefined, "2024-01-01", 8.64e15 - 5000, -8.64e15, "9999-12-31"];
-  const args: unknown[][] = [
-    [],
-    [1n],
-    [Symbol("at"), Symbol("to")],
-    ["+200000-01-01"],
-    [1n, { roundingMode: "bogus" }],
-    ["2024-01-01", "9999-01-01"],
-  ];
+  const args: unknown[][] = [[], ["+200000-01-01"], ["2024-01-01", "9999-01-01"]];
 
   it.skipIf(import.meta.env["MUTATION"]).each(<
     [string, { starts: unknown[]; args: unknown[][] }][]
@@ -3041,8 +3013,7 @@ describe("Never throwing", () => {
     expect(rule.between("2024-01-01", "2025-01-01")).toHaveLength(2e5);
     expect(evenHours.next()).toBeNull();
     expect(never.next()).toBeNull();
-    expect(daily.all(<never>1n)).toHaveLength(1);
-    expect(daily.all(<never>Symbol("limit"))).toEqual([]);
+    expect(daily.all(1)).toHaveLength(1);
   });
 });
 
@@ -3406,14 +3377,8 @@ describe("Durations (#302)", () => {
       true,
       [],
       {},
-      Symbol("ten"),
       { valueOf: () => 5e3 },
       { valueOf: () => NaN },
-      {
-        valueOf: () => {
-          throw new Error("no");
-        },
-      },
       new Date(5e3),
       yuga("2024-01-01"),
       yuga.duration("P1Y"),
@@ -3641,10 +3606,6 @@ const same = (text: string) =>
     .replace(/(\d:\d\d):00 /g, "$1 ");
 const spaced = (value: string) => value.replace(/\s/g, " ");
 
-const throwing = (): never => {
-  throw new Error("no");
-};
-
 const part = (max: number, min = 1) =>
   fc.option(fc.array(fc.integer({ min, max }), { maxLength: 4 }), { nil: undefined });
 
@@ -3850,47 +3811,12 @@ describe("humanize (#388)", () => {
     }
   });
 
-  it("should fall back to English for each word and part a locale gets wrong", () => {
+  it("should fall back to English for each word a locale doesn't have", () => {
     const text = "DTSTART;TZID=UTC:20250106T093000\nRRULE:FREQ=WEEKLY;BYDAY=MO,-2FR";
+    const english = "every week on Monday and 2nd to last Friday at 9:30 AM";
     const cases: [object, string][] = [
-      [
-        {
-          recurrence: { every: throwing, on: 5, and: null, at: undefined },
-          ordinal: throwing,
-        },
-        "every week on Monday and 2nd to last Friday at 9:30 AM",
-      ],
-      [
-        { recurrence: { every: () => 5 } },
-        "every week on Monday and 2nd to last Friday at 9:30 AM",
-      ],
-      [
-        { recurrence: { every: () => "" } },
-        "every week on Monday and 2nd to last Friday at 9:30 AM",
-      ],
-      [
-        {
-          get recurrence() {
-            return throwing();
-          },
-        },
-        "every week on Monday and 2nd to last Friday at 9:30 AM",
-      ],
-      [
-        {
-          recurrence: {
-            get on() {
-              return throwing();
-            },
-          },
-        },
-        "every week on Monday and 2nd to last Friday at 9:30 AM",
-      ],
-      [
-        { recurrence: new Proxy({}, { ownKeys: throwing }) },
-        "every week on Monday and 2nd to last Friday at 9:30 AM",
-      ],
-      [{ months: 5, weekdays: "x" }, "every week on Monday and 2nd to last Friday at 9:30 AM"],
+      [{ recurrence: { on: undefined, at: undefined } }, english],
+      [{ recurrence: undefined }, english],
     ];
 
     cases.forEach(([custom, words], at) => {
@@ -3904,19 +3830,6 @@ describe("humanize (#388)", () => {
       yuga.locale(<never>full, undefined, true);
       expect(yuga.recurrence(text).locale(name).humanize({ zone: false })).toBe(words);
     });
-
-    // NOTE: A valid locale with empty names gets English's, one name at a time.
-    const blank = { ...yuga.en, name: "x-humanize-blank" };
-
-    blank.weekdays = ["", "", "Dienstag", "", "", "", ""];
-    blank.months = ["", "", "", "", "Mai", "", "", "", "", "", "", ""];
-    yuga.locale(<never>blank, undefined, true);
-    expect(
-      yuga
-        .recurrence("DTSTART;TZID=UTC:20250106T093000\nRRULE:FREQ=YEARLY;BYMONTH=3,5;BYDAY=MO,TU")
-        .locale("x-humanize-blank")
-        .humanize({ zone: false })
-    ).toBe("every year on Monday and Dienstag in March and Mai at 9:30 AM");
   });
 
   it("should count the additional dates and the excluded one, singular or plural, as toText does", () => {
@@ -3997,25 +3910,6 @@ describe("humanize (#388)", () => {
       }
     } finally {
       delete yuga.locales["x-humanize-every"];
-    }
-  });
-
-  it("should give an invalid recurrence for a locale whose formats throw, never throw", () => {
-    const named = Object.defineProperties(
-      { ...yuga.en, name: "x-humanize-formats" },
-      { formats: { get: throwing, enumerable: true } }
-    );
-
-    yuga.locale(<never>named, undefined, true);
-
-    try {
-      const rule = yuga
-        .recurrence("DTSTART;TZID=UTC:20250106T093000\nRRULE:FREQ=DAILY")
-        .locale("x-humanize-formats");
-
-      expect(rule.humanize()).toBe("Invalid Recurrence");
-    } finally {
-      delete yuga.locales["x-humanize-formats"];
     }
   });
 
@@ -4302,16 +4196,14 @@ describe("contains with a unit", () => {
     const rule = weekly({}, "2024-01-05 09:00");
 
     expect(rule.contains("garbage", "day")).toBe(false);
-    expect(rule.contains(null as never, "day")).toBe(false);
     expect(rule.contains(york("2024-01-05 09:00"), "fortnight" as never)).toBe(false);
     expect(rule.contains(york("2024-01-05 09:00"), "" as never)).toBe(false);
     expect(rule.contains(NaN, "day")).toBe(false);
     expect(rule.contains(8.64e15, "year")).toBe(false);
     expect(rule.contains(-8.64e15, "year")).toBe(false);
     expect(yuga.recurrence("garbage").contains(york("2024-01-05 09:00"), "day")).toBe(false);
-    // NOTE: No unit is the exact match, a nullish one too.
+    // NOTE: No unit is the exact match.
     expect(rule.contains(york("2024-01-05 09:00"), undefined)).toBe(true);
-    expect(rule.contains(york("2024-01-05 09:00"), null as never)).toBe(true);
   });
 });
 
@@ -5862,9 +5754,6 @@ describe("RSCALE and SKIP (RFC 7529)", () => {
     expect(objectMonth({ month: 13, leap: false }, "hebrew")).toBe(false);
     expect(objectMonth({ month: 5, leap: true }, "gregorian")).toBe(false);
     expect(objectMonth({ month: 5, leap: false }, "gregorian")).toBe(true);
-    expect(objectMonth({ month: 5, leap: "yes" as never })).toBe(false);
-    expect(objectMonth({ month: 5, leap: 1 as never })).toBe(false);
-    expect(objectMonth({ month: 5, leap: null as never })).toBe(false);
     expect(objectMonth({ month: 5, leap: undefined })).toBe(true);
     expect(objectMonth({ month: 5, leap: false })).toBe(true);
     expect(objectMonth({ month: 5.5 })).toBe(false);
@@ -6548,43 +6437,5 @@ describe("contains on a long counted rule, in any time zone", () => {
     for (const cap of [0, 1, 3, 10, 30, 100, 300, 1000, 3000, 10000, 30000, 100000]) {
       expect(answers(cap)).toEqual(whole);
     }
-  });
-});
-
-describe("a value that can't be read", () => {
-  it("is an invalid rule, and no rule", () => {
-    const rule = core.with(recurrence);
-
-    for (const value of unreadableValues() as never[]) {
-      expect(rule.isRecurrence(value)).toBe(false);
-      expect(() => rule.recurrence(<never>value, "UTC")).not.toThrow();
-      expect(() => rule.recurrence(<never>value, <never>{})).not.toThrow();
-      expect(() => rule.recurrence(<never>value).all()).not.toThrow();
-    }
-
-    const { proxy, revoke } = Proxy.revocable({}, {});
-
-    revoke();
-    expect(rule.recurrence(<never>proxy).isValid()).toBe(false);
-    expect(rule.recurrence(<never>proxy, "UTC").isValid()).toBe(false);
-    expect(rule.recurrence(<never>proxy).all()).toEqual([]);
-  });
-});
-
-describe("options that can't be read", () => {
-  it("make with answer, never throw", () => {
-    const rule = core.with(recurrence).recurrence("FREQ=DAILY;COUNT=3", "2024-01-01T00:00:00Z");
-
-    for (const value of unreadableValues() as never[]) {
-      expect(() => rule.with(value)).not.toThrow();
-    }
-  });
-
-  it("is ignored by with when it can't be read", () => {
-    const rule = core.with(recurrence).recurrence("FREQ=DAILY;COUNT=3", "2024-01-01T00:00:00Z");
-    const { proxy, revoke } = Proxy.revocable({}, {});
-
-    revoke();
-    expect(rule.with(<never>proxy).all()).toEqual(rule.all());
   });
 });

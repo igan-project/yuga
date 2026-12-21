@@ -109,12 +109,7 @@ export const diff: Addon<undefined, "diff"> = defineAddon<undefined, "diff">(
     ): number => {
       let float: boolean | undefined;
 
-      // NOTE: Options that can't be read (a revoked proxy, a trap that throws) are ignored.
-      try {
-        ({ float } = options && typeof options === "object" ? options : { float: options });
-      } catch {
-        // NOTE: Nothing set.
-      }
+      ({ float } = options && typeof options === "object" ? options : { float: options });
       // NOTE: perf, a missing unit isn't looked up.
       const unit = uglyUnit == null ? undefined : shortUnit(uglyUnit);
       let result: number;

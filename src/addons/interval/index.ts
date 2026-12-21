@@ -430,16 +430,9 @@ const hoursOf = ({ start, end }: Interval): number | undefined => {
 const maxParts = 1e5;
 
 /**
- * Whether a value is an interval, never a throw (a proxy whose prototype is trapped or revoked
- * isn't one).
+ * Whether a value is an interval.
  */
-const isInterval = (value: unknown): value is Interval => {
-  try {
-    return value instanceof Interval;
-  } catch {
-    return false;
-  }
-};
+const isInterval = (value: unknown): value is Interval => value instanceof Interval;
 
 /**
  * An interval of any value `yuga.interval(value)` reads (an ISO 8601 string, a parsable up to
@@ -454,30 +447,10 @@ const intervalOf = (value: Interval, factory: Factory): Interval =>
     : <Interval>factory.interval(<string>value);
 
 /**
- * The intervals of a list (see `intervalOf`), none for anything else.
+ * The intervals of a list (see `intervalOf`).
  */
-const listOf = (values: readonly Interval[], factory: Factory): Interval[] => {
-  try {
-    return Array.isArray(values) ? values.map((value) => intervalOf(value, factory)) : [];
-  } catch {
-    // NOTE: A list that can't be read (a revoked proxy, a trap that throws) is none.
-    return [];
-  }
-};
-
-/**
- * What a function gives for an end, `NaN` (an invalid end) when it throws.
- */
-const called = (
-  fn: (end: yugaType.Yuga<Id>) => yugaType.Parsable<Id>,
-  end: yugaType.Yuga<Id>
-): yugaType.Parsable<Id> => {
-  try {
-    return fn(end);
-  } catch {
-    return NaN;
-  }
-};
+const listOf = (values: readonly Interval[], factory: Factory): Interval[] =>
+  values.map((value) => intervalOf(value, factory));
 
 /**
  * The length of each part of a duration, in the order they're added. A fraction of a year, a month,
@@ -524,12 +497,8 @@ const partsOf = (
     : factory.duration(<yugaType.DurationInput<Id>>value);
 
   // NOTE: `NaN` is the only value not equal to itself. The raw parts of the duration addon
-  // (`yuga.Duration` doesn't expose them). A proxy of a duration that can't be read is none.
-  try {
-    return +span === +span ? (<{ $d?: Parts }>span).$d : undefined;
-  } catch {
-    return;
-  }
+  // (`yuga.Duration` doesn't expose them).
+  return +span === +span ? (<{ $d?: Parts }>span).$d : undefined;
 };
 
 /**
@@ -929,10 +898,7 @@ class Interval {
     value: yugaType.Parsable<Id> | ((start: yugaType.Yuga<Id>) => yugaType.Parsable<Id>)
   ): Interval {
     return new Interval(
-      instanceOf(
-        typeof value === "function" ? called(value, this.start) : value,
-        factoryOf(this.start)
-      ),
+      instanceOf(typeof value === "function" ? value(this.start) : value, factoryOf(this.start)),
       this.end
     );
   }
@@ -942,10 +908,7 @@ class Interval {
   ): Interval {
     return new Interval(
       this.start,
-      instanceOf(
-        typeof value === "function" ? called(value, this.end) : value,
-        factoryOf(this.start)
-      )
+      instanceOf(typeof value === "function" ? value(this.end) : value, factoryOf(this.start))
     );
   }
 
@@ -990,11 +953,7 @@ class Interval {
   }
 
   format(template?: string, separator?: string): string {
-    return (
-      this.start.format(template) +
-      (typeof separator === "string" ? separator : " – ") +
-      this.end.format(template)
-    );
+    return this.start.format(template) + (separator ?? " – ") + this.end.format(template);
   }
 
   formatRange(options?: Intl.DateTimeFormatOptions): string {
@@ -1308,26 +1267,18 @@ export const interval: Addon<undefined, Id> = defineAddon<undefined, Id>(
         start: yugaType.Parsable<Id> | yugaType.IntervalObject<Id>,
         end?: yugaType.Parsable<Id>
       ): Interval => {
-        // NOTE: Never a throw (a getter or a proxy trap of the value that throws), the interval is invalid.
-        try {
-          return end !== undefined
-            ? new Interval(instanceOf(<yugaType.Parsable<Id>>start, yuga), instanceOf(end, yuga))
-            : typeof start === "string"
-              ? fromISO(start, yuga)
-              : typeof start === "object" && start && ("end" in start || "duration" in start)
-                ? fromParts(
-                    yuga,
-                    (<{ start?: yugaType.Parsable<Id> }>start).start,
-                    (<{ end?: yugaType.Parsable<Id> }>start).end,
-                    (<{ duration?: yugaType.DurationInput<Id> }>start).duration
-                  )
-                : new Interval(
-                    instanceOf(<yugaType.Parsable<Id>>start, yuga),
-                    instanceOf(end, yuga)
-                  );
-        } catch {
-          return new Interval(instanceOf(NaN, yuga), instanceOf(NaN, yuga));
-        }
+        return end !== undefined
+          ? new Interval(instanceOf(<yugaType.Parsable<Id>>start, yuga), instanceOf(end, yuga))
+          : typeof start === "string"
+            ? fromISO(start, yuga)
+            : typeof start === "object" && start && ("end" in start || "duration" in start)
+              ? fromParts(
+                  yuga,
+                  (<{ start?: yugaType.Parsable<Id> }>start).start,
+                  (<{ end?: yugaType.Parsable<Id> }>start).end,
+                  (<{ duration?: yugaType.DurationInput<Id> }>start).duration
+                )
+              : new Interval(instanceOf(<yugaType.Parsable<Id>>start, yuga), instanceOf(end, yuga));
       },
       // NOTE: `$w` is for the recurrence addon, which adds to the rules when it is installed second.
       {

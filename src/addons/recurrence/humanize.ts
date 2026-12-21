@@ -50,21 +50,6 @@ export const weekdayNames = <const>[
 // writing millions of them.
 const maxTimes = 100;
 
-// NOTE: A locale that throws (a custom `every`, `ordinal` or names) is English for that part.
-const named = (name: string | undefined): string => {
-  if (typeof name !== "string" || !name) throw new TypeError("no name");
-
-  return name;
-};
-
-const safely = <T>(read: () => T, fallback: () => T): T => {
-  try {
-    return read();
-  } catch {
-    return fallback();
-  }
-};
-
 /**
  * The rule in words (`"every 2 weeks on Monday and Wednesday at 9:30 AM EST for 10 times"`), the
  * same parts as rrule-temporal's `toText`: names, ordinals, units and times come from the rule's
@@ -81,25 +66,15 @@ export const humanize = (
   // NOTE: Each word the locale has as a string falls back to English's on its own.
   const w = <yugaType.RecurrenceWords>{ ...words };
 
-  // NOTE: A getter or a proxy that throws is English's words, the ones read before it stay.
-  safely(
-    () => {
-      for (const [name, value] of Object.entries(locale.recurrence ?? {})) {
-        if (typeof value === "string" || (name === "every" && typeof value === "function")) {
-          (<typeof w & Record<string, unknown>>w)[name] = value;
-        }
-      }
-    },
-    () => undefined
-  );
+  for (const [name, value] of Object.entries(locale.recurrence ?? {})) {
+    if (typeof value === "string" || (name === "every" && typeof value === "function")) {
+      (<typeof w & Record<string, unknown>>w)[name] = value;
+    }
+  }
 
   const join = (list: readonly string[]) =>
     list.length < 2 ? list.join("") : `${list.slice(0, -1).join(", ")} ${w.and} ${list.at(-1)}`;
-  const ordinalOf = (n: number) =>
-    safely(
-      () => String(locale.ordinal(n)).replace(/^\[|]$/g, ""),
-      () => String(en.ordinal(n))
-    );
+  const ordinalOf = (n: number) => String(locale.ordinal(n)).replace(/^\[|]$/g, "");
   const ordinal = (n: number) =>
     n < 0 ? (n === -1 ? w.last : `${ordinalOf(-n)} ${w.toLast}`) : ordinalOf(n);
   // NOTE: The positions from the start of the period first, then the ones from its end (the options
@@ -135,20 +110,12 @@ export const humanize = (
   const all = set.size === 7;
   const every = w.every;
   const out: string[] = [
-    typeof every === "function"
-      ? safely(
-          () => named(every(interval, unit ?? frequency[0]!)),
-          () => words.every as string
-        )
-      : every,
+    typeof every === "function" ? every(interval, unit ?? frequency[0]!) : every,
   ];
   const nameOf = (day: yugaType.RecurrenceNormalDay) => {
     const n = typeof day === "object" ? day.nth : 0;
     const at = weekdayNames.indexOf(typeof day === "object" ? day.weekday : day);
-    const name = safely(
-      () => named(locale.weekdays[at]),
-      () => en.weekdays[at]!
-    );
+    const name = locale.weekdays[at]!;
 
     return n ? `${ordinal(n)} ${name}` : name;
   };
@@ -173,10 +140,7 @@ export const humanize = (
             ? `${month.month}L`
             : rule.calendar && rule.calendar !== "gregory"
               ? String(month)
-              : safely(
-                  () => named(locale.months[month - 1]),
-                  () => en.months[month - 1]!
-                )
+              : locale.months[month - 1]!
         )
       )
     );

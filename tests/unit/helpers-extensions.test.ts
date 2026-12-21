@@ -165,14 +165,6 @@ describe("toArray and toObject", () => {
 });
 
 describe("Bad input", () => {
-  it("should be invalid for a weekday, ISO weekday or day of the year that isn't a number", () => {
-    const date = yuga("2024-05-15");
-
-    expect(date.weekday(<never>Symbol("s")).isValid()).toBe(false);
-    expect(date.isoWeekday(<never>{}).isValid()).toBe(false);
-    expect(date.dayOfYear(<never>Symbol("s")).isValid()).toBe(false);
-  });
-
   it("should read a bigint as its number", () => {
     const date = yuga("2024-05-15");
 

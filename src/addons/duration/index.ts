@@ -344,14 +344,8 @@ class Duration {
     }
     // NOTE: A duration is rebalanced from its milliseconds, the same as Day.js's `clone`.
     else if (isDuration(input)) {
-      // NOTE: A proxy of a duration whose parts can't be read is invalid.
-      try {
-        nominal = input.$n;
-        input = input.$ms;
-      } catch {
-        nominal = NaN;
-        input = NaN;
-      }
+      nominal = input.$n;
+      input = input.$ms;
     } else if (typeof input === "bigint") input = Number(input);
 
     // NOTE: perf, the other inputs are parsed outside, a small constructor is inlined (and its
@@ -399,17 +393,13 @@ class Duration {
   }
 
   format(template?: string): string {
-    // NOTE: A template that isn't a string is the default.
-    return ((typeof template === "string" && template) || "YYYY-MM-DDTHH:mm:ss").replace(
-      formatPattern,
-      (match, escaped) => {
-        if (escaped) return <string>escaped;
+    return (template || "YYYY-MM-DDTHH:mm:ss").replace(formatPattern, (match, escaped) => {
+      if (escaped) return <string>escaped;
 
-        const [key, width] = tokens[match]!;
+      const [key, width] = tokens[match]!;
 
-        return String(this.$d[key] ?? 0).padStart(width, "0");
-      }
-    );
+      return String(this.$d[key] ?? 0).padStart(width, "0");
+    });
   }
 
   toISOString(): string {
@@ -432,12 +422,7 @@ class Duration {
   }
 
   humanize(withSuffix?: boolean | yugaType.HumanizeOptions): string {
-    // NOTE: Options that can't be read (a revoked proxy, a trap that throws) are ignored.
-    try {
-      return humanized.call(this, withSuffix);
-    } catch {
-      return humanized.call(this, undefined);
-    }
+    return humanized.call(this, withSuffix);
   }
 
   locale(): string;
@@ -644,27 +629,15 @@ const balance = (duration: Duration, ms: number): void => {
 };
 
 /**
- * Checks if a value is a duration of any factory, `false` for one that can't be read (a revoked
- * proxy, a `getPrototypeOf` trap that throws).
+ * Checks if a value is a duration of any factory.
  */
-const isDuration = (value: unknown): value is Duration => {
-  try {
-    return value instanceof Duration;
-  } catch {
-    return false;
-  }
-};
+const isDuration = (value: unknown): value is Duration => value instanceof Duration;
 
 /**
- * Checks if a value is a `Temporal.Duration`, `false` for one that can't be read.
+ * Checks if a value is a `Temporal.Duration`.
  */
-const isTemporal = (value: unknown): value is Temporal.Duration => {
-  try {
-    return value instanceof Temporal.Duration;
-  } catch {
-    return false;
-  }
-};
+const isTemporal = (value: unknown): value is Temporal.Duration =>
+  value instanceof Temporal.Duration;
 
 /**
  * The parts of an object, an ISO 8601 string or a `Temporal.Duration`, nothing for anything else.
@@ -690,16 +663,11 @@ const partsOf = (
   if (typeof input === "object" && input) {
     const parts: Parts = {};
 
-    // NOTE: An object that can't be read (a revoked proxy, a trap that throws) has no parts.
-    try {
-      // NOTE: Each value as a number (a bigint is its number, a symbol `NaN`), a missing one stays.
-      for (const key of Object.keys(input)) {
-        const value = (<Parts>input)[key];
+    // NOTE: Each value as a number (a bigint is its number), a missing one stays.
+    for (const key of Object.keys(input)) {
+      const value = (<Parts>input)[key];
 
-        parts[factory.$.unit(key) ?? key] = value === undefined ? value : factory.$.number(value);
-      }
-    } catch {
-      return;
+      parts[factory.$.unit(key) ?? key] = value === undefined ? value : factory.$.number(value);
     }
 
     return parts;
@@ -847,25 +815,20 @@ export const duration: Addon<undefined, Id> = defineAddon<undefined, Id>(
     // NOTE: Never throws: what is a Duration without its parts (`Object.create(Duration.prototype)`)
     // is invalid, `NaN`. The parts are read through the prototype, a value made from a duration has
     // them.
-    // NOTE: A proxy of a duration whose parts can't be read (a trap that throws) is `NaN` too.
-    // NOTE: perf, one `isDuration` and a `try` only for a duration, a number or a unit skips both.
+    // NOTE: perf, one `isDuration` only for a duration, a number or a unit skips the rest.
     const own = (value: yugaType.DurationInput | undefined): yugaType.DurationInput | undefined => {
       if (!isDuration(value)) return value;
 
-      try {
-        return typeof value.$d !== "object"
-          ? NaN
-          : value.constructor === Own
-            ? value
-            : Object.assign(Object.create(Own.prototype), {
-                $ms: value.$ms,
-                $d: value.$d,
-                $n: value.$n,
-                $locale: value.$locale,
-              });
-      } catch {
-        return NaN;
-      }
+      return typeof value.$d !== "object"
+        ? NaN
+        : value.constructor === Own
+          ? value
+          : Object.assign(Object.create(Own.prototype), {
+              $ms: value.$ms,
+              $d: value.$d,
+              $n: value.$n,
+              $locale: value.$locale,
+            });
     };
 
     for (const name of ["add", "subtract"] as const) {

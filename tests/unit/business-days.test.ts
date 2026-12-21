@@ -446,16 +446,7 @@ describe("The weekend of the locale", () => {
 
   it("should have no business day without working days", () => {
     // NOTE: Only integers from 0 to 6 are weekdays (`1 << Infinity` is Sunday's bit, 1.5 Monday's).
-    for (const workingDays of [
-      [],
-      [-1],
-      [Number.NaN],
-      [7],
-      [1.5],
-      [Infinity],
-      <never>"x",
-      <never>5,
-    ]) {
+    for (const workingDays of [[], [-1], [Number.NaN], [7], [1.5], [Infinity]]) {
       const sample = yuga.utc("2024-05-12").locale(withConfig({ workingDays }));
 
       expect(sample.isBusinessDay()).toBe(false);
@@ -866,17 +857,10 @@ describe("never throws", () => {
     expect(chronologic.utc(8.64e15).businessDiff(chronologic.utc(-8.64e15))).toBe(142857142);
   });
 
-  it("should take any count and unit", () => {
+  it("should take any unit", () => {
     const sample = chronologic.utc("2024-05-15");
 
-    expect(sample.businessAdd(<never>0n).valueOf()).toBe(sample.valueOf());
-    expect(sample.businessAdd(<never>2n).format("YYYY-MM-DD")).toBe("2024-05-17");
-    expect(sample.businessSubtract(<never>Temporal.PlainDate.from("2024-01-01")).isValid()).toBe(
-      false
-    );
-    expect(sample.businessSubtract(<never>Symbol()).isValid()).toBe(false);
     expect(sample.businessAdd(1, <never>"fortnight").isValid()).toBe(false);
-    expect(sample.businessAdd(1, <never>Symbol()).isValid()).toBe(false);
     expect(sample.businessAdd(1, <never>"isoWeek").valueOf()).toBe(
       sample.businessAdd(1, "week").valueOf()
     );
@@ -884,13 +868,6 @@ describe("never throws", () => {
 
   it("should take any config", () => {
     const sample = chronologic.utc("2024-05-15");
-
-    for (const config of <Locale["businessDays"][]>[
-      { holidays: <never>5 },
-      { holidays: <never>"2024-05-15" },
-      { workingDays: <never>[Symbol(), 1n, "x"] },
-    ])
-      expect(() => sample.locale(withConfig(config)).businessAdd(3)).not.toThrow();
 
     // NOTE: The function is called for every day, `NaN` past 100,000 days.
     const fn = sample.locale(withConfig({ holidays: () => false }));

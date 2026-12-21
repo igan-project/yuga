@@ -57,14 +57,9 @@ export type Writable = yuga.Mutable & {
  * Checks if a value is an instance, by the marker on the prototype (see `yuga.isYuga`).
  */
 export const isYuga = (that: unknown): that is yuga.Yuga => {
-  // NOTE: An object that can't be read (a revoked proxy, a `has` trap that throws) is no instance.
-  try {
-    return (
-      !!that && typeof that === "object" && ("$isYugaClass" satisfies yuga.Fields.Marker) in that
-    );
-  } catch {
-    return false;
-  }
+  return (
+    !!that && typeof that === "object" && ("$isYugaClass" satisfies yuga.Fields.Marker) in that
+  );
 };
 
 /**
@@ -97,8 +92,7 @@ for (const [unit, name] of <[yuga.Unit.Short, yuga.Unit.Long][]>Object.entries(l
  * Whether a unit that `shortUnit` reads as a week is an ISO week (`"isoWeek"`), whose bounds start
  * on Monday rather than on the locale's `weekStart`.
  */
-export const isoWeek = (uglyUnit: string | undefined): boolean =>
-  typeof uglyUnit === "string" && /^iso/i.test(uglyUnit);
+export const isoWeek = (uglyUnit: string | undefined): boolean => /^iso/i.test(uglyUnit!);
 
 /**
  * Every known unit spelling and its short unit, read through `shortUnit` (`yuga.$.unit`).
@@ -126,18 +120,14 @@ let cached = 0;
  */
 export const shortUnit = (uglyUnit: string): yuga.Unit.Short => {
   // NOTE: perf, statements: as one expression it is 10% slower where it is inlined.
-  if (typeof uglyUnit === "string") {
-    const unit = shortUnits[uglyUnit] ?? spellings[uglyUnit];
+  const unit = shortUnits[uglyUnit] ?? spellings[uglyUnit];
 
-    if (unit !== undefined) return unit;
-  }
-
-  return slowUnit(uglyUnit);
+  return unit !== undefined ? unit : slowUnit(uglyUnit);
 };
 
 /**
  * `shortUnit` of a unit that isn't one of the spellings read before. Anything that isn't a string
- * is none (Day.js reads its string: `["day"]` is a day there), so is no unit.
+ * is none.
  *
  * NOTE: perf, `toLowerCase` allocates, the known mixed-case spellings (`Hour`, `DAYS`) are cached
  * in `spellings` once. Units can be user input, so unknown ones are never cached and the memo is
@@ -146,7 +136,7 @@ export const shortUnit = (uglyUnit: string): yuga.Unit.Short => {
 const slowUnit = (uglyUnit: string): yuga.Unit.Short => {
   // NOTE: Typed as a unit though it is `null` for none: the callers index tables of units with it,
   // where `null` is a miss, and the public `unit` util is typed with the `null`.
-  if (typeof uglyUnit !== "string") return <yuga.Unit.Short>(<unknown>null);
+  if (!uglyUnit) return <yuga.Unit.Short>(<unknown>null);
 
   const lower = uglyUnit.toLowerCase();
   // NOTE: An ISO week is a week: the same length, its bounds start on Monday (see `isoWeek`).
@@ -187,8 +177,8 @@ export const utcNames: RegExp = /^(Etc\/)?(UTC|UCT|Zulu|Universal|Greenwich|GMT[
 
 /**
  * The canonical id of a time zone (an IANA name or an offset such as `"+05:30"`), `"UTC"` for the
- * names of UTC (`"Etc/UTC"`, `"Etc/GMT"`, `"+00:00"`). `""` when the time zone is unknown (or not a
- * string), where `Temporal` and `Intl` throw: callers make an invalid instance of it.
+ * names of UTC (`"Etc/UTC"`, `"Etc/GMT"`, `"+00:00"`). `""` when the time zone is unknown, where
+ * `Temporal` and `Intl` throw: callers make an invalid instance of it.
  *
  * NOTE: Only known time zones are cached. Known ones can be user input too, in any casing
  * (`"aSiA/tOkYo"`): when the cache is full every id is dropped (the same as core's templates).
@@ -216,21 +206,13 @@ const newZoneId = (timeZone: string): string => {
 };
 
 /**
- * Any value as a number, `NaN` where `Number` throws (a symbol, an object without a primitive, a
- * `Temporal` value). A bigint is its number (`1n` is 1), the same as `add`.
+ * A number, bigint, string or object as a number (`1n` is 1, `"5"` is 5, an object without a number
+ * is `NaN`), the same as `add`.
  *
- * NOTE: perf, numbers return at once, the `try` is apart.
+ * NOTE: perf, numbers return at once.
  */
-export const toNumber = (value: unknown): number =>
-  typeof value === "number" ? value : coerce(value);
-
-const coerce = (value: unknown): number => {
-  try {
-    return Number(value);
-  } catch {
-    return NaN;
-  }
-};
+export const toNumber = (value: number | bigint | string | object | null | undefined): number =>
+  typeof value === "number" ? value : Number(value);
 
 /**
  * Clips epoch milliseconds the same as `Date` does: fractions are truncated and values outside of

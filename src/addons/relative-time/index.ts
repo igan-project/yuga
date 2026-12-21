@@ -102,23 +102,6 @@ const wordsOf = (
 };
 
 /**
- * `wordsOf`, with the options that can't be read (a revoked proxy, a trap that throws) ignored.
- */
-const wordsBetween = (
-  from: yuga.Yuga,
-  to: yuga.Yuga,
-  locale: string,
-  withoutSuffix: boolean | RelativeTimeOptions | undefined,
-  options: RelativeTimeConfig
-): string => {
-  try {
-    return wordsOf(from, to, locale, withoutSuffix, options);
-  } catch {
-    return wordsOf(from, to, locale, undefined, options);
-  }
-};
-
-/**
  * Relative time, Day.js's `relativeTime` plugin: `fromNow`, `from`, `toNow` and `to`.
  *
  * ```ts
@@ -140,16 +123,16 @@ export const relativeTime: Addon<RelativeTimeConfig | undefined, "relativeTime" 
         Class.create(Date.now(), instance.$z, instance.$l, instance.$k);
       const prototype = <yuga.Mutable<"relativeTime">>Class.prototype;
       prototype.fromNow = function (withoutSuffix) {
-        return wordsBetween(this, now(this), this.$l, withoutSuffix, wordsOptions(factory));
+        return wordsOf(this, now(this), this.$l, withoutSuffix, wordsOptions(factory));
       };
       prototype.from = function (date, withoutSuffix) {
-        return wordsBetween(this, factory(date), this.$l, withoutSuffix, wordsOptions(factory));
+        return wordsOf(this, factory(date), this.$l, withoutSuffix, wordsOptions(factory));
       };
       prototype.toNow = function (withoutSuffix) {
-        return wordsBetween(now(this), this, this.$l, withoutSuffix, wordsOptions(factory));
+        return wordsOf(now(this), this, this.$l, withoutSuffix, wordsOptions(factory));
       };
       prototype.to = function (date, withoutSuffix) {
-        return wordsBetween(factory(date), this, this.$l, withoutSuffix, wordsOptions(factory));
+        return wordsOf(factory(date), this, this.$l, withoutSuffix, wordsOptions(factory));
       };
     },
     [diff]

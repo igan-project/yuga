@@ -934,26 +934,6 @@ describe("observable", () => {
       expect(remove).toHaveBeenCalledTimes(1);
     });
 
-    it("should ignore a signal that is not one, as if none was given", () => {
-      const bad = [new AbortController(), {}, { aborted: true }, "x", 1];
-
-      for (const signal of bad) {
-        const next = vi.fn<() => void>();
-        const clock = yuga.every("second", <never>{ signal });
-        const stop = clock.subscribe(next);
-
-        vi.advanceTimersByTime(1000);
-        expect(next).toHaveBeenCalledTimes(1);
-        stop();
-
-        const once = daily(5).observe(<never>{ signal });
-        const stopOnce = once.subscribe(() => {});
-
-        stopOnce();
-      }
-      expect(vi.getTimerCount()).toBe(0);
-    });
-
     it("should make a source that never emits for an already aborted signal", async () => {
       const clock = yuga.every("second", { signal: AbortSignal.abort() });
       const next = vi.fn<() => void>();
@@ -2033,42 +2013,5 @@ describe("subscribe", () => {
         expect(day.startOf("day")).toBe("redefined");
       });
     });
-  });
-});
-
-describe("a signal that can't be read", () => {
-  it("is ignored by observe and every", () => {
-    const { proxy, revoke } = Proxy.revocable({}, {});
-
-    revoke();
-
-    const rule = yuga.recurrence("FREQ=DAILY;COUNT=2", "2024-01-01T00:00:00Z");
-    const trap = new Proxy(
-      {},
-      {
-        get() {
-          throw new Error("signal");
-        },
-      }
-    );
-
-    for (const value of [proxy, trap] as never[]) {
-      expect(() => rule.observe({ signal: value })).not.toThrow();
-      expect(() => rule.observe(value)).not.toThrow();
-      expect(() => yuga.every("day", { signal: value }).subscribe(() => {})()).not.toThrow();
-      expect(() => yuga.every("day", value)).not.toThrow();
-    }
-  });
-});
-
-describe("an observer that can't be read", () => {
-  it("does nothing when subscribed, and unsubscribes", () => {
-    const { proxy, revoke } = Proxy.revocable({ next() {} }, {});
-
-    revoke();
-
-    const stop = yuga.every("minute").subscribe(<never>proxy);
-
-    expect(() => stop()).not.toThrow();
   });
 });

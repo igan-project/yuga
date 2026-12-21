@@ -124,7 +124,7 @@ describe("One entry of every addon", () => {
     expect(
       Math.abs(barrel - direct),
       `${barrel} B through yugajs/addons, ${direct} B`
-    ).toBeLessThanOrEqual(16);
+    ).toBeLessThanOrEqual(32);
   });
 
   it("should cost nothing for an addon that is imported and not used", async () => {

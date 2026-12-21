@@ -271,19 +271,8 @@ const makeSource = <T>(
   fresh?: () => T,
   input?: AbortSignal
 ): yugaType.Source<T, T> => {
-  // NOTE: Anything that isn't a signal (an `AbortController`, `{}`) is ignored, never thrown at.
-  let signal: AbortSignal | undefined;
-  let aborted = false;
-
-  // NOTE: A signal that can't be read (a revoked proxy, a trap that throws) is ignored too.
-  try {
-    if (typeof input?.addEventListener === "function") {
-      aborted = !!input.aborted;
-      signal = input;
-    }
-  } catch {
-    signal = undefined;
-  }
+  const signal = input;
+  const aborted = !!input?.aborted;
 
   let entries: Entry<T>[] = [];
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -322,12 +311,8 @@ const makeSource = <T>(
     arm();
   };
   const listen = (method: "addEventListener" | "removeEventListener", once?: object): void => {
-    try {
-      if (once) signal?.[method]("abort", finish, once);
-      else signal?.[method]("abort", finish);
-    } catch {
-      // NOTE: A signal that stops working is no signal.
-    }
+    if (once) signal?.[method]("abort", finish, once);
+    else signal?.[method]("abort", finish);
   };
 
   /**
@@ -476,14 +461,7 @@ const makeSource = <T>(
  * `rule.observe()`, added to the `Recurrence` prototype.
  */
 const observe = function (this: yugaType.Recurrence, options?: yugaType.ObserveOptions) {
-  let signal: AbortSignal | undefined;
-
-  // NOTE: Options that can't be read (a revoked proxy, a trap that throws) have no signal.
-  try {
-    signal = options?.signal;
-  } catch {
-    // NOTE: No signal.
-  }
+  const signal = options?.signal;
 
   const source = makeSource<yugaType.Yuga>(
     () => {
@@ -684,16 +662,7 @@ export const observable: Addon<undefined, Id> = defineAddon<undefined, Id>(
     for (const key of readObservableKeys()) Object.assign(yugaClass.prototype, { [key]: self });
 
     yuga.every = (unit, options) => {
-      let zone: string | undefined;
-      let immediate: boolean | undefined;
-      let signal: AbortSignal | undefined;
-
-      // NOTE: Options that can't be read (a revoked proxy, a trap that throws) are ignored.
-      try {
-        ({ zone, immediate, signal } = options ?? {});
-      } catch {
-        // NOTE: Nothing set.
-      }
+      const { zone, immediate, signal } = options ?? {};
       const origin = zone ? yuga.tz(Date.now(), zone) : yuga();
       const now = () => yugaClass.create(Date.now(), origin.$z, origin.$l, origin.$k);
       const source = makeSource<yugaType.Yuga<Id>>(

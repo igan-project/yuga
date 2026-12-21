@@ -172,25 +172,21 @@ export const locale = (
 ): string | null => {
   let name: string | null = null;
 
-  // NOTE: A getter or a proxy trap of an object that throws registers nothing, the same as an
-  // unknown locale.
-  try {
-    if (typeof preset === "string") {
-      const key = preset.toLowerCase();
-      // NOTE: A locale object is registered under the name as given (`"en-u-ca-hebrew"` isn't
-      // `"en"`), a registered name is found as it is.
-      const found: [string, yuga.Locale] | undefined = isLocale(object)
-        ? [key, object]
-        : object == null && locales[key]
-          ? [key, locales[key]]
-          : resolve(key, object);
+  if (typeof preset === "string") {
+    const key = preset.toLowerCase();
+    // NOTE: A locale object is registered under the name as given (`"en-u-ca-hebrew"` isn't
+    // `"en"`), a registered name is found as it is.
+    const found: [string, yuga.Locale] | undefined = isLocale(object)
+      ? [key, object]
+      : object == null && locales[key]
+        ? [key, locales[key]]
+        : resolve(key, object);
 
-      if (found) locales[(name = found[0])] = found[1];
-    } else if (isLocale(preset) && typeof preset.name === "string") {
-      // NOTE: Registered lowercase, the same as names, so it's found by any casing.
-      locales[(name = preset.name.toLowerCase())] = preset;
-    }
-  } catch {}
+    if (found) locales[(name = found[0])] = found[1];
+  } else if (isLocale(preset)) {
+    // NOTE: Registered lowercase, the same as names, so it's found by any casing.
+    locales[(name = preset.name.toLowerCase())] = preset;
+  }
 
   return name;
 };

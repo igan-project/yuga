@@ -896,7 +896,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         return [$n, $ms];
       }
 
-      const prototype = typeof input === "object" && input ? Object.getPrototypeOf(input) : 0;
+      const prototype = Object.getPrototypeOf(input);
 
       if (prototype !== Object.prototype && prototype !== null) return [NaN, NaN];
 
@@ -1836,14 +1836,13 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       const normal: (number | { month: number; leap: true })[] = [];
 
       for (const item of list) {
-        const object = typeof item === "object" && item !== null;
+        const object = typeof item === "object";
         const month = object ? item.month : item;
         // NOTE: `{ month: 5, leap: false }` is the plain 5, `leap` is a boolean or unset.
         const leap = object && item.leap === true;
 
         if (
           !Number.isInteger(month) ||
-          (object && item.leap !== undefined && typeof item.leap !== "boolean") ||
           !(calendar
             ? calendar.has(month, leap, calendar.of(dayNumber(start.y, start.M, start.D))[0])
             : month >= 1 && month <= 12 && !leap)
@@ -2018,8 +2017,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       input: yugaType.RecurrenceOptions,
       strict?: boolean
     ): [options: yugaType.RecurrenceRule<Id>, f: number] => {
-      // NOTE: Not read through a `TypeError` (caught, slow to make) when there are no options.
-      const { frequency } = input ?? {};
+      const { frequency } = input;
       const name = typeof frequency === "string" ? frequency.toLowerCase() : "";
       let f = frequencies.indexOf(<(typeof frequencies)[number]>name);
 
@@ -2064,7 +2062,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         input.calendar == null
           ? undefined
           : (calendarOf(input.calendar, Yuga, factory.$.daysInMonth) ?? fail());
-      const skip = typeof input.skip === "string" ? input.skip.toLowerCase() : input.skip;
+      const skip = input.skip?.toLowerCase();
 
       if (
         (input.skip != null && skip !== "omit" && skip !== "backward" && skip !== "forward") ||
@@ -2133,13 +2131,8 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         fail();
       }
 
-      // NOTE: A list that isn't one fails here, not through a caught `TypeError` (slow to make).
       const dates = (list?: readonly yugaType.Parsable[]) =>
-        sortDates(
-          (list == null ? [] : Array.isArray(list) ? list : fail()).map((date) =>
-            instance(date, inZone)
-          )
-        );
+        sortDates((list ?? []).map((date) => instance(date, inZone)));
 
       options.dates = dates(input.dates);
       options.except = dates(input.except);
@@ -2210,18 +2203,8 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
           this.$a = this.$u ?? (options.allDay ? [1, 0] : null);
           this.$r = compile(options, f);
         } catch {
-          // NOTE: An object, so reading an option of an invalid rule doesn't throw: the one given,
-          // unless it can't be read (a revoked proxy, a trap that throws).
-          try {
-            // NOTE: The keys and the prototype are read, not the options (a getter stays unread).
-            this.options = <yugaType.RecurrenceRule<Id>>(
-              (Reflect.ownKeys(input).length >= 0 && Reflect.get(input, "constructor") !== null
-                ? input
-                : /* v8 ignore next -- @preserve */ {})
-            );
-          } catch {
-            this.options = <yugaType.RecurrenceRule<Id>>{};
-          }
+          // NOTE: The options as given (an object, so reading an option of an invalid rule doesn't throw).
+          this.options = <yugaType.RecurrenceRule<Id>>input;
         }
       }
 
@@ -2397,18 +2380,13 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
       with(options: Partial<yugaType.RecurrenceOptions>): Recurrence {
         // NOTE: An invalid rule stays invalid, the same as an invalid date.
-        try {
-          return this.$r
-            ? new Recurrence(
-                <yugaType.RecurrenceOptions>{ ...this.options, ...options },
-                undefined,
-                this.$s
-              )
-            : this;
-        } catch {
-          // NOTE: Options that can't be read (a revoked proxy, a trap that throws) change nothing.
-          return this;
-        }
+        return this.$r
+          ? new Recurrence(
+              <yugaType.RecurrenceOptions>{ ...this.options, ...options },
+              undefined,
+              this.$s
+            )
+          : this;
       }
 
       tz(zone: string, keepLocalTime?: boolean): Recurrence {
@@ -2495,11 +2473,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       humanize(options?: yugaType.RecurrenceHumanizeOptions): string {
         if (!this.$r) return "Invalid Recurrence";
 
-        try {
-          return humanize(this.options, options);
-        } catch {
-          return "Invalid Recurrence";
-        }
+        return humanize(this.options, options);
       }
     }
 
@@ -4196,12 +4170,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
     );
     // NOTE: A rule of any factory, the same as `isDuration` and `isInterval`.
     factory.isRecurrence = (value): value is yugaType.Recurrence<Id> => {
-      // NOTE: A value that can't be read (a revoked proxy, a trap that throws) is no rule.
-      try {
-        return value instanceof RuleBase;
-      } catch {
-        return false;
-      }
+      return value instanceof RuleBase;
     };
     // NOTE: `$w` is the interval addon's private hook, declared by no type.
     (<{ interval?: { $w?: (rule: object, factory: yugaType.Factory<Id>) => void } }>(

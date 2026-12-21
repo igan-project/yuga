@@ -111,8 +111,7 @@ declare module "yugajs" {
            * Merges a partial locale into a loaded locale (a locale already used, registered, or
            * `en`), so instances in it (new or existing) see the change, and returns it. Does
            * nothing (and returns `null`, where Day.js returns `undefined`) for a locale that isn't
-           * loaded, and for an update that leaves no locale (`months` that aren't a list): the
-           * locale stays as it was. No partial changes nothing.
+           * loaded.
            *
            * Objects (`formats`) are merged, anything else is replaced. Names of `Intl` locales are
            * replaced too, with plain properties.
@@ -159,9 +158,7 @@ class Data implements yuga.LocaleData<"localeData"> {
   }
 
   longDateFormat(token: string): string | null {
-    return typeof token === "string" && /^(LTS?|L{1,4})$/i.test(token)
-      ? templateFor(this.$locale, token)
-      : null;
+    return /^(LTS?|L{1,4})$/i.test(token) ? templateFor(this.$locale, token) : null;
   }
 
   meridiem(hour: number, minute: number, isLowercase: boolean): string {
@@ -197,7 +194,7 @@ Object.entries(accessors).forEach(([name, [own, long, length, token]]) => {
     // NOTE: Always a copy, a locale's list isn't handed out.
     return Array.isArray(names)
       ? [...names]
-      : this.$locale[long].map((full) => String(full).slice(0, length));
+      : this.$locale[long].map((full) => full.slice(0, length));
   };
 });
 
@@ -240,7 +237,7 @@ export const localeData: Addon<undefined, Id> = defineAddon<undefined, Id>(
     );
 
     yuga.updateLocale = (name, partial) => {
-      const key = typeof name === "string" ? name.toLowerCase() : "";
+      const key = name.toLowerCase();
       const locale = yuga.locales[key];
 
       if (!locale) return null;
@@ -256,8 +253,7 @@ export const localeData: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
       const updated = Object.defineProperties({}, descriptors);
 
-      // NOTE: No partial (or one that isn't an object) updates nothing.
-      for (const [property, value] of Object.entries(partial ?? {})) {
+      for (const [property, value] of Object.entries(partial)) {
         const own = (<typeof locale & Record<string, unknown>>locale)[property];
 
         Object.defineProperty(updated, property, {
@@ -281,15 +277,9 @@ export const localeData: Addon<undefined, Id> = defineAddon<undefined, Id>(
         }
       }
 
-      // NOTE: An update that leaves no locale (`months: 1`) is ignored, the registered one stays.
-      const result = <yuga.Locale>updated;
+      yuga.locale(key, <yuga.Locale>updated, true);
 
-      return Array.isArray(result.months) &&
-        Array.isArray(result.weekdays) &&
-        typeof result.ordinal === "function" &&
-        yuga.locale(key, <yuga.Locale>updated, true)
-        ? <yuga.Locale>updated
-        : null;
+      return <yuga.Locale>updated;
     };
   },
   [format]

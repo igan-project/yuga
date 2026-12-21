@@ -77,26 +77,21 @@ const derive = (instance: yuga.Yuga, epoch: number): yuga.Yuga =>
   classOf(instance).create(epoch, instance.$z, instance.$l, instance.$k);
 
 /**
- * The config of a call with options: the options and the parsable, the parsable alone when the
- * options can't be read (a revoked proxy, a trap that throws), `undefined` for a list (the
+ * The config of a call with options: the options and the parsable, `undefined` for a list (the
  * template).
  */
 const configOf = (options: object | null, parsable?: yuga.Parsable): yuga.Config | undefined => {
-  try {
-    if (Array.isArray(options)) return;
+  if (Array.isArray(options)) return;
 
-    // NOTE: `for...in` and not a spread, so options inherited from a prototype are read too, as
-    // Day.js reads them.
-    const config: Record<string, unknown> = {};
+  // NOTE: `for...in` and not a spread, so options inherited from a prototype are read too, as
+  // Day.js reads them.
+  const config: Record<string, unknown> = {};
 
-    for (const key in options) config[key] = (<Record<string, unknown>>options)[key];
+  for (const key in options) config[key] = (<Record<string, unknown>>options)[key];
 
-    config["parsable"] = parsable;
+  config["parsable"] = parsable;
 
-    return config;
-  } catch {
-    return { parsable };
-  }
+  return config;
 };
 
 /**
@@ -112,17 +107,12 @@ const shiftBy = (
   unit: yuga.Unit | undefined,
   sign: 1 | -1
 ): yuga.Yuga => {
-  // NOTE: An object that can't be read (a revoked proxy, a trap that throws) is an invalid date.
-  try {
-    return (
-      classOf(instance)
-        .$.handlers.get(<object>value?.constructor)
-        // NOTE: `never` is what every handler's own value type accepts (see `yuga.$.handlers`).
-        ?.add?.(instance, <never>value, sign) ?? instance.add(toNumber(value) * sign, unit)
-    );
-  } catch {
-    return derive(instance, NaN);
-  }
+  return (
+    classOf(instance)
+      .$.handlers.get(<object>value?.constructor)
+      // NOTE: `never` is what every handler's own value type accepts (see `yuga.$.handlers`).
+      ?.add?.(instance, <never>value, sign) ?? instance.add(toNumber(value) * sign, unit)
+  );
 };
 
 // NOTE: perf, the constructor's work is out of the class so the class of a factory made by `with`
@@ -540,29 +530,16 @@ prototype.year = function (this: yuga.Yuga) {
   return fieldsOf(this)[0];
 } as typeof prototype.year;
 
-// NOTE: A value that can't be read (a revoked proxy, a trap that throws) is no `Temporal.ZonedDateTime`,
-// nor is a proxy of one: it has the prototype and none of the brand, reading its zone throws.
+// NOTE: Read outside the check, without `Temporal` it throws: an instance needs it, not a value.
 const isZoned = (value: unknown): value is Temporal.ZonedDateTime => {
-  // NOTE: Read outside the `try`, without `Temporal` it throws: an instance needs it, not a value.
   const { ZonedDateTime } = Temporal;
 
-  try {
-    return value instanceof ZonedDateTime && typeof value.timeZoneId === "string";
-  } catch {
-    return false;
-  }
+  return value instanceof ZonedDateTime;
 };
 
-// NOTE: The time of a `Date`, `undefined` for anything else. A value that can't be read (a revoked
-// proxy, a trap that throws) is no `Date`, and a proxy of one is invalid (`NaN`): it has no time to
-// read.
-const dateTime = (value: yuga.Parsable): number | undefined => {
-  try {
-    return value instanceof Date ? Date.prototype.getTime.call(value) : undefined;
-  } catch {
-    return Number.NaN;
-  }
-};
+// NOTE: The time of a `Date`, `undefined` for anything else.
+const dateTime = (value: yuga.Parsable): number | undefined =>
+  value instanceof Date ? value.getTime() : undefined;
 
 // NOTE: The class of each factory, so `with` can read the addons of a factory it's given.
 const classes = new WeakMap<object, typeof Yuga>();
@@ -679,46 +656,42 @@ const make = (Class: typeof Yuga, parent?: typeof Yuga): yuga.Factory => {
   yuga.isYuga = isYuga;
 
   yuga.with = <yuga.Factory["with"]>((...args: yuga.WithEntry<never>[]) => {
-    // NOTE: Any number of addons, or `[addon, config]`. What is neither (a bare config object, the
-    // old `with(addon, config)`) is skipped by `add`: it's not a function. An entry that throws
-    // when read (a proxy) is ignored.
+    // NOTE: Any number of addons, or `[addon, config]`.
     const pairs: [Addon<never>, unknown, boolean?][] = [];
     // NOTE: The `[addon, config]` of the call win over a bare mention and over a dependency's
     // default, whatever the order, the last of one addon wins.
     const explicit = new Map<Addon<never>, unknown>();
 
-    for (const entry of args)
-      try {
-        // NOTE: A factory is its addons with their configs, in order, as if given as tuples.
-        const factory = classes.get(<object>entry);
+    for (const entry of args) {
+      // NOTE: A factory is its addons with their configs, in order, as if given as tuples.
+      const factory = classes.get(<object>entry);
 
-        if (factory) {
-          // NOTE: One without a config there (a dependency, a bare mention) is a dependency here:
-          // the config of the one installed already stays.
-          for (const [addon, config] of factory.a) {
-            pairs.push([addon, config, config === undefined]);
-            if (config !== undefined) explicit.set(addon, config);
-          }
-
-          continue;
+      if (factory) {
+        // NOTE: One without a config there (a dependency, a bare mention) is a dependency here:
+        // the config of the one installed already stays.
+        for (const [addon, config] of factory.a) {
+          pairs.push([addon, config, config === undefined]);
+          if (config !== undefined) explicit.set(addon, config);
         }
 
-        const [addon, config] = Array.isArray(entry) ? entry : [entry];
+        continue;
+      }
 
-        pairs.push([addon, config]);
-        if (Array.isArray(entry)) explicit.set(addon, config);
-      } catch {}
+      const [addon, config] = Array.isArray(entry) ? entry : [entry];
+
+      pairs.push([addon, config]);
+      if (Array.isArray(entry)) explicit.set(addon, config);
+    }
 
     const installs = [...Class.a];
     const visited = new Set<Addon<never>>();
     let changed = false;
 
     // NOTE: A dependency first, one that's installed already (with any config) stays as it is,
-    // unless the call has a config for it. It never throws: what isn't a function, a dependency
-    // list that isn't a list and an addon met twice (a cycle) are skipped.
-    // An addon's own throw reaches the caller.
+    // unless the call has a config for it. An addon met twice (a cycle) is skipped. An addon's own
+    // throw reaches the caller.
     const add = (addon: Addon<never>, config?: unknown, isDependency?: boolean) => {
-      if (typeof addon !== "function" || visited.has(addon)) return;
+      if (visited.has(addon)) return;
 
       visited.add(addon);
 
@@ -730,17 +703,8 @@ const make = (Class: typeof Yuga, parent?: typeof Yuga): yuga.Factory => {
       const at = installs.findIndex(([installed]) => installed === addon);
 
       if (at < 0) {
-        let dependencies: Addon<never>[];
-
-        // NOTE: An addon whose dependencies can't be read (a throwing getter, a revoked proxy) is
-        // skipped.
-        try {
-          dependencies = Array.isArray(addon.dependencies) ? [...addon.dependencies] : [];
-        } catch {
-          return;
-        }
-
-        for (const dependency of dependencies) add(dependency, undefined, true);
+        for (const dependency of addon.dependencies ?? [])
+          add(<Addon<never>>dependency, undefined, true);
         installs.push([addon, config]);
         changed = true;
       } else if (!isDependency && installs[at]![1] !== config) {

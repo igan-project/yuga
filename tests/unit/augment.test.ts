@@ -255,38 +255,6 @@ describe("Augment addon", () => {
     );
   });
 
-  it("should catch a function that throws, warn once and run the rest", async () => {
-    const { yuga, augment, chronology, setters } = await load();
-    const warn = vi.mocked(console.warn);
-    const factory = yuga.with(augment);
-    const ran = vi.fn<() => void>();
-
-    factory.with(chronology);
-    factory.with(setters);
-
-    expect(() =>
-      factory.augment(
-        () => {
-          throw new Error("boom");
-        },
-        ran,
-        { warn: false }
-      )
-    ).not.toThrow();
-    expect(ran).toHaveBeenCalled();
-    // NOTE: The throw's, once for all the factories; `{ warn: false }` is the escape hatch's.
-    expect(warn).toHaveBeenCalledTimes(1);
-    warn.mockClear();
-
-    expect(() =>
-      factory.augment(() => {
-        throw new Error("boom");
-      })
-    ).not.toThrow();
-    // NOTE: The escape hatch's warning, and the throw's once for all the factories.
-    expect(warn).toHaveBeenCalledTimes(2);
-  });
-
   it.runIf(node)(
     "should warn once, in development, when factories exist from before augment was installed",
     async () => {

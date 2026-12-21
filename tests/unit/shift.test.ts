@@ -16,7 +16,7 @@ import { shift } from "@/addons/shift/index.js";
 import { test } from "@fast-check/vitest";
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { stubSystemZone, unreadableValues } from "./helpers.js";
+import { stubSystemZone } from "./helpers.js";
 
 const yuga = base.with(
   bounds,
@@ -490,26 +490,17 @@ describe("Never throwing", () => {
     ["a month of the year", { year: "13-01" }],
     ["a year in other words", { year: "August 1" }],
     ["a short year", { year: "8-1" }],
-    ["a year that is a number", { year: 801 }],
     ["month 0", { month: 0 }],
     ["month 32", { month: 32 }],
     ["a month that isn't an integer", { month: 1.5 }],
-    ["a month that is text", { month: "11" }],
     ["a month of NaN", { month: NaN }],
     ["a day of 25 hours", { day: "25:00" }],
     ["a day of 60 minutes", { day: "06:60" }],
     ["a day without minutes", { day: "6" }],
-    ["a day that is a number", { day: 6 }],
     ["a week of 7", { week: 7 }],
     ["a negative week", { week: -1 }],
-    ["a week that is text", { week: "1" }],
     ["an unknown key", { quarter: 1 }],
     ["an unknown key with a shift", { year: "08-01", fiscal: true }],
-    ["a string", "08-01"],
-    ["a number", 5],
-    ["null", null],
-    ["an array", ["08-01"]],
-    ["a function", () => ({})],
   ];
 
   it.each(bad)("should be an invalid instance for %s", (_, shifts) => {
@@ -530,25 +521,6 @@ describe("Never throwing", () => {
   it("should treat omitted shifts as none", () => {
     for (const shifts of [undefined, {}, { year: undefined, month: undefined }, { day: null }])
       expect(yuga.shifted("2024-08-12", <Shifts>shifts).year()).toBe(2024);
-  });
-
-  it("should not read a throwing object", () => {
-    const hostile = {
-      get year(): string {
-        throw new Error("no");
-      },
-    };
-    const proxy = new Proxy(
-      {},
-      {
-        ownKeys() {
-          throw new Error("no");
-        },
-      }
-    );
-
-    expect(yuga.shifted("2024-08-12", hostile).isValid()).toBe(false);
-    expect(yuga.shifted("2024-08-12", <Shifts>proxy).isValid()).toBe(false);
   });
 
   it("should be invalid for invalid input and options", () => {
@@ -985,12 +957,6 @@ describe("The cached system time zone", () => {
 
 describe("Shift mutation gaps", () => {
   describe("The shifts it accepts", () => {
-    it("should not take a year or a day that isn't a string", () => {
-      expect(at("2024-08-12", { year: <never>["08-01"] }).isValid()).toBe(false);
-      expect(at("2024-08-12", { day: <never>["06:00"] }).isValid()).toBe(false);
-      expect(at("2024-08-12", { day: <never>["06:00:30"] }).isValid()).toBe(false);
-    });
-
     it("should refuse a year that doesn't start on a date of the calendar", () => {
       for (const year of ["00-01", "13-01", "01-00", "02-30", "04-31", "06-31", "12-32"])
         expect(at("2024-08-12", { year: <never>year }).isValid()).toBe(false);
@@ -1258,16 +1224,5 @@ describe("Shift mutation gaps", () => {
           .isValid()
       ).toBe(false);
     });
-  });
-});
-
-describe("a unit or amount that can't be read", () => {
-  it("makes add and subtract invalid, never throws", () => {
-    const early = yuga("2024-05-15T10:00:00Z");
-
-    for (const value of unreadableValues() as never[]) {
-      expect(early.add(1, value).isValid()).toBe(false);
-      expect(early.subtract(1, value).isValid()).toBe(false);
-    }
   });
 });

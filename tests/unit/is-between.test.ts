@@ -174,7 +174,6 @@ describe("Bad input", () => {
   it("should be false for an unknown unit, with any inclusivity", () => {
     expect(date.isBetween("2024-01-01", "2024-12-31", <never>"foo")).toBe(false);
     expect(date.isBetween("2024-01-01", "2024-12-31", <never>"foo", "[]")).toBe(false);
-    expect(date.isBetween("2024-01-01", "2024-12-31", <never>Symbol("s"), "[]")).toBe(false);
   });
 
   it("should take the units an addon compares by", () => {
@@ -183,11 +182,6 @@ describe("Bad input", () => {
     expect(date.isBetween("2010-01-01", "2019-12-31", <never>"decade", "[]")).toBe(false);
     expect(date.isBetween("2010-01-01", "2020-12-31", <never>"decade", "()")).toBe(false);
     expect(date.isBetween("2010-01-01", "2020-12-31", <never>"decade", "[]")).toBe(true);
-  });
-
-  it('should read an inclusivity that isn\'t a string as "()"', () => {
-    expect(date.isBetween("2024-05-15", "2024-12-31", undefined, <never>1)).toBe(false);
-    expect(date.isBetween("2024-01-01", "2024-12-31", undefined, <never>null)).toBe(true);
   });
 });
 

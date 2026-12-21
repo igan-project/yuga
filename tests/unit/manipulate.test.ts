@@ -737,7 +737,7 @@ describe("Manipulate", () => {
       }
 
       // NOTE: Day.js returns the same moment.
-      for (const unit of ["foo", "", Symbol(), {}]) {
+      for (const unit of ["foo", ""]) {
         expect(instance.startOf(unit as base.Unit).isValid()).toBe(false);
         expect(instance.endOf(unit as base.Unit).isValid()).toBe(false);
         expect(instance.isSame(instance, unit as base.Unit)).toBe(false);

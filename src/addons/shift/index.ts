@@ -235,75 +235,68 @@ const monthOf = (p: Params, day: number): number => {
 };
 
 /**
- * The shifts, checked, `undefined` for any that isn't valid (and for anything that isn't an object
- * of them).
+ * The shifts, checked, `undefined` for any that isn't valid.
  */
 const read = <M extends number, W extends number>(
-  shifts: yugaType.Shifts<M, W> | undefined
+  shifts: yugaType.Shifts<M, W>
 ): Params | undefined => {
-  try {
-    if (typeof shifts !== "object" || shifts === null || Array.isArray(shifts)) return undefined;
+  const { year, month, day, week, ...rest } = shifts;
 
-    const { year, month, day, week, ...rest } = shifts;
+  if (Object.keys(rest).length) return undefined;
 
-    if (Object.keys(rest).length) return undefined;
+  let yearMonth = 0;
+  let yearDate = 1;
+  let monthDate = 0;
+  let dayTime = 0;
+  let weekDay = -1;
 
-    let yearMonth = 0;
-    let yearDate = 1;
-    let monthDate = 0;
-    let dayTime = 0;
-    let weekDay = -1;
+  if (year != null) {
+    const match = YEAR.exec(<string>year);
 
-    if (year != null) {
-      const match = typeof year === "string" && YEAR.exec(year);
+    yearMonth = match ? +match[1]! - 1 : -1;
+    yearDate = match ? +match[2]! : 0;
 
-      yearMonth = match ? +match[1]! - 1 : -1;
-      yearDate = match ? +match[2]! : 0;
-
-      // NOTE: February 29th is valid (the leap year 2000 has it).
-      if (yearMonth < 0 || yearMonth > 11 || yearDate < 1 || yearDate > daysIn(2000, yearMonth))
-        return undefined;
-    }
-
-    if (month != null) {
-      if (!Number.isInteger(month) || <number>month < 1 || <number>month > 31) return undefined;
-      monthDate = <number>month;
-    } else {
-      // NOTE: Months start on the day the year does (the UK tax year's months run from the 6th), so
-      // a year is always whole months.
-      monthDate = yearDate;
-    }
-
-    if (day != null) {
-      const match = typeof day === "string" && DAY.exec(day);
-
-      if (!match || +match[1]! > 23 || +match[2]! > 59 || +(match[3] ?? 0) > 59) return undefined;
-      dayTime = ((+match[1]! * 60 + +match[2]!) * 60 + +(match[3] ?? 0)) * 1e3;
-    }
-
-    if (week != null) {
-      if (!Number.isInteger(week) || <number>week < 0 || <number>week > 6) return undefined;
-      weekDay = <number>week;
-    }
-
-    const p: Params = {
-      id: `${PREFIX}${year ?? ""}|${month ?? ""}|${day ?? ""}|${week ?? ""}`,
-      yearMonth,
-      yearDate,
-      monthDate,
-      dayTime,
-      weekDay,
-      // NOTE: Compared before the dates are clamped, so it is the same in every year.
-      first: monthDate >= yearDate ? yearMonth : yearMonth + 1,
-      named: 0,
-    };
-
-    p.named = nameOf(p, 2001) - 2001;
-
-    return p;
-  } catch {
-    return undefined;
+    // NOTE: February 29th is valid (the leap year 2000 has it).
+    if (yearMonth < 0 || yearMonth > 11 || yearDate < 1 || yearDate > daysIn(2000, yearMonth))
+      return undefined;
   }
+
+  if (month != null) {
+    if (!Number.isInteger(month) || <number>month < 1 || <number>month > 31) return undefined;
+    monthDate = <number>month;
+  } else {
+    // NOTE: Months start on the day the year does (the UK tax year's months run from the 6th), so
+    // a year is always whole months.
+    monthDate = yearDate;
+  }
+
+  if (day != null) {
+    const match = DAY.exec(day);
+
+    if (!match || +match[1]! > 23 || +match[2]! > 59 || +(match[3] ?? 0) > 59) return undefined;
+    dayTime = ((+match[1]! * 60 + +match[2]!) * 60 + +(match[3] ?? 0)) * 1e3;
+  }
+
+  if (week != null) {
+    if (!Number.isInteger(week) || <number>week < 0 || <number>week > 6) return undefined;
+    weekDay = <number>week;
+  }
+
+  const p: Params = {
+    id: `${PREFIX}${year ?? ""}|${month ?? ""}|${day ?? ""}|${week ?? ""}`,
+    yearMonth,
+    yearDate,
+    monthDate,
+    dayTime,
+    weekDay,
+    // NOTE: Compared before the dates are clamped, so it is the same in every year.
+    first: monthDate >= yearDate ? yearMonth : yearMonth + 1,
+    named: 0,
+  };
+
+  p.named = nameOf(p, 2001) - 2001;
+
+  return p;
 };
 
 /**
@@ -312,8 +305,8 @@ const read = <M extends number, W extends number>(
  */
 const cache = new Map<string, Params | undefined>();
 
-const paramsOf = (id: string): Params | undefined => {
-  if (typeof id !== "string" || !id.startsWith(PREFIX)) return undefined;
+const paramsOf = (id: string | undefined): Params | undefined => {
+  if (!id?.startsWith(PREFIX)) return undefined;
 
   let params = cache.get(id);
 

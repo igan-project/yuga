@@ -12,7 +12,7 @@ import dayjsRelativeTime from "dayjs/plugin/relativeTime.js";
 import { test } from "@fast-check/vitest";
 import * as fc from "fast-check";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { inspect, unreadableValues } from "./helpers.js";
+import { inspect } from "./helpers.js";
 import { durationInput, durationObject, wallClock } from "./arbitraries.js";
 import { checkRatio } from "./helpers.js";
 
@@ -971,13 +971,10 @@ describe("instance add / subtract with a duration (against Day.js)", () => {
   });
 });
 
-// NOTE: Arguments of every kind a caller can pass by mistake.
-const badArguments: unknown[] = [
+// NOTE: Duration inputs of every invalid kind of the declared types.
+const badInputs: unknown[] = [
   0n,
   10n ** 30n,
-  Symbol("x"),
-  Object.create(null),
-  null,
   undefined,
   NaN,
   Infinity,
@@ -987,33 +984,46 @@ const badArguments: unknown[] = [
   -8.64e15,
   "x".repeat(1e6),
   "P".repeat(1e5),
-  () => 1,
   {},
-  [],
-  [{ l: "x" }],
-  Temporal.Duration.from({ hours: 1 }),
-  Temporal.Now.instant(),
-  yuga(),
+  { hours: NaN },
+  yuga.duration(1, "hour"),
+  yuga.duration(NaN),
+];
+
+// NOTE: Strings (a unit, a locale, a template) of every invalid kind.
+const badStrings: unknown[] = ["", "x", "bogus", "x".repeat(1e6), "P".repeat(1e5), "en-", "\0"];
+
+/**
+ * Every way a duration input reaches a method of a duration (or `yuga.duration`).
+ */
+const inputCallsOf = (
+  subject: ReturnType<typeof yuga.duration>
+): ((value: unknown) => unknown)[] => [
+  (value) => yuga.duration(<never>value),
+  (value) => yuga.duration(<never>value, "day"),
+  (value) => subject.add(<never>value),
+  (value) => subject.add(<never>value, "hour"),
+  (value) => subject.subtract(<never>value, "hour"),
 ];
 
 /**
- * Every way an argument reaches a method of a duration (or `yuga.duration`).
+ * Every way a string reaches a method of a duration (or `yuga.duration`).
  */
-const callsOf = (subject: ReturnType<typeof yuga.duration>): ((value: unknown) => unknown)[] => [
-  (value) => yuga.duration(<never>value),
-  (value) => yuga.duration(<never>value, "day"),
+const stringCallsOf = (
+  subject: ReturnType<typeof yuga.duration>
+): ((value: unknown) => unknown)[] => [
   (value) => yuga.duration(1, <never>value),
   (value) => yuga.duration("2020-01-01", <never>value),
-  (value) => yuga.duration(<never>{ hours: value }),
-  (value) => subject.add(<never>value),
-  (value) => subject.add(<never>value, <never>true),
   (value) => subject.add(1, <never>value),
-  (value) => subject.subtract(<never>value, "hour"),
   (value) => subject.as(<never>value),
   (value) => subject.get(<never>value),
   (value) => subject.locale(<never>value),
-  (value) => subject.humanize(<never>value),
   (value) => subject.format(<never>value),
+];
+
+const callsOf = (subject: ReturnType<typeof yuga.duration>): ((value: unknown) => unknown)[] => [
+  ...inputCallsOf(subject),
+  ...stringCallsOf(subject),
 ];
 
 /**
@@ -1036,26 +1046,30 @@ describe("duration never throws", () => {
   // argument or the duration (1e21) takes many times as long. A long string is compared with itself
   // on the ordinary duration (its length is `linear in the length` below).
   it.each(
-    [...badArguments, yuga.duration(1, "hour"), yuga.duration(NaN)].map((value, index) => [
-      index,
-      value,
-    ])
-  )("Should not throw, or take long, for any argument of any method (%i)", (_, value) => {
-    const ordinary = typeof value === "string" && value.length > 1000 ? value : 1;
-    const runs = [
-      ...subjects.flatMap((subject) => callsOf(subject).map((call) => () => call(value))),
-      ...subjects.slice(1).flatMap(readsOf),
-    ];
+    [
+      ...badInputs.map((value) => ["input", value, inputCallsOf] as const),
+      ...badStrings.map((value) => ["string", value, stringCallsOf] as const),
+    ].map((item, index) => ({ index, item }))
+  )(
+    "Should not throw, or take long, for any argument of any method ($index)",
+    ({ item: [kind, value, of] }) => {
+      const ordinary =
+        typeof value === "string" && value.length > 1000 ? value : kind === "input" ? 1 : "hour";
+      const runs = [
+        ...subjects.flatMap((subject) => of(subject).map((call) => () => call(value))),
+        ...subjects.slice(1).flatMap(readsOf),
+      ];
 
-    checkRatio(
-      runs,
-      () => {
-        for (const call of callsOf(base!)) call(ordinary);
-        for (const read of readsOf(base!)) read();
-      },
-      5
-    );
-  });
+      checkRatio(
+        runs,
+        () => {
+          for (const call of of(base!)) call(ordinary);
+          for (const read of readsOf(base!)) read();
+        },
+        5
+      );
+    }
+  );
 
   // NOTE: One test per call, each in the default timeout.
   it.each(callsOf(yuga.duration(5_400_000)).map((call, index) => [index, call] as const))(
@@ -1071,16 +1085,8 @@ describe("duration never throws", () => {
     }
   );
 
-  it("Should be an invalid duration for values that aren't numbers", () => {
-    for (const one of [
-      yuga.duration(<never>Symbol("x"), "day"),
-      yuga.duration(<never>0n, <never>true),
-      yuga.duration("2020-01-01", Object.create(null)),
-      yuga.duration(1, Object.create(null)),
-      yuga.duration(1, <never>""),
-      yuga.duration(1, "hour").add(1, Object.create(null)),
-      yuga.duration(1, "hour").add(<never>0n, <never>true),
-    ]) {
+  it("Should be an invalid duration for an empty unit", () => {
+    for (const one of [yuga.duration(1, <never>""), yuga.duration(1, "hour").add(1, <never>"")]) {
       expect(one.valueOf()).toBeNaN();
       // NOTE: Day.js's, kept.
       expect(one.toJSON()).toBe("P0D");
@@ -1097,15 +1103,6 @@ describe("duration never throws", () => {
         .add(<never>1n, "hour")
         .as("hours")
     ).toBe(2);
-  });
-
-  it("Should keep the locale for a locale that isn't one", () => {
-    expect(
-      yuga
-        .duration(1, "day")
-        .locale(<never>1)
-        .locale()
-    ).toBe("en");
   });
 
   it("Should be NaN or invalid for an unknown unit", () => {
@@ -1224,12 +1221,16 @@ describe("duration mutation gaps", () => {
     expect(yuga.duration(Temporal.Duration.from({ nanoseconds: 2e6 })).asMilliseconds()).toBe(2);
   });
 
+  it("Should be invalid for an object with an unknown key", () => {
+    expect(yuga.duration({ bogus: 1, hours: 1 } as never).asMilliseconds()).toBeNaN();
+  });
+
   it("Should fall back to 0 for an undefined part", () => {
     expect(yuga.duration({ hours: undefined, minutes: 5 }).format("H:m")).toBe("0:5");
   });
 
   it("Should format with the default for a template that isn't a non-empty string", () => {
-    for (const template of [5, true, {}, null, "", undefined]) {
+    for (const template of ["", undefined]) {
       expect(yuga.duration(5000).format(<never>template)).toBe("0000-00-00T00:00:05");
     }
   });
@@ -1394,51 +1395,10 @@ describe("durations as data", () => {
   });
 });
 
-describe("a value that can't be read", () => {
-  it("is an invalid duration, and no duration", () => {
-    for (const value of unreadableValues() as never[]) {
-      expect(() => yuga.duration(value)).not.toThrow();
-      expect(yuga.isDuration(value)).toBe(false);
-    }
-
-    const { proxy, revoke } = Proxy.revocable({}, {});
-
-    revoke();
-    expect(yuga.duration(proxy).asMilliseconds()).toBeNaN();
-  });
-});
-
-describe("humanize options that can't be read", () => {
-  it("are ignored, and options on a prototype are honoured", () => {
+describe("humanize options", () => {
+  it("are honoured on a prototype", () => {
     const hour = yuga.duration({ hours: 1 });
 
-    // NOTE: A function is no options object, it is a truthy suffix as it was.
-    for (const value of unreadableValues() as never[]) {
-      expect(() => hour.humanize(value)).not.toThrow();
-    }
-
-    for (const value of (unreadableValues() as never[]).filter(
-      (item) => typeof item === "object"
-    )) {
-      expect(hour.humanize(value)).toBe(hour.humanize());
-    }
-
     expect(hour.humanize(Object.create({ withSuffix: true }))).toBe(hour.humanize(true));
-  });
-});
-
-describe("a proxy of a duration that can't be read", () => {
-  it("is an invalid duration, added to or subtracted from an instance, never a throw", () => {
-    const hostile = new Proxy(yuga.duration({ hours: 1 }), {
-      get() {
-        throw new Error("part");
-      },
-    });
-    const base = yuga("2024-01-01");
-
-    expect(base.add(<never>hostile).isValid()).toBe(false);
-    expect(base.subtract(<never>hostile).isValid()).toBe(false);
-    expect(Number.isNaN(+yuga.duration(<never>hostile))).toBe(true);
-    expect(Number.isNaN(+yuga.duration({ hours: 1 }).add(<never>hostile))).toBe(true);
   });
 });

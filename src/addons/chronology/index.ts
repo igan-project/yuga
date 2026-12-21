@@ -630,17 +630,15 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
      */
 
     /**
-     * Temporal's id of a calendar (`"islamicc"` is `"islamic-civil"`), `""` for an unknown one (or
-     * anything but a string, where Temporal throws). Unknown ids aren't kept.
+     * Temporal's id of a calendar (`"islamicc"` is `"islamic-civil"`), `""` for an unknown one.
+     * Unknown ids aren't kept.
      */
     const canonical = (id: string | undefined): string => {
       try {
         // NOTE: perf, nothing (most configs) isn't looked up, Temporal throws for it.
         return id
           ? calendars.known?.(<string>id)
-            ? typeof id === "string"
-              ? id.toLowerCase()
-              : ""
+            ? id.toLowerCase()
             : cached(
                 canonicals,
                 <string>id,
@@ -1283,7 +1281,7 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
     const formatBefore = previous("format");
 
     prototype.format = function (this: Instance, template?: string) {
-      const own = typeof template === "string" ? template : "";
+      const own = template || "";
 
       return idOf(this.$k) && !own
         ? Yuga.create(this.$e, this.$z, this.$l, "iso8601").format()

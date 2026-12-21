@@ -55,15 +55,10 @@ describe("Setters addon", () => {
     expect(at("2024-05-15").date(32).valueOf()).toBe(Date.UTC(2024, 5, 1));
   });
 
-  it("should give an invalid instance for an unknown unit or a value that isn't a number", () => {
+  it("should give an invalid instance for an unknown unit", () => {
     expect(
       at("2024-05-15")
         .set("bogus" as never, 1)
-        .isValid()
-    ).toBe(false);
-    expect(
-      at("2024-05-15")
-        .hour(Symbol("x") as never)
         .isValid()
     ).toBe(false);
     expect(at("garbage").hour(5).isValid()).toBe(false);

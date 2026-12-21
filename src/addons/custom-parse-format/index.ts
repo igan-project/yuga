@@ -540,20 +540,13 @@ export const customParseFormat: Addon<undefined, Id> = defineAddon<undefined, Id
         if (typeof format === "string") return parseOne(input, format, config, timeZone, context);
 
         // NOTE: The first format that parses (strictly, when asked), none is invalid (an empty list
-        // too). A format that isn't a string or a list (`true`, a number) reads nothing, the same as
-        // core without the addon, and so does an item that isn't a string.
-        // NOTE: A list that can't be read (a revoked proxy, a trap that throws) holds none.
-        try {
-          if (Array.isArray(format)) {
-            for (const item of format) {
-              const epoch =
-                typeof item === "string" ? parseOne(input, item, config, timeZone, context) : NaN;
+        // too). No format (`undefined`) reads nothing, the same as core without the addon.
+        if (Array.isArray(format)) {
+          for (const item of format) {
+            const epoch = parseOne(input, item, config, timeZone, context);
 
-              if (epoch === epoch) return epoch;
-            }
+            if (epoch === epoch) return epoch;
           }
-        } catch {
-          // NOTE: Invalid.
         }
 
         return NaN;
