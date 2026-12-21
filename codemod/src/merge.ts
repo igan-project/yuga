@@ -52,34 +52,88 @@ const importsOf = (body: Node[]) => {
 };
 
 /**
- * The addon an argument of `with(...)` names: an identifier (by its imported name), `A.name` of a
- * namespace import, either bare or as the first item of a `[addon, config]` tuple.
+ * The addon an argument of `with(...)` names: an identifier that is a value import of the addon
+ * from "yugajs/addons" (by its imported name), `A.name` of a namespace import, either bare or as
+ * the first item of a `[addon, config]` tuple. `null` when the argument makes the addon set unknown
+ * (a spread, a computed member); `undefined` when it names no addon.
  */
 const nameOf = (
   entry: Node,
-  { locals, spaces, values }: ReturnType<typeof importsOf>,
-  strict = false
-): string | undefined => {
+  { locals, spaces, values }: ReturnType<typeof importsOf>
+): string | null | undefined => {
   const item = entry.type === "ArrayExpression" ? (entry["elements"][0] as Node | null) : entry;
+  if (entry.type === "SpreadElement" || item?.type === "SpreadElement") {
+    return null;
+  }
   if (item?.type === "Identifier") {
     const imported = locals.get(item["name"] as string);
-    // NOTE: Strict: only a value import of the addon counts, not a local of the same name.
-    return strict
-      ? imported !== undefined && values.get(imported) === item["name"]
-        ? imported
-        : undefined
-      : (imported ?? (item["name"] as string));
+    return imported !== undefined && values.get(imported) === item["name"] ? imported : undefined;
   }
-  if (
-    item?.type === "MemberExpression" &&
-    !item["computed"] &&
-    item["object"]?.type === "Identifier" &&
-    spaces.has(item["object"].name as string) &&
-    item["property"]?.type === "Identifier"
-  ) {
-    return item["property"].name as string;
+  if (item?.type === "MemberExpression") {
+    if (item["computed"]) {
+      return null;
+    }
+    if (
+      item["object"]?.type === "Identifier" &&
+      spaces.has(item["object"].name as string) &&
+      item["property"]?.type === "Identifier"
+    ) {
+      return item["property"].name as string;
+    }
   }
   return undefined;
+};
+
+/**
+ * Every name a module binds at its top level.
+ */
+const boundBy = (body: Node[]): Set<string> => {
+  const names = new Set<string>();
+  const pattern = (node: Node | null | undefined): void => {
+    if (node === null || node === undefined) {
+      return;
+    }
+    if (node.type === "Identifier") {
+      names.add(node["name"] as string);
+    } else if (node.type === "ObjectPattern") {
+      for (const one of node["properties"] as Node[]) {
+        pattern(one.type === "RestElement" ? one["argument"] : one["value"]);
+      }
+    } else if (node.type === "ArrayPattern") {
+      (node["elements"] as (Node | null)[]).forEach(pattern);
+    } else if (node.type === "AssignmentPattern") {
+      pattern(node["left"]);
+    } else if (node.type === "RestElement") {
+      pattern(node["argument"]);
+    }
+  };
+  const declaration = (node: Node | null | undefined): void => {
+    if (node === null || node === undefined) {
+      return;
+    }
+    if (node.type === "VariableDeclaration") {
+      for (const one of node["declarations"] as Node[]) {
+        pattern(one["id"]);
+      }
+    } else if (node["id"]) {
+      pattern(node["id"]);
+    }
+  };
+  for (const statement of body) {
+    if (statement.type === "ImportDeclaration") {
+      for (const specifier of statement["specifiers"] as Node[]) {
+        names.add(specifier["local"].name as string);
+      }
+    } else if (
+      statement.type === "ExportNamedDeclaration" ||
+      statement.type === "ExportDefaultDeclaration"
+    ) {
+      declaration(statement["declaration"]);
+    } else {
+      declaration(statement);
+    }
+  }
+  return names;
 };
 
 const withCalls = (node: unknown, found: Node[] = []): Node[] => {
@@ -105,16 +159,20 @@ const withCalls = (node: unknown, found: Node[] = []): Node[] => {
 
 /**
  * The addons a hand-written module passes to a `with(...)` call: imported from "yugajs/addons" (by
- * their imported name) and named in the call. `undefined` when `source` can't be parsed.
+ * their imported name) and named in the call. `undefined` when `source` can't be parsed or the
+ * call's addons are unknown (a spread, a computed member).
  */
 export const addonsOf = (source: string): Set<string> | undefined => {
   try {
-    const body = parse(source.replaceAll("\r\n", "\n"));
+    const body = parse(source.replace(/^\uFEFF/, "").replaceAll("\r\n", "\n"));
     const imports = importsOf(body);
     const names = new Set<string>();
     for (const call of withCalls(body)) {
       for (const entry of call["arguments"] as Node[]) {
-        const name = nameOf(entry, imports, true);
+        const name = nameOf(entry, imports);
+        if (name === null) {
+          return undefined;
+        }
         if (name !== undefined) {
           names.add(name);
         }
@@ -130,8 +188,9 @@ export const addonsOf = (source: string): Set<string> | undefined => {
  * Adds the addons `wanted` that the `with(...)` call of a module the codemod wrote (it has the
  * `header`) lacks: appended to the first `with` call, after its entries (kept as they are, in their
  * order, with their `[addon, config]` tuples), with an import from "yugajs/addons" for each.
- * Nothing is added twice. `undefined` when `existing` isn't such a module or can't be parsed. CRLF
- * line endings are kept.
+ * Nothing is added twice. `undefined` when `existing` isn't such a module, can't be parsed, has
+ * mixed line endings, lists its addons in a way that can't be read (a spread, a computed member) or
+ * binds the name of a missing addon to something else. A BOM and CRLF line endings are kept.
  *
  * @returns The new source (`existing` itself when nothing is missing) and the addons added.
  */
@@ -139,8 +198,13 @@ export const mergeModule = (
   existing: string,
   wanted: ReadonlyMap<string, string | undefined>
 ): { source: string; added: string[] } | undefined => {
+  const bom = existing.startsWith("\uFEFF") ? "\uFEFF" : "";
   const crlf = existing.includes("\r\n");
-  const text = crlf ? existing.replaceAll("\r\n", "\n") : existing;
+  // NOTE: Mixed line endings can't be restored: such a module is left alone.
+  if (crlf && /[\r\n]/.test(existing.replaceAll("\r\n", ""))) {
+    return undefined;
+  }
+  const text = (crlf ? existing.replaceAll("\r\n", "\n") : existing).slice(bom.length);
   if (!text.startsWith(header)) {
     return undefined;
   }
@@ -173,11 +237,19 @@ export const mergeModule = (
     const present = new Set<string>();
     for (const entry of calls.flatMap((one) => one["arguments"] as Node[])) {
       const name = nameOf(entry, imports);
+      if (name === null) {
+        return undefined;
+      }
       if (name !== undefined) {
         present.add(name);
       }
     }
     const missing = [...wanted].filter(([name]) => !present.has(name));
+    // NOTE: A name taken by anything but a value import of that addon would be shadowed or clash.
+    const bound = boundBy(body);
+    if (missing.some(([name]) => bound.has(name) && imports.values.get(name) !== name)) {
+      return undefined;
+    }
     if (missing.length === 0) {
       return { source: existing, added: [] };
     }
@@ -214,7 +286,7 @@ export const mergeModule = (
       source = source.slice(0, at) + insert + source.slice(at);
     }
     return {
-      source: crlf ? source.replaceAll("\n", "\r\n") : source,
+      source: bom + (crlf ? source.replaceAll("\n", "\r\n") : source),
       added: missing.map(([name]) => name),
     };
   } catch {

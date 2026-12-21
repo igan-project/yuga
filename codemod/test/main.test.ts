@@ -259,10 +259,68 @@ export const c = dayjs().toISOString(true);
       `${top}import { format } from "yugajs/addons";\nimport type { Foo, duration } from "yugajs/addons";\nexport const yuga = base.with(format);\n`
     );
     const valued = mergeModule(
-      `${top}import type { Foo } from "yugajs/addons";\nimport { type duration, format } from "yugajs/addons";\nexport const yuga = base.with(format);\n`,
+      `${top}import type { Foo } from "yugajs/addons";\nimport { duration as d, format } from "yugajs/addons";\nexport const yuga = base.with(format);\n`,
       new Map([["duration", undefined]])
     );
-    expect(valued?.source).toContain(`{ type duration, format, duration }`);
+    expect(valued?.source).toContain(`base.with(format, d)`);
+  });
+
+  test("mergeModule leaves a module alone when a missing addon's name is taken", () => {
+    const top = `${header}\nimport { yuga as base } from "yugajs";\n`;
+    const want = new Map([["duration", undefined]]);
+    const bodies = [
+      `import { type duration, format } from "yugajs/addons";\nexport const yuga = base.with(format);\n`,
+      `import type { duration } from "yugajs/addons";\nexport const yuga = base.with();\n`,
+      `const duration = 1;\nexport const yuga = base.with();\n`,
+      `function duration() {}\nexport const yuga = base.with();\n`,
+      `class duration {}\nexport const yuga = base.with();\n`,
+      `import { duration } from "./mine";\nexport const yuga = base.with();\n`,
+      `import { format as duration } from "yugajs/addons";\nexport const yuga = base.with();\n`,
+      `import { duration } from "other";\nimport { format } from "yugajs/addons";\nexport const yuga = base.with(format);\n`,
+    ];
+    for (const body of bodies) {
+      expect(mergeModule(`${top}${body}`, want)).toBeUndefined();
+    }
+    // NOTE: A same-named identifier that isn't an addon import doesn't count as present.
+    expect(
+      addonsOf(`import { duration } from "./mine";\nexport const yuga = base.with(duration);`)
+    ).toEqual(new Set());
+  });
+
+  test("mergeModule and addonsOf don't guess at a spread or a computed addon", async () => {
+    const top = `${header}\nimport { yuga as base } from "yugajs";\nimport * as A from "yugajs/addons";\n`;
+    const want = new Map([["duration", undefined]]);
+    const spread = `${top}const more = [];\nexport const yuga = base.with(...more);\n`;
+    const computed = `${top}export const yuga = base.with(A["format"]);\n`;
+    expect(mergeModule(spread, want)).toBeUndefined();
+    expect(mergeModule(computed, want)).toBeUndefined();
+    expect(
+      addonsOf(`import { format } from "yugajs/addons";\nx.with(format, ...more);`)
+    ).toBeUndefined();
+    expect(addonsOf(`import * as A from "yugajs/addons";\nx.with(A["format"]);`)).toBeUndefined();
+
+    const root = `${folder}/hand-spread`;
+    write(root, "a.ts", dayjsFile(["duration"]));
+    write(root, "yuga.ts", spread);
+    const { out, status } = await codemod(root);
+    expect(status).toBe(1);
+    expect(out).toContain("lacks diff, bounds");
+    expect(out).toContain("duration)");
+    expect(read(`${root}/yuga.ts`)).toBe(spread);
+  });
+
+  test("mergeModule keeps a BOM", () => {
+    const source = `\uFEFF${header}\nimport { yuga as base } from "yugajs";\n\nexport const yuga = base.with();\n`;
+    const merged = mergeModule(source, new Map([["duration", undefined]]));
+    expect(merged?.source).toBe(
+      `\uFEFF${header}\nimport { yuga as base } from "yugajs";\nimport { duration } from "yugajs/addons";\n\nexport const yuga = base.with(duration);\n`
+    );
+    expect(mergeModule(merged!.source, new Map([["duration", undefined]]))?.added).toEqual([]);
+  });
+
+  test("mergeModule leaves a module with mixed line endings alone", () => {
+    const source = `${header}\r\nimport { yuga as base } from "yugajs";\n\nexport const yuga = base.with();\r\n`;
+    expect(mergeModule(source, new Map([["duration", undefined]]))).toBeUndefined();
   });
 
   test("main treats a module it can't parse as hand-written", async () => {
