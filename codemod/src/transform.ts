@@ -697,7 +697,7 @@ export default function transform(
    * (`diff`, locales of any tag, zone names).
    */
   const need = (addon: string, line: number): void => {
-    options.collect?.push({ file: file.path, line, conditional: false, addon });
+    options.collect?.push({ file: file.path, line, conditional: false, addon, needed: true });
   };
 
   /**

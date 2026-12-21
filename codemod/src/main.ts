@@ -133,7 +133,7 @@ const run = async (argv: string[], write: (text: string) => void): Promise<numbe
   // NOTE: The module is next to the first `extend` call, or where `--module` says. With no `extend`
   // it is next to the first file that uses Day.js: Day.js's core methods are addons in yugajs.
   const { installs, users } = installsOf(filesOf(positionals));
-  const first = firstInstall(installs) ?? firstInstall(users);
+  const first = firstInstall(installs.filter(({ needed }) => !needed)) ?? firstInstall(users);
   const module =
     values.module !== undefined ? resolve(values.module) : first && defaultModule(first.file);
   const built = module === undefined ? undefined : buildModule(installs, module);

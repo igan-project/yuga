@@ -198,6 +198,24 @@ export const c = dayjs().toISOString(true);
     expect(read(`${lines}/yuga.ts`)).toContain(`base.with(${core}, duration, minMax)`);
   });
 
+  test("main puts the module next to an extend, whatever the files that only need an addon", async () => {
+    const root = `${folder}/needs`;
+    write(root, "src/deep/x/a.ts", dayjsFile(["duration"]));
+    write(
+      root,
+      "src/b.ts",
+      `import dayjs from "dayjs";\nimport "dayjs/locale/ja";\nexport const d = dayjs().diff(dayjs());\n`
+    );
+    expect((await codemod(root)).status).toBe(0);
+    expect(read(`${root}/src/deep/x/yuga.ts`)).toContain("duration");
+
+    const none = `${folder}/needs-only`;
+    write(none, "deep/x/a.ts", `import dayjs from "dayjs";\nexport const d = dayjs();\n`);
+    write(none, "b.ts", `import dayjs from "dayjs";\nimport "dayjs/locale/ja";\nexport const d = dayjs();\n`);
+    expect((await codemod(none)).status).toBe(0);
+    expect(read(`${none}/yuga.ts`)).toContain("base.with(");
+  });
+
   test("main lists the configs the module dropped", async () => {
     const root = `${folder}/conflict`;
     write(root, "a.ts", dayjsFile(["relativeTime", "{ rounding: Math.floor }"]));

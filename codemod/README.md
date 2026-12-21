@@ -17,8 +17,9 @@ node codemod/src/cli.ts <paths...> [--module <path>] [--dry]
 Commit first: files are rewritten in place. `--dry` writes nothing and shows what would change.
 
 `--module <path>` (`-m`) chooses where the configured module is written, see below. Without it the
-module is `yuga.ts` next to the first `dayjs.extend` call the codemod finds (files in path order),
-or `yuga.js` when that file is JavaScript. A module that exists with other content stops the run
+module is `yuga.ts` next to the first `dayjs.extend` call the codemod finds (the shallowest file, then
+by name; a locale import or a method that needs an addon doesn't count), or, with no `extend` at
+all, next to the shallowest file that uses Day.js, or `yuga.js` when that file is JavaScript. A module that exists with other content stops the run
 before anything changes, choose another path.
 
 ### The configured module

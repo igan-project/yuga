@@ -19,6 +19,11 @@ export interface Install {
    */
   addon?: string;
   /**
+   * Not an `extend` call: an addon the code needs (a locale import, `.diff`, `offsetName`). It
+   * doesn't decide where the module goes.
+   */
+  needed?: boolean;
+  /**
    * The source of the config passed to `extend`.
    */
   config?: string;
@@ -32,7 +37,8 @@ const driveOf = /^[A-Za-z]:[\\/]/;
 const tsFile = /\.[cm]?tsx?$/;
 
 /**
- * Where the configured module goes by default: next to the first `extend` call, named `yuga.ts`
+ * Where the configured module goes by default: next to the first `extend` call (else the shallowest
+ * file that uses Day.js), named `yuga.ts`
  * (`yuga.js` when that file is JavaScript).
  */
 export const defaultModule = (file: string): string =>
