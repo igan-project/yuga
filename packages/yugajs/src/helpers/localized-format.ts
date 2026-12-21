@@ -36,6 +36,31 @@ const styles: Record<
 const sample = new Date(2000, 2, 5, 9, 7, 3);
 
 /**
+ * Where Apple's data (Safari on macOS) writes a template differently from CLDR (Chromium, Firefox,
+ * Node.js): the languages, what Apple writes and what CLDR writes. A template that already is
+ * CLDR's has no match.
+ */
+const apple: [language: RegExp, apple: RegExp, cldr: string][] = [
+  // NOTE: No space before the weekday ("2027年12月31日金曜日").
+  [/^(ja|zh)/, /日 (?=d)/, "日"],
+  // NOTE: Arabic's comma after the month, "في" between the date and the time.
+  [/^ar/, /MMMM، /, "MMMM "],
+  [/^ar/, /YYYY، (?=h)/, "YYYY في "],
+  // NOTE: A plain space before the day period, Apple writes a no-break space.
+  [/^ar/, /\u00a0(?=A)/, " "],
+  // NOTE: Hindi's day period after the time, "को" and "बजे" around it.
+  [/^hi/, /A (h+:mm(:ss)?)/, "$1 A"],
+  [/^hi/, /, (?=h)/, " को "],
+  [/^hi/, /(?<=D.*A)$/, " बजे"],
+  // NOTE: Polish has no "o" before the time, Swedish has "kl.", Vietnamese has no "ngày".
+  [/^pl/, /\[ o ]/, " "],
+  [/^sv/, /YYYY (?=H)/, "YYYY[ kl. ]"],
+  [/^vi/, /\[ ngày ]/, " "],
+  [/^vi/, /\[ngày ]/, ""],
+  [/^vi/, /\[, ngày ]/, ", "],
+];
+
+/**
  * A template out of the parts of `Intl`'s format, in the locale's order.
  *
  * NOTE: Years are 4 digits (`YYYY`) even where `dateStyle: "short"` has 2, the same as Day.js's
@@ -51,33 +76,37 @@ const derive = (name: string, token: string): string => {
 
   const hours12 = parts.some(({ type }) => type === "dayPeriod");
 
-  return parts
-    .map(({ type, value }) => {
-      const padded = value.length > 1;
+  return apple.reduce(
+    (template, [language, from, to]) =>
+      language.test(name) ? template.replace(from, to) : template,
+    parts
+      .map(({ type, value }) => {
+        const padded = value.length > 1;
 
-      switch (type) {
-        case "year":
-          return "YYYY";
-        case "month":
-          // NOTE: Month names that are numbers (Japanese's "5") are the number.
-          return dateStyle === "short" || /\d/.test(value) ? (padded ? "MM" : "M") : "MMMM";
-        case "day":
-          return padded ? "DD" : "D";
-        case "weekday":
-          return "dddd";
-        case "hour":
-          return (hours12 ? "h" : "H").repeat(padded ? 2 : 1);
-        case "minute":
-          return "mm";
-        case "second":
-          return "ss";
-        case "dayPeriod":
-          return "A";
-        default:
-          return /[a-z]/i.test(value) ? `[${value}]` : value;
-      }
-    })
-    .join("");
+        switch (type) {
+          case "year":
+            return "YYYY";
+          case "month":
+            // NOTE: Month names that are numbers (Japanese's "5") are the number.
+            return dateStyle === "short" || /\d/.test(value) ? (padded ? "MM" : "M") : "MMMM";
+          case "day":
+            return padded ? "DD" : "D";
+          case "weekday":
+            return "dddd";
+          case "hour":
+            return (hours12 ? "h" : "H").repeat(padded ? 2 : 1);
+          case "minute":
+            return "mm";
+          case "second":
+            return "ss";
+          case "dayPeriod":
+            return "A";
+          default:
+            return /[a-z]/i.test(value) ? `[${value}]` : value;
+        }
+      })
+      .join("")
+  );
 };
 
 /**

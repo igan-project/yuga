@@ -2189,8 +2189,11 @@ describe("The calendar of a locale name with other parts", () => {
     // language (not English's).
     expect(Intl.getCanonicalLocales(language)).toHaveLength(1);
     expect(new Intl.Locale(language).calendar).toBeUndefined();
+    // NOTE: Greek's months are the genitive in CLDR (Chromium, Firefox, Node.js), in Safari too.
     expect(instance.chronology("iso8601").format("dddd MMMM")).toBe(
-      `${gregorian(short, { weekday: "long" })} ${gregorian(short, { month: "long" })}`
+      `${gregorian(short, { weekday: "long" })} ${
+        short === "el" ? "Μαρτίου" : gregorian(short, { month: "long" })
+      }`
     );
     expect(instance.chronology("persian").format("dddd MMMM")).toBe(
       `${gregorian(short, { weekday: "long" })} ${intl(date.valueOf(), short, "persian", "month", { month: "long" })}`

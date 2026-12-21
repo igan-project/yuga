@@ -204,6 +204,21 @@ export const rtfOf = (name: string, auto?: boolean): Intl.RelativeTimeFormat =>
   );
 
 /**
+ * Hebrew's days as CLDR writes them: Apple's data (Safari on macOS) has "ימ׳" and "יום אחד" where
+ * CLDR has "ימים" and "יום".
+ */
+const fix = (text: string): string => text.replace("ימ׳", "ימים").replace(" אחד", "");
+
+/**
+ * The words of a day (`numeric: "auto"`) as CLDR writes them: Apple's data (Safari on macOS) joins
+ * Swedish's "i dag", "i morgon" and "i går", and has Hindi's tomorrow as "आने वाला कल" ("कल").
+ *
+ * @internal
+ */
+export const dayWord = (text: string): string =>
+  text.replace(/^i(?=dag|morgon|går)/, "i ").replace("आने वाला ", "");
+
+/**
  * The words of a count and key without the "ago" / "in", from `Intl` or the locale's own strings.
  *
  * NOTE: `Intl.RelativeTimeFormat` puts the unit inside the literal text of its parts, it can't be
@@ -244,21 +259,43 @@ const wordsOf = (
 
   const unit = intlUnits[key[0]!]!;
 
+  const isSpaced = /^(ja|tr|zh-tw)\b/i.test(name);
+
   if (!withoutSuffix) {
-    return rtfOf(name, !!numeric && numeric !== "always").format(isFuture ? amount : -amount, unit);
+    const text = dayWord(
+      rtfOf(name, !!numeric && numeric !== "always").format(isFuture ? amount : -amount, unit)
+    );
+
+    // NOTE: Apple's data (Safari on macOS) has no space between the number and the unit of
+    // Traditional Chinese ("1秒前"), CLDR has one.
+    // NOTE: Norwegian's day is "døgn" in CLDR ("for 1 døgn siden"), Apple's is "dag".
+    return /^zh-tw\b/i.test(name)
+      ? text.replace(/(\d)(?=[^\d\s])/, "$1 ")
+      : unit === "day" && /^(nb|no)\b/i.test(name)
+        ? text.replace(/\bdag(er)?\b/, "døgn")
+        : text;
   }
 
   const id = `n ${name} ${unit}`;
-
-  const parts = (<Intl.NumberFormat>(
-    (cache[id] ??= new Intl.NumberFormat(name, { style: "unit", unit, unitDisplay: "long" }))
-  )).formatToParts(amount);
-  // NOTE: Japanese long units have a space before the unit in CLDR ("2 か月", Chromium and Firefox),
-  // WebKit leaves it out ("2か月"). The other locales' are the engines' own (Chinese has none).
-  const unitText = parts.pop()!.value;
+  const format = <Intl.NumberFormat>(cache[id] ??= new Intl.NumberFormat(name, {
+    style: "unit",
+    unit,
+    unitDisplay: "long",
+  }));
+  const parts = format.formatToParts(amount);
+  // NOTE: Apple's data (Safari on macOS) differs from CLDR's (Chromium, Firefox, Node.js) in the
+  // space before the unit: Japanese and Traditional Chinese have one in CLDR ("2 か月"), Apple has
+  // none, Turkish has a plain one, Apple's is a narrow no-break space.
+  const unitText = fix(parts.pop()!.value);
   const number = parts.map((part) => part.value).join("");
 
-  return (/^ja\b/i.test(name) ? number.trimEnd() + " " : number) + unitText;
+  // NOTE: Hebrew's singular and dual forms have no number in Apple's data ("שנה", "שנתיים"), CLDR's
+  // have one ("1 שנה", "2 שנים": the plural's text, the same as for 3).
+  if (/^he\b/i.test(name) && !parts.some(({ type }) => type === "integer")) {
+    return `${amount} ${amount > 1 ? fix(format.formatToParts(3).pop()!.value) : unitText}`;
+  }
+
+  return (isSpaced ? number.trimEnd() + " " : number) + unitText;
 };
 
 /**

@@ -64,36 +64,8 @@ for (let month = 1; month <= 12; month += 1) {
   }
 }
 
-/**
- * The `Intl` data the differences below depend on. Node.js (V8), Chromium and Firefox bundle the
- * same CLDR data, WebKit uses the system's ICU, which differs between macOS and Linux (see
- * `vitest.config.ts`, the browser project).
- */
-const intlData = {
-  // NOTE: "Sept" (V8, SpiderMonkey), "Sep" (WebKit on macOS, the same as Day.js and Moment.js).
-  isSept: new Intl.DateTimeFormat("en-GB", { month: "short" }).format(new Date(2000, 8)) === "Sept",
-  // NOTE: "июн." in a date (V8, SpiderMonkey), "июня" (WebKit on macOS, the same as Day.js).
-  isShortJune:
-    new Intl.DateTimeFormat("ru", { day: "numeric", month: "short" })
-      .formatToParts(new Date(2000, 5))
-      .find(({ type }) => type === "month")?.value === "июн.",
-  // NOTE: "вс" (V8, SpiderMonkey), "Вс" (WebKit on macOS).
-  isLowercaseWeekday:
-    new Intl.DateTimeFormat("ru", { weekday: "short" }).format(new Date(2000, 0, 2)) === "вс",
-  // NOTE: "AM" (V8, SpiderMonkey, the same as Day.js), "לפ׳" (WebKit).
-  isLatinMeridiem:
-    new Intl.DateTimeFormat("he", { hour: "numeric", hour12: true })
-      .formatToParts(new Date(2000, 0, 1))
-      .find(({ type }) => type === "dayPeriod")?.value === "AM",
-};
-
 // NOTE: Templates without escaped text (Day.js's and Moment.js's `pl` don't read past it).
 const noEscapes = (template: string) => !template.includes("[");
-
-/**
- * Templates that only differ with some `Intl` data (see `intlData`).
- */
-const when = (names: string[], isDifferent: boolean) => (isDifferent ? names : []);
 
 // NOTE: Templates with a day before the month use the month names in a date (Russian's genitive).
 const templates = [
@@ -430,19 +402,9 @@ describe("locale", () => {
   });
 
   it("should read AM and PM where an engine names the day periods at midnight and noon", () => {
-    // NOTE: Apple's ICU (Safari) gives Hindi and Chinese a named period at 0:00 ("night") and at
-    // 12:00 ("noon"), and the 12-hour AM and PM marks at other hours.
+    // NOTE: Apple's ICU (Safari) gives Chinese (and Hindi) a named period at 0:00 ("night") and at
+    // 12:00 ("noon"), and the 12-hour marks at other hours.
     const original = Intl.DateTimeFormat.prototype.formatToParts;
-    // NOTE: The 12-hour marks are the engine's own data ("AM" and "PM", Apple's ICU has others).
-    const marks = [9, 15].map(
-      (hour) =>
-        original
-          .call(
-            new Intl.DateTimeFormat("hi-IN", { hour: "numeric", hour12: true }),
-            new Date(2024, 4, 15, hour)
-          )
-          .find((part) => part.type === "dayPeriod")!.value
-    );
     const spy = vi
       .spyOn(Intl.DateTimeFormat.prototype, "formatToParts")
       .mockImplementation(function (this: Intl.DateTimeFormat, date) {
@@ -457,13 +419,13 @@ describe("locale", () => {
       });
 
     try {
-      locale("hi-IN");
-      const at = (time: string) => yuga(`2024-05-15 ${time}`).locale("hi-in");
+      locale("zh-CN");
+      const at = (time: string) => yuga(`2024-05-15 ${time}`).locale("zh-cn");
 
-      expect(at("09:00").format("A")).toBe(marks[0]!.toUpperCase());
-      expect(at("00:00").format("A")).toBe(marks[0]!.toUpperCase());
-      expect(at("12:00").format("A")).toBe(marks[1]!.toUpperCase());
-      expect(at("15:00").format("a")).toBe(marks[1]!.toLowerCase());
+      expect(at("09:00").format("A")).toBe("上午");
+      expect(at("00:00").format("A")).toBe("上午");
+      expect(at("12:00").format("A")).toBe("下午");
+      expect(at("15:00").format("a")).toBe("下午");
     } finally {
       spy.mockRestore();
     }
@@ -718,10 +680,8 @@ describe("month names in a date", () => {
     expect(yuga("2024-05-15").locale("ru").format("MMM")).toBe("май");
     expect(dayjs("2024-05-15").locale(ru).format("D MMM")).toBe("15 мая");
     expect(dayjs("2024-05-15").locale(ru).format("MMM")).toBe("май");
-    // NOTE: Intl abbreviates June in a date (except WebKit on macOS, see `intlData`), Day.js doesn't.
-    expect(yuga("2024-06-15").locale("ru").format("D MMM")).toBe(
-      intlData.isShortJune ? "15 июн." : "15 июня"
-    );
+    // NOTE: Intl abbreviates June in a date (CLDR's "июн.", every engine), Day.js doesn't.
+    expect(yuga("2024-06-15").locale("ru").format("D MMM")).toBe("15 июн.");
     expect(dayjs("2024-06-15").locale(ru).format("D MMM")).toBe("15 июня");
   });
 
@@ -788,11 +748,7 @@ describe("Intl versus Day.js's locale files", () => {
   it.each([
     // NOTE: Intl's short months have a geresh (`ינו׳`), its weekdays are prefixed with "day" (`יום
     // ראשון`) and Day.js's `weekdaysMin` has a typo (`ו` rather than `ו׳`).
-    [
-      "he",
-      he,
-      ["MMM", "D MMM", "dddd", "ddd", "dd", ...when(["A", "a"], !intlData.isLatinMeridiem)],
-    ],
+    ["he", he, ["MMM", "D MMM", "dddd", "ddd", "dd"]],
     // NOTE: Day.js's ordinal is "1er".
     ["fr", fr, ["Do MMMM", "Do"]],
     // NOTE: Day.js's short names end with a period (`Jan.`, `So.`), its ordinal is "1.". Intl's short
@@ -805,13 +761,9 @@ describe("Intl versus Day.js's locale files", () => {
     // before its locale reads the template, so `Do MMMM` is nominative (`1 январь`). Intl abbreviates
     // June and July in a date (`1 июн.`, Day.js `1 июня`), its short weekdays are 2 letters (`вс`,
     // Day.js `вск`), and Day.js's meridiem is a time of day.
-    [
-      "ru",
-      ru,
-      ["Do MMMM", "D MMM", "ddd", ...when(["dd"], !intlData.isLowercaseWeekday), "A", "a"],
-    ],
+    ["ru", ru, ["Do MMMM", "D MMM", "ddd", "A", "a"]],
     // NOTE: Intl abbreviates September as "Sept".
-    ["en-gb", enGb, when(["MMM", "D MMM"], intlData.isSept)],
+    ["en-gb", enGb, ["MMM", "D MMM"]],
     // NOTE: Both use the genitive after a date (`1 stycznia`), Day.js only after `D` and a space
     // (`Do MMMM` is `1. styczeń`). Its ordinal is "1.", its short weekdays have no period (`pon`,
     // Intl `pon.`) and its minimal ones are capitalized (`Pn`, Intl `po`).
@@ -860,12 +812,9 @@ describe("Intl versus Moment.js's locale files", () => {
     // NOTE: Both use the genitive after a date (`1 января`). Intl abbreviates June and July in a date
     // (`1 июн.`, Moment.js `1 июня`), Moment.js's ordinal is "1-го" and its meridiem is a time of day
     // (`ночи`).
-    [
-      "ru",
-      ["Do MMMM", "D MMM", ...when(["ddd", "dd"], !intlData.isLowercaseWeekday), "Do", "A", "a"],
-    ],
+    ["ru", ["Do MMMM", "D MMM", "Do", "A", "a"]],
     // NOTE: Intl abbreviates September as "Sept".
-    ["en-gb", when(["MMM", "D MMM"], intlData.isSept)],
+    ["en-gb", ["MMM", "D MMM"]],
     // NOTE: Both use the genitive after a date (`1 stycznia`), Moment.js only after `D` and a space
     // (see Day.js's `pl`), its ordinal is "1.", its short weekdays have no period and its minimal ones
     // are capitalized.
@@ -1036,5 +985,52 @@ describe("core without the locales addon", () => {
     expect(intl.locale("nl", <never>{ weekStart: 3 })).toBe("nl");
     expect(locales["nl"]?.weekStart).toBe(3);
     expect(intl.locale("en")).toBe("en");
+  });
+});
+
+// NOTE: Safari on macOS has Apple's data, these are CLDR's text, the same in every engine (#444).
+const at = (iso: string, name: string, template: string) =>
+  yuga.utc(iso).locale(name).format(template);
+
+describe("the same text in every engine (#444)", () => {
+  it.each([
+    ["he", "AM", "PM"],
+    ["hi", "AM", "PM"],
+    ["nl", "A.M.", "P.M."],
+    ["nb", "A.M.", "P.M."],
+    ["el", "Π.Μ.", "Μ.Μ."],
+    ["zh", "上午", "下午"],
+  ])("should read the day period of %s as %s and %s", (name, morning, afternoon) => {
+    expect(at("2024-06-15T09:00:00", name, "A")).toBe(morning);
+    expect(at("2024-06-15T15:00:00", name, "A")).toBe(afternoon);
+    expect(at("2024-06-15T00:30:00", name, "A")).toBe(morning);
+    expect(at("2024-06-15T12:30:00", name, "A")).toBe(afternoon);
+  });
+
+  it("should write the lowercase day period of nl, nb and el with their periods", () => {
+    expect(at("2024-06-15T09:00:00", "nl", "a")).toBe("a.m.");
+    expect(at("2024-06-15T15:00:00", "nb", "a")).toBe("p.m.");
+    expect(at("2024-06-15T15:00:00", "el", "a")).toBe("μ.μ.");
+  });
+
+  it("should write the short weekdays of ru in lowercase and ar's as its long ones", () => {
+    expect(at("2027-12-31T13:05:09", "ru", "dddd ddd dd")).toBe("пятница пт пт");
+    expect(at("2027-12-31T13:05:09", "ar", "dddd ddd")).toBe("الجمعة الجمعة");
+  });
+
+  it("should write the months of el in the genitive, standalone too", () => {
+    expect(at("2027-12-31T13:05:09", "el", "MMMM")).toBe("Δεκεμβρίου");
+    expect(at("2027-12-31T13:05:09", "el", "D MMMM")).toBe("31 Δεκεμβρίου");
+  });
+
+  it("should abbreviate March, June and July of ru in a date", () => {
+    expect(at("2024-03-15", "ru", "D MMM")).toBe("15 мар.");
+    expect(at("2024-06-15", "ru", "D MMM")).toBe("15 июн.");
+    expect(at("2024-07-15", "ru", "D MMM")).toBe("15 июл.");
+    expect(at("2024-05-15", "ru", "D MMM")).toBe("15 мая");
+  });
+
+  it("should write September of en-gb as Sept", () => {
+    expect(at("2024-09-15", "en-gb", "MMM D MMM")).toBe("Sept 15 Sept");
   });
 });

@@ -33,6 +33,14 @@ executors:
       - image: mcr.microsoft.com/playwright:v1.66.1-noble
     resource_class: large
 
+  # NOTE: macOS, for the one job that runs WebKit on Apple's ICU (Safari's locale data): the Linux
+  # image's WebKit has CLDR's data, so it can't see a change in Apple's. The smallest macOS class,
+  # Apple silicon (`m4pro.medium`), nothing else needs it.
+  macos:
+    macos:
+      xcode: "26.0.0"
+    resource_class: m4pro.medium
+
 commands:
   install:
     description: "Checkout and install packages with PNPM"
@@ -289,6 +297,31 @@ jobs:
           path: packages/yugajs/test-results
       - save-vitest-results
 
+  # NOTE: Safari on macOS has Apple's locale data, yugajs writes CLDR's text in every engine (#444).
+  # This runs the browser tests in macOS WebKit, so a change in Apple's data fails here. It has no
+  # Flakiness.io upload (no context, no secret): the Linux jobs have the reports.
+  test-browser-webkit-macos:
+    executor: macos
+    steps:
+      - checkout
+      - node/install:
+          install-yarn: false
+          node-version: "26.15.1"
+      - run:
+          name: Install PNPM 📦
+          command: npm install -g "$(node -p 'require("./package.json").packageManager.split("+")[0]')"
+      - run:
+          name: Install Packages 📦
+          command: pnpm install --frozen-lockfile
+      - run:
+          name: Install WebKit 🌐
+          working_directory: packages/yugajs
+          command: pnpm exec playwright install webkit
+      - run:
+          name: Test Browser (webkit, macOS) 🧭
+          working_directory: packages/yugajs
+          command: pnpm vitest run --project="browser (webkit)"
+
   # NOTE: The tests' report and the size map, published by `deploy-reports` as soon as they're ready.
   # The benchmarks join the page later (`benchmarks`, `benchmarks-report`, `deploy-benchmarks`), the
   # page shows what it has.
@@ -458,6 +491,7 @@ workflows:
           matrix:
             parameters:
               browser: [chromium, firefox, webkit]
+      - test-browser-webkit-macos
       # NOTE: Every commit (pull requests too) publishes its reports, see `deploy-reports.sh`. After a
       # failed `test` too, its failing tests are on the page.
       - reports:
@@ -584,6 +618,9 @@ workflows:
           matrix:
             parameters:
               browser: [chromium, firefox, webkit]
+      - test-browser-webkit-macos:
+          requires:
+            - approve-fork
       - reports:
           requires:
             - build
