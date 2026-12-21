@@ -250,10 +250,10 @@ test("addons/recurrence factory types", () => {
   const dailyRule = f.recurrence("FREQ=DAILY;COUNT=3");
   const date = dailyRule.all()[0]!;
 
-  expectTypeOf(date).toEqualTypeOf<yugaType.YugaOf<"recurrence" | "inputs">>();
-  expectTypeOf(dailyRule.next()).toEqualTypeOf<yugaType.YugaOf<"recurrence" | "inputs"> | null>();
+  expectTypeOf(date).toEqualTypeOf<yugaType.Yuga<"recurrence" | "inputs">>();
+  expectTypeOf(dailyRule.next()).toEqualTypeOf<yugaType.Yuga<"recurrence" | "inputs"> | null>();
   expectTypeOf(dailyRule.between("2024-01-01", [2024, 1, 7])).toEqualTypeOf<
-    yugaType.YugaOf<"recurrence" | "inputs">[]
+    yugaType.Yuga<"recurrence" | "inputs">[]
   >();
   date.add({ days: 1 }).startOf("day").week();
   dailyRule.all().map((item) => item.set({ hour: 1 }));
@@ -268,7 +268,7 @@ test("addons/recurrence factory types", () => {
   expectTypeOf(f.recurrence.conflicts([dailyRule, dailyRule])[0]!.a).toEqualTypeOf<
     typeof dailyRule
   >();
-  expectTypeOf(dailyRule.conflicts(dailyRule).at).toEqualTypeOf<yugaType.YugaOf<
+  expectTypeOf(dailyRule.conflicts(dailyRule).at).toEqualTypeOf<yugaType.Yuga<
     "recurrence" | "inputs"
   > | null>();
   expectTypeOf(f.isRecurrence).toBeFunction();
@@ -292,7 +292,7 @@ test("addons/recurrence with interval types", () => {
 
   expectTypeOf(single).toBeArray();
   expectTypeOf(dailyRule.between(single[0]!)).toEqualTypeOf<
-    yugaType.YugaOf<"recurrence" | "interval">[]
+    yugaType.Yuga<"recurrence" | "interval">[]
   >();
   // Each addon alone, in either order.
   base.with(interval, recurrence).recurrence("FREQ=DAILY").intervals("2024-01-01", "2024-01-08");

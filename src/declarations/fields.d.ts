@@ -63,7 +63,5 @@ declare module "yugajs" {
         Fields.Mutators &
         Fields.Accessors
     > {}
-
-    export interface Yuga extends Fields {}
   }
 }

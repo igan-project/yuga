@@ -40,7 +40,7 @@ const collect = (source: base.Source<base.Yuga>) => {
  * A factory with the addons installed in the order given.
  */
 const load = (...order: ("observable" | "recurrence")[]) =>
-  <yugaType.FactoryOf<"recurrence">>(
+  <yugaType.Factory<"recurrence">>(
     (<unknown>order.reduce((factory, name) => factory.with(addons[name]), base))
   );
 

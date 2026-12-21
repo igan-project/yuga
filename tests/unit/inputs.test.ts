@@ -494,7 +494,7 @@ describe("bigint", () => {
 
 describe("without Temporal", () => {
   it("builds a factory without throwing, whose arrays and objects parse once Temporal is there", () => {
-    let factory: yugaType.FactoryOf<"inputs"> | undefined;
+    let factory: yugaType.Factory<"inputs"> | undefined;
 
     vi.stubGlobal("Temporal", undefined);
 

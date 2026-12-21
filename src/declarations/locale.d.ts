@@ -17,7 +17,11 @@ declare module "yugajs" {
      * parameters are the types of `weekStart` and `yearStart`, inferred from the object. `number`
      * (the default) accepts any number.
      */
-    export type LocaleInput<W extends number = number, Y extends number = number> = Locale & {
+    export type LocaleInput<
+      W extends number = number,
+      Y extends number = number,
+      Ids extends string = never,
+    > = Locale<Ids> & {
       weekStart?: number extends W ? number : W extends Weekday ? W : Weekday;
       yearStart?: number extends Y
         ? number
@@ -32,7 +36,7 @@ declare module "yugajs" {
      * Locales are built out of `Intl` for any BCP 47 tag, `en` is built in. Optional names fall
      * back to slicing the long ones, the same as Day.js (`"Jan"`, `"Sun"`, `"Su"`).
      */
-    export interface Locale {
+    export interface LocaleMembers {
       /**
        * The lowercase name the locale is registered under (`"en"`, `"en-gb"`).
        */
@@ -113,5 +117,13 @@ declare module "yugajs" {
        */
       invalidDate?: string;
     }
+
+    /**
+     * A locale of a factory with the addons `Ids`: the fields of a locale, plus the ones each addon
+     * adds (`relativeTime`, `calendar`, `formats`, ...). `Locale` is plain core.
+     *
+     * NOTE: Locales are shared by every factory at runtime, only the type follows the factory.
+     */
+    export type Locale<Ids extends string = never> = LocaleMembers & Kinds<Ids, "Locale">;
   }
 }

@@ -48,18 +48,18 @@ declare module "yugajs" {
            * Sets several units in the order of the object's keys (`set({ hour: 1, minute: 2 })`, no
            * value).
            */
-          set(unit: yuga.Unit | UnitValues, value?: number): yuga.YugaOf<Ids>;
+          set(unit: yuga.Unit | UnitValues, value?: number): yuga.Yuga<Ids>;
 
           /**
            * Adds several units in the order of the object's keys (`{ months: 1, days: 1 }` and `{
            * days: 1, months: 1 }` differ on January 30th).
            */
-          add(value: number | UnitValues, unit?: yuga.Unit): yuga.YugaOf<Ids>;
+          add(value: number | UnitValues, unit?: yuga.Unit): yuga.Yuga<Ids>;
 
           /**
            * Subtracts several units in the order of the object's keys.
            */
-          subtract(value: number | UnitValues, unit?: yuga.Unit): yuga.YugaOf<Ids>;
+          subtract(value: number | UnitValues, unit?: yuga.Unit): yuga.Yuga<Ids>;
         };
       };
     }

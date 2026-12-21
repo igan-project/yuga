@@ -1034,24 +1034,24 @@ const make = (Class: typeof Yuga, parent?: typeof Yuga): yuga.Factory => {
 const yuga: yuga.Factory = make(Yuga);
 
 declare namespace yuga {
-  export interface Yuga {
+  export interface YugaMembers<Ids extends string = never> extends Fields {
     /**
      * Get the current millisecond.
      */
     millisecond(): number;
-    millisecond(value: number): yuga.Yuga;
+    millisecond(value: number): Yuga<Ids>;
 
     second(): number;
-    second(value: number): yuga.Yuga;
+    second(value: number): Yuga<Ids>;
 
     minute(): number;
-    minute(value: number): yuga.Yuga;
+    minute(value: number): Yuga<Ids>;
 
     hour(): number;
-    hour(value: number): yuga.Yuga;
+    hour(value: number): Yuga<Ids>;
 
     day(): number;
-    day(value: number): yuga.Yuga;
+    day(value: number): Yuga<Ids>;
 
     /**
      * Get the ISO week of the year (weeks start on Monday, the first week contains January 4th), or
@@ -1063,19 +1063,19 @@ declare namespace yuga {
      * the same as `format("W")`.
      */
     week(): number;
-    week(value: number): yuga.Yuga;
+    week(value: number): Yuga<Ids>;
 
     date(): number;
-    date(value: number): yuga.Yuga;
+    date(value: number): Yuga<Ids>;
 
     month(): number;
-    month(value: number): yuga.Yuga;
+    month(value: number): Yuga<Ids>;
 
     quarter(): number;
-    quarter(value: number): yuga.Yuga;
+    quarter(value: number): Yuga<Ids>;
 
     year(): number;
-    year(value: number): yuga.Yuga;
+    year(value: number): Yuga<Ids>;
 
     /**
      * Creates a clone of the current `Yuga` class.
@@ -1084,7 +1084,7 @@ declare namespace yuga {
      * While `Day.js` does default to immutability, plugins such as `badMutable` allow it, `Yuga`
      * does not provide such addons.
      */
-    clone(): Yuga;
+    clone(): Yuga<Ids>;
 
     /**
      * Get the string value of the class.
@@ -1117,7 +1117,7 @@ declare namespace yuga {
      * @param { Unit } unit - The unit of the desired value to set.
      * @param { Number } value - The new value.
      */
-    set(unit: Unit, value: number): Yuga;
+    set(unit: Unit, value: number): Yuga<Ids>;
 
     /**
      * Adds an amount of a unit (milliseconds by default), Day.js's `add`.
@@ -1135,7 +1135,7 @@ declare namespace yuga {
      * @example
      *   yuga("2024-01-31").add(1, "month"); // 2024-02-29
      */
-    add(value: number, unit?: Unit): Yuga;
+    add(value: number, unit?: Unit): Yuga<Ids>;
 
     /**
      * Subtracts an amount of a unit, `add` with the value negated.
@@ -1143,7 +1143,7 @@ declare namespace yuga {
      * @example
      *   yuga("2024-03-31").subtract(1, "M"); // 2024-02-29
      */
-    subtract(value: number, unit?: Unit): Yuga;
+    subtract(value: number, unit?: Unit): Yuga<Ids>;
 
     /**
      * The start of a unit in the instance's time zone (`startOf("month")` is the 1st at 00:00).
@@ -1163,7 +1163,7 @@ declare namespace yuga {
      * NOTE: In an hour a DST gap only partly skips (Chatham, Lord Howe), the transition bounds the
      * hour, so the hour is shorter: Moment.js and Day.js floor the wall clock and add an hour.
      */
-    startOf(unit: Unit | "isoWeek"): Yuga;
+    startOf(unit: Unit | "isoWeek"): Yuga<Ids>;
 
     /**
      * The end of a unit, the start of the next one minus 1 ms (`endOf("day")` is 23:59:59.999).
@@ -1173,7 +1173,7 @@ declare namespace yuga {
      *
      * @see startOf
      */
-    endOf(unit: Unit | "isoWeek"): Yuga;
+    endOf(unit: Unit | "isoWeek"): Yuga<Ids>;
 
     /**
      * Checks if the instance is before a parsable, with a unit: if the end of the instance's unit
@@ -1181,12 +1181,12 @@ declare namespace yuga {
      *
      * NOTE: The unit is in the instance's time zone and locale (see `startOf`).
      */
-    isBefore(that: Parsable, unit?: Unit | "isoWeek"): boolean;
+    isBefore(that: Parsable<Ids>, unit?: Unit | "isoWeek"): boolean;
 
     /**
      * Checks if the instance is the same as or before a parsable (by unit, see `isBefore`).
      */
-    isSameOrBefore(that: Parsable, unit?: Unit | "isoWeek"): boolean;
+    isSameOrBefore(that: Parsable<Ids>, unit?: Unit | "isoWeek"): boolean;
 
     /**
      * Checks if the instance is the same moment as a parsable, with a unit: if the parsable is
@@ -1195,12 +1195,12 @@ declare namespace yuga {
      *
      * NOTE: The unit is in the instance's time zone and locale (see `startOf`).
      */
-    isSame(that: Parsable, unit?: Unit | "isoWeek"): boolean;
+    isSame(that: Parsable<Ids>, unit?: Unit | "isoWeek"): boolean;
 
     /**
      * Checks if the instance is the same as or after a parsable (by unit, see `isAfter`).
      */
-    isSameOrAfter(that: Parsable, unit?: Unit | "isoWeek"): boolean;
+    isSameOrAfter(that: Parsable<Ids>, unit?: Unit | "isoWeek"): boolean;
 
     /**
      * Checks if the instance is after a parsable, with a unit: if the parsable is before the start
@@ -1208,7 +1208,7 @@ declare namespace yuga {
      *
      * NOTE: The unit is in the instance's time zone and locale (see `startOf`).
      */
-    isAfter(that: Parsable, unit?: Unit | "isoWeek"): boolean;
+    isAfter(that: Parsable<Ids>, unit?: Unit | "isoWeek"): boolean;
 
     /**
      * Get the validity of the class, opposite of "Invalid Date" in the JS `Date` object.
@@ -1216,7 +1216,7 @@ declare namespace yuga {
      * NOTE: Equivalent to `!isNaN(yuga().$e)`. A type guard: after it, the Temporal conversions and
      * `toJSON` aren't `null` (see `Yuga.Valid`).
      */
-    isValid(): this is Yuga.Valid;
+    isValid(): this is Yuga.Valid<Ids>;
 
     /**
      * The difference from a parsable (now when omitted) to the instance in a unit, milliseconds by
@@ -1234,7 +1234,7 @@ declare namespace yuga {
      *
      * @param options - `true` keeps the fraction (Day.js's `float`), see `DiffOptions`.
      */
-    diff(that?: Parsable, unit?: Unit, options?: boolean | DiffOptions): number;
+    diff(that?: Parsable<Ids>, unit?: Unit, options?: boolean | DiffOptions): number;
 
     /**
      * Formats with a template, Day.js's `format` and the `Do` and `Q` tokens of its
@@ -1277,9 +1277,9 @@ declare namespace yuga {
      *   yuga("2024-05-15").locale("fr").format("dddd D MMMM"); // "mercredi 15 mai"
      */
     locale<W extends number = Weekday, Y extends number = 1 | 2 | 3 | 4 | 5 | 6 | 7>(
-      preset: string | LocaleInput<W, Y>,
-      object?: LocaleInput<W, Y>
-    ): Yuga;
+      preset: string | LocaleInput<W, Y, Ids>,
+      object?: LocaleInput<W, Y, Ids>
+    ): Yuga<Ids>;
 
     /**
      * Get the IANA time zone of the instance (the system's when it has none of its own).
@@ -1297,12 +1297,12 @@ declare namespace yuga {
      *   becomes `10:00` in Tokyo). In a wall clock the time zone repeats, the instance's offset is
      *   kept when the time zone has it (its own time zone is a no-op).
      */
-    tz(zone: string, keepLocalTime?: boolean): Yuga;
+    tz(zone: string, keepLocalTime?: boolean): Yuga<Ids>;
 
     /**
      * The same moment in UTC, `tz("UTC")`.
      */
-    utc(keepLocalTime?: boolean): Yuga;
+    utc(keepLocalTime?: boolean): Yuga<Ids>;
 
     /**
      * The same moment in the system's time zone.
@@ -1310,7 +1310,7 @@ declare namespace yuga {
      * @param keepLocalTime - Keep the wall clock rather than the moment. NOTE: A yugajs addition,
      *   mirroring `utc(true)` and `tz(zone, true)`.
      */
-    local(keepLocalTime?: boolean): Yuga;
+    local(keepLocalTime?: boolean): Yuga<Ids>;
 
     /**
      * Check if the instance is in UTC (the `"UTC"` time zone, and its names `"Etc/UTC"`,
@@ -1352,7 +1352,7 @@ declare namespace yuga {
      *   offset of a day or more, or one that isn't a number (`NaN`), is an invalid instance.
      * @param keepLocalTime - Keep the wall clock rather than the moment.
      */
-    utcOffset(offset: number | string, keepLocalTime?: boolean): Yuga;
+    utcOffset(offset: number | string, keepLocalTime?: boolean): Yuga<Ids>;
 
     /**
      * Get the number of seconds since the Unix Epoch, floored.
@@ -1427,33 +1427,44 @@ declare namespace yuga {
     valueOf(): number;
   }
 
+  /**
+   * The type of an instance. `Yuga<Ids>` is the instance of a factory with the addons `Ids` (their
+   * ids, see `AddonKinds`): core's members plus what each addon adds to an instance, and what
+   * returns an instance returns the same type. `Yuga` is plain core.
+   *
+   * NOTE: An alias of `YugaMembers` (core's members) and the kinds, since an interface can't extend
+   * what depends on the type parameter.
+   */
+  export type Yuga<Ids extends string = never> = YugaMembers<Ids> & Kinds<Ids, "Yuga">;
+
   export namespace Yuga {
     /**
      * A valid instance (`isValid()` narrows to it): the methods that are `null` only when invalid
      * aren't.
      */
-    export interface Valid extends Yuga {
+    export type Valid<Ids extends string = never> = {
       toTemporal(): Temporal.ZonedDateTime;
       toInstant(): Temporal.Instant;
       toPlainDate(): Temporal.PlainDate;
       toJSON(): string;
-    }
+      // NOTE: The overrides first: they are the overloads a call tries first.
+    } & Yuga<Ids>;
   }
 
   /**
    * The class of every instance, what an addon patches (`yugaClass.prototype`) and creates
    * instances with (`yugaClass.create`). Addons are given it, they don't have to import it.
    */
-  export interface YugaClass {
-    new (config: yuga.Config): yuga.Yuga;
+  export interface YugaClass<Ids extends string = never> {
+    new (config: yuga.Config): yuga.Yuga<Ids>;
 
-    readonly prototype: yuga.Yuga;
+    readonly prototype: yuga.Yuga<Ids>;
 
     /**
      * The factory of the class (`yuga.with`), so code that has an instance (`instance.constructor`)
      * can reach the factory it belongs to.
      */
-    readonly f: yuga.Factory;
+    readonly f: yuga.Factory<Ids>;
 
     /**
      * Creates an instance straight from epoch milliseconds (`NaN` for invalid) in a time zone
@@ -1472,7 +1483,7 @@ declare namespace yuga {
       localeName?: string,
       chronology?: string,
       temporal?: Temporal.ZonedDateTime | null
-    ): yuga.Yuga;
+    ): yuga.Yuga<Ids>;
   }
 
   export interface Config {
@@ -1509,7 +1520,12 @@ declare namespace yuga {
   /**
    * The options of `yuga(parsable, options)`, a config without the parsable.
    */
-  export type Options = Omit<Config, "parsable">;
+  /**
+   * The options of `yuga(parsable, options)` of a factory with the addons `Ids`: the fields of
+   * `Config` but the parsable, plus the ones each addon adds (their `Options` kind).
+   */
+  export type Options<Ids extends string = never> = Omit<Config, "parsable" | "chronology"> &
+    Kinds<Ids, "Options">;
 
   /**
    * The options of `diff`, a boolean is the same as `{ float }` (Day.js's third argument).
@@ -1526,7 +1542,12 @@ declare namespace yuga {
     exact?: boolean;
   }
 
-  export interface Factory {
+  export interface FactoryMembers<Ids extends string = never> {
+    /**
+     * The helpers addons are made of, see `Utils`.
+     */
+    $: Utils<Ids>;
+
     /**
      * Create an instance, now by default (see `Parsable`). Strings without a format are ISO 8601
      * and Day.js's loose `YYYY-MM-DD HH:mm:ss.SSS` in the system's time zone.
@@ -1534,7 +1555,7 @@ declare namespace yuga {
      * @example
      *   yuga("2024-05-15 10:20");
      */
-    (parsable?: Parsable): Yuga;
+    (parsable?: Parsable<Ids>): Yuga<Ids>;
     /**
      * Create an instance from a string in a format (Day.js's `customParseFormat`), and optionally
      * in a locale (for the names of months and weekdays, and the instance's locale).
@@ -1564,12 +1585,12 @@ declare namespace yuga {
      *   yuga("2024-05-15", ["DD/MM/YYYY", "YYYY-MM-DD"]);
      */
     (
-      parsable: Parsable,
+      parsable: Parsable<Ids>,
       format: string | readonly string[],
-      locale?: string | Locale,
+      locale?: string | Locale<Ids>,
       strict?: boolean
-    ): Yuga;
-    (parsable: Parsable, format: string | readonly string[], strict: boolean): Yuga;
+    ): Yuga<Ids>;
+    (parsable: Parsable<Ids>, format: string | readonly string[], strict: boolean): Yuga<Ids>;
     /**
      * Create an instance with options, Day.js's `dayjs(date, { utc, locale })`.
      *
@@ -1579,7 +1600,7 @@ declare namespace yuga {
      * @example
      *   yuga("2024-05-15", { locale: "es" });
      */
-    (parsable: Parsable, options: Options): Yuga;
+    (parsable: Parsable<Ids>, options: Options<Ids>): Yuga<Ids>;
 
     /**
      * Check if a value is an `Yuga` class.
@@ -1589,7 +1610,7 @@ declare namespace yuga {
     /**
      * Create a Yuga object from a Unix timestamp, 10 digits, seconds since the Unix Epoch.
      */
-    unix(value: number | bigint): Yuga;
+    unix(value: number | bigint): Yuga<Ids>;
 
     /**
      * Create an instance in a time zone (Day.js's `dayjs.tz`): wall-clock values (strings without
@@ -1603,11 +1624,11 @@ declare namespace yuga {
      *   as the `zone` option.
      */
     tz: {
-      (parsable: Parsable, zone?: string): Yuga;
+      (parsable: Parsable<Ids>, zone?: string): Yuga<Ids>;
       /**
        * A string in a format, read in the time zone. Needs `yugajs/addons/custom-parse-format`.
        */
-      (parsable: Parsable, format: string, zone: string): Yuga;
+      (parsable: Parsable<Ids>, format: string, zone: string): Yuga<Ids>;
       /**
        * The system's time zone id (`"America/New_York"`). It is read once, and the fields of
        * instances in the system's time zone come from it. Changing `TZ` at runtime isn't supported
@@ -1640,11 +1661,11 @@ declare namespace yuga {
      * formats, needs `yugajs/addons/custom-parse-format`.
      */
     utc(
-      parsable?: Parsable,
+      parsable?: Parsable<Ids>,
       format?: string | readonly string[],
-      locale?: string | Locale | boolean,
+      locale?: string | Locale<Ids> | boolean,
       strict?: boolean
-    ): Yuga;
+    ): Yuga<Ids>;
 
     /**
      * Get the global locale's name (`"en"`).
@@ -1662,33 +1683,33 @@ declare namespace yuga {
      * too), another tag is unknown after that. Locales registered with an object aren't limited.
      */
     locale<W extends number = Weekday, Y extends number = 1 | 2 | 3 | 4 | 5 | 6 | 7>(
-      preset: string | LocaleInput<W, Y>,
-      object?: LocaleInput<W, Y>
+      preset: string | LocaleInput<W, Y, Ids>,
+      object?: LocaleInput<W, Y, Ids>
     ): string;
     /**
      * Resolve (and register) a locale without setting the global one, its name or `null` when
      * unknown (an invalid or unsupported tag, or one past the 512 built out of `Intl`).
      */
     locale<W extends number = Weekday, Y extends number = 1 | 2 | 3 | 4 | 5 | 6 | 7>(
-      preset: string | LocaleInput<W, Y>,
-      object: LocaleInput<W, Y> | undefined,
+      preset: string | LocaleInput<W, Y, Ids>,
+      object: LocaleInput<W, Y, Ids> | undefined,
       isLocal: true
     ): string | null;
 
     /**
      * Every registered locale, keyed by name (built-in `en`, and every locale resolved so far).
      */
-    locales: Record<string, Locale>;
+    locales: Record<string, Locale<Ids>>;
 
     /**
      * Day.js's name of `locales`.
      */
-    Ls: Record<string, Locale>;
+    Ls: Record<string, Locale<Ids>>;
 
     /**
      * The built-in English locale (Day.js's `en`).
      */
-    en: Locale;
+    en: Locale<Ids>;
 
     /**
      * A new factory with addons installed, the factory it's called on is left as it is, and calls
@@ -1712,9 +1733,19 @@ declare namespace yuga {
     with<T = never, Added extends string = never>(
       addon: Addon<T, Added>,
       ...args: yuga.ConfigArgs<T>
-    ): FactoryOf<Added>;
-    with<Added extends string = never>(...addons: Addon<undefined, Added>[]): FactoryOf<Added>;
+    ): Factory<Ids | Added>;
+    with<Added extends string = never>(...addons: Addon<undefined, Added>[]): Factory<Ids | Added>;
   }
+
+  /**
+   * The type of a factory. `Factory<Ids>` is the factory with the addons `Ids` installed (the
+   * result of `base.with(a, b)`): core's members plus what each addon adds to a factory, and the
+   * instances, rules and durations it makes are of the same type. `Factory` is plain core.
+   *
+   * NOTE: An alias of `FactoryMembers` (core's members) and the kinds, since an interface can't
+   * extend what depends on the type parameter.
+   */
+  export type Factory<Ids extends string = never> = FactoryMembers<Ids> & Kinds<Ids, "Factory">;
 
   /**
    * The config argument of `yuga.with` for an addon with a config of `T`: none for `undefined`
@@ -1758,7 +1789,9 @@ declare namespace yuga {
     instant: Temporal.Instant;
   }
 
-  export type Parsable = ExpandableParsable[keyof ExpandableParsable];
+  export type Parsable<Ids extends string = never> =
+    | ExpandableParsable[keyof ExpandableParsable]
+    | Inputs<Ids>;
 
   /**
    * Units are case-insensitive (`"Year"`, `"MONTHS"`), except the short `D` (date) and `M` (month).
@@ -1812,9 +1845,12 @@ declare namespace yuga {
    * ```
    *
    * Declaring the entry adds no member to any type: a factory merges the entries of its own ids
-   * only. An entry says which value it extends by the kind: `Yuga`, `Factory`, `Recurrence`
-   * (members merged into the type, which may use `Ids` to name the factory's own types) and `Input`
-   * (a union member of what `yuga()` parses).
+   * only. An entry says which value it extends by the kind: `Yuga`, `Factory`, `Recurrence`,
+   * `Duration`, `Interval`, `Options` (the options of `yuga(parsable, options)`), `Locale` (fields of
+   * a locale object) and `Utils` (members merged into
+   * the type, which may use `Ids` to name the factory's own types), and `Input` (a union member of
+   * what `yuga()` parses). A member that needs another addon is gated on its id:
+   * `"recurrence" extends Ids ? { ... } : {}`.
    */
   // oxlint-disable-next-line typescript/no-empty-object-type
   export interface AddonKinds<Ids extends string> {}
@@ -1829,7 +1865,7 @@ declare namespace yuga {
    * The members of one kind of value (`"Yuga"`, `"Factory"`, `"Recurrence"`) that the addons `Ids`
    * add, merged (an empty object for the addons that add none).
    */
-  export type KindOf<Ids extends string, Kind extends string> = UnionToIntersection<
+  export type Kinds<Ids extends string, Kind extends string> = UnionToIntersection<
     {
       [I in Ids]: I extends keyof AddonKinds<Ids>
         ? AddonKinds<Ids>[I] extends Record<Kind, infer Members>
@@ -1846,7 +1882,7 @@ declare namespace yuga {
   /**
    * The extra values `yuga()` parses with the addons `Ids` (their `Input` kind), `never` for none.
    */
-  export type InputOf<Ids extends string> = {
+  export type Inputs<Ids extends string> = {
     [I in Ids]: I extends keyof AddonKinds<Ids>
       ? AddonKinds<Ids>[I] extends Record<"Input", infer Input>
         ? Input
@@ -1854,101 +1890,6 @@ declare namespace yuga {
       : never;
   }[Ids];
 
-  /**
-   * Everything a factory with the addons `Ids` parses.
-   */
-  export type ParsableOf<Ids extends string> = Parsable | InputOf<Ids>;
-
-  /**
-   * The type of an instance of a factory with the addons `Ids`: core's, plus the `Yuga` kind of
-   * each addon. Without addons it is `Yuga`.
-   */
-  export type YugaOf<Ids extends string> = [Ids] extends [never]
-    ? Yuga
-    : YugaFor<Ids> & Yuga & KindOf<Ids, "Yuga">;
-
-  /**
-   * The type of a factory with the addons `Ids` (`base.with(a, b)`). Without addons it is
-   * `Factory`.
-   */
-  export type FactoryOf<Ids extends string> = [Ids] extends [never]
-    ? Factory
-    : FactoryFor<Ids> & Factory & KindOf<Ids, "Factory">;
-
-  /**
-   * Core's methods whose types depend on the factory: the ones that return an instance, or take
-   * what `yuga()` parses. `YugaOf` puts it before `Yuga`, so these signatures are the ones overload
-   * resolution tries first.
-   *
-   * NOTE: Keep it in step with `Yuga`.
-   */
-  export interface YugaFor<Ids extends string> {
-    millisecond(value: number): YugaOf<Ids>;
-    second(value: number): YugaOf<Ids>;
-    minute(value: number): YugaOf<Ids>;
-    hour(value: number): YugaOf<Ids>;
-    day(value: number): YugaOf<Ids>;
-    week(value: number): YugaOf<Ids>;
-    date(value: number): YugaOf<Ids>;
-    month(value: number): YugaOf<Ids>;
-    quarter(value: number): YugaOf<Ids>;
-    year(value: number): YugaOf<Ids>;
-    clone(): YugaOf<Ids>;
-    set(unit: Unit, value: number): YugaOf<Ids>;
-    add(value: number, unit?: Unit): YugaOf<Ids>;
-    subtract(value: number, unit?: Unit): YugaOf<Ids>;
-    startOf(unit: Unit | "isoWeek"): YugaOf<Ids>;
-    endOf(unit: Unit | "isoWeek"): YugaOf<Ids>;
-    locale<W extends number = Weekday, Y extends number = 1 | 2 | 3 | 4 | 5 | 6 | 7>(
-      preset: string | LocaleInput<W, Y>,
-      object?: LocaleInput<W, Y>
-    ): YugaOf<Ids>;
-    tz(zone: string, keepLocalTime?: boolean): YugaOf<Ids>;
-    utc(keepLocalTime?: boolean): YugaOf<Ids>;
-    local(keepLocalTime?: boolean): YugaOf<Ids>;
-    utcOffset(offset: number | string, keepLocalTime?: boolean): YugaOf<Ids>;
-    isBefore(that: ParsableOf<Ids>, unit?: Unit | "isoWeek"): boolean;
-    isSameOrBefore(that: ParsableOf<Ids>, unit?: Unit | "isoWeek"): boolean;
-    isSame(that: ParsableOf<Ids>, unit?: Unit | "isoWeek"): boolean;
-    isSameOrAfter(that: ParsableOf<Ids>, unit?: Unit | "isoWeek"): boolean;
-    isAfter(that: ParsableOf<Ids>, unit?: Unit | "isoWeek"): boolean;
-    diff(that?: ParsableOf<Ids>, unit?: Unit, options?: boolean | DiffOptions): number;
-  }
-
-  /**
-   * Core's factory members whose types depend on the factory (see `YugaFor`).
-   *
-   * NOTE: Keep it in step with `Factory`.
-   */
-  export interface FactoryFor<Ids extends string> {
-    (parsable?: ParsableOf<Ids>): YugaOf<Ids>;
-    (
-      parsable: ParsableOf<Ids>,
-      format: string | readonly string[],
-      locale?: string | Locale,
-      strict?: boolean
-    ): YugaOf<Ids>;
-    (parsable: ParsableOf<Ids>, format: string | readonly string[], strict: boolean): YugaOf<Ids>;
-    (parsable: ParsableOf<Ids>, options: Options): YugaOf<Ids>;
-    unix(value: number | bigint): YugaOf<Ids>;
-    tz: {
-      (parsable: ParsableOf<Ids>, zone?: string): YugaOf<Ids>;
-      (parsable: ParsableOf<Ids>, format: string, zone: string): YugaOf<Ids>;
-    };
-    utc(
-      parsable?: ParsableOf<Ids>,
-      format?: string | readonly string[],
-      locale?: string | Locale | boolean,
-      strict?: boolean
-    ): YugaOf<Ids>;
-    with<T = never, Added extends string = never>(
-      addon: Addon<T, Added>,
-      ...args: ConfigArgs<T>
-    ): FactoryOf<Ids | Added>;
-    with<Added extends string = never>(
-      ...addons: Addon<undefined, Added>[]
-    ): FactoryOf<Ids | Added>;
-  }
 }
 
 /**
@@ -1956,7 +1897,7 @@ declare namespace yuga {
  * arguments and lists the addons it needs (the brand of the `Addon` type exists in types only).
  */
 export const defineAddon = <TConfig, Ids extends string = never>(
-  addon: (config: TConfig, Class: yuga.YugaClass, factory: yuga.FactoryOf<Ids>) => void,
+  addon: (config: TConfig, Class: yuga.YugaClass<Ids>, factory: yuga.Factory<Ids>) => void,
   dependencies?: readonly Addon<never, Ids>[]
 ): Addon<TConfig, Ids> =>
   <Addon<TConfig, Ids>>(<unknown>(dependencies ? Object.assign(addon, { dependencies }) : addon));

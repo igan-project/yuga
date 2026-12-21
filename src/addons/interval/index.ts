@@ -260,8 +260,8 @@ declare module "yugajs" {
            * @param inclusive - The ends count too (an interval that only touches the range is in).
            */
           intervals(
-            from: yugaType.ParsableOf<Ids>,
-            to: yugaType.ParsableOf<Ids>,
+            from: yugaType.Parsable<Ids>,
+            to: yugaType.Parsable<Ids>,
             inclusive?: boolean
           ): Interval[];
           /**
@@ -274,7 +274,7 @@ declare module "yugajs" {
            * at its end is out. An occurrence that starts before the range and lasts into it isn't
            * one, see `intervals()`.
            */
-          between(range: Interval, inclusive?: boolean): yugaType.YugaOf<Ids>[];
+          between(range: Interval, inclusive?: boolean): yugaType.Yuga<Ids>[];
         };
       };
     }
@@ -1112,7 +1112,7 @@ const rangeOf = (a: unknown, b: unknown, c: unknown): [unknown, unknown, unknown
 type Bounded = (a: unknown, b: unknown, start: boolean, end: boolean) => yugaType.Yuga[];
 
 const wire = (rule: object, factory: yugaType.Factory): void => {
-  const proto = <yugaType.RecurrenceOf<"interval">>rule;
+  const proto = <yugaType.Recurrence<"interval">>rule;
   proto.between = <never>function (this: yugaType.Recurrence, a: unknown, b: unknown, c: unknown) {
     const [from, to, inclusive] = rangeOf(a, b, c);
     // NOTE: An interval is half-open (`contains`) unless `inclusive` is given: its start is in, its

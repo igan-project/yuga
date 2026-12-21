@@ -26,7 +26,7 @@ const addons = {
   customParseFormat,
 };
 
-let yuga = <yugaType.FactoryOf<"inputs">>(<unknown>root);
+let yuga = <yugaType.Factory<"inputs">>(<unknown>root);
 
 /**
  * An addon installed on the current factory itself, after what is set on it.
@@ -39,7 +39,7 @@ const direct = (addon: Addon<undefined>): void =>
  */
 const install = (order: readonly Name[]): void => {
   // NOTE: Always a new factory, so the hooks a test sets are its own.
-  yuga = <yugaType.FactoryOf<"inputs">>(<unknown>root.with(
+  yuga = <yugaType.Factory<"inputs">>(<unknown>root.with(
     defineAddon<undefined>(() => {}),
     ...order.map((name) => addons[name])
   ));
