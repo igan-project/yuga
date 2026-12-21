@@ -4,7 +4,7 @@
 // well-formed tag) in some places and English in others.
 import { format } from "@/addons/format/index.js";
 import { decimalsOf } from "@/addons/locales/decimals.js";
-import { intlName } from "@/addons/locales/intl-name.js";
+import { hasIntlData, intlName } from "@/addons/locales/intl-name.js";
 import { businessDays } from "@/addons/business-days/index.js";
 import { chronology } from "@/addons/chronology/index.js";
 import { calendar } from "@/addons/calendar/index.js";
@@ -27,7 +27,7 @@ const yuga = base.with(
   duration,
   durationFormat,
   interval,
-  parseFormat
+  parseFormat,
 );
 
 afterEach(() => {
@@ -35,7 +35,12 @@ afterEach(() => {
   yuga.locale("en");
 });
 
-const constructors = ["DateTimeFormat", "RelativeTimeFormat", "NumberFormat", "DurationFormat"];
+const constructors = [
+  "DateTimeFormat",
+  "RelativeTimeFormat",
+  "NumberFormat",
+  "DurationFormat",
+];
 
 /**
  * The locales given to `Intl`'s constructors while `run` runs (its formatters are built then, each
@@ -45,12 +50,14 @@ const tagsOf = (run: () => void): unknown[] => {
   const tags: unknown[] = [];
 
   for (const name of constructors) {
-    const original = (<Record<string, new (...args: unknown[]) => unknown>>(<unknown>Intl))[name]!;
+    const original = (<Record<string, new (...args: unknown[]) => unknown>>(
+      (<unknown>Intl)
+    ))[name]!;
 
-    vi.spyOn(<Record<string, () => unknown>>(<unknown>Intl), name).mockImplementation(function (
-      locales: unknown,
-      options: unknown
-    ) {
+    vi.spyOn(
+      <Record<string, () => unknown>>(<unknown>Intl),
+      name,
+    ).mockImplementation(function (locales: unknown, options: unknown) {
       tags.push(locales);
 
       return new original(locales, options);
@@ -119,7 +126,9 @@ describe("a custom locale in every addon", () => {
       const run = (target: Record<string, unknown>, name: string) => {
         const local = date.locale(name);
 
-        target["interval"] = yuga.interval(local, local.add(2, "day")).formatRange();
+        target["interval"] = yuga
+          .interval(local, local.add(2, "day"))
+          .formatRange();
         target["duration"] = yuga
           .duration(5_400_000)
           .locale(name)
@@ -153,25 +162,34 @@ describe("a custom locale in every addon", () => {
     const french = { ...yuga.en, name: `fr-x-${name}` };
 
     yuga.locale(french, undefined, true);
-    for (const constructor of ["DurationFormat", "NumberFormat", "RelativeTimeFormat"] as const) {
+    for (const constructor of [
+      "DurationFormat",
+      "NumberFormat",
+      "RelativeTimeFormat",
+    ] as const) {
       vi.spyOn(
-        <{ supportedLocalesOf: (locales: unknown) => string[] }>Intl[constructor],
-        "supportedLocalesOf"
+        <{ supportedLocalesOf: (locales: unknown) => string[] }>(
+          Intl[constructor]
+        ),
+        "supportedLocalesOf",
       ).mockImplementation((locales) =>
-        [locales].flat().filter((tag): tag is string => tag === "en")
+        [locales].flat().filter((tag): tag is string => tag === "en"),
       );
     }
 
     const tags = tagsOf(() => {
-      yuga.duration(5_400_000).locale(french.name).toLocaleString({ style: "long" });
+      yuga
+        .duration(5_400_000)
+        .locale(french.name)
+        .toLocaleString({ style: "long" });
       yuga.duration(1_234_567_000).locale(french.name).format("s", 0);
       yuga.utc("2024-05-15").locale(french.name).from(yuga.utc("2024-05-16"));
     });
 
     expect(tags).not.toContain(french.name);
-    expect(yuga.utc("2024-05-15").locale(french.name).from(yuga.utc("2024-05-16"))).toBe(
-      "a day ago"
-    );
+    expect(
+      yuga.utc("2024-05-15").locale(french.name).from(yuga.utc("2024-05-16")),
+    ).toBe("a day ago");
   });
 
   it("should read the weekend of a custom locale as en's", () => {
@@ -202,6 +220,17 @@ describe("intlName numbering systems", () => {
     ["ur-IN", "ur-IN-u-nu-arabext"],
     ["ur", "ur"],
     ["bn-u-nu-latn", "bn-u-nu-latn"],
+    ["bn-u-ca-gregory", "bn-u-ca-gregory-nu-beng"],
+    ["mr-u-hc-h23", "mr-u-hc-h23-nu-deva"],
+    ["ur-IN-u-ca-gregory", "ur-IN-u-ca-gregory-nu-arabext"],
+    ["bn-u-ca-gregory-nu-latn", "bn-u-ca-gregory-nu-latn"],
+    ["bn-u-nu-latn-ca-gregory", "bn-u-nu-latn-ca-gregory"],
+    ["bn-u-attr", "bn-u-attr-nu-beng"],
+    ["bn-u-ca-gregory-x-private", "bn-u-ca-gregory-nu-beng-x-private"],
+    ["bn-x-private", "bn-u-nu-beng-x-private"],
+    ["bn-Unkn", "bn-Unkn-u-nu-beng"],
+    ["bn-t-en-u-ca-gregory", "bn-t-en-u-ca-gregory-nu-beng"],
+    ["ur-u-ca-gregory", "ur-u-ca-gregory"],
     ["en", "en"],
   ])("should give Intl %s as %s", (name, expected) => {
     expect(intlName(name)).toBe(expected);
@@ -211,6 +240,21 @@ describe("intlName numbering systems", () => {
     expect(new Intl.NumberFormat(intlName("bn")).format(2)).toBe("২");
     expect(new Intl.NumberFormat(intlName("mr")).format(2)).toBe("२");
     expect(new Intl.NumberFormat(intlName("ur-IN")).format(2)).toBe("۲");
+  });
+});
+
+describe("hasIntlData", () => {
+  it.each([
+    ["en-US", true],
+    ["zh-Hant", true],
+    ["fa-IR-u-ca-persian", true],
+    ["bn-u-ca-gregory", true],
+    ["x-custom", false],
+    ["e", false],
+    ["", false],
+    ["en_US", false],
+  ])("should be whether Intl has data for %s", (name, expected) => {
+    expect(hasIntlData(name)).toBe(expected);
   });
 });
 
