@@ -53,7 +53,7 @@ declare module "yugajs" {
            * @param { Unit } unit - The unit of the desired value to set.
            * @param { Number } value - The new value.
            */
-          set(unit: yuga.Unit, value: number): yuga.Yuga<Ids>;
+          set(unit: yuga.Unit.Of<Ids>, value: number): yuga.Yuga<Ids>;
 
           /**
            * The same moment in a fixed offset from UTC, DST doesn't apply to it. Without an offset

@@ -1399,6 +1399,35 @@ declare namespace yuga {
     export type Plural = `${Long}s`;
 
     export type Loose = Capitalize<Long | Plural> | Uppercase<Long | Plural> | "Q";
+
+    /**
+     * Every spelling of the week unit (`"w"`, `"Weeks"`, `"isoWeek"`). Core adds, subtracts, diffs
+     * and bounds weeks, but reading and setting one (`get("week")`, `set("week", 3)`) needs the
+     * `weeks` addon, so `Of` leaves it out unless the factory has it.
+     */
+    export type Week =
+      | "w"
+      | "week"
+      | "weeks"
+      | Capitalize<"week" | "weeks">
+      | Uppercase<"week" | "weeks">
+      | "isoWeek"
+      | "isoWeeks";
+
+    /**
+     * The units `get` and `set` take in a factory with the addons `Ids`: every unit, except the
+     * ones only an addon reads and sets (the `Units` kind of its `AddonKinds` entry, the week for
+     * `weeks`) unless the factory has that addon.
+     */
+    export type Of<Ids extends string> =
+      | Exclude<Unit, Week>
+      | {
+          [I in Ids]: I extends keyof AddonKinds<Ids>
+            ? AddonKinds<Ids>[I] extends Record<"Units", infer Units>
+              ? Units
+              : never
+            : never;
+        }[Ids];
   }
 
   /**
@@ -1426,6 +1455,7 @@ declare namespace yuga {
    * `Locale` (fields of a locale object) and `Utils` (members merged into the type, which may use
    * `Ids` to name the factory's own types), and `Input` (a union member of what `yuga()` parses). A
    * member that needs another addon is gated on its id: `"recurrence" extends Ids ? { ... } : {}`.
+   * `Units` is a union of the units only that addon lets `get` and `set` take (`Unit.Of`).
    */
   // oxlint-disable-next-line typescript/no-empty-object-type
   export interface AddonKinds<Ids extends string> {}
