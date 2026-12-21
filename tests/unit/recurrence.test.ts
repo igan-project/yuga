@@ -6097,6 +6097,106 @@ describe("humanize (#388)", () => {
     ).toBe("every year on Monday and Dienstag in March and Mai at 9:30 AM");
   });
 
+  it("should count the additional dates and the excluded one, singular or plural, as toText does", () => {
+    const start = "DTSTART;TZID=Europe/Paris:20250106T093000\nRRULE:FREQ=DAILY";
+
+    for (const [lines, words] of [
+      [
+        "RDATE;TZID=Europe/Paris:20250107T093000,20250108T093000",
+        "every day at 9:30 AM GMT+1 with 2 additional dates",
+      ],
+      ["EXDATE;TZID=Europe/Paris:20250108T093000", "every day at 9:30 AM GMT+1 excluding 1 date"],
+    ] as const) {
+      const text = `${start}\n${lines}`;
+
+      expect(yuga.recurrence(text).humanize()).toBe(words);
+      expect(same(yuga.recurrence(text).humanize())).toBe(same(toText(text, "en")));
+    }
+  });
+
+  it("should write the first 100 times of a rule with more, not millions", () => {
+    const hours = Array.from({ length: 24 }, (_, hour) => hour);
+    const text = `DTSTART;TZID=UTC:20250106T093000\nRRULE:FREQ=DAILY;BYHOUR=${hours};BYMINUTE=0,15,30,45,50`;
+    // NOTE: By hand, the hours 0 to 19 each at 5 minutes are the 100 first.
+    const times = hours
+      .slice(0, 20)
+      .flatMap((hour) =>
+        [0, 15, 30, 45, 50].map(
+          (minute) =>
+            `${hour % 12 || 12}:${String(minute).padStart(2, "0")} ${hour < 12 ? "AM" : "PM"}`
+        )
+      );
+
+    expect(times).toHaveLength(100);
+    expect(yuga.recurrence(text).humanize()).toBe(
+      `every day at ${times.slice(0, -1).join(", ")} and ${times.at(-1)} UTC`
+    );
+  });
+
+  it("should give a rule of an unregistered locale English's words", () => {
+    const text = "DTSTART;TZID=UTC:20250106T093000\nRRULE:FREQ=DAILY";
+    const named = { ...yuga.en, name: "x-humanize-gone", recurrence: { every: "chaque" } };
+
+    yuga.locale(<never>named, undefined, true);
+
+    const rule = yuga.recurrence(text).locale("x-humanize-gone");
+
+    try {
+      expect(rule.humanize({ zone: false })).toBe("chaque day at 9:30 AM");
+      delete yuga.locales["x-humanize-gone"];
+      expect(rule.humanize({ zone: false })).toBe("every day at 9:30 AM");
+    } finally {
+      delete yuga.locales["x-humanize-gone"];
+    }
+  });
+
+  it("should give the unit's letter to the every of a locale: m for minutes, s for seconds", () => {
+    const named = {
+      ...yuga.en,
+      name: "x-humanize-every",
+      recurrence: { every: (interval: number, unit: string) => `${unit}:${interval}` },
+    };
+
+    yuga.locale(<never>named, undefined, true);
+
+    try {
+      for (const [freq, words] of [
+        ["SECONDLY", "s:5 5 seconds"],
+        ["MINUTELY", "m:5 5 minutes"],
+        ["HOURLY", "h:5 5 hours"],
+        ["DAILY", "d:5 5 days"],
+        ["MONTHLY", "M:5 5 months"],
+      ] as const) {
+        const text = `DTSTART;TZID=UTC:20250106T000000\nRRULE:FREQ=${freq};INTERVAL=5`;
+
+        expect(yuga.recurrence(text).locale("x-humanize-every").humanize({ zone: false })).toBe(
+          words
+        );
+      }
+    } finally {
+      delete yuga.locales["x-humanize-every"];
+    }
+  });
+
+  it("should give an invalid recurrence for a locale whose formats throw, never throw", () => {
+    const named = Object.defineProperties(
+      { ...yuga.en, name: "x-humanize-formats" },
+      { formats: { get: throwing, enumerable: true } }
+    );
+
+    yuga.locale(<never>named, undefined, true);
+
+    try {
+      const rule = yuga
+        .recurrence("DTSTART;TZID=UTC:20250106T093000\nRRULE:FREQ=DAILY")
+        .locale("x-humanize-formats");
+
+      expect(rule.humanize()).toBe("Invalid Recurrence");
+    } finally {
+      delete yuga.locales["x-humanize-formats"];
+    }
+  });
+
   it("should strip the count of one in any digits, and show no zone for a floating rule", () => {
     expect(yuga.recurrence("DTSTART:20250106T093000\nRRULE:FREQ=DAILY").humanize()).toBe(
       "every day at 9:30 AM"
@@ -7596,6 +7696,19 @@ describe("RSCALE and SKIP (RFC 7529)", () => {
       "2025-01-30",
       "2026-01-19",
     ]);
+  });
+
+  it("should end a rule that skips a month forward past 9999 with no occurrence", () => {
+    // NOTE: A Chinese year has no 12L, SKIP=FORWARD moves it to the next year's first month: the
+    // one of 9999 is in 10000 (30 January, by Temporal), after the last year a
+    // rule has, and the one before it (9 February 9999) is before this start.
+    const text = "DTSTART;TZID=UTC:99990301T090000\nRRULE:";
+    const rule = "RSCALE=CHINESE;FREQ=YEARLY;BYMONTH=12L;BYMONTHDAY=1;SKIP=FORWARD;COUNT=3";
+
+    expect(yuga.recurrence(`${text}${rule}`).all()).toEqual([]);
+    expect(
+      new RRuleTemporal({ rruleString: `${text}${rule}` }).all().every((date) => date.year > 9999)
+    ).toBe(true);
   });
 
   it("should recur in the Chinese calendar with its leap months", () => {

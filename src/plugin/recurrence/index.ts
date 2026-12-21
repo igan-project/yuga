@@ -4101,13 +4101,12 @@ const lastOf = (recurrence: Recurrence, shape: Shape): number | false => {
 
   // NOTE: A cycle of 1e15 milliseconds (31,700 years) or more is too long to skip: the count goes on
   // in pieces of 50 years, 400 of them at most (20,000 years from 2100, or from the start if
-  // later; about 60 ms at the slowest), so a last occurrence farther than that is too far to tell (`false`), unless it is past the last date.
+  // later; about 60 ms at the slowest), so a last occurrence farther than that is too far to tell (`false`).
   if (whole >= 1e15) {
     const stop = base + 400 * years;
 
-    reached = walk(base, Math.min(stop, farthest));
-
-    return reached ?? (stop < farthest ? false : Infinity);
+    // NOTE: A start is in 9999 at the latest, so `stop` is before the last date.
+    return walk(base, stop) ?? false;
   }
 
   const before = left;
