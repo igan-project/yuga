@@ -1545,7 +1545,7 @@ describe("combining factories", () => {
     const both = a.with(b);
 
     expect(both("2024-05-15").isLeapYear()).toBe(true);
-    expect(both("2024-05-15").isDST()).toBe(false);
+    expect(both("2024-05-15", { utc: true }).isDST()).toBe(false);
     expect(Object.keys(Object.getPrototypeOf(both("2024-05-15")))).toEqual(
       Object.keys(Object.getPrototypeOf(a.with(isDST)("2024-05-15")))
     );
@@ -1577,7 +1577,7 @@ describe("combining factories", () => {
     const both = base.with(isLeapYear).with(base.with(isDST), minMax, [relativeTime, ceil]);
 
     expect(both("2024-05-15").isLeapYear()).toBe(true);
-    expect(both("2024-05-15").isDST()).toBe(false);
+    expect(both("2024-05-15", { utc: true }).isDST()).toBe(false);
     expect(both.min).toBeTypeOf("function");
     expect(from(both)).toBe("2 hours ago");
   });
@@ -1606,7 +1606,7 @@ describe("combining factories", () => {
 
   it("with(factory) takes a factory made from a factory made from a factory", () => {
     const deep = base.with(isLeapYear).with(isDST).with(minMax);
-    const day = base.with(deep)("2024-05-15");
+    const day = base.with(deep)("2024-05-15", { utc: true });
 
     expect(day.isLeapYear()).toBe(true);
     expect(day.isDST()).toBe(false);
@@ -1620,7 +1620,7 @@ describe("combining factories", () => {
       throw new Error("x");
     });
     const b = base.with(isDST, thrower, isLeapYear);
-    const day = base.with(b)("2024-05-15");
+    const day = base.with(b)("2024-05-15", { utc: true });
 
     expect(day.isLeapYear()).toBe(true);
     expect(day.isDST()).toBe(false);
