@@ -27,6 +27,7 @@ declare module "yugajs" {
            * NOTE: The global locale stays as is, see `yuga.locale`.
            *
            * @example
+           *   // With `format` too.
            *   yuga("2024-05-15").locale("fr").format("dddd D MMMM"); // "mercredi 15 mai"
            */
           locale<W extends number = Weekday, Y extends number = 1 | 2 | 3 | 4 | 5 | 6 | 7>(

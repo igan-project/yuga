@@ -1,4 +1,10 @@
 import { yuga as base } from "yugajs";
+import { bounds } from "yugajs/addons/bounds";
+import { diff } from "yugajs/addons/diff";
+import { format } from "yugajs/addons/format";
+import { isoString } from "yugajs/addons/iso-string";
+import { lenientParse } from "yugajs/addons/lenient-parse";
+import { setters } from "yugajs/addons/setters";
 import { relativeTime } from "yugajs/addons/relative-time";
 import { isToday } from "yugajs/addons/is-today";
 import { preciseDiff } from "yugajs/addons/precise-diff";
@@ -16,8 +22,11 @@ import { shift } from "yugajs/addons/shift";
 const native = typeof globalThis.Temporal === "object";
 if (!native) await import("temporal-polyfill/global");
 
-// Addons: `base.with(…)` makes a factory with them, `base` is left as it is.
+// Addons: `base.with(…)` makes a factory with them, `base` is left as it is. Core has the engine
+// (zones, fields, ISO parsing, add) and the getters; format, bounds, diff, setters and the rest of
+// Day.js's API are addons (`format` installs `locales`).
 const yuga = base
+  .with(bounds, diff, format, isoString, lenientParse, setters)
   .with(relativeTime, isToday, preciseDiff, round, durationFormat, interval, isDST, chronology)
   .with(recurrence, shift)
   .with(businessDays, { holidays: ["2024-12-25"] });

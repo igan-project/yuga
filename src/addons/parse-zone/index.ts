@@ -30,7 +30,7 @@ declare module "yugajs" {
            * seconds (`+05:30:15`) or of a day or more is invalid.
            *
            * @example
-           *   yuga.parseZone("2024-01-01T10:00:00+05:00").format(); // "2024-01-01T10:00:00+05:00"
+           *   yuga.parseZone("2024-01-01T10:00:00+05:00").utcOffset(); // 300
            *
            * @example
            *   yuga.parseZone("2024-01-01 10:00 +0530", "YYYY-MM-DD HH:mm ZZ").utcOffset(); // 330

@@ -15,14 +15,19 @@
   <a href="LICENSE"><img src="https://img.shields.io/npm/l/yugajs" alt="MIT license"></a>
 </p>
 
-yuga is a modern date and time API on the native [`Temporal`](https://tc39.es/proposal-temporal/) API, drawing on [Day.js](https://day.js.org), [Luxon](https://moment.github.io/luxon/), [date-fns](https://date-fns.org) and [rrule](https://github.com/jkbrzt/rrule), with time zones and every `Intl` locale built in. Its core calls are Day.js-compatible, so most Day.js code moves over with few changes (the [differences](https://yuga.igan.dev/about/dayjs-parity/) are documented). Immutable, ESM only.
+yuga is a modern date and time API on the native [`Temporal`](https://tc39.es/proposal-temporal/) API, drawing on [Day.js](https://day.js.org), [Luxon](https://moment.github.io/luxon/), [date-fns](https://date-fns.org) and [rrule](https://github.com/jkbrzt/rrule), with time zones built in and every `Intl` locale through the `locales` addon. Its calls are Day.js-compatible, so most Day.js code moves over with few changes (the [differences](https://yuga.igan.dev/about/dayjs-parity/) are documented), and the [codemod](codemod/README.md) writes the factory with the addons for Day.js's API. Core keeps only the engine, every other part is an addon you install. Immutable, ESM only.
 
 ```sh
 pnpm add yugajs
 ```
 
 ```ts
-import { yuga } from "yugajs";
+import { yuga as base } from "yugajs";
+import { format } from "yugajs/addons";
+
+// Core is the engine (zones, ISO parsing, add, getters). `format`, `startOf`, `diff` and the rest
+// of Day.js's API are addons: `base.with(...)` makes a factory with the ones you use.
+const yuga = base.with(format);
 
 yuga("2024-01-31").add(1, "month").format("dddd, MMMM D"); // "Thursday, February 29"
 yuga().tz("Asia/Tokyo").locale("fr").format("dddd D MMMM, HH:mm");
@@ -40,9 +45,11 @@ Day.js's `timezone` plugin carries one offset on the instance, so arithmetic tha
 import dayjs from "dayjs";
 import utc from "dayjs/plugin/utc.js";
 import timezone from "dayjs/plugin/timezone.js";
-import { yuga } from "yugajs";
+import { yuga as base } from "yugajs";
+import { bounds, format } from "yugajs/addons";
 
 dayjs.extend(utc).extend(timezone); // yuga has time zones in core
+const yuga = base.with(bounds, format);
 
 const f = "YYYY-MM-DD HH:mm Z";
 

@@ -809,7 +809,7 @@ declare namespace yuga {
      * The same moment in a fixed offset from UTC, DST doesn't apply to it.
      *
      * @example
-     *   yuga("2024-05-15T10:00:00Z").utcOffset(-240).format(); // "2024-05-15T06:00:00-04:00"
+     *   yuga("2024-05-15T10:00:00Z").utcOffset(-240).hour(); // 6
      *
      * @param offset - Minutes (`-240`), hours when 16 or less in absolute value (`-4`), or a string
      *   (`"-04:00"`, `"+0530"`, an unparsable one returns the same instance). `0` is `utc()`. An
@@ -940,7 +940,7 @@ declare namespace yuga {
      */
     zone?: string;
     /**
-     * The locale of the instance, a name or an object to register (see `yuga.locale`). The global
+     * The locale of the instance, a name or an object to register (see `yuga.locale` of `yugajs/addons/locales`, ignored without it). The global
      * locale by default, or the locale of a parsed instance. A calendar in the name
      * (`"he-u-ca-hebrew"`) is the chronology of `yugajs/addons/chronology`, ignored without it.
      */
@@ -1009,7 +1009,8 @@ declare namespace yuga {
     ): Yuga<Ids>;
     (parsable: Parsable<Ids>, format: string | readonly string[], strict: boolean): Yuga<Ids>;
     /**
-     * Create an instance with options, Day.js's `dayjs(date, { utc, locale })`.
+     * Create an instance with options, Day.js's `dayjs(date, { utc, locale })`. The `locale` option
+     * needs `yugajs/addons/locales` (`format` installs it).
      *
      * @example
      *   yuga("2024-05-15 10:20", { utc: true });
@@ -1035,7 +1036,8 @@ declare namespace yuga {
      * with an offset) keep their moment.
      *
      * @example
-     *   yuga.tz("2024-05-15 10:20", "Asia/Tokyo").toISOString(); // "2024-05-15T01:20:00.000Z"
+     *   yuga.tz("2024-05-15 10:20", "Asia/Tokyo").hour(); // 10
+     *   yuga.tz("2024-05-15 10:20", "Asia/Tokyo").utc().hour(); // 1
      *
      *   NOTE: An unknown time zone is an invalid instance (Day.js throws a `RangeError`), the same
      *   as the `zone` option.
