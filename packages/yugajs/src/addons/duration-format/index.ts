@@ -159,13 +159,13 @@ declare module "yugajs" {
            * NOTE: A year is 365 days and a month 365 / 12 days as everywhere in `duration`
            * (moment-duration-format has moment's 365.2425 and 30.436875). Numbers and unit names
            * are `Intl`'s: `_` is its short name ("hr", "min") and not moment-duration-format's
-           * ("hrs", "mins"). An invalid duration is `"Invalid Duration"`, as the plain `format`'s. The settings of its own number
-           * formatter (`useToLocaleString`, `groupingSeparator`, `decimalSeparator`, `grouping`)
-           * are left out. Where moment-duration-format is wrong, this isn't: the last unit is cut
-           * and not rounded by default (`"0:59"` for 59.6 seconds, as `Intl.DurationFormat`'s), the
-           * rounding is exact, `trim` looks at the value that is printed (not its floor),
-           * milliseconds carry into seconds, a padded number isn't grouped, `undefined` settings
-           * are not set, and every `__` and `_` of a text is a name.
+           * ("hrs", "mins"). An invalid duration is `"Invalid Duration"`, as the plain `format`'s.
+           * The settings of its own number formatter (`useToLocaleString`, `groupingSeparator`,
+           * `decimalSeparator`, `grouping`) are left out. Where moment-duration-format is wrong,
+           * this isn't: the last unit is cut and not rounded by default (`"0:59"` for 59.6 seconds,
+           * as `Intl.DurationFormat`'s), the rounding is exact, `trim` looks at the value that is
+           * printed (not its floor), milliseconds carry into seconds, a padded number isn't
+           * grouped, `undefined` settings are not set, and every `__` and `_` of a text is a name.
            *
            * @example
            *   yuga.duration(3661, "seconds").format("h [hrs], m [min]"); // "1 hr, 1 min"
