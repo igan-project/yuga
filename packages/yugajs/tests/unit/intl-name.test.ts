@@ -1,4 +1,4 @@
-// cspell:ignore customz
+// cspell:ignore customz arabext
 // NOTE: The locale every addon gives `Intl` (`intlName`): a custom locale `Intl`
 // has no data for is English everywhere, not the host's locale (what `Intl` falls back to for a
 // well-formed tag) in some places and English in others.
@@ -185,5 +185,26 @@ describe("a custom locale in every addon", () => {
     expect(yuga.utc("2024-05-17").locale(name).isBusinessDay()).toBe(true);
     expect(tags).toContain("en");
     expect(tags).not.toContain(name);
+  });
+});
+
+describe("intlName numbering systems", () => {
+  // NOTE: Apple's default (Safari on macOS) is Latin digits for these, CLDR's is their own.
+  it.each([
+    ["bn", "bn-u-nu-beng"],
+    ["bn-IN", "bn-IN-u-nu-beng"],
+    ["mr", "mr-u-nu-deva"],
+    ["ur-IN", "ur-IN-u-nu-arabext"],
+    ["ur", "ur"],
+    ["bn-u-nu-latn", "bn-u-nu-latn"],
+    ["en", "en"],
+  ])("should give Intl %s as %s", (name, expected) => {
+    expect(intlName(name)).toBe(expected);
+  });
+
+  it("should write the digits of Bengali, Marathi and Urdu of India the same in every engine", () => {
+    expect(new Intl.NumberFormat(intlName("bn")).format(2)).toBe("২");
+    expect(new Intl.NumberFormat(intlName("mr")).format(2)).toBe("२");
+    expect(new Intl.NumberFormat(intlName("ur-IN")).format(2)).toBe("۲");
   });
 });

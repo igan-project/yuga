@@ -89,7 +89,11 @@ describe("One copy of core", () => {
 
   it("should keep every piece of code once, in a chunk the entries share", () => {
     const chunks = scripts.filter(
-      (file) => !entries.includes(file) && file !== "dist/addons/index.js"
+      (file) =>
+        !entries.includes(file) &&
+        file !== "dist/addons/index.js" &&
+        !file.startsWith("dist/recurrence/") &&
+        !file.startsWith("dist/duration/")
     );
 
     expect(chunks.length).toBeGreaterThan(0);

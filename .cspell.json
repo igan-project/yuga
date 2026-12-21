@@ -20,6 +20,8 @@
     "**/site",
     "**/reports",
     "**/.stryker-tmp",
-    "**/test-results"
+    "**/test-results",
+    "packages/yugajs/src/recurrence",
+    "packages/yugajs/src/duration"
   ]
 }

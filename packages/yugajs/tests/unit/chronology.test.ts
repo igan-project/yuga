@@ -1371,6 +1371,16 @@ const addedByTemporal = (instance: Instance, months: number): number[] => {
   }
 };
 
+// NOTE: macOS WebKit (Apple's ICU4C in JavaScriptCore's Temporal) counts fewer Chinese months to
+// the end of the range than V8's and SpiderMonkey's (ICU4X): its months are ISO's past about 10,000
+// years. Bug to file at bugs.webkit.org: "Temporal Chinese/dangi month lengths differ from ICU4X
+// (V8, SpiderMonkey)", see #444.
+const macWebkit =
+  typeof navigator !== "undefined" &&
+  /AppleWebKit/.test(navigator.userAgent) &&
+  !/Chrome/.test(navigator.userAgent);
+const monthsFloor = macWebkit ? 3.2e6 : 3.3e6;
+
 /**
  * Whether the engine's Chinese (or Dangi) months are lunar to the end of the range (WebKit's are
  * ISO's past about 10,000 years), the addon's check.
@@ -1953,7 +1963,7 @@ describe("Never throws", () => {
         if (year === 275759 && month === 1 && day === 15) throw new RangeError("not lunar");
       });
       PlainDate.prototype.add = function (duration, options) {
-        if (((<{ months?: number }>duration).months ?? 0) > 3.3e6)
+        if (((<{ months?: number }>duration).months ?? 0) > monthsFloor)
           throw new RangeError("past the range");
 
         return add.call(this, duration, options);
@@ -1962,7 +1972,7 @@ describe("Never throws", () => {
       try {
         const counted = fresh.$.calendar.months!(from, to);
 
-        expect(counted).toBeGreaterThan(3.3e6 - 1);
+        expect(counted).toBeGreaterThan(monthsFloor - 1);
         expect(counted).toBeLessThanOrEqual(count!);
         expect(Number.isInteger(counted!)).toBe(true);
       } finally {

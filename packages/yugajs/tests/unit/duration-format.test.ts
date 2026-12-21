@@ -5,7 +5,7 @@ import { durationFormat } from "@/addons/duration-format/index.js";
 import { duration } from "@/addons/duration/index.js";
 import { test } from "@fast-check/vitest";
 import * as fc from "fast-check";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { durationInput } from "./arbitraries.js";
 import { checkRatio } from "./helpers.js";
 
@@ -984,7 +984,60 @@ describe("durationFormat isolation between factories", () => {
 });
 
 // cspell:disable
+// NOTE: The packs (`yugajs/duration-format/de`), each for the locale of its file.
+const packs = (<
+  ImportMeta & {
+    glob<T>(pattern: string, options: { eager: true }): Record<string, T>;
+  }
+>import.meta).glob<{ default: yugaType.DurationFormatPack }>("../../src/duration/*.ts", { eager: true });
+const packed = core.with(localesAddon, durationFormat);
+
+const names = Object.entries(packs).map(
+  ([file, pack]) => [file.replace(/^.*\/(.*)\.ts$/, "$1"), pack.default] as const
+);
+
+describe("toLocaleString without a pack", () => {
+  // NOTE: Without a pack the engine's own text (Apple's in Safari), nothing is missing or empty.
+  const input = { years: 2, months: 3, days: 4, hours: 5, minutes: 6, seconds: 7 };
+  const raw = (locale: string, style: "long" | "short" | "narrow" | "digital") =>
+    new Intl.DurationFormat(locale, { style }).format(input).replace(/[\u2068\u2069]/g, "");
+
+  it.each(["de", "fr", "ja", "he", "ar", "tr", "ko", "en", "ru", "es"])(
+    "Should write %s as the engine does with no pack",
+    (locale) => {
+      for (const style of <const>["long", "short", "narrow", "digital"])
+        expect(yuga.duration(input).locale(locale).toLocaleString({ style })).toBe(
+          raw(locale, style)
+        );
+    }
+  );
+
+  it("Should leave the other locales as the engine writes them when a pack is loaded for one", () => {
+    const one = core.with(localesAddon, durationFormat);
+
+    one.locale("de", packs["../../src/duration/de.ts"]!.default);
+
+    for (const locale of ["fr", "ja", "he", "en"])
+      for (const style of <const>["long", "short", "narrow", "digital"])
+        expect(one.duration(input).locale(locale).toLocaleString({ style })).toBe(
+          raw(locale, style)
+        );
+
+    expect(one.duration(input).locale("de").toLocaleString({ style: "narrow" })).toBe(
+      "2 J, 3 M, 4 T, 5h, 6 Min. und 7 Sek."
+    );
+  });
+});
+
 describe("toLocaleString in CLDR's words", () => {
+  // NOTE: The registry of locales is shared, the packs are loaded for these tests only.
+  beforeAll(() => {
+    for (const [name, pack] of names) packed.locale(name, pack);
+  });
+  afterAll(() => {
+    for (const [name] of names) delete packed.locales[name];
+  });
+
   // NOTE: Chromium, Firefox, Node.js and Safari (Apple's data differs in these locales: unit words,
   // list joiners and numbering systems) print the same text. A is 2 years, 3 months, 4 days, 5
   // hours, 6 minutes and 7 seconds, B is 2.5 seconds.
@@ -1192,20 +1245,22 @@ describe("toLocaleString in CLDR's words", () => {
 
   it("Should write a negative duration, a zero one and numeric units in CLDR's words", () => {
     const de = (ms: number, options: Intl.DurationFormatOptions) =>
-      yuga.duration(ms).locale("de").toLocaleString(options);
+      packed.duration(ms).locale("de").toLocaleString(options);
 
     expect(de(-5_400_000, { style: "long" })).toBe("-1 Stunde, 30 Minuten");
     expect(de(0, { style: "long" })).toBe("");
     expect(de(5_525_000, { style: "long", minutes: "numeric", seconds: "numeric" })).toBe(
       "1 Stunde, 32:05"
     );
-    expect(yuga.duration(5_400_000).locale("he").toLocaleString({ style: "long" })).toBe(
+    expect(packed.duration(5_400_000).locale("he").toLocaleString({ style: "long" })).toBe(
       "1 שעה, 30 דקות"
     );
-    expect(yuga.duration({ years: 1 }).locale("he").toLocaleString({ style: "long" })).toBe(
+    expect(packed.duration({ years: 1 }).locale("he").toLocaleString({ style: "long" })).toBe(
       "1 שנה"
     );
-    expect(yuga.duration(5_400_000).locale("ja").toLocaleString({ style: "narrow" })).toBe("1h30m");
+    expect(packed.duration(5_400_000).locale("ja").toLocaleString({ style: "narrow" })).toBe(
+      "1h30m"
+    );
   });
 
   it("Should read the parts of an engine that gives a sign and a fraction no unit", () => {
@@ -1225,10 +1280,10 @@ describe("toLocaleString in CLDR's words", () => {
     };
 
     try {
-      expect(yuga.duration(-5_400_000).locale("de").toLocaleString({ style: "long" })).toBe(
+      expect(packed.duration(-5_400_000).locale("de").toLocaleString({ style: "long" })).toBe(
         "-1 Stunde, 30 Minuten"
       );
-      expect(yuga.duration(2500).locale("de").toLocaleString({ style: "digital" })).toBe(
+      expect(packed.duration(2500).locale("de").toLocaleString({ style: "digital" })).toBe(
         "0:00:02,5"
       );
     } finally {
@@ -1247,7 +1302,7 @@ describe("toLocaleString in CLDR's words", () => {
     };
 
     try {
-      expect(yuga.duration({ years: 1 }).locale("he").toLocaleString({ style: "long" })).toBe(
+      expect(packed.duration({ years: 1 }).locale("he").toLocaleString({ style: "long" })).toBe(
         "1 שנה"
       );
     } finally {
@@ -1256,7 +1311,9 @@ describe("toLocaleString in CLDR's words", () => {
   });
 
   it.each(cases)("%s %s %s is %s", (locale, style, which, written) => {
-    expect(yuga.duration(durations[which]!).locale(locale).toLocaleString({ style })).toBe(written);
+    expect(packed.duration(durations[which]!).locale(locale).toLocaleString({ style })).toBe(
+      written
+    );
   });
 });
 // cspell:enable

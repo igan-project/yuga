@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   addons,
@@ -31,7 +31,16 @@ beforeAll(() => {
 /**
  * Every subpath of the `exports` that an app can import (`./addons/iso`).
  */
-const subpaths = [".", "./addons", "./helpers", ...addons.map((name) => `./addons/${name}`)];
+const packs = distFiles("dist/recurrence/*.js").map((file) => file.slice(16, -3));
+const durationPacks = distFiles("dist/duration/*.js").map((file) => file.slice(14, -3));
+const subpaths = [
+  ".",
+  "./addons",
+  "./helpers",
+  ...addons.map((name) => `./addons/${name}`),
+  ...packs.map((tag) => `./recurrence/${tag}`),
+  ...durationPacks.map((tag) => `./duration/${tag}`),
+];
 
 const declarations = distFiles("dist/declarations/*.d.ts");
 
@@ -134,6 +143,14 @@ describe("Exports", () => {
 
     expect(built.toSorted()).toEqual(addons.toSorted());
   });
+
+  it("should build a pack of the source for each language and no other", () => {
+    expect(durationPacks.toSorted()).toEqual(
+      readdirSync(fromRoot("src/duration"))
+        .map((file) => file.replace(/\.ts$/, ""))
+        .toSorted()
+    );
+  });
 });
 
 describe("Conditions", () => {
@@ -190,8 +207,10 @@ describe("require", () => {
     const specifiers = subpaths.map((subpath) => `yugajs${subpath.slice(1)}`);
     const list = JSON.stringify(specifiers);
 
+    // NOTE: Node.js adds `__esModule` to what `require` gives of a module that only has a default export
+    // (a pack), it is not an export of the file.
     const names = required(
-      `console.log(JSON.stringify(${list}.map((name) => Object.keys(require(name)).sort())))`
+      `console.log(JSON.stringify(${list}.map((name) => Object.keys(require(name)).filter((key) => key !== "__esModule").sort())))`
     );
     const imported = run(
       `const names = [];

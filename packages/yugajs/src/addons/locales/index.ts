@@ -1,7 +1,7 @@
 import { defineAddon, type yuga, type Addon } from "yugajs";
 import { isYuga } from "../../internal.js";
 import type { Settings } from "../../utils.js";
-import { intlName } from "./intl-name.js";
+import { hasIntlData } from "./intl-name.js";
 import { en, lazy, locale, locales as registry } from "./registry.js";
 
 declare module "yugajs" {
@@ -32,7 +32,7 @@ declare module "yugajs" {
            */
           locale<W extends number = Weekday, Y extends number = 1 | 2 | 3 | 4 | 5 | 6 | 7>(
             preset: string | LocaleInput<W, Y, Ids>,
-            object?: LocaleInput<W, Y, Ids>
+            object?: LocaleInput<W, Y, Ids> | LocalePartial<W, Y, Ids>
           ): yuga.Yuga<Ids>;
         };
 
@@ -55,7 +55,7 @@ declare module "yugajs" {
            */
           locale<W extends number = Weekday, Y extends number = 1 | 2 | 3 | 4 | 5 | 6 | 7>(
             preset: string | LocaleInput<W, Y, Ids>,
-            object?: LocaleInput<W, Y, Ids>
+            object?: LocaleInput<W, Y, Ids> | LocalePartial<W, Y, Ids>
           ): string;
           /**
            * Resolve (and register) a locale without setting the global one, its name or `null` when
@@ -63,7 +63,7 @@ declare module "yugajs" {
            */
           locale<W extends number = Weekday, Y extends number = 1 | 2 | 3 | 4 | 5 | 6 | 7>(
             preset: string | LocaleInput<W, Y, Ids>,
-            object: LocaleInput<W, Y, Ids> | undefined,
+            object: LocaleInput<W, Y, Ids> | LocalePartial<W, Y, Ids> | undefined,
             isLocal: true
           ): string | null;
 
@@ -242,7 +242,7 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
             // @ts-expect-error `noPropertyAccessFromIndexSignature` asks for one.
             process.env.NODE_ENV !== "production" &&
             !isWarned &&
-            intlName(name) === name
+            hasIntlData(name)
           ) {
             // NOTE: Taken apart so the bundle has no `console.` call, the output test forbids it:
             // this one is the warning itself, not a leftover log.
@@ -258,7 +258,7 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
         return undefined;
       }
 
-      if (intlName(name) !== name) return undefined;
+      if (!hasIntlData(name)) return undefined;
 
       let periods: string[] | undefined;
 

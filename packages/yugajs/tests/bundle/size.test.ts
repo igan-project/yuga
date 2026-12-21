@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { brotliCompressSync } from "node:zlib";
@@ -79,6 +79,20 @@ describe("Size budgets", () => {
       );
     });
   }
+});
+
+describe("Packs of duration", () => {
+  // NOTE: The largest are Arabic's (ar 198 B).
+  it("should have no pack over its budget", () => {
+    const packs = readdirSync(join(output, "duration")).filter((file) => file.endsWith(".js"));
+    const sizes = packs.map((file) => [
+      file,
+      brotliCompressSync(readFileSync(join(output, "duration", file))).length,
+    ]);
+
+    expect(packs.length).toBeGreaterThan(60);
+    expect(sizes.filter(([, size]) => size! > 250)).toEqual([]);
+  });
 });
 
 const bundled = async (name: string, source: string) => {

@@ -31,6 +31,18 @@ declare module "yugajs" {
     };
 
     /**
+     * What `yuga.locale(name, partial)` takes to merge over the locale of that name: any part of a
+     * locale (a pack of words, `yugajs/duration/de`), `weekStart` and `yearStart` typed as in
+     * `LocaleInput`.
+     */
+    export type LocalePartial<
+      W extends number = number,
+      Y extends number = number,
+      Ids extends string = never,
+    > = Omit<Partial<Locale<Ids>>, "weekStart" | "yearStart"> &
+      Pick<Partial<LocaleInput<W, Y, Ids>>, "weekStart" | "yearStart">;
+
+    /**
      * A locale, the same shape as Day.js's locale objects (the parts `format` uses).
      *
      * `en` is built in, `yugajs/addons/locales` builds a locale out of `Intl` for any BCP 47 tag.

@@ -1,0 +1,18 @@
+import { type yuga } from "yugajs";
+
+export default <yuga.DurationFormatPack>{
+  duration: {
+    n: {
+      M: "{0} m",
+      w: "{0} u",
+      d: "{0} d",
+      h: "{0} t",
+      m: "{0} m",
+      s: "{0} s",
+      S: "{0} ms",
+      u: "{0}μs",
+      n: "{0}ns",
+      L: [" og ", ", ", ", ", " og "],
+    },
+  },
+};
