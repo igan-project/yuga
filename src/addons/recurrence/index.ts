@@ -2137,7 +2137,8 @@ const addon: Addon<undefined> = defineAddon<undefined>((__, Yuga, factory) => {
     input: yugaType.RecurrenceOptions,
     strict?: boolean
   ): [options: yugaType.RecurrenceRule, f: number] => {
-    const { frequency } = input;
+    // NOTE: Not read through a `TypeError` (caught, slow to make) when there are no options.
+    const { frequency } = input ?? {};
     const name = typeof frequency === "string" ? frequency.toLowerCase() : "";
     let f = frequencies.indexOf(<never>name);
 
@@ -2250,8 +2251,16 @@ const addon: Addon<undefined> = defineAddon<undefined>((__, Yuga, factory) => {
       fail();
     }
 
-    options.dates = sortDates((input.dates ?? []).map((date) => instance(date, inZone)));
-    options.except = sortDates((input.except ?? []).map((date) => instance(date, inZone)));
+    // NOTE: A list that isn't one fails here, not through a caught `TypeError` (slow to make).
+    const dates = (list?: readonly yugaType.Parsable[]) =>
+      sortDates(
+        (list == null ? [] : Array.isArray(list) ? list : fail()).map((date) =>
+          instance(date, inZone)
+        )
+      );
+
+    options.dates = dates(input.dates);
+    options.except = dates(input.except);
     options.includeStart = !!input.includeStart;
     options.allDay = !!input.allDay;
     // NOTE: Each cap at most twice its default, so a query ends within a second (and fits in memory)
