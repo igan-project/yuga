@@ -106,8 +106,14 @@ export const humanize = (
   // are sorted the other way, `-1` first).
   const signed = (list: readonly number[]) =>
     [...list.filter((n) => n > 0), ...list.filter((n) => n < 0)].map(ordinal);
+  // NOTE: WebKit's Arabic long date has a comma after the month, Chromium and Firefox don't. The
+  // rule's text has the others' (`format` keeps `Intl`'s own).
+  const dateTemplate = templateFor(locale, "LL");
+  const dateFormat = /^ar\b/i.test(locale.name)
+    ? dateTemplate.replace(/MMMM،\s/, "MMMM ")
+    : dateTemplate;
   const date = (value: yugaType.Yuga) =>
-    (<yugaType.Yuga<"format" | "locales">>value).format(templateFor(locale, "LL"));
+    (<yugaType.Yuga<"format" | "locales">>value).format(dateFormat);
   const clock = (h: number, m: number, s: number) =>
     (<yugaType.YugaClass<"format" | "locales">>start.constructor)
       .create(Date.UTC(2e3, 0, 1, h, m, s), "UTC", locale.name, "iso8601")

@@ -10,6 +10,7 @@
     "noUnusedParameters": true,
     "noImplicitReturns": true,
     "noErrorTruncation": true,
+    "stripInternal": true,
     "verbatimModuleSyntax": true,
     "isolatedDeclarations": true,
     "paths": {

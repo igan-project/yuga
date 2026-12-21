@@ -1,6 +1,6 @@
 import { format as formatAddon } from "@/addons/format/index.js";
 import { locales } from "@/addons/locales/index.js";
-// cspell:ignore heures heure Stunden dans mois demain hier dernier gestern Wochen
+// cspell:ignore heures heure Stunden dans mois demain hier dernier gestern Wochen hanidec fullwide
 import { relativeTime, type RelativeTimeThreshold } from "@/addons/relative-time/index.js";
 import { relativeWords, unitWords } from "@/helpers/index.js";
 import { wordsOptions } from "@/helpers/relative-words.js";
@@ -520,6 +520,25 @@ describe("relativeTime numeric", () => {
 
   it("Should be English for an unregistered locale name", () => {
     expect(relativeWords(() => -3, "no-such", false)).toBe("a few seconds ago");
+  });
+
+  it("Should have the space before a Japanese unit, whatever the number looks like", () => {
+    // NOTE: WebKit has no space between the number and the unit ("2か月"), the other engines do.
+    for (const [locale, texts] of [
+      ["ja", ["1.5 か月", "1,234 か月", "-1 か月", "2 か月"]],
+      ["ja-u-nu-hanidec", ["一.五 か月", "一,二三四 か月", "-一 か月", "二 か月"]],
+      ["ja-u-nu-fullwide", ["１.５ か月", "１,２３４ か月", "-１ か月", "２ か月"]],
+    ] as const) {
+      yuga(base).locale(locale);
+
+      expect(
+        [1.5, 1234, -1, 2].map((n) => unitWords("MM", n, true, locale, true, "always"))
+      ).toEqual(texts);
+    }
+
+    // NOTE: Chinese has no space in any engine.
+    yuga(base).locale("zh");
+    expect(unitWords("MM", 2, true, "zh", true, "always")).toBe("2个月");
   });
 
   it("Should give the words of an exact count with unitWords", () => {
