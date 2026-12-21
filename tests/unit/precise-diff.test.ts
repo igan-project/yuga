@@ -927,6 +927,21 @@ describe("preciseDiff, fold days and zeros", () => {
     expect(b.preciseDiff(a, { largest: "day" }).toISOString()).toBe("PT1H30M");
     expect(b.preciseDiff(a, true)).toMatchObject({ days: 0, hours: 1, minutes: 30 });
   });
+
+  it("should count a fold day the same in two time zones as in one (the CI counterexample)", () => {
+    // NOTE: Berlin fell back on 1999-10-31: the later instant is the second 02:00:00 (01:00 UTC),
+    // a millisecond before the wall clock of the earlier one. Temporal's `until` counts "2 days 24
+    // hours" there, the same whether the other instance is in Berlin or in UTC.
+    const a = yuga.tz(941331600000, "Europe/Berlin");
+    const b = yuga.tz(33872400001, "Europe/Berlin");
+    const span = a.preciseDiff(b);
+
+    expect(parts(span)).toEqual([28, 9, 0, 2, 24, 59, 59, 999]);
+    expect(parts(span)).toEqual(
+      temporalParts(temporal(a, b, "year", "millisecond", "trunc", true))
+    );
+    expect(parts(a.preciseDiff(yuga(33872400001)))).toEqual(parts(span));
+  });
 });
 
 describe("A Date-backed system time zone", () => {
