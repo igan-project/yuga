@@ -9,6 +9,11 @@ codecov:
   notify:
     wait_for_ci: false
 
+# NOTE: The report's paths (`src/...`) are relative to `packages/yugajs`, where Vitest runs; this puts them
+# at their place in the repository.
+fixes:
+  - "::packages/yugajs/"
+
 coverage:
   status:
     project:

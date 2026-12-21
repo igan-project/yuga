@@ -15,7 +15,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/npm/l/yugajs" alt="MIT license"></a>
 </p>
 
-yuga is a modern date and time API on the native [`Temporal`](https://tc39.es/proposal-temporal/) API, drawing on [Day.js](https://day.js.org), [Luxon](https://moment.github.io/luxon/), [date-fns](https://date-fns.org) and [rrule](https://github.com/jkbrzt/rrule), with time zones built in and every `Intl` locale through the `locales` addon. Its calls are Day.js-compatible, so most Day.js code moves over with few changes (the [differences](https://yuga.igan.dev/about/dayjs-parity/) are documented), and the [codemod](codemod/README.md) writes the factory with the addons for Day.js's API. Core keeps only the engine, every other part is an addon you install. Immutable, ESM only.
+yuga is a modern date and time API on the native [`Temporal`](https://tc39.es/proposal-temporal/) API, drawing on [Day.js](https://day.js.org), [Luxon](https://moment.github.io/luxon/), [date-fns](https://date-fns.org) and [rrule](https://github.com/jkbrzt/rrule), with time zones built in and every `Intl` locale through the `locales` addon. Its calls are Day.js-compatible, so most Day.js code moves over with few changes (the [differences](https://yuga.igan.dev/about/dayjs-parity/) are documented), and the [codemod](packages/codemod/README.md) writes the factory with the addons for Day.js's API. Core keeps only the engine, every other part is an addon you install. Immutable, ESM only.
 
 ```sh
 pnpm add yugajs
