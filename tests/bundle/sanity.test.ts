@@ -65,7 +65,7 @@ describe("Public API", () => {
   });
 
   it("Should parse formats, options and time zones", () => {
-    // NOTE: Formats need the extension, they're invalid in core.
+    // NOTE: Formats need the addon, they're invalid in core.
     expect(yuga("15 mai 2024", "D MMMM YYYY", "fr").isValid()).toBe(false);
     const parsing = yuga.with(customParseFormat);
 

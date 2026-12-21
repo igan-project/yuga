@@ -66,7 +66,7 @@ const each = (
 
 /**
  * Adds plain objects of values by unit: as parsables, and for `set`, `add` and `subtract`. Day.js's
- * `objectSupport` plugin.
+ * `objectSupport` addon.
  *
  * NOTE: Plain objects only, the same as Day.js (the handlers of `Object`): `Temporal` values, dates
  * and instances aren't.
@@ -116,7 +116,7 @@ export const objectSupport: Addon<undefined> = defineAddon<undefined>((_, Class,
     add: (instance, values: yugaType.UnitValues, sign) =>
       each(instance, values, (chain, number, key) => chain.add(number, key), sign),
     // NOTE: A handler rather than a wrapper of `Yuga.prototype.set`: a `set` of a unit (and every
-    // unit setter) doesn't pay for objects, and the order extensions are installed in can't matter.
+    // unit setter) doesn't pay for objects, and the order addons are installed in can't matter.
     set: (instance, values: yugaType.UnitValues) =>
       each(instance, values, (chain, number, key) => chain.set(key, number), 1),
   });

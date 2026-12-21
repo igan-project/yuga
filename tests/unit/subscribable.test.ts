@@ -315,7 +315,7 @@ describe("subscribable", () => {
       expect(result.isValid()).toBe(false);
     });
 
-    it("should notify for a method added by an extension installed after this one", () => {
+    it("should notify for a method added by an addon installed after this one", () => {
       const factory = yuga.with(
         defineAddon<undefined>((_, yugaClass) => {
           Object.assign(yugaClass.prototype, {
@@ -766,7 +766,7 @@ describe("subscribable", () => {
     );
 
     // NOTE: A polyfill loaded after this library but before RxJS: the symbol is read when the
-    // extension is installed.
+    // addon is installed.
     it.skipIf(browser)(
       "should answer to a Symbol.observable defined after the module was imported",
       async () => {

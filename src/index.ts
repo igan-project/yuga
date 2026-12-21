@@ -173,7 +173,7 @@ const boundsOfUnit = (
     : boundsOf(instance, unit, weekStartOf(localeOf(instance)), which);
 
 /**
- * Moves an instance by an object (or `null`): by its `add` handler when an extension added one (see
+ * Moves an instance by an object (or `null`): by its `add` handler when an addon added one (see
  * `yuga.$.handlers`), otherwise read as a number the same as before.
  *
  * NOTE: perf, out of `add` and `subtract` so the handlers (which call `add` again) aren't inlined
@@ -190,7 +190,7 @@ const shiftBy = (
     ?.add?.(instance, <never>value, sign) ?? instance.add(toNumber(value) * sign, unit);
 
 /**
- * Sets an instance by an object (or `null`) with its `set` handler when an extension added one (see
+ * Sets an instance by an object (or `null`) with its `set` handler when an addon added one (see
  * `yuga.$.handlers`), nothing without one: `set` then reads it as a unit, the same as before.
  *
  * NOTE: perf, out of `set` for the same reason as `shiftBy`: the handlers call `set` again, inlined
@@ -435,7 +435,7 @@ export class Yuga {
     return index < 0 ? (unit ? this[unit] : NaN) : fieldsOf(this)[index]!;
   }
 
-  // NOTE: The value is optional for the object form extensions add (`set({ hour: 1 })`), the class
+  // NOTE: The value is optional for the object form addons add (`set({ hour: 1 })`), the class
   // must stay assignable to the interface once they add overloads.
   set(uglyUnit: yuga.Unit, value?: number): yuga.Yuga {
     if (!this.$v) return this;
@@ -939,24 +939,53 @@ const make = (Class: typeof Yuga, parent?: typeof Yuga): yuga.Factory => {
     if (!changed) return yuga;
 
     // NOTE: Every factory is a subclass of core's own class with its list installed again, the
-    // parent's then the new ones, so the prototype chain stays 2 deep and nothing wraps twice. One
-    // that throws (a class, `Map`) isn't installed.
-    const Child = class extends Yuga {};
-    const child = make(Child, Class);
+    // parent's then the new ones, so the prototype chain stays 2 deep and nothing wraps twice.
+    //
+    // NOTE: An addon that throws (a class, `Map`, a bug) is left out, and the factory is made again
+    // without it (a throw leaves what it assigned before it: methods, hooks), so the result holds
+    // nothing of it. Its dependencies stay installed. Each round drops one, so it ends.
+    let list = installs;
 
-    Child.a = installs.filter(([addon, config]) => {
-      try {
-        addon(<never>config, Child, child);
+    for (;;) {
+      const Child = class extends Yuga {};
+      const child = make(Child, Class);
+      let thrower = -1;
 
-        return true;
-      } catch {
-        return false;
+      Child.a = list;
+
+      for (const [at, [addon, config]] of list.entries()) {
+        try {
+          addon(<never>config, Child, child);
+        } catch (error) {
+          thrower = at;
+          // NOTE: Without a `typeof process` guard and taken apart, the same as `fromIntl`'s
+          // warning (development only, never a throw).
+          try {
+            if (
+              // @ts-expect-error `noPropertyAccessFromIndexSignature` asks for one.
+              process.env.NODE_ENV !== "production"
+            ) {
+              const { warn } = console;
+
+              warn(
+                `yugajs: "${addon.name}" threw when installed, it is left out of \`with\`.`,
+                error
+              );
+            }
+          } catch {}
+
+          break;
+        }
       }
-    });
 
-    return Child.a.length === Class.a.length && Child.a.every((entry, at) => entry === Class.a[at])
-      ? yuga
-      : child;
+      if (thrower < 0) {
+        return list.length === Class.a.length && list.every((entry, at) => entry === Class.a[at])
+          ? yuga
+          : child;
+      }
+
+      list = list.filter((_, at) => at !== thrower);
+    }
   };
 
   // NOTE: A number first, a BigInt (Day.js's `bigIntSupport`) can't be multiplied by a number. It
@@ -1045,7 +1074,7 @@ declare namespace yuga {
      *
      * NOTE: Yuga doesn't support mutability, this function is ported from `Moment.js` & `Day.js`.
      * While `Day.js` does default to immutability, plugins such as `badMutable` allow it, `Yuga`
-     * does not provide such plugins.
+     * does not provide such addons.
      */
     clone(): Yuga;
 
@@ -1583,7 +1612,7 @@ declare namespace yuga {
        * (`"-05:00"`) `Date` has now, and a `Temporal` value is built with the fixed offset `Date`
        * has at its instant. So `endOf("hour" | "minute" | "second")` in the repeated hour of a fall
        * back ends one unit late (`startOf` is right), precise-diff and the recurrence, shift and
-       * interval plugins are exact only when both instants share an offset, the interval plugin's
+       * interval addons are exact only when both instants share an offset, the interval addon's
        * `formatRange` and `tz()` use the offset `Date` has now, and two offset changes within two
        * days that cancel out are missed.
        */
@@ -1724,9 +1753,9 @@ declare namespace yuga {
    * Units are case-insensitive (`"Year"`, `"MONTHS"`), except the short `D` (date) and `M` (month).
    * `"isoWeek"` is a week everywhere (`add`, `diff`…), whose bounds start on Monday (`startOf`).
    *
-   * One rule for an unknown unit (`"bogus"`), in core and every extension and plugin: a method that
-   * returns an instance returns an invalid one, a number is `NaN`, a comparison is `false` and a
-   * list is empty. A missing unit is the method's default (milliseconds for most).
+   * One rule for an unknown unit (`"bogus"`), in core and every addon: a method that returns an
+   * instance returns an invalid one, a number is `NaN`, a comparison is `false` and a list is
+   * empty. A missing unit is the method's default (milliseconds for most).
    */
   export type Unit = Unit.Short | Unit.Long | Unit.Plural | Unit.Loose | "isoWeek" | "isoWeeks";
 

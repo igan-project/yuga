@@ -168,7 +168,7 @@ declare module "yugajs" {
        * `"YYYY-MM-DDTHH:mm:ss"` by default.
        *
        * NOTE: A part the duration doesn't have is `0` (Day.js prints "undefined"). Installing the
-       * `duration-format` plugin replaces this method for every duration with
+       * `duration-format` addon replaces this method for every duration with
        * moment-duration-format's templates (`y M w d h m s S`, no `YYYY`, `HH`, `SSS`...):
        * `"HH:mm:ss"` is `"30"` of 30 seconds there, not `"00:00:30"`.
        */
@@ -277,7 +277,7 @@ class Duration {
   // NOTE: perf, set once by `balance` or `assign` (no initial empty object).
   declare $ms: number;
   declare $d: Parts;
-  // NOTE: The nominal (calendar) days, for the recurrence plugin: `d` and `w` of a unit, parts or
+  // NOTE: The nominal (calendar) days, for the recurrence addon: `d` and `w` of a unit, parts or
   // ISO text, 0 for exact time, `NaN` when years or months are involved (no fixed length).
   declare $n: number;
   $locale: string;

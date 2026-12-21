@@ -1,6 +1,6 @@
 // NOTE: Hinnant's day numbers of `yugajs/addons/chronology`, a module of their own (not an
 // entry point, bundled into the entry) so `tests/unit/duplicated-helpers.test.ts` can pin them
-// against `yugajs/addons/recurrence`'s copy without exporting them from the extension.
+// against `yugajs/addons/recurrence`'s copy without exporting them from the addon.
 
 const { floor } = Math;
 

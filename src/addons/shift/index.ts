@@ -521,7 +521,7 @@ export const shift: Addon<undefined> = defineAddon<undefined>((_, yugaClass, fac
       if (!factory.isYuga(parsable) || !paramsOf(parsable.$k)) return result;
 
       // NOTE: The shifts of an instance are kept, apart from a chronology of the config (the
-      // chronology extension reads it first): a shifted instance in another calendar is invalid.
+      // chronology addon reads it first): a shifted instance in another calendar is invalid.
       if (!paramsOf(writable.$k)) {
         if (writable.$k === "iso8601" || writable.$k === "gregory") writable.$k = parsable.$k;
         else {
@@ -841,7 +841,7 @@ export const shift: Addon<undefined> = defineAddon<undefined>((_, yugaClass, fac
     const iso = paramsOf(base.$k) || base.$k === "iso8601" || base.$k === "gregory";
     const result = yugaClass.create(p && iso ? base.$e : NaN, base.$z, base.$l, p?.id);
 
-    // NOTE: Without the hooks installed (a calendar hook of another extension replaced them) the
+    // NOTE: Without the hooks installed (a calendar hook of another addon replaced them) the
     // fields would be the real ones, which isn't a shifted instance.
     return !p || !iso || !result.$v || <number>(<Writable>(<unknown>result)).$c?.length > 10
       ? result

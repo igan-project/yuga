@@ -80,7 +80,7 @@ const singulars = [
 
 /**
  * Adds the plural getters and setters, aliases of the singular ones (Day.js's `pluralGetSet`
- * plugin). `yugajs/addons/plural-get-set`.
+ * addon). `yugajs/addons/plural-get-set`.
  */
 export const pluralGetSet: Addon<undefined> = defineAddon<undefined>((_, Class) => {
   const proto = Class.prototype as unknown as Record<string, unknown>;

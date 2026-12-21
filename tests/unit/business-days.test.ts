@@ -14,7 +14,7 @@ import { useSystemZone } from "./helpers.js";
 // the Moment.js the tests import, the same as `moment-round` (see `round.test.ts`).
 new Function("require", "module", <string>momentBusinessDays)(() => moment);
 
-// NOTE: The extension's own config is a holiday for every locale without its own: Christmas 2024,
+// NOTE: The addon's own config is a holiday for every locale without its own: Christmas 2024,
 // given as a string and as an instance (the instance keeps its own calendar day).
 const configured = base.with(businessDays, {
   holidays: ["2024-12-25", base.tz("2024-12-26T23:30", "Asia/Tokyo")],
@@ -314,7 +314,7 @@ describe("businessAdd", () => {
     expect(yuga.utc("2024-05-15").businessAdd(1e6).format("YYYY-MM-DD")).toBe("5857-06-12");
   });
 
-  it("should skip the holidays of the extension's config, as a string and as an instance", () => {
+  it("should skip the holidays of the addon's config, as a string and as an instance", () => {
     expect(yuga.utc("2024-12-24").businessAdd(1).format("YYYY-MM-DD")).toBe("2024-12-27");
     expect(yuga.utc("2024-12-27").businessAdd(-1).format("YYYY-MM-DD")).toBe("2024-12-24");
     // NOTE: Dec 26 is Dec 26 for the Tokyo instance in whatever zone it is asked in.

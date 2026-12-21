@@ -5,7 +5,7 @@ declare module "yugajs" {
     export interface Yuga {
       /**
        * Checks if the instance's year (in its time zone) is a leap year (Day.js's `isLeapYear`
-       * plugin), in its calendar with `yugajs/addons/chronology`. `false` when invalid.
+       * addon), in its calendar with `yugajs/addons/chronology`. `false` when invalid.
        */
       isLeapYear(): boolean;
     }

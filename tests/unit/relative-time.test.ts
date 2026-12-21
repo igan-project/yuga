@@ -152,7 +152,7 @@ describe("relativeTime thresholds and rounding", () => {
     expect(relativeWords(measure(30), "en", false, { thresholds: two })).toBe("in a few seconds");
   });
 
-  it("Should use rounding the extension was installed with", () => {
+  it("Should use rounding the addon was installed with", () => {
     relativeTime({ rounding: Math.floor }, Class, yuga);
 
     try {

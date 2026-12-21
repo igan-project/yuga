@@ -67,7 +67,7 @@ describe("duration format", () => {
       }
     }
 
-    // NOTE: Not English, written by `Intl`, not by this plugin.
+    // NOTE: Not English, written by `Intl`, not by this addon.
     expect(format(2 * hour, "h __", 0, undefined, "fr")).toBe("2 heures");
     expect(format(hour, "h __", 0, undefined, "fr")).toBe("1 heure");
     expect(format(5 * hour, "h __", 0, undefined, "ru")).toBe("5 часов");

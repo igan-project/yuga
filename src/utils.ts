@@ -350,10 +350,10 @@ export const createUtils = (
         return parsable.epochMilliseconds;
       }
 
-      // NOTE: The extensions' parsables (arrays, plain objects, bigints…) by constructor, so the order
+      // NOTE: The addons' parsables (arrays, plain objects, bigints…) by constructor, so the order
       // they're installed in doesn't matter (the inputs above never get here, they pay nothing).
       // Everything else is read the same as the `Date` constructor would, and is invalid rather than
-      // a throw (a bigint or a `Temporal.PlainDate` without its extension).
+      // a throw (a bigint or a `Temporal.PlainDate` without its addon).
       try {
         return (
           this.handlers

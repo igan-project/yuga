@@ -21,7 +21,7 @@ declare module "yugajs" {
   export namespace yuga {
     export interface Yuga {
       /**
-       * Subscribes to the instances made from this instance (the `subscribable` extension).
+       * Subscribes to the instances made from this instance (the `subscribable` addon).
        *
        * Every method called on it that returns a new instance (`add`, `subtract`, `set`, `startOf`,
        * `endOf`, `tz`, `utc`, `locale`…) calls the subscribers, synchronously and in the order they
@@ -37,8 +37,8 @@ declare module "yugajs" {
        * any other. A frozen or non-extensible instance can't be subscribed to: the returned
        * function does nothing.
        *
-       * Only the calls made on the subscribed instance notify. The `interval` plugin reads its
-       * bounds without notifying, but a plugin that calls these methods on an instance you passed
+       * Only the calls made on the subscribed instance notify. The `interval` addon reads its
+       * bounds without notifying, but an addon that calls these methods on an instance you passed
        * it (for example `recurrence`) may.
        *
        * It also takes an observer object, `{ next }` (only `next` is used), so instances work with
@@ -65,7 +65,7 @@ declare module "yugajs" {
       };
       /**
        * The same, under the key of `Symbol.observable` (RxJS's `InteropObservable`), where a
-       * polyfill defines it before the extension is installed.
+       * polyfill defines it before the addon is installed.
        */
       [Symbol.observable](): {
         subscribe(observer: { next?(next: yuga.Yuga): void }): Stop;
@@ -112,7 +112,7 @@ const attach = (
     const own = state;
     const seen = new Set<string>(["constructor", "subscribe", ...observableKeys.map(String)]);
 
-    // NOTE: Own properties of this instance only, taken now so the methods of extensions installed
+    // NOTE: Own properties of this instance only, taken now so the methods of addons installed
     // before the first subscription are covered, and the prototype is never patched.
     for (
       let proto: object | null = Object.getPrototypeOf(that);
@@ -129,7 +129,7 @@ const attach = (
           configurable: true,
           writable: true,
           value(this: yuga.Yuga, ...args: unknown[]) {
-            // NOTE: Looked up when called, so a method an extension replaced after subscribing is
+            // NOTE: Looked up when called, so a method an addon replaced after subscribing is
             // the one that runs. From the instance, not the receiver: an object made from this one
             // (`Object.create(day)`) would find this wrapper again and never stop.
             const method = Object.getPrototypeOf(that)[key];

@@ -44,8 +44,8 @@ const isDayFromToday = (
 /**
  * Adds `isToday()`, `isTomorrow()` and `isYesterday()`.
  *
- * NOTE: The class is the one the extension is given (`yugaClass.create`), not an import of
- * `yugajs`'s: the extension imports types only.
+ * NOTE: The class is the one the addon is given (`yugaClass.create`), not an import of `yugajs`'s:
+ * the addon imports types only.
  */
 export const isToday: Addon<undefined> = defineAddon<undefined>((_, yugaClass, { $ }) => {
   Object.assign(yugaClass.prototype, {

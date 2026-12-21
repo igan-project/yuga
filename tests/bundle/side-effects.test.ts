@@ -30,7 +30,7 @@ describe("Importing has no side effects", () => {
       Function.prototype, Array.prototype, String.prototype, Number.prototype, Date.prototype, Intl, Temporal,
       Intl.DateTimeFormat.prototype, Intl.RelativeTimeFormat.prototype, Temporal.ZonedDateTime.prototype,
     ].map(kinds).join("\\n");
-    // NOTE: Every token an extension adds, and the parse of a format only an extension knows.
+    // NOTE: Every token an addon adds, and the parse of a format only an addon knows.
     const formats = () => {
       const date = yuga.utc("2024-05-15T10:20:30.040");
       return [
@@ -73,7 +73,7 @@ describe("Importing has no side effects", () => {
 
   it("should format and parse the same", () => {
     expect(result.formats[1]).toEqual(result.formats[0]);
-    // NOTE: Without the extensions the tokens and formats are plain text or invalid.
+    // NOTE: Without the addons the tokens and formats are plain text or invalid.
     expect(result.formats[0]![2]).toBe("false");
     expect(result.formats[0]![4]).toBe("false");
   });
@@ -119,7 +119,7 @@ const bundle = async (imports: string, use: string) => {
 describe("Tree shaking", () => {
   const core = read("dist/index.js");
 
-  it("should drop an extension and a plugin the app imports and doesn't use", async () => {
+  it("should drop an addon and an addon the app imports and doesn't use", async () => {
     const app = await bundle(
       `import { yuga } from "yugajs";
        import { relativeTime } from "yugajs/addons/relative-time";
@@ -128,7 +128,7 @@ describe("Tree shaking", () => {
       `yuga("2024-05-15").format("YYYY")`
     );
 
-    // NOTE: Strings of the extensions and the plugin (the relative time's words, the localized formats and the
+    // NOTE: Strings of the addons and the addon (the relative time's words, the localized formats and the
     // duration's ISO 8601 parts).
     for (const code of ["a few seconds", "%s ago", "LLLL", "humanize"])
       expect(app, `${code}`).not.toContain(code);

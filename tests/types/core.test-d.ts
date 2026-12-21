@@ -2,7 +2,7 @@ import { test } from "vitest";
 /*
  * Core's types as an app sees them: `dist` through the package's `exports`, without the
  * repository's `paths` to `src` or its `src/declarations`. Every exported type and every member of
- * `yuga`, an instance and `yuga.$`, and what core doesn't have without an extension.
+ * `yuga`, an instance and `yuga.$`, and what core doesn't have without an addon.
  */
 import { defineAddon, Yuga, yuga } from "yugajs";
 
@@ -300,7 +300,7 @@ type Checks = [
   Assert<Equal<Parameters<typeof day.startOf>[0], yuga.Unit | "isoWeek">>,
 ];
 
-// Not in core: each needs its extension or plugin.
+// Not in core: each needs its addon or addon.
 // @ts-expect-error -- yugajs/addons/day-of-year.
 day.dayOfYear();
 // @ts-expect-error -- yugajs/addons/relative-time.

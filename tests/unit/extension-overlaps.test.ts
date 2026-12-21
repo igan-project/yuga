@@ -102,7 +102,7 @@ describe("dayOfYear and isLeapYear in another calendar", () => {
         }
       }
 
-      // NOTE: The ISO calendar is the extensions' own, and invalid stays invalid.
+      // NOTE: The ISO calendar is the addons' own, and invalid stays invalid.
       expect(yuga.utc("2024-12-31").dayOfYear()).toBe(366);
       expect(yuga.utc("2024-12-31").isLeapYear()).toBe(true);
       expect(yuga(null).chronology("buddhist").dayOfYear()).toBeNaN();
@@ -181,7 +181,7 @@ describe("business days and today in another calendar", () => {
   });
 });
 
-describe("other extensions in another calendar", () => {
+describe("other addons in another calendar", () => {
   it("should fill the missing parts of an object with today's ISO date", () => {
     const yuga = base.with(chronology, objectSupport);
     vi.useFakeTimers({ now: new Date("2024-05-15T12:00:00Z") });

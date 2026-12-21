@@ -109,7 +109,7 @@ export const checkedStart: Temporal.ZonedDateTime | undefined = value.isValid()
 // @ts-expect-error -- Without the check the start can be invalid.
 export const uncheckedStart: Temporal.ZonedDateTime = value.start.toTemporal();
 
-// @ts-expect-error -- The interval plugin alone has no `yuga.recurrence`, it is yugajs/addons/recurrence's.
+// @ts-expect-error -- The interval addon alone has no `yuga.recurrence`, it is yugajs/addons/recurrence's.
 yuga.recurrence("FREQ=DAILY");
 
 test("addons/interval types", () => {});

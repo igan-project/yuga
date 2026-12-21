@@ -2,7 +2,7 @@ import { test } from "vitest";
 import { yuga } from "yugajs";
 import { durationFormat } from "yugajs/addons/duration-format";
 
-// NOTE: Installs the duration plugin too, its types come with this import.
+// NOTE: Installs the duration addon too, its types come with this import.
 yuga.with(durationFormat);
 
 const other: yuga.Duration = yuga.duration(5, "minutes");

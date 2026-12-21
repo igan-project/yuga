@@ -43,7 +43,7 @@ const zones = [
 /**
  * Adding tokens changes every template, so these tests have a file of their own.
  */
-describe("advanced-format extension", () => {
+describe("advanced-format addon", () => {
   it("should format X and x", () => {
     for (const parsable of ["2024-05-15T10:20:30.987", "1969-12-31T23:59:59.500", 0, -1, 1.7e12]) {
       expect(yuga(parsable).format("X x")).toBe(dayjs(parsable).format("X x"));

@@ -41,7 +41,7 @@ declare module "yugajs" {
 
       /**
        * Any value as a number, `NaN` where `Number` throws (a symbol, an object without a
-       * primitive, a `Temporal` value): a bigint is its number (`1n` is 1). Extensions read every
+       * primitive, a `Temporal` value): a bigint is its number (`1n` is 1). Addons read every
        * numeric argument with it, so a value that isn't a number is `NaN` (an invalid instance)
        * rather than a throw.
        */
@@ -49,17 +49,17 @@ declare module "yugajs" {
 
       /**
        * The locale of an instance, or of a config (its `locale`, the locale of the instance it
-       * parses, or the global one), `en` when unknown. Extensions use it rather than looking
-       * locales up.
+       * parses, or the global one), `en` when unknown. Addons use it rather than looking locales
+       * up.
        */
       readonly localeOf: (that: Yuga | Config) => Locale;
 
       /**
        * The locale name to give `Intl`: the name when `Intl` has data for it, otherwise `"en"`. A
        * custom locale (`"custom"`) or a malformed name (`"x_y"`, which `Intl` throws for) is
-       * English everywhere, rather than the host's locale where `Intl` falls back to it. Extensions
-       * and plugins pass it to every `Intl` constructor. `of` is the constructor whose data is
-       * checked (`Intl.DurationFormat`…), `Intl.DateTimeFormat` by default.
+       * English everywhere, rather than the host's locale where `Intl` falls back to it. Addons and
+       * addons pass it to every `Intl` constructor. `of` is the constructor whose data is checked
+       * (`Intl.DurationFormat`…), `Intl.DateTimeFormat` by default.
        */
       readonly intlName: (
         name: string,
@@ -68,7 +68,7 @@ declare module "yugajs" {
 
       /**
        * The first day of a locale's week (0 is Sunday): its `weekStart` when it is an integer from
-       * 0 to 6, otherwise 0. Extensions read it rather than the locale's own (unchecked) value.
+       * 0 to 6, otherwise 0. Addons read it rather than the locale's own (unchecked) value.
        */
       readonly weekStart: (locale: Locale) => Weekday;
 
@@ -119,13 +119,13 @@ declare module "yugajs" {
       readonly daysInMonth: (year: number, month: number) => number;
 
       /**
-       * The format parsing tokens of extensions, read by `yugajs/addons/custom-parse-format`, unset
+       * The format parsing tokens of addons, read by `yugajs/addons/custom-parse-format`, unset
        * until one adds a token (`yugajs/addons/weeks` adds `w` and `ww`). Each token has the regex
        * of its single capturing group, and how the text it matched changes the parsed wall-clock
        * values (`[y, M, D, h, m, s, ms]`, see `wall`), once the format's own fields and their
        * defaults are read (before `A` / `a` moves the hour), with the locale and the config parsed,
        * and the values the format itself read (`read`, `undefined` for a field it has no token for,
-       * before the defaults). Either extension can be installed first.
+       * before the defaults). Either addon can be installed first.
        *
        * - Tokens are read longest first, among these and the built-in ones (`tokensMap`), whatever
        *   order they were added in: `EE` is read before `E`, and `YYYY` before a custom `YYY`.
@@ -135,7 +135,7 @@ declare module "yugajs" {
        * - Text in brackets is literal, no token is read inside it.
        *
        * ```ts
-       * // NOTE: The week of the year (`weekOf` stands for the extension's code).
+       * // NOTE: The week of the year (`weekOf` stands for the addon's code).
        * (yuga.$.parseTokens ??= {}).w = [
        *   "(\\d{1,2})",
        *   (wall, raw, locale) => (wall[2] += (+raw - weekOf(wall, locale)) * 7),
@@ -161,8 +161,8 @@ declare module "yugajs" {
       /**
        * The hooks of `yugajs/addons/chronology`, where core's steps on the wall clock (the fields,
        * the epoch of a wall clock, adding and the bounds of a unit) work on another calendar's
-       * years, months and dates, and the global chronology. Each hook is unset until the extension
-       * is installed. `add` and `bounds` only run for an instance whose fields `fields` set, the
+       * years, months and dates, and the global chronology. Each hook is unset until the addon is
+       * installed. `add` and `bounds` only run for an instance whose fields `fields` set, the
        * others answer `undefined` for the ISO calendar (core then goes on as if they weren't set).
        *
        * NOTE: An instance's fields (`year()`, `month()`, `date()`, and the wall clock of `set`) are
@@ -178,8 +178,8 @@ declare module "yugajs" {
 
         /**
          * The chronology of a config: its `chronology`, the calendar its `locale` names, the
-         * chronology of the instance it parses, or the global one (`id`). Set by the extension for
-         * the others (`custom-parse-format`), core passes the config to `fields`.
+         * chronology of the instance it parses, or the global one (`id`). Set by the addon for the
+         * others (`custom-parse-format`), core passes the config to `fields`.
          */
         chronology?: (config: Config) => string;
 
@@ -275,7 +275,7 @@ declare module "yugajs" {
 
       /**
        * Adds a format token, or replaces one: `format` calls `formatter` with the instance and its
-       * locale. This is how plugins and extensions add tokens (e.g. `k`, the hour from 1 to 24):
+       * locale. This is how addons and addons add tokens (e.g. `k`, the hour from 1 to 24):
        *
        * ```ts
        * yuga.$.formatToken("k", ({ h }) => h || 24);
@@ -337,26 +337,26 @@ declare module "yugajs" {
        *   regex as wall-clock values (unless they end in `Z` or an offset). Years 0000-0099 stay as
        *   is.
        * - Strings go through `preparse` first, when set.
-       * - The parsables of extensions (arrays, plain objects, `bigint`s, `Temporal.PlainDate`…) go to
+       * - The parsables of addons (arrays, plain objects, `bigint`s, `Temporal.PlainDate`…) go to
        *   their `handlers`.
        * - Everything else is read the same as the `Date` constructor, and is invalid where it would
-       *   throw (a `bigint` or a `Temporal.PlainDate` without its extension).
+       *   throw (a `bigint` or a `Temporal.PlainDate` without its addon).
        */
       parse(config: Config, timeZone: string | undefined): number;
 
       /**
        * The epoch milliseconds of a parsable (`NaN` when invalid) without creating an instance, the
        * way `isBefore` reads its argument: an instance keeps its own, a string without an offset is
-       * read in the default time zone (`yuga.tz.setDefault`), the same as `yuga(parsable)`.
-       * Extensions that compare with a parsable use it (`yugajs/addons/is-between`).
+       * read in the default time zone (`yuga.tz.setDefault`), the same as `yuga(parsable)`. Addons
+       * that compare with a parsable use it (`yugajs/addons/is-between`).
        *
        * NOTE: Not a hook, core calls its own. To change how values are read see `parse` and `zone`.
        */
       epoch(parsable: Parsable): number;
 
       /**
-       * How core reads the values of extensions, by constructor. Each constructor has one handler,
-       * setting it again replaces it, so the order extensions are installed in doesn't change any
+       * How core reads the values of addons, by constructor. Each constructor has one handler,
+       * setting it again replaces it, so the order addons are installed in doesn't change any
        * result.
        *
        * - `parse` reads parsables `parse` doesn't read itself (`Array` for any array, otherwise the
@@ -391,10 +391,10 @@ declare module "yugajs" {
       >;
 
       /**
-       * Adds a hook on top of the one already set, so several extensions can share one: `wrap` gets
-       * the previous hook (`undefined` when none is set, otherwise bound to `yuga.$`) and returns
-       * the new one, which decides when to call it. Extensions set their hooks with it, assigning a
-       * hook directly (`yuga.$.preparse = …`) still replaces what was there.
+       * Adds a hook on top of the one already set, so several addons can share one: `wrap` gets the
+       * previous hook (`undefined` when none is set, otherwise bound to `yuga.$`) and returns the
+       * new one, which decides when to call it. Addons set their hooks with it, assigning a hook
+       * directly (`yuga.$.preparse = …`) still replaces what was there.
        *
        * - `parseString` and `zoneOf` chain: the newest runs first and falls back to `previous` when
        *   it has no answer of its own (`undefined`).
@@ -445,8 +445,8 @@ declare module "yugajs" {
        * Strings in the RFC 2822 grammar (`Mon, 01 Jan 2024 10:00:00 GMT`) never get here, core
        * reads them, `NaN` for a field out of range or a wrong weekday. It returns the epoch
        * milliseconds (`NaN` when invalid), or `undefined` to leave the string to `Date`, and can
-       * call `yuga.$.parse` with another parsable. Set it with `hook`, another extension may read
-       * other strings.
+       * call `yuga.$.parse` with another parsable. Set it with `hook`, another addon may read other
+       * strings.
        */
       parseString?: (
         input: string,

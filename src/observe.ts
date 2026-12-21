@@ -8,9 +8,9 @@
 export const observableKeys: (string | symbol)[] = ["@@observable"];
 
 /**
- * Adds `Symbol.observable` to the keys if it exists now, and returns them. Read when the extension
- * is installed, not when the module loads, so a polyfill loaded after this library (and before
- * RxJS) is still found.
+ * Adds `Symbol.observable` to the keys if it exists now, and returns them. Read when the addon is
+ * installed, not when the module loads, so a polyfill loaded after this library (and before RxJS)
+ * is still found.
  */
 export const readObservableKeys = (): (string | symbol)[] => {
   const symbol = (Symbol as unknown as { observable?: symbol }).observable;

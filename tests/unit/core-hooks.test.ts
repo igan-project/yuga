@@ -78,7 +78,7 @@ const registerLocale = (): string | null =>
   );
 
 /**
- * What each extension changes, as plain values, with the extensions installed in `order`.
+ * What each addon changes, as plain values, with the addons installed in `order`.
  */
 const results = (order: readonly Name[]) => {
   install(order);
@@ -146,7 +146,7 @@ describe("core hooks", () => {
     }
   });
 
-  it("should read the extensions' values", () => {
+  it("should read the addons' values", () => {
     const values = results(names);
 
     expect(values[0]).toBe(new Date(2024, 4, 15, 10, 20).getTime());
@@ -289,7 +289,7 @@ describe("core hooks", () => {
     expect(instance.set(<never>[1]).isValid()).toBe(false);
   });
 
-  it("should read other values as before without the extensions", () => {
+  it("should read other values as before without the addons", () => {
     install([]);
     const instance = yuga("2024-05-15T10:20:30");
 
@@ -346,8 +346,8 @@ const installIso = (): void => direct(iso);
 const identity: NonNullable<yugaType.Utils["preparse"]> = (input) => input;
 
 /**
- * An extension of the test's own that reads and writes dates with slashes, on top of the hooks
- * already set.
+ * An addon of the test's own that reads and writes dates with slashes, on top of the hooks already
+ * set.
  */
 const slashes = (): void => {
   yuga.$.hook(
@@ -362,8 +362,7 @@ const slashes = (): void => {
 };
 
 /**
- * An extension of the test's own that reads the format `short` as `L`, on top of the hook already
- * set.
+ * An addon of the test's own that reads the format `short` as `L`, on top of the hook already set.
  */
 const short = (): void =>
   yuga.$.hook(
@@ -375,7 +374,7 @@ describe("yuga.$.hook", () => {
   const seen: unknown[] = [];
 
   /**
-   * An extension of the test's own that reads `"tokyo <date>"` as a date in Tokyo, with both of the
+   * An addon of the test's own that reads `"tokyo <date>"` as a date in Tokyo, with both of the
    * hooks `iso` sets. It calls `this.parse` the same as `iso` does.
    */
   const tokyo = (): void => {
@@ -430,7 +429,7 @@ describe("yuga.$.hook", () => {
     );
     expect(yuga("2024-W54-1").isValid()).toBe(false);
     expect(yuga("2024-05-15T10:20:30[Nowhere/Land]").isValid()).toBe(false);
-    // NOTE: The other extension's.
+    // NOTE: The other addon's.
     expect(yuga("tokyo 2024-05-15 10:00").toISOString()).toBe("2024-05-15T01:00:00.000Z");
     expect(yuga("tokyo 2024-05-15 10:00").tz()).toBe("Asia/Tokyo");
     expect(yuga("tokyo 2024-W20-3").format("YYYY-MM-DD Z")).toBe("2024-05-15 +09:00");

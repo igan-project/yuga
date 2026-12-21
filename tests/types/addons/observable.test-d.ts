@@ -5,6 +5,6 @@ import { observable } from "yugajs/addons/observable";
 yuga.with(observable);
 
 test("importing observable alone doesn't type the recurrence plugin", () => {
-  // @ts-expect-error `recurrence` is the recurrence plugin's, observable doesn't import it.
+  // @ts-expect-error `recurrence` is the recurrence addon's, observable doesn't import it.
   yuga.recurrence("FREQ=DAILY");
 });

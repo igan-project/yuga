@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 /**
  * `yuga(number)`, `yuga(Date)`, `yuga()`, `yuga.unix` and `isBefore(Date)` skip the config object
  * while the core's `parse` and `zone` are in place, they must still reach a wrapped one. The string
- * hooks (`zoneOf`) never see them, so an extension that sets one (`iso`) keeps the fast path.
+ * hooks (`zoneOf`) never see them, so an addon that sets one (`iso`) keeps the fast path.
  */
 describe("creating from a number, a Date or nothing", () => {
   const { parse, zone } = yuga.$;

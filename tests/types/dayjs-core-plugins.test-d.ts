@@ -58,7 +58,7 @@ export const quarters: (yuga.Yuga | number)[] = [
   day.diff(yuga(), "Q", true),
 ];
 
-// isoWeek (the units in core, the methods are in the weeks extension)
+// isoWeek (the units in core, the methods are in the weeks addon)
 export const isoWeeks: yuga.Yuga[] = [day.startOf("isoWeek"), day.endOf("isoWeek")];
 
 // weekOfYear
@@ -68,7 +68,7 @@ export const weekSet: yuga.Yuga = day.week(10);
 // negativeYear
 export const negative: yuga.Yuga = yuga("-002024-05-15");
 
-// Without the weeks extension
+// Without the weeks addon
 // @ts-expect-error needs yugajs/addons/weeks
 day.isoWeek();
 // @ts-expect-error needs yugajs/addons/weeks

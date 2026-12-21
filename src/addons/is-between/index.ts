@@ -45,7 +45,7 @@ export const isBetween: Addon<undefined> = defineAddon<undefined>((_, Class, { $
     const openTo = text[1] === ")";
 
     // NOTE: An unknown unit is false (`!isBefore` would be true): one the core doesn't know is
-    // known when an extension compares by it (a `"decade"`, an instance is the same as
+    // known when an addon compares by it (a `"decade"`, an instance is the same as
     // itself). An invalid instance passes a closed bound, the same as Day.js.
     return (
       (unit == null || $.unit(unit) != null || this.isSame(this, unit)) &&

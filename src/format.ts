@@ -69,7 +69,7 @@ const meridiem = (instance: yuga.Yuga, locale: yuga.Locale, isLowercase: boolean
 
 /**
  * Every token and how it formats, Day.js core's plus `Do` and `Q` (Day.js's `advancedFormat`
- * plugin). `yugajs/addons/weeks` adds `w`, `ww`, `W` and `WW`.
+ * addon). `yugajs/addons/weeks` adds `w`, `ww`, `W` and `WW`.
  */
 const baseTokens: Record<string, Token> = {
   // NOTE: The last 2 digits, with the sign of a negative year like Moment.js (`-1` is `-01`, `-100` is

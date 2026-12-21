@@ -146,7 +146,7 @@ describe("One copy of core", () => {
     const core = read("dist/index.js");
     const normalized = normalize(core);
     // NOTE: Strings only core has (the marker of an instance, what its `util.inspect` hook prints, the
-    // UTC ids and the Temporal calls of its time zone cache). The hook's key isn't one, the plugins'
+    // UTC ids and the Temporal calls of its time zone cache). The hook's key isn't one, the addons'
     // classes have hooks of their own.
     const markers = [
       "$isYugaClass",

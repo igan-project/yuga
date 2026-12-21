@@ -225,7 +225,7 @@ export const customChronology: Addon<CustomChronologyOptions> =
 
       try {
         for (const [id, calendar] of Object.entries(options.calendars))
-          // NOTE: `gregory` and `iso8601` are the ISO base the chronology extension reads fields from,
+          // NOTE: `gregory` and `iso8601` are the ISO base the chronology addon reads fields from,
           // not alternate calendars: they are refused (any casing, ids are read case-insensitively).
           if (
             !/^(gregory|iso8601)$/i.test(id) &&
@@ -238,7 +238,7 @@ export const customChronology: Addon<CustomChronologyOptions> =
         // NOTE: Options that aren't an object register nothing.
       }
 
-      // NOTE: Each hook is read once (the shift plugin's are accessors, they chain what is assigned),
+      // NOTE: Each hook is read once (the shift addon's are accessors, they chain what is assigned),
       // then made a plain value, so what is assigned below goes first and calls what was there.
       const before = { ...hooks };
 
@@ -283,7 +283,7 @@ export const customChronology: Addon<CustomChronologyOptions> =
         if (!instance.$v) return undefined;
 
         // NOTE: A parsable instance in a chronology that isn't a calendar (a shifted one) isn't in this
-        // one: invalid, as it is in a built-in calendar (the shift plugin's rule, in any order).
+        // one: invalid, as it is in a built-in calendar (the shift addon's rule, in any order).
         if (
           factory.isYuga(parsable) &&
           hooks.chronology!({ chronology: <yuga.Chronology>parsable.$k }) !== parsable.$k
@@ -295,7 +295,7 @@ export const customChronology: Addon<CustomChronologyOptions> =
           return undefined;
         }
 
-        // NOTE: The ISO fields are built first, as the chronology extension does.
+        // NOTE: The ISO fields are built first, as the chronology addon does.
         writable.$c = undefined;
         instance.year();
 

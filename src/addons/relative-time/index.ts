@@ -31,7 +31,7 @@ declare module "yugajs" {
     export interface Yuga {
       /**
        * The time from now to the instance in words (`"2 hours ago"`, `"in a day"`), Day.js's
-       * `relativeTime` plugin. Past is "ago", future is "in".
+       * `relativeTime` addon. Past is "ago", future is "in".
        *
        * @param withoutSuffix - Drop the "ago" / "in" (`"2 hours"`), or the options.
        */

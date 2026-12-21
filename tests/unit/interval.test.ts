@@ -15,7 +15,7 @@ import { checkRatio, useSystemZone } from "./helpers.js";
 
 const yuga = core.with(interval, recurrence, chronology, isoExtension);
 
-// NOTE: A unit only an extension knows, the decade of the year, by `startOf`, `endOf` and `diff`.
+// NOTE: A unit only an addon knows, the decade of the year, by `startOf`, `endOf` and `diff`.
 const decade = (value: yugaType.Yuga) => Math.floor(value.year() / 10);
 const proto = <Record<string, Function>>(<unknown>Yuga.prototype);
 const original = {
@@ -220,7 +220,7 @@ describe("Creating", () => {
     expect(yuga.interval(<never>{ duration: { hours: 1 } }).isValid()).toBe(false);
   });
 
-  it("should subtract the duration from the end (the original plugin adds it)", () => {
+  it("should subtract the duration from the end (the original addon adds it)", () => {
     expect(
       yuga.interval({ duration: { hours: 2 }, end: "2024-05-15T12:00:00Z" }).toISOString()
     ).toBe("2024-05-15T10:00:00.000Z/2024-05-15T12:00:00.000Z");
@@ -359,7 +359,7 @@ describe("Creating", () => {
 });
 
 describe("Reading", () => {
-  it("should be valid when empty (the original plugin isn't)", () => {
+  it("should be valid when empty (the original addon isn't)", () => {
     const empty = yuga.interval("2024-05-15", "2024-05-15");
 
     expect(empty.isValid()).toBe(true);
@@ -375,7 +375,7 @@ describe("Reading", () => {
     expect(yuga.interval("2024-01-31T10:00/2024-02-02T10:00").count("D")).toBe(3);
     expect(yuga.interval("2024-01-31T10:00/2024-02-02T10:00").count("Days")).toBe(3);
     expect(yuga.interval("2024-01-31/2024-07-01").count("quarter")).toBe(2);
-    // NOTE: An extension's units are `diff`'s (decades), unknown ones `NaN`.
+    // NOTE: An addon's units are `diff`'s (decades), unknown ones `NaN`.
     expect(yuga.interval("2019-12-31/2020-01-02").count(<never>"decade")).toBe(2);
     expect(yuga.interval("2020-01-31/2024-07-01").count(<never>"decade")).toBe(1);
     expect(yuga.interval("2024-01-31/2024-07-01").count(<never>"bogus")).toBeNaN();
@@ -1008,7 +1008,7 @@ describe("Output", () => {
     expect(yuga.interval(null, "2024-05-15").toISOString()).toBe("Invalid Date");
   });
 
-  it("should format both ends (the original plugin returns an object)", () => {
+  it("should format both ends (the original addon returns an object)", () => {
     expect(value.format()).toBe("2024-05-15T10:00:00-04:00 – 2024-05-17T12:00:00-04:00");
     expect(value.format("MMM D")).toBe("May 15 – May 17");
     expect(value.format("D", "/")).toBe("15/17");

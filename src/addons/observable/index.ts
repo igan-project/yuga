@@ -13,7 +13,7 @@ declare module "yugajs" {
 
     /**
      * What `yuga.every` and `rule.observe` make: a source that emits as time goes by (the
-     * `observable` plugin).
+     * `observable` addon).
      *
      * A source holds no timer until something subscribes (a subscriber, a `for await` loop or a
      * pending `once()`), and clears it when the last of them leaves.
@@ -110,7 +110,7 @@ declare module "yugajs" {
       /**
        * A source that emits the time at each wall-clock boundary of a unit: every new second,
        * minute, hour, day, week, month or year, in the zone, with the locale and chronology the
-       * global ones were when it was made (the `observable` plugin).
+       * global ones were when it was made (the `observable` addon).
        *
        * - The first emission is at the next boundary, not a unit after subscribing.
        * - Boundaries are wall clock: `"day"` is local midnight, on 23 and 25 hour days too.
@@ -134,7 +134,7 @@ declare module "yugajs" {
     export interface Recurrence {
       /**
        * A source that emits each future occurrence of the rule when it arrives, like a cron (the
-       * `observable` plugin, with the recurrence plugin installed). One timer is set at a time, for
+       * `observable` addon, with the recurrence addon installed). One timer is set at a time, for
        * the next occurrence after now, with the same long delay handling and realignment as
        * `yuga.every`.
        *

@@ -14,7 +14,7 @@ declare module "yugajs" {
     export interface Factory {
       /**
        * An interval, the time from a start up to an end (half-open: it contains its start but not
-       * its end), the `interval` plugin. Two parsables, an object with two of `start`, `end` and
+       * its end), the `interval` addon. Two parsables, an object with two of `start`, `end` and
        * `duration`, or an ISO 8601 interval (`"2024-05-15T10:00Z/2024-05-15T12:00Z"`,
        * `"2024-05-15T10:00Z/PT2H"`, `"PT2H/2024-05-15T12:00Z"`, or `"2024-05-15T10:00/12:00"` where
        * the end's missing parts come from the start).
@@ -237,7 +237,7 @@ declare module "yugajs" {
     }
 
     /**
-     * With the recurrence plugin installed too (in either order), a rule reads its occurrences as
+     * With the recurrence addon installed too (in either order), a rule reads its occurrences as
      * intervals, and an interval is a range.
      */
     export interface Recurrence {
@@ -448,7 +448,7 @@ const partsOf = (
 
   const span = factory.isDuration(value) ? value : factory.duration(<yugaType.DurationInput>value);
 
-  // NOTE: `NaN` is the only value not equal to itself. The raw parts of the duration plugin
+  // NOTE: `NaN` is the only value not equal to itself. The raw parts of the duration addon
   // (`yuga.Duration` doesn't expose them).
   return +span === +span ? (<{ $d: Parts }>(<unknown>span)).$d : undefined;
 };
@@ -671,7 +671,7 @@ class Interval {
 
     if (hours !== undefined) return hours;
     // NOTE: The ISO week is a week long, the date's is a day. A unit the core doesn't know is
-    // `diff`'s (an extension's `"decade"`), an unknown one is `NaN` there.
+    // `diff`'s (an addon's `"decade"`), an unknown one is `NaN` there.
     const key = factory.$.unit(<yugaType.Unit>(unit ?? "ms")) ?? unit;
 
     // NOTE: Both are starts of the unit, the difference is whole (rounded for floating point).
@@ -1095,7 +1095,7 @@ const rangeOf = (a: unknown, b: unknown, c: unknown): [unknown, unknown, unknown
 
 /**
  * Adds `intervals`, and an interval as the range of `between`, to the recurrence rules (their
- * prototype), whichever plugin is installed second does it.
+ * prototype), whichever addon is installed second does it.
  */
 type Bounded = (a: unknown, b: unknown, start: boolean, end: boolean) => yugaType.Yuga[];
 
@@ -1172,7 +1172,7 @@ const wire = (rule: object, factory: yugaType.Factory): void => {
  * ```
  *
  * NOTE: Installs the `duration` addon (`yugajs/addons/duration`) for durations. With the recurrence
- * plugin (`yugajs/addons/recurrence`) installed too, in either order, a rule has `intervals()` and
+ * addon (`yugajs/addons/recurrence`) installed too, in either order, a rule has `intervals()` and
  * takes an interval as the range of `between()`.
  */
 export const interval: Addon<undefined> = defineAddon<undefined>(
@@ -1191,7 +1191,7 @@ export const interval: Addon<undefined> = defineAddon<undefined>(
                   (<{ duration?: unknown }>start).duration
                 )
               : new Interval(instanceOf(start, yuga), instanceOf(end, yuga)),
-      // NOTE: `$w` is for the recurrence plugin, which adds to the rules when it is installed second.
+      // NOTE: `$w` is for the recurrence addon, which adds to the rules when it is installed second.
       {
         merge: (intervals: readonly Interval[]) => merge(yuga, intervals),
         xor: (intervals: readonly Interval[]) => xor(yuga, intervals),

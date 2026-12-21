@@ -6,7 +6,7 @@ declare module "yugajs" {
       /**
        * The regex of each built-in format parsing token, every token has a single capturing group.
        * A longer token is read before a shorter one that shares its prefix (`YYYY` before `YY`),
-       * whatever the order of the keys. Extensions add tokens with `parseTokens` instead.
+       * whatever the order of the keys. Addons add tokens with `parseTokens` instead.
        *
        * NOTE: Formats are compiled once and cached, changes only apply to formats not used yet.
        *
@@ -154,7 +154,7 @@ const compile = (format: string, context: Context): Parser => {
       "g"
     ),
     (part, literal?: string) => {
-      // NOTE: The extensions' tokens don't replace the built-in ones.
+      // NOTE: The addons' tokens don't replace the built-in ones.
       const own = literal === undefined && map[part] === undefined ? custom[part] : undefined;
       const pattern = literal === undefined ? (map[part] ?? own?.[0]) : undefined;
 
@@ -498,7 +498,7 @@ const parseOne = (
  *   invalid: overflowing values (`"2024-02-30"`) and weekdays that don't match the date.
  * - A weekday with no date doesn't move the date: it stays today, as in Day.js (Moment moves to that
  *   weekday of the current week), and strict parsing rejects a weekday that isn't that date's.
- * - Extensions add tokens with `yuga.$.parseTokens` and rewrite formats with `yuga.$.parseFormat`
+ * - Addons add tokens with `yuga.$.parseTokens` and rewrite formats with `yuga.$.parseFormat`
  *   (`yugajs/addons/localized-format`'s `L`, `LT`…).
  *
  * ```ts
@@ -527,7 +527,7 @@ export const customParseFormat: Addon<undefined> = defineAddon<undefined>((_, Cl
 
       // NOTE: The first format that parses (strictly, when asked), none is invalid (an empty list
       // too). A format that isn't a string or a list (`true`, a number) reads nothing, the same as
-      // core without the extension, and so does an item that isn't a string.
+      // core without the addon, and so does an item that isn't a string.
       if (Array.isArray(format)) {
         for (const item of format) {
           const epoch =

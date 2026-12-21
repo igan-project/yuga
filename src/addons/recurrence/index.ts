@@ -329,12 +329,12 @@ declare module "yugajs" {
        * The calendar the months, days and years of the `by` parts are in, RFC 7529's `RSCALE`: a
        * chronology id of `yugajs/addons/chronology` (or `custom-chronology`), case-insensitive,
        * with the CLDR aliases (`"islamicc"` is `"islamic-civil"`, `"gregorian"` is `"gregory"`).
-       * Without the extension, or for an unknown calendar, the rule is invalid (`"gregorian"`
-       * always works). The start, `until` and every occurrence stay Gregorian instants; only the
-       * expansion of `byMonth`, `byMonthDay`, `byYearDay` and the nth weekday of `byDay` is in the
-       * calendar (read in the rule's time zone). `byWeekNumber` is invalid in another calendar. A
-       * leap month in `byMonth` needs it, and months are numbered by month code (a number or leap
-       * month the calendar never has is invalid).
+       * Without the addon, or for an unknown calendar, the rule is invalid (`"gregorian"` always
+       * works). The start, `until` and every occurrence stay Gregorian instants; only the expansion
+       * of `byMonth`, `byMonthDay`, `byYearDay` and the nth weekday of `byDay` is in the calendar
+       * (read in the rule's time zone). `byWeekNumber` is invalid in another calendar. A leap month
+       * in `byMonth` needs it, and months are numbered by month code (a number or leap month the
+       * calendar never has is invalid).
        */
       calendar?: string | null;
       /**
@@ -442,7 +442,7 @@ declare module "yugajs" {
       /**
        * How long each occurrence lasts (`null` is none, the same as unset): milliseconds, an ISO
        * 8601 string (`"PT1H30M"`, `"P1DT2H"`, `"P2W"`) or a duration (`yuga.duration()` of the
-       * duration plugin, read by its weeks, days, hours, minutes, seconds and milliseconds). RFC
+       * duration addon, read by its weeks, days, hours, minutes, seconds and milliseconds). RFC
        * 5545's `DURATION`, which `toString` writes as a line of its own, and `rule.duration` reads
        * as its normal ISO 8601 string.
        *
@@ -451,15 +451,15 @@ declare module "yugajs" {
        * 25 hours), the rest is exact time. A duration built from milliseconds or a unit of fixed
        * length (`yuga.duration(36, "h")` is `PT36H`) is exact time, one of days or weeks
        * (`yuga.duration(31, "d")` is `P31D`), parts or ISO text keeps its days. Parts can also be a
-       * plain object (`{ days: 1, hours: 2 }`, with or without the duration plugin).
+       * plain object (`{ days: 1, hours: 2 }`, with or without the duration addon).
        *
        * RFC 5545 has whole seconds and whole days only, so these make an invalid rule: a fraction
        * of a second (`"PT1.5S"`, `1500.5`) or of a day (`{ days: 1.5 }`), years and months (no
        * fixed length, also as a unit), parts of opposite signs (`{ days: 2, hours: -1 }`, no
        * borrowing between days and time), a negative or invalid duration, any other object (a date,
        * an instance) and one longer than the dates' range (8.64e15 milliseconds). With the interval
-       * plugin, `intervals()` reads the occurrences as `Interval`s of this duration (an all-day
-       * rule without one has days).
+       * addon, `intervals()` reads the occurrences as `Interval`s of this duration (an all-day rule
+       * without one has days).
        */
       duration?:
         | number
@@ -506,7 +506,7 @@ declare module "yugajs" {
     }
 
     /**
-     * What `Recurrence#duration` reads as. Empty here: the duration plugin declares `duration:
+     * What `Recurrence#duration` reads as. Empty here: the duration addon declares `duration:
      * Duration` in it, and then the getter is typed as a duration (otherwise as text).
      */
     // oxlint-disable-next-line typescript/no-empty-interface
@@ -555,7 +555,7 @@ declare module "yugajs" {
        *   `"P1DT2H"`);
        * - `null` when unset, and for an invalid rule.
        *
-       * Typed as a duration when the duration plugin's types are loaded, as text otherwise.
+       * Typed as a duration when the duration addon's types are loaded, as text otherwise.
        */
       readonly duration: (RecurrenceDurations extends { duration: infer D } ? D : string) | null;
 
@@ -619,12 +619,12 @@ declare module "yugajs" {
        */
       count(): number;
       /**
-       * Whether this rule and another share an instant, to the millisecond. It needs no other
-       * plugin and works across time zones.
+       * Whether this rule and another share an instant, to the millisecond. It needs no other addon
+       * and works across time zones.
        *
        * With a `duration` on a rule its occurrences are windows, `[start, start + duration)`, and
        * two conflict when their windows overlap (one that ends exactly where the other starts
-       * doesn't, as `Interval#overlaps` of the interval plugin) or start together. A rule without a
+       * doesn't, as `Interval#overlaps` of the interval addon) or start together. A rule without a
        * `duration` has occurrences of no length: they conflict with a window that holds them (at
        * its start, not at its end) and with an occurrence at the same moment. An all-day rule
        * without a `duration` lasts one calendar day (RFC 5545), from the start of the day to the
@@ -771,7 +771,7 @@ declare module "yugajs" {
        *   yuga.recurrence("FREQ=MONTHLY;BYDAY=-1FR;COUNT=3", "2024-01-01 09:00").all();
        *
        *   An invalid rule (`isValid()` is `false`) when the text or an option isn't valid: an
-       *   unknown line or part, a `RSCALE` (RFC 7529) the chronology extension doesn't have, a `PERIOD`, a
+       *   unknown line or part, a `RSCALE` (RFC 7529) the chronology addon doesn't have, a `PERIOD`, a
        *   second `RRULE`…
        *
        * @param start - The start, in place of the text's `DTSTART`.
@@ -874,6 +874,13 @@ declare module "yugajs" {
 // reaches its factory and its class without any factory-wide state): its helpers that read nothing
 // of the factory are in it too.
 /* oxlint-disable unicorn/consistent-function-scoping */
+/**
+ * What every factory's `Recurrence` extends (each has its own class), so `isRecurrence` is true for
+ * a rule of any factory, the same as `isDuration` and `isInterval`.
+ */
+// oxlint-disable-next-line typescript/no-extraneous-class
+class RuleBase {}
+
 const addon: Addon<undefined> = defineAddon<undefined>((__, Yuga, factory) => {
   const frequencies = <const>[
     "yearly",
@@ -931,9 +938,9 @@ const addon: Addon<undefined> = defineAddon<undefined>((__, Yuga, factory) => {
   };
 
   /**
-   * The nominal days and the total milliseconds of a duration: a duration of the duration plugin
+   * The nominal days and the total milliseconds of a duration: a duration of the duration addon
    * (its `$n` and `$ms`), a number of milliseconds, an ISO 8601 string or an object of parts (with
-   * or without the plugin). `NaN` for anything else, and for years and months.
+   * or without the addon). `NaN` for anything else, and for years and months.
    */
   const split = (input: unknown): [number, number] => {
     if (typeof input === "number") return [0, input];
@@ -2268,9 +2275,9 @@ const addon: Addon<undefined> = defineAddon<undefined>((__, Yuga, factory) => {
   // oxlint-disable-next-line typescript/no-unsafe-declaration-merging
   interface Recurrence extends yugaType.Recurrence {}
   // oxlint-disable-next-line typescript/no-unsafe-declaration-merging
-  class Recurrence {
+  class Recurrence extends RuleBase {
     declare readonly options: yugaType.RecurrenceRule;
-    // NOTE: The days and milliseconds of the duration, for the interval plugin.
+    // NOTE: The days and milliseconds of the duration, for the interval addon.
     declare $u: [number, number] | null;
     // NOTE: The window of an occurrence, `$u` or one calendar day for an all-day rule without a
     // duration (RFC 5545), which ends at the start of the next day (a day whose midnight is skipped by a
@@ -2294,6 +2301,8 @@ const addon: Addon<undefined> = defineAddon<undefined>((__, Yuga, factory) => {
       at?: yugaType.Parsable,
       strict?: boolean
     ) {
+      super();
+
       // NOTE: An invalid rule (RFC 5545 text or options it can't read) has the options as given and
       // no compiled rule, the same as an invalid date: every query finds nothing.
       let input = <yugaType.RecurrenceOptions>(
@@ -2363,12 +2372,12 @@ const addon: Addon<undefined> = defineAddon<undefined>((__, Yuga, factory) => {
       return result ?? null;
     }
 
-    // NOTE: The types of `from` and `to` are open for the interval plugin's range.
+    // NOTE: The types of `from` and `to` are open for the interval addon's range.
     between(from: unknown, to?: unknown, inclusive?: boolean): yugaType.Yuga[] {
       return this.$b(from, to, !!inclusive, !!inclusive);
     }
 
-    // NOTE: For the interval plugin (see `wire` in it), which reads an interval as the range of
+    // NOTE: For the interval addon (see `wire` in it), which reads an interval as the range of
     // `between` (its start in, its end out) and adds `intervals`.
     $b(from: unknown, to: unknown, startIncluded: boolean, endIncluded: boolean): yugaType.Yuga[] {
       const start = factory.$.epoch(<yugaType.Parsable>from);
@@ -5312,16 +5321,14 @@ const addon: Addon<undefined> = defineAddon<undefined>((__, Yuga, factory) => {
     method: "generated",
   });
 
-  // NOTE: `$p` is for the interval plugin, which adds to the rules when it is installed second.
+  // NOTE: `$p` is for the interval addon, which adds to the rules when it is installed second.
   factory.recurrence = Object.assign(
     (input: string | yugaType.RecurrenceOptions, start?: yugaType.Parsable, strict?: boolean) =>
       new Recurrence(input, start, !!strict),
     { $p: Recurrence.prototype, $x: hooks, conflicts: pairsOf }
   );
   // NOTE: A rule of any factory, the same as `isDuration` and `isInterval`.
-  factory.isRecurrence = (value): value is yugaType.Recurrence =>
-    value instanceof Recurrence ||
-    (typeof value === "object" && !!value && "$s" in value && "$u" in value);
+  factory.isRecurrence = (value): value is yugaType.Recurrence => value instanceof RuleBase;
   (<{ interval?: { $w?: (rule: object, factory: yugaType.Factory) => void } }>(
     (<unknown>factory)
   )).interval?.$w?.(Recurrence.prototype, factory);

@@ -62,13 +62,13 @@ const calendar = (input: string): string | undefined => {
  * - Week dates (`2024-W20-3`) and ordinal dates (`2024-136`), in the instance's time zone like
  *   `2024-05-15`.
  *
- * NOTE: Core reads every string first and gives this extension the ones it can't (`parseString`,
+ * NOTE: Core reads every string first and gives this addon the ones it can't (`parseString`,
  * `zoneOf`). Week and ordinal dates become calendar dates that core reads, the other strings that
  * `ISO` matches are read by Temporal (`ZonedDateTime`, `Instant`, or a `PlainDateTime` that core
  * reads in the instance's time zone). Strings it doesn't match are left to `Date`.
  */
 export const iso: Addon<undefined> = defineAddon<undefined>((_, __, { $ }) => {
-  // NOTE: Added with `hook`, on top of the hooks of other extensions: a string that isn't ISO 8601
+  // NOTE: Added with `hook`, on top of the hooks of other addons: a string that isn't ISO 8601
   // (or has no annotation) is left to the one set before, a date that doesn't exist is invalid.
   $.hook(
     "parseString",

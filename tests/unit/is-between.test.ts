@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 const yuga = base.with(isBetween);
 
-// NOTE: A unit only an extension knows, the decade of the year.
+// NOTE: A unit only an addon knows, the decade of the year.
 const decade = (value: base.Parsable) => Math.floor(yuga(value).year() / 10);
 
 for (const [name, compare] of <const>[
@@ -173,7 +173,7 @@ describe("Bad input", () => {
     expect(date.isBetween("2024-01-01", "2024-12-31", <never>Symbol("s"), "[]")).toBe(false);
   });
 
-  it("should take the units an extension compares by", () => {
+  it("should take the units an addon compares by", () => {
     expect(date.isBetween("2010-01-01", "2029-12-31", <never>"decade", "[]")).toBe(true);
     expect(date.isBetween("2020-01-01", "2029-12-31", <never>"decade", "()")).toBe(false);
     expect(date.isBetween("2010-01-01", "2019-12-31", <never>"decade", "[]")).toBe(false);

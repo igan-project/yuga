@@ -8,8 +8,8 @@ import * as fc from "fast-check";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { stubSystemZone } from "./helpers.js";
 
-// NOTE: Every other test file that parses formats installs the extension. This one starts with
-// core only, the later blocks use a factory with the extension ("Names that don't match" a second
+// NOTE: Every other test file that parses formats installs the addon. This one starts with
+// core only, the later blocks use a factory with the addon ("Names that don't match" a second
 // one too, the oracle of the names before they were bounded).
 
 /**
@@ -130,7 +130,7 @@ describe("core with custom-parse-format", () => {
     expect(yuga.$.parseTwoDigitYear("69")).toBe(1969);
   });
 
-  it("should read tokens that extensions add with parseTokens", () => {
+  it("should read tokens that addons add with parseTokens", () => {
     (yuga.$.parseTokens ??= {})["QQ"] = [
       "(\\d{2})",
       (wall, raw) => {

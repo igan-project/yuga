@@ -2402,7 +2402,7 @@ const setPosRule = (frequency: SetPosFreq): fc.Arbitrary<SetPosRule> =>
               "next"
             )?.epochMilliseconds
           : undefined;
-      // NOTE: The plugin converts the wall clocks within 3 days of a transition only. Two hours an
+      // NOTE: The addon converts the wall clocks within 3 days of a transition only. Two hours an
       // offset apart, one on each side of an edge (the hour of the transition in UTC, before it in
       // a time zone east of UTC, after it west), the epoch of the inner one is the other's wall
       // clock as UTC.
@@ -3126,7 +3126,7 @@ describe("The cached system time zone", () => {
   });
 });
 
-// NOTE: The days and milliseconds the interval plugin reads.
+// NOTE: The days and milliseconds the interval addon reads.
 const units = (rule: core.Recurrence) => (<{ $u: [number, number] | null }>(<unknown>rule)).$u;
 const make = (duration: core.RecurrenceOptions["duration"]) =>
   yuga.recurrence({ frequency: "weekly", byDay: ["monday"], duration }, "2024-01-01 09:00");
@@ -3599,7 +3599,7 @@ describe("Durations (#302)", () => {
       expect("intervals" in rule).toBe(false);
       expect(rule.between("2024-01-01", "2024-01-31")).toHaveLength(5);
       expect(rule.between(<never>{ start: 1, end: 2 }, <never>true)).toEqual([]);
-      // NOTE: No duration plugin, no duration to read: any object is invalid.
+      // NOTE: No duration addon, no duration to read: any object is invalid.
       expect(
         fresh.recurrence({ ...weekly, duration: <never>{ valueOf: () => 5 } }, start).isValid()
       ).toBe(false);
@@ -9463,7 +9463,7 @@ describe("isRecurrence across factories", () => {
     expect(yuga.isRecurrence(other.recurrence("FREQ=DAILY"))).toBe(true);
     expect(other.isRecurrence(other.recurrence("FREQ=DAILY"))).toBe(true);
     expect(other.isRecurrence(other("2024-05-15"))).toBe(false);
-    expect(other.isRecurrence({ $s: false })).toBe(false);
+    expect(other.isRecurrence({ $s: 1, $u: 1 })).toBe(false);
     expect(other.isRecurrence(null)).toBe(false);
   });
 });

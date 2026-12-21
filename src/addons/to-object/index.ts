@@ -5,7 +5,7 @@ declare module "yugajs" {
     export interface Yuga {
       /**
        * The date and time fields in the instance's time zone, the month is 0-based (Day.js's
-       * `toObject` plugin).
+       * `toObject` addon).
        */
       toObject(): {
         years: number;

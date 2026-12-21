@@ -130,7 +130,7 @@ declare module "yugajs" {
     export interface Duration {
       /**
        * The duration with a template, moment-duration-format's `format` (`"h [hrs], m [min]"` is
-       * `"1 hr, 1 min"`), the `duration-format` plugin. It replaces the plain `format`.
+       * `"1 hr, 1 min"`), the `duration-format` addon. It replaces the plain `format`.
        *
        * The tokens are `y M w d h m s S` (repeated to pad, `hh`), `[escaped text]` and a `*` before
        * a token to stop trimming at it. `__` and `_` in the text are the unit's name in the
@@ -140,10 +140,10 @@ declare module "yugajs" {
        * rounds it). Without a template it is the largest units the duration has (`"2:03:00"`, `"10
        * years, 3 months"`).
        *
-       * NOTE: Installing the plugin replaces the `duration` plugin's `format` (Day.js's tokens
-       * `YYYY MM DD HH mm ss SSS`, `"YYYY-MM-DDTHH:mm:ss"` by default) for every duration: the same
+       * NOTE: Installing the addon replaces the `duration` addon's `format` (Day.js's tokens `YYYY
+       * MM DD HH mm ss SSS`, `"YYYY-MM-DDTHH:mm:ss"` by default) for every duration: the same
        * template means something else (`format("HH:mm:ss")` of 30 seconds is `"30"`, not
-       * `"00:00:30"`), as the plugin is meant to.
+       * `"00:00:30"`), as the addon is meant to.
        *
        * NOTE: A year is 365 days and a month 365 / 12 days as everywhere in `duration`
        * (moment-duration-format has moment's 365.2425 and 30.436875). Numbers and unit names are
@@ -180,7 +180,7 @@ declare module "yugajs" {
       /**
        * The whole duration in words, every part, in the duration's locale with
        * `Intl.DurationFormat` (`"1 hr, 30 min"`, `"2 heures et 30 minutes"`, `"1:30:00"`), the
-       * `duration-format` plugin. `humanize` is one rounded unit instead.
+       * `duration-format` addon. `humanize` is one rounded unit instead.
        *
        * The parts are `toTemporal`'s: a number's are balanced, an object's are as given (its weeks
        * stay weeks), a negative duration has one sign. Parts `Intl` can't take (a fraction of

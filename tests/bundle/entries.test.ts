@@ -2,7 +2,7 @@ import { type Addon, yuga as base } from "yugajs";
 import { describe, expect, it } from "vitest";
 import { addons } from "./helpers.js";
 
-// NOTE: Every extension and plugin, imported through its subpath the way an app does and installed in
+// NOTE: Every addon and addon, imported through its subpath the way an app does and installed in
 // the built core. The minifier renames variables and properties and can break a string lookup (a
 // token, a unit, a locale key) the `src` tests can't see, so each one checks a result its unit tests
 // assert, in UTC or a fixed zone so the system's time zone doesn't matter.
@@ -41,7 +41,7 @@ const iso = (days: number) => {
   return { year: date.getUTCFullYear(), month: date.getUTCMonth() + 1, day: date.getUTCDate() };
 };
 
-describe("Extensions", () => {
+describe("Addons", () => {
   it("advanced-format: week years, hours 1-24, Unix, zones and ordinals", async () => {
     await extension("weeks", "weeks");
     await extension("advanced-format", "advancedFormat");
@@ -57,7 +57,7 @@ describe("Extensions", () => {
     const module = await extension("array-support", "arraySupport");
 
     expect(yuga.utc(<never>[2024, 4, 15, 10, 20]).toISOString()).toBe("2024-05-15T10:20:00.000Z");
-    // NOTE: It exports the extension only, a wall clock is read with `yuga.$.fromWall`.
+    // NOTE: It exports the addon only, a wall clock is read with `yuga.$.fromWall`.
     expect(Object.keys(module)).toEqual(["arraySupport"]);
   });
 
@@ -413,7 +413,7 @@ describe("Extensions", () => {
   });
 });
 
-describe("Plugins", () => {
+describe("Addons that read other addons", () => {
   it("duration: units, ISO strings and humanize", async () => {
     await extension("relative-time", "relativeTime");
     await plugin("duration", "duration");

@@ -53,7 +53,7 @@ export const localizedFormat: Addon<undefined> = defineAddon<undefined>((_, __, 
     )
   );
 
-  // NOTE: Composes with the hooks of other extensions (`hook`): it expands the format the one set
+  // NOTE: Composes with the hooks of other addons (`hook`): it expands the format the one set
   // before returns. Most formats have no localized token, they skip the locale.
   $.hook("parseFormat", (previous) => (format, config) => {
     format = previous?.(format, config) ?? format;

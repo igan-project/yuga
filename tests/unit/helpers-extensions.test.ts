@@ -33,7 +33,7 @@ dayjs.extend(pluralGetSetPlugin);
 
 /**
  * Compares the helper extensions against Day.js's `dayOfYear`, `isLeapYear`, `toArray`, `toObject`
- * and `pluralGetSet` plugins, in leap and common years (centuries included), around the year ends
+ * and `pluralGetSet` addons, in leap and common years (centuries included), around the year ends
  * and the DST changes, in the system's time zone ("America/New_York") and others.
  */
 

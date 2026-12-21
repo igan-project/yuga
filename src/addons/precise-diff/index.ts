@@ -55,12 +55,12 @@ declare module "yugajs" {
     export interface Factory {
       /**
        * The difference between two parsables in words, "1 year 2 months 3 days" (the English
-       * strings of moment-precise-range-plugin's `moment.preciseDiff`, the `precise-diff`
-       * extension): years down to seconds, the parts that are 0 left out, and `""` when they are
-       * all 0 (or invalid). The sign is dropped, see `preciseDiff`.
+       * strings of moment-precise-range-plugin's `moment.preciseDiff`, the `precise-diff` addon):
+       * years down to seconds, the parts that are 0 left out, and `""` when they are all 0 (or
+       * invalid). The sign is dropped, see `preciseDiff`.
        *
-       * NOTE: For other locales, `preciseDiff(...).toLocaleString()` of the `duration-format`
-       * plugin writes the duration.
+       * NOTE: For other locales, `preciseDiff(...).toLocaleString()` of the `duration-format` addon
+       * writes the duration.
        *
        * @example
        *   yuga.preciseDiff("2024-01-31", "2025-03-01"); // "1 year 1 month 1 day"
@@ -71,9 +71,9 @@ declare module "yugajs" {
     export interface Yuga {
       /**
        * The difference from `other` as a duration of years, months, days and the time (the
-       * `duration` plugin is installed by the `precise-diff` extension), calendar aware: from
-       * January 31 to March 1, 2025 is 1 month and 1 day. Signed like `diff`: negative when the
-       * instance is before `other`.
+       * `duration` addon is installed by the `precise-diff` addon), calendar aware: from January 31
+       * to March 1, 2025 is 1 month and 1 day. Signed like `diff`: negative when the instance is
+       * before `other`.
        *
        * Calendar units are measured on the wall clock in the instance's time zone (`other` is moved
        * into it), from the earlier of the two, time units are exact. A month end follows Temporal

@@ -32,7 +32,7 @@ dayjs.extend(jalaliday);
 
 /**
  * A Day.js instance in the Jalali calendar (the plugin's `calendar` is typed apart from Day.js's
- * own `calendar` plugin).
+ * own `calendar` addon).
  */
 const jalali = (value: dayjs.ConfigType, options?: object): dayjs.Dayjs =>
   <dayjs.Dayjs>(
@@ -42,7 +42,7 @@ const jalali = (value: dayjs.ConfigType, options?: object): dayjs.Dayjs =>
   );
 
 /**
- * A fresh `yuga` with the chronology extension, its caches empty (modules loaded again).
+ * A fresh `yuga` with the chronology addon, its caches empty (modules loaded again).
  */
 const load = async () => {
   vi.resetModules();
@@ -291,7 +291,7 @@ describe("Leap months", () => {
     expect(+leap.add(1, "month")).toBe(zoned.add({ months: 1 }).epochMilliseconds);
   });
 
-  // NOTE: The extension reads a Chinese or Dangi year's months once (see `lunarYearOf`), every
+  // NOTE: The addon reads a Chinese or Dangi year's months once (see `lunarYearOf`), every
   // month of a year (the leap one, 29 and 30 days) and its days are Temporal's, in the whole range.
   for (const id of <const>["chinese", "dangi"])
     test.prop(
@@ -313,11 +313,11 @@ describe("Leap months", () => {
       try {
         first = Temporal.PlainDate.from({ calendar: id, year, month: 1, day: 1 });
       } catch {
-        // NOTE: Past the range of dates, the extension is invalid too.
+        // NOTE: Past the range of dates, the addon is invalid too.
       }
 
       // NOTE: The year of the earliest date starts before the range, Temporal can't read it: the
-      // extension places its months from the earliest date instead (see the ends of the range).
+      // addon places its months from the earliest date instead (see the ends of the range).
       if (!first && year === -271_821) return;
 
       for (let month = -1; month <= 13; month++) {
@@ -487,7 +487,7 @@ describe("Leap months", () => {
     numRuns: 200,
   })("should add months across the leap months of Hebrew and Chinese years", (instant) => {
     // NOTE: WebKit's Hebrew years on Linux aren't V8's and SpiderMonkey's (5805 has 354 days rather
-    // than 355), the extension computes the calendar the same as the others.
+    // than 355), the addon computes the calendar the same as the others.
     const webkit =
       typeof navigator !== "undefined" &&
       /AppleWebKit/.test(navigator.userAgent) &&
@@ -1352,7 +1352,7 @@ const addedByTemporal = (instance: base.Yuga, months: number): number[] => {
 
 /**
  * Whether the engine's Chinese (or Dangi) months are lunar to the end of the range (WebKit's are
- * ISO's past about 10,000 years), the extension's check.
+ * ISO's past about 10,000 years), the addon's check.
  */
 const isLunar = (id: base.Chronology): boolean => {
   try {
@@ -1536,8 +1536,8 @@ const isLong = (name: string, duration: unknown): boolean => {
  * The calendars of the Temporal calls a function makes outside the ISO calendar whose time grows
  * with the span: `until` and `since` (with the square of the span, a second for 20,000 Chinese
  * years), and `add` and `subtract` of more than 1,000 months or 100 years (with the months, 30 ms
- * for 6.77 million Chinese months). The extension counts and moves long spans itself, a few months
- * or years (a correction) are Temporal's.
+ * for 6.77 million Chinese months). The addon counts and moves long spans itself, a few months or
+ * years (a correction) are Temporal's.
  */
 const spansInCalendars = (call: () => unknown): string[] => {
   const outside: string[] = [];
@@ -1871,7 +1871,7 @@ describe("Never throws", () => {
 
   it("should add and count months with Temporal when the engine can't build the dates at the ends", async () => {
     const { PlainDate } = Temporal;
-    // NOTE: A fresh extension, whose check of the engine's months hasn't run, in WebKit's way of
+    // NOTE: A fresh addon, whose check of the engine's months hasn't run, in WebKit's way of
     // failing past about 80,000 years ("Failed to read calendar fields from ICU").
     const throwing = new Proxy(PlainDate, {
       construct(target, args: ConstructorParameters<typeof PlainDate>) {

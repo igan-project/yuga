@@ -243,7 +243,7 @@ export const timeClip = (epoch: number): number =>
  *
  * NOTE: Known gaps of `""`: in the repeated hour of a fall back, `endOf` of an hour, minute or
  * second ends one unit late (`startOf` is right), and precise-diff and the recurrence, shift and
- * interval plugins are exact only when both instants share an offset.
+ * interval addons are exact only when both instants share an offset.
  */
 let systemZone: string | undefined;
 

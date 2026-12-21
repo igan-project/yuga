@@ -299,7 +299,7 @@ describe("A system time zone Date has the rules of", () => {
     );
   });
 
-  it("should start a day of the shift plugin in any month, with Date's offset", () => {
+  it("should start a day of the shift addon in any month, with Date's offset", () => {
     const { offsetAt } = dstDate("Etc/Unknown");
 
     for (const month of ["01", "07"]) {

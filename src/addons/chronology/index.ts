@@ -8,8 +8,8 @@ declare module "yugajs" {
     /**
      * The ids of the chronologies (the calendars of `yugajs/addons/chronology`), its keys: every
      * calendar of `Intl` (`Intl.supportedValuesOf("calendar")`) and the aliases Temporal reads
-     * (`"islamicc"` is `"islamic-civil"`, `"ethiopic-amete-alem"` is `"ethioaa"`). An extension
-     * that adds calendars adds their ids to it (declaration merging):
+     * (`"islamicc"` is `"islamic-civil"`, `"ethiopic-amete-alem"` is `"ethioaa"`). An addon that
+     * adds calendars adds their ids to it (declaration merging):
      *
      * ```ts
      * declare module "yugajs" {
@@ -80,7 +80,7 @@ declare module "yugajs" {
        * 2003 of the calendar), use `YYYY`.
        *
        * NOTE: Not `calendar(id)`: that is the calendar time of `yugajs/addons/calendar` ("Tomorrow
-       * at 10:20 AM"), both extensions can be installed together.
+       * at 10:20 AM"), both addons can be installed together.
        *
        * NOTE: An unknown calendar is ignored, the copy keeps the instance's.
        */
@@ -599,7 +599,7 @@ const lunarEarliest = (id: string, year: number, index: number): number | undefi
  * writes the names of both (a formatter by locale and calendar).
  *
  * `dayOfYear()` of `yugajs/addons/day-of-year` and `isLeapYear()` of `yugajs/addons/is-leap-year`
- * are the calendar's (through `yuga.$.calendar`), whichever order the extensions are installed in.
+ * are the calendar's (through `yuga.$.calendar`), whichever order the addons are installed in.
  */
 export const chronology: Addon<undefined> = defineAddon<undefined>((_, Yuga, factory) => {
   const { prototype } = Yuga;
@@ -610,7 +610,7 @@ export const chronology: Addon<undefined> = defineAddon<undefined>((_, Yuga, fac
   const guess = <(epoch?: number) => string>factory.tz.guess;
 
   /**
-   * `yuga.$.calendar`, set when the extension is installed (`known` and `names` are read from it).
+   * `yuga.$.calendar`, set when the addon is installed (`known` and `names` are read from it).
    */
 
   /**
@@ -674,11 +674,11 @@ export const chronology: Addon<undefined> = defineAddon<undefined>((_, Yuga, fac
   const formatters = new Map<string, Intl.DateTimeFormat>();
 
   /**
-   * `yuga.$.intlName`, set when the extension is installed.
+   * `yuga.$.intlName`, set when the addon is installed.
    */
 
   /**
-   * `yuga.tz.guess`, core's system time zone (read once), set when the extension is installed.
+   * `yuga.tz.guess`, core's system time zone (read once), set when the addon is installed.
    */
 
   /**
@@ -1270,7 +1270,7 @@ export const chronology: Addon<undefined> = defineAddon<undefined>((_, Yuga, fac
   }
 
   // NOTE: Hooks rather than wrappers of `dayOfYear()` and `isLeapYear()`, read when they are called,
-  // so the extensions can be installed in any order.
+  // so the addons can be installed in any order.
   hooks.dayOfYear = (instance) => {
     const id = idOf(instance.$k);
 

@@ -47,7 +47,7 @@ declare module "yugajs" {
   export namespace yuga {
     export interface Locale {
       /**
-       * The working days and holidays of the locale, over the config of the extension (the same as
+       * The working days and holidays of the locale, over the config of the addon (the same as
        * `moment-business-days`'s `updateLocale` config).
        *
        * NOTE: Read on the first use of the locale and kept, a locale's config isn't watched.

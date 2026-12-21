@@ -66,7 +66,7 @@ const expected = (plain: Temporal.PlainDate) => [
 
 /**
  * Whether the tests run in WebKit, whose Temporal differs from V8's and SpiderMonkey's (the same as
- * the extension, and as Calendrical Calculations) and from itself between macOS and Linux: the leap
+ * the addon, and as Calendrical Calculations) and from itself between macOS and Linux: the leap
  * years and the lengths of the months of the Islamic and Persian years before 1 (AH 1 is in 622),
  * Hebrew years (5805 has 354 days on Linux, 355 in the others), the Persian year 1502, and a date
  * months past the end of the range wraps around rather than being out of it. It counts months one
@@ -234,7 +234,7 @@ describe.each(
     {
       numRuns: 300,
       // NOTE: The earliest date, whose first of the month is out of the range of dates: a date in
-      // the month is valid (here by core's arithmetic, far from the end, and by the extension's,
+      // the month is valid (here by core's arithmetic, far from the end, and by the addon's,
       // at it).
       examples: [
         [-8.64e15, undefined, 115_763, "date"],
@@ -248,7 +248,7 @@ describe.each(
     fc.pre(trusted(zoned) && (!webkit || Math.abs(value) < 100_000));
     const iso = attempt(() => {
       // NOTE: A year and a month are added to the date (clamped, the same as `add`), a date is
-      // added to the first of the month (how the extension reads a wall clock), which is the date
+      // added to the first of the month (how the addon reads a wall clock), which is the date
       // moved by the difference without the first of the month: it is out of the range of dates at
       // its earliest date.
       const plain = zoned

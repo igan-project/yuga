@@ -13,7 +13,7 @@ import { describe, expect, it } from "vitest";
 
 const instance = yuga.utc("2024-05-15T10:20:30.040");
 
-// NOTE: Before a test installs an extension or plugin, core's own.
+// NOTE: Before a test installs an addon or addon, core's own.
 const statics = Object.getOwnPropertyNames(yuga);
 const methods = Object.getOwnPropertyNames(Yuga.prototype);
 

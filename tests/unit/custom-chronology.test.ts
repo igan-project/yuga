@@ -189,7 +189,7 @@ beforeAll(() => {
         decimal: regular(10, 36),
         thirteen,
         // NOTE: The ISO base isn't an alternate calendar, refused (it would be ignored by the chronology
-        // extension's wrappers), in any casing.
+        // addon's wrappers), in any casing.
         gregory: fiscal,
         GREGORY: fiscal,
         iso8601: fiscal,
@@ -459,7 +459,7 @@ describe("customChronology", () => {
   });
 
   describe("the built-in calendars", () => {
-    // NOTE: These are expectations of `chronology.test.ts`, the same with the extension installed.
+    // NOTE: These are expectations of `chronology.test.ts`, the same with the addon installed.
     it("should read Persian dates the same", () => {
       const persian = yuga.utc("2024-03-20T10:20:30").chronology("persian");
 
@@ -982,7 +982,7 @@ describe("customChronology years of a lunisolar calendar", () => {
 
 // NOTE: Node.js only, a library of its own (`fresh`): the calendars it registers (a `persian` one)
 // would otherwise leak into the other suites of the file, or only register after another test has
-// cleared the extension's mark (an extension installs once, the first config wins).
+// cleared the addon's mark (an addon installs once, the first config wins).
 describe("customChronology hardening", () => {
   let lib: typeof yuga;
 
