@@ -854,6 +854,24 @@ describe("Querying", () => {
     expect(included.next("2023-12-01")!.toISOString()).toBe("2024-01-01T09:00:00.000Z");
   });
 
+  it("should add a start on the weekday of an nth one that isn't the nth with includeStart", () => {
+    // NOTE: 2014-04-26 is a Saturday, not the last one of its year (2014-12-27 is).
+    const lastSaturday = yuga.recurrence(
+      "DTSTART:20140426T000000Z\nRRULE:FREQ=YEARLY;BYDAY=-1SA;COUNT=3"
+    );
+
+    expect(iso(lastSaturday.with({ includeStart: true }).all())).toEqual([
+      "2014-04-26T00:00:00+00:00",
+      "2014-12-27T00:00:00+00:00",
+      "2015-12-26T00:00:00+00:00",
+    ]);
+    expect(iso(lastSaturday.all())).toEqual([
+      "2014-12-27T00:00:00+00:00",
+      "2015-12-26T00:00:00+00:00",
+      "2016-12-31T00:00:00+00:00",
+    ]);
+  });
+
   it("should end at UNTIL even with a previous after it", () => {
     const ending = yuga.recurrence(
       { freq: "daily", until: "2024-01-03 09:00" },
@@ -7440,9 +7458,11 @@ declare module "yugajs" {
       "flat-13": true;
       "flat-leap": true;
       "flat-late": true;
+      "flat-late-counted": true;
       "flat-early": true;
       "flat-rare-a": true;
       "flat-rare-b": true;
+      "flat-rare-late": true;
       "flat-sparse": true;
     }
   }
@@ -7536,6 +7556,8 @@ const rare = (period: number): Calendar => {
   };
 };
 
+let reads = 0;
+
 yuga.extend(customChronology, {
   calendars: {
     "flat-360": flat(12, 30),
@@ -7548,10 +7570,21 @@ yuga.extend(customChronology, {
     "flat-rare-a": rare(300),
     "flat-rare-b": rare(300),
     "flat-sparse": rare(600),
+    // NOTE: Can't read the years after 70 (to 2040), in a calendar with `M12L` every other year.
+    "flat-rare-late": { ...rare(2), daysInMonth: (year) => (year > 70 ? NaN : 30) },
     // NOTE: Reads the years to 2040 (the year 71 on), then a month length that is not a number.
     // NOTE: Can't read the year 55 (2023-2024, the year before the start of the rules below).
     "flat-early": flat(12, 30, (year) => (year === 55 ? NaN : 30)),
     "flat-late": flat(12, 30, (year) => (year > 70 ? NaN : 30)),
+    // NOTE: The same, counting its reads.
+    "flat-late-counted": {
+      ...flat(12, 30, (year) => (year > 70 ? NaN : 30)),
+      daysInMonth: (year, month) => {
+        reads++;
+
+        return flat(12, 30, (y) => (y > 70 ? NaN : 30)).daysInMonth(year, month);
+      },
+    },
   },
 });
 
@@ -7585,6 +7618,11 @@ const listedDays = (scale: string, from: string, days: number, rule: number, ski
 
   return found;
 };
+const chineseDay = (year: number, code: string) =>
+  Temporal.PlainDate.from({ year, monthCode: code, day: 12, calendar: "chinese" })
+    .withCalendar("iso8601")
+    .toString();
+
 describe("RSCALE and SKIP (RFC 7529)", () => {
   const start = rscaleStart;
   const ours = (rule: string) => isoDays(yuga.recurrence(`${start}${rule}`).all());
@@ -7592,6 +7630,77 @@ describe("RSCALE and SKIP (RFC 7529)", () => {
     new RRuleTemporal({ rruleString: `${start}${rule}` })
       .all()
       .map((date) => date.toString().slice(0, 10));
+
+  /**
+   * Whether the tests run in WebKit, whose Temporal's Chinese months aren't V8's and SpiderMonkey's
+   * (#444): it has no `M12L` in 2117 and starts 2027's 1st month a day later, as rrule-temporal
+   * does.
+   */
+  const webkit =
+    typeof navigator !== "undefined" &&
+    /AppleWebKit/.test(navigator.userAgent) &&
+    !/Chrome/.test(navigator.userAgent);
+
+  // NOTE: The truth is the engine's Chinese calendar (Temporal), counted in its own year and month
+  // code: the 12th of the 2nd month (the start's day) in the month `M12L` or, where a year hasn't
+  // got it, the month RFC 7529 4.1's SKIP moves it to. rrule-temporal is not the oracle here: its
+  // SKIP=OMIT jumps to 2501 (the first `M12L` is in 2117) and its FORWARD is a day late in 2027.
+  // The dates are V8's and SpiderMonkey's, so WebKit checks only BACKWARD (see `webkit`).
+  it.each(
+    [
+      ["omit", ["2118-02-02", "2137-02-02", "2156-02-03"]],
+      ["forward", ["2025-02-09", "2026-02-28", "2027-02-17"]],
+      ["backward", ["2025-01-11", "2026-01-30", "2027-01-19"]],
+    ].filter(([skip]) => !webkit || skip === "backward")
+  )("should move a missing leap 12th month of a yearly rule with SKIP=%s", (skip, wanted) => {
+    const text = `${start}RSCALE=CHINESE;FREQ=YEARLY;BYMONTH=12L;SKIP=${skip};COUNT=3`;
+    const options = yuga.recurrence({
+      freq: "yearly",
+      start: "2024-03-21",
+      rscale: "chinese",
+      byMonth: { month: 12, leap: true },
+      skip: skip as "omit",
+      count: 3,
+    });
+
+    expect(isoDays(yuga.recurrence(text).all())).toEqual(wanted);
+    expect(isoDays(options.all())).toEqual(wanted);
+  });
+
+  it("should leave out a leap month moved to a year the calendar can't read", () => {
+    // NOTE: The start is in the year 53. `M12L` is in the odd years, the even ones move it to the
+    // 1st month of the next year: the year 70's would be in the year 71, which is not read.
+    const rule = yuga.recurrence({
+      freq: "yearly",
+      start: "2024-03-21",
+      rscale: "flat-rare-late",
+      byMonth: { month: 12, leap: true },
+      skip: "forward",
+    });
+    const calendar = rare(2);
+    const fields = rule
+      .all()
+      .map((date) => calendar.fieldsOf({ year: date.y, month: date.M + 1, day: date.D }))
+      .map(({ year, month, day }) => [year, month, day]);
+    const day = calendar.fieldsOf({ year: 2024, month: 3, day: 21 }).day;
+    const wanted = [[53, 13, day]];
+
+    for (let year = 55; year < 70; year += 2) wanted.push([year, 1, day], [year, 13, day]);
+
+    expect(fields).toEqual(wanted);
+  });
+
+  // NOTE: V8's and SpiderMonkey's Chinese calendar (see `webkit`).
+  it.skipIf(webkit)(
+    "should take the days of the months of the Chinese calendar from Temporal",
+    () => {
+      expect(chineseDay(2117, "M12L")).toBe("2118-02-02");
+      expect(chineseDay(2025, "M01")).toBe("2025-02-09");
+      expect(chineseDay(2026, "M01")).toBe("2026-02-28");
+      expect(chineseDay(2027, "M01")).toBe("2027-02-17");
+      expect(chineseDay(2024, "M12")).toBe("2025-01-11");
+    }
+  );
 
   it("should read, write and keep RSCALE, SKIP and leap months", () => {
     const rule = yuga.recurrence(
@@ -7923,6 +8032,30 @@ describe("RSCALE and SKIP (RFC 7529)", () => {
       }
     });
 
+    it.each(["WEEKLY", "DAILY", "HOURLY", "MINUTELY"])(
+      "should stop at the first year it can't read for a %s rule, never throw",
+      (freq) => {
+        const open = customRule("FLAT-LATE", `FREQ=${freq}`);
+
+        expect(open.contains("2050-01-01T09:00:00Z")).toBe(false);
+        expect(open.next("2050-01-01")).toBe(null);
+        expect(open.previous("2050-01-01")?.isValid()).toBe(true);
+        expect(open.between("2050-01-01", "2050-02-01")).toEqual([]);
+      }
+    );
+
+    it.each(["WEEKLY", "DAILY", "HOURLY"])(
+      "should not keep reading years it can't read for a %s rule",
+      (freq) => {
+        const open = customRule("FLAT-LATE-COUNTED", `FREQ=${freq}`);
+
+        reads = 0;
+        open.next("2050-01-01");
+        open.between("2050-01-01", "2050-02-01");
+        expect(reads).toBeLessThan(20);
+      }
+    );
+
     it("should start where it can read when the period before the start can't be", () => {
       for (const freq of ["MONTHLY", "YEARLY"]) {
         const rule = customRule("FLAT-EARLY", `FREQ=${freq};SKIP=FORWARD;BYMONTHDAY=30;COUNT=3`);
@@ -7931,6 +8064,21 @@ describe("RSCALE and SKIP (RFC 7529)", () => {
         expect(rule.all().length).toBe(3);
       }
     });
+
+    it.each(["MO", "WE", "FR", "SU"])(
+      "should start a weekly rule whose first week starts in a year it can't read, WKST=%s",
+      (wkst) => {
+        const rule = yuga.recurrence(
+          `DTSTART;TZID=UTC:20240319T090000\nRRULE:RSCALE=FLAT-EARLY;FREQ=WEEKLY;WKST=${wkst};COUNT=3`
+        );
+
+        expect(rule.all().map((date) => date.format("YYYY-MM-DD"))).toEqual([
+          "2024-03-19",
+          "2024-03-26",
+          "2024-04-02",
+        ]);
+      }
+    );
 
     it("should read a leap month a calendar has once in a long while, whatever the clock says", () => {
       try {
