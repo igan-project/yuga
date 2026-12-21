@@ -1227,7 +1227,7 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
       preset?: string | yuga.Locale,
       object?: yuga.Locale
     ) {
-      const result = localeOf.f.call(this, <string>preset, object);
+      const result = localeOf.f!.call(this, <string>preset, object);
       const id = resolvedTag(preset, object);
 
       return id && id !== this.$k
@@ -1265,7 +1265,7 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
     prototype.daysInMonth = function (this: Instance) {
       const id = idOf(this.$k);
 
-      if (!id) return daysInMonth.f.call(this);
+      if (!id) return daysInMonth.f!.call(this);
       if (!this.$v) return NaN;
 
       const calendar = rulesOf(id, this.y);
@@ -1285,7 +1285,7 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
       return idOf(this.$k) && !own
         ? Yuga.create(this.$e, this.$z, this.$l, "iso8601").format()
-        : formatBefore.f.call(this, own || undefined);
+        : formatBefore.f!.call(this, own || undefined);
     };
 
     // NOTE: Hooks rather than wrappers of `dayOfYear()` and `isLeapYear()`, read when they are called,

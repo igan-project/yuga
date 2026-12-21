@@ -15,7 +15,6 @@ export const values: yuga.Fields.Values = {
   m: 20,
   h: 10,
   d: 3,
-  w: 20,
   D: 15,
   M: 4,
   q: 2,
@@ -30,6 +29,10 @@ export const state: [
   yuga.Fields.Temporal,
 ] = ["$v", "$e", "$z", "$l", "$k", "$T"];
 export const marker: yuga.Fields.Marker = "$isYugaClass";
+// `w` is only there with the weeks addon, so it may be `undefined`, and it isn't one of the values.
+export const week: number | undefined = day.w;
+// @ts-expect-error -- Not a value of the fields, only `yugajs/addons/weeks` adds it.
+export const weekValue: yuga.Fields.Values["w"] = 1;
 export const valid: boolean = day.$v;
 export const epoch: number = day.$e;
 export const zone: string | undefined = day.$z;
@@ -37,6 +40,6 @@ export const localeName: string = day.$l;
 export const chronology: string = day.$k;
 export const temporal: Temporal.ZonedDateTime | null = day.$T;
 export const cached: number =
-  day.y + day.M + day.D + day.d + day.h + day.m + day.s + day.ms + day.w + day.q;
+  day.y + day.M + day.D + day.d + day.h + day.m + day.s + day.ms + day.q;
 
 test("should type the members that the internal declaration opens", () => {});

@@ -99,7 +99,7 @@ export const zoneNames: Addon<undefined, "zoneNames"> = defineAddon<undefined, "
     prototype.toString = function (this: yuga.Yuga): string {
       return this.$z === undefined || !this.$v
         ? this.toDate().toString()
-        : `${core.f.call(this)} (${nameOf(this, true)})`;
+        : `${core.f!.call(this)} (${nameOf(this, true)})`;
     };
 
     prototype.toUTCString = function (this: yuga.Yuga): string {

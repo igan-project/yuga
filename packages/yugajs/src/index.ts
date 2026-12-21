@@ -109,9 +109,10 @@ const shiftBy = (
 ): yuga.Yuga => {
   return (
     classOf(instance)
-      .$.handlers.get(<object>value?.constructor)
-      // NOTE: `never` is what every handler's own value type accepts (see `yuga.$.handlers`).
-      ?.add?.(instance, <never>value, sign) ?? instance.add(toNumber(value) * sign, unit)
+      .$.handlers.get(<{ readonly prototype: object }>value?.constructor)
+      // NOTE: A handler is typed with the instances of its constructor, which `value` is (see
+      // `yuga.$.handlers`).
+      ?.add?.(instance, <object>value, sign) ?? instance.add(toNumber(value) * sign, unit)
   );
 };
 
@@ -186,9 +187,19 @@ export class Yuga {
 
   // NOTE: The state of a factory, set by `make` on its class (every factory has its own class, see
   // `yuga.with`): the hooks, the settings, the factory and the addons installed.
+  /**
+   * @internal
+   */
   declare static $: yuga.Utils;
+  /**
+   * @internal
+   */
   declare static s: Settings;
+  // NOTE: Public: `instance.constructor.f` is the way back to the factory (see `yuga.YugaClass`).
   declare static f: yuga.Factory;
+  /**
+   * @internal
+   */
   declare static a: readonly (readonly [Addon<never>, unknown])[];
 
   /**
@@ -383,7 +394,7 @@ export class Yuga {
   }
 
   // NOTE: perf, numbers pay one `typeof`, objects go through `shiftBy`.
-  add(value: number, unit?: yuga.Unit): yuga.Yuga {
+  add(value: number | bigint, unit?: yuga.Unit): yuga.Yuga {
     // NOTE: perf, an invalid instance is immutable and every result is invalid, the same as `set`.
     return !this.$v
       ? this
@@ -392,7 +403,7 @@ export class Yuga {
         : derive(this, valueOfAdd(this, value, unit));
   }
 
-  subtract(value: number, unit?: yuga.Unit): yuga.Yuga {
+  subtract(value: number | bigint, unit?: yuga.Unit): yuga.Yuga {
     return !this.$v
       ? this
       : typeof value === "object"
@@ -642,10 +653,14 @@ const make = (Class: typeof Yuga, parent?: typeof Yuga): yuga.Factory => {
   // method: `augment` changes the outermost method of each class once, so a wrapper that calls
   // its `previous` isn't augmented twice (`augment` fills the holders before it changes core's).
   // The one another addon set before is this class's own.
-  $.previous = (name) =>
-    Object.hasOwn(Class.prototype, name)
-      ? { f: methodsOf(Class)[name]! }
-      : (coreMethods[name] ??= { f: methodsOf(Yuga)[name]! });
+  $.previous = <yuga.Utils["previous"]>(
+    (<unknown>(
+      ((name: string) =>
+        Object.hasOwn(Class.prototype, name)
+          ? { f: methodsOf(Class)[name]! }
+          : (coreMethods[name] ??= { f: methodsOf(Yuga)[name]! }))
+    ))
+  );
 
   // NOTE: The same for addons (`yuga.$.epoch`), core calls its own.
   $.epoch = (that: yuga.Parsable): number =>
@@ -820,6 +835,11 @@ declare namespace yuga {
     readonly [idsOf]?: IdsOf<Ids>;
 
     /**
+     * The class of the instance, `constructor.f` is the factory it belongs to (`yuga.with`).
+     */
+    readonly constructor: YugaClass<Ids>;
+
+    /**
      * Get the current millisecond.
      */
     millisecond(): number;
@@ -865,7 +885,7 @@ declare namespace yuga {
      * @example
      *   yuga("2024-01-31").add(1, "month"); // 2024-02-29
      */
-    add(value: number, unit?: Unit): Yuga<Ids>;
+    add(value: number | bigint, unit?: Unit): Yuga<Ids>;
 
     /**
      * Subtracts an amount of a unit, `add` with the value negated.
@@ -873,7 +893,7 @@ declare namespace yuga {
      * @example
      *   yuga("2024-03-31").subtract(1, "M"); // 2024-02-29
      */
-    subtract(value: number, unit?: Unit): Yuga<Ids>;
+    subtract(value: number | bigint, unit?: Unit): Yuga<Ids>;
 
     /**
      * Get the validity of the class, opposite of "Invalid Date" in the JS `Date` object.
@@ -1077,11 +1097,12 @@ declare namespace yuga {
 
   /**
    * The options of `yuga(parsable, options)` of a factory with the addons `Ids`: the fields of
-   * `Config` but the parsable, plus the ones each addon adds (their `Options` kind).
+   * `Config` but the parsable, plus the ones each addon adds (their `Options` kind: `locale`,
+   * `format` and `strict` are theirs, without the addon they do nothing).
    */
   export type Options<Ids extends string = never> = Omit<
     Config,
-    "parsable" | "chronology" | "locale"
+    "parsable" | "chronology" | "locale" | "format" | "strict"
   > &
     Kinds<Ids, "Options">;
 
@@ -1117,43 +1138,9 @@ declare namespace yuga {
       readonly [idsOf]?: IdsOf<Ids2>;
     }): Factory<Ids | Ids2>;
     /**
-     * Create an instance from a string in a format (Day.js's `customParseFormat`), and optionally
-     * in a locale (for the names of months and weekdays, and the instance's locale).
-     *
-     * Needs `yugajs/addons/custom-parse-format` (`yuga.with(customParseFormat)`), strings with a
-     * format are invalid without it.
-     *
-     * Tokens: `Y YYYY YY M MM MMM MMMM D DD Do d dd ddd dddd w ww H HH h hh m mm s ss S SS SSS A a
-     * Q Z ZZ X x`, text in brackets is literal. Missing fields default the same as Day.js (the
-     * current year, the 1st of the month, midnight), strings that don't match are invalid, and so
-     * are unknown weekday and month names.
-     *
-     * A list of formats tries each in order and keeps the first valid result. Strict parsing
-     * (`true` as the last argument) makes strings that don't format back to themselves invalid:
-     * overflowing values (`"2024-02-30"`) and weekdays that don't match the date.
-     *
-     * @example
-     *   yuga("15/05/2024", "DD/MM/YYYY");
-     *
-     * @example
-     *   yuga("15 mai 2024", "D MMMM YYYY", "fr");
-     *
-     * @example
-     *   yuga("2024-02-30", "YYYY-MM-DD", true).isValid(); // false
-     *
-     * @example
-     *   yuga("2024-05-15", ["DD/MM/YYYY", "YYYY-MM-DD"]);
-     */
-    (
-      parsable: Parsable<Ids>,
-      format: string | readonly string[],
-      locale?: string | Locale<Ids>,
-      strict?: boolean
-    ): Yuga<Ids>;
-    (parsable: Parsable<Ids>, format: string | readonly string[], strict: boolean): Yuga<Ids>;
-    /**
      * Create an instance with options, Day.js's `dayjs(date, { utc, locale })`. The `locale` option
-     * needs `yugajs/addons/locales` (`format` installs it).
+     * needs `yugajs/addons/locales` (`format` installs it), `format` and `strict` need
+     * `yugajs/addons/custom-parse-format`.
      *
      * @example
      *   yuga("2024-05-15 10:20", { utc: true });
@@ -1188,10 +1175,6 @@ declare namespace yuga {
     tz: {
       (parsable: Parsable<Ids>, zone?: string): Yuga<Ids>;
       /**
-       * A string in a format, read in the time zone. Needs `yugajs/addons/custom-parse-format`.
-       */
-      (parsable: Parsable<Ids>, format: string, zone: string): Yuga<Ids>;
-      /**
        * The system's time zone id (`"America/New_York"`). It is read once, and the fields of
        * instances in the system's time zone come from it. Changing `TZ` at runtime isn't supported
        * (Day.js and Luxon follow it): what still reads the live zone (`toString()`, parsing a
@@ -1217,17 +1200,11 @@ declare namespace yuga {
     };
 
     /**
-     * Create an instance, the same as `yuga(parsable, format, locale, strict)` with `utc: true`
-     * (Day.js's `dayjs.utc`): in the `"UTC"` time zone, except a parsable that has a time zone of
-     * its own (a Yuga instance, `Temporal.ZonedDateTime`), which keeps it. A format, or a list of
-     * formats, needs `yugajs/addons/custom-parse-format`.
+     * Create an instance with `utc: true` (Day.js's `dayjs.utc`): in the `"UTC"` time zone, except
+     * a parsable that has a time zone of its own (a Yuga instance, `Temporal.ZonedDateTime`), which
+     * keeps it. A format, or a list of formats, needs `yugajs/addons/custom-parse-format`.
      */
-    utc(
-      parsable?: Parsable<Ids>,
-      format?: string | readonly string[],
-      locale?: string | Locale<Ids> | boolean,
-      strict?: boolean
-    ): Yuga<Ids>;
+    utc(parsable?: Parsable<Ids>): Yuga<Ids>;
 
     /**
      * A new factory with addons installed, the factory it's called on is left as it is, and calls
@@ -1238,9 +1215,9 @@ declare namespace yuga {
      *
      * - An addon with a config is given as a tuple, `[addon, config]`: `with([tz, { zone: "UTC" }],
      *   format)`. A bare addon has the default config. The config is checked against the addon's
-     *   own type. A bare object (the old `with(addon, config)`) is a type error and is ignored at
-     *   runtime, it never throws. Tuples and bare addons mix in any number of them, and the
-     *   factory's type has every addon's.
+     *   own type. A bare object (the old `with(addon, config)`) is a type error. A value outside
+     *   the types (a bare object, a number) may throw at runtime, it isn't filtered. Tuples and
+     *   bare addons mix in any number of them, and the factory's type has every addon's.
      * - An addon that throws when it's installed throws to the caller, and the factory it was called
      *   on is left as it was.
      * - A factory is an entry too, `a.with(b)`: b's addons are installed after a's, each with the
@@ -1284,13 +1261,22 @@ declare namespace yuga {
    *
    * NOTE: "No config" is `undefined`, not `void`: `undefined extends void`, so a config of `void`
    * would be optional rather than refused. An addon with a required config is only accepted as a
-   * tuple, and the config is checked against the type of that addon.
+   * tuple, and the config is checked against the type of that addon: `undefined` too, when its
+   * config is more than `undefined` and accepts it (`[addon, maybeConfig]` is the default config
+   * for `undefined`).
    */
   export type WithEntry<C, Added extends string = never> =
     | Factory<string>
     | Addon<undefined, Added>
     | readonly [addon: Addon<undefined, Added>]
-    | readonly [addon: Addon<C, Added>, config: Exclude<C, undefined>];
+    | readonly [
+        addon: Addon<C, Added>,
+        config:
+          | Exclude<C, undefined>
+          // NOTE: `undefined` only for a config that is more than it (an addon that takes none has
+          // no config to give, `[addon, undefined]` is an error).
+          | ([Exclude<C, undefined>] extends [never] ? never : Extract<C, undefined>),
+      ];
 
   type AnyAddon = Addon<never, string>;
 
@@ -1314,7 +1300,8 @@ declare namespace yuga {
   type NoExtraKeys<Entry> = Entry extends readonly [infer A, infer Given]
     ? readonly [
         addon: unknown,
-        config: { [Key in Exclude<keyof Given, KeysOf<ConfigOf<A>>>]: never },
+        // NOTE: `undefined` is `WithEntry`'s to refuse, for the addons whose config doesn't take it.
+        config: { [Key in Exclude<keyof Given, KeysOf<ConfigOf<A>>>]: never } | undefined,
       ]
     : unknown;
 
@@ -1369,14 +1356,24 @@ declare namespace yuga {
     | Inputs<Ids>;
 
   /**
-   * Units are case-insensitive (`"Year"`, `"MONTHS"`), except the short `D` (date) and `M` (month).
+   * The types list each unit in lower case (`"month"`, `"months"`, `"ms"`), Capitalized (`"Month"`)
+   * and UPPER case (`"MONTH"`, `"MS"`), but at runtime a unit is read in any case (`"mONTH"`),
+   * except the short `D` (date) and `M` (month), which differ from `d` (day) and `m` (minute).
    * `"isoWeek"` is a week everywhere (`add`, `diff`…), whose bounds start on Monday (`startOf`).
    *
    * One rule for an unknown unit (`"bogus"`), in core and every addon: a method that returns an
    * instance returns an invalid one, a number is `NaN`, a comparison is `false` and a list is
    * empty. A missing unit is the method's default (milliseconds for most).
    */
-  export type Unit = Unit.Short | Unit.Long | Unit.Plural | Unit.Loose | "isoWeek" | "isoWeeks";
+  export type Unit =
+    | Unit.Short
+    | Unit.Long
+    | Unit.Plural
+    | Unit.Loose
+    | "isoWeek"
+    | "isoWeeks"
+    | "ISOWEEK"
+    | "ISOWEEKS";
 
   export namespace Unit {
     export interface Map {
@@ -1398,21 +1395,23 @@ declare namespace yuga {
 
     export type Plural = `${Long}s`;
 
-    export type Loose = Capitalize<Long | Plural> | Uppercase<Long | Plural> | "Q";
+    export type Loose = Capitalize<Long | Plural> | Uppercase<Long | Plural | Short>;
 
     /**
-     * Every spelling of the week unit (`"w"`, `"Weeks"`, `"isoWeek"`). Core adds, subtracts, diffs
-     * and bounds weeks, but reading and setting one (`get("week")`, `set("week", 3)`) needs the
-     * `weeks` addon, so `Of` leaves it out unless the factory has it.
+     * Every spelling of the week unit (`"w"`, `"Weeks"`, `"WEEK"`, `"isoWeek"`). Core adds,
+     * subtracts, diffs and bounds weeks, but reading and setting one (`get("week")`, `set("week",
+     * 3)`) needs the `weeks` addon, so `Of` leaves it out unless the factory has it.
      */
     export type Week =
       | "w"
       | "week"
       | "weeks"
       | Capitalize<"week" | "weeks">
-      | Uppercase<"week" | "weeks">
+      | Uppercase<"w" | "week" | "weeks">
       | "isoWeek"
-      | "isoWeeks";
+      | "isoWeeks"
+      | "ISOWEEK"
+      | "ISOWEEKS";
 
     /**
      * The units `get` and `set` take in a factory with the addons `Ids`: every unit, except the

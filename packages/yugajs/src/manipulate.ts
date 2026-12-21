@@ -30,7 +30,7 @@ import {
  */
 export const valueOfAdd = (
   instance: yuga.Yuga,
-  value: number,
+  value: number | bigint,
   uglyUnit?: yuga.Unit,
   prefer?: boolean
 ): number => {
