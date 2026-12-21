@@ -1,4 +1,3 @@
-import { diff } from "./diff.js";
 import { createFormat, isoYear, offsetString, pad } from "./format.js";
 import {
   classOf,
@@ -36,37 +35,6 @@ import { createUtils, localeNameOf, setDefaultZone, type Settings } from "./util
  */
 const localeOf = ({ $l }: yuga.Yuga): yuga.Locale =>
   ($l === "en" ? locales["en"] : locales[$l]) ?? en;
-
-/**
- * The formatters of the time zone names (`toString`, `offsetName`) by time zone and length (short,
- * long).
- *
- * NOTE: Bounded by the time zones, an instance's is a canonical id (see `zoneIdOf`).
- */
-const zoneNames: Record<string, [short?: Intl.DateTimeFormat, long?: Intl.DateTimeFormat]> =
-  Object.create(null);
-
-/**
- * The name of an instance's time zone at its moment in `en-US` (`"EDT"`, or `"Eastern Daylight
- * Time"` when long). Throws a `RangeError` when invalid.
- *
- * NOTE: perf, a formatter per time zone and length (building one is slow). Names are never cached
- * since ICU can change one on any date, even without a transition. The narrow weekday is the
- * cheapest field to format alongside the name (1.5x the default date's speed), with the same
- * names.
- */
-const zoneNameOf = (instance: yuga.Yuga, long: boolean): string => {
-  const zone = instance.$z ?? systemZoneId(instance.$e);
-  const text = ((zoneNames[zone] ??= [])[+long] ??= new Intl.DateTimeFormat("en-US", {
-    timeZone: zone,
-    timeZoneName: long ? "long" : "short",
-    weekday: "narrow",
-  })).format(instance.$e);
-
-  // NOTE: perf, `format` is twice as fast as `formatToParts`. The name follows the weekday and its
-  // comma ("W, Central European Summer Time"), the weekday has no space.
-  return text.slice(text.indexOf(" ") + 1);
-};
 
 /**
  * The offset of an instance in seconds east of UTC, cached along with its fields.
@@ -553,18 +521,6 @@ export class Yuga {
     return this.$v;
   }
 
-  diff(that?: yuga.Parsable, unit?: yuga.Unit, options?: boolean | yuga.DiffOptions): number {
-    const other = isYuga(that) ? that : classOf(this).f(that);
-
-    // NOTE: In the zone and chronology of this one.
-    return diff(
-      this,
-      other.$z === this.$z && other.$k === this.$k ? other : derive(this, other.$e),
-      unit,
-      options
-    );
-  }
-
   format(template?: string): string {
     // NOTE: The same as Day.js's `utc` plugin and Moment.js, UTC is "Z" rather than "+00:00". A
     // template that isn't a string is the default.
@@ -619,10 +575,6 @@ export class Yuga {
 
   isUTC(): boolean {
     return this.$z === "UTC";
-  }
-
-  offsetName(type?: "short" | "long"): string {
-    return this.$v ? zoneNameOf(this, type === "long") : "Invalid Date";
   }
 
   daysInMonth(): number {
@@ -709,7 +661,7 @@ export class Yuga {
 
     // NOTE: Built from the cached fields and offset, a `Date` shifted by the offset can leave its
     // range near the ends (±8.64e15). Years are signed and padded the same as `Date#toString`.
-    return `${en.weekdays[d!]!.slice(0, 3)} ${en.months[M!]!.slice(0, 3)} ${pad(D!)} ${y! < 0 ? "-" : ""}${pad(Math.abs(y!), 4)} ${pad(h!)}:${pad(m!)}:${pad(s!)} GMT${offsetString(seconds! / 60, "")} (${zoneNameOf(this, true)})`;
+    return `${en.weekdays[d!]!.slice(0, 3)} ${en.months[M!]!.slice(0, 3)} ${pad(D!)} ${y! < 0 ? "-" : ""}${pad(Math.abs(y!), 4)} ${pad(h!)}:${pad(m!)}:${pad(s!)} GMT${offsetString(seconds! / 60, "")}`;
   }
 
   toUTCString(): string {
@@ -1306,24 +1258,6 @@ declare namespace yuga {
     isValid(): this is Yuga.Valid<Ids>;
 
     /**
-     * The difference from a parsable (now when omitted) to the instance in a unit, milliseconds by
-     * default. `NaN` when either is invalid (for every unit, Day.js gives `0` for months) and for
-     * an unknown unit (Day.js gives milliseconds).
-     *
-     * By default it matches Day.js: months, quarters and years use Moment.js's month difference
-     * (`2024-05-15` to `2024-01-31` is 3.48 months), days and weeks discount the change of the UTC
-     * offset, and the result is truncated toward zero.
-     *
-     * NOTE: The parsable is compared in the instance's time zone, the same as Moment.js.
-     *
-     * @example
-     *   yuga("2024-05-15").diff("2024-01-31", "month", true); // 3.48…
-     *
-     * @param options - `true` keeps the fraction (Day.js's `float`), see `DiffOptions`.
-     */
-    diff(that?: Parsable<Ids>, unit?: Unit, options?: boolean | DiffOptions): number;
-
-    /**
      * Formats with a template, Day.js's `format` and the `Do` and `Q` tokens of its
      * `advancedFormat`, in the instance's locale. Text in brackets is escaped (`"[Today is]
      * dddd"`).
@@ -1406,15 +1340,6 @@ declare namespace yuga {
     isUTC(): boolean;
 
     /**
-     * The name of the instance's time zone at its moment, always in `en-US` like Day.js: `"EDT"`
-     * (`"short"`, the default) or `"Eastern Daylight Time"` (`"long"`).
-     *
-     * NOTE: `"Invalid Date"` when invalid (Day.js throws a `RangeError`). UTC instances are `"UTC"`
-     * (Day.js gives the system's name).
-     */
-    offsetName(type?: "short" | "long"): string;
-
-    /**
      * Get the number of days in the current month.
      *
      * NOTE: `NaN` when invalid.
@@ -1488,8 +1413,9 @@ declare namespace yuga {
     toISOString(keepOffset?: boolean): string;
 
     /**
-     * Formats to a string in the instance's time zone (`"Wed May 15 2024 06:00:00 GMT-0400 (Eastern
-     * Daylight Time)"`), "Invalid Date" when invalid.
+     * Formats to a string in the instance's time zone (`"Wed May 15 2024 06:00:00 GMT-0400"`),
+     * "Invalid Date" when invalid. The name of the time zone in parentheses (`"(Eastern Daylight
+     * Time)"`) is `yugajs/addons/zone-names`'s, the system's time zone has it from `Date`.
      *
      * NOTE: Equivalent to `yuga().toDate().toString()` in the system's time zone. Day.js returns
      * the UTC string instead, see `toUTCString`. The day and month names are `yuga.en`'s, so
@@ -1612,21 +1538,6 @@ declare namespace yuga {
    */
   export type Options<Ids extends string = never> = Omit<Config, "parsable" | "chronology"> &
     Kinds<Ids, "Options">;
-
-  /**
-   * The options of `diff`, a boolean is the same as `{ float }` (Day.js's third argument).
-   */
-  export interface DiffOptions {
-    /**
-     * Keep the fraction instead of truncating toward zero.
-     */
-    float?: boolean;
-    /**
-     * Use Temporal's calendar arithmetic (`ZonedDateTime#until` totaled in the unit) instead of
-     * Day.js's algorithm: Jan 31 to Feb 29 is exactly 1 month.
-     */
-    exact?: boolean;
-  }
 
   export interface FactoryMembers<Ids extends string = never> {
     readonly [idsOf]?: IdsOf<Ids>;

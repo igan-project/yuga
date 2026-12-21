@@ -1,8 +1,9 @@
 import { defineAddon, type yuga as yugaType, type Addon } from "yugajs";
+import { diff } from "yugajs/addons/diff";
 import { dayOf, isoOf } from "./days.js";
 
 type Instance = yugaType.Yuga;
-type Shifted = yugaType.Yuga<"shift">;
+type Shifted = yugaType.Yuga<Id>;
 type Hooks = yugaType.Utils["calendar"];
 
 declare module "yugajs" {
@@ -337,7 +338,7 @@ const fieldsOf = (instance: Instance): number[] => (<Writable>(<unknown>instance
 const valid = (instance: Instance): Params | undefined =>
   instance.$v ? paramsOf(instance.$k) : undefined;
 
-type Id = "shift";
+type Id = "shift" | "diff";
 
 /**
  * Shifted periods: `yuga.shifted(input, { year: "08-01", month: 11, day: "06:00", week: 1 })`, an
@@ -851,4 +852,4 @@ export const shift: Addon<undefined, Id> = defineAddon<undefined, Id>((_, yugaCl
       ? result
       : <Shifted>invalid(result);
   };
-});
+}, [diff]);

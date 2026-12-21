@@ -17,6 +17,7 @@ export {
 } from "./custom-chronology/index.js";
 export { customParseFormat } from "./custom-parse-format/index.js";
 export { dayOfYear } from "./day-of-year/index.js";
+export { diff } from "./diff/index.js";
 export { duration } from "./duration/index.js";
 export { durationFormat } from "./duration-format/index.js";
 export { inputs } from "./inputs/index.js";
@@ -50,3 +51,4 @@ export { shift } from "./shift/index.js";
 export { toArray } from "./to-array/index.js";
 export { toObject } from "./to-object/index.js";
 export { weeks } from "./weeks/index.js";
+export { zoneNames } from "./zone-names/index.js";

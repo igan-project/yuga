@@ -1,4 +1,5 @@
 import { defineAddon, type yuga as yugaType, type Addon } from "yugajs";
+import { diff } from "yugajs/addons/diff";
 import { duration } from "yugajs/addons/duration";
 
 declare module "yugajs" {
@@ -306,7 +307,7 @@ declare module "yugajs" {
 }
 
 // NOTE: The ids of a factory with the addon: its own, and `duration` that it installs.
-type Id = "interval" | "duration";
+type Id = "interval" | "duration" | "diff";
 
 type Factory = yugaType.Factory<Id>;
 
@@ -333,8 +334,8 @@ const at = ({ $z, $l, $k, constructor }: yugaType.Yuga<Id>, epoch: number): yuga
  * else) is moved into it, so what an interval stores always belongs to the factory that made it.
  */
 const instanceOf = (value: unknown, factory: Factory): yugaType.Yuga<Id> =>
-  factory.isYuga(value) && factoryOf(value) === factory
-    ? value
+  factory.isYuga(value) && factoryOf(<yugaType.Yuga<Id>>value) === factory
+    ? <yugaType.Yuga<Id>>value
     : factory(<yugaType.Parsable<Id>>value);
 
 /**
@@ -1184,7 +1185,7 @@ const wire = (rule: object, factory: Factory): void => {
 
         if (
           finish >= least &&
-          result.push(new Interval(instance, at(instance, finish))) >=
+          result.push(new Interval(<yugaType.Yuga<Id>>instance, at(<yugaType.Yuga<Id>>instance, finish))) >=
             this.options.maximumOccurrences
         ) {
           break;
@@ -1210,9 +1211,9 @@ const wire = (rule: object, factory: Factory): void => {
  * addon (`yugajs/addons/recurrence`) installed too, in either order, a rule has `intervals()` and
  * takes an interval as the range of `between()`.
  */
-export const interval: Addon<undefined, "interval" | "duration"> = defineAddon<
+export const interval: Addon<undefined, "interval" | "duration" | "diff"> = defineAddon<
   undefined,
-  "interval" | "duration"
+  "interval" | "duration" | "diff"
 >(
   (_, __, yuga) => {
     yuga.interval = Object.assign(
@@ -1242,5 +1243,5 @@ export const interval: Addon<undefined, "interval" | "duration"> = defineAddon<
 
     if (rule) wire(rule, yuga);
   },
-  [duration]
+  [duration, diff]
 );

@@ -1,4 +1,5 @@
 import { defineAddon, type yuga, type Addon } from "yugajs";
+import { diff } from "yugajs/addons/diff";
 import {
   configureWords,
   relativeWords,
@@ -76,6 +77,7 @@ const wordsBetween = (
   options: RelativeTimeConfig
 ): string => {
   const ms = from.$e - to.$e;
+  const diff = (unit: yuga.Unit) => (<yuga.Yuga<"diff">>from).diff(<never>to, unit, true);
   const settings = typeof withoutSuffix === "object" && withoutSuffix ? withoutSuffix : undefined;
   let months: number | undefined;
 
@@ -88,10 +90,10 @@ const wordsBetween = (
           : unit === "hour"
             ? ms / 36e5
             : unit === "month"
-              ? (months ??= from.diff(to, "month", true))
+              ? (months ??= diff("month"))
               : unit === "year"
-                ? (months ??= from.diff(to, "month", true)) / 12
-                : from.diff(to, unit, true),
+                ? (months ??= diff("month")) / 12
+                : diff(unit),
     locale,
     settings ? settings.withoutSuffix : <boolean | undefined>withoutSuffix,
     settings,
@@ -110,9 +112,9 @@ const wordsBetween = (
  * ("il y a 2 heures") unless they have a `relativeTime` object. `numeric` picks words or counts in
  * every locale (`"a minute ago"`, `"1 minute ago"` or `"minutes ago"`).
  */
-export const relativeTime: Addon<RelativeTimeConfig | undefined, "relativeTime"> = defineAddon<
+export const relativeTime: Addon<RelativeTimeConfig | undefined, "relativeTime" | "diff"> = defineAddon<
   RelativeTimeConfig | undefined,
-  "relativeTime"
+  "relativeTime" | "diff"
 >((config, Class, factory) => {
   configureWords(factory, config);
 
@@ -133,4 +135,4 @@ export const relativeTime: Addon<RelativeTimeConfig | undefined, "relativeTime">
   prototype.to = function (date, withoutSuffix) {
     return wordsBetween(factory(date), this, this.$l, withoutSuffix, wordsOptions(factory));
   };
-});
+}, [diff]);

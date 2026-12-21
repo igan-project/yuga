@@ -39,23 +39,28 @@ export default defineConfig({
       await writeFile(path, `${declarations}\n${await readFile(path, "utf8")}`);
 
       // NOTE: Some addons use types another entry declares (`duration-format` adds to `yuga.Duration`,
-      // `interval` takes `yuga.DurationInput`, `precise-diff` returns `yuga.Duration`). `observable`
+      // `interval` takes `yuga.DurationInput`, `precise-diff` returns `yuga.Duration`, `shift` and `relative-time` call `diff`, `advanced-format` and `recurrence` read zone
+      // names). `observable`
       // isn't one: it declares `yuga.Recurrence.observe` itself, which merges with the recurrence
       // addon's interface when that is imported too, and imports nothing, so `yuga.recurrence` isn't
       // typed by importing it alone. The import is only for types, so the bundler drops it from the
       // declaration.
       await Promise.all(
-        [
-          ["duration-format", "duration"],
-          ["interval", "duration"],
-          ["precise-diff", "duration"],
-          ["custom-chronology", "chronology"],
-        ].map(async ([addon, dependency]) => {
+        Object.entries({
+          "duration-format": ["duration"],
+          interval: ["duration", "diff"],
+          "precise-diff": ["duration"],
+          "custom-chronology": ["chronology", "diff"],
+          shift: ["diff"],
+          "relative-time": ["diff"],
+          "advanced-format": ["zone-names"],
+          recurrence: ["zone-names"],
+        }).map(async ([addon, dependencies]) => {
           const file = `dist/addons/${addon}/index.d.ts`;
 
           await writeFile(
             file,
-            `import "yugajs/addons/${dependency}";\n${await readFile(file, "utf8")}`
+            `${dependencies.map((dependency) => `import "yugajs/addons/${dependency}";\n`).join("")}${await readFile(file, "utf8")}`
           );
         })
       );

@@ -123,6 +123,18 @@ declare module "yugajs" {
       readonly daysInMonth: (year: number, month: number) => number;
 
       /**
+       * The epoch milliseconds of an instance moved by a value of a unit (`add`'s, in the
+       * instance's time zone and calendar), `NaN` when out of the range of dates. Without creating
+       * an instance.
+       */
+      readonly valueOfAdd: (
+        instance: yuga.Yuga,
+        value: number,
+        unit?: Unit,
+        prefer?: boolean
+      ) => number;
+
+      /**
        * The format parsing tokens of addons, read by `yugajs/addons/custom-parse-format`, unset
        * until one adds a token (`yugajs/addons/weeks` adds `w` and `ww`). Each token has the regex
        * of its single capturing group, and how the text it matched changes the parsed wall-clock

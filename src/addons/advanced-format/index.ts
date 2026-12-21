@@ -1,4 +1,5 @@
 import { defineAddon, type yuga, type Addon } from "yugajs";
+import { zoneNames } from "yugajs/addons/zone-names";
 import { weekYear } from "../../helpers/week-year.js";
 
 /**
@@ -17,11 +18,12 @@ const localeWeek = ({ $ }: yuga.Factory, instance: yuga.Yuga, locale: yuga.Local
  * - `k` `kk` the hour from 1 to 24.
  * - `wo` the ordinal week of the locale.
  * - `gggg` the year of the locale's week, `GGGG` the year of the ISO week.
- * - `z` the short time zone name, `zzz` the long one (always in `en-US`).
+ * - `z` the short time zone name, `zzz` the long one (always in `en-US`, the `zone-names` addon, which
+ *   this installs).
  */
-export const advancedFormat: Addon<undefined, "advancedFormat"> = defineAddon<
+export const advancedFormat: Addon<undefined, "advancedFormat" | "zoneNames"> = defineAddon<
   undefined,
-  "advancedFormat"
+  "advancedFormat" | "zoneNames"
 >((_, __, factory) => {
   const { $ } = factory;
 
@@ -38,6 +40,6 @@ export const advancedFormat: Addon<undefined, "advancedFormat"> = defineAddon<
   );
   $.formatToken("GGGG", (instance) => weekYear(instance, 1, 4));
   // NOTE: The time zone's name in `en-US`, the same as Day.js (see `offsetName`).
-  $.formatToken("z", (instance) => instance.offsetName());
-  $.formatToken("zzz", (instance) => instance.offsetName("long"));
-});
+  $.formatToken("z", (instance) => (<yuga.Yuga<"zoneNames">>instance).offsetName());
+  $.formatToken("zzz", (instance) => (<yuga.Yuga<"zoneNames">>instance).offsetName("long"));
+}, [zoneNames]);

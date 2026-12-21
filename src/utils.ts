@@ -19,6 +19,7 @@ import {
   wallIndex,
 } from "./internal.js";
 import { en, intlName, locale, locales } from "./locale.js";
+import { valueOfAdd } from "./manipulate.js";
 
 /**
  * The settings of a factory, copied from its parent when it's made and independent after that: the
@@ -134,6 +135,7 @@ export const createUtils = (
     weekStart: weekStartOf,
     yearStart: yearStartOf,
     daysInMonth,
+    valueOfAdd,
     fromWall: <yuga.Utils["fromWall"]>fromWall,
     format: "YYYY-MM-DDTHH:mm:ssZ",
     formatToken,

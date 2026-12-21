@@ -1,5 +1,6 @@
 // cspell:ignore VALARM
 import { defineAddon, type yuga as yugaType, type Addon } from "yugajs";
+import { zoneNames } from "yugajs/addons/zone-names";
 import { type Calendar, calendarOf } from "./calendar.js";
 import { dateOf, dayNumber, mod } from "./days.js";
 import { humanize, weekdayNames as weekdays } from "./humanize.js";
@@ -913,7 +914,7 @@ declare module "yugajs" {
 // oxlint-disable-next-line typescript/no-extraneous-class
 class RuleBase {}
 
-type Id = "recurrence";
+type Id = "recurrence" | "zoneNames";
 
 const addon: Addon<undefined, Id> = defineAddon<undefined, Id>((__, Yuga, factory) => {
   // NOTE: The duration addon's part of the factory, when it is installed (in either order).
@@ -5370,6 +5371,6 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>((__, Yuga, factor
   (<{ interval?: { $w?: (rule: object, factory: yugaType.Factory<Id>) => void } }>(
     (<unknown>factory)
   )).interval?.$w?.(Recurrence.prototype, factory);
-});
+}, [zoneNames]);
 
 export { addon as recurrence };

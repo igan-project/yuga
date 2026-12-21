@@ -1,10 +1,11 @@
 import { defineAddon, type yuga, type Addon } from "yugajs";
 import { chronology } from "yugajs/addons/chronology";
+import { diff } from "yugajs/addons/diff";
 
 /**
  * Its own id and the one of its dependency.
  */
-type Id = "customChronology" | "chronology";
+type Id = "customChronology" | "chronology" | "diff";
 
 type Instance = yuga.Yuga;
 
@@ -216,7 +217,7 @@ const dayOf = ({ year, month, day }: CustomChronologyDate): number => {
  * except `"gregory"` and `"iso8601"` (in any casing), the ISO calendar the others are read from:
  * those are refused, like any unusable registration.
  */
-export const customChronology: Addon<CustomChronologyOptions, "customChronology" | "chronology"> =
+export const customChronology: Addon<CustomChronologyOptions, Id> =
   defineAddon<CustomChronologyOptions, Id>(
     (options, Yuga, factory) => {
       const { prototype } = Yuga;
@@ -628,5 +629,5 @@ export const customChronology: Addon<CustomChronologyOptions, "customChronology"
         return (float ? years + (sign * (this.$e - start)) / (next - start) : years) + 0;
       };
     },
-    [chronology]
+    [chronology, diff]
   );
