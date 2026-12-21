@@ -1,49 +1,69 @@
+import { zoneNames } from "@/addons/zone-names/index.js";
+import { get } from "@/addons/get/index.js";
+import { setters } from "@/addons/setters/index.js";
+import { bounds } from "@/addons/bounds/index.js";
 // cspell:ignore mai juin
-import { chronology } from "@/extension/chronology/index.js";
-import { iso as isoExtension } from "@/extension/iso/index.js";
-import { Yuga, yuga } from "@/index.js";
-import { interval } from "@/plugin/interval/index.js";
-import { recurrence } from "@/plugin/recurrence/index.js";
+import { chronology } from "@/addons/chronology/index.js";
+import { diff } from "@/addons/diff/index.js";
+import { iso as isoExtension } from "@/addons/iso/index.js";
+import { Yuga, yuga as core, type yuga as yugaType } from "@/index.js";
+import { interval } from "@/addons/interval/index.js";
+import { rfc2822 } from "@/addons/rfc2822/index.js";
+import { recurrence } from "@/addons/recurrence/index.js";
 import { test } from "@fast-check/vitest";
 import * as fc from "fast-check";
 import { DateTime, Duration, Interval } from "luxon";
 import { Temporal as Oracle } from "temporal-polyfill/implementation";
 import { describe, expect, it, vi } from "vitest";
-import { inspect } from "./helpers.js";
+import { inspect, unreadableValues } from "./helpers.js";
 import { zones } from "./arbitraries.js";
 import { checkRatio, useSystemZone } from "./helpers.js";
 
-yuga.plug(interval);
-yuga.plug(recurrence);
+const yuga = core.with(
+  interval,
+  recurrence,
+  chronology,
+  isoExtension,
+  diff,
+  bounds,
+  rfc2822,
+  setters,
+  get,
+  zoneNames
+);
 
-// NOTE: A unit only an extension knows, the decade of the year, by `startOf`, `endOf` and `diff`.
-const decade = (value: yuga.Yuga) => Math.floor(value.year() / 10);
-const proto = <Record<string, Function>>(<unknown>Yuga.prototype);
+// NOTE: A unit only an addon knows, the decade of the year, by `startOf`, `endOf` and `diff`.
+const decade = (value: yugaType.Yuga) => Math.floor(value.year() / 10);
+// NOTE: `startOf`, `endOf` and `diff` are the addons', on the factory's own class.
+const diffProto = <Record<string, Function>>Object.getPrototypeOf(yuga());
 const original = {
-  startOf: proto["startOf"]!,
-  endOf: proto["endOf"]!,
-  diff: proto["diff"]!,
+  startOf: diffProto["startOf"]!,
+  endOf: diffProto["endOf"]!,
+  diff: diffProto["diff"]!,
 };
 
-proto["startOf"] = function (this: yuga.Yuga, unit: string) {
+diffProto["startOf"] = function (this: yugaType.Yuga<"bounds" | "setters">, unit: string) {
   return unit === "decade"
     ? this.year(decade(this) * 10).startOf("year")
     : original.startOf.call(this, unit);
 };
-proto["endOf"] = function (this: yuga.Yuga, unit: string) {
+diffProto["endOf"] = function (this: yugaType.Yuga<"bounds" | "setters">, unit: string) {
   return unit === "decade"
     ? this.year(decade(this) * 10 + 9).endOf("year")
     : original.endOf.call(this, unit);
 };
-proto["diff"] = function (this: yuga.Yuga, that: yuga.Yuga, unit: string, ...rest: unknown[]) {
+diffProto["diff"] = function (
+  this: yugaType.Yuga,
+  that: yugaType.Yuga,
+  unit: string,
+  ...rest: unknown[]
+) {
   return unit === "decade"
     ? decade(this) - decade(yuga(that))
     : original.diff.call(this, that, unit, ...rest);
 };
-yuga.extend(chronology);
-yuga.extend(isoExtension);
 
-type YugaInterval = yuga.Interval;
+type YugaInterval = yugaType.Interval;
 
 const day = 864e5;
 const hour = 36e5;
@@ -162,7 +182,7 @@ describe("Creating", () => {
   it("should take every pair of start, end and duration, against Luxon", () => {
     const start = "2024-03-09T02:30:00";
     const end = "2024-04-30T10:00:00";
-    const durations: [yuga.DurationInput, object][] = [
+    const durations: [NonNullable<Parameters<typeof yuga.duration>[0]>, object][] = [
       [{ hours: 30 }, { hours: 30 }],
       [{ days: 1 }, { days: 1 }],
       [
@@ -218,7 +238,7 @@ describe("Creating", () => {
     expect(yuga.interval(<never>{ duration: { hours: 1 } }).isValid()).toBe(false);
   });
 
-  it("should subtract the duration from the end (the original plugin adds it)", () => {
+  it("should subtract the duration from the end (the original addon adds it)", () => {
     expect(
       yuga.interval({ duration: { hours: 2 }, end: "2024-05-15T12:00:00Z" }).toISOString()
     ).toBe("2024-05-15T10:00:00.000Z/2024-05-15T12:00:00.000Z");
@@ -350,14 +370,14 @@ describe("Creating", () => {
     expect(iso(yuga.interval(value))).toBe(iso(value));
   });
 
-  it("should install the duration plugin", () => {
+  it("should install the duration addon", () => {
     expect(yuga.interval("2024-05-15", "2024-05-16").duration().asHours()).toBe(24);
     expect(yuga.duration({ hours: 1 }).asMinutes()).toBe(60);
   });
 });
 
 describe("Reading", () => {
-  it("should be valid when empty (the original plugin isn't)", () => {
+  it("should be valid when empty (the original addon isn't)", () => {
     const empty = yuga.interval("2024-05-15", "2024-05-15");
 
     expect(empty.isValid()).toBe(true);
@@ -373,7 +393,7 @@ describe("Reading", () => {
     expect(yuga.interval("2024-01-31T10:00/2024-02-02T10:00").count("D")).toBe(3);
     expect(yuga.interval("2024-01-31T10:00/2024-02-02T10:00").count("Days")).toBe(3);
     expect(yuga.interval("2024-01-31/2024-07-01").count("quarter")).toBe(2);
-    // NOTE: An extension's units are `diff`'s (decades), unknown ones `NaN`.
+    // NOTE: An addon's units are `diff`'s (decades), unknown ones `NaN`.
     expect(yuga.interval("2019-12-31/2020-01-02").count(<never>"decade")).toBe(2);
     expect(yuga.interval("2020-01-31/2024-07-01").count(<never>"decade")).toBe(1);
     expect(yuga.interval("2024-01-31/2024-07-01").count(<never>"bogus")).toBeNaN();
@@ -430,6 +450,18 @@ describe("Reading", () => {
     expect(between(-1618717768792, -1618714168791, "Europe/Moscow").count("hour")).toBe(2);
     expect(between(-1691971200000, -1691971200000 + 5 * hour, "Europe/Dublin").count("hour")).toBe(
       6
+    );
+  });
+
+  it("should count the hours of an interval of 200 years in Chatham as the hours it lasts", () => {
+    // NOTE: Past a stride of a week between probes (190 years) the transitions off the hour aren't
+    // looked for: the wall hours at both ends and the hours between them are the elapsed ones.
+    const from = Date.UTC(1824, 0, 1);
+    const to = Date.UTC(2024, 0, 1);
+
+    expect(between(from, to, "Pacific/Chatham").count("hour")).toBe((to - from) / hour);
+    expect(between(from, to, "Pacific/Chatham").count("hour")).toBe(
+      between(from, to, "UTC").count("hour")
     );
   });
 
@@ -496,6 +528,24 @@ describe("Reading", () => {
 });
 
 describe("Comparing", () => {
+  it("should give no value, never throw, for a number, an object or an instance where an interval is taken", () => {
+    const f = core.with(interval);
+    const value = f.interval("2024-05-15/2024-05-16");
+    const others = [5, null, undefined, {}, "garbage", NaN, [], true, f("2024-05-15")];
+
+    for (const other of <never[]>others) {
+      expect(value.overlaps(other)).toBe(false);
+      expect(value.overlaps(other, "day")).toBe(false);
+      expect(value.abuts(other)).toBe(false);
+      expect(value.engulfs(other)).toBe(false);
+      expect(value.isSame(other)).toBe(false);
+      expect(value.intersection(other)).toBeNull();
+      expect(value.union(other).isValid()).toBe(false);
+      expect(value.difference(other)).toHaveLength(1);
+      expect(value.difference(other)[0]!.isSame(value)).toBe(true);
+    }
+  });
+
   test.prop([spanOf(), spanOf(), fc.integer({ min: -day, max: day }), zoneArbitrary], {
     numRuns: 300,
   })("should compare the same as Luxon", ([start, end], [otherStart, otherEnd], shift, zone) => {
@@ -994,7 +1044,7 @@ describe("Output", () => {
     expect(yuga.interval(null, "2024-05-15").toISOString()).toBe("Invalid Date");
   });
 
-  it("should format both ends (the original plugin returns an object)", () => {
+  it("should format both ends (the original addon returns an object)", () => {
     expect(value.format()).toBe("2024-05-15T10:00:00-04:00 – 2024-05-17T12:00:00-04:00");
     expect(value.format("MMM D")).toBe("May 15 – May 17");
     expect(value.format("D", "/")).toBe("15/17");
@@ -1228,10 +1278,50 @@ describe("Bad input", () => {
     invalid,
   ];
 
+  describe("Interval inputs that throw", () => {
+    const f = core.with(interval);
+    const revoked = Proxy.revocable({}, {});
+
+    revoked.revoke();
+
+    const trapped = new Proxy(
+      {},
+      {
+        getPrototypeOf() {
+          throw new Error("trap");
+        },
+      }
+    );
+    const throwing = {
+      get start(): never {
+        throw new Error("getter");
+      },
+      end: "2024-05-16",
+    };
+    const range = f.interval("2024-05-15/2024-05-16");
+
+    it("should give no value for a proxy that throws on its prototype, or a revoked one", () => {
+      for (const other of <never[]>[trapped, revoked.proxy]) {
+        expect(range.overlaps(other)).toBe(false);
+        expect(range.intersection(other)).toBeNull();
+        expect(range.difference(other)).toHaveLength(1);
+        expect(f.isInterval(<never>other)).toBe(false);
+      }
+    });
+
+    it("should make an invalid interval from a value whose getter or trap throws", () => {
+      expect(f.interval(<never>throwing).isValid()).toBe(false);
+      expect(f.interval(<never>trapped).isValid()).toBe(false);
+      expect(f.interval(<never>revoked.proxy).isValid()).toBe(false);
+      expect(() => f.interval.merge(<never>[throwing, range])).not.toThrow();
+      expect(() => f.interval.xor(<never>[throwing, range])).not.toThrow();
+    });
+  });
+
   describe("Interval never throws", () => {
     const methods = Object.getOwnPropertyNames(Object.getPrototypeOf(value)).filter(
       (name) => name !== "constructor"
-    ) as (keyof yuga.Interval)[];
+    ) as (keyof yugaType.Interval)[];
 
     it.each(methods)("should answer %s for any argument without a throw", (name) => {
       for (const receiver of [value, invalid])
@@ -1357,7 +1447,7 @@ describe("Bad input", () => {
     it.each(["bogus", "", "constructor"])(
       "should be NaN, false or none for the unit %j",
       (unit) => {
-        const bogus = <yuga.Unit>unit;
+        const bogus = <yugaType.Unit>unit;
 
         expect(value.count(bogus)).toBeNaN();
         expect(value.length(bogus)).toBeNaN();
@@ -1695,10 +1785,11 @@ describe("interval mutation gaps (#285)", () => {
 });
 
 const range = (from: string, to: string) => yuga.interval(from, to);
-const text = (list: readonly yuga.Interval[]) => list.map((item) => item.toISOString());
+const text = (list: readonly yugaType.Interval[]) => list.map((item) => item.toISOString());
 // NOTE: The day in UTC, the rules here start at 09:00Z: in the system's zone (Pago Pago's) it is
 // the day before.
-const days = (list: readonly yuga.Yuga[]) => list.map((date) => date.toISOString().slice(8, 10));
+const days = (list: readonly yugaType.Yuga[]) =>
+  list.map((date) => date.toISOString().slice(8, 10));
 // NOTE: The 09:00 to 11:00 interval of each of the first `count` days.
 const hours = (count: number) =>
   Array.from(
@@ -1706,27 +1797,27 @@ const hours = (count: number) =>
     (_, at) => `2024-05-${15 + at}T09:00:00.000Z/2024-05-${15 + at}T11:00:00.000Z`
   );
 
-const format = (date: yuga.Yuga) => date.format("YYYY-MM-DD HH:mmZ");
+const format = (date: yugaType.Yuga<"format">) => date.format("YYYY-MM-DD HH:mmZ");
 
 const nightly = (options: object) =>
   yuga.recurrence(
-    { freq: "daily", duration: "PT2H", ...options },
+    { frequency: "daily", duration: "PT2H", ...options },
     yuga.tz("2024-05-15 23:00", "Europe/Paris")
   );
-const starts = (list: yuga.Recurrence) =>
+const starts = (list: ReturnType<typeof yuga.recurrence>) =>
   list
     .intervals("2024-05-17T00:00+02:00", "2024-05-19T00:00+02:00")
     .map((item) => format(item.start));
 
 const allDays = (options: object) =>
   yuga.recurrence(
-    { freq: "daily", allDay: true, count: 3, ...options },
+    { frequency: "daily", allDay: true, count: 3, ...options },
     yuga.tz("2024-03-30", "Europe/Paris")
   );
 
 describe("Recurrence rules with durations (#302)", () => {
   const rule = yuga.recurrence(
-    { freq: "daily", duration: "PT2H", start: "2024-05-15 09:00Z" },
+    { frequency: "daily", duration: "PT2H", start: "2024-05-15 09:00Z" },
     "2024-05-15 09:00Z"
   );
   const touching = (from: string, to: string, inclusive?: boolean) =>
@@ -1738,7 +1829,7 @@ describe("Recurrence rules with durations (#302)", () => {
 
   it("should list the windows that started before the range and overlap it", () => {
     const night = yuga.recurrence(
-      { freq: "daily", duration: "PT2H" },
+      { frequency: "daily", duration: "PT2H" },
       yuga.tz("2024-05-15 23:00", "Europe/Paris")
     );
     const list = night.intervals("2024-05-17T00:00+02:00", "2024-05-18T00:00+02:00");
@@ -1772,7 +1863,7 @@ describe("Recurrence rules with durations (#302)", () => {
 
   it("should list a window across a daylight saving change that started before the range", () => {
     const paris = yuga.recurrence(
-      { freq: "daily", duration: "PT3H" },
+      { frequency: "daily", duration: "PT3H" },
       yuga.tz("2024-03-30 23:30", "Europe/Paris")
     );
     const list = paris.intervals("2024-03-31T00:00+01:00", "2024-03-31T01:00+01:00");
@@ -1785,7 +1876,7 @@ describe("Recurrence rules with durations (#302)", () => {
 
   it("should read an all-day rule's occurrences as days, an explicit duration wins", () => {
     const window = ["2024-03-29T00:00+01:00", "2024-04-05T00:00+02:00"] as const;
-    const pairs = (list: yuga.Recurrence) =>
+    const pairs = (list: ReturnType<typeof yuga.recurrence>) =>
       list.intervals(...window).map((item) => [format(item.start), format(item.end)]);
 
     expect(pairs(allDays({}))).toEqual([
@@ -1821,7 +1912,7 @@ describe("Recurrence rules with durations (#302)", () => {
 
   it("should end each interval a duration after its start across a DST change", () => {
     const paris = yuga.recurrence(
-      { freq: "daily", duration: "PT1H", count: 3 },
+      { frequency: "daily", duration: "PT1H", count: 3 },
       yuga.tz("2024-03-30 01:30", "Europe/Paris")
     );
     const list = paris.intervals("2024-03-29", "2024-04-02");
@@ -1838,7 +1929,7 @@ describe("Recurrence rules with durations (#302)", () => {
 
   it("should end a day of a duration a calendar day later, in the rule's zone (RFC 5545)", () => {
     const allDay = yuga.recurrence(
-      { freq: "daily", duration: "P1D", count: 4 },
+      { frequency: "daily", duration: "P1D", count: 4 },
       yuga.tz("2024-03-30", "Europe/Paris")
     );
     const list = allDay.intervals("2024-03-29", "2024-04-05");
@@ -1853,7 +1944,7 @@ describe("Recurrence rules with durations (#302)", () => {
     expect(list[1]!.end.valueOf() - list[1]!.start.valueOf()).toBe(23 * 36e5);
 
     const week = yuga.recurrence(
-      { freq: "weekly", duration: "P1W", count: 2 },
+      { frequency: "weekly", duration: "P1W", count: 2 },
       yuga.tz("2024-03-25", "Europe/Paris")
     );
 
@@ -1865,7 +1956,7 @@ describe("Recurrence rules with durations (#302)", () => {
     expect(
       yuga
         .recurrence(
-          { freq: "daily", duration: "P1DT12H", count: 1 },
+          { frequency: "daily", duration: "P1DT12H", count: 1 },
           yuga.tz("2024-03-31 00:00", "Europe/Paris")
         )
         .intervals("2024-03-31", "2024-04-02")
@@ -1875,7 +1966,7 @@ describe("Recurrence rules with durations (#302)", () => {
 
   it("should list an occurrence whose nominal days overlap the range", () => {
     const allDay = yuga.recurrence(
-      { freq: "daily", duration: "P2D", count: 5 },
+      { frequency: "daily", duration: "P2D", count: 5 },
       yuga.tz("2024-03-29", "Europe/Paris")
     );
 
@@ -1894,14 +1985,17 @@ describe("Recurrence rules with durations (#302)", () => {
 
   it("should list nothing for a rule of a fractional duration, it is invalid", () => {
     const fraction = yuga.recurrence(
-      { freq: "daily", duration: 59999.9, count: 2 },
+      { frequency: "daily", duration: 59999.9, count: 2 },
       "2024-05-15 09:00Z"
     );
 
     expect(fraction.isValid()).toBe(false);
     expect(fraction.intervals("2024-05-15T09:00Z", "2024-05-15T09:05Z")).toEqual([]);
 
-    const whole = yuga.recurrence({ freq: "daily", duration: 6e4, count: 2 }, "2024-05-15 09:00Z");
+    const whole = yuga.recurrence(
+      { frequency: "daily", duration: 6e4, count: 2 },
+      "2024-05-15 09:00Z"
+    );
 
     // NOTE: A millisecond before the end of the first, the range starts inside it.
     expect(
@@ -1916,7 +2010,7 @@ describe("Recurrence rules with durations (#302)", () => {
   it("should list the occurrences that overlap the range for the longest duration", () => {
     // NOTE: 1e8 days, the dates' range. The look-back is clamped to the earliest date.
     const longest = yuga.recurrence(
-      { freq: "daily", duration: "P100000000D", count: 3 },
+      { frequency: "daily", duration: "P100000000D", count: 3 },
       "2024-05-15 09:00Z"
     );
 
@@ -1935,7 +2029,7 @@ describe("Recurrence rules with durations (#302)", () => {
     expect(longest.intervals(8.64e15 - 1, 8.64e15)).toHaveLength(3);
 
     const exact = yuga.recurrence(
-      { freq: "daily", duration: 8.64e15, count: 1 },
+      { frequency: "daily", duration: 8.64e15, count: 1 },
       "2024-05-15 09:00Z"
     );
 
@@ -1944,7 +2038,7 @@ describe("Recurrence rules with durations (#302)", () => {
     expect(exact.intervals(-8.64e15, -8.64e15 + 1)).toEqual([]);
     expect(
       yuga
-        .recurrence({ freq: "daily", duration: 8.64e15 + 1000 }, "2024-05-15 09:00Z")
+        .recurrence({ frequency: "daily", duration: 8.64e15 + 1000 }, "2024-05-15 09:00Z")
         .intervals(-8.64e15, 8.64e15)
     ).toEqual([]);
   });
@@ -1960,7 +2054,7 @@ describe("Recurrence rules with durations (#302)", () => {
   });
 
   it("should take an interval from the earliest date as the range of `between`", () => {
-    const daily = yuga.recurrence({ freq: "daily", count: 3 }, "2024-01-01 09:00Z");
+    const daily = yuga.recurrence({ frequency: "daily", count: 3 }, "2024-01-01 09:00Z");
     const first = (date: string) => daily.between(yuga.interval(-8.64e15, date)).length;
 
     expect(first("2025-01-01")).toBe(3);
@@ -1981,7 +2075,7 @@ describe("Recurrence rules with durations (#302)", () => {
   it("should end each interval at the start plus the rule's duration across a DST change", () => {
     for (const duration of ["P1D", "PT24H", "P2DT1H"]) {
       const daily = yuga.recurrence(
-        { freq: "daily", duration },
+        { frequency: "daily", duration },
         yuga.tz("2024-03-08 12:00", "America/New_York")
       );
       // NOTE: The range in the rule's zone: its days in the system's would start and end at other
@@ -1993,7 +2087,9 @@ describe("Recurrence rules with durations (#302)", () => {
 
       expect(list).toHaveLength(7);
       for (const item of list) {
-        expect(item.end.valueOf()).toBe(item.start.add(<yuga.Duration>daily.duration).valueOf());
+        expect(item.end.valueOf()).toBe(
+          item.start.add(<ReturnType<typeof yuga.duration>>daily.duration).valueOf()
+        );
       }
     }
   });
@@ -2040,8 +2136,8 @@ describe("Recurrence rules with durations (#302)", () => {
     expect(point.intervals("2024-05-15T09:00Z", "2024-05-15T10:00Z", true)).toHaveLength(1);
   });
 
-  it("should stop at `maxOccurrences`", () => {
-    const capped = rule.with({ maxOccurrences: 2 });
+  it("should stop at `maximumOccurrences`", () => {
+    const capped = rule.with({ maximumOccurrences: 2 });
 
     expect(capped.intervals("2024-05-15", "2025-05-15")).toHaveLength(2);
   });
@@ -2181,7 +2277,7 @@ describe("interval surviving mutants", () => {
 
   describe("intervals of a rule", () => {
     const rule = yuga.recurrence(
-      { freq: "daily", duration: "PT2H", start: "2024-05-15 09:00Z" },
+      { frequency: "daily", duration: "PT2H", start: "2024-05-15 09:00Z" },
       "2024-05-15 09:00Z"
     );
 
@@ -2256,7 +2352,7 @@ describe("An all-day rule on a day whose midnight is skipped", () => {
   it("should end the window at the start of the next day, as Temporal does", () => {
     const zone = "America/Sao_Paulo";
     const rule = yuga.recurrence(
-      { freq: "daily", allDay: true, count: 6, except: ["2018-11-05"] },
+      { frequency: "daily", allDay: true, count: 6, except: ["2018-11-05"] },
       yuga.tz("2018-11-01", zone)
     );
     const midnight = Temporal.PlainDate.from("2018-11-04").toZonedDateTime(zone);
@@ -2265,5 +2361,140 @@ describe("An all-day rule on a day whose midnight is skipped", () => {
     expect(first!.start.valueOf()).toBe(midnight.epochMilliseconds);
     expect(first!.end.valueOf()).toBe(midnight.add({ days: 1 }).startOfDay().epochMilliseconds);
     expect(first!.end.valueOf()).toBe(1541383200000);
+  });
+});
+
+describe("interval isolation between factories", () => {
+  it("adds intervals to the rules of its own factory only", () => {
+    const earlier = core.with(recurrence);
+    const installed = earlier.with(interval);
+    const later = core.with(recurrence);
+
+    expect(typeof installed.recurrence("FREQ=DAILY").intervals).toBe("function");
+    expect("intervals" in earlier.recurrence("FREQ=DAILY")).toBe(false);
+    expect("intervals" in later.recurrence("FREQ=DAILY")).toBe(false);
+    expect("intervals" in core.with(recurrence).recurrence("FREQ=DAILY")).toBe(false);
+    expect("interval" in earlier).toBe(false);
+  });
+});
+
+describe("interval with instances of another factory", () => {
+  const first = core.with(interval);
+  const second = core.with(interval);
+  const own = first().constructor;
+  const other = second().constructor;
+
+  it("stores instances of the factory it is made by", () => {
+    const start = second("2024-05-01T10:00Z");
+    const end = first("2024-05-03T10:00Z");
+    const result = first.interval(start, end);
+
+    expect(result.start.toISOString()).toBe("2024-05-01T10:00:00.000Z");
+    expect(result.start.constructor).toBe(own);
+    expect(result.end.constructor).toBe(own);
+    expect(first.interval(end, start).end.constructor).toBe(own);
+    expect(first.interval({ start, duration: "P1D" }).end.constructor).toBe(own);
+    expect(first.interval({ end: start, duration: "P1D" }).start.constructor).toBe(own);
+    expect(start.constructor).toBe(other);
+    expect(core().constructor).not.toBe(own);
+  });
+
+  it("moves an interval of another factory into the factory", () => {
+    const foreign = second.interval(second("2024-05-01T10:00Z"), second("2024-05-03T10:00Z"));
+    const moved = first.interval(foreign);
+
+    expect(moved.start.toISOString()).toBe("2024-05-01T10:00:00.000Z");
+    expect(moved.end.toISOString()).toBe("2024-05-03T10:00:00.000Z");
+    expect(moved.start.constructor).toBe(own);
+    expect(moved.end.constructor).toBe(own);
+    expect(foreign.start.constructor).toBe(other);
+    expect(foreign.end.constructor).toBe(other);
+  });
+
+  it("returns the instances of the factory of the interval from the intervals of another", () => {
+    const mine = first.interval(first("2024-05-01T10:00Z"), first("2024-05-03T10:00Z"));
+    const theirs = second.interval(second("2024-05-02T10:00Z"), second("2024-05-05T10:00Z"));
+    const results = [
+      mine.intersection(theirs)!,
+      mine.union(theirs)!,
+      ...first.interval.merge([mine, theirs]),
+    ];
+
+    expect(results.map((item) => [item.start.toISOString(), item.end.toISOString()])).toEqual([
+      ["2024-05-02T10:00:00.000Z", "2024-05-03T10:00:00.000Z"],
+      ["2024-05-01T10:00:00.000Z", "2024-05-05T10:00:00.000Z"],
+      ["2024-05-01T10:00:00.000Z", "2024-05-05T10:00:00.000Z"],
+    ]);
+    expect(results.every((item) => item.start.constructor === own)).toBe(true);
+    expect(results.every((item) => item.end.constructor === own)).toBe(true);
+    expect(theirs.start.constructor).toBe(other);
+    expect(mine.overlaps(theirs)).toBe(true);
+  });
+});
+
+describe("a value that can't be read", () => {
+  it("is no interval, and gives no interval, never throws", () => {
+    const span = yuga.interval("2024-01-01T00:00:00Z", "2024-02-01T00:00:00Z");
+    const { proxy, revoke } = Proxy.revocable(() => {}, {});
+
+    revoke();
+
+    for (const value of [proxy, ...unreadableValues()] as never[]) {
+      expect(yuga.isInterval(value)).toBe(false);
+      expect(() => yuga.interval.merge(value)).not.toThrow();
+      expect(() => yuga.interval.xor(value)).not.toThrow();
+      expect(() => span.withStart(value)).not.toThrow();
+      expect(() => span.withEnd(value)).not.toThrow();
+      expect(() => span.length(value, value)).not.toThrow();
+    }
+
+    expect(() => span.withStart(<never>proxy)).not.toThrow();
+    expect(() =>
+      span.withEnd(<never>(() => {
+        throw new Error("end");
+      }))
+    ).not.toThrow();
+  });
+});
+
+describe("a list that can't be read", () => {
+  it("is no intervals for merge and xor", () => {
+    const { proxy, revoke } = Proxy.revocable([], {});
+
+    revoke();
+
+    expect(() => yuga.interval.merge(<never>proxy)).not.toThrow();
+    expect(() => yuga.interval.xor(<never>proxy)).not.toThrow();
+    expect(() =>
+      yuga.interval.merge(
+        <never>new Proxy([], {
+          get() {
+            throw new Error("list");
+          },
+        })
+      )
+    ).not.toThrow();
+  });
+});
+
+const fail = () => {
+  throw new Error("fn");
+};
+
+describe("a duration that can't be read, and a function that throws", () => {
+  it("splits an interval by a hostile proxy of a duration into none", () => {
+    const hostile = new Proxy(yuga.duration({ hours: 1 }), {
+      get() {
+        throw new Error("part");
+      },
+    });
+
+    expect(yuga.interval("2024-01-01", "2024-01-02").splitBy(<never>hostile)).toEqual([]);
+  });
+
+  it("makes an invalid interval of a withStart or withEnd function that throws", () => {
+    const span = yuga.interval("2024-01-01", "2024-01-02");
+    expect(span.withStart(fail).isValid()).toBe(false);
+    expect(span.withEnd(fail).isValid()).toBe(false);
   });
 });

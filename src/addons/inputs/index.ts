@@ -1,0 +1,241 @@
+import { defineAddon, type yuga as yugaType, type Addon } from "yugajs";
+import { setters } from "yugajs/addons/setters";
+
+declare module "yugajs" {
+  export namespace yuga {
+    /**
+     * Values by unit, in the order they are applied. Inside a parsed object `day` and `d` are the
+     * date of the month (`date` and `D` too), as in Day.js.
+     */
+    export type UnitValues = Partial<Record<yuga.Unit, number>>;
+
+    /**
+     * What the inputs addon adds to the types of a factory that has it.
+     */
+    export interface AddonKinds<Ids extends string> {
+      inputs: {
+        /**
+         * More kinds of input, `yuga()` parses them (see `yuga.$.parse`).
+         */
+        Input:
+          /**
+           * The wall-clock values `[year, month, date, hour, minute, second, millisecond]`, the
+           * same order as the `Date` constructor's arguments (the month is 0-indexed), read in the
+           * instance's time zone. Missing values are the start (`[2024, 4]` is May 1st), `[]` is
+           * now.
+           */
+          | readonly number[]
+          /**
+           * Epoch milliseconds as a BigInt (`yuga(1715767200000n)`), out of range is invalid.
+           */
+          | bigint
+          /**
+           * A wall-clock date and time, read in the instance's time zone.
+           */
+          | Temporal.PlainDateTime
+          /**
+           * A wall-clock date at midnight, read in the instance's time zone.
+           */
+          | Temporal.PlainDate
+          /**
+           * A plain object of values by unit (`{ year: 2024, month: 4, date: 15, hour: 10 }`), read
+           * in the instance's time zone. Missing parts are the start, except that the ones above
+           * the greatest unit given are the current ones (`{ hour: 10 }` is today at 10:00). `{}`
+           * is now.
+           */
+          | UnitValues;
+        Yuga: {
+          /**
+           * Sets several units in the order of the object's keys (`set({ hour: 1, minute: 2 })`, no
+           * value).
+           */
+          set(unit: yuga.Unit | UnitValues, value?: number): yuga.Yuga<Ids>;
+
+          /**
+           * Adds several units in the order of the object's keys (`{ months: 1, days: 1 }` and `{
+           * days: 1, months: 1 }` differ on January 30th).
+           */
+          add(value: number | UnitValues, unit?: yuga.Unit): yuga.Yuga<Ids>;
+
+          /**
+           * Subtracts several units in the order of the object's keys.
+           */
+          subtract(value: number | UnitValues, unit?: yuga.Unit): yuga.Yuga<Ids>;
+        };
+      };
+    }
+  }
+}
+
+/**
+ * Applies a method for each key of the object in order, on the result of the previous one.
+ */
+const each = (
+  that: yugaType.Yuga<"setters">,
+  values: yugaType.UnitValues,
+  apply: (
+    instance: yugaType.Yuga<"setters">,
+    value: number,
+    unit: yugaType.Unit
+  ) => yugaType.Yuga<"setters">,
+  sign: 1 | -1
+): yugaType.Yuga<"setters"> => {
+  let chain = that;
+
+  for (const key of <yugaType.Unit[]>Object.keys(values)) {
+    chain = apply(chain, values[key]! * sign, key);
+  }
+
+  return chain;
+};
+
+/**
+ * The epoch milliseconds of a plain date (at midnight) or date and time in a time zone (`undefined`
+ * is the system's), read by core's `yuga.$.fromWall` the same as any wall clock: an earlier or
+ * later time where it is skipped or repeated, years 0-99 as written, and wall clocks past the last
+ * (or before the first) UTC day that are still in the range in that time zone.
+ */
+const parse = (
+  factory: yugaType.Factory,
+  { parsable }: yugaType.Config,
+  timeZone: string | undefined
+): number => {
+  // NOTE: The handler of `Temporal.PlainDateTime` calls this, `Parsable` has no such type.
+  const plain = <typeof parsable & Temporal.PlainDateTime>parsable;
+  // NOTE: The fields of other calendars (Hebrew, …) aren't the ISO wall clock.
+  const {
+    year,
+    month,
+    day,
+    hour = 0,
+    minute = 0,
+    second = 0,
+    millisecond = 0,
+  } = plain.calendarId === "iso8601" ? plain : plain.withCalendar("iso8601");
+
+  return factory.$.fromWall([year, month - 1, day, hour, minute, second, millisecond], timeZone);
+};
+
+/**
+ * Adds more kinds of input to `yuga(x)`, and sets and adds by object. Day.js's `arraySupport`,
+ * `bigIntSupport`, `objectSupport` and `plainDateSupport` plugins in one addon:
+ *
+ * - Arrays of wall-clock values (`[2024, 4, 15]`), read in the instance's time zone.
+ * - BigInt epoch milliseconds (`yuga(1715767200000n)`), out of range is invalid. Without the addon a
+ *   BigInt is invalid, `yuga.unix(1715767200n)` works without it.
+ * - `Temporal.PlainDate` and `Temporal.PlainDateTime` (any calendar), read in the instance's time
+ *   zone. Without the addon they are invalid, `Temporal.ZonedDateTime` and `Temporal.Instant` are
+ *   read by core.
+ * - Plain objects of values by unit (`{ year: 2024, month: 4 }`), and `set`, `add` and `subtract`
+ *   with an object (`add({ months: 1, days: 1 })`).
+ *
+ * NOTE: Years 0-99 stay as written (`[50, 0, 1]` is the year 50), Day.js reads them as 1950, the
+ * same as the `Date` constructor. A single value (`[2024]`) is January 1st of the year, the same as
+ * the string `"2024"`.
+ *
+ * NOTE: Plain objects only, the same as Day.js (the handlers of `Object`): `Temporal` values, dates
+ * and instances aren't.
+ *
+ * NOTE: Inside a parsed object `day` is the date of the month, while `set({ day })` is the weekday,
+ * the same as Day.js. Years 0-99 stay as written, Day.js reads them as 19xx (but `year: 0` is the
+ * current year, also the same).
+ */
+export const inputs: Addon<undefined, "inputs" | "setters"> = defineAddon<
+  undefined,
+  "inputs" | "setters"
+>(
+  (_, Class, factory) => {
+    const { handlers } = factory.$;
+
+    handlers.set(Array, {
+      parse(config, timeZone) {
+        const parsable = <typeof config.parsable & readonly number[]>config.parsable;
+
+        // NOTE: An empty array is now, the same as `undefined`.
+        if (!parsable.length) return factory.$.parse({ ...config, parsable: undefined }, timeZone);
+
+        // NOTE: Missing values are the start, a value that is there but `undefined` is invalid.
+        const wall = [0, 0, 1, 0, 0, 0, 0].map((start, index) =>
+          index < parsable.length ? <number>parsable[index] : start
+        );
+
+        return factory.$.fromWall(wall, timeZone);
+      },
+    });
+
+    handlers.set(BigInt, {
+      // NOTE: Read as the number it is (out of range is invalid).
+      parse: ({ parsable }, timeZone) => factory.$.parse({ parsable: Number(parsable) }, timeZone),
+    });
+
+    const plain = {
+      parse: (config: yugaType.Config, timeZone: string | undefined) =>
+        parse(factory, config, timeZone),
+    };
+
+    // NOTE: `Temporal` is the app's to provide (core needs it to make an instance), installing the
+    // addon without it isn't what fails.
+    if (typeof Temporal !== "undefined") {
+      handlers.set(Temporal.PlainDateTime, plain);
+      handlers.set(Temporal.PlainDate, plain);
+    }
+
+    handlers.set(Object, {
+      parse(config, timeZone) {
+        const parsable = <yugaType.UnitValues>config.parsable;
+        const keys = Object.keys(parsable);
+
+        // NOTE: An empty object is now, the same as `undefined`. A proxy whose `has` trap throws (keys
+        // don't ask it) isn't an empty object: the `in` only probes it, throwing makes the value invalid.
+        if (!keys.length && ("" in parsable || 1))
+          return factory.$.parse({ ...config, parsable: undefined }, timeZone);
+
+        const values: Partial<Record<string, number>> = {};
+
+        for (const key of keys) {
+          // NOTE: `day` and `d` are the date inside objects (Day.js renames `date` to `day`).
+          const unit = factory.$.unit(key);
+
+          if (unit) values[unit === "d" ? "D" : unit] = (<Record<string, number>>parsable)[key];
+        }
+
+        // NOTE: The same quirks as Day.js: the current values come from the instance's time zone, and
+        // falsy values are missing (`year: 0` is the current year), the date and month depend on each
+        // other. The values are ISO's, the current ones too (the ISO date in another calendar, see
+        // `yugajs/addons/chronology`).
+        const now = (): number[] => factory.$.isoWallOf(Class.create(Date.now(), timeZone));
+        const { y: year, M: month, D: day } = values;
+        return factory.$.fromWall(
+          [
+            year || now()[0]!,
+            month! >= 0 ? month! : !year && !day ? now()[1]! : 0,
+            day || (!year && !(month! >= 0) ? now()[2]! : 1),
+            values["h"] || 0,
+            values["m"] || 0,
+            values["s"] || 0,
+            values["ms"] || 0,
+          ],
+          timeZone
+        );
+      },
+      // NOTE: Day.js adds the negated values to subtract, the same as `subtract` of a number.
+      add: (instance, values: yugaType.UnitValues, sign) =>
+        each(
+          <yugaType.Yuga<"setters">>instance,
+          values,
+          (chain, number, key) => chain.add(number, key),
+          sign
+        ),
+      // NOTE: A handler rather than a wrapper of `Yuga.prototype.set`: a `set` of a unit (and every
+      // unit setter) doesn't pay for objects, and the order addons are installed in can't matter.
+      set: (instance, values: yugaType.UnitValues) =>
+        each(
+          <yugaType.Yuga<"setters">>instance,
+          values,
+          (chain, number, key) => chain.set(key, number),
+          1
+        ),
+    });
+  },
+  [setters]
+);

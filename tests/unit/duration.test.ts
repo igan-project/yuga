@@ -1,27 +1,40 @@
+import { zoneNames } from "@/addons/zone-names/index.js";
+import { get } from "@/addons/get/index.js";
 // cspell:ignore heures dans hier
-import { relativeTime } from "@/extension/relative-time/index.js";
-import { Yuga, yuga } from "@/index.js";
+import { relativeTime } from "@/addons/relative-time/index.js";
+import { yuga as core, type yuga as yugaType } from "@/index.js";
 import { lengths } from "@/internal.js";
-import { duration } from "@/plugin/duration/index.js";
-import { chronology } from "@/extension/chronology/index.js";
+import { duration } from "@/addons/duration/index.js";
+import { chronology } from "@/addons/chronology/index.js";
 import dayjs from "dayjs";
 import dayjsDuration from "dayjs/plugin/duration.js";
 import dayjsRelativeTime from "dayjs/plugin/relativeTime.js";
 import { test } from "@fast-check/vitest";
 import * as fc from "fast-check";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { inspect } from "./helpers.js";
+import { inspect, unreadableValues } from "./helpers.js";
 import { durationInput, durationObject, wallClock } from "./arbitraries.js";
 import { checkRatio } from "./helpers.js";
 
-yuga.plug(duration);
-yuga.extend(relativeTime);
-yuga.extend(chronology);
+const yuga = core.with(duration, relativeTime, chronology, get, zoneNames);
 dayjs.extend(dayjsDuration);
 dayjs.extend(dayjsRelativeTime);
 
+// NOTE: The thresholds of `relativeTime` are shared by every factory, the default ones are set again
+// by installing it with no config in a factory that hasn't it.
+const withThresholds = <T>(
+  config: NonNullable<Parameters<typeof relativeTime>[0]>,
+  run: (custom: typeof yuga) => T
+): T => {
+  try {
+    return run(yuga.with([relativeTime, config]));
+  } finally {
+    core.with(relativeTime);
+  }
+};
+
 type Input = string | number | Record<string, number>;
-type Unit = yuga.DurationUnit;
+type Unit = yugaType.DurationUnit;
 
 // NOTE: Day.js's types are narrower than what it accepts at runtime.
 const dj = (input?: Input, unit?: Unit) => dayjs.duration(<never>input, <never>unit);
@@ -178,7 +191,7 @@ describe("duration constructors, getters and totals (against Day.js)", () => {
   });
 
   it("Should be NaN for the quarter and the date, which have no length (the same as Day.js)", () => {
-    // NOTE: The types leave these units out (`yuga.DurationUnit`), the runtime stays Day.js's.
+    // NOTE: The types leave these units out (`base.DurationUnit`), the runtime stays Day.js's.
     for (const unit of ["quarter", "quarters", "q", "Q", "date", "dates", "D"] as never[]) {
       expect(yuga.duration(1, unit).asMilliseconds()).toBeNaN();
       expect(dayjs.duration(1, unit).asMilliseconds()).toBeNaN();
@@ -499,17 +512,12 @@ describe("duration humanize (against Day.js)", () => {
       { l: "y", r: 17 },
       { l: "yy", d: "year" },
     ] as const;
-    const value = yuga.duration(50, "minutes");
-
-    expect(value.humanize()).toBe("an hour");
-
-    relativeTime({ thresholds: [...thresholds] }, Yuga, yuga);
-
-    try {
-      expect(value.humanize()).toBe("50 minutes");
-    } finally {
-      relativeTime(undefined, Yuga, yuga);
-    }
+    expect(yuga.duration(50, "minutes").humanize()).toBe("an hour");
+    expect(
+      withThresholds({ thresholds: [...thresholds] }, (custom) =>
+        custom.duration(50, "minutes").humanize()
+      )
+    ).toBe("50 minutes");
   });
 
   it("Should use the locale of the duration", () => {
@@ -696,7 +704,7 @@ describe("instance add / subtract with a duration (against Day.js)", () => {
 
           return (sign === 1 ? start.add(span) : start.subtract(span)).epochMilliseconds;
         };
-        const view = (date: yuga.Yuga) =>
+        const view = (date: yugaType.Yuga<"format">) =>
           crosses ? +date : date.format("YYYY-MM-DDTHH:mm:ss.SSS Z");
 
         expect(view(one.add(yuga.duration(input)))).toBe(expected(1));
@@ -961,13 +969,6 @@ describe("instance add / subtract with a duration (against Day.js)", () => {
     expect(base.subtract(2).valueOf()).toBe(base.valueOf() - 2);
     expect(yuga("invalid").add(yuga.duration(1000)).isValid()).toBe(false);
   });
-
-  it("Should install once", () => {
-    const add = yuga("2024-01-01").add;
-
-    yuga.plug(duration);
-    expect(yuga("2024-01-01").add).toBe(add);
-  });
 });
 
 // NOTE: Arguments of every kind a caller can pass by mistake.
@@ -998,7 +999,7 @@ const badArguments: unknown[] = [
 /**
  * Every way an argument reaches a method of a duration (or `yuga.duration`).
  */
-const callsOf = (subject: yuga.Duration): ((value: unknown) => unknown)[] => [
+const callsOf = (subject: ReturnType<typeof yuga.duration>): ((value: unknown) => unknown)[] => [
   (value) => yuga.duration(<never>value),
   (value) => yuga.duration(<never>value, "day"),
   (value) => yuga.duration(1, <never>value),
@@ -1018,7 +1019,7 @@ const callsOf = (subject: yuga.Duration): ((value: unknown) => unknown)[] => [
 /**
  * The methods of a duration that take no argument, and `add` of it to a date.
  */
-const readsOf = (subject: yuga.Duration): (() => unknown)[] => [
+const readsOf = (subject: ReturnType<typeof yuga.duration>): (() => unknown)[] => [
   () => subject.toTemporal(),
   () => subject.toISOString(),
   () => subject.toJSON(),
@@ -1150,14 +1151,10 @@ describe.runIf(inspect)("inspect", () => {
   });
 });
 
-const humanizeWith = (d: string) => {
-  relativeTime({ thresholds: [{ l: "dd", d: <yuga.Unit>d }] }, Yuga, yuga);
-  try {
-    return yuga.duration(21, "days").humanize();
-  } finally {
-    relativeTime(undefined, Yuga, yuga);
-  }
-};
+const humanizeWith = (d: string) =>
+  withThresholds({ thresholds: [{ l: "dd", d: <yugaType.Unit>d }] }, (custom) =>
+    custom.duration(21, "days").humanize()
+  );
 
 describe("duration humanize thresholds name their unit in any spelling", () => {
   it.each([
@@ -1173,21 +1170,17 @@ describe("duration humanize thresholds name their unit in any spelling", () => {
 
   it("Should read a week and a millisecond threshold", () => {
     expect(humanizeWith("week")).toBe("3 days");
-    relativeTime(
-      {
-        thresholds: [
-          { l: "ss", r: 0.5, d: "millisecond" },
-          { l: "s", d: "second" },
-        ],
-      },
-      Yuga,
-      yuga
-    );
-    try {
-      expect(yuga.duration(0).humanize()).toBe("0 seconds");
-    } finally {
-      relativeTime(undefined, Yuga, yuga);
-    }
+    expect(
+      withThresholds(
+        {
+          thresholds: [
+            { l: "ss", r: 0.5, d: "millisecond" },
+            { l: "s", d: "second" },
+          ],
+        },
+        (custom) => custom.duration(0).humanize()
+      )
+    ).toBe("0 seconds");
   });
 });
 
@@ -1309,5 +1302,143 @@ describe("duration mutation gaps", () => {
         Temporal.ZonedDateTime.from(`${base}[${zone}][u-ca=japanese]`).add(parts).epochMilliseconds,
       ]);
     }
+  });
+});
+
+describe("duration isolation between factories", () => {
+  it("gives each factory its own durations, still durations to every factory", () => {
+    const first = core.with(duration);
+    const second = core.with(duration);
+    const made = first.duration(90_000);
+
+    expect(second.isDuration(made)).toBe(true);
+    expect(first.isDuration(second.duration(1))).toBe(true);
+    expect(made.add(1_000).asMilliseconds()).toBe(91_000);
+    expect(made.subtract(1_000).locale("fr").asMilliseconds()).toBe(89_000);
+    expect(made.clone().asMilliseconds()).toBe(90_000);
+  });
+
+  it("does not move what one factory adds to its durations to another", () => {
+    const first = core.with(duration);
+    const second = core.with(duration);
+
+    (<Record<string, unknown>>(<object>first.duration(1)).constructor.prototype)["extra"] = () =>
+      "first";
+
+    expect("extra" in first.duration(1).add(1)).toBe(true);
+    expect("extra" in first.duration(1).clone()).toBe(true);
+    expect("extra" in second.duration(1)).toBe(false);
+    expect("extra" in core.with(duration).duration(1)).toBe(false);
+  });
+});
+
+describe("durations across factories", () => {
+  const first = core.with(duration);
+  const second = core.with(duration);
+
+  it("should move an instance by a duration of another factory like by its own months", () => {
+    const date = second("2024-01-31T10:00:00Z");
+
+    expect(date.add(first.duration({ months: 1 })).toISOString()).toBe(
+      date.add(1, "month").toISOString()
+    );
+    expect(date.add(first.duration({ months: 1 })).toISOString()).toBe("2024-02-29T10:00:00.000Z");
+    expect(date.add(first.duration({ years: 1, months: 1 })).toISOString()).toBe(
+      "2025-02-28T10:00:00.000Z"
+    );
+  });
+
+  it("should subtract a duration of another factory like its own months", () => {
+    const date = second("2024-05-31T10:00:00Z");
+
+    expect(date.subtract(first.duration({ months: 1 })).toISOString()).toBe(
+      date.subtract(1, "month").toISOString()
+    );
+    expect(date.subtract(first.duration({ months: 1 })).toISOString()).toBe(
+      "2024-04-30T10:00:00.000Z"
+    );
+  });
+
+  it("should add and subtract a duration of another factory in a duration, as its own class", () => {
+    const sum = second.duration({ months: 1 }).add(first.duration({ months: 2 }));
+    const difference = second.duration({ months: 3 }).subtract(first.duration({ months: 1 }));
+
+    expect(sum.months()).toBe(3);
+    expect(difference.months()).toBe(2);
+    expect(sum.constructor).toBe(second.duration(1).constructor);
+    expect(difference.constructor).toBe(second.duration(1).constructor);
+  });
+});
+
+describe("durations as data", () => {
+  const first = core.with(duration);
+  const second = core.with(duration);
+
+  it("should be cloned by structuredClone", () => {
+    const value = first.duration({ months: 1, hours: 2 });
+
+    expect(() => structuredClone(value)).not.toThrow();
+    expect((<{ $ms: number }>(<unknown>structuredClone(value))).$ms).toBe(
+      (<{ $ms: number }>(<unknown>value)).$ms
+    );
+  });
+
+  it("should never throw for a value made from a duration, or a Duration without parts", () => {
+    const date = second("2024-01-31T10:00:00Z");
+    const made = Object.create(first.duration({ months: 1 }));
+    const empty = Object.create(Object.getPrototypeOf(first.duration(1)));
+
+    expect(date.add(made).toISOString()).toBe(date.add(1, "month").toISOString());
+    expect(date.add(empty).isValid()).toBe(false);
+    expect(date.subtract(empty).isValid()).toBe(false);
+  });
+});
+
+describe("a value that can't be read", () => {
+  it("is an invalid duration, and no duration", () => {
+    for (const value of unreadableValues() as never[]) {
+      expect(() => yuga.duration(value)).not.toThrow();
+      expect(yuga.isDuration(value)).toBe(false);
+    }
+
+    const { proxy, revoke } = Proxy.revocable({}, {});
+
+    revoke();
+    expect(yuga.duration(proxy).asMilliseconds()).toBeNaN();
+  });
+});
+
+describe("humanize options that can't be read", () => {
+  it("are ignored, and options on a prototype are honoured", () => {
+    const hour = yuga.duration({ hours: 1 });
+
+    // NOTE: A function is no options object, it is a truthy suffix as it was.
+    for (const value of unreadableValues() as never[]) {
+      expect(() => hour.humanize(value)).not.toThrow();
+    }
+
+    for (const value of (unreadableValues() as never[]).filter(
+      (item) => typeof item === "object"
+    )) {
+      expect(hour.humanize(value)).toBe(hour.humanize());
+    }
+
+    expect(hour.humanize(Object.create({ withSuffix: true }))).toBe(hour.humanize(true));
+  });
+});
+
+describe("a proxy of a duration that can't be read", () => {
+  it("is an invalid duration, added to or subtracted from an instance, never a throw", () => {
+    const hostile = new Proxy(yuga.duration({ hours: 1 }), {
+      get() {
+        throw new Error("part");
+      },
+    });
+    const base = yuga("2024-01-01");
+
+    expect(base.add(<never>hostile).isValid()).toBe(false);
+    expect(base.subtract(<never>hostile).isValid()).toBe(false);
+    expect(Number.isNaN(+yuga.duration(<never>hostile))).toBe(true);
+    expect(Number.isNaN(+yuga.duration({ hours: 1 }).add(<never>hostile))).toBe(true);
   });
 });

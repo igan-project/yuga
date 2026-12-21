@@ -1,10 +1,12 @@
-import { yuga } from "@/index.js";
-import { observable } from "@/plugin/observable/index.js";
-import { recurrence } from "@/plugin/recurrence/index.js";
+import { setters } from "@/addons/setters/index.js";
+import { yuga as base, defineAddon, yuga as root, type yuga as yugaType } from "@/index.js";
+import { observable } from "@/addons/observable/index.js";
+import { isBetween } from "@/addons/is-between/index.js";
+import { recurrence } from "@/addons/recurrence/index.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { interval } from "@/addons/interval/index.js";
 
-yuga.plug(recurrence);
-yuga.plug(observable);
+const yuga = base.with(recurrence, observable, setters);
 
 const browser = typeof window !== "undefined";
 const max = 2 ** 31 - 1;
@@ -21,14 +23,14 @@ afterEach(() => {
 });
 
 const daily = (count: number) =>
-  yuga.recurrence({ freq: "daily", count }, yuga.tz("2024-05-15 10:00", "UTC"));
+  yuga.recurrence({ frequency: "daily", count }, yuga.tz("2024-05-15 10:00", "UTC"));
 
 const at = (iso: string) => vi.setSystemTime(new Date(iso));
 
 /**
  * Subscribes to a source and collects what it emits as ISO strings.
  */
-const collect = (source: yuga.Source<yuga.Yuga>) => {
+const collect = (source: base.Source<base.Yuga<"format" | "locales">>) => {
   const times: string[] = [];
   const stop = source.subscribe((now) => times.push(now.toISOString()));
 
@@ -36,21 +38,14 @@ const collect = (source: yuga.Source<yuga.Yuga>) => {
 };
 
 /**
- * Loads fresh copies of the modules and installs the plugins in the order given.
+ * A factory with the addons installed in the order given.
  */
-const load = async (...order: ("observable" | "recurrence")[]) => {
-  vi.resetModules();
+const load = (...order: ("observable" | "recurrence")[]) =>
+  <yugaType.Factory<"recurrence" | "observable">>(
+    (<unknown>order.reduce((factory, name) => factory.with(addons[name]), base))
+  );
 
-  const { yuga: fresh } = await import("@/index.js");
-  const modules = {
-    observable: (await import("@/plugin/observable/index.js")).observable,
-    recurrence: (await import("@/plugin/recurrence/index.js")).recurrence,
-  };
-
-  for (const name of order) fresh.plug(<yuga.Plugin<undefined>>modules[name]);
-
-  return fresh;
-};
+const addons = { observable, recurrence };
 
 describe("observable", () => {
   describe("yuga.every boundaries", () => {
@@ -100,7 +95,7 @@ describe("observable", () => {
     it("should emit instances in the zone of the source, with the global locale", () => {
       at("2024-05-15T10:20:30.500Z");
 
-      const seen: yuga.Yuga[] = [];
+      const seen: base.Yuga<"format" | "locales">[] = [];
 
       yuga.every("minute", { zone: "Asia/Tokyo" }).subscribe((now) => seen.push(now));
       vi.advanceTimersByTime(29_500);
@@ -113,7 +108,7 @@ describe("observable", () => {
       // NOTE: 00:30 on 2024-03-31, the day lasts until 22:00 UTC on the same date.
       at("2024-03-30T23:30:00.000Z");
 
-      const seen: yuga.Yuga[] = [];
+      const seen: base.Yuga<"format" | "locales">[] = [];
 
       yuga.every("day", { zone: "Europe/Paris" }).subscribe((now) => seen.push(now));
       vi.advanceTimersByTime(22.5 * 3_600_000 - 1);
@@ -127,7 +122,7 @@ describe("observable", () => {
     it("should follow the 25-hour day of a fall back in Paris", () => {
       at("2024-10-26T21:30:00.000Z");
 
-      const seen: yuga.Yuga[] = [];
+      const seen: base.Yuga<"format" | "locales">[] = [];
 
       yuga.every("day", { zone: "Europe/Paris" }).subscribe((now) => seen.push(now));
       vi.advanceTimersByTime(30 * 60_000);
@@ -147,7 +142,7 @@ describe("observable", () => {
       // NOTE: 01:30 on 2024-03-31 in Paris, 02:00 does not exist and 03:00 comes an hour later.
       at("2024-03-31T00:30:00.000Z");
 
-      const seen: yuga.Yuga[] = [];
+      const seen: base.Yuga<"format" | "locales">[] = [];
 
       yuga.every("hour", { zone: "Europe/Paris" }).subscribe((now) => seen.push(now));
       vi.advanceTimersByTime(30 * 60_000);
@@ -444,7 +439,7 @@ describe("observable", () => {
 
       vi.advanceTimersByTime(10_000);
 
-      const seen: yuga.Yuga[] = [];
+      const seen: base.Yuga<"format" | "locales">[] = [];
 
       clock.subscribe((now) => seen.push(now));
       expect(clock.current).toBe(made);
@@ -509,12 +504,12 @@ describe("observable", () => {
       const first = await iterator.next();
 
       expect(first.done).toBe(false);
-      expect((<yuga.Yuga>first.value).format("ss")).toBe("33");
+      expect((<base.Yuga<"format" | "locales">>first.value).format("ss")).toBe("33");
 
       const waiting = iterator.next();
 
       await vi.advanceTimersByTimeAsync(1000);
-      expect((<yuga.Yuga>(await waiting).value).format("ss")).toBe("34");
+      expect((<base.Yuga<"format" | "locales">>(await waiting).value).format("ss")).toBe("34");
       expect(iterator[Symbol.asyncIterator]()).toBe(iterator);
     });
 
@@ -538,9 +533,9 @@ describe("observable", () => {
       const [a, b] = [iterator.next(), iterator.next()];
 
       await vi.advanceTimersByTimeAsync(1000);
-      expect((<yuga.Yuga>(await a).value).format("ss")).toBe("31");
+      expect((<base.Yuga<"format" | "locales">>(await a).value).format("ss")).toBe("31");
       await vi.advanceTimersByTimeAsync(1000);
-      expect((<yuga.Yuga>(await b).value).format("ss")).toBe("32");
+      expect((<base.Yuga<"format" | "locales">>(await b).value).format("ss")).toBe("32");
       await iterator.return!();
     });
 
@@ -570,7 +565,9 @@ describe("observable", () => {
       const clock = yuga.every("second", { zone: "UTC", immediate: true });
       const iterator = clock[Symbol.asyncIterator]();
 
-      expect((<yuga.Yuga>(await iterator.next()).value).format("ss")).toBe("30");
+      expect((<base.Yuga<"format" | "locales">>(await iterator.next()).value).format("ss")).toBe(
+        "30"
+      );
       await iterator.return!();
     });
   });
@@ -611,8 +608,8 @@ describe("observable", () => {
       at("2024-05-15T10:20:00Z");
 
       const clock = yuga.every("minute", { zone: "UTC", immediate: true });
-      const first: yuga.Yuga[] = [];
-      const second: yuga.Yuga[] = [];
+      const first: base.Yuga[] = [];
+      const second: base.Yuga[] = [];
 
       clock.subscribe((now) => first.push(now));
       vi.advanceTimersByTime(15_000);
@@ -627,7 +624,7 @@ describe("observable", () => {
       at("2024-05-15T10:20:00Z");
 
       const clock = yuga.every("minute", { zone: "UTC", immediate: true });
-      const settled = vi.fn<(value: yuga.Yuga | null) => void>();
+      const settled = vi.fn<(value: base.Yuga | null) => void>();
       const pending = clock.once().then(settled);
 
       vi.advanceTimersByTime(15_000);
@@ -699,7 +696,7 @@ describe("observable", () => {
     it("should work for a library that calls the key and subscribes with an observer", () => {
       const clock = yuga.every("second");
       const received: number[] = [];
-      const source = <{ subscribe(observer: { next(value: yuga.Yuga): void }): () => void }>(
+      const source = <{ subscribe(observer: { next(value: base.Yuga): void }): () => void }>(
         (<Record<string, () => unknown>>(<unknown>clock))["@@observable"]!()
       );
 
@@ -1052,7 +1049,7 @@ describe("observable", () => {
 
       const timeout = vi.spyOn(globalThis, "setTimeout");
       const source = yuga
-        .recurrence({ freq: "yearly" }, yuga.tz("2025-01-01 00:00", "UTC"))
+        .recurrence({ frequency: "yearly" }, yuga.tz("2025-01-01 00:00", "UTC"))
         .observe();
       const promise = source.once();
 
@@ -1080,7 +1077,7 @@ describe("observable", () => {
     it("should catch current up to the latest occurrence, not the first missed", async () => {
       at("2024-05-15T09:00:00Z");
 
-      const rule = yuga.recurrence({ freq: "daily" }, yuga.tz("2024-05-15 10:00", "UTC"));
+      const rule = yuga.recurrence({ frequency: "daily" }, yuga.tz("2024-05-15 10:00", "UTC"));
       const source = rule.observe();
 
       source.subscribe(() => {})();
@@ -1092,56 +1089,986 @@ describe("observable", () => {
   });
 
   describe("installing", () => {
-    it("should add observe to rules when recurrence was plugged first", () => {
+    it("should add observe to rules when recurrence was installed first", () => {
       expect(yuga.recurrence("FREQ=DAILY").observe).toBeTypeOf("function");
     });
 
-    it.skipIf(browser)("should add observe when recurrence is plugged after it", async () => {
-      // NOTE: A browser doesn't load the modules again (`vi.resetModules` only clears Node's).
-      const fresh = await load("observable", "recurrence");
+    it("should add observe when recurrence is installed after it", () => {
+      const fresh = load("observable", "recurrence");
 
       expect(fresh.recurrence("FREQ=DAILY").observe).toBeTypeOf("function");
       expect(fresh.isRecurrence(fresh.recurrence("FREQ=DAILY"))).toBe(true);
       expect(fresh.every("second")).toBeDefined();
     });
 
-    it.skipIf(browser)("should add observe when another plugin comes in between", async () => {
-      const fresh = await load("observable");
-
-      // NOTE: While it waits for recurrence, `plug` still returns the factory to chain on.
-      expect(fresh.plug(() => {})).toBe(fresh);
-      expect("recurrence" in fresh).toBe(false);
-
-      const { recurrence: plugin } = await import("@/plugin/recurrence/index.js");
-
-      expect(fresh.plug(<yuga.Plugin<undefined>>plugin)).toBe(fresh);
+    it("should add observe when another addon comes in between", () => {
+      const fresh = load("observable").with(isBetween, recurrence);
 
       expect(fresh.recurrence("FREQ=DAILY").observe).toBeTypeOf("function");
     });
 
-    it.skipIf(browser)("should add observe when recurrence was plugged first", async () => {
-      const fresh = await load("recurrence", "observable");
+    it("should add observe when recurrence was installed first, on the factory it builds", () => {
+      const fresh = load("recurrence", "observable");
 
       expect(fresh.recurrence("FREQ=DAILY").observe).toBeTypeOf("function");
     });
 
-    it.skipIf(browser)("should work without recurrence, and leave rules to it", async () => {
-      const fresh = await load("observable");
+    it("should work without recurrence, and leave rules to it", () => {
+      const fresh = load("observable");
 
-      expect("recurrence" in fresh).toBe(false);
+      expect(fresh.recurrence).toBeUndefined();
       expect(Object.keys(fresh)).not.toContain("recurrence");
       expect(fresh.every("second").current.isValid()).toBe(true);
     });
 
-    it.skipIf(browser)(
-      "should leave rules without observe when the plugin isn't installed",
-      async () => {
-        const fresh = await load("recurrence");
+    it("should not change the factory it was installed on", () => {
+      expect("every" in base).toBe(false);
+      expect(base.with(observable).every).toBeTypeOf("function");
+    });
+  });
+});
+
+describe("observable isolation between factories", () => {
+  it("adds observe to the rules of its own factory only", () => {
+    const earlier = base.with(recurrence);
+    const observed = earlier.with(observable);
+    const later = base.with(recurrence);
+
+    expect(typeof observed.recurrence("FREQ=DAILY").observe).toBe("function");
+    expect("observe" in earlier.recurrence("FREQ=DAILY")).toBe(false);
+    expect("observe" in later.recurrence("FREQ=DAILY")).toBe(false);
+  });
+});
+
+const replacement = () => "replaced";
+
+const loadFresh = async () => {
+  vi.resetModules();
+
+  const { yuga: fresh } = await import("@/index.js");
+  const { observable: fresher } = await import("@/addons/observable/index.js");
+
+  return fresh.with(fresher);
+};
+
+describe("subscribe", () => {
+  const stream = root.with(observable, interval);
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    // cspell:words unstub
+    vi.unstubAllGlobals();
+  });
+
+  type Call = [next: string, previous: string];
+
+  /**
+   * Subscribes to an instance and collects `[next, previous]` as ISO strings.
+   */
+  const watch = (day: ReturnType<typeof stream>, options?: { deep?: boolean }) => {
+    const calls: Call[] = [];
+    const stop = day.subscribe(
+      (next, previous) => calls.push([next.toISOString(), previous.toISOString()]),
+      options
+    );
+
+    return { calls, stop };
+  };
+
+  const utcDay = (factory = stream) => factory.utc("2024-05-15T10:00:00.000Z");
+
+  /**
+   * Loads fresh copies of the modules, so the observable key is read again.
+   */
+  const withMax = () =>
+    stream.with(
+      defineAddon<undefined>((_, yugaClass) => {
+        Object.assign(yugaClass.prototype, {
+          clamp(this: yugaType.Yuga, _min: yugaType.Yuga, upper: yugaType.Yuga) {
+            return upper;
+          },
+        });
+      })
+    );
+
+  type Clamp = { clamp(min: yugaType.Yuga, upper: yugaType.Yuga): yugaType.Yuga };
+
+  describe("observable", () => {
+    describe("what notifies", () => {
+      it("should call the subscriber with (next, previous) for add, startOf and tz", () => {
+        const day = utcDay();
+        const { calls } = watch(day);
+
+        const added = day.add(1, "day");
+        day.startOf("month");
+        const zoned = day.tz("Asia/Tokyo");
+
+        expect(calls).toEqual([
+          [added.toISOString(), "2024-05-15T10:00:00.000Z"],
+          ["2024-05-01T00:00:00.000Z", "2024-05-15T10:00:00.000Z"],
+          [zoned.toISOString(), "2024-05-15T10:00:00.000Z"],
+        ]);
+        expect(added.toISOString()).toBe("2024-05-16T10:00:00.000Z");
+      });
+
+      it("should not notify, or recurse, for another receiver of a wrapped method", () => {
+        const day = utcDay();
+        const { calls } = watch(day);
+        const child = Object.create(day) as typeof day;
+        const other = utcDay();
+
+        expect(child.add(1, "day").toISOString()).toBe("2024-05-16T10:00:00.000Z");
+        expect(
+          (day.add as (this: typeof day, ...args: unknown[]) => typeof day)
+            .call(other, 2, "day")
+            .toISOString()
+        ).toBe("2024-05-17T10:00:00.000Z");
+        expect(calls).toEqual([]);
+      });
+
+      it("should pass the instances themselves, and the method still returns its result", () => {
+        const day = utcDay();
+        const received: yugaType.Yuga[][] = [];
+
+        day.subscribe((...args) => received.push(args));
+
+        const next = day.add(1, "day");
+
+        expect(received).toHaveLength(1);
+        expect(received[0]![0]).toBe(next);
+        expect(received[0]![1]).toBe(day);
+        expect(next.valueOf()).toBe(day.valueOf() + 864e5);
+      });
+
+      it("should not notify for getters and formatting", () => {
+        const day = utcDay();
+        const { calls } = watch(day);
+
+        day.year();
+        day.month();
+        day.format("YYYY-MM-DD");
+        day.valueOf();
+        day.toISOString();
+        day.isValid();
+        day.isBefore(stream.utc("2025-01-01"));
+
+        expect(calls).toEqual([]);
+      });
+
+      it("should notify for clone, which returns a new instance", () => {
+        const day = utcDay();
+        const { calls } = watch(day);
+
+        day.clone();
+
+        expect(calls).toEqual([["2024-05-15T10:00:00.000Z", "2024-05-15T10:00:00.000Z"]]);
+      });
+
+      it("should notify once for a method that calls others of the same instance", () => {
+        const day = utcDay();
+        const { calls } = watch(day);
+
+        day.startOf("week");
+        day.endOf("year");
+        day.set("month", 1);
+
+        expect(calls).toHaveLength(3);
+      });
+
+      it("should not notify an unsubscribed instance or its results", () => {
+        const day = utcDay();
+        const other = utcDay();
+        const { calls } = watch(other);
+
+        day.add(1, "day").startOf("month");
+        day.tz("Asia/Tokyo");
+
+        expect(calls).toEqual([]);
+        expect(Object.getOwnPropertyNames(day).includes("add")).toBe(false);
+      });
+
+      it("should leave the results of a stopped or non-deep subscription without wrappers", () => {
+        const day = utcDay();
+        const stop = day.subscribe(() => {});
+
+        stop();
+
+        const stopped = day.add(1, "day").add(1, "day");
+        const shallow = utcDay();
+
+        shallow.subscribe(() => {});
+
+        const derived = shallow.add(1, "day");
+
+        expect(Object.getOwnPropertyNames(stopped).includes("add")).toBe(false);
+        expect(Object.getOwnPropertyNames(derived).includes("add")).toBe(false);
+        expect(Object.getOwnPropertyNames(derived.add(1, "day")).includes("add")).toBe(false);
+      });
+
+      it("should notify once when a subscriber calls a method of the previous instance", () => {
+        const day = utcDay();
+        const calls: string[] = [];
+
+        day.subscribe((next, previous) => {
+          calls.push(next.toISOString());
+          previous.startOf("day");
+        });
+
+        expect(() => day.add(1, "hour")).not.toThrow();
+        expect(calls).toEqual(["2024-05-15T11:00:00.000Z"]);
+
+        day.add(1, "hour");
+
+        expect(calls).toHaveLength(2);
+      });
+
+      it("should not patch the prototype", () => {
+        const before = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(utcDay()), "add");
+
+        watch(utcDay());
 
         expect(
-          (<{ observe?: unknown }>(<unknown>fresh.recurrence("FREQ=DAILY"))).observe
-        ).toBeUndefined();
+          Object.getOwnPropertyDescriptor(Object.getPrototypeOf(utcDay()), "add")
+        ).toStrictEqual(before);
+      });
+    });
+
+    describe("deep", () => {
+      it("should notify once for a chain without deep", () => {
+        const day = utcDay();
+        const { calls } = watch(day);
+
+        day.add(1, "day").startOf("month");
+
+        expect(calls).toEqual([["2024-05-16T10:00:00.000Z", "2024-05-15T10:00:00.000Z"]]);
+      });
+
+      it("should notify twice for a chain with deep", () => {
+        const day = utcDay();
+        const { calls } = watch(day, { deep: true });
+
+        day.add(1, "day").startOf("month");
+
+        expect(calls).toEqual([
+          ["2024-05-16T10:00:00.000Z", "2024-05-15T10:00:00.000Z"],
+          ["2024-05-01T00:00:00.000Z", "2024-05-16T10:00:00.000Z"],
+        ]);
+      });
+
+      it("should remove a deep subscriber everywhere with one stop", () => {
+        const day = utcDay();
+        const { calls, stop } = watch(day, { deep: true });
+        const next = day.add(1, "day");
+
+        next.add(1, "day");
+        stop();
+        next.add(1, "day");
+        day.add(1, "day");
+
+        expect(calls).toHaveLength(2);
+      });
+
+      it("should only follow the deep subscribers down a chain", () => {
+        const day = utcDay();
+        const shallow = watch(day);
+        const deep = watch(day, { deep: true });
+
+        day.add(1, "day").add(1, "day");
+
+        expect(shallow.calls).toHaveLength(1);
+        expect(deep.calls).toHaveLength(2);
+      });
+    });
+
+    describe("subscribers", () => {
+      it("should call several subscribers in the order they subscribed", () => {
+        const day = utcDay();
+        const order: number[] = [];
+
+        day.subscribe(() => order.push(1));
+        day.subscribe(() => order.push(2));
+        day.subscribe(() => order.push(3), { deep: true });
+
+        day.add(1, "day");
+
+        expect(order).toEqual([1, 2, 3]);
+      });
+
+      it("should call a subscriber before the method returns", () => {
+        const day = utcDay();
+        let called = false;
+
+        day.subscribe(() => {
+          called = true;
+        });
+        day.add(1, "day");
+
+        expect(called).toBe(true);
+      });
+
+      it("should accept an observer object and ignore everything but next", () => {
+        const day = utcDay();
+        const next = vi.fn<(...args: unknown[]) => void>();
+        const complete = vi.fn<(...args: unknown[]) => void>();
+        const error = vi.fn<(...args: unknown[]) => void>();
+
+        day.subscribe({ next, complete, error } as never);
+        day.subscribe({} as never);
+        day.subscribe(null as never);
+
+        const result = day.add(1, "day");
+
+        expect(next).toHaveBeenCalledExactlyOnceWith(result, day);
+        expect(complete).not.toHaveBeenCalled();
+        expect(error).not.toHaveBeenCalled();
+      });
+
+      it("should call the next of an observer with the observer as this", () => {
+        const day = utcDay();
+        const observer = {
+          seen: 0,
+          next(this: { seen: number }) {
+            this.seen++;
+          },
+        };
+
+        day.subscribe(observer);
+        day.add(1, "day");
+
+        expect(observer.seen).toBe(1);
+      });
+
+      it("should pass an invalid date to next like any other", () => {
+        const day = stream.utc("not a date");
+        const received: yugaType.Yuga[] = [];
+
+        day.subscribe((next) => received.push(next));
+
+        const result = day.clone();
+
+        expect(received).toHaveLength(1);
+        expect(received[0]!.isValid()).toBe(false);
+        expect(result.isValid()).toBe(false);
+      });
+
+      it("should notify for a method added by an addon installed after this one", () => {
+        const factory = stream.with(
+          defineAddon<undefined>((_, yugaClass) => {
+            Object.assign(yugaClass.prototype, {
+              nextWeekLater(this: yugaType.Yuga) {
+                return this.add(1, "week");
+              },
+            });
+          })
+        );
+
+        const day = utcDay(factory);
+        const { calls } = watch(day);
+
+        (day as unknown as { nextWeekLater(): yugaType.Yuga }).nextWeekLater();
+
+        expect(calls).toEqual([["2024-05-22T10:00:00.000Z", "2024-05-15T10:00:00.000Z"]]);
+      });
+    });
+
+    describe("a subscriber that throws", () => {
+      it("should let the method return, call the others, and report the error with reportError", () => {
+        const report = vi.fn<(error: unknown) => void>();
+        const failure = new Error("failure");
+
+        vi.stubGlobal("reportError", report);
+
+        // NOTE: A page has these, Node and Deno don't.
+        if (!browser) {
+          vi.stubGlobal("window", {});
+          vi.stubGlobal("document", {});
+        }
+
+        const day = utcDay();
+        const second = vi.fn<(...args: unknown[]) => void>();
+
+        day.subscribe(() => {
+          throw failure;
+        });
+        day.subscribe(second);
+
+        const result = day.add(1, "day");
+
+        expect(result.toISOString()).toBe("2024-05-16T10:00:00.000Z");
+        expect(second).toHaveBeenCalledOnce();
+        expect(report).toHaveBeenCalledExactlyOnceWith(failure);
+      });
+
+      it("should fall back to console.error without reportError, and never throw", async () => {
+        const error = vi.spyOn(console, "error").mockImplementation(() => {});
+        const failure = new Error("failure");
+
+        vi.stubGlobal("reportError", undefined);
+
+        const day = utcDay();
+
+        day.subscribe(() => {
+          throw failure;
+        });
+
+        expect(() => day.add(1, "day")).not.toThrow();
+
+        // NOTE: Nothing is rethrown later either, an uncaught error would end a Node process.
+        await Promise.resolve();
+
+        expect(error).toHaveBeenCalledExactlyOnceWith(failure);
+      });
+    });
+
+    describe("a subscriber that throws outside a page", () => {
+      it.skipIf(browser)("should log with console.error even when reportError exists", () => {
+        const report = vi.fn<(error: unknown) => void>();
+        const error = vi.spyOn(console, "error").mockImplementation(() => {});
+        const failure = new Error("failure");
+
+        // NOTE: Deno has `reportError` and no `window`, where a reported error ends the process.
+        vi.stubGlobal("reportError", report);
+
+        const day = utcDay();
+
+        day.subscribe(() => {
+          throw failure;
+        });
+
+        expect(() => day.add(1, "day")).not.toThrow();
+        expect(report).not.toHaveBeenCalled();
+        expect(error).toHaveBeenCalledExactlyOnceWith(failure);
+      });
+    });
+
+    describe("a subscriber that throws with only part of a page", () => {
+      it.skipIf(browser).each([
+        ["window", true, undefined, {}],
+        ["document", true, {}, undefined],
+        ["reportError", false, {}, {}],
+      ])("should log with console.error when only the %s is missing", (_name, has, win, doc) => {
+        const report = vi.fn<(error: unknown) => void>();
+        const error = vi.spyOn(console, "error").mockImplementation(() => {});
+        const failure = new Error("failure");
+
+        vi.stubGlobal("reportError", has ? report : undefined);
+        vi.stubGlobal("window", win);
+        vi.stubGlobal("document", doc);
+
+        const day = utcDay();
+
+        day.subscribe(() => {
+          throw failure;
+        });
+
+        expect(() => day.add(1, "day")).not.toThrow();
+        expect(report.mock.calls).toEqual([]);
+        expect(error).toHaveBeenCalledExactlyOnceWith(failure);
+      });
+    });
+
+    describe("an observer without a function next", () => {
+      it("should be ignored, without reporting an error", () => {
+        const error = vi.spyOn(console, "error").mockImplementation(() => {});
+        const report = vi.fn<(error: unknown) => void>();
+
+        vi.stubGlobal("reportError", report);
+
+        const day = utcDay();
+
+        day.subscribe({});
+        day.subscribe(<never>{ complete: () => {} });
+        day.subscribe(<never>{ next: 1 });
+        day.add(1, "day");
+
+        expect(error).not.toHaveBeenCalled();
+        expect(report).not.toHaveBeenCalled();
+      });
+    });
+
+    describe("a subscriber stopped during a notification", () => {
+      it("should not call a later subscriber the one before it stopped", () => {
+        const day = utcDay();
+        const later = vi.fn<(...args: unknown[]) => void>();
+        const stops: (() => void)[] = [];
+
+        day.subscribe(() => stops.forEach((stop) => stop()));
+        stops.push(day.subscribe(later));
+        day.add(1, "day");
+
+        expect(later).not.toHaveBeenCalled();
+      });
+
+      it("should not follow a stopped deep subscriber onto the result", () => {
+        const day = utcDay();
+        const later = vi.fn<(...args: unknown[]) => void>();
+        const stops: (() => void)[] = [];
+
+        day.subscribe(() => stops.forEach((stop) => stop()));
+        stops.push(day.subscribe(later, { deep: true }));
+
+        const result = day.add(1, "day");
+
+        result.add(1, "day");
+
+        expect(later).not.toHaveBeenCalled();
+      });
+    });
+
+    describe("subscribing during a notification", () => {
+      it("should not give the notification in flight to a subscriber added by a subscriber", () => {
+        const day = utcDay();
+        const added = vi.fn<(...args: unknown[]) => void>();
+        let once = true;
+
+        day.subscribe(() => {
+          if (!once) return;
+          once = false;
+          day.subscribe(added);
+        });
+
+        day.add(1, "day");
+
+        expect(added).not.toHaveBeenCalled();
+
+        day.add(1, "day");
+
+        expect(added).toHaveBeenCalledTimes(1);
+      });
+
+      it("should return when a subscriber subscribes itself again", () => {
+        const day = utcDay();
+        let runs = 0;
+
+        day.subscribe(function again() {
+          runs++;
+          day.subscribe(again);
+        });
+
+        expect(() => day.add(1, "day")).not.toThrow();
+        expect(runs).toBe(1);
+
+        day.add(1, "day");
+
+        expect(runs).toBe(3);
+      });
+
+      it("should not follow a subscriber added during the notification with a deep one", () => {
+        const day = utcDay();
+        const added = vi.fn<(...args: unknown[]) => void>();
+        let once = true;
+
+        day.subscribe(
+          () => {
+            if (!once) return;
+            once = false;
+            day.subscribe(added, { deep: true });
+          },
+          { deep: true }
+        );
+
+        day.add(1, "day").add(1, "day");
+
+        expect(added).not.toHaveBeenCalled();
+      });
+    });
+
+    describe("a result that is frozen or already subscribed", () => {
+      it("should not throw for a frozen result with a deep subscription", () => {
+        const factory = withMax();
+        const day = utcDay(factory);
+        const fn = vi.fn<(...args: unknown[]) => void>();
+
+        day.subscribe(fn, { deep: true });
+
+        const upper = Object.freeze(utcDay().add(1, "day"));
+
+        expect(() => (day as unknown as Clamp).clamp(day, upper)).not.toThrow();
+        expect(fn).toHaveBeenCalledTimes(1);
+      });
+
+      it("should notify once per call on a result that already has the subscription", () => {
+        const day = utcDay(withMax());
+        const upper = utcDay().add(1, "day");
+        const fn = vi.fn<(...args: unknown[]) => void>();
+
+        day.subscribe(fn, { deep: true });
+
+        for (let i = 0; i < 3; i++) (day as unknown as Clamp).clamp(day, upper);
+
+        expect(fn).toHaveBeenCalledTimes(3);
+
+        fn.mockClear();
+        upper.add(1, "day");
+
+        expect(fn).toHaveBeenCalledTimes(1);
+      });
+    });
+
+    describe("a frozen instance", () => {
+      it("should return a stop function that does nothing, and not break later subscriptions", () => {
+        const day = Object.freeze(utcDay());
+        const stop = day.subscribe(() => {});
+
+        expect(() => stop()).not.toThrow();
+        expect(stop.unsubscribe).toBe(stop);
+        expect(() => day.add(1, "day")).not.toThrow();
+
+        const sealed = Object.preventExtensions(utcDay());
+
+        expect(() => sealed.subscribe(() => {})()).not.toThrow();
+
+        const other = utcDay();
+        const { calls } = watch(other);
+
+        other.add(1, "day");
+
+        expect(calls).toHaveLength(1);
+      });
+    });
+
+    describe("internal calls", () => {
+      it("should not notify when an interval reads the bounds of a subscribed instance", () => {
+        const start = utcDay();
+        const end = start.add(2, "day");
+        const { calls } = watch(start);
+        const watched = watch(end);
+        const value = stream.interval(start, end);
+
+        expect(value.isSame(stream.interval(start, end), "day")).toBe(true);
+        expect(value.isSame(stream.interval(start.add(1, "day"), end), "day")).toBe(false);
+        expect(calls).toHaveLength(1);
+        expect(watched.calls).toHaveLength(0);
+      });
+    });
+
+    describe("interval and the instances it is given", () => {
+      it("should not notify when an interval is made of a duration or moved to another zone", () => {
+        const day = utcDay();
+        const { calls } = watch(day);
+
+        expect(stream.interval({ start: day, duration: "P1D" }).end.toISOString()).toBe(
+          "2024-05-16T10:00:00.000Z"
+        );
+        expect(stream.interval({ start: day, duration: "P1M2DT3H" }).isValid()).toBe(true);
+        expect(stream.interval({ duration: "P1D", end: day }).isValid()).toBe(true);
+        expect(calls).toHaveLength(0);
+
+        const end = utcDay().add(1, "day");
+        const stopped = watch(end);
+        const value = stream.interval(day, end);
+
+        value.tz("Asia/Tokyo");
+        value.utc();
+        value.local();
+        value.locale("en");
+
+        expect(calls).toHaveLength(0);
+        expect(stopped.calls).toHaveLength(0);
+      });
+
+      it("should read the end through its own prototype", () => {
+        const start = utcDay();
+        const end = utcDay().add(1, "day").add(1, "hour");
+        const proto = Object.create(Object.getPrototypeOf(end));
+        const endOf = vi.fn<(...args: unknown[]) => unknown>(proto.endOf);
+
+        proto.endOf = endOf;
+        Object.setPrototypeOf(end, proto);
+
+        expect(stream.interval(start, end).isSame(stream.interval(start, end), "day")).toBe(true);
+        expect(endOf).toHaveBeenCalled();
+      });
+    });
+
+    describe("stopping", () => {
+      it("should have unsubscribe, the same function as the stop", () => {
+        const day = utcDay();
+        const { calls, stop } = watch(day);
+
+        expect(stop.unsubscribe).toBe(stop);
+
+        stop.unsubscribe();
+        day.add(1, "day");
+
+        expect(calls).toEqual([]);
+      });
+
+      it("should stop notifying, and do nothing when called twice", () => {
+        const day = utcDay();
+        const { calls, stop } = watch(day);
+        const other = watch(day);
+
+        day.add(1, "day");
+        stop();
+        stop();
+        day.add(1, "day");
+
+        expect(calls).toHaveLength(1);
+        expect(other.calls).toHaveLength(2);
+      });
+
+      it("should have Symbol.dispose that does the same when the runtime has it", () => {
+        expect(typeof Symbol.dispose).toBe("symbol");
+
+        const day = utcDay();
+        const { calls, stop } = watch(day);
+
+        expect(stop[Symbol.dispose]).toBeTypeOf("function");
+
+        stop[Symbol.dispose]!();
+        stop();
+        day.add(1, "day");
+
+        expect(calls).toEqual([]);
+      });
+
+      it("should unsubscribe at the end of a using block", () => {
+        const day = utcDay();
+        const calls: unknown[] = [];
+
+        {
+          using subscription = day.subscribe((next) => calls.push(next)) as Disposable;
+
+          expect(subscription).toBeTypeOf("function");
+
+          day.add(1, "day");
+        }
+
+        day.add(1, "day");
+
+        expect(calls).toHaveLength(1);
+      });
+
+      it("should be a plain function without Symbol.dispose", () => {
+        // NOTE: The symbol is read when subscribing, `Symbol.dispose` itself can't be redefined.
+        vi.stubGlobal(
+          "Symbol",
+          Object.assign(() => {}, { ...Symbol, dispose: undefined })
+        );
+
+        const day = utcDay();
+        const { calls, stop } = watch(day);
+
+        expect(Object.getOwnPropertySymbols(stop)).toEqual([]);
+
+        day.add(1, "day");
+        stop();
+        stop();
+        day.add(1, "day");
+
+        expect(calls).toHaveLength(1);
+      });
+    });
+
+    describe("the observable key", () => {
+      it("should answer to @@observable when Symbol.observable is absent", async () => {
+        expect((Symbol as unknown as { observable?: unknown }).observable).toBeUndefined();
+
+        const fresh = await loadFresh();
+        const day = fresh.utc("2024-05-15");
+        const prototype = Object.getPrototypeOf(day);
+
+        expect(prototype["@@observable"]).toBeTypeOf("function");
+        expect(day["@@observable" as keyof typeof day]).toBeTypeOf("function");
+        expect((<{ "@@observable"(): unknown }>(<unknown>day))["@@observable"]()).toBe(day);
+      });
+
+      // NOTE: A browser doesn't load the module again (`vi.resetModules` only clears Node's), so it
+      // keeps the key it read first.
+      it.skipIf(browser)(
+        "should answer to both the real symbol and @@observable when it is present",
+        async () => {
+          const symbol = Symbol("observable");
+
+          Object.defineProperty(Symbol, "observable", {
+            value: symbol,
+            configurable: true,
+          });
+
+          try {
+            const fresh = await loadFresh();
+            const day = fresh.utc("2024-05-15");
+            const prototype = Object.getPrototypeOf(day);
+
+            expect(prototype[symbol]).toBeTypeOf("function");
+            expect(prototype["@@observable"]).toBeTypeOf("function");
+            expect(prototype[symbol].call(day)).toBe(day);
+            expect(prototype["@@observable"].call(day)).toBe(day);
+          } finally {
+            delete (Symbol as unknown as { observable?: unknown }).observable;
+          }
+        }
+      );
+
+      // NOTE: A polyfill loaded after this library but before RxJS: the symbol is read when the
+      // addon is installed.
+      it.skipIf(browser)(
+        "should answer to a Symbol.observable defined after the module was imported",
+        async () => {
+          vi.resetModules();
+
+          const { yuga: fresh } = await import("@/index.js");
+          const { observable: fresher } = await import("@/addons/observable/index.js");
+          const symbol = Symbol("observable");
+
+          Object.defineProperty(Symbol, "observable", {
+            value: symbol,
+            configurable: true,
+          });
+
+          try {
+            const day = fresh.with(fresher).utc("2024-05-15");
+            const key = symbol as unknown as "@@observable";
+
+            expect(day[key]()).toBe(day);
+            expect(Object.getPrototypeOf(day)["@@observable"]).toBeTypeOf("function");
+          } finally {
+            delete (Symbol as unknown as { observable?: unknown }).observable;
+          }
+        }
+      );
+
+      it("should work as an observable source for a library that calls the key", async () => {
+        const fresh = await loadFresh();
+        const day = fresh.utc("2024-05-15");
+        const received: string[] = [];
+        // NOTE: What RxJS's `from` does: call the method under the key, then `subscribe` it with an
+        // observer.
+        const source = (<{ "@@observable"(): yugaType.Yuga<"observable"> }>(<unknown>day))[
+          "@@observable"
+        ]();
+        const stop = source.subscribe({
+          next: (next) => received.push(next.toISOString()),
+        });
+
+        day.add(1, "day");
+        stop();
+        day.add(1, "day");
+
+        expect(received).toEqual(["2024-05-16T00:00:00.000Z"]);
+      });
+    });
+
+    describe("what is wrapped", () => {
+      it("should call a subscriber only for a method that returns another instance", () => {
+        const factory = stream.with(
+          defineAddon<undefined>((_, yugaClass) => {
+            Object.assign(yugaClass.prototype, {
+              self(this: yugaType.Yuga) {
+                return this;
+              },
+              tag(this: yugaType.Yuga) {
+                return "tag";
+              },
+            });
+          })
+        );
+
+        const day = utcDay(factory);
+        const received: unknown[] = [];
+
+        day.subscribe((next) => received.push(next));
+
+        // NOTE: Not an instance (a string, a number, a boolean, a date), and the same instance.
+        (<typeof day & { self(): typeof day; tag(): string }>day).tag();
+        (<typeof day & { self(): typeof day; tag(): string }>day).self();
+        day.format();
+        day.valueOf();
+        day.isValid();
+        day.toDate();
+
+        expect(received).toEqual([]);
+
+        day.add(1, "day");
+
+        expect(received).toHaveLength(1);
+      });
+
+      it("should leave the methods the subscribe key and the constructor are, as they are", () => {
+        const day = utcDay();
+        const proto = Object.getPrototypeOf(day);
+
+        day.subscribe(() => {});
+
+        expect(day.constructor).toBe(proto.constructor);
+        expect(day.subscribe).toBe(proto.subscribe);
+      });
+
+      it("should leave a value that isn't a method as it is", () => {
+        const factory = stream.with(
+          defineAddon<undefined>((_, yugaClass) => {
+            Object.defineProperties(yugaClass.prototype, {
+              answer: { value: 42, configurable: true, writable: true },
+              lazy: { get: () => "lazy", configurable: true },
+            });
+          })
+        );
+
+        const day = <ReturnType<typeof utcDay> & { answer: number; lazy: string }>utcDay(factory);
+
+        day.subscribe(() => {});
+
+        expect(day.answer).toBe(42);
+        expect(day.lazy).toBe("lazy");
+      });
+
+      it("should let a subscribed instance have a method replaced and deleted", () => {
+        const day = utcDay();
+
+        day.subscribe(() => {});
+
+        const proto = Object.getPrototypeOf(day);
+        (<{ add: unknown }>(<unknown>day)).add = replacement;
+
+        expect(day.add).toBe(replacement);
+        expect(<unknown>day.add(1, "day")).toBe("replaced");
+
+        delete (<{ add?: unknown }>(<unknown>day)).add;
+
+        expect(day.add(1, "day").valueOf()).toBe(proto.add.call(day, 1, "day").valueOf());
+
+        Object.defineProperty(day, "startOf", { value: () => "redefined" });
+
+        expect(day.startOf("day")).toBe("redefined");
+      });
+    });
+  });
+});
+
+describe("a signal that can't be read", () => {
+  it("is ignored by observe and every", () => {
+    const { proxy, revoke } = Proxy.revocable({}, {});
+
+    revoke();
+
+    const rule = yuga.recurrence("FREQ=DAILY;COUNT=2", "2024-01-01T00:00:00Z");
+    const trap = new Proxy(
+      {},
+      {
+        get() {
+          throw new Error("signal");
+        },
       }
     );
+
+    for (const value of [proxy, trap] as never[]) {
+      expect(() => rule.observe({ signal: value })).not.toThrow();
+      expect(() => rule.observe(value)).not.toThrow();
+      expect(() => yuga.every("day", { signal: value }).subscribe(() => {})()).not.toThrow();
+      expect(() => yuga.every("day", value)).not.toThrow();
+    }
+  });
+});
+
+describe("an observer that can't be read", () => {
+  it("does nothing when subscribed, and unsubscribes", () => {
+    const { proxy, revoke } = Proxy.revocable({ next() {} }, {});
+
+    revoke();
+
+    const stop = yuga.every("minute").subscribe(<never>proxy);
+
+    expect(() => stop()).not.toThrow();
   });
 });

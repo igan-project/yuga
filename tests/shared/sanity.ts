@@ -1,5 +1,5 @@
 import type * as Module from "@/index.js";
-import type { yuga } from "@/index.js";
+import type { Addon, yuga } from "@/index.js";
 import dayjs from "dayjs";
 import moment from "moment";
 import { describe, expect, it, vi } from "vitest";
@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 /**
  * Everything observable about an instance: its state, its unit fields and its outputs.
  */
-const snapshot = (instance: yuga.Yuga) => ({
+const snapshot = (instance: yuga.Yuga<"format">) => ({
   state: [instance.$e, instance.$z, instance.$l, instance.$v],
   fields: [
     instance.y,
@@ -29,8 +29,29 @@ const snapshot = (instance: yuga.Yuga) => ({
  * and the built bundle (`tests/bundle/sanity.test.ts`). They don't depend on the system's time
  * zone.
  */
-export const describeSanity = (module: typeof Module): void => {
-  const { Yuga, yuga } = module;
+const noop = (): void => {};
+
+export const describeSanity = (
+  module: typeof Module,
+  addons: Addon<
+    undefined,
+    | "augment"
+    | "bounds"
+    | "conversions"
+    | "diff"
+    | "format"
+    | "get"
+    | "locales"
+    | "setters"
+    | "weeks"
+    | "zoneNames"
+  >[]
+): void => {
+  const { Yuga } = module;
+  // NOTE: The methods the addons add (`diff`, `offsetName`, locales of any tag) are called on a factory
+  // that has them, core's own is `base`.
+  const base = module.yuga;
+  const yuga = base.with(...addons);
 
   /**
    * What a call returns: an instance, a primitive (by `typeof`) or an instance of a class.
@@ -94,7 +115,15 @@ export const describeSanity = (module: typeof Module): void => {
   /**
    * Every instance method, called with representative arguments, and the kind of value it returns.
    */
-  const calls: [name: string, call: (instance: yuga.Yuga) => unknown, kind: Kind][] = [
+  const calls: [
+    name: string,
+    call: (
+      instance: yuga.Yuga<
+        "bounds" | "diff" | "format" | "get" | "locales" | "setters" | "zoneNames"
+      >
+    ) => unknown,
+    kind: Kind,
+  ][] = [
     ["clone()", (instance) => instance.clone(), "yuga"],
     ["get()", (instance) => instance.get(), "string"],
     ["get(unit)", (instance) => instance.get("month"), "number"],
@@ -112,28 +141,72 @@ export const describeSanity = (module: typeof Module): void => {
         "quarter",
         "year",
       ] as const
-    ).flatMap((unit): [string, (instance: yuga.Yuga) => unknown, Kind][] => [
-      [`${unit}()`, (instance) => instance[unit](), "number"],
-      [`${unit}(value)`, (instance) => instance[unit](2), "yuga"],
-    ]),
+    ).flatMap(
+      (
+        unit
+      ): [
+        string,
+        (
+          instance: yuga.Yuga<
+            "bounds" | "diff" | "format" | "get" | "locales" | "setters" | "zoneNames"
+          >
+        ) => unknown,
+        Kind,
+      ][] => [
+        [`${unit}()`, (instance) => (<yuga.Yuga<"weeks">>(<unknown>instance))[unit](), "number"],
+        [
+          `${unit}(value)`,
+          (instance) => (<yuga.Yuga<"weeks">>(<unknown>instance))[unit](2),
+          "yuga",
+        ],
+      ]
+    ),
     ["add(value, unit)", (instance) => instance.add(1, "month"), "yuga"],
     ["add(value)", (instance) => instance.add(1), "yuga"],
     ["subtract(value, unit)", (instance) => instance.subtract(1.5, "week"), "yuga"],
-    ["startOf(unit)", (instance) => instance.startOf("quarter"), "yuga"],
-    ["endOf(unit)", (instance) => instance.endOf("isoWeek"), "yuga"],
-    ["isBefore(that)", (instance) => instance.isBefore(0), "boolean"],
-    ["isSameOrBefore(that, unit)", (instance) => instance.isSameOrBefore(0, "day"), "boolean"],
-    ["isSame(that, unit)", (instance) => instance.isSame(instance, "year"), "boolean"],
-    ["isSameOrAfter(that, unit)", (instance) => instance.isSameOrAfter(0, "M"), "boolean"],
-    ["isAfter(that)", (instance) => instance.isAfter(new Date(0)), "boolean"],
+    ["startOf(unit)", (instance) => (<yuga.Yuga<"bounds">>instance).startOf("quarter"), "yuga"],
+    ["endOf(unit)", (instance) => (<yuga.Yuga<"bounds">>instance).endOf("isoWeek"), "yuga"],
+    ["isBefore(that)", (instance) => (<yuga.Yuga<"bounds">>instance).isBefore(0), "boolean"],
+    [
+      "isSameOrBefore(that, unit)",
+      (instance) => (<yuga.Yuga<"bounds">>instance).isSameOrBefore(0, "day"),
+      "boolean",
+    ],
+    [
+      "isSame(that, unit)",
+      (instance) => (<yuga.Yuga<"bounds">>instance).isSame(instance, "year"),
+      "boolean",
+    ],
+    [
+      "isSameOrAfter(that, unit)",
+      (instance) => (<yuga.Yuga<"bounds">>instance).isSameOrAfter(0, "M"),
+      "boolean",
+    ],
+    [
+      "isAfter(that)",
+      (instance) => (<yuga.Yuga<"bounds">>instance).isAfter(new Date(0)),
+      "boolean",
+    ],
     ["isValid()", (instance) => instance.isValid(), "boolean"],
-    ["diff()", (instance) => instance.diff(), "number"],
-    ["diff(that, unit, float)", (instance) => instance.diff(0, "month", true), "number"],
-    ["diff(that, unit, options)", (instance) => instance.diff(0, "y", { exact: true }), "number"],
-    ["format()", (instance) => instance.format(), "string"],
-    ["format(template)", (instance) => instance.format("dddd, MMMM Do YYYY [at] h A Z"), "string"],
-    ["locale()", (instance) => instance.locale(), "string"],
-    ["locale(preset)", (instance) => instance.locale("de"), "yuga"],
+    ["diff()", (instance) => (<yuga.Yuga<"diff">>instance).diff(), "number"],
+    [
+      "diff(that, unit, float)",
+      (instance) => (<yuga.Yuga<"diff">>instance).diff(0, "month", true),
+      "number",
+    ],
+    [
+      "diff(that, unit, options)",
+      (instance) => (<yuga.Yuga<"diff">>instance).diff(0, "y", { exact: true }),
+      "number",
+    ],
+    ["format()", (instance) => (<yuga.Yuga<"format">>instance).format(), "string"],
+    [
+      "format(template)",
+      (instance) => (<yuga.Yuga<"format">>instance).format("dddd, MMMM Do YYYY [at] h A Z"),
+      "string",
+    ],
+    ["locale()", (instance) => (<yuga.Yuga<"locales">>instance).locale(), "string"],
+    ["locale(preset)", (instance) => (<yuga.Yuga<"locales">>instance).locale("de"), "yuga"],
     ["tz()", (instance) => instance.tz(), "string"],
     ["tz(zone)", (instance) => instance.tz("Asia/Kathmandu"), "yuga"],
     ["tz(zone, keepLocalTime)", (instance) => instance.tz("Europe/Berlin", true), "yuga"],
@@ -142,11 +215,19 @@ export const describeSanity = (module: typeof Module): void => {
     ["local()", (instance) => instance.local(), "yuga"],
     ["daysInMonth()", (instance) => instance.daysInMonth(), "number"],
     ["utcOffset()", (instance) => instance.utcOffset(), "number"],
-    ["unix()", (instance) => instance.unix(), "number"],
+    ["unix()", (instance) => (<yuga.Yuga<"conversions">>(<unknown>instance)).unix(), "number"],
     ["toDate()", (instance) => instance.toDate(), "Date"],
     ["toTemporal()", (instance) => instance.toTemporal(), "ZonedDateTime"],
-    ["toInstant()", (instance) => instance.toInstant(), "Instant"],
-    ["toPlainDate()", (instance) => instance.toPlainDate(), "PlainDate"],
+    [
+      "toInstant()",
+      (instance) => (<yuga.Yuga<"conversions">>(<unknown>instance)).toInstant(),
+      "Instant",
+    ],
+    [
+      "toPlainDate()",
+      (instance) => (<yuga.Yuga<"conversions">>(<unknown>instance)).toPlainDate(),
+      "PlainDate",
+    ],
     ["toJSON()", (instance) => instance.toJSON(), "string"],
     ["toISOString()", (instance) => instance.toISOString(), "string"],
     ["toString()", (instance) => instance.toString(), "string"],
@@ -166,21 +247,21 @@ export const describeSanity = (module: typeof Module): void => {
 
   describe("API surface", () => {
     it("should expose the factory's statics", () => {
-      for (const name of ["isYuga", "unix", "tz", "locale", "extend", "plug"] as const) {
+      for (const name of ["isYuga", "unix", "tz", "locale", "with", "augment"] as const) {
         expect(yuga[name]).toBeTypeOf("function");
       }
       expect(Object.keys(yuga).toSorted()).toEqual([
         "$",
         "Ls",
+        "augment",
         "en",
-        "extend",
         "isYuga",
         "locale",
         "locales",
-        "plug",
         "tz",
         "unix",
         "utc",
+        "with",
       ]);
       expect(yuga.Ls).toBe(yuga.locales);
       expect(yuga.locales["en"]).toBe(yuga.en);
@@ -207,59 +288,50 @@ export const describeSanity = (module: typeof Module): void => {
         "date",
         "day",
         "daysInMonth",
-        "diff",
-        "endOf",
-        "format",
-        "get",
         "h",
         "hour",
-        "isAfter",
-        "isBefore",
-        "isSame",
-        "isSameOrAfter",
-        "isSameOrBefore",
         "isUTC",
         "isValid",
         "local",
-        "locale",
         "m",
         "millisecond",
         "minute",
         "month",
         "ms",
-        "offsetName",
         "q",
         "quarter",
         "s",
         "second",
-        "set",
-        "startOf",
         "subtract",
         "toDate",
         "toISOString",
-        "toInstant",
         "toJSON",
-        "toPlainDate",
         "toString",
         "toTemporal",
-        "toUTCString",
         "tz",
-        "unix",
         "utc",
         "utcOffset",
         "valueOf",
-        "w",
-        "week",
         "y",
         "year",
       ]);
     });
 
+    it("should have the methods of the addons only on the factories that have them", () => {
+      expect(Reflect.ownKeys(Object.getPrototypeOf(yuga(0))).map(String)).toEqual(
+        expect.arrayContaining(["diff", "offsetName", "startOf", "isSame"])
+      );
+      expect(base(0)).not.toHaveProperty("diff");
+      expect(base(0)).not.toHaveProperty("offsetName");
+      expect(base(0)).not.toHaveProperty("startOf");
+      expect(base(0)).not.toHaveProperty("isBefore");
+    });
+
     it("should keep the state in own fields, and nothing else enumerable", () => {
       const instance = yuga(0, { utc: true });
 
-      expect(Object.keys(instance)).toEqual(["$e", "$z", "$l", "$k", "$d", "$c", "$w"]);
-      expect(Object.getPrototypeOf(instance)).toBe(Yuga.prototype);
+      expect(Object.keys(instance)).toEqual(["$e", "$z", "$l", "$k", "$d", "$c"]);
+      expect(Object.getPrototypeOf(base(0, { utc: true }))).toBe(Yuga.prototype);
       expect(instance).toBeInstanceOf(Yuga);
       expect(Yuga.create(0, "UTC")).toBeInstanceOf(Yuga);
     });
@@ -438,7 +510,7 @@ export const describeSanity = (module: typeof Module): void => {
         expect(instance.toUTCString()).toBe(date.toUTCString());
         // NOTE: Intentional, the local string the same as `Date` (in the system's time zone).
         expect(instance.toString()).toBe(date.toString());
-        expect(instance.unix()).toBe(expected.unix());
+        expect((<yuga.Yuga<"conversions">>(<unknown>instance)).unix()).toBe(expected.unix());
         expect(instance.toDate()).toEqual(expected.toDate());
       }
     });
@@ -447,6 +519,10 @@ export const describeSanity = (module: typeof Module): void => {
       const instance = yuga.tz("2024-05-15 10:20:30.040", "Asia/Kathmandu");
 
       expect(instance.toString()).toBe("Wed May 15 2024 10:20:30 GMT+0545 (Nepal Time)");
+      // NOTE: Core's own `toString` has the offset where the name is.
+      expect(String(base.tz("2024-05-15 10:20:30.040", "Asia/Kathmandu"))).toBe(
+        "Wed May 15 2024 10:20:30 GMT+0545"
+      );
       expect(instance.toUTCString()).toBe("Wed, 15 May 2024 04:35:30 GMT");
       expect(instance.toISOString()).toBe("2024-05-15T04:35:30.040Z");
       expect(instance.format()).toBe("2024-05-15T10:20:30+05:45");
@@ -500,15 +576,15 @@ export const describeSanity = (module: typeof Module): void => {
 
       for (const invalid of invalids()) {
         expect(invalid.valueOf()).toBe(expected.valueOf());
-        expect(invalid.unix()).toBe(expected.unix());
+        expect((<yuga.Yuga<"conversions">>(<unknown>invalid)).unix()).toBe(expected.unix());
         expect(invalid.daysInMonth()).toBe(expected.daysInMonth());
         expect(invalid.utcOffset()).toBe(expected.utcOffset());
         expect(invalid.isValid()).toBe(expected.isValid());
-        expect(invalid.isSame(invalid)).toBe(expected.isSame(expected));
-        expect(invalid.isBefore(0)).toBe(expected.isBefore(0));
-        expect(invalid.isAfter(0)).toBe(expected.isAfter(0));
-        expect(invalid.diff(0, "ms")).toBe(expected.diff(0, "ms"));
-        expect(yuga(0).diff(invalid)).toBeNaN();
+        expect((<yuga.Yuga<"bounds">>invalid).isSame(invalid)).toBe(expected.isSame(expected));
+        expect((<yuga.Yuga<"bounds">>invalid).isBefore(0)).toBe(expected.isBefore(0));
+        expect((<yuga.Yuga<"bounds">>invalid).isAfter(0)).toBe(expected.isAfter(0));
+        expect((<yuga.Yuga<"diff">>invalid).diff(0, "ms")).toBe(expected.diff(0, "ms"));
+        expect(yuga(0).diff(<never>invalid)).toBeNaN();
       }
     });
 
@@ -520,66 +596,53 @@ export const describeSanity = (module: typeof Module): void => {
     });
   });
 
-  describe("Extensions and plugins", () => {
-    it("should install an extension once, with its config and the class", () => {
-      const extension = vi.fn<yuga.Extension<{ option: number }>>();
-
-      yuga.extend(extension, { option: 1 });
-      yuga.extend(extension, { option: 2 });
-
-      expect(extension).toHaveBeenCalledTimes(1);
-      expect(extension).toHaveBeenCalledWith({ option: 1 }, Yuga, yuga);
+  describe("Addons", () => {
+    it("should return the function it is given from defineAddon", () => {
+      expect(module.defineAddon<undefined>(noop)).toBe(noop);
+      expect(module.defineAddon<undefined>(noop, [])).toBe(noop);
+      expect(module.defineAddon<undefined>(noop, [])).toHaveProperty("dependencies", []);
     });
 
-    it("should install a plugin once, with its config and the factory", () => {
-      const plugin = vi.fn<yuga.Plugin<string>>();
+    it("should install an addon with its config, its class and its factory", () => {
+      const install =
+        vi.fn<(config: { option: number }, Class: unknown, factory: unknown) => void>();
+      const addon = module.defineAddon<{ option: number }>(install);
+      const child = yuga.with([addon, { option: 1 }]);
 
-      yuga.plug(plugin, "first");
-      yuga.plug(plugin, "second");
-
-      expect(plugin).toHaveBeenCalledTimes(1);
-      expect(plugin).toHaveBeenCalledWith("first", yuga, Yuga);
+      expect(install).toHaveBeenCalledTimes(1);
+      expect(install).toHaveBeenCalledWith({ option: 1 }, child().constructor, child);
+      expect(child).not.toBe(yuga);
     });
 
-    it("should install different functions separately", () => {
-      const first = vi.fn<yuga.Extension<undefined>>();
-      const second = vi.fn<yuga.Extension<undefined>>();
-
-      yuga.extend(first);
-      yuga.extend(second);
-      yuga.plug(first as unknown as yuga.Plugin<undefined>);
-
-      expect(first).toHaveBeenCalledTimes(1);
-      expect(second).toHaveBeenCalledTimes(1);
-    });
-
-    it("should let an extension add methods to every instance", () => {
-      const prototype = Yuga.prototype as unknown as Record<string, unknown>;
-
-      try {
-        yuga.extend((_, YugaClass) => {
-          (YugaClass.prototype as unknown as Record<string, unknown>)["tomorrow"] = function (
+    it("should let an addon add methods to every instance of its factory only", () => {
+      const child = yuga.with(
+        module.defineAddon<undefined>((_, Class) => {
+          (Class.prototype as unknown as Record<string, unknown>)["tomorrow"] = function (
             this: yuga.Yuga
           ) {
             return this.add(1, "day");
           };
-        });
+        })
+      );
 
-        const tomorrow = (
-          yuga("2024-05-15", { utc: true }) as unknown as { tomorrow(): yuga.Yuga }
-        ).tomorrow();
+      const tomorrow = (
+        child("2024-05-15", { utc: true }) as unknown as { tomorrow(): yuga.Yuga }
+      ).tomorrow();
 
-        expect(tomorrow.format("YYYY-MM-DD")).toBe("2024-05-16");
-      } finally {
-        delete prototype["tomorrow"];
-      }
+      expect((<yuga.Yuga<"format">>tomorrow).format("YYYY-MM-DD")).toBe("2024-05-16");
+      expect("tomorrow" in yuga("2024-05-15")).toBe(false);
     });
   });
 
   describe("Exports", () => {
     it("should export the factory and the class by name", () => {
-      expect(Object.keys(module).toSorted()).toEqual(["Yuga", "yuga"]);
-      expect(module.yuga).toBe(yuga);
+      // NOTE: The build's `index.js` also exports bindings that addons import (`$ab`), not API.
+      expect(
+        Object.keys(module)
+          .filter((name) => !/^\$[a-zA-Z]{1,3}$/.test(name))
+          .toSorted()
+      ).toEqual(["Yuga", "defineAddon", "yuga"]);
+      expect(module.yuga).toBe(base);
       expect(module.Yuga).toBe(Yuga);
       expect(module.yuga.isYuga(new module.Yuga({ parsable: 0 }))).toBe(true);
     });

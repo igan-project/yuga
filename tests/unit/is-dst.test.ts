@@ -1,14 +1,13 @@
-import { isDST } from "@/extension/is-dst/index.js";
-import { Yuga, yuga } from "@/index.js";
+import { setters } from "@/addons/setters/index.js";
+import { isDST } from "@/addons/is-dst/index.js";
+import { Yuga, yuga as base } from "@/index.js";
 import { fc, test } from "@fast-check/vitest";
 import moment from "moment-timezone";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import * as arb from "./arbitraries.js";
 import { useDateBackedZone, useSystemZone } from "./helpers.js";
 
-beforeAll(() => {
-  yuga.extend(isDST);
-});
+const yuga = base.with(isDST, setters);
 
 /**
  * The zones of the properties: both hemispheres, zones without DST, negative DST (Dublin,
@@ -132,7 +131,7 @@ describe("isDST", () => {
 
     // NOTE: The offsets of January and June are the only instances `isDST` creates, 2 per computed
     // year.
-    const create = vi.spyOn(Yuga, "create");
+    const create = vi.spyOn(<typeof Yuga>summer.constructor, "create");
 
     try {
       expect(summer.isDST()).toBe(true);

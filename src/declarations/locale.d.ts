@@ -12,12 +12,16 @@ declare module "yugajs" {
      * `Weekday` and whose literal `yearStart` has to be 1 to 7, a type error otherwise. A value of
      * type `number` is fine, and an integer out of range is the default at runtime (0 and 1).
      *
-     * NOTE: A type rather than type parameters of `Locale`, which extensions extend by declaration
+     * NOTE: A type rather than type parameters of `Locale`, which addons extend by declaration
      * merging (every declaration of an interface needs the same parameters). The two type
      * parameters are the types of `weekStart` and `yearStart`, inferred from the object. `number`
      * (the default) accepts any number.
      */
-    export type LocaleInput<W extends number = number, Y extends number = number> = Locale & {
+    export type LocaleInput<
+      W extends number = number,
+      Y extends number = number,
+      Ids extends string = never,
+    > = Locale<Ids> & {
       weekStart?: number extends W ? number : W extends Weekday ? W : Weekday;
       yearStart?: number extends Y
         ? number
@@ -29,10 +33,11 @@ declare module "yugajs" {
     /**
      * A locale, the same shape as Day.js's locale objects (the parts `format` uses).
      *
-     * Locales are built out of `Intl` for any BCP 47 tag, `en` is built in. Optional names fall
-     * back to slicing the long ones, the same as Day.js (`"Jan"`, `"Sun"`, `"Su"`).
+     * `en` is built in, `yugajs/addons/locales` builds a locale out of `Intl` for any BCP 47 tag.
+     * Optional names fall back to slicing the long ones, the same as Day.js (`"Jan"`, `"Sun"`,
+     * `"Su"`).
      */
-    export interface Locale {
+    export interface LocaleMembers {
       /**
        * The lowercase name the locale is registered under (`"en"`, `"en-gb"`).
        */
@@ -113,5 +118,13 @@ declare module "yugajs" {
        */
       invalidDate?: string;
     }
+
+    /**
+     * A locale of a factory with the addons `Ids`: the fields of a locale, plus the ones each addon
+     * adds (`relativeTime`, `calendar`, `formats`, ...). `Locale` is plain core.
+     *
+     * NOTE: Locales are shared by every factory at runtime, only the type follows the factory.
+     */
+    export type Locale<Ids extends string = never> = LocaleMembers & Kinds<Ids, "Locale">;
   }
 }

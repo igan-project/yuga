@@ -51,21 +51,17 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
-    "./plugin": {
-      "types": "./dist/plugin/index.d.ts",
-      "default": "./dist/plugin/index.js"
+    "./addons": {
+      "types": "./dist/addons/index.d.ts",
+      "default": "./dist/addons/index.js"
     },
-    "./extension": {
-      "types": "./dist/extension/index.d.ts",
-      "default": "./dist/extension/index.js"
+    "./addons/*": {
+      "types": "./dist/addons/*/index.d.ts",
+      "default": "./dist/addons/*/index.js"
     },
-    "./plugin/*": {
-      "types": "./dist/plugin/*/index.d.ts",
-      "default": "./dist/plugin/*/index.js"
-    },
-    "./extension/*": {
-      "types": "./dist/extension/*/index.d.ts",
-      "default": "./dist/extension/*/index.js"
+    "./helpers": {
+      "types": "./dist/helpers/index.d.ts",
+      "default": "./dist/helpers/index.js"
     },
     "./declarations/*": {
       "types": "./dist/declarations/*.d.ts"

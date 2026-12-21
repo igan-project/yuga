@@ -1,9 +1,10 @@
+import { locales as localesAddon } from "@/addons/locales/index.js";
 // cspell:ignore HALFEXPAND hrs mins часов customlocale mylocalx
-import { yuga } from "@/index.js";
-import { durationFormat } from "@/plugin/duration-format/index.js";
+import { yuga as core, type yuga as yugaType } from "@/index.js";
+import { durationFormat } from "@/addons/duration-format/index.js";
 import { describe, expect, it, vi } from "vitest";
 
-yuga.plug(durationFormat);
+const yuga = core.with(localesAddon, durationFormat);
 
 const hour = 36e5;
 const day = 864e5;
@@ -34,7 +35,7 @@ const unitName = (locale: string, unit: string, value: number, display: "long" |
 /**
  * A template by the size of the duration, a function called with the settings.
  */
-function bySize(this: yuga.DurationFormatSettings): string {
+function bySize(this: yugaType.DurationFormatSettings): string {
   return this.duration!.asSeconds() >= 86_400 ? "w [weeks], d [days]" : "hh:mm:ss";
 }
 
@@ -67,7 +68,7 @@ describe("duration format", () => {
       }
     }
 
-    // NOTE: Not English, written by `Intl`, not by this plugin.
+    // NOTE: Not English, written by `Intl`, not by this addon.
     expect(format(2 * hour, "h __", 0, undefined, "fr")).toBe("2 heures");
     expect(format(hour, "h __", 0, undefined, "fr")).toBe("1 heure");
     expect(format(5 * hour, "h __", 0, undefined, "ru")).toBe("5 часов");

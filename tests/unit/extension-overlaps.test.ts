@@ -1,38 +1,19 @@
-// NOTE: Extensions that meet: two of the same name, and the ones that read the date of an instance
-// in another calendar (`yugajs/extension/chronology`). Each extension is installed by calling
-// its function (`yuga.extend` installs once), in every order: none depends on the order.
-import { buddhistEra } from "@/extension/buddhist-era/index.js";
-import { businessDays } from "@/extension/business-days/index.js";
-import { chronology } from "@/extension/chronology/index.js";
-import { calendar } from "@/extension/calendar/index.js";
-import { customParseFormat } from "@/extension/custom-parse-format/index.js";
-import { dayOfYear } from "@/extension/day-of-year/index.js";
-import { isLeapYear } from "@/extension/is-leap-year/index.js";
-import { isToday } from "@/extension/is-today/index.js";
-import { objectSupport } from "@/extension/object-support/index.js";
-import { relativeTime } from "@/extension/relative-time/index.js";
-import { weeks } from "@/extension/weeks/index.js";
-import { Yuga, yuga } from "@/index.js";
+// NOTE: Addons that meet: two of the same name, and the ones that read the date of an instance
+// in another calendar (`yugajs/addons/chronology`). Each test builds a factory with `with`, in every
+// order: none depends on the order.
+import { buddhistEra } from "@/addons/buddhist-era/index.js";
+import { businessDays } from "@/addons/business-days/index.js";
+import { chronology } from "@/addons/chronology/index.js";
+import { calendar } from "@/addons/calendar/index.js";
+import { customParseFormat } from "@/addons/custom-parse-format/index.js";
+import { dayOfYear } from "@/addons/day-of-year/index.js";
+import { isLeapYear } from "@/addons/is-leap-year/index.js";
+import { isToday } from "@/addons/is-today/index.js";
+import { inputs } from "@/addons/inputs/index.js";
+import { relativeTime } from "@/addons/relative-time/index.js";
+import { weeks } from "@/addons/weeks/index.js";
+import { type yuga as Types, yuga as base } from "@/index.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
-
-/**
- * Installs extensions in order, each by calling it.
- */
-const install = (...extensions: yuga.Extension<undefined>[]): void => {
-  for (const extension of extensions) extension(undefined, Yuga, yuga);
-};
-
-/**
- * Removes what `dayOfYear`, `isLeapYear` and their hooks added, so the next install starts over.
- */
-const uninstall = (): void => {
-  const prototype = <Partial<yuga.Yuga>>Yuga.prototype;
-
-  delete prototype.dayOfYear;
-  delete prototype.isLeapYear;
-  delete yuga.$.calendar.dayOfYear;
-  delete yuga.$.calendar.inLeapYear;
-};
 
 // NOTE: WebKit's Hebrew calendar isn't the oracle (see `chronology-arithmetic.test.ts`).
 const webkit =
@@ -43,7 +24,7 @@ const webkit =
 /**
  * The arithmetic calendars of the extension, and two of Temporal's.
  */
-const calendars: yuga.Chronology[] = [
+const calendars: Types.Chronology[] = [
   "japanese",
   "buddhist",
   "roc",
@@ -61,9 +42,6 @@ const calendars: yuga.Chronology[] = [
 
 afterEach(() => {
   vi.useRealTimers();
-  // NOTE: Once the chronology extension is installed.
-  yuga.chronology?.("iso8601");
-  yuga.locale("en");
 });
 
 describe("calendar and chronology", () => {
@@ -72,7 +50,7 @@ describe("calendar and chronology", () => {
     ["chronology first", [chronology, calendar]],
   ] as const) {
     it(`should each keep its own methods, ${name}`, () => {
-      install(...order);
+      const yuga = base.with(...order);
 
       const date = yuga.utc("2024-05-15T10:20");
       const reference = yuga.utc("2024-05-14T08:00");
@@ -105,8 +83,7 @@ describe("dayOfYear and isLeapYear in another calendar", () => {
     ["chronology between", [dayOfYear, chronology, isLeapYear]],
   ] as const) {
     it(`should be the calendar's, ${name}`, () => {
-      uninstall();
-      install(...order);
+      const yuga = base.with(...order);
 
       for (const id of calendars) {
         for (const instant of instants) {
@@ -125,7 +102,7 @@ describe("dayOfYear and isLeapYear in another calendar", () => {
         }
       }
 
-      // NOTE: The ISO calendar is the extensions' own, and invalid stays invalid.
+      // NOTE: The ISO calendar is the addons' own, and invalid stays invalid.
       expect(yuga.utc("2024-12-31").dayOfYear()).toBe(366);
       expect(yuga.utc("2024-12-31").isLeapYear()).toBe(true);
       expect(yuga(null).chronology("buddhist").dayOfYear()).toBeNaN();
@@ -135,8 +112,7 @@ describe("dayOfYear and isLeapYear in another calendar", () => {
   }
 
   it("should set the day of the year in the calendar, installed in any order", () => {
-    uninstall();
-    install(chronology, dayOfYear, isLeapYear);
+    const yuga = base.with(chronology, dayOfYear, isLeapYear);
 
     // NOTE: The Buddhist year 2567 is the leap year 2024, the 1st of Farvardin 1403 is 2024-03-20.
     expect(yuga.utc("2024-05-15").chronology("buddhist").isLeapYear()).toBe(true);
@@ -149,8 +125,7 @@ describe("dayOfYear and isLeapYear in another calendar", () => {
 
 describe("business days and today in another calendar", () => {
   it("should read the ISO date of a Hebrew or Persian instance", () => {
-    install(chronology, isToday);
-    yuga.extend(businessDays);
+    const yuga = base.with(chronology, isToday, businessDays);
 
     // NOTE: Monday 2025-05-12 to Sunday 2025-05-18, a week of `en`'s Saturday and Sunday weekend.
     for (let day = 12; day <= 18; day += 1) {
@@ -178,7 +153,7 @@ describe("business days and today in another calendar", () => {
   });
 
   it("should know today, tomorrow and yesterday of a Hebrew or Persian instance", () => {
-    install(chronology, isToday);
+    const yuga = base.with(chronology, isToday, businessDays);
     vi.useFakeTimers({ now: new Date("2024-05-15T12:00:00Z") });
 
     for (const id of <const>["hebrew", "persian"]) {
@@ -206,9 +181,9 @@ describe("business days and today in another calendar", () => {
   });
 });
 
-describe("other extensions in another calendar", () => {
+describe("other addons in another calendar", () => {
   it("should fill the missing parts of an object with today's ISO date", () => {
-    install(chronology, objectSupport);
+    const yuga = base.with(chronology, inputs);
     vi.useFakeTimers({ now: new Date("2024-05-15T12:00:00Z") });
     // NOTE: Now is 1403-02-26 in the Persian calendar, the object's values are ISO's.
     yuga.chronology("persian");
@@ -220,7 +195,7 @@ describe("other extensions in another calendar", () => {
   });
 
   it("should write the Buddhist Era of the ISO year", () => {
-    install(chronology, buddhistEra);
+    const yuga = base.with(chronology, buddhistEra);
 
     for (const id of <const>["iso8601", "buddhist", "persian", "hebrew"]) {
       expect([id, yuga.utc("2024-05-15").chronology(id).format("BBBB BB")]).toEqual([
@@ -231,7 +206,7 @@ describe("other extensions in another calendar", () => {
   });
 
   it("should parse a week of a year in the calendar's year", () => {
-    install(customParseFormat, weeks, chronology);
+    const yuga = base.with(customParseFormat, weeks, chronology);
 
     // NOTE: The week is the locale's week of the ISO date, the year the calendar's: week 10 from the
     // 1st of Farvardin 1403 (2024-03-20, a Wednesday) is the Wednesday of week 10 of 2024.
@@ -252,7 +227,7 @@ describe("other extensions in another calendar", () => {
   });
 
   it("should keep Day.js's English for en in another calendar", () => {
-    install(chronology, relativeTime);
+    const yuga = base.with(chronology, relativeTime);
 
     const date = yuga.utc("2024-05-15T10:20");
     const other = yuga.utc("2024-05-15T10:20:30");

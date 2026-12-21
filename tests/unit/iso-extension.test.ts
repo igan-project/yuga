@@ -1,15 +1,15 @@
-import { customParseFormat } from "@/extension/custom-parse-format/index.js";
-import { iso } from "@/extension/iso/index.js";
-import { yuga } from "@/index.js";
+import { bounds } from "@/addons/bounds/index.js";
+import { lenientParse } from "@/addons/lenient-parse/index.js";
+import { customParseFormat } from "@/addons/custom-parse-format/index.js";
+import { iso } from "@/addons/iso/index.js";
+import { yuga as base } from "@/index.js";
 import { test } from "@fast-check/vitest";
 import * as arb from "./arbitraries.js";
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { checkRatio } from "./helpers.js";
 
-yuga.extend(customParseFormat);
-
-yuga.extend(iso);
+const yuga = base.with(customParseFormat, iso, bounds);
 
 /**
  * Dates from the year 2 to 9998, so the week-numbering year has 4 digits too.
@@ -77,7 +77,7 @@ const localISO = (wall: string) =>
     Temporal.PlainDateTime.from(wall).toZonedDateTime(system).epochMilliseconds
   ).toISOString();
 
-describe("ISO 8601 and RFC 9557 with yugajs/extension/iso", () => {
+describe("ISO 8601 and RFC 9557 with yugajs/addons/iso", () => {
   it("should reject many annotations in linear time (code scanning alert 8)", () => {
     // NOTE: Each `[!a=b]` matched two ways (the `!` as the critical flag or the name), a mismatch at
     // the end backtracked through all 2^n of them: 8 times the annotations took 2^21 times as long.
@@ -268,7 +268,7 @@ const read = (input: string) => {
   return date.isValid() ? date.toISOString().split("T")[0] : undefined;
 };
 
-describe("yugajs/extension/iso", () => {
+describe("yugajs/addons/iso", () => {
   it.each([
     ["2024-W20-3", "2024-05-15"],
     ["2024W203", "2024-05-15"],
@@ -361,7 +361,7 @@ describe("yugajs/extension/iso", () => {
   it("should leave other strings to core, and formats to custom-parse-format", () => {
     expect(yuga("2024-05-15").format("YYYY-MM-DD")).toBe("2024-05-15");
     expect(yuga("2024-136", "YYYY").format("YYYY-MM-DD")).toBe("2024-01-01");
-    expect(yuga("2024-1365").isValid()).toBe(true);
+    expect(yuga.with(lenientParse)("2024-1365").isValid()).toBe(true);
   });
 
   test.prop([dates, arb.zone, fc.boolean(), fc.boolean()])(
@@ -387,9 +387,10 @@ describe("yugajs/extension/iso", () => {
 });
 
 describe("ISO strings, edge cases", () => {
-  it("should hand text that isn't ISO to Date", () => {
+  it("should hand text that isn't ISO to Date with lenientParse only", () => {
     // NOTE: Whatever Date makes of it, WebKit's Date reads no year-first text.
-    expect(+yuga("2024 May 15")).toBe(Date.parse("2024 May 15"));
+    expect(+yuga.with(lenientParse)("2024 May 15")).toBe(Date.parse("2024 May 15"));
+    expect(yuga("2024 May 15").isValid()).toBe(false);
   });
 
   it("should read an hour without minutes", () => {

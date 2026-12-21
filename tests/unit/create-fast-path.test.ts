@@ -1,11 +1,12 @@
-import { iso } from "@/extension/iso/index.js";
+import { bounds } from "@/addons/bounds/index.js";
+import { iso } from "@/addons/iso/index.js";
 import { Yuga, yuga } from "@/index.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 /**
  * `yuga(number)`, `yuga(Date)`, `yuga()`, `yuga.unix` and `isBefore(Date)` skip the config object
  * while the core's `parse` and `zone` are in place, they must still reach a wrapped one. The string
- * hooks (`zoneOf`) never see them, so an extension that sets one (`iso`) keeps the fast path.
+ * hooks (`zoneOf`) never see them, so an addon that sets one (`iso`) keeps the fast path.
  */
 describe("creating from a number, a Date or nothing", () => {
   const { parse, zone } = yuga.$;
@@ -70,7 +71,7 @@ describe("creating from a number, a Date or nothing", () => {
   });
 
   it.each(creators)("%s follows the default time zone with iso installed", (_, create) => {
-    // NOTE: Called directly, `yuga.extend` installs once (and the hooks are removed after each test).
+    // NOTE: Called directly on the factory, so every test starts from a factory without the hooks.
     iso(undefined, Yuga, yuga);
     const zoneOf = vi.spyOn(yuga.$, "zoneOf");
 
@@ -85,14 +86,15 @@ describe("creating from a number, a Date or nothing", () => {
   });
 
   it("compares with a Date through a wrapped yuga.$.parse", () => {
-    const zero = yuga(0);
+    const compare = yuga.with(bounds);
+    const zero = compare(0);
 
-    yuga.$.parse = vi.fn<typeof parse>(() => 42);
+    compare.$.parse = vi.fn<typeof parse>(() => 42);
 
     expect(zero.isBefore(new Date(1e12))).toBe(true);
     expect(zero.isAfter(new Date(1e12))).toBe(false);
     expect(zero.isSame(new Date(1e12))).toBe(false);
-    expect(yuga.$.parse).toHaveBeenCalled();
+    expect(compare.$.parse).toHaveBeenCalled();
   });
 
   it("gives a wrapped yuga.$.parse the config of unix seconds", () => {
@@ -107,6 +109,6 @@ describe("creating from a number, a Date or nothing", () => {
     expect(yuga.unix(NaN).isValid()).toBe(false);
     vi.useFakeTimers({ now: 1e12 });
     expect(yuga().valueOf()).toBe(1e12);
-    expect(yuga(0).isBefore(new Date(1))).toBe(true);
+    expect(yuga.with(bounds)(0).isBefore(new Date(1))).toBe(true);
   });
 });

@@ -1,0 +1,46 @@
+import { defineAddon, type yuga, type Addon } from "yugajs";
+import { zoneNames } from "yugajs/addons/zone-names";
+import { format } from "yugajs/addons/format";
+import { weekOfYear, weekYear, yearStartOf } from "../../helpers/week-year.js";
+
+/**
+ * The week of the year in the instance's locale (`w` of `yugajs/addons/weeks`).
+ */
+const localeWeek = ({ $ }: yuga.Factory, instance: yuga.Yuga, locale: yuga.Locale): number =>
+  weekOfYear(instance, $.weekStart(locale), yearStartOf(locale));
+
+type Id = "advancedFormat" | "zoneNames" | "format" | "locales";
+
+/**
+ * Day.js's `advancedFormat` tokens that the core doesn't format (`Q` and `Do` are in the core, `w`,
+ * `ww`, `W` and `WW` in `yugajs/addons/weeks`):
+ *
+ * - `X` Unix seconds, `x` Unix milliseconds.
+ * - `k` `kk` the hour from 1 to 24.
+ * - `wo` the ordinal week of the locale.
+ * - `gggg` the year of the locale's week, `GGGG` the year of the ISO week.
+ * - `z` the short time zone name, `zzz` the long one (always in `en-US`, the `zone-names` addon,
+ *   which this installs).
+ */
+export const advancedFormat: Addon<undefined, Id> = defineAddon<undefined, Id>(
+  (_, __, factory) => {
+    const { $ } = factory;
+
+    $.formatToken("X", ({ $e }) => Math.floor($e / 1e3));
+    $.formatToken("x", ({ $e }) => $e);
+    $.formatToken("k", ({ h }) => h || 24);
+    $.formatToken("kk", ({ h }) => String(h || 24).padStart(2, "0"));
+    // NOTE: Day.js-style locales wrap ordinals in brackets (`[20th]`), the same as `Do`.
+    $.formatToken("wo", (instance, locale) =>
+      String(locale.ordinal(localeWeek(factory, instance, locale), "W")).replace(/^\[|]$/g, "")
+    );
+    $.formatToken("gggg", (instance, locale) =>
+      weekYear(instance, $.weekStart(locale), yearStartOf(locale))
+    );
+    $.formatToken("GGGG", (instance) => weekYear(instance, 1, 4));
+    // NOTE: The time zone's name in `en-US`, the same as Day.js (see `offsetName`).
+    $.formatToken("z", (instance) => (<yuga.Yuga<"zoneNames">>instance).offsetName());
+    $.formatToken("zzz", (instance) => (<yuga.Yuga<"zoneNames">>instance).offsetName("long"));
+  },
+  [zoneNames, format]
+);

@@ -1,17 +1,17 @@
-// cspell:ignore heures heure Stunden dans mois demain hier dernier gestern Wochen
-import {
-  relativeTime,
-  relativeWords,
-  unitWords,
-  type RelativeTimeThreshold,
-} from "@/extension/relative-time/index.js";
-import { Yuga, yuga } from "@/index.js";
+import { format as formatAddon } from "@/addons/format/index.js";
+import { locales } from "@/addons/locales/index.js";
+// cspell:ignore heures heure Stunden dans mois demain hier dernier gestern Wochen hanidec fullwide
+import { relativeTime, type RelativeTimeThreshold } from "@/addons/relative-time/index.js";
+import { relativeWords, unitWords } from "@/helpers/index.js";
+import { wordsOptions } from "@/helpers/relative-words.js";
+import { Yuga, yuga as root } from "@/index.js";
 import dayjs from "dayjs";
 import dayjsRelativeTime from "dayjs/plugin/relativeTime.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { checkRatio } from "./helpers.js";
+import { checkRatio, unreadableValues } from "./helpers.js";
 
-yuga.extend(relativeTime);
+const yuga = root.with(locales, formatAddon, relativeTime);
+const Class = <typeof Yuga>yuga().constructor;
 dayjs.extend(dayjsRelativeTime);
 
 const base = "2024-05-15T10:20:30";
@@ -154,17 +154,27 @@ describe("relativeTime thresholds and rounding", () => {
     expect(relativeWords(measure(30), "en", false, { thresholds: two })).toBe("in a few seconds");
   });
 
-  it("Should use rounding the extension was installed with", () => {
-    relativeTime({ rounding: Math.floor }, Yuga, yuga);
+  it("Should use rounding the addon was installed with", () => {
+    relativeTime({ rounding: Math.floor }, Class, yuga);
 
     try {
       expect(yuga(base).from(yuga(base).add(90, "second"))).toBe("a minute ago");
-      expect(relativeWords(measure(-90), "en")).toBe("a minute ago");
+      expect(relativeWords(measure(-90), "en", undefined, undefined, wordsOptions(yuga))).toBe(
+        "a minute ago"
+      );
     } finally {
-      relativeTime(undefined, Yuga, yuga);
+      relativeTime(undefined, Class, yuga);
     }
 
     expect(yuga(base).from(yuga(base).add(90, "second"))).toBe("2 minutes ago");
+  });
+
+  it("Should have no options for a factory without relativeTime, each factory its own", () => {
+    const floor = root.with([relativeTime, { rounding: Math.floor }]);
+
+    expect(wordsOptions(root)).toEqual({});
+    expect(wordsOptions(floor).rounding).toBe(Math.floor);
+    expect(wordsOptions(yuga).rounding).toBeUndefined();
   });
 
   it("Should end a year-only step with years", () => {
@@ -345,33 +355,37 @@ describe("relativeTime numeric", () => {
   });
 
   it("Should use the numeric relativeTime was installed with", () => {
-    relativeTime({ numeric: "always" }, Yuga, yuga);
+    relativeTime({ numeric: "always" }, Class, yuga);
 
     try {
       expect(at("en").from(later(60, "second"))).toBe("1 minute ago");
       expect(at("en").from(later(60, "second"), { numeric: "auto" })).toBe("a minute ago");
-      expect(relativeWords(() => -60, "en")).toBe("1 minute ago");
-      expect(unitWords("m", 1, false, "en")).toBe("1 minute ago");
+      expect(relativeWords(() => -60, "en", undefined, undefined, wordsOptions(yuga))).toBe(
+        "1 minute ago"
+      );
+      expect(unitWords("m", 1, false, "en", undefined, undefined, wordsOptions(yuga))).toBe(
+        "1 minute ago"
+      );
     } finally {
-      relativeTime(undefined, Yuga, yuga);
+      relativeTime(undefined, Class, yuga);
     }
 
-    relativeTime({ numeric: "auto" }, Yuga, yuga);
+    relativeTime({ numeric: "auto" }, Class, yuga);
 
     try {
       expect(at("fr").from(later(1, "day"))).toBe("hier");
     } finally {
-      relativeTime(undefined, Yuga, yuga);
+      relativeTime(undefined, Class, yuga);
     }
   });
 
   it("Should keep the installed thresholds when a call sets numeric", () => {
-    relativeTime({ thresholds: [{ l: "ss", d: "second" }] }, Yuga, yuga);
+    relativeTime({ thresholds: [{ l: "ss", d: "second" }] }, Class, yuga);
 
     try {
       expect(at("en").from(later(120, "second"), { numeric: "always" })).toBe("120 seconds ago");
     } finally {
-      relativeTime(undefined, Yuga, yuga);
+      relativeTime(undefined, Class, yuga);
     }
   });
 
@@ -508,6 +522,25 @@ describe("relativeTime numeric", () => {
     expect(relativeWords(() => -3, "no-such", false)).toBe("a few seconds ago");
   });
 
+  it("Should have the space before a Japanese unit, whatever the number looks like", () => {
+    // NOTE: WebKit has no space between the number and the unit ("2か月"), the other engines do.
+    for (const [locale, texts] of [
+      ["ja", ["1.5 か月", "1,234 か月", "-1 か月", "2 か月"]],
+      ["ja-u-nu-hanidec", ["一.五 か月", "一,二三四 か月", "-一 か月", "二 か月"]],
+      ["ja-u-nu-fullwide", ["１.５ か月", "１,２３４ か月", "-１ か月", "２ か月"]],
+    ] as const) {
+      yuga(base).locale(locale);
+
+      expect(
+        [1.5, 1234, -1, 2].map((n) => unitWords("MM", n, true, locale, true, "always"))
+      ).toEqual(texts);
+    }
+
+    // NOTE: Chinese has no space in any engine.
+    yuga(base).locale("zh");
+    expect(unitWords("MM", 2, true, "zh", true, "always")).toBe("2个月");
+  });
+
   it("Should give the words of an exact count with unitWords", () => {
     expect(unitWords("mm", 45, false, "en")).toBe("45 minutes ago");
     expect(unitWords("m", 1, true, "en", true)).toBe("a minute");
@@ -539,7 +572,7 @@ describe("relativeTime never throws", () => {
   const expected = start.from(after);
 
   afterEach(() => {
-    relativeTime(undefined, Yuga, yuga);
+    relativeTime(undefined, Class, yuga);
   });
 
   it("Should use the default thresholds and rounding for ones that aren't", () => {
@@ -605,7 +638,7 @@ describe("relativeTime never throws", () => {
     expect(from.from(yuga("2024-05-22"), <never>{ thresholds })).toBe("3 weeks ago");
     expect(from.from(yuga("2024-05-09"), <never>{ thresholds })).toBe("a week ago");
     // NOTE: Installed, and with Intl's words (a locale without its own).
-    relativeTime({ thresholds }, Yuga, yuga);
+    relativeTime({ thresholds }, Class, yuga);
 
     expect(from.from(yuga("2024-05-22"))).toBe("3 weeks ago");
     expect(yuga("2024-05-01").locale("de").from(yuga("2024-05-22"))).toBe("vor 3 Wochen");
@@ -614,8 +647,53 @@ describe("relativeTime never throws", () => {
   });
 
   it("Should use the defaults when installed with ones that aren't", () => {
-    relativeTime(<never>{ thresholds: {}, rounding: 1 }, Yuga, yuga);
+    relativeTime(<never>{ thresholds: {}, rounding: 1 }, Class, yuga);
 
     expect(start.from(after)).toBe(expected);
+  });
+});
+
+describe("relative time with instances of another factory", () => {
+  const first = root.with(relativeTime);
+  const second = root.with(relativeTime);
+
+  it("words the time to an instance of another factory", () => {
+    const from = first("2024-01-01T00:00Z");
+    const other = second("2024-01-03T00:00Z");
+
+    expect(from.to(other)).toBe("in 2 days");
+    expect(from.from(other)).toBe("2 days ago");
+    expect(other.constructor).toBe(second().constructor);
+  });
+});
+
+describe("an argument that can't be read", () => {
+  it("is ignored by the options of from, fromNow, to and toNow", () => {
+    const early = yuga("2024-05-15T10:00:00Z");
+    const other = yuga("2024-05-15T12:00:00Z");
+
+    // NOTE: A function is no options object, it is a truthy `withoutSuffix` as it was.
+    for (const value of unreadableValues() as never[]) {
+      expect(typeof early.fromNow(value)).toBe("string");
+      expect(typeof early.toNow(value)).toBe("string");
+    }
+
+    for (const value of (unreadableValues() as never[]).filter(
+      (item) => typeof item === "object"
+    )) {
+      expect(early.from(other, value)).toBe(early.from(other));
+      expect(early.to(other, value)).toBe(early.to(other));
+    }
+  });
+});
+
+describe("options on a prototype", () => {
+  it("are honoured, the same as own ones", () => {
+    const early = yuga("2024-05-15T10:00:00Z");
+    const other = yuga("2024-05-15T12:00:00Z");
+    const options = Object.create({ withoutSuffix: true });
+
+    expect(early.from(other, options)).toBe(early.from(other, true));
+    expect(early.from(other, options)).not.toBe(early.from(other));
   });
 });

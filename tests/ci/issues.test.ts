@@ -56,8 +56,7 @@ const failure = (test: string, kind: Failure["kind"] = "failed"): Failure => ({
   pipeline: job.pipeline,
 });
 const area = () => "core";
-const exists = (path: string) =>
-  ["src/extension/chronology", "src/plugin/recurrence"].includes(path);
+const exists = (path: string) => ["src/addons/chronology", "src/addons/recurrence"].includes(path);
 const many = (count: number) =>
   Array.from({ length: count }, (_, index) => failure(`test ${String(index).padStart(2, "0")}`));
 
@@ -369,14 +368,14 @@ describe("post", () => {
 });
 
 describe("areaOf", () => {
-  it("should name the extension or plugin a test file tests, or core", () => {
+  it("should name addons for a test file of an addon, or core", () => {
     expect(
       [
         "tests/unit/chronology.test.ts",
         "tests/unit/recurrence.test.ts",
         "tests/unit/diff.test.ts",
       ].map((file) => areaOf(file, exists))
-    ).toEqual(["extension", "plugin", "core"]);
+    ).toEqual(["addons", "addons", "core"]);
   });
 });
 

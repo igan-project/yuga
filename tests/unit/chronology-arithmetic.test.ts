@@ -1,20 +1,19 @@
-// NOTE: The arithmetic calendars of `yugajs/extension/chronology` against Temporal, the
+import { setters } from "@/addons/setters/index.js";
+// NOTE: The arithmetic calendars of `yugajs/addons/chronology` against Temporal, the
 // oracle: every day of three centuries, samples across the whole range of dates, and properties of
 // what moves through months and years (add, set, startOf, endOf, diff) anywhere in the range.
-import { chronology } from "@/extension/chronology/index.js";
-import { dayOfYear } from "@/extension/day-of-year/index.js";
-import { isLeapYear } from "@/extension/is-leap-year/index.js";
-import { yuga } from "@/index.js";
+import { bounds } from "@/addons/bounds/index.js";
+import { chronology } from "@/addons/chronology/index.js";
+import { diff } from "@/addons/diff/index.js";
+import { dayOfYear } from "@/addons/day-of-year/index.js";
+import { isLeapYear } from "@/addons/is-leap-year/index.js";
+import { yuga as base } from "@/index.js";
 import { test } from "@fast-check/vitest";
 import * as fc from "fast-check";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import * as arb from "./arbitraries.js";
 
-beforeAll(() => {
-  yuga.extend(dayOfYear);
-  yuga.extend(isLeapYear);
-  yuga.extend(chronology);
-});
+const yuga = base.with(bounds, dayOfYear, isLeapYear, chronology, diff, setters);
 
 afterEach(() => {
   yuga.chronology("iso8601");
@@ -25,7 +24,7 @@ afterEach(() => {
  * The calendars the extension computes, the others are Temporal's (and the Persian years after
  * 1501, Umm al-Qura's 1300 to 1600).
  */
-const calendars: yuga.Chronology[] = [
+const calendars: base.Chronology[] = [
   "japanese",
   "buddhist",
   "roc",
@@ -43,13 +42,13 @@ const calendars: yuga.Chronology[] = [
 /**
  * The ISO date of days since 1970-01-01 as a Temporal date in a calendar.
  */
-const plainOf = (day: number, calendar: yuga.Chronology) =>
+const plainOf = (day: number, calendar: base.Chronology) =>
   Temporal.PlainDate.from("1970-01-01").add({ days: day }).withCalendar(calendar);
 
 /**
  * What an instance reads of its date, and Temporal's.
  */
-const read = (date: yuga.Yuga) => [
+const read = (date: ReturnType<typeof yuga>) => [
   date.year(),
   date.month(),
   date.date(),
@@ -70,7 +69,7 @@ const expected = (plain: Temporal.PlainDate) => [
 
 /**
  * Whether the tests run in WebKit, whose Temporal differs from V8's and SpiderMonkey's (the same as
- * the extension, and as Calendrical Calculations) and from itself between macOS and Linux: the leap
+ * the addon, and as Calendrical Calculations) and from itself between macOS and Linux: the leap
  * years and the lengths of the months of the Islamic and Persian years before 1 (AH 1 is in 622),
  * Hebrew years (5805 has 354 days on Linux, 355 in the others), the Persian year 1502, and a date
  * months past the end of the range wraps around rather than being out of it. It counts months one
@@ -106,7 +105,7 @@ const zone = fc.oneof(fc.constant(undefined), arb.zone);
  * An instance of an epoch in a time zone (`undefined` is the system's) and a calendar, and the same
  * moment in Temporal.
  */
-const both = (epoch: number, id: string | undefined, calendar: yuga.Chronology) => {
+const both = (epoch: number, id: string | undefined, calendar: base.Chronology) => {
   const date = (id ? yuga.tz(epoch, id) : yuga(epoch)).chronology(calendar);
   const zoned = Temporal.Instant.fromEpochMilliseconds(epoch)
     .toZonedDateTimeISO(id ?? Temporal.Now.timeZoneId())
@@ -238,7 +237,7 @@ describe.each(
     {
       numRuns: 300,
       // NOTE: The earliest date, whose first of the month is out of the range of dates: a date in
-      // the month is valid (here by core's arithmetic, far from the end, and by the extension's,
+      // the month is valid (here by core's arithmetic, far from the end, and by the addon's,
       // at it).
       examples: [
         [-8.64e15, undefined, 115_763, "date"],
@@ -252,7 +251,7 @@ describe.each(
     fc.pre(trusted(zoned) && (!webkit || Math.abs(value) < 100_000));
     const iso = attempt(() => {
       // NOTE: A year and a month are added to the date (clamped, the same as `add`), a date is
-      // added to the first of the month (how the extension reads a wall clock), which is the date
+      // added to the first of the month (how the addon reads a wall clock), which is the date
       // moved by the difference without the first of the month: it is out of the range of dates at
       // its earliest date.
       const plain = zoned
@@ -344,7 +343,7 @@ describe.each(
 /**
  * The date of days since 1970-01-01 in a calendar.
  */
-const dateIn = (day: number, calendar: yuga.Chronology) =>
+const dateIn = (day: number, calendar: base.Chronology) =>
   yuga
     .utc(day * 864e5)
     .chronology(calendar)
@@ -390,7 +389,7 @@ const hebrew = (text: string) => yuga.utc(text).chronology("hebrew");
 const intl = (
   epoch: number,
   locale: string,
-  calendar: yuga.Chronology,
+  calendar: base.Chronology,
   style: "long" | "short",
   day: boolean
 ) => {

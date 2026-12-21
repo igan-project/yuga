@@ -1,13 +1,13 @@
 import customParseFormat from "dayjs/plugin/customParseFormat.js";
 import utc from "dayjs/plugin/utc.js";
 import timezone from "dayjs/plugin/timezone.js";
-import { customParseFormat as yugaCustomParseFormat } from "yugajs/extension/custom-parse-format";
+import { customParseFormat as yugaCustomParseFormat } from "yugajs/addons/custom-parse-format";
 import { describe, test } from "vitest";
-import { plainDateSupport } from "yugajs/extension/plain-date-support";
+import { inputs } from "yugajs/addons/inputs";
 import { batch, compare, dateFns, fixtures, libraries } from "./libraries.js";
 import { jsJoda } from "./js-joda.js";
 
-const { yuga, DateTime, dayjs, moment } = libraries;
+const { yuga: base, DateTime, dayjs, moment } = libraries;
 const { TZDate, fr, fromUnixTime, parse, parseISO, toDate, tz } = dateFns;
 const { date, iso, zone } = fixtures;
 const {
@@ -28,7 +28,7 @@ const ofPattern = (pattern: string, locale = Locale.US) =>
 
 for (const plugin of [customParseFormat, utc, timezone]) dayjs.extend(plugin);
 // NOTE: The same as Day.js, yugajs reads formats with its `custom-parse-format` extension.
-yuga.extend(yugaCustomParseFormat);
+const yuga = base.with(yugaCustomParseFormat);
 
 describe("Parsing", () => {
   test(
@@ -227,14 +227,14 @@ describe("Parsing", () => {
   );
 
   // NOTE: Since #128 Temporal plain dates are read by an extension, without it they are invalid.
-  yuga.extend(plainDateSupport);
+  const plain = yuga.with(inputs);
 
   const plainDate = Temporal.PlainDate.from("2024-05-15");
 
   test(
     "Temporal.PlainDate",
     compare({
-      yugajs: () => yuga(plainDate),
+      yugajs: () => plain(plainDate),
       luxon: () => DateTime.fromObject({ year: 2024, month: 5, day: 15 }),
       // NOTE: The start of the day in the system's time zone, the date-time the others build.
       "js-joda": () =>

@@ -1,18 +1,17 @@
+import { locales } from "@/addons/locales/index.js";
 // cspell:ignore aujourd demain hier mañana
-import { calendar } from "@/extension/calendar/index.js";
-import { localizedFormat } from "@/extension/localized-format/index.js";
-import { yuga } from "@/index.js";
+import { calendar } from "@/addons/calendar/index.js";
+import { localizedFormat } from "@/addons/localized-format/index.js";
+import { yuga as base } from "@/index.js";
 import dayjs from "dayjs";
 import dayjsCalendar from "dayjs/plugin/calendar.js";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { unreadableValues } from "./helpers.js";
 
 dayjs.extend(dayjsCalendar);
 
-beforeAll(() => {
-  // NOTE: Only the expectations use localized formats, `calendar` itself needs none.
-  yuga.extend(calendar);
-  yuga.extend(localizedFormat);
-});
+// NOTE: Only the expectations use localized formats, `calendar` itself needs none.
+const yuga = base.with(locales, calendar, localizedFormat);
 
 afterEach(() => {
   vi.useRealTimers();
@@ -64,11 +63,11 @@ describe("calendar (en, against Day.js)", () => {
     // and the instant, in days, are the oracle of the bucket. The wording is Day.js's.
     const zone = Temporal.Now.timeZoneId();
     for (const day of ["2024-03-10", "2024-03-09", "2024-03-11", "2024-11-03", "2024-11-02"]) {
-      const base = Temporal.PlainDate.from(day).toZonedDateTime(zone);
+      const first = Temporal.PlainDate.from(day).toZonedDateTime(zone);
 
       for (const hours of [-1, 0, 1, 12, 23, 24, 25, 47, 48, 49, 144, 145, 167, 168, 169]) {
         for (const sign of [-1, 1]) {
-          const at = base.add({ hours: sign * hours });
+          const at = first.add({ hours: sign * hours });
 
           for (const ref of [`${day}T12:00:00`, `${day}T00:00:00`, `${day}T23:59:59.999`]) {
             const refStart = Temporal.PlainDateTime.from(ref).toZonedDateTime(zone).startOfDay();
@@ -156,10 +155,10 @@ describe("calendar (en, against Day.js)", () => {
 
     const seen: string[] = [];
     const formats = {
-      sameDay(this: yuga.Yuga, now: yuga.Yuga) {
-        seen.push(now.format());
+      sameDay(this: base.Yuga, now: base.Yuga) {
+        seen.push((<base.Yuga<"format">>now).format());
 
-        return `same ${this.format("HH")}`;
+        return `same ${(<base.Yuga<"format">>this).format("HH")}`;
       },
       nextWeek: "[Next] dddd",
     };
@@ -283,5 +282,42 @@ describe("calendar (other locales)", () => {
     expect(at.add(-1, "day").calendar(reference)).toBe("Yesterday at 9:00 AM");
     // NOTE: The formats argument wins over the locale's.
     expect(at.calendar(reference, { sameDay: "[Now]" })).toBe("Now");
+  });
+});
+
+describe("formats that can't be read", () => {
+  it("are ignored", () => {
+    const at = yuga(reference);
+
+    for (const value of unreadableValues() as never[]) {
+      expect(at.calendar(reference, value)).toBe(at.calendar(reference));
+    }
+  });
+});
+
+describe("formats on a prototype", () => {
+  it("are honoured, the same as own ones", () => {
+    const formats = Object.create({ sameElse: "[proto]" });
+
+    expect(yuga(reference).calendar("2020-01-01", formats)).toBe("proto");
+  });
+});
+
+describe("a calendar format that can't be used", () => {
+  it("gives the invalid date's text for a revoked or throwing function", () => {
+    const { proxy, revoke } = Proxy.revocable(() => "x", {});
+
+    revoke();
+
+    expect(yuga("2020-06-01").calendar("2020-01-01", { sameElse: <never>proxy })).toBe(
+      yuga(NaN).calendar()
+    );
+    expect(
+      yuga("2020-06-01").calendar("2020-01-01", {
+        sameElse() {
+          throw new Error("format");
+        },
+      })
+    ).toBe("Invalid Date");
   });
 });

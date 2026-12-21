@@ -40,15 +40,22 @@ export type Context = {
   /**
    * The instance of epoch milliseconds in a time zone.
    */
-  of: (epoch: number, zone: Zone) => yuga.Yuga;
+  of: (epoch: number, zone: Zone) => yuga.Yuga<"diff" | "bounds" | "format" | "setters">;
   /**
    * Parses a wall clock in a time zone, without a format and with one.
    */
-  parse: (text: string, zone: Zone, format?: string) => yuga.Yuga;
+  parse: (
+    text: string,
+    zone: Zone,
+    format?: string
+  ) => yuga.Yuga<"diff" | "bounds" | "format" | "setters">;
   /**
    * The instance in UTC and back in its time zone (`utc().local()` in the system's).
    */
-  back: (instance: yuga.Yuga, zone: Zone) => yuga.Yuga;
+  back: (
+    instance: yuga.Yuga<"diff" | "bounds" | "format" | "setters">,
+    zone: Zone
+  ) => yuga.Yuga<"diff" | "bounds" | "format" | "setters">;
 };
 
 const instant = (epoch: number): Temporal.Instant => Temporal.Instant.fromEpochMilliseconds(epoch);
@@ -387,7 +394,9 @@ const checkSet = (
   }
 
   expect(instance.set(unit, value).valueOf()).toBe(expected.epochMilliseconds);
-  expect(instance[unit](value).valueOf()).toBe(expected.epochMilliseconds);
+  expect((<yuga.Yuga<"weeks">>(<unknown>instance))[unit](value).valueOf()).toBe(
+    expected.epochMilliseconds
+  );
 };
 
 const diffUnits = ["day", "month", "hour"] as const;

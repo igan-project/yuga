@@ -1,9 +1,11 @@
+import { bounds } from "yugajs/addons/bounds";
+import { format } from "yugajs/addons/format";
 import jalaliday from "jalali-plugin-dayjs";
 import { describe, test } from "vitest";
-import { chronology } from "yugajs/extension/chronology";
+import { chronology } from "yugajs/addons/chronology";
 import { compare, fixtures, libraries } from "./libraries.js";
 
-const { yuga, dayjs } = libraries;
+const { yuga: base, dayjs } = libraries;
 const { date, zone } = fixtures;
 
 // NOTE: yugajs's `chronology` extension against Temporal's `withCalendar` (the same results)
@@ -13,7 +15,7 @@ const { date, zone } = fixtures;
 // Temporal's), an ISO instance only pays a check of its chronology (`$k`, the last one read is
 // cached) when the extension is installed: the ISO benchmarks below (same as `display` and
 // `manipulate` without it) don't move.
-yuga.extend(chronology);
+const yuga = base.with(chronology, bounds, format);
 dayjs.extend(jalaliday);
 
 describe("Calendar systems", () => {

@@ -1,7 +1,10 @@
-import { customParseFormat } from "@/extension/custom-parse-format/index.js";
+import { bounds } from "@/addons/bounds/index.js";
+import { customParseFormat } from "@/addons/custom-parse-format/index.js";
+import { locales as localesAddon } from "@/addons/locales/index.js";
 // cspell:disable -- Month, weekday and meridiem names in other languages.
-import { yuga } from "@/index.js";
-import { en, locale, locales } from "@/locale.js";
+import { type yuga as Types, yuga as base } from "@/index.js";
+import { en, locale as resolve, locales } from "@/addons/locales/registry.js";
+import { format as formatAddon } from "@/addons/format/index.js";
 import dayjs from "dayjs";
 import ar from "dayjs/locale/ar.js";
 import cs from "dayjs/locale/cs.js";
@@ -28,7 +31,11 @@ import "moment/locale/uk.js";
 import { afterEach, describe, expect, it } from "vitest";
 import { checkRatio } from "./helpers.js";
 
-yuga.extend(customParseFormat);
+const yuga = base.with(localesAddon, formatAddon, customParseFormat, bounds);
+
+// NOTE: The module's `locale` with the resolver of the `locales` addon, the one `yuga.locale` passes.
+const locale = (preset?: string | Types.Locale, object?: Types.Locale) =>
+  resolve(yuga.$.resolveLocale, preset, object);
 
 // NOTE: `Do` is a token of Day.js's `advancedFormat` plugin, parsing formats its `customParseFormat`.
 dayjs.extend(advancedFormat);
@@ -38,8 +45,8 @@ moment.locale("en");
 
 afterEach(() => {
   // NOTE: Some tests merge into English, and the nightly run shuffles them: each finds it as it was.
-  locale(en, undefined, true);
-  locale("en");
+  locale(en);
+  yuga.locale("en");
 });
 
 const pad = (value: number) => String(value).padStart(2, "0");
@@ -158,27 +165,31 @@ describe("locale", () => {
     expect(yuga.$.localeOf(instance)).toBe(en);
   });
 
-  it("should get the global locale", () => {
-    expect(locale()).toBe("en");
+  it("should get the locale of a factory", () => {
+    expect(yuga.locale()).toBe("en");
   });
 
-  it("should set the global locale", () => {
-    expect(locale("fr")).toBe("fr");
-    expect(locale()).toBe("fr");
+  it("should set the locale of a factory only", () => {
+    const other = base.with(localesAddon, formatAddon, customParseFormat);
+
+    expect(yuga.locale("fr")).toBe("fr");
+    expect(yuga.locale()).toBe("fr");
+    expect(other.locale()).toBe("en");
+    expect(base.with(localesAddon).locale()).toBe("en");
   });
 
-  it("should only resolve local locales", () => {
-    expect(locale("FR", undefined, true)).toBe("fr");
-    expect(locale()).toBe("en");
+  it("should only resolve with the module's locale", () => {
+    expect(locale("FR")).toBe("fr");
+    expect(yuga.locale()).toBe("en");
     expect(locales["fr"]?.name).toBe("fr");
   });
 
   it("should lowercase names", () => {
-    expect(locale("en-GB", undefined, true)).toBe("en-gb");
+    expect(locale("en-GB")).toBe("en-gb");
     expect(locales["en-gb"]?.name).toBe("en-gb");
   });
 
-  // NOTE: The calendar of a tag is the chronology of `yugajs/extension/chronology`, apart from
+  // NOTE: The calendar of a tag is the chronology of `yugajs/addons/chronology`, apart from
   // the language. Without it the calendar is ignored (only ISO exists), the name has none.
   it.each([
     ["he-u-ca-hebrew", "he"],
@@ -200,16 +211,16 @@ describe("locale", () => {
     ["fr-ca-u-ca-roc", "fr-ca"],
     ["en-x-u", "en-x-u"],
   ])("should take the calendar out of %j, the language %j", (tag, name) => {
-    expect(locale(tag, undefined, true)).toBe(name);
+    expect(locale(tag)).toBe(name);
     // NOTE: Only the name without the calendar is registered.
     expect(locales[tag.toLowerCase()]).toBe(name === tag.toLowerCase() ? locales[name] : undefined);
     expect(new Intl.Locale(name).calendar).toBeUndefined();
     expect(yuga().locale(tag).locale()).toBe(name);
     expect(yuga("2024-05-15", { locale: tag }).locale()).toBe(name);
-    expect(locale(tag)).toBe(name);
+    expect(yuga.locale(tag)).toBe(name);
     // NOTE: The ISO calendar, Gregorian names.
     expect(yuga.utc("2024-05-15").locale(tag).format("YYYY-MM-DD")).toBe("2024-05-15");
-    locale("en");
+    yuga.locale("en");
   });
 
   // NOTE: A locale object is registered under its name as given: `"en-u-ca-hebrew"` was `"en"`,
@@ -218,7 +229,7 @@ describe("locale", () => {
     const english = locales["en"];
     const custom = { ...en, name: "custom", weekdays: [..."ABCDEFG"] };
 
-    expect(locale("en-u-ca-hebrew", custom, true)).toBe("en-u-ca-hebrew");
+    expect(locale("en-u-ca-hebrew", custom)).toBe("en-u-ca-hebrew");
     expect(locales["en"]).toBe(english);
     expect(locales["en-u-ca-hebrew"]).toBe(custom);
     expect(yuga.utc("2024-05-15").format("dddd")).toBe("Wednesday");
@@ -237,34 +248,34 @@ describe("locale", () => {
       (count) => `en-u${"-ab".repeat(count)}-ca-hebrew`,
     ]) {
       checkRatio(
-        (index) => locale(`${tag(1e3)}_${index}`, undefined, true),
-        (index) => locale(`${tag(125)}_${index}`, undefined, true),
+        (index) => locale(`${tag(1e3)}_${index}`),
+        (index) => locale(`${tag(125)}_${index}`),
         24
       );
-      locale(tag(1e5), undefined, true);
+      locale(tag(1e5));
     }
   });
 
   it("should cache resolved locales", () => {
-    locale("de", undefined, true);
+    locale("de");
     const resolved = locales["de"];
 
-    locale("de", undefined, true);
+    locale("de");
     expect(locales["de"]).toBe(resolved);
   });
 
   it.each(["xx", "zz-ZZ", "en_US", "not a tag", "constructor", "__proto__"])(
     "should ignore the unknown locale %j",
     (name) => {
-      expect(locale(name)).toBe("en");
-      expect(locale(name, undefined, true)).toBeNull();
-      expect(locale()).toBe("en");
+      expect(yuga.locale(name)).toBe("en");
+      expect(locale(name)).toBeNull();
+      expect(yuga.locale()).toBe("en");
       expect(Object.keys(locales)).not.toContain(name.toLowerCase());
     }
   );
 
   it("should merge a partial object over the locale of the name", () => {
-    expect(locale("fr", <never>{ weekStart: 3 }, true)).toBe("fr");
+    expect(locale("fr", <never>{ weekStart: 3 })).toBe("fr");
 
     const merged = locales["fr"]!;
 
@@ -275,23 +286,23 @@ describe("locale", () => {
     expect(yuga("2024-05-15").locale("fr").startOf("week").format("YYYY-MM-DD")).toBe("2024-05-15");
 
     // NOTE: Over a registered locale, with the calendar of the name dropped.
-    locale("fr-FR-u-ca-gregory", { weekStart: 2 } as never, true);
+    locale("fr-FR-u-ca-gregory", { weekStart: 2 } as never);
     expect(locales["fr-fr"]!.weekStart).toBe(2);
     expect(locales["fr-fr"]!.months[4]).toBe("mai");
-    expect(locale("fr", { weekStart: 1 } as never, true)).toBe("fr");
+    expect(locale("fr", { weekStart: 1 } as never)).toBe("fr");
     expect(locales["fr"]!.weekStart).toBe(1);
     expect(locales["fr"]!.months[4]).toBe("mai");
-    expect(locale()).toBe("en");
+    expect(yuga.locale()).toBe("en");
   });
 
   it("should keep the name of the locale, whatever the partial's", () => {
-    expect(locale("de", <never>{ name: "fr", custom: 2 }, true)).toBe("de");
+    expect(locale("de", <never>{ name: "fr", custom: 2 })).toBe("de");
     expect(locales["de"]!.name).toBe("de");
     expect(yuga("2024-05-15").locale("de").format("dddd")).toBe("Mittwoch");
   });
 
   it("should merge into a full locale, to be updated or copied after", () => {
-    locale("en", <never>{ custom: { a: 1 } }, true);
+    locale("en", <never>{ custom: { a: 1 } });
 
     const merged = locales["en"]!;
 
@@ -299,7 +310,7 @@ describe("locale", () => {
     expect((<{ custom?: unknown }>merged).custom).toEqual({ a: 1 });
     expect(merged.months[0]).toBe("January");
     expect(Object.keys({ ...merged })).toContain("months");
-    expect(locale(<never>{ ...merged, name: "x-alias" }, undefined, true)).toBe("x-alias");
+    expect(locale(<never>{ ...merged, name: "x-alias" })).toBe("x-alias");
   });
 
   it.each([
@@ -309,14 +320,14 @@ describe("locale", () => {
   ])("should register nothing for a %s, not a plain object", (_, object) => {
     const before = locales["de"];
 
-    expect(locale("de", <never>object, true)).toBeNull();
+    expect(locale("de", <never>object)).toBeNull();
     expect(locales["de"]).toBe(before);
   });
 
   it.each([1, [], "text", true])("should ignore %j over a name", (object) => {
     const before = locales["de"];
 
-    expect(locale("de", object as never, true)).toBeNull();
+    expect(locale("de", object as never)).toBeNull();
     expect(locales["de"]).toBe(before);
   });
 
@@ -331,8 +342,8 @@ describe("locale", () => {
       },
       new Proxy({}, { getPrototypeOf: throwing, get: throwing, ownKeys: throwing }),
     ]) {
-      expect(locale("de", <never>object, true)).toBeNull();
-      expect(locale(<never>object, undefined, true)).toBeNull();
+      expect(locale("de", <never>object)).toBeNull();
+      expect(locale(<never>object)).toBeNull();
     }
 
     expect(locales["de"]).toBe(before);
@@ -344,40 +355,40 @@ describe("locale", () => {
       const before = locales["de"];
       const partial = Object.defineProperty({}, key, { get: throwing, enumerable: true });
 
-      expect(locale("de", <never>partial, true)).toBeNull();
-      expect(locale("de", <never>partial)).toBe("en");
-      expect(locale()).toBe("en");
+      expect(locale("de", <never>partial)).toBeNull();
+      expect(yuga.locale("de", <never>partial)).toBe("en");
+      expect(yuga.locale()).toBe("en");
       expect(locales["de"]).toBe(before);
       expect(yuga("2024-05-15").locale("de").format("MMMM dddd Do A")).toBe("Mai Mittwoch 15 AM");
     }
   );
 
   it("should merge over a locale whose name is inherited", () => {
-    locale(<never>Object.create(yuga.en), undefined, true);
-    expect(locale("en", <never>{ weekStart: 3 }, true)).toBe("en");
+    locale(<never>Object.create(yuga.en));
+    expect(locale("en", <never>{ weekStart: 3 })).toBe("en");
     expect(locales["en"]!.name).toBe("en");
     expect(locales["en"]!.weekStart).toBe(3);
-    locale("en", <never>{ weekStart: 0 }, true);
+    locale("en", <never>{ weekStart: 0 });
   });
 
   it("should register nothing for a partial object over an unknown name", () => {
-    expect(locale("xx", { weekStart: 1 } as never, true)).toBeNull();
+    expect(locale("xx", { weekStart: 1 } as never)).toBeNull();
     expect(locales["xx"]).toBeUndefined();
   });
 
   it("should register locale objects by their name", () => {
     const pirate = { ...en, name: "pirate", months: en.months.map((month) => `${month}, arr`) };
 
-    expect(locale(pirate)).toBe("pirate");
+    expect(yuga.locale(pirate)).toBe("pirate");
     expect(locales["pirate"]).toBe(pirate);
-    expect(locale()).toBe("pirate");
+    expect(yuga.locale()).toBe("pirate");
     expect(yuga("2024-05-15").locale("pirate").format("MMMM")).toBe("May, arr");
   });
 
   it("should register locale objects by their name in lowercase", () => {
     const custom = { ...en, name: "en-GB", weekStart: 3 };
 
-    expect(locale(custom, undefined, true)).toBe("en-gb");
+    expect(locale(custom)).toBe("en-gb");
     expect(locales["en-gb"]).toBe(custom);
     expect(yuga("2024-05-15").locale("en-GB").startOf("week").format("YYYY-MM-DD")).toBe(
       "2024-05-15"
@@ -385,20 +396,20 @@ describe("locale", () => {
     delete locales["en-gb"];
   });
 
-  it("should register locale objects by name and set the global locale", () => {
+  it("should register locale objects by name and set the locale of a factory", () => {
     const custom = { ...en, name: "custom" };
 
-    expect(locale("Custom", custom)).toBe("custom");
+    expect(yuga.locale("Custom", custom)).toBe("custom");
     expect(locales["custom"]).toBe(custom);
-    expect(locale()).toBe("custom");
+    expect(yuga.locale()).toBe("custom");
   });
 
   it("should register locale objects by name, overriding Intl", () => {
     const custom = { ...en, name: "fr-ca", weekStart: 3 };
 
-    expect(locale("fr-CA", custom, true)).toBe("fr-ca");
+    expect(locale("fr-CA", custom)).toBe("fr-ca");
     expect(locales["fr-ca"]).toBe(custom);
-    expect(locale()).toBe("en");
+    expect(yuga.locale()).toBe("en");
   });
 
   it.each([
@@ -411,7 +422,7 @@ describe("locale", () => {
     ["ar", 6],
     ["ar-EG", 6],
   ])("should read the week start of %s from Intl", (name, weekStart) => {
-    expect(locales[locale(name, undefined, true) ?? ""]?.weekStart ?? 0).toBe(weekStart);
+    expect(locales[locale(name) ?? ""]?.weekStart ?? 0).toBe(weekStart);
   });
 
   it.each([
@@ -423,7 +434,7 @@ describe("locale", () => {
     ["ar", 1],
     ["ja", 1],
   ])("should read the year start of %s the same as Moment.js's", (name, yearStart) => {
-    const resolved = locales[locale(name, undefined, true) ?? ""];
+    const resolved = locales[locale(name) ?? ""];
     const data = moment.localeData(name.toLowerCase());
     const [dow, doy] = [data.firstDayOfWeek(), data.firstDayOfYear()];
 
@@ -433,16 +444,16 @@ describe("locale", () => {
   });
 
   it("should use narrow weekday names only when they are distinct", () => {
-    locale("ja", undefined, true);
-    locale("en-US", undefined, true);
+    locale("ja");
+    locale("en-US");
 
     expect(locales["ja"]?.weekdaysMin).toEqual(["日", "月", "火", "水", "木", "金", "土"]);
     expect(locales["en-us"]?.weekdaysMin).toEqual(["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"]);
   });
 
   it("should read the meridiem from Intl, uppercase for A and lowercase for a", () => {
-    locale("en-GB", undefined, true);
-    locale("ar", undefined, true);
+    locale("en-GB");
+    locale("ar");
 
     expect(yuga("2024-05-15 09:00").locale("en-gb").format("A a")).toBe("AM am");
     expect(yuga("2024-05-15 12:00").locale("en-gb").format("A a")).toBe("PM pm");
@@ -451,15 +462,15 @@ describe("locale", () => {
   });
 
   it("should only have ordinal suffixes in English", () => {
-    locale("en-AU", undefined, true);
-    locale("fr", undefined, true);
+    locale("en-AU");
+    locale("fr");
 
     expect(locales["en-au"]?.ordinal(22)).toBe("22nd");
     expect(locales["fr"]?.ordinal(1)).toBe("1");
   });
 
   it("should read the names out of Intl", () => {
-    locale("fr", undefined, true);
+    locale("fr");
 
     expect(locales["fr"]).toMatchObject({
       name: "fr",
@@ -499,7 +510,7 @@ describe("locale", () => {
   });
 
   it("should format with Intl locales", () => {
-    locale("en-US", undefined, true);
+    locale("en-US");
 
     expect(yuga("2024-05-15 13:00").locale("en-us").format("dddd, MMMM Do YYYY h A")).toBe(
       "Wednesday, May 15th 2024 1 PM"
@@ -520,7 +531,7 @@ describe("month names in a date", () => {
     ["cs", "ledna", "leden", undefined, "led"],
     ["uk", "січня", "січень", undefined, "січ."],
   ])("should read the names of %s out of Intl", (name, inDate, standalone, shortInDate, short) => {
-    const resolved = locales[locale(name, undefined, true) ?? ""]!;
+    const resolved = locales[locale(name) ?? ""]!;
 
     expect(resolved.$months?.[0]).toBe(inDate);
     expect(resolved.months[0]).toBe(standalone);
@@ -531,7 +542,7 @@ describe("month names in a date", () => {
   it.each(["en-us", "fr", "de", "ja", "he"])(
     "should only keep the names in a date of %s when they differ (and aren't numbers)",
     (name) => {
-      const resolved = locales[locale(name, undefined, true) ?? ""]!;
+      const resolved = locales[locale(name) ?? ""]!;
 
       expect(resolved.$months).toBeUndefined();
       // NOTE: German's short months in a date have a period (`15. Jan.`), Japanese's are numbers.
@@ -557,7 +568,7 @@ describe("month names in a date", () => {
   );
 
   it("should not spread the names in a date into custom locales", () => {
-    locale("ru", undefined, true);
+    locale("ru");
 
     const custom = { ...locales["ru"]!, name: "custom-ru" };
 
@@ -567,7 +578,7 @@ describe("month names in a date", () => {
 
   it("should use the names in a date a custom locale supplies", () => {
     const months = Array.from({ length: 12 }, (_, index) => `month${index + 1}`);
-    const custom: yuga.Locale = {
+    const custom: Types.Locale = {
       name: "custom-in-date",
       months,
       monthsShort: months.map((name) => name.replace("month", "m")),
@@ -577,7 +588,7 @@ describe("month names in a date", () => {
       ordinal: String,
     };
 
-    yuga.locale(custom, undefined, true);
+    yuga.locale(custom);
 
     const day = yuga("2024-05-15").locale("custom-in-date");
 
@@ -806,7 +817,7 @@ describe("Intl versus Day.js's locale files", () => {
     // (Day.js `AM`).
     ["uk", uk, ["Do MMMM", "MMM", "D MMM", "dddd", "ddd", "A", "a"]],
   ])("should document the differences of %s", (_, dayjsLocale, expected) => {
-    const name = locale(dayjsLocale.name, undefined, true) ?? "";
+    const name = locale(dayjsLocale.name) ?? "";
     const intl = locales[name];
 
     const differences = templates.filter((template) =>
@@ -858,7 +869,7 @@ describe("Intl versus Moment.js's locale files", () => {
     // (`січ.`), Moment.js's ordinal is "1-го" and its meridiem is a time of day (`ночі`).
     ["uk", ["Do MMMM", "MMM", "D MMM", "Do", "A", "a"]],
   ])("should document the differences of %s", (name, expected) => {
-    const intl = locales[locale(name, undefined, true) ?? ""];
+    const intl = locales[locale(name) ?? ""];
 
     const differences = templates.filter((template) =>
       dates.some(
@@ -920,7 +931,7 @@ describe("meridiems in parsing", () => {
       meridiem: (hour: number) => (hour < 6 ? "night" : hour < 12 ? "morning" : "evening"),
     };
 
-    locale(custom, undefined, true);
+    locale(custom);
     expect(yuga("05:00 night", "hh:mm A", "en-periods").format("HH:mm")).toBe("05:00");
     expect(yuga("07:00 evening", "hh:mm A", "en-periods").format("HH:mm")).toBe("19:00");
     delete locales["en-periods"];
@@ -939,5 +950,83 @@ describe("Intl month names", () => {
     expect(yuga("2024-05-15").locale("ja").format("MMM")).toBe("5月");
     expect(yuga("2024-05-15").locale("zh").format("MMMM")).toBe("五月");
     expect(yuga("2024-05-15").locale("ko").format("MMMM")).toBe("5월");
+  });
+});
+
+describe("core without the locales addon", () => {
+  // NOTE: The registry of locales is shared by every factory of the file, each test here reads a tag
+  // no other one builds (a rare language) so what an earlier test built doesn't answer for it.
+
+  it("should have no locale members", () => {
+    expect((<any>base).locale).toBeUndefined();
+    expect((<any>base).locales).toBeUndefined();
+    expect((<any>base).en).toBeUndefined();
+  });
+
+  it("should read an instance with a locale option, without a locale method", () => {
+    const instance = base("2024-05-15", <any>{ locale: "fr" });
+
+    expect(instance.isValid()).toBe(true);
+    expect((<any>instance).locale).toBeUndefined();
+    expect((<any>base("2024-05-15")).locale).toBeUndefined();
+  });
+
+  it("should never throw for what an instance can't resolve", () => {
+    for (const value of ["", " ", "x-y-z-", "en_US", "\u0000", <never>null, <never>1, <never>{}]) {
+      expect(() => base("2024-05-15", <any>{ locale: value })).not.toThrow();
+      expect(base("2024-05-15", <any>{ locale: value }).isValid()).toBe(true);
+    }
+  });
+
+  it("should make the locale of an instance with the addon", () => {
+    const intl = base.with(localesAddon);
+
+    expect(intl("2024-05-15", { locale: "fr" }).locale()).toBe("fr");
+  });
+
+  it("should resolve English and registered locale objects with the addon", () => {
+    const custom = { ...en, name: "without-addon", weekStart: 1 };
+    const intl = base.with(localesAddon, formatAddon, bounds);
+
+    try {
+      expect(intl.locale("en")).toBe("en");
+      expect(intl.locale("EN")).toBe("en");
+      expect(intl.locale("without-addon", custom)).toBe("without-addon");
+      expect(intl.locale()).toBe("without-addon");
+      expect(intl.locale("EN")).toBe("en");
+      expect(intl.locale(custom)).toBe("without-addon");
+      expect(intl.locale("en")).toBe("en");
+      expect(intl("2024-05-15").locale("without-addon").locale()).toBe("without-addon");
+      expect(intl("2024-05-15", { locale: "without-addon" }).startOf("week").format("D")).toBe(
+        "13"
+      );
+    } finally {
+      delete locales["without-addon"];
+    }
+  });
+
+  it("should never throw for what it can't resolve with the addon", () => {
+    const intl = base.with(localesAddon, formatAddon);
+
+    for (const value of ["", " ", "x-y-z-", "en_US", "\u0000", <never>null, <never>1, <never>{}]) {
+      expect(() => intl.locale(value)).not.toThrow();
+      expect(() => intl("2024-05-15").locale(value)).not.toThrow();
+      expect(() => intl("2024-05-15", { locale: value }).format("MMMM")).not.toThrow();
+    }
+  });
+
+  // NOTE: Locales every engine has data for: Chromium's ICU has no Welsh, Basque, Galician or Interlingua, so
+  // `Intl` falls back to English for them there.
+  it("should build the same tags with the addon", () => {
+    const intl = base.with(localesAddon);
+
+    expect(intl.locale("pt")).toBe("pt");
+    expect(intl.locale()).toBe("pt");
+    expect(intl("2024-05-15").locale("ja").locale()).toBe("ja");
+    expect(intl("2024-05-15", { locale: "uk" }).locale()).toBe("uk");
+    // NOTE: Registered locales are shared by every factory, so this uses a tag no other test reads.
+    expect(intl.locale("nl", <never>{ weekStart: 3 })).toBe("nl");
+    expect(locales["nl"]?.weekStart).toBe(3);
+    expect(intl.locale("en")).toBe("en");
   });
 });

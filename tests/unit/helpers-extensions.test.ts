@@ -1,42 +1,31 @@
-import { dayOfYear } from "@/extension/day-of-year/index.js";
-import { isLeapYear } from "@/extension/is-leap-year/index.js";
-import { pluralGetSet } from "@/extension/plural-get-set/index.js";
-import { toArray } from "@/extension/to-array/index.js";
-import { toObject } from "@/extension/to-object/index.js";
-import { weeks } from "@/extension/weeks/index.js";
-import { Yuga, yuga } from "@/index.js";
+import { dayOfYear } from "@/addons/day-of-year/index.js";
+import { isLeapYear } from "@/addons/is-leap-year/index.js";
+import { toArray } from "@/addons/to-array/index.js";
+import { toObject } from "@/addons/to-object/index.js";
+import { weeks } from "@/addons/weeks/index.js";
+import { yuga as base } from "@/index.js";
 import dayjs from "dayjs";
 import dayOfYearPlugin from "dayjs/plugin/dayOfYear.js";
 import isLeapYearPlugin from "dayjs/plugin/isLeapYear.js";
-import isoWeekPlugin from "dayjs/plugin/isoWeek.js";
-import pluralGetSetPlugin from "dayjs/plugin/pluralGetSet.js";
-import quarterOfYear from "dayjs/plugin/quarterOfYear.js";
 import timezone from "dayjs/plugin/timezone.js";
 import toArrayPlugin from "dayjs/plugin/toArray.js";
 import toObjectPlugin from "dayjs/plugin/toObject.js";
 import utc from "dayjs/plugin/utc.js";
 import { describe, expect, it } from "vitest";
 
+const yuga = base.with(weeks, dayOfYear, isLeapYear, toArray, toObject);
+
 dayjs.extend(utc);
 dayjs.extend(timezone);
-dayjs.extend(isoWeekPlugin);
-dayjs.extend(quarterOfYear);
 dayjs.extend(dayOfYearPlugin);
 dayjs.extend(isLeapYearPlugin);
 dayjs.extend(toArrayPlugin);
 dayjs.extend(toObjectPlugin);
-dayjs.extend(pluralGetSetPlugin);
-yuga.extend(weeks);
-yuga.extend(dayOfYear);
-yuga.extend(isLeapYear);
-yuga.extend(toArray);
-yuga.extend(toObject);
-yuga.extend(pluralGetSet);
 
 /**
- * Compares the helper extensions against Day.js's `dayOfYear`, `isLeapYear`, `toArray`, `toObject`
- * and `pluralGetSet` plugins, in leap and common years (centuries included), around the year ends
- * and the DST changes, in the system's time zone ("America/New_York") and others.
+ * Compares the helper extensions against Day.js's `dayOfYear`, `isLeapYear`, `toArray`, and
+ * `toObject` addons, in leap and common years (centuries included), around the year ends and the
+ * DST changes, in the system's time zone ("America/New_York") and others.
  */
 
 const years = [1900, 1999, 2000, 2023, 2024, 2025, 2100];
@@ -62,28 +51,7 @@ const instants = [...wall, ...extra].map(
  */
 const inZone = (epoch: number, zone: string) =>
   Temporal.Instant.fromEpochMilliseconds(epoch).toZonedDateTimeISO(zone);
-/**
- * The locale week of a zoned date in `en`: weeks start on Sunday and the one with January 1st is
- * week 1 (the days of its December are in it), from the date's day of the week and of the year.
- */
-const localeWeek = (zoned: Temporal.ZonedDateTime) => {
-  const sunday = zoned.dayOfYear - (zoned.dayOfWeek % 7);
-  // NOTE: The week's Saturday is in the next year.
-  if (sunday + 6 > zoned.daysInYear) return 1;
-
-  // NOTE: January 1st's day of the week (Sunday is 0) from the date's.
-  const first = ((((zoned.dayOfWeek % 7) - (zoned.dayOfYear - 1)) % 7) + 7) % 7;
-
-  return Math.floor((zoned.dayOfYear - 1 + first) / 7) + 1;
-};
 const zones = ["America/New_York", "UTC", "Asia/Tokyo", "Pacific/Honolulu", "Europe/London"];
-
-// NOTE: Day.js's `week()` needs `weekOfYear` (the locale's week), its ISO week is `isoWeek()`,
-// which is what yugajs's `week()` is.
-const dayjsOf = (date: dayjs.Dayjs, plural: string) =>
-  (date as unknown as Record<string, (value?: number) => number & dayjs.Dayjs>)[
-    plural === "weeks" || plural === "isoWeeks" ? "isoWeek" : plural
-  ]!.bind(date);
 
 describe("dayOfYear", () => {
   for (const value of [...wall, ...extra]) {
@@ -193,69 +161,6 @@ describe("toArray and toObject", () => {
       seconds: 30,
       milliseconds: 40,
     });
-  });
-});
-
-describe("pluralGetSet", () => {
-  const plurals = [
-    "milliseconds",
-    "seconds",
-    "minutes",
-    "hours",
-    "days",
-    "weeks",
-    "isoWeeks",
-    "months",
-    "quarters",
-    "years",
-    "dates",
-  ] as const;
-  for (const value of [
-    "2024-02-29T10:20:30.040",
-    "2025-12-31T23:59:59.999",
-    "2021-01-03T00:00:00",
-  ]) {
-    it(`${value} getters and setters`, () => {
-      for (const plural of plurals) {
-        expect(yuga(value)[plural]()).toBe(dayjsOf(dayjs(value), plural)());
-
-        for (const n of [1, 3, 7, 25]) {
-          expect(yuga(value)[plural](n).format()).toBe(dayjsOf(dayjs(value), plural)(n).format());
-        }
-      }
-    });
-  }
-
-  it("are aliases of the singular methods", () => {
-    expect(Yuga.prototype.hours).toBe(Yuga.prototype.hour);
-    expect(Yuga.prototype.dates).toBe(Yuga.prototype.date);
-    expect(Yuga.prototype.isoWeeks).toBe(Yuga.prototype.isoWeek);
-  });
-
-  it("in other time zones", () => {
-    for (const zone of zones) {
-      const epoch = Temporal.PlainDateTime.from("2024-12-31T23:30:00").toZonedDateTime(
-        Temporal.Now.timeZoneId(),
-        { disambiguation: "compatible" }
-      ).epochMilliseconds;
-      const a = yuga.tz(epoch, zone);
-      const b = inZone(epoch, zone);
-      const expected = {
-        milliseconds: b.millisecond,
-        seconds: b.second,
-        minutes: b.minute,
-        hours: b.hour,
-        days: b.dayOfWeek % 7,
-        weeks: localeWeek(b),
-        isoWeeks: b.weekOfYear!,
-        months: b.month - 1,
-        quarters: Math.ceil(b.month / 3),
-        years: b.year,
-        dates: b.day,
-      };
-
-      for (const plural of plurals) expect(a[plural]()).toBe(expected[plural]);
-    }
   });
 });
 

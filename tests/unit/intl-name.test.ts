@@ -1,30 +1,33 @@
 // cspell:ignore customz
-// NOTE: The locale every extension and plugin gives `Intl` (`yuga.$.intlName`): a custom locale `Intl`
+// NOTE: The locale every addon gives `Intl` (`intlName`): a custom locale `Intl`
 // has no data for is English everywhere, not the host's locale (what `Intl` falls back to for a
 // well-formed tag) in some places and English in others.
-import { businessDays } from "@/extension/business-days/index.js";
-import { chronology } from "@/extension/chronology/index.js";
-import { calendar } from "@/extension/calendar/index.js";
-import { localizedFormat } from "@/extension/localized-format/index.js";
-import { relativeTime } from "@/extension/relative-time/index.js";
-import { yuga } from "@/index.js";
-import { durationFormat } from "@/plugin/duration-format/index.js";
-import { duration } from "@/plugin/duration/index.js";
-import { interval } from "@/plugin/interval/index.js";
-import { parseFormat } from "@/plugin/parse-format/index.js";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { format } from "@/addons/format/index.js";
+import { intlName } from "@/addons/locales/intl-name.js";
+import { businessDays } from "@/addons/business-days/index.js";
+import { chronology } from "@/addons/chronology/index.js";
+import { calendar } from "@/addons/calendar/index.js";
+import { localizedFormat } from "@/addons/localized-format/index.js";
+import { relativeTime } from "@/addons/relative-time/index.js";
+import { yuga as base } from "@/index.js";
+import { durationFormat } from "@/addons/duration-format/index.js";
+import { duration } from "@/addons/duration/index.js";
+import { interval } from "@/addons/interval/index.js";
+import { parseFormat } from "@/addons/parse-format/index.js";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-beforeAll(() => {
-  yuga.extend(businessDays);
-  yuga.extend(chronology);
-  yuga.extend(calendar);
-  yuga.extend(localizedFormat);
-  yuga.extend(relativeTime);
-  yuga.plug(duration);
-  yuga.plug(durationFormat);
-  yuga.plug(interval);
-  yuga.plug(parseFormat);
-});
+const yuga = base.with(
+  format,
+  businessDays,
+  chronology,
+  calendar,
+  localizedFormat,
+  relativeTime,
+  duration,
+  durationFormat,
+  interval,
+  parseFormat
+);
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -76,15 +79,15 @@ const custom = (prefix: "custom" | "x_"): string => {
   return name;
 };
 
-describe("yuga.$.intlName", () => {
+describe("intlName", () => {
   it("should be the name when Intl has data for it, otherwise en", () => {
-    expect(yuga.$.intlName("fr")).toBe("fr");
-    expect(yuga.$.intlName("en-gb")).toBe("en-gb");
-    expect(yuga.$.intlName("fa-IR-u-ca-persian")).toBe("fa-IR-u-ca-persian");
-    expect(yuga.$.intlName("en")).toBe("en");
-    expect(yuga.$.intlName("custom")).toBe("en");
-    expect(yuga.$.intlName("x_y")).toBe("en");
-    expect(yuga.$.intlName("")).toBe("en");
+    expect(intlName("fr")).toBe("fr");
+    expect(intlName("en-gb")).toBe("en-gb");
+    expect(intlName("fa-IR-u-ca-persian")).toBe("fa-IR-u-ca-persian");
+    expect(intlName("en")).toBe("en");
+    expect(intlName("custom")).toBe("en");
+    expect(intlName("x_y")).toBe("en");
+    expect(intlName("")).toBe("en");
   });
 
   it("should still build locales out of Intl, and not the ones it has no data for", () => {
@@ -96,13 +99,13 @@ describe("yuga.$.intlName", () => {
   it("should check the data of the constructor it is given", () => {
     const none = { supportedLocalesOf: (): string[] => [] };
 
-    expect(yuga.$.intlName("fr", none)).toBe("en");
-    expect(yuga.$.intlName("fr", Intl.NumberFormat)).toBe("fr");
-    expect(yuga.$.intlName("custom", Intl.RelativeTimeFormat)).toBe("en");
+    expect(intlName("fr", none)).toBe("en");
+    expect(intlName("fr", Intl.NumberFormat)).toBe("fr");
+    expect(intlName("custom", Intl.RelativeTimeFormat)).toBe("en");
   });
 });
 
-describe("a custom locale in every extension and plugin", () => {
+describe("a custom locale in every addon", () => {
   for (const prefix of <const>["custom", "x_"]) {
     it(`should give Intl en, not ${prefix}`, () => {
       const date = yuga.utc("2024-05-15T10:20");

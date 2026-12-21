@@ -1,5 +1,7 @@
-import { round } from "@/extension/round/index.js";
-import { yuga } from "@/index.js";
+import { format } from "@/addons/format/index.js";
+import { locales } from "@/addons/locales/index.js";
+import { round } from "@/addons/round/index.js";
+import { yuga as base, type yuga as yugaType } from "@/index.js";
 import { test } from "@fast-check/vitest";
 import dayjs from "dayjs";
 import utc from "dayjs/plugin/utc.js";
@@ -8,9 +10,9 @@ import * as fc from "fast-check";
 import moment from "moment";
 // @ts-expect-error -- Vite's `?raw` text import has no types here.
 import momentRound from "moment-round/src/moment-round.js?raw";
-import { beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import * as arb from "./arbitraries.js";
-import { temporalCache, zoned } from "./helpers.js";
+import { temporalCache } from "./helpers.js";
 
 dayjs.extend(utc);
 dayjs.extend(roundPlugin);
@@ -20,9 +22,9 @@ dayjs.extend(roundPlugin);
 // script is run here with the Moment.js the tests import.
 new Function("require", <string>momentRound)(() => moment);
 
-beforeAll(() => {
-  yuga.extend(round);
-});
+const yuga = base.with(locales, format, round);
+const zoned = (wall: string, zone: string) =>
+  yuga(Temporal.PlainDateTime.from(wall).toZonedDateTime(zone));
 
 /**
  * The directions of `round` and Temporal's rounding modes they are.
@@ -61,7 +63,7 @@ const unitAndIncrement = fc
  * and rounds to one of them.
  */
 const temporal = (
-  instance: yuga.Yuga,
+  instance: yugaType.Yuga,
   smallestUnit: string,
   roundingIncrement: number,
   roundingMode: string,
@@ -90,7 +92,7 @@ const temporal = (
 /**
  * Checks a rounded instance against Temporal's (`temporal`).
  */
-const expectTemporal = (rounded: yuga.Yuga, expected: number | [number, number]) => {
+const expectTemporal = (rounded: yugaType.Yuga, expected: number | [number, number]) => {
   if (typeof expected === "number") expect(+rounded).toBe(expected);
   else expect(expected).toContain(+rounded);
 };
@@ -121,7 +123,7 @@ const nearTransition = (zone: string) =>
  * (checked against it above), which doesn't keep this order: on Chatham's spring forward (02:45 to
  * 03:45) the floor of 03:45 to the hour is 03:00, skipped, so 04:00.
  */
-const expectBetween = (instance: yuga.Yuga, unit: yuga.Unit | "isoWeek") => {
+const expectBetween = (instance: yugaType.Yuga<"round">, unit: yugaType.Unit | "isoWeek") => {
   const floor = +instance.floor(unit);
   const ceil = +instance.ceil(unit);
 
@@ -395,7 +397,7 @@ describe("round", () => {
       for (const value of [0n, Symbol(), Object.create(null), Temporal.Now.instant(), null])
         expect(date.round(<never>value, <never>true).isValid()).toBe(false);
       expect(date.round(<never>Symbol()).isValid()).toBe(false);
-      expect((<(...args: unknown[]) => yuga.Yuga>date.round).call(date).isValid()).toBe(false);
+      expect((<(...args: unknown[]) => yugaType.Yuga>date.round).call(date).isValid()).toBe(false);
       expect(date.ceil(1, <never>Symbol()).isValid()).toBe(false);
       expect(date.round(Number.NaN, "hour").isValid()).toBe(false);
       expect(date.round(1n as never, "hour").format("HH:mm")).toBe("10:00");

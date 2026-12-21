@@ -1,9 +1,9 @@
 import moment from "moment-business-days";
 import { describe, test } from "vitest";
-import { businessDays } from "yugajs/extension/business-days";
+import { businessDays } from "yugajs/addons/business-days";
 import { compare, libraries } from "./libraries.js";
 
-const { yuga } = libraries;
+const { yuga: base } = libraries;
 
 // NOTE: yugajs's `business-days` extension against `moment-business-days`, which steps a day at a
 // time (a thousand days is a thousand `add`s and `isBusinessDay`s). yugajs counts whole weeks and
@@ -12,7 +12,7 @@ const holidays = Array.from({ length: 30 }, (_, at) =>
   new Date(Date.UTC(2024 + Math.floor(at / 10), at % 10, 10 + (at % 7))).toISOString().slice(0, 10)
 );
 
-yuga.extend(businessDays, { workingDays: [1, 2, 3, 4, 5], holidays });
+const yuga = base.with([businessDays, { workingDays: [1, 2, 3, 4, 5], holidays }]);
 moment.updateLocale("en", { holidays, holidayFormat: "YYYY-MM-DD" });
 
 // NOTE: The second argument, a signed result, isn't in its types.

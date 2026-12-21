@@ -15,20 +15,25 @@
   <a href="LICENSE"><img src="https://img.shields.io/npm/l/yugajs" alt="MIT license"></a>
 </p>
 
-yuga is a modern date and time API on the native [`Temporal`](https://tc39.es/proposal-temporal/) API, drawing on [Day.js](https://day.js.org), [Luxon](https://moment.github.io/luxon/), [date-fns](https://date-fns.org) and [rrule](https://github.com/jkbrzt/rrule), with time zones and every `Intl` locale built in. Its core calls are Day.js-compatible, so most Day.js code moves over with few changes (the [differences](https://yuga.igan.dev/about/dayjs-parity/) are documented). Immutable, ESM only.
+yuga is a modern date and time API on the native [`Temporal`](https://tc39.es/proposal-temporal/) API, drawing on [Day.js](https://day.js.org), [Luxon](https://moment.github.io/luxon/), [date-fns](https://date-fns.org) and [rrule](https://github.com/jkbrzt/rrule), with time zones built in and every `Intl` locale through the `locales` addon. Its calls are Day.js-compatible, so most Day.js code moves over with few changes (the [differences](https://yuga.igan.dev/about/dayjs-parity/) are documented), and the [codemod](codemod/README.md) writes the factory with the addons for Day.js's API. Core keeps only the engine, every other part is an addon you install. Immutable, ESM only.
 
 ```sh
 pnpm add yugajs
 ```
 
 ```ts
-import { yuga } from "yugajs";
+import { yuga as base } from "yugajs";
+import { format } from "yugajs/addons";
+
+// Core is the engine (zones, ISO parsing, add, getters). `format`, `startOf`, `diff` and the rest
+// of Day.js's API are addons: `base.with(...)` makes a factory with the ones you use.
+const yuga = base.with(format);
 
 yuga("2024-01-31").add(1, "month").format("dddd, MMMM D"); // "Thursday, February 29"
 yuga().tz("Asia/Tokyo").locale("fr").format("dddd D MMMM, HH:mm");
 ```
 
-[Try it in your browser](https://yuga.igan.dev/playground/), with every plugin and extension loaded.
+[Try it in your browser](https://yuga.igan.dev/playground/), with every addon loaded.
 
 **Why not just use Temporal?** Temporal has no format tokens, throws on loose strings, and its only start of a unit is `startOfDay()`. yuga adds those, makes calendars and durations easier to work with, and stays Day.js-compatible in its core, so moving from Day.js takes far less work than a rewrite. [More on when each fits](https://yuga.igan.dev/about/why-not-temporal/).
 
@@ -40,9 +45,11 @@ Day.js's `timezone` plugin carries one offset on the instance, so arithmetic tha
 import dayjs from "dayjs";
 import utc from "dayjs/plugin/utc.js";
 import timezone from "dayjs/plugin/timezone.js";
-import { yuga } from "yugajs";
+import { yuga as base } from "yugajs";
+import { bounds, format } from "yugajs/addons";
 
 dayjs.extend(utc).extend(timezone); // yuga has time zones in core
+const yuga = base.with(bounds, format);
 
 const f = "YYYY-MM-DD HH:mm Z";
 
@@ -67,11 +74,11 @@ The rest of the differences, each on purpose, are on the [Day.js parity](https:/
 
 ## Cost
 
-Brotli size of a typical import (a zoned `add` and `format`), each bundled and minified with Rolldown for the browser, except yuga's core, which is the published `dist/index.js` (~9 kB):
+Brotli size of a typical import (a zoned `add` and `format`), each bundled and minified with Rolldown for the browser, except yuga's, which is core with the `format` and `locales` addons from the published `dist` (~8 kB; core alone ~5.7 kB):
 
 |                                    | Brotli                            | Needs a Temporal polyfill      | Time zones built in   | Immutable           |
 | ---------------------------------- | --------------------------------- | ------------------------------ | --------------------- | ------------------- |
-| yuga                               | ~9 kB                             | Only without native `Temporal` | Yes                   | Yes                 |
+| yuga                               | ~8 kB                             | Only without native `Temporal` | Yes                   | Yes                 |
 | Day.js (core + `utc` + `timezone`) | ~4 kB (core alone ~3 kB)          | No                             | Plugins, over `Intl`  | Yes                 |
 | date-fns (`format`, `addDays`)     | ~5 kB (~6 kB with `@date-fns/tz`) | No                             | Add-on `@date-fns/tz` | Yes (plain `Date`s) |
 | Luxon (`DateTime`)                 | ~20 kB                            | No                             | Yes, over `Intl`      | Yes                 |
@@ -87,7 +94,7 @@ import "temporal-polyfill/global"; // defines globalThis.Temporal only when it's
 import { yuga } from "yugajs";
 ```
 
-Locales built from a language tag also read `Intl.Locale#getWeekInfo`, which is older than `Temporal` everywhere except Firefox, where it needs 153 (Node.js 24, Chrome 130, Safari 17). `temporal-polyfill` is needed in every browser before Temporal and in Node.js below 26, and is safe to always load. `@formatjs/intl-locale` is only for `getWeekInfo` (Firefox 139 to 152, language-tag locales), and the `Intl.DurationFormat` polyfill is optional (older browsers get `format()` output from the duration-format plugin). CI tests the latest Chromium, Firefox and WebKit through Playwright. See [Install](https://yuga.igan.dev/start/install/#requirements) for its polyfill.
+Locales built from a language tag also read `Intl.Locale#getWeekInfo`, which is older than `Temporal` everywhere except Firefox, where it needs 153 (Node.js 24, Chrome 130, Safari 17). `temporal-polyfill` is needed in every browser before Temporal and in Node.js below 26, and is safe to always load. `@formatjs/intl-locale` is only for `getWeekInfo` (Firefox 139 to 152, language-tag locales), and the `Intl.DurationFormat` polyfill is optional (older browsers get `format()` output from the duration-format addon). CI tests the latest Chromium, Firefox and WebKit through Playwright. See [Install](https://yuga.igan.dev/start/install/#requirements) for its polyfill.
 
 [Start here](https://yuga.igan.dev/start/install/), or [move from Day.js](https://yuga.igan.dev/migrate/from-dayjs/). Every push's tests, benchmarks and bundle size are on [vitest.igan.dev/yuga](https://vitest.igan.dev/yuga/). To help, see [CONTRIBUTING.md](CONTRIBUTING.md). If yuga saved you from a DST bug, a ⭐ helps others find it.
 

@@ -1,12 +1,15 @@
-import { yuga } from "@/index.js";
-import { parseZone } from "@/plugin/parse-zone/index.js";
+import { format } from "@/addons/format/index.js";
+import { lenientParse } from "@/addons/lenient-parse/index.js";
+import { rfc2822 } from "@/addons/rfc2822/index.js";
+import { yuga as base } from "@/index.js";
+import { parseZone } from "@/addons/parse-zone/index.js";
 import { test } from "@fast-check/vitest";
 import * as fc from "fast-check";
 import moment from "moment";
 import { describe, expect, it } from "vitest";
 import { checkRatio } from "./helpers.js";
 
-yuga.plug(parseZone);
+const yuga = base.with(parseZone, rfc2822, format);
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -109,7 +112,7 @@ describe("RFC 2822 parsing", () => {
   });
 
   it("should read the zones", () => {
-    const base = "Mon, 01 Jan 2024 10:00:00";
+    const stamp = "Mon, 01 Jan 2024 10:00:00";
 
     for (const [zone, offset] of [
       ["UT", 0],
@@ -132,10 +135,10 @@ describe("RFC 2822 parsing", () => {
       ["M", 0],
       ["k", 0],
     ] as const) {
-      const instance = yuga(`${base} ${zone}`);
+      const instance = yuga(`${stamp} ${zone}`);
 
       expect([zone, instance.valueOf()]).toEqual([zone, Date.UTC(2024, 0, 1, 10) - offset * 6e4]);
-      expect([zone, yuga.parseZone(`${base} ${zone}`).utcOffset()]).toEqual([zone, offset]);
+      expect([zone, yuga.parseZone(`${stamp} ${zone}`).utcOffset()]).toEqual([zone, offset]);
     }
   });
 
@@ -230,9 +233,13 @@ describe("RFC 2822 parsing", () => {
   it("should leave ISO 8601 and the other strings alone", () => {
     expect(yuga("2024-01-01T10:00:00Z").valueOf()).toBe(Date.UTC(2024, 0, 1, 10));
     expect(yuga("2024-01-01T10:00:00+02:00").valueOf()).toBe(Date.UTC(2024, 0, 1, 8));
-    // NOTE: Not RFC 2822 (a long date), `Date` reads them.
-    expect(yuga("January 1, 2024 10:00:00 GMT").valueOf()).toBe(Date.UTC(2024, 0, 1, 10));
-    expect(yuga("Mon Jan 01 2024 10:00:00 GMT+0530").valueOf()).toBe(Date.UTC(2024, 0, 1, 4, 30));
+    // NOTE: Not RFC 2822 (a long date), `lenientParse` reads them as `Date` does.
+    const lenient = base.with(parseZone, rfc2822, lenientParse);
+
+    expect(lenient("January 1, 2024 10:00:00 GMT").valueOf()).toBe(Date.UTC(2024, 0, 1, 10));
+    expect(lenient("Mon Jan 01 2024 10:00:00 GMT+0530").valueOf()).toBe(
+      Date.UTC(2024, 0, 1, 4, 30)
+    );
   });
 
   it("should read long runs of whitespace in linear time", () => {
@@ -254,5 +261,19 @@ describe("RFC 2822 parsing", () => {
       );
       yuga(input(5e4));
     }
+  });
+});
+
+describe("The rfc2822 addon", () => {
+  it("should read ISO strings the same on a factory without it", () => {
+    expect(base("2024-05-15T10:20:30Z").valueOf()).toBe(yuga("2024-05-15T10:20:30Z").valueOf());
+  });
+
+  it("should read an RFC 2822 date and its offset with the addon", () => {
+    const date = yuga("Wed, 15 May 2024 10:20:30 +0200");
+
+    expect(date.valueOf()).toBe(Date.UTC(2024, 4, 15, 8, 20, 30));
+    expect(date.isValid()).toBe(true);
+    expect(yuga("Tue, 15 May 2024 10:20:30 +0200").isValid()).toBe(false);
   });
 });

@@ -1,6 +1,7 @@
 import { appendFileSync } from "node:fs";
 import type { API, Collection, ASTPath, FileInfo, JSCodeshift } from "jscodeshift";
 import { links, plugins, types } from "./mapping.ts";
+import { isAbsoluteSpecifier, specifierOf, type Install } from "./module.ts";
 
 /**
  * The jscodeshift transform: Day.js to yugajs.
@@ -25,15 +26,25 @@ const localeSource = /^dayjs\/(?:esm\/)?locale\/[\w-]+(?:\.js)?$/;
 
 const replacedBy = (plugin: string): string => {
   const mapping = plugins[plugin];
-  return mapping && (mapping.kind === "extension" || mapping.kind === "plugin")
-    ? `import { ${mapping.name} } from "yugajs/${mapping.kind}/${mapping.path}" and install it with yuga.${mapping.kind === "extension" ? "extend" : "plug"}()`
+  return mapping && mapping.kind === "addon"
+    ? `import { ${mapping.name} } from "yugajs/addons" and install it in the configured module with base.with()`
     : "yuga has it in core";
 };
 
-const importType = (name: string): string | undefined => {
+/**
+ * `Yuga` comes from the configured module (the type of its factory, with the methods of the addons
+ * it installs), the other types from yugajs.
+ */
+const isModuleType = (entry: { name: string }): boolean => entry.name === "Yuga";
+
+/**
+ * The `import("…")` type of a Day.js type: `Yuga` from the configured module (`source`, it has the
+ * addons' methods), the others from yugajs.
+ */
+const importType = (name: string, source: string): string | undefined => {
   const type = types[name];
   return (
-    type && (type.top ? `import("yugajs").${type.name}` : `import("yugajs").yuga.${type.name}`)
+    type && (type.top ? `import("${source}").${type.name}` : `import("yugajs").yuga.${type.name}`)
   );
 };
 
@@ -56,7 +67,7 @@ interface Wanted {
 export default function transform(
   file: FileInfo,
   api: API,
-  options: { log?: string } = {}
+  options: { log?: string; module?: string; collect?: Install[] } = {}
 ): string | undefined {
   // NOTE: Cheap exit, most files in a codebase have nothing to do with Day.js.
   if (!file.source.includes("dayjs")) {
@@ -69,6 +80,9 @@ export default function transform(
     : api.jscodeshift.withParser("tsx");
   const root = j(file.source);
   let changed = false;
+  // NOTE: Where the file imports `yuga` from: the configured module, or yugajs when there is none.
+  const yugaSource =
+    options.module === undefined ? "yugajs" : specifierOf(file.path, options.module);
 
   // --- Helpers ------------------------------------------------------------------------------
 
@@ -316,6 +330,10 @@ export default function transform(
     return j.identifier(ns);
   };
 
+  // NOTE: The namespace of the types (`yuga.Parsable`): the factory with no module, where it is also
+  // the type namespace, else yugajs's, a configured module's `yuga` is a value only.
+  const namespaceId = (): Node => (yugaSource === "yugajs" ? yugaId() : want("yugajs", "yuga"));
+
   // --- 3. Types -------------------------------------------------------------------------------
 
   const typeNode = (name: string): Node | undefined => {
@@ -325,7 +343,7 @@ export default function transform(
     }
     return type.top
       ? want("yugajs", type.name)
-      : j.tsQualifiedName(yugaId(), j.identifier(type.name));
+      : j.tsQualifiedName(namespaceId(), j.identifier(type.name));
   };
 
   // `import type { Dayjs, ConfigType } from "dayjs"` and `import { Duration } from "dayjs/plugin/duration"`.
@@ -375,7 +393,7 @@ export default function transform(
       ) {
         parent.expression = type.top
           ? want("yugajs", type.name)
-          : j.memberExpression(yugaId(), j.identifier(type.name));
+          : j.memberExpression(namespaceId(), j.identifier(type.name));
       } else if (
         parent.type === "ExportSpecifier" &&
         parent.local === path.node &&
@@ -473,9 +491,12 @@ export default function transform(
       .size();
 
   // `ns.default` of a namespace import or `require("dayjs").default` is the factory itself.
-  const unwrapDefault = (name: string, declaring: unknown): void => {
+  const unwrapDefault = (name: string, declaring: typeof programScope): void => {
     root
-      .find(j.MemberExpression, { object: { type: "Identifier", name }, computed: false } as Node)
+      .find(j.MemberExpression, {
+        object: { type: "Identifier", name },
+        computed: false,
+      } as Node)
       .filter(
         (path) =>
           (path.node as Node).property.name === "default" && path.scope.lookup(name) === declaring
@@ -512,7 +533,7 @@ export default function transform(
       });
     }
     path.node.init = j.memberExpression(
-      j.callExpression(j.identifier("require"), [j.stringLiteral("yugajs")]),
+      j.callExpression(j.identifier("require"), [j.stringLiteral(yugaSource)]),
       j.identifier("yuga")
     );
     flag(path, "esm-only", esmOnly, esmOnlyLink);
@@ -530,10 +551,11 @@ export default function transform(
         flag(path, "type", `no yuga type for this import("dayjs") type, see yuga.Yuga.`, diffs);
         return;
       }
+      const source = type.top ? yugaSource : "yugajs";
       if (argument.type === "TSLiteralType") {
-        argument.literal = j.stringLiteral("yugajs");
+        argument.literal = j.stringLiteral(source);
       } else {
-        (path.node as Node).argument = j.stringLiteral("yugajs");
+        (path.node as Node).argument = j.stringLiteral(source);
       }
       (path.node as Node).qualifier = type.top
         ? j.identifier(type.name)
@@ -549,7 +571,7 @@ export default function transform(
     node.comments = node.comments.map((comment: Node) => {
       const value: string = comment.value.replaceAll(
         new RegExp(jsdocImport.source, "g"),
-        (match: string) => importType(/\.(\w+)$/.exec(match)![1]!) ?? match
+        (match: string) => importType(/\.(\w+)$/.exec(match)![1]!, yugaSource) ?? match
       );
       if (value === comment.value) {
         return comment;
@@ -567,7 +589,7 @@ export default function transform(
       flag(
         path,
         "augmentation",
-        'augment yuga instead: declare module "yugajs" { namespace yuga { interface Yuga { … } } }.',
+        'move it to an addon (`defineAddon<Config, "id">` with its types in `yuga.AddonKinds`, installed with `yuga.with`), or patch yuga with `yuga.augment` and type it: declare module "yugajs" { namespace yuga { interface YugaMembers<Ids extends string = never> { … } } }.',
         diffs
       );
     });
@@ -614,7 +636,10 @@ export default function transform(
   // The business-days plugins of Day.js (`dayjs-business-days2`) call it `prevBusinessDay`, yuga's
   // `previousBusinessDay` matches the recurrence plugin's `previous`.
   root
-    .find(j.MemberExpression, { property: { name: "prevBusinessDay" }, computed: false } as Node)
+    .find(j.MemberExpression, {
+      property: { name: "prevBusinessDay" },
+      computed: false,
+    } as Node)
     .forEach((path) => {
       path.node.property = j.identifier("previousBusinessDay");
       changed = true;
@@ -623,7 +648,10 @@ export default function transform(
   // `dayjs.isDayjs` is `yuga.isYuga`.
   if (root$ !== undefined) {
     root
-      .find(j.MemberExpression, { property: { name: "isDayjs" }, computed: false } as Node)
+      .find(j.MemberExpression, {
+        property: { name: "isDayjs" },
+        computed: false,
+      } as Node)
       .forEach((path) => {
         if (path.node.object.type === "Identifier" && path.node.object.name === root$) {
           path.node.property = j.identifier("isYuga");
@@ -670,52 +698,119 @@ export default function transform(
       : undefined;
   };
 
-  const chainOf = (calls: [string, Node[]][]): Node => {
-    let expression: Node = yugaId();
-    for (const [method, args] of calls) {
-      expression = j.callExpression(j.memberExpression(expression, j.identifier(method)), args);
-    }
-    return expression;
-  };
-
   /**
    * Notes with no statement left to hold them: they go to the yugajs import.
    */
-  const deferred: [number | undefined, string, string, string][] = [];
+  type Note = [number | undefined, string, string, string];
+  const deferred: Note[] = [];
+  const printed = (node: Node): string => j(node).toSource({ quote: "double" });
+  const squeezed = (node: Node): string => printed(node).replaceAll(/\s+/g, " ");
+  const start = options.collect?.length ?? 0;
+
+  /**
+   * An addon the code needs without a plugin for it: what Day.js has in its core and yugajs doesn't
+   * (`diff`, locales of any tag, zone names).
+   */
+  const need = (addon: string, line: number): void => {
+    options.collect?.push({ file: file.path, line, conditional: false, addon, needed: true });
+  };
+
+  /**
+   * Moves what an `extend` chain installs to the module (`options.collect`), the notes about it are
+   * pushed to `notes`.
+   */
+  const consume = (calls: Node[][], line: number, conditional: boolean, notes: Note[]): void => {
+    const install = (rest: Partial<Install>): void => {
+      options.collect?.push({
+        file: file.path,
+        line,
+        conditional,
+        ...rest,
+      });
+    };
+    for (const args of calls) {
+      const [argument, config] = args;
+      if (argument === undefined) {
+        continue;
+      }
+      const inline = isRequire(argument);
+      const binding =
+        argument?.type === "Identifier"
+          ? pluginBindings.get(argument.name)
+          : inline === undefined
+            ? undefined
+            : pluginSource.exec(inline)?.[1];
+      const mapping = binding ? plugins[binding] : undefined;
+      // NOTE: Day.js's `timezone` plugin names the zones (`offsetName`, the `z` token), in yugajs they are
+      // the `zoneNames` addon's.
+      if (binding === "timezone") {
+        install({ addon: "zoneNames" });
+      }
+      if (mapping?.kind === "core") {
+        if (config) {
+          notes.push([
+            line,
+            "plugin-config",
+            `the config of ${binding} was dropped, it's in yuga's core: check it by hand.`,
+            links.plugins,
+          ]);
+        }
+        continue;
+      }
+      if (mapping && mapping.kind === "addon") {
+        install({ addon: mapping.name, config: config && printed(config) });
+        if (config) {
+          notes.push([
+            line,
+            "plugin-config",
+            `check the config of ${mapping.name}, yuga's may differ from Day.js's option.`,
+            links.plugins,
+          ]);
+        }
+        continue;
+      }
+      // An unsupported or custom plugin: it has no addon, the module gets a TODO.
+      const given = config ? ` with the config \`${squeezed(config).slice(0, 60)}\`` : "";
+      if (binding) {
+        install({ skipped: `dayjs/plugin/${binding}${given}` });
+        notes.push([
+          line,
+          "plugin-unsupported",
+          `dayjs/plugin/${binding} has no yuga equivalent.`,
+          links.plugins,
+        ]);
+      } else {
+        install({ skipped: `the plugin \`${squeezed(argument).slice(0, 60)}\`${given}` });
+        notes.push([
+          line,
+          "extend-custom",
+          "a custom Day.js plugin reaches into Day.js's internals ($d, $utils), port it to a yuga addon (`defineAddon`, see yuga.$).",
+          links.internals,
+        ]);
+      }
+    }
+    if (conditional) {
+      notes.push([
+        line,
+        "extend-conditional",
+        "this extend was in a block and is now unconditional, in the configured module: check it by hand.",
+        links.plugins,
+      ]);
+    }
+  };
+
   const handleBody = (path: Path): void => {
-    const body: Node[] = path.node.body;
+    const key = path.node.type === "SwitchCase" ? "consequent" : "body";
+    const body: Node[] = path.node[key];
     const out: Node[] = [];
-    let segment: [string, Node[]][] = [];
-    let notes: [number | undefined, string, string, string][] = [];
-    const seen = new Set<string>();
-    let inRun = false;
-    let carried: Node[] = [];
-    // NOTE: What a removed run leaves for the statement after it: its comments (never directives,
-    // they were about the removed line) and the notes of dropped configs.
-    let orphans: [number | undefined, string, string, string][] = [];
-    const pending: { index: number; orphans: typeof orphans }[] = [];
+    const conditional = path.node.type !== "Program";
+    // NOTE: What a removed `extend` leaves for the statement after it: the notes about it.
+    let orphans: Note[] = [];
+    const pending: { index: number; orphans: Note[] }[] = [];
     const settle = (): void => {
-      flush();
-      inRun = false;
       if (orphans.length > 0) {
         pending.push({ index: out.length, orphans });
         orphans = [];
-      }
-    };
-    const emit = (statement: Node): Node => {
-      statement.comments = carried.length > 0 ? carried : undefined;
-      carried = [];
-      out.push(statement);
-      return statement;
-    };
-    const flush = (): void => {
-      if (segment.length > 0) {
-        const statement = emit(j.expressionStatement(chainOf(segment)));
-        for (const [line, code, message, link] of notes) {
-          flagAt(statement, line, code, message, link);
-        }
-        segment = [];
-        notes = [];
       }
     };
     for (const statement of body) {
@@ -726,93 +821,8 @@ export default function transform(
         out.push(statement);
         continue;
       }
-      if (!inRun) {
-        seen.clear();
-        inRun = true;
-      }
       changed = true;
-      // NOTE: A statement's comments go with what it becomes, and are dropped with it when it's
-      // removed (a core plugin). Directives included: they're about their own line.
-      let mine: Node[] | undefined = (statement.comments ?? []).filter(
-        (c: Node) => !c.value.includes(TODO)
-      );
-      const takeOwn = (): Node[] => {
-        const taken = mine ?? [];
-        mine = undefined;
-        return taken;
-      };
-      const line: number | undefined = statement.loc?.start.line;
-      for (const args of calls) {
-        const [argument, config] = args;
-        const inline = isRequire(argument);
-        const binding =
-          argument?.type === "Identifier"
-            ? pluginBindings.get(argument.name)
-            : inline === undefined
-              ? undefined
-              : pluginSource.exec(inline)?.[1];
-        const mapping = binding ? plugins[binding] : undefined;
-        if (mapping?.kind === "core") {
-          if (config) {
-            orphans.push([
-              line,
-              "plugin-config",
-              `the config of ${binding} was dropped, it's in yuga's core: check it by hand.`,
-              links.plugins,
-            ]);
-          }
-          continue;
-        }
-        if (mapping && (mapping.kind === "extension" || mapping.kind === "plugin")) {
-          const key = `${mapping.kind}:${mapping.path}`;
-          if (seen.has(key)) {
-            continue;
-          }
-          seen.add(key);
-          carried.push(...takeOwn());
-          segment.push([
-            mapping.kind === "extension" ? "extend" : "plug",
-            [
-              want(`yugajs/${mapping.kind}/${mapping.path}`, mapping.name),
-              ...(config ? [config] : []),
-            ],
-          ]);
-          if (config) {
-            notes.push([
-              line,
-              "plugin-config",
-              `check the config of ${mapping.name}, yuga's may differ from Day.js's option.`,
-              links.plugins,
-            ]);
-          }
-          continue;
-        }
-        // An unsupported or custom plugin: kept as is, in its place in the order.
-        flush();
-        carried.push(...takeOwn());
-        const kept = emit(
-          j.expressionStatement(
-            j.callExpression(j.memberExpression(yugaId(), j.identifier("extend")), args)
-          )
-        );
-        if (binding) {
-          flagAt(
-            kept,
-            line,
-            "plugin-unsupported",
-            `dayjs/plugin/${binding} has no yuga equivalent.`,
-            links.plugins
-          );
-        } else {
-          flagAt(
-            kept,
-            line,
-            "extend-custom",
-            "a custom Day.js plugin reaches into Day.js's internals ($d, $utils), port it to yuga.extend (see yuga.$).",
-            links.internals
-          );
-        }
-      }
+      consume(calls, statement.loc.start.line, conditional, orphans);
     }
     settle();
     for (const { index, orphans: dropped } of pending) {
@@ -827,21 +837,59 @@ export default function transform(
         }
       }
     }
-    path.node.body = out;
+    path.node[key] = out;
   };
 
   if (root$ !== undefined) {
     const containers: Path[] = [];
-    root.find(j.Program).forEach((path) => containers.push(path));
-    root.find(j.BlockStatement).forEach((path) => containers.push(path));
+    for (const type of [
+      j.Program,
+      j.BlockStatement,
+      j.StaticBlock,
+      j.TSModuleBlock,
+      j.SwitchCase,
+    ]) {
+      root.find(type as typeof j.BlockStatement).forEach((path) => containers.push(path));
+    }
     for (const path of containers) {
-      if (
-        (path.node.body as Node[]).some(
-          (s) => s.type === "ExpressionStatement" && extendChain(s.expression)
-        )
-      ) {
+      const list: Node[] = path.node.type === "SwitchCase" ? path.node.consequent : path.node.body;
+      if (list.some((s) => s.type === "ExpressionStatement" && extendChain(s.expression))) {
         handleBody(path);
       }
+    }
+    // NOTE: `if (x) dayjs.extend(p);` (no block): the statement becomes an empty block, with the notes.
+    root
+      .find(j.ExpressionStatement)
+      .filter((path) => !bodies.has(path.parent.node.type) && !!extendChain(path.node.expression))
+      .forEach((path) => {
+        const statement = path.node as Node;
+        const notes: Note[] = [];
+        consume(extendChain(statement.expression)!, statement.loc.start.line, true, notes);
+        const block = j.blockStatement([]);
+        block.comments = statement.comments;
+        path.replace(block);
+        changed = true;
+        for (const [line, code, message, link] of notes) {
+          flagAt(block, line, code, message, link);
+        }
+      });
+    // NOTE: An `extend` in an expression (`a && dayjs.extend(p)`, an arrow function body) can't be
+    // removed, its value is used: it stays, and yuga has no `extend`.
+    root
+      .find(j.CallExpression)
+      .filter((path) => !!extendChain(path.node))
+      .forEach((path) => {
+        flag(
+          path,
+          "extend-expression",
+          "yuga has no extend, this call stays as it was: move its addons to the configured module (base.with) by hand.",
+          links.plugins
+        );
+      });
+    // NOTE: The module lists them as they are in the file, whatever pass found them.
+    if (options.collect) {
+      const mine = options.collect.splice(start).toSorted((a, b) => a.line - b.line);
+      options.collect.push(...mine);
     }
   }
 
@@ -875,6 +923,7 @@ export default function transform(
     const isImport = path.node.type === "ImportDeclaration";
     const source = isImport ? importName(path) : isRequire(path.node.init)!;
     if (localeSource.test(source)) {
+      need("locales", path.node.loc?.start.line ?? 0);
       const local: string | undefined = isImport
         ? path.node.specifiers?.[0]?.local.name
         : path.node.id.name;
@@ -944,6 +993,7 @@ export default function transform(
   }
 
   for (const path of localeImports) {
+    need("locales", path.node.loc?.start.line ?? 0);
     const specifiers: Node[] = path.node.specifiers ?? [];
     if (specifiers.length === 0) {
       removeStatement(path);
@@ -962,6 +1012,7 @@ export default function transform(
   root.find(j.ExpressionStatement).forEach((path) => {
     const source = isRequire(path.node.expression);
     if (source !== undefined && localeSource.test(source)) {
+      need("locales", path.node.loc?.start.line ?? 0);
       removeStatement(path);
     } else if (source !== undefined && pluginSource.test(source)) {
       const mapping = plugins[pluginSource.exec(source)![1]!];
@@ -990,7 +1041,7 @@ export default function transform(
         specifiers.length > 0 &&
         specifiers.every((s) => s.type === "ExportSpecifier" && s.local.name === "default")
       ) {
-        path.node.source = j.stringLiteral("yugajs");
+        path.node.source = j.stringLiteral(yugaSource);
         path.node.specifiers = specifiers.map((s) =>
           j.exportSpecifier.from({
             local: j.identifier("yuga"),
@@ -1084,6 +1135,18 @@ export default function transform(
       const on = (code: string, message: string, link = diffs): void =>
         flag(path, code, message, link);
 
+      if (method === "diff") {
+        need("diff", path.node.loc?.start.line ?? 0);
+      }
+      // NOTE: A locale switched by a tag (a string, or a template) needs the locales built from Intl.
+      if (
+        method === "locale" &&
+        (rooted || (callee.object.type === "Identifier" && callee.object.name === root$)) &&
+        (isString(args[0]) || args[0]?.type === "TemplateLiteral")
+      ) {
+        need("locales", path.node.loc?.start.line ?? 0);
+      }
+
       if (callee.type === "Identifier" && callee.name === root$) {
         if (args.length > 1 && (isString(args[1]) || args[1].type === "ArrayExpression")) {
           on(
@@ -1094,7 +1157,7 @@ export default function transform(
         if (args[0]?.type === "BigIntLiteral") {
           on(
             "bigint",
-            "a BigInt needs yugajs/extension/big-int-support, without it the date is invalid (Day.js throws)."
+            "a BigInt needs the inputs addon (yugajs/addons), without it the date is invalid (Day.js throws)."
           );
         }
       }
@@ -1122,6 +1185,7 @@ export default function transform(
         );
       }
       if (method === "offsetName") {
+        need("zoneNames", path.node.loc?.start.line ?? 0);
         on(
           "offset-name",
           "offsetName() is the name in the instance's zone ('UTC' for UTC) and throws a RangeError when invalid."
@@ -1130,7 +1194,7 @@ export default function transform(
       if (method === "weeks" || method === "isoWeeks") {
         on(
           "weeks-plural",
-          "weeks() and isoWeeks() (plural-get-set) are the ISO week, Day.js's weeks() is the locale's."
+          "weeks() and isoWeeks() are plural getters, yuga has none: use week() and isoWeek()."
         );
       }
       if (method === "longDateFormat") {
@@ -1206,7 +1270,10 @@ export default function transform(
   // --- 8. The yugajs imports ------------------------------------------------------------------
 
   const fallback = pluginImports[0]
-    ? { path: pluginImports[0], commonjs: pluginImports[0].node.type !== "ImportDeclaration" }
+    ? {
+        path: pluginImports[0],
+        commonjs: pluginImports[0].node.type !== "ImportDeclaration",
+      }
     : undefined;
   const style = anchor ?? fallback;
   const commonjs = style?.commonjs ?? false;
@@ -1240,25 +1307,43 @@ export default function transform(
     return node;
   };
   const created: Node[] = [];
-  const value = needYuga && existingYuga.size() === 0;
   const topTypes = [...wanted.values()].filter((entry) => entry.module === "yugajs");
+  // NOTE: A file that only keeps the type (the removed `dayjs.extend(…)` was its use of the factory)
+  // imports the type only, an unused `yuga` trips `noUnusedLocals`.
+  const value =
+    needYuga &&
+    existingYuga.size() === 0 &&
+    (!topTypes.some(isModuleType) ||
+      root
+        .find(j.Identifier, { name: ns })
+        .filter((path) => isReference(path))
+        .size() > 0);
+  const imported = (entries: { name: string }[], inline: boolean): Node[] =>
+    entries.map((entry) => specifier(entry.name, aliases.get(`yugajs#${entry.name}`)!, inline));
   const addEsm = (): void => {
+    const fromYugajs = topTypes.filter((entry) => !isModuleType(entry));
     const specifiers: Node[] = [];
     if (value) {
       specifiers.push(specifier("yuga", ns));
     }
-    for (const entry of topTypes) {
-      specifiers.push(specifier(entry.name, aliases.get(`yugajs#${entry.name}`)!, value));
-    }
+    specifiers.push(...imported(topTypes.filter(isModuleType), value));
     if (specifiers.length > 0) {
-      const declaration = j.importDeclaration(specifiers, j.stringLiteral("yugajs"));
+      const declaration = j.importDeclaration(specifiers, j.stringLiteral(yugaSource));
       if (!value) {
         declaration.importKind = "type";
       }
       created.push(declaration);
     }
+    if (fromYugajs.length > 0) {
+      const declaration = j.importDeclaration(
+        imported(fromYugajs, false),
+        j.stringLiteral("yugajs")
+      );
+      declaration.importKind = "type";
+      created.push(declaration);
+    }
   };
-  const requireOf = (module: string, name: string, local: string, kind = "const"): Node =>
+  const requireOf = (module: string, name: string, local: string, kind: string): Node =>
     j.variableDeclaration(kind as "const", [
       j.variableDeclarator(
         j.identifier(local),
@@ -1271,38 +1356,32 @@ export default function transform(
   if (commonjs) {
     if (value) {
       const declaration = requireOf(
-        "yugajs",
+        yugaSource,
         "yuga",
         ns,
-        (anchor?.path.parent.node as Node | undefined)?.kind ?? "const"
+        // NOTE: A CommonJS style is a `require` declarator, its parent declaration has a kind.
+        (style!.path.parent.node as Node).kind
       );
       created.push(declaration);
       flagAt(declaration, anchor?.path.node.loc?.start.line, "esm-only", esmOnly, esmOnlyLink);
     }
-    if (topTypes.length > 0) {
-      created.push(
-        j.importDeclaration(
-          topTypes.map((entry) => specifier(entry.name, aliases.get(`yugajs#${entry.name}`)!)),
-          j.stringLiteral("yugajs"),
-          "type"
-        )
-      );
+    for (const [source, list] of [
+      [yugaSource, topTypes.filter(isModuleType)],
+      ["yugajs", topTypes.filter((entry) => !isModuleType(entry))],
+    ] as const) {
+      if (list.length > 0) {
+        created.push(
+          j.importDeclaration(
+            list.map((entry) => specifier(entry.name, aliases.get(`yugajs#${entry.name}`)!)),
+            j.stringLiteral(source),
+            "type"
+          )
+        );
+      }
     }
   } else {
     addEsm();
   }
-  for (const [key, entry] of wanted) {
-    if (entry.module === "yugajs") {
-      continue;
-    }
-    const local = aliases.get(key)!;
-    created.push(
-      commonjs
-        ? requireOf(entry.module, entry.name, local)
-        : j.importDeclaration([specifier(entry.name, local)], j.stringLiteral(entry.module))
-    );
-  }
-
   // The Day.js imports: the type names with no yuga equivalent stay.
   const dayjsDeclarations: Path[] = [];
   for (const path of dayjsImports) {
@@ -1357,6 +1436,14 @@ export default function transform(
     }
   }
 
+  if (value && created[0] && isAbsoluteSpecifier(yugaSource)) {
+    flagAt(
+      created[0],
+      anchor?.path.node.loc?.start.line,
+      "module-path",
+      `${yugaSource} is the module's absolute path, there is no relative one across drives: check it by hand.`
+    );
+  }
   const places: Path[] = [...dayjsDeclarations, ...dayjsRequires];
   if (created.length > 0 || places.length > 0) {
     changed = true;

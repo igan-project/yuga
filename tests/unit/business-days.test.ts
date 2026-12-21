@@ -1,11 +1,14 @@
-import { businessDays } from "@/extension/business-days/index.js";
-import { chronology } from "@/extension/chronology/index.js";
-import { yuga } from "@/index.js";
+import { format } from "@/addons/format/index.js";
+import { businessDays } from "@/addons/business-days/index.js";
+import { chronology } from "@/addons/chronology/index.js";
+import { diff } from "@/addons/diff/index.js";
+import { locales } from "@/addons/locales/index.js";
+import { yuga as base, type yuga as yugaType } from "@/index.js";
 import { fc, test } from "@fast-check/vitest";
 import moment from "moment";
 // @ts-expect-error -- Vite's `?raw` text import has no types here.
 import momentBusinessDays from "moment-business-days/index.js?raw";
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as arb from "./arbitraries.js";
 import { useSystemZone } from "./helpers.js";
 
@@ -14,13 +17,19 @@ import { useSystemZone } from "./helpers.js";
 // the Moment.js the tests import, the same as `moment-round` (see `round.test.ts`).
 new Function("require", "module", <string>momentBusinessDays)(() => moment);
 
-// NOTE: The extension's own config is a holiday for every locale without its own: Christmas 2024,
+// NOTE: The addon's own config is a holiday for every locale without its own: Christmas 2024,
 // given as a string and as an instance (the instance keeps its own calendar day).
-beforeAll(() => {
-  yuga.extend(businessDays, {
-    holidays: ["2024-12-25", yuga.tz("2024-12-26T23:30", "Asia/Tokyo")],
-  });
-});
+type Instance = yugaType.Yuga<"businessDays">;
+type Formatted = yugaType.Yuga<"businessDays" | "format">;
+type Locale = yugaType.Locale<"businessDays">;
+
+const configured = base.with([
+  businessDays,
+  {
+    holidays: ["2024-12-25", base.tz("2024-12-26T23:30", "Asia/Tokyo")],
+  },
+]);
+const yuga = configured.with(diff, locales, format);
 
 let names = 0;
 
@@ -28,7 +37,7 @@ let names = 0;
  * A locale of its own (`locale.businessDays`), so every property has its own config. Its name isn't
  * a tag, a weekend isn't read from it.
  */
-const withConfig = (config: yuga.Locale["businessDays"]): yuga.Locale => ({
+const withConfig = (config: Locale["businessDays"]): Locale => ({
   name: `bd-${names++}`,
   months: [],
   weekdays: [],
@@ -80,7 +89,7 @@ const make = (
     .tz(at * day + time, zoneName ?? "UTC")
     .locale(withConfig({ workingDays: config.workingDays, holidays: config.holidays.map(iso) }));
 
-const fourthThursday = (instance: yuga.Yuga) =>
+const fourthThursday = (instance: Instance) =>
   instance.month() === 10 && instance.day() === 4 && Math.ceil(instance.date() / 7) === 4;
 
 /**
@@ -198,7 +207,7 @@ describe("moment-business-days", () => {
 /**
  * Steps a day at a time, the straightforward answer.
  */
-const walk = (start: yuga.Yuga, count: number): yuga.Yuga => {
+const walk = (start: Instance, count: number): Instance => {
   // NOTE: From the start each time, a wall clock that doesn't exist on a DST day (02:30) moves
   // forward there only.
   let current = start;
@@ -215,10 +224,13 @@ const walk = (start: yuga.Yuga, count: number): yuga.Yuga => {
 /**
  * The working days from one instance up to another, a day at a time.
  */
-const walkCount = (from: yuga.Yuga, to: yuga.Yuga): number => {
+const walkCount = (from: Instance, to: Instance): number => {
   let total = 0;
 
-  for (let current = from; current.format("YYYY-MM-DD") < to.format("YYYY-MM-DD");) {
+  for (
+    let current = from;
+    (<Formatted>current).format("YYYY-MM-DD") < (<Formatted>to).format("YYYY-MM-DD");
+  ) {
     if (current.isBusinessDay()) total++;
 
     current = current.add(1, "day");
@@ -251,7 +263,7 @@ describe("Any weekend, holidays and time zone, against a day at a time", () => {
       const start = yuga.tz(at * day + time, zoneName ?? "UTC").locale(
         withConfig({
           workingDays: config.workingDays,
-          holidays: (instance) => dates.has(instance.format("YYYY-MM-DD")),
+          holidays: (instance) => dates.has((<Formatted>instance).format("YYYY-MM-DD")),
         })
       );
 
@@ -315,7 +327,7 @@ describe("businessAdd", () => {
     expect(yuga.utc("2024-05-15").businessAdd(1e6).format("YYYY-MM-DD")).toBe("5857-06-12");
   });
 
-  it("should skip the holidays of the extension's config, as a string and as an instance", () => {
+  it("should skip the holidays of the addon's config, as a string and as an instance", () => {
     expect(yuga.utc("2024-12-24").businessAdd(1).format("YYYY-MM-DD")).toBe("2024-12-27");
     expect(yuga.utc("2024-12-27").businessAdd(-1).format("YYYY-MM-DD")).toBe("2024-12-24");
     // NOTE: Dec 26 is Dec 26 for the Tokyo instance in whatever zone it is asked in.
@@ -511,7 +523,9 @@ describe("Mutation gaps of the caps and the fallbacks", () => {
     const locale = withConfig({
       workingDays: [0, 1, 2, 3, 4, 5, 6],
       holidays: (date) => {
-        const offset = Math.round(date.diff(start, "day", true));
+        const offset = Math.round(
+          (<yugaType.Yuga<"businessDays" | "diff">>date).diff(start, "day", true)
+        );
         return offset >= 1 && offset <= 100001;
       },
     });
@@ -523,7 +537,9 @@ describe("Mutation gaps of the caps and the fallbacks", () => {
     const locale = withConfig({
       workingDays: [1],
       holidays: (date) => {
-        const offset = Math.round(date.diff(start, "day", true));
+        const offset = Math.round(
+          (<yugaType.Yuga<"businessDays" | "diff">>date).diff(start, "day", true)
+        );
         return offset >= 7 && offset <= 1e5 + 2;
       },
     });
@@ -535,7 +551,9 @@ describe("Mutation gaps of the caps and the fallbacks", () => {
     const locale = withConfig({
       workingDays: [1],
       holidays: (date) => {
-        const offset = Math.round(date.diff(start, "day", true));
+        const offset = Math.round(
+          (<yugaType.Yuga<"businessDays" | "diff">>date).diff(start, "day", true)
+        );
         return offset >= 7 && offset <= 1e5 + 50;
       },
     });
@@ -561,7 +579,7 @@ describe("Holidays", () => {
     const seen: string[] = [];
     const spy = withConfig({
       holidays: (instance) => {
-        seen.push(instance.format());
+        seen.push((<Formatted>instance).format());
 
         return false;
       },
@@ -755,7 +773,7 @@ describe("Holidays as a function, and units, are bounded", () => {
     const seen: string[] = [];
     const locale = withConfig({
       holidays: (instance) => {
-        seen.push(instance.format("YYYY-MM-DD"));
+        seen.push((<Formatted>instance).format("YYYY-MM-DD"));
 
         return instance.date() % 5 === 0;
       },
@@ -835,23 +853,21 @@ describe("The month in a zone that skipped a day, and weeks", () => {
 });
 
 describe("never throws", () => {
-  beforeAll(() => {
-    yuga.extend(chronology);
-  });
+  const chronologic = configured.with(chronology);
 
   it("should end at the ends of the range", () => {
-    const first = yuga(-8.64e15).tz("America/New_York");
-    const last = yuga.utc(8.64e15).chronology("islamic-umalqura");
+    const first = chronologic(-8.64e15).tz("America/New_York");
+    const last = chronologic.utc(8.64e15).chronology("islamic-umalqura");
 
     expect(first.nextBusinessDay().isValid()).toBe(true);
     expect(first.previousBusinessDay().isValid()).toBe(false);
     expect(last.businessAdd(1).isValid()).toBe(false);
-    expect(yuga.utc(8.64e15).businessAdd(-1).isValid()).toBe(true);
-    expect(yuga.utc(8.64e15).businessDiff(yuga.utc(-8.64e15))).toBe(142857142);
+    expect(chronologic.utc(8.64e15).businessAdd(-1).isValid()).toBe(true);
+    expect(chronologic.utc(8.64e15).businessDiff(chronologic.utc(-8.64e15))).toBe(142857142);
   });
 
   it("should take any count and unit", () => {
-    const sample = yuga.utc("2024-05-15");
+    const sample = chronologic.utc("2024-05-15");
 
     expect(sample.businessAdd(<never>0n).valueOf()).toBe(sample.valueOf());
     expect(sample.businessAdd(<never>2n).format("YYYY-MM-DD")).toBe("2024-05-17");
@@ -867,9 +883,9 @@ describe("never throws", () => {
   });
 
   it("should take any config", () => {
-    const sample = yuga.utc("2024-05-15");
+    const sample = chronologic.utc("2024-05-15");
 
-    for (const config of <yuga.Locale["businessDays"][]>[
+    for (const config of <Locale["businessDays"][]>[
       { holidays: <never>5 },
       { holidays: <never>"2024-05-15" },
       { workingDays: <never>[Symbol(), 1n, "x"] },
@@ -884,9 +900,9 @@ describe("never throws", () => {
   });
 
   it("should be invalid at once for more units than the range of dates has", () => {
-    const sample = yuga.utc("2024-05-15");
+    const sample = chronologic.utc("2024-05-15");
 
-    for (const [amount, unit] of <[number, yuga.Unit][]>[
+    for (const [amount, unit] of <[number, yugaType.Unit][]>[
       [1e21, "year"],
       [8.64e15, "year"],
       [-1e8, "year"],
@@ -930,5 +946,32 @@ describe.runIf(node)("The calendar day in a system time zone with an offset", ()
     // NOTE: Thursday the 25th is a holiday, the next working day is the Friday.
     expect(noon.businessAdd(1).format("YYYY-MM-DD")).toBe("2025-12-26");
     expect(noon.subtract(1, "day").businessAdd(1).format("YYYY-MM-DD")).toBe("2025-12-26");
+  });
+});
+
+describe("business days with instances of another factory", () => {
+  const first = base.with(businessDays, format);
+  const second = base.with(businessDays, format);
+
+  it("counts the days to an instance of another factory and returns its own instances", () => {
+    const friday = first("2024-05-03T10:00");
+    const other = second("2024-05-10T10:00");
+    const next = friday.businessAdd(1);
+
+    expect(friday.businessDiff(other)).toBe(-5);
+    expect(other.businessDiff(friday)).toBe(5);
+    expect(next.format("YYYY-MM-DD")).toBe("2024-05-06");
+    expect(next.constructor).toBe(first().constructor);
+    expect(other.constructor).toBe(second().constructor);
+  });
+
+  it("reads holidays that are instances of another factory", () => {
+    const holiday = second("2024-05-06T00:00");
+    const calendar = base.with(format).with([businessDays, { holidays: [holiday] }]);
+    const next = calendar("2024-05-03T10:00").businessAdd(1);
+
+    expect(next.format("YYYY-MM-DD")).toBe("2024-05-07");
+    expect(next.constructor).toBe(calendar().constructor);
+    expect(holiday.constructor).toBe(second().constructor);
   });
 });

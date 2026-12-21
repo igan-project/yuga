@@ -5,7 +5,7 @@ import { run } from "./helpers.js";
 // function per unit accessor, one hidden class for every instance"). Code that reads instances of
 // several maps is polymorphic, V8 stops inlining its property loads. `%HaveSameMap` (V8's natives, so
 // `--allow-natives-syntax`) compares two objects' maps, which the minifier's property names don't
-// change: `$e`, `$z`, `$l`, `$k`, `$d`, `$c` and `$w` are set in the constructor, always in that order.
+// change: `$e`, `$z`, `$l`, `$k`, `$d` and `$c` are set in the constructor, always in that order.
 
 const makers = {
   now: "yuga()",
@@ -39,8 +39,13 @@ const makers = {
 describe("One hidden class", () => {
   const result = <{ control: boolean; different: string[]; read: string[]; names: string[] }>run(
     `
-      import { yuga } from "yugajs";
+      import { yuga as core } from "yugajs";
+      import { bounds } from "yugajs/addons/bounds";
+      import { format } from "yugajs/addons/format";
+      import { setters } from "yugajs/addons/setters";
 
+      // NOTE: A factory has its own class, so they all come from the one with the addon the makers use.
+      const yuga = core.with(bounds, format, setters);
       const base = yuga("2024-05-15T10:20:30");
       const makers = {${Object.entries(makers)
         .map(([name, code]) => `\n        ${name}: () => ${code},`)
@@ -54,7 +59,7 @@ describe("One hidden class", () => {
       // NOTE: Reading every instance builds its lazy parts (the unit fields, \`$T\`, the week and the
       // quarter), which must not change the map either.
       for (const instance of Object.values(instances)) {
-        instance.year(); instance.format(); instance.week(); instance.quarter(); instance.$T; instance.valueOf();
+        instance.year(); instance.format(); instance.quarter(); instance.$T; instance.valueOf();
       }
 
       console.log(JSON.stringify({
@@ -115,7 +120,7 @@ describe("Fields cache elements", () => {
       // records what a function reads after its first few calls).
       for (let round = 0; round < 20; round++) {
         for (const instance of [...existing, ...invalid, ...existing]) {
-          instance.date(); instance.week(); instance.hour(); instance.quarter(); instance.utcOffset();
+          instance.date(); instance.hour(); instance.quarter(); instance.utcOffset();
         }
       }
 

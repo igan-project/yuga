@@ -3,12 +3,6 @@ import { yuga } from "@/index.js";
 import { forgetSystemZone } from "@/internal.js";
 
 /**
- * Wall-clock values in a time zone other than the system's.
- */
-export const zoned = (wall: string, zone: string): yuga.Yuga =>
-  yuga(Temporal.PlainDateTime.from(wall).toZonedDateTime(zone));
-
-/**
  * The `Temporal` cache of an instance, `undefined` until it's built.
  */
 export const temporalCache = (instance: yuga.Yuga): unknown =>
@@ -20,6 +14,14 @@ export const temporalCache = (instance: yuga.Yuga): unknown =>
  */
 // oxlint-disable-next-line no-restricted-properties -- both sides of `checkRatio` are timed on the same machine.
 const now = performance.now.bind(performance);
+
+/**
+ * The milliseconds since `start`, to the nanosecond: a timer ticks in whole 0.1 ms (a browser's,
+ * coarser when cross-origin isolated), and the difference of two large floats adds noise below that
+ * (`100.00000000005` for `100`), which would put a run that took exactly `ratio` times as long past
+ * it.
+ */
+const since = (start: number): number => Math.round((now() - start) * 1e6) / 1e6;
 
 /**
  * Checks that `slow` takes at most `ratio` times as long as `fast` on this machine: a check of how
@@ -59,7 +61,7 @@ export const checkRatio = (
     while (base < 10 && count < 2 ** 20) {
       for (let left = Math.max(count, 1); left; left--) fast(index++);
       count = Math.max(count * 2, 1);
-      base = now() - start;
+      base = since(start);
     }
 
     let worst = 0;
@@ -73,10 +75,11 @@ export const checkRatio = (
 
       for (let left = count; left && taken <= ratio * base; left--) {
         run(index++);
-        taken = now() - start;
+        taken = since(start);
       }
 
-      worst = Math.max(worst, taken / base);
+      // NOTE: Rounded too: `3 / 0.3` is `10.000000000000002`.
+      worst = Math.max(worst, Math.round((taken / base) * 1e6) / 1e6);
     }
 
     best = Math.min(best, worst);
@@ -181,3 +184,43 @@ export const useDateBackedZone = (zone: string): void => {
     forgetSystemZone();
   });
 };
+
+const throwing = () => {
+  throw new Error("trap");
+};
+const revoked = (target: object) => {
+  const { proxy, revoke } = Proxy.revocable(target, {});
+
+  revoke();
+
+  return proxy;
+};
+
+/**
+ * Values that throw when they're read, each made new: revoked proxies (of an object, a function and
+ * a `Date`), proxies whose `getPrototypeOf`, `has`, `get` or `ownKeys` trap throws, and proxies of
+ * a `Date` or a Temporal object (they have the prototype and none of the brand).
+ */
+export const unreadableValues = (): unknown[] => {
+  return [
+    revoked({}),
+    revoked(() => {}),
+    revoked(new Date(0)),
+    new Proxy({}, { getPrototypeOf: throwing }),
+    new Proxy({}, { has: throwing }),
+    new Proxy({}, { get: throwing }),
+    new Proxy({}, { ownKeys: throwing }),
+    new Proxy(new Date(0), { get: throwing }),
+    new Proxy(new Date(0), {}),
+    new Proxy(Temporal.Now.zonedDateTimeISO("UTC"), {}),
+    new Proxy(Temporal.Now.instant(), {}),
+    new Proxy(Temporal.Now.plainDateISO(), {}),
+    new Proxy(Temporal.Now.plainDateTimeISO(), {}),
+  ];
+};
+
+/**
+ * Lists (arrays, each made new) that throw when they're read: a revoked proxy and one whose `get`
+ * trap throws.
+ */
+export const unreadableLists = (): unknown[] => [revoked([]), new Proxy([], { get: throwing })];

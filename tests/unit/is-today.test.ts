@@ -1,10 +1,9 @@
-import { isToday } from "@/extension/is-today/index.js";
-import { yuga } from "@/index.js";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { isToday } from "@/addons/is-today/index.js";
+import { locales } from "@/addons/locales/index.js";
+import { yuga as base } from "@/index.js";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-beforeAll(() => {
-  yuga.extend(isToday);
-});
+const yuga = base.with(isToday, locales);
 
 afterEach(() => {
   vi.useRealTimers();
@@ -44,11 +43,11 @@ const zoned = (wall: string) =>
  * Candidates around each day of the nows.
  */
 const candidates = (now: string) => {
-  const base = zoned(now).toPlainDate();
+  const first = zoned(now).toPlainDate();
 
   return [-2, -1, 0, 1, 2].flatMap((days) =>
     ["00:00:00", "00:00:00.001", "01:30:00", "12:00:00", "23:59:59.999"].map((time) => {
-      const day = base.add({ days }).toString();
+      const day = first.add({ days }).toString();
 
       return `${day}T${time}`;
     })

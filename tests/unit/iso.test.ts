@@ -1,9 +1,13 @@
-import { yuga } from "@/index.js";
+import { format } from "@/addons/format/index.js";
+import { lenientParse } from "@/addons/lenient-parse/index.js";
+import { yuga as base } from "@/index.js";
 import { test } from "@fast-check/vitest";
 import * as arb from "./arbitraries.js";
 import * as fc from "fast-check";
 import dayjs from "dayjs";
 import { describe, expect, it } from "vitest";
+
+const yuga = base.with(lenientParse, format);
 
 /**
  * Epoch milliseconds from 1000 to 9999 (4-digit years), DST transitions included.
@@ -20,7 +24,7 @@ const system = Temporal.Now.timeZoneId();
  */
 const local = (wall: string) => Temporal.PlainDateTime.from(wall).toZonedDateTime(system);
 
-// NOTE: Core alone, `iso-extension.test.ts` has the forms `yugajs/extension/iso` reads.
+// NOTE: Core alone, `iso-addon.test.ts` has the forms `yugajs/addons/iso` reads.
 describe("ISO 8601 in core", () => {
   it.each([
     // NOTE: Leap seconds, the same as Temporal (WebKit's `Date` reads the next minute).
@@ -44,7 +48,7 @@ describe("ISO 8601 in core", () => {
     "2024136",
     "2024-136T10:20",
     "2024136T10:20",
-    // NOTE: `yugajs/extension/iso` reads these.
+    // NOTE: `yugajs/addons/iso` reads these.
     "2024-W20-3",
     "2024-05-15T10:20:30+02:00[Europe/Paris]",
     "2024-05-15T10:20:30[Europe/Paris]",

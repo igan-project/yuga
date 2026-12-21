@@ -1,6 +1,7 @@
-import { advancedFormat } from "@/extension/advanced-format/index.js";
-import { weeks } from "@/extension/weeks/index.js";
-import { yuga } from "@/index.js";
+import { advancedFormat } from "@/addons/advanced-format/index.js";
+import { locales } from "@/addons/locales/index.js";
+import { weeks } from "@/addons/weeks/index.js";
+import { yuga as base } from "@/index.js";
 import dayjs from "dayjs";
 import advancedFormatPlugin from "dayjs/plugin/advancedFormat.js";
 import isoWeek from "dayjs/plugin/isoWeek.js";
@@ -17,11 +18,10 @@ dayjs.extend(isoWeek);
 dayjs.extend(weekOfYear);
 dayjs.extend(weekYear);
 dayjs.extend(advancedFormatPlugin);
-yuga.extend(advancedFormat);
 // NOTE: `w` and `W` (Day.js's `weekOfYear` and `isoWeek` plugins).
-yuga.extend(weeks);
+const yuga = base.with(advancedFormat, weeks, locales);
 
-const custom = (ordinal: yuga.Locale["ordinal"]): yuga.Locale => ({
+const custom = (ordinal: base.Locale["ordinal"]): base.Locale => ({
   name: "wo-custom",
   months: [],
   weekdays: [],
@@ -44,7 +44,7 @@ const zones = [
 /**
  * Adding tokens changes every template, so these tests have a file of their own.
  */
-describe("advanced-format extension", () => {
+describe("advanced-format addon", () => {
   it("should format X and x", () => {
     for (const parsable of ["2024-05-15T10:20:30.987", "1969-12-31T23:59:59.500", 0, -1, 1.7e12]) {
       expect(yuga(parsable).format("X x")).toBe(dayjs(parsable).format("X x"));

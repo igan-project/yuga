@@ -2,9 +2,26 @@ import { test } from "vitest";
 /*
  * Core's types as an app sees them: `dist` through the package's `exports`, without the
  * repository's `paths` to `src` or its `src/declarations`. Every exported type and every member of
- * `yuga`, an instance and `yuga.$`, and what core doesn't have without an extension.
+ * `yuga`, an instance and `yuga.$`, and what core doesn't have without an addon.
  */
-import { Yuga, yuga } from "yugajs";
+import { defineAddon, Yuga, yuga } from "yugajs";
+import { bounds } from "yugajs/addons/bounds";
+import { format as formatAddon } from "yugajs/addons/format";
+import { dayOfYear } from "yugajs/addons/day-of-year";
+import { inputs } from "yugajs/addons/inputs";
+import { isDST } from "yugajs/addons/is-dst";
+import { isLeapYear } from "yugajs/addons/is-leap-year";
+import { isToday } from "yugajs/addons/is-today";
+import { lenientParse } from "yugajs/addons/lenient-parse";
+import { interval } from "yugajs/addons/interval";
+import { minMax } from "yugajs/addons/min-max";
+import { relativeTime } from "yugajs/addons/relative-time";
+import { round } from "yugajs/addons/round";
+import { toArray } from "yugajs/addons/to-array";
+import { toObject } from "yugajs/addons/to-object";
+import { weeks } from "yugajs/addons/weeks";
+import { augment } from "yugajs/addons/augment";
+import { recurrence } from "yugajs/addons/recurrence";
 
 // Exported types.
 type Assert<T extends true> = T;
@@ -19,10 +36,10 @@ const config: yuga.Config = {
   strict: true,
   utc: false,
   zone: "UTC",
-  locale: "en",
 };
-const options: yuga.Options = { utc: true, locale: "fr" };
-const diffOptions: yuga.DiffOptions = { float: true, exact: true };
+const options: yuga.Options = { utc: true };
+// @ts-expect-error -- `locale` is an option of yugajs/addons/locales (and of format, which installs it).
+export const localeOption: yuga.Options = { utc: true, locale: "fr" };
 const parsables: yuga.Parsable[] = [
   undefined,
   null,
@@ -75,7 +92,10 @@ const locale: yuga.Locale = {
   invalidDate: "Invalid",
 };
 
-const monthsInDate: readonly string[] | undefined = yuga.en.$months;
+// The locales members come from a factory with `format` (it installs `locales`).
+const withFormat = yuga.with(formatAddon);
+const formattedDay = withFormat("2024-05-15 10:20");
+const monthsInDate: readonly string[] | undefined = withFormat.en.$months;
 // @ts-expect-error -- Names are strings.
 const notMonths: yuga.Locale["$monthsShort"] = [1];
 
@@ -83,35 +103,29 @@ const notMonths: yuga.Locale["$monthsShort"] = [1];
 const day: Yuga = yuga("2024-05-15 10:20");
 const same: yuga.Yuga = day;
 const fields: yuga.Fields = day;
-const values: yuga.Fields.Values = {
-  ms: 0,
-  s: 0,
-  m: 20,
-  h: 10,
-  d: 3,
-  w: 20,
-  D: 15,
-  M: 4,
-  q: 2,
-  y: 2024,
-};
 const accessors: yuga.Fields.Accessors["year"] = day.year;
-const mutators: yuga.Fields.Mutators["year"] = day.year;
-const marker: yuga.Fields.Marker = "$isYugaClass";
-const state: [
-  yuga.Fields.Valid,
-  yuga.Fields.Epoch,
-  yuga.Fields.Zone,
-  yuga.Fields.Locale,
-  yuga.Fields.Temporal,
-] = ["$v", "$e", "$z", "$l", "$T"];
-const valid: boolean = day.$v;
-const epoch: number = day.$e;
-const zone: string | undefined = day.$z;
-const localeName: string = day.$l;
-const temporal: Temporal.ZonedDateTime | null = day.$T;
-const cached: number =
-  day.y + day.M + day.D + day.d + day.h + day.m + day.s + day.ms + day.w + day.q;
+
+// The short getters and the `$` fields are internal: not on instances (`yugajs/declarations/internal` opens them, see `internal.test-d.ts`).
+// @ts-expect-error -- `y` is hidden.
+export const hiddenYear: number = day.y;
+// @ts-expect-error -- `D` is hidden.
+export const hiddenDate: number = day.D;
+// @ts-expect-error -- `q` is hidden.
+export const hiddenQuarter: number = day.q;
+// @ts-expect-error -- `w` is hidden.
+export const hiddenWeek: number = day.w;
+// @ts-expect-error -- `$e` is hidden.
+export const hiddenEpoch: number = day.$e;
+// @ts-expect-error -- `$z` is hidden.
+export const hiddenZone: string | undefined = day.$z;
+// @ts-expect-error -- `$l` is hidden.
+export const hiddenLocale: string = day.$l;
+// @ts-expect-error -- `$k` is hidden.
+export const hiddenChronology: string = day.$k;
+// @ts-expect-error -- `$T` is hidden.
+export const hiddenTemporal: Temporal.ZonedDateTime | null = day.$T;
+// @ts-expect-error -- `$v` is hidden.
+export const hiddenValid: boolean = day.$v;
 
 // `Mutable` (declarations/mutable.d.ts).
 const mutable: yuga.Mutable = <yuga.Mutable>day.clone();
@@ -133,145 +147,155 @@ yuga.tz.setDefault();
 yuga.utc();
 yuga.utc("2024-05-15", "YYYY-MM-DD", "en", true);
 yuga.utc("15/05/2024", ["DD/MM/YYYY", "YYYY-MM-DD"], "en", true);
-const global: string = yuga.locale();
-const set: string = yuga.locale("en-work", locale);
-const local: string | null = yuga.locale("en-work", undefined, true);
-const locales: Record<string, yuga.Locale> = yuga.locales;
-const ls: Record<string, yuga.Locale> = yuga.Ls;
+const global: string = withFormat.locale();
+const set: string = withFormat.locale("en-work", locale);
+const local: string | null = withFormat.locale("en-work", undefined, true);
+const locales: Record<string, yuga.Locale> = withFormat.locales;
+const ls: Record<string, yuga.Locale> = withFormat.Ls;
 // `weekStart` is a `Weekday` and `yearStart` 1 to 7: a literal out of range is a type error, a
 // `number` isn't (the runtime keeps integers in range and uses the default for anything else).
 const weekday: yuga.Weekday = 6;
 // @ts-expect-error -- 7 is not a weekday.
 export const notWeekday: yuga.Weekday = 7;
 const wide: number = Math.random() * 7;
-const base = { ...yuga.en, name: "en-wide" };
-yuga.locale({ ...base, weekStart: 1, yearStart: 4 });
-yuga.locale({ ...base, weekStart: wide, yearStart: wide });
-yuga.locale("en-wide", { ...base, weekStart: weekday, yearStart: 7 });
-yuga.locale("en-wide", { ...base, weekStart: wide }, true);
-day.locale({ ...base, weekStart: 6, yearStart: 1 });
-day.locale({ ...base, weekStart: wide });
+const base = { ...withFormat.en, name: "en-wide" };
+withFormat.locale({ ...base, weekStart: 1, yearStart: 4 });
+withFormat.locale({ ...base, weekStart: wide, yearStart: wide });
+withFormat.locale("en-wide", { ...base, weekStart: weekday, yearStart: 7 });
+withFormat.locale("en-wide", { ...base, weekStart: wide }, true);
+formattedDay.locale({ ...base, weekStart: 6, yearStart: 1 });
+formattedDay.locale({ ...base, weekStart: wide });
 // @ts-expect-error -- weekStart is 0 to 6.
-yuga.locale({ ...base, weekStart: 9 });
+withFormat.locale({ ...base, weekStart: 9 });
 // @ts-expect-error -- weekStart is 0 to 6.
-yuga.locale({ ...base, weekStart: -1 });
+withFormat.locale({ ...base, weekStart: -1 });
 // @ts-expect-error -- yearStart is 1 to 7.
-yuga.locale({ ...base, yearStart: 0 });
+withFormat.locale({ ...base, yearStart: 0 });
 // @ts-expect-error -- yearStart is 1 to 7.
-yuga.locale("en-wide", { ...base, yearStart: 8 });
+withFormat.locale("en-wide", { ...base, yearStart: 8 });
 // @ts-expect-error -- weekStart is 0 to 6.
-day.locale({ ...base, weekStart: 7 });
+formattedDay.locale({ ...base, weekStart: 7 });
 // @ts-expect-error -- weekStart is a number.
-yuga.locale({ ...base, weekStart: "1" });
-const en: yuga.Locale = yuga.en;
+withFormat.locale({ ...base, weekStart: "1" });
+const en: yuga.Locale = withFormat.en;
 
-// Extensions and plugins of an app's own (extension/index.d.ts, plugin/index.d.ts).
-const extension: yuga.Extension<{ suffix: string }> = (extensionConfig, Class) => {
+// Addons of an app's own (declarations/addons.d.ts).
+const extension = defineAddon<{ suffix: string }>((extensionConfig, Class) => {
   const suffix: string = extensionConfig.suffix;
   return new Class({ parsable: suffix });
-};
-const plugin: yuga.Plugin<undefined> = (_, yugaFactory) => {
+});
+const plugin = defineAddon<undefined>((_, __, yugaFactory) => {
   return yugaFactory();
-};
+});
 export const chained: yuga.Factory = yuga
-  .extend(extension, { suffix: "!" })
-  .plug(plugin)
-  .extend(extension, {
-    suffix: "?",
-  });
+  .with([extension, { suffix: "!" }])
+  .with(plugin)
+  .with([
+    extension,
+    {
+      suffix: "?",
+    },
+  ]);
+
+const optionalConfig = defineAddon<{ suffix: string } | undefined>(() => {});
+void yuga.with([optionalConfig]);
+void yuga.with([optionalConfig, { suffix: "!" }]);
+// @ts-expect-error -- a required config is only accepted with its config.
+void yuga.with([extension]);
 
 // An instance.
 day.clone();
-const get: string = day.get();
-const unit: number = day.get("month");
+// @ts-expect-error -- yugajs/addons/get.
+day.get();
+// @ts-expect-error -- yugajs/addons/get.
+day.get("month");
+// @ts-expect-error -- yugajs/addons/setters.
 day.set("month", 0);
 day.add(1, "month").subtract(2, "weeks");
-day.startOf("isoWeek").endOf("day");
-const compare: boolean[] = [
-  day.isBefore("2024-06-01"),
-  day.isSameOrBefore("2024-06-01", "month"),
-  day.isSame(day, "isoWeek"),
-  day.isSameOrAfter(new Date()),
-  day.isAfter(Temporal.Now.instant(), "D"),
-  day.isValid(),
-  day.isUTC(),
-];
-const diffs: number[] = [
-  day.diff(),
-  day.diff("2024-01-31", "month", true),
-  day.diff("2024-01-31", "M", diffOptions),
-];
-const formatted: string = day.format("dddd, MMMM Do YYYY");
-const instanceLocale: string = day.locale();
-day.locale("fr");
-day.locale(locale);
-day.locale("en-work", locale);
+// @ts-expect-error -- not installed.
+day.startOf("isoWeek");
+// @ts-expect-error -- not installed.
+day.endOf("day");
+// @ts-expect-error -- not installed.
+day.isBefore("2024-06-01");
+// @ts-expect-error -- not installed.
+day.isSameOrBefore("2024-06-01", "month");
+// @ts-expect-error -- not installed.
+day.isSame(day, "isoWeek");
+// @ts-expect-error -- not installed.
+day.isSameOrAfter(new Date());
+// @ts-expect-error -- not installed.
+day.isAfter(Temporal.Now.instant(), "D");
+const compare: boolean[] = [day.isValid(), day.isUTC()];
+// @ts-expect-error -- yugajs/addons/diff.
+day.diff("2024-01-31", "month", true);
+const formatted: string = formattedDay.format("dddd, MMMM Do YYYY");
+const instanceLocale: string = formattedDay.locale();
+formattedDay.locale("fr");
+formattedDay.locale(locale);
+formattedDay.locale("en-work", locale);
 const instanceZone: string = day.tz();
 day.tz("Asia/Tokyo", true).utc(true).local(true);
-const offsetName: string = day.offsetName("long");
+// @ts-expect-error -- yugajs/addons/zone-names.
+day.offsetName("long");
 const daysInMonth: number = day.daysInMonth();
 const offset: number = day.utcOffset();
+// @ts-expect-error -- yugajs/addons/setters.
 day.utcOffset("+05:00", true);
+// @ts-expect-error -- yugajs/addons/setters.
 day.utcOffset(-300);
-const outputs: [
-  number,
-  Date,
-  Temporal.ZonedDateTime | null,
-  Temporal.Instant | null,
-  Temporal.PlainDate | null,
-  string | null,
-  string,
-  string,
-  string,
-  number,
-] = [
-  day.unix(),
+const outputs: [Date, Temporal.ZonedDateTime | null, number] = [
   day.toDate(),
   day.toTemporal(),
-  day.toInstant(),
-  day.toPlainDate(),
-  day.toJSON(),
-  day.toISOString(true),
-  day.toString(),
-  day.toUTCString(),
   day.valueOf(),
 ];
+// @ts-expect-error -- yugajs/addons/conversions.
+day.unix();
+// @ts-expect-error -- yugajs/addons/conversions.
+day.toInstant();
+// @ts-expect-error -- yugajs/addons/conversions.
+day.toPlainDate();
+// @ts-expect-error -- yugajs/addons/weeks.
+day.week();
 const getters: number[] = [
   day.millisecond(),
   day.second(),
   day.minute(),
   day.hour(),
   day.day(),
-  day.week(),
   day.date(),
   day.month(),
   day.quarter(),
   day.year(),
 ];
-const setters: yuga.Yuga[] = [
-  day.millisecond(1),
-  day.second(1),
-  day.minute(1),
-  day.hour(1),
-  day.day(1),
-  day.week(1),
-  day.date(1),
-  day.month(1),
-  day.quarter(1),
-  day.year(1),
+export const serialized: [string, string, string | null, string] = [
+  day.toISOString(),
+  day.toISOString(true),
+  day.toJSON(),
+  day.toString(),
 ];
-export const created: Yuga[] = [
-  new Yuga({ parsable: "2024-05-15" }),
-  new Yuga(0, "UTC", "en", "iso8601", null),
-];
+// @ts-expect-error -- keepOffset is a boolean.
+day.toISOString("yes");
+export const validJson: string | null = day.isValid() ? day.toJSON() : null;
+// @ts-expect-error -- yugajs/addons/zone-names.
+day.toUTCString();
+// @ts-expect-error -- yugajs/addons/setters: core's `hour` takes no argument.
+day.hour(1);
+export const created: Yuga[] = [new Yuga({ parsable: "2024-05-15" })];
+// @ts-expect-error -- The constructor from epoch milliseconds is internal, `Yuga.create` is public.
+export const fromEpoch = new Yuga(0, "UTC", "en", "iso8601", null);
 Yuga.create(0, undefined);
 
 // `Utils` (declarations/utils.d.ts).
 const utils: yuga.Utils = yuga.$;
+export const tokenFormatter: yuga.TokenFormatter = (instance, tokenLocale, format) =>
+  format(instance, "YYYY", tokenLocale) + instance.year();
 const shortUnit: yuga.Unit.Short | null = yuga.$.unit("months");
 // @ts-expect-error -- Removed, `yuga.$.unit(name)` resolves a unit.
 void yuga.$.short;
-yuga.$.formatToken("QQ", (instance, tokenLocale, format) => format(instance, "Q", tokenLocale));
+withFormat.$.formatToken("QQ", (instance, tokenLocale, format) =>
+  format(instance, "Q", tokenLocale)
+);
 const parsed: number = yuga.$.parse(config, undefined);
 const parsedZone: string | undefined = yuga.$.zone(config);
 // @ts-expect-error -- Removed, the unit fields are computed by the instance.
@@ -294,75 +318,150 @@ yuga.$.handlers.set(Map, {
   parse: (handlerConfig, timeZone) => yuga.$.parse(handlerConfig, timeZone),
 });
 
+const bounded = yuga.with(bounds)();
+
 type Checks = [
   Assert<Equal<ReturnType<typeof yuga.tz.guess>, string>>,
   Assert<Equal<ReturnType<Yuga["toTemporal"]>, Temporal.ZonedDateTime | null>>,
-  Assert<Equal<Parameters<typeof day.startOf>[0], yuga.Unit | "isoWeek">>,
+  Assert<Equal<Parameters<typeof bounded.startOf>[0], yuga.Unit | "isoWeek">>,
 ];
 
-// Not in core: each needs its extension or plugin.
-// @ts-expect-error -- yugajs/extension/day-of-year.
+// Not in core: each needs its addon or addon.
+// @ts-expect-error -- yugajs/addons/format.
+day.format("YYYY");
+// @ts-expect-error -- yugajs/addons/locales (installed by yugajs/addons/format).
+day.locale();
+// @ts-expect-error -- yugajs/addons/locales.
+yuga.locale();
+// @ts-expect-error -- yugajs/addons/locales.
+void yuga.locales;
+// @ts-expect-error -- yugajs/addons/locales.
+void yuga.Ls;
+// @ts-expect-error -- yugajs/addons/locales.
+void yuga.en;
+// @ts-expect-error -- yugajs/addons/locales, `locale` isn't an option of core.
+yuga("2024", { locale: "fr" });
+// @ts-expect-error -- yugajs/addons/format.
+yuga.$.formatToken("QQ", () => "");
+// @ts-expect-error -- yugajs/addons/day-of-year.
 day.dayOfYear();
-// @ts-expect-error -- yugajs/extension/relative-time.
+// @ts-expect-error -- yugajs/addons/relative-time.
 day.fromNow();
-// @ts-expect-error -- yugajs/extension/weeks.
+// @ts-expect-error -- yugajs/addons/weeks.
 day.isoWeekday();
-// @ts-expect-error -- yugajs/extension/is-today.
+// @ts-expect-error -- yugajs/addons/is-today.
 day.isToday();
-// @ts-expect-error -- yugajs/extension/round.
+// @ts-expect-error -- yugajs/addons/round.
 day.round("hour");
-// @ts-expect-error -- yugajs/extension/round.
+// @ts-expect-error -- yugajs/addons/round.
 day.floor("hour");
-// @ts-expect-error -- yugajs/extension/round.
+// @ts-expect-error -- yugajs/addons/round.
 day.ceil("hour");
-// @ts-expect-error -- yugajs/plugin/shift.
+// @ts-expect-error -- yugajs/addons/shift.
 day.unshift();
-// @ts-expect-error -- yugajs/plugin/shift.
+// @ts-expect-error -- yugajs/addons/shift.
 yuga.shifted("2024-01-01", { year: "08-01" });
-// @ts-expect-error -- yugajs/extension/precise-diff.
+// @ts-expect-error -- yugajs/addons/precise-diff.
 day.preciseDiff("2024-01-31");
-// @ts-expect-error -- yugajs/extension/precise-diff.
+// @ts-expect-error -- yugajs/addons/precise-diff.
 yuga.preciseDiff("2024-01-31", "2025-03-01");
-// @ts-expect-error -- yugajs/extension/is-dst.
+// @ts-expect-error -- yugajs/addons/is-dst.
 day.isDST();
-// @ts-expect-error -- yugajs/extension/chronology.
+// @ts-expect-error -- yugajs/addons/chronology.
 day.monthCode();
-// @ts-expect-error -- yugajs/extension/chronology.
+// @ts-expect-error -- yugajs/addons/chronology.
 yuga.chronology("persian");
-// @ts-expect-error -- yugajs/extension/business-days.
+// @ts-expect-error -- yugajs/addons/business-days.
 day.isBusinessDay();
-// @ts-expect-error -- yugajs/extension/business-days.
+// @ts-expect-error -- yugajs/addons/business-days.
 day.businessAdd(1);
-// @ts-expect-error -- yugajs/extension/business-days.
+// @ts-expect-error -- yugajs/addons/business-days.
 day.monthBusinessWeeks();
-// @ts-expect-error -- yugajs/plugin/duration.
+// @ts-expect-error -- yugajs/addons/duration.
 yuga.duration(1);
-// @ts-expect-error -- yugajs/plugin/duration-format (and yugajs/plugin/duration).
+// @ts-expect-error -- yugajs/addons/duration-format (and yugajs/addons/duration).
 yuga.duration(1).toLocaleString({ style: "long" });
-// @ts-expect-error -- yugajs/plugin/interval.
+// @ts-expect-error -- yugajs/addons/interval.
 yuga.interval("2024-05-15T10:00Z/PT2H");
-// @ts-expect-error -- yugajs/plugin/min-max.
+// @ts-expect-error -- yugajs/addons/min-max.
 yuga.max(day);
-// @ts-expect-error -- yugajs/plugin/parse-format.
+// @ts-expect-error -- yugajs/addons/parse-format.
 yuga.parseFormat("2024-01-01");
-// @ts-expect-error -- yugajs/plugin/parse-zone.
+// @ts-expect-error -- yugajs/addons/parse-zone.
 yuga.parseZone("2024-01-01T10:00:00+05:00");
+
+// Values of a factory with fewer addons aren't assignable to the type of one with more, the other
+// way is: for every addon, also the ones that add no member to the types (`lenientParse`).
+const fewer = yuga.with(formatAddon);
+const more = yuga.with(formatAddon, isLeapYear);
+const quiet = yuga.with(formatAddon, lenientParse);
+// NOTE: The usage the codemod writes, `export type Yuga = ReturnType<typeof yuga>`.
+type Day = ReturnType<typeof fewer>;
+type MoreDay = ReturnType<typeof more>;
+type QuietDay = ReturnType<typeof quiet>;
+const inMore: MoreDay[] = [more()];
+const inFewer: Day[] = [more(), quiet(), fewer()];
+const inQuiet: QuietDay[] = [quiet(), quiet.utc(), quiet("2024-05-15").add(1, "day")];
+export const brands: [Day[], MoreDay[], QuietDay[], Yuga[]] = [
+  inFewer,
+  inMore,
+  inQuiet,
+  // NOTE: Every factory's instances go where core's own type is expected.
+  [more(), quiet(), fewer(), yuga()],
+];
+// @ts-expect-error -- plain core has less than `yugajs/addons/format`.
+export const fromCore: Day = yuga();
+// @ts-expect-error -- `yugajs/addons/is-leap-year` isn't in `fewer`.
+export const addMember: MoreDay = fewer();
+// @ts-expect-error -- `yugajs/addons/lenient-parse` adds no member, but it is in the brand.
+export const addQuiet: QuietDay = fewer();
+// @ts-expect-error -- the other way too.
+export const addQuietBack: MoreDay = quiet();
+// @ts-expect-error -- a valid instance of a factory with fewer addons.
+export const validFewer: yuga.Yuga.Valid<"format" | "lenientParse"> =
+  fewer() as yuga.Yuga.Valid<"format">;
+// @ts-expect-error -- factories follow the instances.
+export const factoryFewer: yuga.Factory<"format" | "isLeapYear"> = fewer;
+export const factoryMore: yuga.Factory<"format"> = more;
+// @ts-expect-error -- `lenientParse` adds nothing to factories either.
+export const factoryQuiet: typeof quiet = fewer;
+export const factoryOfQuiet: typeof fewer = quiet;
+// @ts-expect-error -- in a call.
+void ((value: QuietDay) => value)(fewer());
+
+// A duration, an interval and a rule of a factory with fewer addons.
+const rich = yuga.with(interval, recurrence);
+const richer = rich.with(isLeapYear);
+const richerQuiet = rich.with(lenientParse);
+export const durationFewer: ReturnType<typeof rich.duration> = richer.duration(1);
+// @ts-expect-error -- not the other way.
+export const durationMore: ReturnType<typeof richer.duration> = rich.duration(1);
+// @ts-expect-error -- not with an addon that adds no member either.
+export const durationQuiet: ReturnType<typeof richerQuiet.duration> = rich.duration(1);
+export const spanFewer: ReturnType<typeof rich.interval> = richer.interval("2024-05-15/P1D");
+// @ts-expect-error -- not the other way.
+export const spanMore: ReturnType<typeof richer.interval> = rich.interval("2024-05-15/P1D");
+// @ts-expect-error -- not with an addon that adds no member either.
+export const spanQuiet: ReturnType<typeof richerQuiet.interval> = rich.interval("2024-05-15/P1D");
+export const ruleFewer: ReturnType<typeof rich.recurrence> = richer.recurrence({
+  frequency: "daily",
+});
+// @ts-expect-error -- not the other way.
+export const ruleMore: ReturnType<typeof richer.recurrence> = rich.recurrence({
+  frequency: "daily",
+});
 
 export type { Checks };
 export {
   accessors,
-  cached,
   compare,
   daysInMonth,
-  diffs,
   en,
-  epoch,
   epochOfParsable,
   expandable,
   factory,
   fields,
   formatted,
-  get,
   getters,
   global,
   guess,
@@ -370,18 +469,14 @@ export {
   instanceZone,
   isYuga,
   local,
-  localeName,
   locales,
   long,
   loose,
   ls,
-  marker,
   monthsInDate,
-  mutators,
   notMonths,
   notUnit,
   offset,
-  offsetName,
   options,
   outputs,
   parsables,
@@ -390,43 +485,131 @@ export {
   plural,
   same,
   set,
-  setters,
   short,
   shortUnit,
-  state,
-  temporal,
-  unit,
   unitMap,
   units,
   utils,
-  valid,
-  values,
   yugaClass,
-  zone,
 };
 
 // `isValid()` narrows: the conversions aren't `null` after it, and are without it (or after a
 // call that returns another instance).
 if (day.isValid()) {
   const zoned: Temporal.ZonedDateTime = day.toTemporal();
-  const instant: Temporal.Instant = day.toInstant();
-  const date: Temporal.PlainDate = day.toPlainDate();
-  const json: string = day.toJSON();
 
   // @ts-expect-error -- Another instance isn't checked.
   const moved: Temporal.ZonedDateTime = day.add(1, "day").toTemporal();
 
-  void [zoned, instant, date, json, moved];
+  void [zoned, moved];
 } else {
   // @ts-expect-error -- `null` when invalid.
   const unchecked: Temporal.ZonedDateTime = day.toTemporal();
 
   void unchecked;
 }
-export const checked: Temporal.PlainDate | null = day.isValid() ? day.toPlainDate() : null;
-// @ts-expect-error -- Without the check it can be `null`.
-export const plain: Temporal.PlainDate = day.toPlainDate();
-// @ts-expect-error -- Without the check it can be `null`.
-export const instantUnchecked: Temporal.Instant = day.toInstant();
+
+// An addon that installs others (`dependencies`) names their ids in its own, so the factory's type
+// has what they add. The ids must include the dependencies' (the list is checked against them).
+const bundle = defineAddon<
+  undefined,
+  "recurrence" | "inputs" | "zoneNames" | "bounds" | "format" | "locales" | "setters"
+>(() => {}, [recurrence, inputs]);
+export const bundled: Yuga = yuga.with(bundle).recurrence("FREQ=DAILY").all()[0]!.add({ days: 1 });
+// @ts-expect-error the ids of the dependencies are missing from the addon's
+defineAddon<undefined, "recurrence">(() => {}, [recurrence, inputs]);
+// @ts-expect-error without the dependencies' ids the factory has nothing of them
+void yuga.with(defineAddon<undefined>(() => {})).recurrence;
+
+// Twelve addons chained: the type keeps every one through the chain, and an error names the
+// factory's type, not a dump of its members (`Yuga<"dayOfYear" | "inputs" | ...>`).
+const many = yuga
+  .with(isLeapYear, isDST, isToday)
+  .with(dayOfYear, toArray, toObject)
+  .with(weeks, round, minMax)
+  .with(relativeTime, inputs, recurrence, bounds);
+export const manyChained: [number, boolean, number[]] = [
+  many([2024, 4, 15]).add(1, "day").startOf("week").dayOfYear(),
+  many("2024-05-15").add(1, "day").isLeapYear(),
+  many.recurrence("FREQ=DAILY").all(2)[0]!.add(1, "day").toArray(),
+];
+// @ts-expect-error -- Not an addon of this factory: `Property 'nope' does not exist on type
+// 'Yuga<"dayOfYear" | "inputs" | "isDST" | "isLeapYear" | ...>'`.
+many("2024-05-15").add(1, "day").nope();
+// @ts-expect-error -- The plain factory has none of them.
+yuga("2024-05-15").add(1, "day").isLeapYear();
+
+// @ts-expect-error -- yugajs/addons/augment.
+yuga.augment(() => {});
+
+// New members of a global patch are typed on `YugaMembers` (and `FactoryMembers`), the pattern the
+// codemod points to.
+declare module "yugajs" {
+  namespace yuga {
+    // oxlint-disable-next-line no-unused-vars -- The parameters have to match the declarations.
+    interface YugaMembers<Ids extends string = never> {
+      isPatchedWeekend(): boolean;
+    }
+    // oxlint-disable-next-line no-unused-vars -- The same.
+    interface FactoryMembers<Ids extends string = never> {
+      patchedAnswer(): number;
+    }
+  }
+}
+
+yuga.with(augment).augment((Class, root) => {
+  Class.prototype.isPatchedWeekend = () => true;
+  root.patchedAnswer = () => 42;
+});
+yuga("2024-05-15").isPatchedWeekend() satisfies boolean;
+yuga.with(inputs).patchedAnswer() satisfies number;
+yuga.with(inputs)([2024]).isPatchedWeekend() satisfies boolean;
+// @ts-expect-error -- Only what is declared.
+yuga("2024-05-15").isPatchedNever();
 
 test("core types", () => {});
+
+// A factory is an entry of `with`, and called with a factory it's the same.
+const combinedA = yuga.with(formatAddon);
+const combinedB = yuga.with(isLeapYear);
+const combined: yuga.Factory<"format" | "isLeapYear"> = combinedA.with(combinedB);
+export const combinedDay: yuga.Yuga<"format" | "isLeapYear"> = combined("2024-05-15");
+void combinedA
+  .with(combinedB, isDST, [relativeTime, { rounding: Math.floor }])("2024-05-15")
+  .isDST();
+combinedA.with(combinedB)("2024-05-15").format("YYYY");
+combinedA.with(combinedB)("2024-05-15").isLeapYear();
+combinedA(combinedB)("2024-05-15").isLeapYear();
+combinedA(combinedB)("2024-05-15").format("YYYY");
+// @ts-expect-error -- the instance of the one with fewer addons lacks the other's.
+combinedA.with(combinedA)("2024-05-15").isLeapYear();
+// @ts-expect-error -- an addon with a required config alone is not an entry, a factory is.
+void yuga.with(1);
+
+// A value of a generic type is parsed, never taken for a factory, and a value of an unknown type is
+// no parsable (the same as before factories combined).
+export function generic<T extends Date | string>(value: T) {
+  const fromGeneric: Yuga = yuga(value);
+
+  return fromGeneric;
+}
+// @ts-expect-error -- unknown is no parsable.
+export const unknownDay = yuga(<unknown>1);
+export const factoryOfFactory: yuga.Factory<"format"> = yuga(yuga.with(formatAddon));
+
+// `any` and `never` are parsed (an instance), a JSON date used with a factory that has addons too.
+const json: { date: any } = { date: "2024-05-15" };
+export const anyDay: Yuga = yuga(json.date);
+export const neverDay: Yuga = yuga(<never>json.date);
+export const anyFormatted: string = combinedA(json.date).format("YYYY");
+export const anyWithAddon: boolean = combinedB(json.date).isLeapYear();
+
+// A generic factory is a factory, `any` is parsed.
+export function genericFactory<F extends typeof combinedA>(given: F) {
+  const combinedGeneric: yuga.Factory<"format"> = combinedA(given);
+
+  return combinedGeneric;
+}
+export function genericRoot<F extends typeof combinedA>(given: F) {
+  return yuga(given);
+}

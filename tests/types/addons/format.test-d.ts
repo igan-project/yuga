@@ -1,0 +1,82 @@
+import { expectTypeOf, test } from "vitest";
+import { defineAddon, yuga } from "yugajs";
+import { format } from "yugajs/addons/format";
+import { isLeapYear } from "yugajs/addons/is-leap-year";
+
+const factory = yuga.with(format);
+const day = factory("2024-05-15 10:20");
+
+export const texts: string[] = [
+  day.format(),
+  day.format("dddd, MMMM Do YYYY"),
+  day.format("[Today is] dddd"),
+  factory().add(1, "day").format("YYYY-MM-DD"),
+];
+export const defaultFormat: string = factory.$.format;
+// NOTE: The format addon installs `locales`: its members come with it.
+export const localeName: string = day.locale();
+export const switched: yuga.Yuga<"format" | "locales"> = day.locale("fr");
+export const registry: Record<string, yuga.Locale> = factory.locales;
+export const english: yuga.Locale = factory.en;
+factory.$.formatToken("QQ", (instance, tokenLocale, formatter) =>
+  formatter(instance, "Q", tokenLocale)
+);
+
+test("addons/format types, a factory with the addon has `format`", () => {
+  expectTypeOf(day.format).toBeCallableWith();
+  expectTypeOf(day.format).toBeCallableWith("YYYY");
+  expectTypeOf(day.format).returns.toEqualTypeOf<string>();
+  expectTypeOf(factory().add(1, "day")).toEqualTypeOf<yuga.Yuga<"format" | "locales">>();
+  expectTypeOf(factory().locale("fr").format()).toBeString();
+  // @ts-expect-error -- a template is a string.
+  day.format(1);
+});
+
+test("addons/format types, the format tokens of `yuga.$`", () => {
+  expectTypeOf(factory.$.format).toBeString();
+  expectTypeOf(factory.$.formatToken).toBeFunction();
+  // @ts-expect-error -- a token's formatter is a function.
+  factory.$.formatToken("QQ", "Q");
+  // @ts-expect-error -- a token's name is a string.
+  factory.$.formatToken(1, () => "");
+});
+
+test("addons/format types, it installs the locales addon", () => {
+  expectTypeOf(factory.locale()).toBeString();
+  expectTypeOf(factory.locale("fr")).toBeString();
+  expectTypeOf(factory.locales).toEqualTypeOf<Record<string, yuga.Locale<"format" | "locales">>>();
+  expectTypeOf(factory.Ls).toEqualTypeOf<Record<string, yuga.Locale<"format" | "locales">>>();
+  expectTypeOf(factory.en).toEqualTypeOf<yuga.Locale<"format" | "locales">>();
+  expectTypeOf(factory("2024-05-15", { locale: "fr" }).locale()).toBeString();
+  expectTypeOf(day.locale()).toBeString();
+});
+
+test("addons/format types, core and a factory with another addon have none of it", () => {
+  // @ts-expect-error -- core has no `format`.
+  yuga().format();
+  // @ts-expect-error -- nor `format` with a template.
+  yuga("2024-05-15").format("YYYY");
+  // @ts-expect-error -- nor `locale()`.
+  yuga().locale();
+  // @ts-expect-error -- nor the global `locale()`.
+  yuga.locale();
+  // @ts-expect-error -- nor the registry.
+  void yuga.locales;
+  // @ts-expect-error -- nor its alias.
+  void yuga.Ls;
+  // @ts-expect-error -- nor `en`.
+  void yuga.en;
+  // @ts-expect-error -- nor the `locale` option.
+  yuga("2024-05-15", { locale: "fr" });
+  // @ts-expect-error -- nor the format tokens.
+  yuga.$.formatToken("QQ", () => "");
+  // @ts-expect-error -- nor the default format.
+  void yuga.$.format;
+  // @ts-expect-error -- an addon that doesn't install `format` leaves the factory without it.
+  yuga.with(isLeapYear)().format();
+  const other = yuga.with(defineAddon<undefined, "other">(() => {}));
+  // @ts-expect-error -- nor an addon of an app's own.
+  other().format();
+  // @ts-expect-error -- nor `locale()`.
+  yuga.with(isLeapYear)().locale();
+});

@@ -1,13 +1,17 @@
-import { isBetween } from "@/extension/is-between/index.js";
-import { Yuga, yuga } from "@/index.js";
+import { bounds as boundsAddon } from "@/addons/bounds/index.js";
+import { isBetween } from "@/addons/is-between/index.js";
+import { yuga as base } from "@/index.js";
 import dayjs from "dayjs";
 import dayjsIsBetween from "dayjs/plugin/isBetween.js";
 import { afterEach, describe, expect, it } from "vitest";
 
-yuga.extend(isBetween);
+const yuga = base.with(isBetween, boundsAddon);
 
-// NOTE: A unit only an extension knows, the decade of the year.
-const decade = (value: yuga.Parsable) => Math.floor(yuga(value).year() / 10);
+// NOTE: A unit only an addon knows, the decade of the year.
+const decade = (value: base.Parsable) => Math.floor(yuga(value).year() / 10);
+
+// NOTE: The comparisons are `bounds`', on the factory's own class.
+const proto = <Record<string, Function>>Object.getPrototypeOf(yuga());
 
 for (const [name, compare] of <const>[
   ["isSame", (a: number, b: number) => a === b],
@@ -16,9 +20,9 @@ for (const [name, compare] of <const>[
   ["isSameOrBefore", (a: number, b: number) => a <= b],
   ["isSameOrAfter", (a: number, b: number) => a >= b],
 ]) {
-  const original = <Function>Yuga.prototype[name];
+  const original = <Function>proto[name];
 
-  Yuga.prototype[name] = function (this: yuga.Yuga, that: yuga.Parsable, unit?: string) {
+  proto[name] = function (this: base.Yuga, that: base.Parsable, unit?: string) {
     return unit === "decade"
       ? compare(decade(this), decade(that))
       : original.call(this, that, unit);
@@ -173,7 +177,7 @@ describe("Bad input", () => {
     expect(date.isBetween("2024-01-01", "2024-12-31", <never>Symbol("s"), "[]")).toBe(false);
   });
 
-  it("should take the units an extension compares by", () => {
+  it("should take the units an addon compares by", () => {
     expect(date.isBetween("2010-01-01", "2029-12-31", <never>"decade", "[]")).toBe(true);
     expect(date.isBetween("2020-01-01", "2029-12-31", <never>"decade", "()")).toBe(false);
     expect(date.isBetween("2010-01-01", "2019-12-31", <never>"decade", "[]")).toBe(false);
@@ -184,5 +188,17 @@ describe("Bad input", () => {
   it('should read an inclusivity that isn\'t a string as "()"', () => {
     expect(date.isBetween("2024-05-15", "2024-12-31", undefined, <never>1)).toBe(false);
     expect(date.isBetween("2024-01-01", "2024-12-31", undefined, <never>null)).toBe(true);
+  });
+});
+
+describe("isBetween with instances of another factory", () => {
+  const first = base.with(isBetween);
+  const second = base.with(isBetween);
+
+  it("compares with the instances of another factory", () => {
+    const day = first("2024-05-15T10:00Z");
+
+    expect(day.isBetween(second("2024-05-14T10:00Z"), second("2024-05-16T10:00Z"))).toBe(true);
+    expect(day.isBetween(second("2024-05-15T10:00Z"), second("2024-05-16T10:00Z"))).toBe(false);
   });
 });

@@ -1,6 +1,14 @@
-import { customParseFormat } from "@/extension/custom-parse-format/index.js";
-import { plainDateSupport } from "@/extension/plain-date-support/index.js";
-import { Yuga, yuga } from "@/index.js";
+import { weeks } from "@/addons/weeks/index.js";
+import { conversions } from "@/addons/conversions/index.js";
+import { setters } from "@/addons/setters/index.js";
+import { get } from "@/addons/get/index.js";
+import { bounds } from "@/addons/bounds/index.js";
+import { diff } from "@/addons/diff/index.js";
+import { locales } from "@/addons/locales/index.js";
+import { zoneNames } from "@/addons/zone-names/index.js";
+import { customParseFormat } from "@/addons/custom-parse-format/index.js";
+import { inputs } from "@/addons/inputs/index.js";
+import { type yuga as Types, yuga as base } from "@/index.js";
 import { zoneIds } from "@/internal.js";
 import dayjs from "dayjs";
 import utcPlugin from "dayjs/plugin/utc.js";
@@ -10,10 +18,22 @@ import { describe, expect, it, vi } from "vitest";
 import * as arb from "./arbitraries.js";
 import { temporalCache as cache } from "./helpers.js";
 
-yuga.extend(customParseFormat);
+const yuga = base.with(
+  bounds,
+  customParseFormat,
+  inputs,
+  diff,
+  locales,
+  zoneNames,
+  get,
+  setters,
+  conversions,
+  weeks
+);
+// NOTE: The class of the factory's instances, the root class has none of its addons.
+const Yuga = <Types.YugaClass>yuga().constructor;
 
 dayjs.extend(utcPlugin);
-yuga.extend(plainDateSupport);
 
 /**
  * An offset in minutes the way the `Z` token formats it (`"+05:45"`).
@@ -26,7 +46,7 @@ const offsetOf = (minutes: number) =>
 /**
  * Every unit field of an instance (`y M D d h m s ms`), and the same of a zoned date time.
  */
-const fieldsOf = (instance: yuga.Yuga) => [
+const fieldsOf = (instance: Types.Yuga) => [
   instance.y,
   instance.M,
   instance.D,
@@ -68,7 +88,7 @@ const epochOr = (temporal: () => Temporal.ZonedDateTime) => {
  * Checks an instance at an epoch in a time zone round trips through every Temporal conversion.
  */
 const roundTrips = (epoch: number, zone: string) => {
-  const instance = Yuga.create(epoch, zone);
+  const instance = <Types.Yuga<"format" | "conversions">>Yuga.create(epoch, zone);
   const expected = at(epoch, zone);
   const zoned = instance.toTemporal();
 
@@ -177,7 +197,7 @@ describe("Temporal", () => {
 
     it("should not build the zoned date time on hot paths", () => {
       const local = yuga(new Date(2024, 4, 15, 10, 20));
-      const utc = new Yuga({ parsable: "2024-05-15 10:20", utc: true });
+      const utc = yuga("2024-05-15 10:20", { utc: true });
       const results = [
         local,
         utc,
@@ -279,9 +299,9 @@ describe("Temporal", () => {
       expect(utc.$T?.timeZoneId).toBe("UTC");
       expect(+utc).toBe(Date.UTC(2024, 4, 15, 10, 20));
       expect(utc.utcOffset()).toBe(0);
-      expect(new Yuga({ parsable: Temporal.PlainDate.from("2024-05-15"), utc: true }).hour()).toBe(
-        0
-      );
+      expect(
+        new Yuga({ parsable: <never>Temporal.PlainDate.from("2024-05-15"), utc: true }).hour()
+      ).toBe(0);
       // NOTE: Parsables with a time zone of their own keep it.
       expect(new Yuga({ parsable: zoned, utc: true }).$T).toBe(zoned);
     });
@@ -314,7 +334,7 @@ describe("Temporal", () => {
       expect(yuga("0050-01-01").month()).toBe(0);
       expect(yuga("0005-06-15 10:20").year()).toBe(5);
       expect(yuga("0050-01-01", "YYYY-MM-DD").year()).toBe(50);
-      expect(new Yuga({ parsable: "0050-01-01", utc: true }).toISOString()).toBe(
+      expect((<Types.Yuga>new Yuga({ parsable: "0050-01-01", utc: true })).toISOString()).toBe(
         "0050-01-01T00:00:00.000Z"
       );
       expect(yuga(zoned).set("year", 50).year()).toBe(50);
@@ -548,7 +568,7 @@ describe("Temporal", () => {
 
       // NOTE: 2024-10-06 02:00 +10:30 is followed by 02:30 +11:00.
       const start = Date.UTC(2024, 9, 5, 15, 30);
-      const lordHowe = Yuga.create(start - 3.6e6, "Australia/Lord_Howe");
+      const lordHowe = <Types.Yuga<"setters">>Yuga.create(start - 3.6e6, "Australia/Lord_Howe");
 
       expect([lordHowe.h, lordHowe.m]).toEqual([1, 0]);
       expect([
@@ -569,7 +589,7 @@ describe("Temporal", () => {
     });
 
     it("should not build the zoned date time to read the fields", () => {
-      const berlin = Yuga.create(Date.UTC(2024, 4, 15), "Europe/Berlin");
+      const berlin = <Types.Yuga<"setters">>Yuga.create(Date.UTC(2024, 4, 15), "Europe/Berlin");
 
       expect(fieldsOf(berlin.month(0).date(31).hour(25))).toEqual([2024, 1, 1, 4, 1, 0, 0, 0]);
       expect(cache(berlin)).toBeUndefined();
@@ -579,28 +599,12 @@ describe("Temporal", () => {
     it("should keep invalid and out of range instances invalid", () => {
       expect(fieldsOf(Yuga.create(Number.NaN, "Europe/Berlin"))).toEqual(Array(8).fill(Number.NaN));
       expect(Yuga.create(8.64e15, "America/New_York").h).toBe(20);
-      expect(Yuga.create(8.64e15, "America/New_York").hour(23).isValid()).toBe(false);
-      expect(Yuga.create(-8.64e15, "Asia/Tokyo").hour(0).isValid()).toBe(false);
-    });
-  });
-
-  describe("Factory", () => {
-    it("should plug a plugin once", () => {
-      const plugin = vi.fn<yuga.Plugin<undefined>>();
-
-      yuga.plug(plugin);
-      yuga.plug(plugin);
-
-      expect(plugin).toHaveBeenCalledTimes(1);
-      expect(plugin).toHaveBeenCalledWith(undefined, yuga, Yuga);
-    });
-
-    it("should extend with the class and config", () => {
-      const extension = vi.fn<yuga.Extension<{ option: boolean }>>();
-
-      yuga.extend(extension, { option: true });
-
-      expect(extension).toHaveBeenCalledWith({ option: true }, Yuga, yuga);
+      expect(
+        (<Types.Yuga<"setters">>Yuga.create(8.64e15, "America/New_York")).hour(23).isValid()
+      ).toBe(false);
+      expect((<Types.Yuga<"setters">>Yuga.create(-8.64e15, "Asia/Tokyo")).hour(0).isValid()).toBe(
+        false
+      );
     });
   });
 });
@@ -1150,7 +1154,7 @@ describe("Other calendars", () => {
  * Checks the unit fields and the formatted wall clock of an epoch in a time zone against Temporal.
  */
 const checkFields = (epoch: number, zone: string) => {
-  const instance = Yuga.create(epoch, zone);
+  const instance = <Types.Yuga<"format">>Yuga.create(epoch, zone);
   const expected = Temporal.Instant.fromEpochMilliseconds(epoch).toZonedDateTimeISO(zone);
 
   expect([epoch, zone, fieldsOf(instance)]).toEqual([epoch, zone, temporalFieldsOf(expected)]);

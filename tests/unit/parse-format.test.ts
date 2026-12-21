@@ -1,14 +1,15 @@
-import { customParseFormat } from "@/extension/custom-parse-format/index.js";
-import { yuga } from "@/index.js";
-import { parseFormat } from "@/plugin/parse-format/index.js";
+import { bounds } from "@/addons/bounds/index.js";
+import { locales } from "@/addons/locales/index.js";
+import { customParseFormat } from "@/addons/custom-parse-format/index.js";
+import { yuga as base, type yuga as yugaType } from "@/index.js";
+import { parseFormat } from "@/addons/parse-format/index.js";
 import { test } from "@fast-check/vitest";
 import * as fc from "fast-check";
 import momentParseFormat from "moment-parseformat";
 import { describe, expect, it } from "vitest";
 import * as arb from "./arbitraries.js";
 
-yuga.extend(customParseFormat);
-yuga.plug(parseFormat);
+const yuga = base.with(locales, customParseFormat, parseFormat, bounds);
 
 // NOTE: The strings of moment-parseformat's own tests (https://github.com/gr2m/moment-parseformat,
 // its `test` directory has 3800 of them): the dates, times and offsets it combines, and the ones it
@@ -536,7 +537,7 @@ describe("parseFormat", () => {
   });
 
   it("should read the names of a locale object", () => {
-    const locale: yuga.Locale = {
+    const locale: yugaType.Locale = {
       name: "x-test",
       months: [
         "January",
@@ -771,7 +772,7 @@ describe("parseFormat clock fields and preferredOrder", () => {
 });
 
 describe("parseFormat mutation gaps", () => {
-  const locale: yuga.Locale = {
+  const locale: yugaType.Locale = {
     name: "x-test",
     months: [
       "January",
@@ -889,5 +890,21 @@ describe("parseFormat mutation gaps", () => {
 
   it("should read a 12 next to a year not at the start", () => {
     expect(yuga.parseFormat("x 12 2024")).toBe("[x] M YYYY");
+  });
+});
+
+describe("options that can't be read", () => {
+  it("are none for a getter that throws or a revoked proxy", () => {
+    const { proxy, revoke } = Proxy.revocable({}, {});
+    const getter = {
+      get locale(): string {
+        throw new Error("locale");
+      },
+    };
+
+    revoke();
+
+    expect(yuga.parseFormat("Jan 5 2024", <never>getter)).toBe(yuga.parseFormat("Jan 5 2024"));
+    expect(yuga.parseFormat("Jan 5 2024", <never>proxy)).toBe(yuga.parseFormat("Jan 5 2024"));
   });
 });

@@ -12,13 +12,16 @@ export const unitTests = ["tests/unit/**/*.{test,spec}.?(c|m)[jt]s?(x)"];
 export const timeZone = process.env["YUGA_TZ"] || "America/New_York";
 export const resolve = {
   alias: [
-    // NOTE: Extensions and plugins import `yugajs`, the source (not `dist`) and the same instance the
+    // NOTE: Addons import `yugajs`, the source (not `dist`) and the same instance the
     // tests import through `@/`.
     { find: /^yugajs$/, replacement: fromRoot("src/index.ts") },
-    // NOTE: Extensions and plugins can import each other (`yugajs/extension/localized-format`).
+    // NOTE: Addons import the helpers they share (`yugajs/helpers`) and the ones they depend on
+    // (`yugajs/addons/duration`).
+    { find: /^yugajs\/helpers$/, replacement: fromRoot("src/helpers/index.ts") },
+    { find: /^yugajs\/addons$/, replacement: fromRoot("src/addons/index.ts") },
     {
-      find: /^yugajs\/(extension|plugin)\/(.+)$/,
-      replacement: `${fromRoot("src")}/$1/$2/index.ts`,
+      find: /^yugajs\/addons\/(.+)$/,
+      replacement: `${fromRoot("src")}/addons/$1/index.ts`,
     },
     {
       find: /^@\/(.+)\.js$/,

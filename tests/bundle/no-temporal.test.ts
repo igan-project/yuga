@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { extensions, plugins, run } from "./helpers.js";
+import { addons, run } from "./helpers.js";
 
 // NOTE: The docs' Requirements (yuga.igan.dev/start/install/): "Without [Temporal], importing works but creating an instance
 // throws". `Temporal` is the app's to provide (a polyfill loaded before yugajs, or the engine's), so
@@ -11,10 +11,9 @@ import { extensions, plugins, run } from "./helpers.js";
 
 const entries = [
   "yugajs",
-  "yugajs/extension",
-  "yugajs/plugin",
-  ...extensions.map((name) => `yugajs/extension/${name}`),
-  ...plugins.map((name) => `yugajs/plugin/${name}`),
+  "yugajs/addons",
+  "yugajs/helpers",
+  ...addons.map((name) => `yugajs/addons/${name}`),
 ];
 
 type Output = {
@@ -66,10 +65,10 @@ describe("Without Temporal", () => {
   // NOTE: One process for the three tests.
   let output: Output | undefined;
   const result = () => (output ??= execute());
-  it("should import core, every extension and every plugin", () => {
+  it("should import core, the helpers and every addon", () => {
     const { imported, failed } = result();
 
-    expect(entries).toHaveLength(3 + 29 + 9);
+    expect(entries).toHaveLength(3 + 44);
     expect(failed).toEqual({});
     expect(imported).toEqual(entries);
   });

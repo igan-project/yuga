@@ -1,6 +1,6 @@
 // cspell:ignore hrs mins msec msecs secs dys wks
-import { yuga } from "@/index.js";
-import { durationFormat } from "@/plugin/duration-format/index.js";
+import { yuga as core } from "@/index.js";
+import { durationFormat } from "@/addons/duration-format/index.js";
 import { test } from "@fast-check/vitest";
 import * as fc from "fast-check";
 import moment from "moment";
@@ -9,7 +9,7 @@ import momentDurationFormat from "moment-duration-format/lib/moment-duration-for
 import { describe, expect, it } from "vitest";
 import { examples } from "./duration-format-examples.js";
 
-yuga.plug(durationFormat);
+const yuga = core.with(durationFormat);
 
 // NOTE: moment-duration-format is a script that `require`s Moment.js (and sets up a global when it
 // can't). It's run here with the Moment.js the tests import, as `round.test.ts` does with

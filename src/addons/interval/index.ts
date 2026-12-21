@@ -1,0 +1,1347 @@
+import { defineAddon, type yuga as yugaType, type Addon } from "yugajs";
+import { bounds as boundsAddon } from "yugajs/addons/bounds";
+import { diff } from "yugajs/addons/diff";
+import { duration } from "yugajs/addons/duration";
+import { format as formatAddon } from "yugajs/addons/format";
+import { intlName } from "../locales/intl-name.js";
+
+declare module "yugajs" {
+  export namespace yuga {
+    /**
+     * An interval from two of its start, end and duration (see `yuga.interval`).
+     */
+    export type IntervalObject<Ids extends string = never> =
+      | { start: yugaType.Parsable<Ids>; end: yugaType.Parsable<Ids> }
+      | { start: yugaType.Parsable<Ids>; duration: yugaType.DurationInput<Ids> }
+      | { duration: yugaType.DurationInput<Ids>; end: yugaType.Parsable<Ids> };
+
+    /**
+     * The time from a start up to an end, immutable. It contains its start but not its end
+     * (`[start, end)`), the same as Luxon's `Interval`.
+     *
+     * Methods with a unit compare whole units in the interval's time zone and locale (see
+     * `startOf`): the units it touches, from the one of its start up to the one before its end (or
+     * the end's own when the end isn't at the start of one). An unknown unit is `NaN`, `false` or
+     * none (see `yuga.Unit`).
+     *
+     * Methods that take another interval read anything else with `yuga.interval(value)` (an ISO
+     * 8601 string, a parsable up to now), an invalid one is `false`, `null` or none.
+     *
+     * NOTE: `splitBy` and `divideEqually` make none past 100,000 parts (millions would take seconds
+     * and as much memory), `iterate` is lazy. A step under a millisecond is none (instances are
+     * whole milliseconds).
+     */
+    export interface IntervalMembers<Ids extends string = never> {
+      readonly start: yugaType.Yuga<Ids>;
+      /**
+       * The end, in the time zone, locale and chronology of the start.
+       */
+      readonly end: yugaType.Yuga<Ids>;
+
+      /**
+       * The length in a unit, `end.diff(start, unit, float)`. `NaN` when invalid.
+       */
+      length(unit?: yugaType.Unit, float?: boolean): number;
+      /**
+       * The length as a duration of milliseconds (`{ ms }`, so it adds back exactly), an invalid
+       * one when the interval is.
+       */
+      duration(): yugaType.Duration<Ids>;
+      /**
+       * Both ends are valid and the start isn't after the end. An empty interval is valid. A type
+       * guard: after it, the ends are valid and `toJSON` isn't `null` (see `Interval.Valid`).
+       */
+      isValid(): this is Interval.Valid<Ids>;
+      /**
+       * The start and the end are the same moment.
+       */
+      isEmpty(): boolean;
+      /**
+       * The number of units the interval touches, Luxon's `count`: `[2024-01-31, 2024-02-01)` is 1
+       * month (it ends before February). Milliseconds by default, `NaN` when invalid.
+       */
+      count(unit?: yugaType.Unit | "isoWeek"): number;
+
+      /**
+       * The moment is inside, or with a unit inside one of the units the interval touches.
+       */
+      contains(date: yugaType.Parsable<Ids>, unit?: yugaType.Unit | "isoWeek"): boolean;
+      /**
+       * The interval ends before or at the moment (its end isn't in it).
+       */
+      isBefore(date: yugaType.Parsable<Ids>): boolean;
+      /**
+       * The interval starts after the moment.
+       */
+      isAfter(date: yugaType.Parsable<Ids>): boolean;
+      /**
+       * The intervals share some time, or with a unit some unit.
+       */
+      overlaps(other: Interval, unit?: yugaType.Unit | "isoWeek"): boolean;
+      /**
+       * One ends where the other starts.
+       */
+      abuts(other: Interval): boolean;
+      /**
+       * The other one is inside this one, ends included.
+       */
+      engulfs(other: Interval): boolean;
+      /**
+       * The same start and end, or with a unit the same units.
+       */
+      isSame(other: Interval, unit?: yugaType.Unit | "isoWeek"): boolean;
+
+      /**
+       * The time in both, `null` when they don't overlap.
+       */
+      intersection(other: Interval): Interval<Ids> | null;
+      /**
+       * From the earliest start to the latest end, the time between them included.
+       */
+      union(other: Interval): Interval<Ids>;
+      /**
+       * The parts of this interval none of the others cover.
+       */
+      difference(...others: Interval[]): Interval<Ids>[];
+
+      /**
+       * Consecutive intervals of an amount of a unit (milliseconds by default), the last one cut at
+       * the end. The n-th one starts at the start plus n times the amount, so months keep their end
+       * (Jan 31, Feb 29, Mar 31), and a fraction of a calendar unit is time (half a day is 12
+       * hours), the same as Luxon. A step that lands on the previous one (a day the time zone
+       * skips) is left out. An amount that doesn't move forward is none.
+       */
+      splitBy(value: number, unit?: yugaType.Unit): Interval<Ids>[];
+      /**
+       * Consecutive intervals of a duration, each part multiplied (the n-th one starts at the start
+       * plus n times the duration).
+       */
+      splitBy(duration: yugaType.DurationInput<Ids>): Interval<Ids>[];
+      /**
+       * The interval cut at the moments inside it.
+       */
+      splitAt(...dates: yugaType.Parsable<Ids>[]): Interval<Ids>[];
+      /**
+       * The interval cut into equal parts (to the millisecond, at most one per millisecond), none
+       * when empty or invalid, for a count that isn't finite or past 100,000 parts.
+       */
+      divideEqually(parts: number): Interval<Ids>[];
+      /**
+       * The moments from the start at each step (n times the amount or the duration, see `splitBy`)
+       * up to the end, without it. Lazy, for long intervals.
+       */
+      iterate(value: number, unit?: yugaType.Unit): Generator<yugaType.Yuga<Ids>, void>;
+      iterate(duration: yugaType.DurationInput<Ids>): Generator<yugaType.Yuga<Ids>, void>;
+      /**
+       * Each day up to the end, `iterate(1, "day")`, lazily (`for (const day of interval)`), none
+       * past 100,000 days (`[...interval]` would make millions of instances).
+       */
+      [Symbol.iterator](): Generator<yugaType.Yuga<Ids>, void, undefined>;
+
+      /**
+       * A new interval from another start, or a function of the current one.
+       */
+      withStart(
+        value: yugaType.Parsable<Ids> | ((start: yugaType.Yuga<Ids>) => yugaType.Parsable<Ids>)
+      ): Interval<Ids>;
+      /**
+       * A new interval to another end, or a function of the current one.
+       */
+      withEnd(
+        value: yugaType.Parsable<Ids> | ((end: yugaType.Yuga<Ids>) => yugaType.Parsable<Ids>)
+      ): Interval<Ids>;
+      /**
+       * The time zone of the start.
+       */
+      tz(): string;
+      /**
+       * Both ends in another time zone, see `Yuga#tz`.
+       */
+      tz(zone: string, keepLocalTime?: boolean): Interval<Ids>;
+      utc(keepLocalTime?: boolean): Interval<Ids>;
+      local(keepLocalTime?: boolean): Interval<Ids>;
+      /**
+       * The locale name of the start.
+       */
+      locale(): string;
+      /**
+       * Both ends in another locale, see `Yuga#locale`.
+       */
+      locale(preset: string | yugaType.Locale<Ids>): Interval<Ids>;
+
+      /**
+       * ISO 8601, `"start/end"` with both ends' `toISOString()`. `"Invalid Date"` when an end is
+       * invalid, the same as `Yuga#toISOString`.
+       */
+      toISOString(): string;
+      /**
+       * `toISOString()`, `null` when invalid.
+       */
+      toJSON(): string | null;
+      /**
+       * `toISOString()`, `"Invalid Interval"` when invalid.
+       */
+      toString(): string;
+      /**
+       * Both ends formatted with `Yuga#format` and joined with the separator.
+       */
+      format(template?: string, separator?: string): string;
+      /**
+       * A range in the interval's locale and time zone with `Intl.DateTimeFormat#formatRange`,
+       * which writes the parts both ends share once ("May 15 – 17, 2024", "15–17 mai 2024"). `{
+       * dateStyle: "medium" }` by default, `"Invalid Interval"` when invalid.
+       *
+       * NOTE: A custom locale whose name isn't a BCP 47 tag formats in English. Invalid options
+       * (`Intl` throws) are the default ones. Dates ICU can't write in the calendar (Chinese ones
+       * past the year 80,000) are Gregorian. A registered custom calendar
+       * (`yugajs/addons/custom-chronology`) isn't known to `Intl`: its range is
+       * `format("YYYY-MM-DD")` in its dates, whatever the options.
+       */
+      formatRange(options?: Intl.DateTimeFormatOptions): string;
+    }
+
+    /**
+     * What the interval addon adds to the types of a factory that has it (and the duration addon it
+     * installs): with the recurrence addon too, a rule of that factory has `intervals()` and takes
+     * an interval in `between()`.
+     */
+    export interface AddonKinds<Ids extends string> {
+      interval: {
+        Factory: {
+          /**
+           * An interval, the time from a start up to an end (half-open: it contains its start but
+           * not its end), the `interval` addon. Two parsables, an object with two of `start`, `end`
+           * and `duration`, or an ISO 8601 interval (`"2024-05-15T10:00Z/2024-05-15T12:00Z"`,
+           * `"2024-05-15T10:00Z/PT2H"`, `"PT2H/2024-05-15T12:00Z"`, or `"2024-05-15T10:00/12:00"`
+           * where the end's missing parts come from the start).
+           *
+           * A duration is added to the start (or subtracted from the end) the same as Luxon's
+           * `plus`: whole years, months, weeks and days on the wall clock in its time zone,
+           * resolved once at the new date (the same as `instance.add(duration)`), then the rest as
+           * time (half a day is 12 hours, a fraction of a month counts 30 days). A number is exact
+           * milliseconds.
+           *
+           * NOTE: The interval is in the time zone, locale and chronology of its start, the end is
+           * moved into them.
+           *
+           * @example
+           *   yuga.interval({ start: "2024-05-15", duration: { days: 2 } }).formatRange(); // "May 15 – 17, 2024"
+           */
+          interval: {
+            (start: yugaType.Parsable<Ids>, end: yugaType.Parsable<Ids>): Interval<Ids>;
+            (object: IntervalObject<Ids>): Interval<Ids>;
+            (iso: string): Interval<Ids>;
+
+            /**
+             * The valid intervals sorted by start, the ones that overlap or abut joined into one.
+             * Invalid intervals are left out, other values are read with `yuga.interval(value)`,
+             * and anything but a list is none.
+             */
+            merge(intervals: readonly Interval[]): Interval<Ids>[];
+
+            /**
+             * The time covered by exactly one of the intervals, merged (see `merge`). Invalid
+             * intervals are left out, the same values as `merge`.
+             */
+            xor(intervals: readonly Interval[]): Interval<Ids>[];
+          };
+
+          /**
+           * Whether a value is an interval.
+           */
+          isInterval(value: unknown): value is Interval<Ids>;
+        };
+        // oxlint-disable-next-line typescript/no-empty-object-type
+        Recurrence: "recurrence" extends Ids
+          ? {
+              /**
+               * The occurrences in a range as intervals: each starts at the occurrence and lasts
+               * the rule's `duration`. None without a `duration`, and for a range it can't read.
+               *
+               * An occurrence is in when its interval overlaps the range, the same as
+               * `Interval#overlaps` (half-open: one that ends exactly where the range starts, or
+               * starts where it ends, is out), so a 2-hour occurrence that starts an hour before
+               * the range counts. This is wider than `between()`, which takes the occurrences that
+               * start in the range. `maximumOccurrences` at most.
+               *
+               * @param inclusive - The ends count too (an interval that only touches the range is
+               *   in).
+               */
+              intervals(
+                from: yugaType.Parsable<Ids>,
+                to: yugaType.Parsable<Ids>,
+                inclusive?: boolean
+              ): Interval<Ids>[];
+              /**
+               * The same, in an interval (its start and end).
+               */
+              intervals(range: Interval, inclusive?: boolean): Interval<Ids>[];
+              /**
+               * The occurrences that start in an interval (its start and end), `inclusive` as for
+               * two dates. Without it the interval is half-open, as `contains`: one at its start is
+               * in, one at its end is out. An occurrence that starts before the range and lasts
+               * into it isn't one, see `intervals()`.
+               */
+              between(range: Interval, inclusive?: boolean): yugaType.Yuga<Ids>[];
+            }
+          : {};
+      };
+    }
+
+    /**
+     * An interval of a factory with the addons `Ids`: its ends are that factory's instances, and
+     * the intervals made from it its own. Without addons it is `Interval`.
+     */
+    export type Interval<Ids extends string = never> = IntervalMembers<Ids> &
+      yugaType.Kinds<Ids, "Interval">;
+
+    export namespace Interval {
+      /**
+       * A valid interval (`isValid()` narrows to it).
+       */
+      export type Valid<Ids extends string = never> = {
+        readonly start: yugaType.Yuga.Valid<Ids>;
+        readonly end: yugaType.Yuga.Valid<Ids>;
+        toJSON(): string;
+        // NOTE: The overrides first: they are the overloads a call tries first.
+      } & Interval<Ids>;
+    }
+  }
+}
+
+// NOTE: The ids of a factory with the addon: its own, and `duration` that it installs.
+type Id = "interval" | "duration" | "diff" | "bounds" | "format" | "locales" | "setters";
+
+type Factory = yugaType.Factory<Id>;
+
+type Bounds = [start: number, end: number];
+
+// NOTE: The parts of a duration by short unit (`y M w d h m s ms`).
+type Parts = Record<string, number>;
+
+/**
+ * The factory of an instance (the interval class is shared by every factory, its methods reach the
+ * factory through its start).
+ */
+const factoryOf = (instance: yugaType.Yuga<Id>): Factory =>
+  (<yugaType.YugaClass<Id>>instance.constructor).f;
+
+/**
+ * An instance at an epoch in the time zone, locale and chronology of another.
+ */
+const at = ({ $z, $l, $k, constructor }: yugaType.Yuga<Id>, epoch: number): yugaType.Yuga<Id> =>
+  (<yugaType.YugaClass<Id>>constructor).create(epoch, $z, $l, $k);
+
+/**
+ * The instance in a factory: one of its own is kept, an instance of another factory (or anything
+ * else) is moved into it, so what an interval stores always belongs to the factory that made it.
+ */
+const instanceOf = (value: yugaType.Parsable<Id>, factory: Factory): yugaType.Yuga<Id> =>
+  factory.isYuga(value) && factoryOf(<yugaType.Yuga<Id>>value) === factory
+    ? <yugaType.Yuga<Id>>value
+    : factory(<yugaType.Parsable<Id>>value);
+
+/**
+ * A method called through the prototype of the instance, so an `observable` instance the caller
+ * passed in isn't notified of values it never asked for.
+ */
+const through = (instance: yugaType.Yuga<Id>, key: string, ...args: Arg[]): yugaType.Yuga<Id> =>
+  Object.getPrototypeOf(instance)[key].apply(instance, args);
+
+/**
+ * A method that moves an instance, called on a copy of it: the methods the prototype's own calls
+ * use on `this` (a duration's `add` reads and moves the instance) would notify a subscribed one.
+ */
+const moved = (instance: yugaType.Yuga<Id>, key: string, ...args: Arg[]): yugaType.Yuga<Id> =>
+  // NOTE: perf, only a subscribed instance has the method of its own (wrapped): the rest needs no copy.
+  through(Object.hasOwn(instance, key) ? through(instance, "clone") : instance, key, ...args);
+
+/**
+ * What `through` and `moved` pass on to the methods they call.
+ */
+type Arg = number | string | boolean | yugaType.Locale | yugaType.Duration<Id> | undefined;
+
+const day = 864e5;
+
+/**
+ * The number of hours an interval touches in a time zone with a transition off the hour (Chatham's
+ * 45 minutes, Lord Howe's 30), `undefined` for the rest. An hour is a wall-clock hour at one
+ * offset, so a transition bounds it, and the hour on both sides of it counts.
+ */
+const hoursOf = ({ start, end }: Interval): number | undefined => {
+  const from = start.$e;
+  const to = end.$e;
+
+  // NOTE: Probes a day apart (more for a long interval, up to 1e4) find the transitions, no two
+  // are less than two days apart. Past a week of stride (190 years) the count is the elapsed one.
+  const step = Math.max(day, Math.ceil((to - from) / 1e4));
+  if (step > 7 * day) return undefined;
+
+  // NOTE: The exact offset in milliseconds (a local mean time has seconds), from the wall clock.
+  const offsetAt = (epoch: number) => {
+    const wall = at(start, epoch);
+    const date = new Date(0);
+
+    date.setUTCFullYear(wall.year(), wall.month(), wall.date());
+    date.setUTCHours(wall.hour(), wall.minute(), wall.second(), wall.millisecond());
+
+    return date.getTime() - epoch;
+  };
+  const probes: number[] = [];
+  for (let epoch = from; epoch < to; epoch += step) probes.push(epoch);
+  probes.push(Math.max(to - 1, from));
+  const offsets = probes.map(offsetAt);
+
+  // NOTE: The hour at each end may be bounded by a transition just past the interval.
+  if (
+    [...offsets, offsetAt(from - 36e5), offsetAt(to + 36e5)].every((offset) => offset % 36e5 === 0)
+  )
+    return undefined;
+
+  let total = 0;
+  let segment = from;
+  const close = (until: number, offset: number) => {
+    total += Math.floor((until - 1 + offset) / 36e5) - Math.floor((segment + offset) / 36e5) + 1;
+  };
+
+  for (let index = 1; index < probes.length; index++) {
+    if (offsets[index] === offsets[index - 1]) continue;
+
+    // NOTE: The first moment at the new offset.
+    let low = probes[index - 1]!;
+    let high = probes[index]!;
+    while (high - low > 1) {
+      const middle = Math.floor((low + high) / 2);
+      if (offsetAt(middle) === offsets[index - 1]) low = middle;
+      else high = middle;
+    }
+    close(high, offsets[index - 1]!);
+    segment = high;
+  }
+  close(to, offsets[offsets.length - 1]!);
+
+  return total;
+};
+
+/**
+ * The most parts `splitBy` and `divideEqually` make (and days an interval iterates), beyond it none
+ * (millions of instances would take seconds and as much memory).
+ */
+const maxParts = 1e5;
+
+/**
+ * Whether a value is an interval, never a throw (a proxy whose prototype is trapped or revoked
+ * isn't one).
+ */
+const isInterval = (value: unknown): value is Interval => {
+  try {
+    return value instanceof Interval;
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * An interval of any value `yuga.interval(value)` reads (an ISO 8601 string, a parsable up to
+ * now…), so the methods that take another interval never fail on one.
+ */
+const intervalOf = (value: Interval, factory: Factory): Interval =>
+  isInterval(value)
+    ? // NOTE: An interval of another factory is moved into this one, what it makes belongs to it.
+      factoryOf(value.start) === factory
+      ? value
+      : new Interval(instanceOf(value.start, factory), instanceOf(value.end, factory))
+    : <Interval>factory.interval(<string>value);
+
+/**
+ * The intervals of a list (see `intervalOf`), none for anything else.
+ */
+const listOf = (values: readonly Interval[], factory: Factory): Interval[] => {
+  try {
+    return Array.isArray(values) ? values.map((value) => intervalOf(value, factory)) : [];
+  } catch {
+    // NOTE: A list that can't be read (a revoked proxy, a trap that throws) is none.
+    return [];
+  }
+};
+
+/**
+ * What a function gives for an end, `NaN` (an invalid end) when it throws.
+ */
+const called = (
+  fn: (end: yugaType.Yuga<Id>) => yugaType.Parsable<Id>,
+  end: yugaType.Yuga<Id>
+): yugaType.Parsable<Id> => {
+  try {
+    return fn(end);
+  } catch {
+    return NaN;
+  }
+};
+
+/**
+ * The length of each part of a duration, in the order they're added. A fraction of a year, a month,
+ * a week or a day is added as time with Luxon's lengths (365 days, 30 days, 7 days, 24 hours).
+ */
+const lengths: Parts = {
+  y: day * 365,
+  M: day * 30,
+  w: day * 7,
+  d: day,
+  h: 36e5,
+  m: 6e4,
+  s: 1e3,
+  ms: 1,
+};
+
+/**
+ * The parts of an amount of a unit (milliseconds by default) or of a duration (any input of
+ * `yuga.duration`, a number is milliseconds), `undefined` when invalid or missing.
+ *
+ * NOTE: A duration is kept as is, `yuga.duration(duration)` would rebalance it from its
+ * milliseconds, and so would `yuga.duration(number)` (a month would be 30.4 days).
+ */
+const partsOf = (
+  value: yugaType.DurationInput<Id> | undefined,
+  unit: yugaType.Unit | undefined,
+  factory: Factory
+): Parts | undefined => {
+  if (typeof value === "number" || typeof value === "bigint") {
+    const key = unit == null ? "ms" : factory.$.unit(unit);
+    const number = factory.$.number(value);
+
+    // NOTE: A quarter is 3 months, a date a day (Day.js's `add`). An unknown unit is none.
+    return key
+      ? key === "q"
+        ? { M: number * 3 }
+        : { [key === "D" ? "d" : key]: number }
+      : undefined;
+  }
+  if (value === undefined) return;
+
+  const span = factory.isDuration(value)
+    ? value
+    : factory.duration(<yugaType.DurationInput<Id>>value);
+
+  // NOTE: `NaN` is the only value not equal to itself. The raw parts of the duration addon
+  // (`yuga.Duration` doesn't expose them). A proxy of a duration that can't be read is none.
+  try {
+    return +span === +span ? (<{ $d?: Parts }>span).$d : undefined;
+  } catch {
+    return;
+  }
+};
+
+/**
+ * An instance moved by n times the parts (`-1` subtracts them): the whole years, months, weeks and
+ * days on the wall clock, resolved once at the new date, then the rest as time, Luxon's `plus` (and
+ * `instance.add(duration)`). Invalid without parts.
+ */
+const shift = (
+  instance: yugaType.Yuga<Id>,
+  parts: Parts | undefined,
+  n: number
+): yugaType.Yuga<Id> => {
+  const factory = factoryOf(instance);
+  if (!parts) return at(instance, NaN);
+
+  let time = 0;
+  let calendar: Parts | undefined;
+
+  for (const key in lengths) {
+    const value = (parts[key] ?? 0) * n;
+    const whole = lengths[key]! < day ? 0 : Math.trunc(value);
+
+    if (whole) (calendar ??= {})[key] = whole;
+    time += (value - whole) * lengths[key]!;
+  }
+
+  // NOTE: The calendar parts in one duration, its `add` moves the date once (a DST gap on the way
+  // doesn't move the wall clock for the parts after it).
+  const result = calendar ? moved(instance, "add", factory.duration(calendar)) : instance;
+
+  // NOTE: perf, a whole number of calendar units has no time left to add (`NaN` is added).
+  // NOTE: `result` made by the call above is a new instance nobody subscribed to.
+  return time === 0 ? result : (calendar ? through : moved)(result, "add", Math.round(time));
+};
+
+/**
+ * The interval of an end and the other two (any of them `undefined`), see `IntervalObject`.
+ */
+const fromParts = (
+  factory: Factory,
+  start: yugaType.Parsable<Id> | undefined,
+  end: yugaType.Parsable<Id> | undefined,
+  span?: yugaType.DurationInput<Id>
+): Interval => {
+  if (start === undefined) {
+    // NOTE: A duration alone is invalid (`yuga(undefined)` would be now).
+    const last = instanceOf(end ?? null, factory);
+
+    return new Interval(shift(last, partsOf(span, undefined, factory), -1), last);
+  }
+
+  const first = instanceOf(start, factory);
+
+  return new Interval(
+    first,
+    end === undefined
+      ? shift(first, partsOf(span, undefined, factory), 1)
+      : instanceOf(end, factory)
+  );
+};
+
+// NOTE: The offset at the end of an ISO 8601 time (`Z`, `+02`, `-05:00`), before an RFC 9557
+// annotation (`[Europe/Paris]`) if there is one. Its first group is the offset.
+const offsetPattern = /(z|[+-]\d\d(:?\d\d)?)(\[[^\]]*\])?$/i;
+
+/**
+ * The end of an ISO 8601 interval with its missing parts from the start: the date's from the left
+ * (`2024-05-15/17` is the 17th), the time and offset of the start when it has none.
+ */
+const complete = (start: string, end: string): string => {
+  if (/^([+-]\d{6}|\d{4})/.test(end)) return end;
+
+  // NOTE: The date and the time are apart by a `T` or a space, the same as core's parsing.
+  const [date, time] = <[string, string?]>start.split(/[t ]/i);
+  // NOTE: A time alone (`12:00`) has no date, a date alone (`17`, `05-17`) has the start's time.
+  let [endDate, endTime = time] = <[string, string?]>(
+    (/[t ]/i.test(end) || !end.includes(":") ? end.split(/[t ]/i) : ["", end])
+  );
+
+  if (endTime && time) {
+    // NOTE: The offset goes before the end's annotation.
+    const note = endTime.indexOf("[");
+    const clock = note < 0 ? endTime : endTime.slice(0, note);
+
+    if (!offsetPattern.test(clock)) {
+      endTime =
+        clock + (offsetPattern.exec(time)?.[1] ?? "") + (note < 0 ? "" : endTime.slice(note));
+    }
+  }
+
+  return date.slice(0, date.length - endDate.length) + endDate + (endTime ? `T${endTime}` : "");
+};
+
+const isDuration = (part: string): boolean => {
+  const code = part.charCodeAt(0);
+
+  // NOTE: perf, `[+-]?P` in any case, without a regex.
+  return ((code === 43 || code === 45 ? part.charCodeAt(1) : code) | 32) === 112;
+};
+
+/**
+ * An ISO 8601 interval, `start/end`, `start/duration` or `duration/end`.
+ */
+const fromISO = (text: string, factory: Factory): Interval => {
+  // NOTE: A `/` in an annotation (`[Europe/Paris]`) is not the interval's.
+  // NOTE: perf, without a `]` no `/` is in an annotation, the split needs no regex.
+  const [start, end, extra] = <[string, string?, string?]>(
+    (text.includes("]") ? text.split(/\/(?![^[]*\])/) : text.split("/"))
+  );
+
+  return end === undefined || extra !== undefined
+    ? fromParts(factory, null, null)
+    : isDuration(start)
+      ? fromParts(factory, undefined, end, start)
+      : isDuration(end)
+        ? fromParts(factory, start, undefined, end)
+        : fromParts(factory, start, complete(start, end));
+};
+
+/**
+ * The epochs of an interval's start and end, or with a unit the start of the first unit it touches
+ * and the end of the last one (the start of the next), in the time zone and locale of `reference`.
+ * `NaN` when invalid.
+ */
+const bounds = (
+  { start, end }: Interval,
+  unit?: yugaType.Unit | "isoWeek",
+  reference = start
+): Bounds => {
+  if (!(start.$e <= end.$e)) return [NaN, NaN];
+  if (unit == null) return [start.$e, end.$e];
+
+  // NOTE: Units are in the zone and locale of the interval compared against, the same as `isSame`.
+  if (reference.$z !== start.$z || reference.$l !== start.$l || reference.$k !== start.$k) {
+    start = at(reference, start.$e);
+    end = at(reference, end.$e);
+  }
+
+  // NOTE: Through the prototype, so an `observable` instance the caller passed in isn't notified of values
+  // it never asked for.
+  const last = through(end, "startOf", unit).$e;
+
+  return [
+    through(start, "startOf", unit).$e,
+    last === end.$e ? last : through(end, "endOf", unit).$e + 1,
+  ];
+};
+
+/**
+ * The bounds of two intervals (see `bounds`), both in the time zone and locale of the first.
+ */
+const boundsOfBoth = (
+  interval: Interval,
+  other: Interval,
+  unit?: yugaType.Unit | "isoWeek"
+): [...Bounds, ...Bounds] => [
+  ...bounds(interval, unit),
+  // NOTE: Only an interval or a string (read with `yuga.interval`) has bounds, anything else
+  // none, so no comparison holds.
+  ...(isInterval(other) || typeof other === "string"
+    ? bounds(intervalOf(other, factoryOf(interval.start)), unit, interval.start)
+    : <Bounds>[NaN, NaN]),
+];
+
+/**
+ * An interval between two epochs in the time zone and locale of an instance.
+ */
+const between = (reference: yugaType.Yuga<Id>, start: number, end: number): Interval =>
+  new Interval(at(reference, start), at(reference, end));
+
+/**
+ * Consecutive intervals between instances.
+ */
+const chain = (points: yugaType.Yuga<Id>[]): Interval[] =>
+  points.slice(1).map((point, index) => new Interval(points[index]!, point));
+
+/**
+ * The same interval with a change to both ends.
+ */
+const both = (
+  { start, end }: Interval,
+  change: (instance: yugaType.Yuga<Id>) => yugaType.Yuga<Id>
+): Interval => new Interval(change(start), change(end));
+
+// oxlint-disable-next-line typescript/no-unsafe-declaration-merging
+interface Interval extends yugaType.IntervalMembers<Id> {}
+// oxlint-disable-next-line typescript/no-unsafe-declaration-merging
+class Interval {
+  readonly start: yugaType.Yuga<Id>;
+  readonly end: yugaType.Yuga<Id>;
+
+  constructor(start: yugaType.Yuga<Id>, end: yugaType.Yuga<Id>) {
+    this.start = start;
+    this.end =
+      end.$z === start.$z && end.$l === start.$l && end.$k === start.$k ? end : at(start, end.$e);
+    // NOTE: Immutable at runtime too, not only in the types.
+    Object.freeze(this);
+  }
+
+  length(unit?: yugaType.Unit, float?: boolean): number {
+    return this.isValid() ? this.end.diff(this.start, unit, float) : NaN;
+  }
+
+  duration(): yugaType.Duration<Id> {
+    // NOTE: An object keeps its milliseconds, a number would be balanced into months. `NaN` in an
+    // object is a part of 0, the invalid duration is `NaN` itself.
+    return factoryOf(this.start).duration(this.isValid() ? { ms: this.length() } : NaN);
+  }
+
+  isValid(): this is yugaType.Interval.Valid<Id> {
+    // NOTE: `false` with `NaN` on either side.
+    return this.start.$e <= this.end.$e;
+  }
+
+  isEmpty(): boolean {
+    return this.start.$e === this.end.$e;
+  }
+
+  count(unit?: yugaType.Unit | "isoWeek"): number {
+    const factory = factoryOf(this.start);
+    const [start, end] = bounds(this, unit);
+    const hours =
+      unit != null && start <= end && factory.$.unit(<yugaType.Unit>unit) === "h"
+        ? hoursOf(this)
+        : undefined;
+
+    if (hours !== undefined) return hours;
+    // NOTE: The ISO week is a week long, the date's is a day. A unit the core doesn't know is
+    // `diff`'s (an addon's `"decade"`), an unknown one is `NaN` there.
+    const key = factory.$.unit(<yugaType.Unit>(unit ?? "ms")) ?? unit;
+
+    // NOTE: Both are starts of the unit, the difference is whole (rounded for floating point).
+    return Math.round(
+      at(this.start, end).diff(at(this.start, start), key === "D" ? "d" : <yugaType.Unit>key, true)
+    );
+  }
+
+  contains(date: yugaType.Parsable<Id>, unit?: yugaType.Unit | "isoWeek"): boolean {
+    const factory = factoryOf(this.start);
+    const [start, end] = bounds(this, unit);
+    const epoch = factory.$.epoch(date);
+
+    return start <= epoch && epoch < end;
+  }
+
+  isBefore(date: yugaType.Parsable<Id>): boolean {
+    const factory = factoryOf(this.start);
+    return bounds(this)[1] <= factory.$.epoch(date);
+  }
+
+  isAfter(date: yugaType.Parsable<Id>): boolean {
+    const factory = factoryOf(this.start);
+    return factory.$.epoch(date) < bounds(this)[0];
+  }
+
+  overlaps(other: Interval, unit?: yugaType.Unit | "isoWeek"): boolean {
+    const [start, end, otherStart, otherEnd] = boundsOfBoth(this, other, unit);
+
+    return start < otherEnd && otherStart < end;
+  }
+
+  abuts(other: Interval): boolean {
+    const [start, end, otherStart, otherEnd] = boundsOfBoth(this, other);
+
+    return end === otherStart || otherEnd === start;
+  }
+
+  engulfs(other: Interval): boolean {
+    const [start, end, otherStart, otherEnd] = boundsOfBoth(this, other);
+
+    return start <= otherStart && otherEnd <= end;
+  }
+
+  isSame(other: Interval, unit?: yugaType.Unit | "isoWeek"): boolean {
+    const [start, end, otherStart, otherEnd] = boundsOfBoth(this, other, unit);
+
+    return start === otherStart && end === otherEnd;
+  }
+
+  intersection(other: Interval): Interval | null {
+    const [start, end, otherStart, otherEnd] = boundsOfBoth(this, other);
+    const first = Math.max(start, otherStart);
+    const last = Math.min(end, otherEnd);
+
+    return first < last ? between(this.start, first, last) : null;
+  }
+
+  union(other: Interval): Interval {
+    const [start, end, otherStart, otherEnd] = boundsOfBoth(this, other);
+
+    return between(this.start, Math.min(start, otherStart), Math.max(end, otherEnd));
+  }
+
+  difference(...others: Interval[]): Interval[] {
+    // NOTE: Luxon's way, the time covered once by this one and the others (`xor` keeps exactly once,
+    // not an odd number of times), inside this one.
+    return xor(factoryOf(this.start), [
+      this,
+      ...others
+        .filter((other) => isInterval(other) || typeof other === "string")
+        .map((other) => intervalOf(other, factoryOf(this.start))),
+    ])
+      .map((part) => this.intersection(part))
+      .filter((part) => part !== null);
+  }
+
+  splitBy(value: number | yugaType.DurationInput<Id>, unit?: yugaType.Unit): Interval[] {
+    const points: yugaType.Yuga<Id>[] = [];
+
+    // NOTE: None past `maxParts`, the steps after it aren't taken.
+    for (const point of this.iterate(<number>value, unit))
+      if (points.push(point) > maxParts) return [];
+
+    return points.length ? chain([...points, this.end]) : [];
+  }
+
+  splitAt(...dates: yugaType.Parsable<Id>[]): Interval[] {
+    const factory = factoryOf(this.start);
+    const [start, end] = bounds(this);
+    const cuts = dates
+      .map((date) => factory.$.epoch(date))
+      .filter((epoch) => start < epoch && epoch < end)
+      .toSorted((a, b) => a - b);
+
+    // NOTE: A `Set` drops a moment given twice and keeps the order.
+    return start < end
+      ? chain([...new Set([start, ...cuts, end])].map((epoch) => at(this.start, epoch)))
+      : [];
+  }
+
+  divideEqually(parts: number): Interval[] {
+    const factory = factoryOf(this.start);
+    const [start, end] = bounds(this);
+    const number = factory.$.number(parts);
+    // NOTE: At most one part per millisecond, so none is empty, and none for `Infinity` (or `NaN`)
+    // or past `maxParts`.
+    const count = number < Infinity ? Math.min(Math.floor(number), end - start) : 0;
+
+    return count >= 1 && count <= maxParts
+      ? chain(
+          Array.from({ length: count + 1 }, (_, index) =>
+            at(this.start, start + Math.round(((end - start) * index) / count))
+          )
+        )
+      : [];
+  }
+
+  *iterate(
+    value: number | yugaType.DurationInput<Id>,
+    unit?: yugaType.Unit
+  ): Generator<yugaType.Yuga<Id>, void> {
+    const { start } = this;
+    const end = this.end.$e;
+    const parts = partsOf(value, unit, factoryOf(start));
+    let current = start;
+    let total = 0;
+
+    // NOTE: An unknown key is a `NaN` duration, `partsOf` has none of it.
+    for (const key in parts) total += parts[key]! * lengths[key]!;
+
+    // NOTE: A step that doesn't move forward a millisecond (zero, negative or invalid) would land on
+    // the same instant (or never reach the end). Each step is then about `total`, every moment
+    // comes after a few loops.
+    if (!(total >= 1)) return;
+
+    // NOTE: perf, the n-th step is from the start (the parts multiplied by n) rather than from the
+    // last one, so month ends don't drift (Jan 31, Feb 29, Mar 31 rather than Mar 29). The loop is
+    // `false` with `NaN` and from a start after the end.
+    for (let n = 1; current.$e < end; n++) {
+      const next = shift(start, parts, n);
+
+      // NOTE: Past the range of dates the steps are invalid, the last one goes to the end.
+      if (next.$e !== next.$e) {
+        yield current;
+        return;
+      }
+      // NOTE: A step that lands where the last one did (a day a time zone skipped, Apia's
+      // 2011-12-30) is left out, the next one moves on.
+      if (next.$e > current.$e) {
+        yield current;
+        current = next;
+      }
+    }
+  }
+
+  [Symbol.iterator](): Generator<yugaType.Yuga<Id>, void, undefined> {
+    const { start, end } = this;
+
+    // NOTE: None past `maxParts` days, checked before any step: the span with the change of offset
+    // is the wall-clock time, so its whole days (rounded up) are the days `iterate` gives.
+    return end.$e - start.$e + (end.utcOffset() - start.utcOffset()) * 6e4 <= maxParts * day
+      ? this.iterate(1, "day")
+      : this.iterate(0);
+  }
+
+  withStart(
+    value: yugaType.Parsable<Id> | ((start: yugaType.Yuga<Id>) => yugaType.Parsable<Id>)
+  ): Interval {
+    return new Interval(
+      instanceOf(
+        typeof value === "function" ? called(value, this.start) : value,
+        factoryOf(this.start)
+      ),
+      this.end
+    );
+  }
+
+  withEnd(
+    value: yugaType.Parsable<Id> | ((start: yugaType.Yuga<Id>) => yugaType.Parsable<Id>)
+  ): Interval {
+    return new Interval(
+      this.start,
+      instanceOf(
+        typeof value === "function" ? called(value, this.end) : value,
+        factoryOf(this.start)
+      )
+    );
+  }
+
+  tz(): string;
+  tz(zone: string, keepLocalTime?: boolean): Interval;
+  tz(zone?: string, keepLocalTime?: boolean): string | Interval {
+    return zone === undefined
+      ? this.start.tz()
+      : both(this, (instance) => moved(instance, "tz", zone, keepLocalTime));
+  }
+
+  utc(keepLocalTime?: boolean): Interval {
+    return this.tz("UTC", keepLocalTime);
+  }
+
+  local(keepLocalTime?: boolean): Interval {
+    return both(this, (instance) => moved(instance, "local", keepLocalTime));
+  }
+
+  locale(): string;
+  locale(preset: string | yugaType.Locale): Interval;
+  locale(preset?: string | yugaType.Locale): string | Interval {
+    return preset
+      ? both(this, (instance) => moved(instance, "locale", preset))
+      : this.start.locale();
+  }
+
+  toISOString(): string {
+    const { start, end } = this;
+
+    return start.isValid() && end.isValid()
+      ? `${start.toISOString()}/${end.toISOString()}`
+      : "Invalid Date";
+  }
+
+  toJSON(): string | null {
+    return this.isValid() ? this.toISOString() : null;
+  }
+
+  toString(): string {
+    return this.toJSON() ?? invalid;
+  }
+
+  format(template?: string, separator?: string): string {
+    return (
+      this.start.format(template) +
+      (typeof separator === "string" ? separator : " – ") +
+      this.end.format(template)
+    );
+  }
+
+  formatRange(options?: Intl.DateTimeFormatOptions): string {
+    const factory = factoryOf(this.start);
+    let format;
+
+    if (!this.isValid()) return invalid;
+
+    // NOTE: `Intl` doesn't know a registered custom calendar (`yugajs/addons/custom-chronology`),
+    // the ends are written by `format("YYYY-MM-DD")`, in its dates.
+    if (factory.$.calendar.known?.(this.start.$k)) return this.format("YYYY-MM-DD");
+
+    try {
+      format = formatter(factory, this.start, options);
+    } catch {
+      // NOTE: Options `Intl` doesn't take (a symbol, an unknown time zone) are the default ones, and
+      // a calendar it doesn't know (`Yuga.create` takes any chronology) is the locale's own.
+      try {
+        format = formatter(factory, this.start, undefined);
+      } catch {
+        format = formatter(factory, <yugaType.Yuga<Id>>{ ...this.start, $k: "iso8601" }, undefined);
+      }
+    }
+
+    try {
+      return format.formatRange(this.start.$e, this.end.$e);
+    } catch {
+      // NOTE: ICU can't write the dates of some calendars far from now (Chinese ones past the year
+      // 80,000), the Gregorian calendar can, and the ends formatted apart are the last resort.
+      try {
+        const resolved = format.resolvedOptions();
+
+        // NOTE: The resolved options are the ones it was made with, typed as strings.
+        return new Intl.DateTimeFormat(resolved.locale, <Intl.DateTimeFormatOptions>{
+          ...resolved,
+          calendar: "gregory",
+        }).formatRange(this.start.$e, this.end.$e);
+      } catch {
+        return this.format();
+      }
+    }
+  }
+}
+
+const invalid = "Invalid Interval";
+
+/**
+ * An end in ISO 8601 with its offset (`2024-05-15T10:20:00.000-04:00`), in the ISO calendar
+ * whatever its chronology, the same as `toString`'s.
+ */
+const isoOf = (end: yugaType.Yuga<Id>): string =>
+  end.toTemporal()!.toString({
+    fractionalSecondDigits: 3,
+    timeZoneName: "never",
+    calendarName: "never",
+  });
+
+// NOTE: How `console.log` and `util.inspect` print intervals in Node.js
+// (`Interval<2024-05-15T10:20:00.000-04:00/2024-05-16T10:20:00.000-04:00 America/New_York>`),
+// assigned here since the key isn't a `unique symbol` TypeScript can declare. The ends have their
+// offsets where `toString` has UTC, and share the start's time zone.
+// Development only, production builds drop it (`console.log` shows the raw object).
+try {
+  if (
+    // @ts-expect-error `noPropertyAccessFromIndexSignature` asks for one.
+    process.env.NODE_ENV !== "production"
+  )
+    (<Interval & Record<symbol, unknown>>Interval.prototype)[
+      Symbol.for("nodejs.util.inspect.custom")
+    ] = function (this: Interval) {
+      const { start, end } = this;
+
+      return `Interval<${this.isValid() ? `${isoOf(start)}/${isoOf(end)} ${start.tz()}` : invalid}>`;
+    };
+} catch {}
+
+/**
+ * The types of the option values `formatRange` keeps its formatters by.
+ */
+const primitives = new Set(["boolean", "number", "string", "undefined"]);
+
+/**
+ * The formatters of `formatRange`, by locale, time zone and options, at most 1000.
+ */
+const formats = new Map<string, Intl.DateTimeFormat>();
+
+/**
+ * The formatter of `formatRange` in the locale and time zone of an instance, in English (the
+ * built-in locale) when `Intl` has no data for the locale's name (a custom locale's, see
+ * `yuga.$.intlName`).
+ *
+ * NOTE: perf, building a formatter takes about 40 µs, they are kept by locale and the settings
+ * `Intl` reads (own properties over the time zone), the default ones by locale and time zone. Each
+ * value is keyed with its type, an `undefined` one (the system's time zone) isn't a missing one.
+ * Objects and symbols (`Intl` converts them, or throws) are read every time.
+ */
+const formatter = (
+  factory: Factory,
+  { $l, $z, $k }: yugaType.Yuga<Id>,
+  options: Intl.DateTimeFormatOptions | undefined
+): Intl.DateTimeFormat => {
+  // NOTE: The calendar is the instance's chronology (`yugajs/addons/chronology`), the locale's
+  // own in the ISO one (`fa` writes Persian dates), the same as a `-u-ca-` of the locale.
+  const settings = {
+    timeZone: $z,
+    calendar: $k === "iso8601" ? undefined : $k,
+    ...(options ?? { dateStyle: "medium" }),
+  };
+
+  // NOTE: The system's time zone is read for each formatter (about 150 ns, against 40 µs to build
+  // one) and keyed by its id: `TZ` can change at runtime, a formatter of the old zone isn't reused
+  // (https://github.com/igan-project/yuga/issues/266).
+  settings.timeZone ??= factory.tz.guess();
+  const entries = options == null ? undefined : Object.entries(settings);
+  const key = !entries
+    ? `${$l} ${$k} ${settings.timeZone}`
+    : entries.every(([, value]) => primitives.has(typeof value))
+      ? `${$l} ${JSON.stringify(entries.map(([name, value]) => [name, typeof value, value]))}`
+      : undefined;
+  let format = key === undefined ? undefined : formats.get(key);
+
+  if (!format) {
+    format = new Intl.DateTimeFormat(intlName($l), settings);
+
+    if (key !== undefined) {
+      if (formats.size > 999) formats.clear();
+      formats.set(key, format);
+    }
+  }
+
+  return format;
+};
+
+/**
+ * The valid intervals sorted by start, the overlapping and abutting ones joined.
+ *
+ * NOTE: perf, one sort and the ends as epochs, an interval is created once per group. A group is in
+ * the time zone and locale of its first interval.
+ */
+const merge = (factory: Factory, intervals: readonly Interval[]): Interval[] => {
+  const result: Interval[] = [];
+  let first: Interval | undefined;
+  let end = 0;
+
+  for (const item of listOf(intervals, factory)
+    .filter((value) => value.isValid())
+    .toSorted((a, b) => a.start.$e - b.start.$e)) {
+    if (first && item.start.$e <= end) {
+      end = Math.max(end, item.end.$e);
+    } else {
+      if (first) result.push(between(first.start, first.start.$e, end));
+      first = item;
+      end = item.end.$e;
+    }
+  }
+
+  if (first) result.push(between(first.start, first.start.$e, end));
+
+  return result;
+};
+
+/**
+ * The time covered by exactly one of the valid intervals, Luxon's `xor`.
+ *
+ * NOTE: A sweep over the sorted ends, starts before ends at the same moment (an empty interval
+ * covers nothing). A part is in the time zone and locale of the interval it starts with.
+ */
+const xor = (factory: Factory, intervals: readonly Interval[]): Interval[] => {
+  const result: Interval[] = [];
+  const events = listOf(intervals, factory)
+    .flatMap((item) =>
+      item.isValid() ? [<const>[item.start.$e, 1, item], <const>[item.end.$e, -1, item]] : []
+    )
+    .toSorted((a, b) => a[0] - b[0] || b[1] - a[1]);
+  const active: Interval[] = [];
+  let last = 0;
+
+  for (const event of events) {
+    // NOTE: The interval left covering from the last event, not one that has just ended.
+    const [only] = active;
+
+    if (only && active.length === 1 && last < event[0]) {
+      result.push(between(only.start, last, event[0]));
+    }
+
+    if (event[1] === 1) active.push(event[2]);
+    else active.splice(active.indexOf(event[2]), 1);
+
+    last = event[0];
+  }
+
+  return merge(factory, result);
+};
+
+/**
+ * The dates and the `inclusive` of a range of a rule: an interval is its start and end.
+ */
+const rangeOf = (
+  a: yugaType.Parsable<Id> | Interval,
+  b: yugaType.Parsable<Id> | boolean | undefined,
+  c: boolean | undefined
+): [yugaType.Parsable<Id>, yugaType.Parsable<Id>, boolean | undefined] =>
+  isInterval(a) ? [a.start, a.end, <boolean | undefined>b] : [a, <yugaType.Parsable<Id>>b, c];
+
+/**
+ * Adds `intervals`, and an interval as the range of `between`, to the recurrence rules (their
+ * prototype), whichever addon is installed second does it.
+ */
+type Bounded = (
+  a: yugaType.Parsable<Id>,
+  b: yugaType.Parsable<Id>,
+  start: boolean,
+  end: boolean
+) => yugaType.Yuga<Id>[];
+
+const wire = (rule: object, factory: Factory): void => {
+  const proto = <yugaType.Recurrence<Id | "recurrence">>rule;
+  proto.between = <(typeof proto)["between"]>(
+    function (
+      this: yugaType.Recurrence,
+      a: yugaType.Parsable<Id> | Interval,
+      b?: yugaType.Parsable<Id> | boolean,
+      c?: boolean
+    ) {
+      const [from, to, inclusive] = rangeOf(a, b, c);
+      // NOTE: An interval is half-open (`contains`) unless `inclusive` is given: its start is in, its
+      // end is out.
+      const half = isInterval(a) && inclusive === undefined;
+
+      return (<yugaType.Recurrence & { $b: Bounded }>this).$b(
+        from,
+        to,
+        half || !!inclusive,
+        !half && !!inclusive
+      );
+    }
+  );
+  proto.intervals = <(typeof proto)["intervals"]>(
+    function (
+      this: yugaType.Recurrence,
+      a: yugaType.Parsable<Id> | Interval,
+      b?: yugaType.Parsable<Id> | boolean,
+      c?: boolean
+    ) {
+      const [from, to, inclusive] = rangeOf(a, b, c);
+      const start = factory.$.epoch(<yugaType.Parsable<Id>>from);
+      const end = factory.$.epoch(<yugaType.Parsable<Id>>to);
+      const { $a: span, $u: set } = <
+        yugaType.Recurrence & { $a: [number, number] | null; $u: [number, number] | null }
+      >this;
+      const result: Interval[] = [];
+
+      // NOTE: An interval overlaps the range when it ends after its start (at or after, when
+      // `inclusive`) and starts before its end, so the first occurrence that can is one duration
+      // before the range, and a day more when it has days (they are nominal: a DST change or a
+      // skipped day makes them longer than 24 hours). `NaN` (a date it can't read) ends it at once.
+      if (!span || !(start <= end)) return result;
+
+      const [days, ms] = span;
+      // NOTE: Only compared with the end of an interval, never read as a date.
+      const least = start + +!inclusive;
+
+      // NOTE: Not before the earliest date, a look-back of the longest duration would be unreadable.
+      for (const instance of this.iterate(
+        Math.max(-8.64e15, start - ms - (days ? (days + 1) * day : 0))
+      )) {
+        if (instance.$e > end || (instance.$e === end && !inclusive)) break;
+
+        const next = days ? instance.add(days, "d") : instance;
+        // NOTE: The default window of an all-day occurrence ends at the start of a day.
+        const shifted = (set ? next : (<yugaType.Yuga<Id>>next).startOf("day")).$e;
+        // NOTE: Not past the latest date, the end of a long duration is the end of time.
+        const finish = Math.min(
+          (shifted === shifted ? shifted : instance.$e + days * day) + ms,
+          8.64e15
+        );
+
+        if (
+          finish >= least &&
+          result.push(
+            new Interval(<yugaType.Yuga<Id>>instance, at(<yugaType.Yuga<Id>>instance, finish))
+          ) >= this.options.maximumOccurrences
+        ) {
+          break;
+        }
+      }
+
+      return result;
+    }
+  );
+};
+
+/**
+ * Intervals, the time from a start up to an end: `yuga.interval()`, `yuga.interval.merge()`,
+ * `yuga.interval.xor()` and `yuga.isInterval()`. Inspired by dayjs-plugin-time-interval (MIT), with
+ * Luxon's set operations and `Intl` ranges.
+ *
+ * ```ts
+ * import { interval } from "yugajs/addons/interval";
+ * const yuga = base.with(interval);
+ * ```
+ *
+ * NOTE: Installs the `duration` addon (`yugajs/addons/duration`) for durations. With the recurrence
+ * addon (`yugajs/addons/recurrence`) installed too, in either order, a rule has `intervals()` and
+ * takes an interval as the range of `between()`.
+ */
+export const interval: Addon<undefined, Id> = defineAddon<undefined, Id>(
+  (_, __, yuga) => {
+    yuga.interval = Object.assign(
+      (
+        start: yugaType.Parsable<Id> | yugaType.IntervalObject<Id>,
+        end?: yugaType.Parsable<Id>
+      ): Interval => {
+        // NOTE: Never a throw (a getter or a proxy trap of the value that throws), the interval is invalid.
+        try {
+          return end !== undefined
+            ? new Interval(instanceOf(<yugaType.Parsable<Id>>start, yuga), instanceOf(end, yuga))
+            : typeof start === "string"
+              ? fromISO(start, yuga)
+              : typeof start === "object" && start && ("end" in start || "duration" in start)
+                ? fromParts(
+                    yuga,
+                    (<{ start?: yugaType.Parsable<Id> }>start).start,
+                    (<{ end?: yugaType.Parsable<Id> }>start).end,
+                    (<{ duration?: yugaType.DurationInput<Id> }>start).duration
+                  )
+                : new Interval(
+                    instanceOf(<yugaType.Parsable<Id>>start, yuga),
+                    instanceOf(end, yuga)
+                  );
+        } catch {
+          return new Interval(instanceOf(NaN, yuga), instanceOf(NaN, yuga));
+        }
+      },
+      // NOTE: `$w` is for the recurrence addon, which adds to the rules when it is installed second.
+      {
+        merge: (intervals: readonly Interval[]) => merge(yuga, intervals),
+        xor: (intervals: readonly Interval[]) => xor(yuga, intervals),
+        $w: wire,
+      }
+    );
+    yuga.isInterval = (value): value is yugaType.Interval<Id> => isInterval(value);
+
+    // NOTE: `$p` is the recurrence addon's private hook, declared by no type.
+    const rule = (<{ recurrence?: { $p?: object } }>yuga).recurrence?.$p;
+
+    if (rule) wire(rule, yuga);
+  },
+  [duration, diff, boundsAddon, formatAddon]
+);

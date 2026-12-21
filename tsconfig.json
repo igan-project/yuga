@@ -10,15 +10,17 @@
     "noUnusedParameters": true,
     "noImplicitReturns": true,
     "noErrorTruncation": true,
+    "stripInternal": true,
     "verbatimModuleSyntax": true,
     "isolatedDeclarations": true,
     "paths": {
       "yugajs": ["./src/index.ts"],
-      "yugajs/extension/*": ["./src/extension/*/index.ts"],
-      "yugajs/plugin/*": ["./src/plugin/*/index.ts"],
+      "yugajs/addons": ["./src/addons/index.ts"],
+      "yugajs/addons/*": ["./src/addons/*/index.ts"],
+      "yugajs/helpers": ["./src/helpers/index.ts"],
       "@/*": ["./src/*"]
     }
   },
-  "include": ["src", "tests", "benchmarks"],
+  "include": ["src", "tests", "benchmarks", "templates/default/index.ts"],
   "exclude": ["node_modules", "dist", "tests/bundle", "tests/types", "tests/ci"]
 }

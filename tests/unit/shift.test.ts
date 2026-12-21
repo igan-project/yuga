@@ -1,24 +1,36 @@
+import { conversions } from "@/addons/conversions/index.js";
+import { setters } from "@/addons/setters/index.js";
+import { zoneNames } from "@/addons/zone-names/index.js";
+import { get } from "@/addons/get/index.js";
 // cspell:ignore août
-import { chronology } from "@/extension/chronology/index.js";
-import { dayOfYear } from "@/extension/day-of-year/index.js";
-import { isLeapYear } from "@/extension/is-leap-year/index.js";
-import { objectSupport } from "@/extension/object-support/index.js";
-import { weeks } from "@/extension/weeks/index.js";
-import { Yuga, yuga } from "@/index.js";
-import { shift } from "@/plugin/shift/index.js";
+import { bounds } from "@/addons/bounds/index.js";
+import { chronology } from "@/addons/chronology/index.js";
+import { dayOfYear } from "@/addons/day-of-year/index.js";
+import { isLeapYear } from "@/addons/is-leap-year/index.js";
+import { inputs } from "@/addons/inputs/index.js";
+import { customParseFormat } from "@/addons/custom-parse-format/index.js";
+import { weeks } from "@/addons/weeks/index.js";
+import { yuga as base } from "@/index.js";
+import { shift } from "@/addons/shift/index.js";
 import { test } from "@fast-check/vitest";
 import * as fc from "fast-check";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { stubSystemZone } from "./helpers.js";
+import { describe, expect, it } from "vitest";
+import { stubSystemZone, unreadableValues } from "./helpers.js";
 
-weeks(undefined, Yuga, yuga);
-dayOfYear(undefined, Yuga, yuga);
-isLeapYear(undefined, Yuga, yuga);
-chronology(undefined, Yuga, yuga);
-objectSupport(undefined, Yuga, yuga);
-yuga.plug(shift);
+const yuga = base.with(
+  bounds,
+  weeks,
+  dayOfYear,
+  isLeapYear,
+  chronology,
+  inputs,
+  get,
+  zoneNames,
+  shift,
+  conversions
+);
 
-type Shifts = yuga.Shifts;
+type Shifts = base.Shifts;
 
 /**
  * A shifted instance at a wall clock in UTC (or another zone).
@@ -28,9 +40,9 @@ const at = (input: string, shifts?: Shifts, zone = "UTC") => yuga.shifted(input,
 /**
  * `[year, month, date, hour]` of an instance.
  */
-const parts = (value: yuga.Yuga) => [value.year(), value.month(), value.date(), value.hour()];
+const parts = (value: base.Yuga) => [value.year(), value.month(), value.date(), value.hour()];
 
-const iso = (value: yuga.Yuga) => value.toISOString();
+const iso = (value: base.Yuga) => value.toISOString();
 
 describe("Year", () => {
   it("should name a year after the calendar year it ends in", () => {
@@ -442,7 +454,7 @@ describe("What is shifted", () => {
 
     const narrowed = value.isValid() ? value : null;
     const real: Temporal.ZonedDateTime | undefined = narrowed?.toTemporal();
-    const unshifted: yuga.Yuga.Valid | undefined = narrowed?.unshift();
+    const unshifted: base.Yuga.Valid | undefined = narrowed?.unshift();
 
     expect(real?.year).toBe(2024);
     expect(unshifted?.toJSON()).toBe(value.toJSON());
@@ -732,60 +744,29 @@ describe("Properties", () => {
   );
 });
 
-/**
- * A new copy of the library with the extensions and the plugin installed in an order.
- */
-const fresh = async (order: ("chronology" | "weeks" | "shift")[]) => {
-  vi.resetModules();
+const addons = { chronology, weeks, shift };
 
-  const core = await import("@/index.js");
-  const modules = await Promise.all(
-    order.map(
-      (name) => <Promise<Record<string, unknown>>>(<unknown>{
-          chronology: () => import("@/extension/chronology/index.js"),
-          weeks: () => import("@/extension/weeks/index.js"),
-          shift: () => import("@/plugin/shift/index.js"),
-        }[name]())
-    )
+/**
+ * A factory with the addons installed in an order.
+ */
+const fresh = (order: ("chronology" | "weeks" | "shift")[]): typeof yuga =>
+  <typeof yuga>(
+    (<unknown>(
+      order.reduce(
+        (factory, name) => factory.with(addons[name]),
+        base.with(bounds, setters, zoneNames)
+      )
+    ))
   );
 
-  for (const [index, name] of order.entries()) {
-    const install = modules[index]![name];
+describe("Installing", () => {
+  it("should parse with a format while shift is installed", () => {
+    const core = base.with(customParseFormat, shift);
 
-    if (name === "shift") core.yuga.plug(<yuga.Plugin<undefined>>install);
-    else core.yuga.extend(<yuga.Extension<undefined>>install);
-  }
-
-  return core.yuga;
-};
-
-// NOTE: Node.js only: `vi.resetModules` doesn't run modules again in the browser project, `fresh` there
-// is the library the top of this file installed everything on, so no order or missing extension.
-const node = Boolean(
-  (<{ process?: { versions?: { node?: string } } }>globalThis).process?.versions?.node
-);
-
-describe.runIf(node)("Installing", () => {
-  afterEach(() => {
-    vi.resetModules();
-  });
-
-  it("should parse with a format while shift is plugged", async () => {
-    vi.resetModules();
-
-    const core = await import("@/index.js");
-    const { customParseFormat } = await import("@/extension/custom-parse-format/index.js");
-    const { shift: plugin } = await import("@/plugin/shift/index.js");
-
-    core.yuga.extend(customParseFormat);
-    core.yuga.plug(plugin);
-
-    expect(core.yuga("2024-05-17 10:20", "YYYY-MM-DD HH:mm").valueOf()).toBe(
-      core.yuga("2024-05-17T10:20").valueOf()
+    expect(core("2024-05-17 10:20", "YYYY-MM-DD HH:mm").valueOf()).toBe(
+      core("2024-05-17T10:20").valueOf()
     );
-    expect(core.yuga.utc("2024-05-17", "YYYY-MM-DD").toISOString()).toBe(
-      "2024-05-17T00:00:00.000Z"
-    );
+    expect(core.utc("2024-05-17", "YYYY-MM-DD").toISOString()).toBe("2024-05-17T00:00:00.000Z");
   });
 
   it.each([
@@ -795,8 +776,8 @@ describe.runIf(node)("Installing", () => {
     ["weeks", "shift", "chronology"],
     ["weeks", "chronology", "shift"],
     ["chronology", "shift", "weeks"],
-  ] as const)("should work with chronology and weeks in the order %s, %s, %s", async (...order) => {
-    const lib = await fresh([...order]);
+  ] as const)("should work with chronology and weeks in the order %s, %s, %s", (...order) => {
+    const lib = fresh([...order]);
     const value = lib.shifted(
       "2024-08-12T03:00",
       { year: "08-01", month: 11, week: 1 },
@@ -820,26 +801,40 @@ describe.runIf(node)("Installing", () => {
     expect(value.unshift().year()).toBe(2024);
   });
 
-  it("should work without weeks and chronology", async () => {
-    const lib = await fresh(["shift"]);
+  it("should read and set the ISO week of an instance that isn't shifted, without weeks", () => {
+    const lib = fresh(["shift"]);
     const value = lib.shifted("2024-08-12", { year: "08-01", week: 1 }, { zone: "UTC" });
 
     expect(value.week()).toBe(3);
     expect(value.format("w [W]")).toBe("3 W");
     expect(lib("2024-08-12").format("w")).toBe("w");
-    expect(value.startOf("week").toISOString()).toBe("2024-08-12T00:00:00.000Z");
-    expect((<Record<string, unknown>>(<unknown>value))["isoWeek"]).toBeUndefined();
-    expect(lib("2024-08-12").week()).toBe(
-      lib("2024-08-12").isoWeek?.() ?? lib("2024-08-12").week()
-    );
+    expect(lib("2024-08-12").week()).toBe(33);
+    expect(lib("2024-08-12").week(34).format("YYYY-MM-DD")).toBe("2024-08-19");
+    expect(lib(null).week()).toBeNaN();
+    expect((<Record<string, unknown>>(<unknown>lib("2024-08-12")))["isoWeek"]).toBeUndefined();
   });
 
-  it("should install once", async () => {
-    const lib = await fresh(["shift"]);
-    const module = await import("@/plugin/shift/index.js");
+  it.each([["shift", "weeks"] as const, ["weeks", "shift"] as const])(
+    "should keep the shifted weeks and the ISO week with %s then %s",
+    (...order) => {
+      const lib = fresh([...order]);
+      const value = lib.shifted("2024-08-12", { year: "08-01", week: 1 }, { zone: "UTC" });
 
-    lib.plug(module.shift);
+      expect(value.week()).toBe(3);
+      expect(value.isoWeek()).toBe(33);
+      expect(lib("2024-08-12").week()).toBe(33);
+      expect(lib("2024-08-12").format("w")).toBe("33");
+    }
+  );
+
+  it("should not shift the factory it was installed on, and shift each factory on its own", () => {
+    const plainFactory = fresh(["chronology"]);
+    const lib = plainFactory.with(shift);
+
+    expect("shifted" in plainFactory).toBe(false);
     expect(lib.shifted("2024-08-12", { year: "08-01" }, { zone: "UTC" }).year()).toBe(2025);
+    expect(plainFactory("2024-08-12", { zone: "UTC" }).chronology("persian").year()).toBe(1403);
+    expect(lib("2024-08-12", { zone: "UTC" }).chronology("persian").year()).toBe(1403);
   });
 });
 
@@ -1247,5 +1242,16 @@ describe("Shift mutation gaps", () => {
           .isValid()
       ).toBe(false);
     });
+  });
+});
+
+describe("a unit or amount that can't be read", () => {
+  it("makes add and subtract invalid, never throws", () => {
+    const early = yuga("2024-05-15T10:00:00Z");
+
+    for (const value of unreadableValues() as never[]) {
+      expect(early.add(1, value).isValid()).toBe(false);
+      expect(early.subtract(1, value).isValid()).toBe(false);
+    }
   });
 });

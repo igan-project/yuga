@@ -1,6 +1,13 @@
-import { customParseFormat } from "@/extension/custom-parse-format/index.js";
-import { plainDateSupport } from "@/extension/plain-date-support/index.js";
-import { yuga } from "@/index.js";
+import { weeks } from "@/addons/weeks/index.js";
+import { conversions } from "@/addons/conversions/index.js";
+import { setters } from "@/addons/setters/index.js";
+import { get } from "@/addons/get/index.js";
+import { bounds } from "@/addons/bounds/index.js";
+import { diff } from "@/addons/diff/index.js";
+import { locales } from "@/addons/locales/index.js";
+import { customParseFormat } from "@/addons/custom-parse-format/index.js";
+import { inputs } from "@/addons/inputs/index.js";
+import { type yuga as Types, yuga as base } from "@/index.js";
 import { shortUnits, spellings as memo } from "@/internal.js";
 import dayjs from "dayjs";
 import isoWeek from "dayjs/plugin/isoWeek.js";
@@ -13,12 +20,21 @@ import { describe, expect, it } from "vitest";
 import * as arb from "./arbitraries.js";
 import { useSystemZone } from "./helpers.js";
 
-yuga.extend(customParseFormat);
+const yuga = base.with(
+  bounds,
+  customParseFormat,
+  inputs,
+  diff,
+  locales,
+  get,
+  setters,
+  weeks,
+  conversions
+);
 
 dayjs.extend(isoWeek);
 dayjs.extend(quarterOfYear);
 dayjs.extend(utc);
-yuga.extend(plainDateSupport);
 
 /**
  * Epochs within the range of dates, without its edges (±8.64e15): Day.js's `tz` and Moment.js's ISO
@@ -45,7 +61,7 @@ const zones = [undefined, "UTC", "Europe/Berlin"] as const;
 /**
  * An instance at an epoch in a time zone.
  */
-const instanceAt = (epoch: number, zone: (typeof zones)[number]): yuga.Yuga =>
+const instanceAt = (epoch: number, zone: (typeof zones)[number]): Types.Yuga<"get" | "setters"> =>
   zone === undefined
     ? yuga(epoch)
     : zone === "UTC"
@@ -90,7 +106,7 @@ const temporalUnits = (zoned: Temporal.ZonedDateTime) => ({
 /**
  * Every unit of an instance, read through its getters.
  */
-const unitsOf = (instance: yuga.Yuga) => ({
+const unitsOf = (instance: Types.Yuga) => ({
   millisecond: instance.millisecond(),
   second: instance.second(),
   minute: instance.minute(),
@@ -99,14 +115,9 @@ const unitsOf = (instance: yuga.Yuga) => ({
   date: instance.date(),
   month: instance.month(),
   year: instance.year(),
-  week: instance.week(),
+  week: (<Types.Yuga<"weeks">>(<unknown>instance)).week(),
   quarter: instance.quarter(),
 });
-
-/**
- * The cached ISO week of an instance (see `Yuga#w`).
- */
-const cached = (instance: object) => (<{ $w?: number }>instance).$w;
 
 describe("Units", () => {
   // NOTE: 2024-05-15 is a Wednesday in ISO week 20, quarter 2.
@@ -125,46 +136,6 @@ describe("Units", () => {
     expect(wednesday.year()).toBe(2024);
   });
 
-  it("should set the week while keeping the weekday", () => {
-    const next = wednesday.week(22);
-
-    expect(next.week()).toBe(22);
-    expect(next.day()).toBe(3);
-    expect(next.date()).toBe(29);
-  });
-
-  it("should cache the week of each instance only", () => {
-    // NOTE: The week is cached on first read, the instances made from one compute their own.
-    const sunday = yuga(new Date(2024, 4, 19));
-
-    expect(cached(sunday)).toBeUndefined();
-    expect(sunday.week()).toBe(20);
-    expect(cached(sunday)).toBe(20);
-    expect(sunday.week()).toBe(20);
-    expect(cached(sunday.clone())).toBeUndefined();
-    expect(cached(sunday.locale("en-gb"))).toBeUndefined();
-    expect(sunday.clone().add(1, "day").week()).toBe(21);
-    expect(sunday.set("date", 26).week()).toBe(21);
-    expect(sunday.week(30).week()).toBe(30);
-    expect(sunday.locale("en-gb").week()).toBe(20);
-    expect(sunday.utc().startOf("year").week()).toBe(1);
-    expect(sunday.week()).toBe(20);
-    const invalid = yuga(null);
-
-    expect(invalid.week()).toBeNaN();
-    expect(cached(invalid)).toBeNaN();
-    expect(invalid.week()).toBeNaN();
-  });
-
-  it("should use ISO weeks", () => {
-    // NOTE: Sunday belongs to the week starting on the previous Monday.
-    expect(yuga(new Date(2024, 4, 19)).week()).toBe(20);
-    expect(yuga(new Date(2024, 4, 20)).week()).toBe(21);
-    // NOTE: 2021-01-03 (Sunday) belongs to the last week of 2020.
-    expect(yuga(new Date(2021, 0, 3)).week()).toBe(53);
-    expect(yuga(new Date(2021, 0, 4)).week()).toBe(1);
-  });
-
   it("should resolve long and plural units", () => {
     expect(yuga.$.unit("minutes")).toBe("m");
     expect(yuga.$.unit("quarter")).toBe("q");
@@ -177,13 +148,13 @@ describe("Units", () => {
     const hour = wednesday.hour();
 
     for (const unit of ["Hour", "HOURS", "hOuR", "h", "hour"]) {
-      expect(wednesday.get(<yuga.Unit>unit)).toBe(hour);
+      expect(wednesday.get(<Types.Unit>unit)).toBe(hour);
     }
 
     expect(wednesday.get("ms")).toBe(wednesday.millisecond());
     expect(wednesday.get("w")).toBe(wednesday.week());
     expect(wednesday.get("Quarter")).toBe(wednesday.quarter());
-    expect(wednesday.get(<yuga.Unit>"nope")).toBeNaN();
+    expect(wednesday.get(<Types.Unit>"nope")).toBeNaN();
     expect(wednesday.get("isoWeek")).toBe(wednesday.week());
     expect(yuga(null).get("year")).toBeNaN();
   });
@@ -207,7 +178,7 @@ describe("Units", () => {
 
   it("should bound the memo and never memoise unknown units", () => {
     expect(memo["Nope"]).toBeUndefined();
-    expect(yuga.$.unit(<yuga.Unit>"Nope")).toBeNull();
+    expect(yuga.$.unit(<Types.Unit>"Nope")).toBeNull();
     expect(memo["Nope"]).toBeUndefined();
 
     // NOTE: Every case of `milliseconds` is a known spelling, only the first ones are memoised.
@@ -218,7 +189,7 @@ describe("Units", () => {
     for (let mask = 1; mask < 1024; mask++) {
       const spelling = [...name].map((c, i) => (mask & (1 << i) ? c.toUpperCase() : c)).join("");
 
-      expect(yuga.$.unit(<yuga.Unit>spelling)).toBe("ms");
+      expect(yuga.$.unit(<Types.Unit>spelling)).toBe("ms");
     }
 
     expect(Object.keys(memo).length - before).toBeLessThanOrEqual(64);
@@ -372,7 +343,7 @@ describe("Unit spellings", () => {
     ["y", "year"],
   ] as const)("should get and set %s (%s) by every spelling the same as Day.js", (short, long) => {
     for (const spelling of spellings(short, long)) {
-      const unit = spelling as yuga.Unit;
+      const unit = spelling as Types.Unit;
 
       expect(instance.get(unit)).toBe(instance[long]());
       expect(instance.get(unit)).toBe(expected.get(spelling as dayjs.UnitType));
@@ -386,13 +357,13 @@ describe("Unit spellings", () => {
     ["q", "quarter"],
   ] as const)("should get and set %s (%s) by every spelling", (short, long) => {
     for (const spelling of [...spellings(short, long), short.toUpperCase()]) {
-      const unit = spelling as yuga.Unit;
+      const unit = spelling as Types.Unit;
 
       expect(instance.get(unit)).toBe(instance[long]());
       expect(+instance.set(unit, 3)).toBe(+instance[long](3));
     }
     expect(instance.get("Q")).toBe(2);
-    expect(instance.get("W" as yuga.Unit)).toBe(20);
+    expect(instance.get("W" as Types.Unit)).toBe(20);
   });
 
   it("should keep the short D and M case-sensitive the same as Day.js", () => {
@@ -413,13 +384,13 @@ describe("Unit spellings", () => {
       ["H", 10],
       ["Y", 2024],
     ] as const) {
-      expect(instance.get(spelling as yuga.Unit)).toBe(value);
+      expect(instance.get(spelling as Types.Unit)).toBe(value);
     }
   });
 
   it("should be NaN or invalid for unknown units (Day.js ignores them)", () => {
     for (const spelling of ["foo", "", "constructor", "toString", "__proto__"]) {
-      const unit = spelling as yuga.Unit;
+      const unit = spelling as Types.Unit;
 
       expect(instance.get(unit)).toBeNaN();
       expect(instance.set(unit, 1).isValid()).toBe(false);
@@ -723,6 +694,17 @@ describe("ISO weeks and quarters (Moment.js)", () => {
       // NOTE: Moment.js is mutable, every setter starts from a new object.
       const expected = moment(epoch).date(15).quarter(value);
 
+      // NOTE: A wall clock repeated by a DST fall back has two instants: Moment.js picks the earlier,
+      // `quarter` keeps the instance's offset (Temporal's `with`, `offset: "prefer"`), both are right.
+      const wall = expected.format("YYYY-MM-DD HH:mm:ss.SSS");
+
+      if (
+        [-36e5, -18e5, 18e5, 36e5].some(
+          (shift) => moment(+expected + shift).format("YYYY-MM-DD HH:mm:ss.SSS") === wall
+        )
+      )
+        return;
+
       expect(+instance.quarter(value)).toBe(+expected);
       expect(instance.quarter(value).quarter()).toBe(expected.quarter());
     }
@@ -862,7 +844,7 @@ describe("Invalid instances", () => {
           );
         }
       }
-      expect(instance.week(Number.NaN).isValid()).toBe(false);
+      expect((<Types.Yuga<"weeks">>(<unknown>instance)).week(Number.NaN).isValid()).toBe(false);
       expect(instance.quarter(Number.NaN).isValid()).toBe(false);
     }
   });

@@ -1,17 +1,15 @@
-import { yuga } from "@/index.js";
-import { isDST } from "@/extension/is-dst/index.js";
+import { yuga as base } from "@/index.js";
+import { lenientParse } from "@/addons/lenient-parse/index.js";
+import { isDST } from "@/addons/is-dst/index.js";
 import { forgetSystemZone, fromWall } from "@/internal.js";
-import { parseZone } from "@/plugin/parse-zone/index.js";
-import { recurrence } from "@/plugin/recurrence/index.js";
-import { shift } from "@/plugin/shift/index.js";
+import { parseZone } from "@/addons/parse-zone/index.js";
+import { recurrence } from "@/addons/recurrence/index.js";
+import { shift } from "@/addons/shift/index.js";
 import moment from "moment";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { stubSystemZone, useDateBackedZone, useSystemZone } from "./helpers.js";
 
-yuga.plug(parseZone);
-yuga.plug(shift);
-yuga.plug(recurrence);
-yuga.extend(isDST);
+const yuga = base.with(parseZone, shift, recurrence, isDST, lenientParse);
 
 // NOTE: Node.js only, excluded from the browser project (see `vitest.config.ts`): browsers can't
 // change their time zone at runtime.
@@ -302,7 +300,7 @@ describe("A system time zone Date has the rules of", () => {
     );
   });
 
-  it("should start a day of the shift plugin in any month, with Date's offset", () => {
+  it("should start a day of the shift addon in any month, with Date's offset", () => {
     const { offsetAt } = dstDate("Etc/Unknown");
 
     for (const month of ["01", "07"]) {
@@ -337,7 +335,11 @@ describe("A system time zone Date has the rules of", () => {
     expect(yuga.$.offsetWindow(Date.UTC(2024, 0, 15), "")).toEqual([NaN, NaN, NaN]);
 
     const rule = yuga.recurrence(
-      { freq: "monthly", byDay: ["MO", "TU", "WE", "TH", "FR"], bySetPos: [-1] },
+      {
+        frequency: "monthly",
+        byDay: ["monday", "tuesday", "wednesday", "thursday", "friday"],
+        byPosition: [-1],
+      },
       yuga("2024-01-01T09:00")
     );
     const dates = rule.between("2024-01-01", "2025-01-01");

@@ -1,4 +1,4 @@
-import type { yuga } from "./index.js";
+import type { Yuga, yuga } from "./index.js";
 
 /**
  * NOTE: The purpose of these functions is to minimize the overall size of the library. They are not
@@ -7,10 +7,16 @@ import type { yuga } from "./index.js";
  */
 
 /**
- * The hooks of `yugajs/extension/chronology` (`yuga.$.calendar`), each unset until it is installed,
- * see their declaration, and the global chronology (ISO until the extension sets another).
+ * The class of an instance, its factory's (see `yuga.with`).
  */
-export const calendar: yuga.Utils["calendar"] = { id: "iso8601" };
+export const classOf = (instance: yuga.Yuga): typeof Yuga => <typeof Yuga>instance.constructor;
+
+/**
+ * The hooks of `yugajs/addons/chronology` of an instance's factory (`yuga.$.calendar`), each unset
+ * until it is installed, see their declaration.
+ */
+export const calendarOf = (instance: yuga.Yuga): yuga.Utils["calendar"] =>
+  classOf(instance).$.calendar;
 
 /**
  * Checks if the provided value is undefined.
@@ -40,25 +46,31 @@ export const wallIndex = { y: 0, M: 1, D: 2, h: 3, m: 4, s: 5, ms: 6 } as const;
 
 /**
  * An instance whose fields can be written, including the lazily built `Temporal` cache, the unit
- * fields cache (see `fieldsAt`) and the ISO week cache (see `Yuga#w`).
+ * fields cache (see `fieldsAt`).
  */
 export type Writable = yuga.Mutable & {
   $d: Temporal.ZonedDateTime | null | undefined;
   $c: number[] | undefined;
-  $w: number | undefined;
 };
 
 /**
  * Checks if a value is an instance, by the marker on the prototype (see `yuga.isYuga`).
  */
-export const isYuga = (that: unknown): that is yuga.Yuga =>
-  !!that && typeof that === "object" && ("$isYugaClass" satisfies yuga.Fields.Marker) in that;
+export const isYuga = (that: unknown): that is yuga.Yuga => {
+  // NOTE: An object that can't be read (a revoked proxy, a `has` trap that throws) is no instance.
+  try {
+    return (
+      !!that && typeof that === "object" && ("$isYugaClass" satisfies yuga.Fields.Marker) in that
+    );
+  } catch {
+    return false;
+  }
+};
 
 /**
- * Every short unit and its long name, used to generate `shortUnits` (and Temporal's units in
- * `diff`).
+ * Every short unit and its long name, used to generate `shortUnits`.
  */
-export const longUnits: yuga.Unit.Map = {
+const longUnits: yuga.Unit.Map = {
   ms: "millisecond",
   s: "second",
   m: "minute",
@@ -85,7 +97,7 @@ for (const [unit, name] of <[yuga.Unit.Short, yuga.Unit.Long][]>Object.entries(l
  * Whether a unit that `shortUnit` reads as a week is an ISO week (`"isoWeek"`), whose bounds start
  * on Monday rather than on the locale's `weekStart`.
  */
-export const isoWeek = (uglyUnit: unknown): boolean =>
+export const isoWeek = (uglyUnit: string | undefined): boolean =>
   typeof uglyUnit === "string" && /^iso/i.test(uglyUnit);
 
 /**
@@ -131,7 +143,9 @@ export const shortUnit = (uglyUnit: string): yuga.Unit.Short => {
  * in `spellings` once. Units can be user input, so unknown ones are never cached and the memo is
  * capped.
  */
-const slowUnit = (uglyUnit: unknown): yuga.Unit.Short => {
+const slowUnit = (uglyUnit: string): yuga.Unit.Short => {
+  // NOTE: Typed as a unit though it is `null` for none: the callers index tables of units with it,
+  // where `null` is a miss, and the public `unit` util is typed with the `null`.
   if (typeof uglyUnit !== "string") return <yuga.Unit.Short>(<unknown>null);
 
   const lower = uglyUnit.toLowerCase();
@@ -237,7 +251,7 @@ export const timeClip = (epoch: number): number =>
  *
  * NOTE: Known gaps of `""`: in the repeated hour of a fall back, `endOf` of an hour, minute or
  * second ends one unit late (`startOf` is right), and precise-diff and the recurrence, shift and
- * interval plugins are exact only when both instants share an offset.
+ * interval addons are exact only when both instants share an offset.
  */
 let systemZone: string | undefined;
 
@@ -291,12 +305,12 @@ export const fromEpoch = (
  */
 const cycle = 12_622_780_800_000;
 
-type OffsetWindow = [start: number, end: number, offset: number];
-
 /**
  * The unit fields `fieldsAt` gives, as a tuple: the wall clock (`Wall`) and the day of the week.
  */
-export type Fields = [...Wall, d: number];
+type Fields = [...Wall, d: number];
+
+type OffsetWindow = [start: number, end: number, offset: number];
 
 /**
  * The offsets a time zone had and the epochs they apply to (between two transitions), by the bucket
@@ -628,16 +642,18 @@ export const wallEpoch = (
   wall: Wall,
   zone: string | undefined,
   prefer?: yuga.Yuga
-): number => calendar.fromWall?.(instance, wall, zone, prefer) ?? fromWall(wall, zone, prefer);
+): number =>
+  calendarOf(instance).fromWall?.(instance, wall, zone, prefer) ?? fromWall(wall, zone, prefer);
 
 /**
  * 1 in a leap year, 0 in a common one, for a whole year (any year, 0-99 and negative ones
  * included).
  *
- * NOTE: perf, integer arithmetic (see `weekOfYear`). It is meant for whole years, as `daysInMonth`
- * and `weekOfYear` call it: a fraction is truncated (`leapDay(2024.5)` is 1).
+ * NOTE: perf, integer arithmetic. It is meant for whole years, as `daysInMonth` calls it: a
+ * fraction is truncated (`leapDay(2024.5)` is 1).
  */
-const leapDay = (year: number): number => +(!(year & 3) && (year % 100 !== 0 || year % 400 === 0));
+export const leapDay = (year: number): number =>
+  +(!(year & 3) && (year % 100 !== 0 || year % 400 === 0));
 
 /**
  * The number of days in a (0-indexed, overflowing) month, `NaN` when the month isn't finite (the
@@ -651,11 +667,6 @@ export const daysInMonth = (year: number, month: number): number => {
 };
 
 /**
- * The time of the day in milliseconds, from the fields.
- */
-export const timeOf = ({ h, m, s, ms }: yuga.Yuga): number => ((h * 60 + m) * 60 + s) * 1e3 + ms;
-
-/**
  * Whether an instance is in another calendar than the ISO one: its fields were built when it was
  * created and have the ISO date after the calendar's at indexes 10 to 12 (see `yuga.$.calendar`).
  */
@@ -667,7 +678,12 @@ export const hasCalendar = (instance: yuga.Yuga): boolean =>
  * An integer from `min` to `max`, otherwise `fallback`. `>>> 0` is the value only for integers from
  * 0 up (a string, a fraction, `NaN` and negative numbers aren't).
  */
-const inRange = (value: unknown, min: number, max: number, fallback: number): number =>
+export const inRange = (
+  value: number | undefined,
+  min: number,
+  max: number,
+  fallback: number
+): number =>
   <number>value >>> 0 === value && <number>value >= min && <number>value <= max
     ? <number>value
     : fallback;
@@ -679,53 +695,6 @@ const inRange = (value: unknown, min: number, max: number, fallback: number): nu
 export const weekStartOf = ({ weekStart }: yuga.Locale): number => inRange(weekStart, 0, 6, 0);
 
 /**
- * The days of the new year a locale's first week needs, `1` unless its `yearStart` is an integer
- * from 1 to 7 (see `weekStartOf`).
- */
-export const yearStartOf = ({ yearStart }: yuga.Locale): number => inRange(yearStart, 1, 7, 1);
-
-/**
- * The week of the year of a date, for weeks starting on `weekStart` (0 is Sunday) where the first
- * week is the first one with at least `minimalDays` days in the year (Moment.js's `w`, Day.js's
- * `weekOfYear` with its `yearStart`). ISO weeks start on Monday with 4 minimal days.
- *
- * NOTE: A week belongs to the year of its day `7 - minimalDays` (the Thursday of ISO weeks), it is
- * the week of that day in its year. Pure arithmetic on the fields, it doesn't depend on the time
- * zone. `NaN` when invalid.
- *
- * NOTE: perf, reads the fields cache once rather than through four accessors (see `wallOf`), and
- * integer arithmetic only (`| 0` on values that are never negative): a chain of float divisions and
- * rounding costs several nanoseconds a call on CPUs with a smaller out-of-order window than Apple's
- * (CI's Xeon). Invalid fields are all `NaN`.
- */
-export const weekOfYear = (instance: yuga.Yuga, weekStart: number, minimalDays: number): number => {
-  const fields = fieldsOf(instance);
-  // NOTE: In another calendar the ISO date is after the calendar's.
-  const at = hasCalendar(instance) ? 10 : 0;
-  const y = fields[at]!;
-  const M = fields[at + 1]!;
-
-  if (y !== y) return NaN;
-
-  // NOTE: perf, the days in the year are computed once.
-  const days = 365 + leapDay(y);
-  // NOTE: The days before the month in a common year are `⌊(367 × M + 5) / 12⌋` (minus 2 after
-  // February), and the day of the year (0-indexed) of that day of the week.
-  let day =
-    (((367 * M + 5) / 12) | 0) +
-    (M > 1 ? days - 367 : 0) +
-    fields[at + 2]! -
-    ((fields[7]! - weekStart + 7) % 7) +
-    6 -
-    minimalDays;
-
-  if (day < 0) day += 365 + leapDay(y - 1);
-  else if (day >= days) day -= days;
-
-  return ((day / 7) | 0) + 1;
-};
-
-/**
  * The fields cache of every invalid instance (see `fieldsAt`), shared: nothing writes to it (its
  * offset is already there, see `Yuga#utcOffset`, and other calendars only extend valid caches).
  *
@@ -734,6 +703,10 @@ export const weekOfYear = (instance: yuga.Yuga, weekStart: number, minimalDays: 
  * C (`week()` goes from 5 to 14 ns). The last value, near a transition (see `boundsOf`), is `false`
  * rather than `0`: V8 then keeps the array as plain values, and moves the caches it meets to plain
  * values too, which still hold small integers.
+ *
+ * NOTE: It is typed `number[]`, the type of every fields cache, though its last value is `false`:
+ * that slot is only ever read as a number (a falsy one) or replaced, and a type with the boolean
+ * would need a cast at each of the readers.
  */
 const invalidFields = <number[]>(<unknown>[NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, false]);
 
@@ -820,3 +793,43 @@ export const wallOf = (instance: yuga.Yuga): Wall => {
  */
 export const offsetMinutes = (text: string): number =>
   (text[0] === "-" ? -1 : 1) * (+text.slice(1, 3) * 60 + +text.slice(3).slice(-2));
+
+/**
+ * The epoch of a string read by the regexes of core and `yugajs/addons/lenient-parse`, groups:
+ * year, month, date, hour, minute, second, fraction and offset. The offset is recorded as written
+ * in `utils.offset` (see `yuga.$.offset`).
+ */
+export const wallOfMatch = (
+  match: RegExpExecArray,
+  timeZone: string | undefined,
+  utils: { offset?: string }
+): number =>
+  fromWall(
+    [
+      +match[1]!,
+      +(match[2] ?? 1) - 1,
+      +(match[3] || 1),
+      ~~match[4]!,
+      // NOTE: The offset moves the wall clock, so an instant in range is read even when its wall
+      // clock isn't (`+275760-09-13T01:00:00+01:00`).
+      ~~match[5]! - (match[8] ? offsetMinutes((utils.offset = match[8])) : 0),
+      // NOTE: A leap second (`:60`) is `:59`, the same as Temporal.
+      ~~match[6]! - +(match[6] === "60"),
+      ~~(<string>match[7]?.padEnd(match[8] ? 3 : 0, "0").slice(0, 3)),
+    ],
+    match[8] ? "UTC" : timeZone
+  );
+
+/**
+ * The string of a `String` object (`new String("2024-05-15")`), `null` for anything else. A brand
+ * check that no override of `valueOf`, `toString` or `Symbol.toStringTag` can fool or make throw.
+ */
+export const stringObjectValue = (value: unknown): string | null => {
+  if (typeof value !== "object" || value === null) return null;
+  try {
+    // NOTE: `never`, the brand check is the point: `valueOf` throws for what isn't a `String`.
+    return String.prototype.valueOf.call(<never>value);
+  } catch {
+    return null;
+  }
+};

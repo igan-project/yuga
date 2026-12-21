@@ -1,6 +1,6 @@
 // cspell:ignore hrs
 import type { Duration as MomentDuration } from "moment";
-import { durationFormat } from "yugajs/plugin/duration-format";
+import { durationFormat } from "yugajs/addons/duration-format";
 import { describe, test } from "vitest";
 import { compare, libraries } from "./libraries.js";
 
@@ -19,9 +19,9 @@ const { createRequire } = (<
 
 createRequire(import.meta.url)("moment-duration-format");
 
-const { yuga, moment } = libraries;
+const { yuga: base, moment } = libraries;
 
-yuga.plug(durationFormat);
+const yuga = base.with(durationFormat);
 
 /**
  * The method moment-duration-format adds to Moment.js's durations.

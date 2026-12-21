@@ -1,12 +1,19 @@
+import { conversions } from "@/addons/conversions/index.js";
+import { weeks } from "@/addons/weeks/index.js";
+import { zoneNames } from "@/addons/zone-names/index.js";
+import { get } from "@/addons/get/index.js";
+import { setters } from "@/addons/setters/index.js";
 // cspell:ignore rgsa Pago אייר
-import { chronology } from "@/extension/chronology/index.js";
-import { customParseFormat } from "@/extension/custom-parse-format/index.js";
-import { dayOfYear } from "@/extension/day-of-year/index.js";
-import { isLeapYear } from "@/extension/is-leap-year/index.js";
-import { localizedFormat } from "@/extension/localized-format/index.js";
-import { preciseDiff } from "@/extension/precise-diff/index.js";
-import { relativeTime } from "@/extension/relative-time/index.js";
-import { yuga } from "@/index.js";
+import { bounds } from "@/addons/bounds/index.js";
+import { chronology } from "@/addons/chronology/index.js";
+import { customParseFormat } from "@/addons/custom-parse-format/index.js";
+import { diff } from "@/addons/diff/index.js";
+import { dayOfYear } from "@/addons/day-of-year/index.js";
+import { isLeapYear } from "@/addons/is-leap-year/index.js";
+import { localizedFormat } from "@/addons/localized-format/index.js";
+import { preciseDiff } from "@/addons/precise-diff/index.js";
+import { relativeTime } from "@/addons/relative-time/index.js";
+import { yuga as base } from "@/index.js";
 import { test } from "@fast-check/vitest";
 import dayjs from "dayjs";
 import jalaliday from "jalali-plugin-dayjs";
@@ -14,15 +21,32 @@ import * as fc from "fast-check";
 import moment from "moment";
 // @ts-expect-error -- moment-hijri has no types, it extends the `moment` it is given.
 import momentHijri from "moment-hijri";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import * as arb from "./arbitraries.js";
 import { checkRatio, stubSystemZone, useDateBackedZone, useSystemZone } from "./helpers.js";
+
+const yuga = base.with(
+  bounds,
+  dayOfYear,
+  isLeapYear,
+  localizedFormat,
+  customParseFormat,
+  chronology,
+  relativeTime,
+  preciseDiff,
+  diff,
+  get,
+  setters,
+  zoneNames,
+  weeks,
+  conversions
+);
 
 dayjs.extend(jalaliday);
 
 /**
  * A Day.js instance in the Jalali calendar (the plugin's `calendar` is typed apart from Day.js's
- * own `calendar` plugin).
+ * own `calendar` addon).
  */
 const jalali = (value: dayjs.ConfigType, options?: object): dayjs.Dayjs =>
   <dayjs.Dayjs>(
@@ -32,17 +56,17 @@ const jalali = (value: dayjs.ConfigType, options?: object): dayjs.Dayjs =>
   );
 
 /**
- * A fresh `yuga` with the chronology extension, its caches empty (modules loaded again).
+ * A fresh `yuga` with the chronology addon, its caches empty (modules loaded again).
  */
 const load = async () => {
   vi.resetModules();
 
   const { yuga: fresh } = await import("@/index.js");
-  const { chronology: extension } = await import("@/extension/chronology/index.js");
+  const { chronology: extension } = await import("@/addons/chronology/index.js");
 
-  fresh.extend(extension);
+  const { setters: setter } = await import("@/addons/setters/index.js");
 
-  return fresh;
+  return fresh.with(extension, setter);
 };
 
 /**
@@ -65,16 +89,6 @@ const isStrict = (text: string, format: string, locale: string): boolean =>
  */
 type Hijri = moment.Moment & { iYear(): number; iMonth(): number; iDate(): number };
 
-beforeAll(() => {
-  yuga.extend(dayOfYear);
-  yuga.extend(isLeapYear);
-  yuga.extend(localizedFormat);
-  yuga.extend(customParseFormat);
-  yuga.extend(chronology);
-  yuga.extend(relativeTime);
-  yuga.extend(preciseDiff);
-});
-
 afterEach(() => {
   yuga.chronology("iso8601");
   yuga.locale("en");
@@ -84,7 +98,7 @@ afterEach(() => {
  * Every calendar `Temporal` knows that this engine's `Intl` lists (the ISO one is the plain
  * instance).
  */
-const calendars = (<yuga.Chronology[]>Intl.supportedValuesOf("calendar")).filter((id) => {
+const calendars = (<base.Chronology[]>Intl.supportedValuesOf("calendar")).filter((id) => {
   try {
     return new Temporal.PlainDate(2000, 1, 1, id).calendarId === id;
   } catch {
@@ -110,7 +124,7 @@ const zoneOf = (id: string | undefined) => id ?? Temporal.Now.timeZoneId();
 /**
  * The same moment in a calendar, read by `Temporal`.
  */
-const zonedOf = (instant: number, id: string | undefined, calendar: yuga.Chronology) =>
+const zonedOf = (instant: number, id: string | undefined, calendar: base.Chronology) =>
   Temporal.Instant.fromEpochMilliseconds(instant)
     .toZonedDateTimeISO(zoneOf(id))
     .withCalendar(calendar);
@@ -121,7 +135,7 @@ const zonedOf = (instant: number, id: string | undefined, calendar: yuga.Chronol
 const intl = (
   instant: number,
   locale: string,
-  calendar: yuga.Chronology,
+  calendar: base.Chronology,
   type: Intl.DateTimeFormatPartTypes,
   options: Intl.DateTimeFormatOptions
 ) => {
@@ -293,7 +307,7 @@ describe("Leap months", () => {
     expect(+leap.add(1, "month")).toBe(zoned.add({ months: 1 }).epochMilliseconds);
   });
 
-  // NOTE: The extension reads a Chinese or Dangi year's months once (see `lunarYearOf`), every
+  // NOTE: The addon reads a Chinese or Dangi year's months once (see `lunarYearOf`), every
   // month of a year (the leap one, 29 and 30 days) and its days are Temporal's, in the whole range.
   for (const id of <const>["chinese", "dangi"])
     test.prop(
@@ -315,11 +329,11 @@ describe("Leap months", () => {
       try {
         first = Temporal.PlainDate.from({ calendar: id, year, month: 1, day: 1 });
       } catch {
-        // NOTE: Past the range of dates, the extension is invalid too.
+        // NOTE: Past the range of dates, the addon is invalid too.
       }
 
       // NOTE: The year of the earliest date starts before the range, Temporal can't read it: the
-      // extension places its months from the earliest date instead (see the ends of the range).
+      // addon places its months from the earliest date instead (see the ends of the range).
       if (!first && year === -271_821) return;
 
       for (let month = -1; month <= 13; month++) {
@@ -489,7 +503,7 @@ describe("Leap months", () => {
     numRuns: 200,
   })("should add months across the leap months of Hebrew and Chinese years", (instant) => {
     // NOTE: WebKit's Hebrew years on Linux aren't V8's and SpiderMonkey's (5805 has 354 days rather
-    // than 355), the extension computes the calendar the same as the others.
+    // than 355), the addon computes the calendar the same as the others.
     const webkit =
       typeof navigator !== "undefined" &&
       /AppleWebKit/.test(navigator.userAgent) &&
@@ -612,7 +626,7 @@ describe("format", () => {
   });
 
   const locales = ["en", "fr", "fa", "ar-u-nu-latn", "he", "ru", "ja", "th", "zh", "es", "cs"];
-  const names: yuga.Chronology[] = [
+  const names: base.Chronology[] = [
     "persian",
     "islamic-umalqura",
     "hebrew",
@@ -769,7 +783,7 @@ describe("chronology()", () => {
     expect(yuga().chronology("islamicc").chronology()).toBe("islamic-civil");
     expect(
       yuga()
-        .chronology(<yuga.Chronology>"PERSIAN")
+        .chronology(<base.Chronology>"PERSIAN")
         .chronology()
     ).toBe("persian");
     expect(yuga().chronology("persian").chronology("iso8601").chronology()).toBe("iso8601");
@@ -794,12 +808,12 @@ describe("chronology()", () => {
     "",
     "persian ",
     "u-ca-persian",
-  ].map((id): [yuga.Chronology, string | undefined] => {
+  ].map((id): [base.Chronology, string | undefined] => {
     try {
-      return [<yuga.Chronology>id, new Temporal.PlainDate(1970, 1, 1, id).calendarId];
+      return [<base.Chronology>id, new Temporal.PlainDate(1970, 1, 1, id).calendarId];
     } catch {
       // NOTE: An unknown calendar throws (a `RangeError`).
-      return [<yuga.Chronology>id, undefined];
+      return [<base.Chronology>id, undefined];
     }
   });
 
@@ -844,21 +858,21 @@ describe("chronology()", () => {
   it("should ignore an unknown calendar, the current one stays", () => {
     expect(
       yuga()
-        .chronology(<yuga.Chronology>"bogus")
+        .chronology(<base.Chronology>"bogus")
         .isValid()
     ).toBe(true);
     expect(
       yuga()
-        .chronology(<yuga.Chronology>"bogus")
+        .chronology(<base.Chronology>"bogus")
         .chronology()
     ).toBe("iso8601");
-    expect(yuga.chronology(<yuga.Chronology>"bogus")).toBe("iso8601");
+    expect(yuga.chronology(<base.Chronology>"bogus")).toBe("iso8601");
     // NOTE: The option of a config is ignored, the parsed instance's or the global one stays.
-    expect(yuga("2024-01-01", { chronology: <yuga.Chronology>"bogus" }).chronology()).toBe(
+    expect(yuga("2024-01-01", { chronology: <base.Chronology>"bogus" }).chronology()).toBe(
       "iso8601"
     );
     expect(
-      yuga(yuga().chronology("persian"), { chronology: <yuga.Chronology>"bogus" }).chronology()
+      yuga(yuga().chronology("persian"), { chronology: <base.Chronology>"bogus" }).chronology()
     ).toBe("persian");
   });
 
@@ -1100,7 +1114,7 @@ describe("The ends of the range of dates", () => {
   it("should set a date in the first month of the range, where the first of the month is out of it", () => {
     // NOTE: The first of the month of the earliest date is before the range of dates, a date of the
     // month is valid where the result is within the range (and not where it is before it).
-    for (const calendar of <yuga.Chronology[]>[
+    for (const calendar of <base.Chronology[]>[
       "buddhist",
       "japanese",
       "persian",
@@ -1124,7 +1138,7 @@ describe("The ends of the range of dates", () => {
     // NOTE: The year (and the month) of the earliest date starts before the range of dates, where
     // Temporal can't read it: a date is valid where the result is within the range, as in the
     // arithmetic calendars, and invalid where it is before it.
-    for (const calendar of <yuga.Chronology[]>["chinese", "dangi"]) {
+    for (const calendar of <base.Chronology[]>["chinese", "dangi"]) {
       const date = yuga.tz(-8.64e15, "UTC").chronology(calendar);
       const own = date.date();
 
@@ -1148,7 +1162,7 @@ describe("The ends of the range of dates", () => {
   it("should set the months after the first in the range of Chinese and Dangi on the days Temporal counts", () => {
     // NOTE: The year of the earliest date starts before the range, so its months are added up from
     // the lengths of the months Temporal can read, the earliest date's and those after it.
-    for (const calendar of <yuga.Chronology[]>["chinese", "dangi"]) {
+    for (const calendar of <base.Chronology[]>["chinese", "dangi"]) {
       const date = yuga.tz(-8.64e15, "UTC").chronology(calendar);
       const read = (day: number) =>
         Temporal.PlainDate.from("-271821-04-19")
@@ -1194,7 +1208,7 @@ describe("The ends of the range of dates", () => {
   });
 
   it("should not set a date past the end of the range of dates in Chinese and Dangi", () => {
-    for (const calendar of <yuga.Chronology[]>["chinese", "dangi"]) {
+    for (const calendar of <base.Chronology[]>["chinese", "dangi"]) {
       const date = yuga.tz(8.64e15, "UTC").chronology(calendar);
 
       expect(+date.set("date", date.date())).toBe(8.64e15);
@@ -1326,13 +1340,18 @@ describe("Setting and moving", () => {
 });
 
 /**
+ * An instance of the factory under test, with every addon of it.
+ */
+type Instance = ReturnType<typeof yuga>;
+
+/**
  * The epochs of Temporal's `add` of months to an instance in a calendar (`"constrain"`), and of the
  * same date set with the instance's offset preferred (`with`), `NaN` where Temporal throws.
  *
  * NOTE: At the start of the range, V8's `with` throws for a date whose offset it would prefer
  * (-271821-04-19T19:03:58-04:56:02 in New York, -8.64e15), the date without it is valid.
  */
-const addedByTemporal = (instance: yuga.Yuga, months: number): number[] => {
+const addedByTemporal = (instance: Instance, months: number): number[] => {
   try {
     const zoned = zonedOf(+instance, instance.tz(), instance.chronology());
     const { year, month, day } = zoned.toPlainDate().add({ months });
@@ -1354,9 +1373,9 @@ const addedByTemporal = (instance: yuga.Yuga, months: number): number[] => {
 
 /**
  * Whether the engine's Chinese (or Dangi) months are lunar to the end of the range (WebKit's are
- * ISO's past about 10,000 years), the extension's check.
+ * ISO's past about 10,000 years), the addon's check.
  */
-const isLunar = (id: yuga.Chronology): boolean => {
+const isLunar = (id: base.Chronology): boolean => {
   try {
     return new Temporal.PlainDate(275759, 1, 15, id).daysInMonth < 31;
   } catch {
@@ -1367,7 +1386,7 @@ const isLunar = (id: yuga.Chronology): boolean => {
 /**
  * The same day of the next leap month (Temporal's), the instance itself past the range of dates.
  */
-const inLeapMonth = (instance: yuga.Yuga): yuga.Yuga => {
+const inLeapMonth = (instance: Instance): Instance => {
   try {
     const zoned = zonedOf(+instance, instance.tz(), instance.chronology());
 
@@ -1384,7 +1403,7 @@ const inLeapMonth = (instance: yuga.Yuga): yuga.Yuga => {
   return instance;
 };
 
-describe.each(<yuga.Chronology[]>["chinese", "dangi", "islamic-umalqura", "persian"])(
+describe.each(<base.Chronology[]>["chinese", "dangi", "islamic-umalqura", "persian"])(
   "Adding months in %s the same as Temporal",
   (id) => {
     // NOTE: Any number of months, up to past the range of dates (6.77 million lunar months). The
@@ -1505,7 +1524,7 @@ describe("Locale data", () => {
  * unknown in some engines).
  */
 const everyCalendar = [
-  ...new Set<yuga.Chronology>(<yuga.Chronology[]>[
+  ...new Set<base.Chronology>(<base.Chronology[]>[
     ...Intl.supportedValuesOf("calendar"),
     "islamic",
     "islamic-rgsa",
@@ -1538,8 +1557,8 @@ const isLong = (name: string, duration: unknown): boolean => {
  * The calendars of the Temporal calls a function makes outside the ISO calendar whose time grows
  * with the span: `until` and `since` (with the square of the span, a second for 20,000 Chinese
  * years), and `add` and `subtract` of more than 1,000 months or 100 years (with the months, 30 ms
- * for 6.77 million Chinese months). The extension counts and moves long spans itself, a few months
- * or years (a correction) are Temporal's.
+ * for 6.77 million Chinese months). The addon counts and moves long spans itself, a few months or
+ * years (a correction) are Temporal's.
  */
 const spansInCalendars = (call: () => unknown): string[] => {
   const outside: string[] = [];
@@ -1597,7 +1616,7 @@ describe("Never throws", () => {
     ["a symbol", Symbol("s")],
     ["a function", () => 1],
   ])("should ignore the unknown calendar %s", (_name, id) => {
-    const calendar = <yuga.Chronology>(<unknown>id);
+    const calendar = <base.Chronology>(<unknown>id);
     const instance = yuga("2024-05-15T10:00:00").tz("Asia/Tokyo").locale("fr").chronology("hebrew");
 
     expect(instance.chronology(calendar).valueOf()).toBe(instance.valueOf());
@@ -1764,11 +1783,11 @@ describe("Never throws", () => {
       // instant is at midnight, an hour on is another day).
       useSystemZone("America/New_York");
 
-      const [bottom, top] = <[yuga.Yuga, yuga.Yuga]>(
+      const [bottom, top] = <[Instance, Instance]>(
         [-8.64e15, 8.64e15].map((value) => yuga(value).chronology(id))
       );
       // NOTE: A day of M11 of 2026 (30 days) or of a leap month at the time of an end, `hours` on.
-      const at = (month: string, day: number, end: yuga.Yuga, hours: number) =>
+      const at = (month: string, day: number, end: Instance, hours: number) =>
         yuga(month)
           .chronology(id)
           .date(day)
@@ -1795,7 +1814,7 @@ describe("Never throws", () => {
 
           const now = yuga().chronology(id);
 
-          for (const [from, to] of <[yuga.Yuga, yuga.Yuga][]>[
+          for (const [from, to] of <[Instance, Instance][]>[
             [bottom, now],
             [now, bottom],
             [now, top],
@@ -1873,7 +1892,7 @@ describe("Never throws", () => {
 
   it("should add and count months with Temporal when the engine can't build the dates at the ends", async () => {
     const { PlainDate } = Temporal;
-    // NOTE: A fresh extension, whose check of the engine's months hasn't run, in WebKit's way of
+    // NOTE: A fresh addon, whose check of the engine's months hasn't run, in WebKit's way of
     // failing past about 80,000 years ("Failed to read calendar fields from ICU").
     const throwing = new Proxy(PlainDate, {
       construct(target, args: ConstructorParameters<typeof PlainDate>) {
@@ -1885,10 +1904,11 @@ describe("Never throws", () => {
 
     vi.resetModules();
 
-    const { yuga: fresh } = await import("@/index.js");
-    const { chronology: extension } = await import("@/extension/chronology/index.js");
+    const { yuga: core } = await import("@/index.js");
+    const { diff: diffAddon } = await import("@/addons/diff/index.js");
+    const { chronology: extension } = await import("@/addons/chronology/index.js");
+    const fresh = core.with(extension, diffAddon, setters);
 
-    fresh.extend(extension);
     Temporal.PlainDate = throwing;
 
     try {
@@ -2078,7 +2098,7 @@ describe("Never throws", () => {
     )
   )("should never throw at the ends of the range: %s at %d in %s (%d)", (id, at, zoneId, half) => {
     const units = ["year", "quarter", "month", "week", "isoWeek", "day", "date", "hour"] as const;
-    const methods = <(keyof yuga.Yuga)[]>(
+    const methods = <(keyof base.Yuga)[]>(
       Object.getOwnPropertyNames(Object.getPrototypeOf(yuga())).filter(
         (name, index) =>
           name !== "constructor" &&
@@ -2169,7 +2189,7 @@ describe("The calendar of a locale name with other parts", () => {
     ["de", "iso8601", "de"],
   ])("should read %j as %j, without it %j", (name, id, language) => {
     const instance = date.locale(name);
-    const base = name.slice(0, 2);
+    const short = name.slice(0, 2);
 
     expect(instance.chronology()).toBe(id);
     expect(instance.locale()).toBe(language);
@@ -2181,12 +2201,12 @@ describe("The calendar of a locale name with other parts", () => {
     expect(Intl.getCanonicalLocales(language)).toHaveLength(1);
     expect(new Intl.Locale(language).calendar).toBeUndefined();
     expect(instance.chronology("iso8601").format("dddd MMMM")).toBe(
-      `${gregorian(base, { weekday: "long" })} ${gregorian(base, { month: "long" })}`
+      `${gregorian(short, { weekday: "long" })} ${gregorian(short, { month: "long" })}`
     );
     expect(instance.chronology("persian").format("dddd MMMM")).toBe(
-      `${gregorian(base, { weekday: "long" })} ${intl(date.valueOf(), base, "persian", "month", { month: "long" })}`
+      `${gregorian(short, { weekday: "long" })} ${intl(date.valueOf(), short, "persian", "month", { month: "long" })}`
     );
-    expect(instance.chronology("iso8601").format("Do")).toBe(date.locale(base).format("Do"));
+    expect(instance.chronology("iso8601").format("Do")).toBe(date.locale(short).format("Do"));
   });
 });
 
@@ -2198,10 +2218,10 @@ describe("A rejected locale tag", () => {
 
   // NOTE: An unknown locale keeps the locale, and the chronology too: `"!!-u-ca-hebrew"` left the
   // locale English and set the Hebrew calendar.
-  it.each<[string, yuga.Locale | undefined]>([
+  it.each<[string, base.Locale | undefined]>([
     ["!!-u-ca-hebrew", undefined],
     // NOTE: A plain object merges over the locale (see below); an array is still ignored.
-    ["en-u-ca-persian", <yuga.Locale>(<unknown>[])],
+    ["en-u-ca-persian", <base.Locale>(<unknown>[])],
     ["xx-u-ca-hebrew", undefined],
   ])("should keep the chronology for %j", (tag, object) => {
     const date = yuga.utc("2024-05-15").locale("de").chronology("roc");
@@ -2217,7 +2237,7 @@ describe("A rejected locale tag", () => {
   });
 
   it("should set the chronology of a tag a partial object merges over", () => {
-    expect(yuga.locale("en-u-ca-persian", <yuga.Locale>(<unknown>{ notALocale: true }))).toBe("en");
+    expect(yuga.locale("en-u-ca-persian", <base.Locale>(<unknown>{ notALocale: true }))).toBe("en");
     expect(yuga.chronology()).toBe("persian");
   });
 
@@ -2334,5 +2354,39 @@ describe("Caches", () => {
     // The years apart, in turns.
     for (const year of [1400, 2100, 1401, 2099, 1400, 2100])
       expect(chineseRead(year)).toEqual(chineseExpected(year));
+  });
+});
+
+describe("A child factory's default chronology", () => {
+  it("copies the default chronology and the locale's calendar of the parent, then is independent", () => {
+    const parent = base.with(chronology);
+
+    parent.locale("fa-u-ca-persian");
+
+    const child = parent.with(dayOfYear);
+
+    expect(child.chronology()).toBe("persian");
+    expect(child("2024-03-05").format("YYYY")).toBe("1402");
+
+    child.chronology("hebrew");
+    expect(child.chronology()).toBe("hebrew");
+    expect(parent.chronology()).toBe("persian");
+    expect(parent("2024-03-05").format("YYYY")).toBe("1402");
+
+    parent.chronology("gregory");
+    expect(child.chronology()).toBe("hebrew");
+    expect(base.with(chronology).chronology()).toBe("iso8601");
+  });
+
+  it("copies a default chronology set with chronology()", () => {
+    const parent = base.with(chronology);
+
+    parent.chronology("hebrew");
+
+    const child = parent.with(isLeapYear);
+
+    expect(child.chronology()).toBe("hebrew");
+    expect(child("2024-03-05").chronology()).toBe("hebrew");
+    expect(base.with(chronology).chronology()).toBe("iso8601");
   });
 });

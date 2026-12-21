@@ -1,24 +1,30 @@
 import { Yuga, yuga } from "yugajs";
-import { isLeapYear } from "yugajs/extension/is-leap-year";
+import { isLeapYear } from "yugajs/addons/is-leap-year";
 import { describe, expect, it } from "vitest";
-import { entryScripts, read, root, run } from "./helpers.js";
+import {
+  closureOf,
+  distScripts,
+  entryScripts,
+  importsOf,
+  read,
+  resolved,
+  root,
+  run,
+} from "./helpers.js";
 
-// NOTE: Core is one module. An extension or plugin that bundled its own copy (or imported it by a path)
-// would extend a different `Yuga` than the app's: installing it would change nothing the app sees.
+// NOTE: Core is one module. An addon that bundled its own copy (or imported it by a path) would
+// extend a different `Yuga` than the app's: installing it would change nothing the app sees.
+//
+// NOTE: The build shares code between entries in chunks (`dist/recurrence-<hash>.js`), which the
+// entry and `yugajs/addons` import by a relative path. Everything else an entry imports is by its
+// package subpath, core above all.
 
-const dependents = entryScripts().filter((file) => file !== "dist/index.js");
-
-/**
- * What an entry imports, its specifiers (`yugajs`, `yugajs/extension/iso`).
- */
-const importsOf = (file: string) =>
-  [...read(file).matchAll(/(?:\bfrom|\bimport)\s*["'`]([^"'`]+)["'`]/g)].map((match) => match[1]!);
+const entries = entryScripts();
+const scripts = distScripts();
+const dependents = scripts.filter((file) => file !== "dist/index.js");
 
 const edges = dependents.flatMap((file) =>
-  importsOf(file).map((specifier) => ({
-    from: file.replace(/^dist\/|\/index\.js$/g, ""),
-    specifier,
-  }))
+  importsOf(file).map((specifier) => ({ from: file.replace(/^dist\//, ""), specifier }))
 );
 
 /**
@@ -27,60 +33,141 @@ const edges = dependents.flatMap((file) =>
 const normalize = (code: string) => code.replace(/\b[A-Za-z_$][\w$]?\b/g, "_");
 
 /**
- * The extensions and plugins an entry imports (`extension/calendar`).
+ * The addons and helpers an entry imports by package subpath (`addons/calendar`), through its
+ * chunks too.
  */
 const imports = (from: string) =>
-  edges
-    .filter((edge) => edge.from === from && edge.specifier !== "yugajs")
-    .map((edge) => edge.specifier);
+  closureOf(`dist/${from}/index.js`)
+    .flatMap((file) => importsOf(file))
+    .filter((specifier) => specifier.startsWith("yugajs/"));
+
+/**
+ * The chunks of the helpers an entry shares with `yugajs/helpers` (`week-year`), by name.
+ */
+const chunksOf = (from: string) =>
+  closureOf(`dist/${from}/index.js`)
+    .map(
+      (file) => /^dist\/(localized-format|relative-words|week-year)-[0-9a-f]+\.js$/.exec(file)?.[1]
+    )
+    .filter((name) => name !== undefined)
+    .toSorted();
 
 describe("One copy of core", () => {
-  it("should import core and other entries by their package subpath only", () => {
-    expect(dependents).toHaveLength(38);
+  it("should import core and other entries by their package subpath, or a chunk by its path", () => {
+    expect(entries).toHaveLength(1 + 44 + 1);
+    expect(scripts).toContain("dist/addons/index.js");
 
-    for (const file of dependents) {
-      const specifiers = importsOf(file);
+    const specifiers = dependents.flatMap((file) =>
+      importsOf(file).map((specifier) => ({ file, specifier }))
+    );
+    const chunkImports = specifiers.filter(({ specifier }) => /^\.\.?\//.test(specifier));
 
-      for (const specifier of specifiers) {
-        expect(specifier, `${file}`).toMatch(/^yugajs(\/(extension|plugin)\/[a-z-]+)?$/);
-        expect(specifier, `${file}`).not.toMatch(/\.\.?\/|\.js$/);
-      }
-    }
+    // NOTE: A relative one is a file of the build, never core's own.
+    expect(chunkImports.length).toBeGreaterThan(0);
+    expect(
+      chunkImports.filter(({ file, specifier }) => !scripts.includes(resolved(file, specifier)))
+    ).toEqual([]);
+    // NOTE: Except the bindings of core that addons import (`$ab`, the names `index.js` exports for
+    // them), from `index.js` itself: they aren't API, so `yugajs` doesn't declare them.
+    for (const { file, specifier } of chunkImports.filter(
+      (chunkImport) => resolved(chunkImport.file, chunkImport.specifier) === "dist/index.js"
+    ))
+      expect(
+        [...read(file).matchAll(/import\{([^}]*)\}from"[^"]*index\.js"/g)]
+          .flatMap((match) => match[1]!.split(","))
+          .every((part) => /^\$[a-zA-Z]{1,3} as /.test(part.trim())),
+        `${file} imports ${specifier}`
+      ).toBe(true);
+    expect(
+      specifiers.filter(
+        ({ specifier }) =>
+          !/^\.\.?\//.test(specifier) &&
+          !/^yugajs(\/(addons(\/[a-z-]+)?|helpers))?$/.test(specifier)
+      )
+    ).toEqual([]);
   });
 
-  it("should import the extensions it needs", () => {
-    expect(imports("extension/calendar")).toEqual(
-      expect.arrayContaining([
-        "yugajs/extension/localized-format",
-        "yugajs/extension/relative-time",
-      ])
+  it("should keep every piece of code once, in a chunk the entries share", () => {
+    const chunks = scripts.filter(
+      (file) => !entries.includes(file) && file !== "dist/addons/index.js"
     );
-    expect(imports("extension/locale-data")).toContain("yugajs/extension/localized-format");
-    // NOTE: It reads a wall clock with `yuga.$.fromWall`, not with array-support.
-    expect(imports("extension/object-support")).not.toContain("yugajs/extension/array-support");
-    expect(imports("plugin/locale-data")).toContain("yugajs/extension/locale-data");
-    expect(imports("plugin/duration")).toContain("yugajs/extension/relative-time");
-    expect(imports("plugin/duration-format")).toEqual(["yugajs/plugin/duration"]);
+
+    expect(chunks.length).toBeGreaterThan(0);
+
+    for (const chunk of chunks) {
+      const importers = scripts.filter((file) =>
+        importsOf(file).some(
+          (specifier) => /^\.\.?\//.test(specifier) && resolved(file, specifier) === chunk
+        )
+      );
+
+      // NOTE: A chunk one file imports would be that file's own code, and an entry `yugajs/addons/<name>`
+      // and `yugajs/addons` import the same one rather than each their copy.
+      expect(importers.length, `${chunk} is imported by ${importers}`).toBeGreaterThanOrEqual(2);
+    }
+
+    // NOTE: The entry of every addon is imported by the one of all of them, never copied into it.
+    const barrel = importsOf("dist/addons/index.js").map((specifier) =>
+      resolved("dist/addons/index.js", specifier)
+    );
+
+    for (const file of entries.filter((entry) => entry.startsWith("dist/addons/")))
+      expect(
+        barrel.some((target) => target === file || closureOf(file).includes(target)),
+        `${file}`
+      ).toBe(true);
+  });
+
+  it("should import the helpers and addons it needs", () => {
+    expect(chunksOf("addons/calendar")).toEqual(["localized-format", "relative-words"]);
+    expect(chunksOf("addons/locale-data")).toContain("localized-format");
+    expect(chunksOf("addons/duration")).toEqual(["relative-words"]);
+    expect(chunksOf("addons/recurrence")).toEqual(
+      expect.arrayContaining(["localized-format", "relative-words"])
+    );
+    // NOTE: Only the helper an addon needs, not the whole of `yugajs/helpers`.
+    expect(chunksOf("addons/advanced-format")).toEqual(["week-year"]);
+    expect(chunksOf("addons/localized-format")).toEqual(["localized-format"]);
+    expect(imports("addons/advanced-format")).not.toContain("yugajs/helpers");
+    expect(imports("addons/duration-format").toSorted()).toEqual([
+      "yugajs/addons/duration",
+      "yugajs/addons/locales",
+    ]);
     // NOTE: And doesn't copy it, the duration's methods stay in its own file.
-    expect(read("dist/plugin/duration-format/index.js")).not.toMatch(/humanize|asMilliseconds/);
-    expect(imports("plugin/interval")).toContain("yugajs/plugin/duration");
+    expect(read("dist/addons/duration-format/index.js")).not.toMatch(/humanize|asMilliseconds/);
+    expect(imports("addons/interval")).toContain("yugajs/addons/duration");
     // NOTE: And doesn't copy it, the duration's methods stay in its own file.
-    expect(read("dist/plugin/interval/index.js")).not.toMatch(/humanize|asMilliseconds/);
+    expect(read("dist/addons/interval/index.js")).not.toMatch(/humanize|asMilliseconds/);
+    // NOTE: The addons import the helpers they share, not each other.
+    for (const name of ["locales", "diff", "zone-names"])
+      expect(imports(`addons/${name}`).filter((specifier) => /addons\//.test(specifier))).toEqual(
+        []
+      );
+    // NOTE: Except the `format` they format with, the helpers they share stay chunks.
+    for (const name of ["calendar", "localized-format"])
+      expect(imports(`addons/${name}`).filter((specifier) => /addons\//.test(specifier))).toEqual([
+        "yugajs/addons/format",
+      ]);
+    expect(imports("addons/weeks").toSorted()).toEqual([
+      "yugajs/addons/format",
+      "yugajs/addons/setters",
+    ]);
+    // NOTE: Except the addon they read: `diff` and the time zone names.
+    expect(imports("addons/relative-time")).toContain("yugajs/addons/diff");
+    expect(imports("addons/advanced-format")).toContain("yugajs/addons/zone-names");
   });
 
   it("should not inline core's code", () => {
-    const core = read("dist/index.js");
+    // NOTE: Core is its entry and the chunk of internals it shares with the addons that read them
+    // (`bounds`, `rfc2822`, `lenient-parse`).
+    const core = closureOf("dist/index.js")
+      .map((file) => read(file))
+      .join("\n");
     const normalized = normalize(core);
     // NOTE: Strings only core has (the marker of an instance, what its `util.inspect` hook prints, the
-    // UTC ids and the Temporal calls of its time zone cache). The hook's key isn't one, the plugins'
+    // UTC ids and the Temporal calls of its time zone cache). The hook's key isn't one, the addons'
     // classes have hooks of their own.
-    const markers = [
-      "$isYugaClass",
-      "Yuga<",
-      "Etc\\/)?(UTC|UCT",
-      "getTimeZoneTransition",
-      "YYYY-MM-DDTHH:mm:ss.SSSZ",
-    ];
+    const markers = ["$isYugaClass", "Yuga<", "Etc\\/)?(UTC|UCT", "getTimeZoneTransition"];
 
     for (const marker of markers) expect(core, `${marker}`).toContain(marker);
 
@@ -94,11 +181,16 @@ describe("One copy of core", () => {
     for (const file of dependents) {
       const source = read(file);
 
-      for (const marker of markers) expect(source, `${file} has ${marker}`).not.toContain(marker);
+      // NOTE: The bounds of a unit shorter than a day read the transitions of Temporal's time zone.
+      for (const marker of markers.filter(
+        (name) => !(name === "getTimeZoneTransition" && file.startsWith("dist/bounds-"))
+      ))
+        expect(source, `${file} has ${marker}`).not.toContain(marker);
 
       // NOTE: Nor any stretch of core's code, a copy of its parser or formatter, whatever the minifier
       // named the variables of each. Windows of 80 characters, every 8 of them.
-      const code = normalize(source);
+      // NOTE: Without the import lists, two files that read the same internals import the same names.
+      const code = normalize(source.replaceAll(/import\{[^}]*\}from"[^"]*";?/g, ""));
 
       for (let index = 0; index + 80 <= code.length; index += 8) {
         const window = code.slice(index, index + 80);
@@ -113,18 +205,20 @@ describe("One copy of core", () => {
     }
   });
 
-  it("should extend the instances of the core the app imports", () => {
+  it("should give a factory its own instances on the core the app imports", () => {
     expect((yuga() as unknown as Record<string, unknown>)["isLeapYear"]).toBeUndefined();
 
-    yuga.extend(isLeapYear);
+    const extended = yuga.with(isLeapYear);
 
-    expect(yuga("2024-05-15").isLeapYear()).toBe(true);
-    expect(Yuga.prototype.isLeapYear).toBeTypeOf("function");
-    expect(yuga(0).isLeapYear()).toBe(false);
+    expect(extended("2024-05-15").isLeapYear()).toBe(true);
+    expect(Object.getPrototypeOf(extended().constructor.prototype)).toBe(Yuga.prototype);
+    expect(extended(0).isLeapYear()).toBe(false);
+    expect((yuga() as unknown as Record<string, unknown>)["isLeapYear"]).toBeUndefined();
   });
 
   it("should resolve every import to the one module, in Node.js", () => {
-    const edgesJson = JSON.stringify(edges);
+    // NOTE: The specifiers of packages, a chunk is a file whose path is its own.
+    const edgesJson = JSON.stringify(edges.filter(({ specifier }) => !specifier.startsWith(".")));
     const result = <{ unresolved: string[]; different: string[]; extended: boolean[] }>run(`
       import { pathToFileURL } from "node:url";
       import { resolve } from "node:path";
@@ -136,18 +230,17 @@ describe("One copy of core", () => {
       const different = [];
       for (const { from, specifier } of ${edgesJson}) {
         // NOTE: What an app's Node.js resolves the specifier to, from the dist file's own location.
-        const resolved = import.meta.resolve(specifier, url("dist/" + from + "/index.js"));
+        const resolved = import.meta.resolve(specifier, url("dist/" + from));
         if (resolved !== url(target(specifier))) unresolved.push(from + " " + specifier + " " + resolved);
         // NOTE: The same module, not a second copy that the URL and the specifier load apart.
         if ((await import(specifier)) !== (await import(url(target(specifier))))) different.push(specifier);
       }
-      // NOTE: An extension installed from the subpath changes the instances of core loaded by its URL.
+      // NOTE: A factory made from the subpath has an addon from the subpath, on the core loaded by its URL.
       const byUrl = await import(url("dist/index.js"));
       const bySubpath = await import("yugajs");
-      const { isLeapYear } = await import("yugajs/extension/is-leap-year");
+      const { isLeapYear } = await import("yugajs/addons/is-leap-year");
       const before = typeof byUrl.yuga().isLeapYear;
-      bySubpath.yuga.extend(isLeapYear);
-      const extended = [before === "undefined", byUrl.yuga("2024-05-15").isLeapYear(), byUrl.Yuga === bySubpath.Yuga];
+      const extended = [before === "undefined", bySubpath.yuga.with(isLeapYear)("2024-05-15").isLeapYear(), byUrl.Yuga === bySubpath.Yuga];
       console.log(JSON.stringify({ unresolved, different, extended }));
     `);
 
@@ -156,5 +249,66 @@ describe("One copy of core", () => {
       different: [],
       extended: [true, true, true],
     });
+  });
+});
+
+const revoked = () => {
+  const { proxy, revoke } = Proxy.revocable({}, {});
+
+  revoke();
+
+  return proxy;
+};
+const boom = () => {
+  throw new Error("x");
+};
+const trapped = () =>
+  new Proxy(
+    {},
+    {
+      getPrototypeOf() {
+        throw new Error("x");
+      },
+    }
+  );
+
+describe("An object that can't be read", () => {
+  it("is an invalid instance from the built package, not a throw", () => {
+    const withLeap = yuga.with(isLeapYear);
+
+    for (const value of [revoked(), trapped()] as never[]) {
+      expect(yuga(value).isValid()).toBe(false);
+      expect(withLeap(value).isValid()).toBe(false);
+      expect(yuga.utc(value).isValid()).toBe(false);
+      expect(yuga.with(isLeapYear)(value).isValid()).toBe(false);
+    }
+  });
+});
+
+describe("An object that can't be read in the other forms of the factory", () => {
+  it("is an invalid instance from the built package, not a throw", () => {
+    const a = yuga.with(isLeapYear);
+
+    for (const value of [revoked(), trapped()] as never[]) {
+      expect(yuga(value, {}).isValid()).toBe(false);
+      expect(yuga(value, { utc: true }).isValid()).toBe(false);
+      expect(yuga(value, "YYYY").isValid()).toBe(false);
+      expect(a(value, {}).isValid()).toBe(false);
+      expect(yuga.tz(value, "UTC").isValid()).toBe(false);
+      expect(a.tz(value, "UTC").isValid()).toBe(false);
+      expect(yuga.isYuga(value)).toBe(false);
+    }
+  });
+
+  it("is invalid for a proxy whose has or get trap throws, or of a Date", () => {
+    for (const value of [
+      new Proxy({}, { has: boom }),
+      new Proxy({}, { get: boom }),
+      new Proxy(new Date(0), {}),
+    ] as never[]) {
+      expect(yuga(value).isValid()).toBe(false);
+      expect(yuga(value, {}).isValid()).toBe(false);
+      expect(yuga.tz(value, "UTC").isValid()).toBe(false);
+    }
   });
 });

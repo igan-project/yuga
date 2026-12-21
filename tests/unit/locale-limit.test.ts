@@ -1,5 +1,8 @@
+import { format } from "@/addons/format/index.js";
+import { bounds } from "@/addons/bounds/index.js";
 // cspell:ignore unstub
-import { yuga } from "@/index.js";
+import { locales } from "@/addons/locales/index.js";
+import { type yuga as Types, yuga as base } from "@/index.js";
 import { afterAll, describe, expect, it, vi } from "vitest";
 
 /**
@@ -13,10 +16,12 @@ const node = Boolean(
   (<{ process?: { versions?: { node?: string } } }>globalThis).process?.versions?.node
 );
 
+const yuga = base.with(locales, format, bounds);
+
 describe("the limit of locales built out of Intl", { shuffle: false }, () => {
-  const pirate: yuga.Locale = { ...yuga.en, name: "pirate", weekStart: 1 };
+  const pirate: Types.Locale = { ...yuga.en, name: "pirate", weekStart: 1 };
   const tags = Array.from({ length: 600 }, (_, index) => `en-x-u${index}`);
-  let before: yuga.Yuga;
+  let before: Types.Yuga<"format" | "locales">;
   let logged: unknown[] = [];
   // NOTE: The refusal that logs is the first one of the file's first tests.
   const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -30,7 +35,14 @@ describe("the limit of locales built out of Intl", { shuffle: false }, () => {
     vi.resetModules();
     warn.mockClear();
 
-    const { yuga: fresh } = await import("@/index.js");
+    const [{ yuga: core }, { locales: addon }, { format: formatAddon }, { bounds: boundsAddon }] =
+      await Promise.all([
+        import("@/index.js"),
+        import("@/addons/locales/index.js"),
+        import("@/addons/format/index.js"),
+        import("@/addons/bounds/index.js"),
+      ]);
+    const fresh = core.with(addon, formatAddon, boundsAddon);
 
     for (let index = 0; index < count; index += 1) fresh.locale(`en-x-u${index}`, undefined, true);
 

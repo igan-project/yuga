@@ -1,6 +1,6 @@
 import type { ConfigType, Dayjs, OpUnitType, PluginFunc } from "dayjs";
 import { DateTime, Interval } from "luxon";
-import { interval } from "yugajs/plugin/interval";
+import { interval } from "yugajs/addons/interval";
 import { describe, test } from "vitest";
 import { batch, compare, libraries } from "./libraries.js";
 
@@ -28,7 +28,7 @@ const { createRequire } = (<
 >(<unknown>globalThis)).process.getBuiltinModule("node:module");
 const require = createRequire(import.meta.url);
 const timeInterval = require("dayjs-plugin-time-interval").default;
-const { yuga } = libraries;
+const { yuga: base } = libraries;
 // NOTE: Bound once, an import is a getter (see `libraries`), read on every call of a benchmarked
 // function.
 const LuxonDateTime = DateTime;
@@ -39,7 +39,7 @@ const dayjs = <
   }
 >libraries.dayjs;
 
-yuga.plug(interval);
+const yuga = base.with(interval);
 dayjs.extend(timeInterval);
 
 // NOTE: dayjs-plugin-time-interval (the plugin's inspiration) only where it has the method: it has

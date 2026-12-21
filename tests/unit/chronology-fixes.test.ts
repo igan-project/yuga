@@ -1,18 +1,14 @@
-import { chronology } from "@/extension/chronology/index.js";
-import { customParseFormat } from "@/extension/custom-parse-format/index.js";
-import { localizedFormat } from "@/extension/localized-format/index.js";
-import { weeks } from "@/extension/weeks/index.js";
-import { yuga } from "@/index.js";
-import { recurrence } from "@/plugin/recurrence/index.js";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { chronology } from "@/addons/chronology/index.js";
+import { diff } from "@/addons/diff/index.js";
+import { customParseFormat } from "@/addons/custom-parse-format/index.js";
+import { localizedFormat } from "@/addons/localized-format/index.js";
+import { weeks } from "@/addons/weeks/index.js";
+import { yuga as base } from "@/index.js";
+import { recurrence } from "@/addons/recurrence/index.js";
+import { afterEach, describe, expect, it } from "vitest";
 import { useSystemZone } from "./helpers.js";
 
-beforeAll(() => {
-  yuga.extend(weeks);
-  yuga.extend(customParseFormat);
-  yuga.extend(chronology);
-  yuga.plug(recurrence);
-});
+const yuga = base.with(weeks, customParseFormat, chronology, recurrence, localizedFormat, diff);
 
 afterEach(() => {
   yuga.chronology("iso8601");
@@ -95,7 +91,7 @@ describe("Parsing", () => {
   });
 
   it("should ignore an unknown calendar option", () => {
-    const date = yuga("2024-03-20", { chronology: <yuga.Chronology>"bogus", utc: true });
+    const date = yuga("2024-03-20", { chronology: <base.Chronology>"bogus", utc: true });
 
     expect([date.year(), date.chronology()]).toEqual([2024, "iso8601"]);
   });
@@ -126,11 +122,7 @@ describe("Format", () => {
     for (const calendar of <const>["persian", "hebrew"]) {
       const other = iso.chronology(calendar);
 
-      expect([calendar, other.week(), (<{ $w?: number }>(<unknown>other)).$w]).toEqual([
-        calendar,
-        1,
-        1,
-      ]);
+      expect([calendar, other.week()]).toEqual([calendar, 1]);
       expect([calendar, other.locale("en").week(), other.add(7, "day").week()]).toEqual([
         calendar,
         1,
@@ -178,7 +170,7 @@ describe("Recurrence", () => {
   it("should recur in the ISO calendar with a calendar set", () => {
     yuga.chronology("persian");
 
-    const rule = yuga.recurrence({ freq: "daily", count: 3 }, yuga.utc("2024-03-20T10:00:00"));
+    const rule = yuga.recurrence({ frequency: "daily", count: 3 }, yuga.utc("2024-03-20T10:00:00"));
 
     expect(rule.all().map((date) => date.toISOString())).toEqual([
       "2024-03-20T10:00:00.000Z",
@@ -190,7 +182,7 @@ describe("Recurrence", () => {
     expect(rule.previous("2024-03-22T00:00:00Z")?.toISOString()).toBe("2024-03-21T10:00:00.000Z");
 
     const monthly = yuga.recurrence({
-      freq: "monthly",
+      frequency: "monthly",
       count: 3,
       start: yuga.utc("2024-01-31T10:00:00").chronology("hebrew"),
     });
@@ -274,8 +266,6 @@ describe("Intl names", () => {
   });
 
   it("should write localized templates in the Gregorian calendar", () => {
-    yuga.extend(localizedFormat);
-
     for (const name of ["ps", "fa", "fa-AF", "ckb-IR"]) {
       const text = yuga("2024-05-15").locale(name).format("LL");
 
@@ -287,5 +277,33 @@ describe("Intl names", () => {
   it("should parse a Japanese month name", () => {
     expect(yuga("5月", "MMMM", "ja").month()).toBe(4);
     expect(yuga("2024年5月15日", "YYYY年MMMMD日", "ja").format("YYYY-MM-DD")).toBe("2024-05-15");
+  });
+});
+
+describe("Factories", () => {
+  it("should keep the default chronology and the locale of each factory", () => {
+    const first = base.with(chronology);
+    const second = base.with(chronology);
+
+    first.chronology("persian");
+    second.locale("he-u-ca-hebrew");
+
+    expect(first("2024-05-15", { zone: "UTC" }).chronology()).toBe("persian");
+    expect(second("2024-05-15", { zone: "UTC" }).chronology()).toBe("hebrew");
+    expect(
+      (<{ chronology?(): unknown }>(<unknown>base("2024-05-15", { zone: "UTC" }))).chronology?.()
+    ).toBeUndefined();
+    expect(first.chronology()).toBe("persian");
+    expect(second.chronology()).toBe("hebrew");
+  });
+
+  it("should not change the factory the addon was installed on", () => {
+    const plain = base.with(weeks);
+    const withChronology = plain.with(chronology);
+
+    expect(
+      (<{ chronology?(): unknown }>(<unknown>plain("2024-05-15"))).chronology?.()
+    ).toBeUndefined();
+    expect(withChronology("2024-05-15").chronology()).toBe("iso8601");
   });
 });

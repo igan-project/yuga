@@ -1,5 +1,8 @@
+import { conversions } from "yugajs/addons/conversions";
 import { Yuga, yuga } from "yugajs";
-import { duration } from "yugajs/plugin/duration";
+import { duration } from "yugajs/addons/duration";
+import { locales } from "yugajs/addons/locales";
+import { zoneNames } from "yugajs/addons/zone-names";
 import { inspect } from "node:util";
 import { describe, expect, it } from "vitest";
 
@@ -13,7 +16,7 @@ import { describe, expect, it } from "vitest";
 
 const instance = yuga.utc("2024-05-15T10:20:30.040");
 
-// NOTE: Before a test installs an extension or plugin, core's own.
+// NOTE: Before a test installs an addon or addon, core's own.
 const statics = Object.getOwnPropertyNames(yuga);
 const methods = Object.getOwnPropertyNames(Yuga.prototype);
 
@@ -28,11 +31,15 @@ describe("Names the minifier keeps", () => {
   });
 
   it("should convert to a string like a Date", () => {
-    expect(String(instance)).toMatch(/^Wed May 15 2024 10:20:30 GMT\+0000 \(.+\)$/);
-    expect(`${instance}`).toBe(instance.toString());
-    expect(String(yuga("garbage"))).toBe("Invalid Date");
-    expect(JSON.stringify({ at: instance })).toBe('{"at":"2024-05-15T10:20:30.040Z"}');
-    expect(JSON.stringify(yuga("garbage"))).toBe("null");
+    const named = yuga.with(zoneNames);
+    const value = named.utc("2024-05-15T10:20:30.040");
+
+    expect(String(yuga.utc("2024-05-15T10:20:30.040"))).toBe("Wed May 15 2024 10:20:30 GMT+0000");
+    expect(String(value)).toBe("Wed May 15 2024 10:20:30 GMT+0000 (Coordinated Universal Time)");
+    expect(`${value}`).toBe(value.toString());
+    expect(String(named("garbage"))).toBe("Invalid Date");
+    expect(JSON.stringify({ at: value })).toBe('{"at":"2024-05-15T10:20:30.040Z"}');
+    expect(JSON.stringify(named("garbage"))).toBe("null");
   });
 
   it("should be a plain object to Object.prototype.toString", () => {
@@ -50,9 +57,7 @@ describe("Names the minifier keeps", () => {
   });
 
   it("should keep the name of the duration's class", () => {
-    yuga.plug(duration);
-
-    const value = yuga.duration(5000);
+    const value = yuga.with(duration).duration(5000);
 
     expect(value.constructor.name).toBe("Duration");
     expect(inspect(value)).toBe("Duration<PT5S>");
@@ -61,13 +66,12 @@ describe("Names the minifier keeps", () => {
 
   it("should keep the names of the instance's methods", () => {
     expect(methods.toSorted()).toEqual(
-      `constructor $v $T q w $isYugaClass clone get set add subtract startOf endOf
-        isBefore isSameOrBefore isSame isSameOrAfter isAfter isValid
-        diff format locale tz utc local isUTC offsetName
-        daysInMonth utcOffset unix toDate toTemporal toInstant
-        toPlainDate toJSON toISOString toString toUTCString valueOf
+      `constructor $v $T q $isYugaClass clone add subtract isValid
+        tz utc local isUTC
+        daysInMonth utcOffset toDate toTemporal
+        valueOf toISOString toJSON toString
         y M D d h m s ms
-        millisecond second minute hour day week date month quarter year`
+        millisecond second minute hour day date month quarter year`
         .split(/\s+/)
         .toSorted()
     );
@@ -75,23 +79,16 @@ describe("Names the minifier keeps", () => {
 
   it("should keep the names of the statics and the fields", () => {
     expect(statics.filter((name) => !["length", "name"].includes(name)).toSorted()).toEqual(
-      [
-        "$",
-        "isYuga",
-        "extend",
-        "plug",
-        "unix",
-        "tz",
-        "utc",
-        "locale",
-        "Ls",
-        "locales",
-        "en",
-      ].toSorted()
+      ["$", "isYuga", "unix", "tz", "utc", "with"].toSorted()
     );
-    expect(Object.keys(yuga.en)).toEqual(["name", "weekdays", "months", "ordinal"]);
+    expect(
+      Object.getOwnPropertyNames(yuga.with(locales))
+        .filter((name) => !statics.includes(name))
+        .toSorted()
+    ).toEqual(["locale", "Ls", "locales", "en"].toSorted());
+    expect(Object.keys(yuga.with(locales).en)).toEqual(["name", "weekdays", "months", "ordinal"]);
     expect(Object.keys(yuga.tz)).toEqual(["guess", "setDefault"]);
-    expect(Object.keys(instance)).toEqual(["$e", "$z", "$l", "$k", "$d", "$c", "$w"]);
+    expect(Object.keys(instance)).toEqual(["$e", "$z", "$l", "$k", "$d", "$c"]);
     expect([
       instance.y,
       instance.M,
@@ -105,11 +102,11 @@ describe("Names the minifier keeps", () => {
   });
 
   it("should keep the names of the duration's methods", () => {
-    yuga.plug(duration);
+    const value = yuga.with(duration).duration(5000);
 
-    const value = yuga.duration(5000);
-
-    expect(Object.getOwnPropertyNames(Object.getPrototypeOf(value)).toSorted()).toEqual(
+    expect(
+      Object.getOwnPropertyNames(Object.getPrototypeOf(Object.getPrototypeOf(value))).toSorted()
+    ).toEqual(
       `constructor get as valueOf add subtract format toISOString toJSON humanize
         locale clone toTemporal
         years asYears months asMonths weeks asWeeks days asDays hours asHours
@@ -123,11 +120,12 @@ describe("Names the minifier keeps", () => {
 describe("Errors", () => {
   it("should give null, not throw, for an invalid instance's Temporal", () => {
     const invalid = yuga("garbage");
+    const converted = yuga.with(conversions)("garbage");
 
     expect(invalid.toTemporal()).toBeNull();
-    expect(invalid.toInstant()).toBeNull();
-    expect(invalid.toPlainDate()).toBeNull();
-    expect(invalid.toISOString()).toBe("Invalid Date");
+    expect(converted.toInstant()).toBeNull();
+    expect(converted.toPlainDate()).toBeNull();
+    expect(yuga("garbage").toISOString()).toBe("Invalid Date");
   });
 
   it("should be invalid, not throw, for an unknown time zone", () => {
