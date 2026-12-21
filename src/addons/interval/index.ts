@@ -306,7 +306,7 @@ const instanceOf = (value: unknown, factory: yugaType.Factory): yugaType.Yuga =>
   factory.isYuga(value) && factoryOf(value) === factory ? value : factory(<yugaType.Parsable>value);
 
 /**
- * A method called through the prototype of the instance, so a `subscribable` instance the caller
+ * A method called through the prototype of the instance, so an `observable` instance the caller
  * passed in isn't notified of values it never asked for.
  */
 const through = (instance: yugaType.Yuga, key: string, ...args: unknown[]): yugaType.Yuga =>
@@ -585,8 +585,8 @@ const bounds = (
     end = at(reference, end.$e);
   }
 
-  // NOTE: Through the prototype, so a `subscribable` instance the caller passed in isn't notified
-  // of values it never asked for.
+  // NOTE: Through the prototype, so an `observable` instance the caller passed in isn't notified of values
+  // it never asked for.
   const last = through(end, "startOf", unit).$e;
 
   return [

@@ -1,9 +1,9 @@
 import { test } from "vitest";
 import { yuga as base, type yuga as yugaType } from "yugajs";
 import { advancedFormat } from "yugajs/addons/advanced-format";
-import { arraySupport } from "yugajs/addons/array-support";
-import { bigIntSupport } from "yugajs/addons/big-int-support";
 import { buddhistEra } from "yugajs/addons/buddhist-era";
+import { inputs } from "yugajs/addons/inputs";
+import { localizedFormat } from "yugajs/addons/localized-format";
 import { businessDays } from "yugajs/addons/business-days";
 import { calendar, type CalendarFormats } from "yugajs/addons/calendar";
 import { chronology } from "yugajs/addons/chronology";
@@ -14,10 +14,6 @@ import { isDST } from "yugajs/addons/is-dst";
 import { isLeapYear } from "yugajs/addons/is-leap-year";
 import { iso } from "yugajs/addons/iso";
 import { isToday } from "yugajs/addons/is-today";
-import { localizedFormat } from "yugajs/addons/localized-format";
-import { objectSupport } from "yugajs/addons/object-support";
-import { plainDateSupport } from "yugajs/addons/plain-date-support";
-import { pluralGetSet } from "yugajs/addons/plural-get-set";
 import { preParsePostFormat } from "yugajs/addons/pre-parse-post-format";
 import { preciseDiff } from "yugajs/addons/precise-diff";
 import { relativeTime, type RelativeTimeStrings } from "yugajs/addons/relative-time";
@@ -39,8 +35,7 @@ const yuga = base
   .with(businessDays, { workingDays: [1, 2], holidays: ["2024-12-25"] })
   .with(
     advancedFormat,
-    arraySupport,
-    bigIntSupport,
+    inputs,
     buddhistEra,
     calendar,
     chronology,
@@ -52,9 +47,6 @@ const yuga = base
     iso,
     isToday,
     localizedFormat,
-    objectSupport,
-    plainDateSupport,
-    pluralGetSet,
     preParsePostFormat,
     preciseDiff,
     relativeTime,
@@ -80,31 +72,13 @@ base.with(isToday, {});
 // @ts-expect-error there is no config to give
 base.with(localizedFormat, undefined);
 // @ts-expect-error there is no config to give
-base.with(objectSupport, {});
+base.with(inputs, {});
 
 const day = yuga();
 const span = yuga.duration({ days: 1, hours: 2 });
 const temporalDuration: Temporal.Duration = Temporal.Duration.from({ hours: 1 });
 
-// plural getters and setters (addon), the factory's names (addon), a duration's (addon)
-export const plural: number[] = [
-  day.months(),
-  day.weeks(),
-  day.days(),
-  day.hours(),
-  day.minutes(),
-  day.seconds(),
-  day.milliseconds(),
-  day.years(),
-];
-export const pluralSet: yugaType.Yuga[] = [
-  day.months(1),
-  day.weeks(1),
-  day.days(1),
-  day.hours(1),
-  day.dates(1),
-  day.quarters(1),
-];
+// the factory's names (addon), a duration's (addon)
 export const factoryNames: string[][] = [
   yuga.months(),
   yuga.monthsShort(),
@@ -121,7 +95,7 @@ export const durationNumbers: number[] = [
   span.asDays(),
 ];
 
-// add, subtract and set: core's number + unit, object-support's object, duration's duration
+// add, subtract and set: core's number + unit, inputs' object, duration's duration
 export const arithmetic: yugaType.Yuga[] = [
   day.add(1, "day"),
   day.add(1),

@@ -9,7 +9,7 @@ import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 import { dayOfYear } from "@/addons/day-of-year/index.js";
 import { isLeapYear } from "@/addons/is-leap-year/index.js";
 import { isToday } from "@/addons/is-today/index.js";
-import { objectSupport } from "@/addons/object-support/index.js";
+import { inputs } from "@/addons/inputs/index.js";
 import { relativeTime } from "@/addons/relative-time/index.js";
 import { weeks } from "@/addons/weeks/index.js";
 import { type yuga as Types, yuga as base } from "@/index.js";
@@ -183,7 +183,7 @@ describe("business days and today in another calendar", () => {
 
 describe("other addons in another calendar", () => {
   it("should fill the missing parts of an object with today's ISO date", () => {
-    const yuga = base.with(chronology, objectSupport);
+    const yuga = base.with(chronology, inputs);
     vi.useFakeTimers({ now: new Date("2024-05-15T12:00:00Z") });
     // NOTE: Now is 1403-02-26 in the Persian calendar, the object's values are ISO's.
     yuga.chronology("persian");

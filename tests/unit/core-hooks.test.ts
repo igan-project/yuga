@@ -1,8 +1,7 @@
-import { arraySupport } from "@/addons/array-support/index.js";
+import { inputs } from "@/addons/inputs/index.js";
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 import { iso } from "@/addons/iso/index.js";
 import { localizedFormat } from "@/addons/localized-format/index.js";
-import { objectSupport } from "@/addons/object-support/index.js";
 import { preParsePostFormat } from "@/addons/pre-parse-post-format/index.js";
 import { defineAddon, yuga as root, type Addon, type yuga as yugaType } from "@/index.js";
 
@@ -10,8 +9,7 @@ import { duration } from "@/addons/duration/index.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const names = [
-  "arraySupport",
-  "objectSupport",
+  "inputs",
   "preParsePostFormat",
   "localizedFormat",
   "duration",
@@ -21,8 +19,7 @@ const names = [
 type Name = (typeof names)[number];
 
 const addons = {
-  arraySupport,
-  objectSupport,
+  inputs,
   preParsePostFormat,
   localizedFormat,
   duration,

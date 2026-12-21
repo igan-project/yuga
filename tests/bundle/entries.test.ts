@@ -51,23 +51,6 @@ describe("Addons", () => {
     expect(utc("2024-05-15").format("Q Do wo")).toBe("2 15th 20th");
   });
 
-  it("array-support: arrays of the date's parts", async () => {
-    const module = await load("array-support", "arraySupport");
-
-    expect(yuga.utc(<never>[2024, 4, 15, 10, 20]).toISOString()).toBe("2024-05-15T10:20:00.000Z");
-    // NOTE: It exports the addon only, a wall clock is read with `yuga.$.fromWall`.
-    expect(Object.keys(module)).toEqual(["arraySupport"]);
-  });
-
-  it("big-int-support: bigint timestamps", async () => {
-    await load("big-int-support", "bigIntSupport");
-
-    expect(yuga(1715767200000n).valueOf()).toBe(1715767200000);
-    expect(yuga.unix(1715767200n).unix()).toBe(1715767200);
-    expect(yuga(10n ** 30n).isValid()).toBe(false);
-    expect(yuga(1715767200000n, { zone: "Asia/Tokyo" }).format("HH")).toBe("19");
-  });
-
   it("buddhist-era: BBBB and BB", async () => {
     await load("buddhist-era", "buddhistEra");
 
@@ -266,35 +249,6 @@ describe("Addons", () => {
     expect(utc("2024-05-15").locale("fr").format("LL")).toBe("15 mai 2024");
   });
 
-  it("object-support: objects of the date's parts", async () => {
-    await load("object-support", "objectSupport");
-
-    expect(yuga.utc(<never>{ year: 2024, month: 4, day: 15, hour: 10 }).toISOString()).toBe(
-      "2024-05-15T10:00:00.000Z"
-    );
-    expect(yuga.utc(<never>{ y: 2024, M: 4, d: 15 }).toISOString()).toBe(
-      "2024-05-15T00:00:00.000Z"
-    );
-  });
-
-  it("plain-date-support: Temporal.PlainDate and PlainDateTime", async () => {
-    await load("plain-date-support", "plainDateSupport");
-
-    expect(yuga(Temporal.PlainDate.from("2024-05-15")).format("YYYY-MM-DD")).toBe("2024-05-15");
-    expect(yuga.utc(Temporal.PlainDateTime.from("2024-05-15T10:20")).toISOString()).toBe(
-      "2024-05-15T10:20:00.000Z"
-    );
-  });
-
-  it("plural-get-set: hours(), years(2020)", async () => {
-    await load("plural-get-set", "pluralGetSet");
-
-    const date = utc("2024-05-15T10:20:30");
-
-    expect([date.hours(), date.minutes(), date.seconds()]).toEqual([10, 20, 30]);
-    expect(date.years(2020).format("YYYY")).toBe("2020");
-  });
-
   it("pre-parse-post-format: a locale's preparse and postformat", async () => {
     await load("pre-parse-post-format", "preParsePostFormat");
 
@@ -323,22 +277,6 @@ describe("Addons", () => {
     expect(utc("2024-05-15").to(utc("2024-05-16"))).toBe("in a day");
     expect(utc("2024-05-15").from(utc("2024-05-18"), true)).toBe("3 days");
     expect(utc("2024-05-15").locale("fr").from(utc("2024-05-18"))).toBe("il y a 3 jours");
-  });
-
-  it("subscribable: subscribers hear the instances made from an instance", async () => {
-    await load("subscribable", "subscribable");
-
-    const calls: string[] = [];
-    const start = utc("2024-05-15");
-    const stop = start.subscribe((next, previous) =>
-      calls.push(`${previous.format()} ${next.format()}`)
-    );
-
-    start.add(1, "day");
-    stop();
-    start.add(1, "day");
-
-    expect(calls).toHaveLength(1);
   });
 
   it("round: round, floor and ceil to increments of units", async () => {
@@ -433,6 +371,28 @@ describe("Addons that read other addons", () => {
     expect(yuga.duration("nonsense").toLocaleString()).toBe("Invalid Date");
   });
 
+  it("inputs: arrays, bigints, objects and plain dates", async () => {
+    const module = await load("inputs", "inputs");
+
+    expect(yuga.utc(<never>[2024, 4, 15, 10, 20]).toISOString()).toBe("2024-05-15T10:20:00.000Z");
+    expect(yuga(1715767200000n).valueOf()).toBe(1715767200000);
+    expect(yuga.unix(1715767200n).unix()).toBe(1715767200);
+    expect(yuga(10n ** 30n).isValid()).toBe(false);
+    expect(yuga(1715767200000n, { zone: "Asia/Tokyo" }).format("HH")).toBe("19");
+    expect(yuga.utc(<never>{ year: 2024, month: 4, day: 15, hour: 10 }).toISOString()).toBe(
+      "2024-05-15T10:00:00.000Z"
+    );
+    expect(yuga.utc(<never>{ y: 2024, M: 4, d: 15 }).toISOString()).toBe(
+      "2024-05-15T00:00:00.000Z"
+    );
+    expect(yuga(Temporal.PlainDate.from("2024-05-15")).format("YYYY-MM-DD")).toBe("2024-05-15");
+    expect(yuga.utc(Temporal.PlainDateTime.from("2024-05-15T10:20")).toISOString()).toBe(
+      "2024-05-15T10:20:00.000Z"
+    );
+    // NOTE: It exports the addon only, a wall clock is read with `yuga.$.fromWall`.
+    expect(Object.keys(module)).toEqual(["inputs"]);
+  });
+
   it("interval: ISO intervals, set operations and ranges", async () => {
     await load("interval", "interval");
 
@@ -480,7 +440,7 @@ describe("Addons that read other addons", () => {
     );
   });
 
-  it("observable: clocks and recurrence rules as sources", async () => {
+  it("observable: clocks and recurrence rules as sources, and subscribers hear the instances made from an instance", async () => {
     await load("recurrence", "recurrence");
     await load("observable", "observable");
 
@@ -493,6 +453,18 @@ describe("Addons that read other addons", () => {
     expect(clock.current.isValid()).toBe(true);
     expect(clock.subscribe(() => {})).toBeTypeOf("function");
     expect(rule.observe().current).toBeNull();
+
+    const calls: string[] = [];
+    const start = utc("2024-05-15");
+    const stop = start.subscribe((next, previous) =>
+      calls.push(`${previous.format()} ${next.format()}`)
+    );
+
+    start.add(1, "day");
+    stop();
+    start.add(1, "day");
+
+    expect(calls).toHaveLength(1);
   });
 
   it("parse-format: the format of a string", async () => {

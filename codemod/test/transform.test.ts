@@ -189,9 +189,11 @@ yuga.tz("2020-01-01", "Asia/Tokyo");
     const output = migrate(source);
     expect(output).not.toContain("dayjs");
     expect(output).toContain(`import { advancedFormat } from "yugajs/addons/advanced-format";`);
+    expect(output).toContain(`import { inputs } from "yugajs/addons/inputs";`);
     expect(output).toContain(`import { isToday } from "yugajs/addons/is-today";`);
     expect(output).toContain(`import { weeks } from "yugajs/addons/weeks";`);
-    // isToday, isTomorrow and isYesterday are one addon, so are the weeks ones.
+    // isToday, isTomorrow and isYesterday are one addon, so are the weeks and the inputs ones.
+    expect(output.match(/yugajs\/addons\/inputs/g)).toHaveLength(1);
     expect(output.match(/yugajs\/addons\/is-today/g)).toHaveLength(1);
     expect(output.match(/yugajs\/addons\/weeks/g)).toHaveLength(1);
     expect(output).toContain("export const yuga = base.with(");
@@ -282,7 +284,7 @@ dayjs.extend(relativeTime, { thresholds: [] });
   });
 
   test("an unsupported plugin stays as it is, with a TODO", () => {
-    for (const name of ["badMutable", "devHelper", "isMoment"]) {
+    for (const name of ["badMutable", "devHelper", "isMoment", "pluralGetSet"]) {
       const output = migrate(code`
 import dayjs from "dayjs";
 import utc from "dayjs/plugin/utc";

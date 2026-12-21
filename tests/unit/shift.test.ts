@@ -2,7 +2,7 @@
 import { chronology } from "@/addons/chronology/index.js";
 import { dayOfYear } from "@/addons/day-of-year/index.js";
 import { isLeapYear } from "@/addons/is-leap-year/index.js";
-import { objectSupport } from "@/addons/object-support/index.js";
+import { inputs } from "@/addons/inputs/index.js";
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 import { weeks } from "@/addons/weeks/index.js";
 import { yuga as base } from "@/index.js";
@@ -12,7 +12,7 @@ import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { stubSystemZone } from "./helpers.js";
 
-const yuga = base.with(weeks, dayOfYear, isLeapYear, chronology, objectSupport, shift);
+const yuga = base.with(weeks, dayOfYear, isLeapYear, chronology, inputs, shift);
 
 type Shifts = base.Shifts;
 

@@ -25,12 +25,13 @@ const unsupported = (reason: string): Mapping => ({ kind: "unsupported", reason 
 const weeks = addon("weeks", "weeks");
 const isToday = addon("is-today", "isToday");
 const localeData = addon("locale-data", "localeData");
+const inputs = addon("inputs", "inputs");
 
 export const plugins: Readonly<Record<string, Mapping>> = {
   advancedFormat: addon("advanced-format", "advancedFormat"),
-  arraySupport: addon("array-support", "arraySupport"),
+  arraySupport: inputs,
   badMutable: unsupported("yuga is immutable by design (badMutable is not planned)"),
-  bigIntSupport: addon("big-int-support", "bigIntSupport"),
+  bigIntSupport: inputs,
   buddhistEra: addon("buddhist-era", "buddhistEra"),
   calendar: addon("calendar", "calendar"),
   customParseFormat: addon("custom-parse-format", "customParseFormat"),
@@ -51,8 +52,10 @@ export const plugins: Readonly<Record<string, Mapping>> = {
   localizedFormat: addon("localized-format", "localizedFormat"),
   minMax: addon("min-max", "minMax"),
   negativeYear: core,
-  objectSupport: addon("object-support", "objectSupport"),
-  pluralGetSet: addon("plural-get-set", "pluralGetSet"),
+  objectSupport: inputs,
+  pluralGetSet: unsupported(
+    "yuga has no plural getters and setters (pluralGetSet is not planned): use the singular method, minutes() is minute()"
+  ),
   preParsePostFormat: addon("pre-parse-post-format", "preParsePostFormat"),
   quarterOfYear: core,
   relativeTime: addon("relative-time", "relativeTime"),
