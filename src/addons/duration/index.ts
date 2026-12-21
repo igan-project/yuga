@@ -240,7 +240,10 @@ const units = <const>[
 ];
 const lengths: Record<string, number> = {};
 // NOTE: The width of each format token, `YYYY` and `SSS` are the longer ones.
-const tokens: Record<string, [string, number]> = { YYYY: ["y", 4], SSS: ["ms", 3] };
+const tokens: Record<string, [string, number]> = {
+  YYYY: ["y", 4],
+  SSS: ["ms", 3],
+};
 
 for (const [key, , length] of units) {
   lengths[key] = length;
@@ -636,7 +639,15 @@ const partsOf = (input: unknown, factory: yugaType.Factory): Parts | undefined =
     match[index] ? Number(match[index].replace(",", ".")) * sign + 0 : 0;
 
   // NOTE: perf, one object literal (one shape, no keyed stores).
-  return { y: at(2), M: at(3), w: at(4), d: at(5), h: at(6), m: at(7), s: at(8) };
+  return {
+    y: at(2),
+    M: at(3),
+    w: at(4),
+    d: at(5),
+    h: at(6),
+    m: at(7),
+    s: at(8),
+  };
 };
 
 /**
@@ -768,13 +779,11 @@ export const duration: Addon<undefined, "duration"> = defineAddon<undefined, "du
           : value;
 
     for (const name of ["add", "subtract"] as const) {
-      const method = <(this: yugaType.Yuga, value: unknown, unit?: unknown) => yugaType.Yuga>(
-        Class.prototype[name]
-      );
+      const method = yuga.$.previous(name);
 
       Class.prototype[name] = <never>(
         function (this: yugaType.Yuga, value: unknown, unit?: unknown) {
-          return method.call(this, own(value), unit);
+          return method.f.call(this, own(value), unit);
         }
       );
     }

@@ -458,6 +458,7 @@ describe("customChronology", () => {
             $: {
               calendar: { id: "iso8601", fields: () => undefined },
               formatToken: () => undefined,
+              previous: () => ({ f: () => undefined }),
             },
           })
         ).not.toThrow();

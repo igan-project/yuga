@@ -1324,17 +1324,17 @@ describe("Setting and moving", () => {
 });
 
 /**
+ * An instance of the factory under test, with every addon of it.
+ */
+type Instance = ReturnType<typeof yuga>;
+
+/**
  * The epochs of Temporal's `add` of months to an instance in a calendar (`"constrain"`), and of the
  * same date set with the instance's offset preferred (`with`), `NaN` where Temporal throws.
  *
  * NOTE: At the start of the range, V8's `with` throws for a date whose offset it would prefer
  * (-271821-04-19T19:03:58-04:56:02 in New York, -8.64e15), the date without it is valid.
  */
-/**
- * An instance of the factory under test, with every addon of it.
- */
-type Instance = ReturnType<typeof yuga>;
-
 const addedByTemporal = (instance: Instance, months: number): number[] => {
   try {
     const zoned = zonedOf(+instance, instance.tz(), instance.chronology());

@@ -40,9 +40,8 @@ export const preParsePostFormat: Addon<undefined, "preParsePostFormat"> = define
   // NOTE: Both compose with the hooks of other addons (`hook`), the locale's rewrites what the
   // one set before returns.
   // NOTE: The locale's type is the factory's own, the hooks are on the addon's `Locale` kind.
-  const localeOf = <(that: yuga.Yuga | yuga.Config) => yuga.Locale<"preParsePostFormat">>(
-    factory.$.localeOf
-  );
+  const localeOf = (that: yuga.Yuga | yuga.Config) =>
+    <yuga.Locale<"preParsePostFormat">>factory.$.localeOf(that);
 
   factory.$.hook("preparse", (previous) => (input, config) => {
     input = previous?.(input, config) ?? input;

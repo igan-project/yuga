@@ -1210,7 +1210,10 @@ const wire = (rule: object, factory: Factory): void => {
  * addon (`yugajs/addons/recurrence`) installed too, in either order, a rule has `intervals()` and
  * takes an interval as the range of `between()`.
  */
-export const interval: Addon<undefined, Id> = defineAddon<undefined, Id>(
+export const interval: Addon<undefined, "interval" | "duration"> = defineAddon<
+  undefined,
+  "interval" | "duration"
+>(
   (_, __, yuga) => {
     yuga.interval = Object.assign(
       (start: unknown, end?: unknown): Interval =>

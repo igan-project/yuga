@@ -574,7 +574,7 @@ export default function transform(
       flag(
         path,
         "augmentation",
-        'augment yuga instead: declare module "yugajs" { namespace yuga { interface Yuga { … } } }.',
+        'move it to an addon (`defineAddon<Config, "id">` with its types in `yuga.AddonKinds`, installed with `yuga.with`), or patch yuga with `yuga.augment` and type it: declare module "yugajs" { namespace yuga { interface YugaMembers<Ids extends string = never> { … } } }.',
         diffs
       );
     });

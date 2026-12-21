@@ -809,14 +809,12 @@ prototype.year = function (this: yuga.Yuga, value?: number) {
   return isUndefined(value) ? fieldsOf(this)[0] : setters[9]!.call(this, value);
 } as never;
 
-/**
- * Makes a factory on its own class (a subclass of core's, or core's own for the root), with its own
- * hooks, settings and format tokens.
- *
- * @param parent - The factory it's made from by `with`, its settings are copied.
- */
 // NOTE: The addons made by `defineAddon`, so `augment` can leave them alone.
 const addons = new WeakSet<object>();
+
+// NOTE: The holders of the methods of core's class that addons wrap (`yuga.$.previous`).
+const coreMethods: Record<string, { f: Function }> = Object.create(null);
+const methodsOf = (Class: typeof Yuga) => <Record<string, Function>>(<unknown>Class.prototype);
 
 // NOTE: Whether the escape hatch warning was logged already, once per process.
 let isAugmentWarned = false;
@@ -854,14 +852,27 @@ const augment = (...args: unknown[]): void => {
   for (const fn of args) {
     if (typeof fn !== "function" || addons.has(fn)) continue;
 
-    try {
-      fn(Yuga, yuga);
-    } catch (error) {
+    const report = (error: unknown) =>
       warnInDevelopment("yugajs: a function of `augment` threw.", fn, error);
+
+    try {
+      // NOTE: A promise that rejects is reported the same, not left unhandled.
+      Promise.resolve(fn(Yuga, yuga)).catch(report);
+    } catch (error) {
+      report(error);
     }
   }
+
+  // NOTE: Addons that wrap a method of core's class see the new one.
+  for (const name in coreMethods) coreMethods[name]!.f = methodsOf(Yuga)[name]!;
 };
 
+/**
+ * Makes a factory on its own class (a subclass of core's, or core's own for the root), with its own
+ * hooks, settings and format tokens.
+ *
+ * @param parent - The factory it's made from by `with`, its settings are copied.
+ */
 const make = (Class: typeof Yuga, parent?: typeof Yuga): yuga.Factory => {
   const settings: Settings = { ...(parent?.s ?? { l: "en", z: undefined }) };
   const { format, formatToken } = createFormat();
@@ -933,6 +944,9 @@ const make = (Class: typeof Yuga, parent?: typeof Yuga): yuga.Factory => {
           build(parsable, options, preset, strict)))
   );
 
+  // NOTE: A factory made by `with` finds the members `augment` adds to the root one, its own win.
+  if (parent) Object.setPrototypeOf(yuga, Yuga.f);
+
   Class.$ = yuga.$ = $;
   Class.s = settings;
   Class.f = yuga;
@@ -940,6 +954,14 @@ const make = (Class: typeof Yuga, parent?: typeof Yuga): yuga.Factory => {
   Class.a = [];
   Class.create = (epoch, zone, localeName, chronology, temporal) =>
     new Class(epoch, zone, localeName, chronology, temporal);
+
+  // NOTE: The method an addon wraps. Core's is one holder for every factory, `augment` refreshes it
+  // (perf, a keyed read of core's prototype in each call was 2x slower), the one another addon set
+  // before stays.
+  $.previous = (name) =>
+    Object.hasOwn(Class.prototype, name)
+      ? { f: methodsOf(Class)[name]! }
+      : (coreMethods[name] ??= { f: methodsOf(Yuga)[name]! });
 
   // NOTE: The same for addons (`yuga.$.epoch`), core calls its own.
   $.epoch = (that: yuga.Parsable): number =>
@@ -1006,22 +1028,11 @@ const make = (Class: typeof Yuga, parent?: typeof Yuga): yuga.Factory => {
           addon(<never>config, Child, child);
         } catch (error) {
           thrower = at;
-          // NOTE: Without a `typeof process` guard and taken apart, the same as `fromIntl`'s
-          // warning (development only, never a throw).
-          try {
-            if (
-              // @ts-expect-error `noPropertyAccessFromIndexSignature` asks for one.
-              process.env.NODE_ENV !== "production"
-            ) {
-              const { warn } = console;
-
-              warn(
-                `yugajs: ${addon.name ? `"${addon.name}"` : "an addon"} threw when installed, it is left out of \`with\`.`,
-                addon,
-                error
-              );
-            }
-          } catch {}
+          warnInDevelopment(
+            `yugajs: ${addon.name ? `"${addon.name}"` : "an addon"} threw when installed, it is left out of \`with\`.`,
+            addon,
+            error
+          );
 
           break;
         }
@@ -1580,9 +1591,6 @@ declare namespace yuga {
   }
 
   /**
-   * The options of `yuga(parsable, options)`, a config without the parsable.
-   */
-  /**
    * The options of `yuga(parsable, options)` of a factory with the addons `Ids`: the fields of
    * `Config` but the parsable, plus the ones each addon adds (their `Options` kind).
    */
@@ -1959,10 +1967,11 @@ declare namespace yuga {
    *
    * Declaring the entry adds no member to any type: a factory merges the entries of its own ids
    * only. An entry says which value it extends by the kind: `Yuga`, `Factory`, `Recurrence`,
-   * `Duration`, `Interval`, `Options` (the options of `yuga(parsable, options)`), `Locale` (fields
-   * of a locale object) and `Utils` (members merged into the type, which may use `Ids` to name the
-   * factory's own types), and `Input` (a union member of what `yuga()` parses). A member that needs
-   * another addon is gated on its id: `"recurrence" extends Ids ? { ... } : {}`.
+   * `Duration`, `Interval`, `Value` (what a rule reads its `duration` as), `Options` (the options
+   * of `yuga(parsable, options)`), `Locale` (fields of a locale object) and `Utils` (members merged
+   * into the type, which may use `Ids` to name the factory's own types), and `Input` (a union
+   * member of what `yuga()` parses). A member that needs another addon is gated on its id:
+   * `"recurrence" extends Ids ? { ... } : {}`.
    */
   // oxlint-disable-next-line typescript/no-empty-object-type
   export interface AddonKinds<Ids extends string> {}

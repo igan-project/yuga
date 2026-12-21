@@ -494,4 +494,29 @@ yuga.augment(defineAddon<undefined>(() => {}));
 // @ts-expect-error -- `warn` is a boolean.
 yuga.augment(() => {}, { warn: "no" });
 
+// New members of a global patch are typed on `YugaMembers` (and `FactoryMembers`), the pattern the
+// codemod points to.
+declare module "yugajs" {
+  namespace yuga {
+    // oxlint-disable-next-line no-unused-vars -- The parameters have to match the declarations.
+    interface YugaMembers<Ids extends string = never> {
+      isPatchedWeekend(): boolean;
+    }
+    // oxlint-disable-next-line no-unused-vars -- The same.
+    interface FactoryMembers<Ids extends string = never> {
+      patchedAnswer(): number;
+    }
+  }
+}
+
+yuga.augment((Class, root) => {
+  Class.prototype.isPatchedWeekend = () => true;
+  root.patchedAnswer = () => 42;
+});
+yuga("2024-05-15").isPatchedWeekend() satisfies boolean;
+yuga.with(inputs).patchedAnswer() satisfies number;
+yuga.with(inputs)([2024]).isPatchedWeekend() satisfies boolean;
+// @ts-expect-error -- Only what is declared.
+yuga("2024-05-15").isPatchedNever();
+
 test("core types", () => {});

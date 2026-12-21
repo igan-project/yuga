@@ -610,7 +610,7 @@ const lunarEarliest = (id: string, year: number, index: number): number | undefi
 export const chronology: Addon<undefined, "chronology"> = defineAddon<undefined, "chronology">(
   (_, Yuga, factory) => {
     const prototype = <yuga.Mutable<"chronology">>Yuga.prototype;
-    const { calendar: hooks, formatToken, isoWallOf } = factory.$;
+    const { calendar: hooks, formatToken, isoWallOf, previous } = factory.$;
 
     const calendars = hooks;
     const { intlName } = factory.$;
@@ -812,7 +812,7 @@ export const chronology: Addon<undefined, "chronology"> = defineAddon<undefined,
       return list[M]!;
     };
 
-    const { daysInMonth } = prototype;
+    const daysInMonth = previous("daysInMonth");
     const fromWall = <(wall: number[], zone?: string, prefer?: Instance) => number>(
       factory.$.fromWall
     );
@@ -1210,14 +1210,14 @@ export const chronology: Addon<undefined, "chronology"> = defineAddon<undefined,
 
     // NOTE: A locale tag with a calendar sets the chronology too (`"he-u-ca-hebrew"`), core keeps the
     // language. An unknown calendar is ignored, the same as an unknown language.
-    const { locale: localeOf } = prototype;
+    const localeOf = previous("locale");
 
     prototype.locale = function (
       this: Instance,
       preset?: string | yuga.Locale,
       object?: yuga.Locale
     ) {
-      const result = localeOf.call(this, <string>preset, object);
+      const result = localeOf.f.call(this, <string>preset, object);
       const id = resolvedTag(preset, object);
 
       return id && id !== this.$k
@@ -1255,7 +1255,7 @@ export const chronology: Addon<undefined, "chronology"> = defineAddon<undefined,
     prototype.daysInMonth = function (this: Instance) {
       const id = idOf(this.$k);
 
-      if (!id) return daysInMonth.call(this);
+      if (!id) return daysInMonth.f.call(this);
       if (!this.$v) return NaN;
 
       const calendar = rulesOf(id, this.y);
@@ -1273,7 +1273,7 @@ export const chronology: Addon<undefined, "chronology"> = defineAddon<undefined,
       "toString",
       "format",
     ]) {
-      const method = <Function>prototype[name];
+      const method = previous(name);
 
       // NOTE: Only `format` takes an argument, a template (one that isn't a string is the default).
       prototype[name] = <never>function (this: Instance, template?: string) {
@@ -1281,7 +1281,7 @@ export const chronology: Addon<undefined, "chronology"> = defineAddon<undefined,
 
         return idOf(this.$k) && !own
           ? Yuga.create(this.$e, this.$z, this.$l, "iso8601")[name]()
-          : method.call(this, own || undefined);
+          : method.f.call(this, own || undefined);
       };
     }
 

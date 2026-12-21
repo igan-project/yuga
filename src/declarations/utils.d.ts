@@ -51,6 +51,14 @@ declare module "yugajs" {
       readonly localeOf: (that: Yuga | Config) => Locale;
 
       /**
+       * The method an addon wraps, in the `f` of a holder: the one another addon set on this
+       * factory's class before, or core's, and a later `yuga.augment` that replaces core's method
+       * is in `f` too. Read `f` in the wrapper (`const add = previous("add")`, then
+       * `add.f.call(this, ...)`), don't copy it when installing the addon.
+       */
+      previous: (name: string) => { readonly f: Function };
+
+      /**
        * The locale name to give `Intl`: the name when `Intl` has data for it, otherwise `"en"`. A
        * custom locale (`"custom"`) or a malformed name (`"x_y"`, which `Intl` throws for) is
        * English everywhere, rather than the host's locale where `Intl` falls back to it. Addons

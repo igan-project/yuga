@@ -360,7 +360,7 @@ type Id = "shift";
  */
 export const shift: Addon<undefined, Id> = defineAddon<undefined, Id>((_, yugaClass, factory) => {
   const { prototype } = yugaClass;
-  const { calendar: hooks, formatToken, localeOf } = factory.$;
+  const { calendar: hooks, formatToken, localeOf, previous: inherited } = factory.$;
   const fromWall = <(wall: number[], zone?: string, prefer?: Instance) => number>factory.$.fromWall;
   const proto = <
     Record<
@@ -703,12 +703,12 @@ export const shift: Addon<undefined, Id> = defineAddon<undefined, Id>((_, yugaCl
     return floor((day - begin + lead) / 7) + 1;
   };
 
-  const week = <(value?: number) => number | Instance>prototype.week;
+  const week = inherited("week");
 
   prototype.week = function (this: Instance, value?: number) {
     const p = valid(this);
 
-    if (!p) return week.call(this, value);
+    if (!p) return week.f.call(this, value);
     if (value === undefined) return weekOf(this, p);
 
     // NOTE: Moves by whole weeks, within the shifted year or out of it.
@@ -717,13 +717,13 @@ export const shift: Addon<undefined, Id> = defineAddon<undefined, Id>((_, yugaCl
 
   // NOTE: `weeks` makes `isoWeek` the `week` it finds, whichever is installed first it stays core's.
   if (!("isoWeek" in prototype)) {
-    let isoWeek: unknown;
+    let isWeeks = false;
 
     Object.defineProperty(prototype, "isoWeek", {
       configurable: true,
-      get: () => isoWeek,
+      get: () => (isWeeks ? week.f : undefined),
       set: () => {
-        isoWeek = week;
+        isWeeks = true;
       },
     });
   }
@@ -741,7 +741,7 @@ export const shift: Addon<undefined, Id> = defineAddon<undefined, Id>((_, yugaCl
   }
 
   for (const name of <const>["add", "subtract"]) {
-    const original = <Function>proto[name];
+    const original = inherited(name);
 
     proto[name] = function (this: Instance, value: unknown, unit?: string) {
       const p = valid(this);
@@ -770,11 +770,11 @@ export const shift: Addon<undefined, Id> = defineAddon<undefined, Id>((_, yugaCl
             );
       }
 
-      return original.call(this, value, unit);
+      return original.f.call(this, value, unit);
     };
   }
 
-  const diff = <Function>proto.diff;
+  const diff = inherited("diff");
 
   proto.diff = function (this: Instance, that: unknown, unit: unknown, options: unknown) {
     // NOTE: The exact difference counts the calendar's periods (the ISO ones).
@@ -783,15 +783,15 @@ export const shift: Addon<undefined, Id> = defineAddon<undefined, Id>((_, yugaCl
       typeof options === "object" &&
       (<{ exact?: boolean }>options).exact
       ? (<Shifted>this).unshift().diff(<never>that, <never>unit, <never>options)
-      : diff.call(this, that, unit, options);
+      : diff.f.call(this, that, unit, options);
   };
 
-  const daysInMonth = <Function>proto.daysInMonth;
+  const daysInMonth = inherited("daysInMonth");
 
   proto.daysInMonth = function (this: Instance) {
     const p = valid(this);
 
-    if (!p) return daysInMonth.call(this);
+    if (!p) return daysInMonth.f.call(this);
 
     const index = fieldsOf(this)[MONTH]!;
 
@@ -801,32 +801,32 @@ export const shift: Addon<undefined, Id> = defineAddon<undefined, Id>((_, yugaCl
   // NOTE: The ISO date, `Date`'s string and the default format are the real moment, the fields are
   // the shifted ones.
   for (const name of <const>["toPlainDate", "toString", "format"]) {
-    const original = <Function>proto[name];
+    const original = inherited(name);
 
     proto[name] = function (this: Instance, template?: string) {
       return valid(this) && !(name === "format" && typeof template === "string" && template)
         ? (<Record<string, Function>>(<unknown>(<Shifted>this).unshift()))[name]!()
-        : original.call(this, template);
+        : original.f.call(this, template);
     };
   }
 
   // NOTE: The calendars are for the ISO calendar: a shifted instance in another one is invalid.
-  const chronology = <Function | undefined>proto.chronology;
+  const chronology = inherited("chronology");
 
-  if (chronology)
+  if ("chronology" in proto)
     proto.chronology = function (this: Instance, id?: string) {
-      if (!paramsOf(this.$k)) return chronology.call(this, id);
+      if (!paramsOf(this.$k)) return chronology.f.call(this, id);
       if (id === undefined) return "iso8601";
 
-      const result = <Instance>chronology.call((<Shifted>this).unshift(), id);
+      const result = <Instance>chronology.f.call((<Shifted>this).unshift(), id);
 
       return result.$k === "iso8601" || result.$k === "gregory" ? this : invalid(this);
     };
 
-  const locale = <Function>proto.locale;
+  const locale = inherited("locale");
 
   proto.locale = function (this: Instance, ...args: unknown[]) {
-    const result = locale.apply(this, args);
+    const result = locale.f.apply(this, args);
 
     return paramsOf(this.$k) && typeof result === "object" && result.$k !== this.$k
       ? invalid(this)
