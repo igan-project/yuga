@@ -4,6 +4,15 @@ import { type Calendar, calendarOf } from "./calendar.js";
 import { dateOf, dayNumber, mod } from "./days.js";
 import { humanize, weekdayNames as weekdays } from "./humanize.js";
 
+const {
+  abs: mathAbs,
+  ceil: mathCeil,
+  floor: mathFloor,
+  max: mathMax,
+  min: mathMin,
+  round: mathRound,
+} = Math;
+
 declare module "yugajs" {
   export namespace yuga {
     /**
@@ -942,7 +951,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>((__, Yuga, factor
       .map((part) => parseFloat(part?.replace(",", ".") ?? "0"));
     const days = w! * 7 + d!;
 
-    return [days, days * 864e5 + Math.round((h! * 60 + m!) * 6e4 + s! * 1e3)];
+    return [days, days * 864e5 + mathRound((h! * 60 + m!) * 6e4 + s! * 1e3)];
   };
 
   /**
@@ -1014,7 +1023,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>((__, Yuga, factor
     // NOTE: A rounding error of a fraction of a millisecond isn't one.
     let ms = total - days * 864e5;
 
-    if (Math.abs(ms - Math.round(ms)) <= 1e-3) ms = Math.round(ms);
+    if (mathAbs(ms - mathRound(ms)) <= 1e-3) ms = mathRound(ms);
 
     if (!(
       Number.isInteger(days) &&
@@ -1032,8 +1041,8 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>((__, Yuga, factor
    * An ISO 8601 duration of days (weeks when they are whole) and milliseconds (`P1DT2H`).
    */
   const writeDuration = ([days, ms]: readonly [number, number]): string => {
-    const h = Math.floor(ms / 36e5);
-    const m = Math.floor((ms % 36e5) / 6e4);
+    const h = mathFloor(ms / 36e5);
+    const m = mathFloor((ms % 36e5) / 6e4);
     const s = (ms % 6e4) / 1e3;
     const time = `${h ? `${h}H` : ""}${m ? `${m}M` : ""}${s ? `${s}S` : ""}`;
 
@@ -1159,8 +1168,8 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>((__, Yuga, factor
 
     return has(
       byWeekNumber,
-      Math.floor((fourth - first) / 7) + 1,
-      Math.floor((last - first) / 7) + 1
+      mathFloor((fourth - first) / 7) + 1,
+      mathFloor((last - first) / 7) + 1
     );
   };
 
@@ -1201,7 +1210,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>((__, Yuga, factor
       for (const [nthWeekday, n] of ordinals ?? []) {
         if (
           nthWeekday === weekday &&
-          Math.floor((n! > 0 ? before : after) / 7) + 1 === Math.abs(n!)
+          mathFloor((n! > 0 ? before : after) / 7) + 1 === mathAbs(n!)
         ) {
           return true;
         }
@@ -1314,7 +1323,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>((__, Yuga, factor
 
         return (ordinals ?? []).some(
           ([nth, n]) =>
-            nth === weekday && Math.floor((n! > 0 ? before : after) / 7) + 1 === Math.abs(n!)
+            nth === weekday && mathFloor((n! > 0 ? before : after) / 7) + 1 === mathAbs(n!)
         );
       });
       const sorted = [...new Set(wanted)].toSorted(ascending);
@@ -1393,7 +1402,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>((__, Yuga, factor
 
     for (let at = rule.calYear; at < year; at++) count += rule.cal!.year(at)?.months.length ?? 12;
 
-    return Math.max(0, count + month);
+    return mathMax(0, count + month);
   };
 
   /**
@@ -1434,8 +1443,8 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>((__, Yuga, factor
     const offset = (at: number) => windowOf(rule, at)[2]!;
     // NOTE: How the offset changed in the last day and a bit, when the epoch is less than that after it.
     const shift = f > 3 ? offset(epoch) - offset(epoch - 936e5) : 0;
-    const lift = forward ? Math.max(shift, 0) : Math.min(shift, 0);
-    const moved = lift && offset(epoch - Math.abs(lift)) !== offset(epoch) ? lift : 0;
+    const lift = forward ? mathMax(shift, 0) : mathMin(shift, 0);
+    const moved = lift && offset(epoch - mathAbs(lift)) !== offset(epoch) ? lift : 0;
     const day = dayNumber(y, M, D);
     // NOTE: In the rule's calendar, a yearly or monthly period is the calendar's.
     const at = rule.cal && f < 2 ? rule.cal.of(day) : undefined;
@@ -1453,9 +1462,9 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>((__, Yuga, factor
               // gap), so for the first `shift` after it its period is before the epoch's: a search
               // forward starts that much earlier. The wall clocks of the first pass of a repeated hour
               // are after the epoch's: a search back (`forward` false) ends that much later.
-              Math.floor((epoch + offset(epoch) - moved) / (864e5 / perDay[f]!)) - rule.period;
+              mathFloor((epoch + offset(epoch) - moved) / (864e5 / perDay[f]!)) - rule.period;
 
-    return Math.max(0, Math.floor(distance / interval));
+    return mathMax(0, mathFloor(distance / interval));
   };
 
   const ascending = (a: number, b: number) => a - b;
@@ -1503,12 +1512,12 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>((__, Yuga, factor
    * The wall clock of UTC epoch milliseconds (see `wallsOn`).
    */
   const wallOf = (naive: number): Wall => {
-    const day = Math.floor(naive / 864e5);
+    const day = mathFloor(naive / 864e5);
     const [y, M, D] = dateOf(day);
     // NOTE: perf, integers (small ones in V8, as the wall clocks of `expand`).
     const time = ((naive - day * 864e5) / 1e3) | 0;
 
-    return [y, M, D, Math.floor(time / 3600), Math.floor(time / 60) % 60, time % 60, 0];
+    return [y, M, D, mathFloor(time / 3600), mathFloor(time / 60) % 60, time % 60, 0];
   };
 
   /**
@@ -1532,7 +1541,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>((__, Yuga, factor
 
     for (const naive of clocks) {
       // NOTE: A system time zone rule (no `zone`) is core's to read, and the ends of the range too.
-      if (zone && Math.abs(naive) < 8.63e15 && !(naive >= window[0]! && naive < window[1]!)) {
+      if (zone && mathAbs(naive) < 8.63e15 && !(naive >= window[0]! && naive < window[1]!)) {
         window = factory.$.offsetWindow(naive, zone);
       }
 
@@ -1623,7 +1632,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>((__, Yuga, factor
 
     // NOTE: From the start of the period (`direction` 1), then from its end.
     for (const direction of [1, -1]) {
-      const furthest = Math.max(...rule.byPosition!.map((position) => position * direction));
+      const furthest = mathMax(...rule.byPosition!.map((position) => position * direction));
       // NOTE: The wall clocks in order, and the epochs of the ones converted (`exact`, their indexes).
       const values: number[] = [];
       const exact: number[] = [];
@@ -1659,7 +1668,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>((__, Yuga, factor
         ) {
           const wall = list[at]!;
 
-          if (near.some((transition) => Math.abs(transition - wall) < margin)) {
+          if (near.some((transition) => mathAbs(transition - wall) < margin)) {
             around.push(epochAt(rule, wallOf(wall)));
           } else {
             flush();
@@ -1769,8 +1778,8 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>((__, Yuga, factor
         last = f ? month.first + month.length - 1 : calendarYear.end - 1;
         // NOTE: A day `skip` moves forward can be in the next period.
         if (days.length) {
-          first = Math.min(first, days[0]!);
-          last = Math.max(last, days.at(-1)!);
+          first = mathMin(first, days[0]!);
+          last = mathMax(last, days.at(-1)!);
         }
         scanned[0]++;
       } else if (f < 3) {
@@ -1794,12 +1803,12 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>((__, Yuga, factor
       } else {
         const perPeriod = 86400 / perDay[f]!;
         const period = rule.period + index * interval;
-        const day = Math.floor(period / perDay[f]!);
+        const day = mathFloor(period / perDay[f]!);
         const time = (period - day * perDay[f]!) * perPeriod;
 
         first = last = day;
-        hour = Math.floor(time / 3600);
-        minute = Math.floor(time / 60) % 60;
+        hour = mathFloor(time / 3600);
+        minute = mathFloor(time / 60) % 60;
         second = time % 60;
 
         if (day * 864e5 + time * 1e3 - 864e5 > rule.until) return;
@@ -1828,9 +1837,9 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>((__, Yuga, factor
         scanned[0] += +matched;
 
         if (skip >= 0) {
-          index = Math.max(
+          index = mathMax(
             next,
-            Math.ceil(((day * 86400 + skip) / perPeriod - rule.period) / interval)
+            mathCeil(((day * 86400 + skip) / perPeriod - rule.period) / interval)
           );
           continue;
         }
@@ -1855,7 +1864,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>((__, Yuga, factor
 
         // NOTE: perf, a day that ends over a day before `from` has none at or after it (offsets are
         // under 24 hours).
-        for (let day = Math.max(first, Math.floor(from / 864e5) - 1); day <= last; day++) {
+        for (let day = mathMax(first, mathFloor(from / 864e5) - 1); day <= last; day++) {
           // NOTE: perf, a day on a weekday the rule can't be on jumps to the next one it can.
           const skip = rule.skips[mod(day + 4, 7)]!;
 
@@ -1953,7 +1962,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>((__, Yuga, factor
     const list = value == null ? [] : [value].flat();
 
     for (const item of list) {
-      const size = signed ? Math.abs(item) : item;
+      const size = signed ? mathAbs(item) : item;
 
       if (!Number.isInteger(item) || size < min || size > max) {
         fail();
@@ -2020,7 +2029,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>((__, Yuga, factor
 
     if (
       !weekdays.includes(<never>name) ||
-      (nth !== undefined && (!Number.isInteger(nth) || !nth || Math.abs(nth) > 53)) ||
+      (nth !== undefined && (!Number.isInteger(nth) || !nth || mathAbs(nth) > 53)) ||
       // NOTE: An unknown key, such as the old `n`, is an invalid rule, not every weekday.
       (object && Object.keys(item).some((key) => key !== "weekday" && key !== "nth"))
     ) {
@@ -2293,9 +2302,9 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>((__, Yuga, factor
     options.allDay = !!input.allDay;
     // NOTE: Each cap at most twice its default, so a query ends within a second (and fits in memory)
     // however high it is set.
-    options.maximumIterations = Math.min(positive(input.maximumIterations, 1e4)!, 2e4);
-    options.maximumCandidates = Math.min(positive(input.maximumCandidates, 1e6)!, 2e6);
-    options.maximumOccurrences = Math.min(positive(input.maximumOccurrences, 1e5)!, 2e5);
+    options.maximumIterations = mathMin(positive(input.maximumIterations, 1e4)!, 2e4);
+    options.maximumCandidates = mathMin(positive(input.maximumCandidates, 1e6)!, 2e6);
+    options.maximumOccurrences = mathMin(positive(input.maximumOccurrences, 1e5)!, 2e5);
 
     options.duration = input.duration == null ? null : durationOf(input.duration);
 
@@ -2440,7 +2449,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>((__, Yuga, factor
     all(limit?: number): yugaType.Yuga<Id>[] {
       const result: yugaType.Yuga<Id>[] = [];
       // NOTE: `NaN` for an invalid rule, and for a limit that isn't a number.
-      const most = Math.min(factory.$.number(limit ?? Infinity), this.$r?.maximumOccurrences);
+      const most = mathMin(factory.$.number(limit ?? Infinity), this.$r?.maximumOccurrences);
 
       if (!(most > 0)) return result;
 
@@ -2502,7 +2511,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>((__, Yuga, factor
       // earliest date, a look-back that long would be unreadable.
       const latest = first - ms;
       const back = days
-        ? Math.min(
+        ? mathMin(
             Yuga.create(latest, $z, $l, "iso8601").subtract(days, "d").$e,
             latest - days * 864e5
           )
@@ -2510,7 +2519,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>((__, Yuga, factor
 
       for (const instance of stream(
         rule,
-        Math.max(-8.64e15, (back === back ? back : latest - days * 864e5) - 36e5)
+        mathMax(-8.64e15, (back === back ? back : latest - days * 864e5) - 36e5)
       )) {
         if (instance.$e > last) break;
 
@@ -2744,7 +2753,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>((__, Yuga, factor
       locale: start.$l,
       start: start.$e,
       // NOTE: RFC 5545 writes the years up to 9999, the rule ends there.
-      until: Math.min(options.until?.$e ?? Infinity, 253402300799999),
+      until: mathMin(options.until?.$e ?? Infinity, 253402300799999),
       year: y,
       month: M,
       day,
@@ -2810,7 +2819,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>((__, Yuga, factor
     // NOTE: perf, the last 100 rules no day matches are kept by the parts `matches` reads (and the
     // days read, for one that ends sooner than a cycle), so a copy (`with`, `tz`, `locale`) isn't read
     // again.
-    const span = Math.min(146097, Math.floor(rule.until / 864e5) - day + 2);
+    const span = mathMin(146097, mathFloor(rule.until / 864e5) - day + 2);
     const key = JSON.stringify([
       f === 1,
       rule.byMonth,
@@ -2871,7 +2880,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>((__, Yuga, factor
   function* counted(rule: Compiled): Generator<yugaType.Yuga<Id>, void, undefined> {
     const occurrences = expand(rule, 0);
     // NOTE: The occurrences are cached (see `cachedAt`), `maximumOccurrences` at most.
-    let left = Math.min(rule.count!, rule.maximumOccurrences);
+    let left = mathMin(rule.count!, rule.maximumOccurrences);
     let last = -Infinity;
 
     if (rule.includeStart) {
@@ -3069,7 +3078,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>((__, Yuga, factor
     // before the start are no occurrence (`patternIn` leaves them out, and the searches begin at it).
     const from = f > 3 ? rule.period * unit : naive;
     const add = (base: number, by: number) =>
-      list.push([base + Math.max(0, Math.ceil((from - base) / by)) * by, by]);
+      list.push([base + mathMax(0, mathCeil((from - base) / by)) * by, by]);
 
     for (const [h, m, s] of times) {
       const time = (h! >= 0 ? h! * 36e5 : 0) + (m! >= 0 ? m! * 6e4 : 0) + (s! >= 0 ? s! * 1e3 : 0);
@@ -3125,10 +3134,10 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>((__, Yuga, factor
 
       while (window[1]! <= to + margin) {
         const next = factory.$.offsetWindow(window[1]!, zone);
-        const near = Math.abs(next[2]! - window[2]!) + 3e5 + reach;
+        const near = mathAbs(next[2]! - window[2]!) + 3e5 + reach;
 
         if (found.push([window[1]! - near, window[1]! + near]) > 20000) {
-          covered = Math.min(covered, from + reach + 8 * 146097 * 864e5);
+          covered = mathMin(covered, from + reach + 8 * 146097 * 864e5);
           break;
         }
 
@@ -3141,7 +3150,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>((__, Yuga, factor
     for (const [start, end] of found.toSorted((x, y) => x[0]! - y[0]!)) {
       const last = merged.at(-1);
 
-      if (last && start! <= last[1]!) last[1] = Math.max(last[1]!, end!);
+      if (last && start! <= last[1]!) last[1] = mathMax(last[1]!, end!);
       else merged.push([start!, end!]);
     }
 
@@ -3164,8 +3173,8 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>((__, Yuga, factor
 
       if (start! > at) pieces.push([at, start!, false]);
 
-      pieces.push([Math.max(at, start!), Math.min(end!, to), true]);
-      at = Math.min(end!, to);
+      pieces.push([mathMax(at, start!), mathMin(end!, to), true]);
+      at = mathMin(end!, to);
     }
 
     if (at < to) pieces.push([at, to, false]);
@@ -3252,7 +3261,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>((__, Yuga, factor
       const [x, ex] = listA[i]!;
       const [y, ey] = listB[j]!;
 
-      if (((x < ey && y < ex) || x === y) && Math.max(x, y) >= from) return [listA[i]!, listB[j]!];
+      if (((x < ey && y < ex) || x === y) && mathMax(x, y) >= from) return [listA[i]!, listB[j]!];
 
       // NOTE: At a tie the longer window (the earlier start) goes on, an instant at its end meets the
       // next ones.
@@ -3308,8 +3317,8 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>((__, Yuga, factor
           // NOTE: Both in their ranges, the later one in `[from, to)`, so the earlier at least
           // `from` less (the lengths of the windows of the reach).
           const dd = Number(d);
-          const low = BigInt(Math.max(pa, pb + dd, Number(bb + d), from - Math.max(0, -dd)));
-          const high = BigInt(Math.min(qa, qb + dd, to, to + dd));
+          const low = BigInt(mathMax(pa, pb + dd, Number(bb + d), from - mathMax(0, -dd)));
+          const high = BigInt(mathMin(qa, qb + dd, to, to + dd));
 
           if (low >= high) continue;
 
@@ -3355,7 +3364,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>((__, Yuga, factor
             ? (low - 7 - rule.week) / (7 * interval)
             : (low - rule.day) / interval;
 
-    return Math.max(0, Math.ceil(first));
+    return mathMax(0, mathCeil(first));
   };
 
   /**
@@ -3446,7 +3455,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>((__, Yuga, factor
    */
   const wallsOf = (rule: Compiled, from: number, to: number): number[] => {
     const list: number[] = [];
-    const low = Math.floor(from / 864e5) - 1;
+    const low = mathFloor(from / 864e5) - 1;
     const { times } = calcOf(rule);
 
     for (let index = periodStart(rule, low); ; index++) {
@@ -3454,7 +3463,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>((__, Yuga, factor
 
       if (start * 864e5 >= to) return list;
 
-      for (let day = Math.max(start, low); day <= end; day++) {
+      for (let day = mathMax(start, low); day <= end; day++) {
         effort++;
 
         // NOTE: A day on a weekday the rule can't be on jumps to the next one it can.
@@ -3498,13 +3507,13 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>((__, Yuga, factor
       let wall = Infinity;
 
       for (const [base, step] of list) {
-        wall = Math.min(wall, base + Math.max(0, Math.ceil((from - base) / step)) * step);
+        wall = mathMin(wall, base + mathMax(0, mathCeil((from - base) / step)) * step);
       }
 
       if (!(wall - offset < high)) return Infinity;
       if (!rule) return wall - offset;
 
-      const day = Math.floor(wall / 864e5);
+      const day = mathFloor(wall / 864e5);
       const into = wall - day * 864e5;
 
       if (!dayOk(rule, day)) {
@@ -3513,11 +3522,11 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>((__, Yuga, factor
         while (!dayOk(rule, next) && next * 864e5 - offset < high) next++;
 
         from = next * 864e5;
-      } else if (rule.byHour && !rule.byHour.includes(Math.floor(into / 36e5))) {
+      } else if (rule.byHour && !rule.byHour.includes(mathFloor(into / 36e5))) {
         from = wall - (into % 36e5) + 36e5;
-      } else if (f > 4 && rule.byMinute && !rule.byMinute.includes(Math.floor(into / 6e4) % 60)) {
+      } else if (f > 4 && rule.byMinute && !rule.byMinute.includes(mathFloor(into / 6e4) % 60)) {
         from = wall - (into % 6e4) + 6e4;
-      } else if (f > 5 && rule.bySecond && !rule.bySecond.includes(Math.floor(into / 1e3) % 60)) {
+      } else if (f > 5 && rule.bySecond && !rule.bySecond.includes(mathFloor(into / 1e3) % 60)) {
         from = wall - (into % 1e3) + 1e3;
       } else return wall - offset;
     }
@@ -3557,14 +3566,14 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>((__, Yuga, factor
     let count = 0;
 
     for (const [offset, size] of slots) {
-      const from = Math.max(low, first + offset);
-      const to = Math.min(high, first + offset + size);
+      const from = mathMax(low, first + offset);
+      const to = mathMin(high, first + offset + size);
 
       if (from < to) {
         for (const [base, step] of list) {
-          count += Math.max(
+          count += mathMax(
             0,
-            Math.ceil((to - base) / step) - Math.max(0, Math.ceil((from - base) / step))
+            mathCeil((to - base) / step) - mathMax(0, mathCeil((from - base) / step))
           );
         }
       }
@@ -3589,13 +3598,9 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>((__, Yuga, factor
           const into = mod(mod(base, 864e5) + k * step, 864e5);
 
           if (
-            (!rule.byHour || rule.byHour.includes(Math.floor(into / 36e5))) &&
-            !(
-              rule.f > 4 &&
-              rule.byMinute &&
-              !rule.byMinute.includes(Math.floor(into / 6e4) % 60)
-            ) &&
-            !(rule.f > 5 && rule.bySecond && !rule.bySecond.includes(Math.floor(into / 1e3) % 60))
+            (!rule.byHour || rule.byHour.includes(mathFloor(into / 36e5))) &&
+            !(rule.f > 4 && rule.byMinute && !rule.byMinute.includes(mathFloor(into / 6e4) % 60)) &&
+            !(rule.f > 5 && rule.bySecond && !rule.bySecond.includes(mathFloor(into / 1e3) % 60))
           )
             return false;
         }
@@ -3643,9 +3648,9 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>((__, Yuga, factor
    * filtered rule.
    */
   const todOk = (rule: Compiled, into: number): boolean =>
-    (!rule.byHour || rule.byHour.includes(Math.floor(into / 36e5))) &&
-    !(rule.f > 4 && rule.byMinute && !rule.byMinute.includes(Math.floor(into / 6e4) % 60)) &&
-    !(rule.f > 5 && rule.bySecond && !rule.bySecond.includes(Math.floor(into / 1e3) % 60));
+    (!rule.byHour || rule.byHour.includes(mathFloor(into / 36e5))) &&
+    !(rule.f > 4 && rule.byMinute && !rule.byMinute.includes(mathFloor(into / 6e4) % 60)) &&
+    !(rule.f > 5 && rule.bySecond && !rule.bySecond.includes(mathFloor(into / 1e3) % 60));
 
   /**
    * The moments two rules' progressions share, as `[t0, step, classes, valid]`: from the first of
@@ -3710,8 +3715,8 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>((__, Yuga, factor
     (la + lb) /
       Number(
         gcd(
-          BigInt(Math.min(...listA.map(([, step]) => step))),
-          BigInt(Math.min(...listB.map(([, step]) => step)))
+          BigInt(mathMin(...listA.map(([, step]) => step))),
+          BigInt(mathMin(...listB.map(([, step]) => step)))
         )
       ) >
       64;
@@ -3770,18 +3775,14 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>((__, Yuga, factor
           if (!shared) continue;
 
           const [t0, step, classes, valid] = shared;
-          const high = Math.min(window[1], rangeA[1], range[1]);
+          const high = mathMin(window[1], rangeA[1], range[1]);
 
           for (const k of valid) {
             // NOTE: The same time of each of the days (every `step * classes` moments).
-            for (
-              let t = t0 + k * step;
-              t < high && t - Math.min(d, 0) < best;
-              t += step * classes
-            ) {
+            for (let t = t0 + k * step; t < high && t - mathMin(d, 0) < best; t += step * classes) {
               if (++effort > hooks.cap) return false;
               if (both(pair, shifted, t)) {
-                best = t - Math.min(d, 0);
+                best = t - mathMin(d, 0);
                 found = [best, t, t - d];
 
                 break;
@@ -3800,7 +3801,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>((__, Yuga, factor
    */
   const both = (rules: Progressions[], offsets: [number, number], t: number): boolean =>
     rules.every(
-      (list, side) => !list.rule || dayOk(list.rule, Math.floor((t + offsets[side]!) / 864e5))
+      (list, side) => !list.rule || dayOk(list.rule, mathFloor((t + offsets[side]!) / 864e5))
     );
 
   /**
@@ -3813,7 +3814,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>((__, Yuga, factor
     const list: number[] = [];
     let yielded = -Infinity;
 
-    for (let index = periodStart(rule, Math.floor(from / 864e5) - 2); ; index++) {
+    for (let index = periodStart(rule, mathFloor(from / 864e5) - 2); ; index++) {
       const [first, last] = periodDays(rule, index);
 
       // NOTE: A period costs several offset lookups (`positionsOf` resolves its wall clocks).
@@ -3874,8 +3875,8 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>((__, Yuga, factor
       ;
       window = factory.$.offsetWindow(window[1]!, zone)
     ) {
-      low = Math.min(low, window[2]!);
-      high = Math.max(high, window[2]!);
+      low = mathMin(low, window[2]!);
+      high = mathMax(high, window[2]!);
 
       if (!(window[1]! < to + 1.728e8)) break;
     }
@@ -3899,10 +3900,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>((__, Yuga, factor
           walls.push(base - step);
         }
 
-        for (
-          let at = base + Math.max(0, Math.ceil((lowWall - base) / step)) * step;
-          at < highWall;
-        ) {
+        for (let at = base + mathMax(0, mathCeil((lowWall - base) / step)) * step; at < highWall;) {
           walls.push(at);
           at += step;
         }
@@ -3926,7 +3924,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>((__, Yuga, factor
       for (const wall of walls) {
         const last = periods.at(-1);
 
-        if (last && Math.floor(last[0]! / unit) === Math.floor(wall / unit)) last.push(wall);
+        if (last && mathFloor(last[0]! / unit) === mathFloor(wall / unit)) last.push(wall);
         else periods.push([wall]);
       }
     }
@@ -4029,35 +4027,35 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>((__, Yuga, factor
 
     const [offA, offB] = offsets;
     // NOTE: The later one is at or after `from`, so `a` is less than a window before it.
-    const lowA = Math.max(pa, from - Math.max(la, 1) + 1);
-    const highA = Math.min(qa, to);
+    const lowA = mathMax(pa, from - mathMax(la, 1) + 1);
+    const highA = mathMin(qa, to);
     const chunk = 3.2e11;
     // NOTE: The pairs found, and the earliest moment of them (the walk stops past it).
     const found: [number, number, number][] = [];
     let limit = Infinity;
     // NOTE: The earliest moment of the other list near a moment `a` of the one walked, as a pair.
     const lookUp = (a: number, limited: number): number => {
-      const low = Math.max(a - Math.max(lb, 1) + 1, pb, a < from ? from : -Infinity);
+      const low = mathMax(a - mathMax(lb, 1) + 1, pb, a < from ? from : -Infinity);
       const earliest = nextOk(
         shapes[1] as Progressions,
         offB,
         low,
-        Math.min(qb, to, a + Math.max(la, 1))
+        mathMin(qb, to, a + mathMax(la, 1))
       );
 
       if (earliest < Infinity) {
-        const at = Math.max(a, earliest);
+        const at = mathMax(a, earliest);
 
         found.push([at, a, earliest]);
 
-        return Math.min(limited, at);
+        return mathMin(limited, at);
       }
 
       return limited;
     };
 
     for (let c = lowA; c < highA && c < limit; c += chunk) {
-      const stop = Math.min(c + chunk, highA);
+      const stop = mathMin(c + chunk, highA);
 
       if (!isList(shapes[0]!)) {
         const walls = calendarIn(shapes[0]!, rules[0]!, offA, c, stop);
@@ -4069,8 +4067,8 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>((__, Yuga, factor
             shapes[1]!,
             rules[1]!,
             offB,
-            c - Math.max(lb, 1) + 1,
-            Math.min(stop + la, qb, to)
+            c - mathMax(lb, 1) + 1,
+            mathMin(stop + la, qb, to)
           ).filter((wall) => wall >= pb);
           const pair = meet(
             walls.map((wall) => [wall, wall + la]),
@@ -4079,10 +4077,10 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>((__, Yuga, factor
           );
 
           if (pair) {
-            const at = Math.max(pair[0][0], pair[1][0]);
+            const at = mathMax(pair[0][0], pair[1][0]);
 
             found.push([at, pair[0][0], pair[1][0]]);
-            limit = Math.min(limit, at);
+            limit = mathMin(limit, at);
           }
 
           continue;
@@ -4121,10 +4119,10 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>((__, Yuga, factor
     shape.reduce(
       (sum, [base, step]) =>
         sum +
-        Math.max(
+        mathMax(
           0,
-          Math.ceil((to - base + offset) / step) -
-            Math.max(0, Math.ceil((from - base + offset) / step))
+          mathCeil((to - base + offset) / step) -
+            mathMax(0, mathCeil((from - base + offset) / step))
         ),
       0
     );
@@ -4189,7 +4187,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>((__, Yuga, factor
       for (let from = first; from < stop && from >= -8.64e15 && from <= 8.64e15; from += years) {
         if (effort - begin > hooks.cap) return false;
 
-        const to = Math.min(from + years, stop, farthest);
+        const to = mathMin(from + years, stop, farthest);
         // NOTE: 50 years have a few transitions, never too many.
         const windows = windowsOf([zone], from, to, 0)[0];
 
@@ -4232,7 +4230,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>((__, Yuga, factor
               // arithmetic, `countDay`), then the moments of the day that reaches the count.
               const [lowWall, highWall] = [start + offset, end + offset];
 
-              for (let day = Math.floor(lowWall / 864e5); day * 864e5 < highWall; day++) {
+              for (let day = mathFloor(lowWall / 864e5); day * 864e5 < highWall; day++) {
                 effort++;
                 if (!dayOk(shape.rule, day)) continue;
 
@@ -4241,7 +4239,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>((__, Yuga, factor
                 if (left > here) left -= here;
                 else {
                   for (
-                    let at = Math.max(start, day * 864e5 - offset);
+                    let at = mathMax(start, day * 864e5 - offset);
                     (at = nextOk(shape, offset, at, end)) < Infinity;
                     at++
                   ) {
@@ -4257,7 +4255,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>((__, Yuga, factor
 
                 // NOTE: The first moment with `left` of them up to it.
                 while (low < high) {
-                  const middle = low + Math.floor((high - low) / 2);
+                  const middle = low + mathFloor((high - low) / 2);
 
                   if (countIn(shape, offset, start, middle + 1) >= left) high = middle;
                   else low = middle + 1;
@@ -4281,7 +4279,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>((__, Yuga, factor
 
     if (reached !== null) return reached;
 
-    base = Math.max(base, stationary);
+    base = mathMax(base, stationary);
 
     // NOTE: A cycle of 1e15 milliseconds (31,700 years) or more is too long to skip: the count goes on
     // in pieces of 50 years, 400 of them at most (20,000 years from 2100, or from the start if
@@ -4302,7 +4300,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>((__, Yuga, factor
     // NOTE: A rule that has none in a cycle never has one (an interval that skips its months).
     if (left === before) return -Infinity;
 
-    const skipped = Math.floor((left - 1) / (before - left));
+    const skipped = mathFloor((left - 1) / (before - left));
 
     base += whole * (1 + skipped);
     left -= skipped * (before - left);
@@ -4466,7 +4464,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>((__, Yuga, factor
     if (times && window && window[1] === Infinity && !Number.isNaN(window[2])) {
       for (const time of times) {
         const start = mod(time - window[2]!, 864e5);
-        const end = start + Math.max(length, 1);
+        const end = start + mathMax(length, 1);
 
         if (length >= 864e5) arcs.push([0, 864e5]);
         else if (end > 864e5) arcs.push([start, 864e5], [0, end - 864e5]);
@@ -4478,7 +4476,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>((__, Yuga, factor
       for (const arc of arcs.toSorted((x, y) => x[0] - y[0])) {
         const last = merged.at(-1);
 
-        if (last && arc[0] <= last[1]) last[1] = Math.max(last[1], arc[1]);
+        if (last && arc[0] <= last[1]) last[1] = mathMax(last[1], arc[1]);
         else merged.push(arc);
       }
 
@@ -4540,11 +4538,11 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>((__, Yuga, factor
 
     for (let i = 0, j = 0, sum = 0; i < list.length; i++) {
       for (; j < list.length && list[j]![0] - list[i]![0] <= (days + 1) * 864e5; j++) {
-        sum += Math.max(0, list[j]![1]);
+        sum += mathMax(0, list[j]![1]);
       }
 
-      most = Math.max(most, sum);
-      sum -= Math.max(0, list[i]![1]);
+      most = mathMax(most, sum);
+      sum -= mathMax(0, list[i]![1]);
     }
 
     return most;
@@ -4594,16 +4592,16 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>((__, Yuga, factor
       totals[0] + (daysA ? dropOf(zones[0]!, daysA) : 0),
       totals[1] + (daysB ? dropOf(zones[1]!, daysB) : 0),
     ];
-    const reach = Math.max(...grown);
+    const reach = mathMax(...grown);
 
     // NOTE: Windows of over a year are read for too many moments: generated.
-    if (Math.max(...totals) > 366 * 864e5) return giveUp();
+    if (mathMax(...totals) > 366 * 864e5) return giveUp();
 
-    const lo = Math.max(a.$r.start, b.$r.start);
+    const lo = mathMax(a.$r.start, b.$r.start);
     // NOTE: The later one of a pair is at most `reach` after the end of the shorter rule.
-    const hi = Math.min(<number>ends[0], <number>ends[1]) + reach;
+    const hi = mathMin(<number>ends[0], <number>ends[1]) + reach;
     const pick = (x: number, y: number): [number, yugaType.Yuga<Id>] => [
-      Math.max(x, y),
+      mathMax(x, y),
       x > y ? dateIn(a.$r, x) : dateIn(b.$r, y),
     ];
 
@@ -4657,7 +4655,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>((__, Yuga, factor
         const most = 8n * 146097n * 864n * 100000n;
 
         proved = cycle <= most;
-        stop = (moving ? Math.max(lo, stationary) : lo) + Number(proved ? cycle : most);
+        stop = (moving ? mathMax(lo, stationary) : lo) + Number(proved ? cycle : most);
         searched = stop;
       }
 
@@ -4671,7 +4669,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>((__, Yuga, factor
       // year) is searched as far as 8 cycles of 400 years (or the transitions found, if they end
       // sooner): a conflict in it is the first, and none in it is not proved (generated).
       if (covered < stop) {
-        stop = Math.min(covered, lo + 8 * 146097 * 864e5);
+        stop = mathMin(covered, lo + 8 * 146097 * 864e5);
         proved = false;
         searched = stop;
         [windows] = searchedWindows();
@@ -4749,12 +4747,12 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>((__, Yuga, factor
             ? spans(
                 1 - sparse,
                 early[0]![0] - totals[1 - sparse]! - margin,
-                Math.max(...early.map(([, last]) => last)) + 1
+                mathMax(...early.map(([, last]) => last)) + 1
               )
             : [];
           const pair = sparse ? meet(late, early) : meet(early, late);
 
-          if (pair) at = [Math.max(pair[0][0], pair[1][0]), pair[0][0], pair[1][0]];
+          if (pair) at = [mathMax(pair[0][0], pair[1][0]), pair[0][0], pair[1][0]];
         } else {
           // NOTE: Outside the windows of the transitions the offsets are constant, so the start has them
           // (a midpoint of a range to the end of time is one of another era).
@@ -4766,10 +4764,10 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>((__, Yuga, factor
 
           // NOTE: An excluded moment of instants goes on past it.
           for (let tries = 0; tries <= exceptions; tries++) {
-            const range: [number, number] = [from, Math.min(end, farthest)];
+            const range: [number, number] = [from, mathMin(end, farthest)];
             const ranges: [number, number][] = [
-              [a.$r.start, Math.min(<number>ends[0] + 1, farthest)],
-              [b.$r.start, Math.min(<number>ends[1] + 1, farthest)],
+              [a.$r.start, mathMin(<number>ends[0] + 1, farthest)],
+              [b.$r.start, mathMin(<number>ends[1] + 1, farthest)],
             ];
             const [listA, listB] = sets;
 
@@ -4803,7 +4801,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>((__, Yuga, factor
             );
 
             if (pair) {
-              at = [Math.max(pair[0][0], pair[1][0]), pair[0][0], pair[1][0]];
+              at = [mathMax(pair[0][0], pair[1][0]), pair[0][0], pair[1][0]];
 
               break;
             }
@@ -4859,7 +4857,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>((__, Yuga, factor
     }
 
     if (to > rule.start) {
-      let end = indexAt(rule, Math.min(to, rule.until + 1), false) + 1;
+      let end = indexAt(rule, mathMin(to, rule.until + 1), false) + 1;
       // NOTE: The periods and candidates scanned back, the safety caps end the search. A window is at
       // most `maximumIterations` periods, so its own scan doesn't stop before its last occurrence.
       const scanned: [number, number] = [0, 0];
@@ -4871,12 +4869,12 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>((__, Yuga, factor
         scanned[0] <= rule.maximumIterations &&
         scanned[1] <= rule.maximumCandidates
       ) {
-        let index = Math.max(0, end - size);
+        let index = mathMax(0, end - size);
 
         if (f > 2) {
           // NOTE: The day of the window's last period, and its first period.
-          const day = Math.floor((rule.period + (end - 1) * interval) / perDay[f]!);
-          const first = Math.max(0, Math.ceil((day * perDay[f]! - rule.period) / interval));
+          const day = mathFloor((rule.period + (end - 1) * interval) / perDay[f]!);
+          const first = mathMax(0, mathCeil((day * perDay[f]! - rule.period) / interval));
 
           if (!matches(rule, day)) {
             scanned[1]++;
@@ -4885,7 +4883,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>((__, Yuga, factor
             continue;
           }
 
-          index = Math.max(index, first);
+          index = mathMax(index, first);
         }
 
         const window: [number, number] = [0, 0];
@@ -4897,7 +4895,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>((__, Yuga, factor
 
         scanned[0] += window[0];
         scanned[1] += window[1];
-        size = Math.min(size * 4, rule.maximumIterations);
+        size = mathMin(size * 4, rule.maximumIterations);
         end = index;
       }
 
@@ -5342,7 +5340,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>((__, Yuga, factor
     const found: yugaType.RecurrencePair<Id>[] = [];
 
     for (const key of [...pairs].toSorted(ascending)) {
-      const [a, b] = [list[Math.floor(key / length)]!, list[key % length]!];
+      const [a, b] = [list[mathFloor(key / length)]!, list[key % length]!];
       const result = a instanceof Recurrence ? a.conflicts(b) : conflictOf();
 
       if (result.conflict || !result.decided) found.push({ a, b, ...result });
