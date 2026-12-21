@@ -527,3 +527,24 @@ describe("a value that can't be read, with inputs", () => {
     }
   });
 });
+
+describe("an object with no own keys, with inputs", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("is now even when an empty key is inherited or hidden", () => {
+    const now = Date.UTC(2024, 4, 15, 12, 30);
+
+    vi.useFakeTimers({ toFake: ["Date"], now });
+
+    const factory = base.with(inputs);
+    const values = [
+      Object.create({ "": 1 }),
+      Object.defineProperty({}, "", { value: 1 }),
+      new Proxy({}, { has: (_, key) => key === "" }),
+    ];
+
+    for (const value of values) expect(factory(value).valueOf()).toBe(now);
+  });
+});
