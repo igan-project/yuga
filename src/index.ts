@@ -940,9 +940,10 @@ declare namespace yuga {
      */
     zone?: string;
     /**
-     * The locale of the instance, a name or an object to register (see `yuga.locale` of `yugajs/addons/locales`, ignored without it). The global
-     * locale by default, or the locale of a parsed instance. A calendar in the name
-     * (`"he-u-ca-hebrew"`) is the chronology of `yugajs/addons/chronology`, ignored without it.
+     * The locale of the instance, a name or an object to register (see `yuga.locale` of
+     * `yugajs/addons/locales`, ignored without it). The global locale by default, or the locale of
+     * a parsed instance. A calendar in the name (`"he-u-ca-hebrew"`) is the chronology of
+     * `yugajs/addons/chronology`, ignored without it.
      */
     locale?: string | Locale;
   }
