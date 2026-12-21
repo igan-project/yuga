@@ -55,6 +55,15 @@ describe("Addons", () => {
     expect(utc("2024-05-15").isBefore("2024-05-16", "day")).toBe(true);
   });
 
+  it("rfc2822: RFC 2822 dates, a wrong weekday is invalid", async () => {
+    expect(utc("Wed, 15 May 2024 10:20:30 +0200").isValid()).toBe(true);
+
+    await load("rfc2822", "rfc2822");
+
+    expect(utc("Wed, 15 May 2024 10:20:30 +0200").toISOString()).toBe("2024-05-15T08:20:30.000Z");
+    expect(utc("Tue, 15 May 2024 10:20:30 +0200").isValid()).toBe(false);
+  });
+
   it("diff: Day.js's difference and the exact one", async () => {
     await load("diff", "diff");
 

@@ -1,5 +1,5 @@
 {
-  "index": 8350,
+  "index": 7900,
   "addons/advanced-format": 410,
   "addons/bounds": 3800,
   "addons/buddhist-era": 180,
@@ -30,6 +30,7 @@
   "addons/precise-diff": 1400,
   "addons/recurrence": 19000,
   "addons/relative-time": 1450,
+  "addons/rfc2822": 3350,
   "addons/round": 540,
   "addons/shift": 3000,
   "addons/to-array": 110,

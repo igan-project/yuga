@@ -369,8 +369,8 @@ declare module "yugajs" {
        * - Yuga instances, `Temporal.ZonedDateTime` and `Temporal.Instant` keep their epoch.
        * - Strings with a format go to `parseFormatted` (`yugajs/addons/custom-parse-format`), they're
        *   invalid without it. Strings without one use Day.js core's loose `YYYY-MM-DD HH:mm:ss.SSS`
-       *   regex as wall-clock values (unless they end in `Z` or an offset). Years 0000-0099 stay as
-       *   is.
+       *   regex as wall-clock values (unless they end in `Z` or an offset). RFC 2822 is
+       *   `yugajs/addons/rfc2822`'s. Years 0000-0099 stay as is.
        * - Strings go through `preparse` first, when set.
        * - The parsables of addons (arrays, plain objects, `bigint`s, `Temporal.PlainDate`…) go to
        *   their `handlers`.
@@ -483,6 +483,13 @@ declare module "yugajs" {
        * call `yuga.$.parse` with another parsable. Set it with `hook`, another addon may read other
        * strings.
        */
+      /**
+       * The epoch of a string in RFC 2822 form (`yugajs/addons/rfc2822`), `NaN` when it looks like
+       * one and isn't a date (a field out of range, a wrong weekday), `undefined` for any other
+       * string (core goes on with it). Unset by default.
+       */
+      rfc?: (input: string) => number | undefined;
+
       parseString?: (
         input: string,
         config: Config,

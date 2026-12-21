@@ -1,3 +1,4 @@
+import { rfc2822 } from "@/addons/rfc2822/index.js";
 import { yuga as base } from "@/index.js";
 import { parseZone } from "@/addons/parse-zone/index.js";
 import { test } from "@fast-check/vitest";
@@ -6,7 +7,7 @@ import moment from "moment";
 import { describe, expect, it } from "vitest";
 import { checkRatio } from "./helpers.js";
 
-const yuga = base.with(parseZone);
+const yuga = base.with(parseZone, rfc2822);
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -254,5 +255,19 @@ describe("RFC 2822 parsing", () => {
       );
       yuga(input(5e4));
     }
+  });
+});
+
+describe("The rfc2822 addon", () => {
+  it("should read ISO strings the same on a factory without it", () => {
+    expect(base("2024-05-15T10:20:30Z").valueOf()).toBe(yuga("2024-05-15T10:20:30Z").valueOf());
+  });
+
+  it("should read an RFC 2822 date and its offset with the addon", () => {
+    const date = yuga("Wed, 15 May 2024 10:20:30 +0200");
+
+    expect(date.valueOf()).toBe(Date.UTC(2024, 4, 15, 8, 20, 30));
+    expect(date.isValid()).toBe(true);
+    expect(yuga("Tue, 15 May 2024 10:20:30 +0200").isValid()).toBe(false);
   });
 });

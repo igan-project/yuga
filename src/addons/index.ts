@@ -48,6 +48,7 @@ export {
   type RelativeTimeThreshold,
   type RelativeTimeWrapper,
 } from "./relative-time/index.js";
+export { rfc2822 } from "./rfc2822/index.js";
 export { round } from "./round/index.js";
 export { shift } from "./shift/index.js";
 export { toArray } from "./to-array/index.js";
