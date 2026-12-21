@@ -1,5 +1,6 @@
 import { Yuga, yuga } from "yugajs";
-import { intlNameOf, rtfOf, templateFor } from "yugajs/helpers";
+import { templateFor } from "../../helpers/localized-format.js";
+import { intlNameOf, rtfOf } from "../../helpers/relative-words.js";
 
 declare module "yugajs" {
   export namespace yuga {

@@ -1,6 +1,6 @@
 import { yuga } from "yugajs";
 
-import { templateFor } from "yugajs/helpers";
+import { templateFor } from "../../helpers/localized-format.js";
 
 declare module "yugajs" {
   export namespace yuga {

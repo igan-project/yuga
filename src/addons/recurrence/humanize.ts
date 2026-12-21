@@ -1,5 +1,6 @@
 import { Yuga, yuga, type yuga as yugaType } from "yugajs";
-import { templateFor, unitWords } from "yugajs/helpers";
+import { templateFor } from "../../helpers/localized-format.js";
+import { unitWords } from "../../helpers/relative-words.js";
 
 const words: yugaType.RecurrenceWords = {
   every: "every",

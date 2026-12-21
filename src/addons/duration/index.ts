@@ -1,5 +1,9 @@
 import type { yuga as yugaType } from "yugajs";
-import { relativeWords, unitWords, type RelativeTimeNumeric } from "yugajs/helpers";
+import {
+  relativeWords,
+  unitWords,
+  type RelativeTimeNumeric,
+} from "../../helpers/relative-words.js";
 
 declare module "yugajs" {
   export namespace yuga {

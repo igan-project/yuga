@@ -41,6 +41,17 @@ const imports = (from: string) =>
     .flatMap((file) => importsOf(file))
     .filter((specifier) => specifier.startsWith("yugajs/"));
 
+/**
+ * The chunks of the helpers an entry shares with `yugajs/helpers` (`week-year`), by name.
+ */
+const chunksOf = (from: string) =>
+  closureOf(`dist/${from}/index.js`)
+    .map(
+      (file) => /^dist\/(localized-format|relative-words|week-year)-[0-9a-f]+\.js$/.exec(file)?.[1]
+    )
+    .filter((name) => name !== undefined)
+    .toSorted();
+
 describe("One copy of core", () => {
   it("should import core and other entries by their package subpath, or a chunk by its path", () => {
     expect(entries).toHaveLength(1 + 37 + 1);
@@ -100,12 +111,18 @@ describe("One copy of core", () => {
   });
 
   it("should import the helpers and addons it needs", () => {
-    expect(imports("addons/calendar")).toContain("yugajs/helpers");
-    expect(imports("addons/locale-data")).toContain("yugajs/helpers");
+    expect(chunksOf("addons/calendar")).toEqual(["localized-format", "relative-words"]);
+    expect(chunksOf("addons/locale-data")).toContain("localized-format");
     // NOTE: It reads a wall clock with `yuga.$.fromWall`, not with array-support.
     expect(imports("addons/object-support")).not.toContain("yugajs/addons/array-support");
-    expect(imports("addons/duration")).toContain("yugajs/helpers");
-    expect(imports("addons/recurrence")).toContain("yugajs/helpers");
+    expect(chunksOf("addons/duration")).toEqual(["relative-words"]);
+    expect(chunksOf("addons/recurrence")).toEqual(
+      expect.arrayContaining(["localized-format", "relative-words"])
+    );
+    // NOTE: Only the helper an addon needs, not the whole of `yugajs/helpers`.
+    expect(chunksOf("addons/advanced-format")).toEqual(["week-year"]);
+    expect(chunksOf("addons/localized-format")).toEqual(["localized-format"]);
+    expect(imports("addons/advanced-format")).not.toContain("yugajs/helpers");
     expect(imports("addons/duration-format")).toEqual(["yugajs/addons/duration"]);
     // NOTE: And doesn't copy it, the duration's methods stay in its own file.
     expect(read("dist/addons/duration-format/index.js")).not.toMatch(/humanize|asMilliseconds/);

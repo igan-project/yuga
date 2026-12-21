@@ -1,5 +1,5 @@
 import { yuga } from "yugajs";
-import { weekYear } from "yugajs/helpers";
+import { weekYear } from "../../helpers/week-year.js";
 
 /**
  * The week of the year in the instance's locale (`w` of `yugajs/addons/weeks`).

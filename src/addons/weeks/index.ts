@@ -1,5 +1,5 @@
 import { yuga } from "yugajs";
-import { weekYear } from "yugajs/helpers";
+import { weekYear } from "../../helpers/week-year.js";
 
 type Instance = yuga.Yuga;
 
