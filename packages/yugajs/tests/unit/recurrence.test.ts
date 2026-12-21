@@ -6786,10 +6786,9 @@ describe("humanize in the language packs (#491)", () => {
     .map((file) => file.replace(/\.ts$/, ""))
     .toSorted();
   const required = [
-    ...["every", "weekday", "on", "in", "monthDay", "yearDay", "weekNumber", "position"],
-    ...["skipBackward", "skipForward", "at", "atMinute", "atSecond", "from", "until", "count"],
-    ...["nth", "last", "toLast", "weekStart", "extraDates", "exceptDates", "and"],
-  ];
+    "every weekday on in monthDay yearDay weekNumber position skipBackward skipForward",
+    "at atMinute atSecond from until count nth last toLast weekStart extraDates exceptDates and",
+  ].flatMap((line) => line.split(" "));
 
   afterAll(() => {
     for (const tag of tags) delete yuga.locales[tag];

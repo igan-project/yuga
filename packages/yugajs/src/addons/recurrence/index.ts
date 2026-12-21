@@ -45,8 +45,9 @@ declare module "yugajs" {
       /**
        * The frequency (`"every day"`, `"every 2 weeks"`). Placeholders: `{n}` the interval,
        * `{unit}` the unit's noun with the count (`"2 weeks"`, `"week"` for 1). A table is keyed by
-       * the unit's letter (for words that agree with its gender: German's `"jeden Tag"`, `"jede
-       * Woche"`), then by the interval (`"1"`) or its plural category (`"alle {n} Wochen"`).
+       * the unit's letter (for words that agree with its gender: a word in front of a day is not
+       * the one in front of a week), then by the interval (`"1"`) or its plural category (`"every
+       * {n} weeks"`).
        */
       every: RecurrencePattern;
       /**
