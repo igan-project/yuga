@@ -1,9 +1,10 @@
+import { weeks } from "@/addons/weeks/index.js";
 import { get } from "@/addons/get/index.js";
 import { zoneNames } from "@/addons/zone-names/index.js";
 import { yuga as base } from "@/index.js";
 import { describe, expect, it } from "vitest";
 
-const yuga = base.with(get);
+const yuga = base.with(get, weeks);
 const instance = yuga.utc("2024-05-15T10:20:30.040");
 
 describe("Get addon", () => {

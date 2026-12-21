@@ -81,19 +81,6 @@ declare module "yugajs" {
       readonly weekStart: (locale: Locale) => Weekday;
 
       /**
-       * The days of the new year the first week of a locale needs: its `yearStart` when it is an
-       * integer from 1 to 7, otherwise 1.
-       */
-      readonly yearStart: (locale: Locale) => number;
-
-      /**
-       * The week of the year of an instance, for weeks starting on `weekStart` (0 is Sunday) whose
-       * first week of the year has at least `yearStart` days in it (a locale's `weekStart` and
-       * `yearStart`, ISO weeks are 1 and 4). `NaN` when invalid.
-       */
-      readonly weekOfYear: (instance: yuga.Yuga, weekStart: number, yearStart: number) => number;
-
-      /**
        * The epoch milliseconds of wall-clock values `[y, M, D, h, m, s, ms]` (see `wall`) in a time
        * zone (`undefined` is the system's), `NaN` when invalid. Overflowing values carry (`M: 12`
        * is January of the next year) and years 0-99 stay as written, the same as `parse` reads a

@@ -1,7 +1,9 @@
 import { defineAddon, type yuga as yugaType, type Addon } from "yugajs";
+import { conversions } from "yugajs/addons/conversions";
 import { diff } from "yugajs/addons/diff";
 import { format as formatAddon } from "yugajs/addons/format";
 import { setters } from "yugajs/addons/setters";
+import { weeks } from "yugajs/addons/weeks";
 import type { Writable } from "../../internal.js";
 import { dayOf, isoOf } from "./days.js";
 
@@ -341,7 +343,7 @@ const fieldsOf = (instance: Instance): number[] => (<Writable>instance).$c!;
 const valid = (instance: Instance): Params | undefined =>
   instance.$v ? paramsOf(instance.$k) : undefined;
 
-type Id = "shift" | "diff" | "format" | "locales" | "setters";
+type Id = "shift" | "diff" | "format" | "locales" | "setters" | "weeks" | "conversions";
 
 /**
  * Shifted periods: `yuga.shifted(input, { year: "08-01", month: 11, day: "06:00", week: 1 })`, an
@@ -724,18 +726,7 @@ export const shift: Addon<undefined, Id> = defineAddon<undefined, Id>(
       return this.add((factory.$.number(value) - weekOf(this, p)) * 7, "day");
     } as Shifted["week"];
 
-    // NOTE: `weeks` makes `isoWeek` the `week` it finds, whichever is installed first it stays core's.
-    if (!("isoWeek" in prototype)) {
-      let isWeeks = false;
-
-      Object.defineProperty(prototype, "isoWeek", {
-        configurable: true,
-        get: () => (isWeeks ? week.f : undefined),
-        set: () => {
-          isWeeks = true;
-        },
-      });
-    }
+    // NOTE: `weeks` is installed first (a dependency), `isoWeek` stays its ISO week.
 
     for (const name of ["w", "ww"]) {
       const other = formatToken(name, (instance, locale, format) => {
@@ -886,5 +877,5 @@ export const shift: Addon<undefined, Id> = defineAddon<undefined, Id>(
         : <Shifted>invalid(result);
     };
   },
-  [diff, formatAddon, setters]
+  [diff, formatAddon, setters, weeks, conversions]
 );

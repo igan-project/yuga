@@ -1,7 +1,7 @@
 import { defineAddon, type yuga, type Addon } from "yugajs";
 import { format } from "yugajs/addons/format";
 import { setters } from "yugajs/addons/setters";
-import { weekYear } from "../../helpers/week-year.js";
+import { weekOfYear, weekYear, yearStartOf } from "../../helpers/week-year.js";
 
 type Instance = yuga.Yuga;
 
@@ -27,6 +27,17 @@ declare module "yugajs" {
            */
           isoWeekday(): number;
           isoWeekday(value: number): yuga.Yuga<Ids>;
+
+          /**
+           * The ISO week of the year (weeks start on Monday, the first week contains January 4th).
+           * The setter moves to that week, keeping the day of the week.
+           *
+           * NOTE: Not Day.js's `weekOfYear`, which is the week of the locale
+           * (`dayjs("2023-01-01").week()` is 1, `yuga("2023-01-01").week()` is 52). `format("w")`
+           * is the locale's week while `week()` stays the ISO week, the same as `format("W")`.
+           */
+          week(): number;
+          week(value: number): yuga.Yuga<Ids>;
 
           /**
            * The ISO week of the year, an alias of `week()` for Day.js code.
@@ -82,7 +93,7 @@ export const weeks: Addon<undefined, Id> = defineAddon<undefined, Id>(
      * The week of the year of an instance in a locale's weeks (its `weekStart` and `yearStart`).
      */
     const localeWeek = (instance: Instance, locale: yuga.Locale): number =>
-      $.weekOfYear(instance, $.weekStart(locale), $.yearStart(locale));
+      weekOfYear(instance, $.weekStart(locale), yearStartOf(locale));
 
     /**
      * Parses `w` and `ww`: the date of the format moves to that week of the year, in the locale's
@@ -158,7 +169,19 @@ export const weeks: Addon<undefined, Id> = defineAddon<undefined, Id>(
       return value === undefined ? weekday : this.add($.number(value) - weekday, "day");
     } as yuga.Yuga<Id>["isoWeekday"];
 
-    // NOTE: Core's `week()` is the ISO week and has the same setter.
+    // NOTE: The ISO week of the ISO date, so it holds in every locale and calendar. The getter `week()`
+    // and the format tokens read `w`, `yugajs/addons/setters` adds the setter of `week(n)`.
+    Object.defineProperty(prototype, "w", {
+      configurable: true,
+      get(this: Instance): number {
+        return weekOfYear(this, 1, 4);
+      },
+    });
+
+    prototype.week = function (this: Instance, value?: number): number | Instance {
+      return value === undefined ? this.w : (<yuga.Yuga<Id>>this).set("week", value);
+    } as yuga.Yuga<Id>["week"];
+
     prototype.isoWeek = prototype.week;
 
     prototype.isoWeekYear = function (this: Instance): number {
@@ -168,7 +191,7 @@ export const weeks: Addon<undefined, Id> = defineAddon<undefined, Id>(
     prototype.weekYear = function (this: Instance): number {
       const locale = $.localeOf(this);
 
-      return weekYear(this, $.weekStart(locale), $.yearStart(locale));
+      return weekYear(this, $.weekStart(locale), yearStartOf(locale));
     };
 
     prototype.isoWeeksInYear = function (this: Instance): 52 | 53 {

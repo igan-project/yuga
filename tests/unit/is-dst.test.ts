@@ -1,3 +1,4 @@
+import { setters } from "@/addons/setters/index.js";
 import { isDST } from "@/addons/is-dst/index.js";
 import { Yuga, yuga as base } from "@/index.js";
 import { fc, test } from "@fast-check/vitest";
@@ -6,7 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 import * as arb from "./arbitraries.js";
 import { useDateBackedZone, useSystemZone } from "./helpers.js";
 
-const yuga = base.with(isDST);
+const yuga = base.with(isDST, setters);
 
 /**
  * The zones of the properties: both hemispheres, zones without DST, negative DST (Dublin,

@@ -1,3 +1,4 @@
+import { conversions } from "yugajs/addons/conversions";
 import { zoneNames } from "yugajs/addons/zone-names";
 import utc from "dayjs/plugin/utc.js";
 import timezone from "dayjs/plugin/timezone.js";
@@ -22,6 +23,8 @@ describe("Time zones & Temporal", () => {
   const yugaZoned = yuga.tz(date, zone);
   // NOTE: `offsetName` comes from the `zoneNames` addon, only this case needs it.
   const yugaNamed = yuga.with(zoneNames).tz(date, zone);
+  // NOTE: `toInstant` and `toPlainDate` come from the `conversions` addon.
+  const yugaConverted = yuga.with(conversions)(date);
   const luxonZoned = luxonDate.setZone(zone);
   const [yugaUTC, dayjsUTC, luxonUTC, momentUTC] = inUTC(dates);
   const timestamp = +date;
@@ -184,7 +187,7 @@ describe("Time zones & Temporal", () => {
   test(
     "toInstant",
     compare({
-      yugajs: () => yugaDate.toInstant(),
+      yugajs: () => yugaConverted.toInstant(),
       "js-joda": () => jsJodaDate.toInstant(),
     })
   );
@@ -192,7 +195,7 @@ describe("Time zones & Temporal", () => {
   test(
     "toPlainDate",
     compare({
-      yugajs: () => yugaDate.toPlainDate(),
+      yugajs: () => yugaConverted.toPlainDate(),
       "js-joda": () => jsJodaDate.toLocalDate(),
     })
   );

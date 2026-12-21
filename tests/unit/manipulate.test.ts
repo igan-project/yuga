@@ -1,3 +1,4 @@
+import { weeks } from "@/addons/weeks/index.js";
 import { setters } from "@/addons/setters/index.js";
 import { bounds } from "@/addons/bounds/index.js";
 import { format } from "@/addons/format/index.js";
@@ -12,7 +13,7 @@ import { describe, expect, it } from "vitest";
 import * as arb from "./arbitraries.js";
 import { useSystemZone } from "./helpers.js";
 
-const yuga = base.with(bounds, format, locales, setters);
+const yuga = base.with(bounds, format, locales, setters, weeks);
 
 const zoned = (wall: string, zone: string) =>
   yuga(Temporal.PlainDateTime.from(wall).toZonedDateTime(zone));

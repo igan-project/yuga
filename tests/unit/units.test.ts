@@ -1,3 +1,5 @@
+import { weeks } from "@/addons/weeks/index.js";
+import { conversions } from "@/addons/conversions/index.js";
 import { setters } from "@/addons/setters/index.js";
 import { get } from "@/addons/get/index.js";
 import { bounds } from "@/addons/bounds/index.js";
@@ -18,7 +20,7 @@ import { describe, expect, it } from "vitest";
 import * as arb from "./arbitraries.js";
 import { useSystemZone } from "./helpers.js";
 
-const yuga = base.with(bounds, customParseFormat, inputs, diff, locales, get, setters);
+const yuga = base.with(bounds, customParseFormat, inputs, diff, locales, get, setters, weeks, conversions);
 
 dayjs.extend(isoWeek);
 dayjs.extend(quarterOfYear);
@@ -107,11 +109,6 @@ const unitsOf = (instance: Types.Yuga) => ({
   quarter: instance.quarter(),
 });
 
-/**
- * The cached ISO week of an instance (see `Yuga#w`).
- */
-const cached = (instance: object) => (<{ $w?: number }>instance).$w;
-
 describe("Units", () => {
   // NOTE: 2024-05-15 is a Wednesday in ISO week 20, quarter 2.
   const wednesday = yuga(new Date(2024, 4, 15, 10, 20, 30, 40));
@@ -137,16 +134,11 @@ describe("Units", () => {
     expect(next.date()).toBe(29);
   });
 
-  it("should cache the week of each instance only", () => {
-    // NOTE: The week is cached on first read, the instances made from one compute their own.
+  it("should read the week of each instance on its own", () => {
     const sunday = yuga(new Date(2024, 4, 19));
 
-    expect(cached(sunday)).toBeUndefined();
     expect(sunday.week()).toBe(20);
-    expect(cached(sunday)).toBe(20);
     expect(sunday.week()).toBe(20);
-    expect(cached(sunday.clone())).toBeUndefined();
-    expect(cached(sunday.locale("en-gb"))).toBeUndefined();
     expect(sunday.clone().add(1, "day").week()).toBe(21);
     expect(sunday.set("date", 26).week()).toBe(21);
     expect(sunday.week(30).week()).toBe(30);
@@ -156,7 +148,6 @@ describe("Units", () => {
     const invalid = yuga(null);
 
     expect(invalid.week()).toBeNaN();
-    expect(cached(invalid)).toBeNaN();
     expect(invalid.week()).toBeNaN();
   });
 
@@ -877,7 +868,7 @@ describe("Invalid instances", () => {
           );
         }
       }
-      expect(instance.week(Number.NaN).isValid()).toBe(false);
+      expect((<Types.Yuga<"weeks">>(<unknown>instance)).week(Number.NaN).isValid()).toBe(false);
       expect(instance.quarter(Number.NaN).isValid()).toBe(false);
     }
   });

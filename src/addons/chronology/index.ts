@@ -1,5 +1,6 @@
 import { defineAddon, type yuga, type Addon } from "yugajs";
 import type { Writable } from "../../internal.js";
+import { conversions } from "yugajs/addons/conversions";
 import { locales } from "yugajs/addons/locales";
 import { format as formatAddon } from "yugajs/addons/format";
 import { dayOf, isoOf } from "./days.js";
@@ -600,7 +601,7 @@ const lunarEarliest = (id: string, year: number, index: number): number | undefi
   }
 };
 
-type Id = "chronology" | "locales" | "format";
+type Id = "chronology" | "locales" | "format" | "conversions";
 
 /**
  * Adds `chronology()` and `chronology(id)` to instances, `yuga.chronology(id?)` and the
@@ -1355,5 +1356,5 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
       ).padStart(4, "0");
     });
   },
-  [locales, formatAddon]
+  [locales, formatAddon, conversions]
 );

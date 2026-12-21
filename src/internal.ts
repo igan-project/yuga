@@ -46,12 +46,11 @@ export const wallIndex = { y: 0, M: 1, D: 2, h: 3, m: 4, s: 5, ms: 6 } as const;
 
 /**
  * An instance whose fields can be written, including the lazily built `Temporal` cache, the unit
- * fields cache (see `fieldsAt`) and the ISO week cache (see `Yuga#w`).
+ * fields cache (see `fieldsAt`).
  */
 export type Writable = yuga.Mutable & {
   $d: Temporal.ZonedDateTime | null | undefined;
   $c: number[] | undefined;
-  $w: number | undefined;
 };
 
 /**
@@ -650,8 +649,7 @@ export const wallEpoch = (
  * 1 in a leap year, 0 in a common one, for a whole year (any year, 0-99 and negative ones
  * included).
  *
- * NOTE: perf, integer arithmetic (see `weekOfYear`). It is meant for whole years, as `daysInMonth`
- * and `weekOfYear` call it: a fraction is truncated (`leapDay(2024.5)` is 1).
+ * NOTE: perf, integer arithmetic. It is meant for whole years, as `daysInMonth` calls it: a fraction is truncated (`leapDay(2024.5)` is 1).
  */
 const leapDay = (year: number): number => +(!(year & 3) && (year % 100 !== 0 || year % 400 === 0));
 
@@ -688,53 +686,6 @@ const inRange = (value: number | undefined, min: number, max: number, fallback: 
  * to 6 (`9`, `-1`, `1.5`, `NaN` and `"1"` are the default, rather than weeks that start nowhere).
  */
 export const weekStartOf = ({ weekStart }: yuga.Locale): number => inRange(weekStart, 0, 6, 0);
-
-/**
- * The days of the new year a locale's first week needs, `1` unless its `yearStart` is an integer
- * from 1 to 7 (see `weekStartOf`).
- */
-export const yearStartOf = ({ yearStart }: yuga.Locale): number => inRange(yearStart, 1, 7, 1);
-
-/**
- * The week of the year of a date, for weeks starting on `weekStart` (0 is Sunday) where the first
- * week is the first one with at least `minimalDays` days in the year (Moment.js's `w`, Day.js's
- * `weekOfYear` with its `yearStart`). ISO weeks start on Monday with 4 minimal days.
- *
- * NOTE: A week belongs to the year of its day `7 - minimalDays` (the Thursday of ISO weeks), it is
- * the week of that day in its year. Pure arithmetic on the fields, it doesn't depend on the time
- * zone. `NaN` when invalid.
- *
- * NOTE: perf, reads the fields cache once rather than through four accessors (see `wallOf`), and
- * integer arithmetic only (`| 0` on values that are never negative): a chain of float divisions and
- * rounding costs several nanoseconds a call on CPUs with a smaller out-of-order window than Apple's
- * (CI's Xeon). Invalid fields are all `NaN`.
- */
-export const weekOfYear = (instance: yuga.Yuga, weekStart: number, minimalDays: number): number => {
-  const fields = fieldsOf(instance);
-  // NOTE: In another calendar the ISO date is after the calendar's.
-  const at = hasCalendar(instance) ? 10 : 0;
-  const y = fields[at]!;
-  const M = fields[at + 1]!;
-
-  if (y !== y) return NaN;
-
-  // NOTE: perf, the days in the year are computed once.
-  const days = 365 + leapDay(y);
-  // NOTE: The days before the month in a common year are `⌊(367 × M + 5) / 12⌋` (minus 2 after
-  // February), and the day of the year (0-indexed) of that day of the week.
-  let day =
-    (((367 * M + 5) / 12) | 0) +
-    (M > 1 ? days - 367 : 0) +
-    fields[at + 2]! -
-    ((fields[7]! - weekStart + 7) % 7) +
-    6 -
-    minimalDays;
-
-  if (day < 0) day += 365 + leapDay(y - 1);
-  else if (day >= days) day -= days;
-
-  return ((day / 7) | 0) + 1;
-};
 
 /**
  * The fields cache of every invalid instance (see `fieldsAt`), shared: nothing writes to it (its

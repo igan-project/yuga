@@ -1,3 +1,5 @@
+import { weeks } from "@/addons/weeks/index.js";
+import { conversions } from "@/addons/conversions/index.js";
 import { zoneNames } from "@/addons/zone-names/index.js";
 import { get } from "@/addons/get/index.js";
 import { setters } from "@/addons/setters/index.js";
@@ -10,7 +12,7 @@ import moment from "moment";
 import { describe, expect, it, vi } from "vitest";
 import { useSystemZone } from "./helpers.js";
 
-const yuga = base.with(bounds, lenientParse, setters, get, zoneNames);
+const yuga = base.with(bounds, lenientParse, setters, get, zoneNames, conversions, weeks);
 
 dayjs.extend(utc);
 

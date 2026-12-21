@@ -7,13 +7,11 @@ import {
   isYuga,
   stringObjectValue,
   isUndefined,
-  offsetMinutes,
   systemZoneId,
   timeClip,
   toNumber,
   wallEpoch,
   wallOf,
-  weekOfYear,
   zoneIdOf,
   type Writable,
 } from "./internal.js";
@@ -54,35 +52,6 @@ const utcString = (epoch: number): string => {
   }
 
   return `${isoDate}T${pad(~~(time / 36e5))}:${pad(~~(time / 6e4) % 60)}:${pad(~~(time / 1e3) % 60)}.${pad(time % 1e3, 3)}Z`;
-};
-
-/**
- * An instance at a fixed offset (see `Yuga#utcOffset`).
- */
-const withOffset = (
-  instance: yuga.Yuga,
-  offset: number | string,
-  keepLocalTime: boolean | undefined
-): yuga.Yuga => {
-  // NOTE: The same as Day.js, the first `±HH`, `±HHmm` or `±HH:mm` of a string (anything else keeps
-  // the instance), and a number is hours when it's 16 or less in absolute value.
-  if (typeof offset === "string") {
-    const text = /[+-]\d\d(?::?\d\d)?/.exec(offset)?.[0];
-
-    if (!text) return instance;
-
-    offset = offsetMinutes(text);
-  }
-
-  offset = toNumber(offset);
-
-  // NOTE: A fixed offset is a time zone of its own ("-04:00"), so DST doesn't apply to it, and
-  // "+00:00" is UTC. An offset of a day or more (or not a number) is no time zone, an invalid
-  // instance (see `tz`).
-  return instance.tz(
-    offsetString(Math.round(Math.abs(offset) <= 16 ? offset * 60 : offset), ":"),
-    keepLocalTime
-  );
 };
 
 /**
@@ -176,7 +145,6 @@ const initialize = (
     instance.$k = chronology ?? $.calendar.id;
     instance.$d = temporal;
     instance.$c = $.calendar.fields?.(instance);
-    instance.$w = undefined;
 
     return;
   }
@@ -213,7 +181,6 @@ const initialize = (
       ? parsable
       : undefined;
   instance.$c = $.calendar.fields?.(instance, config);
-  instance.$w = undefined;
 };
 
 // NOTE: Addons add methods to `yuga.Yuga` (see `yuga.with`), which the class itself doesn't
@@ -354,14 +321,13 @@ export class Yuga {
   declare readonly minute: yuga.Yuga["minute"];
   declare readonly hour: yuga.Yuga["hour"];
   declare readonly day: yuga.Yuga["day"];
-  declare readonly week: yuga.Yuga["week"];
   declare readonly date: yuga.Yuga["date"];
   declare readonly month: yuga.Yuga["month"];
   declare readonly quarter: yuga.Yuga["quarter"];
   declare readonly year: yuga.Yuga["year"];
 
   /**
-   * NOTE: The quarter is computed on access since it is rarely used (the week is cached, see `w`).
+   * NOTE: The quarter is computed on access since it is rarely used.
    *
    * @internal
    */
@@ -370,18 +336,6 @@ export class Yuga {
     // doubles, a call into C (~2 ns). A division and a floor stay a couple of instructions.
     // `NaN` stays `NaN` when invalid.
     return Math.floor(fieldsOf(this)[1]! / 3) + 1;
-  }
-
-  /**
-   * The ISO week of the year (weeks start on Monday, the first week contains January 4th).
-   *
-   * @internal
-   */
-  get w(): number {
-    // NOTE: perf, cached on first read (luxon's `possiblyCachedWeekData`), the arithmetic costs
-    // more than a getter. It's the ISO week of the ISO date, so it holds in every locale and
-    // calendar. Every new instance starts without it, a clone too (see `clone`).
-    return ((<Writable>(<yuga.Yuga>this)).$w ??= weekOfYear(this, 1, 4));
   }
 
   // NOTE: perf, `create` builds instances with this constructor too (an epoch instead of a config):
@@ -429,8 +383,6 @@ export class Yuga {
 
   clone(): yuga.Yuga {
     // NOTE: Copying the caches skips the cascade, instances are immutable so they still match.
-    // NOTE: The week isn't copied (`$w`), it costs `clone` and `locale` a load and a store for a
-    // rare second read.
     const instance = <Writable>(
       classOf(this).create(this.$e, this.$z, this.$l, this.$k, (<Writable>(<yuga.Yuga>this)).$d)
     );
@@ -493,18 +445,10 @@ export class Yuga {
     return daysInMonth(fields[0]!, fields[1]!);
   }
 
-  utcOffset(): number;
-  utcOffset(offset: number | string, keepLocalTime?: boolean): yuga.Yuga;
-  utcOffset(offset?: number | string, keepLocalTime?: boolean): number | yuga.Yuga {
-    // NOTE: Rounded to 15 minutes the same as Day.js, `+ 0` turns the `-0` of UTC into `0`. perf, the
-    // setter is apart so the getter stays small enough for V8 to inline.
-    return isUndefined(offset)
-      ? -Math.round(-secondsOf(this) / 900) * 15 + 0
-      : withOffset(this, offset, keepLocalTime);
-  }
-
-  unix(): number {
-    return Math.floor(this.valueOf() / 1e3);
+  utcOffset(): number {
+    // NOTE: Rounded to 15 minutes the same as Day.js, `+ 0` turns the `-0` of UTC into `0`. The
+    // setter is `yugajs/addons/setters`'.
+    return -Math.round(-secondsOf(this) / 900) * 15 + 0;
   }
 
   toDate(): Date {
@@ -513,14 +457,6 @@ export class Yuga {
 
   toTemporal(): Temporal.ZonedDateTime | null {
     return this.$T;
-  }
-
-  toInstant(): Temporal.Instant | null {
-    return this.$v ? Temporal.Instant.fromEpochMilliseconds(this.$e) : null;
-  }
-
-  toPlainDate(): Temporal.PlainDate | null {
-    return this.$v ? new Temporal.PlainDate(this.y, this.M + 1, this.D) : null;
   }
 
   valueOf(): number {
@@ -560,13 +496,21 @@ prototype.$isYugaClass = true;
 
 // NOTE: How `console.log` and `util.inspect` print instances in Node.js (`Yuga<2024-05-15T10:20:30.040-04:00
 // America/New_York>`), assigned here since the key isn't a `unique symbol` TypeScript can declare.
-(<Record<symbol, unknown>>prototype)[Symbol.for("nodejs.util.inspect.custom")] = function (
-  this: yuga.Yuga
-) {
-  const [y, M, D, h, m, s, ms] = fieldsOf(this);
+// Development only, in production builds `console.log` shows the raw object. A `process` that isn't
+// there (a browser without a bundler's replacement of `process.env.NODE_ENV`) is development.
+try {
+  if (
+    // @ts-expect-error `noPropertyAccessFromIndexSignature` asks for one.
+    process.env.NODE_ENV !== "production"
+  )
+    (<Record<symbol, unknown>>prototype)[Symbol.for("nodejs.util.inspect.custom")] = function (
+      this: yuga.Yuga
+    ) {
+      const [y, M, D, h, m, s, ms] = fieldsOf(this);
 
-  return `Yuga<${this.$v ? `${isoYear(y!)}-${pad(M! + 1)}-${pad(D!)}T${pad(h!)}:${pad(m!)}:${pad(s!)}.${pad(ms!, 3)}${offsetString(this.utcOffset(), ":")}` : "Invalid Date"} ${this.tz()}>`;
-};
+      return `Yuga<${this.$v ? `${isoYear(y!)}-${pad(M! + 1)}-${pad(D!)}T${pad(h!)}:${pad(m!)}:${pad(s!)}.${pad(ms!, 3)}${offsetString(this.utcOffset(), ":")}` : "Invalid Date"} ${this.tz()}>`;
+    };
+} catch {}
 
 prototype.millisecond = function (this: yuga.Yuga) {
   return fieldsOf(this)[6];
@@ -583,9 +527,6 @@ prototype.hour = function (this: yuga.Yuga) {
 prototype.day = function (this: yuga.Yuga) {
   return fieldsOf(this)[7];
 } as typeof prototype.day;
-prototype.week = function (this: yuga.Yuga) {
-  return this.w;
-} as typeof prototype.week;
 prototype.date = function (this: yuga.Yuga) {
   return fieldsOf(this)[2];
 } as typeof prototype.date;
@@ -927,16 +868,6 @@ declare namespace yuga {
 
     day(): number;
 
-    /**
-     * Get the ISO week of the year (weeks start on Monday, the first week contains January 4th).
-     *
-     * NOTE: Not Day.js's `weekOfYear`, which is the week of the locale
-     * (`dayjs("2023-01-01").week()` is 1, `yuga("2023-01-01").week()` is 52). With
-     * `yugajs/addons/weeks`, `format("w")` is the locale's week while `week()` stays the ISO week,
-     * the same as `format("W")`.
-     */
-    week(): number;
-
     date(): number;
 
     month(): number;
@@ -1039,25 +970,6 @@ declare namespace yuga {
      * NOTE: `NaN` when invalid.
      */
     utcOffset(): number;
-    /**
-     * The same moment in a fixed offset from UTC, DST doesn't apply to it.
-     *
-     * @example
-     *   yuga("2024-05-15T10:00:00Z").utcOffset(-240).hour(); // 6
-     *
-     * @param offset - Minutes (`-240`), hours when 16 or less in absolute value (`-4`), or a string
-     *   (`"-04:00"`, `"+0530"`, an unparsable one returns the same instance). `0` is `utc()`. An
-     *   offset of a day or more, or one that isn't a number (`NaN`), is an invalid instance.
-     * @param keepLocalTime - Keep the wall clock rather than the moment.
-     */
-    utcOffset(offset: number | string, keepLocalTime?: boolean): Yuga<Ids>;
-
-    /**
-     * Get the number of seconds since the Unix Epoch, floored.
-     *
-     * NOTE: Equivalent to `Math.floor(yuga().valueOf() / 1000)`.
-     */
-    unix(): number;
 
     /**
      * Formats to a Date class equivalent value of the class.
@@ -1070,16 +982,6 @@ declare namespace yuga {
      * NOTE: The same object as `$T`, built once. `null` when invalid.
      */
     toTemporal(): Temporal.ZonedDateTime | null;
-
-    /**
-     * The `Temporal.Instant` of the instance, `null` when invalid.
-     */
-    toInstant(): Temporal.Instant | null;
-
-    /**
-     * The `Temporal.PlainDate` of the instance's date in its time zone, `null` when invalid.
-     */
-    toPlainDate(): Temporal.PlainDate | null;
 
     /**
      * Get the number of milliseconds since the Unix Epoch of the Yuga class.
@@ -1134,8 +1036,6 @@ declare namespace yuga {
      */
     export type Valid<Ids extends string = never> = {
       toTemporal(): Temporal.ZonedDateTime;
-      toInstant(): Temporal.Instant;
-      toPlainDate(): Temporal.PlainDate;
       toJSON(): string;
       // NOTE: The overrides first: they are the overloads a call tries first.
     } & Kinds<Ids, "Valid"> &

@@ -1,3 +1,5 @@
+import { weeks } from "@/addons/weeks/index.js";
+import { conversions } from "@/addons/conversions/index.js";
 import { bounds } from "@/addons/bounds/index.js";
 import { diff } from "@/addons/diff/index.js";
 import { format as formatAddon } from "@/addons/format/index.js";
@@ -38,7 +40,7 @@ const node = Boolean(
   (<{ process?: { versions?: { node?: string } } }>globalThis).process?.versions?.node
 );
 
-const yuga = base.with(customParseFormat, inputs, diff, locales, bounds);
+const yuga = base.with(customParseFormat, inputs, diff, locales, bounds, conversions, weeks);
 
 // NOTE: `customParseFormat` is the Day.js plugin yuga's format parsing follows.
 dayjs.extend(customParseFormatPlugin);
@@ -61,11 +63,11 @@ const inspect = (value: unknown): string =>
  * Temporal. `TZ` is "America/New_York" (see `vitest.config.ts`), the nightly run sets others.
  */
 describe("Factory", () => {
-  it("should read the week and the quarter on a factory with no addon", () => {
+  it("should read the quarter, not the week, on a factory with no addon", () => {
     const date = base("2024-05-15 10:20");
 
-    expect(date.week()).toBe(20);
     expect(date.quarter()).toBe(2);
+    expect((<{ week?: unknown }>(<unknown>date)).week).toBeUndefined();
   });
 
   describe("Options", () => {
@@ -1418,7 +1420,7 @@ describe("Inspect", () => {
   });
 
   it("should not be an own property", () => {
-    expect(Object.keys(yuga())).toEqual(["$e", "$z", "$l", "$k", "$d", "$c", "$w"]);
+    expect(Object.keys(yuga())).toEqual(["$e", "$z", "$l", "$k", "$d", "$c"]);
   });
 });
 

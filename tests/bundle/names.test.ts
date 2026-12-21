@@ -87,7 +87,7 @@ describe("Names the minifier keeps", () => {
     ).toEqual(["locale", "Ls", "locales", "en"].toSorted());
     expect(Object.keys(yuga.with(locales).en)).toEqual(["name", "weekdays", "months", "ordinal"]);
     expect(Object.keys(yuga.tz)).toEqual(["guess", "setDefault"]);
-    expect(Object.keys(instance)).toEqual(["$e", "$z", "$l", "$k", "$d", "$c", "$w"]);
+    expect(Object.keys(instance)).toEqual(["$e", "$z", "$l", "$k", "$d", "$c"]);
     expect([
       instance.y,
       instance.M,

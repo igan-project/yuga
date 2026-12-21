@@ -1,9 +1,10 @@
+import { weeks } from "@/addons/weeks/index.js";
 import { setters } from "@/addons/setters/index.js";
 import { duration } from "@/addons/duration/index.js";
 import { yuga as base } from "@/index.js";
 import { describe, expect, it } from "vitest";
 
-const yuga = base.with(setters);
+const yuga = base.with(setters, weeks);
 const at = (text: string) => yuga.utc(text);
 
 describe("Setters addon", () => {

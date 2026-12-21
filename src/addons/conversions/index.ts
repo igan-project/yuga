@@ -1,0 +1,61 @@
+import { defineAddon, type yuga, type Addon } from "yugajs";
+
+declare module "yugajs" {
+  export namespace yuga {
+    /**
+     * What the conversions addon adds to the types of a factory that has it.
+     */
+    export interface AddonKinds<Ids extends string> {
+      conversions: {
+        Yuga: {
+          /**
+           * Get the number of seconds since the Unix Epoch, floored.
+           *
+           * NOTE: Equivalent to `Math.floor(yuga().valueOf() / 1000)`. `NaN` when invalid.
+           */
+          unix(): number;
+
+          /**
+           * The `Temporal.Instant` of the instance, `null` when invalid.
+           */
+          toInstant(): Temporal.Instant | null;
+
+          /**
+           * The `Temporal.PlainDate` of the instance's date in its time zone, `null` when invalid.
+           */
+          toPlainDate(): Temporal.PlainDate | null;
+        };
+        Valid: {
+          toInstant(): Temporal.Instant;
+          toPlainDate(): Temporal.PlainDate;
+        };
+      };
+    }
+  }
+}
+
+/**
+ * Adds `unix()`, `toInstant()` and `toPlainDate()`: an instance as Unix seconds, a
+ * `Temporal.Instant` and a `Temporal.PlainDate`. `yugajs/addons/conversions`.
+ *
+ * NOTE: Without it, `valueOf()` is the epoch milliseconds, `toTemporal()` the
+ * `Temporal.ZonedDateTime` (`toInstant()` is `toTemporal()?.toInstant()`, `toPlainDate()` is
+ * `toTemporal()?.toPlainDate()`) and `yuga.unix(seconds)` is in core.
+ */
+export const conversions: Addon<undefined, "conversions"> = defineAddon<undefined, "conversions">(
+  (_, Class) => {
+    const prototype = <yuga.Mutable<"conversions">>Class.prototype;
+
+    prototype.unix = function (this: yuga.Yuga) {
+      return Math.floor(this.valueOf() / 1e3);
+    };
+
+    prototype.toInstant = function (this: yuga.Yuga) {
+      return this.$v ? Temporal.Instant.fromEpochMilliseconds(this.$e) : null;
+    } as yuga.Yuga<"conversions">["toInstant"];
+
+    prototype.toPlainDate = function (this: yuga.Yuga) {
+      return this.$v ? new Temporal.PlainDate(this.y, this.M + 1, this.D) : null;
+    } as yuga.Yuga<"conversions">["toPlainDate"];
+  }
+);

@@ -1,3 +1,4 @@
+import { weeks } from "@/addons/weeks/index.js";
 import { zoneNames } from "@/addons/zone-names/index.js";
 import { get } from "@/addons/get/index.js";
 import { setters } from "@/addons/setters/index.js";
@@ -36,7 +37,7 @@ const yuga = base.with(
   get,
   setters,
   zoneNames
-);
+, weeks);
 
 dayjs.extend(jalaliday);
 

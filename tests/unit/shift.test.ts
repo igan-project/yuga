@@ -799,18 +799,16 @@ describe("Installing", () => {
     expect(value.unshift().year()).toBe(2024);
   });
 
-  it("should work without weeks and chronology", () => {
+  it("should install the weeks it needs, without chronology", () => {
     const lib = fresh(["shift"]);
     const value = lib.shifted("2024-08-12", { year: "08-01", week: 1 }, { zone: "UTC" });
 
     expect(value.week()).toBe(3);
     expect(value.format("w [W]")).toBe("3 W");
-    expect(lib("2024-08-12").format("w")).toBe("w");
+    expect(lib("2024-08-12").format("w")).toBe("33");
     expect(value.startOf("week").toISOString()).toBe("2024-08-12T00:00:00.000Z");
-    expect((<Record<string, unknown>>(<unknown>value))["isoWeek"]).toBeUndefined();
-    expect(lib("2024-08-12").week()).toBe(
-      lib("2024-08-12").isoWeek?.() ?? lib("2024-08-12").week()
-    );
+    expect(value.isoWeek()).toBe(33);
+    expect(lib("2024-08-12").week()).toBe(lib("2024-08-12").isoWeek());
   });
 
   it("should not shift the factory it was installed on, and shift each factory on its own", () => {
