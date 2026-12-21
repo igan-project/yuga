@@ -6677,7 +6677,7 @@ describe("humanize in the language packs (#491)", () => {
     "FREQ=YEARLY;BYMONTH=3",
     "FREQ=WEEKLY;INTERVAL=2",
     "FREQ=DAILY;COUNT=10",
-    "FREQ=DAILY;UNTIL=20250301T000000Z",
+    "FREQ=DAILY;UNTIL=20250228",
   ];
   // NOTE: The rule is read as English in `en`, built in, and the others register their pack.
   const expected: Record<string, string[]> = {

@@ -1056,6 +1056,16 @@ describe("locale.load, the word packs of a language", () => {
   it("should find the pack by the tag's likely subtags: zh-TW is Traditional, zh-CN is Simplified", async () => {
     const intl = base.with(localesAddon);
 
+    registerPacks("test-a", async () => ({
+      default: {
+        "zh-Hant": pack("packA", "a-hant"),
+        zh: pack("packA", "a-zh"),
+        no: pack("packA", "a-no"),
+        pt: pack("packA", "a-pt"),
+      },
+    }));
+    registerPacks("test-b", async () => ({ default: { pt: pack("packB", "b-pt") } }));
+
     await intl.locale.load("zh-TW");
     expect(locales["zh-tw"]).toMatchObject({ packA: "a-hant" });
     expect(locales["zh-hant"]).toMatchObject({ packA: "a-hant" });
