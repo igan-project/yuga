@@ -567,6 +567,15 @@ prototype.year = function (this: yuga.Yuga) {
   return fieldsOf(this)[0];
 } as never;
 
+// NOTE: A value that can't be read (a revoked proxy, a trap that throws) is no `Date`.
+const isDate = (value: unknown): boolean => {
+  try {
+    return value instanceof Date;
+  } catch {
+    return false;
+  }
+};
+
 // NOTE: The class of each factory, so `with` can read the addons of a factory it's given.
 const classes = new WeakMap<object, typeof Yuga>();
 
@@ -598,8 +607,8 @@ const make = (Class: typeof Yuga, parent?: typeof Yuga): yuga.Factory => {
     $.parse === coreParse && $.zone === coreZone
       ? typeof parsable === "number"
         ? timeClip(parsable)
-        : parsable instanceof Date
-          ? parsable.getTime()
+        : isDate(parsable)
+          ? (<Date>parsable).getTime()
           : isUndefined(parsable)
             ? Date.now()
             : undefined
@@ -624,14 +633,29 @@ const make = (Class: typeof Yuga, parent?: typeof Yuga): yuga.Factory => {
     preset: string | yuga.Locale | boolean | undefined,
     strict: boolean | undefined,
     utc?: boolean
-  ): yuga.Yuga =>
-    new Class({
-      parsable,
-      format: template,
-      locale: typeof preset === "boolean" ? undefined : preset,
-      strict: preset === true || strict,
-      utc,
-    });
+  ): yuga.Yuga => {
+    // NOTE: An object that can't be read (a revoked proxy, a trap that throws) is invalid, never a
+    // throw. A string or a number is not read.
+    if (typeof parsable === "object" || typeof parsable === "function") {
+      try {
+        Object.getPrototypeOf(parsable);
+      } catch {
+        return yuga(Number.NaN);
+      }
+    }
+
+    // NOTE: A factory given to a factory combines them, see `with`. Only here, a number and a
+    // `Date` never get this far (perf).
+    return typeof parsable === "function" && classes.has(parsable)
+      ? <never>yuga.with(<never>parsable)
+      : new Class({
+          parsable,
+          format: template,
+          locale: typeof preset === "boolean" ? undefined : preset,
+          strict: preset === true || strict,
+          utc,
+        });
+  };
 
   const yuga = <yuga.Factory>(
     ((
@@ -640,12 +664,10 @@ const make = (Class: typeof Yuga, parent?: typeof Yuga): yuga.Factory => {
       preset?: string | yuga.Locale | boolean,
       strict?: boolean
     ): yuga.Yuga =>
-      classes.has(<object>parsable)
-        ? <never>yuga.with(<never>parsable)
-        : typeof options === "object" && !Array.isArray(options)
-          ? new Class({ ...options, parsable })
-          : ((isUndefined(options) && isUndefined(preset) ? plain(parsable) : undefined) ??
-            build(parsable, options, preset, strict)))
+      typeof options === "object" && !Array.isArray(options)
+        ? new Class({ ...options, parsable })
+        : ((isUndefined(options) && isUndefined(preset) ? plain(parsable) : undefined) ??
+          build(parsable, options, preset, strict)))
   );
 
   // NOTE: A factory made by `with` finds the members `augment` adds to the root one, its own win.
@@ -1219,7 +1241,9 @@ declare namespace yuga {
      * @example
      *   const both = yuga.with(format)(yuga.with(isLeapYear));
      */
-    <F extends { readonly [isFactory]: true }>(factory: F): Factory<Ids | FactoryIds<F>>;
+    <F extends { readonly [isFactory]: true }>(
+      factory: 0 extends 1 & F ? never : F
+    ): Factory<Ids | FactoryIds<F>>;
     /**
      * Create an instance from a string in a format (Day.js's `customParseFormat`), and optionally
      * in a locale (for the names of months and weekdays, and the instance's locale).

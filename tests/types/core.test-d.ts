@@ -597,3 +597,10 @@ export function generic<T extends Date | string>(value: T) {
 // @ts-expect-error -- unknown is no parsable.
 export const unknownDay = yuga(<unknown>1);
 export const factoryOfFactory: yuga.Factory<"format"> = yuga(yuga.with(formatAddon));
+
+// `any` and `never` are parsed (an instance), a JSON date used with a factory that has addons too.
+const json: { date: any } = { date: "2024-05-15" };
+export const anyDay: Yuga = yuga(json.date);
+export const neverDay: Yuga = yuga(<never>json.date);
+export const anyFormatted: string = combinedA(json.date).format("YYYY");
+export const anyWithAddon: boolean = combinedB(json.date).isLeapYear();
