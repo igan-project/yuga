@@ -1,4 +1,4 @@
-import { dirname, relative, resolve } from "node:path";
+import nodePath, { dirname, relative, resolve, win32 } from "node:path";
 
 /**
  * One plugin that a `dayjs.extend(...)` call installs, found by the transform.
@@ -27,6 +27,7 @@ export interface Install {
   skipped?: string;
 }
 
+const driveOf = /^[A-Za-z]:[\\/]/;
 const tsFile = /\.[cm]?tsx?$/;
 
 /**
@@ -38,34 +39,70 @@ export const defaultModule = (file: string): string =>
 
 /**
  * The import path of `module` from `from`: relative, with no extension for TypeScript (a `.js`
- * module keeps its extension, Node.js ESM needs it).
+ * module keeps its extension, Node.js ESM needs it). A `.mts` module is `.mjs` and a `.cts` one
+ * `.cjs`, and a JavaScript importer of a `.ts` module uses `.js` (TypeScript's `node16` style).
+ * Across Windows drives there is no relative path: the result is the absolute path, which
+ * `isAbsoluteSpecifier` tells. Windows paths (`C:\p\a.ts`) are read as such on any platform.
  */
 export const specifierOf = (from: string, module: string): string => {
-  const path = relative(dirname(resolve(from)), resolve(module))
-    .replaceAll("\\", "/")
-    .replace(tsFile, "");
-  return path.startsWith(".") ? path : `./${path}`;
+  const path = driveOf.test(from) || driveOf.test(module) ? win32 : nodePath;
+  const relation = path.relative(path.dirname(path.resolve(from)), path.resolve(module));
+  const slashed = relation.replaceAll("\\", "/");
+  const extension = /\.(?<kind>[cm]?)tsx?$/.exec(slashed)?.groups?.["kind"];
+  const javascript = /\.[cm]?jsx?$/.test(from);
+  const specifier =
+    extension === undefined
+      ? slashed
+      : slashed.replace(tsFile, extension === "" && !javascript ? "" : `.${extension}js`);
+  return isAbsoluteSpecifier(specifier) || specifier.startsWith(".") ? specifier : `./${specifier}`;
 };
 
 /**
- * The source of the module: `export const yuga = base.with(a, b).with(c, config)`, the addons in
- * the order they were installed, each once, one `with` for a run of addons and one for each
- * config.
+ * Whether a specifier of `specifierOf` is an absolute path (`/p/yuga`, `D:/p/yuga`), not relative.
  */
-export const buildModule = (installs: readonly Install[]): string => {
-  const names = new Set<string>();
+export const isAbsoluteSpecifier = (specifier: string): boolean =>
+  /^(?:[A-Za-z]:|\/)/.test(specifier);
+
+const oneLine = (text: string): string => text.replaceAll(/\s+/g, " ");
+
+/**
+ * The source of the module and what it couldn't carry over: `export const yuga = base.with(a,
+ * b).with(c, config)`, the addons in the order they were installed, each once, one `with` for a run
+ * of addons and one for each config.
+ *
+ * An addon installed twice keeps its first config. A later one with another config is dropped with
+ * a `// TODO(yuga):` line in the module and a finding (the same source text is no conflict).
+ *
+ * @param module - The module file, the paths in the TODOs are relative to it.
+ */
+export const buildModule = (
+  installs: readonly Install[],
+  module: string
+): { source: string; findings: string[] } => {
+  const kept = new Map<string, string | undefined>();
   const calls: string[][] = [];
   let run: string[] = [];
   const todos: string[] = [];
+  const findings: string[] = [];
+  const todo = (text: string): void => {
+    todos.push(`// TODO(yuga): ${text}`);
+    findings.push(text);
+  };
   for (const { addon, config, skipped, file, line } of installs) {
+    const place = `${relative(dirname(resolve(module)), resolve(file)).replaceAll("\\", "/")}:${line}`;
     if (addon === undefined) {
-      todos.push(`// TODO(yuga): ${skipped!} (${file}:${line}) has no addon here, port it.`);
+      todos.push(`// TODO(yuga): ${skipped!} (${place}) has no addon here, port it.`);
       continue;
     }
-    if (names.has(addon)) {
+    if (kept.has(addon)) {
+      if (config !== undefined && oneLine(config) !== oneLine(kept.get(addon) ?? "")) {
+        todo(
+          `the config of ${addon} at ${place} was dropped, the module keeps the first one: \`${oneLine(config)}\``
+        );
+      }
       continue;
     }
-    names.add(addon);
+    kept.set(addon, config);
     if (config === undefined) {
       run.push(addon);
     } else {
@@ -79,8 +116,11 @@ export const buildModule = (installs: readonly Install[]): string => {
     .map((args) => `.with(${args.join(", ")})`)
     .join("");
   const imports = [`import { yuga as base } from "yugajs";`];
-  if (names.size > 0) {
-    imports.push(`import { ${[...names].toSorted().join(", ")} } from "yugajs/addons";`);
+  if (kept.size > 0) {
+    imports.push(`import { ${[...kept.keys()].toSorted().join(", ")} } from "yugajs/addons";`);
   }
-  return `${imports.join("\n")}\n\n${todos.map((todo) => `${todo}\n`).join("")}export const yuga = base${chain};\n`;
+  return {
+    source: `${imports.join("\n")}\n\n${todos.map((line) => `${line}\n`).join("")}export const yuga = base${chain};\n`,
+    findings,
+  };
 };

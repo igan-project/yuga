@@ -10,7 +10,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
-import { afterAll, describe, expect, test } from "vitest";
+import { afterAll, describe, expect, test, vi } from "vitest";
 
 const cli = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
 const folder = mkdtempSync(`${tmpdir()}/yugajs-codemod-`);
@@ -90,6 +90,22 @@ describe("cli", () => {
     // Running again changes nothing.
     expect(yugaCodemod(folder).stdout).toContain("Changed 0 files, 2 unchanged, 0 failed.");
     expect(readFileSync(`${folder}/src/a.ts`, "utf8")).toBe(output);
+  });
+
+  test("the bin is a thin wrapper of main, which sets the exit code", async () => {
+    const argv = process.argv;
+    const exitCode = process.exitCode;
+    process.argv = [process.execPath, cli, "--help"];
+    const write = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+    try {
+      await import("../src/cli.ts");
+      expect(process.exitCode).toBe(0);
+      expect(write).toHaveBeenCalledWith(expect.stringContaining("Usage: yugajs-codemod"));
+    } finally {
+      write.mockRestore();
+      process.argv = argv;
+      process.exitCode = exitCode;
+    }
   });
 
   test("runs through a symlink, as a bin does", () => {

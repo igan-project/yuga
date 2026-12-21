@@ -40,7 +40,9 @@ export const yuga = base.with(duration, inputs).with(relativeTime, { thresholds:
   gets its own `with`. The original `extend` calls are removed.
 - Every `dayjs` import and `require` in every file is rewritten to import `yuga` from the module,
   with a path computed per file (`./yuga`, `../yuga`). A TypeScript module is imported without
-  the extension, a `.js` one with it (Node.js ESM needs it). Types still come from `yugajs`.
+  the extension, a `.js` one with it (Node.js ESM needs it), a `.mts` one as `.mjs` and a `.cts`
+  one as `.cjs`. A `.js`, `.cjs` or `.mjs` file imports a `.ts` module as `./yuga.js`. Across
+  Windows drives the path is absolute, with a TODO. Types still come from `yugajs`.
 - An `extend` in a block (a condition, a function) is unconditional in the module, with a
   `TODO(yuga)` where it was.
 - An unsupported, unofficial or custom plugin can't be moved, the module gets a `// TODO(yuga):`
@@ -64,8 +66,6 @@ your `package.json`: remove `dayjs` and add `yugajs` yourself.
 
 | Day.js                                                                                                     | yugajs                                                                             |
 | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| Day.js                                                                                                     | yugajs                                                                             |
-| ---------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------    |
 | `import dayjs from "dayjs"` (any local name, `dayjs/esm`, `import * as`), `const dayjs = require("dayjs")` | `import { yuga } from "./yuga"` (the configured module), references renamed `yuga` |
 | a name conflict (`yuga` is already a binding)                                                              | `import { yuga as dayjs } from "./yuga"`, references stay                          |
 | `dayjs.isDayjs(x)`                                                                                         | `yuga.isYuga(x)`                                                                   |
@@ -92,7 +92,9 @@ Built from `src/mapping.ts`, which covers every official Day.js plugin:
 - Unsupported, left as they are with a TODO: `badMutable`, `devHelper`, `isMoment`, `pluralGetSet`
   (use the singular methods: `minutes()` is `minute()`).
 
-Plugins that map to the same addon are installed once. A plugin that isn't an official one (your own, or from npm) can't be moved to the module: Day.js
+Plugins that map to the same addon are installed once, with the first config: a later config that
+differs is dropped, with a `// TODO(yuga):` line in the module and a line in the run's summary. A
+plugin that isn't an official one (your own, or from npm) can't be moved to the module: Day.js
 plugins reach into `$d` and `$utils`, which yuga doesn't have, so they have to be ported to an addon
 (`defineAddon`) and added to `with` by hand. The module has a TODO for each.
 
@@ -112,9 +114,11 @@ a static pattern can find:
   `localeData().longDateFormat(...)`, `updateLocale(...)`.
 - `dayjs(10n)`: a BigInt needs the `inputs` addon, and is invalid without it.
 - Day.js internals: `.$d`, `.$L`, `.$u`, `.$utils`...
-- `extend` in a block (now unconditional); `extend` of an unsupported, unofficial or custom plugin; a config passed to `extend`
-  (`relativeTime`'s options); a locale object import (`import fr from "dayjs/locale/fr"`); a plugin
-  binding used outside `extend`; a type with no yuga equivalent (`PluginFunc`, `OptionType`).
+- `extend` in a block or after a braceless `if` (now unconditional); `extend` of an unsupported,
+  unofficial or custom plugin; a config passed to `extend` (`relativeTime`'s options); an `extend`
+  in an expression, which stays (yuga has no `extend`); a locale object import
+  (`import fr from "dayjs/locale/fr"`); a plugin binding used outside `extend`; a type with no yuga
+  equivalent (`PluginFunc`, `OptionType`).
 - `require("dayjs")`: yugajs is ESM only, `require("yugajs")` needs Node.js 22.12 or later.
 
 A comment is added once: running the codemod again changes nothing.
@@ -126,12 +130,16 @@ A comment is added once: running the codemod again changes nothing.
 - `import dayjs = require("dayjs")` is flagged, not rewritten. `import dayjs from "dayjs"` inside a
   `declare module` or a re-export (`export { default } from "dayjs"`) isn't handled.
 - Code that passes `dayjs` itself around (`const d = dayjs; d.extend(...)`) isn't followed.
-- `extend` calls that aren't statements of a file or a block (`if (x) dayjs.extend(p);`, an arrow
-  function body) stay as they are.
+- An `extend` that is a statement of a file, a block, a `case`, a namespace or a static block is
+  removed. As the body of a braceless `if`, loop or label it is replaced by `{}`. Inside an
+  expression (`x && dayjs.extend(p)`, an arrow function body, `export default dayjs.extend(p)`) it
+  can't be removed, its value is used: it stays as `yuga.extend(p)`, which doesn't exist, with a
+  TODO.
 - The module is ESM, even in a CommonJS project (yugajs is ESM only); a `require` file gets
-  `require("./yuga")`, which needs Node.js 22.12 or later, or `.mjs` and `import`.
-- Files are read twice (once for the `extend` calls, once to rewrite), the module is written after
-  the rewrite.
+  `require("./yuga.js")`, which needs Node.js 22.12 or later, or `.mjs` and `import`.
+- Files are read twice (once for the `extend` calls, once to rewrite), the module is written before
+  the rewrite: a module path that is a directory, or that can't be written, stops the run with
+  nothing changed.
 - The output keeps your formatting where it can, but new import lines are in recast's style: run your
   formatter after it.
 - Locale names that aren't a BCP 47 tag (Day.js's `x-pseudo`) have no yuga locale.

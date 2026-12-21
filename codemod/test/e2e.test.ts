@@ -80,7 +80,7 @@ describe("end to end", () => {
     symlinkSync(fileURLToPath(new URL("../../", import.meta.url)), `${folder}node_modules/yugajs`);
     writeFileSync(`${folder}original.mjs`, snippet);
     writeFileSync(`${folder}migrated.mjs`, output!);
-    writeFileSync(`${folder}yuga.mjs`, buildModule(collect));
+    writeFileSync(`${folder}yuga.mjs`, buildModule(collect, `${folder}yuga.mjs`).source);
 
     const expected = execute(`${folder}original.mjs`);
     expect(JSON.parse(expected)).toMatchObject({ hours: 1.5, week: 20 });

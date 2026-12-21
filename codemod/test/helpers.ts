@@ -57,7 +57,7 @@ export const moduleOf = (...files: [string, string][]): string => {
   for (const [path, source] of files) {
     run(source, path, { collect });
   }
-  return buildModule(collect);
+  return buildModule(collect, "yuga.ts").source;
 };
 
 /**

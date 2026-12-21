@@ -1,6 +1,12 @@
 import { describe, expect, test } from "vitest";
 import { plugins } from "../src/mapping.ts";
-import { buildModule, defaultModule, specifierOf, type Install } from "../src/module.ts";
+import {
+  buildModule,
+  defaultModule,
+  isAbsoluteSpecifier,
+  specifierOf,
+  type Install,
+} from "../src/module.ts";
 import { code, migrate, moduleOf, run } from "./helpers.ts";
 
 const todos = (output: string): string[] =>
@@ -876,7 +882,7 @@ export const f = (d: Dayjs) => dayjs(d);
   test("require, nested require and re-exports use the module", () => {
     const module = { module: "src/yuga.ts" };
     expect(migrate(`const dayjs = require("dayjs");\ndayjs();\n`, "src/a.js", module)).toContain(
-      `const yuga = require("./yuga").yuga;`
+      `const yuga = require("./yuga.js").yuga;`
     );
     expect(
       migrate(
@@ -884,7 +890,7 @@ export const f = (d: Dayjs) => dayjs(d);
         "src/a.js",
         module
       )
-    ).toContain(`require("./yuga").yuga`);
+    ).toContain(`require("./yuga.js").yuga`);
     expect(migrate(`export { default } from "dayjs";\n`, "src/a.ts", module)).toBe(
       `export { yuga as default } from "./yuga";\n`
     );
@@ -1027,8 +1033,218 @@ export const yuga = base;
       },
       { file: "a.ts", line: 4, conditional: false, addon: "duration" },
     ];
-    expect(buildModule(installs)).toContain(
+    expect(buildModule(installs, "/p/yuga.ts").source).toContain(
       "export const yuga = base.with(weeks).with(relativeTime, {}).with(duration);"
     );
+  });
+});
+
+const install = (line: number, addon: string, config?: string, file = "/p/src/a.ts"): Install => ({
+  file,
+  line,
+  conditional: false,
+  addon,
+  ...(config === undefined ? {} : { config }),
+});
+
+describe("the module's conflicts and paths", () => {
+  test("a second config of an addon is dropped with a TODO and a finding, the first is kept", () => {
+    const { source, findings } = buildModule(
+      [
+        install(1, "relativeTime", "{ rounding: Math.floor }"),
+        install(2, "relativeTime", "{\n  rounding: Math.ceil,\n}", "/p/src/lib/b.ts"),
+        install(3, "relativeTime", "{ rounding: Math.floor }"),
+      ],
+      "/p/src/yuga.ts"
+    );
+    expect(source).toContain(
+      "export const yuga = base.with(relativeTime, { rounding: Math.floor });"
+    );
+    expect(source).toContain(
+      "// TODO(yuga): the config of relativeTime at lib/b.ts:2 was dropped, the module keeps the first one: `{ rounding: Math.ceil, }`\n"
+    );
+    expect(source.split("TODO(yuga)")).toHaveLength(2);
+    expect(findings).toEqual([
+      "the config of relativeTime at lib/b.ts:2 was dropped, the module keeps the first one: `{ rounding: Math.ceil, }`",
+    ]);
+  });
+
+  test("a config after an install with none is dropped too, none after a config is not", () => {
+    const first = buildModule(
+      [install(1, "relativeTime"), install(2, "relativeTime", "{ a: 1 }")],
+      "/p/src/yuga.ts"
+    );
+    expect(first.source).toContain("base.with(relativeTime);");
+    expect(first.findings).toEqual([
+      "the config of relativeTime at a.ts:2 was dropped, the module keeps the first one: `{ a: 1 }`",
+    ]);
+    const second = buildModule(
+      [install(1, "relativeTime", "{ a: 1 }"), install(2, "relativeTime")],
+      "/p/src/yuga.ts"
+    );
+    expect(second.findings).toEqual([]);
+    expect(second.source).not.toContain("TODO");
+  });
+
+  test("the TODOs of the module use paths relative to the module, never absolute ones", () => {
+    const collect: Install[] = [];
+    run(
+      `import dayjs from "dayjs";\nimport weird from "weird";\ndayjs.extend(weird, { a: 1 });\n`,
+      "/p/src/deep/a.ts",
+      { module: "/p/src/yuga.ts", collect }
+    );
+    const { source } = buildModule(collect, "/p/src/yuga.ts");
+    expect(source).toContain(
+      "// TODO(yuga): the plugin `weird` with the config `{ a: 1 }` (deep/a.ts:3) has no addon here, port it."
+    );
+    expect(source).not.toContain("/p/");
+  });
+
+  test("an unsupported plugin with a config says so in the module", () => {
+    const { source } = buildModule(
+      [
+        {
+          file: "/p/a.ts",
+          line: 4,
+          conditional: false,
+          skipped: "dayjs/plugin/badMutable with the config `{}`",
+        },
+      ],
+      "/p/yuga.ts"
+    );
+    expect(source).toContain("(a.ts:4) has no addon here");
+    const collect: Install[] = [];
+    run(
+      `import dayjs from "dayjs";\nimport badMutable from "dayjs/plugin/badMutable";\ndayjs.extend(badMutable, { a: 1 });\n`,
+      "a.ts",
+      { module: "yuga.ts", collect }
+    );
+    expect(collect[0]?.skipped).toBe("dayjs/plugin/badMutable with the config `{ a: 1 }`");
+  });
+
+  test("a .mts module is imported as .mjs and a .cts one as .cjs", () => {
+    expect(specifierOf("/p/src/a.ts", "/p/src/yuga.mts")).toBe("./yuga.mjs");
+    expect(specifierOf("/p/src/a.mts", "/p/src/yuga.mts")).toBe("./yuga.mjs");
+    expect(specifierOf("/p/src/a.ts", "/p/src/yuga.cts")).toBe("./yuga.cjs");
+    expect(specifierOf("/p/src/a.cjs", "/p/src/lib/yuga.cts")).toBe("./lib/yuga.cjs");
+  });
+
+  test("a JavaScript importer of a .ts module imports .js, a TypeScript one no extension", () => {
+    expect(specifierOf("/p/src/a.js", "/p/src/yuga.ts")).toBe("./yuga.js");
+    expect(specifierOf("/p/src/a.cjs", "/p/src/yuga.ts")).toBe("./yuga.js");
+    expect(specifierOf("/p/src/a.mjs", "/p/src/yuga.tsx")).toBe("./yuga.js");
+    expect(specifierOf("/p/src/a.tsx", "/p/src/yuga.ts")).toBe("./yuga");
+    expect(specifierOf("/p/src/a.js", "/p/src/yuga.mjs")).toBe("./yuga.mjs");
+  });
+
+  test("a path across Windows drives is absolute, with a finding", () => {
+    expect(specifierOf("C:\\p\\src\\a.ts", "C:\\p\\lib\\yuga.ts")).toBe("../lib/yuga");
+    expect(specifierOf("C:\\p\\src\\a.ts", "D:\\p\\yuga.ts")).toBe("D:/p/yuga");
+    expect(isAbsoluteSpecifier("D:/p/yuga")).toBe(true);
+    expect(isAbsoluteSpecifier("../lib/yuga")).toBe(false);
+    const result = run(`import dayjs from "dayjs";\ndayjs();\n`, "C:\\p\\src\\a.ts", {
+      module: "D:\\p\\yuga.ts",
+    });
+    expect(result.output).toContain(`from "D:/p/yuga"`);
+    expect(result.reports).toEqual([expect.stringContaining("absolute path")]);
+    expect(
+      run(`import dayjs from "dayjs";\ndayjs();\n`, "C:\\p\\src\\a.ts", {
+        module: "C:\\p\\yuga.ts",
+      }).reports
+    ).toEqual([]);
+  });
+});
+
+describe("an extend that is not a statement of a block", () => {
+  const header = code`
+import dayjs from "dayjs";
+import arraySupport from "dayjs/plugin/arraySupport";
+import weekday from "dayjs/plugin/weekday";
+`;
+
+  test("a braceless if body is replaced by an empty block, the addon goes to the module", () => {
+    const collect: Install[] = [];
+    const output = migrate(
+      `${header}\nif (x) dayjs.extend(arraySupport);\nelse dayjs.extend(weekday);\nexport const a = dayjs();\n`,
+      "src/a.ts",
+      { module: "src/yuga.ts", collect }
+    );
+    expect(output).not.toMatch(/(?:dayjs|yuga)\.extend/);
+    expect(output).toMatch(
+      /if \(x\) \/\/ TODO\(yuga\): this extend was in a block[^\n]*\n\{\} else/
+    );
+    expect(collect.map(({ addon, line, conditional }) => [addon, line, conditional])).toEqual([
+      ["inputs", 5, true],
+      ["weeks", 6, true],
+    ]);
+  });
+
+  test("other braceless bodies and chains: loops, labels, a chain of two", () => {
+    const collect: Install[] = [];
+    const output = migrate(
+      `${header}\nfor (;;) dayjs.extend(arraySupport).extend(weekday, { a: 1 });\nlabel: dayjs.extend(weekday);\n`,
+      "src/a.ts",
+      { module: "src/yuga.ts", collect }
+    );
+    expect(output).not.toMatch(/(?:dayjs|yuga)\.extend/);
+    expect(output).toContain("{}");
+    expect(collect.map(({ addon }) => addon)).toEqual(["inputs", "weeks", "weeks"]);
+  });
+
+  test("the comments of a braceless extend stay", () => {
+    const output = migrate(
+      `${header}\nif (x)\n  // keep me\n  dayjs.extend(arraySupport);\n`,
+      "src/a.ts",
+      { module: "src/yuga.ts" }
+    );
+    expect(output).toContain("// keep me");
+  });
+
+  test("a switch case, a namespace and a static block are blocks", () => {
+    const collect: Install[] = [];
+    const output = migrate(
+      `${header}\nswitch (x) { case 1: dayjs.extend(arraySupport); }\nnamespace N { dayjs.extend(weekday); }\nclass C { static { dayjs.extend(arraySupport); } }\n`,
+      "src/a.ts",
+      { module: "src/yuga.ts", collect }
+    );
+    expect(output).not.toMatch(/(?:dayjs|yuga)\.extend/);
+    expect(collect.map(({ addon, line }) => [addon, line])).toEqual([
+      ["inputs", 5],
+      ["weeks", 6],
+      ["inputs", 7],
+    ]);
+  });
+
+  test("the installs of a file keep the source order across the passes", () => {
+    const collect: Install[] = [];
+    migrate(
+      `${header}\nif (x) dayjs.extend(weekday);\nfunction f() {\n  dayjs.extend(arraySupport);\n}\ndayjs.extend(weekday);\n`,
+      "src/a.ts",
+      { module: "src/yuga.ts", collect }
+    );
+    expect(collect.map(({ line }) => line)).toEqual([5, 7, 9]);
+  });
+
+  test("an extend in an expression stays, with a TODO that yuga has no extend", () => {
+    const { output, reports } = run(
+      `${header}\nx && dayjs.extend(arraySupport);\nexport const f = () => dayjs.extend(weekday).extend(arraySupport);\nexport default dayjs.extend(weekday);\n`,
+      "src/a.ts",
+      { module: "src/yuga.ts" }
+    );
+    expect(output).toContain("x && yuga.extend(arraySupport);");
+    expect(output).toContain("() => yuga.extend(weekday).extend(arraySupport)");
+    expect(reports.filter((report) => report.includes("yuga has no extend"))).toHaveLength(3);
+    expect(output!.split("yuga has no extend")).toHaveLength(4);
+  });
+
+  test("an extend in a statement list is still removed, and a non-extend call is not flagged", () => {
+    const { output, reports } = run(
+      `${header}\ndayjs.extend(weekday);\nfoo.extend(weekday);\nexport const a = dayjs();\n`,
+      "src/a.ts",
+      { module: "src/yuga.ts" }
+    );
+    expect(output).toContain("foo.extend(weekday);");
+    expect(output).not.toMatch(/dayjs\.extend\(weekday\);/);
+    expect(reports.some((report) => report.includes("yuga has no extend"))).toBe(false);
   });
 });

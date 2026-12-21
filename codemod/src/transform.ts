@@ -1,7 +1,7 @@
 import { appendFileSync } from "node:fs";
 import type { API, Collection, ASTPath, FileInfo, JSCodeshift } from "jscodeshift";
 import { links, plugins, types } from "./mapping.ts";
-import { specifierOf, type Install } from "./module.ts";
+import { isAbsoluteSpecifier, specifierOf, type Install } from "./module.ts";
 
 /**
  * The jscodeshift transform: Day.js to yugajs.
@@ -686,15 +686,99 @@ export default function transform(
   /**
    * Notes with no statement left to hold them: they go to the yugajs import.
    */
-  const deferred: [number | undefined, string, string, string][] = [];
+  type Note = [number | undefined, string, string, string];
+  const deferred: Note[] = [];
   const printed = (node: Node): string => j(node).toSource({ quote: "double" });
+  const squeezed = (node: Node): string => printed(node).replaceAll(/\s+/g, " ");
+  const start = options.collect?.length ?? 0;
+
+  /**
+   * Moves what an `extend` chain installs to the module (`options.collect`), the notes about it are
+   * pushed to `notes`.
+   */
+  const consume = (calls: Node[][], line: number, conditional: boolean, notes: Note[]): void => {
+    const install = (rest: Partial<Install>): void => {
+      options.collect?.push({
+        file: file.path,
+        line,
+        conditional,
+        ...rest,
+      });
+    };
+    for (const args of calls) {
+      const [argument, config] = args;
+      if (argument === undefined) {
+        continue;
+      }
+      const inline = isRequire(argument);
+      const binding =
+        argument?.type === "Identifier"
+          ? pluginBindings.get(argument.name)
+          : inline === undefined
+            ? undefined
+            : pluginSource.exec(inline)?.[1];
+      const mapping = binding ? plugins[binding] : undefined;
+      if (mapping?.kind === "core") {
+        if (config) {
+          notes.push([
+            line,
+            "plugin-config",
+            `the config of ${binding} was dropped, it's in yuga's core: check it by hand.`,
+            links.plugins,
+          ]);
+        }
+        continue;
+      }
+      if (mapping && mapping.kind === "addon") {
+        install({ addon: mapping.name, config: config && printed(config) });
+        if (config) {
+          notes.push([
+            line,
+            "plugin-config",
+            `check the config of ${mapping.name}, yuga's may differ from Day.js's option.`,
+            links.plugins,
+          ]);
+        }
+        continue;
+      }
+      // An unsupported or custom plugin: it has no addon, the module gets a TODO.
+      const given = config ? ` with the config \`${squeezed(config).slice(0, 60)}\`` : "";
+      if (binding) {
+        install({ skipped: `dayjs/plugin/${binding}${given}` });
+        notes.push([
+          line,
+          "plugin-unsupported",
+          `dayjs/plugin/${binding} has no yuga equivalent.`,
+          links.plugins,
+        ]);
+      } else {
+        install({ skipped: `the plugin \`${squeezed(argument).slice(0, 60)}\`${given}` });
+        notes.push([
+          line,
+          "extend-custom",
+          "a custom Day.js plugin reaches into Day.js's internals ($d, $utils), port it to a yuga addon (`defineAddon`, see yuga.$).",
+          links.internals,
+        ]);
+      }
+    }
+    if (conditional) {
+      notes.push([
+        line,
+        "extend-conditional",
+        "this extend was in a block and is now unconditional, in the configured module: check it by hand.",
+        links.plugins,
+      ]);
+    }
+  };
+
   const handleBody = (path: Path): void => {
-    const body: Node[] = path.node.body;
+    const key = path.node.type === "SwitchCase" ? "consequent" : "body";
+    const body: Node[] = path.node[key];
     const out: Node[] = [];
     const conditional = path.node.type !== "Program";
     // NOTE: What a removed `extend` leaves for the statement after it: the notes about it.
-    let orphans: [number | undefined, string, string, string][] = [];
-    const pending: { index: number; orphans: typeof orphans }[] = [];
+    let orphans: Note[] = [];
+    const pending: { index: number; orphans: Note[] }[] = [];
     const settle = (): void => {
       if (orphans.length > 0) {
         pending.push({ index: out.length, orphans });
@@ -710,81 +794,7 @@ export default function transform(
         continue;
       }
       changed = true;
-      // NOTE: The call is removed, the addons it installs go to the module (`options.collect`).
-      const line: number = statement.loc.start.line;
-      const install = (rest: Partial<Install>): void => {
-        options.collect?.push({
-          file: file.path,
-          line,
-          conditional,
-          ...rest,
-        });
-      };
-      for (const args of calls) {
-        const [argument, config] = args;
-        if (argument === undefined) {
-          continue;
-        }
-        const inline = isRequire(argument);
-        const binding =
-          argument?.type === "Identifier"
-            ? pluginBindings.get(argument.name)
-            : inline === undefined
-              ? undefined
-              : pluginSource.exec(inline)?.[1];
-        const mapping = binding ? plugins[binding] : undefined;
-        if (mapping?.kind === "core") {
-          if (config) {
-            orphans.push([
-              line,
-              "plugin-config",
-              `the config of ${binding} was dropped, it's in yuga's core: check it by hand.`,
-              links.plugins,
-            ]);
-          }
-          continue;
-        }
-        if (mapping && mapping.kind === "addon") {
-          install({ addon: mapping.name, config: config && printed(config) });
-          if (config) {
-            orphans.push([
-              line,
-              "plugin-config",
-              `check the config of ${mapping.name}, yuga's may differ from Day.js's option.`,
-              links.plugins,
-            ]);
-          }
-          continue;
-        }
-        // An unsupported or custom plugin: it has no addon, the module gets a TODO.
-        if (binding) {
-          install({ skipped: `dayjs/plugin/${binding}` });
-          orphans.push([
-            line,
-            "plugin-unsupported",
-            `dayjs/plugin/${binding} has no yuga equivalent.`,
-            links.plugins,
-          ]);
-        } else {
-          install({
-            skipped: `the plugin \`${printed(argument).replaceAll(/\s+/g, " ").slice(0, 60)}\``,
-          });
-          orphans.push([
-            line,
-            "extend-custom",
-            "a custom Day.js plugin reaches into Day.js's internals ($d, $utils), port it to a yuga addon (`defineAddon`, see yuga.$).",
-            links.internals,
-          ]);
-        }
-      }
-      if (conditional) {
-        orphans.push([
-          line,
-          "extend-conditional",
-          "this extend was in a block and is now unconditional, in the configured module: check it by hand.",
-          links.plugins,
-        ]);
-      }
+      consume(calls, statement.loc.start.line, conditional, orphans);
     }
     settle();
     for (const { index, orphans: dropped } of pending) {
@@ -799,21 +809,59 @@ export default function transform(
         }
       }
     }
-    path.node.body = out;
+    path.node[key] = out;
   };
 
   if (root$ !== undefined) {
     const containers: Path[] = [];
-    root.find(j.Program).forEach((path) => containers.push(path));
-    root.find(j.BlockStatement).forEach((path) => containers.push(path));
+    for (const type of [
+      j.Program,
+      j.BlockStatement,
+      j.StaticBlock,
+      j.TSModuleBlock,
+      j.SwitchCase,
+    ]) {
+      root.find(type as typeof j.BlockStatement).forEach((path) => containers.push(path));
+    }
     for (const path of containers) {
-      if (
-        (path.node.body as Node[]).some(
-          (s) => s.type === "ExpressionStatement" && extendChain(s.expression)
-        )
-      ) {
+      const list: Node[] = path.node.type === "SwitchCase" ? path.node.consequent : path.node.body;
+      if (list.some((s) => s.type === "ExpressionStatement" && extendChain(s.expression))) {
         handleBody(path);
       }
+    }
+    // NOTE: `if (x) dayjs.extend(p);` (no block): the statement becomes an empty block, with the notes.
+    root
+      .find(j.ExpressionStatement)
+      .filter((path) => !bodies.has(path.parent.node.type) && !!extendChain(path.node.expression))
+      .forEach((path) => {
+        const statement = path.node as Node;
+        const notes: Note[] = [];
+        consume(extendChain(statement.expression)!, statement.loc.start.line, true, notes);
+        const block = j.blockStatement([]);
+        block.comments = statement.comments;
+        path.replace(block);
+        changed = true;
+        for (const [line, code, message, link] of notes) {
+          flagAt(block, line, code, message, link);
+        }
+      });
+    // NOTE: An `extend` in an expression (`a && dayjs.extend(p)`, an arrow function body) can't be
+    // removed, its value is used: it stays, and yuga has no `extend`.
+    root
+      .find(j.CallExpression)
+      .filter((path) => !!extendChain(path.node))
+      .forEach((path) => {
+        flag(
+          path,
+          "extend-expression",
+          "yuga has no extend, this call stays as it was: move its addons to the configured module (base.with) by hand.",
+          links.plugins
+        );
+      });
+    // NOTE: The module lists them as they are in the file, whatever pass found them.
+    if (options.collect) {
+      const mine = options.collect.splice(start).toSorted((a, b) => a.line - b.line);
+      options.collect.push(...mine);
     }
   }
 
@@ -1262,7 +1310,8 @@ export default function transform(
         yugaSource,
         "yuga",
         ns,
-        (anchor?.path.parent.node as Node | undefined)?.kind ?? "const"
+        // NOTE: A CommonJS style is a `require` declarator, its parent declaration has a kind.
+        (style!.path.parent.node as Node).kind
       );
       created.push(declaration);
       flagAt(declaration, anchor?.path.node.loc?.start.line, "esm-only", esmOnly, esmOnlyLink);
@@ -1333,6 +1382,14 @@ export default function transform(
     }
   }
 
+  if (value && created[0] && isAbsoluteSpecifier(yugaSource)) {
+    flagAt(
+      created[0],
+      anchor?.path.node.loc?.start.line,
+      "module-path",
+      `${yugaSource} is the module's absolute path, there is no relative one across drives: check it by hand.`
+    );
+  }
   const places: Path[] = [...dayjsDeclarations, ...dayjsRequires];
   if (created.length > 0 || places.length > 0) {
     changed = true;
