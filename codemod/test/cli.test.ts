@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, test, vi } from "vitest";
 
+import { header } from "../src/module.ts";
 import { addonsImport, core } from "./helpers.ts";
 
 const cli = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
@@ -133,6 +134,7 @@ describe("cli", () => {
       expect(real.stdout).toContain(`${root}/src/lib/yuga.ts`);
       expect(readFileSync(`${root}/src/lib/yuga.ts`, "utf8")).toBe(
         [
+          header,
           `import { yuga as base } from "yugajs";`,
           addonsImport("duration", "inputs"),
           ``,
@@ -176,13 +178,13 @@ describe("cli", () => {
       expect(readFileSync(`${bare}/a.ts`, "utf8")).toContain(`import { yuga } from "./yuga";`);
     });
 
-    test("a module that exists with other content stops the run before anything changes", () => {
+    test("a module that exists with other content is left alone and reported", () => {
       const root = setup("exists");
       writeFileSync(`${root}/src/lib/yuga.ts`, "export const mine = 1;\n");
       const { stdout, status } = yugaCodemod(root);
       expect(status).toBe(1);
-      expect(stdout).toContain("already exists: choose another path with --module");
-      expect(readFileSync(`${root}/src/a.ts`, "utf8")).toContain(`from "dayjs"`);
+      expect(stdout).toContain("left untouched");
+      expect(stdout).toContain("Warning: the converted files import it");
       expect(readFileSync(`${root}/src/lib/yuga.ts`, "utf8")).toBe("export const mine = 1;\n");
     });
 

@@ -1,6 +1,6 @@
 import jscodeshift from "jscodeshift";
 import { expect } from "vitest";
-import { buildModule, type Install } from "../src/module.ts";
+import { buildModule, header, type Install } from "../src/module.ts";
 import transform from "../src/transform.ts";
 
 const count = (text: string): number => text.split("TODO(yuga):").length - 1;
@@ -50,6 +50,11 @@ export const migrate = (
 ): string => run(source, path, options).output ?? source;
 
 /**
+ * A module's source without the header comment the codemod writes.
+ */
+const withoutHeader = (source: string): string => source.replace(`${header}\n`, "");
+
+/**
  * The configured module the `extend` calls of the files make: `[path, source]` pairs.
  */
 export const moduleOf = (...files: [string, string][]): string => {
@@ -57,7 +62,7 @@ export const moduleOf = (...files: [string, string][]): string => {
   for (const [path, source] of files) {
     run(source, path, { collect });
   }
-  return buildModule(collect, "yuga.ts").source;
+  return withoutHeader(buildModule(collect, "yuga.ts").source);
 };
 
 /**
