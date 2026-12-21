@@ -22,6 +22,14 @@ export const temporalCache = (instance: yuga.Yuga): unknown =>
 const now = performance.now.bind(performance);
 
 /**
+ * The milliseconds since `start`, to the nanosecond: a timer ticks in whole 0.1 ms (a browser's,
+ * coarser when cross-origin isolated), and the difference of two large floats adds noise below that
+ * (`100.00000000005` for `100`), which would put a run that took exactly `ratio` times as long
+ * past it.
+ */
+const since = (start: number): number => Math.round((now() - start) * 1e6) / 1e6;
+
+/**
  * Checks that `slow` takes at most `ratio` times as long as `fast` on this machine: a check of how
  * the time grows (with the input, or past the range of dates), not of how fast the machine is. Each
  * is given a new index per call, for inputs a cache hasn't seen.
@@ -59,7 +67,7 @@ export const checkRatio = (
     while (base < 10 && count < 2 ** 20) {
       for (let left = Math.max(count, 1); left; left--) fast(index++);
       count = Math.max(count * 2, 1);
-      base = now() - start;
+      base = since(start);
     }
 
     let worst = 0;
@@ -73,10 +81,11 @@ export const checkRatio = (
 
       for (let left = count; left && taken <= ratio * base; left--) {
         run(index++);
-        taken = now() - start;
+        taken = since(start);
       }
 
-      worst = Math.max(worst, taken / base);
+      // NOTE: Rounded too: `3 / 0.3` is `10.000000000000002`.
+      worst = Math.max(worst, Math.round((taken / base) * 1e6) / 1e6);
     }
 
     best = Math.min(best, worst);
