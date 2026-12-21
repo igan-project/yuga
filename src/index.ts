@@ -1085,8 +1085,20 @@ const make = (Class: typeof Yuga, parent?: typeof Yuga): yuga.Factory => {
 
 const yuga: yuga.Factory = make(Yuga);
 
+declare const idsOf: unique symbol;
+
 declare namespace yuga {
-  export interface YugaMembers<Ids extends string = never> extends Fields {
+  /**
+   * What makes the compiler compare the types of two factories member by member. The ids are in
+   * what a member takes and what it returns, which it reads as invariant (an instance of a factory
+   * with addons wouldn't go where a plain `Yuga` is expected). A mapped type over the ids marks
+   * them as not reliably measured, so it falls back to comparing the members.
+   */
+  export type IdsOf<Ids extends string> = { [Id in Ids]?: never };
+
+  export interface YugaMembers<Ids extends string = never> extends Fields<Ids> {
+    readonly [idsOf]?: IdsOf<Ids>;
+
     /**
      * Get the current millisecond.
      */
@@ -1508,6 +1520,8 @@ declare namespace yuga {
    * instances with (`yugaClass.create`). Addons are given it, they don't have to import it.
    */
   export interface YugaClass<Ids extends string = never> {
+    readonly [idsOf]?: IdsOf<Ids>;
+
     new (config: yuga.Config): yuga.Yuga<Ids>;
 
     readonly prototype: yuga.Yuga<Ids>;
@@ -1595,6 +1609,8 @@ declare namespace yuga {
   }
 
   export interface FactoryMembers<Ids extends string = never> {
+    readonly [idsOf]?: IdsOf<Ids>;
+
     /**
      * The helpers addons are made of, see `Utils`.
      */

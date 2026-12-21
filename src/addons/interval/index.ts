@@ -685,7 +685,7 @@ class Interval {
     return factoryOf(this.start).duration(this.isValid() ? { ms: this.length() } : NaN);
   }
 
-  isValid(): this is yugaType.Interval.Valid {
+  isValid(): this is yugaType.Interval.Valid<Id> {
     // NOTE: `false` with `NaN` on either side.
     return this.start.$e <= this.end.$e;
   }

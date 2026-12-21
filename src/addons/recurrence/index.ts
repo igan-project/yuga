@@ -497,6 +497,18 @@ declare module "yugajs" {
     }
 
     /**
+     * The type of a rule's `duration`: a duration of the factory with the duration addon (it
+     * registers it as the `Duration` of its entry), the text of the rule's `DURATION` without it.
+     */
+    export type RuleDuration<Ids extends string> = "duration" extends Ids
+      ? "duration" extends keyof AddonKinds<Ids>
+        ? AddonKinds<Ids>["duration"] extends { Value: infer Value }
+          ? Value
+          : never
+        : never
+      : string;
+
+    /**
      * A recurrence rule (RFC 5545's `RRULE`, `RDATE` and `EXDATE`), immutable. Its occurrences are
      * instances in the time zone and locale of its start, in order and without duplicates.
      *
@@ -543,7 +555,7 @@ declare module "yugajs" {
        *
        * Typed as a duration when the duration addon's types are loaded, as text otherwise.
        */
-      readonly duration: ("duration" extends Ids ? yugaType.Duration<Ids> : string) | null;
+      readonly duration: RuleDuration<Ids> | null;
 
       /**
        * Whether the text or the options are valid, opposite of "Invalid Recurrence". A type guard:

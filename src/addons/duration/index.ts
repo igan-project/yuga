@@ -173,6 +173,10 @@ declare module "yugajs" {
      */
     export interface AddonKinds<Ids extends string> {
       duration: {
+        /**
+         * A duration of the factory, what a rule reads its `duration` as.
+         */
+        Value: Duration<Ids>;
         Factory: {
           /**
            * A duration of a number of a unit (milliseconds by default), an object, an ISO 8601

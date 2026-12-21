@@ -148,8 +148,8 @@ test("addons/interval types, the ends and the intervals made from one are the fa
   yuga.interval([2024, 4, 15], [2024, 4, 16]);
   // @ts-expect-error -- its ends have no `add` by object.
   yuga.interval("2024-05-15/2024-05-16").end.add({ days: 1 });
-  // @ts-expect-error -- an interval of the plain factory isn't one of this factory.
-  range.overlaps(yuga.interval("2024-05-15/2024-05-16"));
+  // Intervals work across factories, as instances do.
+  range.overlaps(base.with(interval).interval("2024-05-15/2024-05-16"));
 });
 
 test("addons/interval types, rules read their occurrences as intervals with recurrence", () => {

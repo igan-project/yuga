@@ -44,14 +44,17 @@ declare module "yugajs" {
 
       export type Values = Record<Unit.Short, number>;
 
-      export type Mutators = Record<Unit.Long, (value: number) => Yuga>;
+      export type Mutators<Ids extends string = never> = Record<
+        Unit.Long,
+        (value: number) => Yuga<Ids>
+      >;
 
       export type Accessors = Record<Unit.Long, () => number>;
     }
 
     // NOTE: `D` (date) references the month date, while `d` (day) references the weekday (0 is
     // Sunday). `M` is 0-indexed. All of them are `NaN` when invalid.
-    export interface Fields extends Readonly<
+    export interface Fields<Ids extends string = never> extends Readonly<
       Record<Fields.Marker, true> &
         Record<Fields.Epoch, number> &
         Record<Fields.Zone, string | undefined> &
@@ -60,7 +63,7 @@ declare module "yugajs" {
         Record<Fields.Temporal, globalThis.Temporal.ZonedDateTime | null> &
         Record<Fields.Valid, boolean> &
         Fields.Values &
-        Fields.Mutators &
+        Fields.Mutators<Ids> &
         Fields.Accessors
     > {}
   }

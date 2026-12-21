@@ -447,7 +447,11 @@ yuga.augment((Class, root) => {
 
   void [proto, rooted];
 });
-yuga.augment(() => {}, () => {}, { warn: false });
+yuga.augment(
+  () => {},
+  () => {},
+  { warn: false }
+);
 yuga.with(inputs).augment(() => {}, { warn: true });
 // @ts-expect-error -- Nothing to augment with.
 yuga.augment();

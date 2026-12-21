@@ -282,7 +282,11 @@ describe("augment", () => {
     // @ts-expect-error An addon is not a function of `augment`.
     root.augment(leap, { warn: false });
     // @ts-expect-error An addon with dependencies is not either.
-    root.augment(own, defineAddon<undefined>(() => {}, [leap]), { warn: false });
+    root.augment(
+      own,
+      defineAddon<undefined>(() => {}, [leap]),
+      { warn: false }
+    );
     root.augment(<never>null, <never>1, <never>{ warn: false });
     expect(ran).toEqual([]);
     expect("isLeapYear" in root("2024-05-15")).toBe(false);

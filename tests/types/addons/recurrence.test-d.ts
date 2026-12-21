@@ -342,15 +342,14 @@ test("addons/recurrence types, a rule keeps its factory through every method", (
   const daily = f.recurrence("FREQ=DAILY;COUNT=3");
 
   expectTypeOf(daily.options.start).toEqualTypeOf<yugaType.Yuga<"recurrence" | "inputs">>();
-  expectTypeOf(daily.options.dates[0]).toEqualTypeOf<
-    yugaType.Yuga<"recurrence" | "inputs"> | undefined
-  >();
+  expectTypeOf(daily.options.dates[0]).toEqualTypeOf<yugaType.Yuga<"recurrence" | "inputs">>();
   expectTypeOf(daily.iterate().next().value).toEqualTypeOf<yugaType.Yuga<
     "recurrence" | "inputs"
   > | void>();
   expectTypeOf(daily.isValid() ? daily.with({ count: 1 }) : null).toEqualTypeOf<
     typeof daily | null
   >();
-  // @ts-expect-error a rule of the plain factory isn't one of this factory
+  // Rules work across factories, as instances do: one of the plain factory goes where a rule of
+  // this one is taken.
   f.recurrence.conflicts([base.with(recurrence).recurrence("FREQ=DAILY")]);
 });
