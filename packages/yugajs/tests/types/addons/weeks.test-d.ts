@@ -1,6 +1,7 @@
 import { test } from "vitest";
 import { yuga } from "yugajs";
 import { get } from "yugajs/addons/get";
+import { inputs } from "yugajs/addons/inputs";
 import { setters } from "yugajs/addons/setters";
 import { weeks } from "yugajs/addons/weeks";
 import { weekYear } from "yugajs/helpers";
@@ -82,3 +83,28 @@ export const combinedSet: yuga.Yuga<"get" | "setters" | "weeks"> = left
 
 // @ts-expect-error -- two factories without weeks stay without it.
 left.with(yuga.with(get))().get("week");
+
+// The object forms: `set` and the parsed object take the week with weeks only, `add` and
+// `subtract` always (core adds weeks).
+const objects = yuga.with(inputs);
+const objectsWithWeeks = yuga.with(inputs, weeks);
+
+export const objectForms: yuga.Yuga<"inputs" | "setters">[] = [
+  objects().set({ hour: 1, minute: 2 }),
+  objects().add({ weeks: 1, days: 1 }),
+  objects().subtract({ week: 1, isoWeek: 1 }),
+  objects({ year: 2024, month: 4 }),
+];
+export const objectFormsWithWeeks: yuga.Yuga<"inputs" | "setters" | "weeks">[] = [
+  objectsWithWeeks().set({ week: 3 }),
+  objectsWithWeeks().set({ isoWeeks: 3, day: 1 }),
+];
+
+// @ts-expect-error -- the week is a key of the weeks addon.
+objects().set({ week: 3 });
+// @ts-expect-error -- nor `isoWeek`.
+objects().set({ isoWeek: 3 });
+// @ts-expect-error -- a parsed object ignores it, with or without the addon.
+objects({ week: 3 });
+// @ts-expect-error -- a parsed object ignores it.
+objectsWithWeeks({ week: 3 });

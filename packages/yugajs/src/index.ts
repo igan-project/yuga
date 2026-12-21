@@ -1423,7 +1423,7 @@ declare namespace yuga {
       | Exclude<Unit, Week>
       | {
           [I in Ids]: I extends keyof AddonKinds<Ids>
-            ? AddonKinds<Ids>[I] extends Record<"Units", infer Units>
+            ? AddonKinds<Ids>[I] extends Record<"Units", infer Units extends string>
               ? Units
               : never
             : never;
