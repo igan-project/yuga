@@ -90,6 +90,9 @@ export default defineConfig({
           name: "codemod",
           include: ["codemod/test/**/*.test.ts"],
           env: { TZ: timeZone },
+          // NOTE: The CLI tests run the codemod as a child process over a folder of files, which takes
+          // over 5 s on a loaded CI machine.
+          testTimeout: 20_000,
         },
       },
       {
