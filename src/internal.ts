@@ -57,8 +57,16 @@ export type Writable = yuga.Mutable & {
 /**
  * Checks if a value is an instance, by the marker on the prototype (see `yuga.isYuga`).
  */
-export const isYuga = (that: unknown): that is yuga.Yuga =>
-  !!that && typeof that === "object" && ("$isYugaClass" satisfies yuga.Fields.Marker) in that;
+export const isYuga = (that: unknown): that is yuga.Yuga => {
+  // NOTE: An object that can't be read (a revoked proxy, a `has` trap that throws) is no instance.
+  try {
+    return (
+      !!that && typeof that === "object" && ("$isYugaClass" satisfies yuga.Fields.Marker) in that
+    );
+  } catch {
+    return false;
+  }
+};
 
 /**
  * Every short unit and its long name, used to generate `shortUnits`.

@@ -14,6 +14,7 @@ const yuga = base.with(diff, locales, format);
 const zoned = (wall: string, zone: string) =>
   yuga(Temporal.PlainDateTime.from(wall).toZonedDateTime(zone));
 import * as arb from "./arbitraries.js";
+import { unreadableValues } from "./helpers.js";
 
 const units = ["ms", "s", "m", "h", "d", "w", "M", "Q", "y"] as const;
 
@@ -885,5 +886,16 @@ describe("diff", () => {
       // NOTE: Anchors in the range have a number.
       expect(yuga(8.64e15).diff(8.64e15 - 864e5, "M", true)).toBeGreaterThan(0);
     });
+  });
+});
+
+describe("diff with a value that can't be read", () => {
+  it("is NaN and never throws, in any unit", () => {
+    const anchor = yuga("2024-05-15T10:00:00Z");
+
+    for (const value of unreadableValues() as never[]) {
+      expect(anchor.diff(value)).toBeNaN();
+      expect(anchor.diff(value, "month", true)).toBeNaN();
+    }
   });
 });

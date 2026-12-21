@@ -173,7 +173,7 @@ const initialize = (
     ? parsable.$z === zone
       ? (<Writable>parsable).$d
       : undefined
-    : parsable instanceof Temporal.ZonedDateTime &&
+    : isZoned(parsable) &&
         parsable.timeZoneId === zone &&
         parsable.calendarId === "iso8601" &&
         !parsable.microsecond &&
@@ -567,24 +567,27 @@ prototype.year = function (this: yuga.Yuga) {
   return fieldsOf(this)[0];
 } as never;
 
-// NOTE: A value that can't be read (a revoked proxy, a trap that throws) is no `Date`.
-const isDate = (value: unknown): boolean => {
+// NOTE: A value that can't be read (a revoked proxy, a trap that throws) is no `Temporal.ZonedDateTime`,
+// nor is a proxy of one: it has the prototype and none of the brand, reading its zone throws.
+const isZoned = (value: unknown): value is Temporal.ZonedDateTime => {
+  // NOTE: Read outside the `try`, without `Temporal` it throws: an instance needs it, not a value.
+  const { ZonedDateTime } = Temporal;
+
   try {
-    return value instanceof Date;
+    return value instanceof ZonedDateTime && typeof value.timeZoneId === "string";
   } catch {
     return false;
   }
 };
 
-// NOTE: An object whose prototype can't be read (a revoked proxy, a trap that throws), `null` is
-// fine. The result is used, a bundler drops a read that isn't.
-const unreadable = (value: unknown): boolean => {
-  if (typeof value !== "object" && typeof value !== "function") return false;
-
+// NOTE: The time of a `Date`, `undefined` for anything else. A value that can't be read (a revoked
+// proxy, a trap that throws) is no `Date`, and a proxy of one is invalid (`NaN`): it has no time to
+// read.
+const dateTime = (value: unknown): number | undefined => {
   try {
-    return Object.getPrototypeOf(Object(value)) === undefined;
+    return value instanceof Date ? Date.prototype.getTime.call(value) : undefined;
   } catch {
-    return true;
+    return Number.NaN;
   }
 };
 
@@ -619,11 +622,9 @@ const make = (Class: typeof Yuga, parent?: typeof Yuga): yuga.Factory => {
     $.parse === coreParse && $.zone === coreZone
       ? typeof parsable === "number"
         ? timeClip(parsable)
-        : isDate(parsable)
-          ? (<Date>parsable).getTime()
-          : isUndefined(parsable)
-            ? Date.now()
-            : undefined
+        : isUndefined(parsable)
+          ? Date.now()
+          : dateTime(parsable)
       : undefined;
 
   const plain = (parsable: yuga.Parsable | undefined): yuga.Yuga | undefined => {
@@ -646,10 +647,6 @@ const make = (Class: typeof Yuga, parent?: typeof Yuga): yuga.Factory => {
     strict: boolean | undefined,
     utc?: boolean
   ): yuga.Yuga => {
-    // NOTE: An object that can't be read (a revoked proxy, a trap that throws) is invalid, never a
-    // throw. A string or a number is not read. The result is used, a bundler drops a read that isn't.
-    if (unreadable(parsable)) return yuga(Number.NaN);
-
     // NOTE: A factory given to a factory combines them, see `with`. Only here, a number and a
     // `Date` never get this far (perf).
     return typeof parsable === "function" && classes.has(parsable)
