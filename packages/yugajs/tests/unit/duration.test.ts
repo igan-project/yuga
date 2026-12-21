@@ -62,7 +62,8 @@ const totals = [
 ] as const;
 
 // NOTE: Every constructor form of Day.js: numbers (balanced), numbers of units, objects and ISO
-// strings (kept as given), fractions, negatives, empty and invalid values.
+// strings (kept as given), fractions, negatives and empty values. Input it can't read is invalid
+// here, a zero duration in Day.js (see "invalid durations").
 const cases: [Input?, Unit?][] = [
   [0],
   [1],
@@ -106,9 +107,6 @@ const cases: [Input?, Unit?][] = [
   ["P0D"],
   ["P"],
   ["PT5M"],
-  ["nonsense"],
-  ["P1X"],
-  [""],
   [],
 ];
 
@@ -185,8 +183,8 @@ describe("duration constructors, getters and totals (against Day.js)", () => {
       const value = yuga.duration(bad);
 
       expect(value.asMilliseconds()).toBeNaN();
-      expect(value.hours()).toBe(0);
-      expect(value.toISOString()).toBe("P0D");
+      expect(value.hours()).toBeNaN();
+      expect(value.toISOString()).toBe("Invalid Duration");
     }
   });
 
@@ -442,7 +440,7 @@ describe("duration toTemporal", () => {
     expect(yuga.duration({ days: 1.5 }).toTemporal()).toBeNull();
     expect(yuga.duration({ days: 1, hours: -1 }).toTemporal()).toBeNull();
     expect(yuga.duration(1e21).toTemporal()).toBeNull();
-    expect(yuga.duration("nonsense").toTemporal()?.toString()).toBe("PT0S");
+    expect(yuga.duration("nonsense").toTemporal()).toBeNull();
   });
 });
 
@@ -1088,8 +1086,7 @@ describe("duration never throws", () => {
   it("Should be an invalid duration for an empty unit", () => {
     for (const one of [yuga.duration(1, <never>""), yuga.duration(1, "hour").add(1, <never>"")]) {
       expect(one.valueOf()).toBeNaN();
-      // NOTE: Day.js's, kept.
-      expect(one.toJSON()).toBe("P0D");
+      expect(one.toJSON()).toBeNull();
     }
   });
 
@@ -1400,5 +1397,145 @@ describe("humanize options", () => {
     const hour = yuga.duration({ hours: 1 });
 
     expect(hour.humanize(Object.create({ withSuffix: true }))).toBe(hour.humanize(true));
+  });
+});
+
+describe("invalid durations (#495)", () => {
+  // NOTE: Input it can't read: Day.js gives a zero duration for the text and the empty ones, yugajs
+  // keeps a typo from becoming zero.
+  const unreadable: [string, () => ReturnType<typeof yuga.duration>][] = [
+    ["an unparsable string", () => yuga.duration("x")],
+    ["an ISO string with an unknown part", () => yuga.duration("P1X")],
+    ["an empty string", () => yuga.duration("")],
+    ["an object with an unknown key", () => yuga.duration(<never>{ bogus: 1 })],
+    ["an object with a NaN part", () => yuga.duration({ hours: NaN })],
+    ["an object with an infinite part", () => yuga.duration({ hours: Infinity })],
+    ["an object with a negative infinite part", () => yuga.duration({ days: -Infinity })],
+    ["a NaN number", () => yuga.duration(NaN)],
+    ["an infinite number", () => yuga.duration(Infinity)],
+    ["a number of an unknown unit", () => yuga.duration(1, <never>"bogus")],
+    ["a number of a quarter", () => yuga.duration(1, "quarter" as never)],
+    ["null", () => yuga.duration(<never>null)],
+    ["a boolean", () => yuga.duration(<never>true)],
+    ["null with a unit", () => yuga.duration(<never>null, "days")],
+    ["true with a unit", () => yuga.duration(<never>true, "days")],
+    ["false with a unit", () => yuga.duration(<never>false, "days")],
+  ];
+
+  it.each(unreadable)("Should be invalid for %s", (_, make) => {
+    const invalid = make();
+
+    expect(invalid.isValid()).toBe(false);
+    expect(invalid.valueOf()).toBeNaN();
+  });
+
+  it("Should keep a zero duration valid, and every readable input", () => {
+    for (const value of [0, "P0D", "P", {}, { hours: 0 }, undefined, 1500, "PT1H", { hours: 1 }]) {
+      expect(yuga.duration(<never>value).isValid()).toBe(true);
+    }
+
+    expect(yuga.duration({ hours: undefined }).isValid()).toBe(true);
+    expect(yuga.duration(Temporal.Duration.from("PT1H")).isValid()).toBe(true);
+    expect(yuga.duration(yuga.duration(5)).isValid()).toBe(true);
+    expect(yuga.duration(yuga.duration("x")).isValid()).toBe(false);
+  });
+
+  it("Should give NaN for every getter and total of an invalid duration", () => {
+    const invalid = yuga.duration("x");
+
+    for (const name of [...units, ...totals]) expect(invalid[name]()).toBeNaN();
+
+    expect(invalid.get("hours")).toBeNaN();
+    expect(invalid.get("ms")).toBeNaN();
+    expect(invalid.as("days")).toBeNaN();
+    expect(invalid.valueOf()).toBeNaN();
+    expect(yuga.duration(Infinity).hours()).toBeNaN();
+    expect(yuga.duration(Infinity).asHours()).toBeNaN();
+  });
+
+  it("Should give the invalid text, null JSON and no Temporal for an invalid duration", () => {
+    for (const invalid of [yuga.duration("x"), yuga.duration(NaN), yuga.duration(Infinity)]) {
+      expect(invalid.toISOString()).toBe("Invalid Duration");
+      expect(invalid.format()).toBe("Invalid Duration");
+      expect(invalid.format("HH:mm")).toBe("Invalid Duration");
+      expect(invalid.toJSON()).toBeNull();
+      expect(JSON.stringify({ invalid })).toBe('{"invalid":null}');
+      expect(invalid.toTemporal()).toBeNull();
+      expect(invalid.humanize()).toBe("Invalid Date");
+      expect(invalid.humanize({ withSuffix: true, round: false })).toBe("Invalid Date");
+    }
+  });
+
+  it("Should humanize a rounding that isn't finite as invalid, a valid duration (#495)", () => {
+    const custom = core.with(duration, [relativeTime, { rounding: () => Infinity }]);
+    const value = custom.duration(1000);
+
+    expect(value.isValid()).toBe(true);
+    expect(value.humanize()).toBe("Invalid Date");
+  });
+
+  it("Should keep the locale of an invalid duration through locale and clone", () => {
+    const invalid = yuga.duration("x");
+
+    expect(invalid.clone().isValid()).toBe(false);
+    expect(invalid.locale("fr").isValid()).toBe(false);
+    expect(invalid.locale("fr").locale()).toBe("fr");
+    expect(invalid.clone().locale()).toBe(invalid.locale());
+  });
+
+  it("Should give an invalid duration for arithmetic with an invalid one", () => {
+    const invalid = yuga.duration("x");
+    const valid = yuga.duration({ hours: 1 });
+
+    expect(valid.add(invalid).isValid()).toBe(false);
+    expect(valid.subtract(invalid).isValid()).toBe(false);
+    expect(invalid.add(valid).isValid()).toBe(false);
+    expect(invalid.subtract(1, "hour").isValid()).toBe(false);
+    expect(valid.add("x").isValid()).toBe(false);
+    expect(valid.add({ hours: NaN }).isValid()).toBe(false);
+    expect(valid.add(yuga.duration(Infinity)).isValid()).toBe(false);
+    expect(valid.add(valid).isValid()).toBe(true);
+  });
+
+  it("Should give an invalid date for a date moved by an invalid duration", () => {
+    const date = yuga("2024-01-31T10:00:00Z");
+
+    for (const invalid of [
+      yuga.duration("x"),
+      yuga.duration({ hours: NaN }),
+      yuga.duration(Infinity),
+    ]) {
+      expect(date.add(invalid).isValid()).toBe(false);
+      expect(date.subtract(invalid).isValid()).toBe(false);
+      expect(date.add(invalid).valueOf()).toBeNaN();
+    }
+
+    // NOTE: A duration with a NaN part next to a valid one still moves nothing.
+    expect(date.add(yuga.duration({ days: 1, hours: NaN })).isValid()).toBe(false);
+    expect(date.add(yuga.duration({ days: 1 })).toISOString()).toBe("2024-02-01T10:00:00.000Z");
+  });
+
+  it("Should give an invalid date for a duration of another factory that is invalid", () => {
+    const other = core.with(duration).duration("x");
+
+    expect(yuga("2024-01-31T10:00:00Z").add(other).isValid()).toBe(false);
+  });
+
+  it("Should narrow isValid like an interval's and a date's, and never throw", () => {
+    const value = yuga.duration("PT1H");
+
+    const json: string | undefined = value.isValid() ? value.toJSON() : undefined;
+
+    expect(json).toBe("PT1H");
+
+    expect(() => {
+      for (const make of unreadable) {
+        const invalid = make[1]();
+
+        invalid.isValid();
+        invalid.toISOString();
+        invalid.humanize();
+      }
+    }).not.toThrow();
   });
 });

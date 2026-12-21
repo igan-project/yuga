@@ -1165,6 +1165,12 @@ export default function transform(
         if (method === "duration" && isString(args[0]) && String(args[0].value).startsWith("-")) {
           on("duration-sign", 'duration("-P1D") is negative in yuga, Day.js ignores the sign.');
         }
+        if (method === "duration" && isString(args[0]) && !/^[-+]?P/i.test(String(args[0].value))) {
+          on(
+            "duration-invalid",
+            'duration("text") that is not ISO 8601 is an invalid duration in yuga (isValid() is false, NaN), a zero duration in Day.js.'
+          );
+        }
         if (method === "updateLocale") {
           on(
             "update-locale",

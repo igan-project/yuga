@@ -457,8 +457,8 @@ declare module "yugajs" {
        * How long each occurrence lasts (`null` is none, the same as unset): milliseconds, an ISO
        * 8601 string (`"PT1H30M"`, `"P1DT2H"`, `"P2W"`) or a duration (`yuga.duration()` of the
        * duration addon, read by its weeks, days, hours, minutes, seconds and milliseconds). RFC
-       * 5545's `DURATION`, which `toString` writes as a line of its own, and `rule.duration` reads
-       * as its normal ISO 8601 string.
+       * 5545's `DURATION`, which `toString` writes as a line of its own, and `rule.duration()`
+       * reads as its normal ISO 8601 string.
        *
        * Days and weeks are nominal, as in RFC 5545: a day is a calendar day (the end of an
        * occurrence is its start plus the days, then the time, so a day across a DST change is 23 or
@@ -567,7 +567,9 @@ declare module "yugajs" {
       readonly options: RecurrenceRule<Ids>;
 
       /**
-       * How long each occurrence lasts (`options.duration`, whole milliseconds):
+       * How long each occurrence lasts (`options.duration`, whole milliseconds), a method like the
+       * interval's `duration()`: the rule's `options.duration` is the part, this is the value read
+       * from it:
        *
        * - With the duration addon installed (whichever is installed first, it is checked when this is
        *   read), a duration, `yuga.duration("P1DT2H")`, whose days stay days: `"P1D"` is 1 day, not
@@ -578,7 +580,7 @@ declare module "yugajs" {
        *
        * Typed as a duration when the duration addon's types are loaded, as text otherwise.
        */
-      readonly duration: RuleDuration<Ids> | null;
+      duration(): RuleDuration<Ids> | null;
 
       /**
        * Whether the text or the options are valid, opposite of "Invalid Recurrence". A type guard:
@@ -2217,11 +2219,11 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         }
       }
 
-      get duration(): yugaType.Recurrence<Id>["duration"] {
+      duration(): yugaType.RuleDuration<Id> | null {
         const text = this.$r && this.$u ? this.options.duration! : null;
 
         // NOTE: Checked at the read, not when installed, so the order of the addons doesn't matter.
-        return <yugaType.Recurrence<Id>["duration"]>(
+        return <yugaType.RuleDuration<Id> | null>(
           (text && durations().duration ? durations().duration!(text) : text)
         );
       }

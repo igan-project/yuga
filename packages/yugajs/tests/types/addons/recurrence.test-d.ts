@@ -79,9 +79,9 @@ yuga.recurrence("FREQ=DAILY", start, "strict");
 export const normalized: yugaType.RecurrenceRule<Ids> = rule.options;
 // the duration is a number of milliseconds, ISO 8601 text or a duration, and reads as a duration (the duration addon is plugged here)
 export const lasts: (yugaType.Duration<Ids> | null)[] = [
-  yuga.recurrence({ frequency: "day", duration: 36e5 }).duration,
-  yuga.recurrence({ frequency: "day", duration: "P1D" }).duration,
-  yuga.recurrence({ frequency: "day", duration: yuga.duration({ hours: 1 }) }).duration,
+  yuga.recurrence({ frequency: "day", duration: 36e5 }).duration(),
+  yuga.recurrence({ frequency: "day", duration: "P1D" }).duration(),
+  yuga.recurrence({ frequency: "day", duration: yuga.duration({ hours: 1 }) }).duration(),
 ];
 export const frequency: yugaType.RecurrenceFrequency = rule.options.frequency;
 export const weekStart: yugaType.RecurrenceWeekday = rule.options.weekStart;
@@ -318,14 +318,14 @@ test("addons/recurrence types, a locale takes `recurrence` only with the addon",
 
 test("addons/recurrence types, the rule's `duration` follows the factory", () => {
   // Text without the duration addon, a duration with it, whatever the order.
-  expectTypeOf(base.with(recurrence).recurrence("FREQ=DAILY").duration).toEqualTypeOf<
+  expectTypeOf(base.with(recurrence).recurrence("FREQ=DAILY").duration()).toEqualTypeOf<
     string | null
   >();
   // NOTE: The types of the two orders are the same duration, and it goes where one of a factory
   // with fewer addons is expected (not the other way).
   type Length = yugaType.Duration<"recurrence" | "duration" | "locales" | "setters"> | null;
-  const first = base.with(recurrence, duration).recurrence("FREQ=DAILY").duration;
-  const second = base.with(duration, recurrence).recurrence("FREQ=DAILY").duration;
+  const first = base.with(recurrence, duration).recurrence("FREQ=DAILY").duration();
+  const second = base.with(duration, recurrence).recurrence("FREQ=DAILY").duration();
 
   expectTypeOf(first).toExtend<Length>();
   expectTypeOf<Length>().not.toExtend<typeof first>();

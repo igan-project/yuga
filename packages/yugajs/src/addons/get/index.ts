@@ -19,11 +19,11 @@ declare module "yugajs" {
            * Get the numeric value of the provided unit.
            *
            * NOTE: Equivalent to yuga()[unit](). `NaN` for an unknown unit (see `Unit`). `"week"`
-           * needs `yugajs/addons/weeks`.
+           * and `"isoWeek"` need `yugajs/addons/weeks`.
            *
            * @param { Unit } unit - The unit of the desired value to get.
            */
-          get(unit: yuga.Unit): number;
+          get(unit: yuga.Unit.Of<Ids>): number;
         };
       };
     }
