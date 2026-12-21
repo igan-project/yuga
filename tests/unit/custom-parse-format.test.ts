@@ -1,7 +1,7 @@
 // cspell:ignore pagi siang malam
-import { customParseFormat } from "@/extension/custom-parse-format/index.js";
-import { weeks } from "@/extension/weeks/index.js";
-import { localizedFormat } from "@/extension/localized-format/index.js";
+import { customParseFormat } from "@/addons/custom-parse-format/index.js";
+import { weeks } from "@/addons/weeks/index.js";
+import { localizedFormat } from "@/addons/localized-format/index.js";
 import { yuga } from "@/index.js";
 import { test } from "@fast-check/vitest";
 import * as fc from "fast-check";
@@ -425,8 +425,8 @@ describe("Names that don't match", () => {
     const utils = <{ tokensMap: Record<string, string> }>yuga.$;
     const { parseFormatted } = yuga.$;
     const { tokensMap } = utils;
-    const own = <typeof import("@/extension/custom-parse-format/index.js")>(
-      await import(`../../src/extension/custom-parse-format/index.js?${"unbounded"}`)
+    const own = <typeof import("@/addons/custom-parse-format/index.js")>(
+      await import(`../../src/addons/custom-parse-format/index.js?${"unbounded"}`)
     );
 
     yuga.extend(own.customParseFormat);

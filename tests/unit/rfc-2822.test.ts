@@ -1,5 +1,5 @@
 import { yuga } from "@/index.js";
-import { parseZone } from "@/plugin/parse-zone/index.js";
+import { parseZone } from "@/addons/parse-zone/index.js";
 import { test } from "@fast-check/vitest";
 import * as fc from "fast-check";
 import moment from "moment";

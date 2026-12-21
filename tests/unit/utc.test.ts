@@ -1,4 +1,4 @@
-import { customParseFormat } from "@/extension/custom-parse-format/index.js";
+import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 import { yuga } from "@/index.js";
 import dayjs from "dayjs";
 import timezone from "dayjs/plugin/timezone.js";

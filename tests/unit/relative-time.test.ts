@@ -1,10 +1,6 @@
 // cspell:ignore heures heure Stunden dans mois demain hier dernier gestern Wochen
-import {
-  relativeTime,
-  relativeWords,
-  unitWords,
-  type RelativeTimeThreshold,
-} from "@/extension/relative-time/index.js";
+import { relativeTime, type RelativeTimeThreshold } from "@/addons/relative-time/index.js";
+import { relativeWords, unitWords } from "@/helpers/index.js";
 import { Yuga, yuga } from "@/index.js";
 import dayjs from "dayjs";
 import dayjsRelativeTime from "dayjs/plugin/relativeTime.js";

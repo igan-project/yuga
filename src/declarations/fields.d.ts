@@ -32,7 +32,7 @@ declare module "yugajs" {
 
       /**
        * The calendar of the instance, its chronology (`"iso8601"`, `"hebrew"`…): the global one
-       * when the instance was created, ISO without `yugajs/extension/chronology`. Apart from the
+       * when the instance was created, ISO without `yugajs/addons/chronology`. Apart from the
        * locale, which is the language only.
        */
       export type Chronology = "$k";

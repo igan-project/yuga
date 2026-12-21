@@ -1,4 +1,4 @@
-import { customParseFormat } from "@/extension/custom-parse-format/index.js";
+import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 import { yuga } from "@/index.js";
 import { test } from "@fast-check/vitest";
 import * as fc from "fast-check";

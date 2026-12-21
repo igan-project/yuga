@@ -1,14 +1,14 @@
 // cspell:ignore BYEASTER VEVENT VTODO VALARM valarm nrrule lundi Dezember Dienstag Monate dimanche jeudi vendredi février juillet août avril décembre novembre octobre septembre mois semaine semaines chaque tous toutes fois partir jusqu totext مارس شهران ديسمبر الثلاثاء März مايو juin dans WEEKNO SETPOS
-import { chronology } from "@/extension/chronology/index.js";
+import { chronology } from "@/addons/chronology/index.js";
 import {
   customChronology,
   type Calendar,
   type CalendarDate,
-} from "@/extension/custom-chronology/index.js";
+} from "@/addons/custom-chronology/index.js";
 import { yuga } from "@/index.js";
-import { plainDateSupport } from "@/extension/plain-date-support/index.js";
-import { duration as durations } from "@/plugin/duration/index.js";
-import { recurrence } from "@/plugin/recurrence/index.js";
+import { plainDateSupport } from "@/addons/plain-date-support/index.js";
+import { duration as durations } from "@/addons/duration/index.js";
+import { recurrence } from "@/addons/recurrence/index.js";
 import { fc, test } from "@fast-check/vitest";
 import { toText } from "rrule-temporal/totext";
 import { RRuleTemporal } from "rrule-temporal";
@@ -2937,7 +2937,7 @@ describe("recurrence in another chronology", () => {
     yuga.locale("en");
   });
 
-  // NOTE: RFC 5545's calendar is the ISO one: a global chronology (`yugajs/extension/chronology`)
+  // NOTE: RFC 5545's calendar is the ISO one: a global chronology (`yugajs/addons/chronology`)
   // read the periods of a rule in Persian years and months against its ISO start.
   it.each([() => yuga.chronology("persian"), () => yuga.locale("fa-u-ca-persian")])(
     "should expand the ISO periods with another global chronology (%#)",
@@ -3118,8 +3118,8 @@ describe("Durations (#302)", () => {
       vi.resetModules();
 
       const { yuga: fresh } = await import("@/index.js");
-      const { recurrence: plugin } = await import("@/plugin/recurrence/index.js");
-      const { duration: other } = await import("@/plugin/duration/index.js");
+      const { recurrence: plugin } = await import("@/addons/recurrence/index.js");
+      const { duration: other } = await import("@/addons/duration/index.js");
 
       fresh.plug(plugin);
 
@@ -3456,7 +3456,7 @@ describe("Durations (#302)", () => {
       vi.resetModules();
 
       const { yuga: fresh } = await import("@/index.js");
-      const { recurrence: plugin } = await import("@/plugin/recurrence/index.js");
+      const { recurrence: plugin } = await import("@/addons/recurrence/index.js");
 
       fresh.plug(plugin);
 
@@ -3499,7 +3499,7 @@ describe("Durations (#302)", () => {
         vi.resetModules();
 
         const { yuga: fresh } = await import("@/index.js");
-        const { recurrence: plugin } = await import("@/plugin/recurrence/index.js");
+        const { recurrence: plugin } = await import("@/addons/recurrence/index.js");
 
         fresh.plug(plugin);
 
@@ -3521,8 +3521,8 @@ describe("Durations (#302)", () => {
       vi.resetModules();
 
       const { yuga: fresh } = await import("@/index.js");
-      const { recurrence: plugin } = await import("@/plugin/recurrence/index.js");
-      const { interval: other } = await import("@/plugin/interval/index.js");
+      const { recurrence: plugin } = await import("@/addons/recurrence/index.js");
+      const { interval: other } = await import("@/addons/interval/index.js");
 
       for (const item of order.startsWith("recurrence") ? [plugin, other] : [other, plugin]) {
         fresh.plug(item);
@@ -7932,7 +7932,8 @@ declare module "yugajs" {
   }
 }
 
-const daysOf = ({ year, month, day }: CalendarDate) => Date.UTC(year, month - 1, day) / 864e5;
+const daysOf = ({ year, month, day }: CalendarDate) =>
+  Date.UTC(year, month - 1, day) / 864e5;
 const isoDateOf = (day: number): CalendarDate => {
   const date = new Date(day * 864e5);
 
@@ -8340,7 +8341,7 @@ describe("RSCALE and SKIP (RFC 7529)", () => {
     vi.resetModules();
 
     const { yuga: bare } = await import("@/index.js");
-    const { recurrence: plugin } = await import("@/plugin/recurrence/index.js");
+    const { recurrence: plugin } = await import("@/addons/recurrence/index.js");
 
     bare.plug(plugin);
 

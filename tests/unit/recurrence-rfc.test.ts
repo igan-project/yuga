@@ -1,5 +1,5 @@
 import { yuga } from "@/index.js";
-import { recurrence } from "@/plugin/recurrence/index.js";
+import { recurrence } from "@/addons/recurrence/index.js";
 import { describe, expect, it } from "vitest";
 
 yuga.plug(recurrence);

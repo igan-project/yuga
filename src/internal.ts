@@ -7,7 +7,7 @@ import type { yuga } from "./index.js";
  */
 
 /**
- * The hooks of `yugajs/extension/chronology` (`yuga.$.calendar`), each unset until it is installed,
+ * The hooks of `yugajs/addons/chronology` (`yuga.$.calendar`), each unset until it is installed,
  * see their declaration, and the global chronology (ISO until the extension sets another).
  */
 export const calendar: yuga.Utils["calendar"] = { id: "iso8601" };

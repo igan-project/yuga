@@ -1,6 +1,6 @@
 import jalaliday from "jalali-plugin-dayjs";
 import { describe, test } from "vitest";
-import { chronology } from "yugajs/extension/chronology";
+import { chronology } from "yugajs/addons/chronology";
 import { compare, fixtures, libraries } from "./libraries.js";
 
 const { yuga, dayjs } = libraries;

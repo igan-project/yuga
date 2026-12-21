@@ -1,5 +1,5 @@
 // cspell:ignore truncx xtrunc
-import { preciseDiff } from "@/extension/precise-diff/index.js";
+import { preciseDiff } from "@/addons/precise-diff/index.js";
 import { yuga } from "@/index.js";
 import { test } from "@fast-check/vitest";
 import dayjs from "dayjs";

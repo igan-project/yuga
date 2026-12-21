@@ -1,6 +1,6 @@
 import moment from "moment-business-days";
 import { describe, test } from "vitest";
-import { businessDays } from "yugajs/extension/business-days";
+import { businessDays } from "yugajs/addons/business-days";
 import { compare, libraries } from "./libraries.js";
 
 const { yuga } = libraries;

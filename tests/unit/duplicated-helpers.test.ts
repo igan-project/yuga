@@ -1,13 +1,13 @@
-import { advancedFormat } from "@/extension/advanced-format/index.js";
-import { dayOf, isoOf } from "@/extension/chronology/days.js";
-import { chronology } from "@/extension/chronology/index.js";
-import { dayOfYear } from "@/extension/day-of-year/index.js";
-import { isLeapYear } from "@/extension/is-leap-year/index.js";
-import { weeks } from "@/extension/weeks/index.js";
+import { advancedFormat } from "@/addons/advanced-format/index.js";
+import { dayOf, isoOf } from "@/addons/chronology/days.js";
+import { chronology } from "@/addons/chronology/index.js";
+import { dayOfYear } from "@/addons/day-of-year/index.js";
+import { isLeapYear } from "@/addons/is-leap-year/index.js";
+import { weeks } from "@/addons/weeks/index.js";
 import { yuga } from "@/index.js";
 import * as fc from "fast-check";
-import { dateOf, dayNumber } from "@/plugin/recurrence/days.js";
-import { dayOf as shiftDayOf, isoOf as shiftIsoOf } from "@/plugin/shift/days.js";
+import { dateOf, dayNumber } from "@/addons/recurrence/days.js";
+import { dayOf as shiftDayOf, isoOf as shiftIsoOf } from "@/addons/shift/days.js";
 import { describe, expect, it } from "vitest";
 
 yuga.extend(advancedFormat);
@@ -17,10 +17,11 @@ yuga.extend(weeks);
 yuga.extend(chronology);
 
 /**
- * Pins the helpers extensions duplicate rather than import (see the helper policy in
- * `src/extension/index.ts`): every copy of the leap-year test, of `weekYear` and of Hinnant's day
- * numbers gives the same as the others, and as Temporal, and the regex of the `-u` extension of
- * core's `locale` and of chronology's the same calendar as `Intl.Locale`.
+ * Pins the helpers addons duplicate rather than import (see the helper policy in
+ * `src/helpers/index.ts`): every copy of the leap-year test, of `weekYear` (what `gggg` and `GGGG`
+ * format, and `weekYear()` gets from `yugajs/helpers`) and of Hinnant's day numbers gives the same
+ * as the others, and as Temporal, and the regex of the `-u` extension of core's `locale` and of
+ * chronology's the same calendar as `Intl.Locale`.
  */
 
 /**
@@ -98,7 +99,7 @@ describe("the year of a week", () => {
   });
 
   it("should be the ISO week's year in another calendar", () => {
-    // NOTE: The weeks are ISO's in every calendar (`yugajs/extension/chronology`), the year of
+    // NOTE: The weeks are ISO's in every calendar (`yugajs/addons/chronology`), the year of
     // a week too, not the calendar's year.
     for (const calendar of <const>[
       "buddhist",
@@ -136,7 +137,7 @@ describe("the year of a week", () => {
 
 describe("the day numbers of chronology and recurrence", () => {
   // NOTE: Hinnant's `days_from_civil` and `civil_from_days`, `dayOf` and `isoOf` (months from 1) and
-  // `dayNumber` and `dateOf` (months from 0), and the copy of `dayOf` and `isoOf` of `yugajs/plugin/shift`. Every day of two 400-year eras around the epoch and
+  // `dayNumber` and `dateOf` (months from 0), and the copy of `dayOf` and `isoOf` of `yugajs/addons/shift`. Every day of two 400-year eras around the epoch and
   // the year 0, then samples across Temporal's whole range of dates.
   const days: number[] = [];
 

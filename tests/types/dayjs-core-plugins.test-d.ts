@@ -69,9 +69,9 @@ export const weekSet: yuga.Yuga = day.week(10);
 export const negative: yuga.Yuga = yuga("-002024-05-15");
 
 // Without the weeks extension
-// @ts-expect-error needs yugajs/extension/weeks
+// @ts-expect-error needs yugajs/addons/weeks
 day.isoWeek();
-// @ts-expect-error needs yugajs/extension/weeks
+// @ts-expect-error needs yugajs/addons/weeks
 day.isoWeekday();
 
 test("dayjs-core-plugins types", () => {});

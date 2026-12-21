@@ -1,9 +1,9 @@
 // cspell:ignore heures dans hier
-import { relativeTime } from "@/extension/relative-time/index.js";
+import { relativeTime } from "@/addons/relative-time/index.js";
 import { Yuga, yuga } from "@/index.js";
 import { lengths } from "@/internal.js";
-import { duration } from "@/plugin/duration/index.js";
-import { chronology } from "@/extension/chronology/index.js";
+import { duration } from "@/addons/duration/index.js";
+import { chronology } from "@/addons/chronology/index.js";
 import dayjs from "dayjs";
 import dayjsDuration from "dayjs/plugin/duration.js";
 import dayjsRelativeTime from "dayjs/plugin/relativeTime.js";

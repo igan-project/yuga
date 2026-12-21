@@ -271,8 +271,8 @@ const isLocale = (object: unknown): object is yuga.Locale =>
  * A lowercase locale tag without its calendar: every `ca` key of its `-u` extension, with or
  * without a value, and the `-u` when it had no other key (`Intl` rejects a `-u` alone).
  * `"de-u-nu-arab-ca-hebrew"` is `"de-u-nu-arab"`. The calendar of a locale is the instance's
- * chronology (`yugajs/extension/chronology` reads it with a copy of the regex of the extension),
- * apart from its language.
+ * chronology (`yugajs/addons/chronology` reads it with a copy of the regex of the extension), apart
+ * from its language.
  *
  * NOTE: The private use part (`-x-`) matches first when it comes first, it stays as it is: its `-u`
  * isn't an extension. A `-ca` out of the `-u` extension is a region (Canada). Linear in the length
@@ -304,7 +304,7 @@ const merge = (base: yuga.Locale, partial: object): yuga.Locale =>
  * - A name resolves a registered locale, otherwise it is built out of `Intl` (any BCP 47 tag) and
  *   registered. Names are lowercase (`"en-GB"` is `"en-gb"`) and without a calendar
  *   (`"he-u-ca-hebrew"` is `"he"`, see `withoutCalendar`): the calendar is the chronology of
- *   `yugajs/extension/chronology`, ignored without it.
+ *   `yugajs/addons/chronology`, ignored without it.
  * - A name with an object registers the object under that name, overriding `Intl`.
  * - A locale object registers it under its own `name`.
  * - A name with a partial object (without `months` and `weekdays` lists and an `ordinal` function)

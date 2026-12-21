@@ -1,6 +1,6 @@
 // cspell:ignore HALFEXPAND hrs mins часов customlocale mylocalx
 import { yuga } from "@/index.js";
-import { durationFormat } from "@/plugin/duration-format/index.js";
+import { durationFormat } from "@/addons/duration-format/index.js";
 import { describe, expect, it, vi } from "vitest";
 
 yuga.plug(durationFormat);

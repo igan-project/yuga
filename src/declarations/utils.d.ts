@@ -95,7 +95,7 @@ declare module "yugajs" {
 
       /**
        * The wall-clock values `[y, M, D, h, m, s, ms]` of an instance (see `wall`) with its ISO
-       * date: in another calendar (`yugajs/extension/chronology`), the ISO date rather than the
+       * date: in another calendar (`yugajs/addons/chronology`), the ISO date rather than the
        * calendar's. Every value is `NaN` when invalid.
        */
       readonly isoWallOf: (instance: yuga.Yuga) => number[];
@@ -119,13 +119,13 @@ declare module "yugajs" {
       readonly daysInMonth: (year: number, month: number) => number;
 
       /**
-       * The format parsing tokens of extensions, read by `yugajs/extension/custom-parse-format`,
-       * unset until one adds a token (`yugajs/extension/weeks` adds `w` and `ww`). Each token has
-       * the regex of its single capturing group, and how the text it matched changes the parsed
-       * wall-clock values (`[y, M, D, h, m, s, ms]`, see `wall`), once the format's own fields and
-       * their defaults are read (before `A` / `a` moves the hour), with the locale and the config
-       * parsed, and the values the format itself read (`read`, `undefined` for a field it has no
-       * token for, before the defaults). Either extension can be installed first.
+       * The format parsing tokens of extensions, read by `yugajs/addons/custom-parse-format`, unset
+       * until one adds a token (`yugajs/addons/weeks` adds `w` and `ww`). Each token has the regex
+       * of its single capturing group, and how the text it matched changes the parsed wall-clock
+       * values (`[y, M, D, h, m, s, ms]`, see `wall`), once the format's own fields and their
+       * defaults are read (before `A` / `a` moves the hour), with the locale and the config parsed,
+       * and the values the format itself read (`read`, `undefined` for a field it has no token for,
+       * before the defaults). Either extension can be installed first.
        *
        * - Tokens are read longest first, among these and the built-in ones (`tokensMap`), whatever
        *   order they were added in: `EE` is read before `E`, and `YYYY` before a custom `YYY`.
@@ -159,12 +159,11 @@ declare module "yugajs" {
       >;
 
       /**
-       * The hooks of `yugajs/extension/chronology`, where core's steps on the wall clock (the
-       * fields, the epoch of a wall clock, adding and the bounds of a unit) work on another
-       * calendar's years, months and dates, and the global chronology. Each hook is unset until the
-       * extension is installed. `add` and `bounds` only run for an instance whose fields `fields`
-       * set, the others answer `undefined` for the ISO calendar (core then goes on as if they
-       * weren't set).
+       * The hooks of `yugajs/addons/chronology`, where core's steps on the wall clock (the fields,
+       * the epoch of a wall clock, adding and the bounds of a unit) work on another calendar's
+       * years, months and dates, and the global chronology. Each hook is unset until the extension
+       * is installed. `add` and `bounds` only run for an instance whose fields `fields` set, the
+       * others answer `undefined` for the ISO calendar (core then goes on as if they weren't set).
        *
        * NOTE: An instance's fields (`year()`, `month()`, `date()`, and the wall clock of `set`) are
        * the calendar's (its chronology, `$k`), the rest (the time, the day of the week) is the same
@@ -186,7 +185,7 @@ declare module "yugajs" {
 
         /**
          * Whether a chronology id is valid although `Intl` and Temporal don't know it (a calendar
-         * `yugajs/extension/custom-chronology` registers): `true` makes it a chronology of
+         * `yugajs/addons/custom-chronology` registers): `true` makes it a chronology of
          * `chronology()`, `yuga.chronology(id)` and the config. `false` or `undefined` leaves it to
          * `Temporal`, which ignores an unknown one.
          */
@@ -255,13 +254,13 @@ declare module "yugajs" {
 
         /**
          * The day of the year of an instance in its calendar (1 for the first day), for
-         * `yugajs/extension/day-of-year`. `undefined` for the ISO calendar.
+         * `yugajs/addons/day-of-year`. `undefined` for the ISO calendar.
          */
         dayOfYear?: (instance: Yuga) => number | undefined;
 
         /**
          * Whether the year of an instance is a leap year in its calendar (a 13th month in the
-         * Hebrew calendar, a longer year in the others), for `yugajs/extension/is-leap-year`.
+         * Hebrew calendar, a longer year in the others), for `yugajs/addons/is-leap-year`.
          * `undefined` for the ISO calendar.
          */
         inLeapYear?: (instance: Yuga) => boolean | undefined;
@@ -333,10 +332,10 @@ declare module "yugajs" {
        *
        * - `undefined` is now, `null` is invalid, numbers are epoch milliseconds.
        * - Yuga instances, `Temporal.ZonedDateTime` and `Temporal.Instant` keep their epoch.
-       * - Strings with a format go to `parseFormatted` (`yugajs/extension/custom-parse-format`),
-       *   they're invalid without it. Strings without one use Day.js core's loose `YYYY-MM-DD
-       *   HH:mm:ss.SSS` regex as wall-clock values (unless they end in `Z` or an offset). Years
-       *   0000-0099 stay as is.
+       * - Strings with a format go to `parseFormatted` (`yugajs/addons/custom-parse-format`), they're
+       *   invalid without it. Strings without one use Day.js core's loose `YYYY-MM-DD HH:mm:ss.SSS`
+       *   regex as wall-clock values (unless they end in `Z` or an offset). Years 0000-0099 stay as
+       *   is.
        * - Strings go through `preparse` first, when set.
        * - The parsables of extensions (arrays, plain objects, `bigint`s, `Temporal.PlainDate`…) go to
        *   their `handlers`.
@@ -349,7 +348,7 @@ declare module "yugajs" {
        * The epoch milliseconds of a parsable (`NaN` when invalid) without creating an instance, the
        * way `isBefore` reads its argument: an instance keeps its own, a string without an offset is
        * read in the default time zone (`yuga.tz.setDefault`), the same as `yuga(parsable)`.
-       * Extensions that compare with a parsable use it (`yugajs/extension/is-between`).
+       * Extensions that compare with a parsable use it (`yugajs/addons/is-between`).
        *
        * NOTE: Not a hook, core calls its own. To change how values are read see `parse` and `zone`.
        */
@@ -427,20 +426,20 @@ declare module "yugajs" {
        * Reads a string parsable in the config's `format` (each of them, when a list), the epoch
        * milliseconds or `NaN` when invalid. Wall-clock values are read in `timeZone`, `input` is
        * the string after `preparse`. `parse` calls it for every string with a format, they're
-       * invalid when it is unset (the default). Set by `yugajs/extension/custom-parse-format`
+       * invalid when it is unset (the default). Set by `yugajs/addons/custom-parse-format`
        * (Day.js's `customParseFormat`).
        */
       parseFormatted?: (input: string, config: Config, timeZone: string | undefined) => number;
 
       /**
-       * Rewrites each format of a string parsable before it is read (`yugajs/extension/
+       * Rewrites each format of a string parsable before it is read (`yugajs/addons/
        * localized-format` expands `L`, `LT`…), unset by default. Called by
-       * `yugajs/extension/custom-parse-format`. Set it with `hook`.
+       * `yugajs/addons/custom-parse-format`. Set it with `hook`.
        */
       parseFormat?: (format: string, config: Config) => string;
 
       /**
-       * Reads a string `parse` can't read itself (`yugajs/extension/iso`'s RFC 9557 strings, week
+       * Reads a string `parse` can't read itself (`yugajs/addons/iso`'s RFC 9557 strings, week
        * dates…), unset by default. Strings that don't match Day.js's loose regex get here before
        * `Date` reads them, strings in UTC or with an offset only when `Date` finds them invalid.
        * Strings in the RFC 2822 grammar (`Mon, 01 Jan 2024 10:00:00 GMT`) never get here, core
@@ -456,7 +455,7 @@ declare module "yugajs" {
       ) => number | undefined;
 
       /**
-       * The time zone of a string parsable (`yugajs/extension/iso` reads its RFC 9557 annotation),
+       * The time zone of a string parsable (`yugajs/addons/iso` reads its RFC 9557 annotation),
        * unset by default. `zone` asks it only for a string, when the config has no `zone` and isn't
        * `utc`, `undefined` is the default time zone. Other parsables never get here. Set it with
        * `hook`.
@@ -466,19 +465,18 @@ declare module "yugajs" {
       /**
        * The offset of the last string `parse` read, the text as written in it: `"Z"` (or `"z"`), or
        * a sign and hours with optional minutes (`"+05"`, `"+0530"`, `"+05:30"`, and with
-       * `yugajs/extension/iso` seconds, `"+05:30:15"`). The RFC 2822 path records its US zone names
-       * as `"-0500"`…`"-0800"` (`EST` to `PDT`), and `UT`, `GMT` and the military letters as
-       * `"Z"`.
+       * `yugajs/addons/iso` seconds, `"+05:30:15"`). The RFC 2822 path records its US zone names as
+       * `"-0500"`…`"-0800"` (`EST` to `PDT`), and `UT`, `GMT` and the military letters as `"Z"`.
        *
        * - `parse` sets it when it reads an offset itself (a string ending in `Z` or `±HH:mm` /
        *   `±HHmm`, `"Z"` for the former), and to `""` when it leaves the string to `Date` as a last
        *   resort: `Date` reads it in the system's time zone, unless the string names one `Date`
        *   knows (`GMT+0530`, `EST`).
-       * - `yugajs/extension/iso`'s `parseString` sets it to the offset of the strings it reads with
-       *   one, `yugajs/extension/custom-parse-format` to the text of the `Z` / `ZZ` token of the
-       *   format that parsed (`undefined` when that format has none).
+       * - `yugajs/addons/iso`'s `parseString` sets it to the offset of the strings it reads with one,
+       *   `yugajs/addons/custom-parse-format` to the text of the `Z` / `ZZ` token of the format
+       *   that parsed (`undefined` when that format has none).
        * - A string without an offset doesn't set it, and nothing resets it: clear it before a `parse`
-       *   and read it right after. `yugajs/plugin/parse-zone` reads it.
+       *   and read it right after. `yugajs/addons/parse-zone` reads it.
        *
        * NOTE: Not a hook, it's set rather than called, so reading an offset costs no second parse.
        * perf, the text as written: converting it costs every parse, only its reader does.

@@ -1,14 +1,14 @@
-import { chronology } from "@/extension/chronology/index.js";
+import { chronology } from "@/addons/chronology/index.js";
 import {
   customChronology,
   type Calendar,
   type CalendarDate,
-} from "@/extension/custom-chronology/index.js";
-import { customParseFormat } from "@/extension/custom-parse-format/index.js";
-import { dayOfYear } from "@/extension/day-of-year/index.js";
-import { isLeapYear } from "@/extension/is-leap-year/index.js";
+} from "@/addons/custom-chronology/index.js";
+import { customParseFormat } from "@/addons/custom-parse-format/index.js";
+import { dayOfYear } from "@/addons/day-of-year/index.js";
+import { isLeapYear } from "@/addons/is-leap-year/index.js";
 import { yuga } from "@/index.js";
-import { interval } from "@/plugin/interval/index.js";
+import { interval } from "@/addons/interval/index.js";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 declare module "yugajs" {
@@ -594,12 +594,12 @@ const fresh = async (order: ("chronology" | "shift" | "custom")[], calendars: ob
 
   const core = await import("@/index.js");
   const modules = {
-    chronology: (await import("@/extension/chronology/index.js")).chronology,
-    shift: (await import("@/plugin/shift/index.js")).shift,
-    custom: (await import("@/extension/custom-chronology/index.js")).customChronology,
+    chronology: (await import("@/addons/chronology/index.js")).chronology,
+    shift: (await import("@/addons/shift/index.js")).shift,
+    custom: (await import("@/addons/custom-chronology/index.js")).customChronology,
   };
 
-  core.yuga.extend((await import("@/extension/custom-parse-format/index.js")).customParseFormat);
+  core.yuga.extend((await import("@/addons/custom-parse-format/index.js")).customParseFormat);
 
   for (const name of order)
     if (name === "shift") core.yuga.plug(modules.shift);
@@ -1126,11 +1126,11 @@ describe.runIf(node)("customChronology hardening", () => {
     vi.resetModules();
 
     const core = await import("@/index.js");
-    const custom = (await import("@/extension/custom-chronology/index.js")).customChronology;
+    const custom = (await import("@/addons/custom-chronology/index.js")).customChronology;
     const options = <never>{ calendars: { "fiscal-445": fiscal } };
 
     core.yuga.extend(custom, options);
-    core.yuga.extend((await import("@/extension/chronology/index.js")).chronology);
+    core.yuga.extend((await import("@/addons/chronology/index.js")).chronology);
     expect(
       core.yuga("2024-08-12", { zone: "UTC" }).chronology("fiscal-445").format("YYYY-MM-DD")
     ).toBe("2024-08-12");
@@ -1240,8 +1240,8 @@ describe.runIf(node)("customChronology guards of what a calendar returns", () =>
 
   beforeAll(async () => {
     lib = await fresh(["chronology", "custom"], calendars);
-    lib.extend((await import("@/extension/day-of-year/index.js")).dayOfYear);
-    lib.extend((await import("@/extension/is-leap-year/index.js")).isLeapYear);
+    lib.extend((await import("@/addons/day-of-year/index.js")).dayOfYear);
+    lib.extend((await import("@/addons/is-leap-year/index.js")).isLeapYear);
   });
 
   const of = (text: string, id: string) => inUtc(text).chronology(<never>id);

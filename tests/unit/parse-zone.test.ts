@@ -1,8 +1,8 @@
-import { chronology } from "@/extension/chronology/index.js";
-import { customParseFormat } from "@/extension/custom-parse-format/index.js";
-import { iso } from "@/extension/iso/index.js";
+import { chronology } from "@/addons/chronology/index.js";
+import { customParseFormat } from "@/addons/custom-parse-format/index.js";
+import { iso } from "@/addons/iso/index.js";
 import { yuga } from "@/index.js";
-import { parseZone } from "@/plugin/parse-zone/index.js";
+import { parseZone } from "@/addons/parse-zone/index.js";
 import { test } from "@fast-check/vitest";
 import * as arb from "./arbitraries.js";
 import * as fc from "fast-check";
@@ -503,7 +503,7 @@ describe("parseZone in another chronology", () => {
   });
 
   // NOTE: The chronology the string is read in, the same as `yuga(text, format, locale)`
-  // (`yugajs/extension/chronology`): the instance was ISO.
+  // (`yugajs/addons/chronology`): the instance was ISO.
   it("should keep the chronology of the config", () => {
     const hebrew = yuga.parseZone(
       "5784-08-07 10:00 +02:00",

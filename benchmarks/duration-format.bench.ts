@@ -1,6 +1,6 @@
 // cspell:ignore hrs
 import type { Duration as MomentDuration } from "moment";
-import { durationFormat } from "yugajs/plugin/duration-format";
+import { durationFormat } from "yugajs/addons/duration-format";
 import { describe, test } from "vitest";
 import { compare, libraries } from "./libraries.js";
 

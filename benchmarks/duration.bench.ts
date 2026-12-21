@@ -1,7 +1,7 @@
 import dayjsDuration from "dayjs/plugin/duration.js";
 import dayjsRelativeTime from "dayjs/plugin/relativeTime.js";
 import { Duration } from "luxon";
-import { duration } from "yugajs/plugin/duration";
+import { duration } from "yugajs/addons/duration";
 import { describe, test } from "vitest";
 import { batch, compare, dateFns, fixtures, libraries } from "./libraries.js";
 

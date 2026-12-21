@@ -1,11 +1,11 @@
 // cspell:ignore août
-import { chronology } from "@/extension/chronology/index.js";
-import { dayOfYear } from "@/extension/day-of-year/index.js";
-import { isLeapYear } from "@/extension/is-leap-year/index.js";
-import { objectSupport } from "@/extension/object-support/index.js";
-import { weeks } from "@/extension/weeks/index.js";
+import { chronology } from "@/addons/chronology/index.js";
+import { dayOfYear } from "@/addons/day-of-year/index.js";
+import { isLeapYear } from "@/addons/is-leap-year/index.js";
+import { objectSupport } from "@/addons/object-support/index.js";
+import { weeks } from "@/addons/weeks/index.js";
 import { Yuga, yuga } from "@/index.js";
-import { shift } from "@/plugin/shift/index.js";
+import { shift } from "@/addons/shift/index.js";
 import { test } from "@fast-check/vitest";
 import * as fc from "fast-check";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -742,9 +742,9 @@ const fresh = async (order: ("chronology" | "weeks" | "shift")[]) => {
   const modules = await Promise.all(
     order.map(
       (name) => <Promise<Record<string, unknown>>>(<unknown>{
-          chronology: () => import("@/extension/chronology/index.js"),
-          weeks: () => import("@/extension/weeks/index.js"),
-          shift: () => import("@/plugin/shift/index.js"),
+          chronology: () => import("@/addons/chronology/index.js"),
+          weeks: () => import("@/addons/weeks/index.js"),
+          shift: () => import("@/addons/shift/index.js"),
         }[name]())
     )
   );
@@ -774,8 +774,8 @@ describe.runIf(node)("Installing", () => {
     vi.resetModules();
 
     const core = await import("@/index.js");
-    const { customParseFormat } = await import("@/extension/custom-parse-format/index.js");
-    const { shift: plugin } = await import("@/plugin/shift/index.js");
+    const { customParseFormat } = await import("@/addons/custom-parse-format/index.js");
+    const { shift: plugin } = await import("@/addons/shift/index.js");
 
     core.yuga.extend(customParseFormat);
     core.yuga.plug(plugin);
@@ -836,7 +836,7 @@ describe.runIf(node)("Installing", () => {
 
   it("should install once", async () => {
     const lib = await fresh(["shift"]);
-    const module = await import("@/plugin/shift/index.js");
+    const module = await import("@/addons/shift/index.js");
 
     lib.plug(module.shift);
     expect(lib.shifted("2024-08-12", { year: "08-01" }, { zone: "UTC" }).year()).toBe(2025);

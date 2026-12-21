@@ -251,7 +251,7 @@ describe("format", () => {
       expect(yuga(date).format("Do Q")).toBe(moment(date).format("Do Q"));
     });
 
-    // NOTE: `yugajs/extension/weeks` adds them (see `weeks.test.ts`), the same as Day.js without its
+    // NOTE: `yugajs/addons/weeks` adds them (see `weeks.test.ts`), the same as Day.js without its
     // `weekOfYear` and `isoWeek` plugins.
     it("should keep w, ww, W and WW as literal text", () => {
       expect(yuga("2021-01-03").format("w ww W WW")).toBe("w ww W WW");

@@ -1,6 +1,6 @@
-import { subscribable } from "@/extension/subscribable/index.js";
+import { subscribable } from "@/addons/subscribable/index.js";
 import { yuga } from "@/index.js";
-import { interval } from "@/plugin/interval/index.js";
+import { interval } from "@/addons/interval/index.js";
 import { afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 
 beforeAll(() => {
@@ -42,7 +42,7 @@ const load = async () => {
   vi.resetModules();
 
   const { yuga: fresh } = await import("@/index.js");
-  const { subscribable: fresher } = await import("@/extension/subscribable/index.js");
+  const { subscribable: fresher } = await import("@/addons/subscribable/index.js");
 
   fresh.extend(fresher);
 
@@ -804,7 +804,7 @@ describe("subscribable", () => {
         vi.resetModules();
 
         const { yuga: fresh } = await import("@/index.js");
-        const { subscribable: fresher } = await import("@/extension/subscribable/index.js");
+        const { subscribable: fresher } = await import("@/addons/subscribable/index.js");
         const observable = Symbol("observable");
 
         Object.defineProperty(Symbol, "observable", { value: observable, configurable: true });

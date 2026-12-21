@@ -1,15 +1,15 @@
 import { yuga } from "yugajs";
-import { relativeTime } from "yugajs/extension/relative-time";
-import { isToday } from "yugajs/extension/is-today";
-import { preciseDiff } from "yugajs/extension/precise-diff";
-import { round } from "yugajs/extension/round";
-import { businessDays } from "yugajs/extension/business-days";
-import { durationFormat } from "yugajs/plugin/duration-format";
-import { interval } from "yugajs/plugin/interval";
-import { isDST } from "yugajs/extension/is-dst";
-import { chronology } from "yugajs/extension/chronology";
-import { recurrence } from "yugajs/plugin/recurrence";
-import { shift } from "yugajs/plugin/shift";
+import { relativeTime } from "yugajs/addons/relative-time";
+import { isToday } from "yugajs/addons/is-today";
+import { preciseDiff } from "yugajs/addons/precise-diff";
+import { round } from "yugajs/addons/round";
+import { businessDays } from "yugajs/addons/business-days";
+import { durationFormat } from "yugajs/addons/duration-format";
+import { interval } from "yugajs/addons/interval";
+import { isDST } from "yugajs/addons/is-dst";
+import { chronology } from "yugajs/addons/chronology";
+import { recurrence } from "yugajs/addons/recurrence";
+import { shift } from "yugajs/addons/shift";
 
 // NOTE: Node.js 26 has `Temporal` built in (see `.nvmrc`). Elsewhere, such as StackBlitz's in-browser
 // Node.js, load the polyfill before creating any date.

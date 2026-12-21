@@ -6,12 +6,12 @@
 #
 # Which files (`git diff` against the merge base with `origin/main`):
 # - `tests/unit/**/*.test.ts` added, changed or renamed (not deleted).
-# - `src/plugin/<name>/**` and `src/extension/<name>/**`: `tests/unit/<name>*.test.ts`.
+# - `src/addons/<name>/**`: `tests/unit/<name>*.test.ts`.
 # - `src/<name>.ts`: `tests/unit/<name>*.test.ts`, plus the tests that import it (by their text, so
 #   a test named otherwise is found: `to-array` is tested in other files).
-# - Plugins and extensions: the same, by directory.
-# - `src/index.ts`, `internal.ts`, `plugin/index.ts`, `extension/index.ts`, `declarations/*`: the
-#   core's own files (`core` below).
+# - `src/helpers/**`: the tests that import it, by its path (addons import `yugajs/helpers`).
+# - `src/index.ts`, `internal.ts`, `addons/index.ts`, `declarations/*`: the core's own files (`core`
+#   below).
 # - A helper of `tests/unit` (`helpers.ts`...): the tests that import it. `setup.ts` and the Vitest
 #   configs reach everything: a notice, only the nightly runs it all.
 # `PR_NIGHTLY_DRY=1` prints the files and stops. `PR_NIGHTLY_BASE` replaces the base (a ref).
@@ -60,7 +60,7 @@ add() {
 }
 
 # NOTE: The test files that import a module or a helper (a regular expression on their text), so no
-# list of names can drift: `@/extension/to-array/index.js` is found by its directory, whatever the
+# list of names can drift: `@/addons/to-array/index.js` is found by its directory, whatever the
 # test is called.
 addImporters() {
   local file
@@ -87,14 +87,16 @@ while IFS= read -r path; do
       name="${path#tests/unit/}"
       addImporters "\\.{1,2}/([^\"']*/)?${name%.ts}(\\.js)?"
       ;;
-    src/plugin/*/* | src/extension/*/*)
-      name="${path#src/*/}"
-      kind="${path#src/}"
-      kind="${kind%%/*}"
+    src/addons/*/*)
+      name="${path#src/addons/}"
       add tests/unit/"${name%%/*}"*.test.ts
-      addImporters "[^\"']*${kind}/${name%%/*}(/[^\"']*)?"
+      addImporters "[^\"']*addons/${name%%/*}(/[^\"']*)?"
       ;;
-    src/index.ts | src/internal.ts | src/utils.ts | src/observe.ts | src/plugin/index.ts | src/extension/index.ts | src/declarations/*)
+    src/helpers/*)
+      add tests/unit/helpers*.test.ts
+      addImporters "[^\"']*helpers(/[^\"']*)?"
+      ;;
+    src/index.ts | src/internal.ts | src/utils.ts | src/observe.ts | src/addons/index.ts | src/declarations/*)
       addCore
       ;;
     src/*.ts)

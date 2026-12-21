@@ -1,4 +1,4 @@
-import { customParseFormat } from "@/extension/custom-parse-format/index.js";
+import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 // cspell:disable -- Weekday names in other languages.
 import { yuga } from "@/index.js";
 import { locale, locales } from "@/locale.js";
@@ -259,7 +259,7 @@ describe("added tokens", () => {
     expect(yuga("12345-05-15", "Y-MM-DD").year()).toBe(12345);
   });
 
-  // NOTE: `yugajs/extension/weeks` parses them (see `weeks.test.ts`), without it `w` is literal
+  // NOTE: `yugajs/addons/weeks` parses them (see `weeks.test.ts`), without it `w` is literal
   // text, the same as Day.js without its `weekOfYear` plugin.
   it("should read w and ww as literal text", () => {
     expect(yuga("2024 20", "YYYY w").isValid()).toBe(false);

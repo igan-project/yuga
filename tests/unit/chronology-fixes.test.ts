@@ -1,9 +1,9 @@
-import { chronology } from "@/extension/chronology/index.js";
-import { customParseFormat } from "@/extension/custom-parse-format/index.js";
-import { localizedFormat } from "@/extension/localized-format/index.js";
-import { weeks } from "@/extension/weeks/index.js";
+import { chronology } from "@/addons/chronology/index.js";
+import { customParseFormat } from "@/addons/custom-parse-format/index.js";
+import { localizedFormat } from "@/addons/localized-format/index.js";
+import { weeks } from "@/addons/weeks/index.js";
 import { yuga } from "@/index.js";
-import { recurrence } from "@/plugin/recurrence/index.js";
+import { recurrence } from "@/addons/recurrence/index.js";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { useSystemZone } from "./helpers.js";
 

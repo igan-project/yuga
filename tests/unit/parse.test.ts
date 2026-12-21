@@ -1,5 +1,5 @@
-import { customParseFormat } from "@/extension/custom-parse-format/index.js";
-import { plainDateSupport } from "@/extension/plain-date-support/index.js";
+import { customParseFormat } from "@/addons/custom-parse-format/index.js";
+import { plainDateSupport } from "@/addons/plain-date-support/index.js";
 import { Yuga, yuga } from "@/index.js";
 import dayjs from "dayjs";
 import "dayjs/locale/es.js";

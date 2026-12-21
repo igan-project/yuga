@@ -1,6 +1,6 @@
 import type { ConfigType, Dayjs, OpUnitType, PluginFunc } from "dayjs";
 import { DateTime, Interval } from "luxon";
-import { interval } from "yugajs/plugin/interval";
+import { interval } from "yugajs/addons/interval";
 import { describe, test } from "vitest";
 import { batch, compare, libraries } from "./libraries.js";
 

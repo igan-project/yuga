@@ -1,6 +1,6 @@
 // cspell:ignore aujourd demain hier mañana
-import { calendar } from "@/extension/calendar/index.js";
-import { localizedFormat } from "@/extension/localized-format/index.js";
+import { calendar } from "@/addons/calendar/index.js";
+import { localizedFormat } from "@/addons/localized-format/index.js";
 import { yuga } from "@/index.js";
 import dayjs from "dayjs";
 import dayjsCalendar from "dayjs/plugin/calendar.js";

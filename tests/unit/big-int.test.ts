@@ -1,4 +1,4 @@
-import { bigIntSupport } from "@/extension/big-int-support/index.js";
+import { bigIntSupport } from "@/addons/big-int-support/index.js";
 import { yuga } from "@/index.js";
 import dayjs from "dayjs";
 import bigIntSupportPlugin from "dayjs/plugin/bigIntSupport.js";

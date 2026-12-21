@@ -1,4 +1,4 @@
-import { buddhistEra } from "@/extension/buddhist-era/index.js";
+import { buddhistEra } from "@/addons/buddhist-era/index.js";
 import { yuga } from "@/index.js";
 import dayjs from "dayjs";
 import buddhistEraPlugin from "dayjs/plugin/buddhistEra.js";

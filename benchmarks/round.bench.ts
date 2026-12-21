@@ -1,7 +1,7 @@
 import dayjsRound from "dayjs-plugin-round";
 import utc from "dayjs/plugin/utc.js";
 import { describe, test } from "vitest";
-import { round } from "yugajs/extension/round";
+import { round } from "yugajs/addons/round";
 import { compare, fixtures, libraries } from "./libraries.js";
 
 const { yuga, dayjs } = libraries;

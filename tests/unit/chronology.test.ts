@@ -1,11 +1,11 @@
 // cspell:ignore rgsa Pago אייר
-import { chronology } from "@/extension/chronology/index.js";
-import { customParseFormat } from "@/extension/custom-parse-format/index.js";
-import { dayOfYear } from "@/extension/day-of-year/index.js";
-import { isLeapYear } from "@/extension/is-leap-year/index.js";
-import { localizedFormat } from "@/extension/localized-format/index.js";
-import { preciseDiff } from "@/extension/precise-diff/index.js";
-import { relativeTime } from "@/extension/relative-time/index.js";
+import { chronology } from "@/addons/chronology/index.js";
+import { customParseFormat } from "@/addons/custom-parse-format/index.js";
+import { dayOfYear } from "@/addons/day-of-year/index.js";
+import { isLeapYear } from "@/addons/is-leap-year/index.js";
+import { localizedFormat } from "@/addons/localized-format/index.js";
+import { preciseDiff } from "@/addons/precise-diff/index.js";
+import { relativeTime } from "@/addons/relative-time/index.js";
 import { yuga } from "@/index.js";
 import { test } from "@fast-check/vitest";
 import dayjs from "dayjs";
@@ -38,7 +38,7 @@ const load = async () => {
   vi.resetModules();
 
   const { yuga: fresh } = await import("@/index.js");
-  const { chronology: extension } = await import("@/extension/chronology/index.js");
+  const { chronology: extension } = await import("@/addons/chronology/index.js");
 
   fresh.extend(extension);
 
@@ -1886,7 +1886,7 @@ describe("Never throws", () => {
     vi.resetModules();
 
     const { yuga: fresh } = await import("@/index.js");
-    const { chronology: extension } = await import("@/extension/chronology/index.js");
+    const { chronology: extension } = await import("@/addons/chronology/index.js");
 
     fresh.extend(extension);
     Temporal.PlainDate = throwing;

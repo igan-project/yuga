@@ -110,16 +110,12 @@ export const doneOf = (body: string): string[] => body.match(/<!-- nightly-run:\
 const flakyMessage = /^Failed, then passed on retry/;
 
 /**
- * The area label of a test file: the extension or plugin it tests, or core.
+ * The area label of a test file: `addons` when it tests an addon, or core.
  */
 export function areaOf(file: string, exists: (path: string) => boolean = existsSync): string {
   const name = basename(file).replace(/\.test\.ts$/, "");
 
-  if (exists(`src/extension/${name}`)) return "extension";
-
-  if (exists(`src/plugin/${name}`)) return "plugin";
-
-  return "core";
+  return exists(`src/addons/${name}`) ? "addons" : "core";
 }
 
 /**

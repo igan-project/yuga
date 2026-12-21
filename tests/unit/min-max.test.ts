@@ -1,5 +1,5 @@
 import { yuga } from "@/index.js";
-import { minMax } from "@/plugin/min-max/index.js";
+import { minMax } from "@/addons/min-max/index.js";
 import dayjs from "dayjs";
 import dayjsMinMax from "dayjs/plugin/minMax.js";
 import moment from "moment";

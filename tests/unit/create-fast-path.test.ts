@@ -1,4 +1,4 @@
-import { iso } from "@/extension/iso/index.js";
+import { iso } from "@/addons/iso/index.js";
 import { Yuga, yuga } from "@/index.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 

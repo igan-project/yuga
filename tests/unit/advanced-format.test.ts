@@ -1,5 +1,5 @@
-import { advancedFormat } from "@/extension/advanced-format/index.js";
-import { weeks } from "@/extension/weeks/index.js";
+import { advancedFormat } from "@/addons/advanced-format/index.js";
+import { weeks } from "@/addons/weeks/index.js";
 import { yuga } from "@/index.js";
 import dayjs from "dayjs";
 import advancedFormatPlugin from "dayjs/plugin/advancedFormat.js";
