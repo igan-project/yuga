@@ -6,21 +6,29 @@
 export type PackLoader = () => Promise<{ default: object }>;
 
 /**
- * The packs of every addon that has them, `addon` then the canonical tag of the language (what `new
- * Intl.Locale(tag).baseName` gives: `fr`, `zh-Hant`) to the pack's loader. Filled by
- * `registerPacks`, read by `yuga.locale.load`.
+ * A module of the loaders of an addon's packs, imported when the first pack is wanted: the module
+ * `() => import("./packs.js")` has, its default export is the loaders keyed by canonical language
+ * tag.
  */
-export const packs: Record<string, Record<string, PackLoader>> = Object.create(null);
+export type PackMap = () => Promise<{ default: Record<string, PackLoader> }>;
 
 /**
- * The hook an addon with word packs calls when it is installed, `registerPacks("recurrence", { fr:
- * () => import("../../recurrence/fr.js") })`, for `yuga.locale.load(tag)` to load its pack of the
- * tag's language with the ones of the other addons. Write a literal `import()` for each pack, so a
- * bundler splits each into a chunk of its own, the addon's bundle holds no pack.
+ * The pack maps of every addon that has packs, keyed by addon. Filled by `registerPacks`, read by
+ * `yuga.locale.load`.
+ */
+export const packs: Record<string, PackMap> = Object.create(null);
+
+/**
+ * The hook an addon with word packs calls when it is installed, `registerPacks("recurrence", () =>
+ * import("./packs.js"))`, for `yuga.locale.load(tag)` to load its pack of the tag's language with
+ * the ones of the other addons. The map (`export default { fr: () =>
+ * import("../../recurrence/fr.js") }`) is lazy too, and has a literal `import()` for each pack, so
+ * a bundler splits the map and each pack into chunks of their own: the addon's bundle holds
+ * neither, an app that never loads a pack pays for a line.
  *
  * @param addon - The addon's name, a second call with it replaces the first.
- * @param loaders - The loaders, keyed by canonical language tag.
+ * @param map - Imports the module of the loaders, keyed by canonical language tag.
  */
-export const registerPacks = (addon: string, loaders: Record<string, PackLoader>): void => {
-  packs[addon] = loaders;
+export const registerPacks = (addon: string, map: PackMap): void => {
+  packs[addon] = map;
 };

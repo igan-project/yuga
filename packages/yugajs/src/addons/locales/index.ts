@@ -5,7 +5,7 @@ import { intlName } from "./intl-name.js";
 import { packs } from "./packs.js";
 import { en, lazy, locale, locales as registry } from "./registry.js";
 
-export { registerPacks, type PackLoader } from "./packs.js";
+export { registerPacks, type PackLoader, type PackMap } from "./packs.js";
 
 declare module "yugajs" {
   export namespace yuga {
@@ -378,7 +378,8 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
       }
 
       const found = await Promise.all(
-        Object.values(packs).map(async (loaders) => {
+        Object.values(packs).map(async (map) => {
+          const loaders = (await map()).default;
           const name = names.find((own) => loaders[own]);
 
           return name

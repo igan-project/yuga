@@ -155,7 +155,7 @@ describe("One entry of every addon", () => {
     const files = readdirSync(join(output, "app", "out"));
     const main = readFileSync(join(output, "app", "out", "lazy.js"), "utf8");
 
-    // NOTE: The app's file holds the addon and the map of loaders, not a phrase of a pack (French's
+    // NOTE: The app's file holds the addon and one lazy import of the map, not a phrase of a pack (French's
     // "toutes les", Russian's "каждые"), and each of the 99 packs is a file of its own that loads on
     // demand. The bundle is the same size as the entry of the addon, a pack adds nothing to it.
     expect(main).not.toContain("toutes les");
@@ -163,7 +163,20 @@ describe("One entry of every addon", () => {
     expect(
       files.filter((file) => file !== "lazy.js" && file.endsWith(".js")).length
     ).toBeGreaterThanOrEqual(99);
-    expect(lazy, "the app's own file").toBeLessThan(budgets["addons/recurrence"]! + 2000);
+    expect(lazy, "the app's own file").toBeLessThan(budgets["addons/recurrence"]!);
+
+    // NOTE: The map of the loaders is a chunk of its own too: the app's file imports it lazily, and the
+    // file that holds the 99 `import()` of the packs is none of the packs and not the app's.
+    const maps = files.filter(
+      (file) =>
+        file !== "lazy.js" &&
+        file.endsWith(".js") &&
+        (readFileSync(join(output, "app", "out", file), "utf8").match(/import\(/g) ?? []).length >=
+          99
+    );
+
+    expect(maps).toHaveLength(1);
+    expect((main.match(/import\(/g) ?? []).length).toBeLessThan(5);
   });
 
   it("should cost nothing for an addon that is imported and not used", async () => {

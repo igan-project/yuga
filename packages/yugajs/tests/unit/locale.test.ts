@@ -1015,21 +1015,25 @@ describe("locale.load, the word packs of a language", () => {
 
   afterAll(() => {
     for (const name of names) delete locales[name];
-    registerPacks("test-a", {});
-    registerPacks("test-b", {});
+    registerPacks("test-a", async () => ({ default: {} }));
+    registerPacks("test-b", async () => ({ default: {} }));
   });
 
   it("should load the pack of the language of a tag, in every addon that has packs, with one call", async () => {
     const intl = base.with(localesAddon, formatAddon);
 
-    registerPacks("test-a", {
-      fr: pack("packA", "a-fr"),
-      "zh-Hant": pack("packA", "a-hant"),
-      zh: pack("packA", "a-zh"),
-      no: pack("packA", "a-no"),
-      pt: pack("packA", "a-pt"),
-    });
-    registerPacks("test-b", { fr: pack("packB", "b-fr"), pt: pack("packB", "b-pt") });
+    registerPacks("test-a", async () => ({
+      default: {
+        fr: pack("packA", "a-fr"),
+        "zh-Hant": pack("packA", "a-hant"),
+        zh: pack("packA", "a-zh"),
+        no: pack("packA", "a-no"),
+        pt: pack("packA", "a-pt"),
+      },
+    }));
+    registerPacks("test-b", async () => ({
+      default: { fr: pack("packB", "b-fr"), pt: pack("packB", "b-pt") },
+    }));
 
     await intl.locale.load("fr-CA");
     // NOTE: Both packs are merged over the tag's locale and the language's.
@@ -1065,11 +1069,13 @@ describe("locale.load, the word packs of a language", () => {
   });
 
   it("should reject when a pack can't be loaded, the environment's failure", async () => {
-    registerPacks("test-b", {
-      fr: async () => {
-        throw new Error("offline");
+    registerPacks("test-b", async () => ({
+      default: {
+        fr: async () => {
+          throw new Error("offline");
+        },
       },
-    });
+    }));
 
     await expect(base.with(localesAddon).locale.load("fr")).rejects.toThrow("offline");
   });

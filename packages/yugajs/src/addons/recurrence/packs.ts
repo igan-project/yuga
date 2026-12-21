@@ -5,7 +5,7 @@ import type { PackLoader } from "../locales/packs.js";
  * chunk of every one: the addon holds none of them, `yuga.locale.load(tag)` loads the one of the
  * tag.
  */
-export const packs: Record<string, PackLoader> = {
+export default <Record<string, PackLoader>>{
   af: () => import("../../recurrence/af.js"),
   ak: () => import("../../recurrence/ak.js"),
   am: () => import("../../recurrence/am.js"),

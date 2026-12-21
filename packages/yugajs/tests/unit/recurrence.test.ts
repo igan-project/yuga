@@ -11,7 +11,7 @@ import { yuga as core } from "@/index.js";
 import { inputs } from "@/addons/inputs/index.js";
 import { duration as durations } from "@/addons/duration/index.js";
 import { recurrence } from "@/addons/recurrence/index.js";
-import { packs as loaders } from "@/addons/recurrence/packs.js";
+import loaders from "@/addons/recurrence/packs.js";
 import { interval as intervalAddon } from "@/addons/interval/index.js";
 import { fc, test } from "@fast-check/vitest";
 import { toText } from "rrule-temporal/totext";
