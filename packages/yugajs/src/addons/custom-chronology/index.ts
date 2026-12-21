@@ -544,13 +544,13 @@ export const customChronology: Addon<CustomChronologyOptions, Id> = defineAddon<
         ? this.$v
           ? count(() => calendar.daysInMonth(this.y, this.M + 1))
           : NaN
-        : daysInMonth.f.call(this);
+        : daysInMonth.f!.call(this);
     };
 
     prototype.monthCode = function (this: Instance) {
       const calendar = pick(this.$k);
 
-      if (!calendar) return monthCode.f.call(this);
+      if (!calendar) return monthCode.f!.call(this);
 
       const own = fieldsOf(this, calendar);
       const code = own?.monthCode;
@@ -601,10 +601,10 @@ export const customChronology: Addon<CustomChronologyOptions, Id> = defineAddon<
       // NOTE: The milliseconds from the other instance, `NaN` for an invalid pair.
       const gap =
         !!pick(this.$k) && !exact && factory.$.unit(<string>unit) === "y"
-          ? inheritedDiff.f.call(this, that, "millisecond")
+          ? inheritedDiff.f!.call(this, that, "millisecond")
           : NaN;
 
-      if (gap !== gap) return inheritedDiff.f.call(this, that, unit, how);
+      if (gap !== gap) return inheritedDiff.f!.call(this, that, unit, how);
 
       const from = Yuga.create(this.$e - gap, this.$z, this.$l, this.$k);
       const sign = gap < 0 ? -1 : 1;
@@ -620,7 +620,7 @@ export const customChronology: Addon<CustomChronologyOptions, Id> = defineAddon<
       const next = anchor(years + sign);
 
       // NOTE: Past the range of dates, as core's `monthDiff` falls back.
-      if (start !== start || next !== next) return inheritedDiff.f.call(this, that, unit, how);
+      if (start !== start || next !== next) return inheritedDiff.f!.call(this, that, unit, how);
 
       return (float ? years + (sign * (this.$e - start)) / (next - start) : years) + 0;
     };

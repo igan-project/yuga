@@ -4,14 +4,14 @@ import { locales } from "@/addons/locales/index.js";
 import { relativeTime, type RelativeTimeThreshold } from "@/addons/relative-time/index.js";
 import { relativeWords, unitWords } from "@/helpers/index.js";
 import { wordsOptions } from "@/helpers/relative-words.js";
-import { Yuga, yuga as root } from "@/index.js";
+import { yuga as root } from "@/index.js";
 import dayjs from "dayjs";
 import dayjsRelativeTime from "dayjs/plugin/relativeTime.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { checkRatio } from "./helpers.js";
 
 const yuga = root.with(locales, formatAddon, relativeTime);
-const Class = <typeof Yuga>yuga().constructor;
+const Class = yuga().constructor;
 dayjs.extend(dayjsRelativeTime);
 
 const base = "2024-05-15T10:20:30";

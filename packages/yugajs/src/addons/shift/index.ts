@@ -716,7 +716,7 @@ export const shift: Addon<undefined, Id> = defineAddon<undefined, Id>(
       const p = valid(this);
 
       if (!p) {
-        if (week.f) return week.f.call(this, value);
+        if (week.f) return Reflect.apply(week.f, this, [value]);
 
         const iso = weekOfYear(this, 1, 4);
 
@@ -754,7 +754,7 @@ export const shift: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
         // NOTE: Days and weeks are the same wall-clock time of another shifted day, core adds them to
         // the ISO wall clock, whose time isn't the shifted one.
-        if (p && (short === "d" || short === "D" || short === "w")) {
+        if (p && typeof value !== "object" && (short === "d" || short === "D" || short === "w")) {
           const days = Math.round(
             factory.$.number(value) * (name === "add" ? 1 : -1) * (short === "w" ? 7 : 1)
           );
@@ -775,7 +775,7 @@ export const shift: Addon<undefined, Id> = defineAddon<undefined, Id>(
               );
         }
 
-        return original.f.call(this, value, unit);
+        return original.f!.call(this, <number>value, unit);
       };
     }
 
@@ -784,7 +784,7 @@ export const shift: Addon<undefined, Id> = defineAddon<undefined, Id>(
     proto.daysInMonth = function (this: Instance) {
       const p = valid(this);
 
-      if (!p) return daysInMonth.f.call(this);
+      if (!p) return daysInMonth.f!.call(this);
 
       const index = fieldsOf(this)[MONTH]!;
 
@@ -798,18 +798,21 @@ export const shift: Addon<undefined, Id> = defineAddon<undefined, Id>(
     proto["format"] = function (this: Instance, template?: string) {
       return valid(this) && !(typeof template === "string" && template)
         ? (<Shifted>this).unshift().format()
-        : originalFormat.f.call(this, template);
+        : originalFormat.f!.call(this, template);
     };
 
     // NOTE: The calendars are for the ISO calendar: a shifted instance in another one is invalid.
-    const chronology = inherited("chronology");
+    // NOTE: `chronology` isn't an id of this addon, whether it has the method is checked below.
+    const chronology = (<yugaType.Utils<Id | "chronology">>(<unknown>factory.$)).previous(
+      "chronology"
+    );
 
     if ("chronology" in proto)
       proto.chronology = function (this: Instance, id?: string) {
-        if (!paramsOf(this.$k)) return chronology.f.call(this, id);
+        if (!paramsOf(this.$k)) return Reflect.apply(chronology.f!, this, [id]);
         if (id === undefined) return "iso8601";
 
-        const result = <Instance>chronology.f.call((<Shifted>this).unshift(), id);
+        const result = <Instance>Reflect.apply(chronology.f!, (<Shifted>this).unshift(), [id]);
 
         return result.$k === "iso8601" || result.$k === "gregory" ? this : invalid(this);
       };
@@ -821,7 +824,7 @@ export const shift: Addon<undefined, Id> = defineAddon<undefined, Id>(
       preset?: string | yugaType.Locale,
       object?: yugaType.Locale
     ) {
-      const result = locale.f.call(this, <string>preset, object);
+      const result = locale.f!.call(this, <string>preset, object);
 
       return paramsOf(this.$k) && typeof result === "object" && result.$k !== this.$k
         ? invalid(this)

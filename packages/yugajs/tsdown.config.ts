@@ -6,15 +6,21 @@ import { defineConfig, type UserConfig } from "tsdown";
 // NOTE: These augment the `yuga` namespace that core's types use (`Locale`, `Fields`, `Utils`,
 // `Extension`, `Plugin`…). Core doesn't import them, so `dist/index.d.ts` references them for apps to
 // get them with `yugajs` (in this repository the tsconfig includes all of `src`).
+//
+// NOTE: The types use the global `Temporal`, which only the `esnext.temporal` lib declares (TypeScript's
+// own, or `temporal-polyfill`'s): without it an app on `lib: ["ES2022"]` gets "Cannot find namespace
+// 'Temporal'" or, with `skipLibCheck`, `any`. A `/// <reference lib>` in `src/index.ts` isn't kept by
+// the bundler, so it's added here.
 const declarations = [
-  "declarations/fields.d.ts",
-  "declarations/locale.d.ts",
-  "declarations/mutable.d.ts",
-  "declarations/utils.d.ts",
-  "declarations/addons.d.ts",
-]
-  .map((path) => `/// <reference path="./${path}" />`)
-  .join("\n");
+  '/// <reference lib="esnext.temporal" />',
+  ...[
+    "declarations/fields.d.ts",
+    "declarations/locale.d.ts",
+    "declarations/mutable.d.ts",
+    "declarations/utils.d.ts",
+    "declarations/addons.d.ts",
+  ].map((path) => `/// <reference path="./${path}" />`),
+].join("\n");
 
 // NOTE: The modules core imports. Addons import them too, and a bundler puts what several entries
 // share in chunks of their own, `index.js` would import five files (about 540 B of brotli more than

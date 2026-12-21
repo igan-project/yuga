@@ -18,7 +18,6 @@ const day = yuga("2024-05-15T10:20:30Z");
 export const utc: yugaType.Yuga[] = [
   yuga.utc(),
   yuga.utc("2024-05-15"),
-  yuga.utc("2024-05-15", "YYYY-MM-DD", "en", true),
   day.utc(),
   day.utc(true),
   day.local(),
@@ -34,7 +33,6 @@ export const offset: number = day.utcOffset();
 export const tz: yugaType.Yuga[] = [
   yuga.tz("2024-05-15 10:20"),
   yuga.tz("2024-05-15 10:20", "Asia/Tokyo"),
-  yuga.tz("2024-05-15 10:20", "DD/MM/YYYY HH:mm", "Asia/Tokyo"),
   day.tz("Asia/Tokyo"),
   day.tz("Asia/Tokyo", true),
 ];

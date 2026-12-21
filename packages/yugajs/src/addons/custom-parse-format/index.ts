@@ -8,6 +8,82 @@ declare module "yugajs" {
      */
     export interface AddonKinds<Ids extends string> {
       customParseFormat: {
+        /**
+         * Strings with a format, and the strictness of reading them, are invalid and ignored
+         * without the addon (see `yuga.$.parseFormatted`).
+         */
+        Options: {
+          /**
+           * The format of a string parsable (`"DD/MM/YYYY HH:mm"`), or a list of formats where the
+           * first that parses wins.
+           */
+          format?: string | readonly string[];
+          /**
+           * Strict format parsing, a string that doesn't format back to itself is invalid (see
+           * `format`).
+           */
+          strict?: boolean;
+        };
+
+        Factory: {
+          /**
+           * Create an instance from a string in a format (Day.js's `customParseFormat`), and
+           * optionally in a locale (for the names of months and weekdays, and the instance's
+           * locale).
+           *
+           * Tokens: `Y YYYY YY M MM MMM MMMM D DD Do d dd ddd dddd w ww H HH h hh m mm s ss S SS
+           * SSS A a Q Z ZZ X x`, text in brackets is literal. Missing fields default the same as
+           * Day.js (the current year, the 1st of the month, midnight), strings that don't match are
+           * invalid, and so are unknown weekday and month names.
+           *
+           * A list of formats tries each in order and keeps the first valid result. Strict parsing
+           * (`true` as the last argument) makes strings that don't format back to themselves
+           * invalid: overflowing values (`"2024-02-30"`) and weekdays that don't match the date.
+           *
+           * @example
+           *   yuga("15/05/2024", "DD/MM/YYYY");
+           *
+           * @example
+           *   yuga("15 mai 2024", "D MMMM YYYY", "fr");
+           *
+           * @example
+           *   yuga("2024-02-30", "YYYY-MM-DD", true).isValid(); // false
+           *
+           * @example
+           *   yuga("2024-05-15", ["DD/MM/YYYY", "YYYY-MM-DD"]);
+           */
+          (
+            parsable: yuga.Parsable<Ids>,
+            format: string | readonly string[],
+            locale?: string | yuga.Locale<Ids>,
+            strict?: boolean
+          ): yuga.Yuga<Ids>;
+          (
+            parsable: yuga.Parsable<Ids>,
+            format: string | readonly string[],
+            strict: boolean
+          ): yuga.Yuga<Ids>;
+
+          /**
+           * Create an instance in a time zone from a string in a format, read in the time zone.
+           */
+          tz: (
+            parsable: yuga.Parsable<Ids>,
+            format: string | readonly string[],
+            zone: string
+          ) => yuga.Yuga<Ids>;
+
+          /**
+           * Create an instance with `utc: true` from a string in a format (see the factory).
+           */
+          utc: (
+            parsable?: yuga.Parsable<Ids>,
+            format?: string | readonly string[],
+            locale?: string | yuga.Locale<Ids> | boolean,
+            strict?: boolean
+          ) => yuga.Yuga<Ids>;
+        };
+
         Utils: {
           /**
            * The regex of each built-in format parsing token, every token has a single capturing

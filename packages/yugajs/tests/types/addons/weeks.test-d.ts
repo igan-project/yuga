@@ -46,6 +46,10 @@ export const units: number[] = [
   withWeeks().get("isoWeek"),
   withWeeks().get("Weeks"),
   withWeeks().get("w"),
+  // The UPPER case spellings (read in any case at runtime), gated the same.
+  withWeeks().get("W"),
+  withWeeks().get("WEEK"),
+  withWeeks().get("ISOWEEKS"),
 ];
 export const setUnits: yuga.Yuga<"get" | "setters" | "weeks">[] = [
   withWeeks().set("week", 3),
@@ -108,3 +112,9 @@ objects().set({ isoWeek: 3 });
 objects({ week: 3 });
 // @ts-expect-error -- a parsed object ignores it.
 objectsWithWeeks({ week: 3 });
+// @ts-expect-error -- nor the upper case `W`.
+plain().get("W");
+// @ts-expect-error -- nor `WEEKS`.
+plain().get("WEEKS");
+// @ts-expect-error -- nor `ISOWEEK`.
+plain().get("ISOWEEK");

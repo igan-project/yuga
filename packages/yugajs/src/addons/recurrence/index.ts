@@ -925,7 +925,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
   (__, Yuga, factory) => {
     // NOTE: The duration addon's part of the factory, when it is installed (in either order).
     const durations = (): Partial<yugaType.Factory<"duration">> =>
-      <Partial<yugaType.Factory<"duration">>>factory;
+      <Partial<yugaType.Factory<"duration">>>(<unknown>factory);
     const frequencies = <const>[
       "yearly",
       "monthly",

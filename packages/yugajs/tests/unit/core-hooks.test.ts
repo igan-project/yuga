@@ -38,7 +38,9 @@ type Ids =
   | "bounds"
   | "format"
   | "locales"
-  | "setters";
+  | "setters"
+  // NOTE: Typed as there, the tests below are about the order it is installed in.
+  | "customParseFormat";
 let yuga = <yugaType.Factory<Ids>>(<unknown>root);
 
 /**

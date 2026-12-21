@@ -74,7 +74,12 @@ export const parseZone: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
     yuga.parseZone = (parsable, format, preset, strict) => {
       if (typeof parsable !== "string")
-        return yuga(parsable, <string>format, <string>preset, strict);
+        return (<yugaType.Factory<Id | "customParseFormat">>yuga)(
+          parsable,
+          <string>format,
+          <string>preset,
+          strict
+        );
 
       const config: yugaType.Config = {
         parsable,
