@@ -1225,7 +1225,10 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
 
       for (const key of [...pairs].toSorted(ascending)) {
         const [a, b] = [list[mathFloor(key / length)]!, list[key % length]!];
-        const result = a instanceof Recurrence ? a.conflicts(<yugaType.AnyRecurrence>(<unknown>b)) : conflictOf();
+        const result =
+          a instanceof Recurrence
+            ? a.conflicts(<yugaType.AnyRecurrence>(<unknown>b))
+            : conflictOf();
 
         if (result.conflict || !result.decided)
           found.push({
