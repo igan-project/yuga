@@ -16,7 +16,7 @@ const options: yuga.RecurrenceOptions = {
   byWeekNumber: -1,
   byYearDay: [1, -1],
   byMonthDay: 15,
-  byDay: ["monday", { weekday: "friday", nth: -1 }, { weekday: 5, nth: -1 }],
+  byDay: ["monday", { weekday: "friday", nth: -1 }, { weekday: "sunday" }],
   byHour: 9,
   byMinute: [0, 30],
   bySecond: 0,
@@ -100,6 +100,10 @@ yuga.recurrence({ frequency: "weekly", weekStart: "XX" });
 yuga.recurrence({ frequency: "weekly", weekStart: "MO" });
 // @ts-expect-error RFC 5545's code is not a weekday
 yuga.recurrence({ frequency: "weekly", byDay: "2MO" });
+// @ts-expect-error a weekday is a name, not a number
+yuga.recurrence({ frequency: "weekly", byDay: { weekday: 5, nth: -1 } });
+// @ts-expect-error the nth is `nth`, not `n`
+yuga.recurrence({ frequency: "weekly", byDay: { weekday: "friday", n: -1 } });
 // @ts-expect-error the options are not abbreviated
 yuga.recurrence({ freq: "weekly" });
 // @ts-expect-error the options are not abbreviated
