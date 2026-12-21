@@ -33,18 +33,16 @@ test("addons/observable types", () => {
   expectTypeOf(day["@@observable"]()).toExtend<Subscribable>();
 });
 
-/**
- * A copy of RxJS's `InteropObservable`, which `from(day)` takes.
- */
-interface InteropObservable {
-  [Symbol.observable]: () => Subscribable;
-}
-
-test("addons/observable is an RxJS interop observable", () => {
+test("addons/observable types, no global Symbol.observable is declared", () => {
   const day = yuga();
 
-  expectTypeOf(day).toExtend<InteropObservable>();
-  expectTypeOf(day[Symbol.observable]()).toExtend<Subscribable>();
+  // @ts-expect-error -- the symbol is a polyfill's, not in `lib` and not declared by the addon.
+  void Symbol.observable;
+  // @ts-expect-error -- so the instance has no member under it.
+  void day[Symbol.observable];
+  // The interop key is typed.
+  expectTypeOf(day["@@observable"]).toBeFunction();
+  expectTypeOf(yuga.every("second")["@@observable"]).toBeFunction();
 });
 
 test("addons/observable types, a factory without the addon has none of its members", () => {
