@@ -114,6 +114,22 @@ const theirCaps = { maxIterations: 2000 };
 const toTemporal = (date: yuga.Yuga) => date.toTemporal()!;
 
 /**
+ * Whether a date is the nth weekday of its month (from the start or the end) one of the `BYDAY`
+ * parts of a rule has.
+ */
+const holdsOrdinal = (
+  rule: string,
+  { day, dayOfWeek, daysInMonth }: { day: number; dayOfWeek: number; daysInMonth: number }
+) => {
+  const weekday = weekdays[dayOfWeek - 1]!;
+  const ordinals = [Math.ceil(day / 7), -(Math.floor((daysInMonth - day) / 7) + 1)];
+
+  return ordinals.some((ordinal) =>
+    new RegExp(`BYDAY=([^;]*,)?${ordinal}${weekday}(,|;|$)`).test(rule)
+  );
+};
+
+/**
  * An occurrence a DST gap may have moved: within the gap's length after a spring forward. RFC 5545
  * reads a time in the gap with the offset before it (`BYHOUR=2` is 03:00 on the day Paris skips
  * 02:00), yugajs does too, rrule-temporal skips the occurrence. A time just after the gap is caught
@@ -282,6 +298,18 @@ describe("Against rrule-temporal", () => {
           [],
           false,
         ],
+        // NOTE: A start on a Saturday that isn't the last one of its year.
+        [
+          {
+            freq: 0,
+            zone: "UTC",
+            start: "DTSTART:20140426T000000Z",
+            rule: "FREQ=YEARLY;BYDAY=-1SA",
+          },
+          [],
+          [],
+          true,
+        ],
       ],
     }
   )(
@@ -319,6 +347,17 @@ describe("Against rrule-temporal", () => {
 
       if (
         expected &&
+        // NOTE: rrule-temporal's `includeDtstart` leaves out a start in a yearly rule with an nth
+        // weekday (`BYDAY=-1SA`, no `BYMONTH`) that holds that ordinal within its own month: it
+        // reads the ordinal within the start's month instead of the year. yugajs includes it, as
+        // `includeStart` says (the start is an occurrence even when it doesn't match the rule).
+        !(
+          includeStart &&
+          freq === 0 &&
+          !rule.includes("BYMONTH=") &&
+          first !== origin.valueOf() &&
+          holdsOrdinal(rule, toTemporal(origin))
+        ) &&
         // NOTE: The rule's own occurrences too: an excluded one in a gap is not among the actual
         // ones, and rrule-temporal skips it (and counts the next) all the same.
         !nearGap([...actual, ...occurrences], zone) &&

@@ -356,6 +356,19 @@ describe("Creating", () => {
       start,
     });
   });
+
+  it.each(["byDay", "byMonth", "byMonthDay", "byPosition"])(
+    "should read an empty %s as no list, in the options and the text",
+    (key) => {
+      const rule = yuga.recurrence(
+        { frequency: "yearly", [key]: [], count: 2 },
+        "2024-01-01 09:00"
+      );
+
+      expect(rule.options[<"byDay">key]).toBe(null);
+      expect(rule.toString()).toBe("DTSTART:20240101T090000\nRRULE:FREQ=YEARLY;COUNT=2");
+    }
+  );
 });
 
 describe("Abbreviated option names", () => {
@@ -949,6 +962,24 @@ describe("Querying", () => {
     expect(included.with({ byDay: "monday", count: 2 }).all()).toHaveLength(2);
     expect(included.with({ byDay: "monday" }).all(2)).toHaveLength(2);
     expect(included.next("2023-12-01")!.toISOString()).toBe("2024-01-01T09:00:00.000Z");
+  });
+
+  it("should add a start on the weekday of an nth one that isn't the nth with includeStart", () => {
+    // NOTE: 2014-04-26 is a Saturday, not the last one of its year (2014-12-27 is).
+    const lastSaturday = yuga.recurrence(
+      "DTSTART:20140426T000000Z\nRRULE:FREQ=YEARLY;BYDAY=-1SA;COUNT=3"
+    );
+
+    expect(iso(lastSaturday.with({ includeStart: true }).all())).toEqual([
+      "2014-04-26T00:00:00+00:00",
+      "2014-12-27T00:00:00+00:00",
+      "2015-12-26T00:00:00+00:00",
+    ]);
+    expect(iso(lastSaturday.all())).toEqual([
+      "2014-12-27T00:00:00+00:00",
+      "2015-12-26T00:00:00+00:00",
+      "2016-12-31T00:00:00+00:00",
+    ]);
   });
 
   it("should end at UNTIL even with a previous after it", () => {
@@ -6373,6 +6404,106 @@ describe("humanize (#388)", () => {
     ).toBe("every year on Monday and Dienstag in March and Mai at 9:30 AM");
   });
 
+  it("should count the additional dates and the excluded one, singular or plural, as toText does", () => {
+    const start = "DTSTART;TZID=Europe/Paris:20250106T093000\nRRULE:FREQ=DAILY";
+
+    for (const [lines, words] of [
+      [
+        "RDATE;TZID=Europe/Paris:20250107T093000,20250108T093000",
+        "every day at 9:30 AM GMT+1 with 2 additional dates",
+      ],
+      ["EXDATE;TZID=Europe/Paris:20250108T093000", "every day at 9:30 AM GMT+1 excluding 1 date"],
+    ] as const) {
+      const text = `${start}\n${lines}`;
+
+      expect(yuga.recurrence(text).humanize()).toBe(words);
+      expect(same(yuga.recurrence(text).humanize())).toBe(same(toText(text, "en")));
+    }
+  });
+
+  it("should write the first 100 times of a rule with more, not millions", () => {
+    const hours = Array.from({ length: 24 }, (_, hour) => hour);
+    const text = `DTSTART;TZID=UTC:20250106T093000\nRRULE:FREQ=DAILY;BYHOUR=${hours};BYMINUTE=0,15,30,45,50`;
+    // NOTE: By hand, the hours 0 to 19 each at 5 minutes are the 100 first.
+    const times = hours
+      .slice(0, 20)
+      .flatMap((hour) =>
+        [0, 15, 30, 45, 50].map(
+          (minute) =>
+            `${hour % 12 || 12}:${String(minute).padStart(2, "0")} ${hour < 12 ? "AM" : "PM"}`
+        )
+      );
+
+    expect(times).toHaveLength(100);
+    expect(yuga.recurrence(text).humanize()).toBe(
+      `every day at ${times.slice(0, -1).join(", ")} and ${times.at(-1)} UTC`
+    );
+  });
+
+  it("should give a rule of an unregistered locale English's words", () => {
+    const text = "DTSTART;TZID=UTC:20250106T093000\nRRULE:FREQ=DAILY";
+    const named = { ...yuga.en, name: "x-humanize-gone", recurrence: { every: "chaque" } };
+
+    yuga.locale(<never>named, undefined, true);
+
+    const rule = yuga.recurrence(text).locale("x-humanize-gone");
+
+    try {
+      expect(rule.humanize({ zone: false })).toBe("chaque day at 9:30 AM");
+      delete yuga.locales["x-humanize-gone"];
+      expect(rule.humanize({ zone: false })).toBe("every day at 9:30 AM");
+    } finally {
+      delete yuga.locales["x-humanize-gone"];
+    }
+  });
+
+  it("should give the unit's letter to the every of a locale: m for minutes, s for seconds", () => {
+    const named = {
+      ...yuga.en,
+      name: "x-humanize-every",
+      recurrence: { every: (interval: number, unit: string) => `${unit}:${interval}` },
+    };
+
+    yuga.locale(<never>named, undefined, true);
+
+    try {
+      for (const [freq, words] of [
+        ["SECONDLY", "s:5 5 seconds"],
+        ["MINUTELY", "m:5 5 minutes"],
+        ["HOURLY", "h:5 5 hours"],
+        ["DAILY", "d:5 5 days"],
+        ["MONTHLY", "M:5 5 months"],
+      ] as const) {
+        const text = `DTSTART;TZID=UTC:20250106T000000\nRRULE:FREQ=${freq};INTERVAL=5`;
+
+        expect(yuga.recurrence(text).locale("x-humanize-every").humanize({ zone: false })).toBe(
+          words
+        );
+      }
+    } finally {
+      delete yuga.locales["x-humanize-every"];
+    }
+  });
+
+  it("should give an invalid recurrence for a locale whose formats throw, never throw", () => {
+    const named = Object.defineProperties(
+      { ...yuga.en, name: "x-humanize-formats" },
+      { formats: { get: throwing, enumerable: true } }
+    );
+
+    yuga.locale(<never>named, undefined, true);
+
+    try {
+      const rule = yuga
+        .recurrence("DTSTART;TZID=UTC:20250106T093000\nRRULE:FREQ=DAILY")
+        .locale("x-humanize-formats");
+
+      expect(rule.humanize()).toBe("Invalid Recurrence");
+    } finally {
+      delete yuga.locales["x-humanize-formats"];
+    }
+  });
+
   it("should strip the count of one in any digits, and show no zone for a floating rule", () => {
     expect(yuga.recurrence("DTSTART:20250106T093000\nRRULE:FREQ=DAILY").humanize()).toBe(
       "every day at 9:30 AM"
@@ -6992,6 +7123,219 @@ describe("conflicts of a range with too many time zone transitions", () => {
   });
 });
 
+describe("contains and between on minutely and secondly occurrences a clock change moves (#445)", () => {
+  it("should contain the secondly occurrences a 30-minute gap moves", () => {
+    const rule = yuga.recurrence(
+      { frequency: "secondly", byMinute: [15, 25, 50], bySecond: [0] },
+      yuga.tz("2024-10-06 01:56:00", "Australia/Lord_Howe")
+    );
+
+    expect(iso(rule.all(4))).toEqual([
+      "2024-10-06T02:45:00+11:00",
+      "2024-10-06T02:55:00+11:00",
+      "2024-10-06T03:15:00+11:00",
+      "2024-10-06T03:25:00+11:00",
+    ]);
+    expect(rule.contains("2024-10-06 02:45:00")).toBe(true);
+    expect(rule.contains("2024-10-06 02:55:00")).toBe(true);
+    expect(rule.contains("2024-10-06 02:44:00")).toBe(false);
+    expect(
+      iso(
+        rule.between(
+          yuga.tz("2024-10-06 02:00:00", "Australia/Lord_Howe"),
+          yuga.tz("2024-10-06 03:20:00", "Australia/Lord_Howe")
+        )
+      )
+    ).toEqual([
+      "2024-10-06T02:45:00+11:00",
+      "2024-10-06T02:55:00+11:00",
+      "2024-10-06T03:15:00+11:00",
+    ]);
+  });
+
+  it("should contain the minutely occurrences a 1-hour gap moves", () => {
+    const rule = yuga.recurrence(
+      { frequency: "minutely", interval: 7 },
+      yuga.tz("2024-03-10 01:50:00", "America/New_York")
+    );
+    const list = iso(
+      rule.between(
+        yuga.tz("2024-03-10 01:00:00", "America/New_York"),
+        yuga.tz("2024-03-10 04:00:00", "America/New_York")
+      )
+    );
+
+    expect(list).toContain("2024-03-10T03:04:00-04:00");
+    expect(rule.contains("2024-03-10T03:04:00-04:00")).toBe(true);
+  });
+});
+
+describe("contains and between agree with the list around a clock change (#445)", () => {
+  type ClockRule = {
+    frequency: "hourly" | "minutely" | "secondly";
+    interval: number;
+    byMinute?: number[];
+    bySecond?: number[];
+  };
+  const seconds = { hourly: 3600, minutely: 60, secondly: 1 };
+  // NOTE: The oracle is Temporal: the wall clocks of the rule in order, each one read as a moment the
+  // way a clock does (a skipped one moved later by the gap, a repeated one at its first), and one
+  // that comes out at or before the last is left out (a moment once, in order).
+  const listOf = (zone: string, start: string, hours: number, rule: ClockRule) => {
+    const first = Temporal.PlainDateTime.from(start);
+    const count = Math.ceil((hours * 3600) / (seconds[rule.frequency] * rule.interval));
+    const epochs: number[] = [];
+
+    for (let n = 0; n < count; n++) {
+      const base = first.add({ seconds: n * rule.interval * seconds[rule.frequency] });
+      const clocks =
+        rule.frequency === "hourly" && rule.byMinute
+          ? rule.byMinute.map((minute) => base.with({ minute }))
+          : [base];
+
+      for (const clock of clocks) {
+        if (rule.frequency !== "hourly" && rule.byMinute && !rule.byMinute.includes(clock.minute)) {
+          continue;
+        }
+
+        if (rule.bySecond && !rule.bySecond.includes(clock.second)) continue;
+
+        const epoch = clock.toZonedDateTime(zone, {
+          disambiguation: "compatible",
+        }).epochMilliseconds;
+
+        if (!(epoch <= (epochs.at(-1) ?? -Infinity))) epochs.push(epoch);
+      }
+    }
+
+    return epochs;
+  };
+  const rules: ClockRule[] = [
+    { frequency: "minutely", interval: 7 },
+    { frequency: "minutely", interval: 1, byMinute: [0, 14, 30, 45, 49] },
+    { frequency: "minutely", interval: 2, byMinute: [0, 14, 30, 45, 49] },
+    { frequency: "minutely", interval: 7, byMinute: [0, 14, 30, 45, 49] },
+    { frequency: "minutely", interval: 13, byMinute: [0, 13, 26, 39, 52] },
+    { frequency: "secondly", interval: 13 },
+    { frequency: "secondly", interval: 13, byMinute: [15, 25, 50], bySecond: [0, 13, 26, 39, 52] },
+    { frequency: "secondly", interval: 7, byMinute: [30, 45] },
+    { frequency: "secondly", interval: 600 },
+    { frequency: "secondly", interval: 13, byMinute: [0, 15, 30, 45, 50] },
+    { frequency: "hourly", interval: 1 },
+    { frequency: "hourly", interval: 5, byMinute: [10, 40] },
+  ];
+  // NOTE: [zone, the start's wall clock, the first wall clock checked, hours checked, the change].
+  const changes = [
+    ["America/New_York", "2024-03-10T00:00:00", "2024-03-10T00:30:00", 6, "spring forward"],
+    ["America/New_York", "2024-11-03T00:00:00", "2024-11-03T00:30:00", 6, "fall back"],
+    ["Australia/Lord_Howe", "2024-10-06T00:00:00", "2024-10-06T00:30:00", 6, "spring forward"],
+    ["Australia/Lord_Howe", "2024-04-07T00:00:00", "2024-04-07T00:30:00", 6, "fall back"],
+    ["Pacific/Chatham", "2024-09-29T00:00:00", "2024-09-29T00:30:00", 6, "spring forward"],
+    ["Pacific/Chatham", "2024-04-07T00:00:00", "2024-04-07T00:30:00", 6, "fall back"],
+    // NOTE: Troll skips 2 hours, Samoa skipped a day (it lost December 30, 2011).
+    ["Antarctica/Troll", "2024-03-31T00:00:00", "2024-03-31T00:30:00", 8, "spring forward"],
+    ["Pacific/Apia", "2011-12-29T22:00:00", "2011-12-29T22:30:00", 30, "skipped day"],
+  ] as const;
+
+  it.each(
+    changes.flatMap(([zone, start, from, hours, name]) =>
+      rules
+        .filter((rule) => hours < 10 || rule.frequency !== "secondly")
+        .map((rule) => [zone, name, rule, start, from, hours] as const)
+    )
+  )(
+    "should list, count and contain the same occurrences (%s, %s: %j)",
+    (zone, _name, rule, start, from, hours) => {
+      const lo = Temporal.PlainDateTime.from(from).toZonedDateTime(zone, {
+        disambiguation: "earlier",
+      }).epochMilliseconds;
+      const hi = lo + hours * 36e5;
+      const all = listOf(zone, start, hours + (rule.frequency === "secondly" ? 26 : 50), rule);
+      const wanted = all.filter((epoch) => epoch >= lo && epoch < hi);
+      const rrule = yuga.recurrence(rule, yuga.tz(start, zone));
+      const listed: number[] = [];
+
+      for (const date of rrule.iterate(lo)) {
+        if (date.valueOf() >= hi) break;
+
+        listed.push(date.valueOf());
+      }
+
+      expect(wanted.length).toBeGreaterThan(0);
+      expect(listed).toEqual(wanted);
+      expect(rrule.between(lo - 1, hi).map((date) => date.valueOf())).toEqual(wanted);
+
+      const wantedSet = new Set(wanted);
+      const step = rule.frequency === "secondly" ? 1e3 : 6e4;
+
+      for (let epoch = lo; epoch < hi; epoch += step) {
+        expect(rrule.contains(epoch)).toBe(wantedSet.has(epoch));
+      }
+
+      // NOTE: The occurrence before and after every 5 minutes and half a second.
+      for (let epoch = lo; epoch < hi; epoch += 3.005e5) {
+        expect(rrule.previous(epoch)?.valueOf() ?? null).toBe(
+          all.findLast((one) => one < epoch) ?? null
+        );
+        expect(rrule.next(epoch)?.valueOf()).toBe(all.find((one) => one > epoch));
+      }
+    }
+  );
+
+  it("should find the occurrence before and after a date just past a 30-minute gap", () => {
+    const rule = yuga.recurrence(
+      { frequency: "minutely" },
+      yuga.tz("2024-10-05 21:00:00", "Australia/Lord_Howe")
+    );
+
+    expect(rule.previous("2024-10-05T16:04:14Z")?.toISOString()).toBe("2024-10-05T16:04:00.000Z");
+
+    // NOTE: Lord Howe's 02:14 is 02:44, 14 minutes into the gap's half hour.
+    const sparse = yuga.recurrence(
+      { frequency: "minutely", byMinute: [0, 14, 30, 45, 49] },
+      yuga.tz("2024-10-05 20:00:00", "Australia/Lord_Howe")
+    );
+
+    expect(sparse.previous("2024-10-05T15:44:00.500Z")?.toISOString()).toBe(
+      "2024-10-05T15:44:00.000Z"
+    );
+
+    // NOTE: A minute that stays in the gap's hour (03:02 in New York) is not one of the list's.
+    const newYork = yuga.recurrence(
+      { frequency: "minutely", interval: 7 },
+      yuga.tz("2024-03-10 00:00:00", "America/New_York")
+    );
+
+    expect(newYork.previous("2024-03-10T07:05:00Z")?.toISOString()).toBe(
+      "2024-03-10T06:59:00.000Z"
+    );
+    expect(newYork.previous("2024-03-10T07:15:00Z")?.toISOString()).toBe(
+      "2024-03-10T07:13:00.000Z"
+    );
+
+    for (const minutes of [5, 15, 29, 30, 31, 45]) {
+      const at = Date.parse("2024-10-05T15:30:00Z") + minutes * 6e4;
+
+      expect(rule.previous(at, true)?.valueOf()).toBe(at);
+      expect(rule.next(at - 1)?.valueOf()).toBe(at);
+    }
+  });
+
+  it("should contain a minutely occurrence the skipped day of Samoa moves", () => {
+    const rule = yuga.recurrence(
+      { frequency: "minutely", interval: 7 },
+      yuga.tz("2011-12-29 22:00:00", "Pacific/Apia")
+    );
+
+    // NOTE: 00:06 and 00:13 of the skipped December 30 are those of the 31st, 24 hours later.
+    expect(rule.contains("2011-12-30T10:06:00Z")).toBe(true);
+    expect(rule.contains("2011-12-30T10:05:00Z")).toBe(false);
+    expect(
+      rule.between("2011-12-30T10:00:00Z", "2011-12-30T10:20:00Z").map((date) => date.toISOString())
+    ).toEqual(["2011-12-30T10:06:00.000Z", "2011-12-30T10:13:00.000Z"]);
+  });
+});
+
 describe("contains on a day whose midnight is skipped", () => {
   it("should end an all-day occurrence at the start of the next day, as Temporal does", () => {
     const zone = "America/Sao_Paulo";
@@ -7575,9 +7919,11 @@ declare module "yugajs" {
       "flat-13": true;
       "flat-leap": true;
       "flat-late": true;
+      "flat-late-counted": true;
       "flat-early": true;
       "flat-rare-a": true;
       "flat-rare-b": true;
+      "flat-rare-late": true;
       "flat-sparse": true;
     }
   }
@@ -7671,6 +8017,8 @@ const rare = (period: number): Calendar => {
   };
 };
 
+let reads = 0;
+
 yuga.extend(customChronology, {
   calendars: {
     "flat-360": flat(12, 30),
@@ -7683,10 +8031,21 @@ yuga.extend(customChronology, {
     "flat-rare-a": rare(300),
     "flat-rare-b": rare(300),
     "flat-sparse": rare(600),
+    // NOTE: Can't read the years after 70 (to 2040), in a calendar with `M12L` every other year.
+    "flat-rare-late": { ...rare(2), daysInMonth: (year) => (year > 70 ? NaN : 30) },
     // NOTE: Reads the years to 2040 (the year 71 on), then a month length that is not a number.
     // NOTE: Can't read the year 55 (2023-2024, the year before the start of the rules below).
     "flat-early": flat(12, 30, (year) => (year === 55 ? NaN : 30)),
     "flat-late": flat(12, 30, (year) => (year > 70 ? NaN : 30)),
+    // NOTE: The same, counting its reads.
+    "flat-late-counted": {
+      ...flat(12, 30, (year) => (year > 70 ? NaN : 30)),
+      daysInMonth: (year, month) => {
+        reads++;
+
+        return flat(12, 30, (y) => (y > 70 ? NaN : 30)).daysInMonth(year, month);
+      },
+    },
   },
 });
 
@@ -7725,6 +8084,11 @@ const listedDays = (scale: string, from: string, days: number, rule: number, ski
 
   return found;
 };
+const chineseDay = (year: number, code: string) =>
+  Temporal.PlainDate.from({ year, monthCode: code, day: 12, calendar: "chinese" })
+    .withCalendar("iso8601")
+    .toString();
+
 describe("RSCALE and SKIP (RFC 7529)", () => {
   const start = rscaleStart;
   const ours = (rule: string) => isoDays(yuga.recurrence(`${start}${rule}`).all());
@@ -7732,6 +8096,77 @@ describe("RSCALE and SKIP (RFC 7529)", () => {
     new RRuleTemporal({ rruleString: `${start}${rule}` })
       .all()
       .map((date) => date.toString().slice(0, 10));
+
+  /**
+   * Whether the tests run in WebKit, whose Temporal's Chinese months aren't V8's and SpiderMonkey's
+   * (#444): it has no `M12L` in 2117 and starts 2027's 1st month a day later, as rrule-temporal
+   * does.
+   */
+  const webkit =
+    typeof navigator !== "undefined" &&
+    /AppleWebKit/.test(navigator.userAgent) &&
+    !/Chrome/.test(navigator.userAgent);
+
+  // NOTE: The truth is the engine's Chinese calendar (Temporal), counted in its own year and month
+  // code: the 12th of the 2nd month (the start's day) in the month `M12L` or, where a year hasn't
+  // got it, the month RFC 7529 4.1's SKIP moves it to. rrule-temporal is not the oracle here: its
+  // SKIP=OMIT jumps to 2501 (the first `M12L` is in 2117) and its FORWARD is a day late in 2027.
+  // The dates are V8's and SpiderMonkey's, so WebKit checks only BACKWARD (see `webkit`).
+  it.each(
+    [
+      ["omit", ["2118-02-02", "2137-02-02", "2156-02-03"]],
+      ["forward", ["2025-02-09", "2026-02-28", "2027-02-17"]],
+      ["backward", ["2025-01-11", "2026-01-30", "2027-01-19"]],
+    ].filter(([skip]) => !webkit || skip === "backward")
+  )("should move a missing leap 12th month of a yearly rule with SKIP=%s", (skip, wanted) => {
+    const text = `${start}RSCALE=CHINESE;FREQ=YEARLY;BYMONTH=12L;SKIP=${skip};COUNT=3`;
+    const options = yuga.recurrence({
+      frequency: "yearly",
+      start: "2024-03-21",
+      calendar: "chinese",
+      byMonth: { month: 12, leap: true },
+      skip: skip as "omit",
+      count: 3,
+    });
+
+    expect(isoDays(yuga.recurrence(text).all())).toEqual(wanted);
+    expect(isoDays(options.all())).toEqual(wanted);
+  });
+
+  it("should leave out a leap month moved to a year the calendar can't read", () => {
+    // NOTE: The start is in the year 53. `M12L` is in the odd years, the even ones move it to the
+    // 1st month of the next year: the year 70's would be in the year 71, which is not read.
+    const rule = yuga.recurrence({
+      frequency: "yearly",
+      start: "2024-03-21",
+      calendar: "flat-rare-late",
+      byMonth: { month: 12, leap: true },
+      skip: "forward",
+    });
+    const calendar = rare(2);
+    const fields = rule
+      .all()
+      .map((date) => calendar.fieldsOf({ year: date.y, month: date.M + 1, day: date.D }))
+      .map(({ year, month, day }) => [year, month, day]);
+    const day = calendar.fieldsOf({ year: 2024, month: 3, day: 21 }).day;
+    const wanted = [[53, 13, day]];
+
+    for (let year = 55; year < 70; year += 2) wanted.push([year, 1, day], [year, 13, day]);
+
+    expect(fields).toEqual(wanted);
+  });
+
+  // NOTE: V8's and SpiderMonkey's Chinese calendar (see `webkit`).
+  it.skipIf(webkit)(
+    "should take the days of the months of the Chinese calendar from Temporal",
+    () => {
+      expect(chineseDay(2117, "M12L")).toBe("2118-02-02");
+      expect(chineseDay(2025, "M01")).toBe("2025-02-09");
+      expect(chineseDay(2026, "M01")).toBe("2026-02-28");
+      expect(chineseDay(2027, "M01")).toBe("2027-02-17");
+      expect(chineseDay(2024, "M12")).toBe("2025-01-11");
+    }
+  );
 
   it("should read, write and keep RSCALE, SKIP and leap months", () => {
     const rule = yuga.recurrence(
@@ -7827,6 +8262,19 @@ describe("RSCALE and SKIP (RFC 7529)", () => {
       "2025-01-30",
       "2026-01-19",
     ]);
+  });
+
+  it("should end a rule that skips a month forward past 9999 with no occurrence", () => {
+    // NOTE: A Chinese year has no 12L, SKIP=FORWARD moves it to the next year's first month: the
+    // one of 9999 is in 10000 (30 January, by Temporal), after the last year a
+    // rule has, and the one before it (9 February 9999) is before this start.
+    const text = "DTSTART;TZID=UTC:99990301T090000\nRRULE:";
+    const rule = "RSCALE=CHINESE;FREQ=YEARLY;BYMONTH=12L;BYMONTHDAY=1;SKIP=FORWARD;COUNT=3";
+
+    expect(yuga.recurrence(`${text}${rule}`).all()).toEqual([]);
+    expect(
+      new RRuleTemporal({ rruleString: `${text}${rule}` }).all().every((date) => date.year > 9999)
+    ).toBe(true);
   });
 
   it("should recur in the Chinese calendar with its leap months", () => {
@@ -8069,6 +8517,30 @@ describe("RSCALE and SKIP (RFC 7529)", () => {
       }
     });
 
+    it.each(["WEEKLY", "DAILY", "HOURLY", "MINUTELY"])(
+      "should stop at the first year it can't read for a %s rule, never throw",
+      (freq) => {
+        const open = customRule("FLAT-LATE", `FREQ=${freq}`);
+
+        expect(open.contains("2050-01-01T09:00:00Z")).toBe(false);
+        expect(open.next("2050-01-01")).toBe(null);
+        expect(open.previous("2050-01-01")?.isValid()).toBe(true);
+        expect(open.between("2050-01-01", "2050-02-01")).toEqual([]);
+      }
+    );
+
+    it.each(["WEEKLY", "DAILY", "HOURLY"])(
+      "should not keep reading years it can't read for a %s rule",
+      (freq) => {
+        const open = customRule("FLAT-LATE-COUNTED", `FREQ=${freq}`);
+
+        reads = 0;
+        open.next("2050-01-01");
+        open.between("2050-01-01", "2050-02-01");
+        expect(reads).toBeLessThan(20);
+      }
+    );
+
     it("should start where it can read when the period before the start can't be", () => {
       for (const frequency of ["MONTHLY", "YEARLY"]) {
         const rule = customRule(
@@ -8080,6 +8552,21 @@ describe("RSCALE and SKIP (RFC 7529)", () => {
         expect(rule.all().length).toBe(3);
       }
     });
+
+    it.each(["MO", "WE", "FR", "SU"])(
+      "should start a weekly rule whose first week starts in a year it can't read, WKST=%s",
+      (wkst) => {
+        const rule = yuga.recurrence(
+          `DTSTART;TZID=UTC:20240319T090000\nRRULE:RSCALE=FLAT-EARLY;FREQ=WEEKLY;WKST=${wkst};COUNT=3`
+        );
+
+        expect(rule.all().map((date) => date.format("YYYY-MM-DD"))).toEqual([
+          "2024-03-19",
+          "2024-03-26",
+          "2024-04-02",
+        ]);
+      }
+    );
 
     it("should read a leap month a calendar has once in a long while, whatever the clock says", () => {
       try {

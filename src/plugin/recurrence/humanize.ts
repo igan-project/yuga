@@ -129,7 +129,7 @@ export const humanize = (
   const out: string[] = [
     typeof every === "function"
       ? safely(
-          () => named(every(interval, unit ?? frequency[0]!.toUpperCase())),
+          () => named(every(interval, unit ?? frequency[0]!)),
           () => words.every as string
         )
       : every,
@@ -145,7 +145,7 @@ export const humanize = (
     return n ? `${ordinal(n)} ${name}` : name;
   };
   const hourly = frequency === "hourly" || frequency === "minutely" || frequency === "secondly";
-  const key = frequency === "minutely" ? "m" : frequency === "secondly" ? "s" : (unit ?? "h");
+  const key = unit ?? frequency[0]!;
 
   if (frequency === "weekly" && interval === 1 && work) out.push(w.weekday);
   else if (frequency === "weekly" && interval === 1 && all) out.push(unitOf("d", 1));
