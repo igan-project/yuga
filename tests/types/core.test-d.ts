@@ -202,6 +202,12 @@ export const chained: yuga.Factory = yuga
     },
   ]);
 
+const optionalConfig = defineAddon<{ suffix: string } | undefined>(() => {});
+void yuga.with([optionalConfig]);
+void yuga.with([optionalConfig, { suffix: "!" }]);
+// @ts-expect-error -- a required config is only accepted with its config.
+void yuga.with([extension]);
+
 // An instance.
 day.clone();
 // @ts-expect-error -- yugajs/addons/get.

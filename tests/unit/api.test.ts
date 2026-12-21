@@ -532,6 +532,68 @@ describe("with", () => {
     expect(base.with(durationFormat).with(duration).with(durationFormat)).toBeTypeOf("function");
   });
 
+  it("an explicit config in the call wins over a dependency and a bare mention, whatever the order", () => {
+    const seen: unknown[] = [];
+    const cfgAddon = defineAddon<{ option: number } | undefined>((config) => {
+      seen.push(config);
+    });
+    const dependent = defineAddon<undefined>(() => {}, [cfgAddon]);
+    const c = { option: 1 };
+    const d = { option: 2 };
+    const last = () => seen.at(-1);
+    const configOf = (factory: typeof base) =>
+      (<{ a: readonly (readonly [unknown, unknown])[] }>(
+        (<unknown>factory("2024-01-01").constructor)
+      )).a.find(([addon]) => addon === cfgAddon)?.[1];
+
+    for (const entries of [
+      [dependent, [cfgAddon, c]],
+      [[cfgAddon, c], dependent],
+      [cfgAddon, [cfgAddon, c]],
+      [[cfgAddon, c], cfgAddon],
+      [[cfgAddon, c], dependent, cfgAddon],
+    ] as const) {
+      seen.length = 0;
+      base.with(...(<never[]>(<unknown>entries)));
+      expect(last()).toBe(c);
+      expect(seen.every((config) => config === c)).toBe(true);
+    }
+
+    // NOTE: Two explicit configs of one addon in a call, the last wins.
+    seen.length = 0;
+    base.with([cfgAddon, c], dependent, [cfgAddon, d]);
+    expect(last()).toBe(d);
+
+    // NOTE: Across calls, a dependency already installed keeps its config, an explicit one replaces.
+    const parent = base.with([cfgAddon, c]);
+
+    expect(configOf(parent.with(dependent))).toBe(c);
+    expect(configOf(parent.with([cfgAddon, d]))).toBe(d);
+    expect(configOf(parent.with(dependent, [cfgAddon, d]))).toBe(d);
+  });
+
+  it("never throws on an entry it can't read", () => {
+    const throwing = new Proxy([isLeapYear], {
+      get() {
+        throw new Error("no");
+      },
+    });
+    const { proxy, revoke } = Proxy.revocable([isLeapYear], {});
+
+    revoke();
+
+    expect(base.with(<never>throwing)).toBe(base);
+    expect(base.with(<never>proxy)).toBe(base);
+    expect(
+      base
+        .with(
+          <never>throwing,
+          isLeapYear
+        )("2024-05-15")
+        .isLeapYear()
+    ).toBe(true);
+  });
+
   it("wraps once whatever the chain, and leaves the receiver alone", () => {
     const calls: string[] = [];
     const counting = defineAddon<undefined>((_, Class) => {

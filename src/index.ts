@@ -615,21 +615,37 @@ const make = (Class: typeof Yuga, parent?: typeof Yuga): yuga.Factory => {
 
   yuga.with = <yuga.Factory["with"]>(<unknown>((...args: unknown[]) => {
     // NOTE: Any number of addons, or `[addon, config]`. What is neither (a bare config object, the
-    // old `with(addon, config)`) is skipped by `add`: it's not a function.
-    const pairs = <[Addon<never>, unknown][]>(
-      args.map((entry) => (Array.isArray(entry) ? entry : [entry]))
-    );
+    // old `with(addon, config)`) is skipped by `add`: it's not a function. An entry that throws
+    // when read (a proxy) is ignored.
+    const pairs: [Addon<never>, unknown][] = [];
+    // NOTE: The `[addon, config]` of the call win over a bare mention and over a dependency's
+    // default, whatever the order, the last of one addon wins.
+    const explicit = new Map<unknown, unknown>();
+
+    for (const entry of args)
+      try {
+        const [addon, config] = Array.isArray(entry) ? entry : [entry];
+
+        pairs.push([addon, config]);
+        if (Array.isArray(entry)) explicit.set(addon, config);
+      } catch {}
+
     const installs = [...Class.a];
     const visited = new Set<unknown>();
     let changed = false;
 
-    // NOTE: A dependency first, one that's installed already (with any config) stays as it is. It
-    // never throws: what isn't a function, a dependency list that isn't a list and an addon met
-    // twice (a cycle) are skipped.
+    // NOTE: A dependency first, one that's installed already (with any config) stays as it is,
+    // unless the call has a config for it. It never throws: what isn't a function, a dependency
+    // list that isn't a list and an addon met twice (a cycle) are skipped.
     const add = (addon: Addon<never>, config?: unknown, isDependency?: boolean) => {
       if (typeof addon !== "function" || visited.has(addon)) return;
 
       visited.add(addon);
+
+      if (explicit.has(addon)) {
+        config = explicit.get(addon);
+        isDependency = false;
+      }
 
       const at = installs.findIndex(([installed]) => installed === addon);
 
@@ -1352,6 +1368,7 @@ declare namespace yuga {
    */
   export type WithEntry<C, Added extends string = never> =
     | Addon<undefined, Added>
+    | readonly [addon: Addon<undefined, Added>]
     | readonly [addon: Addon<C, Added>, config: Exclude<C, undefined>];
 
   /**
