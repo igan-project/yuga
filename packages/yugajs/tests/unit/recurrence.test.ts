@@ -15,7 +15,7 @@ import { interval as intervalAddon } from "@/addons/interval/index.js";
 import { fc, test } from "@fast-check/vitest";
 import { toText } from "rrule-temporal/totext";
 import { RRuleTemporal } from "rrule-temporal";
-import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { checkRatio, inspect, stubSystemZone } from "./helpers.js";
 
 declare global {
@@ -3752,22 +3752,23 @@ describe("humanize (#388)", () => {
       "DTSTART;TZID=Europe/Paris:20250106T093000\nRRULE:FREQ=MONTHLY;INTERVAL=2;BYDAY=2TU;BYMONTH=3,5;UNTIL=20271231T000000Z";
     const rule = yuga.recurrence(text);
 
-    // NOTE: Locales `Intl` builds have no words of their own: the connecting words are English's,
-    // everything else is the locale's.
+    // NOTE: Locales `Intl` builds have no phrases of their own (a pack gives them): English's are the
+    // ones of the English locales, any other writes the names, units, times and dates of the locale
+    // alone.
     expect(spaced(rule.locale("en-gb").humanize({ start: true }))).toBe(
       "every 2 months on 2nd Tuesday in March and May at 09:30 GMT+1 starting from 6 January 2025 until 31 December 2027"
     );
     expect(spaced(rule.locale("fr").humanize({ start: true, zone: false }))).toBe(
-      "every 2 mois on 2 mardi in mars and mai at 09:30 starting from 6 janvier 2025 until 31 décembre 2027"
+      "2 mois · 2 mardi · mars et mai · 09:30 · ≥ 6 janvier 2025 · ≤ 31 décembre 2027"
     );
     expect(spaced(rule.locale("de").humanize({ zone: false }))).toBe(
-      "every 2 Monate on 2 Dienstag in März and Mai at 09:30 until 31. Dezember 2027"
+      "2 Monate · 2 Dienstag · März und Mai · 09:30 · ≤ 31. Dezember 2027"
     );
     expect(spaced(rule.locale("ja").humanize({ zone: false }))).toBe(
-      "every 2 か月 on 2 火曜日 in 3月 and 5月 at 9:30 until 2027年12月31日"
+      "2 か月 · 2 火曜日 · 3月、5月 · 9:30 · ≤ 2027年12月31日"
     );
     expect(spaced(rule.locale("ar").humanize({ zone: false, start: false }))).toBe(
-      "every شهران on 2 الثلاثاء in مارس and مايو at 9:30 ص until 31 ديسمبر 2027"
+      "شهران · 2 الثلاثاء · مارس ومايو · 9:30 ص · ≤ 31 ديسمبر 2027"
     );
     expect(spaced(rule.locale("en").humanize({ zone: false }))).toBe(
       "every 2 months on 2nd Tuesday in March and May at 9:30 AM until December 31, 2027"
@@ -3857,7 +3858,7 @@ describe("humanize (#388)", () => {
 
     cases.forEach(([custom, words], at) => {
       // NOTE: A full locale under a name of its own, so no case sees another's.
-      const name = `x-humanize-${at}`;
+      const name = `en-x-humanize-${at}`;
       const full = Object.defineProperties(
         { ...yuga.en, name },
         Object.getOwnPropertyDescriptors(custom)
@@ -3870,8 +3871,8 @@ describe("humanize (#388)", () => {
 
   it("should give a locale with empty or missing names, or an empty every, English's one at a time", () => {
     const text = "DTSTART;TZID=UTC:20250106T093000\nRRULE:FREQ=YEARLY;BYMONTH=3,5;BYDAY=MO,TU";
-    const blank = { ...yuga.en, name: "x-humanize-blank" };
-    const short = { ...yuga.en, name: "x-humanize-short" };
+    const blank = { ...yuga.en, name: "en-x-humanize-blank" };
+    const short = { ...yuga.en, name: "en-x-humanize-short" };
 
     blank.weekdays = ["", "", "Dienstag", "", "", "", ""];
     blank.months = ["", "", "", "", "Mai", "", "", "", "", "", "", ""];
@@ -3881,10 +3882,10 @@ describe("humanize (#388)", () => {
 
     const words = (name: string) => yuga.recurrence(text).locale(name).humanize({ zone: false });
 
-    expect(words("x-humanize-blank")).toBe(
+    expect(words("en-x-humanize-blank")).toBe(
       "every year on Monday and Dienstag in March and Mai at 9:30 AM"
     );
-    expect(words("x-humanize-short")).toBe(
+    expect(words("en-x-humanize-short")).toBe(
       "every year on Monday and Tuesday in March and May at 9:30 AM"
     );
   });
@@ -3927,25 +3928,29 @@ describe("humanize (#388)", () => {
 
   it("should give a rule of an unregistered locale English's words", () => {
     const text = "DTSTART;TZID=UTC:20250106T093000\nRRULE:FREQ=DAILY";
-    const named = { ...yuga.en, name: "x-humanize-gone", recurrence: { every: "chaque {unit}" } };
+    const named = {
+      ...yuga.en,
+      name: "en-x-humanize-gone",
+      recurrence: { every: "chaque {unit}" },
+    };
 
     yuga.locale(<never>named, undefined, true);
 
-    const rule = yuga.recurrence(text).locale("x-humanize-gone");
+    const rule = yuga.recurrence(text).locale("en-x-humanize-gone");
 
     try {
       expect(rule.humanize({ zone: false })).toBe("chaque day at 9:30 AM");
-      delete yuga.locales["x-humanize-gone"];
+      delete yuga.locales["en-x-humanize-gone"];
       expect(rule.humanize({ zone: false })).toBe("every day at 9:30 AM");
     } finally {
-      delete yuga.locales["x-humanize-gone"];
+      delete yuga.locales["en-x-humanize-gone"];
     }
   });
 
   it("should choose the every of a locale by the unit's letter: m for minutes, s for seconds", () => {
     const named = {
       ...yuga.en,
-      name: "x-humanize-every",
+      name: "en-x-humanize-every",
       recurrence: {
         every: Object.fromEntries(
           ["s", "m", "h", "d", "M"].map((unit) => [unit, `${unit}:{n} {unit}`])
@@ -3965,12 +3970,12 @@ describe("humanize (#388)", () => {
       ] as const) {
         const text = `DTSTART;TZID=UTC:20250106T000000\nRRULE:FREQ=${freq};INTERVAL=5`;
 
-        expect(yuga.recurrence(text).locale("x-humanize-every").humanize({ zone: false })).toBe(
+        expect(yuga.recurrence(text).locale("en-x-humanize-every").humanize({ zone: false })).toBe(
           words
         );
       }
     } finally {
-      delete yuga.locales["x-humanize-every"];
+      delete yuga.locales["en-x-humanize-every"];
     }
   });
 
@@ -5667,7 +5672,7 @@ describe("RSCALE and SKIP (RFC 7529)", () => {
     const rule = yuga.recurrence(`${rscaleStart}RSCALE=HEBREW;FREQ=YEARLY;BYMONTH=5L,1`);
 
     expect(rule.locale("fr").humanize({ zone: false })).toContain(
-      `in ${intlMonth("hebrew", "fr", "M01")} and ${intlMonth("hebrew", "fr", "M05L")}`
+      `${intlMonth("hebrew", "fr", "M01")} et ${intlMonth("hebrew", "fr", "M05L")}`
     );
     expect(rule.locale("he").humanize({ zone: false })).toContain(
       intlMonth("hebrew", "he", "M05L")
@@ -5690,19 +5695,23 @@ describe("RSCALE and SKIP (RFC 7529)", () => {
     expect(text("OMIT")).not.toContain("valid date");
     expect(spoken("RSCALE=HEBREW;FREQ=WEEKLY;SKIP=FORWARD")).not.toContain("valid date");
 
-    const named = { ...yuga.en, name: "x-humanize-skip", recurrence: { skipBackward: "before" } };
+    const named = {
+      ...yuga.en,
+      name: "en-x-humanize-skip",
+      recurrence: { skipBackward: "before" },
+    };
 
     try {
       yuga.locale(named);
       expect(
         yuga
           .recurrence(`${rscaleStart}RSCALE=HEBREW;FREQ=MONTHLY;SKIP=BACKWARD`)
-          .locale("x-humanize-skip")
+          .locale("en-x-humanize-skip")
           .humanize({ zone: false })
       ).toContain("before");
     } finally {
       yuga.locale("en");
-      delete yuga.locales["x-humanize-skip"];
+      delete yuga.locales["en-x-humanize-skip"];
     }
   });
 
@@ -6813,6 +6822,62 @@ describe("humanize in the language packs (#491)", () => {
       expect(textsOf(tag)).toEqual(expected[tag]);
     });
   }
+
+  describe("without a pack", () => {
+    const rule =
+      "DTSTART;TZID=UTC:20250106T093000\nRRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE;COUNT=3";
+    // NOTE: Every modern CLDR locale but English, with the ones of other scripts and `no` (Bokmal).
+    const named = [...tags, "pt-br", "es-mx", "fr-ca", "de-at", "ar-sa", "zh-tw"];
+    const day = (tag: string, date: number) =>
+      new Intl.DateTimeFormat(tag, { weekday: "long", timeZone: "UTC" }).format(
+        Date.UTC(2025, 0, date)
+      );
+
+    // NOTE: The tests above registered packs, a locale built again from `Intl` has none.
+    beforeAll(() => {
+      for (const tag of tags) delete yuga.locales[tag];
+    });
+
+    afterAll(() => {
+      for (const tag of named) delete yuga.locales[tag.toLowerCase()];
+    });
+
+    for (const tag of named) {
+      it(`should describe a rule in ${tag} with what Intl gives and no English word`, () => {
+        const text = yuga.recurrence(rule).locale(tag).humanize({ zone: false });
+        const list = new Intl.ListFormat(tag).format([day(tag, 6), day(tag, 8)]);
+        const count = `${new Intl.NumberFormat(tag).format(3)}×`;
+
+        expect(text).not.toBe("");
+        expect(text).not.toMatch(/\b(every|until|times|weekday)\b|[{}]/i);
+        // NOTE: The unit of the interval (a count of weeks) is the first part, the weekdays the second
+        // (a list of `Intl`), the count the last.
+        const parts = text.split(" · ");
+
+        expect(parts).toHaveLength(4);
+        expect(parts[1]).toBe(list);
+        expect(parts[3]).toBe(count);
+        expect(parts[0]).toMatch(/\p{Nd}|\p{L}/u);
+      });
+    }
+
+    it("should change only the locale of a pack that is loaded", async () => {
+      const read = (tag: string) => yuga.recurrence(rule).locale(tag).humanize({ zone: false });
+      const before = { de: read("de"), es: read("es"), en: read("en") };
+
+      yuga.locale("fr", await packOf("fr"), true);
+
+      try {
+        expect(read("fr")).toBe("toutes les 2 semaines le lundi et mercredi à 09:30 3 fois");
+        expect(read("fr")).not.toContain(" · ");
+        expect({ de: read("de"), es: read("es"), en: read("en") }).toEqual(before);
+        expect(before.de).toContain(" · ");
+        expect(before.en).toBe("every 2 weeks on Monday and Wednesday at 9:30 AM for 3 times");
+      } finally {
+        delete yuga.locales["fr"];
+      }
+    });
+  });
 
   it("should have a pack for every modern CLDR language but English", () => {
     expect(tags).toHaveLength(99);

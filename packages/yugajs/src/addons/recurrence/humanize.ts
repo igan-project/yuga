@@ -29,6 +29,35 @@ const words: yugaType.RecurrenceWords = {
   exceptDates: { one: "excluding {n} date", other: "excluding {n} dates" },
   and: "and",
 };
+// NOTE: What a locale has no pack for: only what `Intl` gives (names, unit nouns, lists, dates, times
+// and numbers) and no word, the parts in the order of `parts` joined by a middle dot. A weekly rule
+// of every weekday names them one by one, a position from the end is a negative number.
+const intlWords: yugaType.RecurrenceWords = {
+  every: "{unit}",
+  weekday: "",
+  on: "{days}",
+  in: "{months}",
+  monthDay: "{days}",
+  yearDay: "{days}",
+  weekNumber: "{weeks}",
+  position: "{positions}",
+  skipBackward: "",
+  skipForward: "",
+  at: "{times}",
+  atMinute: "{minutes}",
+  atSecond: "{seconds}",
+  from: "≥ {date}",
+  until: "≤ {date}",
+  count: "{n}×",
+  nth: "{ordinal} {day}",
+  last: "-1",
+  toLast: "-{n}",
+  weekStart: "[{day}]",
+  extraDates: "+{n}",
+  exceptDates: "-{n}",
+  and: "",
+  ordinal: "{n}",
+};
 const order =
   "{every} {on} {in} {monthDay} {yearDay} {weekNumber} {skip} {at} {from} {until} {count} {position} {weekStart} {extra} {except}";
 
@@ -85,7 +114,9 @@ export const humanize = (
   const { byHour, byMinute, bySecond, byPosition, weekStart, dates, except, start, allDay } = rule;
   const locale = <yugaType.Locale<"recurrence">>(locales[start.$l] ?? en);
   // NOTE: Each phrase the locale has falls back to English's on its own.
-  const w = <yugaType.RecurrenceWords>{ ...words };
+  // NOTE: A locale that isn't English and has no `every` has no phrases: the ones of `Intl` only.
+  const terse = !/^en\b/i.test(locale.name) && !locale.recurrence?.every;
+  const w = <yugaType.RecurrenceWords>{ ...(terse ? intlWords : words) };
 
   for (const [name, value] of Object.entries(locale.recurrence ?? {}))
     if (value != null) (<Record<string, unknown>>(<unknown>w))[name] = value;
@@ -98,6 +129,8 @@ export const humanize = (
       return make("en");
     }
   };
+  // NOTE: Numbers are written in the locale's digits when it has no phrases.
+  const num = (n: number) => (terse ? intl((tag) => new Intl.NumberFormat(tag)).format(n) : n);
   const plural = intl((tag) => new Intl.PluralRules(tag));
   const ordinals = intl((tag) => new Intl.PluralRules(tag, { type: "ordinal" }));
   const join = (list: readonly string[]) =>
@@ -109,7 +142,7 @@ export const humanize = (
   // NOTE: `key` is a weekday's number, or `D` for the days of a month or year and positions.
   const ordinalOf = (n: number, key: string) =>
     w.ordinal
-      ? fill(pick(w.ordinal, key, `#${n}`, ordinals.select(n)), { n })
+      ? fill(pick(w.ordinal, key, `#${n}`, ordinals.select(n)), { n: num(n) })
       : String(locale.ordinal(n)).replace(/^\[|]$/g, "");
   const ordinal = (n: number, key: string) =>
     n < 0
@@ -117,7 +150,7 @@ export const humanize = (
           n === -1
             ? pick(w.last, key)
             : pick(w.toLast, String(-n), key, plural.select(-n), ordinals.select(-n)),
-          { ordinal: ordinalOf(-n, key), n: -n }
+          { ordinal: ordinalOf(-n, key), n: num(-n) }
         )
       : ordinalOf(n, key);
   // NOTE: The positions from the start of the period first, then the ones from its end (the options
@@ -149,8 +182,8 @@ export const humanize = (
   const set = new Set(
     (weekdays ?? []).map((day) => weekdayNames.indexOf(typeof day === "object" ? day.weekday : day))
   );
-  const work = set.size === 5 && [1, 2, 3, 4, 5].every((day) => set.has(day));
-  const all = set.size === 7;
+  const work = !terse && set.size === 5 && [1, 2, 3, 4, 5].every((day) => set.has(day));
+  const all = !terse && set.size === 7;
   const nameOf = (day: yugaType.RecurrenceNormalDay) => {
     const n = typeof day === "object" ? day.nth : 0;
     const at = weekdayNames.indexOf(typeof day === "object" ? day.weekday : day);
@@ -172,7 +205,7 @@ export const humanize = (
             plural.select(interval)
           ),
           {
-            n: interval,
+            n: num(interval),
             unit: unitOf(frequency === "weekly" && interval === 1 && all ? "d" : key, interval),
           }
         );
@@ -248,13 +281,19 @@ export const humanize = (
 
   if (options?.start) parts["from"] = fill(w.from, { date: date(start) });
   if (until) parts["until"] = fill(w.until, { date: date(until) });
-  else if (count) parts["count"] = fill(pick(w.count, plural.select(count)), { n: count });
+  else if (count) parts["count"] = fill(pick(w.count, plural.select(count)), { n: num(count) });
   if (byPosition) parts["position"] = fill(w.position, { positions: signed(byPosition) });
   if (weekStart !== "monday") parts["weekStart"] = fill(w.weekStart, { day: nameOf(weekStart) });
   if (dates.length)
-    parts["extra"] = fill(pick(w.extraDates, plural.select(dates.length)), { n: dates.length });
+    parts["extra"] = fill(pick(w.extraDates, plural.select(dates.length)), {
+      n: num(dates.length),
+    });
   if (except.length)
-    parts["except"] = fill(pick(w.exceptDates, plural.select(except.length)), { n: except.length });
+    parts["except"] = fill(pick(w.exceptDates, plural.select(except.length)), {
+      n: num(except.length),
+    });
+
+  if (terse) return Object.values(parts).filter(Boolean).join(" · ");
 
   return fill(w.order ?? order, parts)
     .replace(/ {2,}/g, " ")
