@@ -160,13 +160,9 @@ export const augment: Addon<undefined, "augment"> = defineAddon<undefined, "augm
         } catch (error) {
           report(error);
         }
-        augmented.all = augmented.all.filter((ref) => {
-          const alive = ref.deref();
-
-          if (alive) run(<typeof core>(<unknown>alive));
-
-          return alive;
-        });
+        // NOTE: The classes a collection dropped are forgotten.
+        augmented.all = augmented.all.filter((ref) => ref.deref());
+        for (const ref of augmented.all) run(<typeof core>(<unknown>ref.deref()));
         augmented.fns.push(<never>run);
       }
 

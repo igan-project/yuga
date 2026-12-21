@@ -148,6 +148,26 @@ describe("core hooks", () => {
     ).toBe(0);
   });
 
+  it("should read a value whose handler throws as invalid", () => {
+    class Foo {
+      valueOf() {
+        return 5000;
+      }
+    }
+
+    yuga.$.handlers.set(Foo, {
+      parse: () => {
+        throw new Error("boom");
+      },
+    });
+
+    try {
+      expect(yuga(<never>new Foo()).isValid()).toBe(false);
+    } finally {
+      yuga.$.handlers.delete(Foo);
+    }
+  });
+
   it("should read a value whose class has a handler without parse as invalid", () => {
     class Foo {
       valueOf() {

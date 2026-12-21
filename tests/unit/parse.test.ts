@@ -395,6 +395,12 @@ describe("Plain inputs", () => {
       }
     );
 
+    it("should read a String object as its string where core reads a parsable without a config", () => {
+      expect(base.$.epoch(new String("2024-05-15T10:20:30Z") as never)).toBe(
+        Date.UTC(2024, 4, 15, 10, 20, 30)
+      );
+    });
+
     it("should read a String object like its string with a format", () => {
       const parse = base.with(customParseFormat);
 
