@@ -3545,7 +3545,7 @@ describe("Durations (#302)", () => {
 const wall = (time: string) =>
   yuga.recurrence({ frequency: "daily" }, yuga.tz(`2024-03-29 ${time}`, "Europe/Paris"));
 
-const makeRule = (options: yuga.RecurrenceOptions, start: string) =>
+const makeRule = (options: yuga.RecurrenceOptions, start: yuga.Parsable) =>
   yuga.recurrence(options, start);
 
 const hooks = (<{ $x: { force: boolean; work: number; cap: number } }>(<unknown>yuga.recurrence))
@@ -6081,11 +6081,11 @@ describe("conflicts by calculation", () => {
     it("places the first overlap at the offset of 5300 (hourly in Chatham, weekly in New York)", () => {
       const hourly = makeRule(
         { frequency: "hourly", count: 1e8 },
-        yuga.tz("2024-01-01 00:00", "Pacific/Chatham").toISOString()
+        yuga.tz("2024-01-01 00:00", "Pacific/Chatham")
       );
       const weekly = makeRule(
         { frequency: "weekly", byDay: ["monday"], duration: "PT1H" },
-        yuga.tz("5300-01-01 00:00", "America/New_York").toISOString()
+        yuga.tz("5300-01-01 00:00", "America/New_York")
       );
       const first = weekly.next("5299-12-31");
       const result = hourly.conflicts(weekly);
@@ -6099,12 +6099,12 @@ describe("conflicts by calculation", () => {
     it("places the overlap of a daily rule at 9990 where the clock still has summer time", () => {
       const long = makeRule(
         { frequency: "daily", count: 21, duration: "P1D" },
-        yuga.tz("9990-10-12 00:00", "America/New_York").toISOString()
+        yuga.tz("9990-10-12 00:00", "America/New_York")
       );
       const last = long.all().at(-1)!;
       const short = makeRule(
         { frequency: "daily", count: 33 },
-        last.subtract(1, "day").add(4, "hour").toISOString()
+        last.subtract(1, "day").add(4, "hour")
       );
 
       for (const [one, other] of [
