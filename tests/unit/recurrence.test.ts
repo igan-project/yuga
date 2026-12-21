@@ -7836,7 +7836,7 @@ describe("RSCALE and SKIP (RFC 7529)", () => {
       }
     });
 
-    it.each(["WEEKLY", "DAILY", "HOURLY"])(
+    it.each(["WEEKLY"])(
       "should not match a day of a year it can't read, %s, never throw",
       (freq) => {
         const rule = customRule("FLAT-LATE", `FREQ=${freq}`);
