@@ -85,9 +85,10 @@ declare module "yugajs" {
 const setBy = (instance: yuga.Yuga, values: object | null): yuga.Yuga | undefined => {
   return (
     classOf(instance)
-      .$.handlers.get(<object>values?.constructor)
-      // NOTE: `never`, the handlers of every class share one signature (`yuga.$.handlers`).
-      ?.set?.(instance, <never>values)
+      .$.handlers.get(<{ readonly prototype: object }>values?.constructor)
+      // NOTE: A handler is typed with the instances of its constructor, which `values` is (see
+      // `yuga.$.handlers`).
+      ?.set?.(instance, <object>values)
   );
 };
 
@@ -129,7 +130,7 @@ export const setters: Addon<undefined, "setters"> = defineAddon<undefined, "sett
       // The wall clock keeps the instance's offset when it is still valid (Temporal's `with`), see
       // `fromWall`.
       if (unit === "w" || unit === "M" || unit === "y" || unit === "q") {
-        return derive(this, valueOfAdd(this, value! - this[unit], unit, true));
+        return derive(this, valueOfAdd(this, value! - this[unit]!, unit, true));
       }
 
       // NOTE: perf, whole numbers of a unit shorter than a month inside one offset window move the
@@ -203,7 +204,7 @@ export const setters: Addon<undefined, "setters"> = defineAddon<undefined, "sett
 
     prototype.utcOffset = <yuga.Yuga<"setters">["utcOffset"]>(
       function (this: yuga.Yuga, value?: number | string, keepLocalTime?: boolean) {
-        if (isUndefined(value)) return offset.f.call(this);
+        if (isUndefined(value)) return (<() => number>offset.f).call(this);
 
         // NOTE: The same as Day.js, the first `±HH`, `±HHmm` or `±HH:mm` of a string (anything else
         // keeps the instance), and a number is hours when it's 16 or less in absolute value.

@@ -155,8 +155,8 @@ export const weeks: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
     $.formatToken("w", localeWeek);
     $.formatToken("ww", (instance, locale) => pad(localeWeek(instance, locale)));
-    $.formatToken("W", ({ w }) => w);
-    $.formatToken("WW", ({ w }) => pad(w));
+    $.formatToken("W", ({ w }) => w!);
+    $.formatToken("WW", ({ w }) => pad(w!));
     parseTokens["ww"] = ["(\\d{2})", parseWeek];
     parseTokens["w"] = ["(\\d{1,2})", parseWeek];
 
@@ -184,7 +184,7 @@ export const weeks: Addon<undefined, Id> = defineAddon<undefined, Id>(
     });
 
     const isoWeek = function (this: Instance, value?: number): number | Instance {
-      return value === undefined ? this.w : (<yuga.Yuga<Id>>this).set("week", value);
+      return value === undefined ? this.w! : (<yuga.Yuga<Id>>this).set("week", value);
     } as yuga.Yuga<Id>["week"];
 
     // NOTE: A `week` another addon installed first stays (`yugajs/addons/shift`'s: shifted weeks),

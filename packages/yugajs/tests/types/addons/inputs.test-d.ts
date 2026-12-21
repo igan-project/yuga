@@ -70,3 +70,11 @@ test("addons/inputs types", () => {
   expectTypeOf(child).toEqualTypeOf<yuga.Factory<"inputs" | "setters" | "isLeapYear">>();
   expectTypeOf(child().isLeapYear).toBeFunction();
 });
+
+test("addons/inputs types, add and subtract take a bigint as core does (#492)", () => {
+  expectTypeOf(factory().add(1n, "day")).toEqualTypeOf(factory());
+  expectTypeOf(factory().subtract(1n, "day")).toEqualTypeOf(factory());
+  expectTypeOf(factory().add({ days: 1 })).toEqualTypeOf(factory());
+  // @ts-expect-error -- A string isn't a value.
+  factory().add("1", "day");
+});

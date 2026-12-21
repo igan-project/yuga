@@ -11,7 +11,40 @@ declare module "yugajs" {
       format: (instance: Yuga, template: string, locale: Locale) => string
     ) => string | number;
 
-    export interface UtilsMembers {
+    /**
+     * The names of the methods of a type.
+     */
+    type MethodName<Type> = {
+      [Key in keyof Type]-?: Type[Key] extends (...args: never[]) => unknown ? Key : never;
+    }[keyof Type];
+
+    /**
+     * What an addon adds to read a kind of value core doesn't (see `UtilsMembers.handlers`), the
+     * value is the instance of the constructor the handler is set for.
+     */
+    export interface Handler<Value> {
+      parse?: (config: Config, timeZone: string | undefined) => number;
+      add?: (instance: Yuga, value: Value, sign: 1 | -1) => Yuga;
+      set?: (instance: Yuga, values: Value) => Yuga;
+    }
+
+    /**
+     * The handlers by constructor (any value with a `prototype`: `BigInt` has no `new`), each typed
+     * with the instances of its own constructor.
+     */
+    export interface Handlers {
+      get<Value extends object>(constructor: {
+        readonly prototype: Value;
+      }): Handler<Value> | undefined;
+      set<Value extends object>(
+        constructor: { readonly prototype: Value },
+        handler: Handler<Value>
+      ): this;
+      delete(constructor: { readonly prototype: object }): boolean;
+      has(constructor: { readonly prototype: object }): boolean;
+    }
+
+    export interface UtilsMembers<Ids extends string = never> {
       /**
        * The index of each settable unit in the wall-clock values `[y, M, D, h, m, s, ms]`, the same
        * order as the `Date` constructor's arguments (the month is 0-indexed).
@@ -36,11 +69,13 @@ declare module "yugajs" {
       readonly unit: (name: string) => Unit.Short | null;
 
       /**
-       * A number, bigint, string or object as a number (a bigint is its number, `1n` is 1, an
-       * object without a number is `NaN`). Addons read every numeric argument with it. An object
-       * whose primitive throws (a `Temporal` value) throws.
+       * A number, bigint, string or number-like object (a duration, an instance: its `valueOf`) as
+       * a number (a bigint is its number, `1n` is 1, a string that isn't one is `NaN`, so is
+       * `undefined`). Addons read every numeric argument with it.
        */
-      readonly number: (value: number | bigint | string | object | null | undefined) => number;
+      readonly number: (
+        value: number | bigint | string | null | undefined | { readonly valueOf: () => number }
+      ) => number;
 
       /**
        * The name of the locale a config asks for (its `locale`, resolved and registered), `null`
@@ -68,10 +103,12 @@ declare module "yugajs" {
        * - Read `f` in the wrapper (`add.f.call(this, ...)`), don't copy it when installing the addon,
        *   or a wrapper that an addon installed later changes isn't followed.
        * - Call it with the instance as `this`, like the method itself.
-       * - A name that no method has gives a holder whose `f` isn't a function, so wrap only methods
+       * - A name that no method has gives a holder whose `f` is `undefined`, so wrap only methods
        *   that core or an addon of the factory has (list that addon in `dependencies`).
        */
-      previous: (name: string) => { readonly f: Function };
+      previous: <K extends MethodName<Yuga<Ids>>>(
+        name: K
+      ) => { readonly f: Yuga<Ids>[K] | undefined };
 
       /**
        * The first day of a locale's week (0 is Sunday): its `weekStart` when it is an integer from
@@ -119,7 +156,7 @@ declare module "yugajs" {
        */
       readonly valueOfAdd: (
         instance: yuga.Yuga,
-        value: number,
+        value: number | bigint,
         unit?: Unit,
         prefer?: boolean
       ) => number;
@@ -338,14 +375,7 @@ declare module "yugajs" {
        * });
        * ```
        */
-      readonly handlers: Map<
-        object,
-        {
-          parse?: (config: Config, timeZone: string | undefined) => number;
-          add?: (instance: Yuga, value: never, sign: 1 | -1) => Yuga;
-          set?: (instance: Yuga, values: never) => Yuga;
-        }
-      >;
+      readonly handlers: Handlers;
 
       /**
        * Adds a hook on top of the one already set, so several addons can share one: `wrap` gets the
@@ -376,7 +406,9 @@ declare module "yugajs" {
        */
       hook<K extends "parseString" | "zoneOf" | "preparse" | "postformat" | "parseFormat">(
         name: K,
-        wrap: (previous: NonNullable<UtilsMembers[K]> | undefined) => NonNullable<UtilsMembers[K]>
+        wrap: (
+          previous: NonNullable<UtilsMembers<Ids>[K]> | undefined
+        ) => NonNullable<UtilsMembers<Ids>[K]>
       ): void;
 
       /**
@@ -472,6 +504,6 @@ declare module "yugajs" {
      * The helpers of a factory with the addons `Ids` (`yuga.$`): core's, plus the ones each addon
      * adds. `Utils` is plain core.
      */
-    export type Utils<Ids extends string = never> = UtilsMembers & Kinds<Ids, "Utils">;
+    export type Utils<Ids extends string = never> = UtilsMembers<Ids> & Kinds<Ids, "Utils">;
   }
 }

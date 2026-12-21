@@ -63,12 +63,12 @@ declare module "yugajs" {
            * Adds several units in the order of the object's keys (`{ months: 1, days: 1 }` and `{
            * days: 1, months: 1 }` differ on January 30th).
            */
-          add(value: number | AllUnitValues, unit?: yuga.Unit): yuga.Yuga<Ids>;
+          add(value: number | bigint | AllUnitValues, unit?: yuga.Unit): yuga.Yuga<Ids>;
 
           /**
            * Subtracts several units in the order of the object's keys.
            */
-          subtract(value: number | AllUnitValues, unit?: yuga.Unit): yuga.Yuga<Ids>;
+          subtract(value: number | bigint | AllUnitValues, unit?: yuga.Unit): yuga.Yuga<Ids>;
         };
       };
     }

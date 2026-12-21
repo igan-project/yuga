@@ -485,7 +485,7 @@ export const preciseDiff: Addon<
       // NOTE: Time units (and a missing or unknown unit) are the same exact time (or `NaN`), the
       // diff addon's.
       if (!exact || !unit || !"dwMqy".includes(unit))
-        return inheritedDiff.f.call(this, that, uglyUnit, options);
+        return inheritedDiff.f!.call(this, that, uglyUnit, options);
 
       const other = factory.isYuga(that) ? that : factory(that);
       // NOTE: In the zone and chronology of this one.
