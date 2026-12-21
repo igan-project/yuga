@@ -37,7 +37,6 @@ describe("Sanity", () => {
     expect(yuga().minute()).toBeDefined();
     expect(yuga().hour()).toBeDefined();
     expect(yuga().day()).toBeDefined();
-    expect(yuga().quarter()).toBeDefined();
     expect(yuga().month()).toBeDefined();
     expect(yuga().quarter()).toBeDefined();
     expect(yuga().year()).toBeDefined();

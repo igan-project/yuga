@@ -1,18 +1,12 @@
 import { type yuga } from "yugajs";
-import { fieldsOf, hasCalendar, isoWallOf } from "../internal.js";
-
-/**
- * 1 in a leap year, 0 in a common one, for a whole year.
- */
-const leapDay = (year: number): number => +(!(year & 3) && (year % 100 !== 0 || year % 400 === 0));
+import { fieldsOf, hasCalendar, inRange, isoWallOf, leapDay } from "../internal.js";
 
 /**
  * The days of the new year a locale's first week needs, `1` unless its `yearStart` is an integer
  * from 1 to 7 (the same as `yuga.$.weekStart`, a value that isn't one is the default rather than a
  * week that starts nowhere).
  */
-export const yearStartOf = ({ yearStart }: yuga.Locale): number =>
-  Number.isInteger(yearStart) && yearStart! >= 1 && yearStart! <= 7 ? yearStart! : 1;
+export const yearStartOf = ({ yearStart }: yuga.Locale): number => inRange(yearStart, 1, 7, 1);
 
 /**
  * The week of the year of a date, for weeks starting on `weekStart` (0 is Sunday) where the first

@@ -652,7 +652,8 @@ export const wallEpoch = (
  * NOTE: perf, integer arithmetic. It is meant for whole years, as `daysInMonth` calls it: a
  * fraction is truncated (`leapDay(2024.5)` is 1).
  */
-const leapDay = (year: number): number => +(!(year & 3) && (year % 100 !== 0 || year % 400 === 0));
+export const leapDay = (year: number): number =>
+  +(!(year & 3) && (year % 100 !== 0 || year % 400 === 0));
 
 /**
  * The number of days in a (0-indexed, overflowing) month, `NaN` when the month isn't finite (the
@@ -677,7 +678,12 @@ export const hasCalendar = (instance: yuga.Yuga): boolean =>
  * An integer from `min` to `max`, otherwise `fallback`. `>>> 0` is the value only for integers from
  * 0 up (a string, a fraction, `NaN` and negative numbers aren't).
  */
-const inRange = (value: number | undefined, min: number, max: number, fallback: number): number =>
+export const inRange = (
+  value: number | undefined,
+  min: number,
+  max: number,
+  fallback: number
+): number =>
   <number>value >>> 0 === value && <number>value >= min && <number>value <= max
     ? <number>value
     : fallback;

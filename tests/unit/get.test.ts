@@ -35,6 +35,11 @@ describe("Get addon", () => {
     expect(named.get()).toMatch(/^Wed May 15 2024 10:20:00 GMT\+0900/);
   });
 
+  it("should get NaN for the week without the weeks addon", () => {
+    expect(base.with(get).utc("2024-05-15").get("week")).toBeNaN();
+    expect(base.with(get).utc("2024-05-15").get("quarter")).toBe(2);
+  });
+
   it("should not exist on a factory without the addon", () => {
     expect("get" in base.utc("2024-05-15")).toBe(false);
   });

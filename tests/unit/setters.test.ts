@@ -120,6 +120,13 @@ const moments = [
   "2024-11-03T06:00:00Z",
 ];
 
+describe("set of the week", () => {
+  it("should be an invalid date without the weeks addon", () => {
+    expect(base.with(setters).utc("2024-05-15").set("week", 22).isValid()).toBe(false);
+    expect(yuga.utc("2024-05-15").set("week", 22).isValid()).toBe(true);
+  });
+});
+
 describe("utcOffset(offset, keepLocalTime?)", () => {
   // NOTE: Day.js is the reference for how an offset is read (hours below 16, minutes above, strings),
   // Temporal for the moment and the wall clock it gives in the system's time zone, DST changes
