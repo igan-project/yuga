@@ -28,7 +28,7 @@ import "moment/locale/ja.js";
 import "moment/locale/pl.js";
 import "moment/locale/ru.js";
 import "moment/locale/uk.js";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { checkRatio } from "./helpers.js";
 
 const yuga = base.with(localesAddon, formatAddon, customParseFormat, bounds);
@@ -341,7 +341,11 @@ describe("locale", () => {
   });
 
   it("should register locale objects by their name", () => {
-    const pirate = { ...en, name: "pirate", months: en.months.map((month) => `${month}, arr`) };
+    const pirate = {
+      ...en,
+      name: "pirate",
+      months: en.months.map((month) => `${month}, arr`),
+    };
 
     expect(yuga.locale(pirate)).toBe("pirate");
     expect(locales["pirate"]).toBe(pirate);
@@ -423,6 +427,46 @@ describe("locale", () => {
     expect(yuga("2024-05-15 12:00").locale("en-gb").format("A a")).toBe("PM pm");
     expect(yuga("2024-05-15 09:00").locale("ar").format("A")).toBe("ص");
     expect(yuga("2024-05-15 23:00").locale("ar").format("a")).toBe("م");
+  });
+
+  it("should read AM and PM where an engine names the day periods at midnight and noon", () => {
+    // NOTE: Apple's ICU (Safari) gives Hindi and Chinese a named period at 0:00 ("night") and at
+    // 12:00 ("noon"), and the 12-hour AM and PM marks at other hours.
+    const original = Intl.DateTimeFormat.prototype.formatToParts;
+    // NOTE: The 12-hour marks are the engine's own data ("AM" and "PM", Apple's ICU has others).
+    const marks = [9, 15].map(
+      (hour) =>
+        original
+          .call(
+            new Intl.DateTimeFormat("hi-IN", { hour: "numeric", hour12: true }),
+            new Date(2024, 4, 15, hour)
+          )
+          .find((part) => part.type === "dayPeriod")!.value
+    );
+    const spy = vi
+      .spyOn(Intl.DateTimeFormat.prototype, "formatToParts")
+      .mockImplementation(function (this: Intl.DateTimeFormat, date) {
+        const hour = new Date(date!).getHours();
+        const parts = original.call(this, date);
+
+        for (const part of parts)
+          if (part.type === "dayPeriod" && (hour === 0 || hour === 12))
+            part.value = hour === 0 ? "night" : "noon";
+
+        return parts;
+      });
+
+    try {
+      locale("hi-IN");
+      const at = (time: string) => yuga(`2024-05-15 ${time}`).locale("hi-in");
+
+      expect(at("09:00").format("A")).toBe(marks[0]!.toUpperCase());
+      expect(at("00:00").format("A")).toBe(marks[0]!.toUpperCase());
+      expect(at("12:00").format("A")).toBe(marks[1]!.toUpperCase());
+      expect(at("15:00").format("a")).toBe(marks[1]!.toLowerCase());
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it("should only have ordinal suffixes in English", () => {

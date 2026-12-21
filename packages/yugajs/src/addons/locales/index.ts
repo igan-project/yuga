@@ -269,7 +269,7 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
           name,
           meridiem: (hour, _minute, isLowercase) => {
             const period = (periods ??= ((format) =>
-              [0, 12].map((at) => periodOf(format, new Date(2000, 0, 1, at))))(
+              [9, 15].map((at) => periodOf(format, new Date(2000, 0, 1, at))))(
               new Intl.DateTimeFormat(name, { hour: "numeric", hour12: true })
             ))[hour < 12 ? 0 : 1]!;
 
