@@ -1,3 +1,5 @@
+import { conversions } from "yugajs/addons/conversions";
+import { weeks } from "yugajs/addons/weeks";
 import { bounds } from "yugajs/addons/bounds";
 import { augment } from "yugajs/addons/augment";
 import * as module from "yugajs";
@@ -35,7 +37,7 @@ describe("Sanity", () => {
     expect(yuga().minute()).toBeDefined();
     expect(yuga().hour()).toBeDefined();
     expect(yuga().day()).toBeDefined();
-    expect(yuga().week()).toBeDefined();
+    expect(yuga().quarter()).toBeDefined();
     expect(yuga().month()).toBeDefined();
     expect(yuga().quarter()).toBeDefined();
     expect(yuga().year()).toBeDefined();
@@ -102,8 +104,8 @@ describe("Public API", () => {
     const zoned = Temporal.ZonedDateTime.from("2024-05-15T10:20+09:00[Asia/Tokyo]");
 
     expect(yuga(zoned).toTemporal()).toBe(zoned);
-    expect(yuga(zoned).toInstant().equals(zoned.toInstant())).toBe(true);
-    expect(yuga(zoned).toPlainDate().equals(zoned.toPlainDate())).toBe(true);
+    expect(yuga.with(conversions)(zoned).toInstant().equals(zoned.toInstant())).toBe(true);
+    expect(yuga.with(conversions)(zoned).toPlainDate().equals(zoned.toPlainDate())).toBe(true);
   });
 
   it("Should inspect readably", () => {
@@ -115,4 +117,15 @@ describe("Public API", () => {
 
 // NOTE: The same smoke tests as `tests/unit/sanity.test.ts`, against the built bundle.
 
-describeSanity(module, [augment, bounds, diff, format, get, locales, setters, zoneNames]);
+describeSanity(module, [
+  augment,
+  bounds,
+  conversions,
+  diff,
+  format,
+  get,
+  locales,
+  setters,
+  weeks,
+  zoneNames,
+]);

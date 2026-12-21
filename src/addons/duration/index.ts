@@ -591,10 +591,18 @@ const humanized = function (
 // assigned here since the key isn't a `unique symbol` TypeScript can declare. An invalid (`NaN`) or
 // infinite duration is invalid, the same as for `humanize`, where `toISOString` is `"P0D"` (Day.js's)
 // or `"PInfinityY"`.
-(<Duration & Record<symbol, unknown>>Duration.prototype)[Symbol.for("nodejs.util.inspect.custom")] =
-  function (this: Duration) {
-    return `Duration<${Number.isFinite(this.$ms) ? this.toISOString() : "Invalid Duration"}>`;
-  };
+// Development only, production builds drop it (`console.log` shows the raw object).
+try {
+  if (
+    // @ts-expect-error `noPropertyAccessFromIndexSignature` asks for one.
+    process.env.NODE_ENV !== "production"
+  )
+    (<Duration & Record<symbol, unknown>>Duration.prototype)[
+      Symbol.for("nodejs.util.inspect.custom")
+    ] = function (this: Duration) {
+      return `Duration<${Number.isFinite(this.$ms) ? this.toISOString() : "Invalid Duration"}>`;
+    };
+} catch {}
 
 /**
  * Sets the parts as given, the total is each part's length (`NaN` for an unknown unit). No parts is

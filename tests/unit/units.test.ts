@@ -20,7 +20,17 @@ import { describe, expect, it } from "vitest";
 import * as arb from "./arbitraries.js";
 import { useSystemZone } from "./helpers.js";
 
-const yuga = base.with(bounds, customParseFormat, inputs, diff, locales, get, setters, weeks, conversions);
+const yuga = base.with(
+  bounds,
+  customParseFormat,
+  inputs,
+  diff,
+  locales,
+  get,
+  setters,
+  weeks,
+  conversions
+);
 
 dayjs.extend(isoWeek);
 dayjs.extend(quarterOfYear);

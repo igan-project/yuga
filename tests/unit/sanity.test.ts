@@ -1,3 +1,5 @@
+import { conversions } from "@/addons/conversions/index.js";
+import { weeks } from "@/addons/weeks/index.js";
 import { augment } from "@/addons/augment/index.js";
 import { bounds } from "@/addons/bounds/index.js";
 import { diff } from "@/addons/diff/index.js";
@@ -15,4 +17,15 @@ describe("Sanity", () => {
   it("Should be an yuga", () => expect(yuga.isYuga(yuga())).toBeTruthy());
 });
 
-describeSanity(module, [augment, bounds, diff, format, get, locales, setters, zoneNames]);
+describeSanity(module, [
+  augment,
+  bounds,
+  conversions,
+  diff,
+  format,
+  get,
+  locales,
+  setters,
+  weeks,
+  zoneNames,
+]);

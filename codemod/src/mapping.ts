@@ -64,7 +64,7 @@ export const plugins: Readonly<Record<string, Mapping>> = {
   toObject: addon("to-object", "toObject"),
   updateLocale: localeData,
   utc: core,
-  weekOfYear: core,
+  weekOfYear: weeks,
   weekYear: weeks,
   weekday: weeks,
 };

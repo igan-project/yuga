@@ -36,8 +36,9 @@ const yuga = base.with(
   diff,
   get,
   setters,
-  zoneNames
-, weeks);
+  zoneNames,
+  weeks
+);
 
 dayjs.extend(jalaliday);
 

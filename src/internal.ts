@@ -649,7 +649,8 @@ export const wallEpoch = (
  * 1 in a leap year, 0 in a common one, for a whole year (any year, 0-99 and negative ones
  * included).
  *
- * NOTE: perf, integer arithmetic. It is meant for whole years, as `daysInMonth` calls it: a fraction is truncated (`leapDay(2024.5)` is 1).
+ * NOTE: perf, integer arithmetic. It is meant for whole years, as `daysInMonth` calls it: a
+ * fraction is truncated (`leapDay(2024.5)` is 1).
  */
 const leapDay = (year: number): number => +(!(year & 3) && (year % 100 !== 0 || year % 400 === 0));
 

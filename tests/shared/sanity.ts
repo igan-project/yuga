@@ -1,5 +1,3 @@
-import { conversions } from "@/addons/conversions/index.js";
-import { weeks } from "@/addons/weeks/index.js";
 import type * as Module from "@/index.js";
 import type { Addon, yuga } from "@/index.js";
 import dayjs from "dayjs";
@@ -37,14 +35,14 @@ export const describeSanity = (
   module: typeof Module,
   addons: Addon<
     undefined,
-    "augment" | "bounds" | "diff" | "format" | "get" | "locales" | "setters" | "zoneNames"
+    "augment" | "bounds" | "conversions" | "diff" | "format" | "get" | "locales" | "setters" | "weeks" | "zoneNames"
   >[]
 ): void => {
   const { Yuga } = module;
   // NOTE: The methods the addons add (`diff`, `offsetName`, locales of any tag) are called on a factory
   // that has them, core's own is `base`.
   const base = module.yuga;
-  const yuga = base.with(...addons, conversions, weeks);
+  const yuga = base.with(...addons);
 
   /**
    * What a call returns: an instance, a primitive (by `typeof`) or an instance of a class.
@@ -207,8 +205,16 @@ export const describeSanity = (
     ["unix()", (instance) => (<yuga.Yuga<"conversions">>(<unknown>instance)).unix(), "number"],
     ["toDate()", (instance) => instance.toDate(), "Date"],
     ["toTemporal()", (instance) => instance.toTemporal(), "ZonedDateTime"],
-    ["toInstant()", (instance) => (<yuga.Yuga<"conversions">>(<unknown>instance)).toInstant(), "Instant"],
-    ["toPlainDate()", (instance) => (<yuga.Yuga<"conversions">>(<unknown>instance)).toPlainDate(), "PlainDate"],
+    [
+      "toInstant()",
+      (instance) => (<yuga.Yuga<"conversions">>(<unknown>instance)).toInstant(),
+      "Instant",
+    ],
+    [
+      "toPlainDate()",
+      (instance) => (<yuga.Yuga<"conversions">>(<unknown>instance)).toPlainDate(),
+      "PlainDate",
+    ],
     ["toJSON()", (instance) => instance.toJSON(), "string"],
     ["toISOString()", (instance) => instance.toISOString(), "string"],
     ["toString()", (instance) => instance.toString(), "string"],

@@ -1056,12 +1056,20 @@ const isoOf = (end: yugaType.Yuga<Id>): string =>
 // (`Interval<2024-05-15T10:20:00.000-04:00/2024-05-16T10:20:00.000-04:00 America/New_York>`),
 // assigned here since the key isn't a `unique symbol` TypeScript can declare. The ends have their
 // offsets where `toString` has UTC, and share the start's time zone.
-(<Interval & Record<symbol, unknown>>Interval.prototype)[Symbol.for("nodejs.util.inspect.custom")] =
-  function (this: Interval) {
-    const { start, end } = this;
+// Development only, production builds drop it (`console.log` shows the raw object).
+try {
+  if (
+    // @ts-expect-error `noPropertyAccessFromIndexSignature` asks for one.
+    process.env.NODE_ENV !== "production"
+  )
+    (<Interval & Record<symbol, unknown>>Interval.prototype)[
+      Symbol.for("nodejs.util.inspect.custom")
+    ] = function (this: Interval) {
+      const { start, end } = this;
 
-    return `Interval<${this.isValid() ? `${isoOf(start)}/${isoOf(end)} ${start.tz()}` : invalid}>`;
-  };
+      return `Interval<${this.isValid() ? `${isoOf(start)}/${isoOf(end)} ${start.tz()}` : invalid}>`;
+    };
+} catch {}
 
 /**
  * The types of the option values `formatRange` keeps its formatters by.

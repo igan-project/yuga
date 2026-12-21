@@ -168,13 +168,11 @@ import utc from "dayjs/plugin/utc";
 import timezone from "dayjs/plugin/timezone";
 import isSameOrBefore from "dayjs/esm/plugin/isSameOrBefore";
 import quarterOfYear from "dayjs/plugin/quarterOfYear";
-import weekOfYear from "dayjs/plugin/weekOfYear";
 import negativeYear from "dayjs/plugin/negativeYear";
 dayjs.extend(utc);
 dayjs.extend(timezone);
 dayjs.extend(isSameOrBefore);
 dayjs.extend(quarterOfYear);
-dayjs.extend(weekOfYear);
 dayjs.extend(negativeYear);
 dayjs.tz("2020-01-01", "Asia/Tokyo");
 `);
@@ -182,6 +180,27 @@ dayjs.tz("2020-01-01", "Asia/Tokyo");
 import { yuga } from "yugajs";
 yuga.tz("2020-01-01", "Asia/Tokyo");
 `);
+  });
+
+  test("weekOfYear installs weeks: week() is not in core", () => {
+    const output = moduleOf([
+      "file.ts",
+      code`
+import dayjs from "dayjs";
+import weekOfYear from "dayjs/plugin/weekOfYear";
+dayjs.extend(weekOfYear);
+dayjs().week();
+`,
+    ]);
+
+    expect(output).toContain(`base.with(${core}, weeks)`);
+  });
+
+  test("conversions come with Day.js's core: unix() is not in yuga's core", () => {
+    expect(moduleOf(["file.ts", `import dayjs from "dayjs";\ndayjs().unix();\n`])).toContain(
+      `base.with(${core})`
+    );
+    expect(core).toContain("conversions");
   });
 
   test("addons: base.with, each from the yugajs/addons barrel, in the module", () => {

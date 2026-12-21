@@ -18,7 +18,18 @@ import { describe, expect, it, vi } from "vitest";
 import * as arb from "./arbitraries.js";
 import { temporalCache as cache } from "./helpers.js";
 
-const yuga = base.with(bounds, customParseFormat, inputs, diff, locales, zoneNames, get, setters, conversions, weeks);
+const yuga = base.with(
+  bounds,
+  customParseFormat,
+  inputs,
+  diff,
+  locales,
+  zoneNames,
+  get,
+  setters,
+  conversions,
+  weeks
+);
 // NOTE: The class of the factory's instances, the root class has none of its addons.
 const Yuga = <Types.YugaClass>yuga().constructor;
 

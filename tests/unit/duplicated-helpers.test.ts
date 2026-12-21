@@ -20,8 +20,9 @@ const yuga = base.with(
   dayOfYear,
   isLeapYear,
   weeks,
-  chronology
-, conversions);
+  chronology,
+  conversions
+);
 
 /**
  * Pins the helpers addons duplicate rather than import (see the helper policy in

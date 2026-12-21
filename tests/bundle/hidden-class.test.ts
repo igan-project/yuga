@@ -59,7 +59,7 @@ describe("One hidden class", () => {
       // NOTE: Reading every instance builds its lazy parts (the unit fields, \`$T\`, the week and the
       // quarter), which must not change the map either.
       for (const instance of Object.values(instances)) {
-        instance.year(); instance.format(); instance.week(); instance.quarter(); instance.$T; instance.valueOf();
+        instance.year(); instance.format(); instance.quarter(); instance.$T; instance.valueOf();
       }
 
       console.log(JSON.stringify({
@@ -120,7 +120,7 @@ describe("Fields cache elements", () => {
       // records what a function reads after its first few calls).
       for (let round = 0; round < 20; round++) {
         for (const instance of [...existing, ...invalid, ...existing]) {
-          instance.date(); instance.week(); instance.hour(); instance.quarter(); instance.utcOffset();
+          instance.date(); instance.hour(); instance.quarter(); instance.utcOffset();
         }
       }
 
