@@ -643,6 +643,24 @@ describe("Addons that read other addons", () => {
     expect(yuga.isRecurrence(rule)).toBe(true);
     expect(rule.constructor.name).toBe("Recurrence");
   });
+
+  it("recurrence-conflicts: whether two rules share an instant, and the pairs of a list", async () => {
+    await load("recurrence-conflicts", "recurrenceConflicts");
+
+    const daily = yuga.recurrence("DTSTART:20240101T090000Z\nRRULE:FREQ=DAILY");
+    const weekly = yuga.recurrence("DTSTART:20240103T090000Z\nRRULE:FREQ=WEEKLY;BYDAY=WE");
+    const evening = yuga.recurrence("DTSTART:20240101T200000Z\nRRULE:FREQ=DAILY");
+    const result = daily.conflicts(weekly);
+
+    expect(result).toMatchObject({ conflict: true, decided: true, method: "calculated" });
+    expect(result.at!.toISOString()).toBe("2024-01-03T09:00:00.000Z");
+    expect(daily.conflicts(evening)).toMatchObject({ conflict: false, decided: true });
+    const pairs = yuga.recurrence.conflicts([daily, weekly, evening]);
+
+    expect(pairs).toHaveLength(1);
+    expect(pairs[0]!.a).toBe(daily);
+    expect(pairs[0]!.b).toBe(weekly);
+  });
 });
 
 describe("Helpers", () => {

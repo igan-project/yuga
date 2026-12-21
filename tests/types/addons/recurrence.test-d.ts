@@ -203,33 +203,11 @@ yuga.recurrence({
 // `isValid()` narrows: `toJSON` isn't `null` after it.
 export const checkedJson: string | undefined = rule.isValid() ? rule.toJSON() : undefined;
 
-// `conflicts()` returns whether, whether it is decided, and where.
-const conflicts = rule.conflicts(rule);
-export const conflict: boolean = conflicts.conflict;
-export const decided: boolean = conflicts.decided;
-export const conflictAt: Instance | null = conflicts.at;
-export const conflictMethod: "calculated" | "generated" = conflicts.method;
-// @ts-expect-error only the two methods
-export const otherMethod: "other" = conflicts.method;
-// @ts-expect-error not a rule
-rule.conflicts("2024-01-01");
-// @ts-expect-error `at` can be null
-export const conflictAtDate: Instance = conflicts.at;
-
-// A list gives a list of results, and the static form the pairs, with the rules themselves.
-const results: yugaType.RecurrenceConflict<Ids>[] = rule.conflicts([rule, rule]);
-export const firstConflict: boolean = results[0]!.conflict;
-const pairs: yugaType.RecurrencePair<Ids>[] = yuga.recurrence.conflicts([rule, rule]);
-export const pairA: Rule = pairs[0]!.a;
-export const pairB: Rule = pairs[0]!.b;
-export const pairDecided: boolean = pairs[0]!.decided;
-export const pairAt: Instance | null = pairs[0]!.at;
-// @ts-expect-error a list is not a result
-export const notAResult: boolean = rule.conflicts([rule]).conflict;
-// @ts-expect-error not a list of rules
-yuga.recurrence.conflicts("2024-01-01");
-// @ts-expect-error a pair has no position
-export const pairIndex: number = pairs[0]!.index;
+// `conflicts` is the `recurrence-conflicts` addon's: without it a rule has none.
+// @ts-expect-error not installed
+rule.conflicts(rule);
+// @ts-expect-error not installed
+yuga.recurrence.conflicts([rule]);
 
 test("addons/recurrence types", () => {
   // It is on a factory that has the addon only.
@@ -274,12 +252,6 @@ test("addons/recurrence factory types", () => {
   expectTypeOf(f.recurrence({ frequency: "daily" }, [2024, 1, 1])).toEqualTypeOf<
     typeof dailyRule
   >();
-  expectTypeOf(f.recurrence.conflicts([dailyRule, dailyRule])[0]!.a).toEqualTypeOf<
-    typeof dailyRule
-  >();
-  expectTypeOf(dailyRule.conflicts(dailyRule).at).toEqualTypeOf<yugaType.Yuga<
-    "recurrence" | "inputs" | "bounds" | "zoneNames" | "format" | "locales" | "setters"
-  > | null>();
   expectTypeOf(f.isRecurrence).toBeFunction();
 
   // @ts-expect-error a factory without the inputs addon doesn't read an array
@@ -380,21 +352,10 @@ test("addons/recurrence types, a rule keeps its factory through every method", (
   expectTypeOf(daily.isValid() ? daily.with({ count: 1 }) : null).toEqualTypeOf<
     typeof daily | null
   >();
-  // Rules work across factories at runtime, a method taking another rule accepts one of any factory.
-  f.recurrence.conflicts([base.with(recurrence).recurrence("FREQ=DAILY")]);
 });
 
 test("addons/recurrence types, the dates have the zone names' method it installs", () => {
   expectTypeOf(
     yuga.recurrence("FREQ=DAILY;COUNT=1").all()[0]!.offsetName
   ).returns.toEqualTypeOf<string>();
-});
-
-test("addons/recurrence types, a method taking a rule accepts one of any factory", () => {
-  const smaller = base.with(recurrence).recurrence("FREQ=DAILY;COUNT=2");
-  const weekly = yuga.recurrence("FREQ=WEEKLY;COUNT=2");
-
-  expectTypeOf(weekly.conflicts(smaller).conflict).toBeBoolean();
-  expectTypeOf(weekly.conflicts([smaller, weekly])).toBeArray();
-  expectTypeOf(yuga.recurrence.conflicts([smaller, weekly])).toBeArray();
 });

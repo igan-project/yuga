@@ -68,6 +68,7 @@ export default defineConfig({
           "pre-parse-post-format": ["locales"],
           "precise-diff": ["duration", "locales", "setters"],
           recurrence: ["zone-names", "bounds", "format", "setters"],
+          "recurrence-conflicts": ["recurrence"],
           round: ["bounds", "setters"],
           shift: ["diff", "format", "setters"],
           "relative-time": ["diff"],
