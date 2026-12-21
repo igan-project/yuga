@@ -61,6 +61,13 @@ const inspect = (value: unknown): string =>
  * Temporal. `TZ` is "America/New_York" (see `vitest.config.ts`), the nightly run sets others.
  */
 describe("Factory", () => {
+  it("should read the week and the quarter on a factory with no addon", () => {
+    const date = base("2024-05-15 10:20");
+
+    expect(date.week()).toBe(20);
+    expect(date.quarter()).toBe(2);
+  });
+
   describe("Options", () => {
     const values = ["2024-05-15 10:20", "2024-01-31", "2024-05-15T10:20:30Z", 1715767230040];
 

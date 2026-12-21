@@ -12,7 +12,7 @@ import { preParsePostFormat } from "@/addons/pre-parse-post-format/index.js";
 import { defineAddon, yuga as root, type Addon, type yuga as yugaType } from "@/index.js";
 
 import { duration } from "@/addons/duration/index.js";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const names = [
   "inputs",
@@ -391,6 +391,9 @@ const short = (): void =>
 
 describe("yuga.$.hook", () => {
   const seen: unknown[] = [];
+
+  // NOTE: Each test starts on a new factory with the default addons, in any order of the tests.
+  beforeEach(() => install([]));
 
   /**
    * An addon of the test's own that reads `"tokyo <date>"` as a date in Tokyo, with both of the
