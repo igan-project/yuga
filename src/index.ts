@@ -847,7 +847,7 @@ const augment = (...args: unknown[]): void => {
   if (!isAugmentWarned && options?.warn !== false) {
     isAugmentWarned = true;
     warnInDevelopment(
-      "yugajs: `augment` is an escape hatch that changes yuga for every factory. Install addons with `with` instead."
+      "yugajs: `augment` is an escape hatch that changes every factory, install addons with `with`."
     );
   }
 
@@ -857,11 +857,7 @@ const augment = (...args: unknown[]): void => {
     try {
       fn(Yuga, yuga);
     } catch (error) {
-      warnInDevelopment(
-        "yugajs: a function given to `augment` threw, it is left as it was.",
-        fn,
-        error
-      );
+      warnInDevelopment("yugajs: a function of `augment` threw.", fn, error);
     }
   }
 };

@@ -73,7 +73,19 @@ describe("Names the minifier keeps", () => {
 
   it("should keep the names of the statics and the fields", () => {
     expect(statics.filter((name) => !["length", "name"].includes(name)).toSorted()).toEqual(
-      ["$", "isYuga", "unix", "tz", "utc", "with", "locale", "Ls", "locales", "en"].toSorted()
+      [
+        "$",
+        "isYuga",
+        "unix",
+        "tz",
+        "utc",
+        "with",
+        "augment",
+        "locale",
+        "Ls",
+        "locales",
+        "en",
+      ].toSorted()
     );
     expect(Object.keys(yuga.en)).toEqual(["name", "weekdays", "months", "ordinal"]);
     expect(Object.keys(yuga.tz)).toEqual(["guess", "setDefault"]);

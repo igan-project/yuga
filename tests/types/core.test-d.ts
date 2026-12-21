@@ -5,7 +5,17 @@ import { test } from "vitest";
  * `yuga`, an instance and `yuga.$`, and what core doesn't have without an addon.
  */
 import { defineAddon, Yuga, yuga } from "yugajs";
+import { dayOfYear } from "yugajs/addons/day-of-year";
 import { inputs } from "yugajs/addons/inputs";
+import { isDST } from "yugajs/addons/is-dst";
+import { isLeapYear } from "yugajs/addons/is-leap-year";
+import { isToday } from "yugajs/addons/is-today";
+import { minMax } from "yugajs/addons/min-max";
+import { relativeTime } from "yugajs/addons/relative-time";
+import { round } from "yugajs/addons/round";
+import { toArray } from "yugajs/addons/to-array";
+import { toObject } from "yugajs/addons/to-object";
+import { weeks } from "yugajs/addons/weeks";
 import { recurrence } from "yugajs/addons/recurrence";
 
 // Exported types.
@@ -439,6 +449,24 @@ export const bundled: Yuga = yuga.with(bundle).recurrence("FREQ=DAILY").all()[0]
 defineAddon<undefined, "recurrence">(() => {}, [recurrence, inputs]);
 // @ts-expect-error without the dependencies' ids the factory has nothing of them
 void yuga.with(defineAddon<undefined>(() => {})).recurrence;
+
+// Twelve addons chained: the type keeps every one through the chain, and an error names the
+// factory's type, not a dump of its members (`Yuga<"dayOfYear" | "inputs" | ...>`).
+const many = yuga
+  .with(isLeapYear, isDST, isToday)
+  .with(dayOfYear, toArray, toObject)
+  .with(weeks, round, minMax)
+  .with(relativeTime, inputs, recurrence);
+export const manyChained: [number, boolean, number[]] = [
+  many([2024, 4, 15]).add(1, "day").startOf("week").dayOfYear(),
+  many("2024-05-15").add(1, "day").isLeapYear(),
+  many.recurrence("FREQ=DAILY").all(2)[0]!.add(1, "day").toArray(),
+];
+// @ts-expect-error -- Not an addon of this factory: `Property 'nope' does not exist on type
+// 'Yuga<"dayOfYear" | "inputs" | "isDST" | "isLeapYear" | ...>'`.
+many("2024-05-15").add(1, "day").nope();
+// @ts-expect-error -- The plain factory has none of them.
+yuga("2024-05-15").add(1, "day").isLeapYear();
 
 // `augment` takes functions of core's class and the root factory, and the options last.
 yuga.augment((Class, root) => {
