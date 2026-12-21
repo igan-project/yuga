@@ -21,7 +21,7 @@ afterEach(() => {
 });
 
 const daily = (count: number) =>
-  yuga.recurrence({ freq: "daily", count }, yuga.tz("2024-05-15 10:00", "UTC"));
+  yuga.recurrence({ frequency: "daily", count }, yuga.tz("2024-05-15 10:00", "UTC"));
 
 const at = (iso: string) => vi.setSystemTime(new Date(iso));
 
@@ -1052,7 +1052,7 @@ describe("observable", () => {
 
       const timeout = vi.spyOn(globalThis, "setTimeout");
       const source = yuga
-        .recurrence({ freq: "yearly" }, yuga.tz("2025-01-01 00:00", "UTC"))
+        .recurrence({ frequency: "yearly" }, yuga.tz("2025-01-01 00:00", "UTC"))
         .observe();
       const promise = source.once();
 
@@ -1080,7 +1080,7 @@ describe("observable", () => {
     it("should catch current up to the latest occurrence, not the first missed", async () => {
       at("2024-05-15T09:00:00Z");
 
-      const rule = yuga.recurrence({ freq: "daily" }, yuga.tz("2024-05-15 10:00", "UTC"));
+      const rule = yuga.recurrence({ frequency: "daily" }, yuga.tz("2024-05-15 10:00", "UTC"));
       const source = rule.observe();
 
       source.subscribe(() => {})();

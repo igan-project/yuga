@@ -1722,7 +1722,7 @@ const format = (date: yuga.Yuga) => date.format("YYYY-MM-DD HH:mmZ");
 
 const nightly = (options: object) =>
   yuga.recurrence(
-    { freq: "daily", duration: "PT2H", ...options },
+    { frequency: "daily", duration: "PT2H", ...options },
     yuga.tz("2024-05-15 23:00", "Europe/Paris")
   );
 const starts = (list: yuga.Recurrence) =>
@@ -1732,13 +1732,13 @@ const starts = (list: yuga.Recurrence) =>
 
 const allDays = (options: object) =>
   yuga.recurrence(
-    { freq: "daily", allDay: true, count: 3, ...options },
+    { frequency: "daily", allDay: true, count: 3, ...options },
     yuga.tz("2024-03-30", "Europe/Paris")
   );
 
 describe("Recurrence rules with durations (#302)", () => {
   const rule = yuga.recurrence(
-    { freq: "daily", duration: "PT2H", start: "2024-05-15 09:00Z" },
+    { frequency: "daily", duration: "PT2H", start: "2024-05-15 09:00Z" },
     "2024-05-15 09:00Z"
   );
   const touching = (from: string, to: string, inclusive?: boolean) =>
@@ -1750,7 +1750,7 @@ describe("Recurrence rules with durations (#302)", () => {
 
   it("should list the windows that started before the range and overlap it", () => {
     const night = yuga.recurrence(
-      { freq: "daily", duration: "PT2H" },
+      { frequency: "daily", duration: "PT2H" },
       yuga.tz("2024-05-15 23:00", "Europe/Paris")
     );
     const list = night.intervals("2024-05-17T00:00+02:00", "2024-05-18T00:00+02:00");
@@ -1784,7 +1784,7 @@ describe("Recurrence rules with durations (#302)", () => {
 
   it("should list a window across a daylight saving change that started before the range", () => {
     const paris = yuga.recurrence(
-      { freq: "daily", duration: "PT3H" },
+      { frequency: "daily", duration: "PT3H" },
       yuga.tz("2024-03-30 23:30", "Europe/Paris")
     );
     const list = paris.intervals("2024-03-31T00:00+01:00", "2024-03-31T01:00+01:00");
@@ -1833,7 +1833,7 @@ describe("Recurrence rules with durations (#302)", () => {
 
   it("should end each interval a duration after its start across a DST change", () => {
     const paris = yuga.recurrence(
-      { freq: "daily", duration: "PT1H", count: 3 },
+      { frequency: "daily", duration: "PT1H", count: 3 },
       yuga.tz("2024-03-30 01:30", "Europe/Paris")
     );
     const list = paris.intervals("2024-03-29", "2024-04-02");
@@ -1850,7 +1850,7 @@ describe("Recurrence rules with durations (#302)", () => {
 
   it("should end a day of a duration a calendar day later, in the rule's zone (RFC 5545)", () => {
     const allDay = yuga.recurrence(
-      { freq: "daily", duration: "P1D", count: 4 },
+      { frequency: "daily", duration: "P1D", count: 4 },
       yuga.tz("2024-03-30", "Europe/Paris")
     );
     const list = allDay.intervals("2024-03-29", "2024-04-05");
@@ -1865,7 +1865,7 @@ describe("Recurrence rules with durations (#302)", () => {
     expect(list[1]!.end.valueOf() - list[1]!.start.valueOf()).toBe(23 * 36e5);
 
     const week = yuga.recurrence(
-      { freq: "weekly", duration: "P1W", count: 2 },
+      { frequency: "weekly", duration: "P1W", count: 2 },
       yuga.tz("2024-03-25", "Europe/Paris")
     );
 
@@ -1877,7 +1877,7 @@ describe("Recurrence rules with durations (#302)", () => {
     expect(
       yuga
         .recurrence(
-          { freq: "daily", duration: "P1DT12H", count: 1 },
+          { frequency: "daily", duration: "P1DT12H", count: 1 },
           yuga.tz("2024-03-31 00:00", "Europe/Paris")
         )
         .intervals("2024-03-31", "2024-04-02")
@@ -1887,7 +1887,7 @@ describe("Recurrence rules with durations (#302)", () => {
 
   it("should list an occurrence whose nominal days overlap the range", () => {
     const allDay = yuga.recurrence(
-      { freq: "daily", duration: "P2D", count: 5 },
+      { frequency: "daily", duration: "P2D", count: 5 },
       yuga.tz("2024-03-29", "Europe/Paris")
     );
 
@@ -1906,14 +1906,17 @@ describe("Recurrence rules with durations (#302)", () => {
 
   it("should list nothing for a rule of a fractional duration, it is invalid", () => {
     const fraction = yuga.recurrence(
-      { freq: "daily", duration: 59999.9, count: 2 },
+      { frequency: "daily", duration: 59999.9, count: 2 },
       "2024-05-15 09:00Z"
     );
 
     expect(fraction.isValid()).toBe(false);
     expect(fraction.intervals("2024-05-15T09:00Z", "2024-05-15T09:05Z")).toEqual([]);
 
-    const whole = yuga.recurrence({ freq: "daily", duration: 6e4, count: 2 }, "2024-05-15 09:00Z");
+    const whole = yuga.recurrence(
+      { frequency: "daily", duration: 6e4, count: 2 },
+      "2024-05-15 09:00Z"
+    );
 
     // NOTE: A millisecond before the end of the first, the range starts inside it.
     expect(
@@ -1928,7 +1931,7 @@ describe("Recurrence rules with durations (#302)", () => {
   it("should list the occurrences that overlap the range for the longest duration", () => {
     // NOTE: 1e8 days, the dates' range. The look-back is clamped to the earliest date.
     const longest = yuga.recurrence(
-      { freq: "daily", duration: "P100000000D", count: 3 },
+      { frequency: "daily", duration: "P100000000D", count: 3 },
       "2024-05-15 09:00Z"
     );
 
@@ -1947,7 +1950,7 @@ describe("Recurrence rules with durations (#302)", () => {
     expect(longest.intervals(8.64e15 - 1, 8.64e15)).toHaveLength(3);
 
     const exact = yuga.recurrence(
-      { freq: "daily", duration: 8.64e15, count: 1 },
+      { frequency: "daily", duration: 8.64e15, count: 1 },
       "2024-05-15 09:00Z"
     );
 
@@ -1956,7 +1959,7 @@ describe("Recurrence rules with durations (#302)", () => {
     expect(exact.intervals(-8.64e15, -8.64e15 + 1)).toEqual([]);
     expect(
       yuga
-        .recurrence({ freq: "daily", duration: 8.64e15 + 1000 }, "2024-05-15 09:00Z")
+        .recurrence({ frequency: "daily", duration: 8.64e15 + 1000 }, "2024-05-15 09:00Z")
         .intervals(-8.64e15, 8.64e15)
     ).toEqual([]);
   });
@@ -1972,7 +1975,7 @@ describe("Recurrence rules with durations (#302)", () => {
   });
 
   it("should take an interval from the earliest date as the range of `between`", () => {
-    const daily = yuga.recurrence({ freq: "daily", count: 3 }, "2024-01-01 09:00Z");
+    const daily = yuga.recurrence({ frequency: "daily", count: 3 }, "2024-01-01 09:00Z");
     const first = (date: string) => daily.between(yuga.interval(-8.64e15, date)).length;
 
     expect(first("2025-01-01")).toBe(3);
@@ -1993,7 +1996,7 @@ describe("Recurrence rules with durations (#302)", () => {
   it("should end each interval at the start plus the rule's duration across a DST change", () => {
     for (const duration of ["P1D", "PT24H", "P2DT1H"]) {
       const daily = yuga.recurrence(
-        { freq: "daily", duration },
+        { frequency: "daily", duration },
         yuga.tz("2024-03-08 12:00", "America/New_York")
       );
       // NOTE: The range in the rule's zone: its days in the system's would start and end at other
@@ -2052,8 +2055,8 @@ describe("Recurrence rules with durations (#302)", () => {
     expect(point.intervals("2024-05-15T09:00Z", "2024-05-15T10:00Z", true)).toHaveLength(1);
   });
 
-  it("should stop at `maxOccurrences`", () => {
-    const capped = rule.with({ maxOccurrences: 2 });
+  it("should stop at `maximumOccurrences`", () => {
+    const capped = rule.with({ maximumOccurrences: 2 });
 
     expect(capped.intervals("2024-05-15", "2025-05-15")).toHaveLength(2);
   });
@@ -2193,7 +2196,7 @@ describe("interval surviving mutants", () => {
 
   describe("intervals of a rule", () => {
     const rule = yuga.recurrence(
-      { freq: "daily", duration: "PT2H", start: "2024-05-15 09:00Z" },
+      { frequency: "daily", duration: "PT2H", start: "2024-05-15 09:00Z" },
       "2024-05-15 09:00Z"
     );
 
@@ -2268,7 +2271,7 @@ describe("An all-day rule on a day whose midnight is skipped", () => {
   it("should end the window at the start of the next day, as Temporal does", () => {
     const zone = "America/Sao_Paulo";
     const rule = yuga.recurrence(
-      { freq: "daily", allDay: true, count: 6, except: ["2018-11-05"] },
+      { frequency: "daily", allDay: true, count: 6, except: ["2018-11-05"] },
       yuga.tz("2018-11-01", zone)
     );
     const midnight = Temporal.PlainDate.from("2018-11-04").toZonedDateTime(zone);

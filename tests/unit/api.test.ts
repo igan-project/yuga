@@ -405,10 +405,31 @@ const unitKey = (value: number, unit: "y" | "Q" | "M" | "w" | "isoWeek" | "d" | 
       return date.subtract({ days: date.dayOfWeek - 1 }).toString();
     case "d":
       return date.toString();
-    case "h":
-      // NOTE: The wall-clock hour and its offset: Temporal's own floor of a wall clock inside a
-      // gap (03:45 where the clocks skipped from 02:45) is the later 04:00, outside its hour.
-      return `${zoned.toPlainDateTime().round({ smallestUnit: "hour", roundingMode: "floor" })}${zoned.offset}`;
+    case "h": {
+      const floor = zoned.round({ smallestUnit: "hour", roundingMode: "floor" }).epochMilliseconds;
+      const transition = Temporal.Instant.fromEpochMilliseconds(value + 1)
+        .toZonedDateTimeISO(zoned.timeZoneId)
+        .getTimeZoneTransition("previous")?.epochMilliseconds;
+      // NOTE: The wall-clock hour of an instant, as a number of hours.
+      const hourOf = (ms: number) =>
+        Math.floor(
+          (ms +
+            Temporal.Instant.fromEpochMilliseconds(ms).toZonedDateTimeISO(zoned.timeZoneId)
+              .offsetNanoseconds /
+              1e6) /
+            36e5
+        );
+
+      // NOTE: Temporal's floor, but a transition is the start of the hour when the floor is after
+      // it (a gap moved the floor forward, 03:45 where Chatham skipped from 02:45 floors to 04:00)
+      // or when the wall clock changes hour there (back from 03:45 to 02:45 in Chatham). One that
+      // stays in the hour isn't (back from 02:00 to 01:30 on Lord Howe).
+      return transition !== undefined &&
+        transition > (floor > value ? -Infinity : floor) &&
+        (floor > value || hourOf(transition - 1) !== hourOf(transition))
+        ? `${transition}`
+        : `${floor}`;
+    }
   }
 };
 

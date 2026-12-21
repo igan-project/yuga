@@ -107,7 +107,9 @@ const ruleText = fc
     };
   });
 
-const caps = { maxIterations: 2000 };
+const caps = { maximumIterations: 2000 };
+// NOTE: The same cap in rrule-temporal's name.
+const theirCaps = { maxIterations: 2000 };
 
 const toTemporal = (date: yuga.Yuga) => date.toTemporal()!;
 
@@ -219,7 +221,7 @@ describe("Against rrule-temporal", () => {
       // rrule-temporal can find it has nothing. Its scan of those can take minutes, it isn't asked.
       if (actual.length < count) return;
 
-      const expected = theirs(() => new RRuleTemporal({ rruleString: text, ...caps }).all());
+      const expected = theirs(() => new RRuleTemporal({ rruleString: text, ...theirCaps }).all());
 
       // NOTE: A time in a gap yugajs counts and rrule-temporal skips shifts a `BYSETPOS` pick, even
       // when no occurrence is near the gap (`BYDAY=MO,SU;BYSETPOS=-2` in Paris, 1995-03-20).
@@ -260,7 +262,7 @@ describe("Against rrule-temporal", () => {
         ourRule.next(from),
         ourRule.previous(to),
       ]);
-      const theirRule = new RRuleTemporal({ rruleString: text, ...caps });
+      const theirRule = new RRuleTemporal({ rruleString: text, ...theirCaps });
       const expected = theirs(() => [
         ...theirRule.between(from, to, inclusive),
         theirRule.next(from),
@@ -333,7 +335,7 @@ describe("Against rrule-temporal", () => {
           rDate: dates.map(toTemporal),
           exDate: except.map(toTemporal),
           includeDtstart: includeStart,
-          ...caps,
+          ...theirCaps,
         }).all()
       );
 

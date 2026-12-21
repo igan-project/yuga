@@ -7,12 +7,12 @@ import { recurrence } from "yugajs/plugin/recurrence";
 yuga.plug(recurrence);
 
 export const text: string | null = yuga.recurrence({
-  freq: "day",
+  frequency: "day",
   duration: "P1D",
 }).duration;
 // @ts-expect-error not a duration without the duration plugin
 export const notDuration: yuga.Duration | null = yuga.recurrence({
-  freq: "day",
+  frequency: "day",
 }).duration;
 
 test("recurrence duration without the duration plugin", () => {});

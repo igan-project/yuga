@@ -193,7 +193,7 @@ export const others: (yuga.Yuga | null)[] = [
   yuga.min(day, "2024-01-01"),
   yuga.max([day, day.add(span)]),
   yuga.median(day),
-  yuga.recurrence({ freq: "weekly", byDay: "MO" }, day).next(),
+  yuga.recurrence({ frequency: "weekly", byDay: "monday" }, day).next(),
   yuga.parseZone("2024-01-01T10:00:00+05:00"),
   yuga.parseZone("2024-01-01 10:00 +05:00", "YYYY-MM-DD HH:mm Z", true),
 ];

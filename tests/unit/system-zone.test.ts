@@ -337,7 +337,11 @@ describe("A system time zone Date has the rules of", () => {
     expect(yuga.$.offsetWindow(Date.UTC(2024, 0, 15), "")).toEqual([NaN, NaN, NaN]);
 
     const rule = yuga.recurrence(
-      { freq: "monthly", byDay: ["MO", "TU", "WE", "TH", "FR"], bySetPos: [-1] },
+      {
+        frequency: "monthly",
+        byDay: ["monday", "tuesday", "wednesday", "thursday", "friday"],
+        byPosition: [-1],
+      },
       yuga("2024-01-01T09:00")
     );
     const dates = rule.between("2024-01-01", "2025-01-01");
