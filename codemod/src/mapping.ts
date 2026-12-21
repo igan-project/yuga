@@ -1,8 +1,8 @@
 /**
  * Where every official Day.js plugin goes in yugajs.
  *
- * Built from `src/addons`, `tests/types/dayjs-core-plugins.test-d.ts` and the docs
- * ("Migrate from Day.js" and "Day.js parity"). The key is the file name under `dayjs/plugin/`.
+ * Built from `src/addons`, `tests/types/dayjs-core-plugins.test-d.ts` and the docs ("Migrate from
+ * Day.js" and "Day.js parity"). The key is the file name under `dayjs/plugin/`.
  */
 export type Mapping =
   /**

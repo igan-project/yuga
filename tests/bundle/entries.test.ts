@@ -1,6 +1,6 @@
 import { yuga } from "yugajs";
 import { describe, expect, it } from "vitest";
-import { extensions, plugins } from "./helpers.js";
+import { addons } from "./helpers.js";
 
 // NOTE: Every extension and plugin, imported through its subpath the way an app does and installed in
 // the built core. The minifier renames variables and properties and can break a string lookup (a
@@ -15,20 +15,20 @@ type Module = Record<string, unknown>;
 const tested = new Set<string>();
 
 const extension = async (name: string, install: string) => {
-  const module = <Module>await import(/* @vite-ignore */ `yugajs/extension/${name}`);
+  const module = <Module>await import(/* @vite-ignore */ `yugajs/addons/${name}`);
 
   expect(module[install], `${name} exports ${install}`).toBeTypeOf("function");
-  tested.add(`extension/${name}`);
+  tested.add(name);
   yuga.extend(<yuga.Extension<undefined>>module[install]);
 
   return module;
 };
 
 const plugin = async (name: string, install: string) => {
-  const module = <Module>await import(/* @vite-ignore */ `yugajs/plugin/${name}`);
+  const module = <Module>await import(/* @vite-ignore */ `yugajs/addons/${name}`);
 
   expect(module[install], `${name} exports ${install}`).toBeTypeOf("function");
-  tested.add(`plugin/${name}`);
+  tested.add(name);
   yuga.plug(<yuga.Plugin<undefined>>module[install]);
 
   return module;
@@ -138,10 +138,10 @@ describe("Extensions", () => {
   it("custom-chronology: a registered calendar's fields, names and arithmetic", async () => {
     await extension("chronology", "chronology");
 
-    const module = <Module>await import(/* @vite-ignore */ "yugajs/extension/custom-chronology");
+    const module = <Module>await import(/* @vite-ignore */ "yugajs/addons/custom-chronology");
 
     expect(module["customChronology"]).toBeTypeOf("function");
-    tested.add("extension/custom-chronology");
+    tested.add("custom-chronology");
 
     const calendar = {
       fieldsOf: ({ year, month, day: date }: { year: number; month: number; day: number }) => {
@@ -265,14 +265,13 @@ describe("Extensions", () => {
   });
 
   it("localized-format: L, LL, LLL and LLLL", async () => {
-    const module = await extension("localized-format", "localizedFormat");
+    await extension("localized-format", "localizedFormat");
 
     expect(utc("2024-05-15T13:05").format("L | LL | LT | LTS")).toBe(
       "05/15/2024 | May 15, 2024 | 1:05 PM | 1:05:00 PM"
     );
     expect(utc("2024-05-15T13:05").format("LLLL")).toBe("Wednesday, May 15, 2024 1:05 PM");
     expect(utc("2024-05-15").locale("fr").format("LL")).toBe("15 mai 2024");
-    expect(module["templateFor"]).toBeTypeOf("function");
   });
 
   it("object-support: objects of the date's parts", async () => {
@@ -326,16 +325,12 @@ describe("Extensions", () => {
   });
 
   it("relative-time: from, to and locales", async () => {
-    const module = await extension("relative-time", "relativeTime");
+    await extension("relative-time", "relativeTime");
 
     expect(utc("2024-05-15").from(utc("2024-05-16"))).toBe("a day ago");
     expect(utc("2024-05-15").to(utc("2024-05-16"))).toBe("in a day");
     expect(utc("2024-05-15").from(utc("2024-05-18"), true)).toBe("3 days");
     expect(utc("2024-05-15").locale("fr").from(utc("2024-05-18"))).toBe("il y a 3 jours");
-    expect([module["relativeWords"], module["rtfOf"]]).toEqual([
-      expect.any(Function),
-      expect.any(Function),
-    ]);
   });
 
   it("subscribable: subscribers hear the instances made from an instance", async () => {
@@ -417,11 +412,10 @@ describe("Extensions", () => {
   });
 
   it("weeks: week years and weeks", async () => {
-    const module = await extension("weeks", "weeks");
+    await extension("weeks", "weeks");
 
     expect(utc("2024-12-30").weekYear()).toBe(2025);
     expect(utc("2024-05-15").week()).toBe(20);
-    expect(module["weekYear"]).toBeTypeOf("function");
   });
 });
 
@@ -557,6 +551,29 @@ describe("Plugins", () => {
   });
 });
 
+describe("Helpers", () => {
+  it("should be the ones addons share, with the words they write", async () => {
+    const helpers = <Record<string, (...args: never[]) => unknown>>(
+      await import(/* @vite-ignore */ "yugajs/helpers")
+    );
+
+    expect(Object.keys(helpers).toSorted()).toEqual([
+      "intlNameOf",
+      "relativeWords",
+      "rtfOf",
+      "templateFor",
+      "unitWords",
+      "weekYear",
+    ]);
+    expect(helpers["templateFor"]!(<never>yuga.en, <never>"LT")).toBe("h:mm A");
+    expect(helpers["unitWords"]!(<never>"mm", <never>5, <never>false, <never>"en")).toBe(
+      "5 minutes ago"
+    );
+    expect(helpers["intlNameOf"]!(<never>"fr")).toBe("fr");
+    expect(helpers["weekYear"]!(<never>utc("2024-12-30"), <never>1, <never>4)).toBe(2025);
+  });
+});
+
 describe("Loading", () => {
   // NOTE: The bundle project externalizes `dist/` (see `vitest.config.ts`), so Node.js loads it as an
   // app's import would: a native module's exports are values, the module runner's are getters that
@@ -564,8 +581,9 @@ describe("Loading", () => {
   it("should load every entry in Node.js, outside of Vitest's module runner", async () => {
     const entries = [
       "yugajs",
-      ...extensions.map((name) => `yugajs/extension/${name}`),
-      ...plugins.map((name) => `yugajs/plugin/${name}`),
+      "yugajs/addons",
+      "yugajs/helpers",
+      ...addons.map((name) => `yugajs/addons/${name}`),
     ];
 
     const modules = await Promise.all(
@@ -584,12 +602,9 @@ describe("Loading", () => {
 });
 
 describe("Coverage", () => {
-  it("should test every extension and plugin of the source", () => {
-    // NOTE: A new directory of `src/extension` or `src/plugin` needs a test above (the tests of a file
-    // run in order, this one last).
-    expect([...tested].toSorted()).toEqual([
-      ...extensions.map((name) => `extension/${name}`),
-      ...plugins.map((name) => `plugin/${name}`),
-    ]);
+  it("should test every addon of the source", () => {
+    // NOTE: A new directory of `src/addons` needs a test above (the tests of a file run in order, this
+    // one last).
+    expect([...tested].toSorted()).toEqual(addons);
   });
 });

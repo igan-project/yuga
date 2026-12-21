@@ -772,10 +772,7 @@ export default function transform(
           carried.push(...takeOwn());
           segment.push([
             mapping.kind === "extension" ? "extend" : "plug",
-            [
-              want(`yugajs/addons/${mapping.path}`, mapping.name),
-              ...(config ? [config] : []),
-            ],
+            [want(`yugajs/addons/${mapping.path}`, mapping.name), ...(config ? [config] : [])],
           ]);
           if (config) {
             notes.push([

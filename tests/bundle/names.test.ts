@@ -1,5 +1,5 @@
 import { Yuga, yuga } from "yugajs";
-import { duration } from "yugajs/plugin/duration";
+import { duration } from "yugajs/addons/duration";
 import { inspect } from "node:util";
 import { describe, expect, it } from "vitest";
 

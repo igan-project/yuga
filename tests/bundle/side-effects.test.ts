@@ -1,25 +1,15 @@
 import { Rolldown } from "tsdown";
 import { describe, expect, it } from "vitest";
-import {
-  distScripts,
-  extensions,
-  fromRoot,
-  packageJson,
-  plugins,
-  read,
-  root,
-  run,
-} from "./helpers.js";
+import { addons, distScripts, fromRoot, packageJson, read, root, run } from "./helpers.js";
 
-// NOTE: Importing an extension or plugin only defines it, `yuga.extend` and `yuga.plug` install it.
+// NOTE: Importing an addon only defines it, `yuga.extend` and `yuga.plug` install it.
 // Nothing at import time touches core, the globals or the built-ins: an app that imports one and
 // doesn't use it gets the same library, and a bundler can drop the import (`"sideEffects": false`).
 
 const entries = [
-  ...extensions.map((name) => `yugajs/extension/${name}`),
-  ...plugins.map((name) => `yugajs/plugin/${name}`),
-  "yugajs/extension",
-  "yugajs/plugin",
+  ...addons.map((name) => `yugajs/addons/${name}`),
+  "yugajs/addons",
+  "yugajs/helpers",
 ];
 
 describe("Importing has no side effects", () => {
@@ -69,7 +59,7 @@ describe("Importing has no side effects", () => {
     }
 
     // NOTE: The control, installing one is what the snapshot sees.
-    const { isLeapYear } = await import("yugajs/extension/is-leap-year");
+    const { isLeapYear } = await import("yugajs/addons/is-leap-year");
     yuga.extend(isLeapYear);
     const detects = snapshot() !== previous;
 
@@ -90,7 +80,7 @@ describe("Importing has no side effects", () => {
   });
 
   it("should not import anything for its effects", () => {
-    // NOTE: `import "yugajs/extension/x"` without a binding would be dropped with `sideEffects: false`.
+    // NOTE: `import "yugajs/addons/x"` without a binding would be dropped with `sideEffects: false`.
     for (const file of distScripts()) expect(read(file), `${file}`).not.toMatch(/\bimport\s*["'`]/);
   });
 });
@@ -133,9 +123,9 @@ describe("Tree shaking", () => {
   it("should drop an extension and a plugin the app imports and doesn't use", async () => {
     const app = await bundle(
       `import { yuga } from "yugajs";
-       import { relativeTime } from "yugajs/extension/relative-time";
-       import { localizedFormat } from "yugajs/extension/localized-format";
-       import { duration } from "yugajs/plugin/duration";`,
+       import { relativeTime } from "yugajs/addons/relative-time";
+       import { localizedFormat } from "yugajs/addons/localized-format";
+       import { duration } from "yugajs/addons/duration";`,
       `yuga("2024-05-15").format("YYYY")`
     );
 
@@ -152,7 +142,7 @@ describe("Tree shaking", () => {
     // NOTE: The control, the same strings are there when the app installs the extension.
     const app = await bundle(
       `import { yuga } from "yugajs";
-       import { relativeTime } from "yugajs/extension/relative-time";
+       import { relativeTime } from "yugajs/addons/relative-time";
        yuga.extend(relativeTime);`,
       `yuga("2024-05-15").fromNow()`
     );

@@ -1,21 +1,21 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { brotliCompressSync } from "node:zlib";
 import { build } from "tsdown";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { entryScripts, fromRoot } from "./helpers.js";
+import { closureOf, entryScripts, fromRoot } from "./helpers.js";
 
 // NOTE: The budgets are in `size-budgets.json`, in bytes of brotli (what a CDN sends).
 // Each is about 5% above the size when it was set, rounded up to 10 bytes (50 from 1 kB). A change that
 // grows a file past its budget fails here: either it's a regression, or its budget is raised on purpose
-// in the same pull request. A new extension or plugin needs a budget too.
+// in the same pull request. A new addon needs a budget too.
 const budgets = <Record<string, number>>(
   JSON.parse(readFileSync(new URL("size-budgets.json", import.meta.url), "utf8"))
 );
 
 /**
- * The key of an entry in the budgets: `index`, `extension/iso` or `plugin/duration`.
+ * The key of an entry in the budgets: `index`, `addons/iso` or `helpers`.
  */
 const keyOf = (file: string) =>
   file.replace(/^dist\/|\/index\.js$/g, "").replace(/^index\.js$/, "index");
@@ -40,8 +40,18 @@ beforeAll(async () => {
 
 afterAll(() => rmSync(output, { recursive: true, force: true }));
 
+/**
+ * The brotli size of an entry, with the chunks it shares with the others (the code a bundler takes
+ * with it when it is the only entry an app imports).
+ */
 const brotli = (file: string) =>
-  brotliCompressSync(readFileSync(join(output, file.replace(/^dist\//, "")))).length;
+  brotliCompressSync(
+    Buffer.concat(
+      closureOf(file.replace(/^dist\//, ""), `${output}/`).map((part) =>
+        readFileSync(join(output, part))
+      )
+    )
+  ).length;
 
 describe("Size budgets", () => {
   const files = entryScripts();
@@ -66,4 +76,64 @@ describe("Size budgets", () => {
       );
     });
   }
+});
+
+const bundled = async (name: string, source: string) => {
+  const directory = join(output, "app");
+
+  mkdirSync(directory, { recursive: true });
+  writeFileSync(join(directory, `${name}.js`), source);
+
+  await build({
+    config: false,
+    entry: { [name]: join(directory, `${name}.js`) },
+    outDir: join(directory, "out"),
+    minify: { compress: { keepNames: { function: false, class: true } }, mangle: true },
+    treeshake: { moduleSideEffects: false, propertyReadSideEffects: false },
+    // NOTE: Core stays out, the same in both: it is not the addon's code.
+    deps: { neverBundle: [/^yugajs/] },
+    platform: "neutral",
+    dts: false,
+    logLevel: "silent",
+    clean: false,
+  });
+
+  return brotliCompressSync(readFileSync(join(directory, "out", `${name}.js`))).length;
+};
+
+describe("One entry of every addon", () => {
+  // NOTE: An app that imports `{ recurrence }` from `yugajs/addons` gets the code of recurrence and
+  // nothing else of the 37 addons, bundled and minified the way the sizes above are. It depends on
+  // `"sideEffects": false` and on no addon running code at import time (`side-effects.test.ts`).
+  it("should cost the same as the entry of the addon", async () => {
+    const barrel = await bundled(
+      "barrel",
+      `import { recurrence } from ${JSON.stringify(join(output, "addons/index.js"))};\nconsole.log(recurrence);\n`
+    );
+    const direct = await bundled(
+      "direct",
+      `import { recurrence } from ${JSON.stringify(join(output, "addons/recurrence/index.js"))};\nconsole.log(recurrence);\n`
+    );
+
+    // NOTE: A few bytes, the names the minifier gives. Without tree shaking the barrel is the size of
+    // all 37 addons.
+    expect(direct, "the entry of the addon").toBeGreaterThan(10_000);
+    expect(
+      Math.abs(barrel - direct),
+      `${barrel} B through yugajs/addons, ${direct} B`
+    ).toBeLessThanOrEqual(16);
+  });
+
+  it("should cost nothing for an addon that is imported and not used", async () => {
+    const used = await bundled(
+      "used",
+      `import { shift, recurrence } from ${JSON.stringify(join(output, "addons/index.js"))};\nconsole.log(recurrence);\n`
+    );
+    const alone = await bundled(
+      "alone",
+      `import { recurrence } from ${JSON.stringify(join(output, "addons/index.js"))};\nconsole.log(recurrence);\n`
+    );
+
+    expect(used, "an unused import").toBe(alone);
+  });
 });

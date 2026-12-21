@@ -1,24 +1,30 @@
 import { Yuga, yuga } from "yugajs";
-import { isLeapYear } from "yugajs/extension/is-leap-year";
+import { isLeapYear } from "yugajs/addons/is-leap-year";
 import { describe, expect, it } from "vitest";
-import { entryScripts, read, root, run } from "./helpers.js";
+import {
+  closureOf,
+  distScripts,
+  entryScripts,
+  importsOf,
+  read,
+  resolved,
+  root,
+  run,
+} from "./helpers.js";
 
-// NOTE: Core is one module. An extension or plugin that bundled its own copy (or imported it by a path)
-// would extend a different `Yuga` than the app's: installing it would change nothing the app sees.
+// NOTE: Core is one module. An addon that bundled its own copy (or imported it by a path) would
+// extend a different `Yuga` than the app's: installing it would change nothing the app sees.
+//
+// NOTE: The build shares code between entries in chunks (`dist/recurrence-<hash>.js`), which the
+// entry and `yugajs/addons` import by a relative path. Everything else an entry imports is by its
+// package subpath, core above all.
 
-const dependents = entryScripts().filter((file) => file !== "dist/index.js");
-
-/**
- * What an entry imports, its specifiers (`yugajs`, `yugajs/extension/iso`).
- */
-const importsOf = (file: string) =>
-  [...read(file).matchAll(/(?:\bfrom|\bimport)\s*["'`]([^"'`]+)["'`]/g)].map((match) => match[1]!);
+const entries = entryScripts();
+const scripts = distScripts();
+const dependents = scripts.filter((file) => file !== "dist/index.js");
 
 const edges = dependents.flatMap((file) =>
-  importsOf(file).map((specifier) => ({
-    from: file.replace(/^dist\/|\/index\.js$/g, ""),
-    specifier,
-  }))
+  importsOf(file).map((specifier) => ({ from: file.replace(/^dist\//, ""), specifier }))
 );
 
 /**
@@ -27,45 +33,96 @@ const edges = dependents.flatMap((file) =>
 const normalize = (code: string) => code.replace(/\b[A-Za-z_$][\w$]?\b/g, "_");
 
 /**
- * The extensions and plugins an entry imports (`extension/calendar`).
+ * The addons and helpers an entry imports by package subpath (`addons/calendar`), through its
+ * chunks too.
  */
 const imports = (from: string) =>
-  edges
-    .filter((edge) => edge.from === from && edge.specifier !== "yugajs")
-    .map((edge) => edge.specifier);
+  closureOf(`dist/${from}/index.js`)
+    .flatMap((file) => importsOf(file))
+    .filter((specifier) => specifier.startsWith("yugajs/"));
 
 describe("One copy of core", () => {
-  it("should import core and other entries by their package subpath only", () => {
-    expect(dependents).toHaveLength(38);
+  it("should import core and other entries by their package subpath, or a chunk by its path", () => {
+    expect(entries).toHaveLength(1 + 37 + 1);
+    expect(scripts).toContain("dist/addons/index.js");
 
-    for (const file of dependents) {
-      const specifiers = importsOf(file);
+    const specifiers = dependents.flatMap((file) =>
+      importsOf(file).map((specifier) => ({ file, specifier }))
+    );
+    const chunkImports = specifiers.filter(({ specifier }) => /^\.\.?\//.test(specifier));
 
-      for (const specifier of specifiers) {
-        expect(specifier, `${file}`).toMatch(/^yugajs(\/(extension|plugin)\/[a-z-]+)?$/);
-        expect(specifier, `${file}`).not.toMatch(/\.\.?\/|\.js$/);
-      }
-    }
+    // NOTE: A relative one is a file of the build, never core's own.
+    expect(chunkImports.length).toBeGreaterThan(0);
+    expect(
+      chunkImports.filter(({ file, specifier }) => !scripts.includes(resolved(file, specifier)))
+    ).toEqual([]);
+    expect(
+      chunkImports.filter(({ file, specifier }) => resolved(file, specifier) === "dist/index.js")
+    ).toEqual([]);
+    expect(
+      specifiers.filter(
+        ({ specifier }) =>
+          !/^\.\.?\//.test(specifier) &&
+          !/^yugajs(\/(addons(\/[a-z-]+)?|helpers))?$/.test(specifier)
+      )
+    ).toEqual([]);
   });
 
-  it("should import the extensions it needs", () => {
-    expect(imports("extension/calendar")).toEqual(
-      expect.arrayContaining([
-        "yugajs/extension/localized-format",
-        "yugajs/extension/relative-time",
-      ])
+  it("should keep every piece of code once, in a chunk the entries share", () => {
+    const chunks = scripts.filter(
+      (file) => !entries.includes(file) && file !== "dist/addons/index.js"
     );
-    expect(imports("extension/locale-data")).toContain("yugajs/extension/localized-format");
+
+    expect(chunks.length).toBeGreaterThan(0);
+
+    for (const chunk of chunks) {
+      const importers = dependents.filter((file) =>
+        importsOf(file).some(
+          (specifier) => /^\.\.?\//.test(specifier) && resolved(file, specifier) === chunk
+        )
+      );
+
+      // NOTE: A chunk one file imports would be that file's own code, and an entry `yugajs/addons/<name>`
+      // and `yugajs/addons` import the same one rather than each their copy.
+      expect(importers.length, `${chunk} is imported by ${importers}`).toBeGreaterThanOrEqual(2);
+    }
+
+    // NOTE: The entry of every addon is imported by the one of all of them, never copied into it.
+    const barrel = importsOf("dist/addons/index.js").map((specifier) =>
+      resolved("dist/addons/index.js", specifier)
+    );
+
+    for (const file of entries.filter((entry) => entry.startsWith("dist/addons/")))
+      expect(
+        barrel.some((target) => target === file || closureOf(file).includes(target)),
+        `${file}`
+      ).toBe(true);
+  });
+
+  it("should import the helpers and addons it needs", () => {
+    expect(imports("addons/calendar")).toContain("yugajs/helpers");
+    expect(imports("addons/locale-data")).toContain("yugajs/helpers");
     // NOTE: It reads a wall clock with `yuga.$.fromWall`, not with array-support.
-    expect(imports("extension/object-support")).not.toContain("yugajs/extension/array-support");
-    expect(imports("plugin/locale-data")).toContain("yugajs/extension/locale-data");
-    expect(imports("plugin/duration")).toContain("yugajs/extension/relative-time");
-    expect(imports("plugin/duration-format")).toEqual(["yugajs/plugin/duration"]);
+    expect(imports("addons/object-support")).not.toContain("yugajs/addons/array-support");
+    expect(imports("addons/duration")).toContain("yugajs/helpers");
+    expect(imports("addons/recurrence")).toContain("yugajs/helpers");
+    expect(imports("addons/duration-format")).toEqual(["yugajs/addons/duration"]);
     // NOTE: And doesn't copy it, the duration's methods stay in its own file.
-    expect(read("dist/plugin/duration-format/index.js")).not.toMatch(/humanize|asMilliseconds/);
-    expect(imports("plugin/interval")).toContain("yugajs/plugin/duration");
+    expect(read("dist/addons/duration-format/index.js")).not.toMatch(/humanize|asMilliseconds/);
+    expect(imports("addons/interval")).toContain("yugajs/addons/duration");
     // NOTE: And doesn't copy it, the duration's methods stay in its own file.
-    expect(read("dist/plugin/interval/index.js")).not.toMatch(/humanize|asMilliseconds/);
+    expect(read("dist/addons/interval/index.js")).not.toMatch(/humanize|asMilliseconds/);
+    // NOTE: The addons import the helpers they share, not each other.
+    for (const name of [
+      "calendar",
+      "localized-format",
+      "relative-time",
+      "weeks",
+      "advanced-format",
+    ])
+      expect(imports(`addons/${name}`).filter((specifier) => /addons\//.test(specifier))).toEqual(
+        []
+      );
   });
 
   it("should not inline core's code", () => {
@@ -124,7 +181,8 @@ describe("One copy of core", () => {
   });
 
   it("should resolve every import to the one module, in Node.js", () => {
-    const edgesJson = JSON.stringify(edges);
+    // NOTE: The specifiers of packages, a chunk is a file whose path is its own.
+    const edgesJson = JSON.stringify(edges.filter(({ specifier }) => !specifier.startsWith(".")));
     const result = <{ unresolved: string[]; different: string[]; extended: boolean[] }>run(`
       import { pathToFileURL } from "node:url";
       import { resolve } from "node:path";
@@ -136,7 +194,7 @@ describe("One copy of core", () => {
       const different = [];
       for (const { from, specifier } of ${edgesJson}) {
         // NOTE: What an app's Node.js resolves the specifier to, from the dist file's own location.
-        const resolved = import.meta.resolve(specifier, url("dist/" + from + "/index.js"));
+        const resolved = import.meta.resolve(specifier, url("dist/" + from));
         if (resolved !== url(target(specifier))) unresolved.push(from + " " + specifier + " " + resolved);
         // NOTE: The same module, not a second copy that the URL and the specifier load apart.
         if ((await import(specifier)) !== (await import(url(target(specifier))))) different.push(specifier);
@@ -144,7 +202,7 @@ describe("One copy of core", () => {
       // NOTE: An extension installed from the subpath changes the instances of core loaded by its URL.
       const byUrl = await import(url("dist/index.js"));
       const bySubpath = await import("yugajs");
-      const { isLeapYear } = await import("yugajs/extension/is-leap-year");
+      const { isLeapYear } = await import("yugajs/addons/is-leap-year");
       const before = typeof byUrl.yuga().isLeapYear;
       bySubpath.yuga.extend(isLeapYear);
       const extended = [before === "undefined", byUrl.yuga("2024-05-15").isLeapYear(), byUrl.Yuga === bySubpath.Yuga];
