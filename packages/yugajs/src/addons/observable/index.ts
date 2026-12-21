@@ -10,6 +10,14 @@ import {
   type Subscriber,
 } from "../../observe.js";
 
+// NOTE: The declaration RxJS and `symbol-observable` ship, type-only and compatible with theirs: it
+// makes `Symbol.observable` a known key without a project having either installed.
+declare global {
+  interface SymbolConstructor {
+    readonly observable: symbol;
+  }
+}
+
 declare module "yugajs" {
   export namespace yuga {
     /**
@@ -60,8 +68,8 @@ declare module "yugajs" {
       /**
        * The interop key of `Symbol.observable` libraries (RxJS's `from(clock)`): returns the
        * source, which is the observable. The method is installed under `"@@observable"`, and under
-       * `Symbol.observable` too when a polyfill defines it as the source is made (that key isn't
-       * typed, the symbol is not in TypeScript's `lib`).
+       * `Symbol.observable` too when it exists as the source is made (RxJS or a polyfill defines
+       * it; it isn't in Node).
        */
       "@@observable"(): {
         subscribe(observer: Observer<T>): (() => void) & { unsubscribe(): void };
@@ -205,14 +213,17 @@ declare module "yugajs" {
           /**
            * The interop key of `Symbol.observable` libraries (RxJS's `from(day)`): returns this
            * instance, which is the observable.
-           *
-           * NOTE: The method is also installed under `Symbol.observable` where a polyfill (RxJS,
-           * `symbol-observable`) defines it before the addon is installed, which isn't typed: the
-           * symbol is not in TypeScript's `lib`, and this library doesn't declare it globally for
-           * your project. Use the `"@@observable"` key, or declare `Symbol.observable` yourself
-           * (RxJS's typings do).
            */
           "@@observable"(): {
+            subscribe(observer: { next?(next: yuga.Yuga<Ids>): void }): Stop;
+          };
+          /**
+           * The same, under the key of `Symbol.observable` (RxJS's `InteropObservable`).
+           *
+           * NOTE: The method exists only when the symbol does as the addon is installed (RxJS or a
+           * polyfill defines it, Node doesn't): use `"@@observable"` otherwise.
+           */
+          [Symbol.observable](): {
             subscribe(observer: { next?(next: yuga.Yuga<Ids>): void }): Stop;
           };
         };
