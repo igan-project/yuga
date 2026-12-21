@@ -281,6 +281,44 @@ describe("Augment addon", () => {
     expect(warn).toHaveBeenCalledTimes(2);
   });
 
+  it("should warn once, in development, when factories exist from before augment was installed", async () => {
+    const { yuga, augment, setters } = await load();
+    const warn = vi.mocked(console.warn);
+
+    yuga.with(setters);
+    yuga.with(setters, augment);
+
+    const factory = yuga.with(augment);
+
+    factory.augment(() => {});
+
+    expect(warn).toHaveBeenCalledTimes(2);
+    expect(warn.mock.calls[1]![0]).toContain("made before it was installed");
+    expect(warn.mock.calls[1]![0]).toContain("install `augment` before building other factories");
+
+    warn.mockClear();
+    factory.augment(() => {});
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("should not warn about earlier factories when augment is installed first or warn is false", async () => {
+    const first = await load();
+    const warn = vi.mocked(console.warn);
+
+    first.yuga.with(first.augment).with(first.setters);
+    first.yuga.with(first.augment).augment(() => {});
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0]![0]).toContain("escape hatch");
+
+    warn.mockClear();
+
+    const late = await load();
+
+    late.yuga.with(late.setters);
+    late.yuga.with(late.augment).augment(() => {}, { warn: false });
+    expect(warn).not.toHaveBeenCalled();
+  });
+
   it("should reach every factory of many, and keep up with the ones made later", async () => {
     const { yuga, augment, chronology } = await load();
     const { defineAddon } = await import("@/index.js");

@@ -77,32 +77,32 @@ declare module "yugajs" {
       /**
        * The intervals share some time, or with a unit some unit.
        */
-      overlaps(other: Interval<Ids>, unit?: yugaType.Unit | "isoWeek"): boolean;
+      overlaps(other: Interval, unit?: yugaType.Unit | "isoWeek"): boolean;
       /**
        * One ends where the other starts.
        */
-      abuts(other: Interval<Ids>): boolean;
+      abuts(other: Interval): boolean;
       /**
        * The other one is inside this one, ends included.
        */
-      engulfs(other: Interval<Ids>): boolean;
+      engulfs(other: Interval): boolean;
       /**
        * The same start and end, or with a unit the same units.
        */
-      isSame(other: Interval<Ids>, unit?: yugaType.Unit | "isoWeek"): boolean;
+      isSame(other: Interval, unit?: yugaType.Unit | "isoWeek"): boolean;
 
       /**
        * The time in both, `null` when they don't overlap.
        */
-      intersection(other: Interval<Ids>): Interval<Ids> | null;
+      intersection(other: Interval): Interval<Ids> | null;
       /**
        * From the earliest start to the latest end, the time between them included.
        */
-      union(other: Interval<Ids>): Interval<Ids>;
+      union(other: Interval): Interval<Ids>;
       /**
        * The parts of this interval none of the others cover.
        */
-      difference(...others: Interval<Ids>[]): Interval<Ids>[];
+      difference(...others: Interval[]): Interval<Ids>[];
 
       /**
        * Consecutive intervals of an amount of a unit (milliseconds by default), the last one cut at
@@ -237,13 +237,13 @@ declare module "yugajs" {
              * Invalid intervals are left out, other values are read with `yuga.interval(value)`,
              * and anything but a list is none.
              */
-            merge(intervals: readonly Interval<Ids>[]): Interval<Ids>[];
+            merge(intervals: readonly Interval[]): Interval<Ids>[];
 
             /**
              * The time covered by exactly one of the intervals, merged (see `merge`). Invalid
              * intervals are left out, the same values as `merge`.
              */
-            xor(intervals: readonly Interval<Ids>[]): Interval<Ids>[];
+            xor(intervals: readonly Interval[]): Interval<Ids>[];
           };
 
           /**
@@ -275,14 +275,14 @@ declare module "yugajs" {
               /**
                * The same, in an interval (its start and end).
                */
-              intervals(range: Interval<Ids>, inclusive?: boolean): Interval<Ids>[];
+              intervals(range: Interval, inclusive?: boolean): Interval<Ids>[];
               /**
                * The occurrences that start in an interval (its start and end), `inclusive` as for
                * two dates. Without it the interval is half-open, as `contains`: one at its start is
                * in, one at its end is out. An occurrence that starts before the range and lasts
                * into it isn't one, see `intervals()`.
                */
-              between(range: Interval<Ids>, inclusive?: boolean): yugaType.Yuga<Ids>[];
+              between(range: Interval, inclusive?: boolean): yugaType.Yuga<Ids>[];
             }
           : {};
       };

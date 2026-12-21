@@ -74,7 +74,7 @@ declare module "yugajs" {
       | string
       | DurationObject
       | Temporal.Duration
-      | Duration<Ids>;
+      | Duration;
 
     /**
      * An amount of time, immutable. Lengths are fixed (a week is 7 days, a year 365 days and a
@@ -223,11 +223,11 @@ declare module "yugajs" {
            */
           // NOTE: `number | Duration` rather than a second overload, the class's own `add` takes a number
           // (parameters of methods are bivariant) and would stop being assignable to this interface.
-          add(duration: number | Duration<Ids>): yugaType.Yuga<Ids>;
+          add(duration: number | Duration): yugaType.Yuga<Ids>;
           /**
            * Subtracts a duration, `add` with every part negated.
            */
-          subtract(duration: number | Duration<Ids>): yugaType.Yuga<Ids>;
+          subtract(duration: number | Duration): yugaType.Yuga<Ids>;
         };
       };
     }
