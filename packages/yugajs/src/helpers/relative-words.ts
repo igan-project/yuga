@@ -296,7 +296,7 @@ const wordsOf = (
   // NOTE: Hebrew's singular and dual forms have no number in Apple's data ("שנה", "שנתיים"), CLDR's
   // have one ("1 שנה", "2 שנים": the plural's text, the same as for 3).
   if (/^he\b/i.test(name) && parts[0]!.type === "unit") {
-    return `${amount} ${amount > 1 ? fix(format.formatToParts(3).pop()!.value) : unitText}`;
+    return `${amount} ${amount > 1 ? fix(format.formatToParts(3).find(({ type }) => type === "unit")!.value) : unitText}`;
   }
 
   return (isSpaced ? number.trimEnd() + " " : number) + unitText;

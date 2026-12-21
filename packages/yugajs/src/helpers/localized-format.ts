@@ -105,10 +105,14 @@ const derive = (name: string, token: string): string => {
             return "A";
           default:
             // NOTE: Apple's data (Safari on macOS) puts a left-to-right mark before Urdu's time,
-            // and isolates around some parts, CLDR's has none.
+            // and isolates around some parts, CLDR's has none. Other marks are CLDR's (Arabic's
+            // short date has a right-to-left mark around each "/").
             return /[a-z]/i.test(value)
               ? `[${value}]`
-              : value.replace(/[\u200e\u200f\u2068\u2069]/g, "");
+              : value.replace(
+                  /^ur/i.test(name) ? /[\u200e\u200f\u2068\u2069]/g : /[\u2068\u2069]/g,
+                  ""
+                );
         }
       })
       .join("")

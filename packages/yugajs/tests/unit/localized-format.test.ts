@@ -329,6 +329,10 @@ describe("localized formats the same in every engine (#444)", () => {
     expect(at(name, token).replace(/ /g, " ")).toBe(text);
   });
 
+  it("should keep the right-to-left marks of CLDR's Arabic short date", () => {
+    expect(at("ar", "L")).toBe("31\u200f/12\u200f/2027");
+  });
+
   it("should have no no-break space before the day period of ar", () => {
     expect(at("ar", "LTS")).toBe("1:05:09 م");
   });
