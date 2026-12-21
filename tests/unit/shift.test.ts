@@ -1,3 +1,4 @@
+import { conversions } from "@/addons/conversions/index.js";
 import { setters } from "@/addons/setters/index.js";
 import { zoneNames } from "@/addons/zone-names/index.js";
 import { get } from "@/addons/get/index.js";
@@ -25,7 +26,8 @@ const yuga = base.with(
   inputs,
   get,
   zoneNames,
-  shift
+  shift,
+  conversions
 );
 
 type Shifts = base.Shifts;
@@ -799,17 +801,31 @@ describe("Installing", () => {
     expect(value.unshift().year()).toBe(2024);
   });
 
-  it("should install the weeks it needs, without chronology", () => {
+  it("should read and set the ISO week of an instance that isn't shifted, without weeks", () => {
     const lib = fresh(["shift"]);
     const value = lib.shifted("2024-08-12", { year: "08-01", week: 1 }, { zone: "UTC" });
 
     expect(value.week()).toBe(3);
     expect(value.format("w [W]")).toBe("3 W");
-    expect(lib("2024-08-12").format("w")).toBe("33");
-    expect(value.startOf("week").toISOString()).toBe("2024-08-12T00:00:00.000Z");
-    expect(value.isoWeek()).toBe(33);
-    expect(lib("2024-08-12").week()).toBe(lib("2024-08-12").isoWeek());
+    expect(lib("2024-08-12").format("w")).toBe("w");
+    expect(lib("2024-08-12").week()).toBe(33);
+    expect(lib("2024-08-12").week(34).format("YYYY-MM-DD")).toBe("2024-08-19");
+    expect(lib(null).week()).toBeNaN();
+    expect((<Record<string, unknown>>(<unknown>lib("2024-08-12")))["isoWeek"]).toBeUndefined();
   });
+
+  it.each([["shift", "weeks"] as const, ["weeks", "shift"] as const])(
+    "should keep the shifted weeks and the ISO week with %s then %s",
+    (...order) => {
+      const lib = fresh([...order]);
+      const value = lib.shifted("2024-08-12", { year: "08-01", week: 1 }, { zone: "UTC" });
+
+      expect(value.week()).toBe(3);
+      expect(value.isoWeek()).toBe(33);
+      expect(lib("2024-08-12").week()).toBe(33);
+      expect(lib("2024-08-12").format("w")).toBe("33");
+    }
+  );
 
   it("should not shift the factory it was installed on, and shift each factory on its own", () => {
     const plainFactory = fresh(["chronology"]);

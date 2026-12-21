@@ -2,4 +2,11 @@
 "yugajs": minor
 ---
 
-Breaking: members few apps use leave core, and `yuga.with` gets them from addons. The week of the year, `week()` and its setter, is in `yugajs/addons/weeks` (`weekOfYear` and `yearStart` leave `yuga.$`, `shift` installs `weeks`). The setter form of `utcOffset(offset, keepLocalTime)` is in `yugajs/addons/setters` (`utcOffset()` stays in core). `unix()`, `toInstant()` and `toPlainDate()` are in the new `yugajs/addons/conversions` (`yuga.unix(seconds)`, `toTemporal()`, `toDate()` and `toString()` stay in core; `chronology` and `shift` install it). Without the addons a factory has no such method, in its types either. A set `week` without `weeks` is an invalid date, and the cached `$w` field is gone from instances. The `util.inspect` hooks of instances, durations, intervals and recurrences are development only (`process.env.NODE_ENV !== "production"`): production builds drop them and `console.log` shows the raw object. The codemod installs `conversions` with Day.js's core and `weeks` for the `weekOfYear` plugin.
+Breaking: members few apps use leave core, and `yuga.with` gets them from addons.
+
+- The week of the year, `week()` and its setter, is in `yugajs/addons/weeks`. `yuga.$.weekOfYear` and `yuga.$.yearStart` are gone, the function lives in one shared chunk (`dist/week-year-*.js`) that `weeks`, `advanced-format`, `shift` and `yugajs/helpers` import. The week is no longer cached on the instance (the `$w` field is gone), so each `week()` or `isoWeek()` read recomputes it: reading it repeatedly on one instance is about a third slower in the week and quarter benchmark (2.05M to 1.38M ops/s for 100 reads).
+- `get("week")` and `set("week", n)` need `weeks`: without it `get` is `NaN` and `set` gives an invalid date.
+- The setter form of `utcOffset(offset, keepLocalTime)` is in `yugajs/addons/setters`, `utcOffset()` stays in core.
+- `unix()`, `toInstant()` and `toPlainDate()` are in the new `yugajs/addons/conversions`. `yuga.unix(seconds)`, `toTemporal()`, `toDate()` and `toString()` stay in core. `toPlainDate()` reads the real ISO date, so it is right in other calendars and for shifted instances.
+- Without the addons a factory has no such method, in its types either. `shift` keeps the ISO week for instances that aren't shifted without installing `weeks`.
+- The `util.inspect` hooks of instances, durations, intervals and recurrences are development only (`process.env.NODE_ENV !== "production"`): production builds drop them, and `console.log` shows the raw object.

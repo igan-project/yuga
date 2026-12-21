@@ -1,5 +1,6 @@
 import { yuga as base } from "yugajs";
 import { bounds } from "yugajs/addons/bounds";
+import { conversions } from "yugajs/addons/conversions";
 import { customParseFormat } from "yugajs/addons/custom-parse-format";
 import { diff } from "yugajs/addons/diff";
 import { format } from "yugajs/addons/format";
@@ -28,7 +29,7 @@ if (!native) await import("temporal-polyfill/global");
 // Day.js's API are addons (`format` installs `locales`, `inputs` reads Temporal values, arrays and
 // objects, `customParseFormat` reads strings by format).
 const yuga = base
-  .with(bounds, customParseFormat, diff, format, inputs, lenientParse, setters)
+  .with(bounds, conversions, customParseFormat, diff, format, inputs, lenientParse, setters)
   .with(relativeTime, isToday, preciseDiff, round, durationFormat, interval, isDST, chronology)
   .with(recurrence, shift)
   .with([businessDays, { holidays: ["2024-12-25"] }]);

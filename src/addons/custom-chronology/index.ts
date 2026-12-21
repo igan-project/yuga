@@ -7,7 +7,7 @@ import { format as formatAddon } from "yugajs/addons/format";
 /**
  * Its own id and the one of its dependency.
  */
-type Id = "customChronology" | "chronology" | "diff" | "locales" | "format" | "conversions";
+type Id = "customChronology" | "chronology" | "diff" | "locales" | "format";
 
 type Instance = yuga.Yuga;
 

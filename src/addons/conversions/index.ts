@@ -1,4 +1,5 @@
 import { defineAddon, type yuga, type Addon } from "yugajs";
+import { isoWallOf } from "../../internal.js";
 
 declare module "yugajs" {
   export namespace yuga {
@@ -55,7 +56,11 @@ export const conversions: Addon<undefined, "conversions"> = defineAddon<undefine
     } as yuga.Yuga<"conversions">["toInstant"];
 
     prototype.toPlainDate = function (this: yuga.Yuga) {
-      return this.$v ? new Temporal.PlainDate(this.y, this.M + 1, this.D) : null;
+      // NOTE: The ISO date of the moment: in another calendar (`yugajs/addons/chronology`) or with
+      // shifted periods (`yugajs/addons/shift`) the instance's own fields are not the moment's.
+      const [y, M, D] = isoWallOf(this);
+
+      return this.$v ? new Temporal.PlainDate(y!, M! + 1, D!) : null;
     } as yuga.Yuga<"conversions">["toPlainDate"];
   }
 );

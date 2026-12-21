@@ -178,11 +178,14 @@ export const weeks: Addon<undefined, Id> = defineAddon<undefined, Id>(
       },
     });
 
-    prototype.week = function (this: Instance, value?: number): number | Instance {
+    const isoWeek = function (this: Instance, value?: number): number | Instance {
       return value === undefined ? this.w : (<yuga.Yuga<Id>>this).set("week", value);
     } as yuga.Yuga<Id>["week"];
 
-    prototype.isoWeek = prototype.week;
+    // NOTE: A `week` another addon installed first stays (`yugajs/addons/shift`'s: shifted weeks),
+    // `isoWeek` is always the ISO week.
+    prototype.week ??= isoWeek;
+    prototype.isoWeek = isoWeek;
 
     prototype.isoWeekYear = function (this: Instance): number {
       return weekYear(this, 1, 4);

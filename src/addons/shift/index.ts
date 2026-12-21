@@ -1,9 +1,8 @@
 import { defineAddon, type yuga as yugaType, type Addon } from "yugajs";
-import { conversions } from "yugajs/addons/conversions";
 import { diff } from "yugajs/addons/diff";
 import { format as formatAddon } from "yugajs/addons/format";
 import { setters } from "yugajs/addons/setters";
-import { weeks } from "yugajs/addons/weeks";
+import { weekOfYear } from "../../helpers/week-year.js";
 import type { Writable } from "../../internal.js";
 import { dayOf, isoOf } from "./days.js";
 
@@ -144,6 +143,14 @@ declare module "yugajs" {
            * has none.
            */
           unshift<T extends yugaType.Yuga<Ids>>(this: T): T;
+
+          /**
+           * The week of the year of the shifted weeks (week 1 is the one with the first day of the
+           * shifted year), the ISO week of an instance that isn't shifted. The setter moves by
+           * whole weeks.
+           */
+          week(): number;
+          week(value: number): yugaType.Yuga<Ids>;
         };
       };
     }
@@ -343,7 +350,7 @@ const fieldsOf = (instance: Instance): number[] => (<Writable>instance).$c!;
 const valid = (instance: Instance): Params | undefined =>
   instance.$v ? paramsOf(instance.$k) : undefined;
 
-type Id = "shift" | "diff" | "format" | "locales" | "setters" | "weeks" | "conversions";
+type Id = "shift" | "diff" | "format" | "locales" | "setters";
 
 /**
  * Shifted periods: `yuga.shifted(input, { year: "08-01", month: 11, day: "06:00", week: 1 })`, an
@@ -373,17 +380,10 @@ export const shift: Addon<undefined, Id> = defineAddon<undefined, Id>(
     );
     const proto = <
       Record<
-        | "add"
-        | "subtract"
-        | "diff"
-        | "daysInMonth"
-        | "locale"
-        | "toPlainDate"
-        | "toString"
-        | "format",
+        "add" | "subtract" | "diff" | "daysInMonth" | "locale" | "toString" | "week" | "format",
         Function
       > & { chronology?: Function }
-    >prototype;
+    >(<unknown>prototype);
 
     daysIn = factory.$.daysInMonth;
 
@@ -716,24 +716,31 @@ export const shift: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
     const week = inherited("week");
 
-    prototype.week = function (this: Instance, value?: number) {
+    // NOTE: An instance that isn't shifted has the ISO week of `yugajs/addons/weeks` (`week` of it,
+    // if installed first), read from the shared helper: `weeks` is not a dependency, shift alone
+    // doesn't carry it. `weeks` installed later keeps this `week`, its `isoWeek` is the ISO week.
+    proto.week = function (this: Instance, value?: number) {
       const p = valid(this);
 
-      if (!p) return week.f.call(this, value);
+      if (!p) {
+        if (week.f) return week.f.call(this, value);
+
+        const iso = weekOfYear(this, 1, 4);
+
+        return value === undefined ? iso : this.add((factory.$.number(value) - iso) * 7, "day");
+      }
+
       if (value === undefined) return weekOf(this, p);
 
       // NOTE: Moves by whole weeks, within the shifted year or out of it.
       return this.add((factory.$.number(value) - weekOf(this, p)) * 7, "day");
-    } as Shifted["week"];
-
-    // NOTE: `weeks` is installed first (a dependency), `isoWeek` stays its ISO week.
+    };
 
     for (const name of ["w", "ww"]) {
       const other = formatToken(name, (instance, locale, format) => {
         const p = valid(instance);
 
-        // NOTE: `weeks` is installed first, the token it made is there.
-        if (!p) return other!(instance, locale, format);
+        if (!p) return other ? other(instance, locale, format) : name;
 
         const value = weekOf(instance, p);
 
@@ -820,17 +827,15 @@ export const shift: Addon<undefined, Id> = defineAddon<undefined, Id>(
       return monthStart(p, index + 1) - monthStart(p, index);
     };
 
-    // NOTE: The ISO date and the default format are the real moment, the fields are
-    // the shifted ones.
-    for (const name of <const>["toPlainDate", "format"]) {
-      const original = inherited(name);
+    // NOTE: The default format is the real moment, the fields are the shifted ones (`toPlainDate` of
+    // `yugajs/addons/conversions` reads the real ISO date).
+    const originalFormat = inherited("format");
 
-      proto[name] = function (this: Instance, template?: string) {
-        return valid(this) && !(name === "format" && typeof template === "string" && template)
-          ? (<Shifted>this).unshift()[name]()
-          : original.f.call(this, template);
-      };
-    }
+    proto["format"] = function (this: Instance, template?: string) {
+      return valid(this) && !(typeof template === "string" && template)
+        ? (<Shifted>this).unshift().format()
+        : originalFormat.f.call(this, template);
+    };
 
     // NOTE: The calendars are for the ISO calendar: a shifted instance in another one is invalid.
     const chronology = inherited("chronology");
@@ -878,5 +883,5 @@ export const shift: Addon<undefined, Id> = defineAddon<undefined, Id>(
         : <Shifted>invalid(result);
     };
   },
-  [diff, formatAddon, setters, weeks, conversions]
+  [diff, formatAddon, setters]
 );

@@ -1,3 +1,4 @@
+import { conversions } from "@/addons/conversions/index.js";
 import { setters } from "@/addons/setters/index.js";
 import { bounds } from "@/addons/bounds/index.js";
 import { chronology } from "@/addons/chronology/index.js";
@@ -158,7 +159,7 @@ const make = (text: string, zone: string | undefined, id = "fiscal-445") =>
  */
 const build = (calendars: Record<string, CustomChronology>) =>
   root
-    .with(bounds, dayOfYear, isLeapYear, customParseFormat, chronology, interval)
+    .with(bounds, dayOfYear, isLeapYear, customParseFormat, chronology, interval, conversions)
     .with([customChronology, { calendars }]);
 
 type Lib = ReturnType<typeof build>;
@@ -591,7 +592,16 @@ function regular(months: number, length: number): CustomChronology {
  */
 const library = (calendars: object) =>
   root
-    .with(bounds, customParseFormat, chronology, shift, dayOfYear, isLeapYear, interval)
+    .with(
+      bounds,
+      customParseFormat,
+      chronology,
+      shift,
+      dayOfYear,
+      isLeapYear,
+      interval,
+      conversions
+    )
     .with([customChronology, { calendars: <never>calendars }]);
 
 type Fresh = ReturnType<typeof library>;
