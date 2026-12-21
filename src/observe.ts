@@ -13,6 +13,7 @@ export const observableKeys: (string | symbol)[] = ["@@observable"];
  * is still found.
  */
 export const readObservableKeys = (): (string | symbol)[] => {
+  // NOTE: `Symbol.observable` is a polyfill's global, no type declares it.
   const symbol = (<{ observable?: symbol }>Symbol).observable;
 
   if (symbol && !observableKeys.includes(symbol)) observableKeys.push(symbol);

@@ -1285,6 +1285,7 @@ export const interval: Addon<undefined, Id> = defineAddon<undefined, Id>(
     );
     yuga.isInterval = (value): value is yugaType.Interval<Id> => isInterval(value);
 
+    // NOTE: `$p` is the recurrence addon's private hook, declared by no type.
     const rule = (<{ recurrence?: { $p?: object } }>yuga).recurrence?.$p;
 
     if (rule) wire(rule, yuga);

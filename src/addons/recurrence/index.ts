@@ -4189,6 +4189,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         return false;
       }
     };
+    // NOTE: `$w` is the interval addon's private hook, declared by no type.
     (<{ interval?: { $w?: (rule: object, factory: yugaType.Factory<Id>) => void } }>(
       factory
     )).interval?.$w?.(Recurrence.prototype, factory);

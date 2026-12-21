@@ -73,6 +73,7 @@ const keep = (owner: object, id: string, build: () => Calendar): Calendar => {
   return calendar;
 };
 
+// NOTE: `globalThis.Temporal` is read when called (a polyfill may arrive later), no type declares it.
 const PlainDate = () => (<{ Temporal: typeof Temporal }>globalThis).Temporal.PlainDate;
 
 const dayOf = (instance: yugaType.Yuga) => Math.floor(instance.$e / 864e5);

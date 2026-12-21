@@ -1,4 +1,5 @@
 import { defineAddon, type yuga, type Addon } from "yugajs";
+import type { Writable } from "../../internal.js";
 import { chronology } from "yugajs/addons/chronology";
 import { diff } from "yugajs/addons/diff";
 import { format as formatAddon } from "yugajs/addons/format";
@@ -291,7 +292,7 @@ export const customChronology: Addon<CustomChronologyOptions, Id> = defineAddon<
 
       if (!calendar) return before.fields!(instance, config);
 
-      const writable = <{ $k: string; $e: number; $c?: number[]; $d?: null }>instance;
+      const writable = <Writable>instance;
       const parsable = config?.parsable;
 
       writable.$k = id;

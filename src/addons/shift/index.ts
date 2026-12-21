@@ -2,6 +2,7 @@ import { defineAddon, type yuga as yugaType, type Addon } from "yugajs";
 import { diff } from "yugajs/addons/diff";
 import { format as formatAddon } from "yugajs/addons/format";
 import { setters } from "yugajs/addons/setters";
+import type { Writable } from "../../internal.js";
 import { dayOf, isoOf } from "./days.js";
 
 type Instance = yugaType.Yuga;
@@ -320,8 +321,6 @@ const paramsOf = (id: unknown): Params | undefined => {
 
   return params;
 };
-
-type Writable = { $c?: number[]; $e: number; $k: string };
 
 /**
  * The index of the shifted month in the fields of an instance, the month index of the calendar
@@ -794,7 +793,7 @@ export const shift: Addon<undefined, Id> = defineAddon<undefined, Id>(
           valid(this) &&
           options &&
           typeof options === "object" &&
-          (<{ exact?: boolean }>options).exact;
+          (<yugaType.DiffOptions>options).exact;
       } catch {
         // NOTE: Not exact.
       }
@@ -867,7 +866,7 @@ export const shift: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
       // NOTE: Without the hooks installed (a calendar hook of another addon replaced them) the
       // fields would be the real ones, which isn't a shifted instance.
-      return !p || !iso || !result.$v || <number>(<Writable>result).$c?.length > 10
+      return !p || !iso || !result.$v || <number>(<Writable>(<yugaType.Yuga>result)).$c?.length > 10
         ? result
         : <Shifted>invalid(result);
     };

@@ -1,4 +1,5 @@
 import { defineAddon, type yuga as yugaType, type Addon } from "yugajs";
+import type { Writable } from "../../internal.js";
 import { locales } from "yugajs/addons/locales";
 import { setters } from "yugajs/addons/setters";
 import {
@@ -769,7 +770,7 @@ const moveDate = (
     if (!days && !years !== !months)
       return years ? instance.add(years, "y") : instance.add(months, "M");
 
-    if (<number>(<{ $c?: number[] }>instance).$c?.length > 10) {
+    if (<number>(<Writable>(<yugaType.Yuga>instance)).$c?.length > 10) {
       const wall = instance.utc(true);
       let moved = wall.add(years, "y").add(months, "M");
 
