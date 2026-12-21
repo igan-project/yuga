@@ -27,7 +27,7 @@ const withThresholds = <T>(
   run: (custom: typeof yuga) => T
 ): T => {
   try {
-    return run(yuga.with(relativeTime, config));
+    return run(yuga.with([relativeTime, config]));
   } finally {
     core.with(relativeTime);
   }

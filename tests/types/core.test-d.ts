@@ -191,11 +191,14 @@ const plugin = defineAddon<undefined>((_, __, yugaFactory) => {
   return yugaFactory();
 });
 export const chained: yuga.Factory = yuga
-  .with(extension, { suffix: "!" })
+  .with([extension, { suffix: "!" }])
   .with(plugin)
-  .with(extension, {
-    suffix: "?",
-  });
+  .with([
+    extension,
+    {
+      suffix: "?",
+    },
+  ]);
 
 // An instance.
 day.clone();

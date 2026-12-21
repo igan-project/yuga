@@ -39,8 +39,8 @@ const locale: yuga.Locale<"relativeTime" | "locales"> = {
 };
 
 const factory = withLocales.with(relativeTime);
-yuga.with(relativeTime, config);
-yuga.with(relativeTime, { numeric: "always" });
+yuga.with([relativeTime, config]);
+yuga.with([relativeTime, { numeric: "always" }]);
 
 factory().fromNow({ numeric: "never" });
 // @ts-expect-error `numeric` is "auto", "always" or "never"

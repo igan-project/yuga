@@ -32,7 +32,7 @@ import { recurrence } from "yugajs/addons/recurrence";
 import { shift } from "yugajs/addons/shift";
 
 const yuga = base
-  .with(businessDays, { workingDays: [1, 2], holidays: ["2024-12-25"] })
+  .with([businessDays, { workingDays: [1, 2], holidays: ["2024-12-25"] }])
   .with(
     advancedFormat,
     inputs,
@@ -66,13 +66,13 @@ const yuga = base
   );
 // NOTE: The built-in addons without a config are `Addon<undefined>`, they take none.
 // @ts-expect-error there is no config to give
-base.with(iso, undefined);
+base.with([iso, undefined]);
 // @ts-expect-error there is no config to give
-base.with(isToday, {});
+base.with([isToday, {}]);
 // @ts-expect-error there is no config to give
-base.with(localizedFormat, undefined);
+base.with([localizedFormat, undefined]);
 // @ts-expect-error there is no config to give
-base.with(inputs, {});
+base.with([inputs, {}]);
 
 const day = yuga();
 const span = yuga.duration({ days: 1, hours: 2 });

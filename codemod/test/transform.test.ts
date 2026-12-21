@@ -303,7 +303,7 @@ dayjs.extend(duration);
 `,
       ])
     ).toContain(
-      `export const yuga = base.with(${core}).with(relativeTime, { thresholds: [] }).with(duration);`
+      `export const yuga = base.with(${core}).with([relativeTime, { thresholds: [] }]).with(duration);`
     );
   });
 
@@ -1127,7 +1127,7 @@ export type Yuga = ReturnType<typeof yuga>;
       { file: "a.ts", line: 4, conditional: false, addon: "duration" },
     ];
     expect(buildModule(installs, "/p/yuga.ts").source).toContain(
-      `export const yuga = base.with(${core}, weeks).with(relativeTime, {}).with(duration);`
+      `export const yuga = base.with(${core}, weeks).with([relativeTime, {}]).with(duration);`
     );
   });
 });
@@ -1151,7 +1151,7 @@ describe("the module's conflicts and paths", () => {
       "/p/src/yuga.ts"
     );
     expect(source).toContain(
-      `export const yuga = base.with(${core}).with(relativeTime, { rounding: Math.floor });`
+      `export const yuga = base.with(${core}).with([relativeTime, { rounding: Math.floor }]);`
     );
     expect(source).toContain(
       "// TODO(yuga): the config of relativeTime at lib/b.ts:2 was dropped, the module keeps the first one: `{ rounding: Math.ceil, }`\n"

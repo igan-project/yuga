@@ -43,41 +43,62 @@ const typedByNamespace: yuga.Addon<AddonConfig> = configured;
 const dependent = defineAddon<undefined>(() => {}, [plain, configured]);
 
 // NOTE: `with` returns a factory, and takes any number of addons without a config.
-export const child: yuga.Factory = yuga.with(configured, { suffix: "!" });
+export const child: yuga.Factory = yuga.with([configured, { suffix: "!" }]);
 yuga.with(plain);
 yuga.with(targets);
-yuga.with(typed, { suffix: "?" });
-yuga.with(typedByNamespace, { suffix: "?" });
+yuga.with([typed, { suffix: "?" }]);
+yuga.with([typedByNamespace, { suffix: "?" }]);
 yuga.with(optional);
-yuga.with(optional, { suffix: "!" });
+yuga.with([optional, { suffix: "!" }]);
 yuga.with(plain, optional, targets, dependent);
-yuga.with(plain).with(optional).with(configured, { suffix: "!" });
+yuga
+  .with(plain)
+  .with(optional)
+  .with([configured, { suffix: "!" }]);
 
+// NOTE: Tuples and bare addons mix, the config of each is checked against its own addon.
+export const mixed: yuga.Factory = yuga.with(
+  plain,
+  [configured, { suffix: "!" }],
+  optional,
+  [optional, { suffix: "?" }],
+  targets
+);
+
+// @ts-expect-error the old form, a bare object is not an entry
+yuga.with(configured, { suffix: "!" });
+// @ts-expect-error the old form of an optional config
+yuga.with(optional, { suffix: "!" });
+// @ts-expect-error a tuple has the config of its own addon, not the next one's
+yuga.with([configured, { suffix: "!" }], [optional, { suffix: 1 }]);
+// @ts-expect-error a tuple has its config
+yuga.with([configured]);
+// @ts-expect-error a bare object among tuples
+yuga.with([configured, { suffix: "!" }], { suffix: "!" });
 // @ts-expect-error the config is required
 yuga.with(configured);
 // @ts-expect-error the config has to match
-yuga.with(configured, { suffix: 1 });
+yuga.with([configured, { suffix: 1 }]);
 // @ts-expect-error there is no config to give
-yuga.with(plain, { suffix: "!" });
-// @ts-expect-error not even `undefined`, there is no config argument
-yuga.with(plain, undefined);
+yuga.with([plain, { suffix: "!" }]);
+// @ts-expect-error not even `undefined`, there is no config to give
+yuga.with([plain, undefined]);
 // @ts-expect-error an optional config still has to match
-yuga.with(optional, { suffix: 1 });
+yuga.with([optional, { suffix: 1 }]);
 // @ts-expect-error a function that isn't an addon (from `defineAddon`) can't be installed
 yuga.with(() => {});
 // @ts-expect-error several addons take no configs
 yuga.with(plain, configured);
 
-// NOTE: The type of the config argument of `with`.
-export const none: yuga.ConfigArgs<undefined> = [];
-export const maybe: yuga.ConfigArgs<AddonConfig | undefined>[] = [
-  [],
-  [undefined],
-  [{ suffix: "!" }],
+// NOTE: The type of an entry of `with`: an addon with no config, or a tuple with the config.
+export const none: yuga.WithEntry<undefined>[] = [plain];
+export const maybe: yuga.WithEntry<AddonConfig | undefined>[] = [
+  optional,
+  [optional, { suffix: "!" }],
 ];
-export const needed: yuga.ConfigArgs<AddonConfig> = [{ suffix: "!" }];
+export const needed: yuga.WithEntry<AddonConfig> = [configured, { suffix: "!" }];
 
-// @ts-expect-error a config can't be left out of the arguments
-export const missing: yuga.ConfigArgs<AddonConfig> = [];
+// @ts-expect-error a config can't be left out of the tuple
+export const missing: yuga.WithEntry<AddonConfig> = [configured];
 
 test("addons/index types", () => {});

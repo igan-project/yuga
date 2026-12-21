@@ -23,9 +23,12 @@ type Instance = yugaType.Yuga<"businessDays">;
 type Formatted = yugaType.Yuga<"businessDays" | "format">;
 type Locale = yugaType.Locale<"businessDays">;
 
-const configured = base.with(businessDays, {
-  holidays: ["2024-12-25", base.tz("2024-12-26T23:30", "Asia/Tokyo")],
-});
+const configured = base.with([
+  businessDays,
+  {
+    holidays: ["2024-12-25", base.tz("2024-12-26T23:30", "Asia/Tokyo")],
+  },
+]);
 const yuga = configured.with(diff, locales, format);
 
 let names = 0;
@@ -964,7 +967,7 @@ describe("business days with instances of another factory", () => {
 
   it("reads holidays that are instances of another factory", () => {
     const holiday = second("2024-05-06T00:00");
-    const calendar = base.with(format).with(businessDays, { holidays: [holiday] });
+    const calendar = base.with(format).with([businessDays, { holidays: [holiday] }]);
     const next = calendar("2024-05-03T10:00").businessAdd(1);
 
     expect(next.format("YYYY-MM-DD")).toBe("2024-05-07");

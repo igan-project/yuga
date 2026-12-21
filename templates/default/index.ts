@@ -31,7 +31,7 @@ const yuga = base
   .with(bounds, customParseFormat, diff, format, inputs, lenientParse, setters)
   .with(relativeTime, isToday, preciseDiff, round, durationFormat, interval, isDST, chronology)
   .with(recurrence, shift)
-  .with(businessDays, { holidays: ["2024-12-25"] });
+  .with([businessDays, { holidays: ["2024-12-25"] }]);
 
 const show = (label: string, value: unknown) => console.log(label.padEnd(48), value);
 

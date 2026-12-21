@@ -105,7 +105,7 @@ const wordsBetween = (
  * Relative time, Day.js's `relativeTime` plugin: `fromNow`, `from`, `toNow` and `to`.
  *
  * ```ts
- * yuga.with(relativeTime, { thresholds, rounding });
+ * yuga.with([relativeTime, { thresholds, rounding }]);
  * ```
  *
  * NOTE: `en` is Day.js's English ("a few seconds ago"), other locales use `Intl.RelativeTimeFormat`

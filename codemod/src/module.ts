@@ -97,8 +97,8 @@ const dayjsCore = [
 
 /**
  * The source of the module and what it couldn't carry over: `export const yuga = base.with(diff, a,
- * b).with(c, config)`, the addons in the order they were installed, each once, one `with` for a run
- * of addons and one for each config.
+ * b).with([c, config])`, the addons in the order they were installed, each once, one `with` for a
+ * run of addons and one for each config.
  *
  * `diff` and the rest of Day.js's core (`dayjsCore`) are always installed, first: they are Day.js
  * core methods that are addons in yugajs.
@@ -143,7 +143,7 @@ export const buildModule = (
     if (config === undefined) {
       run.push(addon);
     } else {
-      calls.push(run, [addon, config]);
+      calls.push(run, [`[${addon}, ${config}]`]);
       run = [];
     }
   }

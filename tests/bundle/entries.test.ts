@@ -272,9 +272,10 @@ describe("Addons", () => {
       names: () => ({ months: Array.from({ length: 10 }, (_, at) => `Decade ${at + 1}`) }),
     };
 
-    yuga = yuga.with(<Addon<unknown>>module["customChronology"], {
-      calendars: { decimal: calendar },
-    });
+    yuga = yuga.with(<[Addon<unknown>, never]>[
+      module["customChronology"],
+      { calendars: { decimal: calendar } },
+    ]);
 
     const date = yuga.utc("2000-01-25").chronology(<never>"decimal");
 

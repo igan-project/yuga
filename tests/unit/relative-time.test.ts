@@ -170,7 +170,7 @@ describe("relativeTime thresholds and rounding", () => {
   });
 
   it("Should have no options for a factory without relativeTime, each factory its own", () => {
-    const floor = root.with(relativeTime, { rounding: Math.floor });
+    const floor = root.with([relativeTime, { rounding: Math.floor }]);
 
     expect(wordsOptions(root)).toEqual({});
     expect(wordsOptions(floor).rounding).toBe(Math.floor);

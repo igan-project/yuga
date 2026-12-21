@@ -9,7 +9,7 @@ type Id = "businessDays" | "bounds" | "locales";
 type Instance = yuga.Yuga<Id>;
 
 /**
- * The config of business days, for `yuga.with(businessDays, config)` and for a locale
+ * The config of business days, for `yuga.with([businessDays, config])` and for a locale
  * (`locale.businessDays`, which comes first).
  *
  * NOTE: The shape leaves room for opening hours per weekday (dayjs-business-time's, Moment.js's

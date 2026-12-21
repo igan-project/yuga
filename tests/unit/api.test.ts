@@ -304,7 +304,7 @@ describe("augment", () => {
   it.runIf(node)("reaches the methods custom chronologies wrap", async () => {
     const { yuga: root } = await freshAugment();
     const { customChronology } = await import("@/addons/custom-chronology/index.js");
-    const before = root.with(customChronology, { calendars: {} });
+    const before = root.with([customChronology, { calendars: {} }]);
 
     root.augment(
       (Class) => {
@@ -315,7 +315,7 @@ describe("augment", () => {
       { warn: false }
     );
 
-    const after = root.with(customChronology, { calendars: {} });
+    const after = root.with([customChronology, { calendars: {} }]);
 
     for (const factory of [before, after]) {
       const date = <Record<string, (...args: unknown[]) => unknown>>(
@@ -461,15 +461,49 @@ describe("with", () => {
 
   it("returns the receiver for the same addon with the same config object", () => {
     const options = { rounding: Math.floor };
-    const child = base.with(relativeTime, options);
+    const child = base.with([relativeTime, options]);
 
-    expect(child.with(relativeTime, options)).toBe(child);
-    expect(child.with(relativeTime, { ...options })).not.toBe(child);
+    expect(child.with([relativeTime, options])).toBe(child);
+    expect(child.with([relativeTime, { ...options }])).not.toBe(child);
+  });
+
+  it("takes a config only as a tuple, tuples and bare addons mix", () => {
+    const seen: unknown[] = [];
+    const first = defineAddon<{ option: number }>((config) => seen.push(config));
+    const second = defineAddon<undefined>((config) => seen.push(config));
+    const options = { option: 1 };
+
+    expect(base.with(second, [first, options], isLeapYear)).not.toBe(base);
+    expect(seen).toEqual([undefined, options]);
+  });
+
+  it("ignores a bare config object and what isn't an entry, never throws", () => {
+    const seen: unknown[] = [];
+    const addon = defineAddon<{ option: number } | undefined>((config) => seen.push(config));
+    const bare = <never>{ option: 1 };
+
+    // NOTE: The old `with(addon, config)`, the config is no entry and no config is given.
+    expect(() => base.with(addon, bare)).not.toThrow();
+    expect(seen).toEqual([undefined]);
+    seen.length = 0;
+    for (const entry of [
+      <never>[],
+      <never>[bare],
+      <never>[bare, addon],
+      <never>[null, bare],
+      <never>1,
+    ]) {
+      expect(() => base.with(entry)).not.toThrow();
+      expect(base.with(entry)).toBe(base);
+    }
+    expect(seen).toEqual([]);
+    expect(base.with(<never>[addon])).not.toBe(base);
+    expect(seen).toEqual([undefined]);
   });
 
   it("gives a new config to the child only", () => {
-    const parent = base.with(relativeTime, { rounding: Math.floor });
-    const child = parent.with(relativeTime, { rounding: Math.ceil });
+    const parent = base.with([relativeTime, { rounding: Math.floor }]);
+    const child = parent.with([relativeTime, { rounding: Math.ceil }]);
 
     expect(parent("2024-05-15T10:00:00Z").from("2024-05-15T11:40:00Z")).toBe("an hour ago");
     expect(child("2024-05-15T10:00:00Z").from("2024-05-15T11:40:00Z")).toBe("2 hours ago");
@@ -490,7 +524,7 @@ describe("with", () => {
     expect(configs).toEqual([undefined, "dependent"]);
 
     configs.length = 0;
-    base.with(dependency, options).with(dependent);
+    base.with([dependency, options]).with(dependent);
     // NOTE: The factory made by the second call installs its whole list again, the dependency
     // keeps the config it had.
     expect(configs).toEqual([options, options, "dependent"]);

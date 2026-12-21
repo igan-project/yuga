@@ -117,9 +117,9 @@ const rare = (period: number): CustomChronology => {
 
 let reads = 0;
 
-const yuga = core
-  .with(recurrence, durations, chronology, inputs, get, zoneNames)
-  .with(customChronology, {
+const yuga = core.with(recurrence, durations, chronology, inputs, get, zoneNames).with([
+  customChronology,
+  {
     calendars: {
       "flat-360": flat(12, 30),
       "flat-zero": flat(12, 30, () => 0),
@@ -147,7 +147,8 @@ const yuga = core
         },
       },
     },
-  });
+  },
+]);
 
 // NOTE: The types of this factory's rules, the plain ones are another factory's.
 type Rule = ReturnType<typeof yuga.recurrence>;

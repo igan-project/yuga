@@ -47,7 +47,7 @@ import {
 
 export const yuga = base
   .with(diff, bounds, format, get, lenientParse, rfc2822, setters, zoneNames, duration, inputs)
-  .with(relativeTime, { thresholds: [] });
+  .with([relativeTime, { thresholds: [] }]);
 export type Yuga = ReturnType<typeof yuga>;
 ```
 

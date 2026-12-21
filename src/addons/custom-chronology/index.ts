@@ -194,9 +194,12 @@ const dayOf = ({ year, month, day }: CustomChronologyDate): number => {
  * first when the factory lacks it. `yugajs/addons/custom-chronology`.
  *
  * ```ts
- * const fiscal = yuga.with(customChronology, {
- *   calendars: { "fiscal-445": { fieldsOf, isoOf, addMonths, daysInMonth, monthsInYear } },
- * });
+ * const fiscal = yuga.with([
+ *   customChronology,
+ *   {
+ *     calendars: { "fiscal-445": { fieldsOf, isoOf, addMonths, daysInMonth, monthsInYear } },
+ *   },
+ * ]);
  *
  * fiscal("2024-08-12").chronology("fiscal-445").format("YYYY-MM-DD");
  * ```

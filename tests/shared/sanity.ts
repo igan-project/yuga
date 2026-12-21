@@ -587,7 +587,7 @@ export const describeSanity = (module: typeof Module, addons: Addon<undefined, a
       const install =
         vi.fn<(config: { option: number }, Class: unknown, factory: unknown) => void>();
       const addon = module.defineAddon<{ option: number }>(install);
-      const child = yuga.with(addon, { option: 1 });
+      const child = yuga.with([addon, { option: 1 }]);
 
       expect(install).toHaveBeenCalledTimes(1);
       expect(install).toHaveBeenCalledWith({ option: 1 }, child().constructor, child);

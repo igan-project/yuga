@@ -613,9 +613,10 @@ const make = (Class: typeof Yuga, parent?: typeof Yuga): yuga.Factory => {
   yuga.isYuga = isYuga;
 
   yuga.with = <yuga.Factory["with"]>(<unknown>((...args: unknown[]) => {
-    // NOTE: `with(addon, config)` or any number of addons, a config is never a function.
+    // NOTE: Any number of addons, or `[addon, config]`. What is neither (a bare config object, the
+    // old `with(addon, config)`) is skipped by `add`: it's not a function.
     const pairs = <[Addon<never>, unknown][]>(
-      (args.length === 2 && typeof args[1] !== "function" ? [args] : args.map((addon) => [addon]))
+      args.map((entry) => (Array.isArray(entry) ? entry : [entry]))
     );
     const installs = [...Class.a];
     const visited = new Set<unknown>();
@@ -1185,8 +1186,12 @@ declare namespace yuga {
      * time zone) are copied when it's made, then independent. Time zone data and the registered
      * locales are shared by every factory.
      *
-     * - `with(addon, config)` gives the addon a config (a list of addons has the default ones).
-     *   Installing an addon again with the same config object (`===`) returns the factory itself, a
+     * - An addon with a config is given as a tuple, `[addon, config]`: `with([tz, { zone: "UTC" }],
+     *   format)`. A bare addon has the default config. The config is checked against the addon's
+     *   own type. A bare object (the old `with(addon, config)`) is a type error and is ignored at
+     *   runtime, it never throws. Tuples and bare addons mix in up to 8 entries, any number of bare
+     *   ones.
+     * - Installing an addon again with the same config object (`===`) returns the factory itself, a
      *   different one replaces the config in the new factory only. That includes no config:
      *   `f.with(a)` on a factory that has `a` with a config gives a child with the default config.
      * - The addons an addon depends on (`dependencies`) are installed first, with their default
@@ -1195,13 +1200,124 @@ declare namespace yuga {
      *   factory returns are its own, and `yuga(instance)` moves an instance into a factory.
      *
      * @example
-     *   const yuga = base.with(relativeTime, { rounding: Math.floor });
+     *   const yuga = base.with(format, [relativeTime, { rounding: Math.floor }]);
      */
-    with<T = never, Added extends string = never>(
-      addon: Addon<T, Added>,
-      ...args: yuga.ConfigArgs<T>
-    ): Factory<Ids | Added>;
     with<Added extends string = never>(...addons: Addon<undefined, Added>[]): Factory<Ids | Added>;
+    with<C1, A1 extends string>(entry1: WithEntry<C1, A1>): Factory<Ids | A1>;
+    with<C1, A1 extends string, C2, A2 extends string>(
+      entry1: WithEntry<C1, A1>,
+      entry2: WithEntry<C2, A2>
+    ): Factory<Ids | A1 | A2>;
+    with<C1, A1 extends string, C2, A2 extends string, C3, A3 extends string>(
+      entry1: WithEntry<C1, A1>,
+      entry2: WithEntry<C2, A2>,
+      entry3: WithEntry<C3, A3>
+    ): Factory<Ids | A1 | A2 | A3>;
+    with<
+      C1,
+      A1 extends string,
+      C2,
+      A2 extends string,
+      C3,
+      A3 extends string,
+      C4,
+      A4 extends string,
+    >(
+      entry1: WithEntry<C1, A1>,
+      entry2: WithEntry<C2, A2>,
+      entry3: WithEntry<C3, A3>,
+      entry4: WithEntry<C4, A4>
+    ): Factory<Ids | A1 | A2 | A3 | A4>;
+    with<
+      C1,
+      A1 extends string,
+      C2,
+      A2 extends string,
+      C3,
+      A3 extends string,
+      C4,
+      A4 extends string,
+      C5,
+      A5 extends string,
+    >(
+      entry1: WithEntry<C1, A1>,
+      entry2: WithEntry<C2, A2>,
+      entry3: WithEntry<C3, A3>,
+      entry4: WithEntry<C4, A4>,
+      entry5: WithEntry<C5, A5>
+    ): Factory<Ids | A1 | A2 | A3 | A4 | A5>;
+    with<
+      C1,
+      A1 extends string,
+      C2,
+      A2 extends string,
+      C3,
+      A3 extends string,
+      C4,
+      A4 extends string,
+      C5,
+      A5 extends string,
+      C6,
+      A6 extends string,
+    >(
+      entry1: WithEntry<C1, A1>,
+      entry2: WithEntry<C2, A2>,
+      entry3: WithEntry<C3, A3>,
+      entry4: WithEntry<C4, A4>,
+      entry5: WithEntry<C5, A5>,
+      entry6: WithEntry<C6, A6>
+    ): Factory<Ids | A1 | A2 | A3 | A4 | A5 | A6>;
+    with<
+      C1,
+      A1 extends string,
+      C2,
+      A2 extends string,
+      C3,
+      A3 extends string,
+      C4,
+      A4 extends string,
+      C5,
+      A5 extends string,
+      C6,
+      A6 extends string,
+      C7,
+      A7 extends string,
+    >(
+      entry1: WithEntry<C1, A1>,
+      entry2: WithEntry<C2, A2>,
+      entry3: WithEntry<C3, A3>,
+      entry4: WithEntry<C4, A4>,
+      entry5: WithEntry<C5, A5>,
+      entry6: WithEntry<C6, A6>,
+      entry7: WithEntry<C7, A7>
+    ): Factory<Ids | A1 | A2 | A3 | A4 | A5 | A6 | A7>;
+    with<
+      C1,
+      A1 extends string,
+      C2,
+      A2 extends string,
+      C3,
+      A3 extends string,
+      C4,
+      A4 extends string,
+      C5,
+      A5 extends string,
+      C6,
+      A6 extends string,
+      C7,
+      A7 extends string,
+      C8,
+      A8 extends string,
+    >(
+      entry1: WithEntry<C1, A1>,
+      entry2: WithEntry<C2, A2>,
+      entry3: WithEntry<C3, A3>,
+      entry4: WithEntry<C4, A4>,
+      entry5: WithEntry<C5, A5>,
+      entry6: WithEntry<C6, A6>,
+      entry7: WithEntry<C7, A7>,
+      entry8: WithEntry<C8, A8>
+    ): Factory<Ids | A1 | A2 | A3 | A4 | A5 | A6 | A7 | A8>;
   }
 
   /**
@@ -1215,20 +1331,15 @@ declare namespace yuga {
   export type Factory<Ids extends string = never> = FactoryMembers<Ids> & Kinds<Ids, "Factory">;
 
   /**
-   * The config argument of `yuga.with` for an addon with a config of `T`: none for `undefined`
-   * (`Addon<undefined>` takes no config), optional when `T` includes `undefined` (`Addon<Config |
-   * undefined>`), required otherwise.
+   * An entry of `yuga.with`: an addon without a config, or `[addon, config]` for one with it.
    *
    * NOTE: "No config" is `undefined`, not `void`: `undefined extends void`, so a config of `void`
-   * would be optional rather than refused.
+   * would be optional rather than refused. An addon with a required config is only accepted as a
+   * tuple, and the config is checked against the type of that addon.
    */
-  export type ConfigArgs<T> = [T] extends [never]
-    ? []
-    : [T] extends [undefined]
-      ? []
-      : undefined extends T
-        ? [config?: T]
-        : [config: T];
+  export type WithEntry<C, Added extends string = never> =
+    | Addon<undefined, Added>
+    | readonly [addon: Addon<C, Added>, config: Exclude<C, undefined>];
 
   /**
    * Every value `yuga()` can parse, see `yuga.$.parse` for how each is read.
