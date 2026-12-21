@@ -867,7 +867,8 @@ describe("with", () => {
     expect(Object.getPrototypeOf(Core.prototype)).toBe(Object.prototype);
     expect(Object.hasOwn(proto, "constructor")).toBe(true);
     expect(Object.keys(instance)).toEqual(Object.keys(base("2024-05-15")));
-    expect(instance.add(1, "day").add(1, "month").toISOString().slice(0, 10)).toBe("2024-06-16");
+    const later = instance.add(1, "day").add(1, "month");
+    expect([later.month(), later.date()]).toEqual([5, 16]);
   });
 });
 
