@@ -855,6 +855,21 @@ describe("with", () => {
     expect(moved.constructor).not.toBe(a.constructor);
     expect(moved.toISOString()).toBe(a.toISOString());
   });
+
+  it("makes the instances of a factory a plain subclass of core's: 2 levels of prototypes, own statics", () => {
+    const child = base.with(isLeapYear);
+    const instance = child("2024-05-15");
+    const Core = <typeof Object>Object.getPrototypeOf(instance.constructor);
+    const proto = Object.getPrototypeOf(instance);
+
+    expect(instance instanceof Core).toBe(true);
+    expect(Object.getPrototypeOf(proto)).toBe(Core.prototype);
+    expect(Object.getPrototypeOf(Core.prototype)).toBe(Object.prototype);
+    expect(Object.hasOwn(proto, "constructor")).toBe(true);
+    expect(Object.keys(instance)).toEqual(Object.keys(base("2024-05-15")));
+    const later = instance.add(1, "day").add(1, "month");
+    expect([later.month(), later.date()]).toEqual([5, 16]);
+  });
 });
 
 describe("Format parsing", () => {
