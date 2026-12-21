@@ -65,23 +65,32 @@ describe("Month codes", () => {
 
 describe("Parsing", () => {
   it("should default the missing parts of a date to today in the calendar", () => {
-    const now = yuga().chronology("persian");
+    // NOTE: Today's year is taken in each time's own zone, which can be a different day
+    // (and so a different Persian year around the new year) than in the others.
+    const persianYear = (zone: string) =>
+      Temporal.Instant.fromEpochMilliseconds(yuga().valueOf())
+        .toZonedDateTimeISO(zone)
+        .withCalendar("persian").year;
 
-    // NOTE: The system's time zone, UTC and another one.
     const times = [
-      yuga("10:30", { format: "HH:mm", chronology: "persian" }),
-      yuga.utc("10:30", "HH:mm", "fa-u-ca-persian"),
+      {
+        time: yuga("10:30", { format: "HH:mm", chronology: "persian" }),
+        zone: Temporal.Now.timeZoneId(),
+      },
+      { time: yuga.utc("10:30", "HH:mm", "fa-u-ca-persian"), zone: "UTC" },
     ];
 
     yuga.chronology("persian");
-    times.push(yuga.tz("10:30", "HH:mm", "Asia/Tehran"));
+    times.push({ time: yuga.tz("10:30", "HH:mm", "Asia/Tehran"), zone: "Asia/Tehran" });
 
-    for (const time of times) {
-      expect(time.year()).toBe(now.year());
+    for (const { time, zone } of times) {
+      expect(time.year()).toBe(persianYear(zone));
       expect(time.format("HH:mm")).toBe("10:30");
     }
 
-    expect(yuga("10:30", "HH:mm", "fa-u-ca-persian").year()).toBe(now.year());
+    expect(yuga("10:30", "HH:mm", "fa-u-ca-persian").year()).toBe(
+      persianYear(Temporal.Now.timeZoneId())
+    );
     expect(yuga("10:30", "HH:mm").year()).toBe(yuga().year());
   });
 
