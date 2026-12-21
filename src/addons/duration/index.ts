@@ -166,7 +166,7 @@ declare module "yugajs" {
      * An amount of time, immutable (see `DurationMembers`), with what the addons `Ids` add to it.
      */
     export type Duration<Ids extends string = never> = DurationMembers<Ids> &
-      Kinds<Ids, "Duration">;
+      yugaType.Kinds<Ids, "Duration">;
 
     /**
      * What the duration addon adds to the types of a factory that has it.
