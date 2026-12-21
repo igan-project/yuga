@@ -129,16 +129,14 @@ export const humanize = (
       return make("en");
     }
   };
-  // NOTE: Numbers are written in the locale's digits when it has no phrases. WebKit's number
-  // format of "ar" is Arabic-Indic, the others' (and every engine's date format) Latin: the date
-  // text's numbering system is used for the numbers, too.
+  // NOTE: Numbers are written in the locale's digits when it has no phrases. The digits of plain "ar"
+  // are Latin in CLDR 42+ (Node.js, Chromium, Firefox, macOS WebKit) and Arabic-Indic in older data
+  // (Linux WebKit's): the newer are written, the same as the date text (`format` always writes
+  // Latin digits). The regions' (`ar-SA`) are Arabic-Indic in both.
   const digits = (n: number) =>
     terse
       ? intl(
-          (tag) =>
-            new Intl.NumberFormat(tag, {
-              numberingSystem: new Intl.DateTimeFormat(tag).resolvedOptions().numberingSystem,
-            })
+          (tag) => new Intl.NumberFormat(tag, /^ar$/i.test(tag) ? { numberingSystem: "latn" } : {})
         ).format(n)
       : n;
   const plural = intl((tag) => new Intl.PluralRules(tag));
