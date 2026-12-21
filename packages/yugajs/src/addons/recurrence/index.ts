@@ -93,6 +93,15 @@ declare module "yugajs" {
        * After the ordinal of a position from the end (`"2nd to last Friday"`).
        */
       toLast: string;
+      /**
+       * After the days of a rule with `skip: "backward"`, a date or month the calendar doesn't have
+       * moves to the previous one.
+       */
+      skipBackward: string;
+      /**
+       * Like `skipBackward`, for `skip: "forward"`: the next valid date.
+       */
+      skipForward: string;
     }
 
     /**
@@ -2473,7 +2482,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       humanize(options?: yugaType.RecurrenceHumanizeOptions): string {
         if (!this.$r) return "Invalid Recurrence";
 
-        return humanize(this.options, options);
+        return humanize(this.options, options, this.$r.cal);
       }
     }
 
