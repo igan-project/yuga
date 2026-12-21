@@ -3,7 +3,7 @@ import "yugajs";
 declare module "yugajs" {
   export namespace yuga {
     /**
-     * How a format token formats an instance (see `Utils.formatToken`).
+     * How a format token formats an instance (see `formatToken` of `yugajs/addons/format`).
      */
     export type TokenFormatter = (
       instance: Yuga,
@@ -309,8 +309,9 @@ declare module "yugajs" {
        * - Strings go through `preparse` first, when set.
        * - The parsables of addons (arrays, plain objects, `bigint`s, `Temporal.PlainDate`…) go to
        *   their `handlers`.
-       * - Everything else is read the same as the `Date` constructor, and is invalid where it would
-       *   throw (a `bigint` or a `Temporal.PlainDate` without its addon).
+       * - Everything else is invalid (`NaN`), what no handler reads: a `bigint` or a
+       *   `Temporal.PlainDate` without its addon, `true`, an array or an object without one. It
+       *   never throws and never falls back to the `Date` constructor.
        */
       parse(config: Config, timeZone: string | undefined): number;
 
@@ -330,11 +331,11 @@ declare module "yugajs" {
        * result.
        *
        * - `parse` reads parsables `parse` doesn't read itself (`Array` for any array, otherwise the
-       *   parsable's `constructor`: `Object` for plain objects only), right before reading the rest
-       *   as the `Date` constructor would. It returns the epoch milliseconds, `NaN` when invalid
-       *   (or when it throws), and can call `yuga.$.parse` with a parsable core knows. A `bigint`
-       *   is looked up by `BigInt`. `undefined`, `null`, numbers, strings, dates, instances,
-       *   `Temporal.ZonedDateTime`s and `Temporal.Instant`s never get here.
+       *   parsable's `constructor`: `Object` for plain objects only), right before the rest are
+       *   invalid. It returns the epoch milliseconds, `NaN` when invalid (or when it throws), and
+       *   can call `yuga.$.parse` with a parsable core knows. A `bigint` is looked up by `BigInt`.
+       *   `undefined`, `null`, numbers, strings, dates, instances, `Temporal.ZonedDateTime`s and
+       *   `Temporal.Instant`s never get here.
        * - `add` moves an instance by an object value of `add` (`sign` 1) and `subtract` (`sign` -1),
        *   by the value's `constructor` (`Object` for plain objects, a class). Numbers never get
        *   here, and objects without one are read as numbers.
@@ -425,13 +426,11 @@ declare module "yugajs" {
 
       /**
        * Reads a string `parse` can't read itself (`yugajs/addons/iso`'s RFC 9557 strings, week
-       * dates…), unset by default. Strings that don't match Day.js's loose regex get here before
-       * `Date` reads them, strings in UTC or with an offset only when `Date` finds them invalid.
-       * Strings in the RFC 2822 grammar (`Mon, 01 Jan 2024 10:00:00 GMT`) never get here, core
-       * reads them, `NaN` for a field out of range or a wrong weekday. It returns the epoch
-       * milliseconds (`NaN` when invalid), or `undefined` to leave the string to `Date`, and can
-       * call `yuga.$.parse` with another parsable. Set it with `hook`, another addon may read other
-       * strings.
+       * dates…), unset by default. It gets the strings core's regex, `rfc`
+       * (`yugajs/addons/rfc2822`) and `lenient` (`yugajs/addons/lenient-parse`) don't read. It
+       * returns the epoch milliseconds, and `NaN` or `undefined` is invalid (core falls back to no
+       * other reader, not to `Date`). It can call `yuga.$.parse` with another parsable. Set it with
+       * `hook`, another addon may read other strings.
        */
       parseString?: (
         input: string,
@@ -450,13 +449,14 @@ declare module "yugajs" {
       /**
        * The offset of the last string `parse` read, the text as written in it: `"Z"` (or `"z"`), or
        * a sign and hours with optional minutes (`"+05"`, `"+0530"`, `"+05:30"`, and with
-       * `yugajs/addons/iso` seconds, `"+05:30:15"`). The RFC 2822 path records its US zone names as
-       * `"-0500"`…`"-0800"` (`EST` to `PDT`), and `UT`, `GMT` and the military letters as `"Z"`.
+       * `yugajs/addons/iso` seconds, `"+05:30:15"`).
        *
        * - `parse` sets it when it reads an offset itself (a string ending in `Z` or `±HH:mm` /
-       *   `±HHmm`, `"Z"` for the former), and to `""` when it leaves the string to `Date` as a last
+       *   `±HHmm`, `"Z"` for the former). Strings core can't read are invalid.
+       * - `yugajs/addons/lenient-parse` sets it to `""` when it leaves a string to `Date` as a last
        *   resort: `Date` reads it in the system's time zone, unless the string names one `Date`
        *   knows (`GMT+0530`, `EST`).
+       * - `yugajs/addons/rfc2822` doesn't set it.
        * - `yugajs/addons/iso`'s `parseString` sets it to the offset of the strings it reads with one,
        *   `yugajs/addons/custom-parse-format` to the text of the `Z` / `ZZ` token of the format
        *   that parsed (`undefined` when that format has none).

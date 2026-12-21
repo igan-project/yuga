@@ -124,12 +124,75 @@ const shiftBy = (
     .$.handlers.get(<object>value?.constructor)
     ?.add?.(instance, <never>value, sign) ?? instance.add(toNumber(value) * sign, unit);
 
+// NOTE: perf, the constructor's work is out of the class so the class of a factory made by `with`
+// can be a plain function that calls it: `new` of a derived class was 35% slower in every method
+// that creates an instance (`create` is `new Class`), a function is as fast as core's class.
+const initialize = (
+  instance: Writable,
+  config: yuga.Config | number,
+  zone?: string,
+  localeName?: string,
+  chronology?: string,
+  temporal?: Temporal.ZonedDateTime | null
+): void => {
+  const { $, s } = classOf(instance);
+
+  if (typeof config === "number") {
+    instance.$e = config;
+    instance.$z = zone;
+    instance.$l = localeName ?? s.l;
+    instance.$k = chronology ?? $.calendar.id;
+    instance.$d = temporal;
+    instance.$c = $.calendar.fields?.(instance);
+    instance.$w = undefined;
+
+    return;
+  }
+
+  // NOTE: A `String` object is read as its string, by the same path (the zone of an annotation too).
+  const text = stringObjectValue(config.parsable);
+
+  if (text !== null) config = { ...config, parsable: text };
+
+  zone = $.zone(config);
+  const { parsable } = config;
+
+  // NOTE: The fields are assigned in the same order everywhere, instances share a single shape. An
+  // unknown time zone (`""`, see `zoneIdOf`) is an invalid instance in the default one.
+  instance.$e = zone === "" ? NaN : $.parse(config, zone);
+  instance.$z = zone === "" ? s.z : zone;
+  // NOTE: The locale of the config, with `yugajs/addons/locales` (without it every instance is `en`).
+  instance.$l =
+    (config.locale && $.localeName?.(config.locale)) || (isYuga(parsable) ? parsable.$l : s.l);
+  // NOTE: The global chronology, ISO without `yugajs/addons/chronology`, whose `fields` hook
+  // reads the config's (see `yuga.$.calendar`).
+  instance.$k = $.calendar.id;
+  // NOTE: A parsed zoned date time in the same time zone is its own cache, when it's the same
+  // value the cache would hold: ISO calendar, whole milliseconds.
+  instance.$d = isYuga(parsable)
+    ? parsable.$z === zone
+      ? (<Writable>parsable).$d
+      : undefined
+    : parsable instanceof Temporal.ZonedDateTime &&
+        parsable.timeZoneId === zone &&
+        parsable.calendarId === "iso8601" &&
+        !parsable.microsecond &&
+        !parsable.nanosecond
+      ? parsable
+      : undefined;
+  instance.$c = $.calendar.fields?.(instance, config);
+  instance.$w = undefined;
+};
+
 // NOTE: Addons add methods to `yuga.Yuga` (see `yuga.with`), which the class itself doesn't
 // have, so the class merges with the interface instead of implementing it.
 // oxlint-disable-next-line typescript/no-unsafe-declaration-merging
 export interface Yuga extends yuga.Yuga {}
 // oxlint-disable-next-line typescript/no-unsafe-declaration-merging
 export class Yuga {
+  /**
+   * @internal
+   */
   declare readonly $isYugaClass: true;
 
   // NOTE: The state of a factory, set by `make` on its class (every factory has its own class, see
@@ -139,6 +202,9 @@ export class Yuga {
   declare static f: yuga.Factory;
   declare static a: readonly (readonly [Addon<never>, unknown])[];
 
+  /**
+   * @internal
+   */
   get $v(): boolean {
     // NOTE: `NaN` is the only value not equal to itself.
     return this.$e === this.$e;
@@ -147,17 +213,23 @@ export class Yuga {
   /**
    * Milliseconds since the Unix Epoch, `NaN` when invalid. Along with `$z` it is the whole state of
    * the instance, the unit fields below are derived from both (see `fieldsOf`).
+   *
+   * @internal
    */
   declare readonly $e: number;
 
   /**
    * The IANA time zone of the instance, `undefined` is the system's (which `Date` follows).
+   *
+   * @internal
    */
   declare readonly $z: string | undefined;
 
   /**
    * The name of the instance's locale (`"en"`), the global locale when it was created. Its language
    * only, the calendar is the chronology.
+   *
+   * @internal
    */
   declare readonly $l: string;
 
@@ -165,6 +237,8 @@ export class Yuga {
    * The calendar of the instance, its chronology (`"iso8601"`, the global one when it was created).
    * Core only keeps it and passes it on, `yugajs/addons/chronology` reads and sets it (see
    * `yuga.$.calendar`).
+   *
+   * @internal
    */
   declare readonly $k: string;
 
@@ -173,6 +247,8 @@ export class Yuga {
    *
    * NOTE: Built on first access and cached, the hot paths (parsing, getters, comparisons and most
    * setters in the system's time zone or UTC) don't need it.
+   *
+   * @internal
    */
   get $T(): Temporal.ZonedDateTime | null {
     return ((<Writable>(<unknown>this)).$d ??= fromEpoch(this.$e, this.$z));
@@ -184,34 +260,58 @@ export class Yuga {
   // NOTE: perf, every accessor is its own function literal. Closures of one literal (created in a
   // loop) share their type feedback and optimized code, reading one unit slowed the others (3x on
   // `quarter`).
+  /**
+   * @internal
+   */
   get y(): number {
     return fieldsOf(this)[0]!;
   }
 
+  /**
+   * @internal
+   */
   get M(): number {
     return fieldsOf(this)[1]!;
   }
 
+  /**
+   * @internal
+   */
   get D(): number {
     return fieldsOf(this)[2]!;
   }
 
+  /**
+   * @internal
+   */
   get h(): number {
     return fieldsOf(this)[3]!;
   }
 
+  /**
+   * @internal
+   */
   get m(): number {
     return fieldsOf(this)[4]!;
   }
 
+  /**
+   * @internal
+   */
   get s(): number {
     return fieldsOf(this)[5]!;
   }
 
+  /**
+   * @internal
+   */
   get ms(): number {
     return fieldsOf(this)[6]!;
   }
 
+  /**
+   * @internal
+   */
   get d(): number {
     return fieldsOf(this)[7]!;
   }
@@ -230,6 +330,8 @@ export class Yuga {
 
   /**
    * NOTE: The quarter is computed on access since it is rarely used (the week is cached, see `w`).
+   *
+   * @internal
    */
   get q(): number {
     // NOTE: perf, no `%`: once it has seen the `NaN` of an invalid instance, V8 computes it on
@@ -240,6 +342,8 @@ export class Yuga {
 
   /**
    * The ISO week of the year (weeks start on Monday, the first week contains January 4th).
+   *
+   * @internal
    */
   get w(): number {
     // NOTE: perf, cached on first read (luxon's `possiblyCachedWeekData`), the arithmetic costs
@@ -269,54 +373,7 @@ export class Yuga {
     chronology?: string,
     temporal?: Temporal.ZonedDateTime | null
   ) {
-    const instance = <Writable>(<unknown>this);
-    const { $, s } = classOf(this);
-
-    if (typeof config === "number") {
-      instance.$e = config;
-      instance.$z = zone;
-      instance.$l = localeName ?? s.l;
-      instance.$k = chronology ?? $.calendar.id;
-      instance.$d = temporal;
-      instance.$c = $.calendar.fields?.(instance);
-      instance.$w = undefined;
-
-      return;
-    }
-
-    // NOTE: A `String` object is read as its string, by the same path (the zone of an annotation too).
-    const text = stringObjectValue(config.parsable);
-
-    if (text !== null) config = { ...config, parsable: text };
-
-    zone = $.zone(config);
-    const { parsable } = config;
-
-    // NOTE: The fields are assigned in the same order everywhere, instances share a single shape. An
-    // unknown time zone (`""`, see `zoneIdOf`) is an invalid instance in the default one.
-    instance.$e = zone === "" ? NaN : $.parse(config, zone);
-    instance.$z = zone === "" ? s.z : zone;
-    // NOTE: The locale of the config, with `yugajs/addons/locales` (without it every instance is `en`).
-    instance.$l =
-      (config.locale && $.localeName?.(config.locale)) || (isYuga(parsable) ? parsable.$l : s.l);
-    // NOTE: The global chronology, ISO without `yugajs/addons/chronology`, whose `fields` hook
-    // reads the config's (see `yuga.$.calendar`).
-    instance.$k = $.calendar.id;
-    // NOTE: A parsed zoned date time in the same time zone is its own cache, when it's the same
-    // value the cache would hold: ISO calendar, whole milliseconds.
-    instance.$d = isYuga(parsable)
-      ? parsable.$z === zone
-        ? (<Writable>parsable).$d
-        : undefined
-      : parsable instanceof Temporal.ZonedDateTime &&
-          parsable.timeZoneId === zone &&
-          parsable.calendarId === "iso8601" &&
-          !parsable.microsecond &&
-          !parsable.nanosecond
-        ? parsable
-        : undefined;
-    instance.$c = $.calendar.fields?.(instance, config);
-    instance.$w = undefined;
+    initialize(<Writable>(<unknown>this), config, zone, localeName, chronology, temporal);
   }
 
   /**
@@ -682,7 +739,25 @@ const make = (Class: typeof Yuga, parent?: typeof Yuga): yuga.Factory => {
     let list = installs;
 
     for (;;) {
-      const Child = class extends Yuga {};
+      // NOTE: The class of the factory, a function the same as `class extends Yuga {}` (the
+      // constructor and the statics are inherited), see `initialize`.
+      const Child = <typeof Yuga>(
+        (<unknown>(
+          function (
+            this: Yuga,
+            config: yuga.Config | number,
+            zone?: string,
+            localeName?: string,
+            chronology?: string,
+            temporal?: Temporal.ZonedDateTime | null
+          ) {
+            initialize(<Writable>(<unknown>this), config, zone, localeName, chronology, temporal);
+          }
+        ))
+      );
+
+      Object.setPrototypeOf(Child, Yuga);
+      Object.setPrototypeOf(Child.prototype, Yuga.prototype);
       const child = make(Child, Class);
       let thrower = -1;
 
@@ -1513,6 +1588,12 @@ declare namespace yuga {
  * The addon runs once for each factory that has it, with its config, the factory's class and the
  * factory: add methods to `Class.prototype`, functions to the factory, and hooks through
  * `factory.$`.
+ *
+ * Instances don't expose their internals in types (the short getters `y M D h m s ms d q w` and the
+ * fields `$e $z $l $k $T`, `$v`). An addon that reads them adds `import type {} from
+ * "yugajs/declarations/internal"`, which types them on `yuga.Yuga` again (types only, nothing at
+ * runtime). It is a global augmentation, so an addon whose published d.ts mentions internal members
+ * makes its consumers import it too.
  *
  * To wrap a method that exists (core's, or another addon's installed before this one), get it from
  * `factory.$.previous(name)`. It returns a holder, `{ f }`: call `f` in the wrapper rather than
