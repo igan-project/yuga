@@ -117,6 +117,7 @@ const moments = [
 
 describe("set of the week", () => {
   it("should be an invalid date without the weeks addon", () => {
+    // @ts-expect-error -- the week is a unit of the weeks addon.
     expect(base.with(setters).utc("2024-05-15").set("week", 22).isValid()).toBe(false);
     expect(yuga.utc("2024-05-15").set("week", 22).isValid()).toBe(true);
   });

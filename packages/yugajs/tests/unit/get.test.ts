@@ -36,6 +36,7 @@ describe("Get addon", () => {
   });
 
   it("should get NaN for the week without the weeks addon", () => {
+    // @ts-expect-error -- the week is a unit of the weeks addon.
     expect(base.with(get).utc("2024-05-15").get("week")).toBeNaN();
     expect(base.with(get).utc("2024-05-15").get("quarter")).toBe(2);
   });

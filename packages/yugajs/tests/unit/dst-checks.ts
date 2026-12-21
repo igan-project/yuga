@@ -393,7 +393,9 @@ const checkSet = (
       expected = zoned.with({ [unit]: value });
   }
 
-  expect(instance.set(unit, value).valueOf()).toBe(expected.epochMilliseconds);
+  expect((<yuga.Yuga<"weeks" | "setters">>(<unknown>instance)).set(unit, value).valueOf()).toBe(
+    expected.epochMilliseconds
+  );
   expect((<yuga.Yuga<"weeks">>(<unknown>instance))[unit](value).valueOf()).toBe(
     expected.epochMilliseconds
   );

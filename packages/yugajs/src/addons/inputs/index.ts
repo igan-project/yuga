@@ -6,8 +6,16 @@ declare module "yugajs" {
     /**
      * Values by unit, in the order they are applied. Inside a parsed object `day` and `d` are the
      * date of the month (`date` and `D` too), as in Day.js.
+     *
+     * NOTE: The week is a key only where `Ids` has `weeks` (`set` reads it there, a parsed object
+     * ignores it). `add` and `subtract` take it in every factory (`AllUnitValues`).
      */
-    export type UnitValues = Partial<Record<yuga.Unit, number>>;
+    export type UnitValues<Ids extends string = never> = Partial<Record<yuga.Unit.Of<Ids>, number>>;
+
+    /**
+     * Values by every unit, the week included: what `add` and `subtract` take (core adds weeks).
+     */
+    export type AllUnitValues = Partial<Record<yuga.Unit, number>>;
 
     /**
      * What the inputs addon adds to the types of a factory that has it.
@@ -49,37 +57,36 @@ declare module "yugajs" {
            * Sets several units in the order of the object's keys (`set({ hour: 1, minute: 2 })`, no
            * value).
            */
-          set(unit: yuga.Unit | UnitValues, value?: number): yuga.Yuga<Ids>;
+          set(unit: yuga.Unit.Of<Ids> | UnitValues<Ids>, value?: number): yuga.Yuga<Ids>;
 
           /**
            * Adds several units in the order of the object's keys (`{ months: 1, days: 1 }` and `{
            * days: 1, months: 1 }` differ on January 30th).
            */
-          add(value: number | UnitValues, unit?: yuga.Unit): yuga.Yuga<Ids>;
+          add(value: number | AllUnitValues, unit?: yuga.Unit): yuga.Yuga<Ids>;
 
           /**
            * Subtracts several units in the order of the object's keys.
            */
-          subtract(value: number | UnitValues, unit?: yuga.Unit): yuga.Yuga<Ids>;
+          subtract(value: number | AllUnitValues, unit?: yuga.Unit): yuga.Yuga<Ids>;
         };
       };
     }
   }
 }
 
+// NOTE: Typed with `weeks`: the object may hold the week, which is invalid without the addon.
+type Instance = yugaType.Yuga<"setters" | "weeks">;
+
 /**
  * Applies a method for each key of the object in order, on the result of the previous one.
  */
 const each = (
-  that: yugaType.Yuga<"setters">,
-  values: yugaType.UnitValues,
-  apply: (
-    instance: yugaType.Yuga<"setters">,
-    value: number,
-    unit: yugaType.Unit
-  ) => yugaType.Yuga<"setters">,
+  that: Instance,
+  values: yugaType.AllUnitValues,
+  apply: (instance: Instance, value: number, unit: yugaType.Unit) => Instance,
   sign: 1 | -1
-): yugaType.Yuga<"setters"> => {
+): Instance => {
   let chain = that;
 
   for (const key of <yugaType.Unit[]>Object.keys(values)) {
@@ -217,22 +224,12 @@ export const inputs: Addon<undefined, "inputs" | "setters"> = defineAddon<
         );
       },
       // NOTE: Day.js adds the negated values to subtract, the same as `subtract` of a number.
-      add: (instance, values: yugaType.UnitValues, sign) =>
-        each(
-          <yugaType.Yuga<"setters">>instance,
-          values,
-          (chain, number, key) => chain.add(number, key),
-          sign
-        ),
+      add: (instance, values: yugaType.AllUnitValues, sign) =>
+        each(<Instance>instance, values, (chain, number, key) => chain.add(number, key), sign),
       // NOTE: A handler rather than a wrapper of `Yuga.prototype.set`: a `set` of a unit (and every
       // unit setter) doesn't pay for objects, and the order addons are installed in can't matter.
-      set: (instance, values: yugaType.UnitValues) =>
-        each(
-          <yugaType.Yuga<"setters">>instance,
-          values,
-          (chain, number, key) => chain.set(key, number),
-          1
-        ),
+      set: (instance, values: yugaType.AllUnitValues) =>
+        each(<Instance>instance, values, (chain, number, key) => chain.set(key, number), 1),
     });
   },
   [setters]

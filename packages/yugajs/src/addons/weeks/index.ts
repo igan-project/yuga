@@ -12,6 +12,11 @@ declare module "yugajs" {
      */
     export interface AddonKinds<Ids extends string> {
       weeks: {
+        /**
+         * `get` and `set` take the week (`"week"`, `"isoWeek"`) with this addon only.
+         */
+        Units: yuga.Unit.Week;
+
         Yuga: {
           /**
            * The day of the week by the locale's `weekStart`, 0 is the first day of the locale's
