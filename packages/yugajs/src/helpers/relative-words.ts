@@ -253,12 +253,10 @@ const wordsOf = (
   const parts = (<Intl.NumberFormat>(
     (cache[id] ??= new Intl.NumberFormat(name, { style: "unit", unit, unitDisplay: "long" }))
   )).formatToParts(amount);
-  // NOTE: Japanese long units have a space before the unit in CLDR ("2 か月", Chromium and Firefox),
-  // WebKit leaves it out ("2か月"). The other locales' are the engines' own (Chinese has none).
   const unitText = parts.pop()!.value;
   const number = parts.map((part) => part.value).join("");
 
-  return (/^ja\b/i.test(name) ? number.trimEnd() + " " : number) + unitText;
+  return number + unitText;
 };
 
 /**
