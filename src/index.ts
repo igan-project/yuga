@@ -819,41 +819,47 @@ const methodsOf = (Class: typeof Yuga) => <Record<string, Function>>(<unknown>Cl
 // NOTE: Whether the escape hatch warning was logged already, once per process.
 let isAugmentWarned = false;
 
-// NOTE: Development only, and never a throw: `process.env.NODE_ENV` is written the way bundlers
-// replace it (the same as `fromIntl`'s warning and the addons that throw in `with`), a runtime
-// without `process` has no warning. `warn` is taken apart so the bundle has no `console.` call.
-const warnInDevelopment = (...message: unknown[]): void => {
-  try {
-    if (
-      // @ts-expect-error `noPropertyAccessFromIndexSignature` asks for one.
-      process.env.NODE_ENV !== "production"
-    ) {
-      const { warn } = console;
-
-      warn(...message);
-    }
-  } catch {}
-};
-
 // NOTE: Changes core's class and the root factory, so every factory sees it (a factory's class
 // extends core's). A function that throws is caught and reported, and the rest still run. An
 // addon is skipped, `defineAddon` made it for `with`.
 const augment = (...args: unknown[]): void => {
-  const last = args[args.length - 1];
-  const options = typeof last === "function" ? undefined : <yuga.AugmentOptions | null>last;
+  // NOTE: Development only, and never a throw: `process.env.NODE_ENV` is written the way bundlers
+  // replace it (the same as `fromIntl`'s warning), a runtime without `process` has no warning, and a
+  // production bundle has no code of any warning left. `warn` is taken apart so the bundle has no
+  // `console.` call.
+  try {
+    const last = args[args.length - 1];
 
-  if (!isAugmentWarned && options?.warn !== false) {
-    isAugmentWarned = true;
-    warnInDevelopment(
-      "yugajs: `augment` is an escape hatch that changes every factory, install addons with `with`."
-    );
-  }
+    if (
+      // @ts-expect-error `noPropertyAccessFromIndexSignature` asks for one.
+      process.env.NODE_ENV !== "production" &&
+      !isAugmentWarned &&
+      (typeof last === "function" ? undefined : <yuga.AugmentOptions | null>last)?.warn !== false
+    ) {
+      const { warn } = console;
+
+      isAugmentWarned = true;
+      warn(
+        "yugajs: `augment` is an escape hatch that changes every factory, install addons with `with`."
+      );
+    }
+  } catch {}
 
   for (const fn of args) {
     if (typeof fn !== "function" || addons.has(fn)) continue;
 
-    const report = (error: unknown) =>
-      warnInDevelopment("yugajs: a function of `augment` threw.", fn, error);
+    const report = (error: unknown) => {
+      try {
+        if (
+          // @ts-expect-error `noPropertyAccessFromIndexSignature` asks for one.
+          process.env.NODE_ENV !== "production"
+        ) {
+          const { warn } = console;
+
+          warn("yugajs: a function of `augment` threw.", fn, error);
+        }
+      } catch {}
+    };
 
     try {
       // NOTE: A promise that rejects is reported the same, not left unhandled.
@@ -1028,11 +1034,21 @@ const make = (Class: typeof Yuga, parent?: typeof Yuga): yuga.Factory => {
           addon(<never>config, Child, child);
         } catch (error) {
           thrower = at;
-          warnInDevelopment(
-            `yugajs: ${addon.name ? `"${addon.name}"` : "an addon"} threw when installed, it is left out of \`with\`.`,
-            addon,
-            error
-          );
+
+          try {
+            if (
+              // @ts-expect-error `noPropertyAccessFromIndexSignature` asks for one.
+              process.env.NODE_ENV !== "production"
+            ) {
+              const { warn } = console;
+
+              warn(
+                `yugajs: ${addon.name ? `"${addon.name}"` : "an addon"} threw when installed, it is left out of \`with\`.`,
+                addon,
+                error
+              );
+            }
+          } catch {}
 
           break;
         }
@@ -1822,8 +1838,9 @@ declare namespace yuga {
      *   still run.
      * - In development (`process.env.NODE_ENV` isn't `"production"`) the first call that doesn't turn
      *   it off logs one warning.
-     * - New methods need types: declare them with `declare module "yugajs"` as for any global patch.
-     *   Replacing an existing method needs none.
+     * - New methods need types: declare them on `yuga.YugaMembers` (instance methods) or
+     *   `yuga.FactoryMembers` (members of the factory) with `declare module "yugajs"`. Replacing an
+     *   existing method needs none.
      *
      * @example
      *   yuga.augment(

@@ -1,6 +1,8 @@
 import { defineAddon, type yuga, type Addon } from "yugajs";
 import { dayOf, isoOf } from "./days.js";
 
+const { abs: mathAbs, min: mathMin, trunc: mathTrunc } = Math;
+
 type Instance = yuga.Yuga;
 
 declare module "yugajs" {
@@ -379,7 +381,7 @@ const monthAt = (calendar: Arithmetic, index: number): number[] | undefined => {
 
   // NOTE: Far past the range of dates (about 7 million months), the months of a year are lost to
   // the precision of doubles and the loop below would never end.
-  if (outside(calendar, year) || !(Math.abs(index) < 1e8)) return undefined;
+  if (outside(calendar, year) || !(mathAbs(index) < 1e8)) return undefined;
 
   let day = startOf(year);
   const lengths = lengthsOf(startOf(year + 1) - day);
@@ -543,7 +545,7 @@ const lunarMonthAt = (id: string, year: number, index: number): number | undefin
   const step = (months: number[], by: number) =>
     lunarYearOf(id, by > 0 ? months[months.length - 1]! : months[1]! - 1, months[0]! + by);
   // NOTE: More than 100 years away (or `NaN`) is Temporal's, without reading the years between.
-  let months = Math.abs(index) < 1200 ? lunarYearOf(id, dayOf(year, 7, 1), year) : undefined;
+  let months = mathAbs(index) < 1200 ? lunarYearOf(id, dayOf(year, 7, 1), year) : undefined;
 
   if (months?.[0] === year)
     for (let steps = 0; months && steps < 100; steps++) {
@@ -797,7 +799,7 @@ export const chronology: Addon<undefined, "chronology"> = defineAddon<undefined,
           const [first, length] = monthAt(calendar, monthsBefore(calendar, y) + month)!;
           const day = first! + (length! >> 1);
           const name =
-            Math.abs(day) <= 1e8 && partOf(locale, id, "UTC", day * 864e5, "month", style, withDay);
+            mathAbs(day) <= 1e8 && partOf(locale, id, "UTC", day * 864e5, "month", style, withDay);
 
           if (typeof name !== "string")
             return instancePartOf(instance, locale, "month", style, withDay);
@@ -915,11 +917,11 @@ export const chronology: Addon<undefined, "chronology"> = defineAddon<undefined,
       // month is added to the first of the year, then the days to the first of the month. The time
       // is core's, with the ISO date.
       const [year, month, date, ...time] = wall;
-      const whole = Math.trunc(year!);
+      const whole = mathTrunc(year!);
       const calendar = rulesOf(id, whole);
       const start = calendar?.[0](whole);
       const day =
-        calendar && monthAt(calendar, monthsBefore(calendar, whole) + Math.trunc(month!))?.[0];
+        calendar && monthAt(calendar, monthsBefore(calendar, whole) + mathTrunc(month!))?.[0];
 
       // NOTE: The first of the year and of the month are day numbers, not Temporal's dates, so they
       // may be past the range (the first of the month of the earliest date is): only the date they
@@ -927,7 +929,7 @@ export const chronology: Addon<undefined, "chronology"> = defineAddon<undefined,
       // within the range of epochs. This is what `set("date")` far from the ends gets from core's
       // arithmetic, which skips `fromWall` there (see `sameWindow`).
       if (day !== undefined && start !== undefined) {
-        const result = day + Math.trunc(date!) - 1;
+        const result = day + mathTrunc(date!) - 1;
 
         return inRange(result) ? epochOf(result, time, zone, prefer) : NaN;
       }
@@ -936,13 +938,13 @@ export const chronology: Addon<undefined, "chronology"> = defineAddon<undefined,
       // can't read it (see `lunarYearOf`), nor can its first of the year (it throws): the months come
       // from the date of the earliest day instead (see `lunarEarliest`), and only the date they add
       // up to has to be within the range, as in the arithmetic calendars'.
-      const index = Math.trunc(month!);
+      const index = mathTrunc(month!);
       const first = lunar(id)
         ? (lunarMonthAt(id, whole, index) ?? lunarEarliest(id, whole, index))
         : undefined;
 
       if (first !== undefined) {
-        const result = first + Math.trunc(date!) - 1;
+        const result = first + mathTrunc(date!) - 1;
 
         return inRange(result) ? epochOf(result, time, zone, prefer) : NaN;
       }
@@ -950,12 +952,12 @@ export const chronology: Addon<undefined, "chronology"> = defineAddon<undefined,
       try {
         const iso = Temporal.PlainDate.from({
           calendar: id,
-          year: Math.trunc(year!),
+          year: mathTrunc(year!),
           month: 1,
           day: 1,
         })
-          .add({ months: Math.trunc(month!) })
-          .add({ days: Math.trunc(date!) - 1 })
+          .add({ months: mathTrunc(month!) })
+          .add({ days: mathTrunc(date!) - 1 })
           .withCalendar("iso8601");
 
         return fromWall([iso.year, iso.month - 1, iso.day, ...time], zone, prefer);
@@ -1014,7 +1016,7 @@ export const chronology: Addon<undefined, "chronology"> = defineAddon<undefined,
 
             const days = daysOf(end) - daysOf(moved);
 
-            count += Math.trunc(days / 31) || Math.sign(days);
+            count += mathTrunc(days / 31) || Math.sign(days);
           }
         } catch {
           // NOTE: The engine can't (WebKit's dates about 80,000 years on), the moon still can.
@@ -1045,14 +1047,14 @@ export const chronology: Addon<undefined, "chronology"> = defineAddon<undefined,
       // the rules').
       const calendar = arithmetic[id];
       // NOTE: Truncated the same as core (`Date`'s setters): the year and month it lands on.
-      const by = (current: number, times: number) => Math.trunc(current + value * times) - current;
+      const by = (current: number, times: number) => mathTrunc(current + value * times) - current;
       const years = unit === "y" ? by(y, 1) : 0;
       const months = unit === "y" ? 0 : by(M, unit === "q" ? 3 : 1);
 
       // NOTE: Nothing added is the instance itself (the second 01:30 of a DST fall back too), and far
       // past the range of dates (or `NaN`) is invalid without Temporal.
       if (years === 0 && months === 0) return instance.$e;
-      if (!(Math.abs(years * 12 + months) < 1e8)) return NaN;
+      if (!(mathAbs(years * 12 + months) < 1e8)) return NaN;
 
       if (calendar) {
         const year = y + years;
@@ -1070,7 +1072,7 @@ export const chronology: Addon<undefined, "chronology"> = defineAddon<undefined,
 
         const found = monthAt(calendar, monthsBefore(calendar, year) + month + months);
 
-        if (found) return onDay(instance, found[0]! + Math.min(D, found[1]!) - 1, prefer);
+        if (found) return onDay(instance, found[0]! + mathMin(D, found[1]!) - 1, prefer);
       }
 
       try {
@@ -1096,13 +1098,13 @@ export const chronology: Addon<undefined, "chronology"> = defineAddon<undefined,
           // month's, its 16th day is in it (or the month is past the range of dates). A leap month is
           // a month, the same as Temporal's.
           const estimate = isoDayOf(instance) - D + 1 + Math.round(months * 29.530588853);
-          const middle = Math.min(Math.max(estimate + 15, -1e8), 1e8);
+          const middle = mathMin(Math.max(estimate + 15, -1e8), 1e8);
           const [year, month, day] = isoOf(middle);
           const read = new Temporal.PlainDate(year!, month!, day!, id);
           const first = middle - read.day + 1;
 
-          return Math.abs(first - estimate) < 9
-            ? onDay(instance, first + Math.min(D, read.daysInMonth) - 1, prefer)
+          return mathAbs(first - estimate) < 9
+            ? onDay(instance, first + mathMin(D, read.daysInMonth) - 1, prefer)
             : NaN;
         } else
           date = zonedOf(instance, id)
