@@ -6768,12 +6768,15 @@ describe("contains and between agree with the list around a clock change (#445)"
   };
   const rules: ClockRule[] = [
     { freq: "minutely", interval: 7 },
+    { freq: "minutely", interval: 1, byMinute: [0, 14, 30, 45, 49] },
+    { freq: "minutely", interval: 2, byMinute: [0, 14, 30, 45, 49] },
     { freq: "minutely", interval: 7, byMinute: [0, 14, 30, 45, 49] },
     { freq: "minutely", interval: 13, byMinute: [0, 13, 26, 39, 52] },
     { freq: "secondly", interval: 13 },
     { freq: "secondly", interval: 13, byMinute: [15, 25, 50], bySecond: [0, 13, 26, 39, 52] },
     { freq: "secondly", interval: 7, byMinute: [30, 45] },
     { freq: "secondly", interval: 600 },
+    { freq: "secondly", interval: 13, byMinute: [0, 15, 30, 45, 50] },
     { freq: "hourly", interval: 1 },
     { freq: "hourly", interval: 5, byMinute: [10, 40] },
   ];
@@ -6825,8 +6828,8 @@ describe("contains and between agree with the list around a clock change (#445)"
         expect(rrule.contains(epoch)).toBe(wantedSet.has(epoch));
       }
 
-      // NOTE: The occurrence before and after each quarter hour.
-      for (let epoch = lo; epoch < hi; epoch += 9e5) {
+      // NOTE: The occurrence before and after every 5 minutes and half a second.
+      for (let epoch = lo; epoch < hi; epoch += 3.005e5) {
         expect(rrule.previous(epoch)?.valueOf() ?? null).toBe(
           all.findLast((one) => one < epoch) ?? null
         );
@@ -6842,6 +6845,16 @@ describe("contains and between agree with the list around a clock change (#445)"
     );
 
     expect(rule.previous("2024-10-05T16:04:14Z")?.toISOString()).toBe("2024-10-05T16:04:00.000Z");
+
+    // NOTE: Lord Howe's 02:14 is 02:44, 14 minutes into the gap's half hour.
+    const sparse = yuga.recurrence(
+      { freq: "minutely", byMinute: [0, 14, 30, 45, 49] },
+      yuga.tz("2024-10-05 20:00:00", "Australia/Lord_Howe")
+    );
+
+    expect(sparse.previous("2024-10-05T15:44:00.500Z")?.toISOString()).toBe(
+      "2024-10-05T15:44:00.000Z"
+    );
 
     // NOTE: A minute that stays in the gap's hour (03:02 in New York) is not one of the list's.
     const newYork = yuga.recurrence(

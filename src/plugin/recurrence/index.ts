@@ -4719,19 +4719,25 @@ const rulePrevious = (recurrence: Recurrence, to: number): yugaType.Yuga | undef
   }
 
   // NOTE: A window read alone doesn't know the occurrence a gap moved past a later wall clock of its
-  // own, which the list leaves out: one of an hourly or faster rule that isn't the first of the list
-  // from it is read again, from the start of its offset, where the list is the one the rule has.
-  if (result && f > 3 && ruleFrom(recurrence, result.$e).next().value?.$e !== result.$e) {
-    const start = windowOf(rule, result.$e)[0]!;
+  // own, which the list leaves out, or one it moved before `to` past the result: the list from the
+  // result has the result first and the next at or after `to`, or else it is read again, from the
+  // start of the result's offset, where the list is the one the rule has.
+  if (result && f > 3) {
+    const list = ruleFrom(recurrence, result.$e);
+    const [first, second] = [list.next().value, list.next().value];
 
-    result = undefined;
+    if (first?.$e !== result.$e || (second && second.$e < to)) {
+      const start = windowOf(rule, result.$e)[0]!;
 
-    for (const instance of ruleFrom(recurrence, start)) {
-      if (instance.$e >= to) break;
-      result = instance;
+      result = undefined;
+
+      for (const instance of ruleFrom(recurrence, start)) {
+        if (instance.$e >= to) break;
+        result = instance;
+      }
+
+      return result ?? rulePrevious(recurrence, start);
     }
-
-    return result ?? rulePrevious(recurrence, start);
   }
 
   return result;
