@@ -1342,13 +1342,24 @@ const dateIn = (rule: Compiled, epoch: number): yugaType.Yuga =>
   Yuga.create(epoch, rule.zone, rule.locale, "iso8601");
 
 /**
+ * The window of one offset of the rule's time zone at an epoch (core's `offsetWindow`).
+ */
+const windowOf = (rule: Compiled, epoch: number) =>
+  factory.$.offsetWindow(epoch, rule.zone ?? factory.tz.guess());
+
+/**
  * The index of the period (from the start's, 0) whose wall clock has an epoch, 0 before the start.
  */
-const indexAt = (rule: Compiled, epoch: number): number => {
+const indexAt = (rule: Compiled, epoch: number, forward: boolean): number => {
   if (!(epoch > rule.start)) return 0;
 
   const { f, interval } = rule;
-  const { y, M, D, h, m, s } = dateIn(rule, epoch);
+  const { y, M, D } = dateIn(rule, epoch);
+  const offset = (at: number) => windowOf(rule, at)[2]!;
+  // NOTE: How the offset changed in the last day and a bit, when the epoch is less than that after it.
+  const shift = f > 3 ? offset(epoch) - offset(epoch - 936e5) : 0;
+  const lift = forward ? Math.max(shift, 0) : Math.min(shift, 0);
+  const moved = lift && offset(epoch - Math.abs(lift)) !== offset(epoch) ? lift : 0;
   const day = dayNumber(y, M, D);
   // NOTE: In the rule's calendar, a yearly or monthly period is the calendar's.
   const at = rule.cal && f < 2 ? rule.cal.of(day) : undefined;
@@ -1362,7 +1373,11 @@ const indexAt = (rule: Compiled, epoch: number): number => {
         ? (y - rule.year) * 12 + M - rule.month
         : f === 2
           ? (weekOf(day, rule.weekStart) - rule.week) / 7
-          : periodOf(f, day, h, m, s) - rule.period;
+          : // NOTE: A wall clock in a gap is the same time past it (`02:15` is `02:45` in a 30-minute
+            // gap), so for the first `shift` after it its period is before the epoch's: a search
+            // forward starts that much earlier. The wall clocks of the first pass of a repeated hour
+            // are after the epoch's: a search back (`forward` false) ends that much later.
+            Math.floor((epoch + offset(epoch) - moved) / (864e5 / perDay[f]!)) - rule.period;
 
   return Math.max(0, Math.floor(distance / interval));
 };
@@ -2786,7 +2801,7 @@ function* ruleFrom(
     yield rule.startInstance;
   }
 
-  for (const instance of expand(rule, indexAt(rule, from), Infinity, undefined, from)) {
+  for (const instance of expand(rule, indexAt(rule, from, true), Infinity, undefined, from)) {
     if (instance.$e >= from && instance.$e > last) yield instance;
   }
 }
@@ -2887,8 +2902,7 @@ const progressions = (recurrence: Recurrence): Progressions | null => {
   )
     return null;
 
-  const naive =
-    rule.start + factory.$.offsetWindow(rule.start, rule.zone ?? factory.tz.guess())[2]!;
+  const naive = rule.start + windowOf(rule, rule.start)[2]!;
   const unit = [0, 0, 6048e5, 864e5, 36e5, 6e4, 1e3][f]!;
   const step = interval * unit;
   const list: Progressions = [];
@@ -4658,7 +4672,7 @@ const rulePrevious = (recurrence: Recurrence, to: number): yugaType.Yuga | undef
   }
 
   if (to > rule.start) {
-    let end = indexAt(rule, Math.min(to, rule.until + 1)) + 1;
+    let end = indexAt(rule, Math.min(to, rule.until + 1), false) + 1;
     // NOTE: The periods and candidates scanned back, the safety caps end the search. A window is at
     // most `maxIterations` periods, so its own scan doesn't stop before its last occurrence.
     const scanned: [number, number] = [0, 0];
@@ -4701,6 +4715,28 @@ const rulePrevious = (recurrence: Recurrence, to: number): yugaType.Yuga | undef
     }
 
     if (!result && rule.includeStart) result = rule.startInstance;
+  }
+
+  // NOTE: A window read alone doesn't know the occurrence a gap moved past a later wall clock of its
+  // own, which the list leaves out, or one it moved before `to` past the result: the list from the
+  // result has the result first and the next at or after `to`, or else it is read again, from the
+  // start of the result's offset, where the list is the one the rule has.
+  if (result && f > 3) {
+    const list = ruleFrom(recurrence, result.$e);
+    const [first, second] = [list.next().value, list.next().value];
+
+    if (first?.$e !== result.$e || (second && second.$e < to)) {
+      const start = windowOf(rule, result.$e)[0]!;
+
+      result = undefined;
+
+      for (const instance of ruleFrom(recurrence, start)) {
+        if (instance.$e >= to) break;
+        result = instance;
+      }
+
+      return result ?? rulePrevious(recurrence, start);
+    }
   }
 
   return result;

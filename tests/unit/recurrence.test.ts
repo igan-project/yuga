@@ -6779,6 +6779,219 @@ describe("conflicts of a range with too many time zone transitions", () => {
   });
 });
 
+describe("contains and between on minutely and secondly occurrences a clock change moves (#445)", () => {
+  it("should contain the secondly occurrences a 30-minute gap moves", () => {
+    const rule = yuga.recurrence(
+      { freq: "secondly", byMinute: [15, 25, 50], bySecond: [0] },
+      yuga.tz("2024-10-06 01:56:00", "Australia/Lord_Howe")
+    );
+
+    expect(iso(rule.all(4))).toEqual([
+      "2024-10-06T02:45:00+11:00",
+      "2024-10-06T02:55:00+11:00",
+      "2024-10-06T03:15:00+11:00",
+      "2024-10-06T03:25:00+11:00",
+    ]);
+    expect(rule.contains("2024-10-06 02:45:00")).toBe(true);
+    expect(rule.contains("2024-10-06 02:55:00")).toBe(true);
+    expect(rule.contains("2024-10-06 02:44:00")).toBe(false);
+    expect(
+      iso(
+        rule.between(
+          yuga.tz("2024-10-06 02:00:00", "Australia/Lord_Howe"),
+          yuga.tz("2024-10-06 03:20:00", "Australia/Lord_Howe")
+        )
+      )
+    ).toEqual([
+      "2024-10-06T02:45:00+11:00",
+      "2024-10-06T02:55:00+11:00",
+      "2024-10-06T03:15:00+11:00",
+    ]);
+  });
+
+  it("should contain the minutely occurrences a 1-hour gap moves", () => {
+    const rule = yuga.recurrence(
+      { freq: "minutely", interval: 7 },
+      yuga.tz("2024-03-10 01:50:00", "America/New_York")
+    );
+    const list = iso(
+      rule.between(
+        yuga.tz("2024-03-10 01:00:00", "America/New_York"),
+        yuga.tz("2024-03-10 04:00:00", "America/New_York")
+      )
+    );
+
+    expect(list).toContain("2024-03-10T03:04:00-04:00");
+    expect(rule.contains("2024-03-10T03:04:00-04:00")).toBe(true);
+  });
+});
+
+describe("contains and between agree with the list around a clock change (#445)", () => {
+  type ClockRule = {
+    freq: "hourly" | "minutely" | "secondly";
+    interval: number;
+    byMinute?: number[];
+    bySecond?: number[];
+  };
+  const seconds = { hourly: 3600, minutely: 60, secondly: 1 };
+  // NOTE: The oracle is Temporal: the wall clocks of the rule in order, each one read as a moment the
+  // way a clock does (a skipped one moved later by the gap, a repeated one at its first), and one
+  // that comes out at or before the last is left out (a moment once, in order).
+  const listOf = (zone: string, start: string, hours: number, rule: ClockRule) => {
+    const first = Temporal.PlainDateTime.from(start);
+    const count = Math.ceil((hours * 3600) / (seconds[rule.freq] * rule.interval));
+    const epochs: number[] = [];
+
+    for (let n = 0; n < count; n++) {
+      const base = first.add({ seconds: n * rule.interval * seconds[rule.freq] });
+      const clocks =
+        rule.freq === "hourly" && rule.byMinute
+          ? rule.byMinute.map((minute) => base.with({ minute }))
+          : [base];
+
+      for (const clock of clocks) {
+        if (rule.freq !== "hourly" && rule.byMinute && !rule.byMinute.includes(clock.minute)) {
+          continue;
+        }
+
+        if (rule.bySecond && !rule.bySecond.includes(clock.second)) continue;
+
+        const epoch = clock.toZonedDateTime(zone, {
+          disambiguation: "compatible",
+        }).epochMilliseconds;
+
+        if (!(epoch <= (epochs.at(-1) ?? -Infinity))) epochs.push(epoch);
+      }
+    }
+
+    return epochs;
+  };
+  const rules: ClockRule[] = [
+    { freq: "minutely", interval: 7 },
+    { freq: "minutely", interval: 1, byMinute: [0, 14, 30, 45, 49] },
+    { freq: "minutely", interval: 2, byMinute: [0, 14, 30, 45, 49] },
+    { freq: "minutely", interval: 7, byMinute: [0, 14, 30, 45, 49] },
+    { freq: "minutely", interval: 13, byMinute: [0, 13, 26, 39, 52] },
+    { freq: "secondly", interval: 13 },
+    { freq: "secondly", interval: 13, byMinute: [15, 25, 50], bySecond: [0, 13, 26, 39, 52] },
+    { freq: "secondly", interval: 7, byMinute: [30, 45] },
+    { freq: "secondly", interval: 600 },
+    { freq: "secondly", interval: 13, byMinute: [0, 15, 30, 45, 50] },
+    { freq: "hourly", interval: 1 },
+    { freq: "hourly", interval: 5, byMinute: [10, 40] },
+  ];
+  // NOTE: [zone, the start's wall clock, the first wall clock checked, hours checked, the change].
+  const changes = [
+    ["America/New_York", "2024-03-10T00:00:00", "2024-03-10T00:30:00", 6, "spring forward"],
+    ["America/New_York", "2024-11-03T00:00:00", "2024-11-03T00:30:00", 6, "fall back"],
+    ["Australia/Lord_Howe", "2024-10-06T00:00:00", "2024-10-06T00:30:00", 6, "spring forward"],
+    ["Australia/Lord_Howe", "2024-04-07T00:00:00", "2024-04-07T00:30:00", 6, "fall back"],
+    ["Pacific/Chatham", "2024-09-29T00:00:00", "2024-09-29T00:30:00", 6, "spring forward"],
+    ["Pacific/Chatham", "2024-04-07T00:00:00", "2024-04-07T00:30:00", 6, "fall back"],
+    // NOTE: Troll skips 2 hours, Samoa skipped a day (it lost December 30, 2011).
+    ["Antarctica/Troll", "2024-03-31T00:00:00", "2024-03-31T00:30:00", 8, "spring forward"],
+    ["Pacific/Apia", "2011-12-29T22:00:00", "2011-12-29T22:30:00", 30, "skipped day"],
+  ] as const;
+
+  it.each(
+    changes.flatMap(([zone, start, from, hours, name]) =>
+      rules
+        .filter((rule) => hours < 10 || rule.freq !== "secondly")
+        .map((rule) => [zone, name, rule, start, from, hours] as const)
+    )
+  )(
+    "should list, count and contain the same occurrences (%s, %s: %j)",
+    (zone, _name, rule, start, from, hours) => {
+      const lo = Temporal.PlainDateTime.from(from).toZonedDateTime(zone, {
+        disambiguation: "earlier",
+      }).epochMilliseconds;
+      const hi = lo + hours * 36e5;
+      const all = listOf(zone, start, hours + (rule.freq === "secondly" ? 26 : 50), rule);
+      const wanted = all.filter((epoch) => epoch >= lo && epoch < hi);
+      const rrule = yuga.recurrence(rule, yuga.tz(start, zone));
+      const listed: number[] = [];
+
+      for (const date of rrule.iterate(lo)) {
+        if (date.valueOf() >= hi) break;
+
+        listed.push(date.valueOf());
+      }
+
+      expect(wanted.length).toBeGreaterThan(0);
+      expect(listed).toEqual(wanted);
+      expect(rrule.between(lo - 1, hi).map((date) => date.valueOf())).toEqual(wanted);
+
+      const wantedSet = new Set(wanted);
+      const step = rule.freq === "secondly" ? 1e3 : 6e4;
+
+      for (let epoch = lo; epoch < hi; epoch += step) {
+        expect(rrule.contains(epoch)).toBe(wantedSet.has(epoch));
+      }
+
+      // NOTE: The occurrence before and after every 5 minutes and half a second.
+      for (let epoch = lo; epoch < hi; epoch += 3.005e5) {
+        expect(rrule.previous(epoch)?.valueOf() ?? null).toBe(
+          all.findLast((one) => one < epoch) ?? null
+        );
+        expect(rrule.next(epoch)?.valueOf()).toBe(all.find((one) => one > epoch));
+      }
+    }
+  );
+
+  it("should find the occurrence before and after a date just past a 30-minute gap", () => {
+    const rule = yuga.recurrence(
+      { freq: "minutely" },
+      yuga.tz("2024-10-05 21:00:00", "Australia/Lord_Howe")
+    );
+
+    expect(rule.previous("2024-10-05T16:04:14Z")?.toISOString()).toBe("2024-10-05T16:04:00.000Z");
+
+    // NOTE: Lord Howe's 02:14 is 02:44, 14 minutes into the gap's half hour.
+    const sparse = yuga.recurrence(
+      { freq: "minutely", byMinute: [0, 14, 30, 45, 49] },
+      yuga.tz("2024-10-05 20:00:00", "Australia/Lord_Howe")
+    );
+
+    expect(sparse.previous("2024-10-05T15:44:00.500Z")?.toISOString()).toBe(
+      "2024-10-05T15:44:00.000Z"
+    );
+
+    // NOTE: A minute that stays in the gap's hour (03:02 in New York) is not one of the list's.
+    const newYork = yuga.recurrence(
+      { freq: "minutely", interval: 7 },
+      yuga.tz("2024-03-10 00:00:00", "America/New_York")
+    );
+
+    expect(newYork.previous("2024-03-10T07:05:00Z")?.toISOString()).toBe(
+      "2024-03-10T06:59:00.000Z"
+    );
+    expect(newYork.previous("2024-03-10T07:15:00Z")?.toISOString()).toBe(
+      "2024-03-10T07:13:00.000Z"
+    );
+
+    for (const minutes of [5, 15, 29, 30, 31, 45]) {
+      const at = Date.parse("2024-10-05T15:30:00Z") + minutes * 6e4;
+
+      expect(rule.previous(at, true)?.valueOf()).toBe(at);
+      expect(rule.next(at - 1)?.valueOf()).toBe(at);
+    }
+  });
+
+  it("should contain a minutely occurrence the skipped day of Samoa moves", () => {
+    const rule = yuga.recurrence(
+      { freq: "minutely", interval: 7 },
+      yuga.tz("2011-12-29 22:00:00", "Pacific/Apia")
+    );
+
+    // NOTE: 00:06 and 00:13 of the skipped December 30 are those of the 31st, 24 hours later.
+    expect(rule.contains("2011-12-30T10:06:00Z")).toBe(true);
+    expect(rule.contains("2011-12-30T10:05:00Z")).toBe(false);
+    expect(
+      rule.between("2011-12-30T10:00:00Z", "2011-12-30T10:20:00Z").map((date) => date.toISOString())
+    ).toEqual(["2011-12-30T10:06:00.000Z", "2011-12-30T10:13:00.000Z"]);
+  });
+});
+
 describe("contains on a day whose midnight is skipped", () => {
   it("should end an all-day occurrence at the start of the next day, as Temporal does", () => {
     const zone = "America/Sao_Paulo";
