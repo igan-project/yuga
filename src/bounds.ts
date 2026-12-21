@@ -13,12 +13,16 @@ import {
   sameWindow,
   shortUnit,
   timeClip,
-  timeOf,
   wallOf,
   systemWindowOf,
   type Wall,
   type Writable,
 } from "./internal.js";
+
+/**
+ * The time of the day in milliseconds, from the fields.
+ */
+const timeOf = ({ h, m, s, ms }: yuga.Yuga): number => ((h * 60 + m) * 60 + s) * 1e3 + ms;
 
 /**
  * The `[start, end]` of a unit shorter than a day as wall-clock units: Temporal's `round` with

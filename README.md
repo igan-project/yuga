@@ -74,11 +74,11 @@ The rest of the differences, each on purpose, are on the [Day.js parity](https:/
 
 ## Cost
 
-Brotli size of a typical import (a zoned `add` and `format`), each bundled and minified with Rolldown for the browser, except yuga's core, which is the published `dist/index.js` (~9 kB):
+Brotli size of a typical import (a zoned `add` and `format`), each bundled and minified with Rolldown for the browser, except yuga's, which is core with the `format` and `locales` addons from the published `dist` (~8 kB; core alone ~5.7 kB):
 
 |                                    | Brotli                            | Needs a Temporal polyfill      | Time zones built in   | Immutable           |
 | ---------------------------------- | --------------------------------- | ------------------------------ | --------------------- | ------------------- |
-| yuga                               | ~9 kB                             | Only without native `Temporal` | Yes                   | Yes                 |
+| yuga                               | ~8 kB                             | Only without native `Temporal` | Yes                   | Yes                 |
 | Day.js (core + `utc` + `timezone`) | ~4 kB (core alone ~3 kB)          | No                             | Plugins, over `Intl`  | Yes                 |
 | date-fns (`format`, `addDays`)     | ~5 kB (~6 kB with `@date-fns/tz`) | No                             | Add-on `@date-fns/tz` | Yes (plain `Date`s) |
 | Luxon (`DateTime`)                 | ~20 kB                            | No                             | Yes, over `Intl`      | Yes                 |

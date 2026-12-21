@@ -657,11 +657,6 @@ export const daysInMonth = (year: number, month: number): number => {
 };
 
 /**
- * The time of the day in milliseconds, from the fields.
- */
-export const timeOf = ({ h, m, s, ms }: yuga.Yuga): number => ((h * 60 + m) * 60 + s) * 1e3 + ms;
-
-/**
  * Whether an instance is in another calendar than the ISO one: its fields were built when it was
  * created and have the ISO date after the calendar's at indexes 10 to 12 (see `yuga.$.calendar`).
  */
