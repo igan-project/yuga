@@ -1,0 +1,40 @@
+import { type yuga } from "yugajs";
+
+export default <yuga.RecurrencePack>{
+  recurrence: {
+    every: {
+      y: { one: "har saal", other: "har {n} saal" },
+      M: { one: "har mahine", other: "har {n} mahine" },
+      w: { one: "har hafte", other: "har {n} hafte" },
+      d: { one: "har din", other: "har {n} din" },
+      h: { one: "har ghante", other: "har {n} ghante" },
+      m: { one: "har minute", other: "har {n} minute" },
+      s: { one: "har second", other: "har {n} second" },
+    },
+    weekday: "har karyadivas",
+    on: "{days} ko",
+    in: "{months} mein",
+    monthDay: "{days} din",
+    yearDay: "{days} din",
+    weekNumber: "hafta {weeks} mein",
+    position: "{positions} sthaan par",
+    skipBackward: "ya woh taareekh na ho to pichhli maanya taareekh ko",
+    skipForward: "ya woh taareekh na ho to agli maanya taareekh ko",
+    at: "{times} par",
+    atMinute: "{minutes} minute par",
+    atSecond: "{seconds} second par",
+    from: "{date} se",
+    until: "{date} tak",
+    count: "{n} baar",
+    nth: "{ordinal} {day}",
+    last: "aakhri",
+    toLast: "aakhri se {ordinal}",
+    weekStart: "hafta {day} se shuru hota hai",
+    extraDates: { one: "{n} atirikt taareekh ke saath", other: "{n} atirikt taareekhon ke saath" },
+    exceptDates: { one: "{n} taareekh ko chhodkar", other: "{n} taareekhon ko chhodkar" },
+    and: "",
+    ordinal: { one: "pehle", two: "{n}re", few: "{n}the", many: "{n}the", other: "{n}ve" },
+    order:
+      "{from} {every} {on} {in} {monthDay} {yearDay} {weekNumber} {skip} {position} {at} {until} {count} {weekStart} {extra} {except}",
+  },
+};

@@ -1,0 +1,40 @@
+import { type yuga } from "yugajs";
+
+export default <yuga.RecurrencePack>{
+  recurrence: {
+    every: {
+      y: { one: "ஒவ்வொரு ஆண்டும்", other: "{n} ஆண்டுகளுக்கு ஒருமுறை" },
+      M: { one: "ஒவ்வொரு மாதமும்", other: "{n} மாதங்களுக்கு ஒருமுறை" },
+      w: { one: "ஒவ்வொரு வாரமும்", other: "{n} வாரங்களுக்கு ஒருமுறை" },
+      d: { one: "தினமும்", other: "{n} நாட்களுக்கு ஒருமுறை" },
+      h: { one: "ஒவ்வொரு மணிநேரமும்", other: "{n} மணிநேரத்திற்கு ஒருமுறை" },
+      m: { one: "ஒவ்வொரு நிமிடமும்", other: "{n} நிமிடங்களுக்கு ஒருமுறை" },
+      s: { one: "ஒவ்வொரு விநாடியும்", other: "{n} விநாடிகளுக்கு ஒருமுறை" },
+    },
+    weekday: "ஒவ்வொரு வேலை நாளிலும்",
+    on: "{days} அன்று",
+    in: "{months} மாதத்தில்",
+    monthDay: "{days} நாளில்",
+    yearDay: "{days} நாளில்",
+    weekNumber: "{weeks} வது வாரத்தில்",
+    position: "{positions} இடத்தில்",
+    skipBackward: "அல்லது அந்தத் தேதி இல்லையெனில் முந்தைய செல்லுபடியாகும் தேதியில்",
+    skipForward: "அல்லது அந்தத் தேதி இல்லையெனில் அடுத்த செல்லுபடியாகும் தேதியில்",
+    at: "{times} மணிக்கு",
+    atMinute: "{minutes} நிமிடத்தில்",
+    atSecond: "{seconds} விநாடியில்",
+    from: "{date} முதல்",
+    until: "{date} வரை",
+    count: "{n} முறை",
+    nth: "{ordinal} {day}",
+    last: "கடைசி",
+    toLast: "கடைசியிலிருந்து {ordinal}",
+    weekStart: "வாரம் {day} அன்று தொடங்குகிறது",
+    extraDates: "{n} கூடுதல் தேதியுடன்",
+    exceptDates: "{n} தேதி தவிர",
+    and: "",
+    ordinal: "{n}ஆவது",
+    order:
+      "{from} {every} {on} {in} {monthDay} {yearDay} {weekNumber} {skip} {position} {at} {until} {count} {weekStart} {extra} {except}",
+  },
+};

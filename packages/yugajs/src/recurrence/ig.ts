@@ -1,0 +1,38 @@
+import { type yuga } from "yugajs";
+
+export default <yuga.RecurrencePack>{
+  recurrence: {
+    every: {
+      y: { one: "kwa afọ", other: "kwa afọ {n}" },
+      M: { one: "kwa ọnwa", other: "kwa ọnwa {n}" },
+      w: { one: "kwa izu", other: "kwa izu {n}" },
+      d: { one: "kwa ụbọchị", other: "kwa ụbọchị {n}" },
+      h: { one: "kwa awa", other: "kwa awa {n}" },
+      m: { one: "kwa nkeji", other: "kwa nkeji {n}" },
+      s: { one: "kwa sekọnd", other: "kwa sekọnd {n}" },
+    },
+    weekday: "kwa ụbọchị ọrụ",
+    on: "na {days}",
+    in: "n’ọnwa {months}",
+    monthDay: "n’ụbọchị {days} nke ọnwa",
+    yearDay: "n’ụbọchị {days} nke afọ",
+    weekNumber: "izu nke {weeks}",
+    position: "n’ọnọdụ {positions}",
+    skipBackward: "ma ọ bụ ụbọchị ziri ezi gara aga ma ọ bụrụ na o nweghị",
+    skipForward: "ma ọ bụ ụbọchị ziri ezi na-esote ma ọ bụrụ na o nweghị",
+    at: "n’elekere {times}",
+    atMinute: "n’nkeji {minutes}",
+    atSecond: "n’sekọnd {seconds}",
+    from: "malite na {date}",
+    until: "ruo {date}",
+    count: "ugboro {n}",
+    nth: "{day} nke {ordinal}",
+    last: "ikpeazụ",
+    toLast: "{n} site na njedebe",
+    weekStart: "izu na-amalite na {day}",
+    extraDates: "yana ụbọchị agbakwunyere {n}",
+    exceptDates: "ewezuga ụbọchị {n}",
+    and: "",
+    ordinal: "{n}",
+  },
+};

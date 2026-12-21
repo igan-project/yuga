@@ -1,0 +1,30 @@
+import { type yuga } from "yugajs";
+
+export default <yuga.RecurrencePack>{
+  recurrence: {
+    every: "sapa {unit}",
+    weekday: "sapa llamk’ana p’unchaw",
+    on: "{days} p’unchawpi",
+    in: "{months} killapi",
+    monthDay: "{days} p’unchawninpi",
+    yearDay: "{days} p’unchawninpi",
+    weekNumber: "{weeks} kaq semanapi",
+    position: "{positions} kaq kutipi",
+    skipBackward: "icha ñawpaq allin p’unchaw mana kaptinqa",
+    skipForward: "icha qatiq allin p’unchaw mana kaptinqa",
+    at: "{times} horapi",
+    atMinute: "{minutes} kaq minutupi",
+    atSecond: "{seconds} kaq segundupi",
+    from: "{date}-manta",
+    until: "{date}-kama",
+    count: "{n} kutipi",
+    nth: "{ordinal} {day}",
+    last: "qhipa",
+    toLast: "qhipamanta {n} kaq",
+    weekStart: "semanaqa {day} p’unchawpi qallarin",
+    extraDates: "{n} huk p’unchawwan",
+    exceptDates: "{n} p’unchawta mana yupaspa",
+    and: "",
+    ordinal: "{n} kaq",
+  },
+};

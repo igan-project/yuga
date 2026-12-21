@@ -1,0 +1,38 @@
+import { type yuga } from "yugajs";
+
+export default <yuga.RecurrencePack>{
+  recurrence: {
+    every: {
+      y: { one: "hvert år", other: "hvert {n}. år" },
+      M: { one: "hver måned", other: "hver {n}. måned" },
+      w: { one: "hver uge", other: "hver {n}. uge" },
+      d: { one: "hver dag", other: "hver {n}. dag" },
+      h: { one: "hver time", other: "hver {n}. time" },
+      m: { one: "hvert minut", other: "hvert {n}. minut" },
+      s: { one: "hvert sekund", other: "hvert {n}. sekund" },
+    },
+    weekday: "hver hverdag",
+    on: "på {days}",
+    in: "i {months}",
+    monthDay: "på den {days} dag i måneden",
+    yearDay: "på den {days} dag i året",
+    weekNumber: "i uge {weeks}",
+    position: "på den {positions} position",
+    skipBackward: "eller den forrige gyldige dato, hvis datoen ikke findes",
+    skipForward: "eller den næste gyldige dato, hvis datoen ikke findes",
+    at: "kl. {times}",
+    atMinute: "ved minut {minutes}",
+    atSecond: "ved sekund {seconds}",
+    from: "fra og med {date}",
+    until: "til og med {date}",
+    count: { one: "i alt {n} gang", other: "i alt {n} gange" },
+    nth: "den {ordinal} {day}",
+    last: "sidste",
+    toLast: { 2: "næstsidste", other: "{ordinal} sidste" },
+    weekStart: "(ugen starter på {day})",
+    extraDates: { one: "med {n} ekstra dato", other: "med {n} ekstra datoer" },
+    exceptDates: { one: "med {n} undtagelse", other: "med {n} undtagelser" },
+    and: "",
+    ordinal: "{n}.",
+  },
+};

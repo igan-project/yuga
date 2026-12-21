@@ -1,0 +1,38 @@
+import { type yuga } from "yugajs";
+
+export default <yuga.RecurrencePack>{
+  recurrence: {
+    every: {
+      y: { one: "kowace shekara", other: "kowace shekara {n}" },
+      M: { one: "kowane wata", other: "kowane wata {n}" },
+      w: { one: "kowane mako", other: "kowane mako {n}" },
+      d: { one: "kowace rana", other: "kowace rana {n}" },
+      h: { one: "kowace awa", other: "kowace awa {n}" },
+      m: { one: "kowane minti", other: "kowane minti {n}" },
+      s: { one: "kowace daƙiƙa", other: "kowace daƙiƙa {n}" },
+    },
+    weekday: "kowace ranar aiki",
+    on: "a ranar {days}",
+    in: "a watan {months}",
+    monthDay: "ranar {days} ta wata",
+    yearDay: "ranar {days} ta shekara",
+    weekNumber: "mako na {weeks}",
+    position: "a lokaci na {positions}",
+    skipBackward: "ko kwanan wata na baya mai inganci idan babu",
+    skipForward: "ko kwanan wata na gaba mai inganci idan babu",
+    at: "da ƙarfe {times}",
+    atMinute: "a minti na {minutes}",
+    atSecond: "a daƙiƙa na {seconds}",
+    from: "daga {date}",
+    until: "har zuwa {date}",
+    count: "sau {n}",
+    nth: "{day} na {ordinal}",
+    last: "ƙarshe",
+    toLast: "{n} daga ƙarshe",
+    weekStart: "mako yana farawa a ranar {day}",
+    extraDates: "da ƙarin kwanan wata {n}",
+    exceptDates: "ban da kwanan wata {n}",
+    and: "",
+    ordinal: "{n}",
+  },
+};

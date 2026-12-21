@@ -1,0 +1,38 @@
+import { type yuga } from "yugajs";
+
+export default <yuga.RecurrencePack>{
+  recurrence: {
+    every: {
+      y: { one: "elk jaar", other: "elke {unit}" },
+      M: { one: "elke maand", other: "elke {unit}" },
+      w: { one: "elke week", other: "elke {unit}" },
+      d: { one: "elke dag", other: "elke {unit}" },
+      h: { one: "elk uur", other: "elke {unit}" },
+      m: { one: "elke minuut", other: "elke {unit}" },
+      s: { one: "elke seconde", other: "elke {unit}" },
+    },
+    weekday: "elke werkdag",
+    on: "op {days}",
+    in: "in {months}",
+    monthDay: "op de {days} dag van de maand",
+    yearDay: "op de {days} dag van het jaar",
+    weekNumber: "in week {weeks}",
+    position: "op de {positions} positie",
+    skipBackward: "of op de vorige geldige datum als die niet bestaat",
+    skipForward: "of op de volgende geldige datum als die niet bestaat",
+    at: "om {times}",
+    atMinute: "op minuut {minutes}",
+    atSecond: "op seconde {seconds}",
+    from: "vanaf {date}",
+    until: "tot en met {date}",
+    count: "in totaal {n} keer",
+    nth: "de {ordinal} {day}",
+    last: "laatste",
+    toLast: { 2: "voorlaatste", other: "{ordinal} laatste" },
+    weekStart: "(week begint op {day})",
+    extraDates: { one: "met {n} extra datum", other: "met {n} extra data" },
+    exceptDates: { one: "met {n} uitzondering", other: "met {n} uitzonderingen" },
+    and: "",
+    ordinal: "{n}e",
+  },
+};

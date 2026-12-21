@@ -303,7 +303,7 @@ test("addons/recurrence types, a locale takes `recurrence` only with the addon",
   withRule.locale("en-recurrence-types", {
     ...withRule.en,
     name: "en-recurrence-types",
-    recurrence: { every: "each", and: "&" },
+    recurrence: { every: "each {unit}", and: "&" },
   });
   expectTypeOf<yugaType.Locale<"recurrence">["recurrence"]>().toEqualTypeOf<
     Partial<yugaType.RecurrenceWords> | undefined

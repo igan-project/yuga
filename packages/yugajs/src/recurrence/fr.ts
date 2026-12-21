@@ -1,0 +1,38 @@
+import { type yuga } from "yugajs";
+
+export default <yuga.RecurrencePack>{
+  recurrence: {
+    every: {
+      y: { one: "chaque année", other: "tous les {unit}" },
+      M: { one: "chaque mois", other: "tous les {unit}" },
+      w: { one: "chaque semaine", other: "toutes les {unit}" },
+      d: { one: "chaque jour", other: "tous les {unit}" },
+      h: { one: "chaque heure", other: "toutes les {unit}" },
+      m: { one: "chaque minute", other: "toutes les {unit}" },
+      s: { one: "chaque seconde", other: "toutes les {unit}" },
+    },
+    weekday: "tous les jours ouvrés",
+    on: "le {days}",
+    in: "en {months}",
+    monthDay: "le {days} jour du mois",
+    yearDay: "le {days} jour de l’année",
+    weekNumber: "la semaine {weeks}",
+    position: "pour le {positions} élément",
+    skipBackward: "ou à la date valide précédente si elle n’existe pas",
+    skipForward: "ou à la date valide suivante si elle n’existe pas",
+    at: "à {times}",
+    atMinute: "à la minute {minutes}",
+    atSecond: "à la seconde {seconds}",
+    from: "à partir du {date}",
+    until: "jusqu’au {date}",
+    count: "{n} fois",
+    nth: "{ordinal} {day}",
+    last: "dernier",
+    toLast: { 2: "pénultième", other: "{n}e en partant de la fin" },
+    weekStart: "la semaine commence le {day}",
+    extraDates: { one: "avec {n} date supplémentaire", other: "avec {n} dates supplémentaires" },
+    exceptDates: { one: "sauf {n} date", other: "sauf {n} dates" },
+    and: "",
+    ordinal: { one: "{n}er", other: "{n}e" },
+  },
+};

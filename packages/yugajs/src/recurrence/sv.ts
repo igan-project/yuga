@@ -1,0 +1,38 @@
+import { type yuga } from "yugajs";
+
+export default <yuga.RecurrencePack>{
+  recurrence: {
+    every: {
+      y: { one: "varje år", other: "med {n} års intervall" },
+      M: { one: "varje månad", other: "med {n} månaders intervall" },
+      w: { one: "varje vecka", other: "med {n} veckors intervall" },
+      d: { one: "varje dag", other: "med {n} dagars intervall" },
+      h: { one: "varje timme", other: "med {n} timmars intervall" },
+      m: { one: "varje minut", other: "med {n} minuters intervall" },
+      s: { one: "varje sekund", other: "med {n} sekunders intervall" },
+    },
+    weekday: "varje vardag",
+    on: "på {days}",
+    in: "i {months}",
+    monthDay: "på den {days} dagen i månaden",
+    yearDay: "på den {days} dagen på året",
+    weekNumber: "i vecka {weeks}",
+    position: "på den {positions} positionen",
+    skipBackward: "eller föregående giltiga datum om datumet inte finns",
+    skipForward: "eller nästa giltiga datum om datumet inte finns",
+    at: "kl. {times}",
+    atMinute: "vid minut {minutes}",
+    atSecond: "vid sekund {seconds}",
+    from: "från och med {date}",
+    until: "till och med {date}",
+    count: { one: "totalt {n} gång", other: "totalt {n} gånger" },
+    nth: "den {ordinal} {day}en",
+    last: "sista",
+    toLast: { 2: "näst sista", other: "{ordinal} sista" },
+    weekStart: "(veckan börjar på {day})",
+    extraDates: "med {n} extra datum",
+    exceptDates: "med {n} undantag",
+    and: "",
+    ordinal: { one: "{n}:a", other: "{n}:e" },
+  },
+};

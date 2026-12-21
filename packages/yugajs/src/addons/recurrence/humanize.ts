@@ -52,8 +52,8 @@ const maxTimes = 100;
 type Pattern = yugaType.RecurrencePattern;
 
 /**
- * Chooses the phrase of a table by the first key it has (a table of the result is chosen from again),
- * `other` last.
+ * Chooses the phrase of a table by the first key it has (a table of the result is chosen from
+ * again), `other` last.
  */
 const pick = (pattern: Pattern | undefined, ...keys: string[]): string => {
   let found = pattern;
@@ -90,18 +90,26 @@ export const humanize = (
   for (const [name, value] of Object.entries(locale.recurrence ?? {}))
     if (value != null) (<Record<string, unknown>>(<unknown>w))[name] = value;
 
-  const plural = new Intl.PluralRules(locale.name);
-  const ordinals = new Intl.PluralRules(locale.name, { type: "ordinal" });
+  // NOTE: A locale's name is any text it was registered with, English's rules for one `Intl` rejects.
+  const intl = <T>(make: (tag: string) => T): T => {
+    try {
+      return make(locale.name);
+    } catch {
+      return make("en");
+    }
+  };
+  const plural = intl((tag) => new Intl.PluralRules(tag));
+  const ordinals = intl((tag) => new Intl.PluralRules(tag, { type: "ordinal" }));
   const join = (list: readonly string[]) =>
     w.and
       ? list.length < 2
         ? list.join("")
         : `${list.slice(0, -1).join(", ")} ${w.and} ${list.at(-1)}`
-      : new Intl.ListFormat(locale.name).format(list);
+      : intl((tag) => new Intl.ListFormat(tag)).format(list);
   // NOTE: `key` is a weekday's number, or `D` for the days of a month or year and positions.
   const ordinalOf = (n: number, key: string) =>
     w.ordinal
-      ? fill(pick(w.ordinal, key, ordinals.select(n)), { n })
+      ? fill(pick(w.ordinal, key, `#${n}`, ordinals.select(n)), { n })
       : String(locale.ordinal(n)).replace(/^\[|]$/g, "");
   const ordinal = (n: number, key: string) =>
     n < 0
@@ -156,10 +164,18 @@ export const humanize = (
   const every =
     frequency === "weekly" && interval === 1 && work
       ? w.weekday
-      : fill(pick(w.every, ...(frequency === "weekly" && interval === 1 && all ? ["d"] : [key]), plural.select(interval)), {
-          n: interval,
-          unit: unitOf(frequency === "weekly" && interval === 1 && all ? "d" : key, interval),
-        });
+      : fill(
+          pick(
+            w.every,
+            ...(frequency === "weekly" && interval === 1 && all ? ["d"] : [key]),
+            String(interval),
+            plural.select(interval)
+          ),
+          {
+            n: interval,
+            unit: unitOf(frequency === "weekly" && interval === 1 && all ? "d" : key, interval),
+          }
+        );
   const parts: Record<string, string> = { every };
 
   if (weekdays && ((frequency === "weekly" && !work && !all) || frequency !== "weekly"))
@@ -201,7 +217,8 @@ export const humanize = (
   if (byMonth) parts["in"] = fill(w.in, { months: join(byMonth.map(monthName)) });
   if (byMonthDay) parts["monthDay"] = fill(w.monthDay, { days: signed(byMonthDay) });
   if (byYearDay) parts["yearDay"] = fill(w.yearDay, { days: signed(byYearDay) });
-  if (byWeekNumber) parts["weekNumber"] = fill(w.weekNumber, { weeks: join(byWeekNumber.map(String)) });
+  if (byWeekNumber)
+    parts["weekNumber"] = fill(w.weekNumber, { weeks: join(byWeekNumber.map(String)) });
   if (rule.skip !== "omit" && (frequency === "yearly" || frequency === "monthly")) {
     parts["skip"] = rule.skip === "backward" ? w.skipBackward : w.skipForward;
   }
@@ -222,7 +239,8 @@ export const humanize = (
     }
 
     // NOTE: A floating rule (no time zone) has no name to show.
-    const zone = options?.zone !== false && start.$z ? (<yugaType.Yuga<"zoneNames">>start).offsetName() : "";
+    const zone =
+      options?.zone !== false && start.$z ? (<yugaType.Yuga<"zoneNames">>start).offsetName() : "";
 
     parts["at"] = fill(w.at, { times: `${join(times)} ${zone}`.trim() });
   } else if (minutes) parts["at"] = fill(w.atMinute, { minutes: join(minutes.map(String)) });

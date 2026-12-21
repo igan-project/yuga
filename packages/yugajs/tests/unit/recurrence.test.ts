@@ -3775,7 +3775,7 @@ describe("humanize (#388)", () => {
     expect(spaced(rule.locale("ar-sa").humanize({ zone: false, start: true }))).not.toContain("،");
   });
 
-  it("should use the connecting words and the unit words a locale supplies", () => {
+  it("should use the phrases and the unit words a locale supplies", () => {
     const fr: core.Locale<"recurrence" | "relativeTime" | "localizedFormat"> = {
       name: "x-fr",
       months:
@@ -3798,16 +3798,18 @@ describe("humanize (#388)", () => {
         dd: "%d jours",
       },
       recurrence: {
-        every: (interval, unit) =>
-          interval > 1 ? (unit === "w" ? "toutes les" : "tous les") : "chaque",
-        on: "le",
+        every: {
+          w: { one: "chaque {unit}", other: "toutes les {unit}" },
+          one: "chaque {unit}",
+          other: "tous les {unit}",
+        },
+        on: "le {days}",
         and: "et",
-        at: "à",
-        until: "jusqu'au",
-        for: "pendant",
-        times: "fois",
-        startingFrom: "à partir du %s",
-        weekday: "jour de semaine",
+        at: "à {times}",
+        until: "jusqu'au {date}",
+        count: "pendant {n} fois",
+        from: "à partir du {date}",
+        weekday: "chaque jour de semaine",
       },
     };
     const at = (rule: string) =>
@@ -3828,7 +3830,7 @@ describe("humanize (#388)", () => {
   });
 
   it("should take the words added to a locale built from Intl, the rest staying English", () => {
-    yuga.locale("fr", { recurrence: { every: "chaque", and: "et" } } as never);
+    yuga.locale("fr", { recurrence: { every: "chaque {unit}", and: "et" } } as never);
 
     try {
       const rule = yuga
@@ -3868,13 +3870,12 @@ describe("humanize (#388)", () => {
     const text = "DTSTART;TZID=UTC:20250106T093000\nRRULE:FREQ=YEARLY;BYMONTH=3,5;BYDAY=MO,TU";
     const blank = { ...yuga.en, name: "x-humanize-blank" };
     const short = { ...yuga.en, name: "x-humanize-short" };
-    const every = { ...yuga.en, name: "x-humanize-every", recurrence: { every: () => "" } };
 
     blank.weekdays = ["", "", "Dienstag", "", "", "", ""];
     blank.months = ["", "", "", "", "Mai", "", "", "", "", "", "", ""];
     short.weekdays = [];
     short.months = ["Jan"];
-    for (const locale of [blank, short, every]) yuga.locale(<never>locale, undefined, true);
+    for (const locale of [blank, short]) yuga.locale(<never>locale, undefined, true);
 
     const words = (name: string) => yuga.recurrence(text).locale(name).humanize({ zone: false });
 
@@ -3882,9 +3883,6 @@ describe("humanize (#388)", () => {
       "every year on Monday and Dienstag in March and Mai at 9:30 AM"
     );
     expect(words("x-humanize-short")).toBe(
-      "every year on Monday and Tuesday in March and May at 9:30 AM"
-    );
-    expect(words("x-humanize-every")).toBe(
       "every year on Monday and Tuesday in March and May at 9:30 AM"
     );
   });
@@ -3927,7 +3925,7 @@ describe("humanize (#388)", () => {
 
   it("should give a rule of an unregistered locale English's words", () => {
     const text = "DTSTART;TZID=UTC:20250106T093000\nRRULE:FREQ=DAILY";
-    const named = { ...yuga.en, name: "x-humanize-gone", recurrence: { every: "chaque" } };
+    const named = { ...yuga.en, name: "x-humanize-gone", recurrence: { every: "chaque {unit}" } };
 
     yuga.locale(<never>named, undefined, true);
 
@@ -3942,11 +3940,15 @@ describe("humanize (#388)", () => {
     }
   });
 
-  it("should give the unit's letter to the every of a locale: m for minutes, s for seconds", () => {
+  it("should choose the every of a locale by the unit's letter: m for minutes, s for seconds", () => {
     const named = {
       ...yuga.en,
       name: "x-humanize-every",
-      recurrence: { every: (interval: number, unit: string) => `${unit}:${interval}` },
+      recurrence: {
+        every: Object.fromEntries(
+          ["s", "m", "h", "d", "M"].map((unit) => [unit, `${unit}:{n} {unit}`])
+        ),
+      },
     };
 
     yuga.locale(<never>named, undefined, true);
@@ -3967,6 +3969,50 @@ describe("humanize (#388)", () => {
       }
     } finally {
       delete yuga.locales["x-humanize-every"];
+    }
+  });
+
+  it("should fill the phrases of a locale: tables, the order, inflected names, ordinals and Intl lists", () => {
+    const named = {
+      ...yuga.en,
+      name: "en-x-humanize-phrases",
+      recurrence: {
+        and: "",
+        order: "{at} {every} {in} {on} {monthDay} {count} {extra} {except}",
+        every: { d: { one: "daily", other: "each {n} days ({unit})" }, other: "{unit}" },
+        on: "@{days}",
+        in: "#{months}",
+        onDays: ["su", "mo", "tu", "we", "th", "fr", "sa"],
+        inMonths: ["jan", "feb", "mar"],
+        ordinal: { "5": { one: "{n}-f", other: "{n}-F" }, D: { one: "{n}st", other: "{n}th" } },
+        nth: "{day}({ordinal})",
+        last: { "5": "lastF", D: "last" },
+        toLast: { "2": "{ordinal}>last", D: "{n} from the end", other: "{n}!" },
+        monthDay: "days {days}",
+        count: { one: "once", other: "{n} times" },
+        extraDates: { one: "+{n}", other: "+{n}s" },
+        exceptDates: { other: "-{n}" },
+      },
+    };
+
+    yuga.locale(<never>named, undefined, true);
+
+    try {
+      const text = (rule: string) =>
+        yuga
+          .recurrence(`DTSTART;TZID=UTC:20250106T093000\n${rule}`)
+          .locale(named.name)
+          .humanize({ zone: false });
+
+      expect(text("RRULE:FREQ=DAILY;COUNT=1")).toBe("at 9:30 AM daily once");
+      expect(text("RRULE:FREQ=DAILY;INTERVAL=3;COUNT=5")).toBe(
+        "at 9:30 AM each 3 days (3 days) 5 times"
+      );
+      expect(text("RRULE:FREQ=MONTHLY;BYDAY=1FR,-1FR,-2FR;BYMONTH=1,3;BYMONTHDAY=1,2,-1,-2,-3")).toBe(
+        "at 9:30 AM month #jan and mar @fr(1-f), fr(lastF), and fr(2-F>last) days 1st, 2th, 3 from the end, 2th>last, and last"
+      );
+    } finally {
+      delete yuga.locales[named.name];
     }
   });
 

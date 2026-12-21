@@ -1,0 +1,40 @@
+import { type yuga } from "yugajs";
+
+export default <yuga.RecurrencePack>{
+  recurrence: {
+    every: {
+      y: { one: "кашни ҫул", other: "{n} ҫултан пӗрре" },
+      M: { one: "кашни уйӑх", other: "{n} уйӑхран пӗрре" },
+      w: { one: "кашни эрне", other: "{n} эрнерен пӗрре" },
+      d: { one: "кашни кун", other: "{n} кунран пӗрре" },
+      h: { one: "кашни сехет", other: "{n} сехетрен пӗрре" },
+      m: { one: "кашни минут", other: "{n} минутран пӗрре" },
+      s: { one: "кашни ҫеккунт", other: "{n} ҫеккунтран пӗрре" },
+    },
+    weekday: "ӗҫ кунӗсенче",
+    on: "{days}",
+    in: "{months} уйӑхӗнче",
+    monthDay: "уйӑхӑн {days} кунӗнче",
+    yearDay: "ҫулталӑкӑн {days} кунӗнче",
+    weekNumber: "{weeks}-мӗш эрнере",
+    position: "вӗсенчен {positions}",
+    skipBackward: "е малтанхи пур кун, ҫав кун ҫук пулсан",
+    skipForward: "е ҫитес пур кун, ҫав кун ҫук пулсан",
+    at: "{times} сехетре",
+    atMinute: "{minutes}-мӗш минутра",
+    atSecond: "{seconds}-мӗш ҫеккунтра",
+    from: "{date} пуҫласа",
+    until: "{date} таран",
+    count: "{n} хутчен",
+    nth: "{ordinal} {day}",
+    last: "юлашки",
+    toLast: "вӗҫӗнчен {ordinal}",
+    weekStart: "эрне {day} пуҫланать",
+    extraDates: "{n} хушма кун",
+    exceptDates: "{n} кун кӑлармасӑр",
+    and: "",
+    ordinal: "{n}-мӗш",
+    order:
+      "{every} {on} {in} {monthDay} {yearDay} {weekNumber} {position} {skip} {at} {from} {until} {count} {weekStart} {extra} {except}",
+  },
+};

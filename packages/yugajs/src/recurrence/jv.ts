@@ -1,0 +1,30 @@
+import { type yuga } from "yugajs";
+
+export default <yuga.RecurrencePack>{
+  recurrence: {
+    every: "saben {unit}",
+    weekday: "saben dina kerja",
+    on: "ing dina {days}",
+    in: "ing sasi {months}",
+    monthDay: "ing {days} ing sasi",
+    yearDay: "ing {days} ing taun",
+    weekNumber: "ing minggu kaping {weeks}",
+    position: "ing urutan {positions}",
+    skipBackward: "utawa tanggal sing sah sadurunge yen ora ana",
+    skipForward: "utawa tanggal sing sah sabanjure yen ora ana",
+    at: "jam {times}",
+    atMinute: "ing menit kaping {minutes}",
+    atSecond: "ing detik kaping {seconds}",
+    from: "wiwit {date}",
+    until: "nganti {date}",
+    count: "{n} kali",
+    nth: "{day} {ordinal}",
+    last: { D: "dina pungkasan", other: "pungkasan" },
+    toLast: { D: "dina kaping {n} saka pungkasan", other: "kaping {n} saka pungkasan" },
+    weekStart: "minggu diwiwiti ing dina {day}",
+    extraDates: "kanthi {n} tanggal tambahan",
+    exceptDates: "ora kalebu {n} tanggal",
+    and: "",
+    ordinal: { D: "dina kaping {n}", other: "kaping {n}" },
+  },
+};

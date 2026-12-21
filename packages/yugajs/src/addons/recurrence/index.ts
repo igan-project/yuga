@@ -24,16 +24,17 @@ declare module "yugajs" {
      * A phrase with placeholders in braces (`"every {unit}"`), or a table of them to choose from.
      *
      * A table is keyed by what the phrase depends on, the first key that exists is taken and a
-     * table that results is chosen from again: a plural category of `Intl.PluralRules` (`one`, `two`,
-     * `few`, `many`, `other`), a unit's letter (`y`, `M`, `w`, `d`, `h`, `m`, `s`), a weekday's number
-     * (`"0"` is Sunday) or a count (`"2"`), whichever the word documents. `other` is the last choice.
+     * table that results is chosen from again: a plural category of `Intl.PluralRules` (`one`,
+     * `two`, `few`, `many`, `other`), a unit's letter (`y`, `M`, `w`, `d`, `h`, `m`, `s`), a
+     * weekday's number (`"0"` is Sunday) or a count (`"2"`), whichever the word documents. `other`
+     * is the last choice.
      */
     export type RecurrencePattern = string | { [key: string]: RecurrencePattern };
 
     /**
-     * The phrases `rule.humanize()` puts together, each a whole phrase with placeholders rather than
-     * single words, so a language can order them and inflect them its own way. A locale supplies the
-     * ones it has in its `recurrence`, English's are used for the rest. The packs of
+     * The phrases `rule.humanize()` puts together, each a whole phrase with placeholders rather
+     * than single words, so a language can order them and inflect them its own way. A locale
+     * supplies the ones it has in its `recurrence`, English's are used for the rest. The packs of
      * `yugajs/recurrence/*` (`import fr from "yugajs/recurrence/fr"; yuga.locale("fr", fr)`) hold
      * all of them for a language.
      *
@@ -42,10 +43,10 @@ declare module "yugajs" {
      */
     export interface RecurrenceWords {
       /**
-       * The frequency (`"every day"`, `"every 2 weeks"`). Placeholders: `{n}` the interval, `{unit}`
-       * the unit's noun with the count (`"2 weeks"`, `"week"` for 1). A table is keyed by the unit's
-       * letter (for words that agree with its gender: German's `"jeden Tag"`, `"jede Woche"`), then by
-       * the interval's plural category (`"alle {n} Wochen"`).
+       * The frequency (`"every day"`, `"every 2 weeks"`). Placeholders: `{n}` the interval,
+       * `{unit}` the unit's noun with the count (`"2 weeks"`, `"week"` for 1). A table is keyed by
+       * the unit's letter (for words that agree with its gender: German's `"jeden Tag"`, `"jede
+       * Woche"`), then by the interval (`"1"`) or its plural category (`"alle {n} Wochen"`).
        */
       every: RecurrencePattern;
       /**
@@ -145,9 +146,9 @@ declare module "yugajs" {
       and: string;
       /**
        * The ordinal of a day or position (`"{n}."` is German's), `{n}`. A table is keyed by the
-       * weekday's number or `"D"`, then by the plural category of an ordinal (`Intl.PluralRules` with
-       * `type: "ordinal"`: `"{n}st"` for `one` in English). The locale's `ordinal` is used when there
-       * is none.
+       * weekday's number or `"D"`, then by a number (`"#2"`) or the plural category of an ordinal
+       * (`Intl.PluralRules` with `type: "ordinal"`: `"{n}st"` for `one` in English). The locale's
+       * `ordinal` is used when there is none.
        */
       ordinal?: RecurrencePattern;
       /**
@@ -162,9 +163,10 @@ declare module "yugajs" {
       inMonths?: readonly string[];
       /**
        * The order of the phrases in the text, each a name in braces that is left out when the rule
-       * has none of it: `{every}`, `{on}`, `{in}`, `{monthDay}`, `{yearDay}`, `{weekNumber}`, `{skip}`,
-       * `{at}`, `{from}`, `{until}`, `{count}`, `{position}`, `{weekStart}`, `{extra}` and `{except}`
-       * (English's order is the default). The spaces around a phrase that is left out are collapsed.
+       * has none of it: `{every}`, `{on}`, `{in}`, `{monthDay}`, `{yearDay}`, `{weekNumber}`,
+       * `{skip}`, `{at}`, `{from}`, `{until}`, `{count}`, `{position}`, `{weekStart}`, `{extra}`
+       * and `{except}` (English's order is the default). The spaces around a phrase that is left
+       * out are collapsed.
        */
       order?: string;
     }

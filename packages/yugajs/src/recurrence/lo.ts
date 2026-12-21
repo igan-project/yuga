@@ -1,0 +1,30 @@
+import { type yuga } from "yugajs";
+
+export default <yuga.RecurrencePack>{
+  recurrence: {
+    every: "ທຸກ{unit}",
+    weekday: "ທຸກວັນເຮັດວຽກ (ວັນຈັນເຖິງວັນສຸກ)",
+    on: "ໃນ{days}",
+    in: "ໃນເດືອນ{months}",
+    monthDay: "ໃນ{days}ຂອງເດືອນ",
+    yearDay: "ໃນ{days}ຂອງປີ",
+    weekNumber: "ໃນອາທິດທີ {weeks}",
+    position: "ໃນລຳດັບ{positions}",
+    skipBackward: "ຫຼືວັນທີທີ່ຖືກຕ້ອງກ່ອນໜ້າ ຖ້າບໍ່ມີວັນທີນັ້ນ",
+    skipForward: "ຫຼືວັນທີທີ່ຖືກຕ້ອງຖັດໄປ ຖ້າບໍ່ມີວັນທີນັ້ນ",
+    at: "ເວລາ {times}",
+    atMinute: "ທີ່ນາທີທີ {minutes}",
+    atSecond: "ທີ່ວິນາທີທີ {seconds}",
+    from: "ເລີ່ມແຕ່ {date}",
+    until: "ຈົນເຖິງ {date}",
+    count: "{n} ຄັ້ງ",
+    nth: "{day}{ordinal}",
+    last: { D: "ວັນສຸດທ້າຍ", other: "ສຸດທ້າຍ" },
+    toLast: { D: "ວັນທີ {n} ຈາກທ້າຍ", other: "ທີ {n} ຈາກທ້າຍ" },
+    weekStart: "ອາທິດເລີ່ມຕົ້ນໃນ{day}",
+    extraDates: "ມີ {n} ວັນທີເພີ່ມເຕີມ",
+    exceptDates: "ຍົກເວັ້ນ {n} ວັນທີ",
+    and: "",
+    ordinal: { D: "ວັນທີ {n}", other: "ທີ {n}" },
+  },
+};

@@ -1,0 +1,40 @@
+import { type yuga } from "yugajs";
+
+export default <yuga.RecurrencePack>{
+  recurrence: {
+    every: {
+      y: { one: "her yıl", other: "{n} yılda bir" },
+      M: { one: "her ay", other: "{n} ayda bir" },
+      w: { one: "her hafta", other: "{n} haftada bir" },
+      d: { one: "her gün", other: "{n} günde bir" },
+      h: { one: "her saat", other: "{n} saatte bir" },
+      m: { one: "her dakika", other: "{n} dakikada bir" },
+      s: { one: "her saniye", other: "{n} saniyede bir" },
+    },
+    weekday: "hafta içi her gün",
+    on: "{days} günü",
+    in: "{months} aylarında",
+    monthDay: "{days} günü",
+    yearDay: "yılın {days} günü",
+    weekNumber: "yılın {weeks}. haftasında",
+    position: "{positions} sırada",
+    skipBackward: "ya da yoksa önceki geçerli tarihte",
+    skipForward: "ya da yoksa sonraki geçerli tarihte",
+    at: "saat {times}",
+    atMinute: "{minutes} dakikalarında",
+    atSecond: "{seconds} saniyelerinde",
+    from: "{date} tarihinden itibaren",
+    until: "{date} tarihine kadar",
+    count: "{n} kez",
+    nth: "{ordinal} {day}",
+    last: "son",
+    toLast: "sondan {ordinal}",
+    weekStart: "hafta {day} günü başlar",
+    extraDates: "{n} ek tarihle",
+    exceptDates: "{n} tarih hariç",
+    and: "",
+    ordinal: "{n}.",
+    order:
+      "{every} {in} {weekNumber} {monthDay} {yearDay} {position} {on} {skip} {at} {from} {until} {count} {weekStart} {extra} {except}",
+  },
+};

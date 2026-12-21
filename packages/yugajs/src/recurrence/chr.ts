@@ -1,0 +1,30 @@
+import { type yuga } from "yugajs";
+
+export default <yuga.RecurrencePack>{
+  recurrence: {
+    every: "ᏂᎦᎥ {unit}",
+    weekday: "ᏂᎦᎥ ᎤᎾᏙᏓᏉᏅᎯ–ᏧᎾᎩᎶᏍᏗ",
+    on: "{days}",
+    in: "{months}",
+    monthDay: "ᎢᎦ {days}",
+    yearDay: "ᎢᎦ {days}",
+    weekNumber: "ᏒᎾᏙᏓᏆᏍᏗ {weeks}",
+    position: "#{positions}",
+    skipBackward: "",
+    skipForward: "",
+    at: "{times}",
+    atMinute: "ᎢᏯᏔᏬᏍᏔᏅ {minutes}",
+    atSecond: "ᎠᏎᏢ {seconds}",
+    from: "{date}–",
+    until: "–{date}",
+    count: "×{n}",
+    nth: "{ordinal} {day}",
+    last: "ᎤᎵᏍᏆᏗᏍᏗ",
+    toLast: "-{n}",
+    weekStart: "",
+    extraDates: "+{n}",
+    exceptDates: "−{n}",
+    and: "",
+    ordinal: "{n}",
+  },
+};
