@@ -1,3 +1,6 @@
+import { bounds } from "@/addons/bounds/index.js";
+import { diff } from "@/addons/diff/index.js";
+import { locales } from "@/addons/locales/index.js";
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 import { yuga as base } from "@/index.js";
 import dayjs from "dayjs";
@@ -5,7 +8,7 @@ import timezone from "dayjs/plugin/timezone.js";
 import utc from "dayjs/plugin/utc.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const yuga = base.with(customParseFormat);
+const yuga = base.with(customParseFormat, diff, locales, bounds);
 
 dayjs.extend(utc);
 dayjs.extend(timezone);
@@ -38,14 +41,6 @@ const offsetZone = (minutes: number): string => {
 
   return `${minutes < 0 ? "-" : "+"}${String(Math.floor(absolute / 60)).padStart(2, "0")}:${String(absolute % 60).padStart(2, "0")}`;
 };
-
-/**
- * The name of the system's time zone at an instant, in `Intl`'s en-US.
- */
-const systemName = (value: string, timeZoneName: "short" | "long"): string | undefined =>
-  new Intl.DateTimeFormat("en-US", { timeZoneName })
-    .formatToParts(new Date(value))
-    .find(({ type }) => type === "timeZoneName")?.value;
 
 /**
  * The UTC and time zone API against Day.js's `utc` and `timezone` plugins, in the system's time
@@ -362,73 +357,6 @@ describe("UTC and time zones", () => {
       yuga.tz.setDefault(<never>1);
       expect(yuga(0).$z).toBe("Asia/Tokyo");
       yuga.tz.setDefault();
-    });
-  });
-
-  describe("offsetName(type?)", () => {
-    it.each([
-      ["2024-05-15T10:00:00Z", "America/New_York"],
-      ["2024-01-15T10:00:00Z", "America/New_York"],
-      ["2024-05-15T10:00:00Z", "Europe/Paris"],
-      ["2024-01-15T10:00:00Z", "Asia/Tokyo"],
-      ["2024-05-15T10:00:00Z", "Australia/Sydney"],
-      ["2024-05-15T10:00:00Z", "Asia/Kolkata"],
-    ])("should match Day.js for %s in %s", (value, zone) => {
-      const mine = yuga(value).tz(zone);
-      const theirs = dayjs(value).tz(zone);
-
-      expect(mine.offsetName()).toBe(theirs.offsetName());
-      expect(mine.offsetName("short")).toBe(theirs.offsetName("short"));
-      expect(mine.offsetName("long")).toBe(theirs.offsetName("long"));
-    });
-
-    it("should always match Intl, names can change without a transition", () => {
-      for (const zone of [
-        "Africa/Casablanca",
-        "America/Chihuahua",
-        "America/Adak",
-        "Europe/Dublin",
-      ]) {
-        for (let epoch = -1; epoch < 4e12; epoch += 1e11) {
-          for (const timeZoneName of ["short", "long"] as const) {
-            expect(yuga(epoch, { zone }).offsetName(timeZoneName)).toBe(
-              new Intl.DateTimeFormat("en-US", { timeZone: zone, timeZoneName })
-                .formatToParts(epoch)
-                .find(({ type }) => type === "timeZoneName")?.value
-            );
-          }
-        }
-      }
-    });
-
-    it("should name the system's time zone", () => {
-      expect(yuga("2024-05-15T10:00:00Z").offsetName()).toBe(
-        systemName("2024-05-15T10:00:00Z", "short")
-      );
-      expect(yuga("2024-01-15T10:00:00Z").offsetName("long")).toBe(
-        systemName("2024-01-15T10:00:00Z", "long")
-      );
-    });
-
-    it("should be in en-US whatever the locale", () => {
-      expect(yuga("2024-05-15T10:00:00Z", { locale: "fr" }).offsetName("long")).toBe(
-        systemName("2024-05-15T10:00:00Z", "long")
-      );
-      expect(
-        yuga.tz("2024-05-15T10:00:00Z", "America/New_York").locale("fr").offsetName("long")
-      ).toBe("Eastern Daylight Time");
-    });
-
-    it("should name UTC", () => {
-      expect(yuga("2024-05-15T10:00:00Z").utc().offsetName()).toBe("UTC");
-      expect(yuga("2024-05-15T10:00:00Z").utc().offsetName("long")).toBe(
-        "Coordinated Universal Time"
-      );
-    });
-
-    it("should be Invalid Date when invalid (Day.js throws)", () => {
-      expect(yuga(NaN).offsetName()).toBe("Invalid Date");
-      expect(yuga(NaN).offsetName("long")).toBe("Invalid Date");
     });
   });
 });

@@ -21,7 +21,12 @@ import {
 
 const entries = entryScripts();
 const scripts = distScripts();
-const dependents = scripts.filter((file) => file !== "dist/index.js");
+// NOTE: Not the chunk of core's internals, which is core's own code that the addons reading it share.
+const dependents = scripts.filter(
+  (file) =>
+    file !== "dist/index.js" &&
+    !/^dist\/(internal|text|date-text|manipulate|methods)-[0-9a-f]+\.js$/.test(file)
+);
 
 const edges = dependents.flatMap((file) =>
   importsOf(file).map((specifier) => ({ from: file.replace(/^dist\//, ""), specifier }))
@@ -54,7 +59,7 @@ const chunksOf = (from: string) =>
 
 describe("One copy of core", () => {
   it("should import core and other entries by their package subpath, or a chunk by its path", () => {
-    expect(entries).toHaveLength(1 + 32 + 1);
+    expect(entries).toHaveLength(1 + 42 + 1);
     expect(scripts).toContain("dist/addons/index.js");
 
     const specifiers = dependents.flatMap((file) =>
@@ -87,7 +92,7 @@ describe("One copy of core", () => {
     expect(chunks.length).toBeGreaterThan(0);
 
     for (const chunk of chunks) {
-      const importers = dependents.filter((file) =>
+      const importers = scripts.filter((file) =>
         importsOf(file).some(
           (specifier) => /^\.\.?\//.test(specifier) && resolved(file, specifier) === chunk
         )
@@ -121,38 +126,45 @@ describe("One copy of core", () => {
     expect(chunksOf("addons/advanced-format")).toEqual(["week-year"]);
     expect(chunksOf("addons/localized-format")).toEqual(["localized-format"]);
     expect(imports("addons/advanced-format")).not.toContain("yugajs/helpers");
-    expect(imports("addons/duration-format")).toEqual(["yugajs/addons/duration"]);
+    expect(imports("addons/duration-format").toSorted()).toEqual([
+      "yugajs/addons/duration",
+      "yugajs/addons/locales",
+    ]);
     // NOTE: And doesn't copy it, the duration's methods stay in its own file.
     expect(read("dist/addons/duration-format/index.js")).not.toMatch(/humanize|asMilliseconds/);
     expect(imports("addons/interval")).toContain("yugajs/addons/duration");
     // NOTE: And doesn't copy it, the duration's methods stay in its own file.
     expect(read("dist/addons/interval/index.js")).not.toMatch(/humanize|asMilliseconds/);
     // NOTE: The addons import the helpers they share, not each other.
-    for (const name of [
-      "calendar",
-      "localized-format",
-      "relative-time",
-      "weeks",
-      "advanced-format",
-    ])
+    for (const name of ["locales", "diff", "zone-names"])
       expect(imports(`addons/${name}`).filter((specifier) => /addons\//.test(specifier))).toEqual(
         []
       );
+    // NOTE: Except the `format` they format with, the helpers they share stay chunks.
+    for (const name of ["calendar", "localized-format"])
+      expect(imports(`addons/${name}`).filter((specifier) => /addons\//.test(specifier))).toEqual([
+        "yugajs/addons/format",
+      ]);
+    expect(imports("addons/weeks").toSorted()).toEqual([
+      "yugajs/addons/format",
+      "yugajs/addons/setters",
+    ]);
+    // NOTE: Except the addon they read: `diff` and the time zone names.
+    expect(imports("addons/relative-time")).toContain("yugajs/addons/diff");
+    expect(imports("addons/advanced-format")).toContain("yugajs/addons/zone-names");
   });
 
   it("should not inline core's code", () => {
-    const core = read("dist/index.js");
+    // NOTE: Core is its entry and the chunk of internals it shares with the addons that read them
+    // (`bounds`, `rfc2822`, `lenient-parse`).
+    const core = closureOf("dist/index.js")
+      .map((file) => read(file))
+      .join("\n");
     const normalized = normalize(core);
     // NOTE: Strings only core has (the marker of an instance, what its `util.inspect` hook prints, the
     // UTC ids and the Temporal calls of its time zone cache). The hook's key isn't one, the addons'
     // classes have hooks of their own.
-    const markers = [
-      "$isYugaClass",
-      "Yuga<",
-      "Etc\\/)?(UTC|UCT",
-      "getTimeZoneTransition",
-      "YYYY-MM-DDTHH:mm:ss.SSSZ",
-    ];
+    const markers = ["$isYugaClass", "Yuga<", "Etc\\/)?(UTC|UCT", "getTimeZoneTransition"];
 
     for (const marker of markers) expect(core, `${marker}`).toContain(marker);
 
@@ -166,11 +178,16 @@ describe("One copy of core", () => {
     for (const file of dependents) {
       const source = read(file);
 
-      for (const marker of markers) expect(source, `${file} has ${marker}`).not.toContain(marker);
+      // NOTE: The bounds of a unit shorter than a day read the transitions of Temporal's time zone.
+      for (const marker of markers.filter(
+        (name) => !(name === "getTimeZoneTransition" && file.startsWith("dist/bounds-"))
+      ))
+        expect(source, `${file} has ${marker}`).not.toContain(marker);
 
       // NOTE: Nor any stretch of core's code, a copy of its parser or formatter, whatever the minifier
       // named the variables of each. Windows of 80 characters, every 8 of them.
-      const code = normalize(source);
+      // NOTE: Without the import lists, two files that read the same internals import the same names.
+      const code = normalize(source.replaceAll(/import\{[^}]*\}from"[^"]*";?/g, ""));
 
       for (let index = 0; index + 80 <= code.length; index += 8) {
         const window = code.slice(index, index + 80);

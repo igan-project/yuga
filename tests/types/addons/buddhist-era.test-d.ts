@@ -2,7 +2,7 @@ import { expectTypeOf, test } from "vitest";
 import { yuga } from "yugajs";
 import { buddhistEra } from "yugajs/addons/buddhist-era";
 
-const extension: yuga.Addon<undefined, "buddhistEra"> = buddhistEra;
+const extension: yuga.Addon<undefined, "buddhistEra" | "format" | "locales"> = buddhistEra;
 
 const factory = yuga.with(buddhistEra);
 

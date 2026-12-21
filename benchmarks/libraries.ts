@@ -64,23 +64,26 @@ export const fixtures: {
 /**
  * A date as an instance of each library with instances: yugajs, Day.js, luxon and Moment.js.
  */
-type Instances = [Yuga, Dayjs, DateTime, Moment];
+type Instances<Y = Yuga> = [Y, Dayjs, DateTime, Moment];
 
 /**
  * Each library's instance of a date, in the system's time zone, built once by a benchmark file
  * outside of its benchmarked functions.
  */
-export const instances = (value: Date): Instances => [
-  yuga(value),
-  dayjs(value),
-  DateTime.fromJSDate(value),
-  moment(value),
-];
+export const instances = <Y = Yuga>(
+  value: Date,
+  factory: (value: Date) => Y = yuga as unknown as (value: Date) => Y
+): Instances<Y> => [factory(value), dayjs(value), DateTime.fromJSDate(value), moment(value)];
 
 /**
  * Each library's instance in UTC, from `instances` (Day.js needs its `utc` plugin).
  */
-export const inUTC = ([yugaDate, dayjsDate, luxonDate, momentDate]: Instances): Instances => [
+export const inUTC = <Y extends { utc(): Y }>([
+  yugaDate,
+  dayjsDate,
+  luxonDate,
+  momentDate,
+]: Instances<Y>): Instances<Y> => [
   yugaDate.utc(),
   dayjsDate.utc(),
   luxonDate.toUTC(),
@@ -90,8 +93,11 @@ export const inUTC = ([yugaDate, dayjsDate, luxonDate, momentDate]: Instances): 
 /**
  * Each library's instance in French, from `instances`.
  */
-export const inFrench = ([yugaDate, dayjsDate, luxonDate, momentDate]: Instances): Instances => [
-  yugaDate.locale("fr"),
+export const inFrench = <Y>(
+  [, dayjsDate, luxonDate, momentDate]: Instances<Y>,
+  yugaFrench: Y
+): Instances<Y> => [
+  yugaFrench,
   dayjsDate.locale("fr"),
   luxonDate.setLocale("fr"),
   momentDate.clone().locale("fr"),

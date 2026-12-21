@@ -1,4 +1,5 @@
-import { yuga } from "@/index.js";
+import { lenientParse } from "@/addons/lenient-parse/index.js";
+import { yuga as base } from "@/index.js";
 import { describe, expect, it } from "vitest";
 
 // NOTE: The expected values are built with `Date.UTC`, not by parsing: the engines differ on these.
@@ -32,6 +33,8 @@ describe("fractions in UTC or with an offset", () => {
     expect(yuga(value).$e).toBe(expected);
   });
 });
+
+const yuga = base.with(lenientParse);
 
 describe("strings with dots", () => {
   it.each([

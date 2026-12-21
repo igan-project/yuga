@@ -1,8 +1,12 @@
-import { yuga } from "@/index.js";
+import { setters } from "@/addons/setters/index.js";
+import { format } from "@/addons/format/index.js";
+import { yuga as base } from "@/index.js";
 import { fromWall, type Wall } from "@/internal.js";
 import { test } from "@fast-check/vitest";
 import * as fc from "fast-check";
 import { describe, expect, it, vi } from "vitest";
+
+const yuga = base.with(format, setters);
 
 // NOTE: `set` across a change of offset resolves the new wall clock with the offset windows around
 // it rather than Temporal (see `fromWall`). These properties compare it with Temporal: `with` (the

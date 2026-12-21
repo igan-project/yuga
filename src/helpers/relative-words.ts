@@ -1,4 +1,6 @@
-import { yuga } from "yugajs";
+import type { yuga } from "yugajs";
+import { intlName } from "../addons/locales/intl-name.js";
+import { en, locales } from "../addons/locales/registry.js";
 
 /**
  * A word of a locale's `relativeTime`, `%d` is the count. A function gets the count,
@@ -175,7 +177,7 @@ const intlUnits: Record<string, Intl.RelativeTimeFormatUnit> = {
 };
 
 // NOTE: perf, building `Intl` formatters is slow, they're built on first use and cached.
-// NOTE: Bounded by the names of the registered locales (core builds at most 512 out of `Intl`).
+// NOTE: Bounded by the names of the registered locales (the `locales` addon builds at most 512 out of `Intl`).
 const cache: Record<string, Intl.RelativeTimeFormat | Intl.NumberFormat | string> =
   Object.create(null);
 
@@ -189,7 +191,7 @@ const cache: Record<string, Intl.RelativeTimeFormat | Intl.NumberFormat | string
 export const intlNameOf = (name: string): string =>
   // NOTE: A locale registered without a name (or with one that isn't a string) is English.
   typeof name === "string"
-    ? <string>(cache[`i ${name}`] ??= yuga.$.intlName(name, Intl.RelativeTimeFormat))
+    ? <string>(cache[`i ${name}`] ??= intlName(name, Intl.RelativeTimeFormat))
     : "en";
 
 /**
@@ -362,7 +364,7 @@ export const unitWords = (
   options: RelativeTimeConfig = {}
 ): string =>
   phrase(
-    yuga.locales[localeName] ?? yuga.en,
+    locales[localeName] ?? en,
     key,
     count,
     isFuture,
@@ -393,7 +395,7 @@ export const relativeWords = (
   config?: RelativeTimeConfig,
   options: RelativeTimeConfig = {}
 ): string => {
-  const locale = yuga.locales[localeName] ?? yuga.en;
+  const locale = locales[localeName] ?? en;
   const thresholds =
     thresholdsOf(config?.thresholds, locale) ??
     thresholdsOf(options.thresholds, locale) ??

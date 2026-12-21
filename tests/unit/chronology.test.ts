@@ -1,6 +1,11 @@
+import { zoneNames } from "@/addons/zone-names/index.js";
+import { get } from "@/addons/get/index.js";
+import { setters } from "@/addons/setters/index.js";
 // cspell:ignore rgsa Pago אייר
+import { bounds } from "@/addons/bounds/index.js";
 import { chronology } from "@/addons/chronology/index.js";
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
+import { diff } from "@/addons/diff/index.js";
 import { dayOfYear } from "@/addons/day-of-year/index.js";
 import { isLeapYear } from "@/addons/is-leap-year/index.js";
 import { localizedFormat } from "@/addons/localized-format/index.js";
@@ -19,13 +24,18 @@ import * as arb from "./arbitraries.js";
 import { checkRatio, stubSystemZone, useDateBackedZone, useSystemZone } from "./helpers.js";
 
 const yuga = base.with(
+  bounds,
   dayOfYear,
   isLeapYear,
   localizedFormat,
   customParseFormat,
   chronology,
   relativeTime,
-  preciseDiff
+  preciseDiff,
+  diff,
+  get,
+  setters,
+  zoneNames
 );
 
 dayjs.extend(jalaliday);
@@ -50,7 +60,9 @@ const load = async () => {
   const { yuga: fresh } = await import("@/index.js");
   const { chronology: extension } = await import("@/addons/chronology/index.js");
 
-  return fresh.with(extension);
+  const { setters: setter } = await import("@/addons/setters/index.js");
+
+  return fresh.with(extension, setter);
 };
 
 /**
@@ -1889,8 +1901,9 @@ describe("Never throws", () => {
     vi.resetModules();
 
     const { yuga: core } = await import("@/index.js");
+    const { diff: diffAddon } = await import("@/addons/diff/index.js");
     const { chronology: extension } = await import("@/addons/chronology/index.js");
-    const fresh = core.with(extension);
+    const fresh = core.with(extension, diffAddon, setters);
 
     Temporal.PlainDate = throwing;
 

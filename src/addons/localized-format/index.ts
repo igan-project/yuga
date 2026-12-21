@@ -1,4 +1,5 @@
 import { defineAddon, type yuga, type Addon } from "yugajs";
+import { format as formatAddon } from "yugajs/addons/format";
 
 import { templateFor } from "../../helpers/localized-format.js";
 
@@ -36,6 +37,8 @@ const expanded = new WeakMap<yuga.Locale, Map<string, string>>();
 
 const REGEX_TOKEN = /(\[[^\]]{1,256}])|(LTS?|l{1,4}|L{1,4})/g;
 
+type Id = "localizedFormat" | "format" | "locales";
+
 /**
  * Day.js's `localizedFormat`: the `LT`, `LTS`, `L`, `LL`, `LLL` and `LLLL` tokens, and their short
  * forms (`l`, `ll`, `lll`, `llll`), in formatting and parsing.
@@ -53,41 +56,41 @@ const REGEX_TOKEN = /(\[[^\]]{1,256}])|(LTS?|l{1,4}|L{1,4})/g;
  * yuga("2024-05-15T10:20").format("LLL"); // "May 15, 2024 10:20 AM"
  * ```
  */
-export const localizedFormat: Addon<undefined, "localizedFormat"> = defineAddon<
-  undefined,
-  "localizedFormat"
->((_, __, { $ }) => {
-  ["LT", "LTS", "L", "LL", "LLL", "LLLL", "l", "ll", "lll", "llll"].forEach((token) =>
-    $.formatToken(token, (instance, locale, format) =>
-      format(instance, templateFor(locale, token), locale)
-    )
-  );
+export const localizedFormat: Addon<undefined, Id> = defineAddon<undefined, Id>(
+  (_, __, { $ }) => {
+    ["LT", "LTS", "L", "LL", "LLL", "LLLL", "l", "ll", "lll", "llll"].forEach((token) =>
+      $.formatToken(token, (instance, locale, format) =>
+        format(instance, templateFor(locale, token), locale)
+      )
+    );
 
-  // NOTE: Composes with the hooks of other addons (`hook`): it expands the format the one set
-  // before returns. Most formats have no localized token, they skip the locale.
-  $.hook("parseFormat", (previous) => (format, config) => {
-    format = previous?.(format, config) ?? format;
+    // NOTE: Composes with the hooks of other addons (`hook`): it expands the format the one set
+    // before returns. Most formats have no localized token, they skip the locale.
+    $.hook("parseFormat", (previous) => (format, config) => {
+      format = previous?.(format, config) ?? format;
 
-    if (!/l/i.test(format)) return format;
+      if (!/l/i.test(format)) return format;
 
-    const locale = $.localeOf(config);
-    let formats = expanded.get(locale);
+      const locale = $.localeOf(config);
+      let formats = expanded.get(locale);
 
-    if (!formats) expanded.set(locale, (formats = new Map()));
+      if (!formats) expanded.set(locale, (formats = new Map()));
 
-    let result = formats.get(format);
+      let result = formats.get(format);
 
-    if (result === undefined) {
-      if (formats.size > 255) formats.clear();
+      if (result === undefined) {
+        if (formats.size > 255) formats.clear();
 
-      formats.set(
-        format,
-        (result = format.replace(REGEX_TOKEN, (token, text?: string) =>
-          text ? token : templateFor(locale, token)
-        ))
-      );
-    }
+        formats.set(
+          format,
+          (result = format.replace(REGEX_TOKEN, (token, text?: string) =>
+            text ? token : templateFor(locale, token)
+          ))
+        );
+      }
 
-    return result;
-  });
-});
+      return result;
+    });
+  },
+  [formatAddon]
+);

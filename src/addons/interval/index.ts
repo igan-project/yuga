@@ -1,5 +1,9 @@
 import { defineAddon, type yuga as yugaType, type Addon } from "yugajs";
+import { bounds as boundsAddon } from "yugajs/addons/bounds";
+import { diff } from "yugajs/addons/diff";
 import { duration } from "yugajs/addons/duration";
+import { format as formatAddon } from "yugajs/addons/format";
+import { intlName } from "../locales/intl-name.js";
 
 declare module "yugajs" {
   export namespace yuga {
@@ -306,7 +310,7 @@ declare module "yugajs" {
 }
 
 // NOTE: The ids of a factory with the addon: its own, and `duration` that it installs.
-type Id = "interval" | "duration";
+type Id = "interval" | "duration" | "diff" | "bounds" | "format" | "locales" | "setters";
 
 type Factory = yugaType.Factory<Id>;
 
@@ -333,8 +337,8 @@ const at = ({ $z, $l, $k, constructor }: yugaType.Yuga<Id>, epoch: number): yuga
  * else) is moved into it, so what an interval stores always belongs to the factory that made it.
  */
 const instanceOf = (value: unknown, factory: Factory): yugaType.Yuga<Id> =>
-  factory.isYuga(value) && factoryOf(value) === factory
-    ? value
+  factory.isYuga(value) && factoryOf(<yugaType.Yuga<Id>>value) === factory
+    ? <yugaType.Yuga<Id>>value
     : factory(<yugaType.Parsable<Id>>value);
 
 /**
@@ -1050,7 +1054,7 @@ const formatter = (
   let format = key === undefined ? undefined : formats.get(key);
 
   if (!format) {
-    format = new Intl.DateTimeFormat(factory.$.intlName($l), settings);
+    format = new Intl.DateTimeFormat(intlName($l), settings);
 
     if (key !== undefined) {
       if (formats.size > 999) formats.clear();
@@ -1175,7 +1179,7 @@ const wire = (rule: object, factory: Factory): void => {
 
         const next = days ? instance.add(days, "d") : instance;
         // NOTE: The default window of an all-day occurrence ends at the start of a day.
-        const shifted = (set ? next : next.startOf("day")).$e;
+        const shifted = (set ? next : (<yugaType.Yuga<Id>>next).startOf("day")).$e;
         // NOTE: Not past the latest date, the end of a long duration is the end of time.
         const finish = Math.min(
           (shifted === shifted ? shifted : instance.$e + days * day) + ms,
@@ -1184,8 +1188,9 @@ const wire = (rule: object, factory: Factory): void => {
 
         if (
           finish >= least &&
-          result.push(new Interval(instance, at(instance, finish))) >=
-            this.options.maximumOccurrences
+          result.push(
+            new Interval(<yugaType.Yuga<Id>>instance, at(<yugaType.Yuga<Id>>instance, finish))
+          ) >= this.options.maximumOccurrences
         ) {
           break;
         }
@@ -1210,10 +1215,7 @@ const wire = (rule: object, factory: Factory): void => {
  * addon (`yugajs/addons/recurrence`) installed too, in either order, a rule has `intervals()` and
  * takes an interval as the range of `between()`.
  */
-export const interval: Addon<undefined, "interval" | "duration"> = defineAddon<
-  undefined,
-  "interval" | "duration"
->(
+export const interval: Addon<undefined, Id> = defineAddon<undefined, Id>(
   (_, __, yuga) => {
     yuga.interval = Object.assign(
       (start: unknown, end?: unknown): Interval =>
@@ -1242,5 +1244,5 @@ export const interval: Addon<undefined, "interval" | "duration"> = defineAddon<
 
     if (rule) wire(rule, yuga);
   },
-  [duration]
+  [duration, diff, boundsAddon, formatAddon]
 );

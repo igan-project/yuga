@@ -1,8 +1,12 @@
+import { format as formatAddon } from "yugajs/addons/format";
+import { get } from "yugajs/addons/get";
+import { zoneNames } from "yugajs/addons/zone-names";
 import { describe, test } from "vitest";
 import { batch, compare, dateFns, fixtures, inFrench, instances, libraries } from "./libraries.js";
 import { jsJoda, jsJodaInstance } from "./js-joda.js";
 
-const { yuga, DateTime, dayjs, moment } = libraries;
+const { yuga: base, DateTime, dayjs, moment } = libraries;
+const yuga = base.with(formatAddon, get, zoneNames);
 const { format, fr, getTime, getUnixTime, toDate } = dateFns;
 const { date } = fixtures;
 const { DateTimeFormatter, Instant, Locale, ZoneId, ZonedDateTime, convert } = jsJoda;
@@ -14,7 +18,7 @@ const ofPattern = (pattern: string, locale = Locale.US) =>
 // `utc`, `timezone`) are in `display-plugins.bench.ts`: a plugin wraps `format`, it would slow the
 // Day.js cases of this whole file.
 describe("Display", () => {
-  const dates = instances(date);
+  const dates = instances(date, yuga);
   const [yugaDate, dayjsDate, luxonDate, momentDate] = dates;
   const timestamp = +date;
   // NOTE: `xxx` is the offset as `+00:00` (yugajs's in the system's time zone, even at UTC).
@@ -66,7 +70,10 @@ describe("Display", () => {
   test(
     "format names in a locale (fr)",
     (() => {
-      const [yugaFrench, dayjsFrench, luxonFrench, momentFrench] = inFrench(dates);
+      const [yugaFrench, dayjsFrench, luxonFrench, momentFrench] = inFrench(
+        dates,
+        dates[0].locale("fr")
+      );
       const frenchFormatter = ofPattern("EEEE d MMMM yyyy", Locale.FRENCH);
 
       return compare({

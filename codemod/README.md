@@ -17,8 +17,9 @@ node codemod/src/cli.ts <paths...> [--module <path>] [--dry]
 Commit first: files are rewritten in place. `--dry` writes nothing and shows what would change.
 
 `--module <path>` (`-m`) chooses where the configured module is written, see below. Without it the
-module is `yuga.ts` next to the first `dayjs.extend` call the codemod finds (files in path order),
-or `yuga.js` when that file is JavaScript. A module that exists with other content stops the run
+module is `yuga.ts` next to the first `dayjs.extend` call the codemod finds (the shallowest file, then
+by name; a locale import or a method that needs an addon doesn't count), or, with no `extend` at
+all, next to the shallowest file that uses Day.js, or `yuga.js` when that file is JavaScript. A module that exists with other content stops the run
 before anything changes, choose another path.
 
 ### The configured module
@@ -30,9 +31,24 @@ imports it:
 ```ts
 // src/yuga.ts, generated
 import { yuga as base } from "yugajs";
-import { duration, inputs, relativeTime } from "yugajs/addons";
+import {
+  bounds,
+  diff,
+  duration,
+  format,
+  get,
+  inputs,
+  lenientParse,
+  relativeTime,
+  rfc2822,
+  setters,
+  zoneNames,
+} from "yugajs/addons";
 
-export const yuga = base.with(duration, inputs).with(relativeTime, { thresholds: [] });
+export const yuga = base
+  .with(diff, bounds, format, get, lenientParse, rfc2822, setters, zoneNames, duration, inputs)
+  .with([relativeTime, { thresholds: [] }]);
+export type Yuga = ReturnType<typeof yuga>;
 ```
 
 - The `extend` calls of every file, in order, become the module: the addons once each (the three
@@ -42,14 +58,20 @@ export const yuga = base.with(duration, inputs).with(relativeTime, { thresholds:
   with a path computed per file (`./yuga`, `../yuga`). A TypeScript module is imported without
   the extension, a `.js` one with it (Node.js ESM needs it), a `.mts` one as `.mjs` and a `.cts`
   one as `.cjs`. A `.js`, `.cjs` or `.mjs` file imports a `.ts` module as `./yuga.js`. Across
-  Windows drives the path is absolute, with a TODO. Types still come from `yugajs`.
+  Windows drives the path is absolute, with a TODO. The `Dayjs` type becomes the module's `Yuga`
+  (`export type Yuga = ReturnType<typeof yuga>`, a `@typedef` in a `.js` module): core's own type
+  has none of the addons' methods. The other types (`ConfigType`, `Duration`…) come from `yugajs`.
 - An `extend` in a block (a condition, a function) is unconditional in the module, with a
   `TODO(yuga)` where it was.
 - An unsupported, unofficial or custom plugin can't be moved, the module gets a `// TODO(yuga):`
   line for it and the file a TODO.
-- With no `extend` anywhere and no `--module`, there is no module and files import `yuga` from
-  `yugajs`. With `--module` the module is always written (`export const yuga = base;` for no
-  addons).
+- Every project that uses Day.js gets a module, even with no `extend` (next to the first file that
+  uses Day.js, or at `--module`). It always installs the addons that cover Day.js's core API, which
+  is addons in yugajs: `diff`, `bounds` (`startOf`, `endOf`, `isBefore`...), `format` (it installs
+  `locales`, so a locale switched by a tag needs nothing more), `get`, `lenientParse`
+  (`2024/05/15` and the other loose forms), `rfc2822`, `setters` (`set`, `hour(5)`) and `zoneNames`
+  (the zone's name in `toString`, `toUTCString`, `offsetName`). They are listed first, then the addons of the `extend`
+  calls.
 - A config is copied as written: if it uses a local variable, the module has to import it.
 
 The codemod is a [jscodeshift](https://github.com/facebook/jscodeshift) transform (`src/transform.ts`,

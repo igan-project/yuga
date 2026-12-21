@@ -1,12 +1,17 @@
+import { setters } from "@/addons/setters/index.js";
+import { bounds } from "@/addons/bounds/index.js";
+import { format as formatAddon } from "@/addons/format/index.js";
+import { locales } from "@/addons/locales/index.js";
 import { inputs } from "@/addons/inputs/index.js";
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 import { iso } from "@/addons/iso/index.js";
+import { lenientParse } from "@/addons/lenient-parse/index.js";
 import { localizedFormat } from "@/addons/localized-format/index.js";
 import { preParsePostFormat } from "@/addons/pre-parse-post-format/index.js";
 import { defineAddon, yuga as root, type Addon, type yuga as yugaType } from "@/index.js";
 
 import { duration } from "@/addons/duration/index.js";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const names = [
   "inputs",
@@ -26,7 +31,14 @@ const addons = {
   customParseFormat,
 };
 
-type Ids = "inputs" | "duration" | "preParsePostFormat";
+type Ids =
+  | "inputs"
+  | "duration"
+  | "preParsePostFormat"
+  | "bounds"
+  | "format"
+  | "locales"
+  | "setters";
 let yuga = <yugaType.Factory<Ids>>(<unknown>root);
 
 /**
@@ -42,6 +54,11 @@ const install = (order: readonly Name[]): void => {
   // NOTE: Always a new factory, so the hooks a test sets are its own.
   yuga = <yugaType.Factory<Ids>>(<unknown>root.with(
     defineAddon<undefined>(() => {}),
+    bounds,
+    formatAddon,
+    locales,
+    lenientParse,
+    setters,
     ...order.map((name) => addons[name])
   ));
 };
@@ -128,7 +145,27 @@ describe("core hooks", () => {
     ).toBe(0);
   });
 
-  it("should read a value whose class has a handler without parse as Date does", () => {
+  it("should read a value whose handler throws as invalid", () => {
+    class Foo {
+      valueOf() {
+        return 5000;
+      }
+    }
+
+    yuga.$.handlers.set(Foo, {
+      parse: () => {
+        throw new Error("boom");
+      },
+    });
+
+    try {
+      expect(yuga(<never>new Foo()).isValid()).toBe(false);
+    } finally {
+      yuga.$.handlers.delete(Foo);
+    }
+  });
+
+  it("should read a value whose class has a handler without parse as invalid", () => {
     class Foo {
       valueOf() {
         return 5000;
@@ -138,7 +175,7 @@ describe("core hooks", () => {
     yuga.$.handlers.set(Foo, { add: (instance) => instance });
 
     try {
-      expect(yuga(<never>new Foo()).valueOf()).toBe(5000);
+      expect(yuga(<never>new Foo()).isValid()).toBe(false);
     } finally {
       yuga.$.handlers.delete(Foo);
     }
@@ -226,7 +263,8 @@ describe("core hooks", () => {
     }
 
     const handler = vi.fn<(instance: yugaType.Yuga, time: Time) => yugaType.Yuga>(
-      (instance, time) => instance.set("hour", time.hour).set("minute", time.minute)
+      (instance, time) =>
+        (<yugaType.Yuga<"setters">>instance).set("hour", time.hour).set("minute", time.minute)
     );
     const instance = yuga("2024-05-15T10:20:30");
     const time = new Time(7, 45);
@@ -297,7 +335,7 @@ describe("core hooks", () => {
     expect(yuga.$.parseFormatted).toBeUndefined();
     expect(yuga.$.parseTokens).toBeUndefined();
     expect(yuga("05/15/2024", "MM/DD/YYYY").isValid()).toBe(false);
-    expect(yuga([2024, 4, 15]).valueOf()).toBe(new Date(<never>[2024, 4, 15]).getTime());
+    expect(yuga([2024, 4, 15]).isValid()).toBe(false);
     expect(yuga(<never>{ year: 2024 }).isValid()).toBe(false);
     expect(instance.add(<never>{ days: 1 }).isValid()).toBe(false);
     expect(instance.add(<never>"2", "day").valueOf()).toBe(instance.add(2, "day").valueOf());
@@ -370,6 +408,9 @@ const short = (): void =>
 
 describe("yuga.$.hook", () => {
   const seen: unknown[] = [];
+
+  // NOTE: Each test starts on a new factory with the default addons, in any order of the tests.
+  beforeEach(() => install([]));
 
   /**
    * An addon of the test's own that reads `"tokyo <date>"` as a date in Tokyo, with both of the

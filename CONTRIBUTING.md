@@ -1,6 +1,6 @@
 # Contributing to yuga
 
-Thanks for helping. yuga is a modern date and time API on the native `Temporal` API, with a Day.js-compatible core; most work is a bug fix, a Day.js difference, or an addon.
+Thanks for helping. yuga is a modern date and time API on the native `Temporal` API, with a Day.js-compatible API; most work is a bug fix, a Day.js difference, or an addon.
 
 ## Setup
 
@@ -44,7 +44,7 @@ For words that a changeset can't carry, such as an intro paragraph or `### Break
 
 Everything beyond core is an addon, an optional import so core stays small. Every addon is a folder of `src/addons/<name>/` with an `index.ts`, imported from `yugajs/addons/<name>` (or by name from `yugajs/addons`, which lists them all). It is made with `defineAddon` and installed with `yuga.with`, which returns a new factory (`const yuga = base.with(a, b)`). An addon adds to the instance class (new methods on `yuga()` values, like `isToday`), to the factory (functions on `yuga` itself, like `duration` or `recurrence`), or both.
 
-Where Day.js has a plugin for it, match its behaviour. Put something in core only if most users need it. Each one has a budget in `tests/bundle/size-budgets.json`, and its exported names (and those of its types) are in `src/addons/index.ts`, unique across addons. Code that addons share lives in `src/helpers/` (`yugajs/helpers`, public API too): an addon imports it from there, and imports another addon only when it depends on it.
+Where Day.js has a plugin for it, match its behaviour. Put something in core only if almost every addon would have to depend on it (core is the engine: zones, fields, ISO parsing, add, getters); anything else is an addon, and an addon that uses another lists it in `dependencies`. Each one has a budget in `tests/bundle/size-budgets.json`, and its exported names (and those of its types) are in `src/addons/index.ts`, unique across addons. Code that addons share lives in `src/helpers/` (`yugajs/helpers`, public API too): an addon imports it from there, and imports another addon only when it depends on it.
 
 ## Project rules
 

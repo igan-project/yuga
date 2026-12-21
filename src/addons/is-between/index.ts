@@ -1,4 +1,5 @@
 import { defineAddon, type yuga as yugaType, type Addon } from "yugajs";
+import { bounds } from "yugajs/addons/bounds";
 
 declare module "yugajs" {
   export namespace yuga {
@@ -25,25 +26,28 @@ declare module "yugajs" {
   }
 }
 
+// NOTE: The ids of a factory with the addon: its own, and `bounds` that it installs.
+type Id = "isBetween" | "bounds";
+
 /**
  * Day.js's `isBetween` plugin.
  */
-export const isBetween: Addon<undefined, "isBetween"> = defineAddon<undefined, "isBetween">(
+export const isBetween: Addon<undefined, Id> = defineAddon<undefined, Id>(
   (_, Class, { $ }) => {
     // NOTE: The same as Day.js's `isBetween`: `(` is "after / before" the bound, `[` is "not before /
     // not after" (so the bound itself counts, and `NaN` passes as in Day.js). The bounds are parsed
     // once (as epochs, the way `isBefore` reads them: strings in the default time zone) and tried in
     // both orders, the result doesn't depend on which one is lower.
     Class.prototype.isBetween = function (
-      this: yugaType.Yuga<"isBetween">,
-      a: yugaType.Parsable<"isBetween">,
-      b: yugaType.Parsable<"isBetween">,
+      this: yugaType.Yuga<Id>,
+      a: yugaType.Parsable<Id>,
+      b: yugaType.Parsable<Id>,
       unit?: yugaType.Unit | "isoWeek",
       inclusivity: string = "()"
     ) {
-      const above = (x: yugaType.Parsable<"isBetween">, open: boolean) =>
+      const above = (x: yugaType.Parsable<Id>, open: boolean) =>
         open ? this.isAfter(x, unit) : !this.isBefore(x, unit);
-      const below = (x: yugaType.Parsable<"isBetween">, open: boolean) =>
+      const below = (x: yugaType.Parsable<Id>, open: boolean) =>
         open ? this.isBefore(x, unit) : !this.isAfter(x, unit);
       const from = $.epoch(a);
       const to = $.epoch(b);
@@ -61,5 +65,6 @@ export const isBetween: Addon<undefined, "isBetween"> = defineAddon<undefined, "
           (below(from, openFrom) && above(to, openTo)))
       );
     };
-  }
+  },
+  [bounds]
 );

@@ -1,3 +1,8 @@
+import { setters } from "@/addons/setters/index.js";
+import { get } from "@/addons/get/index.js";
+import { bounds } from "@/addons/bounds/index.js";
+import { diff } from "@/addons/diff/index.js";
+import { locales } from "@/addons/locales/index.js";
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 import { inputs } from "@/addons/inputs/index.js";
 import { type yuga as Types, yuga as base } from "@/index.js";
@@ -13,7 +18,7 @@ import { describe, expect, it } from "vitest";
 import * as arb from "./arbitraries.js";
 import { useSystemZone } from "./helpers.js";
 
-const yuga = base.with(customParseFormat, inputs);
+const yuga = base.with(bounds, customParseFormat, inputs, diff, locales, get, setters);
 
 dayjs.extend(isoWeek);
 dayjs.extend(quarterOfYear);
@@ -44,7 +49,7 @@ const zones = [undefined, "UTC", "Europe/Berlin"] as const;
 /**
  * An instance at an epoch in a time zone.
  */
-const instanceAt = (epoch: number, zone: (typeof zones)[number]): Types.Yuga =>
+const instanceAt = (epoch: number, zone: (typeof zones)[number]): Types.Yuga<"get" | "setters"> =>
   zone === undefined
     ? yuga(epoch)
     : zone === "UTC"
@@ -721,6 +726,17 @@ describe("ISO weeks and quarters (Moment.js)", () => {
       const instance = yuga(epoch).date(15);
       // NOTE: Moment.js is mutable, every setter starts from a new object.
       const expected = moment(epoch).date(15).quarter(value);
+
+      // NOTE: A wall clock repeated by a DST fall back has two instants: Moment.js picks the earlier,
+      // `quarter` keeps the instance's offset (Temporal's `with`, `offset: "prefer"`), both are right.
+      const wall = expected.format("YYYY-MM-DD HH:mm:ss.SSS");
+
+      if (
+        [-36e5, -18e5, 18e5, 36e5].some(
+          (shift) => moment(+expected + shift).format("YYYY-MM-DD HH:mm:ss.SSS") === wall
+        )
+      )
+        return;
 
       expect(+instance.quarter(value)).toBe(+expected);
       expect(instance.quarter(value).quarter()).toBe(expected.quarter());

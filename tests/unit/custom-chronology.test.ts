@@ -1,3 +1,5 @@
+import { setters } from "@/addons/setters/index.js";
+import { bounds } from "@/addons/bounds/index.js";
 import { chronology } from "@/addons/chronology/index.js";
 import {
   customChronology,
@@ -156,8 +158,8 @@ const make = (text: string, zone: string | undefined, id = "fiscal-445") =>
  */
 const build = (calendars: Record<string, CustomChronology>) =>
   root
-    .with(dayOfYear, isLeapYear, customParseFormat, chronology, interval)
-    .with(customChronology, { calendars });
+    .with(bounds, dayOfYear, isLeapYear, customParseFormat, chronology, interval)
+    .with([customChronology, { calendars }]);
 
 type Lib = ReturnType<typeof build>;
 
@@ -589,8 +591,8 @@ function regular(months: number, length: number): CustomChronology {
  */
 const library = (calendars: object) =>
   root
-    .with(customParseFormat, chronology, shift, dayOfYear, isLeapYear, interval)
-    .with(customChronology, <never>{ calendars });
+    .with(bounds, customParseFormat, chronology, shift, dayOfYear, isLeapYear, interval)
+    .with([customChronology, { calendars: <never>calendars }]);
 
 type Fresh = ReturnType<typeof library>;
 
@@ -604,9 +606,9 @@ const fresh = (order: ("chronology" | "shift" | "custom")[], calendars: object):
         name === "shift"
           ? factory.with(shift)
           : name === "custom"
-            ? factory.with(customChronology, <never>{ calendars })
+            ? factory.with([customChronology, { calendars: <never>calendars }])
             : factory.with(chronology),
-      root.with(customParseFormat)
+      root.with(bounds, customParseFormat, setters)
     )
   );
 

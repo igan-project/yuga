@@ -1,6 +1,15 @@
 import { Rolldown } from "tsdown";
 import { describe, expect, it } from "vitest";
-import { addons, distScripts, fromRoot, packageJson, read, root, run } from "./helpers.js";
+import {
+  addons,
+  closureOf,
+  distScripts,
+  fromRoot,
+  packageJson,
+  read,
+  root,
+  run,
+} from "./helpers.js";
 
 // NOTE: Importing an addon only defines it, `yuga.with` installs it.
 // Nothing at import time touches core, the globals or the built-ins: an app that imports one and
@@ -16,7 +25,11 @@ describe("Importing has no side effects", () => {
   const result = <
     { changedBy: string[]; detects: boolean; before: unknown; after: unknown; formats: string[][] }
   >run(`
-    import { yuga, Yuga } from "yugajs";
+    import { yuga as core, Yuga } from "yugajs";
+    import { format } from "yugajs/addons/format";
+
+    // NOTE: The factory the snapshot and the formats read (format and locales are addons).
+    const yuga = core.with(format);
 
     // NOTE: What an app can observe of the library and the platform: the names (and kinds) of what
     // core, the instances and the built-ins have.
@@ -117,7 +130,10 @@ const bundle = async (imports: string, use: string) => {
 };
 
 describe("Tree shaking", () => {
-  const core = read("dist/index.js");
+  // NOTE: Core is its entry and the chunk of internals it shares with some addons.
+  const core = closureOf("dist/index.js")
+    .map((file) => read(file))
+    .join("\n");
 
   it("should drop an addon and an addon the app imports and doesn't use", async () => {
     const app = await bundle(
@@ -125,15 +141,15 @@ describe("Tree shaking", () => {
        import { relativeTime } from "yugajs/addons/relative-time";
        import { localizedFormat } from "yugajs/addons/localized-format";
        import { duration } from "yugajs/addons/duration";`,
-      `yuga("2024-05-15").format("YYYY")`
+      `yuga("2024-05-15").add(1, "day")`
     );
 
     // NOTE: Strings of the addons and the addon (the relative time's words, the localized formats and the
     // duration's ISO 8601 parts).
     for (const code of ["a few seconds", "%s ago", "LLLL", "humanize"])
       expect(app, `${code}`).not.toContain(code);
-    expect(app).toContain("YYYY-MM-DDTHH:mm:ss.SSSZ");
-    expect(app.length).toBeGreaterThan(core.length * 0.9);
+    expect(app).toContain("$isYugaClass");
+    expect(app.length).toBeGreaterThan(core.length * 0.8);
     expect(app.length).toBeLessThan(core.length * 1.03);
   });
 

@@ -24,7 +24,7 @@ Moves Day.js code to yugajs: rewrites the imports, the plugin setup and the type
 
   <paths>      Files or folders (.js .jsx .ts .tsx .mjs .cjs .mts .cts), node_modules is skipped.
   --module, -m Where to write the configured module (default: yuga.ts, or yuga.js, next to the
-               first dayjs.extend call). The extend calls move into it, and every dayjs import
+               first dayjs.extend call, else the first file that uses Day.js). The extend calls move into it, and every dayjs import
                imports it.
   --dry, -d    Don't write anything, only show what would change.
   --help, -h   Show this.
@@ -56,8 +56,8 @@ const filesOf = (paths: string[]): string[] => {
 };
 
 /**
- * Where the module goes by default: next to the first `extend` call, the shallowest file first,
- * then by name, then by line.
+ * Where the module goes by default: next to the first `extend` call (else the first file that uses
+ * Day.js), the shallowest file first, then by name, then by line.
  */
 const firstInstall = (installs: readonly Install[]): Install | undefined =>
   installs.toSorted(
@@ -73,7 +73,7 @@ const firstInstall = (installs: readonly Install[]): Install | undefined =>
  */
 const noop = (): void => {};
 
-const installsOf = (files: string[]): Install[] => {
+const installsOf = (files: string[]): { installs: Install[]; users: Install[] } => {
   const jscodeshift = createRequire(import.meta.url)("jscodeshift") as typeof import("jscodeshift");
   const api = {
     jscodeshift,
@@ -82,17 +82,21 @@ const installsOf = (files: string[]): Install[] => {
     report: noop,
   };
   const collect: Install[] = [];
+  const users: Install[] = [];
   for (const path of files) {
     // NOTE: A file that fails partway adds none of its installs, the run reports it.
     const own: Install[] = [];
     try {
-      transform({ path, source: readFileSync(path, "utf8") }, api, { collect: own });
+      const output = transform({ path, source: readFileSync(path, "utf8") }, api, { collect: own });
       collect.push(...own);
+      if (output !== undefined) {
+        users.push({ file: path, line: 0, conditional: false });
+      }
     } catch {
       // The run reports it.
     }
   }
-  return collect;
+  return { installs: collect, users };
 };
 
 /**
@@ -126,10 +130,10 @@ const run = async (argv: string[], write: (text: string) => void): Promise<numbe
     return values.help ? 0 : 1;
   }
 
-  // NOTE: The module is next to the first `extend` call, or where `--module` says (then it is made
-  // even with no `extend`). Without either, the files import yugajs itself.
-  const installs = installsOf(filesOf(positionals));
-  const first = firstInstall(installs);
+  // NOTE: The module is next to the first `extend` call, or where `--module` says. With no `extend`
+  // it is next to the first file that uses Day.js: Day.js's core methods are addons in yugajs.
+  const { installs, users } = installsOf(filesOf(positionals));
+  const first = firstInstall(installs.filter(({ needed }) => !needed)) ?? firstInstall(users);
   const module =
     values.module !== undefined ? resolve(values.module) : first && defaultModule(first.file);
   const built = module === undefined ? undefined : buildModule(installs, module);

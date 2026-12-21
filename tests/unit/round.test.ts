@@ -1,3 +1,5 @@
+import { format } from "@/addons/format/index.js";
+import { locales } from "@/addons/locales/index.js";
 import { round } from "@/addons/round/index.js";
 import { yuga as base, type yuga as yugaType } from "@/index.js";
 import { test } from "@fast-check/vitest";
@@ -20,7 +22,7 @@ dayjs.extend(roundPlugin);
 // script is run here with the Moment.js the tests import.
 new Function("require", <string>momentRound)(() => moment);
 
-const yuga = base.with(round);
+const yuga = base.with(locales, format, round);
 const zoned = (wall: string, zone: string) =>
   yuga(Temporal.PlainDateTime.from(wall).toZonedDateTime(zone));
 

@@ -1,13 +1,17 @@
+import { bounds as boundsAddon } from "@/addons/bounds/index.js";
 import { isBetween } from "@/addons/is-between/index.js";
-import { Yuga, yuga as base } from "@/index.js";
+import { yuga as base } from "@/index.js";
 import dayjs from "dayjs";
 import dayjsIsBetween from "dayjs/plugin/isBetween.js";
 import { afterEach, describe, expect, it } from "vitest";
 
-const yuga = base.with(isBetween);
+const yuga = base.with(isBetween, boundsAddon);
 
 // NOTE: A unit only an addon knows, the decade of the year.
 const decade = (value: base.Parsable) => Math.floor(yuga(value).year() / 10);
+
+// NOTE: The comparisons are `bounds`', on the factory's own class.
+const proto = <Record<string, Function>>Object.getPrototypeOf(yuga());
 
 for (const [name, compare] of <const>[
   ["isSame", (a: number, b: number) => a === b],
@@ -16,9 +20,9 @@ for (const [name, compare] of <const>[
   ["isSameOrBefore", (a: number, b: number) => a <= b],
   ["isSameOrAfter", (a: number, b: number) => a >= b],
 ]) {
-  const original = <Function>Yuga.prototype[name];
+  const original = <Function>proto[name];
 
-  Yuga.prototype[name] = function (this: base.Yuga, that: base.Parsable, unit?: string) {
+  proto[name] = function (this: base.Yuga, that: base.Parsable, unit?: string) {
     return unit === "decade"
       ? compare(decade(this), decade(that))
       : original.call(this, that, unit);

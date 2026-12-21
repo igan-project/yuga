@@ -1,3 +1,4 @@
+import { zoneNames } from "@/addons/zone-names/index.js";
 import { yuga as base } from "@/index.js";
 import { minMax } from "@/addons/min-max/index.js";
 import dayjs from "dayjs";
@@ -5,7 +6,7 @@ import dayjsMinMax from "dayjs/plugin/minMax.js";
 import moment from "moment";
 import { describe, expect, it, onTestFinished } from "vitest";
 
-const yuga = base.with(minMax);
+const yuga = base.with(minMax, zoneNames);
 dayjs.extend(dayjsMinMax);
 
 const values = [
@@ -103,11 +104,11 @@ describe("min / max against Day.js minMax", () => {
     expect(yuga.max("2024-01-01", date)!.valueOf()).toBe(+date);
   });
 
-  it("should read an array followed by more arguments as one argument", () => {
+  it("should read an array followed by more arguments as one invalid argument", () => {
     const a = yuga("2024-01-01");
     const b = yuga("2025-01-01");
 
-    expect(yuga.max(<never>[a], b)).toBe(b);
+    expect(yuga.max(<never>[a], b)!.isValid()).toBe(false);
   });
 });
 

@@ -1,10 +1,12 @@
 import advancedFormat from "dayjs/plugin/advancedFormat.js";
 import timezone from "dayjs/plugin/timezone.js";
 import utc from "dayjs/plugin/utc.js";
+import { format as formatAddon } from "yugajs/addons/format";
 import { describe, test } from "vitest";
 import { compare, dateFns, fixtures, instances, inUTC, libraries } from "./libraries.js";
 
-const { yuga, dayjs } = libraries;
+const { yuga: base, dayjs } = libraries;
+const yuga = base.with(formatAddon);
 const { TZDate, format } = dateFns;
 const { date, zone } = fixtures;
 
@@ -13,7 +15,7 @@ const { date, zone } = fixtures;
 for (const plugin of [utc, timezone, advancedFormat]) dayjs.extend(plugin);
 
 describe("Display with Day.js plugins", () => {
-  const dates = instances(date);
+  const dates = instances(date, yuga);
   const [yugaDate, dayjsDate, luxonDate, momentDate] = dates;
   const timestamp = +date;
   // NOTE: `xxx` is the offset as `+00:00` (yugajs's in a time zone), `XXX` writes `Z` for a zero

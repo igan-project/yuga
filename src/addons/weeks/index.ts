@@ -1,4 +1,6 @@
 import { defineAddon, type yuga, type Addon } from "yugajs";
+import { format } from "yugajs/addons/format";
+import { setters } from "yugajs/addons/setters";
 import { weekYear } from "../../helpers/week-year.js";
 
 type Instance = yuga.Yuga;
@@ -59,13 +61,15 @@ declare module "yugajs" {
 
 const pad = (value: number): string => String(value).padStart(2, "0");
 
+type Id = "weeks" | "format" | "locales" | "setters";
+
 /**
  * Week getters and setters from Day.js's `weekday`, `isoWeek`, `weekYear` and `isoWeeksInYear`
  * plugins, and the week format tokens of its `weekOfYear` and `isoWeek` plugins: `w` and `ww` (the
  * locale's week, Moment.js's `w`, also parsed with `custom-parse-format`) and `W` and `WW` (the ISO
  * week, `week()`). `yugajs/addons/weeks`.
  */
-export const weeks: Addon<undefined, "weeks"> = defineAddon<undefined, "weeks">(
+export const weeks: Addon<undefined, Id> = defineAddon<undefined, Id>(
   (_, Class, factory) => {
     const { $ } = factory;
 
@@ -129,7 +133,7 @@ export const weeks: Addon<undefined, "weeks"> = defineAddon<undefined, "weeks">(
       return $.calendar.fromWall?.(config, date, "UTC") ?? $.fromWall(date, "UTC");
     };
 
-    const prototype = <yuga.Mutable<"weeks">>Class.prototype;
+    const prototype = <yuga.Mutable<Id>>Class.prototype;
     // NOTE: Any order, tokens are read longest first (`ww` before `w`).
     const parseTokens = ($.parseTokens ??= {});
 
@@ -145,14 +149,14 @@ export const weeks: Addon<undefined, "weeks"> = defineAddon<undefined, "weeks">(
 
       // NOTE: A value that isn't a number (a bigint is its number) is an invalid instance.
       return value === undefined ? weekday : this.add($.number(value) - weekday, "day");
-    } as yuga.Yuga<"weeks">["weekday"];
+    } as yuga.Yuga<Id>["weekday"];
 
     prototype.isoWeekday = function (this: Instance, value?: number): number | Instance {
       // NOTE: Invalid is `NaN` (Day.js's `day() || 7` reads it as Sunday).
       const weekday = this.d || (this.isValid() ? 7 : NaN);
 
       return value === undefined ? weekday : this.add($.number(value) - weekday, "day");
-    } as yuga.Yuga<"weeks">["isoWeekday"];
+    } as yuga.Yuga<Id>["isoWeekday"];
 
     // NOTE: Core's `week()` is the ISO week and has the same setter.
     prototype.isoWeek = prototype.week;
@@ -180,5 +184,6 @@ export const weeks: Addon<undefined, "weeks"> = defineAddon<undefined, "weeks">(
 
       return last === 4 || (last === 5 && !(y % 4) && (y % 100 || !(y % 400))) ? 53 : 52;
     };
-  }
+  },
+  [format, setters]
 );

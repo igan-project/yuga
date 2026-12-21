@@ -2,6 +2,8 @@ import utc from "dayjs/plugin/utc.js";
 import timezone from "dayjs/plugin/timezone.js";
 import isoWeek from "dayjs/plugin/isoWeek.js";
 import quarterOfYear from "dayjs/plugin/quarterOfYear.js";
+import { get as getAddon } from "yugajs/addons/get";
+import { setters } from "yugajs/addons/setters";
 import { describe, test } from "vitest";
 import {
   batch,
@@ -14,7 +16,9 @@ import {
   libraries,
 } from "./libraries.js";
 
-const { yuga, DateTime, dayjs, moment } = libraries;
+const { yuga: base, DateTime, dayjs, moment } = libraries;
+// NOTE: The setters, `get()` and the ISO string are addons, core has none of them.
+const yuga = base.with(getAddon, setters);
 const {
   TZDate,
   getDate,
@@ -46,7 +50,7 @@ const { date, later, monthEnd, zone } = fixtures;
 for (const plugin of [utc, timezone, isoWeek, quarterOfYear]) dayjs.extend(plugin);
 
 describe("Units", () => {
-  const dateInstances = instances(date);
+  const dateInstances = instances(date, yuga);
   const [yugaDate, dayjsDate, luxonDate, momentDate] = dateInstances;
 
   test(
@@ -128,7 +132,7 @@ describe("Units", () => {
   const dayjsZoned = dayjs(date).tz(zone);
   const luxonZoned = luxonDate.setZone(zone);
   const [yugaUTC, dayjsUTC, luxonUTC, momentUTC] = inUTC(dateInstances);
-  const [yugaEnd, dayjsEnd, luxonEnd, momentEnd] = instances(monthEnd);
+  const [yugaEnd, dayjsEnd, luxonEnd, momentEnd] = instances(monthEnd, yuga);
   const yugaInvalid = yuga(null);
   const dayjsInvalid = dayjs(null);
   const momentInvalid = moment.invalid();

@@ -1,4 +1,6 @@
-import { yuga } from "@/index.js";
+import { format } from "@/addons/format/index.js";
+import { locales } from "@/addons/locales/index.js";
+import { yuga as base } from "@/index.js";
 import { describe, expect, it } from "vitest";
 import { useSystemZone } from "./helpers.js";
 
@@ -13,6 +15,8 @@ const { inspect } = (
     process: { getBuiltinModule(id: "node:util"): { inspect(value: unknown): string } };
   }
 ).process.getBuiltinModule("node:util");
+
+const yuga = base.with(format, locales);
 
 // NOTE: The instances without a time zone of their own print the system's, set to New York.
 describe("Inspect", () => {

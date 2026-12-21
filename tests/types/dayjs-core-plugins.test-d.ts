@@ -2,12 +2,19 @@ import { test } from "vitest";
 /*
  * The API of the Day.js plugins that yuga has in core (no addon to install), one section each.
  */
-import { yuga } from "yugajs";
+import { yuga as base, type yuga as yugaType } from "yugajs";
+import { bounds } from "yugajs/addons/bounds";
+import { diff } from "yugajs/addons/diff";
+import { setters } from "yugajs/addons/setters";
+import { zoneNames } from "yugajs/addons/zone-names";
+
+// NOTE: `diff` and `offsetName` are addons now, the rest of these plugins is core.
+const yuga = base.with(diff, zoneNames, bounds, setters);
 
 const day = yuga("2024-05-15T10:20:30Z");
 
 // utc
-export const utc: yuga.Yuga[] = [
+export const utc: yugaType.Yuga[] = [
   yuga.utc(),
   yuga.utc("2024-05-15"),
   yuga.utc("2024-05-15", "YYYY-MM-DD", "en", true),
@@ -23,7 +30,7 @@ export const isUtc: boolean = day.isUTC();
 export const offset: number = day.utcOffset();
 
 // timezone
-export const tz: yuga.Yuga[] = [
+export const tz: yugaType.Yuga[] = [
   yuga.tz("2024-05-15 10:20"),
   yuga.tz("2024-05-15 10:20", "Asia/Tokyo"),
   yuga.tz("2024-05-15 10:20", "DD/MM/YYYY HH:mm", "Asia/Tokyo"),
@@ -47,8 +54,8 @@ export const sameOr: boolean[] = [
 
 // quarterOfYear
 export const quarter: number = day.quarter();
-export const quarterSet: yuga.Yuga = day.quarter(2);
-export const quarters: (yuga.Yuga | number)[] = [
+export const quarterSet: yugaType.Yuga = day.quarter(2);
+export const quarters: (yugaType.Yuga | number)[] = [
   day.add(1, "quarter"),
   day.add(1, "Q"),
   day.subtract(1, "quarters"),
@@ -59,14 +66,14 @@ export const quarters: (yuga.Yuga | number)[] = [
 ];
 
 // isoWeek (the units in core, the methods are in the weeks addon)
-export const isoWeeks: yuga.Yuga[] = [day.startOf("isoWeek"), day.endOf("isoWeek")];
+export const isoWeeks: yugaType.Yuga[] = [day.startOf("isoWeek"), day.endOf("isoWeek")];
 
 // weekOfYear
 export const week: number = day.week();
-export const weekSet: yuga.Yuga = day.week(10);
+export const weekSet: yugaType.Yuga = day.week(10);
 
 // negativeYear
-export const negative: yuga.Yuga = yuga("-002024-05-15");
+export const negative: yugaType.Yuga = yuga("-002024-05-15");
 
 // Without the weeks addon
 // @ts-expect-error needs yugajs/addons/weeks

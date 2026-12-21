@@ -61,10 +61,9 @@ export const isYuga = (that: unknown): that is yuga.Yuga =>
   !!that && typeof that === "object" && ("$isYugaClass" satisfies yuga.Fields.Marker) in that;
 
 /**
- * Every short unit and its long name, used to generate `shortUnits` (and Temporal's units in
- * `diff`).
+ * Every short unit and its long name, used to generate `shortUnits`.
  */
-export const longUnits: yuga.Unit.Map = {
+const longUnits: yuga.Unit.Map = {
   ms: "millisecond",
   s: "second",
   m: "minute",
@@ -297,12 +296,12 @@ export const fromEpoch = (
  */
 const cycle = 12_622_780_800_000;
 
-type OffsetWindow = [start: number, end: number, offset: number];
-
 /**
  * The unit fields `fieldsAt` gives, as a tuple: the wall clock (`Wall`) and the day of the week.
  */
-export type Fields = [...Wall, d: number];
+type Fields = [...Wall, d: number];
+
+type OffsetWindow = [start: number, end: number, offset: number];
 
 /**
  * The offsets a time zone had and the epochs they apply to (between two transitions), by the bucket
@@ -658,11 +657,6 @@ export const daysInMonth = (year: number, month: number): number => {
 };
 
 /**
- * The time of the day in milliseconds, from the fields.
- */
-export const timeOf = ({ h, m, s, ms }: yuga.Yuga): number => ((h * 60 + m) * 60 + s) * 1e3 + ms;
-
-/**
  * Whether an instance is in another calendar than the ISO one: its fields were built when it was
  * created and have the ISO date after the calendar's at indexes 10 to 12 (see `yuga.$.calendar`).
  */
@@ -827,3 +821,42 @@ export const wallOf = (instance: yuga.Yuga): Wall => {
  */
 export const offsetMinutes = (text: string): number =>
   (text[0] === "-" ? -1 : 1) * (+text.slice(1, 3) * 60 + +text.slice(3).slice(-2));
+
+/**
+ * The epoch of a string read by the regexes of core and `yugajs/addons/lenient-parse`, groups:
+ * year, month, date, hour, minute, second, fraction and offset. The offset is recorded as written
+ * in `utils.offset` (see `yuga.$.offset`).
+ */
+export const wallOfMatch = (
+  match: RegExpExecArray,
+  timeZone: string | undefined,
+  utils: { offset?: string }
+): number =>
+  fromWall(
+    [
+      +match[1]!,
+      +(match[2] ?? 1) - 1,
+      +(match[3] || 1),
+      ~~match[4]!,
+      // NOTE: The offset moves the wall clock, so an instant in range is read even when its wall
+      // clock isn't (`+275760-09-13T01:00:00+01:00`).
+      ~~match[5]! - (match[8] ? offsetMinutes((utils.offset = match[8])) : 0),
+      // NOTE: A leap second (`:60`) is `:59`, the same as Temporal.
+      ~~match[6]! - +(match[6] === "60"),
+      ~~(<string>match[7]?.padEnd(match[8] ? 3 : 0, "0").slice(0, 3)),
+    ],
+    match[8] ? "UTC" : timeZone
+  );
+
+/**
+ * The string of a `String` object (`new String("2024-05-15")`), `null` for anything else. A brand
+ * check that no override of `valueOf`, `toString` or `Symbol.toStringTag` can fool or make throw.
+ */
+export const stringObjectValue = (value: unknown): string | null => {
+  if (typeof value !== "object" || value === null) return null;
+  try {
+    return String.prototype.valueOf.call(<never>value);
+  } catch {
+    return null;
+  }
+};

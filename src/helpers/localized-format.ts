@@ -1,4 +1,5 @@
-import { yuga } from "yugajs";
+import type { yuga } from "yugajs";
+import { intlName } from "../addons/locales/intl-name.js";
 
 type Formats = Record<string, string>;
 
@@ -117,7 +118,7 @@ export const templateFor = (locale: yuga.Locale, token: string): string => {
   if (token === long) {
     // NOTE: A locale `Intl` has no data for (a custom locale's "x_y") uses `en`'s templates, the
     // same as Day.js.
-    const name = yuga.$.intlName(locale.name);
+    const name = intlName(locale.name);
 
     return (templates[token] =
       formats?.[long] ?? (name === "en" ? english[long]! : derive(name, long)));

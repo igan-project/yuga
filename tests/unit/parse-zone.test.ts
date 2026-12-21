@@ -1,3 +1,7 @@
+import { lenientParse } from "@/addons/lenient-parse/index.js";
+import { rfc2822 } from "@/addons/rfc2822/index.js";
+import { format as formatAddon } from "@/addons/format/index.js";
+import { locales } from "@/addons/locales/index.js";
 import { chronology } from "@/addons/chronology/index.js";
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 import { iso } from "@/addons/iso/index.js";
@@ -10,7 +14,7 @@ import moment from "moment";
 import { describe, expect, it, onTestFinished } from "vitest";
 import { useSystemZone } from "./helpers.js";
 
-const withZone = base.with(parseZone);
+const withZone = base.with(locales, formatAddon, lenientParse, rfc2822, parseZone);
 const yuga = withZone;
 
 const pad = (value: number) => String(value).padStart(2, "0");
@@ -304,7 +308,7 @@ describe("parseZone", () => {
   });
 
   it("should read the RFC 2822 zone Z in every engine", () => {
-    // NOTE: Core reads RFC 2822 itself, WebKit's `Date` doesn't read the zone `Z`.
+    // NOTE: The rfc2822 addon reads it itself, WebKit's `Date` doesn't read the zone `Z`.
     const instance = yuga.parseZone("Mon, 01 Jan 2024 10:00:00 Z");
 
     expect(instance.format()).toBe("2024-01-01T10:00:00Z");

@@ -8,6 +8,7 @@ import {
   type RelativeTimeThreshold,
   type RelativeTimeWrapper,
 } from "yugajs/addons/relative-time";
+import { locales } from "yugajs/addons/locales";
 import { relativeWords, rtfOf, unitWords } from "yugajs/helpers";
 
 const formatter: RelativeTimeFormatter = (number, withoutSuffix, key, isFuture) =>
@@ -30,15 +31,16 @@ const strings: RelativeTimeStrings = {
 };
 const threshold: RelativeTimeThreshold = { l: "s", r: 44, d: "second" };
 const config: RelativeTimeConfig = { thresholds: [threshold], rounding: Math.floor };
-const locale: yuga.Locale<"relativeTime"> = {
-  ...yuga.en,
+const withLocales = yuga.with(locales);
+const locale: yuga.Locale<"relativeTime" | "locales"> = {
+  ...withLocales.en,
   name: "en-relative",
   relativeTime: strings,
 };
 
-const factory = yuga.with(relativeTime);
-yuga.with(relativeTime, config);
-yuga.with(relativeTime, { numeric: "always" });
+const factory = withLocales.with(relativeTime);
+yuga.with([relativeTime, config]);
+yuga.with([relativeTime, { numeric: "always" }]);
 
 factory().fromNow({ numeric: "never" });
 // @ts-expect-error `numeric` is "auto", "always" or "never"
@@ -71,8 +73,8 @@ test("addons/relative-time types, a factory with the addon has its members", () 
 test("addons/relative-time types, a locale takes `relativeTime` only with the addon", () => {
   factory().locale("en-relative-types", locale);
   expectTypeOf(locale.relativeTime).toEqualTypeOf<RelativeTimeStrings | undefined>();
-  yuga().locale("en-relative-plain", {
-    ...yuga.en,
+  withLocales.locale("en-relative-plain", {
+    ...withLocales.en,
     name: "en-relative-plain",
     // @ts-expect-error -- not a field of a locale without the addon.
     relativeTime: strings,
@@ -84,4 +86,8 @@ test("addons/relative-time types, a factory without it doesn't have its members"
   yuga().fromNow();
   // @ts-expect-error -- not installed.
   yuga().toNow();
+});
+
+test("addons/relative-time types, the instance has the diff addon's method it installs", () => {
+  expectTypeOf(factory().diff).returns.toEqualTypeOf<number>();
 });

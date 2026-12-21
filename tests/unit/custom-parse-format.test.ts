@@ -1,8 +1,10 @@
 // cspell:ignore pagi siang malam
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
+import { locales } from "@/addons/locales/index.js";
 import { weeks } from "@/addons/weeks/index.js";
 import { localizedFormat } from "@/addons/localized-format/index.js";
-import { yuga as base } from "@/index.js";
+import { format as formatAddon } from "@/addons/format/index.js";
+import { yuga as plain, type yuga as yugaType } from "@/index.js";
 import { test } from "@fast-check/vitest";
 import * as fc from "fast-check";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
@@ -15,7 +17,13 @@ import { stubSystemZone } from "./helpers.js";
 /**
  * An instance read in full: valid, its epoch and its default format.
  */
-const read = (instance: base.Yuga) => [instance.isValid(), instance.valueOf(), instance.format()];
+const read = (instance: yugaType.Yuga<"format">) => [
+  instance.isValid(),
+  instance.valueOf(),
+  instance.format(),
+];
+
+const base = plain.with(formatAddon);
 
 describe("core without custom-parse-format", () => {
   // NOTE: Each instance is read in full while the file is collected, before any test runs.
@@ -33,7 +41,7 @@ describe("core without custom-parse-format", () => {
     () => base("2024-05-15T10:20:30Z", "YYYY-MM-DDTHH:mm:ssZ"),
   ].map((create) => read(create()));
   const kept = [
-    base("15 mai 2024", "D MMMM YYYY", "fr").locale(),
+    base.with(locales)("15 mai 2024", "D MMMM YYYY", "fr").locale(),
     base.utc("2024-05-15", "YYYY-MM-DD").tz(),
     base.tz("2024-05-15", "YYYY-MM-DD", "Asia/Tokyo").tz(),
   ];
@@ -83,7 +91,7 @@ describe("core without custom-parse-format", () => {
       new Date(2024, 4, 15, 10, 20, 30, 5).getTime(),
       Date.UTC(2024, 4, 15, 10, 20, 30),
       Date.UTC(2024, 4, 15, 8, 20, 30),
-      Date.UTC(2024, 4, 15, 10, 20, 30),
+      NaN, // RFC 2822 parses only with the rfc2822 addon
       Date.UTC(2024, 4, 15),
       Date.UTC(2024, 4, 15, 1, 20),
       "15/05/2024",
@@ -99,7 +107,7 @@ describe("core without custom-parse-format", () => {
   });
 });
 
-const yuga = base.with(customParseFormat);
+const yuga = base.with(customParseFormat, locales);
 
 /**
  * A parse token of a week of `length` digits, counted from January 1st.
@@ -516,7 +524,7 @@ describe("Names that don't match", () => {
   });
 });
 
-const loc = (meridiem: NonNullable<base.Locale["meridiem"]>): base.Locale => ({
+const loc = (meridiem: NonNullable<yugaType.Locale["meridiem"]>): yugaType.Locale => ({
   name: "mx",
   months: [],
   weekdays: [],

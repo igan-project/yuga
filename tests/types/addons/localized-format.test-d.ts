@@ -1,23 +1,24 @@
 import { expectTypeOf, test } from "vitest";
 import { yuga } from "yugajs";
+import { locales } from "yugajs/addons/locales";
 import { localizedFormat } from "yugajs/addons/localized-format";
 import { templateFor } from "yugajs/helpers";
 
 const factory = yuga.with(localizedFormat);
 
-const locale: yuga.Locale<"localizedFormat"> = {
-  ...yuga.en,
+const locale: yuga.Locale<"localizedFormat" | "format" | "locales"> = {
+  ...factory.en,
   name: "en-formats",
   formats: { LT: "HH:mm", L: "DD/MM/YYYY" },
 };
 
 export const formatted: string = factory().format("LT LTS L LL LLL LLLL l ll lll llll");
-export const template: string = templateFor(yuga.en, "LL");
+export const template: string = templateFor(factory.en, "LL");
 export { locale };
 
 test("addons/localized-format types, a factory with the addon takes `formats` in a locale", () => {
   factory().locale("en-formats-types", {
-    ...yuga.en,
+    ...factory.en,
     name: "en-formats-types",
     formats: { L: "DD" },
   });
@@ -26,6 +27,11 @@ test("addons/localized-format types, a factory with the addon takes `formats` in
 });
 
 test("addons/localized-format types, a factory without it rejects `formats`", () => {
-  // @ts-expect-error -- `formats` isn't a field of a locale without the addon.
-  yuga().locale("en-formats-plain", { ...yuga.en, name: "en-formats-plain", formats: { L: "DD" } });
+  // NOTE: A factory with `locales` only.
+  yuga.with(locales).locale("en-formats-plain", {
+    ...factory.en,
+    name: "en-formats-plain",
+    // @ts-expect-error -- `formats` isn't a field of a locale without the addon.
+    formats: { L: "DD" },
+  });
 });

@@ -1,3 +1,5 @@
+import { zoneNames } from "@/addons/zone-names/index.js";
+import { get } from "@/addons/get/index.js";
 // cspell:ignore heures dans hier
 import { relativeTime } from "@/addons/relative-time/index.js";
 import { yuga as core, type yuga as yugaType } from "@/index.js";
@@ -14,7 +16,7 @@ import { inspect } from "./helpers.js";
 import { durationInput, durationObject, wallClock } from "./arbitraries.js";
 import { checkRatio } from "./helpers.js";
 
-const yuga = core.with(duration, relativeTime, chronology);
+const yuga = core.with(duration, relativeTime, chronology, get, zoneNames);
 dayjs.extend(dayjsDuration);
 dayjs.extend(dayjsRelativeTime);
 
@@ -25,7 +27,7 @@ const withThresholds = <T>(
   run: (custom: typeof yuga) => T
 ): T => {
   try {
-    return run(yuga.with(relativeTime, config));
+    return run(yuga.with([relativeTime, config]));
   } finally {
     core.with(relativeTime);
   }
@@ -702,7 +704,7 @@ describe("instance add / subtract with a duration (against Day.js)", () => {
 
           return (sign === 1 ? start.add(span) : start.subtract(span)).epochMilliseconds;
         };
-        const view = (date: yugaType.Yuga) =>
+        const view = (date: yugaType.Yuga<"format">) =>
           crosses ? +date : date.format("YYYY-MM-DDTHH:mm:ss.SSS Z");
 
         expect(view(one.add(yuga.duration(input)))).toBe(expected(1));
@@ -997,7 +999,7 @@ const badArguments: unknown[] = [
 /**
  * Every way an argument reaches a method of a duration (or `yuga.duration`).
  */
-const callsOf = (subject: yugaType.Duration): ((value: unknown) => unknown)[] => [
+const callsOf = (subject: ReturnType<typeof yuga.duration>): ((value: unknown) => unknown)[] => [
   (value) => yuga.duration(<never>value),
   (value) => yuga.duration(<never>value, "day"),
   (value) => yuga.duration(1, <never>value),
@@ -1017,7 +1019,7 @@ const callsOf = (subject: yugaType.Duration): ((value: unknown) => unknown)[] =>
 /**
  * The methods of a duration that take no argument, and `add` of it to a date.
  */
-const readsOf = (subject: yugaType.Duration): (() => unknown)[] => [
+const readsOf = (subject: ReturnType<typeof yuga.duration>): (() => unknown)[] => [
   () => subject.toTemporal(),
   () => subject.toISOString(),
   () => subject.toJSON(),

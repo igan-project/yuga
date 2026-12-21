@@ -1,5 +1,8 @@
-import { test } from "vitest";
+import { expectTypeOf, test } from "vitest";
 import { yuga } from "yugajs";
+// NOTE: The built declarations of `chronology` import neither `format` nor `locales`, so their members
+// are typed only when the program has them.
+import "yugajs/addons/format";
 import { chronology } from "yugajs/addons/chronology";
 
 const factory = yuga.with(chronology);
@@ -7,13 +10,15 @@ const factory = yuga.with(chronology);
 const day = factory("2024-05-15");
 
 export const id: yuga.Chronology = day.chronology();
-export const persian: yuga.Yuga<"chronology"> = day.chronology("persian");
-export const other: yuga.Yuga<"chronology"> = day.chronology("islamic-umalqura").add(1, "month");
-export const alias: yuga.Yuga<"chronology"> = day.chronology("islamicc");
+export const persian: yuga.Yuga<"chronology" | "locales" | "format"> = day.chronology("persian");
+export const other: yuga.Yuga<"chronology" | "locales" | "format"> = day
+  .chronology("islamic-umalqura")
+  .add(1, "month");
+export const alias: yuga.Yuga<"chronology" | "locales" | "format"> = day.chronology("islamicc");
 export const code: string = day.monthCode();
 export const global: string = factory.chronology("persian");
 export const current: string = factory.chronology();
-export const options: yuga.Yuga<"chronology"> = factory("2024-05-15", {
+export const options: yuga.Yuga<"chronology" | "locales" | "format"> = factory("2024-05-15", {
   chronology: "hebrew",
   zone: "UTC",
 });
@@ -45,7 +50,7 @@ declare module "yugajs" {
   }
 }
 
-export const merged: yuga.Yuga<"chronology"> = day.chronology("test-lunar");
+export const merged: yuga.Yuga<"chronology" | "locales" | "format"> = day.chronology("test-lunar");
 // NOTE: The locale keeps its name, the language only.
 export const language: string = day.locale("he-u-ca-hebrew").locale();
 
@@ -65,3 +70,7 @@ yuga.chronology();
 yuga("2024-05-15", { chronology: "hebrew" });
 
 test("addons/chronology types", () => {});
+
+test("addons/chronology types, a locale tag is typed with the locales addon it installs", () => {
+  expectTypeOf(factory().locale("fr")).toEqualTypeOf<typeof day>();
+});

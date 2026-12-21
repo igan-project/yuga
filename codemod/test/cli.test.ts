@@ -12,6 +12,8 @@ import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, test, vi } from "vitest";
 
+import { addonsImport, core } from "./helpers.ts";
+
 const cli = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
 const folder = mkdtempSync(`${tmpdir()}/yugajs-codemod-`);
 const source = `import dayjs from "dayjs";\nexport const s = dayjs().toString();\n`;
@@ -79,16 +81,16 @@ describe("cli", () => {
     expect(readFileSync(`${folder}/src/a.ts`, "utf8")).toBe(source);
 
     const real = yugaCodemod(folder);
-    expect(real.stdout).toContain("Changed 1 file, 1 unchanged, 0 failed.");
+    expect(real.stdout).toContain("Changed 1 file, 2 unchanged, 0 failed.");
     expect(real.stdout).toContain("line 2: toString()");
     expect(real.stdout).toContain("1 TODO(yuga) comment to review:");
     expect(real.stdout).toContain("remove dayjs and add yugajs");
     const output = readFileSync(`${folder}/src/a.ts`, "utf8");
-    expect(output).toContain(`import { yuga } from "yugajs";`);
+    expect(output).toContain(`import { yuga } from "./yuga";`);
     expect(readFileSync(`${folder}/node_modules/dep/index.js`, "utf8")).toBe(source);
 
     // Running again changes nothing.
-    expect(yugaCodemod(folder).stdout).toContain("Changed 0 files, 2 unchanged, 0 failed.");
+    expect(yugaCodemod(folder).stdout).toContain("Changed 0 files, 3 unchanged, 0 failed.");
     expect(readFileSync(`${folder}/src/a.ts`, "utf8")).toBe(output);
   });
 
@@ -132,9 +134,10 @@ describe("cli", () => {
       expect(readFileSync(`${root}/src/lib/yuga.ts`, "utf8")).toBe(
         [
           `import { yuga as base } from "yugajs";`,
-          `import { duration, inputs } from "yugajs/addons";`,
+          addonsImport("duration", "inputs"),
           ``,
-          `export const yuga = base.with(duration, inputs);`,
+          `export const yuga = base.with(${core}, duration, inputs);`,
+          `export type Yuga = ReturnType<typeof yuga>;`,
           ``,
         ].join("\n")
       );
@@ -157,7 +160,7 @@ describe("cli", () => {
       mkdirSync(`${root}/config`);
       expect(yugaCodemod(`${root}/src`, "--module", module).status).toBe(0);
       expect(readFileSync(module, "utf8")).toContain(
-        "export const yuga = base.with(duration, inputs);"
+        `export const yuga = base.with(${core}, duration, inputs);`
       );
       expect(readFileSync(`${root}/src/a.ts`, "utf8")).toContain(
         `import { yuga } from "../config/yuga.js";`
@@ -167,7 +170,9 @@ describe("cli", () => {
       mkdirSync(bare);
       writeFileSync(`${bare}/a.ts`, source);
       expect(yugaCodemod(bare, "-m", `${bare}/yuga.ts`).status).toBe(0);
-      expect(readFileSync(`${bare}/yuga.ts`, "utf8")).toContain("export const yuga = base;");
+      expect(readFileSync(`${bare}/yuga.ts`, "utf8")).toContain(
+        `export const yuga = base.with(${core});`
+      );
       expect(readFileSync(`${bare}/a.ts`, "utf8")).toContain(`import { yuga } from "./yuga";`);
     });
 
@@ -198,7 +203,7 @@ describe("cli", () => {
         `import dayjs from "dayjs";\nimport minMax from "dayjs/plugin/minMax";\ndayjs.extend(minMax);\n`
       );
       yugaCodemod(root);
-      expect(readFileSync(`${root}/yuga.js`, "utf8")).toContain("base.with(minMax)");
+      expect(readFileSync(`${root}/yuga.js`, "utf8")).toContain(`base.with(${core}, minMax)`);
     });
   });
 });

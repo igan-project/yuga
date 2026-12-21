@@ -98,7 +98,7 @@ describe("Package contents", () => {
 
 describe("Exports", () => {
   it("should resolve every addon of the source in `dist`", () => {
-    expect(addons).toHaveLength(32);
+    expect(addons).toHaveLength(42);
 
     for (const subpath of subpaths) {
       for (const condition of <const>["default", "types"]) {
@@ -164,7 +164,7 @@ describe("require", () => {
     expect(
       required(
         `const { yuga, Yuga } = require("yugajs");
-         console.log(JSON.stringify([yuga.utc("2024-05-15").format("YYYY-MM-DD"), yuga() instanceof Yuga]))`
+         console.log(JSON.stringify([yuga.utc("2024-05-15").toDate().toISOString().slice(0, 10), yuga() instanceof Yuga]))`
       )
     ).toEqual(["2024-05-15", true]);
   });

@@ -1,5 +1,6 @@
 import { test } from "vitest";
 import { yuga } from "yugajs";
+import { locales } from "yugajs/addons/locales";
 import {
   intlNameOf,
   relativeWords,
@@ -15,7 +16,7 @@ import {
 const config: RelativeTimeConfig = { numeric: "auto" };
 const numeric: RelativeTimeNumeric = "never";
 
-export const template: string = templateFor(yuga.en, "LT");
+export const template: string = templateFor(yuga.with(locales).en, "LT");
 export const name: string = intlNameOf("fr");
 export const rtf: Intl.RelativeTimeFormat = rtfOf("fr", true);
 export const unit: string = unitWords("mm", 5, false, "en", true, numeric);

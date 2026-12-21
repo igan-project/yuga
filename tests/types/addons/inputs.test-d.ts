@@ -1,18 +1,19 @@
 import { expectTypeOf, test } from "vitest";
 import { yuga } from "yugajs";
+import { bounds } from "yugajs/addons/bounds";
 import { inputs } from "yugajs/addons/inputs";
 import { isLeapYear } from "yugajs/addons/is-leap-year";
 
 const factory = yuga.with(inputs);
 
-const array: yuga.Inputs<"inputs"> = [2024, 4, 15];
-const bigInt: yuga.Inputs<"inputs"> = 1715768400000n;
+const array: yuga.Inputs<"inputs" | "setters"> = [2024, 4, 15];
+const bigInt: yuga.Inputs<"inputs" | "setters"> = 1715768400000n;
 const values: yuga.UnitValues = { year: 2024, M: 4, date: 15, hours: 10 };
-const object: yuga.Inputs<"inputs"> = values;
-const date: yuga.Inputs<"inputs"> = Temporal.PlainDate.from("2024-05-15");
-const dateTime: yuga.Inputs<"inputs"> = Temporal.PlainDateTime.from("2024-05-15T10:20");
+const object: yuga.Inputs<"inputs" | "setters"> = values;
+const date: yuga.Inputs<"inputs" | "setters"> = Temporal.PlainDate.from("2024-05-15");
+const dateTime: yuga.Inputs<"inputs" | "setters"> = Temporal.PlainDateTime.from("2024-05-15T10:20");
 
-export const days: yuga.Yuga<"inputs">[] = [
+export const days: yuga.Yuga<"inputs" | "setters">[] = [
   factory([2024, 4, 15, 10, 20]),
   factory.utc(array),
   factory(bigInt),
@@ -47,25 +48,25 @@ test("addons/inputs types", () => {
   // @ts-expect-error `add` by object is an input of the inputs addon
   yuga().add({ days: 1 });
   // @ts-expect-error comparisons take the inputs too
-  yuga().isBefore([2024, 1, 1]);
+  yuga.with(bounds)().isBefore([2024, 1, 1]);
   factory([2024, 1, 1]);
-  factory().isBefore([2024, 1, 1]);
+  yuga.with(inputs, bounds)().isBefore([2024, 1, 1]);
   factory().set({ hour: 1 });
   factory().add({ days: 1 });
   factory().subtract({ days: 1 });
 
   // An installed addon's methods are on what the instance methods return, whatever the chain.
-  expectTypeOf(factory([2024]).startOf("day").add({ days: 1 })).toEqualTypeOf<
-    yuga.Yuga<"inputs">
+  expectTypeOf(yuga.with(inputs, bounds)([2024]).startOf("day").add({ days: 1 })).toEqualTypeOf<
+    yuga.Yuga<"inputs" | "setters" | "bounds">
   >();
   expectTypeOf(factory().add(1, "day").set({ hour: 1 }).tz("UTC")).toEqualTypeOf<
-    yuga.Yuga<"inputs">
+    yuga.Yuga<"inputs" | "setters">
   >();
   // @ts-expect-error the factory's instances are not the plain ones: no `set` by object
-  yuga().startOf("day").set({ hour: 1 });
+  yuga.with(bounds)().startOf("day").set({ hour: 1 });
   // The addons of the parent factory stay in the child.
   const child = factory.with(isLeapYear);
   child([2024, 1, 1]).add({ days: 1 });
-  expectTypeOf(child).toEqualTypeOf<yuga.Factory<"inputs" | "isLeapYear">>();
+  expectTypeOf(child).toEqualTypeOf<yuga.Factory<"inputs" | "setters" | "isLeapYear">>();
   expectTypeOf(child().isLeapYear).toBeFunction();
 });

@@ -1,4 +1,6 @@
 import { defineAddon, type yuga as yugaType, type Addon } from "yugajs";
+import { locales } from "yugajs/addons/locales";
+import { setters } from "yugajs/addons/setters";
 import {
   relativeWords,
   wordsOptions,
@@ -79,6 +81,12 @@ declare module "yugajs" {
      * month 365 / 12 days), the same as Day.js.
      */
     export interface DurationMembers<Ids extends string = never> {
+      /**
+       * In types only, the ids of the factory (see `IdsOf`): a duration of a factory with fewer
+       * addons isn't assignable to the type of one with more.
+       */
+      readonly $ids?: { [Key in Ids]: true };
+
       /**
        * A part of the duration: `milliseconds` is the total modulo 1000, `weeks` the total divided
        * by 7 days (truncated), others are the part (balanced for a number, as given for an object).
@@ -304,7 +312,7 @@ class Duration {
   $locale: string;
   // NOTE: The factory of the duration, set on the prototype of the factory's own class (not on the
   // instance: it stays plain data, `structuredClone` copies it).
-  declare $f: yugaType.Factory;
+  declare $f: yugaType.Factory<"locales">;
 
   constructor(input: unknown, unit: string | undefined, locale: string, factory: yugaType.Factory) {
     this.$locale = locale;
@@ -702,11 +710,11 @@ const dayCount = (year: number, month: number, date: number): number => {
  * years and months in a copy in UTC, its months aren't ISO's.
  */
 const moveDate = (
-  instance: yugaType.Yuga,
+  instance: yugaType.Yuga<"setters">,
   years: number,
   months: number,
   days: number
-): yugaType.Yuga => {
+): yugaType.Yuga<"setters"> => {
   if (years || months) {
     // NOTE: perf, years or months alone are one move of the instance, already resolved once.
     if (!days && !years !== !months)
@@ -735,6 +743,8 @@ const moveDate = (
   return days === 0 ? instance : instance.add(days, "d");
 };
 
+type Id = "duration" | "locales" | "setters";
+
 /**
  * Durations, Day.js's `duration` plugin: `yuga.duration()`, `yuga.isDuration()` and
  * `instance.add(duration)` / `instance.subtract(duration)`.
@@ -750,7 +760,7 @@ const moveDate = (
  *
  * NOTE: `humanize` uses the words and thresholds of `relativeTime` (`yugajs/addons/relative-time`).
  */
-export const duration: Addon<undefined, "duration"> = defineAddon<undefined, "duration">(
+export const duration: Addon<undefined, Id> = defineAddon<undefined, Id>(
   (_, Class, yuga) => {
     // NOTE: The class is shared by every factory, so each gets its own subclass: what another addon
     // (`duration-format`) sets on the durations of a factory stays with it. Its durations are built
@@ -758,8 +768,8 @@ export const duration: Addon<undefined, "duration"> = defineAddon<undefined, "du
     const Own = { Duration: class extends Duration {} }.Duration;
 
     Own.prototype.$f = yuga;
-    yuga.duration = (input, unit) => new Own(input, unit, yuga.locale(), yuga);
-    yuga.isDuration = (value): value is yugaType.Duration => value instanceof Duration;
+    yuga.duration = (input, unit) => <never>new Own(input, unit, yuga.locale(), yuga);
+    yuga.isDuration = ((value: unknown) => value instanceof Duration) as never;
 
     // NOTE: A duration of another factory is copied with its parts as this factory's own before an
     // instance moves by it, the handler is the class's (see `handlers` below).
@@ -809,8 +819,14 @@ export const duration: Addon<undefined, "duration"> = defineAddon<undefined, "du
         // NOTE: Rounded each the same as `add(weeks, "w")` and `add(days, "d")`.
         const days = Math.round((d["w"] || 0) * sign * 7) + Math.round((d["d"] || 0) * sign);
 
-        return moveDate(instance, (d["y"] || 0) * sign, (d["M"] || 0) * sign, days).add(time);
+        return moveDate(
+          <yugaType.Yuga<"setters">>instance,
+          (d["y"] || 0) * sign,
+          (d["M"] || 0) * sign,
+          days
+        ).add(time);
       },
     });
-  }
+  },
+  [locales, setters]
 );

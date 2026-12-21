@@ -1,3 +1,4 @@
+import { zoneNames } from "yugajs/addons/zone-names";
 import utc from "dayjs/plugin/utc.js";
 import timezone from "dayjs/plugin/timezone.js";
 import { describe, test } from "vitest";
@@ -19,6 +20,8 @@ describe("Time zones & Temporal", () => {
   const dates = instances(date);
   const [yugaDate, dayjsDate, luxonDate, momentDate] = dates;
   const yugaZoned = yuga.tz(date, zone);
+  // NOTE: `offsetName` comes from the `zoneNames` addon, only this case needs it.
+  const yugaNamed = yuga.with(zoneNames).tz(date, zone);
   const luxonZoned = luxonDate.setZone(zone);
   const [yugaUTC, dayjsUTC, luxonUTC, momentUTC] = inUTC(dates);
   const timestamp = +date;
@@ -104,7 +107,7 @@ describe("Time zones & Temporal", () => {
   test(
     "offsetName long",
     compare({
-      yugajs: () => yugaZoned.offsetName("long"),
+      yugajs: () => yugaNamed.offsetName("long"),
       dayjs: () => dayjsZoned.offsetName("long"),
       luxon: () => luxonZoned.offsetNameLong,
       "js-joda": () => jsJodaZoned.format(longNameFormatter),

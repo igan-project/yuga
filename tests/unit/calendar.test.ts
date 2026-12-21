@@ -1,3 +1,4 @@
+import { locales } from "@/addons/locales/index.js";
 // cspell:ignore aujourd demain hier mañana
 import { calendar } from "@/addons/calendar/index.js";
 import { localizedFormat } from "@/addons/localized-format/index.js";
@@ -9,7 +10,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 dayjs.extend(dayjsCalendar);
 
 // NOTE: Only the expectations use localized formats, `calendar` itself needs none.
-const yuga = base.with(calendar, localizedFormat);
+const yuga = base.with(locales, calendar, localizedFormat);
 
 afterEach(() => {
   vi.useRealTimers();
@@ -154,9 +155,9 @@ describe("calendar (en, against Day.js)", () => {
     const seen: string[] = [];
     const formats = {
       sameDay(this: base.Yuga, now: base.Yuga) {
-        seen.push(now.format());
+        seen.push((<base.Yuga<"format">>now).format());
 
-        return `same ${this.format("HH")}`;
+        return `same ${(<base.Yuga<"format">>this).format("HH")}`;
       },
       nextWeek: "[Next] dddd",
     };

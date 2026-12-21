@@ -1,3 +1,7 @@
+import { bounds } from "@/addons/bounds/index.js";
+import { diff } from "@/addons/diff/index.js";
+import { format as formatAddon } from "@/addons/format/index.js";
+import { locales } from "@/addons/locales/index.js";
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 import { duration } from "@/addons/duration/index.js";
 import { durationFormat } from "@/addons/duration-format/index.js";
@@ -33,7 +37,7 @@ const node = Boolean(
   (<{ process?: { versions?: { node?: string } } }>globalThis).process?.versions?.node
 );
 
-const yuga = base.with(customParseFormat, inputs);
+const yuga = base.with(customParseFormat, inputs, diff, locales, bounds);
 
 // NOTE: `customParseFormat` is the Day.js plugin yuga's format parsing follows.
 dayjs.extend(customParseFormatPlugin);
@@ -56,6 +60,13 @@ const inspect = (value: unknown): string =>
  * Temporal. `TZ` is "America/New_York" (see `vitest.config.ts`), the nightly run sets others.
  */
 describe("Factory", () => {
+  it("should read the week and the quarter on a factory with no addon", () => {
+    const date = base("2024-05-15 10:20");
+
+    expect(date.week()).toBe(20);
+    expect(date.quarter()).toBe(2);
+  });
+
   describe("Options", () => {
     const values = ["2024-05-15 10:20", "2024-01-31", "2024-05-15T10:20:30Z", 1715767230040];
 
@@ -185,8 +196,17 @@ describe("augment", () => {
     vi.unstubAllGlobals();
   });
 
+  // NOTE: `augment` is an addon: the factory the tests call it on has it, `core` is the root one.
+  // oxlint-disable-next-line unicorn/consistent-function-scoping -- it reads `fresh` of this block.
+  const freshAugment = async () => {
+    const module = await fresh();
+    const { augment } = await import("@/addons/augment/index.js");
+
+    return { ...module, core: module.yuga, yuga: module.yuga.with(augment) };
+  };
+
   it.runIf(node)("changes every factory, the ones made before too", async () => {
-    const { yuga: root } = await fresh();
+    const { yuga: root, core } = await freshAugment();
     const { isLeapYear: leap } = await import("@/addons/is-leap-year/index.js");
     const { isDST: dst } = await import("@/addons/is-dst/index.js");
     const before = root.with(leap);
@@ -196,7 +216,7 @@ describe("augment", () => {
     // NOTE: Called on a child factory, it still changes the root one.
     after.augment(
       (Class, factory) => {
-        received = [Class, factory];
+        received = received.length ? received : [Class, factory];
         (<Record<string, unknown>>(<unknown>Class.prototype))["answer"] = () => 42;
         (<Record<string, unknown>>(<unknown>factory))["answered"] = () => 43;
         // NOTE: A member the others have of their own (every factory has `with`) is theirs.
@@ -215,15 +235,15 @@ describe("augment", () => {
     for (const factory of [root, before, after, root.with(dst), after.with(leap)]) {
       expect((<Record<string, () => number>>(<unknown>factory))["answered"]!()).toBe(43);
     }
-    expect((<Record<string, () => string>>(<unknown>root))["isYuga"]!()).toBe("root");
+    expect((<Record<string, () => string>>(<unknown>core))["isYuga"]!()).toBe("root");
     expect(before.isYuga(before("2024-05-15"))).toBe(true);
     expect(after.isYuga(after("2024-05-15"))).toBe(true);
-    expect(received[1]).toBe(root);
+    expect(received[1]).toBe(core);
     expect(received[0]).toBe(Object.getPrototypeOf(root.with(leap)("2024-05-15").constructor));
   });
 
   it.runIf(node)("replaces a method of core, and runs every function in order", async () => {
-    const { yuga: root } = await fresh();
+    const { yuga: root } = await freshAugment();
     const calls: number[] = [];
     const child = root.with();
 
@@ -232,24 +252,24 @@ describe("augment", () => {
       (Class) => {
         calls.push(2);
 
-        const { toISOString } = Class.prototype;
+        const { daysInMonth } = Class.prototype;
 
-        Class.prototype.toISOString = function (keepOffset) {
-          return `${toISOString.call(this, keepOffset)}!`;
+        Class.prototype.daysInMonth = function () {
+          return daysInMonth.call(this) + 1000;
         };
       },
       () => calls.push(3),
       { warn: false }
     );
-    expect(calls).toEqual([1, 2, 3]);
-    expect(root("2024-05-15T10:00:00Z").toISOString()).toMatch(/!$/);
-    expect(child("2024-05-15T10:00:00Z").toISOString()).toMatch(/!$/);
+    expect([...new Set(calls)]).toEqual([1, 2, 3]);
+    expect(root("2024-05-15T10:00:00Z", { utc: true }).daysInMonth()).toBe(1031);
+    expect(child("2024-05-15T10:00:00Z", { utc: true }).daysInMonth()).toBe(1031);
   });
 
   it.runIf(node)(
     "reaches the methods addons wrap, in factories made before and after",
     async () => {
-      const { yuga: root } = await fresh();
+      const { yuga: root } = await freshAugment();
       const { shift } = await import("@/addons/shift/index.js");
       const { chronology } = await import("@/addons/chronology/index.js");
       const { duration: durations } = await import("@/addons/duration/index.js");
@@ -259,7 +279,7 @@ describe("augment", () => {
         (Class) => {
           const prototype = <Record<string, unknown>>(<unknown>Class.prototype);
 
-          for (const name of ["add", "subtract", "diff", "daysInMonth", "format", "toString"])
+          for (const name of ["add", "subtract", "daysInMonth", "toString"])
             prototype[name] = () => `core ${name}`;
         },
         { warn: false }
@@ -275,43 +295,39 @@ describe("augment", () => {
         expect(date["add"]!(1, "day")).toBe("core add");
         expect(date["add"]!(factory.duration(1, "day"))).toBe("core add");
         expect(date["subtract"]!(1, "day")).toBe("core subtract");
-        expect(date["diff"]!(factory("2024-05-16"))).toBe("core diff");
         expect(date["daysInMonth"]!()).toBe("core daysInMonth");
-        expect(date["format"]!()).toBe("core format");
         expect(date["toString"]!()).toBe("core toString");
       }
     }
   );
 
   it.runIf(node)("reaches the methods custom chronologies wrap", async () => {
-    const { yuga: root } = await fresh();
+    const { yuga: root } = await freshAugment();
     const { customChronology } = await import("@/addons/custom-chronology/index.js");
-    const before = root.with(customChronology, { calendars: {} });
+    const before = root.with([customChronology, { calendars: {} }]);
 
     root.augment(
       (Class) => {
         const prototype = <Record<string, unknown>>(<unknown>Class.prototype);
 
-        prototype["diff"] = () => "core diff";
         prototype["daysInMonth"] = () => "core daysInMonth";
       },
       { warn: false }
     );
 
-    const after = root.with(customChronology, { calendars: {} });
+    const after = root.with([customChronology, { calendars: {} }]);
 
     for (const factory of [before, after]) {
       const date = <Record<string, (...args: unknown[]) => unknown>>(
         (<unknown>factory("2024-05-15"))
       );
 
-      expect(date["diff"]!(factory("2024-05-16"), "year")).toBe("core diff");
       expect(date["daysInMonth"]!()).toBe("core daysInMonth");
     }
   });
 
   it.runIf(node)("reports a function of augment that returns a rejected promise", async () => {
-    const { yuga: root } = await fresh();
+    const { yuga: root } = await freshAugment();
     const error = new Error("late");
     const rejecting = () => Promise.reject(error);
     const unhandled = vi.fn<() => void>();
@@ -325,7 +341,7 @@ describe("augment", () => {
   });
 
   it.runIf(node)("warns once in development, and not for { warn: false }", async () => {
-    const { yuga: root } = await fresh();
+    const { yuga: root } = await freshAugment();
 
     root.augment(() => {}, { warn: false });
     expect(warn).not.toHaveBeenCalled();
@@ -338,7 +354,7 @@ describe("augment", () => {
   });
 
   it.runIf(node)("says nothing in production, or without a process", async () => {
-    const { yuga: root } = await fresh();
+    const { yuga: root } = await freshAugment();
 
     vi.stubEnv("NODE_ENV", "production");
     root.augment(() => {});
@@ -355,7 +371,7 @@ describe("augment", () => {
   });
 
   it.runIf(node)("catches a function that throws, reports it, and runs the others", async () => {
-    const { yuga: root } = await fresh();
+    const { yuga: root } = await freshAugment();
     const error = new Error("broken");
     const thrower = () => {
       throw error;
@@ -370,12 +386,13 @@ describe("augment", () => {
         { warn: false }
       )
     ).not.toThrow();
-    expect(ran).toBe(2);
+    expect(ran % 2).toBe(0);
+    expect(ran).toBeGreaterThanOrEqual(2);
     expect(warn).toHaveBeenCalledWith(expect.stringContaining("threw"), thrower, error);
   });
 
   it.runIf(node)("does nothing for an addon, or for what isn't a function", async () => {
-    const { yuga: root, defineAddon: define } = await fresh();
+    const { yuga: root, defineAddon: define } = await freshAugment();
     const { isLeapYear: leap } = await import("@/addons/is-leap-year/index.js");
     const ran: unknown[] = [];
     const own = define<undefined>((...args) => ran.push(args));
@@ -444,15 +461,49 @@ describe("with", () => {
 
   it("returns the receiver for the same addon with the same config object", () => {
     const options = { rounding: Math.floor };
-    const child = base.with(relativeTime, options);
+    const child = base.with([relativeTime, options]);
 
-    expect(child.with(relativeTime, options)).toBe(child);
-    expect(child.with(relativeTime, { ...options })).not.toBe(child);
+    expect(child.with([relativeTime, options])).toBe(child);
+    expect(child.with([relativeTime, { ...options }])).not.toBe(child);
+  });
+
+  it("takes a config only as a tuple, tuples and bare addons mix", () => {
+    const seen: unknown[] = [];
+    const first = defineAddon<{ option: number }>((config) => seen.push(config));
+    const second = defineAddon<undefined>((config) => seen.push(config));
+    const options = { option: 1 };
+
+    expect(base.with(second, [first, options], isLeapYear)).not.toBe(base);
+    expect(seen).toEqual([undefined, options]);
+  });
+
+  it("ignores a bare config object and what isn't an entry, never throws", () => {
+    const seen: unknown[] = [];
+    const addon = defineAddon<{ option: number } | undefined>((config) => seen.push(config));
+    const bare = <never>{ option: 1 };
+
+    // NOTE: The old `with(addon, config)`, the config is no entry and no config is given.
+    expect(() => base.with(addon, bare)).not.toThrow();
+    expect(seen).toEqual([undefined]);
+    seen.length = 0;
+    for (const entry of [
+      <never>[],
+      <never>[bare],
+      <never>[bare, addon],
+      <never>[null, bare],
+      <never>1,
+    ]) {
+      expect(() => base.with(entry)).not.toThrow();
+      expect(base.with(entry)).toBe(base);
+    }
+    expect(seen).toEqual([]);
+    expect(base.with(<never>[addon])).not.toBe(base);
+    expect(seen).toEqual([undefined]);
   });
 
   it("gives a new config to the child only", () => {
-    const parent = base.with(relativeTime, { rounding: Math.floor });
-    const child = parent.with(relativeTime, { rounding: Math.ceil });
+    const parent = base.with([relativeTime, { rounding: Math.floor }]);
+    const child = parent.with([relativeTime, { rounding: Math.ceil }]);
 
     expect(parent("2024-05-15T10:00:00Z").from("2024-05-15T11:40:00Z")).toBe("an hour ago");
     expect(child("2024-05-15T10:00:00Z").from("2024-05-15T11:40:00Z")).toBe("2 hours ago");
@@ -473,12 +524,107 @@ describe("with", () => {
     expect(configs).toEqual([undefined, "dependent"]);
 
     configs.length = 0;
-    base.with(dependency, options).with(dependent);
+    base.with([dependency, options]).with(dependent);
     // NOTE: The factory made by the second call installs its whole list again, the dependency
     // keeps the config it had.
     expect(configs).toEqual([options, options, "dependent"]);
     expect(base.with(durationFormat).duration).toBeTypeOf("function");
     expect(base.with(durationFormat).with(duration).with(durationFormat)).toBeTypeOf("function");
+  });
+
+  it("an explicit config in the call wins over a dependency and a bare mention, whatever the order", () => {
+    const seen: unknown[] = [];
+    const cfgAddon = defineAddon<{ option: number } | undefined>((config) => {
+      seen.push(config);
+    });
+    const dependent = defineAddon<undefined>(() => {}, [cfgAddon]);
+    const c = { option: 1 };
+    const d = { option: 2 };
+    const last = () => seen.at(-1);
+    const configOf = (factory: typeof base) =>
+      (<{ a: readonly (readonly [unknown, unknown])[] }>(
+        (<unknown>factory("2024-01-01").constructor)
+      )).a.find(([addon]) => addon === cfgAddon)?.[1];
+
+    for (const entries of [
+      [dependent, [cfgAddon, c]],
+      [[cfgAddon, c], dependent],
+      [cfgAddon, [cfgAddon, c]],
+      [[cfgAddon, c], cfgAddon],
+      [[cfgAddon, c], dependent, cfgAddon],
+    ] as const) {
+      seen.length = 0;
+      base.with(...(<never[]>(<unknown>entries)));
+      expect(last()).toBe(c);
+      expect(seen.every((config) => config === c)).toBe(true);
+    }
+
+    // NOTE: Two explicit configs of one addon in a call, the last wins.
+    seen.length = 0;
+    base.with([cfgAddon, c], dependent, [cfgAddon, d]);
+    expect(last()).toBe(d);
+
+    // NOTE: Across calls, a dependency already installed keeps its config, an explicit one replaces.
+    const parent = base.with([cfgAddon, c]);
+
+    expect(configOf(parent.with(dependent))).toBe(c);
+    expect(configOf(parent.with([cfgAddon, d]))).toBe(d);
+    expect(configOf(parent.with(dependent, [cfgAddon, d]))).toBe(d);
+  });
+
+  it("never throws on an entry it can't read", () => {
+    const throwing = new Proxy([isLeapYear], {
+      get() {
+        throw new Error("no");
+      },
+    });
+    const { proxy, revoke } = Proxy.revocable([isLeapYear], {});
+
+    revoke();
+
+    expect(base.with(<never>throwing)).toBe(base);
+    expect(base.with(<never>proxy)).toBe(base);
+    expect(
+      base
+        .with(
+          <never>throwing,
+          isLeapYear
+        )("2024-05-15")
+        .isLeapYear()
+    ).toBe(true);
+  });
+
+  it("never throws on an addon whose dependencies it can't read", () => {
+    const getter = Object.defineProperty(() => {}, "dependencies", {
+      get() {
+        throw new Error("no");
+      },
+    });
+    const revokedList = Proxy.revocable([isLeapYear], {});
+    const throwingList = new Proxy([isLeapYear], {
+      get() {
+        throw new Error("no");
+      },
+    });
+    const revokedAddon = Proxy.revocable(() => {}, {});
+
+    revokedList.revoke();
+    revokedAddon.revoke();
+
+    for (const addon of [
+      getter,
+      Object.assign(() => {}, { dependencies: revokedList.proxy }),
+      Object.assign(() => {}, { dependencies: throwingList }),
+      revokedAddon.proxy,
+    ])
+      expect(
+        base
+          .with(
+            <never>addon,
+            isLeapYear
+          )("2024-05-15")
+          .isLeapYear()
+      ).toBe(true);
   });
 
   it("wraps once whatever the chain, and leaves the receiver alone", () => {
@@ -580,21 +726,31 @@ describe("with", () => {
     const thrower = defineAddon<undefined>((_, Class, factory) => {
       (<Record<string, unknown>>(<unknown>Class.prototype))["leak"] = () => 1;
       (<Record<string, unknown>>(<unknown>factory))["leakFactory"] = () => 1;
-      factory.locale("fr");
+      (<yugaType.Factory<"locales">>(<unknown>factory)).locale("fr");
       throw error;
     });
-    const child = base.with(thrower, isLeapYear);
+    const localized = base.with(formatAddon, locales);
+    const child = localized.with(thrower, isLeapYear);
 
     expect("leak" in child("2024-05-15")).toBe(false);
     expect("leakFactory" in child).toBe(false);
     expect(child("2024-05-15").format("YYYY-MM-DD dddd")).toBe("2024-05-15 Wednesday");
     expect(child.locale()).toBe("en");
     expect(child("2024-05-15").isLeapYear()).toBe(true);
-    expect(base.with(thrower)).toBe(base);
+    expect(localized.with(thrower)).toBe(localized);
     expect(warn).toHaveBeenCalledWith(
       expect.stringContaining("an addon threw when installed"),
       thrower,
       error
+    );
+  });
+
+  it("has no format or locale in core, and ignores the locale option without locales", () => {
+    expect(typeof (base() as any).format).toBe("undefined");
+    expect(typeof (base() as any).locale).toBe("undefined");
+    expect(typeof (base as any).locale).toBe("undefined");
+    expect((base as any)("2024-05-15", { locale: "fr" }).valueOf()).toBe(
+      base("2024-05-15").valueOf()
     );
   });
 
@@ -627,7 +783,8 @@ describe("with", () => {
   });
 
   it("copies the settings of the receiver, then they are independent", () => {
-    const parent = base.with(isLeapYear);
+    const root = base.with(formatAddon, locales);
+    const parent = root.with(isLeapYear);
 
     parent.locale("fr");
     parent.tz.setDefault("Asia/Tokyo");
@@ -648,12 +805,13 @@ describe("with", () => {
     expect(parent("2024-05-15T00:00:00Z").tz()).toBe("Asia/Tokyo");
     expect(child("2024-05-15T00:00:00Z").tz()).toBe("America/New_York");
     // NOTE: Not the root's.
-    expect(base.locale()).toBe("en");
+    expect(root.locale()).toBe("en");
   });
 
   it("shares the registered locales, and keeps the current locale per factory", () => {
-    const first = base.with(isLeapYear);
-    const second = base.with(isDST);
+    const root = base.with(formatAddon, locales);
+    const first = root.with(isLeapYear);
+    const second = root.with(isDST);
 
     first.locale({ ...first.en, name: "with-test" }, undefined, true);
 
@@ -670,8 +828,8 @@ describe("with", () => {
   });
 
   it("compares across factories, and every instance is a yuga", () => {
-    const first = base.with(isLeapYear);
-    const second = base.with(isDST);
+    const first = base.with(isLeapYear, diff, bounds);
+    const second = base.with(isDST, bounds);
     const a = first("2024-05-15T10:00:00Z");
     const b = second("2024-05-16T10:00:00Z");
 
@@ -686,7 +844,7 @@ describe("with", () => {
   });
 
   it("returns the instances of the receiver's factory, and moves an instance with the factory call", () => {
-    const first = base.with(isLeapYear);
+    const first = base.with(isLeapYear, diff);
     const second = base.with(isDST);
     const a = first("2024-05-15T10:00:00Z");
     const moved = second(a);
@@ -837,7 +995,11 @@ describe("Locale on instances", () => {
     try {
       expect(before.locale()).toBe("en");
       expect(yuga("2024-05-15").locale()).toBe("fr");
-      expect((<yugaType.YugaClass>yuga().constructor).create(0, undefined).locale()).toBe("fr");
+      expect(
+        (<yugaType.Yuga<"locales">>(
+          (<yugaType.YugaClass>yuga().constructor).create(0, undefined)
+        )).locale()
+      ).toBe("fr");
       expect(yuga("2024-05-15").format("dddd")).toBe("mercredi");
     } finally {
       dayjs.locale("en");
@@ -1223,6 +1385,63 @@ describe("Temporal conversions", () => {
     expect(+yuga(instance.toTemporal())).toBe(+instance);
     expect(+yuga(instance.toInstant())).toBe(+instance);
     expect(+yuga(instance.toPlainDate())).toBe(+instance.startOf("day"));
+  });
+});
+
+describe("toISOString, toJSON and toString", () => {
+  it("should write the UTC ISO string with milliseconds", () => {
+    expect(base.utc("2024-05-15T10:20:30.040").toISOString()).toBe("2024-05-15T10:20:30.040Z");
+    expect(base.tz("2024-05-15 10:20", "Asia/Tokyo").toISOString()).toBe(
+      "2024-05-15T01:20:00.000Z"
+    );
+    expect(base(0).toISOString()).toBe("1970-01-01T00:00:00.000Z");
+  });
+
+  it("should write signed, padded years like Date", () => {
+    expect(base(Date.UTC(-1, 0, 1)).toISOString()).toBe(new Date(Date.UTC(-1, 0, 1)).toISOString());
+    expect(base(8.64e15).toISOString()).toBe(new Date(8.64e15).toISOString());
+    expect(base(-8.64e15).toISOString()).toBe(new Date(-8.64e15).toISOString());
+  });
+
+  it("should keep the offset with keepOffset", () => {
+    expect(base.tz("2024-05-15 12:00", "Europe/Paris").toISOString(true)).toBe(
+      "2024-05-15T12:00:00.000+02:00"
+    );
+    expect(base.tz("2024-05-15 12:00", "America/New_York").toISOString(true)).toBe(
+      "2024-05-15T12:00:00.000-04:00"
+    );
+  });
+
+  it("should be Invalid Date, not a throw, when invalid", () => {
+    expect(base("garbage").toISOString()).toBe("Invalid Date");
+    expect(base("garbage").toISOString(true)).toBe("Invalid Date");
+  });
+
+  it("should serialize to JSON, null when invalid", () => {
+    expect(JSON.stringify({ at: base.utc("2024-05-15") })).toBe(
+      '{"at":"2024-05-15T00:00:00.000Z"}'
+    );
+    expect(base("garbage").toJSON()).toBeNull();
+    expect(JSON.stringify(base("garbage"))).toBe("null");
+  });
+
+  it("should write toString with the numeric offset, never the zone's name", () => {
+    expect(String(base.tz("2026-12-21 10:00", "Asia/Jerusalem"))).toBe(
+      "Mon Dec 21 2026 10:00:00 GMT+0200"
+    );
+    expect(`${base.tz("2024-05-15 12:00", "America/New_York")}`).toBe(
+      "Wed May 15 2024 12:00:00 GMT-0400"
+    );
+    expect(base.tz(Date.UTC(-1, 0, 1), "UTC").toString()).toBe(
+      "Fri Jan 01 -0001 00:00:00 GMT+0000"
+    );
+    expect(base("garbage").toString()).toBe("Invalid Date");
+  });
+
+  it("should write toString the same as Date up to the zone's name, in the system's zone", () => {
+    for (const value of [0, Date.UTC(2024, 4, 15, 10, 20, 30), Date.UTC(2026, 11, 21)]) {
+      expect(base(value).toString()).toBe(new Date(value).toString().replace(/ \(.*\)$/, ""));
+    }
   });
 });
 

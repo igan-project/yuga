@@ -1,4 +1,5 @@
 import { defineAddon, type yuga, type Addon } from "yugajs";
+import { format } from "yugajs/addons/format";
 import { templateFor } from "../../helpers/localized-format.js";
 import { intlNameOf, rtfOf } from "../../helpers/relative-words.js";
 
@@ -68,6 +69,8 @@ const english: Record<Bucket, string> = {
   sameElse: "MM/DD/YYYY",
 };
 
+type Id = "calendar" | "format" | "locales";
+
 /**
  * Adds `calendar(referenceTime?, formats?)`, Day.js's `calendar` plugin.
  *
@@ -86,12 +89,12 @@ const english: Record<Bucket, string> = {
  * yuga("2024-05-15T10:20").calendar("2024-05-14"); // "Tomorrow at 10:20 AM"
  * ```
  */
-export const calendar: Addon<undefined, "calendar"> = defineAddon<undefined, "calendar">(
+export const calendar: Addon<undefined, Id> = defineAddon<undefined, Id>(
   (_, Class, factory) => {
     const { $ } = factory;
 
-    (<yuga.Mutable<"calendar">>Class.prototype).calendar = function (
-      this: yuga.Yuga,
+    (<yuga.Mutable<Id>>Class.prototype).calendar = function (
+      this: yuga.Yuga<Id>,
       referenceTime?: yuga.Parsable,
       formats?: CalendarFormats
     ) {
@@ -118,7 +121,7 @@ export const calendar: Addon<undefined, "calendar"> = defineAddon<undefined, "ca
                   : diff < 7
                     ? "nextWeek"
                     : "sameElse";
-      const locale = <yuga.Locale<"calendar">>$.localeOf(this);
+      const locale = <yuga.Locale<Id>>$.localeOf(this);
       const set = formats ?? locale.calendar;
       // NOTE: Like Day.js, an empty format (`""`, `null`) is English's.
       const own = set ? set[bucket] || english[bucket] : undefined;
@@ -142,5 +145,6 @@ export const calendar: Addon<undefined, "calendar"> = defineAddon<undefined, "ca
 
       return `${word.charAt(0).toLocaleUpperCase(name)}${word.slice(1)} ${this.format(time)}`;
     } as never;
-  }
+  },
+  [format]
 );

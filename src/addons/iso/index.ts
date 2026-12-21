@@ -65,7 +65,8 @@ const calendar = (input: string): string | undefined => {
  * NOTE: Core reads every string first and gives this addon the ones it can't (`parseString`,
  * `zoneOf`). Week and ordinal dates become calendar dates that core reads, the other strings that
  * `ISO` matches are read by Temporal (`ZonedDateTime`, `Instant`, or a `PlainDateTime` that core
- * reads in the instance's time zone). Strings it doesn't match are left to `Date`.
+ * reads in the instance's time zone). Strings it doesn't match are left to the hooks set before it
+ * (`lenient-parse`'s `Date`), otherwise invalid.
  */
 export const iso: Addon<undefined, "iso"> = defineAddon<undefined, "iso">((_, __, { $ }) => {
   // NOTE: Added with `hook`, on top of the hooks of other addons: a string that isn't ISO 8601

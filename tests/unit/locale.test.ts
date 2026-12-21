@@ -1,7 +1,10 @@
+import { bounds } from "@/addons/bounds/index.js";
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
+import { locales as localesAddon } from "@/addons/locales/index.js";
 // cspell:disable -- Month, weekday and meridiem names in other languages.
 import { type yuga as Types, yuga as base } from "@/index.js";
-import { en, locale, locales } from "@/locale.js";
+import { en, locale as resolve, locales } from "@/addons/locales/registry.js";
+import { format as formatAddon } from "@/addons/format/index.js";
 import dayjs from "dayjs";
 import ar from "dayjs/locale/ar.js";
 import cs from "dayjs/locale/cs.js";
@@ -28,7 +31,11 @@ import "moment/locale/uk.js";
 import { afterEach, describe, expect, it } from "vitest";
 import { checkRatio } from "./helpers.js";
 
-const yuga = base.with(customParseFormat);
+const yuga = base.with(localesAddon, formatAddon, customParseFormat, bounds);
+
+// NOTE: The module's `locale` with the resolver of the `locales` addon, the one `yuga.locale` passes.
+const locale = (preset?: string | Types.Locale, object?: Types.Locale) =>
+  resolve(yuga.$.resolveLocale, preset, object);
 
 // NOTE: `Do` is a token of Day.js's `advancedFormat` plugin, parsing formats its `customParseFormat`.
 dayjs.extend(advancedFormat);
@@ -163,12 +170,12 @@ describe("locale", () => {
   });
 
   it("should set the locale of a factory only", () => {
-    const other = base.with(customParseFormat);
+    const other = base.with(localesAddon, formatAddon, customParseFormat);
 
     expect(yuga.locale("fr")).toBe("fr");
     expect(yuga.locale()).toBe("fr");
     expect(other.locale()).toBe("en");
-    expect(base.locale()).toBe("en");
+    expect(base.with(localesAddon).locale()).toBe("en");
   });
 
   it("should only resolve with the module's locale", () => {
@@ -943,5 +950,83 @@ describe("Intl month names", () => {
     expect(yuga("2024-05-15").locale("ja").format("MMM")).toBe("5月");
     expect(yuga("2024-05-15").locale("zh").format("MMMM")).toBe("五月");
     expect(yuga("2024-05-15").locale("ko").format("MMMM")).toBe("5월");
+  });
+});
+
+describe("core without the locales addon", () => {
+  // NOTE: The registry of locales is shared by every factory of the file, each test here reads a tag
+  // no other one builds (a rare language) so what an earlier test built doesn't answer for it.
+
+  it("should have no locale members", () => {
+    expect((<any>base).locale).toBeUndefined();
+    expect((<any>base).locales).toBeUndefined();
+    expect((<any>base).en).toBeUndefined();
+  });
+
+  it("should read an instance with a locale option, without a locale method", () => {
+    const instance = base("2024-05-15", <any>{ locale: "fr" });
+
+    expect(instance.isValid()).toBe(true);
+    expect((<any>instance).locale).toBeUndefined();
+    expect((<any>base("2024-05-15")).locale).toBeUndefined();
+  });
+
+  it("should never throw for what an instance can't resolve", () => {
+    for (const value of ["", " ", "x-y-z-", "en_US", "\u0000", <never>null, <never>1, <never>{}]) {
+      expect(() => base("2024-05-15", <any>{ locale: value })).not.toThrow();
+      expect(base("2024-05-15", <any>{ locale: value }).isValid()).toBe(true);
+    }
+  });
+
+  it("should make the locale of an instance with the addon", () => {
+    const intl = base.with(localesAddon);
+
+    expect(intl("2024-05-15", { locale: "fr" }).locale()).toBe("fr");
+  });
+
+  it("should resolve English and registered locale objects with the addon", () => {
+    const custom = { ...en, name: "without-addon", weekStart: 1 };
+    const intl = base.with(localesAddon, formatAddon, bounds);
+
+    try {
+      expect(intl.locale("en")).toBe("en");
+      expect(intl.locale("EN")).toBe("en");
+      expect(intl.locale("without-addon", custom)).toBe("without-addon");
+      expect(intl.locale()).toBe("without-addon");
+      expect(intl.locale("EN")).toBe("en");
+      expect(intl.locale(custom)).toBe("without-addon");
+      expect(intl.locale("en")).toBe("en");
+      expect(intl("2024-05-15").locale("without-addon").locale()).toBe("without-addon");
+      expect(intl("2024-05-15", { locale: "without-addon" }).startOf("week").format("D")).toBe(
+        "13"
+      );
+    } finally {
+      delete locales["without-addon"];
+    }
+  });
+
+  it("should never throw for what it can't resolve with the addon", () => {
+    const intl = base.with(localesAddon, formatAddon);
+
+    for (const value of ["", " ", "x-y-z-", "en_US", "\u0000", <never>null, <never>1, <never>{}]) {
+      expect(() => intl.locale(value)).not.toThrow();
+      expect(() => intl("2024-05-15").locale(value)).not.toThrow();
+      expect(() => intl("2024-05-15", { locale: value }).format("MMMM")).not.toThrow();
+    }
+  });
+
+  // NOTE: Locales every engine has data for: Chromium's ICU has no Welsh, Basque, Galician or Interlingua, so
+  // `Intl` falls back to English for them there.
+  it("should build the same tags with the addon", () => {
+    const intl = base.with(localesAddon);
+
+    expect(intl.locale("pt")).toBe("pt");
+    expect(intl.locale()).toBe("pt");
+    expect(intl("2024-05-15").locale("ja").locale()).toBe("ja");
+    expect(intl("2024-05-15", { locale: "uk" }).locale()).toBe("uk");
+    // NOTE: Registered locales are shared by every factory, so this uses a tag no other test reads.
+    expect(intl.locale("nl", <never>{ weekStart: 3 })).toBe("nl");
+    expect(locales["nl"]?.weekStart).toBe(3);
+    expect(intl.locale("en")).toBe("en");
   });
 });

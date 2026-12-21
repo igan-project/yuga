@@ -1,11 +1,15 @@
-import { en, locale, locales } from "@/locale.js";
+import { locales as addon } from "@/addons/locales/index.js";
+import { yuga as base } from "@/index.js";
+import { en, locale, locales } from "@/addons/locales/registry.js";
 import { describe, expect, it } from "vitest";
 
+const intl = base.with(addon);
+
 /**
- * A golden record of the lazy getters of `Intl` locales (`getters` of `src/locale.ts`): the keys
- * and their order, which of them are enumerable, what each getter gives and what it leaves behind
- * once read. It pins the shape through refactors of the getters, nothing here is compared to
- * Day.js.
+ * A golden record of the lazy getters of `Intl` locales (`getters` of
+ * `src/addons/locales/registry.ts`): the keys and their order, which of them are enumerable, what
+ * each getter gives and what it leaves behind once read. It pins the shape through refactors of the
+ * getters, nothing here is compared to Day.js.
  *
  * NOTE: The names are the ones of the ICU of Node.js (see `.nvmrc`), so this file doesn't run in
  * the browsers (see `vitest.config.ts`). When a Node.js update changes CLDR's names, check the
@@ -76,7 +80,7 @@ type Loose = Record<string, unknown>;
 const fresh = (name: string): Loose => {
   delete locales[name];
 
-  expect(locale(name)).toBe(name);
+  expect(locale(intl.$.resolveLocale, name)).toBe(name);
 
   return <Loose>(<unknown>locales[name]);
 };

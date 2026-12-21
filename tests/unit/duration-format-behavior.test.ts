@@ -1,9 +1,10 @@
+import { locales as localesAddon } from "@/addons/locales/index.js";
 // cspell:ignore HALFEXPAND hrs mins часов customlocale mylocalx
 import { yuga as core, type yuga as yugaType } from "@/index.js";
 import { durationFormat } from "@/addons/duration-format/index.js";
 import { describe, expect, it, vi } from "vitest";
 
-const yuga = core.with(durationFormat);
+const yuga = core.with(localesAddon, durationFormat);
 
 const hour = 36e5;
 const day = 864e5;

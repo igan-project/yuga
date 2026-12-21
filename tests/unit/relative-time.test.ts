@@ -1,3 +1,5 @@
+import { format as formatAddon } from "@/addons/format/index.js";
+import { locales } from "@/addons/locales/index.js";
 // cspell:ignore heures heure Stunden dans mois demain hier dernier gestern Wochen
 import { relativeTime, type RelativeTimeThreshold } from "@/addons/relative-time/index.js";
 import { relativeWords, unitWords } from "@/helpers/index.js";
@@ -8,7 +10,7 @@ import dayjsRelativeTime from "dayjs/plugin/relativeTime.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { checkRatio } from "./helpers.js";
 
-const yuga = root.with(relativeTime);
+const yuga = root.with(locales, formatAddon, relativeTime);
 const Class = <typeof Yuga>yuga().constructor;
 dayjs.extend(dayjsRelativeTime);
 
@@ -168,7 +170,7 @@ describe("relativeTime thresholds and rounding", () => {
   });
 
   it("Should have no options for a factory without relativeTime, each factory its own", () => {
-    const floor = root.with(relativeTime, { rounding: Math.floor });
+    const floor = root.with([relativeTime, { rounding: Math.floor }]);
 
     expect(wordsOptions(root)).toEqual({});
     expect(wordsOptions(floor).rounding).toBe(Math.floor);

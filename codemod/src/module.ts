@@ -14,9 +14,15 @@ export interface Install {
    */
   conditional: boolean;
   /**
-   * The name of the yugajs addon that replaces the plugin.
+   * The name of the yugajs addon that replaces the plugin, or that the code needs (`locales` for a
+   * locale switched by tag, `zoneNames` for `offsetName` and the `timezone` plugin).
    */
   addon?: string;
+  /**
+   * Not an `extend` call: an addon the code needs (a locale import, `.diff`, `offsetName`). It
+   * doesn't decide where the module goes.
+   */
+  needed?: boolean;
   /**
    * The source of the config passed to `extend`.
    */
@@ -31,8 +37,8 @@ const driveOf = /^[A-Za-z]:[\\/]/;
 const tsFile = /\.[cm]?tsx?$/;
 
 /**
- * Where the configured module goes by default: next to the first `extend` call, named `yuga.ts`
- * (`yuga.js` when that file is JavaScript).
+ * Where the configured module goes by default: next to the first `extend` call (else the shallowest
+ * file that uses Day.js), named `yuga.ts` (`yuga.js` when that file is JavaScript).
  */
 export const defaultModule = (file: string): string =>
   resolve(dirname(file), tsFile.test(file) ? "yuga.ts" : "yuga.js");
@@ -63,12 +69,39 @@ export const specifierOf = (from: string, module: string): string => {
 export const isAbsoluteSpecifier = (specifier: string): boolean =>
   /^(?:[A-Za-z]:|\/)/.test(specifier);
 
+/**
+ * The type of the module's factory, what files that had the `Dayjs` type import: TypeScript's own
+ * `export type`, a JSDoc `@typedef` in a JavaScript module.
+ */
+const typeOf = (module: string): string =>
+  tsFile.test(module)
+    ? "export type Yuga = ReturnType<typeof yuga>;"
+    : "/** @typedef {ReturnType<typeof yuga>} Yuga */";
+
 const oneLine = (text: string): string => text.replaceAll(/\s+/g, " ");
 
 /**
- * The source of the module and what it couldn't carry over: `export const yuga = base.with(a,
- * b).with(c, config)`, the addons in the order they were installed, each once, one `with` for a run
- * of addons and one for each config.
+ * What Day.js has in core and yugajs has as addons, always installed first (`format` installs
+ * `locales`).
+ */
+const dayjsCore = [
+  "diff",
+  "bounds",
+  "format",
+  "get",
+  "lenientParse",
+  "rfc2822",
+  "setters",
+  "zoneNames",
+] as const;
+
+/**
+ * The source of the module and what it couldn't carry over: `export const yuga = base.with(diff, a,
+ * b).with([c, config])`, the addons in the order they were installed, each once, one `with` for a
+ * run of addons and one for each config.
+ *
+ * `diff` and the rest of Day.js's core (`dayjsCore`) are always installed, first: they are Day.js
+ * core methods that are addons in yugajs.
  *
  * An addon installed twice keeps its first config. A later one with another config is dropped with
  * a `// TODO(yuga):` line in the module and a finding (the same source text is no conflict).
@@ -79,9 +112,9 @@ export const buildModule = (
   installs: readonly Install[],
   module: string
 ): { source: string; findings: string[] } => {
-  const kept = new Map<string, string | undefined>();
+  const kept = new Map<string, string | undefined>(dayjsCore.map((name) => [name, undefined]));
   const calls: string[][] = [];
-  let run: string[] = [];
+  let run: string[] = [...dayjsCore];
   const todos: string[] = [];
   const findings: string[] = [];
   const todo = (text: string): void => {
@@ -102,11 +135,15 @@ export const buildModule = (
       }
       continue;
     }
+    if (addon === "locales" && config === undefined) {
+      // `format` installs it.
+      continue;
+    }
     kept.set(addon, config);
     if (config === undefined) {
       run.push(addon);
     } else {
-      calls.push(run, [addon, config]);
+      calls.push(run, [`[${addon}, ${config}]`]);
       run = [];
     }
   }
@@ -120,7 +157,7 @@ export const buildModule = (
     imports.push(`import { ${[...kept.keys()].toSorted().join(", ")} } from "yugajs/addons";`);
   }
   return {
-    source: `${imports.join("\n")}\n\n${todos.map((line) => `${line}\n`).join("")}export const yuga = base${chain};\n`,
+    source: `${imports.join("\n")}\n\n${todos.map((line) => `${line}\n`).join("")}export const yuga = base${chain};\n${typeOf(module)}\n`,
     findings,
   };
 };

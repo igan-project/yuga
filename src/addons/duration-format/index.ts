@@ -1,5 +1,7 @@
 import { defineAddon, type yuga as yugaType, type Addon } from "yugajs";
 import { duration } from "yugajs/addons/duration";
+import { locales } from "yugajs/addons/locales";
+import { intlName } from "../locales/intl-name.js";
 
 // NOTE: `T` when it is `DurationTrim` words split by spaces or commas, else `DurationTrim` (a wrong
 // literal is an error), and any `string` for a wide `T`.
@@ -219,8 +221,10 @@ declare module "yugajs" {
 }
 
 // NOTE: The factory of a duration, the class is shared by every factory (`$f` of `duration`).
-const factoryOf = (value: yugaType.Duration<"duration">): yugaType.Factory<"duration"> =>
-  (<{ $f: yugaType.Factory<"duration"> }>(<unknown>value)).$f;
+const factoryOf = (
+  value: yugaType.Duration<"duration">
+): yugaType.Factory<"duration" | "locales"> =>
+  (<{ $f: yugaType.Factory<"duration" | "locales"> }>(<unknown>value)).$f;
 
 // NOTE: perf, building `Intl` formatters is slow, they're built on first use and cached by locale
 // and options. When the cache is full every formatter is dropped (the same as the core's templates).
@@ -251,7 +255,6 @@ for (const unit of [
  * rather than the host's.
  */
 const formatterOf = (
-  factory: yugaType.Factory<"duration">,
   name: string,
   options?: Intl.DurationFormatOptions
 ): Intl.DurationFormat | undefined => {
@@ -270,7 +273,7 @@ const formatterOf = (
     let formatter = formatters.get(key);
 
     if (!formatter) {
-      formatter = new Intl.DurationFormat(factory.$.intlName(name, Intl.DurationFormat), options);
+      formatter = new Intl.DurationFormat(intlName(name, Intl.DurationFormat), options);
       if (formatters.size > 255) formatters.clear();
       formatters.set(key, formatter);
     }
@@ -285,7 +288,7 @@ const formatterOf = (
  * `Duration#toLocaleString` (see `yuga.Duration`).
  */
 function toLocaleString(
-  this: yugaType.Duration<"duration">,
+  this: yugaType.Duration<"duration" | "locales">,
   options?: Intl.DurationFormatOptions
 ): string {
   const factory = factoryOf(this);
@@ -298,7 +301,7 @@ function toLocaleString(
     if (!Intl.DurationFormat) return this.format();
 
     // NOTE: Options `Intl` rejects are the default ones.
-    const formatter = formatterOf(factory, name, options) ?? formatterOf(factory, name)!;
+    const formatter = formatterOf(name, options) ?? formatterOf(name)!;
 
     try {
       return formatter.format(this.toTemporal()!);
@@ -496,11 +499,7 @@ const parse = (template: string, left?: boolean): Token[] => {
 const strings = (value: unknown): string[] =>
   [value].flat().filter((item): item is string => typeof item === "string");
 
-const numberFormat = (
-  factory: yugaType.Factory<"duration">,
-  locale: string,
-  options: Intl.NumberFormatOptions
-): Intl.NumberFormat => {
+const numberFormat = (locale: string, options: Intl.NumberFormatOptions): Intl.NumberFormat => {
   const key = locale + JSON.stringify(options);
   let formatter = numbers.get(key);
 
@@ -509,7 +508,7 @@ const numberFormat = (
 
     // NOTE: A locale `Intl` has no data for (`"custom"`) is English rather than the host's, the same
     // as `toLocaleString` (`yuga.$.intlName`).
-    formatter = new Intl.NumberFormat(factory.$.intlName(locale, Intl.NumberFormat), options);
+    formatter = new Intl.NumberFormat(intlName(locale, Intl.NumberFormat), options);
 
     numbers.set(key, formatter);
   }
@@ -557,7 +556,7 @@ function defaultTemplate(this: Settings): string {
  * `Duration#format` (see `yuga.Duration`), moment-duration-format's.
  */
 function format(
-  this: yugaType.Duration<"duration">,
+  this: yugaType.Duration<"duration" | "locales">,
   template?: string | Settings | ((this: Settings) => string),
   precision?: number | Settings,
   settings?: Settings
@@ -698,12 +697,12 @@ function format(
     }
 
     item.o = options;
-    item.e = numberFormat(factory, "en", { ...options, useGrouping: false }).format(item.v);
+    item.e = numberFormat("en", { ...options, useGrouping: false }).format(item.v);
     // NOTE: The rounded value, for the text and the carry.
     if (item.l) item.v = +item.e;
 
     // NOTE: Not grouped when padded (`"0,015"` of 15 seconds in `ssss`, moment-duration-format's).
-    item.t = numberFormat(factory, locale, {
+    item.t = numberFormat(locale, {
       ...options,
       useGrouping: o.useGrouping && String(Math.trunc(item.v)).length >= minimum,
     }).format(item.v);
@@ -788,7 +787,7 @@ function format(
     // NOTE: `__` and `_` are the unit's long and short names, `Intl` picks the plural.
     if (unit.includes("_")) {
       const label = (display: "long" | "short"): string =>
-        numberFormat(factory, locale, {
+        numberFormat(locale, {
           ...item.o,
           style: "unit",
           unit: units[item.u]![1],
@@ -831,6 +830,8 @@ function format(
   return output.join("").replace(/^[, :.]+|([^, :.])[, :.]+$/g, "$1");
 }
 
+type Id = "durationFormat" | "duration" | "locales" | "setters";
+
 /**
  * Formats durations, `duration.toLocaleString(options)` with `Intl.DurationFormat` and
  * `duration.format(template)` with moment-duration-format's templates. Installs the `duration`
@@ -841,10 +842,7 @@ function format(
  * const yuga = base.with(durationFormat);
  * ```
  */
-export const durationFormat: Addon<undefined, "durationFormat" | "duration"> = defineAddon<
-  undefined,
-  "durationFormat" | "duration"
->(
+export const durationFormat: Addon<undefined, Id> = defineAddon<undefined, Id>(
   (_, __, { duration: create }) => {
     // NOTE: The prototype of the factory's own duration class (`duration` makes one per factory), the
     // addon doesn't export its class. Nothing is shared with another factory.
@@ -853,5 +851,5 @@ export const durationFormat: Addon<undefined, "durationFormat" | "duration"> = d
     prototype["toLocaleString"] = toLocaleString;
     prototype["format"] = format;
   },
-  [duration]
+  [duration, locales]
 );

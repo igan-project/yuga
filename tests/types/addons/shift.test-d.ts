@@ -5,7 +5,7 @@ import { shift } from "yugajs/addons/shift";
 
 const factory = yuga.with(shift);
 
-export const results: yuga.Yuga<"shift">[] = [
+export const results: yuga.Yuga<"shift" | "format" | "locales" | "setters">[] = [
   factory.shifted(),
   factory.shifted("2024-08-12"),
   factory.shifted("2024-08-12", {}),
@@ -30,17 +30,16 @@ const value = factory.shifted("2024-08-12", shifts);
 
 if (value.isValid()) {
   // NOTE: Valid narrows the methods that are `null` when invalid, and `unshift` keeps it.
-  const json: string = value.toJSON();
-  const real: yuga.Yuga.Valid<"shift"> = value.unshift();
+  const real: yuga.Yuga.Valid<"shift" | "format" | "locales" | "setters"> = value.unshift();
   const date: Temporal.PlainDate = real.toPlainDate();
 
-  void [json, date];
+  void date;
 }
 
 // Literal ranges: `month` is 1 to 31 (`yuga.DayOfMonth`) and `week` a `yuga.Weekday`, 0 to 6. A wide
 // `number` passes, only a literal out of range is a type error.
 const wide: number = Math.random();
-export const ranged: yuga.Yuga<"shift">[] = [
+export const ranged: yuga.Yuga<"shift" | "format" | "locales" | "setters">[] = [
   factory.shifted("2024-08-12", { month: 1, week: 0 }),
   factory.shifted("2024-08-12", { month: 31, week: 6 }),
   factory.shifted("2024-08-12", { month: wide, week: wide }),
@@ -80,7 +79,7 @@ yuga().unshift();
 test("addons/shift types", () => {
   expectTypeOf(factory.shifted).toBeFunction();
   expectTypeOf(factory.shifted("2024-08-12", { year: "08-01" })).toEqualTypeOf<
-    yuga.Yuga<"shift">
+    yuga.Yuga<"shift" | "diff" | "format" | "locales" | "setters">
   >();
   expectTypeOf(factory.shifted("2024-08-12").unshift).toBeFunction();
 });
@@ -89,7 +88,13 @@ test("addons/shift types keep the factory through a chain", () => {
   const both = yuga.with(shift).with(isLeapYear);
   const shifted = both.shifted("2024-08-12", { year: "08-01" });
 
-  expectTypeOf(shifted).toEqualTypeOf<yuga.Yuga<"shift" | "isLeapYear">>();
+  expectTypeOf(shifted).toEqualTypeOf<
+    yuga.Yuga<"shift" | "diff" | "format" | "locales" | "setters" | "isLeapYear">
+  >();
   expectTypeOf(shifted.unshift().isLeapYear()).toBeBoolean();
   expectTypeOf(shifted.add(1, "day").unshift().isLeapYear()).toBeBoolean();
+});
+
+test("addons/shift types, the instance has the diff addon's method it installs", () => {
+  expectTypeOf(factory().diff).returns.toEqualTypeOf<number>();
 });

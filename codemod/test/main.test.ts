@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { dirname } from "node:path";
 import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import { main } from "../src/main.ts";
+import { core } from "./helpers.ts";
 
 const folder = mkdtempSync(`${tmpdir()}/yugajs-codemod-main-`);
 
@@ -97,13 +98,14 @@ export const c = dayjs().toISOString(true);
     expect(out).toContain("yugajs-codemod failed:");
   });
 
-  test("main without an extend and --module imports yugajs itself, no module", async () => {
+  test("main without an extend writes the module next to the first Day.js file", async () => {
     const root = `${folder}/plain`;
     const file = write(root, "a.ts", `import dayjs from "dayjs";\nexport const d = dayjs();\n`);
     const { out, status } = await codemod(root);
     expect(status).toBe(0);
-    expect(out).not.toContain("configured module");
-    expect(read(file)).toContain(`from "yugajs"`);
+    expect(out).toContain(`Wrote the configured module ${root}/yuga.ts`);
+    expect(read(`${root}/yuga.ts`)).toContain(`base.with(${core});`);
+    expect(read(file)).toContain(`from "./yuga"`);
   });
 
   test("main writes the module in a directory that doesn't exist yet", async () => {
@@ -113,7 +115,7 @@ export const c = dayjs().toISOString(true);
     const { out, status } = await codemod(`${root}/src`, "--module", module);
     expect(status).toBe(0);
     expect(out).toContain(`Wrote the configured module ${module}`);
-    expect(read(module)).toContain("base.with(duration)");
+    expect(read(module)).toContain(`base.with(${core}, duration)`);
     expect(read(file)).toContain(`from "../new/deep/yuga"`);
   });
 
@@ -181,7 +183,7 @@ export const c = dayjs().toISOString(true);
     write(root, "a/deep/x.ts", dayjsFile(["duration"]));
     write(root, "z.ts", dayjsFile(["minMax"]));
     expect((await codemod(root)).status).toBe(0);
-    expect(read(`${root}/yuga.ts`)).toContain("base.with(duration, minMax)");
+    expect(read(`${root}/yuga.ts`)).toContain(`base.with(${core}, duration, minMax)`);
 
     const named = `${folder}/named`;
     write(named, "b/y.ts", dayjsFile(["minMax"]));
@@ -193,7 +195,29 @@ export const c = dayjs().toISOString(true);
     const lines = `${folder}/lines`;
     write(lines, "a.ts", dayjsFile(["duration"], ["minMax"]));
     expect((await codemod(lines)).status).toBe(0);
-    expect(read(`${lines}/yuga.ts`)).toContain("base.with(duration, minMax)");
+    expect(read(`${lines}/yuga.ts`)).toContain(`base.with(${core}, duration, minMax)`);
+  });
+
+  test("main puts the module next to an extend, whatever the files that only need an addon", async () => {
+    const root = `${folder}/needs`;
+    write(root, "src/deep/x/a.ts", dayjsFile(["duration"]));
+    write(
+      root,
+      "src/b.ts",
+      `import dayjs from "dayjs";\nimport "dayjs/locale/ja";\nexport const d = dayjs().diff(dayjs());\n`
+    );
+    expect((await codemod(root)).status).toBe(0);
+    expect(read(`${root}/src/deep/x/yuga.ts`)).toContain("duration");
+
+    const none = `${folder}/needs-only`;
+    write(none, "deep/x/a.ts", `import dayjs from "dayjs";\nexport const d = dayjs();\n`);
+    write(
+      none,
+      "b.ts",
+      `import dayjs from "dayjs";\nimport "dayjs/locale/ja";\nexport const d = dayjs();\n`
+    );
+    expect((await codemod(none)).status).toBe(0);
+    expect(read(`${none}/yuga.ts`)).toContain("base.with(");
   });
 
   test("main lists the configs the module dropped", async () => {

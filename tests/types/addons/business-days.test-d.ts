@@ -3,13 +3,13 @@ import { yuga } from "yugajs";
 import { businessDays, type BusinessDaysConfig } from "yugajs/addons/business-days";
 
 const factory = yuga.with(businessDays);
-yuga.with(businessDays, { workingDays: [0, 1, 2, 3, 4] });
-yuga.with(businessDays, { holidays: ["2024-12-25", new Date(), yuga(), 0] });
-yuga.with(businessDays, { holidays: (instance) => instance.month() === 11 });
+yuga.with([businessDays, { workingDays: [0, 1, 2, 3, 4] }]);
+yuga.with([businessDays, { holidays: ["2024-12-25", new Date(), yuga(), 0] }]);
+yuga.with([businessDays, { holidays: (instance) => instance.month() === 11 }]);
 
 const day = factory();
 const config: BusinessDaysConfig = { workingDays: [1, 2], holidays: [] };
-const locale: yuga.Locale<"businessDays"> = {
+const locale: yuga.Locale<"businessDays" | "bounds"> = {
   name: "x",
   months: [],
   weekdays: [],
@@ -17,7 +17,7 @@ const locale: yuga.Locale<"businessDays"> = {
   businessDays: config,
 };
 
-type Instance = yuga.Yuga<"businessDays">;
+type Instance = yuga.Yuga<"businessDays" | "bounds">;
 
 export const business: (Instance | Instance[] | Instance[][] | number | boolean)[] = [
   day.isBusinessDay(),
@@ -40,11 +40,11 @@ day.businessAdd(1, "fortnight");
 // @ts-expect-error -- a number of days.
 day.businessAdd("1");
 // @ts-expect-error -- the working days are numbers.
-yuga.with(businessDays, { workingDays: ["monday"] });
+yuga.with([businessDays, { workingDays: ["monday"] }]);
 // @ts-expect-error -- a list of dates or a function of an instance.
-yuga.with(businessDays, { holidays: "2024-12-25" });
+yuga.with([businessDays, { holidays: "2024-12-25" }]);
 // @ts-expect-error -- no such key.
-yuga.with(businessDays, { weekend: [6, 0] });
+yuga.with([businessDays, { weekend: [6, 0] }]);
 
 export const chained: boolean = day.add(1, "day").isBusinessDay();
 export const monthChain: boolean = day.monthBusinessDays()[0]!.nextBusinessDay().isHoliday();

@@ -4,21 +4,22 @@ import {
   daysInMonth,
   fromWall,
   isoWallOf,
+  stringObjectValue,
   isYuga,
   shortUnit,
   isUndefined,
-  offsetMinutes,
   offsetWindowOf,
   timeClip,
   toNumber,
   weekOfYear,
   weekStartOf,
+  wallOfMatch,
   yearStartOf,
   zoneIdOf,
   utcNames,
   wallIndex,
 } from "./internal.js";
-import { en, intlName, locale, locales } from "./locale.js";
+import { valueOfAdd } from "./manipulate.js";
 
 /**
  * The settings of a factory, copied from its parent when it's made and independent after that: the
@@ -40,13 +41,14 @@ export const setDefaultZone = (settings: Settings, zone: string | undefined): vo
 };
 
 /**
- * Day.js core's loose `YYYY-MM-DD HH:mm:ss.SSS` regex, separators are optional. It also reads ISO
- * 8601 expanded years (`-000001`, `+010000`) and their offset. Three digits after the year
- * (`2024-136`, `2024136T10:20`) are an ISO 8601 ordinal date, not a month and a date: it doesn't
- * match them (`yugajs/addons/iso` reads them).
+ * The ISO 8601 shapes core reads as wall-clock values: `YYYY[-MM[-DD]]`, optionally with a time
+ * (`[T ]HH[:mm[:ss[.f]]]`), an expanded year (`-000001`, `+010000`) and an offset (`Z`, `±HH:mm`,
+ * `±HHmm`). Three digits after the year (`2024-136`, `2024136T10:20`) are an ISO 8601 ordinal date,
+ * not a month and a date: it doesn't match them (`yugajs/addons/iso` reads them). The loose forms
+ * of Day.js (`2024/05/15`, `20240515`, `2024-5-5`) are `yugajs/addons/lenient-parse`'s.
  */
-const REGEX_PARSE =
-  /^([+-]\d{6}|\d{4})(?!-?\d{3}(?!\d))[-/]?(\d{1,2})?[-/]?(\d{0,2})[t\s]*(\d{1,2})?:?(\d{1,2})?:?(\d{1,2})?[.:]?(\d+)?(Z|[+-]\d\d:?\d\d)?$/i;
+const REGEX_ISO =
+  /^([+-]\d{6}|\d{4})(?:-(\d\d)(?:-(\d\d))?)?(?:[t\s](\d\d)(?::(\d\d)(?::(\d\d)(?:\.(\d+))?)?)?)?(Z|[+-]\d\d:?\d\d)?$/i;
 
 /**
  * Perf, a local `YYYY-MM-DD` or `YYYY-MM-DD[T ]HH:mm[:ss[.SSS]]` (`T` in upper case) is read by
@@ -87,56 +89,19 @@ const scan = (text: string): Wall | undefined => {
     : undefined;
 };
 
-/**
- * RFC 2822 (and RFC 5322) dates, without comments (see `uncomment`): `[ddd, ]D MMM YYYY HH:mm[:ss]`
- * and a zone, `±hhmm`, `ut`, `gmt`, a US name (`est`…) or a military letter (not `j`), in any case
- * and with folding whitespace (`[\0- ]`). A two-digit year is the obsolete form, the three-digit
- * one isn't read.
- *
- * NOTE: `i` without `u` is ASCII only, the Kelvin sign isn't a `k`.
- */
-const REGEX_RFC =
-  /^[\0- ]*(?:([a-z]{3})(?:,[\0- ]*|[\0- ]+))?(\d{1,2})[\0- ]+([a-z]{3})[\0- ]+(\d\d(?:\d\d)?)[\0- ]+(\d\d):(\d\d)(?::(\d\d))?[\0- ]+(?:([ecmp])([sd])t|ut|gmt|[a-ik-z]|([+-])(\d\d)(\d\d))[\0- ]*$/i;
-
-/**
- * An RFC 2822 date without its comments (nested, with quoted pairs, in one linear pass), each one a
- * space. A comment left open is no date (`""`), a stray `)` stays and fails the match.
- */
-const uncomment = (text: string): string => {
-  let out = "";
-  let depth = 0;
-  let quoted = false;
-
-  for (const c of text) {
-    if (quoted) quoted = false;
-    else if (depth && c === "\\") quoted = true;
-    else if (c === "(") out += depth++ ? "" : " ";
-    else if (c === ")" && depth) depth--;
-    else if (!depth) out += c;
-  }
-
-  return depth ? "" : out;
-};
-
 // NOTE: Addons add their own members to `yuga.Utils` (`tokensMap`…), core has the rest. Every
 // factory has its own hooks.
-export const createUtils = (
-  settings: Settings,
-  formatToken: yuga.Utils["formatToken"]
-): yuga.Utils =>
-  <yuga.Utils>{
+export const createUtils = (settings: Settings): yuga.Utils => {
+  const utils = <yuga.Utils>{
     unit: <yuga.Utils["unit"]>shortUnit,
     number: toNumber,
-    intlName,
-    localeOf: (that) => locales[isYuga(that) ? that.$l : localeNameOf(that, settings.l)] ?? en,
     wall: wallIndex,
     weekOfYear,
     weekStart: weekStartOf,
     yearStart: yearStartOf,
     daysInMonth,
+    valueOfAdd,
     fromWall: <yuga.Utils["fromWall"]>fromWall,
-    format: "YYYY-MM-DDTHH:mm:ssZ",
-    formatToken,
     zone(config) {
       const { parsable, utc, zone } = config;
 
@@ -186,84 +151,20 @@ export const createUtils = (
       // NOTE: `Date.now` rather than `Temporal.Now` so fake timers apply.
       if (isUndefined(parsable)) return Date.now();
       if (typeof parsable === "number") return timeClip(parsable);
+      const text = stringObjectValue(parsable);
+
+      if (text !== null) parsable = <never>text;
       if (typeof parsable === "string") {
         // NOTE: The config keeps the string as given, strict parsing compares it with the result.
         if (this.preparse) parsable = this.preparse(parsable, config);
         // NOTE: Formats are read by `yugajs/addons/custom-parse-format`, invalid without it.
         if (format) return this.parseFormatted?.(parsable, config, timeZone) ?? NaN;
-        // NOTE: RFC 2822, English names whatever the locale. `Date` reads it differently by engine (WebKit's
-        // doesn't read the zone `Z`, V8's ignores a wrong weekday). perf, ISO 8601 has a digit at its fourth
-        // character (the year), RFC 2822 a letter or a space (or starts with a space or a comment), or a comment
-        // right after the day (an ISO 8601 year has no parenthesis): only these are tried.
-        if (
-          (parsable.charCodeAt(3) - 48) >>> 0 > 9 ||
-          parsable.charCodeAt(0) < 41 ||
-          parsable.charCodeAt(1) === 40 ||
-          parsable.charCodeAt(2) === 40
-        ) {
-          // NOTE: perf, only a string with a comment is copied.
-          const rfc = REGEX_RFC.exec(parsable.includes("(") ? uncomment(parsable) : parsable);
+        // NOTE: RFC 2822 is `yugajs/addons/rfc2822`'s, a string it reads is its answer (`NaN` for one
+        // that looks like it and isn't a date). Without it, `Date` reads them as it does any other.
+        const rfc = this.rfc?.(parsable);
 
-          if (rfc) {
-            const [
-              ,
-              day,
-              date,
-              month,
-              year,
-              hour,
-              minute,
-              second = "0",
-              zone,
-              daylight,
-              sign,
-              zh,
-              zm,
-            ] = rfc;
-            const m = " jan feb mar apr may jun jul aug sep oct nov dec".indexOf(
-              " " + month!.toLowerCase()
-            );
-            // NOTE: 00-49 is 2000-2049 and 50-99 is 1950-1999 (RFC 2822's obsolete two-digit year).
-            const y = +year! + (year!.length < 4 ? (+year! < 50 ? 2000 : 1900) : 0);
-            const epoch = fromWall(
-              [
-                y,
-                m / 4,
-                +date!,
-                +hour!,
-                +minute!,
-                // NOTE: A leap second (`:60`) is `:59`, the same as ISO 8601 above.
-                +second - +(second === "60"),
-                0,
-              ],
-              "UTC"
-            );
-            // NOTE: The offset as written (see `yuga.$.offset`): the US names are `-0500`…`-0800`, the
-            // military letters are `-0000` (unknown, RFC 2822) like `ut` and `gmt`: `Z`.
-            const text = sign
-              ? sign + zh + zm
-              : zone
-                ? `-0${5 + "ecmp".indexOf(zone.toLowerCase()) - +"dD".includes(daylight!)}00`
-                : "Z";
+        if (!isUndefined(rfc)) return rfc;
 
-            // NOTE: Invalid when a field is out of its range (`31 Feb`, hour `24`, offset `+2400`) or the weekday isn't
-            // the date's (as written), the same as Moment.js. The two digits of a time or an offset compare as strings,
-            // the weekday is counted from the epoch (January 1, 1970 is a Thursday).
-            return m < 0 ||
-              hour! > "23" ||
-              minute! > "59" ||
-              second > "60" ||
-              zh! > "23" ||
-              zm! > "59" ||
-              !+date! ||
-              +date! > daysInMonth(y, m / 4) ||
-              (day &&
-                " sun mon tue wed thu fri sat".indexOf(" " + day.toLowerCase()) !==
-                  (((Math.floor(epoch / 864e5) % 7) + 11) % 7) * 4)
-              ? NaN
-              : epoch - offsetMinutes((this.offset = text)) * 6e4;
-          }
-        }
         const wall = scan(parsable);
 
         if (wall) return fromWall(wall, timeZone);
@@ -285,64 +186,57 @@ export const createUtils = (
           parsable.charCodeAt(0) < 48;
 
         if (local) {
-          const match = REGEX_PARSE.exec(parsable);
+          const match = REGEX_ISO.exec(parsable);
 
           // NOTE: Same as Day.js, local time, "00" is a valid (overflowing) date and only the first
           // 3 digits of the fraction are read as is ("5" is 5ms), with an offset as ISO 8601 (500ms).
           if (match && (!match[8] || parsable.charCodeAt(0) < 48)) {
-            return fromWall(
-              [
-                +match[1]!,
-                +(match[2] ?? 1) - 1,
-                +(match[3] || 1),
-                ~~match[4]!,
-                // NOTE: The offset moves the wall clock, so an instant in range is read even when its wall
-                // clock isn't (`+275760-09-13T01:00:00+01:00`).
-                ~~match[5]! - (match[8] ? offsetMinutes((this.offset = match[8])) : 0),
-                // NOTE: A leap second (`:60`) is `:59`, the same as Temporal.
-                ~~match[6]! - +(match[6] === "60"),
-                ~~(<string>match[7]?.padEnd(match[8] ? 3 : 0, "0").slice(0, 3)),
-              ],
-              match[8] ? "UTC" : timeZone
-            );
+            return wallOfMatch(match, timeZone, this);
           }
         }
 
         // NOTE: Made the same in every engine for the ISO 8601 shapes (`YYYY-MM-DDTHH:mm:ss[.SSS]` with `Z` or
         // an offset): Firefox's and WebKit's `Date` reject a lowercase `t` (after the date) or `z`, WebKit's
         // reads a leap second (`23:59:60Z`) as the next minute and rounds a fraction past 3 digits (the
-        // others truncate it). perf, checked at their place. Other shapes `Date` reads (`2024-05-15Z`,
-        // `2024-05-15 10:20:30 +01:00`) are its own, they differ by engine.
-        let input = parsable;
+        // others truncate it). perf, checked at their place. Only those shapes are read by `Date`, any other
+        // string it reads (`2024-05-15Z`, `May 15, 2024 10:00 +01:00`) differs by engine, the native
+        // fallback of Day.js is `yugajs/addons/lenient-parse`'s.
+        if (!local) {
+          let input = parsable;
+          // NOTE: With a time, a date alone with an offset (`2024-05-15Z`) is not ISO 8601.
+          if (REGEX_ISO.exec(input)?.[4]) {
+            if (input.charCodeAt(10) === 116 || input.charCodeAt(input.length - 1) === 122) {
+              input = input.toUpperCase();
+            }
+            if (input.charCodeAt(17) === 54) input = input.replace(":60", ":59");
+            if (input.charCodeAt(19) === 46 && (input.charCodeAt(23) ^ 48) < 10) {
+              input = input.replace(/(:\d\d\.\d{3})\d+/, "$1");
+            }
+            // NOTE: The offset as written (see `yuga.$.offset`), perf, the text without converting it.
+            this.offset = offset?.[0] ?? "Z";
 
-        if (input.charCodeAt(10) === 116 || input.charCodeAt(input.length - 1) === 122) {
-          input = input.toUpperCase();
+            let epoch = Date.parse(input);
+
+            // NOTE: A nonexistent day (`02-30`) overflows to the next month like in V8 and Firefox,
+            // WebKit rejects it: read as the 28th and moved by the days after it.
+            const day = epoch !== epoch && /^\d{4}-\d\d-(29|3[01])/.exec(input)?.[1];
+
+            if (day) {
+              epoch = Date.parse(input.slice(0, 8) + 28 + input.slice(10)) + (+day - 28) * 864e5;
+            }
+            if (epoch === epoch) return epoch;
+          }
         }
-        if (input.charCodeAt(17) === 54) input = input.replace(":60", ":59");
-        if (input.charCodeAt(19) === 46 && (input.charCodeAt(23) ^ 48) < 10) {
-          input = input.replace(/(:\d\d\.\d{3})\d+/, "$1");
-        }
-        // NOTE: The offset as written (see `yuga.$.offset`), perf, the text without converting it.
-        if (!local) this.offset = offset?.[0] ?? "Z";
 
-        // NOTE: Strings the regex doesn't read go to `parseString` first (`Date` reads some ISO 8601
-        // week and ordinal dates as years), strings in UTC or with an offset only when `Date` can't
-        // read them (perf, they're the most common).
-        let epoch = local ? NaN : Date.parse(input);
+        // NOTE: Day.js's loose forms are `yugajs/addons/lenient-parse`'s, read here and not by a hook
+        // so a hook of another addon (`iso` reads `202405` as invalid) can't claim them first.
+        const lenient = this.lenient?.(parsable, timeZone);
 
-        // NOTE: A nonexistent day (`02-30`) overflows to the next month like in V8 and Firefox, WebKit
-        // rejects it: read as the 28th and moved by the days after it.
-        const day = epoch !== epoch && !local && /^\d{4}-\d\d-(29|3[01])/.exec(input)?.[1];
+        if (!isUndefined(lenient)) return lenient;
 
-        if (day) epoch = Date.parse(input.slice(0, 8) + 28 + input.slice(10)) + (+day - 28) * 864e5;
-
-        // NOTE: perf, `Date` reads no date without a digit ("May" and "now" are invalid in every
-        // engine), and is slow to reject a string (about 70 ns). Strings in UTC or with an offset
-        // already went through it.
-        return epoch === epoch
-          ? epoch
-          : (this.parseString?.(parsable, config, timeZone) ??
-              (local && /\d/.test(input) ? ((this.offset = ""), Date.parse(input)) : NaN));
+        // NOTE: Strings the regex doesn't read go to `parseString` (`Date` reads some ISO 8601 week and
+        // ordinal dates as years). Anything it doesn't read is invalid.
+        return this.parseString?.(parsable, config, timeZone) ?? NaN;
       }
       if (parsable instanceof Date) return parsable.getTime();
       if (isYuga(parsable)) return parsable.$e;
@@ -352,13 +246,13 @@ export const createUtils = (
 
       // NOTE: The addons' parsables (arrays, plain objects, bigints…) by constructor, so the order
       // they're installed in doesn't matter (the inputs above never get here, they pay nothing).
-      // Everything else is read the same as the `Date` constructor would, and is invalid rather than
-      // a throw (a bigint or a `Temporal.PlainDate` without its addon).
+      // What no handler reads is invalid, not what the engine's `Date` makes of it (`true`, an array
+      // or an object with a `toString` are different dates in each engine), and never a throw.
       try {
         return (
           this.handlers
             .get(Array.isArray(parsable) ? Array : (<object>(<unknown>parsable)).constructor)
-            ?.parse?.(config, timeZone) ?? new Date(<string>parsable).getTime()
+            ?.parse?.(config, timeZone) ?? NaN
         );
       } catch {
         return NaN;
@@ -366,9 +260,5 @@ export const createUtils = (
     },
   };
 
-/**
- * The name of the locale of a config: its `locale` (resolved and registered), the locale of the
- * instance it parses, or the global one. Unknown locales are the global one, the same as Day.js.
- */
-export const localeNameOf = ({ locale: preset, parsable }: yuga.Config, current: string): string =>
-  (preset && locale(preset)) || (isYuga(parsable) ? parsable.$l : current);
+  return utils;
+};

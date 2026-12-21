@@ -1,8 +1,14 @@
+import { zoneNames } from "@/addons/zone-names/index.js";
+import { get } from "@/addons/get/index.js";
+import { setters } from "@/addons/setters/index.js";
+import { bounds } from "@/addons/bounds/index.js";
 // cspell:ignore mai juin
 import { chronology } from "@/addons/chronology/index.js";
+import { diff } from "@/addons/diff/index.js";
 import { iso as isoExtension } from "@/addons/iso/index.js";
 import { Yuga, yuga as core, type yuga as yugaType } from "@/index.js";
 import { interval } from "@/addons/interval/index.js";
+import { rfc2822 } from "@/addons/rfc2822/index.js";
 import { recurrence } from "@/addons/recurrence/index.js";
 import { test } from "@fast-check/vitest";
 import * as fc from "fast-check";
@@ -13,28 +19,40 @@ import { inspect } from "./helpers.js";
 import { zones } from "./arbitraries.js";
 import { checkRatio, useSystemZone } from "./helpers.js";
 
-const yuga = core.with(interval, recurrence, chronology, isoExtension);
+const yuga = core.with(
+  interval,
+  recurrence,
+  chronology,
+  isoExtension,
+  diff,
+  bounds,
+  rfc2822,
+  setters,
+  get,
+  zoneNames
+);
 
 // NOTE: A unit only an addon knows, the decade of the year, by `startOf`, `endOf` and `diff`.
 const decade = (value: yugaType.Yuga) => Math.floor(value.year() / 10);
-const proto = <Record<string, Function>>(<unknown>Yuga.prototype);
+// NOTE: `startOf`, `endOf` and `diff` are the addons', on the factory's own class.
+const diffProto = <Record<string, Function>>Object.getPrototypeOf(yuga());
 const original = {
-  startOf: proto["startOf"]!,
-  endOf: proto["endOf"]!,
-  diff: proto["diff"]!,
+  startOf: diffProto["startOf"]!,
+  endOf: diffProto["endOf"]!,
+  diff: diffProto["diff"]!,
 };
 
-proto["startOf"] = function (this: yugaType.Yuga, unit: string) {
+diffProto["startOf"] = function (this: yugaType.Yuga<"bounds" | "setters">, unit: string) {
   return unit === "decade"
     ? this.year(decade(this) * 10).startOf("year")
     : original.startOf.call(this, unit);
 };
-proto["endOf"] = function (this: yugaType.Yuga, unit: string) {
+diffProto["endOf"] = function (this: yugaType.Yuga<"bounds" | "setters">, unit: string) {
   return unit === "decade"
     ? this.year(decade(this) * 10 + 9).endOf("year")
     : original.endOf.call(this, unit);
 };
-proto["diff"] = function (
+diffProto["diff"] = function (
   this: yugaType.Yuga,
   that: yugaType.Yuga,
   unit: string,
@@ -164,7 +182,7 @@ describe("Creating", () => {
   it("should take every pair of start, end and duration, against Luxon", () => {
     const start = "2024-03-09T02:30:00";
     const end = "2024-04-30T10:00:00";
-    const durations: [yugaType.DurationInput, object][] = [
+    const durations: [NonNullable<Parameters<typeof yuga.duration>[0]>, object][] = [
       [{ hours: 30 }, { hours: 30 }],
       [{ days: 1 }, { days: 1 }],
       [
@@ -1721,7 +1739,7 @@ const hours = (count: number) =>
     (_, at) => `2024-05-${15 + at}T09:00:00.000Z/2024-05-${15 + at}T11:00:00.000Z`
   );
 
-const format = (date: yugaType.Yuga) => date.format("YYYY-MM-DD HH:mmZ");
+const format = (date: yugaType.Yuga<"format">) => date.format("YYYY-MM-DD HH:mmZ");
 
 const nightly = (options: object) =>
   yuga.recurrence(
@@ -2012,7 +2030,7 @@ describe("Recurrence rules with durations (#302)", () => {
       expect(list).toHaveLength(7);
       for (const item of list) {
         expect(item.end.valueOf()).toBe(
-          item.start.add(<yugaType.Duration>daily.duration).valueOf()
+          item.start.add(<ReturnType<typeof yuga.duration>>daily.duration).valueOf()
         );
       }
     }

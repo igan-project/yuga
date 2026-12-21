@@ -1,3 +1,4 @@
+import { locales as localesAddon } from "@/addons/locales/index.js";
 // cspell:ignore heure mylocale hanidec mymr tibt
 import { yuga as core, type yuga as yugaType } from "@/index.js";
 import { durationFormat } from "@/addons/duration-format/index.js";
@@ -9,7 +10,7 @@ import { durationInput } from "./arbitraries.js";
 import { checkRatio } from "./helpers.js";
 
 // NOTE: Installs the duration addon too.
-const yuga = core.with(durationFormat);
+const yuga = core.with(localesAddon, durationFormat);
 
 type Input = string | number | Record<string, number>;
 

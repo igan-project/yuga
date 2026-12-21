@@ -40,6 +40,135 @@ const iso = (days: number) => {
 };
 
 describe("Addons", () => {
+  // NOTE: Core's own, the other entries write their results with `toISOString` and `set`.
+  it("core: toISOString, toJSON and toString", () => {
+    expect(utc("2024-05-15T10:20:30.040").toISOString()).toBe("2024-05-15T10:20:30.040Z");
+    expect(utc("2024-05-15T10:20:30").toISOString(true)).toBe(
+      "2024-05-15T10:20:30.000Z".slice(0, -1) + "+00:00"
+    );
+    expect(JSON.stringify({ at: utc("2024-05-15") })).toBe('{"at":"2024-05-15T00:00:00.000Z"}');
+    expect(utc("garbage").toJSON()).toBeNull();
+    expect(String(utc("2024-05-15T10:20:30"))).toBe("Wed May 15 2024 10:20:30 GMT+0000");
+  });
+
+  it("setters: set and the setter forms of the units", async () => {
+    expect(() =>
+      (<{ hour(value: number): unknown }>(<unknown>utc("2024-05-15"))).hour(5)
+    ).not.toThrow();
+    expect(utc("2024-05-15T10:20").hour()).toBe(10);
+
+    await load("setters", "setters");
+
+    expect(utc("2024-05-15T10:20").hour(5).toISOString()).toBe("2024-05-15T05:20:00.000Z");
+    expect(utc("2024-01-31").set("month", 1).toISOString()).toBe("2024-02-29T00:00:00.000Z");
+  });
+
+  it("get: get by unit name", async () => {
+    expect("get" in utc("2024-05-15")).toBe(false);
+
+    await load("get", "get");
+
+    expect(utc("2024-05-15T10:20").get("hour")).toBe(10);
+    expect(utc("2024-05-15").get("Months")).toBe(4);
+  });
+
+  it("augment: changes core's class for every factory", async () => {
+    expect("augment" in yuga).toBe(false);
+
+    await load("augment", "augment");
+
+    yuga.augment(
+      (Class) => {
+        (<Record<string, unknown>>(<unknown>Class.prototype))["augmented"] = () => 42;
+      },
+      { warn: false }
+    );
+
+    expect((<{ augmented(): number }>(<unknown>utc("2024-05-15"))).augmented()).toBe(42);
+    expect((<{ augmented(): number }>(<unknown>base("2024-05-15"))).augmented()).toBe(42);
+  });
+
+  it("bounds: startOf, endOf and the comparisons by unit", async () => {
+    expect("startOf" in utc("2024-05-15")).toBe(false);
+
+    await load("bounds", "bounds");
+
+    expect(utc("2024-05-15T10:20:30").startOf("month").toISOString()).toBe(
+      "2024-05-01T00:00:00.000Z"
+    );
+    expect(utc("2024-05-15T10:20:30").endOf("isoWeek").toISOString()).toBe(
+      "2024-05-19T23:59:59.999Z"
+    );
+    expect(utc("2024-05-15").isSame("2024-05-31", "month")).toBe(true);
+    expect(utc("2024-05-15").isBefore("2024-05-16", "day")).toBe(true);
+  });
+
+  it("rfc2822: RFC 2822 dates, a wrong weekday is invalid", async () => {
+    expect(utc("Wed, 15 May 2024 10:20:30 +0200").isValid()).toBe(false);
+
+    await load("rfc2822", "rfc2822");
+
+    expect(utc("Wed, 15 May 2024 10:20:30 +0200").toISOString()).toBe("2024-05-15T08:20:30.000Z");
+    expect(utc("Tue, 15 May 2024 10:20:30 +0200").isValid()).toBe(false);
+  });
+
+  it("lenient-parse: Day.js's loose strings", async () => {
+    expect(utc("20240515").isValid()).toBe(false);
+    expect(utc("2024/05/15").isValid()).toBe(false);
+
+    await load("lenient-parse", "lenientParse");
+
+    expect(utc("20240515").toISOString()).toBe("2024-05-15T00:00:00.000Z");
+    expect(utc("2024/05/15 10:20").toISOString()).toBe("2024-05-15T10:20:00.000Z");
+  });
+
+  it("diff: Day.js's difference and the exact one", async () => {
+    await load("diff", "diff");
+
+    expect(utc("2024-05-15").diff(utc("2024-01-31"), "month", true)).toBeCloseTo(3.48, 2);
+    expect(utc("2024-02-29").diff(utc("2024-01-31"), "month", { exact: true })).toBe(1);
+    expect(utc("2024-05-15").diff(utc("2024-05-13"), "day")).toBe(2);
+  });
+
+  it("locales: the registry and the locales Intl builds for any tag", async () => {
+    expect("locale" in utc("2024-05-15")).toBe(false);
+    expect("locales" in yuga).toBe(false);
+
+    await load("locales", "locales");
+
+    expect(utc("2024-05-15").locale("fr").locale()).toBe("fr");
+    expect(yuga.locale("de", undefined, true)).toBe("de");
+    expect(yuga.locales["de"]!.weekStart).toBe(1);
+    expect(yuga.locales["fr"]!.months![4]).toBe("mai");
+  });
+
+  it("format: templates, tokens and the locale's names", async () => {
+    expect("format" in utc("2024-05-15")).toBe(false);
+
+    await load("format", "format");
+
+    expect(utc("2024-05-15").locale("fr").format("dddd D MMMM")).toBe("mercredi 15 mai");
+    expect(utc("2024-05-15T13:00").locale("ja").format("A h")).toBe("午後 1");
+    expect(utc("2024-05-15T10:20:30").format("YYYY-MM-DD HH:mm:ss Z")).toBe(
+      "2024-05-15 10:20:30 +00:00"
+    );
+    expect(yuga.$.formatToken("zz", () => "x")).toBe(null);
+    expect(utc("2024-05-15").format("zz")).toBe("x");
+  });
+
+  it("zone-names: offsetName and the name in toString", async () => {
+    expect("toUTCString" in yuga.tz("2024-05-15 12:00", "America/New_York")).toBe(false);
+
+    await load("zone-names", "zoneNames");
+
+    expect(utc("2024-05-15T10:00").toUTCString()).toBe("Wed, 15 May 2024 10:00:00 GMT");
+
+    expect(yuga.tz("2024-05-15 12:00", "America/New_York").offsetName()).toBe("EDT");
+    expect(yuga.tz("2024-05-15 12:00", "America/New_York").toString()).toBe(
+      "Wed May 15 2024 12:00:00 GMT-0400 (Eastern Daylight Time)"
+    );
+  });
+
   it("advanced-format: week years, hours 1-24, Unix, zones and ordinals", async () => {
     await load("weeks", "weeks");
     await load("advanced-format", "advancedFormat");
@@ -143,9 +272,10 @@ describe("Addons", () => {
       names: () => ({ months: Array.from({ length: 10 }, (_, at) => `Decade ${at + 1}`) }),
     };
 
-    yuga = yuga.with(<Addon<unknown>>module["customChronology"], {
-      calendars: { decimal: calendar },
-    });
+    yuga = yuga.with(<[Addon<unknown>, never]>[
+      module["customChronology"],
+      { calendars: { decimal: calendar } },
+    ]);
 
     const date = yuga.utc("2000-01-25").chronology(<never>"decimal");
 

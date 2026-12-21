@@ -1,4 +1,5 @@
 import { yuga as base } from "@/index.js";
+import { lenientParse } from "@/addons/lenient-parse/index.js";
 import { isDST } from "@/addons/is-dst/index.js";
 import { forgetSystemZone, fromWall } from "@/internal.js";
 import { parseZone } from "@/addons/parse-zone/index.js";
@@ -8,7 +9,7 @@ import moment from "moment";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { stubSystemZone, useDateBackedZone, useSystemZone } from "./helpers.js";
 
-const yuga = base.with(parseZone, shift, recurrence, isDST);
+const yuga = base.with(parseZone, shift, recurrence, isDST, lenientParse);
 
 // NOTE: Node.js only, excluded from the browser project (see `vitest.config.ts`): browsers can't
 // change their time zone at runtime.

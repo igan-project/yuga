@@ -1,10 +1,19 @@
-import { Yuga, yuga } from "@/index.js";
+import { diff } from "@/addons/diff/index.js";
+import { format } from "@/addons/format/index.js";
+import { locales } from "@/addons/locales/index.js";
+import { yuga as base } from "@/index.js";
 import dayjs from "dayjs";
 import { test } from "@fast-check/vitest";
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
+
+const yuga = base.with(diff, locales, format);
+
+// NOTE: Wall-clock values in a time zone other than the system's, as the shared helper but built by
+// the factory that has `diff`.
+const zoned = (wall: string, zone: string) =>
+  yuga(Temporal.PlainDateTime.from(wall).toZonedDateTime(zone));
 import * as arb from "./arbitraries.js";
-import { zoned } from "./helpers.js";
 
 const units = ["ms", "s", "m", "h", "d", "w", "M", "Q", "y"] as const;
 
@@ -82,14 +91,14 @@ const temporalDiff = (
 // (milliseconds), yuga reads it as a quarter, so `q` is passed as `Q`.
 const dayjsUnit = (unit: string) => (unit === "q" ? "Q" : unit) as dayjs.OpUnitType;
 
-const exact = (a: string, b: string, unit?: yuga.Unit, float?: boolean) =>
+const exact = (a: string, b: string, unit?: base.Unit, float?: boolean) =>
   yuga(a).diff(b, unit, { exact: true, float });
 
 /**
  * `exact` with both dates in New York, for the differences its DST changes (2024-03-10 and
  * 2024-11-03) and its offsets give.
  */
-const exactInNewYork = (a: string, b: string, unit?: yuga.Unit, float?: boolean) =>
+const exactInNewYork = (a: string, b: string, unit?: base.Unit, float?: boolean) =>
   yuga.tz(a, "America/New_York").diff(yuga.tz(b, "America/New_York"), unit, { exact: true, float });
 
 /**
@@ -316,6 +325,20 @@ const monthsExpected: [number, number][][][] = [
   ],
 ];
 
+describe("the diff addon", () => {
+  it("should leave a factory without it with no diff", () => {
+    expect("diff" in base(0)).toBe(false);
+    expect("diff" in base.with(locales)(0)).toBe(false);
+  });
+
+  it("should give the factory that has it diff", () => {
+    const withDiff = base.with(diff);
+
+    expect("diff" in withDiff(0)).toBe(true);
+    expect(withDiff("2024-05-15").diff("2024-05-14", "day")).toBe(1);
+  });
+});
+
 describe("diff", () => {
   describe("Day.js units over Temporal's zones", () => {
     // NOTE: The zone-dependent differences (offsets, DST changes, local mean time) are Temporal's in
@@ -371,7 +394,7 @@ describe("diff", () => {
       (unit) => {
         const [a, b] = ["2024-05-15 10:20", "2023-01-31 09:10:05"];
 
-        expect(yuga(a).diff(b, unit as yuga.Unit, true)).toBe(
+        expect(yuga(a).diff(b, unit as base.Unit, true)).toBe(
           dayjs(a).diff(b, dayjsUnit(unit), true)
         );
       }
@@ -597,8 +620,8 @@ describe("diff", () => {
     test.prop([inRange, inRange, fc.constantFrom(...zones)], { numRuns: 150 })(
       "should be Temporal's `until` totaled in the unit in any time zone",
       (epoch, other, zone) => {
-        const a = Yuga.create(epoch, zone);
-        const b = Yuga.create(other, zone);
+        const a = yuga.tz(epoch, zone);
+        const b = yuga.tz(other, zone);
         const start = b.$T as Temporal.ZonedDateTime;
         const end = a.$T as Temporal.ZonedDateTime;
 
@@ -607,8 +630,8 @@ describe("diff", () => {
             .until(end, { largestUnit: temporalUnit })
             .total({ unit: temporalUnit, relativeTo: start });
 
-          expect(a.diff(b, unit as yuga.Unit, { exact: true, float: true })).toBe(total + 0);
-          expect(a.diff(b, unit as yuga.Unit, { exact: true })).toBe(Math.trunc(total) + 0);
+          expect(a.diff(b, unit as base.Unit, { exact: true, float: true })).toBe(total + 0);
+          expect(a.diff(b, unit as base.Unit, { exact: true })).toBe(Math.trunc(total) + 0);
         }
 
         const months = start.until(end, { largestUnit: "month" }).total({
@@ -634,8 +657,8 @@ describe("diff", () => {
     })(
       "should diff exactly from the edges of the range as Temporal, or NaN where it throws",
       (epoch, other, unit, zone) => {
-        const a = Yuga.create(epoch, zone);
-        const b = Yuga.create(other, zone);
+        const a = yuga.tz(epoch, zone);
+        const b = yuga.tz(other, zone);
         const start = b.$T as Temporal.ZonedDateTime;
         const end = a.$T as Temporal.ZonedDateTime;
         const temporalUnit = temporalUnits[unit === "Q" ? "M" : unit];
@@ -707,8 +730,8 @@ describe("diff", () => {
       // NOTE: "D" (date) isn't a Temporal unit, it falls back to milliseconds the same as the
       // default mode. An unknown unit is `NaN` in both.
       expect(exact("2024-05-15", "2024-05-14", "D")).toBe(864e5);
-      expect(exact("2024-05-15", "2024-05-14", "foo" as yuga.Unit)).toBeNaN();
-      expect(yuga("2024-05-15").diff("2024-05-14", "foo" as yuga.Unit)).toBeNaN();
+      expect(exact("2024-05-15", "2024-05-14", "foo" as base.Unit)).toBeNaN();
+      expect(yuga("2024-05-15").diff("2024-05-14", "foo" as base.Unit)).toBeNaN();
       expect(exactInNewYork("2024-03-11", "2024-03-10", "D")).toBe(23 * 36e5);
       expect(exact("2024-05-15", "2024-05-14", undefined, true)).toBe(864e5);
     });
@@ -748,7 +771,7 @@ describe("diff", () => {
 
     it("should be NaN for every unit and mode when invalid", () => {
       // NOTE: Day.js gives `0` for invalid months, quarters and years, yuga (like Moment) `NaN`.
-      for (const unit of [undefined, ...units, "q", "D", "foo"] as (yuga.Unit | undefined)[]) {
+      for (const unit of [undefined, ...units, "q", "D", "foo"] as (base.Unit | undefined)[]) {
         for (const options of [
           undefined,
           false,
