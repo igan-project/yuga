@@ -1794,3 +1794,62 @@ describe("a value that can't be read", () => {
     }
   });
 });
+
+describe("a unit or amount that can't be read", () => {
+  const a = base.with(inputs, duration);
+  const date = () => a("2024-05-15T10:00:00Z");
+
+  it("makes add, subtract and set invalid, never throws", () => {
+    const { proxy, revoke } = Proxy.revocable({}, {});
+
+    revoke();
+
+    for (const value of [proxy, ...unreadableValues()] as never[]) {
+      expect(date().add(1, value).isValid()).toBe(false);
+      expect(date().subtract(1, value).isValid()).toBe(false);
+      expect(() => date().add(value, value)).not.toThrow();
+      expect(() => date().set(value, 1)).not.toThrow();
+    }
+
+    expect(date().add(proxy).isValid()).toBe(false);
+    expect(date().subtract(proxy).isValid()).toBe(false);
+    expect(date().set(proxy).isValid()).toBe(false);
+    expect(date().set(proxy, 1).isValid()).toBe(false);
+  });
+});
+
+describe("options of a factory call that can't be read", () => {
+  it("are ignored, and options on a prototype are honoured", () => {
+    for (const value of unreadableValues() as never[]) {
+      expect(() => base("2024-05-15T10:00:00Z", value)).not.toThrow();
+    }
+
+    expect(base("2024-05-15T10:00:00Z", Object.create({ utc: true })).utcOffset()).toBe(0);
+  });
+});
+
+const revokedOf = (target: object) => {
+  const { proxy, revoke } = Proxy.revocable(target, {});
+
+  revoke();
+
+  return proxy;
+};
+const trap = () => {
+  throw new Error("trap");
+};
+
+describe("lists, functions and options that throw on a read", () => {
+  it("are ignored as the options and the template of a factory call", () => {
+    for (const value of [
+      revokedOf([]),
+      revokedOf(() => {}),
+      new Proxy([], { get: trap }),
+      new Proxy(() => {}, { get: trap }),
+    ] as never[]) {
+      expect(() => base("2024-05-15T10:00:00Z", value)).not.toThrow();
+      expect(() => base("2024-05-15T10:00:00Z", value, "en")).not.toThrow();
+      expect(() => base.utc("2024-05-15T10:00:00Z", value)).not.toThrow();
+    }
+  });
+});

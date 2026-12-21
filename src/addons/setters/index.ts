@@ -69,10 +69,16 @@ declare module "yugajs" {
  * NOTE: perf, out of `set` for the same reason as the handlers of `add`: they call `set` again,
  * inlined into it V8 would run out of its inlining budget (and `set` is behind every unit setter).
  */
-const setBy = (instance: yuga.Yuga, values: object | null): yuga.Yuga | undefined =>
-  classOf(instance)
-    .$.handlers.get(<object>values?.constructor)
-    ?.set?.(instance, <never>values);
+const setBy = (instance: yuga.Yuga, values: object | null): yuga.Yuga | undefined => {
+  // NOTE: An object that can't be read (a revoked proxy, a trap that throws) is an invalid date.
+  try {
+    return classOf(instance)
+      .$.handlers.get(<object>values?.constructor)
+      ?.set?.(instance, <never>values);
+  } catch {
+    return classOf(instance).create(NaN, instance.$z, instance.$l, instance.$k);
+  }
+};
 
 /**
  * Adds `set` and the setter form of the unit methods (`hour(5)`). `yugajs/addons/setters`.

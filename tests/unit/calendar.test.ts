@@ -6,6 +6,7 @@ import { yuga as base } from "@/index.js";
 import dayjs from "dayjs";
 import dayjsCalendar from "dayjs/plugin/calendar.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { unreadableValues } from "./helpers.js";
 
 dayjs.extend(dayjsCalendar);
 
@@ -281,5 +282,23 @@ describe("calendar (other locales)", () => {
     expect(at.add(-1, "day").calendar(reference)).toBe("Yesterday at 9:00 AM");
     // NOTE: The formats argument wins over the locale's.
     expect(at.calendar(reference, { sameDay: "[Now]" })).toBe("Now");
+  });
+});
+
+describe("formats that can't be read", () => {
+  it("are ignored", () => {
+    const at = yuga(reference);
+
+    for (const value of unreadableValues() as never[]) {
+      expect(at.calendar(reference, value)).toBe(at.calendar(reference));
+    }
+  });
+});
+
+describe("formats on a prototype", () => {
+  it("are honoured, the same as own ones", () => {
+    const formats = Object.create({ sameElse: "[proto]" });
+
+    expect(yuga(reference).calendar("2020-01-01", formats)).toBe("proto");
   });
 });

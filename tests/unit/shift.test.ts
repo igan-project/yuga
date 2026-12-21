@@ -14,7 +14,7 @@ import { shift } from "@/addons/shift/index.js";
 import { test } from "@fast-check/vitest";
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { stubSystemZone } from "./helpers.js";
+import { stubSystemZone, unreadableValues } from "./helpers.js";
 
 const yuga = base.with(
   bounds,
@@ -1228,5 +1228,16 @@ describe("Shift mutation gaps", () => {
           .isValid()
       ).toBe(false);
     });
+  });
+});
+
+describe("a unit or amount that can't be read", () => {
+  it("makes add and subtract invalid, never throws", () => {
+    const early = yuga("2024-05-15T10:00:00Z");
+
+    for (const value of unreadableValues() as never[]) {
+      expect(early.add(1, value).isValid()).toBe(false);
+      expect(early.subtract(1, value).isValid()).toBe(false);
+    }
   });
 });

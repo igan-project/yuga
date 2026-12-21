@@ -272,10 +272,22 @@ const makeSource = <T>(
   input?: AbortSignal
 ): yugaType.Source<T, T> => {
   // NOTE: Anything that isn't a signal (an `AbortController`, `{}`) is ignored, never thrown at.
-  const signal = typeof input?.addEventListener === "function" ? input : undefined;
+  let signal: AbortSignal | undefined;
+  let aborted = false;
+
+  // NOTE: A signal that can't be read (a revoked proxy, a trap that throws) is ignored too.
+  try {
+    if (typeof input?.addEventListener === "function") {
+      aborted = !!input.aborted;
+      signal = input;
+    }
+  } catch {
+    signal = undefined;
+  }
+
   let entries: Entry<T>[] = [];
   let timer: ReturnType<typeof setTimeout> | undefined;
-  let done = !!signal?.aborted;
+  let done = aborted;
   // NOTE: What the timer waits for, kept after the last subscriber leaves (the timer doesn't) to
   // tell, when the next one arrives, that a boundary passed meanwhile.
   let pending: Plan<T> | undefined;
@@ -309,6 +321,15 @@ const makeSource = <T>(
     );
     arm();
   };
+  const listen = (method: "addEventListener" | "removeEventListener", once?: object): void => {
+    try {
+      if (once) signal?.[method]("abort", finish, once);
+      else signal?.[method]("abort", finish);
+    } catch {
+      // NOTE: A signal that stops working is no signal.
+    }
+  };
+
   /**
    * Ends the source: the timer is cleared, the observers complete and `once()` resolves to `null`.
    */
@@ -318,7 +339,7 @@ const makeSource = <T>(
     // NOTE: Each `complete` below switches its entry off, so a round of `emit` that is still
     // walking its snapshot (a subscriber aborted the signal) doesn't call the ones after it.
     done = true;
-    signal?.removeEventListener("abort", finish);
+    listen("removeEventListener");
     entries = [];
     clearTimeout(timer);
     notify(ended.map((entry) => entry.complete));
@@ -438,7 +459,7 @@ const makeSource = <T>(
     },
   };
 
-  signal?.addEventListener("abort", finish, { once: true });
+  listen("addEventListener", { once: true });
 
   // NOTE: `Symbol.observable` is read as the source is made, not when the module loads, so a
   // polyfill that arrives later is still honoured. A copy of `observableKeys` of `src/observe.ts`.
@@ -454,6 +475,15 @@ const makeSource = <T>(
  * `rule.observe()`, added to the `Recurrence` prototype.
  */
 const observe = function (this: yugaType.Recurrence, options?: yugaType.ObserveOptions) {
+  let signal: AbortSignal | undefined;
+
+  // NOTE: Options that can't be read (a revoked proxy, a trap that throws) have no signal.
+  try {
+    signal = options?.signal;
+  } catch {
+    // NOTE: No signal.
+  }
+
   const source = makeSource<yugaType.Yuga>(
     () => {
       const occurrence = this.next(Date.now());
@@ -469,7 +499,7 @@ const observe = function (this: yugaType.Recurrence, options?: yugaType.ObserveO
     },
     null,
     undefined,
-    options?.signal
+    signal
   );
 
   return source;
@@ -651,7 +681,16 @@ export const observable: Addon<undefined, Id> = defineAddon<undefined, Id>(
     for (const key of readObservableKeys()) Object.assign(yugaClass.prototype, { [key]: self });
 
     yuga.every = (unit, options) => {
-      const { zone, immediate, signal } = options ?? {};
+      let zone: string | undefined;
+      let immediate: boolean | undefined;
+      let signal: AbortSignal | undefined;
+
+      // NOTE: Options that can't be read (a revoked proxy, a trap that throws) are ignored.
+      try {
+        ({ zone, immediate, signal } = options ?? {});
+      } catch {
+        // NOTE: Nothing set.
+      }
       const origin = zone ? yuga.tz(Date.now(), zone) : yuga();
       const now = () => yugaClass.create(Date.now(), origin.$z, origin.$l, origin.$k);
       const source = makeSource<yugaType.Yuga<Id>>(

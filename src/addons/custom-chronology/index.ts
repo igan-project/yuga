@@ -606,7 +606,15 @@ export const customChronology: Addon<CustomChronologyOptions, Id> = defineAddon<
 
     // NOTE: Core counts years as months over 12, a calendar's years have their own months.
     prototype.diff = function (this: Instance, that, unit, how) {
-      const { float, exact } = how && typeof how === "object" ? how : { float: how };
+      let float: unknown;
+      let exact: unknown;
+
+      // NOTE: Options that can't be read (a revoked proxy, a trap that throws) are ignored.
+      try {
+        ({ float, exact } = how && typeof how === "object" ? how : { float: how });
+      } catch {
+        // NOTE: Nothing set.
+      }
       // NOTE: The milliseconds from the other instance, `NaN` for an invalid pair.
       const gap =
         !!pick(this.$k) && !exact && factory.$.unit(<string>unit) === "y"

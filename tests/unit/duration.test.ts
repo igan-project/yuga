@@ -12,7 +12,7 @@ import dayjsRelativeTime from "dayjs/plugin/relativeTime.js";
 import { test } from "@fast-check/vitest";
 import * as fc from "fast-check";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { inspect } from "./helpers.js";
+import { inspect, unreadableValues } from "./helpers.js";
 import { durationInput, durationObject, wallClock } from "./arbitraries.js";
 import { checkRatio } from "./helpers.js";
 
@@ -1391,5 +1391,38 @@ describe("durations as data", () => {
     expect(date.add(made).toISOString()).toBe(date.add(1, "month").toISOString());
     expect(date.add(empty).isValid()).toBe(false);
     expect(date.subtract(empty).isValid()).toBe(false);
+  });
+});
+
+describe("a value that can't be read", () => {
+  it("is an invalid duration, and no duration", () => {
+    for (const value of unreadableValues() as never[]) {
+      expect(() => yuga.duration(value)).not.toThrow();
+      expect(yuga.isDuration(value)).toBe(false);
+    }
+
+    const { proxy, revoke } = Proxy.revocable({}, {});
+
+    revoke();
+    expect(yuga.duration(proxy).asMilliseconds()).toBeNaN();
+  });
+});
+
+describe("humanize options that can't be read", () => {
+  it("are ignored, and options on a prototype are honoured", () => {
+    const hour = yuga.duration({ hours: 1 });
+
+    // NOTE: A function is no options object, it is a truthy suffix as it was.
+    for (const value of unreadableValues() as never[]) {
+      expect(() => hour.humanize(value)).not.toThrow();
+    }
+
+    for (const value of (unreadableValues() as never[]).filter(
+      (item) => typeof item === "object"
+    )) {
+      expect(hour.humanize(value)).toBe(hour.humanize());
+    }
+
+    expect(hour.humanize(Object.create({ withSuffix: true }))).toBe(hour.humanize(true));
   });
 });

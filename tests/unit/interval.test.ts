@@ -15,7 +15,7 @@ import * as fc from "fast-check";
 import { DateTime, Duration, Interval } from "luxon";
 import { Temporal as Oracle } from "temporal-polyfill/implementation";
 import { describe, expect, it, vi } from "vitest";
-import { inspect } from "./helpers.js";
+import { inspect, unreadableValues } from "./helpers.js";
 import { zones } from "./arbitraries.js";
 import { checkRatio, useSystemZone } from "./helpers.js";
 
@@ -2429,5 +2429,50 @@ describe("interval with instances of another factory", () => {
     expect(results.every((item) => item.end.constructor === own)).toBe(true);
     expect(theirs.start.constructor).toBe(other);
     expect(mine.overlaps(theirs)).toBe(true);
+  });
+});
+
+describe("a value that can't be read", () => {
+  it("is no interval, and gives no interval, never throws", () => {
+    const span = yuga.interval("2024-01-01T00:00:00Z", "2024-02-01T00:00:00Z");
+    const { proxy, revoke } = Proxy.revocable(() => {}, {});
+
+    revoke();
+
+    for (const value of [proxy, ...unreadableValues()] as never[]) {
+      expect(yuga.isInterval(value)).toBe(false);
+      expect(() => yuga.interval.merge(value)).not.toThrow();
+      expect(() => yuga.interval.xor(value)).not.toThrow();
+      expect(() => span.withStart(value)).not.toThrow();
+      expect(() => span.withEnd(value)).not.toThrow();
+      expect(() => span.length(value, value)).not.toThrow();
+    }
+
+    expect(() => span.withStart(<never>proxy)).not.toThrow();
+    expect(() =>
+      span.withEnd(<never>(() => {
+        throw new Error("end");
+      }))
+    ).not.toThrow();
+  });
+});
+
+describe("a list that can't be read", () => {
+  it("is no intervals for merge and xor", () => {
+    const { proxy, revoke } = Proxy.revocable([], {});
+
+    revoke();
+
+    expect(() => yuga.interval.merge(<never>proxy)).not.toThrow();
+    expect(() => yuga.interval.xor(<never>proxy)).not.toThrow();
+    expect(() =>
+      yuga.interval.merge(
+        <never>new Proxy([], {
+          get() {
+            throw new Error("list");
+          },
+        })
+      )
+    ).not.toThrow();
   });
 });

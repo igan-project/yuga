@@ -213,8 +213,15 @@ export const diff: Addon<undefined, "diff"> = defineAddon<undefined, "diff">(
       uglyUnit?: yuga.Unit,
       options?: boolean | yuga.DiffOptions
     ): number => {
-      const { float, exact } =
-        options && typeof options === "object" ? options : { float: options };
+      let float: unknown;
+      let exact: unknown;
+
+      // NOTE: Options that can't be read (a revoked proxy, a trap that throws) are ignored.
+      try {
+        ({ float, exact } = options && typeof options === "object" ? options : { float: options });
+      } catch {
+        // NOTE: Nothing set.
+      }
       // NOTE: perf, a missing unit isn't looked up.
       const unit = uglyUnit == null ? undefined : shortUnit(uglyUnit);
       let result: number;

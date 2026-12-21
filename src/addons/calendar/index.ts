@@ -124,7 +124,14 @@ export const calendar: Addon<undefined, Id> = defineAddon<undefined, Id>(
       const locale = <yuga.Locale<Id>>$.localeOf(this);
       const set = formats ?? locale.calendar;
       // NOTE: Like Day.js, an empty format (`""`, `null`) is English's.
-      const own = set ? set[bucket] || english[bucket] : undefined;
+      let own: CalendarFormats[Bucket] | undefined;
+
+      // NOTE: Formats that can't be read (a revoked proxy, a trap that throws) are English's.
+      try {
+        own = set ? set[bucket] || english[bucket] : undefined;
+      } catch {
+        own = english[bucket];
+      }
 
       if (typeof own === "function") return own.call(this, factory());
       if (own !== undefined) return this.format(own);

@@ -2035,3 +2035,28 @@ describe("subscribe", () => {
     });
   });
 });
+
+describe("a signal that can't be read", () => {
+  it("is ignored by observe and every", () => {
+    const { proxy, revoke } = Proxy.revocable({}, {});
+
+    revoke();
+
+    const rule = yuga.recurrence("FREQ=DAILY;COUNT=2", "2024-01-01T00:00:00Z");
+    const trap = new Proxy(
+      {},
+      {
+        get() {
+          throw new Error("signal");
+        },
+      }
+    );
+
+    for (const value of [proxy, trap] as never[]) {
+      expect(() => rule.observe({ signal: value })).not.toThrow();
+      expect(() => rule.observe(value)).not.toThrow();
+      expect(() => yuga.every("day", { signal: value }).subscribe(() => {})()).not.toThrow();
+      expect(() => yuga.every("day", value)).not.toThrow();
+    }
+  });
+});
