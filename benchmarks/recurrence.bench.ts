@@ -2,6 +2,7 @@
 import { rrulestr } from "rrule";
 import { RRuleTemporal } from "rrule-temporal";
 import { recurrence } from "yugajs/addons/recurrence";
+import { recurrenceConflicts } from "yugajs/addons/recurrence-conflicts";
 import { afterAll, describe, test } from "vitest";
 import { compare, libraries } from "./libraries.js";
 
@@ -11,7 +12,7 @@ const { yuga: base } = libraries;
 const TemporalRule = RRuleTemporal;
 const ruleFromString = rrulestr;
 
-const yuga = base.with(recurrence);
+const yuga = base.with(recurrence, recurrenceConflicts);
 
 // NOTE: rrule.js has no time zones, its rules are in UTC. rrule-temporal and yugajs expand in New York.
 const zoned = "DTSTART;TZID=America/New_York:20240101T090000\nRRULE:";

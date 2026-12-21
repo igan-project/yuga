@@ -42,6 +42,7 @@ export { parseZone } from "./parse-zone/index.js";
 export { preParsePostFormat } from "./pre-parse-post-format/index.js";
 export { preciseDiff } from "./precise-diff/index.js";
 export { recurrence } from "./recurrence/index.js";
+export { recurrenceConflicts } from "./recurrence-conflicts/index.js";
 export {
   relativeTime,
   type RelativeTimeConfig,
