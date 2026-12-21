@@ -145,6 +145,8 @@ export const shortUnit = (uglyUnit: string): yuga.Unit.Short => {
  * capped.
  */
 const slowUnit = (uglyUnit: unknown): yuga.Unit.Short => {
+  // NOTE: Typed as a unit though it is `null` for none: the callers index tables of units with it,
+  // where `null` is a miss, and the public `unit` util is typed with the `null`.
   if (typeof uglyUnit !== "string") return <yuga.Unit.Short>(<unknown>null);
 
   const lower = uglyUnit.toLowerCase();
@@ -863,6 +865,7 @@ export const wallOfMatch = (
 export const stringObjectValue = (value: unknown): string | null => {
   if (typeof value !== "object" || value === null) return null;
   try {
+    // NOTE: `never`, the brand check is the point: `valueOf` throws for what isn't a `String`.
     return String.prototype.valueOf.call(<never>value);
   } catch {
     return null;

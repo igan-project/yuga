@@ -149,7 +149,9 @@ export const createUtils = (settings: Settings): yuga.Utils => {
     // NOTE: The hooks stay plain properties (core reads `this.preparse`…), this only assigns one. The
     // previous one is bound, a hook can call `this.parse` and `this.zone`.
     hook(name, wrap) {
-      this[name] = <never>wrap(<never>this[name]?.bind(this));
+      this[name] = wrap(
+        <NonNullable<yuga.UtilsMembers[typeof name]> | undefined>this[name]?.bind(this)
+      );
     },
     parse(config, timeZone) {
       let { parsable, format } = config;
@@ -160,7 +162,7 @@ export const createUtils = (settings: Settings): yuga.Utils => {
       if (typeof parsable === "number") return timeClip(parsable);
       const text = stringObjectValue(parsable);
 
-      if (text !== null) parsable = <never>text;
+      if (text !== null) parsable = text;
       if (typeof parsable === "string") {
         // NOTE: The config keeps the string as given, strict parsing compares it with the result.
         if (this.preparse) parsable = this.preparse(parsable, config);
@@ -260,7 +262,7 @@ export const createUtils = (settings: Settings): yuga.Utils => {
         // or an object with a `toString` are different dates in each engine).
         return (
           this.handlers
-            .get(Array.isArray(parsable) ? Array : (<object>(<unknown>parsable)).constructor)
+            .get(Array.isArray(parsable) ? Array : (<object>parsable).constructor)
             ?.parse?.(config, timeZone) ?? NaN
         );
       } catch {

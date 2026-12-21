@@ -14,6 +14,8 @@ export const coreMethods: Record<string, { f: Function }> = Object.create(null);
 
 /**
  * The methods of a class by name.
+ *
+ * NOTE: The cast goes through `unknown`, a class has no index signature to compare with.
  */
 export const methodsOf = (Class: typeof Yuga): Record<string, Function> =>
   <Record<string, Function>>(<unknown>Class.prototype);

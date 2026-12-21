@@ -148,6 +148,7 @@ const shiftBy = (
     return (
       classOf(instance)
         .$.handlers.get(<object>value?.constructor)
+        // NOTE: `never` is what every handler's own value type accepts (see `yuga.$.handlers`).
         ?.add?.(instance, <never>value, sign) ?? instance.add(toNumber(value) * sign, unit)
     );
   } catch {
@@ -282,7 +283,7 @@ export class Yuga {
    * @internal
    */
   get $T(): Temporal.ZonedDateTime | null {
-    return ((<Writable>(<unknown>this)).$d ??= fromEpoch(this.$e, this.$z));
+    return ((<Writable>(<yuga.Yuga>this)).$d ??= fromEpoch(this.$e, this.$z));
   }
 
   // NOTE: The unit fields are computed together (`fieldsOf`) on the first read of any of them,
@@ -380,7 +381,7 @@ export class Yuga {
     // NOTE: perf, cached on first read (luxon's `possiblyCachedWeekData`), the arithmetic costs
     // more than a getter. It's the ISO week of the ISO date, so it holds in every locale and
     // calendar. Every new instance starts without it, a clone too (see `clone`).
-    return ((<Writable>(<unknown>this)).$w ??= weekOfYear(this, 1, 4));
+    return ((<Writable>(<yuga.Yuga>this)).$w ??= weekOfYear(this, 1, 4));
   }
 
   // NOTE: perf, `create` builds instances with this constructor too (an epoch instead of a config):
@@ -404,7 +405,7 @@ export class Yuga {
     chronology?: string,
     temporal?: Temporal.ZonedDateTime | null
   ) {
-    initialize(<Writable>(<unknown>this), config, zone, localeName, chronology, temporal);
+    initialize(<Writable>(<yuga.Yuga>this), config, zone, localeName, chronology, temporal);
   }
 
   /**
@@ -431,10 +432,10 @@ export class Yuga {
     // NOTE: The week isn't copied (`$w`), it costs `clone` and `locale` a load and a store for a
     // rare second read.
     const instance = <Writable>(
-      classOf(this).create(this.$e, this.$z, this.$l, this.$k, (<Writable>(<unknown>this)).$d)
+      classOf(this).create(this.$e, this.$z, this.$l, this.$k, (<Writable>(<yuga.Yuga>this)).$d)
     );
 
-    instance.$c = (<Writable>(<unknown>this)).$c;
+    instance.$c = (<Writable>(<yuga.Yuga>this)).$c;
 
     return instance;
   }
@@ -569,34 +570,34 @@ prototype.$isYugaClass = true;
 
 prototype.millisecond = function (this: yuga.Yuga) {
   return fieldsOf(this)[6];
-} as never;
+} as typeof prototype.millisecond;
 prototype.second = function (this: yuga.Yuga) {
   return fieldsOf(this)[5];
-} as never;
+} as typeof prototype.second;
 prototype.minute = function (this: yuga.Yuga) {
   return fieldsOf(this)[4];
-} as never;
+} as typeof prototype.minute;
 prototype.hour = function (this: yuga.Yuga) {
   return fieldsOf(this)[3];
-} as never;
+} as typeof prototype.hour;
 prototype.day = function (this: yuga.Yuga) {
   return fieldsOf(this)[7];
-} as never;
+} as typeof prototype.day;
 prototype.week = function (this: yuga.Yuga) {
   return this.w;
-} as never;
+} as typeof prototype.week;
 prototype.date = function (this: yuga.Yuga) {
   return fieldsOf(this)[2];
-} as never;
+} as typeof prototype.date;
 prototype.month = function (this: yuga.Yuga) {
   return fieldsOf(this)[1];
-} as never;
+} as typeof prototype.month;
 prototype.quarter = function (this: yuga.Yuga) {
   return this.q;
-} as never;
+} as typeof prototype.quarter;
 prototype.year = function (this: yuga.Yuga) {
   return fieldsOf(this)[0];
-} as never;
+} as typeof prototype.year;
 
 // NOTE: A value that can't be read (a revoked proxy, a trap that throws) is no `Temporal.ZonedDateTime`,
 // nor is a proxy of one: it has the prototype and none of the brand, reading its zone throws.
@@ -677,11 +678,12 @@ const make = (Class: typeof Yuga, parent?: typeof Yuga): yuga.Factory => {
     preset: string | yuga.Locale | boolean | undefined,
     strict: boolean | undefined,
     utc?: boolean
-  ): yuga.Yuga => {
+  ): yuga.Yuga | yuga.Factory => {
     // NOTE: A factory given to a factory combines them, see `with`. Only here, a number and a
     // `Date` never get this far (perf).
+    // NOTE: `utc` casts the result, its type has no factory (a factory given to it is a type error).
     return typeof parsable === "function" && classes.has(parsable)
-      ? <never>yuga.with(<never>parsable)
+      ? yuga.with(<yuga.Factory>parsable)
       : new Class({
           parsable,
           format: template,
@@ -697,7 +699,7 @@ const make = (Class: typeof Yuga, parent?: typeof Yuga): yuga.Factory => {
       options?: string | readonly string[] | yuga.Options,
       preset?: string | yuga.Locale | boolean,
       strict?: boolean
-    ): yuga.Yuga => {
+    ): yuga.Yuga | yuga.Factory => {
       const config = typeof options === "object" ? configOf(options, parsable) : undefined;
 
       return config
@@ -735,14 +737,14 @@ const make = (Class: typeof Yuga, parent?: typeof Yuga): yuga.Factory => {
 
   yuga.isYuga = isYuga;
 
-  yuga.with = <yuga.Factory["with"]>(<unknown>((...args: unknown[]) => {
+  yuga.with = <yuga.Factory["with"]>((...args: unknown[]) => {
     // NOTE: Any number of addons, or `[addon, config]`. What is neither (a bare config object, the
     // old `with(addon, config)`) is skipped by `add`: it's not a function. An entry that throws
     // when read (a proxy) is ignored.
     const pairs: [Addon<never>, unknown, boolean?][] = [];
     // NOTE: The `[addon, config]` of the call win over a bare mention and over a dependency's
     // default, whatever the order, the last of one addon wins.
-    const explicit = new Map<unknown, unknown>();
+    const explicit = new Map<Addon<never>, unknown>();
 
     for (const entry of args)
       try {
@@ -767,7 +769,7 @@ const make = (Class: typeof Yuga, parent?: typeof Yuga): yuga.Factory => {
       } catch {}
 
     const installs = [...Class.a];
-    const visited = new Set<unknown>();
+    const visited = new Set<Addon<never>>();
     let changed = false;
 
     // NOTE: A dependency first, one that's installed already (with any config) stays as it is,
@@ -819,7 +821,8 @@ const make = (Class: typeof Yuga, parent?: typeof Yuga): yuga.Factory => {
 
     for (;;) {
       // NOTE: The class of the factory, a function the same as `class extends Yuga {}` (the
-      // constructor and the statics are inherited), see `initialize`.
+      // constructor and the statics are inherited), see `initialize`. The cast through `unknown` is the
+      // one TypeScript can't check: a function has no construct signature, it is made one here.
       const Child = <typeof Yuga>(
         (<unknown>(
           function (
@@ -830,7 +833,7 @@ const make = (Class: typeof Yuga, parent?: typeof Yuga): yuga.Factory => {
             chronology?: string,
             temporal?: Temporal.ZonedDateTime | null
           ) {
-            initialize(<Writable>(<unknown>this), config, zone, localeName, chronology, temporal);
+            initialize(<Writable>(<yuga.Yuga>this), config, zone, localeName, chronology, temporal);
           }
         ))
       );
@@ -844,6 +847,7 @@ const make = (Class: typeof Yuga, parent?: typeof Yuga): yuga.Factory => {
 
       for (const [at, [addon, config]] of list.entries()) {
         try {
+          // NOTE: `never` is what every addon's own config type accepts (see `AnyAddon`).
           addon(<never>config, Child, child);
         } catch (error) {
           thrower = at;
@@ -892,7 +896,7 @@ const make = (Class: typeof Yuga, parent?: typeof Yuga): yuga.Factory => {
 
       list = list.filter((_, at) => at !== thrower);
     }
-  }));
+  });
 
   // NOTE: A number first, a BigInt (Day.js's `bigIntSupport`) can't be multiplied by a number. It
   // stays in core: without it `yuga.unix(1n)` would throw, and `yuga(1n)` needs `yugajs/addons/inputs`.
@@ -917,7 +921,7 @@ const make = (Class: typeof Yuga, parent?: typeof Yuga): yuga.Factory => {
     template?: string | readonly string[],
     preset?: string | yuga.Locale | boolean,
     strict?: boolean
-  ) => build(parsable, template, preset, strict, true);
+  ) => <yuga.Yuga>build(parsable, template, preset, strict, true);
 
   return yuga;
 };
@@ -1668,9 +1672,7 @@ export const defineAddon = <TConfig, Ids extends string = never>(
 ): Addon<TConfig, Ids> => {
   defined.add(addon);
 
-  return <Addon<TConfig, Ids>>(
-    (<unknown>(dependencies ? Object.assign(addon, { dependencies }) : addon))
-  );
+  return <Addon<TConfig, Ids>>(dependencies ? Object.assign(addon, { dependencies }) : addon);
 };
 
 export type Addon<TConfig, Ids extends string = never> = yuga.Addon<TConfig, Ids>;
