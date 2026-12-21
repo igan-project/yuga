@@ -17,7 +17,16 @@ import moment from "moment";
 import "moment/locale/fr.js";
 import { test } from "@fast-check/vitest";
 import * as fc from "fast-check";
-import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type MockInstance,
+  onTestFinished,
+  vi,
+} from "vitest";
 import { temporalCache as cache } from "./helpers.js";
 
 const node = Boolean(
@@ -153,18 +162,25 @@ describe("Factory", () => {
   });
 });
 
+// NOTE: A copy of the library no other test has touched.
+const fresh = async () => {
+  vi.resetModules();
+
+  return import("@/index.js");
+};
+
 // NOTE: `augment` changes core's class for good, so each test runs a fresh copy of the library
 // (`vi.resetModules` doesn't in the browser project: Node.js only).
 describe("augment", () => {
-  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-  const fresh = async () => {
-    vi.resetModules();
-    warn.mockClear();
+  // NOTE: Made before each test: other tests restore every mock, which would undo a spy made once.
+  let warn: MockInstance<typeof console.warn>;
 
-    return import("@/index.js");
-  };
+  beforeEach(() => {
+    warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  });
 
   afterEach(() => {
+    warn.mockRestore();
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
   });
