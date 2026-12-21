@@ -61,6 +61,7 @@ export const yuga = base
     inputs
   )
   .with(relativeTime, { thresholds: [] });
+export type Yuga = ReturnType<typeof yuga>;
 ```
 
 - The `extend` calls of every file, in order, become the module: the addons once each (the three
@@ -70,7 +71,9 @@ export const yuga = base
   with a path computed per file (`./yuga`, `../yuga`). A TypeScript module is imported without
   the extension, a `.js` one with it (Node.js ESM needs it), a `.mts` one as `.mjs` and a `.cts`
   one as `.cjs`. A `.js`, `.cjs` or `.mjs` file imports a `.ts` module as `./yuga.js`. Across
-  Windows drives the path is absolute, with a TODO. Types still come from `yugajs`.
+  Windows drives the path is absolute, with a TODO. The `Dayjs` type becomes the module's `Yuga`
+  (`export type Yuga = ReturnType<typeof yuga>`, a `@typedef` in a `.js` module): core's own type
+  has none of the addons' methods. The other types (`ConfigType`, `Duration`…) come from `yugajs`.
 - An `extend` in a block (a condition, a function) is unconditional in the module, with a
   `TODO(yuga)` where it was.
 - An unsupported, unofficial or custom plugin can't be moved, the module gets a `// TODO(yuga):`

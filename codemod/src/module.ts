@@ -70,6 +70,15 @@ export const specifierOf = (from: string, module: string): string => {
 export const isAbsoluteSpecifier = (specifier: string): boolean =>
   /^(?:[A-Za-z]:|\/)/.test(specifier);
 
+/**
+ * The type of the module's factory, what files that had the `Dayjs` type import: TypeScript's own
+ * `export type`, a JSDoc `@typedef` in a JavaScript module.
+ */
+const typeOf = (module: string): string =>
+  tsFile.test(module)
+    ? "export type Yuga = ReturnType<typeof yuga>;"
+    : "/** @typedef {ReturnType<typeof yuga>} Yuga */";
+
 const oneLine = (text: string): string => text.replaceAll(/\s+/g, " ");
 
 /**
@@ -150,7 +159,7 @@ export const buildModule = (
     imports.push(`import { ${[...kept.keys()].toSorted().join(", ")} } from "yugajs/addons";`);
   }
   return {
-    source: `${imports.join("\n")}\n\n${todos.map((line) => `${line}\n`).join("")}export const yuga = base${chain};\n`,
+    source: `${imports.join("\n")}\n\n${todos.map((line) => `${line}\n`).join("")}export const yuga = base${chain};\n${typeOf(module)}\n`,
     findings,
   };
 };

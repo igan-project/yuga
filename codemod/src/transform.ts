@@ -31,10 +31,14 @@ const replacedBy = (plugin: string): string => {
     : "yuga has it in core";
 };
 
-const importType = (name: string): string | undefined => {
+/**
+ * The `import("…")` type of a Day.js type: `Yuga` from the configured module (`source`, it has the
+ * addons' methods), the others from yugajs.
+ */
+const importType = (name: string, source: string): string | undefined => {
   const type = types[name];
   return (
-    type && (type.top ? `import("yugajs").${type.name}` : `import("yugajs").yuga.${type.name}`)
+    type && (type.top ? `import("${source}").${type.name}` : `import("yugajs").yuga.${type.name}`)
   );
 };
 
@@ -320,6 +324,10 @@ export default function transform(
     return j.identifier(ns);
   };
 
+  // NOTE: The namespace of the types (`yuga.Parsable`): the factory with no module, where it is also
+  // the type namespace, else yugajs's, a configured module's `yuga` is a value only.
+  const namespaceId = (): Node => (yugaSource === "yugajs" ? yugaId() : want("yugajs", "yuga"));
+
   // --- 3. Types -------------------------------------------------------------------------------
 
   const typeNode = (name: string): Node | undefined => {
@@ -327,9 +335,7 @@ export default function transform(
     if (!type) {
       return undefined;
     }
-    return type.top
-      ? want("yugajs", type.name)
-      : j.tsQualifiedName(yugaId(), j.identifier(type.name));
+    return type.top ? want("yugajs", type.name) : j.tsQualifiedName(namespaceId(), j.identifier(type.name));
   };
 
   // `import type { Dayjs, ConfigType } from "dayjs"` and `import { Duration } from "dayjs/plugin/duration"`.
@@ -379,7 +385,7 @@ export default function transform(
       ) {
         parent.expression = type.top
           ? want("yugajs", type.name)
-          : j.memberExpression(yugaId(), j.identifier(type.name));
+          : j.memberExpression(namespaceId(), j.identifier(type.name));
       } else if (
         parent.type === "ExportSpecifier" &&
         parent.local === path.node &&
@@ -537,10 +543,11 @@ export default function transform(
         flag(path, "type", `no yuga type for this import("dayjs") type, see yuga.Yuga.`, diffs);
         return;
       }
+      const source = type.top ? yugaSource : "yugajs";
       if (argument.type === "TSLiteralType") {
-        argument.literal = j.stringLiteral("yugajs");
+        argument.literal = j.stringLiteral(source);
       } else {
-        (path.node as Node).argument = j.stringLiteral("yugajs");
+        (path.node as Node).argument = j.stringLiteral(source);
       }
       (path.node as Node).qualifier = type.top
         ? j.identifier(type.name)
@@ -556,7 +563,7 @@ export default function transform(
     node.comments = node.comments.map((comment: Node) => {
       const value: string = comment.value.replaceAll(
         new RegExp(jsdocImport.source, "g"),
-        (match: string) => importType(/\.(\w+)$/.exec(match)![1]!) ?? match
+        (match: string) => importType(/\.(\w+)$/.exec(match)![1]!, yugaSource) ?? match
       );
       if (value === comment.value) {
         return comment;
@@ -1294,19 +1301,19 @@ export default function transform(
   const created: Node[] = [];
   const value = needYuga && existingYuga.size() === 0;
   const topTypes = [...wanted.values()].filter((entry) => entry.module === "yugajs");
+  // NOTE: `Yuga` comes from the configured module (the type of its factory, with the methods of the
+  // addons it installs), the rest from yugajs.
+  const fromModule = (entry: { name: string }): boolean => entry.name === "Yuga";
   const addEsm = (): void => {
-    // NOTE: The factory comes from the configured module, the types always from yugajs.
-    const together = yugaSource === "yugajs";
+    const own = topTypes.filter(fromModule);
+    const rest = topTypes.filter((entry) => !fromModule(entry));
+    const typeSpecifier = (entry: { name: string }, inline: boolean): Node =>
+      specifier(entry.name, aliases.get(`yugajs#${entry.name}`)!, inline);
     const specifiers: Node[] = [];
     if (value) {
       specifiers.push(specifier("yuga", ns));
     }
-    const typeSpecifiers = topTypes.map((entry) =>
-      specifier(entry.name, aliases.get(`yugajs#${entry.name}`)!, together && value)
-    );
-    if (together) {
-      specifiers.push(...typeSpecifiers);
-    }
+    specifiers.push(...own.map((entry) => typeSpecifier(entry, value)));
     if (specifiers.length > 0) {
       const declaration = j.importDeclaration(specifiers, j.stringLiteral(yugaSource));
       if (!value) {
@@ -1314,11 +1321,11 @@ export default function transform(
       }
       created.push(declaration);
     }
-    if (!together && typeSpecifiers.length > 0) {
-      for (const node of typeSpecifiers) {
-        node.importKind = undefined;
-      }
-      const declaration = j.importDeclaration(typeSpecifiers, j.stringLiteral("yugajs"));
+    if (rest.length > 0) {
+      const declaration = j.importDeclaration(
+        rest.map((entry) => typeSpecifier(entry, false)),
+        j.stringLiteral("yugajs")
+      );
       declaration.importKind = "type";
       created.push(declaration);
     }
@@ -1345,14 +1352,19 @@ export default function transform(
       created.push(declaration);
       flagAt(declaration, anchor?.path.node.loc?.start.line, "esm-only", esmOnly, esmOnlyLink);
     }
-    if (topTypes.length > 0) {
-      created.push(
-        j.importDeclaration(
-          topTypes.map((entry) => specifier(entry.name, aliases.get(`yugajs#${entry.name}`)!)),
-          j.stringLiteral("yugajs"),
-          "type"
-        )
-      );
+    for (const [source, list] of [
+      [yugaSource, topTypes.filter(fromModule)],
+      ["yugajs", topTypes.filter((entry) => !fromModule(entry))],
+    ] as const) {
+      if (list.length > 0) {
+        created.push(
+          j.importDeclaration(
+            list.map((entry) => specifier(entry.name, aliases.get(`yugajs#${entry.name}`)!)),
+            j.stringLiteral(source),
+            "type"
+          )
+        );
+      }
     }
   } else {
     addEsm();

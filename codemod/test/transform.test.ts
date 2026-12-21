@@ -225,6 +225,7 @@ import { yuga as base } from "yugajs";
 ${addonsImport("duration", "localeData", "minMax")}
 
 export const yuga = base.with(${core}, duration, minMax, localeData);
+export type Yuga = ReturnType<typeof yuga>;
 `);
   });
 
@@ -251,6 +252,7 @@ import { yuga as base } from "yugajs";
 ${addonsImport("customParseFormat", "duration", "isBetween", "minMax")}
 
 export const yuga = base.with(${core}, minMax, customParseFormat, duration, isBetween);
+export type Yuga = ReturnType<typeof yuga>;
 `);
   });
 
@@ -863,7 +865,7 @@ export const now = yuga();
     expect(output).not.toContain("dayjs");
   });
 
-  test("the types still come from yugajs", () => {
+  test("Dayjs is the type of the module's factory, the other types come from yugajs", () => {
     const output = migrate(
       code`
 import dayjs, { Dayjs } from "dayjs";
@@ -872,13 +874,29 @@ export const f = (d: Dayjs) => dayjs(d);
       "src/a.ts",
       { module: "src/yuga.ts" }
     );
-    expect(output).toContain(`import { yuga } from "./yuga";`);
-    expect(output).toContain(`import type { Yuga } from "yugajs";`);
+    expect(output).toContain(`import { yuga, type Yuga } from "./yuga";`);
     expect(
       migrate(`import type { Dayjs } from "dayjs";\nexport let d: Dayjs;\n`, "src/a.ts", {
         module: "src/yuga.ts",
       })
-    ).toBe(`import type { Yuga } from "yugajs";\nexport let d: Yuga;\n`);
+    ).toBe(`import type { Yuga } from "./yuga";\nexport let d: Yuga;\n`);
+    expect(
+      migrate(
+        `import type { Dayjs, ConfigType } from "dayjs";\nexport let d: Dayjs, c: ConfigType;\n`,
+        "src/a.ts",
+        { module: "src/yuga.ts" }
+      )
+    ).toBe(
+      `import type { Yuga } from "./yuga";\nimport type { yuga } from "yugajs";\nexport let d: Yuga, c: yuga.Parsable;\n`
+    );
+    expect(
+      migrate(`let t: import("dayjs").Dayjs;\n`, "src/a.ts", { module: "src/yuga.ts" })
+    ).toBe(`let t: import("./yuga").Yuga;\n`);
+    expect(
+      migrate(`/** @type {import("dayjs").Dayjs} */\nlet t;\n`, "src/a.js", {
+        module: "src/yuga.js",
+      })
+    ).toContain(`import("./yuga.js").Yuga`);
   });
 
   test("require, nested require and re-exports use the module", () => {
@@ -990,7 +1008,18 @@ import { yuga as base } from "yugajs";
 ${addonsImport("duration", "inputs", "weeks")}
 
 export const yuga = base.with(${core}, inputs, weeks, duration);
+export type Yuga = ReturnType<typeof yuga>;
 `);
+  });
+
+  test("a JavaScript module has the type of its factory as a typedef", () => {
+    const { source } = buildModule([], "/p/yuga.js");
+
+    expect(source).toContain("/** @typedef {ReturnType<typeof yuga>} Yuga */");
+    expect(source).not.toContain("export type");
+    expect(buildModule([], "/p/yuga.mts").source).toContain(
+      "export type Yuga = ReturnType<typeof yuga>;"
+    );
   });
 
   test("no extend at all makes a module that is the root factory", () => {
@@ -999,6 +1028,7 @@ import { yuga as base } from "yugajs";
 ${addonsImport()}
 
 export const yuga = base.with(${core});
+export type Yuga = ReturnType<typeof yuga>;
 `);
   });
 
