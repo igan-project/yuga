@@ -5220,8 +5220,8 @@ const chineseDay = (year: number, code: string) =>
     .toString();
 
 // NOTE: The name `Intl` gives a month code of a calendar, from a date of a year that has it.
-const intlMonth = (calendar: string, locale: string, code: string) => {
-  for (let year = 5780; year < 5900; year++) {
+const intlMonth = (calendar: string, locale: string, code: string, from = 5780) => {
+  for (let year = from; year < 5900; year++) {
     const date = (() => {
       try {
         return Temporal.PlainDate.from(
@@ -5561,7 +5561,8 @@ describe("RSCALE and SKIP (RFC 7529)", () => {
 
     expect(adarI).not.toBe("");
     expect(spoken("RSCALE=HEBREW;FREQ=YEARLY;BYMONTH=5L,6;BYMONTHDAY=1")).toContain(
-      `in ${adarI} and ${intlMonth("hebrew", "en", "M06")}`
+      // NOTE: The rule starts in 5784, a leap year, where month 6 is Adar II.
+      `in ${adarI} and ${intlMonth("hebrew", "en", "M06", 5784)}`
     );
     expect(spoken("RSCALE=HEBREW;FREQ=YEARLY;BYMONTH=1")).toContain(
       `every year in ${intlMonth("hebrew", "en", "M01")}`
