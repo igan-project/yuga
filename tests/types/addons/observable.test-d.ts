@@ -15,7 +15,7 @@ test("importing observable alone doesn't type the recurrence plugin", () => {
  * The shapes TC39-style libraries (RxJS's `from` and other libraries) look for.
  */
 interface Subscribable {
-  subscribe(observer: { next?(value: yugaType.Yuga<"observable">): void }): {
+  subscribe(observer: { next?(value: yugaType.Yuga<"observable" | "bounds">): void }): {
     unsubscribe(): void;
   };
 }
@@ -23,8 +23,8 @@ interface Subscribable {
 test("addons/observable types", () => {
   const day = yuga();
   const subscription = day.subscribe((next, previous) => {
-    expectTypeOf(next).toEqualTypeOf<yugaType.Yuga<"observable">>();
-    expectTypeOf(previous).toEqualTypeOf<yugaType.Yuga<"observable">>();
+    expectTypeOf(next).toEqualTypeOf<yugaType.Yuga<"observable" | "bounds">>();
+    expectTypeOf(previous).toEqualTypeOf<yugaType.Yuga<"observable" | "bounds">>();
   });
 
   expectTypeOf(subscription).toBeCallableWith();
@@ -61,12 +61,12 @@ test("addons/observable types, the clock emits the factory's instances", () => {
   const f = base.with(observable, inputs);
   const clock = f.every("minute", { zone: "UTC", immediate: true, signal: AbortSignal.abort() });
 
-  expectTypeOf(clock.current).toEqualTypeOf<yugaType.Yuga<"observable" | "inputs">>();
+  expectTypeOf(clock.current).toEqualTypeOf<yugaType.Yuga<"observable" | "bounds" | "inputs">>();
   expectTypeOf(clock.once()).toEqualTypeOf<
-    Promise<yugaType.Yuga<"observable" | "inputs"> | null>
+    Promise<yugaType.Yuga<"observable" | "bounds" | "inputs"> | null>
   >();
   clock.subscribe((now) => {
-    expectTypeOf(now).toEqualTypeOf<yugaType.Yuga<"observable" | "inputs">>();
+    expectTypeOf(now).toEqualTypeOf<yugaType.Yuga<"observable" | "bounds" | "inputs">>();
     now.add({ days: 1 });
   });
   // @ts-expect-error -- only the units of a boundary.
@@ -81,8 +81,8 @@ test("addons/observable types, subscribe keeps the factory through a chain", () 
     .add({ days: 1 })
     .subscribe(
       (next, previous) => {
-        expectTypeOf(next).toEqualTypeOf<yugaType.Yuga<"observable" | "inputs">>();
-        expectTypeOf(previous).toEqualTypeOf<yugaType.Yuga<"observable" | "inputs">>();
+        expectTypeOf(next).toEqualTypeOf<yugaType.Yuga<"observable" | "bounds" | "inputs">>();
+        expectTypeOf(previous).toEqualTypeOf<yugaType.Yuga<"observable" | "bounds" | "inputs">>();
         next.set({ hour: 1 });
       },
       { deep: true }
@@ -97,10 +97,10 @@ test("addons/observable types, a rule has `observe` only with both addons, in ei
   const source = rule.observe({ signal: AbortSignal.abort() });
 
   expectTypeOf(source.current).toEqualTypeOf<yugaType.Yuga<
-    "recurrence" | "observable" | "zoneNames"
+    "recurrence" | "observable" | "bounds" | "zoneNames"
   > | null>();
   expectTypeOf(source.once()).toEqualTypeOf<
-    Promise<yugaType.Yuga<"recurrence" | "observable" | "zoneNames"> | null>
+    Promise<yugaType.Yuga<"recurrence" | "observable" | "bounds" | "zoneNames"> | null>
   >();
   expectTypeOf(other.recurrence("FREQ=DAILY").observe).toBeFunction();
   // A rule made from one still has it.

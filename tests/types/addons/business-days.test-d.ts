@@ -9,7 +9,7 @@ yuga.with(businessDays, { holidays: (instance) => instance.month() === 11 });
 
 const day = factory();
 const config: BusinessDaysConfig = { workingDays: [1, 2], holidays: [] };
-const locale: yuga.Locale<"businessDays"> = {
+const locale: yuga.Locale<"businessDays" | "bounds"> = {
   name: "x",
   months: [],
   weekdays: [],
@@ -17,7 +17,7 @@ const locale: yuga.Locale<"businessDays"> = {
   businessDays: config,
 };
 
-type Instance = yuga.Yuga<"businessDays">;
+type Instance = yuga.Yuga<"businessDays" | "bounds">;
 
 export const business: (Instance | Instance[] | Instance[][] | number | boolean)[] = [
   day.isBusinessDay(),

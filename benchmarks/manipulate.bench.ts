@@ -1,3 +1,4 @@
+import { bounds } from "yugajs/addons/bounds";
 import utc from "dayjs/plugin/utc.js";
 import timezone from "dayjs/plugin/timezone.js";
 import isoWeek from "dayjs/plugin/isoWeek.js";
@@ -5,7 +6,7 @@ import quarterOfYear from "dayjs/plugin/quarterOfYear.js";
 import { describe, test } from "vitest";
 import { compare, dateFns, fixtures, inFrench, instances, inUTC, libraries } from "./libraries.js";
 
-const { yuga, dayjs, moment } = libraries;
+const { yuga: base, dayjs, moment } = libraries;
 const {
   TZDate,
   addDays,
@@ -27,16 +28,22 @@ const {
 } = dateFns;
 const { date, dstDay, monthEnd, zone } = fixtures;
 
+// NOTE: yugajs with `bounds` installed, `startOf` and `endOf` are its addon's.
+const yuga = base.with(bounds);
+
 for (const plugin of [utc, timezone, isoWeek, quarterOfYear]) dayjs.extend(plugin);
 
 describe("Manipulate", () => {
   const dates = instances(date);
-  const [yugaDate, dayjsDate, luxonDate, momentDate] = dates;
-  const [yugaUTC, dayjsUTC, luxonUTC, momentUTC] = inUTC(dates);
+  const [, dayjsDate, luxonDate, momentDate] = dates;
+  const yugaDate = yuga(date);
+  const [, dayjsUTC, luxonUTC, momentUTC] = inUTC(dates);
+  const yugaUTC = yugaDate.utc();
   const yugaZoned = yuga.tz(date, zone);
   const dayjsZoned = dayjsDate.tz(zone);
   const luxonZoned = luxonDate.setZone(zone);
-  const [yugaFrench, dayjsFrench, luxonFrench, momentFrench] = inFrench(dates);
+  const [, dayjsFrench, luxonFrench, momentFrench] = inFrench(dates);
+  const yugaFrench = yugaDate.locale("fr");
   const dateFnsUTC = new TZDate(+date, "UTC");
   const dateFnsZoned = new TZDate(+date, zone);
 

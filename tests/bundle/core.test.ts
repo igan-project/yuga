@@ -21,7 +21,10 @@ import {
 
 const entries = entryScripts();
 const scripts = distScripts();
-const dependents = scripts.filter((file) => file !== "dist/index.js");
+// NOTE: Not the chunk of core's internals, which is core's own code that the addons reading it share.
+const dependents = scripts.filter(
+  (file) => file !== "dist/index.js" && !/^dist\/internal-[0-9a-f]+\.js$/.test(file)
+);
 
 const edges = dependents.flatMap((file) =>
   importsOf(file).map((specifier) => ({ from: file.replace(/^dist\//, ""), specifier }))
@@ -54,7 +57,7 @@ const chunksOf = (from: string) =>
 
 describe("One copy of core", () => {
   it("should import core and other entries by their package subpath, or a chunk by its path", () => {
-    expect(entries).toHaveLength(1 + 35 + 1);
+    expect(entries).toHaveLength(1 + 36 + 1);
     expect(scripts).toContain("dist/addons/index.js");
 
     const specifiers = dependents.flatMap((file) =>
@@ -87,7 +90,7 @@ describe("One copy of core", () => {
     expect(chunks.length).toBeGreaterThan(0);
 
     for (const chunk of chunks) {
-      const importers = dependents.filter((file) =>
+      const importers = scripts.filter((file) =>
         importsOf(file).some(
           (specifier) => /^\.\.?\//.test(specifier) && resolved(file, specifier) === chunk
         )
@@ -138,7 +141,11 @@ describe("One copy of core", () => {
   });
 
   it("should not inline core's code", () => {
-    const core = read("dist/index.js");
+    // NOTE: Core is its entry and the chunk of internals it shares with the addons that read them
+    // (`bounds`, `rfc2822`, `lenient-parse`).
+    const core = closureOf("dist/index.js")
+      .map((file) => read(file))
+      .join("\n");
     const normalized = normalize(core);
     // NOTE: Strings only core has (the marker of an instance, what its `util.inspect` hook prints, the
     // UTC ids and the Temporal calls of its time zone cache). The hook's key isn't one, the addons'
@@ -163,11 +170,16 @@ describe("One copy of core", () => {
     for (const file of dependents) {
       const source = read(file);
 
-      for (const marker of markers) expect(source, `${file} has ${marker}`).not.toContain(marker);
+      // NOTE: The bounds of a unit shorter than a day read the transitions of Temporal's time zone.
+      for (const marker of markers.filter(
+        (name) => !(name === "getTimeZoneTransition" && file.startsWith("dist/bounds-"))
+      ))
+        expect(source, `${file} has ${marker}`).not.toContain(marker);
 
       // NOTE: Nor any stretch of core's code, a copy of its parser or formatter, whatever the minifier
       // named the variables of each. Windows of 80 characters, every 8 of them.
-      const code = normalize(source);
+      // NOTE: Without the import lists, two files that read the same internals import the same names.
+      const code = normalize(source.replaceAll(/import\{[^}]*\}from"[^"]*";?/g, ""));
 
       for (let index = 0; index + 80 <= code.length; index += 8) {
         const window = code.slice(index, index + 80);

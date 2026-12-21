@@ -1,4 +1,5 @@
 // cspell:ignore rgsa Pago אייר
+import { bounds } from "@/addons/bounds/index.js";
 import { chronology } from "@/addons/chronology/index.js";
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 import { diff } from "@/addons/diff/index.js";
@@ -20,6 +21,7 @@ import * as arb from "./arbitraries.js";
 import { checkRatio, stubSystemZone, useDateBackedZone, useSystemZone } from "./helpers.js";
 
 const yuga = base.with(
+  bounds,
   dayOfYear,
   isLeapYear,
   localizedFormat,

@@ -1,3 +1,4 @@
+import { bounds } from "@/addons/bounds/index.js";
 import { diff } from "@/addons/diff/index.js";
 import { locales } from "@/addons/locales/index.js";
 import { zoneNames } from "@/addons/zone-names/index.js";
@@ -6,7 +7,7 @@ import moment from "moment";
 import { describe, expect, it } from "vitest";
 import { useSystemZone } from "./helpers.js";
 
-const yuga = base.with(diff, locales, zoneNames);
+const yuga = base.with(bounds, diff, locales, zoneNames);
 
 /**
  * Compares yuga against Moment where yuga follows Moment or goes beyond Day.js core (quarters, ISO

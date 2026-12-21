@@ -3,6 +3,7 @@
 // Export names are unique across addons (`tests/bundle/names.test.ts`).
 
 export { advancedFormat } from "./advanced-format/index.js";
+export { bounds } from "./bounds/index.js";
 export { buddhistEra } from "./buddhist-era/index.js";
 export { businessDays, type BusinessDaysConfig } from "./business-days/index.js";
 export { calendar, type CalendarFormat, type CalendarFormats } from "./calendar/index.js";

@@ -1,3 +1,4 @@
+import { bounds } from "@/addons/bounds/index.js";
 import { diff } from "@/addons/diff/index.js";
 import { locales } from "@/addons/locales/index.js";
 import { zoneNames } from "@/addons/zone-names/index.js";
@@ -13,7 +14,7 @@ import { describe, expect, it, vi } from "vitest";
 import * as arb from "./arbitraries.js";
 import { temporalCache as cache } from "./helpers.js";
 
-const yuga = base.with(customParseFormat, inputs, diff, locales, zoneNames);
+const yuga = base.with(bounds, customParseFormat, inputs, diff, locales, zoneNames);
 // NOTE: The class of the factory's instances, the root class has none of its addons.
 const Yuga = <Types.YugaClass>yuga().constructor;
 
@@ -181,7 +182,7 @@ describe("Temporal", () => {
 
     it("should not build the zoned date time on hot paths", () => {
       const local = yuga(new Date(2024, 4, 15, 10, 20));
-      const utc = new Yuga({ parsable: "2024-05-15 10:20", utc: true });
+      const utc = yuga("2024-05-15 10:20", { utc: true });
       const results = [
         local,
         utc,

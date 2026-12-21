@@ -1,4 +1,5 @@
 import { defineAddon, type yuga as yugaType, type Addon } from "yugajs";
+import { bounds } from "yugajs/addons/bounds";
 import {
   notify,
   observableKeys,
@@ -613,7 +614,10 @@ const wire = (make: (input: string) => object) => {
  * factory's own (every factory has its own `Recurrence`), so a factory with observable has
  * `observe` on its rules and one without it doesn't.
  */
-export const observable: Addon<undefined, "observable"> = defineAddon<undefined, "observable">(
+// NOTE: The ids of a factory with the addon: its own, and `bounds` that it installs.
+type Id = "observable" | "bounds";
+
+export const observable: Addon<undefined, Id> = defineAddon<undefined, Id>(
   (_, yugaClass, yuga) => {
     const states = new WeakMap<object, State>();
 
@@ -650,7 +654,7 @@ export const observable: Addon<undefined, "observable"> = defineAddon<undefined,
       const { zone, immediate, signal } = options ?? {};
       const origin = zone ? yuga.tz(Date.now(), zone) : yuga();
       const now = () => yugaClass.create(Date.now(), origin.$z, origin.$l, origin.$k);
-      const source = makeSource<yugaType.Yuga<"observable">>(
+      const source = makeSource<yugaType.Yuga<Id>>(
         () => {
           if (!origin.isValid() || !units.has(unit)) return null;
 
@@ -688,5 +692,6 @@ export const observable: Addon<undefined, "observable"> = defineAddon<undefined,
           wire(value);
         },
       });
-  }
+  },
+  [bounds]
 );

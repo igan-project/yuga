@@ -1,3 +1,4 @@
+import { bounds } from "yugajs/addons/bounds";
 import * as module from "yugajs";
 import { yuga } from "yugajs";
 import { customParseFormat } from "yugajs/addons/custom-parse-format";
@@ -39,7 +40,7 @@ describe("Sanity", () => {
 
 describe("Public API", () => {
   it("Should add, subtract, start and end units", () => {
-    const instance = yuga("2024-01-31 10:20");
+    const instance = yuga.with(bounds)("2024-01-31 10:20");
 
     expect(instance.add(1, "month").date()).toBe(29);
     expect(instance.subtract(1, "day").date()).toBe(30);
@@ -53,9 +54,9 @@ describe("Public API", () => {
 
     expect(withDiff("2024-05-15").diff("2024-01-31", "month", true)).toBeCloseTo(3.48, 2);
     expect(withDiff("2024-02-29").diff("2024-01-31", "month", { exact: true })).toBe(1);
-    expect(yuga("2024-05-13").isSame("2024-05-12", "week")).toBe(true);
-    expect(yuga("2024-05-13").isBefore("2024-05-14", "day")).toBe(true);
-    expect(yuga("2024-05-13").isAfter("2024-05-12")).toBe(true);
+    expect(yuga.with(bounds)("2024-05-13").isSame("2024-05-12", "week")).toBe(true);
+    expect(yuga.with(bounds)("2024-05-13").isBefore("2024-05-14", "day")).toBe(true);
+    expect(yuga.with(bounds)("2024-05-13").isAfter("2024-05-12")).toBe(true);
   });
 
   it("Should format in locales", () => {
@@ -108,4 +109,4 @@ describe("Public API", () => {
 
 // NOTE: The same smoke tests as `tests/unit/sanity.test.ts`, against the built bundle.
 
-describeSanity(module, [diff, locales, zoneNames]);
+describeSanity(module, [bounds, diff, locales, zoneNames]);

@@ -1,12 +1,18 @@
-import { Yuga, yuga } from "@/index.js";
-import { boundsOf } from "@/manipulate.js";
+import { bounds } from "@/addons/bounds/index.js";
+import { Yuga, yuga as base } from "@/index.js";
+import { boundsOf } from "@/bounds.js";
 import dayjs from "dayjs";
 import moment from "moment";
 import utc from "dayjs/plugin/utc.js";
 import { fc, test } from "@fast-check/vitest";
 import { describe, expect, it, vi } from "vitest";
 import * as arb from "./arbitraries.js";
-import { useSystemZone, zoned } from "./helpers.js";
+import { useSystemZone } from "./helpers.js";
+
+const yuga = base.with(bounds);
+
+const zoned = (wall: string, zone: string) =>
+  yuga(Temporal.PlainDateTime.from(wall).toZonedDateTime(zone));
 
 dayjs.extend(utc);
 
@@ -39,7 +45,7 @@ const added = (wall: string, months: number) =>
 /**
  * An `en` locale whose weeks start on another day (0 is Sunday).
  */
-const weekStarting = (weekStart: number): yuga.Locale => ({
+const weekStarting = (weekStart: number): base.Locale => ({
   ...yuga.en,
   name: `week-${weekStart}`,
   weekStart,
@@ -125,7 +131,7 @@ const boundaries: Record<string, [string, string]> = {
 /**
  * Whether a start of a unit has the wall clock of the unit's start, a DST gap didn't move it.
  */
-const onBoundary = (start: yuga.Yuga, unit: string) => {
+const onBoundary = (start: base.Yuga<"bounds">, unit: string) => {
   const [template, value] = boundaries[unit === "q" ? "M" : unit]!;
 
   return start.format(template) === value && (unit !== "q" || start.month() % 3 === 0);
@@ -221,7 +227,7 @@ const temporalBounds = (
 /**
  * The ISO date of an instance (`YYYY-MM-DD`, years 0-99 included).
  */
-const ymd = (instance: yuga.Yuga) =>
+const ymd = (instance: base.Yuga<"bounds">) =>
   (instance.$T as Temporal.ZonedDateTime).toPlainDate().toString();
 
 describe("Manipulate", () => {
@@ -278,8 +284,8 @@ describe("Manipulate", () => {
                   .add(calendarUnits[unit]!(sign * amount, wall)).epochMilliseconds
               : +dayjs(value).add(sign * amount, loose(unit));
 
-          expect(+instance.add(amount, unit as yuga.Unit)).toBe(moved(1));
-          expect(+instance.subtract(amount, unit as yuga.Unit)).toBe(moved(-1));
+          expect(+instance.add(amount, unit as base.Unit)).toBe(moved(1));
+          expect(+instance.subtract(amount, unit as base.Unit)).toBe(moved(-1));
         }
       }
     );
@@ -301,8 +307,8 @@ describe("Manipulate", () => {
 
       expect(+instance.add(5)).toBe(+expected.add(5));
       // NOTE: Day.js adds milliseconds.
-      expect(instance.add(5, "foo" as yuga.Unit).isValid()).toBe(false);
-      expect(instance.subtract(5, "foo" as yuga.Unit).isValid()).toBe(false);
+      expect(instance.add(5, "foo" as base.Unit).isValid()).toBe(false);
+      expect(instance.subtract(5, "foo" as base.Unit).isValid()).toBe(false);
       expect(+instance.add(1.9)).toBe(+expected.add(1.9));
       expect(+instance.add(-1.9)).toBe(+expected.add(-1.9));
     });
@@ -371,7 +377,7 @@ describe("Manipulate", () => {
 
     it("should match Day.js in UTC", () => {
       for (const value of values) {
-        const instance = new Yuga({ parsable: value, utc: true });
+        const instance = yuga(value, { utc: true });
         const expected = dayjs.utc(value);
 
         for (const unit of ["h", "d", "w", "M", "y"] as const) {
@@ -492,15 +498,15 @@ describe("Manipulate", () => {
           ? startZoned.add({ [`${startUnits[unit]}s`]: 1 }).epochMilliseconds - 1
           : next.toZonedDateTime(zone).epochMilliseconds - 1;
 
-        expect(+instance.startOf(unit as yuga.Unit)).toBe(expectedStart);
-        expect(+instance.endOf(unit as yuga.Unit)).toBe(expectedEnd);
-        expect(boundsOf(instance, unit as yuga.Unit, 0, 1)[0]).toBe(expectedStart);
+        expect(+instance.startOf(unit as base.Unit)).toBe(expectedStart);
+        expect(+instance.endOf(unit as base.Unit)).toBe(expectedEnd);
+        expect(boundsOf(instance, unit as base.Unit, 0, 1)[0]).toBe(expectedStart);
       }
     );
 
     it("should match Day.js in UTC", () => {
       for (const value of values) {
-        const instance = new Yuga({ parsable: value, utc: true });
+        const instance = yuga(value, { utc: true });
         const expected = dayjs.utc(value);
 
         for (const unit of ["y", "M", "w", "d", "h", "m", "s"] as const) {
@@ -541,7 +547,7 @@ describe("Manipulate", () => {
 
       expect(+instance.startOf("q")).toBe(+new Date(2024, 3, 1));
       expect(+instance.endOf("quarter")).toBe(+new Date(2024, 5, 30, 23, 59, 59, 999));
-      expect(+yuga("2024-12-31").startOf("Q" as yuga.Unit)).toBe(+new Date(2024, 9, 1));
+      expect(+yuga("2024-12-31").startOf("Q" as base.Unit)).toBe(+new Date(2024, 9, 1));
       expect(+yuga("2024-12-31").endOf("q")).toBe(+new Date(2024, 11, 31, 23, 59, 59, 999));
     });
 
@@ -722,16 +728,16 @@ describe("Manipulate", () => {
       const instance = yuga("2024-05-15 10:20:30.040");
 
       for (const unit of ["ms", "millisecond"]) {
-        expect(+instance.startOf(unit as yuga.Unit)).toBe(+instance);
-        expect(+instance.endOf(unit as yuga.Unit)).toBe(+instance);
+        expect(+instance.startOf(unit as base.Unit)).toBe(+instance);
+        expect(+instance.endOf(unit as base.Unit)).toBe(+instance);
       }
 
       // NOTE: Day.js returns the same moment.
       for (const unit of ["foo", "", Symbol(), {}]) {
-        expect(instance.startOf(unit as yuga.Unit).isValid()).toBe(false);
-        expect(instance.endOf(unit as yuga.Unit).isValid()).toBe(false);
-        expect(instance.isSame(instance, unit as yuga.Unit)).toBe(false);
-        expect(instance.isSameOrBefore(instance, unit as yuga.Unit)).toBe(false);
+        expect(instance.startOf(unit as base.Unit).isValid()).toBe(false);
+        expect(instance.endOf(unit as base.Unit).isValid()).toBe(false);
+        expect(instance.isSame(instance, unit as base.Unit)).toBe(false);
+        expect(instance.isSameOrBefore(instance, unit as base.Unit)).toBe(false);
       }
     });
 
@@ -949,10 +955,10 @@ describe("Manipulate", () => {
 
       for (const [zone, at, unit, start, end] of cases) {
         const epoch = Date.parse(at);
-        const bounds = [Date.parse(start), Date.parse(end)];
+        const limits = [Date.parse(start), Date.parse(end)];
         const instances = [yuga.tz(epoch, zone)];
 
-        expect(temporalBounds(epoch, unit, zone)).toEqual([bounds[0], bounds[1]! + 1]);
+        expect(temporalBounds(epoch, unit, zone)).toEqual([limits[0], limits[1]! + 1]);
 
         if (settable) {
           useSystemZone(zone);
@@ -960,7 +966,7 @@ describe("Manipulate", () => {
         }
 
         for (const instance of instances) {
-          expect([+instance.startOf(unit as "h"), +instance.endOf(unit as "h")]).toEqual(bounds);
+          expect([+instance.startOf(unit as "h"), +instance.endOf(unit as "h")]).toEqual(limits);
         }
       }
 
@@ -1124,9 +1130,9 @@ describe("Manipulate", () => {
       for (const [name, unit] of Object.entries(units)) {
         for (const value of [0, 1, 5, 11, 31, 59, 61, 100, 2020, -1, 1.5, NaN]) {
           const instance = yuga(at);
-          const accessor = (<Record<string, (value: number) => yuga.Yuga>>(<unknown>instance))[
-            name
-          ]!;
+          const accessor = (<Record<string, (value: number) => base.Yuga<"bounds">>>(
+            (<unknown>instance)
+          ))[name]!;
 
           expect(accessor.call(instance, value).valueOf()).toBe(
             instance.set(unit, value).valueOf()

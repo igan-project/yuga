@@ -1,3 +1,4 @@
+import { bounds } from "@/addons/bounds/index.js";
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 import { locales as localesAddon } from "@/addons/locales/index.js";
 // cspell:disable -- Month, weekday and meridiem names in other languages.
@@ -29,7 +30,7 @@ import "moment/locale/uk.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { checkRatio } from "./helpers.js";
 
-const yuga = base.with(localesAddon, customParseFormat);
+const yuga = base.with(localesAddon, customParseFormat, bounds);
 
 // NOTE: The module's `locale` with the resolver of the `locales` addon, the one `yuga.locale` passes.
 const locale = (preset?: string | Types.Locale, object?: Types.Locale) =>
@@ -1009,9 +1010,9 @@ describe("without the locales addon", () => {
       expect(base.locale(custom)).toBe("without-addon");
       expect(base.locale("en")).toBe("en");
       expect(base("2024-05-15").locale("without-addon").locale()).toBe("without-addon");
-      expect(base("2024-05-15", { locale: "without-addon" }).startOf("week").format("D")).toBe(
-        "13"
-      );
+      expect(
+        base.with(bounds)("2024-05-15", { locale: "without-addon" }).startOf("week").format("D")
+      ).toBe("13");
       expect(base("2024-05-15").locale("without-addon").locale()).toBe("without-addon");
     } finally {
       delete locales["without-addon"];

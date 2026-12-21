@@ -80,6 +80,12 @@ declare module "yugajs" {
      */
     export interface DurationMembers<Ids extends string = never> {
       /**
+       * In types only, so the compiler compares the durations of two factories member by member
+       * (see `IdsOf`).
+       */
+      readonly $ids?: { [Id in Ids]?: never };
+
+      /**
        * A part of the duration: `milliseconds` is the total modulo 1000, `weeks` the total divided
        * by 7 days (truncated), others are the part (balanced for a number, as given for an object).
        * `NaN` for an unknown unit, 0 for the quarter and the date (Day.js's).

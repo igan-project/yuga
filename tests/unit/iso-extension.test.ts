@@ -1,3 +1,4 @@
+import { bounds } from "@/addons/bounds/index.js";
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 import { iso } from "@/addons/iso/index.js";
 import { yuga as base } from "@/index.js";
@@ -7,7 +8,7 @@ import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { checkRatio } from "./helpers.js";
 
-const yuga = base.with(customParseFormat, iso);
+const yuga = base.with(customParseFormat, iso, bounds);
 
 /**
  * Dates from the year 2 to 9998, so the week-numbering year has 4 digits too.

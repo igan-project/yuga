@@ -1,3 +1,4 @@
+import { bounds } from "@/addons/bounds/index.js";
 // cspell:ignore mai juin
 import { chronology } from "@/addons/chronology/index.js";
 import { diff } from "@/addons/diff/index.js";
@@ -14,25 +15,24 @@ import { inspect } from "./helpers.js";
 import { zones } from "./arbitraries.js";
 import { checkRatio, useSystemZone } from "./helpers.js";
 
-const yuga = core.with(interval, recurrence, chronology, isoExtension, diff);
+const yuga = core.with(interval, recurrence, chronology, isoExtension, diff, bounds);
 
 // NOTE: A unit only an addon knows, the decade of the year, by `startOf`, `endOf` and `diff`.
 const decade = (value: yugaType.Yuga) => Math.floor(value.year() / 10);
-const proto = <Record<string, Function>>(<unknown>Yuga.prototype);
-// NOTE: `diff` is the addon's, on the factory's own class.
+// NOTE: `startOf`, `endOf` and `diff` are the addons', on the factory's own class.
 const diffProto = <Record<string, Function>>Object.getPrototypeOf(yuga());
 const original = {
-  startOf: proto["startOf"]!,
-  endOf: proto["endOf"]!,
+  startOf: diffProto["startOf"]!,
+  endOf: diffProto["endOf"]!,
   diff: diffProto["diff"]!,
 };
 
-proto["startOf"] = function (this: yugaType.Yuga, unit: string) {
+diffProto["startOf"] = function (this: yugaType.Yuga<"bounds">, unit: string) {
   return unit === "decade"
     ? this.year(decade(this) * 10).startOf("year")
     : original.startOf.call(this, unit);
 };
-proto["endOf"] = function (this: yugaType.Yuga, unit: string) {
+diffProto["endOf"] = function (this: yugaType.Yuga<"bounds">, unit: string) {
   return unit === "decade"
     ? this.year(decade(this) * 10 + 9).endOf("year")
     : original.endOf.call(this, unit);

@@ -1,9 +1,12 @@
-import { Yuga, yuga } from "@/index.js";
+import { bounds } from "@/addons/bounds/index.js";
+import { Yuga, yuga as base } from "@/index.js";
 import dayjs from "dayjs";
 import utc from "dayjs/plugin/utc.js";
 import moment from "moment";
 import { describe, expect, it, vi } from "vitest";
 import { useSystemZone } from "./helpers.js";
+
+const yuga = base.with(bounds);
 
 dayjs.extend(utc);
 
@@ -233,8 +236,8 @@ describe("Day.js parity", () => {
       "Hour",
       "MINUTES",
     ])("should get and set %s", (unit) => {
-      expect(instance.get(unit as yuga.Unit)).toBe(expected.get(loose(unit)));
-      expect(+instance.set(unit as yuga.Unit, 2)).toBe(+expected.set(loose(unit), 2));
+      expect(instance.get(unit as base.Unit)).toBe(expected.get(loose(unit)));
+      expect(+instance.set(unit as base.Unit, 2)).toBe(+expected.set(loose(unit), 2));
     });
 
     it("should keep the short D and M case-sensitive", () => {

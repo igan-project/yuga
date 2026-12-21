@@ -18,7 +18,7 @@ test("addons/to-object types, a factory with the addon has it", () => {
     seconds: number;
     milliseconds: number;
   }>();
-  expectTypeOf(factory().startOf("day").toObject).toBeFunction();
+  expectTypeOf(factory().add(1, "day").toObject).toBeFunction();
 });
 
 test("addons/to-object types, a factory without it doesn't", () => {

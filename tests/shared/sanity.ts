@@ -33,7 +33,7 @@ const noop = (): void => {};
 
 export const describeSanity = (
   module: typeof Module,
-  addons: Addon<undefined, "diff" | "locales" | "zoneNames">[]
+  addons: Addon<undefined, "bounds" | "diff" | "locales" | "zoneNames">[]
 ): void => {
   const { Yuga } = module;
   // NOTE: The methods the addons add (`diff`, `offsetName`, locales of any tag) are called on a factory
@@ -128,13 +128,29 @@ export const describeSanity = (
     ["add(value, unit)", (instance) => instance.add(1, "month"), "yuga"],
     ["add(value)", (instance) => instance.add(1), "yuga"],
     ["subtract(value, unit)", (instance) => instance.subtract(1.5, "week"), "yuga"],
-    ["startOf(unit)", (instance) => instance.startOf("quarter"), "yuga"],
-    ["endOf(unit)", (instance) => instance.endOf("isoWeek"), "yuga"],
-    ["isBefore(that)", (instance) => instance.isBefore(0), "boolean"],
-    ["isSameOrBefore(that, unit)", (instance) => instance.isSameOrBefore(0, "day"), "boolean"],
-    ["isSame(that, unit)", (instance) => instance.isSame(instance, "year"), "boolean"],
-    ["isSameOrAfter(that, unit)", (instance) => instance.isSameOrAfter(0, "M"), "boolean"],
-    ["isAfter(that)", (instance) => instance.isAfter(new Date(0)), "boolean"],
+    ["startOf(unit)", (instance) => (<yuga.Yuga<"bounds">>instance).startOf("quarter"), "yuga"],
+    ["endOf(unit)", (instance) => (<yuga.Yuga<"bounds">>instance).endOf("isoWeek"), "yuga"],
+    ["isBefore(that)", (instance) => (<yuga.Yuga<"bounds">>instance).isBefore(0), "boolean"],
+    [
+      "isSameOrBefore(that, unit)",
+      (instance) => (<yuga.Yuga<"bounds">>instance).isSameOrBefore(0, "day"),
+      "boolean",
+    ],
+    [
+      "isSame(that, unit)",
+      (instance) => (<yuga.Yuga<"bounds">>instance).isSame(instance, "year"),
+      "boolean",
+    ],
+    [
+      "isSameOrAfter(that, unit)",
+      (instance) => (<yuga.Yuga<"bounds">>instance).isSameOrAfter(0, "M"),
+      "boolean",
+    ],
+    [
+      "isAfter(that)",
+      (instance) => (<yuga.Yuga<"bounds">>instance).isAfter(new Date(0)),
+      "boolean",
+    ],
     ["isValid()", (instance) => instance.isValid(), "boolean"],
     ["diff()", (instance) => (<yuga.Yuga<"diff">>instance).diff(), "number"],
     [
@@ -224,16 +240,10 @@ export const describeSanity = (
         "date",
         "day",
         "daysInMonth",
-        "endOf",
         "format",
         "get",
         "h",
         "hour",
-        "isAfter",
-        "isBefore",
-        "isSame",
-        "isSameOrAfter",
-        "isSameOrBefore",
         "isUTC",
         "isValid",
         "local",
@@ -248,7 +258,6 @@ export const describeSanity = (
         "s",
         "second",
         "set",
-        "startOf",
         "subtract",
         "toDate",
         "toISOString",
@@ -272,10 +281,12 @@ export const describeSanity = (
 
     it("should have the methods of the addons only on the factories that have them", () => {
       expect(Reflect.ownKeys(Object.getPrototypeOf(yuga(0))).map(String)).toEqual(
-        expect.arrayContaining(["diff", "offsetName"])
+        expect.arrayContaining(["diff", "offsetName", "startOf", "isSame"])
       );
       expect(base(0)).not.toHaveProperty("diff");
       expect(base(0)).not.toHaveProperty("offsetName");
+      expect(base(0)).not.toHaveProperty("startOf");
+      expect(base(0)).not.toHaveProperty("isBefore");
     });
 
     it("should keep the state in own fields, and nothing else enumerable", () => {
@@ -530,9 +541,9 @@ export const describeSanity = (
         expect(invalid.daysInMonth()).toBe(expected.daysInMonth());
         expect(invalid.utcOffset()).toBe(expected.utcOffset());
         expect(invalid.isValid()).toBe(expected.isValid());
-        expect(invalid.isSame(invalid)).toBe(expected.isSame(expected));
-        expect(invalid.isBefore(0)).toBe(expected.isBefore(0));
-        expect(invalid.isAfter(0)).toBe(expected.isAfter(0));
+        expect((<yuga.Yuga<"bounds">>invalid).isSame(invalid)).toBe(expected.isSame(expected));
+        expect((<yuga.Yuga<"bounds">>invalid).isBefore(0)).toBe(expected.isBefore(0));
+        expect((<yuga.Yuga<"bounds">>invalid).isAfter(0)).toBe(expected.isAfter(0));
         expect((<yuga.Yuga<"diff">>invalid).diff(0, "ms")).toBe(expected.diff(0, "ms"));
         expect(yuga(0).diff(<never>invalid)).toBeNaN();
       }

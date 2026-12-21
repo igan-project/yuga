@@ -1,4 +1,5 @@
 // cspell:ignore août
+import { bounds } from "@/addons/bounds/index.js";
 import { chronology } from "@/addons/chronology/index.js";
 import { dayOfYear } from "@/addons/day-of-year/index.js";
 import { isLeapYear } from "@/addons/is-leap-year/index.js";
@@ -12,7 +13,7 @@ import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { stubSystemZone } from "./helpers.js";
 
-const yuga = base.with(weeks, dayOfYear, isLeapYear, chronology, inputs, shift);
+const yuga = base.with(bounds, weeks, dayOfYear, isLeapYear, chronology, inputs, shift);
 
 type Shifts = base.Shifts;
 
@@ -734,7 +735,9 @@ const addons = { chronology, weeks, shift };
  * A factory with the addons installed in an order.
  */
 const fresh = (order: ("chronology" | "weeks" | "shift")[]): typeof yuga =>
-  <typeof yuga>(<unknown>order.reduce((factory, name) => factory.with(addons[name]), base));
+  <typeof yuga>(
+    (<unknown>order.reduce((factory, name) => factory.with(addons[name]), base.with(bounds)))
+  );
 
 describe("Installing", () => {
   it("should parse with a format while shift is installed", () => {

@@ -1,3 +1,4 @@
+import { bounds } from "@/addons/bounds/index.js";
 import { inputs } from "@/addons/inputs/index.js";
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 import { iso } from "@/addons/iso/index.js";
@@ -26,7 +27,7 @@ const addons = {
   customParseFormat,
 };
 
-type Ids = "inputs" | "duration" | "preParsePostFormat";
+type Ids = "inputs" | "duration" | "preParsePostFormat" | "bounds";
 let yuga = <yugaType.Factory<Ids>>(<unknown>root);
 
 /**
@@ -42,6 +43,7 @@ const install = (order: readonly Name[]): void => {
   // NOTE: Always a new factory, so the hooks a test sets are its own.
   yuga = <yugaType.Factory<Ids>>(<unknown>root.with(
     defineAddon<undefined>(() => {}),
+    bounds,
     ...order.map((name) => addons[name])
   ));
 };

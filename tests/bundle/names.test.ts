@@ -59,8 +59,7 @@ describe("Names the minifier keeps", () => {
 
   it("should keep the names of the instance's methods", () => {
     expect(methods.toSorted()).toEqual(
-      `constructor $v $T q w $isYugaClass clone get set add subtract startOf endOf
-        isBefore isSameOrBefore isSame isSameOrAfter isAfter isValid
+      `constructor $v $T q w $isYugaClass clone get set add subtract isValid
         format locale tz utc local isUTC
         daysInMonth utcOffset unix toDate toTemporal toInstant
         toPlainDate toJSON toISOString toString toUTCString valueOf

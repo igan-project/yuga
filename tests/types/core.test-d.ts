@@ -5,6 +5,7 @@ import { test } from "vitest";
  * `yuga`, an instance and `yuga.$`, and what core doesn't have without an addon.
  */
 import { defineAddon, Yuga, yuga } from "yugajs";
+import { bounds } from "yugajs/addons/bounds";
 import { dayOfYear } from "yugajs/addons/day-of-year";
 import { inputs } from "yugajs/addons/inputs";
 import { isDST } from "yugajs/addons/is-dst";
@@ -197,16 +198,21 @@ const get: string = day.get();
 const unit: number = day.get("month");
 day.set("month", 0);
 day.add(1, "month").subtract(2, "weeks");
-day.startOf("isoWeek").endOf("day");
-const compare: boolean[] = [
-  day.isBefore("2024-06-01"),
-  day.isSameOrBefore("2024-06-01", "month"),
-  day.isSame(day, "isoWeek"),
-  day.isSameOrAfter(new Date()),
-  day.isAfter(Temporal.Now.instant(), "D"),
-  day.isValid(),
-  day.isUTC(),
-];
+// @ts-expect-error -- not installed.
+day.startOf("isoWeek");
+// @ts-expect-error -- not installed.
+day.endOf("day");
+// @ts-expect-error -- not installed.
+day.isBefore("2024-06-01");
+// @ts-expect-error -- not installed.
+day.isSameOrBefore("2024-06-01", "month");
+// @ts-expect-error -- not installed.
+day.isSame(day, "isoWeek");
+// @ts-expect-error -- not installed.
+day.isSameOrAfter(new Date());
+// @ts-expect-error -- not installed.
+day.isAfter(Temporal.Now.instant(), "D");
+const compare: boolean[] = [day.isValid(), day.isUTC()];
 // @ts-expect-error -- yugajs/addons/diff.
 day.diff("2024-01-31", "month", true);
 const formatted: string = day.format("dddd, MMMM Do YYYY");
@@ -303,10 +309,12 @@ yuga.$.handlers.set(Map, {
   parse: (handlerConfig, timeZone) => yuga.$.parse(handlerConfig, timeZone),
 });
 
+const bounded = yuga.with(bounds)();
+
 type Checks = [
   Assert<Equal<ReturnType<typeof yuga.tz.guess>, string>>,
   Assert<Equal<ReturnType<Yuga["toTemporal"]>, Temporal.ZonedDateTime | null>>,
-  Assert<Equal<Parameters<typeof day.startOf>[0], yuga.Unit | "isoWeek">>,
+  Assert<Equal<Parameters<typeof bounded.startOf>[0], yuga.Unit | "isoWeek">>,
 ];
 
 // Not in core: each needs its addon or addon.
@@ -438,7 +446,7 @@ export const instantUnchecked: Temporal.Instant = day.toInstant();
 
 // An addon that installs others (`dependencies`) names their ids in its own, so the factory's type
 // has what they add. The ids must include the dependencies' (the list is checked against them).
-const bundle = defineAddon<undefined, "recurrence" | "inputs" | "zoneNames">(() => {}, [
+const bundle = defineAddon<undefined, "recurrence" | "inputs" | "zoneNames" | "bounds">(() => {}, [
   recurrence,
   inputs,
 ]);
@@ -454,7 +462,7 @@ const many = yuga
   .with(isLeapYear, isDST, isToday)
   .with(dayOfYear, toArray, toObject)
   .with(weeks, round, minMax)
-  .with(relativeTime, inputs, recurrence);
+  .with(relativeTime, inputs, recurrence, bounds);
 export const manyChained: [number, boolean, number[]] = [
   many([2024, 4, 15]).add(1, "day").startOf("week").dayOfYear(),
   many("2024-05-15").add(1, "day").isLeapYear(),

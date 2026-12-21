@@ -1,6 +1,15 @@
 import { Rolldown } from "tsdown";
 import { describe, expect, it } from "vitest";
-import { addons, distScripts, fromRoot, packageJson, read, root, run } from "./helpers.js";
+import {
+  addons,
+  closureOf,
+  distScripts,
+  fromRoot,
+  packageJson,
+  read,
+  root,
+  run,
+} from "./helpers.js";
 
 // NOTE: Importing an addon only defines it, `yuga.with` installs it.
 // Nothing at import time touches core, the globals or the built-ins: an app that imports one and
@@ -117,7 +126,10 @@ const bundle = async (imports: string, use: string) => {
 };
 
 describe("Tree shaking", () => {
-  const core = read("dist/index.js");
+  // NOTE: Core is its entry and the chunk of internals it shares with some addons.
+  const core = closureOf("dist/index.js")
+    .map((file) => read(file))
+    .join("\n");
 
   it("should drop an addon and an addon the app imports and doesn't use", async () => {
     const app = await bundle(

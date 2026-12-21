@@ -40,6 +40,21 @@ const iso = (days: number) => {
 };
 
 describe("Addons", () => {
+  it("bounds: startOf, endOf and the comparisons by unit", async () => {
+    expect("startOf" in utc("2024-05-15")).toBe(false);
+
+    await load("bounds", "bounds");
+
+    expect(utc("2024-05-15T10:20:30").startOf("month").toISOString()).toBe(
+      "2024-05-01T00:00:00.000Z"
+    );
+    expect(utc("2024-05-15T10:20:30").endOf("isoWeek").toISOString()).toBe(
+      "2024-05-19T23:59:59.999Z"
+    );
+    expect(utc("2024-05-15").isSame("2024-05-31", "month")).toBe(true);
+    expect(utc("2024-05-15").isBefore("2024-05-16", "day")).toBe(true);
+  });
+
   it("diff: Day.js's difference and the exact one", async () => {
     await load("diff", "diff");
 

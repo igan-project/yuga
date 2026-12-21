@@ -1,3 +1,4 @@
+import { bounds } from "@/addons/bounds/index.js";
 import { diff } from "@/addons/diff/index.js";
 import { locales } from "@/addons/locales/index.js";
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
@@ -35,7 +36,7 @@ const node = Boolean(
   (<{ process?: { versions?: { node?: string } } }>globalThis).process?.versions?.node
 );
 
-const yuga = base.with(customParseFormat, inputs, diff, locales);
+const yuga = base.with(customParseFormat, inputs, diff, locales, bounds);
 
 // NOTE: `customParseFormat` is the Day.js plugin yuga's format parsing follows.
 dayjs.extend(customParseFormatPlugin);
@@ -669,8 +670,8 @@ describe("with", () => {
   });
 
   it("compares across factories, and every instance is a yuga", () => {
-    const first = base.with(isLeapYear, diff);
-    const second = base.with(isDST);
+    const first = base.with(isLeapYear, diff, bounds);
+    const second = base.with(isDST, bounds);
     const a = first("2024-05-15T10:00:00Z");
     const b = second("2024-05-16T10:00:00Z");
 

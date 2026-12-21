@@ -1,5 +1,6 @@
 import { expectTypeOf, test } from "vitest";
 import { yuga } from "yugajs";
+import { bounds } from "yugajs/addons/bounds";
 import { inputs } from "yugajs/addons/inputs";
 import { isLeapYear } from "yugajs/addons/is-leap-year";
 
@@ -47,22 +48,22 @@ test("addons/inputs types", () => {
   // @ts-expect-error `add` by object is an input of the inputs addon
   yuga().add({ days: 1 });
   // @ts-expect-error comparisons take the inputs too
-  yuga().isBefore([2024, 1, 1]);
+  yuga.with(bounds)().isBefore([2024, 1, 1]);
   factory([2024, 1, 1]);
-  factory().isBefore([2024, 1, 1]);
+  yuga.with(inputs, bounds)().isBefore([2024, 1, 1]);
   factory().set({ hour: 1 });
   factory().add({ days: 1 });
   factory().subtract({ days: 1 });
 
   // An installed addon's methods are on what the instance methods return, whatever the chain.
-  expectTypeOf(factory([2024]).startOf("day").add({ days: 1 })).toEqualTypeOf<
-    yuga.Yuga<"inputs">
+  expectTypeOf(yuga.with(inputs, bounds)([2024]).startOf("day").add({ days: 1 })).toEqualTypeOf<
+    yuga.Yuga<"inputs" | "bounds">
   >();
   expectTypeOf(factory().add(1, "day").set({ hour: 1 }).tz("UTC")).toEqualTypeOf<
     yuga.Yuga<"inputs">
   >();
   // @ts-expect-error the factory's instances are not the plain ones: no `set` by object
-  yuga().startOf("day").set({ hour: 1 });
+  yuga.with(bounds)().startOf("day").set({ hour: 1 });
   // The addons of the parent factory stay in the child.
   const child = factory.with(isLeapYear);
   child([2024, 1, 1]).add({ days: 1 });

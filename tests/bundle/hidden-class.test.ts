@@ -39,8 +39,11 @@ const makers = {
 describe("One hidden class", () => {
   const result = <{ control: boolean; different: string[]; read: string[]; names: string[] }>run(
     `
-      import { yuga } from "yugajs";
+      import { yuga as core } from "yugajs";
+      import { bounds } from "yugajs/addons/bounds";
 
+      // NOTE: A factory has its own class, so they all come from the one with the addon the makers use.
+      const yuga = core.with(bounds);
       const base = yuga("2024-05-15T10:20:30");
       const makers = {${Object.entries(makers)
         .map(([name, code]) => `\n        ${name}: () => ${code},`)

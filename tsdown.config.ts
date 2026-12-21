@@ -39,22 +39,26 @@ export default defineConfig({
       await writeFile(path, `${declarations}\n${await readFile(path, "utf8")}`);
 
       // NOTE: Some addons use types another entry declares (`duration-format` adds to `yuga.Duration`,
-      // `interval` takes `yuga.DurationInput`, `precise-diff` returns `yuga.Duration`, `shift` and `relative-time` call `diff`, `advanced-format` and `recurrence` read zone
-      // names). `observable`
-      // isn't one: it declares `yuga.Recurrence.observe` itself, which merges with the recurrence
-      // addon's interface when that is imported too, and imports nothing, so `yuga.recurrence` isn't
-      // typed by importing it alone. The import is only for types, so the bundler drops it from the
-      // declaration.
+      // `interval` takes `yuga.DurationInput`, `precise-diff` returns `yuga.Duration`, `shift` and
+      // `relative-time` call `diff`, `advanced-format` and `recurrence` read zone names, six addons
+      // call `startOf` and the comparisons of `bounds`). `observable` declares
+      // `yuga.Recurrence.observe` itself, which merges with the recurrence addon's interface when that
+      // is imported too, and imports nothing of it, so `yuga.recurrence` isn't typed by importing it
+      // alone. The import is only for types, so the bundler drops it from the declaration.
       await Promise.all(
         Object.entries({
+          "business-days": ["bounds"],
           "duration-format": ["duration"],
-          interval: ["duration", "diff"],
+          interval: ["duration", "diff", "bounds"],
+          "is-between": ["bounds"],
+          observable: ["bounds"],
+          round: ["bounds"],
           "precise-diff": ["duration"],
           "custom-chronology": ["chronology", "diff"],
           shift: ["diff"],
           "relative-time": ["diff"],
           "advanced-format": ["zone-names"],
-          recurrence: ["zone-names"],
+          recurrence: ["zone-names", "bounds"],
         }).map(async ([addon, dependencies]) => {
           const file = `dist/addons/${addon}/index.d.ts`;
 

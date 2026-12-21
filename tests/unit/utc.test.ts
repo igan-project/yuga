@@ -1,3 +1,4 @@
+import { bounds } from "@/addons/bounds/index.js";
 import { diff } from "@/addons/diff/index.js";
 import { locales } from "@/addons/locales/index.js";
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
@@ -7,7 +8,7 @@ import timezone from "dayjs/plugin/timezone.js";
 import utc from "dayjs/plugin/utc.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const yuga = base.with(customParseFormat, diff, locales);
+const yuga = base.with(customParseFormat, diff, locales, bounds);
 
 dayjs.extend(utc);
 dayjs.extend(timezone);

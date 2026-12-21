@@ -1,4 +1,5 @@
 import { defineAddon, type yuga as yugaType, type Addon } from "yugajs";
+import { bounds as boundsAddon } from "yugajs/addons/bounds";
 import { diff } from "yugajs/addons/diff";
 import { duration } from "yugajs/addons/duration";
 
@@ -307,7 +308,7 @@ declare module "yugajs" {
 }
 
 // NOTE: The ids of a factory with the addon: its own, and `duration` that it installs.
-type Id = "interval" | "duration" | "diff";
+type Id = "interval" | "duration" | "diff" | "bounds";
 
 type Factory = yugaType.Factory<Id>;
 
@@ -1176,7 +1177,7 @@ const wire = (rule: object, factory: Factory): void => {
 
         const next = days ? instance.add(days, "d") : instance;
         // NOTE: The default window of an all-day occurrence ends at the start of a day.
-        const shifted = (set ? next : next.startOf("day")).$e;
+        const shifted = (set ? next : (<yugaType.Yuga<Id>>next).startOf("day")).$e;
         // NOTE: Not past the latest date, the end of a long duration is the end of time.
         const finish = Math.min(
           (shifted === shifted ? shifted : instance.$e + days * day) + ms,
@@ -1212,10 +1213,7 @@ const wire = (rule: object, factory: Factory): void => {
  * addon (`yugajs/addons/recurrence`) installed too, in either order, a rule has `intervals()` and
  * takes an interval as the range of `between()`.
  */
-export const interval: Addon<undefined, "interval" | "duration" | "diff"> = defineAddon<
-  undefined,
-  "interval" | "duration" | "diff"
->(
+export const interval: Addon<undefined, Id> = defineAddon<undefined, Id>(
   (_, __, yuga) => {
     yuga.interval = Object.assign(
       (start: unknown, end?: unknown): Interval =>
@@ -1244,5 +1242,5 @@ export const interval: Addon<undefined, "interval" | "duration" | "diff"> = defi
 
     if (rule) wire(rule, yuga);
   },
-  [duration, diff]
+  [duration, diff, boundsAddon]
 );

@@ -1,3 +1,4 @@
+import { bounds } from "@/addons/bounds/index.js";
 // cspell:ignore unstub
 import { locales } from "@/addons/locales/index.js";
 import { type yuga as Types, yuga as base } from "@/index.js";
@@ -14,7 +15,7 @@ const node = Boolean(
   (<{ process?: { versions?: { node?: string } } }>globalThis).process?.versions?.node
 );
 
-const yuga = base.with(locales);
+const yuga = base.with(locales, bounds);
 
 describe("the limit of locales built out of Intl", { shuffle: false }, () => {
   const pirate: Types.Locale = { ...yuga.en, name: "pirate", weekStart: 1 };
@@ -37,7 +38,7 @@ describe("the limit of locales built out of Intl", { shuffle: false }, () => {
       import("@/index.js"),
       import("@/addons/locales/index.js"),
     ]);
-    const fresh = core.with(addon);
+    const fresh = core.with(addon, bounds);
 
     for (let index = 0; index < count; index += 1) fresh.locale(`en-x-u${index}`, undefined, true);
 

@@ -1,3 +1,4 @@
+import { bounds } from "@/addons/bounds/index.js";
 import { diff } from "@/addons/diff/index.js";
 import { locales } from "@/addons/locales/index.js";
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
@@ -15,7 +16,7 @@ import { describe, expect, it } from "vitest";
 import * as arb from "./arbitraries.js";
 import { useSystemZone } from "./helpers.js";
 
-const yuga = base.with(customParseFormat, inputs, diff, locales);
+const yuga = base.with(bounds, customParseFormat, inputs, diff, locales);
 
 dayjs.extend(isoWeek);
 dayjs.extend(quarterOfYear);

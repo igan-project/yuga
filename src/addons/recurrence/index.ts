@@ -1,5 +1,6 @@
 // cspell:ignore VALARM
 import { defineAddon, type yuga as yugaType, type Addon } from "yugajs";
+import { bounds } from "yugajs/addons/bounds";
 import { zoneNames } from "yugajs/addons/zone-names";
 import { type Calendar, calendarOf } from "./calendar.js";
 import { dateOf, dayNumber, mod } from "./days.js";
@@ -914,7 +915,7 @@ declare module "yugajs" {
 // oxlint-disable-next-line typescript/no-extraneous-class
 class RuleBase {}
 
-type Id = "recurrence" | "zoneNames";
+type Id = "recurrence" | "zoneNames" | "bounds";
 
 const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
   (__, Yuga, factory) => {
@@ -5433,7 +5434,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       (<unknown>factory)
     )).interval?.$w?.(Recurrence.prototype, factory);
   },
-  [zoneNames]
+  [zoneNames, bounds]
 );
 
 export { addon as recurrence };

@@ -5,7 +5,6 @@ import {
   fieldsAt,
   fieldsOf,
   fromEpoch,
-  hasCalendar,
   isYuga,
   isUndefined,
   lengths,
@@ -18,13 +17,12 @@ import {
   wallEpoch,
   wallOf,
   weekOfYear,
-  weekStartOf,
   zoneIdOf,
   type Fields,
   type Writable,
 } from "./internal.js";
 import { en, locale, locales } from "./locale.js";
-import { boundsOf, valueOfAdd } from "./manipulate.js";
+import { valueOfAdd } from "./manipulate.js";
 import { createUtils, localeNameOf, setDefaultZone, type Settings } from "./utils.js";
 
 /**
@@ -126,19 +124,6 @@ const fieldIndex = (unit: yuga.Unit.Short): number => {
  */
 const derive = (instance: yuga.Yuga, epoch: number): yuga.Yuga =>
   classOf(instance).create(epoch, instance.$z, instance.$l, instance.$k);
-
-/**
- * The start (`which` 1), the end (2) or both (3) of a unit of an instance, in its time zone and
- * locale. Without a unit both are the epoch itself.
- */
-const boundsOfUnit = (
-  instance: yuga.Yuga,
-  unit: yuga.Unit | "isoWeek" | undefined,
-  which: 1 | 2 | 3
-): [number, number] =>
-  isUndefined(unit)
-    ? [instance.$e, instance.$e]
-    : boundsOf(instance, unit, weekStartOf(localeOf(instance)), which);
 
 /**
  * Moves an instance by an object (or `null`): by its `add` handler when an addon added one (see
@@ -473,48 +458,6 @@ export class Yuga {
       : typeof value === "object"
         ? shiftBy(this, value, unit, -1)
         : derive(this, valueOfAdd(this, -toNumber(value), unit));
-  }
-
-  startOf(unit: yuga.Unit | "isoWeek"): yuga.Yuga {
-    return derive(this, boundsOfUnit(this, unit, 1)[0]);
-  }
-
-  endOf(unit: yuga.Unit | "isoWeek"): yuga.Yuga {
-    return derive(this, boundsOfUnit(this, unit, 2)[1]);
-  }
-
-  isBefore(that: yuga.Parsable, unit?: yuga.Unit | "isoWeek"): boolean {
-    return boundsOfUnit(this, unit, 2)[1] < classOf(this).$.epoch(that);
-  }
-
-  isSameOrBefore(that: yuga.Parsable, unit?: yuga.Unit | "isoWeek"): boolean {
-    return boundsOfUnit(this, unit, 1)[0] <= classOf(this).$.epoch(that);
-  }
-
-  isSame(that: yuga.Parsable, unit?: yuga.Unit | "isoWeek"): boolean {
-    const epoch = classOf(this).$.epoch(that);
-    const short = unit && shortUnit(unit);
-
-    // NOTE: perf, years and quarters compare the fields of the epoch in the instance's time zone:
-    // their bounds are two wall clocks to resolve, across a transition half of the time. Near the
-    // ends of the range a bound can be past it (invalid, so nothing is the same), as below.
-    if ((short === "y" || short === "q") && Math.abs(this.$e) < 8.6e15 && !hasCalendar(this)) {
-      const [year, month] = fieldsAt(epoch, this.$z);
-
-      return year === this.y && (short === "y" || ~~(month! / 3) === ~~(this.M / 3));
-    }
-
-    const [start, end] = boundsOfUnit(this, unit, 3);
-
-    return start <= epoch && epoch <= end;
-  }
-
-  isSameOrAfter(that: yuga.Parsable, unit?: yuga.Unit | "isoWeek"): boolean {
-    return classOf(this).$.epoch(that) <= boundsOfUnit(this, unit, 2)[1];
-  }
-
-  isAfter(that: yuga.Parsable, unit?: yuga.Unit | "isoWeek"): boolean {
-    return classOf(this).$.epoch(that) < boundsOfUnit(this, unit, 1)[0];
   }
 
   isValid(): this is yuga.Yuga.Valid {
@@ -1183,71 +1126,6 @@ declare namespace yuga {
      *   yuga("2024-03-31").subtract(1, "M"); // 2024-02-29
      */
     subtract(value: number, unit?: Unit): Yuga<Ids>;
-
-    /**
-     * The start of a unit in the instance's time zone (`startOf("month")` is the 1st at 00:00).
-     *
-     * - `"week"` starts on the `weekStart` of the instance's locale (Sunday for `en`, Monday for
-     *   `en-gb`), `"isoWeek"` always starts on Monday.
-     * - Calendar units are wall-clock midnights, a midnight the time zone skips moves forward.
-     * - `h`, `m` and `s` round the wall clock down, Temporal's `round` with `"floor"`: they keep the
-     *   instance's offset when it's valid (the repeated hour of a DST fall back starts at its own
-     *   01:00, the same as Moment.js), and start at the top of the wall-clock hour across a
-     *   30-minute offset change (Lord Howe).
-     *
-     * NOTE: Milliseconds and a missing unit return the same moment, an unknown unit is an invalid
-     * instance (Day.js returns the same moment), and the comparisons by unit (`isSame`…) are
-     * `false` with one.
-     *
-     * NOTE: In an hour a DST gap only partly skips (Chatham, Lord Howe), the transition bounds the
-     * hour, so the hour is shorter: Moment.js and Day.js floor the wall clock and add an hour.
-     */
-    startOf(unit: Unit | "isoWeek"): Yuga<Ids>;
-
-    /**
-     * The end of a unit, the start of the next one minus 1 ms (`endOf("day")` is 23:59:59.999).
-     *
-     * NOTE: In an hour a DST gap only partly skips (Chatham, Lord Howe), the transition bounds the
-     * hour, so the hour is shorter: Moment.js and Day.js floor the wall clock and add an hour.
-     *
-     * @see startOf
-     */
-    endOf(unit: Unit | "isoWeek"): Yuga<Ids>;
-
-    /**
-     * Checks if the instance is before a parsable, with a unit: if the end of the instance's unit
-     * is before it (`isBefore(x, "day")` is true when `x` is on a later day).
-     *
-     * NOTE: The unit is in the instance's time zone and locale (see `startOf`).
-     */
-    isBefore(that: Parsable<Ids>, unit?: Unit | "isoWeek"): boolean;
-
-    /**
-     * Checks if the instance is the same as or before a parsable (by unit, see `isBefore`).
-     */
-    isSameOrBefore(that: Parsable<Ids>, unit?: Unit | "isoWeek"): boolean;
-
-    /**
-     * Checks if the instance is the same moment as a parsable, with a unit: if the parsable is
-     * within the instance's unit (`isSame(x, "week")` is the same Sunday to Saturday week in
-     * `en`).
-     *
-     * NOTE: The unit is in the instance's time zone and locale (see `startOf`).
-     */
-    isSame(that: Parsable<Ids>, unit?: Unit | "isoWeek"): boolean;
-
-    /**
-     * Checks if the instance is the same as or after a parsable (by unit, see `isAfter`).
-     */
-    isSameOrAfter(that: Parsable<Ids>, unit?: Unit | "isoWeek"): boolean;
-
-    /**
-     * Checks if the instance is after a parsable, with a unit: if the parsable is before the start
-     * of the instance's unit.
-     *
-     * NOTE: The unit is in the instance's time zone and locale (see `startOf`).
-     */
-    isAfter(that: Parsable<Ids>, unit?: Unit | "isoWeek"): boolean;
 
     /**
      * Get the validity of the class, opposite of "Invalid Date" in the JS `Date` object.
