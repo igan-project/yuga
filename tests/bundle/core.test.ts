@@ -251,3 +251,33 @@ describe("One copy of core", () => {
     });
   });
 });
+
+const revoked = () => {
+  const { proxy, revoke } = Proxy.revocable({}, {});
+
+  revoke();
+
+  return proxy;
+};
+const trapped = () =>
+  new Proxy(
+    {},
+    {
+      getPrototypeOf() {
+        throw new Error("x");
+      },
+    }
+  );
+
+describe("An object that can't be read", () => {
+  it("is an invalid instance from the built package, not a throw", () => {
+    const withLeap = yuga.with(isLeapYear);
+
+    for (const value of [revoked(), trapped()] as never[]) {
+      expect(yuga(value).isValid()).toBe(false);
+      expect(withLeap(value).isValid()).toBe(false);
+      expect(yuga.utc(value).isValid()).toBe(false);
+      expect(yuga.with(isLeapYear)(value).isValid()).toBe(false);
+    }
+  });
+});

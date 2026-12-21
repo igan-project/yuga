@@ -271,7 +271,7 @@ export const businessDays: Addon<BusinessDaysConfig | undefined, Id> = defineAdd
               ? []
               : [
                   ...new Set(
-                    (Array.isArray(holidays) ? holidays : []).map((holiday) =>
+                    (Array.isArray(holidays) ? holidays : []).map((holiday: yuga.Parsable<Id>) =>
                       dayOf(factory(holiday))
                     )
                   ),
