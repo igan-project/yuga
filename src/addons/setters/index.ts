@@ -157,73 +157,39 @@ export const setters: Addon<undefined, "setters"> = defineAddon<undefined, "sett
     // Callers then stopped inlining the getters (`hour()` 20% slower in a loop, once `hour(5)` had
     // run). A call through a slot of a list has no known target, so the accessors keep to their own
     // few bytes, and each setter still folds `set` with its unit as a constant.
-    const list: Array<(this: yuga.Yuga, value?: number) => yuga.Yuga> = [
-      function (value) {
-        return set.call(this, "ms", value);
-      },
-      function (value) {
-        return set.call(this, "s", value);
-      },
-      function (value) {
-        return set.call(this, "m", value);
-      },
-      function (value) {
-        return set.call(this, "h", value);
-      },
-      function (value) {
-        return set.call(this, "d", value);
-      },
-      function (value) {
-        return set.call(this, "w", value);
-      },
-      function (value) {
-        return set.call(this, "D", value);
-      },
-      function (value) {
-        return set.call(this, "M", value);
-      },
-      function (value) {
-        return set.call(this, "q", value);
-      },
-      function (value) {
-        return set.call(this, "y", value);
-      },
+    //
+    // NOTE: One row per accessor: its name, its unit, and the index of its field in `fieldsOf` (none:
+    // a week and a quarter are read from the instance).
+    const accessors: [string, yuga.Unit, number?][] = [
+      ["millisecond", "ms", 6],
+      ["second", "s", 5],
+      ["minute", "m", 4],
+      ["hour", "h", 3],
+      ["day", "d", 7],
+      ["week", "w"],
+      ["date", "D", 2],
+      ["month", "M", 1],
+      ["quarter", "q"],
+      ["year", "y", 0],
     ];
 
+    for (const [name, unit, field] of accessors) {
+      const setter = function (this: yuga.Yuga, value?: number) {
+        return set.call(this, unit, value);
+      };
+
+      (<Record<string, unknown>>(<unknown>prototype))[name] = function (
+        this: yuga.Yuga,
+        value?: number
+      ) {
+        return isUndefined(value)
+          ? field === undefined
+            ? this[<"w">unit]
+            : fieldsOf(this)[field]
+          : setter.call(this, value);
+      };
+    }
+
     prototype.set = set;
-    prototype.millisecond = <yuga.Yuga<"setters">["millisecond"]>(
-      function (this: yuga.Yuga, value?: number) {
-        return isUndefined(value) ? fieldsOf(this)[6] : list[0]!.call(this, value);
-      }
-    );
-    prototype.second = <yuga.Yuga<"setters">["second"]>function (this: yuga.Yuga, value?: number) {
-      return isUndefined(value) ? fieldsOf(this)[5] : list[1]!.call(this, value);
-    };
-    prototype.minute = <yuga.Yuga<"setters">["minute"]>function (this: yuga.Yuga, value?: number) {
-      return isUndefined(value) ? fieldsOf(this)[4] : list[2]!.call(this, value);
-    };
-    prototype.hour = <yuga.Yuga<"setters">["hour"]>function (this: yuga.Yuga, value?: number) {
-      return isUndefined(value) ? fieldsOf(this)[3] : list[3]!.call(this, value);
-    };
-    prototype.day = <yuga.Yuga<"setters">["day"]>function (this: yuga.Yuga, value?: number) {
-      return isUndefined(value) ? fieldsOf(this)[7] : list[4]!.call(this, value);
-    };
-    prototype.week = <yuga.Yuga<"setters">["week"]>function (this: yuga.Yuga, value?: number) {
-      return isUndefined(value) ? this.w : list[5]!.call(this, value);
-    };
-    prototype.date = <yuga.Yuga<"setters">["date"]>function (this: yuga.Yuga, value?: number) {
-      return isUndefined(value) ? fieldsOf(this)[2] : list[6]!.call(this, value);
-    };
-    prototype.month = <yuga.Yuga<"setters">["month"]>function (this: yuga.Yuga, value?: number) {
-      return isUndefined(value) ? fieldsOf(this)[1] : list[7]!.call(this, value);
-    };
-    prototype.quarter = <yuga.Yuga<"setters">["quarter"]>(
-      function (this: yuga.Yuga, value?: number) {
-        return isUndefined(value) ? this.q : list[8]!.call(this, value);
-      }
-    );
-    prototype.year = <yuga.Yuga<"setters">["year"]>function (this: yuga.Yuga, value?: number) {
-      return isUndefined(value) ? fieldsOf(this)[0] : list[9]!.call(this, value);
-    };
   }
 );

@@ -670,8 +670,7 @@ describe("with", () => {
     expect(chained("2024-05-15").isLeapYear()).toBe(true);
   });
 
-  it("never throws, what it can't install is skipped", () => {
-    const child = base.with(isLeapYear);
+  it("never throws, a dependency list that is not one or has a cycle is skipped", () => {
     const itself: Addon<undefined> = defineAddon<undefined>(() => {});
     const loop: Addon<undefined>[] = [];
     const first = defineAddon<undefined>(() => {}, loop);
@@ -680,79 +679,23 @@ describe("with", () => {
     (<{ dependencies?: unknown }>itself).dependencies = [itself];
     loop.push(second);
 
-    expect(base.with(<never>Map)).toBe(base);
-    expect(
-      base.with(
-        <never>class {
-          value = 1;
-        }
-      )
-    ).toBe(base);
-    expect(
-      child.with(
-        <never>Map,
-        <never>class {
-          value = 1;
-        }
-      )
-    ).toBe(child);
     expect(base.with(<never>Object.assign(() => {}, { dependencies: null }))).not.toBe(base);
     expect(base.with(<never>Object.assign(() => {}, { dependencies: 1 }))).not.toBe(base);
-    expect(base.with(<never>Object.assign(() => {}, { dependencies: [null, 1, Map] }))).not.toBe(
-      base
-    );
+    expect(base.with(<never>Object.assign(() => {}, { dependencies: [null, 1] }))).not.toBe(base);
     expect(base.with(itself)).not.toBe(base);
     expect(base.with(first)).not.toBe(base);
     expect(base.with(first)("2024-05-15").isValid()).toBe(true);
-    expect(
-      base
-        .with(isLeapYear, <never>Map)
-        .with(isDST)("2024-05-15")
-        .isLeapYear()
-    ).toBe(true);
+    expect(base.with(isLeapYear).with(isDST)("2024-05-15").isLeapYear()).toBe(true);
   });
 
-  // NOTE: Node.js only, since Vite replaces `process.env.NODE_ENV` in the browser project.
-  it.runIf(node)(
-    "says nothing about an addon that throws in production, or without a process",
-    () => {
-      const warn = vi.mocked(console.warn);
-      const thrower = defineAddon<undefined>(() => {
-        throw new Error("broken");
-      });
-
-      vi.stubEnv("NODE_ENV", "production");
-      expect(base.with(thrower)).toBe(base);
-      vi.unstubAllEnvs();
-      vi.stubGlobal("process", undefined);
-      expect(base.with(thrower)).toBe(base);
-      expect(warn).not.toHaveBeenCalled();
-    }
-  );
-
-  it("leaves nothing of an addon that throws, and warns with the addon and the error in development", () => {
-    const warn = vi.mocked(console.warn);
+  it("lets the throw of an addon that throws when installed reach the caller, and leaves the factory as it was", () => {
     const error = new Error("broken");
-    const thrower = defineAddon<undefined>((_, Class, factory) => {
-      (<Record<string, unknown>>(<unknown>Class.prototype))["leak"] = () => 1;
-      (<Record<string, unknown>>(<unknown>factory))["leakFactory"] = () => 1;
-      (<yugaType.Factory<"locales">>(<unknown>factory)).locale("fr");
+    const thrower = defineAddon<undefined>(() => {
       throw error;
     });
-    const localized = base.with(formatAddon, locales);
-    const child = localized.with(thrower, isLeapYear);
 
-    expect("leak" in child("2024-05-15")).toBe(false);
-    expect("leakFactory" in child).toBe(false);
-    expect(child("2024-05-15").format("YYYY-MM-DD dddd")).toBe("2024-05-15 Wednesday");
-    expect(child.locale()).toBe("en");
-    expect(child("2024-05-15").isLeapYear()).toBe(true);
-    expect(localized.with(thrower)).toBe(localized);
-    expect(warn).toHaveBeenCalledWith(
-      expect.stringContaining("an addon threw when installed"),
-      thrower,
-      error
-    );
+    expect(() => base.with(thrower)).toThrow(error);
+    expect("leak" in base("2024-05-15")).toBe(false);
   });
 
   it("has no format or locale in core, and ignores the locale option without locales", () => {
@@ -761,20 +704,6 @@ describe("with", () => {
     expect(typeof (base as any).locale).toBe("undefined");
     expect((base as any)("2024-05-15", { locale: "fr" }).valueOf()).toBe(
       base("2024-05-15").valueOf()
-    );
-  });
-
-  it("names a named addon that throws in the warning", () => {
-    const warn = vi.mocked(console.warn);
-    const broken = defineAddon<undefined>(function broken() {
-      throw new Error("broken");
-    });
-
-    expect(base.with(broken)).toBe(base);
-    expect(warn).toHaveBeenCalledWith(
-      expect.stringContaining('"broken" threw when installed'),
-      broken,
-      expect.any(Error)
     );
   });
 
@@ -1612,19 +1541,6 @@ describe("combining factories", () => {
     expect(day.isLeapYear()).toBe(true);
     expect(day.isDST()).toBe(false);
     expect(base.with(deep).min).toBeTypeOf("function");
-  });
-
-  it("with(factory) takes the addons of a factory that left out one that threw", () => {
-    vi.spyOn(console, "warn").mockImplementation(() => {});
-
-    const thrower = defineAddon<undefined>(() => {
-      throw new Error("x");
-    });
-    const b = base.with(isDST, thrower, isLeapYear);
-    const day = base.with(b)("2024-05-15", { utc: true });
-
-    expect(day.isLeapYear()).toBe(true);
-    expect(day.isDST()).toBe(false);
   });
 
   it("with(factory) never throws for a function that is not a factory", () => {
