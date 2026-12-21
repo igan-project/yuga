@@ -21,6 +21,10 @@ import * as fc from "fast-check";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { temporalCache as cache } from "./helpers.js";
 
+const node = Boolean(
+  (<{ process?: { versions?: { node?: string } } }>globalThis).process?.versions?.node
+);
+
 const yuga = base.with(customParseFormat, plainDateSupport);
 
 // NOTE: `customParseFormat` is the Day.js plugin yuga's format parsing follows.
@@ -319,19 +323,23 @@ describe("with", () => {
     ).toBe(true);
   });
 
-  it("says nothing about an addon that throws in production, or without a process", () => {
-    const warn = vi.mocked(console.warn);
-    const thrower = defineAddon<undefined>(() => {
-      throw new Error("broken");
-    });
+  // NOTE: Node.js only, since Vite replaces `process.env.NODE_ENV` in the browser project.
+  it.runIf(node)(
+    "says nothing about an addon that throws in production, or without a process",
+    () => {
+      const warn = vi.mocked(console.warn);
+      const thrower = defineAddon<undefined>(() => {
+        throw new Error("broken");
+      });
 
-    vi.stubEnv("NODE_ENV", "production");
-    expect(base.with(thrower)).toBe(base);
-    vi.unstubAllEnvs();
-    vi.stubGlobal("process", undefined);
-    expect(base.with(thrower)).toBe(base);
-    expect(warn).not.toHaveBeenCalled();
-  });
+      vi.stubEnv("NODE_ENV", "production");
+      expect(base.with(thrower)).toBe(base);
+      vi.unstubAllEnvs();
+      vi.stubGlobal("process", undefined);
+      expect(base.with(thrower)).toBe(base);
+      expect(warn).not.toHaveBeenCalled();
+    }
+  );
 
   it("leaves nothing of an addon that throws, and warns with the addon and the error in development", () => {
     const warn = vi.mocked(console.warn);
