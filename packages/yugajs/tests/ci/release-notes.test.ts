@@ -8,7 +8,7 @@ import {
   insertNotes,
   notesOf,
   run,
-} from "../../.github/release-notes.ts";
+} from "../../../../.github/release-notes.ts";
 
 const header = "<!--\nhow to\n-->";
 const changelog =

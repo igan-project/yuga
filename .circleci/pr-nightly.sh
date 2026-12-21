@@ -14,6 +14,7 @@
 #   below).
 # - A helper of `tests/unit` (`helpers.ts`...): the tests that import it. `setup.ts` and the Vitest
 #   configs reach everything: a notice, only the nightly runs it all.
+# Run from the library's folder (`packages/yugajs`), the paths above are relative to it (`git diff --relative`).
 # `PR_NIGHTLY_DRY=1` prints the files and stops. `PR_NIGHTLY_BASE` replaces the base (a ref).
 set -euo pipefail
 
@@ -75,7 +76,7 @@ addCore() {
 }
 
 # NOTE: Captured first so that a failing `git diff` stops the script (`set -e`).
-changed="$(git diff --name-only --diff-filter=AMR "$mergeBase" HEAD)"
+changed="$(git diff --relative --name-only --diff-filter=AMR "$mergeBase" HEAD)"
 
 while IFS= read -r path; do
   case "$path" in

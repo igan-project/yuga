@@ -13,13 +13,13 @@
   "ignorePaths": [
     "pnpm-lock.yaml",
     "pnpm-workspace.yaml",
-    "package.json",
+    "**/package.json",
     ".words.txt",
-    ".vitest",
+    "**/.vitest",
     "**/__snapshots__",
-    "site",
-    "reports",
-    ".stryker-tmp",
-    "test-results"
+    "**/site",
+    "**/reports",
+    "**/.stryker-tmp",
+    "**/test-results"
   ]
 }

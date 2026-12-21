@@ -6,15 +6,15 @@ on:
     branches:
       - main
     paths:
-      - "src/**"
-      - "templates/**"
-      - "tsdown.config.ts"
+      - "packages/yugajs/src/**"
+      - "packages/yugajs/templates/**"
+      - "packages/yugajs/tsdown.config.ts"
       - "pnpm-lock.yaml"
   pull_request:
     paths:
-      - "src/**"
-      - "templates/**"
-      - "tsdown.config.ts"
+      - "packages/yugajs/src/**"
+      - "packages/yugajs/templates/**"
+      - "packages/yugajs/tsdown.config.ts"
       - "pnpm-lock.yaml"
 
 permissions:
@@ -51,7 +51,7 @@ jobs:
         # NOTE: Previews are a convenience, an outage of pkg.pr.new (its "There is no workflow defined"
         # check) mustn't fail the run or block merges; the step still shows as failed in the log.
         continue-on-error: true
-        # NOTE: `templates/default` replaces pkg.pr.new's default StackBlitz template (a TypeScript
+        # NOTE: `packages/yugajs/templates/default` replaces pkg.pr.new's default StackBlitz template (a TypeScript
         # playground, see its README), with this build of yugajs as its dependency.
         # zizmor: ignore[use-trusted-publishing] pkg.pr.new previews, not npm: it has no trusted publishing
-        run: pnpm exec pkg-pr-new publish --commentWithSha --template "./templates/*"
+        run: pnpm exec pkg-pr-new publish ./packages/yugajs --commentWithSha --template "./packages/yugajs/templates/*"

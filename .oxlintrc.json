@@ -13,7 +13,7 @@
   },
   "overrides": [
     {
-      "files": ["src/**"],
+      "files": ["packages/yugajs/src/**"],
       "rules": {
         "typescript/consistent-type-imports": "error"
       }
@@ -21,7 +21,7 @@
     {
       // NOTE: An extension's `import type { yuga }` and the `namespace yuga` it augments inside
       // `declare module "yugajs"` are the same namespace, not a shadow (a value import isn't reported).
-      "files": ["src/addons/**"],
+      "files": ["packages/yugajs/src/addons/**"],
       // NOTE: `Ids` of an addon's `AddonKinds` entry is declared for the entries that name the
       // factory's types, the registry has the same parameter for every addon.
       "rules": {
@@ -30,7 +30,7 @@
       }
     },
     {
-      "files": ["tests/**"],
+      "files": ["packages/yugajs/tests/**"],
       "rules": {
         // NOTE: A test that reads the clock depends on the machine (a limit in milliseconds fails
         // on a slower runner) or on the day it runs.
@@ -65,11 +65,11 @@
     },
     {
       // NOTE: A type test's assertion is that the file type-checks (`vitest --project=types`).
-      "files": ["tests/types/**"],
+      "files": ["packages/yugajs/tests/types/**"],
       "rules": { "vitest/expect-expect": "off" }
     },
     {
-      "files": ["benchmarks/**"],
+      "files": ["packages/yugajs/benchmarks/**"],
       "rules": {
         "vitest/expect-expect": "off"
       }

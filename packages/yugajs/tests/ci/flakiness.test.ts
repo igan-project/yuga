@@ -2,9 +2,10 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { parse } from "yaml";
-import Reporter from "../../.circleci/flakiness.ts";
+import Reporter from "../../../../.circleci/flakiness.ts";
 
-const read = (file: string) => readFileSync(new URL(`../../${file}`, import.meta.url), "utf8");
+const read = (file: string) =>
+  readFileSync(new URL(`../../../../${file}`, import.meta.url), "utf8");
 /**
  * The options `@flakiness/vitest` was given (it keeps them in a private field).
  */
@@ -44,7 +45,7 @@ const config = (file: string) => <Config>parse(read(file));
 const commands = (file: string) =>
   Object.values(config(file).jobs)
     .flatMap((job) => job.steps.map((step) => step.run?.command ?? ""))
-    .filter((command) => command.includes("--reporter=./.circleci/flakiness.ts"));
+    .filter((command) => command.includes("--reporter=../../.circleci/flakiness.ts"));
 /**
  * A workflow's jobs by name: `name` when it has one (a matrix gets its jobs apart later), else the
  * job.
@@ -91,9 +92,11 @@ describe("CI wiring", () => {
   });
 
   it("should report the nightly unit runs from the config, in CI only", () => {
-    const source = read("vitest.nightly.config.ts");
+    const source = readFileSync(new URL("../../vitest.nightly.config.ts", import.meta.url), "utf8");
 
-    expect(source).toMatch(/process\.env\["CIRCLECI"\] \? \["\.\/\.circleci\/flakiness\.ts"\]/);
+    expect(source).toMatch(
+      /process\.env\["CIRCLECI"\] \? \["\.\.\/\.\.\/\.circleci\/flakiness\.ts"\]/
+    );
     expect(read(".circleci/nightly.yml")).toMatch(
       /FLAKINESS_TITLE="nightly \(<< parameters\.zone >>\)"/
     );

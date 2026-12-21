@@ -10,7 +10,7 @@ It is private for now (not published), and runs from a checkout of this reposito
 
 ```sh
 pnpm install
-node codemod/src/cli.ts <paths...> [--module <path>] [--dry]
+node packages/codemod/src/cli.ts <paths...> [--module <path>] [--dry]
 ```
 
 `<paths>` are files or folders (`.js .jsx .ts .tsx .mjs .cjs .mts .cts`, `node_modules` is skipped).
@@ -85,7 +85,7 @@ The codemod is a [jscodeshift](https://github.com/facebook/jscodeshift) transfor
 the `tsx` parser), so it also runs with jscodeshift's own CLI:
 
 ```sh
-npx jscodeshift -t codemod/src/transform.ts --parser=tsx --extensions=js,jsx,ts,tsx src
+npx jscodeshift -t packages/codemod/src/transform.ts --parser=tsx --extensions=js,jsx,ts,tsx src
 ```
 
 It prints every file with its TODOs (`file line N: message`) and a summary by kind. It doesn't touch

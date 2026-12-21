@@ -1,5 +1,5 @@
 # NOTE: Not informational: `codecov/patch` and `codecov/project` fail below 100%, `main` is at 100%.
-# Vitest's thresholds (`vitest.config.ts`) are per file and lower, this is the stricter gate.
+# Vitest's thresholds (`packages/yugajs/vitest.config.ts`) are per file and lower, this is the stricter gate.
 # NOTE: Codecov posts its statuses without waiting for CI. By default it waits for every other status
 # to pass, and the `run-benchmarks` approval job stays pending on a pull request until someone runs
 # it, so `codecov/patch` (a required check) would never arrive. A failed `test` blocks the merge on
@@ -8,6 +8,11 @@ codecov:
   require_ci_to_pass: false
   notify:
     wait_for_ci: false
+
+# NOTE: The report's paths (`src/...`) are relative to `packages/yugajs`, where Vitest runs; this puts them
+# at their place in the repository.
+fixes:
+  - "::packages/yugajs/"
 
 coverage:
   status:

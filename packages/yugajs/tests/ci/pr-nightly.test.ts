@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const script = fileURLToPath(new URL("../../.circleci/pr-nightly.sh", import.meta.url));
+const script = fileURLToPath(new URL("../../../../.circleci/pr-nightly.sh", import.meta.url));
 let dir = "";
 
 // NOTE: Apart from the user's git configuration (signing, hooks, templates).

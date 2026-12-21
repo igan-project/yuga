@@ -8,10 +8,18 @@
     "yugajs-codemod": "./src/cli.ts"
   },
   "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "typescript": "tsc"
+  },
   "dependencies": {
     "jscodeshift": "17.4.1"
   },
   "devDependencies": {
-    "@types/jscodeshift": "17.3.0"
+    "@types/jscodeshift": "17.3.0",
+    "@types/node": "26.6.12",
+    "dayjs": "1.11.23",
+    "typescript": "7.1.2",
+    "vitest": "5.1.2"
   }
 }

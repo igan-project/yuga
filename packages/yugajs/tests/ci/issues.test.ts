@@ -19,7 +19,7 @@ import {
   type Action,
   type Failure,
   type Job,
-} from "../../.circleci/issues.ts";
+} from "../../../../.circleci/issues.ts";
 
 const job: Job = {
   meta: {
