@@ -253,6 +253,9 @@ export class Yuga {
       return;
     }
 
+    // NOTE: A `String` object is read as its string, by the same path (the zone of an annotation too).
+    if (config.parsable instanceof String) config = { ...config, parsable: String(config.parsable) };
+
     zone = $.zone(config);
     const { parsable } = config;
 

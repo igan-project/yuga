@@ -368,11 +368,32 @@ describe("Plain inputs", () => {
       expect(yuga("123").valueOf()).toBe(new Date("123").getTime());
     });
 
-    // NOTE: Not parsables (without `yugajs/addons/inputs`), both libraries fall back to the `Date`
-    // constructor.
-    it.each([{}, true, false, [2024, 4, 15]])("should read %j the same as Day.js", (value) => {
-      expect(stateOf(base.with(customParseFormat)(value as never))).toEqual(
-        stateOf(dayjs(value as never))
+    // NOTE: Not parsables (without `yugajs/addons/inputs`), Day.js falls back to the `Date`
+    // constructor, which reads each of them differently in each engine: they are invalid.
+    it.each([{}, true, false, [2024, 4, 15], { toString: () => "2024/05/15" }])(
+      "should read %j as invalid without an addon that reads it",
+      (value) => {
+        expect(base.with(customParseFormat)(value as never).isValid()).toBe(false);
+        expect(base(value as never).valueOf()).toBeNaN();
+      }
+    );
+
+    it.each(["May 15, 2024", "2024-05-15T10:20:30", "2024-05-15T10:20:30+02:00", "garbage"])(
+      "should read a String object as its string %s, hooks included",
+      (value) => {
+        expect(base(new String(value) as never).valueOf()).toEqual(base(value).valueOf());
+        expect(base.with(lenientParse)(new String(value) as never).valueOf()).toEqual(
+          base.with(lenientParse)(value).valueOf()
+        );
+        expect(base.utc(new String(value) as never).valueOf()).toEqual(base.utc(value).valueOf());
+      }
+    );
+
+    it("should read a String object like its string with a format", () => {
+      const parse = base.with(customParseFormat);
+
+      expect(parse(new String("15/05/2024") as never, "DD/MM/YYYY").valueOf()).toBe(
+        parse("15/05/2024", "DD/MM/YYYY").valueOf()
       );
     });
   });

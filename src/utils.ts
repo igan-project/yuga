@@ -150,6 +150,7 @@ export const createUtils = (settings: Settings): yuga.Utils => {
       // NOTE: `Date.now` rather than `Temporal.Now` so fake timers apply.
       if (isUndefined(parsable)) return Date.now();
       if (typeof parsable === "number") return timeClip(parsable);
+      if (parsable instanceof String) parsable = String(parsable);
       if (typeof parsable === "string") {
         // NOTE: The config keeps the string as given, strict parsing compares it with the result.
         if (this.preparse) parsable = this.preparse(parsable, config);
@@ -242,13 +243,13 @@ export const createUtils = (settings: Settings): yuga.Utils => {
 
       // NOTE: The addons' parsables (arrays, plain objects, bigints…) by constructor, so the order
       // they're installed in doesn't matter (the inputs above never get here, they pay nothing).
-      // Everything else is read the same as the `Date` constructor would, and is invalid rather than
-      // a throw (a bigint or a `Temporal.PlainDate` without its addon).
+      // What no handler reads is invalid, not what the engine's `Date` makes of it (`true`, an array
+      // or an object with a `toString` are different dates in each engine), and never a throw.
       try {
         return (
           this.handlers
             .get(Array.isArray(parsable) ? Array : (<object>(<unknown>parsable)).constructor)
-            ?.parse?.(config, timeZone) ?? new Date(<string>parsable).getTime()
+            ?.parse?.(config, timeZone) ?? NaN
         );
       } catch {
         return NaN;

@@ -148,7 +148,7 @@ describe("core hooks", () => {
     ).toBe(0);
   });
 
-  it("should read a value whose class has a handler without parse as Date does", () => {
+  it("should read a value whose class has a handler without parse as invalid", () => {
     class Foo {
       valueOf() {
         return 5000;
@@ -158,7 +158,7 @@ describe("core hooks", () => {
     yuga.$.handlers.set(Foo, { add: (instance) => instance });
 
     try {
-      expect(yuga(<never>new Foo()).valueOf()).toBe(5000);
+      expect(yuga(<never>new Foo()).isValid()).toBe(false);
     } finally {
       yuga.$.handlers.delete(Foo);
     }
@@ -318,7 +318,7 @@ describe("core hooks", () => {
     expect(yuga.$.parseFormatted).toBeUndefined();
     expect(yuga.$.parseTokens).toBeUndefined();
     expect(yuga("05/15/2024", "MM/DD/YYYY").isValid()).toBe(false);
-    expect(yuga([2024, 4, 15]).valueOf()).toBe(new Date(<never>[2024, 4, 15]).getTime());
+    expect(yuga([2024, 4, 15]).isValid()).toBe(false);
     expect(yuga(<never>{ year: 2024 }).isValid()).toBe(false);
     expect(instance.add(<never>{ days: 1 }).isValid()).toBe(false);
     expect(instance.add(<never>"2", "day").valueOf()).toBe(instance.add(2, "day").valueOf());

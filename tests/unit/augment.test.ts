@@ -29,8 +29,8 @@ describe("Augment addon", () => {
       42
     );
     expect(calls[0]![1]).toBe(base);
-    expect(calls.filter(([, root]) => root === early)).toHaveLength(1);
-    expect(calls.filter(([, root]) => root === factory)).toHaveLength(1);
+    expect(calls.every(([, root]) => root === base)).toBe(true);
+    expect(new Set(calls.map(([Class]) => Class)).size).toBe(calls.length);
   });
 
   it("should catch a function that throws and run the rest", () => {
@@ -57,7 +57,7 @@ describe("Augment addon", () => {
     base.with(augment).augment(<never>augment, { warn: false });
     base.with(augment).augment(<never>setters, ran, { warn: false });
     expect(ran).toHaveBeenCalled();
-    expect(ran.mock.calls.filter(([, root]) => root === base)).toHaveLength(1);
+    expect(new Set(ran.mock.calls.map(([Class]) => Class)).size).toBe(ran.mock.calls.length);
   });
 
   it("should replace a method an addon added on every factory, once, the ones made later too", () => {

@@ -30,8 +30,8 @@ declare module "yugajs" {
           /**
            * An escape hatch that changes yuga for every factory, not the way to add features (that
            * is `with`). Each function is called with core's class and the root factory, then with
-           * the class and the factory of every other factory, the ones made before and the ones
-           * made after (the methods addons added are on their own class, it is the way
+           * the class of every other factory (and the root factory again), the ones made before and
+           * after (the methods addons added are on their own class, it is the way
            * `Class.prototype.format = …` reaches them). Each class gets each function once. A
            * factory's class is given with a prototype that keeps only what the function sets on the
            * methods the class owns, a new method is core's. For a local fix before a patched
@@ -113,12 +113,16 @@ export const augment: Addon<undefined, "augment"> = defineAddon<undefined, "augm
       for (const fn of args) {
         if (typeof fn !== "function" || defined.has(fn)) continue;
 
+        // NOTE: Once per function, it throws the same on every class.
+        let isReported = false;
         const report = (error: unknown) => {
           try {
             if (
               // @ts-expect-error `noPropertyAccessFromIndexSignature` asks for one.
-              process.env.NODE_ENV !== "production"
+              process.env.NODE_ENV !== "production" &&
+              !isReported
             ) {
+              isReported = true;
               const { warn } = console;
 
               warn("yugajs: a function of `augment` threw.", fn, error);
@@ -134,11 +138,11 @@ export const augment: Addon<undefined, "augment"> = defineAddon<undefined, "augm
           const stand = Object.create(prototype);
           // NOTE: Not a `Proxy`, a class's `prototype` is not configurable. What `fn` sets on the class
           // itself (not its prototype) is core's run.
-          const view = Object.create(Class, { prototype: { value: stand } });
+          const view = Object.create(Class, { prototype: { value: stand }, f: { value: core.f } });
 
           try {
             // NOTE: A promise that rejects is reported the same, not left unhandled.
-            Promise.resolve(fn(view, Class.f)).catch(report);
+            Promise.resolve(fn(view, core.f)).catch(report);
           } catch (error) {
             report(error);
           }
