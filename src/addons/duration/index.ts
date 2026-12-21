@@ -717,7 +717,7 @@ const moveDate = (
  *
  * NOTE: `humanize` uses the words and thresholds of `relativeTime` (`yugajs/addons/relative-time`).
  */
-export const duration: Addon<undefined> = defineAddon<undefined>((_, __, yuga) => {
+export const duration: Addon<undefined> = defineAddon<undefined>((_, Class, yuga) => {
   // NOTE: The class is shared by every factory, so each gets its own subclass: what another addon
   // (`duration-format`) sets on the durations of a factory stays with it. Its durations are built
   // as the class of the receiver (`add`, `locale`, `clone`).
@@ -725,6 +725,23 @@ export const duration: Addon<undefined> = defineAddon<undefined>((_, __, yuga) =
 
   yuga.duration = (input, unit) => new Own(input, unit, yuga.locale(), yuga);
   yuga.isDuration = (value): value is yugaType.Duration => value instanceof Duration;
+
+  // NOTE: A duration of another factory is copied with its parts as this factory's own before an
+  // instance moves by it, the handler is the class's (see `handlers` below).
+  const own = (value: unknown): unknown =>
+    value instanceof Duration && value.constructor !== Own
+      ? Object.assign(Object.create(Own.prototype), value, { $f: yuga })
+      : value;
+
+  for (const name of ["add", "subtract"] as const) {
+    const method = <(this: yugaType.Yuga, value: unknown, unit?: unknown) => yugaType.Yuga>(
+      Class.prototype[name]
+    );
+
+    Class.prototype[name] = <never>function (this: yugaType.Yuga, value: unknown, unit?: unknown) {
+      return method.call(this, own(value), unit);
+    };
+  }
 
   /**
    * The instance moved by the parts of a duration: the date by the years, months, weeks and days,

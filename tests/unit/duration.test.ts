@@ -1329,3 +1329,41 @@ describe("duration isolation between factories", () => {
     expect("extra" in core.with(duration).duration(1)).toBe(false);
   });
 });
+
+describe("durations across factories", () => {
+  const first = core.with(duration);
+  const second = core.with(duration);
+
+  it("should move an instance by a duration of another factory like by its own months", () => {
+    const date = second("2024-01-31T10:00:00Z");
+
+    expect(date.add(first.duration({ months: 1 })).toISOString()).toBe(
+      date.add(1, "month").toISOString()
+    );
+    expect(date.add(first.duration({ months: 1 })).toISOString()).toBe("2024-02-29T10:00:00.000Z");
+    expect(date.add(first.duration({ years: 1, months: 1 })).toISOString()).toBe(
+      "2025-02-28T10:00:00.000Z"
+    );
+  });
+
+  it("should subtract a duration of another factory like its own months", () => {
+    const date = second("2024-05-31T10:00:00Z");
+
+    expect(date.subtract(first.duration({ months: 1 })).toISOString()).toBe(
+      date.subtract(1, "month").toISOString()
+    );
+    expect(date.subtract(first.duration({ months: 1 })).toISOString()).toBe(
+      "2024-04-30T10:00:00.000Z"
+    );
+  });
+
+  it("should add and subtract a duration of another factory in a duration, as its own class", () => {
+    const sum = second.duration({ months: 1 }).add(first.duration({ months: 2 }));
+    const difference = second.duration({ months: 3 }).subtract(first.duration({ months: 1 }));
+
+    expect(sum.months()).toBe(3);
+    expect(difference.months()).toBe(2);
+    expect(sum.constructor).toBe(second.duration(1).constructor);
+    expect(difference.constructor).toBe(second.duration(1).constructor);
+  });
+});
