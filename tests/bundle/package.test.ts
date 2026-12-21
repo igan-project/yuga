@@ -98,7 +98,7 @@ describe("Package contents", () => {
 
 describe("Exports", () => {
   it("should resolve every addon of the source in `dist`", () => {
-    expect(addons).toHaveLength(42);
+    expect(addons).toHaveLength(43);
 
     for (const subpath of subpaths) {
       for (const condition of <const>["default", "types"]) {
