@@ -406,7 +406,9 @@ const unitKey = (value: number, unit: "y" | "Q" | "M" | "w" | "isoWeek" | "d" | 
     case "d":
       return date.toString();
     case "h":
-      return `${zoned.round({ smallestUnit: "hour", roundingMode: "floor" }).epochMilliseconds}`;
+      // NOTE: The wall-clock hour and its offset: Temporal's own floor of a wall clock inside a
+      // gap (03:45 where the clocks skipped from 02:45) is the later 04:00, outside its hour.
+      return `${zoned.toPlainDateTime().round({ smallestUnit: "hour", roundingMode: "floor" })}${zoned.offset}`;
   }
 };
 
@@ -492,6 +494,18 @@ describe("Comparisons", () => {
           unitKey(epoch, unit) === unitKey(other, unit)
         );
     }
+  });
+
+  it("should tell the short hour of a gap in Chatham from the next in isSame", () => {
+    // NOTE: Chatham skipped from 02:45 to 03:45 on 1979-10-28: its hour of 03:00 is 15 minutes long.
+    const short = yuga.tz("1979-10-28 03:45", "Pacific/Chatham");
+    const next = yuga.tz("1979-10-28 04:00", "Pacific/Chatham");
+
+    expect(+short.startOf("hour")).toBe(+short);
+    expect(+short.endOf("hour")).toBe(+next - 1);
+    expect(short.isSame(next, "hour")).toBe(false);
+    expect(short.isSame(+next - 1, "hour")).toBe(true);
+    expect(next.isSame(+short, "hour")).toBe(false);
   });
 
   it("should be false for invalid instances", () => {
