@@ -73,7 +73,9 @@ const cldrText = (
     return word
       ? (typeof word === "string"
           ? word
-          : (<Record<string, string>>word)[new Intl.PluralRules(options["locale"]).select(count)]!
+          : ((<Record<string, string>>word)[
+              new Intl.PluralRules(options["locale"]).select(count)
+            ] ?? (<Record<string, string>>word)["other"]!)
         ).replace(
           "{0}",
           number ||
@@ -98,10 +100,27 @@ const cldrText = (
 };
 
 /**
+ * Arabic-Indic digits, then their decimal and group separators.
+ */
+const arabic = "\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669\u066b\u066c";
+
+/**
  * The formatter of a duration-format pack (`yugajs/duration/de`): the words of the styles `l`ong,
  * `s`hort and `n`arrow (and the `L` list joiners) where the engine's own text differs.
+ *
+ * `latin` writes Latin digits where the engine's data has Arabic-Indic ones (Arabic's CLDR default
+ * since 42, older data, WebKit on Linux, has the Arabic-Indic ones) unless the caller asked for a
+ * numbering system (`native`).
  */
 export const build =
-  (entry: yugaType.DurationFormatWords): yugaType.DurationFormatter =>
-  (formatter, total) =>
-    cldrText(entry, formatter, total);
+  (entry: yugaType.DurationFormatWords, latin?: boolean): yugaType.DurationFormatter =>
+  (formatter, total, native) => {
+    const text = cldrText(entry, formatter, total);
+
+    return latin && !native
+      ? text.replace(
+          /[\u0660-\u0669\u066b\u066c]/g,
+          (char) => "0123456789.,"[arabic.indexOf(char)]!
+        )
+      : text;
+  };

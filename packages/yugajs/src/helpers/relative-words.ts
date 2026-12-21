@@ -286,12 +286,16 @@ const wordsOf = (
   // NOTE: Apple's data (Safari on macOS) differs from CLDR's (Chromium, Firefox, Node.js) in the
   // space before the unit: Japanese and Traditional Chinese have one in CLDR ("2 か月"), Apple has
   // none, Turkish has a plain one, Apple's is a narrow no-break space.
-  const unitText = fix(parts.pop()!.value);
-  const number = parts.map((part) => part.value).join("");
+  // NOTE: Older data (WebKit on Linux) puts Hebrew's unit before the number ("יום 1").
+  const unitText = fix(parts.find(({ type }) => type === "unit")!.value);
+  const number = parts
+    .filter(({ type }) => type !== "unit")
+    .map((part) => part.value)
+    .join("");
 
   // NOTE: Hebrew's singular and dual forms have no number in Apple's data ("שנה", "שנתיים"), CLDR's
   // have one ("1 שנה", "2 שנים": the plural's text, the same as for 3).
-  if (/^he\b/i.test(name) && !parts.some(({ type }) => type === "integer")) {
+  if (/^he\b/i.test(name) && parts[0]!.type === "unit") {
     return `${amount} ${amount > 1 ? fix(format.formatToParts(3).pop()!.value) : unitText}`;
   }
 

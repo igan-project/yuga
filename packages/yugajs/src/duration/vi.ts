@@ -11,6 +11,7 @@ export default <yuga.DurationFormatPack>{
       h: "{0} giờ",
       m: "{0} phút",
       s: "{0} giây",
+      S: "{0} mili giây",
     },
   }),
 };

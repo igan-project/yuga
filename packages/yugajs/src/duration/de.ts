@@ -14,6 +14,7 @@ export default <yuga.DurationFormatPack>{
       u: { other: "{0} μs", one: "{0}μs" },
       n: "{0} ns",
       L: [", ", ", ", ", ", " und "],
+      h: "{0}h",
     },
     l: { L: [", ", ", ", ", ", " und "] },
   }),

@@ -1,6 +1,7 @@
 import { locales as localesAddon } from "@/addons/locales/index.js";
 // cspell:ignore heure mylocale hanidec mymr tibt
 import { yuga as core, type yuga as yugaType } from "@/index.js";
+import { build } from "@/addons/duration-format/build.js";
 import { durationFormat } from "@/addons/duration-format/index.js";
 import { duration } from "@/addons/duration/index.js";
 import { test } from "@fast-check/vitest";
@@ -1326,6 +1327,58 @@ describe("toLocaleString in CLDR's words", () => {
     expect(packed.duration(durations[which]!).locale(locale).toLocaleString({ style })).toBe(
       written
     );
+  });
+
+  it("Should keep the numbering system asked for where a pack writes Latin digits", () => {
+    const time = packed.duration({ hours: 5, minutes: 6 });
+
+    expect(time.locale("ar").toLocaleString({ style: "short" })).toBe("5 س و6 د");
+    expect(time.locale("ar").toLocaleString({ style: "short", numberingSystem: "arab" })).toBe(
+      "٥ س و٦ د"
+    );
+
+    // NOTE: A name with a numbering system of its own.
+    packed.locale("ar-u-nu-arab", packs["../../src/duration/ar.ts"]!.default);
+
+    try {
+      expect(time.locale("ar-u-nu-arab").toLocaleString({ style: "short" })).toBe("٥ س و٦ د");
+    } finally {
+      delete packed.locales["ar-u-nu-arab"];
+    }
+  });
+
+  it("Should write Latin digits and separators where the engine's data has Arabic-Indic ones", () => {
+    const own = core.with(localesAddon, durationFormat);
+
+    // NOTE: Egypt's digits are Arabic-Indic in every engine, a pack that writes Latin ones changes them.
+    own.locale("ar-EG", { duration: build({}, true) });
+
+    try {
+      const written = own
+        .duration({ hours: 5, minutes: 6, seconds: 7, milliseconds: 500 })
+        .locale("ar-EG")
+        .toLocaleString({ style: "digital" });
+
+      expect(written).toBe("5:06:07.5");
+      expect(written).not.toMatch(/[\u0660-\u0669]/);
+    } finally {
+      delete own.locales["ar-EG"];
+    }
+  });
+
+  it("Should write the word of the plural `other` for a plural a pack doesn't have", () => {
+    const own = core.with(localesAddon, durationFormat);
+
+    own.locale("mylocale", { duration: build({ l: { d: { other: "{0} dd" } } }) });
+
+    try {
+      for (const days of [1, 3])
+        expect(own.duration({ days }).locale("mylocale").toLocaleString({ style: "long" })).toBe(
+          `${days} dd`
+        );
+    } finally {
+      delete own.locales["mylocale"];
+    }
   });
 });
 // cspell:enable

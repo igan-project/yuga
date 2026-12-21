@@ -104,7 +104,11 @@ const derive = (name: string, token: string): string => {
           case "dayPeriod":
             return "A";
           default:
-            return /[a-z]/i.test(value) ? `[${value}]` : value;
+            // NOTE: Apple's data (Safari on macOS) puts a left-to-right mark before Urdu's time,
+            // and isolates around some parts, CLDR's has none.
+            return /[a-z]/i.test(value)
+              ? `[${value}]`
+              : value.replace(/[\u200e\u200f\u2068\u2069]/g, "");
         }
       })
       .join("")

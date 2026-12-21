@@ -62,7 +62,8 @@ declare module "yugajs" {
      */
     export type DurationFormatter = (
       formatter: Intl.DurationFormat,
-      total: Temporal.Duration
+      total: Temporal.Duration,
+      native?: boolean
     ) => string;
 
     /**
@@ -350,11 +351,12 @@ function toLocaleString(
     // NOTE: A pack's (`build`, CLDR's words, see `build.ts`), otherwise what the engine
     // wrote, but Apple's data (Safari on macOS) wraps parts in isolates for numbering systems other
     // than Latin, CLDR's text has none.
+    // NOTE: A numbering system the caller asked for (`-u-nu-` or the option) isn't a pack's default.
+    const native = !!options?.numberingSystem || /-nu-/i.test(name);
     const text = (total: Temporal.Duration): string =>
-      decimalsOf(
-        name,
-        build?.(formatter, total) ?? formatter.format(total).replace(/[\u2068\u2069]/g, "")
-      );
+      build
+        ? decimalsOf(name, build(formatter, total, native))
+        : formatter.format(total).replace(/[\u2068\u2069]/g, "");
 
     try {
       return text(this.toTemporal()!);

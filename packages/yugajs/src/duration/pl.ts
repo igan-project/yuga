@@ -11,5 +11,7 @@ export default <yuga.DurationFormatPack>{
       s: "{0} s",
       L: [" i ", ", ", ", ", " i "],
     },
+    s: { d: { one: "{0} dzień", few: "{0} dni", many: "{0} dni", other: "{0} dnia" } },
+    l: { d: { one: "{0} dzień", few: "{0} dni", many: "{0} dni", other: "{0} dnia" } },
   }),
 };

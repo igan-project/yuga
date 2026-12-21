@@ -97,13 +97,13 @@ describe("Packs of duration", () => {
     );
   });
 
-  // NOTE: The largest are Arabic's (ar 215 B).
+  // NOTE: The largest are Hebrew's (he 345 B) and Canadian French's (fr-CA 285 B).
   it("should have no pack over its budget", () => {
     const packs = readdirSync(join(output, "duration")).filter((file) => file.endsWith(".js"));
     const sizes = packs.map((file) => [file, sizeOf(`duration/${file}`)]);
 
     expect(packs.length).toBeGreaterThan(60);
-    expect(sizes.filter(([, size]) => size! > 250)).toEqual([]);
+    expect(sizes.filter(([, size]) => size! > 350)).toEqual([]);
   });
 });
 

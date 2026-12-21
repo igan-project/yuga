@@ -8,6 +8,6 @@ export default <yuga.DurationFormatPack>{
       m: { other: "{0} mins", one: "{0} min" },
       s: { other: "{0} secs", one: "{0} sec" },
     },
-    n: { M: "{0}m" },
+    n: { M: "{0}m", s: "{0}s" },
   }),
 };
