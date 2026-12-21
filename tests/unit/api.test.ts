@@ -1639,3 +1639,35 @@ describe("combining factories", () => {
     expect(a(<never>Object.assign(() => {}, { a: [] })).isValid()).toBe(false);
   });
 });
+
+describe("combining factories and configs", () => {
+  const seen: unknown[] = [];
+  const dependency = defineAddon<{ option: number } | undefined>((config) => {
+    seen.push(config);
+  });
+  const dependent = defineAddon<undefined>(() => {}, [dependency]);
+  const config = { option: 1 };
+  const configOf = (factory: unknown) =>
+    (<{ a: readonly (readonly [unknown, unknown])[] }>(
+      (<(p?: unknown) => { constructor: unknown }>factory)().constructor
+    )).a.find(([addon]) => addon === dependency)?.[1];
+
+  it("with(factory) keeps the config of an addon a has when b has it only as a dependency", () => {
+    const a = base.with([dependency, config]);
+    const b = base.with(dependent);
+
+    expect(configOf(a.with(b))).toBe(config);
+    expect(configOf(b.with(a))).toBe(config);
+  });
+
+  it("a factory called with a factory keeps the config of an addon it has when the other has it only as a dependency", () => {
+    const a = base.with([dependency, config]);
+
+    expect(configOf(a(base.with(dependent)))).toBe(config);
+  });
+
+  it("with(factory) installs an addon b has as a dependency when a lacks it", () => {
+    expect(configOf(base.with(base.with(dependent)))).toBeUndefined();
+    expect(base.with(base.with(dependent)).with(dependent)).toBeTypeOf("function");
+  });
+});

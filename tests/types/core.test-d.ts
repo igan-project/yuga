@@ -586,3 +586,14 @@ combinedA(combinedB)("2024-05-15").format("YYYY");
 combinedA.with(combinedA)("2024-05-15").isLeapYear();
 // @ts-expect-error -- an addon with a required config alone is not an entry, a factory is.
 void yuga.with(1);
+
+// A value of a generic type is parsed, never taken for a factory, and a value of an unknown type is
+// no parsable (the same as before factories combined).
+export function generic<T extends Date | string>(value: T) {
+  const fromGeneric: Yuga = yuga(value);
+
+  return fromGeneric;
+}
+// @ts-expect-error -- unknown is no parsable.
+export const unknownDay = yuga(<unknown>1);
+export const factoryOfFactory: yuga.Factory<"format"> = yuga(yuga.with(formatAddon));

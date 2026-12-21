@@ -680,7 +680,7 @@ const make = (Class: typeof Yuga, parent?: typeof Yuga): yuga.Factory => {
     // NOTE: Any number of addons, or `[addon, config]`. What is neither (a bare config object, the
     // old `with(addon, config)`) is skipped by `add`: it's not a function. An entry that throws
     // when read (a proxy) is ignored.
-    const pairs: [Addon<never>, unknown][] = [];
+    const pairs: [Addon<never>, unknown, boolean?][] = [];
     // NOTE: The `[addon, config]` of the call win over a bare mention and over a dependency's
     // default, whatever the order, the last of one addon wins.
     const explicit = new Map<unknown, unknown>();
@@ -691,9 +691,11 @@ const make = (Class: typeof Yuga, parent?: typeof Yuga): yuga.Factory => {
         const factory = classes.get(<object>entry);
 
         if (factory) {
+          // NOTE: One without a config there (a dependency, a bare mention) is a dependency here:
+          // the config of the one installed already stays.
           for (const [addon, config] of factory.a) {
-            pairs.push([addon, config]);
-            explicit.set(addon, config);
+            pairs.push([addon, config, config === undefined]);
+            if (config !== undefined) explicit.set(addon, config);
           }
 
           continue;
@@ -744,7 +746,7 @@ const make = (Class: typeof Yuga, parent?: typeof Yuga): yuga.Factory => {
       }
     };
 
-    for (const [addon, config] of pairs) add(addon, config);
+    for (const [addon, config, isDependency] of pairs) add(addon, config, isDependency);
 
     if (!changed) return yuga;
 
@@ -864,6 +866,7 @@ const make = (Class: typeof Yuga, parent?: typeof Yuga): yuga.Factory => {
 const yuga: yuga.Factory = make(Yuga);
 
 declare const idsOf: unique symbol;
+declare const isFactory: unique symbol;
 
 declare namespace yuga {
   /**
@@ -1191,6 +1194,9 @@ declare namespace yuga {
 
   export interface FactoryMembers<Ids extends string = never> {
     readonly [idsOf]?: IdsOf<Ids>;
+    // NOTE: In types only, never there at runtime: only a factory has it, so a value of a generic
+    // type is never taken for one.
+    readonly [isFactory]: true;
 
     /**
      * The helpers addons are made of, see `Utils`.
@@ -1213,7 +1219,7 @@ declare namespace yuga {
      * @example
      *   const both = yuga.with(format)(yuga.with(isLeapYear));
      */
-    <F extends Factory<string>>(factory: F): Factory<Ids | FactoryIds<F>>;
+    <F extends { readonly [isFactory]: true }>(factory: F): Factory<Ids | FactoryIds<F>>;
     /**
      * Create an instance from a string in a format (Day.js's `customParseFormat`), and optionally
      * in a locale (for the names of months and weekdays, and the instance's locale).
@@ -1340,7 +1346,8 @@ declare namespace yuga {
      *   runtime, it never throws. Tuples and bare addons mix in any number of them, and the
      *   factory's type has every addon's.
      * - A factory is an entry too, `a.with(b)`: b's addons are installed after a's, each with the
-     *   config it has in b (the later one wins, as with tuples), the same as
+     *   config it has in b (the later one wins, as with tuples; an addon b has with no config keeps
+     *   the config a has for it, as a dependency does), the same as
      *   `yuga.with(addonA).with(addonB)`. It mixes with addons and tuples: `a.with(b, [tz, { zone:
      *   "UTC" }])`. Calling a factory with a factory (`a(b)`) does the same.
      * - Installing an addon again with the same config object (`===`) returns the factory itself, a
