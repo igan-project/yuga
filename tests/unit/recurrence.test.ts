@@ -327,6 +327,9 @@ describe("Creating", () => {
       { byDay: "2MO" },
       { byDay: { weekday: "monday", nth: 0 } },
       { byDay: { weekday: "monday", nth: 54 } },
+      // NOTE: An unknown key, such as the old `n`, isn't every Monday.
+      { byDay: { weekday: "monday", n: 1 } },
+      { byDay: { weekday: "monday", nth: 1, week: 2 } },
       { byDay: { weekday: 7 } },
       { byDay: { weekday: 1 } },
       { byDay: { weekday: 1, n: 2 } },

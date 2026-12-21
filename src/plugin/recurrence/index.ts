@@ -1949,7 +1949,9 @@ const normalDay = (item: yugaType.RecurrenceDay): yugaType.RecurrenceNormalDay =
 
   if (
     !weekdays.includes(<never>name) ||
-    (nth !== undefined && (!Number.isInteger(nth) || !nth || Math.abs(nth) > 53))
+    (nth !== undefined && (!Number.isInteger(nth) || !nth || Math.abs(nth) > 53)) ||
+    // NOTE: An unknown key, such as the old `n`, is an invalid rule, not every weekday.
+    (object && Object.keys(item).some((key) => key !== "weekday" && key !== "nth"))
   ) {
     fail();
   }
