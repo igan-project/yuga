@@ -1,65 +1,253 @@
-import { augment } from "@/addons/augment/index.js";
-import { format } from "@/addons/format/index.js";
-import { setters } from "@/addons/setters/index.js";
-import { yuga as base } from "@/index.js";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+type Proto = Record<string, (this: unknown, ...args: unknown[]) => unknown>;
+
+const protoOf = (Class: { prototype: unknown }): Proto => <Proto>Class.prototype;
+
+/**
+ * A fresh library with the addons the tests use: augmenters stay for the life of the module, so
+ * each test has its own.
+ */
+const load = async () => {
+  vi.resetModules();
+
+  const { yuga } = await import("@/index.js");
+  const { augment } = await import("@/addons/augment/index.js");
+  const { chronology } = await import("@/addons/chronology/index.js");
+  const { duration } = await import("@/addons/duration/index.js");
+  const { format } = await import("@/addons/format/index.js");
+  const { setters } = await import("@/addons/setters/index.js");
+  const { zoneNames } = await import("@/addons/zone-names/index.js");
+
+  return { yuga, augment, chronology, duration, format, setters, zoneNames };
+};
+
+const classOf = (instance: object): { prototype: unknown } =>
+  <{ prototype: unknown }>Object.getPrototypeOf(instance).constructor;
 
 describe("Augment addon", () => {
-  it("should not exist on a factory without the addon", () => {
-    expect("augment" in base).toBe(false);
+  beforeEach(() => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
   });
 
-  it("should change core's class for every factory, the ones made before too", () => {
-    const early = base.with(setters);
-    const factory = base.with(augment);
-    const calls: unknown[][] = [];
+  it("should not exist on a factory without the addon", async () => {
+    const { yuga } = await load();
+
+    expect("augment" in yuga).toBe(false);
+  });
+
+  it("should change core's class for every factory, the ones made before the call too", async () => {
+    const { yuga, augment, setters } = await load();
+    const factory = yuga.with(augment);
+    const early = factory.with(setters);
+    const calls: unknown[] = [];
 
     factory.augment(
       (Class, root) => {
-        calls.push([Class, root]);
-        (<Record<string, unknown>>(<unknown>Class.prototype))["augmentedAnswer"] = () => 42;
+        calls.push(root);
+        protoOf(Class)["augmentedAnswer"] = () => 42;
       },
       { warn: false }
     );
 
-    expect((<{ augmentedAnswer(): number }>(<unknown>early("2024-05-15"))).augmentedAnswer()).toBe(
-      42
+    expect(protoOf(classOf(early("2024-05-15")))["augmentedAnswer"]!()).toBe(42);
+    expect(protoOf(classOf(yuga("2024-05-15")))["augmentedAnswer"]!()).toBe(42);
+    expect(calls[0]).toBe(yuga);
+    // NOTE: Core's once, a factory's own copy of a new name is dropped (core has it).
+    expect(Object.hasOwn(<object>classOf(early("2024-05-15")).prototype, "augmentedAnswer")).toBe(
+      false
     );
-    expect((<{ augmentedAnswer(): number }>(<unknown>base("2024-05-15"))).augmentedAnswer()).toBe(
-      42
-    );
-    expect(calls).toHaveLength(1);
-    expect(calls[0]![1]).toBe(base);
   });
 
-  it("should change a method of core on factories made before and after, not one an addon installed", () => {
-    const early = base.with(format, setters);
-    const factory = base.with(augment);
+  it("should reach a method an addon installed, once, on factories made before and after", async () => {
+    const { yuga, augment, chronology } = await load();
+    const factory = yuga.with(augment);
+    const early = factory.with(chronology);
 
     factory.augment(
       (Class) => {
-        const prototype = <Record<string, (this: unknown) => unknown>>(<unknown>Class.prototype);
+        const original = protoOf(Class)["daysInMonth"]!;
 
-        prototype["daysInMonth"] = () => "changed";
-        prototype["format"] = () => "changed";
+        protoOf(Class)["daysInMonth"] = function (this: unknown) {
+          return <number>original.call(this) + 100;
+        };
       },
       { warn: false }
     );
 
-    const later = base.with(format, setters);
+    const later = yuga.with(chronology);
+    const chained = early.with(chronology);
 
-    expect(early("2024-05-15").daysInMonth()).toBe("changed");
-    expect(later("2024-05-15").daysInMonth()).toBe("changed");
-    expect(early("2024-05-15").format("YYYY")).toBe("2024");
-    expect(later("2024-05-15").format("YYYY")).toBe("2024");
+    expect(yuga("2024-05-15").daysInMonth()).toBe(131);
+    expect(early("2024-05-15").daysInMonth()).toBe(131);
+    expect(later("2024-05-15").daysInMonth()).toBe(131);
+    expect(chained("2024-05-15").daysInMonth()).toBe(131);
+    expect(factory("2024-05-15").daysInMonth()).toBe(131);
   });
 
-  it("should catch a function that throws and run the rest", () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  it("should pass a call through the wrapper once, whatever the addons that wrap the method", async () => {
+    const { yuga, augment, chronology, duration, setters } = await load();
+    const factory = yuga.with(augment);
+    const early = factory.with(duration);
+    const counts: Record<string, number> = {};
+
+    factory.augment(
+      (Class) => {
+        for (const name of ["add", "daysInMonth"]) {
+          const original = protoOf(Class)[name];
+
+          if (!original) continue;
+
+          protoOf(Class)[name] = function (this: unknown, ...args: unknown[]) {
+            counts[name] = (counts[name] ?? 0) + 1;
+
+            return original.apply(this, args);
+          };
+        }
+      },
+      { warn: false }
+    );
+
+    const calls = (run: () => unknown, name: string) => {
+      counts[name] = 0;
+      run();
+
+      return counts[name];
+    };
+    const chained = factory.with(duration).with(setters);
+    const both = early.with(chronology);
+
+    expect(calls(() => yuga("2024-05-15").add(1, "day"), "add")).toBe(1);
+    expect(calls(() => early("2024-05-15").add(1, "day"), "add")).toBe(1);
+    expect(calls(() => chained("2024-05-15").add(1, "day"), "add")).toBe(1);
+    expect(calls(() => both("2024-05-15").add(1, "day"), "add")).toBe(1);
+    expect(calls(() => both("2024-05-15").daysInMonth(), "daysInMonth")).toBe(1);
+  });
+
+  it("should apply to a factory made from a factory", async () => {
+    const { yuga, augment, chronology, duration } = await load();
+    const factory = yuga.with(augment);
+    const child = factory.with(chronology);
+    const grandChild = child.with(duration);
+
+    factory.augment(
+      (Class) => {
+        const original = protoOf(Class)["daysInMonth"]!;
+
+        protoOf(Class)["daysInMonth"] = function (this: unknown) {
+          return <number>original.call(this) + 1;
+        };
+      },
+      { warn: false }
+    );
+
+    expect(grandChild("2024-05-15").daysInMonth()).toBe(32);
+    expect(grandChild.with(chronology)("2024-05-15").daysInMonth()).toBe(32);
+  });
+
+  it("should end when a function makes factories", async () => {
+    const { yuga, augment, setters, chronology } = await load();
+    const factory = yuga.with(augment);
+    const early = factory.with(chronology);
+    let runs = 0;
+
+    factory.augment(
+      (_, root) => {
+        runs++;
+        root.with(setters);
+      },
+      { warn: false }
+    );
+
+    expect(runs).toBeGreaterThan(0);
+    expect(runs).toBeLessThan(20);
+    expect(early("2024-05-15").daysInMonth()).toBe(31);
+  });
+
+  it("should give the real class", async () => {
+    const { yuga, augment, chronology } = await load();
+    const factory = yuga.with(augment);
+    const early = factory.with(chronology);
+    const results: boolean[] = [];
+
+    factory.augment(
+      (Class) => {
+        type Constructor = new (epoch: number, zone?: string) => { valueOf(): number };
+        const Real = <Constructor>(<unknown>Class);
+        const made = new Real(0);
+        const Sub = class extends Real {};
+
+        results.push(made instanceof Real, new Sub(1) instanceof Real, made.valueOf() === 0);
+      },
+      { warn: false }
+    );
+
+    expect(results.length).toBeGreaterThan(3);
+    expect(results.every(Boolean)).toBe(true);
+    expect(early("2024-05-15").daysInMonth()).toBe(31);
+  });
+
+  it("should not wrap twice a method a factory's class inherits from core", async () => {
+    const { yuga, augment, setters } = await load();
+    const factory = yuga.with(augment);
+    const early = factory.with(setters);
+    let calls = 0;
+
+    factory.augment(
+      (Class) => {
+        const original = protoOf(Class)["toISOString"]!;
+
+        protoOf(Class)["toISOString"] = function (this: unknown) {
+          calls++;
+
+          return original.call(this);
+        };
+      },
+      { warn: false }
+    );
+
+    early("2024-05-15").toISOString();
+    expect(calls).toBe(1);
+  });
+
+  it("should remove an addon's method with delete, falling back to core's or none", async () => {
+    const { yuga, augment, format, zoneNames } = await load();
+    const factory = yuga.with(augment);
+    const withFormat = factory.with(format);
+    const withNames = factory.with(zoneNames);
+
+    factory.augment(
+      (Class) => {
+        delete protoOf(Class)["format"];
+        delete protoOf(Class)["toString"];
+      },
+      { warn: false }
+    );
+
+    const later = yuga.with(format);
+
+    expect(() => (<{ format(): string }>(<unknown>withFormat("2024-05-15"))).format()).toThrow(
+      TypeError
+    );
+    expect(() => (<{ format(): string }>(<unknown>later("2024-05-15"))).format()).toThrow(
+      TypeError
+    );
+    expect(withNames("2024-05-15T10:00:00Z").toString()).toBe(
+      yuga("2024-05-15T10:00:00Z").toString()
+    );
+  });
+
+  it("should catch a function that throws, warn once and run the rest", async () => {
+    const { yuga, augment, chronology, setters } = await load();
+    const warn = vi.mocked(console.warn);
+    const factory = yuga.with(augment);
     const ran = vi.fn<() => void>();
 
+    factory.with(chronology);
+    factory.with(setters);
+
     expect(() =>
-      base.with(augment).augment(
+      factory.augment(
         () => {
           throw new Error("boom");
         },
@@ -67,16 +255,67 @@ describe("Augment addon", () => {
         { warn: false }
       )
     ).not.toThrow();
-    expect(ran).toHaveBeenCalledOnce();
+    expect(ran).toHaveBeenCalled();
+    // NOTE: The throw's, once for all the factories; `{ warn: false }` is the escape hatch's.
+    expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockClear();
 
-    warn.mockRestore();
+    expect(() =>
+      factory.augment(() => {
+        throw new Error("boom");
+      })
+    ).not.toThrow();
+    // NOTE: The escape hatch's warning, and the throw's once for all the factories.
+    expect(warn).toHaveBeenCalledTimes(2);
   });
 
-  it("should skip an addon, install it with with", () => {
+  it("should reach every factory of many, and keep up with the ones made later", async () => {
+    const { yuga, augment, chronology } = await load();
+    const { defineAddon } = await import("@/index.js");
+    const factory = yuga.with(augment);
+    // NOTE: Each addon is new, so each `with` makes a factory (the registry prunes as it grows).
+    const made = Array.from({ length: 150 }, () =>
+      factory.with(
+        chronology,
+        defineAddon(() => {})
+      )
+    );
+
+    factory.augment(
+      (Class) => {
+        const original = protoOf(Class)["daysInMonth"]!;
+
+        protoOf(Class)["daysInMonth"] = function (this: unknown) {
+          return <number>original.call(this) + 1;
+        };
+      },
+      { warn: false }
+    );
+
+    const later = factory.with(
+      chronology,
+      defineAddon(() => {})
+    );
+
+    expect(made.every((one) => one("2024-05-15").daysInMonth() === 32)).toBe(true);
+    expect(later("2024-05-15").daysInMonth()).toBe(32);
+  });
+
+  it("should report a promise that rejects, not leave it unhandled", async () => {
+    const { yuga, augment } = await load();
+
+    expect(() =>
+      yuga.with(augment).augment(() => Promise.reject(new Error("later")), { warn: false })
+    ).not.toThrow();
+    await Promise.resolve();
+  });
+
+  it("should skip an addon, install it with with", async () => {
+    const { yuga, augment, setters } = await load();
     const ran = vi.fn<() => void>();
 
-    base.with(augment).augment(<never>augment, { warn: false });
-    base.with(augment).augment(<never>setters, ran, { warn: false });
-    expect(ran).toHaveBeenCalledOnce();
+    yuga.with(augment).augment(<never>augment, { warn: false });
+    yuga.with(augment).augment(<never>setters, ran, { warn: false });
+    expect(ran).toHaveBeenCalled();
   });
 });

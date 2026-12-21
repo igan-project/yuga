@@ -18,7 +18,7 @@ import {
   type Writable,
 } from "./internal.js";
 import { valueOfAdd } from "./manipulate.js";
-import { coreMethods, defined, methodsOf } from "./methods.js";
+import { coreMethods, defined, methodsOf, onFactory } from "./methods.js";
 import { dateYear, dayName, monthName } from "./date-text.js";
 import { isoYear, offsetString, pad } from "./text.js";
 import { createUtils, setDefaultZone, type Settings } from "./utils.js";
@@ -596,9 +596,10 @@ const make = (Class: typeof Yuga, parent?: typeof Yuga): yuga.Factory => {
   Class.create = (epoch, zone, localeName, chronology, temporal) =>
     new Class(epoch, zone, localeName, chronology, temporal);
 
-  // NOTE: The method an addon wraps. Core's is one holder for every factory, `augment` refreshes it
-  // (perf, a keyed read of core's prototype in each call was 2x slower), the one another addon set
-  // before stays.
+  // NOTE: The method an addon wraps. Core's is one holder for every factory, and it holds core's own
+  // method: `augment` changes the outermost method of each class once, so a wrapper that calls
+  // its `previous` isn't augmented twice (`augment` fills the holders before it changes core's).
+  // The one another addon set before is this class's own.
   $.previous = (name) =>
     Object.hasOwn(Class.prototype, name)
       ? { f: methodsOf(Class)[name]! }
@@ -690,9 +691,13 @@ const make = (Class: typeof Yuga, parent?: typeof Yuga): yuga.Factory => {
       }
 
       if (thrower < 0) {
-        return list.length === Class.a.length && list.every((entry, at) => entry === Class.a[at])
-          ? yuga
-          : child;
+        if (list.length === Class.a.length && list.every((entry, at) => entry === Class.a[at]))
+          return yuga;
+
+        // NOTE: Only `augment` sets it.
+        onFactory.f?.(Child);
+
+        return child;
       }
 
       list = list.filter((_, at) => at !== thrower);
@@ -1487,8 +1492,8 @@ declare namespace yuga {
  *
  * To wrap a method that exists (core's, or another addon's installed before this one), get it from
  * `factory.$.previous(name)`. It returns a holder, `{ f }`: call `f` in the wrapper rather than
- * copying it when the addon is installed, so a later change of the method (`yuga.augment`) is
- * seen.
+ * copying it when the addon is installed. It is core's method as it was before `yuga.augment`
+ * (which changes the outermost method of a factory's class, the one the addon installs, once).
  *
  * ```ts
  * import { defineAddon, type yuga } from "yugajs";
