@@ -167,7 +167,9 @@ describe("cli", () => {
       mkdirSync(bare);
       writeFileSync(`${bare}/a.ts`, source);
       expect(yugaCodemod(bare, "-m", `${bare}/yuga.ts`).status).toBe(0);
-      expect(readFileSync(`${bare}/yuga.ts`, "utf8")).toContain("export const yuga = base.with(diff);");
+      expect(readFileSync(`${bare}/yuga.ts`, "utf8")).toContain(
+        "export const yuga = base.with(diff);"
+      );
       expect(readFileSync(`${bare}/a.ts`, "utf8")).toContain(`import { yuga } from "./yuga";`);
     });
 

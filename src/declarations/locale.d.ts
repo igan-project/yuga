@@ -33,8 +33,9 @@ declare module "yugajs" {
     /**
      * A locale, the same shape as Day.js's locale objects (the parts `format` uses).
      *
-     * `en` is built in, `yugajs/addons/locales` builds a locale out of `Intl` for any BCP 47 tag. Optional names fall
-     * back to slicing the long ones, the same as Day.js (`"Jan"`, `"Sun"`, `"Su"`).
+     * `en` is built in, `yugajs/addons/locales` builds a locale out of `Intl` for any BCP 47 tag.
+     * Optional names fall back to slicing the long ones, the same as Day.js (`"Jan"`, `"Sun"`,
+     * `"Su"`).
      */
     export interface LocaleMembers {
       /**

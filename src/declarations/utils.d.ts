@@ -76,10 +76,7 @@ declare module "yugajs" {
        * for a few tokens). Returns the getters of every such locale, to define on a new one: the
        * names of months and weekdays come with core's, `yugajs/addons/locales` adds the rest.
        */
-      readonly lazy: (
-        key: string,
-        read: (locale: Locale) => unknown
-      ) => PropertyDescriptorMap;
+      readonly lazy: (key: string, read: (locale: Locale) => unknown) => PropertyDescriptorMap;
 
       /**
        * Builds the locale of a name, set by `yugajs/addons/locales` (a registered name resolves
@@ -87,7 +84,10 @@ declare module "yugajs" {
        * it, returns the name to register it under (without its calendar) and the locale, or
        * `undefined` when unknown. Never throws.
        */
-      resolveLocale?: (name: string, partial?: object) => [name: string, locale: Locale] | undefined;
+      resolveLocale?: (
+        name: string,
+        partial?: object
+      ) => [name: string, locale: Locale] | undefined;
 
       /**
        * The first day of a locale's week (0 is Sunday): its `weekStart` when it is an integer from

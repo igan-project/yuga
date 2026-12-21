@@ -24,13 +24,13 @@ declare module "yugajs" {
       diff: {
         Yuga: {
           /**
-           * The difference from a parsable (now when omitted) to the instance in a unit, milliseconds
-           * by default. `NaN` when either is invalid (for every unit, Day.js gives `0` for months) and
-           * for an unknown unit (Day.js gives milliseconds).
+           * The difference from a parsable (now when omitted) to the instance in a unit,
+           * milliseconds by default. `NaN` when either is invalid (for every unit, Day.js gives `0`
+           * for months) and for an unknown unit (Day.js gives milliseconds).
            *
-           * By default it matches Day.js: months, quarters and years use Moment.js's month difference
-           * (`2024-05-15` to `2024-01-31` is 3.48 months), days and weeks discount the change of the
-           * UTC offset, and the result is truncated toward zero.
+           * By default it matches Day.js: months, quarters and years use Moment.js's month
+           * difference (`2024-05-15` to `2024-01-31` is 3.48 months), days and weeks discount the
+           * change of the UTC offset, and the result is truncated toward zero.
            *
            * NOTE: The parsable is compared in the instance's time zone, the same as Moment.js.
            *
@@ -39,7 +39,11 @@ declare module "yugajs" {
            *
            * @param options - `true` keeps the fraction (Day.js's `float`), see `DiffOptions`.
            */
-          diff(that?: yuga.Parsable<Ids>, unit?: yuga.Unit, options?: boolean | yuga.DiffOptions): number;
+          diff(
+            that?: yuga.Parsable<Ids>,
+            unit?: yuga.Unit,
+            options?: boolean | yuga.DiffOptions
+          ): number;
         };
       };
     }
@@ -75,23 +79,25 @@ const temporalUnits: Partial<Record<yuga.Unit.Short, string>> = {
 };
 
 /**
- * Adds `diff()`, Day.js's difference between two instances, with the `exact` option. `yugajs/addons/diff`.
+ * Adds `diff()`, Day.js's difference between two instances, with the `exact` option.
+ * `yugajs/addons/diff`.
  */
-export const diff: Addon<undefined, "diff"> = defineAddon<undefined, "diff">((_, Class, factory) => {
-  const { daysInMonth, fromWall, isoWallOf, unit: shortUnit, valueOfAdd, calendar } = factory.$;
+export const diff: Addon<undefined, "diff"> = defineAddon<undefined, "diff">(
+  (_, Class, factory) => {
+    const { daysInMonth, fromWall, isoWallOf, unit: shortUnit, valueOfAdd, calendar } = factory.$;
 
     /**
      * Temporal's `until(…).total({ unit, relativeTo })` from `other` to `instance` in days, weeks,
-     * months or years (a quarter is 3 months), on the ISO wall clock of `other`'s time zone. `NaN` when
-     * an epoch it needs is out of the range (Temporal throws there, or doesn't).
+     * months or years (a quarter is 3 months), on the ISO wall clock of `other`'s time zone. `NaN`
+     * when an epoch it needs is out of the range (Temporal throws there, or doesn't).
      *
-     * - The whole units are the dates' (Temporal's `DifferenceZonedDateTime`): from the date of `other`
-     *   to the date of `instance` at the time of `other`, a day or two back toward `other` until it
-     *   isn't past `instance`. A month needs the date of `other` clamped to the end of the month: Jan
-     *   31 to Feb 29, 2024 is a month, to Feb 28 none.
+     * - The whole units are the dates' (Temporal's `DifferenceZonedDateTime`): from the date of
+     *   `other` to the date of `instance` at the time of `other`, a day or two back toward `other`
+     *   until it isn't past `instance`. A month needs the date of `other` clamped to the end of the
+     *   month: Jan 31 to Feb 29, 2024 is a month, to Feb 28 none.
      * - The fraction is the part of the next unit, between the epochs of its bounds (Temporal's
-     *   `NudgeToCalendarUnit`): the wall clock of `other` that many units later (the date clamped to
-     *   the end of the month), `other` itself for none. A day across DST isn't 24 hours.
+     *   `NudgeToCalendarUnit`): the wall clock of `other` that many units later (the date clamped
+     *   to the end of the month), `other` itself for none. A day across DST isn't 24 hours.
      *
      * NOTE: perf, Temporal took 700 ns for its objects.
      */
@@ -167,8 +173,8 @@ export const diff: Addon<undefined, "diff"> = defineAddon<undefined, "diff">((_,
     };
 
     /**
-     * Moment's (and Day.js's) month difference: whole months from `a` to `b` plus the fraction of the
-     * month around `b`, months are added with the date clamped (Jan 31 + 1 month is Feb 29).
+     * Moment's (and Day.js's) month difference: whole months from `a` to `b` plus the fraction of
+     * the month around `b`, months are added with the date clamped (Jan 31 + 1 month is Feb 29).
      */
     const monthDiff = (a: yuga.Yuga, b: yuga.Yuga): number => {
       if (a.D < b.D) return -monthDiff(b, a);
@@ -178,7 +184,8 @@ export const diff: Addon<undefined, "diff"> = defineAddon<undefined, "diff">((_,
       const anchor = anchorOf(whole);
       const behind = b.$e < anchor;
       const anchor2 = anchorOf(whole + (behind ? -1 : 1));
-      const result = -(whole + (b.$e - anchor) / (behind ? anchor - anchor2 : anchor2 - anchor)) + 0;
+      const result =
+        -(whole + (b.$e - anchor) / (behind ? anchor - anchor2 : anchor2 - anchor)) + 0;
 
       if (result === result) return result;
 
@@ -200,13 +207,14 @@ export const diff: Addon<undefined, "diff"> = defineAddon<undefined, "diff">((_,
      *
      * NOTE: `other` must be in the time zone of `instance`.
      */
-    const diff = (
+    const between = (
       instance: yuga.Yuga,
       other: yuga.Yuga,
       uglyUnit?: yuga.Unit,
       options?: boolean | yuga.DiffOptions
     ): number => {
-      const { float, exact } = options && typeof options === "object" ? options : { float: options };
+      const { float, exact } =
+        options && typeof options === "object" ? options : { float: options };
       // NOTE: perf, a missing unit isn't looked up.
       const unit = uglyUnit == null ? undefined : shortUnit(uglyUnit);
       let result: number;
@@ -250,22 +258,23 @@ export const diff: Addon<undefined, "diff"> = defineAddon<undefined, "diff">((_,
       return (float ? result : Math.trunc(result)) + 0;
     };
 
-  Class.prototype.diff = function (
-    this: yuga.Yuga,
-    that?: yuga.Parsable,
-    unit?: yuga.Unit,
-    options?: boolean | yuga.DiffOptions
-  ): number {
-    const other = factory.isYuga(that) ? that : factory(that);
+    Class.prototype.diff = function (
+      this: yuga.Yuga,
+      that?: yuga.Parsable,
+      unit?: yuga.Unit,
+      options?: boolean | yuga.DiffOptions
+    ): number {
+      const other = factory.isYuga(that) ? that : factory(that);
 
-    // NOTE: In the zone and chronology of this one.
-    return diff(
-      this,
-      other.$z === this.$z && other.$k === this.$k
-        ? other
-        : Class.create(other.$e, this.$z, this.$l, this.$k),
-      unit,
-      options
-    );
-  };
-});
+      // NOTE: In the zone and chronology of this one.
+      return between(
+        this,
+        other.$z === this.$z && other.$k === this.$k
+          ? other
+          : Class.create(other.$e, this.$z, this.$l, this.$k),
+        unit,
+        options
+      );
+    };
+  }
+);

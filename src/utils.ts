@@ -130,7 +130,8 @@ export const createUtils = (
     number: toNumber,
     intlName,
     lazy,
-    localeOf: (that) => locales[isYuga(that) ? that.$l : localeNameOf(that, settings.l, utils.resolveLocale)] ?? en,
+    localeOf: (that) =>
+      locales[isYuga(that) ? that.$l : localeNameOf(that, settings.l, utils.resolveLocale)] ?? en,
     wall: wallIndex,
     weekOfYear,
     weekStart: weekStartOf,

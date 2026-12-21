@@ -193,7 +193,8 @@ export const humanize = (
 
     out.push(w.at, join(times));
     // NOTE: A floating rule (no time zone) has none to show.
-    if (options?.zone !== false && start.$z) out.push((<yugaType.Yuga<"zoneNames">>start).offsetName());
+    if (options?.zone !== false && start.$z)
+      out.push((<yugaType.Yuga<"zoneNames">>start).offsetName());
   } else if (minutes) out.push(w.atMinute, join(minutes.map(String)));
   else if (seconds) out.push(w.atSecond, join(seconds.map(String)));
 

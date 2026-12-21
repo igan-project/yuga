@@ -1288,9 +1288,10 @@ declare namespace yuga {
     locale(): string;
     /**
      * A clone in another locale, Day.js's `locale`. Names are registered locales (`en` is built
-     * in), or any BCP 47 tag with `yugajs/addons/locales` (built out of `Intl`), an object registers
-     * it under the name. An unknown locale keeps the current one. The language only: a calendar in the name (`"he-u-ca-hebrew"` is `"he"`) is the
-     * chronology of `yugajs/addons/chronology`, ignored without it.
+     * in), or any BCP 47 tag with `yugajs/addons/locales` (built out of `Intl`), an object
+     * registers it under the name. An unknown locale keeps the current one. The language only: a
+     * calendar in the name (`"he-u-ca-hebrew"` is `"he"`) is the chronology of
+     * `yugajs/addons/chronology`, ignored without it.
      *
      * NOTE: The global locale stays as is, see `yuga.locale`.
      *
@@ -1673,10 +1674,10 @@ declare namespace yuga {
     /**
      * Set the global locale (the one new instances use) and return its name. Names are registered
      * locales (lowercased: `"en-GB"` is `"en-gb"`, `en` is built in) or, with
-     * `yugajs/addons/locales`, any BCP 47 tag (built out of `Intl`). A name with an object registers
-     * the object (overriding `Intl`), and a locale object registers it under its own name. Unknown
-     * locales keep the global one, and without that addon every name that isn't registered is
-     * unknown (in development a warning says so once). A calendar in the name
+     * `yugajs/addons/locales`, any BCP 47 tag (built out of `Intl`). A name with an object
+     * registers the object (overriding `Intl`), and a locale object registers it under its own
+     * name. Unknown locales keep the global one, and without that addon every name that isn't
+     * registered is unknown (in development a warning says so once). A calendar in the name
      * (`"he-u-ca-hebrew"` is `"he"`) is the chronology of `yugajs/addons/chronology`, ignored
      * without it.
      *
@@ -1690,8 +1691,8 @@ declare namespace yuga {
     ): string;
     /**
      * Resolve (and register) a locale without setting the global one, its name or `null` when
-     * unknown (not registered without `yugajs/addons/locales`, an invalid or unsupported tag, or one
-     * past the 512 it builds out of `Intl`).
+     * unknown (not registered without `yugajs/addons/locales`, an invalid or unsupported tag, or
+     * one past the 512 it builds out of `Intl`).
      */
     locale<W extends number = Weekday, Y extends number = 1 | 2 | 3 | 4 | 5 | 6 | 7>(
       preset: string | LocaleInput<W, Y, Ids>,

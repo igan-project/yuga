@@ -1185,8 +1185,9 @@ const wire = (rule: object, factory: Factory): void => {
 
         if (
           finish >= least &&
-          result.push(new Interval(<yugaType.Yuga<Id>>instance, at(<yugaType.Yuga<Id>>instance, finish))) >=
-            this.options.maximumOccurrences
+          result.push(
+            new Interval(<yugaType.Yuga<Id>>instance, at(<yugaType.Yuga<Id>>instance, finish))
+          ) >= this.options.maximumOccurrences
         ) {
           break;
         }

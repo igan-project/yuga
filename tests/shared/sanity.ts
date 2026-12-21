@@ -31,7 +31,10 @@ const snapshot = (instance: yuga.Yuga) => ({
  */
 const noop = (): void => {};
 
-export const describeSanity = (module: typeof Module, addons: Addon<undefined, "diff" | "locales" | "zoneNames">[]): void => {
+export const describeSanity = (
+  module: typeof Module,
+  addons: Addon<undefined, "diff" | "locales" | "zoneNames">[]
+): void => {
   const { Yuga } = module;
   // NOTE: The methods the addons add (`diff`, `offsetName`, locales of any tag) are called on a factory
   // that has them, core's own is `base`.
@@ -134,8 +137,16 @@ export const describeSanity = (module: typeof Module, addons: Addon<undefined, "
     ["isAfter(that)", (instance) => instance.isAfter(new Date(0)), "boolean"],
     ["isValid()", (instance) => instance.isValid(), "boolean"],
     ["diff()", (instance) => (<yuga.Yuga<"diff">>instance).diff(), "number"],
-    ["diff(that, unit, float)", (instance) => (<yuga.Yuga<"diff">>instance).diff(0, "month", true), "number"],
-    ["diff(that, unit, options)", (instance) => (<yuga.Yuga<"diff">>instance).diff(0, "y", { exact: true }), "number"],
+    [
+      "diff(that, unit, float)",
+      (instance) => (<yuga.Yuga<"diff">>instance).diff(0, "month", true),
+      "number",
+    ],
+    [
+      "diff(that, unit, options)",
+      (instance) => (<yuga.Yuga<"diff">>instance).diff(0, "y", { exact: true }),
+      "number",
+    ],
     ["format()", (instance) => instance.format(), "string"],
     ["format(template)", (instance) => instance.format("dddd, MMMM Do YYYY [at] h A Z"), "string"],
     ["locale()", (instance) => instance.locale(), "string"],

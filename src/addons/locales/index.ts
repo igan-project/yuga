@@ -83,7 +83,8 @@ const periodOf = (format: Intl.DateTimeFormat, date: Date): string =>
  *
  * The names of months and weekdays (and the ones used in a date), the first day of the week, the
  * days of the new year's first week, the day period and the English ordinals come from `Intl`. A
- * name with an object merges it over the locale of that name (`yuga.locale("fr", { recurrence })`).
+ * name with an object merges it over the locale of that name (`yuga.locale("fr", { recurrence
+ * })`).
  *
  * - Names are lowercase (`"en-GB"` is `"en-gb"`) and without a calendar (`"he-u-ca-hebrew"` is
  *   `"he"`): the calendar is the chronology of `yugajs/addons/chronology`, ignored without it.
@@ -93,8 +94,8 @@ const periodOf = (format: Intl.DateTimeFormat, date: Date): string =>
  *   register the locales you need with an object instead.
  *
  * NOTE: Names are standalone forms (Russian's nominative "май"), plus the month names used in a
- * date where they differ (its genitive "мая", `$months` of `yuga.Locale`). There's no `Intl` API for
- * ordinal suffixes so only English has them.
+ * date where they differ (its genitive "мая", `$months` of `yuga.Locale`). There's no `Intl` API
+ * for ordinal suffixes so only English has them.
  */
 export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "locales">(
   (_, __, factory) => {
@@ -161,7 +162,7 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
       return Object.defineProperties(
         <yuga.Locale>{
           name,
-          meridiem: (hour, _, isLowercase) => {
+          meridiem: (hour, _minute, isLowercase) => {
             const period = (periods ??= ((format) =>
               [0, 12].map((at) => periodOf(format, new Date(2000, 0, 1, at))))(
               new Intl.DateTimeFormat(name, { hour: "numeric", hour12: true })

@@ -951,11 +951,28 @@ describe("Intl month names", () => {
   });
 });
 
+/**
+ * Silences the warning of an unregistered tag, and returns the spy.
+ */
+const silence = () => vi.spyOn(console, "warn").mockImplementation(() => {});
+
+/**
+ * A fresh copy of the library (the warning is once per process), with and without the addon.
+ */
+const fresh = async () => {
+  vi.resetModules();
+
+  const [{ yuga: core }, { locales: addon }] = await Promise.all([
+    import("@/index.js"),
+    import("@/addons/locales/index.js"),
+  ]);
+
+  return { core, intl: core.with(addon) };
+};
+
 describe("without the locales addon", () => {
   // NOTE: The registry of locales is shared by every factory of the file, each test here reads a tag
   // no other one builds (a rare language) so what an earlier test built doesn't answer for it.
-  const silence = () => vi.spyOn(console, "warn").mockImplementation(() => {});
-
   afterEach(() => {
     vi.restoreAllMocks();
   });
@@ -1034,16 +1051,6 @@ describe("without the locales addon", () => {
 
   describe("the warning in development", () => {
     // NOTE: The warning is once per process, a fresh copy of the library to read it from the start.
-    const fresh = async () => {
-      vi.resetModules();
-
-      const [{ yuga: core }, { locales: addon }] = await Promise.all([
-        import("@/index.js"),
-        import("@/addons/locales/index.js"),
-      ]);
-
-      return { core, intl: core.with(addon) };
-    };
 
     afterEach(() => {
       vi.unstubAllEnvs();

@@ -61,10 +61,9 @@ export const isYuga = (that: unknown): that is yuga.Yuga =>
   !!that && typeof that === "object" && ("$isYugaClass" satisfies yuga.Fields.Marker) in that;
 
 /**
- * Every short unit and its long name, used to generate `shortUnits` (and Temporal's units in
- * `diff`).
+ * Every short unit and its long name, used to generate `shortUnits`.
  */
-export const longUnits: yuga.Unit.Map = {
+const longUnits: yuga.Unit.Map = {
   ms: "millisecond",
   s: "second",
   m: "minute",

@@ -49,8 +49,8 @@ const partOf = (
 const getters: PropertyDescriptorMap = {};
 
 /**
- * Adds a getter that reads its value once, then replaces itself with it (`yuga.$.lazy`). Returns the
- * getters of every `Intl` locale, the locales addon builds them with it.
+ * Adds a getter that reads its value once, then replaces itself with it (`yuga.$.lazy`). Returns
+ * the getters of every `Intl` locale, the locales addon builds them with it.
  */
 export const lazy = (
   key: string,
@@ -170,15 +170,15 @@ let isHinted = false;
 /**
  * Resolves a locale (Day.js's `dayjs.locale`).
  *
- * - A registered name resolves its locale (names are lowercase, `"en-GB"` is `"en-gb"`), `en` is
- *   the one registered by default. Any other name needs `resolve`, the `locales` addon
+ * - A registered name resolves its locale (names are lowercase, `"en-GB"` is `"en-gb"`), `en` is the
+ *   one registered by default. Any other name needs `resolve`, the `locales` addon
  *   (`yugajs/addons/locales`): it builds the locale out of `Intl` (any BCP 47 tag) and registers
  *   it. Without it an unregistered name is unknown, and in development a `console.warn` says so
  *   once (not when `process.env.NODE_ENV` is `"production"`).
  * - A name with a locale object registers the object under that name.
  * - A locale object registers it under its own `name`.
- * - A name with a partial object (without `months` and `weekdays` lists and an `ordinal` function)
- *   is merged over the locale of that name by `resolve` too (`yuga.locale("fr", { recurrence })`).
+ * - A name with a partial object (without `months` and `weekdays` lists and an `ordinal` function) is
+ *   merged over the locale of that name by `resolve` too (`yuga.locale("fr", { recurrence })`).
  *   Anything else (a number, `null`, an array) registers nothing.
  *
  * Only resolves and registers (every factory shares the registry), a factory keeps its own current

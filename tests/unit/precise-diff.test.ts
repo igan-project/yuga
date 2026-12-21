@@ -969,13 +969,13 @@ describe("preciseDiff isolation between factories", () => {
     const { duration } = await import("@/addons/duration/index.js");
     const earlier = core.with(duration);
     const installed = earlier.with(preciseDiff);
-    const diff = installed("2024-01-01").preciseDiff("2024-02-02");
+    const span = installed("2024-01-01").preciseDiff("2024-02-02");
 
     expect(typeof installed("2024-01-01").preciseDiff).toBe("function");
     expect("preciseDiff" in earlier("2024-01-01")).toBe(false);
     expect("preciseDiff" in core("2024-01-01")).toBe(false);
-    expect(earlier.isDuration(diff)).toBe(true);
-    expect(diff.toISOString()).toBe("-P1M1D");
+    expect(earlier.isDuration(span)).toBe(true);
+    expect(span.toISOString()).toBe("-P1M1D");
   });
 });
 
