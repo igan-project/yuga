@@ -822,7 +822,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
   (__, Yuga, factory) => {
     // NOTE: The duration addon's part of the factory, when it is installed (in either order).
     const durations = (): Partial<yugaType.Factory<"duration">> =>
-      <Partial<yugaType.Factory<"duration">>>(<unknown>factory);
+      <Partial<yugaType.Factory<"duration">>>factory;
     const frequencies = <const>[
       "yearly",
       "monthly",
@@ -1870,7 +1870,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       const nth = object ? item.nth : undefined;
 
       if (
-        !weekdays.includes(<never>name) ||
+        !weekdays.includes(name) ||
         (nth !== undefined && (!Number.isInteger(nth) || !nth || mathAbs(nth) > 53)) ||
         // NOTE: An unknown key, such as the old `n`, is an invalid rule, not every weekday.
         (object && Object.keys(item).some((key) => key !== "weekday" && key !== "nth"))
@@ -2019,7 +2019,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       // NOTE: Not read through a `TypeError` (caught, slow to make) when there are no options.
       const { frequency } = input ?? {};
       const name = typeof frequency === "string" ? frequency.toLowerCase() : "";
-      let f = frequencies.indexOf(<never>name);
+      let f = frequencies.indexOf(<(typeof frequencies)[number]>name);
 
       if (f < 0) f = frequencyUnits.indexOf(<string>factory.$.unit(<string>frequency));
       if (f < 0) fail();
@@ -2075,6 +2075,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       options.skip = calendar && skip ? <yugaType.RecurrenceSkip>skip : "omit";
 
       for (const [key, , min, max, signed] of lists) {
+        // NOTE: `never`, a write through a union of keys needs the intersection of their types.
         options[key] = <never>(key === "byDay"
           ? // NOTE: An empty list is no list, as with the other keys.
             [input.byDay ?? []].flat().length
@@ -2211,13 +2212,13 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
           // unless it can't be read (a revoked proxy, a trap that throws).
           try {
             // NOTE: The keys and the prototype are read, not the options (a getter stays unread).
-            this.options = <never>(
+            this.options = <yugaType.RecurrenceRule<Id>>(
               (Reflect.ownKeys(input).length >= 0 && Reflect.get(input, "constructor") !== null
                 ? input
                 : /* v8 ignore next -- @preserve */ {})
             );
           } catch {
-            this.options = <never>{};
+            this.options = <yugaType.RecurrenceRule<Id>>{};
           }
         }
       }
@@ -2226,7 +2227,9 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         const text = this.$r && this.$u ? this.options.duration! : null;
 
         // NOTE: Checked at the read, not when installed, so the order of the addons doesn't matter.
-        return <never>(text && durations().duration ? durations().duration!(text) : text);
+        return <yugaType.Recurrence<Id>["duration"]>(
+          (text && durations().duration ? durations().duration!(text) : text)
+        );
       }
 
       isValid(): this is yugaType.Recurrence.Valid<Id> {
@@ -4184,7 +4187,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       }
     };
     (<{ interval?: { $w?: (rule: object, factory: yugaType.Factory<Id>) => void } }>(
-      (<unknown>factory)
+      factory
     )).interval?.$w?.(Recurrence.prototype, factory);
   },
   [zoneNames, bounds, format, setters]

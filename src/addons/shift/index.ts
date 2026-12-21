@@ -332,7 +332,7 @@ const MONTH = 14;
 /**
  * The fields of an instance, `undefined` for an invalid or a normal one.
  */
-const fieldsOf = (instance: Instance): number[] => (<Writable>(<unknown>instance)).$c!;
+const fieldsOf = (instance: Instance): number[] => (<Writable>instance).$c!;
 
 /**
  * The shifts and the fields of a shifted instance.
@@ -380,7 +380,7 @@ export const shift: Addon<undefined, Id> = defineAddon<undefined, Id>(
         | "format",
         Function
       > & { chronology?: Function }
-    >(<unknown>prototype);
+    >prototype;
 
     daysIn = factory.$.daysInMonth;
 
@@ -449,7 +449,7 @@ export const shift: Addon<undefined, Id> = defineAddon<undefined, Id>(
      */
     const systemOffset = (epoch: number): number =>
       factory.$.fromWall(
-        <never>factory.$.isoWallOf(yugaClass.create(epoch, undefined, undefined, "iso8601")),
+        factory.$.isoWallOf(yugaClass.create(epoch, undefined, undefined, "iso8601")),
         "UTC"
       ) - epoch;
 
@@ -522,7 +522,7 @@ export const shift: Addon<undefined, Id> = defineAddon<undefined, Id>(
     // the shifted weekday, the ISO date of the shifted day at 10 to 12 (`isoWallOf`, the date the ISO
     // week and the days read) and the shifted month at 14, its calendar month at 13.
     hook("fields", (previous) => (instance, config) => {
-      const writable = <Writable>(<unknown>instance);
+      const writable = <Writable>instance;
 
       if (config) {
         const result = previous(instance, config);
@@ -800,7 +800,9 @@ export const shift: Addon<undefined, Id> = defineAddon<undefined, Id>(
       }
 
       return exact
-        ? (<Shifted>this).unshift().diff(<never>that, <never>unit, <never>options)
+        ? (<Shifted>this)
+            .unshift()
+            .diff(<yugaType.Parsable<Id>>that, <yugaType.Unit>unit, <boolean>options)
         : inheritedDiff.f.call(this, that, unit, options);
     };
 
@@ -865,7 +867,7 @@ export const shift: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
       // NOTE: Without the hooks installed (a calendar hook of another addon replaced them) the
       // fields would be the real ones, which isn't a shifted instance.
-      return !p || !iso || !result.$v || <number>(<Writable>(<unknown>result)).$c?.length > 10
+      return !p || !iso || !result.$v || <number>(<Writable>result).$c?.length > 10
         ? result
         : <Shifted>invalid(result);
     };

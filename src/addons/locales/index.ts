@@ -323,13 +323,13 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
     ): string | yuga.Yuga {
       if (!preset) return this.$l;
 
-      const instance = <{ $l: string }>(<unknown>this.clone());
+      const instance = <{ $l: string }>this.clone();
 
       // NOTE: An unknown locale keeps the current one, the same as Day.js. The language only, the
       // chronology (and the fields in it) stays.
       instance.$l = locale(resolve, preset, object) ?? this.$l;
 
-      return <yuga.Yuga>(<unknown>instance);
+      return <yuga.Yuga>instance;
     } as never;
 
     factory.locale = <typeof factory.locale>(

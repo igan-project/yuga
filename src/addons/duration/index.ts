@@ -769,7 +769,7 @@ const moveDate = (
     if (!days && !years !== !months)
       return years ? instance.add(years, "y") : instance.add(months, "M");
 
-    if (<number>(<{ $c?: unknown[] }>(<unknown>instance)).$c?.length > 10) {
+    if (<number>(<{ $c?: number[] }>instance).$c?.length > 10) {
       const wall = instance.utc(true);
       let moved = wall.add(years, "y").add(months, "M");
 
@@ -817,8 +817,9 @@ export const duration: Addon<undefined, Id> = defineAddon<undefined, Id>(
     const Own = { Duration: class extends Duration {} }.Duration;
 
     Own.prototype.$f = yuga;
-    yuga.duration = (input, unit) => <never>new Own(input, unit, yuga.locale(), yuga);
-    yuga.isDuration = <never>isDuration;
+    yuga.duration = (input, unit) =>
+      <yugaType.Duration<Id>>new Own(input, unit, yuga.locale(), yuga);
+    yuga.isDuration = <typeof yuga.isDuration>isDuration;
 
     // NOTE: A duration of another factory is copied with its parts as this factory's own before an
     // instance moves by it, the handler is the class's (see `handlers` below).
@@ -849,11 +850,9 @@ export const duration: Addon<undefined, Id> = defineAddon<undefined, Id>(
     for (const name of ["add", "subtract"] as const) {
       const method = yuga.$.previous(name);
 
-      Class.prototype[name] = <never>(
-        function (this: yugaType.Yuga, value: unknown, unit?: unknown) {
-          return method.f.call(this, own(value), unit);
-        }
-      );
+      Class.prototype[name] = function (this: yugaType.Yuga, value: unknown, unit?: unknown) {
+        return method.f.call(this, own(value), unit);
+      };
     }
 
     /**

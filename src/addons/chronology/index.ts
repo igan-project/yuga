@@ -266,7 +266,8 @@ const elapsed = (year: number): number => {
  * arithmetic a few.
  */
 const arithmetic: Record<string, Arithmetic | undefined> = {
-  // NOTE: Own ids only (`valueOf` is a registered calendar's id too).
+  // NOTE: Own ids only (`valueOf` is a registered calendar's id too). `never` because the checker
+  // doesn't read `__proto__: null` in a typed literal as the null prototype.
   __proto__: <never>null,
   japanese: gregorian(0),
   buddhist: gregorian(543),
@@ -870,12 +871,12 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
     // NOTE: Called when an instance is created, with the fields of the ISO calendar built first. An
     // instance parsed from a config gets the config's chronology first.
     hooks.fields = (instance, config) => {
-      if (config) (<{ $k: string }>(<unknown>instance)).$k = chronologyOf(config);
+      if (config) (<{ $k: string }>instance).$k = chronologyOf(config);
 
       const id = idOf(instance.$k);
 
       if (id && instance.$v) {
-        const writable = <{ $c?: number[] }>(<unknown>instance);
+        const writable = <{ $c?: number[] }>instance;
 
         // NOTE: A call builds the fields, the ISO ones (the wall clock), not a clone's cache.
         writable.$c = undefined;
@@ -1207,7 +1208,7 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
             this.$z,
             this.$l,
             canonical(id) || this.$k,
-            (<{ $d?: Temporal.ZonedDateTime | null }>(<unknown>this)).$d
+            (<{ $d?: Temporal.ZonedDateTime | null }>this).$d
           );
     } as yuga.Yuga<Id>["chronology"];
 
@@ -1278,7 +1279,7 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
       const method = previous(name);
 
       // NOTE: Only `format` takes an argument, a template (one that isn't a string is the default).
-      prototype[name] = <never>function (this: Instance, template?: string) {
+      prototype[name] = function (this: Instance, template?: string) {
         const own = name === "format" && typeof template === "string" ? template : "";
 
         return idOf(this.$k) && !own

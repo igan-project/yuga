@@ -183,7 +183,7 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
         start?: yugaType.Parsable<Id>,
         strict?: boolean
       ) => Recurrence
-    >(<unknown>RuleClass);
+    >RuleClass;
     const ascending = (a: number, b: number) => a - b;
     const margin = 2.592e8;
     // NOTE: Test hooks (`yuga.recurrence.$x`): `force` makes `conflicts` generate (the oracle of the
@@ -1145,7 +1145,7 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
         if (!proved && at > searched) return giveUp();
 
         result.conflict = true;
-        result.at = <yugaType.Yuga<Id>>(<unknown>instance);
+        result.at = <yugaType.Yuga<Id>>instance;
       }
 
       return result;
@@ -1260,7 +1260,7 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
 
       for (const key of [...pairs].toSorted(ascending)) {
         const [a, b] = [list[mathFloor(key / length)]!, list[key % length]!];
-        const result = isOwn(a) ? a.conflicts(<yugaType.AnyRecurrence>(<unknown>b)) : conflictOf();
+        const result = isOwn(a) ? a.conflicts(<yugaType.AnyRecurrence>b) : conflictOf();
 
         if (result.conflict || !result.decided)
           found.push({
@@ -1298,7 +1298,7 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
           // NOTE: Read below as a value that is no rule.
         }
 
-        if (rules) return rules.map((rule) => this.conflicts(<never>rule));
+        if (rules) return rules.map((rule) => this.conflicts(<yugaType.AnyRecurrence>rule));
       }
 
       const result: Conflict = { conflict: false, decided: false, at: null, method: "generated" };
@@ -1358,7 +1358,7 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
       while (a.at && b.at) {
         if ((a.at.$e < b.end && b.at.$e < a.end) || a.at.$e === b.at.$e) {
           result.conflict = result.decided = true;
-          result.at = <yugaType.Yuga<Id>>(<unknown>(a.at.$e > b.at.$e ? a.at : b.at));
+          result.at = <yugaType.Yuga<Id>>(a.at.$e > b.at.$e ? a.at : b.at);
 
           return result;
         }

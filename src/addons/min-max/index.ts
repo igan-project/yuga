@@ -60,7 +60,7 @@ export const minMax: Addon<undefined, "minMax"> = defineAddon<undefined, "minMax
     // NOTE: An instance of another factory is copied into this one, the result belongs to it.
     const instanceOf = (item: yugaType.Parsable<"minMax">) => {
       try {
-        if (item instanceof Class) return <yugaType.Yuga<"minMax">>(<unknown>item);
+        if (item instanceof Class) return <yugaType.Yuga<"minMax">>item;
       } catch {
         // NOTE: An item that can't be read (a revoked proxy) is invalid, `yuga` says so.
       }

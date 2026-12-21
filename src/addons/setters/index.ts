@@ -72,9 +72,12 @@ declare module "yugajs" {
 const setBy = (instance: yuga.Yuga, values: object | null): yuga.Yuga | undefined => {
   // NOTE: An object that can't be read (a revoked proxy, a trap that throws) is an invalid date.
   try {
-    return classOf(instance)
-      .$.handlers.get(<object>values?.constructor)
-      ?.set?.(instance, <never>values);
+    return (
+      classOf(instance)
+        .$.handlers.get(<object>values?.constructor)
+        // NOTE: `never`, the handlers of every class share one signature (`yuga.$.handlers`).
+        ?.set?.(instance, <never>values)
+    );
   } catch {
     return classOf(instance).create(NaN, instance.$z, instance.$l, instance.$k);
   }
@@ -187,35 +190,39 @@ export const setters: Addon<undefined, "setters"> = defineAddon<undefined, "sett
       },
     ];
 
-    prototype.set = <never>set;
-    prototype.millisecond = <never>function (this: yuga.Yuga, value?: number) {
-      return isUndefined(value) ? fieldsOf(this)[6] : list[0]!.call(this, value);
-    };
-    prototype.second = <never>function (this: yuga.Yuga, value?: number) {
+    prototype.set = set;
+    prototype.millisecond = <yuga.Yuga<"setters">["millisecond"]>(
+      function (this: yuga.Yuga, value?: number) {
+        return isUndefined(value) ? fieldsOf(this)[6] : list[0]!.call(this, value);
+      }
+    );
+    prototype.second = <yuga.Yuga<"setters">["second"]>function (this: yuga.Yuga, value?: number) {
       return isUndefined(value) ? fieldsOf(this)[5] : list[1]!.call(this, value);
     };
-    prototype.minute = <never>function (this: yuga.Yuga, value?: number) {
+    prototype.minute = <yuga.Yuga<"setters">["minute"]>function (this: yuga.Yuga, value?: number) {
       return isUndefined(value) ? fieldsOf(this)[4] : list[2]!.call(this, value);
     };
-    prototype.hour = <never>function (this: yuga.Yuga, value?: number) {
+    prototype.hour = <yuga.Yuga<"setters">["hour"]>function (this: yuga.Yuga, value?: number) {
       return isUndefined(value) ? fieldsOf(this)[3] : list[3]!.call(this, value);
     };
-    prototype.day = <never>function (this: yuga.Yuga, value?: number) {
+    prototype.day = <yuga.Yuga<"setters">["day"]>function (this: yuga.Yuga, value?: number) {
       return isUndefined(value) ? fieldsOf(this)[7] : list[4]!.call(this, value);
     };
-    prototype.week = <never>function (this: yuga.Yuga, value?: number) {
+    prototype.week = <yuga.Yuga<"setters">["week"]>function (this: yuga.Yuga, value?: number) {
       return isUndefined(value) ? this.w : list[5]!.call(this, value);
     };
-    prototype.date = <never>function (this: yuga.Yuga, value?: number) {
+    prototype.date = <yuga.Yuga<"setters">["date"]>function (this: yuga.Yuga, value?: number) {
       return isUndefined(value) ? fieldsOf(this)[2] : list[6]!.call(this, value);
     };
-    prototype.month = <never>function (this: yuga.Yuga, value?: number) {
+    prototype.month = <yuga.Yuga<"setters">["month"]>function (this: yuga.Yuga, value?: number) {
       return isUndefined(value) ? fieldsOf(this)[1] : list[7]!.call(this, value);
     };
-    prototype.quarter = <never>function (this: yuga.Yuga, value?: number) {
-      return isUndefined(value) ? this.q : list[8]!.call(this, value);
-    };
-    prototype.year = <never>function (this: yuga.Yuga, value?: number) {
+    prototype.quarter = <yuga.Yuga<"setters">["quarter"]>(
+      function (this: yuga.Yuga, value?: number) {
+        return isUndefined(value) ? this.q : list[8]!.call(this, value);
+      }
+    );
+    prototype.year = <yuga.Yuga<"setters">["year"]>function (this: yuga.Yuga, value?: number) {
       return isUndefined(value) ? fieldsOf(this)[0] : list[9]!.call(this, value);
     };
   }

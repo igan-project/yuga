@@ -1175,20 +1175,22 @@ type Bounded = (a: unknown, b: unknown, start: boolean, end: boolean) => yugaTyp
 
 const wire = (rule: object, factory: Factory): void => {
   const proto = <yugaType.Recurrence<Id | "recurrence">>rule;
-  proto.between = <never>function (this: yugaType.Recurrence, a: unknown, b: unknown, c: unknown) {
-    const [from, to, inclusive] = rangeOf(a, b, c);
-    // NOTE: An interval is half-open (`contains`) unless `inclusive` is given: its start is in, its
-    // end is out.
-    const half = isInterval(a) && inclusive === undefined;
+  proto.between = <(typeof proto)["between"]>(
+    function (this: yugaType.Recurrence, a: unknown, b: unknown, c: unknown) {
+      const [from, to, inclusive] = rangeOf(a, b, c);
+      // NOTE: An interval is half-open (`contains`) unless `inclusive` is given: its start is in, its
+      // end is out.
+      const half = isInterval(a) && inclusive === undefined;
 
-    return (<{ $b: Bounded }>(<unknown>this)).$b(
-      from,
-      to,
-      half || !!inclusive,
-      !half && !!inclusive
-    );
-  };
-  proto.intervals = <never>(
+      return (<{ $b: Bounded }>(<unknown>this)).$b(
+        from,
+        to,
+        half || !!inclusive,
+        !half && !!inclusive
+      );
+    }
+  );
+  proto.intervals = <(typeof proto)["intervals"]>(
     function (this: yugaType.Recurrence, a: unknown, b: unknown, c: unknown) {
       const [from, to, inclusive] = rangeOf(a, b, c);
       const start = factory.$.epoch(<yugaType.Parsable<Id>>from);
@@ -1281,7 +1283,7 @@ export const interval: Addon<undefined, Id> = defineAddon<undefined, Id>(
     );
     yuga.isInterval = (value): value is yugaType.Interval<Id> => isInterval(value);
 
-    const rule = (<{ recurrence?: { $p?: object } }>(<unknown>yuga)).recurrence?.$p;
+    const rule = (<{ recurrence?: { $p?: object } }>yuga).recurrence?.$p;
 
     if (rule) wire(rule, yuga);
   },

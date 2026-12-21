@@ -287,7 +287,7 @@ export const customChronology: Addon<CustomChronologyOptions, Id> = defineAddon<
 
       if (!calendar) return before.fields!(instance, config);
 
-      const writable = <{ $k: string; $e: number; $c?: number[]; $d?: null }>(<unknown>instance);
+      const writable = <{ $k: string; $e: number; $c?: number[]; $d?: null }>instance;
       const parsable = config?.parsable;
 
       writable.$k = id;
