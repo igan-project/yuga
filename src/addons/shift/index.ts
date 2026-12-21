@@ -103,12 +103,12 @@ declare module "yugajs" {
            * shifted periods.
            *
            * - Getters and setters (`year()`, `quarter()`, `month()`, `date()`, `day()`, `hour()`,
-           *   `week()`, `get`, `set`…), `startOf`, `endOf`, `add`, `subtract`, `diff`,
-           *   `daysInMonth`, `dayOfYear` and `isLeapYear` (the shifted year's length), the
-           *   comparisons with a unit and the numeric format tokens (`YYYY`, `Q`, `MM`, `DD`, `HH`,
-           *   `w`…) are shifted. `month()` is the position in the shifted year (0 for the first
-           *   month), `date()` counts from the start of the shifted month and `hour()` from the
-           *   start of the shifted day.
+           *   `week()`, `get`, `set`…), `startOf`, `endOf`, `add`, `subtract`, `diff` (`exact:
+           *   true`, of the `precise-diff` addon, counts ISO periods), `daysInMonth`, `dayOfYear`
+           *   and `isLeapYear` (the shifted year's length), the comparisons with a unit and the
+           *   numeric format tokens (`YYYY`, `Q`, `MM`, `DD`, `HH`, `w`…) are shifted. `month()` is
+           *   the position in the shifted year (0 for the first month), `date()` counts from the
+           *   start of the shifted month and `hour()` from the start of the shifted day.
            * - The names stay real: `MMMM` is the calendar month the shifted month starts in.
            * - Input and output are the real instant: `toISOString()`, `toJSON()`, `valueOf()`,
            *   `toDate()`, the Temporal methods, `toString()`, `toPlainDate()` and `format()`
@@ -380,7 +380,7 @@ export const shift: Addon<undefined, Id> = defineAddon<undefined, Id>(
     );
     const proto = <
       Record<
-        "add" | "subtract" | "diff" | "daysInMonth" | "locale" | "toString" | "week" | "format",
+        "add" | "subtract" | "daysInMonth" | "locale" | "toString" | "week" | "format",
         Function
       > & { chronology?: Function }
     >(<unknown>prototype);
@@ -785,35 +785,6 @@ export const shift: Addon<undefined, Id> = defineAddon<undefined, Id>(
         return original.f.call(this, value, unit);
       };
     }
-
-    const inheritedDiff = inherited("diff");
-
-    proto.diff = function (
-      this: Instance,
-      that: yugaType.Parsable<Id>,
-      unit?: yugaType.Unit,
-      options?: boolean | yugaType.DiffOptions
-    ) {
-      // NOTE: The exact difference counts the calendar's periods (the ISO ones).
-      let exact: boolean | undefined;
-
-      // NOTE: Options that can't be read (a revoked proxy, a trap that throws) are ignored.
-      try {
-        exact =
-          valid(this) &&
-          options &&
-          typeof options === "object" &&
-          (<yugaType.DiffOptions>options).exact;
-      } catch {
-        // NOTE: Not exact.
-      }
-
-      return exact
-        ? (<Shifted>this)
-            .unshift()
-            .diff(<yugaType.Parsable<Id>>that, <yugaType.Unit>unit, <boolean>options)
-        : inheritedDiff.f.call(this, that, unit, options);
-    };
 
     const daysInMonth = inherited("daysInMonth");
 

@@ -1423,7 +1423,6 @@ describe("Methods", () => {
       dayjs("2024-05-15").diff("2024-01-31", "M", true)
     );
     expect(yuga("2024-05-15").diff(yuga("2024-05-14"), "h")).toBe(24);
-    expect(yuga("2024-02-29").diff("2024-01-31", "M", { exact: true })).toBe(1);
   });
 
   it("should format through the instance the same as Day.js", () => {

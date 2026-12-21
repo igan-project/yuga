@@ -196,7 +196,7 @@ export const describeSanity = (
     ],
     [
       "diff(that, unit, options)",
-      (instance) => (<yuga.Yuga<"diff">>instance).diff(0, "y", { exact: true }),
+      (instance) => (<yuga.Yuga<"diff">>instance).diff(0, "y", { float: true }),
       "number",
     ],
     ["format()", (instance) => (<yuga.Yuga<"format">>instance).format(), "string"],

@@ -10,6 +10,7 @@ import {
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 import { dayOfYear } from "@/addons/day-of-year/index.js";
 import { isLeapYear } from "@/addons/is-leap-year/index.js";
+import { preciseDiff } from "@/addons/precise-diff/index.js";
 import { shift } from "@/addons/shift/index.js";
 import { yuga as root } from "@/index.js";
 import { interval } from "@/addons/interval/index.js";
@@ -159,7 +160,16 @@ const make = (text: string, zone: string | undefined, id = "fiscal-445") =>
  */
 const build = (calendars: Record<string, CustomChronology>) =>
   root
-    .with(bounds, dayOfYear, isLeapYear, customParseFormat, chronology, interval, conversions)
+    .with(
+      bounds,
+      dayOfYear,
+      isLeapYear,
+      customParseFormat,
+      chronology,
+      interval,
+      conversions,
+      preciseDiff
+    )
     .with([customChronology, { calendars }]);
 
 type Lib = ReturnType<typeof build>;

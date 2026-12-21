@@ -87,9 +87,10 @@ declare module "yugajs" {
            * `toString()`, the default `format()` and the dates of the recurrences of
            * `yugajs/addons/recurrence` (its rules recur in the ISO calendar, or in another one with
            * `calendar`, RFC 7529), `diff(…, "year")` is whole months over 12 (the months are the
-           * calendar's), and `exact: true` counts ISO months. In the repeated hour of a fall back,
-           * setting a date keeps the earlier offset. A two-digit `YY` of a parsed format is read as
-           * a year of the ISO century (`"03"` is the year 2003 of the calendar), use `YYYY`.
+           * calendar's), and `exact: true` (an option of `diff` that needs the `precise-diff`
+           * addon) counts ISO months. In the repeated hour of a fall back, setting a date keeps the
+           * earlier offset. A two-digit `YY` of a parsed format is read as a year of the ISO
+           * century (`"03"` is the year 2003 of the calendar), use `YYYY`.
            *
            * NOTE: Not `calendar(id)`: that is the calendar time of `yugajs/addons/calendar`
            * ("Tomorrow at 10:20 AM"), both addons can be installed together.

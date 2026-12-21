@@ -230,7 +230,7 @@ export default defineConfig({
           "parse-format": ["locales"],
           "parse-zone": ["locales"],
           "pre-parse-post-format": ["locales"],
-          "precise-diff": ["duration", "locales", "setters"],
+          "precise-diff": ["diff", "duration", "locales", "setters"],
           recurrence: ["zone-names", "bounds", "format", "setters"],
           "recurrence-conflicts": ["recurrence"],
           round: ["bounds", "setters"],
