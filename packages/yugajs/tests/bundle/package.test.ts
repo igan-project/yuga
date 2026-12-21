@@ -1,7 +1,16 @@
 import { execFileSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
-import { addons, distFiles, fromRoot, packageJson, resolveExport, root, run } from "./helpers.js";
+import {
+  addons,
+  distFiles,
+  fromRoot,
+  packageJson,
+  read,
+  resolveExport,
+  root,
+  run,
+} from "./helpers.js";
 
 // NOTE: What `npm publish` would upload, `--ignore-scripts` keeps `npm` from building or running
 // anything.
@@ -60,6 +69,14 @@ describe("Package contents", () => {
 
   it("should ship the readme, the license and the manifest", () => {
     expect(tarball).toEqual(expect.arrayContaining(["README.md", "LICENSE", "package.json"]));
+  });
+
+  it("should ship the root's readme and license", () => {
+    // NOTE: The repository's own copies, kept at its root (GitHub shows them), are copied into the package.
+    for (const file of ["README.md", "LICENSE"])
+      expect(read(file)).toBe(
+        readFileSync(new URL(`../../../../${file}`, import.meta.url), "utf8")
+      );
   });
 
   it("should ship nothing else", () => {

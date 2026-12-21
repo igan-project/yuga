@@ -7,7 +7,7 @@ import { run } from "./helpers.ts";
 
 // NOTE: The snippet is run for real, as Node.js loads it: the original against Day.js and the
 // output against the built bundle (`pnpm build` first), both from a folder in the codemod's tests:
-// `yugajs` is linked to the repository's root (its `dist`), `dayjs` is the root's `node_modules`.
+// `yugajs` is linked to the library's folder (its `dist`), `dayjs` is the codemod's own dependency.
 // The `.js` of Day.js's files is what Node.js's ESM needs, the codemod reads them the same.
 const folder = fileURLToPath(new URL("./.e2e/", import.meta.url));
 
@@ -77,7 +77,10 @@ describe("end to end", () => {
     expect(output).toContain(`from "./yuga.mjs"`);
 
     mkdirSync(`${folder}node_modules`, { recursive: true });
-    symlinkSync(fileURLToPath(new URL("../../", import.meta.url)), `${folder}node_modules/yugajs`);
+    symlinkSync(
+      fileURLToPath(new URL("../../yugajs/", import.meta.url)),
+      `${folder}node_modules/yugajs`
+    );
     writeFileSync(`${folder}original.mjs`, snippet);
     writeFileSync(`${folder}migrated.mjs`, output!);
     writeFileSync(`${folder}yuga.mjs`, buildModule(collect, `${folder}yuga.mjs`).source);

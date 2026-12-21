@@ -2,22 +2,33 @@
   "$schema": "./node_modules/turbo/schema.json",
   "agentGuidance": false,
   "tasks": {
-    "lint": {},
-    "lint:fix": { "cache": false },
-    "knip": {},
-    "format": { "cache": false },
-    "format:check": {},
-    "typescript": {},
+    "//#lint": { "inputs": ["$TURBO_DEFAULT$", "packages/**"] },
+    "//#lint:fix": { "cache": false },
+    "//#knip": { "inputs": ["$TURBO_DEFAULT$", "packages/**"] },
+    "//#format": { "cache": false },
+    "//#format:check": { "inputs": ["$TURBO_DEFAULT$", "packages/**"] },
+    "typescript": {
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/.circleci/**", "$TURBO_ROOT$/.github/*.ts"]
+    },
     "typescript:dist": { "dependsOn": ["build"] },
     "package:check": { "dependsOn": ["build"] },
-    "spell": {},
-    "test": { "dependsOn": ["build"] },
-    "test:raw": {},
+    "//#spell": { "inputs": ["$TURBO_DEFAULT$", "packages/**"] },
+    "test": {
+      "dependsOn": ["build"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/.circleci/**", "$TURBO_ROOT$/.github/*.ts"]
+    },
+    "test:raw": {
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/.circleci/**", "$TURBO_ROOT$/.github/*.ts"]
+    },
     "test:coverage": {
       "outputs": ["coverage/**", "test-results/**", ".vitest-reports/**"],
-      "passThroughEnv": ["FLAKINESS_ACCESS_TOKEN", "FLAKINESS_TITLE"]
+      "passThroughEnv": ["FLAKINESS_ACCESS_TOKEN", "FLAKINESS_TITLE"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/.circleci/**", "$TURBO_ROOT$/.github/*.ts"]
     },
-    "test:bundle": { "dependsOn": ["build"] },
+    "test:bundle": {
+      "dependsOn": ["build"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/.circleci/**", "$TURBO_ROOT$/.github/*.ts"]
+    },
     "mutation": { "cache": false },
     "bench": { "dependsOn": ["build"], "cache": false },
     "build": { "outputs": ["dist"] }

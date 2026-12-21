@@ -1,0 +1,19 @@
+{
+  "$schema": "./node_modules/knip/schema.json",
+  "workspaces": {
+    ".": {
+      "entry": [".circleci/*.ts", ".github/*.ts"]
+    },
+    "packages/yugajs": {
+      "entry": ["tests/types/**/*.test-d.ts"],
+      "ignore": ["templates/**"],
+      "vitest": {
+        "config": ["vitest.config.ts", "vitest.mutation.config.ts", "vitest.nightly.config.ts"]
+      }
+    },
+    "packages/codemod": {
+      "entry": ["src/transform.ts"],
+      "ignoreDependencies": ["dayjs"]
+    }
+  }
+}

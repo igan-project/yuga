@@ -97,9 +97,9 @@ export default defineConfig({
     reporters: [
       { onInit: meta },
       "default",
-      "./.circleci/junit.ts",
+      "../../.circleci/junit.ts",
       "./tests/shared/unique-names.ts",
-      ...(process.env["CIRCLECI"] ? ["./.circleci/flakiness.ts"] : []),
+      ...(process.env["CIRCLECI"] ? ["../../.circleci/flakiness.ts"] : []),
     ],
   },
 });

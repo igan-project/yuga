@@ -1,6 +1,5 @@
 packages:
-  - "."
-  - codemod
+  - packages/*
 
 allowBuilds:
   esbuild: true

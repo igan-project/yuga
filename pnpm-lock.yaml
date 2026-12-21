@@ -189,21 +189,73 @@ importers:
 
   .:
     devDependencies:
-      '@arethetypeswrong/cli':
-        specifier: 0.18.6
-        version: 0.18.6
       '@changesets/cli':
         specifier: 3.2.0
         version: 3.2.0
+      '@flakiness/vitest':
+        specifier: 1.13.0
+        version: 1.13.0
+      cspell:
+        specifier: 10.7.0
+        version: 10.7.0
+      knip:
+        specifier: 6.57.0
+        version: 6.57.0(@clack/prompts@1.9.0)
+      oxfmt:
+        specifier: 0.83.0
+        version: 0.83.0
+      oxlint:
+        specifier: 1.98.0
+        version: 1.98.0(oxlint-tsgolint@7.1.2000)
+      oxlint-tsgolint:
+        specifier: 7.1.2000
+        version: 7.1.2000
+      pkg-pr-new:
+        specifier: 0.0.96
+        version: 0.0.96
+      turbo:
+        specifier: 2.11.17
+        version: 2.11.17
+      typescript:
+        specifier: 7.1.2
+        version: 7.1.2
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@types/node@26.6.12)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(vite@8.4.1(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))
+
+  packages/codemod:
+    dependencies:
+      jscodeshift:
+        specifier: 17.4.1
+        version: 17.4.1(supports-color@7.2.0)
+    devDependencies:
+      '@types/jscodeshift':
+        specifier: 17.3.0
+        version: 17.3.0
+      '@types/node':
+        specifier: 26.6.12
+        version: 26.6.12
+      dayjs:
+        specifier: 1.11.23
+        version: 1.11.23
+      typescript:
+        specifier: 7.1.2
+        version: 7.1.2
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@types/node@26.6.12)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(vite@8.4.1(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))
+
+  packages/yugajs:
+    devDependencies:
+      '@arethetypeswrong/cli':
+        specifier: 0.18.6
+        version: 0.18.6
       '@date-fns/tz':
         specifier: 1.5.0
         version: 1.5.0
       '@fast-check/vitest':
         specifier: 0.6.2
         version: 0.6.2(vitest@5.1.2)
-      '@flakiness/vitest':
-        specifier: 1.13.0
-        version: 1.13.0
       '@igan/vitest-report':
         specifier: 0.4.0
         version: 0.4.0(vitest@5.1.2)
@@ -243,9 +295,6 @@ importers:
       '@vitest/ui':
         specifier: 5.1.2
         version: 5.1.2(vitest@5.1.2)
-      cspell:
-        specifier: 10.7.0
-        version: 10.7.0
       date-fns:
         specifier: ^4.4.0
         version: 4.4.0
@@ -267,9 +316,6 @@ importers:
       jalali-plugin-dayjs:
         specifier: 1.1.4
         version: 1.1.4
-      knip:
-        specifier: 6.57.0
-        version: 6.57.0(@clack/prompts@1.9.0)
       luxon:
         specifier: 3.7.2
         version: 3.7.2
@@ -297,18 +343,6 @@ importers:
       moment-timezone:
         specifier: 0.6.6
         version: 0.6.6
-      oxfmt:
-        specifier: 0.83.0
-        version: 0.83.0
-      oxlint:
-        specifier: 1.98.0
-        version: 1.98.0(oxlint-tsgolint@7.1.2000)
-      oxlint-tsgolint:
-        specifier: 7.1.2000
-        version: 7.1.2000
-      pkg-pr-new:
-        specifier: 0.0.96
-        version: 0.0.96
       playwright:
         specifier: 1.66.1
         version: 1.66.1
@@ -330,9 +364,6 @@ importers:
       tsdown:
         specifier: 0.23.11
         version: 0.23.11(@arethetypeswrong/core@0.18.5)(publint@0.3.25)(typescript@7.1.2)
-      turbo:
-        specifier: 2.11.17
-        version: 2.11.17
       typescript:
         specifier: 7.1.2
         version: 7.1.2
@@ -342,16 +373,6 @@ importers:
       yaml:
         specifier: 2.9.1
         version: 2.9.1
-
-  codemod:
-    dependencies:
-      jscodeshift:
-        specifier: 17.4.1
-        version: 17.4.1(supports-color@7.2.0)
-    devDependencies:
-      '@types/jscodeshift':
-        specifier: 17.3.0
-        version: 17.3.0
 
 packages:
 
@@ -505,10 +526,6 @@ packages:
     resolution: {integrity: sha512-xYWSTUqwlURgTt2Pslm46GaGUzxC3bdQMjqNRvkRtmZrzDU7jz5AOhdMOY6mPgHbb4iegjpJevlWFm87WXtoZw==}
     engines: {node: ^22.18.0 || >=24.11.0}
 
-  '@babel/helper-string-parser@7.29.15':
-    resolution: {integrity: sha512-C2FuapQ2Kh1OnVHAoLi5rD3GBJ8COb9Q609T6HEpLqaBAo560PDP5OxBE5dCI/h951MBO/+bCUYU5SZ+8ZlV+w==}
-    engines: {node: '>=6.9.0'}
-
   '@babel/helper-string-parser@7.29.17':
     resolution: {integrity: sha512-iY5lvqFhfgMXp4o4zWads4NvQZXizBxzCoADPOgFMcMwk1XefAdBJbc9i1y94aflY57lokjOjRTa3AOOW9R7BQ==}
     engines: {node: '>=6.9.0'}
@@ -519,10 +536,6 @@ packages:
 
   '@babel/helper-validator-identifier@7.29.17':
     resolution: {integrity: sha512-AG+olLB+teKhkQ2WYJeaZqJwNLjtWTz1waQIP/tEYITzVzpdHLP7IXx2c/bH2JTsNCgvWlkqdCv91xcb8lul8Q==}
-    engines: {node: '>=6.9.0'}
-
-  '@babel/helper-validator-identifier@7.29.7':
-    resolution: {integrity: sha512-qehxGkRj55h/ff8EMaJ+cYhyaKlHIxqYDn682wQD7RNp9UujOQsHog2uS0r2vzr4pW+sXf90NeeayjcNaX3fFg==}
     engines: {node: '>=6.9.0'}
 
   '@babel/helper-validator-identifier@8.1.5':
@@ -544,11 +557,6 @@ packages:
   '@babel/helpers@8.1.7':
     resolution: {integrity: sha512-WSnQkvkKU8K/SciO987DPknKrtugHtQUr3MW//OwVrETSetqyGpi2phl+R4Urtawha9gjYhF3bRANdGm1ayOEQ==}
     engines: {node: ^22.18.0 || >=24.11.0}
-
-  '@babel/parser@7.29.15':
-    resolution: {integrity: sha512-RpKWyisHoP81twtSCgmE02iU0RnPcq1DN5bBEbpUePrjA9Q3wXhufnCJrrayPpoZieqFh3zyZQqwtSK0gGccRA==}
-    engines: {node: '>=6.0.0'}
-    hasBin: true
 
   '@babel/parser@7.29.19':
     resolution: {integrity: sha512-zLFoY8ICIT25yZLAN+y6TwE6B2tCqS0N68EKlsIIaF+7l2uYt10aytozcrz8rd3NIyYSJmDPw1cGmsHj0ePprg==}
@@ -746,10 +754,6 @@ packages:
   '@babel/traverse@8.1.7':
     resolution: {integrity: sha512-JJGX5jD+gImwx9/CeeWQ2xwiGBF+axs6uSsQOxuLuyYJx+v+zo33f6biDfnaSU5wpegcp8j2bIL2Cmw9LX2FXQ==}
     engines: {node: ^22.18.0 || >=24.11.0}
-
-  '@babel/types@7.29.15':
-    resolution: {integrity: sha512-/XKpKDakL//LZ66bq1XsZOswuqeI5MZqPLDu18o3XdkU1fNJ7bdPtzgnc4ZNS+bBGHV0FJG8jjb8SwcC3nNVQQ==}
-    engines: {node: '>=6.9.0'}
 
   '@babel/types@7.29.18':
     resolution: {integrity: sha512-mE7CnaDw8d6YZeACu9N6OVAI/XJ0G4QmWGBfQ0jC+1UOvZheAwPeygLhDZ1sCce9lR4q/NuCfa4r6Jqs86Mgcg==}
@@ -4048,15 +4052,11 @@ snapshots:
       '@babel/traverse': 8.1.7
       '@babel/types': 8.1.6
 
-  '@babel/helper-string-parser@7.29.15': {}
-
   '@babel/helper-string-parser@7.29.17': {}
 
   '@babel/helper-string-parser@8.1.5': {}
 
   '@babel/helper-validator-identifier@7.29.17': {}
-
-  '@babel/helper-validator-identifier@7.29.7': {}
 
   '@babel/helper-validator-identifier@8.1.5': {}
 
@@ -4073,10 +4073,6 @@ snapshots:
     dependencies:
       '@babel/template': 8.1.5
       '@babel/types': 8.1.6
-
-  '@babel/parser@7.29.15':
-    dependencies:
-      '@babel/types': 7.29.15
 
   '@babel/parser@7.29.19':
     dependencies:
@@ -4320,11 +4316,6 @@ snapshots:
       '@babel/template': 8.1.5
       '@babel/types': 8.1.6
       obug: 3.0.0
-
-  '@babel/types@7.29.15':
-    dependencies:
-      '@babel/helper-string-parser': 7.29.15
-      '@babel/helper-validator-identifier': 7.29.7
 
   '@babel/types@7.29.18':
     dependencies:
@@ -6204,8 +6195,8 @@ snapshots:
 
   magicast@0.5.5:
     dependencies:
-      '@babel/parser': 7.29.15
-      '@babel/types': 7.29.15
+      '@babel/parser': 7.29.19
+      '@babel/types': 7.29.18
       source-map-js: 1.3.0
 
   make-dir@2.1.0:
