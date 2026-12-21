@@ -175,7 +175,7 @@ interface Recurrence extends Rule {
  */
 export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, Id>(
   (__, ___, factory) => {
-    const engine = <{ $p: Recurrence; $e: Engine }>(<unknown>factory.recurrence);
+    const engine = <typeof factory.recurrence & { $p: Recurrence; $e: Engine }>factory.recurrence;
     const [RuleClass, stream, endless, dateIn, readCut, clearCut, tools] = engine.$e;
     const Recurrence = <
       new (
@@ -1264,8 +1264,8 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
 
         if (result.conflict || !result.decided)
           found.push({
-            a: <yugaType.Recurrence<Id>>(<unknown>a),
-            b: <yugaType.Recurrence<Id>>(<unknown>b),
+            a: <typeof a & yugaType.Recurrence<Id>>a,
+            b: <typeof b & yugaType.Recurrence<Id>>b,
             ...result,
           });
       }

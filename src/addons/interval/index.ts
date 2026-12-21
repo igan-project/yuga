@@ -518,7 +518,7 @@ const partsOf = (
   // NOTE: `NaN` is the only value not equal to itself. The raw parts of the duration addon
   // (`yuga.Duration` doesn't expose them). A proxy of a duration that can't be read is none.
   try {
-    return +span === +span ? (<{ $d: Parts }>(<unknown>span)).$d : undefined;
+    return +span === +span ? (<{ $d?: Parts }>span).$d : undefined;
   } catch {
     return;
   }
@@ -1036,7 +1036,7 @@ const isoOf = (end: yugaType.Yuga<Id>): string =>
 // (`Interval<2024-05-15T10:20:00.000-04:00/2024-05-16T10:20:00.000-04:00 America/New_York>`),
 // assigned here since the key isn't a `unique symbol` TypeScript can declare. The ends have their
 // offsets where `toString` has UTC, and share the start's time zone.
-(<Record<symbol, unknown>>(<unknown>Interval.prototype))[Symbol.for("nodejs.util.inspect.custom")] =
+(<Interval & Record<symbol, unknown>>Interval.prototype)[Symbol.for("nodejs.util.inspect.custom")] =
   function (this: Interval) {
     const { start, end } = this;
 
@@ -1182,7 +1182,7 @@ const wire = (rule: object, factory: Factory): void => {
       // end is out.
       const half = isInterval(a) && inclusive === undefined;
 
-      return (<{ $b: Bounded }>(<unknown>this)).$b(
+      return (<yugaType.Recurrence & { $b: Bounded }>this).$b(
         from,
         to,
         half || !!inclusive,
@@ -1195,7 +1195,9 @@ const wire = (rule: object, factory: Factory): void => {
       const [from, to, inclusive] = rangeOf(a, b, c);
       const start = factory.$.epoch(<yugaType.Parsable<Id>>from);
       const end = factory.$.epoch(<yugaType.Parsable<Id>>to);
-      const { $a: span, $u: set } = <{ $a: [number, number] | null; $u: unknown }>(<unknown>this);
+      const { $a: span, $u: set } = <
+        yugaType.Recurrence & { $a: [number, number] | null; $u: unknown }
+      >this;
       const result: Interval[] = [];
 
       // NOTE: An interval overlaps the range when it ends after its start (at or after, when

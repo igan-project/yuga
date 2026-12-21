@@ -224,7 +224,7 @@ declare module "yugajs" {
 const factoryOf = (
   value: yugaType.Duration<"duration">
 ): yugaType.Factory<"duration" | "locales"> =>
-  (<{ $f: yugaType.Factory<"duration" | "locales"> }>(<unknown>value)).$f;
+  (<yugaType.Duration<"duration"> & { $f: yugaType.Factory<"duration" | "locales"> }>value).$f;
 
 // NOTE: perf, building `Intl` formatters is slow, they're built on first use and cached by locale
 // and options. When the cache is full every formatter is dropped (the same as the core's templates).

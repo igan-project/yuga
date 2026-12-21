@@ -785,7 +785,7 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
       const { y, M } = instance;
       const calendar = rulesOf(id, y);
 
-      if (!calendar || (<{ $c: number[] }>(<unknown>instance)).$c[10]! < 1583)
+      if (!calendar || (<{ $c?: number[] }>instance).$c![10]! < 1583)
         return instancePartOf(instance, locale, "month", style, withDay);
 
       const months = monthsIn(calendar, y);
@@ -1126,7 +1126,7 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
     hooks.bounds = (instance, unit, weekStart, which) => {
       const id = idOf(instance.$k);
-      const fields = (<{ $c: number[] }>(<unknown>instance)).$c;
+      const fields = (<{ $c?: number[] }>instance).$c!;
       const { y, M } = instance;
       const calendar = rulesOf(id, y);
       let start: number | undefined;

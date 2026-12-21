@@ -581,7 +581,7 @@ const humanized = function (
 // assigned here since the key isn't a `unique symbol` TypeScript can declare. An invalid (`NaN`) or
 // infinite duration is invalid, the same as for `humanize`, where `toISOString` is `"P0D"` (Day.js's)
 // or `"PInfinityY"`.
-(<Record<symbol, unknown>>(<unknown>Duration.prototype))[Symbol.for("nodejs.util.inspect.custom")] =
+(<Duration & Record<symbol, unknown>>Duration.prototype)[Symbol.for("nodejs.util.inspect.custom")] =
   function (this: Duration) {
     return `Duration<${Number.isFinite(this.$ms) ? this.toISOString() : "Invalid Duration"}>`;
   };
@@ -720,7 +720,7 @@ const part = (duration: Duration, key: string): number =>
 
 // NOTE: The getters (`hours()`) and totals (`asHours()`) come from the list of units.
 for (const [key, plural] of units) {
-  const prototype = <Record<string, unknown>>(<unknown>Duration.prototype);
+  const prototype = <Duration & Record<string, unknown>>Duration.prototype;
 
   prototype[plural] = function (this: Duration) {
     return part(this, key);

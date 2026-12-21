@@ -889,7 +889,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       if (typeof input === "string") return readDuration(input) ?? [NaN, NaN];
 
       if (durations().isDuration?.(input)) {
-        const { $n, $ms } = <{ $n: number; $ms: number }>(<unknown>input);
+        const { $n, $ms } = <typeof input & { $n: number; $ms: number }>input;
 
         return [$n, $ms];
       }
@@ -2500,7 +2500,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
     // NOTE: How `console.log` and `util.inspect` print rules in Node.js (`Recurrence<DTSTART:…
     // RRULE:FREQ=DAILY>`, its RFC 5545 text), assigned here since the key isn't a `unique symbol`
     // TypeScript can declare.
-    (<Record<symbol, unknown>>(<unknown>Recurrence.prototype))[
+    (<Recurrence & Record<symbol, unknown>>Recurrence.prototype)[
       Symbol.for("nodejs.util.inspect.custom")
     ] = function (this: Recurrence) {
       return `Recurrence<${this.toString()}>`;
@@ -2522,7 +2522,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       const weekStart = weekdays.indexOf(options.weekStart);
       const dates = !byWeekNumber && !byYearDay && !byMonthDay && !byDay;
       // NOTE: The options as they are (`interval`, `count`, the parts…), and in numbers.
-      const rule = <Compiled>(<unknown>{
+      const rule = <Compiled>(<Partial<Compiled>>{
         ...options,
         f,
         zone: start.$z,
@@ -4137,7 +4137,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       options["except"] = read("EXDATE");
       if (until !== undefined) options["until"] = readDate(until, zone, true);
 
-      return <yugaType.RecurrenceOptions>(<unknown>options);
+      return <typeof options & yugaType.RecurrenceOptions>options;
     };
 
     // NOTE: `$p` is for the interval addon, which adds to the rules when it is installed second. `$e` is for
@@ -4151,6 +4151,8 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       {
         $p: Recurrence.prototype,
         $x: hooks,
+        // NOTE: The engine's functions take the class, `Engine` types the rule as the members it shares with
+        // `recurrenceConflicts` (a function of the class is no function of that, parameters differ).
         $e: <Engine>(
           (<unknown>[
             Recurrence,

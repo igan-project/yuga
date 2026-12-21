@@ -468,7 +468,7 @@ const makeSource = <T>(
   for (const key of symbol ? ["@@observable", symbol] : ["@@observable"])
     source[key] = () => source;
 
-  return <yugaType.Source<T, T>>(<unknown>source);
+  return <typeof source & yugaType.Source<T, T>>source;
 };
 
 /**

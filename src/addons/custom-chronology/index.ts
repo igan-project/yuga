@@ -241,9 +241,13 @@ export const customChronology: Addon<CustomChronologyOptions, Id> = defineAddon<
         // not alternate calendars: they are refused (any casing, ids are read case-insensitively).
         if (
           !/^(gregory|iso8601)$/i.test(id) &&
-          ["fieldsOf", "isoOf", "addMonths", "daysInMonth", "monthsInYear"].every(
-            (name) => typeof (<Record<string, unknown>>(<unknown>calendar))?.[name] === "function"
-          )
+          (<(keyof CustomChronology)[]>[
+            "fieldsOf",
+            "isoOf",
+            "addMonths",
+            "daysInMonth",
+            "monthsInYear",
+          ]).every((name) => typeof calendar?.[name] === "function")
         )
           calendars.set(id.toLowerCase(), calendar);
     } catch {

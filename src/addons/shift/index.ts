@@ -825,7 +825,7 @@ export const shift: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
       proto[name] = function (this: Instance, template?: string) {
         return valid(this) && !(name === "format" && typeof template === "string" && template)
-          ? (<Record<string, Function>>(<unknown>(<Shifted>this).unshift()))[name]!()
+          ? (<Shifted>this).unshift()[name]()
           : original.f.call(this, template);
       };
     }

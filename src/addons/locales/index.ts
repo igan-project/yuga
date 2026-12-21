@@ -205,7 +205,7 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
   (_, Class, factory) => {
     const { $ } = factory;
     const { prototype } = Class;
-    const settings = (<{ s: Settings }>(<unknown>Class)).s;
+    const settings = (<typeof Class & { s: Settings }>Class).s;
     const { ordinal } = en;
 
     const parts: Record<string, (tag: Tag) => unknown> = {
