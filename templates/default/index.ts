@@ -1,7 +1,9 @@
 import { yuga as base } from "yugajs";
 import { bounds } from "yugajs/addons/bounds";
+import { customParseFormat } from "yugajs/addons/custom-parse-format";
 import { diff } from "yugajs/addons/diff";
 import { format } from "yugajs/addons/format";
+import { inputs } from "yugajs/addons/inputs";
 import { isoString } from "yugajs/addons/iso-string";
 import { lenientParse } from "yugajs/addons/lenient-parse";
 import { setters } from "yugajs/addons/setters";
@@ -24,9 +26,10 @@ if (!native) await import("temporal-polyfill/global");
 
 // Addons: `base.with(…)` makes a factory with them, `base` is left as it is. Core has the engine
 // (zones, fields, ISO parsing, add) and the getters; format, bounds, diff, setters and the rest of
-// Day.js's API are addons (`format` installs `locales`).
+// Day.js's API are addons (`format` installs `locales`, `inputs` reads Temporal values, arrays and
+// objects, `customParseFormat` reads strings by format).
 const yuga = base
-  .with(bounds, diff, format, isoString, lenientParse, setters)
+  .with(bounds, customParseFormat, diff, format, inputs, isoString, lenientParse, setters)
   .with(relativeTime, isToday, preciseDiff, round, durationFormat, interval, isDST, chronology)
   .with(recurrence, shift)
   .with(businessDays, { holidays: ["2024-12-25"] });
@@ -77,8 +80,9 @@ show(
 show("date.utc()", date.utc().format());
 
 // Temporal out.
-show("date.toTemporal()", date.toTemporal().toString());
-show("date.toPlainDate()", date.toPlainDate().toString());
+// NOTE: `null` for an invalid date.
+show("date.toTemporal()", date.toTemporal()?.toString());
+show("date.toPlainDate()", date.toPlainDate()?.toString());
 
 // Addons that add methods to instances (see the imports above).
 show("date.fromNow()", date.fromNow());

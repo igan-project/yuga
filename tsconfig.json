@@ -20,6 +20,6 @@
       "@/*": ["./src/*"]
     }
   },
-  "include": ["src", "tests", "benchmarks"],
+  "include": ["src", "tests", "benchmarks", "templates/default/index.ts"],
   "exclude": ["node_modules", "dist", "tests/bundle", "tests/types", "tests/ci"]
 }
