@@ -52,11 +52,11 @@ describe("The bounds addon", () => {
     const at = yuga.utc("2024-05-15T10:20:30");
 
     expect(at.isSame("2024-05-15T23:00:00Z", "day")).toBe(true);
-    expect(at.isBefore("2024-05-16", "day")).toBe(true);
+    expect(at.isBefore("2024-05-16T00:00:00Z", "day")).toBe(true);
     expect(at.isAfter("2024-05-14T23:59:59Z", "day")).toBe(true);
     expect(at.isAfter("2024-05-15T00:00:00Z", "day")).toBe(false);
-    expect(at.isSameOrBefore("2024-05-15", "day")).toBe(true);
-    expect(at.isSameOrAfter("2024-05-16", "day")).toBe(false);
+    expect(at.isSameOrBefore("2024-05-15T00:00:00Z", "day")).toBe(true);
+    expect(at.isSameOrAfter("2024-05-16T00:00:00Z", "day")).toBe(false);
     expect(at.isSame(at, <never>"fortnight")).toBe(false);
     expect(at.startOf(<never>"fortnight").isValid()).toBe(false);
   });
