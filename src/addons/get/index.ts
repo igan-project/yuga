@@ -65,14 +65,16 @@ const fieldIndex = (unit: yuga.Unit.Short): number => {
  * NOTE: Without it, read a unit by its own method.
  */
 export const get: Addon<undefined, "get"> = defineAddon<undefined, "get">((_, { prototype }) => {
-  prototype.get = <never>function (this: yuga.Yuga, uglyUnit?: yuga.Unit): string | number {
-    if (isUndefined(uglyUnit)) return this.toString();
+  prototype.get = <yuga.Yuga<"get">["get"]>(
+    function (this: yuga.Yuga, uglyUnit?: yuga.Unit): string | number {
+      if (isUndefined(uglyUnit)) return this.toString();
 
-    const unit = shortUnit(uglyUnit);
-    const index = fieldIndex(unit);
+      const unit = shortUnit(uglyUnit);
+      const index = fieldIndex(unit);
 
-    // NOTE: perf, a keyed load of an accessor with a varying key is slow, the cached fields are read
-    // by index. `w` and `q` go through their property, an unknown unit is `NaN`.
-    return index < 0 ? (unit ? this[unit] : NaN) : fieldsOf(this)[index]!;
-  };
+      // NOTE: perf, a keyed load of an accessor with a varying key is slow, the cached fields are read
+      // by index. `w` and `q` go through their property, an unknown unit is `NaN`.
+      return index < 0 ? (unit ? this[unit] : NaN) : fieldsOf(this)[index]!;
+    }
+  );
 });

@@ -13,7 +13,8 @@ export const observableKeys: (string | symbol)[] = ["@@observable"];
  * is still found.
  */
 export const readObservableKeys = (): (string | symbol)[] => {
-  const symbol = (Symbol as unknown as { observable?: symbol }).observable;
+  // NOTE: `Symbol.observable` is a polyfill's global, no type declares it.
+  const symbol = (<{ observable?: symbol }>Symbol).observable;
 
   if (symbol && !observableKeys.includes(symbol)) observableKeys.push(symbol);
 
@@ -66,7 +67,7 @@ export const toCallback = <T extends unknown[]>(
 ): ((...args: T) => void) => {
   if (typeof fnOrObserver === "function") return fnOrObserver;
 
-  let next: unknown;
+  let next: ((...args: T) => void) | undefined;
 
   // NOTE: An observer that can't be read (a revoked proxy, a getter that throws) does nothing.
   try {

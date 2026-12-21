@@ -100,6 +100,8 @@ const parse = (
   { parsable }: yugaType.Config,
   timeZone: string | undefined
 ): number => {
+  // NOTE: The handler of `Temporal.PlainDateTime` calls this, `Parsable` has no such type.
+  const plain = <typeof parsable & Temporal.PlainDateTime>parsable;
   // NOTE: The fields of other calendars (Hebrew, …) aren't the ISO wall clock.
   const {
     year,
@@ -109,11 +111,7 @@ const parse = (
     minute = 0,
     second = 0,
     millisecond = 0,
-  } = <Temporal.PlainDateTime>(
-    ((<Temporal.PlainDateTime>(<unknown>parsable)).calendarId === "iso8601"
-      ? parsable
-      : (<Temporal.PlainDateTime>(<unknown>parsable)).withCalendar("iso8601"))
-  );
+  } = plain.calendarId === "iso8601" ? plain : plain.withCalendar("iso8601");
 
   return factory.$.fromWall([year, month - 1, day, hour, minute, second, millisecond], timeZone);
 };
@@ -151,7 +149,7 @@ export const inputs: Addon<undefined, "inputs" | "setters"> = defineAddon<
 
     handlers.set(Array, {
       parse(config, timeZone) {
-        const parsable = <readonly number[]>(<unknown>config.parsable);
+        const parsable = <typeof config.parsable & readonly number[]>config.parsable;
 
         // NOTE: An empty array is now, the same as `undefined`.
         if (!parsable.length) return factory.$.parse({ ...config, parsable: undefined }, timeZone);

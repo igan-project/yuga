@@ -224,7 +224,7 @@ declare module "yugajs" {
 const factoryOf = (
   value: yugaType.Duration<"duration">
 ): yugaType.Factory<"duration" | "locales"> =>
-  (<{ $f: yugaType.Factory<"duration" | "locales"> }>(<unknown>value)).$f;
+  (<yugaType.Duration<"duration"> & { $f: yugaType.Factory<"duration" | "locales"> }>value).$f;
 
 // NOTE: perf, building `Intl` formatters is slow, they're built on first use and cached by locale
 // and options. When the cache is full every formatter is dropped (the same as the core's templates).
@@ -496,7 +496,7 @@ const parse = (template: string, left?: boolean): Token[] => {
 /**
  * The strings of a setting that is one or a list of them, the rest is left out.
  */
-const strings = (value: unknown): string[] => {
+const strings = (value: string | readonly string[] | null | undefined): string[] => {
   try {
     return [value].flat().filter((item): item is string => typeof item === "string");
   } catch {
@@ -615,12 +615,12 @@ function format(
   const rounding = negative ? (opposite[named] ?? named) : named;
   // NOTE: Before trim, a template function may set it. A template that isn't a string is the
   // default one.
-  let text: unknown = o.template;
+  let text: Settings["template"] | undefined = o.template;
 
   if (typeof text === "function") {
     // NOTE: A template function that throws (a revoked proxy of one too) is the default template.
     try {
-      text = (<() => unknown>text).call(o);
+      text = text.call(o);
     } catch {
       text = undefined;
     }
@@ -632,7 +632,7 @@ function format(
     left
   );
   const stop: boolean[] = [];
-  let trim: unknown = o.trim;
+  let trim: boolean | string | readonly string[] | null | undefined = o.trim;
 
   for (const token of tokens) if (token.s) stop[token.u] = true;
   if (o.stopTrim) {

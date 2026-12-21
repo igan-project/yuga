@@ -98,7 +98,7 @@ for (const [unit, name] of <[yuga.Unit.Short, yuga.Unit.Long][]>Object.entries(l
  * Whether a unit that `shortUnit` reads as a week is an ISO week (`"isoWeek"`), whose bounds start
  * on Monday rather than on the locale's `weekStart`.
  */
-export const isoWeek = (uglyUnit: unknown): boolean =>
+export const isoWeek = (uglyUnit: string | undefined): boolean =>
   typeof uglyUnit === "string" && /^iso/i.test(uglyUnit);
 
 /**
@@ -144,7 +144,9 @@ export const shortUnit = (uglyUnit: string): yuga.Unit.Short => {
  * in `spellings` once. Units can be user input, so unknown ones are never cached and the memo is
  * capped.
  */
-const slowUnit = (uglyUnit: unknown): yuga.Unit.Short => {
+const slowUnit = (uglyUnit: string): yuga.Unit.Short => {
+  // NOTE: Typed as a unit though it is `null` for none: the callers index tables of units with it,
+  // where `null` is a miss, and the public `unit` util is typed with the `null`.
   if (typeof uglyUnit !== "string") return <yuga.Unit.Short>(<unknown>null);
 
   const lower = uglyUnit.toLowerCase();
@@ -676,7 +678,7 @@ export const hasCalendar = (instance: yuga.Yuga): boolean =>
  * An integer from `min` to `max`, otherwise `fallback`. `>>> 0` is the value only for integers from
  * 0 up (a string, a fraction, `NaN` and negative numbers aren't).
  */
-const inRange = (value: unknown, min: number, max: number, fallback: number): number =>
+const inRange = (value: number | undefined, min: number, max: number, fallback: number): number =>
   <number>value >>> 0 === value && <number>value >= min && <number>value <= max
     ? <number>value
     : fallback;
@@ -743,6 +745,10 @@ export const weekOfYear = (instance: yuga.Yuga, weekStart: number, minimalDays: 
  * C (`week()` goes from 5 to 14 ns). The last value, near a transition (see `boundsOf`), is `false`
  * rather than `0`: V8 then keeps the array as plain values, and moves the caches it meets to plain
  * values too, which still hold small integers.
+ *
+ * NOTE: It is typed `number[]`, the type of every fields cache, though its last value is `false`:
+ * that slot is only ever read as a number (a falsy one) or replaced, and a type with the boolean
+ * would need a cast at each of the readers.
  */
 const invalidFields = <number[]>(<unknown>[NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, false]);
 
@@ -863,6 +869,7 @@ export const wallOfMatch = (
 export const stringObjectValue = (value: unknown): string | null => {
   if (typeof value !== "object" || value === null) return null;
   try {
+    // NOTE: `never`, the brand check is the point: `valueOf` throws for what isn't a `String`.
     return String.prototype.valueOf.call(<never>value);
   } catch {
     return null;

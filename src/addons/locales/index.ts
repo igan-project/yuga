@@ -205,10 +205,10 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
   (_, Class, factory) => {
     const { $ } = factory;
     const { prototype } = Class;
-    const settings = (<{ s: Settings }>(<unknown>Class)).s;
+    const settings = (<typeof Class & { s: Settings }>Class).s;
     const { ordinal } = en;
 
-    const parts: Record<string, (tag: Tag) => unknown> = {
+    const parts: Record<string, (tag: Tag) => number | typeof ordinal | StringConstructor> = {
       // NOTE: Intl's `firstDay` is 1 (Monday) to 7 (Sunday), Day.js's `weekStart` is 0 (Sunday) to 6.
       weekStart: (tag) => tag.getWeekInfo().firstDay % 7,
       // NOTE: Day.js's `yearStart`, the days of the new year the first week needs. Intl's
@@ -316,21 +316,23 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
               (isYuga(that.parsable) ? that.parsable.$l : settings.l)
           ]) ?? en;
 
-    prototype.locale = function (
-      this: yuga.Yuga,
-      preset?: string | yuga.Locale,
-      object?: yuga.Locale
-    ): string | yuga.Yuga {
-      if (!preset) return this.$l;
+    prototype.locale = <yuga.Yuga<"locales">["locale"]>(
+      function (
+        this: yuga.Yuga,
+        preset?: string | yuga.Locale,
+        object?: yuga.Locale
+      ): string | yuga.Yuga {
+        if (!preset) return this.$l;
 
-      const instance = <{ $l: string }>(<unknown>this.clone());
+        const instance = <yuga.Mutable>this.clone();
 
-      // NOTE: An unknown locale keeps the current one, the same as Day.js. The language only, the
-      // chronology (and the fields in it) stays.
-      instance.$l = locale(resolve, preset, object) ?? this.$l;
+        // NOTE: An unknown locale keeps the current one, the same as Day.js. The language only, the
+        // chronology (and the fields in it) stays.
+        instance.$l = locale(resolve, preset, object) ?? this.$l;
 
-      return <yuga.Yuga>(<unknown>instance);
-    } as never;
+        return <yuga.Yuga>instance;
+      }
+    );
 
     factory.locale = <typeof factory.locale>(
       ((preset?: string | yuga.Locale, object?: yuga.Locale, isLocal?: boolean) => {

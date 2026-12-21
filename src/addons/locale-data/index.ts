@@ -184,7 +184,7 @@ class Data implements yuga.LocaleData<"localeData"> {
 }
 
 Object.entries(accessors).forEach(([name, [own, long, length, token]]) => {
-  (<Record<string, unknown>>(<unknown>Data.prototype))[name] = function (
+  (<Data & Record<string, unknown>>Data.prototype)[name] = function (
     this: Data,
     instance?: yuga.Yuga<Id>
   ) {
@@ -258,7 +258,7 @@ export const localeData: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
       // NOTE: No partial (or one that isn't an object) updates nothing.
       for (const [property, value] of Object.entries(partial ?? {})) {
-        const own = (<Record<string, unknown>>(<unknown>locale))[property];
+        const own = (<typeof locale & Record<string, unknown>>locale)[property];
 
         Object.defineProperty(updated, property, {
           value:

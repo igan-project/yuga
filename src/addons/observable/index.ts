@@ -248,8 +248,8 @@ interface Plan<T> {
  * One subscription.
  */
 interface Entry<T> {
-  next(value: T): unknown;
-  complete(): unknown;
+  next(value: T): void;
+  complete(): void;
   on: boolean;
 }
 
@@ -344,7 +344,7 @@ const makeSource = <T>(
     clearTimeout(timer);
     notify(ended.map((entry) => entry.complete));
   };
-  const add = (next: (value: T) => unknown, complete: () => unknown): Stop => {
+  const add = (next: (value: T) => void, complete: () => void): Stop => {
     // NOTE: Checked at the call, a subscriber stopped by an earlier one in the same round isn't
     // called.
     const entry: Entry<T> = {
@@ -463,12 +463,13 @@ const makeSource = <T>(
 
   // NOTE: `Symbol.observable` is read as the source is made, not when the module loads, so a
   // polyfill that arrives later is still honoured. A copy of `observableKeys` of `src/observe.ts`.
-  const symbol = (Symbol as unknown as { observable?: symbol }).observable;
+  // NOTE: `Symbol.observable` is a polyfill's global, no type declares it.
+  const symbol = (<{ observable?: symbol }>Symbol).observable;
 
   for (const key of symbol ? ["@@observable", symbol] : ["@@observable"])
     source[key] = () => source;
 
-  return <yugaType.Source<T, T>>(<unknown>source);
+  return <typeof source & yugaType.Source<T, T>>source;
 };
 
 /**
@@ -621,7 +622,9 @@ function self(this: yugaType.Yuga) {
  * Gives the `Recurrence` prototype `observe`, taken from a rule `make` creates.
  */
 const wire = (make: (input: string) => object) => {
-  (<{ observe?: unknown }>Object.getPrototypeOf(make("FREQ=DAILY"))).observe ??= observe;
+  // NOTE: The type of the rules' `observe` (`yugaType.Recurrence`) is bound to the addons installed,
+  // not to this implementation (`typeof observe`), so the prototype is typed by the implementation.
+  (<{ observe?: typeof observe }>Object.getPrototypeOf(make("FREQ=DAILY"))).observe ??= observe;
 };
 
 /**
@@ -715,7 +718,7 @@ export const observable: Addon<undefined, Id> = defineAddon<undefined, Id>(
       return source;
     };
 
-    const target = <{ recurrence?: (input: string) => object }>(<unknown>yuga);
+    const target = <Partial<Pick<yugaType.Factory<"recurrence">, "recurrence">>>yuga;
 
     if (target.recurrence) wire(target.recurrence);
     else

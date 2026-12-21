@@ -822,7 +822,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
   (__, Yuga, factory) => {
     // NOTE: The duration addon's part of the factory, when it is installed (in either order).
     const durations = (): Partial<yugaType.Factory<"duration">> =>
-      <Partial<yugaType.Factory<"duration">>>(<unknown>factory);
+      <Partial<yugaType.Factory<"duration">>>factory;
     const frequencies = <const>[
       "yearly",
       "monthly",
@@ -878,18 +878,20 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       ms: 1,
     };
 
+    type DurationOption = NonNullable<yugaType.RecurrenceOptions["duration"]>;
+
     /**
      * The nominal days and the total milliseconds of a duration: a duration of the duration addon
      * (its `$n` and `$ms`), a number of milliseconds, an ISO 8601 string or an object of parts
      * (with or without the addon). `NaN` for anything else, and for years and months.
      */
-    const split = (input: unknown): [number, number] => {
+    const split = (input: DurationOption): [number, number] => {
       if (typeof input === "number") return [0, input];
 
       if (typeof input === "string") return readDuration(input) ?? [NaN, NaN];
 
       if (durations().isDuration?.(input)) {
-        const { $n, $ms } = <{ $n: number; $ms: number }>(<unknown>input);
+        const { $n, $ms } = <typeof input & { $n: number; $ms: number }>input;
 
         return [$n, $ms];
       }
@@ -922,7 +924,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
      *
      * @throws { RangeError } When it is none of them, the constructor catches it.
      */
-    const durationOf = (input: unknown): string => {
+    const durationOf = (input: DurationOption): string => {
       const [days, total] = split(input);
       // NOTE: A rounding error of a fraction of a millisecond isn't one.
       let ms = total - days * 864e5;
@@ -1870,7 +1872,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       const nth = object ? item.nth : undefined;
 
       if (
-        !weekdays.includes(<never>name) ||
+        !weekdays.includes(name) ||
         (nth !== undefined && (!Number.isInteger(nth) || !nth || mathAbs(nth) > 53)) ||
         // NOTE: An unknown key, such as the old `n`, is an invalid rule, not every weekday.
         (object && Object.keys(item).some((key) => key !== "weekday" && key !== "nth"))
@@ -2019,7 +2021,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       // NOTE: Not read through a `TypeError` (caught, slow to make) when there are no options.
       const { frequency } = input ?? {};
       const name = typeof frequency === "string" ? frequency.toLowerCase() : "";
-      let f = frequencies.indexOf(<never>name);
+      let f = frequencies.indexOf(<(typeof frequencies)[number]>name);
 
       if (f < 0) f = frequencyUnits.indexOf(<string>factory.$.unit(<string>frequency));
       if (f < 0) fail();
@@ -2075,6 +2077,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       options.skip = calendar && skip ? <yugaType.RecurrenceSkip>skip : "omit";
 
       for (const [key, , min, max, signed] of lists) {
+        // NOTE: `never`, a write through a union of keys needs the intersection of their types.
         options[key] = <never>(key === "byDay"
           ? // NOTE: An empty list is no list, as with the other keys.
             [input.byDay ?? []].flat().length
@@ -2211,13 +2214,13 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
           // unless it can't be read (a revoked proxy, a trap that throws).
           try {
             // NOTE: The keys and the prototype are read, not the options (a getter stays unread).
-            this.options = <never>(
+            this.options = <yugaType.RecurrenceRule<Id>>(
               (Reflect.ownKeys(input).length >= 0 && Reflect.get(input, "constructor") !== null
                 ? input
                 : /* v8 ignore next -- @preserve */ {})
             );
           } catch {
-            this.options = <never>{};
+            this.options = <yugaType.RecurrenceRule<Id>>{};
           }
         }
       }
@@ -2226,7 +2229,9 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         const text = this.$r && this.$u ? this.options.duration! : null;
 
         // NOTE: Checked at the read, not when installed, so the order of the addons doesn't matter.
-        return <never>(text && durations().duration ? durations().duration!(text) : text);
+        return <yugaType.Recurrence<Id>["duration"]>(
+          (text && durations().duration ? durations().duration!(text) : text)
+        );
       }
 
       isValid(): this is yugaType.Recurrence.Valid<Id> {
@@ -2266,19 +2271,23 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       }
 
       // NOTE: The types of `from` and `to` are open for the interval addon's range.
-      between(from: unknown, to?: unknown, inclusive?: boolean): yugaType.Yuga<Id>[] {
+      between(
+        from: yugaType.Parsable<Id>,
+        to?: yugaType.Parsable<Id>,
+        inclusive?: boolean
+      ): yugaType.Yuga<Id>[] {
         return this.$b(from, to, !!inclusive, !!inclusive);
       }
 
       // NOTE: For the interval addon (see `wire` in it), which reads an interval as the range of
       // `between` (its start in, its end out) and adds `intervals`.
       $b(
-        from: unknown,
-        to: unknown,
+        from: yugaType.Parsable<Id>,
+        to: yugaType.Parsable<Id> | undefined,
         startIncluded: boolean,
         endIncluded: boolean
       ): yugaType.Yuga<Id>[] {
-        const start = factory.$.epoch(<yugaType.Parsable<Id>>from);
+        const start = factory.$.epoch(from);
         const end = factory.$.epoch(<yugaType.Parsable<Id>>to);
         const result: yugaType.Yuga<Id>[] = [];
 
@@ -2497,7 +2506,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
     // NOTE: How `console.log` and `util.inspect` print rules in Node.js (`Recurrence<DTSTART:…
     // RRULE:FREQ=DAILY>`, its RFC 5545 text), assigned here since the key isn't a `unique symbol`
     // TypeScript can declare.
-    (<Record<symbol, unknown>>(<unknown>Recurrence.prototype))[
+    (<Recurrence & Record<symbol, unknown>>Recurrence.prototype)[
       Symbol.for("nodejs.util.inspect.custom")
     ] = function (this: Recurrence) {
       return `Recurrence<${this.toString()}>`;
@@ -2519,7 +2528,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       const weekStart = weekdays.indexOf(options.weekStart);
       const dates = !byWeekNumber && !byYearDay && !byMonthDay && !byDay;
       // NOTE: The options as they are (`interval`, `count`, the parts…), and in numbers.
-      const rule = <Compiled>(<unknown>{
+      const rule = <Compiled>(<Partial<Compiled>>{
         ...options,
         f,
         zone: start.$z,
@@ -4134,11 +4143,11 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       options["except"] = read("EXDATE");
       if (until !== undefined) options["until"] = readDate(until, zone, true);
 
-      return <yugaType.RecurrenceOptions>(<unknown>options);
+      return <typeof options & yugaType.RecurrenceOptions>options;
     };
 
-    // NOTE: `$p` is for the interval addon, which adds to the rules when it is installed second. `$e` is for
-    // `recurrenceConflicts`: what it reads from the engine.
+    // NOTE: `$p` is for the interval addon, which adds to the rules when it is installed second.
+    // `$e` is for `recurrenceConflicts`, which reads the engine from it.
     factory.recurrence = Object.assign(
       (
         input: string | yugaType.RecurrenceOptions,
@@ -4148,6 +4157,9 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       {
         $p: Recurrence.prototype,
         $x: hooks,
+        // NOTE: The engine's functions take the class, while `Engine` types the rule as the members it
+        // shares with `recurrenceConflicts`: a function of the class is no function of that, because
+        // the parameters differ.
         $e: <Engine>(
           (<unknown>[
             Recurrence,
@@ -4183,8 +4195,9 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         return false;
       }
     };
+    // NOTE: `$w` is the interval addon's private hook, declared by no type.
     (<{ interval?: { $w?: (rule: object, factory: yugaType.Factory<Id>) => void } }>(
-      (<unknown>factory)
+      factory
     )).interval?.$w?.(Recurrence.prototype, factory);
   },
   [zoneNames, bounds, format, setters]

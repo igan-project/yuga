@@ -2,6 +2,7 @@ import { defineAddon, type yuga as yugaType, type Addon } from "yugajs";
 import { diff } from "yugajs/addons/diff";
 import { format as formatAddon } from "yugajs/addons/format";
 import { setters } from "yugajs/addons/setters";
+import type { Writable } from "../../internal.js";
 import { dayOf, isoOf } from "./days.js";
 
 type Instance = yugaType.Yuga;
@@ -228,11 +229,13 @@ const monthOf = (p: Params, day: number): number => {
  * The shifts, checked, `undefined` for any that isn't valid (and for anything that isn't an object
  * of them).
  */
-const read = (shifts: unknown): Params | undefined => {
+const read = <M extends number, W extends number>(
+  shifts: yugaType.Shifts<M, W> | undefined
+): Params | undefined => {
   try {
     if (typeof shifts !== "object" || shifts === null || Array.isArray(shifts)) return undefined;
 
-    const { year, month, day, week, ...rest } = <Record<string, unknown>>shifts;
+    const { year, month, day, week, ...rest } = shifts;
 
     if (Object.keys(rest).length) return undefined;
 
@@ -300,7 +303,7 @@ const read = (shifts: unknown): Params | undefined => {
  */
 const cache = new Map<string, Params | undefined>();
 
-const paramsOf = (id: unknown): Params | undefined => {
+const paramsOf = (id: string): Params | undefined => {
   if (typeof id !== "string" || !id.startsWith(PREFIX)) return undefined;
 
   let params = cache.get(id);
@@ -321,8 +324,6 @@ const paramsOf = (id: unknown): Params | undefined => {
   return params;
 };
 
-type Writable = { $c?: number[]; $e: number; $k: string };
-
 /**
  * The index of the shifted month in the fields of an instance, the month index of the calendar
  * month it starts in is `% 12`.
@@ -332,7 +333,7 @@ const MONTH = 14;
 /**
  * The fields of an instance, `undefined` for an invalid or a normal one.
  */
-const fieldsOf = (instance: Instance): number[] => (<Writable>(<unknown>instance)).$c!;
+const fieldsOf = (instance: Instance): number[] => (<Writable>instance).$c!;
 
 /**
  * The shifts and the fields of a shifted instance.
@@ -380,7 +381,7 @@ export const shift: Addon<undefined, Id> = defineAddon<undefined, Id>(
         | "format",
         Function
       > & { chronology?: Function }
-    >(<unknown>prototype);
+    >prototype;
 
     daysIn = factory.$.daysInMonth;
 
@@ -449,7 +450,7 @@ export const shift: Addon<undefined, Id> = defineAddon<undefined, Id>(
      */
     const systemOffset = (epoch: number): number =>
       factory.$.fromWall(
-        <never>factory.$.isoWallOf(yugaClass.create(epoch, undefined, undefined, "iso8601")),
+        factory.$.isoWallOf(yugaClass.create(epoch, undefined, undefined, "iso8601")),
         "UTC"
       ) - epoch;
 
@@ -522,7 +523,7 @@ export const shift: Addon<undefined, Id> = defineAddon<undefined, Id>(
     // the shifted weekday, the ISO date of the shifted day at 10 to 12 (`isoWallOf`, the date the ISO
     // week and the days read) and the shifted month at 14, its calendar month at 13.
     hook("fields", (previous) => (instance, config) => {
-      const writable = <Writable>(<unknown>instance);
+      const writable = <Writable>instance;
 
       if (config) {
         const result = previous(instance, config);
@@ -751,7 +752,11 @@ export const shift: Addon<undefined, Id> = defineAddon<undefined, Id>(
     for (const name of <const>["add", "subtract"]) {
       const original = inherited(name);
 
-      proto[name] = function (this: Instance, value: unknown, unit?: string) {
+      proto[name] = function (
+        this: Instance,
+        value: number | yugaType.DurationInput<Id>,
+        unit?: yugaType.Unit
+      ) {
         const p = valid(this);
         const short = typeof value === "object" ? null : factory.$.unit(<string>unit);
 
@@ -784,9 +789,14 @@ export const shift: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
     const inheritedDiff = inherited("diff");
 
-    proto.diff = function (this: Instance, that: unknown, unit: unknown, options: unknown) {
+    proto.diff = function (
+      this: Instance,
+      that: yugaType.Parsable<Id>,
+      unit?: yugaType.Unit,
+      options?: boolean | yugaType.DiffOptions
+    ) {
       // NOTE: The exact difference counts the calendar's periods (the ISO ones).
-      let exact: unknown;
+      let exact: boolean | undefined;
 
       // NOTE: Options that can't be read (a revoked proxy, a trap that throws) are ignored.
       try {
@@ -794,13 +804,15 @@ export const shift: Addon<undefined, Id> = defineAddon<undefined, Id>(
           valid(this) &&
           options &&
           typeof options === "object" &&
-          (<{ exact?: boolean }>options).exact;
+          (<yugaType.DiffOptions>options).exact;
       } catch {
         // NOTE: Not exact.
       }
 
       return exact
-        ? (<Shifted>this).unshift().diff(<never>that, <never>unit, <never>options)
+        ? (<Shifted>this)
+            .unshift()
+            .diff(<yugaType.Parsable<Id>>that, <yugaType.Unit>unit, <boolean>options)
         : inheritedDiff.f.call(this, that, unit, options);
     };
 
@@ -823,7 +835,7 @@ export const shift: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
       proto[name] = function (this: Instance, template?: string) {
         return valid(this) && !(name === "format" && typeof template === "string" && template)
-          ? (<Record<string, Function>>(<unknown>(<Shifted>this).unshift()))[name]!()
+          ? (<Shifted>this).unshift()[name]()
           : original.f.call(this, template);
       };
     }
@@ -843,8 +855,12 @@ export const shift: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
     const locale = inherited("locale");
 
-    proto.locale = function (this: Instance, ...args: unknown[]) {
-      const result = locale.f.apply(this, args);
+    proto.locale = function (
+      this: Instance,
+      preset?: string | yugaType.Locale,
+      object?: yugaType.Locale
+    ) {
+      const result = locale.f.call(this, <string>preset, object);
 
       return paramsOf(this.$k) && typeof result === "object" && result.$k !== this.$k
         ? invalid(this)
@@ -865,7 +881,7 @@ export const shift: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
       // NOTE: Without the hooks installed (a calendar hook of another addon replaced them) the
       // fields would be the real ones, which isn't a shifted instance.
-      return !p || !iso || !result.$v || <number>(<Writable>(<unknown>result)).$c?.length > 10
+      return !p || !iso || !result.$v || <number>(<Writable>(<yugaType.Yuga>result)).$c?.length > 10
         ? result
         : <Shifted>invalid(result);
     };

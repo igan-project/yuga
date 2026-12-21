@@ -38,10 +38,12 @@ declare module "yugajs" {
   }
 }
 
+type Args = (yugaType.Parsable<"minMax"> | yugaType.Parsable<"minMax">[])[];
+
 /**
  * The arguments as a list, spread or a single array.
  */
-const listOf = (args: unknown[]) => {
+const listOf = (args: Args) => {
   try {
     return <yugaType.Parsable<"minMax">[]>(
       (args.length === 1 && Array.isArray(args[0]) ? args[0] : args)
@@ -60,7 +62,7 @@ export const minMax: Addon<undefined, "minMax"> = defineAddon<undefined, "minMax
     // NOTE: An instance of another factory is copied into this one, the result belongs to it.
     const instanceOf = (item: yugaType.Parsable<"minMax">) => {
       try {
-        if (item instanceof Class) return <yugaType.Yuga<"minMax">>(<unknown>item);
+        if (item instanceof Class) return <yugaType.Yuga<"minMax">>item;
       } catch {
         // NOTE: An item that can't be read (a revoked proxy) is invalid, `yuga` says so.
       }
@@ -74,7 +76,7 @@ export const minMax: Addon<undefined, "minMax"> = defineAddon<undefined, "minMax
      *
      * NOTE: perf, one loop that converts lazily; a strict comparison keeps the first one on ties.
      */
-    const extreme = (args: unknown[], sign: 1 | -1) => {
+    const extreme = (args: Args, sign: 1 | -1) => {
       let result: yugaType.Yuga<"minMax"> | null = null;
       let invalid: yugaType.Yuga<"minMax"> | undefined;
 
@@ -97,11 +99,11 @@ export const minMax: Addon<undefined, "minMax"> = defineAddon<undefined, "minMax
       return invalid ?? result;
     };
 
-    yuga.min = (...args: unknown[]) => extreme(args, -1);
+    yuga.min = (...args: Args) => extreme(args, -1);
 
-    yuga.max = (...args: unknown[]) => extreme(args, 1);
+    yuga.max = (...args: Args) => extreme(args, 1);
 
-    yuga.median = (...args: unknown[]) => {
+    yuga.median = (...args: Args) => {
       let instances: yugaType.Yuga<"minMax">[];
 
       try {

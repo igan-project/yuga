@@ -102,8 +102,7 @@ const wallBoundsOf = (
 const dateBoundsOf = (instance: yuga.Yuga, size: number): [number, number] => {
   const floor = Math.floor((instance.$e + fieldsOf(instance)[8]! * 1e3) / size) * size;
   // NOTE: The fields of UTC are the wall clock as it is.
-  const epochOf = (wall: number) =>
-    fromWall(<Wall>(<unknown>fieldsAt(wall, "UTC")), undefined, instance);
+  const epochOf = (wall: number) => fromWall(<Wall>fieldsAt(wall, "UTC"), undefined, instance);
 
   return [epochOf(floor), epochOf(floor + size) - 1];
 };

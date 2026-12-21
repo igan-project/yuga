@@ -117,8 +117,8 @@ export const parseFormat: Addon<undefined, Id> = defineAddon<undefined, Id>(
   (_, __, yuga) => {
     yuga.parseFormat = (input, options) => {
       // NOTE: `null` options are none, and text that isn't a string or a number is empty.
-      let preferredOrder: unknown;
-      let locale: unknown;
+      let preferredOrder: "MDY" | "DMY" | "YMD" | undefined;
+      let locale: string | yugaType.Locale | undefined;
 
       // NOTE: Options that can't be read (a revoked proxy, a getter that throws) are none.
       try {

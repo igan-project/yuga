@@ -336,7 +336,7 @@ const at = ({ $z, $l, $k, constructor }: yugaType.Yuga<Id>, epoch: number): yuga
  * The instance in a factory: one of its own is kept, an instance of another factory (or anything
  * else) is moved into it, so what an interval stores always belongs to the factory that made it.
  */
-const instanceOf = (value: unknown, factory: Factory): yugaType.Yuga<Id> =>
+const instanceOf = (value: yugaType.Parsable<Id>, factory: Factory): yugaType.Yuga<Id> =>
   factory.isYuga(value) && factoryOf(<yugaType.Yuga<Id>>value) === factory
     ? <yugaType.Yuga<Id>>value
     : factory(<yugaType.Parsable<Id>>value);
@@ -345,16 +345,21 @@ const instanceOf = (value: unknown, factory: Factory): yugaType.Yuga<Id> =>
  * A method called through the prototype of the instance, so an `observable` instance the caller
  * passed in isn't notified of values it never asked for.
  */
-const through = (instance: yugaType.Yuga<Id>, key: string, ...args: unknown[]): yugaType.Yuga<Id> =>
+const through = (instance: yugaType.Yuga<Id>, key: string, ...args: Arg[]): yugaType.Yuga<Id> =>
   Object.getPrototypeOf(instance)[key].apply(instance, args);
 
 /**
  * A method that moves an instance, called on a copy of it: the methods the prototype's own calls
  * use on `this` (a duration's `add` reads and moves the instance) would notify a subscribed one.
  */
-const moved = (instance: yugaType.Yuga<Id>, key: string, ...args: unknown[]): yugaType.Yuga<Id> =>
+const moved = (instance: yugaType.Yuga<Id>, key: string, ...args: Arg[]): yugaType.Yuga<Id> =>
   // NOTE: perf, only a subscribed instance has the method of its own (wrapped): the rest needs no copy.
   through(Object.hasOwn(instance, key) ? through(instance, "clone") : instance, key, ...args);
+
+/**
+ * What `through` and `moved` pass on to the methods they call.
+ */
+type Arg = number | string | boolean | yugaType.Locale | yugaType.Duration<Id> | undefined;
 
 const day = 864e5;
 
@@ -440,7 +445,7 @@ const isInterval = (value: unknown): value is Interval => {
  * An interval of any value `yuga.interval(value)` reads (an ISO 8601 string, a parsable up to
  * now…), so the methods that take another interval never fail on one.
  */
-const intervalOf = (value: unknown, factory: Factory): Interval =>
+const intervalOf = (value: Interval, factory: Factory): Interval =>
   isInterval(value)
     ? // NOTE: An interval of another factory is moved into this one, what it makes belongs to it.
       factoryOf(value.start) === factory
@@ -451,7 +456,7 @@ const intervalOf = (value: unknown, factory: Factory): Interval =>
 /**
  * The intervals of a list (see `intervalOf`), none for anything else.
  */
-const listOf = (values: unknown, factory: Factory): Interval[] => {
+const listOf = (values: readonly Interval[], factory: Factory): Interval[] => {
   try {
     return Array.isArray(values) ? values.map((value) => intervalOf(value, factory)) : [];
   } catch {
@@ -463,7 +468,10 @@ const listOf = (values: unknown, factory: Factory): Interval[] => {
 /**
  * What a function gives for an end, `NaN` (an invalid end) when it throws.
  */
-const called = (fn: Function, end: unknown): unknown => {
+const called = (
+  fn: (end: yugaType.Yuga<Id>) => yugaType.Parsable<Id>,
+  end: yugaType.Yuga<Id>
+): yugaType.Parsable<Id> => {
   try {
     return fn(end);
   } catch {
@@ -494,7 +502,7 @@ const lengths: Parts = {
  * milliseconds, and so would `yuga.duration(number)` (a month would be 30.4 days).
  */
 const partsOf = (
-  value: unknown,
+  value: yugaType.DurationInput<Id> | undefined,
   unit: yugaType.Unit | undefined,
   factory: Factory
 ): Parts | undefined => {
@@ -518,7 +526,7 @@ const partsOf = (
   // NOTE: `NaN` is the only value not equal to itself. The raw parts of the duration addon
   // (`yuga.Duration` doesn't expose them). A proxy of a duration that can't be read is none.
   try {
-    return +span === +span ? (<{ $d: Parts }>(<unknown>span)).$d : undefined;
+    return +span === +span ? (<{ $d?: Parts }>span).$d : undefined;
   } catch {
     return;
   }
@@ -560,7 +568,12 @@ const shift = (
 /**
  * The interval of an end and the other two (any of them `undefined`), see `IntervalObject`.
  */
-const fromParts = (factory: Factory, start: unknown, end: unknown, span?: unknown): Interval => {
+const fromParts = (
+  factory: Factory,
+  start: yugaType.Parsable<Id> | undefined,
+  end: yugaType.Parsable<Id> | undefined,
+  span?: yugaType.DurationInput<Id>
+): Interval => {
   if (start === undefined) {
     // NOTE: A duration alone is invalid (`yuga(undefined)` would be now).
     const last = instanceOf(end ?? null, factory);
@@ -823,7 +836,7 @@ class Interval {
       .filter((part) => part !== null);
   }
 
-  splitBy(value: unknown, unit?: yugaType.Unit): Interval[] {
+  splitBy(value: number | yugaType.DurationInput<Id>, unit?: yugaType.Unit): Interval[] {
     const points: yugaType.Yuga<Id>[] = [];
 
     // NOTE: None past `maxParts`, the steps after it aren't taken.
@@ -864,7 +877,10 @@ class Interval {
       : [];
   }
 
-  *iterate(value: unknown, unit?: yugaType.Unit): Generator<yugaType.Yuga<Id>, void> {
+  *iterate(
+    value: number | yugaType.DurationInput<Id>,
+    unit?: yugaType.Unit
+  ): Generator<yugaType.Yuga<Id>, void> {
     const { start } = this;
     const end = this.end.$e;
     const parts = partsOf(value, unit, factoryOf(start));
@@ -909,7 +925,9 @@ class Interval {
       : this.iterate(0);
   }
 
-  withStart(value: unknown): Interval {
+  withStart(
+    value: yugaType.Parsable<Id> | ((start: yugaType.Yuga<Id>) => yugaType.Parsable<Id>)
+  ): Interval {
     return new Interval(
       instanceOf(
         typeof value === "function" ? called(value, this.start) : value,
@@ -919,7 +937,9 @@ class Interval {
     );
   }
 
-  withEnd(value: unknown): Interval {
+  withEnd(
+    value: yugaType.Parsable<Id> | ((start: yugaType.Yuga<Id>) => yugaType.Parsable<Id>)
+  ): Interval {
     return new Interval(
       this.start,
       instanceOf(
@@ -1036,7 +1056,7 @@ const isoOf = (end: yugaType.Yuga<Id>): string =>
 // (`Interval<2024-05-15T10:20:00.000-04:00/2024-05-16T10:20:00.000-04:00 America/New_York>`),
 // assigned here since the key isn't a `unique symbol` TypeScript can declare. The ends have their
 // offsets where `toString` has UTC, and share the start's time zone.
-(<Record<symbol, unknown>>(<unknown>Interval.prototype))[Symbol.for("nodejs.util.inspect.custom")] =
+(<Interval & Record<symbol, unknown>>Interval.prototype)[Symbol.for("nodejs.util.inspect.custom")] =
   function (this: Interval) {
     const { start, end } = this;
 
@@ -1164,36 +1184,59 @@ const xor = (factory: Factory, intervals: readonly Interval[]): Interval[] => {
 /**
  * The dates and the `inclusive` of a range of a rule: an interval is its start and end.
  */
-const rangeOf = (a: unknown, b: unknown, c: unknown): [unknown, unknown, unknown] =>
-  isInterval(a) ? [a.start, a.end, b] : [a, b, c];
+const rangeOf = (
+  a: yugaType.Parsable<Id> | Interval,
+  b: yugaType.Parsable<Id> | boolean | undefined,
+  c: boolean | undefined
+): [yugaType.Parsable<Id>, yugaType.Parsable<Id>, boolean | undefined] =>
+  isInterval(a) ? [a.start, a.end, <boolean | undefined>b] : [a, <yugaType.Parsable<Id>>b, c];
 
 /**
  * Adds `intervals`, and an interval as the range of `between`, to the recurrence rules (their
  * prototype), whichever addon is installed second does it.
  */
-type Bounded = (a: unknown, b: unknown, start: boolean, end: boolean) => yugaType.Yuga<Id>[];
+type Bounded = (
+  a: yugaType.Parsable<Id>,
+  b: yugaType.Parsable<Id>,
+  start: boolean,
+  end: boolean
+) => yugaType.Yuga<Id>[];
 
 const wire = (rule: object, factory: Factory): void => {
   const proto = <yugaType.Recurrence<Id | "recurrence">>rule;
-  proto.between = <never>function (this: yugaType.Recurrence, a: unknown, b: unknown, c: unknown) {
-    const [from, to, inclusive] = rangeOf(a, b, c);
-    // NOTE: An interval is half-open (`contains`) unless `inclusive` is given: its start is in, its
-    // end is out.
-    const half = isInterval(a) && inclusive === undefined;
+  proto.between = <(typeof proto)["between"]>(
+    function (
+      this: yugaType.Recurrence,
+      a: yugaType.Parsable<Id> | Interval,
+      b?: yugaType.Parsable<Id> | boolean,
+      c?: boolean
+    ) {
+      const [from, to, inclusive] = rangeOf(a, b, c);
+      // NOTE: An interval is half-open (`contains`) unless `inclusive` is given: its start is in, its
+      // end is out.
+      const half = isInterval(a) && inclusive === undefined;
 
-    return (<{ $b: Bounded }>(<unknown>this)).$b(
-      from,
-      to,
-      half || !!inclusive,
-      !half && !!inclusive
-    );
-  };
-  proto.intervals = <never>(
-    function (this: yugaType.Recurrence, a: unknown, b: unknown, c: unknown) {
+      return (<yugaType.Recurrence & { $b: Bounded }>this).$b(
+        from,
+        to,
+        half || !!inclusive,
+        !half && !!inclusive
+      );
+    }
+  );
+  proto.intervals = <(typeof proto)["intervals"]>(
+    function (
+      this: yugaType.Recurrence,
+      a: yugaType.Parsable<Id> | Interval,
+      b?: yugaType.Parsable<Id> | boolean,
+      c?: boolean
+    ) {
       const [from, to, inclusive] = rangeOf(a, b, c);
       const start = factory.$.epoch(<yugaType.Parsable<Id>>from);
       const end = factory.$.epoch(<yugaType.Parsable<Id>>to);
-      const { $a: span, $u: set } = <{ $a: [number, number] | null; $u: unknown }>(<unknown>this);
+      const { $a: span, $u: set } = <
+        yugaType.Recurrence & { $a: [number, number] | null; $u: [number, number] | null }
+      >this;
       const result: Interval[] = [];
 
       // NOTE: An interval overlaps the range when it ends after its start (at or after, when
@@ -1253,21 +1296,27 @@ const wire = (rule: object, factory: Factory): void => {
 export const interval: Addon<undefined, Id> = defineAddon<undefined, Id>(
   (_, __, yuga) => {
     yuga.interval = Object.assign(
-      (start: unknown, end?: unknown): Interval => {
+      (
+        start: yugaType.Parsable<Id> | yugaType.IntervalObject<Id>,
+        end?: yugaType.Parsable<Id>
+      ): Interval => {
         // NOTE: Never a throw (a getter or a proxy trap of the value that throws), the interval is invalid.
         try {
           return end !== undefined
-            ? new Interval(instanceOf(start, yuga), instanceOf(end, yuga))
+            ? new Interval(instanceOf(<yugaType.Parsable<Id>>start, yuga), instanceOf(end, yuga))
             : typeof start === "string"
               ? fromISO(start, yuga)
               : typeof start === "object" && start && ("end" in start || "duration" in start)
                 ? fromParts(
                     yuga,
-                    (<{ start?: unknown }>start).start,
-                    (<{ end?: unknown }>start).end,
-                    (<{ duration?: unknown }>start).duration
+                    (<{ start?: yugaType.Parsable<Id> }>start).start,
+                    (<{ end?: yugaType.Parsable<Id> }>start).end,
+                    (<{ duration?: yugaType.DurationInput<Id> }>start).duration
                   )
-                : new Interval(instanceOf(start, yuga), instanceOf(end, yuga));
+                : new Interval(
+                    instanceOf(<yugaType.Parsable<Id>>start, yuga),
+                    instanceOf(end, yuga)
+                  );
         } catch {
           return new Interval(instanceOf(NaN, yuga), instanceOf(NaN, yuga));
         }
@@ -1281,7 +1330,8 @@ export const interval: Addon<undefined, Id> = defineAddon<undefined, Id>(
     );
     yuga.isInterval = (value): value is yugaType.Interval<Id> => isInterval(value);
 
-    const rule = (<{ recurrence?: { $p?: object } }>(<unknown>yuga)).recurrence?.$p;
+    // NOTE: `$p` is the recurrence addon's private hook, declared by no type.
+    const rule = (<{ recurrence?: { $p?: object } }>yuga).recurrence?.$p;
 
     if (rule) wire(rule, yuga);
   },

@@ -1,4 +1,5 @@
 import { defineAddon, type yuga as yugaType, type Addon } from "yugajs";
+import type { Writable } from "../../internal.js";
 import { locales } from "yugajs/addons/locales";
 import { setters } from "yugajs/addons/setters";
 import {
@@ -296,7 +297,11 @@ const lengthOf = (unit: string, factory: yugaType.Factory): number =>
  *
  * NOTE: perf, out of the constructor, which stays small enough to inline.
  */
-const scaled = (value: unknown, unit: string, factory: yugaType.Factory): number =>
+const scaled = (
+  value: yugaType.DurationInput | undefined,
+  unit: string,
+  factory: yugaType.Factory
+): number =>
   (typeof value === "number" ? value : factory.$.number(value)) * lengthOf(unit, factory);
 
 // oxlint-disable-next-line typescript/no-unsafe-declaration-merging
@@ -314,7 +319,12 @@ class Duration {
   // instance: it stays plain data, `structuredClone` copies it).
   declare $f: yugaType.Factory<"locales">;
 
-  constructor(input: unknown, unit: string | undefined, locale: string, factory: yugaType.Factory) {
+  constructor(
+    input: yugaType.DurationInput | undefined,
+    unit: string | undefined,
+    locale: string,
+    factory: yugaType.Factory
+  ) {
     this.$locale = locale;
 
     let nominal = 0;
@@ -581,7 +591,7 @@ const humanized = function (
 // assigned here since the key isn't a `unique symbol` TypeScript can declare. An invalid (`NaN`) or
 // infinite duration is invalid, the same as for `humanize`, where `toISOString` is `"P0D"` (Day.js's)
 // or `"PInfinityY"`.
-(<Record<symbol, unknown>>(<unknown>Duration.prototype))[Symbol.for("nodejs.util.inspect.custom")] =
+(<Duration & Record<symbol, unknown>>Duration.prototype)[Symbol.for("nodejs.util.inspect.custom")] =
   function (this: Duration) {
     return `Duration<${Number.isFinite(this.$ms) ? this.toISOString() : "Invalid Duration"}>`;
   };
@@ -651,7 +661,10 @@ const isTemporal = (value: unknown): value is Temporal.Duration => {
 /**
  * The parts of an object, an ISO 8601 string or a `Temporal.Duration`, nothing for anything else.
  */
-const partsOf = (input: unknown, factory: yugaType.Factory): Parts | undefined => {
+const partsOf = (
+  input: yugaType.DurationInput | undefined,
+  factory: yugaType.Factory
+): Parts | undefined => {
   if (isTemporal(input)) {
     return {
       y: input.years,
@@ -720,7 +733,7 @@ const part = (duration: Duration, key: string): number =>
 
 // NOTE: The getters (`hours()`) and totals (`asHours()`) come from the list of units.
 for (const [key, plural] of units) {
-  const prototype = <Record<string, unknown>>(<unknown>Duration.prototype);
+  const prototype = <Duration & Record<string, unknown>>Duration.prototype;
 
   prototype[plural] = function (this: Duration) {
     return part(this, key);
@@ -769,7 +782,7 @@ const moveDate = (
     if (!days && !years !== !months)
       return years ? instance.add(years, "y") : instance.add(months, "M");
 
-    if (<number>(<{ $c?: unknown[] }>(<unknown>instance)).$c?.length > 10) {
+    if (<number>(<Writable>(<yugaType.Yuga>instance)).$c?.length > 10) {
       const wall = instance.utc(true);
       let moved = wall.add(years, "y").add(months, "M");
 
@@ -817,8 +830,9 @@ export const duration: Addon<undefined, Id> = defineAddon<undefined, Id>(
     const Own = { Duration: class extends Duration {} }.Duration;
 
     Own.prototype.$f = yuga;
-    yuga.duration = (input, unit) => <never>new Own(input, unit, yuga.locale(), yuga);
-    yuga.isDuration = <never>isDuration;
+    yuga.duration = (input, unit) =>
+      <yugaType.Duration<Id>>new Own(input, unit, yuga.locale(), yuga);
+    yuga.isDuration = <typeof yuga.isDuration>isDuration;
 
     // NOTE: A duration of another factory is copied with its parts as this factory's own before an
     // instance moves by it, the handler is the class's (see `handlers` below).
@@ -827,7 +841,7 @@ export const duration: Addon<undefined, Id> = defineAddon<undefined, Id>(
     // them.
     // NOTE: A proxy of a duration whose parts can't be read (a trap that throws) is `NaN` too.
     // NOTE: perf, one `isDuration` and a `try` only for a duration, a number or a unit skips both.
-    const own = (value: unknown): unknown => {
+    const own = (value: yugaType.DurationInput | undefined): yugaType.DurationInput | undefined => {
       if (!isDuration(value)) return value;
 
       try {
@@ -849,11 +863,13 @@ export const duration: Addon<undefined, Id> = defineAddon<undefined, Id>(
     for (const name of ["add", "subtract"] as const) {
       const method = yuga.$.previous(name);
 
-      Class.prototype[name] = <never>(
-        function (this: yugaType.Yuga, value: unknown, unit?: unknown) {
-          return method.f.call(this, own(value), unit);
-        }
-      );
+      Class.prototype[name] = function (
+        this: yugaType.Yuga,
+        value: yugaType.DurationInput | undefined,
+        unit?: yugaType.DurationUnit
+      ) {
+        return method.f.call(this, own(value), unit);
+      };
     }
 
     /**

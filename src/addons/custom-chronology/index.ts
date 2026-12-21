@@ -1,4 +1,5 @@
 import { defineAddon, type yuga, type Addon } from "yugajs";
+import type { Writable } from "../../internal.js";
 import { chronology } from "yugajs/addons/chronology";
 import { diff } from "yugajs/addons/diff";
 import { format as formatAddon } from "yugajs/addons/format";
@@ -164,7 +165,7 @@ const read = (
 /**
  * A whole number a calendar returned, `NaN` for anything else or when it throws.
  */
-const count = (call: () => unknown): number => {
+const count = (call: () => number): number => {
   try {
     const value = <number>call();
 
@@ -241,9 +242,13 @@ export const customChronology: Addon<CustomChronologyOptions, Id> = defineAddon<
         // not alternate calendars: they are refused (any casing, ids are read case-insensitively).
         if (
           !/^(gregory|iso8601)$/i.test(id) &&
-          ["fieldsOf", "isoOf", "addMonths", "daysInMonth", "monthsInYear"].every(
-            (name) => typeof (<Record<string, unknown>>(<unknown>calendar))?.[name] === "function"
-          )
+          (<(keyof CustomChronology)[]>[
+            "fieldsOf",
+            "isoOf",
+            "addMonths",
+            "daysInMonth",
+            "monthsInYear",
+          ]).every((name) => typeof calendar?.[name] === "function")
         )
           calendars.set(id.toLowerCase(), calendar);
     } catch {
@@ -287,7 +292,7 @@ export const customChronology: Addon<CustomChronologyOptions, Id> = defineAddon<
 
       if (!calendar) return before.fields!(instance, config);
 
-      const writable = <{ $k: string; $e: number; $c?: number[]; $d?: null }>(<unknown>instance);
+      const writable = <Writable>instance;
       const parsable = config?.parsable;
 
       writable.$k = id;
@@ -568,7 +573,7 @@ export const customChronology: Addon<CustomChronologyOptions, Id> = defineAddon<
 
       if (!calendar) return before.names?.(instance, type, style, withDay, locale);
 
-      let name: unknown;
+      let name: string | undefined;
 
       try {
         const own = fieldsOf(instance, calendar);
@@ -606,8 +611,8 @@ export const customChronology: Addon<CustomChronologyOptions, Id> = defineAddon<
 
     // NOTE: Core counts years as months over 12, a calendar's years have their own months.
     prototype.diff = function (this: Instance, that, unit, how) {
-      let float: unknown;
-      let exact: unknown;
+      let float: boolean | undefined;
+      let exact: boolean | undefined;
 
       // NOTE: Options that can't be read (a revoked proxy, a trap that throws) are ignored.
       try {

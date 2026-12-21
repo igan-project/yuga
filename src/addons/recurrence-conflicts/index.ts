@@ -175,7 +175,7 @@ interface Recurrence extends Rule {
  */
 export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, Id>(
   (__, ___, factory) => {
-    const engine = <{ $p: Recurrence; $e: Engine }>(<unknown>factory.recurrence);
+    const engine = <typeof factory.recurrence & { $p: Recurrence; $e: Engine }>factory.recurrence;
     const [RuleClass, stream, endless, dateIn, readCut, clearCut, tools] = engine.$e;
     const Recurrence = <
       new (
@@ -183,7 +183,7 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
         start?: yugaType.Parsable<Id>,
         strict?: boolean
       ) => Recurrence
-    >(<unknown>RuleClass);
+    >RuleClass;
     const ascending = (a: number, b: number) => a - b;
     const margin = 2.592e8;
     // NOTE: Test hooks (`yuga.recurrence.$x`): `force` makes `conflicts` generate (the oracle of the
@@ -1145,7 +1145,7 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
         if (!proved && at > searched) return giveUp();
 
         result.conflict = true;
-        result.at = <yugaType.Yuga<Id>>(<unknown>instance);
+        result.at = <yugaType.Yuga<Id>>instance;
       }
 
       return result;
@@ -1179,7 +1179,7 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
      * A rule of this factory: a rule of another factory (its options hold the dates, a rule's class
      * is the factory's own) is made again in this one, anything else is as it is.
      */
-    const ownRule = (rule: unknown): unknown => {
+    const ownRule = (rule: yugaType.AnyRecurrence): Recurrence | yugaType.AnyRecurrence => {
       try {
         return typeof rule === "object" && rule && !isOwn(rule) && "$s" in rule
           ? new Recurrence(
@@ -1260,12 +1260,12 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
 
       for (const key of [...pairs].toSorted(ascending)) {
         const [a, b] = [list[mathFloor(key / length)]!, list[key % length]!];
-        const result = isOwn(a) ? a.conflicts(<yugaType.AnyRecurrence>(<unknown>b)) : conflictOf();
+        const result = isOwn(a) ? a.conflicts(<yugaType.AnyRecurrence>b) : conflictOf();
 
         if (result.conflict || !result.decided)
           found.push({
-            a: <yugaType.Recurrence<Id>>(<unknown>a),
-            b: <yugaType.Recurrence<Id>>(<unknown>b),
+            a: <typeof a & yugaType.Recurrence<Id>>a,
+            b: <typeof b & yugaType.Recurrence<Id>>b,
             ...result,
           });
       }
@@ -1283,27 +1283,30 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
       method: "generated",
     });
 
-    function conflicts(this: Recurrence, other: unknown): Conflict | Conflict[] {
+    function conflicts(
+      this: Recurrence,
+      other: yugaType.AnyRecurrence | readonly yugaType.AnyRecurrence[]
+    ): Conflict | Conflict[] {
       // NOTE: A list: each rule's result (`Array.from` also reads the holes of a sparse list, as
       // invalid entries). A list longer than `listCap` (a sparse one of 2^32 - 1 holes) is none.
       // NOTE: A list that can't be read (an item or an iterator that throws) is no list.
       if (isArray(other)) {
-        let rules: unknown[] | undefined;
+        let rules: yugaType.AnyRecurrence[] | undefined;
 
         try {
           if (other.length > listCap) return [];
 
-          rules = Array.from(other);
+          rules = <yugaType.AnyRecurrence[]>Array.from(other);
         } catch {
           // NOTE: Read below as a value that is no rule.
         }
 
-        if (rules) return rules.map((rule) => this.conflicts(<never>rule));
+        if (rules) return rules.map((rule) => this.conflicts(rule));
       }
 
       const result: Conflict = { conflict: false, decided: false, at: null, method: "generated" };
 
-      const peer = ownRule(other);
+      const peer = ownRule(<yugaType.AnyRecurrence>other);
 
       if (!this.$r || !isOwn(peer) || !peer.$r) return result;
 
@@ -1358,7 +1361,7 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
       while (a.at && b.at) {
         if ((a.at.$e < b.end && b.at.$e < a.end) || a.at.$e === b.at.$e) {
           result.conflict = result.decided = true;
-          result.at = <yugaType.Yuga<Id>>(<unknown>(a.at.$e > b.at.$e ? a.at : b.at));
+          result.at = <yugaType.Yuga<Id>>(a.at.$e > b.at.$e ? a.at : b.at);
 
           return result;
         }

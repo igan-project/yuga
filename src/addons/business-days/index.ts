@@ -242,8 +242,8 @@ export const businessDays: Addon<BusinessDaysConfig | undefined, Id> = defineAdd
           let weekend: number[];
 
           try {
-            weekend = (<{ getWeekInfo(): { weekend: number[] } }>(
-              (<unknown>new Intl.Locale(intlName(locale.name)))
+            weekend = (<Intl.Locale & { getWeekInfo(): { weekend: number[] } }>(
+              new Intl.Locale(intlName(locale.name))
             )).getWeekInfo().weekend;
           } catch {
             // NOTE: An engine without `getWeekInfo` has Saturday and Sunday (a custom locale is `en`).

@@ -491,7 +491,7 @@ export default function transform(
       .size();
 
   // `ns.default` of a namespace import or `require("dayjs").default` is the factory itself.
-  const unwrapDefault = (name: string, declaring: unknown): void => {
+  const unwrapDefault = (name: string, declaring: typeof programScope): void => {
     root
       .find(j.MemberExpression, {
         object: { type: "Identifier", name },

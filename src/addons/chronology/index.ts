@@ -1,4 +1,5 @@
 import { defineAddon, type yuga, type Addon } from "yugajs";
+import type { Writable } from "../../internal.js";
 import { locales } from "yugajs/addons/locales";
 import { format as formatAddon } from "yugajs/addons/format";
 import { dayOf, isoOf } from "./days.js";
@@ -266,7 +267,8 @@ const elapsed = (year: number): number => {
  * arithmetic a few.
  */
 const arithmetic: Record<string, Arithmetic | undefined> = {
-  // NOTE: Own ids only (`valueOf` is a registered calendar's id too).
+  // NOTE: Own ids only (`valueOf` is a registered calendar's id too). `never` because the checker
+  // doesn't read `__proto__: null` in a typed literal as the null prototype.
   __proto__: <never>null,
   japanese: gregorian(0),
   buddhist: gregorian(543),
@@ -630,7 +632,7 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
      * Temporal's id of a calendar (`"islamicc"` is `"islamic-civil"`), `""` for an unknown one (or
      * anything but a string, where Temporal throws). Unknown ids aren't kept.
      */
-    const canonical = (id: unknown): string => {
+    const canonical = (id: string | undefined): string => {
       try {
         // NOTE: perf, nothing (most configs) isn't looked up, Temporal throws for it.
         return id
@@ -653,11 +655,12 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
      * Temporal's id of the calendar of a locale tag (see `CA`), `""` for none or an unknown one
      * (`Intl` ignores those).
      */
-    const tagged = (tag: unknown): string => {
+    const tagged = (tag: string | yuga.Locale | undefined): string => {
       const keys = typeof tag === "string" && U.exec(tag.toLowerCase());
 
       // NOTE: perf, a name without a calendar isn't looked up.
-      return canonical(keys && !keys[1] && CA.exec(keys[0])?.[1]!.slice(1));
+      // NOTE: `false` and `null` (no tag, or one with a calendar) are none for `canonical`, like `undefined`.
+      return canonical(<string | undefined>(keys && !keys[1] && CA.exec(keys[0])?.[1]!.slice(1)));
     };
 
     /**
@@ -784,7 +787,8 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
       const { y, M } = instance;
       const calendar = rulesOf(id, y);
 
-      if (!calendar || (<{ $c: number[] }>(<unknown>instance)).$c[10]! < 1583)
+      // NOTE: `$c` is always set on an instance of a chronology.
+      if (!calendar || (<Writable>instance).$c![10]! < 1583)
         return instancePartOf(instance, locale, "month", style, withDay);
 
       const months = monthsIn(calendar, y);
@@ -853,7 +857,7 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
      * The calendar of a locale tag core resolves, `""` for the others (an unknown locale keeps the
      * locale, and the chronology too).
      */
-    const resolvedTag = (tag: unknown, object?: yuga.Locale): string => {
+    const resolvedTag = (tag: string | yuga.Locale | undefined, object?: yuga.Locale): string => {
       const id = tagged(tag);
 
       return id && resolve(<string>tag, object, true) ? id : "";
@@ -870,12 +874,12 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
     // NOTE: Called when an instance is created, with the fields of the ISO calendar built first. An
     // instance parsed from a config gets the config's chronology first.
     hooks.fields = (instance, config) => {
-      if (config) (<{ $k: string }>(<unknown>instance)).$k = chronologyOf(config);
+      if (config) (<Writable>instance).$k = chronologyOf(config);
 
       const id = idOf(instance.$k);
 
       if (id && instance.$v) {
-        const writable = <{ $c?: number[] }>(<unknown>instance);
+        const writable = <Writable>instance;
 
         // NOTE: A call builds the fields, the ISO ones (the wall clock), not a clone's cache.
         writable.$c = undefined;
@@ -1125,7 +1129,8 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
     hooks.bounds = (instance, unit, weekStart, which) => {
       const id = idOf(instance.$k);
-      const fields = (<{ $c: number[] }>(<unknown>instance)).$c;
+      // NOTE: `$c` is always set on an instance of a chronology.
+      const fields = (<Writable>instance).$c!;
       const { y, M } = instance;
       const calendar = rulesOf(id, y);
       let start: number | undefined;
@@ -1207,7 +1212,7 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
             this.$z,
             this.$l,
             canonical(id) || this.$k,
-            (<{ $d?: Temporal.ZonedDateTime | null }>(<unknown>this)).$d
+            (<Writable>(<yuga.Yuga>this)).$d
           );
     } as yuga.Yuga<Id>["chronology"];
 
@@ -1278,7 +1283,7 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
       const method = previous(name);
 
       // NOTE: Only `format` takes an argument, a template (one that isn't a string is the default).
-      prototype[name] = <never>function (this: Instance, template?: string) {
+      prototype[name] = function (this: Instance, template?: string) {
         const own = name === "format" && typeof template === "string" ? template : "";
 
         return idOf(this.$k) && !own

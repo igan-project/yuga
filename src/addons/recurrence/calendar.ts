@@ -73,7 +73,8 @@ const keep = (owner: object, id: string, build: () => Calendar): Calendar => {
   return calendar;
 };
 
-const PlainDate = () => (<{ Temporal: typeof Temporal }>(<unknown>globalThis)).Temporal.PlainDate;
+// NOTE: `globalThis.Temporal` is read when called (a polyfill may arrive later), no type declares it.
+const PlainDate = () => (<{ Temporal: typeof Temporal }>globalThis).Temporal.PlainDate;
 
 const dayOf = (instance: yugaType.Yuga) => Math.floor(instance.$e / 864e5);
 
@@ -86,7 +87,7 @@ const dayOf = (instance: yugaType.Yuga) => Math.floor(instance.$e / 864e5);
  * the one behind `year()`, `month()` and `startOf()`.
  */
 export const calendarOf = (
-  id: unknown,
+  id: string | undefined,
   Yuga: yugaType.YugaClass,
   daysInMonth: (year: number, month: number) => number
 ): Calendar | undefined => {
@@ -100,14 +101,14 @@ export const calendarOf = (
 
   const make = (day: number, chronology: string) =>
     <yugaType.Yuga<"chronology" | "bounds" | "setters">>(
-      (<unknown>Yuga.create(day * 864e5 + 432e5, "UTC", "en", <never>chronology))
+      Yuga.create(day * 864e5 + 432e5, "UTC", "en", chronology)
     );
   // NOTE: The `chronology` method (the addon's) validates the id, `create` takes any. Without
   // the addon, or for an unknown id, the instance stays in the ISO calendar.
   const probe = make(0, "iso8601");
   const canonical =
     typeof probe.chronology === "function"
-      ? String(probe.chronology(<never>name).chronology())
+      ? String(probe.chronology(<yugaType.Chronology>name).chronology())
       : "";
 
   if (!canonical || canonical === "iso8601") return undefined;
@@ -189,11 +190,9 @@ export const calendarOf = (
         // NOTE: A day of the year, then its first day (the instances don't throw, an invalid one is
         // `NaN`).
         const first = <yugaType.Yuga<"chronology" | "bounds" | "setters">>(
-          (<unknown>at(1e4).year(year).startOf("year"))
+          at(1e4).year(year).startOf("year")
         );
-        const end = <yugaType.Yuga<"chronology" | "bounds" | "setters">>(
-          (<unknown>first.endOf("year"))
-        );
+        const end = <yugaType.Yuga<"chronology" | "bounds" | "setters">>first.endOf("year");
         const from = dayOf(first);
         const to = dayOf(end) + 1;
         const months: CalendarMonth[] = [];

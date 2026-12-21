@@ -91,7 +91,7 @@ let isEarlyWarned = false;
 type Class = typeof Yuga;
 
 interface Entry {
-  readonly fn: (yugaClass: Class, yugaFactory: yuga.Factory) => unknown;
+  readonly fn: (yugaClass: Class, yugaFactory: yuga.Factory) => void;
   /**
    * Reported once, a function that throws for every factory isn't a flood.
    */
@@ -188,11 +188,11 @@ export const augment: Addon<undefined, "augment"> = defineAddon<undefined, "augm
   (_, Class, factory) => {
     // NOTE: A factory made by `with` is a subclass of core's own class, whichever factory it is
     // installed on, and core's class holds the root factory.
-    const core = <Class>(<unknown>Object.getPrototypeOf(Class));
+    const core = <Class>Object.getPrototypeOf(Class);
 
     onFactory.f = register;
 
-    factory.augment = (...args: unknown[]): void => {
+    factory.augment = (...args: (yuga.Augmenter | yuga.AugmentOptions)[]): void => {
       // NOTE: Development only, and never a throw: `process.env.NODE_ENV` is written the way
       // bundlers replace it (the same as `fromIntl`'s warning), a runtime without `process` has no
       // warning, and a production bundle has no code of any warning left. `warn` is taken apart so

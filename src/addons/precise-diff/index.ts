@@ -352,11 +352,9 @@ export const preciseDiff: Addon<undefined, "preciseDiff" | "duration" | "locales
         }
       };
 
-      prototype.preciseDiff = function (
-        this: yuga.Yuga,
-        other: yuga.Parsable,
-        options?: yuga.PreciseDiffOptions | true
-      ): never {
+      prototype.preciseDiff = <
+        yuga.Yuga<"preciseDiff" | "duration" | "locales" | "setters">["preciseDiff"]
+      >function (this: yuga.Yuga, other: yuga.Parsable, options?: yuga.PreciseDiffOptions | true) {
         // NOTE: `other` is moved into the time zone of the instance, so one path counts both (a fold
         // day is 24 hours and the rest in Temporal's `until`, and a day in its rounding, the same
         // instants must not differ by the time zone `other` was made in).
@@ -374,9 +372,9 @@ export const preciseDiff: Addon<undefined, "preciseDiff" | "duration" | "locales
             span = until(this, that, {});
           }
 
-          // NOTE: `never` for both overloads. In the instance's locale, set as is (`locale()` would
-          // rebalance the parts from the milliseconds).
-          return <never>Object.assign(
+          // NOTE: The duration is in the instance's locale, set as is, because `locale()` would
+          // rebalance the parts from the milliseconds.
+          return Object.assign(
             factory.duration(
               Array.isArray(span)
                 ? {
@@ -418,7 +416,7 @@ export const preciseDiff: Addon<undefined, "preciseDiff" | "duration" | "locales
         const [years = NaN, months = NaN, , days = NaN, hours = NaN, minutes = NaN, seconds = NaN] =
           span;
 
-        return <never>{
+        return {
           years,
           months,
           days,

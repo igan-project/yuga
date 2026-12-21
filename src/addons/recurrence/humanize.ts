@@ -51,7 +51,7 @@ export const weekdayNames = <const>[
 const maxTimes = 100;
 
 // NOTE: A locale that throws (a custom `every`, `ordinal` or names) is English for that part.
-const named = (name: unknown): string => {
+const named = (name: string | undefined): string => {
   if (typeof name !== "string" || !name) throw new TypeError("no name");
 
   return name;
@@ -86,7 +86,7 @@ export const humanize = (
     () => {
       for (const [name, value] of Object.entries(locale.recurrence ?? {})) {
         if (typeof value === "string" || (name === "every" && typeof value === "function")) {
-          (<Record<string, unknown>>(<unknown>w))[name] = value;
+          (<typeof w & Record<string, unknown>>w)[name] = value;
         }
       }
     },
