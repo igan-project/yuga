@@ -71,6 +71,25 @@ declare module "yugajs" {
       ) => string;
 
       /**
+       * Adds a getter to the locales built out of `Intl` that reads its value once, then replaces
+       * itself with it (building formatters and `Intl.Locale`s is slow, most locales are only used
+       * for a few tokens). Returns the getters of every such locale, to define on a new one: the
+       * names of months and weekdays come with core's, `yugajs/addons/locales` adds the rest.
+       */
+      readonly lazy: (
+        key: string,
+        read: (locale: Locale) => unknown
+      ) => PropertyDescriptorMap;
+
+      /**
+       * Builds the locale of a name, set by `yugajs/addons/locales` (a registered name resolves
+       * without it): given a lowercase name and optionally a partial locale object to merge over
+       * it, returns the name to register it under (without its calendar) and the locale, or
+       * `undefined` when unknown. Never throws.
+       */
+      resolveLocale?: (name: string, partial?: object) => [name: string, locale: Locale] | undefined;
+
+      /**
        * The first day of a locale's week (0 is Sunday): its `weekStart` when it is an integer from
        * 0 to 6, otherwise 0. Addons read it rather than the locale's own (unchecked) value.
        */

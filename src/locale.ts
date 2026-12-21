@@ -22,13 +22,6 @@ const ordinal = (number: number): string => {
 export const locales: Record<string, yuga.Locale> = Object.create(Object.create(null));
 
 /**
- * CLDR's territories whose first week of the year needs 4 days (`<minDays count="4">`), two letters
- * each with no separator (matched at even offsets).
- */
-const MIN_DAYS_4 =
-  "ADANATAXBEBGCHCZDEDKEEESFIFJFOFRGBGFGGGIGPGRHUIEIMISITJELILTLUMCMQNLNOPLPTRERUSESJSKSMVA";
-
-/**
  * A part of a date as an `Intl` format writes it (the month name, the day period). With `rest`,
  * what comes after it too (Japanese's "月" in "5月"), not what comes before (Dzongkha's "སྤྱི་" is a
  * literal before the month part, that has it too).
@@ -56,9 +49,13 @@ const partOf = (
 const getters: PropertyDescriptorMap = {};
 
 /**
- * Adds a getter that reads its value once, then replaces itself with it.
+ * Adds a getter that reads its value once, then replaces itself with it (`yuga.$.lazy`). Returns the
+ * getters of every `Intl` locale, the locales addon builds them with it.
  */
-const lazy = (key: string, read: (locale: yuga.Locale) => unknown): void => {
+export const lazy = (
+  key: string,
+  read: (locale: yuga.Locale) => unknown
+): PropertyDescriptorMap => {
   getters[key] = {
     configurable: true,
     // NOTE: The names in a date (`$months`) aren't enumerable, so spreading an `Intl` locale into a
@@ -72,6 +69,8 @@ const lazy = (key: string, read: (locale: yuga.Locale) => unknown): void => {
       return value;
     },
   };
+
+  return getters;
 };
 
 /**
@@ -125,28 +124,6 @@ names.forEach(([key, type, style]) =>
 );
 
 /**
- * An `Intl.Locale` with its week (`getWeekInfo` isn't in TypeScript's library yet).
- */
-type Tag = Intl.Locale & { getWeekInfo(): { firstDay: number } };
-
-/**
- * The parts of a locale read off its `Intl.Locale`.
- */
-const parts: Record<string, (tag: Tag) => unknown> = {
-  // NOTE: Intl's `firstDay` is 1 (Monday) to 7 (Sunday), Day.js's `weekStart` is 0 (Sunday) to 6.
-  weekStart: (tag) => tag.getWeekInfo().firstDay % 7,
-  // NOTE: Day.js's `yearStart`, the days of the new year the first week needs. Intl's `minimalDays`
-  // is gone in Node.js 26, so it is CLDR's territories whose first week needs 4 days, the rest need
-  // 1.
-  yearStart: (tag) => (RegExp(`^(..)*${tag.maximize().region}`).test(MIN_DAYS_4) ? 4 : 1),
-  // NOTE: There's no `Intl` API for ordinal suffixes, only English has them.
-  ordinal: (tag) => (tag.language === "en" ? ordinal : String),
-};
-
-// NOTE: After the names, a locale's keys are in the order of `getters`.
-for (const key in parts) lazy(key, ({ name }) => parts[key]!(<Tag>new Intl.Locale(name)));
-
-/**
  * The built-in English locale, the same as Day.js's `en`: the short names are sliced off the long
  * ones (`"Jan"`, `"Sun"`, `"Su"`) and weeks start on Sunday.
  *
@@ -177,81 +154,6 @@ export const intlName = (
 };
 
 /**
- * The tags of the locales built out of `Intl`, at most 512: every valid tag is a locale,
- * private-use ones too (`en-x-u123`), an application that reads tags from its users would otherwise
- * register them without end.
- *
- * NOTE: A registered locale is never dropped, instances only keep its name (and unknown names are
- * `en`). The tags rather than a count, so a locale deleted from `locales` can be built again.
- */
-const built = new Set<string>();
-
-/**
- * Whether the first tag refused at the limit was reported, once per process.
- */
-let isWarned = false;
-
-/**
- * Builds a locale out of `Intl`, `undefined` when the tag is invalid or unsupported, and once 512
- * were built (see `built`). The first valid tag refused for that reason is reported with a
- * `console.warn`, in development only (`process.env.NODE_ENV` isn't `"production"`, bundlers
- * replace it, so production code drops the warning, and a runtime without `process` has none), it
- * has no option to turn it off.
- *
- * NOTE: Names are standalone forms (Russian's nominative "май"), plus the month names used in a
- * date where they differ (its genitive "мая", `$months` of `yuga.Locale`). There's no `Intl` API
- * for ordinal suffixes so only English has them.
- */
-const fromIntl = (name: string): yuga.Locale | undefined => {
-  if (built.size > 511 && !built.has(name)) {
-    // NOTE: Without a `typeof process` guard: bundlers replace the text `process.env.NODE_ENV` only,
-    // so in a development build of a page it's there, and anywhere else a missing `process` (or
-    // `env`) throws, which is caught: no warning, never a throw. Written as bundlers match it, a
-    // bracket access wouldn't be replaced.
-    try {
-      if (
-        // @ts-expect-error `noPropertyAccessFromIndexSignature` asks for one.
-        process.env.NODE_ENV !== "production" &&
-        !isWarned &&
-        intlName(name, Intl.DateTimeFormat) === name
-      ) {
-        // NOTE: Taken apart so the bundle has no `console.` call, the output test forbids it: this
-        // one is the warning itself, not a leftover log.
-        const { warn } = console;
-
-        isWarned = true;
-        warn(
-          `yugajs: 512 locales were already built out of Intl, so "${name}" is unknown and the locale stays as it was. Register the locales you need with yuga.locale(name, object).`
-        );
-      }
-    } catch {}
-
-    return undefined;
-  }
-
-  if (intlName(name, Intl.DateTimeFormat) !== name) return undefined;
-
-  let periods: string[] | undefined;
-
-  built.add(name);
-
-  return Object.defineProperties(
-    <yuga.Locale>{
-      name,
-      meridiem: (hour, _, isLowercase) => {
-        const period = (periods ??= ((format) =>
-          [0, 12].map((at) => partOf(format, new Date(2000, 0, 1, at), "dayPeriod")))(
-          new Intl.DateTimeFormat(name, { hour: "numeric", hour12: true })
-        ))[hour < 12 ? 0 : 1]!;
-
-        return isLowercase ? period.toLowerCase() : period.toUpperCase();
-      },
-    },
-    getters
-  );
-};
-
-/**
  * Whether an object has what `format` reads of a locale: its `months` and `weekdays`, and its
  * `ordinal`. Anything else (a number, a partial object) is an unknown locale.
  */
@@ -261,86 +163,67 @@ const isLocale = (object: unknown): object is yuga.Locale =>
   typeof (<yuga.Locale>object).ordinal === "function";
 
 /**
- * A lowercase locale tag without its calendar: every `ca` key of its `-u` extension, with or
- * without a value, and the `-u` when it had no other key (`Intl` rejects a `-u` alone).
- * `"de-u-nu-arab-ca-hebrew"` is `"de-u-nu-arab"`. The calendar of a locale is the instance's
- * chronology (`yugajs/addons/chronology` reads it with a copy of the regex of the addon), apart
- * from its language.
- *
- * NOTE: The private use part (`-x-`) matches first when it comes first, it stays as it is: its `-u`
- * isn't an extension. A `-ca` out of the `-u` extension is a region (Canada). Linear in the length
- * of the tag, no lookbehind.
+ * Whether the first locale name that isn't registered was reported, once per process.
  */
-const withoutCalendar = (tag: string): string =>
-  tag.replace(
-    /(-x-.*)|-u(-\w\w+)+/,
-    (keys, privateUse?: string) =>
-      privateUse || ((keys = keys.replace(/-ca(-\w{3,})*(?![^-])/g, "")) > "-u" ? keys : "")
-  );
-
-/**
- * A copy of a locale with the own properties of a partial one over it, without its `name`.
- *
- * NOTE: The descriptors are copied as they are, the non-configurable properties of a frozen custom
- * locale stay so.
- */
-const merge = (base: yuga.Locale, partial: object): yuga.Locale =>
-  Object.defineProperties(Object.create(Object.getPrototypeOf(base)), {
-    ...Object.getOwnPropertyDescriptors(base),
-    // NOTE: The partial's values, read here (a getter that throws registers nothing).
-    ...Object.getOwnPropertyDescriptors({ ...partial, name: base.name }),
-  });
+let isHinted = false;
 
 /**
  * Resolves a locale (Day.js's `dayjs.locale`).
  *
- * - A name resolves a registered locale, otherwise it is built out of `Intl` (any BCP 47 tag) and
- *   registered. Names are lowercase (`"en-GB"` is `"en-gb"`) and without a calendar
- *   (`"he-u-ca-hebrew"` is `"he"`, see `withoutCalendar`): the calendar is the chronology of
- *   `yugajs/addons/chronology`, ignored without it.
- * - A name with an object registers the object under that name, overriding `Intl`.
+ * - A registered name resolves its locale (names are lowercase, `"en-GB"` is `"en-gb"`), `en` is
+ *   the one registered by default. Any other name needs `resolve`, the `locales` addon
+ *   (`yugajs/addons/locales`): it builds the locale out of `Intl` (any BCP 47 tag) and registers
+ *   it. Without it an unregistered name is unknown, and in development a `console.warn` says so
+ *   once (not when `process.env.NODE_ENV` is `"production"`).
+ * - A name with a locale object registers the object under that name.
  * - A locale object registers it under its own `name`.
  * - A name with a partial object (without `months` and `weekdays` lists and an `ordinal` function)
- *   merges it over the locale of that name, registered or built out of `Intl` (`yuga.locale("fr", {
- *   recurrence })`). Anything else (a number, `null`, an array) registers nothing, and so does a
- *   partial locale object without a name to merge over.
- * - At most 512 tags are built out of `Intl`, another tag is unknown after that. The locales
- *   registered with an object aren't counted or limited, and a registered name always resolves. The
- *   first one refused logs a `console.warn` in development (not when `process.env.NODE_ENV` is
- *   `"production"`), register the locales you need with an object instead.
+ *   is merged over the locale of that name by `resolve` too (`yuga.locale("fr", { recurrence })`).
+ *   Anything else (a number, `null`, an array) registers nothing.
  *
  * Only resolves and registers (every factory shares the registry), a factory keeps its own current
  * locale (see `yuga.locale`).
  *
- * @returns The name of the resolved locale, `null` for an unknown one (an invalid or unsupported
- *   tag, or one past the 512 built out of `Intl`).
+ * @param resolve - The factory's `yuga.$.resolveLocale`.
+ * @returns The name of the resolved locale, `null` for an unknown one.
  */
-export const locale = (preset?: string | yuga.Locale, object?: yuga.Locale): string | null => {
+export const locale = (
+  preset?: string | yuga.Locale,
+  object?: yuga.Locale,
+  resolve?: yuga.Utils["resolveLocale"]
+): string | null => {
   let name: string | null = null;
 
   // NOTE: A getter or a proxy trap of an object that throws registers nothing, the same as an
   // unknown locale.
   try {
     if (typeof preset === "string") {
-      let key = preset.toLowerCase();
-      // NOTE: An object that isn't a locale is unknown, the registered one stays. A locale object is
-      // registered under its name as given (`"en-u-ca-hebrew"` isn't `"en"`), a name is looked up
-      // as given (perf, a registered name has no calendar), then without its calendar.
-      const lookup = () => locales[key] ?? locales[(key = withoutCalendar(key))] ?? fromIntl(key);
-      // NOTE: A plain object that isn't a locale is merged over the locale of the name (registered or
-      // built out of `Intl`): a copy with the base's own properties then the object's (its `name`
-      // is ignored, the name is the key), so the lazy names of an `Intl` locale keep working and
-      // nothing is chained.
-      const prototype = object && Object.getPrototypeOf(object);
-      const resolved =
-        object == null
-          ? lookup()
-          : isLocale(object)
-            ? object
-            : (prototype === Object.prototype || prototype === null) && lookup();
-      const merged = resolved && resolved !== object && object ? merge(resolved, object) : resolved;
+      const key = preset.toLowerCase();
+      // NOTE: A locale object is registered under the name as given (`"en-u-ca-hebrew"` isn't
+      // `"en"`), a registered name is found as it is. An object that isn't a locale is unknown
+      // without `resolve`, the registered locale stays.
+      const found: [string, yuga.Locale] | undefined = isLocale(object)
+        ? [key, object]
+        : object == null && locales[key]
+          ? [key, locales[key]]
+          : resolve?.(key, object);
 
-      if (merged) locales[(name = key)] = merged;
+      if (found) locales[(name = found[0])] = found[1];
+      else if (
+        !resolve &&
+        // @ts-expect-error `noPropertyAccessFromIndexSignature` asks for one.
+        process.env.NODE_ENV !== "production" &&
+        !isHinted
+      ) {
+        // NOTE: Taken apart so the bundle has no `console.` call, the output test forbids it: this
+        // one is the warning itself, not a leftover log.
+        const { warn } = console;
+
+        isHinted = true;
+        warn(
+          `yugajs: the locale "${preset}" isn't registered. Install the \`locales\` addon (\`yuga.with(locales)\`) to build locales from any BCP 47 tag, or register it with yuga.locale(name, object).`
+        );
+      }
     } else if (isLocale(preset) && typeof preset.name === "string") {
       // NOTE: Registered lowercase, the same as names, so it's found by any casing.
       locales[(name = preset.name.toLowerCase())] = preset;

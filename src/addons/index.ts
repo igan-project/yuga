@@ -28,6 +28,7 @@ export { isLeapYear } from "./is-leap-year/index.js";
 export { isToday } from "./is-today/index.js";
 export { iso } from "./iso/index.js";
 export { localeData } from "./locale-data/index.js";
+export { locales } from "./locales/index.js";
 export { localizedFormat } from "./localized-format/index.js";
 export { minMax } from "./min-max/index.js";
 export { observable } from "./observable/index.js";

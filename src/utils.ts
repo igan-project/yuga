@@ -18,7 +18,7 @@ import {
   utcNames,
   wallIndex,
 } from "./internal.js";
-import { en, intlName, locale, locales } from "./locale.js";
+import { en, intlName, lazy, locale, locales } from "./locale.js";
 import { valueOfAdd } from "./manipulate.js";
 
 /**
@@ -124,12 +124,13 @@ const uncomment = (text: string): string => {
 export const createUtils = (
   settings: Settings,
   formatToken: yuga.Utils["formatToken"]
-): yuga.Utils =>
-  <yuga.Utils>{
+): yuga.Utils => {
+  const utils = <yuga.Utils>{
     unit: <yuga.Utils["unit"]>shortUnit,
     number: toNumber,
     intlName,
-    localeOf: (that) => locales[isYuga(that) ? that.$l : localeNameOf(that, settings.l)] ?? en,
+    lazy,
+    localeOf: (that) => locales[isYuga(that) ? that.$l : localeNameOf(that, settings.l, utils.resolveLocale)] ?? en,
     wall: wallIndex,
     weekOfYear,
     weekStart: weekStartOf,
@@ -368,9 +369,16 @@ export const createUtils = (
     },
   };
 
+  return utils;
+};
+
 /**
  * The name of the locale of a config: its `locale` (resolved and registered), the locale of the
  * instance it parses, or the global one. Unknown locales are the global one, the same as Day.js.
  */
-export const localeNameOf = ({ locale: preset, parsable }: yuga.Config, current: string): string =>
-  (preset && locale(preset)) || (isYuga(parsable) ? parsable.$l : current);
+export const localeNameOf = (
+  { locale: preset, parsable }: yuga.Config,
+  current: string,
+  resolve?: yuga.Utils["resolveLocale"]
+): string =>
+  (preset && locale(preset, undefined, resolve)) || (isYuga(parsable) ? parsable.$l : current);

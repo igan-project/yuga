@@ -337,7 +337,7 @@ export class Yuga {
     // unknown time zone (`""`, see `zoneIdOf`) is an invalid instance in the default one.
     instance.$e = zone === "" ? NaN : $.parse(config, zone);
     instance.$z = zone === "" ? s.z : zone;
-    instance.$l = localeNameOf(config, s.l);
+    instance.$l = localeNameOf(config, s.l, $.resolveLocale);
     // NOTE: The global chronology, ISO without `yugajs/addons/chronology`, whose `fields` hook
     // reads the config's (see `yuga.$.calendar`).
     instance.$k = $.calendar.id;
@@ -548,7 +548,7 @@ export class Yuga {
 
     // NOTE: An unknown locale keeps the current one, the same as Day.js. The language only, the
     // chronology (and the fields in it) stays.
-    instance.$l = locale(preset, object) ?? this.$l;
+    instance.$l = locale(preset, object, classOf(this).$.resolveLocale) ?? this.$l;
 
     return instance;
   }
@@ -1045,7 +1045,7 @@ const make = (Class: typeof Yuga, parent?: typeof Yuga): yuga.Factory => {
     ((preset?: string | yuga.Locale, object?: yuga.Locale, isLocal?: boolean) => {
       if (!preset) return settings.l;
 
-      const name = locale(preset, object);
+      const name = locale(preset, object, $.resolveLocale);
 
       return isLocal ? name : (settings.l = name ?? settings.l);
     })
