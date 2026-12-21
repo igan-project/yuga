@@ -79,3 +79,35 @@ describe("Setters addon", () => {
     expect(withDuration.hour(5).hour()).toBe(5);
   });
 });
+
+describe("utcOffset setter of the setters addon", () => {
+  it("should set a fixed offset, from minutes, hours or a string", () => {
+    const instance = yuga.utc("2024-05-15T10:20:30.040");
+
+    expect(instance.utcOffset(-240).format()).toBe("2024-05-15T06:20:30-04:00");
+    expect(instance.utcOffset(-4).utcOffset()).toBe(-240);
+    expect(instance.utcOffset("+05:30").utcOffset()).toBe(330);
+    expect(instance.utcOffset("nonsense")).toBe(instance);
+  });
+
+  it("should keep the wall clock with keepLocalTime", () => {
+    expect(yuga.utc("2024-05-15T10:20").utcOffset(-240, true).toISOString()).toBe(
+      "2024-05-15T14:20:00.000Z"
+    );
+  });
+
+  it("should be invalid for an offset of a day or more, or one that isn't a number", () => {
+    expect(yuga.utc("2024-05-15T10:20").utcOffset(1440).isValid()).toBe(false);
+    expect(yuga.utc("2024-05-15T10:20").utcOffset(NaN).isValid()).toBe(false);
+  });
+
+  it("should still read the offset without a value", () => {
+    expect(yuga.tz("2024-05-15T10:20", "America/New_York").utcOffset()).toBe(-240);
+  });
+
+  it("should not have the setter on a factory without the addon", () => {
+    const plain = <{ utcOffset(offset?: number): number }>(<unknown>base.utc("2024-05-15T10:20"));
+
+    expect(plain.utcOffset(-240)).toBe(0);
+  });
+});

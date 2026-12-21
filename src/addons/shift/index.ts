@@ -732,7 +732,8 @@ export const shift: Addon<undefined, Id> = defineAddon<undefined, Id>(
       const other = formatToken(name, (instance, locale, format) => {
         const p = valid(instance);
 
-        if (!p) return other ? other(instance, locale, format) : name;
+        // NOTE: `weeks` is installed first, the token it made is there.
+        if (!p) return other!(instance, locale, format);
 
         const value = weekOf(instance, p);
 

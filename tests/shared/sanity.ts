@@ -35,7 +35,16 @@ export const describeSanity = (
   module: typeof Module,
   addons: Addon<
     undefined,
-    "augment" | "bounds" | "conversions" | "diff" | "format" | "get" | "locales" | "setters" | "weeks" | "zoneNames"
+    | "augment"
+    | "bounds"
+    | "conversions"
+    | "diff"
+    | "format"
+    | "get"
+    | "locales"
+    | "setters"
+    | "weeks"
+    | "zoneNames"
   >[]
 ): void => {
   const { Yuga } = module;
@@ -145,7 +154,11 @@ export const describeSanity = (
         Kind,
       ][] => [
         [`${unit}()`, (instance) => (<yuga.Yuga<"weeks">>(<unknown>instance))[unit](), "number"],
-        [`${unit}(value)`, (instance) => (<yuga.Yuga<"weeks">>(<unknown>instance))[unit](2), "yuga"],
+        [
+          `${unit}(value)`,
+          (instance) => (<yuga.Yuga<"weeks">>(<unknown>instance))[unit](2),
+          "yuga",
+        ],
       ]
     ),
     ["add(value, unit)", (instance) => instance.add(1, "month"), "yuga"],

@@ -18,7 +18,8 @@ declare module "yugajs" {
           /**
            * Get the numeric value of the provided unit.
            *
-           * NOTE: Equivalent to yuga()[unit](). `NaN` for an unknown unit (see `Unit`).
+           * NOTE: Equivalent to yuga()[unit](). `NaN` for an unknown unit (see `Unit`). `"week"`
+           * needs `yugajs/addons/weeks`.
            *
            * @param { Unit } unit - The unit of the desired value to get.
            */

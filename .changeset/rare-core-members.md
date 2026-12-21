@@ -1,0 +1,5 @@
+---
+"yugajs": minor
+---
+
+Breaking: members few apps use leave core, and `yuga.with` gets them from addons. The week of the year, `week()` and its setter, is in `yugajs/addons/weeks` (`weekOfYear` and `yearStart` leave `yuga.$`, `shift` installs `weeks`). The setter form of `utcOffset(offset, keepLocalTime)` is in `yugajs/addons/setters` (`utcOffset()` stays in core). `unix()`, `toInstant()` and `toPlainDate()` are in the new `yugajs/addons/conversions` (`yuga.unix(seconds)`, `toTemporal()`, `toDate()` and `toString()` stay in core; `chronology` and `shift` install it). Without the addons a factory has no such method, in its types either. A set `week` without `weeks` is an invalid date, and the cached `$w` field is gone from instances. The `util.inspect` hooks of instances, durations, intervals and recurrences are development only (`process.env.NODE_ENV !== "production"`): production builds drop them and `console.log` shows the raw object. The codemod installs `conversions` with Day.js's core and `weeks` for the `weekOfYear` plugin.

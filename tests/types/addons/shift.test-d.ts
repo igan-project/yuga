@@ -30,7 +30,9 @@ const value = factory.shifted("2024-08-12", shifts);
 
 if (value.isValid()) {
   // NOTE: Valid narrows the methods that are `null` when invalid, and `unshift` keeps it.
-  const real: yuga.Yuga.Valid<"shift" | "format" | "locales" | "setters" | "weeks" | "conversions"> = value.unshift();
+  const real: yuga.Yuga.Valid<
+    "shift" | "format" | "locales" | "setters" | "weeks" | "conversions"
+  > = value.unshift();
   const date: Temporal.PlainDate = real.toPlainDate();
 
   void date;

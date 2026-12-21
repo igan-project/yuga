@@ -426,3 +426,42 @@ describe.runIf(node)("The week parsed in a system time zone ahead of UTC", () =>
     }
   });
 });
+
+describe("week() of the weeks addon", () => {
+  // NOTE: 2024-05-15 is a Wednesday in ISO week 20.
+  const wednesday = yuga(new Date(2024, 4, 15, 10, 20, 30, 40));
+
+  it("should set the week while keeping the weekday", () => {
+    const next = wednesday.week(22);
+
+    expect(next.week()).toBe(22);
+    expect(next.day()).toBe(3);
+    expect(next.date()).toBe(29);
+  });
+
+  it("should read the week of each instance on its own", () => {
+    const sunday = yuga(new Date(2024, 4, 19));
+
+    expect(sunday.week()).toBe(20);
+    expect(sunday.week()).toBe(20);
+    expect(sunday.clone().add(1, "day").week()).toBe(21);
+    expect(sunday.set("date", 26).week()).toBe(21);
+    expect(sunday.week(30).week()).toBe(30);
+    expect(sunday.locale("en-gb").week()).toBe(20);
+    expect(sunday.utc().startOf("year").week()).toBe(1);
+    expect(sunday.week()).toBe(20);
+    const invalid = yuga(null);
+
+    expect(invalid.week()).toBeNaN();
+    expect(invalid.week()).toBeNaN();
+  });
+
+  it("should use ISO weeks", () => {
+    // NOTE: Sunday belongs to the week starting on the previous Monday.
+    expect(yuga(new Date(2024, 4, 19)).week()).toBe(20);
+    expect(yuga(new Date(2024, 4, 20)).week()).toBe(21);
+    // NOTE: 2021-01-03 (Sunday) belongs to the last week of 2020.
+    expect(yuga(new Date(2021, 0, 3)).week()).toBe(53);
+    expect(yuga(new Date(2021, 0, 4)).week()).toBe(1);
+  });
+});
