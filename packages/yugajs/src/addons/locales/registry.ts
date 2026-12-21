@@ -119,9 +119,10 @@ names.forEach(([key, type, style]) =>
     // a date are the whole genitive ("июня", CLDR's is "июн.").
     const lang = locale.name.split("-")[0]!;
 
-    // cspell:ignore জানুয
+    // cspell:disable
     // NOTE: Older data (WebKit on Linux) spells Bengali's January and February with a long final
     // vowel ("জানুয়ারী"), CLDR's is a short one ("জানুয়ারি").
+    // cspell:enable
     if (isMonth && lang === "bn")
       list.forEach((name, at) => (list[at] = name.replace(/য়ারী$/, "য়ারি")));
     if (style === "short" && type === "weekday" && lang === "ar") return locale.weekdays;
