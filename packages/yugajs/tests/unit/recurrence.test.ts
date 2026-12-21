@@ -5619,6 +5619,7 @@ describe("RSCALE and SKIP (RFC 7529)", () => {
           .humanize({ zone: false })
       ).toContain("before");
     } finally {
+      yuga.locale("en");
       delete yuga.locales["x-humanize-skip"];
     }
   });
