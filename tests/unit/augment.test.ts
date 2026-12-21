@@ -293,7 +293,7 @@ describe("Augment addon", () => {
     factory.augment(() => {});
 
     expect(warn).toHaveBeenCalledTimes(2);
-    expect(warn.mock.calls[1]![0]).toContain("made before it was installed");
+    expect(warn.mock.calls[1]![0]).toContain("made before `augment` was installed");
     expect(warn.mock.calls[1]![0]).toContain("install `augment` before building other factories");
 
     warn.mockClear();

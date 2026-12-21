@@ -528,6 +528,24 @@ describe("Reading", () => {
 });
 
 describe("Comparing", () => {
+  it("should give no value, never throw, for a number, an object or an instance where an interval is taken", () => {
+    const f = core.with(interval);
+    const value = f.interval("2024-05-15/2024-05-16");
+    const others = [5, null, undefined, {}, "garbage", NaN, [], true, f("2024-05-15")];
+
+    for (const other of <never[]>others) {
+      expect(value.overlaps(other)).toBe(false);
+      expect(value.overlaps(other, "day")).toBe(false);
+      expect(value.abuts(other)).toBe(false);
+      expect(value.engulfs(other)).toBe(false);
+      expect(value.isSame(other)).toBe(false);
+      expect(value.intersection(other)).toBeNull();
+      expect(value.union(other).isValid()).toBe(false);
+      expect(value.difference(other)).toHaveLength(1);
+      expect(value.difference(other)[0]!.isSame(value)).toBe(true);
+    }
+  });
+
   test.prop([spanOf(), spanOf(), fc.integer({ min: -day, max: day }), zoneArbitrary], {
     numRuns: 300,
   })("should compare the same as Luxon", ([start, end], [otherStart, otherEnd], shift, zone) => {

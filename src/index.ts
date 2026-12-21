@@ -717,12 +717,13 @@ const make = (Class: typeof Yuga, parent?: typeof Yuga): yuga.Factory => {
         if (list.length === Class.a.length && list.every((entry, at) => entry === Class.a[at]))
           return yuga;
 
-        // NOTE: Only `augment` sets it. Until then, in development only (the condition is
-        // replaced by bundlers, so a production build has no code of it), the factories made are
-        // counted for the warning of `augment`.
-        if (onFactory.f) onFactory.f(Child);
-        else {
-          // NOTE: Never a throw, a `process` without `env` is none.
+        // NOTE: Only `augment` sets it.
+        onFactory.f?.(Child);
+
+        // NOTE: Until then, in development only (the condition is replaced by bundlers, so a
+        // production build has no code of it), the factories made are counted for the warning of
+        // `augment`. Never a throw, a `process` without `env` is none.
+        if (!onFactory.f) {
           try {
             if (
               // @ts-expect-error `noPropertyAccessFromIndexSignature` asks for one.

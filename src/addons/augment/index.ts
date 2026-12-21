@@ -227,7 +227,7 @@ export const augment: Addon<undefined, "augment"> = defineAddon<undefined, "augm
 
           isEarlyWarned = true;
           warn(
-            `yugajs: \`augment\` doesn't reach the factories made before it was installed (${onFactory.n}), install \`augment\` before building other factories.`
+            `yugajs: ${onFactory.n} factories were made before \`augment\` was installed, it doesn't reach them, install \`augment\` before building other factories.`
           );
         }
       } catch {}

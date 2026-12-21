@@ -130,7 +130,7 @@ declare module "yugajs" {
       /**
        * The duration, set for a template function.
        */
-      readonly duration?: Duration<Ids>;
+      readonly duration?: Duration;
     }
 
     /**
@@ -521,7 +521,9 @@ const numberFormat = (locale: string, options: Intl.NumberFormatOptions): Intl.N
  * both sides when the duration has several.
  */
 function defaultTemplate(this: Settings): string {
-  const one = factoryOf(this.duration!).duration(Math.abs(this.duration!.valueOf()));
+  const one = factoryOf(<yugaType.Duration<"duration">>this.duration!).duration(
+    Math.abs(this.duration!.valueOf())
+  );
   // NOTE: The balanced parts, the smallest and the largest one that isn't zero (no weeks).
   const parts = [
     one.years(),

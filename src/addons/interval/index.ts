@@ -641,7 +641,11 @@ const boundsOfBoth = (
   unit?: yugaType.Unit | "isoWeek"
 ): [...Bounds, ...Bounds] => [
   ...bounds(interval, unit),
-  ...bounds(intervalOf(other, factoryOf(interval.start)), unit, interval.start),
+  // NOTE: Only an interval or a string (read with `yuga.interval`) has bounds, anything else
+  // none, so no comparison holds.
+  ...(other instanceof Interval || typeof other === "string"
+    ? bounds(intervalOf(other, factoryOf(interval.start)), unit, interval.start)
+    : <Bounds>[NaN, NaN]),
 ];
 
 /**
@@ -778,7 +782,9 @@ class Interval {
     // not an odd number of times), inside this one.
     return xor(factoryOf(this.start), [
       this,
-      ...others.map((other) => intervalOf(other, factoryOf(this.start))),
+      ...others
+        .filter((other) => other instanceof Interval || typeof other === "string")
+        .map((other) => intervalOf(other, factoryOf(this.start))),
     ])
       .map((part) => this.intersection(part))
       .filter((part) => part !== null);
