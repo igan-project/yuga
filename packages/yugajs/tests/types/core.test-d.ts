@@ -694,6 +694,7 @@ test("core types, the internals", () => {
   yuga.$.handlers.set(1, {});
   expectTypeOf(yuga.$.handlers.get(Amount)).toEqualTypeOf<yuga.Handler<Amount> | undefined>();
   yuga.$.handlers.delete(Amount);
+  expectTypeOf(yuga.$.handlers.has(Amount)).toEqualTypeOf<boolean>();
 
   // `number` reads what addons pass it: numbers, bigints, strings, nothing and anything with a
   // number to read (a duration, an instance).

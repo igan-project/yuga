@@ -41,6 +41,7 @@ declare module "yugajs" {
         handler: Handler<Value>
       ): this;
       delete(constructor: { readonly prototype: object }): boolean;
+      has(constructor: { readonly prototype: object }): boolean;
     }
 
     export interface UtilsMembers<Ids extends string = never> {
