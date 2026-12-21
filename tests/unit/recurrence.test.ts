@@ -7240,6 +7240,7 @@ declare module "yugajs" {
       "flat-13": true;
       "flat-leap": true;
       "flat-late": true;
+      "flat-late-counted": true;
       "flat-early": true;
       "flat-rare-a": true;
       "flat-rare-b": true;
@@ -7336,6 +7337,8 @@ const rare = (period: number): Calendar => {
   };
 };
 
+let reads = 0;
+
 yuga.extend(customChronology, {
   calendars: {
     "flat-360": flat(12, 30),
@@ -7352,6 +7355,15 @@ yuga.extend(customChronology, {
     // NOTE: Can't read the year 55 (2023-2024, the year before the start of the rules below).
     "flat-early": flat(12, 30, (year) => (year === 55 ? NaN : 30)),
     "flat-late": flat(12, 30, (year) => (year > 70 ? NaN : 30)),
+    // NOTE: The same, counting its reads.
+    "flat-late-counted": {
+      ...flat(12, 30, (year) => (year > 70 ? NaN : 30)),
+      daysInMonth: (year, month) => {
+        reads++;
+
+        return flat(12, 30, (y) => (y > 70 ? NaN : 30)).daysInMonth(year, month);
+      },
+    },
   },
 });
 
@@ -7722,6 +7734,30 @@ describe("RSCALE and SKIP (RFC 7529)", () => {
         expect(open.contains("2050-01-01")).toBe(false);
       }
     });
+
+    it.each(["WEEKLY", "DAILY", "HOURLY", "MINUTELY"])(
+      "should stop at the first year it can't read for a %s rule, never throw",
+      (freq) => {
+        const open = customRule("FLAT-LATE", `FREQ=${freq}`);
+
+        expect(open.contains("2050-01-01T09:00:00Z")).toBe(false);
+        expect(open.next("2050-01-01")).toBe(null);
+        expect(open.previous("2050-01-01")?.isValid()).toBe(true);
+        expect(open.between("2050-01-01", "2050-02-01")).toEqual([]);
+      }
+    );
+
+    it.each(["WEEKLY", "DAILY", "HOURLY"])(
+      "should not keep reading years it can't read for a %s rule",
+      (freq) => {
+        const open = customRule("FLAT-LATE-COUNTED", `FREQ=${freq}`);
+
+        reads = 0;
+        open.next("2050-01-01");
+        open.between("2050-01-01", "2050-02-01");
+        expect(reads).toBeLessThan(20);
+      }
+    );
 
     it("should start where it can read when the period before the start can't be", () => {
       for (const freq of ["MONTHLY", "YEARLY"]) {
