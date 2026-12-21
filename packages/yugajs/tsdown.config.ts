@@ -178,7 +178,7 @@ const coreInIndex: Extract<NonNullable<UserConfig["plugins"]>, unknown[]>[number
 };
 
 export default defineConfig({
-  entry: ["src/index.ts", "src/addons/index.ts", "src/addons/*/index.ts", "src/helpers/index.ts"],
+  entry: ["src/index.ts", "src/addons/index.ts", "src/addons/*/index.ts", "src/helpers/index.ts", "src/recurrence/*.ts"],
   // NOTE: Class names are kept (`constructor.name` is `"Yuga"` rather than a letter), the minifier
   // renames everything else.
   minify: {

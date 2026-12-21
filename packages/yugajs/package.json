@@ -59,6 +59,10 @@
       "types": "./dist/addons/*/index.d.ts",
       "default": "./dist/addons/*/index.js"
     },
+    "./recurrence/*": {
+      "types": "./dist/recurrence/*.d.ts",
+      "default": "./dist/recurrence/*.js"
+    },
     "./helpers": {
       "types": "./dist/helpers/index.d.ts",
       "default": "./dist/helpers/index.js"

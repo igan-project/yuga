@@ -32,7 +32,7 @@ declare module "yugajs" {
            */
           locale<W extends number = Weekday, Y extends number = 1 | 2 | 3 | 4 | 5 | 6 | 7>(
             preset: string | LocaleInput<W, Y, Ids>,
-            object?: LocaleInput<W, Y, Ids>
+            object?: LocaleInput<W, Y, Ids> | Partial<Locale<Ids>>
           ): yuga.Yuga<Ids>;
         };
 
@@ -55,7 +55,7 @@ declare module "yugajs" {
            */
           locale<W extends number = Weekday, Y extends number = 1 | 2 | 3 | 4 | 5 | 6 | 7>(
             preset: string | LocaleInput<W, Y, Ids>,
-            object?: LocaleInput<W, Y, Ids>
+            object?: LocaleInput<W, Y, Ids> | Partial<Locale<Ids>>
           ): string;
           /**
            * Resolve (and register) a locale without setting the global one, its name or `null` when
@@ -63,7 +63,7 @@ declare module "yugajs" {
            */
           locale<W extends number = Weekday, Y extends number = 1 | 2 | 3 | 4 | 5 | 6 | 7>(
             preset: string | LocaleInput<W, Y, Ids>,
-            object: LocaleInput<W, Y, Ids> | undefined,
+            object: LocaleInput<W, Y, Ids> | Partial<Locale<Ids>> | undefined,
             isLocal: true
           ): string | null;
 

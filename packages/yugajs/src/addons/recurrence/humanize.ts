@@ -5,36 +5,32 @@ import { unitWords } from "../../helpers/relative-words.js";
 import { type Calendar } from "./calendar.js";
 
 const words: yugaType.RecurrenceWords = {
-  every: "every",
-  weekday: "weekday",
-  on: "on",
-  in: "in",
-  onThe: "on the",
-  dayOfMonth: "day of the month",
-  dayOfYear: "day of the year",
-  inWeek: "in week",
-  at: "at",
-  atMinute: "at minute",
-  atSecond: "at second",
-  until: "until",
-  for: "for",
-  time: "time",
-  times: "times",
-  instance: "instance",
-  weekStartsOn: "week starts on",
-  with: "with",
-  additionalDate: "additional date",
-  additionalDates: "additional dates",
-  excluding: "excluding",
-  date: "date",
-  dates: "dates",
-  and: "and",
-  last: "last",
-  toLast: "to last",
-  startingFrom: "starting from %s",
+  every: "every {unit}",
+  weekday: "every weekday",
+  on: "on {days}",
+  in: "in {months}",
+  monthDay: "on the {days} day of the month",
+  yearDay: "on the {days} day of the year",
+  weekNumber: "in week {weeks}",
+  position: "on the {positions} instance",
   skipBackward: "or the previous valid date if it doesn't exist",
   skipForward: "or the next valid date if it doesn't exist",
+  at: "at {times}",
+  atMinute: "at minute {minutes}",
+  atSecond: "at second {seconds}",
+  from: "starting from {date}",
+  until: "until {date}",
+  count: { one: "for {n} time", other: "for {n} times" },
+  nth: "{ordinal} {day}",
+  last: "last",
+  toLast: "{ordinal} to last",
+  weekStart: "week starts on {day}",
+  extraDates: { one: "with {n} additional date", other: "with {n} additional dates" },
+  exceptDates: { one: "excluding {n} date", other: "excluding {n} dates" },
+  and: "and",
 };
+const order =
+  "{every} {on} {in} {monthDay} {yearDay} {weekNumber} {skip} {at} {from} {until} {count} {position} {weekStart} {extra} {except}";
 
 const units = <const>{ yearly: "y", monthly: "M", weekly: "w", daily: "d", hourly: "h" };
 /**
@@ -53,10 +49,31 @@ export const weekdayNames = <const>[
 // writing millions of them.
 const maxTimes = 100;
 
+type Pattern = yugaType.RecurrencePattern;
+
+/**
+ * Chooses the phrase of a table by the first key it has (a table of the result is chosen from again),
+ * `other` last.
+ */
+const pick = (pattern: Pattern | undefined, ...keys: string[]): string => {
+  let found = pattern;
+
+  while (typeof found === "object") {
+    const table: Record<string, Pattern | undefined> = found;
+
+    found = table[keys.find((key) => table[key] !== undefined) ?? "other"];
+  }
+
+  return found ?? "";
+};
+const fill = (text: string, values: Record<string, string | number | undefined>) =>
+  text.replace(/\{(\w+)}/g, (_, name: string) => String(values[name] ?? ""));
+
 /**
  * The rule in words (`"every 2 weeks on Monday and Wednesday at 9:30 AM EST for 10 times"`), the
- * same parts as rrule-temporal's `toText`: names, ordinals, units and times come from the rule's
- * locale, the connecting words from its `recurrence` (English's for the ones it lacks).
+ * same parts as rrule-temporal's `toText`: names, units and times come from the rule's locale, the
+ * phrases that connect them from its `recurrence` (English's for the ones it lacks): whole phrases
+ * with placeholders, in the order of its `order`.
  */
 export const humanize = (
   rule: yugaType.RecurrenceRule,
@@ -67,25 +84,38 @@ export const humanize = (
     rule;
   const { byHour, byMinute, bySecond, byPosition, weekStart, dates, except, start, allDay } = rule;
   const locale = <yugaType.Locale<"recurrence">>(locales[start.$l] ?? en);
-  // NOTE: Each word the locale has as a string falls back to English's on its own, so do the names
-  // and the `every` it leaves empty or short.
+  // NOTE: Each phrase the locale has falls back to English's on its own.
   const w = <yugaType.RecurrenceWords>{ ...words };
 
-  for (const [name, value] of Object.entries(locale.recurrence ?? {})) {
-    if (typeof value === "string" || (name === "every" && typeof value === "function")) {
-      (<typeof w & Record<string, unknown>>w)[name] = value;
-    }
-  }
+  for (const [name, value] of Object.entries(locale.recurrence ?? {}))
+    if (value != null) (<Record<string, unknown>>(<unknown>w))[name] = value;
 
+  const plural = new Intl.PluralRules(locale.name);
+  const ordinals = new Intl.PluralRules(locale.name, { type: "ordinal" });
   const join = (list: readonly string[]) =>
-    list.length < 2 ? list.join("") : `${list.slice(0, -1).join(", ")} ${w.and} ${list.at(-1)}`;
-  const ordinalOf = (n: number) => String(locale.ordinal(n)).replace(/^\[|]$/g, "");
-  const ordinal = (n: number) =>
-    n < 0 ? (n === -1 ? w.last : `${ordinalOf(-n)} ${w.toLast}`) : ordinalOf(n);
+    w.and
+      ? list.length < 2
+        ? list.join("")
+        : `${list.slice(0, -1).join(", ")} ${w.and} ${list.at(-1)}`
+      : new Intl.ListFormat(locale.name).format(list);
+  // NOTE: `key` is a weekday's number, or `D` for the days of a month or year and positions.
+  const ordinalOf = (n: number, key: string) =>
+    w.ordinal
+      ? fill(pick(w.ordinal, key, ordinals.select(n)), { n })
+      : String(locale.ordinal(n)).replace(/^\[|]$/g, "");
+  const ordinal = (n: number, key: string) =>
+    n < 0
+      ? fill(
+          n === -1
+            ? pick(w.last, key)
+            : pick(w.toLast, String(-n), key, plural.select(-n), ordinals.select(-n)),
+          { ordinal: ordinalOf(-n, key), n: -n }
+        )
+      : ordinalOf(n, key);
   // NOTE: The positions from the start of the period first, then the ones from its end (the options
   // are sorted the other way, `-1` first).
   const signed = (list: readonly number[]) =>
-    [...list.filter((n) => n > 0), ...list.filter((n) => n < 0)].map(ordinal);
+    join([...list.filter((n) => n > 0), ...list.filter((n) => n < 0)].map((n) => ordinal(n, "D")));
   // NOTE: WebKit's Arabic long date has a comma after the month, Chromium and Firefox don't. The
   // rule's text has the others' (`format` keeps `Intl`'s own).
   const dateTemplate = templateFor(locale, "LL");
@@ -113,28 +143,27 @@ export const humanize = (
   );
   const work = set.size === 5 && [1, 2, 3, 4, 5].every((day) => set.has(day));
   const all = set.size === 7;
-  const every = w.every;
-  const out: string[] = [
-    (typeof every === "function" ? every(interval, unit ?? frequency[0]!) : every) ||
-      <string>words.every,
-  ];
   const nameOf = (day: yugaType.RecurrenceNormalDay) => {
     const n = typeof day === "object" ? day.nth : 0;
     const at = weekdayNames.indexOf(typeof day === "object" ? day.weekday : day);
-    const name = locale.weekdays[at] || en.weekdays[at]!;
+    const name = w.onDays?.[at] || locale.weekdays[at] || en.weekdays[at]!;
 
-    return n ? `${ordinal(n)} ${name}` : name;
+    return n ? fill(w.nth, { ordinal: ordinal(n, String(at)), day: name }) : name;
   };
   const hourly = frequency === "hourly" || frequency === "minutely" || frequency === "secondly";
   const key = unit ?? frequency[0]!;
+  // NOTE: A weekly rule of every weekday, or of every day, is "every weekday" and "every day".
+  const every =
+    frequency === "weekly" && interval === 1 && work
+      ? w.weekday
+      : fill(pick(w.every, ...(frequency === "weekly" && interval === 1 && all ? ["d"] : [key]), plural.select(interval)), {
+          n: interval,
+          unit: unitOf(frequency === "weekly" && interval === 1 && all ? "d" : key, interval),
+        });
+  const parts: Record<string, string> = { every };
 
-  if (frequency === "weekly" && interval === 1 && work) out.push(w.weekday);
-  else if (frequency === "weekly" && interval === 1 && all) out.push(unitOf("d", 1));
-  else out.push(...(interval === 1 ? [unitOf(key, 1)] : [unitOf(key, interval)]));
-
-  if (weekdays && ((frequency === "weekly" && !work && !all) || frequency !== "weekly")) {
-    out.push(w.on, join(weekdays.map(nameOf)));
-  }
+  if (weekdays && ((frequency === "weekly" && !work && !all) || frequency !== "weekly"))
+    parts["on"] = fill(w.on, { days: join(weekdays.map(nameOf)) });
 
   // NOTE: A month of another calendar is named by the chronology, in the locale, from the first day
   // of a year of the calendar that has it (a leap month needs a leap year), the way `format("MMMM")`
@@ -166,15 +195,15 @@ export const humanize = (
       return num + "L".repeat(+leap);
     }
 
-    return locale.months[num - 1] || en.months[num - 1]!;
+    return w.inMonths?.[num - 1] || locale.months[num - 1] || en.months[num - 1]!;
   };
 
-  if (byMonth) out.push(w.in, join(byMonth.map(monthName)));
-  if (byMonthDay) out.push(w.onThe, join(signed(byMonthDay)), w.dayOfMonth);
-  if (byYearDay) out.push(w.onThe, join(signed(byYearDay)), w.dayOfYear);
-  if (byWeekNumber) out.push(w.inWeek, join(byWeekNumber.map(String)));
+  if (byMonth) parts["in"] = fill(w.in, { months: join(byMonth.map(monthName)) });
+  if (byMonthDay) parts["monthDay"] = fill(w.monthDay, { days: signed(byMonthDay) });
+  if (byYearDay) parts["yearDay"] = fill(w.yearDay, { days: signed(byYearDay) });
+  if (byWeekNumber) parts["weekNumber"] = fill(w.weekNumber, { weeks: join(byWeekNumber.map(String)) });
   if (rule.skip !== "omit" && (frequency === "yearly" || frequency === "monthly")) {
-    out.push(rule.skip === "backward" ? w.skipBackward : w.skipForward);
+    parts["skip"] = rule.skip === "backward" ? w.skipBackward : w.skipForward;
   }
 
   const timed =
@@ -192,28 +221,24 @@ export const humanize = (
       }
     }
 
-    out.push(w.at, join(times));
-    // NOTE: A floating rule (no time zone) has none to show.
-    if (options?.zone !== false && start.$z)
-      out.push((<yugaType.Yuga<"zoneNames">>start).offsetName());
-  } else if (minutes) out.push(w.atMinute, join(minutes.map(String)));
-  else if (seconds) out.push(w.atSecond, join(seconds.map(String)));
+    // NOTE: A floating rule (no time zone) has no name to show.
+    const zone = options?.zone !== false && start.$z ? (<yugaType.Yuga<"zoneNames">>start).offsetName() : "";
 
-  if (options?.start) out.push(w.startingFrom.replace("%s", date(start)));
-  if (until) out.push(w.until, date(until));
-  else if (count) out.push(w.for, String(count), count === 1 ? w.time : w.times);
-  if (byPosition) out.push(w.onThe, join(signed(byPosition)), w.instance);
-  if (weekStart !== "monday") out.push(w.weekStartsOn, nameOf(weekStart));
-  if (dates.length) {
-    out.push(
-      w.with,
-      String(dates.length),
-      dates.length === 1 ? w.additionalDate : w.additionalDates
-    );
-  }
-  if (except.length) {
-    out.push(w.excluding, String(except.length), except.length === 1 ? w.date : w.dates);
-  }
+    parts["at"] = fill(w.at, { times: `${join(times)} ${zone}`.trim() });
+  } else if (minutes) parts["at"] = fill(w.atMinute, { minutes: join(minutes.map(String)) });
+  else if (seconds) parts["at"] = fill(w.atSecond, { seconds: join(seconds.map(String)) });
 
-  return out.join(" ");
+  if (options?.start) parts["from"] = fill(w.from, { date: date(start) });
+  if (until) parts["until"] = fill(w.until, { date: date(until) });
+  else if (count) parts["count"] = fill(pick(w.count, plural.select(count)), { n: count });
+  if (byPosition) parts["position"] = fill(w.position, { positions: signed(byPosition) });
+  if (weekStart !== "monday") parts["weekStart"] = fill(w.weekStart, { day: nameOf(weekStart) });
+  if (dates.length)
+    parts["extra"] = fill(pick(w.extraDates, plural.select(dates.length)), { n: dates.length });
+  if (except.length)
+    parts["except"] = fill(pick(w.exceptDates, plural.select(except.length)), { n: except.length });
+
+  return fill(w.order ?? order, parts)
+    .replace(/ {2,}/g, " ")
+    .replace(/^ | $/g, "");
 };
