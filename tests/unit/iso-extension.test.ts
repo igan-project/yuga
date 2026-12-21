@@ -1,4 +1,5 @@
 import { bounds } from "@/addons/bounds/index.js";
+import { lenientParse } from "@/addons/lenient-parse/index.js";
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 import { iso } from "@/addons/iso/index.js";
 import { yuga as base } from "@/index.js";
@@ -360,7 +361,7 @@ describe("yugajs/addons/iso", () => {
   it("should leave other strings to core, and formats to custom-parse-format", () => {
     expect(yuga("2024-05-15").format("YYYY-MM-DD")).toBe("2024-05-15");
     expect(yuga("2024-136", "YYYY").format("YYYY-MM-DD")).toBe("2024-01-01");
-    expect(yuga("2024-1365").isValid()).toBe(true);
+    expect(yuga.with(lenientParse)("2024-1365").isValid()).toBe(true);
   });
 
   test.prop([dates, arb.zone, fc.boolean(), fc.boolean()])(

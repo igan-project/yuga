@@ -826,3 +826,29 @@ export const wallOf = (instance: yuga.Yuga): Wall => {
  */
 export const offsetMinutes = (text: string): number =>
   (text[0] === "-" ? -1 : 1) * (+text.slice(1, 3) * 60 + +text.slice(3).slice(-2));
+
+/**
+ * The epoch of a string read by the regexes of core and `yugajs/addons/lenient-parse`, groups:
+ * year, month, date, hour, minute, second, fraction and offset. The offset is recorded as written
+ * in `utils.offset` (see `yuga.$.offset`).
+ */
+export const wallOfMatch = (
+  match: RegExpExecArray,
+  timeZone: string | undefined,
+  utils: { offset?: string }
+): number =>
+  fromWall(
+    [
+      +match[1]!,
+      +(match[2] ?? 1) - 1,
+      +(match[3] || 1),
+      ~~match[4]!,
+      // NOTE: The offset moves the wall clock, so an instant in range is read even when its wall
+      // clock isn't (`+275760-09-13T01:00:00+01:00`).
+      ~~match[5]! - (match[8] ? offsetMinutes((utils.offset = match[8])) : 0),
+      // NOTE: A leap second (`:60`) is `:59`, the same as Temporal.
+      ~~match[6]! - +(match[6] === "60"),
+      ~~(<string>match[7]?.padEnd(match[8] ? 3 : 0, "0").slice(0, 3)),
+    ],
+    match[8] ? "UTC" : timeZone
+  );

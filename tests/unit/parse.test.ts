@@ -1,6 +1,7 @@
 import { locales } from "@/addons/locales/index.js";
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 import { inputs } from "@/addons/inputs/index.js";
+import { lenientParse } from "@/addons/lenient-parse/index.js";
 import { type yuga as Types, yuga as base } from "@/index.js";
 import dayjs from "dayjs";
 import "dayjs/locale/es.js";
@@ -13,7 +14,7 @@ import "moment/locale/fr.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { checkRatio, useSystemZone } from "./helpers.js";
 
-const yuga = base.with(locales, customParseFormat, inputs);
+const yuga = base.with(locales, customParseFormat, inputs, lenientParse);
 // NOTE: The class of the factory's instances, the root class has none of its addons.
 const Yuga = <Types.YugaClass>yuga().constructor;
 

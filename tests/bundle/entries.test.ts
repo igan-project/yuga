@@ -64,6 +64,15 @@ describe("Addons", () => {
     expect(utc("Tue, 15 May 2024 10:20:30 +0200").isValid()).toBe(false);
   });
 
+  it("lenient-parse: Day.js's loose strings", async () => {
+    expect(utc("20240515").isValid()).toBe(false);
+
+    await load("lenient-parse", "lenientParse");
+
+    expect(utc("20240515").toISOString()).toBe("2024-05-15T00:00:00.000Z");
+    expect(utc("2024/05/15 10:20").toISOString()).toBe("2024-05-15T10:20:00.000Z");
+  });
+
   it("diff: Day.js's difference and the exact one", async () => {
     await load("diff", "diff");
 

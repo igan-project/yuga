@@ -19,6 +19,7 @@
   "addons/is-leap-year": 150,
   "addons/is-today": 230,
   "addons/iso": 710,
+  "addons/lenient-parse": 2950,
   "addons/locale-data": 1500,
   "addons/locales": 780,
   "addons/localized-format": 920,

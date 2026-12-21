@@ -7,12 +7,12 @@ import {
   isYuga,
   shortUnit,
   isUndefined,
-  offsetMinutes,
   offsetWindowOf,
   timeClip,
   toNumber,
   weekOfYear,
   weekStartOf,
+  wallOfMatch,
   yearStartOf,
   zoneIdOf,
   utcNames,
@@ -41,13 +41,14 @@ export const setDefaultZone = (settings: Settings, zone: string | undefined): vo
 };
 
 /**
- * Day.js core's loose `YYYY-MM-DD HH:mm:ss.SSS` regex, separators are optional. It also reads ISO
- * 8601 expanded years (`-000001`, `+010000`) and their offset. Three digits after the year
- * (`2024-136`, `2024136T10:20`) are an ISO 8601 ordinal date, not a month and a date: it doesn't
- * match them (`yugajs/addons/iso` reads them).
+ * The ISO 8601 shapes core reads as wall-clock values: `YYYY[-MM[-DD]]`, optionally with a time
+ * (`[T ]HH[:mm[:ss[.f]]]`), an expanded year (`-000001`, `+010000`) and an offset (`Z`, `±HH:mm`,
+ * `±HHmm`). Three digits after the year (`2024-136`, `2024136T10:20`) are an ISO 8601 ordinal date,
+ * not a month and a date: it doesn't match them (`yugajs/addons/iso` reads them). The loose forms
+ * of Day.js (`2024/05/15`, `20240515`, `2024-5-5`) are `yugajs/addons/lenient-parse`'s.
  */
-const REGEX_PARSE =
-  /^([+-]\d{6}|\d{4})(?!-?\d{3}(?!\d))[-/]?(\d{1,2})?[-/]?(\d{0,2})[t\s]*(\d{1,2})?:?(\d{1,2})?:?(\d{1,2})?[.:]?(\d+)?(Z|[+-]\d\d:?\d\d)?$/i;
+const REGEX_ISO =
+  /^([+-]\d{6}|\d{4})(?:-(\d\d)(?:-(\d\d))?)?(?:[t\s](\d\d)(?::(\d\d)(?::(\d\d)(?:\.(\d+))?)?)?)?(Z|[+-]\d\d:?\d\d)?$/i;
 
 /**
  * Perf, a local `YYYY-MM-DD` or `YYYY-MM-DD[T ]HH:mm[:ss[.SSS]]` (`T` in upper case) is read by
@@ -191,26 +192,12 @@ export const createUtils = (
           parsable.charCodeAt(0) < 48;
 
         if (local) {
-          const match = REGEX_PARSE.exec(parsable);
+          const match = REGEX_ISO.exec(parsable);
 
           // NOTE: Same as Day.js, local time, "00" is a valid (overflowing) date and only the first
           // 3 digits of the fraction are read as is ("5" is 5ms), with an offset as ISO 8601 (500ms).
           if (match && (!match[8] || parsable.charCodeAt(0) < 48)) {
-            return fromWall(
-              [
-                +match[1]!,
-                +(match[2] ?? 1) - 1,
-                +(match[3] || 1),
-                ~~match[4]!,
-                // NOTE: The offset moves the wall clock, so an instant in range is read even when its wall
-                // clock isn't (`+275760-09-13T01:00:00+01:00`).
-                ~~match[5]! - (match[8] ? offsetMinutes((this.offset = match[8])) : 0),
-                // NOTE: A leap second (`:60`) is `:59`, the same as Temporal.
-                ~~match[6]! - +(match[6] === "60"),
-                ~~(<string>match[7]?.padEnd(match[8] ? 3 : 0, "0").slice(0, 3)),
-              ],
-              match[8] ? "UTC" : timeZone
-            );
+            return wallOfMatch(match, timeZone, this);
           }
         }
 

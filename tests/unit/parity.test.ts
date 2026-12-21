@@ -1,4 +1,5 @@
 import { bounds } from "@/addons/bounds/index.js";
+import { lenientParse } from "@/addons/lenient-parse/index.js";
 import { Yuga, yuga as base } from "@/index.js";
 import dayjs from "dayjs";
 import utc from "dayjs/plugin/utc.js";
@@ -6,7 +7,7 @@ import moment from "moment";
 import { describe, expect, it, vi } from "vitest";
 import { useSystemZone } from "./helpers.js";
 
-const yuga = base.with(bounds);
+const yuga = base.with(bounds, lenientParse);
 
 dayjs.extend(utc);
 
