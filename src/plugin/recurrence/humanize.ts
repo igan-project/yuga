@@ -33,7 +33,18 @@ const words: yugaType.RecurrenceWords = {
 };
 
 const units = <const>{ yearly: "y", monthly: "M", weekly: "w", daily: "d", hourly: "h" };
-const days = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
+/**
+ * The weekdays in the order of `day()`, 0 is Sunday.
+ */
+export const weekdayNames = <const>[
+  "sunday",
+  "monday",
+  "tuesday",
+  "wednesday",
+  "thursday",
+  "friday",
+  "saturday",
+];
 // NOTE: The times of a rule with long lists of hours, minutes and seconds are cut here, rather than
 // writing millions of them.
 const maxTimes = 100;
@@ -62,8 +73,9 @@ export const humanize = (
   rule: yugaType.RecurrenceRule,
   options: yugaType.RecurrenceHumanizeOptions | undefined
 ): string => {
-  const { freq, interval, count, until, byMonth, byWeekNo, byYearDay, byMonthDay, byDay } = rule;
-  const { byHour, byMinute, bySecond, bySetPos, weekStart, dates, except, start, allDay } = rule;
+  const { frequency, interval, count, until, byMonth, byWeekNumber, byYearDay, byMonthDay, byDay } =
+    rule;
+  const { byHour, byMinute, bySecond, byPosition, weekStart, dates, except, start, allDay } = rule;
   const locale = yuga.locales[start.$l] ?? yuga.en;
   // NOTE: Each word the locale has as a string falls back to English's on its own.
   const w = <yugaType.RecurrenceWords>{ ...words };
@@ -98,7 +110,7 @@ export const humanize = (
     Yuga.create(Date.UTC(2e3, 0, 1, h, m, s), "UTC", locale.name, "iso8601").format(
       templateFor(locale, s ? "LTS" : "LT")
     );
-  const unit = units[<keyof typeof units>freq];
+  const unit = units[<keyof typeof units>frequency];
   const unitOf = (key: string, n: number) => {
     // NOTE: The words of a count (`"2 weeks"`) without it for 1 (`"week"`), the unit alone. Day.js's
     // strings (and English's) have no weeks, English's are used for them.
@@ -107,22 +119,24 @@ export const humanize = (
 
     return n === 1 ? phrase.replace(/\s*\p{Nd}+\s*/u, " ").trim() : phrase;
   };
-  const weekdays = byDay ?? (freq === "weekly" ? [days[start.d]!] : undefined);
-  const set = new Set((weekdays ?? []).map((code) => code.slice(-2)));
-  const work = set.size === 5 && days.slice(1, 6).every((code) => set.has(code));
+  const weekdays = byDay ?? (frequency === "weekly" ? [weekdayNames[start.d]!] : undefined);
+  const set = new Set(
+    (weekdays ?? []).map((day) => weekdayNames.indexOf(typeof day === "object" ? day.weekday : day))
+  );
+  const work = set.size === 5 && [1, 2, 3, 4, 5].every((day) => set.has(day));
   const all = set.size === 7;
   const every = w.every;
   const out: string[] = [
     typeof every === "function"
       ? safely(
-          () => named(every(interval, unit ?? freq[0]!)),
+          () => named(every(interval, unit ?? frequency[0]!)),
           () => words.every as string
         )
       : every,
   ];
-  const nameOf = (code: string) => {
-    const n = parseInt(code, 10) || 0;
-    const at = days.indexOf(code.slice(-2));
+  const nameOf = (day: yugaType.RecurrenceNormalDay) => {
+    const n = typeof day === "object" ? day.nth : 0;
+    const at = weekdayNames.indexOf(typeof day === "object" ? day.weekday : day);
     const name = safely(
       () => named(locale.weekdays[at]),
       () => yuga.en.weekdays[at]!
@@ -130,14 +144,14 @@ export const humanize = (
 
     return n ? `${ordinal(n)} ${name}` : name;
   };
-  const hourly = freq === "hourly" || freq === "minutely" || freq === "secondly";
-  const key = unit ?? freq[0]!;
+  const hourly = frequency === "hourly" || frequency === "minutely" || frequency === "secondly";
+  const key = unit ?? frequency[0]!;
 
-  if (freq === "weekly" && interval === 1 && work) out.push(w.weekday);
-  else if (freq === "weekly" && interval === 1 && all) out.push(unitOf("d", 1));
+  if (frequency === "weekly" && interval === 1 && work) out.push(w.weekday);
+  else if (frequency === "weekly" && interval === 1 && all) out.push(unitOf("d", 1));
   else out.push(...(interval === 1 ? [unitOf(key, 1)] : [unitOf(key, interval)]));
 
-  if (weekdays && ((freq === "weekly" && !work && !all) || freq !== "weekly")) {
+  if (weekdays && ((frequency === "weekly" && !work && !all) || frequency !== "weekly")) {
     out.push(w.on, join(weekdays.map(nameOf)));
   }
 
@@ -146,10 +160,10 @@ export const humanize = (
       w.in,
       join(
         byMonth.map((month) =>
-          // NOTE: The months of another calendar (`rscale`) are numbers, the names are Gregorian's.
+          // NOTE: The months of another calendar are numbers, the names are Gregorian's.
           typeof month !== "number"
             ? `${month.month}L`
-            : rule.rscale && rule.rscale !== "gregory"
+            : rule.calendar && rule.calendar !== "gregory"
               ? String(month)
               : safely(
                   () => named(locale.months[month - 1]),
@@ -160,7 +174,7 @@ export const humanize = (
     );
   if (byMonthDay) out.push(w.onThe, join(signed(byMonthDay)), w.dayOfMonth);
   if (byYearDay) out.push(w.onThe, join(signed(byYearDay)), w.dayOfYear);
-  if (byWeekNo) out.push(w.inWeek, join(byWeekNo.map(String)));
+  if (byWeekNumber) out.push(w.inWeek, join(byWeekNumber.map(String)));
 
   const timed =
     !allDay && (byHour || (!hourly && (byMinute || bySecond || start.h || start.m || start.s)));
@@ -186,8 +200,8 @@ export const humanize = (
   if (options?.start) out.push(w.startingFrom.replace("%s", date(start)));
   if (until) out.push(w.until, date(until));
   else if (count) out.push(w.for, String(count), count === 1 ? w.time : w.times);
-  if (bySetPos) out.push(w.onThe, join(signed(bySetPos)), w.instance);
-  if (weekStart !== "MO") out.push(w.weekStartsOn, nameOf(weekStart));
+  if (byPosition) out.push(w.onThe, join(signed(byPosition)), w.instance);
+  if (weekStart !== "monday") out.push(w.weekStartsOn, nameOf(weekStart));
   if (dates.length) {
     out.push(
       w.with,

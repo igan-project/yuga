@@ -124,12 +124,12 @@ show(
 
 // Plugins: `yuga.plug(…)` adds to the factory, here RFC 5545 recurrence rules.
 const meetings = yuga.recurrence(
-  { freq: "monthly", byDay: "-1FR", count: 3 },
+  { frequency: "monthly", byDay: { weekday: "friday", nth: -1 }, count: 3 },
   yuga.tz("2024-05-01 09:00", "Europe/Paris")
 );
 
 show(
-  'recurrence({ freq: "monthly", byDay: "-1FR" })',
+  'recurrence({ frequency: "monthly", byDay: { weekday: "friday", nth: -1 } })',
   meetings.all().map((meeting) => meeting.format("D MMM"))
 );
 show("meetings.toString()", meetings.toString());

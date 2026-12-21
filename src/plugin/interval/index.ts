@@ -248,7 +248,7 @@ declare module "yugajs" {
        * An occurrence is in when its interval overlaps the range, the same as `Interval#overlaps`
        * (half-open: one that ends exactly where the range starts, or starts where it ends, is out),
        * so a 2-hour occurrence that starts an hour before the range counts. This is wider than
-       * `between()`, which takes the occurrences that start in the range. `maxOccurrences` at
+       * `between()`, which takes the occurrences that start in the range. `maximumOccurrences` at
        * most.
        *
        * @param inclusive - The ends count too (an interval that only touches the range is in).
@@ -1106,7 +1106,8 @@ const wire = (rule: object): void => {
 
         if (
           finish >= least &&
-          result.push(new Interval(instance, at(instance, finish))) >= this.options.maxOccurrences
+          result.push(new Interval(instance, at(instance, finish))) >=
+            this.options.maximumOccurrences
         ) {
           break;
         }
