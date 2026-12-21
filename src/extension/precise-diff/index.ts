@@ -177,8 +177,8 @@ export const preciseDiff: yuga.Extension<undefined> = (_, { prototype }, factory
   /**
    * The duration from the earlier of `a` and `b` to the later in parts, `[years, months, weeks,
    * days, hours, minutes, seconds, milliseconds]` up to the largest unit (Temporal's name), the
-   * same as Temporal's `until` to the millisecond. `undefined` for instances in two time zones, and
-   * near the ends of the range (Temporal is asked instead).
+   * same as Temporal's `until` to the millisecond (both in one time zone). `undefined` near the ends
+   * of the range (Temporal is asked instead).
    *
    * - The date part is Temporal's `DifferenceZonedDateTime`: from the date of the earlier to the date
    *   of the later at the time of the earlier, a day back (two in a DST change) while that is past
@@ -203,8 +203,6 @@ export const preciseDiff: yuga.Extension<undefined> = (_, { prototype }, factory
       // NOTE: Within 460 days of the ends of the range of epochs, a date it reads can be past the
       // range of dates (Temporal throws there, the arithmetic doesn't).
       const edge = Math.abs(from.$e) > 8.6e15 || Math.abs(to.$e) > 8.6e15;
-
-      if (a.$z !== b.$z) return undefined;
 
       const date = [...start];
 
@@ -344,7 +342,12 @@ export const preciseDiff: yuga.Extension<undefined> = (_, { prototype }, factory
     other: yuga.Parsable,
     options?: yuga.PreciseDiffOptions | true
   ): never {
-    const that = factory(other);
+    // NOTE: `other` is moved into the time zone of the instance, so one path counts both (a fold day
+    // is 24 hours and the rest in Temporal's `until`, and a day in its rounding, the same
+    // instants must not differ by the time zone `other` was made in).
+    let that = factory(other);
+
+    if (that.$z !== this.$z) that = this.$z === undefined ? factory(that.$e) : that.tz(this.$z);
 
     if (options !== true) {
       const span = until(this, that, options || {});
