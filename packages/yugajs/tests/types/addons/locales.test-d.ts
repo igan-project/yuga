@@ -76,3 +76,15 @@ test("addons/locales types, a factory without it has none of its members", () =>
   // @ts-expect-error -- and a factory with another addon doesn't have them.
   void yuga.with(defineOther).locales;
 });
+
+test("addons/locales types, locale.load loads the word packs of a language", async () => {
+  expectTypeOf(factory.locale.load("fr-CA")).toEqualTypeOf<Promise<void>>();
+  // @ts-expect-error -- the tag is a string.
+  void factory.locale.load(1);
+  // NOTE: A call still sets and gets the locale as it did.
+  expectTypeOf(factory.locale()).toEqualTypeOf<string>();
+  expectTypeOf(factory.locale("fr")).toEqualTypeOf<string>();
+  expectTypeOf(factory.locale("fr", undefined, true)).toEqualTypeOf<string | null>();
+  // NOTE: A partial locale is merged over the locale of the name.
+  expectTypeOf(factory.locale("fr", { weekStart: 1 })).toEqualTypeOf<string>();
+});

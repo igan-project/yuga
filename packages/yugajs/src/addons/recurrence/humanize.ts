@@ -130,7 +130,7 @@ export const humanize = (
     }
   };
   // NOTE: Numbers are written in the locale's digits when it has no phrases.
-  const num = (n: number) => (terse ? intl((tag) => new Intl.NumberFormat(tag)).format(n) : n);
+  const digits = (n: number) => (terse ? intl((tag) => new Intl.NumberFormat(tag)).format(n) : n);
   const plural = intl((tag) => new Intl.PluralRules(tag));
   const ordinals = intl((tag) => new Intl.PluralRules(tag, { type: "ordinal" }));
   const join = (list: readonly string[]) =>
@@ -142,7 +142,7 @@ export const humanize = (
   // NOTE: `key` is a weekday's number, or `D` for the days of a month or year and positions.
   const ordinalOf = (n: number, key: string) =>
     w.ordinal
-      ? fill(pick(w.ordinal, key, `#${n}`, ordinals.select(n)), { n: num(n) })
+      ? fill(pick(w.ordinal, key, `#${n}`, ordinals.select(n)), { n: digits(n) })
       : String(locale.ordinal(n)).replace(/^\[|]$/g, "");
   const ordinal = (n: number, key: string) =>
     n < 0
@@ -150,7 +150,7 @@ export const humanize = (
           n === -1
             ? pick(w.last, key)
             : pick(w.toLast, String(-n), key, plural.select(-n), ordinals.select(-n)),
-          { ordinal: ordinalOf(-n, key), n: num(-n) }
+          { ordinal: ordinalOf(-n, key), n: digits(-n) }
         )
       : ordinalOf(n, key);
   // NOTE: The positions from the start of the period first, then the ones from its end (the options
@@ -205,7 +205,7 @@ export const humanize = (
             plural.select(interval)
           ),
           {
-            n: num(interval),
+            n: digits(interval),
             unit: unitOf(frequency === "weekly" && interval === 1 && all ? "d" : key, interval),
           }
         );
@@ -281,16 +281,16 @@ export const humanize = (
 
   if (options?.start) parts["from"] = fill(w.from, { date: date(start) });
   if (until) parts["until"] = fill(w.until, { date: date(until) });
-  else if (count) parts["count"] = fill(pick(w.count, plural.select(count)), { n: num(count) });
+  else if (count) parts["count"] = fill(pick(w.count, plural.select(count)), { n: digits(count) });
   if (byPosition) parts["position"] = fill(w.position, { positions: signed(byPosition) });
   if (weekStart !== "monday") parts["weekStart"] = fill(w.weekStart, { day: nameOf(weekStart) });
   if (dates.length)
     parts["extra"] = fill(pick(w.extraDates, plural.select(dates.length)), {
-      n: num(dates.length),
+      n: digits(dates.length),
     });
   if (except.length)
     parts["except"] = fill(pick(w.exceptDates, plural.select(except.length)), {
-      n: num(except.length),
+      n: digits(except.length),
     });
 
   if (terse) return Object.values(parts).filter(Boolean).join(" · ");

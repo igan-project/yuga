@@ -1,3 +1,4 @@
+// cspell:ignore toutes каждые
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -144,6 +145,25 @@ describe("One entry of every addon", () => {
       Math.abs(barrel - direct),
       `${barrel} B through yugajs/addons, ${direct} B`
     ).toBeLessThanOrEqual(32);
+  });
+
+  it("should keep the word packs of recurrence out of its bundle, a chunk each", async () => {
+    const lazy = await bundled(
+      "lazy",
+      `import { recurrence } from ${JSON.stringify(join(output, "addons/recurrence/index.js"))};\nconsole.log(recurrence);\n`
+    );
+    const files = readdirSync(join(output, "app", "out"));
+    const main = readFileSync(join(output, "app", "out", "lazy.js"), "utf8");
+
+    // NOTE: The app's file holds the addon and the map of loaders, not a phrase of a pack (French's
+    // "toutes les", Russian's "каждые"), and each of the 99 packs is a file of its own that loads on
+    // demand. The bundle is the same size as the entry of the addon, a pack adds nothing to it.
+    expect(main).not.toContain("toutes les");
+    expect(main).not.toContain("каждые");
+    expect(
+      files.filter((file) => file !== "lazy.js" && file.endsWith(".js")).length
+    ).toBeGreaterThanOrEqual(99);
+    expect(lazy, "the app's own file").toBeLessThan(budgets["addons/recurrence"]! + 2000);
   });
 
   it("should cost nothing for an addon that is imported and not used", async () => {

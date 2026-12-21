@@ -6,7 +6,9 @@ import { zoneNames } from "yugajs/addons/zone-names";
 import { format } from "yugajs/addons/format";
 import { type Calendar, calendarOf } from "./calendar.js";
 import { dateOf, dayNumber, mod } from "./days.js";
+import { registerPacks } from "../locales/packs.js";
 import { humanize, weekdayNames as weekdays } from "./humanize.js";
+import { packs } from "./packs.js";
 import type { Calc, Compiled, Engine, Profile, Progressions, Shape } from "./types.js";
 
 const {
@@ -907,6 +909,8 @@ type Id = "recurrence" | "zoneNames" | "bounds" | "format" | "locales" | "setter
 
 const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
   (__, Yuga, factory) => {
+    // NOTE: The word packs of the languages, loaded by `yuga.locale.load(tag)`.
+    registerPacks("recurrence", packs);
     // NOTE: The duration addon's part of the factory, when it is installed (in either order).
     const durations = (): Partial<yugaType.Factory<"duration">> =>
       <Partial<yugaType.Factory<"duration">>>factory;

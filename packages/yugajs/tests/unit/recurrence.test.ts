@@ -1,6 +1,6 @@
 import { zoneNames } from "@/addons/zone-names/index.js";
 import { get } from "@/addons/get/index.js";
-// cspell:ignore BYEASTER VEVENT VTODO VALARM valarm nrrule lundi Dezember Dienstag Monate dimanche jeudi vendredi février juillet août avril décembre novembre octobre septembre mois semaine semaines chaque tous toutes fois partir jusqu totext مارس شهران ديسمبر الثلاثاء März مايو juin dans WEEKNO SETPOS
+// cspell:ignore ومايو BYEASTER VEVENT VTODO VALARM valarm nrrule lundi Dezember Dienstag Monate dimanche jeudi vendredi février juillet août avril décembre novembre octobre septembre mois semaine semaines chaque tous toutes fois partir jusqu totext مارس شهران ديسمبر الثلاثاء März مايو juin dans WEEKNO SETPOS
 import { chronology } from "@/addons/chronology/index.js";
 import {
   customChronology,
@@ -11,6 +11,7 @@ import { yuga as core } from "@/index.js";
 import { inputs } from "@/addons/inputs/index.js";
 import { duration as durations } from "@/addons/duration/index.js";
 import { recurrence } from "@/addons/recurrence/index.js";
+import { packs as loaders } from "@/addons/recurrence/packs.js";
 import { interval as intervalAddon } from "@/addons/interval/index.js";
 import { fc, test } from "@fast-check/vitest";
 import { toText } from "rrule-temporal/totext";
@@ -6654,6 +6655,13 @@ const packOf = async (tag: string) =>
     ]!()
   ).default;
 
+const weekdayIn = (tag: string, date: number) =>
+  new Intl.DateTimeFormat(tag, { weekday: "long", timeZone: "UTC" }).format(
+    Date.UTC(2025, 0, date)
+  );
+const readPackRule = (rule: string, tag: string) =>
+  spaced(yuga.recurrence(rule).locale(tag).humanize({ zone: false }));
+
 describe("humanize in the language packs (#491)", () => {
   const rules = [
     "FREQ=DAILY",
@@ -6800,7 +6808,7 @@ describe("humanize in the language packs (#491)", () => {
     );
   // NOTE: CLDR's coverage levels, every language of "modern" but English (built in).
   const tags =
-    "af ak am ar as az be bg bn bs ca chr cs cv cy da de dsb el es et eu fa fi fil fr ga gd gl gu ha he hi hi-latn hr hsb hu hy id ig is it ja jv ka kk kk-arab km kn ko kok ky lo lt lv mk ml mn mr ms my ne nl nn no or pa pcm pl ps pt qu ro ru sd si sk sl so sq sr sr-latn sv sw ta te th tk tr uk ur uz vi yo yue yue-hans zh zh-hant zu".split(
+    "af ak am ar as az be bg bn bs ca chr cs cv cy da de dsb el es et eu fa fi fil fr ga gd gl gu ha he hi hi-Latn hr hsb hu hy id ig is it ja jv ka kk kk-Arab km kn ko kok ky lo lt lv mk ml mn mr ms my ne nl nn no or pa pcm pl ps pt qu ro ru sd si sk sl so sq sr sr-Latn sv sw ta te th tk tr uk ur uz vi yo yue yue-Hans zh zh-Hant zu".split(
       " "
     );
   const required = [
@@ -6809,7 +6817,7 @@ describe("humanize in the language packs (#491)", () => {
   ].flatMap((line) => line.split(" "));
 
   afterAll(() => {
-    for (const tag of tags) delete yuga.locales[tag];
+    for (const tag of tags) delete yuga.locales[tag.toLowerCase()];
   });
 
   it("should keep English's words as they were, built in", () => {
@@ -6824,18 +6832,14 @@ describe("humanize in the language packs (#491)", () => {
   }
 
   describe("without a pack", () => {
-    const rule =
-      "DTSTART;TZID=UTC:20250106T093000\nRRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE;COUNT=3";
+    const rule = "DTSTART;VALUE=DATE:20250106\nRRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE;COUNT=3";
+    const read = (tag: string) => readPackRule(rule, tag);
     // NOTE: Every modern CLDR locale but English, with the ones of other scripts and `no` (Bokmal).
     const named = [...tags, "pt-br", "es-mx", "fr-ca", "de-at", "ar-sa", "zh-tw"];
-    const day = (tag: string, date: number) =>
-      new Intl.DateTimeFormat(tag, { weekday: "long", timeZone: "UTC" }).format(
-        Date.UTC(2025, 0, date)
-      );
 
     // NOTE: The tests above registered packs, a locale built again from `Intl` has none.
     beforeAll(() => {
-      for (const tag of tags) delete yuga.locales[tag];
+      for (const tag of tags) delete yuga.locales[tag.toLowerCase()];
     });
 
     afterAll(() => {
@@ -6844,8 +6848,11 @@ describe("humanize in the language packs (#491)", () => {
 
     for (const tag of named) {
       it(`should describe a rule in ${tag} with what Intl gives and no English word`, () => {
+        // NOTE: A browser without the locale's data (a headless Chromium) writes English.
+        if (!Intl.DateTimeFormat.supportedLocalesOf(tag).length) return;
+
         const text = yuga.recurrence(rule).locale(tag).humanize({ zone: false });
-        const list = new Intl.ListFormat(tag).format([day(tag, 6), day(tag, 8)]);
+        const list = new Intl.ListFormat(tag).format([weekdayIn(tag, 6), weekdayIn(tag, 8)]);
         const count = `${new Intl.NumberFormat(tag).format(3)}×`;
 
         expect(text).not.toBe("");
@@ -6854,33 +6861,63 @@ describe("humanize in the language packs (#491)", () => {
         // (a list of `Intl`), the count the last.
         const parts = text.split(" · ");
 
-        expect(parts).toHaveLength(4);
-        expect(parts[1]).toBe(list);
-        expect(parts[3]).toBe(count);
+        expect(parts).toHaveLength(3);
+        expect(spaced(parts[1]!)).toBe(spaced(list));
+        expect(parts[2]).toBe(count);
         expect(parts[0]).toMatch(/\p{Nd}|\p{L}/u);
       });
     }
 
+    it("should give the pack of a language to a tag after locale.load, its chunk imported", async () => {
+      try {
+        expect(read("fr-CA")).toContain(" · ");
+        await yuga.locale.load("fr-CA");
+        expect(read("fr-CA")).toBe("toutes les 2 semaines le lundi et mercredi 3 fois");
+        expect(read("fr")).toBe(read("fr-CA"));
+        // NOTE: Traditional Chinese for Taiwan, English and a language with no pack load nothing.
+        await yuga.locale.load("zh-TW");
+        await yuga.locale.load("en-GB");
+        await yuga.locale.load("fo");
+        expect(read("zh-TW")).not.toContain(" · ");
+        expect(read("zh-TW")).toBe(read("zh-Hant"));
+        expect(read("en-GB")).toBe("every 2 weeks on Monday and Wednesday for 3 times");
+        expect(read("fo") === read("en") || read("fo").includes(" · ")).toBe(true);
+      } finally {
+        for (const name of ["fr-ca", "fr", "zh-tw", "zh-hant", "en-gb", "fo"])
+          delete yuga.locales[name];
+      }
+    });
+
     it("should change only the locale of a pack that is loaded", async () => {
-      const read = (tag: string) => yuga.recurrence(rule).locale(tag).humanize({ zone: false });
       const before = { de: read("de"), es: read("es"), en: read("en") };
 
       yuga.locale("fr", await packOf("fr"), true);
 
       try {
-        expect(read("fr")).toBe("toutes les 2 semaines le lundi et mercredi à 09:30 3 fois");
+        expect(read("fr")).toBe("toutes les 2 semaines le lundi et mercredi 3 fois");
         expect(read("fr")).not.toContain(" · ");
         expect({ de: read("de"), es: read("es"), en: read("en") }).toEqual(before);
         expect(before.de).toContain(" · ");
-        expect(before.en).toBe("every 2 weeks on Monday and Wednesday at 9:30 AM for 3 times");
+        expect(before.en).toBe("every 2 weeks on Monday and Wednesday for 3 times");
       } finally {
         delete yuga.locales["fr"];
       }
     });
   });
 
-  it("should have a pack for every modern CLDR language but English", () => {
+  it("should map each canonical tag to the loader of its pack, the same module", async () => {
+    expect(Object.keys(loaders).toSorted()).toEqual([...tags].toSorted());
+
+    const modules = await Promise.all(
+      tags.map(async (tag) => [await loaders[tag]!(), await packOf(tag)] as const)
+    );
+
+    for (const [loaded, pack] of modules) expect(loaded.default).toBe(pack);
+  });
+
+  it("should have a pack for every modern CLDR language but English, by canonical tag", () => {
     expect(tags).toHaveLength(99);
+    for (const tag of tags) expect(new Intl.Locale(tag).baseName).toBe(tag);
   });
 
   for (const tag of tags) {

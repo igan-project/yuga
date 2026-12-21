@@ -1,6 +1,6 @@
 import { bounds } from "@/addons/bounds/index.js";
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
-import { locales as localesAddon } from "@/addons/locales/index.js";
+import { locales as localesAddon, registerPacks } from "@/addons/locales/index.js";
 // cspell:disable -- Month, weekday and meridiem names in other languages.
 import { type yuga as Types, yuga as base } from "@/index.js";
 import { en, locale as resolve, locales } from "@/addons/locales/registry.js";
@@ -28,7 +28,7 @@ import "moment/locale/ja.js";
 import "moment/locale/pl.js";
 import "moment/locale/ru.js";
 import "moment/locale/uk.js";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, describe, expect, it } from "vitest";
 import { checkRatio } from "./helpers.js";
 
 const yuga = base.with(localesAddon, formatAddon, customParseFormat, bounds);
@@ -992,5 +992,85 @@ describe("core without the locales addon", () => {
     expect(intl.locale("nl", <never>{ weekStart: 3 })).toBe("nl");
     expect(locales["nl"]?.weekStart).toBe(3);
     expect(intl.locale("en")).toBe("en");
+  });
+});
+
+const pack = (key: string, text: string) => async () => ({ default: { [key]: text } });
+
+describe("locale.load, the word packs of a language", () => {
+  const names = [
+    "fr-ca",
+    "fr",
+    "zh-tw",
+    "zh-hant",
+    "zh-cn",
+    "zh",
+    "nb",
+    "no",
+    "pt-br",
+    "pt",
+    "en-gb",
+    "xx",
+  ];
+
+  afterAll(() => {
+    for (const name of names) delete locales[name];
+    registerPacks("test-a", {});
+    registerPacks("test-b", {});
+  });
+
+  it("should load the pack of the language of a tag, in every addon that has packs, with one call", async () => {
+    const intl = base.with(localesAddon, formatAddon);
+
+    registerPacks("test-a", {
+      fr: pack("packA", "a-fr"),
+      "zh-Hant": pack("packA", "a-hant"),
+      zh: pack("packA", "a-zh"),
+      no: pack("packA", "a-no"),
+      pt: pack("packA", "a-pt"),
+    });
+    registerPacks("test-b", { fr: pack("packB", "b-fr"), pt: pack("packB", "b-pt") });
+
+    await intl.locale.load("fr-CA");
+    // NOTE: Both packs are merged over the tag's locale and the language's.
+    expect(locales["fr-ca"]).toMatchObject({ name: "fr-ca", packA: "a-fr", packB: "b-fr" });
+    expect(locales["fr"]).toMatchObject({ name: "fr", packA: "a-fr", packB: "b-fr" });
+    expect(intl.locale("fr-CA", undefined, true)).toBe("fr-ca");
+  });
+
+  it("should find the pack by the tag's likely subtags: zh-TW is Traditional, zh-CN is Simplified", async () => {
+    const intl = base.with(localesAddon);
+
+    await intl.locale.load("zh-TW");
+    expect(locales["zh-tw"]).toMatchObject({ packA: "a-hant" });
+    expect(locales["zh-hant"]).toMatchObject({ packA: "a-hant" });
+    await intl.locale.load("zh-CN");
+    expect(locales["zh-cn"]).toMatchObject({ packA: "a-zh" });
+    await intl.locale.load("nb");
+    expect(locales["nb"]).toMatchObject({ packA: "a-no" });
+    await intl.locale.load("pt-BR-u-ca-gregory");
+    expect(locales["pt-br"]).toMatchObject({ packA: "a-pt", packB: "b-pt" });
+  });
+
+  it("should load nothing for a tag with no pack, English, or an invalid tag, and never throw", async () => {
+    const intl = base.with(localesAddon);
+
+    for (const tag of ["en-GB", "xx", "tlh-x-private", "", "not a tag", "x-", "e", "-", "fr_CA"])
+      // oxlint-disable-next-line no-await-in-loop -- one at a time.
+      await expect(intl.locale.load(tag)).resolves.toBeUndefined();
+
+    await expect(intl.locale.load(<never>undefined)).resolves.toBeUndefined();
+    await expect(intl.locale.load(<never>12)).resolves.toBeUndefined();
+    await expect(intl.locale.load(<never>{})).resolves.toBeUndefined();
+  });
+
+  it("should reject when a pack can't be loaded, the environment's failure", async () => {
+    registerPacks("test-b", {
+      fr: async () => {
+        throw new Error("offline");
+      },
+    });
+
+    await expect(base.with(localesAddon).locale.load("fr")).rejects.toThrow("offline");
   });
 });
