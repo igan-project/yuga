@@ -31,14 +31,18 @@ const snapshot = (instance: yuga.Yuga<"format">) => ({
  */
 const noop = (): void => {};
 
-export const describeSanity = (module: typeof Module, addons: Addon<undefined, any>[]): void => {
+export const describeSanity = (
+  module: typeof Module,
+  addons: Addon<
+    undefined,
+    "augment" | "bounds" | "diff" | "format" | "get" | "locales" | "setters" | "zoneNames"
+  >[]
+): void => {
   const { Yuga } = module;
   // NOTE: The methods the addons add (`diff`, `offsetName`, locales of any tag) are called on a factory
   // that has them, core's own is `base`.
   const base = module.yuga;
-  const yuga = base.with<
-    "augment" | "bounds" | "diff" | "format" | "get" | "locales" | "setters" | "zoneNames"
-  >(...addons);
+  const yuga = base.with(...addons);
 
   /**
    * What a call returns: an instance, a primitive (by `typeof`) or an instance of a class.

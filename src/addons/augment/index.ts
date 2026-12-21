@@ -46,7 +46,9 @@ declare module "yugajs" {
            *   it, a call then falls back to core's method of that name, or is a `TypeError` when
            *   core has none.
            * - Only factories made after the addon was installed (`with(augment)`, anywhere in the
-           *   program) are reached: one made before it is not tracked, so install it first.
+           *   program) are reached: one made before it is not tracked, so install it first. In
+           *   development, the first call that doesn't pass `{ warn: false }` logs one warning when
+           *   such factories exist.
            * - Statics set on a factory's class and what a function does after an `await` aren't
            *   applied to the factories (the first lands on core's class only, the second on the
            *   class that call got, uncleaned): keep a function synchronous.
@@ -83,6 +85,8 @@ declare module "yugajs" {
 
 // NOTE: Whether the escape hatch warning was logged already, once per process.
 let isAugmentWarned = false;
+// NOTE: Whether the warning of factories made before the addon was logged already.
+let isEarlyWarned = false;
 
 type Class = typeof Yuga;
 
@@ -193,11 +197,12 @@ export const augment: Addon<undefined, "augment"> = defineAddon<undefined, "augm
       // bundlers replace it (the same as `fromIntl`'s warning), a runtime without `process` has no
       // warning, and a production bundle has no code of any warning left. `warn` is taken apart so
       // the bundle has no `console.` call.
-      const last = args[args.length - 1];
-      const shouldWarn =
-        (typeof last === "function" ? undefined : <yuga.AugmentOptions | null>last)?.warn !== false;
-
       try {
+        const last = args[args.length - 1];
+        const shouldWarn =
+          (typeof last === "function" ? undefined : <yuga.AugmentOptions | null>last)?.warn !==
+          false;
+
         if (
           // @ts-expect-error `noPropertyAccessFromIndexSignature` asks for one.
           process.env.NODE_ENV !== "production" &&
@@ -209,6 +214,21 @@ export const augment: Addon<undefined, "augment"> = defineAddon<undefined, "augm
           isAugmentWarned = true;
           warn(
             "yugajs: `augment` is an escape hatch that changes every factory, install addons with `with`."
+          );
+        }
+
+        if (
+          // @ts-expect-error `noPropertyAccessFromIndexSignature` asks for one.
+          process.env.NODE_ENV !== "production" &&
+          !isEarlyWarned &&
+          shouldWarn &&
+          onFactory.n
+        ) {
+          const { warn } = console;
+
+          isEarlyWarned = true;
+          warn(
+            `yugajs: ${onFactory.n} factor${onFactory.n === 1 ? "y was" : "ies were"} made before \`augment\` was installed, it isn't reached, install \`augment\` before building other factories.`
           );
         }
       } catch {}

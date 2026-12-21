@@ -77,32 +77,32 @@ declare module "yugajs" {
       /**
        * The intervals share some time, or with a unit some unit.
        */
-      overlaps(other: Interval<Ids>, unit?: yugaType.Unit | "isoWeek"): boolean;
+      overlaps(other: Interval, unit?: yugaType.Unit | "isoWeek"): boolean;
       /**
        * One ends where the other starts.
        */
-      abuts(other: Interval<Ids>): boolean;
+      abuts(other: Interval): boolean;
       /**
        * The other one is inside this one, ends included.
        */
-      engulfs(other: Interval<Ids>): boolean;
+      engulfs(other: Interval): boolean;
       /**
        * The same start and end, or with a unit the same units.
        */
-      isSame(other: Interval<Ids>, unit?: yugaType.Unit | "isoWeek"): boolean;
+      isSame(other: Interval, unit?: yugaType.Unit | "isoWeek"): boolean;
 
       /**
        * The time in both, `null` when they don't overlap.
        */
-      intersection(other: Interval<Ids>): Interval<Ids> | null;
+      intersection(other: Interval): Interval<Ids> | null;
       /**
        * From the earliest start to the latest end, the time between them included.
        */
-      union(other: Interval<Ids>): Interval<Ids>;
+      union(other: Interval): Interval<Ids>;
       /**
        * The parts of this interval none of the others cover.
        */
-      difference(...others: Interval<Ids>[]): Interval<Ids>[];
+      difference(...others: Interval[]): Interval<Ids>[];
 
       /**
        * Consecutive intervals of an amount of a unit (milliseconds by default), the last one cut at
@@ -237,13 +237,13 @@ declare module "yugajs" {
              * Invalid intervals are left out, other values are read with `yuga.interval(value)`,
              * and anything but a list is none.
              */
-            merge(intervals: readonly Interval<Ids>[]): Interval<Ids>[];
+            merge(intervals: readonly Interval[]): Interval<Ids>[];
 
             /**
              * The time covered by exactly one of the intervals, merged (see `merge`). Invalid
              * intervals are left out, the same values as `merge`.
              */
-            xor(intervals: readonly Interval<Ids>[]): Interval<Ids>[];
+            xor(intervals: readonly Interval[]): Interval<Ids>[];
           };
 
           /**
@@ -275,14 +275,14 @@ declare module "yugajs" {
               /**
                * The same, in an interval (its start and end).
                */
-              intervals(range: Interval<Ids>, inclusive?: boolean): Interval<Ids>[];
+              intervals(range: Interval, inclusive?: boolean): Interval<Ids>[];
               /**
                * The occurrences that start in an interval (its start and end), `inclusive` as for
                * two dates. Without it the interval is half-open, as `contains`: one at its start is
                * in, one at its end is out. An occurrence that starts before the range and lasts
                * into it isn't one, see `intervals()`.
                */
-              between(range: Interval<Ids>, inclusive?: boolean): yugaType.Yuga<Ids>[];
+              between(range: Interval, inclusive?: boolean): yugaType.Yuga<Ids>[];
             }
           : {};
       };
@@ -425,11 +425,23 @@ const hoursOf = ({ start, end }: Interval): number | undefined => {
 const maxParts = 1e5;
 
 /**
+ * Whether a value is an interval, never a throw (a proxy whose prototype is trapped or revoked
+ * isn't one).
+ */
+const isInterval = (value: unknown): value is Interval => {
+  try {
+    return value instanceof Interval;
+  } catch {
+    return false;
+  }
+};
+
+/**
  * An interval of any value `yuga.interval(value)` reads (an ISO 8601 string, a parsable up to
  * now…), so the methods that take another interval never fail on one.
  */
 const intervalOf = (value: unknown, factory: Factory): Interval =>
-  value instanceof Interval
+  isInterval(value)
     ? // NOTE: An interval of another factory is moved into this one, what it makes belongs to it.
       factoryOf(value.start) === factory
       ? value
@@ -641,7 +653,11 @@ const boundsOfBoth = (
   unit?: yugaType.Unit | "isoWeek"
 ): [...Bounds, ...Bounds] => [
   ...bounds(interval, unit),
-  ...bounds(intervalOf(other, factoryOf(interval.start)), unit, interval.start),
+  // NOTE: Only an interval or a string (read with `yuga.interval`) has bounds, anything else
+  // none, so no comparison holds.
+  ...(isInterval(other) || typeof other === "string"
+    ? bounds(intervalOf(other, factoryOf(interval.start)), unit, interval.start)
+    : <Bounds>[NaN, NaN]),
 ];
 
 /**
@@ -778,7 +794,9 @@ class Interval {
     // not an odd number of times), inside this one.
     return xor(factoryOf(this.start), [
       this,
-      ...others.map((other) => intervalOf(other, factoryOf(this.start))),
+      ...others
+        .filter((other) => isInterval(other) || typeof other === "string")
+        .map((other) => intervalOf(other, factoryOf(this.start))),
     ])
       .map((part) => this.intersection(part))
       .filter((part) => part !== null);
@@ -1130,7 +1148,7 @@ const xor = (factory: Factory, intervals: readonly Interval[]): Interval[] => {
  * The dates and the `inclusive` of a range of a rule: an interval is its start and end.
  */
 const rangeOf = (a: unknown, b: unknown, c: unknown): [unknown, unknown, unknown] =>
-  a instanceof Interval ? [a.start, a.end, b] : [a, b, c];
+  isInterval(a) ? [a.start, a.end, b] : [a, b, c];
 
 /**
  * Adds `intervals`, and an interval as the range of `between`, to the recurrence rules (their
@@ -1144,7 +1162,7 @@ const wire = (rule: object, factory: Factory): void => {
     const [from, to, inclusive] = rangeOf(a, b, c);
     // NOTE: An interval is half-open (`contains`) unless `inclusive` is given: its start is in, its
     // end is out.
-    const half = a instanceof Interval && inclusive === undefined;
+    const half = isInterval(a) && inclusive === undefined;
 
     return (<{ $b: Bounded }>(<unknown>this)).$b(
       from,
@@ -1218,19 +1236,25 @@ const wire = (rule: object, factory: Factory): void => {
 export const interval: Addon<undefined, Id> = defineAddon<undefined, Id>(
   (_, __, yuga) => {
     yuga.interval = Object.assign(
-      (start: unknown, end?: unknown): Interval =>
-        end !== undefined
-          ? new Interval(instanceOf(start, yuga), instanceOf(end, yuga))
-          : typeof start === "string"
-            ? fromISO(start, yuga)
-            : typeof start === "object" && start && ("end" in start || "duration" in start)
-              ? fromParts(
-                  yuga,
-                  (<{ start?: unknown }>start).start,
-                  (<{ end?: unknown }>start).end,
-                  (<{ duration?: unknown }>start).duration
-                )
-              : new Interval(instanceOf(start, yuga), instanceOf(end, yuga)),
+      (start: unknown, end?: unknown): Interval => {
+        // NOTE: Never a throw (a getter or a proxy trap of the value that throws), the interval is invalid.
+        try {
+          return end !== undefined
+            ? new Interval(instanceOf(start, yuga), instanceOf(end, yuga))
+            : typeof start === "string"
+              ? fromISO(start, yuga)
+              : typeof start === "object" && start && ("end" in start || "duration" in start)
+                ? fromParts(
+                    yuga,
+                    (<{ start?: unknown }>start).start,
+                    (<{ end?: unknown }>start).end,
+                    (<{ duration?: unknown }>start).duration
+                  )
+                : new Interval(instanceOf(start, yuga), instanceOf(end, yuga));
+        } catch {
+          return new Interval(instanceOf(NaN, yuga), instanceOf(NaN, yuga));
+        }
+      },
       // NOTE: `$w` is for the recurrence addon, which adds to the rules when it is installed second.
       {
         merge: (intervals: readonly Interval[]) => merge(yuga, intervals),
@@ -1238,7 +1262,7 @@ export const interval: Addon<undefined, Id> = defineAddon<undefined, Id>(
         $w: wire,
       }
     );
-    yuga.isInterval = (value): value is yugaType.Interval<Id> => value instanceof Interval;
+    yuga.isInterval = (value): value is yugaType.Interval<Id> => isInterval(value);
 
     const rule = (<{ recurrence?: { $p?: object } }>(<unknown>yuga)).recurrence?.$p;
 

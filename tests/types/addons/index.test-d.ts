@@ -1,4 +1,4 @@
-import { test } from "vitest";
+import { expectTypeOf, test } from "vitest";
 import { defineAddon, yuga, type Addon } from "yugajs";
 
 type AddonConfig = { suffix: string };
@@ -101,4 +101,95 @@ export const needed: yuga.WithEntry<AddonConfig> = [configured, { suffix: "!" }]
 // @ts-expect-error a config can't be left out of the tuple
 export const missing: yuga.WithEntry<AddonConfig> = [configured];
 
-test("addons/index types", () => {});
+// NOTE: Any number of entries gives the exact type, no overload caps it.
+const id = <Id extends string>() => defineAddon<undefined, Id>(() => {});
+const withConfig = <Id extends string>() => defineAddon<AddonConfig, Id>(() => {});
+const a1 = id<"a1">();
+const a2 = id<"a2">();
+const a3 = withConfig<"a3">();
+const a4 = id<"a4">();
+const a5 = id<"a5">();
+const a6 = withConfig<"a6">();
+const a7 = id<"a7">();
+const a8 = id<"a8">();
+const a9 = id<"a9">();
+const a10 = id<"a10">();
+const a11 = withConfig<"a11">();
+const a12 = id<"a12">();
+const a13 = id<"a13">();
+const a14 = defineAddon<AddonConfig | undefined, "a14">(() => {});
+
+const many = yuga.with(
+  a1,
+  a2,
+  [a3, { suffix: "!" }],
+  a4,
+  a5,
+  [a6, { suffix: "?" }],
+  a7,
+  a8,
+  [a1],
+  a9,
+  a10,
+  [a11, { suffix: "." }],
+  a12,
+  a13,
+  [a14, { suffix: "," }]
+);
+type ManyIds =
+  | "a1"
+  | "a2"
+  | "a3"
+  | "a4"
+  | "a5"
+  | "a6"
+  | "a7"
+  | "a8"
+  | "a9"
+  | "a10"
+  | "a11"
+  | "a12"
+  | "a13"
+  | "a14";
+
+// An entry with a config is checked against its addon, among many others, and the chain adds on.
+const chained = yuga
+  .with(a1, [a3, { suffix: "!" }])
+  .with(a2, a4, a5, a7, a8, a9, a10, a12, a13, a14);
+
+// A list of addons spread in is one entry per item.
+const list = [a1, a2, a4];
+const spread = yuga.with(...list);
+
+test("addons/index types", () => {
+  expectTypeOf(many).toEqualTypeOf<yuga.Factory<ManyIds>>();
+  expectTypeOf(chained).toEqualTypeOf<
+    yuga.Factory<
+      "a1" | "a2" | "a3" | "a4" | "a5" | "a7" | "a8" | "a9" | "a10" | "a12" | "a13" | "a14"
+    >
+  >();
+  expectTypeOf(yuga.with()).toEqualTypeOf<yuga.Factory>();
+  expectTypeOf(yuga.with(a1).with()).toEqualTypeOf<yuga.Factory<"a1">>();
+  expectTypeOf(yuga.with([a3, { suffix: "!" }], a1)).toEqualTypeOf<yuga.Factory<"a1" | "a3">>();
+  expectTypeOf(spread).toEqualTypeOf<yuga.Factory<"a1" | "a2" | "a4">>();
+  // A callback in a config is typed by its addon.
+  yuga.with(a1, a2, a4, a5, a7, a8, a9, a10, a12, a13, [
+    defineAddon<{ fn(n: number): number }, "cb">(() => {}),
+    { fn: (n) => n + 1 },
+  ]);
+});
+
+// @ts-expect-error a wrong config among many entries
+yuga.with(a1, a2, [a3, { suffix: "!" }], a4, a5, [a6, { suffix: 1 }], a7, a8, a9, a10, a12, a13);
+// @ts-expect-error a config left out among many entries
+yuga.with(a1, a2, a3, a4, a5, a7, a8, a9, a10, a12, a13);
+// @ts-expect-error a bare object among many entries
+yuga.with(a1, a2, a4, a5, a7, a8, a9, a10, a12, a13, { suffix: "!" });
+// @ts-expect-error the old form, addon then config, at any length
+yuga.with(a1, a2, a4, a5, a7, a8, a9, a10, a12, a13, a3, { suffix: "!" });
+// @ts-expect-error a config for an addon that takes none, among many entries
+yuga.with(a1, a2, [a4, { suffix: "!" }], a5, a7, a8, a9, a10, a12, a13);
+// @ts-expect-error a chained call is checked too
+yuga.with(a1).with(a2, [a3, { suffix: 1 }]);
+// @ts-expect-error a key the addon's config lacks, among many entries
+yuga.with(a1, a2, [a3, { suffix: "!", other: 1 }], a4, a5, a7, a8, a9, a10, a12, a13);

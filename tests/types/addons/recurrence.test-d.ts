@@ -380,9 +380,7 @@ test("addons/recurrence types, a rule keeps its factory through every method", (
   expectTypeOf(daily.isValid() ? daily.with({ count: 1 }) : null).toEqualTypeOf<
     typeof daily | null
   >();
-  // Rules work across factories at runtime, but the type of one of a factory with fewer addons isn't
-  // the type of a rule of this one.
-  // @ts-expect-error -- the rule of the plain factory has fewer addons.
+  // Rules work across factories at runtime, a method taking another rule accepts one of any factory.
   f.recurrence.conflicts([base.with(recurrence).recurrence("FREQ=DAILY")]);
 });
 
@@ -390,4 +388,13 @@ test("addons/recurrence types, the dates have the zone names' method it installs
   expectTypeOf(
     yuga.recurrence("FREQ=DAILY;COUNT=1").all()[0]!.offsetName
   ).returns.toEqualTypeOf<string>();
+});
+
+test("addons/recurrence types, a method taking a rule accepts one of any factory", () => {
+  const smaller = base.with(recurrence).recurrence("FREQ=DAILY;COUNT=2");
+  const weekly = yuga.recurrence("FREQ=WEEKLY;COUNT=2");
+
+  expectTypeOf(weekly.conflicts(smaller).conflict).toBeBoolean();
+  expectTypeOf(weekly.conflicts([smaller, weekly])).toBeArray();
+  expectTypeOf(yuga.recurrence.conflicts([smaller, weekly])).toBeArray();
 });

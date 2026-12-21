@@ -158,9 +158,8 @@ test("addons/interval types, the ends and the intervals made from one are the fa
   yuga.interval([2024, 4, 15], [2024, 4, 16]);
   // @ts-expect-error -- its ends have no `add` by object.
   yuga.interval("2024-05-15/2024-05-16").end.add({ days: 1 });
-  // Intervals work across factories at runtime, the type of one of a factory with fewer addons isn't
-  // the type of one of this factory, the other way is.
-  // @ts-expect-error -- the interval of the plain factory has fewer addons.
+  // Intervals work across factories at runtime, a method taking another interval accepts one of
+  // any factory (what it returns is still this factory's).
   range.overlaps(base.with(interval).interval("2024-05-15/2024-05-16"));
   base.with(interval).interval("2024-05-15/2024-05-16").overlaps(range);
 });
@@ -190,4 +189,20 @@ test("addons/interval types, rules read their occurrences as intervals with recu
 
 test("addons/interval types, the instance has the diff addon's method it installs", () => {
   expectTypeOf(yuga().diff).returns.toEqualTypeOf<number>();
+});
+
+test("addons/interval types, a method taking an interval accepts one of any factory", () => {
+  const small = base.with(interval);
+  const smaller = small.interval("2024-05-15", "2024-05-16");
+  const wide = yuga.interval("2024-05-15", "2024-05-17");
+
+  expectTypeOf(wide.overlaps(smaller)).toBeBoolean();
+  expectTypeOf(wide.abuts(smaller)).toBeBoolean();
+  expectTypeOf(wide.engulfs(smaller)).toBeBoolean();
+  expectTypeOf(wide.isSame(smaller)).toBeBoolean();
+  expectTypeOf(wide.intersection(smaller)).toEqualTypeOf<Interval | null>();
+  expectTypeOf(wide.union(smaller)).toEqualTypeOf<Interval>();
+  expectTypeOf(wide.difference(smaller, smaller)).toEqualTypeOf<Interval[]>();
+  expectTypeOf(yuga.interval.merge([smaller, wide])).toEqualTypeOf<Interval[]>();
+  expectTypeOf(yuga.interval.xor([smaller])).toEqualTypeOf<Interval[]>();
 });

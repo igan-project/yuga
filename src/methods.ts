@@ -23,4 +23,5 @@ export const methodsOf = (Class: typeof Yuga): Record<string, Function> =>
  * `augment` addon sets it, so a program without it keeps no registry of factories and pays one
  * read.
  */
-export const onFactory: { f?: (Class: typeof Yuga) => void } = {};
+export const onFactory: { f?: (Class: typeof Yuga) => void; n?: number } = {};
+// NOTE: `n` is development only: the factories `with` made before `augment` was installed.

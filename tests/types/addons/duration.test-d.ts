@@ -199,3 +199,12 @@ test("addons/duration types keep the factory through an instance", () => {
     yuga.Duration<"duration" | "locales" | "setters" | "isLeapYear">
   >();
 });
+
+test("addons/duration types, a method taking a duration accepts one of any factory", () => {
+  const smaller = yuga.with(duration).duration(5, "minutes");
+  const wider = factory.with(isLeapYear);
+
+  expectTypeOf(wider().add(smaller)).toEqualTypeOf<ReturnType<typeof wider>>();
+  expectTypeOf(wider().subtract(smaller)).toEqualTypeOf<ReturnType<typeof wider>>();
+  expectTypeOf(wider.duration(1).add(smaller)).not.toBeAny();
+});
