@@ -9,6 +9,7 @@ const { date } = fixtures;
 const extension = () => {};
 const addon = defineAddon<undefined>(() => {});
 const withExtension = yuga.with(addon);
+const withExtensionDate = withExtension(fixtures.date);
 
 dayjs.extend(utc);
 
@@ -60,6 +61,16 @@ describe("Factory", () => {
       // NOTE: A new addon every time, each makes a new factory.
       yugajs: () => yuga.with(defineAddon<undefined>(() => {})),
       dayjs: () => dayjs.extend(() => {}),
+    })
+  );
+
+  // NOTE: an instance of a factory made by `with` is as fast as the root's (a derived class made
+  // every method that creates an instance 35% slower).
+  test(
+    "add of an instance of a factory made by with (×100)",
+    batch({
+      root: () => yugaDate.add(1, "day").add(1, "month"),
+      "with an addon": () => withExtensionDate.add(1, "day").add(1, "month"),
     })
   );
 
