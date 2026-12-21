@@ -150,7 +150,7 @@ declare module "yugajs" {
           diff(
             that?: yuga.Parsable<Ids>,
             unit?: yuga.Unit,
-            options?: yuga.PreciseDiffExactOptions
+            options?: boolean | yuga.PreciseDiffExactOptions
           ): number;
         };
       };

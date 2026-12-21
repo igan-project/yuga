@@ -212,7 +212,16 @@ declare module "yugajs" {
       | number
       | RecurrenceIsoDuration
       | RecurrenceDurationParts
-      | RuleDurationValue<Ids>;
+      | RecurrenceDurationLike<Ids>;
+
+    /**
+     * A duration object as a rule reads it, with the duration addon: what has `asMilliseconds()`
+     * (the duration of the factory, and any other). Not the factory's `Duration<Ids>`, which would
+     * make the options (a parameter) invariant in the addons.
+     */
+    export type RecurrenceDurationLike<Ids extends string> = "duration" extends Ids
+      ? { asMilliseconds(): number }
+      : never;
 
     /**
      * A day of the week, written out in lowercase.
