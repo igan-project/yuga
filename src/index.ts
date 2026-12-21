@@ -775,6 +775,7 @@ const make = (Class: typeof Yuga, parent?: typeof Yuga): yuga.Factory => {
     // NOTE: A dependency first, one that's installed already (with any config) stays as it is,
     // unless the call has a config for it. It never throws: what isn't a function, a dependency
     // list that isn't a list and an addon met twice (a cycle) are skipped.
+    // An addon's own throw reaches the caller.
     const add = (addon: Addon<never>, config?: unknown, isDependency?: boolean) => {
       if (typeof addon !== "function" || visited.has(addon)) return;
 
@@ -1376,6 +1377,8 @@ declare namespace yuga {
      *   own type. A bare object (the old `with(addon, config)`) is a type error and is ignored at
      *   runtime, it never throws. Tuples and bare addons mix in any number of them, and the
      *   factory's type has every addon's.
+     * - An addon that throws when it's installed throws to the caller, and the factory it was called
+     *   on is left as it was.
      * - A factory is an entry too, `a.with(b)`: b's addons are installed after a's, each with the
      *   config it has in b (the later one wins, as with tuples; an addon b has with no config keeps
      *   the config a has for it, as a dependency does), the same as
