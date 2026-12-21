@@ -604,3 +604,13 @@ export const anyDay: Yuga = yuga(json.date);
 export const neverDay: Yuga = yuga(<never>json.date);
 export const anyFormatted: string = combinedA(json.date).format("YYYY");
 export const anyWithAddon: boolean = combinedB(json.date).isLeapYear();
+
+// A generic factory is a factory, `any` is parsed.
+export function genericFactory<F extends typeof combinedA>(given: F) {
+  const combinedGeneric: yuga.Factory<"format"> = combinedA(given);
+
+  return combinedGeneric;
+}
+export function genericRoot<F extends typeof combinedA>(given: F) {
+  return yuga(given);
+}

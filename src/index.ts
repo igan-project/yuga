@@ -576,6 +576,18 @@ const isDate = (value: unknown): boolean => {
   }
 };
 
+// NOTE: An object whose prototype can't be read (a revoked proxy, a trap that throws), `null` is
+// fine. The result is used, a bundler drops a read that isn't.
+const unreadable = (value: unknown): boolean => {
+  if (typeof value !== "object" && typeof value !== "function") return false;
+
+  try {
+    return Object.getPrototypeOf(Object(value)) === undefined;
+  } catch {
+    return true;
+  }
+};
+
 // NOTE: The class of each factory, so `with` can read the addons of a factory it's given.
 const classes = new WeakMap<object, typeof Yuga>();
 
@@ -635,14 +647,8 @@ const make = (Class: typeof Yuga, parent?: typeof Yuga): yuga.Factory => {
     utc?: boolean
   ): yuga.Yuga => {
     // NOTE: An object that can't be read (a revoked proxy, a trap that throws) is invalid, never a
-    // throw. A string or a number is not read.
-    if (typeof parsable === "object" || typeof parsable === "function") {
-      try {
-        Object.getPrototypeOf(parsable);
-      } catch {
-        return yuga(Number.NaN);
-      }
-    }
+    // throw. A string or a number is not read. The result is used, a bundler drops a read that isn't.
+    if (unreadable(parsable)) return yuga(Number.NaN);
 
     // NOTE: A factory given to a factory combines them, see `with`. Only here, a number and a
     // `Date` never get this far (perf).
@@ -1241,9 +1247,10 @@ declare namespace yuga {
      * @example
      *   const both = yuga.with(format)(yuga.with(isLeapYear));
      */
-    <F extends { readonly [isFactory]: true }>(
-      factory: 0 extends 1 & F ? never : F
-    ): Factory<Ids | FactoryIds<F>>;
+    <Ids2 extends string>(factory: {
+      readonly [isFactory]: true;
+      readonly [idsOf]?: IdsOf<Ids2>;
+    }): Factory<Ids | Ids2>;
     /**
      * Create an instance from a string in a format (Day.js's `customParseFormat`), and optionally
      * in a locale (for the names of months and weekdays, and the instance's locale).
