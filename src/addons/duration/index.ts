@@ -826,18 +826,21 @@ export const duration: Addon<undefined, Id> = defineAddon<undefined, Id>(
     // is invalid, `NaN`. The parts are read through the prototype, a value made from a duration has
     // them.
     // NOTE: A proxy of a duration whose parts can't be read (a trap that throws) is `NaN` too.
+    // NOTE: perf, one `isDuration` and a `try` only for a duration, a number or a unit skips both.
     const own = (value: unknown): unknown => {
+      if (!isDuration(value)) return value;
+
       try {
-        return isDuration(value) && typeof value.$d !== "object"
+        return typeof value.$d !== "object"
           ? NaN
-          : isDuration(value) && value.constructor !== Own
-            ? Object.assign(Object.create(Own.prototype), {
+          : value.constructor === Own
+            ? value
+            : Object.assign(Object.create(Own.prototype), {
                 $ms: value.$ms,
                 $d: value.$d,
                 $n: value.$n,
                 $locale: value.$locale,
-              })
-            : value;
+              });
       } catch {
         return NaN;
       }
