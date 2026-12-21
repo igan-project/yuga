@@ -182,8 +182,9 @@ describe("cli", () => {
       const root = setup("exists");
       writeFileSync(`${root}/src/lib/yuga.ts`, "export const mine = 1;\n");
       const { stdout, status } = yugaCodemod(root);
-      expect(status).toBe(0);
+      expect(status).toBe(1);
       expect(stdout).toContain("left untouched");
+      expect(stdout).toContain("Warning: the converted files import it");
       expect(readFileSync(`${root}/src/lib/yuga.ts`, "utf8")).toBe("export const mine = 1;\n");
     });
 

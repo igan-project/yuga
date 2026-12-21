@@ -14,7 +14,7 @@ import { dirname, join, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
-import { mergeModule } from "./merge.ts";
+import { addonsOf, mergeModule } from "./merge.ts";
 import { buildModule, defaultModule, type Install } from "./module.ts";
 import transform from "./transform.ts";
 
@@ -148,7 +148,7 @@ const run = async (argv: string[], write: (text: string) => void): Promise<numbe
   let outcome: "none" | "write" | "update" | "unchanged" | "hand-written" = "none";
   let moduleSource = built?.source;
   let added: string[] = [];
-  let missing: string[] = [];
+  let missing: [name: string, config: string | undefined][] = [];
   if (module !== undefined && built !== undefined) {
     outcome = "write";
     if (existsSync(module)) {
@@ -165,9 +165,10 @@ const run = async (argv: string[], write: (text: string) => void): Promise<numbe
       const merged = text === undefined ? undefined : mergeModule(text, built.addons);
       if (merged === undefined) {
         outcome = "hand-written";
-        missing = [...built.addons]
-          .filter(([name]) => text === undefined || !new RegExp(`\\b${name}\\b`).test(text))
-          .map(([name, config]) => (config === undefined ? name : `[${name}, ${config}]`));
+        // NOTE: Named in a `with(...)` call and imported from "yugajs/addons": comments and
+        // strings don't count. Unreadable or unparsable: every addon is missing.
+        const present = text === undefined ? undefined : addonsOf(text);
+        missing = [...built.addons].filter(([name]) => !present?.has(name));
       } else {
         moduleSource = merged.source;
         added = merged.added;
@@ -234,8 +235,8 @@ const run = async (argv: string[], write: (text: string) => void): Promise<numbe
         return [
           `${module} already exists and wasn't written by the codemod: left untouched.`,
           missing.length > 0
-            ? `Add what the code needs to its yuga factory: .with(${missing.join(", ")}) (import them from "yugajs/addons").`
-            : "It already mentions every addon the code needs.",
+            ? `Warning: the converted files import it, and it lacks ${missing.map(([name]) => name).join(", ")}. Add to its yuga factory: .with(${missing.map(([name, config]) => (config === undefined ? name : `[${name}, ${config}]`)).join(", ")}) (import them from "yugajs/addons").`
+            : "It already has every addon the code needs.",
         ];
       default:
         return [];
@@ -257,7 +258,8 @@ const run = async (argv: string[], write: (text: string) => void): Promise<numbe
       "",
     ].join("\n")
   );
-  return result.error > 0 ? 1 : 0;
+  // NOTE: A hand-written module that lacks addons needs attention: the converted files import it.
+  return result.error > 0 || (outcome === "hand-written" && missing.length > 0) ? 1 : 0;
 };
 
 /**

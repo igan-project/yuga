@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { dirname } from "node:path";
 import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import { main } from "../src/main.ts";
-import { mergeModule } from "../src/merge.ts";
+import { addonsOf, mergeModule } from "../src/merge.ts";
 import { header } from "../src/module.ts";
 import { core } from "./helpers.ts";
 
@@ -158,8 +158,9 @@ export const c = dayjs().toISOString(true);
     const file = write(root, "src/a.ts", dayjsFile(["duration"]));
     const module = write(root, "src/yuga.ts", "export const mine = 1;\n");
     const { out, status } = await codemod(root);
-    expect(status).toBe(0);
+    expect(status).toBe(1);
     expect(out).toContain("already exists and wasn't written by the codemod: left untouched.");
+    expect(out).toContain("Warning: the converted files import it, and it lacks");
     expect(out).toContain(`.with(${core.replaceAll(/\s+/g, " ")}, duration)`);
     expect(read(module)).toBe("export const mine = 1;\n");
     expect(read(file)).toContain(`from "./yuga"`);
@@ -168,17 +169,100 @@ export const c = dayjs().toISOString(true);
   test("main only lists the addons a hand-written module lacks", async () => {
     const root = `${folder}/hand-full`;
     write(root, "a.ts", dayjsFile(["relativeTime", "{ rounding: Math.floor }"]));
-    const text = `// mine\nconst x = [${core}, relativeTime];\n`;
+    const text = `// mine\nimport { yuga as base } from "yugajs";\nimport { ${core}, relativeTime } from "yugajs/addons";\nexport const yuga = base.with(${core}, relativeTime);\n`;
     const module = write(root, "yuga.ts", text);
-    const { out } = await codemod(root);
-    expect(out).not.toContain("Add what the code needs");
-    expect(out).toContain("already mentions every addon");
+    const { out, status } = await codemod(root);
+    expect(status).toBe(0);
+    expect(out).not.toContain("Warning");
+    expect(out).toContain("already has every addon");
     expect(read(module)).toBe(text);
 
     const some = `${folder}/hand-some`;
     write(some, "a.ts", dayjsFile(["relativeTime", "{ rounding: Math.floor }"]));
-    write(some, "yuga.ts", `// mine\nconst x = [${core}];\n`);
+    write(
+      some,
+      "yuga.ts",
+      `// mine\nimport { ${core} } from "yugajs/addons";\nexport const yuga = base.with(${core});\n`
+    );
     expect((await codemod(some)).out).toContain(".with([relativeTime, { rounding: Math.floor }])");
+  });
+
+  test("main reads a hand-written module's addons from its AST, not from comments or strings", async () => {
+    const root = `${folder}/hand-fooled`;
+    write(root, "a.ts", dayjsFile(["duration"]));
+    write(
+      root,
+      "yuga.ts",
+      `// duration relativeTime ${core}\nconst s = "duration";\nexport const yuga = base.with();\n`
+    );
+    const { out, status } = await codemod(root);
+    expect(status).toBe(1);
+    expect(out).toContain("lacks");
+    expect(out).toContain("duration");
+    expect(addonsOf(`import { a as b, c } from "yugajs/addons";\nx.with(b, [c, {}]);`)).toEqual(
+      new Set(["a", "c"])
+    );
+    expect(
+      addonsOf(
+        `import * as A from "yugajs/addons";\nimport { type t } from "yugajs/addons";\nx.with(A.duration, t, other);`
+      )
+    ).toEqual(new Set(["duration"]));
+    expect(addonsOf("export const = ;")).toBeUndefined();
+  });
+
+  test("mergeModule keeps CRLF and merges at the right offsets", () => {
+    const crlf =
+      `${header}\nimport { yuga as base } from "yugajs";\nimport { format } from "yugajs/addons";\n\nexport const yuga = base.with(format);\n`.replaceAll(
+        "\n",
+        "\r\n"
+      );
+    const merged = mergeModule(
+      crlf,
+      new Map([
+        ["duration", undefined],
+        ["format", undefined],
+      ])
+    );
+    expect(merged?.added).toEqual(["duration"]);
+    expect(merged?.source).toBe(
+      crlf
+        .replace("{ format }", "{ format, duration }")
+        .replace("with(format)", "with(format, duration)")
+    );
+    expect(merged?.source.replaceAll("\r\n", "")).not.toContain("\n");
+    expect(mergeModule(merged!.source, new Map([["duration", undefined]]))?.added).toEqual([]);
+  });
+
+  test("mergeModule reads namespace, renamed and type-only imports", () => {
+    const top = `${header}\nimport { yuga as base } from "yugajs";\n`;
+    const want = new Map([
+      ["duration", undefined],
+      ["format", undefined],
+    ]);
+    const namespace = mergeModule(
+      `${top}import * as A from "yugajs/addons";\nexport const yuga = base.with(A.duration);\n`,
+      want
+    );
+    expect(namespace?.source).toBe(
+      `${top}import { format } from "yugajs/addons";\nimport * as A from "yugajs/addons";\nexport const yuga = base.with(A.duration, format);\n`
+    );
+    const renamed = mergeModule(
+      `${top}import { duration as d } from "yugajs/addons";\nexport const yuga = base.with(d);\n`,
+      new Map([["duration", undefined]])
+    );
+    expect(renamed?.added).toEqual([]);
+    const typed = mergeModule(
+      `${top}import type { Foo, duration } from "yugajs/addons";\nexport const yuga = base.with();\n`,
+      new Map([["format", undefined]])
+    );
+    expect(typed?.source).toBe(
+      `${top}import { format } from "yugajs/addons";\nimport type { Foo, duration } from "yugajs/addons";\nexport const yuga = base.with(format);\n`
+    );
+    const valued = mergeModule(
+      `${top}import type { Foo } from "yugajs/addons";\nimport { type duration, format } from "yugajs/addons";\nexport const yuga = base.with(format);\n`,
+      new Map([["duration", undefined]])
+    );
+    expect(valued?.source).toContain(`{ type duration, format, duration }`);
   });
 
   test("main treats a module it can't parse as hand-written", async () => {
@@ -187,8 +271,9 @@ export const c = dayjs().toISOString(true);
     const text = `${header}\nexport const yuga = = ;\n`;
     const module = write(root, "yuga.ts", text);
     const { out, status } = await codemod(root);
-    expect(status).toBe(0);
+    expect(status).toBe(1);
     expect(out).toContain("left untouched");
+    expect(out).toContain("lacks");
     expect(read(module)).toBe(text);
     const other = `${folder}/not-a-chain`;
     write(other, "a.ts", dayjsFile(["duration"]));

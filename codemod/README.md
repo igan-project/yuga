@@ -127,6 +127,17 @@ plugin that isn't an official one (your own, or from npm) can't be moved to the 
 plugins reach into `$d` and `$utils`, which yuga doesn't have, so they have to be ported to an addon
 (`defineAddon`) and added to `with` by hand. The module has a TODO for each.
 
+### A module that already exists
+
+- One the codemod wrote in an earlier run (it has the generated header) gets the addons it lacks
+  added to its `with` call, with their imports (kept as they are, CRLF endings too). A namespace
+  import (`import * as A`), renamed imports (`duration as d`) and `A.duration` members count as
+  present; type-only imports don't. A run that changes nothing leaves the file alone.
+- A hand-written one (or one that can't be read or parsed) is never changed. The converted files
+  still import it, so the run warns that it lacks the addons the code needs (named in a `with(...)`
+  call and imported from `yugajs/addons`; comments and strings don't count), lists them with the
+  `.with(...)` to add, and exits with 1.
+
 ## What it flags
 
 Each comment links to the [parity page](https://yuga.igan.dev/about/dayjs-parity/), the differences
