@@ -321,7 +321,8 @@ const lengthOf = (unit: string, factory: yugaType.Factory): number =>
   lengths[<string>factory.$.unit(unit)]!;
 
 /**
- * The milliseconds of a number of a unit (`NaN` for an unknown unit, a bigint is its number).
+ * The milliseconds of a number of a unit (`NaN` for an unknown unit, `null` and a boolean, a bigint
+ * is its number).
  *
  * NOTE: perf, out of the constructor, which stays small enough to inline.
  */
@@ -330,7 +331,12 @@ const scaled = (
   unit: string,
   factory: yugaType.Factory
 ): number =>
-  (typeof value === "number" ? value : factory.$.number(value)) * lengthOf(unit, factory);
+  (typeof value === "number"
+    ? value
+    : // NOTE: `null` and a boolean aren't numbers here (core's `number` reads them as 0 and 1).
+      value === null || typeof value === "boolean"
+      ? NaN
+      : factory.$.number(value)) * lengthOf(unit, factory);
 
 // oxlint-disable-next-line typescript/no-unsafe-declaration-merging
 interface Duration extends yugaType.DurationMembers<"duration"> {}

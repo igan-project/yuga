@@ -1417,6 +1417,9 @@ describe("invalid durations (#495)", () => {
     ["a number of a quarter", () => yuga.duration(1, "quarter" as never)],
     ["null", () => yuga.duration(<never>null)],
     ["a boolean", () => yuga.duration(<never>true)],
+    ["null with a unit", () => yuga.duration(<never>null, "days")],
+    ["true with a unit", () => yuga.duration(<never>true, "days")],
+    ["false with a unit", () => yuga.duration(<never>false, "days")],
   ];
 
   it.each(unreadable)("Should be invalid for %s", (_, make) => {
