@@ -131,6 +131,99 @@ declare module "yugajs" {
       | "secondly";
 
     /**
+     * A frequency as a rule reads it: `RecurrenceFrequency` in any case (`"weekly"`, `"WEEKLY"`,
+     * `"Weekly"`).
+     */
+    export type RecurrenceFrequencyWord =
+      | RecurrenceFrequency
+      | Capitalize<RecurrenceFrequency>
+      | Uppercase<RecurrenceFrequency>;
+
+    /**
+     * The units of a rule's frequency, any spelling a rule reads: the year, month, week
+     * (`"isoWeek"` too), day, hour, minute and second (`"month"`, `"Months"`, `"HOUR"`, `"w"`,
+     * `"M"`). The millisecond and the quarter have no frequency in RFC 5545, and the date (`"D"`,
+     * `"date"`) is not a period: a rule with them is invalid.
+     */
+    export type RecurrenceFrequencyUnit =
+      | "y"
+      | "Y"
+      | "M"
+      | "w"
+      | "W"
+      | "d"
+      | "h"
+      | "H"
+      | "m"
+      | "s"
+      | "S"
+      | "isoWeek"
+      | "isoWeeks"
+      | RecurrenceUnitName<"year" | "month" | "week" | "day" | "hour" | "minute" | "second">;
+
+    /**
+     * What a rule's `frequency` takes: a frequency (`"weekly"`) or a unit (`"week"`), any case.
+     */
+    export type RecurrenceFrequencyInput = RecurrenceFrequencyWord | RecurrenceFrequencyUnit;
+
+    /**
+     * The spellings of unit names: `"day"`, `"days"`, `"Day"`, `"Days"`, `"DAY"`, `"DAYS"`.
+     */
+    export type RecurrenceUnitName<Name extends string> =
+      | Name
+      | `${Name}s`
+      | Capitalize<Name | `${Name}s`>
+      | Uppercase<Name | `${Name}s`>;
+
+    /**
+     * A duration as an ISO 8601 string, RFC 5545's `dur-value` without years and months
+     * (`"PT1H30M"`, `"P1DT2H"`, `"P2W"`), any case, with an optional `+`.
+     */
+    export type RecurrenceIsoDuration = `${"+" | ""}${"P" | "p"}${string}`;
+
+    /**
+     * A duration as an object of parts by unit (`{ days: 1, hours: 2 }`): the week, day, hour,
+     * minute, second and millisecond, any spelling a rule reads, the same as `DurationObject` of
+     * the duration addon without the years and months (a rule with them is invalid).
+     */
+    export type RecurrenceDurationParts = {
+      readonly [
+        K in
+          | "w"
+          | "W"
+          | "d"
+          | "h"
+          | "H"
+          | "m"
+          | "s"
+          | "S"
+          | "ms"
+          | "isoWeek"
+          | "isoWeeks"
+          | RecurrenceUnitName<"week" | "day" | "hour" | "minute" | "second" | "millisecond">
+      ]?: number;
+    };
+
+    /**
+     * What a rule's `duration` takes: milliseconds, an ISO 8601 string, an object of parts, or a
+     * duration of the factory (with the duration addon).
+     */
+    export type RecurrenceDurationInput<Ids extends string = never> =
+      | number
+      | RecurrenceIsoDuration
+      | RecurrenceDurationParts
+      | RecurrenceDurationLike<Ids>;
+
+    /**
+     * A duration object as a rule reads it, with the duration addon: what has `asMilliseconds()`
+     * (the duration of the factory, and any other). Not the factory's `Duration<Ids>`, which would
+     * make the options (a parameter) invariant in the addons.
+     */
+    export type RecurrenceDurationLike<Ids extends string> = "duration" extends Ids
+      ? { asMilliseconds(): number }
+      : never;
+
+    /**
      * A day of the week, written out in lowercase.
      */
     export type RecurrenceWeekday =
@@ -303,18 +396,20 @@ declare module "yugajs" {
       H extends number = number,
       I extends number = number,
       S extends number = number,
+      Ids extends string = never,
     > {
       /**
        * How often the rule repeats: a frequency (`"weekly"`, `"WEEKLY"`) or a unit (`"week"`,
-       * `"w"`), any spelling `yuga.$.unit` reads.
+       * `"w"`), see `RecurrenceFrequencyInput`. Others (`"quarter"`, `"millisecond"`, `"D"`) make
+       * an invalid rule.
        */
-      frequency: RecurrenceFrequency | yugaType.Unit;
+      frequency: RecurrenceFrequencyInput;
       /**
        * The first occurrence, if it matches the rule (see `includeStart`). It sets the time zone
        * and the locale of the occurrences, and the parts the rule leaves out (the time, the day of
        * the month of a monthly rule…). Read to the second, now by default.
        */
-      start?: yugaType.Parsable;
+      start?: yugaType.Parsable<Ids>;
       /**
        * Every how many periods (`2` with `"weekly"` is every other week), 1 by default.
        */
@@ -329,7 +424,7 @@ declare module "yugajs" {
        * start's time zone, not the system's; an instance, `Date`, number or string with an offset
        * keeps its moment.
        */
-      until?: yugaType.Parsable;
+      until?: yugaType.Parsable<Ids>;
       /**
        * The months (1 to 12, 13 in a calendar that has it, a leap month is an object).
        */
@@ -410,12 +505,12 @@ declare module "yugajs" {
        * wall-clock value) is read in the start's time zone, not the system's; an instance, `Date`,
        * number or string with an offset keeps its moment.
        */
-      dates?: readonly yugaType.Parsable[];
+      dates?: readonly yugaType.Parsable<Ids>[];
       /**
        * Dates removed from the rule's (at the same moment), RFC 5545's `EXDATE`. Read like `dates`:
        * a string without an offset is in the start's time zone.
        */
-      except?: readonly yugaType.Parsable[];
+      except?: readonly yugaType.Parsable<Ids>[];
       /**
        * The start is an occurrence even when it doesn't match the rule (it counts toward `count`),
        * rrule-temporal's `includeDtstart`. RFC 5545 has no part for it: `toString` writes it as the
@@ -475,12 +570,7 @@ declare module "yugajs" {
        * addon, `intervals()` reads the occurrences as `Interval`s of this duration (an all-day rule
        * without one has days).
        */
-      duration?:
-        | number
-        | string
-        | { asMilliseconds(): number }
-        | Readonly<Record<string, number>>
-        | null;
+      duration?: RecurrenceDurationInput<Ids> | null;
     }
 
     /**
@@ -516,7 +606,7 @@ declare module "yugajs" {
       readonly maximumIterations: number;
       readonly maximumCandidates: number;
       readonly maximumOccurrences: number;
-      readonly duration: string | null;
+      readonly duration: RecurrenceIsoDuration | null;
     }
 
     /**
@@ -524,12 +614,19 @@ declare module "yugajs" {
      * registers it as the `Duration` of its entry), the text of the rule's `DURATION` without it.
      */
     export type RuleDuration<Ids extends string> = "duration" extends Ids
+      ? RuleDurationValue<Ids>
+      : string;
+
+    /**
+     * The duration of the factory when it has the duration addon, `never` otherwise.
+     */
+    export type RuleDurationValue<Ids extends string> = "duration" extends Ids
       ? "duration" extends keyof yuga.AddonKinds<Ids>
         ? yuga.AddonKinds<Ids>["duration"] extends { Value: infer Value }
           ? Value
           : never
         : never
-      : string;
+      : never;
 
     /**
      * A recurrence rule (RFC 5545's `RRULE`, `RDATE` and `EXDATE`), immutable. Its occurrences are
@@ -656,7 +753,7 @@ declare module "yugajs" {
         I extends number = RecurrenceSixty,
         S extends number = RecurrenceSixty,
       >(
-        options: Partial<RecurrenceOptions<M, H, I, S>>
+        options: Partial<RecurrenceOptions<M, H, I, S, Ids>>
       ): Recurrence<Ids>;
       /**
        * The same rule in another time zone: the same moments (`start.tz(zone)`), so a 09:00 rule in
@@ -747,7 +844,7 @@ declare module "yugajs" {
         I extends number = RecurrenceSixty,
         S extends number = RecurrenceSixty,
       >(
-        options: RecurrenceOptions<M, H, I, S>,
+        options: RecurrenceOptions<M, H, I, S, Ids>,
         start?: yugaType.Parsable<Ids>,
         strict?: boolean
       ): Recurrence<Ids>;
@@ -775,9 +872,13 @@ declare module "yugajs" {
     }
 
     /**
-     * A rule of any factory, what a method that reads another rule takes.
+     * A rule of any factory, what a method that reads another rule takes: the members of a rule
+     * that are the same whatever its factory (its options, the count and the text).
      */
-    export type AnyRecurrence = RecurrenceMembers<any>;
+    export type AnyRecurrence = Pick<
+      RecurrenceMembers<string>,
+      "options" | "count" | "toString" | "toJSON" | "humanize"
+    >;
 
     /**
      * A rule of a factory with the addons `Ids`: its occurrences are that factory's instances, and
@@ -2155,7 +2256,8 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       options.maximumCandidates = mathMin(positive(input.maximumCandidates, 1e6)!, 2e6);
       options.maximumOccurrences = mathMin(positive(input.maximumOccurrences, 1e5)!, 2e5);
 
-      options.duration = input.duration == null ? null : durationOf(input.duration);
+      options.duration =
+        input.duration == null ? null : <yugaType.RecurrenceIsoDuration>durationOf(input.duration);
 
       return [options, f];
     };

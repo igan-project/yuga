@@ -6,6 +6,22 @@ import { templateFor } from "../../helpers/localized-format.js";
 declare module "yugajs" {
   export namespace yuga {
     /**
+     * The keys of a locale's `formats`, the localized formats the `localized-format` addon reads
+     * (`LT`, `LTS`, `L`, `LL`, `LLL`, `LLLL` and the short forms `l`, `ll`, `lll`, `llll`).
+     */
+    export type LocalizedFormatKey =
+      | "LT"
+      | "LTS"
+      | "L"
+      | "LL"
+      | "LLL"
+      | "LLLL"
+      | "l"
+      | "ll"
+      | "lll"
+      | "llll";
+
+    /**
      * What the localizedFormat addon adds to the types of a factory that has it.
      */
     export interface AddonKinds<Ids extends string> {
@@ -19,7 +35,7 @@ declare module "yugajs" {
            *
            * Available with `yugajs/addons/localized-format`.
            */
-          formats?: Partial<Record<string, string>>;
+          formats?: Partial<Record<yuga.LocalizedFormatKey, string>>;
         };
       };
     }

@@ -189,7 +189,10 @@ const isLocale = (object: unknown): object is yuga.Locale =>
  * @returns The name of the resolved locale, `null` for an unknown one.
  */
 export const locale = (
-  resolve: (name: string, partial?: object) => [name: string, locale: yuga.Locale] | undefined,
+  resolve: (
+    name: string,
+    partial?: Partial<yuga.Locale>
+  ) => [name: string, locale: yuga.Locale] | undefined,
   preset?: string | yuga.Locale,
   object?: yuga.Locale
 ): string | null => {

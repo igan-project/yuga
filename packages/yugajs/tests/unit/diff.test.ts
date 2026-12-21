@@ -678,11 +678,14 @@ describe("diff without the precise-diff addon", () => {
     const b = yuga("2024-02-29");
 
     for (const unit of ["d", "w", "M", "q", "y", "h"] as const) {
+      // @ts-expect-error -- the types take `exact` with the precise-diff addon only.
       expect(a.diff(b, unit, { exact: true })).toBe(a.diff(b, unit));
+      // @ts-expect-error -- the types take `exact` with the precise-diff addon only.
       expect(a.diff(b, unit, { exact: true, float: true })).toBe(a.diff(b, unit, true));
     }
 
     // NOTE: Day.js's month anchors, the exact difference is 1 + 2 / 31.
+    // @ts-expect-error -- the types take `exact` with the precise-diff addon only.
     expect(a.diff(b, "M", { exact: true, float: true })).toBe(1);
   });
 

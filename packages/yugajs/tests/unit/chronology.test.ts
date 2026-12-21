@@ -906,6 +906,17 @@ describe("chronology()", () => {
     }
   );
 
+  // NOTE: `Intl`'s old spellings no engine's Temporal reads (V8, SpiderMonkey, JavaScriptCore), they
+  // aren't ids of the types either.
+  it.each(["islamic", "islamic-rgsa"])("should ignore %s, an id no engine reads", (id) => {
+    expect(
+      yuga()
+        .chronology(<base.Chronology>id)
+        .chronology()
+    ).toBe("iso8601");
+    expect(yuga.chronology(<base.Chronology>id)).toBe("iso8601");
+  });
+
   it("should ignore an unknown calendar, the current one stays", () => {
     expect(
       yuga()

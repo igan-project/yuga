@@ -28,8 +28,8 @@ declare module "yugajs" {
            * change of the UTC offset, and the result is truncated toward zero.
            *
            * NOTE: The parsable is compared in the instance's time zone, the same as Moment.js.
-           * Temporal's arithmetic (`{ exact: true }`) is the `precise-diff` addon's: without it the
-           * option is ignored.
+           * Temporal's arithmetic (`{ exact: true }`) is the `precise-diff` addon's: `diff` takes
+           * the option with that addon only.
            *
            * @example
            *   yuga("2024-05-15").diff("2024-01-31", "month", true); // 3.48…

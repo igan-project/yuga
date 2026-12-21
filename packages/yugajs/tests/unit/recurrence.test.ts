@@ -3104,8 +3104,16 @@ describe("The cached system time zone", () => {
 
 // NOTE: The days and milliseconds the interval addon reads.
 const units = (rule: Rule) => (<{ $u: [number, number] | null }>(<unknown>rule)).$u;
-const make = (duration: core.RecurrenceOptions["duration"]) =>
-  yuga.recurrence({ frequency: "weekly", byDay: ["monday"], duration }, "2024-01-01 09:00");
+// NOTE: Text is any string, these tests also pass the ones the types don't take.
+const make = (duration: Parameters<typeof yuga.recurrence>[0]["duration"] | string) =>
+  yuga.recurrence(
+    {
+      frequency: "weekly",
+      byDay: ["monday"],
+      duration: <core.RecurrenceDurationInput>duration,
+    },
+    "2024-01-01 09:00"
+  );
 
 const alarm = (trigger: string) => `BEGIN:VALARM\nACTION:DISPLAY\n${trigger}\nEND:VALARM`;
 
@@ -3214,7 +3222,7 @@ describe("Durations (#302)", () => {
     expect(rule.duration()).toBe("P1DT2H");
     expect(fresh.recurrence({ frequency: "weekly" }, "2024-01-01 09:00").duration()).toBeNull();
     expect(
-      fresh.recurrence({ frequency: "weekly", duration: "bogus" }, "2024-01-01").duration()
+      fresh.recurrence({ frequency: "weekly", duration: <"P1D">"bogus" }, "2024-01-01").duration()
     ).toBeNull();
 
     // NOTE: A factory with the duration addon reads it as a duration.
@@ -3448,7 +3456,7 @@ describe("Durations (#302)", () => {
     expect(rule.with({ duration: undefined }).duration()).toBeNull();
     expect(rule.with({ interval: 2 }).options.duration).toBe("PT1H");
     expect(units(rule.with({ interval: 2 }))).toEqual([0, 36e5]);
-    expect(rule.with({ duration: "bogus" }).isValid()).toBe(false);
+    expect(rule.with({ duration: <"P1D">"bogus" }).isValid()).toBe(false);
     expect(rule.tz("Asia/Tokyo").options.duration).toBe("PT1H");
     expect(rule.options.duration).toBe("PT1H");
   });
@@ -3544,7 +3552,7 @@ describe("Durations (#302)", () => {
     expect(back.options.duration).toBe("PT1H30M");
     expect(back.toJSON()).toBe(rule.toJSON());
     expect(iso(back.all())).toEqual(iso(rule.all()));
-    expect(yuga.recurrence({ ...weekly, duration: "bogus" }, start).toJSON()).toBeNull();
+    expect(yuga.recurrence({ ...weekly, duration: <"P1D">"bogus" }, start).toJSON()).toBeNull();
   });
 
   it("should not change the occurrences", () => {
@@ -3570,7 +3578,7 @@ describe("Durations (#302)", () => {
       expect(text({ weeks: 2 })).toBe("P2W");
       expect(text({ days: 1, hours: 2 })).toBe("P1DT2H");
 
-      for (const input of ["P1D", "PT24H", "P2W", "P1DT2H"]) {
+      for (const input of <core.RecurrenceIsoDuration[]>["P1D", "PT24H", "P2W", "P1DT2H"]) {
         const rule = fresh.recurrence({ ...weekly, duration: input }, start);
         const back = fresh.recurrence(rule.toString());
 

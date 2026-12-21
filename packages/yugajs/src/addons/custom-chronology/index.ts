@@ -113,15 +113,26 @@ export interface CustomChronology {
 }
 
 /**
+ * The calendars of `customChronology` by id: lowercase ids, but not `"gregory"` and `"iso8601"`,
+ * the ISO base the others are read from (refused at runtime).
+ */
+export type CustomChronologyCalendars = {
+  [id: Lowercase<string>]: CustomChronology;
+} & { gregory?: never; iso8601?: never };
+
+/**
  * The options of `customChronology`.
  */
 export interface CustomChronologyOptions {
   /**
-   * The calendars by id. A calendar missing one of the functions `fieldsOf`, `isoOf`, `addMonths`,
-   * `daysInMonth` and `monthsInYear` isn't registered (its id is unknown, as any unknown id of
-   * `chronology()`), and neither is `"gregory"` or `"iso8601"`.
+   * The calendars by id, in lowercase (ids are lowercased, the way `chronology()` reads them, so
+   * `Fiscal` could be asked for as `fiscal` only): add each one to `yuga.Chronologies` (see
+   * `customChronology`) to type it for `chronology(id)`. A calendar missing one of the functions
+   * `fieldsOf`, `isoOf`, `addMonths`, `daysInMonth` and `monthsInYear` isn't registered (its id is
+   * unknown, as any unknown id of `chronology()`), and neither is `"gregory"` or `"iso8601"`, which
+   * the types leave out.
    */
-  calendars: Record<string, CustomChronology>;
+  calendars: CustomChronologyCalendars;
 }
 
 /**
