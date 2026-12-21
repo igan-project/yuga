@@ -40,6 +40,38 @@ const iso = (days: number) => {
 };
 
 describe("Addons", () => {
+  it("diff: Day.js's difference and the exact one", async () => {
+    await load("diff", "diff");
+
+    expect(utc("2024-05-15").diff(utc("2024-01-31"), "month", true)).toBeCloseTo(3.48, 2);
+    expect(utc("2024-02-29").diff(utc("2024-01-31"), "month", { exact: true })).toBe(1);
+    expect(utc("2024-05-15").diff(utc("2024-05-13"), "day")).toBe(2);
+  });
+
+  it("locales: names, weeks and day periods from Intl for any tag", async () => {
+    expect(utc("2024-05-15").locale("fr").locale()).toBe("en");
+
+    await load("locales", "locales");
+
+    expect(utc("2024-05-15").locale("fr").format("dddd D MMMM")).toBe("mercredi 15 mai");
+    expect(utc("2024-05-15T13:00").locale("ja").format("A h")).toBe("午後 1");
+    expect(yuga.locale("de", undefined, true)).toBe("de");
+    expect(yuga.locales["de"]!.weekStart).toBe(1);
+  });
+
+  it("zone-names: offsetName and the name in toString", async () => {
+    expect(yuga.tz("2024-05-15 12:00", "America/New_York").toString()).toBe(
+      "Wed May 15 2024 12:00:00 GMT-0400"
+    );
+
+    await load("zone-names", "zoneNames");
+
+    expect(yuga.tz("2024-05-15 12:00", "America/New_York").offsetName()).toBe("EDT");
+    expect(yuga.tz("2024-05-15 12:00", "America/New_York").toString()).toBe(
+      "Wed May 15 2024 12:00:00 GMT-0400 (Eastern Daylight Time)"
+    );
+  });
+
   it("advanced-format: week years, hours 1-24, Unix, zones and ordinals", async () => {
     await load("weeks", "weeks");
     await load("advanced-format", "advancedFormat");

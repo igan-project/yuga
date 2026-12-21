@@ -28,7 +28,7 @@ describe("Names the minifier keeps", () => {
   });
 
   it("should convert to a string like a Date", () => {
-    expect(String(instance)).toMatch(/^Wed May 15 2024 10:20:30 GMT\+0000 \(.+\)$/);
+    expect(String(instance)).toBe("Wed May 15 2024 10:20:30 GMT+0000");
     expect(`${instance}`).toBe(instance.toString());
     expect(String(yuga("garbage"))).toBe("Invalid Date");
     expect(JSON.stringify({ at: instance })).toBe('{"at":"2024-05-15T10:20:30.040Z"}');
@@ -61,7 +61,7 @@ describe("Names the minifier keeps", () => {
     expect(methods.toSorted()).toEqual(
       `constructor $v $T q w $isYugaClass clone get set add subtract startOf endOf
         isBefore isSameOrBefore isSame isSameOrAfter isAfter isValid
-        diff format locale tz utc local isUTC offsetName
+        format locale tz utc local isUTC
         daysInMonth utcOffset unix toDate toTemporal toInstant
         toPlainDate toJSON toISOString toString toUTCString valueOf
         y M D d h m s ms

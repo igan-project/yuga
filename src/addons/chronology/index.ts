@@ -1,4 +1,5 @@
 import { defineAddon, type yuga, type Addon } from "yugajs";
+import { locales } from "yugajs/addons/locales";
 import { dayOf, isoOf } from "./days.js";
 
 const { abs: mathAbs, min: mathMin, trunc: mathTrunc } = Math;
@@ -609,7 +610,10 @@ const lunarEarliest = (id: string, year: number, index: number): number | undefi
  * `dayOfYear()` of `yugajs/addons/day-of-year` and `isLeapYear()` of `yugajs/addons/is-leap-year`
  * are the calendar's (through `yuga.$.calendar`), whichever order the addons are installed in.
  */
-export const chronology: Addon<undefined, "chronology"> = defineAddon<undefined, "chronology">(
+export const chronology: Addon<undefined, "chronology" | "locales"> = defineAddon<
+  undefined,
+  "chronology" | "locales"
+>(
   (_, Yuga, factory) => {
     const prototype = <yuga.Mutable<"chronology">>Yuga.prototype;
     const { calendar: hooks, formatToken, isoWallOf, previous } = factory.$;
@@ -1349,5 +1353,6 @@ export const chronology: Addon<undefined, "chronology"> = defineAddon<undefined,
         id ? (({ eraYear, year }) => eraYear ?? year)(zonedOf(instance, id)) : y > 0 ? y : 1 - y
       ).padStart(4, "0");
     });
-  }
+  },
+  [locales]
 );

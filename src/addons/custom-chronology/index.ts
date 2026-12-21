@@ -5,7 +5,7 @@ import { diff } from "yugajs/addons/diff";
 /**
  * Its own id and the one of its dependency.
  */
-type Id = "customChronology" | "chronology" | "diff";
+type Id = "customChronology" | "chronology" | "diff" | "locales";
 
 type Instance = yuga.Yuga;
 

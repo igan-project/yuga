@@ -1,6 +1,6 @@
 {
-  "index": 9850,
-  "addons/advanced-format": 400,
+  "index": 8700,
+  "addons/advanced-format": 410,
   "addons/buddhist-era": 180,
   "addons/business-days": 1500,
   "addons/calendar": 2200,
@@ -8,6 +8,7 @@
   "addons/custom-chronology": 2200,
   "addons/custom-parse-format": 1950,
   "addons/day-of-year": 240,
+  "addons/diff": 1150,
   "addons/duration": 3500,
   "addons/duration-format": 2900,
   "addons/inputs": 600,
@@ -18,6 +19,7 @@
   "addons/is-today": 230,
   "addons/iso": 710,
   "addons/locale-data": 1500,
+  "addons/locales": 780,
   "addons/localized-format": 920,
   "addons/min-max": 280,
   "addons/observable": 1700,
@@ -28,9 +30,10 @@
   "addons/recurrence": 19000,
   "addons/relative-time": 1450,
   "addons/round": 510,
-  "addons/shift": 2950,
+  "addons/shift": 3000,
   "addons/to-array": 110,
   "addons/to-object": 130,
   "addons/weeks": 750,
+  "addons/zone-names": 350,
   "helpers": 1900
 }

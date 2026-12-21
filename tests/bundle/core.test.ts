@@ -54,7 +54,7 @@ const chunksOf = (from: string) =>
 
 describe("One copy of core", () => {
   it("should import core and other entries by their package subpath, or a chunk by its path", () => {
-    expect(entries).toHaveLength(1 + 32 + 1);
+    expect(entries).toHaveLength(1 + 35 + 1);
     expect(scripts).toContain("dist/addons/index.js");
 
     const specifiers = dependents.flatMap((file) =>
@@ -128,16 +128,13 @@ describe("One copy of core", () => {
     // NOTE: And doesn't copy it, the duration's methods stay in its own file.
     expect(read("dist/addons/interval/index.js")).not.toMatch(/humanize|asMilliseconds/);
     // NOTE: The addons import the helpers they share, not each other.
-    for (const name of [
-      "calendar",
-      "localized-format",
-      "relative-time",
-      "weeks",
-      "advanced-format",
-    ])
+    for (const name of ["calendar", "localized-format", "weeks", "locales", "diff", "zone-names"])
       expect(imports(`addons/${name}`).filter((specifier) => /addons\//.test(specifier))).toEqual(
         []
       );
+    // NOTE: Except the addon they read: `diff` and the time zone names.
+    expect(imports("addons/relative-time")).toContain("yugajs/addons/diff");
+    expect(imports("addons/advanced-format")).toContain("yugajs/addons/zone-names");
   });
 
   it("should not inline core's code", () => {

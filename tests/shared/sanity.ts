@@ -1,5 +1,5 @@
 import type * as Module from "@/index.js";
-import type { yuga } from "@/index.js";
+import type { Addon, yuga } from "@/index.js";
 import dayjs from "dayjs";
 import moment from "moment";
 import { describe, expect, it, vi } from "vitest";
@@ -31,8 +31,12 @@ const snapshot = (instance: yuga.Yuga) => ({
  */
 const noop = (): void => {};
 
-export const describeSanity = (module: typeof Module): void => {
-  const { Yuga, yuga } = module;
+export const describeSanity = (module: typeof Module, addons: Addon<undefined>[]): void => {
+  const { Yuga } = module;
+  // NOTE: The methods the addons add (`diff`, `offsetName`, locales of any tag) are called on a factory
+  // that has them, core's own is `base`.
+  const base = module.yuga;
+  const yuga = base.with(...addons);
 
   /**
    * What a call returns: an instance, a primitive (by `typeof`) or an instance of a class.
@@ -129,9 +133,9 @@ export const describeSanity = (module: typeof Module): void => {
     ["isSameOrAfter(that, unit)", (instance) => instance.isSameOrAfter(0, "M"), "boolean"],
     ["isAfter(that)", (instance) => instance.isAfter(new Date(0)), "boolean"],
     ["isValid()", (instance) => instance.isValid(), "boolean"],
-    ["diff()", (instance) => instance.diff(), "number"],
-    ["diff(that, unit, float)", (instance) => instance.diff(0, "month", true), "number"],
-    ["diff(that, unit, options)", (instance) => instance.diff(0, "y", { exact: true }), "number"],
+    ["diff()", (instance) => (<yuga.Yuga<"diff">>instance).diff(), "number"],
+    ["diff(that, unit, float)", (instance) => (<yuga.Yuga<"diff">>instance).diff(0, "month", true), "number"],
+    ["diff(that, unit, options)", (instance) => (<yuga.Yuga<"diff">>instance).diff(0, "y", { exact: true }), "number"],
     ["format()", (instance) => instance.format(), "string"],
     ["format(template)", (instance) => instance.format("dddd, MMMM Do YYYY [at] h A Z"), "string"],
     ["locale()", (instance) => instance.locale(), "string"],
@@ -209,7 +213,6 @@ export const describeSanity = (module: typeof Module): void => {
         "date",
         "day",
         "daysInMonth",
-        "diff",
         "endOf",
         "format",
         "get",
@@ -229,7 +232,6 @@ export const describeSanity = (module: typeof Module): void => {
         "minute",
         "month",
         "ms",
-        "offsetName",
         "q",
         "quarter",
         "s",
@@ -257,11 +259,19 @@ export const describeSanity = (module: typeof Module): void => {
       ]);
     });
 
+    it("should have the methods of the addons only on the factories that have them", () => {
+      expect(Reflect.ownKeys(Object.getPrototypeOf(yuga(0))).map(String)).toEqual(
+        expect.arrayContaining(["diff", "offsetName"])
+      );
+      expect(base(0)).not.toHaveProperty("diff");
+      expect(base(0)).not.toHaveProperty("offsetName");
+    });
+
     it("should keep the state in own fields, and nothing else enumerable", () => {
       const instance = yuga(0, { utc: true });
 
       expect(Object.keys(instance)).toEqual(["$e", "$z", "$l", "$k", "$d", "$c", "$w"]);
-      expect(Object.getPrototypeOf(instance)).toBe(Yuga.prototype);
+      expect(Object.getPrototypeOf(base(0, { utc: true }))).toBe(Yuga.prototype);
       expect(instance).toBeInstanceOf(Yuga);
       expect(Yuga.create(0, "UTC")).toBeInstanceOf(Yuga);
     });
@@ -449,6 +459,9 @@ export const describeSanity = (module: typeof Module): void => {
       const instance = yuga.tz("2024-05-15 10:20:30.040", "Asia/Kathmandu");
 
       expect(instance.toString()).toBe("Wed May 15 2024 10:20:30 GMT+0545 (Nepal Time)");
+      expect(base.tz("2024-05-15 10:20:30.040", "Asia/Kathmandu").toString()).toBe(
+        "Wed May 15 2024 10:20:30 GMT+0545"
+      );
       expect(instance.toUTCString()).toBe("Wed, 15 May 2024 04:35:30 GMT");
       expect(instance.toISOString()).toBe("2024-05-15T04:35:30.040Z");
       expect(instance.format()).toBe("2024-05-15T10:20:30+05:45");
@@ -563,7 +576,7 @@ export const describeSanity = (module: typeof Module): void => {
   describe("Exports", () => {
     it("should export the factory and the class by name", () => {
       expect(Object.keys(module).toSorted()).toEqual(["Yuga", "defineAddon", "yuga"]);
-      expect(module.yuga).toBe(yuga);
+      expect(module.yuga).toBe(base);
       expect(module.Yuga).toBe(Yuga);
       expect(module.yuga.isYuga(new module.Yuga({ parsable: 0 }))).toBe(true);
     });
