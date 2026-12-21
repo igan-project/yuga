@@ -5,14 +5,14 @@ import { duration } from "yugajs/addons/duration";
 import { describe, test } from "vitest";
 import { batch, compare, dateFns, fixtures, libraries } from "./libraries.js";
 
-const { yuga, dayjs } = libraries;
+const { yuga: base, dayjs } = libraries;
 // NOTE: Bound once, an import is a getter (see `libraries`), read on every call of a benchmarked
 // function.
 const LuxonDuration = Duration;
 const { add } = dateFns;
 const { date } = fixtures;
 
-yuga.plug(duration);
+const yuga = base.with(duration);
 dayjs.extend(dayjsDuration);
 dayjs.extend(dayjsRelativeTime);
 

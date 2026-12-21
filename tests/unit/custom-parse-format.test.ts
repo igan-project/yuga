@@ -2,66 +2,65 @@
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 import { weeks } from "@/addons/weeks/index.js";
 import { localizedFormat } from "@/addons/localized-format/index.js";
-import { yuga } from "@/index.js";
+import { yuga as base } from "@/index.js";
 import { test } from "@fast-check/vitest";
 import * as fc from "fast-check";
-import { beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { stubSystemZone } from "./helpers.js";
 
-// NOTE: Every other test file that parses formats installs the extension. This one starts with
-// core only, the later blocks install the extension ("Names that don't match" a second instance of
-// it too, the oracle of the names before they were bounded).
+// NOTE: Every other test file that parses formats installs the addon. This one starts with
+// core only, the later blocks use a factory with the addon ("Names that don't match" a second
+// one too, the oracle of the names before they were bounded).
 
 /**
  * An instance read in full: valid, its epoch and its default format.
  */
-const read = (instance: yuga.Yuga) => [instance.isValid(), instance.valueOf(), instance.format()];
+const read = (instance: base.Yuga) => [instance.isValid(), instance.valueOf(), instance.format()];
 
 describe("core without custom-parse-format", () => {
-  // NOTE: Read while the file is collected, before any test or hook runs: the later blocks install
-  // the extension (it can't be removed), and a shuffled run (`--sequence.shuffle.tests`) can run
-  // them first. Each instance is read in full here.
+  // NOTE: Each instance is read in full while the file is collected, before any test runs.
   const invalid = [
-    () => yuga("15/05/2024", "DD/MM/YYYY"),
-    () => yuga("15 mai 2024", "D MMMM YYYY", "fr"),
-    () => yuga("2024-05-15", "YYYY-MM-DD", true),
-    () => yuga("2024-05-15", "YYYY-MM-DD", "fr", true),
-    () => yuga("2024-05-15", ["DD/MM/YYYY", "YYYY-MM-DD"]),
-    () => yuga("2024-05-15", []),
-    () => yuga("2024-05-15", { format: "YYYY-MM-DD" }),
-    () => yuga.utc("2024-05-15", "YYYY-MM-DD"),
-    () => yuga.tz("2024-05-15 10:20", "YYYY-MM-DD HH:mm", "Asia/Tokyo"),
+    () => base("15/05/2024", "DD/MM/YYYY"),
+    () => base("15 mai 2024", "D MMMM YYYY", "fr"),
+    () => base("2024-05-15", "YYYY-MM-DD", true),
+    () => base("2024-05-15", "YYYY-MM-DD", "fr", true),
+    () => base("2024-05-15", ["DD/MM/YYYY", "YYYY-MM-DD"]),
+    () => base("2024-05-15", []),
+    () => base("2024-05-15", { format: "YYYY-MM-DD" }),
+    () => base.utc("2024-05-15", "YYYY-MM-DD"),
+    () => base.tz("2024-05-15 10:20", "YYYY-MM-DD HH:mm", "Asia/Tokyo"),
     // NOTE: The ISO format is a format too, it doesn't fall back to format-less parsing.
-    () => yuga("2024-05-15T10:20:30Z", "YYYY-MM-DDTHH:mm:ssZ"),
+    () => base("2024-05-15T10:20:30Z", "YYYY-MM-DDTHH:mm:ssZ"),
   ].map((create) => read(create()));
   const kept = [
-    yuga("15 mai 2024", "D MMMM YYYY", "fr").locale(),
-    yuga.utc("2024-05-15", "YYYY-MM-DD").tz(),
-    yuga.tz("2024-05-15", "YYYY-MM-DD", "Asia/Tokyo").tz(),
+    base("15 mai 2024", "D MMMM YYYY", "fr").locale(),
+    base.utc("2024-05-15", "YYYY-MM-DD").tz(),
+    base.tz("2024-05-15", "YYYY-MM-DD", "Asia/Tokyo").tz(),
   ];
   const api = {
-    parseFormatted: yuga.$.parseFormatted,
-    parseTokens: yuga.$.parseTokens,
-    tokensMap: "tokensMap" in yuga.$,
-    parseTwoDigitYear: "parseTwoDigitYear" in yuga.$,
+    parseFormatted: base.$.parseFormatted,
+    parseTokens: base.$.parseTokens,
+    tokensMap: "tokensMap" in base.$,
+    parseTwoDigitYear: "parseTwoDigitYear" in base.$,
   };
   const formatLess = [
-    yuga("2024-05-15").valueOf(),
-    yuga("2024-05-15 10:20:30.5").valueOf(),
-    yuga("2024-05-15T10:20:30Z").valueOf(),
-    yuga("2024-05-15T10:20:30+02:00").valueOf(),
-    yuga("Wed, 15 May 2024 10:20:30 GMT").valueOf(),
-    yuga("2024-05-15", { utc: true }).valueOf(),
-    yuga.tz("2024-05-15 10:20", "Asia/Tokyo").valueOf(),
-    yuga("2024-05-15").format("DD/MM/YYYY"),
+    base("2024-05-15").valueOf(),
+    base("2024-05-15 10:20:30.5").valueOf(),
+    base("2024-05-15T10:20:30Z").valueOf(),
+    base("2024-05-15T10:20:30+02:00").valueOf(),
+    base("Wed, 15 May 2024 10:20:30 GMT").valueOf(),
+    base("2024-05-15", { utc: true }).valueOf(),
+    base.tz("2024-05-15 10:20", "Asia/Tokyo").valueOf(),
+    base("2024-05-15").format("DD/MM/YYYY"),
   ];
-  const notStrings = [yuga(0, "YYYY").valueOf(), yuga(new Date(5), "YYYY").valueOf()];
+  const notStrings = [base(0, "YYYY").valueOf(), base(new Date(5), "YYYY").valueOf()];
 
-  // NOTE: localized-format without custom-parse-format (installed here, it stays first for the
-  // later blocks).
-  yuga.extend(localizedFormat);
-
-  const localized = [yuga("05/15/2024", "L").isValid(), yuga("2024-05-15").format("L")];
+  // NOTE: localized-format without custom-parse-format.
+  const withLocalized = base.with(localizedFormat);
+  const localized = [
+    withLocalized("05/15/2024", "L").isValid(),
+    withLocalized("2024-05-15").format("L"),
+  ];
 
   it("should make strings with a format invalid, never throw", () => {
     for (const values of invalid) expect(values).toEqual([false, NaN, "Invalid Date"]);
@@ -71,7 +70,7 @@ describe("core without custom-parse-format", () => {
     expect(kept).toEqual(["fr", "UTC", "Asia/Tokyo"]);
   });
 
-  it("should leave the format API off yuga.$", () => {
+  it("should leave the format API off base.$", () => {
     expect(api.parseFormatted).toBeUndefined();
     expect(api.parseTokens).toBeUndefined();
     expect(api.tokensMap).toBe(false);
@@ -100,6 +99,8 @@ describe("core without custom-parse-format", () => {
   });
 });
 
+const yuga = base.with(customParseFormat);
+
 /**
  * A parse token of a week of `length` digits, counted from January 1st.
  */
@@ -111,10 +112,6 @@ const week = (length: number): NonNullable<typeof yuga.$.parseTokens>[string] =>
 ];
 
 describe("core with custom-parse-format", () => {
-  beforeAll(() => {
-    yuga.extend(customParseFormat);
-  });
-
   it("should read the same strings once installed", () => {
     expect(yuga("15/05/2024", "DD/MM/YYYY").valueOf()).toBe(new Date(2024, 4, 15).getTime());
     expect(yuga("2024-05-15", ["DD/MM/YYYY", "YYYY-MM-DD"]).valueOf()).toBe(
@@ -125,13 +122,15 @@ describe("core with custom-parse-format", () => {
     expect(yuga.tz("2024-05-15 10:20", "YYYY-MM-DD HH:mm", "Asia/Tokyo").valueOf()).toBe(
       Date.UTC(2024, 4, 15, 1, 20)
     );
-    // NOTE: localized-format was installed first, its `parseFormat` applies anyway.
-    expect(yuga("05/15/2024", "L").valueOf()).toBe(new Date(2024, 4, 15).getTime());
+    // NOTE: localized-format's `parseFormat` applies to the formats of the factory.
+    expect(yuga.with(localizedFormat)("05/15/2024", "L").valueOf()).toBe(
+      new Date(2024, 4, 15).getTime()
+    );
     expect(yuga.$.tokensMap["YYYY"]).toBe("([+-]\\d{6}|\\d{4})");
     expect(yuga.$.parseTwoDigitYear("69")).toBe(1969);
   });
 
-  it("should read tokens that extensions add with parseTokens", () => {
+  it("should read tokens that addons add with parseTokens", () => {
     (yuga.$.parseTokens ??= {})["QQ"] = [
       "(\\d{2})",
       (wall, raw) => {
@@ -306,18 +305,14 @@ describe("core with custom-parse-format", () => {
   });
 
   it("should read the week tokens of weeks, installed after it", () => {
-    yuga.extend(weeks);
+    const withWeeks = yuga.with(weeks);
 
-    expect(yuga("2024 W20", "YYYY [W]ww").valueOf()).toBe(new Date(2024, 4, 13).getTime());
-    expect(yuga("2024 20", "YYYY w", "en-gb").format("YYYY-MM-DD")).toBe("2024-05-13");
+    expect(withWeeks("2024 W20", "YYYY [W]ww").valueOf()).toBe(new Date(2024, 4, 13).getTime());
+    expect(withWeeks("2024 20", "YYYY w", "en-gb").format("YYYY-MM-DD")).toBe("2024-05-13");
   });
 });
 
 describe("Bad input", () => {
-  beforeAll(() => {
-    yuga.extend(customParseFormat);
-  });
-
   it("should be invalid for a format that isn't a string, or a list of them", () => {
     for (const format of [Symbol("s"), 1n, () => 0]) {
       expect(yuga("2024-05-15", <never>format).isValid()).toBe(false);
@@ -338,10 +333,6 @@ describe("Bad input", () => {
 });
 
 describe("Names that don't match", () => {
-  beforeAll(() => {
-    yuga.extend(customParseFormat);
-  });
-
   // NOTE: Unbounded, a format that failed backtracked through every way to share the words between
   // its names: quadratic in the length of the string with two names, cubic with three (a second for
   // 4000 words). These took minutes.
@@ -416,43 +407,17 @@ describe("Names that don't match", () => {
   };
 
   /**
-   * The extension's `parseFormatted` with the unbounded names: from an instance of its own, the
-   * formats it compiles are cached apart.
+   * A factory of its own with the unbounded names: the formats it compiles are cached apart.
    */
-  let unboundedParse: yuga.Utils["parseFormatted"];
+  const oracle = base.with(customParseFormat);
 
-  beforeAll(async () => {
-    const utils = <{ tokensMap: Record<string, string> }>yuga.$;
-    const { parseFormatted } = yuga.$;
-    const { tokensMap } = utils;
-    const own = <typeof import("@/addons/custom-parse-format/index.js")>(
-      await import(`../../src/addons/custom-parse-format/index.js?${"unbounded"}`)
-    );
-
-    yuga.extend(own.customParseFormat);
-    unboundedParse = yuga.$.parseFormatted;
-    Object.assign(yuga.$, { parseFormatted, tokensMap });
-  });
+  Object.assign(oracle.$, { tokensMap: { ...oracle.$.tokensMap, ...unbounded } });
 
   /**
    * The epoch of a string in a format, with the unbounded names.
    */
-  const before = (input: string, format: string, locale: string, strict: boolean) => {
-    const utils = <{ tokensMap: Record<string, string> }>yuga.$;
-    const { parseFormatted } = yuga.$;
-    const { tokensMap } = utils;
-
-    Object.assign(yuga.$, {
-      parseFormatted: unboundedParse,
-      tokensMap: { ...tokensMap, ...unbounded },
-    });
-
-    try {
-      return yuga(input, format, locale, strict).valueOf();
-    } finally {
-      Object.assign(yuga.$, { parseFormatted, tokensMap });
-    }
-  };
+  const before = (input: string, format: string, locale: string, strict: boolean) =>
+    oracle(input, format, locale, strict).valueOf();
 
   /**
    * Whether a string is within the bounds: no word past 64 characters, no 6 words in a row.
@@ -551,7 +516,7 @@ describe("Names that don't match", () => {
   });
 });
 
-const loc = (meridiem: NonNullable<yuga.Locale["meridiem"]>): yuga.Locale => ({
+const loc = (meridiem: NonNullable<base.Locale["meridiem"]>): base.Locale => ({
   name: "mx",
   months: [],
   weekdays: [],
@@ -559,12 +524,6 @@ const loc = (meridiem: NonNullable<yuga.Locale["meridiem"]>): yuga.Locale => ({
   meridiem,
 });
 describe("Meridiem and optional-token gaps", () => {
-  // NOTE: Installed here too, the nightly run shuffles the order of the describes and this one
-  // can run before the one that installs it (Casablanca's seed does).
-  beforeAll(() => {
-    yuga.extend(customParseFormat);
-  });
-
   const mx = loc((hour, _, lower) =>
     lower ? (hour < 12 ? "morn" : "eve") : hour < 12 ? "AM!" : "PM!"
   );
@@ -612,10 +571,6 @@ describe("Meridiem and optional-token gaps", () => {
 });
 
 describe("The cached system time zone", () => {
-  beforeAll(() => {
-    yuga.extend(customParseFormat);
-  });
-
   it("should default to today's date in the zone core cached, not the live one", () => {
     stubSystemZone("Pacific/Kiritimati");
     vi.useFakeTimers({ now: Date.UTC(2024, 5, 15, 12) });

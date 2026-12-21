@@ -2,7 +2,7 @@ import { test } from "vitest";
 import { yuga } from "yugajs";
 import { duration } from "yugajs/addons/duration";
 
-yuga.plug(duration);
+yuga.with(duration);
 
 const object: yuga.DurationObject = { hours: 1, minute: 30, s: 15, weeks: 1, years: 1, ms: 5 };
 const temporal: Temporal.Duration = Temporal.Duration.from({ hours: 2 });

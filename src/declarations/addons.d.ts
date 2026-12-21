@@ -3,29 +3,30 @@ import "yugajs";
 declare module "yugajs" {
   export namespace yuga {
     /**
-     * An extension is used to extend the existing yuga structure.
+     * An addon adds to a factory: methods on `yuga()` values (the class), functions on `yuga`
+     * itself (the factory), hooks (`yuga.$`) or new types. Installed with `yuga.with`, made with
+     * `defineAddon`.
      *
-     * It is given its config, the class to patch (`yugaClass.prototype`, and `yugaClass.create` for
-     * new instances) and the factory (`yugaFactory.$` for core's hooks), so it needs no import of
-     * `yugajs` but its types. `Extension<undefined>` takes no config.
+     * It is given its config, the class of the factory's instances (`yugaClass.prototype`, and
+     * `yugaClass.create` for new ones) and the factory (`yugaFactory.$` for core's hooks), so it
+     * needs no import of `yugajs` but its types. `Addon<undefined>` takes no config. It runs once
+     * for each factory that has it, on that factory's own class and hooks.
      */
-    export type Extension<TConfig> = (
-      extensionConfig: TConfig,
+    export type Addon<TConfig> = ((
+      addonConfig: TConfig,
       yugaClass: yuga.YugaClass,
       yugaFactory: yuga.Factory
-    ) => void;
-
-    /**
-     * A plugin is used to create separate structures to the yuga.
-     *
-     * It is given its config, the factory to add to and the class of the instances
-     * (`yugaClass.create` for new ones), the arguments of an extension with the targets the other
-     * way around. `Plugin<undefined>` takes no config.
-     */
-    export type Plugin<TConfig> = (
-      pluginConfig: TConfig,
-      yugaFactory: yuga.Factory,
-      yugaClass: yuga.YugaClass
-    ) => void;
+    ) => void) & {
+      /**
+       * The brand of an addon, so a function that isn't one (the callback of `augment`) can't be
+       * passed as one, and an addon can't be passed as it. It exists in types only.
+       */
+      readonly $addon: true;
+      /**
+       * The addons this one needs, `with` installs the ones the factory lacks first, with their
+       * default config.
+       */
+      readonly dependencies?: readonly Addon<never>[];
+    };
   }
 }

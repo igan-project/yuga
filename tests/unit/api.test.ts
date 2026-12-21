@@ -1,7 +1,14 @@
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
+import { duration } from "@/addons/duration/index.js";
+import { durationFormat } from "@/addons/duration-format/index.js";
+import { isDST } from "@/addons/is-dst/index.js";
+import { isLeapYear } from "@/addons/is-leap-year/index.js";
+import { minMax } from "@/addons/min-max/index.js";
+import { objectSupport } from "@/addons/object-support/index.js";
+import { relativeTime } from "@/addons/relative-time/index.js";
 import { plainDateSupport } from "@/addons/plain-date-support/index.js";
 // cspell:disable -- Month and weekday names in other languages.
-import { Yuga, yuga } from "@/index.js";
+import { type Addon, defineAddon, yuga as base, type yuga as yugaType } from "@/index.js";
 import dayjs from "dayjs";
 import enGb from "dayjs/locale/en-gb.js";
 import es from "dayjs/locale/es.js";
@@ -14,12 +21,15 @@ import * as fc from "fast-check";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { temporalCache as cache } from "./helpers.js";
 
-yuga.extend(customParseFormat);
+const node = Boolean(
+  (<{ process?: { versions?: { node?: string } } }>globalThis).process?.versions?.node
+);
+
+const yuga = base.with(customParseFormat, plainDateSupport);
 
 // NOTE: `customParseFormat` is the Day.js plugin yuga's format parsing follows.
 dayjs.extend(customParseFormatPlugin);
 dayjs.extend(utc);
-yuga.extend(plainDateSupport);
 // NOTE: Loading a Moment.js locale makes it the global one.
 moment.locale("en");
 
@@ -116,41 +126,6 @@ describe("Factory", () => {
       expect(yuga.locale()).toBe("en-gb");
     });
 
-    it("should plug a plugin without a config", () => {
-      let calls = 0;
-      // NOTE: Type-checked too, a plugin without a config takes no second argument.
-      const plugin = () => {
-        calls += 1;
-      };
-
-      yuga.plug(plugin);
-      yuga.plug(plugin);
-
-      expect(calls).toBe(1);
-    });
-
-    it("should install extensions and plugins once, apart from Day.js's marker", () => {
-      let calls = 0;
-      const both = () => {
-        calls += 1;
-      };
-      // NOTE: Day.js marks the plugins it installed with `$i`, yuga uses its own marker.
-      const dayjsPlugin = Object.assign(
-        () => {
-          calls += 1;
-        },
-        { $i: true }
-      );
-
-      yuga.extend(both);
-      yuga.extend(both);
-      yuga.plug(both);
-      yuga.extend(dayjsPlugin);
-
-      expect(calls).toBe(2);
-      expect(Object.keys(both)).toEqual([]);
-    });
-
     it("should create unix timestamps in the global locale", () => {
       yuga.locale("fr");
 
@@ -158,7 +133,7 @@ describe("Factory", () => {
     });
   });
 
-  describe("Extension helpers", () => {
+  describe("Addon helpers", () => {
     it("should normalize units the same as the methods", () => {
       expect(yuga.$.unit("Days")).toBe("d");
       expect(yuga.$.unit("M")).toBe("M");
@@ -176,6 +151,318 @@ describe("Factory", () => {
       expect(yuga.$.localeOf({ parsable: yuga().locale("fr") })).toBe(yuga.locales["fr"]);
       expect(yuga.$.localeOf({})).toBe(yuga.locales["de"]);
     });
+  });
+});
+
+describe("with", () => {
+  beforeEach(() => {
+    // NOTE: A throwing addon warns in development, the tests below that install one stay quiet.
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  beforeEach(() => {
+    // NOTE: A throwing addon warns in development, the tests below that install one stay quiet.
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  it("returns a new factory with the addons and leaves the receiver as it is", () => {
+    const child = base.with(isLeapYear);
+
+    expect(child).not.toBe(base);
+    expect(child("2024-05-15").isLeapYear()).toBe(true);
+    expect("isLeapYear" in base("2024-05-15")).toBe(false);
+  });
+
+  it("chains, and takes several addons at once", () => {
+    const chained = base.with(isLeapYear).with(isDST);
+    const together = base.with(isLeapYear, isDST);
+
+    for (const factory of [chained, together]) {
+      expect(factory("2024-05-15").isLeapYear()).toBe(true);
+      expect(factory("2024-05-15").isDST).toBeTypeOf("function");
+    }
+    expect(chained).not.toBe(together);
+  });
+
+  it("returns the receiver for nothing to install, and ignores what isn't an addon", () => {
+    const child = base.with(isLeapYear);
+
+    expect(base.with()).toBe(base);
+    expect(base.with(<never>null)).toBe(base);
+    expect(child.with(isLeapYear)).toBe(child);
+  });
+
+  it("returns the receiver for the same addon with the same config object", () => {
+    const options = { rounding: Math.floor };
+    const child = base.with(relativeTime, options);
+
+    expect(child.with(relativeTime, options)).toBe(child);
+    expect(child.with(relativeTime, { ...options })).not.toBe(child);
+  });
+
+  it("gives a new config to the child only", () => {
+    const parent = base.with(relativeTime, { rounding: Math.floor });
+    const child = parent.with(relativeTime, { rounding: Math.ceil });
+
+    expect(parent("2024-05-15T10:00:00Z").from("2024-05-15T11:40:00Z")).toBe("an hour ago");
+    expect(child("2024-05-15T10:00:00Z").from("2024-05-15T11:40:00Z")).toBe("2 hours ago");
+    expect(parent("2024-05-15T10:00:00Z").from("2024-05-15T11:40:00Z")).toBe("an hour ago");
+  });
+
+  it("installs the dependencies first with their default config, and keeps one that is installed", () => {
+    const configs: unknown[] = [];
+    const dependency = defineAddon<{ option: number } | undefined>((config) => {
+      configs.push(config);
+    });
+    const dependent = defineAddon<undefined>(() => {
+      configs.push("dependent");
+    }, [dependency]);
+    const options = { option: 1 };
+
+    base.with(dependent);
+    expect(configs).toEqual([undefined, "dependent"]);
+
+    configs.length = 0;
+    base.with(dependency, options).with(dependent);
+    // NOTE: The factory made by the second call installs its whole list again, the dependency
+    // keeps the config it had.
+    expect(configs).toEqual([options, options, "dependent"]);
+    expect(base.with(durationFormat).duration).toBeTypeOf("function");
+    expect(base.with(durationFormat).with(duration).with(durationFormat)).toBeTypeOf("function");
+  });
+
+  it("wraps once whatever the chain, and leaves the receiver alone", () => {
+    const calls: string[] = [];
+    const counting = defineAddon<undefined>((_, Class) => {
+      const { add } = Class.prototype;
+
+      Class.prototype.add = function (this: yugaType.Yuga, ...args: Parameters<typeof add>) {
+        calls.push("add");
+
+        return add.apply(this, args);
+      } as typeof add;
+    });
+    const once = base.with(counting, objectSupport, duration);
+    const chained = base
+      .with(counting)
+      .with(isLeapYear)
+      .with(objectSupport)
+      .with(duration)
+      .with(isDST);
+    const run = (factory: typeof base) => {
+      calls.length = 0;
+      const set = factory("2024-05-15").set({ year: 2025 }).toISOString();
+      const added = factory("2024-05-15")
+        .add(factory.duration({ days: 1 }))
+        .toISOString();
+
+      return [set, added, calls.length];
+    };
+
+    expect(run(chained)).toEqual(run(once));
+    expect(run(once)[2]).toBeGreaterThan(0);
+    // NOTE: The receiver is as it was, its own calls aren't counted by the children's wrappers.
+    calls.length = 0;
+    base("2024-05-15").add(1, "day");
+    expect(calls).toEqual([]);
+    expect("isLeapYear" in base("2024-05-15")).toBe(false);
+    expect(chained("2024-05-15").isLeapYear()).toBe(true);
+  });
+
+  it("never throws, what it can't install is skipped", () => {
+    const child = base.with(isLeapYear);
+    const itself: Addon<undefined> = defineAddon<undefined>(() => {});
+    const loop: Addon<undefined>[] = [];
+    const first = defineAddon<undefined>(() => {}, loop);
+    const second = defineAddon<undefined>(() => {}, [first]);
+
+    (<{ dependencies?: unknown }>itself).dependencies = [itself];
+    loop.push(second);
+
+    expect(base.with(<never>Map)).toBe(base);
+    expect(
+      base.with(
+        <never>class {
+          value = 1;
+        }
+      )
+    ).toBe(base);
+    expect(
+      child.with(
+        <never>Map,
+        <never>class {
+          value = 1;
+        }
+      )
+    ).toBe(child);
+    expect(base.with(<never>Object.assign(() => {}, { dependencies: null }))).not.toBe(base);
+    expect(base.with(<never>Object.assign(() => {}, { dependencies: 1 }))).not.toBe(base);
+    expect(base.with(<never>Object.assign(() => {}, { dependencies: [null, 1, Map] }))).not.toBe(
+      base
+    );
+    expect(base.with(itself)).not.toBe(base);
+    expect(base.with(first)).not.toBe(base);
+    expect(base.with(first)("2024-05-15").isValid()).toBe(true);
+    expect(
+      base
+        .with(isLeapYear, <never>Map)
+        .with(isDST)("2024-05-15")
+        .isLeapYear()
+    ).toBe(true);
+  });
+
+  // NOTE: Node.js only, since Vite replaces `process.env.NODE_ENV` in the browser project.
+  it.runIf(node)(
+    "says nothing about an addon that throws in production, or without a process",
+    () => {
+      const warn = vi.mocked(console.warn);
+      const thrower = defineAddon<undefined>(() => {
+        throw new Error("broken");
+      });
+
+      vi.stubEnv("NODE_ENV", "production");
+      expect(base.with(thrower)).toBe(base);
+      vi.unstubAllEnvs();
+      vi.stubGlobal("process", undefined);
+      expect(base.with(thrower)).toBe(base);
+      expect(warn).not.toHaveBeenCalled();
+    }
+  );
+
+  it("leaves nothing of an addon that throws, and warns with the addon and the error in development", () => {
+    const warn = vi.mocked(console.warn);
+    const error = new Error("broken");
+    const thrower = defineAddon<undefined>((_, Class, factory) => {
+      (<Record<string, unknown>>(<unknown>Class.prototype))["leak"] = () => 1;
+      (<Record<string, unknown>>(<unknown>factory))["leakFactory"] = () => 1;
+      factory.locale("fr");
+      throw error;
+    });
+    const child = base.with(thrower, isLeapYear);
+
+    expect("leak" in child("2024-05-15")).toBe(false);
+    expect("leakFactory" in child).toBe(false);
+    expect(child("2024-05-15").format("YYYY-MM-DD dddd")).toBe("2024-05-15 Wednesday");
+    expect(child.locale()).toBe("en");
+    expect(child("2024-05-15").isLeapYear()).toBe(true);
+    expect(base.with(thrower)).toBe(base);
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining("an addon threw when installed"),
+      thrower,
+      error
+    );
+  });
+
+  it("names a named addon that throws in the warning", () => {
+    const warn = vi.mocked(console.warn);
+    const broken = defineAddon<undefined>(function broken() {
+      throw new Error("broken");
+    });
+
+    expect(base.with(broken)).toBe(base);
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('"broken" threw when installed'),
+      broken,
+      expect.any(Error)
+    );
+  });
+
+  it("makes the instances of a factory method belong to its factory", () => {
+    const first = base.with(minMax);
+    const second = base.with(minMax);
+    const early = first("2024-01-01");
+    const late = second("2024-06-01");
+
+    for (const result of [first.min(early, late), first.max(early, late)]) {
+      expect(result!.constructor).toBe(early.constructor);
+    }
+    expect(first.max(early, late)!.toISOString()).toBe(late.toISOString());
+    expect(first.max(early, late)).not.toBe(late);
+    expect(first.min(early, late)).toBe(early);
+  });
+
+  it("copies the settings of the receiver, then they are independent", () => {
+    const parent = base.with(isLeapYear);
+
+    parent.locale("fr");
+    parent.tz.setDefault("Asia/Tokyo");
+
+    const child = parent.with(isDST);
+
+    expect(child.locale()).toBe("fr");
+    expect(child("2024-05-15T00:00:00Z").tz()).toBe("Asia/Tokyo");
+
+    child.locale("de");
+    child.tz.setDefault("America/New_York");
+    parent.locale("es");
+
+    expect(parent.locale()).toBe("es");
+    expect(child.locale()).toBe("de");
+    expect(child("2024-05-15").locale()).toBe("de");
+    expect(parent("2024-05-15").locale()).toBe("es");
+    expect(parent("2024-05-15T00:00:00Z").tz()).toBe("Asia/Tokyo");
+    expect(child("2024-05-15T00:00:00Z").tz()).toBe("America/New_York");
+    // NOTE: Not the root's.
+    expect(base.locale()).toBe("en");
+  });
+
+  it("shares the registered locales, and keeps the current locale per factory", () => {
+    const first = base.with(isLeapYear);
+    const second = base.with(isDST);
+
+    first.locale({ ...first.en, name: "with-test" }, undefined, true);
+
+    expect(second.locale("with-test", undefined, true)).toBe("with-test");
+    expect(second.locales["with-test"]).toBe(first.locales["with-test"]);
+    expect(first.locale()).toBe("en");
+
+    first.locale("with-test");
+
+    expect(first.locale()).toBe("with-test");
+    expect(second.locale()).toBe("en");
+    expect(first("2024-05-15").locale()).toBe("with-test");
+    expect(second("2024-05-15").locale()).toBe("en");
+  });
+
+  it("compares across factories, and every instance is a yuga", () => {
+    const first = base.with(isLeapYear);
+    const second = base.with(isDST);
+    const a = first("2024-05-15T10:00:00Z");
+    const b = second("2024-05-16T10:00:00Z");
+
+    expect(a.isBefore(b)).toBe(true);
+    expect(b.isAfter(a)).toBe(true);
+    expect(a.isSame(second("2024-05-15T10:00:00Z"))).toBe(true);
+    expect(a.diff(b, "day")).toBe(-1);
+    expect(first.isYuga(b)).toBe(true);
+    expect(second.isYuga(a)).toBe(true);
+    expect(base.isYuga(a)).toBe(true);
+    expect(base.isYuga(null)).toBe(false);
+  });
+
+  it("returns the instances of the receiver's factory, and moves an instance with the factory call", () => {
+    const first = base.with(isLeapYear);
+    const second = base.with(isDST);
+    const a = first("2024-05-15T10:00:00Z");
+    const moved = second(a);
+
+    expect(a.add(1, "day").constructor).toBe(a.constructor);
+    expect(a.diff(second("2024-05-14T10:00:00Z"))).toBeGreaterThan(0);
+    expect(moved.constructor).toBe(second("2024-05-15").constructor);
+    expect(moved.constructor).not.toBe(a.constructor);
+    expect(moved.toISOString()).toBe(a.toISOString());
   });
 });
 
@@ -317,7 +604,7 @@ describe("Locale on instances", () => {
     try {
       expect(before.locale()).toBe("en");
       expect(yuga("2024-05-15").locale()).toBe("fr");
-      expect(Yuga.create(0, undefined).locale()).toBe("fr");
+      expect((<yugaType.YugaClass>yuga().constructor).create(0, undefined).locale()).toBe("fr");
       expect(yuga("2024-05-15").format("dddd")).toBe("mercredi");
     } finally {
       dayjs.locale("en");

@@ -13,7 +13,7 @@
   "tsconfigFile_comment": "No tsconfig to rewrite (it has no `extends` or `references`), and TypeScript 7 has no JavaScript API to read one. Vitest strips the types without checking them.",
   "tsconfigFile": "",
   "disableTypeChecks": false,
-  "mutate_comment": "Everything in `src`, core, every extension and every plugin, against the whole unit project. Left out, as nothing in them can be mutated: `src/declarations/**` and any other `*.d.ts`, type-only declarations with no runtime code. There are no generated data tables in `src`. `src/addons/define.ts` stays in, for its `defineExtension` and `definePlugin`.",
+  "mutate_comment": "Everything in `src`, core and every addon, against the whole unit project. Left out, as nothing in them can be mutated: `src/declarations/**` and any other `*.d.ts`, type-only declarations with no runtime code. There are no generated data tables in `src`.",
   "mutate": ["src/**/*.ts", "!src/declarations/**", "!src/**/*.d.ts"],
   "ignorePatterns": [
     "dist",

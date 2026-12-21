@@ -2,7 +2,7 @@ import { test } from "vitest";
 import { yuga } from "yugajs";
 import { plainDateSupport } from "yugajs/addons/plain-date-support";
 
-yuga.extend(plainDateSupport);
+yuga.with(plainDateSupport);
 
 const date: yuga.ExpandableParsable["plainDate"] = Temporal.PlainDate.from("2024-05-15");
 const dateTime: yuga.ExpandableParsable["plainDateTime"] =

@@ -1,6 +1,6 @@
 import type { yuga } from "./index.js";
 import {
-  calendar,
+  calendarOf,
   daysInMonth,
   fromEpoch,
   fieldsAt,
@@ -65,7 +65,8 @@ export const valueOfAdd = (
 
   // NOTE: Months and years in another calendar (see `yuga.$.calendar`). A day is the same in every
   // calendar: days move the wall clock with the ISO date.
-  if (!isDays && hasCalendar(instance)) return calendar.add!(instance, number, unit, prefer);
+  if (!isDays && hasCalendar(instance))
+    return calendarOf(instance).add!(instance, number, unit, prefer);
 
   const wall = isoWallOf(instance);
   const [year, month, date] = wall;
@@ -226,7 +227,7 @@ export const boundsOf = (
 
   // NOTE: Days and longer units in another calendar (see `yuga.$.calendar`): their fields were built
   // when the instance was created, with the ISO date after the calendar's.
-  if (hasCalendar(instance)) return calendar.bounds!(instance, unit, weekStart, which);
+  if (hasCalendar(instance)) return calendarOf(instance).bounds!(instance, unit, weekStart, which);
 
   // NOTE: perf, inside one offset window the start of a day, week or month is the epoch minus the
   // time since it (and the end the next start minus 1 ms), without `Date`. The wall clock of the

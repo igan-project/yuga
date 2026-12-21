@@ -1,4 +1,4 @@
-import type { yuga } from "yugajs";
+import { defineAddon, type yuga, type Addon } from "yugajs";
 
 type Instance = yuga.Yuga;
 
@@ -25,8 +25,8 @@ const monthStart = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
  * NOTE: Another calendar's day of the year comes from `yuga.$.calendar.dayOfYear`, read when it's
  * called, so `yugajs/addons/chronology` can be installed before or after.
  */
-export const dayOfYear: yuga.Extension<undefined> = (_, Yuga, { $ }) => {
-  Yuga.prototype.dayOfYear = function (this: Instance, value?: number): number | Instance {
+export const dayOfYear: Addon<undefined> = defineAddon<undefined>((_, Class, { $ }) => {
+  Class.prototype.dayOfYear = function (this: Instance, value?: number): number | Instance {
     const { y, M, D } = this;
     // NOTE: perf, from the cached date fields, no instances or `Date`s: the days before the month
     // plus a leap day after February. `NaN` fields (invalid) give `NaN`. The leap-year test is the
@@ -39,4 +39,4 @@ export const dayOfYear: yuga.Extension<undefined> = (_, Yuga, { $ }) => {
 
     return value == null ? day : this.add($.number(value) - day, "day");
   } as Instance["dayOfYear"];
-};
+});

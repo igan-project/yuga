@@ -1,4 +1,4 @@
-import { yuga } from "yugajs";
+import { defineAddon, type Addon } from "yugajs";
 
 declare module "yugajs" {
   export namespace yuga {
@@ -22,20 +22,20 @@ declare module "yugajs" {
  * same as the `Date` constructor. A single value (`[2024]`) is January 1st of the year, the same as
  * the string `"2024"`.
  */
-export const arraySupport: yuga.Extension<undefined> = () => {
-  yuga.$.handlers.set(Array, {
+export const arraySupport: Addon<undefined> = defineAddon<undefined>((_, __, { $ }) => {
+  $.handlers.set(Array, {
     parse(config, timeZone) {
       const parsable = <readonly number[]>config.parsable;
 
       // NOTE: An empty array is now, the same as `undefined`.
-      if (!parsable.length) return yuga.$.parse({ ...config, parsable: undefined }, timeZone);
+      if (!parsable.length) return $.parse({ ...config, parsable: undefined }, timeZone);
 
       // NOTE: Missing values are the start, a value that is there but `undefined` is invalid.
       const wall = [0, 0, 1, 0, 0, 0, 0].map((start, index) =>
         index < parsable.length ? <number>parsable[index] : start
       );
 
-      return yuga.$.fromWall(wall, timeZone);
+      return $.fromWall(wall, timeZone);
     },
   });
-};
+});

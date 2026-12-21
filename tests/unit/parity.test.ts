@@ -331,26 +331,6 @@ describe("Day.js parity", () => {
       }
     });
   });
-
-  describe("Factory", () => {
-    it("should install an extension once", () => {
-      let yugaCalls = 0;
-      let dayjsCalls = 0;
-      const extension = () => {
-        yugaCalls += 1;
-      };
-      const plugin = () => {
-        dayjsCalls += 1;
-      };
-
-      yuga.extend(extension);
-      yuga.extend(extension);
-      dayjs.extend(plugin);
-      dayjs.extend(plugin);
-
-      expect(yugaCalls).toBe(dayjsCalls);
-    });
-  });
 });
 
 /**

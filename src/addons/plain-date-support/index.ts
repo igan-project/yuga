@@ -1,4 +1,4 @@
-import { yuga } from "yugajs";
+import { defineAddon, type yuga, type Addon } from "yugajs";
 
 declare module "yugajs" {
   export namespace yuga {
@@ -25,7 +25,11 @@ declare module "yugajs" {
  * later time where it is skipped or repeated, years 0-99 as written, and wall clocks past the last
  * (or before the first) UTC day that are still in the range in that time zone.
  */
-const parse = ({ parsable }: yuga.Config, timeZone: string | undefined): number => {
+const parse = (
+  factory: yuga.Factory,
+  { parsable }: yuga.Config,
+  timeZone: string | undefined
+): number => {
   // NOTE: The fields of other calendars (Hebrew, …) aren't the ISO wall clock.
   const {
     year,
@@ -41,7 +45,7 @@ const parse = ({ parsable }: yuga.Config, timeZone: string | undefined): number 
       : (<Temporal.PlainDateTime>parsable).withCalendar("iso8601"))
   );
 
-  return yuga.$.fromWall([year, month - 1, day, hour, minute, second, millisecond], timeZone);
+  return factory.$.fromWall([year, month - 1, day, hour, minute, second, millisecond], timeZone);
 };
 
 /**
@@ -49,7 +53,11 @@ const parse = ({ parsable }: yuga.Config, timeZone: string | undefined): number 
  * zone (any calendar). Without it they are invalid. `Temporal.ZonedDateTime` and `Temporal.Instant`
  * are read by core.
  */
-export const plainDateSupport: yuga.Extension<undefined> = () => {
-  yuga.$.handlers.set(Temporal.PlainDateTime, { parse });
-  yuga.$.handlers.set(Temporal.PlainDate, { parse });
-};
+export const plainDateSupport: Addon<undefined> = defineAddon<undefined>((_, __, factory) => {
+  const handler = {
+    parse: (config: yuga.Config, timeZone: string | undefined) => parse(factory, config, timeZone),
+  };
+
+  factory.$.handlers.set(Temporal.PlainDateTime, handler);
+  factory.$.handlers.set(Temporal.PlainDate, handler);
+});

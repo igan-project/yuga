@@ -1,9 +1,8 @@
 import * as module from "yugajs";
-import { Yuga, yuga } from "yugajs";
-import { defineExtension, definePlugin } from "yugajs/addons";
+import { yuga } from "yugajs";
 import { customParseFormat } from "yugajs/addons/custom-parse-format";
 import { inspect } from "node:util";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { describeSanity } from "../shared/sanity.js";
 
 describe("Sanity", () => {
@@ -19,7 +18,7 @@ describe("Sanity", () => {
   it("Should be backed by Temporal", () => {
     expect(yuga().$T).toBeInstanceOf(Temporal.ZonedDateTime);
     expect(yuga(null).$T).toBeNull();
-    expect(yuga.plug).toBeTypeOf("function");
+    expect(yuga.with).toBeTypeOf("function");
   });
 
   it("Should contain time value function (`millisecond()`, `second()`, `minute()` etc..)", () => {
@@ -66,12 +65,12 @@ describe("Public API", () => {
   });
 
   it("Should parse formats, options and time zones", () => {
-    // NOTE: Formats need the extension, they're invalid in core.
+    // NOTE: Formats need the addon, they're invalid in core.
     expect(yuga("15 mai 2024", "D MMMM YYYY", "fr").isValid()).toBe(false);
-    yuga.extend(customParseFormat);
+    const parsing = yuga.with(customParseFormat);
 
-    expect(+yuga("15 mai 2024", "D MMMM YYYY", "fr")).toBe(+yuga("2024-05-15"));
-    expect(+yuga("2024-05-15T10:20:30+02:00", "YYYY-MM-DDTHH:mm:ssZ")).toBe(
+    expect(+parsing("15 mai 2024", "D MMMM YYYY", "fr")).toBe(+yuga("2024-05-15"));
+    expect(+parsing("2024-05-15T10:20:30+02:00", "YYYY-MM-DDTHH:mm:ssZ")).toBe(
       Date.UTC(2024, 4, 15, 8, 20, 30)
     );
     expect(+yuga("2024-05-15 10:20", { utc: true })).toBe(Date.UTC(2024, 4, 15, 10, 20));
@@ -101,19 +100,3 @@ describe("Public API", () => {
 // NOTE: The same smoke tests as `tests/unit/sanity.test.ts`, against the built bundle.
 
 describeSanity(module);
-
-describe("Subpath exports", () => {
-  it("should export the extension and plugin helpers", () => {
-    const extension = vi.fn<(config: number, yugaClass: unknown) => void>();
-    const plugin = vi.fn<(config: number, factory: unknown) => void>();
-
-    expect(defineExtension(extension)).toBe(extension);
-    expect(definePlugin(plugin)).toBe(plugin);
-
-    yuga.extend(defineExtension(extension), 1);
-    yuga.plug(definePlugin(plugin), 2);
-
-    expect(extension).toHaveBeenCalledWith(1, Yuga, yuga);
-    expect(plugin).toHaveBeenCalledWith(2, yuga, Yuga);
-  });
-});

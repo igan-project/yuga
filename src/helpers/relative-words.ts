@@ -265,8 +265,16 @@ const stringsOf = (locale: yuga.Locale): RelativeTimeStrings | undefined =>
   (<yuga.Locale & { relativeTime?: RelativeTimeStrings }>locale).relativeTime ??
   (intlNameOf(locale.name) === "en" ? english : undefined);
 
-// NOTE: The options of the installed extension, what `relativeWords` uses for what `config` omits.
-let options: RelativeTimeConfig = {};
+// NOTE: The options `relativeTime` was installed with, by factory (each factory has its own).
+const installed = new WeakMap<object, RelativeTimeConfig>();
+
+/**
+ * The options a factory's `relativeTime` was installed with, what `unitWords` and `relativeWords`
+ * use for what their `config` omits (none without it).
+ *
+ * @internal
+ */
+export const wordsOptions = (factory: object): RelativeTimeConfig => installed.get(factory) ?? {};
 
 /**
  * Whether a locale has words for a key: its strings (or English's) when it has them, otherwise
@@ -341,7 +349,8 @@ const phrase = (
  * @param isFuture - "in" rather than "ago".
  * @param localeName - A registered locale (an unknown one is English).
  * @param withoutSuffix - Drop the "ago" / "in".
- * @param numeric - Words or counts for a single unit, the installed one when omitted.
+ * @param numeric - Words or counts for a single unit, the one of `options` when omitted.
+ * @param options - What `relativeTime` was installed with (see `wordsOptions`).
  */
 export const unitWords = (
   key: string,
@@ -349,7 +358,8 @@ export const unitWords = (
   isFuture: boolean,
   localeName: string,
   withoutSuffix?: boolean,
-  numeric?: RelativeTimeNumeric
+  numeric?: RelativeTimeNumeric,
+  options: RelativeTimeConfig = {}
 ): string =>
   phrase(
     yuga.locales[localeName] ?? yuga.en,
@@ -369,8 +379,9 @@ export const unitWords = (
  *   only called for the units the steps reach.
  * @param localeName - A registered locale (an unknown one is English).
  * @param withoutSuffix - Drop the "ago" / "in".
- * @param config - The thresholds, rounding and `numeric`, each the one `relativeTime` was installed
- *   with when omitted (Day.js's defaults without them).
+ * @param config - The thresholds, rounding and `numeric`, each the one of `options` when omitted
+ *   (Day.js's defaults without them).
+ * @param options - What `relativeTime` was installed with (see `wordsOptions`).
  * @returns The words, or the locale's `invalidDate` when the difference is `NaN`. NOTE: The same as
  *   Day.js's `fromToBase`, including a step without a unit reusing the previous count, and a count
  *   of 1 or less using the previous step ("1 minute" is "a minute").
@@ -379,7 +390,8 @@ export const relativeWords = (
   measure: (unit: yuga.Unit) => number,
   localeName: string,
   withoutSuffix?: boolean,
-  config?: RelativeTimeConfig
+  config?: RelativeTimeConfig,
+  options: RelativeTimeConfig = {}
 ): string => {
   const locale = yuga.locales[localeName] ?? yuga.en;
   const thresholds =
@@ -422,19 +434,19 @@ export const relativeWords = (
 };
 
 /**
- * Sets the options `unitWords` and `relativeWords` use for what their `config` omits (what
- * `yugajs/addons/relative-time` installs with).
+ * Sets the options a factory's `unitWords` and `relativeWords` use for what their `config` omits
+ * (what `yugajs/addons/relative-time` installs with).
  *
  * @internal
  */
-export const configureWords = (config?: RelativeTimeConfig): void => {
+export const configureWords = (factory: object, config?: RelativeTimeConfig): void => {
   const rounding = config?.rounding;
 
   // NOTE: Thresholds and a rounding that aren't ones (`{}`, a step with an unknown key) are the
   // defaults.
-  options = {
+  installed.set(factory, {
     thresholds: thresholdsOf(config?.thresholds),
     rounding: typeof rounding === "function" ? rounding : undefined,
     numeric: config?.numeric,
-  };
+  });
 };

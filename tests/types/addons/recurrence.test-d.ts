@@ -3,8 +3,7 @@ import { yuga } from "yugajs";
 import { duration } from "yugajs/addons/duration";
 import { recurrence } from "yugajs/addons/recurrence";
 
-yuga.plug(duration);
-yuga.plug(recurrence);
+yuga.with(duration, recurrence);
 
 const start = yuga.tz("2024-01-01 09:00", "Europe/Paris");
 const options: yuga.RecurrenceOptions = {
@@ -71,7 +70,7 @@ export const rules: yuga.Recurrence[] = [
 // @ts-expect-error -- `strict` is a boolean.
 yuga.recurrence("FREQ=DAILY", start, "strict");
 export const normalized: yuga.RecurrenceRule = rule.options;
-// the duration is a number of milliseconds, ISO 8601 text or a duration, and reads as a duration (the duration plugin is plugged here)
+// the duration is a number of milliseconds, ISO 8601 text or a duration, and reads as a duration (the duration addon is plugged here)
 export const lasts: (yuga.Duration | null)[] = [
   yuga.recurrence({ frequency: "day", duration: 36e5 }).duration,
   yuga.recurrence({ frequency: "day", duration: "P1D" }).duration,

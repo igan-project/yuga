@@ -49,6 +49,7 @@ export default defineConfig({
           ["duration-format", "duration"],
           ["interval", "duration"],
           ["precise-diff", "duration"],
+          ["custom-chronology", "chronology"],
         ].map(async ([addon, dependency]) => {
           const file = `dist/addons/${addon}/index.d.ts`;
 

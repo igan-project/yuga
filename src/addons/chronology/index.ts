@@ -1,4 +1,4 @@
-import type { yuga } from "yugajs";
+import { defineAddon, type yuga, type Addon } from "yugajs";
 import { dayOf, isoOf } from "./days.js";
 
 type Instance = yuga.Yuga;
@@ -8,8 +8,8 @@ declare module "yugajs" {
     /**
      * The ids of the chronologies (the calendars of `yugajs/addons/chronology`), its keys: every
      * calendar of `Intl` (`Intl.supportedValuesOf("calendar")`) and the aliases Temporal reads
-     * (`"islamicc"` is `"islamic-civil"`, `"ethiopic-amete-alem"` is `"ethioaa"`). An extension
-     * that adds calendars adds their ids to it (declaration merging):
+     * (`"islamicc"` is `"islamic-civil"`, `"ethiopic-amete-alem"` is `"ethioaa"`). An addon that
+     * adds calendars adds their ids to it (declaration merging):
      *
      * ```ts
      * declare module "yugajs" {
@@ -80,7 +80,7 @@ declare module "yugajs" {
        * 2003 of the calendar), use `YYYY`.
        *
        * NOTE: Not `calendar(id)`: that is the calendar time of `yugajs/addons/calendar` ("Tomorrow
-       * at 10:20 AM"), both extensions can be installed together.
+       * at 10:20 AM"), both addons can be installed together.
        *
        * NOTE: An unknown calendar is ignored, the copy keeps the instance's.
        */
@@ -151,66 +151,6 @@ const cached = <T>(cache: Map<string, T>, key: string, build: () => T): T => {
  * NOTE: perf, a Temporal date took 165 ns of the 400 of `chronology(id)`.
  */
 const canonicals = new Map<string, string>();
-
-/**
- * `yuga.$.calendar`, set when the extension is installed (`known` and `names` are read from it).
- */
-let calendars: yuga.Utils["calendar"] = { id: "" };
-
-/**
- * Temporal's id of a calendar (`"islamicc"` is `"islamic-civil"`), `""` for an unknown one (or
- * anything but a string, where Temporal throws). Unknown ids aren't kept.
- */
-const canonical = (id: unknown): string => {
-  try {
-    // NOTE: perf, nothing (most configs) isn't looked up, Temporal throws for it.
-    return id
-      ? calendars.known?.(<string>id)
-        ? typeof id === "string"
-          ? id.toLowerCase()
-          : ""
-        : cached(
-            canonicals,
-            <string>id,
-            () => new Temporal.PlainDate(1970, 1, 1, <string>id).calendarId
-          )
-      : "";
-  } catch {
-    return "";
-  }
-};
-
-/**
- * Temporal's id of the calendar of a locale tag (see `CA`), `""` for none or an unknown one (`Intl`
- * ignores those).
- */
-const tagged = (tag: unknown): string => {
-  const keys = typeof tag === "string" && U.exec(tag.toLowerCase());
-
-  // NOTE: perf, a name without a calendar isn't looked up.
-  return canonical(keys && !keys[1] && CA.exec(keys[0])?.[1]!.slice(1));
-};
-
-/**
- * The last chronology `idOf` read and its calendar.
- */
-let last = "";
-let lastId = "";
-
-/**
- * The calendar of a chronology for the hooks (called on every `add` and `startOf` of a year or
- * month, instances in the ISO calendar pay a lookup), `""` when its fields are ISO's (the ISO and
- * Gregorian calendars, and an unknown id of `Yuga.create`).
- *
- * NOTE: perf, most instances have the chronology of the last one.
- */
-const idOf = (chronology: string): string => {
-  if (chronology === last) return lastId;
-
-  const id = canonical(chronology);
-
-  return ((last = chronology), (lastId = id === "gregory" || id === "iso8601" ? "" : id));
-};
 
 /**
  * The instance as a zoned date time in its calendar. It must be valid.
@@ -648,144 +588,6 @@ const lunarEarliest = (id: string, year: number, index: number): number | undefi
 };
 
 /**
- * The `Intl` formatters of the names of a locale, calendar and time zone (and style), at most 1000.
- */
-const formatters = new Map<string, Intl.DateTimeFormat>();
-
-/**
- * `yuga.$.intlName`, set when the extension is installed.
- */
-let intlName: yuga.Utils["intlName"];
-
-/**
- * `yuga.tz.guess`, core's system time zone (read once), set when the extension is installed.
- */
-let guess: (epoch?: number) => string;
-
-/**
- * A part of the date of epoch milliseconds as `Intl` writes it in a locale, calendar and time zone,
- * `undefined` where `Intl` can't (ICU's Chinese calendar throws near the end of the range).
- *
- * NOTE: The names come from `Intl`, a formatter for each locale, calendar, time zone and style.
- */
-const partOf = (
-  locale: yuga.Locale,
-  calendar: string,
-  zone: string,
-  epoch: number,
-  type: "month" | "era",
-  style: "long" | "short" | "narrow",
-  withDay?: boolean
-): string | undefined => {
-  let parts: Intl.DateTimeFormatPart[];
-
-  try {
-    parts = cached(
-      formatters,
-      `${locale.name}|${calendar}|${zone}|${type}|${style}|${withDay}`,
-      () =>
-        new Intl.DateTimeFormat(intlName(locale.name), {
-          calendar,
-          timeZone: zone,
-          [type]: style,
-          day: withDay ? "numeric" : undefined,
-        })
-    ).formatToParts(epoch);
-  } catch {
-    return undefined;
-  }
-
-  // NOTE: A month alone has what follows it (Japanese's "5月").
-  const from = parts.findIndex((part) => part.type === type);
-
-  return parts
-    .filter((_, at) => at === from || (type === "month" && !withDay && at > from))
-    .map((part) => part.value)
-    .join("");
-};
-
-/**
- * A part of an instance's date in its locale and calendar, see `partOf`. Where `Intl` can't write
- * it, the month is its number (from 1) and the era is empty.
- */
-const instancePartOf = (
-  instance: Instance,
-  locale: yuga.Locale,
-  type: "month" | "era",
-  style: "long" | "short",
-  withDay?: boolean
-): string =>
-  calendars.names?.(instance, type, style, withDay, locale.name) ??
-  partOf(
-    locale,
-    idOf(instance.$k) || "gregory",
-    instance.$z ?? guess(instance.$e),
-    instance.$e,
-    type,
-    style,
-    withDay
-  ) ??
-  (type === "month" ? String(instance.M + 1) : "");
-
-/**
- * The month names of a locale and an arithmetic calendar, by style and template form and by the
- * months of the year (a Hebrew leap year has Adar I and II), at most 1000.
- */
-const names = new Map<string, string[]>();
-
-/**
- * The name of an instance's month in its locale and calendar.
- *
- * NOTE: perf, `formatToParts` takes about 800 ns. The names of an arithmetic calendar are the same
- * every year with the same months, they are written once (from the dates of the instance's year)
- * and read by the month. Before 1583, `Intl` has Julian dates in the Gregorian calendars (its
- * Japanese months aren't Temporal's), the names are read off the instance.
- */
-const monthName = (
-  instance: Instance,
-  locale: yuga.Locale,
-  style: "long" | "short",
-  withDay: boolean
-): string => {
-  const id = idOf(instance.$k);
-  const { y, M } = instance;
-  const calendar = rulesOf(id, y);
-
-  if (!calendar || (<{ $c: number[] }>(<unknown>instance)).$c[10]! < 1583)
-    return instancePartOf(instance, locale, "month", style, withDay);
-
-  const months = monthsIn(calendar, y);
-  const key = `${locale.name}|${id}|${style}|${withDay}|${months}`;
-  let list = names.get(key);
-
-  if (!list) {
-    list = [];
-
-    // NOTE: A month of the last year can be past the range of dates (`Intl` throws), its own name
-    // is read.
-    for (let month = 0; month < months; month++) {
-      // NOTE: The middle of the month, an engine whose calendar is a day off from the rules
-      // (WebKit's Hebrew years on Linux) still names the month, and the 5 or 6 days of the Coptic
-      // and Ethiopic 13th month are its own (their 15th was the next year's first month).
-      const [first, length] = monthAt(calendar, monthsBefore(calendar, y) + month)!;
-      const day = first! + (length! >> 1);
-      const name =
-        Math.abs(day) <= 1e8 && partOf(locale, id, "UTC", day * 864e5, "month", style, withDay);
-
-      if (typeof name !== "string")
-        return instancePartOf(instance, locale, "month", style, withDay);
-
-      list.push(name);
-    }
-
-    if (names.size > 999) names.clear();
-    names.set(key, list);
-  }
-
-  return list[M]!;
-};
-
-/**
  * Adds `chronology()` and `chronology(id)` to instances, `yuga.chronology(id?)` and the
  * `chronology` of a config: the calendars of every `Temporal` calendar, and what `month`, `date`
  * and `year` need to work in them. `yugajs/addons/chronology`.
@@ -797,15 +599,212 @@ const monthName = (
  * writes the names of both (a formatter by locale and calendar).
  *
  * `dayOfYear()` of `yugajs/addons/day-of-year` and `isLeapYear()` of `yugajs/addons/is-leap-year`
- * are the calendar's (through `yuga.$.calendar`), whichever order the extensions are installed in.
+ * are the calendar's (through `yuga.$.calendar`), whichever order the addons are installed in.
  */
-export const chronology: yuga.Extension<undefined> = (_, Yuga, factory) => {
+export const chronology: Addon<undefined> = defineAddon<undefined>((_, Yuga, factory) => {
   const { prototype } = Yuga;
   const { calendar: hooks, formatToken, isoWallOf } = factory.$;
 
-  calendars = hooks;
-  intlName = factory.$.intlName;
-  guess = <typeof guess>factory.tz.guess;
+  const calendars = hooks;
+  const { intlName } = factory.$;
+  const guess = <(epoch?: number) => string>factory.tz.guess;
+
+  /**
+   * `yuga.$.calendar`, set when the addon is installed (`known` and `names` are read from it).
+   */
+
+  /**
+   * Temporal's id of a calendar (`"islamicc"` is `"islamic-civil"`), `""` for an unknown one (or
+   * anything but a string, where Temporal throws). Unknown ids aren't kept.
+   */
+  const canonical = (id: unknown): string => {
+    try {
+      // NOTE: perf, nothing (most configs) isn't looked up, Temporal throws for it.
+      return id
+        ? calendars.known?.(<string>id)
+          ? typeof id === "string"
+            ? id.toLowerCase()
+            : ""
+          : cached(
+              canonicals,
+              <string>id,
+              () => new Temporal.PlainDate(1970, 1, 1, <string>id).calendarId
+            )
+        : "";
+    } catch {
+      return "";
+    }
+  };
+
+  /**
+   * Temporal's id of the calendar of a locale tag (see `CA`), `""` for none or an unknown one
+   * (`Intl` ignores those).
+   */
+  const tagged = (tag: unknown): string => {
+    const keys = typeof tag === "string" && U.exec(tag.toLowerCase());
+
+    // NOTE: perf, a name without a calendar isn't looked up.
+    return canonical(keys && !keys[1] && CA.exec(keys[0])?.[1]!.slice(1));
+  };
+
+  /**
+   * The last chronology `idOf` read and its calendar.
+   */
+  let last = "";
+  let lastId = "";
+
+  /**
+   * The calendar of a chronology for the hooks (called on every `add` and `startOf` of a year or
+   * month, instances in the ISO calendar pay a lookup), `""` when its fields are ISO's (the ISO and
+   * Gregorian calendars, and an unknown id of `Yuga.create`).
+   *
+   * NOTE: perf, most instances have the chronology of the last one.
+   */
+  const idOf = (kind: string): string => {
+    if (kind === last) return lastId;
+
+    const id = canonical(kind);
+
+    return ((last = kind), (lastId = id === "gregory" || id === "iso8601" ? "" : id));
+  };
+
+  /**
+   * The `Intl` formatters of the names of a locale, calendar and time zone (and style), at most 1000.
+   */
+  const formatters = new Map<string, Intl.DateTimeFormat>();
+
+  /**
+   * `yuga.$.intlName`, set when the addon is installed.
+   */
+
+  /**
+   * `yuga.tz.guess`, core's system time zone (read once), set when the addon is installed.
+   */
+
+  /**
+   * A part of the date of epoch milliseconds as `Intl` writes it in a locale, calendar and time
+   * zone, `undefined` where `Intl` can't (ICU's Chinese calendar throws near the end of the
+   * range).
+   *
+   * NOTE: The names come from `Intl`, a formatter for each locale, calendar, time zone and style.
+   */
+  const partOf = (
+    locale: yuga.Locale,
+    calendar: string,
+    zone: string,
+    epoch: number,
+    type: "month" | "era",
+    style: "long" | "short" | "narrow",
+    withDay?: boolean
+  ): string | undefined => {
+    let parts: Intl.DateTimeFormatPart[];
+
+    try {
+      parts = cached(
+        formatters,
+        `${locale.name}|${calendar}|${zone}|${type}|${style}|${withDay}`,
+        () =>
+          new Intl.DateTimeFormat(intlName(locale.name), {
+            calendar,
+            timeZone: zone,
+            [type]: style,
+            day: withDay ? "numeric" : undefined,
+          })
+      ).formatToParts(epoch);
+    } catch {
+      return undefined;
+    }
+
+    // NOTE: A month alone has what follows it (Japanese's "5月").
+    const from = parts.findIndex((part) => part.type === type);
+
+    return parts
+      .filter((__, at) => at === from || (type === "month" && !withDay && at > from))
+      .map((part) => part.value)
+      .join("");
+  };
+
+  /**
+   * A part of an instance's date in its locale and calendar, see `partOf`. Where `Intl` can't write
+   * it, the month is its number (from 1) and the era is empty.
+   */
+  const instancePartOf = (
+    instance: Instance,
+    locale: yuga.Locale,
+    type: "month" | "era",
+    style: "long" | "short",
+    withDay?: boolean
+  ): string =>
+    calendars.names?.(instance, type, style, withDay, locale.name) ??
+    partOf(
+      locale,
+      idOf(instance.$k) || "gregory",
+      instance.$z ?? guess(instance.$e),
+      instance.$e,
+      type,
+      style,
+      withDay
+    ) ??
+    (type === "month" ? String(instance.M + 1) : "");
+
+  /**
+   * The month names of a locale and an arithmetic calendar, by style and template form and by the
+   * months of the year (a Hebrew leap year has Adar I and II), at most 1000.
+   */
+  const names = new Map<string, string[]>();
+
+  /**
+   * The name of an instance's month in its locale and calendar.
+   *
+   * NOTE: perf, `formatToParts` takes about 800 ns. The names of an arithmetic calendar are the
+   * same every year with the same months, they are written once (from the dates of the instance's
+   * year) and read by the month. Before 1583, `Intl` has Julian dates in the Gregorian calendars
+   * (its Japanese months aren't Temporal's), the names are read off the instance.
+   */
+  const monthName = (
+    instance: Instance,
+    locale: yuga.Locale,
+    style: "long" | "short",
+    withDay: boolean
+  ): string => {
+    const id = idOf(instance.$k);
+    const { y, M } = instance;
+    const calendar = rulesOf(id, y);
+
+    if (!calendar || (<{ $c: number[] }>(<unknown>instance)).$c[10]! < 1583)
+      return instancePartOf(instance, locale, "month", style, withDay);
+
+    const months = monthsIn(calendar, y);
+    const key = `${locale.name}|${id}|${style}|${withDay}|${months}`;
+    let list = names.get(key);
+
+    if (!list) {
+      list = [];
+
+      // NOTE: A month of the last year can be past the range of dates (`Intl` throws), its own name
+      // is read.
+      for (let month = 0; month < months; month++) {
+        // NOTE: The middle of the month, an engine whose calendar is a day off from the rules
+        // (WebKit's Hebrew years on Linux) still names the month, and the 5 or 6 days of the Coptic
+        // and Ethiopic 13th month are its own (their 15th was the next year's first month).
+        const [first, length] = monthAt(calendar, monthsBefore(calendar, y) + month)!;
+        const day = first! + (length! >> 1);
+        const name =
+          Math.abs(day) <= 1e8 && partOf(locale, id, "UTC", day * 864e5, "month", style, withDay);
+
+        if (typeof name !== "string")
+          return instancePartOf(instance, locale, "month", style, withDay);
+
+        list.push(name);
+      }
+
+      if (names.size > 999) names.clear();
+      names.set(key, list);
+    }
+
+    return list[M]!;
+  };
+
   const { daysInMonth } = prototype;
   const fromWall = <(wall: number[], zone?: string, prefer?: Instance) => number>factory.$.fromWall;
 
@@ -1271,7 +1270,7 @@ export const chronology: yuga.Extension<undefined> = (_, Yuga, factory) => {
   }
 
   // NOTE: Hooks rather than wrappers of `dayOfYear()` and `isLeapYear()`, read when they are called,
-  // so the extensions can be installed in any order.
+  // so the addons can be installed in any order.
   hooks.dayOfYear = (instance) => {
     const id = idOf(instance.$k);
 
@@ -1332,4 +1331,4 @@ export const chronology: yuga.Extension<undefined> = (_, Yuga, factory) => {
       id ? (({ eraYear, year }) => eraYear ?? year)(zonedOf(instance, id)) : y > 0 ? y : 1 - y
     ).padStart(4, "0");
   });
-};
+});

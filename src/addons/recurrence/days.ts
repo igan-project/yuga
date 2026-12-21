@@ -1,6 +1,6 @@
 // NOTE: Hinnant's day numbers of `yugajs/addons/recurrence`, a module of their own (not an entry
 // point, bundled into the entry) so `tests/unit/duplicated-helpers.test.ts` can pin them against
-// `yugajs/addons/chronology`'s copy without exporting them from the plugin.
+// `yugajs/addons/chronology`'s copy without exporting them from the addon.
 
 /**
  * The remainder of a division, of the sign of the divisor.

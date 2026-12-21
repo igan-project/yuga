@@ -10,10 +10,11 @@ import "moment/locale/fr.js";
 import { Bench, type Task } from "tinybench";
 import type { TestContext } from "vitest";
 
-// NOTE: Day.js's plugins and yugajs's extensions are installed by each benchmark file, only the
-// ones its benchmarks use: a plugin wraps core methods (`advancedFormat` wraps `format`, `utc` wraps
-// parsing and offsets), installing one a file doesn't use would slow every benchmark in it. Vitest
-// runs each file in its own module graph, so one file's plugins don't reach another's.
+// NOTE: Day.js's plugins are installed by each benchmark file, and yugajs's addons by building a
+// factory with `yuga.with(...)`, only the ones its benchmarks use: a plugin wraps core methods
+// (`advancedFormat` wraps `format`, `utc` wraps parsing and offsets), installing one a file doesn't
+// use would slow every benchmark in it. Vitest runs each file in its own module graph, so one
+// file's plugins don't reach another's.
 
 // NOTE: Loading a Moment.js locale makes it the global one.
 moment.locale("en");

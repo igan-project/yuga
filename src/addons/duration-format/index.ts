@@ -1,4 +1,4 @@
-import type { yuga as yugaType } from "yugajs";
+import { defineAddon, type yuga as yugaType, type Addon } from "yugajs";
 import { duration } from "yugajs/addons/duration";
 
 // NOTE: `T` when it is `DurationTrim` words split by spaces or commas, else `DurationTrim` (a wrong
@@ -130,7 +130,7 @@ declare module "yugajs" {
     export interface Duration {
       /**
        * The duration with a template, moment-duration-format's `format` (`"h [hrs], m [min]"` is
-       * `"1 hr, 1 min"`), the `duration-format` plugin. It replaces the plain `format`.
+       * `"1 hr, 1 min"`), the `duration-format` addon. It replaces the plain `format`.
        *
        * The tokens are `y M w d h m s S` (repeated to pad, `hh`), `[escaped text]` and a `*` before
        * a token to stop trimming at it. `__` and `_` in the text are the unit's name in the
@@ -140,10 +140,10 @@ declare module "yugajs" {
        * rounds it). Without a template it is the largest units the duration has (`"2:03:00"`, `"10
        * years, 3 months"`).
        *
-       * NOTE: Installing the plugin replaces the `duration` plugin's `format` (Day.js's tokens
-       * `YYYY MM DD HH mm ss SSS`, `"YYYY-MM-DDTHH:mm:ss"` by default) for every duration: the same
+       * NOTE: Installing the addon replaces the `duration` addon's `format` (Day.js's tokens `YYYY
+       * MM DD HH mm ss SSS`, `"YYYY-MM-DDTHH:mm:ss"` by default) for every duration: the same
        * template means something else (`format("HH:mm:ss")` of 30 seconds is `"30"`, not
-       * `"00:00:30"`), as the plugin is meant to.
+       * `"00:00:30"`), as the addon is meant to.
        *
        * NOTE: A year is 365 days and a month 365 / 12 days as everywhere in `duration`
        * (moment-duration-format has moment's 365.2425 and 30.436875). Numbers and unit names are
@@ -180,7 +180,7 @@ declare module "yugajs" {
       /**
        * The whole duration in words, every part, in the duration's locale with
        * `Intl.DurationFormat` (`"1 hr, 30 min"`, `"2 heures et 30 minutes"`, `"1:30:00"`), the
-       * `duration-format` plugin. `humanize` is one rounded unit instead.
+       * `duration-format` addon. `humanize` is one rounded unit instead.
        *
        * The parts are `toTemporal`'s: a number's are balanced, an object's are as given (its weeks
        * stay weeks), a negative duration has one sign. Parts `Intl` can't take (a fraction of
@@ -206,7 +206,9 @@ declare module "yugajs" {
   }
 }
 
-let factory: yugaType.Factory;
+// NOTE: The factory of a duration, the class is shared by every factory (`$f` of `duration`).
+const factoryOf = (value: yugaType.Duration): yugaType.Factory =>
+  (<{ $f: yugaType.Factory }>(<unknown>value)).$f;
 
 // NOTE: perf, building `Intl` formatters is slow, they're built on first use and cached by locale
 // and options. When the cache is full every formatter is dropped (the same as the core's templates).
@@ -237,6 +239,7 @@ for (const unit of [
  * rather than the host's.
  */
 const formatterOf = (
+  factory: yugaType.Factory,
   name: string,
   options?: Intl.DurationFormatOptions
 ): Intl.DurationFormat | undefined => {
@@ -270,6 +273,7 @@ const formatterOf = (
  * `Duration#toLocaleString` (see `yuga.Duration`).
  */
 function toLocaleString(this: yugaType.Duration, options?: Intl.DurationFormatOptions): string {
+  const factory = factoryOf(this);
   const name = this.locale();
   const ms = this.valueOf();
 
@@ -279,7 +283,7 @@ function toLocaleString(this: yugaType.Duration, options?: Intl.DurationFormatOp
     if (!Intl.DurationFormat) return this.format();
 
     // NOTE: Options `Intl` rejects are the default ones.
-    const formatter = formatterOf(name, options) ?? formatterOf(name)!;
+    const formatter = formatterOf(factory, name, options) ?? formatterOf(factory, name)!;
 
     try {
       return formatter.format(this.toTemporal()!);
@@ -477,7 +481,11 @@ const parse = (template: string, left?: boolean): Token[] => {
 const strings = (value: unknown): string[] =>
   [value].flat().filter((item): item is string => typeof item === "string");
 
-const numberFormat = (locale: string, options: Intl.NumberFormatOptions): Intl.NumberFormat => {
+const numberFormat = (
+  factory: yugaType.Factory,
+  locale: string,
+  options: Intl.NumberFormatOptions
+): Intl.NumberFormat => {
   const key = locale + JSON.stringify(options);
   let formatter = numbers.get(key);
 
@@ -499,7 +507,7 @@ const numberFormat = (locale: string, options: Intl.NumberFormatOptions): Intl.N
  * both sides when the duration has several.
  */
 function defaultTemplate(this: Settings): string {
-  const one = factory.duration(Math.abs(this.duration!.valueOf()));
+  const one = factoryOf(this.duration!).duration(Math.abs(this.duration!.valueOf()));
   // NOTE: The balanced parts, the smallest and the largest one that isn't zero (no weeks).
   const parts = [
     one.years(),
@@ -539,6 +547,7 @@ function format(
   precision?: number | Settings,
   settings?: Settings
 ): string {
+  const factory = factoryOf(this);
   // NOTE: The rest of the settings are nothing by default.
   const o: Settings = {
     template: defaultTemplate,
@@ -674,12 +683,12 @@ function format(
     }
 
     item.o = options;
-    item.e = numberFormat("en", { ...options, useGrouping: false }).format(item.v);
+    item.e = numberFormat(factory, "en", { ...options, useGrouping: false }).format(item.v);
     // NOTE: The rounded value, for the text and the carry.
     if (item.l) item.v = +item.e;
 
     // NOTE: Not grouped when padded (`"0,015"` of 15 seconds in `ssss`, moment-duration-format's).
-    item.t = numberFormat(locale, {
+    item.t = numberFormat(factory, locale, {
       ...options,
       useGrouping: o.useGrouping && String(Math.trunc(item.v)).length >= minimum,
     }).format(item.v);
@@ -764,7 +773,7 @@ function format(
     // NOTE: `__` and `_` are the unit's long and short names, `Intl` picks the plural.
     if (unit.includes("_")) {
       const label = (display: "long" | "short"): string =>
-        numberFormat(locale, {
+        numberFormat(factory, locale, {
           ...item.o,
           style: "unit",
           unit: units[item.u]![1],
@@ -810,19 +819,21 @@ function format(
 /**
  * Formats durations, `duration.toLocaleString(options)` with `Intl.DurationFormat` and
  * `duration.format(template)` with moment-duration-format's templates. Installs the `duration`
- * plugin.
+ * addon.
  *
  * ```ts
  * import { durationFormat } from "yugajs/addons/duration-format";
- * yuga.plug(durationFormat);
+ * const yuga = base.with(durationFormat);
  * ```
  */
-export const durationFormat: yugaType.Plugin<undefined> = (_, yuga) => {
-  yuga.plug(duration);
-  factory = yuga;
-  // NOTE: The duration's own prototype, the plugin doesn't export its class.
-  const prototype = <Record<string, unknown>>Object.getPrototypeOf(yuga.duration());
+export const durationFormat: Addon<undefined> = defineAddon<undefined>(
+  (_, __, { duration: create }) => {
+    // NOTE: The prototype of the factory's own duration class (`duration` makes one per factory), the
+    // addon doesn't export its class. Nothing is shared with another factory.
+    const prototype = <Record<string, unknown>>Object.getPrototypeOf(create());
 
-  prototype["toLocaleString"] = toLocaleString;
-  prototype["format"] = format;
-};
+    prototype["toLocaleString"] = toLocaleString;
+    prototype["format"] = format;
+  },
+  [duration]
+);

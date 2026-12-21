@@ -1,6 +1,6 @@
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 import { plainDateSupport } from "@/addons/plain-date-support/index.js";
-import { Yuga, yuga } from "@/index.js";
+import { type yuga as Types, yuga as base } from "@/index.js";
 import dayjs from "dayjs";
 import "dayjs/locale/es.js";
 import customParseFormatPlugin from "dayjs/plugin/customParseFormat.js";
@@ -12,12 +12,13 @@ import "moment/locale/fr.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { checkRatio, useSystemZone } from "./helpers.js";
 
-yuga.extend(customParseFormat);
+const yuga = base.with(customParseFormat, plainDateSupport);
+// NOTE: The class of the factory's instances, the root class has none of its addons.
+const Yuga = <Types.YugaClass>yuga().constructor;
 
 dayjs.extend(customParseFormatPlugin);
 dayjs.extend(utc);
 dayjs.extend(timezone);
-yuga.extend(plainDateSupport);
 // NOTE: Loading a Moment.js locale makes it the global one.
 moment.locale("en");
 
@@ -111,7 +112,7 @@ const freezeNow = () => {
 /**
  * The moment and the validity of an instance, a Day.js or a Moment.js object, to compare them.
  */
-const stateOf = (value: yuga.Yuga | dayjs.Dayjs | moment.Moment) => [
+const stateOf = (value: Types.Yuga | dayjs.Dayjs | moment.Moment) => [
   value.valueOf(),
   value.isValid(),
 ];

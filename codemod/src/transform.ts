@@ -25,8 +25,8 @@ const localeSource = /^dayjs\/(?:esm\/)?locale\/[\w-]+(?:\.js)?$/;
 
 const replacedBy = (plugin: string): string => {
   const mapping = plugins[plugin];
-  return mapping && (mapping.kind === "extension" || mapping.kind === "plugin")
-    ? `import { ${mapping.name} } from "yugajs/addons/${mapping.path}" and install it with yuga.${mapping.kind === "extension" ? "extend" : "plug"}()`
+  return mapping && mapping.kind === "addon"
+    ? `import { ${mapping.name} } from "yugajs/addons/${mapping.path}" and install it with yuga.with()`
     : "yuga has it in core";
 };
 
@@ -300,6 +300,9 @@ export default function transform(
   // NOTE: Every reference of the Day.js binding is renamed to `ns`, unless `ns` is that name.
   const renameMode = dayjsLocal !== undefined && !alias && dayjsLocal !== ns;
   let needYuga = false;
+  // NOTE: `with` makes a new factory, `base` is the root one it's made from.
+  let needBase = false;
+  const baseName = root.find(j.Identifier, { name: "base" }).size() > 0 ? "yugaBase" : "base";
   const wanted = new Map<string, Wanted>();
   const own = new Set<Node>();
   const want = (module: string, name: string): Node => {
@@ -670,11 +673,31 @@ export default function transform(
       : undefined;
   };
 
-  const chainOf = (calls: [string, Node[]][]): Node => {
-    let expression: Node = yugaId();
-    for (const [method, args] of calls) {
-      expression = j.callExpression(j.memberExpression(expression, j.identifier(method)), args);
+  /**
+   * `base.with(a, b).with(c, config)`: the addons in order, one `with` for each run of addons with
+   * no config, and one for each with a config.
+   */
+  const chainOf = (addons: Node[][]): Node => {
+    needYuga = true;
+    needBase = true;
+    let expression: Node = j.identifier(baseName);
+    let run: Node[] = [];
+    const flushRun = (): void => {
+      if (run.length > 0) {
+        expression = j.callExpression(j.memberExpression(expression, j.identifier("with")), run);
+        run = [];
+      }
+    };
+    for (const args of addons) {
+      if (args.length > 1) {
+        flushRun();
+        run = args;
+        flushRun();
+      } else {
+        run.push(...args);
+      }
     }
+    flushRun();
     return expression;
   };
 
@@ -685,7 +708,10 @@ export default function transform(
   const handleBody = (path: Path): void => {
     const body: Node[] = path.node.body;
     const out: Node[] = [];
-    let segment: [string, Node[]][] = [];
+    // NOTE: Every run of the body is one factory, declared where the first run was: `with` returns a
+    // new factory, so the addons of a later run join it.
+    let addons: Node[][] = [];
+    let declaration: Node | undefined;
     let notes: [number | undefined, string, string, string][] = [];
     const seen = new Set<string>();
     let inRun = false;
@@ -695,27 +721,33 @@ export default function transform(
     let orphans: [number | undefined, string, string, string][] = [];
     const pending: { index: number; orphans: typeof orphans }[] = [];
     const settle = (): void => {
-      flush();
       inRun = false;
       if (orphans.length > 0) {
         pending.push({ index: out.length, orphans });
         orphans = [];
       }
     };
-    const emit = (statement: Node): Node => {
+    const declare = (line: number | undefined): void => {
+      if (declaration) {
+        return;
+      }
+      const program = path.node.type === "Program";
+      const top = program && !findAnchor()?.commonjs;
+      declaration = j.variableDeclaration("const", [
+        j.variableDeclarator(j.identifier(ns), j.identifier(baseName)),
+      ]);
+      const statement: Node = top ? j.exportNamedDeclaration(declaration) : declaration;
       statement.comments = carried.length > 0 ? carried : undefined;
       carried = [];
       out.push(statement);
-      return statement;
-    };
-    const flush = (): void => {
-      if (segment.length > 0) {
-        const statement = emit(j.expressionStatement(chainOf(segment)));
-        for (const [line, code, message, link] of notes) {
-          flagAt(statement, line, code, message, link);
-        }
-        segment = [];
-        notes = [];
+      if (!program) {
+        flagAt(
+          statement,
+          line,
+          "with-scope",
+          "`with` makes a new factory, this one is local to the block: install the addons at the top of the module.",
+          links.plugins
+        );
       }
     };
     for (const statement of body) {
@@ -763,16 +795,16 @@ export default function transform(
           }
           continue;
         }
-        if (mapping && (mapping.kind === "extension" || mapping.kind === "plugin")) {
-          const key = `${mapping.kind}:${mapping.path}`;
-          if (seen.has(key)) {
+        if (mapping && mapping.kind === "addon") {
+          if (seen.has(mapping.path)) {
             continue;
           }
-          seen.add(key);
+          seen.add(mapping.path);
           carried.push(...takeOwn());
-          segment.push([
-            mapping.kind === "extension" ? "extend" : "plug",
-            [want(`yugajs/addons/${mapping.path}`, mapping.name), ...(config ? [config] : [])],
+          declare(line);
+          addons.push([
+            want(`yugajs/addons/${mapping.path}`, mapping.name),
+            ...(config ? [config] : []),
           ]);
           if (config) {
             notes.push([
@@ -785,33 +817,39 @@ export default function transform(
           continue;
         }
         // An unsupported or custom plugin: kept as is, in its place in the order.
-        flush();
         carried.push(...takeOwn());
-        const kept = emit(
-          j.expressionStatement(
-            j.callExpression(j.memberExpression(yugaId(), j.identifier("extend")), args)
-          )
-        );
+        declare(line);
+        addons.push(args);
         if (binding) {
-          flagAt(
-            kept,
+          notes.push([
             line,
             "plugin-unsupported",
             `dayjs/plugin/${binding} has no yuga equivalent.`,
-            links.plugins
-          );
+            links.plugins,
+          ]);
         } else {
-          flagAt(
-            kept,
+          notes.push([
             line,
             "extend-custom",
-            "a custom Day.js plugin reaches into Day.js's internals ($d, $utils), port it to yuga.extend (see yuga.$).",
-            links.internals
-          );
+            "a custom Day.js plugin reaches into Day.js's internals ($d, $utils), port it to a yuga addon (`defineAddon`, see yuga.$).",
+            links.internals,
+          ]);
         }
       }
     }
     settle();
+    if (declaration) {
+      declaration.declarations[0].init = chainOf(addons);
+      const statement: Node = out.find(
+        (node) => node === declaration || node.declaration === declaration
+      )!;
+      if (carried.length > 0) {
+        statement.comments = [...(statement.comments ?? []), ...carried];
+      }
+      for (const [line, code, message, link] of notes) {
+        flagAt(statement, line, code, message, link);
+      }
+    }
     for (const { index, orphans: dropped } of pending) {
       // NOTE: In the program the statement before is likely an import that is removed too.
       const target: Node | undefined =
@@ -1238,11 +1276,17 @@ export default function transform(
   };
   const created: Node[] = [];
   const value = needYuga && existingYuga.size() === 0;
+  if (needBase && existingYuga.size() > 0) {
+    // NOTE: The `yuga` the file imports already is the root factory the new `yuga` is made from.
+    existingYuga.forEach((path) => {
+      path.node.local = j.identifier(baseName);
+    });
+  }
   const topTypes = [...wanted.values()].filter((entry) => entry.module === "yugajs");
   const addEsm = (): void => {
     const specifiers: Node[] = [];
     if (value) {
-      specifiers.push(specifier("yuga", ns));
+      specifiers.push(specifier("yuga", needBase ? baseName : ns));
     }
     for (const entry of topTypes) {
       specifiers.push(specifier(entry.name, aliases.get(`yugajs#${entry.name}`)!, value));
@@ -1270,7 +1314,7 @@ export default function transform(
       const declaration = requireOf(
         "yugajs",
         "yuga",
-        ns,
+        needBase ? baseName : ns,
         (anchor?.path.parent.node as Node | undefined)?.kind ?? "const"
       );
       created.push(declaration);

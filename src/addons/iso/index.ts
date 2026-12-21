@@ -1,4 +1,4 @@
-import { yuga, type yuga as yugaType } from "yugajs";
+import { defineAddon, type yuga as yugaType, type Addon } from "yugajs";
 
 /**
  * An ISO 8601 week date (`2024-W20-3`, `2024W203`, `2024-W20` is the Monday) or ordinal date
@@ -62,15 +62,15 @@ const calendar = (input: string): string | undefined => {
  * - Week dates (`2024-W20-3`) and ordinal dates (`2024-136`), in the instance's time zone like
  *   `2024-05-15`.
  *
- * NOTE: Core reads every string first and gives this extension the ones it can't (`parseString`,
+ * NOTE: Core reads every string first and gives this addon the ones it can't (`parseString`,
  * `zoneOf`). Week and ordinal dates become calendar dates that core reads, the other strings that
  * `ISO` matches are read by Temporal (`ZonedDateTime`, `Instant`, or a `PlainDateTime` that core
  * reads in the instance's time zone). Strings it doesn't match are left to `Date`.
  */
-export const iso: yugaType.Extension<undefined> = () => {
-  // NOTE: Added with `hook`, on top of the hooks of other extensions: a string that isn't ISO 8601
+export const iso: Addon<undefined> = defineAddon<undefined>((_, __, { $ }) => {
+  // NOTE: Added with `hook`, on top of the hooks of other addons: a string that isn't ISO 8601
   // (or has no annotation) is left to the one set before, a date that doesn't exist is invalid.
-  yuga.$.hook(
+  $.hook(
     "parseString",
     (previous) =>
       function (this: yugaType.Utils, input, config, timeZone) {
@@ -109,7 +109,7 @@ export const iso: yugaType.Extension<undefined> = () => {
   );
 
   // NOTE: The time zone of an annotation, `zone` asks only when the config sets none (`zone`, `utc`).
-  yuga.$.hook(
+  $.hook(
     "zoneOf",
     (previous) =>
       function (this: yugaType.Utils, config) {
@@ -123,4 +123,4 @@ export const iso: yugaType.Extension<undefined> = () => {
         return name ? this.zone({ zone: name }) || undefined : previous?.(config);
       }
   );
-};
+});

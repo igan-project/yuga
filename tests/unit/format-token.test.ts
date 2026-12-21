@@ -1,4 +1,4 @@
-import { yuga } from "@/index.js";
+import { defineAddon, yuga } from "@/index.js";
 import moment from "moment";
 import "moment/locale/fr.js";
 import { describe, expect, it, onTestFinished } from "vitest";
@@ -211,9 +211,13 @@ describe("yuga.$.formatToken", () => {
     expect(yuga.$.formatToken("x".repeat(32_766) + "y", () => "y")).toBeNull();
   });
 
-  it("should work from an extension", () => {
-    yuga.extend(() => yuga.$.formatToken("TEST", ({ y }) => `year ${y}`));
+  it("should work from an addon", () => {
+    const extended = yuga.with(
+      defineAddon<undefined>((_, __, factory) => {
+        factory.$.formatToken("TEST", ({ y }) => `year ${y}`);
+      })
+    );
 
-    expect(instance.format("TEST")).toBe("year 2024");
+    expect(extended("2024-05-15T00:30:45").format("TEST")).toBe("year 2024");
   });
 });

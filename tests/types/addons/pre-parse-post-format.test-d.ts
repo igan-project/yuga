@@ -2,7 +2,7 @@ import { test } from "vitest";
 import { yuga } from "yugajs";
 import { preParsePostFormat } from "yugajs/addons/pre-parse-post-format";
 
-yuga.extend(preParsePostFormat);
+yuga.with(preParsePostFormat);
 
 const locale: yuga.Locale = {
   ...yuga.en,

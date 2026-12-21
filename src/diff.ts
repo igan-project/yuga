@@ -1,6 +1,6 @@
 import type { yuga } from "./index.js";
 import {
-  calendar,
+  calendarOf,
   daysInMonth,
   fromWall,
   isoWallOf,
@@ -104,7 +104,7 @@ const total = (instance: yuga.Yuga, other: yuga.Yuga, unit: yuga.Unit.Short): nu
 const monthDiff = (a: yuga.Yuga, b: yuga.Yuga): number => {
   if (a.D < b.D) return -monthDiff(b, a);
 
-  const whole = calendar.months?.(a, b) ?? (b.y - a.y) * 12 + (b.M - a.M);
+  const whole = calendarOf(a).months?.(a, b) ?? (b.y - a.y) * 12 + (b.M - a.M);
   const anchorOf = (months: number) => valueOfAdd(a, months, "M");
   const anchor = anchorOf(whole);
   const behind = b.$e < anchor;

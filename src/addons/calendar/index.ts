@@ -1,4 +1,4 @@
-import { Yuga, yuga } from "yugajs";
+import { defineAddon, type yuga, type Addon } from "yugajs";
 import { templateFor } from "../../helpers/localized-format.js";
 import { intlNameOf, rtfOf } from "../../helpers/relative-words.js";
 
@@ -76,12 +76,14 @@ const english: Record<Bucket, string> = {
  * ```ts
  * import { calendar } from "yugajs/addons/calendar";
  *
- * yuga.extend(calendar);
+ * const yuga = base.with(calendar);
  * yuga("2024-05-15T10:20").calendar("2024-05-14"); // "Tomorrow at 10:20 AM"
  * ```
  */
-export const calendar: yuga.Extension<undefined> = () => {
-  (<yuga.Mutable>Yuga.prototype).calendar = function (
+export const calendar: Addon<undefined> = defineAddon<undefined>((_, Class, factory) => {
+  const { $ } = factory;
+
+  (<yuga.Mutable>Class.prototype).calendar = function (
     this: yuga.Yuga,
     referenceTime?: yuga.Parsable,
     formats?: CalendarFormats
@@ -90,8 +92,8 @@ export const calendar: yuga.Extension<undefined> = () => {
     // every calendar, years 0-99 as written) against the start of the reference's day in the
     // instance's zone, not `startOf` and `diff`. A falsy reference is now, the same as Day.js's
     // `referenceTime || undefined`.
-    const { fromWall, isoWallOf } = yuga.$;
-    const reference = Yuga.create(yuga.$.epoch(referenceTime || undefined), this.$z);
+    const { fromWall, isoWallOf } = $;
+    const reference = Class.create($.epoch(referenceTime || undefined), this.$z);
     const diff =
       (fromWall(isoWallOf(this), "UTC") - fromWall(isoWallOf(reference).fill(0, 3), "UTC")) / 864e5;
     const bucket: Bucket =
@@ -108,12 +110,12 @@ export const calendar: yuga.Extension<undefined> = () => {
                 : diff < 7
                   ? "nextWeek"
                   : "sameElse";
-    const locale = yuga.$.localeOf(this);
+    const locale = $.localeOf(this);
     const set = formats ?? locale.calendar;
     // NOTE: Like Day.js, an empty format (`""`, `null`) is English's.
     const own = set ? set[bucket] || english[bucket] : undefined;
 
-    if (typeof own === "function") return own.call(this, yuga());
+    if (typeof own === "function") return own.call(this, factory());
     if (own !== undefined) return this.format(own);
 
     // NOTE: A locale `Intl` has no data for (a custom locale's "x_y") uses English, the same as Day.js,
@@ -132,4 +134,4 @@ export const calendar: yuga.Extension<undefined> = () => {
 
     return `${word.charAt(0).toLocaleUpperCase(name)}${word.slice(1)} ${this.format(time)}`;
   } as never;
-};
+});

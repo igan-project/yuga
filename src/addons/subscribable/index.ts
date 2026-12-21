@@ -1,4 +1,4 @@
-import { yuga } from "yugajs";
+import { defineAddon, type yuga, type Addon } from "yugajs";
 import {
   notify,
   observableKeys,
@@ -21,7 +21,7 @@ declare module "yugajs" {
   export namespace yuga {
     export interface Yuga {
       /**
-       * Subscribes to the instances made from this instance (the `subscribable` extension).
+       * Subscribes to the instances made from this instance (the `subscribable` addon).
        *
        * Every method called on it that returns a new instance (`add`, `subtract`, `set`, `startOf`,
        * `endOf`, `tz`, `utc`, `locale`…) calls the subscribers, synchronously and in the order they
@@ -37,8 +37,8 @@ declare module "yugajs" {
        * any other. A frozen or non-extensible instance can't be subscribed to: the returned
        * function does nothing.
        *
-       * Only the calls made on the subscribed instance notify. The `interval` plugin reads its
-       * bounds without notifying, but a plugin that calls these methods on an instance you passed
+       * Only the calls made on the subscribed instance notify. The `interval` addon reads its
+       * bounds without notifying, but an addon that calls these methods on an instance you passed
        * it (for example `recurrence`) may.
        *
        * It also takes an observer object, `{ next }` (only `next` is used), so instances work with
@@ -65,7 +65,7 @@ declare module "yugajs" {
       };
       /**
        * The same, under the key of `Symbol.observable` (RxJS's `InteropObservable`), where a
-       * polyfill defines it before the extension is installed.
+       * polyfill defines it before the addon is installed.
        */
       [Symbol.observable](): {
         subscribe(observer: { next?(next: yuga.Yuga): void }): Stop;
@@ -97,7 +97,12 @@ interface State {
 /**
  * Adds the subscriptions to an instance, wrapping its methods the first time.
  */
-const attach = (states: WeakMap<object, State>, that: yuga.Yuga, entries: Entry[]): State => {
+const attach = (
+  factory: yuga.Factory,
+  states: WeakMap<object, State>,
+  that: yuga.Yuga,
+  entries: Entry[]
+): State => {
   let state = states.get(that);
 
   if (!state) {
@@ -107,7 +112,7 @@ const attach = (states: WeakMap<object, State>, that: yuga.Yuga, entries: Entry[
     const own = state;
     const seen = new Set<string>(["constructor", "subscribe", ...observableKeys.map(String)]);
 
-    // NOTE: Own properties of this instance only, taken now so the methods of extensions installed
+    // NOTE: Own properties of this instance only, taken now so the methods of addons installed
     // before the first subscription are covered, and the prototype is never patched.
     for (
       let proto: object | null = Object.getPrototypeOf(that);
@@ -124,7 +129,7 @@ const attach = (states: WeakMap<object, State>, that: yuga.Yuga, entries: Entry[
           configurable: true,
           writable: true,
           value(this: yuga.Yuga, ...args: unknown[]) {
-            // NOTE: Looked up when called, so a method an extension replaced after subscribing is
+            // NOTE: Looked up when called, so a method an addon replaced after subscribing is
             // the one that runs. From the instance, not the receiver: an object made from this one
             // (`Object.create(day)`) would find this wrapper again and never stop.
             const method = Object.getPrototypeOf(that)[key];
@@ -139,7 +144,7 @@ const attach = (states: WeakMap<object, State>, that: yuga.Yuga, entries: Entry[
             try {
               const result = method.apply(this, args);
 
-              if (result !== this && yuga.isYuga(result)) {
+              if (result !== this && factory.isYuga(result)) {
                 // NOTE: A snapshot, a subscriber added by a subscriber (it pushes onto the
                 // instance's list) is for the next notification, and can't make this one endless.
                 const active = own.entries.filter((entry) => entry.on);
@@ -153,7 +158,8 @@ const attach = (states: WeakMap<object, State>, that: yuga.Yuga, entries: Entry[
 
                 // NOTE: Without a deep subscription the result is left alone, with no wrappers.
                 // A frozen result can't take them.
-                if (deep.length && Object.isExtensible(result)) attach(states, result, deep);
+                if (deep.length && Object.isExtensible(result))
+                  attach(factory, states, result, deep);
               }
 
               return result;
@@ -185,7 +191,7 @@ function observable(this: yuga.Yuga) {
  * NOTE: The prototype's methods are not patched, so an instance nobody subscribed to costs nothing.
  * Subscribing wraps the methods on that instance only.
  */
-export const subscribable: yuga.Extension<undefined> = (_, yugaClass) => {
+export const subscribable: Addon<undefined> = defineAddon<undefined>((_, yugaClass, factory) => {
   const states = new WeakMap<object, State>();
 
   Object.assign(yugaClass.prototype, {
@@ -204,7 +210,7 @@ export const subscribable: yuga.Extension<undefined> = (_, yugaClass) => {
       // stop function does nothing.
       if (!Object.isExtensible(this)) return stopper(() => {});
 
-      const state = attach(states, this, [entry]);
+      const state = attach(factory, states, this, [entry]);
 
       return stopper(() => {
         entry.on = false;
@@ -216,4 +222,4 @@ export const subscribable: yuga.Extension<undefined> = (_, yugaClass) => {
   });
 
   for (const key of readObservableKeys()) Object.assign(yugaClass.prototype, { [key]: observable });
-};
+});

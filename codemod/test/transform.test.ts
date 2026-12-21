@@ -46,10 +46,10 @@ module.exports = dayjs;
 `);
     expect(output.replace(/ https:\/\/\S+/, "")).toBe(code`
 // TODO(yuga): yugajs is ESM only: require() needs Node 22.12+, or use import.
-const yuga = require("yugajs").yuga;
+const base = require("yugajs").yuga;
 
 const relativeTime = require("yugajs/addons/relative-time").relativeTime;
-yuga.extend(relativeTime);
+const yuga = base.with(relativeTime);
 module.exports = yuga;
 `);
   });
@@ -179,8 +179,8 @@ yuga.tz("2020-01-01", "Asia/Tokyo");
 `);
   });
 
-  test("extensions: yuga.extend, each from its own path", () => {
-    const names = Object.entries(plugins).filter(([, mapping]) => mapping.kind === "extension");
+  test("addons: base.with, each from its own path", () => {
+    const names = Object.entries(plugins).filter(([, mapping]) => mapping.kind === "addon");
     const source = [
       `import dayjs from "dayjs";`,
       ...names.map(([name]) => `import ${name} from "dayjs/plugin/${name}";`),
@@ -191,15 +191,14 @@ yuga.tz("2020-01-01", "Asia/Tokyo");
     expect(output).toContain(`import { advancedFormat } from "yugajs/addons/advanced-format";`);
     expect(output).toContain(`import { isToday } from "yugajs/addons/is-today";`);
     expect(output).toContain(`import { weeks } from "yugajs/addons/weeks";`);
-    // isToday, isTomorrow and isYesterday are one extension, so are the weeks ones.
+    // isToday, isTomorrow and isYesterday are one addon, so are the weeks ones.
     expect(output.match(/yugajs\/addons\/is-today/g)).toHaveLength(1);
     expect(output.match(/yugajs\/addons\/weeks/g)).toHaveLength(1);
-    expect(output.match(/\.extend\(/g)).toHaveLength(
-      new Set(names.map(([, mapping]) => (mapping.kind === "extension" ? mapping.path : ""))).size
-    );
+    expect(output).toContain("export const yuga = base.with(");
+    expect(output.match(/\.with\(/g)).toHaveLength(1);
   });
 
-  test("plugins: yuga.plug, and localeData with updateLocale are one", () => {
+  test("localeData and updateLocale are one addon", () => {
     expect(
       migrate(code`
 import dayjs from "dayjs";
@@ -213,15 +212,15 @@ dayjs.extend(localeData);
 dayjs.extend(updateLocale);
 `)
     ).toBe(code`
-import { yuga } from "yugajs";
+import { yuga as base } from "yugajs";
 import { duration } from "yugajs/addons/duration";
 import { minMax } from "yugajs/addons/min-max";
 import { localeData } from "yugajs/addons/locale-data";
-yuga.plug(duration).plug(minMax).plug(localeData);
+export const yuga = base.with(duration, minMax, localeData);
 `);
   });
 
-  test("consecutive extends are one chain, in the original order, with the right method", () => {
+  test("consecutive extends are one `with`, in the original order", () => {
     expect(
       migrate(code`
 import dayjs from "dayjs";
@@ -237,12 +236,12 @@ dayjs.extend(duration);
 dayjs.extend(isBetween).extend(customParseFormat);
 `)
     ).toBe(code`
-import { yuga } from "yugajs";
+import { yuga as base } from "yugajs";
 import { minMax } from "yugajs/addons/min-max";
 import { customParseFormat } from "yugajs/addons/custom-parse-format";
 import { duration } from "yugajs/addons/duration";
 import { isBetween } from "yugajs/addons/is-between";
-yuga.plug(minMax).extend(customParseFormat).plug(duration).extend(isBetween);
+export const yuga = base.with(minMax, customParseFormat, duration, isBetween);
 `);
   });
 
@@ -254,7 +253,8 @@ export function setup() {
   dayjs.extend(isBetween);
 }
 `);
-    expect(output).toContain("  yuga.extend(isBetween);");
+    expect(output).toContain("  const yuga = base.with(isBetween);");
+    expect(todos(output)[0]).toContain("local to the block");
     expect(output).toContain(`import { isBetween } from "yugajs/addons/is-between";`);
   });
 
@@ -275,7 +275,7 @@ import dayjs from "dayjs";
 import relativeTime from "dayjs/plugin/relativeTime";
 dayjs.extend(relativeTime, { thresholds: [] });
 `);
-    expect(output).toContain("yuga.extend(relativeTime, { thresholds: [] });");
+    expect(output).toContain("export const yuga = base.with(relativeTime, { thresholds: [] });");
     expect(todos(output)).toEqual([
       "check the config of relativeTime, yuga's may differ from Day.js's option.",
     ]);
@@ -293,8 +293,7 @@ dayjs.extend(${name});
 dayjs.extend(duration);
 `);
       expect(output).toContain(`import ${name} from "dayjs/plugin/${name}";`);
-      expect(output).toContain(`yuga.extend(${name});`);
-      expect(output).toContain(`yuga.plug(duration);`);
+      expect(output).toContain(`export const yuga = base.with(${name}, duration);`);
       expect(todos(output).length).toBeGreaterThanOrEqual(2);
     }
   });
@@ -310,9 +309,8 @@ dayjs.extend((option, Dayjs, d) => {});
 `);
     expect(output).toContain(`import mine from "./my-plugin";`);
     expect(output).toContain(`import weirdo from "dayjs/plugin/weirdo";`);
-    expect(output).toContain("yuga.extend(mine);");
-    expect(output).toContain("yuga.extend(weirdo);");
-    expect(todos(output).filter((todo) => todo.includes("custom Day.js plugin"))).toHaveLength(2);
+    expect(output).toContain("base.with(mine, weirdo, (option, Dayjs, d) => {});");
+    expect(todos(output).filter((todo) => todo.includes("custom Day.js plugin"))).toHaveLength(1);
     expect(
       todos(output).filter((todo) => todo.includes("not an official Day.js plugin"))
     ).toHaveLength(1);
@@ -597,7 +595,7 @@ dayjs.extend(require("dayjs/plugin/relativeTime").default);
 dayjs.extend(require("dayjs/plugin/duration"));
 `);
     expect(output).toContain(`import { relativeTime } from "yugajs/addons/relative-time";`);
-    expect(output).toContain("yuga.extend(relativeTime).plug(duration);");
+    expect(output).toContain("export const yuga = base.with(relativeTime, duration);");
     expect(output).not.toContain("custom");
     expect(output).not.toContain("dayjs/plugin");
   });
@@ -610,7 +608,7 @@ const utc = require("dayjs/plugin/utc");
 dayjs.extend(rt);
 dayjs.extend(utc);
 `);
-    expect(output).toContain("yuga.extend(relativeTime);");
+    expect(output).toContain("export const yuga = base.with(relativeTime);");
     expect(output).not.toContain('require("dayjs');
   });
 
@@ -799,7 +797,7 @@ dayjs.extend(utc);
 dayjs.extend(duration);
 `);
     expect(output).toContain(
-      "// needed for the report\n// @ts-expect-error typed wrong\nyuga.extend(isToday).plug(duration);"
+      "// needed for the report\n// @ts-expect-error typed wrong\nexport const yuga = base.with(isToday, duration);"
     );
     expect(output).not.toContain("utc for storage");
   });

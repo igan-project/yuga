@@ -1,12 +1,12 @@
 // cspell:ignore rrulestr WEEKNO SETPOS
-import { yuga } from "@/index.js";
+import { yuga as core, type yuga as yugaType } from "@/index.js";
 import { recurrence } from "@/addons/recurrence/index.js";
 import { fc, test } from "@fast-check/vitest";
 import { rrulestr } from "rrule";
 import { RRuleTemporal } from "rrule-temporal";
 import { describe, expect, it } from "vitest";
 
-yuga.plug(recurrence);
+const yuga = core.with(recurrence);
 
 // NOTE: Random rules against rrule-temporal (and rrule.js in UTC): every frequency and `BY*` part,
 // `COUNT`, time zones with DST, negative indices, `BYSETPOS` and leap years. Only the combinations
@@ -111,7 +111,7 @@ const caps = { maximumIterations: 2000 };
 // NOTE: The same cap in rrule-temporal's name.
 const theirCaps = { maxIterations: 2000 };
 
-const toTemporal = (date: yuga.Yuga) => date.toTemporal()!;
+const toTemporal = (date: yugaType.Yuga) => date.toTemporal()!;
 
 /**
  * Whether a date is the nth weekday of its month (from the start or the end) one of the `BYDAY`
@@ -179,7 +179,7 @@ const candidatesNearGap = (
 /**
  * Our occurrences as ISO strings. A safety cap ends them early, it doesn't throw.
  */
-const ours = (read: () => (yuga.Yuga | null)[]): string[] =>
+const ours = (read: () => (yugaType.Yuga | null)[]): string[] =>
   read().map((date) => (date ? date.toISOString() : "null"));
 
 /**

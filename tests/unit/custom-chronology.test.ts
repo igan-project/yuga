@@ -7,9 +7,10 @@ import {
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 import { dayOfYear } from "@/addons/day-of-year/index.js";
 import { isLeapYear } from "@/addons/is-leap-year/index.js";
-import { yuga } from "@/index.js";
+import { shift } from "@/addons/shift/index.js";
+import { yuga as root } from "@/index.js";
 import { interval } from "@/addons/interval/index.js";
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 declare module "yugajs" {
   export namespace yuga {
@@ -150,53 +151,52 @@ const utc = (text: string) => yuga(text, { zone: "UTC" });
 const make = (text: string, zone: string | undefined, id = "fiscal-445") =>
   (zone ? yuga.tz(text, zone) : yuga(text)).chronology(<"fiscal-445">id);
 
+let yuga = root;
+
 beforeAll(() => {
-  yuga.extend(dayOfYear);
-  yuga.extend(isLeapYear);
-  yuga.extend(customParseFormat);
-  yuga.extend(chronology);
-  yuga.plug(interval);
-  yuga.extend(customChronology, {
-    calendars: {
-      "fiscal-445": fiscal,
-      "lunar-code": lunisolar(true),
-      "lunar-plain": lunisolar(false),
-      "fiscal-boom": broken({ fieldsOf: boom }),
-      "fiscal-nan": broken({
-        isoOf: () => ({ year: NaN, month: NaN, day: NaN }),
-      }),
-      "fiscal-add": broken({ addMonths: boom, daysInMonth: boom }),
-      "fiscal-names": broken({
-        names: boom,
-        fieldsOf: (iso: CustomChronologyDate) => ({
-          ...fiscal.fieldsOf(iso),
-          era: undefined,
-          eraYear: undefined,
-          monthCode: undefined,
+  yuga = root
+    .with(dayOfYear, isLeapYear, customParseFormat, chronology, interval)
+    .with(customChronology, {
+      calendars: {
+        "fiscal-445": fiscal,
+        "lunar-code": lunisolar(true),
+        "lunar-plain": lunisolar(false),
+        "fiscal-boom": broken({ fieldsOf: boom }),
+        "fiscal-nan": broken({
+          isoOf: () => ({ year: NaN, month: NaN, day: NaN }),
         }),
-      }),
-      "fiscal-leap": broken({ inLeapYear: (year: number) => year === 2024 }),
-      "fiscal-plain": broken({ inLeapYear: undefined }),
-      "fiscal-leap-boom": broken({ inLeapYear: boom }),
-      "fiscal-bare": broken({ names: undefined }),
-      "fiscal-late": broken({
-        fieldsOf: (iso: CustomChronologyDate) => (late.fail ? boom() : fiscal.fieldsOf(iso)),
-      }),
-      "fiscal-count": broken({ monthsInYear: () => 12.5, daysInMonth: () => 28.5 }),
-      "fiscal-neg": broken({
-        fieldsOf: (iso: CustomChronologyDate) => ({ ...fiscal.fieldsOf(iso), eraYear: -5 }),
-      }),
-      decimal: regular(10, 36),
-      thirteen,
-      // NOTE: The ISO base isn't an alternate calendar, refused (it would be ignored by the chronology
-      // extension's wrappers), in any casing.
-      gregory: fiscal,
-      GREGORY: fiscal,
-      iso8601: fiscal,
-      // NOTE: Missing `monthsInYear`, not registered.
-      "fiscal-incomplete": <CustomChronology>(<unknown>{ ...fiscal, monthsInYear: undefined }),
-    },
-  });
+        "fiscal-add": broken({ addMonths: boom, daysInMonth: boom }),
+        "fiscal-names": broken({
+          names: boom,
+          fieldsOf: (iso: CustomChronologyDate) => ({
+            ...fiscal.fieldsOf(iso),
+            era: undefined,
+            eraYear: undefined,
+            monthCode: undefined,
+          }),
+        }),
+        "fiscal-leap": broken({ inLeapYear: (year: number) => year === 2024 }),
+        "fiscal-plain": broken({ inLeapYear: undefined }),
+        "fiscal-leap-boom": broken({ inLeapYear: boom }),
+        "fiscal-bare": broken({ names: undefined }),
+        "fiscal-late": broken({
+          fieldsOf: (iso: CustomChronologyDate) => (late.fail ? boom() : fiscal.fieldsOf(iso)),
+        }),
+        "fiscal-count": broken({ monthsInYear: () => 12.5, daysInMonth: () => 28.5 }),
+        "fiscal-neg": broken({
+          fieldsOf: (iso: CustomChronologyDate) => ({ ...fiscal.fieldsOf(iso), eraYear: -5 }),
+        }),
+        decimal: regular(10, 36),
+        thirteen,
+        // NOTE: The ISO base isn't an alternate calendar, refused (it would be ignored by the chronology
+        // addon's wrappers), in any casing.
+        gregory: fiscal,
+        GREGORY: fiscal,
+        iso8601: fiscal,
+        // NOTE: Missing `monthsInYear`, not registered.
+        "fiscal-incomplete": <CustomChronology>(<unknown>{ ...fiscal, monthsInYear: undefined }),
+      },
+    });
 });
 
 describe("customChronology", () => {
@@ -445,16 +445,7 @@ describe("customChronology", () => {
       }
     });
 
-    it("should do nothing without the chronology extension, or without calendars", () => {
-      const hooks: Record<string, unknown> = { id: "iso8601" };
-      const stub = <never>{ prototype: {} };
-      const factory = <never>{
-        $: { calendar: hooks, formatToken: () => undefined },
-      };
-
-      expect(() => customChronology({ calendars: { fiscal } }, stub, factory)).not.toThrow();
-      expect(Object.keys(hooks)).toEqual(["id"]);
-
+    it("should register nothing for options without calendars", () => {
       for (const options of [undefined, null, 1, {}, { calendars: null }, { calendars: [1, null] }])
         expect(() =>
           customChronology(<never>options, <never>{ prototype: {} }, <never>{
@@ -468,7 +459,7 @@ describe("customChronology", () => {
   });
 
   describe("the built-in calendars", () => {
-    // NOTE: These are expectations of `chronology.test.ts`, the same with the extension installed.
+    // NOTE: These are expectations of `chronology.test.ts`, the same with the addon installed.
     it("should read Persian dates the same", () => {
       const persian = yuga.utc("2024-03-20T10:20:30").chronology("persian");
 
@@ -544,7 +535,7 @@ describe("customChronology", () => {
   });
 
   it("should type the registered ids", () => {
-    const id: yuga.Chronology = "fiscal-445";
+    const id: root.Chronology = "fiscal-445";
 
     expect(id).toBe("fiscal-445");
   });
@@ -587,43 +578,25 @@ function regular(months: number, length: number): CustomChronology {
 }
 
 /**
- * A new copy of the library with the extensions installed, in an order.
+ * A factory with the addons installed, in an order.
  */
-const fresh = async (order: ("chronology" | "shift" | "custom")[], calendars: object) => {
-  vi.resetModules();
+const fresh = (order: ("chronology" | "shift" | "custom")[], calendars: object) =>
+  order.reduce(
+    (factory, name) =>
+      name === "shift"
+        ? factory.with(shift)
+        : name === "custom"
+          ? factory.with(customChronology, <never>{ calendars })
+          : factory.with(chronology),
+    root.with(customParseFormat)
+  );
 
-  const core = await import("@/index.js");
-  const modules = {
-    chronology: (await import("@/addons/chronology/index.js")).chronology,
-    shift: (await import("@/addons/shift/index.js")).shift,
-    custom: (await import("@/addons/custom-chronology/index.js")).customChronology,
-  };
-
-  core.yuga.extend((await import("@/addons/custom-parse-format/index.js")).customParseFormat);
-
-  for (const name of order)
-    if (name === "shift") core.yuga.plug(modules.shift);
-    else if (name === "custom") core.yuga.extend(modules.custom, <never>{ calendars });
-    else core.yuga.extend(modules.chronology);
-
-  return core.yuga;
-};
-
-// NOTE: Node.js only: `vi.resetModules` doesn't run modules again in the browser project.
-const node = Boolean(
-  (<{ process?: { versions?: { node?: string } } }>globalThis).process?.versions?.node
-);
-
-describe.runIf(node)("customChronology installed with others", () => {
-  afterEach(() => {
-    vi.resetModules();
-  });
-
+describe("customChronology installed with others", () => {
   it.each([
     ["chronology", "shift", "custom"],
     ["chronology", "custom", "shift"],
-  ] as const)("should work with the shift plugin in the order %s, %s, %s", async (...order) => {
-    const lib = await fresh([...order], { "fiscal-445": fiscal });
+  ] as const)("should work with shift in the order %s, %s, %s", async (...order) => {
+    const lib = fresh([...order], { "fiscal-445": fiscal });
     const date = lib("2024-08-12", { zone: "UTC" });
 
     expect(date.chronology("fiscal-445").format("YYYY-MM-DD MMMM")).toBe("2024-08-15 Period 8");
@@ -644,7 +617,7 @@ describe.runIf(node)("customChronology installed with others", () => {
   ] as const)(
     "should make a shifted instance in another calendar invalid in the order %s, %s, %s",
     async (...order) => {
-      const lib = await fresh([...order], { "fiscal-445": fiscal });
+      const lib = fresh([...order], { "fiscal-445": fiscal });
       const shifted = lib.shifted("2024-08-12T03:00", { year: "08-01" }, { zone: "UTC" });
       const plain = lib("2024-08-12", { zone: "UTC" });
 
@@ -663,18 +636,36 @@ describe.runIf(node)("customChronology installed with others", () => {
     }
   );
 
-  it("should stay inert with the shift plugin and without chronology", async () => {
-    const lib = await fresh(["shift", "custom"], { "fiscal-445": fiscal });
+  it("should install chronology as a dependency, after shift", () => {
+    const lib = fresh(["shift", "custom"], { "fiscal-445": fiscal });
     const date = lib("2024-08-12", { zone: "UTC" });
 
-    expect(date.format("YYYY-MM-DD")).toBe("2024-08-12");
-    // NOTE: No chronology extension, no `chronology()`.
-    expect((<{ chronology?: unknown }>(<unknown>date)).chronology).toBeUndefined();
+    expect(date.chronology("fiscal-445").format("YYYY-MM-DD")).toBe("2024-08-15");
     expect(lib.shifted("2024-08-12", { year: "08-01" }, { zone: "UTC" }).year()).toBe(2025);
   });
 
+  it("should keep each factory's calendars to itself", () => {
+    const custom = fresh(["custom"], { "fiscal-445": fiscal });
+    const other = fresh(["chronology"], {});
+    const third = fresh(["custom"], { "fiscal-445": same() });
+
+    expect(
+      custom("2024-08-12", { zone: "UTC" }).chronology("fiscal-445").format("YYYY-MM-DD")
+    ).toBe("2024-08-15");
+    expect(third("2024-08-12", { zone: "UTC" }).chronology("fiscal-445").format("YYYY-MM-DD")).toBe(
+      "2024-08-12"
+    );
+    expect(
+      other("2024-08-12", { zone: "UTC" })
+        .chronology(<never>"fiscal-445")
+        .chronology()
+    ).toBe("iso8601");
+    expect(custom.chronology("fiscal-445")).toBe("fiscal-445");
+    expect(other.chronology("fiscal-445")).toBe("iso8601");
+  });
+
   it("should not read the properties of Object.prototype as calendars", async () => {
-    const lib = await fresh(["chronology", "custom"], {
+    const lib = fresh(["chronology", "custom"], {
       valueOf: fiscal,
       constructor: fiscal,
       toString: fiscal,
@@ -699,7 +690,7 @@ describe.runIf(node)("customChronology installed with others", () => {
   });
 
   it("should name the months of a registered built-in id and never write undefined", async () => {
-    const lib = await fresh(["chronology", "custom"], {
+    const lib = fresh(["chronology", "custom"], {
       persian: fiscal,
       coptic: fiscal,
       thirteen,
@@ -991,8 +982,8 @@ describe("customChronology years of a lunisolar calendar", () => {
 
 // NOTE: Node.js only, a library of its own (`fresh`): the calendars it registers (a `persian` one)
 // would otherwise leak into the other suites of the file, or only register after another test has
-// cleared the extension's mark (an extension installs once, the first config wins).
-describe.runIf(node)("customChronology hardening", () => {
+// cleared the addon's mark (an addon installs once, the first config wins).
+describe("customChronology hardening", () => {
   let lib: typeof yuga;
 
   const inUtc = (text: string) => lib(text, { zone: "UTC" });
@@ -1002,12 +993,8 @@ describe.runIf(node)("customChronology hardening", () => {
     fieldsOf: (iso) => ({ ...lunar.fieldsOf(iso), monthCode: <never>value }),
   });
 
-  afterAll(() => {
-    vi.resetModules();
-  });
-
-  beforeAll(async () => {
-    lib = await fresh(["chronology", "custom"], <Record<string, CustomChronology>>{
+  beforeAll(() => {
+    lib = fresh(["chronology", "custom"], <Record<string, CustomChronology>>{
       "Case-Id": fiscal,
       "code-number": code(13),
       "huge-year": broken({ monthsInYear: () => 1e12 }),
@@ -1121,26 +1108,6 @@ describe.runIf(node)("customChronology hardening", () => {
       expect(Number.isFinite(result)).toBe(true);
     }
   });
-
-  it.runIf(node)("should install in any order with chronology", async () => {
-    vi.resetModules();
-
-    const core = await import("@/index.js");
-    const custom = (await import("@/addons/custom-chronology/index.js")).customChronology;
-    const options = <never>{ calendars: { "fiscal-445": fiscal } };
-
-    core.yuga.extend(custom, options);
-    core.yuga.extend((await import("@/addons/chronology/index.js")).chronology);
-    expect(
-      core.yuga("2024-08-12", { zone: "UTC" }).chronology("fiscal-445").format("YYYY-MM-DD")
-    ).toBe("2024-08-12");
-
-    core.yuga.extend(custom, options);
-    expect(
-      core.yuga("2024-08-12", { zone: "UTC" }).chronology("fiscal-445").format("YYYY-MM-DD")
-    ).toBe("2024-08-15");
-    vi.resetModules();
-  });
 });
 
 /**
@@ -1174,7 +1141,7 @@ const same = (changes: Partial<CustomChronology> = {}): CustomChronology => ({
 
 // NOTE: Node.js only, a library of its own (see "customChronology hardening"): calendars that fail
 // in one place each, to see that every guard of what a calendar returns holds.
-describe.runIf(node)("customChronology guards of what a calendar returns", () => {
+describe("customChronology guards of what a calendar returns", () => {
   let lib: typeof yuga;
 
   const inUtc = (text: string) => lib(text, { zone: "UTC" });
@@ -1234,14 +1201,8 @@ describe.runIf(node)("customChronology guards of what a calendar returns", () =>
     calendars[`own-${month}-${day}`] = same({ fieldsOf: () => ({ year: 2024, month, day }) });
   });
 
-  afterAll(() => {
-    vi.resetModules();
-  });
-
-  beforeAll(async () => {
-    lib = await fresh(["chronology", "custom"], calendars);
-    lib.extend((await import("@/addons/day-of-year/index.js")).dayOfYear);
-    lib.extend((await import("@/addons/is-leap-year/index.js")).isLeapYear);
+  beforeAll(() => {
+    lib = fresh(["chronology", "custom"], calendars).with(dayOfYear, isLeapYear);
   });
 
   const of = (text: string, id: string) => inUtc(text).chronology(<never>id);

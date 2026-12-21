@@ -1,4 +1,4 @@
-import type { yuga } from "yugajs";
+import { defineAddon, type yuga, type Addon } from "yugajs";
 
 declare module "yugajs" {
   export namespace yuga {
@@ -34,8 +34,8 @@ const standards = new Map<string, number>();
 /**
  * Adds `isDST()`. `yugajs/addons/is-dst`.
  */
-export const isDST: yuga.Extension<undefined> = (_, Yuga) => {
-  Yuga.prototype.isDST = function (this: yuga.Yuga): boolean {
+export const isDST: Addon<undefined> = defineAddon<undefined>((_, Class) => {
+  Class.prototype.isDST = function (this: yuga.Yuga): boolean {
     const { y, $z } = this;
     // NOTE: The system's time zone is keyed apart (an empty id), its `tz()` can be a fixed offset
     // (`"-04:00"`) that another instance has by its own. perf, looking it up costs more than the
@@ -53,7 +53,7 @@ export const isDST: yuga.Extension<undefined> = (_, Yuga) => {
         // NOTE: `setUTCFullYear`, `Date.UTC` reads the years 0 to 99 as 1900 to 1999.
         date.setUTCFullYear(y, month, 15);
 
-        return Yuga.create(date.setUTCHours(12), $z).utcOffset();
+        return Class.create(date.setUTCHours(12), $z).utcOffset();
       };
 
       if (standards.size >= 1000) standards.clear();
@@ -64,4 +64,4 @@ export const isDST: yuga.Extension<undefined> = (_, Yuga) => {
     // NOTE: An invalid instance's offset and year are `NaN`, and so is its standard offset.
     return this.utcOffset() > standard;
   };
-};
+});

@@ -6,7 +6,7 @@ import { customParseFormat as yugaCustomParseFormat } from "yugajs/addons/custom
 import { describe, test } from "vitest";
 import { compare, dateFns, fixtures, libraries } from "./libraries.js";
 
-const { yuga, DateTime, dayjs } = libraries;
+const { yuga: base, DateTime, dayjs } = libraries;
 const { TZDate, parse, tz } = dateFns;
 const { date, zone } = fixtures;
 
@@ -16,7 +16,7 @@ const { date, zone } = fixtures;
 // `advancedFormat` wraps `format` only (the format case formats nothing).
 for (const plugin of [customParseFormat, utc, timezone, advancedFormat]) dayjs.extend(plugin);
 // NOTE: The same as Day.js, yugajs reads formats with its `custom-parse-format` extension.
-yuga.extend(yugaCustomParseFormat);
+const yuga = base.with(yugaCustomParseFormat);
 
 describe("Time zones with Day.js plugins", () => {
   const yugaZoned = yuga.tz(date, zone);

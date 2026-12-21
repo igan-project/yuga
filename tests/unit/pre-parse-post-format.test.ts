@@ -1,12 +1,12 @@
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 import { localizedFormat } from "@/addons/localized-format/index.js";
 import { preParsePostFormat } from "@/addons/pre-parse-post-format/index.js";
-import { yuga } from "@/index.js";
+import { yuga as base } from "@/index.js";
 import dayjs from "dayjs";
 import preParsePostFormatPlugin from "dayjs/plugin/preParsePostFormat.js";
 import { beforeAll, describe, expect, it } from "vitest";
 
-yuga.extend(customParseFormat);
+const yuga = base.with(customParseFormat, preParsePostFormat, localizedFormat);
 
 dayjs.extend(preParsePostFormatPlugin);
 
@@ -26,8 +26,6 @@ const dayjsLocale = {
 };
 
 beforeAll(() => {
-  yuga.extend(preParsePostFormat);
-  yuga.extend(localizedFormat);
   yuga.locale({ ...dayjsLocale, ordinal: (n: number) => n }, undefined, true);
   dayjs.locale(<Parameters<typeof dayjs.locale>[0]>(<unknown>dayjsLocale), undefined, true);
 });

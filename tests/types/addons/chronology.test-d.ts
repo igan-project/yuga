@@ -2,7 +2,7 @@ import { test } from "vitest";
 import { yuga } from "yugajs";
 import { chronology } from "yugajs/addons/chronology";
 
-yuga.extend(chronology);
+yuga.with(chronology);
 
 const day = yuga("2024-05-15");
 
@@ -33,7 +33,7 @@ day.calendarId();
 // @ts-expect-error -- removed, the config's `chronology`.
 yuga("2024-05-15", { calendar: "persian" });
 
-// NOTE: A calendar of an extension's, through declaration merging.
+// NOTE: A calendar of an addon's, through declaration merging.
 declare module "yugajs" {
   export namespace yuga {
     export interface Chronologies {

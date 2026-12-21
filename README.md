@@ -28,7 +28,7 @@ yuga("2024-01-31").add(1, "month").format("dddd, MMMM D"); // "Thursday, Februar
 yuga().tz("Asia/Tokyo").locale("fr").format("dddd D MMMM, HH:mm");
 ```
 
-[Try it in your browser](https://yuga.igan.dev/playground/), with every plugin and extension loaded.
+[Try it in your browser](https://yuga.igan.dev/playground/), with every addon loaded.
 
 **Why not just use Temporal?** Temporal has no format tokens, throws on loose strings, and its only start of a unit is `startOfDay()`. yuga adds those, makes calendars and durations easier to work with, and stays Day.js-compatible in its core, so moving from Day.js takes far less work than a rewrite. [More on when each fits](https://yuga.igan.dev/about/why-not-temporal/).
 
@@ -87,7 +87,7 @@ import "temporal-polyfill/global"; // defines globalThis.Temporal only when it's
 import { yuga } from "yugajs";
 ```
 
-Locales built from a language tag also read `Intl.Locale#getWeekInfo`, which is older than `Temporal` everywhere except Firefox, where it needs 153 (Node.js 24, Chrome 130, Safari 17). `temporal-polyfill` is needed in every browser before Temporal and in Node.js below 26, and is safe to always load. `@formatjs/intl-locale` is only for `getWeekInfo` (Firefox 139 to 152, language-tag locales), and the `Intl.DurationFormat` polyfill is optional (older browsers get `format()` output from the duration-format plugin). CI tests the latest Chromium, Firefox and WebKit through Playwright. See [Install](https://yuga.igan.dev/start/install/#requirements) for its polyfill.
+Locales built from a language tag also read `Intl.Locale#getWeekInfo`, which is older than `Temporal` everywhere except Firefox, where it needs 153 (Node.js 24, Chrome 130, Safari 17). `temporal-polyfill` is needed in every browser before Temporal and in Node.js below 26, and is safe to always load. `@formatjs/intl-locale` is only for `getWeekInfo` (Firefox 139 to 152, language-tag locales), and the `Intl.DurationFormat` polyfill is optional (older browsers get `format()` output from the duration-format addon). CI tests the latest Chromium, Firefox and WebKit through Playwright. See [Install](https://yuga.igan.dev/start/install/#requirements) for its polyfill.
 
 [Start here](https://yuga.igan.dev/start/install/), or [move from Day.js](https://yuga.igan.dev/migrate/from-dayjs/). Every push's tests, benchmarks and bundle size are on [vitest.igan.dev/yuga](https://vitest.igan.dev/yuga/). To help, see [CONTRIBUTING.md](CONTRIBUTING.md). If yuga saved you from a DST bug, a ⭐ helps others find it.
 

@@ -1,6 +1,7 @@
-import type { yuga as yugaType } from "yugajs";
+import { defineAddon, type yuga as yugaType, type Addon } from "yugajs";
 import {
   relativeWords,
+  wordsOptions,
   unitWords,
   type RelativeTimeNumeric,
 } from "../../helpers/relative-words.js";
@@ -167,7 +168,7 @@ declare module "yugajs" {
        * `"YYYY-MM-DDTHH:mm:ss"` by default.
        *
        * NOTE: A part the duration doesn't have is `0` (Day.js prints "undefined"). Installing the
-       * `duration-format` plugin replaces this method for every duration with
+       * `duration-format` addon replaces this method for every duration with
        * moment-duration-format's templates (`y M w d h m s S`, no `YYYY`, `HH`, `SSS`...):
        * `"HH:mm:ss"` is `"30"` of 30 seconds there, not `"00:00:30"`.
        */
@@ -257,18 +258,17 @@ const isoPart = (value: number, suffix: string): string =>
 // NOTE: Parts by short unit (`y M w d h m s ms`).
 type Parts = Partial<Record<string, number>>;
 
-let factory: yugaType.Factory;
-
 // NOTE: The length of any spelling of a unit, normalized the same as the methods' (`"Days"`).
-const lengthOf = (unit: string): number => lengths[<string>factory.$.unit(unit)]!;
+const lengthOf = (unit: string, factory: yugaType.Factory): number =>
+  lengths[<string>factory.$.unit(unit)]!;
 
 /**
  * The milliseconds of a number of a unit (`NaN` for an unknown unit, a bigint is its number).
  *
  * NOTE: perf, out of the constructor, which stays small enough to inline.
  */
-const scaled = (value: unknown, unit: string): number =>
-  (typeof value === "number" ? value : factory.$.number(value)) * lengthOf(unit);
+const scaled = (value: unknown, unit: string, factory: yugaType.Factory): number =>
+  (typeof value === "number" ? value : factory.$.number(value)) * lengthOf(unit, factory);
 
 // oxlint-disable-next-line typescript/no-unsafe-declaration-merging
 interface Duration extends yugaType.Duration {}
@@ -277,12 +277,15 @@ class Duration {
   // NOTE: perf, set once by `balance` or `assign` (no initial empty object).
   declare $ms: number;
   declare $d: Parts;
-  // NOTE: The nominal (calendar) days, for the recurrence plugin: `d` and `w` of a unit, parts or
+  // NOTE: The nominal (calendar) days, for the recurrence addon: `d` and `w` of a unit, parts or
   // ISO text, 0 for exact time, `NaN` when years or months are involved (no fixed length).
   declare $n: number;
   $locale: string;
+  // NOTE: The factory of the duration, set on the prototype of the factory's own class (not on the
+  // instance: it stays plain data, `structuredClone` copies it).
+  declare $f: yugaType.Factory;
 
-  constructor(input: unknown, unit: string | undefined, locale: string) {
+  constructor(input: unknown, unit: string | undefined, locale: string, factory: yugaType.Factory) {
     this.$locale = locale;
 
     let nominal = 0;
@@ -292,7 +295,7 @@ class Duration {
     if (unit != null) {
       const key = factory.$.unit(unit);
 
-      input = scaled(input, unit);
+      input = scaled(input, unit, factory);
       nominal =
         key === "d" || key === "w"
           ? <number>input / day
@@ -311,7 +314,7 @@ class Duration {
     if (input === undefined || typeof input === "number")
       balance(this, input === undefined ? 0 : <number>input);
     else {
-      const parts = partsOf(input);
+      const parts = partsOf(input, factory);
 
       assign(this, parts);
       nominal =
@@ -322,13 +325,13 @@ class Duration {
   }
 
   get(unit: yugaType.DurationUnit): number {
-    const key = <string>factory.$.unit(unit);
+    const key = <string>this.$f.$.unit(unit);
 
     return key ? part(this, key) : NaN;
   }
 
   as(unit: yugaType.DurationUnit): number {
-    return this.$ms / lengthOf(unit);
+    return this.$ms / lengthOf(unit, this.$f);
   }
 
   valueOf(): number {
@@ -336,9 +339,10 @@ class Duration {
   }
 
   add(input: yugaType.DurationInput, unit?: yugaType.DurationUnit, isSubtract?: boolean): Duration {
-    const other = new Duration(input, unit, this.$locale);
+    const Own = <typeof Duration>this.constructor;
+    const other = new Own(input, unit, this.$locale, this.$f);
     const sign = isSubtract ? -1 : 1;
-    const result = new Duration(this.$ms + other.$ms * sign, undefined, this.$locale);
+    const result = new Own(this.$ms + other.$ms * sign, undefined, this.$locale, this.$f);
 
     result.$n = this.$n + other.$n * sign;
 
@@ -404,20 +408,22 @@ class Duration {
           ms > 0,
           this.$locale,
           !suffix,
-          numeric
+          numeric,
+          wordsOptions(this.$f)
         );
       }
 
-      return unitWords("s", 0, ms > 0, this.$locale, !suffix, numeric);
+      return unitWords("s", 0, ms > 0, this.$locale, !suffix, numeric, wordsOptions(this.$f));
     }
 
     // NOTE: perf, the duration is the difference, fixed lengths need no instances. The thresholds
     // are `relativeTime`'s.
     return relativeWords(
-      (unit) => ms / lengthOf(unit),
+      (unit) => ms / lengthOf(unit, this.$f),
       this.$locale,
       !suffix,
-      numeric ? { numeric } : undefined
+      numeric ? { numeric } : undefined,
+      wordsOptions(this.$f)
     );
   }
 
@@ -427,11 +433,16 @@ class Duration {
     if (!preset) return this.$locale;
 
     // NOTE: Rebalanced from the milliseconds, the same as Day.js.
-    return new Duration(this, undefined, factory.locale(preset, undefined, true) ?? this.$locale);
+    return new (<typeof Duration>this.constructor)(
+      this,
+      undefined,
+      this.$f.locale(preset, undefined, true) ?? this.$locale,
+      this.$f
+    );
   }
 
   clone(): Duration {
-    return new Duration(this, undefined, this.$locale);
+    return new (<typeof Duration>this.constructor)(this, undefined, this.$locale, this.$f);
   }
 
   toTemporal(): Temporal.Duration | null {
@@ -567,7 +578,7 @@ const balance = (duration: Duration, ms: number): void => {
 /**
  * The parts of an object, an ISO 8601 string or a `Temporal.Duration`, nothing for anything else.
  */
-const partsOf = (input: unknown): Parts | undefined => {
+const partsOf = (input: unknown, factory: yugaType.Factory): Parts | undefined => {
   if (input instanceof Temporal.Duration) {
     return {
       y: input.years,
@@ -701,15 +712,51 @@ const moveDate = (
  *
  * ```ts
  * import { duration } from "yugajs/addons/duration";
- * yuga.plug(duration);
+ * const yuga = base.with(duration);
  * ```
+ *
+ * NOTE: A duration added to (or subtracted from) an instance of a factory without this addon moves
+ * it by its total milliseconds, a month is not a calendar month there. With the addon, a duration
+ * of any factory moves the instance by its years and months.
  *
  * NOTE: `humanize` uses the words and thresholds of `relativeTime` (`yugajs/addons/relative-time`).
  */
-export const duration: yugaType.Plugin<undefined> = (_, yuga) => {
-  factory = yuga;
-  yuga.duration = (input, unit) => new Duration(input, unit, yuga.locale());
+export const duration: Addon<undefined> = defineAddon<undefined>((_, Class, yuga) => {
+  // NOTE: The class is shared by every factory, so each gets its own subclass: what another addon
+  // (`duration-format`) sets on the durations of a factory stays with it. Its durations are built
+  // as the class of the receiver (`add`, `locale`, `clone`).
+  const Own = { Duration: class extends Duration {} }.Duration;
+
+  Own.prototype.$f = yuga;
+  yuga.duration = (input, unit) => new Own(input, unit, yuga.locale(), yuga);
   yuga.isDuration = (value): value is yugaType.Duration => value instanceof Duration;
+
+  // NOTE: A duration of another factory is copied with its parts as this factory's own before an
+  // instance moves by it, the handler is the class's (see `handlers` below).
+  // NOTE: Never throws: what is a Duration without its parts (`Object.create(Duration.prototype)`)
+  // is invalid, `NaN`. The parts are read through the prototype, a value made from a duration has
+  // them.
+  const own = (value: unknown): unknown =>
+    value instanceof Duration && typeof value.$d !== "object"
+      ? NaN
+      : value instanceof Duration && value.constructor !== Own
+        ? Object.assign(Object.create(Own.prototype), {
+            $ms: value.$ms,
+            $d: value.$d,
+            $n: value.$n,
+            $locale: value.$locale,
+          })
+        : value;
+
+  for (const name of ["add", "subtract"] as const) {
+    const method = <(this: yugaType.Yuga, value: unknown, unit?: unknown) => yugaType.Yuga>(
+      Class.prototype[name]
+    );
+
+    Class.prototype[name] = <never>function (this: yugaType.Yuga, value: unknown, unit?: unknown) {
+      return method.call(this, own(value), unit);
+    };
+  }
 
   /**
    * The instance moved by the parts of a duration: the date by the years, months, weeks and days,
@@ -723,7 +770,7 @@ export const duration: yugaType.Plugin<undefined> = (_, yuga) => {
    * NOTE: Raw parts rather than the getters, `weeks()` is the total's weeks (a duration of 10 days
    * has 1) and `milliseconds()` is the total modulo 1000. perf, no temporary arrays or copies.
    */
-  yuga.$.handlers.set(Duration, {
+  yuga.$.handlers.set(Own, {
     add(instance, { $d: d }: Duration, sign) {
       const time =
         ((d["h"] || 0) * 36e5 + (d["m"] || 0) * 6e4 + (d["s"] || 0) * 1e3 + (d["ms"] || 0)) * sign;
@@ -733,4 +780,4 @@ export const duration: yugaType.Plugin<undefined> = (_, yuga) => {
       return moveDate(instance, (d["y"] || 0) * sign, (d["M"] || 0) * sign, days).add(time);
     },
   });
-};
+});

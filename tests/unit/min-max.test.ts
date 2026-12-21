@@ -1,11 +1,11 @@
-import { yuga } from "@/index.js";
+import { yuga as base } from "@/index.js";
 import { minMax } from "@/addons/min-max/index.js";
 import dayjs from "dayjs";
 import dayjsMinMax from "dayjs/plugin/minMax.js";
 import moment from "moment";
 import { describe, expect, it, onTestFinished } from "vitest";
 
-yuga.plug(minMax);
+const yuga = base.with(minMax);
 dayjs.extend(dayjsMinMax);
 
 const values = [
@@ -152,5 +152,43 @@ describe("median", () => {
     yuga.median(list);
 
     expect(list).toEqual(copy);
+  });
+});
+
+describe("minMax across factories", () => {
+  const a = base.with(minMax);
+  const b = base.with(minMax);
+
+  it("should return instances of its own factory, copying the ones of another", () => {
+    const own = a("2024-01-01");
+    const other = b("2024-06-01");
+
+    expect(a.min(own, other)).toBe(own);
+    expect(a.max(own, other)!.constructor).toBe(own.constructor);
+    expect(a.max(own, other)).not.toBe(other);
+    expect(a.max(own, other)!.valueOf()).toBe(other.valueOf());
+    expect(a.median(other)!.constructor).toBe(own.constructor);
+  });
+});
+
+describe("min and max with instances of another factory", () => {
+  const first = base.with(minMax);
+  const second = base.with(minMax);
+
+  it("returns an instance of the factory it is called on", () => {
+    const early = second("2024-01-01T00:00Z");
+    const late = first("2024-06-01T00:00Z");
+
+    for (const result of [
+      first.min(early, late),
+      first.max([early, late]),
+      first.median(early, late),
+    ]) {
+      expect(result!.constructor).toBe(first().constructor);
+    }
+
+    expect(first.min(early, late)!.toISOString()).toBe("2024-01-01T00:00:00.000Z");
+    expect(first.max(early, late)!.toISOString()).toBe("2024-06-01T00:00:00.000Z");
+    expect(early.constructor).toBe(second().constructor);
   });
 });

@@ -1,4 +1,4 @@
-import { yuga } from "yugajs";
+import { defineAddon, type yuga, type Addon } from "yugajs";
 
 import { templateFor } from "../../helpers/localized-format.js";
 
@@ -42,25 +42,25 @@ const REGEX_TOKEN = /(\[[^\]]{1,256}])|(LTS?|l{1,4}|L{1,4})/g;
  * ```ts
  * import { localizedFormat } from "yugajs/addons/localized-format";
  *
- * yuga.extend(localizedFormat);
+ * const yuga = base.with(localizedFormat);
  * yuga("2024-05-15T10:20").format("LLL"); // "May 15, 2024 10:20 AM"
  * ```
  */
-export const localizedFormat: yuga.Extension<undefined> = () => {
+export const localizedFormat: Addon<undefined> = defineAddon<undefined>((_, __, { $ }) => {
   ["LT", "LTS", "L", "LL", "LLL", "LLLL", "l", "ll", "lll", "llll"].forEach((token) =>
-    yuga.$.formatToken(token, (instance, locale, format) =>
+    $.formatToken(token, (instance, locale, format) =>
       format(instance, templateFor(locale, token), locale)
     )
   );
 
-  // NOTE: Composes with the hooks of other extensions (`hook`): it expands the format the one set
+  // NOTE: Composes with the hooks of other addons (`hook`): it expands the format the one set
   // before returns. Most formats have no localized token, they skip the locale.
-  yuga.$.hook("parseFormat", (previous) => (format, config) => {
+  $.hook("parseFormat", (previous) => (format, config) => {
     format = previous?.(format, config) ?? format;
 
     if (!/l/i.test(format)) return format;
 
-    const locale = yuga.$.localeOf(config);
+    const locale = $.localeOf(config);
     let formats = expanded.get(locale);
 
     if (!formats) expanded.set(locale, (formats = new Map()));
@@ -80,4 +80,4 @@ export const localizedFormat: yuga.Extension<undefined> = () => {
 
     return result;
   });
-};
+});

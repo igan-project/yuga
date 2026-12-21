@@ -1,15 +1,13 @@
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 import { iso } from "@/addons/iso/index.js";
-import { yuga } from "@/index.js";
+import { yuga as base } from "@/index.js";
 import { test } from "@fast-check/vitest";
 import * as arb from "./arbitraries.js";
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { checkRatio } from "./helpers.js";
 
-yuga.extend(customParseFormat);
-
-yuga.extend(iso);
+const yuga = base.with(customParseFormat, iso);
 
 /**
  * Dates from the year 2 to 9998, so the week-numbering year has 4 digits too.

@@ -1,4 +1,4 @@
-import { yuga, type yuga as yugaType } from "yugajs";
+import { defineAddon, type yuga as yugaType, type Addon } from "yugajs";
 
 declare module "yugajs" {
   export namespace yuga {
@@ -21,12 +21,12 @@ declare module "yugajs" {
 /**
  * Day.js's `isBetween` plugin.
  */
-export const isBetween: yugaType.Extension<undefined> = (_, Yuga) => {
+export const isBetween: Addon<undefined> = defineAddon<undefined>((_, Class, { $ }) => {
   // NOTE: The same as Day.js's `isBetween`: `(` is "after / before" the bound, `[` is "not before /
   // not after" (so the bound itself counts, and `NaN` passes as in Day.js). The bounds are parsed
   // once (as epochs, the way `isBefore` reads them: strings in the default time zone) and tried in
   // both orders, the result doesn't depend on which one is lower.
-  Yuga.prototype.isBetween = function (
+  Class.prototype.isBetween = function (
     this: yugaType.Yuga,
     a: yugaType.Parsable,
     b: yugaType.Parsable,
@@ -37,19 +37,19 @@ export const isBetween: yugaType.Extension<undefined> = (_, Yuga) => {
       open ? this.isAfter(x, unit) : !this.isBefore(x, unit);
     const below = (x: yugaType.Parsable, open: boolean) =>
       open ? this.isBefore(x, unit) : !this.isAfter(x, unit);
-    const from = yuga.$.epoch(a);
-    const to = yuga.$.epoch(b);
+    const from = $.epoch(a);
+    const to = $.epoch(b);
     // NOTE: Anything but a string is `"()"`.
     const text = typeof inclusivity === "string" ? inclusivity : "()";
     const openFrom = text[0] === "(";
     const openTo = text[1] === ")";
 
     // NOTE: An unknown unit is false (`!isBefore` would be true): one the core doesn't know is
-    // known when an extension compares by it (a `"decade"`, an instance is the same as
+    // known when an addon compares by it (a `"decade"`, an instance is the same as
     // itself). An invalid instance passes a closed bound, the same as Day.js.
     return (
-      (unit == null || yuga.$.unit(unit) != null || this.isSame(this, unit)) &&
+      (unit == null || $.unit(unit) != null || this.isSame(this, unit)) &&
       ((above(from, openFrom) && below(to, openTo)) || (below(from, openFrom) && above(to, openTo)))
     );
   };
-};
+});

@@ -5,18 +5,16 @@ import {
   type CustomChronology,
   type CustomChronologyDate,
 } from "@/addons/custom-chronology/index.js";
-import { yuga } from "@/index.js";
+import { yuga as core } from "@/index.js";
 import { plainDateSupport } from "@/addons/plain-date-support/index.js";
 import { duration as durations } from "@/addons/duration/index.js";
 import { recurrence } from "@/addons/recurrence/index.js";
+import { interval as intervalAddon } from "@/addons/interval/index.js";
 import { fc, test } from "@fast-check/vitest";
 import { toText } from "rrule-temporal/totext";
 import { RRuleTemporal } from "rrule-temporal";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { checkRatio, inspect, stubSystemZone } from "./helpers.js";
-
-yuga.plug(recurrence);
-yuga.plug(durations);
 
 declare global {
   interface ImportMeta {
@@ -25,14 +23,133 @@ declare global {
     readonly env: Record<string, string | undefined>;
   }
 }
-yuga.extend(chronology);
-yuga.extend(plainDateSupport);
+
+const daysOf = ({ year, month, day }: CustomChronologyDate) =>
+  Date.UTC(year, month - 1, day) / 864e5;
+const isoDateOf = (day: number): CustomChronologyDate => {
+  const date = new Date(day * 864e5);
+
+  return { year: date.getUTCFullYear(), month: date.getUTCMonth() + 1, day: date.getUTCDate() };
+};
+
+/**
+ * A calendar of equal months, the year 1 starts on 1970-01-01: `months` of `length` days.
+ */
+const flat = (
+  months: number,
+  length: number,
+  lengthOf = (_year: number, _month: number) => length
+): CustomChronology => {
+  const at = (index: number, date: number) => ({
+    year: Math.floor(index / months) + 1,
+    month: index - Math.floor(index / months) * months + 1,
+    day: date,
+  });
+
+  return {
+    fieldsOf: (date) => {
+      const day = daysOf(date);
+      const index = Math.floor(day / length);
+
+      return at(index, day - index * length + 1);
+    },
+    isoOf: ({ year, month, day }) =>
+      isoDateOf(((year - 1) * months + month - 1) * length + day - 1),
+    addMonths: ({ year, month, day }, by) => at((year - 1) * months + month - 1 + by, day),
+    daysInMonth: lengthOf,
+    monthsInYear: () => months,
+  };
+};
+
+/**
+ * 13 months of 30 days a year, the last is the leap month `M12L`.
+ */
+const leapMonths: CustomChronology = {
+  ...flat(13, 30),
+  fieldsOf: (date) => {
+    const fields = flat(13, 30).fieldsOf(date);
+
+    return { ...fields, monthCode: fields.month === 13 ? "M12L" : `M${fields.month}` };
+  },
+};
+
+/**
+ * Months of 30 days with a 13th, the leap month `M12L`, in the years before a multiple of `period`
+ * (the year 1 starts on 1970-01-01).
+ */
+const rare = (period: number): CustomChronology => {
+  const first = (year: number) => (year - 1) * 360 + 30 * Math.max(0, Math.floor(year / period));
+  const months = (year: number) => 12 + +(year % period === period - 1);
+
+  return {
+    fieldsOf: (date) => {
+      const day = daysOf(date);
+      let year = Math.floor(day / 360) + 1;
+
+      while (first(year) > day) year--;
+      while (first(year + 1) <= day) year++;
+
+      const month = Math.floor((day - first(year)) / 30) + 1;
+
+      return {
+        year,
+        month,
+        day: day - first(year) - (month - 1) * 30 + 1,
+        monthCode: month === 13 ? "M12L" : `M${month}`,
+      };
+    },
+    isoOf: ({ year, month, day }) => isoDateOf(first(year) + (month - 1) * 30 + day - 1),
+    addMonths: ({ year, month, day }, by) => {
+      let at = year;
+      let to = month + by;
+
+      while (to > months(at)) to -= months(at++);
+      while (to < 1) to += months(--at);
+
+      return { year: at, month: to, day };
+    },
+    daysInMonth: () => 30,
+    monthsInYear: months,
+  };
+};
+
+let reads = 0;
+
+const yuga = core.with(recurrence, durations, chronology, plainDateSupport).with(customChronology, {
+  calendars: {
+    "flat-360": flat(12, 30),
+    "flat-zero": flat(12, 30, () => 0),
+    "flat-negative": flat(12, 30, () => -5),
+    "flat-nan": flat(12, 30, () => NaN),
+    "flat-huge": flat(12, 30, () => 1e9),
+    "flat-13": flat(13, 28),
+    "flat-leap": leapMonths,
+    "flat-rare-a": rare(300),
+    "flat-rare-b": rare(300),
+    "flat-sparse": rare(600),
+    // NOTE: Can't read the years after 70 (to 2040), in a calendar with `M12L` every other year.
+    "flat-rare-late": { ...rare(2), daysInMonth: (year) => (year > 70 ? NaN : 30) },
+    // NOTE: Reads the years to 2040 (the year 71 on), then a month length that is not a number.
+    // NOTE: Can't read the year 55 (2023-2024, the year before the start of the rules below).
+    "flat-early": flat(12, 30, (year) => (year === 55 ? NaN : 30)),
+    "flat-late": flat(12, 30, (year) => (year > 70 ? NaN : 30)),
+    // NOTE: The same, counting its reads.
+    "flat-late-counted": {
+      ...flat(12, 30, (year) => (year > 70 ? NaN : 30)),
+      daysInMonth: (year, month) => {
+        reads++;
+
+        return flat(12, 30, (y) => (y > 70 ? NaN : 30)).daysInMonth(year, month);
+      },
+    },
+  },
+});
 
 const paris = (input: string) => yuga.tz(input, "Europe/Paris");
-const iso = (list: readonly yuga.Yuga[]) => list.map((date) => date.format("YYYY-MM-DDTHH:mm:ssZ"));
+const iso = (list: readonly core.Yuga[]) => list.map((date) => date.format("YYYY-MM-DDTHH:mm:ssZ"));
 // NOTE: A copy with the same date parts.
-const copy = (rule: yuga.Recurrence) => rule.with({ interval: 2 });
-const local = (list: readonly yuga.Yuga[]) => list.map((date) => date.format("YYYY-MM-DD HH:mm"));
+const copy = (rule: core.Recurrence) => rule.with({ interval: 2 });
+const local = (list: readonly core.Yuga[]) => list.map((date) => date.format("YYYY-MM-DD HH:mm"));
 
 /**
  * The work of a query on `rule`, counted rather than timed (a timed ratio of two different
@@ -43,8 +160,8 @@ const local = (list: readonly yuga.Yuga[]) => list.map((date) => date.format("YY
  * at the end of the range of dates.
  */
 const workOf = (
-  rule: yuga.Recurrence,
-  query: (rule: yuga.Recurrence) => unknown,
+  rule: core.Recurrence,
+  query: (rule: core.Recurrence) => unknown,
   budget = Infinity
 ): number => {
   const { daysInMonth, fromWall } = yuga.$;
@@ -97,16 +214,16 @@ const workOf = (
 const untilRule = (until: string) =>
   `DTSTART;TZID=Europe/Paris:20240101T090000\nRRULE:FREQ=DAILY;UNTIL=${until}`;
 
-const until = (start: yuga.Yuga) =>
+const until = (start: core.Yuga) =>
   yuga
     .recurrence({ frequency: "daily", until: start.add(2, "day") }, start)
     .toString()
     .split("\n")[1];
 
-const ny = (start: string, options: Partial<yuga.RecurrenceOptions>) =>
+const ny = (start: string, options: Partial<core.RecurrenceOptions>) =>
   yuga.recurrence({ frequency: "daily", ...options }, yuga.tz(start, "America/New_York"));
 
-const weeks = (weekStart: yuga.RecurrenceWeekday) =>
+const weeks = (weekStart: core.RecurrenceWeekday) =>
   yuga
     .recurrence(
       { frequency: "yearly", byWeekNumber: [1, -1], byDay: "monday", weekStart, count: 4 },
@@ -115,7 +232,7 @@ const weeks = (weekStart: yuga.RecurrenceWeekday) =>
     .all()
     .map((date) => date.format("YYYY-MM-DD"));
 
-const nth = (options: Partial<yuga.RecurrenceOptions>) =>
+const nth = (options: Partial<core.RecurrenceOptions>) =>
   yuga
     .recurrence({ frequency: "yearly", count: 2, ...options }, yuga.utc("2024-01-01"))
     .all()
@@ -133,13 +250,13 @@ const yearly = (start: string, rule: string) =>
     .all()
     .map((date) => date.format("YYYY-MM-DD"));
 
-const dailyIn = (start: string, zone: string, options: Partial<yuga.RecurrenceOptions> = {}) =>
+const dailyIn = (start: string, zone: string, options: Partial<core.RecurrenceOptions> = {}) =>
   iso(yuga.recurrence({ frequency: "daily", count: 3, ...options }, yuga.tz(start, zone)).all());
 
 /**
  * An invalid rule, the same as an invalid date: no occurrences, and the rules from it invalid too.
  */
-const expectInvalid = (rule: yuga.Recurrence) => {
+const expectInvalid = (rule: core.Recurrence) => {
   expect(rule.isValid()).toBe(false);
   expect(yuga.isRecurrence(rule)).toBe(true);
   expect(rule.toString()).toBe("Invalid Recurrence");
@@ -195,7 +312,7 @@ describe("Creating", () => {
     const start = yuga.utc("2024-01-31T10:20:30");
     const second = (frequency: string) =>
       yuga
-        .recurrence({ frequency: <yuga.RecurrenceFrequency>frequency, count: 2 }, start)
+        .recurrence({ frequency: <core.RecurrenceFrequency>frequency, count: 2 }, start)
         .all()[1]!
         .toISOString();
 
@@ -304,7 +421,7 @@ describe("Creating", () => {
   it("should be invalid for invalid options", () => {
     const start = yuga.utc("2024-01-01");
     const make = (options: object) =>
-      yuga.recurrence(<yuga.RecurrenceOptions>{ frequency: "daily", ...options }, start);
+      yuga.recurrence(<core.RecurrenceOptions>{ frequency: "daily", ...options }, start);
 
     for (const options of [
       { interval: 0 },
@@ -1074,9 +1191,9 @@ describe("Querying", () => {
 
   describe("previous across a far period", () => {
     const start = yuga("2024-01-15T09:30");
-    const prev = (options: Partial<yuga.RecurrenceOptions>, at: string) =>
+    const prev = (options: Partial<core.RecurrenceOptions>, at: string) =>
       yuga
-        .recurrence(<yuga.RecurrenceOptions>options, start)
+        .recurrence(<core.RecurrenceOptions>options, start)
         .previous(at)
         ?.format("YYYY-MM-DD HH:mm") ?? null;
 
@@ -1389,7 +1506,7 @@ describe("Semantics", () => {
   it("should end at once a rule no day matches, with the same occurrences", () => {
     const start = yuga.utc("2024-01-01");
 
-    for (const options of <Partial<yuga.RecurrenceOptions>[]>[
+    for (const options of <Partial<core.RecurrenceOptions>[]>[
       { byMonth: 2, byMonthDay: 30 },
       { byMonth: [4, 6, 9, 11], byMonthDay: [31, -31] },
       { frequency: "yearly", byMonth: 2, byMonthDay: 31 },
@@ -1844,9 +1961,9 @@ describe("Time zones and all-day rules", () => {
 const epochIn = (text: string, zone = "UTC") =>
   Number(Temporal.ZonedDateTime.from(`${text}[${zone}]`).epochMilliseconds);
 
-const rdateRule = (options: Partial<yuga.RecurrenceOptions>, start: yuga.Yuga) =>
+const rdateRule = (options: Partial<core.RecurrenceOptions>, start: core.Yuga) =>
   yuga.recurrence({ frequency: "yearly", count: 1, ...options }, start);
-const epochList = (list: readonly yuga.Yuga[]) => list.map(Number);
+const epochList = (list: readonly core.Yuga[]) => list.map(Number);
 
 describe("Dates and exceptions in the rule's time zone (RFC 5545 RDATE and EXDATE)", () => {
   it("should read a string in a UTC rule's zone, whatever the system's", () => {
@@ -2285,7 +2402,7 @@ const setPosRule = (frequency: SetPosFreq): fc.Arbitrary<SetPosRule> =>
               "next"
             )?.epochMilliseconds
           : undefined;
-      // NOTE: The plugin converts the wall clocks within 3 days of a transition only. Two hours an
+      // NOTE: The addon converts the wall clocks within 3 days of a transition only. Two hours an
       // offset apart, one on each side of an edge (the hour of the transition in UTC, before it in
       // a time zone east of UTC, after it west), the epoch of the inner one is the other's wall
       // clock as UTC.
@@ -2377,7 +2494,7 @@ const inZone = (input: number | string, zone: string) =>
 /**
  * A `byDay` item of an RFC 5545 code (`"-1FR"`).
  */
-const dayOf = (code: string): yuga.RecurrenceDay => {
+const dayOf = (code: string): core.RecurrenceDay => {
   const ordinal = parseInt(code, 10);
   const weekday = weekdayNames[weekdayCodes.indexOf(<never>code.slice(-2))]!;
 
@@ -2409,7 +2526,7 @@ const setPosOptions = ({
 /**
  * The period of a date, a number in order.
  */
-const periodKey = (date: yuga.Yuga, frequency: SetPosFreq, weekStart: number) => {
+const periodKey = (date: core.Yuga, frequency: SetPosFreq, weekStart: number) => {
   const days = Date.UTC(date.year(), date.month(), date.date()) / 864e5;
 
   return frequency === "yearly"
@@ -2426,9 +2543,9 @@ const periodKey = (date: yuga.Yuga, frequency: SetPosFreq, weekStart: number) =>
  * period converted, then the positions.
  */
 const everyWallClock = (
-  options: yuga.RecurrenceOptions & { frequency: SetPosFreq },
-  first: yuga.Yuga,
-  end: yuga.Yuga
+  options: core.RecurrenceOptions & { frequency: SetPosFreq },
+  first: core.Yuga,
+  end: core.Yuga
 ) => {
   const { frequency, byPosition, count, until: _, ...rest } = options;
   const zone = first.$z ?? "system";
@@ -2865,7 +2982,7 @@ describe("Never throwing", () => {
 
       for (const list of sweep.args) {
         for (const query of queries) {
-          const run = (of: yuga.Recurrence) =>
+          const run = (of: core.Recurrence) =>
             (<(...args: unknown[]) => unknown>of[query]).apply(of, list);
 
           if (workOf(rule, run, budget) > budget) {
@@ -3009,9 +3126,9 @@ describe("The cached system time zone", () => {
   });
 });
 
-// NOTE: The days and milliseconds the interval plugin reads.
-const units = (rule: yuga.Recurrence) => (<{ $u: [number, number] | null }>(<unknown>rule)).$u;
-const make = (duration: yuga.RecurrenceOptions["duration"]) =>
+// NOTE: The days and milliseconds the interval addon reads.
+const units = (rule: core.Recurrence) => (<{ $u: [number, number] | null }>(<unknown>rule)).$u;
+const make = (duration: core.RecurrenceOptions["duration"]) =>
   yuga.recurrence({ frequency: "weekly", byDay: ["monday"], duration }, "2024-01-01 09:00");
 
 const alarm = (trigger: string) => `BEGIN:VALARM\nACTION:DISPLAY\n${trigger}\nEND:VALARM`;
@@ -3100,47 +3217,35 @@ describe("Durations (#302)", () => {
       const { duration } = make(input);
 
       expect(yuga.isDuration(duration)).toBe(true);
-      expect((<yuga.Duration>duration).toISOString()).toBe(text);
+      expect((<core.Duration>duration).toISOString()).toBe(text);
     }
 
-    expect((<yuga.Duration>make("P1D").duration).asDays()).toBe(1);
+    expect((<core.Duration>make("P1D").duration).asDays()).toBe(1);
     // NOTE: A week count is days in a duration.
-    expect((<yuga.Duration>make("P2W").duration).toISOString()).toBe("P14D");
+    expect((<core.Duration>make("P2W").duration).toISOString()).toBe("P14D");
     expect(make("P2W").options.duration).toBe("P2W");
     expect(make("P1D").with({ duration: make("P1DT2H").duration }).options.duration).toBe("P1DT2H");
     expect(make("P1D").with({ duration: "PT2H" }).options.duration).toBe("PT2H");
   });
 
-  // NOTE: `vi.resetModules` doesn't reload in browsers.
-  it.skipIf(typeof window !== "undefined")(
-    "should read `duration` as text without the duration plugin, whichever is plugged first",
-    async () => {
-      vi.resetModules();
+  it("should read `duration` as text without the duration addon", () => {
+    const fresh = core.with(recurrence);
 
-      const { yuga: fresh } = await import("@/index.js");
-      const { recurrence: plugin } = await import("@/addons/recurrence/index.js");
-      const { duration: other } = await import("@/addons/duration/index.js");
+    const rule = fresh.recurrence({ frequency: "weekly", duration: "P1DT2H" }, "2024-01-01 09:00");
 
-      fresh.plug(plugin);
+    expect(rule.duration).toBe("P1DT2H");
+    expect(fresh.recurrence({ frequency: "weekly" }, "2024-01-01 09:00").duration).toBeNull();
+    expect(
+      fresh.recurrence({ frequency: "weekly", duration: "bogus" }, "2024-01-01").duration
+    ).toBeNull();
 
-      const rule = fresh.recurrence(
-        { frequency: "weekly", duration: "P1DT2H" },
-        "2024-01-01 09:00"
-      );
+    // NOTE: A factory with the duration addon reads it as a duration.
+    const withDuration = fresh.with(durations);
+    const read = withDuration.recurrence({ frequency: "weekly", duration: "P1DT2H" }, "2024-01-01");
 
-      expect(rule.duration).toBe("P1DT2H");
-      expect(fresh.recurrence({ frequency: "weekly" }, "2024-01-01 09:00").duration).toBeNull();
-      expect(
-        fresh.recurrence({ frequency: "weekly", duration: "bogus" }, "2024-01-01").duration
-      ).toBeNull();
-
-      // NOTE: Checked at the read, the rule from before the plugin reads as a duration after it.
-      fresh.plug(other);
-
-      expect(fresh.isDuration(rule.duration)).toBe(true);
-      expect((<yuga.Duration>rule.duration).toISOString()).toBe("P1DT2H");
-    }
-  );
+    expect(withDuration.isDuration(read.duration)).toBe(true);
+    expect((<core.Duration>read.duration).toISOString()).toBe("P1DT2H");
+  });
 
   it("should have no duration unless it is set", () => {
     const rule = yuga.recurrence(weekly, start);
@@ -3451,14 +3556,9 @@ describe("Durations (#302)", () => {
     expect(b.between("2023-12-31", "2024-01-08")).toHaveLength(1);
   });
 
-  describe("without the duration plugin", () => {
-    it("should read the same inputs as the same ISO text", async () => {
-      vi.resetModules();
-
-      const { yuga: fresh } = await import("@/index.js");
-      const { recurrence: plugin } = await import("@/addons/recurrence/index.js");
-
-      fresh.plug(plugin);
+  describe("without the duration addon", () => {
+    it("should read the same inputs as the same ISO text", () => {
+      const fresh = core.with(recurrence);
 
       const text = (duration: unknown) =>
         fresh.recurrence({ ...weekly, duration: <never>duration }, start).options.duration;
@@ -3490,43 +3590,27 @@ describe("Durations (#302)", () => {
     });
   });
 
-  describe("without the interval plugin", () => {
-    // NOTE: `vi.resetModules` doesn't reload in browsers: the library is the one the other tests
-    // plugged `interval` into, so it has `intervals` there.
-    it.skipIf(typeof window !== "undefined")(
-      "should have no `intervals` and not throw",
-      async () => {
-        vi.resetModules();
+  describe("without the interval addon", () => {
+    it("should have no `intervals` and not throw", () => {
+      const fresh = core.with(recurrence);
 
-        const { yuga: fresh } = await import("@/index.js");
-        const { recurrence: plugin } = await import("@/addons/recurrence/index.js");
+      const rule = fresh.recurrence({ ...weekly, duration: "PT1H" }, start);
 
-        fresh.plug(plugin);
-
-        const rule = fresh.recurrence({ ...weekly, duration: "PT1H" }, start);
-
-        expect("intervals" in rule).toBe(false);
-        expect(rule.between("2024-01-01", "2024-01-31")).toHaveLength(5);
-        expect(rule.between(<never>{ start: 1, end: 2 }, <never>true)).toEqual([]);
-        // NOTE: No duration plugin, no duration to read: any object is invalid.
-        expect(
-          fresh.recurrence({ ...weekly, duration: <never>{ valueOf: () => 5 } }, start).isValid()
-        ).toBe(false);
-      }
-    );
+      expect("intervals" in rule).toBe(false);
+      expect(rule.between("2024-01-01", "2024-01-31")).toHaveLength(5);
+      expect(rule.between(<never>{ start: 1, end: 2 }, <never>true)).toEqual([]);
+      // NOTE: No duration addon, no duration to read: any object is invalid.
+      expect(
+        fresh.recurrence({ ...weekly, duration: <never>{ valueOf: () => 5 } }, start).isValid()
+      ).toBe(false);
+    });
   });
 
   describe.each(["recurrence then interval", "interval then recurrence"])("%s", (order) => {
-    it("should have `intervals` whichever is installed second", async () => {
-      vi.resetModules();
-
-      const { yuga: fresh } = await import("@/index.js");
-      const { recurrence: plugin } = await import("@/addons/recurrence/index.js");
-      const { interval: other } = await import("@/addons/interval/index.js");
-
-      for (const item of order.startsWith("recurrence") ? [plugin, other] : [other, plugin]) {
-        fresh.plug(item);
-      }
+    it("should have `intervals` whichever is installed second", () => {
+      const fresh = order.startsWith("recurrence")
+        ? core.with(recurrence, intervalAddon)
+        : core.with(intervalAddon, recurrence);
 
       const rule = fresh.recurrence({ ...weekly, duration: "PT1H" }, start);
       const [first] = rule.intervals("2024-01-01", "2024-01-31");
@@ -3545,7 +3629,7 @@ describe("Durations (#302)", () => {
 const wall = (time: string) =>
   yuga.recurrence({ frequency: "daily" }, yuga.tz(`2024-03-29 ${time}`, "Europe/Paris"));
 
-const makeRule = (options: yuga.RecurrenceOptions, start: yuga.Parsable) =>
+const makeRule = (options: core.RecurrenceOptions, start: core.Parsable) =>
   yuga.recurrence(options, start);
 
 const hooks = (<{ $x: { force: boolean; work: number; cap: number } }>(<unknown>yuga.recurrence))
@@ -3563,7 +3647,7 @@ const allDayUntil = (day: "monday" | "tuesday") =>
   makeRule({ frequency: "weekly", byDay: [day], allDay: true, until: "2024-06-01" }, "2024-01-01");
 const timedMonday = (duration = "PT1H") =>
   makeRule({ frequency: "weekly", byDay: ["monday"], duration }, "2024-01-01 10:00");
-const bothPaths = (a: yuga.Recurrence, b: yuga.Recurrence) => {
+const bothPaths = (a: core.Recurrence, b: core.Recurrence) => {
   const result = [a.conflicts(b)];
 
   hooks.force = true;
@@ -4115,7 +4199,7 @@ describe("conflicts", () => {
 });
 
 // NOTE: The result of a pair as plain values, and a list of rules of many shapes.
-const plain = (result: yuga.RecurrenceConflict) => ({
+const plain = (result: core.RecurrenceConflict) => ({
   conflict: result.conflict,
   decided: result.decided,
   at: result.at && [result.at.valueOf(), result.at.tz()],
@@ -4160,7 +4244,7 @@ const expected = (list: unknown[]) => {
       const a = list[i];
       const result =
         a instanceof Object && "conflicts" in a
-          ? (<yuga.Recurrence>a).conflicts(<never>list[j])
+          ? (<core.Recurrence>a).conflicts(<never>list[j])
           : { conflict: false, decided: false, at: null, method: "generated" as const };
 
       if (result.conflict || !result.decided)
@@ -4170,7 +4254,7 @@ const expected = (list: unknown[]) => {
 
   return pairs;
 };
-const plainPair = (pair: yuga.RecurrencePair) => ({
+const plainPair = (pair: core.RecurrencePair) => ({
   a: idOf(pair.a),
   b: idOf(pair.b),
   ...plain(pair),
@@ -4207,7 +4291,7 @@ describe("conflicts of lists", () => {
     expect(results.slice(0, 7).every((result) => !result.conflict && !result.decided)).toBe(true);
     expect(results[7]).toMatchObject({ conflict: true, decided: true });
     // NOTE: A hole of a sparse list is an entry that isn't a rule.
-    const holes: yuga.Recurrence[] = [];
+    const holes: core.Recurrence[] = [];
 
     holes[1] = rule;
 
@@ -4225,14 +4309,14 @@ describe("conflicts of lists", () => {
     { timeout: 2000 },
     () => {
       const rule = makeRule({ frequency: "daily" }, "2024-01-01 09:00");
-      const huge: yuga.Recurrence[] = [];
+      const huge: core.Recurrence[] = [];
 
       huge.length = 2 ** 32 - 1;
 
       expect(rule.conflicts(huge)).toEqual([]);
       expect(yuga.recurrence.conflicts(huge)).toEqual([]);
 
-      const sparse: yuga.Recurrence[] = [];
+      const sparse: core.Recurrence[] = [];
 
       sparse.length = 5;
       sparse[1] = rule;
@@ -4240,7 +4324,7 @@ describe("conflicts of lists", () => {
 
       expect(rule.conflicts(sparse).map(plain)).toEqual(
         [undefined, rule, undefined, rule, undefined].map((other) =>
-          plain(rule.conflicts(<yuga.Recurrence>other))
+          plain(rule.conflicts(<core.Recurrence>other))
         )
       );
       expect(
@@ -4337,7 +4421,7 @@ describe("conflicts of lists", () => {
     expect(yuga.recurrence.conflicts(<never>"abc")).toEqual([]);
     expect(yuga.recurrence.conflicts(<never>null)).toEqual([]);
     expect(yuga.recurrence.conflicts(<never>undefined)).toEqual([]);
-    const holes: yuga.Recurrence[] = [];
+    const holes: core.Recurrence[] = [];
 
     holes[1] = x;
 
@@ -4407,7 +4491,7 @@ describe("conflicts of lists", () => {
 // NOTE: `conflicts` calculates what it can and generates the rest (`method`): the property tests
 // compare it with forced generation, the work counter shows a calculation generates (almost)
 // nothing.
-const utcRule = (options: yuga.RecurrenceOptions, start: string) =>
+const utcRule = (options: core.RecurrenceOptions, start: string) =>
   yuga.recurrence(options, yuga.tz(start, "UTC"));
 
 // NOTE: The date parts of the calendar shapes: a month or a year by its days, nth weekdays,
@@ -4417,11 +4501,11 @@ const calendarParts = (input: {
   shape: number;
   byMonth?: number[];
   byMonthDay?: number[];
-  ordinals?: readonly yuga.RecurrenceDay[];
+  ordinals?: readonly core.RecurrenceDay[];
   byYearDay?: number[];
   byWeekNumber?: number[];
   setPos?: number;
-}): Partial<yuga.RecurrenceOptions> => {
+}): Partial<core.RecurrenceOptions> => {
   const { frequency, shape, byMonth, byMonthDay, ordinals, byYearDay, byWeekNumber, setPos } =
     input;
   const options: Record<string, unknown> =
@@ -4447,7 +4531,7 @@ const calendarParts = (input: {
   return <never>options;
 };
 
-const bothWays = (a: yuga.Recurrence, b: yuga.Recurrence) => {
+const bothWays = (a: core.Recurrence, b: core.Recurrence) => {
   hooks.force = true;
 
   const generated = a.conflicts(b);
@@ -4477,7 +4561,7 @@ const excludedWindows = (end?: string) =>
 const noonInstants = (end?: string) =>
   utcRule({ frequency: "daily", ...(end ? { until: end } : {}) }, "2024-01-02 12:00");
 
-const zoneRule = (zone: string, options: yuga.RecurrenceOptions, start: string) =>
+const zoneRule = (zone: string, options: core.RecurrenceOptions, start: string) =>
   yuga.recurrence(options, yuga.tz(start, zone));
 
 const countedDaily = (count: number) => utcRule({ frequency: "daily", count }, "2024-01-01 00:00");
@@ -4502,7 +4586,7 @@ const zonedDaily = (zone: string, hour: string) =>
 const countedBy = (
   zone: string,
   input: {
-    frequency: yuga.RecurrenceOptions["frequency"];
+    frequency: core.RecurrenceOptions["frequency"];
     interval: number;
     count: number;
     shift: number;
@@ -4622,7 +4706,7 @@ describe("conflicts by calculation", () => {
         `${input.day} ${String(input.hour).padStart(2, "0")}:${String(input.minute).padStart(2, "0")}:00`,
         input.zone
       );
-      const options: yuga.RecurrenceOptions = {
+      const options: core.RecurrenceOptions = {
         frequency: <never>input.frequency,
         interval: input.interval,
         maximumOccurrences: 3000,
@@ -4705,7 +4789,7 @@ describe("conflicts by calculation", () => {
           // and must find that conflict first (or none).
           const lastStart = Math.max(a.options.start.$e, b.options.start.$e);
           const till = calculated.at?.$e ?? lastStart + 730 * 864e5;
-          const cut = (rule: yuga.Recurrence) =>
+          const cut = (rule: core.Recurrence) =>
             rule.options.count === null && !rule.options.until
               ? rule.with({ until: yuga(till) })
               : rule;
@@ -4826,9 +4910,9 @@ describe("conflicts by calculation", () => {
     "should keep the start of a rule none of whose moments match its hour (%s), against the other's",
     (zone, text) => {
       const start = zone ? yuga.tz(text, zone) : yuga(text);
-      const build = (options: yuga.RecurrenceOptions, dates: yuga.Yuga[] = []) =>
+      const build = (options: core.RecurrenceOptions, dates: core.Yuga[] = []) =>
         yuga.recurrence({ ...options, includeStart: true, dates }, start);
-      const hourly = (interval: number, byHour: number, dates: yuga.Yuga[] = []) =>
+      const hourly = (interval: number, byHour: number, dates: core.Yuga[] = []) =>
         build({ frequency: "hourly", interval, byHour: [byHour] }, dates);
       const pairs = [
         [hourly(2, 23), hourly(3, 2)],
@@ -4851,7 +4935,7 @@ describe("conflicts by calculation", () => {
   );
 
   it("should calculate a daily rule with a weekday filter and an interval of weeks", () => {
-    const every = (byDay: yuga.RecurrenceOptions["byDay"]) =>
+    const every = (byDay: core.RecurrenceOptions["byDay"]) =>
       utcRule({ frequency: "daily", interval: 7, byDay }, "2024-01-01 09:00");
     const weekly = utcRule(
       { frequency: "weekly", interval: 2, byDay: ["monday", "tuesday"] },
@@ -4939,7 +5023,7 @@ describe("conflicts by calculation", () => {
         { frequency: "hourly", count: 100000 },
         `2024-01-01 00:${String(minute).padStart(2, "0")}`
       );
-    const cases: [yuga.Recurrence, yuga.Recurrence][] = [
+    const cases: [core.Recurrence, core.Recurrence][] = [
       [hourly(30), utcRule({ frequency: "daily" }, "2024-01-01 09:30")],
       [
         utcRule({ frequency: "daily" }, "2024-01-01 09:00"),
@@ -4973,7 +5057,7 @@ describe("conflicts by calculation", () => {
     hooks.work = 0;
 
     const monday = utcRule({ frequency: "weekly", byDay: ["monday"] }, "2024-01-01 09:00");
-    const everyDay = (options: Partial<yuga.RecurrenceOptions>) =>
+    const everyDay = (options: Partial<core.RecurrenceOptions>) =>
       utcRule({ frequency: "daily", ...options }, "2024-01-03 09:00");
     const skipped = everyDay({ except: [yuga.tz("2024-01-08 09:00", "UTC")] }).conflicts(monday);
 
@@ -5017,7 +5101,7 @@ describe("conflicts by calculation", () => {
   });
 
   it("should generate nothing for calendar pairs, and give what generation gives", () => {
-    const cases: [yuga.Recurrence, yuga.Recurrence, string | null][] = [
+    const cases: [core.Recurrence, core.Recurrence, string | null][] = [
       // NOTE: The 2nd Monday of each month against every day at the same time.
       [
         utcRule(
@@ -5087,9 +5171,9 @@ describe("conflicts by calculation", () => {
   });
 
   it("should calculate hourly and faster rules with day and hour parts, all-day rules and includeStart", () => {
-    const hourly = (options: Omit<yuga.RecurrenceOptions, "frequency">, time = "00:00") =>
+    const hourly = (options: Omit<core.RecurrenceOptions, "frequency">, time = "00:00") =>
       utcRule({ frequency: "hourly", ...options }, dayAt("2024-01-01", time));
-    const cases: [yuga.Recurrence, yuga.Recurrence][] = [
+    const cases: [core.Recurrence, core.Recurrence][] = [
       // NOTE: A weekday filter, then a month day and month with an interval across days.
       [
         hourly({ byDay: ["monday"] }),
@@ -5170,7 +5254,7 @@ describe("conflicts by calculation", () => {
 
   it("should generate nothing for BYSETPOS, a clock change of an endless pair, and extra dates", () => {
     const finite = { until: "2034-01-01" };
-    const cases: [yuga.Recurrence, yuga.Recurrence][] = [
+    const cases: [core.Recurrence, core.Recurrence][] = [
       // NOTE: The last weekday of a month, and the 2nd of two month days, by position.
       [
         utcRule(
@@ -5314,7 +5398,7 @@ describe("conflicts by calculation", () => {
     );
     const daily1M = utcRule({ frequency: "daily", interval: 1000003, ...caps }, "2024-01-01 08:00");
     // NOTE: Days that rarely pass (a Monday the 366th day of a year), too many to try for 1440 classes.
-    const rare = utcRule(
+    const rarest = utcRule(
       { frequency: "secondly", byYearDay: [366], byDay: ["monday"], ...caps },
       "2024-01-01 00:00"
     );
@@ -5323,7 +5407,7 @@ describe("conflicts by calculation", () => {
     hooks.work = 0;
 
     for (const [a, b] of [
-      [rare, everyMinute],
+      [rarest, everyMinute],
       [hours, daily1M],
       [sparse, daily],
     ] as const) {
@@ -5340,7 +5424,7 @@ describe("conflicts by calculation", () => {
 
   it("should read a count whose last occurrence is past the last date as without an end", () => {
     const probe = "2030-01-01T00:00:00Z";
-    const cases: [string, yuga.RecurrenceOptions, string, boolean][] = [
+    const cases: [string, core.RecurrenceOptions, string, boolean][] = [
       ["UTC", { frequency: "daily", count: 999999999 }, "2024-01-01 00:00", true],
       [
         "UTC",
@@ -5507,7 +5591,7 @@ describe("conflicts by calculation", () => {
         .replace("T", " "),
       zone
     );
-    const steps = (interval: number, minute: number, extra: yuga.RecurrenceOptions["dates"] = []) =>
+    const steps = (interval: number, minute: number, extra: core.RecurrenceOptions["dates"] = []) =>
       yuga.recurrence({ frequency: "minutely", interval, dates: extra }, start.add(minute, "m"));
 
     // NOTE: Every 1009 minutes and every 2018 from a minute later never meet, in a cycle of 400
@@ -5520,7 +5604,7 @@ describe("conflicts by calculation", () => {
   });
 
   it("should calculate filtered secondly and minutely rules in time zones by classes of times and days, not by walking candidates", () => {
-    const pairs: [yuga.Recurrence, yuga.Recurrence][] = [
+    const pairs: [core.Recurrence, core.Recurrence][] = [
       [
         zoneRule(
           "Pacific/Chatham",
@@ -5667,7 +5751,7 @@ describe("conflicts by calculation", () => {
       { frequency: "hourly", duration: "PT31M" },
       "2024-12-30 06:45"
     );
-    const pairs: [yuga.Recurrence, yuga.Recurrence][] = [
+    const pairs: [core.Recurrence, core.Recurrence][] = [
       [filtered, windows],
       [
         zoneRule(
@@ -5791,7 +5875,7 @@ describe("conflicts by calculation", () => {
   it("should decide counted rules of large intervals as the occurrences they list", async () => {
     const lands = ["UTC", "America/New_York", "Pacific/Chatham", "Australia/Lord_Howe"] as const;
     const counted = fc.record({
-      frequency: fc.constantFrom<yuga.RecurrenceOptions["frequency"][]>(
+      frequency: fc.constantFrom<core.RecurrenceOptions["frequency"][]>(
         "hourly",
         "minutely",
         "daily",
@@ -6271,7 +6355,7 @@ describe("humanize (#388)", () => {
   });
 
   it("should use the connecting words and the unit words a locale supplies", () => {
-    const fr: yuga.Locale = {
+    const fr: core.Locale = {
       name: "x-fr",
       months:
         "janvier février mars avril mai juin juillet août septembre octobre novembre décembre".split(
@@ -6562,7 +6646,7 @@ describe("humanize (#388)", () => {
         fc.boolean(),
         (frequency, rest, locale, start, zone) => {
           const rule = yuga
-            .recurrence(<yuga.RecurrenceOptions>{
+            .recurrence(<core.RecurrenceOptions>{
               frequency,
               ...rest,
               start: "2025-01-06T09:30:00",
@@ -6582,7 +6666,7 @@ describe("humanize (#388)", () => {
 
 const york = (input: string) => yuga.tz(input, "America/New_York");
 
-const weekly = (options: Partial<yuga.RecurrenceOptions>, start: string) =>
+const weekly = (options: Partial<core.RecurrenceOptions>, start: string) =>
   yuga.recurrence({ frequency: "weekly", ...options }, york(start));
 
 describe("contains with a unit", () => {
@@ -6793,7 +6877,7 @@ describe("contains with a unit", () => {
   });
 });
 
-const nightly = (options: Partial<yuga.RecurrenceOptions> = {}) =>
+const nightly = (options: Partial<core.RecurrenceOptions> = {}) =>
   weekly({ frequency: "daily", duration: "PT2H", ...options }, "2024-03-04 23:00");
 
 describe("contains with a duration", () => {
@@ -6934,7 +7018,7 @@ describe("contains with a duration", () => {
 });
 
 describe("contains on a long counted rule, in any time zone", () => {
-  const cases: [string, yuga.RecurrenceOptions, number, "days" | "weeks" | "hours" | "seconds"][] =
+  const cases: [string, core.RecurrenceOptions, number, "days" | "weeks" | "hours" | "seconds"][] =
     [
       ["Asia/Kolkata", { frequency: "daily", count: 250000 }, 249999, "days"],
       ["Pacific/Chatham", { frequency: "daily", count: 250000 }, 249999, "days"],
@@ -7403,9 +7487,9 @@ describe("contains reads a date without an offset in the rule's zone", () => {
   });
 });
 
-const strictOptions = (options: yuga.RecurrenceOptions) =>
+const strictOptions = (options: core.RecurrenceOptions) =>
   yuga.recurrence(options, "2024-01-01 09:00", true).isValid();
-const lenientOptions = (options: yuga.RecurrenceOptions) =>
+const lenientOptions = (options: core.RecurrenceOptions) =>
   yuga.recurrence(options, "2024-01-01 09:00").isValid();
 const kind = (text: string, strict?: boolean) => yuga.recurrence(text, undefined, strict).isValid();
 const theirs = (text: string) => {
@@ -7750,7 +7834,7 @@ describe("strict", () => {
   });
 
   it("reads the options of a rule the same way, with the parts RFC 5545 allows with the frequency", () => {
-    const invalid: yuga.RecurrenceOptions[] = [
+    const invalid: core.RecurrenceOptions[] = [
       { frequency: "monthly", byWeekNumber: 2 },
       { frequency: "daily", byYearDay: 5 },
       { frequency: "weekly", byYearDay: 5 },
@@ -7760,7 +7844,7 @@ describe("strict", () => {
       { frequency: "daily", byDay: { weekday: "friday", nth: -1 } },
       { frequency: "daily", byPosition: 1 },
     ];
-    const valid: yuga.RecurrenceOptions[] = [
+    const valid: core.RecurrenceOptions[] = [
       { frequency: "yearly", byWeekNumber: 2 },
       { frequency: "hourly", byYearDay: 5 },
       { frequency: "monthly", byMonthDay: 5 },
@@ -7898,7 +7982,7 @@ describe("strict", () => {
       { frequency: "day", byPosition: [1], byDay: [] },
       { frequency: "day", byPosition: [1], byMonth: [] },
       { frequency: "month", byWeekNumber: [], byYearDay: [], byMonthDay: [] },
-    ] as yuga.RecurrenceOptions[]) {
+    ] as core.RecurrenceOptions[]) {
       expect(yuga.recurrence(options, "2024-01-01 09:00", true).isValid()).toBe(
         !("byPosition" in options)
       );
@@ -7908,7 +7992,7 @@ describe("strict", () => {
 
 // NOTE: RFC 7529 (`RSCALE` and `SKIP`): the rules recur in the calendar of a chronology, the dates stay
 // Gregorian instants. rrule-temporal (Chinese, Hebrew, Indian) and Temporal are the oracles.
-const isoDays = (list: readonly yuga.Yuga[]) => list.map((date) => date.format("YYYY-MM-DD"));
+const isoDays = (list: readonly core.Yuga[]) => list.map((date) => date.format("YYYY-MM-DD"));
 const hijriOf = (at: string) => Temporal.PlainDate.from(at).withCalendar("islamic-civil");
 
 declare module "yugajs" {
@@ -7932,127 +8016,6 @@ declare module "yugajs" {
   }
 }
 
-const daysOf = ({ year, month, day }: CustomChronologyDate) =>
-  Date.UTC(year, month - 1, day) / 864e5;
-const isoDateOf = (day: number): CustomChronologyDate => {
-  const date = new Date(day * 864e5);
-
-  return { year: date.getUTCFullYear(), month: date.getUTCMonth() + 1, day: date.getUTCDate() };
-};
-
-/**
- * A calendar of equal months, the year 1 starts on 1970-01-01: `months` of `length` days.
- */
-const flat = (
-  months: number,
-  length: number,
-  lengthOf = (_year: number, _month: number) => length
-): CustomChronology => {
-  const at = (index: number, date: number) => ({
-    year: Math.floor(index / months) + 1,
-    month: index - Math.floor(index / months) * months + 1,
-    day: date,
-  });
-
-  return {
-    fieldsOf: (date) => {
-      const day = daysOf(date);
-      const index = Math.floor(day / length);
-
-      return at(index, day - index * length + 1);
-    },
-    isoOf: ({ year, month, day }) =>
-      isoDateOf(((year - 1) * months + month - 1) * length + day - 1),
-    addMonths: ({ year, month, day }, by) => at((year - 1) * months + month - 1 + by, day),
-    daysInMonth: lengthOf,
-    monthsInYear: () => months,
-  };
-};
-
-/**
- * 13 months of 30 days a year, the last is the leap month `M12L`.
- */
-const leapMonths: CustomChronology = {
-  ...flat(13, 30),
-  fieldsOf: (date) => {
-    const fields = flat(13, 30).fieldsOf(date);
-
-    return { ...fields, monthCode: fields.month === 13 ? "M12L" : `M${fields.month}` };
-  },
-};
-
-/**
- * Months of 30 days with a 13th, the leap month `M12L`, in the years before a multiple of `period`
- * (the year 1 starts on 1970-01-01).
- */
-const rare = (period: number): CustomChronology => {
-  const first = (year: number) => (year - 1) * 360 + 30 * Math.max(0, Math.floor(year / period));
-  const months = (year: number) => 12 + +(year % period === period - 1);
-
-  return {
-    fieldsOf: (date) => {
-      const day = daysOf(date);
-      let year = Math.floor(day / 360) + 1;
-
-      while (first(year) > day) year--;
-      while (first(year + 1) <= day) year++;
-
-      const month = Math.floor((day - first(year)) / 30) + 1;
-
-      return {
-        year,
-        month,
-        day: day - first(year) - (month - 1) * 30 + 1,
-        monthCode: month === 13 ? "M12L" : `M${month}`,
-      };
-    },
-    isoOf: ({ year, month, day }) => isoDateOf(first(year) + (month - 1) * 30 + day - 1),
-    addMonths: ({ year, month, day }, by) => {
-      let at = year;
-      let to = month + by;
-
-      while (to > months(at)) to -= months(at++);
-      while (to < 1) to += months(--at);
-
-      return { year: at, month: to, day };
-    },
-    daysInMonth: () => 30,
-    monthsInYear: months,
-  };
-};
-
-let reads = 0;
-
-yuga.extend(customChronology, {
-  calendars: {
-    "flat-360": flat(12, 30),
-    "flat-zero": flat(12, 30, () => 0),
-    "flat-negative": flat(12, 30, () => -5),
-    "flat-nan": flat(12, 30, () => NaN),
-    "flat-huge": flat(12, 30, () => 1e9),
-    "flat-13": flat(13, 28),
-    "flat-leap": leapMonths,
-    "flat-rare-a": rare(300),
-    "flat-rare-b": rare(300),
-    "flat-sparse": rare(600),
-    // NOTE: Can't read the years after 70 (to 2040), in a calendar with `M12L` every other year.
-    "flat-rare-late": { ...rare(2), daysInMonth: (year) => (year > 70 ? NaN : 30) },
-    // NOTE: Reads the years to 2040 (the year 71 on), then a month length that is not a number.
-    // NOTE: Can't read the year 55 (2023-2024, the year before the start of the rules below).
-    "flat-early": flat(12, 30, (year) => (year === 55 ? NaN : 30)),
-    "flat-late": flat(12, 30, (year) => (year > 70 ? NaN : 30)),
-    // NOTE: The same, counting its reads.
-    "flat-late-counted": {
-      ...flat(12, 30, (year) => (year > 70 ? NaN : 30)),
-      daysInMonth: (year, month) => {
-        reads++;
-
-        return flat(12, 30, (y) => (y > 70 ? NaN : 30)).daysInMonth(year, month);
-      },
-    },
-  },
-});
-
 const rscaleStart = "DTSTART;TZID=UTC:20240321T090000\nRRULE:";
 
 const rareRule = (id: string, at: string) =>
@@ -8067,7 +8030,7 @@ const customRule = (id: string, extra = "FREQ=YEARLY") =>
   yuga.recurrence(`${rscaleStart}RSCALE=${id};${extra}`);
 const validMonth = (scale: string, month: string) =>
   yuga.recurrence(`${rscaleStart}RSCALE=${scale};FREQ=YEARLY;BYMONTH=${month}`).isValid();
-const objectMonth = (byMonth: yuga.RecurrenceOptions["byMonth"], calendar = "hebrew") =>
+const objectMonth = (byMonth: core.RecurrenceOptions["byMonth"], calendar = "hebrew") =>
   yuga.recurrence({ frequency: "yearly", start: "2024-03-21", calendar, byMonth }).isValid();
 const hebrewOf = (at: string) => Temporal.PlainDate.from(at).withCalendar("hebrew");
 const listedDays = (scale: string, from: string, days: number, rule: number, skip: string) => {
@@ -8336,14 +8299,8 @@ describe("RSCALE and SKIP (RFC 7529)", () => {
     ).toBe(false);
   });
 
-  // NOTE: A browser doesn't load the modules again (`vi.resetModules` only clears Node's).
-  it.runIf(inspect)("should be invalid without the chronology extension", async () => {
-    vi.resetModules();
-
-    const { yuga: bare } = await import("@/index.js");
-    const { recurrence: plugin } = await import("@/addons/recurrence/index.js");
-
-    bare.plug(plugin);
+  it("should be invalid without the chronology addon", () => {
+    const bare = core.with(recurrence);
 
     expect(bare.recurrence(`${start}RSCALE=HEBREW;FREQ=YEARLY`).isValid()).toBe(false);
     expect(bare.recurrence(`${start}RSCALE=GREGORIAN;FREQ=YEARLY;SKIP=FORWARD`).isValid()).toBe(
@@ -8882,7 +8839,7 @@ describe("RSCALE and SKIP (RFC 7529)", () => {
 
 const subset = <T>(values: T[], max = 3) =>
   fc.option(fc.subarray(values, { minLength: 1, maxLength: max }), { nil: undefined });
-const checkEnd = (options: yuga.RecurrenceOptions, start: yuga.Yuga) => {
+const checkEnd = (options: core.RecurrenceOptions, start: core.Yuga) => {
   const counted = yuga.recurrence(options, start);
   const list = counted.all().map(Number);
 
@@ -8903,7 +8860,7 @@ const checkEnd = (options: yuga.RecurrenceOptions, start: yuga.Yuga) => {
     expect(result.at?.$e ?? null).toBe(wanted ? epoch : null);
   }
 };
-const readRule = (text: string, start?: yuga.Yuga) => {
+const readRule = (text: string, start?: core.Yuga) => {
   const rule = yuga.recurrence(text, start);
 
   return rule.isValid() ? rule.all().map((date) => date.format("MM-DD HH:mm Z")) : null;
@@ -8915,7 +8872,7 @@ const windowOf = (time: string, duration: string, count: number, zone = "UTC") =
   );
 const withDuration = (duration: unknown) =>
   yuga.recurrence(
-    <yuga.RecurrenceOptions>{ frequency: "daily", count: 2, duration },
+    <core.RecurrenceOptions>{ frequency: "daily", count: 2, duration },
     yuga.utc("2024-01-01T09:00:00")
   );
 const openRule = (text: string, zone: string) => {
@@ -8992,7 +8949,7 @@ const countedRule = fc
       }[frequency]!;
 
       return {
-        options: <yuga.RecurrenceOptions>{
+        options: <core.RecurrenceOptions>{
           frequency: <never>frequency,
           interval,
           count:
@@ -9058,7 +9015,7 @@ describe("conflicts with the end of a counted rule", () => {
         interval: 1,
         maximumOccurrences: 20000,
         ...parts,
-      } as yuga.RecurrenceOptions;
+      } as core.RecurrenceOptions;
       const start = yuga.tz("2024-02-29 09:00", "Australia/Lord_Howe");
       const list = yuga.recurrence(options, start).all();
 
@@ -9092,7 +9049,7 @@ describe("conflicts with the end of a counted rule", () => {
   ] as const)(
     "should find the occurrences a gap moves to a start in its hour (%s, %s)",
     (_, zone, start, parts) => {
-      const options = { maximumOccurrences: 20000, ...parts } as yuga.RecurrenceOptions;
+      const options = { maximumOccurrences: 20000, ...parts } as core.RecurrenceOptions;
       const first = yuga.tz(start, zone);
       const rule = yuga.recurrence(options, first);
       const list = rule.all().map(Number);
@@ -9412,5 +9369,101 @@ describe("conflicts of rules without an end that meet late or never", () => {
 
       expect(result.conflict).toBe(conflict);
     }
+  });
+});
+
+describe("recurrence isolation between factories", () => {
+  it("keeps what is added to the rules of one factory from another", () => {
+    const first = core.with(recurrence);
+    const second = core.with(recurrence);
+    const withInterval = first.with(intervalAddon);
+
+    expect("intervals" in withInterval.recurrence("FREQ=DAILY")).toBe(true);
+    expect("intervals" in second.recurrence("FREQ=DAILY")).toBe(false);
+    expect("intervals" in first.recurrence("FREQ=DAILY")).toBe(false);
+    expect(second.isRecurrence(withInterval.recurrence("FREQ=DAILY"))).toBe(true);
+  });
+});
+
+describe("recurrence with instances of another factory", () => {
+  const first = core.with(recurrence);
+  const second = core.with(recurrence);
+
+  it("returns every date in the factory of the rule when its start is from another factory", () => {
+    const start = second("2024-05-01T10:00Z");
+    const rule = first.recurrence({ frequency: "daily", start, count: 3 });
+    const dates = rule.all();
+
+    expect(dates.map((date) => date.toISOString())).toEqual([
+      "2024-05-01T10:00:00.000Z",
+      "2024-05-02T10:00:00.000Z",
+      "2024-05-03T10:00:00.000Z",
+    ]);
+    expect(dates.every((date) => date.constructor === first().constructor)).toBe(true);
+    expect(start.constructor).toBe(second().constructor);
+  });
+
+  it("answers with its own instances when asked with instances of another factory", () => {
+    const rule = first.recurrence({ frequency: "daily", start: first("2024-05-01T10:00Z") });
+    const from = second("2024-05-02T00:00Z");
+    const to = second("2024-05-04T23:00Z");
+    const own = first().constructor;
+    const dates = rule.between(from, to);
+
+    expect(dates.map((date) => date.toISOString())).toEqual([
+      "2024-05-02T10:00:00.000Z",
+      "2024-05-03T10:00:00.000Z",
+      "2024-05-04T10:00:00.000Z",
+    ]);
+    expect(dates.every((date) => date.constructor === own)).toBe(true);
+    expect(rule.next(from)!.constructor).toBe(own);
+    expect(rule.previous(to)!.constructor).toBe(own);
+    expect(rule.contains(from.add(10, "hour"))).toBe(true);
+    expect(from.constructor).toBe(second().constructor);
+    expect(core().constructor).not.toBe(own);
+  });
+
+  it("keeps the dates of a rule in its factory when it conflicts with one of another", () => {
+    const own = first.recurrence({ frequency: "daily", start: second("2024-01-03T09:00Z") });
+    const other = second.recurrence({
+      frequency: "weekly",
+      byDay: ["monday"],
+      start: first("2024-01-01T09:00Z"),
+    });
+    const result = own.conflicts(other);
+
+    expect(result.at!.toISOString()).toBe("2024-01-08T09:00:00.000Z");
+    expect(result.at!.constructor).toBe(first().constructor);
+  });
+
+  it("finds the pairs that conflict between rules of different factories", () => {
+    const rules = [
+      first.recurrence({ frequency: "daily", start: first("2024-01-03T09:00Z") }),
+      second.recurrence({
+        frequency: "weekly",
+        byDay: ["monday"],
+        start: second("2024-01-01T09:00Z"),
+      }),
+      second.recurrence("not a rule"),
+    ];
+    const [pair] = first.recurrence.conflicts(rules);
+
+    expect(pair!.at!.toISOString()).toBe("2024-01-08T09:00:00.000Z");
+    expect(pair!.at!.constructor).toBe(first().constructor);
+    expect(first.recurrence.conflicts(rules).length).toBeGreaterThanOrEqual(1);
+    expect(rules[0]!.conflicts(rules[2]!).conflict).toBe(false);
+  });
+});
+
+describe("isRecurrence across factories", () => {
+  it("should be true for a rule of any factory, false for anything else", () => {
+    const other = core.with(recurrence);
+
+    expect(other.isRecurrence(yuga.recurrence("FREQ=DAILY"))).toBe(true);
+    expect(yuga.isRecurrence(other.recurrence("FREQ=DAILY"))).toBe(true);
+    expect(other.isRecurrence(other.recurrence("FREQ=DAILY"))).toBe(true);
+    expect(other.isRecurrence(other("2024-05-15"))).toBe(false);
+    expect(other.isRecurrence({ $s: 1, $u: 1 })).toBe(false);
+    expect(other.isRecurrence(null)).toBe(false);
   });
 });

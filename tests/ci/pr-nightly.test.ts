@@ -84,7 +84,7 @@ describe("pr-nightly.sh selection", () => {
     ]);
   });
 
-  it("should select the tests that import a changed extension, whatever they are called", () => {
+  it("should select the tests that import a changed addon, whatever they are called", () => {
     expect(listed(select(() => write("src/addons/to-array/index.ts", "// changed\n")))).toEqual([
       "tests/unit/object-support.test.ts",
     ]);

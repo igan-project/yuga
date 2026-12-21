@@ -10,7 +10,7 @@ body:
     id: comparison
     attributes:
       label: The same call in both
-      description: Include the Day.js plugins and yugajs extensions you load.
+      description: Include the Day.js plugins and yugajs addons you load.
       render: ts
       placeholder: |
         dayjs("2024-01-31").add(1, "month").format("YYYY-MM-DD"); // "2024-02-29"

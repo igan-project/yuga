@@ -2,7 +2,7 @@ import { test } from "vitest";
 import { yuga } from "yugajs";
 import { parseZone } from "yugajs/addons/parse-zone";
 
-yuga.plug(parseZone);
+yuga.with(parseZone);
 
 export const results: yuga.Yuga[] = [
   yuga.parseZone("2024-01-01T10:00:00+05:00"),

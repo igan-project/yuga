@@ -13,7 +13,7 @@ import { describe, expect, it } from "vitest";
 
 const instance = yuga.utc("2024-05-15T10:20:30.040");
 
-// NOTE: Before a test installs an extension or plugin, core's own.
+// NOTE: Before a test installs an addon or addon, core's own.
 const statics = Object.getOwnPropertyNames(yuga);
 const methods = Object.getOwnPropertyNames(Yuga.prototype);
 
@@ -50,9 +50,7 @@ describe("Names the minifier keeps", () => {
   });
 
   it("should keep the name of the duration's class", () => {
-    yuga.plug(duration);
-
-    const value = yuga.duration(5000);
+    const value = yuga.with(duration).duration(5000);
 
     expect(value.constructor.name).toBe("Duration");
     expect(inspect(value)).toBe("Duration<PT5S>");
@@ -75,19 +73,7 @@ describe("Names the minifier keeps", () => {
 
   it("should keep the names of the statics and the fields", () => {
     expect(statics.filter((name) => !["length", "name"].includes(name)).toSorted()).toEqual(
-      [
-        "$",
-        "isYuga",
-        "extend",
-        "plug",
-        "unix",
-        "tz",
-        "utc",
-        "locale",
-        "Ls",
-        "locales",
-        "en",
-      ].toSorted()
+      ["$", "isYuga", "unix", "tz", "utc", "with", "locale", "Ls", "locales", "en"].toSorted()
     );
     expect(Object.keys(yuga.en)).toEqual(["name", "weekdays", "months", "ordinal"]);
     expect(Object.keys(yuga.tz)).toEqual(["guess", "setDefault"]);
@@ -105,11 +91,11 @@ describe("Names the minifier keeps", () => {
   });
 
   it("should keep the names of the duration's methods", () => {
-    yuga.plug(duration);
+    const value = yuga.with(duration).duration(5000);
 
-    const value = yuga.duration(5000);
-
-    expect(Object.getOwnPropertyNames(Object.getPrototypeOf(value)).toSorted()).toEqual(
+    expect(
+      Object.getOwnPropertyNames(Object.getPrototypeOf(Object.getPrototypeOf(value))).toSorted()
+    ).toEqual(
       `constructor get as valueOf add subtract format toISOString toJSON humanize
         locale clone toTemporal
         years asYears months asMonths weeks asWeeks days asDays hours asHours

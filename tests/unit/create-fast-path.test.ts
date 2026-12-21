@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 /**
  * `yuga(number)`, `yuga(Date)`, `yuga()`, `yuga.unix` and `isBefore(Date)` skip the config object
  * while the core's `parse` and `zone` are in place, they must still reach a wrapped one. The string
- * hooks (`zoneOf`) never see them, so an extension that sets one (`iso`) keeps the fast path.
+ * hooks (`zoneOf`) never see them, so an addon that sets one (`iso`) keeps the fast path.
  */
 describe("creating from a number, a Date or nothing", () => {
   const { parse, zone } = yuga.$;
@@ -70,7 +70,7 @@ describe("creating from a number, a Date or nothing", () => {
   });
 
   it.each(creators)("%s follows the default time zone with iso installed", (_, create) => {
-    // NOTE: Called directly, `yuga.extend` installs once (and the hooks are removed after each test).
+    // NOTE: Called directly on the factory, so every test starts from a factory without the hooks.
     iso(undefined, Yuga, yuga);
     const zoneOf = vi.spyOn(yuga.$, "zoneOf");
 

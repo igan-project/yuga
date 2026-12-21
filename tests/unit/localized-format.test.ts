@@ -1,16 +1,16 @@
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 import { localizedFormat } from "@/addons/localized-format/index.js";
-import { yuga } from "@/index.js";
+import { yuga as base } from "@/index.js";
 import { localeData } from "@/addons/locale-data/index.js";
 import dayjs from "dayjs";
 import customParseFormatPlugin from "dayjs/plugin/customParseFormat.js";
 import dayjsLocalizedFormat from "dayjs/plugin/localizedFormat.js";
 import { test } from "@fast-check/vitest";
 import * as fc from "fast-check";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import * as arb from "./arbitraries.js";
 
-yuga.extend(customParseFormat);
+const yuga = base.with(customParseFormat, localizedFormat);
 
 dayjs.extend(customParseFormatPlugin);
 dayjs.extend(dayjsLocalizedFormat);
@@ -24,10 +24,6 @@ const dates = [
   "2024-12-25T00:30:45",
   "2024-11-30T23:59:59",
 ];
-
-beforeAll(() => {
-  yuga.extend(localizedFormat);
-});
 
 afterEach(() => {
   yuga.locale("en");
@@ -259,13 +255,13 @@ describe("localized formats in other locales", () => {
 
 describe("localized format, edge cases", () => {
   it("should keep the digits of a short date in a locale with other digits", () => {
-    yuga.plug(localeData);
-
-    expect(yuga("2024-05-15").locale("fa").localeData().longDateFormat("L")).toBe("YYYY/M/D");
+    expect(yuga.with(localeData)("2024-05-15").locale("fa").localeData().longDateFormat("L")).toBe(
+      "YYYY/M/D"
+    );
   });
 
   it("should keep brackets of a locale's long format in its short form", () => {
-    const locale: yuga.Locale = {
+    const locale: base.Locale = {
       name: "bracketed-ll",
       months: [
         "January",

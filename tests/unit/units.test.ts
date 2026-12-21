@@ -1,6 +1,6 @@
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 import { plainDateSupport } from "@/addons/plain-date-support/index.js";
-import { yuga } from "@/index.js";
+import { type yuga as Types, yuga as base } from "@/index.js";
 import { shortUnits, spellings as memo } from "@/internal.js";
 import dayjs from "dayjs";
 import isoWeek from "dayjs/plugin/isoWeek.js";
@@ -13,12 +13,11 @@ import { describe, expect, it } from "vitest";
 import * as arb from "./arbitraries.js";
 import { useSystemZone } from "./helpers.js";
 
-yuga.extend(customParseFormat);
+const yuga = base.with(customParseFormat, plainDateSupport);
 
 dayjs.extend(isoWeek);
 dayjs.extend(quarterOfYear);
 dayjs.extend(utc);
-yuga.extend(plainDateSupport);
 
 /**
  * Epochs within the range of dates, without its edges (±8.64e15): Day.js's `tz` and Moment.js's ISO
@@ -45,7 +44,7 @@ const zones = [undefined, "UTC", "Europe/Berlin"] as const;
 /**
  * An instance at an epoch in a time zone.
  */
-const instanceAt = (epoch: number, zone: (typeof zones)[number]): yuga.Yuga =>
+const instanceAt = (epoch: number, zone: (typeof zones)[number]): Types.Yuga =>
   zone === undefined
     ? yuga(epoch)
     : zone === "UTC"
@@ -90,7 +89,7 @@ const temporalUnits = (zoned: Temporal.ZonedDateTime) => ({
 /**
  * Every unit of an instance, read through its getters.
  */
-const unitsOf = (instance: yuga.Yuga) => ({
+const unitsOf = (instance: Types.Yuga) => ({
   millisecond: instance.millisecond(),
   second: instance.second(),
   minute: instance.minute(),
@@ -177,13 +176,13 @@ describe("Units", () => {
     const hour = wednesday.hour();
 
     for (const unit of ["Hour", "HOURS", "hOuR", "h", "hour"]) {
-      expect(wednesday.get(<yuga.Unit>unit)).toBe(hour);
+      expect(wednesday.get(<Types.Unit>unit)).toBe(hour);
     }
 
     expect(wednesday.get("ms")).toBe(wednesday.millisecond());
     expect(wednesday.get("w")).toBe(wednesday.week());
     expect(wednesday.get("Quarter")).toBe(wednesday.quarter());
-    expect(wednesday.get(<yuga.Unit>"nope")).toBeNaN();
+    expect(wednesday.get(<Types.Unit>"nope")).toBeNaN();
     expect(wednesday.get("isoWeek")).toBe(wednesday.week());
     expect(yuga(null).get("year")).toBeNaN();
   });
@@ -207,7 +206,7 @@ describe("Units", () => {
 
   it("should bound the memo and never memoise unknown units", () => {
     expect(memo["Nope"]).toBeUndefined();
-    expect(yuga.$.unit(<yuga.Unit>"Nope")).toBeNull();
+    expect(yuga.$.unit(<Types.Unit>"Nope")).toBeNull();
     expect(memo["Nope"]).toBeUndefined();
 
     // NOTE: Every case of `milliseconds` is a known spelling, only the first ones are memoised.
@@ -218,7 +217,7 @@ describe("Units", () => {
     for (let mask = 1; mask < 1024; mask++) {
       const spelling = [...name].map((c, i) => (mask & (1 << i) ? c.toUpperCase() : c)).join("");
 
-      expect(yuga.$.unit(<yuga.Unit>spelling)).toBe("ms");
+      expect(yuga.$.unit(<Types.Unit>spelling)).toBe("ms");
     }
 
     expect(Object.keys(memo).length - before).toBeLessThanOrEqual(64);
@@ -372,7 +371,7 @@ describe("Unit spellings", () => {
     ["y", "year"],
   ] as const)("should get and set %s (%s) by every spelling the same as Day.js", (short, long) => {
     for (const spelling of spellings(short, long)) {
-      const unit = spelling as yuga.Unit;
+      const unit = spelling as Types.Unit;
 
       expect(instance.get(unit)).toBe(instance[long]());
       expect(instance.get(unit)).toBe(expected.get(spelling as dayjs.UnitType));
@@ -386,13 +385,13 @@ describe("Unit spellings", () => {
     ["q", "quarter"],
   ] as const)("should get and set %s (%s) by every spelling", (short, long) => {
     for (const spelling of [...spellings(short, long), short.toUpperCase()]) {
-      const unit = spelling as yuga.Unit;
+      const unit = spelling as Types.Unit;
 
       expect(instance.get(unit)).toBe(instance[long]());
       expect(+instance.set(unit, 3)).toBe(+instance[long](3));
     }
     expect(instance.get("Q")).toBe(2);
-    expect(instance.get("W" as yuga.Unit)).toBe(20);
+    expect(instance.get("W" as Types.Unit)).toBe(20);
   });
 
   it("should keep the short D and M case-sensitive the same as Day.js", () => {
@@ -413,13 +412,13 @@ describe("Unit spellings", () => {
       ["H", 10],
       ["Y", 2024],
     ] as const) {
-      expect(instance.get(spelling as yuga.Unit)).toBe(value);
+      expect(instance.get(spelling as Types.Unit)).toBe(value);
     }
   });
 
   it("should be NaN or invalid for unknown units (Day.js ignores them)", () => {
     for (const spelling of ["foo", "", "constructor", "toString", "__proto__"]) {
-      const unit = spelling as yuga.Unit;
+      const unit = spelling as Types.Unit;
 
       expect(instance.get(unit)).toBeNaN();
       expect(instance.set(unit, 1).isValid()).toBe(false);

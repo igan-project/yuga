@@ -1,4 +1,4 @@
-import { type yuga as yugaType } from "yugajs";
+import { defineAddon, type yuga as yugaType, type Addon } from "yugajs";
 
 declare module "yugajs" {
   export namespace yuga {
@@ -13,7 +13,7 @@ declare module "yugajs" {
 
     /**
      * What `yuga.every` and `rule.observe` make: a source that emits as time goes by (the
-     * `observable` plugin).
+     * `observable` addon).
      *
      * A source holds no timer until something subscribes (a subscriber, a `for await` loop or a
      * pending `once()`), and clears it when the last of them leaves.
@@ -110,7 +110,7 @@ declare module "yugajs" {
       /**
        * A source that emits the time at each wall-clock boundary of a unit: every new second,
        * minute, hour, day, week, month or year, in the zone, with the locale and chronology the
-       * global ones were when it was made (the `observable` plugin).
+       * global ones were when it was made (the `observable` addon).
        *
        * - The first emission is at the next boundary, not a unit after subscribing.
        * - Boundaries are wall clock: `"day"` is local midnight, on 23 and 25 hour days too.
@@ -134,7 +134,7 @@ declare module "yugajs" {
     export interface Recurrence {
       /**
        * A source that emits each future occurrence of the rule when it arrives, like a cron (the
-       * `observable` plugin, with the recurrence plugin installed). One timer is set at a time, for
+       * `observable` addon, with the recurrence addon installed). One timer is set at a time, for
        * the next occurrence after now, with the same long delay handling and realignment as
        * `yuga.every`.
        *
@@ -479,20 +479,21 @@ const wire = (make: (input: string) => object) => {
 };
 
 /**
- * Time as observable sources: `yuga.every(unit)`, and `rule.observe()` when the recurrence plugin
- * is installed too, in either order.
+ * Time as observable sources: `yuga.every(unit)`, and `rule.observe()` when the recurrence addon is
+ * installed too, in either order.
  *
  * ```ts
  * import { observable } from "yugajs/addons/observable";
- * yuga.plug(observable);
+ * const clock = yuga.with(observable);
  * ```
  *
  * NOTE: Recurrence is wired from this side, without it knowing: if `yuga.recurrence` exists the
- * `Recurrence` prototype gets `observe` right away, otherwise `yuga.plug` is wrapped to do the same
- * after each plugin installs (`yuga.recurrence` isn't there, not even as an empty property, until
- * the recurrence plugin is).
+ * `Recurrence` prototype gets `observe` right away, otherwise the assignment of `yuga.recurrence`
+ * is waited for (`yuga.recurrence` isn't there until the recurrence addon is). The prototype is the
+ * factory's own (every factory has its own `Recurrence`), so a factory with observable has
+ * `observe` on its rules and one without it doesn't.
  */
-export const observable: yugaType.Plugin<undefined> = (_, yuga, yugaClass) => {
+export const observable: Addon<undefined> = defineAddon<undefined>((_, yugaClass, yuga) => {
   yuga.every = (unit, options) => {
     const { zone, immediate, signal } = options ?? {};
     const origin = zone ? yuga.tz(Date.now(), zone) : yuga();
@@ -520,16 +521,19 @@ export const observable: yugaType.Plugin<undefined> = (_, yuga, yugaClass) => {
   };
 
   const target = <{ recurrence?: (input: string) => object }>(<unknown>yuga);
-  const plug = yuga.plug;
-  const wired = () => !!target.recurrence && (wire(target.recurrence), true);
 
-  if (!wired())
-    yuga.plug = (plugin, ...config) => {
-      // NOTE: The factory `plug` returns is passed on, installs still chain while this waits.
-      const factory = plug(plugin, ...config);
-
-      if (wired()) yuga.plug = plug;
-
-      return factory;
-    };
-};
+  if (target.recurrence) wire(target.recurrence);
+  else
+    Object.defineProperty(yuga, "recurrence", {
+      configurable: true,
+      set(value: (input: string) => object) {
+        Object.defineProperty(yuga, "recurrence", {
+          configurable: true,
+          enumerable: true,
+          value,
+          writable: true,
+        });
+        wire(value);
+      },
+    });
+});

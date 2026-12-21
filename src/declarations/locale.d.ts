@@ -12,7 +12,7 @@ declare module "yugajs" {
      * `Weekday` and whose literal `yearStart` has to be 1 to 7, a type error otherwise. A value of
      * type `number` is fine, and an integer out of range is the default at runtime (0 and 1).
      *
-     * NOTE: A type rather than type parameters of `Locale`, which extensions extend by declaration
+     * NOTE: A type rather than type parameters of `Locale`, which addons extend by declaration
      * merging (every declaration of an interface needs the same parameters). The two type
      * parameters are the types of `weekStart` and `yearStart`, inferred from the object. `number`
      * (the default) accepts any number.

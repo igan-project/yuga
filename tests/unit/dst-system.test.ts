@@ -18,8 +18,8 @@ let yuga: typeof Yuga;
 describe("DST in the system's time zone", () => {
   beforeEach(async () => {
     vi.resetModules();
-    ({ yuga } = await import("@/index.js"));
-    yuga.extend((await import("@/addons/custom-parse-format/index.js")).customParseFormat);
+    const { customParseFormat } = await import("@/addons/custom-parse-format/index.js");
+    yuga = (await import("@/index.js")).yuga.with(customParseFormat);
   });
 
   afterEach(() => {

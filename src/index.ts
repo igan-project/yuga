@@ -1,7 +1,7 @@
 import { diff } from "./diff.js";
-import { format, isoYear, offsetString, pad } from "./format.js";
+import { createFormat, isoYear, offsetString, pad } from "./format.js";
 import {
-  calendar,
+  classOf,
   daysInMonth,
   fieldsAt,
   fieldsOf,
@@ -24,76 +24,9 @@ import {
   type Fields,
   type Writable,
 } from "./internal.js";
-import { current, en, locale, locales } from "./locale.js";
+import { en, locale, locales } from "./locale.js";
 import { boundsOf, valueOfAdd } from "./manipulate.js";
-import { defaultZone, localeNameOf, setDefaultZone, utils } from "./utils.js";
-
-const yuga = <yuga.Factory>(
-  ((
-    parsable?: yuga.Parsable,
-    options?: string | readonly string[] | yuga.Options,
-    preset?: string | yuga.Locale | boolean,
-    strict?: boolean
-  ): yuga.Yuga =>
-    typeof options === "object" && !Array.isArray(options)
-      ? new Yuga({ ...options, parsable })
-      : ((isUndefined(options) && isUndefined(preset) ? plain(parsable) : undefined) ??
-        build(parsable, options, preset, strict)))
-);
-
-const { parse: coreParse, zone: coreZone } = utils;
-
-/**
- * The instance of a number, a `Date` or nothing (now) in the default time zone and the global
- * locale, `undefined` for anything else.
- *
- * NOTE: perf, skips the config object (and 3 function calls) a parsable like this doesn't need.
- * Only while `yuga.$.parse` and `yuga.$.zone` are the core's, otherwise it takes the way a wrapped
- * one can see. The hooks (`zoneOf`, `parseString`…) only see strings, they never see such a
- * parsable.
- */
-const plain = (parsable: yuga.Parsable | undefined): yuga.Yuga | undefined => {
-  const epoch = plainEpoch(parsable);
-
-  return isUndefined(epoch) ? epoch : new Yuga(epoch, defaultZone);
-};
-
-const plainEpoch = (parsable: yuga.Parsable | undefined): number | undefined =>
-  yuga.$.parse === coreParse && yuga.$.zone === coreZone
-    ? typeof parsable === "number"
-      ? timeClip(parsable)
-      : parsable instanceof Date
-        ? parsable.getTime()
-        : isUndefined(parsable)
-          ? Date.now()
-          : undefined
-    : undefined;
-
-/**
- * An instance of a format (`yuga(value, format, locale?, strict?)`), in UTC for `yuga.utc`. The
- * format (or list of formats) and strictness are read by `yuga.$.parseFormatted`
- * (`yugajs/addons/custom-parse-format`), strings with a format are invalid without it.
- *
- * NOTE: `yuga(value, format, strict)` has no locale.
- */
-const build = (
-  parsable: yuga.Parsable | undefined,
-  template: string | readonly string[] | undefined,
-  preset: string | yuga.Locale | boolean | undefined,
-  strict: boolean | undefined,
-  utc?: boolean
-): yuga.Yuga =>
-  new Yuga({
-    parsable,
-    format: template,
-    locale: typeof preset === "boolean" ? undefined : preset,
-    strict: preset === true || strict,
-    utc,
-  });
-
-yuga.$ = utils;
-
-yuga.isYuga = isYuga;
+import { createUtils, localeNameOf, setDefaultZone, type Settings } from "./utils.js";
 
 /**
  * The locale object of an instance, `en` when its name isn't registered.
@@ -176,7 +109,7 @@ const withOffset = (
  * back.
  */
 const move = (instance: yuga.Yuga, zone: string | undefined, keepLocalTime?: boolean): yuga.Yuga =>
-  Yuga.create(
+  classOf(instance).create(
     keepLocalTime && instance.$v
       ? wallEpoch(instance, wallOf(instance), zone, instance)
       : instance.$e,
@@ -224,7 +157,7 @@ const fieldIndex = (unit: yuga.Unit.Short): number => {
  * A new instance at an epoch, in the time zone, locale and chronology of another.
  */
 const derive = (instance: yuga.Yuga, epoch: number): yuga.Yuga =>
-  Yuga.create(epoch, instance.$z, instance.$l, instance.$k);
+  classOf(instance).create(epoch, instance.$z, instance.$l, instance.$k);
 
 /**
  * The start (`which` 1), the end (2) or both (3) of a unit of an instance, in its time zone and
@@ -240,18 +173,7 @@ const boundsOfUnit = (
     : boundsOf(instance, unit, weekStartOf(localeOf(instance)), which);
 
 /**
- * The epoch of a parsable, without creating an instance.
- */
-const epochOf = (that: yuga.Parsable): number =>
-  isYuga(that)
-    ? that.$e
-    : (plainEpoch(that) ?? yuga.$.parse({ parsable: that }, yuga.$.zone({ parsable: that })));
-
-// NOTE: The same for extensions (`yuga.$.epoch`), core calls its own.
-yuga.$.epoch = epochOf;
-
-/**
- * Moves an instance by an object (or `null`): by its `add` handler when an extension added one (see
+ * Moves an instance by an object (or `null`): by its `add` handler when an addon added one (see
  * `yuga.$.handlers`), otherwise read as a number the same as before.
  *
  * NOTE: perf, out of `add` and `subtract` so the handlers (which call `add` again) aren't inlined
@@ -263,26 +185,37 @@ const shiftBy = (
   unit: yuga.Unit | undefined,
   sign: 1 | -1
 ): yuga.Yuga =>
-  yuga.$.handlers.get(<object>value?.constructor)?.add?.(instance, <never>value, sign) ??
-  instance.add(toNumber(value) * sign, unit);
+  classOf(instance)
+    .$.handlers.get(<object>value?.constructor)
+    ?.add?.(instance, <never>value, sign) ?? instance.add(toNumber(value) * sign, unit);
 
 /**
- * Sets an instance by an object (or `null`) with its `set` handler when an extension added one (see
+ * Sets an instance by an object (or `null`) with its `set` handler when an addon added one (see
  * `yuga.$.handlers`), nothing without one: `set` then reads it as a unit, the same as before.
  *
  * NOTE: perf, out of `set` for the same reason as `shiftBy`: the handlers call `set` again, inlined
  * into it V8 would run out of its inlining budget (and `set` is behind every unit setter).
  */
 const setBy = (instance: yuga.Yuga, values: object | null): yuga.Yuga | undefined =>
-  yuga.$.handlers.get(<object>values?.constructor)?.set?.(instance, <never>values);
+  classOf(instance)
+    .$.handlers.get(<object>values?.constructor)
+    ?.set?.(instance, <never>values);
 
-// NOTE: Extensions add methods to `yuga.Yuga` (see `yuga.extend`), which the class itself doesn't
+// NOTE: Addons add methods to `yuga.Yuga` (see `yuga.with`), which the class itself doesn't
 // have, so the class merges with the interface instead of implementing it.
 // oxlint-disable-next-line typescript/no-unsafe-declaration-merging
 export interface Yuga extends yuga.Yuga {}
 // oxlint-disable-next-line typescript/no-unsafe-declaration-merging
 export class Yuga {
   declare readonly $isYugaClass: true;
+
+  // NOTE: The state of a factory, set by `make` on its class (every factory has its own class, see
+  // `yuga.with`): the hooks, the settings, the factory, the formatter and the addons installed.
+  declare static $: yuga.Utils;
+  declare static s: Settings;
+  declare static f: yuga.Factory;
+  declare static g: ReturnType<typeof createFormat>["format"];
+  declare static a: readonly (readonly [Addon<never>, unknown])[];
 
   get $v(): boolean {
     // NOTE: `NaN` is the only value not equal to itself.
@@ -415,30 +348,31 @@ export class Yuga {
     temporal?: Temporal.ZonedDateTime | null
   ) {
     const instance = <Writable>(<unknown>this);
+    const { $, s } = classOf(this);
 
     if (typeof config === "number") {
       instance.$e = config;
       instance.$z = zone;
-      instance.$l = localeName ?? current;
-      instance.$k = chronology ?? calendar.id;
+      instance.$l = localeName ?? s.l;
+      instance.$k = chronology ?? $.calendar.id;
       instance.$d = temporal;
-      instance.$c = calendar.fields?.(instance);
+      instance.$c = $.calendar.fields?.(instance);
       instance.$w = undefined;
 
       return;
     }
 
-    zone = yuga.$.zone(config);
+    zone = $.zone(config);
     const { parsable } = config;
 
     // NOTE: The fields are assigned in the same order everywhere, instances share a single shape. An
     // unknown time zone (`""`, see `zoneIdOf`) is an invalid instance in the default one.
-    instance.$e = zone === "" ? NaN : yuga.$.parse(config, zone);
-    instance.$z = zone === "" ? defaultZone : zone;
-    instance.$l = localeNameOf(config);
+    instance.$e = zone === "" ? NaN : $.parse(config, zone);
+    instance.$z = zone === "" ? s.z : zone;
+    instance.$l = localeNameOf(config, s.l);
     // NOTE: The global chronology, ISO without `yugajs/addons/chronology`, whose `fields` hook
     // reads the config's (see `yuga.$.calendar`).
-    instance.$k = calendar.id;
+    instance.$k = $.calendar.id;
     // NOTE: A parsed zoned date time in the same time zone is its own cache, when it's the same
     // value the cache would hold: ISO calendar, whole milliseconds.
     instance.$d = isYuga(parsable)
@@ -452,7 +386,7 @@ export class Yuga {
           !parsable.nanosecond
         ? parsable
         : undefined;
-    instance.$c = calendar.fields?.(instance, config);
+    instance.$c = $.calendar.fields?.(instance, config);
     instance.$w = undefined;
   }
 
@@ -467,22 +401,20 @@ export class Yuga {
    * @param temporal - The zoned date time of the same epoch and time zone if one was already built,
    *   it becomes the `$T` cache.
    */
-  static create(
+  declare static create: (
     epoch: number,
     zone: string | undefined,
     localeName?: string,
     chronology?: string,
     temporal?: Temporal.ZonedDateTime | null
-  ): yuga.Yuga {
-    return new Yuga(epoch, zone, localeName, chronology, temporal);
-  }
+  ) => yuga.Yuga;
 
   clone(): yuga.Yuga {
     // NOTE: Copying the caches skips the cascade, instances are immutable so they still match.
     // NOTE: The week isn't copied (`$w`), it costs `clone` and `locale` a load and a store for a
     // rare second read.
     const instance = <Writable>(
-      Yuga.create(this.$e, this.$z, this.$l, this.$k, (<Writable>(<unknown>this)).$d)
+      classOf(this).create(this.$e, this.$z, this.$l, this.$k, (<Writable>(<unknown>this)).$d)
     );
 
     instance.$c = (<Writable>(<unknown>this)).$c;
@@ -503,7 +435,7 @@ export class Yuga {
     return index < 0 ? (unit ? this[unit] : NaN) : fieldsOf(this)[index]!;
   }
 
-  // NOTE: The value is optional for the object form extensions add (`set({ hour: 1 })`), the class
+  // NOTE: The value is optional for the object form addons add (`set({ hour: 1 })`), the class
   // must stay assignable to the interface once they add overloads.
   set(uglyUnit: yuga.Unit, value?: number): yuga.Yuga {
     if (!this.$v) return this;
@@ -546,9 +478,9 @@ export class Yuga {
     if (unit === "d") {
       // NOTE: Moves within the current Sunday to Saturday week.
       wall[2] += value! - this.d;
-    } else if (unit in yuga.$.wall) {
+    } else if (unit in classOf(this).$.wall) {
       // NOTE: Out of range values overflow the same as `Date`'s setters (`date(32)`, `hour(25)`).
-      wall[yuga.$.wall[<keyof yuga.Utils["wall"]>unit]] = value!;
+      wall[classOf(this).$.wall[<keyof yuga.Utils["wall"]>unit]] = value!;
     } else {
       // NOTE: An unknown unit.
       return derive(this, NaN);
@@ -584,15 +516,15 @@ export class Yuga {
   }
 
   isBefore(that: yuga.Parsable, unit?: yuga.Unit | "isoWeek"): boolean {
-    return boundsOfUnit(this, unit, 2)[1] < epochOf(that);
+    return boundsOfUnit(this, unit, 2)[1] < classOf(this).$.epoch(that);
   }
 
   isSameOrBefore(that: yuga.Parsable, unit?: yuga.Unit | "isoWeek"): boolean {
-    return boundsOfUnit(this, unit, 1)[0] <= epochOf(that);
+    return boundsOfUnit(this, unit, 1)[0] <= classOf(this).$.epoch(that);
   }
 
   isSame(that: yuga.Parsable, unit?: yuga.Unit | "isoWeek"): boolean {
-    const epoch = epochOf(that);
+    const epoch = classOf(this).$.epoch(that);
     const short = unit && shortUnit(unit);
 
     // NOTE: perf, years and quarters compare the fields of the epoch in the instance's time zone:
@@ -610,11 +542,11 @@ export class Yuga {
   }
 
   isSameOrAfter(that: yuga.Parsable, unit?: yuga.Unit | "isoWeek"): boolean {
-    return epochOf(that) <= boundsOfUnit(this, unit, 2)[1];
+    return classOf(this).$.epoch(that) <= boundsOfUnit(this, unit, 2)[1];
   }
 
   isAfter(that: yuga.Parsable, unit?: yuga.Unit | "isoWeek"): boolean {
-    return epochOf(that) < boundsOfUnit(this, unit, 1)[0];
+    return classOf(this).$.epoch(that) < boundsOfUnit(this, unit, 1)[0];
   }
 
   isValid(): this is yuga.Yuga.Valid {
@@ -622,7 +554,7 @@ export class Yuga {
   }
 
   diff(that?: yuga.Parsable, unit?: yuga.Unit, options?: boolean | yuga.DiffOptions): number {
-    const other = isYuga(that) ? that : yuga(that);
+    const other = isYuga(that) ? that : classOf(this).f(that);
 
     // NOTE: In the zone and chronology of this one.
     return diff(
@@ -636,16 +568,16 @@ export class Yuga {
   format(template?: string): string {
     // NOTE: The same as Day.js's `utc` plugin and Moment.js, UTC is "Z" rather than "+00:00". A
     // template that isn't a string is the default.
-    const result = format(
+    const result = classOf(this).g(
       this,
       (typeof template === "string" && template) ||
-        (this.$z === "UTC" ? "YYYY-MM-DDTHH:mm:ss[Z]" : yuga.$.format),
+        (this.$z === "UTC" ? "YYYY-MM-DDTHH:mm:ss[Z]" : classOf(this).$.format),
       localeOf(this)
     );
 
     // NOTE: Tokens that format again (`LT`, `L`…) use the formatter they're given, not this method,
     // so only the outermost result goes through `postformat`.
-    return yuga.$.postformat?.(result, this) ?? result;
+    return classOf(this).$.postformat?.(result, this) ?? result;
   }
 
   locale(): string;
@@ -660,7 +592,7 @@ export class Yuga {
 
     // NOTE: An unknown locale keeps the current one, the same as Day.js. The language only, the
     // chronology (and the fields in it) stays.
-    instance.$l = locale(preset, object, true) ?? this.$l;
+    instance.$l = locale(preset, object) ?? this.$l;
 
     return instance;
   }
@@ -741,7 +673,8 @@ export class Yuga {
       const minutes = Math.trunc(secondsOf(this) / 60);
 
       return (
-        Yuga.create(this.$e + minutes * 6e4, "UTC")
+        classOf(this)
+          .create(this.$e + minutes * 6e4, "UTC")
           .toISOString()
           .slice(0, -1) + offsetString(minutes, ":")
       );
@@ -803,7 +736,7 @@ prototype.$isYugaClass = true;
 (<Record<symbol, unknown>>prototype)[Symbol.for("nodejs.util.inspect.custom")] = function (
   this: yuga.Yuga
 ) {
-  return `Yuga<${this.$v ? format(this, "YYYY-MM-DDTHH:mm:ss.SSSZ", en) : "Invalid Date"} ${this.tz()}>`;
+  return `Yuga<${this.$v ? classOf(this).g(this, "YYYY-MM-DDTHH:mm:ss.SSSZ", en) : "Invalid Date"} ${this.tz()}>`;
 };
 
 // NOTE: perf, the setter of every accessor is its own function, called from a slot of a list. V8
@@ -877,72 +810,221 @@ prototype.year = function (this: yuga.Yuga, value?: number) {
 } as never;
 
 /**
- * Marks extensions and plugins already installed, each is installed once (anything that isn't a
- * function is ignored).
+ * Makes a factory on its own class (a subclass of core's, or core's own for the root), with its own
+ * hooks, settings and format tokens.
  *
- * NOTE: perf, a marker property (like Day.js's `$i`) is much faster to add than a `WeakSet` entry.
- * A symbol keeps it apart from Day.js's own marker.
+ * @param parent - The factory it's made from by `with`, its settings are copied.
  */
-const installed = Symbol();
+const make = (Class: typeof Yuga, parent?: typeof Yuga): yuga.Factory => {
+  const settings: Settings = { ...(parent?.s ?? { l: "en", z: undefined }) };
+  const { format, formatToken } = createFormat();
+  const $ = createUtils(settings, formatToken);
+  const { parse: coreParse, zone: coreZone } = $;
 
-/**
- * Installs an extension or a plugin once, with its config and targets: its own first (the class for
- * an extension, the factory for a plugin), then the other.
- *
- * NOTE: Once, the first config wins: installing it again does nothing and its config is ignored
- * (without a warning, which every app would pay for in bytes). It can't be run again with another
- * config, extensions patch the prototype and keep the methods they replace.
- *
- * NOTE: perf, the arguments are passed on rather than closed over, no closure per call.
- *
- * NOTE: Returns the factory, so installs chain (`yuga.extend(a).extend(b).plug(c)`), the same as
- * Day.js's `extend`.
- */
-const install = <T, U, V>(
-  installable: (config: T, target: U, other: V) => void,
-  config: T | undefined,
-  target: U,
-  other: V
-) => {
-  const marked = <{ [installed]?: true }>installable;
+  // NOTE: The default chronology (`yuga.chronology(id)`, a locale tag with a calendar) is a setting
+  // too, the addons installed again never see the parent's.
+  if (parent) $.calendar.id = parent.$.calendar.id;
 
-  // NOTE: Anything but a function installs nothing.
-  if (typeof installable === "function" && !marked[installed]) {
-    marked[installed] = true;
-    installable(config as T, target, other);
-  }
+  /**
+   * The epoch of a parsable without creating an instance, `undefined` for a number, a `Date` or
+   * nothing (now) in the default time zone and the locale of the factory.
+   *
+   * NOTE: perf, skips the config object (and 3 function calls) a parsable like this doesn't need.
+   * Only while `yuga.$.parse` and `yuga.$.zone` are the core's, otherwise it takes the way a
+   * wrapped one can see. The hooks (`zoneOf`, `parseString`...) only see strings, they never see
+   * such a parsable.
+   */
+  const plainEpoch = (parsable: yuga.Parsable | undefined): number | undefined =>
+    $.parse === coreParse && $.zone === coreZone
+      ? typeof parsable === "number"
+        ? timeClip(parsable)
+        : parsable instanceof Date
+          ? parsable.getTime()
+          : isUndefined(parsable)
+            ? Date.now()
+            : undefined
+      : undefined;
+
+  const plain = (parsable: yuga.Parsable | undefined): yuga.Yuga | undefined => {
+    const epoch = plainEpoch(parsable);
+
+    return isUndefined(epoch) ? epoch : new Class(epoch, settings.z);
+  };
+
+  /**
+   * An instance of a format (`yuga(value, format, locale?, strict?)`), in UTC for `yuga.utc`. The
+   * format (or list of formats) and strictness are read by `yuga.$.parseFormatted`
+   * (`yugajs/addons/custom-parse-format`), strings with a format are invalid without it.
+   *
+   * NOTE: `yuga(value, format, strict)` has no locale.
+   */
+  const build = (
+    parsable: yuga.Parsable | undefined,
+    template: string | readonly string[] | undefined,
+    preset: string | yuga.Locale | boolean | undefined,
+    strict: boolean | undefined,
+    utc?: boolean
+  ): yuga.Yuga =>
+    new Class({
+      parsable,
+      format: template,
+      locale: typeof preset === "boolean" ? undefined : preset,
+      strict: preset === true || strict,
+      utc,
+    });
+
+  const yuga = <yuga.Factory>(
+    ((
+      parsable?: yuga.Parsable,
+      options?: string | readonly string[] | yuga.Options,
+      preset?: string | yuga.Locale | boolean,
+      strict?: boolean
+    ): yuga.Yuga =>
+      typeof options === "object" && !Array.isArray(options)
+        ? new Class({ ...options, parsable })
+        : ((isUndefined(options) && isUndefined(preset) ? plain(parsable) : undefined) ??
+          build(parsable, options, preset, strict)))
+  );
+
+  Class.$ = yuga.$ = $;
+  Class.s = settings;
+  Class.f = yuga;
+  Class.g = format;
+  Class.a = [];
+  Class.create = (epoch, zone, localeName, chronology, temporal) =>
+    new Class(epoch, zone, localeName, chronology, temporal);
+
+  // NOTE: The same for addons (`yuga.$.epoch`), core calls its own.
+  $.epoch = (that: yuga.Parsable): number =>
+    isYuga(that)
+      ? that.$e
+      : (plainEpoch(that) ?? $.parse({ parsable: that }, $.zone({ parsable: that })));
+
+  yuga.isYuga = isYuga;
+
+  yuga.with = (...args: unknown[]) => {
+    // NOTE: `with(addon, config)` or any number of addons, a config is never a function.
+    const pairs = <[Addon<never>, unknown][]>(
+      (args.length === 2 && typeof args[1] !== "function" ? [args] : args.map((addon) => [addon]))
+    );
+    const installs = [...Class.a];
+    const visited = new Set<unknown>();
+    let changed = false;
+
+    // NOTE: A dependency first, one that's installed already (with any config) stays as it is. It
+    // never throws: what isn't a function, a dependency list that isn't a list and an addon met
+    // twice (a cycle) are skipped.
+    const add = (addon: Addon<never>, config?: unknown, isDependency?: boolean) => {
+      if (typeof addon !== "function" || visited.has(addon)) return;
+
+      visited.add(addon);
+
+      const at = installs.findIndex(([installed]) => installed === addon);
+
+      if (at < 0) {
+        const { dependencies } = addon;
+
+        for (const dependency of Array.isArray(dependencies) ? dependencies : [])
+          add(dependency, undefined, true);
+        installs.push([addon, config]);
+        changed = true;
+      } else if (!isDependency && installs[at]![1] !== config) {
+        installs[at] = [addon, config];
+        changed = true;
+      }
+    };
+
+    for (const [addon, config] of pairs) add(addon, config);
+
+    if (!changed) return yuga;
+
+    // NOTE: Every factory is a subclass of core's own class with its list installed again, the
+    // parent's then the new ones, so the prototype chain stays 2 deep and nothing wraps twice.
+    //
+    // NOTE: An addon that throws (a class, `Map`, a bug) is left out, and the factory is made again
+    // without it (a throw leaves what it assigned before it: methods, hooks), so the result holds
+    // nothing of it. Its dependencies stay installed. Each round drops one, so it ends.
+    let list = installs;
+
+    for (;;) {
+      const Child = class extends Yuga {};
+      const child = make(Child, Class);
+      let thrower = -1;
+
+      Child.a = list;
+
+      for (const [at, [addon, config]] of list.entries()) {
+        try {
+          addon(<never>config, Child, child);
+        } catch (error) {
+          thrower = at;
+          // NOTE: Without a `typeof process` guard and taken apart, the same as `fromIntl`'s
+          // warning (development only, never a throw).
+          try {
+            if (
+              // @ts-expect-error `noPropertyAccessFromIndexSignature` asks for one.
+              process.env.NODE_ENV !== "production"
+            ) {
+              const { warn } = console;
+
+              warn(
+                `yugajs: ${addon.name ? `"${addon.name}"` : "an addon"} threw when installed, it is left out of \`with\`.`,
+                addon,
+                error
+              );
+            }
+          } catch {}
+
+          break;
+        }
+      }
+
+      if (thrower < 0) {
+        return list.length === Class.a.length && list.every((entry, at) => entry === Class.a[at])
+          ? yuga
+          : child;
+      }
+
+      list = list.filter((_, at) => at !== thrower);
+    }
+  };
+
+  // NOTE: A number first, a BigInt (Day.js's `bigIntSupport`) can't be multiplied by a number. It
+  // stays in core: without it `yuga.unix(1n)` would throw, and `yuga(1n)` needs `big-int-support`.
+  yuga.unix = (timestamp: number | bigint) =>
+    plain(toNumber(timestamp) * 1e3) ?? new Class({ parsable: toNumber(timestamp) * 1e3 });
+
+  yuga.tz = Object.assign(
+    (parsable: yuga.Parsable, formatOrZone?: string, zone?: string) =>
+      new Class({ parsable, format: zone && formatOrZone, zone: zone ?? formatOrZone }),
+    { guess: systemZoneId, setDefault: (zone?: string) => setDefaultZone(settings, zone) }
+  ) as yuga.Factory["tz"];
+
+  yuga.utc = (
+    parsable?: yuga.Parsable,
+    template?: string | readonly string[],
+    preset?: string | yuga.Locale | boolean,
+    strict?: boolean
+  ) => build(parsable, template, preset, strict, true);
+
+  yuga.locale = <yuga.Factory["locale"]>(
+    ((preset?: string | yuga.Locale, object?: yuga.Locale, isLocal?: boolean) => {
+      if (!preset) return settings.l;
+
+      const name = locale(preset, object);
+
+      return isLocal ? name : (settings.l = name ?? settings.l);
+    })
+  );
+
+  yuga.locales = yuga.Ls = locales;
+
+  yuga.en = en;
 
   return yuga;
 };
 
-yuga.extend = <T>(extension: yuga.Extension<T>, config?: T) =>
-  install(extension, config, Yuga, yuga);
-
-yuga.plug = <T>(plugin: yuga.Plugin<T>, config?: T) => install(plugin, config, yuga, Yuga);
-
-// NOTE: A number first, a BigInt (Day.js's `bigIntSupport`) can't be multiplied by a number. It
-// stays in core: without it `yuga.unix(1n)` would throw, and `yuga(1n)` needs `big-int-support`.
-yuga.unix = (timestamp: number | bigint) =>
-  plain(toNumber(timestamp) * 1e3) ?? new Yuga({ parsable: toNumber(timestamp) * 1e3 });
-
-yuga.tz = Object.assign(
-  (parsable: yuga.Parsable, formatOrZone?: string, zone?: string) =>
-    new Yuga({ parsable, format: zone && formatOrZone, zone: zone ?? formatOrZone }),
-  { guess: systemZoneId, setDefault: setDefaultZone }
-) as yuga.Factory["tz"];
-
-yuga.utc = (
-  parsable?: yuga.Parsable,
-  template?: string | readonly string[],
-  preset?: string | yuga.Locale | boolean,
-  strict?: boolean
-) => build(parsable, template, preset, strict, true);
-
-yuga.locale = <yuga.Factory["locale"]>locale;
-
-yuga.locales = yuga.Ls = locales;
-
-yuga.en = en;
+const yuga: yuga.Factory = make(Yuga);
 
 declare namespace yuga {
   export interface Yuga {
@@ -993,7 +1075,7 @@ declare namespace yuga {
      *
      * NOTE: Yuga doesn't support mutability, this function is ported from `Moment.js` & `Day.js`.
      * While `Day.js` does default to immutability, plugins such as `badMutable` allow it, `Yuga`
-     * does not provide such plugins.
+     * does not provide such addons.
      */
     clone(): Yuga;
 
@@ -1352,14 +1434,19 @@ declare namespace yuga {
   }
 
   /**
-   * The class of every instance, what an extension patches (`yugaClass.prototype`) and creates
-   * instances with (`yugaClass.create`). Extensions and plugins are given it, they don't have to
-   * import it.
+   * The class of every instance, what an addon patches (`yugaClass.prototype`) and creates
+   * instances with (`yugaClass.create`). Addons are given it, they don't have to import it.
    */
   export interface YugaClass {
     new (config: yuga.Config): yuga.Yuga;
 
     readonly prototype: yuga.Yuga;
+
+    /**
+     * The factory of the class (`yuga.with`), so code that has an instance (`instance.constructor`)
+     * can reach the factory it belongs to.
+     */
+    readonly f: yuga.Factory;
 
     /**
      * Creates an instance straight from epoch milliseconds (`NaN` for invalid) in a time zone
@@ -1445,7 +1532,7 @@ declare namespace yuga {
      * Create an instance from a string in a format (Day.js's `customParseFormat`), and optionally
      * in a locale (for the names of months and weekdays, and the instance's locale).
      *
-     * Needs `yugajs/addons/custom-parse-format` (`yuga.extend(customParseFormat)`), strings with a
+     * Needs `yugajs/addons/custom-parse-format` (`yuga.with(customParseFormat)`), strings with a
      * format are invalid without it.
      *
      * Tokens: `Y YYYY YY M MM MMM MMMM D DD Do d dd ddd dddd w ww H HH h hh m mm s ss S SS SSS A a
@@ -1526,7 +1613,7 @@ declare namespace yuga {
        * (`"-05:00"`) `Date` has now, and a `Temporal` value is built with the fixed offset `Date`
        * has at its instant. So `endOf("hour" | "minute" | "second")` in the repeated hour of a fall
        * back ends one unit late (`startOf` is right), precise-diff and the recurrence, shift and
-       * interval plugins are exact only when both instants share an offset, the interval plugin's
+       * interval addons are exact only when both instants share an offset, the interval addon's
        * `formatRange` and `tz()` use the offset `Date` has now, and two offset changes within two
        * days that cancel out are missed.
        */
@@ -1597,32 +1684,32 @@ declare namespace yuga {
     en: Locale;
 
     /**
-     * Extend an extension into the yuga class.
+     * A new factory with addons installed, the factory it's called on is left as it is, and calls
+     * chain: `yuga.with(a, b).with(c)`. The new factory has its own class, hooks, settings and
+     * format tokens. Each is a copy of its parent's: its settings (the current locale, the default
+     * time zone) are copied when it's made, then independent. Time zone data and the registered
+     * locales are shared by every factory.
      *
-     * NOTE: An extension is installed once, with the config of the first call. Extending it again
-     * does nothing, a later config is ignored (`yuga.extend(relativeTime)` then
-     * `yuga.extend(relativeTime, { rounding: Math.floor })` keeps the default rounding), so give
-     * the config where the extension is first extended.
+     * - `with(addon, config)` gives the addon a config (a list of addons has the default ones).
+     *   Installing an addon again with the same config object (`===`) returns the factory itself, a
+     *   different one replaces the config in the new factory only. That includes no config:
+     *   `f.with(a)` on a factory that has `a` with a config gives a child with the default config.
+     * - The addons an addon depends on (`dependencies`) are installed first, with their default
+     *   config. One that's installed already is never installed again, its config stays.
+     * - An instance of any factory works in the others (`isSame`, `diff`, `isYuga`), the instances a
+     *   factory returns are its own, and `yuga(instance)` moves an instance into a factory.
      *
-     * Returns the factory, so installs chain: `yuga.extend(a).extend(b).plug(c)`.
+     * @example
+     *   const yuga = base.with(relativeTime, { rounding: Math.floor });
      */
-    extend<T = never>(extension: yuga.Extension<T>, ...args: yuga.ConfigArgs<T>): Factory;
-
-    /**
-     * Plug a plugin into the yuga factory.
-     *
-     * NOTE: A plugin is installed once, with the config of the first call. Plugging it again does
-     * nothing, a later config is ignored (the same as `extend`).
-     *
-     * Returns the factory, so installs chain (the same as `extend`).
-     */
-    plug<T = never>(plugin: yuga.Plugin<T>, ...args: yuga.ConfigArgs<T>): Factory;
+    with<T = never>(addon: Addon<T>, ...args: yuga.ConfigArgs<T>): Factory;
+    with(...addons: Addon<undefined>[]): Factory;
   }
 
   /**
-   * The config argument of `yuga.extend` and `yuga.plug` for an extension or a plugin with a config
-   * of `T`: none for `undefined` (`Extension<undefined>` takes no config), optional when `T`
-   * includes `undefined` (`Plugin<Config | undefined>`), required otherwise.
+   * The config argument of `yuga.with` for an addon with a config of `T`: none for `undefined`
+   * (`Addon<undefined>` takes no config), optional when `T` includes `undefined` (`Addon<Config |
+   * undefined>`), required otherwise.
    *
    * NOTE: "No config" is `undefined`, not `void`: `undefined extends void`, so a config of `void`
    * would be optional rather than refused.
@@ -1667,9 +1754,9 @@ declare namespace yuga {
    * Units are case-insensitive (`"Year"`, `"MONTHS"`), except the short `D` (date) and `M` (month).
    * `"isoWeek"` is a week everywhere (`add`, `diff`…), whose bounds start on Monday (`startOf`).
    *
-   * One rule for an unknown unit (`"bogus"`), in core and every extension and plugin: a method that
-   * returns an instance returns an invalid one, a number is `NaN`, a comparison is `false` and a
-   * list is empty. A missing unit is the method's default (milliseconds for most).
+   * One rule for an unknown unit (`"bogus"`), in core and every addon: a method that returns an
+   * instance returns an invalid one, a number is `NaN`, a comparison is `false` and a list is
+   * empty. A missing unit is the method's default (milliseconds for most).
    */
   export type Unit = Unit.Short | Unit.Long | Unit.Plural | Unit.Loose | "isoWeek" | "isoWeeks";
 
@@ -1696,5 +1783,17 @@ declare namespace yuga {
     export type Loose = Capitalize<Long | Plural> | Uppercase<Long | Plural> | "Q";
   }
 }
+
+/**
+ * Makes an addon (installed with `yuga.with`). It returns the addon as it is, the call types its
+ * arguments and lists the addons it needs (the brand of the `Addon` type exists in types only).
+ */
+export const defineAddon = <TConfig>(
+  addon: (config: TConfig, Class: yuga.YugaClass, factory: yuga.Factory) => void,
+  dependencies?: readonly Addon<never>[]
+): Addon<TConfig> =>
+  <Addon<TConfig>>(dependencies ? Object.assign(addon, { dependencies }) : addon);
+
+export type Addon<TConfig> = yuga.Addon<TConfig>;
 
 export { yuga };

@@ -2,7 +2,7 @@ import { Rolldown } from "tsdown";
 import { describe, expect, it } from "vitest";
 import { addons, distScripts, fromRoot, packageJson, read, root, run } from "./helpers.js";
 
-// NOTE: Importing an addon only defines it, `yuga.extend` and `yuga.plug` install it.
+// NOTE: Importing an addon only defines it, `yuga.with` installs it.
 // Nothing at import time touches core, the globals or the built-ins: an app that imports one and
 // doesn't use it gets the same library, and a bundler can drop the import (`"sideEffects": false`).
 
@@ -30,7 +30,7 @@ describe("Importing has no side effects", () => {
       Function.prototype, Array.prototype, String.prototype, Number.prototype, Date.prototype, Intl, Temporal,
       Intl.DateTimeFormat.prototype, Intl.RelativeTimeFormat.prototype, Temporal.ZonedDateTime.prototype,
     ].map(kinds).join("\\n");
-    // NOTE: Every token an extension adds, and the parse of a format only an extension knows.
+    // NOTE: Every token an addon adds, and the parse of a format only an addon knows.
     const formats = () => {
       const date = yuga.utc("2024-05-15T10:20:30.040");
       return [
@@ -58,9 +58,8 @@ describe("Importing has no side effects", () => {
       previous = now;
     }
 
-    // NOTE: The control, installing one is what the snapshot sees.
-    const { isLeapYear } = await import("yugajs/addons/is-leap-year");
-    yuga.extend(isLeapYear);
+    // NOTE: The control, a change of core is what the snapshot sees.
+    Yuga.prototype.control = () => {};
     const detects = snapshot() !== previous;
 
     console.log(JSON.stringify({ changedBy, detects, before, after: previous, formats: [formatsBefore, formats()] }));
@@ -74,7 +73,7 @@ describe("Importing has no side effects", () => {
 
   it("should format and parse the same", () => {
     expect(result.formats[1]).toEqual(result.formats[0]);
-    // NOTE: Without the extensions the tokens and formats are plain text or invalid.
+    // NOTE: Without the addons the tokens and formats are plain text or invalid.
     expect(result.formats[0]![2]).toBe("false");
     expect(result.formats[0]![4]).toBe("false");
   });
@@ -120,7 +119,7 @@ const bundle = async (imports: string, use: string) => {
 describe("Tree shaking", () => {
   const core = read("dist/index.js");
 
-  it("should drop an extension and a plugin the app imports and doesn't use", async () => {
+  it("should drop an addon and an addon the app imports and doesn't use", async () => {
     const app = await bundle(
       `import { yuga } from "yugajs";
        import { relativeTime } from "yugajs/addons/relative-time";
@@ -129,7 +128,7 @@ describe("Tree shaking", () => {
       `yuga("2024-05-15").format("YYYY")`
     );
 
-    // NOTE: Strings of the extensions and the plugin (the relative time's words, the localized formats and the
+    // NOTE: Strings of the addons and the addon (the relative time's words, the localized formats and the
     // duration's ISO 8601 parts).
     for (const code of ["a few seconds", "%s ago", "LLLL", "humanize"])
       expect(app, `${code}`).not.toContain(code);
@@ -139,12 +138,12 @@ describe("Tree shaking", () => {
   });
 
   it("should keep one it uses", async () => {
-    // NOTE: The control, the same strings are there when the app installs the extension.
+    // NOTE: The control, the same strings are there when the app installs the addon.
     const app = await bundle(
       `import { yuga } from "yugajs";
        import { relativeTime } from "yugajs/addons/relative-time";
-       yuga.extend(relativeTime);`,
-      `yuga("2024-05-15").fromNow()`
+       const app = yuga.with(relativeTime);`,
+      `app("2024-05-15").fromNow()`
     );
 
     expect(app).toContain("a few seconds");

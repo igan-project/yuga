@@ -1,4 +1,4 @@
-import { yuga } from "@/index.js";
+import { yuga as base } from "@/index.js";
 import { isDST } from "@/addons/is-dst/index.js";
 import { forgetSystemZone, fromWall } from "@/internal.js";
 import { parseZone } from "@/addons/parse-zone/index.js";
@@ -8,10 +8,7 @@ import moment from "moment";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { stubSystemZone, useDateBackedZone, useSystemZone } from "./helpers.js";
 
-yuga.plug(parseZone);
-yuga.plug(shift);
-yuga.plug(recurrence);
-yuga.extend(isDST);
+const yuga = base.with(parseZone, shift, recurrence, isDST);
 
 // NOTE: Node.js only, excluded from the browser project (see `vitest.config.ts`): browsers can't
 // change their time zone at runtime.
@@ -302,7 +299,7 @@ describe("A system time zone Date has the rules of", () => {
     );
   });
 
-  it("should start a day of the shift plugin in any month, with Date's offset", () => {
+  it("should start a day of the shift addon in any month, with Date's offset", () => {
     const { offsetAt } = dstDate("Etc/Unknown");
 
     for (const month of ["01", "07"]) {

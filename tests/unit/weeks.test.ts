@@ -1,7 +1,7 @@
 import { chronology } from "@/addons/chronology/index.js";
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 import { weeks } from "@/addons/weeks/index.js";
-import { yuga } from "@/index.js";
+import { yuga as base } from "@/index.js";
 import { weekYear as weekYearOf } from "@/helpers/index.js";
 import dayjs from "dayjs";
 import ar from "dayjs/locale/ar.js";
@@ -36,13 +36,11 @@ dayjs.extend(weekOfYear);
 dayjs.extend(weekYear);
 dayjs.extend(weekday);
 // NOTE: `weeks` first, `custom-parse-format` second (`custom-parse-format.test.ts` has the other order).
-yuga.extend(weeks);
-yuga.extend(customParseFormat);
-yuga.extend(chronology);
+const yuga = base.with(weeks, customParseFormat, chronology);
 
 /**
  * Compares the week extension against Day.js's `weekday`, `isoWeek`, `weekYear` and
- * `isoWeeksInYear` plugins, over every day around New Year. The locales cover every `weekStart`
+ * `isoWeeksInYear` addons, over every day around New Year. The locales cover every `weekStart`
  * (Sunday `en` and `he`, Monday `en-gb`, `de` and `fr`, Saturday `ar`) and both `yearStart`s. `TZ`
  * is pinned to "America/New_York" (see `vitest.config.ts`).
  */
@@ -65,7 +63,7 @@ for (const year of years) {
   }
 }
 
-describe("weeks extension", () => {
+describe("weeks addon", () => {
   it("should match Day.js's getters every day around New Year in every locale", () => {
     for (const name of locales) {
       for (const day of days) {
@@ -178,9 +176,9 @@ describe("weeks extension", () => {
 
 /**
  * The week format tokens and `w` / `ww` parsing, compared against Moment.js and Day.js's
- * `customParseFormat` and `weekOfYear` plugins.
+ * `customParseFormat` and `weekOfYear` addons.
  */
-describe("weeks extension tokens", () => {
+describe("weeks addon tokens", () => {
   // NOTE: `w` is the locale week (Moment.js's `w`), `W` the ISO week (the same as `week()`).
   it("should format the locale week and the ISO week of 2021-01-03 the same as Moment.js", () => {
     expect(yuga("2021-01-03").format("w ww W WW")).toBe("2 02 53 53");

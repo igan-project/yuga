@@ -1,4 +1,4 @@
-import type { yuga as yugaType } from "yugajs";
+import { defineAddon, type yuga as yugaType, type Addon } from "yugajs";
 import { dayOf, isoOf } from "./days.js";
 
 type Instance = yugaType.Yuga;
@@ -332,8 +332,8 @@ const MONTH = 14;
  * ```ts
  * import { shift } from "yugajs/addons/shift";
  *
- * yuga.plug(shift);
- * yuga.shifted("2024-08-12", { year: "08-01" }).year(); // 2025
+ * const shifted = yuga.with(shift);
+ * shifted.shifted("2024-08-12", { year: "08-01" }).year(); // 2025
  * ```
  *
  * NOTE: An instance carries its shifts in its chronology (`$k`, `"shift:08-01|11|06:00|1"`), so
@@ -343,7 +343,7 @@ const MONTH = 14;
  * `chronology(id)` method (and `locale`) is only wrapped when it is installed first. Install
  * `weeks` before it too, for the shifted `w` and `ww` tokens.
  */
-export const shift: yugaType.Plugin<undefined> = (_, factory, yugaClass) => {
+export const shift: Addon<undefined> = defineAddon<undefined>((_, yugaClass, factory) => {
   const { prototype } = yugaClass;
   const { calendar: hooks, formatToken, localeOf } = factory.$;
   const fromWall = <(wall: number[], zone?: string, prefer?: Instance) => number>factory.$.fromWall;
@@ -521,7 +521,7 @@ export const shift: yugaType.Plugin<undefined> = (_, factory, yugaClass) => {
       if (!factory.isYuga(parsable) || !paramsOf(parsable.$k)) return result;
 
       // NOTE: The shifts of an instance are kept, apart from a chronology of the config (the
-      // chronology extension reads it first): a shifted instance in another calendar is invalid.
+      // chronology addon reads it first): a shifted instance in another calendar is invalid.
       if (!paramsOf(writable.$k)) {
         if (writable.$k === "iso8601" || writable.$k === "gregory") writable.$k = parsable.$k;
         else {
@@ -841,10 +841,10 @@ export const shift: yugaType.Plugin<undefined> = (_, factory, yugaClass) => {
     const iso = paramsOf(base.$k) || base.$k === "iso8601" || base.$k === "gregory";
     const result = yugaClass.create(p && iso ? base.$e : NaN, base.$z, base.$l, p?.id);
 
-    // NOTE: Without the hooks installed (a calendar hook of another extension replaced them) the
+    // NOTE: Without the hooks installed (a calendar hook of another addon replaced them) the
     // fields would be the real ones, which isn't a shifted instance.
     return !p || !iso || !result.$v || <number>(<Writable>(<unknown>result)).$c?.length > 10
       ? result
       : invalid(result);
   };
-};
+});

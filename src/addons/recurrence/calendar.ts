@@ -3,7 +3,7 @@ import { dateOf, dayNumber } from "./days.js";
 
 /**
  * A month of a calendar year: its first day (since the Unix Epoch), its length, and its number and
- * whether it is a leap month (the code `M05L` of the chronology extension is `5` and `true`).
+ * whether it is a leap month (the code `M05L` of the chronology addon is `5` and `true`).
  */
 type CalendarMonth = { first: number; length: number; num: number; leap: boolean };
 
@@ -100,8 +100,8 @@ export const calendarOf = (
 
   const make = (day: number, chronology: string) =>
     <yugaType.Yuga>(<unknown>Yuga.create(day * 864e5 + 432e5, "UTC", "en", <never>chronology));
-  // NOTE: The `chronology` method (the extension's) validates the id, `create` takes any. Without
-  // the extension, or for an unknown id, the instance stays in the ISO calendar.
+  // NOTE: The `chronology` method (the addon's) validates the id, `create` takes any. Without
+  // the addon, or for an unknown id, the instance stays in the ISO calendar.
   const probe = make(0, "iso8601");
   const canonical =
     typeof probe.chronology === "function"

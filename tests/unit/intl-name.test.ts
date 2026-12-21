@@ -1,5 +1,5 @@
 // cspell:ignore customz
-// NOTE: The locale every extension and plugin gives `Intl` (`yuga.$.intlName`): a custom locale `Intl`
+// NOTE: The locale every addon gives `Intl` (`yuga.$.intlName`): a custom locale `Intl`
 // has no data for is English everywhere, not the host's locale (what `Intl` falls back to for a
 // well-formed tag) in some places and English in others.
 import { businessDays } from "@/addons/business-days/index.js";
@@ -7,24 +7,24 @@ import { chronology } from "@/addons/chronology/index.js";
 import { calendar } from "@/addons/calendar/index.js";
 import { localizedFormat } from "@/addons/localized-format/index.js";
 import { relativeTime } from "@/addons/relative-time/index.js";
-import { yuga } from "@/index.js";
+import { yuga as base } from "@/index.js";
 import { durationFormat } from "@/addons/duration-format/index.js";
 import { duration } from "@/addons/duration/index.js";
 import { interval } from "@/addons/interval/index.js";
 import { parseFormat } from "@/addons/parse-format/index.js";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-beforeAll(() => {
-  yuga.extend(businessDays);
-  yuga.extend(chronology);
-  yuga.extend(calendar);
-  yuga.extend(localizedFormat);
-  yuga.extend(relativeTime);
-  yuga.plug(duration);
-  yuga.plug(durationFormat);
-  yuga.plug(interval);
-  yuga.plug(parseFormat);
-});
+const yuga = base.with(
+  businessDays,
+  chronology,
+  calendar,
+  localizedFormat,
+  relativeTime,
+  duration,
+  durationFormat,
+  interval,
+  parseFormat
+);
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -102,7 +102,7 @@ describe("yuga.$.intlName", () => {
   });
 });
 
-describe("a custom locale in every extension and plugin", () => {
+describe("a custom locale in every addon", () => {
   for (const prefix of <const>["custom", "x_"]) {
     it(`should give Intl en, not ${prefix}`, () => {
       const date = yuga.utc("2024-05-15T10:20");

@@ -1,9 +1,9 @@
-import type { yuga } from "yugajs";
+import { defineAddon, type yuga, type Addon } from "yugajs";
 
 type Instance = yuga.Yuga;
 
 /**
- * The config of business days, for `yuga.extend(businessDays, config)` and for a locale
+ * The config of business days, for `yuga.with(businessDays, config)` and for a locale
  * (`locale.businessDays`, which comes first).
  *
  * NOTE: The shape leaves room for opening hours per weekday (dayjs-business-time's, Moment.js's
@@ -13,8 +13,8 @@ type Instance = yuga.Yuga;
  * `BusinessDaysConfig<yuga.Weekday>` takes `yuga.Weekday`s only (0 to 6), a literal out of range or
  * a wide `number[]` is a type error there. A value out of range is ignored at runtime either way.
  *
- * NOTE: `yuga.extend` and `locale.businessDays` take the default, any number, because their types
- * are not generic.
+ * NOTE: `yuga.with` and `locale.businessDays` take the default, any number, because their types are
+ * not generic.
  */
 export interface BusinessDaysConfig<W extends number = number> {
   /**
@@ -47,7 +47,7 @@ declare module "yugajs" {
   export namespace yuga {
     export interface Locale {
       /**
-       * The working days and holidays of the locale, over the config of the extension (the same as
+       * The working days and holidays of the locale, over the config of the addon (the same as
        * `moment-business-days`'s `updateLocale` config).
        *
        * NOTE: Read on the first use of the locale and kept, a locale's config isn't watched.
@@ -186,12 +186,10 @@ const below = (days: number[], day: number): number => {
  * `monthBusinessWeeks`, the ones of Moment.js's `moment-business-days` with the weekend of the
  * locale. `yugajs/addons/business-days`.
  */
-export const businessDays: yuga.Extension<BusinessDaysConfig | undefined> = (
-  config,
-  Yuga,
-  factory
-) => {
-  const { prototype } = Yuga;
+export const businessDays: Addon<BusinessDaysConfig | undefined> = defineAddon<
+  BusinessDaysConfig | undefined
+>((config, Class, factory) => {
+  const { prototype } = Class;
   const { $ } = factory;
   const resolved = new WeakMap<yuga.Locale, Resolved>();
 
@@ -416,7 +414,7 @@ export const businessDays: yuga.Extension<BusinessDaysConfig | undefined> = (
 
     if (!this.isValid() || !other.isValid()) return NaN;
 
-    const there = Yuga.create(other.$e, this.$z, this.$l, this.$k);
+    const there = Class.create(other.$e, this.$z, this.$l, this.$k);
     const result = resolve(this);
     const now = dayOf(this);
     const at = dayOf(there);
@@ -489,4 +487,4 @@ export const businessDays: yuga.Extension<BusinessDaysConfig | undefined> = (
 
     return weeks;
   };
-};
+});
