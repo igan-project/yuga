@@ -844,9 +844,6 @@ const make = (Class: typeof Yuga, parent?: typeof Yuga): yuga.Factory => {
       addon(<never>config, Child, child);
     }
 
-    if (installs.length === Class.a.length && installs.every((entry, at) => entry === Class.a[at]))
-      return yuga;
-
     // NOTE: Only `augment` sets it.
     onFactory.f?.(Child);
 
