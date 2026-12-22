@@ -33,6 +33,7 @@ beforeAll(() => {
  */
 const packs = distFiles("dist/recurrence/*.js").map((file) => file.slice(16, -3));
 const durationPacks = distFiles("dist/duration/*.js").map((file) => file.slice(14, -3));
+const rangePacks = distFiles("dist/range/*.js").map((file) => file.slice(11, -3));
 const subpaths = [
   ".",
   "./addons",
@@ -40,6 +41,7 @@ const subpaths = [
   ...addons.map((name) => `./addons/${name}`),
   ...packs.map((tag) => `./recurrence/${tag}`),
   ...durationPacks.map((tag) => `./duration/${tag}`),
+  ...rangePacks.map((tag) => `./range/${tag}`),
 ];
 
 const declarations = distFiles("dist/declarations/*.d.ts");
@@ -161,6 +163,12 @@ describe("Exports", () => {
     // NOTE: `yuga.locale.load` and `import(`yugajs/recurrence/${new Intl.Locale(tag).baseName}`)` find a pack
     // by the canonical tag.
     for (const tag of packs) expect(new Intl.Locale(tag).baseName).toBe(tag);
+    for (const tag of rangePacks) expect(new Intl.Locale(tag).baseName).toBe(tag);
+    expect(rangePacks.toSorted()).toEqual(
+      readdirSync(fromRoot("src/range"))
+        .map((file) => file.replace(/\.ts$/, ""))
+        .toSorted()
+    );
     expect(durationPacks.toSorted()).toEqual(
       readdirSync(fromRoot("src/duration"))
         .map((file) => file.replace(/\.ts$/, ""))

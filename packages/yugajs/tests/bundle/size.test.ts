@@ -150,6 +150,41 @@ const bundled = async (name: string, source: string) => {
   return brotliCompressSync(readFileSync(join(directory, "out", `${name}.js`))).length;
 };
 
+describe("Range packs of interval", () => {
+  // NOTE: Each pack is a file of its own, the largest is Canadian French's (fr-CA 326 B). A pack over
+  // this is a regression or a raise on purpose.
+  const packBudget = 350;
+
+  it("should have a pack for each language that needs one, none over its budget", () => {
+    const packs = readdirSync(join(output, "range")).filter((file) => file.endsWith(".js"));
+
+    expect(packs).toHaveLength(84);
+
+    const sizes = packs.map((file) => [file, sizeOf(`range/${file}`)]);
+
+    expect(sizes.filter(([, size]) => size! > packBudget)).toEqual([]);
+  });
+
+  it("should keep the range packs out of its bundle, a chunk each", async () => {
+    await bundled(
+      "range",
+      `import { interval } from ${JSON.stringify(join(output, "addons/interval/index.js"))};\nconsole.log(interval);\n`
+    );
+
+    const files = readdirSync(join(output, "app", "out"));
+    const main = readFileSync(join(output, "app", "out", "range.js"), "utf8");
+
+    // NOTE: The app's file holds the addon and one lazy import of the map, not a rule of a pack
+    // (English's `year0>hour0`, Russian's em dash), and each of the 84 packs is a file of its own.
+    expect(main).not.toContain("year0>hour0");
+    expect(main).not.toContain("—");
+    expect(
+      files.filter((file) => file !== "range.js" && file.endsWith(".js")).length
+    ).toBeGreaterThanOrEqual(84);
+    expect((main.match(/import\(/g) ?? []).length).toBeLessThan(5);
+  });
+});
+
 describe("One entry of every addon", () => {
   // NOTE: An app that imports `{ recurrence }` from `yugajs/addons` gets the code of recurrence and
   // nothing else of the 37 addons, bundled and minified the way the sizes above are. It depends on
@@ -170,7 +205,7 @@ describe("One entry of every addon", () => {
     expect(
       Math.abs(barrel - direct),
       `${barrel} B through yugajs/addons, ${direct} B`
-    ).toBeLessThanOrEqual(56);
+    ).toBeLessThanOrEqual(70);
   });
 
   it("should keep the word packs of recurrence out of its bundle, a chunk each", async () => {

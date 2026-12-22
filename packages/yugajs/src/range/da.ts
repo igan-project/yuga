@@ -1,0 +1,32 @@
+import { type yuga } from "yugajs";
+
+export default <yuga.RangePack>{
+  range: {
+    "full:day0>weekday1": { ". – ": ".–" },
+    "full:minute0>weekday1": { " – ": "-" },
+    "full:month0>weekday1": { " – ": "–" },
+    "full:second0>weekday1": { " – ": "-" },
+    "full:year0>weekday1": { " – ": "–" },
+    "fulld:second0>hour1": { " – ": "-" },
+    "long:minute0>day1": { " – ": "-" },
+    "long:month0>day1": { " – ": "–" },
+    "long:second0>day1": { " – ": "-" },
+    "long:year0>day1": { " – ": "–" },
+    "longd:second0>hour1": { " – ": "-" },
+    "medium:minute0>day1": { " – ": "-" },
+    "medium:month0>day1": { " – ": "–" },
+    "medium:second0>day1": { " – ": "-" },
+    "medium:year0>day1": { " – ": "–" },
+    "mediumd:second0>hour1": { " – ": "-" },
+    "o:minute0>day1": { " – ": "-" },
+    "o:month0>day1": { " – ": "–" },
+    "o:year0>day1": { " – ": "–" },
+    "short:minute0>day1": { " – ": "-" },
+    "short:second0>day1": { " – ": "-" },
+    "short:year0>day1": { " – ": "–" },
+    "shortd:second0>hour1": { " – ": "-" },
+    "t:minute0>day1": { " – ": "-" },
+    "t:second0>day1": { " – ": "-" },
+    "td:second0>hour1": { " – ": "-" },
+  },
+};

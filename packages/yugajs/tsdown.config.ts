@@ -189,6 +189,7 @@ export default defineConfig({
     "src/addons/index.ts",
     "src/addons/*/index.ts",
     "src/helpers/index.ts",
+    "src/range/*.ts",
     "src/recurrence/*.ts",
     "src/duration/*.ts",
   ],

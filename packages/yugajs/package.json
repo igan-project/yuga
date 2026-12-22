@@ -63,6 +63,10 @@
       "types": "./dist/duration/*.d.ts",
       "default": "./dist/duration/*.js"
     },
+    "./range/*": {
+      "types": "./dist/range/*.d.ts",
+      "default": "./dist/range/*.js"
+    },
     "./recurrence/*": {
       "types": "./dist/recurrence/*.d.ts",
       "default": "./dist/recurrence/*.js"
