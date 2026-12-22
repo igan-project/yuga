@@ -1465,6 +1465,29 @@ describe("yuga.locale.load and the duration packs", () => {
     );
   });
 
+  it.each(["de-AT-1996", "de-AT-u-ca-gregory", "de-AT-x-foo"])(
+    "should load the pack of the region for %s, a variant or extension doesn't block it",
+    async (tag) => {
+      const one = core.with(localesAddon, durationFormat);
+
+      await one.locale.load(tag);
+
+      expect(one.locales["de-at"]!["duration"]).toBe(
+        packs["../../src/duration/de-AT.ts"]!.default.duration
+      );
+    }
+  );
+
+  it("should load the pack of the script and region for a tag with an extension", async () => {
+    const one = core.with(localesAddon, durationFormat);
+
+    await one.locale.load("zh-Hant-TW-x-foo");
+
+    expect(one.locales["zh-tw"]!["duration"]).toBe(
+      packs["../../src/duration/zh-TW.ts"]!.default.duration
+    );
+  });
+
   it("should load the pack of the region and not the one of the language", async () => {
     const one = core.with(localesAddon, durationFormat);
 

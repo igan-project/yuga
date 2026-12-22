@@ -1069,13 +1069,15 @@ const write = (
   }
 
   const { dateStyle, timeStyle, timeZone, calendar, dayPeriod } = format.resolvedOptions();
-  const days = new Intl.DateTimeFormat("en", {
-    timeZone,
-    calendar,
-    era: "short",
-    year: "numeric",
-    month: "numeric",
-    day: "numeric",
+  const days = cached(`day ${timeZone} ${calendar}`, () => {
+    return new Intl.DateTimeFormat("en", {
+      timeZone,
+      calendar,
+      era: "short",
+      year: "numeric",
+      month: "numeric",
+      day: "numeric",
+    });
   });
   const scope = `${dateStyle ?? (timeStyle ? "t" : "o")}${days.format(start) === days.format(end) ? "d" : ""}`;
   let text = "";
@@ -1140,6 +1142,21 @@ const primitives = new Set(["boolean", "number", "string", "undefined"]);
 const formats = new Map<string, Intl.DateTimeFormat>();
 
 /**
+ * The formatter of a key, made by `make` the first time.
+ */
+const cached = (key: string, make: () => Intl.DateTimeFormat): Intl.DateTimeFormat => {
+  let format = formats.get(key);
+
+  if (!format) {
+    format = make();
+    if (formats.size > 999) formats.clear();
+    formats.set(key, format);
+  }
+
+  return format;
+};
+
+/**
  * The formatter of `formatRange` in the locale and time zone of an instance, in English (the
  * built-in locale) when `Intl` has no data for the locale's name (a custom locale's, see
  * `yuga.$.intlName`).
@@ -1172,18 +1189,10 @@ const formatter = (
     : entries.every(([, value]) => primitives.has(typeof value))
       ? `${$l} ${JSON.stringify(entries.map(([name, value]) => [name, typeof value, value]))}`
       : undefined;
-  let format = key === undefined ? undefined : formats.get(key);
 
-  if (!format) {
-    format = new Intl.DateTimeFormat(intlName($l), settings);
-
-    if (key !== undefined) {
-      if (formats.size > 999) formats.clear();
-      formats.set(key, format);
-    }
-  }
-
-  return format;
+  return key === undefined
+    ? new Intl.DateTimeFormat(intlName($l), settings)
+    : cached(key, () => new Intl.DateTimeFormat(intlName($l), settings));
 };
 
 /**
