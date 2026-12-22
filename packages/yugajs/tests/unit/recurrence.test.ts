@@ -4611,9 +4611,20 @@ describe("contains and between agree with the list around a clock change (#445)"
       expect(rrule.between(lo - 1, hi).map((date) => date.valueOf())).toEqual(wanted);
 
       const wantedSet = new Set(wanted);
-      const step = rule.frequency === "secondly" ? 1e3 : 6e4;
+      // NOTE: Every minute, and for seconds each occurrence, the seconds on both sides of it and
+      // every 61st second (a pass over every second costs seconds).
+      const grid = Array.from({ length: Math.ceil((hi - lo) / 6e4) }, (_, n) => lo + n * 6e4);
+      const probes =
+        rule.frequency === "secondly"
+          ? [
+              ...new Set([
+                ...wanted.flatMap((epoch) => [epoch - 1e3, epoch, epoch + 1e3]),
+                ...Array.from({ length: Math.ceil((hi - lo) / 61e3) }, (_, n) => lo + n * 61e3),
+              ]),
+            ].filter((epoch) => epoch >= lo && epoch < hi)
+          : grid;
 
-      for (let epoch = lo; epoch < hi; epoch += step) {
+      for (const epoch of probes) {
         expect(rrule.contains(epoch)).toBe(wantedSet.has(epoch));
       }
 

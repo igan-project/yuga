@@ -386,7 +386,11 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
 
       try {
         const likely = new Intl.Locale(tag).maximize();
-        const pieces = likely.baseName.split("-");
+        // NOTE: Not the base name, a variant (`de-AT-1996`) or an extension (`-u-ca-gregory`,
+        // `-x-foo`) of the tag would block the packs of its language and region.
+        const pieces = [likely.language, likely.script, likely.region].filter(
+          (own) => own !== undefined
+        );
         // NOTE: The language and region (`de-AT`, `ar-EG`, `zh-TW`) of the same locale names the pack of
         // a region, the chain below ends in the language.
         const short = `${pieces[0]}-${pieces.at(-1)}`;
