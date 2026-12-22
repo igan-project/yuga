@@ -1306,7 +1306,10 @@ describe("Range packs", () => {
   it("should leave the text of Arabic's day periods and dates with plain spaces", async () => {
     const text = await written("ar", "t-short", "sameDayPm");
 
-    expect(text).toBe("2:05–4:30 م");
+    // NOTE: Older WebKit's Arabic has its own digits.
+    expect(text.replaceAll(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)))).toBe(
+      "2:05–4:30 م"
+    );
     expect(text).not.toContain("\u00A0");
   });
 
