@@ -651,3 +651,81 @@ describe("options on a prototype", () => {
     expect(early.from(other, options)).not.toBe(early.from(other));
   });
 });
+
+// NOTE: Safari on macOS has Apple's data, these are CLDR's text, the same in every engine (#444).
+const from = (
+  name: string,
+  count: number,
+  unit: "second" | "minute" | "day" | "month" | "year",
+  bare?: boolean
+) => yuga("2024-01-01").locale(name).from(yuga("2024-01-01").add(count, unit), bare);
+
+describe("the words the same in every engine (#444)", () => {
+  it("should keep a space between the number and the unit of ja, tr and zh-tw", () => {
+    expect(from("ja", 2, "month", true)).toBe("2 か月");
+    expect(from("zh-tw", 5, "minute", true)).toBe("5 分鐘");
+    expect(from("tr", 5, "minute", true)).toBe("5 dakika");
+    expect(from("zh-tw", 1, "second")).toBe("1 秒前");
+    expect(from("zh-hk", 1, "second")).toBe("1 秒前");
+    expect(from("zh-Hant", 1, "second")).toBe("1 秒前");
+  });
+
+  it("should write the number and the plural of he", () => {
+    expect(from("he", 1, "day", true)).toBe("1 יום");
+    expect(from("he", 2, "year", true)).toBe("2 שנים");
+    expect(from("he", 3, "day", true)).toBe("3 ימים");
+    expect(from("he", 1, "year", true)).toBe("1 שנה");
+  });
+
+  it("should keep the dual of he's days as the engine writes it", () => {
+    expect(from("he", 2, "day", true)).toBe(
+      new Intl.NumberFormat("he", { style: "unit", unit: "day", unitDisplay: "long" }).format(2)
+    );
+  });
+
+  it("should write Norwegian's days as døgn", () => {
+    expect(from("nb", 1, "day")).toBe("for 1 døgn siden");
+    expect(from("nb", -5, "day")).toBe("om 5 døgn");
+  });
+
+  it("should add the number where an engine's Hebrew has none for one and two", () => {
+    // NOTE: Apple's data (Safari on macOS): "שנה" and "שנתיים", no number, and "ימ׳" for days.
+    const original = Intl.NumberFormat.prototype.formatToParts;
+    const spy = vi.spyOn(Intl.NumberFormat.prototype, "formatToParts").mockImplementation(function (
+      this: Intl.NumberFormat,
+      count
+    ) {
+      return this.resolvedOptions().locale === "he"
+        ? count === 1
+          ? [{ type: "unit", value: "שנה" }]
+          : count === 2
+            ? [{ type: "unit", value: "שנתיים" }]
+            : [
+                { type: "integer", value: "3" },
+                { type: "literal", value: " " },
+                { type: "unit", value: "שנים" },
+              ]
+        : original.call(this, count!);
+    });
+
+    try {
+      expect(from("he", 1, "year", true)).toBe("1 שנה");
+      expect(from("he", 2, "year", true)).toBe("2 שנים");
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});
+
+// cspell:disable
+describe("digits of the same text in every engine", () => {
+  it.each([
+    ["bn", "১২ দিন আগে"],
+    ["mr", "१२ दिवसांपूर्वी"],
+    ["ur-IN", "۱۲ دنوں پہلے"],
+  ])("should write the count of %s in its own digits", (name, expected) => {
+    expect(yuga("2024-01-13").locale(name).from("2024-01-25")).toBe(expected);
+    expect(yuga("2024-01-25").locale("en").from("2024-01-13")).toBe("in 12 days");
+  });
+});
+// cspell:enable

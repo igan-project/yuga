@@ -6656,6 +6656,20 @@ describe("contains on a long counted rule, in any time zone", () => {
 });
 
 // cspell:disable
+describe("humanize digits the same in every engine", () => {
+  it.each([
+    ["bn", "২ দিন · 9:30 AM EST · ≥ 6 জানুয়ারি, 2025 · ১২×"],
+    ["mr", "२ दिवस · 9:30 AM EST · ≥ 6 जानेवारी, 2025 · १२×"],
+    ["ur-IN", "۲ دن · 9:30 AM EST · ≥ 6 جنوری، 2025 · ۱۲×"],
+  ])("should write the interval of %s in its own digits", (name, expected) => {
+    const rule = yuga.recurrence(
+      "DTSTART;TZID=America/New_York:20250106T093000\nRRULE:FREQ=DAILY;INTERVAL=2;COUNT=12"
+    );
+
+    expect(rule.locale(name).humanize({ start: true })).toBe(expected);
+  });
+});
+
 const packOf = async (tag: string) =>
   (
     await import.meta.glob<{ default: core.RecurrencePack }>("../../src/recurrence/*.ts")[
@@ -6671,9 +6685,10 @@ const readPackRule = (rule: string, tag: string) =>
   spaced(yuga.recurrence(rule).locale(tag).humanize({ zone: false }));
 
 // NOTE: Plain `ar` is written in Latin digits, as CLDR 42+ (and the date text) does, in an engine with
-// older data (Linux WebKit's Arabic-Indic) too.
-const numbers = (tag: string) =>
-  new Intl.NumberFormat(tag, tag === "ar" ? { numberingSystem: "latn" } : {});
+// older data (Linux WebKit's Arabic-Indic) too. Bengali, Marathi and Urdu (India) are written in their
+// own digits (CLDR's), Apple's data (Safari on macOS) has Latin ones.
+const digitsOf: Record<string, string> = { ar: "latn", bn: "beng", mr: "deva", "ur-IN": "arabext" };
+const numbers = (tag: string) => new Intl.NumberFormat(tag, { numberingSystem: digitsOf[tag] });
 
 describe("humanize in the language packs (#491)", () => {
   const rules = [
@@ -6924,9 +6939,10 @@ describe("humanize in the language packs (#491)", () => {
           .recurrence("DTSTART;VALUE=DATE:20250106\nRRULE:FREQ=MONTHLY;BYMONTHDAY=1")
           .locale(tag)
           .humanize({ zone: false, start: true });
-        const date = new Intl.DateTimeFormat(tag, { dateStyle: "long", timeZone: "UTC" }).format(
-          Date.UTC(2025, 0, 6)
-        );
+        // NOTE: Apple's data (Safari on macOS) has "ngày" before Vietnamese's day, CLDR's has none.
+        const date = new Intl.DateTimeFormat(tag, { dateStyle: "long", timeZone: "UTC" })
+          .format(Date.UTC(2025, 0, 6))
+          .replace(/^ngày /, "");
 
         expect(text).toContain(date);
       });

@@ -1,4 +1,5 @@
 import { type yuga as yugaType } from "yugajs";
+import { intlName } from "../locales/intl-name.js";
 import { en, locales } from "../locales/registry.js";
 import { templateFor } from "../../helpers/localized-format.js";
 import { unitWords } from "../../helpers/relative-words.js";
@@ -136,7 +137,11 @@ export const humanize = (
   const digits = (n: number) =>
     terse
       ? intl(
-          (tag) => new Intl.NumberFormat(tag, /^ar$/i.test(tag) ? { numberingSystem: "latn" } : {})
+          (tag) =>
+            new Intl.NumberFormat(
+              intlName(tag),
+              /^ar$/i.test(tag) ? { numberingSystem: "latn" } : {}
+            )
         ).format(n)
       : n;
   const plural = intl((tag) => new Intl.PluralRules(tag));

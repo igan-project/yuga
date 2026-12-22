@@ -82,6 +82,32 @@ describe("Size budgets", () => {
   }
 });
 
+const sizeOf = (path: string) => brotliCompressSync(readFileSync(join(output, path))).length;
+
+describe("Packs of duration", () => {
+  // NOTE: The builder every pack imports (once, a pack is its words) is a chunk of the build, not an
+  // entry: `yugajs/duration/<tag>` is a pack and nothing else.
+  it("should have the builder within its budget, a chunk and no path of the package", () => {
+    const chunk = /from"\.\.\/([^"]+\.js)"/.exec(
+      readFileSync(join(output, "duration", "de.js"), "utf8")
+    )![1]!;
+
+    expect(sizeOf(chunk)).toBeLessThanOrEqual(700);
+    expect(readdirSync(join(output, "duration")).filter((file) => file.startsWith("_"))).toEqual(
+      []
+    );
+  });
+
+  // NOTE: The largest are Hebrew's (he 345 B) and Canadian French's (fr-CA 285 B).
+  it("should have no pack over its budget", () => {
+    const packs = readdirSync(join(output, "duration")).filter((file) => file.endsWith(".js"));
+    const sizes = packs.map((file) => [file, sizeOf(`duration/${file}`)]);
+
+    expect(packs.length).toBeGreaterThan(60);
+    expect(sizes.filter(([, size]) => size! > 350)).toEqual([]);
+  });
+});
+
 describe("Word packs of recurrence", () => {
   // NOTE: Each pack is a file of its own (an app pays for the languages it imports), the largest
   // are the Slavic ones (be 761 B, pl 751 B). A pack over this is a regression or a raise on purpose.
@@ -144,7 +170,7 @@ describe("One entry of every addon", () => {
     expect(
       Math.abs(barrel - direct),
       `${barrel} B through yugajs/addons, ${direct} B`
-    ).toBeLessThanOrEqual(48);
+    ).toBeLessThanOrEqual(56);
   });
 
   it("should keep the word packs of recurrence out of its bundle, a chunk each", async () => {

@@ -1,6 +1,7 @@
 import { defineAddon, type yuga as yugaType, type Addon } from "yugajs";
 import { duration } from "yugajs/addons/duration";
 import { locales } from "yugajs/addons/locales";
+import { decimalsOf } from "../locales/decimals.js";
 import { intlName } from "../locales/intl-name.js";
 
 // NOTE: `T` when it is `DurationTrim` words split by spaces or commas, else `DurationTrim` (a wrong
@@ -28,6 +29,42 @@ declare module "yugajs" {
      * The decimal places `duration.format` takes, `Intl.DurationFormat`'s `fractionalDigits`.
      */
     export type DurationPrecision = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
+
+    /**
+     * The unit words of one style of `toLocaleString`, by unit (`y` year, `M` month, `w` week, `d`
+     * day, `h` hour, `m` minute, `s` second, `S` millisecond, `u` microsecond, `n` nanosecond): a
+     * pattern with the number as `{0}` (`"{0} Min."`), or one by plural category. `L` has the list
+     * joiners: of two, the first, the middle and the last of more.
+     */
+    export type DurationFormatStyle = {
+      [unit: string]: string | { [category: string]: string } | string[];
+    };
+
+    /**
+     * What a duration-format pack (`yugajs/duration/de`) holds: the text of CLDR for the styles
+     * `l`ong, `s`hort and `n`arrow where the engine's own data differs (Apple's, in Safari).
+     */
+    export interface DurationFormatWords {
+      l?: DurationFormatStyle;
+      s?: DurationFormatStyle;
+      n?: DurationFormatStyle;
+    }
+
+    /**
+     * A pack of `toLocaleString`'s words, merged into a locale: `yuga.locale("de", de)`.
+     */
+    export interface DurationFormatPack {
+      duration: DurationFormatter;
+    }
+
+    /**
+     * The text of a duration in CLDR's words, what a pack holds (see `build.ts`).
+     */
+    export type DurationFormatter = (
+      formatter: Intl.DurationFormat,
+      total: Temporal.Duration,
+      native?: boolean
+    ) => string;
 
     /**
      * The words of `trim`: which zero units to drop.
@@ -138,6 +175,13 @@ declare module "yugajs" {
      */
     export interface AddonKinds<Ids extends string> {
       durationFormat: {
+        Locale: {
+          /**
+           * The text of `duration.toLocaleString()` in CLDR's words, from a pack
+           * (`yugajs/duration/de`); without it, the engine's own.
+           */
+          duration?: DurationFormatter;
+        };
         Duration: {
           /**
            * The duration with a template, moment-duration-format's `format` (`"h [hrs], m [min]"`
@@ -293,6 +337,7 @@ function toLocaleString(
 ): string {
   const factory = factoryOf(this);
   const name = this.locale();
+  const build = (<{ duration?: yugaType.DurationFormatter }>(factory.locales[name] ?? {})).duration;
   const ms = this.valueOf();
 
   // NOTE: `NaN` (the same as `humanize`) and infinite milliseconds have no parts.
@@ -303,13 +348,23 @@ function toLocaleString(
     // NOTE: Options `Intl` rejects are the default ones.
     const formatter = formatterOf(name, options) ?? formatterOf(name)!;
 
+    // NOTE: A pack's (`build`, CLDR's words, see `build.ts`), otherwise what the engine
+    // wrote, but Apple's data (Safari on macOS) wraps parts in isolates for numbering systems other
+    // than Latin, CLDR's text has none.
+    // NOTE: A numbering system the caller asked for (`-u-nu-` or the option) isn't a pack's default.
+    const native = !!options?.numberingSystem || /-nu-/i.test(name);
+    const text = (total: Temporal.Duration): string =>
+      build
+        ? decimalsOf(name, build(formatter, total, native))
+        : formatter.format(total).replace(/[\u2068\u2069]/g, "");
+
     try {
-      return formatter.format(this.toTemporal()!);
+      return text(this.toTemporal()!);
     } catch {
       // NOTE: Parts Temporal can't hold (`null`), balanced from the milliseconds (`{ days: 1.5 }`
       // is a day and 12 hours). A duration too long for Temporal throws again.
       try {
-        return formatter.format(factory.duration(ms).toTemporal()!);
+        return text(factory.duration(ms).toTemporal()!);
       } catch {}
     }
   }
@@ -708,10 +763,13 @@ function format(
     if (item.l) item.v = +item.e;
 
     // NOTE: Not grouped when padded (`"0,015"` of 15 seconds in `ssss`, moment-duration-format's).
-    item.t = numberFormat(locale, {
-      ...options,
-      useGrouping: o.useGrouping && String(Math.trunc(item.v)).length >= minimum,
-    }).format(item.v);
+    item.t = decimalsOf(
+      locale,
+      numberFormat(locale, {
+        ...options,
+        useGrouping: o.useGrouping && String(Math.trunc(item.v)).length >= minimum,
+      }).format(item.v)
+    );
 
     if (!found && (+item.e > 0 || mode === "" || stop[item.u])) found = true;
   };

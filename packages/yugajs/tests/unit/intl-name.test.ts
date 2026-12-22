@@ -1,9 +1,10 @@
-// cspell:ignore customz
+// cspell:ignore customz arabext Unkn
 // NOTE: The locale every addon gives `Intl` (`intlName`): a custom locale `Intl`
 // has no data for is English everywhere, not the host's locale (what `Intl` falls back to for a
 // well-formed tag) in some places and English in others.
 import { format } from "@/addons/format/index.js";
-import { intlName } from "@/addons/locales/intl-name.js";
+import { decimalsOf } from "@/addons/locales/decimals.js";
+import { hasIntlData, intlName } from "@/addons/locales/intl-name.js";
 import { businessDays } from "@/addons/business-days/index.js";
 import { chronology } from "@/addons/chronology/index.js";
 import { calendar } from "@/addons/calendar/index.js";
@@ -96,6 +97,10 @@ describe("intlName", () => {
     expect(yuga.locale("x_y", undefined, true)).toBeNull();
   });
 
+  it("should not take a start of English's name for a locale", () => {
+    expect(yuga.locale("e", undefined, true)).toBeNull();
+  });
+
   it("should check the data of the constructor it is given", () => {
     const none = { supportedLocalesOf: (): string[] => [] };
 
@@ -185,5 +190,70 @@ describe("a custom locale in every addon", () => {
     expect(yuga.utc("2024-05-17").locale(name).isBusinessDay()).toBe(true);
     expect(tags).toContain("en");
     expect(tags).not.toContain(name);
+  });
+});
+
+describe("intlName numbering systems", () => {
+  // NOTE: Apple's default (Safari on macOS) is Latin digits for these, CLDR's is their own.
+  it.each([
+    ["bn", "bn-u-nu-beng"],
+    ["bn-IN", "bn-IN-u-nu-beng"],
+    ["mr", "mr-u-nu-deva"],
+    ["ur-IN", "ur-IN-u-nu-arabext"],
+    ["ur", "ur"],
+    ["bn-u-nu-latn", "bn-u-nu-latn"],
+    ["bn-u-ca-gregory", "bn-u-ca-gregory-nu-beng"],
+    ["mr-u-hc-h23", "mr-u-hc-h23-nu-deva"],
+    ["ur-IN-u-ca-gregory", "ur-IN-u-ca-gregory-nu-arabext"],
+    ["bn-u-ca-gregory-nu-latn", "bn-u-ca-gregory-nu-latn"],
+    ["bn-u-nu-latn-ca-gregory", "bn-u-nu-latn-ca-gregory"],
+    ["bn-u-attr", "bn-u-attr-nu-beng"],
+    ["bn-u-ca-gregory-x-private", "bn-u-ca-gregory-nu-beng-x-private"],
+    ["bn-x-private", "bn-u-nu-beng-x-private"],
+    ["bn-Unkn", "bn-Unkn-u-nu-beng"],
+    ["bn-t-en-u-ca-gregory", "bn-t-en-u-ca-gregory-nu-beng"],
+    ["ur-u-ca-gregory", "ur-u-ca-gregory"],
+    ["en", "en"],
+  ])("should give Intl %s as %s", (name, expected) => {
+    expect(intlName(name)).toBe(expected);
+  });
+
+  it("should write the digits of Bengali, Marathi and Urdu of India the same in every engine", () => {
+    expect(new Intl.NumberFormat(intlName("bn")).format(2)).toBe("২");
+    expect(new Intl.NumberFormat(intlName("mr")).format(2)).toBe("२");
+    expect(new Intl.NumberFormat(intlName("ur-IN")).format(2)).toBe("۲");
+  });
+});
+
+describe("hasIntlData", () => {
+  it.each([
+    ["en-US", true],
+    ["zh-Hant", true],
+    ["fa-IR-u-ca-persian", true],
+    ["bn-u-ca-gregory", true],
+    ["x-custom", false],
+    ["e", false],
+    ["", false],
+    ["en_US", false],
+  ])("should be whether Intl has data for %s", (name, expected) => {
+    expect(hasIntlData(name)).toBe(expected);
+  });
+});
+
+describe("decimalsOf", () => {
+  it.each([
+    ["fr-CH", "1.5", "1,5"],
+    ["en-ZA", "1.5", "1,5"],
+    ["en-ZA", "12\u00a0345.25", "12\u00a0345,25"],
+    ["fr-CH", "1:30:30.5", "1:30:30,5"],
+    ["fr-CH", "12'345.25 h 3.0.1", "12'345,25 h 3,0,1"],
+    ["fr-ch-u-nu-latn", "0.5", "0,5"],
+    ["fr-CH", "a.b 1. .5", "a.b 1. .5"],
+    ["fr", "1.5", "1.5"],
+    ["fr-CHX", "1.5", "1.5"],
+    ["de-CH", "1.5", "1.5"],
+    ["en", "1.5", "1.5"],
+  ])("should write %s's %s as %s", (name, text, expected) => {
+    expect(decimalsOf(name, text)).toBe(expected);
   });
 });

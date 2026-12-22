@@ -190,6 +190,7 @@ export default defineConfig({
     "src/addons/*/index.ts",
     "src/helpers/index.ts",
     "src/recurrence/*.ts",
+    "src/duration/*.ts",
   ],
   // NOTE: Class names are kept (`constructor.name` is `"Yuga"` rather than a letter), the minifier
   // renames everything else.

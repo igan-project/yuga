@@ -1,7 +1,7 @@
 import { defineAddon, type yuga, type Addon } from "yugajs";
 import { isYuga } from "../../internal.js";
 import type { Settings } from "../../utils.js";
-import { intlName } from "./intl-name.js";
+import { hasIntlData } from "./intl-name.js";
 import { packs } from "./packs.js";
 import { en, lazy, locale, locales as registry } from "./registry.js";
 
@@ -262,7 +262,7 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
             // @ts-expect-error `noPropertyAccessFromIndexSignature` asks for one.
             process.env.NODE_ENV !== "production" &&
             !isWarned &&
-            intlName(name) === name
+            hasIntlData(name)
           ) {
             // NOTE: Taken apart so the bundle has no `console.` call, the output test forbids it:
             // this one is the warning itself, not a leftover log.
@@ -278,7 +278,7 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
         return undefined;
       }
 
-      if (intlName(name) !== name) return undefined;
+      if (!hasIntlData(name)) return undefined;
 
       let periods: string[] | undefined;
 
@@ -288,10 +288,24 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
         <yuga.Locale>{
           name,
           meridiem: (hour, _minute, isLowercase) => {
-            const period = (periods ??= ((format) =>
-              [0, 12].map((at) => periodOf(format, new Date(2000, 0, 1, at))))(
-              new Intl.DateTimeFormat(name, { hour: "numeric", hour12: true })
-            ))[hour < 12 ? 0 : 1]!;
+            // NOTE: Apple's data (Safari on macOS) has other day periods than CLDR's for these
+            // languages (Hebrew's "לפ׳", Hindi's and Urdu's "सुबह" and "صبح", no dots in Dutch,
+            // Norwegian and Greek, Pashto's "AM" and "PM"), they are the CLDR ones everywhere.
+            const lang = name.split("-")[0]!;
+            const period = (periods ??= /^(he|hi|ur)$/.test(lang)
+              ? ["AM", "PM"]
+              : lang === "ps"
+                ? ["غ.م.", "غ.و."]
+                : /^(nl|nb|no)$/.test(lang)
+                  ? ["a.m.", "p.m."]
+                  : lang === "el"
+                    ? ["π.μ.", "μ.μ."]
+                    : ((format) => [9, 15].map((at) => periodOf(format, new Date(2000, 0, 1, at))))(
+                        new Intl.DateTimeFormat(name, {
+                          hour: "numeric",
+                          hour12: true,
+                        })
+                      ))[hour < 12 ? 0 : 1]!;
 
             return isLowercase ? period.toLowerCase() : period.toUpperCase();
           },

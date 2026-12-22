@@ -291,3 +291,21 @@ describe("formats on a prototype", () => {
     expect(yuga(reference).calendar("2020-01-01", formats)).toBe("proto");
   });
 });
+
+// NOTE: Safari on macOS has Apple's data, these are CLDR's text, the same in every engine (#444).
+const words = (name: string) =>
+  [-1, 0, 1].map((offset) =>
+    yuga("2024-05-16T09:00:00")
+      .locale(name)
+      .calendar(yuga("2024-05-16T09:00:00").add(-offset, "day"))
+  );
+
+describe("the day words the same in every engine (#444)", () => {
+  it("should write Swedish's day words apart", () => {
+    expect(words("sv")).toEqual(["I går 09:00", "I dag 09:00", "I morgon 09:00"]);
+  });
+
+  it("should write Hindi's tomorrow as कल", () => {
+    expect(words("hi")).toEqual(["कल 9:00 AM", "आज 9:00 AM", "कल 9:00 AM"]);
+  });
+});

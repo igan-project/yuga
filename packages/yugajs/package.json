@@ -59,6 +59,10 @@
       "types": "./dist/addons/*/index.d.ts",
       "default": "./dist/addons/*/index.js"
     },
+    "./duration/*": {
+      "types": "./dist/duration/*.d.ts",
+      "default": "./dist/duration/*.js"
+    },
     "./recurrence/*": {
       "types": "./dist/recurrence/*.d.ts",
       "default": "./dist/recurrence/*.js"

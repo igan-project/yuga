@@ -21,6 +21,7 @@
     "**/reports",
     "**/.stryker-tmp",
     "**/test-results",
-    "packages/yugajs/src/recurrence"
+    "packages/yugajs/src/recurrence",
+    "packages/yugajs/src/duration"
   ]
 }

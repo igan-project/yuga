@@ -32,14 +32,15 @@ declare module "yugajs" {
 
     /**
      * What `yuga.locale(name, partial)` takes to merge over the locale of that name: any part of a
-     * locale (`recurrence`, the word packs of `yugajs/recurrence/*`), `weekStart` and `yearStart`
-     * typed as in `LocaleInput`.
+     * locale (`recurrence`, the word packs of `yugajs/recurrence/*` and `yugajs/duration/*`),
+     * `weekStart` and `yearStart` typed as in `LocaleInput`.
      */
     export type LocalePartial<
       W extends number = number,
       Y extends number = number,
       Ids extends string = never,
-    > = Partial<Locale<Ids>> & Pick<Partial<LocaleInput<W, Y, Ids>>, "weekStart" | "yearStart">;
+    > = Omit<Partial<Locale<Ids>>, "weekStart" | "yearStart"> &
+      Pick<Partial<LocaleInput<W, Y, Ids>>, "weekStart" | "yearStart">;
 
     /**
      * A locale, the same shape as Day.js's locale objects (the parts `format` uses).
