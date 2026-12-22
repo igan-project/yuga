@@ -386,7 +386,12 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
       try {
         const likely = new Intl.Locale(tag).maximize();
         const pieces = likely.baseName.split("-");
+        // NOTE: The language and region (`de-AT`, `ar-EG`, `zh-TW`) of the same locale names the pack of
+        // a region, the chain below ends in the language.
+        const short = `${pieces[0]}-${pieces.at(-1)}`;
 
+        if (pieces.length > 2 && new Intl.Locale(short).maximize().script === likely.script)
+          names.push(short.replace(/^nb\b/, "no"));
         // NOTE: The language alone is the pack of its own script only: `az-Cyrl` isn't Latin
         // Azerbaijani's, `pa-Arab` isn't the default script of `pa`.
         for (; pieces.length; pieces.pop())
