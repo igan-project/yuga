@@ -1096,6 +1096,7 @@ describe("Range packs", () => {
     return yuga.interval(yuga.utc(start), yuga.utc(end)).locale(name).formatRange(styles[style]);
   };
 
+  // cspell:disable
   // prettier-ignore
   const cases: [tag: string, style: string, pair: string, text: string][] = [
     ["ak", "default", "sameDayPm", "15, Kɔtɔnimma, 2024"],
@@ -1301,6 +1302,7 @@ describe("Range packs", () => {
     ["zh-SG", "dt-long-short", "sameMonth", "2024年5月15日 上午10:00至2024年5月17日 下午12:00"],
     ["zh-SG", "default", "sameDayPm", "2024年5月15日"],
   ];
+  // cspell:enable
 
   it.each(cases)(
     "should write %s's %s range of %s as CLDR does with its pack",
@@ -1315,11 +1317,16 @@ describe("Range packs", () => {
 
     expect(tags).toHaveLength(84);
 
-    for (const tag of tags) {
-      const { range } = <yugaType.RangePack>(await loaders[tag]!()).default;
+    const empty = (
+      await Promise.all(
+        tags.map(async (tag) => [
+          tag,
+          Object.keys((<yugaType.RangePack>(await loaders[tag]!()).default).range).length,
+        ])
+      )
+    ).filter(([, count]) => count === 0);
 
-      expect(Object.keys(range).length, tag).toBeGreaterThan(0);
-    }
+    expect(empty).toEqual([]);
   });
 
   it("should not add a pack's text to ranges of other fields or to the day periods asked for", async () => {
