@@ -3,13 +3,13 @@ import { type yuga } from "yugajs";
 export default <yuga.RecurrencePack>{
   recurrence: {
     every: {
-      y: { one: "kóžde lěto", other: "kóždych {unit}" },
+      y: { 1: "kóžde lěto", other: "kóždych {unit}" },
       M: { one: "kóždy {unit}", other: "kóždych {unit}" },
       w: { one: "kóždy {unit}", other: "kóždych {unit}" },
       d: { one: "kóždy {unit}", other: "kóždych {unit}" },
-      h: { one: "kóždu hodźinu", other: "kóždych {unit}" },
-      m: { one: "kóždu minutu", other: "kóždych {unit}" },
-      s: { one: "kóždu sekundu", other: "kóždych {unit}" },
+      h: { 1: "kóždu hodźinu", other: "kóždych {unit}" },
+      m: { 1: "kóždu minutu", other: "kóždych {unit}" },
+      s: { 1: "kóždu sekundu", other: "kóždych {unit}" },
     },
     weekday: "w wšědne dny",
     on: "{days}",

@@ -3,13 +3,13 @@ import { type yuga } from "yugajs";
 export default <yuga.RecurrencePack>{
   recurrence: {
     every: {
-      y: { one: "a h-uile bliadhna", other: "a h-uile {unit}" },
-      M: { one: "a h-uile mìos", other: "a h-uile {unit}" },
-      w: { one: "a h-uile seachdain", other: "a h-uile {unit}" },
-      d: { one: "a h-uile latha", other: "a h-uile {unit}" },
-      h: { one: "a h-uile uair a thìde", other: "a h-uile {unit}" },
-      m: { one: "a h-uile mionaid", other: "a h-uile {unit}" },
-      s: { one: "a h-uile diog", other: "a h-uile {unit}" },
+      y: { 1: "a h-uile bliadhna", other: "a h-uile {unit}" },
+      M: { 1: "a h-uile mìos", other: "a h-uile {unit}" },
+      w: { 1: "a h-uile seachdain", other: "a h-uile {unit}" },
+      d: { 1: "a h-uile latha", other: "a h-uile {unit}" },
+      h: { 1: "a h-uile uair a thìde", other: "a h-uile {unit}" },
+      m: { 1: "a h-uile mionaid", other: "a h-uile {unit}" },
+      s: { 1: "a h-uile diog", other: "a h-uile {unit}" },
     },
     weekday: "a h-uile latha-obrach",
     on: "{days}",
@@ -35,8 +35,8 @@ export default <yuga.RecurrencePack>{
     last: "mu dheireadh",
     toLast: { 2: "dàrna mu dheireadh", other: "{ordinal} on deireadh" },
     weekStart: "(tòisichidh an t-seachdain {day})",
-    extraDates: { one: "le {n} cheann-latha a bharrachd", other: "le {n} cinn-latha a bharrachd" },
-    exceptDates: { one: "às aonais {n} cheann-latha", other: "às aonais {n} cinn-latha" },
+    extraDates: { 1: "le {n} cheann-latha a bharrachd", other: "le {n} cinn-latha a bharrachd" },
+    exceptDates: { 1: "às aonais {n} cheann-latha", other: "às aonais {n} cinn-latha" },
     and: "",
     onDays: [
       "Didòmhnaich",

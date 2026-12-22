@@ -89,9 +89,10 @@ declare module "yugajs" {
       skipForward: string;
       /**
        * The times (`"at 9:30 AM and 10:30 AM UTC"`), `{times}`, with the zone's name when the rule
-       * has one.
+       * has one. A table is keyed by the first hour as it is written (`"1"`, `"13"`), for the
+       * languages whose word depends on it (Spanish "a la 1:00", "a las 2:00").
        */
-      at: string;
+      at: RecurrencePattern;
       /**
        * The minutes of a rule with no hours (`"at minute 15"`), `{minutes}`.
        */

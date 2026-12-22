@@ -3,13 +3,13 @@ import { type yuga } from "yugajs";
 export default <yuga.RecurrencePack>{
   recurrence: {
     every: {
-      y: { one: "kužde lěto", other: "kuždych {unit}" },
+      y: { 1: "kužde lěto", other: "kuždych {unit}" },
       M: { one: "kuždy {unit}", other: "kuždych {unit}" },
       w: { one: "kuždy {unit}", other: "kuždych {unit}" },
       d: { one: "kuždy {unit}", other: "kuždych {unit}" },
-      h: { one: "kuždu góźinu", other: "kuždych {unit}" },
-      m: { one: "kuždu minutu", other: "kuždych {unit}" },
-      s: { one: "kuždu sekundu", other: "kuždych {unit}" },
+      h: { 1: "kuždu góźinu", other: "kuždych {unit}" },
+      m: { 1: "kuždu minutu", other: "kuždych {unit}" },
+      s: { 1: "kuždu sekundu", other: "kuždych {unit}" },
     },
     weekday: "w source dny",
     on: "{days}",
@@ -37,7 +37,10 @@ export default <yuga.RecurrencePack>{
       5: "w slědny pětk",
       6: "w slědnu sobotu",
     },
-    toLast: { 2: { D: "pśedslědny", other: "{ordinal} wót kóńca" }, other: "{ordinal} wót kóńca" },
+    toLast: {
+      2: { D: "pśedslědny", other: "{ordinal} wót kóńca" },
+      other: "{ordinal} wót kóńca",
+    },
     weekStart: "tyźeń zachopijo se {day}",
     extraDates: "pśidatne datumy: {n}",
     exceptDates: "wuwześe datumy: {n}",

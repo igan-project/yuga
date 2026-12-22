@@ -176,6 +176,17 @@ const intlUnits: Record<string, Intl.RelativeTimeFormatUnit> = {
   y: "year",
 };
 
+// NOTE: The long units of CLDR's root locale, what a locale with no unit data writes.
+const rootSymbols: Record<string, string> = {
+  second: "s",
+  minute: "min",
+  hour: "h",
+  day: "d",
+  week: "w",
+  month: "m",
+  year: "y",
+};
+
 // NOTE: perf, building `Intl` formatters is slow, they're built on first use and cached.
 // NOTE: Bounded by the names of the registered locales (the `locales` addon builds at most 512 out of `Intl`).
 const cache: Record<string, Intl.RelativeTimeFormat | Intl.NumberFormat | string> =
@@ -276,18 +287,28 @@ const wordsOf = (
         : text;
   }
 
-  const id = `n ${name} ${unit}`;
-  const format = <Intl.NumberFormat>(cache[id] ??= new Intl.NumberFormat(name, {
-    style: "unit",
-    unit,
-    unitDisplay: "long",
-  }));
+  const numberOf = (tag: string) => <Intl.NumberFormat>(cache[`n ${tag} ${unit}`] ??=
+      new Intl.NumberFormat(tag, {
+        style: "unit",
+        unit,
+        unitDisplay: "long",
+      }));
+  const format = numberOf(name);
   const parts = format.formatToParts(amount);
   // NOTE: Apple's data (Safari on macOS) differs from CLDR's (Chromium, Firefox, Node.js) in the
   // space before the unit: Japanese and Traditional Chinese have one in CLDR ("2 か月"), Apple has
   // none, Turkish has a plain one, Apple's is a narrow no-break space.
   // NOTE: Older data (WebKit on Linux) puts Hebrew's unit before the number ("יום 1").
-  const unitText = fix(parts.find(({ type }) => type === "unit")!.value);
+  const unitPart = (own: Intl.NumberFormat) =>
+    fix(own.formatToParts(amount).find(({ type }) => type === "unit")!.value);
+  let unitText = unitPart(format);
+
+  // NOTE: A locale with no unit data (`az-Cyrl`, `pa-Arab`) has CLDR root's symbols ("2 w"), the same
+  // in every engine: the words of its language are used (the number keeps the locale's digits).
+  if (unitText === rootSymbols[unit] && name.includes("-")) {
+    unitText = unitPart(numberOf(name.split("-")[0]!));
+  }
+
   const number = parts
     .filter(({ type }) => type !== "unit")
     .map((part) => part.value)

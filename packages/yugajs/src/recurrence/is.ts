@@ -3,13 +3,13 @@ import { type yuga } from "yugajs";
 export default <yuga.RecurrencePack>{
   recurrence: {
     every: {
-      y: { one: "árlega", other: "á {n} ára fresti" },
-      M: { one: "mánaðarlega", other: "á {n} mánaða fresti" },
-      w: { one: "vikulega", other: "á {n} vikna fresti" },
-      d: { one: "daglega", other: "á {n} daga fresti" },
-      h: { one: "á klukkustundar fresti", other: "á {n} klukkustunda fresti" },
-      m: { one: "á mínútu fresti", other: "á {n} mínútna fresti" },
-      s: { one: "á sekúndu fresti", other: "á {n} sekúndna fresti" },
+      y: { 1: "árlega", other: "á {n} ára fresti" },
+      M: { 1: "mánaðarlega", other: "á {n} mánaða fresti" },
+      w: { 1: "vikulega", other: "á {n} vikna fresti" },
+      d: { 1: "daglega", other: "á {n} daga fresti" },
+      h: { 1: "á klukkustundar fresti", other: "á {n} klukkustunda fresti" },
+      m: { 1: "á mínútu fresti", other: "á {n} mínútna fresti" },
+      s: { 1: "á sekúndu fresti", other: "á {n} sekúndna fresti" },
     },
     weekday: "á virkum dögum",
     on: "á {days}",
@@ -30,8 +30,14 @@ export default <yuga.RecurrencePack>{
     last: "síðasta",
     toLast: { 2: "næstsíðasta", other: "{ordinal} síðasta" },
     weekStart: "(vikan byrjar á {day})",
-    extraDates: { one: "með {n} aukadagsetningu", other: "með {n} aukadagsetningum" },
-    exceptDates: { one: "með {n} undantekningu", other: "með {n} undantekningum" },
+    extraDates: {
+      one: "með {n} aukadagsetningu",
+      other: "með {n} aukadagsetningum",
+    },
+    exceptDates: {
+      one: "með {n} undantekningu",
+      other: "með {n} undantekningum",
+    },
     and: "",
     ordinal: "{n}.",
     onDays: [

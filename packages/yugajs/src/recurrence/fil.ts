@@ -3,13 +3,13 @@ import { type yuga } from "yugajs";
 export default <yuga.RecurrencePack>{
   recurrence: {
     every: {
-      y: { one: "taon-taon", other: "bawat {unit}" },
-      M: { one: "buwan-buwan", other: "bawat {unit}" },
-      w: { one: "linggo-linggo", other: "bawat {unit}" },
-      d: { one: "araw-araw", other: "bawat {unit}" },
-      h: { one: "oras-oras", other: "bawat {unit}" },
-      m: { one: "bawat minuto", other: "bawat {unit}" },
-      s: { one: "bawat segundo", other: "bawat {unit}" },
+      y: { 1: "taon-taon", other: "bawat {unit}" },
+      M: { 1: "buwan-buwan", other: "bawat {unit}" },
+      w: { 1: "linggo-linggo", other: "bawat {unit}" },
+      d: { 1: "araw-araw", other: "bawat {unit}" },
+      h: { 1: "oras-oras", other: "bawat {unit}" },
+      m: { 1: "bawat minuto", other: "bawat {unit}" },
+      s: { 1: "bawat segundo", other: "bawat {unit}" },
     },
     weekday: "tuwing araw ng trabaho",
     on: "tuwing {days}",

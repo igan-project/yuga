@@ -3,13 +3,41 @@ import { type yuga } from "yugajs";
 export default <yuga.RecurrencePack>{
   recurrence: {
     every: {
-      y: { one: "katru gadu", other: "ik pēc {n} gadiem" },
-      M: { one: "katru mēnesi", other: "ik pēc {n} mēnešiem" },
-      w: { one: "katru nedēļu", other: "ik pēc {n} nedēļām" },
-      d: { one: "katru dienu", other: "ik pēc {n} dienām" },
-      h: { one: "katru stundu", other: "ik pēc {n} stundām" },
-      m: { one: "katru minūti", other: "ik pēc {n} minūtēm" },
-      s: { one: "katru sekundi", other: "ik pēc {n} sekundēm" },
+      y: {
+        1: "katru gadu",
+        one: "ik pēc {n} gada",
+        other: "ik pēc {n} gadiem",
+      },
+      M: {
+        1: "katru mēnesi",
+        one: "ik pēc {n} mēneša",
+        other: "ik pēc {n} mēnešiem",
+      },
+      w: {
+        1: "katru nedēļu",
+        one: "ik pēc {n} nedēļas",
+        other: "ik pēc {n} nedēļām",
+      },
+      d: {
+        1: "katru dienu",
+        one: "ik pēc {n} dienas",
+        other: "ik pēc {n} dienām",
+      },
+      h: {
+        1: "katru stundu",
+        one: "ik pēc {n} stundas",
+        other: "ik pēc {n} stundām",
+      },
+      m: {
+        1: "katru minūti",
+        one: "ik pēc {n} minūtes",
+        other: "ik pēc {n} minūtēm",
+      },
+      s: {
+        1: "katru sekundi",
+        one: "ik pēc {n} sekundes",
+        other: "ik pēc {n} sekundēm",
+      },
     },
     weekday: "katru darbdienu",
     on: "{days}",
@@ -30,7 +58,10 @@ export default <yuga.RecurrencePack>{
     last: "pēdējā",
     toLast: { 2: "priekšpēdējā", other: "{n}. no beigām" },
     weekStart: "nedēļa sākas {day}",
-    extraDates: { one: "ar {n} papildu datumu", other: "ar {n} papildu datumiem" },
+    extraDates: {
+      one: "ar {n} papildu datumu",
+      other: "ar {n} papildu datumiem",
+    },
     exceptDates: { one: "izņemot {n} datumu", other: "izņemot {n} datumus" },
     and: "",
     ordinal: "{n}.",

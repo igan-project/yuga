@@ -3,13 +3,48 @@ import { type yuga } from "yugajs";
 export default <yuga.RecurrencePack>{
   recurrence: {
     every: {
-      y: { one: "kasmet", few: "kas {n} metus", other: "kas {n} metų" },
-      M: { one: "kas mėnesį", few: "kas {n} mėnesius", other: "kas {n} mėnesių" },
-      w: { one: "kas savaitę", few: "kas {n} savaites", other: "kas {n} savaičių" },
-      d: { one: "kasdien", few: "kas {n} dienas", other: "kas {n} dienų" },
-      h: { one: "kas valandą", few: "kas {n} valandas", other: "kas {n} valandų" },
-      m: { one: "kas minutę", few: "kas {n} minutes", other: "kas {n} minučių" },
-      s: { one: "kas sekundę", few: "kas {n} sekundes", other: "kas {n} sekundžių" },
+      y: {
+        1: "kasmet",
+        one: "kas {n} metus",
+        few: "kas {n} metus",
+        other: "kas {n} metų",
+      },
+      M: {
+        1: "kas mėnesį",
+        one: "kas {n} mėnesį",
+        few: "kas {n} mėnesius",
+        other: "kas {n} mėnesių",
+      },
+      w: {
+        1: "kas savaitę",
+        one: "kas {n} savaitę",
+        few: "kas {n} savaites",
+        other: "kas {n} savaičių",
+      },
+      d: {
+        1: "kasdien",
+        one: "kas {n} dieną",
+        few: "kas {n} dienas",
+        other: "kas {n} dienų",
+      },
+      h: {
+        1: "kas valandą",
+        one: "kas {n} valandą",
+        few: "kas {n} valandas",
+        other: "kas {n} valandų",
+      },
+      m: {
+        1: "kas minutę",
+        one: "kas {n} minutę",
+        few: "kas {n} minutes",
+        other: "kas {n} minučių",
+      },
+      s: {
+        1: "kas sekundę",
+        one: "kas {n} sekundę",
+        few: "kas {n} sekundes",
+        other: "kas {n} sekundžių",
+      },
     },
     weekday: "kiekvieną darbo dieną",
     on: "{days}",
@@ -28,7 +63,10 @@ export default <yuga.RecurrencePack>{
     count: { one: "{n} kartą", few: "{n} kartus", other: "{n} kartų" },
     nth: "{ordinal} {day}",
     last: { D: "paskutinę", other: "paskutinį" },
-    toLast: { 2: { D: "priešpaskutinę", other: "priešpaskutinį" }, other: "{n}-ą nuo galo" },
+    toLast: {
+      2: { D: "priešpaskutinę", other: "priešpaskutinį" },
+      other: "{n}-ą nuo galo",
+    },
     weekStart: "savaitė prasideda {day}",
     extraDates: {
       one: "su {n} papildoma data",
