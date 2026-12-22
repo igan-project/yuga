@@ -1,3 +1,4 @@
+// cspell:ignore tháng
 import { format as formatAddon } from "@/addons/format/index.js";
 import { locales as localesAddon } from "@/addons/locales/index.js";
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";

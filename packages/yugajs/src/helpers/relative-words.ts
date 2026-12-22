@@ -295,7 +295,7 @@ const wordsOf = (
 
   // NOTE: Hebrew's singular and dual forms of a year have no number in Apple's data ("שנה",
   // "שנתיים"), CLDR's have one ("1 שנה", "2 שנים": the plural's text, the same as for 3). The duals of
-  // the other units have none in CLDR either ("יומיים"), they stay, and older data (WebKit on Linux)
+  // the other units have none in CLDR either ("two days"), they stay, and older data (WebKit on Linux)
   // puts the unit first, with the number after it.
   if (
     /^he\b/i.test(name) &&
