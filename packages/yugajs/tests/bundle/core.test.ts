@@ -94,8 +94,12 @@ describe("One copy of core", () => {
         file !== "dist/addons/index.js" &&
         !file.startsWith("dist/recurrence/") &&
         !file.startsWith("dist/duration/") &&
-        // NOTE: The map of an addon's word packs is imported lazily by the addon, `import(\`./packs-<hash>.js\`)`.
-        !scripts.some((own) => read(own).includes(`import(\`./${file.slice(5)}\`)`))
+        !file.startsWith("dist/range/") &&
+        // NOTE: The map of an addon's word packs is imported lazily by the addon, `import(\`./packs-<hash>.js\`)`
+        // (`../../` from an addon's own directory).
+        !scripts.some((own) =>
+          [`./`, `../../`].some((path) => read(own).includes(`import(\`${path}${file.slice(5)}\`)`))
+        )
     );
 
     expect(chunks.length).toBeGreaterThan(0);

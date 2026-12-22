@@ -72,16 +72,17 @@ declare module "yugajs" {
               isLocal: true
             ): string | null;
             /**
-             * Loads the word packs of a language for the addons that have them
-             * (`yugajs/recurrence/*` of `recurrence`, a rule's `humanize()`), as chunks of their
-             * own that a bundler splits out, and merges each over the locale of the tag
+             * Loads the packs of a language for the addons that have them (`yugajs/recurrence/*` of
+             * `recurrence`, a rule's `humanize()`, and `yugajs/range/*` of `interval`, the text of
+             * `formatRange()` that Safari writes differently), as chunks of their own that a
+             * bundler splits out, and merges each over the locale of the tag
              * (`yuga.locale("fr-CA")` has the French pack after `await yuga.locale.load("fr-CA")`)
              * and over the locale of the pack's language (`fr`).
              *
-             * The pack is looked up by BCP 47 truncation of the tag with its likely script and
-             * region added (`zh-TW` is `zh-Hant-TW`, then `zh-Hant`, then `zh`; `fr-CA` is
-             * `fr-Latn-CA`, then `fr`), `nb` is `no`. A tag with no pack, English included, or an
-             * invalid one, loads nothing and resolves: packs only make the text of a locale more
+             * The pack is looked up by the tag itself (`en-GB`), then by BCP 47 truncation of the
+             * tag with its likely script and region added (`zh-TW` is `zh-Hant-TW`, then `zh-Hant`,
+             * then `zh`; `fr-CA` is `fr-Latn-CA`, then `fr`), `nb` is `no`. A tag with no pack, or
+             * an invalid one, loads nothing and resolves: packs only make the text of a locale more
              * natural, everything works without them. A chunk that fails to download rejects.
              */
             load(tag: string): Promise<void>;
@@ -384,8 +385,12 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
       const names: string[] = [];
 
       try {
-        const likely = new Intl.Locale(tag).maximize();
+        const own = new Intl.Locale(tag);
+        const likely = own.maximize();
         const pieces = likely.baseName.split("-");
+
+        // NOTE: A pack of the tag itself (`en-AU`, `zh-TW`) is the first one, its language's the last.
+        names.push(own.baseName.replace(/^nb\b/, "no"));
 
         // NOTE: The language alone is the pack of its own script only: `az-Cyrl` isn't Latin
         // Azerbaijani's, `pa-Arab` isn't the default script of `pa`.

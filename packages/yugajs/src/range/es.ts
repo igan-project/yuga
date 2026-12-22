@@ -1,0 +1,15 @@
+import { type yuga } from "yugajs";
+
+export default <yuga.RangePack>{
+  range: {
+    "fulld:minute0>hour1": { " – ": "–" },
+    "long:day0>day1": { " – ": "–" },
+    "longd:minute0>hour1": { " – ": "–" },
+    "medium:day0>day1": { " – ": "–" },
+    "mediumd:minute0>hour1": { " – ": "–" },
+    "o:day0>day1": { " – ": "–" },
+    "od:minute0>hour1": { " – ": "–" },
+    "shortd:minute0>hour1": { " – ": "–" },
+    "td:minute0>hour1": { " – ": "–" },
+  },
+};

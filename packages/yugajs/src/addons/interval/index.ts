@@ -4,6 +4,7 @@ import { diff } from "yugajs/addons/diff";
 import { duration } from "yugajs/addons/duration";
 import { format as formatAddon } from "yugajs/addons/format";
 import { intlName } from "../locales/intl-name.js";
+import { registerPacks } from "../locales/packs.js";
 
 declare module "yugajs" {
   export namespace yuga {
@@ -191,6 +192,13 @@ declare module "yugajs" {
        * which writes the parts both ends share once ("May 15 – 17, 2024", "15–17 mai 2024"). `{
        * dateStyle: "medium" }` by default, `"Invalid Interval"` when invalid.
        *
+       * The engine's own data is CLDR's in Chromium, Firefox and Node.js, and differs in Safari
+       * (`"May 15, 2024 at 10:00 AM"` for `"May 15, 2024, 10:00 AM"`, German's missing `Uhr`,
+       * Russian's em dash). A pack of the language (`import de from "yugajs/range/de";
+       * yuga.locale("de", de)`, or `await yuga.locale.load("de")`) writes CLDR's text in every
+       * engine; without one the text is the engine's own, in every locale. Arabic's no-break spaces
+       * are plain ones either way.
+       *
        * NOTE: A custom locale whose name isn't a BCP 47 tag formats in English. Invalid options
        * (`Intl` throws) are the default ones. Dates ICU can't write in the calendar (Chinese ones
        * past the year 80,000) are Gregorian. A registered custom calendar
@@ -201,12 +209,38 @@ declare module "yugajs" {
     }
 
     /**
+     * The text of a range the engine writes differently from CLDR (Safari's data), keyed by where
+     * it is: `"medium:year0>hour0"` is the literal between a year of the start (`0`, the end is
+     * `1`, a part both share `2`) and an hour, in a `dateStyle` of `medium` (`t` when only a
+     * `timeStyle` is given, `o` for fields; a `d` after it when both ends are on the same day).
+     * Each key has the engine's text and CLDR's for it, `{ " at ": ", " }`. `dayPeriod` has the
+     * same for the day periods.
+     */
+    export type RangeRules = { [slot: string]: { [engine: string]: string } };
+
+    /**
+     * What a range pack (`yugajs/range/en`) holds: CLDR's text of the ranges `formatRange` writes,
+     * where the engine's own data differs. A partial locale to register under the language's name
+     * (`yuga.locale("en", en)`), or loaded with `yuga.locale.load("en")`.
+     */
+    export interface RangePack {
+      range: RangeRules;
+    }
+
+    /**
      * What the interval addon adds to the types of a factory that has it (and the duration addon it
      * installs): with the recurrence addon too, a rule of that factory has `intervals()` and takes
      * an interval in `between()`.
      */
     export interface AddonKinds<Ids extends string> {
       interval: {
+        Locale: {
+          /**
+           * The text of `interval.formatRange()` in CLDR's words, from a pack (`yugajs/range/en`);
+           * without it, the engine's own.
+           */
+          range?: RangeRules;
+        };
         Factory: {
           /**
            * An interval, the time from a start up to an end (half-open: it contains its start but
@@ -979,7 +1013,13 @@ class Interval {
     }
 
     try {
-      return format.formatRange(this.start.$e, this.end.$e);
+      return write(
+        format,
+        this.start.$e,
+        this.end.$e,
+        factory.locales[this.start.$l]?.range,
+        /^ar(-|$)/.test(this.start.$l)
+      );
     } catch {
       // NOTE: ICU can't write the dates of some calendars far from now (Chinese ones past the year
       // 80,000), the Gregorian calendar can, and the ends formatted apart are the last resort.
@@ -999,6 +1039,60 @@ class Interval {
 }
 
 const invalid = "Invalid Interval";
+
+/**
+ * The text of a range: the engine's own, with the literals and day periods a range pack (`range`)
+ * has CLDR's for written as it has them. Arabic's no-break spaces (Apple's, CLDR's are plain) are
+ * plain with or without a pack.
+ *
+ * NOTE: A pack's literals are read from `formatRangeToParts` (the only call that reads it), the
+ * text between two parts is keyed by the parts around it and the style (see `RangeRules`).
+ */
+const write = (
+  format: Intl.DateTimeFormat,
+  start: number,
+  end: number,
+  rules: yugaType.RangeRules | undefined,
+  arabic: boolean
+): string => {
+  if (!rules) {
+    const text = format.formatRange(start, end);
+
+    return arabic ? text.replaceAll("\u00A0", " ") : text;
+  }
+
+  const { dateStyle, timeStyle, timeZone, calendar } = format.resolvedOptions();
+  const day = new Intl.DateTimeFormat("en", {
+    timeZone,
+    calendar,
+    era: "short",
+    year: "numeric",
+    month: "numeric",
+    day: "numeric",
+  });
+  const scope = `${dateStyle ?? (timeStyle ? "t" : "o")}${day.format(start) === day.format(end) ? "d" : ""}`;
+  const replace = (map: { [engine: string]: string } | undefined, text: string) =>
+    map && Object.hasOwn(map, text) ? map[text]! : text;
+  let text = "";
+  let literal = "";
+  let last = "";
+
+  for (const part of format.formatRangeToParts(start, end)) {
+    const value = arabic ? part.value.replaceAll("\u00A0", " ") : part.value;
+
+    if (part.type === "literal") literal += value;
+    else {
+      const next = part.type + ["startRange", "endRange", "shared"].indexOf(part.source);
+
+      text += replace(rules[`${scope}:${last}>${next}`], literal);
+      text += part.type === "dayPeriod" ? replace(rules["dayPeriod"], value) : value;
+      literal = "";
+      last = next;
+    }
+  }
+
+  return text + replace(rules[`${scope}:${last}>`], literal);
+};
 
 /**
  * An end in ISO 8601 with its offset (`2024-05-15T10:20:00.000-04:00`), in the ISO calendar
@@ -1262,6 +1356,8 @@ const wire = (rule: object, factory: Factory): void => {
  */
 export const interval: Addon<undefined, Id> = defineAddon<undefined, Id>(
   (_, __, yuga) => {
+    // NOTE: The range packs of the languages, loaded by `yuga.locale.load(tag)`.
+    registerPacks("range", () => import("./packs.js"));
     yuga.interval = Object.assign(
       (
         start: yugaType.Parsable<Id> | yugaType.IntervalObject<Id>,

@@ -2,7 +2,9 @@ import { expectTypeOf, test } from "vitest";
 import { yuga as base, type yuga as yugaType } from "yugajs";
 import { inputs } from "yugajs/addons/inputs";
 import { interval } from "yugajs/addons/interval";
+import { locales } from "yugajs/addons/locales";
 import { recurrence } from "yugajs/addons/recurrence";
+import en from "yugajs/range/en";
 
 const yuga = base.with(interval);
 
@@ -217,4 +219,17 @@ test("addons/interval types, the quarter is a core unit", () => {
   expectTypeOf(value.isSame(other, "q")).toBeBoolean();
   // @ts-expect-error -- not a unit.
   value.length("fortnight");
+});
+
+// A range pack (`yugajs/range/en`) is a partial locale with the text CLDR has for a range, registered
+// under the language's name or loaded by `yuga.locale.load`.
+test("addons/interval types, range packs", () => {
+  const withLocales = base.with(interval, locales);
+
+  expectTypeOf(en).toEqualTypeOf<yugaType.RangePack>();
+  expectTypeOf(en.range).toEqualTypeOf<yugaType.RangeRules>();
+  expectTypeOf(withLocales.locale("en", en)).toEqualTypeOf<string>();
+  expectTypeOf(withLocales.locale("en", en, true)).toEqualTypeOf<string | null>();
+  expectTypeOf(withLocales.locale.load("en-GB")).toEqualTypeOf<Promise<void>>();
+  expectTypeOf(withLocales.en.range).toEqualTypeOf<yugaType.RangeRules | undefined>();
 });

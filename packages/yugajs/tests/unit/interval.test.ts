@@ -1059,6 +1059,281 @@ describe("Changing", () => {
  */
 const spaces = (text: string) => text.replaceAll(/[\u2009\u202f\u00a0]/g, " ");
 
+/**
+ * The ranges of the same two instants in the same options, the text of CLDR in every engine with
+ * the pack of the language (Safari's own data differs from it, in 85 of the 193 locales measured).
+ */
+describe("Range packs", () => {
+  // NOTE: Every engine writes the same range here (Node.js, Chromium, Firefox and WebKit), from CLDR
+  // 48 with the thin spaces plain. The locales are only loaded with a pack in this describe, so the
+  // others are the engine's own: `load` merges the pack over the locale of the tag and its language.
+  const pairs: Record<string, [string, string]> = {
+    sameDayPm: ["2024-05-15T14:05:00Z", "2024-05-15T16:30:00Z"],
+    sameDayAmPm: ["2024-05-15T09:05:00Z", "2024-05-15T14:30:00Z"],
+    sameMonth: ["2024-05-15T10:00:00Z", "2024-05-17T12:00:00Z"],
+    sameYear: ["2024-05-15T10:00:00Z", "2024-08-03T12:00:00Z"],
+    diffYear: ["2024-12-30T10:00:00Z", "2025-01-02T12:00:00Z"],
+  };
+  const styles: Record<string, Intl.DateTimeFormatOptions | undefined> = {
+    default: undefined,
+    "d-long": { dateStyle: "long" },
+    "d-short": { dateStyle: "short" },
+    "dt-full-short": { dateStyle: "full", timeStyle: "short" },
+    "dt-long-short": { dateStyle: "long", timeStyle: "short" },
+    "dt-medium-short": { dateStyle: "medium", timeStyle: "short" },
+    "dt-medium-medium": { dateStyle: "medium", timeStyle: "medium" },
+    "t-short": { timeStyle: "short" },
+    hm: { hour: "numeric", minute: "2-digit" },
+    mdy: { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" },
+  };
+  // NOTE: The pack is registered over a locale of its own (`de-x-range`, formatted as `de`), the
+  // locales the other tests use stay the engine's own.
+  const written = async (tag: string, style: string, pair: string) => {
+    const [start, end] = pairs[pair]!;
+    const pack = (await (await import("@/addons/interval/packs.js")).default[tag]!()).default;
+    const name = yuga.locale(`${tag}-x-range`, pack, true)!;
+
+    return yuga.interval(yuga.utc(start), yuga.utc(end)).locale(name).formatRange(styles[style]);
+  };
+
+  // prettier-ignore
+  const cases: [tag: string, style: string, pair: string, text: string][] = [
+    ["ar", "d-long", "sameDayPm", "15 مايو 2024"],
+    ["ar", "dt-full-short", "sameDayPm", "الأربعاء، 15 مايو 2024، 2:05–4:30 م"],
+    ["ar", "dt-full-short", "sameMonth", "الأربعاء، 15 مايو 2024 في 10:00 ص – الجمعة، 17 مايو 2024 في 12:00 م"],
+    ["ar", "default", "sameDayPm", "15\u200f/05\u200f/2024"],
+    ["ar-MA", "t-short", "sameMonth", "15\u200f/5\u200f/2024، 10:00 – 17\u200f/5\u200f/2024، 12:00"],
+    ["ar-MA", "dt-full-short", "sameDayPm", "الأربعاء، 15 ماي 2024، 14:05–16:30"],
+    ["ar-MA", "dt-full-short", "sameMonth", "الأربعاء، 15 ماي 2024 في 10:00 – الجمعة، 17 ماي 2024 في 12:00"],
+    ["ar-MA", "default", "sameDayPm", "15\u200f/05\u200f/2024"],
+    ["bg", "t-short", "sameDayPm", "14:05 ч. – 16:30 ч."],
+    ["bg", "dt-full-short", "sameDayPm", "сряда, 15 май 2024 г., 14:05 ч. – 16:30 ч."],
+    ["bg", "dt-long-short", "sameDayPm", "15 май 2024 г., 14:05 ч. – 16:30 ч."],
+    ["bg", "default", "sameDayPm", "15.05.2024 г."],
+    ["ca", "dt-full-short", "sameMonth", "dimecres, 15 de maig del 2024, a les 10:00 – divendres, 17 de maig del 2024, a les 12:00"],
+    ["ca", "dt-long-short", "sameMonth", "15 de maig del 2024, a les 10:00 – 17 de maig del 2024, a les 12:00"],
+    ["ca", "d-long", "sameDayPm", "15 de maig del 2024"],
+    ["da", "default", "sameYear", "15. maj–3. aug. 2024"],
+    ["da", "d-long", "sameYear", "15. maj–3. august 2024"],
+    ["da", "d-short", "sameMonth", "15.05.2024–17.05.2024"],
+    ["da", "default", "sameDayPm", "15. maj 2024"],
+    ["de", "t-short", "sameDayPm", "14:05–16:30 Uhr"],
+    ["de", "dt-full-short", "sameDayPm", "Mittwoch, 15. Mai 2024, 14:05–16:30 Uhr"],
+    ["de", "dt-long-short", "sameDayPm", "15. Mai 2024, 14:05–16:30 Uhr"],
+    ["de", "default", "sameDayPm", "15.05.2024"],
+    ["el", "t-short", "sameDayPm", "2:05–4:30 μ.μ."],
+    ["el", "t-short", "sameMonth", "15/5/2024, 10:00 π.μ. - 17/5/2024, 12:00 μ.μ."],
+    ["el", "dt-full-short", "sameDayPm", "Τετάρτη 15 Μαΐου 2024, 2:05–4:30 μ.μ."],
+    ["el", "default", "sameDayPm", "15 Μαΐ 2024"],
+    ["en", "dt-medium-short", "sameMonth", "May 15, 2024, 10:00 AM – May 17, 2024, 12:00 PM"],
+    ["en", "mdy", "sameMonth", "May 15, 2024, 10:00 AM – May 17, 2024, 12:00 PM"],
+    ["en", "default", "sameDayPm", "May 15, 2024"],
+    ["en-AU", "default", "sameMonth", "15–17 May 2024"],
+    ["en-AU", "d-long", "sameMonth", "15–17 May 2024"],
+    ["en-AU", "mdy", "sameMonth", "15 May 2024, 10:00 am – 17 May 2024, 12:00 pm"],
+    ["en-AU", "default", "sameDayPm", "15 May 2024"],
+    ["en-CA", "default", "sameMonth", "May 15–17, 2024"],
+    ["en-CA", "d-long", "sameMonth", "May 15–17, 2024"],
+    ["en-CA", "t-short", "sameDayPm", "2:05–4:30 p.m."],
+    ["en-CA", "default", "sameDayPm", "May 15, 2024"],
+    ["en-GB", "t-short", "sameDayPm", "14:05–16:30"],
+    ["en-GB", "dt-full-short", "sameDayPm", "Wednesday, 15 May 2024, 14:05–16:30"],
+    ["en-GB", "dt-long-short", "sameDayPm", "15 May 2024, 14:05–16:30"],
+    ["en-GB", "default", "sameDayPm", "15 May 2024"],
+    ["en-IE", "default", "sameMonth", "15–17 May 2024"],
+    ["en-IE", "d-long", "sameMonth", "15–17 May 2024"],
+    ["en-IE", "t-short", "sameDayPm", "14:05–16:30"],
+    ["en-IE", "default", "sameDayPm", "15 May 2024"],
+    ["en-IL", "default", "sameMonth", "15–17 May 2024"],
+    ["en-IL", "d-long", "sameMonth", "15–17 May 2024"],
+    ["en-IL", "t-short", "sameDayPm", "14:05–16:30"],
+    ["en-IL", "default", "sameDayPm", "15 May 2024"],
+    ["en-IN", "default", "sameMonth", "15–17 May 2024"],
+    ["en-IN", "d-long", "sameMonth", "15–17 May 2024"],
+    ["en-IN", "t-short", "sameDayPm", "2:05 – 4:30 pm"],
+    ["en-IN", "default", "sameDayPm", "15 May 2024"],
+    ["en-NZ", "default", "sameMonth", "15–17 May 2024"],
+    ["en-NZ", "d-long", "sameMonth", "15–17 May 2024"],
+    ["en-NZ", "t-short", "sameDayPm", "2:05 – 4:30 pm"],
+    ["en-NZ", "default", "sameDayPm", "15 May 2024"],
+    ["en-SG", "default", "sameMonth", "15–17 May 2024"],
+    ["en-SG", "d-long", "sameMonth", "15–17 May 2024"],
+    ["en-SG", "t-short", "sameDayPm", "2:05 – 4:30 pm"],
+    ["en-SG", "default", "sameDayPm", "15 May 2024"],
+    ["en-TT", "default", "sameMonth", "15–17 May 2024"],
+    ["en-TT", "d-long", "sameMonth", "15–17 May 2024"],
+    ["en-TT", "t-short", "sameDayPm", "2:05 – 4:30 pm"],
+    ["en-TT", "default", "sameDayPm", "15 May 2024"],
+    ["en-ZA", "default", "sameMonth", "15–17 May 2024"],
+    ["en-ZA", "d-long", "sameMonth", "15–17 May 2024"],
+    ["en-ZA", "t-short", "sameDayPm", "14:05–16:30"],
+    ["en-ZA", "default", "sameDayPm", "15 May 2024"],
+    ["es", "default", "sameMonth", "15–17 may 2024"],
+    ["es", "d-long", "sameMonth", "15–17 de mayo de 2024"],
+    ["es", "t-short", "sameDayPm", "14:05–16:30"],
+    ["es", "default", "sameDayPm", "15 may 2024"],
+    ["es-419", "d-long", "sameMonth", "15–17 de mayo de 2024"],
+    ["es-419", "default", "sameDayPm", "15 may 2024"],
+    ["es-AR", "d-long", "sameMonth", "15–17 de mayo de 2024"],
+    ["es-AR", "t-short", "sameDayPm", "2:05–4:30 p. m."],
+    ["es-AR", "dt-full-short", "sameDayPm", "miércoles, 15 de mayo de 2024, 2:05–4:30 p. m."],
+    ["es-AR", "default", "sameDayPm", "15 may 2024"],
+    ["es-CL", "d-long", "sameMonth", "15–17 de mayo de 2024"],
+    ["es-CL", "t-short", "sameDayPm", "2:05–4:30 p. m."],
+    ["es-CL", "t-short", "sameMonth", "15-05-2024, 10:00 a. m. a el 17-05-2024, 12:00 p. m."],
+    ["es-CL", "default", "sameDayPm", "15-05-2024"],
+    ["es-DO", "d-long", "sameMonth", "15–17 de mayo de 2024"],
+    ["es-DO", "default", "sameDayPm", "15 may 2024"],
+    ["es-MX", "default", "sameMonth", "15–17 de may de 2024"],
+    ["es-MX", "d-long", "sameMonth", "15–17 de mayo de 2024"],
+    ["es-MX", "t-short", "sameDayPm", "2:05–4:30 p.m."],
+    ["es-MX", "default", "sameDayPm", "15 may 2024"],
+    ["es-PE", "d-long", "sameMonth", "15–17 de mayo de 2024"],
+    ["es-PE", "default", "sameDayPm", "15 may. 2024"],
+    ["es-PR", "d-long", "sameMonth", "15–17 de mayo de 2024"],
+    ["es-PR", "default", "sameDayPm", "05/15/2024"],
+    ["es-VE", "d-long", "sameMonth", "15–17 de mayo de 2024"],
+    ["es-VE", "default", "sameDayPm", "15 may. 2024"],
+    ["fr", "dt-medium-short", "sameMonth", "15 mai 2024, 10:00 – 17 mai 2024, 12:00"],
+    ["fr", "mdy", "sameMonth", "15 mai 2024, 10:00 – 17 mai 2024, 12:00"],
+    ["fr", "default", "sameDayPm", "15 mai 2024"],
+    ["fr-CA", "t-short", "sameMonth", "2024-05-15 10 h 00 – 2024-05-17 12 h 00"],
+    ["fr-CA", "dt-full-short", "sameMonth", "mercredi 15 mai 2024 à 10 h 00 – vendredi 17 mai 2024 à 12 h 00"],
+    ["fr-CA", "dt-long-short", "sameMonth", "15 mai 2024 à 10 h 00 – 17 mai 2024 à 12 h 00"],
+    ["fr-CA", "default", "sameDayPm", "15 mai 2024"],
+    ["hi-Latn", "t-short", "sameDayAmPm", "9:05 AM – 2:30 PM"],
+    ["hi-Latn", "t-short", "sameMonth", "15/5/2024, 10:00 AM – 17/5/2024, 12:00 PM"],
+    ["hi-Latn", "dt-full-short", "sameDayAmPm", "Budhwaar, 15 May 2024 9:05 AM – 2:30 PM"],
+    ["hi-Latn", "default", "sameDayPm", "15 May, 2024"],
+    ["hr", "d-short", "sameDayPm", "15. 05. 2024."],
+    ["hr", "d-long", "sameDayPm", "15. svibnja 2024."],
+    ["ja", "default", "sameDayPm", "2024/05/15"],
+    ["pl", "dt-full-short", "sameMonth", "środa, 15 maja 2024 10:00 – piątek, 17 maja 2024 12:00"],
+    ["pl", "dt-long-short", "sameMonth", "15 maja 2024 10:00 – 17 maja 2024 12:00"],
+    ["pl", "dt-medium-short", "sameMonth", "15 maj 2024, 10:00 – 17 maj 2024, 12:00"],
+    ["pl", "default", "sameDayPm", "15 maj 2024"],
+    ["pt-AO", "d-long", "sameMonth", "15–17 de maio de 2024"],
+    ["pt-AO", "default", "sameDayPm", "15/05/2024"],
+    ["pt-PT", "d-long", "sameMonth", "15–17 de maio de 2024"],
+    ["pt-PT", "default", "sameDayPm", "15/05/2024"],
+    ["ru", "default", "sameMonth", "15–17 мая 2024 г."],
+    ["ru", "d-long", "sameMonth", "15–17 мая 2024 г."],
+    ["ru", "d-short", "sameMonth", "15.05.2024–17.05.2024"],
+    ["ru", "default", "sameDayPm", "15 мая 2024 г."],
+    ["sk", "default", "sameMonth", "15. 5. 2024 – 17. 5. 2024"],
+    ["sk", "d-short", "sameDayPm", "15. 5. 2024"],
+    ["sk", "d-short", "sameMonth", "15. 5. 2024 – 17. 5. 2024"],
+    ["sk", "default", "sameDayPm", "15. 5. 2024"],
+    ["sv", "dt-full-short", "sameMonth", "onsdag 15 maj 2024 kl. 10:00–fredag 17 maj 2024 kl. 12:00"],
+    ["sv", "dt-long-short", "sameMonth", "15 maj 2024 kl. 10:00–17 maj 2024 kl. 12:00"],
+    ["sv", "default", "sameDayPm", "15 maj 2024"],
+    ["ta", "dt-full-short", "sameMonth", "புதன், 15 மே, 2024 அன்று 10:00 AM – வெள்ளி, 17 மே, 2024 அன்று 12:00 PM"],
+    ["ta", "dt-long-short", "sameMonth", "15 மே, 2024 அன்று 10:00 AM – 17 மே, 2024 அன்று 12:00 PM"],
+    ["ta", "default", "sameDayPm", "15 மே, 2024"],
+    ["te", "d-long", "sameDayPm", "15 మే, 2024"],
+    ["te", "dt-full-short", "sameDayPm", "15, మే 2024, బుధవారం 2:05–4:30 PM"],
+    ["te", "dt-long-short", "sameMonth", "15 మే, 2024 10:00 AMకి – 17 మే, 2024 12:00 PMకి"],
+    ["te", "default", "sameMonth", "15–17 మే, 2024"],
+    ["vi", "default", "sameDayPm", "15 thg 5, 2024"],
+    ["vi", "d-long", "sameDayPm", "15 tháng 5, 2024"],
+    ["vi", "dt-full-short", "sameDayPm", "14:05–16:30 Thứ Tư, 15 tháng 5, 2024"],
+    ["vi", "default", "sameMonth", "15 – 17 thg 5, 2024"],
+    ["zh", "t-short", "sameDayPm", "14:05–16:30"],
+    ["zh", "dt-full-short", "sameDayPm", "2024年5月15日星期三 14:05–16:30"],
+    ["zh", "dt-long-short", "sameDayPm", "2024/5/15 14:05–16:30"],
+    ["zh", "default", "sameDayPm", "2024年5月15日"],
+    ["zh-HK", "t-short", "sameMonth", "15/5/2024 上午10:00 – 17/5/2024 下午12:00"],
+    ["zh-HK", "dt-full-short", "sameMonth", "2024年5月15日 星期三 上午10:00 – 2024年5月17日 星期五 下午12:00"],
+    ["zh-HK", "dt-long-short", "sameMonth", "15/5/2024 上午10:00 – 17/5/2024 下午12:00"],
+    ["zh-HK", "default", "sameDayPm", "2024年5月15日"],
+    ["zh-Hant", "t-short", "sameMonth", "2024/5/15 上午10:00 – 2024/5/17 中午12:00"],
+    ["zh-Hant", "dt-full-short", "sameMonth", "2024年5月15日 星期三 上午10:00 – 2024年5月17日 星期五 中午12:00"],
+    ["zh-Hant", "dt-long-short", "sameMonth", "2024/5/15 上午10:00 – 2024/5/17 中午12:00"],
+    ["zh-Hant", "default", "sameDayPm", "2024年5月15日"],
+    ["zh-MO", "t-short", "sameDayPm", "下午2:05至4:30"],
+    ["zh-MO", "t-short", "sameMonth", "15/5/2024 上午10:00 – 17/5/2024 下午12:00"],
+    ["zh-MO", "dt-full-short", "sameDayPm", "2024年5月15日 星期三 下午2:05至4:30"],
+    ["zh-MO", "default", "sameDayPm", "2024年5月15日"],
+    ["zh-SG", "t-short", "sameMonth", "2024年5月15日 上午10:00至2024年5月17日 下午12:00"],
+    ["zh-SG", "dt-full-short", "sameMonth", "2024年5月15日星期三 上午10:00至2024年5月17日星期五 下午12:00"],
+    ["zh-SG", "dt-long-short", "sameMonth", "2024年5月15日 上午10:00至2024年5月17日 下午12:00"],
+    ["zh-SG", "default", "sameDayPm", "2024年5月15日"],
+  ];
+
+  it.each(cases)(
+    "should write %s's %s range of %s as CLDR does with its pack",
+    async (tag, style, pair, text) => {
+      expect(spaces(await written(tag, style, pair))).toBe(spaces(text));
+    }
+  );
+
+  it("should leave the text of Arabic's day periods and dates with plain spaces", async () => {
+    const text = await written("ar", "t-short", "sameDayPm");
+
+    expect(text).toBe("2:05–4:30 م");
+    expect(text).not.toContain("\u00A0");
+  });
+
+  it("should write a locale's own literals when its pack has none for the range", async () => {
+    // NOTE: English's pack has the connector of medium dates and times, not the one of full dates.
+    expect(spaces(await written("en", "dt-full-short", "sameMonth"))).toBe(
+      "Wednesday, May 15, 2024 at 10:00 AM – Friday, May 17, 2024 at 12:00 PM"
+    );
+  });
+
+  it("should load the pack of the tag itself, its language's when it has none", async () => {
+    await yuga.locale.load("en-GB");
+    await yuga.locale.load("zh-TW");
+
+    const gb = yuga.interval(yuga.utc("2024-05-15T10:00:00Z"), yuga.utc("2024-05-17T12:00:00Z"));
+
+    expect(yuga.locales["en-gb"]?.range).toEqual((await import("@/range/en-GB.js")).default.range);
+    expect(yuga.locales["zh-tw"]?.range).toEqual(
+      (await import("@/range/zh-Hant.js")).default.range
+    );
+    expect(
+      spaces(gb.locale("en-GB").formatRange({ dateStyle: "medium", timeStyle: "short" }))
+    ).toBe("15 May 2024, 10:00 – 17 May 2024, 12:00");
+  });
+
+  it("should apply the rules of a locale registered with an object", () => {
+    const name = yuga.locale(
+      "en-US-x-range",
+      { range: { "td:hour0>minute0": { ":": "." }, dayPeriod: { AM: "morning", PM: "evening" } } },
+      true
+    )!;
+
+    expect(
+      spaces(
+        yuga
+          .interval(yuga.utc("2024-05-15T09:05:00Z"), yuga.utc("2024-05-15T14:30:00Z"))
+          .locale(name)
+          .formatRange({ timeStyle: "short" })
+      )
+    ).toBe("9.05 morning – 2:30 evening");
+  });
+
+  it("should write the engine's own text without a pack, with Arabic's spaces plain", () => {
+    for (const tag of ["de-AT", "fr-CH", "it", "ko", "ar-u-nu-latn", "uk", "tr"]) {
+      const [start, end] = pairs["sameDayAmPm"]!;
+      const expected = new Intl.DateTimeFormat(tag, {
+        timeZone: "UTC",
+        dateStyle: "full",
+        timeStyle: "short",
+      })
+        .formatRange(Date.parse(start), Date.parse(end))
+        .replaceAll(tag.startsWith("ar") ? "\u00A0" : "\uE000", " ");
+
+      expect(
+        yuga
+          .interval(yuga.utc(start), yuga.utc(end))
+          .locale(tag)
+          .formatRange({ dateStyle: "full", timeStyle: "short" })
+      ).toBe(expected);
+    }
+  });
+});
+
 describe("Output", () => {
   const value = newYork("2024-05-15T10:00", "2024-05-17T12:00");
   const invalid = yuga.interval("2024-05-17", "2024-05-15");
@@ -1093,21 +1368,15 @@ describe("Output", () => {
       for (const zone of ["America/New_York", "Asia/Tokyo"]) {
         const local = value.tz(zone).locale(locale);
 
-        expect(local.formatRange()).toBe(
-          new Intl.DateTimeFormat(locale, {
-            timeZone: zone,
-            dateStyle: "medium",
-          }).formatRange(+value.start, +value.end)
-        );
+        // NOTE: Arabic's no-break spaces (Apple's) are plain ones, CLDR's.
+        const own = (format: Intl.DateTimeFormatOptions) =>
+          new Intl.DateTimeFormat(locale, { timeZone: zone, ...format })
+            .formatRange(+value.start, +value.end)
+            .replaceAll(locale.startsWith("ar") ? "\u00A0" : "\uE000", " ");
 
-        for (const option of options) {
-          expect(local.formatRange(option)).toBe(
-            new Intl.DateTimeFormat(locale, {
-              timeZone: zone,
-              ...option,
-            }).formatRange(+value.start, +value.end)
-          );
-        }
+        expect(local.formatRange()).toBe(own({ dateStyle: "medium" }));
+
+        for (const option of options) expect(local.formatRange(option)).toBe(own(option));
       }
     }
 
