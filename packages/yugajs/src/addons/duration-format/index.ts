@@ -2,6 +2,7 @@ import { defineAddon, type yuga as yugaType, type Addon } from "yugajs";
 import { duration } from "yugajs/addons/duration";
 import { locales } from "yugajs/addons/locales";
 import { decimalsOf } from "../locales/decimals.js";
+import { registerPacks } from "../locales/packs.js";
 import { intlName } from "../locales/intl-name.js";
 
 // NOTE: `T` when it is `DurationTrim` words split by spaces or commas, else `DurationTrim` (a wrong
@@ -905,9 +906,16 @@ type Id = "durationFormat" | "duration" | "locales" | "setters";
  * import { durationFormat } from "yugajs/addons/duration-format";
  * const yuga = base.with(durationFormat);
  * ```
+ *
+ * The packs of CLDR's words (`yugajs/duration/de`) make every engine print the same text. They are
+ * opt-in, durations work without them: `await yuga.locale.load("de-AT")` loads the pack of the
+ * language (and region) along with the packs of other addons, or import one and pass it to
+ * `yuga.locale("de", pack)`.
  */
 export const durationFormat: Addon<undefined, Id> = defineAddon<undefined, Id>(
   (_, __, { duration: create }) => {
+    // NOTE: The packs of the languages, loaded by `yuga.locale.load(tag)`.
+    registerPacks("duration", () => import("./packs.js"));
     // NOTE: The prototype of the factory's own duration class (`duration` makes one per factory), the
     // addon doesn't export its class. Nothing is shared with another factory.
     const prototype = <Record<string, unknown>>Object.getPrototypeOf(create());

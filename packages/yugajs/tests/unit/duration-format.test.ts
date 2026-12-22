@@ -3,6 +3,7 @@ import { locales as localesAddon } from "@/addons/locales/index.js";
 import { yuga as core, type yuga as yugaType } from "@/index.js";
 import { build } from "@/addons/duration-format/build.js";
 import { durationFormat } from "@/addons/duration-format/index.js";
+import loaders from "@/addons/duration-format/packs.js";
 import { duration } from "@/addons/duration/index.js";
 import { test } from "@fast-check/vitest";
 import * as fc from "fast-check";
@@ -1408,3 +1409,97 @@ describe("numbers of the same text in every engine", () => {
   });
 });
 // cspell:enable
+
+describe("yuga.locale.load and the duration packs", () => {
+  const input = { years: 2, months: 3, days: 4, hours: 5, minutes: 6, seconds: 7 };
+  const tags = ["de-at", "de-ch", "de", "zh-tw", "zh-hant", "zh", "no", "nb", "es-419", "es"];
+
+  const unload = () => {
+    for (const tag of tags) delete packed.locales[tag];
+  };
+
+  beforeEach(unload);
+  afterEach(unload);
+
+  it.each(["de-AT", "de-Latn-AT", "de-AT-u-ca-gregory"])(
+    "should load the pack of %s and format with it afterwards",
+    async (tag) => {
+      const one = core.with(localesAddon, durationFormat);
+      const pack = packs["../../src/duration/de-AT.ts"]!.default;
+
+      await one.locale.load(tag);
+
+      expect(one.locales["de-at"]).toMatchObject({ duration: expect.any(Function) });
+      expect(one.duration(input).locale("de-AT").toLocaleString({ style: "narrow" })).toBe(
+        "2 J, 3 M, 4 T, 5h, 6 Min. und 7 Sek."
+      );
+      expect(pack.duration).toBeTypeOf("function");
+      expect(one.locales["de-at"]!["duration"]).toBe(pack.duration);
+    }
+  );
+
+  it("should load the pack of the language for a region without its own", async () => {
+    const one = core.with(localesAddon, durationFormat);
+
+    await one.locale.load("de-DE");
+
+    expect(one.locales["de"]!["duration"]).toBe(
+      packs["../../src/duration/de.ts"]!.default.duration
+    );
+    expect(one.duration(input).locale("de").toLocaleString({ style: "narrow" })).toBe(
+      "2 J, 3 M, 4 T, 5h, 6 Min. und 7 Sek."
+    );
+  });
+
+  it("should load the pack of the region and not the one of the language", async () => {
+    const one = core.with(localesAddon, durationFormat);
+
+    await one.locale.load("zh-TW");
+    await one.locale.load("nb");
+    await one.locale.load("es-419");
+
+    expect(one.locales["zh-tw"]!["duration"]).toBe(
+      packs["../../src/duration/zh-TW.ts"]!.default.duration
+    );
+    expect(one.locales["no"]!["duration"]).toBe(
+      packs["../../src/duration/no.ts"]!.default.duration
+    );
+    expect(one.locales["es-419"]!["duration"]).toBe(
+      packs["../../src/duration/es-419.ts"]!.default.duration
+    );
+  });
+
+  it("should leave a locale of a language without a pack as the engine writes it", async () => {
+    const one = core.with(localesAddon, durationFormat);
+
+    await expect(one.locale.load("xx")).resolves.toBeUndefined();
+    await expect(one.locale.load("not a tag")).resolves.toBeUndefined();
+    expect(one.duration(input).locale("xx").toLocaleString()).toBe(
+      new Intl.DurationFormat("en").format(input).replace(/[⁨⁩]/g, "")
+    );
+  });
+
+  it("should map each tag to the loader of its pack, the same module, nb being no", async () => {
+    const files = names.map(([name]) => name).filter((name) => name !== "nb");
+
+    expect(Object.keys(loaders).toSorted()).toEqual(files.toSorted());
+
+    const modules = await Promise.all(
+      files.map(
+        async (name) => [await loaders[name]!(), packs[`../../src/duration/${name}.ts`]!] as const
+      )
+    );
+
+    for (const [loaded, pack] of modules) expect(loaded).toBe(pack);
+  });
+
+  it("should keep the pack imported and passed by hand working", () => {
+    const one = core.with(localesAddon, durationFormat);
+
+    one.locale("de", packs["../../src/duration/de.ts"]!.default);
+
+    expect(one.duration(input).locale("de").toLocaleString({ style: "narrow" })).toBe(
+      "2 J, 3 M, 4 T, 5h, 6 Min. und 7 Sek."
+    );
+  });
+});
