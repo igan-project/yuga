@@ -302,7 +302,10 @@ export const humanize = (
     const zone =
       options?.zone !== false && start.$z ? (<yugaType.Yuga<"zoneNames">>start).offsetName() : "";
 
-    parts["at"] = fill(w.at, { times: `${join(times)} ${zone}`.trim() });
+    // NOTE: A phrase can depend on the first hour as it is written ("a la 1:00", "a las 2:00").
+    parts["at"] = fill(pick(w.at, String(Number(/\d+/.exec(times[0]!)?.[0]))), {
+      times: `${join(times)} ${zone}`.trim(),
+    });
   } else if (minutes) parts["at"] = fill(w.atMinute, { minutes: join(minutes.map(String)) });
   else if (seconds) parts["at"] = fill(w.atSecond, { seconds: join(seconds.map(String)) });
 

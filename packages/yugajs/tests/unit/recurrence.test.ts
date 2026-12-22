@@ -6859,6 +6859,103 @@ describe("humanize in the language packs (#491)", () => {
     });
   }
 
+  // NOTE: The plural category "one" of Russian, Ukrainian, Lithuanian and others is for 21, 31 and 101
+  // too, a phrase of 1 ("every week") must not be written for them.
+  describe("an interval of 21, 31 or 101", () => {
+    const tagsOf = "be bs dsb fil gd hr hsb is lt lv mk ru sl sr sr-Latn uk".split(" ");
+    const frequencies = ["YEARLY", "MONTHLY", "WEEKLY", "DAILY", "HOURLY", "MINUTELY", "SECONDLY"];
+    const cases = tagsOf.flatMap((tag) =>
+      frequencies.flatMap((frequency) =>
+        [21, 31, 101].map((interval) => ({ tag, frequency, interval }))
+      )
+    );
+
+    it.each(cases)(
+      "should write the count of $interval in $tag for FREQ=$frequency",
+      async ({ tag, frequency, interval }) => {
+        yuga.locale(tag, await packOf(tag), true);
+
+        const text = readPackRule(
+          `DTSTART;VALUE=DATE:20250106\nRRULE:FREQ=${frequency};INTERVAL=${interval}`,
+          tag
+        );
+
+        expect(text).toContain(String(interval));
+        expect(text).toMatch(/\p{L}/u);
+      }
+    );
+
+    it("should still write the phrase of a single unit for an interval of 1", async () => {
+      yuga.locale("ru", await packOf("ru"), true);
+      expect(readPackRule("DTSTART;VALUE=DATE:20250106\nRRULE:FREQ=WEEKLY", "ru")).toBe(
+        "каждую неделю по понедельникам"
+      );
+      expect(readPackRule("DTSTART;VALUE=DATE:20250106\nRRULE:FREQ=WEEKLY;INTERVAL=21", "ru")).toBe(
+        "интервал — 21 неделя по понедельникам"
+      );
+      expect(readPackRule("DTSTART;VALUE=DATE:20250106\nRRULE:FREQ=DAILY;INTERVAL=21", "ru")).toBe(
+        "каждый 21 день"
+      );
+      expect(readPackRule("DTSTART;VALUE=DATE:20250106\nRRULE:FREQ=DAILY;INTERVAL=22", "ru")).toBe(
+        "каждые 22 дня"
+      );
+    });
+  });
+
+  // NOTE: Spanish "a la 1:00" and "a las 2:00", the same in Catalan, Galician, Portuguese ("à 1:00",
+  // "às 2:00") and Italian ("all'1:00", "alle 2:00").
+  describe("the word before a time", () => {
+    const hours = [
+      ["es", 1, /(^| )a la 1:00$/],
+      ["es", 2, /(^| )a las 2:00$/],
+      ["es", 13, /(^| )a las 13:00$/],
+      ["ca", 1, /(^| )a la 1:00$/],
+      ["ca", 2, /(^| )a les 2:00$/],
+      ["pt", 1, /(^| )à 0?1:00$/],
+      ["pt", 2, /(^| )às 0?2:00$/],
+      ["pt", 12, /(^| )às 12:00$/],
+      ["it", 1, /(^| )all'0?1:00$/],
+      ["it", 2, /(^| )alle 0?2:00$/],
+      ["it", 11, /(^| )alle 11:00$/],
+      ["fr", 1, /(^| )à 0?1:00$/],
+      ["fr", 2, /(^| )à 0?2:00$/],
+      ["ro", 1, /(^| )la 0?1:00$/],
+      ["ro", 2, /(^| )la 0?2:00$/],
+    ] as const;
+
+    it.each(hours)("should write the time at %s %i:00 with its own word", async (tag, hour, re) => {
+      yuga.locale(tag, await packOf(tag), true);
+
+      const text = readPackRule(
+        `DTSTART;TZID=UTC:20250106T${String(hour).padStart(2, "0")}0000\nRRULE:FREQ=DAILY`,
+        tag
+      );
+
+      expect(text).toMatch(re);
+    });
+
+    it("should take the word of the first of several times", async () => {
+      yuga.locale("es", await packOf("es"), true);
+      expect(
+        readPackRule("DTSTART;TZID=UTC:20250106T010000\nRRULE:FREQ=DAILY;BYHOUR=1,2", "es")
+      ).toMatch(/ a la 1:00 y 2:00$/);
+      expect(
+        readPackRule("DTSTART;TZID=UTC:20250106T010000\nRRULE:FREQ=DAILY;BYHOUR=2,13", "es")
+      ).toMatch(/ a las 2:00 y 13:00$/);
+    });
+
+    it("should write no word before a time without a pack", () => {
+      const text = readPackRule("DTSTART;TZID=UTC:20250106T010000\nRRULE:FREQ=DAILY", "es-mx");
+
+      try {
+        expect(text).toMatch(/ · 1:00/);
+        expect(text).not.toMatch(/(^| )(a|la|las) /);
+      } finally {
+        delete yuga.locales["es-mx"];
+      }
+    });
+  });
+
   describe("without a pack", () => {
     const rule = "DTSTART;VALUE=DATE:20250106\nRRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE;COUNT=3";
     const read = (tag: string) => readPackRule(rule, tag);
@@ -6894,6 +6991,40 @@ describe("humanize in the language packs (#491)", () => {
         expect(parts[2]).toBe(count);
         expect(parts[0]).toMatch(/\p{Nd}|\p{L}/u);
       });
+    }
+
+    // NOTE: `Intl` has no unit words for these scripts (CLDR's root "w", "min", "d" in every engine),
+    // the words of their language are written.
+    for (const tag of ["az-Cyrl", "pa-Arab"]) {
+      for (const [frequency, unit] of Object.entries({
+        YEARLY: "year",
+        MONTHLY: "month",
+        WEEKLY: "week",
+        DAILY: "day",
+        HOURLY: "hour",
+        MINUTELY: "minute",
+        SECONDLY: "second",
+      })) {
+        it(`should write the words of a unit in ${tag} for FREQ=${frequency}, not CLDR's symbols`, () => {
+          try {
+            const first = readPackRule(
+              `DTSTART;VALUE=DATE:20250106\nRRULE:FREQ=${frequency};INTERVAL=2`,
+              tag
+            ).split(" · ")[0]!;
+            const word = new Intl.NumberFormat(tag.split("-")[0], {
+              style: "unit",
+              unit,
+              unitDisplay: "long",
+            })
+              .formatToParts(2)
+              .find(({ type }) => type === "unit")!.value;
+
+            expect(first).toContain(word);
+          } finally {
+            delete yuga.locales[tag.toLowerCase()];
+          }
+        });
+      }
     }
 
     // NOTE: A browser without the locale's data (a headless Chromium) writes English.

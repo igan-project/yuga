@@ -3,13 +3,13 @@ import { type yuga } from "yugajs";
 export default <yuga.RecurrencePack>{
   recurrence: {
     every: {
-      y: { one: "сваку годину", few: "сваке {unit}", other: "сваких {unit}" },
+      y: { 1: "сваку годину", few: "сваке {unit}", other: "сваких {unit}" },
       M: { one: "сваки {unit}", few: "свака {unit}", other: "сваких {unit}" },
-      w: { one: "сваку недељу", few: "сваке {unit}", other: "сваких {unit}" },
+      w: { 1: "сваку недељу", few: "сваке {unit}", other: "сваких {unit}" },
       d: { one: "сваки {unit}", few: "свака {unit}", other: "сваких {unit}" },
       h: { one: "сваки {unit}", few: "свака {unit}", other: "сваких {unit}" },
       m: { one: "сваки {unit}", few: "свака {unit}", other: "сваких {unit}" },
-      s: { one: "сваку секунду", few: "сваке {unit}", other: "сваких {unit}" },
+      s: { 1: "сваку секунду", few: "сваке {unit}", other: "сваких {unit}" },
     },
     weekday: "радним данима",
     on: "у {days}",
@@ -29,7 +29,12 @@ export default <yuga.RecurrencePack>{
     nth: "{ordinal} {day}",
     last: { 0: "последњу", 3: "последњу", 6: "последњу", other: "последњи" },
     toLast: {
-      2: { 0: "претпоследњу", 3: "претпоследњу", 6: "претпоследњу", other: "претпоследњи" },
+      2: {
+        0: "претпоследњу",
+        3: "претпоследњу",
+        6: "претпоследњу",
+        other: "претпоследњи",
+      },
       other: "{ordinal} од краја",
     },
     weekStart: "седмица почиње у {day}",

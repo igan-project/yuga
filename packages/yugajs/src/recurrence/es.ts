@@ -12,7 +12,7 @@ export default <yuga.RecurrencePack>{
     position: "en el elemento {positions}",
     skipBackward: "o la fecha válida anterior si no existe",
     skipForward: "o la fecha válida siguiente si no existe",
-    at: "a las {times}",
+    at: { 1: "a la {times}", other: "a las {times}" },
     atMinute: "en el minuto {minutes}",
     atSecond: "en el segundo {seconds}",
     from: "a partir del {date}",

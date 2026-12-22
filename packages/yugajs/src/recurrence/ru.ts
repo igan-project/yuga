@@ -5,11 +5,23 @@ export default <yuga.RecurrencePack>{
     every: {
       y: { one: "каждый {unit}", other: "каждые {unit}" },
       M: { one: "каждый {unit}", other: "каждые {unit}" },
-      w: { one: "каждую неделю", other: "каждые {unit}" },
+      w: {
+        1: "каждую неделю",
+        one: "интервал — {unit}",
+        other: "каждые {unit}",
+      },
       d: { one: "каждый {unit}", other: "каждые {unit}" },
       h: { one: "каждый {unit}", other: "каждые {unit}" },
-      m: { one: "каждую минуту", other: "каждые {unit}" },
-      s: { one: "каждую секунду", other: "каждые {unit}" },
+      m: {
+        1: "каждую минуту",
+        one: "интервал — {unit}",
+        other: "каждые {unit}",
+      },
+      s: {
+        1: "каждую секунду",
+        one: "интервал — {unit}",
+        other: "каждые {unit}",
+      },
     },
     weekday: "по рабочим дням",
     on: "по {days}",
@@ -39,7 +51,10 @@ export default <yuga.RecurrencePack>{
       other: "{ordinal} с конца",
     },
     weekStart: "неделя начинается по {day}",
-    extraDates: { one: "с {n} дополнительной датой", other: "с {n} дополнительными датами" },
+    extraDates: {
+      one: "с {n} дополнительной датой",
+      other: "с {n} дополнительными датами",
+    },
     exceptDates: { one: "кроме {n} даты", other: "кроме {n} дат" },
     and: "",
     order:
