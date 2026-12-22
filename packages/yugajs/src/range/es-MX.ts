@@ -5,6 +5,8 @@ export default <yuga.RangePack>{
     dayPeriod: { am: "a.m.", pm: "p.m." },
     "fulld:minute0>hour1": { " – ": "–" },
     "long:day0>day1": { " – ": "–" },
+    "long:year0>hour0": { ", ": " a las " },
+    "long:year1>hour1": { ", ": " a las " },
     "longd:minute0>hour1": { " – ": "–" },
     "medium:day0>day1": { " – ": "–" },
     "mediumd:minute0>hour1": { " – ": "–" },

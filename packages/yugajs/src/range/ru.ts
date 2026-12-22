@@ -27,7 +27,7 @@ export default <yuga.RangePack>{
     "od:minute0>hour1": { "—": "–" },
     "short:minute0>day1": { " — ": " – " },
     "short:second0>day1": { " — ": " – " },
-    "short:year0>day1": { "—": "–" },
+    "short:year0>day1": { "—": "–", " – ": "–" },
     "shortd:minute0>hour1": { "—": "–" },
     "shortd:second0>hour1": { " — ": " – " },
     "t:minute0>day1": { " — ": " – " },

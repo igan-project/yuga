@@ -1098,14 +1098,47 @@ describe("Range packs", () => {
 
   // prettier-ignore
   const cases: [tag: string, style: string, pair: string, text: string][] = [
+    ["ak", "default", "sameDayPm", "15, Kɔtɔnimma, 2024"],
     ["ar", "d-long", "sameDayPm", "15 مايو 2024"],
     ["ar", "dt-full-short", "sameDayPm", "الأربعاء، 15 مايو 2024، 2:05–4:30 م"],
     ["ar", "dt-full-short", "sameMonth", "الأربعاء، 15 مايو 2024 في 10:00 ص – الجمعة، 17 مايو 2024 في 12:00 م"],
     ["ar", "default", "sameDayPm", "15\u200f/05\u200f/2024"],
+    ["ar-AE", "d-long", "sameDayPm", "15 مايو 2024"],
+    ["ar-AE", "dt-full-short", "sameDayPm", "الأربعاء، 15 مايو 2024، 2:05–4:30 م"],
+    ["ar-AE", "dt-full-short", "sameMonth", "الأربعاء، 15 مايو 2024 في 10:00 ص – الجمعة، 17 مايو 2024 في 12:00 م"],
+    ["ar-AE", "default", "sameDayPm", "15\u200f/05\u200f/2024"],
+    ["ar-DZ", "d-long", "sameDayPm", "15 ماي 2024"],
+    ["ar-DZ", "dt-full-short", "sameDayPm", "الأربعاء، 15 ماي 2024، 2:05–4:30 م"],
+    ["ar-DZ", "dt-full-short", "sameMonth", "الأربعاء، 15 ماي 2024 في 10:00 ص – الجمعة، 17 ماي 2024 في 12:00 م"],
+    ["ar-DZ", "default", "sameDayPm", "15\u200f/05\u200f/2024"],
+    ["ar-EG", "d-long", "sameDayPm", "١٥ مايو ٢٠٢٤"],
+    ["ar-EG", "dt-full-short", "sameDayPm", "الأربعاء، ١٥ مايو ٢٠٢٤، ٢:٠٥–٤:٣٠ م"],
+    ["ar-EG", "dt-full-short", "sameMonth", "الأربعاء، ١٥ مايو ٢٠٢٤ في ١٠:٠٠ ص – الجمعة، ١٧ مايو ٢٠٢٤ في ١٢:٠٠ م"],
+    ["ar-EG", "default", "sameDayPm", "١٥\u200f/٠٥\u200f/٢٠٢٤"],
+    ["ar-IQ", "d-long", "sameDayPm", "١٥ أيار ٢٠٢٤"],
+    ["ar-IQ", "dt-full-short", "sameDayPm", "الأربعاء، ١٥ أيار ٢٠٢٤، ٢:٠٥–٤:٣٠ م"],
+    ["ar-IQ", "dt-full-short", "sameMonth", "الأربعاء، ١٥ أيار ٢٠٢٤ في ١٠:٠٠ ص – الجمعة، ١٧ أيار ٢٠٢٤ في ١٢:٠٠ م"],
+    ["ar-IQ", "default", "sameDayPm", "١٥\u200f/٠٥\u200f/٢٠٢٤"],
+    ["ar-KW", "d-long", "sameDayPm", "١٥ مايو ٢٠٢٤"],
+    ["ar-KW", "dt-full-short", "sameDayPm", "الأربعاء، ١٥ مايو ٢٠٢٤، ٢:٠٥–٤:٣٠ م"],
+    ["ar-KW", "dt-full-short", "sameMonth", "الأربعاء، ١٥ مايو ٢٠٢٤ في ١٠:٠٠ ص – الجمعة، ١٧ مايو ٢٠٢٤ في ١٢:٠٠ م"],
+    ["ar-KW", "default", "sameDayPm", "١٥\u200f/٠٥\u200f/٢٠٢٤"],
+    ["ar-LY", "d-long", "sameDayPm", "15 مايو 2024"],
+    ["ar-LY", "dt-full-short", "sameDayPm", "الأربعاء، 15 مايو 2024، 2:05–4:30 م"],
+    ["ar-LY", "dt-full-short", "sameMonth", "الأربعاء، 15 مايو 2024 في 10:00 ص – الجمعة، 17 مايو 2024 في 12:00 م"],
+    ["ar-LY", "default", "sameDayPm", "15\u200f/05\u200f/2024"],
     ["ar-MA", "t-short", "sameMonth", "15\u200f/5\u200f/2024، 10:00 – 17\u200f/5\u200f/2024، 12:00"],
     ["ar-MA", "dt-full-short", "sameDayPm", "الأربعاء، 15 ماي 2024، 14:05–16:30"],
     ["ar-MA", "dt-full-short", "sameMonth", "الأربعاء، 15 ماي 2024 في 10:00 – الجمعة، 17 ماي 2024 في 12:00"],
     ["ar-MA", "default", "sameDayPm", "15\u200f/05\u200f/2024"],
+    ["ar-PS", "d-long", "sameDayPm", "١٥ أيار ٢٠٢٤"],
+    ["ar-PS", "dt-full-short", "sameDayPm", "الأربعاء، ١٥ أيار ٢٠٢٤، ٢:٠٥–٤:٣٠ م"],
+    ["ar-PS", "dt-full-short", "sameMonth", "الأربعاء، ١٥ أيار ٢٠٢٤ في ١٠:٠٠ ص – الجمعة، ١٧ أيار ٢٠٢٤ في ١٢:٠٠ م"],
+    ["ar-PS", "default", "sameDayPm", "١٥\u200f/٠٥\u200f/٢٠٢٤"],
+    ["ar-TN", "d-long", "sameDayPm", "15 ماي 2024"],
+    ["ar-TN", "dt-full-short", "sameDayPm", "الأربعاء، 15 ماي 2024، 2:05–4:30 م"],
+    ["ar-TN", "dt-full-short", "sameMonth", "الأربعاء، 15 ماي 2024 في 10:00 ص – الجمعة، 17 ماي 2024 في 12:00 م"],
+    ["ar-TN", "default", "sameDayPm", "15\u200f/05\u200f/2024"],
     ["bg", "t-short", "sameDayPm", "14:05 ч. – 16:30 ч."],
     ["bg", "dt-full-short", "sameDayPm", "сряда, 15 май 2024 г., 14:05 ч. – 16:30 ч."],
     ["bg", "dt-long-short", "sameDayPm", "15 май 2024 г., 14:05 ч. – 16:30 ч."],
@@ -1201,6 +1234,7 @@ describe("Range packs", () => {
     ["fr-CA", "dt-full-short", "sameMonth", "mercredi 15 mai 2024 à 10 h 00 – vendredi 17 mai 2024 à 12 h 00"],
     ["fr-CA", "dt-long-short", "sameMonth", "15 mai 2024 à 10 h 00 – 17 mai 2024 à 12 h 00"],
     ["fr-CA", "default", "sameDayPm", "15 mai 2024"],
+    ["gu", "default", "sameDayPm", "15 મે, 2024"],
     ["hi-Latn", "t-short", "sameDayAmPm", "9:05 AM – 2:30 PM"],
     ["hi-Latn", "t-short", "sameMonth", "15/5/2024, 10:00 AM – 17/5/2024, 12:00 PM"],
     ["hi-Latn", "dt-full-short", "sameDayAmPm", "Budhwaar, 15 May 2024 9:05 AM – 2:30 PM"],
@@ -1208,6 +1242,11 @@ describe("Range packs", () => {
     ["hr", "d-short", "sameDayPm", "15. 05. 2024."],
     ["hr", "d-long", "sameDayPm", "15. svibnja 2024."],
     ["ja", "default", "sameDayPm", "2024/05/15"],
+    ["kk-Arab", "default", "sameDayPm", "2024، 15- مامىر"],
+    ["kn", "default", "sameMonth", "ಮೇ 15–17,2024"],
+    ["lt", "default", "sameDayPm", "2024-05-15"],
+    ["ml", "default", "sameDayPm", "2024 മേയ് 15"],
+    ["mr", "default", "sameDayPm", "१५ मे, २०२४"],
     ["pl", "dt-full-short", "sameMonth", "środa, 15 maja 2024 10:00 – piątek, 17 maja 2024 12:00"],
     ["pl", "dt-long-short", "sameMonth", "15 maja 2024 10:00 – 17 maja 2024 12:00"],
     ["pl", "dt-medium-short", "sameMonth", "15 maj 2024, 10:00 – 17 maj 2024, 12:00"],
@@ -1227,6 +1266,9 @@ describe("Range packs", () => {
     ["sv", "dt-full-short", "sameMonth", "onsdag 15 maj 2024 kl. 10:00–fredag 17 maj 2024 kl. 12:00"],
     ["sv", "dt-long-short", "sameMonth", "15 maj 2024 kl. 10:00–17 maj 2024 kl. 12:00"],
     ["sv", "default", "sameDayPm", "15 maj 2024"],
+    ["sv-FI", "dt-full-short", "sameMonth", "onsdag 15 maj 2024 kl. 10.00–fredag 17 maj 2024 kl. 12.00"],
+    ["sv-FI", "dt-long-short", "sameMonth", "15 maj 2024 kl. 10.00–17 maj 2024 kl. 12.00"],
+    ["sv-FI", "default", "sameDayPm", "15 maj 2024"],
     ["ta", "dt-full-short", "sameMonth", "புதன், 15 மே, 2024 அன்று 10:00 AM – வெள்ளி, 17 மே, 2024 அன்று 12:00 PM"],
     ["ta", "dt-long-short", "sameMonth", "15 மே, 2024 அன்று 10:00 AM – 17 மே, 2024 அன்று 12:00 PM"],
     ["ta", "default", "sameDayPm", "15 மே, 2024"],
@@ -1266,6 +1308,39 @@ describe("Range packs", () => {
       expect(spaces(await written(tag, style, pair))).toBe(spaces(text));
     }
   );
+
+  it("should have a pack with rules for every language it lists", async () => {
+    const loaders = (await import("@/addons/interval/packs.js")).default;
+    const tags = Object.keys(loaders);
+
+    expect(tags).toHaveLength(84);
+
+    for (const tag of tags) {
+      const { range } = <yugaType.RangePack>(await loaders[tag]!()).default;
+
+      expect(Object.keys(range).length, tag).toBeGreaterThan(0);
+    }
+  });
+
+  it("should not add a pack's text to ranges of other fields or to the day periods asked for", async () => {
+    const [start, end] = pairs["sameDayPm"]!;
+    const loaders = (await import("@/addons/interval/packs.js")).default;
+    const own = async (tag: string, options: Intl.DateTimeFormatOptions) =>
+      yuga
+        .interval(yuga.utc(start), yuga.utc(end))
+        .locale(yuga.locale(`${tag}-x-range`, (await loaders[tag]!()).default, true)!)
+        .formatRange(options);
+
+    expect(await own("de", { minute: "numeric" })).not.toContain("Uhr");
+    expect(await own("bg", { minute: "numeric" })).not.toContain("ч.");
+    expect(await own("hi-Latn", { hour: "numeric", dayPeriod: "short" })).toBe(
+      new Intl.DateTimeFormat("hi-Latn", {
+        timeZone: "UTC",
+        hour: "numeric",
+        dayPeriod: "short",
+      }).formatRange(Date.parse(start), Date.parse(end))
+    );
+  });
 
   it("should leave the text of Arabic's day periods and dates with plain spaces", async () => {
     const text = await written("ar", "t-short", "sameDayPm");

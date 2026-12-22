@@ -1041,12 +1041,19 @@ class Interval {
 const invalid = "Invalid Interval";
 
 /**
+ * What a rule map has for a text, the text itself without one.
+ */
+const replace = (map: { [engine: string]: string } | undefined, text: string): string =>
+  map && Object.hasOwn(map, text) ? map[text]! : text;
+
+/**
  * The text of a range: the engine's own, with the literals and day periods a range pack (`range`)
  * has CLDR's for written as it has them. Arabic's no-break spaces (Apple's, CLDR's are plain) are
  * plain with or without a pack.
  *
  * NOTE: A pack's literals are read from `formatRangeToParts` (the only call that reads it), the
- * text between two parts is keyed by the parts around it and the style (see `RangeRules`).
+ * text between two parts is keyed by the parts around it and the style (see `RangeRules`). Day
+ * periods the options ask for (`dayPeriod: "short"`) are the engine's own.
  */
 const write = (
   format: Intl.DateTimeFormat,
@@ -1061,8 +1068,8 @@ const write = (
     return arabic ? text.replaceAll("\u00A0", " ") : text;
   }
 
-  const { dateStyle, timeStyle, timeZone, calendar } = format.resolvedOptions();
-  const day = new Intl.DateTimeFormat("en", {
+  const { dateStyle, timeStyle, timeZone, calendar, dayPeriod } = format.resolvedOptions();
+  const days = new Intl.DateTimeFormat("en", {
     timeZone,
     calendar,
     era: "short",
@@ -1070,9 +1077,7 @@ const write = (
     month: "numeric",
     day: "numeric",
   });
-  const scope = `${dateStyle ?? (timeStyle ? "t" : "o")}${day.format(start) === day.format(end) ? "d" : ""}`;
-  const replace = (map: { [engine: string]: string } | undefined, text: string) =>
-    map && Object.hasOwn(map, text) ? map[text]! : text;
+  const scope = `${dateStyle ?? (timeStyle ? "t" : "o")}${days.format(start) === days.format(end) ? "d" : ""}`;
   let text = "";
   let literal = "";
   let last = "";
@@ -1085,7 +1090,7 @@ const write = (
       const next = part.type + ["startRange", "endRange", "shared"].indexOf(part.source);
 
       text += replace(rules[`${scope}:${last}>${next}`], literal);
-      text += part.type === "dayPeriod" ? replace(rules["dayPeriod"], value) : value;
+      text += part.type === "dayPeriod" && !dayPeriod ? replace(rules["dayPeriod"], value) : value;
       literal = "";
       last = next;
     }
