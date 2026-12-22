@@ -1412,7 +1412,21 @@ describe("numbers of the same text in every engine", () => {
 
 describe("yuga.locale.load and the duration packs", () => {
   const input = { years: 2, months: 3, days: 4, hours: 5, minutes: 6, seconds: 7 };
-  const tags = ["de-at", "de-ch", "de", "zh-tw", "zh-hant", "zh", "no", "nb", "es-419", "es"];
+  const tags = [
+    "de-at",
+    "de-ch",
+    "de-de",
+    "de",
+    "ar-eg",
+    "ar",
+    "zh-tw",
+    "zh-hant",
+    "zh",
+    "no",
+    "nb",
+    "es-419",
+    "es",
+  ];
 
   const unload = () => {
     for (const tag of tags) delete packed.locales[tag];
@@ -1457,9 +1471,13 @@ describe("yuga.locale.load and the duration packs", () => {
     await one.locale.load("zh-TW");
     await one.locale.load("nb");
     await one.locale.load("es-419");
+    await one.locale.load("ar-EG");
 
     expect(one.locales["zh-tw"]!["duration"]).toBe(
       packs["../../src/duration/zh-TW.ts"]!.default.duration
+    );
+    expect(one.locales["ar-eg"]!["duration"]).toBe(
+      packs["../../src/duration/ar-EG.ts"]!.default.duration
     );
     expect(one.locales["no"]!["duration"]).toBe(
       packs["../../src/duration/no.ts"]!.default.duration
