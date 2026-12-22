@@ -240,6 +240,26 @@ describe("One entry of every addon", () => {
     expect((main.match(/import\(/g) ?? []).length).toBeLessThan(5);
   });
 
+  it("should keep the packs of duration-format out of its bundle, a chunk each", async () => {
+    await bundled(
+      "lazy-duration",
+      `import { durationFormat } from ${JSON.stringify(join(output, "addons/duration-format/index.js"))};\nconsole.log(durationFormat);\n`
+    );
+    const files = readdirSync(join(output, "app", "out")).filter((file) => file.endsWith(".js"));
+    const main = readFileSync(join(output, "app", "out", "lazy-duration.js"), "utf8");
+    const chunks = files
+      .filter((file) => file !== "lazy-duration.js")
+      .map((file) => readFileSync(join(output, "app", "out", file), "utf8"));
+
+    // NOTE: The app's file holds one lazy import of the map and not a word of a pack (German's
+    // "Sek.", Japanese's "秒"), the words are in chunks that load on demand.
+    expect(main).not.toContain("Sek.");
+    expect(main).not.toContain("Min.");
+    expect((main.match(/import\(/g) ?? []).length).toBeLessThan(5);
+    expect(chunks.some((chunk) => chunk.includes("Sek."))).toBe(true);
+    expect(chunks.some((chunk) => chunk.includes("秒"))).toBe(true);
+  });
+
   it("should cost nothing for an addon that is imported and not used", async () => {
     const used = await bundled(
       "used",
