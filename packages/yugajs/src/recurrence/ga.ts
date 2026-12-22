@@ -1,0 +1,42 @@
+import { type yuga } from "yugajs";
+
+export default <yuga.RecurrencePack>{
+  recurrence: {
+    every: {
+      y: { one: "gach bliain", other: "gach {n}ú bliain" },
+      M: { one: "gach mí", other: "gach {n}ú mí" },
+      w: { one: "gach seachtain", other: "gach {n}ú seachtain" },
+      d: { one: "gach lá", other: "gach {n}ú lá" },
+      h: { one: "gach uair an chloig", other: "gach {n}ú uair an chloig" },
+      m: { one: "gach nóiméad", other: "gach {n}ú nóiméad" },
+      s: { one: "gach soicind", other: "gach {n}ú soicind" },
+    },
+    weekday: "gach lá seachtaine",
+    on: "{days}",
+    in: "i {months}",
+    monthDay: "ar an {days} lá den mhí",
+    yearDay: "ar an {days} lá den bhliain",
+    weekNumber: "i seachtain {weeks}",
+    position: "ag an {positions} suíomh",
+    skipBackward: "nó an dáta bailí roimhe sin mura bhfuil sé ann",
+    skipForward: "nó an chéad dáta bailí eile mura bhfuil sé ann",
+    at: "ag {times}",
+    atMinute: "ag nóiméad {minutes}",
+    atSecond: "ag soicind {seconds}",
+    from: "ó {date} ar aghaidh",
+    until: "go dtí {date}",
+    count: {
+      few: "{n} huaire san iomlán",
+      many: "{n} n-uaire san iomlán",
+      other: "{n} uair san iomlán",
+    },
+    nth: "an {ordinal} {day}",
+    last: "deireanach",
+    toLast: { 2: "dara deireanach", other: "{ordinal} ón deireadh" },
+    weekStart: "(tosaíonn an tseachtain {day})",
+    extraDates: "le {n} dáta breise",
+    exceptDates: "gan {n} dáta",
+    and: "",
+    ordinal: "{n}ú",
+  },
+};

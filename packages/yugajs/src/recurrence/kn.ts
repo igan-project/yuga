@@ -1,0 +1,40 @@
+import { type yuga } from "yugajs";
+
+export default <yuga.RecurrencePack>{
+  recurrence: {
+    every: {
+      y: { one: "ಪ್ರತಿ ವರ್ಷ", other: "{n} ವರ್ಷಕ್ಕೊಮ್ಮೆ" },
+      M: { one: "ಪ್ರತಿ ತಿಂಗಳು", other: "{n} ತಿಂಗಳಿಗೊಮ್ಮೆ" },
+      w: { one: "ಪ್ರತಿ ವಾರ", other: "{n} ವಾರಕ್ಕೊಮ್ಮೆ" },
+      d: { one: "ಪ್ರತಿದಿನ", other: "{n} ದಿನಕ್ಕೊಮ್ಮೆ" },
+      h: { one: "ಪ್ರತಿ ಗಂಟೆ", other: "{n} ಗಂಟೆಗೊಮ್ಮೆ" },
+      m: { one: "ಪ್ರತಿ ನಿಮಿಷ", other: "{n} ನಿಮಿಷಕ್ಕೊಮ್ಮೆ" },
+      s: { one: "ಪ್ರತಿ ಸೆಕೆಂಡ್", other: "{n} ಸೆಕೆಂಡಿಗೊಮ್ಮೆ" },
+    },
+    weekday: "ಪ್ರತಿ ಕೆಲಸದ ದಿನ",
+    on: "{days}ದಂದು",
+    in: "{months} ತಿಂಗಳಲ್ಲಿ",
+    monthDay: "{days} ದಿನದಂದು",
+    yearDay: "{days} ದಿನದಂದು",
+    weekNumber: "ವಾರ {weeks}ರಲ್ಲಿ",
+    position: "{positions} ಸ್ಥಾನದಲ್ಲಿ",
+    skipBackward: "ಅಥವಾ ಆ ದಿನಾಂಕ ಇಲ್ಲದಿದ್ದರೆ ಹಿಂದಿನ ಮಾನ್ಯ ದಿನಾಂಕದಂದು",
+    skipForward: "ಅಥವಾ ಆ ದಿನಾಂಕ ಇಲ್ಲದಿದ್ದರೆ ಮುಂದಿನ ಮಾನ್ಯ ದಿನಾಂಕದಂದು",
+    at: "{times}ಕ್ಕೆ",
+    atMinute: "{minutes} ನಿಮಿಷಕ್ಕೆ",
+    atSecond: "{seconds} ಸೆಕೆಂಡಿಗೆ",
+    from: "{date}ರಿಂದ",
+    until: "{date}ರವರೆಗೆ",
+    count: "{n} ಬಾರಿ",
+    nth: "{ordinal} {day}",
+    last: "ಕೊನೆಯ",
+    toLast: "ಕೊನೆಯಿಂದ {ordinal}",
+    weekStart: "ವಾರ {day}ದಿಂದ ಪ್ರಾರಂಭವಾಗುತ್ತದೆ",
+    extraDates: "{n} ಹೆಚ್ಚುವರಿ ದಿನಾಂಕದೊಂದಿಗೆ",
+    exceptDates: "{n} ದಿನಾಂಕ ಹೊರತುಪಡಿಸಿ",
+    and: "",
+    ordinal: "{n}ನೇ",
+    order:
+      "{from} {every} {on} {in} {monthDay} {yearDay} {weekNumber} {skip} {position} {at} {until} {count} {weekStart} {extra} {except}",
+  },
+};

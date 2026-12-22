@@ -89,8 +89,13 @@ const derive = (name: string, token: string): string => {
           case "year":
             return "YYYY";
           case "month":
-            // NOTE: Month names that are numbers (Japanese's "5") are the number.
-            return dateStyle === "short" || /\d/.test(value) ? (padded ? "MM" : "M") : "MMMM";
+            // NOTE: Month names that are numbers (Japanese's "5") are the number, the text around it
+            // (Korean "5월" is a month and a suffix) stays as it is.
+            return /\p{Nd}/u.test(value)
+              ? value
+                  .replace(/\p{Nd}+/u, (digits) => (digits[1] ? "MM" : "M"))
+                  .replace(/[^M]+/g, "[$&]")
+              : "MMMM";
           case "day":
             return padded ? "DD" : "D";
           case "weekday":

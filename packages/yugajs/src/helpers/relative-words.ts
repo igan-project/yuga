@@ -259,7 +259,7 @@ const wordsOf = (
 
   const unit = intlUnits[key[0]!]!;
 
-  const isSpaced = /^(ja|tr|zh-tw)\b/i.test(name);
+  const isSpaced = /^(ja|tr|zh-(tw|hk|mo|hant))\b/i.test(name);
 
   if (!withoutSuffix) {
     const text = dayWord(
@@ -267,9 +267,9 @@ const wordsOf = (
     );
 
     // NOTE: Apple's data (Safari on macOS) has no space between the number and the unit of
-    // Traditional Chinese ("1秒前"), CLDR has one.
+    // Traditional Chinese ("1秒前", zh-TW, zh-HK and zh-Hant), CLDR has one.
     // NOTE: Norwegian's day is "døgn" in CLDR ("for 1 døgn siden"), Apple's is "dag".
-    return /^zh-tw\b/i.test(name)
+    return /^zh-(tw|hk|mo|hant)\b/i.test(name)
       ? text.replace(/(\d)(?=[^\d\s])/, "$1 ")
       : unit === "day" && /^(nb|no)\b/i.test(name)
         ? text.replace(/\bdag(er)?\b/, "døgn")
@@ -293,9 +293,15 @@ const wordsOf = (
     .map((part) => part.value)
     .join("");
 
-  // NOTE: Hebrew's singular and dual forms have no number in Apple's data ("שנה", "שנתיים"), CLDR's
-  // have one ("1 שנה", "2 שנים": the plural's text, the same as for 3).
-  if (/^he\b/i.test(name) && parts[0]!.type === "unit") {
+  // NOTE: Hebrew's singular and dual forms of a year have no number in Apple's data ("שנה",
+  // "שנתיים"), CLDR's have one ("1 שנה", "2 שנים": the plural's text, the same as for 3). The duals of
+  // the other units have none in CLDR either ("יומיים"), they stay, and older data (WebKit on Linux)
+  // puts the unit first, with the number after it.
+  if (
+    /^he\b/i.test(name) &&
+    parts[0]!.type === "unit" &&
+    (amount === 1 || unit === "year" || parts.length > 1)
+  ) {
     return `${amount} ${amount > 1 ? fix(format.formatToParts(3).find(({ type }) => type === "unit")!.value) : unitText}`;
   }
 

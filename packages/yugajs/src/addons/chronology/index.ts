@@ -1285,6 +1285,8 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
         return resolve(<string>preset, object, <true>isLocal);
       })
     );
+    // NOTE: The loader of the language packs is the locales addon's, unchanged.
+    factory.locale.load = resolve.load;
 
     prototype.monthCode = function (this: Instance) {
       const id = idOf(this.$k);

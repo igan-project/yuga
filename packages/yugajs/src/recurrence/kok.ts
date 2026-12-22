@@ -1,0 +1,40 @@
+import { type yuga } from "yugajs";
+
+export default <yuga.RecurrencePack>{
+  recurrence: {
+    every: {
+      y: { one: "दर वर्सा", other: "दर {n} वर्सांनीं" },
+      M: { one: "दर म्हयन्याक", other: "दर {n} म्हयन्यांनीं" },
+      w: { one: "दर सप्तकाक", other: "दर {n} सप्तकांनीं" },
+      d: { one: "दर दिसा", other: "दर {n} दिसांनीं" },
+      h: { one: "दर वरान", other: "दर {n} वरांनीं" },
+      m: { one: "दर मिणटाक", other: "दर {n} मिणटांनी" },
+      s: { one: "दर सॅकंडाक", other: "दर {n} सॅकंडांनीं" },
+    },
+    weekday: "दर कामाच्या दिसा",
+    on: "{days}",
+    in: "{months} म्हयन्यांत",
+    monthDay: "{days} दिसा",
+    yearDay: "{days} दिसा",
+    weekNumber: "सप्तक {weeks} त",
+    position: "{positions} सुवातेर",
+    skipBackward: "वा ती तारीख ना जाल्यार फाटली वैध तारीख",
+    skipForward: "वा ती तारीख ना जाल्यार फुडली वैध तारीख",
+    at: "{times} वेळार",
+    atMinute: "{minutes} मिणटाक",
+    atSecond: "{seconds} सॅकंडाक",
+    from: "{date} सावन",
+    until: "{date} मेरेन",
+    count: "{n} फावटीं",
+    nth: "{ordinal} {day}",
+    last: "निमाणो",
+    toLast: "निमाण्यान {ordinal}",
+    weekStart: "सप्तक {day} सावन सुरू जाता",
+    extraDates: "{n} चड तारीख",
+    exceptDates: "{n} तारीख सोडून",
+    and: "आनी",
+    ordinal: { one: "{n}लो", two: "{n}रो", few: "{n}थो", other: "{n}वो" },
+    order:
+      "{from} {every} {on} {in} {monthDay} {yearDay} {weekNumber} {skip} {position} {at} {until} {count} {weekStart} {extra} {except}",
+  },
+};

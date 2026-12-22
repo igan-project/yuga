@@ -1,0 +1,38 @@
+import { type yuga } from "yugajs";
+
+export default <yuga.RecurrencePack>{
+  recurrence: {
+    every: {
+      y: { one: "ءار جىل", other: "{n} جىلدا ءبىر" },
+      M: { one: "ءار اي", other: "{n} ايدا ءبىر" },
+      w: { one: "ءار اپتا", other: "{n} اپتادا ءبىر" },
+      d: { one: "ءار كۇن", other: "{n} كۇندە ءبىر" },
+      h: { one: "ءار ساعات", other: "{n} ساعاتتا ءبىر" },
+      m: { one: "ءار مينۋت", other: "{n} مينۋتتا ءبىر" },
+      s: { one: "ءار سەكۋند", other: "{n} سەكۋندتا ءبىر" },
+    },
+    weekday: "ءار جۇمىس كۇنى",
+    on: "{days} كۇنى",
+    in: "{months} ايلارىندا",
+    monthDay: "{days} كۇنى",
+    yearDay: "جىلدىڭ {days} كۇنى",
+    weekNumber: "جىلدىڭ {weeks}-اپتاسىندا",
+    position: "{positions} ورىندا",
+    skipBackward: "نەمەسە بولماسا الدىڭعى جارامدى كۇنى",
+    skipForward: "نەمەسە بولماسا كەلەسى جارامدى كۇنى",
+    at: "ساعات {times}",
+    atMinute: "{minutes} مينۋتتارىندا",
+    atSecond: "{seconds} سەكۋندتارىندا",
+    from: "{date} باستاپ",
+    until: "{date} دەيىن",
+    count: "{n} رەت",
+    nth: "{ordinal} {day}",
+    last: "سوڭعى",
+    toLast: "سوڭىنان {ordinal}",
+    weekStart: "اپتا {day} كۇنى باستالادى",
+    extraDates: "{n} قوسىمشا كۇنمەن",
+    exceptDates: "{n} كۇندى قوسپاعاندا",
+    and: "",
+    ordinal: { many: "{n}-شى", other: "{n}-ءشى" },
+  },
+};

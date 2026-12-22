@@ -666,6 +666,8 @@ describe("the words the same in every engine (#444)", () => {
     expect(from("zh-tw", 5, "minute", true)).toBe("5 分鐘");
     expect(from("tr", 5, "minute", true)).toBe("5 dakika");
     expect(from("zh-tw", 1, "second")).toBe("1 秒前");
+    expect(from("zh-hk", 1, "second")).toBe("1 秒前");
+    expect(from("zh-Hant", 1, "second")).toBe("1 秒前");
   });
 
   it("should write the number and the plural of he", () => {
@@ -673,6 +675,12 @@ describe("the words the same in every engine (#444)", () => {
     expect(from("he", 2, "year", true)).toBe("2 שנים");
     expect(from("he", 3, "day", true)).toBe("3 ימים");
     expect(from("he", 1, "year", true)).toBe("1 שנה");
+  });
+
+  it("should keep the dual of he's days as the engine writes it", () => {
+    expect(from("he", 2, "day", true)).toBe(
+      new Intl.NumberFormat("he", { style: "unit", unit: "day", unitDisplay: "long" }).format(2)
+    );
   });
 
   it("should write Norwegian's days as døgn", () => {

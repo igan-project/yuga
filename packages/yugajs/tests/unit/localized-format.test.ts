@@ -321,9 +321,9 @@ describe("localized formats the same in every engine (#444)", () => {
     ["pl", "LLLL", "piątek, 31 grudnia 2027 13:05"],
     ["sv", "LLL", "31 december 2027 kl. 13:05"],
     ["sv", "LLLL", "fredag 31 december 2027 kl. 13:05"],
-    ["vi", "LL", "31 12, 2027"],
-    ["vi", "LLL", "lúc 13:05 31 12, 2027"],
-    ["vi", "LLLL", "lúc 13:05 Thứ Sáu, 31 12, 2027"],
+    ["vi", "LL", "31 tháng 12, 2027"],
+    ["vi", "LLL", "lúc 13:05 31 tháng 12, 2027"],
+    ["vi", "LLLL", "lúc 13:05 Thứ Sáu, 31 tháng 12, 2027"],
     ["el", "LLL", "31 Δεκεμβρίου 2027 στις 1:05 Μ.Μ."],
   ])("should format %s's %s as %s", (name, token, text) => {
     expect(at(name, token).replace(/ /g, " ")).toBe(text);

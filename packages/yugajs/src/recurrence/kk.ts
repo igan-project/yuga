@@ -1,0 +1,38 @@
+import { type yuga } from "yugajs";
+
+export default <yuga.RecurrencePack>{
+  recurrence: {
+    every: {
+      y: { one: "әр жыл", other: "{n} жылда бір" },
+      M: { one: "әр ай", other: "{n} айда бір" },
+      w: { one: "әр апта", other: "{n} аптада бір" },
+      d: { one: "әр күн", other: "{n} күнде бір" },
+      h: { one: "әр сағат", other: "{n} сағатта бір" },
+      m: { one: "әр минут", other: "{n} минутта бір" },
+      s: { one: "әр секунд", other: "{n} секундта бір" },
+    },
+    weekday: "әр жұмыс күні",
+    on: "{days} күні",
+    in: "{months} айларында",
+    monthDay: "{days} күні",
+    yearDay: "жылдың {days} күні",
+    weekNumber: "жылдың {weeks}-аптасында",
+    position: "{positions} орында",
+    skipBackward: "немесе болмаса алдыңғы жарамды күні",
+    skipForward: "немесе болмаса келесі жарамды күні",
+    at: "сағат {times}",
+    atMinute: "{minutes} минуттарында",
+    atSecond: "{seconds} секундтарында",
+    from: "{date} бастап",
+    until: "{date} дейін",
+    count: "{n} рет",
+    nth: "{ordinal} {day}",
+    last: "соңғы",
+    toLast: "соңынан {ordinal}",
+    weekStart: "апта {day} күні басталады",
+    extraDates: "{n} қосымша күнмен",
+    exceptDates: "{n} күнді қоспағанда",
+    and: "",
+    ordinal: { many: "{n}-шы", other: "{n}-ші" },
+  },
+};

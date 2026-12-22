@@ -1,0 +1,30 @@
+import { type yuga } from "yugajs";
+
+export default <yuga.RecurrencePack>{
+  recurrence: {
+    every: "ทุก{unit}",
+    weekday: "ทุกวันทำงาน (วันจันทร์ถึงวันศุกร์)",
+    on: "ใน{days}",
+    in: "ในเดือน{months}",
+    monthDay: "ใน{days}ของเดือน",
+    yearDay: "ใน{days}ของปี",
+    weekNumber: "ในสัปดาห์ที่ {weeks}",
+    position: "ในลำดับ{positions}",
+    skipBackward: "หรือวันที่ที่ถูกต้องก่อนหน้า หากไม่มีวันที่นั้น",
+    skipForward: "หรือวันที่ที่ถูกต้องถัดไป หากไม่มีวันที่นั้น",
+    at: "เวลา {times}",
+    atMinute: "ที่นาทีที่ {minutes}",
+    atSecond: "ที่วินาทีที่ {seconds}",
+    from: "เริ่มตั้งแต่ {date}",
+    until: "จนถึง {date}",
+    count: "{n} ครั้ง",
+    nth: "{day}{ordinal}",
+    last: { D: "วันสุดท้าย", other: "สุดท้าย" },
+    toLast: { D: "วันที่ {n} จากท้าย", other: "ที่ {n} จากท้าย" },
+    weekStart: "สัปดาห์เริ่มต้นที่{day}",
+    extraDates: "มี {n} วันที่เพิ่มเติม",
+    exceptDates: "ยกเว้น {n} วันที่",
+    and: "",
+    ordinal: { D: "วันที่ {n}", other: "ที่ {n}" },
+  },
+};

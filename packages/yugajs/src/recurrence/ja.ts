@@ -1,0 +1,38 @@
+import { type yuga } from "yugajs";
+
+export default <yuga.RecurrencePack>{
+  recurrence: {
+    every: {
+      y: { 1: "毎年", other: "{n}年ごと" },
+      M: { 1: "毎月", other: "{n}か月ごと" },
+      w: { 1: "毎週", other: "{n}週間ごと" },
+      d: { 1: "毎日", other: "{n}日ごと" },
+      h: { 1: "毎時", other: "{n}時間ごと" },
+      m: { 1: "毎分", other: "{n}分ごと" },
+      s: { 1: "毎秒", other: "{n}秒ごと" },
+    },
+    weekday: "平日（月曜日〜金曜日）",
+    on: "{days}",
+    in: "{months}",
+    monthDay: "{days}",
+    yearDay: "年の{days}",
+    weekNumber: "第{weeks}週",
+    position: "各期間の{positions}",
+    skipBackward: "（存在しない場合は直前の有効な日）",
+    skipForward: "（存在しない場合は直後の有効な日）",
+    at: "{times}",
+    atMinute: "{minutes}分",
+    atSecond: "{seconds}秒",
+    from: "{date}から",
+    until: "{date}まで",
+    count: "{n}回",
+    nth: "{ordinal}{day}",
+    last: { D: "最終日", other: "最終" },
+    toLast: { D: "最後から{ordinal}目", other: "最後から{n}番目の" },
+    weekStart: "週の開始は{day}",
+    extraDates: "追加日{n}件",
+    exceptDates: "除外日{n}件",
+    and: "",
+    ordinal: { D: "{n}日", other: "第{n}" },
+  },
+};

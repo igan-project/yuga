@@ -3,6 +3,7 @@ import { yuga as base, type yuga as yugaType } from "yugajs";
 import { duration } from "yugajs/addons/duration";
 import { inputs } from "yugajs/addons/inputs";
 import { interval } from "yugajs/addons/interval";
+import fr from "yugajs/recurrence/fr";
 import { locales } from "yugajs/addons/locales";
 import { recurrence } from "yugajs/addons/recurrence";
 
@@ -303,7 +304,7 @@ test("addons/recurrence types, a locale takes `recurrence` only with the addon",
   withRule.locale("en-recurrence-types", {
     ...withRule.en,
     name: "en-recurrence-types",
-    recurrence: { every: "each", and: "&" },
+    recurrence: { every: "each {unit}", and: "&" },
   });
   expectTypeOf<yugaType.Locale<"recurrence">["recurrence"]>().toEqualTypeOf<
     Partial<yugaType.RecurrenceWords> | undefined
@@ -358,6 +359,14 @@ test("addons/recurrence types, the dates have the zone names' method it installs
   expectTypeOf(
     yuga.recurrence("FREQ=DAILY;COUNT=1").all()[0]!.offsetName
   ).returns.toEqualTypeOf<string>();
+});
+
+test("addons/recurrence types, a language pack merges over a locale by name", () => {
+  const withRule = base.with(recurrence);
+  const pack = fr;
+
+  expectTypeOf(withRule.locale("fr", pack)).toEqualTypeOf<string>();
+  expectTypeOf(withRule.locale("fr", pack, true)).toEqualTypeOf<string | null>();
 });
 
 // `frequency` takes the frequencies and the units a rule reads, in any case.

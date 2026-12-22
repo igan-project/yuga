@@ -1,0 +1,38 @@
+import { type yuga } from "yugajs";
+
+export default <yuga.RecurrencePack>{
+  recurrence: {
+    every: {
+      y: { one: "ní ọdún kọ̀ọ̀kan", other: "ní gbogbo ọdún {n}" },
+      M: { one: "ní oṣù kọ̀ọ̀kan", other: "ní gbogbo oṣù {n}" },
+      w: { one: "ní ọ̀sẹ̀ kọ̀ọ̀kan", other: "ní gbogbo ọ̀sẹ̀ {n}" },
+      d: { one: "lójoojúmọ́", other: "ní gbogbo ọjọ́ {n}" },
+      h: { one: "ní wákàtí kọ̀ọ̀kan", other: "ní gbogbo wákàtí {n}" },
+      m: { one: "ní ìṣẹ́jú kọ̀ọ̀kan", other: "ní gbogbo ìṣẹ́jú {n}" },
+      s: { one: "ní ìṣẹ́jú-àáyá kọ̀ọ̀kan", other: "ní gbogbo ìṣẹ́jú-àáyá {n}" },
+    },
+    weekday: "ní gbogbo ọjọ́ iṣẹ́",
+    on: "ní {days}",
+    in: "ní {months}",
+    monthDay: "ní ọjọ́ {days} oṣù",
+    yearDay: "ní ọjọ́ {days} ọdún",
+    weekNumber: "ọ̀sẹ̀ {weeks}",
+    position: "ní ipò {positions}",
+    skipBackward: "tàbí ọjọ́ tó tọ̀ tẹ́lẹ̀ tí kò bá sí",
+    skipForward: "tàbí ọjọ́ tó tọ̀ tẹ̀lé e tí kò bá sí",
+    at: "ní aago {times}",
+    atMinute: "ní ìṣẹ́jú {minutes}",
+    atSecond: "ní ìṣẹ́jú-àáyá {seconds}",
+    from: "bẹ̀rẹ̀ láti {date}",
+    until: "títí di {date}",
+    count: "ìgbà {n}",
+    nth: "{day} {ordinal}",
+    last: "ìkẹyìn",
+    toLast: "{n} láti ìkẹyìn",
+    weekStart: "ọ̀sẹ̀ bẹ̀rẹ̀ ní {day}",
+    extraDates: "pẹ̀lú ọjọ́ àfikún {n}",
+    exceptDates: "yàtọ̀ sí ọjọ́ {n}",
+    and: "",
+    ordinal: "ìkẹ́ {n}",
+  },
+};

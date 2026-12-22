@@ -1,0 +1,40 @@
+import { type yuga } from "yugajs";
+
+export default <yuga.RecurrencePack>{
+  recurrence: {
+    every: {
+      y: { one: "প্ৰতি বছৰ", other: "{n} বছৰৰ মূৰে মূৰে" },
+      M: { one: "প্ৰতি মাহে", other: "{n} মাহৰ মূৰে মূৰে" },
+      w: { one: "প্ৰতি সপ্তাহে", other: "{n} সপ্তাহৰ মূৰে মূৰে" },
+      d: { one: "প্ৰতিদিনে", other: "{n} দিনৰ মূৰে মূৰে" },
+      h: { one: "প্ৰতি ঘণ্টাত", other: "{n} ঘণ্টাৰ মূৰে মূৰে" },
+      m: { one: "প্ৰতি মিনিটত", other: "{n} মিনিটৰ মূৰে মূৰে" },
+      s: { one: "প্ৰতি ছেকেণ্ডত", other: "{n} ছেকেণ্ডৰ মূৰে মূৰে" },
+    },
+    weekday: "প্ৰতি কৰ্মদিৱসত",
+    on: "{days}",
+    in: "{months} মাহত",
+    monthDay: "{days} দিনত",
+    yearDay: "{days} দিনত",
+    weekNumber: "{weeks} নং সপ্তাহত",
+    position: "{positions} স্থানত",
+    skipBackward: "বা তাৰিখটো নাথাকিলে আগৰ বৈধ তাৰিখত",
+    skipForward: "বা তাৰিখটো নাথাকিলে পিছৰ বৈধ তাৰিখত",
+    at: "{times}ত",
+    atMinute: "{minutes} মিনিটত",
+    atSecond: "{seconds} ছেকেণ্ডত",
+    from: "{date}ৰ পৰা",
+    until: "{date}লৈকে",
+    count: "{n} বাৰ",
+    nth: "{ordinal} {day}",
+    last: "শেষৰ",
+    toLast: "শেষৰ পৰা {ordinal}",
+    weekStart: "সপ্তাহ {day}ৰ পৰা আৰম্ভ হয়",
+    extraDates: "{n}টা অতিৰিক্ত তাৰিখসহ",
+    exceptDates: "{n}টা তাৰিখ বাদে",
+    and: "",
+    ordinal: { one: "{n}ম", two: "{n}য়", few: "{n}ৰ্থ", many: "{n}ষ্ঠ", other: "{n}তম" },
+    order:
+      "{from} {every} {on} {in} {monthDay} {yearDay} {weekNumber} {skip} {position} {at} {until} {count} {weekStart} {extra} {except}",
+  },
+};
