@@ -1,4 +1,4 @@
-// NOTE: Makes the range packs, `src/range/*.ts`: for each locale the patterns CLDR writes a range
+// NOTE: Makes the range packs, `src/locale/range/*.ts`: for each locale the patterns CLDR writes a range
 // with (the text of Node.js, its ICU) and the text that Firefox, Chromium and WebKit (macOS and
 // Linux) write otherwise, so every engine prints CLDR's ranges (#444). A pack is what is needed to
 // write the text of CLDR in an engine that writes another.
@@ -8,16 +8,15 @@
 // ignores it):
 //
 //   pnpm range-packs:update              makes the packs from the cache
-//   pnpm range-packs:update --all        the same with the option sets `DROPPED_FAMILIES` leaves out
 //   pnpm range-packs:update --out <dir>  writes the files to a directory (no formatting)
 //
-// NOTE: Not yet byte for byte with the packs in `src/range` at the time of writing: those came from
-// earlier runs of this pipeline (they still have the four families in `DROPPED_FAMILIES`, in a
-// longer form, and no `bo` pack), a run now writes the leaner set (114 files) that the probes give,
-// which changes the thin spaces of ranges in about 50 locales. Check the engine comparison
-// (`pnpm test:engines`) and the size budgets before committing a regeneration.
+// NOTE: The generator is the only source of `src/locale/range` (the packs), `src/addons/interval/packs.ts` (their
+// loaders) and `src/addons/interval/thin.ts` (where CLDR writes the dash between thin spaces): a run
+// from the cache leaves `git diff` of them empty, a change in them is made here and the files
+// are made again. The packs have every option set (`options.ts`) an engine writes another text for
+// than Node.js does, thin and no-break spaces of the dash included.
 //
-// Every `.ts` file of `src/range` is the generator's: the ones it makes are written, the others removed.
+// Every `.ts` file of `src/locale/range` is the generator's: the ones it makes are written, the others removed.
 //
 //   pnpm range-packs:probe node          asks Node.js (its ICU is CLDR: the reference)
 //   pnpm range-packs:probe firefox       asks Firefox (Playwright's)
@@ -40,8 +39,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { generate, type Patterns } from "./range-packs/generate.ts";
-import { DROPPED_FAMILIES } from "./range-packs/options.ts";
+import { generate, type Chain, type Patterns } from "./range-packs/generate.ts";
 import {
   cache,
   type Engine,
@@ -53,20 +51,23 @@ import {
 } from "./range-packs/probe.ts";
 
 const [command = "update", ...rest] = process.argv.slice(2);
-const own = new URL("../src/range/", import.meta.url);
+const own = new URL("../src/locale/range/", import.meta.url);
 
 /**
- * The range patterns of the library, `src/addons/interval/range.ts` itself: it is built (with
- * `tsdown`, to the cache) to be run, Node.js doesn't run the TypeScript of the file (its type
- * assertions).
+ * The range patterns of the library, `src/addons/interval/range.ts` itself, and the chain a
+ * locale's packs are looked up by (`src/shared/locale-chain.ts`): they are built (with `tsdown`, to
+ * the cache) to be run, Node.js doesn't run the TypeScript of the file (its type assertions).
  */
-const load = async (): Promise<Patterns> => {
+const load = async (): Promise<{ patterns: Patterns; chainOf: Chain }> => {
   const out = new URL("range/", cache);
   // NOTE: Not at the top: a probe in the Docker container has no `tsdown` (its native part is the host's).
   const { build } = await import("tsdown");
 
   await build({
-    entry: { range: fileURLToPath(new URL("../src/addons/interval/range.ts", import.meta.url)) },
+    entry: {
+      range: fileURLToPath(new URL("../src/addons/interval/range.ts", import.meta.url)),
+      chain: fileURLToPath(new URL("../src/shared/locale-chain.ts", import.meta.url)),
+    },
     outDir: fileURLToPath(out),
     format: "esm",
     platform: "node",
@@ -76,12 +77,18 @@ const load = async (): Promise<Patterns> => {
     logLevel: "silent",
   });
 
-  return import(
-    new URL(
-      readdirSync(out).find((file) => file.startsWith("range."))!,
-      out
-    ).href
-  );
+  const built = (name: string): Promise<object> =>
+    import(
+      new URL(
+        readdirSync(out).find((file) => file.startsWith(`${name}.`))!,
+        out
+      ).href
+    );
+
+  return {
+    patterns: (await built("range")) as Patterns,
+    chainOf: ((await built("chain")) as { chainOf: Chain }).chainOf,
+  };
 };
 
 if (command === "probe") {
@@ -97,7 +104,8 @@ if (command === "probe") {
 } else if (command === "update") {
   const at = rest.indexOf("--out");
   const directory = at < 0 ? own : pathToFileURL(`${resolve(rest[at + 1]!)}/`);
-  const files = generate(
+  const { patterns, chainOf } = await load();
+  const { files, thin, loaders } = generate(
     {
       node: read<Probe>("node"),
       mac: read<Probe>("webkit-mac"),
@@ -105,22 +113,37 @@ if (command === "probe") {
       firefox: read<RawProbe>("firefox"),
       chromium: read<RawProbe>("chromium"),
     },
-    await load(),
-    rest.includes("--all") ? [] : DROPPED_FAMILIES
+    patterns,
+    chainOf
   );
 
   mkdirSync(directory, { recursive: true });
 
+  if (at < 0) {
+    writeFileSync(new URL("../src/addons/interval/thin.ts", import.meta.url), thin);
+    writeFileSync(new URL("../src/addons/interval/packs.ts", import.meta.url), loaders);
+  }
+
   for (const [file, text] of Object.entries(files)) writeFileSync(new URL(file, directory), text);
 
   if (at < 0)
-    execFileSync("pnpm", ["exec", "oxfmt", "packages/yugajs/src/range"], {
-      cwd: new URL("../../../", import.meta.url),
-      stdio: "inherit",
-    });
+    execFileSync(
+      "pnpm",
+      [
+        "exec",
+        "oxfmt",
+        "packages/yugajs/src/locale/range",
+        "packages/yugajs/src/addons/interval/thin.ts",
+        "packages/yugajs/src/addons/interval/packs.ts",
+      ],
+      {
+        cwd: new URL("../../../", import.meta.url),
+        stdio: "inherit",
+      }
+    );
 
-  // NOTE: Every file of `src/range` is made here: a pack that is no longer needed (every style it
-  // had is dropped) is removed.
+  // NOTE: Every file of `src/locale/range` is made here: a pack that is no longer needed (no engine writes another
+  // text than CLDR's) is removed.
   const stale =
     at < 0 ? readdirSync(directory).filter((file) => file.endsWith(".ts") && !(file in files)) : [];
 

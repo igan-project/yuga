@@ -2,8 +2,7 @@ import { format as formatAddon } from "@/addons/format/index.js";
 import { locales } from "@/addons/locales/index.js";
 // cspell:ignore heures heure Stunden dans mois demain hier dernier gestern Wochen hanidec fullwide
 import { relativeTime, type RelativeTimeThreshold } from "@/addons/relative-time/index.js";
-import { relativeWords, unitWords } from "@/helpers/index.js";
-import { wordsOptions } from "@/helpers/relative-words.js";
+import { relativeWords, unitWords, wordsOptions } from "@/shared/relative-words.js";
 import { yuga as root } from "@/index.js";
 import dayjs from "dayjs";
 import dayjsRelativeTime from "dayjs/plugin/relativeTime.js";
@@ -729,3 +728,63 @@ describe("digits of the same text in every engine", () => {
   });
 });
 // cspell:enable
+
+describe("word packs of relative words (#444)", () => {
+  const intl = root.with(locales, formatAddon, relativeTime);
+  const tags = ["nn", "ta", "pl"];
+
+  afterEach(() => {
+    for (const tag of tags) delete intl.locales[tag];
+  });
+
+  // cspell:disable
+  // NOTE: Chromium builds ship without the data of some locales (Nynorsk's), their text is English's.
+  const nn = Intl.RelativeTimeFormat.supportedLocalesOf("nn").length > 0;
+
+  it.skipIf(!nn)(
+    "should write CLDR's words of Nynorsk's day, in the past, the future and alone",
+    async () => {
+      await intl.locale.load("nn");
+
+      expect(intl("2024-01-13").locale("nn").from("2024-01-14")).toBe("for 1 døgn sidan");
+      expect(intl("2024-01-13").locale("nn").to("2024-01-15")).toBe("om 2 døgn");
+      expect(intl("2024-01-13").locale("nn").from("2024-01-15", true)).toBe("2 døgn");
+    }
+  );
+
+  it("should pick the words by the plural category of the count", async () => {
+    await intl.locale.load("ta");
+
+    expect(intl("2024-01-13T10:00:00").locale("ta").from("2024-01-13T10:01:00")).toBe(
+      "1 நிமிடத்திற்கு முன்"
+    );
+    expect(intl("2024-01-13T10:00:00").locale("ta").from("2024-01-13T10:05:00")).toBe(
+      "5 நிமிடங்களுக்கு முன்"
+    );
+    expect(intl("2024-01-13T10:00:00").locale("ta").from("2024-01-13T11:00:00", true)).toBe("1 ம.");
+  });
+
+  it("should use the words of the other category when the pack leaves out one", async () => {
+    await intl.locale.load("pl");
+
+    expect(intl("2024-01-13").locale("pl").from("2024-01-14", true)).toBe("1 dzień");
+    expect(intl("2024-01-13").locale("pl").from("2024-01-15", true)).toBe("2 dni");
+  });
+  // cspell:enable
+
+  it.skipIf(!nn)(
+    "should leave the units a pack has no words for, and `numeric: auto`, to the engine",
+    async () => {
+      await intl.locale.load("nn");
+
+      expect(intl("2024-01-13T10:00:00").locale("nn").from("2024-01-13T10:05:00")).toBe(
+        new Intl.RelativeTimeFormat("nn", { numeric: "always" }).format(-5, "minute")
+      );
+      expect(
+        intl("2024-01-13")
+          .locale("nn")
+          .from("2024-01-14", { numeric: "auto", withoutSuffix: false })
+      ).toBe(new Intl.RelativeTimeFormat("nn", { numeric: "auto" }).format(-1, "day"));
+    }
+  );
+});

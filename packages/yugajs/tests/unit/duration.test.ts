@@ -1539,3 +1539,22 @@ describe("invalid durations (#495)", () => {
     }).not.toThrow();
   });
 });
+
+describe("word packs of relative words in humanize (#444)", () => {
+  afterEach(() => {
+    delete yuga.locales["nn"];
+  });
+
+  // cspell:disable
+  // NOTE: Chromium builds ship without the data of some locales (Nynorsk's), their text is English's.
+  it.skipIf(Intl.RelativeTimeFormat.supportedLocalesOf("nn").length === 0)(
+    "should write CLDR's words of Nynorsk's days",
+    async () => {
+      await yuga.locale.load("nn");
+
+      expect(yuga.duration("P3D").locale("nn").humanize(true)).toBe("om 3 døgn");
+      expect(yuga.duration("P3D").locale("nn").humanize()).toBe("3 døgn");
+    }
+  );
+  // cspell:enable
+});

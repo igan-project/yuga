@@ -59,21 +59,21 @@
       "types": "./dist/addons/*/index.d.ts",
       "default": "./dist/addons/*/index.js"
     },
-    "./duration/*": {
-      "types": "./dist/duration/*.d.ts",
-      "default": "./dist/duration/*.js"
+    "./locale/duration/*": {
+      "types": "./dist/locale/duration/*.d.ts",
+      "default": "./dist/locale/duration/*.js"
     },
-    "./range/*": {
-      "types": "./dist/range/*.d.ts",
-      "default": "./dist/range/*.js"
+    "./locale/words/*": {
+      "types": "./dist/locale/words/*.d.ts",
+      "default": "./dist/locale/words/*.js"
     },
-    "./recurrence/*": {
-      "types": "./dist/recurrence/*.d.ts",
-      "default": "./dist/recurrence/*.js"
+    "./locale/range/*": {
+      "types": "./dist/locale/range/*.d.ts",
+      "default": "./dist/locale/range/*.js"
     },
-    "./helpers": {
-      "types": "./dist/helpers/index.d.ts",
-      "default": "./dist/helpers/index.js"
+    "./locale/recurrence/*": {
+      "types": "./dist/locale/recurrence/*.d.ts",
+      "default": "./dist/locale/recurrence/*.js"
     },
     "./declarations/*": {
       "types": "./dist/declarations/*.d.ts"
@@ -91,6 +91,7 @@
     "mutation:static": "stryker run stryker.static.config.mjs",
     "test:nightly": "vitest run --config vitest.nightly.config.ts",
     "test:engines": "vitest run --config vitest.engines.config.ts",
+    "parent-locales:update": "node scripts/parent-locales.ts",
     "range-packs:update": "node scripts/range-packs.ts update",
     "range-packs:probe": "node scripts/range-packs.ts probe",
     "engine-text:update": "ENGINE_TEXT_UPDATE=1 vitest run --config vitest.engines.config.ts --project \"engines (node)\" tests/browser/engine-text/update.test.ts",
@@ -119,6 +120,7 @@
     "@vitest/browser-playwright": "5.1.2",
     "@vitest/coverage-v8": "5.1.2",
     "@vitest/ui": "5.1.2",
+    "cldr-core": "48.2.0",
     "date-fns": "^4.4.0",
     "dayjs": "1.11.23",
     "dayjs-plugin-round": "0.0.6",

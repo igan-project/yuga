@@ -40,17 +40,21 @@ export type Api = (typeof apis)[number];
 export type Entry = readonly [label: string, text: string];
 
 /**
- * Every tag yuga has a pack for, in any addon (the files of `src/recurrence`, `src/duration` and
- * `src/range`), plus a few tags without one: those are written out of `Intl` alone.
+ * Every tag yuga has a pack for, in any addon (the files of `src/locale/recurrence`,
+ * `src/locale/duration` and `src/locale/range`), plus a few tags without one: those are written out
+ * of `Intl` alone.
  */
 export const locales: string[] = [
   ...new Set(
     [
-      ...Object.keys(import.meta.glob("../../../src/recurrence/*.ts")),
-      ...Object.keys(import.meta.glob("../../../src/duration/*.ts")),
-      ...Object.keys(import.meta.glob("../../../src/range/*.ts")),
+      ...Object.keys(import.meta.glob("../../../src/locale/recurrence/*.ts")),
+      ...Object.keys(import.meta.glob("../../../src/locale/duration/*.ts")),
+      ...Object.keys(import.meta.glob("../../../src/locale/range/*.ts")),
     ]
       .map((path) => /([^/]+)\.ts$/.exec(path)![1]!)
+      // NOTE: Chromium has no data of `yo-BJ` (it writes the date as English's, with Yoruba's names), its
+      // pack is tested in the unit tests.
+      .filter((tag) => tag !== "yo-BJ")
       .concat([
         "en-US",
         "de-DE",
@@ -76,10 +80,41 @@ export const locales: string[] = [
         "ta-SG",
         "th-TH",
         "yue-Hans-CN",
+        "zh-Hant-CN",
         "zh-Hant-TW",
+        "zh-TW-u-nu-latn",
       ])
   ),
 ].toSorted();
+
+/**
+ * The regions that have a pack only because Node.js writes CLDR's text for them otherwise than for
+ * their parent locale or language (`en-KE`, `ar-JO`, `pt-AO`, ...): their range packs are held to
+ * CLDR's text in every engine (`interval`), the other texts are held to Node.js's `Intl` in
+ * `parent-locales.test.ts`. What Safari's and older ICU's data write for the rest (`en-AT`'s dotted
+ * dates, Jordanian month names) is the follow-up of #444, the packs that would normalize it aren't
+ * written yet.
+ */
+const regions: ReadonlySet<string> = new Set(
+  (
+    "af-NA ar-BH ar-DJ ar-EH ar-ER ar-IL ar-JO ar-KM ar-LB ar-MR ar-OM ar-QA ar-SD ar-SO " +
+    "ar-SS ar-SY ar-TD ar-YE bo-IN en-AE en-AI en-AT en-BE en-BI en-BW en-BZ en-CC en-CH " +
+    "en-CK en-CM en-CX en-CZ en-DE en-DG en-DK en-EE en-ES en-FI en-FK en-FR en-GE en-GG " +
+    "en-GI en-GS en-HK en-HU en-ID en-IM en-IO en-IT en-JE en-JP en-KE en-LT en-LV en-MG " +
+    "en-MS en-MT en-MU en-MV en-NF en-NG en-NO en-NR en-NU en-PK en-PL en-PN en-PT en-RO " +
+    "en-RW en-SC en-SE en-SH en-SI en-SK en-SX en-TK en-TV en-TZ en-UA en-UG en-ZW es-BO " +
+    "es-BZ es-CO es-CR es-EC es-GT es-HN es-NI es-PA es-PH es-PY es-SV es-UY fr-DJ fr-DZ " +
+    "fr-MA fr-MR fr-SY fr-TD fr-TN fr-VU ha-GH hr-BA ko-CN ku-Latn-IQ ms-BN ms-ID ne-IN " +
+    "pt-CV pt-GQ pt-GW pt-LU so-KE sq-MK sq-XK sv-AX tr-CY yue-Hant-CN zh-Hans-HK " +
+    "zh-Hans-MO zh-Hans-MY zh-Hans-SG zh-Hant-HK zh-Hant-MO zh-Hant-MY"
+  ).split(" ")
+);
+
+/**
+ * Whether the engine comparison holds an API's text of a tag to CLDR's.
+ */
+export const covers = (api: Api | "engine-ranges", tag: string): boolean =>
+  api === "interval" || !regions.has(tag);
 
 /**
  * Loads the packs of a tag, so its texts are CLDR's in every engine.
@@ -128,15 +163,35 @@ const formatTokens = [
   "zzz",
 ];
 
+// NOTE: Every month and weekday name, which three dates don't reach: the names alone and the names
+// of a date with its day (`D MMMM`), joined.
+const names = ["MMMM", "MMM", "D MMMM", "D MMM", "dddd", "ddd", "dd"];
+
 const formats = (tag: string): Entry[] =>
-  entries(
-    Object.entries(instants).flatMap(([name, at]) =>
+  entries([
+    ...Object.entries(instants).flatMap(([name, at]) =>
       formatTokens.map((token): [string, () => unknown] => [
         `${name} ${token}`,
         () => yuga.utc(at).locale(tag).format(token),
       ])
-    )
-  );
+    ),
+    ...names.map((token): [string, () => unknown] => [
+      `every ${token}`,
+      () =>
+        Array.from({ length: token.includes("d") && !token.includes("D") ? 7 : 12 }, (_, at) =>
+          yuga
+            .utc(
+              Date.UTC(
+                2024,
+                token.includes("d") && !token.includes("D") ? 0 : at,
+                token.includes("d") && !token.includes("D") ? 7 + at : 5
+              )
+            )
+            .locale(tag)
+            .format(token)
+        ).join(" | "),
+    ]),
+  ]);
 
 const spans: [number, "minute" | "hour" | "day" | "week" | "month" | "year"][] = [
   [1, "minute"],

@@ -31,17 +31,18 @@ beforeAll(() => {
 /**
  * Every subpath of the `exports` that an app can import (`./addons/iso`).
  */
-const packs = distFiles("dist/recurrence/*.js").map((file) => file.slice(16, -3));
-const durationPacks = distFiles("dist/duration/*.js").map((file) => file.slice(14, -3));
-const rangePacks = distFiles("dist/range/*.js").map((file) => file.slice(11, -3));
+const packs = distFiles("dist/locale/recurrence/*.js").map((file) => file.slice(23, -3));
+const durationPacks = distFiles("dist/locale/duration/*.js").map((file) => file.slice(21, -3));
+const rangePacks = distFiles("dist/locale/range/*.js").map((file) => file.slice(18, -3));
+const wordPacks = distFiles("dist/locale/words/*.js").map((file) => file.slice(18, -3));
 const subpaths = [
   ".",
   "./addons",
-  "./helpers",
   ...addons.map((name) => `./addons/${name}`),
-  ...packs.map((tag) => `./recurrence/${tag}`),
-  ...durationPacks.map((tag) => `./duration/${tag}`),
-  ...rangePacks.map((tag) => `./range/${tag}`),
+  ...packs.map((tag) => `./locale/recurrence/${tag}`),
+  ...durationPacks.map((tag) => `./locale/duration/${tag}`),
+  ...rangePacks.map((tag) => `./locale/range/${tag}`),
+  ...wordPacks.map((tag) => `./locale/words/${tag}`),
 ];
 
 const declarations = distFiles("dist/declarations/*.d.ts");
@@ -160,22 +161,28 @@ describe("Exports", () => {
 
   it("should build a pack of the source for each language and no other", () => {
     expect(packs).toHaveLength(99);
-    // NOTE: `yuga.locale.load` and `import(`yugajs/recurrence/${new Intl.Locale(tag).baseName}`)` find a pack
+    // NOTE: `yuga.locale.load` and `import(`yugajs/locale/recurrence/${new Intl.Locale(tag).baseName}`)` find a pack
     // by the canonical tag.
     for (const tag of packs) expect(new Intl.Locale(tag).baseName).toBe(tag);
     for (const tag of rangePacks) expect(new Intl.Locale(tag).baseName).toBe(tag);
+    for (const tag of wordPacks) expect(new Intl.Locale(tag).baseName).toBe(tag);
+    expect(wordPacks.toSorted()).toEqual(
+      readdirSync(fromRoot("src/locale/words"))
+        .map((file) => file.replace(/\.ts$/, ""))
+        .toSorted()
+    );
     expect(rangePacks.toSorted()).toEqual(
-      readdirSync(fromRoot("src/range"))
+      readdirSync(fromRoot("src/locale/range"))
         .map((file) => file.replace(/\.ts$/, ""))
         .toSorted()
     );
     expect(durationPacks.toSorted()).toEqual(
-      readdirSync(fromRoot("src/duration"))
+      readdirSync(fromRoot("src/locale/duration"))
         .map((file) => file.replace(/\.ts$/, ""))
         .toSorted()
     );
     expect(packs.toSorted()).toEqual(
-      readdirSync(fromRoot("src/recurrence"))
+      readdirSync(fromRoot("src/locale/recurrence"))
         .map((file) => file.replace(/\.ts$/, ""))
         .toSorted()
     );

@@ -9,7 +9,7 @@
 # - `src/addons/<name>/**`: `tests/unit/<name>*.test.ts`.
 # - `src/<name>.ts`: `tests/unit/<name>*.test.ts`, plus the tests that import it (by their text, so
 #   a test named otherwise is found: `to-array` is tested in other files).
-# - `src/helpers/**`: the tests that import it, by its path (addons import `yugajs/helpers`).
+# - `src/shared/**`: the tests that import it, by its path (addons import it by relative path).
 # - `src/index.ts`, `internal.ts`, `addons/index.ts`, `declarations/*`: the core's own files (`core`
 #   below).
 # - A helper of `tests/unit` (`helpers.ts`...): the tests that import it. `setup.ts` and the Vitest
@@ -93,11 +93,11 @@ while IFS= read -r path; do
       add tests/unit/"${name%%/*}"*.test.ts
       addImporters "[^\"']*addons/${name%%/*}(/[^\"']*)?"
       ;;
-    src/helpers/*)
-      add tests/unit/helpers*.test.ts
-      addImporters "[^\"']*helpers(/[^\"']*)?"
+    src/shared/*)
+      add tests/unit/shared*.test.ts
+      addImporters "[^\"']*shared(/[^\"']*)?"
       ;;
-    src/index.ts | src/internal.ts | src/utils.ts | src/observe.ts | src/addons/index.ts | src/declarations/*)
+    src/index.ts | src/internal.ts | src/utils.ts | src/addons/index.ts | src/declarations/*)
       addCore
       ;;
     src/*.ts)

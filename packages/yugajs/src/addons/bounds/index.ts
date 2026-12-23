@@ -1,5 +1,5 @@
 import { defineAddon, type yuga, type Addon } from "yugajs";
-import { boundsOf } from "../../bounds.js";
+import { boundsOf } from "./bounds.js";
 import { fieldsAt, hasCalendar, shortUnit, weekStartOf } from "../../internal.js";
 
 declare module "yugajs" {

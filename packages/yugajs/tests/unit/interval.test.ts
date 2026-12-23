@@ -1226,15 +1226,17 @@ describe("Range packs", () => {
     ["en-SG", "default", "sameMonth", "15–17 May 2024"],
     ["en-SG", "t-short", "sameDayPm", "2:05 – 4:30 pm"],
     ["en-SG", "t-medium", "sameDayAm", "9:05:00 am – 11:30:00 am"],
-    ["en-TT", "default", "sameMonth", "15–17 May 2024"],
-    ["en-TT", "t-short", "sameDayPm", "2:05 – 4:30 pm"],
-    ["en-TT", "t-medium", "sameDayAm", "9:05:00 am – 11:30:00 am"],
+    ["en-001", "default", "sameMonth", "15–17 May 2024"],
+    ["en-001", "t-short", "sameDayPm", "2:05 – 4:30 pm"],
+    ["en-001", "t-medium", "sameDayAm", "9:05:00 am – 11:30:00 am"],
     ["en-ZA", "default", "sameMonth", "15–17 May 2024"],
     ["en-ZA", "t-short", "sameDayPm", "14:05–16:30"],
     ["en-ZA", "dt-full-short", "sameDayAm", "Wednesday, 15 May 2024, 09:05–11:30"],
     ["es", "default", "sameMonth", "15–17 may 2024"],
     ["es", "t-short", "sameDayPm", "14:05–16:30"],
     ["es", "dt-full-short", "sameDayAm", "miércoles, 15 de mayo de 2024, 9:05–11:30"],
+    ["es-BR", "default", "sameMonth", "15 – 17 de may de 2024"],
+    ["es-419", "default", "sameMonth", "15 – 17 de may de 2024"],
     ["es-419", "d-long", "sameMonth", "15–17 de mayo de 2024"],
     ["es-419", "dt-long-short", "sameYear", "15 de mayo de 2024 a las 10:00 a.m. – 3 de agosto de 2024 a las 12:00 p.m."],
     ["es-419", "dt-long-medium", "diffYear", "30 de diciembre de 2024 a las 10:00:00 a.m. – 2 de enero de 2025 a las 12:00:00 p.m."],
@@ -1316,6 +1318,8 @@ describe("Range packs", () => {
     ["pt", "d-full", "sameMonth", "quarta-feira, 15 de maio – sexta-feira, 17 de maio de 2024"],
     ["pt-AO", "d-long", "sameMonth", "15–17 de maio de 2024"],
     ["pt-AO", "ymdL", "sameMonth", "15–17 de maio de 2024"],
+    ["pt-CH", "d-full", "sameYear", "quarta-feira, 15 de maio – sábado, 3 de agosto de 2024"],
+    ["pt-MZ", "d-full", "sameYear", "quarta-feira, 15 de maio – sábado, 3 de agosto de 2024"],
     ["pt-PT", "d-long", "sameMonth", "15–17 de maio de 2024"],
     ["pt-PT", "ymdL", "sameMonth", "15–17 de maio de 2024"],
     ["ru", "default", "sameMonth", "15–17 мая 2024 г."],
@@ -1513,11 +1517,70 @@ describe("Range packs", () => {
       }
     );
 
+  // NOTE: Without a pack the engine's own text has the dash between the thin spaces CLDR writes
+  // (Chromium's, Firefox's and Safari's data has plain ones), by the tag, then the language with the
+  // region, then the language.
+  // cspell:disable
+  const thinned: [tag: string, style: string, pair: string, text: string][] = [
+    ["nl", "d-long", "sameYear", "15 mei\u2009–\u20093 augustus 2024"],
+    ["nl-NL", "d-long", "sameYear", "15 mei\u2009–\u20093 augustus 2024"],
+    ["de-AT", "d-full", "sameYear", "Mittwoch, 15. Mai\u2009–\u2009Samstag, 3. August 2024"],
+    ["fr-CH", "d-long", "sameYear", "15 mai\u2009–\u20093 août 2024"],
+    ["en-GB", "d-long", "sameYear", "15 May\u2009–\u20093 August 2024"],
+  ];
+  // cspell:enable
+
+  for (const [tag, style, pair, text] of thinned)
+    it(`should write ${tag}'s ${style} range of ${pair} with CLDR's thin spaces without a pack`, () => {
+      const [start, end] = pairs[pair]!;
+
+      expect(
+        yuga.interval(yuga.utc(start), yuga.utc(end)).locale(tag).formatRange(styles[style])
+      ).toBe(text);
+    });
+
+  // NOTE: A region follows CLDR's parent locale (`en-KE` is `en-001`'s, `es-GT` is `es-419`'s,
+  // `pt-AO` is `pt-PT`'s), not its language's.
+  // cspell:disable
+  const viaParent: [tag: string, style: string, pair: string, text: string][] = [
+    ["en-KE", "dt-medium-short", "sameYear", "15 May 2024, 10:00 – 3 Aug 2024, 12:00"],
+    ["en-DE", "dt-medium-short", "sameYear", "15 May 2024, 10:00 – 3 Aug 2024, 12:00"],
+    ["en-001", "dt-medium-short", "sameYear", "15 May 2024, 10:00 am – 3 Aug 2024, 12:00 pm"],
+    ["es-GT", "dt-medium-short", "sameYear", "15/05/2024, 10:00 a. m. – 3/08/2024, 12:00 p. m."],
+    ["pt-AO", "dt-medium-short", "sameYear", "15/05/2024, 10:00 – 03/08/2024, 12:00"],
+    ["zh-Hant-MO", "d-full", "sameYear", "15/5/2024（星期三） 至 3/8/2024（星期六）"],
+    ["fr-TN", "dt-medium-short", "sameYear", "15 mai 2024, 10:00 AM – 3 août 2024, 12:00 PM"],
+  ];
+  // cspell:enable
+
+  for (const [tag, style, pair, text] of viaParent)
+    it(`should write ${tag}'s ${style} range of ${pair} as CLDR does with the pack of its parent locale`, async () => {
+      const [start, end] = pairs[pair]!;
+
+      await yuga.locale.load(tag);
+      expect(
+        spaces(yuga.interval(yuga.utc(start), yuga.utc(end)).locale(tag).formatRange(styles[style]))
+      ).toBe(spaces(text));
+    });
+
+  const every = (tag: string) =>
+    Object.values(pairs).flatMap(([start, end]) =>
+      Object.values(styles).map((style) =>
+        yuga.interval(yuga.utc(start), yuga.utc(end)).locale(tag).formatRange(style)
+      )
+    );
+
+  it("should read the thin spaces of a tag's language, not of its private use part", () => {
+    // NOTE: `gb` of `en-x-gb` isn't a region.
+    expect(every("en-x-gb")).toEqual(every("en"));
+    expect(every("en-x-gb")).not.toEqual(every("en-GB"));
+  });
+
   it("should have a pack of patterns for every language it lists", async () => {
     const loaders = (await import("@/addons/interval/packs.js")).default;
     const tags = Object.keys(loaders);
 
-    expect(tags).toHaveLength(117);
+    expect(tags).toHaveLength(278);
 
     const packs = await Promise.all(
       tags.map(async (tag) => [tag, (<yugaType.RangePack>(await loaders[tag]!()).default).range])
@@ -1766,9 +1829,11 @@ describe("Range packs", () => {
 
     const gb = yuga.interval(yuga.utc("2024-05-15T10:00:00Z"), yuga.utc("2024-05-17T12:00:00Z"));
 
-    expect(yuga.locales["en-gb"]?.range).toEqual((await import("@/range/en-GB.js")).default.range);
+    expect(yuga.locales["en-gb"]?.range).toEqual(
+      (await import("@/locale/range/en-GB.js")).default.range
+    );
     expect(yuga.locales["zh-tw"]?.range).toEqual(
-      (await import("@/range/zh-Hant.js")).default.range
+      (await import("@/locale/range/zh-Hant.js")).default.range
     );
     expect(
       spaces(gb.locale("en-GB").formatRange({ dateStyle: "medium", timeStyle: "short" }))
@@ -1778,8 +1843,10 @@ describe("Range packs", () => {
   it("should load Arabic's own pack for `ar`, not Egyptian Arabic's", async () => {
     await yuga.locale.load("ar");
 
-    expect(yuga.locales["ar"]?.range).toEqual((await import("@/range/ar.js")).default.range);
-    expect(yuga.locales["ar"]?.range).not.toEqual((await import("@/range/ar-EG.js")).default.range);
+    expect(yuga.locales["ar"]?.range).toEqual((await import("@/locale/range/ar.js")).default.range);
+    expect(yuga.locales["ar"]?.range).not.toEqual(
+      (await import("@/locale/range/ar-EG.js")).default.range
+    );
   });
 
   it("should write the engine's own text without a pack, with Arabic's spaces plain", () => {

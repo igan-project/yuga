@@ -1,7 +1,7 @@
 import { defineAddon, type yuga, type Addon } from "yugajs";
 import { format } from "yugajs/addons/format";
-import { templateFor } from "../../helpers/localized-format.js";
-import { dayWord, intlNameOf, rtfOf } from "../../helpers/rtf.js";
+import { templateFor } from "../../shared/localized-format.js";
+import { dayWord, intlNameOf, rtfOf } from "../../shared/rtf.js";
 
 declare module "yugajs" {
   export namespace yuga {
@@ -138,7 +138,10 @@ export const calendar: Addon<undefined, Id> = defineAddon<undefined, Id>(
         if (bucket === "nextWeek" || bucket === "lastWeek") return this.format(`dddd ${time}`);
 
         // NOTE: The day buckets' offsets are their floors, -1, 0 and 1.
-        const word = dayWord(rtfOf(name, true).format(Math.floor(diff), "day"), name, diff < 0);
+        const word =
+          (<yuga.Locale & { relativeWords?: yuga.RelativeWords }>locale).relativeWords?.day?.auto?.[
+            Math.floor(diff) + 1
+          ] ?? dayWord(rtfOf(name, true).format(Math.floor(diff), "day"), name, diff < 0);
 
         return `${word.charAt(0).toLocaleUpperCase(name)}${word.slice(1)} ${this.format(time)}`;
       }

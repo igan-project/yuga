@@ -1,0 +1,37 @@
+import { type yuga } from "yugajs";
+
+export default <yuga.RangePack>{
+  range: {
+    ".F": "X, D 6, 1 – X, D 6, 1|X, D 6 – X, D 6, 1|X, D 5 – X, D 5, 1|X, D 5, 1|~",
+    ".Fm":
+      "X, D 6, 1, P H:N:S vaztam – X, D 6, 1, P H:N:S vaztam|~|X, D 5, 1, P H:N:S vaztam – X, D 5, 1, P H:N:S vaztam|X, D 5, 1, P H:N:S – P H:N:S|~",
+    ".Fs":
+      "X, D 6, 1, P H:N vaztam – X, D 6, 1, P H:N vaztam|~|X, D 5, 1, P H:N vaztam – X, D 5, 1, P H:N vaztam|X, D 5, 1, P H:N – P H:N|X, D 5, 1, P H:N–H:N",
+    ".L": "D 6, 1 – D 6, 1|D 6 – D 6, 1|D – D 5, 1|D 5, 1|~",
+    ".Lm":
+      "D 6, 1, P H:N:S vaztam – D 6, 1, P H:N:S vaztam|~|D 5, 1, P H:N:S vaztam – D 5, 1, P H:N:S vaztam|D 5, 1, P H:N:S – P H:N:S|~",
+    ".Ls":
+      "D 6, 1, P H:N vaztam – D 6, 1, P H:N vaztam|~|D 5, 1, P H:N vaztam – D 5, 1, P H:N vaztam|D 5, 1, P H:N – P H:N|D 5, 1, P H:N–H:N",
+    ".M": "D 5, 1 – D 5, 1|D 5 – D 5, 1|D – D 5, 1|D 5, 1|~",
+    ".Mm": "D 5, 1, P H:N:S – D 5, 1, P H:N:S|~|~|D 5, 1, P H:N:S – P H:N:S|~",
+    ".Ms": "D 5, 1, P H:N – D 5, 1, P H:N|~|~|D 5, 1, P H:N – P H:N|D 5, 1, P H:N–H:N",
+    ".S": "D/3/2 – D/3/2|~|~",
+    ".Sm": "D-3-2, P H:N:S – D-3-2, P H:N:S|~|~|D-3-2, P H:N:S – P H:N:S|~",
+    ".Ss": "D-3-2, P H:N – D-3-2, P H:N|~|~|D-3-2, P H:N – P H:N|D-3-2, P H:N–H:N",
+    ".m": "D-3-1, P H:N:S – D-3-1, P H:N:S|~|~|P H:N:S – P H:N:S|~",
+    ".s": "D-3-1, P H:N – D-3-1, P H:N|~|~|P H:N – P H:N|P H:N–H:N",
+    E4M4d1: "X, D 6, 1 – X, D 6, 1|X, D 6 – X, D 6|X, D 5 – X, D 5|X, D 5|~",
+    H2m2: "|||K:N – K:N|~",
+    M3d1: "D 5, 1 – D 5, 1|D 5 – D 5|D – D 5|D 5|~",
+    j1m1: "D-3-1, P H:N – D-3-1, P H:N|~|~|P H:N – P H:N|P H:N–H:N",
+    j1m2: "D-3-1, P H:N – D-3-1, P H:N|~|~|P H:N – P H:N|P H:N–H:N",
+    y1M1d1: "D/3/1 – D/3/1|~|~",
+    y1M3d1j1m2: "D 5, 1, P H:N – D 5, 1, P H:N|~|~|D 5, 1, P H:N – P H:N|D 5, 1, P H:N–H:N",
+    y1M4: "6 1 – 6 1|6 – 6 1|5 1|~|~",
+    y1M4d1: "D 6, 1 – D 6, 1|D 6 – D 6, 1|D – D 5, 1|D 5, 1|~",
+    "5": "जानेवारी>Jan|फेब्रुवारी>Feb|मार्च>Mar|एप्रील>Abr|मे>Mai|जून>Jun|जुलय>Jul|ऑगस्ट>Ago|सप्टेंबर>Set|ऑक्टोबर>Otu|नोव्हेंबर>Nov|डिसेंबर>Dez",
+    "6": "जानेवारी>Janer|फेब्रुवारी>Febrer|मार्च>Mars|एप्रील>Abril|मे>Mai|जून>Jun|जुलय>Julai|ऑगस्ट>Agost|सप्टेंबर>Setembr|ऑक्टोबर>Otubr|नोव्हेंबर>Novembr|डिसेंबर>Dezembr",
+    P: "सकाळ>AM|सांज>PM",
+    X: "आयतार>Aitar|सोमार>Somar|मंगळार>Mongllar|बुधवार>Budhvar|बिरेस्तार>Birestar|शुक्रार>Sukrar|शेनवार>Sonvar",
+  },
+};

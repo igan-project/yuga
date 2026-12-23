@@ -183,8 +183,8 @@ describe("Comparison", () => {
     batch({
       yugajs: () => yugaDate.isBefore(later),
       dayjs: () => dayjsDate.isBefore(later),
-      // NOTE: luxon compares `DateTime`s only, a `Date` is compared by its value (no new instance).
-      luxon: () => luxonDate.toMillis() < later.getTime(),
+      // NOTE: luxon compares `DateTime`s only, so the `Date` becomes one (it checks its validity).
+      luxon: () => luxonDate < DateTime.fromJSDate(later),
       moment: () => momentDate.isBefore(later),
       "date-fns": () => isBefore(date, later),
     })

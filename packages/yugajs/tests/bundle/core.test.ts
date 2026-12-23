@@ -42,7 +42,7 @@ const imports = (from: string) =>
     .filter((specifier) => specifier.startsWith("yugajs/"));
 
 /**
- * The chunks of the helpers an entry shares with `yugajs/helpers` (`week-year`), by name.
+ * The chunks of the helpers an entry shares with other entries (`week-year`), by name.
  */
 const chunksOf = (from: string) =>
   closureOf(`dist/${from}/index.js`)
@@ -54,7 +54,7 @@ const chunksOf = (from: string) =>
 
 describe("One copy of core", () => {
   it("should import core and other entries by their package subpath, or a chunk by its path", () => {
-    expect(entries).toHaveLength(1 + 44 + 1);
+    expect(entries).toHaveLength(1 + 44);
     expect(scripts).toContain("dist/addons/index.js");
 
     const specifiers = dependents.flatMap((file) =>
@@ -81,8 +81,7 @@ describe("One copy of core", () => {
     expect(
       specifiers.filter(
         ({ specifier }) =>
-          !/^\.\.?\//.test(specifier) &&
-          !/^yugajs(\/(addons(\/[a-z-]+)?|helpers))?$/.test(specifier)
+          !/^\.\.?\//.test(specifier) && !/^yugajs(\/(addons(\/[a-z-]+)?))?$/.test(specifier)
       )
     ).toEqual([]);
   });
@@ -92,9 +91,9 @@ describe("One copy of core", () => {
       (file) =>
         !entries.includes(file) &&
         file !== "dist/addons/index.js" &&
-        !file.startsWith("dist/recurrence/") &&
-        !file.startsWith("dist/duration/") &&
-        !file.startsWith("dist/range/") &&
+        !file.startsWith("dist/locale/recurrence/") &&
+        !file.startsWith("dist/locale/duration/") &&
+        !file.startsWith("dist/locale/range/") &&
         // NOTE: The map of an addon's word packs is imported lazily by the addon, `import(\`./packs-<hash>.js\`)`
         // (`../../` from an addon's own directory).
         !scripts.some((own) =>
@@ -137,10 +136,9 @@ describe("One copy of core", () => {
     expect(chunksOf("addons/recurrence")).toEqual(
       expect.arrayContaining(["localized-format", "relative-words"])
     );
-    // NOTE: Only the helper an addon needs, not the whole of `yugajs/helpers`.
+    // NOTE: Only the helper an addon needs.
     expect(chunksOf("addons/advanced-format")).toEqual(["week-year"]);
     expect(chunksOf("addons/localized-format")).toEqual(["localized-format"]);
-    expect(imports("addons/advanced-format")).not.toContain("yugajs/helpers");
     expect(imports("addons/duration-format").toSorted()).toEqual([
       "yugajs/addons/duration",
       "yugajs/addons/locales",

@@ -138,17 +138,26 @@ describe("Display", () => {
     })()
   );
 
-  // NOTE: Only yugajs and native `Date` write the time zone's name, which costs the most. dayjs's
-  // `toString` is `toUTCString`, luxon's and js-joda's are ISO 8601, moment's leaves out the name.
+  // NOTE: Only yugajs (with `zone-names`) and native `Date` write the time zone's name, which costs
+  // the most: they are the rivals for the same text. date-fns has no function for this, its dates
+  // are native `Date`s with their own, made from the timestamp as yugajs's instance (an epoch)
+  // makes the `Date` it writes. The ISO 8601 strings of luxon and js-joda are the next test, Day.js's
+  // `toString` is `toUTCString`'s.
   test(
     "toString",
     compare({
       yugajs: () => yugaDate.toString(),
-      dayjs: () => dayjsDate.toString(),
+      "date-fns": () => new Date(timestamp).toString(),
+    })
+  );
+
+  // NOTE: luxon's `toString()` is ISO 8601 with the offset, js-joda's adds the time zone's id
+  // (`[Asia/Jerusalem]`) after it.
+  test(
+    "toString as ISO 8601",
+    compare({
+      yugajs: () => yugaDate.toISOString(true),
       luxon: () => luxonDate.toString(),
-      moment: () => momentDate.toString(),
-      // NOTE: date-fns has no function for this, its dates are native `Date`s with their own.
-      "date-fns": () => date.toString(),
       "js-joda": () => jsJodaDate.toString(),
     })
   );

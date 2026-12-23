@@ -21,7 +21,11 @@ export default defineConfig({
         resolve,
         test: {
           name: "engines (node)",
-          include: [...include, "tests/browser/engine-text/update.test.ts"],
+          include: [
+            ...include,
+            "tests/browser/engine-text/update.test.ts",
+            "tests/browser/engine-text/parent-locales.test.ts",
+          ],
         },
       },
       {

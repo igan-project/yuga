@@ -1,0 +1,37 @@
+import { type yuga } from "yugajs";
+
+export default <yuga.WordsPack>{
+  months: [
+    "Mutarama",
+    "Gashyantare",
+    "Werurwe",
+    "Mata",
+    "Gicurasi",
+    "Kamena",
+    "Nyakanga",
+    "Kanama",
+    "Nzeri",
+    "Ukwakira",
+    "Ugushyingo",
+    "Ukuboza",
+  ],
+  monthsShort: [
+    "Mut.",
+    "Gas.",
+    "Wer.",
+    "Mat.",
+    "Gic.",
+    "Kam.",
+    "Nya.",
+    "Kan.",
+    "Nze.",
+    "Ukw.",
+    "Ugu.",
+    "Uku.",
+  ],
+  weekdaysShort: ["Cyu.", "Mbe.", "Kab.", "Gtu.", "Kan.", "Gnu.", "Gnd."],
+  weekdaysMin: ["Cy", "Mb", "Ka", "Gt", "Ka", "Gn", "Gn"],
+  $months: undefined,
+  $monthsShort: undefined,
+  relativeWords: { day: { auto: ["ejo", "uyu munsi", "ejo"] } },
+};

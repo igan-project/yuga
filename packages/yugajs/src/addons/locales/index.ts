@@ -1,7 +1,8 @@
 import { defineAddon, type yuga, type Addon } from "yugajs";
 import { isYuga } from "../../internal.js";
+import { chainOf } from "../../shared/locale-chain.js";
 import type { Settings } from "../../utils.js";
-import { packs } from "./packs.js";
+import { packs, registerPacks } from "./packs.js";
 import { en, lazy, locales as registry } from "./registry.js";
 import { hasIntlData, locale } from "./resolve.js";
 
@@ -72,16 +73,18 @@ declare module "yugajs" {
               isLocal: true
             ): string | null;
             /**
-             * Loads the packs of a language for the addons that have them (`yugajs/recurrence/*` of
-             * `recurrence`, a rule's `humanize()`, and `yugajs/range/*` of `interval`, the text of
-             * `formatRange()` that Safari writes differently), as chunks of their own that a
-             * bundler splits out, and merges each over the locale of the tag
-             * (`yuga.locale("fr-CA")` has the French pack after `await yuga.locale.load("fr-CA")`)
-             * and over the locale of the pack's language (`fr`).
+             * Loads the packs of a language for the addons that have them
+             * (`yugajs/locale/recurrence/*` of `recurrence`, a rule's `humanize()`, and
+             * `yugajs/locale/range/*` of `interval`, the text of `formatRange()` that Safari writes
+             * differently), as chunks of their own that a bundler splits out, and merges each over
+             * the locale of the tag (`yuga.locale("fr-CA")` has the French pack after `await
+             * yuga.locale.load("fr-CA")`) and over the locale of the pack's language (`fr`).
              *
              * The pack is looked up by the tag itself (`en-GB`), then by BCP 47 truncation of the
              * tag with its likely script and region added (`zh-TW` is `zh-Hant-TW`, then `zh-Hant`,
-             * then `zh`; `fr-CA` is `fr-Latn-CA`, then `fr`), `nb` is `no`. A tag with no pack, or
+             * then `zh`; `fr-CA` is `fr-Latn-CA`, then `fr`). A locale with a parent locale in CLDR
+             * continues with the parent's chain, not its language's (`en-KE` is `en-001`, then
+             * `en`; `es-GT` is `es-419`; `pt-AO` is `pt-PT`), `nb` is `no`. A tag with no pack, or
              * an invalid one, loads nothing and resolves: packs only make the text of a locale more
              * natural, everything works without them. A chunk that fails to download rejects.
              */
@@ -161,6 +164,18 @@ type Tag = Intl.Locale & { getWeekInfo(): { firstDay: number } };
 const built = new Set<string>();
 
 /**
+ * The locales built out of `Intl` that nothing was merged over: a word pack replaces their names
+ * (what the engine writes), it only fills in the ones that have anything of their own.
+ */
+const pristine = new WeakSet<yuga.Locale>();
+
+/**
+ * The packs merged over a locale by `yuga.locale.load`, so a second load of the same packs leaves
+ * it as it is.
+ */
+const applied = new WeakMap<yuga.Locale, Set<object>>();
+
+/**
  * Whether the first tag refused at the limit was reported, once per process.
  */
 let isWarned = false;
@@ -200,22 +215,26 @@ const merge = (base: yuga.Locale, partial: Partial<yuga.Locale>): yuga.Locale =>
  * The day periods (AM and PM, separated by a bar) of the locales whose `Intl` writes other ones:
  * Apple's data (Safari on macOS) has other ones for Hebrew, Hindi, Urdu, Pashto, Dutch, Norwegian
  * and Greek, no dots in some English, Spanish and Portuguese ones, and older ICU data (Safari on
- * Linux) has flexible periods ("da tarde") or the English ones. A tag's own entry, its resolved
- * locale's, its language and script's or region's, then its language's (when the tag has the
- * language's script) applies, and a region or script CLDR writes differently has an entry of its
- * own.
+ * Linux) has flexible periods ("da tarde") or the English ones. The first entry of the tag's chain
+ * (see `chainOf`: the tag, its parent locales, its language when it has the language's script)
+ * applies, then its resolved locale's, and a region or script CLDR writes differently than its
+ * parent has an entry of its own.
  */
 // cspell:disable
 const dayPeriods: Record<string, string> = Object.fromEntries(
   (<[string, string][]>[
-    ["AM|PM", "bg cy en-ie he hi hi-latn kn kok kok-latn pa sd-deva sd-in ta th ur"],
-    ["a.m.|p.m.", "en-ca es-419 es-br es-bz es-cu es-mx es-us nb nl no pt-ao pt-ch pt-cv pt-gq"],
-    ["a.m.|p.m.", "pt-gw pt-lu pt-mo pt-mz pt-pt pt-st pt-tl"],
-    ["a. m.|p. m.", "bs es-cl"],
+    ["AM|PM", "bg cy en-ie fr-ma he hi hi-latn kn kok kok-latn pa sd-deva sd-in ta th ur"],
+    // NOTE: `pt-PT`'s regions (`pt-AO`, `pt-MZ`) follow it.
+    ["a.m.|p.m.", "en-ca es-419 es-br es-bz es-cu es-mx es-us nb nl no pt-pt"],
+    [
+      "a. m.|p. m.",
+      "bs es-ar es-bo es-cl es-co es-cr es-do es-ec es-gt es-hn es-ni es-pa es-pe es-pr es-py es-sv es-uy es-ve",
+    ],
     ["an|anw", "ak"],
     ["go.öň|go.soň", "tk"],
     ["dop.|pop.", "hsb"],
     ["dop.|wótp.", "dsb"],
+    ["f.m.|e.m.", "nn"],
     ["fm|fi", "pcm"],
     ["n’ụtụtụ|n’abalị", "ig"],
     ["p.d.|m.d.", "sq"],
@@ -237,35 +256,28 @@ const dayPeriods: Record<string, string> = Object.fromEntries(
 // cspell:enable
 
 /**
- * The day periods of a tag that `dayPeriods` has: the tag's own, then its resolved locale's
- * (`es-XX` is `es`), then its language and script's (or region's), then its language's when the tag
- * has the script of the language (`bs-Cyrl` isn't Latin Bosnian).
+ * The names a tag is looked up by in the tables of locales (lower case): its chain. For a tag
+ * `Intl` has built a format for, `Intl.Locale` accepts it too.
  */
-const knownPeriods = (name: string): string[] | undefined => {
-  const [language, ...rest] = name.split("-");
-  const text = [
-    name,
-    new Intl.DateTimeFormat(name).resolvedOptions().locale.toLowerCase(),
-    // NOTE: A script's tag is the language and script, else the language and region.
-    rest.length ? `${language}-${rest.find((piece) => piece.length === 4) ?? rest.at(-1)}` : "",
-  ]
-    .map((tag) => dayPeriods[tag])
-    .find(Boolean);
-
-  return (
-    text ??
-    (rest.length &&
-    new Intl.Locale(name).maximize().script !== new Intl.Locale(language!).maximize().script
-      ? undefined
-      : dayPeriods[language!])
-  )?.split("|");
-};
+const chainOfTag = (tag: string): string[] => chainOf(tag).map((name) => name.toLowerCase());
 
 /**
- * The part of a date as an `Intl` format writes it (the day period).
+ * The day periods of a tag that `dayPeriods` has: the first of its chain (the tag's own, then its
+ * script's or region's, its parent locale's and its language's when the tag has the script of the
+ * language: `bs-Cyrl` isn't Latin Bosnian), then of its resolved locale's chain (`es-XX` is `es`).
+ */
+const knownPeriods = (name: string): string[] | undefined =>
+  [...chainOfTag(name), ...chainOfTag(new Intl.DateTimeFormat(name).resolvedOptions().locale)]
+    .map((tag) => dayPeriods[tag])
+    .find(Boolean)
+    ?.split("|");
+
+/**
+ * The part of a date as an `Intl` format writes it (the day period), nothing when it writes none
+ * (`fr-CM`'s 12-hour pattern has no period).
  */
 const periodOf = (format: Intl.DateTimeFormat, date: Date): string =>
-  format.formatToParts(date).find((part) => part.type === "dayPeriod")!.value;
+  format.formatToParts(date).find((part) => part.type === "dayPeriod")?.value ?? "";
 
 /**
  * Builds locales out of `Intl`, for any BCP 47 tag: `yuga.locale("fr")`, `yuga(…).locale("de")`,
@@ -350,7 +362,7 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
 
       built.add(name);
 
-      return Object.defineProperties(
+      const own = Object.defineProperties(
         <yuga.Locale>{
           name,
           meridiem: (hour, _minute, isLowercase) => {
@@ -370,6 +382,10 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
         },
         getters
       );
+
+      pristine.add(own);
+
+      return own;
     };
 
     const resolve: yuga.Utils<"locales">["resolveLocale"] = (key, object) => {
@@ -436,37 +452,15 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
       })
     );
 
-    // NOTE: Each addon's pack of the tag (found by truncating its likely script and region, `fr-CA` is `fr-Latn-CA`,
-    // `fr-Latn`, `fr`), loaded together, then merged over the tag's locale and the pack's own.
+    // NOTE: Each addon's pack of the tag (the first of its chain, `fr-CA` is `fr-Latn-CA`, `fr-Latn`, `fr`, and
+    // `en-KE` is `en-001` before `en`), loaded together, then merged over the tag's locale and the pack's own.
+    // NOTE: The word packs (names, templates, day periods and relative words), loaded with the packs of the other addons.
+    registerPacks("words", () => import("./word-packs.js"));
     factory.locale.load = async (tag) => {
-      const names: string[] = [];
+      let names: string[];
 
       try {
-        const likely = new Intl.Locale(tag).maximize();
-        // NOTE: Not the base name, a variant (`de-AT-1996`) or an extension (`-u-ca-gregory`,
-        // `-x-foo`) of the tag would block the packs of its language and region.
-        const pieces = [likely.language, likely.script, likely.region].filter(
-          (own) => own !== undefined
-        );
-        // NOTE: The language and region (`de-AT`, `ar-EG`, `zh-TW`) of the same locale names the pack of
-        // a region, the chain below ends in the language.
-        const short = `${pieces[0]}-${pieces.at(-1)}`;
-
-        // NOTE: Only a tag with a region of its own: `ar` isn't `ar-EG` (it has Latin digits in CLDR).
-        if (
-          new Intl.Locale(tag).region &&
-          pieces.length > 2 &&
-          new Intl.Locale(short).maximize().script === likely.script
-        )
-          names.push(short.replace(/^nb\b/, "no"));
-        // NOTE: The language alone is the pack of its own script only: `az-Cyrl` isn't Latin
-        // Azerbaijani's, `pa-Arab` isn't the default script of `pa`.
-        for (; pieces.length; pieces.pop())
-          if (
-            pieces.length !== 1 ||
-            new Intl.Locale(pieces[0]!).maximize().script === likely.script
-          )
-            names.push(pieces.join("-").replace(/^nb\b/, "no"));
+        names = chainOf(tag);
       } catch {
         return;
       }
@@ -482,18 +476,43 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
         })
       );
 
-      // NOTE: What a locale registered with an object already has isn't replaced, the pack only
-      // fills in: the user's own `recurrence` stays.
-      for (const [name, pack] of found.filter((own) => own !== undefined))
-        for (const key of [tag, name]) {
-          const own = resolve(key.toLowerCase())?.[1];
-          const missing = Object.fromEntries(
-            Object.entries(pack).filter(([part]) => !own || !Object.hasOwn(own, part))
-          );
+      // NOTE: The packs of a key (the tag and the pack's language) are applied together, a word pack
+      // replaces the names of a locale built out of `Intl`. What a locale registered with an object
+      // already has isn't replaced, the pack only fills in: the user's own `recurrence` stays.
+      const byKey: Record<string, object[]> = {};
 
-          // NOTE: A locale that has all of the pack is left as it is.
-          if (Object.keys(missing).length) locale(resolve, key, <yuga.Locale>missing);
+      for (const [name, pack] of found.filter((own) => own !== undefined))
+        for (const key of [tag, name]) (byKey[key] ??= []).push(pack);
+
+      for (const [key, list] of Object.entries(byKey)) {
+        const own = resolve(key.toLowerCase())?.[1];
+        const done = own && applied.get(own);
+
+        // NOTE: A locale that has all of the packs is left as it is.
+        if (done && list.every((pack) => done.has(pack))) continue;
+
+        const missing: yuga.WordsPack = Object.fromEntries(
+          Object.entries<yuga.WordsPack[keyof yuga.WordsPack]>(Object.assign({}, ...list)).filter(
+            ([part]) =>
+              // NOTE: The hour cycle and the digits of a tag (`-u-hc-h12`, `-u-nu-arab`) are the engine's:
+              // the templates and names of a pack are written for the ones of the language.
+              (!(key === tag && /-u-(?:[a-z0-9]+-)*?(?:hc|nu)-/i.test(tag)) ||
+                !/^\$?(?:months|weekdays|formats|meridiem)/.test(part)) &&
+              (!own || pristine.has(own) || !Object.hasOwn(own, part))
+          )
+        );
+
+        // NOTE: A tag the engine has no data for (Chromium's `yo-BJ`) has no locale to merge over.
+        if (own && Object.keys(missing).length) {
+          locale(resolve, key, <yuga.Locale>(<object>missing));
+
+          // NOTE: Only packs changed the copy, so the packs of another tag can still replace its names.
+          const packed = resolve(key.toLowerCase())![1];
+
+          applied.set(packed, new Set([...(done ?? []), ...list]));
+          if (pristine.has(own)) pristine.add(packed);
         }
+      }
     };
     factory.locales = factory.Ls = registry;
     factory.en = en;

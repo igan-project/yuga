@@ -16,7 +16,7 @@ const budgets = <Record<string, number>>(
 );
 
 /**
- * The key of an entry in the budgets: `index`, `addons/iso` or `helpers`.
+ * The key of an entry in the budgets: `index`, or `addons/iso`.
  */
 const keyOf = (file: string) =>
   file.replace(/^dist\/|\/index\.js$/g, "").replace(/^index\.js$/, "index");
@@ -86,22 +86,24 @@ const sizeOf = (path: string) => brotliCompressSync(readFileSync(join(output, pa
 
 describe("Packs of duration", () => {
   // NOTE: The builder every pack imports (once, a pack is its words) is a chunk of the build, not an
-  // entry: `yugajs/duration/<tag>` is a pack and nothing else.
+  // entry: `yugajs/locale/duration/<tag>` is a pack and nothing else.
   it("should have the builder within its budget, a chunk and no path of the package", () => {
-    const chunk = /from"\.\.\/([^"]+\.js)"/.exec(
-      readFileSync(join(output, "duration", "de.js"), "utf8")
+    const chunk = /from"(?:\.\.\/)+([^"]+\.js)"/.exec(
+      readFileSync(join(output, "locale", "duration", "de.js"), "utf8")
     )![1]!;
 
     expect(sizeOf(chunk)).toBeLessThanOrEqual(710);
-    expect(readdirSync(join(output, "duration")).filter((file) => file.startsWith("_"))).toEqual(
-      []
-    );
+    expect(
+      readdirSync(join(output, "locale", "duration")).filter((file) => file.startsWith("_"))
+    ).toEqual([]);
   });
 
   // NOTE: The largest are Hebrew's (he 345 B) and Canadian French's (fr-CA 285 B).
   it("should have no pack over its budget", () => {
-    const packs = readdirSync(join(output, "duration")).filter((file) => file.endsWith(".js"));
-    const sizes = packs.map((file) => [file, sizeOf(`duration/${file}`)]);
+    const packs = readdirSync(join(output, "locale", "duration")).filter((file) =>
+      file.endsWith(".js")
+    );
+    const sizes = packs.map((file) => [file, sizeOf(`locale/duration/${file}`)]);
 
     expect(packs.length).toBeGreaterThan(60);
     expect(sizes.filter(([, size]) => size! > 350)).toEqual([]);
@@ -114,13 +116,15 @@ describe("Word packs of recurrence", () => {
   const packBudget = 800;
 
   it("should have a pack for each language, none over its budget", () => {
-    const packs = readdirSync(join(output, "recurrence")).filter((file) => file.endsWith(".js"));
+    const packs = readdirSync(join(output, "locale", "recurrence")).filter((file) =>
+      file.endsWith(".js")
+    );
 
     expect(packs).toHaveLength(99);
 
     const sizes = packs.map((file) => [
       file,
-      brotliCompressSync(readFileSync(join(output, "recurrence", file))).length,
+      brotliCompressSync(readFileSync(join(output, "locale", "recurrence", file))).length,
     ]);
 
     expect(sizes.filter(([, size]) => size! > packBudget)).toEqual([]);
@@ -152,20 +156,22 @@ const bundled = async (name: string, source: string) => {
 
 describe("Range packs of interval", () => {
   // NOTE: Each pack is a file of its own with the patterns of the formats the engines write
-  // differently, the largest is kok-Latn's (658 B), the median 243 B. A pack
+  // differently, the largest is under 700 B. A pack
   // over this is a regression or a raise on purpose.
   const packBudget = 750;
 
   it("should have a pack for each language that needs one, none over its budget", () => {
-    const packs = readdirSync(join(output, "range")).filter((file) => file.endsWith(".js"));
+    const packs = readdirSync(join(output, "locale", "range")).filter((file) =>
+      file.endsWith(".js")
+    );
 
-    expect(packs).toHaveLength(117);
+    expect(packs).toHaveLength(278);
 
-    const sizes = packs.map((file) => [file, sizeOf(`range/${file}`)]);
+    const sizes = packs.map((file) => [file, sizeOf(`locale/range/${file}`)]);
 
     expect(sizes.filter(([, size]) => size! > packBudget)).toEqual([]);
-    // NOTE: All of them, 29.8 kB: an app pays for the ones it imports.
-    expect(sizes.reduce((sum, [, size]) => sum + size!, 0)).toBeLessThanOrEqual(31500);
+    // NOTE: All of them, 79.6 kB: an app pays for the ones it imports.
+    expect(sizes.reduce((sum, [, size]) => sum + size!, 0)).toBeLessThanOrEqual(83600);
   });
 
   it("should keep the range packs out of its bundle, a chunk each", async () => {
@@ -178,12 +184,12 @@ describe("Range packs of interval", () => {
     const main = readFileSync(join(output, "app", "out", "range.js"), "utf8");
 
     // NOTE: The app's file holds the addon and one lazy import of the map, not a pattern or a name of
-    // a pack (Catalan's `de gen.`, a Russian month), and each of the 117 packs is a file of its own.
+    // a pack (Catalan's `de gen.`, a Russian month), and each of the 278 packs is a file of its own.
     expect(main).not.toContain("de gen.");
     expect(main).not.toContain("\u043c\u0430\u0440\u0442\u0430");
     expect(
       files.filter((file) => file !== "range.js" && file.endsWith(".js")).length
-    ).toBeGreaterThanOrEqual(117);
+    ).toBeGreaterThanOrEqual(278);
     expect((main.match(/import\(/g) ?? []).length).toBeLessThan(5);
   });
 });

@@ -3,7 +3,7 @@ import { yuga as base, type yuga as yugaType } from "yugajs";
 import { duration } from "yugajs/addons/duration";
 import { inputs } from "yugajs/addons/inputs";
 import { interval } from "yugajs/addons/interval";
-import fr from "yugajs/recurrence/fr";
+import fr from "yugajs/locale/recurrence/fr";
 import { locales } from "yugajs/addons/locales";
 import { recurrence } from "yugajs/addons/recurrence";
 

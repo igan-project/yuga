@@ -1,0 +1,17 @@
+import { type yuga } from "yugajs";
+
+export default <yuga.WordsPack>{
+  $monthsShort: undefined,
+  relativeWords: {
+    hour: {
+      past: { one: "{0} ಗಂಟೆ ಹಿಂದೆ", other: "{0} ಗಂಟೆಗಳ ಹಿಂದೆ" },
+      future: { one: "{0} ಗಂಟೆಯಲ್ಲಿ", other: "{0} ಗಂಟೆಗಳಲ್ಲಿ" },
+      plain: { one: "{0} ಗಂಟೆ", other: "{0} ಗಂಟೆಗಳು" },
+    },
+    year: {
+      past: { one: "{0} ವರ್ಷದ ಹಿಂದೆ", other: "{0} ವರ್ಷಗಳ ಹಿಂದೆ" },
+      future: { one: "{0} ವರ್ಷದಲ್ಲಿ", other: "{0} ವರ್ಷಗಳಲ್ಲಿ" },
+      plain: { one: "{0} ವರ್ಷ", other: "{0} ವರ್ಷಗಳು" },
+    },
+  },
+};
