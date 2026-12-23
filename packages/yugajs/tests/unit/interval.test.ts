@@ -1792,9 +1792,11 @@ describe("Range packs", () => {
 
     const gb = yuga.interval(yuga.utc("2024-05-15T10:00:00Z"), yuga.utc("2024-05-17T12:00:00Z"));
 
-    expect(yuga.locales["en-gb"]?.range).toEqual((await import("@/range/en-GB.js")).default.range);
+    expect(yuga.locales["en-gb"]?.range).toEqual(
+      (await import("@/locale/range/en-GB.js")).default.range
+    );
     expect(yuga.locales["zh-tw"]?.range).toEqual(
-      (await import("@/range/zh-Hant.js")).default.range
+      (await import("@/locale/range/zh-Hant.js")).default.range
     );
     expect(
       spaces(gb.locale("en-GB").formatRange({ dateStyle: "medium", timeStyle: "short" }))
@@ -1804,8 +1806,10 @@ describe("Range packs", () => {
   it("should load Arabic's own pack for `ar`, not Egyptian Arabic's", async () => {
     await yuga.locale.load("ar");
 
-    expect(yuga.locales["ar"]?.range).toEqual((await import("@/range/ar.js")).default.range);
-    expect(yuga.locales["ar"]?.range).not.toEqual((await import("@/range/ar-EG.js")).default.range);
+    expect(yuga.locales["ar"]?.range).toEqual((await import("@/locale/range/ar.js")).default.range);
+    expect(yuga.locales["ar"]?.range).not.toEqual(
+      (await import("@/locale/range/ar-EG.js")).default.range
+    );
   });
 
   it("should write the engine's own text without a pack, with Arabic's spaces plain", () => {

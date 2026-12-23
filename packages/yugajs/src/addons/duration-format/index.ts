@@ -41,8 +41,9 @@ declare module "yugajs" {
     };
 
     /**
-     * What a duration-format pack (`yugajs/duration/de`) holds: the text of CLDR for the styles
-     * `l`ong, `s`hort and `n`arrow where the engine's own data differs (Apple's, in Safari).
+     * What a duration-format pack (`yugajs/locale/duration/de`) holds: the text of CLDR for the
+     * styles `l`ong, `s`hort and `n`arrow where the engine's own data differs (Apple's, in
+     * Safari).
      */
     export interface DurationFormatWords {
       l?: DurationFormatStyle;
@@ -178,7 +179,7 @@ declare module "yugajs" {
         Locale: {
           /**
            * The text of `duration.toLocaleString()` in CLDR's words, from a pack
-           * (`yugajs/duration/de`); without it, the engine's own.
+           * (`yugajs/locale/duration/de`); without it, the engine's own.
            */
           duration?: DurationFormatter;
         };
@@ -906,9 +907,9 @@ type Id = "durationFormat" | "duration" | "locales" | "setters";
  * const yuga = base.with(durationFormat);
  * ```
  *
- * The packs of CLDR's words (`yugajs/duration/de`) make every engine print the same text. They are
- * opt-in, durations work without them: `await yuga.locale.load("de-AT")` loads the pack of the
- * language (and region) along with the packs of other addons, or import one and pass it to
+ * The packs of CLDR's words (`yugajs/locale/duration/de`) make every engine print the same text.
+ * They are opt-in, durations work without them: `await yuga.locale.load("de-AT")` loads the pack of
+ * the language (and region) along with the packs of other addons, or import one and pass it to
  * `yuga.locale("de", pack)`.
  */
 export const durationFormat: Addon<undefined, Id> = defineAddon<undefined, Id>(

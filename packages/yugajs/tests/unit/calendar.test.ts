@@ -345,3 +345,25 @@ describe("calendar's yesterday in locales Safari writes differently (#444)", () 
   });
   // cspell:enable
 });
+
+describe("word packs of the day words (#444)", () => {
+  afterEach(() => {
+    delete yuga.locales["rw"];
+  });
+
+  // cspell:disable
+  // NOTE: Chromium builds ship without the data of some locales (Kinyarwanda's), their text is English's.
+  it.skipIf(Intl.RelativeTimeFormat.supportedLocalesOf("rw").length === 0)(
+    "should write CLDR's yesterday, today and tomorrow of Kinyarwanda from its pack",
+    async () => {
+      await yuga.locale.load("rw");
+
+      const now = yuga("2024-05-15T10:20:30").locale("rw");
+
+      expect(yuga("2024-05-14T12:30:00").locale("rw").calendar(now)).toBe("Ejo 12:30");
+      expect(yuga("2024-05-15T12:30:00").locale("rw").calendar(now)).toBe("Uyu munsi 12:30");
+      expect(yuga("2024-05-16T12:30:00").locale("rw").calendar(now)).toBe("Ejo 12:30");
+    }
+  );
+  // cspell:enable
+});

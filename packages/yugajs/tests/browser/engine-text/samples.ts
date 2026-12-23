@@ -40,17 +40,21 @@ export type Api = (typeof apis)[number];
 export type Entry = readonly [label: string, text: string];
 
 /**
- * Every tag yuga has a pack for, in any addon (the files of `src/recurrence`, `src/duration` and
- * `src/range`), plus a few tags without one: those are written out of `Intl` alone.
+ * Every tag yuga has a pack for, in any addon (the files of `src/locale/recurrence`,
+ * `src/locale/duration` and `src/locale/range`), plus a few tags without one: those are written out
+ * of `Intl` alone.
  */
 export const locales: string[] = [
   ...new Set(
     [
-      ...Object.keys(import.meta.glob("../../../src/recurrence/*.ts")),
-      ...Object.keys(import.meta.glob("../../../src/duration/*.ts")),
-      ...Object.keys(import.meta.glob("../../../src/range/*.ts")),
+      ...Object.keys(import.meta.glob("../../../src/locale/recurrence/*.ts")),
+      ...Object.keys(import.meta.glob("../../../src/locale/duration/*.ts")),
+      ...Object.keys(import.meta.glob("../../../src/locale/range/*.ts")),
     ]
       .map((path) => /([^/]+)\.ts$/.exec(path)![1]!)
+      // NOTE: Chromium has no data of `yo-BJ` (it writes the date as English's, with Yoruba's names), its
+      // pack is tested in the unit tests.
+      .filter((tag) => tag !== "yo-BJ")
       .concat([
         "en-US",
         "de-DE",
@@ -76,7 +80,9 @@ export const locales: string[] = [
         "ta-SG",
         "th-TH",
         "yue-Hans-CN",
+        "zh-Hant-CN",
         "zh-Hant-TW",
+        "zh-TW-u-nu-latn",
       ])
   ),
 ].toSorted();
@@ -128,15 +134,35 @@ const formatTokens = [
   "zzz",
 ];
 
+// NOTE: Every month and weekday name, which three dates don't reach: the names alone and the names
+// of a date with its day (`D MMMM`), joined.
+const names = ["MMMM", "MMM", "D MMMM", "D MMM", "dddd", "ddd", "dd"];
+
 const formats = (tag: string): Entry[] =>
-  entries(
-    Object.entries(instants).flatMap(([name, at]) =>
+  entries([
+    ...Object.entries(instants).flatMap(([name, at]) =>
       formatTokens.map((token): [string, () => unknown] => [
         `${name} ${token}`,
         () => yuga.utc(at).locale(tag).format(token),
       ])
-    )
-  );
+    ),
+    ...names.map((token): [string, () => unknown] => [
+      `every ${token}`,
+      () =>
+        Array.from({ length: token.includes("d") && !token.includes("D") ? 7 : 12 }, (_, at) =>
+          yuga
+            .utc(
+              Date.UTC(
+                2024,
+                token.includes("d") && !token.includes("D") ? 0 : at,
+                token.includes("d") && !token.includes("D") ? 7 + at : 5
+              )
+            )
+            .locale(tag)
+            .format(token)
+        ).join(" | "),
+    ]),
+  ]);
 
 const spans: [number, "minute" | "hour" | "day" | "week" | "month" | "year"][] = [
   [1, "minute"],

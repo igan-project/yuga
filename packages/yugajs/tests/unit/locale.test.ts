@@ -6,6 +6,8 @@ import { type yuga as Types, yuga as base } from "@/index.js";
 import { en, locales } from "@/addons/locales/registry.js";
 import { locale as resolve } from "@/addons/locales/resolve.js";
 import { format as formatAddon } from "@/addons/format/index.js";
+import { localizedFormat } from "@/addons/localized-format/index.js";
+import wordPacks from "@/addons/locales/word-packs.js";
 import dayjs from "dayjs";
 import ar from "dayjs/locale/ar.js";
 import cs from "dayjs/locale/cs.js";
@@ -1092,7 +1094,12 @@ describe("the same text in every engine (#444)", () => {
   });
 });
 
-const pack = (key: string, text: string) => async () => ({ default: { [key]: text } });
+// NOTE: A module is evaluated once: the loader returns the same pack every time.
+const pack = (key: string, text: string) => {
+  const module = { default: { [key]: text } };
+
+  return async () => module;
+};
 
 describe("locale.load, the word packs of a language", () => {
   const names = [
@@ -1267,7 +1274,10 @@ describe("locale.load, the word packs of a language", () => {
   it("should leave a locale that has the whole pack as it is, a second load or the language after its tag", async () => {
     const intl = base.with(localesAddon);
 
-    registerPacks("test-a", async () => ({ default: { pt: pack("packA", "a-pt") } }));
+    const loaders = { pt: pack("packA", "a-pt") };
+
+    registerPacks("test-a", async () => ({ default: loaders }));
+    registerPacks("test-b", async () => ({ default: {} }));
     await intl.locale.load("pt-BR");
 
     const [tag, language] = [locales["pt-br"], locales["pt"]];
@@ -1307,5 +1317,97 @@ describe("locale.load, the word packs of a language", () => {
     }));
 
     await expect(base.with(localesAddon).locale.load("fr")).rejects.toThrow("offline");
+  });
+});
+
+// NOTE: Chromium builds ship without the data of some locales (Kinyarwanda's), their text is English's.
+const has = (tag: string) => Intl.DateTimeFormat.supportedLocalesOf(tag).length > 0;
+
+describe("word packs of names, templates and day periods (#444)", () => {
+  const intl = base.with(localesAddon, formatAddon, localizedFormat);
+  const tags = ["th", "fi", "en-au", "mr", "es", "es-mx", "es-cl", "rw"];
+
+  afterEach(() => {
+    for (const tag of tags) delete locales[tag];
+  });
+
+  // cspell:disable
+  for (const [tag, date, token, text] of [
+    ["th", "2027-12-31", "ddd", "ศุกร์"],
+    ["mr", "2027-12-31", "dd", "शु"],
+    ["rw", "2027-12-31", "ddd", "Gnu."],
+    ["en-AU", "2024-07-04", "ll", "4 July 2024"],
+    ["fi", "2027-12-31", "ll", "31. joulu 2027"],
+    ["es-CL", "2024-09-05", "D MMM", "5 sept"],
+  ] as const)
+    it.skipIf(!has(tag))(
+      `should write CLDR's ${token} of ${tag} after its pack is loaded`,
+      async () => {
+        await intl.locale.load(tag);
+
+        expect(intl(date).locale(tag).format(token)).toBe(text);
+      }
+    );
+  // cspell:enable
+
+  it("should replace the names of a locale that was built before its pack was loaded", async () => {
+    expect(intl("2024-07-04").locale("en-AU").format("MMM")).toBeTypeOf("string");
+
+    await intl.locale.load("en-AU");
+
+    expect(intl("2024-09-05").locale("en-AU").format("MMM")).toBe("Sept");
+  });
+
+  it("should write CLDR's day periods of Spanish and of the regions that differ", async () => {
+    await intl.locale.load("es");
+    await intl.locale.load("es-MX");
+
+    expect(intl("2024-06-15T15:00:00").locale("es").format("a A")).toBe("p. m. P. M.");
+    expect(intl("2024-06-15T09:00:00").locale("es").format("a A")).toBe("a. m. A. M.");
+    expect(intl("2024-06-15T15:00:00").locale("es-MX").format("a A")).toBe("p.m. P.M.");
+  });
+
+  it("should keep the hour cycle of a tag after the pack of its language is loaded", async () => {
+    await intl.locale.load("zh-Hant-CN-u-hc-h23");
+
+    expect(intl("2027-12-31T23:05:00").locale("zh-Hant-CN-u-hc-h23").format("LT")).toBe("23:05");
+  });
+
+  // cspell:ignore hanidec
+  it("should keep the digits of a tag after the pack of its language is loaded", async () => {
+    await intl.locale.load("yue-Hans-u-nu-hanidec");
+
+    expect(intl("2027-11-30T23:05:00").locale("yue-Hans-u-nu-hanidec").format("MMM")).toBe(
+      new Intl.DateTimeFormat("yue-Hans-u-nu-hanidec", { month: "short" }).format(
+        new Date(2027, 10, 15)
+      )
+    );
+  });
+
+  it("should replace the names with the pack of a language loaded after the pack of its region", async () => {
+    await intl.locale.load("es-MX");
+    await intl.locale.load("es");
+
+    expect(intl("2024-06-15T15:00:00").locale("es").format("a")).toBe("p. m.");
+  });
+
+  it("should keep the names a locale was registered with, a pack only fills in what it lacks", async () => {
+    const own = ["a", "b", "c", "d", "e", "f", "g"];
+
+    intl.locale("th", { weekdaysShort: own });
+    await intl.locale.load("th");
+
+    expect(intl("2027-12-31").locale("th").format("ddd")).toBe("f");
+  });
+
+  it("should map each tag to the loader of its pack, the same module", async () => {
+    const modules = import.meta.glob<{ default: object }>("../../src/locale/words/*.ts");
+    const files = Object.keys(modules).map((path) => /([^/]+)\.ts$/.exec(path)![1]!);
+
+    expect(Object.keys(wordPacks).toSorted()).toEqual(files.toSorted());
+
+    for (const tag of files)
+      // oxlint-disable-next-line no-await-in-loop -- one at a time.
+      expect(await wordPacks[tag]!()).toBe(await modules[`../../src/locale/words/${tag}.ts`]!());
   });
 });

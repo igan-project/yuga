@@ -6701,8 +6701,8 @@ describe("humanize digits the same in every engine", () => {
 
 const packOf = async (tag: string) =>
   (
-    await import.meta.glob<{ default: core.RecurrencePack }>("../../src/recurrence/*.ts")[
-      `../../src/recurrence/${tag}.ts`
+    await import.meta.glob<{ default: core.RecurrencePack }>("../../src/locale/recurrence/*.ts")[
+      `../../src/locale/recurrence/${tag}.ts`
     ]!()
   ).default;
 

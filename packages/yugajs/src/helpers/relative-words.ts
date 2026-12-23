@@ -194,6 +194,30 @@ const rootSymbols: Record<string, string> = {
 const fix = (text: string): string => text.replace("ימ׳", "ימים").replace(" אחד", "");
 
 /**
+ * The words of a locale's word pack (CLDR's text where the engine's differs, `relativeWords`) for a
+ * key and count, `undefined` when it has none for them: the engine's `Intl` text is used.
+ */
+const packWords = (
+  locale: yuga.Locale,
+  name: string,
+  key: string,
+  count: number,
+  isFuture: boolean,
+  withoutSuffix: boolean | undefined
+): string | undefined => {
+  const amount = key.length > 1 || key === "s" ? count : 1;
+  const text = (<yuga.Locale & { relativeWords?: yuga.RelativeWords }>locale).relativeWords?.[
+    <"day">intlUnits[key[0]!]
+  ]?.[withoutSuffix ? "plain" : isFuture ? "future" : "past"];
+
+  return (
+    typeof text === "object"
+      ? (text[new Intl.PluralRules(name).select(amount)] ?? text.other)
+      : text
+  )?.replace("{0}", new Intl.NumberFormat(name).format(amount));
+};
+
+/**
  * The words of a count and key without the "ago" / "in", from `Intl` or the locale's own strings.
  *
  * NOTE: `Intl.RelativeTimeFormat` puts the unit inside the literal text of its parts, it can't be
@@ -357,15 +381,16 @@ const phrase = (
   if (!Number.isFinite(count)) return locale.invalidDate ?? "Invalid Date";
 
   const strings = stringsOf(locale);
-  const words = wordsOf(
-    intlNameOf(locale.name),
-    strings,
-    key,
-    count,
-    isFuture,
-    withoutSuffix,
-    numeric
-  );
+  const name = intlNameOf(locale.name);
+  // NOTE: Words or counts of `Intl` with `numeric: "auto"` are the engine's, a pack has the counts.
+  const own =
+    !strings && (!numeric || numeric === "always")
+      ? packWords(locale, name, key, count, isFuture, withoutSuffix)
+      : undefined;
+
+  if (own !== undefined) return own;
+
+  const words = wordsOf(name, strings, key, count, isFuture, withoutSuffix, numeric);
 
   if (withoutSuffix || !strings) return words;
 

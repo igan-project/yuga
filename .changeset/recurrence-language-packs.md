@@ -2,7 +2,7 @@
 "yugajs": minor
 ---
 
-`humanize()` of a recurrence rule works in every language without English words, and reads naturally in 100 through opt-in packs: `import fr from "yugajs/recurrence/fr"; yuga.locale("fr", fr)`, or `await yuga.locale.load("fr-CA")`.
+`humanize()` of a recurrence rule works in every language without English words, and reads naturally in 100 through opt-in packs: `import fr from "yugajs/locale/recurrence/fr"; yuga.locale("fr", fr)`, or `await yuga.locale.load("fr-CA")`.
 
 - Without a pack, a locale that isn't English describes the rule with what `Intl` gives alone: unit nouns, names, lists, dates, times and numbers, joined by `·` (Japanese: `"2 週間 · 月曜日、水曜日 · 9:30 · 10×"`). It has no English word, no placeholder and never throws. English keeps its sentence, unchanged.
 - A pack is a file of its own per language (the CLDR "modern" languages, canonical tags: `zh-Hant`, `sr-Latn`, `hi-Latn`, `kk-Arab`, `yue-Hans`), an app pays for the ones it imports. It holds whole phrases with placeholders (`"every {unit}"`), with tables for the plural category, the unit's gender, a weekday's gender and the ordinals, the word order (`order`), and the forms of weekdays and months that follow a preposition (`onDays`, `inMonths`). Lists are written by `Intl.ListFormat`. `yuga.locale(name, partial)` merges it over the locale (its types take a partial locale now).
