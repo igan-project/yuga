@@ -64,6 +64,7 @@ export default <Record<string, PackLoader>>{
   "hi-Latn": () => import("../../range/hi-Latn.js"),
   hr: () => import("../../range/hr.js"),
   hy: () => import("../../range/hy.js"),
+  ig: () => import("../../range/ig.js"),
   it: () => import("../../range/it.js"),
   ja: () => import("../../range/ja.js"),
   "kk-Arab": () => import("../../range/kk-Arab.js"),

@@ -3,23 +3,24 @@ import { type yuga } from "yugajs";
 export default <yuga.RangePack>{
   range: {
     ".Fm":
-      "X, D 6 1 को H:N:S P बजे – X, D 6 1 को H:N:S P बजे|~|X, D 5 1 को H:N:S P बजे – X, D 5 1 को H:N:S P बजे|X, D 5 1, H:N:S P – H:N:S P|~",
+      "X, D 6 1 को H:N:S Q बजे – X, D 6 1 को H:N:S Q बजे|~|X, D 5 1 को H:N:S Q बजे – X, D 5 1 को H:N:S Q बजे|X, D 5 1, H:N:S Q – H:N:S Q|~",
     ".Fs":
-      "X, D 6 1 को H:N P बजे – X, D 6 1 को H:N P बजे|~|X, D 5 1 को H:N P बजे – X, D 5 1 को H:N P बजे|X, D 5 1, H:N P – H:N P|X, D 5 1, H:N–H:N P",
+      "X, D 6 1 को H:N Q बजे – X, D 6 1 को H:N Q बजे|~|X, D 5 1 को H:N Q बजे – X, D 5 1 को H:N Q बजे|X, D 5 1, H:N Q – H:N Q|X, D 5 1, H:N–H:N Q",
     ".Lm":
-      "D 6 1 को H:N:S P बजे – D 6 1 को H:N:S P बजे|~|D 5 1 को H:N:S P बजे – D 5 1 को H:N:S P बजे|D 5 1, H:N:S P – H:N:S P|~",
+      "D 6 1 को H:N:S Q बजे – D 6 1 को H:N:S Q बजे|~|D 5 1 को H:N:S Q बजे – D 5 1 को H:N:S Q बजे|D 5 1, H:N:S Q – H:N:S Q|~",
     ".Ls":
-      "D 6 1 को H:N P बजे – D 6 1 को H:N P बजे|~|D 5 1 को H:N P बजे – D 5 1 को H:N P बजे|D 5 1, H:N P – H:N P|D 5 1, H:N–H:N P",
-    ".Mm": "D 5 1, H:N:S P – D 5 1, H:N:S P|~|~|D 5 1, H:N:S P – H:N:S P|~",
-    ".Ms": "D 5 1, H:N P – D 5 1, H:N P|~|~|D 5 1, H:N P – H:N P|D 5 1, H:N–H:N P",
-    ".Sm": "D/3/2, H:N:S P – D/3/2, H:N:S P|~|~|D/3/2, H:N:S P – H:N:S P|~",
-    ".Ss": "D/3/2, H:N P – D/3/2, H:N P|~|~|D/3/2, H:N P – H:N P|D/3/2, H:N–H:N P",
-    ".m": "D/3/1, H:N:S P – D/3/1, H:N:S P|~|~|H:N:S P – H:N:S P|~",
-    ".s": "D/3/1, H:N P – D/3/1, H:N P|~|~|H:N P – H:N P|H:N–H:N P",
-    j1m2: "D/3/1, H:N P – D/3/1, H:N P|~|~|H:N P – H:N P|H:N–H:N P",
-    y1M3d1j1m2: "D 5 1, H:N P – D 5 1, H:N P|~|~|D 5 1, H:N P – H:N P|D 5 1, H:N–H:N P",
+      "D 6 1 को H:N Q बजे – D 6 1 को H:N Q बजे|~|D 5 1 को H:N Q बजे – D 5 1 को H:N Q बजे|D 5 1, H:N Q – H:N Q|D 5 1, H:N–H:N Q",
+    ".Mm": "D 5 1, H:N:S Q – D 5 1, H:N:S Q|~|~|D 5 1, H:N:S Q – H:N:S Q|~",
+    ".Ms": "D 5 1, H:N Q – D 5 1, H:N Q|~|~|D 5 1, H:N Q – H:N Q|D 5 1, H:N–H:N Q",
+    ".Sm": "D/3/2, H:N:S Q – D/3/2, H:N:S Q|~|~|D/3/2, H:N:S Q – H:N:S Q|~",
+    ".Ss": "D/3/2, H:N Q – D/3/2, H:N Q|~|~|D/3/2, H:N Q – H:N Q|D/3/2, H:N–H:N Q",
+    ".m": "D/3/1, H:N:S Q – D/3/1, H:N:S Q|~|~|H:N:S Q – H:N:S Q|~",
+    ".s": "D/3/1, H:N Q – D/3/1, H:N Q|~|~|H:N Q – H:N Q|H:N–H:N Q",
+    j1m1: "D/3/1, H:N Q – D/3/1, H:N Q|~|~|H:N Q – H:N Q|H:N–H:N Q",
+    j1m2: "D/3/1, H:N Q – D/3/1, H:N Q|~|~|H:N Q – H:N Q|H:N–H:N Q",
+    y1M3d1j1m2: "D 5 1, H:N Q – D 5 1, H:N Q|~|~|D 5 1, H:N Q – H:N Q|D 5 1, H:N–H:N Q",
     "5": "अक्तू॰>अक्टू॰",
     "6": "अक्तूबर>अक्टूबर",
-    P: "रात>am|सुबह>am|दोप॰>pm|शाम>pm|पू>am|अ>pm",
+    Q: "AM>am|PM>pm",
   },
 };

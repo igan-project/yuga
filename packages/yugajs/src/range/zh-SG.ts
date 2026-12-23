@@ -13,6 +13,7 @@ export default <yuga.RangePack>{
     ".Ss": "2年4月E日 PH:N至2年4月E日 PH:N|~|2年4月D日 PH:N至2年4月D日 PH:N",
     ".m": "1年3月D日 PH:N:S至1年3月D日 PH:N:S|~|~",
     ".s": "1年3月D日 PH:N至1年3月D日 PH:N|~|~",
+    j1m1: "1年3月D日 PH:N至1年3月D日 PH:N|~|~",
     j1m2: "1年3月D日 PH:N至1年3月D日 PH:N|~|~",
     y1M3d1j1m2: "1年3月D日 PH:N至1年3月D日 PH:N|~|~",
     y1M4d1: "D/3/1至D/3/1|~|~",

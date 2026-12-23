@@ -146,22 +146,39 @@ export const humanize = (
       : n;
   const plural = intl((tag) => new Intl.PluralRules(tag));
   const ordinals = intl((tag) => new Intl.PluralRules(tag, { type: "ordinal" }));
+  // cspell:disable
+  // NOTE: CLDR's pairs of Tibetan and Kinyarwanda are "x and y" (English's), of Thai "xและy": Apple's
+  // lists have a comma and spaces. Older data (Safari on Linux) has other words for Malayalam, Tajik
+  // and Yoruba.
+  const glue = <Record<string, string>>{
+    bo: " and ",
+    ml: ", ",
+    rw: " and ",
+    tg: " ва ",
+    th: "และ",
+    yo: " àti",
+  };
+  // cspell:enable
+  const tongue = locale.name.split("-")[0]!.toLowerCase();
+  const pair = Object.hasOwn(glue, tongue) ? glue[tongue] : undefined;
   const join = (list: readonly string[]) =>
-    w.and
-      ? list.length < 2
-        ? list.join("")
-        : `${list.slice(0, -1).join(", ")} ${w.and} ${list.at(-1)}`
-      : // NOTE: WebKit's lists isolate each element (U+2068, U+2069), the others' don't, the text is
-        // the same without them. A conjunction that ends with a hyphen (Hebrew's "ו-") is spaced
-        // from a negative number after it, "ו--3" would read as one long dash.
-        intl((tag) => new Intl.ListFormat(tag).formatToParts(list))
-          .map(({ value }) => value.replace(/[\u2068\u2069]/g, ""))
-          .map((value, at, all) =>
-            value.endsWith("-") && /^[\u200e\u200f]?[-\u2212]/.test(String(all[at + 1]))
-              ? `${value} `
-              : value
-          )
-          .join("");
+    pair && list.length === 2 && !w.and
+      ? list.join(pair)
+      : w.and
+        ? list.length < 2
+          ? list.join("")
+          : `${list.slice(0, -1).join(", ")} ${w.and} ${list.at(-1)}`
+        : // NOTE: WebKit's lists isolate each element (U+2068, U+2069), the others' don't, the text is
+          // the same without them. A conjunction that ends with a hyphen (Hebrew's "ו-") is spaced
+          // from a negative number after it, "ו--3" would read as one long dash.
+          intl((tag) => new Intl.ListFormat(tag).formatToParts(list))
+            .map(({ value }) => value.replace(/[\u2068\u2069]/g, ""))
+            .map((value, at, all) =>
+              value.endsWith("-") && /^[\u200e\u200f]?[-\u2212]/.test(String(all[at + 1]))
+                ? `${value} `
+                : value
+            )
+            .join("");
   // NOTE: `key` is a weekday's number, or `D` for the days of a month or year and positions.
   const ordinalOf = (n: number, key: string) =>
     w.ordinal

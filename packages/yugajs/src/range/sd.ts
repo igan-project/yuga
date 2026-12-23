@@ -14,6 +14,7 @@ export default <yuga.RangePack>{
       "1-4-E H:N P – 1-4-E H:N P|~|1-4-D H:N P – 1-4-D H:N P|1-4-D H:N P – H:N P|1-4-D H:N–H:N P",
     ".m": "1-4-E H:N:S P – 1-4-E H:N:S P|~|1-4-D H:N:S P – 1-4-D H:N:S P|H:N:S P – H:N:S P|~",
     ".s": "1-4-E H:N P – 1-4-E H:N P|~|1-4-D H:N P – 1-4-D H:N P|H:N P – H:N P|H:N–H:N P",
+    j1m1: "1-4-E H:N P – 1-4-E H:N P|~|1-4-D H:N P – 1-4-D H:N P|H:N P – H:N P|H:N–H:N P",
     j1m2: "1-4-E H:N P – 1-4-E H:N P|~|1-4-D H:N P – 1-4-D H:N P|H:N P – H:N P|H:N–H:N P",
     y1M3d1j1m2: "1 5 D H:N P – 1 5 D H:N P|~|~|1 5 D H:N P – H:N P|1 5 D H:N–H:N P",
     P: "صبح، منجهند>صبح|منجهند، شام>شام",
