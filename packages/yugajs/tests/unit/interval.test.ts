@@ -1625,9 +1625,25 @@ describe("Range packs", () => {
     expect(own("en", "sameMonth", {}, range)).toBe("15/5/2024");
   });
 
+  it("should write the engine's text for a style with an hour cycle and for a numbering system of the options", () => {
+    const range = { ".Ms:h": "J–J", ".M:d": "D–D 5 1" };
+
+    for (const options of <Intl.DateTimeFormatOptions[]>[
+      { dateStyle: "medium", timeStyle: "short", hour12: true },
+      { dateStyle: "medium", timeStyle: "short", hourCycle: "h23" },
+      { dateStyle: "medium", numberingSystem: "arab" },
+    ])
+      expect(own("en", "sameDayAm", options, range)).toBe(own("en", "sameDayAm", options));
+  });
+
   it("should write nothing for a day period of a format without one, and keep at most a thousand formatters", () => {
     expect(
-      own("en", "sameDayAm", { timeStyle: "short", hourCycle: "h23" }, { ".s:h": "H P" })
+      own(
+        "en",
+        "sameDayAm",
+        { hour: "numeric", minute: "2-digit", hourCycle: "h23" },
+        { "H1m2:h": "J P" }
+      )
     ).toBe("9 ");
 
     const named = Intl.supportedValuesOf("timeZone");

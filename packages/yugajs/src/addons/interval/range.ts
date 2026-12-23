@@ -209,6 +209,8 @@ const keyOf = (
     own["era"] ||
     own["dayPeriod"] ||
     own["fractionalSecondDigits"] ||
+    own["numberingSystem"] ||
+    ((date || time) && cycle) ||
     key.includes("undefined")
   )
     return;
