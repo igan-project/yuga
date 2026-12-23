@@ -1367,6 +1367,23 @@ describe("word packs of names, templates and day periods (#444)", () => {
     expect(intl("2024-06-15T15:00:00").locale("es-MX").format("a A")).toBe("p.m. P.M.");
   });
 
+  it("should keep the hour cycle of a tag after the pack of its language is loaded", async () => {
+    await intl.locale.load("zh-Hant-CN-u-hc-h23");
+
+    expect(intl("2027-12-31T23:05:00").locale("zh-Hant-CN-u-hc-h23").format("LT")).toBe("23:05");
+  });
+
+  // cspell:ignore hanidec
+  it("should keep the digits of a tag after the pack of its language is loaded", async () => {
+    await intl.locale.load("yue-Hans-u-nu-hanidec");
+
+    expect(intl("2027-11-30T23:05:00").locale("yue-Hans-u-nu-hanidec").format("MMM")).toBe(
+      new Intl.DateTimeFormat("yue-Hans-u-nu-hanidec", { month: "short" }).format(
+        new Date(2027, 10, 15)
+      )
+    );
+  });
+
   it("should replace the names with the pack of a language loaded after the pack of its region", async () => {
     await intl.locale.load("es-MX");
     await intl.locale.load("es");

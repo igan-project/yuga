@@ -517,7 +517,12 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
 
         const missing: yuga.WordsPack = Object.fromEntries(
           Object.entries<yuga.WordsPack[keyof yuga.WordsPack]>(Object.assign({}, ...list)).filter(
-            ([part]) => !own || pristine.has(own) || !Object.hasOwn(own, part)
+            ([part]) =>
+              // NOTE: The hour cycle and the digits of a tag (`-u-hc-h12`, `-u-nu-arab`) are the engine's:
+              // the templates and names of a pack are written for the ones of the language.
+              (!(key === tag && /-u-(?:[a-z0-9]+-)*?(?:hc|nu)-/i.test(tag)) ||
+                !/^\$?(?:months|weekdays|formats|meridiem)/.test(part)) &&
+              (!own || pristine.has(own) || !Object.hasOwn(own, part))
           )
         );
 
