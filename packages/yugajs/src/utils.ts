@@ -32,10 +32,7 @@ export interface Settings {
 /**
  * Sets the time zone of new instances that don't set one (see `yuga.tz.setDefault`).
  */
-export const setDefaultZone = (
-  settings: Settings,
-  zone: string | undefined,
-): void => {
+export const setDefaultZone = (settings: Settings, zone: string | undefined): void => {
   // NOTE: A zone is kept even when it is the system's, it stays put when `TZ` changes at runtime. An
   // unknown one is ignored.
   settings.z = isUndefined(zone) ? zone : zoneIdOf(zone) || settings.z;
@@ -119,15 +116,7 @@ const scan = (text: string, end = text.length): Wall | undefined => {
     hour < 24 &&
     minute < 60 &&
     second < 61
-    ? [
-        year,
-        month - 1,
-        date,
-        hour,
-        minute,
-        second - +(second === 60),
-        millisecond,
-      ]
+    ? [year, month - 1, date, hour, minute, second - +(second === 60), millisecond]
     : undefined;
 };
 
@@ -151,15 +140,8 @@ export const createUtils = (settings: Settings): yuga.Utils => {
       // NOTE: Most parsables have no time zone of their own, skip the checks for them. Only a string
       // can (`zoneOf`, an RFC 9557 annotation with `yugajs/addons/iso`), the others never reach the
       // hook, so installing one keeps the fast path of numbers, dates and now.
-      if (
-        typeof parsable !== "object" ||
-        parsable === null ||
-        parsable instanceof Date
-      ) {
-        return utc
-          ? "UTC"
-          : (typeof parsable === "string" && this.zoneOf?.(config)) ||
-              settings.z;
+      if (typeof parsable !== "object" || parsable === null || parsable instanceof Date) {
+        return utc ? "UTC" : (typeof parsable === "string" && this.zoneOf?.(config)) || settings.z;
       }
       if (isYuga(parsable)) return parsable.$z;
       if (parsable instanceof Temporal.ZonedDateTime) {
@@ -173,10 +155,7 @@ export const createUtils = (settings: Settings): yuga.Utils => {
     },
     calendar: { id: "iso8601" },
     isoWallOf: <yuga.Utils["isoWallOf"]>isoWallOf,
-    offsetWindow(
-      epoch: number,
-      timeZone: string,
-    ): readonly [number, number, number] {
+    offsetWindow(epoch: number, timeZone: string): readonly [number, number, number] {
       try {
         // NOTE: A copy, core's windows are cached. Whole milliseconds, as core's epochs.
         // NOTE: Not an empty id, core's key for a system zone `Temporal` doesn't read, whose windows
@@ -195,9 +174,7 @@ export const createUtils = (settings: Settings): yuga.Utils => {
     // previous one is bound, a hook can call `this.parse` and `this.zone`.
     hook(name, wrap) {
       this[name] = wrap(
-        <NonNullable<yuga.UtilsMembers[typeof name]> | undefined>(
-          this[name]?.bind(this)
-        ),
+        <NonNullable<yuga.UtilsMembers[typeof name]> | undefined>this[name]?.bind(this)
       );
     },
     parse(config, timeZone) {
@@ -214,8 +191,7 @@ export const createUtils = (settings: Settings): yuga.Utils => {
         // NOTE: The config keeps the string as given, strict parsing compares it with the result.
         if (this.preparse) parsable = this.preparse(parsable, config);
         // NOTE: Formats are read by `yugajs/addons/custom-parse-format`, invalid without it.
-        if (format)
-          return this.parseFormatted?.(parsable, config, timeZone) ?? NaN;
+        if (format) return this.parseFormatted?.(parsable, config, timeZone) ?? NaN;
         // NOTE: RFC 2822 is `yugajs/addons/rfc2822`'s, a string it reads is its answer (`NaN` for one
         // that looks like it and isn't a date). Without it, `Date` reads them as it does any other.
         const rfc = this.rfc?.(parsable);
@@ -229,8 +205,7 @@ export const createUtils = (settings: Settings): yuga.Utils => {
         // NOTE: perf, the same by position for an ISO 8601 string in UTC (`YYYY-MM-DDTHH:mm[:ss[.SSS]]Z`,
         // upper case): no regex and no `Date.parse`, a nonexistent day overflows the same.
         const utcWall =
-          parsable.charCodeAt(parsable.length - 1) === 90 &&
-          parsable.charCodeAt(10) === 84
+          parsable.charCodeAt(parsable.length - 1) === 90 && parsable.charCodeAt(10) === 84
             ? scan(parsable, parsable.length - 1)
             : undefined;
 
@@ -277,18 +252,11 @@ export const createUtils = (settings: Settings): yuga.Utils => {
           let input = parsable;
           // NOTE: With a time, a date alone with an offset (`2024-05-15Z`) is not ISO 8601.
           if (REGEX_ISO.exec(input)?.[4]) {
-            if (
-              input.charCodeAt(10) === 116 ||
-              input.charCodeAt(input.length - 1) === 122
-            ) {
+            if (input.charCodeAt(10) === 116 || input.charCodeAt(input.length - 1) === 122) {
               input = input.toUpperCase();
             }
-            if (input.charCodeAt(17) === 54)
-              input = input.replace(":60", ":59");
-            if (
-              input.charCodeAt(19) === 46 &&
-              (input.charCodeAt(23) ^ 48) < 10
-            ) {
+            if (input.charCodeAt(17) === 54) input = input.replace(":60", ":59");
+            if (input.charCodeAt(19) === 46 && (input.charCodeAt(23) ^ 48) < 10) {
               input = input.replace(/(:\d\d\.\d{3})\d+/, "$1");
             }
             // NOTE: The offset as written (see `yuga.$.offset`), perf, the text without converting it.
@@ -298,13 +266,10 @@ export const createUtils = (settings: Settings): yuga.Utils => {
 
             // NOTE: A nonexistent day (`02-30`) overflows to the next month like in V8 and Firefox,
             // WebKit rejects it: read as the 28th and moved by the days after it.
-            const day =
-              epoch !== epoch && /^\d{4}-\d\d-(29|3[01])/.exec(input)?.[1];
+            const day = epoch !== epoch && /^\d{4}-\d\d-(29|3[01])/.exec(input)?.[1];
 
             if (day) {
-              epoch =
-                Date.parse(input.slice(0, 8) + 28 + input.slice(10)) +
-                (+day - 28) * 864e5;
+              epoch = Date.parse(input.slice(0, 8) + 28 + input.slice(10)) + (+day - 28) * 864e5;
             }
             if (epoch === epoch) return epoch;
           }
@@ -322,10 +287,7 @@ export const createUtils = (settings: Settings): yuga.Utils => {
       }
       if (parsable instanceof Date) return parsable.getTime();
       if (isYuga(parsable)) return parsable.$e;
-      if (
-        parsable instanceof Temporal.ZonedDateTime ||
-        parsable instanceof Temporal.Instant
-      ) {
+      if (parsable instanceof Temporal.ZonedDateTime || parsable instanceof Temporal.Instant) {
         return parsable.epochMilliseconds;
       }
 
