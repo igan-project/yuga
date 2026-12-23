@@ -3,6 +3,8 @@
     "lib": ["ES2025", "ESNext.Temporal", "ESNext.Disposable", "DOM"],
     "module": "NodeNext",
     "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
     "declaration": true,
     "noUncheckedIndexedAccess": true,
     "noPropertyAccessFromIndexSignature": true,
@@ -21,6 +23,6 @@
       "@/*": ["./src/*"]
     }
   },
-  "include": ["src", "tests", "benchmarks", "templates/default/index.ts"],
+  "include": ["src", "tests", "benchmarks", "scripts", "templates/default/index.ts"],
   "exclude": ["node_modules", "dist", "tests/bundle", "tests/types", "tests/ci"]
 }

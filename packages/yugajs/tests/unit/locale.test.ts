@@ -402,6 +402,28 @@ describe("locale", () => {
     expect(yuga("2024-05-15 23:00").locale("ar").format("a")).toBe("م");
   });
 
+  it.each([
+    ["es-US", "P.M."],
+    ["es-419", "P.M."],
+    ["es-BR", "P.M."],
+    ["pt-MO", "P.M."],
+    ["pt-MZ", "P.M."],
+    ["nl-NL", "P.M."],
+    ["th-TH", "PM"],
+    ["ta-IN", "PM"],
+    ["hi-IN", "PM"],
+    ["hi-Latn", "PM"],
+    ["ps-PK", "غ.و."],
+    ["hi-Latn-IN", "PM"],
+    ["sd-Arab-IN", "شام"],
+  ])("should write the day period of the variant %s as CLDR does", (name, text) => {
+    expect(yuga("2027-12-31 13:05").locale(name).format("A")).toBe(text);
+  });
+
+  it("should leave a script's day period to the engine, not the language's text", () => {
+    expect(yuga("2027-12-31 13:05").locale("zh-Hant").format("A")).toBe("下午");
+  });
+
   it("should read AM and PM where an engine names the day periods at midnight and noon", () => {
     // NOTE: Apple's ICU (Safari) gives Chinese (and Hindi) a named period at 0:00 ("night") and at
     // 12:00 ("noon"), and the 12-hour marks at other hours.
