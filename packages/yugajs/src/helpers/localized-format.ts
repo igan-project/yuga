@@ -85,8 +85,8 @@ const apple: [language: RegExp, apple: RegExp, cldr: string][] = [
   // "at", Gujarati's "એ" and "વાગ્યે", Hindi's "baje"), or none (Māori, Pashto, Tajik, Marathi), and
   // spaces Cantonese's dates in CLDR.
   [/^az/, /\[ at ]/, "/"],
-  [/^gu/, /(?<=YYYY) એ /, " "],
-  [/^gu/, / વાગ્યે$/, ""],
+  [/^gu(?![a-z])/, /(?<=YYYY) એ /, " "],
+  [/^gu(?![a-z])/, / વાગ્યે$/, ""],
   [/^hi-Latn/i, /\[ baje]/, "[ par]"],
   [/^mi/, /^(?!.*dddd)(.*YYYY) (?=h)/, "$1[ i ]"],
   [/^ps/, /D (?=[hH])/, "D[ په ]"],
@@ -102,18 +102,18 @@ const apple: [language: RegExp, apple: RegExp, cldr: string][] = [
   [/^my/, /၊ (?=dddd)/, " "],
   [/^ml/, /(D+|dddd) (h+:mm.*)$/, "$1, $2[-ന്]"],
   [/^am/, /YYYY MMMM D, dddd/, "dddd D MMMM YYYY"],
-  [/^(gu|kn)/, /(?<![[h])h(?=:mm)/g, "hh"],
+  [/^(gu|kn)(?![a-z])/, /(?<![[h])h(?=:mm)/g, "hh"],
   [/^or/, /^(.*YYYY), (h:mm A)$/, "$2[ ଠାରେ ]$1"],
   [/^es-US/i, /^(M+)\/(D+)/, "$2/$1"],
   [/^or/, /^(D+)\/(M+)/, "$2/$1"],
-  [/^(ga|gu)/, /^DD\/MM/, "D/M"],
-  [/^te/, /^D-M-/, "DD-MM-"],
+  [/^(ga|gu)(?![a-z])/, /^DD\/MM/, "D/M"],
+  [/^te(?![a-z])/, /^D-M-/, "DD-MM-"],
   // NOTE: The month first in Kannada, Gujarati's weekday first, Telugu's commas, Tamil's "அன்று".
   [/^(kn|or)/, /D MMMM YYYY/, "MMMM D, YYYY"],
   [/^es-US/i, /MMMM D, YYYY/, "D [de] MMMM [de] YYYY"],
-  [/^gu/, /(D+ MMMM, YYYY), (dddd)/, "$2, $1"],
-  [/^te/, /D MMMM YYYY, dddd/, "D, MMMM YYYY, dddd"],
-  [/^te/, /MMMM YYYY(?!,)/, "MMMM, YYYY"],
+  [/^gu(?![a-z])/, /(D+ MMMM, YYYY), (dddd)/, "$2, $1"],
+  [/^te(?![a-z])/, /D MMMM YYYY, dddd/, "D, MMMM YYYY, dddd"],
+  [/^te(?![a-z])/, /MMMM YYYY(?!,)/, "MMMM, YYYY"],
   [/^ta/, /YYYY, (?=[hH])/, "YYYY அன்று "],
 ];
 // cspell:enable

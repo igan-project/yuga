@@ -159,7 +159,8 @@ export const humanize = (
     yo: " àti",
   };
   // cspell:enable
-  const pair = glue[locale.name.split("-")[0]!.toLowerCase()];
+  const tongue = locale.name.split("-")[0]!.toLowerCase();
+  const pair = Object.hasOwn(glue, tongue) ? glue[tongue] : undefined;
   const join = (list: readonly string[]) =>
     pair && list.length === 2 && !w.and
       ? list.join(pair)
