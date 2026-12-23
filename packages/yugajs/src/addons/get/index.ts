@@ -46,7 +46,7 @@ const fieldIndex = (unit: yuga.Unit.Short): number => cachedUnits.indexOf(unit);
  * fields.
  *
  * NOTE: perf, one keyed load for a spelling read as written, rather than `shortUnit` and a search
- * of the units. Filled once and never written to, so it keeps fast properties like `shortUnits`.
+ * of the units. Filled once and never written to (measured: as fast as a getter).
  */
 const fieldIndexes: Record<string, number> = Object.setPrototypeOf(
   Object.fromEntries(Object.entries(shortUnits).map(([name, unit]) => [name, fieldIndex(unit)])),
@@ -64,6 +64,7 @@ export const get: Addon<undefined, "get"> = defineAddon<undefined, "get">((_, { 
     function (this: yuga.Yuga, uglyUnit?: yuga.Unit): string | number {
       if (isUndefined(uglyUnit)) return this.toString();
 
+      // NOTE: A spelling that isn't in the table is `undefined`, which is not `>= 0`.
       const cached = <number>fieldIndexes[uglyUnit];
 
       if (cached >= 0) return fieldsOf(this)[cached]!;
