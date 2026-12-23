@@ -309,3 +309,38 @@ describe("the day words the same in every engine (#444)", () => {
     expect(words("hi")).toEqual(["कल 9:00 AM", "आज 9:00 AM", "कल 9:00 AM"]);
   });
 });
+
+describe("calendar's yesterday in locales Safari writes differently (#444)", () => {
+  // cspell:disable
+  it.each([
+    ["pa", "ਬੀਤਿਆ ਕੱਲ੍ਹ 12:30 PM"],
+    ["ur", "گزشتہ کل 12:30 PM"],
+    ["ur-IN", "گزشتہ کل 12:30 PM"],
+  ])("should write yesterday of %s as %s", (name, text) => {
+    expect(
+      yuga.utc("2024-06-24T12:30:00").locale(name).calendar(yuga.utc("2024-06-25T12:30:00"))
+    ).toBe(text);
+  });
+  // cspell:enable
+
+  // NOTE: Apple's data (Safari on macOS) writes Punjabi's and Urdu's yesterday as their tomorrow.
+  it.each([
+    ["pa", "ਕੱਲ੍ਹ", -1, "ਬੀਤਿਆ ਕੱਲ੍ਹ 12:30 PM"],
+    ["ur", "کل", -1, "گزشتہ کل 12:30 PM"],
+    ["pa", "ਕੱਲ੍ਹ", 1, "ਕੱਲ੍ਹ 12:30 PM"],
+  ])("should fix %s's %s of Apple's data for %i days", (name, word, days, text) => {
+    const spy = vi.spyOn(Intl.RelativeTimeFormat.prototype, "format").mockReturnValue(word);
+
+    try {
+      expect(
+        yuga
+          .utc("2024-06-25T12:30:00")
+          .add(days, "day")
+          .locale(name)
+          .calendar(yuga.utc("2024-06-25T12:30:00"))
+      ).toBe(text);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});

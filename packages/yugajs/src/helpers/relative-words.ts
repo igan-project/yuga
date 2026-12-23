@@ -238,7 +238,9 @@ const wordsOf = (
 
   if (!withoutSuffix) {
     const text = dayWord(
-      rtfOf(name, !!numeric && numeric !== "always").format(isFuture ? amount : -amount, unit)
+      rtfOf(name, !!numeric && numeric !== "always").format(isFuture ? amount : -amount, unit),
+      name,
+      !isFuture
     );
 
     // NOTE: Apple's data (Safari on macOS) has no space between the number and the unit of
@@ -246,7 +248,7 @@ const wordsOf = (
     // NOTE: Norwegian's day is "døgn" in CLDR ("for 1 døgn siden"), Apple's is "dag".
     return /^zh-(tw|hk|mo|hant)\b/i.test(name)
       ? text.replace(/(\d)(?=[^\d\s])/, "$1 ")
-      : unit === "day" && /^(nb|no)\b/i.test(name)
+      : unit === "day" && /^(nb|nn|no)\b/i.test(name)
         ? text.replace(/\bdag(er)?\b/, "døgn")
         : text;
   }

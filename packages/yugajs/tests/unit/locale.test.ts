@@ -1008,11 +1008,45 @@ describe("the same text in every engine (#444)", () => {
     expect(at("2024-06-15T12:30:00", name, "A")).toBe(afternoon);
   });
 
+  // cspell:disable
+  it.each([
+    ["en-CA", "a.m.", "p.m."],
+    ["en-IE", "am", "pm"],
+    ["es-MX", "a.m.", "p.m."],
+    ["es-CL", "a. m.", "p. m."],
+    ["pt-PT", "a.m.", "p.m."],
+    ["pt-AO", "a.m.", "p.m."],
+    ["yue", "上晝", "下晝"],
+    ["yue-Hans", "上昼", "下昼"],
+    ["bs", "a. m.", "p. m."],
+    ["kk-Arab", "ت د", "ت ك"],
+    ["ta", "am", "pm"],
+    ["bg", "am", "pm"],
+    ["sq", "p.d.", "m.d."],
+    ["lv", "priekšp.", "pēcp."],
+  ])("should read the lowercase day periods of %s as %s and %s", (name, morning, afternoon) => {
+    expect(at("2024-03-05T00:00:00", name, "a").replace(/\u00a0/g, " ")).toBe(morning);
+    expect(at("2024-07-04T12:30:45", name, "a").replace(/\u00a0/g, " ")).toBe(afternoon);
+  });
+  // cspell:enable
+
   it("should write the lowercase day period of nl, nb and el with their periods", () => {
     expect(at("2024-06-15T09:00:00", "nl", "a")).toBe("a.m.");
     expect(at("2024-06-15T15:00:00", "nb", "a")).toBe("p.m.");
     expect(at("2024-06-15T15:00:00", "el", "a")).toBe("μ.μ.");
   });
+
+  // cspell:disable
+  it.each([
+    ["es-CL", "D MMM", "31 dic"],
+    ["es-CL", "MMM", "dic."],
+    ["ca", "D MMM", "31 de des."],
+    ["ca", "ddd", "dv."],
+    ["gu", "MMM", "ડિસે"],
+  ])("should write %s's %s in CLDR's words", (name, template, text) => {
+    expect(at("2027-12-31T13:05:09", name, template)).toBe(text);
+  });
+  // cspell:enable
 
   it("should write the short weekdays of ru in lowercase and ar's as its long ones", () => {
     expect(at("2027-12-31T13:05:09", "ru", "dddd ddd dd")).toBe("пятница пт пт");

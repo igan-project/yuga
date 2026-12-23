@@ -4,25 +4,25 @@ export default <yuga.RangePack>{
   range: {
     ".F": "|||X, D 5 1|~",
     ".Fm":
-      "X, D 6 1, H:N:S P par – X, D 6 1, H:N:S P par|~|X, D 5 1, H:N:S P par – X, D 5 1, H:N:S P par|X, D 5 1 H:N:S P – H:N:S P|~",
+      "X, D 6 1, H:N:S Q par – X, D 6 1, H:N:S Q par|~|X, D 5 1, H:N:S Q par – X, D 5 1, H:N:S Q par|X, D 5 1 H:N:S Q – H:N:S Q|~",
     ".Fs":
-      "X, D 6 1, H:N P par – X, D 6 1, H:N P par|~|X, D 5 1, H:N P par – X, D 5 1, H:N P par|X, D 5 1 H:N P – H:N P|X, D 5 1 H:N – H:N P",
+      "X, D 6 1, H:N Q par – X, D 6 1, H:N Q par|~|X, D 5 1, H:N Q par – X, D 5 1, H:N Q par|X, D 5 1 H:N Q – H:N Q|X, D 5 1 H:N – H:N Q",
     ".Lm":
-      "D 6, 1, H:N:S P par – D 6, 1, H:N:S P par|~|D 5, 1, H:N:S P par – D 5, 1, H:N:S P par|D 5, 1 H:N:S P – H:N:S P|~",
+      "D 6, 1, H:N:S Q par – D 6, 1, H:N:S Q par|~|D 5, 1, H:N:S Q par – D 5, 1, H:N:S Q par|D 5, 1 H:N:S Q – H:N:S Q|~",
     ".Ls":
-      "D 6, 1, H:N P par – D 6, 1, H:N P par|~|D 5, 1, H:N P par – D 5, 1, H:N P par|D 5, 1 H:N P – H:N P|D 5, 1 H:N – H:N P",
+      "D 6, 1, H:N Q par – D 6, 1, H:N Q par|~|D 5, 1, H:N Q par – D 5, 1, H:N Q par|D 5, 1 H:N Q – H:N Q|D 5, 1 H:N – H:N Q",
     ".Mm":
-      "E 5, 1, H:N:S P – E 5, 1, H:N:S P|~|D 5, 1, H:N:S P – D 5, 1, H:N:S P|D 5, 1 H:N:S P – H:N:S P|~",
+      "E 5, 1, H:N:S Q – E 5, 1, H:N:S Q|~|D 5, 1, H:N:S Q – D 5, 1, H:N:S Q|D 5, 1 H:N:S Q – H:N:S Q|~",
     ".Ms":
-      "E 5, 1, H:N P – E 5, 1, H:N P|~|D 5, 1, H:N P – D 5, 1, H:N P|D 5, 1 H:N P – H:N P|D 5, 1 H:N – H:N P",
+      "E 5, 1, H:N Q – E 5, 1, H:N Q|~|D 5, 1, H:N Q – D 5, 1, H:N Q|D 5, 1 H:N Q – H:N Q|D 5, 1 H:N – H:N Q",
     ".Sm":
-      "E/4/1, H:N:S P – E/4/1, H:N:S P|~|D/4/1, H:N:S P – D/4/1, H:N:S P|D/3/1 H:N:S P – H:N:S P|~",
+      "E/4/1, H:N:S Q – E/4/1, H:N:S Q|~|D/4/1, H:N:S Q – D/4/1, H:N:S Q|D/3/1 H:N:S Q – H:N:S Q|~",
     ".Ss":
-      "E/4/1, H:N P – E/4/1, H:N P|~|D/4/1, H:N P – D/4/1, H:N P|D/4/1 H:N P – H:N P|D/4/1 H:N – H:N P",
-    ".m": "D/3/1, H:N:S P – D/3/1, H:N:S P|~|~|H:N:S P – H:N:S P|~",
-    ".s": "D/3/1, H:N P – D/3/1, H:N P|~|~|H:N P – H:N P|H:N – H:N P",
-    j1m2: "D/3/1, H:N P – D/3/1, H:N P|~|~|H:N P – H:N P|H:N – H:N P",
-    y1M3d1j1m2: "D 5, 1, H:N P – D 5, 1, H:N P|~|~|D 5, 1 H:N P – H:N P|D 5, 1 H:N – H:N P",
-    P: "raat>AM|subah>AM|dopahar>PM|shaam>PM|noon>PM",
+      "E/4/1, H:N Q – E/4/1, H:N Q|~|D/4/1, H:N Q – D/4/1, H:N Q|D/4/1 H:N Q – H:N Q|D/4/1 H:N – H:N Q",
+    ".m": "D/3/1, H:N:S Q – D/3/1, H:N:S Q|~|~|H:N:S Q – H:N:S Q|~",
+    ".s": "D/3/1, H:N Q – D/3/1, H:N Q|~|~|H:N Q – H:N Q|H:N – H:N Q",
+    j1m1: "D/3/1, H:N Q – D/3/1, H:N Q|~|~|H:N Q – H:N Q|H:N – H:N Q",
+    j1m2: "D/3/1, H:N Q – D/3/1, H:N Q|~|~|H:N Q – H:N Q|H:N – H:N Q",
+    y1M3d1j1m2: "D 5, 1, H:N Q – D 5, 1, H:N Q|~|~|D 5, 1 H:N Q – H:N Q|D 5, 1 H:N – H:N Q",
   },
 };

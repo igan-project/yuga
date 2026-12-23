@@ -8,6 +8,7 @@ export default <yuga.RangePack>{
     ".L": "|||G 1 5 D|~",
     ".Lm": "G 1 5 D په J:N:S – G 1 5 D په J:N:S|~|~|G 1 5 D J:N:S – J:N:S|~",
     ".Ls": "G 1 5 D په J:N – G 1 5 D په J:N|~|~|G 1 5 D K:N–K:N|~",
+    y1M1d1: "3/D/1 – 3/D/1 G|~|~",
     y1M4d1: "5 D, 1 – 5 D, 1 G|5 D – 5 D, 1 G|5 D – D, 1 G",
   },
 };

@@ -1081,6 +1081,11 @@ describe("Range packs", () => {
     diffYear: ["2024-12-30T10:00:00Z", "2025-01-02T12:00:00Z"],
     nextYearSameMonth: ["2024-12-30T10:00:00Z", "2025-12-02T12:00:00Z"],
     sameMinute: ["2024-05-15T10:00:05Z", "2024-05-15T10:00:40Z"],
+    day: ["2024-05-15T09:00:00Z", "2024-05-15T17:30:00Z"],
+    days: ["2024-05-15T00:00:00Z", "2024-05-17T00:00:00Z"],
+    months: ["2024-05-15T09:00:00Z", "2024-06-02T21:30:00Z"],
+    years: ["2024-12-30T09:00:00Z", "2025-01-02T21:30:00Z"],
+    amPm: ["2024-05-15T10:15:00Z", "2024-05-15T13:45:00Z"],
   };
   const styles: Record<string, Intl.DateTimeFormatOptions | undefined> = {
     default: undefined,
@@ -1106,6 +1111,12 @@ describe("Range packs", () => {
       hour: "numeric",
       minute: "2-digit",
     },
+    "hm-numeric": { hour: "numeric", minute: "numeric" },
+    "hm-24": { hour: "2-digit", minute: "2-digit", hour12: false },
+    "md-short": { month: "short", day: "numeric" },
+    "ym-long": { year: "numeric", month: "long" },
+    wmd: { weekday: "long", month: "long", day: "numeric" },
+    numeric: { year: "numeric", month: "numeric", day: "numeric" },
   };
   // NOTE: The pack is registered over a locale of its own (`de-x-range`, formatted as `de`), the
   // locales the other tests use stay the engine's own.
@@ -1370,6 +1381,31 @@ describe("Range packs", () => {
     ["zh-SG", "d-full", "sameDayPm", "2024年5月15日星期三"],
     ["zh-SG", "t-short", "sameMonth", "2024年5月15日 上午10:00至2024年5月17日 下午12:00"],
     ["zh-SG", "t-medium", "sameYear", "2024年5月15日 上午10:00:00至2024年8月3日 下午12:00:00"],
+    ["ak", "wmd", "amPm", "Wukuada, Kɔtɔnimma 15"],
+    ["ar", "hm-24", "days", "15‏/5‏/2024، 00:00 – 17‏/5‏/2024، 00:00"],
+    ["ar-PS", "ym-long", "years", "كانون الأول ٢٠٢٤ – كانون الثاني ٢٠٢٥"],
+    ["ar-SA", "md-short", "days", "١٥–١٧ مايو"],
+    ["ar-SA", "wmd", "months", "الأربعاء، ١٥ مايو – الأحد، ٢ يونيو"],
+    ["bg", "hm-numeric", "days", "15.05.2024 г., 0:00 – 17.05.2024 г., 0:00"],
+    ["es", "ym-long", "months", "mayo–junio de 2024"],
+    ["es-US", "md-short", "days", "15–17 de may"],
+    ["es-US", "numeric", "amPm", "15/5/2024"],
+    ["gu", "hm-numeric", "months", "15/5/2024 09:00 AM – 2/6/2024 09:30 PM"],
+    ["hi", "dt-full-short", "months", "बुधवार, 15 मई 2024 को 9:00 am बजे – रविवार, 2 जून 2024 को 9:30 pm बजे"],
+    ["hi-Latn", "t-short", "months", "15/5/2024, 9:00 AM – 2/6/2024, 9:30 PM"],
+    ["kk-Arab", "ym-long", "days", "2024 مامىر"],
+    ["ml", "hm-24", "years", "30/12/2024, 09:00 - 2/1/2025, 21:30"],
+    ["ru", "hm-24", "days", "15.05.2024, 00:00 – 17.05.2024, 00:00"],
+    ["sk", "md-short", "years", "30. 12. 2024 – 2. 1. 2025"],
+    ["sv", "numeric", "days", "2024-05-15–17"],
+    ["te", "numeric", "day", "15/5/2024"],
+    ["ur", "dt-full-short", "years", "پیر، 30 دسمبر، 2024 کو 9:00 AM – جمعرات، 2 جنوری، 2025 کو 9:30 PM"],
+    ["ur", "dt-medium-short", "years", "30 دسمبر، 2024، 9:00 AM – 2 جنوری، 2025، 9:30 PM"],
+    ["ur", "hm-numeric", "days", "15/5/2024، 12:00 AM – 17/5/2024، 12:00 AM"],
+    ["ur", "t-medium", "years", "30/12/2024، 9:00:00 AM – 2/1/2025، 9:30:00 PM"],
+    ["ur-IN", "dt-medium-short", "years", "۳۰ دسمبر، ۲۰۲۴، ۹:۰۰ AM – ۲ جنوری، ۲۰۲۵، ۹:۳۰ PM"],
+    ["vi", "t-short", "months", "09:00 15/5/2024 – 21:30 2/6/2024"],
+    ["zh-Hant", "wmd", "day", "5月15日星期三"],
   ];
   // cspell:enable
 
@@ -1493,7 +1529,7 @@ describe("Range packs", () => {
     const loaders = (await import("@/addons/interval/packs.js")).default;
     const tags = Object.keys(loaders);
 
-    expect(tags).toHaveLength(113);
+    expect(tags).toHaveLength(114);
 
     const packs = await Promise.all(
       tags.map(async (tag) => [tag, (<yugaType.RangePack>(await loaders[tag]!()).default).range])
@@ -1508,7 +1544,7 @@ describe("Range packs", () => {
           ([key, value]) =>
             typeof value !== "string" ||
             // cspell:disable-next-line
-            !/^(\.[FLMS]?[slmf]?|([EyMdhHjms][1-5])+|[1-6A-Z][.\w]*|[nc])$/.test(key) ||
+            !/^(\.[FLMS]?[slmf]?|([EyMdhHjms][1-5])+|[1-7A-Z][.\w]*|[nc])$/.test(key) ||
             // NOTE: A format's patterns are up to seven between `|`, `~` is the one before it.
             // cspell:disable-next-line
             (/^[.EyMdhHjms]/.test(key) &&
@@ -1599,6 +1635,25 @@ describe("Range packs", () => {
     expect(
       spaces(own("en", "sameDayPm", { timeStyle: "short" }, { ...range, "P.s": "AM>night" }))
     ).toBe("2.05 PM");
+  });
+
+  it("should write AM or PM by the hour with `Q`, whatever day period the engine has for it", () => {
+    const range = { ".s": "|||H.N Q – H.N Q|H.N Q", Q: "AM>am|PM>pm" };
+
+    expect(spaces(own("hi", "sameDayAmPm", { timeStyle: "short" }, range))).toBe(
+      "9.05 am – 2.30 pm"
+    );
+    expect(spaces(own("hi", "sameDayPm", { timeStyle: "short" }, range))).toBe("2.05 pm");
+    expect(spaces(own("hi", "sameDayPm", { timeStyle: "short" }, { ".s": range[".s"] }))).toBe(
+      "2.05 PM"
+    );
+  });
+
+  it("should write a month's name as it stands with a year with `7`, not as it stands with a day", () => {
+    const options = { year: "numeric", month: "long" } as const;
+
+    expect(own("ru", "sameMonth", options, { y1M4: "||7 1 г." })).toBe("май 2024 г.");
+    expect(own("ru", "sameMonth", options, { y1M4: "||6 1 г." })).toBe("мая 2024 г.");
   });
 
   it("should key the patterns by the minute and second, the hour cycle and no fields", () => {

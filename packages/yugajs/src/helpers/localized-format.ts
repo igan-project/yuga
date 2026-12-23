@@ -54,12 +54,66 @@ const apple: [language: RegExp, apple: RegExp, cldr: string][] = [
   [/^hi/, /(?<=D.*A)$/, " बजे"],
   // NOTE: Urdu's day period after the time too.
   [/^ur/, /A (h+:mm(:ss)?)/, "$1 A"],
+  [/^ta/, /A (h+:mm(:ss)?)/, "$1 A"],
   // NOTE: Polish has no "o" before the time, Swedish has "kl.", Vietnamese has no "ngày".
   [/^pl/, /\[ o ]/, " "],
   [/^sv/, /YYYY (?=H)/, "YYYY[ kl. ]"],
   [/^vi/, /\[ ngày ]/, " "],
   [/^vi/, /\[ngày ]/, ""],
   [/^vi/, /\[, ngày ]/, ", "],
+  // NOTE: Arabic (Morocco) has no "في" before the 24 hour time, Catalan "a les", Canadian French
+  // writes "23 h 05".
+  [/^ar-MA/i, /YYYY (?=H)/, "YYYY في "],
+  [/^ca/, /YYYY, (?=H)/, "YYYY, [a les ]"],
+  [/^ca/, /YYYY(?=\[ a les ])/, "YYYY,"],
+  [/^fr-CA/i, /(H+):mm(?!:)/, "$1[ h ]mm"],
+  [/^fr-CA/i, /(H+):mm:ss/, "$1[ h ]mm[ min ]ss[ s]"],
+  // NOTE: Croatian and Slovak space the parts of a numeric date, Slovak has "o" before the time and
+  // no comma after the weekday.
+  [/^(hr|sk|sr)/, /\.(?=[DMY])/g, ". "],
+  [/^sk/, /YYYY, (?=H)/, "YYYY[ o ]"],
+  [/^sk/, /dddd, /, "dddd "],
+  // NOTE: The order of a numeric date: day first in the United States' Spanish, month first in
+  // Odia, padded in Gujarati's and Telugu's CLDR (the other way round for Gujarati's short date).
+  // NOTE: Older data (Safari on Linux) has no "a las" in Spanish, and English (Australia, United
+  // Kingdom, India) has its comma after the weekday, not after the month.
+  [/^es/, /^(?!.*dddd)(.*YYYY), (?=[hH])/, "$1[ a las ]"],
+  [/^en-(au|gb|in)/i, /dddd (?=D)/, "dddd, "],
+  [/^en-in/i, /MMMM, YYYY/, "MMMM YYYY"],
+  // NOTE: Older data (Safari on Linux) has other words between the date and the time (Azerbaijani's
+  // "at", Gujarati's "એ" and "વાગ્યે", Hindi's "baje"), or none (Māori, Pashto, Tajik, Marathi), and
+  // spaces Cantonese's dates in CLDR.
+  [/^az/, /\[ at ]/, "/"],
+  [/^gu/, /(?<=YYYY) એ /, " "],
+  [/^gu/, / વાગ્યે$/, ""],
+  [/^hi-Latn/i, /\[ baje]/, "[ par]"],
+  [/^mi/, /^(?!.*dddd)(.*YYYY) (?=h)/, "$1[ i ]"],
+  [/^ps/, /D (?=[hH])/, "D[ په ]"],
+  [/^tg/, /YYYY (?=H)/, "YYYY[ соати ]"],
+  [/^yo/, /níti/, "ní"],
+  [/^mr/, /^(?!.*dddd)(.*रोजी.*A)$/, "$1[ वाजता]"],
+  [/^yue/, /日(?=[hHAd])|dddd(?=[hHA])/g, "$& "],
+  [/^(ml|my)/, /YYYY[,၊] /g, "YYYY "],
+  [/^sv-FI/i, /(?<=[Hm]):(?=[ms])/g, "."],
+  [/^sv-FI/i, /^YYYY-MM-DD$/, "D.M.YYYY"],
+  [/^sv-FI/i, /HH(?=\.)/, "H"],
+  [/^hi-Latn/i, /dddd (D+ MMMM), YYYY/, "dddd, $1 YYYY"],
+  [/^my/, /၊ (?=dddd)/, " "],
+  [/^ml/, /(D+|dddd) (h+:mm.*)$/, "$1, $2[-ന്]"],
+  [/^am/, /YYYY MMMM D, dddd/, "dddd D MMMM YYYY"],
+  [/^(gu|kn)/, /(?<![[h])h(?=:mm)/g, "hh"],
+  [/^or/, /^(.*YYYY), (h:mm A)$/, "$2[ ଠାରେ ]$1"],
+  [/^es-US/i, /^(M+)\/(D+)/, "$2/$1"],
+  [/^or/, /^(D+)\/(M+)/, "$2/$1"],
+  [/^(ga|gu)/, /^DD\/MM/, "D/M"],
+  [/^te/, /^D-M-/, "DD-MM-"],
+  // NOTE: The month first in Kannada, Gujarati's weekday first, Telugu's commas, Tamil's "அன்று".
+  [/^(kn|or)/, /D MMMM YYYY/, "MMMM D, YYYY"],
+  [/^es-US/i, /MMMM D, YYYY/, "D [de] MMMM [de] YYYY"],
+  [/^gu/, /(D+ MMMM, YYYY), (dddd)/, "$2, $1"],
+  [/^te/, /D MMMM YYYY, dddd/, "D, MMMM YYYY, dddd"],
+  [/^te/, /MMMM YYYY(?!,)/, "MMMM, YYYY"],
+  [/^ta/, /YYYY, (?=[hH])/, "YYYY அன்று "],
 ];
 
 /**

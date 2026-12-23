@@ -7,6 +7,7 @@ export default <yuga.RangePack>{
     ".Ms": "|||D.4.1, K:N–K:N \\Uhr|~",
     ".Ss": "|||D.4.2, K:N–K:N \\Uhr|~",
     ".s": "|||K:N–K:N \\Uhr|~",
+    j1m1: "|||K:N–K:N \\Uhr|~",
     j1m2: "|||K:N–K:N \\Uhr|~",
     y1M3d1j1m2: "|||D. 5 1, K:N–K:N \\Uhr|~",
   },

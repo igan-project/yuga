@@ -340,6 +340,55 @@ describe("localized formats the same in every engine (#444)", () => {
 });
 
 // cspell:disable
+// NOTE: The text of CLDR's data for locales whose engine data differs (Safari on macOS and on Linux), #444.
+describe("localized formats in locales Safari writes differently (#444)", () => {
+  it.each([
+    ["ar-MA", "LLL", "31 دجنبر 2027 في 23:05"],
+    ["ca", "LLLL", "divendres, 31 de desembre del 2027, a les 23:05"],
+    ["ca", "ll", "31 de des. del 2027"],
+    ["fr-CA", "LT", "23 h 05"],
+    ["fr-CA", "LTS", "23 h 05 min 09 s"],
+    ["es-US", "L", "31/12/2027"],
+    ["es-US", "LL", "31 de diciembre de 2027"],
+    ["or", "L", "12/31/2027"],
+    ["or", "LLL", "11:05 PM ଠାରେ ଡିସେମ୍ବର 31, 2027"],
+    ["kn", "LL", "ಡಿಸೆಂಬರ್ 31, 2027"],
+    ["gu", "LLLL", "શુક્રવાર, 31 ડિસેમ્બર, 2027 11:05 PM"],
+    ["gu", "L", "31/12/2027"],
+    ["ta", "LLL", "31 டிசம்பர், 2027 அன்று 11:05 PM"],
+    ["te", "LL", "31 డిసెంబర్, 2027"],
+    ["te", "LLLL", "31, డిసెంబర్ 2027, శుక్రవారం 11:05 PMకి"],
+    ["hr", "L", "31. 12. 2027."],
+    ["sr", "L", "31. 12. 2027."],
+    ["sk", "LLL", "31. decembra 2027 o 23:05"],
+    ["es", "LLL", "31 de diciembre de 2027 a las 23:05"],
+    ["es", "LLLL", "viernes, 31 de diciembre de 2027, 23:05"],
+    ["en-AU", "LLLL", "Friday, 31 December 2027 at 11:05 PM"],
+    ["en-IN", "LLLL", "Friday, 31 December 2027 at 11:05 PM"],
+    ["yue", "LLL", "2027年12月31日 下晝11:05"],
+    ["mi", "LLL", "31 Tīhema 2027 i 11:05 PM"],
+    ["ml", "LL", "2027 ഡിസംബർ 31"],
+    ["my", "LL", "2027 ဒီဇင်ဘာ 31"],
+    ["sv-FI", "LT", "23.05"],
+    ["ps", "LLL", "2027 دسمبر 31 په 23:05"],
+    ["tg", "LLL", "31 Декабр 2027 соати 23:05"],
+    ["az", "LLL", "31 dekabr 2027/23:05"],
+    ["mr", "LLL", "31 डिसेंबर, 2027 रोजी 11:05 PM वाजता"],
+    ["hi-Latn", "LLLL", "Shukrawaar, 31 December 2027 को 11:05 PM par"],
+    ["gu", "LT", "11:05 PM"],
+    ["ta", "LT", "11:05 PM"],
+  ])("should format %s's %s as %s", (name, token, text) => {
+    expect(
+      yuga
+        .utc("2027-12-31T23:05:09")
+        .locale(name)
+        .format(token)
+        .replace(/\u202f/g, " ")
+    ).toBe(text.replace(/\u202f/g, " "));
+  });
+});
+
+// cspell:disable
 describe("day periods of Urdu and Pashto", () => {
   it("should put the day period of ur after the time, AM and PM as CLDR's", () => {
     expect(at("ur", "LT")).toBe("1:05 PM");

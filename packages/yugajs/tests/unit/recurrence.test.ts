@@ -7206,3 +7206,21 @@ describe("humanize in the language packs (#491)", () => {
   }
 });
 // cspell:enable
+
+// cspell:disable
+describe("pairs of weekdays in locales whose engine data differs (#444)", () => {
+  it.each([
+    ["th", "สัปดาห์ · วันจันทร์และวันพุธ · 09:30 · 10×"],
+    ["bo", "w · གཟའ་ཟླ་བ་ and གཟའ་ལྷག་པ་ · 09:30 · 10×"],
+    ["rw", "w · Kuwa mbere and Kuwa gatatu · 09:30 · 10×"],
+    ["tg", "w · Душанбе ва Чоршанбе · 09:30 · 10×"],
+  ])("should write the weekdays of %s as %s", (tag, text) => {
+    expect(
+      yuga
+        .recurrence("DTSTART:20250106T093000\nRRULE:FREQ=WEEKLY;BYDAY=MO,WE;COUNT=10")
+        .locale(tag)
+        .humanize({ zone: false, start: false })
+    ).toBe(text);
+  });
+});
+// cspell:enable
