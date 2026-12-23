@@ -88,7 +88,7 @@ describe("Packs of duration", () => {
   // NOTE: The builder every pack imports (once, a pack is its words) is a chunk of the build, not an
   // entry: `yugajs/locale/duration/<tag>` is a pack and nothing else.
   it("should have the builder within its budget, a chunk and no path of the package", () => {
-    const chunk = /from"\.\.\/([^"]+\.js)"/.exec(
+    const chunk = /from"(?:\.\.\/)+([^"]+\.js)"/.exec(
       readFileSync(join(output, "locale", "duration", "de.js"), "utf8")
     )![1]!;
 

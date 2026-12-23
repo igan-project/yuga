@@ -521,16 +521,15 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
           )
         );
 
-        if (Object.keys(missing).length) {
+        // NOTE: A tag the engine has no data for (Chromium's `yo-BJ`) has no locale to merge over.
+        if (own && Object.keys(missing).length) {
           locale(resolve, key, <yuga.Locale>(<object>missing));
 
-          const packed = resolve(key.toLowerCase())?.[1];
-
           // NOTE: Only packs changed the copy, so the packs of another tag can still replace its names.
-          if (packed) {
-            applied.set(packed, new Set([...(done ?? []), ...list]));
-            if (own && pristine.has(own)) pristine.add(packed);
-          }
+          const packed = resolve(key.toLowerCase())![1];
+
+          applied.set(packed, new Set([...(done ?? []), ...list]));
+          if (pristine.has(own)) pristine.add(packed);
         }
       }
     };
