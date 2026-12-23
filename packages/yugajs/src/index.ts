@@ -671,6 +671,13 @@ const make = (Class: typeof Yuga, parent?: typeof Yuga): yuga.Factory => {
   yuga.isYuga = isYuga;
 
   yuga.with = <yuga.Factory["with"]>((...args: yuga.WithEntry<never>[]) => {
+    // NOTE: perf, an addon installed already without a config (any of its dependencies are there
+    // too) leaves the factory as it is, no need for the lists and the map below.
+    // NOTE: A factory or a tuple is never an installed addon, they go the long way.
+    if (args.length === 1)
+      for (const [installed, config] of Class.a)
+        if (installed === args[0] && isUndefined(config)) return yuga;
+
     // NOTE: Any number of addons, or `[addon, config]`.
     const pairs: [Addon<never>, unknown, boolean?][] = [];
     // NOTE: The `[addon, config]` of the call win over a bare mention and over a dependency's
@@ -768,18 +775,9 @@ const make = (Class: typeof Yuga, parent?: typeof Yuga): yuga.Factory => {
     // NOTE: Only `augment` sets it.
     onFactory.f?.(Child);
 
-    // NOTE: Until then, in development only (the condition is replaced by bundlers, so a
-    // production build has no code of it), the factories made are counted for the warning of
-    // `augment`. Never a throw, a `process` without `env` is none.
-    if (!onFactory.f) {
-      try {
-        if (
-          // @ts-expect-error `noPropertyAccessFromIndexSignature` asks for one.
-          process.env.NODE_ENV !== "production"
-        )
-          onFactory.n = (onFactory.n ?? 0) + 1;
-      } catch {}
-    }
+    // NOTE: Until then, the factories made are counted for the warning of `augment` (which checks
+    // the environment itself, reading `process.env` here costs about 200 ns a call).
+    if (!onFactory.f) onFactory.n = (onFactory.n ?? 0) + 1;
 
     return child;
   });
@@ -1240,7 +1238,9 @@ declare namespace yuga {
      *   const yuga = base.with(format, [relativeTime, { rounding: Math.floor }]);
      */
     with<const Entries extends readonly AnyWithEntry[], const Configs extends readonly unknown[]>(
-      ...entries: Entries & { [K in keyof Configs]: WithEntry<Configs[K], string> } & {
+      ...entries: Entries & {
+        [K in keyof Configs]: WithEntry<Configs[K], string>;
+      } & {
         [K in keyof Entries]: NoExtraKeys<Entries[K]>;
       }
     ): Factory<Ids | WithIds<Entries[number]>>;
