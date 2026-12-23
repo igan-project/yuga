@@ -19,16 +19,28 @@ const withNumbers = (name: string): string => {
     : name;
 };
 
+let ancestor: (name: string) => string = String;
+
 /**
- * The name `Intl` formats a locale in: the name when `Intl` has data for it, otherwise `"en"`
- * (rather than the host's locale, what `Intl` falls back to).
+ * Sets the fallback to the nearest CLDR ancestor `Intl` has data of for a name (`ancestorOf` of the
+ * `locales` addon, it sets it when it is installed: the table of parent locales is its own, not
+ * every addon's).
+ */
+export const useAncestor = (of: typeof ancestor): void => {
+  ancestor = of;
+};
+
+/**
+ * The name `Intl` formats a locale in: the name when `Intl` has data for it (the nearest CLDR
+ * ancestor with data when it only has the language's, see `useAncestor`), otherwise `"en"` (rather
+ * than the host's locale, what `Intl` falls back to).
  */
 export const intlName = (
   name: string,
   of: { supportedLocalesOf(name: string): string[] } = Intl.DateTimeFormat
 ): string => {
   try {
-    return of.supportedLocalesOf(name)[0] ? withNumbers(name) : "en";
+    return of.supportedLocalesOf(name)[0] ? withNumbers(ancestor(name)) : "en";
   } catch {
     // NOTE: Malformed tags (`"en_US"`) throw a `RangeError`.
     return "en";
