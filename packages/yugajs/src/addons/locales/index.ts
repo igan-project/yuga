@@ -1,7 +1,7 @@
 import { defineAddon, type yuga, type Addon } from "yugajs";
 import { isYuga } from "../../internal.js";
 import type { Settings } from "../../utils.js";
-import { packs } from "./packs.js";
+import { packs, registerPacks } from "./packs.js";
 import { en, lazy, locales as registry } from "./registry.js";
 import { hasIntlData, locale } from "./resolve.js";
 
@@ -159,6 +159,12 @@ type Tag = Intl.Locale & { getWeekInfo(): { firstDay: number } };
  * `en`). The tags rather than a count, so a locale deleted from `locales` can be built again.
  */
 const built = new Set<string>();
+
+/**
+ * The locales built out of `Intl` that nothing was merged over: a word pack replaces their names
+ * (what the engine writes), it only fills in the ones that have anything of their own.
+ */
+const pristine = new WeakSet<yuga.Locale>();
 
 /**
  * Whether the first tag refused at the limit was reported, once per process.
@@ -350,7 +356,7 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
 
       built.add(name);
 
-      return Object.defineProperties(
+      const own = Object.defineProperties(
         <yuga.Locale>{
           name,
           meridiem: (hour, _minute, isLowercase) => {
@@ -370,6 +376,10 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
         },
         getters
       );
+
+      pristine.add(own);
+
+      return own;
     };
 
     const resolve: yuga.Utils<"locales">["resolveLocale"] = (key, object) => {
@@ -438,6 +448,8 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
 
     // NOTE: Each addon's pack of the tag (found by truncating its likely script and region, `fr-CA` is `fr-Latn-CA`,
     // `fr-Latn`, `fr`), loaded together, then merged over the tag's locale and the pack's own.
+    // NOTE: The word packs (names, templates, day periods and relative words), loaded with the packs of the other addons.
+    registerPacks("words", () => import("./word-packs.js"));
     factory.locale.load = async (tag) => {
       const names: string[] = [];
 
@@ -482,18 +494,25 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
         })
       );
 
-      // NOTE: What a locale registered with an object already has isn't replaced, the pack only
-      // fills in: the user's own `recurrence` stays.
-      for (const [name, pack] of found.filter((own) => own !== undefined))
-        for (const key of [tag, name]) {
-          const own = resolve(key.toLowerCase())?.[1];
-          const missing = Object.fromEntries(
-            Object.entries(pack).filter(([part]) => !own || !Object.hasOwn(own, part))
-          );
+      // NOTE: The packs of a key (the tag and the pack's language) are one object, a word pack
+      // replaces the names of a locale built out of `Intl`. What a locale registered with an object
+      // already has isn't replaced, the pack only fills in: the user's own `recurrence` stays.
+      const merged: Record<string, object> = {};
 
-          // NOTE: A locale that has all of the pack is left as it is.
-          if (Object.keys(missing).length) locale(resolve, key, <yuga.Locale>missing);
-        }
+      for (const [name, pack] of found.filter((own) => own !== undefined))
+        for (const key of [tag, name]) merged[key] = { ...merged[key], ...pack };
+
+      for (const [key, pack] of Object.entries(merged)) {
+        const own = resolve(key.toLowerCase())?.[1];
+        const missing = Object.fromEntries(
+          Object.entries(pack).filter(
+            ([part]) => !own || pristine.has(own) || !Object.hasOwn(own, part)
+          )
+        );
+
+        // NOTE: A locale that has all of the pack is left as it is.
+        if (Object.keys(missing).length) locale(resolve, key, <yuga.Locale>missing);
+      }
     };
     factory.locales = factory.Ls = registry;
     factory.en = en;

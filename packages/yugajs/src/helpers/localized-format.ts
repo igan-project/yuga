@@ -42,9 +42,10 @@ const sample = new Date(2000, 2, 5, 9, 7, 3);
  */
 // cspell:disable
 const apple: [language: RegExp, apple: RegExp, cldr: string][] = [
-  // NOTE: No space before the weekday ("2027年12月31日金曜日"), except in Traditional Chinese
-  // (Taiwan's), where CLDR has one.
-  [/^(ja|zh(?!-(hant(-tw)?|tw)$))/i, /日 (?=d)/, "日"],
+  // NOTE: No space before the weekday ("2027年12月31日金曜日"), except in Traditional Chinese (a
+  // Chinese locale's script and region, see `derive`: Taiwan's, not Hong Kong's or Macau's), where
+  // CLDR has one.
+  [/^(ja|zh(?!-hant-(?!hk|mo)))/i, /日 (?=d)/, "日"],
   // NOTE: Arabic's comma after the month, "في" between the date and the time.
   [/^ar/, /MMMM، /, "MMMM "],
   [/^ar/, /YYYY، (?=h)/, "YYYY في "],
@@ -135,9 +136,13 @@ const derive = (name: string, token: string): string => {
 
   const hours12 = parts.some(({ type }) => type === "dayPeriod");
 
+  // NOTE: A Chinese locale is its script and region (`zh-TW` is `zh-Hant-TW`, `zh-Hant-CN` has the
+  // same templates as Taiwan's), the rest of its tag (`-u-nu-arab`) stays.
+  const likely = /^zh/i.test(name) ? new Intl.Locale(name).maximize().toString() : name;
+
   return apple.reduce(
     (template, [language, from, to]) =>
-      language.test(name) ? template.replace(from, to) : template,
+      language.test(likely) ? template.replace(from, to) : template,
     parts
       .map(({ type, value }) => {
         const padded = value.length > 1;

@@ -24,6 +24,7 @@
     "packages/yugajs/src/range",
     "packages/yugajs/src/recurrence",
     "packages/yugajs/src/duration",
+    "packages/yugajs/src/words",
     "packages/yugajs/tests/browser/engine-text/fixtures",
     "packages/yugajs/tests/browser/engine-text/known"
   ]

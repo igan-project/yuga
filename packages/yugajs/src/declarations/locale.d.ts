@@ -43,6 +43,58 @@ declare module "yugajs" {
       Pick<Partial<LocaleInput<W, Y, Ids>>, "weekStart" | "yearStart">;
 
     /**
+     * The words of a unit in relative time (`fromNow`, `from`, a duration's `humanize`), what a
+     * pack of CLDR's text holds: the patterns of the past (`"{0} days ago"`), the future and the
+     * count alone (`"{0} days"`), a string for every count or one by plural category (`one`,
+     * `other`...). `{0}` is the count.
+     */
+    export type RelativeWords = Partial<Record<RelativeUnit, RelativeWordsUnit>>;
+
+    /**
+     * The units `RelativeWords` has words for.
+     */
+    export type RelativeUnit = "second" | "minute" | "hour" | "day" | "week" | "month" | "year";
+
+    /**
+     * The words of a unit: a text for every count, or one by plural category (`one`, `other`...).
+     */
+    export interface RelativeWordsUnit {
+      past?: string | Partial<Record<Intl.LDMLPluralRule, string>>;
+      future?: string | Partial<Record<Intl.LDMLPluralRule, string>>;
+      plain?: string | Partial<Record<Intl.LDMLPluralRule, string>>;
+      /**
+       * Yesterday, today and tomorrow (`calendar()`'s day words, `numeric: "auto"`).
+       */
+      auto?: readonly [yesterday: string, today: string, tomorrow: string];
+    }
+
+    /**
+     * What a word pack (`yugajs/words/fi`) holds: the text of CLDR where the engine's own data
+     * differs (Apple's, in Safari, older ICU data, in Safari on Linux): names, templates, day
+     * periods and relative words. `yuga.locale.load(tag)` loads it and replaces the names of the
+     * locale built out of `Intl`.
+     */
+    export interface WordsPack extends Partial<
+      Pick<
+        LocaleMembers,
+        | "months"
+        | "monthsShort"
+        | "$months"
+        | "$monthsShort"
+        | "weekdays"
+        | "weekdaysShort"
+        | "weekdaysMin"
+        | "meridiem"
+      >
+    > {
+      /**
+       * Templates of `LT`, `LTS`, `L`, `LL`, `LLL` and `LLLL` (and their short forms), CLDR's.
+       */
+      formats?: Partial<Record<string, string>>;
+      relativeWords?: RelativeWords;
+    }
+
+    /**
      * A locale, the same shape as Day.js's locale objects (the parts `format` uses).
      *
      * `en` is built in, `yugajs/addons/locales` builds a locale out of `Intl` for any BCP 47 tag.

@@ -34,6 +34,7 @@ beforeAll(() => {
 const packs = distFiles("dist/recurrence/*.js").map((file) => file.slice(16, -3));
 const durationPacks = distFiles("dist/duration/*.js").map((file) => file.slice(14, -3));
 const rangePacks = distFiles("dist/range/*.js").map((file) => file.slice(11, -3));
+const wordPacks = distFiles("dist/words/*.js").map((file) => file.slice(11, -3));
 const subpaths = [
   ".",
   "./addons",
@@ -42,6 +43,7 @@ const subpaths = [
   ...packs.map((tag) => `./recurrence/${tag}`),
   ...durationPacks.map((tag) => `./duration/${tag}`),
   ...rangePacks.map((tag) => `./range/${tag}`),
+  ...wordPacks.map((tag) => `./words/${tag}`),
 ];
 
 const declarations = distFiles("dist/declarations/*.d.ts");
@@ -164,6 +166,12 @@ describe("Exports", () => {
     // by the canonical tag.
     for (const tag of packs) expect(new Intl.Locale(tag).baseName).toBe(tag);
     for (const tag of rangePacks) expect(new Intl.Locale(tag).baseName).toBe(tag);
+    for (const tag of wordPacks) expect(new Intl.Locale(tag).baseName).toBe(tag);
+    expect(wordPacks.toSorted()).toEqual(
+      readdirSync(fromRoot("src/words"))
+        .map((file) => file.replace(/\.ts$/, ""))
+        .toSorted()
+    );
     expect(rangePacks.toSorted()).toEqual(
       readdirSync(fromRoot("src/range"))
         .map((file) => file.replace(/\.ts$/, ""))

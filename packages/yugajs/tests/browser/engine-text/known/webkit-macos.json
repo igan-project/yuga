@@ -1,19 +1,4 @@
 {
-"format": {
-  "el": {"morning MMM": "Μάρ", "noon MMM": "Ιούλ"},
-  "en-AU": {"night dd": "F", "noon ll": "4 Jul 2024", "noon lll": "4 Jul 2024 at 12:30 PM", "noon llll": "Thu, 4 Jul 2024 at 12:30 PM"},
-  "mr": {"night dd": "शु.", "morning dd": "मं.", "noon dd": "गु."}
-},
-"relative-time": {
-  "nn": {"from 1 day": "for 1 dag siden", "to 1 day": "om 1 dag", "from ago 1 day": "om 1 dag", "to 2 day": "om 2 dager", "from ago 2 day": "om 2 dager", "to 3 week": "om 21 dager", "from ago 3 week": "om 21 dager"},
-  "ta": {"from 1 minute": "1 நிமிடம் முன்", "from plain 1 minute": "1 நிமிடம்", "from 5 minute": "5 நிமிடங்கள் முன்", "from 1 hour": "1 மணிநேரம்", "from plain 1 hour": "1 மணிநேரம்", "from plain 3 hour": "3 மணிநேரம்"},
-  "ta-LK": {"from 1 minute": "1 நிமிடம் முன்", "from plain 1 minute": "1 நிமிடம்", "from 5 minute": "5 நிமிடங்கள் முன்", "from 1 hour": "1 மணிநேரம்", "from plain 1 hour": "1 மணிநேரம்", "from plain 3 hour": "3 மணிநேரம்"}
-},
-"duration": {
-  "nn": {"P3D humanize suffix": "om 3 dager"},
-  "ta": {"PT2H humanize": "2 மணிநேரம்", "PT0S humanize suffix": "0 விநாடிகள் முன்"},
-  "ta-LK": {"PT2H humanize": "2 மணிநேரம்", "PT0S humanize suffix": "0 விநாடிகள் முன்"}
-},
 "interval": {
   "ar-MA": {"days hm 24": "15‏/5‏/2024 00:00 – 17‏/5‏/2024 00:00", "months hm 24": "15‏/5‏/2024 09:00 – 2‏/6‏/2024 21:30", "years hm 24": "30‏/12‏/2024 09:00 – 2‏/1‏/2025 21:30"},
   "ar-SA": {"day md short": "٧ ذو القعدة", "day ym long": "ذو القعدة، ١٤٤٥ هـ", "day wmd": "الأربعاء، ٧ ذو القعدة", "days md short": "٧–٩ ذو القعدة", "days ym long": "ذو القعدة، ١٤٤٥ هـ", "days hm 24": "٧ ذو القعدة، ١٤٤٥ هـ، ٠٠:٠٠ – ٩ ذو القعدة، ١٤٤٥ هـ، ٠٠:٠٠", "days wmd": "الأربعاء، ٧ – الجمعة، ٩ ذو القعدة", "months md short": "٧–٢٥ ذو القعدة", "months ym long": "ذو القعدة، ١٤٤٥ هـ", "months hm 24": "٧ ذو القعدة، ١٤٤٥ هـ، ٠٩:٠٠ – ٢٥ ذو القعدة، ١٤٤٥ هـ، ٢١:٣٠", "months wmd": "الأربعاء، ٧ – الأحد، ٢٥ ذو القعدة", "years md short": "٢٩ جمادى الآخرة – ٢ رجب", "years ym long": "هـ ١٤٤٦ جمادى الآخرة–رجب", "years hm 24": "٢٩ جمادى الآخرة، ١٤٤٦ هـ، ٠٩:٠٠ – ٢ رجب، ١٤٤٦ هـ، ٢١:٣٠", "years wmd": "الاثنين، ٢٩ جمادى الآخرة – الخميس، ٢ رجب", "am-pm md short": "٧ ذو القعدة", "am-pm ym long": "ذو القعدة، ١٤٤٥ هـ", "am-pm wmd": "الأربعاء، ٧ ذو القعدة"},
@@ -70,6 +55,7 @@
   "vi": {"years wmd": "Thứ Hai, ngày 30 tháng 12 năm 2024 – Thứ Năm, ngày 02 tháng 1 năm 2025"},
   "zh": {"day hm 24": "09:00 – 17:30", "am-pm hm 24": "10:15 – 13:45"},
   "zh-CN": {"day hm 24": "09:00 – 17:30", "am-pm hm 24": "10:15 – 13:45"},
+  "zh-Hant-CN": {"day time short": "09:00–17:30", "day time medium": "9:00:00 – 5:30:00", "day medium short": "2024/5/15 09:00–17:30", "day full short": "2024年5月15日 星期三 09:00–17:30", "day hm": "9:00至5:30", "days time short": "2024/5/15 12:00 – 2024/5/17 12:00", "days time medium": "2024/5/15 12:00:00 – 2024/5/17 12:00:00", "days medium short": "2024/5/15 12:00 – 2024/5/17 12:00", "days full short": "2024年5月15日 星期三 12:00 – 2024年5月17日 星期五 12:00", "days hm": "2024/5/15 12:00 – 2024/5/17 12:00", "months time short": "2024/5/15 9:00 – 2024/6/2 9:30", "months time medium": "2024/5/15 9:00:00 – 2024/6/2 9:30:00", "months medium short": "2024/5/15 9:00 – 2024/6/2 9:30", "months full short": "2024年5月15日 星期三 9:00 – 2024年6月2日 星期日 9:30", "months hm": "2024/5/15 9:00 – 2024/6/2 9:30", "years time short": "2024/12/30 9:00 – 2025/1/2 9:30", "years time medium": "2024/12/30 9:00:00 – 2025/1/2 9:30:00", "years medium short": "2024/12/30 9:00 – 2025/1/2 9:30", "years full short": "2024年12月30日 星期一 9:00 – 2025年1月2日 星期四 9:30", "years hm": "2024/12/30 9:00 – 2025/1/2 9:30", "am-pm time short": "10:15–13:45", "am-pm time medium": "10:15:00 – 1:45:00", "am-pm medium short": "2024/5/15 10:15–13:45", "am-pm full short": "2024年5月15日 星期三 10:15–13:45", "am-pm hm": "10:15至1:45"},
   "zh-SG": {"day hm 24": "09:00 – 17:30", "am-pm hm 24": "10:15 – 13:45"}
 },
 "engine-ranges": {

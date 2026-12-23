@@ -1,0 +1,36 @@
+import { type yuga } from "yugajs";
+
+export default <yuga.WordsPack>{
+  months: [
+    "Oshù Shɛ́rɛ́",
+    "Oshù Èrèlè",
+    "Oshù Ɛrɛ̀nà",
+    "Oshù Ìgbé",
+    "Oshù Ɛ̀bibi",
+    "Oshù Òkúdu",
+    "Oshù Agɛmɔ",
+    "Oshù Ògún",
+    "Oshù Owewe",
+    "Oshù Ɔ̀wàrà",
+    "Oshù Bélú",
+    "Oshù Ɔ̀pɛ̀",
+  ],
+  monthsShort: [
+    "Oshù Shɛ́rɛ́",
+    "Oshù Èrèlè",
+    "Oshù Ɛrɛ̀nà",
+    "Oshù Ìgbé",
+    "Oshù Ɛ̀bibi",
+    "Oshù Òkúdu",
+    "Oshù Agɛmɔ",
+    "Oshù Ògún",
+    "Oshù Owewe",
+    "Oshù Ɔ̀wàrà",
+    "Oshù Bélú",
+    "Oshù Ɔ̀pɛ̀",
+  ],
+  weekdaysShort: ["Àìkú", "Ajé", "Ìsɛ́gun", "Ɔjɔ́rú", "Ɔjɔ́bɔ", "Ɛtì", "Àbámɛ́ta"],
+  $months: undefined,
+  $monthsShort: undefined,
+  relativeWords: { year: { past: "{0} Ɔdún sɛ́yìn", future: "ní {0} Ɔdún", plain: "{0} ɔ̀dún" } },
+};

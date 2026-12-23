@@ -76,7 +76,9 @@ export const locales: string[] = [
         "ta-SG",
         "th-TH",
         "yue-Hans-CN",
+        "zh-Hant-CN",
         "zh-Hant-TW",
+        "zh-TW-u-nu-latn",
       ])
   ),
 ].toSorted();
@@ -128,15 +130,35 @@ const formatTokens = [
   "zzz",
 ];
 
+// NOTE: Every month and weekday name, which three dates don't reach: the names alone and the names
+// of a date with its day (`D MMMM`), joined.
+const names = ["MMMM", "MMM", "D MMMM", "D MMM", "dddd", "ddd", "dd"];
+
 const formats = (tag: string): Entry[] =>
-  entries(
-    Object.entries(instants).flatMap(([name, at]) =>
+  entries([
+    ...Object.entries(instants).flatMap(([name, at]) =>
       formatTokens.map((token): [string, () => unknown] => [
         `${name} ${token}`,
         () => yuga.utc(at).locale(tag).format(token),
       ])
-    )
-  );
+    ),
+    ...names.map((token): [string, () => unknown] => [
+      `every ${token}`,
+      () =>
+        Array.from({ length: token.includes("d") && !token.includes("D") ? 7 : 12 }, (_, at) =>
+          yuga
+            .utc(
+              Date.UTC(
+                2024,
+                token.includes("d") && !token.includes("D") ? 0 : at,
+                token.includes("d") && !token.includes("D") ? 7 + at : 5
+              )
+            )
+            .locale(tag)
+            .format(token)
+        ).join(" | "),
+    ]),
+  ]);
 
 const spans: [number, "minute" | "hour" | "day" | "week" | "month" | "year"][] = [
   [1, "minute"],

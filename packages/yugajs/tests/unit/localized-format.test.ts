@@ -396,3 +396,19 @@ describe("day periods of Urdu and Pashto", () => {
   });
 });
 // cspell:enable
+
+describe("Chinese templates follow the locale's script and region (#444)", () => {
+  it.each([
+    ["zh-Hant-CN", true],
+    ["zh-TW-u-nu-latn", true],
+    ["zh-Hant-TW", true],
+    ["zh-Hant", true],
+    ["zh-HK", false],
+    ["zh-Hant-HK", false],
+    ["zh-Hant-MO", false],
+    ["zh-CN", false],
+    ["zh-Hans-TW", false],
+  ])("should write the space before the weekday of %s: %s", (tag, space) => {
+    expect(at(tag, "LLLL").includes("日 ")).toBe(space);
+  });
+});

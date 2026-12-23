@@ -1538,13 +1538,23 @@ describe("yuga.locale.load and the duration packs", () => {
   });
 
   it("should map each tag to the loader of its pack, the same module, nb being no", async () => {
+    // NOTE: The tags of Portuguese's regions whose CLDR text is Portugal's have the pack of `pt-PT`.
+    const aliases: Record<string, string> = {
+      "pt-CH": "pt-PT",
+      "pt-MO": "pt-PT",
+      "pt-MZ": "pt-PT",
+    };
     const files = names.map(([name]) => name).filter((name) => name !== "nb");
 
-    expect(Object.keys(loaders).toSorted()).toEqual(files.toSorted());
+    expect(Object.keys(loaders).toSorted()).toEqual([...files, ...Object.keys(aliases)].toSorted());
 
     const modules = await Promise.all(
-      files.map(
-        async (name) => [await loaders[name]!(), packs[`../../src/duration/${name}.ts`]!] as const
+      Object.keys(loaders).map(
+        async (name) =>
+          [
+            await loaders[name]!(),
+            packs[`../../src/duration/${aliases[name] ?? name}.ts`]!,
+          ] as const
       )
     );
 
@@ -1558,6 +1568,33 @@ describe("yuga.locale.load and the duration packs", () => {
 
     expect(one.duration(input).locale("de").toLocaleString({ style: "narrow" })).toBe(
       "2 J, 3 M, 4 T, 5h, 6 Min. und 7 Sek."
+    );
+  });
+});
+
+describe("the packs of the engine comparison (#444)", () => {
+  const one = core.with(localesAddon, durationFormat);
+
+  afterEach(() => {
+    for (const name of ["kn", "pt-ch", "pt-pt"]) delete one.locales[name];
+  });
+
+  // cspell:disable
+  it("should write CLDR's words of Kannada's long units", async () => {
+    await one.locale.load("kn");
+
+    expect(
+      one.duration({ hours: 1, minutes: 30 }).locale("kn").toLocaleString({ style: "long" })
+    ).toBe("1 ಗಂಟೆ, 30 ನಿಮಿಷಗಳು");
+    expect(one.duration({ years: 1 }).locale("kn").toLocaleString({ style: "long" })).toBe("1 ವರ್ಷ");
+  });
+  // cspell:enable
+
+  it("should give the regions whose CLDR text is Portugal's the pack of pt-PT", async () => {
+    await one.locale.load("pt-CH");
+
+    expect(one.locales["pt-ch"]!["duration"]).toBe(
+      packs["../../src/duration/pt-PT.ts"]!.default.duration
     );
   });
 });

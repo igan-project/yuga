@@ -33,7 +33,7 @@ const chromiumStubs = new Set([
   "uz",
 ]);
 
-// NOTE: The regions the comparison holds to the day periods and templates only.
+// NOTE: The regions whose ranges the comparison doesn't hold yet (the range packs').
 const regionVariants = new Set([
   "es-BR",
   "es-CU",
@@ -75,11 +75,11 @@ const exceptions: {
       "Chromium lists these locales as supported, but its ICU build has stub data for them (root's text: `2027 M12 31`, `-1 min`, English words), `supportedLocalesOf` can't tell.",
   },
   {
-    apis: ["interval", "duration", "duration-format", "relative-time"],
+    apis: ["interval"],
     engines: ["chromium", "firefox", "webkit-linux", "webkit-macos"],
     locale: (tag) => regionVariants.has(tag),
     reason:
-      "These regions have no pack of their own: the thin spaces of ranges, the duration lists and the relative words of the language's packs aren't resolved to them yet, only the day periods and templates of `format` are (their texts are the engine's, the same as any other region).",
+      "These regions have no range pack of their own: the thin spaces of the language's range packs aren't resolved to them yet (their other texts are CLDR's in every engine).",
   },
 ];
 
