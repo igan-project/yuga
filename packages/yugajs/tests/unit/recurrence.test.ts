@@ -6483,9 +6483,11 @@ describe("contains on a counted rule without the conflicts addon", () => {
       const bounded = utcRule({ frequency: "daily", count }, "2024-01-01 00:00");
       const last = first + (count - 1) * 864e5;
 
+      // NOTE: Its last occurrence is past 9999: the rule ends there.
       expect(bounded.contains(probe)).toBe(true);
-      expect(bounded.contains(last)).toBe(true);
-      expect(bounded.contains(last + 864e5)).toBe(false);
+      expect(bounded.contains(last)).toBe(false);
+      expect(bounded.contains(Date.UTC(9999, 11, 31))).toBe(true);
+      expect(bounded.contains(Date.UTC(10000, 0, 1))).toBe(false);
     }
 
     // NOTE: An occurrence far past 2030 is one as well.
@@ -6496,42 +6498,24 @@ describe("contains on a counted rule without the conflicts addon", () => {
     ).toBe(true);
   }, 2000);
 
-  it("should find a last occurrence at the very end of the range", () => {
-    const chatham = (count: number) =>
-      zoneRule("Pacific/Chatham", { frequency: "daily", count }, "2024-01-01 00:00");
-
-    // NOTE: The last date, 8.64e15, is the 99,980,278th day (the 2,399,526,649th hour): included.
-    expect(countedDaily(99980278).contains(8.64e15)).toBe(true);
-    expect(countedDaily(99980278).contains(8.64e15 - 36e5)).toBe(false);
-    expect(countedHourly(2399526649).contains(8.64e15)).toBe(true);
-    expect(countedHourly(2399526649).contains(8.64e15 - 18e5)).toBe(false);
-
-    // NOTE: One less ends a day before, and the date at the end is not one of its occurrences.
-    expect(countedDaily(99980277).contains(8639999913600000)).toBe(true);
-    expect(countedDaily(99980277).contains(8.64e15)).toBe(false);
-    expect(countedHourly(2399526648).contains(8639999996400000)).toBe(true);
-    expect(countedHourly(2399526648).contains(8.64e15)).toBe(false);
-
-    // NOTE: One more has no last date (it would be past the range): without an end, as no count.
-    for (const probe of ["2030-01-01T00:00:00Z", 8639999913600000, 8.64e15]) {
-      expect(countedDaily(99980279).contains(probe)).toBe(
-        utcRule({ frequency: "daily" }, "2024-01-01 00:00").contains(probe)
-      );
-      expect(countedHourly(2399526650).contains(probe)).toBe(
-        utcRule({ frequency: "hourly" }, "2024-01-01 00:00").contains(probe)
-      );
+  it("should end a count whose last occurrence is past the range in 9999", () => {
+    for (const rule of [
+      countedDaily(99980278),
+      countedDaily(99980279),
+      countedHourly(2399526649),
+      countedHourly(2399526650),
+    ]) {
+      expect(rule.contains(Date.UTC(9999, 11, 31, 0, 0))).toBe(true);
+      expect(rule.contains(8.64e15)).toBe(false);
+      expect(rule.contains(8639999913600000)).toBe(false);
     }
 
-    // NOTE: In a zone, the last occurrence is a local midnight (12:45 ahead).
-    expect(chatham(99980277).contains(8639999867700000)).toBe(true);
-    expect(chatham(99980277).contains(8639999954100000)).toBe(false);
-    expect(chatham(99980278).contains(8639999954100000)).toBe(true);
-    expect(chatham(99980278).contains(8639999954100000 - 864e5)).toBe(true);
-    expect(chatham(99980279).contains(8639999954100000)).toBe(
-      zoneRule("Pacific/Chatham", { frequency: "daily" }, "2024-01-01 00:00").contains(
-        8639999954100000
-      )
-    );
+    for (const count of [99980278, 99980279]) {
+      const rule = zoneRule("Pacific/Chatham", { frequency: "daily", count }, "2024-01-01 00:00");
+
+      expect(rule.contains("2029-12-31T10:15:00Z")).toBe(true);
+      expect(rule.contains(8639999954100000)).toBe(false);
+    }
   }, 2000);
 });
 
@@ -8012,4 +7996,27 @@ describe("Far from the start", () => {
     expect(rule.next(date)?.format("YYYY-MM-DD HH:mm Z")).toBe("2124-01-03 09:00 -05:00");
     expect(rule.previous(date)?.format("YYYY-MM-DD HH:mm Z")).toBe("2123-12-31 09:00 -05:00");
   });
+});
+
+describe("A COUNT rule ends in 9999 (#567)", () => {
+  const rules = {
+    yearly: "FREQ=YEARLY;COUNT=200000",
+    monthly: "FREQ=MONTHLY;INTERVAL=12;COUNT=200000",
+    weekly: "FREQ=WEEKLY;INTERVAL=3;COUNT=200000",
+  };
+
+  for (const [name, rrule] of Object.entries(rules)) {
+    it(`should agree on the end of ${name}`, () => {
+      const rule = yuga.recurrence(`DTSTART:20000101T000000Z\nRRULE:${rrule}`);
+      const last = rule.previous(yuga("+200000-01-01T00:00:00Z"))!;
+
+      expect(last.format("YYYY")).toBe("9999");
+      expect(rule.next(last)).toBeNull();
+      expect(rule.contains(yuga("+010010-01-01T00:00:00Z"))).toBe(false);
+      expect(rule.contains(last)).toBe(true);
+      expect(rule.between(last, yuga("+200000-01-01T00:00:00Z"), true)).toHaveLength(1);
+      expect(rule.count()).toBeGreaterThan(0);
+      expect(rule.all().at(-1)?.$e).toBeLessThanOrEqual(253402300799999);
+    });
+  }
 });

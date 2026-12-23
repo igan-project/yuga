@@ -4313,7 +4313,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         rule.$f = Object.assign(Object.create(rule), {
           $r:
             typeof end === "number"
-              ? { ...rule.$r, count: null, until: end === Infinity ? rule.$r.until : end }
+              ? { ...rule.$r, count: null, until: mathMin(end, rule.$r.until) }
               : { ...rule.$r, maximumOccurrences: 2e5 },
           $c: undefined,
           $g: undefined,
