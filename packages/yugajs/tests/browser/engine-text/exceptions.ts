@@ -23,14 +23,39 @@ const chromiumStubs = new Set([
   "ak",
   "az",
   "bs",
+  "ha-GH",
   "kk",
   "kk-Arab",
   "kok",
   "kok-Latn",
+  "ne-IN",
   "pa",
   "ps-PK",
   "sd",
+  "so-KE",
+  "sq-MK",
+  "sq-XK",
   "uz",
+]);
+
+const noDataTags = new Set([
+  "en-CZ",
+  "en-EE",
+  "en-ES",
+  "en-FR",
+  "en-GE",
+  "en-GS",
+  "en-HU",
+  "en-IT",
+  "en-JP",
+  "en-LT",
+  "en-LV",
+  "en-NO",
+  "en-PL",
+  "en-PT",
+  "en-RO",
+  "en-SK",
+  "en-UA",
 ]);
 
 /**
@@ -67,6 +92,27 @@ const exceptions: {
     locale: (tag) => tag === "ku-Latn-IQ",
     reason:
       "WebKit's data (Apple's, the GTK build's) has no 12-hour day periods for `ku-Latn-IQ` (it writes `BN` for the afternoon too), CLDR's are `BN` and `PN`.",
+  },
+  {
+    apis,
+    engines: ["firefox"],
+    locale: (tag) => tag === "ku-Latn-IQ",
+    reason:
+      "Firefox's data writes `ku-Latn-IQ`'s times in 24 hours (its `Intl` default is `h23`, CLDR's is `h12` with `BN` and `PN`) and its ranges write `BN` for the afternoon too.",
+  },
+  {
+    apis,
+    engines: ["webkit-linux"],
+    locale: (tag) => noDataTags.has(tag),
+    reason:
+      "The GTK build's data has no region data for these tags, `Intl` resolves them to `en` (the United States' dates and 12-hour times), the packs only reach the names and templates.",
+  },
+  {
+    apis,
+    engines: ["webkit-linux"],
+    locale: (tag) => tag === "yue-Hant-CN",
+    reason:
+      "The GTK build's data has no region data for `yue-Hant-CN`, `Intl` resolves it to `yue-Hant` (12-hour times with `上晝` and `下晝`, CLDR's are 24-hour), the packs only reach the names and templates.",
   },
   {
     apis,
