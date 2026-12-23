@@ -1,6 +1,6 @@
 ---
 "yugajs": minor
-"@yugajs/codemod": minor
+"yugajs-codemod": minor
 ---
 
 feat!: choosing a locale loads its packs, per factory
