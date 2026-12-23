@@ -339,6 +339,13 @@ const scaled = (
       ? NaN
       : factory.$.number(<string | Duration | undefined>value)) * lengthOf(unit, factory);
 
+/**
+ * The nominal (calendar) days of milliseconds of a unit (by short unit): days and weeks have them,
+ * years, months and quarters no fixed length (`NaN`), exact time none.
+ */
+const nominalOf = (key: string | null, ms: number): number =>
+  key === "d" || key === "w" ? ms / day : key === "y" || key === "M" || key === "q" ? NaN : 0;
+
 // oxlint-disable-next-line typescript/no-unsafe-declaration-merging
 interface Duration extends yugaType.DurationMembers<"duration"> {}
 // oxlint-disable-next-line typescript/no-unsafe-declaration-merging
@@ -370,12 +377,7 @@ class Duration {
       const key = factory.$.unit(unit);
 
       input = scaled(input, unit, factory);
-      nominal =
-        key === "d" || key === "w"
-          ? <number>input / day
-          : key === "y" || key === "M" || key === "q"
-            ? NaN
-            : 0;
+      nominal = nominalOf(key, <number>input);
     }
     // NOTE: A duration is rebalanced from its milliseconds, the same as Day.js's `clone`.
     else if (isDuration(input)) {
@@ -414,11 +416,26 @@ class Duration {
 
   add(input: yugaType.DurationInput, unit?: yugaType.DurationUnit, isSubtract?: boolean): Duration {
     const Own = <typeof Duration>this.constructor;
-    const other = new Own(input, unit, this.$locale, this.$f);
     const sign = isSubtract ? -1 : 1;
-    const result = new Own(this.$ms + other.$ms * sign, undefined, this.$locale, this.$f);
+    let ms: number;
+    let nominal: number;
 
-    result.$n = this.$n + other.$n * sign;
+    // NOTE: perf, a number of a unit (the common case) is read without the duration it makes.
+    if (unit != null) {
+      const scale = scaled(input, unit, this.$f);
+
+      ms = scale - scale === 0 ? scale : NaN;
+      nominal = nominalOf(this.$f.$.unit(unit), scale);
+    } else {
+      const other = new Own(input, unit, this.$locale, this.$f);
+
+      ms = other.$ms;
+      nominal = other.$n;
+    }
+
+    const result = new Own(this.$ms + ms * sign, undefined, this.$locale, this.$f);
+
+    result.$n = this.$n + nominal * sign;
 
     return result;
   }

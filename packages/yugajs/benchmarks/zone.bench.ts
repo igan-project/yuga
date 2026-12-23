@@ -97,13 +97,21 @@ describe("Time zones & Temporal", () => {
     })
   );
 
+  // NOTE: The getter reads from one of two instances in turn, a property read of the same object
+  // every time is hoisted out of the loop (the rivals would cost nothing, a call is not free).
+  const otherZone = "Asia/Tokyo";
+  const yugaZones = [yugaZoned, yuga.tz(date, otherZone)];
+  const luxonZones = [luxonZoned, luxonDate.setZone(otherZone)];
+  const dateFnsZones = [dateFnsZoned, new TZDate(timestamp, otherZone)];
+  const jsJodaZones = [jsJodaZoned, jsJodaDate.withZoneSameInstant(ZoneId.of(otherZone))];
+
   test(
     ".tz() (get the time zone) (×100)",
     batch({
-      yugajs: () => yugaZoned.tz(),
-      luxon: () => luxonZoned.zoneName,
-      "date-fns": () => dateFnsZoned.timeZone,
-      "js-joda": () => jsJodaZoned.zone().id(),
+      yugajs: () => yugaZones[(toggle ^= 1)]!.tz(),
+      luxon: () => luxonZones[(toggle ^= 1)]!.zoneName,
+      "date-fns": () => dateFnsZones[(toggle ^= 1)]!.timeZone,
+      "js-joda": () => jsJodaZones[(toggle ^= 1)]!.zone().id(),
     })
   );
 
@@ -184,11 +192,16 @@ describe("Time zones & Temporal", () => {
     })
   );
 
+  // NOTE: yugajs makes the engine's native `Temporal` objects (validated), js-joda makes small
+  // JavaScript objects, so the rival is `Temporal` itself, it makes the same objects from the same
+  // input: a number (`toInstant`) and a `Date` in the system zone (`toPlainDate`).
+  const systemZone = Temporal.Now.timeZoneId();
+
   test(
     "toInstant",
     compare({
       yugajs: () => yugaConverted.toInstant(),
-      "js-joda": () => jsJodaDate.toInstant(),
+      Temporal: () => Temporal.Instant.fromEpochMilliseconds(timestamp),
     })
   );
 
@@ -196,7 +209,10 @@ describe("Time zones & Temporal", () => {
     "toPlainDate",
     compare({
       yugajs: () => yugaConverted.toPlainDate(),
-      "js-joda": () => jsJodaDate.toLocalDate(),
+      Temporal: () =>
+        Temporal.Instant.fromEpochMilliseconds(timestamp)
+          .toZonedDateTimeISO(systemZone)
+          .toPlainDate(),
     })
   );
 });

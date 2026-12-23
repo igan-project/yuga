@@ -1053,6 +1053,20 @@ class Interval {
 const invalid = "Invalid Interval";
 
 /**
+ * What a range formatter resolves to: the time zone and calendar, and where the dash is between
+ * thin spaces (by the place the dates differ the most in, `undefined` for options the packs don't
+ * describe).
+ */
+const resolvedOf = new WeakMap<
+  Intl.DateTimeFormat,
+  {
+    zone: string;
+    calendar: string;
+    thin: ((span: number, place: () => number) => boolean) | undefined;
+  }
+>();
+
+/**
  * The text of a range: the one a range pack's pattern writes for the format and the dates, CLDR's
  * in every engine, else the engine's own with CLDR's thin spaces around the dash (not for the
  * options the packs don't describe, a time zone name or an era: those are the engine's). Arabic's
@@ -1072,17 +1086,30 @@ const write = (
   if (text === undefined) {
     text = format.formatRange(start, end);
 
-    const resolved = format.resolvedOptions();
-    const key = keyOf(resolved, used);
+    let own = resolvedOf.get(format);
 
-    // NOTE: The locale of the instance, then the one `Intl` resolved it to (a custom locale is English).
+    // NOTE: perf, what a formatter resolves to is read once (`resolvedOptions` makes an object, the
+    // key and the thin spaces are looked up in a few strings). A formatter has its own options and
+    // its instance's locale, the same ones every time.
+    if (!own) {
+      const resolved = format.resolvedOptions();
+      const key = keyOf(resolved, used);
+
+      own = {
+        zone: resolved.timeZone,
+        calendar: resolved.calendar,
+        // NOTE: The locale of the instance, then the one `Intl` resolved it to (a custom locale is
+        // English).
+        thin: key
+          ? hasThinSpaces(locale, resolved.locale.toLowerCase().replace(/-u-.*/, ""), key)
+          : undefined,
+      };
+      resolvedOf.set(format, own);
+    }
+
     if (
-      key &&
-      hasThinSpaces(
-        locale,
-        resolved.locale.toLowerCase().replace(/-u-.*/, ""),
-        key,
-        difference(resolved.timeZone, patterns?.["c"] ?? resolved.calendar, start, end)
+      own.thin?.(end - start, () =>
+        difference(own.zone, patterns?.["c"] ?? own.calendar, start, end)
       )
     )
       text = text.replaceAll(" – ", "\u2009–\u2009");
@@ -1161,29 +1188,47 @@ const formatter = (
   { $l, $z, $k }: yugaType.Yuga<Id>,
   options: Intl.DateTimeFormatOptions | undefined
 ): Intl.DateTimeFormat => {
-  // NOTE: The calendar is the instance's chronology (`yugajs/addons/chronology`), the locale's
-  // own in the ISO one (`fa` writes Persian dates), the same as a `-u-ca-` of the locale.
-  const settings = {
-    timeZone: $z,
-    calendar: $k === "iso8601" ? undefined : $k,
-    ...(options ?? { dateStyle: "medium" }),
-  };
-
   // NOTE: The system's time zone is read for each formatter (about 150 ns, against 40 µs to build
   // one) and keyed by its id: `TZ` can change at runtime, a formatter of the old zone isn't reused
   // (https://github.com/igan-project/yuga/issues/266).
+  // NOTE: perf, the default options are the common case, keyed without the settings object.
+  if (options == null) {
+    const timeZone = $z ?? factory.tz.guess();
+    const key = `${$l} ${$k} ${timeZone}`;
+
+    return (
+      formats.get(key) ??
+      cached(key, () => new Intl.DateTimeFormat(intlName($l), settingsOf($k, timeZone, options)))
+    );
+  }
+
+  const settings = settingsOf($k, $z, options);
+  // NOTE: An `undefined` time zone in the options is the system's, not the instance's.
   settings.timeZone ??= factory.tz.guess();
-  const entries = options == null ? undefined : Object.entries(settings);
-  const key = !entries
-    ? `${$l} ${$k} ${settings.timeZone}`
-    : entries.every(([, value]) => primitives.has(typeof value))
-      ? `${$l} ${JSON.stringify(entries.map(([name, value]) => [name, typeof value, value]))}`
-      : undefined;
+  const entries = Object.entries(settings);
+  const key = entries.every(([, value]) => primitives.has(typeof value))
+    ? `${$l} ${JSON.stringify(entries.map(([name, value]) => [name, typeof value, value]))}`
+    : undefined;
 
   return key === undefined
     ? new Intl.DateTimeFormat(intlName($l), settings)
     : cached(key, () => new Intl.DateTimeFormat(intlName($l), settings));
 };
+
+/**
+ * The settings of a range formatter: the time zone, the instance's chronology
+ * (`yugajs/addons/chronology`, the locale's own in the ISO one: `fa` writes Persian dates, the same
+ * as a `-u-ca-` of the locale) and the options, medium dates by default.
+ */
+const settingsOf = (
+  chronology: string,
+  timeZone: string | undefined,
+  options: Intl.DateTimeFormatOptions | null | undefined
+): Intl.DateTimeFormatOptions => ({
+  timeZone,
+  calendar: chronology === "iso8601" ? undefined : chronology,
+  ...(options ?? { dateStyle: "medium" }),
+});
 
 /**
  * The valid intervals sorted by start, the overlapping and abutting ones joined.

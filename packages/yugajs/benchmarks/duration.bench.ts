@@ -81,12 +81,27 @@ describe("Duration", () => {
     })
   );
 
+  // NOTE: Day.js writes `undefined` for a part the duration was made without (`"01:30:undefined"`,
+  // it has less to write), so these have every part of the pattern and every library writes the
+  // same text.
+  const yugaFormatted = yuga.duration({ hours: 1, minutes: 30, seconds: 0 });
+  const dayjsFormatted = dayjs.duration({ hours: 1, minutes: 30, seconds: 0 });
+  const luxonFormatted = LuxonDuration.fromObject({ hours: 1, minutes: 30, seconds: 0 });
+
+  for (const text of [
+    yugaFormatted.format("HH:mm:ss"),
+    dayjsFormatted.format("HH:mm:ss"),
+    luxonFormatted.toFormat("hh:mm:ss"),
+  ]) {
+    if (text !== "01:30:00") throw new Error(`format: ${text}`);
+  }
+
   test(
     "format",
     compare({
-      yugajs: () => yugaDuration.format("HH:mm:ss"),
-      dayjs: () => dayjsValue.format("HH:mm:ss"),
-      luxon: () => luxonDuration.toFormat("hh:mm:ss"),
+      yugajs: () => yugaFormatted.format("HH:mm:ss"),
+      dayjs: () => dayjsFormatted.format("HH:mm:ss"),
+      luxon: () => luxonFormatted.toFormat("hh:mm:ss"),
     })
   );
 
