@@ -237,14 +237,16 @@ describe("augment", () => {
 
     // NOTE: Called on a child factory, it still changes the root one.
     after.augment(
-      (Class, factory) => {
-        received = received.length ? received : [Class, factory];
-        (<Record<string, unknown>>(<unknown>Class.prototype))["answer"] = () => 42;
-        (<Record<string, unknown>>(<unknown>factory))["answered"] = () => 43;
-        // NOTE: A member the others have of their own (every factory has `with`) is theirs.
-        (<Record<string, unknown>>(<unknown>factory))["isYuga"] = () => "root";
+      {
+        "fn-1": (Class, factory) => {
+          received = received.length ? received : [Class, factory];
+          (<Record<string, unknown>>(<unknown>Class.prototype))["answer"] = () => 42;
+          (<Record<string, unknown>>(<unknown>factory))["answered"] = () => 43;
+          // NOTE: A member the others have of their own (every factory has `with`) is theirs.
+          (<Record<string, unknown>>(<unknown>factory))["isYuga"] = () => "root";
+        },
       },
-      { warn: false }
+      { quiet: true }
     );
 
     for (const factory of [root, before, after, root.with(dst), after.with(leap)]) {
@@ -270,18 +272,20 @@ describe("augment", () => {
     const child = root.with();
 
     root.augment(
-      () => calls.push(1),
-      (Class) => {
-        calls.push(2);
+      {
+        "fn-2": () => calls.push(1),
+        "fn-3": (Class) => {
+          calls.push(2);
 
-        const { daysInMonth } = Class.prototype;
+          const { daysInMonth } = Class.prototype;
 
-        Class.prototype.daysInMonth = function () {
-          return daysInMonth.call(this) + 1000;
-        };
+          Class.prototype.daysInMonth = function () {
+            return daysInMonth.call(this) + 1000;
+          };
+        },
+        "fn-4": () => calls.push(3),
       },
-      () => calls.push(3),
-      { warn: false }
+      { quiet: true }
     );
     expect([...new Set(calls)]).toEqual([1, 2, 3]);
     expect(root("2024-05-15T10:00:00Z", { utc: true }).daysInMonth()).toBe(1031);
@@ -298,13 +302,15 @@ describe("augment", () => {
       const before = root.with(shift, chronology, durations);
 
       root.augment(
-        (Class) => {
-          const prototype = <Record<string, unknown>>(<unknown>Class.prototype);
+        {
+          "fn-5": (Class) => {
+            const prototype = <Record<string, unknown>>(<unknown>Class.prototype);
 
-          for (const name of ["add", "subtract", "daysInMonth", "toString"])
-            prototype[name] = () => `core ${name}`;
+            for (const name of ["add", "subtract", "daysInMonth", "toString"])
+              prototype[name] = () => `core ${name}`;
+          },
         },
-        { warn: false }
+        { quiet: true }
       );
 
       const after = root.with(durations, shift).with(chronology);
@@ -329,12 +335,14 @@ describe("augment", () => {
     const before = root.with(customChronology);
 
     root.augment(
-      (Class) => {
-        const prototype = <Record<string, unknown>>(<unknown>Class.prototype);
+      {
+        "fn-6": (Class) => {
+          const prototype = <Record<string, unknown>>(<unknown>Class.prototype);
 
-        prototype["daysInMonth"] = () => "core daysInMonth";
+          prototype["daysInMonth"] = () => "core daysInMonth";
+        },
       },
-      { warn: false }
+      { quiet: true }
     );
 
     const after = root.with(customChronology);
@@ -348,27 +356,30 @@ describe("augment", () => {
     }
   });
 
-  it.runIf(node)("warns once in development, and not for { warn: false }", async () => {
+  it.runIf(node)("warns once per key in development, and not for quiet", async () => {
     const { yuga: root } = await freshAugment();
 
-    root.augment(() => {}, { warn: false });
+    root.augment({ silent: () => {} }, { quiet: true });
     expect(warn).not.toHaveBeenCalled();
-    root.augment(() => {});
-    root.augment(() => {});
-    root.with().augment(() => {});
-    expect(warn).toHaveBeenCalledTimes(1);
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining("escape hatch"));
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining("`with`"));
+    root.augment({ first: () => {} });
+    root.augment({ second: () => {} });
+    root.with().augment({ second: () => {} });
+    const messages = warn.mock.calls.map(([message]) => String(message));
+
+    // NOTE: The factories made before `augment` was installed add one warning, once.
+    expect(messages.filter((message) => message.includes("escape hatch"))).toHaveLength(2);
+    expect(messages.some((message) => message.includes('"first"'))).toBe(true);
+    expect(messages.some((message) => message.includes("`with`"))).toBe(true);
   });
 
   it.runIf(node)("says nothing in production, or without a process", async () => {
     const { yuga: root } = await freshAugment();
 
     vi.stubEnv("NODE_ENV", "production");
-    root.augment(() => {});
+    root.augment({ "fn-11": () => {} });
     vi.unstubAllEnvs();
     vi.stubGlobal("process", undefined);
-    expect(() => root.augment(() => {})).not.toThrow();
+    expect(() => root.augment({ "fn-12": () => {} })).not.toThrow();
     expect(warn).not.toHaveBeenCalled();
   });
 
@@ -379,10 +390,10 @@ describe("augment", () => {
     const own = define<undefined>((...args) => ran.push(args));
 
     // @ts-expect-error An addon is not a function of `augment`.
-    root.augment(leap, { warn: false });
+    root.augment({ "fn-13": leap }, { quiet: true });
     // @ts-expect-error The same for one made here.
-    root.augment(own, { warn: false });
-    root.augment(<never>null, <never>1, <never>{ warn: false });
+    root.augment({ "fn-14": own }, { quiet: true });
+    root.augment({ "fn-15": <never>null, "fn-16": <never>1 }, { quiet: true });
     expect(ran).toEqual([]);
     expect("isLeapYear" in root("2024-05-15")).toBe(false);
     expect(warn).not.toHaveBeenCalled();

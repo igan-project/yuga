@@ -406,8 +406,10 @@ describe("Names that don't match", () => {
 
   /**
    * A factory of its own with the unbounded names: the formats it compiles are cached apart.
+   *
+   * NOTE: A tuple: `with(addon)` is cached, and its `$` is shared by every factory made from it.
    */
-  const oracle = base.with(customParseFormat);
+  const oracle = base.with(<never>[customParseFormat, undefined]);
 
   Object.assign(oracle.$, { tokensMap: { ...oracle.$.tokensMap, ...unbounded } });
 

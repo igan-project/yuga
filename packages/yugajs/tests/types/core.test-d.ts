@@ -547,7 +547,7 @@ many("2024-05-15").add(1, "day").nope();
 yuga("2024-05-15").add(1, "day").isLeapYear();
 
 // @ts-expect-error -- yugajs/addons/augment.
-yuga.augment(() => {});
+yuga.augment({ "fn-1": () => {} });
 
 // New members of a global patch are typed on `YugaMembers` (and `FactoryMembers`), the pattern the
 // codemod points to.
@@ -564,9 +564,11 @@ declare module "yugajs" {
   }
 }
 
-yuga.with(augment).augment((Class, root) => {
-  Class.prototype.isPatchedWeekend = () => true;
-  root.patchedAnswer = () => 42;
+yuga.with(augment).augment({
+  "fn-2": (Class, root) => {
+    Class.prototype.isPatchedWeekend = () => true;
+    root.patchedAnswer = () => 42;
+  },
 });
 yuga("2024-05-15").isPatchedWeekend() satisfies boolean;
 yuga.with(inputs).patchedAnswer() satisfies number;

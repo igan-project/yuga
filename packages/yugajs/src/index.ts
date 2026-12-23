@@ -1302,10 +1302,17 @@ declare namespace yuga {
     /**
      * A new factory with addons installed, the factory it's called on is left as it is, and calls
      * chain: `yuga.with(a, b).with(c)`. The new factory has its own class, hooks, settings and
-     * format tokens. Each is a copy of its parent's: its settings (the current locale, the default
-     * time zone) are copied when it's made, then independent. Time zone data and the registered
-     * locales are shared by every factory.
+     * format tokens. Each is a copy of its parent's, and a factory never changes after it is made:
+     * its settings (the locale, the default time zone, the chronology) are what
+     * `yuga.locale(name)`, `yuga.tz.default(zone)` and `yuga.chronology(id)` make a new factory
+     * with.
      *
+     * - `with(addon)` is cached by the factory and the addon: `base.with(addon) ===
+     *   base.with(addon)`, and `with(a, b)` is `with(a).with(b)`. So the factory is shared by
+     *   everything that asks for it, don't change its hooks (`yuga.$`) after it is made, install an
+     *   addon (`defineAddon`) that sets them instead. A tuple (`[addon, config]`) or a factory
+     *   makes a new one every time. Time zone data and the registered locales are shared by every
+     *   factory.
      * - An addon with a config is given as a tuple, `[addon, config]`: `with([tz, { zone: "UTC" }],
      *   format)`. A bare addon has the default config. The config is checked against the addon's
      *   own type. A bare object (the old `with(addon, config)`) is a type error. A value outside

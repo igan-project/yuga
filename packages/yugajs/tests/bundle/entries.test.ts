@@ -78,10 +78,12 @@ describe("Addons", () => {
     await load("augment", "augment");
 
     yuga.augment(
-      (Class) => {
-        (<Record<string, unknown>>(<unknown>Class.prototype))["augmented"] = () => 42;
+      {
+        "fn-1": (Class) => {
+          (<Record<string, unknown>>(<unknown>Class.prototype))["augmented"] = () => 42;
+        },
       },
-      { warn: false }
+      { quiet: true }
     );
 
     expect((<{ augmented(): number }>(<unknown>utc("2024-05-15"))).augmented()).toBe(42);

@@ -8,10 +8,7 @@ declare module "yugajs" {
      * A function of `yuga.augment`: it gets the class and the factory it changes (core's, then each
      * factory's). A type error for an addon (the brand of `Addon` is `never` here).
      */
-    export type Augmenter = ((
-      yugaClass: yuga.YugaClass,
-      yugaFactory: yuga.Factory,
-    ) => void) & {
+    export type Augmenter = ((yugaClass: yuga.YugaClass, yugaFactory: yuga.Factory) => void) & {
       readonly $addon?: never;
     };
 
@@ -87,10 +84,7 @@ declare module "yugajs" {
            *     { quiet: true }
            *   );
            */
-          augment(
-            augmenters: Record<string, Augmenter>,
-            options?: AugmentOptions,
-          ): void;
+          augment(augmenters: Record<string, Augmenter>, options?: AugmentOptions): void;
         };
       };
     }
@@ -174,96 +168,95 @@ const register = (Child: Class) => {
  * NOTE: Without it a factory has no `augment` and core keeps no registry of factories, install
  * addons with `with`.
  */
-export const augment: Addon<undefined, "augment"> = defineAddon<
-  undefined,
-  "augment"
->((_, Class, factory) => {
-  // NOTE: A factory made by `with` is a subclass of core's own class, whichever factory it is
-  // installed on, and core's class holds the root factory.
-  const core = <Class>Object.getPrototypeOf(Class);
+export const augment: Addon<undefined, "augment"> = defineAddon<undefined, "augment">(
+  (_, Class, factory) => {
+    // NOTE: A factory made by `with` is a subclass of core's own class, whichever factory it is
+    // installed on, and core's class holds the root factory.
+    const core = <Class>Object.getPrototypeOf(Class);
 
-  onFactory.f = register;
+    onFactory.f = register;
 
-  factory.augment = (
-    augmenters: Record<string, yuga.Augmenter>,
-    options?: yuga.AugmentOptions,
-  ): void => {
-    // NOTE: A non-object is ignored.
-    if (typeof augmenters !== "object" || !augmenters) return;
+    factory.augment = (
+      augmenters: Record<string, yuga.Augmenter>,
+      options?: yuga.AugmentOptions
+    ): void => {
+      // NOTE: A non-object is ignored.
+      if (typeof augmenters !== "object" || !augmenters) return;
 
-    // NOTE: What an addon wraps through `previous` is core's method as it is now, so the
-    // outermost method of each class is the one a function changes, once.
-    for (const name of Object.getOwnPropertyNames(core.prototype)) {
-      const { value } = Object.getOwnPropertyDescriptor(core.prototype, name)!;
+      // NOTE: What an addon wraps through `previous` is core's method as it is now, so the
+      // outermost method of each class is the one a function changes, once.
+      for (const name of Object.getOwnPropertyNames(core.prototype)) {
+        const { value } = Object.getOwnPropertyDescriptor(core.prototype, name)!;
 
-      if (typeof value === "function" && name !== "constructor")
-        coreMethods[name] ??= { f: value };
-    }
-
-    // NOTE: Plain data for the development warnings below, the factories made before are counted
-    // before a function can make more.
-    const early = onFactory.n;
-    const added: string[] = [];
-    const conflicts: string[] = [];
-
-    for (const key of Object.keys(augmenters)) {
-      const fn = augmenters[key];
-
-      // NOTE: An addon is skipped, `defineAddon` made it for `with`.
-      if (typeof fn !== "function" || defined.has(fn)) continue;
-
-      const applied = entries.find((e) => e.key === key);
-
-      if (applied) {
-        // NOTE: The same function again is silent, another one is skipped and reported.
-        if (applied.fn !== fn) conflicts.push(key);
-
-        continue;
+        if (typeof value === "function" && name !== "constructor")
+          coreMethods[name] ??= { f: value };
       }
 
-      const entry: Entry = { key, fn: <Entry["fn"]>fn, isRunning: false };
+      // NOTE: Plain data for the development warnings below, the factories made before are counted
+      // before a function can make more.
+      const early = onFactory.n;
+      const added: string[] = [];
+      const conflicts: string[] = [];
 
-      added.push(key);
-      entries.push(entry);
-      run(core, entry, true);
+      for (const key of Object.keys(augmenters)) {
+        const fn = augmenters[key];
 
-      // NOTE: A snapshot, a function that makes factories doesn't make this loop longer. Pruned
-      // first: `deref` keeps a class alive for the rest of the job, so the ones left are there.
-      prune();
+        // NOTE: An addon is skipped, `defineAddon` made it for `with`.
+        if (typeof fn !== "function" || defined.has(fn)) continue;
 
-      for (const ref of refs.slice()) run(ref.deref()!, entry, false);
-    }
+        const known = entries.find((e) => e.key === key);
 
-    // NOTE: Development only: `process.env.NODE_ENV` is written the way
-    // bundlers replace it (the same as `fromIntl`'s warning), a runtime without `process` has no
-    // warning, and a production bundle has no code of any warning left. `warn` is taken apart so
-    // the bundle has no `console.` call.
-    try {
-      // @ts-expect-error `noPropertyAccessFromIndexSignature` asks for one.
-      if (process.env.NODE_ENV !== "production") {
-        const { warn } = console;
-        const quiet = options?.quiet;
-        const loud = added.filter((key) =>
-          Array.isArray(quiet) ? !quiet.includes(key) : quiet !== true,
-        );
+        if (known) {
+          // NOTE: The same function again is silent, another one is skipped and reported.
+          if (known.fn !== fn) conflicts.push(key);
 
-        for (const key of conflicts)
-          warn(
-            `yuga.augment "${key}" is already applied with a different function; it was skipped (reload to apply the new one, or use another key)`,
-          );
-
-        for (const key of loud)
-          warn(
-            `yuga.augment "${key}": an escape hatch that changes every factory, install addons with \`with\`.`,
-          );
-
-        if (!isEarlyWarned && early && loud.length) {
-          isEarlyWarned = true;
-          warn(
-            `yuga.augment ${loud.map((key) => `"${key}"`).join(", ")}: ${early} factor${early === 1 ? "y was" : "ies were"} made before \`augment\` was installed, it isn't reached, install \`augment\` before building other factories.`,
-          );
+          continue;
         }
+
+        const entry: Entry = { key, fn: <Entry["fn"]>fn, isRunning: false };
+
+        added.push(key);
+        entries.push(entry);
+        run(core, entry, true);
+
+        // NOTE: A snapshot, a function that makes factories doesn't make this loop longer. Pruned
+        // first: `deref` keeps a class alive for the rest of the job, so the ones left are there.
+        prune();
+
+        for (const ref of refs.slice()) run(ref.deref()!, entry, false);
       }
-    } catch {}
-  };
-});
+
+      // NOTE: Development only: `process.env.NODE_ENV` is written the way
+      // bundlers replace it (the same as `fromIntl`'s warning), a runtime without `process` has no
+      // warning, and a production bundle has no code of any warning left. `warn` is taken apart so
+      // the bundle has no `console.` call.
+      try {
+        // @ts-expect-error `noPropertyAccessFromIndexSignature` asks for one.
+        if (process.env.NODE_ENV !== "production") {
+          const { warn } = console;
+          const quiet = options?.quiet;
+          const loud = added.filter((key) =>
+            Array.isArray(quiet) ? !quiet.includes(key) : quiet !== true
+          );
+
+          for (const key of conflicts)
+            warn(
+              `yuga.augment "${key}" is already applied with a different function; it was skipped (reload to apply the new one, or use another key)`
+            );
+
+          for (const key of loud)
+            warn(
+              `yuga.augment "${key}": an escape hatch that changes every factory, install addons with \`with\`.`
+            );
+
+          if (!isEarlyWarned && early && loud.length) {
+            isEarlyWarned = true;
+            warn(
+              `yuga.augment ${loud.map((key) => `"${key}"`).join(", ")}: ${early} factor${early === 1 ? "y was" : "ies were"} made before \`augment\` was installed, it isn't reached, install \`augment\` before building other factories.`
+            );
+          }
+        }
+      } catch {}
+    };
+  }
+);
