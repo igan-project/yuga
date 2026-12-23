@@ -4,7 +4,7 @@ import { describe, test } from "vitest";
 import { batch, dateFns, fixtures, instances, libraries } from "./libraries.js";
 
 const { yuga, DateTime, dayjs, moment } = libraries;
-const { TZDate, fromUnixTime } = dateFns;
+const { TZDate } = dateFns;
 const { date } = fixtures;
 const extension = () => {};
 const addon = defineAddon<undefined>(() => {});
@@ -58,8 +58,11 @@ describe("Factory", () => {
   test(
     "with (first install) (×100)",
     batch({
-      // NOTE: A new addon every time, each makes a new factory.
-      yugajs: () => yuga.with(defineAddon<undefined>(() => {})),
+      // NOTE: The root doesn't have the addon, so every call makes a new factory (its own class,
+      // hooks and settings). Day.js changes its one global in place and makes nothing, there's no
+      // equal of it. Defining the addon is out of the timed call, a new plugin function of Day.js
+      // costs a closure only.
+      yugajs: () => yuga.with(addon),
       dayjs: () => dayjs.extend(() => {}),
     })
   );
@@ -81,7 +84,7 @@ describe("Factory", () => {
       dayjs: () => dayjs.unix(1715767230),
       luxon: () => DateTime.fromSeconds(1715767230),
       moment: () => moment.unix(1715767230),
-      "date-fns": () => fromUnixTime(1715767230),
+      // NOTE: Not date-fns's `fromUnixTime`, it makes a native `Date` and no wrapper.
     })
   );
 });
