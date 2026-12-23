@@ -30,12 +30,12 @@ declare module "yugajs" {
       export type Zone = "$z";
 
       /**
-       * The name of the locale (`"en"`), the global locale when the instance was created.
+       * The name of the locale (`"en"`), the factory's locale when the instance was created.
        */
       export type Locale = "$l";
 
       /**
-       * The calendar of the instance, its chronology (`"iso8601"`, `"hebrew"`…): the global one
+       * The calendar of the instance, its chronology (`"iso8601"`, `"hebrew"`…): the factory's
        * when the instance was created, ISO without `yugajs/addons/chronology`. Apart from the
        * locale, which is the language only.
        */

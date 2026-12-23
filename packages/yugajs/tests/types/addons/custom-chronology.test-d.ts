@@ -5,7 +5,6 @@ import {
   customChronology,
   type CustomChronology,
   type CustomChronologyDate,
-  type CustomChronologyOptions,
 } from "yugajs/addons/custom-chronology";
 
 // NOTE: A registered id joins `yuga.Chronology`, through declaration merging.
@@ -29,11 +28,12 @@ const calendar: CustomChronology = {
   inLeapYear: () => false,
   names: () => ({ months: ["Period 1"], monthsShort: ["P1"], eras: { fy: "Fiscal Year" } }),
 };
-const options: CustomChronologyOptions = { calendars: { "fiscal-445": calendar } };
+// NOTE: The addon has no config: calendars are registered with `define`, for every factory.
+const factory = yuga.with(chronology).with(customChronology);
+const reversed = yuga.with(customChronology);
 
-const factory = yuga.with(chronology).with([customChronology, options]);
-const reversed = yuga.with([customChronology, options]);
-
+export const defined: null = factory.define({ calendars: { "fiscal-445": calendar } });
+export const definedOnRoot: null = yuga.define({ calendars: { "fiscal-445": calendar } });
 export const fiscal: yuga.Yuga<"chronology" | "customChronology"> =
   factory("2024-08-12").chronology("fiscal-445");
 export const installedFirst: yuga.Chronology = reversed("2024-08-12").chronology();
@@ -41,27 +41,24 @@ export const id: yuga.Chronology = "fiscal-445";
 export const config: yuga.Yuga<"chronology" | "customChronology"> = factory("2024-08-12", {
   chronology: "fiscal-445",
 });
-export const global: string = factory.chronology("fiscal-445");
+// A factory is immutable: `chronology(id)` is a new factory with that default calendar.
+export const defaultFiscal: yuga.Factory<"chronology" | "customChronology"> =
+  factory.chronology("fiscal-445");
+export const defaultId: yuga.Chronology = defaultFiscal.chronology();
+export const fiscalDay: yuga.Yuga<"chronology" | "customChronology"> = defaultFiscal("2024-08-12");
 
 // @ts-expect-error -- an id nobody registered (or merged) isn't a chronology.
 factory("2024-08-12").chronology("fiscal-454");
-// @ts-expect-error -- the calendars are required.
-yuga.with([customChronology, {}]);
-// @ts-expect-error -- and so are the functions of a calendar.
-yuga.with([customChronology, { calendars: { x: { fieldsOf: calendar.fieldsOf } } }]);
-
-// Lowercase ids only, the way the runtime reads them.
-export const lowercase: CustomChronologyOptions = {
-  calendars: { "fiscal-445": calendar, x1: calendar },
-};
-// @ts-expect-error -- ids are lowercased at runtime, `Fiscal` is asked for as `fiscal`.
-export const upper: CustomChronologyOptions = { calendars: { Fiscal: calendar } };
-// @ts-expect-error -- `gregory` is the ISO base, refused at runtime.
-export const gregory: CustomChronologyOptions = { calendars: { gregory: calendar } };
-// @ts-expect-error -- `iso8601` is the ISO base, refused at runtime.
-export const iso: CustomChronologyOptions = { calendars: { iso8601: calendar } };
+// @ts-expect-error -- an id nobody registered isn't a chronology of the factory either.
+factory.chronology("fiscal-454");
+// @ts-expect-error -- the addon has no config any more, `define` registers the calendars.
+yuga.with([customChronology, { calendars: { "fiscal-445": calendar } }]);
+// @ts-expect-error -- a calendar needs the functions.
+factory.define({ calendars: { x: { fieldsOf: calendar.fieldsOf } } });
 // @ts-expect-error -- a calendar is a calendar.
-export const notCalendar: CustomChronologyOptions = { calendars: { "fiscal-445": 1 } };
+factory.define({ calendars: { "fiscal-445": 1 } });
+// @ts-expect-error -- `calendars` is a key of `Definitions`, others aren't.
+factory.define({ calendar: { "fiscal-445": calendar } });
 
 // @ts-expect-error -- the plain factory has no `chronology()`.
 yuga("2024-08-12").chronology("fiscal-445");

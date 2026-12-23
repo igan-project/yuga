@@ -169,7 +169,7 @@ declare module "yugajs" {
        */
       humanize(withSuffix?: boolean | HumanizeOptions): string;
       /**
-       * The locale name of the duration (`humanize` uses it), the global locale when it was
+       * The locale name of the duration (`humanize` uses it), the factory's locale when it was
        * created. An unknown locale keeps the current one.
        */
       locale(): string;

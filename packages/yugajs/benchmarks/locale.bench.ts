@@ -42,24 +42,21 @@ describe("Locale", () => {
   test(
     "set the global locale and back (×100)",
     batch({
-      yugajs: () => yuga.locale(yuga.locale("fr") && "en"),
+      // NOTE: Factories are immutable, so each `locale` makes a new one (its own class and hooks)
+      // where Day.js and Moment.js change their one global in place.
+      yugajs: () => yuga.locale("fr").locale("en"),
       dayjs: () => dayjs.locale(dayjs.locale("fr") && "en"),
       moment: () => moment.locale(moment.locale("fr") && "en"),
     })
   );
 
-  // NOTE: A locale is built out of Intl on its first use, then registered (cold versus warm), and
-  // yugajs builds its names on their first read: both format a month name in it. Luxon caches its
-  // locales and Intl formatters, they're reset every time. Day.js and Moment.js have no
-  // equivalent, their locales are files.
+  // NOTE: Luxon caches its locales and Intl formatters, they're reset every time. Day.js and
+  // Moment.js have no equivalent, their locales are files. yugajs's one isn't measured: it builds a
+  // locale out of Intl on its first use and registers it for good (`locales` is read-only now, a
+  // built locale can't be dropped to build it again).
   test(
     "build a locale out of Intl (cold)",
     compare({
-      yugajs: () => {
-        delete yuga.locales["de"];
-
-        return yugaDate.locale("de").format("MMMM");
-      },
       luxon: () => {
         Settings.resetCaches();
 

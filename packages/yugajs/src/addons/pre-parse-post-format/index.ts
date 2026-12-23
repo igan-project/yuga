@@ -30,7 +30,7 @@ type Id = "preParsePostFormat" | "locales";
 
 /**
  * Day.js's `preParsePostFormat`: string parsables go through the locale's `preparse` (the config's
- * locale, or the global one), and `format` results through the instance's locale's `postformat`.
+ * locale, or the factory's), and `format` results through the instance's locale's `postformat`.
  *
  * NOTE: `Intl` locales have no such hooks (`Intl` formats native digits itself), register a locale
  * object that has them. Unlike Day.js, `fromNow` and `toNow` (`relativeTime`) don't apply

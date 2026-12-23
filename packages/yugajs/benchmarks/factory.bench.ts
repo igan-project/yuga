@@ -1,5 +1,6 @@
 import utc from "dayjs/plugin/utc.js";
 import { defineAddon } from "yugajs";
+import { locales } from "yugajs/addons/locales";
 import { describe, test } from "vitest";
 import { batch, dateFns, fixtures, instances, libraries } from "./libraries.js";
 
@@ -8,6 +9,7 @@ const { TZDate } = dateFns;
 const { date } = fixtures;
 const extension = () => {};
 const addon = defineAddon<undefined>(() => {});
+const localized = yuga.with(locales);
 const withExtension = yuga.with(addon);
 const withExtensionDate = withExtension(fixtures.date);
 
@@ -64,6 +66,22 @@ describe("Factory", () => {
       // costs a closure only.
       yugajs: () => yuga.with(addon),
       dayjs: () => dayjs.extend(() => {}),
+    })
+  );
+
+  // NOTE: Factories are immutable, so each of these makes a new one (its own class and hooks).
+  // The others have no equal: Day.js and Moment.js change their one global in place.
+  test(
+    "locale (a new factory) (×100)",
+    batch({
+      yugajs: () => localized.locale("fr"),
+    })
+  );
+
+  test(
+    "tz.default (a new factory) (×100)",
+    batch({
+      yugajs: () => yuga.tz.default("Asia/Tokyo"),
     })
   );
 

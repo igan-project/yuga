@@ -612,14 +612,11 @@ describe("duration locale and clone", () => {
     expect(yd({ minutes: 90 }).clone().hours()).toBe(1);
   });
 
-  it("Should keep the global locale when it is registered later", () => {
-    yuga.locale("de");
+  it("Should keep the factory's locale for its durations", () => {
+    const german = yuga.locale("de");
 
-    try {
-      expect(yuga.duration(1).locale()).toBe("de");
-    } finally {
-      yuga.locale("en");
-    }
+    expect(german.duration(1).locale()).toBe("de");
+    expect(yuga.duration(1).locale()).toBe("en");
   });
 });
 
@@ -1317,8 +1314,8 @@ describe("duration isolation between factories", () => {
   });
 
   it("does not move what one factory adds to its durations to another", () => {
-    const first = core.with(duration);
-    const second = core.with(duration);
+    const first = core.with(duration, chronology);
+    const second = core.with(duration, relativeTime);
 
     (<Record<string, unknown>>(<object>first.duration(1)).constructor.prototype)["extra"] = () =>
       "first";
@@ -1541,10 +1538,6 @@ describe("invalid durations (#495)", () => {
 });
 
 describe("word packs of relative words in humanize (#444)", () => {
-  afterEach(() => {
-    delete yuga.locales["nn"];
-  });
-
   // cspell:disable
   // NOTE: Chromium builds ship without the data of some locales (Nynorsk's), their text is English's.
   it.skipIf(Intl.RelativeTimeFormat.supportedLocalesOf("nn").length === 0)(

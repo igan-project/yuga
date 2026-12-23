@@ -14,12 +14,13 @@ import { preciseDiff } from "@/addons/precise-diff/index.js";
 import { shift } from "@/addons/shift/index.js";
 import { yuga as root } from "@/index.js";
 import { interval } from "@/addons/interval/index.js";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 
 declare module "yugajs" {
   export namespace yuga {
     export interface Chronologies {
       "fiscal-445": true;
+      "shared-445": true;
       "fiscal-nan": true;
       "fiscal-names": true;
       "fiscal-late": true;
@@ -151,19 +152,24 @@ const make = (text: string, zone: string | undefined, id = "fiscal-445") =>
 /**
  * The factory under test, with the calendars registered.
  */
-const build = (calendars: Record<string, CustomChronology>) =>
-  root
-    .with(
-      bounds,
-      dayOfYear,
-      isLeapYear,
-      customParseFormat,
-      chronology,
-      interval,
-      conversions,
-      preciseDiff
-    )
-    .with([customChronology, { calendars }]);
+const build = (calendars: Record<string, CustomChronology>) => {
+  const factory = root.with(
+    bounds,
+    dayOfYear,
+    isLeapYear,
+    customParseFormat,
+    chronology,
+    interval,
+    conversions,
+    preciseDiff,
+    customChronology
+  );
+
+  // NOTE: The registry is global to the module, every factory with the addon reads it.
+  factory.define({ calendars });
+
+  return factory;
+};
 
 type Lib = ReturnType<typeof build>;
 
@@ -369,18 +375,17 @@ describe("customChronology", () => {
     });
 
     it("should be the chronology of new instances and of a locale-less config", () => {
-      expect(yuga.chronology("fiscal-445")).toBe("fiscal-445");
+      const factory = yuga.chronology("fiscal-445");
 
-      try {
-        expect(
-          zone ? yuga.tz("2024-08-12", zone).chronology() : yuga("2024-08-12").chronology()
-        ).toBe("fiscal-445");
-        expect((zone ? yuga.tz("2024-08-12", zone) : yuga("2024-08-12")).format("YYYY-MM-DD")).toBe(
-          "2024-08-15"
-        );
-      } finally {
-        yuga.chronology("iso8601");
-      }
+      expect(factory.chronology()).toBe("fiscal-445");
+      expect(yuga.chronology()).toBe("iso8601");
+      expect(
+        zone ? factory.tz("2024-08-12", zone).chronology() : factory("2024-08-12").chronology()
+      ).toBe("fiscal-445");
+      expect(
+        (zone ? factory.tz("2024-08-12", zone) : factory("2024-08-12")).format("YYYY-MM-DD")
+      ).toBe("2024-08-15");
+      expect(yuga("2024-08-12").chronology()).toBe("iso8601");
     });
   });
 
@@ -419,7 +424,7 @@ describe("customChronology", () => {
         expect(date.chronology()).toBe("iso8601");
         expect(date.format("YYYY-MM-DD")).toBe("2024-08-12");
         expect(yuga("2024-08-12", { chronology: <"fiscal-445">id }).chronology()).toBe("iso8601");
-        expect(yuga.chronology(<"fiscal-445">id)).toBe("iso8601");
+        expect(yuga.chronology(<"fiscal-445">id)).toBe(yuga);
       }
     });
   });
@@ -450,8 +455,8 @@ describe("customChronology", () => {
       expect(yuga.utc("2024-03-20").chronology("islamic-umalqura").format("YYYY-MM-DD")).toBe(
         "1445-09-10"
       );
-      expect(yuga.chronology("hebrew")).toBe("hebrew");
-      expect(yuga.chronology("iso8601")).toBe("iso8601");
+      expect(yuga.chronology("hebrew").chronology()).toBe("hebrew");
+      expect(yuga.chronology("iso8601")).toBe(yuga);
       expect(yuga.utc("2024-03-20").format("MMMM N yyyy")).toBe("March AD 2024");
     });
 
@@ -546,37 +551,65 @@ function regular(months: number, length: number): CustomChronology {
 /**
  * The type of a factory with every addon of these tests (`fresh` installs only some, in an order).
  */
-const library = (calendars: object) =>
-  root
-    .with(
-      bounds,
-      customParseFormat,
-      chronology,
-      shift,
-      dayOfYear,
-      isLeapYear,
-      interval,
-      conversions
-    )
-    .with([customChronology, { calendars: <never>calendars }]);
+const library = () =>
+  root.with(
+    bounds,
+    customParseFormat,
+    chronology,
+    shift,
+    dayOfYear,
+    isLeapYear,
+    interval,
+    conversions,
+    customChronology
+  );
 
 type Fresh = ReturnType<typeof library>;
 
 /**
- * A factory with the addons installed, in an order.
+ * A factory with the addons installed, in an order, and the calendars registered when `custom` is
+ * one of them (the registry is global to the module: every test uses ids of its own, or
+ * `isolated`).
  */
-const fresh = (order: ("chronology" | "shift" | "custom")[], calendars: object): Fresh =>
-  <never>(
-    order.reduce(
-      (factory, name) =>
-        name === "shift"
-          ? factory.with(shift)
-          : name === "custom"
-            ? factory.with([customChronology, { calendars: <never>calendars }])
-            : factory.with(chronology),
-      root.with(bounds, customParseFormat, setters)
-    )
+const fresh = (order: ("chronology" | "shift" | "custom")[], calendars: object): Fresh => {
+  const factory = <Fresh>(
+    (<never>(
+      order.reduce(
+        (current, name) =>
+          name === "shift"
+            ? current.with(shift)
+            : name === "custom"
+              ? current.with(customChronology)
+              : current.with(chronology),
+        root.with(bounds, customParseFormat, setters)
+      )
+    ))
   );
+
+  if (order.includes("custom")) factory.define({ calendars: <never>calendars });
+
+  return factory;
+};
+
+/**
+ * The same as `fresh(["chronology", "custom"])` on modules of their own, so the calendars it
+ * registers (a `persian` that replaces the built-in one) don't reach the other tests of the file.
+ */
+const isolated = async (calendars: object): Promise<Fresh> => {
+  vi.resetModules();
+
+  const { yuga: own } = await import("@/index.js");
+  const { bounds: ownBounds } = await import("@/addons/bounds/index.js");
+  const { chronology: ownChronology } = await import("@/addons/chronology/index.js");
+  const { customChronology: ownCustom } = await import("@/addons/custom-chronology/index.js");
+  const { customParseFormat: ownParse } = await import("@/addons/custom-parse-format/index.js");
+  const { setters: ownSetters } = await import("@/addons/setters/index.js");
+  const factory = own.with(ownBounds, ownParse, ownSetters, ownChronology, ownCustom);
+
+  factory.define({ calendars: <never>calendars });
+
+  return <never>factory;
+};
 
 describe("customChronology installed with others", () => {
   it.each([
@@ -631,24 +664,63 @@ describe("customChronology installed with others", () => {
     expect(lib.shifted("2024-08-12", { year: "08-01" }, { zone: "UTC" }).year()).toBe(2025);
   });
 
-  it("should keep each factory's calendars to itself", () => {
-    const custom = fresh(["custom"], { "fiscal-445": fiscal });
+  it("should register calendars for every factory that has the addon, and only for those", () => {
+    const custom = fresh(["custom"], { "shared-445": fiscal });
     const other = fresh(["chronology"], {});
-    const third = fresh(["custom"], { "fiscal-445": same() });
+    const later = root.with(bounds, chronology, customChronology);
 
     expect(
-      custom("2024-08-12", { zone: "UTC" }).chronology("fiscal-445").format("YYYY-MM-DD")
+      custom("2024-08-12", { zone: "UTC" }).chronology("shared-445").format("YYYY-MM-DD")
     ).toBe("2024-08-15");
-    expect(third("2024-08-12", { zone: "UTC" }).chronology("fiscal-445").format("YYYY-MM-DD")).toBe(
-      "2024-08-12"
+    // NOTE: Registered before it was made, and for a factory made after.
+    expect(later("2024-08-12", { zone: "UTC" }).chronology("shared-445").format("YYYY-MM-DD")).toBe(
+      "2024-08-15"
     );
+    expect(other("2024-08-12", { zone: "UTC" }).chronology("shared-445").chronology()).toBe(
+      "iso8601"
+    );
+    expect(custom.chronology("shared-445").chronology()).toBe("shared-445");
+    expect(other.chronology("shared-445")).toBe(other);
+  });
+
+  it("should make define return null, and ignore keys that aren't calendars", () => {
+    const lib = fresh(["custom"], {});
+
+    expect(lib.define({ calendars: <never>{ "define-null": fiscal } })).toBeNull();
     expect(
-      other("2024-08-12", { zone: "UTC" })
-        .chronology(<never>"fiscal-445")
-        .chronology()
-    ).toBe("iso8601");
-    expect(custom.chronology("fiscal-445")).toBe("fiscal-445");
-    expect(other.chronology("fiscal-445")).toBe("iso8601");
+      lib.define({ calendars: <never>{ "define-null": fiscal }, nothing: {} } as never)
+    ).toBeNull();
+    expect(
+      lib("2024-08-12", { zone: "UTC" })
+        .chronology(<never>"define-null")
+        .format("MMMM")
+    ).toBe("Period 8");
+  });
+
+  it("should refuse the ISO base and a calendar missing a function, in any casing", () => {
+    const lib = fresh(["custom"], {
+      Gregory: fiscal,
+      ISO8601: fiscal,
+      "refused-missing": { ...fiscal, monthsInYear: undefined },
+      "refused-null": <never>null,
+      "refused-number": <never>5,
+    });
+    const date = lib("2024-08-12", { zone: "UTC" });
+
+    expect(date.chronology(<never>"refused-missing").chronology()).toBe("iso8601");
+    expect(date.chronology(<never>"refused-null").chronology()).toBe("iso8601");
+    expect(date.chronology(<never>"refused-number").chronology()).toBe("iso8601");
+    expect(date.chronology("gregory").format("MMMM")).toBe("August");
+    expect(date.chronology("iso8601").format("MMMM")).toBe("August");
+  });
+
+  it("should read the ids of calendars case-insensitively, and register them in lowercase", () => {
+    const lib = fresh(["custom"], { "MiXeD-Id": fiscal });
+    const date = lib("2024-08-12", { zone: "UTC" });
+
+    expect(date.chronology(<never>"mixed-id").format("MMMM")).toBe("Period 8");
+    expect(date.chronology(<never>"MIXED-ID").chronology()).toBe("mixed-id");
+    expect(date.chronology(<never>"MiXeD-Id").format("MMMM")).toBe("Period 8");
   });
 
   it("should not read the properties of Object.prototype as calendars", async () => {
@@ -677,7 +749,8 @@ describe("customChronology installed with others", () => {
   });
 
   it("should name the months of a registered built-in id and never write undefined", async () => {
-    const lib = fresh(["chronology", "custom"], {
+    // NOTE: Replacing built-in ids is global: on modules of their own.
+    const lib = await isolated({
       persian: fiscal,
       coptic: fiscal,
       thirteen,
@@ -967,8 +1040,8 @@ describe("customChronology hardening", () => {
 
   const inUtc = (text: string) => lib(text, { zone: "UTC" });
 
-  beforeAll(() => {
-    lib = fresh(["chronology", "custom"], <Record<string, CustomChronology>>{
+  beforeAll(async () => {
+    lib = await isolated(<Record<string, CustomChronology>>{
       "Case-Id": fiscal,
       "huge-year": broken({ monthsInYear: () => 1e12 }),
       "far-year": broken({ fieldsOf: (iso: { year: number }) => ({ ...iso, year: 2e9 }) }),

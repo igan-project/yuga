@@ -43,9 +43,13 @@ test("addons/format types, the format tokens of `yuga.$`", () => {
 
 test("addons/format types, it installs the locales addon", () => {
   expectTypeOf(factory.locale()).toBeString();
-  expectTypeOf(factory.locale("fr")).toBeString();
-  expectTypeOf(factory.locales).toEqualTypeOf<Record<string, yuga.Locale<"format" | "locales">>>();
-  expectTypeOf(factory.Ls).toEqualTypeOf<Record<string, yuga.Locale<"format" | "locales">>>();
+  expectTypeOf(factory.locale("fr")).toEqualTypeOf<yuga.Factory<"format" | "locales">>();
+  expectTypeOf(factory.locales).toEqualTypeOf<
+    Readonly<Record<string, yuga.Locale<"format" | "locales">>>
+  >();
+  expectTypeOf(factory.Ls).toEqualTypeOf<
+    Readonly<Record<string, yuga.Locale<"format" | "locales">>>
+  >();
   expectTypeOf(factory.en).toEqualTypeOf<yuga.Locale<"format" | "locales">>();
   expectTypeOf(factory("2024-05-15", { locale: "fr" }).locale()).toBeString();
   expectTypeOf(day.locale()).toBeString();

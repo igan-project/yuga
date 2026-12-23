@@ -34,8 +34,8 @@ const date = "2024-05-15T10:20:30";
 
 /**
  * The registered locales of both libraries, set back after each test: `updateLocale` replaces
- * yugajs's (a new object), and changes Day.js's in place. A locale built out of `Intl` during a
- * test is deleted, the next test builds it again.
+ * yugajs's (a new object, registered for every factory), and changes Day.js's in place. A locale
+ * built out of `Intl` during a test stays, it is the same the next test builds.
  */
 let registered: { yuga: typeof yuga.locales; dayjs: typeof dayjs.Ls };
 
@@ -47,15 +47,12 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  for (const [before, now] of [
-    [registered.yuga, yuga.locales],
-    [registered.dayjs, dayjs.Ls],
-  ] as const) {
-    for (const name of Object.keys(now)) if (!(name in before)) delete now[name];
-    Object.assign(now, before);
-  }
+  for (const [name, locale] of Object.entries(registered.yuga))
+    if (yuga.locales[name] !== locale) yuga.define({ locales: { [name]: <never>locale } });
 
-  yuga.locale("en");
+  for (const name of Object.keys(dayjs.Ls)) if (!(name in registered.dayjs)) delete dayjs.Ls[name];
+  Object.assign(dayjs.Ls, registered.dayjs);
+
   dayjs.locale("en");
 });
 
@@ -126,7 +123,6 @@ describe("instance locale data in en against Day.js", () => {
   });
 
   it("should return copies of the names", () => {
-    yuga.locale("en");
     yuga.localeData().months().length = 0;
     yuga.months().reverse();
     expect(yuga.months()).toHaveLength(12);
@@ -139,13 +135,14 @@ describe("instance locale data in en against Day.js", () => {
 });
 
 describe.each(locales.slice(1))("locale data in %s", (name) => {
-  it("should have names as Day.js and Intl for the global locale", () => {
-    yuga.locale(name);
+  it("should have names as Day.js and Intl for the locale of the factory", () => {
+    const factory = yuga.locale(name);
+
     dayjs.locale(name);
 
-    expect(yuga.weekdays(true)).toEqual(dayjs.weekdays(true));
-    expect(yuga.localeData().firstDayOfWeek()).toBe(dayjs.localeData().firstDayOfWeek());
-    expect(yuga.weekdays()).toEqual(
+    expect(factory.weekdays(true)).toEqual(dayjs.weekdays(true));
+    expect(factory.localeData().firstDayOfWeek()).toBe(dayjs.localeData().firstDayOfWeek());
+    expect(factory.weekdays()).toEqual(
       Array.from({ length: 7 }, (_, at) =>
         new Intl.DateTimeFormat(name, { weekday: "long" }).format(new Date(2000, 0, 2 + at))
       )
@@ -153,12 +150,13 @@ describe.each(locales.slice(1))("locale data in %s", (name) => {
   });
 
   it("should have names of Intl", () => {
-    const months = yuga.locale(name) && yuga.months();
+    const factory = yuga.locale(name);
+    const months = factory.months();
     const short = new Intl.DateTimeFormat(name, { month: "short" });
     const long = new Intl.DateTimeFormat(name, { month: "long" });
 
     expect(months).toEqual(Array.from({ length: 12 }, (_, at) => long.format(new Date(2000, at))));
-    expect(yuga.monthsShort()).toEqual(
+    expect(factory.monthsShort()).toEqual(
       Array.from({ length: 12 }, (_, at) => short.format(new Date(2000, at)))
     );
   });
@@ -166,7 +164,7 @@ describe.each(locales.slice(1))("locale data in %s", (name) => {
   it("should have an instance's names of its own locale", () => {
     const data = yuga(date).locale(name).localeData();
 
-    expect(data.months()).toEqual(yuga.locale(name) && yuga.months());
+    expect(data.months()).toEqual(yuga.locale(name).months());
     expect(data.months(yuga(date).locale(name))).toBe(
       new Intl.DateTimeFormat(name, { month: "long" }).format(new Date(2024, 4, 15))
     );
@@ -344,7 +342,7 @@ describe("Bad input", () => {
   });
 
   it("should update a locale after a partial object was merged into it", () => {
-    yuga.locale("en", <never>{ custom: 1 }, true);
+    yuga.define({ locales: { en: <never>{ custom: 1 } } });
     expect(yuga.updateLocale("en", { weekStart: 1 })?.weekStart).toBe(1);
     expect((<{ custom?: unknown }>yuga.locales["en"]).custom).toBe(1);
     expect(yuga.locales["en"]!.months[0]).toBe("January");
@@ -354,23 +352,21 @@ describe("Bad input", () => {
   it("should update a frozen locale, or one with a fixed property", () => {
     const months = yuga.en.months.toReversed();
 
-    yuga.locale(<never>Object.freeze({ ...yuga.en, name: "xx-frozen" }), undefined, true);
+    yuga.define({ locales: { "xx-frozen": <never>Object.freeze({ ...yuga.en }) } });
     expect(yuga.updateLocale("xx-frozen", { months })?.months).toEqual(months);
     expect(yuga.updateLocale("xx-frozen", { weekStart: 3 })?.weekStart).toBe(3);
 
-    const fixed = { ...yuga.en, name: "xx-fixed" };
+    const fixed = { ...yuga.en };
     Object.defineProperty(fixed, "weekStart", { value: 2, writable: false, configurable: false });
-    yuga.locale(<never>fixed, undefined, true);
+    yuga.define({ locales: { "xx-fixed": <never>fixed } });
     expect(yuga.updateLocale("xx-fixed", { months })?.weekStart).toBe(2);
     expect(yuga.updateLocale("xx-fixed", { weekStart: 4 })?.weekStart).toBe(4);
   });
 
   it("should merge only objects into objects, and replace anything else", () => {
-    yuga.locale(
-      <never>{ ...yuga.en, name: "xx-merge", own: { a: 1 }, fn: () => "x", nul: null },
-      undefined,
-      true
-    );
+    yuga.define({
+      locales: { "xx-merge": <never>{ ...yuga.en, own: { a: 1 }, fn: () => "x", nul: null } },
+    });
     const value = { b: 2 };
     const updated = <Record<string, unknown>>(
       (<unknown>(
@@ -385,7 +381,7 @@ describe("Bad input", () => {
   });
 
   it("should define updated properties as plain, writable ones", () => {
-    yuga.locale(<never>{ ...yuga.en, name: "xx-merge" }, undefined, true);
+    yuga.define({ locales: { "xx-merge": <never>{ ...yuga.en } } });
 
     expect(
       Object.getOwnPropertyDescriptor(yuga.updateLocale("xx-merge", { weekStart: 1 }), "weekStart")
@@ -393,7 +389,7 @@ describe("Bad input", () => {
   });
 
   it("should not define $months on a locale that had none", () => {
-    yuga.locale(<never>{ ...yuga.en, name: "xx-merge" }, undefined, true);
+    yuga.define({ locales: { "xx-merge": <never>{ ...yuga.en } } });
     const upper = yuga.en.months.map((name) => name.toUpperCase());
 
     yuga.updateLocale("xx-merge", { months: [...yuga.en.months] });
@@ -425,14 +421,13 @@ describe("Mutation gaps of longDateFormat and meridiem", () => {
 
 describe("Factories", () => {
   it("should read the locale of the factory the data was made by", () => {
-    const first = base.with(localesAddon, localeData);
-    const second = base.with(localesAddon, localeData);
-
-    first.locale("fr");
-    second.locale("de");
+    const root = base.with(localesAddon, localeData);
+    const first = root.locale("fr");
+    const second = root.locale("de");
 
     expect(first.months()[0]).toBe("janvier");
     expect(second.months()[0]).toBe("Januar");
+    expect(root.months()[0]).toBe("January");
     expect(first("2024-05-15").localeData().months()[0]).toBe("janvier");
     expect(second("2024-05-15").localeData().months()[0]).toBe("Januar");
     expect(first("2024-05-15").locale("de").localeData().months()[0]).toBe("Januar");

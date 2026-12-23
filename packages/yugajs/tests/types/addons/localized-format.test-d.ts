@@ -15,10 +15,10 @@ export const formatted: string = factory().format("LT LTS L LL LLL LLLL l ll lll
 export { locale };
 
 test("addons/localized-format types, a factory with the addon takes `formats` in a locale", () => {
-  factory().locale("en-formats-types", {
-    ...factory.en,
-    name: "en-formats-types",
-    formats: { L: "DD" },
+  factory.define({
+    locales: {
+      "en-formats-types": { ...factory.en, name: "en-formats-types", formats: { L: "DD" } },
+    },
   });
   expectTypeOf(locale.formats).toEqualTypeOf<
     Partial<Record<yuga.LocalizedFormatKey, string>> | undefined
@@ -28,11 +28,15 @@ test("addons/localized-format types, a factory with the addon takes `formats` in
 
 test("addons/localized-format types, a factory without it rejects `formats`", () => {
   // NOTE: A factory with `locales` only.
-  yuga.with(locales).locale("en-formats-plain", {
-    ...factory.en,
-    name: "en-formats-plain",
-    // @ts-expect-error -- `formats` isn't a field of a locale without the addon.
-    formats: { L: "DD" },
+  yuga.with(locales).define({
+    locales: {
+      "en-formats-plain": {
+        ...factory.en,
+        name: "en-formats-plain",
+        // @ts-expect-error -- `formats` isn't a field of a locale without the addon.
+        formats: { L: "DD" },
+      },
+    },
   });
 });
 

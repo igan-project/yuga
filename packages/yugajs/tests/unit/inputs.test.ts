@@ -483,13 +483,20 @@ describe("bigint", () => {
 });
 
 describe("without Temporal", () => {
-  it("builds a factory without throwing, whose arrays and objects parse once Temporal is there", () => {
+  it("builds a factory without throwing, whose arrays and objects parse once Temporal is there", async () => {
     let factory: yugaType.Factory<"inputs"> | undefined;
+
+    // NOTE: Modules of their own: `with` keeps the factory it made, the one of the other tests
+    // was made with `Temporal`.
+    vi.resetModules();
+
+    const { yuga: fresh } = await import("@/index.js");
+    const { inputs: freshInputs } = await import("@/addons/inputs/index.js");
 
     vi.stubGlobal("Temporal", undefined);
 
     try {
-      expect(() => (factory = base.with(inputs))).not.toThrow();
+      expect(() => (factory = fresh.with(freshInputs))).not.toThrow();
     } finally {
       // cspell:words unstub
       vi.unstubAllGlobals();

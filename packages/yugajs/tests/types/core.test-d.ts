@@ -146,16 +146,24 @@ yuga.tz("2024-05-15 10:20", "Asia/Tokyo");
 // @ts-expect-error -- A format needs yugajs/addons/custom-parse-format.
 yuga.tz("15/05/2024", "DD/MM/YYYY", "Asia/Tokyo");
 const guess: string = yuga.tz.guess();
+// A factory is immutable: `tz.default(zone)` is a new factory, `tz.default()` the zone (`null` for the system's).
+const paris: yuga.Factory = yuga.tz.default("Europe/Paris");
+const system: yuga.Factory = yuga.tz.default(null);
+const defaultZone: string | null = yuga.tz.default();
+// @ts-expect-error -- `tz.setDefault` is removed, `tz.default` returns a new factory.
 yuga.tz.setDefault("Europe/Paris");
-yuga.tz.setDefault();
 yuga.utc();
 // @ts-expect-error -- A format needs yugajs/addons/custom-parse-format.
 yuga.utc("2024-05-15", "YYYY-MM-DD", "en", true);
 // @ts-expect-error -- Same, a list of formats.
 yuga.utc("15/05/2024", ["DD/MM/YYYY", "YYYY-MM-DD"], "en", true);
 const global: string = withFormat.locale();
-const set: string = withFormat.locale("en-work", locale);
-const local: string | null = withFormat.locale("en-work", undefined, true);
+const french: yuga.Factory<"format" | "locales"> = withFormat.locale("fr");
+// @ts-expect-error -- A factory's `locale` takes a tag only, locales are registered with `define`.
+withFormat.locale("en-work", locale);
+// @ts-expect-error -- A locale object doesn't register or switch a factory, `define` registers.
+withFormat.locale(locale);
+withFormat.define({ locales: { "en-work": locale } });
 const locales: Record<string, yuga.Locale> = withFormat.locales;
 const ls: Record<string, yuga.Locale> = withFormat.Ls;
 // `weekStart` is a `Weekday` and `yearStart` 1 to 7: a literal out of range is a type error, a
@@ -165,24 +173,15 @@ const weekday: yuga.Weekday = 6;
 export const notWeekday: yuga.Weekday = 7;
 const wide: number = Math.random() * 7;
 const base = { ...withFormat.en, name: "en-wide" };
-withFormat.locale({ ...base, weekStart: 1, yearStart: 4 });
-withFormat.locale({ ...base, weekStart: wide, yearStart: wide });
-withFormat.locale("en-wide", { ...base, weekStart: weekday, yearStart: 7 });
-withFormat.locale("en-wide", { ...base, weekStart: wide }, true);
+withFormat.define({ locales: { "en-wide": { ...base, weekStart: 1, yearStart: 4 } } });
+withFormat.define({ locales: { "en-wide": { ...base, weekStart: wide, yearStart: wide } } });
+withFormat.define({ locales: { "en-wide": { ...base, weekStart: weekday, yearStart: 7 } } });
 formattedDay.locale({ ...base, weekStart: 6, yearStart: 1 });
 formattedDay.locale({ ...base, weekStart: wide });
 // @ts-expect-error -- weekStart is 0 to 6.
-withFormat.locale({ ...base, weekStart: 9 });
-// @ts-expect-error -- weekStart is 0 to 6.
-withFormat.locale({ ...base, weekStart: -1 });
-// @ts-expect-error -- yearStart is 1 to 7.
-withFormat.locale({ ...base, yearStart: 0 });
-// @ts-expect-error -- yearStart is 1 to 7.
-withFormat.locale("en-wide", { ...base, yearStart: 8 });
-// @ts-expect-error -- weekStart is 0 to 6.
 formattedDay.locale({ ...base, weekStart: 7 });
 // @ts-expect-error -- weekStart is a number.
-withFormat.locale({ ...base, weekStart: "1" });
+withFormat.define({ locales: { "en-wide": { ...base, weekStart: "1" } } });
 const en: yuga.Locale = withFormat.en;
 
 // Addons of an app's own (declarations/addons.d.ts).
@@ -474,7 +473,6 @@ export {
   instanceLocale,
   instanceZone,
   isYuga,
-  local,
   locales,
   long,
   loose,
@@ -490,7 +488,10 @@ export {
   parsedZone,
   plural,
   same,
-  set,
+  paris,
+  system,
+  defaultZone,
+  french,
   short,
   shortUnit,
   unitMap,

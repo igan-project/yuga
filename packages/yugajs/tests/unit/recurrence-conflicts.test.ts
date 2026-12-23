@@ -102,29 +102,30 @@ const rare = (period: number): CustomChronology => {
   };
 };
 
-const yuga = core.with(recurrence, recurrenceConflicts, durations, chronology, inputs).with([
-  customChronology,
-  {
-    calendars: {
-      "flat-360": flat(12, 30),
-      "flat-zero": flat(12, 30, () => 0),
-      "flat-negative": flat(12, 30, () => -5),
-      "flat-nan": flat(12, 30, () => NaN),
-      "flat-huge": flat(12, 30, () => 1e9),
-      "flat-13": flat(13, 28),
-      "flat-leap": leapMonths,
-      "flat-rare-a": rare(300),
-      "flat-rare-b": rare(300),
-      "flat-sparse": rare(600),
-      // NOTE: Can't read the years after 70 (to 2040), in a calendar with `M12L` every other year.
-      "flat-rare-late": { ...rare(2), daysInMonth: (year) => (year > 70 ? NaN : 30) },
-      // NOTE: Reads the years to 2040 (the year 71 on), then a month length that is not a number.
-      // NOTE: Can't read the year 55 (2023-2024, the year before the start of the rules below).
-      "flat-early": flat(12, 30, (year) => (year === 55 ? NaN : 30)),
-      "flat-late": flat(12, 30, (year) => (year > 70 ? NaN : 30)),
-    },
+const yuga = core
+  .with(recurrence, recurrenceConflicts, durations, chronology, inputs)
+  .with(customChronology);
+
+yuga.define({
+  calendars: {
+    "flat-360": flat(12, 30),
+    "flat-zero": flat(12, 30, () => 0),
+    "flat-negative": flat(12, 30, () => -5),
+    "flat-nan": flat(12, 30, () => NaN),
+    "flat-huge": flat(12, 30, () => 1e9),
+    "flat-13": flat(13, 28),
+    "flat-leap": leapMonths,
+    "flat-rare-a": rare(300),
+    "flat-rare-b": rare(300),
+    "flat-sparse": rare(600),
+    // NOTE: Can't read the years after 70 (to 2040), in a calendar with `M12L` every other year.
+    "flat-rare-late": { ...rare(2), daysInMonth: (year) => (year > 70 ? NaN : 30) },
+    // NOTE: Reads the years to 2040 (the year 71 on), then a month length that is not a number.
+    // NOTE: Can't read the year 55 (2023-2024, the year before the start of the rules below).
+    "flat-early": flat(12, 30, (year) => (year === 55 ? NaN : 30)),
+    "flat-late": flat(12, 30, (year) => (year > 70 ? NaN : 30)),
   },
-]);
+});
 
 // NOTE: The types of this factory's rules, the plain ones are another factory's.
 type Rule = ReturnType<typeof yuga.recurrence>;

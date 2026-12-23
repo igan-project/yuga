@@ -145,7 +145,7 @@ const relativeStrings: RelativeTimeStrings = {
   y: "a year",
   yy: "%d years",
 };
-const locale: Exclude<Parameters<typeof yuga.locale>[0], string> = {
+const locale: typeof yuga.en = {
   ...yuga.en,
   name: "en-all",
   calendar: calendarFormats,
@@ -155,7 +155,7 @@ const locale: Exclude<Parameters<typeof yuga.locale>[0], string> = {
   postformat: (output) => output.replaceAll("0", "٠"),
 };
 
-yuga.locale("en-all", locale);
+yuga.define({ locales: { "en-all": locale } });
 
 export const localized: string[] = [
   day.locale("en-all").format("LT L"),
@@ -180,7 +180,8 @@ export const calendars: (yugaType.Yuga | string | number)[] = [
   day.chronology("hebrew").monthCode(),
   day.chronology("islamic-umalqura").year(),
   day.chronology(),
-  yuga.chronology("persian"),
+  yuga.chronology("persian").chronology(),
+  yuga.chronology("persian")("2024-05-15"),
   yuga("2024-05-15", { chronology: "persian" }),
 ];
 // shifted years, months, days and weeks next to core's units

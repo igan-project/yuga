@@ -100,7 +100,10 @@ your `package.json`: remove `dayjs` and add `yugajs` yourself.
 | `dayjs.isDayjs(x)`                                                                                         | `yuga.isYuga(x)`                                                                   |
 | `Dayjs`, `dayjs.Dayjs`                                                                                     | `Yuga` (`import type` from `yugajs`)                                               |
 | `ConfigType`, `OpUnitType`, `UnitType`, `QUnitType`, `ManipulateType`, `Duration`, `Locale`                | `yuga.Parsable`, `yuga.Unit`, `yuga.Duration`, `yuga.Locale`                       |
-| `import "dayjs/locale/fr"` (and `require`)                                                                 | removed, yuga builds every `Intl` locale, `.locale("fr")` stays                    |
+| `import "dayjs/locale/fr"` (and `require`)                                                                 | removed, yuga builds every `Intl` locale                                          |
+| `dayjs.locale("fr");` as a statement                                                                       | `const yugaLocale = yuga.locale("fr");` and a TODO: factories are immutable, use the factory it returns |
+| `dayjs.tz.setDefault(zone);` as a statement                                                                | `const yugaTz = yuga.tz.default(zone);` (`default(null)` for none) and a TODO, use the factory it returns |
+| `dayjs.locale(name, object)`, `dayjs.locale(object)` as a statement                                        | `yuga.define({ locales: { [name]: object } })` and a TODO to switch with `yuga.locale(name)` |
 | `import utc from "dayjs/plugin/utc"` and `dayjs.extend(utc)`                                               | removed for the plugins in yuga's core                                             |
 | `dayjs.extend(customParseFormat)` (consecutive or not, in any file)                                        | removed, `base.with(customParseFormat)` in the module, from `yugajs/addons`        |
 
@@ -148,7 +151,7 @@ a static pattern can find:
 - `toISOString(true)`: keeps the offset.
 - `format("...q...")`: lowercase `q` is the quarter.
 - `dayjs(input, "format")`: the literal text of a format has to match.
-- `tz.setDefault(zone)`, `isToday()` and its siblings on a `tz`/`utc` instance, `offsetName()`
+- `isToday()` and its siblings on a `tz`/`utc` instance, `offsetName()`
   (throws on invalid).
 - `dayjs.duration("-P1D")` (negative), `dayjs.duration("text")` that isn't ISO 8601 (an invalid
   duration, Day.js gives zero), `duration.format()`, `weeks()` / `isoWeeks()`,

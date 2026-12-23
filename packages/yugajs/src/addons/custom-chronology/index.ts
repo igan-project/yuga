@@ -114,7 +114,7 @@ export interface CustomChronology {
 
 declare module "yugajs" {
   export namespace yuga {
-    export interface Definitions {
+    export interface Definitions<Ids extends string = never> {
       /**
        * Calendars that `Temporal` and `Intl` don't know to register for every factory that has
        * `customChronology`, by id (lowercase, ids are read case-insensitively). Refused: `"gregory"` and
@@ -135,6 +135,9 @@ declare module "yugajs" {
  * The calendars registered with `yuga.define.calendar`, by lowercase id, for every factory.
  */
 const calendars = new Map<string, CustomChronology>();
+
+// NOTE: Ids are read case-insensitively, kept lowercase.
+const pick = (id: string) => calendars.get(id.toLowerCase());
 
 /**
  * The years a calendar's date can be in (the range of dates is about 273,790 years each way from
@@ -191,6 +194,12 @@ const dayOf = ({ year, month, day }: CustomChronologyDate): number => {
 };
 
 /**
+ * The ISO date of the first day of a year.
+ */
+const firstOf = (calendar: CustomChronology, year: number) =>
+  read(() => calendar.isoOf({ year, month: 1, day: 1 }), true);
+
+/**
  * Handles `calendars` of `yuga.define`, which registers calendars that `Temporal` and `Intl` don't know (a fiscal 4-4-5 calendar, the Jalali
  * calendar…), as chronologies of `yugajs/addons/chronology`: `chronology(id)`,
  * `yuga.chronology(id)` and the `chronology` of a config then read the calendar's years, months and
@@ -234,8 +243,6 @@ export const customChronology: Addon<undefined, Id> = defineAddon<undefined, Id>
     const fromWall = <(wall: number[], zone?: string, prefer?: Instance) => number>(
       factory.$.fromWall
     );
-    // NOTE: Ids are read case-insensitively, kept lowercase.
-    const pick = (id: string) => calendars.get(id.toLowerCase());
 
     factory.$.definers.calendars = (data) => {
       for (const id in data) {
@@ -507,12 +514,6 @@ export const customChronology: Addon<undefined, Id> = defineAddon<undefined, Id>
 
       return total;
     };
-
-    /**
-     * The ISO date of the first day of a year.
-     */
-    const firstOf = (calendar: CustomChronology, year: number) =>
-      read(() => calendar.isoOf({ year, month: 1, day: 1 }), true);
 
     hooks.dayOfYear = (instance) => {
       const calendar = pick(instance.$k);

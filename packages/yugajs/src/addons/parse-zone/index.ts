@@ -124,7 +124,7 @@ export const parseZone: Addon<undefined, Id> = defineAddon<undefined, Id>(
         else if (config.strict && zone !== "UTC") epoch = $.parse(config, zone);
       }
 
-      // NOTE: The locale of the config, or the global one (unknown locales are the global one too),
+      // NOTE: The locale of the config, or the factory's (unknown locales are the factory's too),
       // and the chronology the string was read in (`yugajs/addons/chronology`).
       return create(
         epoch,

@@ -155,7 +155,7 @@ const initialize = (
   // NOTE: The locale of the config, with `yugajs/addons/locales` (without it every instance is `en`).
   instance.$l =
     (config.locale && $.localeName?.(config.locale)) || (isYuga(parsable) ? parsable.$l : s.l);
-  // NOTE: The global chronology, ISO without `yugajs/addons/chronology`, whose `fields` hook
+  // NOTE: The factory's chronology, ISO without `yugajs/addons/chronology`, whose `fields` hook
   // reads the config's (see `yuga.$.calendar`).
   instance.$k = $.calendar.id;
   // NOTE: A parsed zoned date time in the same time zone is its own cache, when it's the same
@@ -226,7 +226,7 @@ export class Yuga {
   declare readonly $z: string | undefined;
 
   /**
-   * The name of the instance's locale (`"en"`), the global locale when it was created. Its language
+   * The name of the instance's locale (`"en"`), the factory's locale when it was created. Its language
    * only, the calendar is the chronology.
    *
    * @internal
@@ -234,7 +234,7 @@ export class Yuga {
   declare readonly $l: string;
 
   /**
-   * The calendar of the instance, its chronology (`"iso8601"`, the global one when it was created).
+   * The calendar of the instance, its chronology (`"iso8601"`, the factory's when it was created).
    * Core only keeps it and passes it on, `yugajs/addons/chronology` reads and sets it (see
    * `yuga.$.calendar`).
    *
@@ -368,8 +368,8 @@ export class Yuga {
    * (`undefined` for the system's), skipping parsing. This is how every method that returns a new
    * instance creates it.
    *
-   * @param localeName - The name of a registered locale, the global locale by default.
-   * @param chronology - The calendar (Temporal's id), the global chronology by default (ISO without
+   * @param localeName - The name of a registered locale, the factory's locale by default.
+   * @param chronology - The calendar (Temporal's id), the factory's chronology by default (ISO without
    *   `yugajs/addons/chronology`).
    * @param temporal - The zoned date time of the same epoch and time zone if one was already built,
    *   it becomes the `$T` cache.
@@ -1111,8 +1111,8 @@ declare namespace yuga {
      * (`undefined` for the system's), skipping parsing. This is how every method that returns a new
      * instance creates it.
      *
-     * @param localeName - The name of a registered locale, the global locale by default.
-     * @param chronology - The calendar (Temporal's id, see `yugajs/addons/chronology`), the global
+     * @param localeName - The name of a registered locale, the factory's locale by default.
+     * @param chronology - The calendar (Temporal's id, see `yugajs/addons/chronology`), the factory's
      *   chronology by default.
      * @param temporal - The zoned date time of the same epoch and time zone if one was already
      *   built, it becomes the instance's `$T`.
@@ -1151,7 +1151,7 @@ declare namespace yuga {
     zone?: string;
     /**
      * The locale of the instance, a name or an object to register (see `yuga.locale` of
-     * `yugajs/addons/locales`, ignored without it). The global locale by default, or the locale of
+     * `yugajs/addons/locales`, ignored without it). The factory's locale by default, or the locale of
      * a parsed instance. A calendar in the name (`"he-u-ca-hebrew"`) is the chronology of
      * `yugajs/addons/chronology`, ignored without it.
      */
@@ -1174,7 +1174,7 @@ declare namespace yuga {
    * by declaration merging (`locales`, `calendars`), and a handler (`yuga.$.definers`).
    */
   // oxlint-disable-next-line typescript/no-empty-object-type
-  export interface Definitions {}
+  export interface Definitions<Ids extends string = never> {}
 
   export interface FactoryMembers<Ids extends string = never> {
     readonly [idsOf]?: IdsOf<Ids>;
@@ -1293,7 +1293,7 @@ declare namespace yuga {
      * it's installed: a key of an addon the factory doesn't have is ignored. Returns `null`.
      * The only way to register global data, a factory is never changed by it (it makes none).
      */
-    define(definitions: Partial<Definitions>): null;
+    define(definitions: Definitions<Ids>): null;
 
     /**
      * A new factory with addons installed, the factory it's called on is left as it is, and calls

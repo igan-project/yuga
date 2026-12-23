@@ -872,7 +872,7 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
     /**
      * The chronology of a config: its own, the calendar its locale names, the parsed instance's or
-     * the global one (see `yuga.$.calendar.chronology`). An unknown calendar is the next one.
+     * the factory's (see `yuga.$.calendar.chronology`). An unknown calendar is the next one.
      */
     const resolve = <(name?: string) => string | yuga.Factory<Id>>factory.locale;
     const load = factory.locale.load;

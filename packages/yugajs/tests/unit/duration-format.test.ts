@@ -7,7 +7,7 @@ import loaders from "@/addons/duration-format/packs.js";
 import { duration } from "@/addons/duration/index.js";
 import { test } from "@fast-check/vitest";
 import * as fc from "fast-check";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { durationInput } from "./arbitraries.js";
 import { checkRatio } from "./helpers.js";
 
@@ -96,16 +96,8 @@ describe("duration toLocaleString (against Intl.DurationFormat)", () => {
     [durationInput, fc.constantFrom("ko", "nl", "th", "el", "bg"), fc.constantFrom(...styles)],
     { numRuns: 400 }
   )("Should match Intl.DurationFormat for any duration", (input, locale, style) => {
-    // NOTE: The global locale, `duration.locale(name)` balances an object's parts again.
-    yuga.locale(locale);
-
-    let one: yugaType.Duration<"durationFormat" | "duration">;
-
-    try {
-      one = yuga.duration(input);
-    } finally {
-      yuga.locale("en");
-    }
+    // NOTE: The factory's locale, `duration.locale(name)` balances an object's parts again.
+    const one = yuga.locale(locale).duration(input);
 
     const result = expected(input, locale, style);
 
@@ -254,18 +246,10 @@ describe("duration toLocaleString (against Intl.DurationFormat)", () => {
   });
 
   it("Should be Invalid Date when the locale has no invalidDate", () => {
-    yuga.locales["zz3"] = { ...yuga.en, name: "zz3", invalidDate: undefined };
+    yuga.define({
+      locales: { zz3: <never>{ ...yuga.en, name: "zz3", invalidDate: undefined } },
+    });
     expect(yuga.duration(NaN).locale("zz3").toLocaleString()).toBe("Invalid Date");
-  });
-
-  it("Should be Invalid Date when the locale is no longer registered", () => {
-    const gone = yuga.duration(NaN).locale({ ...yuga.en, name: "zz-gone", invalidDate: "Gone" });
-
-    expect(gone.toLocaleString()).toBe("Gone");
-
-    delete yuga.locales["zz-gone"];
-
-    expect(gone.toLocaleString()).toBe("Invalid Date");
   });
 
   it("Should fall back to English for locales Intl can't build", () => {
@@ -1029,7 +1013,7 @@ describe("toLocaleString without a pack", () => {
   it("Should leave the other locales as the engine writes them when a pack is loaded for one", () => {
     const one = core.with(localesAddon, durationFormat);
 
-    one.locale("de", packs["../../src/locale/duration/de.ts"]!.default);
+    one.define({ locales: { de: <never>packs["../../src/locale/duration/de.ts"]!.default } });
 
     for (const locale of ["fr", "ja", "he", "en"])
       for (const style of <const>["long", "short", "narrow", "digital"])
@@ -1044,12 +1028,9 @@ describe("toLocaleString without a pack", () => {
 });
 
 describe("toLocaleString in CLDR's words", () => {
-  // NOTE: The registry of locales is shared, the packs are loaded for these tests only.
+  // NOTE: The registry of locales is shared, the packs stay loaded after these tests.
   beforeAll(() => {
-    for (const [name, pack] of names) packed.locale(name, pack);
-  });
-  afterAll(() => {
-    for (const [name] of names) delete packed.locales[name];
+    packed.define({ locales: <Record<string, never>>Object.fromEntries(names) });
   });
 
   // NOTE: Chromium, Firefox, Node.js and Safari (Apple's data differs in these locales: unit words,
@@ -1342,61 +1323,49 @@ describe("toLocaleString in CLDR's words", () => {
     );
 
     // NOTE: A name with a numbering system of its own.
-    packed.locale("ar-u-nu-arab", packs["../../src/locale/duration/ar.ts"]!.default);
+    packed.define({
+      locales: { "ar-u-nu-arab": <never>packs["../../src/locale/duration/ar.ts"]!.default },
+    });
 
-    try {
-      expect(time.locale("ar-u-nu-arab").toLocaleString({ style: "short" })).toBe("٥ س و٦ د");
-    } finally {
-      delete packed.locales["ar-u-nu-arab"];
-    }
+    expect(time.locale("ar-u-nu-arab").toLocaleString({ style: "short" })).toBe("٥ س و٦ د");
   });
 
   it("Should write Latin digits and separators where the engine's data has Arabic-Indic ones", () => {
     const own = core.with(localesAddon, durationFormat);
 
-    // NOTE: Egypt's digits are Arabic-Indic in every engine, a pack that writes Latin ones changes them.
-    own.locale("ar-EG", { duration: build({}, true) });
+    // NOTE: Saudi Arabia's digits are Arabic-Indic in every engine, a pack that writes Latin ones changes them.
+    own.define({ locales: { "ar-SA": <never>{ duration: build({}, true) } } });
 
-    try {
-      const written = own
-        .duration({ hours: 5, minutes: 6, seconds: 7, milliseconds: 500 })
-        .locale("ar-EG")
-        .toLocaleString({ style: "digital" });
+    const written = own
+      .duration({ hours: 5, minutes: 6, seconds: 7, milliseconds: 500 })
+      .locale("ar-SA")
+      .toLocaleString({ style: "digital" });
 
-      expect(written).toBe("5:06:07.5");
-      expect(written).not.toMatch(/[\u0660-\u0669]/);
-    } finally {
-      delete own.locales["ar-EG"];
-    }
+    expect(written).toBe("5:06:07.5");
+    expect(written).not.toMatch(/[\u0660-\u0669]/);
   });
 
   it("Should write the colon between the numbers of Urdu's digital style in every engine", () => {
     const own = core.with(localesAddon, durationFormat);
 
-    own.locale("ur-IN", { duration: build({}) });
+    own.define({ locales: { "ur-IN": <never>{ duration: build({}) } } });
 
-    try {
-      expect(
-        own.duration({ hours: 1, minutes: 30 }).locale("ur-IN").toLocaleString({ style: "digital" })
-      ).toBe("\u06f1:\u06f3\u06f0:\u06f0\u06f0");
-    } finally {
-      delete own.locales["ur-IN"];
-    }
+    expect(
+      own.duration({ hours: 1, minutes: 30 }).locale("ur-IN").toLocaleString({ style: "digital" })
+    ).toBe("\u06f1:\u06f3\u06f0:\u06f0\u06f0");
   });
 
   it("Should write the word of the plural `other` for a plural a pack doesn't have", () => {
     const own = core.with(localesAddon, durationFormat);
 
-    own.locale("de", { duration: build({ l: { d: { other: "{0} dd" } } }) });
+    own.define({
+      locales: { "de-ch": <never>{ duration: build({ l: { d: { other: "{0} dd" } } }) } },
+    });
 
-    try {
-      for (const days of [1, 3])
-        expect(own.duration({ days }).locale("de").toLocaleString({ style: "long" })).toBe(
-          `${days} dd`
-        );
-    } finally {
-      delete own.locales["de"];
-    }
+    for (const days of [1, 3])
+      expect(own.duration({ days }).locale("de-ch").toLocaleString({ style: "long" })).toBe(
+        `${days} dd`
+      );
   });
 });
 // cspell:enable
@@ -1429,29 +1398,6 @@ describe("numbers of the same text in every engine", () => {
 
 describe("yuga.locale.load and the duration packs", () => {
   const input = { years: 2, months: 3, days: 4, hours: 5, minutes: 6, seconds: 7 };
-  const tags = [
-    "de-at",
-    "de-ch",
-    "de-de",
-    "de",
-    "ar-eg",
-    "ar",
-    "zh-tw",
-    "zh-hant",
-    "zh",
-    "no",
-    "nb",
-    "es-419",
-    "es",
-  ];
-
-  const unload = () => {
-    for (const tag of tags) delete packed.locales[tag];
-  };
-
-  beforeEach(unload);
-  afterEach(unload);
-
   it.each(["de-AT", "de-Latn-AT", "de-AT-u-ca-gregory"])(
     "should load the pack of %s and format with it afterwards",
     async (tag) => {
@@ -1564,7 +1510,7 @@ describe("yuga.locale.load and the duration packs", () => {
   it("should keep the pack imported and passed by hand working", () => {
     const one = core.with(localesAddon, durationFormat);
 
-    one.locale("de", packs["../../src/locale/duration/de.ts"]!.default);
+    one.define({ locales: { de: <never>packs["../../src/locale/duration/de.ts"]!.default } });
 
     expect(one.duration(input).locale("de").toLocaleString({ style: "narrow" })).toBe(
       "2 J, 3 M, 4 T, 5h, 6 Min. und 7 Sek."
@@ -1574,10 +1520,6 @@ describe("yuga.locale.load and the duration packs", () => {
 
 describe("the packs of the engine comparison (#444)", () => {
   const one = core.with(localesAddon, durationFormat);
-
-  afterEach(() => {
-    for (const name of ["kn", "pt-ch", "pt-pt"]) delete one.locales[name];
-  });
 
   // cspell:disable
   it("should write CLDR's words of Kannada's long units", async () => {

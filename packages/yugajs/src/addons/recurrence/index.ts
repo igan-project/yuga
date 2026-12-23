@@ -1563,7 +1563,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
     /**
      * The date of a rule at an epoch, in its time zone and locale, in the ISO calendar (RFC 5545's,
-     * whatever the global chronology of `yugajs/addons/chronology`).
+     * whatever the factory's chronology of `yugajs/addons/chronology`).
      */
     const dateIn = (rule: Compiled, epoch: number): yugaType.Yuga<Id> =>
       Yuga.create(epoch, rule.zone, rule.locale, "iso8601");

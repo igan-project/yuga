@@ -30,8 +30,6 @@ describe("System time zone", () => {
   afterEach(() => {
     if (zone === undefined) delete env["TZ"];
     else env["TZ"] = zone;
-
-    yuga.tz.setDefault();
   });
 
   it("should read a parseZone wall clock only Date reads in UTC, whatever the system's zone", () => {

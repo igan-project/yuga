@@ -122,7 +122,7 @@ declare module "yugajs" {
        * What `yuga.define` does for each key of `Definitions` (`locales`, `calendars`), set by the
        * addon that adds the key when it's installed.
        */
-      definers: { [K in keyof Definitions]?: (data: NonNullable<Definitions[K]>) => void };
+      definers: { [K in keyof Definitions<Ids>]?: (data: NonNullable<Definitions<Ids>[K]>) => void };
 
       /**
        * The first day of a locale's week (0 is Sunday): its `weekStart` when it is an integer from
@@ -218,7 +218,7 @@ declare module "yugajs" {
       /**
        * The hooks of `yugajs/addons/chronology`, where core's steps on the wall clock (the fields,
        * the epoch of a wall clock, adding and the bounds of a unit) work on another calendar's
-       * years, months and dates, and the global chronology. Each hook is unset until the addon is
+       * years, months and dates, and the factory's chronology. Each hook is unset until the addon is
        * installed. `add` and `bounds` only run for an instance whose fields `fields` set, the
        * others answer `undefined` for the ISO calendar (core then goes on as if they weren't set).
        *
@@ -235,7 +235,7 @@ declare module "yugajs" {
 
         /**
          * The chronology of a config: its `chronology`, the calendar its `locale` names, the
-         * chronology of the instance it parses, or the global one (`id`). Set by the addon for the
+         * chronology of the instance it parses, or the factory's (`id`). Set by the addon for the
          * others (`custom-parse-format`), core passes the config to `fields`.
          */
         chronology?: (config: Config) => string;
@@ -268,7 +268,7 @@ declare module "yugajs" {
          * when an instance is created, it sets and returns the fields to use, with the ISO year,
          * month and date at indexes 10 to 12 (the week of the year is ISO's). For the ISO calendar
          * the fields it was given, or `undefined` to build them when read. An instance parsed from
-         * a config (`new Yuga(config)`) has the global chronology until this sets the config's
+         * a config (`new Yuga(config)`) has the factory's chronology until this sets the config's
          * (`chronology`), first.
          */
         fields?: (instance: Yuga, config?: Config) => number[] | undefined;

@@ -33,7 +33,6 @@ const yuga = base.with(
 
 afterEach(() => {
   vi.restoreAllMocks();
-  yuga.locale("en");
 });
 
 const constructors = ["DateTimeFormat", "RelativeTimeFormat", "NumberFormat", "DurationFormat"];
@@ -76,7 +75,11 @@ let names = 0;
 const custom = (prefix: "custom" | "x_"): string => {
   const name = `${prefix}${String.fromCharCode(97 + names++)}`;
 
-  yuga.locale({ ...yuga.en, name }, undefined, true);
+  yuga.define({
+    locales: {
+      [name]: { months: yuga.en.months, weekdays: yuga.en.weekdays, ordinal: yuga.en.ordinal },
+    },
+  });
 
   return name;
 };
@@ -93,13 +96,13 @@ describe("intlName", () => {
   });
 
   it("should still build locales out of Intl, and not the ones it has no data for", () => {
-    expect(yuga.locale("de-at", undefined, true)).toBe("de-at");
-    expect(yuga.locale("customz", undefined, true)).toBeNull();
-    expect(yuga.locale("x_y", undefined, true)).toBeNull();
+    expect(yuga.locale("de-at").locale()).toBe("de-at");
+    expect(yuga.locale("customz")).toBe(yuga);
+    expect(yuga.locale("x_y")).toBe(yuga);
   });
 
   it("should not take a start of English's name for a locale", () => {
-    expect(yuga.locale("e", undefined, true)).toBeNull();
+    expect(yuga.locale("e")).toBe(yuga);
   });
 
   it("should check the data of the constructor it is given", () => {
@@ -151,9 +154,13 @@ describe("a custom locale in every addon", () => {
     // NOTE: An engine (or a polyfill) whose `DurationFormat`, `NumberFormat` or `RelativeTimeFormat`
     // has fewer locales than `DateTimeFormat`: a locale only `DateTimeFormat` has is English there.
     const name = custom("custom");
-    const french = { ...yuga.en, name: `fr-x-${name}` };
+    const french = `fr-x-${name}`;
 
-    yuga.locale(french, undefined, true);
+    yuga.define({
+      locales: {
+        [french]: { months: yuga.en.months, weekdays: yuga.en.weekdays, ordinal: yuga.en.ordinal },
+      },
+    });
     for (const constructor of ["DurationFormat", "NumberFormat", "RelativeTimeFormat"] as const) {
       vi.spyOn(
         <{ supportedLocalesOf: (locales: unknown) => string[] }>Intl[constructor],
@@ -164,15 +171,13 @@ describe("a custom locale in every addon", () => {
     }
 
     const tags = tagsOf(() => {
-      yuga.duration(5_400_000).locale(french.name).toLocaleString({ style: "long" });
-      yuga.duration(1_234_567_000).locale(french.name).format("s", 0);
-      yuga.utc("2024-05-15").locale(french.name).from(yuga.utc("2024-05-16"));
+      yuga.duration(5_400_000).locale(french).toLocaleString({ style: "long" });
+      yuga.duration(1_234_567_000).locale(french).format("s", 0);
+      yuga.utc("2024-05-15").locale(french).from(yuga.utc("2024-05-16"));
     });
 
-    expect(tags).not.toContain(french.name);
-    expect(yuga.utc("2024-05-15").locale(french.name).from(yuga.utc("2024-05-16"))).toBe(
-      "a day ago"
-    );
+    expect(tags).not.toContain(french);
+    expect(yuga.utc("2024-05-15").locale(french).from(yuga.utc("2024-05-16"))).toBe("a day ago");
   });
 
   it("should read the weekend of a custom locale as en's", () => {

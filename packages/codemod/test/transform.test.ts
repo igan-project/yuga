@@ -415,20 +415,42 @@ dayjs.extend((option, Dayjs, d) => {});
 
 describe("locales", () => {
   test("locale files go, the locale calls stay", () => {
-    expect(
-      migrate(code`
+    const output = migrate(code`
 import dayjs from "dayjs";
 import "dayjs/locale/fr";
 import "dayjs/esm/locale/zh-cn";
 require("dayjs/locale/de");
 dayjs.locale("fr");
 dayjs().locale("zh-cn");
-`)
-    ).toBe(code`
-import { yuga } from "yugajs";
-yuga.locale("fr");
-yuga().locale("zh-cn");
 `);
+    expect(output).toContain(`const yugaLocale = yuga.locale("fr");`);
+    expect(output).toContain(`yuga().locale("zh-cn");`);
+    expect(output).not.toContain("dayjs/");
+    expect(todos(output)).toHaveLength(1);
+  });
+
+  test("a locale registered by an object is yuga.define", () => {
+    const output = migrate(code`
+import dayjs from "dayjs";
+import fr from "dayjs/locale/fr";
+dayjs.locale("pirate", pirate);
+dayjs.locale(fr);
+`);
+    expect(output).toMatch(/yuga\.define\(\{\s*locales: \{\s*"pirate": pirate\s*\}\s*\}\);/);
+    expect(output).toMatch(/yuga\.define\(\{\s*locales: \{\s*\[fr\.name\]: fr\s*\}\s*\}\);/);
+    expect(todos(output)).toHaveLength(3);
+  });
+
+  test("the time zone default is a factory, a name that is taken is skipped", () => {
+    const output = migrate(code`
+import dayjs from "dayjs";
+const yugaTz = 1;
+dayjs.tz.setDefault("Asia/Tokyo");
+dayjs.tz.setDefault();
+`);
+    expect(output).toContain(`const yugaTz2 = yuga.tz.default("Asia/Tokyo");`);
+    expect(output).toContain(`const yugaTz3 = yuga.tz.default(null);`);
+    expect(todos(output)).toHaveLength(2);
   });
 
   test("a locale object is kept and flagged", () => {

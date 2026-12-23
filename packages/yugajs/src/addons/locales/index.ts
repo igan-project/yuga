@@ -14,7 +14,7 @@ declare module "yugajs" {
      * What the locales addon adds to the types of a factory that has it: the locale registry, an
      * instance's locale, and the `locale` option.
      */
-    export interface Definitions {
+    export interface Definitions<Ids extends string = never> {
       /**
        * Locales to register for every factory, by name (lowercase, without a calendar: `"en-u-ca-hebrew"`
        * isn't a name): a locale, or a partial one (without `months`, `weekdays` and `ordinal`)
@@ -27,7 +27,7 @@ declare module "yugajs" {
        *   yuga.define({ locales: { pirate } });
        *   yuga.locale("pirate")("2024-05-15").format("MMMM"); // "Mayo, matey"
        */
-      locales?: Record<string, LocaleInput | LocalePartial>;
+      locales?: Record<string, LocaleInput<Weekday, 1 | 2 | 3 | 4 | 5 | 6 | 7, Ids> | LocalePartial<Weekday, 1 | 2 | 3 | 4 | 5 | 6 | 7, Ids>>;
     }
 
     export interface AddonKinds<Ids extends string> {
@@ -118,7 +118,7 @@ declare module "yugajs" {
         Options: {
           /**
            * The locale of the instance, a name or an object to register (see `yuga.locale`). The
-           * global locale by default, or the locale of a parsed instance. A calendar in the name
+           * factory's locale by default, or the locale of a parsed instance. A calendar in the name
            * (`"he-u-ca-hebrew"`) is the chronology of `yugajs/addons/chronology`, ignored without
            * it.
            */
@@ -128,7 +128,7 @@ declare module "yugajs" {
         Utils: {
           /**
            * The locale of an instance, or of a config (its `locale`, the locale of the instance it
-           * parses, or the global one), `en` when unknown. Addons use it rather than looking
+           * parses, or the factory's), `en` when unknown. Addons use it rather than looking
            * locales up.
            */
           localeOf: (that: Yuga | Config) => Locale;
@@ -417,7 +417,7 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
 
     $.resolveLocale = resolve;
     // NOTE: A config's locale: its own, resolved and registered (core falls back to the locale of
-    // the instance it parses, or the global one).
+    // the instance it parses, or the factory's).
     $.localeName = (preset, object) => locale(resolve, preset, object);
     // NOTE: perf, `en` is read by name: a lookup by a name that varies (`en`, then `fr`…) is a slow
     // keyed load once it has seen two, and the default is the one most instances have.

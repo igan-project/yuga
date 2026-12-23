@@ -76,34 +76,34 @@ declare module "yugajs" {
         };
         Factory: {
           /**
-           * The data of the global locale (Day.js's `localeData`). Its `months()` and siblings
+           * The data of the factory's locale (Day.js's `localeData`). Its `months()` and siblings
            * ignore an instance and return the list of names.
            */
           localeData(): yuga.LocaleData<Ids>;
 
           /**
-           * The month names of the global locale, January first.
+           * The month names of the factory's locale, January first.
            */
           months(): string[];
 
           /**
-           * The short month names of the global locale.
+           * The short month names of the factory's locale.
            */
           monthsShort(): string[];
 
           /**
-           * The weekday names of the global locale, Sunday first, or starting on the locale's first
+           * The weekday names of the factory's locale, Sunday first, or starting on the locale's first
            * day of the week with `localeOrder`.
            */
           weekdays(localeOrder?: boolean): string[];
 
           /**
-           * The short weekday names of the global locale (see `weekdays`).
+           * The short weekday names of the factory's locale (see `weekdays`).
            */
           weekdaysShort(localeOrder?: boolean): string[];
 
           /**
-           * The minimal weekday names of the global locale (see `weekdays`).
+           * The minimal weekday names of the factory's locale (see `weekdays`).
            */
           weekdaysMin(localeOrder?: boolean): string[];
 
@@ -201,7 +201,7 @@ Object.entries(accessors).forEach(([name, [own, long, length, token]]) => {
 type Id = "localeData" | "format" | "locales";
 
 /**
- * Day.js's `localeData` and `updateLocale` plugins: the global locale's data and names
+ * Day.js's `localeData` and `updateLocale` plugins: the factory's locale's data and names
  * (`yuga.localeData()`, `yuga.months()`, `yuga.weekdays()`…), and `yuga.updateLocale`. Also adds
  * the `.localeData()` instance method.
  *
@@ -221,7 +221,7 @@ export const localeData: Addon<undefined, Id> = defineAddon<undefined, Id>(
       return new Data(yuga.$.localeOf(this), !yuga.isYuga(this), yuga);
     };
 
-    // NOTE: Called on a config, `localeData` is the global locale's, no instance is created.
+    // NOTE: Called on a config, `localeData` is the factory's locale's, no instance is created.
     yuga.localeData = () => Yuga.prototype.localeData.call(<yuga.Yuga>{});
 
     (["months", "monthsShort", "weekdays", "weekdaysShort", "weekdaysMin"] as const).forEach(
