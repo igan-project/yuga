@@ -1311,14 +1311,8 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
     /**
      * Whether a day (since the Unix Epoch) matches the date parts of a rule.
-     *
-     * @param ymd - The day's year, month and date, when the caller has them.
      */
-    const matches = (
-      rule: Compiled,
-      day: number,
-      ymd?: readonly [number, number, number]
-    ): boolean => {
+    const matches = (rule: Compiled, day: number): boolean => {
       if (rule.cal) return calMatches(rule, day);
 
       const { byMonth, byWeekNumber, byYearDay, byMonthDay, weekdays: plain, ordinals } = rule;
@@ -1327,7 +1321,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       if (!(byMonth || byWeekNumber || byYearDay || byMonthDay || ordinals))
         return !plain || plain.includes(mod(day + 4, 7));
 
-      const [year, month, date] = ymd ?? dateOf(day);
+      const [year, month, date] = dateOf(day);
 
       // NOTE: perf, before the lengths of the month and the year.
       if (byMonth && !byMonth.includes(month + 1)) return false;
