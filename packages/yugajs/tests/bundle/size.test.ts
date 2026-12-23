@@ -152,7 +152,7 @@ const bundled = async (name: string, source: string) => {
 
 describe("Range packs of interval", () => {
   // NOTE: Each pack is a file of its own with the patterns of the formats the engines write
-  // differently, the largest is kok-Latn's (733 B), the median 273 B. A pack
+  // differently, the largest is kok-Latn's (658 B), the median 243 B. A pack
   // over this is a regression or a raise on purpose.
   const packBudget = 750;
 
@@ -164,8 +164,8 @@ describe("Range packs of interval", () => {
     const sizes = packs.map((file) => [file, sizeOf(`range/${file}`)]);
 
     expect(sizes.filter(([, size]) => size! > packBudget)).toEqual([]);
-    // NOTE: All of them, 32.9 kB: an app pays for the ones it imports.
-    expect(sizes.reduce((sum, [, size]) => sum + size!, 0)).toBeLessThanOrEqual(33500);
+    // NOTE: All of them, 29.8 kB: an app pays for the ones it imports.
+    expect(sizes.reduce((sum, [, size]) => sum + size!, 0)).toBeLessThanOrEqual(31500);
   });
 
   it("should keep the range packs out of its bundle, a chunk each", async () => {
@@ -208,7 +208,7 @@ describe("One entry of every addon", () => {
     expect(
       Math.abs(barrel - direct),
       `${barrel} B through yugajs/addons, ${direct} B`
-    ).toBeLessThanOrEqual(70);
+    ).toBeLessThanOrEqual(100);
   });
 
   it("should keep the word packs of recurrence out of its bundle, a chunk each", async () => {

@@ -172,9 +172,9 @@ const locales = [
   "en-US",
 ];
 
-// NOTE: Apple's data (Safari on macOS) writes these differently from CLDR (Chromium, Firefox,
-// Node.js), yuga formats CLDR's in every engine: their text is asserted apart (see #444 below).
-const appleDiffers = new Set(["ja", "pl", "ar-u-nu-latn"]);
+// NOTE: Apple's data (Safari on macOS) and older data (Safari on Linux) write these differently from
+// CLDR (Chromium, Firefox, Node.js), yuga formats CLDR's in every engine: their text is asserted apart (see #444 below).
+const appleDiffers = new Set(["ja", "pl", "ar-u-nu-latn", "en-GB", "es"]);
 
 describe("localized formats in other locales", () => {
   it.each(locales.filter((name) => !appleDiffers.has(name)))(
@@ -336,6 +336,48 @@ describe("localized formats the same in every engine (#444)", () => {
 
   it("should have no no-break space before the day period of ar", () => {
     expect(at("ar", "LTS")).toBe("1:05:09 م");
+  });
+});
+
+// cspell:disable
+// NOTE: The text of CLDR's data for locales whose engine data differs (Safari on macOS and on Linux), #444.
+describe("localized formats in locales Safari writes differently (#444)", () => {
+  it.each([
+    ["ar-MA", "LLL", "31 دجنبر 2027 في 23:05"],
+    ["ca", "LLLL", "divendres, 31 de desembre del 2027, a les 23:05"],
+    ["ca", "ll", "31 de des. del 2027"],
+    ["fr-CA", "LT", "23 h 05"],
+    ["fr-CA", "LTS", "23 h 05 min 09 s"],
+    ["es-US", "L", "31/12/2027"],
+    ["es-US", "LL", "31 de diciembre de 2027"],
+    ["kn", "LL", "ಡಿಸೆಂಬರ್ 31, 2027"],
+    ["gu", "LLLL", "શુક્રવાર, 31 ડિસેમ્બર, 2027 11:05 PM"],
+    ["gu", "L", "31/12/2027"],
+    ["ta", "LLL", "31 டிசம்பர், 2027 அன்று 11:05 PM"],
+    ["te", "LL", "31 డిసెంబర్, 2027"],
+    ["te", "LLLL", "31, డిసెంబర్ 2027, శుక్రవారం 11:05 PMకి"],
+    ["hr", "L", "31. 12. 2027."],
+    ["sr", "L", "31. 12. 2027."],
+    ["sk", "LLL", "31. decembra 2027 o 23:05"],
+    ["es", "LLL", "31 de diciembre de 2027 a las 23:05"],
+    ["en-GB", "LLLL", "Friday, 31 December 2027 at 23:05"],
+    ["es", "LLLL", "viernes, 31 de diciembre de 2027, 23:05"],
+    ["en-AU", "LLLL", "Friday, 31 December 2027 at 11:05 PM"],
+    ["en-IN", "LLLL", "Friday, 31 December 2027 at 11:05 PM"],
+    ["ml", "LL", "2027 ഡിസംബർ 31"],
+    ["sv-FI", "LT", "23.05"],
+    ["mr", "LLL", "31 डिसेंबर, 2027 रोजी 11:05 PM वाजता"],
+    ["hi-Latn", "LLLL", "Shukrawaar, 31 December 2027 को 11:05 PM par"],
+    ["gu", "LT", "11:05 PM"],
+    ["ta", "LT", "11:05 PM"],
+  ])("should format %s's %s as %s", (name, token, text) => {
+    expect(
+      yuga
+        .utc("2027-12-31T23:05:09")
+        .locale(name)
+        .format(token)
+        .replace(/\u202f/g, " ")
+    ).toBe(text.replace(/\u202f/g, " "));
   });
 });
 

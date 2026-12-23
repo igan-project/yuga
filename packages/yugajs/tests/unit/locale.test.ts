@@ -1008,6 +1008,24 @@ describe("the same text in every engine (#444)", () => {
     expect(at("2024-06-15T12:30:00", name, "A")).toBe(afternoon);
   });
 
+  it.each([
+    ["en-CA", "a.m.", "p.m."],
+    ["en-IE", "am", "pm"],
+    ["es-MX", "a.m.", "p.m."],
+    ["es-CL", "a. m.", "p. m."],
+    ["pt-PT", "a.m.", "p.m."],
+    ["pt-AO", "a.m.", "p.m."],
+    ["bs", "a. m.", "p. m."],
+    ["kk-Arab", "ت د", "ت ك"],
+    ["ta", "am", "pm"],
+    ["bg", "am", "pm"],
+    ["lv", "priekšp.", "pēcp."],
+  ])("should read the lowercase day periods of %s as %s and %s", (name, morning, afternoon) => {
+    expect(at("2024-03-05T00:00:00", name, "a").replace(/\u00a0/g, " ")).toBe(morning);
+    expect(at("2024-07-04T12:30:45", name, "a").replace(/\u00a0/g, " ")).toBe(afternoon);
+  });
+  // cspell:enable
+
   it("should write the lowercase day period of nl, nb and el with their periods", () => {
     expect(at("2024-06-15T09:00:00", "nl", "a")).toBe("a.m.");
     expect(at("2024-06-15T15:00:00", "nb", "a")).toBe("p.m.");
@@ -1017,6 +1035,17 @@ describe("the same text in every engine (#444)", () => {
   it("should write the day periods of en-IE as am and pm, without Chromium's dots", () => {
     expect(at("2024-06-15T09:00:00", "en-IE", "a A")).toBe("am AM");
     expect(at("2024-06-15T15:00:00", "en-IE", "a A")).toBe("pm PM");
+  });
+
+  // cspell:disable
+  it.each([
+    ["es-CL", "D MMM", "31 dic"],
+    ["es-CL", "MMM", "dic."],
+    ["ca", "D MMM", "31 de des."],
+    ["ca", "ddd", "dv."],
+    ["gu", "MMM", "ડિસે"],
+  ])("should write %s's %s in CLDR's words", (name, template, text) => {
+    expect(at("2027-12-31T13:05:09", name, template)).toBe(text);
   });
 
   it("should write the short weekdays of ru in lowercase and ar's as its long ones", () => {

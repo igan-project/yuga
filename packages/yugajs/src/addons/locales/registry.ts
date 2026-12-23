@@ -125,6 +125,19 @@ names.forEach(([key, type, style]) =>
     // cspell:enable
     if (isMonth && lang === "bn")
       list.forEach((name, at) => (list[at] = name.replace(/য়ারী$/, "য়ারি")));
+    // NOTE: Catalan's short names in a date have "de" or "d’" before them in CLDR, its short weekdays a
+    // dot, Chilean Spanish's short months and Gujarati's December are spelled another way in
+    // Apple's data.
+    if (key === "$monthsShort" && lang === "ca")
+      return list.map((name) =>
+        // cspell:disable-next-line
+        name.replace(/^(?!de |d’)(?=[aeiou])/, "d’").replace(/^(?!de |d’)/, "de ")
+      );
+    if (key === "weekdaysShort" && lang === "ca")
+      return list.map((name) => name.replace(/\.?$/, "."));
+    if (key === "$monthsShort" && locale.name === "es-cl")
+      return list.map((name) => name.replace(/\.$/, ""));
+    if (isMonth && lang === "gu") list.forEach((name, at) => (list[at] = name.replace("૰", "ે")));
     if (style === "short" && type === "weekday" && lang === "ar") return locale.weekdays;
     if (style === "short" && type === "weekday" && lang === "ru")
       return list.map((name) => name.toLowerCase());

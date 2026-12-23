@@ -197,6 +197,40 @@ const merge = (base: yuga.Locale, partial: Partial<yuga.Locale>): yuga.Locale =>
   });
 
 /**
+ * The day periods (AM and PM, separated by a space) of the locales whose `Intl` writes other ones:
+ * Apple's data (Safari on macOS) has no dots in some English, Spanish and Portuguese ones, and
+ * older ICU data (Safari on Linux) has flexible periods ("da tarde") or the English ones.
+ */
+// cspell:disable
+const dayPeriods: Record<string, string> = {
+  ak: "an|anw",
+  bs: "a. m.|p. m.",
+  chr: "ꮜꮎꮄ|ꮢꭿᏹꭲ",
+  cv: "к. у.|к. х.",
+  dsb: "dop.|wótp.",
+  "en-ca": "a.m.|p.m.",
+  "en-ie": "am|pm",
+  "es-cl": "a. m.|p. m.",
+  "es-mx": "a.m.|p.m.",
+  fa: "ق.ظ.|ب.ظ.",
+  ha: "sf|ym",
+  hsb: "dop.|pop.",
+  ig: "n’ụtụtụ|n’abalị",
+  "kk-arab": "ت د|ت ك",
+  ky: "тң|тк",
+  lv: "priekšp.|pēcp.",
+  pcm: "fm|fi",
+  "pt-ao": "a.m.|p.m.",
+  "pt-pt": "a.m.|p.m.",
+  sd: "صبح|شام",
+  sq: "p.d.|m.d.",
+  tk: "go.öň|go.soň",
+  yue: "上晝|下晝",
+  "yue-hans": "上昼|下昼",
+};
+// cspell:enable
+
+/**
  * The part of a date as an `Intl` format writes it (the day period).
  */
 const periodOf = (format: Intl.DateTimeFormat, date: Date): string =>
@@ -295,21 +329,24 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
             // are Irish English's "am" and "pm" (Chromium's data has dots).
             const lang = name.split("-")[0]!;
             const period = (periods ??=
-              /^(he|hi|ur)$/.test(lang) || /^en-ie$/i.test(name)
+              /^(he|hi|ur)$/.test(lang) ||
+              /^(bg|cy|en-ie|kn|kok(-latn)?|pa|ta(-lk)?|th)$/i.test(name)
                 ? ["AM", "PM"]
-                : lang === "ps"
-                  ? ["غ.م.", "غ.و."]
-                  : /^(nl|nb|no)$/.test(lang)
-                    ? ["a.m.", "p.m."]
-                    : lang === "el"
-                      ? ["π.μ.", "μ.μ."]
-                      : ((format) =>
-                          [9, 15].map((at) => periodOf(format, new Date(2000, 0, 1, at))))(
-                          new Intl.DateTimeFormat(name, {
-                            hour: "numeric",
-                            hour12: true,
-                          })
-                        ))[hour < 12 ? 0 : 1]!;
+                : dayPeriods[name]
+                  ? dayPeriods[name].split("|")
+                  : lang === "ps"
+                    ? ["غ.م.", "غ.و."]
+                    : /^(nl|nb|no)$/.test(lang)
+                      ? ["a.m.", "p.m."]
+                      : lang === "el"
+                        ? ["π.μ.", "μ.μ."]
+                        : ((format) =>
+                            [9, 15].map((at) => periodOf(format, new Date(2000, 0, 1, at))))(
+                            new Intl.DateTimeFormat(name, {
+                              hour: "numeric",
+                              hour12: true,
+                            })
+                          ))[hour < 12 ? 0 : 1]!;
 
             return isLowercase ? period.toLowerCase() : period.toUpperCase();
           },

@@ -29,9 +29,18 @@ export const rtfOf = (name: string, auto?: boolean): Intl.RelativeTimeFormat =>
 
 /**
  * The words of a day (`numeric: "auto"`) as CLDR writes them: Apple's data (Safari on macOS) joins
- * Swedish's "i dag", "i morgon" and "i går", and has Hindi's tomorrow as "आने वाला कल" ("कल").
+ * Swedish's "i dag", "i morgon" and "i går", has Hindi's tomorrow as "आने वाला कल" ("कल"), and
+ * Punjabi's and Urdu's yesterday as their tomorrow.
  *
  * @internal
  */
-export const dayWord = (text: string): string =>
-  text.replace(/^i(?=dag|morgon|går)/, "i ").replace("आने वाला ", "");
+// cspell:disable
+export const dayWord = (text: string, name = "", isPast?: boolean): string =>
+  text
+    .replace(/^i(?=dag|morgon|går)/, "i ")
+    .replace("आने वाला ", "")
+    // NOTE: Punjabi's and Urdu's yesterday is "ਬੀਤਿਆ ਕੱਲ੍ਹ" and "گزشتہ کل" in CLDR, Apple's is the same word as their tomorrow.
+    .replace(/^(?:ਕੱਲ੍ਹ|کل)$/, (word) =>
+      isPast && /^(pa|ur)\b/i.test(name) ? (word === "کل" ? "گزشتہ " : "ਬੀਤਿਆ ") + word : word
+    );
+// cspell:enable

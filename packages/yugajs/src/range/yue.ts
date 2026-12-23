@@ -17,6 +17,7 @@ export default <yuga.RangePack>{
     ".Ss": "1/3/D PH:N至1/3/D PH:N|~|~|1/3/D PH:N至PH:N|1/3/D PH:N至H:N",
     ".m": "1/3/D PH:N:S至1/3/D PH:N:S|~|~|PH:N:S至PH:N:S|~",
     ".s": "1/3/D PH:N至1/3/D PH:N|~|~|PH:N至PH:N|PH:N至H:N",
+    j1m1: "1/3/D PH:N至1/3/D PH:N|~|~|PH:N至PH:N|PH:N至H:N",
     j1m2: "1/3/D PH:N至1/3/D PH:N|~|~|PH:N至PH:N|PH:N至H:N",
     y1M3d1j1m2: "1/3/D PH:N至1/3/D PH:N|~|~|1/3/D PH:N至PH:N|1/3/D PH:N至H:N",
     y1M4d1: "1/3/D至1/3/D|~|~",

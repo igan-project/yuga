@@ -238,7 +238,9 @@ const wordsOf = (
 
   if (!withoutSuffix) {
     const text = dayWord(
-      rtfOf(name, !!numeric && numeric !== "always").format(isFuture ? amount : -amount, unit)
+      rtfOf(name, !!numeric && numeric !== "always").format(isFuture ? amount : -amount, unit),
+      name,
+      !isFuture
     );
 
     // NOTE: Apple's data (Safari on macOS) has no space between the number and the unit of

@@ -23,10 +23,10 @@ const numbers: {
 
 /**
  * The names of a pattern: the part of a date and the options of the formatter that writes it, `5`
- * is the short name of a month the way a date has it (with a day: CLDR's `MMM`), `X` the long name
- * of a weekday, `7` and `8` the long names of a month and a weekday alone (the nominative case,
- * CLDR's `LLLL` and `cccc`). A day period is the format's own (the one of its pattern, `at night`
- * or `pm`).
+ * is the short name of a month the way a date has it (with a day: CLDR's `MMM`), `7` the long one
+ * standing with a year (`LLLL`, Russian's `май` and not `мая`), `X` the long name of a weekday and
+ * `8` the long one alone (`cccc`, Finnish's `keskiviikko` and not `keskiviikkona`). A day period is
+ * the format's own (the one of its pattern, `at night` or `pm`).
  */
 const names: {
   [token: string]: [Intl.DateTimeFormatPartTypes, Intl.DateTimeFormatOptions];
@@ -39,6 +39,7 @@ const names: {
   X: ["weekday", { day: "numeric", weekday: "long" }],
   G: ["era", { era: "short", year: "numeric" }],
   P: ["dayPeriod", {}],
+  Q: ["dayPeriod", {}],
 };
 
 /**
@@ -103,6 +104,10 @@ const text = (
   const system = patterns["n"] ?? resolved.numberingSystem;
   const calendar = patterns["c"] ?? resolved.calendar;
   const [field, digits, hours] = numbers[token] ?? [];
+
+  // NOTE: `Q` is `AM` or `PM` by the hour alone (the pack's names make CLDR's of them): the engines
+  // of Apple's data write `night` for 9 pm and for 3 am (Hindi, Urdu), no map of its text knows which.
+  if (token === "Q") return +parts(resolved.timeZone, calendar, date)["hour"]! < 12 ? "AM" : "PM";
 
   if (field) {
     const value = +parts(resolved.timeZone, calendar, date)[field]!;
