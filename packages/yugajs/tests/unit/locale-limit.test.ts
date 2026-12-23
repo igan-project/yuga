@@ -50,7 +50,9 @@ describe("the limit of locales built out of Intl", { shuffle: false }, () => {
       ]);
     const fresh = core.with(addon, formatAddon, boundsAddon);
 
-    for (let index = 0; index < count; index += 1) fresh.locale(`en-x-u${index}`);
+    for (let index = 0; index < count; index += 1)
+      // oxlint-disable-next-line no-await-in-loop -- in order, the first refused is the one warned.
+      await fresh.locale(`en-x-u${index}`);
 
     return warn.mock.calls.map(([message]) => message);
   };
@@ -91,20 +93,26 @@ describe("the limit of locales built out of Intl", { shuffle: false }, () => {
     ]);
   });
 
-  // NOTE: A tag that doesn't resolve is the same factory, the locale the factory has already is too.
-  const resolved = (tag: string) => {
-    const factory = yuga.locale(tag);
+  // NOTE: A tag that doesn't resolve keeps the locale of the factory (it may have its packs, the text
+  // is the same), the locale the factory has already is the same.
+  const resolved = async (tag: string) => {
+    const name = (await yuga.locale(tag)).locale();
 
-    return factory === yuga ? null : factory.locale();
+    return name === yuga.locale() ? null : name;
   };
 
-  it("should build at most 512 locales, later tags are unknown", () => {
+  it("should build at most 512 locales, later tags are unknown", async () => {
     warn.mockClear();
     before = yuga("2024-05-15").locale("fr");
 
-    expect(resolved("de")).toBe("de");
+    expect(await resolved("de")).toBe("de");
 
-    const names = tags.map(resolved);
+    const names: (string | null)[] = [];
+
+    // NOTE: In order, the first 510 are built and the ones after are refused.
+    for (const tag of tags)
+      // oxlint-disable-next-line no-await-in-loop -- in order.
+      names.push(await resolved(tag));
 
     // NOTE: `fr` and `de` are 2 of the 512, `en` is built in.
     expect(names.slice(0, 510)).toEqual(tags.slice(0, 510));
@@ -122,32 +130,32 @@ describe("the limit of locales built out of Intl", { shuffle: false }, () => {
     expect(logged).toEqual([expect.stringContaining('"en-x-u510" is unknown')]);
   });
 
-  it("should treat a tag past the limit the same as an invalid one", () => {
-    expect(resolved("es")).toBeNull();
+  it("should treat a tag past the limit the same as an invalid one", async () => {
+    expect(await resolved("es")).toBeNull();
     // NOTE: Not again (the mocks are cleared between tests).
     expect(warn).not.toHaveBeenCalled();
-    expect(resolved("en_US")).toBeNull();
+    expect(await resolved("en_US")).toBeNull();
 
     // NOTE: The factory's locale is kept, and so is an instance's.
-    const german = yuga.locale("de");
+    const german = await yuga.locale("de");
 
     expect(german.locale()).toBe("de");
-    expect(german.locale("es")).toBe(german);
-    expect(german.locale("en_US")).toBe(german);
+    expect((await german.locale("es")).locale()).toBe("de");
+    expect(await german.locale("en_US")).toBe(german);
     expect(german("2024-05-15").locale("es").locale()).toBe("de");
     expect(german("2024-05-15", { locale: "es" }).format("MMMM")).toBe("Mai");
-    expect(german.locale("en").locale()).toBe("en");
+    expect((await german.locale("en")).locale()).toBe("en");
     expect(Object.keys(yuga.locales)).toHaveLength(513);
   });
 
-  it("should keep resolving the locales already registered, by any casing", () => {
-    expect(resolved("FR")).toBe("fr");
-    expect(resolved("EN-X-U509")).toBe("en-x-u509");
+  it("should keep resolving the locales already registered, by any casing", async () => {
+    expect(await resolved("FR")).toBe("fr");
+    expect(await resolved("EN-X-U509")).toBe("en-x-u509");
     expect(yuga("2024-05-15").locale("fr").format("dddd D MMMM")).toBe("mercredi 15 mai");
     expect(yuga("2024-05-15").locale("en-x-u0").format("MMMM")).toBe("May");
   });
 
-  it("should keep the locales as they are, the view of them is read-only", () => {
+  it("should keep the locales as they are, the view of them is read-only", async () => {
     const { fr } = yuga.locales;
 
     expect(() => {
@@ -163,7 +171,7 @@ describe("the limit of locales built out of Intl", { shuffle: false }, () => {
     expect(yuga.locales["xx-limit-view"]).toBeUndefined();
     expect(yuga("2024-05-15").locale("fr").format("MMMM")).toBe("mai");
     // NOTE: A tag that wasn't built stays unknown.
-    expect(resolved("it")).toBeNull();
+    expect(await resolved("it")).toBeNull();
   });
 
   it("should keep the locale of instances created before the limit", () => {
@@ -172,14 +180,14 @@ describe("the limit of locales built out of Intl", { shuffle: false }, () => {
     expect(before.add(1, "day").format("D MMMM")).toBe("16 mai");
   });
 
-  it("should still register a locale with an object, without limit", () => {
+  it("should still register a locale with an object, without limit", async () => {
     expect(yuga.define({ locales: { pirate } })).toBeNull();
-    expect(resolved("pirate")).toBe("pirate");
-    expect(resolved("en")).toBeNull();
+    expect(await resolved("pirate")).toBe("pirate");
+    expect(await resolved("en")).toBeNull();
     // NOTE: An object under a tag `Intl` would have built, past the limit.
     yuga.define({ locales: { es: pirate } });
 
-    expect(resolved("es")).toBe("es");
+    expect(await resolved("es")).toBe("es");
     expect(yuga("2024-05-15").locale("pirate").startOf("week").format("YYYY-MM-DD")).toBe(
       "2024-05-13"
     );
@@ -188,7 +196,8 @@ describe("the limit of locales built out of Intl", { shuffle: false }, () => {
     for (let index = 0; index < 100; index += 1) {
       yuga.define({ locales: { [`custom-${index}`]: pirate } });
 
-      expect(resolved(`custom-${index}`)).toBe(`custom-${index}`);
+      // oxlint-disable-next-line no-await-in-loop -- one at a time.
+      expect(await resolved(`custom-${index}`)).toBe(`custom-${index}`);
     }
 
     expect(Object.keys(yuga.locales)).toHaveLength(615);

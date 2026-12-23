@@ -96,14 +96,14 @@ describe("intlName", () => {
     expect(intlName("")).toBe("en");
   });
 
-  it("should still build locales out of Intl, and not the ones it has no data for", () => {
-    expect(yuga.locale("de-at").locale()).toBe("de-at");
-    expect(yuga.locale("customz")).toBe(yuga);
-    expect(yuga.locale("x_y")).toBe(yuga);
+  it("should still build locales out of Intl, and not the ones it has no data for", async () => {
+    expect((await yuga.locale("de-at")).locale()).toBe("de-at");
+    expect(await yuga.locale("customz")).toBe(yuga);
+    expect(await yuga.locale("x_y")).toBe(yuga);
   });
 
-  it("should not take a start of English's name for a locale", () => {
-    expect(yuga.locale("e")).toBe(yuga);
+  it("should not take a start of English's name for a locale", async () => {
+    expect(await yuga.locale("e")).toBe(yuga);
   });
 
   it("should check the data of the constructor it is given", () => {
@@ -299,14 +299,17 @@ describe("a custom locale in every addon", () => {
   it("should read the weekend of a custom locale as en's", () => {
     const tags: unknown[] = [];
     const original = Intl.Locale;
+    const name = custom("x_");
+
+    // NOTE: In development the first instance of a tag checks for packs of it (once per tag, it reads
+    // the tag with `Intl.Locale` too): it is made before the spy, the weekend is what is read below.
+    yuga.utc("2024-05-18").locale(name);
 
     vi.spyOn(Intl, "Locale").mockImplementation(function (tag: unknown) {
       tags.push(tag);
 
       return new original(<string>tag);
     } as never);
-
-    const name = custom("x_");
 
     expect(yuga.utc("2024-05-18").locale(name).isBusinessDay()).toBe(false);
     expect(yuga.utc("2024-05-17").locale(name).isBusinessDay()).toBe(true);

@@ -43,7 +43,7 @@ test("addons/format types, the format tokens of `yuga.$`", () => {
 
 test("addons/format types, it installs the locales addon", () => {
   expectTypeOf(factory.locale()).toBeString();
-  expectTypeOf(factory.locale("fr")).toEqualTypeOf<yuga.Factory<"format" | "locales">>();
+  expectTypeOf(factory.locale("fr")).toEqualTypeOf<Promise<yuga.Factory<"format" | "locales">>>();
   expectTypeOf(factory.locales).toEqualTypeOf<
     Readonly<Record<string, yuga.Locale<"format" | "locales">>>
   >();

@@ -405,6 +405,9 @@ describe("The weekend of the locale", () => {
   });
 
   it("should be read once per locale", () => {
+    // NOTE: The development probe of a tag with no packs loaded reads it once too, before the spy.
+    yuga.utc("2024-05-16").locale("ja");
+
     const original = Intl.Locale;
     let built = 0;
 

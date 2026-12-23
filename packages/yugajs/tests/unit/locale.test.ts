@@ -1,8 +1,9 @@
 import { bounds } from "@/addons/bounds/index.js";
+import { chronology } from "@/addons/chronology/index.js";
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 import { locales as localesAddon, registerPacks } from "@/addons/locales/index.js";
 // cspell:disable -- Month, weekday and meridiem names in other languages.
-import { type yuga as Types, yuga as base } from "@/index.js";
+import { defineAddon, type yuga as Types, yuga as base } from "@/index.js";
 import { en, locales } from "@/addons/locales/registry.js";
 import { locale as resolve } from "@/addons/locales/resolve.js";
 import { format as formatAddon } from "@/addons/format/index.js";
@@ -133,6 +134,27 @@ describe("locale", () => {
 
     expect(instance.startOf("week").date()).toBe(12);
     expect(yuga.$.localeOf(instance)).toBe(en);
+  });
+
+  it("should keep a locale object of an instance or a config to the factory it is from", () => {
+    const own = base.with(localesAddon, formatAddon, bounds);
+    const other = base.with(localesAddon, formatAddon, customParseFormat);
+    const custom = { ...en, name: "instance-only", weekStart: 3 };
+    const config = { ...en, name: "config-only", weekStart: 2 };
+
+    expect(own("2024-05-15").locale(custom).locale()).toBe("instance-only");
+    expect(own("2024-05-15", { locale: <never>config }).locale()).toBe("config-only");
+    expect(own("2024-05-15").locale("instance-only").startOf("week").format("YYYY-MM-DD")).toBe(
+      "2024-05-15"
+    );
+    expect(own.locales["instance-only"]).toBe(custom);
+    expect(own.locales["config-only"]).toBe(config);
+    // NOTE: Not registered globally, the other factories and the registry have none of them.
+    expect(other.locales["instance-only"]).toBeUndefined();
+    expect(other.locales["config-only"]).toBeUndefined();
+    expect(yuga.locales["instance-only"]).toBeUndefined();
+    expect(locales["instance-only"]).toBeUndefined();
+    expect(locales["config-only"]).toBeUndefined();
   });
 
   it("should get the locale of a factory", () => {
@@ -1548,6 +1570,101 @@ describe("yuga.locale, the word packs of a language", () => {
     expect(intl("2024-05-15").locale("de").locale()).toBe("de");
     expect(intl.locales["de"]).not.toMatchObject({ packA: "a-de" });
   });
+
+  it("should keep the packs through chronology, and tell factories with different packs apart", async () => {
+    // NOTE: An addon registers its packs in every factory it is installed in (the ones made from
+    // this one included).
+    const packed = defineAddon<undefined>((_, __, own) => {
+      registerPacks(own, "test-a", async () => ({
+        default: { de: pack("packA", "a-de"), fr: pack("packA", "a-fr") },
+      }));
+    });
+    const intl = base.with(localesAddon, bounds, chronology, localizedFormat, packed);
+
+    const german = await intl.locale("de");
+    const hebrew = german.chronology("hebrew");
+    const french = await german.locale("fr");
+
+    expect(hebrew.locales["de"]).toMatchObject({ packA: "a-de" });
+    expect(hebrew.chronology()).toBe("hebrew");
+    expect(hebrew("2024-05-15").locale()).toBe("de");
+    expect(french.locales["de"]).toMatchObject({ packA: "a-de" });
+    expect(french.locales["fr"]).toMatchObject({ packA: "a-fr" });
+    expect(german.locales["fr"]).not.toMatchObject({ packA: "a-fr" });
+    expect(await german.locale("de")).toBe(german);
+    expect(german.locale("de")).toBeInstanceOf(Promise);
+    expect(await intl.locale("fr")).not.toBe(french);
+    expect(german.tz.default("UTC").locale()).toBe("de");
+  });
+
+  it("should print the engine's text for a factory without packs, next to one with them", async () => {
+    const intl = base.with(localesAddon, bounds, formatAddon);
+
+    registerPacks(intl, "test-a", async () => ({
+      default: { fr: async () => ({ default: { months: ["pack"], weekdays: ["pack"] } }) },
+    }));
+
+    const plain = intl("2024-05-15").locale("fr").format("MMMM");
+    const loaded = (await intl.locale("fr"))("2024-05-15");
+
+    expect(plain).toBe("mai");
+    expect(loaded.format("MMMM")).toBe("mai");
+    expect(intl("2024-05-15").locale("fr").format("MMMM")).toBe(plain);
+    expect(loaded.format("MMMM")).toBe("mai");
+  });
+
+  it("should warn once per tag in development when an instance asks for locale packs its factory never loaded", async () => {
+    const intl = base.with(localesAddon, bounds, formatAddon);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    registerPacks(intl, "test-a", async () => ({ default: { "fy": pack("packA", "a-frca") } }));
+
+    try {
+      intl("2024-05-15").locale("fy");
+      intl("2024-05-16").locale("fy");
+      await vi.waitFor(() => expect(warn).toHaveBeenCalledTimes(1));
+      await (await intl.locale("fy"))("2024-05-15").locale("fy");
+      intl("2024-05-15").locale("en");
+      await Promise.resolve();
+
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(String(warn.mock.calls[0]![0])).toContain("fy");
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it("should not warn for a tag no addon has a pack for", async () => {
+    const intl = base.with(localesAddon, bounds, formatAddon);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    try {
+      intl("2024-05-15").locale("fo");
+      await new Promise((done) => setTimeout(done, 20));
+
+      expect(warn).not.toHaveBeenCalled();
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it("should make the lists of a built-in and a defined locale read-only", () => {
+    const months = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l"];
+
+    try {
+      yuga.define({ locales: { "frozen-test": { ...yuga.en, name: "frozen-test", months } } });
+
+      expect(() => {
+        (<string[]>yuga.locales["en"]!.months)[0] = "X";
+      }).toThrow(TypeError);
+      expect(() => {
+        (<string[]>yuga.locales["frozen-test"]!.months)[0] = "X";
+      }).toThrow(TypeError);
+      expect(yuga.locales["en"]!.months![0]).toBe("January");
+    } finally {
+      delete locales["frozen-test"];
+    }
+  });
 });
 
 // NOTE: Chromium builds ship without the data of some locales (Kinyarwanda's), their text is English's.
@@ -1581,9 +1698,11 @@ describe("word packs of names, templates and day periods (#444)", () => {
   // cspell:enable
 
   it("should replace the names of a locale that was built before its pack was loaded", async () => {
-    expect(intl("2024-07-04").locale("en-AU").format("MMM")).toBeTypeOf("string");
+    const own = base.with(localesAddon, formatAddon, localizedFormat, bounds);
 
-    const loaded = await intl.locale("en-AU");
+    expect(own("2024-07-04").locale("en-AU").format("MMM")).toBeTypeOf("string");
+
+    const loaded = await own.locale("en-AU");
 
     expect(loaded("2024-09-05").locale("en-AU").format("MMM")).toBe("Sept");
   });

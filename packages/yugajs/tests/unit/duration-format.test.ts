@@ -3,6 +3,7 @@ import { locales as localesAddon } from "@/addons/locales/index.js";
 import { yuga as core, type yuga as yugaType } from "@/index.js";
 import { build } from "@/addons/duration-format/build.js";
 import { durationFormat } from "@/addons/duration-format/index.js";
+import { preciseDiff } from "@/addons/precise-diff/index.js";
 import loaders from "@/addons/duration-format/packs.js";
 import { duration } from "@/addons/duration/index.js";
 import { test } from "@fast-check/vitest";
@@ -1527,5 +1528,20 @@ describe("the packs of the engine comparison (#444)", () => {
     expect(one.locales["pt-ch"]!["duration"]).toBe(
       packs["../../src/locale/duration/pt-PT.ts"]!.default.duration
     );
+  });
+});
+
+describe("a duration in a locale name that nothing registered", () => {
+  it("should format with the engine's text and not throw", () => {
+    const own = core.with(localesAddon, durationFormat, preciseDiff);
+    const start = (<yugaType.YugaClass<"locales" | "preciseDiff">>own("2024-05-15").constructor).create(
+      0,
+      "UTC",
+      "zz-unregistered"
+    );
+    const span = start.preciseDiff(start.add(90, "minute"));
+
+    expect(() => span.toLocaleString()).not.toThrow();
+    expect(typeof span.toLocaleString()).toBe("string");
   });
 });

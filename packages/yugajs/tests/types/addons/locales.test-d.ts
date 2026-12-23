@@ -15,7 +15,6 @@ export const tagged: yuga.Yuga<"locales">[] = [
   factory("2024-05-15", { locale: custom }),
   factory().locale(custom),
   factory().locale("en-custom-instance", custom),
-  factory.locale("fr")("2024-05-15"),
 ];
 export const registry: Record<string, yuga.Locale> = factory.locales;
 export const registryAlias: Record<string, yuga.Locale> = factory.Ls;
@@ -25,7 +24,7 @@ test("addons/locales types, a factory with the addon takes any tag", () => {
   expectTypeOf(factory().locale("fr")).toEqualTypeOf<yuga.Yuga<"locales">>();
   expectTypeOf(factory().locale()).toBeString();
   // A factory is immutable: a tag is a new factory with that default locale, no tag is the name.
-  expectTypeOf(factory.locale("fr")).toEqualTypeOf<yuga.Factory<"locales">>();
+  expectTypeOf(factory.locale("fr")).toEqualTypeOf<Promise<yuga.Factory<"locales">>>();
   expectTypeOf(factory.locale()).toBeString();
 });
 
@@ -38,7 +37,7 @@ test("addons/locales types, the instance and the factory locale overloads", () =
   expectTypeOf(factory().locale("fr", custom)).toEqualTypeOf<yuga.Yuga<"locales">>();
   // The factory: the name of its locale, or a new factory with the tag's.
   expectTypeOf(factory.locale()).toBeString();
-  expectTypeOf(factory.locale("en-global")).toEqualTypeOf<yuga.Factory<"locales">>();
+  expectTypeOf(factory.locale("en-global")).toEqualTypeOf<Promise<yuga.Factory<"locales">>>();
   // @ts-expect-error -- a locale name is a string.
   factory().locale(1);
   // @ts-expect-error -- the factory takes a tag only, `define` registers a locale.
@@ -68,6 +67,19 @@ test("addons/locales types, the registry, `en` and the option", () => {
   factory("2024-05-15", { locale: ["fr"] });
 });
 
+test("addons/locales types, `define` checks the ranges of the week and the year", () => {
+  factory.define({ locales: { fr: { weekStart: 6, yearStart: 7 } } });
+  factory.define({ locales: { fr: { weekStart: 0, yearStart: 1 } } });
+  // @ts-expect-error -- weekStart is 0 to 6.
+  factory.define({ locales: { fr: { weekStart: 7 } } });
+  // @ts-expect-error -- weekStart is 0 to 6.
+  factory.define({ locales: { fr: { ...custom, weekStart: -1 } } });
+  // @ts-expect-error -- yearStart is 1 to 7.
+  factory.define({ locales: { fr: { yearStart: 0 } } });
+  // @ts-expect-error -- yearStart is 1 to 7.
+  factory.define({ locales: { fr: { ...custom, yearStart: 8 } } });
+});
+
 test("addons/locales types, a factory without it has none of its members", () => {
   // @ts-expect-error -- the plain factory has no `locale()`.
   yuga().locale("fr");
@@ -75,8 +87,10 @@ test("addons/locales types, a factory without it has none of its members", () =>
   yuga().locale();
   // @ts-expect-error -- nor the factory's one.
   yuga.locale();
-  // @ts-expect-error -- `locales` is a key of `Definitions` only with the addon's types.
-  yuga.define({ locales: { fr: { weekStart: 1 } }, other: 1 });
+  // NOTE: `locales` is a key of `Definitions` once the addon's types are loaded, whatever the
+  // factory, so only a key nothing adds is an error.
+  // @ts-expect-error -- a key nothing adds is no key.
+  yuga.define({ other: 1 });
   // @ts-expect-error -- nor the registry.
   void yuga.locales;
   // @ts-expect-error -- nor its alias.
