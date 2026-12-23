@@ -2,7 +2,7 @@ import { zoneNames } from "@/addons/zone-names/index.js";
 import { get } from "@/addons/get/index.js";
 import { setters } from "@/addons/setters/index.js";
 import { bounds } from "@/addons/bounds/index.js";
-// cspell:ignore mai juin
+// cspell:ignore mai juin toukokuu toukokuuta keskiviikko perjantai
 import { chronology } from "@/addons/chronology/index.js";
 import { diff } from "@/addons/diff/index.js";
 import { iso as isoExtension } from "@/addons/iso/index.js";
@@ -1493,7 +1493,7 @@ describe("Range packs", () => {
     const loaders = (await import("@/addons/interval/packs.js")).default;
     const tags = Object.keys(loaders);
 
-    expect(tags).toHaveLength(113);
+    expect(tags).toHaveLength(116);
 
     const packs = await Promise.all(
       tags.map(async (tag) => [tag, (<yugaType.RangePack>(await loaders[tag]!()).default).range])
@@ -1569,6 +1569,15 @@ describe("Range packs", () => {
     expect(spaces(own("en", "sameDayPm", { dateStyle: "medium" }, range))).toBe("15–15 May 2024");
     expect(own("en", "sameYear", {}, range)).toBe("15/5");
     expect(own("en", "diffYear", {}, range)).toBe(own("en", "diffYear", {}));
+  });
+
+  it("should write a month and a weekday alone with `7` and `8`, without the case of a date", () => {
+    const range = { y1M4: "7 1", E4M4d1: "8 D. 6–8 D. 6" };
+
+    expect(own("fi", "sameMonth", { year: "numeric", month: "long" }, range)).toBe("toukokuu 2024");
+    expect(own("fi", "sameMonth", { weekday: "long", month: "long", day: "numeric" }, range)).toBe(
+      "keskiviikko 15. toukokuuta–perjantai 17. toukokuuta"
+    );
   });
 
   it("should write the digits and calendar of a pack's `n` and `c`", () => {

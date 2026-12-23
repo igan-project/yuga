@@ -6667,6 +6667,17 @@ describe("contains on a long counted rule, in any time zone", () => {
 });
 
 // cspell:disable
+describe("humanize lists of Tibetan and Kinyarwanda", () => {
+  it.each(["bo", "rw"])(
+    "should join the weekdays of %s with English's and as Node.js does",
+    (tag) => {
+      const rule = yuga.recurrence("DTSTART:20250106T093000Z\nRRULE:FREQ=WEEKLY;BYDAY=MO,WE");
+
+      expect(rule.locale(tag).humanize({ zone: false })).toMatch(/ and /);
+    }
+  );
+});
+
 describe("humanize digits the same in every engine", () => {
   it.each([
     ["bn", "২ দিন · 9:30 AM EST · ≥ 6 জানুয়ারি, 2025 · ১২×"],

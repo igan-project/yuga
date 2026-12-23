@@ -2,6 +2,7 @@ import { type yuga } from "yugajs";
 
 export default <yuga.RangePack>{
   range: {
+    E4M4d1: "X, D 6 1 – X, D 6 1|X, D 6 – X, D 6|X, D – X, D 6|X, D 6|~|~|~",
     ".F": "X, D 6 1 – X, D 6 1|X, D 6 – X, D 6 1|X, D – X, D 6 1",
     ".Fm":
       "X, la D-a de 6 1 je J:N:S – X, la D-a de 6 1 je J:N:S|~|~|X, la D-a de 6 1, K:N:S – K:N:S|~",

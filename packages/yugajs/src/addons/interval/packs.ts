@@ -5,6 +5,9 @@ import type { PackLoader } from "../locales/packs.js";
  * every one: the addon holds none of them, `yuga.locale.load(tag)` loads the one of the tag.
  */
 export default <Record<string, PackLoader>>{
+  hsb: () => import("../../range/hsb.js"),
+  fa: () => import("../../range/fa.js"),
+  be: () => import("../../range/be.js"),
   ak: () => import("../../range/ak.js"),
   am: () => import("../../range/am.js"),
   ar: () => import("../../range/ar.js"),

@@ -24,13 +24,17 @@ const numbers: {
 /**
  * The names of a pattern: the part of a date and the options of the formatter that writes it, `5`
  * is the short name of a month the way a date has it (with a day: CLDR's `MMM`), `X` the long name
- * of a weekday. A day period is the format's own (the one of its pattern, `at night` or `pm`).
+ * of a weekday, `7` and `8` the long names of a month and a weekday alone (the nominative case,
+ * CLDR's `LLLL` and `cccc`). A day period is the format's own (the one of its pattern, `at night`
+ * or `pm`).
  */
 const names: {
   [token: string]: [Intl.DateTimeFormatPartTypes, Intl.DateTimeFormatOptions];
 } = {
   5: ["month", { day: "numeric", month: "short" }],
   6: ["month", { day: "numeric", month: "long" }],
+  7: ["month", { year: "numeric", month: "long" }],
+  8: ["weekday", { weekday: "long" }],
   W: ["weekday", { day: "numeric", weekday: "short" }],
   X: ["weekday", { day: "numeric", weekday: "long" }],
   G: ["era", { era: "short", year: "numeric" }],
@@ -142,7 +146,12 @@ const text = (
  * value): year 0, month 1, day 2, `a` (am against pm) 3, hour 4, minute 5, and 6 when the same
  * minute.
  */
-const difference = (timeZone: string, calendar: string, start: number, end: number): number => {
+export const difference = (
+  timeZone: string,
+  calendar: string,
+  start: number,
+  end: number
+): number => {
   const first = parts(timeZone, calendar, start);
   const last = parts(timeZone, calendar, end);
   const differs = (field: string) => first[field] !== last[field];
@@ -167,7 +176,7 @@ const difference = (timeZone: string, calendar: string, start: number, end: numb
  * `short` to `long`). Nothing for options a pattern doesn't know (a time zone name, an era) or a
  * calendar that isn't the locale's own.
  */
-const keyOf = (
+export const keyOf = (
   resolved: Intl.ResolvedDateTimeFormatOptions,
   options: Intl.DateTimeFormatOptions | undefined
 ): string | undefined => {

@@ -291,22 +291,25 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
           meridiem: (hour, _minute, isLowercase) => {
             // NOTE: Apple's data (Safari on macOS) has other day periods than CLDR's for these
             // languages (Hebrew's "לפ׳", Hindi's and Urdu's "सुबह" and "صبح", no dots in Dutch,
-            // Norwegian and Greek, Pashto's "AM" and "PM"), they are the CLDR ones everywhere.
+            // Norwegian and Greek, Pashto's "AM" and "PM"), they are the CLDR ones everywhere. So
+            // are Irish English's "am" and "pm" (Chromium's data has dots).
             const lang = name.split("-")[0]!;
-            const period = (periods ??= /^(he|hi|ur)$/.test(lang)
-              ? ["AM", "PM"]
-              : lang === "ps"
-                ? ["غ.م.", "غ.و."]
-                : /^(nl|nb|no)$/.test(lang)
-                  ? ["a.m.", "p.m."]
-                  : lang === "el"
-                    ? ["π.μ.", "μ.μ."]
-                    : ((format) => [9, 15].map((at) => periodOf(format, new Date(2000, 0, 1, at))))(
-                        new Intl.DateTimeFormat(name, {
-                          hour: "numeric",
-                          hour12: true,
-                        })
-                      ))[hour < 12 ? 0 : 1]!;
+            const period = (periods ??=
+              /^(he|hi|ur)$/.test(lang) || /^en-ie$/i.test(name)
+                ? ["AM", "PM"]
+                : lang === "ps"
+                  ? ["غ.م.", "غ.و."]
+                  : /^(nl|nb|no)$/.test(lang)
+                    ? ["a.m.", "p.m."]
+                    : lang === "el"
+                      ? ["π.μ.", "μ.μ."]
+                      : ((format) =>
+                          [9, 15].map((at) => periodOf(format, new Date(2000, 0, 1, at))))(
+                          new Intl.DateTimeFormat(name, {
+                            hour: "numeric",
+                            hour12: true,
+                          })
+                        ))[hour < 12 ? 0 : 1]!;
 
             return isLowercase ? period.toLowerCase() : period.toUpperCase();
           },

@@ -1014,6 +1014,11 @@ describe("the same text in every engine (#444)", () => {
     expect(at("2024-06-15T15:00:00", "el", "a")).toBe("μ.μ.");
   });
 
+  it("should write the day periods of en-IE as am and pm, without Chromium's dots", () => {
+    expect(at("2024-06-15T09:00:00", "en-IE", "a A")).toBe("am AM");
+    expect(at("2024-06-15T15:00:00", "en-IE", "a A")).toBe("pm PM");
+  });
+
   it("should write the short weekdays of ru in lowercase and ar's as its long ones", () => {
     expect(at("2027-12-31T13:05:09", "ru", "dddd ddd dd")).toBe("пятница пт пт");
     expect(at("2027-12-31T13:05:09", "ar", "dddd ddd")).toBe("الجمعة الجمعة");
