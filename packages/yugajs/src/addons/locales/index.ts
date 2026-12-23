@@ -210,11 +210,6 @@ const pristine = new WeakSet<yuga.Locale>();
 const applied = new WeakMap<yuga.Locale, Set<object>>();
 
 /**
- * The tags asked for without their packs, probed (development only), once per process.
- */
-const warned = new Set<string>();
-
-/**
  * Whether the first tag refused at the limit was reported, once per process.
  */
 let isWarned = false;
@@ -607,6 +602,8 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
      * an addon of the factory has a pack for it the text is the engine's. Warns once per tag (never
      * throws, a failed import is silent).
      */
+    // NOTE: The tags probed in this factory, once each.
+    const warned = new Set<string>();
     const probe = async (tag: string): Promise<void> => {
       const key = tag.toLowerCase();
 
@@ -635,7 +632,7 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
       ((name?: string, options?: { preload?: readonly string[] }) => {
         if (name === undefined) return settings.l;
 
-        const l = locale(resolve, name) ?? settings.l;
+        const l = locale(resolve, name, undefined, own) ?? settings.l;
         const tags = [name, ...(options?.preload ?? [])];
 
         return Promise.all(tags.map(fetchPacks)).then((fetched) => {
