@@ -418,7 +418,7 @@ describe("customChronology", () => {
     });
 
     it("should ignore a calendar that has no monthsInYear, or an unknown id", () => {
-      for (const id of ["fiscal-incomplete", "never-registered", "", "constructor"]) {
+      for (const id of ["fiscal-incomplete", "never-registered", "", "isPrototypeOf"]) {
         const date = yuga("2024-08-12").chronology(<"fiscal-445">id);
 
         expect(date.chronology()).toBe("iso8601");

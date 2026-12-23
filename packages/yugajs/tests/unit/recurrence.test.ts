@@ -12,11 +12,12 @@ import { inputs } from "@/addons/inputs/index.js";
 import { duration as durations } from "@/addons/duration/index.js";
 import { recurrence } from "@/addons/recurrence/index.js";
 import loaders from "@/addons/recurrence/packs.js";
+import { locales as registry } from "@/addons/locales/registry.js";
 import { interval as intervalAddon } from "@/addons/interval/index.js";
 import { fc, test } from "@fast-check/vitest";
 import { toText } from "rrule-temporal/totext";
 import { RRuleTemporal } from "rrule-temporal";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { checkRatio, inspect, stubSystemZone } from "./helpers.js";
 
 declare global {
@@ -6648,8 +6649,8 @@ const weekdayIn = (tag: string, date: number) =>
   new Intl.DateTimeFormat(tag, { weekday: "long", timeZone: "UTC" }).format(
     Date.UTC(2025, 0, date)
   );
-// NOTE: The registry of locales is shared by every factory of a module, so what makes a factory
-// "bare" is the order: the tests without a pack run before the first one registers a pack.
+// NOTE: The factory the packs are registered in, and the one that reads the locales built from
+// `Intl` (the registry is shared by every factory of a module).
 const packed = core.with(recurrence);
 const bare = packed;
 type Fresh = typeof packed;
@@ -6832,12 +6833,20 @@ describe("humanize in the language packs (#491)", () => {
     "at atMinute atSecond from until count nth last toLast weekStart extraDates exceptDates and",
   ].flatMap((line) => line.split(" "));
 
-  // NOTE: First of the tests that register packs: the registry of locales is shared by every factory
-  // of the module (and a locale built again from `Intl` has no pack until one is defined).
   describe("without a pack", () => {
     const rule = "DTSTART;VALUE=DATE:20250106\nRRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE;COUNT=3";
     // NOTE: Every modern CLDR locale but English, with the ones of other scripts and `no` (Bokmal).
     const named = [...tags, "pt-br", "es-mx", "fr-ca", "de-at", "ar-sa", "zh-tw"];
+
+    // NOTE: The registry of locales is shared by every factory of the module: the tests that
+    // register packs are cleaned up after them (the registry's own, a factory's view can't delete).
+    beforeAll(() => {
+      for (const tag of tags) delete registry[tag.toLowerCase()];
+    });
+
+    afterAll(() => {
+      for (const tag of named) delete registry[tag.toLowerCase()];
+    });
 
     // NOTE: CLDR's pairs of Malayalam, Tajik and Yoruba aren't the older engines' (`Intl.ListFormat`).
     for (const tag of named.filter((name) => !/^(ml|tg|yo)\b/.test(name))) {
@@ -6949,18 +6958,23 @@ describe("humanize in the language packs (#491)", () => {
       const own = packed;
       const read = (tag: string) => readPackRule(rule, tag, own);
 
-      expect(read("fr-CA")).toContain(" · ");
-      await own.locale.load("fr-CA");
-      expect(read("fr-CA")).toBe("toutes les 2 semaines le lundi et mercredi 3 fois");
-      expect(read("fr")).toBe(read("fr-CA"));
-      // NOTE: Traditional Chinese for Taiwan, English and a language with no pack load nothing.
-      await own.locale.load("zh-TW");
-      await own.locale.load("en-GB");
-      await own.locale.load("fo");
-      expect(read("zh-TW")).not.toContain(" · ");
-      expect(read("zh-TW")).toBe(read("zh-Hant"));
-      expect(read("en-GB")).toBe("every 2 weeks on Monday and Wednesday for 3 times");
-      expect(read("fo") === read("en") || read("fo").includes(" · ")).toBe(true);
+      try {
+        expect(read("fr-CA")).toContain(" · ");
+        await own.locale.load("fr-CA");
+        expect(read("fr-CA")).toBe("toutes les 2 semaines le lundi et mercredi 3 fois");
+        expect(read("fr")).toBe(read("fr-CA"));
+        // NOTE: Traditional Chinese for Taiwan, English and a language with no pack load nothing.
+        await own.locale.load("zh-TW");
+        await own.locale.load("en-GB");
+        await own.locale.load("fo");
+        expect(read("zh-TW")).not.toContain(" · ");
+        expect(read("zh-TW")).toBe(read("zh-Hant"));
+        expect(read("en-GB")).toBe("every 2 weeks on Monday and Wednesday for 3 times");
+        expect(read("fo") === read("en") || read("fo").includes(" · ")).toBe(true);
+      } finally {
+        for (const name of ["fr-ca", "fr", "zh-tw", "zh-hant", "en-gb", "fo"])
+          delete registry[name];
+      }
     });
 
     it("should change only the locale of a pack that is loaded", async () => {
@@ -6970,12 +6984,20 @@ describe("humanize in the language packs (#491)", () => {
 
       own.define({ locales: { fr: <never>await packOf("fr") } });
 
-      expect(read("fr")).toBe("toutes les 2 semaines le lundi et mercredi 3 fois");
-      expect(read("fr")).not.toContain(" · ");
-      expect({ de: read("de"), es: read("es"), en: read("en") }).toEqual(before);
-      expect(before.de).toContain(" · ");
-      expect(before.en).toBe("every 2 weeks on Monday and Wednesday for 3 times");
+      try {
+        expect(read("fr")).toBe("toutes les 2 semaines le lundi et mercredi 3 fois");
+        expect(read("fr")).not.toContain(" · ");
+        expect({ de: read("de"), es: read("es"), en: read("en") }).toEqual(before);
+        expect(before.de).toContain(" · ");
+        expect(before.en).toBe("every 2 weeks on Monday and Wednesday for 3 times");
+      } finally {
+        delete registry["fr"];
+      }
     });
+  });
+
+  afterAll(() => {
+    for (const tag of tags) delete registry[tag.toLowerCase()];
   });
 
   it("should keep English's words as they were, built in", () => {

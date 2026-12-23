@@ -4,6 +4,7 @@ import { locales as localesAddon } from "@/addons/locales/index.js";
 // cspell:ignore Januar
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 import { localizedFormat } from "@/addons/localized-format/index.js";
+import { locales as registry } from "@/addons/locales/registry.js";
 import { yuga as base } from "@/index.js";
 import { localeData } from "@/addons/locale-data/index.js";
 import dayjs from "dayjs";
@@ -35,20 +36,21 @@ const date = "2024-05-15T10:20:30";
 /**
  * The registered locales of both libraries, set back after each test: `updateLocale` replaces
  * yugajs's (a new object, registered for every factory), and changes Day.js's in place. A locale
- * built out of `Intl` during a test stays, it is the same the next test builds.
+ * built out of `Intl` during a test is deleted, the next test builds it again. yugajs's are the
+ * registry's own (what `yuga.locales` shows, read-only).
  */
-let registered: { yuga: typeof yuga.locales; dayjs: typeof dayjs.Ls };
+let registered: { yuga: typeof registry; dayjs: typeof dayjs.Ls };
 
 beforeEach(() => {
   registered = {
-    yuga: { ...yuga.locales },
+    yuga: { ...registry },
     dayjs: Object.fromEntries(Object.entries(dayjs.Ls).map(([name, data]) => [name, { ...data }])),
   };
 });
 
 afterEach(() => {
-  for (const [name, locale] of Object.entries(registered.yuga))
-    if (yuga.locales[name] !== locale) yuga.define({ locales: { [name]: <never>locale } });
+  for (const name of Object.keys(registry)) if (!(name in registered.yuga)) delete registry[name];
+  Object.assign(registry, registered.yuga);
 
   for (const name of Object.keys(dayjs.Ls)) if (!(name in registered.dayjs)) delete dayjs.Ls[name];
   Object.assign(dayjs.Ls, registered.dayjs);
