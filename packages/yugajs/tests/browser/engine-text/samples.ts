@@ -12,6 +12,7 @@ import { localizedFormat } from "@/addons/localized-format/index.js";
 import { recurrence } from "@/addons/recurrence/index.js";
 import { relativeTime } from "@/addons/relative-time/index.js";
 import { yuga as core } from "@/index.js";
+import { chainOf } from "@/shared/locale-chain.js";
 
 const yuga = core.with(
   format,
@@ -333,6 +334,20 @@ const grids: Record<Api, (tag: string) => Entry[]> = {
 export const sample = (api: Api, tag: string): Entry[] => grids[api](tag);
 
 /**
+ * The locale the engine's own `Intl` writes a tag in: the tag, or the nearest CLDR ancestor the
+ * engine has data of when it hasn't the tag's (an older ICU writes `en-FR` in the language's text,
+ * `en-150` is the nearest data), the tag itself for one the engine has no data of at all.
+ */
+const engineTag = (tag: string): string =>
+  Intl.DateTimeFormat.supportedLocalesOf(tag).length === 0
+    ? tag
+    : ([tag, ...chainOf(tag)].find(
+        (name) =>
+          new Intl.DateTimeFormat(name).resolvedOptions().locale.toLowerCase() ===
+          name.toLowerCase()
+      ) ?? tag);
+
+/**
  * What `formatRange` writes for the options the range packs leave to the engine (a time zone name,
  * an era, a day period, fractional seconds, an hour cycle with a style, a numbering system, a
  * calendar other than the Gregorian), and what the engine's own `Intl` writes for the same dates:
@@ -344,7 +359,7 @@ export const engineRanges = (tag: string): [label: string, text: string, native:
       `${name} ${label}`,
       text(() => yuga.interval(yuga.utc(start), yuga.utc(end)).locale(tag).formatRange(options)),
       text(() =>
-        new Intl.DateTimeFormat(tag, { ...options, timeZone: "UTC" }).formatRange(
+        new Intl.DateTimeFormat(engineTag(tag), { ...options, timeZone: "UTC" }).formatRange(
           Date.parse(start),
           Date.parse(end)
         )

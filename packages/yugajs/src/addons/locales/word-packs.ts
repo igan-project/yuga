@@ -22,9 +22,11 @@ export default <Record<string, PackLoader>>{
   "en-DK": () => import("../../locale/words/en-DK.js"),
   "en-FI": () => import("../../locale/words/en-FI.js"),
   "en-ID": () => import("../../locale/words/en-ID.js"),
+  "en-GS": () => import("../../locale/words/en-GS.js"),
   "en-IE": () => import("../../locale/words/en-IE.js"),
   "en-IL": () => import("../../locale/words/en-IL.js"),
   "en-IN": () => import("../../locale/words/en-IN.js"),
+  "en-JP": () => import("../../locale/words/en-JP.js"),
   "en-NZ": () => import("../../locale/words/en-NZ.js"),
   "en-SE": () => import("../../locale/words/en-SE.js"),
   "en-SG": () => import("../../locale/words/en-SG.js"),
@@ -81,5 +83,6 @@ export default <Record<string, PackLoader>>{
   yo: () => import("../../locale/words/yo.js"),
   "yo-BJ": () => import("../../locale/words/yo-BJ.js"),
   "yue-Hans": () => import("../../locale/words/yue-Hans.js"),
+  "yue-Hant-CN": () => import("../../locale/words/yue-Hant-CN.js"),
   "zh-Hant-CN": () => import("../../locale/words/zh-Hant-CN.js"),
 };
