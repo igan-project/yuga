@@ -220,7 +220,7 @@ const packOptions: Record<string, Intl.DateTimeFormatOptions> = {
 // NOTE: The options the range packs leave to the engine (the text is its own, not CLDR's pattern): a
 // time zone name, an era, a day period, fractional seconds, an hour cycle with a style, a numbering
 // system and a calendar other than the Gregorian.
-export const engineOptions: Record<string, Intl.DateTimeFormatOptions> = {
+const engineOptions: Record<string, Intl.DateTimeFormatOptions> = {
   "zone name": { hour: "numeric", minute: "numeric", timeZoneName: "short" },
   era: { era: "short", year: "numeric", month: "short" },
   "day period": { hour: "numeric", dayPeriod: "long" },
