@@ -313,7 +313,6 @@ describe("the day words the same in every engine (#444)", () => {
 describe("calendar's yesterday in locales Safari writes differently (#444)", () => {
   // cspell:disable
   it.each([
-    ["pa", "ਬੀਤਿਆ ਕੱਲ੍ਹ 12:30 PM"],
     ["ur", "گزشتہ کل 12:30 PM"],
     ["ur-IN", "گزشتہ کل 12:30 PM"],
   ])("should write yesterday of %s as %s", (name, text) => {

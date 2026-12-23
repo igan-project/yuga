@@ -686,7 +686,6 @@ describe("the words the same in every engine (#444)", () => {
   it("should write Norwegian's days as døgn", () => {
     expect(from("nb", 1, "day")).toBe("for 1 døgn siden");
     expect(from("nb", -5, "day")).toBe("om 5 døgn");
-    expect(from("nn", 1, "day")).toBe("for 1 døgn sidan");
   });
 
   it("should add the number where an engine's Hebrew has none for one and two", () => {

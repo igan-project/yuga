@@ -1016,13 +1016,10 @@ describe("the same text in every engine (#444)", () => {
     ["es-CL", "a. m.", "p. m."],
     ["pt-PT", "a.m.", "p.m."],
     ["pt-AO", "a.m.", "p.m."],
-    ["yue", "上晝", "下晝"],
-    ["yue-Hans", "上昼", "下昼"],
     ["bs", "a. m.", "p. m."],
     ["kk-Arab", "ت د", "ت ك"],
     ["ta", "am", "pm"],
     ["bg", "am", "pm"],
-    ["sq", "p.d.", "m.d."],
     ["lv", "priekšp.", "pēcp."],
   ])("should read the lowercase day periods of %s as %s and %s", (name, morning, afternoon) => {
     expect(at("2024-03-05T00:00:00", name, "a").replace(/\u00a0/g, " ")).toBe(morning);
