@@ -121,7 +121,7 @@ const inOlder = <T>(known: string[], run: () => T): T => {
   const original = Intl.DateTimeFormat;
 
   class Older {
-    static supportedLocalesOf = original.supportedLocalesOf;
+    static supportedLocalesOf = (tag: string): string[] => [tag];
     constructor(private readonly tag: string) {}
     resolvedOptions() {
       const [name = ""] = this.tag.split("-u-");
