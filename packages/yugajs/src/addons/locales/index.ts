@@ -1,7 +1,7 @@
 import { defineAddon, type yuga, type Addon } from "yugajs";
 import { isYuga } from "../../internal.js";
 import type { Settings } from "../../utils.js";
-import { packs } from "./packs.js";
+import { packs, registerPacks } from "./packs.js";
 import { en, lazy, locales as registry } from "./registry.js";
 import { hasIntlData, locale } from "./resolve.js";
 
@@ -72,12 +72,12 @@ declare module "yugajs" {
               isLocal: true
             ): string | null;
             /**
-             * Loads the packs of a language for the addons that have them (`yugajs/recurrence/*` of
-             * `recurrence`, a rule's `humanize()`, and `yugajs/range/*` of `interval`, the text of
-             * `formatRange()` that Safari writes differently), as chunks of their own that a
-             * bundler splits out, and merges each over the locale of the tag
-             * (`yuga.locale("fr-CA")` has the French pack after `await yuga.locale.load("fr-CA")`)
-             * and over the locale of the pack's language (`fr`).
+             * Loads the packs of a language for the addons that have them
+             * (`yugajs/locale/recurrence/*` of `recurrence`, a rule's `humanize()`, and
+             * `yugajs/locale/range/*` of `interval`, the text of `formatRange()` that Safari writes
+             * differently), as chunks of their own that a bundler splits out, and merges each over
+             * the locale of the tag (`yuga.locale("fr-CA")` has the French pack after `await
+             * yuga.locale.load("fr-CA")`) and over the locale of the pack's language (`fr`).
              *
              * The pack is looked up by the tag itself (`en-GB`), then by BCP 47 truncation of the
              * tag with its likely script and region added (`zh-TW` is `zh-Hant-TW`, then `zh-Hant`,
@@ -159,6 +159,18 @@ type Tag = Intl.Locale & { getWeekInfo(): { firstDay: number } };
  * `en`). The tags rather than a count, so a locale deleted from `locales` can be built again.
  */
 const built = new Set<string>();
+
+/**
+ * The locales built out of `Intl` that nothing was merged over: a word pack replaces their names
+ * (what the engine writes), it only fills in the ones that have anything of their own.
+ */
+const pristine = new WeakSet<yuga.Locale>();
+
+/**
+ * The packs merged over a locale by `yuga.locale.load`, so a second load of the same packs leaves
+ * it as it is.
+ */
+const applied = new WeakMap<yuga.Locale, Set<object>>();
 
 /**
  * Whether the first tag refused at the limit was reported, once per process.
@@ -350,7 +362,7 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
 
       built.add(name);
 
-      return Object.defineProperties(
+      const own = Object.defineProperties(
         <yuga.Locale>{
           name,
           meridiem: (hour, _minute, isLowercase) => {
@@ -370,6 +382,10 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
         },
         getters
       );
+
+      pristine.add(own);
+
+      return own;
     };
 
     const resolve: yuga.Utils<"locales">["resolveLocale"] = (key, object) => {
@@ -438,6 +454,8 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
 
     // NOTE: Each addon's pack of the tag (found by truncating its likely script and region, `fr-CA` is `fr-Latn-CA`,
     // `fr-Latn`, `fr`), loaded together, then merged over the tag's locale and the pack's own.
+    // NOTE: The word packs (names, templates, day periods and relative words), loaded with the packs of the other addons.
+    registerPacks("words", () => import("./word-packs.js"));
     factory.locale.load = async (tag) => {
       const names: string[] = [];
 
@@ -482,18 +500,43 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
         })
       );
 
-      // NOTE: What a locale registered with an object already has isn't replaced, the pack only
-      // fills in: the user's own `recurrence` stays.
-      for (const [name, pack] of found.filter((own) => own !== undefined))
-        for (const key of [tag, name]) {
-          const own = resolve(key.toLowerCase())?.[1];
-          const missing = Object.fromEntries(
-            Object.entries(pack).filter(([part]) => !own || !Object.hasOwn(own, part))
-          );
+      // NOTE: The packs of a key (the tag and the pack's language) are applied together, a word pack
+      // replaces the names of a locale built out of `Intl`. What a locale registered with an object
+      // already has isn't replaced, the pack only fills in: the user's own `recurrence` stays.
+      const byKey: Record<string, object[]> = {};
 
-          // NOTE: A locale that has all of the pack is left as it is.
-          if (Object.keys(missing).length) locale(resolve, key, <yuga.Locale>missing);
+      for (const [name, pack] of found.filter((own) => own !== undefined))
+        for (const key of [tag, name]) (byKey[key] ??= []).push(pack);
+
+      for (const [key, list] of Object.entries(byKey)) {
+        const own = resolve(key.toLowerCase())?.[1];
+        const done = own && applied.get(own);
+
+        // NOTE: A locale that has all of the packs is left as it is.
+        if (done && list.every((pack) => done.has(pack))) continue;
+
+        const missing: yuga.WordsPack = Object.fromEntries(
+          Object.entries<yuga.WordsPack[keyof yuga.WordsPack]>(Object.assign({}, ...list)).filter(
+            ([part]) =>
+              // NOTE: The hour cycle and the digits of a tag (`-u-hc-h12`, `-u-nu-arab`) are the engine's:
+              // the templates and names of a pack are written for the ones of the language.
+              (!(key === tag && /-u-(?:[a-z0-9]+-)*?(?:hc|nu)-/i.test(tag)) ||
+                !/^\$?(?:months|weekdays|formats|meridiem)/.test(part)) &&
+              (!own || pristine.has(own) || !Object.hasOwn(own, part))
+          )
+        );
+
+        // NOTE: A tag the engine has no data for (Chromium's `yo-BJ`) has no locale to merge over.
+        if (own && Object.keys(missing).length) {
+          locale(resolve, key, <yuga.Locale>(<object>missing));
+
+          // NOTE: Only packs changed the copy, so the packs of another tag can still replace its names.
+          const packed = resolve(key.toLowerCase())![1];
+
+          applied.set(packed, new Set([...(done ?? []), ...list]));
+          if (pristine.has(own)) pristine.add(packed);
         }
+      }
     };
     factory.locales = factory.Ls = registry;
     factory.en = en;

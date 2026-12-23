@@ -1,4 +1,4 @@
-// NOTE: Makes the range packs (`src/range/*.ts`) out of the probes of the engines (`probe.ts`): the
+// NOTE: Makes the range packs (`src/locale/range/*.ts`) out of the probes of the engines (`probe.ts`): the
 // patterns of CLDR (what Node.js writes, its ICU) for every range, as the characters of
 // `src/addons/interval/range.ts`, and for each locale the patterns and names where an engine writes
 // something else. The text of Firefox, Chromium and both WebKits is made the text of Node.js.
@@ -638,10 +638,10 @@ export const hasThinSpaces = (
 };
 
 /**
- * The text of the files of `src/range`, by the file name: a pack as `{ range: { key: value } }`,
- * the patterns of a style as the choices by the place the dates differ the most (a pattern the same
- * as the one before it is `~`, the empty ones last are left out). It isn't formatted: the formatter
- * of the repository does that.
+ * The text of the files of `src/locale/range`, by the file name: a pack as `{ range: { key: value }
+ * }`, the patterns of a style as the choices by the place the dates differ the most (a pattern the
+ * same as the one before it is `~`, the empty ones last are left out). It isn't formatted: the
+ * formatter of the repository does that.
  */
 export const generate = (
   probes: Probes,
@@ -710,7 +710,7 @@ export const generate = (
   const loaders = `import type { PackLoader } from "../locales/packs.js";
 
 /**
- * The range packs of \`yugajs/range/*\`, each a literal \`import()\` so that a bundler makes a chunk of
+ * The range packs of \`yugajs/locale/range/*\`, each a literal \`import()\` so that a bundler makes a chunk of
  * every one: the addon holds none of them, \`yuga.locale.load(tag)\` loads the one of the tag. Made by
  * \`scripts/range-packs.ts\`, do not edit it.
  */
@@ -720,7 +720,7 @@ ${Object.keys(files)
   .toSorted((a, b) => (a < b ? -1 : 1))
   .map(
     (tag) =>
-      `  ${/^[a-z]+$/.test(tag) ? tag : JSON.stringify(tag)}: () => import("../../range/${tag}.js"),`
+      `  ${/^[a-z]+$/.test(tag) ? tag : JSON.stringify(tag)}: () => import("../../locale/range/${tag}.js"),`
   )
   .join("\n")}
 };

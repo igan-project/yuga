@@ -86,22 +86,24 @@ const sizeOf = (path: string) => brotliCompressSync(readFileSync(join(output, pa
 
 describe("Packs of duration", () => {
   // NOTE: The builder every pack imports (once, a pack is its words) is a chunk of the build, not an
-  // entry: `yugajs/duration/<tag>` is a pack and nothing else.
+  // entry: `yugajs/locale/duration/<tag>` is a pack and nothing else.
   it("should have the builder within its budget, a chunk and no path of the package", () => {
-    const chunk = /from"\.\.\/([^"]+\.js)"/.exec(
-      readFileSync(join(output, "duration", "de.js"), "utf8")
+    const chunk = /from"(?:\.\.\/)+([^"]+\.js)"/.exec(
+      readFileSync(join(output, "locale", "duration", "de.js"), "utf8")
     )![1]!;
 
     expect(sizeOf(chunk)).toBeLessThanOrEqual(710);
-    expect(readdirSync(join(output, "duration")).filter((file) => file.startsWith("_"))).toEqual(
-      []
-    );
+    expect(
+      readdirSync(join(output, "locale", "duration")).filter((file) => file.startsWith("_"))
+    ).toEqual([]);
   });
 
   // NOTE: The largest are Hebrew's (he 345 B) and Canadian French's (fr-CA 285 B).
   it("should have no pack over its budget", () => {
-    const packs = readdirSync(join(output, "duration")).filter((file) => file.endsWith(".js"));
-    const sizes = packs.map((file) => [file, sizeOf(`duration/${file}`)]);
+    const packs = readdirSync(join(output, "locale", "duration")).filter((file) =>
+      file.endsWith(".js")
+    );
+    const sizes = packs.map((file) => [file, sizeOf(`locale/duration/${file}`)]);
 
     expect(packs.length).toBeGreaterThan(60);
     expect(sizes.filter(([, size]) => size! > 350)).toEqual([]);
@@ -114,13 +116,15 @@ describe("Word packs of recurrence", () => {
   const packBudget = 800;
 
   it("should have a pack for each language, none over its budget", () => {
-    const packs = readdirSync(join(output, "recurrence")).filter((file) => file.endsWith(".js"));
+    const packs = readdirSync(join(output, "locale", "recurrence")).filter((file) =>
+      file.endsWith(".js")
+    );
 
     expect(packs).toHaveLength(99);
 
     const sizes = packs.map((file) => [
       file,
-      brotliCompressSync(readFileSync(join(output, "recurrence", file))).length,
+      brotliCompressSync(readFileSync(join(output, "locale", "recurrence", file))).length,
     ]);
 
     expect(sizes.filter(([, size]) => size! > packBudget)).toEqual([]);
@@ -157,11 +161,13 @@ describe("Range packs of interval", () => {
   const packBudget = 750;
 
   it("should have a pack for each language that needs one, none over its budget", () => {
-    const packs = readdirSync(join(output, "range")).filter((file) => file.endsWith(".js"));
+    const packs = readdirSync(join(output, "locale", "range")).filter((file) =>
+      file.endsWith(".js")
+    );
 
     expect(packs).toHaveLength(149);
 
-    const sizes = packs.map((file) => [file, sizeOf(`range/${file}`)]);
+    const sizes = packs.map((file) => [file, sizeOf(`locale/range/${file}`)]);
 
     expect(sizes.filter(([, size]) => size! > packBudget)).toEqual([]);
     // NOTE: All of them, 41.5 kB: an app pays for the ones it imports.
