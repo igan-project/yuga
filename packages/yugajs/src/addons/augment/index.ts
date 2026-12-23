@@ -8,7 +8,10 @@ declare module "yugajs" {
      * A function of `yuga.augment`: it gets the class and the factory it changes (core's, then each
      * factory's). A type error for an addon (the brand of `Addon` is `never` here).
      */
-    export type Augmenter = ((yugaClass: yuga.YugaClass, yugaFactory: yuga.Factory) => void) & {
+    export type Augmenter = ((
+      yugaClass: yuga.YugaClass,
+      yugaFactory: yuga.Factory,
+    ) => void) & {
       readonly $addon?: never;
     };
 
@@ -17,9 +20,11 @@ declare module "yugajs" {
      */
     export interface AugmentOptions {
       /**
-       * `false` turns off the warning the first call logs in development.
+       * Development warnings: `true` silences every key of the call, a list silences only the keys
+       * in it, `false` or absent warns for all. It doesn't silence the warning of a key already
+       * applied with a different function.
        */
-      warn?: boolean;
+      quiet?: boolean | readonly string[];
     }
 
     /**
@@ -47,35 +52,44 @@ declare module "yugajs" {
            *   core has none.
            * - Only factories made after the addon was installed (`with(augment)`, anywhere in the
            *   program) are reached: one made before it is not tracked, so install it first. In
-           *   development, the first call that doesn't pass `{ warn: false }` logs one warning when
-           *   such factories exist.
+           *   development, the first call with a key that isn't quiet logs one warning, listing the
+           *   keys, when such factories exist.
            * - Statics set on a factory's class and what a function does after an `await` aren't
            *   applied to the factories (the first lands on core's class only, the second on the
            *   class that call got, uncleaned): keep a function synchronous.
            * - A factory a function creates (`f.with(...)`) doesn't get that function, so it ends.
-           * - A last argument that isn't a function is the options, see `AugmentOptions`.
+           * - The functions run in the key order of the object, each under its key (an ordinary
+           *   string). The key is what makes a call repeatable: a later call with a key already
+           *   applied with the same function does nothing, with a different function it is skipped
+           *   (reload to apply the new one, or use another key) and, in development, warns whatever
+           *   `quiet` says.
+           * - `quiet: true` silences the development warnings of every key of the call, `quiet:
+           *   ["fix-2551"]` only the keys listed, `false` or no options warns for all.
            * - Addons can't be passed (a type error, and at runtime they're skipped): install them
            *   with `with`.
            * - A function that throws reaches the caller (of `augment`, or of the `with` that made the
            *   factory), like a callback of `Array.prototype.map`.
-           * - In development (`process.env.NODE_ENV` isn't `"production"`) the first call that
-           *   doesn't pass `{ warn: false }` logs one warning, an escape hatch.
+           * - In development (`process.env.NODE_ENV` isn't `"production"`) each key that isn't quiet
+           *   logs one warning when it is applied, naming the key: an escape hatch.
            * - New methods need types: declare them on `yuga.YugaMembers` (instance methods) or
            *   `yuga.FactoryMembers` (members of the factory) with `declare module "yugajs"`.
            *   Replacing an existing method needs none.
            *
            * @example
            *   yuga.augment(
-           *     (Class) => {
-           *       Class.prototype.isWeekend = function () {
-           *         return this.day() % 6 === 0;
-           *       };
+           *     {
+           *       "is-weekend": (Class) => {
+           *         Class.prototype.isWeekend = function () {
+           *           return this.day() % 6 === 0;
+           *         };
+           *       },
            *     },
-           *     { warn: false }
+           *     { quiet: true }
            *   );
            */
           augment(
-            ...args: [Augmenter, ...Augmenter[]] | [Augmenter, ...Augmenter[], AugmentOptions]
+            augmenters: Record<string, Augmenter>,
+            options?: AugmentOptions,
           ): void;
         };
       };
@@ -83,14 +97,16 @@ declare module "yugajs" {
   }
 }
 
-// NOTE: Whether the escape hatch warning was logged already, once per process.
-let isAugmentWarned = false;
 // NOTE: Whether the warning of factories made before the addon was logged already.
 let isEarlyWarned = false;
 
 type Class = typeof Yuga;
 
 interface Entry {
+  /**
+   * The key the function was applied under.
+   */
+  readonly key: string;
   readonly fn: (yugaClass: Class, yugaFactory: yuga.Factory) => void;
   /**
    * While it runs, a factory it creates doesn't get it, so it ends.
@@ -158,81 +174,96 @@ const register = (Child: Class) => {
  * NOTE: Without it a factory has no `augment` and core keeps no registry of factories, install
  * addons with `with`.
  */
-export const augment: Addon<undefined, "augment"> = defineAddon<undefined, "augment">(
-  (_, Class, factory) => {
-    // NOTE: A factory made by `with` is a subclass of core's own class, whichever factory it is
-    // installed on, and core's class holds the root factory.
-    const core = <Class>Object.getPrototypeOf(Class);
+export const augment: Addon<undefined, "augment"> = defineAddon<
+  undefined,
+  "augment"
+>((_, Class, factory) => {
+  // NOTE: A factory made by `with` is a subclass of core's own class, whichever factory it is
+  // installed on, and core's class holds the root factory.
+  const core = <Class>Object.getPrototypeOf(Class);
 
-    onFactory.f = register;
+  onFactory.f = register;
 
-    factory.augment = (...args: (yuga.Augmenter | yuga.AugmentOptions)[]): void => {
-      // NOTE: Development only: `process.env.NODE_ENV` is written the way
-      // bundlers replace it (the same as `fromIntl`'s warning), a runtime without `process` has no
-      // warning, and a production bundle has no code of any warning left. `warn` is taken apart so
-      // the bundle has no `console.` call.
-      try {
-        const last = args[args.length - 1];
-        const shouldWarn =
-          (typeof last === "function" ? undefined : <yuga.AugmentOptions | null>last)?.warn !==
-          false;
+  factory.augment = (
+    augmenters: Record<string, yuga.Augmenter>,
+    options?: yuga.AugmentOptions,
+  ): void => {
+    // NOTE: A non-object is ignored.
+    if (typeof augmenters !== "object" || !augmenters) return;
 
-        if (
-          // @ts-expect-error `noPropertyAccessFromIndexSignature` asks for one.
-          process.env.NODE_ENV !== "production" &&
-          !isAugmentWarned &&
-          shouldWarn
-        ) {
-          const { warn } = console;
+    // NOTE: What an addon wraps through `previous` is core's method as it is now, so the
+    // outermost method of each class is the one a function changes, once.
+    for (const name of Object.getOwnPropertyNames(core.prototype)) {
+      const { value } = Object.getOwnPropertyDescriptor(core.prototype, name)!;
 
-          isAugmentWarned = true;
+      if (typeof value === "function" && name !== "constructor")
+        coreMethods[name] ??= { f: value };
+    }
+
+    // NOTE: Plain data for the development warnings below, the factories made before are counted
+    // before a function can make more.
+    const early = onFactory.n;
+    const added: string[] = [];
+    const conflicts: string[] = [];
+
+    for (const key of Object.keys(augmenters)) {
+      const fn = augmenters[key];
+
+      // NOTE: An addon is skipped, `defineAddon` made it for `with`.
+      if (typeof fn !== "function" || defined.has(fn)) continue;
+
+      const applied = entries.find((e) => e.key === key);
+
+      if (applied) {
+        // NOTE: The same function again is silent, another one is skipped and reported.
+        if (applied.fn !== fn) conflicts.push(key);
+
+        continue;
+      }
+
+      const entry: Entry = { key, fn: <Entry["fn"]>fn, isRunning: false };
+
+      added.push(key);
+      entries.push(entry);
+      run(core, entry, true);
+
+      // NOTE: A snapshot, a function that makes factories doesn't make this loop longer. Pruned
+      // first: `deref` keeps a class alive for the rest of the job, so the ones left are there.
+      prune();
+
+      for (const ref of refs.slice()) run(ref.deref()!, entry, false);
+    }
+
+    // NOTE: Development only: `process.env.NODE_ENV` is written the way
+    // bundlers replace it (the same as `fromIntl`'s warning), a runtime without `process` has no
+    // warning, and a production bundle has no code of any warning left. `warn` is taken apart so
+    // the bundle has no `console.` call.
+    try {
+      // @ts-expect-error `noPropertyAccessFromIndexSignature` asks for one.
+      if (process.env.NODE_ENV !== "production") {
+        const { warn } = console;
+        const quiet = options?.quiet;
+        const loud = added.filter((key) =>
+          Array.isArray(quiet) ? !quiet.includes(key) : quiet !== true,
+        );
+
+        for (const key of conflicts)
           warn(
-            "yugajs: `augment` is an escape hatch that changes every factory, install addons with `with`."
+            `yuga.augment "${key}" is already applied with a different function; it was skipped (reload to apply the new one, or use another key)`,
           );
-        }
 
-        if (
-          // @ts-expect-error `noPropertyAccessFromIndexSignature` asks for one.
-          process.env.NODE_ENV !== "production" &&
-          !isEarlyWarned &&
-          shouldWarn &&
-          onFactory.n
-        ) {
-          const { warn } = console;
+        for (const key of loud)
+          warn(
+            `yuga.augment "${key}": an escape hatch that changes every factory, install addons with \`with\`.`,
+          );
 
+        if (!isEarlyWarned && early && loud.length) {
           isEarlyWarned = true;
           warn(
-            `yugajs: ${onFactory.n} factor${onFactory.n === 1 ? "y was" : "ies were"} made before \`augment\` was installed, it isn't reached, install \`augment\` before building other factories.`
+            `yuga.augment ${loud.map((key) => `"${key}"`).join(", ")}: ${early} factor${early === 1 ? "y was" : "ies were"} made before \`augment\` was installed, it isn't reached, install \`augment\` before building other factories.`,
           );
         }
-      } catch {}
-
-      // NOTE: What an addon wraps through `previous` is core's method as it is now, so the
-      // outermost method of each class is the one a function changes, once.
-      for (const name of Object.getOwnPropertyNames(core.prototype)) {
-        const { value } = Object.getOwnPropertyDescriptor(core.prototype, name)!;
-
-        if (typeof value === "function" && name !== "constructor")
-          coreMethods[name] ??= { f: value };
       }
-
-      for (const fn of args) {
-        // NOTE: An addon is skipped, `defineAddon` made it for `with`. The same function twice
-        // runs once.
-        if (typeof fn !== "function" || defined.has(fn) || entries.some((e) => e.fn === fn))
-          continue;
-
-        const entry: Entry = { fn: <Entry["fn"]>fn, isRunning: false };
-
-        entries.push(entry);
-        run(core, entry, true);
-
-        // NOTE: A snapshot, a function that makes factories doesn't make this loop longer. Pruned
-        // first: `deref` keeps a class alive for the rest of the job, so the ones left are there.
-        prune();
-
-        for (const ref of refs.slice()) run(ref.deref()!, entry, false);
-      }
-    };
-  }
-);
+    } catch {}
+  };
+});

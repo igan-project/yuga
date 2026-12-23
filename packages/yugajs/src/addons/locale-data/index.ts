@@ -92,8 +92,8 @@ declare module "yugajs" {
           monthsShort(): string[];
 
           /**
-           * The weekday names of the factory's locale, Sunday first, or starting on the locale's first
-           * day of the week with `localeOrder`.
+           * The weekday names of the factory's locale, Sunday first, or starting on the locale's
+           * first day of the week with `localeOrder`.
            */
           weekdays(localeOrder?: boolean): string[];
 

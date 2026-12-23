@@ -20,9 +20,9 @@ import {
 import { valueOfAdd } from "./manipulate.js";
 
 /**
- * The settings of a factory, copied from its parent when it's made and never changed after that: the
- * locale new instances use (`l`) and the time zone of those that don't set one (`z`, `undefined` is
- * the system's).
+ * The settings of a factory, copied from its parent when it's made and never changed after that:
+ * the locale new instances use (`l`) and the time zone of those that don't set one (`z`,
+ * `undefined` is the system's).
  */
 export interface Settings {
   l: string;
@@ -45,7 +45,7 @@ export interface Patch {
  * current.
  */
 export const defaultZone = (settings: Settings, zone: string | null): string | null =>
-  zone === null ? zone : (zoneIdOf(zone) || settings.z) ?? null;
+  zone === null ? zone : ((zoneIdOf(zone) || settings.z) ?? null);
 
 /**
  * The ISO 8601 shapes core reads as wall-clock values: `YYYY[-MM[-DD]]`, optionally with a time

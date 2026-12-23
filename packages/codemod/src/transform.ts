@@ -1013,7 +1013,12 @@ export default function transform(
   // (`yuga.locale("fr")`, `yuga.tz.default(zone)`), and a statement that drops it does nothing.
   // The registration of a locale object is `yuga.define`.
   if (root$ !== undefined) {
-    const names = new Set<string>(root.find(j.Identifier).nodes().map((node: Node) => node.name));
+    const names = new Set<string>(
+      root
+        .find(j.Identifier)
+        .nodes()
+        .map((node: Node) => node.name)
+    );
     const fresh = (base: string): string => {
       let name = base;
       for (let at = 2; names.has(name); at++) name = `${base}${at}`;
@@ -1037,7 +1042,8 @@ export default function transform(
     };
     const member = (...parts: string[]): Node =>
       parts.reduce<Node>(
-        (object, name) => (object ? j.memberExpression(object, j.identifier(name)) : j.identifier(name)),
+        (object, name) =>
+          object ? j.memberExpression(object, j.identifier(name)) : j.identifier(name),
         undefined
       );
     const define = (key: Node, value: Node, computed: boolean): Node =>
@@ -1047,9 +1053,7 @@ export default function transform(
             j.property(
               "init",
               j.identifier("locales"),
-              j.objectExpression([
-                Object.assign(j.property("init", key, value), { computed }),
-              ])
+              j.objectExpression([Object.assign(j.property("init", key, value), { computed })])
             ),
           ]),
         ])

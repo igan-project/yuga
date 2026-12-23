@@ -117,14 +117,17 @@ declare module "yugajs" {
     export interface Definitions<Ids extends string = never> {
       /**
        * Calendars that `Temporal` and `Intl` don't know to register for every factory that has
-       * `customChronology`, by id (lowercase, ids are read case-insensitively). Refused: `"gregory"` and
-       * `"iso8601"` (in any casing, the ISO base the others are read from), and a calendar missing
-       * one of the functions `fieldsOf`, `isoOf`, `addMonths`, `daysInMonth` and `monthsInYear`. A
-       * registered id replaces a built-in calendar of the same id (`"persian"`, `"coptic"`…) and
-       * one defined before. Add each id to `yuga.Chronologies` to type it for `chronology(id)`.
+       * `customChronology`, by id (lowercase, ids are read case-insensitively). Refused:
+       * `"gregory"` and `"iso8601"` (in any casing, the ISO base the others are read from), and a
+       * calendar missing one of the functions `fieldsOf`, `isoOf`, `addMonths`, `daysInMonth` and
+       * `monthsInYear`. A registered id replaces a built-in calendar of the same id (`"persian"`,
+       * `"coptic"`…) and one defined before. Add each id to `yuga.Chronologies` to type it for
+       * `chronology(id)`.
        *
        * @example
-       *   yuga.define({ calendars: { "fiscal-445": { fieldsOf, isoOf, addMonths, daysInMonth, monthsInYear } } });
+       *   yuga.define({
+       *     calendars: { "fiscal-445": { fieldsOf, isoOf, addMonths, daysInMonth, monthsInYear } },
+       *   });
        */
       calendars?: Record<string, CustomChronology>;
     }
@@ -200,12 +203,13 @@ const firstOf = (calendar: CustomChronology, year: number) =>
   read(() => calendar.isoOf({ year, month: 1, day: 1 }), true);
 
 /**
- * Handles `calendars` of `yuga.define`, which registers calendars that `Temporal` and `Intl` don't know (a fiscal 4-4-5 calendar, the Jalali
- * calendar…), as chronologies of `yugajs/addons/chronology`: `chronology(id)`,
- * `yuga.chronology(id)` and the `chronology` of a config then read the calendar's years, months and
- * dates, and `format`, `add`, `startOf`, `endOf`, `diff`, `set`, `daysInMonth()`, `dayOfYear()`,
- * `isLeapYear()` and `monthCode()` work in it. `chronology` is its dependency, `with` installs it
- * first when the factory lacks it. `yugajs/addons/custom-chronology`.
+ * Handles `calendars` of `yuga.define`, which registers calendars that `Temporal` and `Intl` don't
+ * know (a fiscal 4-4-5 calendar, the Jalali calendar…), as chronologies of
+ * `yugajs/addons/chronology`: `chronology(id)`, `yuga.chronology(id)` and the `chronology` of a
+ * config then read the calendar's years, months and dates, and `format`, `add`, `startOf`, `endOf`,
+ * `diff`, `set`, `daysInMonth()`, `dayOfYear()`, `isLeapYear()` and `monthCode()` work in it.
+ * `chronology` is its dependency, `with` installs it first when the factory lacks it.
+ * `yugajs/addons/custom-chronology`.
  *
  * ```ts
  * const fiscal = yuga.with(customChronology);
@@ -216,8 +220,8 @@ const firstOf = (calendar: CustomChronology, year: number) =>
  * fiscal("2024-08-12").chronology("fiscal-445").format("YYYY-MM-DD");
  * ```
  *
- * The calendars are global, `yuga.define({ calendars })` registers one for every factory that has the
- * addon.
+ * The calendars are global, `yuga.define({ calendars })` registers one for every factory that has
+ * the addon.
  *
  * A registered id joins the `yuga.Chronology` type by declaration merging, in any module of the
  * project: `{ "fiscal-445": true }` added to the interface `yuga.Chronologies` (a `declare module

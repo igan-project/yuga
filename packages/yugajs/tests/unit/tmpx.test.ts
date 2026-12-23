@@ -1,0 +1,582 @@
+// cspell:ignore pagi siang malam
+import { customParseFormat } from "@/addons/custom-parse-format/index.js";
+import { locales } from "@/addons/locales/index.js";
+import { weeks } from "@/addons/weeks/index.js";
+import { localizedFormat } from "@/addons/localized-format/index.js";
+import { format as formatAddon } from "@/addons/format/index.js";
+import { yuga as plain, type yuga as yugaType } from "@/index.js";
+import { test } from "@fast-check/vitest";
+import * as fc from "fast-check";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { stubSystemZone } from "./helpers.js";
+
+// NOTE: Every other test file that parses formats installs the addon. This one starts with
+// core only, the later blocks use a factory with the addon ("Names that don't match" a second
+// one too, the oracle of the names before they were bounded).
+
+/**
+ * An instance read in full: valid, its epoch and its default format.
+ */
+const read = (instance: yugaType.Yuga<"format">) => [
+  instance.isValid(),
+  instance.valueOf(),
+  instance.format(),
+];
+
+// NOTE: Typed with the addon, it is what this block calls without: the types only take a format
+// with it, and the runtime is core's.
+const base = <yugaType.Factory<"format" | "customParseFormat">>(<unknown>plain.with(formatAddon));
+
+describe("core without custom-parse-format", () => {
+  // NOTE: Each instance is read in full while the file is collected, before any test runs.
+  const invalid = [
+    () => base("15/05/2024", "DD/MM/YYYY"),
+    () => base("15 mai 2024", "D MMMM YYYY", "fr"),
+    () => base("2024-05-15", "YYYY-MM-DD", true),
+    () => base("2024-05-15", "YYYY-MM-DD", "fr", true),
+    () => base("2024-05-15", ["DD/MM/YYYY", "YYYY-MM-DD"]),
+    () => base("2024-05-15", []),
+    () => base("2024-05-15", { format: "YYYY-MM-DD" }),
+    () => base.utc("2024-05-15", "YYYY-MM-DD"),
+    () => base.tz("2024-05-15 10:20", "YYYY-MM-DD HH:mm", "Asia/Tokyo"),
+    // NOTE: The ISO format is a format too, it doesn't fall back to format-less parsing.
+    () => base("2024-05-15T10:20:30Z", "YYYY-MM-DDTHH:mm:ssZ"),
+  ].map((create) => read(create()));
+  const kept = [
+    base.with(locales)("15 mai 2024", "D MMMM YYYY", "fr").locale(),
+    base.utc("2024-05-15", "YYYY-MM-DD").tz(),
+    base.tz("2024-05-15", "YYYY-MM-DD", "Asia/Tokyo").tz(),
+  ];
+  const api = {
+    parseFormatted: base.$.parseFormatted,
+    parseTokens: base.$.parseTokens,
+    tokensMap: "tokensMap" in base.$,
+    parseTwoDigitYear: "parseTwoDigitYear" in base.$,
+  };
+  const formatLess = [
+    base("2024-05-15").valueOf(),
+    base("2024-05-15 10:20:30.5").valueOf(),
+    base("2024-05-15T10:20:30Z").valueOf(),
+    base("2024-05-15T10:20:30+02:00").valueOf(),
+    base("Wed, 15 May 2024 10:20:30 GMT").valueOf(),
+    base("2024-05-15", { utc: true }).valueOf(),
+    base.tz("2024-05-15 10:20", "Asia/Tokyo").valueOf(),
+    base("2024-05-15").format("DD/MM/YYYY"),
+  ];
+  const notStrings = [base(0, "YYYY").valueOf(), base(new Date(5), "YYYY").valueOf()];
+
+  // NOTE: localized-format without custom-parse-format.
+  const withLocalized = base.with(localizedFormat);
+  const localized = [
+    withLocalized("05/15/2024", "L").isValid(),
+    withLocalized("2024-05-15").format("L"),
+  ];
+
+  it("should make strings with a format invalid, never throw", () => {
+    for (const values of invalid) expect(values).toEqual([false, NaN, "Invalid Date"]);
+  });
+
+  it("should keep the locale and time zone of an invalid instance", () => {
+    expect(kept).toEqual(["fr", "UTC", "Asia/Tokyo"]);
+  });
+
+  it("should leave the format API off base.$", () => {
+    expect(api.parseFormatted).toBeUndefined();
+    expect(api.parseTokens).toBeUndefined();
+    expect(api.tokensMap).toBe(false);
+    expect(api.parseTwoDigitYear).toBe(false);
+  });
+
+  it("should keep format-less parsing in core", () => {
+    expect(formatLess).toEqual([
+      new Date(2024, 4, 15).getTime(),
+      new Date(2024, 4, 15, 10, 20, 30, 5).getTime(),
+      Date.UTC(2024, 4, 15, 10, 20, 30),
+      Date.UTC(2024, 4, 15, 8, 20, 30),
+      NaN, // RFC 2822 parses only with the rfc2822 addon
+      Date.UTC(2024, 4, 15),
+      Date.UTC(2024, 4, 15, 1, 20),
+      "15/05/2024",
+    ]);
+  });
+
+  it("should ignore the format of values that aren't strings", () => {
+    expect(notStrings).toEqual([0, 5]);
+  });
+
+  it("should keep localized formats invalid when parsing, and formatting them", () => {
+    expect(localized).toEqual([false, "05/15/2024"]);
+  });
+});
+
+const yuga = base.with(customParseFormat, locales);
+
+/**
+ * A parse token of a week of `length` digits, counted from January 1st.
+ */
+const week = (length: number): NonNullable<typeof yuga.$.parseTokens>[string] => [
+  `(\\d{${length}})`,
+  (wall, raw) => {
+    wall[2]! += (+raw - 1) * 7;
+  },
+];
+
+describe("core with custom-parse-format", () => {
+  it("should read the same strings once installed", () => {
+    expect(yuga("15/05/2024", "DD/MM/YYYY").valueOf()).toBe(new Date(2024, 4, 15).getTime());
+    expect(yuga("2024-05-15", ["DD/MM/YYYY", "YYYY-MM-DD"]).valueOf()).toBe(
+      new Date(2024, 4, 15).getTime()
+    );
+    expect(yuga("2024-02-30", "YYYY-MM-DD", true).isValid()).toBe(false);
+    expect(yuga.utc("2024-05-15", "YYYY-MM-DD").valueOf()).toBe(Date.UTC(2024, 4, 15));
+    expect(yuga.tz("2024-05-15 10:20", "YYYY-MM-DD HH:mm", "Asia/Tokyo").valueOf()).toBe(
+      Date.UTC(2024, 4, 15, 1, 20)
+    );
+    // NOTE: localized-format's `parseFormat` applies to the formats of the factory.
+    expect(yuga.with(localizedFormat)("05/15/2024", "L").valueOf()).toBe(
+      new Date(2024, 4, 15).getTime()
+    );
+    expect(yuga.$.tokensMap["YYYY"]).toBe("([+-]\\d{6}|\\d{4})");
+    expect(yuga.$.parseTwoDigitYear("69")).toBe(1969);
+  });
+
+  it("should read tokens that addons add with parseTokens", () => {
+    (yuga.$.parseTokens ??= {})["QQ"] = [
+      "(\\d{2})",
+      (wall, raw) => {
+        wall[1] = (+raw - 1) * 3;
+      },
+    ];
+
+    expect(yuga("2024 03", "YYYY QQ").valueOf()).toBe(new Date(2024, 6, 1).getTime());
+
+    // NOTE: They don't replace the built-in tokens.
+    yuga.$.parseTokens!["MM"] = ["(x)", () => {}];
+
+    expect(yuga("2024/05", "YYYY/MM").month()).toBe(4);
+    delete yuga.$.parseTokens!["MM"];
+  });
+
+  it("should not let a custom token replace a built-in one in a format of its own", () => {
+    const parseTokens = (yuga.$.parseTokens ??= {});
+
+    // NOTE: A format no other test has used, formats are compiled once.
+    parseTokens["MM"] = ["(x)", () => {}];
+    parseTokens["DD"] = [
+      "(x)",
+      (wall) => {
+        wall[2] = 28;
+      },
+    ];
+
+    try {
+      const day = yuga("11~2024~09 built-in", "MM~YYYY~DD [built-in]");
+
+      expect(day.month()).toBe(10);
+      expect(day.date()).toBe(9);
+    } finally {
+      delete parseTokens["MM"];
+      delete parseTokens["DD"];
+    }
+  });
+
+  it("should read text in brackets as text, even when a token has the same name with the brackets", () => {
+    const tokensMap = <Record<string, string>>yuga.$.tokensMap;
+
+    tokensMap["[Rb]"] = "(\\d)";
+
+    try {
+      expect(yuga("2024 Rb 3", "YYYY [Rb] M").valueOf()).toBe(new Date(2024, 2, 1).getTime());
+    } finally {
+      delete tokensMap["[Rb]"];
+    }
+  });
+
+  it("should read a custom token that has a pattern and nothing to apply", () => {
+    const parseTokens = (yuga.$.parseTokens ??= {});
+
+    parseTokens["RR"] = <never>["(\\d)"];
+
+    try {
+      // NOTE: Matched and read as nothing, the month is the one before it.
+      expect(yuga("2024 3 5", "YYYY M RR").valueOf()).toBe(new Date(2024, 2, 1).getTime());
+    } finally {
+      delete parseTokens["RR"];
+    }
+  });
+
+  it("should read the right format after many others were used", () => {
+    const day = new Date(2024, 4, 15).getTime();
+
+    // NOTE: More formats than are kept, in turn with two that are used all along. 2100 must stay
+    // above the cache cap, or nothing is ever evicted.
+    for (let index = 0; index < 2100; index++) {
+      expect(yuga("2024-05-15", "YYYY-MM-DD").valueOf()).toBe(day);
+      expect(yuga(`15 ${index}`, `DD [${index}]`).date()).toBe(15);
+      expect(yuga("15/05/2024", "DD/MM/YYYY").valueOf()).toBe(day);
+    }
+  });
+
+  it("should match a token added to tokensMap and read nothing out of it", () => {
+    const tokensMap = <Record<string, string>>yuga.$.tokensMap;
+
+    tokensMap["R"] = "(\\d)";
+
+    // NOTE: The text is matched, no field is written (the same as `ddd`'s date).
+    expect(yuga("2024 5 3", "YYYY R M").valueOf()).toBe(new Date(2024, 2, 1).getTime());
+
+    delete tokensMap["R"];
+  });
+
+  it("should read longer tokens first, whatever order they were added in", () => {
+    const expected = new Date(2024, 0, 1 + 14 * 7).getTime();
+    const parseTokens = (yuga.$.parseTokens ??= {});
+
+    // NOTE: A format of its own for each order, formats are compiled once.
+    parseTokens["E"] = week(1);
+    parseTokens["EE"] = week(2);
+
+    expect(yuga("2024 15", "YYYY EE").valueOf()).toBe(expected);
+    expect(yuga("2024 3", "YYYY E").valueOf()).toBe(new Date(2024, 0, 15).getTime());
+
+    delete parseTokens["E"];
+    delete parseTokens["EE"];
+    parseTokens["EE"] = week(2);
+    parseTokens["E"] = week(1);
+
+    expect(yuga("2024-15", "YYYY-EE").valueOf()).toBe(expected);
+    expect(yuga("2024-3", "YYYY-E").valueOf()).toBe(new Date(2024, 0, 15).getTime());
+
+    delete parseTokens["E"];
+    delete parseTokens["EE"];
+  });
+
+  it("should read a built-in token before a shorter custom one that shares its prefix", () => {
+    const parseTokens = (yuga.$.parseTokens ??= {});
+
+    parseTokens["YYY"] = [
+      "(\\d{3})",
+      (wall, raw) => {
+        wall[0] = 2000 + +raw;
+      },
+    ];
+    parseTokens["DD"] = ["(x)", () => {}];
+    parseTokens[""] = ["()", () => {}];
+
+    expect(yuga("2024|05", "YYYY|MM").valueOf()).toBe(new Date(2024, 4, 1).getTime());
+    expect(yuga("024|05", "YYY|MM").valueOf()).toBe(new Date(2024, 4, 1).getTime());
+    // NOTE: The built-in tokens still win, and an empty name is ignored.
+    expect(yuga("2024-05-15", "YYYY-MM-DD").valueOf()).toBe(new Date(2024, 4, 15).getTime());
+
+    delete parseTokens["YYY"];
+    delete parseTokens["DD"];
+    delete parseTokens[""];
+  });
+
+  it("should match the names of tokens with regex characters as written", () => {
+    const quarter: NonNullable<typeof yuga.$.parseTokens>[string] = [
+      "(\\d)",
+      (wall, raw) => {
+        wall[1] = (+raw - 1) * 3;
+      },
+    ];
+
+    for (const name of ["+", "(", "*q", "q.", "q|"]) {
+      (yuga.$.parseTokens ??= {})[name] = quarter;
+
+      expect(yuga("2024 3", `YYYY ${name}`).valueOf()).toBe(new Date(2024, 6, 1).getTime());
+    }
+
+    // NOTE: `q.` is a `q` and a dot, other text stays literal.
+    expect(yuga("2024 q-", "YYYY q-").valueOf()).toBe(new Date(2024, 0, 1).getTime());
+    expect(yuga("2024 3-", "YYYY q-").isValid()).toBe(false);
+
+    for (const name of ["+", "(", "*q", "q.", "q|"]) delete yuga.$.parseTokens![name];
+  });
+
+  it("should parse more formats than it caches", () => {
+    const expected = new Date(2024, 4, 15, 10, 20).getTime();
+
+    // NOTE: 1000 formats are cached, a full cache drops all of them.
+    expect(yuga("first 15/05/2024", "[first] DD/MM/YYYY").valueOf()).toBe(expected - 372e5);
+
+    for (let pass = 0; pass < 2; pass += 1) {
+      for (let index = 0; index < 2500; index += 1) {
+        expect(
+          yuga(`order ${index} 2024-05-15 10:20`, `[order ${index}] YYYY-MM-DD HH:mm`).valueOf()
+        ).toBe(expected);
+        // NOTE: Used while the cache fills, it's dropped and compiled again.
+        expect(yuga("15 May 2024 10:20", "D MMMM YYYY HH:mm").valueOf()).toBe(expected);
+      }
+    }
+
+    expect(yuga("first 15/05/2024", "[first] DD/MM/YYYY").valueOf()).toBe(expected - 372e5);
+    expect(yuga("2024-05-15", "YYYY-MM-DD", true).isValid()).toBe(true);
+  });
+
+  it("should read the week tokens of weeks, installed after it", () => {
+    const withWeeks = yuga.with(weeks);
+
+    expect(withWeeks("2024 W20", "YYYY [W]ww").valueOf()).toBe(new Date(2024, 4, 13).getTime());
+    expect(withWeeks("2024 20", "YYYY w", "en-gb").format("YYYY-MM-DD")).toBe("2024-05-13");
+  });
+});
+
+describe("Bad input", () => {
+  it("should be invalid for a format too long to compile", () => {
+    expect(yuga("2024", "Y".repeat(1e6)).isValid()).toBe(false);
+    // NOTE: The engine compiles a regex when it first runs it.
+    expect(yuga("2020-01-01", "YYYY-MM-DD".repeat(5e4)).isValid()).toBe(false);
+  });
+});
+
+describe("Names that don't match", () => {
+  // NOTE: Unbounded, a format that failed backtracked through every way to share the words between
+  // its names: quadratic in the length of the string with two names, cubic with three (a second for
+  // 4000 words). These took minutes.
+  it("should be invalid at once for many words", () => {
+    expect(yuga("a ".repeat(1e5), "dddd A H").isValid()).toBe(false);
+    expect(yuga("a ".repeat(1e4), "dddd A dd H").isValid()).toBe(false);
+    expect(yuga("a".repeat(1e5), "MMMMMMMM YYYY").isValid()).toBe(false);
+    expect(yuga("a".repeat(1e5), "ddddA YYYY").isValid()).toBe(false);
+  });
+
+  // NOTE: The names of the locale (`es`'s meridiem is "p. m." in some engines, "p.m." in others).
+  // Each format has a date: without one, the date is today's, and strict mode fails when today
+  // isn't the day the name says.
+  it("should read names of more than one word", () => {
+    for (const [locale, format] of [
+      ["es", "dddd YYYY-MM-DD h A"],
+      ["he", "ddd YYYY-MM-DD"],
+    ] as const) {
+      const date = yuga("2024-05-12T15:00").locale(locale);
+
+      expect(yuga(date.format(format), format, locale, true).format(format)).toBe(
+        date.format(format)
+      );
+    }
+  });
+
+  // NOTE: As in Day.js, a weekday with no date doesn't move the date (Moment moves it to that weekday
+  // of the current week): it stays today, and strict mode rejects a weekday that isn't today's.
+  it("should keep today's date for a weekday with no date", () => {
+    vi.useFakeTimers({ now: new Date(2026, 11, 14, 12) });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+
+    // NOTE: The names are the locale's, its meridiem differs between engines (see above).
+    const [monday, tuesday] = ["2026-12-14T15:00", "2026-12-15T15:00"].map((date) =>
+      yuga(date).locale("es").format("dddd h A")
+    );
+
+    expect(yuga(tuesday, "dddd h A", "es").format("YYYY-MM-DD HH:mm")).toBe("2026-12-14 15:00");
+    expect(yuga(tuesday, "dddd h A", "es", true).isValid()).toBe(false);
+    expect(yuga(monday, "dddd h A", "es", true).format("YYYY-MM-DD HH:mm")).toBe(
+      "2026-12-14 15:00"
+    );
+  });
+
+  it("should ignore text after a name that ends the format", () => {
+    expect(yuga("2024-05-15 10:00 PM UTC", "YYYY-MM-DD hh:mm A").format("YYYY-MM-DD HH:mm")).toBe(
+      "2024-05-15 22:00"
+    );
+    expect(yuga("2024-05-13 Monday morning", "YYYY-MM-DD dddd").format("YYYY-MM-DD")).toBe(
+      "2024-05-13"
+    );
+    // NOTE: The 5 words a name reads, the name is the first.
+    expect(yuga("2024-05-13 Monday a b c d e", "YYYY-MM-DD dddd").isValid()).toBe(true);
+    expect(yuga("10:00 AM UTC", "hh:mm A", true).isValid()).toBe(false);
+    expect(yuga("2024-05-13 morning Monday", "YYYY-MM-DD dddd").isValid()).toBe(false);
+    // NOTE: Not before a literal of the format.
+    expect(yuga("10:00 AM UTC!", "hh:mm A[!]").isValid()).toBe(false);
+  });
+
+  /**
+   * A word of a name, and the names of a string, before they were bounded (the oracle).
+   */
+  const letters = "[^\\d\\s\\-_:/,()]";
+  const unbounded: Record<string, string> = {
+    MMMM: `(\\d?${letters}+)`,
+    MMM: `(\\d?${letters}+)`,
+    ...Object.fromEntries(
+      ["dddd", "ddd", "dd", "A", "a"].map((token) => [token, `(${letters}+(?:\\s${letters}+)*)`])
+    ),
+  };
+
+  /**
+   * A factory of its own with the unbounded names: the formats it compiles are cached apart.
+   */
+  const oracle = base.with(customParseFormat);
+
+  Object.assign(oracle.$, { tokensMap: { ...oracle.$.tokensMap, ...unbounded } });
+
+  /**
+   * The epoch of a string in a format, with the unbounded names.
+   */
+  const before = (input: string, format: string, locale: string, strict: boolean) =>
+    oracle(input, format, locale, strict).valueOf();
+
+  /**
+   * Whether a string is within the bounds: no word past 64 characters, no 6 words in a row.
+   */
+  const bounded = (input: string) =>
+    !RegExp(`${letters}{65}|(?:${letters}+\\s){5}${letters}`).test(input);
+
+  // NOTE: Noise put into a string that a date formats to: names, words of any length and spaces.
+  const noise = fc.oneof(
+    fc.constantFrom("Monday", "Mon", "sunday", "May", "jan", "AM", "pm", "a. m.", "יום א׳", "שבת"),
+    fc.constantFrom("15", " ", " ", "  ", ", ", "-", "\t"),
+    fc.string({ unit: fc.constantFrom("a", "Z", "é", ".", "1"), minLength: 1, maxLength: 70 }),
+    fc.string({ unit: fc.constantFrom("a", " "), maxLength: 30 })
+  );
+  const token = fc.constantFrom(
+    "dddd",
+    "ddd",
+    "dd",
+    "A",
+    "a",
+    "MMMM",
+    "MMM",
+    "YYYY",
+    "MM",
+    "DD",
+    "D",
+    "Do",
+    "H",
+    "h",
+    "mm"
+  );
+  const separator = fc.constantFrom("", " ", " ", ", ", "-", ":", "[de] ");
+
+  // NOTE: Every string reads the same as before when its names are within the bounds, and so does
+  // every string that was valid (a name past the bounds was never one of the locale's).
+  test.prop(
+    [
+      fc.array(fc.tuple(token, separator), { minLength: 1, maxLength: 4 }),
+      fc.integer({ min: -2e12, max: 4e12 }),
+      fc.array(fc.tuple(fc.nat(), noise), { maxLength: 3 }),
+      fc.constantFrom("", "", " UTC", " morning", " a b", " x y z", "!"),
+      fc.constantFrom("en", "es", "he"),
+      fc.boolean(),
+    ],
+    { numRuns: 1000 }
+  )(
+    "should read every string the same as before",
+    (parts, epoch, noises, after, locale, strict) => {
+      // NOTE: The last separator goes half the time, the format ends with a token.
+      const format = parts
+        .flat()
+        .join("")
+        .slice(0, epoch % 2 ? undefined : -parts.at(-1)![1].length || undefined);
+      let input = yuga(epoch).locale(locale).format(format) + after;
+
+      for (const [at, text] of noises) {
+        const index = at % (input.length + 1);
+
+        input = input.slice(0, index) + text + input.slice(index);
+      }
+
+      const expected = before(input, format, locale, strict);
+      const actual = yuga(input, format, locale, strict).valueOf();
+
+      // NOTE: The oracle has the same code (a name that ends the format reads fewer of its words
+      // too), only the patterns differ.
+      if (bounded(input) || expected === expected) expect(actual).toBe(expected);
+    }
+  );
+
+  // NOTE: Every engine's names (`Intl`'s differ), within the bounds.
+  it.each(
+    "af am ar az be bg bn bs ca cs da de dz el en es et eu fa fi fil fr ga he hi hr hu hy id is it ja ka kk km kn ko ky ln lo lt lv mk ml mn mr ms my nb ne nl pa pl ps pt ro ru si sk sl sq sr sv sw ta te th tr uk ur uz vi zh zh-Hant zu".split(
+      " "
+    )
+  )("should read the names of %s the same as before", (locale) => {
+    for (const [format, step, count] of [
+      ["dddd YYYY-MM-DD", 864e5, 7],
+      ["ddd YYYY-MM-DD", 864e5, 7],
+      ["dd YYYY-MM-DD", 864e5, 7],
+      ["YYYY-MM-DD hh A", 36e5, 24],
+      ["MMMM D YYYY", 2592e6, 12],
+      ["MMM D YYYY", 2592e6, 12],
+    ] as const) {
+      for (let at = 0; at < count; at += 1) {
+        const input = yuga(Date.UTC(2024, 0, 1) + at * step)
+          .locale(locale)
+          .format(format);
+
+        expect([input, yuga(input, format, locale, true).valueOf()]).toEqual([
+          input,
+          before(input, format, locale, true),
+        ]);
+      }
+    }
+  });
+});
+
+const loc = (meridiem: NonNullable<yugaType.Locale["meridiem"]>): yugaType.Locale => ({
+  name: "mx",
+  months: [],
+  weekdays: [],
+  ordinal: String,
+  meridiem,
+});
+describe("Meridiem and optional-token gaps", () => {
+  const mx = loc((hour, _, lower) =>
+    lower ? (hour < 12 ? "morn" : "eve") : hour < 12 ? "AM!" : "PM!"
+  );
+
+  it("should read the lowercase meridiem the locale writes for the a token", () => {
+    expect(yuga("2024-05-15T17:00").locale(mx).format("h a")).toBe("5 eve");
+    expect(yuga("5 eve", "h a", mx).isValid()).toBe(true);
+    expect(yuga("5 eve", "h a", mx).hour()).toBe(17);
+    expect(yuga("5 morn", "h a", mx).hour()).toBe(5);
+  });
+
+  it("should read the meridiem of the A token and keep the two cases apart", () => {
+    expect(yuga("5 PM!", "h A", mx).hour()).toBe(17);
+    expect(yuga("5 eve", "h A", mx).isValid()).toBe(false);
+    expect(yuga("5 PM!", "h a", mx).isValid()).toBe(false);
+  });
+
+  it("should treat a period that starts at 11 as the afternoon", () => {
+    const id = loc((hour) => (hour < 11 ? "pagi" : hour < 15 ? "siang" : "malam"));
+
+    expect(yuga("11 siang", "h A", id).hour()).toBe(11);
+  });
+
+  it("should read a two-word meridiem followed by more words", () => {
+    const es = loc((hour) => (hour < 12 ? "a. m." : "p. m."));
+
+    expect(yuga("5 p. m. foo bar", "h A", es).hour()).toBe(17);
+  });
+
+  it("should give an optional group of a parse token an empty string", () => {
+    const seen: string[] = [];
+
+    (yuga.$.parseTokens ??= {})["EEE"] = ["(\\d)?", (_word, raw) => void seen.push(raw)];
+    try {
+      expect(yuga("2024-05-15 ", "YYYY-MM-DD EEE").isValid()).toBe(true);
+      expect(seen).toEqual([""]);
+    } finally {
+      delete yuga.$.parseTokens!["EEE"];
+    }
+  });
+
+  it("should drop extra words only after the last token", () => {
+    expect(yuga("Monday foo at 5", "dddd [at] H").isValid()).toBe(false);
+  });
+});
+
+describe("The cached system time zone", () => {
+  it("should default to today's date in the zone core cached, not the live one", () => {
+    stubSystemZone("Pacific/Kiritimati");
+    vi.useFakeTimers({ now: Date.UTC(2024, 5, 15, 12) });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+
+    // NOTE: It is already June 16th at +14:00.
+    expect(yuga("10:00", "HH:mm").format("YYYY-MM-DD HH:mm")).toBe("2024-06-16 10:00");
+  });
+});

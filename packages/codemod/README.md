@@ -93,19 +93,19 @@ your `package.json`: remove `dayjs` and add `yugajs` yourself.
 
 ## What it rewrites
 
-| Day.js                                                                                                     | yugajs                                                                             |
-| ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| `import dayjs from "dayjs"` (any local name, `dayjs/esm`, `import * as`), `const dayjs = require("dayjs")` | `import { yuga } from "./yuga"` (the configured module), references renamed `yuga` |
-| a name conflict (`yuga` is already a binding)                                                              | `import { yuga as dayjs } from "./yuga"`, references stay                          |
-| `dayjs.isDayjs(x)`                                                                                         | `yuga.isYuga(x)`                                                                   |
-| `Dayjs`, `dayjs.Dayjs`                                                                                     | `Yuga` (`import type` from `yugajs`)                                               |
-| `ConfigType`, `OpUnitType`, `UnitType`, `QUnitType`, `ManipulateType`, `Duration`, `Locale`                | `yuga.Parsable`, `yuga.Unit`, `yuga.Duration`, `yuga.Locale`                       |
-| `import "dayjs/locale/fr"` (and `require`)                                                                 | removed, yuga builds every `Intl` locale                                          |
-| `dayjs.locale("fr");` as a statement                                                                       | `const yugaLocale = yuga.locale("fr");` and a TODO: factories are immutable, use the factory it returns |
+| Day.js                                                                                                     | yugajs                                                                                                    |
+| ---------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `import dayjs from "dayjs"` (any local name, `dayjs/esm`, `import * as`), `const dayjs = require("dayjs")` | `import { yuga } from "./yuga"` (the configured module), references renamed `yuga`                        |
+| a name conflict (`yuga` is already a binding)                                                              | `import { yuga as dayjs } from "./yuga"`, references stay                                                 |
+| `dayjs.isDayjs(x)`                                                                                         | `yuga.isYuga(x)`                                                                                          |
+| `Dayjs`, `dayjs.Dayjs`                                                                                     | `Yuga` (`import type` from `yugajs`)                                                                      |
+| `ConfigType`, `OpUnitType`, `UnitType`, `QUnitType`, `ManipulateType`, `Duration`, `Locale`                | `yuga.Parsable`, `yuga.Unit`, `yuga.Duration`, `yuga.Locale`                                              |
+| `import "dayjs/locale/fr"` (and `require`)                                                                 | removed, yuga builds every `Intl` locale                                                                  |
+| `dayjs.locale("fr");` as a statement                                                                       | `const yugaLocale = yuga.locale("fr");` and a TODO: factories are immutable, use the factory it returns   |
 | `dayjs.tz.setDefault(zone);` as a statement                                                                | `const yugaTz = yuga.tz.default(zone);` (`default(null)` for none) and a TODO, use the factory it returns |
-| `dayjs.locale(name, object)`, `dayjs.locale(object)` as a statement                                        | `yuga.define({ locales: { [name]: object } })` and a TODO to switch with `yuga.locale(name)` |
-| `import utc from "dayjs/plugin/utc"` and `dayjs.extend(utc)`                                               | removed for the plugins in yuga's core                                             |
-| `dayjs.extend(customParseFormat)` (consecutive or not, in any file)                                        | removed, `base.with(customParseFormat)` in the module, from `yugajs/addons`        |
+| `dayjs.locale(name, object)`, `dayjs.locale(object)` as a statement                                        | `yuga.define({ locales: { [name]: object } })` and a TODO to switch with `yuga.locale(name)`              |
+| `import utc from "dayjs/plugin/utc"` and `dayjs.extend(utc)`                                               | removed for the plugins in yuga's core                                                                    |
+| `dayjs.extend(customParseFormat)` (consecutive or not, in any file)                                        | removed, `base.with(customParseFormat)` in the module, from `yugajs/addons`                               |
 
 `import dayjs from "dayjs/esm"` and the `dayjs/esm/plugin/*` paths are read like the CommonJS ones,
 and so are paths with `.js`.

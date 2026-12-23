@@ -226,8 +226,8 @@ export class Yuga {
   declare readonly $z: string | undefined;
 
   /**
-   * The name of the instance's locale (`"en"`), the factory's locale when it was created. Its language
-   * only, the calendar is the chronology.
+   * The name of the instance's locale (`"en"`), the factory's locale when it was created. Its
+   * language only, the calendar is the chronology.
    *
    * @internal
    */
@@ -369,8 +369,8 @@ export class Yuga {
    * instance creates it.
    *
    * @param localeName - The name of a registered locale, the factory's locale by default.
-   * @param chronology - The calendar (Temporal's id), the factory's chronology by default (ISO without
-   *   `yugajs/addons/chronology`).
+   * @param chronology - The calendar (Temporal's id), the factory's chronology by default (ISO
+   *   without `yugajs/addons/chronology`).
    * @param temporal - The zoned date time of the same epoch and time zone if one was already built,
    *   it becomes the `$T` cache.
    */
@@ -565,21 +565,21 @@ const withs = new WeakMap<object, WeakMap<object, yuga.Factory>>();
  * hooks, settings and format tokens.
  *
  * @param parent - The factory it's made from by `with`, its settings are copied.
- * @param patch - What differs from the parent's (see `yuga.$.derive`).
+ * @param changes - What differs from the parent's (see `yuga.$.derive`).
  */
-const make = (Class: typeof Yuga, parent?: typeof Yuga, patch?: Patch): yuga.Factory => {
+const make = (Class: typeof Yuga, parent?: typeof Yuga, changes?: Patch): yuga.Factory => {
   const settings: Settings = { ...(parent?.s ?? { l: "en", z: undefined }) };
 
-  if (patch) {
-    settings.l = patch.l ?? settings.l;
-    if (patch.z !== undefined) settings.z = patch.z ?? undefined;
+  if (changes) {
+    settings.l = changes.l ?? settings.l;
+    if (changes.z !== undefined) settings.z = changes.z ?? undefined;
   }
   const $ = createUtils(settings);
   const { parse: coreParse, zone: coreZone } = $;
 
   // NOTE: The default chronology (`yuga.chronology(id)`, a locale tag with a calendar) is a setting
   // too, the addons installed again never see the parent's.
-  if (parent) $.calendar.id = patch?.k ?? parent.$.calendar.id;
+  if (parent) $.calendar.id = changes?.k ?? parent.$.calendar.id;
 
   /**
    * The epoch of a parsable without creating an instance, `undefined` for a number, a `Date` or
@@ -694,9 +694,10 @@ const make = (Class: typeof Yuga, parent?: typeof Yuga, patch?: Patch): yuga.Fac
 
   /**
    * A factory with the same addons (each installed again with its config, a class and hooks of its
-   * own), and the settings of `patch`. The factory is never changed after this, so `with` caches it.
+   * own), and the settings of `patch`. The factory is never changed after this, so `with` caches
+   * it.
    */
-  const derive = (installs: (readonly [Addon<never>, unknown])[], patch?: Patch): yuga.Factory => {
+  const fork = (installs: (readonly [Addon<never>, unknown])[], patch?: Patch): yuga.Factory => {
     // NOTE: Every factory is a subclass of core's own class with its list installed again, the
     // parent's then the new ones, so the prototype chain stays 2 deep and nothing wraps twice. An addon
     // that throws is the caller's own code, its throw reaches them.
@@ -747,7 +748,7 @@ const make = (Class: typeof Yuga, parent?: typeof Yuga, patch?: Patch): yuga.Fac
     (patch.z === undefined || (patch.z ?? undefined) === settings.z) &&
     (patch.k ?? $.calendar.id) === $.calendar.id
       ? yuga
-      : derive([...Class.a], patch);
+      : fork([...Class.a], patch);
 
   const slow = (args: yuga.WithEntry<never>[]): yuga.Factory => {
     // NOTE: perf, an addon installed already without a config (any of its dependencies are there
@@ -818,7 +819,7 @@ const make = (Class: typeof Yuga, parent?: typeof Yuga, patch?: Patch): yuga.Fac
 
     if (!changed) return yuga;
 
-    return derive(installs);
+    return fork(installs);
   };
 
   yuga.with = <yuga.Factory["with"]>((...args: yuga.WithEntry<never>[]) => {
@@ -840,7 +841,10 @@ const make = (Class: typeof Yuga, parent?: typeof Yuga, patch?: Patch): yuga.Fac
     }
 
     // NOTE: `a.with(b, c)` is `a.with(b).with(c)`, through the cache.
-    if (args.length > 1 && args.every((entry) => typeof entry === "function" && !classes.has(entry)))
+    if (
+      args.length > 1 &&
+      args.every((entry) => typeof entry === "function" && !classes.has(entry))
+    )
       return args.reduce<yuga.Factory>((factory, entry) => factory.with(<never>entry), yuga);
 
     return slow(args);
@@ -1112,8 +1116,8 @@ declare namespace yuga {
      * instance creates it.
      *
      * @param localeName - The name of a registered locale, the factory's locale by default.
-     * @param chronology - The calendar (Temporal's id, see `yugajs/addons/chronology`), the factory's
-     *   chronology by default.
+     * @param chronology - The calendar (Temporal's id, see `yugajs/addons/chronology`), the
+     *   factory's chronology by default.
      * @param temporal - The zoned date time of the same epoch and time zone if one was already
      *   built, it becomes the instance's `$T`.
      */
@@ -1151,8 +1155,8 @@ declare namespace yuga {
     zone?: string;
     /**
      * The locale of the instance, a name or an object to register (see `yuga.locale` of
-     * `yugajs/addons/locales`, ignored without it). The factory's locale by default, or the locale of
-     * a parsed instance. A calendar in the name (`"he-u-ca-hebrew"`) is the chronology of
+     * `yugajs/addons/locales`, ignored without it). The factory's locale by default, or the locale
+     * of a parsed instance. A calendar in the name (`"he-u-ca-hebrew"`) is the chronology of
      * `yugajs/addons/chronology`, ignored without it.
      */
     locale?: string | Locale;
@@ -1289,8 +1293,8 @@ declare namespace yuga {
     /**
      * Defines things globally, for every factory: `yuga.define({ locales: { pirate }, calendars: {
      * "fiscal-445": calendar } })`. Each addon adds a key to `Definitions` (`locales` of
-     * `yugajs/addons/locales`, `calendars` of `yugajs/addons/custom-chronology`) and handles it when
-     * it's installed: a key of an addon the factory doesn't have is ignored. Returns `null`.
+     * `yugajs/addons/locales`, `calendars` of `yugajs/addons/custom-chronology`) and handles it
+     * when it's installed: a key of an addon the factory doesn't have is ignored. Returns `null`.
      * The only way to register global data, a factory is never changed by it (it makes none).
      */
     define(definitions: Definitions<Ids>): null;

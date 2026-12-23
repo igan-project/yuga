@@ -8,6 +8,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
  * while the core's `parse` and `zone` are in place, they must still reach a wrapped one. The string
  * hooks (`zoneOf`) never see them, so an addon that sets one (`iso`) keeps the fast path.
  */
+// NOTE: A factory of its own with the system time zone: factories are immutable, so one made by
+// `tz.default` (never the same twice) is the one a test can put its hooks on.
+const own = () => yuga.tz.default("UTC").tz.default(null);
+
 describe("creating from a number, a Date or nothing", () => {
   const { parse, zone } = yuga.$;
 
@@ -15,10 +19,6 @@ describe("creating from a number, a Date or nothing", () => {
     vi.useRealTimers();
     vi.restoreAllMocks();
   });
-
-  // NOTE: A factory of its own with the system time zone: factories are immutable, so one made by
-  // `tz.default` (never the same twice) is the one a test can put its hooks on.
-  const own = () => yuga.tz.default("UTC").tz.default(null);
 
   const creators: [string, (factory: yuga.Factory) => yuga.Yuga][] = [
     ["a number", (factory) => factory(1.7e12)],

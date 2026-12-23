@@ -48,7 +48,9 @@ test("addons/locales types, the instance and the factory locale overloads", () =
   // @ts-expect-error -- and no third argument.
   factory.locale("en-local", undefined, true);
   // `define` registers locales, by name, for every factory: a locale or a partial one.
-  expectTypeOf(factory.define({ locales: { "en-custom": custom, fr: { weekStart: 1 } } })).toBeNull();
+  expectTypeOf(
+    factory.define({ locales: { "en-custom": custom, fr: { weekStart: 1 } } })
+  ).toBeNull();
   // @ts-expect-error -- a locale is an object.
   factory.define({ locales: { fr: 1 } });
 });

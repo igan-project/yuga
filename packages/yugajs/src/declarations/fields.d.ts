@@ -35,9 +35,9 @@ declare module "yugajs" {
       export type Locale = "$l";
 
       /**
-       * The calendar of the instance, its chronology (`"iso8601"`, `"hebrew"`…): the factory's
-       * when the instance was created, ISO without `yugajs/addons/chronology`. Apart from the
-       * locale, which is the language only.
+       * The calendar of the instance, its chronology (`"iso8601"`, `"hebrew"`…): the factory's when
+       * the instance was created, ISO without `yugajs/addons/chronology`. Apart from the locale,
+       * which is the language only.
        */
       export type Chronology = "$k";
 

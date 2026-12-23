@@ -5678,7 +5678,7 @@ describe("RSCALE and SKIP (RFC 7529)", () => {
       recurrence: { skipBackward: "before" },
     };
 
-    yuga.define({ locales: { [named.name]: named } });
+    yuga.define({ locales: { [named.name]: <never>named } });
     expect(
       yuga
         .recurrence(`${rscaleStart}RSCALE=HEBREW;FREQ=MONTHLY;SKIP=BACKWARD`)

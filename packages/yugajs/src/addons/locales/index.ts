@@ -16,18 +16,22 @@ declare module "yugajs" {
      */
     export interface Definitions<Ids extends string = never> {
       /**
-       * Locales to register for every factory, by name (lowercase, without a calendar: `"en-u-ca-hebrew"`
-       * isn't a name): a locale, or a partial one (without `months`, `weekdays` and `ordinal`)
-       * merged over the locale of that name (the registered one, or built out of `Intl`:
-       * `{ fr: { recurrence } }`). Anything else (a number, `null`, an array) registers nothing. A
-       * registered locale replaces the one of that name, for the instances that look it up from then
-       * on. `yugajs/addons/locales`.
+       * Locales to register for every factory, by name (lowercase, without a calendar:
+       * `"en-u-ca-hebrew"` isn't a name): a locale, or a partial one (without `months`, `weekdays`
+       * and `ordinal`) merged over the locale of that name (the registered one, or built out of
+       * `Intl`: `{ fr: { recurrence } }`). Anything else (a number, `null`, an array) registers
+       * nothing. A registered locale replaces the one of that name, for the instances that look it
+       * up from then on. `yugajs/addons/locales`.
        *
        * @example
        *   yuga.define({ locales: { pirate } });
        *   yuga.locale("pirate")("2024-05-15").format("MMMM"); // "Mayo, matey"
        */
-      locales?: Record<string, LocaleInput<Weekday, 1 | 2 | 3 | 4 | 5 | 6 | 7, Ids> | LocalePartial<Weekday, 1 | 2 | 3 | 4 | 5 | 6 | 7, Ids>>;
+      locales?: Record<
+        string,
+        | LocaleInput<Weekday, 1 | 2 | 3 | 4 | 5 | 6 | 7, Ids>
+        | LocalePartial<Weekday, 1 | 2 | 3 | 4 | 5 | 6 | 7, Ids>
+      >;
     }
 
     export interface AddonKinds<Ids extends string> {
@@ -65,10 +69,10 @@ declare module "yugajs" {
             /**
              * A new factory whose locale (the one new instances use) is `name`, the factory it's
              * called on is left as it is. A name is a registered locale (lowercased: `"en-GB"` is
-             * `"en-gb"`, `en` is built in, `yuga.define({ locales })` registers more) or any BCP 47 tag
-             * (built out of `Intl`). An unknown locale is ignored: the result is the same factory,
-             * with its locale. A calendar in the name (`"he-u-ca-hebrew"` is `"he"`) is the
-             * chronology of `yugajs/addons/chronology`, ignored without it.
+             * `"en-gb"`, `en` is built in, `yuga.define({ locales })` registers more) or any BCP 47
+             * tag (built out of `Intl`). An unknown locale is ignored: the result is the same
+             * factory, with its locale. A calendar in the name (`"he-u-ca-hebrew"` is `"he"`) is
+             * the chronology of `yugajs/addons/chronology`, ignored without it.
              *
              * NOTE: At most 512 tags are built out of `Intl` (every valid tag is a locale,
              * `en-x-u123` too), another tag is unknown after that. Locales registered with
@@ -128,8 +132,8 @@ declare module "yugajs" {
         Utils: {
           /**
            * The locale of an instance, or of a config (its `locale`, the locale of the instance it
-           * parses, or the factory's), `en` when unknown. Addons use it rather than looking
-           * locales up.
+           * parses, or the factory's), `en` when unknown. Addons use it rather than looking locales
+           * up.
            */
           localeOf: (that: Yuga | Config) => Locale;
 
