@@ -1,15 +1,22 @@
-import { known } from "./known-differences.js";
 import { apis, type Api } from "./samples.js";
 
-export type Engine = "node" | "chromium" | "firefox" | "webkit";
+export type Engine = "node" | "chromium" | "firefox" | "webkit-linux" | "webkit-macos";
 
 const agent = typeof navigator === "undefined" ? "" : navigator.userAgent;
-const engine: Engine = /Chrome\//.test(agent)
+
+/**
+ * The engine running the tests. WebKit is two engines: Apple's ICU data on macOS (Safari), the GTK
+ * build's own on Linux (Playwright's build reports a Macintosh user agent there, the platform tells
+ * them apart).
+ */
+export const engine: Engine = /Chrome\//.test(agent)
   ? "chromium"
   : /Firefox\//.test(agent)
     ? "firefox"
     : /AppleWebKit\//.test(agent)
-      ? "webkit"
+      ? /Linux/.test(navigator.platform)
+        ? "webkit-linux"
+        : "webkit-macos"
       : "node";
 
 const chromiumStubs = new Set([
@@ -56,42 +63,8 @@ const exceptions: {
   },
 ];
 
-/**
- * The differences found when the comparison was added, not fixed yet (`known-differences.ts`: the
- * locales per engine and API, measured in Chromium and Firefox on Linux and macOS, and WebKit on
- * Linux and macOS 27.3). The engine's ICU data is older or newer than Node.js's CLDR, or its text
- * has a variant yuga's packs and normalization don't cover (the Gregorian month names of Linux
- * WebKit, `a.m.` in some English locales, Apple's patterns of ranges). Each is a yuga bug (#444):
- * remove the locale from the list when it's fixed. The list is the comparison's only other skip,
- * the nightly fails on any difference outside it.
- */
-const isKnown = (api: Api, tag: string): boolean =>
-  engine !== "node" && (known[engine][api]?.includes(tag) ?? false);
-
 export const skipped = (api: Api, tag: string): boolean =>
-  isKnown(api, tag) ||
   exceptions.some(
     (rule) =>
       rule.apis.includes(api) && rule.engines.includes(engine) && (rule.locale?.(tag) ?? true)
   );
-
-/**
- * The locales whose range text for the engine's options (`engineRanges`) isn't the engine's own,
- * one reason for each: yuga writes CLDR's default digits (Bengali, Marathi and Urdu-India's own)
- * where Safari's `Intl` defaults to Latin ones, for the pack-less options too.
- */
-const engineRangeExceptions: {
-  engines: readonly Engine[];
-  locales: readonly string[];
-  reason: string;
-}[] = [
-  {
-    engines: ["webkit"],
-    locales: ["bn", "mr", "ur-IN"],
-    reason:
-      "Safari's `Intl.DateTimeFormat` writes Latin digits for these locales, yuga's range text has CLDR's default numbering system.",
-  },
-];
-
-export const skippedRange = (tag: string): boolean =>
-  engineRangeExceptions.some((rule) => rule.engines.includes(engine) && rule.locales.includes(tag));
