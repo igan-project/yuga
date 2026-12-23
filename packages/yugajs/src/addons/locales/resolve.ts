@@ -68,7 +68,13 @@ export const locale = (
       ? [key, object]
       : resolve(key, object, scope);
 
-    if (found) (object == null ? locales : scope)[(name = found[0])] = found[1];
+    // NOTE: Only a locale built out of `Intl` is new to the registry: one found in the scope (a
+    // factory's packed copy) stays there.
+    if (found) {
+      name = found[0];
+      if (object != null) scope[name] = found[1];
+      else if (!scope[name]) locales[name] = found[1];
+    }
   } else if (isLocale(preset)) {
     // NOTE: Registered lowercase, the same as names, so it's found by any casing.
     scope[(name = preset.name.toLowerCase())] = preset;

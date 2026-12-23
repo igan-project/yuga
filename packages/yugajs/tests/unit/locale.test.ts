@@ -1783,3 +1783,19 @@ describe("word packs of names, templates and day periods (#444)", () => {
       expect(await wordPacks[tag]!()).toBe(await modules[`../../src/locale/words/${tag}.ts`]!());
   });
 });
+
+describe("yuga.locale, a tag with a calendar on a factory that has packs", () => {
+  it("should not put a pack in the registry every factory shares", async () => {
+    const own = base.with(localesAddon, formatAddon, chronology, bounds);
+
+    registerPacks(own, "test-a", async () => ({ default: { "fr-CA": pack("marker", "pack") } }));
+
+    const loaded = await own.locale("fr-CA");
+
+    loaded("2024-05-15").locale("fr-CA-u-ca-gregory");
+
+    expect(loaded.locales["fr-ca"]).toMatchObject({ marker: "pack" });
+    expect(own.locales["fr-ca"]).not.toMatchObject({ marker: "pack" });
+    expect(base.with(localesAddon).locales["fr-ca"]).not.toMatchObject({ marker: "pack" });
+  });
+});

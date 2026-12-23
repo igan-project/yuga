@@ -1533,4 +1533,20 @@ const x = dayjs().locale("pirate", { months: [] });
 `);
     expect(output).not.toContain("define");
   });
+  test("several locale.load and setter pairs in one function are each one awaited call", () => {
+    const output = migrate(code`
+import dayjs from "dayjs";
+async function f() {
+  await dayjs.locale.load("fr");
+  dayjs.locale("fr");
+  await dayjs.locale.load("de");
+  dayjs.locale("de");
+}
+dayjs();
+`);
+    expect(output).toContain('const yugaLocale = await yuga.locale("fr");');
+    expect(output).toContain('const yugaLocale2 = await yuga.locale("de");');
+    expect(output).not.toContain('locale.load("');
+  });
+
 });

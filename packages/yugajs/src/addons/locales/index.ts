@@ -109,6 +109,9 @@ declare module "yugajs" {
              * `en-x-u123` too), another tag is unknown after that. Locales registered with
              * `yuga.define({ locales })` aren't limited. A locale registered with `define` after a
              * factory loaded its packs isn't seen by the factory for the names it has packs for.
+             * Packs are loaded for the addons the factory has when it loads: `with(addon)` after a
+             * load doesn't load that addon's packs, call `locale` after `with`. Locale objects an
+             * instance or a config registers stay with the factory they were given to.
              *
              * @example
              *   const fr = await yuga.locale("fr");
@@ -607,10 +610,16 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
     const probe = async (tag: string): Promise<void> => {
       const key = tag.toLowerCase();
 
-      if (warned.has(key) || (settings.i?.split(";") ?? []).includes(key)) return;
+      if (warned.has(key)) return;
       warned.add(key);
 
       try {
+        // NOTE: A tag the factory loaded packs for, or a language of its chain (`fr` after `fr-CA`).
+        if (
+          chainOf(tag).some((name) => (settings.i?.split(";") ?? []).includes(name.toLowerCase()))
+        )
+          return;
+
         if ((await fetchPacks(tag)).length) {
           // NOTE: Taken apart so the bundle has no `console.` call (see `fromIntl`).
           const { warn: report } = console;

@@ -198,9 +198,9 @@ declare module "yugajs" {
        * (`"May 15, 2024 at 10:00 AM"` for `"May 15, 2024, 10:00 AM"`, German's missing `Uhr`,
        * Russian's em dash, Czech's and Korean's years, Catalan's `de`) and in older WebKit. A pack
        * of the language (`import de from "yugajs/locale/range/de"; yuga.define({ locales: { de }
-       * })`, or `await yuga.locale.load("de")`) holds CLDR's interval patterns where they differ
-       * and writes the range from them, the fields in the engine's own digits and names: the same
-       * text in every engine; without one the text is the engine's own, in every locale. Arabic's
+       * })`, or `await yuga.locale("de")`) holds CLDR's interval patterns where they differ and
+       * writes the range from them, the fields in the engine's own digits and names: the same text
+       * in every engine; without one the text is the engine's own, in every locale. Arabic's
        * no-break spaces are plain ones either way.
        *
        * NOTE: A custom locale whose name isn't a BCP 47 tag formats in English. Invalid options
@@ -229,8 +229,8 @@ declare module "yugajs" {
     /**
      * What a range pack (`yugajs/locale/range/en`) holds: CLDR's patterns of the ranges
      * `formatRange` writes, where the engine's own data differs. A partial locale to register under
-     * the language's name (`yuga.define({ locales: { en } })`), or loaded with
-     * `yuga.locale.load("en")`.
+     * the language's name (`yuga.define({ locales: { en } })`), or loaded with `await
+     * yuga.locale("en")`.
      */
     export interface RangePack {
       range: RangeRules;

@@ -2,8 +2,8 @@ import type { PackLoader } from "../locales/packs.js";
 
 /**
  * The range packs of `yugajs/locale/range/*`, each a literal `import()` so that a bundler makes a
- * chunk of every one: the addon holds none of them, `yuga.locale.load(tag)` loads the one of the
- * tag. Made by `scripts/range-packs.ts`, do not edit it.
+ * chunk of every one: the addon holds none of them, `yuga.locale(tag)` loads the one of the tag.
+ * Made by `scripts/range-packs.ts`, do not edit it.
  */
 export default <Record<string, PackLoader>>{
   af: () => import("../../locale/range/af.js"),
