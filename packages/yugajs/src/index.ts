@@ -573,7 +573,7 @@ const make = (
 
   if (changes) {
     settings.l = changes.l ?? settings.l;
-    if (changes.z !== undefined) settings.z = changes.z ?? undefined;
+    if (changes.z !== undefined) settings.z = changes.z === null ? undefined : changes.z;
   }
   const $ = createUtils(settings);
   const { parse: coreParse, zone: coreZone } = $;
