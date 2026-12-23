@@ -638,7 +638,17 @@ describe("ISO weeks and quarters (Moment.js)", () => {
   test.prop([epochs, fc.constantFrom(-1, 0, 1, 2, 26, 52, 53, 54)], { numRuns: 500 })(
     "should set the ISO week the same as Moment.js",
     (epoch, value) => {
-      expect(+yuga(epoch).week(value)).toBe(+moment(epoch).isoWeek(value));
+      const expected = moment(epoch).isoWeek(value);
+      // NOTE: A wall clock repeated by a DST fall back has two instants: Moment.js picks the earlier,
+      // `week` keeps the instance's offset (Temporal's `with`, `offset: "prefer"`), both are right.
+      const wall = expected.format("YYYY-MM-DD HH:mm:ss.SSS");
+
+      fc.pre(
+        [-36e5, -18e5, 18e5, 36e5].every(
+          (shift) => moment(+expected + shift).format("YYYY-MM-DD HH:mm:ss.SSS") !== wall
+        )
+      );
+      expect(+yuga(epoch).week(value)).toBe(+expected);
       expect(+yuga(epoch, { utc: true }).week(value)).toBe(+moment.utc(epoch).isoWeek(value));
     }
   );

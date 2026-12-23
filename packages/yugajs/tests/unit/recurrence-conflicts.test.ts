@@ -3048,11 +3048,14 @@ describe("conflicts of rules of different factories", () => {
   const second = core.with(recurrence, recurrenceConflicts);
 
   it("keeps the dates of a rule in its factory when it conflicts with one of another", () => {
-    const own = first.recurrence({ frequency: "daily", start: second("2024-01-03T09:00Z") });
+    const own = first.recurrence({
+      frequency: "daily",
+      start: second("2024-01-03T09:00Z", { utc: true }),
+    });
     const other = second.recurrence({
       frequency: "weekly",
       byDay: ["monday"],
-      start: first("2024-01-01T09:00Z"),
+      start: first("2024-01-01T09:00Z", { utc: true }),
     });
     const result = own.conflicts(other);
 
@@ -3062,11 +3065,11 @@ describe("conflicts of rules of different factories", () => {
 
   it("finds the pairs that conflict between rules of different factories", () => {
     const rules = [
-      first.recurrence({ frequency: "daily", start: first("2024-01-03T09:00Z") }),
+      first.recurrence({ frequency: "daily", start: first("2024-01-03T09:00Z", { utc: true }) }),
       second.recurrence({
         frequency: "weekly",
         byDay: ["monday"],
-        start: second("2024-01-01T09:00Z"),
+        start: second("2024-01-01T09:00Z", { utc: true }),
       }),
       second.recurrence("not a rule"),
     ];

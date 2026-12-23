@@ -3,13 +3,33 @@ import { type yuga } from "yugajs";
 export default <yuga.RecurrencePack>{
   recurrence: {
     every: {
-      y: { 1: "árlega", other: "á {n} ára fresti" },
-      M: { 1: "mánaðarlega", other: "á {n} mánaða fresti" },
-      w: { 1: "vikulega", other: "á {n} vikna fresti" },
-      d: { 1: "daglega", other: "á {n} daga fresti" },
-      h: { 1: "á klukkustundar fresti", other: "á {n} klukkustunda fresti" },
-      m: { 1: "á mínútu fresti", other: "á {n} mínútna fresti" },
-      s: { 1: "á sekúndu fresti", other: "á {n} sekúndna fresti" },
+      y: { 1: "árlega", one: "á {n} árs fresti", other: "á {n} ára fresti" },
+      M: {
+        1: "mánaðarlega",
+        one: "á {n} mánaðar fresti",
+        other: "á {n} mánaða fresti",
+      },
+      w: {
+        1: "vikulega",
+        one: "á {n} viku fresti",
+        other: "á {n} vikna fresti",
+      },
+      d: { 1: "daglega", one: "á {n} dags fresti", other: "á {n} daga fresti" },
+      h: {
+        1: "á klukkustundar fresti",
+        one: "á {n} klukkustundar fresti",
+        other: "á {n} klukkustunda fresti",
+      },
+      m: {
+        1: "á mínútu fresti",
+        one: "á {n} mínútu fresti",
+        other: "á {n} mínútna fresti",
+      },
+      s: {
+        1: "á sekúndu fresti",
+        one: "á {n} sekúndu fresti",
+        other: "á {n} sekúndna fresti",
+      },
     },
     weekday: "á virkum dögum",
     on: "á {days}",
