@@ -4,9 +4,9 @@ import { bounds } from "yugajs/addons/bounds";
 import { setters } from "yugajs/addons/setters";
 import { zoneNames } from "yugajs/addons/zone-names";
 import { format } from "yugajs/addons/format";
-import { registerPacks } from "yugajs/addons/locales";
 import { type Calendar, calendarOf } from "./calendar.js";
 import { dateOf, dayNumber, mod } from "./days.js";
+import { registerPacks } from "../locales/packs.js";
 import { humanize, weekdayNames as weekdays } from "./humanize.js";
 import type { Calc, Compiled, Engine, Profile, Progressions, Shape } from "./types.js";
 
