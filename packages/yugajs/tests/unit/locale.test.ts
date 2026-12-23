@@ -1600,17 +1600,17 @@ describe("yuga.locale, the word packs of a language", () => {
   it("should print the engine's text for a factory without packs, next to one with them", async () => {
     const intl = base.with(localesAddon, bounds, formatAddon);
 
-    registerPacks(intl, "test-a", async () => ({
-      default: { fr: async () => ({ default: { months: ["pack"], weekdays: ["pack"] } }) },
-    }));
+    registerPacks(intl, "test-a", async () => ({ default: { fr: pack("marker", "pack") } }));
 
-    const plain = intl("2024-05-15").locale("fr").format("MMMM");
-    const loaded = (await intl.locale("fr"))("2024-05-15");
+    const before = intl("2024-05-15", { utc: true }).locale("fr").format("MMMM");
+    const loaded = await intl.locale("fr");
 
-    expect(plain).toBe("mai");
-    expect(loaded.format("MMMM")).toBe("mai");
-    expect(intl("2024-05-15").locale("fr").format("MMMM")).toBe(plain);
-    expect(loaded.format("MMMM")).toBe("mai");
+    expect(loaded.locales["fr"]).toMatchObject({ marker: "pack" });
+    expect(intl.locales["fr"]).not.toMatchObject({ marker: "pack" });
+    expect(intl("2024-05-15", { utc: true }).locale("fr").format("MMMM")).toBe(before);
+    expect(loaded("2024-05-15", { utc: true }).format("MMMM")).toBe(before);
+    expect(intl.locale()).toBe("en");
+    expect(loaded.locale()).toBe("fr");
   });
 
   it("should warn once per tag in development when an instance asks for locale packs its factory never loaded", async () => {

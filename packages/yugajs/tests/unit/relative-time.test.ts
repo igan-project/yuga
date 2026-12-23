@@ -554,12 +554,12 @@ describe("relativeTime numeric", () => {
     );
   });
 
-  it("Should give the words of an exact count with unitWords", () => {
+  it("Should give the words of an exact count with unitWords", async () => {
     expect(unitWords("mm", 45, false, yuga.en)).toBe("45 minutes ago");
     expect(unitWords("m", 1, true, yuga.en, true)).toBe("a minute");
     expect(unitWords("m", 1, true, yuga.en, false, "always")).toBe("in 1 minute");
 
-    const french = yuga.locales["fr"];
+    const french = (await yuga.locale("fr")).locales["fr"];
 
     expect(unitWords("ss", 10, true, french)).toBe("dans 10 secondes");
     expect(unitWords("d", 1, false, french, false, "auto")).toBe("hier");
