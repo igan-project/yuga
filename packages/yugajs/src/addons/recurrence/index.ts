@@ -1311,13 +1311,17 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
     /**
      * Whether a day (since the Unix Epoch) matches the date parts of a rule.
-     *
-     * @param ymd - The day's year, month and date, when the caller has them.
      */
-    const matches = (rule: Compiled, day: number, [year, month, date] = dateOf(day)): boolean => {
+    const matches = (rule: Compiled, day: number): boolean => {
       if (rule.cal) return calMatches(rule, day);
 
       const { byMonth, byWeekNumber, byYearDay, byMonthDay, weekdays: plain, ordinals } = rule;
+
+      // NOTE: perf, a rule of weekdays alone (or of none) needs no date.
+      if (!(byMonth || byWeekNumber || byYearDay || byMonthDay || ordinals))
+        return !plain || plain.includes(mod(day + 4, 7));
+
+      const [year, month, date] = dateOf(day);
 
       // NOTE: perf, before the lengths of the month and the year.
       if (byMonth && !byMonth.includes(month + 1)) return false;
@@ -2184,9 +2188,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
               continue;
             }
 
-            const ymd = dateOf(day);
-
-            if (f > 2 || (image ? image.has(day) : matches(rule, day, ymd))) {
+            if (f > 2 || (image ? image.has(day) : matches(rule, day))) {
               for (const [h, m, s] of times) {
                 list.push(
                   day * 864e5 +
@@ -2259,19 +2261,18 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
     };
 
     /**
-     * A list option as sorted numbers without duplicates, `null` when unset (`undefined` or `null`)
-     * or empty.
+     * A list option (set) as sorted numbers without duplicates, `null` when empty.
      *
      * @throws { RangeError } For a value that isn't an integer between `min` and `max` (or its
      *   negative, when `signed`).
      */
     const numbers = (
-      value: number | readonly number[] | null | undefined,
+      value: number | readonly number[],
       min: number,
       max: number,
       signed: boolean
     ): number[] | null => {
-      const list = value == null ? [] : [value].flat();
+      const list = [value].flat();
 
       for (const item of list) {
         const size = signed ? mathAbs(item) : item;
@@ -2286,8 +2287,8 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
     /**
      * `byMonth` as numbers and leap months (`{ month, leap: true }`) sorted (a leap month after the
-     * regular one), without duplicates, `null` when unset or empty. Months go to 13 (Ethiopic's)
-     * and leap months are for a rule with a calendar.
+     * regular one), without duplicates, `null` when empty. Months go to 13 (Ethiopic's) and leap
+     * months are for a rule with a calendar.
      *
      * @throws { RangeError } For a month that isn't an integer in range, a leap month without
      *   `calendar`.
@@ -2296,11 +2297,11 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       typeof item === "number" ? item * 2 : item.month * 2 + 1;
 
     const months = (
-      value: yugaType.RecurrenceOptions["byMonth"],
+      value: NonNullable<yugaType.RecurrenceOptions["byMonth"]>,
       calendar: Calendar | undefined,
       start: yugaType.Yuga<Id>
     ): (number | { month: number; leap: true })[] | null => {
-      const list = value == null ? [] : [value].flat();
+      const list = [value].flat();
       const normal: (number | { month: number; leap: true })[] = [];
 
       for (const item of list) {
@@ -2350,6 +2351,9 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       return nth === undefined ? name! : { weekday: name!, nth };
     };
 
+    // NOTE: perf, the codes of the weekdays (`MO`) in the order of `weekdays`.
+    const dayCodes = weekdays.map((name) => name.slice(0, 2).toUpperCase());
+
     /**
      * A weekday of RRULE text (`"MO"`, `"-1FR"`) as a `byDay` item, one that isn't a weekday is
      * left for `normalDay` to fail.
@@ -2358,12 +2362,12 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       const code = text.slice(-2);
       const prefix = text.slice(0, -2);
       // NOTE: Letters of ASCII only (`ſ` is an `S` in upper case).
-      const weekday = weekdays.find(
-        (name) =>
-          code.charCodeAt(0) < 128 &&
-          code.charCodeAt(1) < 128 &&
-          name.slice(0, 2).toUpperCase() === code.toUpperCase()
-      )!;
+      const weekday =
+        weekdays[
+          code.charCodeAt(0) < 128 && code.charCodeAt(1) < 128
+            ? dayCodes.indexOf(code.toUpperCase())
+            : -1
+        ]!;
 
       return prefix ? { weekday, nth: integer(prefix, 2) } : weekday;
     };
@@ -2373,8 +2377,8 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
      */
     const dayCode = (day: yugaType.RecurrenceNormalDay): string =>
       typeof day === "object"
-        ? `${day.nth}${day.weekday.slice(0, 2).toUpperCase()}`
-        : day.slice(0, 2).toUpperCase();
+        ? `${day.nth}${dayCodes[weekdays.indexOf(day.weekday)]}`
+        : dayCodes[weekdays.indexOf(day)]!;
 
     /**
      * The integer of text of an optional sign and up to `digits` digits (`+5`, `-12`), `NaN` when
@@ -2544,28 +2548,31 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
       for (const [key, , min, max, signed] of lists) {
         // NOTE: `never`, a write through a union of keys needs the intersection of their types.
-        options[key] = <never>(key === "byDay"
-          ? // NOTE: An empty list is no list, as with the other keys.
-            [input.byDay ?? []].flat().length
-            ? [
-                ...new Map(
-                  [input.byDay].flat().map((item) => {
-                    const day = normalDay(item!);
+        // NOTE: perf, a part that isn't set (nearly all of them) is none.
+        options[key] = <never>(input[key] == null
+          ? null
+          : key === "byDay"
+            ? // NOTE: An empty list is no list, as with the other keys.
+              [input.byDay].flat().length
+              ? [
+                  ...new Map(
+                    [input.byDay].flat().map((item) => {
+                      const day = normalDay(item!);
 
-                    return [dayCode(day), day];
-                  })
-                ).values(),
-              ]
-            : null
-          : key === "byMonth"
-            ? months(input.byMonth, calendar, start)
-            : numbers(
-                <number[]>input[key],
-                min,
-                // NOTE: A day of the year counts in the calendar's year, 13 months of 30 days at most.
-                key === "byYearDay" && calendar && !calendar.gregorian ? 390 : max,
-                signed
-              ));
+                      return [dayCode(day), day];
+                    })
+                  ).values(),
+                ]
+              : null
+            : key === "byMonth"
+              ? months(input.byMonth!, calendar, start)
+              : numbers(
+                  <number[]>input[key],
+                  min,
+                  // NOTE: A day of the year counts in the calendar's year, 13 months of 30 days at most.
+                  key === "byYearDay" && calendar && !calendar.gregorian ? 390 : max,
+                  signed
+                ));
       }
 
       // NOTE: Weeks are ISO's, a calendar that isn't Gregorian has none.
@@ -2725,10 +2732,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
           cut = false;
           date = null;
 
-          for (const found of stream(rule, inclusive ? from : from + 1)) {
-            date = found;
-            break;
-          }
+          date = firstFrom(rule, inclusive ? from : from + 1);
 
           return cut;
         });
@@ -3158,27 +3162,34 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       // days read, for one that ends sooner than a cycle), so a copy (`with`, `tz`, `locale`) isn't read
       // again.
       const span = mathMin(146097, mathFloor(rule.until / 864e5) - day + 2);
-      const key = JSON.stringify([
-        f === 1,
-        rule.byMonth,
-        byWeekNumber,
-        byYearDay,
-        rule.byMonthDay,
-        rule.weekdays,
-        rule.ordinals,
-        weekStart,
-        span < 146097 && [day, span],
-      ]);
-      let ahead = never.has(key) ? span : 0;
+      const keyOf = () =>
+        JSON.stringify([
+          f === 1,
+          rule.byMonth,
+          byWeekNumber,
+          byYearDay,
+          rule.byMonthDay,
+          rule.weekdays,
+          rule.ordinals,
+          weekStart,
+          span < 146097 && [day, span],
+        ]);
+      let key: string | undefined;
+      let ahead = 0;
 
       // NOTE: A rule in a calendar has no cycle of days to read (its years are read as it expands).
-      while (!rule.cal && ahead < span && !matches(rule, day + ahead)) ahead++;
+      // NOTE: perf, the key is made only when a rule was kept (none is, nearly always).
+      if (!rule.cal) {
+        if (never.size && never.has((key = keyOf()))) ahead = span;
+
+        while (ahead < span && !matches(rule, day + ahead)) ahead++;
+      }
 
       if (!rule.cal && ahead >= span) {
         rule.maximumIterations = -1;
         // NOTE: The last 100 kept, the oldest goes past them.
         if (never.size > 99) never.delete(never.values().next().value!);
-        never.add(key);
+        never.add((key ??= keyOf()));
       }
 
       // NOTE: A Gregorian rule repeats after 400 years (146,097 days, a whole number of weeks): its
@@ -3367,6 +3378,35 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         if (!except.has(dates[at]!.$e) && dates[at]!.$e > last) yield dates[at]!;
       }
     }
+
+    /**
+     * The first occurrence of `stream` at or after an epoch, `null` for none.
+     *
+     * NOTE: perf, a rule with no `count`, `dates`, `except` or start to include is its own stream:
+     * the generators of `stream` and `ruleFrom` add nothing.
+     */
+    const firstFrom = (recurrence: Recurrence, from: number): yugaType.Yuga<Id> | null => {
+      const rule = recurrence.$r;
+
+      if (
+        rule &&
+        from === from &&
+        rule.count === null &&
+        !rule.dates.length &&
+        !rule.except.size &&
+        !(rule.includeStart && rule.start >= from)
+      ) {
+        for (const instance of expand(rule, indexAt(rule, from, true), Infinity, undefined, from)) {
+          if (instance.$e >= from) return instance;
+        }
+
+        return null;
+      }
+
+      for (const found of stream(recurrence, from)) return found;
+
+      return null;
+    };
 
     // NOTE: Test hooks (`yuga.recurrence.$x`, `force` and `work` are `recurrenceConflicts`'s):
     // `force` makes `conflicts` generate (the oracle of the tests), `work` counts the occurrences it generated, `cap` is the work

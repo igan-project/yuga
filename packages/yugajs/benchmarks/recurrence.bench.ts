@@ -25,12 +25,13 @@ const rules = {
 const far = [new Date("2124-01-01T00:00:00Z"), new Date("2125-01-01T00:00:00Z")] as const;
 
 describe("Recurrence", () => {
+  // NOTE: rrule.js isn't here: it has no time zones and reads a start in UTC, so it doesn't resolve the
+  // `TZID` that yugajs and rrule-temporal do (it parses less).
   test(
     "parse a rule",
     compare({
       yugajs: () => yuga.recurrence(`${zoned}${rules.weekly}`),
       "rrule-temporal": () => new TemporalRule({ rruleString: `${zoned}${rules.weekly}` }),
-      rrule: () => ruleFromString(`${utc}${rules.weekly}`),
     })
   );
 

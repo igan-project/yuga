@@ -8001,3 +8001,15 @@ describe("searches calculate far occurrences instead of stopping at a cap (#520)
     }
   );
 });
+
+describe("Far from the start", () => {
+  it("should find the occurrence next to a date 100 years after the start of a weekly rule", () => {
+    const rule = yuga.recurrence(
+      "DTSTART;TZID=America/New_York:20240101T090000\nRRULE:FREQ=WEEKLY;BYDAY=MO,WE,FR"
+    );
+    const date = new Date("2124-01-01T00:00:00Z");
+
+    expect(rule.next(date)?.format("YYYY-MM-DD HH:mm Z")).toBe("2124-01-03 09:00 -05:00");
+    expect(rule.previous(date)?.format("YYYY-MM-DD HH:mm Z")).toBe("2123-12-31 09:00 -05:00");
+  });
+});
