@@ -680,40 +680,12 @@ describe("Addons that read other addons", () => {
   });
 });
 
-describe("Helpers", () => {
-  it("should be the ones addons share, with the words they write", async () => {
-    const helpers = <Record<string, (...args: never[]) => unknown>>(
-      await import(/* @vite-ignore */ "yugajs/helpers")
-    );
-
-    expect(Object.keys(helpers).toSorted()).toEqual([
-      "intlNameOf",
-      "relativeWords",
-      "rtfOf",
-      "templateFor",
-      "unitWords",
-      "weekYear",
-    ]);
-    expect(helpers["templateFor"]!(<never>yuga.en, <never>"LT")).toBe("h:mm A");
-    expect(helpers["unitWords"]!(<never>"mm", <never>5, <never>false, <never>"en")).toBe(
-      "5 minutes ago"
-    );
-    expect(helpers["intlNameOf"]!(<never>"fr")).toBe("fr");
-    expect(helpers["weekYear"]!(<never>utc("2024-12-30"), <never>1, <never>4)).toBe(2025);
-  });
-});
-
 describe("Loading", () => {
   // NOTE: The bundle project externalizes `dist/` (see `vitest.config.ts`), so Node.js loads it as an
   // app's import would: a native module's exports are values, the module runner's are getters that
   // would add their cost to every call between the bundle's files in the benchmarks.
   it("should load every entry in Node.js, outside of Vitest's module runner", async () => {
-    const entries = [
-      "yugajs",
-      "yugajs/addons",
-      "yugajs/helpers",
-      ...addons.map((name) => `yugajs/addons/${name}`),
-    ];
+    const entries = ["yugajs", "yugajs/addons", ...addons.map((name) => `yugajs/addons/${name}`)];
 
     const modules = await Promise.all(
       entries.map(async (entry) => <Module>await import(/* @vite-ignore */ entry))

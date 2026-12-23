@@ -75,10 +75,6 @@
       "types": "./dist/locale/recurrence/*.d.ts",
       "default": "./dist/locale/recurrence/*.js"
     },
-    "./helpers": {
-      "types": "./dist/helpers/index.d.ts",
-      "default": "./dist/helpers/index.js"
-    },
     "./declarations/*": {
       "types": "./dist/declarations/*.d.ts"
     },

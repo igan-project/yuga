@@ -15,11 +15,7 @@ import {
 // Nothing at import time touches core, the globals or the built-ins: an app that imports one and
 // doesn't use it gets the same library, and a bundler can drop the import (`"sideEffects": false`).
 
-const entries = [
-  ...addons.map((name) => `yugajs/addons/${name}`),
-  "yugajs/addons",
-  "yugajs/helpers",
-];
+const entries = [...addons.map((name) => `yugajs/addons/${name}`), "yugajs/addons"];
 
 describe("Importing has no side effects", () => {
   const result = <

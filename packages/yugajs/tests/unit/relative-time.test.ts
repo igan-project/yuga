@@ -2,8 +2,7 @@ import { format as formatAddon } from "@/addons/format/index.js";
 import { locales } from "@/addons/locales/index.js";
 // cspell:ignore heures heure Stunden dans mois demain hier dernier gestern Wochen hanidec fullwide
 import { relativeTime, type RelativeTimeThreshold } from "@/addons/relative-time/index.js";
-import { relativeWords, unitWords } from "@/helpers/index.js";
-import { wordsOptions } from "@/helpers/relative-words.js";
+import { relativeWords, unitWords, wordsOptions } from "@/shared/relative-words.js";
 import { yuga as root } from "@/index.js";
 import dayjs from "dayjs";
 import dayjsRelativeTime from "dayjs/plugin/relativeTime.js";

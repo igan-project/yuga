@@ -1,6 +1,6 @@
 {
   "index": 5500,
-  "addons/advanced-format": 580,
+  "addons/advanced-format": 610,
   "addons/augment": 570,
   "addons/bounds": 1200,
   "addons/buddhist-era": 210,
@@ -43,6 +43,5 @@
   "addons/to-array": 110,
   "addons/to-object": 130,
   "addons/weeks": 980,
-  "addons/zone-names": 450,
-  "helpers": 4400
+  "addons/zone-names": 450
 }

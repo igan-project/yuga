@@ -16,7 +16,7 @@ const budgets = <Record<string, number>>(
 );
 
 /**
- * The key of an entry in the budgets: `index`, `addons/iso` or `helpers`.
+ * The key of an entry in the budgets: `index`, or `addons/iso`.
  */
 const keyOf = (file: string) =>
   file.replace(/^dist\/|\/index\.js$/g, "").replace(/^index\.js$/, "index");

@@ -19,7 +19,6 @@
       "yugajs": ["./src/index.ts"],
       "yugajs/addons": ["./src/addons/index.ts"],
       "yugajs/addons/*": ["./src/addons/*/index.ts"],
-      "yugajs/helpers": ["./src/helpers/index.ts"],
       "@/*": ["./src/*"]
     }
   },

@@ -8,7 +8,7 @@ import {
   toCallback,
   type Stop,
   type Subscriber,
-} from "../../observe.js";
+} from "./observe.js";
 
 // NOTE: The declaration RxJS and `symbol-observable` ship, type-only and compatible with theirs: it
 // makes `Symbol.observable` a known key without a project having either installed.
@@ -450,7 +450,7 @@ const makeSource = <T>(
   listen("addEventListener", { once: true });
 
   // NOTE: `Symbol.observable` is read as the source is made, not when the module loads, so a
-  // polyfill that arrives later is still honoured. A copy of `observableKeys` of `src/observe.ts`.
+  // polyfill that arrives later is still honoured. A copy of `observableKeys` of `observe.ts` next to it.
   // NOTE: `Symbol.observable` is a polyfill's global, no type declares it.
   const symbol = (<{ observable?: symbol }>Symbol).observable;
 

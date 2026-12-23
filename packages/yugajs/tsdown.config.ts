@@ -188,7 +188,6 @@ export default defineConfig({
     "src/index.ts",
     "src/addons/index.ts",
     "src/addons/*/index.ts",
-    "src/helpers/index.ts",
     "src/locale/range/*.ts",
     "src/locale/words/*.ts",
     "src/locale/recurrence/*.ts",

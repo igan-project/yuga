@@ -4,7 +4,6 @@ import { get } from "yugajs/addons/get";
 import { inputs } from "yugajs/addons/inputs";
 import { setters } from "yugajs/addons/setters";
 import { weeks } from "yugajs/addons/weeks";
-import { weekYear } from "yugajs/helpers";
 
 const factory = yuga.with(weeks);
 
@@ -20,7 +19,6 @@ export const values: number[] = [
 ];
 export const set: yuga.Yuga[] = [day.weekday(1), day.isoWeekday(1), day.week(2), day.isoWeek(1)];
 export const inYear: 52 | 53 = day.isoWeeksInYear();
-export const year: number = weekYear(day, 1, 4);
 export const formatted: string = day.format("w ww W WW");
 
 export const chained: number = day.add(1, "day").isoWeek();

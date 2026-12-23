@@ -1,5 +1,5 @@
 // NOTE: Every addon and its public types, listed one by one: a star export would also publish what an
-// addon exports for its own tests and helpers, and what addons share lives in `yugajs/helpers`.
+// addon exports for its own tests and helpers, and what addons share lives in `src/shared`.
 // Export names are unique across addons (`tests/bundle/names.test.ts`).
 
 export { advancedFormat } from "./advanced-format/index.js";

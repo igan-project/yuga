@@ -9,8 +9,8 @@ import { addons, read } from "./helpers.js";
 
 const sources = [
   ...addons.map((name) => `src/addons/${name}/index.ts`),
-  "src/helpers/localized-format.ts",
-  "src/helpers/relative-words.ts",
+  "src/shared/localized-format.ts",
+  "src/shared/relative-words.ts",
 ];
 
 /**

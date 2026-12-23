@@ -38,7 +38,6 @@ const wordPacks = distFiles("dist/locale/words/*.js").map((file) => file.slice(1
 const subpaths = [
   ".",
   "./addons",
-  "./helpers",
   ...addons.map((name) => `./addons/${name}`),
   ...packs.map((tag) => `./locale/recurrence/${tag}`),
   ...durationPacks.map((tag) => `./locale/duration/${tag}`),
