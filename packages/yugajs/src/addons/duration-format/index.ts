@@ -1,8 +1,7 @@
 import { defineAddon, type yuga as yugaType, type Addon } from "yugajs";
 import { duration } from "yugajs/addons/duration";
-import { locales } from "yugajs/addons/locales";
+import { locales, registerPacks } from "yugajs/addons/locales";
 import { decimalsOf } from "../locales/decimals.js";
-import { registerPacks } from "../locales/packs.js";
 import { intlName } from "../locales/intl-name.js";
 
 // NOTE: `T` when it is `DurationTrim` words split by spaces or commas, else `DurationTrim` (a wrong
