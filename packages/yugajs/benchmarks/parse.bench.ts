@@ -8,7 +8,7 @@ import { batch, compare, dateFns, fixtures, libraries } from "./libraries.js";
 import { jsJoda } from "./js-joda.js";
 
 const { yuga: base, DateTime, dayjs, moment } = libraries;
-const { TZDate, fr, fromUnixTime, parse, parseISO, toDate, tz } = dateFns;
+const { TZDate, fr, parse, parseISO, tz } = dateFns;
 const { date, iso, zone } = fixtures;
 const {
   DateTimeFormatter,
@@ -39,8 +39,7 @@ describe("Parsing", () => {
         dayjs: () => dayjs(),
         luxon: () => DateTime.now(),
         moment: () => moment(),
-        // NOTE: date-fns has no function for this, its dates are native `Date`s.
-        "date-fns": () => new Date(),
+        // NOTE: date-fns is left out, it has no function for this and a native `Date` is no instance.
         "js-joda": () => ZonedDateTime.now(),
       },
       1000
@@ -54,8 +53,8 @@ describe("Parsing", () => {
       dayjs: () => dayjs(date),
       luxon: () => DateTime.fromJSDate(date),
       moment: () => moment(date),
-      // NOTE: `toDate` copies a `Date`.
-      "date-fns": () => toDate(date),
+      // NOTE: date-fns is left out, its `toDate` copies a `Date` and makes no instance (the
+      // others' result is read through its fields, see `settle`).
       "js-joda": () => ZonedDateTime.ofInstant(Instant.ofEpochMilli(date.getTime()), SYSTEM),
     })
   );
@@ -69,7 +68,7 @@ describe("Parsing", () => {
       dayjs: () => dayjs(timestamp),
       luxon: () => DateTime.fromMillis(timestamp),
       moment: () => moment(timestamp),
-      "date-fns": () => toDate(timestamp),
+      // NOTE: date-fns is left out, `toDate` returns a `Date`, no instance.
       "js-joda": () => ZonedDateTime.ofInstant(Instant.ofEpochMilli(timestamp), SYSTEM),
     })
   );
@@ -207,7 +206,7 @@ describe("Parsing", () => {
       dayjs: () => dayjs.unix(1715767230),
       luxon: () => DateTime.fromSeconds(1715767230),
       moment: () => moment.unix(1715767230),
-      "date-fns": () => fromUnixTime(1715767230),
+      // NOTE: date-fns is left out, `fromUnixTime` returns a `Date`, no instance.
       "js-joda": () => Instant.ofEpochSecond(1715767230).atZone(SYSTEM),
     })
   );

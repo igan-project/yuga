@@ -401,6 +401,10 @@ describe("Plain inputs", () => {
         make: () => Object.create(null, { [Symbol.toStringTag]: { value: "String" } }),
       },
       {
+        name: "an object with its own length that is not a String",
+        make: () => Object.create(String.prototype, { length: { value: 3 } }),
+      },
+      {
         name: "an object tagged as a String whose toString throws",
         make: () => ({
           [Symbol.toStringTag]: "String",

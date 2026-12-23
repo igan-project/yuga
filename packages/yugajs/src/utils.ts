@@ -52,38 +52,71 @@ const REGEX_ISO =
  * Perf, a local `YYYY-MM-DD` or `YYYY-MM-DD[T ]HH:mm[:ss[.SSS]]` (`T` in upper case) is read by
  * position: no regex, no substrings. Any other shape, and a field out of its range (`24:00`, month
  * `13`, `:60` is read here as `:59`, a fraction of 1, 2 or 4+ digits…), is `undefined`: it's read
- * the slow way, the same as ever.
+ * the slow way, the same as ever. A given `end` reads the text up to it (the string in UTC without
+ * its `Z`).
  */
-const scan = (text: string): Wall | undefined => {
-  const wall: number[] = [];
-  let value = 0;
-
+const scan = (text: string, end = text.length): Wall | undefined => {
   // NOTE: Only the lengths of the shapes (10, 16, 19 and 23) go on, an ISO 8601 string in UTC (20 or 24)
   // and most invalid ones end here.
   // (a longer one passes the shift, and ends at the first character past the mask).
-  if (!((8979456 >> text.length) & 1)) return;
+  if (!((8979456 >> end) & 1)) return;
 
-  for (let at = 0; at < text.length; at++) {
-    const code = text.charCodeAt(at);
-    const mask = "0000-00-00T00:00:00.000".charCodeAt(at);
+  // NOTE: perf, the fields are read in place, without the arrays of a loop. `-1` is a character
+  // that's not a digit, it makes the whole value negative.
+  const digits = (from: number, to: number): number => {
+    let value = 0;
 
-    if (mask === 48) {
-      if ((code ^ 48) > 9) return;
-      value = value * 10 + (code ^ 48);
-    } else if (code === mask || (mask === 84 && code === 32)) {
-      wall.push(value);
-      value = 0;
-    } else return;
+    for (let at = from; at < to; at++) {
+      const digit = text.charCodeAt(at) ^ 48;
+
+      if (digit > 9) return -1;
+      value = value * 10 + digit;
+    }
+
+    return value;
+  };
+
+  const year = digits(0, 4);
+  const month = digits(5, 7);
+  const date = digits(8, 10);
+
+  if (text.charCodeAt(4) !== 45 || text.charCodeAt(7) !== 45) return;
+
+  let hour = 0;
+  let minute = 0;
+  let second = 0;
+  let millisecond = 0;
+
+  if (end > 10) {
+    const separator = text.charCodeAt(10);
+
+    if (separator !== 84 && separator !== 32) return;
+
+    hour = digits(11, 13);
+    minute = digits(14, 16);
+
+    if (text.charCodeAt(13) !== 58) return;
+
+    if (end > 16) {
+      second = digits(17, 19);
+
+      if (text.charCodeAt(16) !== 58) return;
+
+      if (end > 19) {
+        millisecond = digits(20, 23);
+
+        if (text.charCodeAt(19) !== 46) return;
+      }
+    }
   }
 
-  const [year, month, date, hour = 0, minute = 0, second = 0, millisecond = 0] = [...wall, value];
-
-  return (month! - 1) >>> 0 < 12 &&
-    (date! - 1) >>> 0 < 31 &&
+  return (year | month | date | hour | minute | second | millisecond) >= 0 &&
+    (month - 1) >>> 0 < 12 &&
+    (date - 1) >>> 0 < 31 &&
     hour < 24 &&
     minute < 60 &&
     second < 61
-    ? [year!, month! - 1, date!, hour, minute, second - +(second === 60), millisecond]
+    ? [year, month - 1, date, hour, minute, second - +(second === 60), millisecond]
     : undefined;
 };
 
@@ -168,6 +201,20 @@ export const createUtils = (settings: Settings): yuga.Utils => {
         const wall = scan(parsable);
 
         if (wall) return fromWall(wall, timeZone);
+
+        // NOTE: perf, the same by position for an ISO 8601 string in UTC (`YYYY-MM-DDTHH:mm[:ss[.SSS]]Z`,
+        // upper case): no regex and no `Date.parse`, a nonexistent day overflows the same.
+        const utcWall =
+          parsable.charCodeAt(parsable.length - 1) === 90 && parsable.charCodeAt(10) === 84
+            ? scan(parsable, parsable.length - 1)
+            : undefined;
+
+        if (utcWall) {
+          // NOTE: The offset as written (see `yuga.$.offset`).
+          this.offset = "Z";
+
+          return fromWall(utcWall, "UTC");
+        }
 
         // NOTE: Strings in UTC or with an offset skip the regex, it can't match a `+` or a `-` after
         // the time separator (and backtracks a lot to find out). The offset and the separator are
