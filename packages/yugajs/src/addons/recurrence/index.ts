@@ -2267,19 +2267,18 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
     };
 
     /**
-     * A list option as sorted numbers without duplicates, `null` when unset (`undefined` or `null`)
-     * or empty.
+     * A list option (set) as sorted numbers without duplicates, `null` when empty.
      *
      * @throws { RangeError } For a value that isn't an integer between `min` and `max` (or its
      *   negative, when `signed`).
      */
     const numbers = (
-      value: number | readonly number[] | null | undefined,
+      value: number | readonly number[],
       min: number,
       max: number,
       signed: boolean
     ): number[] | null => {
-      const list = value == null ? [] : [value].flat();
+      const list = [value].flat();
 
       for (const item of list) {
         const size = signed ? mathAbs(item) : item;
@@ -2294,7 +2293,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
     /**
      * `byMonth` as numbers and leap months (`{ month, leap: true }`) sorted (a leap month after the
-     * regular one), without duplicates, `null` when unset or empty. Months go to 13 (Ethiopic's)
+     * regular one), without duplicates, `null` when empty. Months go to 13 (Ethiopic's)
      * and leap months are for a rule with a calendar.
      *
      * @throws { RangeError } For a month that isn't an integer in range, a leap month without
@@ -2304,11 +2303,11 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       typeof item === "number" ? item * 2 : item.month * 2 + 1;
 
     const months = (
-      value: yugaType.RecurrenceOptions["byMonth"],
+      value: NonNullable<yugaType.RecurrenceOptions["byMonth"]>,
       calendar: Calendar | undefined,
       start: yugaType.Yuga<Id>
     ): (number | { month: number; leap: true })[] | null => {
-      const list = value == null ? [] : [value].flat();
+      const list = [value].flat();
       const normal: (number | { month: number; leap: true })[] = [];
 
       for (const item of list) {
@@ -2560,7 +2559,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
           ? null
           : key === "byDay"
             ? // NOTE: An empty list is no list, as with the other keys.
-              [input.byDay ?? []].flat().length
+              [input.byDay].flat().length
               ? [
                   ...new Map(
                     [input.byDay].flat().map((item) => {
@@ -2572,7 +2571,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
                 ]
               : null
             : key === "byMonth"
-              ? months(input.byMonth, calendar, start)
+              ? months(input.byMonth!, calendar, start)
               : numbers(
                   <number[]>input[key],
                   min,
