@@ -88,6 +88,7 @@ export default <Record<string, PackLoader>>{
   ur: () => import("../../duration/ur.js"),
   vi: () => import("../../duration/vi.js"),
   yo: () => import("../../duration/yo.js"),
+  "yo-BJ": () => import("../../duration/yo-BJ.js"),
   "zh-Hant": () => import("../../duration/zh-Hant.js"),
   "zh-HK": () => import("../../duration/zh-HK.js"),
   "zh-TW": () => import("../../duration/zh-TW.js"),

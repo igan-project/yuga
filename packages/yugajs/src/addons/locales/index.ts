@@ -506,12 +506,20 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
         const own = resolve(key.toLowerCase())?.[1];
         const missing = Object.fromEntries(
           Object.entries(pack).filter(
-            ([part]) => !own || pristine.has(own) || !Object.hasOwn(own, part)
+            ([part, value]) =>
+              !own ||
+              !Object.hasOwn(own, part) ||
+              (pristine.has(own) && (<Record<string, unknown>>(<unknown>own))[part] !== value)
           )
         );
 
         // NOTE: A locale that has all of the pack is left as it is.
-        if (Object.keys(missing).length) locale(resolve, key, <yuga.Locale>missing);
+        if (Object.keys(missing).length) {
+          const packed = locale(resolve, key, <yuga.Locale>missing);
+
+          // NOTE: Only packs changed the copy, so the packs of another tag can still replace its names.
+          if (own && pristine.has(own) && packed) pristine.add(resolve(key.toLowerCase())![1]);
+        }
       }
     };
     factory.locales = factory.Ls = registry;

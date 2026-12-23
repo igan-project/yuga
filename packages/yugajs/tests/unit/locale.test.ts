@@ -1359,6 +1359,13 @@ describe("word packs of names, templates and day periods (#444)", () => {
     expect(intl("2024-06-15T15:00:00").locale("es-MX").format("a A")).toBe("p.m. P.M.");
   });
 
+  it("should replace the names with the pack of a language loaded after the pack of its region", async () => {
+    await intl.locale.load("es-MX");
+    await intl.locale.load("es");
+
+    expect(intl("2024-06-15T15:00:00").locale("es").format("a")).toBe("p. m.");
+  });
+
   it("should keep the names a locale was registered with, a pack only fills in what it lacks", async () => {
     const own = ["a", "b", "c", "d", "e", "f", "g"];
 

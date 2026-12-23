@@ -998,7 +998,7 @@ describe("durationFormat isolation between factories", () => {
 });
 
 // cspell:disable
-// NOTE: The packs (`yugajs/duration-format/de`), each for the locale of its file.
+// NOTE: The packs (`yugajs/duration/de`), each for the locale of its file.
 const packs = (<
   ImportMeta & {
     glob<T>(pattern: string, options: { eager: true }): Record<string, T>;
