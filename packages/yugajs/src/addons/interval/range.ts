@@ -25,8 +25,8 @@ const numbers: {
  * The names of a pattern: the part of a date and the options of the formatter that writes it, `5`
  * is the short name of a month the way a date has it (with a day: CLDR's `MMM`), `7` the long one
  * standing with a year (`LLLL`, Russian's `май` and not `мая`), `X` the long name of a weekday and
- * `8` the long one alone (`cccc`, Finnish's `keskiviikko` and not `keskiviikkona`). A day period is
- * the format's own (the one of its pattern, `at night` or `pm`).
+ * `8` the long one alone (`cccc`, the nominative of a weekday). A day period is the format's own
+ * (the one of its pattern, `at night` or `pm`).
  */
 const names: {
   [token: string]: [Intl.DateTimeFormatPartTypes, Intl.DateTimeFormatOptions];
