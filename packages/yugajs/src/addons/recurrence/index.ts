@@ -1988,10 +1988,11 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
               mathCeil(((day * 86400 + skip) / perPeriod - rule.period) / interval)
             );
 
-            // NOTE: A day that matches and a time that doesn't, with a step over the hour, minute or second
-            // the skip moved by: the periods repeat their times every `86400 / gcd(step, 86400)` of them, the
-            // next that fits is read from them (none is the rule's end, every period's time is one of them).
-            if (matched && index === next) {
+            // NOTE: A day that matches and a time that doesn't, with a step of an hour or more (or a
+            // thousand periods without an occurrence): the skip above moved one period. The periods repeat
+            // their times every `86400 / gcd(step, 86400)` of them, the next that fits is read from them
+            // (none is the rule's end, every period's time is one of them).
+            if (matched && index === next && (interval * perPeriod >= 3600 || scanned[0] > 1e3)) {
               // NOTE: Whether the period at `index + at` has a time the time parts allow.
               const fits = (at: number): boolean => {
                 const t = mod(rule.period + (index + at) * interval, perDay[f]!) * perPeriod;

@@ -2742,12 +2742,13 @@ describe("byPosition against every wall clock converted", () => {
     })("should pick the same occurrences", (rule) => {
       const { options, first, end } = setPosOptions(rule);
       // NOTE: perf, a rule with a `count` that never occurs (its positions past a period's wall
-      // clocks, or parts that rule out every day) would scan to the caps, thousands of years. The
-      // start's period to the horizon's is `horizons[frequency] + 1` periods, the cap ends a scan only
-      // past that many without an occurrence: it changes nothing the oracle lists.
+      // clocks, or parts that rule out every day) would scan its whole cycle of 400 years. The
+      // horizon as its `until` ends the scan there (a `count` of it is the list's first ones): it
+      // changes nothing the oracle lists.
       const occurrences = yuga
-        .recurrence({ ...options, maximumIterations: horizons[frequency] + 1 }, first)
-        .all();
+        .recurrence({ ...options, count: undefined, until: end }, first)
+        .all()
+        .slice(0, rule.count ?? undefined);
       const expected = everyWallClock(options, first, end);
 
       // NOTE: A rule with a `count` can go on past the horizon, the oracle lists the ones before it.
@@ -2838,11 +2839,12 @@ describe.runIf(stats)("byPosition edge cases (FC_STATS=1)", () => {
       const result = await fc.statistics(
         setPosRule(frequency),
         (rule) => {
-          const { options, first } = setPosOptions(rule);
+          const { options, first, end } = setPosOptions(rule);
           const id = rule.zone === "system" ? systemZone : rule.zone;
           const occurrences = yuga
-            .recurrence({ ...options, maximumIterations: horizons[frequency] + 1 }, first)
-            .all();
+            .recurrence({ ...options, count: undefined, until: end }, first)
+            .all()
+            .slice(0, rule.count ?? undefined);
           // NOTE: The transitions from the start to the last occurrence (and one after).
           const transitions: number[] = [];
 
