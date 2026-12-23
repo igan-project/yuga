@@ -1073,7 +1073,11 @@ const write = (
 
     if (
       key &&
-      hasThinSpaces(locale, key, difference(resolved.timeZone, resolved.calendar, start, end))
+      hasThinSpaces(
+        locale,
+        key,
+        difference(resolved.timeZone, patterns?.["c"] ?? resolved.calendar, start, end)
+      )
     )
       text = text.replaceAll(" – ", "\u2009–\u2009");
   }

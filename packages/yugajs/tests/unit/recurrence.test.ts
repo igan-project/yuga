@@ -6667,13 +6667,22 @@ describe("contains on a long counted rule, in any time zone", () => {
 });
 
 // cspell:disable
-describe("humanize lists of Tibetan and Kinyarwanda", () => {
+describe("humanize lists of Tibetan and Rwandan", () => {
   it.each(["bo", "rw"])(
     "should join the weekdays of %s with English's and as Node.js does",
     (tag) => {
       const rule = yuga.recurrence("DTSTART:20250106T093000Z\nRRULE:FREQ=WEEKLY;BYDAY=MO,WE");
 
-      expect(rule.locale(tag).humanize({ zone: false })).toMatch(/ and /);
+      expect(rule.locale(tag).humanize({ zone: false })).toContain(
+        new Intl.ListFormat("en").format([
+          new Intl.DateTimeFormat(tag, { weekday: "long", timeZone: "UTC" }).format(
+            Date.UTC(2025, 0, 6)
+          ),
+          new Intl.DateTimeFormat(tag, { weekday: "long", timeZone: "UTC" }).format(
+            Date.UTC(2025, 0, 8)
+          ),
+        ])
+      );
     }
   );
 });
