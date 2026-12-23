@@ -8,7 +8,12 @@
       "entry": ["tests/types/**/*.test-d.ts"],
       "ignore": ["templates/**"],
       "vitest": {
-        "config": ["vitest.config.ts", "vitest.mutation.config.ts", "vitest.nightly.config.ts"]
+        "config": [
+          "vitest.config.ts",
+          "vitest.mutation.config.ts",
+          "vitest.nightly.config.ts",
+          "vitest.engines.config.ts"
+        ]
       }
     },
     "packages/codemod": {

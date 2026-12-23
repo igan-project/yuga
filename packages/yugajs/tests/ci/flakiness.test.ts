@@ -78,9 +78,9 @@ describe("CI wiring", () => {
       for (const command of commands(file)) expect(command).toMatch(/FLAKINESS_TITLE=/);
   });
 
-  it("should report the unit run, the browser runs and the nightly browser run from the command line", () => {
+  it("should report the unit run, the browser runs, the nightly browser run and the engine comparison from the command line", () => {
     expect(commands(".circleci/ci.yml")).toHaveLength(2);
-    expect(commands(".circleci/nightly.yml")).toHaveLength(1);
+    expect(commands(".circleci/nightly.yml")).toHaveLength(2);
   });
 
   it("should check the full test names in every run that reports from the command line", () => {
@@ -111,7 +111,7 @@ describe("CI wiring", () => {
       expect(withContext).toEqual(["test", "test-browser-<< matrix.browser >>"]);
     }
 
-    expect(read(".circleci/nightly.yml").match(/context: flakiness/g)).toHaveLength(2);
+    expect(read(".circleci/nightly.yml").match(/context: flakiness/g)).toHaveLength(3);
   });
 
   it("should run ci-fork for exactly the branches ci doesn't run on", () => {
