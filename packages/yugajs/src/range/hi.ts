@@ -54,7 +54,7 @@ export default <yuga.RangePack>{
     ".s:y": "D/3/1, H:N P – D/3/1, H:N P",
     "5": "अक्तू॰>अक्टू॰",
     "6": "अक्तूबर>अक्टूबर",
-    P: "रात>am|सुबह>am|दोप॰>pm|शाम>pm",
+    P: "रात>am|सुबह>am|दोप॰>pm|शाम>pm|पू>am|अ>pm",
     "j1m2:M": "D/3/1, H:N P – D/3/1, H:N P",
     "j1m2:a": "H:N P – H:N P",
     "j1m2:d": "D/3/1, H:N P – D/3/1, H:N P",
