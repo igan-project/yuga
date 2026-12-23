@@ -124,17 +124,25 @@ const names = (tag: string): string[] => {
  * `Intl` writes the dash of a range between thin spaces in a locale, for the key of the options and
  * the place the dates differ the most in. The locale is the instance's (in lower case) or the one
  * `Intl` resolved it to: the first name of the instance's chain that is listed, then of the
- * resolved locale's.
+ * resolved locale's. The result is asked for the milliseconds between the dates and `place`, the
+ * place they differ the most in (a function: it is not read when the span says enough).
  */
 export const hasThinSpaces = (
   locale: string,
   resolved: string,
-  key: string,
-  place: number
-): boolean => {
+  key: string
+): ((span: number, place: () => number) => boolean) => {
   const digits = [...names(locale), ...names(resolved)]
     .map((name) => own.get(name))
     .find((found) => found !== undefined);
+  const mask = parseInt(digits?.[keys.indexOf(key)] ?? "0", 16);
+  const low = mask & 7;
 
-  return ((parseInt(digits?.[keys.indexOf(key)] ?? "0", 16) >> Math.min(place, 3)) & 1) === 1;
+  // NOTE: perf, dates three days apart or more differ in the year, month or day, and no time of day
+  // is the place. When the digit is the same for all of them (almost always) the place isn't read
+  // (it formats both dates), nor when no place has thin spaces.
+  return (span, place) =>
+    mask === 0 || (Math.abs(span) >= 2.592e8 && (low === 0 || low === 7))
+      ? low === 7
+      : ((mask >> Math.min(place(), 3)) & 1) === 1;
 };

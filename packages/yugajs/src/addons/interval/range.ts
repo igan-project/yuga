@@ -70,26 +70,29 @@ const formatter = <Format extends Intl.DateTimeFormat | Intl.NumberFormat>(
 /**
  * The fields of a date in a time zone and calendar as numbers in text (the hours 0 to 23).
  */
-const parts = (timeZone: string, calendar: string, date: number): { [type: string]: string } =>
-  Object.fromEntries(
-    formatter(
-      `${timeZone} ${calendar} parts`,
-      () =>
-        new Intl.DateTimeFormat("en", {
-          timeZone,
-          calendar,
-          year: "numeric",
-          month: "numeric",
-          day: "numeric",
-          hour: "2-digit",
-          minute: "2-digit",
-          second: "2-digit",
-          hourCycle: "h23",
-        })
-    )
-      .formatToParts(date)
-      .map((part) => [part.type, part.value])
-  );
+const parts = (timeZone: string, calendar: string, date: number): { [type: string]: string } => {
+  const result: { [type: string]: string } = {};
+
+  // NOTE: perf, read in place (no array of entries to make an object of).
+  for (const { type, value } of formatter(
+    `${timeZone} ${calendar} parts`,
+    () =>
+      new Intl.DateTimeFormat("en", {
+        timeZone,
+        calendar,
+        year: "numeric",
+        month: "numeric",
+        day: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        hourCycle: "h23",
+      })
+  ).formatToParts(date))
+    result[type] = value;
+
+  return result;
+};
 
 /**
  * The text of a field of a date, in the format's locale, zone and digits and the pack's calendar.

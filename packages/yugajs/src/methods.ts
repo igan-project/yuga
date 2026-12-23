@@ -26,4 +26,4 @@ export const methodsOf = (Class: typeof Yuga): Record<string, Function> =>
  * read.
  */
 export const onFactory: { f?: (Class: typeof Yuga) => void; n?: number } = {};
-// NOTE: `n` is development only: the factories `with` made before `augment` was installed.
+// NOTE: `n` is read in development only (`augment` warns): the factories `with` made before `augment` was installed.
