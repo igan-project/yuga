@@ -107,11 +107,20 @@ declare module "yugajs" {
         };
         Factory: {
           /**
-           * The chronology of new instances, ISO by default, apart from the global locale (which a
-           * locale tag with a calendar sets too: `yuga.locale("fa-u-ca-persian")`). Returns the
-           * chronology in use. An unknown calendar is ignored.
+           * The chronology of the instances the factory makes that don't name one, ISO by default
+           * (a locale tag with a calendar sets it too: `yuga.locale("fa-u-ca-persian")`).
            */
-          chronology(id?: Chronology): Chronology;
+          chronology(): Chronology;
+          /**
+           * A new factory whose chronology (the one of new instances that don't name one) is `id`,
+           * the factory it's called on is left as it is. An unknown calendar is ignored: the result
+           * is the same factory.
+           *
+           * @example
+           *   const hebrew = yuga.chronology("hebrew");
+           *   hebrew("2024-05-15").year(); // 5784
+           */
+          chronology(id: Chronology): Factory<Ids>;
         };
         Options: {
           /**
@@ -865,7 +874,8 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
      * The chronology of a config: its own, the calendar its locale names, the parsed instance's or
      * the global one (see `yuga.$.calendar.chronology`). An unknown calendar is the next one.
      */
-    const resolve = factory.locale;
+    const resolve = <(name?: string) => string | yuga.Factory<Id>>factory.locale;
+    const load = factory.locale.load;
     /**
      * The calendar of a locale tag core resolves, `""` for the others (an unknown locale keeps the
      * locale, and the chronology too).
@@ -873,7 +883,7 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
     const resolvedTag = (tag: string | yuga.Locale | undefined, object?: yuga.Locale): string => {
       const id = tagged(tag);
 
-      return id && resolve(<string>tag, object, true) ? id : "";
+      return id && factory.$.localeName!(<string>tag, object) ? id : "";
     };
     const chronologyOf = ({
       chronology: id,
@@ -1257,8 +1267,11 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
           );
     } as yuga.Yuga<Id>["chronology"];
 
-    // NOTE: An unknown calendar is ignored, the chronology in use stays.
-    factory.chronology = (id?: string) => (hooks.id = canonical(id) || hooks.id) as yuga.Chronology;
+    // NOTE: An unknown calendar is ignored, the result is the same factory.
+    factory.chronology = ((id?: string) =>
+      id === undefined
+        ? hooks.id
+        : factory.$.derive({ k: canonical(id) || hooks.id })) as yuga.Factory<Id>["chronology"];
 
     // NOTE: A locale tag with a calendar sets the chronology too (`"he-u-ca-hebrew"`), core keeps the
     // language. An unknown calendar is ignored, the same as an unknown language.
@@ -1277,16 +1290,16 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
         : result;
     } as yuga.Yuga<Id>["locale"];
 
-    factory.locale = <yuga.Factory<Id>["locale"]>(
-      ((preset?: string | yuga.Locale, object?: yuga.Locale, isLocal?: boolean) => {
-        if (!isLocal) hooks.id = resolvedTag(preset, object) || hooks.id;
+    factory.locale = <yuga.Factory<Id>["locale"]>((name?: string) => {
+      const result = resolve(<string>name);
 
-        // Stryker disable next-line BooleanLiteral: it can't place a mutant of the literal type `true`.
-        return resolve(<string>preset, object, <true>isLocal);
-      })
-    );
+      // NOTE: A factory has the chronology of the tag too, the factory of the locale made it.
+      return name && typeof result === "function"
+        ? result.$.derive({ k: resolvedTag(name) || hooks.id })
+        : result;
+    });
     // NOTE: The loader of the language packs is the locales addon's, unchanged.
-    factory.locale.load = resolve.load;
+    factory.locale.load = load;
 
     prototype.monthCode = function (this: Instance) {
       const id = idOf(this.$k);

@@ -280,7 +280,7 @@ export const localeData: Addon<undefined, Id> = defineAddon<undefined, Id>(
         }
       }
 
-      yuga.locale(key, <yuga.Locale>updated, true);
+      yuga.define.locale(key, <yuga.Locale>updated);
 
       return <yuga.Locale>updated;
     };

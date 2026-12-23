@@ -15,7 +15,6 @@ export {
   type CustomChronologyDate,
   type CustomChronologyFields,
   type CustomChronologyNames,
-  type CustomChronologyOptions,
 } from "./custom-chronology/index.js";
 export { conversions } from "./conversions/index.js";
 export { customParseFormat } from "./custom-parse-format/index.js";

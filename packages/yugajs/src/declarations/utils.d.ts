@@ -82,7 +82,7 @@ declare module "yugajs" {
        * for an unknown one. Set by `yugajs/addons/locales`: without it the `locale` of a config is
        * ignored and every instance is `en`. Core calls it for the `locale` of a config.
        */
-      localeName?: (preset: string | Locale) => string | null;
+      localeName?: (preset: string | Locale, object?: Locale) => string | null;
 
       /**
        * The method an addon wraps, in the `f` of a holder: the one another addon set on this
@@ -109,6 +109,14 @@ declare module "yugajs" {
       previous: <K extends MethodName<Yuga<Ids>>>(
         name: K
       ) => { readonly f: Yuga<Ids>[K] | undefined };
+
+      /**
+       * A factory with the addons this one has (each with its config) and other settings: the
+       * default locale `l` (a registered name), default time zone `z` (`null` is the system's) and
+       * chronology `k` (`yuga.locale`, `yuga.tz.default` and `yuga.chronology` are made with it).
+       * The factory itself when nothing differs. A factory never changes after it's made.
+       */
+      derive: (patch: { l?: string; z?: string | null; k?: string }) => Factory<Ids>;
 
       /**
        * The first day of a locale's week (0 is Sunday): its `weekStart` when it is an integer from

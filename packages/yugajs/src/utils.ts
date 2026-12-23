@@ -20,7 +20,7 @@ import {
 import { valueOfAdd } from "./manipulate.js";
 
 /**
- * The settings of a factory, copied from its parent when it's made and independent after that: the
+ * The settings of a factory, copied from its parent when it's made and never changed after that: the
  * locale new instances use (`l`) and the time zone of those that don't set one (`z`, `undefined` is
  * the system's).
  */
@@ -30,13 +30,22 @@ export interface Settings {
 }
 
 /**
- * Sets the time zone of new instances that don't set one (see `yuga.tz.setDefault`).
+ * What differs in a factory made from another (`yuga.$.derive`): its locale, default time zone
+ * (`null` is the system's) and chronology.
  */
-export const setDefaultZone = (settings: Settings, zone: string | undefined): void => {
-  // NOTE: A zone is kept even when it is the system's, it stays put when `TZ` changes at runtime. An
-  // unknown one is ignored.
-  settings.z = isUndefined(zone) ? zone : zoneIdOf(zone) || settings.z;
-};
+export interface Patch {
+  l?: string;
+  z?: string | null;
+  k?: string;
+}
+
+/**
+ * The default time zone `yuga.tz.default(zone)` makes (`null` is the system's): a zone is kept even
+ * when it is the system's, it stays put when `TZ` changes at runtime. An unknown one keeps the
+ * current.
+ */
+export const defaultZone = (settings: Settings, zone: string | null): string | null =>
+  zone === null ? zone : (zoneIdOf(zone) || settings.z) ?? null;
 
 /**
  * The ISO 8601 shapes core reads as wall-clock values: `YYYY[-MM[-DD]]`, optionally with a time

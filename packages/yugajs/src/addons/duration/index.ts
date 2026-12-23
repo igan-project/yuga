@@ -494,7 +494,7 @@ class Duration {
     return new (<typeof Duration>this.constructor)(
       this,
       undefined,
-      this.$f.locale(preset, undefined, true) ?? this.$locale,
+      this.$f.$.localeName?.(preset) ?? this.$locale,
       this.$f
     );
   }
