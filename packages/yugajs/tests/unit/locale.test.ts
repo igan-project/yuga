@@ -1094,7 +1094,12 @@ describe("the same text in every engine (#444)", () => {
   });
 });
 
-const pack = (key: string, text: string) => async () => ({ default: { [key]: text } });
+// NOTE: A module is evaluated once: the loader returns the same pack every time.
+const pack = (key: string, text: string) => {
+  const module = { default: { [key]: text } };
+
+  return async () => module;
+};
 
 describe("locale.load, the word packs of a language", () => {
   const names = [
@@ -1269,7 +1274,10 @@ describe("locale.load, the word packs of a language", () => {
   it("should leave a locale that has the whole pack as it is, a second load or the language after its tag", async () => {
     const intl = base.with(localesAddon);
 
-    registerPacks("test-a", async () => ({ default: { pt: pack("packA", "a-pt") } }));
+    const loaders = { pt: pack("packA", "a-pt") };
+
+    registerPacks("test-a", async () => ({ default: loaders }));
+    registerPacks("test-b", async () => ({ default: {} }));
     await intl.locale.load("pt-BR");
 
     const [tag, language] = [locales["pt-br"], locales["pt"]];
