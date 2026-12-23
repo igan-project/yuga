@@ -142,9 +142,9 @@ describe("Addons", () => {
     await load("locales", "locales");
 
     expect(utc("2024-05-15").locale("fr").locale()).toBe("fr");
-    expect(yuga.locale("de").locale()).toBe("de");
+    expect((await yuga.locale("de")).locale()).toBe("de");
     expect(yuga.locale()).toBe("en");
-    expect(yuga.locale("de")("2024-05-15").locale()).toBe("de");
+    expect((await yuga.locale("de"))("2024-05-15").locale()).toBe("de");
     expect(yuga.locales["de"]!.weekStart).toBe(1);
     expect(yuga.locales["fr"]!.months![4]).toBe("mai");
   });

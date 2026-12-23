@@ -7,7 +7,7 @@ import {
   type CustomChronology,
   type CustomChronologyDate,
 } from "@/addons/custom-chronology/index.js";
-import { yuga as core } from "@/index.js";
+import { yuga as core, type yuga as yugaType } from "@/index.js";
 import { inputs } from "@/addons/inputs/index.js";
 import { duration as durations } from "@/addons/duration/index.js";
 import { recurrence } from "@/addons/recurrence/index.js";
@@ -4003,6 +4003,18 @@ describe("humanize (#388)", () => {
     expect(
       yuga.recurrence("DTSTART;TZID=UTC:20250106T093000\nRRULE:FREQ=DAILY").locale("fa").humanize()
     ).not.toMatch(/[\u06f1\u09e7]/);
+  });
+
+  it("should write English for a start in a locale name nothing registered", () => {
+    const start = (<yugaType.YugaClass<"recurrence">>yuga("2024-05-15").constructor).create(
+      0,
+      "UTC",
+      "zz-unregistered"
+    );
+
+    expect(yuga.recurrence({ frequency: "weekly", start }).humanize()).toBe(
+      "every week on Thursday"
+    );
   });
 
   it("should never throw, and always give a string", async () => {

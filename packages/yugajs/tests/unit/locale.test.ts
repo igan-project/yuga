@@ -1634,6 +1634,26 @@ describe("yuga.locale, the word packs of a language", () => {
     }
   });
 
+  it("should not warn in production, and read no key a factory doesn't have", async () => {
+    const intl = base.with(localesAddon, bounds, formatAddon);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    registerPacks(intl, "test-a", async () => ({ default: { ky: pack("packA", "a-ky") } }));
+    vi.stubEnv("NODE_ENV", "production");
+
+    try {
+      intl("2024-05-15").locale("ky");
+      await new Promise((done) => setTimeout(done, 20));
+
+      expect(warn).not.toHaveBeenCalled();
+      expect(Object.getOwnPropertyDescriptor(intl.locales, "no-such-locale")).toBeUndefined();
+      expect(Object.getOwnPropertyDescriptor(intl.locales, "en")?.value).toBe(intl.en);
+    } finally {
+      vi.unstubAllEnvs();
+      warn.mockRestore();
+    }
+  });
+
   it("should not warn for a tag no addon has a pack for", async () => {
     const intl = base.with(localesAddon, bounds, formatAddon);
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});

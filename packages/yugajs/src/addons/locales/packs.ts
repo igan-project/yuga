@@ -20,10 +20,10 @@ export type PackMap = () => Promise<{ default: Record<string, PackLoader> }>;
 const maps = new WeakMap<object, Record<string, PackMap>>();
 
 /**
- * The pack maps of the addons of a factory.
+ * The pack maps of the addons of a factory (the locales addon registers its own when it is
+ * installed, so a factory that asks has some).
  */
-export const packsOf = (factory: object): Record<string, PackMap> =>
-  maps.get(factory) ?? Object.create(null);
+export const packsOf = (factory: object): Record<string, PackMap> => maps.get(factory)!;
 
 /**
  * The hook an addon with word packs calls when it is installed, `registerPacks(factory,
