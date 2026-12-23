@@ -1,7 +1,7 @@
 import { defineAddon, type yuga, type Addon } from "yugajs";
 import { zoneNames } from "yugajs/addons/zone-names";
 import { format } from "yugajs/addons/format";
-import { weekOfYear, weekYear, yearStartOf } from "../shared/week-year.js";
+import { weekOfYear, weekYear, yearStartOf } from "../../shared/week-year.js";
 
 /**
  * The week of the year in the instance's locale (`w` of `yugajs/addons/weeks`).

@@ -1,6 +1,6 @@
 {
   "index": 5500,
-  "addons/advanced-format": 580,
+  "addons/advanced-format": 610,
   "addons/augment": 570,
   "addons/bounds": 1200,
   "addons/buddhist-era": 210,
@@ -33,16 +33,15 @@
   "addons/parse-zone": 490,
   "addons/pre-parse-post-format": 190,
   "addons/precise-diff": 2000,
-  "addons/recurrence": 18850,
+  "addons/recurrence": 18900,
   "addons/recurrence-conflicts": 4600,
   "addons/relative-time": 2800,
   "addons/rfc2822": 660,
   "addons/round": 530,
   "addons/setters": 680,
-  "addons/shared": 4200,
   "addons/shift": 3100,
   "addons/to-array": 110,
   "addons/to-object": 130,
-  "addons/weeks": 990,
+  "addons/weeks": 980,
   "addons/zone-names": 450
 }

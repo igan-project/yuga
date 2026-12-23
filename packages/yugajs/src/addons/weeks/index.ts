@@ -1,7 +1,7 @@
 import { defineAddon, type yuga, type Addon } from "yugajs";
 import { format } from "yugajs/addons/format";
 import { setters } from "yugajs/addons/setters";
-import { weekOfYear, weekYear, yearStartOf } from "../shared/week-year.js";
+import { weekOfYear, weekYear, yearStartOf } from "../../shared/week-year.js";
 
 type Instance = yuga.Yuga;
 

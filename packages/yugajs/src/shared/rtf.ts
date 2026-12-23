@@ -1,4 +1,4 @@
-import { intlName } from "../locales/intl-name.js";
+import { intlName } from "../addons/locales/intl-name.js";
 
 // NOTE: perf, building `Intl` formatters is slow, they're built on first use and cached.
 // NOTE: Bounded by the names of the registered locales (the `locales` addon builds at most 512 out of `Intl`).

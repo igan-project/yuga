@@ -1,5 +1,5 @@
 import { type yuga } from "yugajs";
-import { fieldsOf, hasCalendar, inRange, isoWallOf, leapDay } from "../../internal.js";
+import { fieldsOf, hasCalendar, inRange, isoWallOf, leapDay } from "../internal.js";
 
 /**
  * The days of the new year a locale's first week needs, `1` unless its `yearStart` is an integer

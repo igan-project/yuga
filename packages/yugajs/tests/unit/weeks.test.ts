@@ -4,7 +4,7 @@ import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 import { shift } from "@/addons/shift/index.js";
 import { weeks } from "@/addons/weeks/index.js";
 import { yuga as base } from "@/index.js";
-import { weekYear as weekYearOf } from "@/addons/shared/index.js";
+import { weekYear as weekYearOf } from "@/shared/week-year.js";
 import dayjs from "dayjs";
 import ar from "dayjs/locale/ar.js";
 import de from "dayjs/locale/de.js";

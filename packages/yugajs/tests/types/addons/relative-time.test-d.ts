@@ -9,7 +9,6 @@ import {
   type RelativeTimeWrapper,
 } from "yugajs/addons/relative-time";
 import { locales } from "yugajs/addons/locales";
-import { relativeWords, rtfOf, unitWords } from "yugajs/addons/shared";
 
 const formatter: RelativeTimeFormatter = (number, withoutSuffix, key, isFuture) =>
   `${number} ${key}${withoutSuffix ? "" : isFuture ? " ahead" : " back"}`;
@@ -56,10 +55,7 @@ export const text: string[] = [
   factory().from("2024-05-15", { withoutSuffix: true, numeric: "auto" }),
   factory().toNow({}),
   factory().to(yuga(), { numeric: "always" }),
-  unitWords("mm", 45, false, "en", true, "always"),
-  relativeWords((unit) => factory().diff(undefined, unit), "en", false, config),
 ];
-export const rtf: Intl.RelativeTimeFormat = rtfOf("fr", true);
 export { locale };
 
 test("addons/relative-time types, a factory with the addon has its members", () => {

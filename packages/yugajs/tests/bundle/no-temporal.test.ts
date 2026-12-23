@@ -60,10 +60,10 @@ describe("Without Temporal", () => {
   // NOTE: One process for the three tests.
   let output: Output | undefined;
   const result = () => (output ??= execute());
-  it("should import core, the helpers and every addon", () => {
+  it("should import core and every addon", () => {
     const { imported, failed } = result();
 
-    expect(entries).toHaveLength(2 + 45);
+    expect(entries).toHaveLength(2 + 44);
     expect(failed).toEqual({});
     expect(imported).toEqual(entries);
   });

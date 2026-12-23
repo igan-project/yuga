@@ -42,8 +42,8 @@ describe("Runtime exports match the types", () => {
   const entries = distScripts().filter((file) => file.endsWith("/index.js"));
 
   it("should find every entry", () => {
-    // NOTE: Core, the entry of every addon, 44 addons and `shared`.
-    expect(entries).toHaveLength(1 + 1 + 44 + 1);
+    // NOTE: Core, the entry of every addon and 44 addons.
+    expect(entries).toHaveLength(1 + 1 + 44);
   });
 
   it("should read the forms of the exports", () => {

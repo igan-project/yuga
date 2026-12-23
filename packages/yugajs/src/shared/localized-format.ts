@@ -1,5 +1,5 @@
 import type { yuga } from "yugajs";
-import { intlName } from "../locales/intl-name.js";
+import { intlName } from "../addons/locales/intl-name.js";
 
 type Formats = Record<string, string>;
 
@@ -189,14 +189,6 @@ const resolved = new WeakMap<yuga.Locale, Formats>();
 /**
  * The template of a token in a locale: its own `formats`, `en`'s, or `Intl`'s. A short form is its
  * long one with shorter names and numbers, the same as Day.js. Built once per locale and token.
- *
- * ```ts
- * import { yuga } from "yugajs";
- * import { templateFor } from "yugajs/addons/shared";
- *
- * templateFor(yuga.en, "LT"); // "h:mm A"
- * templateFor(yuga.en, "ll"); // "MMM D, YYYY"
- * ```
  *
  * @param locale - A registered locale (`yuga.locales[name]`).
  * @param token - `"LT"`, `"LTS"`, `"L"`, `"LL"`, `"LLL"` or `"LLLL"`, or the short form of one of
