@@ -15,10 +15,7 @@ const withNumbers = (name: string): string => {
         : "";
 
   return native && !/-nu-/i.test(name)
-    ? name.replace(
-        /-u(?=-|$)(?:-\w{2,8})*|(?=-x-|$)/i,
-        (end) => `${end || "-u"}-nu-${native}`,
-      )
+    ? name.replace(/-u(?=-|$)(?:-\w{2,8})*|(?=-x-|$)/i, (end) => `${end || "-u"}-nu-${native}`)
     : name;
 };
 
@@ -40,7 +37,7 @@ export const useAncestor = (of: typeof ancestor): void => {
  */
 export const intlName = (
   name: string,
-  of: { supportedLocalesOf(name: string): string[] } = Intl.DateTimeFormat,
+  of: { supportedLocalesOf(name: string): string[] } = Intl.DateTimeFormat
 ): string => {
   try {
     return of.supportedLocalesOf(name)[0] ? withNumbers(ancestor(name)) : "en";

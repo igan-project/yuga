@@ -1534,11 +1534,9 @@ describe("the packs of the engine comparison (#444)", () => {
 describe("a duration in a locale name that nothing registered", () => {
   it("should format with the engine's text and not throw", () => {
     const own = core.with(localesAddon, durationFormat, preciseDiff);
-    const start = (<yugaType.YugaClass<"locales" | "preciseDiff">>own("2024-05-15").constructor).create(
-      0,
-      "UTC",
-      "zz-unregistered"
-    );
+    const start = (<yugaType.YugaClass<"locales" | "preciseDiff">>(
+      own("2024-05-15").constructor
+    )).create(0, "UTC", "zz-unregistered");
     const span = start.preciseDiff(start.add(90, "minute"));
 
     expect(() => span.toLocaleString()).not.toThrow();

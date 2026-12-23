@@ -1105,7 +1105,7 @@ export default function transform(
       const line = call.loc?.start.line;
       const spread = args.some((arg) => arg.type === "SpreadElement");
       let next: Node | undefined;
-      let anchor: Path | undefined;
+      let replaced: Path | undefined;
       let code = "";
       let message = "";
       if (done.has(call)) return;
@@ -1116,15 +1116,15 @@ export default function transform(
         const awaited = path.parent?.node.type === "AwaitExpression";
         const holder = awaited ? path.parent.parent : path.parent;
         const list: Node[] | undefined = holder?.parentPath?.value;
-        const own: Node | undefined = holder?.node;
-        const at = Array.isArray(list) && own ? list.indexOf(own) : -1;
+        const held: Node | undefined = holder?.node;
+        const at = Array.isArray(list) && held ? list.indexOf(held) : -1;
         code = "locale-load";
         message =
           "yuga.locale.load(tag) is gone: await yuga.locale(tag) returns the factory that has the packs, use it.";
         if (
           args.length === 1 &&
           !spread &&
-          own?.type === "ExpressionStatement" &&
+          held?.type === "ExpressionStatement" &&
           at >= 0 &&
           canAwait(path)
         ) {
@@ -1144,7 +1144,7 @@ export default function transform(
           next = j.variableDeclaration("const", [
             j.variableDeclarator(j.identifier(fresh("yugaLocale")), j.awaitExpression(call)),
           ]);
-          anchor = awaited ? path.parent : path;
+          replaced = awaited ? path.parent : path;
         } else {
           flag(path, code, message, diffs);
         }
@@ -1205,7 +1205,7 @@ export default function transform(
         }
       }
       if (next) {
-        const original = (anchor ?? path).parent;
+        const original = (replaced ?? path).parent;
         next.comments = original.node.comments;
         original.replace(next);
         changed = true;

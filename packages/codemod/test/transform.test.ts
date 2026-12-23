@@ -1533,5 +1533,4 @@ const x = dayjs().locale("pirate", { months: [] });
 `);
     expect(output).not.toContain("define");
   });
-
 });

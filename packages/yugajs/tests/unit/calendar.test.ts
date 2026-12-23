@@ -22,14 +22,8 @@ const start = new Date("2024-05-15T00:00:00").getTime();
 // millisecond either side, plus the middle of every bucket.
 const edges = [-7, -6, -2, -1, 0, 1, 2, 7];
 const offsets = [
-  ...edges.flatMap((days) => [
-    days * 864e5 - 1,
-    days * 864e5,
-    days * 864e5 + 1,
-  ]),
-  ...[-10, -5, -3, -1.5, -0.5, 0.25, 0.75, 1.5, 3, 5, 6.5, 8, 30].map(
-    (days) => days * 864e5,
-  ),
+  ...edges.flatMap((days) => [days * 864e5 - 1, days * 864e5, days * 864e5 + 1]),
+  ...[-10, -5, -3, -1.5, -0.5, 0.25, 0.75, 1.5, 3, 5, 6.5, 8, 30].map((days) => days * 864e5),
 ];
 
 // NOTE: The days between the start of the reference's day and the instant: before -6 or from 7
@@ -49,7 +43,7 @@ const expected = (days: number, at: number) =>
               ? "[Tomorrow at] h:mm A"
               : days < 7
                 ? "dddd [at] h:mm A"
-                : "MM/DD/YYYY",
+                : "MM/DD/YYYY"
   );
 
 describe("calendar (en, against Day.js)", () => {
@@ -57,9 +51,7 @@ describe("calendar (en, against Day.js)", () => {
     for (const offset of offsets) {
       const at = start + offset;
 
-      expect(yuga(at).calendar(reference), `${offset}`).toBe(
-        dayjs(at).calendar(reference),
-      );
+      expect(yuga(at).calendar(reference), `${offset}`).toBe(dayjs(at).calendar(reference));
     }
   });
 
@@ -68,38 +60,23 @@ describe("calendar (en, against Day.js)", () => {
     // skipped (Havana's 2024-03-10): Temporal's start of the day, then the wall clocks between it
     // and the instant, in days, are the oracle of the bucket. The wording is Day.js's.
     const zone = Temporal.Now.timeZoneId();
-    for (const day of [
-      "2024-03-10",
-      "2024-03-09",
-      "2024-03-11",
-      "2024-11-03",
-      "2024-11-02",
-    ]) {
+    for (const day of ["2024-03-10", "2024-03-09", "2024-03-11", "2024-11-03", "2024-11-02"]) {
       const first = Temporal.PlainDate.from(day).toZonedDateTime(zone);
 
-      for (const hours of [
-        -1, 0, 1, 12, 23, 24, 25, 47, 48, 49, 144, 145, 167, 168, 169,
-      ]) {
+      for (const hours of [-1, 0, 1, 12, 23, 24, 25, 47, 48, 49, 144, 145, 167, 168, 169]) {
         for (const sign of [-1, 1]) {
           const at = first.add({ hours: sign * hours });
 
-          for (const ref of [
-            `${day}T12:00:00`,
-            `${day}T00:00:00`,
-            `${day}T23:59:59.999`,
-          ]) {
-            const refStart = Temporal.PlainDateTime.from(ref)
-              .toZonedDateTime(zone)
-              .startOfDay();
+          for (const ref of [`${day}T12:00:00`, `${day}T00:00:00`, `${day}T23:59:59.999`]) {
+            const refStart = Temporal.PlainDateTime.from(ref).toZonedDateTime(zone).startOfDay();
             const days = refStart
               .toPlainDateTime()
               .until(at.toPlainDateTime(), { largestUnit: "hour" })
               .total("day");
 
-            expect(
-              yuga(at.epochMilliseconds).calendar(ref),
-              `${day} ${sign * hours}h ${ref}`,
-            ).toBe(expected(days, at.epochMilliseconds));
+            expect(yuga(at.epochMilliseconds).calendar(ref), `${day} ${sign * hours}h ${ref}`).toBe(
+              expected(days, at.epochMilliseconds)
+            );
           }
         }
       }
@@ -109,11 +86,9 @@ describe("calendar (en, against Day.js)", () => {
   it("Should use a reference of any kind", () => {
     const at = yuga("2024-05-16T09:00");
 
-    expect(at.calendar(yuga(reference))).toBe(
-      dayjs("2024-05-16T09:00").calendar(dayjs(reference)),
-    );
+    expect(at.calendar(yuga(reference))).toBe(dayjs("2024-05-16T09:00").calendar(dayjs(reference)));
     expect(at.calendar(new Date(reference))).toBe(
-      dayjs("2024-05-16T09:00").calendar(new Date(reference)),
+      dayjs("2024-05-16T09:00").calendar(new Date(reference))
     );
     expect(at.calendar(reference)).toBe("Tomorrow at 9:00 AM");
   });
@@ -143,7 +118,7 @@ describe("calendar (en, against Day.js)", () => {
       const at = start + offset;
 
       expect(yuga(at).calendar(reference, formats), `${offset}`).toBe(
-        dayjs(at).calendar(reference, formats),
+        dayjs(at).calendar(reference, formats)
       );
     }
   });
@@ -155,7 +130,7 @@ describe("calendar (en, against Day.js)", () => {
       const at = start + offset;
 
       expect(yuga(at).calendar(reference, formats), `${offset}`).toBe(
-        dayjs(at).calendar(reference, formats),
+        dayjs(at).calendar(reference, formats)
       );
     }
   });
@@ -172,7 +147,7 @@ describe("calendar (en, against Day.js)", () => {
       const at = start + offset;
 
       expect(yuga(at).calendar(reference, formats as never), `${offset}`).toBe(
-        dayjs(at).calendar(reference, formats as never),
+        dayjs(at).calendar(reference, formats as never)
       );
     }
   });
@@ -191,12 +166,10 @@ describe("calendar (en, against Day.js)", () => {
       nextWeek: "[Next] dddd",
     };
 
-    expect(yuga("2024-05-15T09:00").calendar(reference, formats)).toBe(
-      "same 09",
-    );
+    expect(yuga("2024-05-15T09:00").calendar(reference, formats)).toBe("same 09");
     expect(seen).toEqual([yuga().format()]);
     expect(yuga("2024-05-20T09:00").calendar(reference, formats)).toBe(
-      dayjs("2024-05-20T09:00").calendar(reference, formats as never),
+      dayjs("2024-05-20T09:00").calendar(reference, formats as never)
     );
   });
 
@@ -211,12 +184,8 @@ describe("calendar (time zones)", () => {
     const at = "2024-05-16T02:00:00Z";
     const ref = "2024-05-15T10:00:00Z";
 
-    expect(yuga.tz(at, "America/New_York").calendar(ref)).toBe(
-      "Today at 10:00 PM",
-    );
-    expect(yuga.tz(at, "Asia/Tokyo").calendar(ref)).toBe(
-      "Tomorrow at 11:00 AM",
-    );
+    expect(yuga.tz(at, "America/New_York").calendar(ref)).toBe("Today at 10:00 PM");
+    expect(yuga.tz(at, "Asia/Tokyo").calendar(ref)).toBe("Tomorrow at 11:00 AM");
   });
 
   it("Should read a string reference in the default time zone", () => {
@@ -227,12 +196,8 @@ describe("calendar (time zones)", () => {
     // New York.
     expect(date.calendar("2024-05-14 23:00")).toBe("Tomorrow at 12:00 PM");
     expect(date.calendar("2024-05-15 01:00")).toBe("Today at 12:00 PM");
-    expect(date.calendar(kiritimati("2024-05-16 01:00"))).toBe(
-      "Yesterday at 12:00 PM",
-    );
-    expect(date.tz("America/New_York").calendar("2024-05-15 01:00")).toBe(
-      "Today at 6:00 PM",
-    );
+    expect(date.calendar(kiritimati("2024-05-16 01:00"))).toBe("Yesterday at 12:00 PM");
+    expect(date.tz("America/New_York").calendar("2024-05-15 01:00")).toBe("Today at 6:00 PM");
   });
 
   it("Should count the days of the years 0-99 as written", () => {
@@ -240,26 +205,15 @@ describe("calendar (time zones)", () => {
     // the year 100.
     const newYear = yuga.utc("0100-01-01T12:00");
 
-    expect(yuga.utc("0099-12-31T10:00").calendar(newYear)).toBe(
-      "Yesterday at 10:00 AM",
-    );
-    expect(yuga.utc("0100-01-02T10:00").calendar(newYear)).toBe(
-      "Tomorrow at 10:00 AM",
-    );
-    expect(yuga.utc("0099-12-27T10:00").calendar(newYear)).toBe(
-      "Last Sunday at 10:00 AM",
-    );
-    expect(yuga.utc("0000-01-01T10:00").calendar(yuga.utc("0000-01-01"))).toBe(
-      "Today at 10:00 AM",
-    );
+    expect(yuga.utc("0099-12-31T10:00").calendar(newYear)).toBe("Yesterday at 10:00 AM");
+    expect(yuga.utc("0100-01-02T10:00").calendar(newYear)).toBe("Tomorrow at 10:00 AM");
+    expect(yuga.utc("0099-12-27T10:00").calendar(newYear)).toBe("Last Sunday at 10:00 AM");
+    expect(yuga.utc("0000-01-01T10:00").calendar(yuga.utc("0000-01-01"))).toBe("Today at 10:00 AM");
   });
 });
 
 const word = (name: string, offset: number) => {
-  const text = new Intl.RelativeTimeFormat(name, { numeric: "auto" }).format(
-    offset,
-    "day",
-  );
+  const text = new Intl.RelativeTimeFormat(name, { numeric: "auto" }).format(offset, "day");
 
   return text.charAt(0).toLocaleUpperCase(name) + text.slice(1);
 };
@@ -268,25 +222,22 @@ describe("calendar (other locales)", () => {
   it.each(["fr", "de", "es", "ja", "ar", "pt-br", "ru", "he", "zh-cn"])(
     "Should say the days of %s with Intl",
     (name) => {
-      const at = (days: number) =>
-        yuga("2024-05-15T10:20").add(days, "day").locale(name);
+      const at = (days: number) => yuga("2024-05-15T10:20").add(days, "day").locale(name);
 
       for (const days of [0, 1, -1]) {
-        expect(at(days).calendar(reference)).toBe(
-          `${word(name, days)} ${at(days).format("LT")}`,
-        );
+        expect(at(days).calendar(reference)).toBe(`${word(name, days)} ${at(days).format("LT")}`);
       }
 
       for (const days of [3, -3]) {
         expect(at(days).calendar(reference)).toBe(
-          `${at(days).format("dddd")} ${at(days).format("LT")}`,
+          `${at(days).format("dddd")} ${at(days).format("LT")}`
         );
       }
 
       for (const days of [10, -10]) {
         expect(at(days).calendar(reference)).toBe(at(days).format("L"));
       }
-    },
+    }
   );
 
   it("Should have the known French words", () => {
@@ -302,13 +253,9 @@ describe("calendar (other locales)", () => {
   it("Should use the formats over Intl", () => {
     const at = yuga("2024-05-16T09:00").locale("fr");
 
-    expect(at.calendar(reference, { nextDay: "[Mañana] HH:mm" })).toBe(
-      "Mañana 09:00",
-    );
+    expect(at.calendar(reference, { nextDay: "[Mañana] HH:mm" })).toBe("Mañana 09:00");
     // NOTE: Like Day.js, a missing key of a given object is English's.
-    expect(at.calendar(reference, { sameDay: "[x]" })).toBe(
-      "Tomorrow at 9:00 AM",
-    );
+    expect(at.calendar(reference, { sameDay: "[x]" })).toBe("Tomorrow at 9:00 AM");
   });
 
   it("Should use a custom locale's calendar object", () => {
@@ -351,16 +298,12 @@ const words = (name: string) =>
   [-1, 0, 1].map((offset) =>
     yuga("2024-05-16T09:00:00")
       .locale(name)
-      .calendar(yuga("2024-05-16T09:00:00").add(-offset, "day")),
+      .calendar(yuga("2024-05-16T09:00:00").add(-offset, "day"))
   );
 
 describe("the day words the same in every engine (#444)", () => {
   it("should write Swedish's day words apart", () => {
-    expect(words("sv")).toEqual([
-      "I går 09:00",
-      "I dag 09:00",
-      "I morgon 09:00",
-    ]);
+    expect(words("sv")).toEqual(["I går 09:00", "I dag 09:00", "I morgon 09:00"]);
   });
 
   it("should write Hindi's tomorrow as कल", () => {
@@ -375,10 +318,7 @@ describe("calendar's yesterday in locales Safari writes differently (#444)", () 
     ["ur-IN", "گزشتہ کل 12:30 PM"],
   ])("should write yesterday of %s as %s", (name, text) => {
     expect(
-      yuga
-        .utc("2024-06-24T12:30:00")
-        .locale(name)
-        .calendar(yuga.utc("2024-06-25T12:30:00")),
+      yuga.utc("2024-06-24T12:30:00").locale(name).calendar(yuga.utc("2024-06-25T12:30:00"))
     ).toBe(text);
   });
   // cspell:enable
@@ -389,26 +329,21 @@ describe("calendar's yesterday in locales Safari writes differently (#444)", () 
     ["pa", "ਕੱਲ੍ਹ", -1, "ਬੀਤਿਆ ਕੱਲ੍ਹ 12:30 PM"],
     ["ur", "کل", -1, "گزشتہ کل 12:30 PM"],
     ["pa", "ਕੱਲ੍ਹ", 1, "ਕੱਲ੍ਹ 12:30 PM"],
-  ])(
-    "should fix %s's %s of Apple's data for %i days",
-    (name, spoken, days, text) => {
-      const spy = vi
-        .spyOn(Intl.RelativeTimeFormat.prototype, "format")
-        .mockReturnValue(spoken);
+  ])("should fix %s's %s of Apple's data for %i days", (name, spoken, days, text) => {
+    const spy = vi.spyOn(Intl.RelativeTimeFormat.prototype, "format").mockReturnValue(spoken);
 
-      try {
-        expect(
-          yuga
-            .utc("2024-06-25T12:30:00")
-            .add(days, "day")
-            .locale(name)
-            .calendar(yuga.utc("2024-06-25T12:30:00")),
-        ).toBe(text);
-      } finally {
-        spy.mockRestore();
-      }
-    },
-  );
+    try {
+      expect(
+        yuga
+          .utc("2024-06-25T12:30:00")
+          .add(days, "day")
+          .locale(name)
+          .calendar(yuga.utc("2024-06-25T12:30:00"))
+      ).toBe(text);
+    } finally {
+      spy.mockRestore();
+    }
+  });
   // cspell:enable
 });
 
@@ -422,16 +357,10 @@ describe("word packs of the day words (#444)", () => {
 
       const now = loaded("2024-05-15T10:20:30").locale("rw");
 
-      expect(loaded("2024-05-14T12:30:00").locale("rw").calendar(now)).toBe(
-        "Ejo 12:30",
-      );
-      expect(loaded("2024-05-15T12:30:00").locale("rw").calendar(now)).toBe(
-        "Uyu munsi 12:30",
-      );
-      expect(loaded("2024-05-16T12:30:00").locale("rw").calendar(now)).toBe(
-        "Ejo 12:30",
-      );
-    },
+      expect(loaded("2024-05-14T12:30:00").locale("rw").calendar(now)).toBe("Ejo 12:30");
+      expect(loaded("2024-05-15T12:30:00").locale("rw").calendar(now)).toBe("Uyu munsi 12:30");
+      expect(loaded("2024-05-16T12:30:00").locale("rw").calendar(now)).toBe("Ejo 12:30");
+    }
   );
   // cspell:enable
 });

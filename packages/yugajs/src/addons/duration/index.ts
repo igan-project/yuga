@@ -620,7 +620,15 @@ const humanized = function (
       );
     }
 
-    return unitWords("s", 0, ms > 0, this.$f.locales?.[this.$locale], !suffix, numeric, wordsOptions(this.$f));
+    return unitWords(
+      "s",
+      0,
+      ms > 0,
+      this.$f.locales?.[this.$locale],
+      !suffix,
+      numeric,
+      wordsOptions(this.$f)
+    );
   }
 
   // NOTE: perf, the duration is the difference, fixed lengths need no instances. The thresholds

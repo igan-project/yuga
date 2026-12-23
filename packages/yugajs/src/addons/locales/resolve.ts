@@ -47,11 +47,11 @@ export const locale = (
   resolve: (
     name: string,
     partial?: Partial<yuga.Locale>,
-    table?: Record<string, yuga.Locale>,
+    table?: Record<string, yuga.Locale>
   ) => [name: string, locale: yuga.Locale] | undefined,
   preset?: string | yuga.Locale,
   object?: yuga.Locale,
-  scope: Record<string, yuga.Locale> = locales,
+  scope: Record<string, yuga.Locale> = locales
 ): string | null => {
   let name: string | null = null;
 

@@ -420,15 +420,7 @@ export const unitWords = (
   withoutSuffix?: boolean,
   numeric?: RelativeTimeNumeric,
   options: RelativeTimeConfig = {}
-): string =>
-  phrase(
-    locale ?? en,
-    key,
-    count,
-    isFuture,
-    withoutSuffix,
-    numeric ?? options.numeric
-  );
+): string => phrase(locale ?? en, key, count, isFuture, withoutSuffix, numeric ?? options.numeric);
 
 /**
  * A difference in words, what `fromNow`, `from`, `toNow` and `to` use (and what a duration's

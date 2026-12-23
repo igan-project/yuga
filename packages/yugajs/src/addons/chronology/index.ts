@@ -203,20 +203,12 @@ const define = (
   mean: number,
   months = 12,
   until = Infinity,
-  resume = Infinity,
+  resume = Infinity
 ): Arithmetic => {
   // NOTE: perf, the lengths of a year of so many days are built once (a calendar has 2, Hebrew 6).
   const built: number[][] = [];
 
-  return [
-    start,
-    (days) => (built[days] ??= lengths(days)),
-    mean,
-    months,
-    until,
-    start(1),
-    resume,
-  ];
+  return [start, (days) => (built[days] ??= lengths(days)), mean, months, until, start(1), resume];
 };
 
 /**
@@ -233,7 +225,7 @@ const gregorian = (offset: number): Arithmetic =>
   define(
     (year) => dayOf(year - offset, 1, 1),
     (days) => [31, days - 337, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31],
-    365.2425,
+    365.2425
   );
 
 /**
@@ -245,7 +237,7 @@ const coptic = (epoch: number, offset = 0): Arithmetic =>
     (year) => epoch + 365 * (year - offset - 1) + floor((year - offset) / 4),
     (days) => [30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, days - 360],
     365.25,
-    13,
+    13
   );
 
 /**
@@ -260,7 +252,7 @@ const islamic = (epoch: number, until?: number, resume?: number): Arithmetic =>
     10631 / 30,
     12,
     until,
-    resume,
+    resume
   );
 
 /**
@@ -304,13 +296,13 @@ const arithmetic: Record<string, Arithmetic | undefined> = {
     (days) => [31, 31, 31, 31, 31, 31, 30, 30, 30, 30, 30, days - 336],
     12053 / 33,
     12,
-    1501,
+    1501
   ),
   // NOTE: Chaitra 1 is the 81st day of the ISO year, March 22 (21 in a leap year).
   indian: define(
     (year) => dayOf(year + 78, 1, 1) + 80,
     (days) => [days - 335, 31, 31, 31, 31, 31, 30, 30, 30, 30, 30, 30],
-    365.2425,
+    365.2425
   ),
   // NOTE: A year starts a day or two after its molad when the year would be too long or too short.
   // Its length tells the months: Heshvan and Kislev have 29 or 30 days, a leap year (383 to 385)
@@ -321,11 +313,7 @@ const arithmetic: Record<string, Arithmetic | undefined> = {
       const days = elapsed(year);
       const after = elapsed(year + 1);
 
-      return (
-        days -
-        2092590 +
-        (after - days === 356 ? 2 : days - before === 382 ? 1 : 0)
-      );
+      return days - 2092590 + (after - days === 356 ? 2 : days - before === 382 ? 1 : 0);
     },
     (days) => {
       const kind = days % 10;
@@ -349,7 +337,7 @@ const arithmetic: Record<string, Arithmetic | undefined> = {
       return lengths;
     },
     35975351 / 98496,
-    0,
+    0
   ),
 };
 
@@ -512,11 +500,7 @@ const lunarAt = (id: string, day: number): Temporal.PlainDate => {
 const monthLength = (id: string, start: number): number => {
   const thirtieth = lunarAt(id, start + 29).day;
 
-  return thirtieth === 1
-    ? 29
-    : thirtieth === 30 && lunarAt(id, start + 30).day === 1
-      ? 30
-      : NaN;
+  return thirtieth === 1 ? 29 : thirtieth === 30 && lunarAt(id, start + 30).day === 1 ? 30 : NaN;
 };
 
 /**
@@ -524,15 +508,8 @@ const monthLength = (id: string, start: number): number => {
  * looked up in `year` and the one before it, `undefined` where Temporal can't read them (past the
  * range of dates).
  */
-const lunarYearOf = (
-  id: string,
-  day: number,
-  year: number,
-): number[] | undefined => {
-  for (const kept of [
-    lunarYears.get(id + year),
-    lunarYears.get(id + (year - 1)),
-  ])
+const lunarYearOf = (id: string, day: number, year: number): number[] | undefined => {
+  for (const kept of [lunarYears.get(id + year), lunarYears.get(id + (year - 1))])
     if (kept && day >= kept[1]! && day < kept[kept.length - 1]!)
       return kept.length > 3 ? kept : undefined;
 
@@ -566,10 +543,7 @@ const lunarYearOf = (
   if (lunarYears.size > 499) lunarYears.clear();
   // NOTE: perf, a year whose months aren't kept is known too (its first and next first days), it
   // isn't read again.
-  lunarYears.set(
-    id + months[0],
-    start === end ? months : [months[0]!, months[1]!, end],
-  );
+  lunarYears.set(id + months[0], start === end ? months : [months[0]!, months[1]!, end]);
 
   return start === end ? months : undefined;
 };
@@ -579,11 +553,7 @@ const lunarYearOf = (
  * in the Chinese or Dangi calendar `id`, `undefined` where Temporal can't read the year (see
  * `lunarYearOf`).
  */
-const lunarDateOf = (
-  id: string,
-  day: number,
-  year: number,
-): number[] | undefined => {
+const lunarDateOf = (id: string, day: number, year: number): number[] | undefined => {
   const months = lunarYearOf(id, day, year);
   let month = 1;
 
@@ -600,22 +570,11 @@ const lunarDateOf = (
  *
  * NOTE: The year is the one July of the same ISO year is in (or it is Temporal's).
  */
-const lunarMonthAt = (
-  id: string,
-  year: number,
-  index: number,
-): number | undefined => {
+const lunarMonthAt = (id: string, year: number, index: number): number | undefined => {
   const step = (months: number[], by: number) =>
-    lunarYearOf(
-      id,
-      by > 0 ? months[months.length - 1]! : months[1]! - 1,
-      months[0]! + by,
-    );
+    lunarYearOf(id, by > 0 ? months[months.length - 1]! : months[1]! - 1, months[0]! + by);
   // NOTE: More than 100 years away (or `NaN`) is Temporal's, without reading the years between.
-  let months =
-    mathAbs(index) < 1200
-      ? lunarYearOf(id, dayOf(year, 7, 1), year)
-      : undefined;
+  let months = mathAbs(index) < 1200 ? lunarYearOf(id, dayOf(year, 7, 1), year) : undefined;
 
   if (months?.[0] === year)
     for (let steps = 0; months && steps < 100; steps++) {
@@ -644,11 +603,7 @@ const lunarMonthAt = (
  * from their lengths (read in the range). The first of a month can be before the range, as the
  * arithmetic calendars' can: only the day it adds up to has to be within it.
  */
-const lunarEarliest = (
-  id: string,
-  year: number,
-  index: number,
-): number | undefined => {
+const lunarEarliest = (id: string, year: number, index: number): number | undefined => {
   // NOTE: Nothing is built for an index far from the year's months (or `NaN`).
   if (!(index >= 0 && index < 26)) return undefined;
 
@@ -656,15 +611,12 @@ const lunarEarliest = (
     const { year: kept, month, day } = lunarAt(id, -100000001);
     let first = -100000001 - day + 1;
 
-    if (year !== kept || index < month - 1 || index > month + 12)
-      return undefined;
+    if (year !== kept || index < month - 1 || index > month + 12) return undefined;
     // NOTE: Only WebKit reaches the fallback: its Temporal gives ISO-style months (31 days) this far
     // out, where a month isn't a lunar one, so `monthLength` is `NaN`.
     for (let ordinal = month - 1; ordinal < index; ordinal++)
       /* v8 ignore next -- @preserve */
-      first +=
-        monthLength(id, first) ||
-        lunarAt(id, Math.max(first, -100000001)).daysInMonth;
+      first += monthLength(id, first) || lunarAt(id, Math.max(first, -100000001)).daysInMonth;
 
     return first;
   } catch {
@@ -713,7 +665,7 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
             : cached(
                 canonicals,
                 <string>id,
-                () => new Temporal.PlainDate(1970, 1, 1, <string>id).calendarId,
+                () => new Temporal.PlainDate(1970, 1, 1, <string>id).calendarId
               )
           : "";
       } catch {
@@ -730,11 +682,7 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
       // NOTE: perf, a name without a calendar isn't looked up.
       // NOTE: `false` and `null` (no tag, or one with a calendar) are none for `canonical`, like `undefined`.
-      return canonical(
-        <string | undefined>(
-          (keys && !keys[1] && CA.exec(keys[0])?.[1]!.slice(1))
-        ),
-      );
+      return canonical(<string | undefined>(keys && !keys[1] && CA.exec(keys[0])?.[1]!.slice(1)));
     };
 
     /**
@@ -756,10 +704,7 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
       const id = canonical(kind);
 
       // NOTE: An unknown id isn't kept, `yuga.define({ calendars })` can make it known.
-      return (
-        (last = id ? kind : ""),
-        (lastId = id === "gregory" || id === "iso8601" ? "" : id)
-      );
+      return ((last = id ? kind : ""), (lastId = id === "gregory" || id === "iso8601" ? "" : id));
     };
 
     /**
@@ -789,7 +734,7 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
       epoch: number,
       type: "month" | "era",
       style: "long" | "short" | "narrow",
-      withDay?: boolean,
+      withDay?: boolean
     ): string | undefined => {
       let parts: Intl.DateTimeFormatPart[];
 
@@ -803,7 +748,7 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
               timeZone: zone,
               [type]: style,
               day: withDay ? "numeric" : undefined,
-            }),
+            })
         ).formatToParts(epoch);
       } catch {
         return undefined;
@@ -813,10 +758,7 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
       const from = parts.findIndex((part) => part.type === type);
 
       return parts
-        .filter(
-          (__, at) =>
-            at === from || (type === "month" && !withDay && at > from),
-        )
+        .filter((__, at) => at === from || (type === "month" && !withDay && at > from))
         .map((part) => part.value)
         .join("");
     };
@@ -830,7 +772,7 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
       locale: yuga.Locale,
       type: "month" | "era",
       style: "long" | "short",
-      withDay?: boolean,
+      withDay?: boolean
     ): string =>
       calendars.names?.(instance, type, style, withDay, locale.name) ??
       partOf(
@@ -840,7 +782,7 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
         instance.$e,
         type,
         style,
-        withDay,
+        withDay
       ) ??
       (type === "month" ? String(instance.M + 1) : "");
 
@@ -862,7 +804,7 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
       instance: Instance,
       locale: yuga.Locale,
       style: "long" | "short",
-      withDay: boolean,
+      withDay: boolean
     ): string => {
       const id = idOf(instance.$k);
       const { y, M } = instance;
@@ -885,14 +827,10 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
           // NOTE: The middle of the month, an engine whose calendar is a day off from the rules
           // (WebKit's Hebrew years on Linux) still names the month, and the 5 or 6 days of the Coptic
           // and Ethiopic 13th month are its own (their 15th was the next year's first month).
-          const [first, length] = monthAt(
-            calendar,
-            monthsBefore(calendar, y) + month,
-          )!;
+          const [first, length] = monthAt(calendar, monthsBefore(calendar, y) + month)!;
           const day = first! + (length! >> 1);
           const name =
-            mathAbs(day) <= 1e8 &&
-            partOf(locale, id, "UTC", day * 864e5, "month", style, withDay);
+            mathAbs(day) <= 1e8 && partOf(locale, id, "UTC", day * 864e5, "month", style, withDay);
 
           if (typeof name !== "string")
             return instancePartOf(instance, locale, "month", style, withDay);
@@ -908,9 +846,9 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
     };
 
     const daysInMonth = previous("daysInMonth");
-    const fromWall = <
-      (wall: number[], zone?: string, prefer?: Instance) => number
-    >factory.$.fromWall;
+    const fromWall = <(wall: number[], zone?: string, prefer?: Instance) => number>(
+      factory.$.fromWall
+    );
 
     /**
      * The ISO date of an instance as days since 1970-01-01.
@@ -927,12 +865,7 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
      * NOTE: The date is written out rather than overflowing January 1970: past `Date`'s range,
      * `fromWall` moves a wall clock by 400 years toward the year 0, which has to be the date's.
      */
-    const epochOf = (
-      day: number,
-      time: number[],
-      zone?: string,
-      prefer?: Instance,
-    ): number => {
+    const epochOf = (day: number, time: number[], zone?: string, prefer?: Instance): number => {
       const [year, month, date] = isoOf(day);
 
       return fromWall([year!, month! - 1, date!, ...time], zone, prefer);
@@ -944,19 +877,13 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
      */
     const resolve = <() => string>factory.locale;
     const setLocale = <
-      (
-        name: string,
-        options?: { preload?: readonly string[] },
-      ) => Promise<yuga.Factory<Id>>
+      (name: string, options?: { preload?: readonly string[] }) => Promise<yuga.Factory<Id>>
     >(<unknown>factory.locale);
     /**
      * The calendar of a locale tag core resolves, `""` for the others (an unknown locale keeps the
      * locale, and the chronology too).
      */
-    const resolvedTag = (
-      tag: string | yuga.Locale | undefined,
-      object?: yuga.Locale,
-    ): string => {
+    const resolvedTag = (tag: string | yuga.Locale | undefined, object?: yuga.Locale): string => {
       const id = tagged(tag);
 
       return id && factory.$.localeName!(<string>tag, object) ? id : "";
@@ -966,9 +893,7 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
       locale,
       parsable,
     }: yuga.Config & { chronology?: yuga.Chronology }): string =>
-      canonical(id) ||
-      resolvedTag(locale) ||
-      (factory.isYuga(parsable) ? parsable.$k : hooks.id);
+      canonical(id) || resolvedTag(locale) || (factory.isYuga(parsable) ? parsable.$k : hooks.id);
 
     hooks.chronology = chronologyOf;
 
@@ -1002,7 +927,7 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
           (calendar && dateOf(calendar, isoDay)) ||
           (lunar(id) && lunarDateOf(id, isoDay, fields[0]!)) ||
           (({ year: y, month: M, day }) => [y, M, day])(
-            new Temporal.PlainDate(fields[0]!, fields[1]! + 1, fields[2]!, id),
+            new Temporal.PlainDate(fields[0]!, fields[1]! + 1, fields[2]!, id)
           );
 
         // NOTE: perf, 32-bit integers keep the cache an array of small integers.
@@ -1030,11 +955,7 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
       const calendar = rulesOf(id, whole);
       const start = calendar?.[0](whole);
       const day =
-        calendar &&
-        monthAt(
-          calendar,
-          monthsBefore(calendar, whole) + mathTrunc(month!),
-        )?.[0];
+        calendar && monthAt(calendar, monthsBefore(calendar, whole) + mathTrunc(month!))?.[0];
 
       // NOTE: The first of the year and of the month are day numbers, not Temporal's dates, so they
       // may be past the range (the first of the month of the earliest date is): only the date they
@@ -1073,11 +994,7 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
           .add({ days: mathTrunc(date!) - 1 })
           .withCalendar("iso8601");
 
-        return fromWall(
-          [iso.year, iso.month - 1, iso.day, ...time],
-          zone,
-          prefer,
-        );
+        return fromWall([iso.year, iso.month - 1, iso.day, ...time], zone, prefer);
       } catch {
         return NaN;
       }
@@ -1095,10 +1012,7 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
       if (from && to)
         return (
-          monthsBefore(calendar!, to[0]!) +
-          to[1]! -
-          monthsBefore(calendar!, from[0]!) -
-          from[1]!
+          monthsBefore(calendar!, to[0]!) + to[1]! - monthsBefore(calendar!, from[0]!) - from[1]!
         );
 
       if (!lunar(id)) return (b.y - a.y) * 12 + b.M - a.M;
@@ -1107,9 +1021,7 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
       // 20,000 Chinese years). The other calendars have 12 months a year. A Chinese (and Dangi) month
       // starts on a new moon: the days between the first days of the months over the mean synodic
       // month are within 0.04 of a whole number of months, in the whole range of dates.
-      const lunarCount = Math.round(
-        (isoDayOf(b) - b.D - isoDayOf(a) + a.D) / 29.530588853,
-      );
+      const lunarCount = Math.round((isoDayOf(b) - b.D - isoDayOf(a) + a.D) / 29.530588853);
 
       // NOTE: An engine whose months aren't lunar (WebKit's ISO ones past about 10,000 years) has
       // them in `hooks.add` (Temporal's): the count is the months its `add` takes to the month of `b`.
@@ -1121,8 +1033,7 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
       // date by the mean month: the whole months are the ones it takes to reach `b` from `a`.
       const moon = (): number => {
         const at = (months: number) =>
-          a.$e +
-          (mathMin(a.D, 29) - a.D + Math.round(months * 29.530588853)) * 864e5;
+          a.$e + (mathMin(a.D, 29) - a.D + Math.round(months * 29.530588853)) * 864e5;
         const forward = b.$e >= a.$e;
         let months = Math.trunc((b.$e - at(0)) / (29.530588853 * 864e5));
 
@@ -1140,11 +1051,7 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
       if (!isLunar(id)) {
         // NOTE: Where the engine can't add months, `hooks.add` moves by the mean month.
-        if (
-          cantAdd(id, isoDayOf(<Instance>a)) ||
-          cantAdd(id, isoDayOf(<Instance>b))
-        )
-          return moon();
+        if (cantAdd(id, isoDayOf(<Instance>a)) || cantAdd(id, isoDayOf(<Instance>b))) return moon();
 
         try {
           const start = zonedOf(<Instance>a, id).toPlainDate();
@@ -1154,8 +1061,7 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
           for (let tries = 0; tries < 99; tries++) {
             const moved = start.add({ months: count });
 
-            if (moved.year === end.year && moved.monthCode === end.monthCode)
-              return count;
+            if (moved.year === end.year && moved.monthCode === end.monthCode) return count;
 
             const days = daysOf(end) - daysOf(moved);
 
@@ -1177,7 +1083,7 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
         day,
         [instance.h, instance.m, instance.s, instance.ms],
         instance.$z,
-        prefer ? instance : undefined,
+        prefer ? instance : undefined
       );
 
     // NOTE: Years, quarters and months, core moves the days (the same in every calendar).
@@ -1188,8 +1094,7 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
       // the rules').
       const calendar = arithmetic[id];
       // NOTE: Truncated the same as core (`Date`'s setters): the year and month it lands on.
-      const by = (current: number, times: number) =>
-        mathTrunc(current + value * times) - current;
+      const by = (current: number, times: number) => mathTrunc(current + value * times) - current;
       const years = unit === "y" ? by(y, 1) : 0;
       const months = unit === "y" ? 0 : by(M, unit === "q" ? 3 : 1);
 
@@ -1212,13 +1117,9 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
           else if (!leap && to && M > 4) month++;
         }
 
-        const found = monthAt(
-          calendar,
-          monthsBefore(calendar, year) + month + months,
-        );
+        const found = monthAt(calendar, monthsBefore(calendar, year) + month + months);
 
-        if (found)
-          return onDay(instance, found[0]! + mathMin(D, found[1]!) - 1, prefer);
+        if (found) return onDay(instance, found[0]! + mathMin(D, found[1]!) - 1, prefer);
       }
 
       try {
@@ -1243,8 +1144,7 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
           // the first day of the month so many months on is within 2 days of the mean synodic
           // month's, its 16th day is in it (or the month is past the range of dates). A leap month is
           // a month, the same as Temporal's.
-          const estimate =
-            isoDayOf(instance) - D + 1 + Math.round(months * 29.530588853);
+          const estimate = isoDayOf(instance) - D + 1 + Math.round(months * 29.530588853);
           const middle = mathMin(Math.max(estimate + 15, -1e8), 1e8);
           const [year, month, day] = isoOf(middle);
           const read = new Temporal.PlainDate(year!, month!, day!, id);
@@ -1255,8 +1155,7 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
             : NaN;
         } else {
           try {
-            if (months && lunar(id) && cantAdd(id, isoDayOf(instance)))
-              throw new RangeError();
+            if (months && lunar(id) && cantAdd(id, isoDayOf(instance))) throw new RangeError();
 
             date = zonedOf(instance, id)
               .toPlainDate()
@@ -1268,11 +1167,8 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
             // about 80,000 years: the month is the moon's, the mean synodic month (see above).
             return onDay(
               instance,
-              isoDayOf(instance) -
-                D +
-                Math.round(months * 29.530588853) +
-                mathMin(D, 29),
-              prefer,
+              isoDayOf(instance) - D + Math.round(months * 29.530588853) + mathMin(D, 29),
+              prefer
             );
           }
         }
@@ -1298,25 +1194,19 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
         // NOTE: A day is the same in every calendar, the ISO date's.
         const days = unit === "w" ? 7 : 1;
 
-        start =
-          isoDayOf(instance) -
-          (days > 1 ? (fields[7]! - weekStart + 7) % 7 : 0);
+        start = isoDayOf(instance) - (days > 1 ? (fields[7]! - weekStart + 7) % 7 : 0);
         end = start + days;
       } else if (calendar) {
         // NOTE: Quarters are 3 months from the first of the year, by position.
         const first =
-          monthsBefore(calendar, y) +
-          (unit === "y" ? 0 : M - (unit === "q" ? M % 3 : 0));
+          monthsBefore(calendar, y) + (unit === "y" ? 0 : M - (unit === "q" ? M % 3 : 0));
         const [day, length] = monthAt(calendar, first)!;
 
         start = day;
         end =
           unit === "M"
             ? day! + length!
-            : monthAt(
-                calendar,
-                unit === "y" ? monthsBefore(calendar, y + 1) : first + 3,
-              )?.[0];
+            : monthAt(calendar, unit === "y" ? monthsBefore(calendar, y + 1) : first + 3)?.[0];
       } else if (lunar(id)) {
         // NOTE: perf, Temporal's Chinese and Dangi months are slow in WebKit (see `lunarYears`).
         const first = unit === "y" ? 0 : M - (unit === "q" ? M % 3 : 0);
@@ -1350,8 +1240,7 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
         if (unit === "M" || unit === "q") {
           first = date.with({
-            month:
-              unit === "q" ? date.month - ((date.month - 1) % 3) : date.month,
+            month: unit === "q" ? date.month - ((date.month - 1) % 3) : date.month,
             day: 1,
           });
           step = { months: unit === "q" ? 3 : 1 };
@@ -1362,10 +1251,7 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
         const at = (day: Temporal.PlainDate) =>
           day.toZonedDateTime(zoned.timeZoneId).epochMilliseconds;
 
-        return [
-          which === 2 ? NaN : at(first),
-          which === 1 ? NaN : at(first.add(step)) - 1,
-        ];
+        return [which === 2 ? NaN : at(first), which === 1 ? NaN : at(first.add(step)) - 1];
       } catch {
         return [NaN, NaN];
       }
@@ -1380,7 +1266,7 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
             this.$z,
             this.$l,
             canonical(id) || this.$k,
-            (<Writable>(<yuga.Yuga>this)).$d,
+            (<Writable>(<yuga.Yuga>this)).$d
           );
     } as yuga.Yuga<Id>["chronology"];
 
@@ -1399,7 +1285,7 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
     prototype.locale = function (
       this: Instance,
       preset?: string | yuga.Locale,
-      object?: yuga.Locale,
+      object?: yuga.Locale
     ) {
       const result = localeOf.f!.call(this, <string>preset, object);
       const id = resolvedTag(preset, object);
@@ -1409,20 +1295,19 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
         : result;
     } as yuga.Yuga<Id>["locale"];
 
-    factory.locale = <yuga.Factory<Id>["locale"]>(<unknown>((
-      name?: string,
-      options?: { preload?: readonly string[] },
-    ) => {
-      if (name === undefined) return resolve();
+    factory.locale = <yuga.Factory<Id>["locale"]>(
+      (<unknown>((name?: string, options?: { preload?: readonly string[] }) => {
+        if (name === undefined) return resolve();
 
-      // NOTE: A factory has the chronology of the tag too: one factory for the locale and the calendar.
-      // An unknown calendar is ignored, the same as an unknown language.
-      const k = resolvedTag(name);
+        // NOTE: A factory has the chronology of the tag too: one factory for the locale and the calendar.
+        // An unknown calendar is ignored, the same as an unknown language.
+        const k = resolvedTag(name);
 
-      return setLocale(name, options).then((loaded) =>
-        k ? loaded.chronology(<yuga.Chronology>k) : loaded,
-      );
-    }));
+        return setLocale(name, options).then((loaded) =>
+          k ? loaded.chronology(<yuga.Chronology>k) : loaded
+        );
+      }))
+    );
 
     prototype.monthCode = function (this: Instance) {
       const id = idOf(this.$k);
@@ -1451,8 +1336,7 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
       const calendar = rulesOf(id, this.y);
 
       return (
-        (calendar &&
-          monthAt(calendar, monthsBefore(calendar, this.y) + this.M)?.[1]) ??
+        (calendar && monthAt(calendar, monthsBefore(calendar, this.y) + this.M)?.[1]) ??
         zonedOf(this, id).daysInMonth
       );
     };
@@ -1480,9 +1364,7 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
       const { y } = instance;
       const calendar = rulesOf(id, y);
 
-      return calendar
-        ? isoDayOf(instance) - calendar[0](y) + 1
-        : zonedOf(instance, id).dayOfYear;
+      return calendar ? isoDayOf(instance) - calendar[0](y) + 1 : zonedOf(instance, id).dayOfYear;
     };
     hooks.inLeapYear = (instance) => {
       const id = idOf(instance.$k);
@@ -1515,18 +1397,14 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
             (idOf(instance.$k)
               ? monthName(instance, locale, style, inDate)
               : other!(instance, locale, format)),
-          inDate,
+          inDate
         );
       }
 
     // NOTE: Moment.js's era tokens: `N` the abbreviated era (`AD`), `NNNN` its name, and the era's
     // year (`yyyy`, at least 4 digits). The Gregorian era in the ISO calendar.
-    formatToken("N", (instance, locale) =>
-      instancePartOf(instance, locale, "era", "short"),
-    );
-    formatToken("NNNN", (instance, locale) =>
-      instancePartOf(instance, locale, "era", "long"),
-    );
+    formatToken("N", (instance, locale) => instancePartOf(instance, locale, "era", "short"));
+    formatToken("NNNN", (instance, locale) => instancePartOf(instance, locale, "era", "long"));
     formatToken("yyyy", (instance) => {
       const id = idOf(instance.$k);
       const { y } = instance;
@@ -1534,13 +1412,9 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
       // NOTE: perf, the Gregorian era's year is arithmetic (the year 0 is 1 BCE), another calendar's
       // can depend on the date (the Japanese eras).
       return String(
-        id
-          ? (({ eraYear, year }) => eraYear ?? year)(zonedOf(instance, id))
-          : y > 0
-            ? y
-            : 1 - y,
+        id ? (({ eraYear, year }) => eraYear ?? year)(zonedOf(instance, id)) : y > 0 ? y : 1 - y
       ).padStart(4, "0");
     });
   },
-  [locales, formatAddon],
+  [locales, formatAddon]
 );

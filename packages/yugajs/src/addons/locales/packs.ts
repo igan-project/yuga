@@ -37,13 +37,8 @@ export const packsOf = (factory: object): Record<string, PackMap> =>
  * @param addon - The addon's name, a second call with it replaces the first.
  * @param map - Imports the module of the loaders, keyed by canonical language tag.
  */
-export const registerPacks = (
-  factory: object,
-  addon: string,
-  map: PackMap,
-): void => {
-  const own =
-    maps.get(factory) ?? maps.set(factory, Object.create(null)).get(factory)!;
+export const registerPacks = (factory: object, addon: string, map: PackMap): void => {
+  const own = maps.get(factory) ?? maps.set(factory, Object.create(null)).get(factory)!;
 
   own[addon] = map;
 };

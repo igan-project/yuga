@@ -40,9 +40,9 @@ const date = "2024-05-15T10:20:30";
 
 /**
  * The registered locales of both libraries, set back after each test: `define` replaces yugajs's
- * (for every factory), and `updateLocale` changes Day.js's in place (yugajs's is the factory's). A locale
- * built out of `Intl` during a test is deleted, the next test builds it again. yugajs's are the
- * registry's own (what `yuga.locales` shows, read-only).
+ * (for every factory), and `updateLocale` changes Day.js's in place (yugajs's is the factory's). A
+ * locale built out of `Intl` during a test is deleted, the next test builds it again. yugajs's are
+ * the registry's own (what `yuga.locales` shows, read-only).
  */
 let registered: { yuga: typeof registry; dayjs: typeof dayjs.Ls };
 

@@ -227,9 +227,9 @@ describe("locale", () => {
     ).toBe("fr-x-ignored-arg");
     expect(await factory("only-a-name", <never>{ ...en, name: "only-a-name" })).toBe(yuga);
     expect(locales["only-a-name"]).toBeUndefined();
-    expect(
-      (await yuga.locale("fr"))("2024-05-15").startOf("week").format("YYYY-MM-DD")
-    ).toBe("2024-05-13");
+    expect((await yuga.locale("fr"))("2024-05-15").startOf("week").format("YYYY-MM-DD")).toBe(
+      "2024-05-13"
+    );
   });
 
   it("should only resolve with the module's locale", () => {
@@ -1549,9 +1549,9 @@ describe("yuga.locale, the word packs of a language", () => {
     expect(app.locales["fr"]).toMatchObject({ packA: "a-fr" });
     expect(app.locales["de"]).toMatchObject({ packA: "a-de" });
     expect(app.locales["he"]).toMatchObject({ packA: "a-he" });
-    expect((<Record<string, string>>(<object>(await app.locale("de")).locales["he"]))["packA"]).toBe(
-      "a-he"
-    );
+    expect(
+      (<Record<string, string>>(<object>(await app.locale("de")).locales["he"]))["packA"]
+    ).toBe("a-he");
     expect(await intl.locale("fr", { preload: ["de", "he"] })).toBe(app);
     expect(intl.locales["de"]).not.toMatchObject({ packA: "a-de" });
   });
@@ -1617,7 +1617,7 @@ describe("yuga.locale, the word packs of a language", () => {
     const intl = base.with(localesAddon, bounds, formatAddon);
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 
-    registerPacks(intl, "test-a", async () => ({ default: { "fy": pack("packA", "a-frca") } }));
+    registerPacks(intl, "test-a", async () => ({ default: { fy: pack("packA", "a-frca") } }));
 
     try {
       intl("2024-05-15").locale("fy");

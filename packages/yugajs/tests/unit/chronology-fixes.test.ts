@@ -8,14 +8,7 @@ import { recurrence } from "@/addons/recurrence/index.js";
 import { describe, expect, it } from "vitest";
 import { useSystemZone } from "./helpers.js";
 
-const yuga = base.with(
-  weeks,
-  customParseFormat,
-  chronology,
-  recurrence,
-  localizedFormat,
-  diff,
-);
+const yuga = base.with(weeks, customParseFormat, chronology, recurrence, localizedFormat, diff);
 
 const strict = (text: string) =>
   yuga(text, {
@@ -32,9 +25,9 @@ describe("Calendar changes", () => {
     // NOTE: The language alone keeps the calendar.
     expect(persian.locale("en").year()).toBe(1403);
     expect(persian.locale("en-u-ca-iso8601").year()).toBe(2024);
-    expect(
-      persian.locale("en-u-ca-iso8601").startOf("month").format("YYYY-MM-DD"),
-    ).toBe("2024-03-01");
+    expect(persian.locale("en-u-ca-iso8601").startOf("month").format("YYYY-MM-DD")).toBe(
+      "2024-03-01"
+    );
 
     const iso = yuga.utc("2024-03-20");
 
@@ -97,7 +90,7 @@ describe("Parsing", () => {
     }
 
     expect(yuga("10:30", "HH:mm", "fa-u-ca-persian").year()).toBe(
-      persianYear(Temporal.Now.timeZoneId()),
+      persianYear(Temporal.Now.timeZoneId())
     );
     expect(yuga("10:30", "HH:mm").year()).toBe(yuga().year());
   });
@@ -121,29 +114,16 @@ describe("Format", () => {
   it("should have ISO weeks in any calendar", () => {
     const date = yuga.utc("2024-03-20");
 
-    for (const calendar of <const>[
-      "persian",
-      "hebrew",
-      "islamic-umalqura",
-      "chinese",
-    ]) {
+    for (const calendar of <const>["persian", "hebrew", "islamic-umalqura", "chinese"]) {
       const other = date.chronology(calendar);
 
-      expect([calendar, other.week(), other.format("W")]).toEqual([
-        calendar,
-        12,
-        "12",
-      ]);
+      expect([calendar, other.week(), other.format("W")]).toEqual([calendar, 12, "12"]);
       expect([calendar, other.isoWeekYear()]).toEqual([calendar, 2024]);
     }
 
     // NOTE: The last days of 2024 are in week 1 of 2025, and the first of 2021 in week 53 of 2020.
-    expect(yuga.utc("2024-12-30").chronology("persian").isoWeekYear()).toBe(
-      2025,
-    );
-    expect(yuga.utc("2021-01-01").chronology("hebrew").isoWeekYear()).toBe(
-      2020,
-    );
+    expect(yuga.utc("2024-12-30").chronology("persian").isoWeekYear()).toBe(2025);
+    expect(yuga.utc("2021-01-01").chronology("hebrew").isoWeekYear()).toBe(2020);
   });
 
   it("should keep the ISO week once it is cached, from a calendar and back", () => {
@@ -156,39 +136,25 @@ describe("Format", () => {
       const other = iso.chronology(calendar);
 
       expect([calendar, other.week()]).toEqual([calendar, 1]);
-      expect([
+      expect([calendar, other.locale("en").week(), other.add(7, "day").week()]).toEqual([
         calendar,
-        other.locale("en").week(),
-        other.add(7, "day").week(),
-      ]).toEqual([calendar, 1, 2]);
+        1,
+        2,
+      ]);
     }
   });
 
   it("should keep the offset and the ISO weeks in the system's time zone", () => {
     // NOTE: The system's time zone reads its offset after the fields are built.
-    for (const input of [
-      "2024-03-10T10:00:00",
-      "2024-07-01T12:00:00",
-      "2024-12-30T00:30:00",
-    ]) {
+    for (const input of ["2024-03-10T10:00:00", "2024-07-01T12:00:00", "2024-12-30T00:30:00"]) {
       const iso = yuga(input);
 
       for (const calendar of <const>["persian", "hebrew"]) {
         const other = iso.chronology(calendar);
 
-        expect([
-          input,
-          calendar,
-          other.utcOffset(),
-          other.week(),
-          other.format("HH:mm Z"),
-        ]).toEqual([
-          input,
-          calendar,
-          iso.utcOffset(),
-          iso.week(),
-          iso.format("HH:mm Z"),
-        ]);
+        expect([input, calendar, other.utcOffset(), other.week(), other.format("HH:mm Z")]).toEqual(
+          [input, calendar, iso.utcOffset(), iso.week(), iso.format("HH:mm Z")]
+        );
         expect(+other.locale("en")).toBe(+iso);
       }
     }
@@ -196,12 +162,8 @@ describe("Format", () => {
 
   it("should count the ISO weeks of the ISO year", () => {
     // NOTE: 2020 has 53 ISO weeks, 2021 has 52.
-    expect(yuga.utc("2020-06-01").chronology("persian").isoWeeksInYear()).toBe(
-      53,
-    );
-    expect(yuga.utc("2021-06-01").chronology("hebrew").isoWeeksInYear()).toBe(
-      52,
-    );
+    expect(yuga.utc("2020-06-01").chronology("persian").isoWeeksInYear()).toBe(53);
+    expect(yuga.utc("2021-06-01").chronology("hebrew").isoWeeksInYear()).toBe(52);
   });
 
   it("should format the default template in the ISO calendar", () => {
@@ -209,16 +171,11 @@ describe("Format", () => {
 
     expect(date.format()).toBe("2024-03-20T10:20:30Z");
     expect(+yuga(date.format())).toBe(+date);
-    expect(
-      yuga
-        .tz("2024-03-20T10:20:30", "Asia/Tehran")
-        .chronology("persian")
-        .format(),
-    ).toBe("2024-03-20T10:20:30+03:30");
-    expect(date.format("YYYY-MM-DD")).toBe("1403-01-01");
-    expect(yuga.utc("2024-03-20T10:20:30").format()).toBe(
-      "2024-03-20T10:20:30Z",
+    expect(yuga.tz("2024-03-20T10:20:30", "Asia/Tehran").chronology("persian").format()).toBe(
+      "2024-03-20T10:20:30+03:30"
     );
+    expect(date.format("YYYY-MM-DD")).toBe("1403-01-01");
+    expect(yuga.utc("2024-03-20T10:20:30").format()).toBe("2024-03-20T10:20:30Z");
   });
 });
 
@@ -227,7 +184,7 @@ describe("Recurrence", () => {
     const persian = yuga.chronology("persian");
     const rule = persian.recurrence(
       { frequency: "daily", count: 3 },
-      persian.utc("2024-03-20T10:00:00"),
+      persian.utc("2024-03-20T10:00:00")
     );
 
     expect(rule.all().map((date) => date.toISOString())).toEqual([
@@ -236,12 +193,8 @@ describe("Recurrence", () => {
       "2024-03-22T10:00:00.000Z",
     ]);
     expect(rule.toString()).toContain("DTSTART:20240320T100000");
-    expect(rule.next("2024-03-20T11:00:00Z")?.toISOString()).toBe(
-      "2024-03-21T10:00:00.000Z",
-    );
-    expect(rule.previous("2024-03-22T00:00:00Z")?.toISOString()).toBe(
-      "2024-03-21T10:00:00.000Z",
-    );
+    expect(rule.next("2024-03-20T11:00:00Z")?.toISOString()).toBe("2024-03-21T10:00:00.000Z");
+    expect(rule.previous("2024-03-22T00:00:00Z")?.toISOString()).toBe("2024-03-21T10:00:00.000Z");
 
     const monthly = persian.recurrence({
       frequency: "monthly",
@@ -255,9 +208,7 @@ describe("Recurrence", () => {
       "2024-05-31T10:00:00.000Z",
     ]);
     expect(
-      yuga
-        .recurrence("DTSTART:20240320T100000Z\nRRULE:FREQ=DAILY;COUNT=2")
-        .all(),
+      yuga.recurrence("DTSTART:20240320T100000Z\nRRULE:FREQ=DAILY;COUNT=2").all()
     ).toHaveLength(2);
   });
 });
@@ -276,18 +227,10 @@ describe("Preferred offset", () => {
     const persian = yuga(second, { ...config, chronology: "persian" });
     const iso = yuga(second, config);
 
-    expect(persian.set("hour", 1.5).toISOString()).toBe(
-      "2024-11-03T06:30:00.000Z",
-    );
-    expect(persian.set("minute", 0.5).toISOString()).toBe(
-      "2024-11-03T06:00:00.000Z",
-    );
-    expect(persian.set("hour", 1.5).valueOf()).toBe(
-      iso.set("hour", 1.5).valueOf(),
-    );
-    expect(persian.set("minute", 0.5).valueOf()).toBe(
-      iso.set("minute", 0.5).valueOf(),
-    );
+    expect(persian.set("hour", 1.5).toISOString()).toBe("2024-11-03T06:30:00.000Z");
+    expect(persian.set("minute", 0.5).toISOString()).toBe("2024-11-03T06:00:00.000Z");
+    expect(persian.set("hour", 1.5).valueOf()).toBe(iso.set("hour", 1.5).valueOf());
+    expect(persian.set("minute", 0.5).valueOf()).toBe(iso.set("minute", 0.5).valueOf());
   });
 
   it.each([
@@ -299,15 +242,9 @@ describe("Preferred offset", () => {
     const persian = yuga(second, { ...config, chronology: "persian" });
 
     // NOTE: The 13th of the 8th month of 1397 is 2018-11-04, the second 01:30 of that fall back too.
-    expect(persian.set("year", 1397).toISOString()).toBe(
-      "2018-11-04T06:30:00.000Z",
-    );
-    expect(persian.set("year", 1403.5).toISOString()).toBe(
-      second.replace(":00Z", ":00.000Z"),
-    );
-    expect(persian.set("month", 7.5).toISOString()).toBe(
-      "2024-11-03T06:30:00.000Z",
-    );
+    expect(persian.set("year", 1397).toISOString()).toBe("2018-11-04T06:30:00.000Z");
+    expect(persian.set("year", 1403.5).toISOString()).toBe(second.replace(":00Z", ":00.000Z"));
+    expect(persian.set("month", 7.5).toISOString()).toBe("2024-11-03T06:30:00.000Z");
   });
 });
 
@@ -339,12 +276,8 @@ describe("Intl names", () => {
   });
 
   it("should keep the literal of a month in another calendar", () => {
-    expect(
-      yuga("2024-05-15").locale("ja").chronology("japanese").format("MMMM"),
-    ).toBe("5月");
-    expect(
-      yuga("2024-05-15").locale("ja").chronology("japanese").format("MMM"),
-    ).toBe("5月");
+    expect(yuga("2024-05-15").locale("ja").chronology("japanese").format("MMMM")).toBe("5月");
+    expect(yuga("2024-05-15").locale("ja").chronology("japanese").format("MMM")).toBe("5月");
   });
 
   it("should write localized templates in the Gregorian calendar", () => {
@@ -358,9 +291,7 @@ describe("Intl names", () => {
 
   it("should parse a Japanese month name", () => {
     expect(yuga("5月", "MMMM", "ja").month()).toBe(4);
-    expect(
-      yuga("2024年5月15日", "YYYY年MMMMD日", "ja").format("YYYY-MM-DD"),
-    ).toBe("2024-05-15");
+    expect(yuga("2024年5月15日", "YYYY年MMMMD日", "ja").format("YYYY-MM-DD")).toBe("2024-05-15");
   });
 });
 
@@ -374,9 +305,7 @@ describe("Factories", () => {
     expect(second("2024-05-15", { zone: "UTC" }).chronology()).toBe("hebrew");
     expect(root("2024-05-15", { zone: "UTC" }).chronology()).toBe("iso8601");
     expect(
-      (<{ chronology?(): unknown }>(
-        (<unknown>base("2024-05-15", { zone: "UTC" }))
-      )).chronology?.(),
+      (<{ chronology?(): unknown }>(<unknown>base("2024-05-15", { zone: "UTC" }))).chronology?.()
     ).toBeUndefined();
     expect(first.chronology()).toBe("persian");
     expect(second.chronology()).toBe("hebrew");
@@ -407,9 +336,7 @@ describe("Factories", () => {
     const withChronology = plain.with(chronology);
 
     expect(
-      (<{ chronology?(): unknown }>(
-        (<unknown>plain("2024-05-15"))
-      )).chronology?.(),
+      (<{ chronology?(): unknown }>(<unknown>plain("2024-05-15"))).chronology?.()
     ).toBeUndefined();
     expect(withChronology("2024-05-15").chronology()).toBe("iso8601");
   });

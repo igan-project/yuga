@@ -20,9 +20,7 @@ const ordinal = (number: number): string => {
  * an object with a `null` prototype is a dictionary from the start, and a lookup in it is ~3 ns
  * slower (one is in every `format`, even of an invalid instance).
  */
-export const locales: Record<string, yuga.Locale> = Object.create(
-  Object.create(null),
-);
+export const locales: Record<string, yuga.Locale> = Object.create(Object.create(null));
 
 /**
  * A part of a date as an `Intl` format writes it (the month name, the day period). With `rest`,
@@ -33,14 +31,12 @@ const partOf = (
   format: Intl.DateTimeFormat,
   date: Date | number,
   type: string,
-  rest?: boolean,
+  rest?: boolean
 ): string => {
   const parts = format.formatToParts(date);
   const at = parts.findIndex((part) => part.type === type);
 
-  return (rest ? parts.slice(at) : [parts[at]!])
-    .map((part) => part.value)
-    .join("");
+  return (rest ? parts.slice(at) : [parts[at]!]).map((part) => part.value).join("");
 };
 
 /**
@@ -59,7 +55,7 @@ const getters: PropertyDescriptorMap = {};
  */
 export const lazy = (
   key: string,
-  read: (locale: yuga.Locale) => yuga.Locale[keyof yuga.Locale],
+  read: (locale: yuga.Locale) => yuga.Locale[keyof yuga.Locale]
 ): PropertyDescriptorMap => {
   getters[key] = {
     configurable: true,
@@ -86,11 +82,7 @@ export const lazy = (
  * that starts with `$` has the names used in a date (the month part of a date with its day) of the
  * key after the `$`.
  */
-const names: [
-  key: string,
-  type: "month" | "weekday",
-  style: "long" | "short" | "narrow",
-][] = [
+const names: [key: string, type: "month" | "weekday", style: "long" | "short" | "narrow"][] = [
   ["months", "month", "long"],
   ["monthsShort", "month", "short"],
   ["weekdays", "weekday", "long"],
@@ -118,7 +110,7 @@ names.forEach(([key, type, style]) =>
             calendar: "gregory",
             [type]: style,
             day: inDate ? "numeric" : undefined,
-          },
+          }
     );
     // NOTE: Months of 2000 and the week starting on Sunday, January 2nd 2000.
     // NOTE: A name alone has what follows the part (Japanese's "5月").
@@ -146,18 +138,14 @@ names.forEach(([key, type, style]) =>
     if (key === "$monthsShort" && lang === "ca")
       return list.map((name) =>
         // cspell:disable-next-line
-        name
-          .replace(/^(?!de |d’)(?=[aeiou])/, "d’")
-          .replace(/^(?!de |d’)/, "de "),
+        name.replace(/^(?!de |d’)(?=[aeiou])/, "d’").replace(/^(?!de |d’)/, "de ")
       );
     if (key === "weekdaysShort" && lang === "ca")
       return list.map((name) => name.replace(/\.?$/, "."));
     if (key === "$monthsShort" && locale.name === "es-cl")
       return list.map((name) => name.replace(/\.$/, ""));
-    if (isMonth && lang === "gu")
-      list.forEach((name, at) => (list[at] = name.replace("૰", "ે")));
-    if (style === "short" && type === "weekday" && lang === "ar")
-      return locale.weekdays;
+    if (isMonth && lang === "gu") list.forEach((name, at) => (list[at] = name.replace("૰", "ે")));
+    if (style === "short" && type === "weekday" && lang === "ar") return locale.weekdays;
     if (style === "short" && type === "weekday" && lang === "ru")
       return list.map((name) => name.toLowerCase());
     if (key.endsWith("onthsShort") && locale.name === "en-gb") list[8] = "Sept";
@@ -173,11 +161,10 @@ names.forEach(([key, type, style]) =>
         // aren't numbers (Czech's short month in a date is "1", Japanese's long one too).
         inDate &&
           (/\d/.test(list.join()) ||
-            list.join() ===
-              locale[<"months" | "monthsShort">key.slice(1)]!.join())
+            list.join() === locale[<"months" | "monthsShort">key.slice(1)]!.join())
         ? undefined
         : list;
-  }),
+  })
 );
 
 /**
@@ -186,13 +173,10 @@ names.forEach(([key, type, style]) =>
  *
  * NOTE: The names come from `Intl` the same as every other locale's, on first read (see `getters`).
  */
-export const en: yuga.Locale = Object.defineProperties(
-  <yuga.Locale>{ name: "en" },
-  {
-    weekdays: getters["weekdays"]!,
-    months: getters["months"]!,
-  },
-);
+export const en: yuga.Locale = Object.defineProperties(<yuga.Locale>{ name: "en" }, {
+  weekdays: getters["weekdays"]!,
+  months: getters["months"]!,
+});
 
 en.ordinal = ordinal;
 locales["en"] = en;
