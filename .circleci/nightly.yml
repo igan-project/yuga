@@ -137,12 +137,6 @@ jobs:
           working_directory: packages/yugajs
           command: pnpm exec playwright install << parameters.browser >>
       - run:
-          name: Fixtures Match Node.js 🟢
-          working_directory: packages/yugajs
-          # NOTE: The fixtures are Node.js's text, a stale one (a new ICU, a changed grid) fails here
-          # rather than as a difference in every browser.
-          command: pnpm vitest run --config vitest.engines.config.ts --project="engines (node)"
-      - run:
           name: Compare Engine Text (<< parameters.browser >>) 🔤
           working_directory: packages/yugajs
           command: |
@@ -157,6 +151,13 @@ jobs:
               --sequence.shuffle.tests --sequence.seed="$seed" --retry=2 \
               --reporter=default --reporter=../../.circleci/junit.ts --outputFile.junit=test-results/engines-<< parameters.browser >>.xml \
               --reporter=./tests/shared/unique-names.ts --reporter=../../.circleci/flakiness.ts
+      - run:
+          when: always
+          name: Fixtures Match Node.js 🟢
+          working_directory: packages/yugajs
+          # NOTE: The fixtures are Node.js's text, a stale one (a new ICU, a changed grid) fails here
+          # rather than as a difference in every browser.
+          command: pnpm vitest run --config vitest.engines.config.ts --project="engines (node)"
       - store_test_results:
           path: packages/yugajs/test-results
       - store_artifacts:
@@ -194,7 +195,7 @@ jobs:
             printf '{"night":"%s","seed":%s,"replay":"%s","projects":{}}\n' "$(date -u +%F)" "$seed" "$replay" \
               > test-results/engines-webkit-macos.json
             pnpm vitest run --config vitest.engines.config.ts --project="engines (webkit)" \
-              --sequence.shuffle.tests --sequence.seed="$seed" --retry=2 \
+              --sequence.shuffle.tests --sequence.seed="$seed" \
               --reporter=default --reporter=../../.circleci/junit.ts --outputFile.junit=test-results/engines-webkit-macos.xml \
               --reporter=./tests/shared/unique-names.ts
       - store_test_results:
