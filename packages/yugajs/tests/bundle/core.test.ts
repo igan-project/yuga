@@ -129,7 +129,9 @@ describe("One copy of core", () => {
   });
 
   it("should import the helpers and addons it needs", () => {
-    expect(chunksOf("addons/calendar")).toEqual(["localized-format", "relative-words"]);
+    // NOTE: Calendar reads the `Intl` names and day words (the `rtf` chunk), not the words of
+    // `relativeTime`: it doesn't import `relative-words`.
+    expect(chunksOf("addons/calendar")).toEqual(["localized-format"]);
     expect(chunksOf("addons/locale-data")).toContain("localized-format");
     expect(chunksOf("addons/duration")).toEqual(["relative-words"]);
     expect(chunksOf("addons/recurrence")).toEqual(

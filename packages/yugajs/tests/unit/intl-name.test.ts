@@ -4,7 +4,8 @@
 // well-formed tag) in some places and English in others.
 import { format } from "@/addons/format/index.js";
 import { decimalsOf } from "@/addons/locales/decimals.js";
-import { hasIntlData, intlName } from "@/addons/locales/intl-name.js";
+import { intlName } from "@/addons/locales/intl-name.js";
+import { hasIntlData } from "@/addons/locales/resolve.js";
 import { businessDays } from "@/addons/business-days/index.js";
 import { chronology } from "@/addons/chronology/index.js";
 import { calendar } from "@/addons/calendar/index.js";

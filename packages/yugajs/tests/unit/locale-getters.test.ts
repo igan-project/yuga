@@ -1,6 +1,7 @@
 import { locales as addon } from "@/addons/locales/index.js";
 import { yuga as base } from "@/index.js";
-import { en, locale, locales } from "@/addons/locales/registry.js";
+import { en, locales } from "@/addons/locales/registry.js";
+import { locale } from "@/addons/locales/resolve.js";
 import { describe, expect, it } from "vitest";
 
 const intl = base.with(addon);

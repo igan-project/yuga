@@ -3,7 +3,8 @@ import { locales as localesAddon } from "@/addons/locales/index.js";
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 // cspell:disable -- Weekday names in other languages.
 import { type yuga as Types, yuga as base } from "@/index.js";
-import { locale, locales } from "@/addons/locales/registry.js";
+import { locales } from "@/addons/locales/registry.js";
+import { locale } from "@/addons/locales/resolve.js";
 import dayjs from "dayjs";
 import customParseFormatPlugin from "dayjs/plugin/customParseFormat.js";
 import weekOfYear from "dayjs/plugin/weekOfYear.js";

@@ -1,6 +1,6 @@
 import type { yuga } from "yugajs";
-import { intlName } from "../addons/locales/intl-name.js";
 import { en, locales } from "../addons/locales/registry.js";
+import { cache, dayWord, intlNameOf, rtfOf } from "./rtf.js";
 
 /**
  * A word of a locale's `relativeTime`, `%d` is the count. A function gets the count,
@@ -187,47 +187,11 @@ const rootSymbols: Record<string, string> = {
   year: "y",
 };
 
-// NOTE: perf, building `Intl` formatters is slow, they're built on first use and cached.
-// NOTE: Bounded by the names of the registered locales (the `locales` addon builds at most 512 out of `Intl`).
-const cache: Record<string, Intl.RelativeTimeFormat | Intl.NumberFormat | string> =
-  Object.create(null);
-
-/**
- * The name `Intl.RelativeTimeFormat` writes a locale's words in, cached (`yuga.$.intlName`): `"en"`
- * for a locale it has no data for. The words are the same in every calendar, a locale's name has
- * none (the chronology is apart, `yugajs/addons/chronology`).
- *
- * NOTE: perf, `supportedLocalesOf` takes about 700 ns.
- */
-export const intlNameOf = (name: string): string =>
-  <string>(cache[`i ${name}`] ??= intlName(name, Intl.RelativeTimeFormat));
-
-/**
- * The cached `Intl.RelativeTimeFormat` of a locale, `auto` says "yesterday" and "tomorrow" for a
- * day (`numeric: "auto"`). Throws for a name `Intl` rejects, see `intlNameOf`.
- */
-export const rtfOf = (name: string, auto?: boolean): Intl.RelativeTimeFormat =>
-  <Intl.RelativeTimeFormat>(
-    (cache[`r${auto ? "a" : ""} ${name}`] ??= new Intl.RelativeTimeFormat(
-      name,
-      auto ? { numeric: "auto" } : undefined
-    ))
-  );
-
 /**
  * Hebrew's days as CLDR writes them: Apple's data (Safari on macOS) has "ימ׳" and "יום אחד" where
  * CLDR has "ימים" and "יום".
  */
 const fix = (text: string): string => text.replace("ימ׳", "ימים").replace(" אחד", "");
-
-/**
- * The words of a day (`numeric: "auto"`) as CLDR writes them: Apple's data (Safari on macOS) joins
- * Swedish's "i dag", "i morgon" and "i går", and has Hindi's tomorrow as "आने वाला कल" ("कल").
- *
- * @internal
- */
-export const dayWord = (text: string): string =>
-  text.replace(/^i(?=dag|morgon|går)/, "i ").replace("आने वाला ", "");
 
 /**
  * The words of a count and key without the "ago" / "in", from `Intl` or the locale's own strings.

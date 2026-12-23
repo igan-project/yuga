@@ -1,9 +1,9 @@
 import { defineAddon, type yuga, type Addon } from "yugajs";
 import { isYuga } from "../../internal.js";
 import type { Settings } from "../../utils.js";
-import { hasIntlData } from "./intl-name.js";
 import { packs } from "./packs.js";
-import { en, lazy, locale, locales as registry } from "./registry.js";
+import { en, lazy, locales as registry } from "./registry.js";
+import { hasIntlData, locale } from "./resolve.js";
 
 export { registerPacks, type PackLoader, type PackMap } from "./packs.js";
 
