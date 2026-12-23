@@ -33,19 +33,6 @@ const chromiumStubs = new Set([
   "uz",
 ]);
 
-// NOTE: The regions whose ranges the comparison doesn't hold yet (the range packs').
-const regionVariants = new Set([
-  "es-BR",
-  "es-CU",
-  "hi-IN",
-  "nl-NL",
-  "pt-CH",
-  "pt-MO",
-  "pt-MZ",
-  "ta-IN",
-  "ta-SG",
-]);
-
 /**
  * A text no engine but Node.js is held to, one reason for each. A rule skips the tests (never
  * passes them silently) of the API in the engines and locales it names, the report counts them as
@@ -73,13 +60,6 @@ const exceptions: {
     locale: (tag) => chromiumStubs.has(tag),
     reason:
       "Chromium lists these locales as supported, but its ICU build has stub data for them (root's text: `2027 M12 31`, `-1 min`, English words), `supportedLocalesOf` can't tell.",
-  },
-  {
-    apis: ["interval"],
-    engines: ["chromium", "firefox", "webkit-linux", "webkit-macos"],
-    locale: (tag) => regionVariants.has(tag),
-    reason:
-      "These regions have no range pack of their own: the thin spaces of the language's range packs aren't resolved to them yet (their other texts are CLDR's in every engine).",
   },
 ];
 

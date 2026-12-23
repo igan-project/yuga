@@ -4,7 +4,7 @@
 // something else. The text of Firefox, Chromium and both WebKits is made the text of Node.js.
 import type * as Range from "../../src/addons/interval/range.ts";
 import { chainOf, hourPeriodLocales, options, pairs, periodNames, tagOf, tags } from "./options.ts";
-import type { Part, Probe, RawProbe } from "./probe.ts";
+import type { Probe, RawProbe } from "./probe.ts";
 
 /**
  * The module of the range patterns, `src/addons/interval/range.ts`: what writes the text of a
@@ -38,21 +38,13 @@ type Written = { items: Item[]; pat: string; ks: string[] };
 const places = ["y", "M", "d", "a", "h", "m", "s"];
 
 /**
- * The text of a probe with the spaces of the engines alike: no. A narrow no-break space or a thin
- * space isn't a difference to make a pattern for (the packs write the same literal).
- */
-const spaced = (text: string): string => text.replace(/[   ]/g, " ");
-
-const thin = (text: string): string => text.replace(/ /g, " ");
-
-/**
  * The characters a part of the text can be, by its type (the first of those that write it is used).
  */
 const candidates: { [type: string]: string[] } = {
   year: ["1", "2"],
   month: ["3", "4", "5", "6", "7"],
   day: ["D", "E"],
-  weekday: ["W", "X"],
+  weekday: ["W", "X", "8"],
   hour: ["H", "I", "J", "K"],
   minute: ["N"],
   second: ["S"],
@@ -77,12 +69,47 @@ const formatOf = (locale: string, name: string): Intl.DateTimeFormat => {
 };
 
 /**
+ * The keys of the ranges the thin spaces table (`src/addons/interval/thin.ts`) is for, in its
+ * order.
+ */
+const thinKeys = [
+  ".F",
+  ".L",
+  ".M",
+  ".S",
+  ".s",
+  ".m",
+  ".Ms",
+  ".Fs",
+  "y1M4d1",
+  "M3d1",
+  "y1M4",
+  "j1m1",
+  "H2m2",
+  "E4M4d1",
+  "y1M1d1",
+];
+
+/**
+ * Where Node.js writes the dash between thin spaces: for a locale (in lower case) and a key, by the
+ * place the dates differ the most in (year, month, day, a time of day or less), the answers.
+ */
+type Thin = {
+  answers: { [locale: string]: { [key: string]: boolean[][] } };
+  /**
+   * The key and the place of every probe.
+   */
+  probes: { [probe: string]: [key: string, at: number] };
+};
+
+/**
  * The patterns of every locale, by the key of a pack (`style:place`), that write the text of
  * Node.js, with the probe keys each is for.
  */
 const patternsOf = (
   node: Probe,
-  { difference, keyOf, patternText }: Patterns
+  { difference, keyOf, patternText }: Patterns,
+  thin: Thin
 ): { [locale: string]: { [key: string]: Written } } => {
   const out: { [locale: string]: { [key: string]: Written } } = {};
   const failed: { [reason: string]: number } = {};
@@ -110,12 +137,17 @@ const patternsOf = (
           continue;
         }
 
-        const key = `${style}:${places[difference("UTC", resolved.calendar, start, end)]}`;
-        const parts = answer[1].map(([type, value, source]): Part => [
-          type,
-          type === "literal" ? thin(value) : value,
-          source,
-        ]);
+        const depth = difference("UTC", resolved.calendar, start, end);
+        const key = `${style}:${places[depth]}`;
+
+        thin.probes[probe] = [style, depth];
+
+        // NOTE: Does Node.js write the dash between thin spaces, for the key and the place?
+        if (thinKeys.includes(style))
+          ((thin.answers[locale.toLowerCase()] ??= {})[style] ??= [[], [], [], []])[
+            Math.min(depth, 3)
+          ]!.push(answer[0].includes("\u2009\u2013\u2009"));
+        const parts = answer[1];
         const values: { [type: string]: string[] } = {};
 
         for (const [type, value] of parts)
@@ -141,7 +173,7 @@ const patternsOf = (
 
           if (type === "hour") choices = prefer;
           if (type === "dayPeriod" && hourPeriodLocales.has(locale)) choices = ["Q"];
-          if (type === "weekday") choices = /^\.F|E4/.test(key) ? ["X", "W"] : ["W", "X"];
+          if (type === "weekday") choices = /^\.F|E4/.test(key) ? ["X", "W", "8"] : ["W", "X", "8"];
 
           seen[type] = (seen[type] ?? 0) + 1;
 
@@ -246,7 +278,9 @@ const patternsOf = (
  */
 const packsOf = (
   probes: Probes,
-  out: { [locale: string]: { [key: string]: Written } }
+  out: { [locale: string]: { [key: string]: Written } },
+  thin: Thin,
+  thinAt: (locale: string, key: string, at: number) => boolean
 ): { [locale: string]: { [key: string]: string } } => {
   const node = probes.node.ranges;
   const engines: { [engine: string]: { [key: string]: string } } = {};
@@ -263,12 +297,23 @@ const packsOf = (
   engines["firefox"] = probes.firefox.ranges;
   engines["chromium"] = probes.chromium.ranges;
 
+  // NOTE: What the library writes for an engine's text where its pack has no pattern: the text with
+  // the dash between thin spaces where `thin.ts` says so (`hasThinSpaces`).
+  const written = (engine: string, key: string): string => {
+    const text = engines[engine]![key]!;
+    const [style, at] = thin.probes[key] ?? ["", 0];
+
+    return thinAt(key.split("|")[0]!, style, at)
+      ? text.replaceAll(" \u2013 ", "\u2009\u2013\u2009")
+      : text;
+  };
+
   // NOTE: A locale Chromium's ICU has no data for is a different text at nearly every range: it
   // isn't made right, those locales' packs are for the other engines.
   const wrong: { [locale: string]: number } = {};
 
   for (const key in node)
-    if (spaced(engines["chromium"]![key]!) !== spaced(thin(node[key]![0])))
+    if (written("chromium", key) !== node[key]![0])
       wrong[key.split("|")[0]!] = (wrong[key.split("|")[0]!] ?? 0) + 1;
 
   const chromiumBad = new Set(Object.keys(wrong).filter((locale) => wrong[locale]! >= 80));
@@ -282,8 +327,7 @@ const packsOf = (
     for (const engine of ["mac", "linux", "firefox", "chromium"]) {
       if (engine === "chromium" && chromiumBad.has(locale)) continue;
 
-      if (spaced(engines[engine]![key]!) !== spaced(thin(node[key]![0])))
-        (need[locale] ??= new Set()).add(key);
+      if (written(engine, key) !== node[key]![0]) (need[locale] ??= new Set()).add(key);
     }
   }
 
@@ -476,17 +520,137 @@ const packsOf = (
 };
 
 /**
+ * The names a tag's thin spaces are looked up by, in the order of `hasThinSpaces`: the tag, the
+ * language with the region (the last part, `zh-hant-tw` is `zh-tw`) and the language.
+ */
+const namesOf = (tag: string): string[] => {
+  const [language = "", ...rest] = tag.split("-");
+
+  return [tag, rest.length > 1 ? `${language}-${rest.at(-1)}` : tag, language];
+};
+
+/**
+ * The text of `src/addons/interval/thin.ts`: a hexadecimal digit for each key (the answers of
+ * Node.js for the places, as bits), for the locales whose digits aren't the ones of the language
+ * with the region or the language alone (the exceptions of the lookup).
+ */
+const thinTable = (
+  thin: Thin
+): { source: string; thinAt: (locale: string, key: string, at: number) => boolean } => {
+  const mixed: string[] = [];
+  const digits = (tag: string): string =>
+    thinKeys
+      .map((key) => {
+        const bits = thin.answers[tag]?.[key] ?? [];
+        let digit = 0;
+
+        bits.forEach((answers, bit) => {
+          if (answers.length && answers.every(Boolean)) digit |= 1 << bit;
+          else if (answers.some(Boolean)) mixed.push(`${tag} ${key} ${bit}`);
+        });
+
+        return digit.toString(16);
+      })
+      .join("");
+  const kept = new Map<string, string>();
+
+  for (const tag of Object.keys(thin.answers).toSorted(
+    (a, b) => a.split("-").length - b.split("-").length || (a < b ? -1 : 1)
+  )) {
+    const own = digits(tag);
+    const inherited = namesOf(tag)
+      .slice(1)
+      .map((name) => kept.get(name))
+      .find((found) => found !== undefined);
+
+    if (own !== (inherited ?? "0".repeat(thinKeys.length))) kept.set(tag, own);
+  }
+
+  console.log("thin spaces that differ by the dates of a key:", mixed.length);
+
+  const groups = new Map<string, string[]>();
+
+  for (const [tag, own] of kept) groups.set(own, [...(groups.get(own) ?? []), tag]);
+
+  const thinAt = (locale: string, key: string, at: number): boolean => {
+    const names = namesOf(locale.toLowerCase());
+    const found = names.map((name) => kept.get(name)).find((own) => own !== undefined);
+
+    return ((parseInt(found?.[thinKeys.indexOf(key)] ?? "0", 16) >> Math.min(at, 3)) & 1) === 1;
+  };
+
+  const source = `/**
+ * Where \`Intl\` writes the dash of a range between thin spaces (CLDR 48's text, the older data of
+ * Chromium, Firefox and Safari writes plain ones), by locale (in lower case, as an instance's): a
+ * hexadecimal digit for each key of the ranges (see \`keyOf\`: ${thinKeys.map((key) => `\`${key}\``).join(", ")}), its bits the places
+ * the dates differ the most in (\`difference\`: year 1, month 2, day 4, a time of day or less 8).
+ * A locale that is not listed has the digits of its language with its region (\`zh-hant-tw\` is \`zh-tw\`),
+ * then of its language, none of them is thin spaces. Made by \`scripts/range-packs.ts\` from the answers
+ * of Node.js, which writes CLDR's text: do not edit it.
+ */
+const thin: [digits: string, locales: string][] = [
+${[...groups]
+  .toSorted(([a, x], [b, y]) => y.length - x.length || (a < b ? -1 : 1))
+  .map(([own, group]) => `  [${JSON.stringify(own)}, ${JSON.stringify(group.join(" "))}],`)
+  .join("\n")}
+];
+
+const keys = [
+${thinKeys.map((key) => `  ${JSON.stringify(key)},`).join("\n")}
+];
+const own = new Map<string, string>(
+  thin.flatMap(([digits, tags]) => tags.split(" ").map((tag): [string, string] => [tag, digits]))
+);
+
+/**
+ * The names a locale is looked up by: the tag, the language with the region, the language.
+ */
+const names = (tag: string): string[] => {
+  const [language = "", ...rest] = tag.split("-");
+
+  return [tag, rest.length > 1 ? \`\${language}-\${rest.at(-1)}\` : tag, language];
+};
+
+/**
+ * \`Intl\` writes the dash of a range between thin spaces in a locale, for the key of the options and
+ * the place the dates differ the most in. The locale is the instance's (in lower case) or the one
+ * \`Intl\` resolved it to: the tag of either, then the language with the region of either, then the
+ * language of either.
+ */
+export const hasThinSpaces = (
+  locale: string,
+  resolved: string,
+  key: string,
+  place: number
+): boolean => {
+  const first = names(locale);
+  const second = names(resolved);
+  let digits: string | undefined;
+
+  for (let at = 0; at < 3 && digits === undefined; at++)
+    digits = own.get(first[at]!) ?? own.get(second[at]!);
+
+  return ((parseInt(digits?.[keys.indexOf(key)] ?? "0", 16) >> Math.min(place, 3)) & 1) === 1;
+};
+`;
+
+  return { source, thinAt };
+};
+
+/**
  * The text of the files of `src/range`, by the file name: a pack as `{ range: { key: value } }`,
  * the patterns of a style as the choices by the place the dates differ the most (a pattern the same
- * as the one before it is `~`, the empty ones last are left out), without the styles in `dropped`.
- * It isn't formatted: the formatter of the repository does that.
+ * as the one before it is `~`, the empty ones last are left out). It isn't formatted: the formatter
+ * of the repository does that.
  */
 export const generate = (
   probes: Probes,
-  range: Patterns,
-  dropped: string[]
-): { [file: string]: string } => {
-  const packs = packsOf(probes, patternsOf(probes.node, range));
+  range: Patterns
+): { files: { [file: string]: string }; thin: string; loaders: string } => {
+  const thin: Thin = { answers: {}, probes: {} };
+  const patterns = patternsOf(probes.node, range, thin);
+  const table = thinTable(thin);
+  const packs = packsOf(probes, patterns, thin, table.thinAt);
   const files: { [file: string]: string } = {};
   const made: { [tag: string]: true } = {};
 
@@ -508,7 +672,6 @@ export const generate = (
 
       const style = key.slice(0, colon);
 
-      if (dropped.includes(style)) continue;
       if (!styles.has(style)) styles.set(style, Array(places.length).fill(""));
 
       styles.get(style)![places.indexOf(key.slice(colon + 1))] = value;
@@ -527,7 +690,7 @@ export const generate = (
 
     lines.push(...extra);
 
-    // NOTE: A pack the dropped styles left empty is no file, unless it is there to have the locale
+    // NOTE: A pack with no style (every engine writes CLDR's text) is no file, unless it is there to have the locale
     // not take the pack of a locale before it in its chain.
     if (
       !lines.length &&
@@ -544,5 +707,24 @@ export const generate = (
         .join("\n")}\n  },\n};\n`;
   }
 
-  return files;
+  const loaders = `import type { PackLoader } from "../locales/packs.js";
+
+/**
+ * The range packs of \`yugajs/range/*\`, each a literal \`import()\` so that a bundler makes a chunk of
+ * every one: the addon holds none of them, \`yuga.locale.load(tag)\` loads the one of the tag. Made by
+ * \`scripts/range-packs.ts\`, do not edit it.
+ */
+export default <Record<string, PackLoader>>{
+${Object.keys(files)
+  .map((file) => file.replace(/\.ts$/, ""))
+  .toSorted((a, b) => (a < b ? -1 : 1))
+  .map(
+    (tag) =>
+      `  ${/^[a-z]+$/.test(tag) ? tag : JSON.stringify(tag)}: () => import("../../range/${tag}.js"),`
+  )
+  .join("\n")}
+};
+`;
+
+  return { files, thin: table.source, loaders };
 };

@@ -13,8 +13,10 @@ export default <yuga.RangePack>{
     ".Ss": "D/3/1, J:N – D/3/1, J:N|~|~",
     ".m": "D/3/1, J:N:S – D/3/1, J:N:S|~|~|J:N:S – J:N:S|~",
     ".s": "D/3/1, J:N – D/3/1, J:N|~|~",
+    H2m2: "D/3/1, J:N – D/3/1, J:N|~|~",
     j1m1: "D/3/1, J:N – D/3/1, J:N|~|~",
     j1m2: "D/3/1, J:N – D/3/1, J:N|~|~",
     y1M3d1j1m2: "D 5 1, J:N – D 5 1, J:N|~|~",
+    y1M4: "|6 – 6 1",
   },
 };
