@@ -7380,6 +7380,31 @@ describe("findNext, findPrevious and findBetween say whether a search was cut (#
     });
   });
 
+  it("should decide an invalid end of a range on a rule with a low cap", () => {
+    const rule = yuga.recurrence(
+      { frequency: "hourly", byDay: ["sunday"], maximumIterations: 3, maximumCandidates: 3 },
+      "2024-01-01T08:00Z"
+    );
+
+    expect(rule.findBetween("2024-01-01", "nope")).toEqual({ dates: [], decided: true });
+  });
+
+  it("should clear a cut search for the next one", () => {
+    const rule = yuga.recurrence(live);
+
+    expect(rule.findNext("2024-06-01").decided).toBe(false);
+    expect(rule.findNext("2240-01-01").decided).toBe(true);
+    expect(rule.findNext("nope").decided).toBe(true);
+  });
+
+  it("should not decide a findBetween of a count past maximumOccurrences", () => {
+    const rule = yuga
+      .recurrence("DTSTART:20240101T080000Z\nRRULE:FREQ=DAILY;COUNT=10")
+      .with({ maximumOccurrences: 3 });
+
+    expect(rule.findBetween("2024-01-01", "2024-02-01")).toMatchObject({ decided: false });
+  });
+
   it("should decide a rule no day matches", () => {
     const never = yuga.recurrence(
       "DTSTART:20240101T080000Z\nRRULE:FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=30"

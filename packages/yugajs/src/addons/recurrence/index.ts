@@ -2562,9 +2562,11 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
         cut = false;
 
+        // NOTE: An invalid `to` (`NaN`) has none, and no search to cut.
+        if (end !== end) return result;
+
         // NOTE: A number the stream only compares, never read as a date (one past the latest is fine).
         for (const instance of stream(this, startIncluded ? start : start + 1)) {
-          // NOTE: An invalid `to` (`NaN`) ends it too.
           if (!(instance.$e < end || (endIncluded && instance.$e === end))) break;
 
           // NOTE: So does `maximumOccurrences` (the same as `all`), with one more in the range.
