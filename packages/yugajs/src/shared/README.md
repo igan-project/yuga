@@ -6,7 +6,8 @@ What is shared between addons and what is duplicated:
   ISO date of `isoWallOf`), what core has for itself and addons would otherwise copy
   (`daysInMonth`, `fromWall`, `localeOf`), and `intlName`, the one fallback of every `Intl`
   constructor, given the constructor whose data it checks (a locale `Intl` has no data for is
-  English everywhere). A helper that is pure arithmetic on public fields is not added to it, each
+  English everywhere; with the `locales` addon installed, an engine that lacks a region's data
+  gets its nearest CLDR ancestor's). A helper that is pure arithmetic on public fields is not added to it, each
   one is public API.
 - Another calendar's fields are the calendar's (`yugajs/addons/chronology`): what works on
   ISO dates (weeks, business days, day counts, the Buddhist Era) reads `isoWallOf`, not `y`, `M` and `D`. What

@@ -2,6 +2,8 @@ import { defineAddon, type yuga, type Addon } from "yugajs";
 import { isYuga } from "../../internal.js";
 import { chainOf } from "../../shared/locale-chain.js";
 import type { Settings } from "../../utils.js";
+import { ancestorOf } from "./ancestor.js";
+import { useAncestor } from "./intl-name.js";
 import { packs, registerPacks } from "./packs.js";
 import { en, lazy, locales as registry } from "./registry.js";
 import { hasIntlData, locale } from "./resolve.js";
@@ -303,6 +305,8 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
   (_, Class, factory) => {
     const { $ } = factory;
     const { prototype } = Class;
+
+    useAncestor(ancestorOf);
     const settings = (<typeof Class & { s: Settings }>Class).s;
     const { ordinal } = en;
 
