@@ -56,7 +56,6 @@ const noDataTags = new Set([
   "en-RO",
   "en-SK",
   "en-UA",
-  "yue-Hant-CN",
 ]);
 
 /**
@@ -106,7 +105,14 @@ const exceptions: {
     engines: ["webkit-linux"],
     locale: (tag) => noDataTags.has(tag),
     reason:
-      "The GTK build's data has no region data for these tags, `Intl` resolves them to `en` (the United States' dates and 12-hour times) or to the script's data (CLDR's `yue-Hant-CN` writes 24-hour times), the packs only reach the names and templates.",
+      "The GTK build's data has no region data for these tags, `Intl` resolves them to `en` (the United States' dates and 12-hour times), the packs only reach the names and templates.",
+  },
+  {
+    apis,
+    engines: ["webkit-linux"],
+    locale: (tag) => tag === "yue-Hant-CN",
+    reason:
+      "The GTK build's data has no region data for `yue-Hant-CN`, `Intl` resolves it to `yue-Hant` (12-hour times with `上晝` and `下晝`, CLDR's are 24-hour), the packs only reach the names and templates.",
   },
   {
     apis,
