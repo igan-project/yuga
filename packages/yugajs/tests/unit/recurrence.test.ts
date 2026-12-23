@@ -6274,7 +6274,7 @@ describe("Durations of other objects", () => {
 describe("recurrence isolation between factories", () => {
   it("keeps what is added to the rules of one factory from another", () => {
     const first = core.with(recurrence);
-    const second = core.with(recurrence);
+    const second = core.with([recurrence, undefined]);
     const withInterval = first.with(intervalAddon);
 
     expect("intervals" in withInterval.recurrence("FREQ=DAILY")).toBe(true);
@@ -6286,7 +6286,7 @@ describe("recurrence isolation between factories", () => {
 
 describe("recurrence with instances of another factory", () => {
   const first = core.with(recurrence);
-  const second = core.with(recurrence);
+  const second = core.with([recurrence, undefined]);
 
   it("returns every date in the factory of the rule when its start is from another factory", () => {
     const start = second("2024-05-01T10:00Z");
@@ -6325,7 +6325,7 @@ describe("recurrence with instances of another factory", () => {
 
 describe("isRecurrence across factories", () => {
   it("should be true for a rule of any factory, false for anything else", () => {
-    const other = core.with(recurrence);
+    const other = core.with([recurrence, undefined]);
 
     expect(other.isRecurrence(yuga.recurrence("FREQ=DAILY"))).toBe(true);
     expect(yuga.isRecurrence(other.recurrence("FREQ=DAILY"))).toBe(true);

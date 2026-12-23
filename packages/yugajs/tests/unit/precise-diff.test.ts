@@ -977,7 +977,7 @@ describe("preciseDiff isolation between factories", () => {
 
 describe("preciseDiff with instances of another factory", () => {
   const first = core.with(preciseDiff);
-  const second = core.with(preciseDiff);
+  const second = core.with([preciseDiff, undefined]);
 
   it("measures against an instance of another factory", () => {
     const later = first("2025-03-01T00:00Z");

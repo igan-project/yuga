@@ -182,7 +182,7 @@ describe("Bad input", () => {
 
 describe("isBetween with instances of another factory", () => {
   const first = base.with(isBetween);
-  const second = base.with(isBetween);
+  const second = base.with([isBetween, undefined]);
 
   it("compares with the instances of another factory", () => {
     const day = first("2024-05-15T10:00Z");

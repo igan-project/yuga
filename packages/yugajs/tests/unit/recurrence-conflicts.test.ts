@@ -3046,7 +3046,7 @@ describe("conflicts of rules without an end that meet late or never", () => {
 
 describe("conflicts of rules of different factories", () => {
   const first = core.with(recurrence, recurrenceConflicts);
-  const second = core.with(recurrence, recurrenceConflicts);
+  const second = core.with(recurrence).with([recurrenceConflicts, undefined]);
 
   it("keeps the dates of a rule in its factory when it conflicts with one of another", () => {
     const own = first.recurrence({

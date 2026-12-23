@@ -636,7 +636,7 @@ describe("relativeTime never throws", () => {
 
 describe("relative time with instances of another factory", () => {
   const first = root.with(relativeTime);
-  const second = root.with(relativeTime);
+  const second = root.with([relativeTime, undefined]);
 
   it("words the time to an instance of another factory", () => {
     const from = first("2024-01-01T00:00Z");

@@ -3220,7 +3220,7 @@ describe("interval isolation between factories", () => {
 
 describe("interval with instances of another factory", () => {
   const first = core.with(interval);
-  const second = core.with(interval);
+  const second = core.with([interval, undefined]);
   const own = first().constructor;
   const other = second().constructor;
 

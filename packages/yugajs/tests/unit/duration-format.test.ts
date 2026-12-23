@@ -959,7 +959,7 @@ describe("durationFormat isolation between factories", () => {
   it("leaves the durations of an earlier factory and of the root unformatted", () => {
     const earlier = core.with(duration);
     const formatted = earlier.with(durationFormat);
-    const other = core.with(duration);
+    const other = core.with([duration, undefined]);
     const input = 5_400_000;
 
     expect(text(formatted.duration(input))).toBe("1 hr, 30 min");

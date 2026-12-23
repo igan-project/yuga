@@ -558,7 +558,7 @@ const classes = new WeakMap<object, typeof Yuga>();
 // NOTE: The factories `with(addon)` made, by the factory and the addon (only a bare addon has no
 // config, a tuple or a factory is made every time). A factory never changes, so the same call has
 // the same factory.
-const withs = new WeakMap<object, WeakMap<object, yuga.Factory>>();
+const madeWith = new WeakMap<object, WeakMap<object, yuga.Factory>>();
 
 /**
  * Makes a factory on its own class (a subclass of core's, or core's own for the root), with its own
@@ -827,7 +827,7 @@ const make = (Class: typeof Yuga, parent?: typeof Yuga, changes?: Patch): yuga.F
 
     // NOTE: A bare addon (not a factory or a tuple) has no config: one is made once per factory.
     if (args.length === 1 && typeof only === "function" && !classes.has(only)) {
-      const made = withs.get(yuga) ?? new WeakMap<object, yuga.Factory>();
+      const made = madeWith.get(yuga) ?? new WeakMap<object, yuga.Factory>();
       const cached = made.get(only);
 
       if (cached) return cached;
@@ -835,7 +835,7 @@ const make = (Class: typeof Yuga, parent?: typeof Yuga, changes?: Patch): yuga.F
       const factory = slow(args);
 
       made.set(only, factory);
-      withs.set(yuga, made);
+      madeWith.set(yuga, made);
 
       return factory;
     }
