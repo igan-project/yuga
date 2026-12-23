@@ -555,11 +555,6 @@ const dateTime = (value: yuga.Parsable): number | undefined =>
 // NOTE: The class of each factory, so `with` can read the addons of a factory it's given.
 const classes = new WeakMap<object, typeof Yuga>();
 
-// NOTE: The factories `with(addon)` made, by the factory and the addon (only a bare addon has no
-// config, a tuple or a factory is made every time). A factory never changes, so the same call has
-// the same factory.
-const madeWith = new WeakMap<object, WeakMap<object, yuga.Factory>>();
-
 /**
  * Makes a factory on its own class (a subclass of core's, or core's own for the root), with its own
  * hooks, settings and format tokens.
@@ -822,20 +817,24 @@ const make = (Class: typeof Yuga, parent?: typeof Yuga, changes?: Patch): yuga.F
     return fork(installs);
   };
 
+  // NOTE: The factories `with(addon)` made, by the addon (only a bare addon has no config, a tuple or
+  // a factory is made every time). A factory never changes, so the same call has the same factory.
+  let made: WeakMap<object, yuga.Factory> | undefined;
+
   yuga.with = <yuga.Factory["with"]>((...args: yuga.WithEntry<never>[]) => {
     const [only] = args;
 
-    // NOTE: A bare addon (not a factory or a tuple) has no config: one is made once per factory.
-    if (args.length === 1 && typeof only === "function" && !classes.has(only)) {
-      const made = madeWith.get(yuga) ?? new WeakMap<object, yuga.Factory>();
-      const cached = made.get(only);
+    // NOTE: perf, a repeated call is one lookup.
+    if (args.length === 1) {
+      const cached = made?.get(<object>only);
 
       if (cached) return cached;
+    }
 
+    if (args.length === 1 && typeof only === "function" && !classes.has(only)) {
       const factory = slow(args);
 
-      made.set(only, factory);
-      madeWith.set(yuga, made);
+      (made ??= new WeakMap()).set(only, factory);
 
       return factory;
     }

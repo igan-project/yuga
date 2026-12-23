@@ -3213,7 +3213,9 @@ describe("interval isolation between factories", () => {
     expect(typeof installed.recurrence("FREQ=DAILY").intervals).toBe("function");
     expect("intervals" in earlier.recurrence("FREQ=DAILY")).toBe(false);
     expect("intervals" in later.recurrence("FREQ=DAILY")).toBe(false);
-    expect("intervals" in core.with([recurrence, <never>undefined]).recurrence("FREQ=DAILY")).toBe(false);
+    expect("intervals" in core.with([recurrence, <never>undefined]).recurrence("FREQ=DAILY")).toBe(
+      false
+    );
     expect("interval" in earlier).toBe(false);
   });
 });
