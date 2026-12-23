@@ -228,6 +228,16 @@ describe("UTC and time zones", () => {
       expect(reset(0).$z).toBeUndefined();
     });
 
+    it("should reset to the system's a factory made with addons from one that has a zone", () => {
+      const tokyo = yuga.tz.default("Asia/Tokyo").with(diff);
+      const reset = tokyo.tz.default(null);
+
+      expect(reset).not.toBe(tokyo);
+      expect(tokyo.tz.default()).toBe("Asia/Tokyo");
+      expect(reset.tz.default()).toBeNull();
+      expect(reset(0).$z).toBeUndefined();
+    });
+
     it("should return the same factory for an unknown time zone", () => {
       const tokyo = yuga.tz.default("Asia/Tokyo");
 
