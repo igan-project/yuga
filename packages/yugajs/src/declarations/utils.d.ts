@@ -119,6 +119,12 @@ declare module "yugajs" {
       derive: (patch: { l?: string; z?: string | null; k?: string }) => Factory<Ids>;
 
       /**
+       * What `yuga.define` does for each key of `Definitions` (`locales`, `calendars`), set by the
+       * addon that adds the key when it's installed.
+       */
+      definers: { [K in keyof Definitions]?: (data: NonNullable<Definitions[K]>) => void };
+
+      /**
        * The first day of a locale's week (0 is Sunday): its `weekStart` when it is an integer from
        * 0 to 6, otherwise 0. Addons read it rather than the locale's own (unchecked) value.
        */

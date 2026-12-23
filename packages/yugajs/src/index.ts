@@ -680,8 +680,17 @@ const make = (Class: typeof Yuga, parent?: typeof Yuga, patch?: Patch): yuga.Fac
       : (plainEpoch(that) ?? $.parse({ parsable: that }, $.zone({ parsable: that })));
 
   yuga.isYuga = isYuga;
-  // NOTE: Each addon that defines something globally adds an entry (`locales`, `customChronology`).
-  (<{ define?: object }>yuga).define = {};
+  // NOTE: Each addon that defines something globally adds a handler for its key (`$.definers`).
+  const definers = ($.definers = Object.create(null));
+
+  yuga.define = (definitions) => {
+    for (const key in definitions)
+      (<Record<string, ((data: object) => void) | undefined>>definers)[key]?.(
+        (<Record<string, object>>definitions)[key]!
+      );
+
+    return null;
+  };
 
   /**
    * A factory with the same addons (each installed again with its config, a class and hooks of its
@@ -1160,6 +1169,13 @@ declare namespace yuga {
   > &
     Kinds<Ids, "Options">;
 
+  /**
+   * What `yuga.define` takes, by kind. Empty in core: each addon that has global data adds its key
+   * by declaration merging (`locales`, `calendars`), and a handler (`yuga.$.definers`).
+   */
+  // oxlint-disable-next-line typescript/no-empty-object-type
+  export interface Definitions {}
+
   export interface FactoryMembers<Ids extends string = never> {
     readonly [idsOf]?: IdsOf<Ids>;
     // NOTE: In types only, never there at runtime: only a factory has it, so a value of a generic
@@ -1269,6 +1285,15 @@ declare namespace yuga {
      * keeps it. A format, or a list of formats, needs `yugajs/addons/custom-parse-format`.
      */
     utc(parsable?: Parsable<Ids>): Yuga<Ids>;
+
+    /**
+     * Defines things globally, for every factory: `yuga.define({ locales: { pirate }, calendars: {
+     * "fiscal-445": calendar } })`. Each addon adds a key to `Definitions` (`locales` of
+     * `yugajs/addons/locales`, `calendars` of `yugajs/addons/custom-chronology`) and handles it when
+     * it's installed: a key of an addon the factory doesn't have is ignored. Returns `null`.
+     * The only way to register global data, a factory is never changed by it (it makes none).
+     */
+    define(definitions: Partial<Definitions>): null;
 
     /**
      * A new factory with addons installed, the factory it's called on is left as it is, and calls

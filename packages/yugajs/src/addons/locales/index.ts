@@ -14,6 +14,22 @@ declare module "yugajs" {
      * What the locales addon adds to the types of a factory that has it: the locale registry, an
      * instance's locale, and the `locale` option.
      */
+    export interface Definitions {
+      /**
+       * Locales to register for every factory, by name (lowercase, without a calendar: `"en-u-ca-hebrew"`
+       * isn't a name): a locale, or a partial one (without `months`, `weekdays` and `ordinal`)
+       * merged over the locale of that name (the registered one, or built out of `Intl`:
+       * `{ fr: { recurrence } }`). Anything else (a number, `null`, an array) registers nothing. A
+       * registered locale replaces the one of that name, for the instances that look it up from then
+       * on. `yugajs/addons/locales`.
+       *
+       * @example
+       *   yuga.define({ locales: { pirate } });
+       *   yuga.locale("pirate")("2024-05-15").format("MMMM"); // "Mayo, matey"
+       */
+      locales?: Record<string, LocaleInput | LocalePartial>;
+    }
+
     export interface AddonKinds<Ids extends string> {
       locales: {
         Yuga: {
@@ -49,14 +65,14 @@ declare module "yugajs" {
             /**
              * A new factory whose locale (the one new instances use) is `name`, the factory it's
              * called on is left as it is. A name is a registered locale (lowercased: `"en-GB"` is
-             * `"en-gb"`, `en` is built in, `yuga.define.locale` registers more) or any BCP 47 tag
+             * `"en-gb"`, `en` is built in, `yuga.define({ locales })` registers more) or any BCP 47 tag
              * (built out of `Intl`). An unknown locale is ignored: the result is the same factory,
              * with its locale. A calendar in the name (`"he-u-ca-hebrew"` is `"he"`) is the
              * chronology of `yugajs/addons/chronology`, ignored without it.
              *
              * NOTE: At most 512 tags are built out of `Intl` (every valid tag is a locale,
              * `en-x-u123` too), another tag is unknown after that. Locales registered with
-             * `yuga.define.locale` aren't limited.
+             * `yuga.define({ locales })` aren't limited.
              *
              * @example
              *   const fr = yuga.locale("fr");
@@ -84,7 +100,7 @@ declare module "yugajs" {
 
           /**
            * Every registered locale, keyed by name (built-in `en`, and every locale resolved so
-           * far), a read-only view shared by every factory: `yuga.define.locale` registers.
+           * far), a read-only view shared by every factory: `yuga.define({ locales })` registers.
            */
           readonly locales: Readonly<Record<string, Locale<Ids>>>;
 
@@ -92,31 +108,6 @@ declare module "yugajs" {
            * Day.js's name of `locales`.
            */
           readonly Ls: Readonly<Record<string, Locale<Ids>>>;
-
-          /**
-           * Definitions that are global, for every factory.
-           */
-          define: {
-            /**
-             * Registers a locale for every factory, and returns its name (lowercase, without a
-             * calendar), `null` when it is unknown or refused. A locale object is registered under
-             * the name given (`"en-u-ca-hebrew"` isn't, a name has no calendar), a partial one
-             * (without `months`, `weekdays` and `ordinal`) is merged over the locale of that name
-             * (the registered one, or built out of `Intl`: `yuga.define.locale("fr", { recurrence
-             * })`). Without data it resolves the name (and registers it when it's built out of
-             * `Intl`), nothing else changes. Anything else (a number, `null`, an array) registers
-             * nothing. A registered locale replaces the one of that name, for the instances that
-             * look it up from then on.
-             *
-             * @example
-             *   yuga.define.locale("pirate", pirate);
-             *   yuga.locale("pirate")("2024-05-15").format("MMMM"); // "Mayo, matey"
-             */
-            locale<W extends number = Weekday, Y extends number = 1 | 2 | 3 | 4 | 5 | 6 | 7>(
-              name: string,
-              data?: LocaleInput<W, Y, Ids> | LocalePartial<W, Y, Ids>
-            ): string | null;
-          };
 
           /**
            * The built-in English locale (Day.js's `en`).
@@ -364,7 +355,7 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
 
             isWarned = true;
             warn(
-              `yugajs: 512 locales were already built out of Intl, so "${name}" is unknown and the locale stays as it was. Register the locales you need with yuga.define.locale(name, object).`
+              `yugajs: 512 locales were already built out of Intl, so "${name}" is unknown and the locale stays as it was. Register the locales you need with yuga.define({ locales: { [name]: object } }).`
             );
           }
         } catch {}
@@ -458,7 +449,9 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
       }
     );
 
-    factory.define.locale = (name, data) => locale(resolve, name, <yuga.Locale | undefined>data);
+    $.definers.locales = (data) => {
+      for (const name in data) locale(resolve, name, <yuga.Locale>data[name]);
+    };
 
     factory.locale = <typeof factory.locale>(
       ((name?: string) =>

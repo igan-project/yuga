@@ -129,7 +129,7 @@ export const parseZone: Addon<undefined, Id> = defineAddon<undefined, Id>(
       return create(
         epoch,
         zone,
-        yuga.define.locale(<string>config.locale) ?? yuga.locale(),
+        yuga.$.localeName!(<string>config.locale) ?? yuga.locale(),
         $.calendar.chronology?.(config)
       );
     };
