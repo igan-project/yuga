@@ -1075,12 +1075,15 @@ const write = (
     const resolved = format.resolvedOptions();
     const key = keyOf(resolved, used);
 
+    // NOTE: The locale of the instance, or the one `Intl` resolved it to (a custom locale is English).
     if (
       key &&
-      hasThinSpaces(
-        resolved.locale.toLowerCase().replace(/-u-.*/, ""),
-        key,
-        difference(resolved.timeZone, patterns?.["c"] ?? resolved.calendar, start, end)
+      [locale, resolved.locale.toLowerCase().replace(/-u-.*/, "")].some((tag) =>
+        hasThinSpaces(
+          tag,
+          key,
+          difference(resolved.timeZone, patterns?.["c"] ?? resolved.calendar, start, end)
+        )
       )
     )
       text = text.replaceAll(" – ", "\u2009–\u2009");
