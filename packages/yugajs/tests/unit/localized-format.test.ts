@@ -172,9 +172,9 @@ const locales = [
   "en-US",
 ];
 
-// NOTE: Apple's data (Safari on macOS) writes these differently from CLDR (Chromium, Firefox,
-// Node.js), yuga formats CLDR's in every engine: their text is asserted apart (see #444 below).
-const appleDiffers = new Set(["ja", "pl", "ar-u-nu-latn"]);
+// NOTE: Apple's data (Safari on macOS) and older data (Safari on Linux) write these differently from
+// CLDR (Chromium, Firefox, Node.js), yuga formats CLDR's in every engine: their text is asserted apart (see #444 below).
+const appleDiffers = new Set(["ja", "pl", "ar-u-nu-latn", "en-GB", "es"]);
 
 describe("localized formats in other locales", () => {
   it.each(locales.filter((name) => !appleDiffers.has(name)))(
@@ -360,6 +360,7 @@ describe("localized formats in locales Safari writes differently (#444)", () => 
     ["sr", "L", "31. 12. 2027."],
     ["sk", "LLL", "31. decembra 2027 o 23:05"],
     ["es", "LLL", "31 de diciembre de 2027 a las 23:05"],
+    ["en-GB", "LLLL", "Friday, 31 December 2027 at 23:05"],
     ["es", "LLLL", "viernes, 31 de diciembre de 2027, 23:05"],
     ["en-AU", "LLLL", "Friday, 31 December 2027 at 11:05 PM"],
     ["en-IN", "LLLL", "Friday, 31 December 2027 at 11:05 PM"],
