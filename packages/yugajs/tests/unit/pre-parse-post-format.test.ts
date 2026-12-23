@@ -26,7 +26,7 @@ const dayjsLocale = {
 };
 
 beforeAll(() => {
-  yuga.locale({ ...dayjsLocale, ordinal: (n: number) => n }, undefined, true);
+  yuga.define({ locales: { xx: { ...dayjsLocale, ordinal: (n: number) => n } } });
   dayjs.locale(<Parameters<typeof dayjs.locale>[0]>(<unknown>dayjsLocale), undefined, true);
 });
 
@@ -57,27 +57,21 @@ describe("preParsePostFormat", () => {
     expect(yuga(1715767200000).locale("xx").valueOf()).toBe(1715767200000);
   });
 
-  it("should use the global locale to parse", () => {
-    yuga.locale("xx");
+  it("should use the factory's default locale to parse", () => {
+    const xx = yuga.locale("xx");
 
-    try {
-      expect(yuga("٢٠٢٤-٠٥-١٥").valueOf()).toBe(new Date(2024, 4, 15).getTime());
-    } finally {
-      yuga.locale("en");
-    }
+    expect(xx("٢٠٢٤-٠٥-١٥").valueOf()).toBe(new Date(2024, 4, 15).getTime());
   });
 
   it("should apply postformat once when a token formats again (localized formats)", () => {
-    yuga.locale(
-      {
-        ...dayjsLocale,
-        ordinal: (n: number) => n,
-        name: "wrap",
-        postformat: (output) => `(${output})`,
-      },
-      undefined,
-      true
-    );
+    const wrap = {
+      ...dayjsLocale,
+      ordinal: (n: number) => n,
+      name: "wrap",
+      postformat: (output: string) => `(${output})`,
+    };
+
+    yuga.define({ locales: { wrap } });
 
     for (const template of ["LT", "L", "LLL", "LT [and] L"]) {
       const result = yuga("2024-05-15T10:20:30").locale("wrap").format(template);

@@ -78,10 +78,12 @@ describe("Addons", () => {
     await load("augment", "augment");
 
     yuga.augment(
-      (Class) => {
-        (<Record<string, unknown>>(<unknown>Class.prototype))["augmented"] = () => 42;
+      {
+        "fn-1": (Class) => {
+          (<Record<string, unknown>>(<unknown>Class.prototype))["augmented"] = () => 42;
+        },
       },
-      { warn: false }
+      { quiet: true }
     );
 
     expect((<{ augmented(): number }>(<unknown>utc("2024-05-15"))).augmented()).toBe(42);
@@ -140,7 +142,9 @@ describe("Addons", () => {
     await load("locales", "locales");
 
     expect(utc("2024-05-15").locale("fr").locale()).toBe("fr");
-    expect(yuga.locale("de", undefined, true)).toBe("de");
+    expect(yuga.locale("de").locale()).toBe("de");
+    expect(yuga.locale()).toBe("en");
+    expect(yuga.locale("de")("2024-05-15").locale()).toBe("de");
     expect(yuga.locales["de"]!.weekStart).toBe(1);
     expect(yuga.locales["fr"]!.months![4]).toBe("mai");
   });
@@ -235,9 +239,12 @@ describe("Addons", () => {
       "5784 Adar II 10"
     );
     expect(yuga.utc("2024-02-20").chronology("hebrew").monthCode()).toBe("M05L");
-    expect(yuga.chronology("islamic-umalqura")).toBe("islamic-umalqura");
-    expect(utc("2024-03-20").format("YYYY-MM-DD")).toBe("1445-09-10");
-    expect(yuga.chronology("iso8601")).toBe("iso8601");
+    const islamic = yuga.chronology("islamic-umalqura");
+
+    expect(islamic.chronology()).toBe("islamic-umalqura");
+    expect(islamic.utc("2024-03-20").format("YYYY-MM-DD")).toBe("1445-09-10");
+    expect(yuga.chronology()).toBe("iso8601");
+    expect(islamic.chronology("iso8601").utc("2024-03-20").format("YYYY-MM-DD")).toBe("2024-03-20");
     expect(utc("2024-03-20").format("YYYY-MM-DD")).toBe("2024-03-20");
     expect(utc("2024-03-20").format("MMMM N yyyy")).toBe("March AD 2024");
   });
@@ -275,10 +282,8 @@ describe("Addons", () => {
       names: () => ({ months: Array.from({ length: 10 }, (_, at) => `Decade ${at + 1}`) }),
     };
 
-    yuga = yuga.with(<[Addon<unknown>, never]>[
-      module["customChronology"],
-      { calendars: { decimal: calendar } },
-    ]);
+    yuga = yuga.with(<Addon<undefined>>module["customChronology"]);
+    yuga.define({ calendars: { decimal: calendar } });
 
     const date = yuga.utc("2000-01-25").chronology(<never>"decimal");
 
@@ -387,18 +392,18 @@ describe("Addons", () => {
 
     const digits = "٠١٢٣٤٥٦٧٨٩";
 
-    yuga.locale(
-      {
-        name: "xx",
-        months: [..."ABCDEFGHIJKL"],
-        weekdays: [..."abcdefg"],
-        ordinal: (n) => `${n}`,
-        preparse: (text: string) => text.replace(/[٠-٩]/g, (digit) => `${digits.indexOf(digit)}`),
-        postformat: (text: string) => text.replace(/\d/g, (digit) => digits[+digit]!),
+    yuga.define({
+      locales: {
+        xx: {
+          name: "xx",
+          months: [..."ABCDEFGHIJKL"],
+          weekdays: [..."abcdefg"],
+          ordinal: (n) => `${n}`,
+          preparse: (text: string) => text.replace(/[٠-٩]/g, (digit) => `${digits.indexOf(digit)}`),
+          postformat: (text: string) => text.replace(/\d/g, (digit) => digits[+digit]!),
+        },
       },
-      undefined,
-      true
-    );
+    });
 
     expect(utc("2024-05-15").locale("xx").format("YYYY-MM-DD")).toBe("٢٠٢٤-٠٥-١٥");
   });

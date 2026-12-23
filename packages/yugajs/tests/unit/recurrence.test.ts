@@ -12,6 +12,7 @@ import { inputs } from "@/addons/inputs/index.js";
 import { duration as durations } from "@/addons/duration/index.js";
 import { recurrence } from "@/addons/recurrence/index.js";
 import loaders from "@/addons/recurrence/packs.js";
+import { locales as registry } from "@/addons/locales/registry.js";
 import { interval as intervalAddon } from "@/addons/interval/index.js";
 import { fc, test } from "@fast-check/vitest";
 import { toText } from "rrule-temporal/totext";
@@ -120,38 +121,39 @@ const rare = (period: number): CustomChronology => {
 
 let reads = 0;
 
-const yuga = core.with(recurrence, durations, chronology, inputs, get, zoneNames).with([
-  customChronology,
-  {
-    calendars: {
-      "flat-360": flat(12, 30),
-      "flat-zero": flat(12, 30, () => 0),
-      "flat-negative": flat(12, 30, () => -5),
-      "flat-nan": flat(12, 30, () => NaN),
-      "flat-huge": flat(12, 30, () => 1e9),
-      "flat-13": flat(13, 28),
-      "flat-leap": leapMonths,
-      "flat-rare-a": rare(300),
-      "flat-rare-b": rare(300),
-      "flat-sparse": rare(600),
-      // NOTE: Can't read the years after 70 (to 2040), in a calendar with `M12L` every other year.
-      "flat-rare-late": { ...rare(2), daysInMonth: (year) => (year > 70 ? NaN : 30) },
-      // NOTE: Reads the years to 2040 (the year 71 on), then a month length that is not a number.
-      // NOTE: Can't read the year 55 (2023-2024, the year before the start of the rules below).
-      "flat-early": flat(12, 30, (year) => (year === 55 ? NaN : 30)),
-      "flat-late": flat(12, 30, (year) => (year > 70 ? NaN : 30)),
-      // NOTE: The same, counting its reads.
-      "flat-late-counted": {
-        ...flat(12, 30, (year) => (year > 70 ? NaN : 30)),
-        daysInMonth: (year, month) => {
-          reads++;
+const yuga = core
+  .with(recurrence, durations, chronology, inputs, get, zoneNames)
+  .with(customChronology);
 
-          return flat(12, 30, (y) => (y > 70 ? NaN : 30)).daysInMonth(year, month);
-        },
+yuga.define({
+  calendars: {
+    "flat-360": flat(12, 30),
+    "flat-zero": flat(12, 30, () => 0),
+    "flat-negative": flat(12, 30, () => -5),
+    "flat-nan": flat(12, 30, () => NaN),
+    "flat-huge": flat(12, 30, () => 1e9),
+    "flat-13": flat(13, 28),
+    "flat-leap": leapMonths,
+    "flat-rare-a": rare(300),
+    "flat-rare-b": rare(300),
+    "flat-sparse": rare(600),
+    // NOTE: Can't read the years after 70 (to 2040), in a calendar with `M12L` every other year.
+    "flat-rare-late": { ...rare(2), daysInMonth: (year) => (year > 70 ? NaN : 30) },
+    // NOTE: Reads the years to 2040 (the year 71 on), then a month length that is not a number.
+    // NOTE: Can't read the year 55 (2023-2024, the year before the start of the rules below).
+    "flat-early": flat(12, 30, (year) => (year === 55 ? NaN : 30)),
+    "flat-late": flat(12, 30, (year) => (year > 70 ? NaN : 30)),
+    // NOTE: The same, counting its reads.
+    "flat-late-counted": {
+      ...flat(12, 30, (year) => (year > 70 ? NaN : 30)),
+      daysInMonth: (year, month) => {
+        reads++;
+
+        return flat(12, 30, (y) => (y > 70 ? NaN : 30)).daysInMonth(year, month);
       },
     },
   },
-]);
+});
 
 // NOTE: The types of this factory's rules, the plain ones are another factory's.
 type Rule = ReturnType<typeof yuga.recurrence>;
@@ -1836,22 +1838,18 @@ describe("Time zones and all-day rules", () => {
     // NOTE: A day has no `Z` (nor a `TZID`, RFC 5545 3.2.19), so UTC is an `X-YUGA-TZID`.
     expect(text).toBe("DTSTART;VALUE=DATE:20200101\nRRULE:FREQ=DAILY;COUNT=3\nX-YUGA-TZID:UTC");
 
-    try {
-      for (const zone of ["UTC", "America/New_York", "Pacific/Chatham"]) {
-        yuga.tz.setDefault(zone);
-        expect(
-          yuga
-            .recurrence(text)
-            .all()
-            .map((date) => date.toISOString())
-        ).toEqual([
-          "2020-01-01T00:00:00.000Z",
-          "2020-01-02T00:00:00.000Z",
-          "2020-01-03T00:00:00.000Z",
-        ]);
-      }
-    } finally {
-      yuga.tz.setDefault(undefined);
+    for (const zone of ["UTC", "America/New_York", "Pacific/Chatham"]) {
+      expect(
+        yuga.tz
+          .default(zone)
+          .recurrence(text)
+          .all()
+          .map((date) => date.toISOString())
+      ).toEqual([
+        "2020-01-01T00:00:00.000Z",
+        "2020-01-02T00:00:00.000Z",
+        "2020-01-03T00:00:00.000Z",
+      ]);
     }
   });
 
@@ -1863,34 +1861,30 @@ describe("Time zones and all-day rules", () => {
       yuga.tz("2024-03-13 09:30", "Europe/Paris"),
     ];
 
-    try {
-      for (const zone of ["UTC", "America/New_York", "Pacific/Chatham"]) {
-        yuga.tz.setDefault(zone);
+    for (const zone of ["UTC", "America/New_York", "Pacific/Chatham"]) {
+      const zoned = yuga.tz.default(zone);
 
-        for (const start of starts) {
-          for (const count of [undefined, 4]) {
-            const rule = yuga.recurrence(
-              {
-                frequency: "daily",
-                byDay: ["monday"],
-                count,
-                includeStart: true,
-                allDay: start.hour() === 0,
-              },
-              start
-            );
-            const text = rule.toString();
-            const back = yuga.recurrence(text);
+      for (const start of starts) {
+        for (const count of [undefined, 4]) {
+          const rule = zoned.recurrence(
+            {
+              frequency: "daily",
+              byDay: ["monday"],
+              count,
+              includeStart: true,
+              allDay: start.hour() === 0,
+            },
+            start
+          );
+          const text = rule.toString();
+          const back = zoned.recurrence(text);
 
-            expect(text.endsWith("\nX-YUGA-INCLUDE-START:TRUE")).toBe(true);
-            expect(back.options.includeStart).toBe(true);
-            expect(back.all(10).map(String)).toEqual(rule.all(10).map(String));
-            expect(back.toString()).toBe(text);
-          }
+          expect(text.endsWith("\nX-YUGA-INCLUDE-START:TRUE")).toBe(true);
+          expect(back.options.includeStart).toBe(true);
+          expect(back.all(10).map(String)).toEqual(rule.all(10).map(String));
+          expect(back.toString()).toBe(text);
         }
       }
-    } finally {
-      yuga.tz.setDefault(undefined);
     }
   });
 
@@ -3021,48 +3015,44 @@ describe("Never throwing", () => {
 });
 
 /**
- * Monthly and yearly rules from an ISO start, built after the global chronology changes.
+ * Monthly and yearly rules from an ISO start, built by a factory (with another chronology or not).
  */
-const monthlyFrom = () =>
-  yuga.recurrence({ frequency: "monthly", count: 4 }, yuga.utc("2024-01-31T10:00:00"));
-const yearlyFrom = () => yuga.recurrence({ frequency: "yearly" }, yuga.utc("2024-01-31T10:00:00"));
+const monthlyFrom = (from: typeof yuga = yuga) =>
+  from.recurrence({ frequency: "monthly", count: 4 }, from.utc("2024-01-31T10:00:00"));
+const yearlyFrom = (from: typeof yuga = yuga) =>
+  from.recurrence({ frequency: "yearly" }, from.utc("2024-01-31T10:00:00"));
 
 describe("recurrence in another chronology", () => {
-  afterEach(() => {
-    yuga.chronology("iso8601");
-    yuga.locale("en");
-  });
-
-  // NOTE: RFC 5545's calendar is the ISO one: a global chronology (`yugajs/addons/chronology`)
-  // read the periods of a rule in Persian years and months against its ISO start.
+  // NOTE: RFC 5545's calendar is the ISO one: a factory with another chronology
+  // (`yugajs/addons/chronology`) read the periods of a rule in Persian years and months against its
+  // ISO start.
   it.each([() => yuga.chronology("persian"), () => yuga.locale("fa-u-ca-persian")])(
-    "should expand the ISO periods with another global chronology (%#)",
-    (set) => {
+    "should expand the ISO periods with another factory chronology (%#)",
+    (make) => {
       const expected = monthlyFrom().all().map(String);
       const between = monthlyFrom()
         .between(yuga.utc("2024-03-01"), yuga.utc("2024-12-31"))
         .map(String);
       const after = String(monthlyFrom().next(yuga.utc("2024-04-01")));
+      const other = make();
 
-      set();
-
-      expect(monthlyFrom().all().map(String)).toEqual(expected);
+      expect(monthlyFrom(other).all().map(String)).toEqual(expected);
       expect(
-        monthlyFrom().between(yuga.utc("2024-03-01"), yuga.utc("2024-12-31")).map(String)
+        monthlyFrom(other).between(other.utc("2024-03-01"), other.utc("2024-12-31")).map(String)
       ).toEqual(between);
-      expect(String(monthlyFrom().next(yuga.utc("2024-04-01")))).toBe(after);
+      expect(String(monthlyFrom(other).next(other.utc("2024-04-01")))).toBe(after);
       expect(
-        monthlyFrom()
+        monthlyFrom(other)
           .all()
           .map((date) => date.chronology())
       ).toEqual(Array(4).fill("iso8601"));
 
       // NOTE: A period far from the start is found from its index (the ISO year and month).
-      expect(yearlyFrom().next(yuga.utc("2090-06-01"))?.toISOString()).toBe(
+      expect(yearlyFrom(other).next(other.utc("2090-06-01"))?.toISOString()).toBe(
         "2091-01-31T10:00:00.000Z"
       );
       expect(
-        yearlyFrom().between(yuga.utc("2090-01-01"), yuga.utc("2092-12-31")).map(String)
+        yearlyFrom(other).between(other.utc("2090-01-01"), other.utc("2092-12-31")).map(String)
       ).toEqual(
         [2090, 2091, 2092].map((year) =>
           String(yuga.utc(`${year}-01-31T10:00:00`).chronology("iso8601"))
@@ -3842,19 +3832,16 @@ describe("humanize (#388)", () => {
   });
 
   it("should take the words added to a locale built from Intl, the rest staying English", () => {
-    yuga.locale("fr", { recurrence: { every: "chaque {unit}", and: "et" } } as never);
+    // NOTE: A tag of its own, the registry is shared and the others find "fr" built from Intl.
+    yuga.define({
+      locales: { "fr-be": <never>{ recurrence: { every: "chaque {unit}", and: "et" } } },
+    });
 
-    try {
-      const rule = yuga
-        .recurrence("DTSTART;TZID=UTC:20250106T093000\nRRULE:FREQ=WEEKLY;BYDAY=MO,WE")
-        .locale("fr");
+    const rule = yuga
+      .recurrence("DTSTART;TZID=UTC:20250106T093000\nRRULE:FREQ=WEEKLY;BYDAY=MO,WE")
+      .locale("fr-be");
 
-      expect(rule.humanize({ zone: false })).toBe("chaque semaine on lundi et mercredi at 09:30");
-    } finally {
-      // NOTE: The nightly run shuffles the tests: the others find "fr" built from Intl again.
-      delete yuga.locales["fr"];
-      yuga.locale("en");
-    }
+    expect(rule.humanize({ zone: false })).toBe("chaque semaine on lundi et mercredi at 09:30");
   });
 
   it("should fall back to English for each word a locale doesn't have", () => {
@@ -3873,7 +3860,7 @@ describe("humanize (#388)", () => {
         Object.getOwnPropertyDescriptors(custom)
       );
 
-      yuga.locale(<never>full, undefined, true);
+      yuga.define({ locales: { [name]: <never>full } });
       expect(yuga.recurrence(text).locale(name).humanize({ zone: false })).toBe(words);
     });
   });
@@ -3887,7 +3874,7 @@ describe("humanize (#388)", () => {
     blank.months = ["", "", "", "", "Mai", "", "", "", "", "", "", ""];
     short.weekdays = [];
     short.months = ["Jan"];
-    for (const locale of [blank, short]) yuga.locale(<never>locale, undefined, true);
+    for (const locale of [blank, short]) yuga.define({ locales: { [locale.name]: <never>locale } });
 
     const words = (name: string) => yuga.recurrence(text).locale(name).humanize({ zone: false });
 
@@ -3935,27 +3922,6 @@ describe("humanize (#388)", () => {
     );
   });
 
-  it("should give a rule of an unregistered locale English's words", () => {
-    const text = "DTSTART;TZID=UTC:20250106T093000\nRRULE:FREQ=DAILY";
-    const named = {
-      ...yuga.en,
-      name: "en-x-humanize-gone",
-      recurrence: { every: "chaque {unit}" },
-    };
-
-    yuga.locale(<never>named, undefined, true);
-
-    const rule = yuga.recurrence(text).locale("en-x-humanize-gone");
-
-    try {
-      expect(rule.humanize({ zone: false })).toBe("chaque day at 9:30 AM");
-      delete yuga.locales["en-x-humanize-gone"];
-      expect(rule.humanize({ zone: false })).toBe("every day at 9:30 AM");
-    } finally {
-      delete yuga.locales["en-x-humanize-gone"];
-    }
-  });
-
   it("should choose the every of a locale by the unit's letter: m for minutes, s for seconds", () => {
     const named = {
       ...yuga.en,
@@ -3967,9 +3933,9 @@ describe("humanize (#388)", () => {
       },
     };
 
-    yuga.locale(<never>named, undefined, true);
+    yuga.define({ locales: { [named.name]: <never>named } });
 
-    try {
+    {
       for (const [freq, words] of [
         ["SECONDLY", "s:5 5 seconds"],
         ["MINUTELY", "m:5 5 minutes"],
@@ -3983,8 +3949,6 @@ describe("humanize (#388)", () => {
           words
         );
       }
-    } finally {
-      delete yuga.locales["en-x-humanize-every"];
     }
   });
 
@@ -4011,9 +3975,9 @@ describe("humanize (#388)", () => {
       },
     };
 
-    yuga.locale(<never>named, undefined, true);
+    yuga.define({ locales: { [named.name]: <never>named } });
 
-    try {
+    {
       const text = (rule: string) =>
         yuga
           .recurrence(`DTSTART;TZID=UTC:20250106T093000\n${rule}`)
@@ -4029,8 +3993,6 @@ describe("humanize (#388)", () => {
       ).toBe(
         "at 9:30 AM month #jan and mar @fr(1-f), fr(lastF), fr(2-F>last), and mo() days 1st, 2th, 3 from the end, 2th>last, and last"
       );
-    } finally {
-      delete yuga.locales[named.name];
     }
   });
 
@@ -5196,22 +5158,18 @@ describe("strict", () => {
     }
 
     // NOTE: Also in the system time zone of the days read back (a day has no `Z`).
-    try {
-      for (const zone of ["UTC", "America/New_York", "Pacific/Chatham"]) {
-        yuga.tz.setDefault(zone);
-        expect(
-          yuga
-            .recurrence(`${day}\nRRULE:FREQ=DAILY;COUNT=3\nX-YUGA-TZID:UTC`, undefined, true)
-            .all()
-            .map((date) => date.toISOString())
-        ).toEqual([
-          "2024-01-01T00:00:00.000Z",
-          "2024-01-02T00:00:00.000Z",
-          "2024-01-03T00:00:00.000Z",
-        ]);
-      }
-    } finally {
-      yuga.tz.setDefault();
+    for (const zone of ["UTC", "America/New_York", "Pacific/Chatham"]) {
+      expect(
+        yuga.tz
+          .default(zone)
+          .recurrence(`${day}\nRRULE:FREQ=DAILY;COUNT=3\nX-YUGA-TZID:UTC`, undefined, true)
+          .all()
+          .map((date) => date.toISOString())
+      ).toEqual([
+        "2024-01-01T00:00:00.000Z",
+        "2024-01-02T00:00:00.000Z",
+        "2024-01-03T00:00:00.000Z",
+      ]);
     }
   });
 
@@ -5721,18 +5679,13 @@ describe("RSCALE and SKIP (RFC 7529)", () => {
       recurrence: { skipBackward: "before" },
     };
 
-    try {
-      yuga.locale(named);
-      expect(
-        yuga
-          .recurrence(`${rscaleStart}RSCALE=HEBREW;FREQ=MONTHLY;SKIP=BACKWARD`)
-          .locale("en-x-humanize-skip")
-          .humanize({ zone: false })
-      ).toContain("before");
-    } finally {
-      yuga.locale("en");
-      delete yuga.locales["en-x-humanize-skip"];
-    }
+    yuga.define({ locales: { [named.name]: <never>named } });
+    expect(
+      yuga
+        .recurrence(`${rscaleStart}RSCALE=HEBREW;FREQ=MONTHLY;SKIP=BACKWARD`)
+        .locale("en-x-humanize-skip")
+        .humanize({ zone: false })
+    ).toContain("before");
   });
 
   it("should keep RSCALE through with, tz and strict", () => {
@@ -6322,7 +6275,7 @@ describe("Durations of other objects", () => {
 describe("recurrence isolation between factories", () => {
   it("keeps what is added to the rules of one factory from another", () => {
     const first = core.with(recurrence);
-    const second = core.with(recurrence);
+    const second = core.with([recurrence, <never>undefined]);
     const withInterval = first.with(intervalAddon);
 
     expect("intervals" in withInterval.recurrence("FREQ=DAILY")).toBe(true);
@@ -6334,7 +6287,7 @@ describe("recurrence isolation between factories", () => {
 
 describe("recurrence with instances of another factory", () => {
   const first = core.with(recurrence);
-  const second = core.with(recurrence);
+  const second = core.with([recurrence, <never>undefined]);
 
   it("returns every date in the factory of the rule when its start is from another factory", () => {
     const start = second("2024-05-01T10:00Z");
@@ -6373,7 +6326,7 @@ describe("recurrence with instances of another factory", () => {
 
 describe("isRecurrence across factories", () => {
   it("should be true for a rule of any factory, false for anything else", () => {
-    const other = core.with(recurrence);
+    const other = core.with([recurrence, <never>undefined]);
 
     expect(other.isRecurrence(yuga.recurrence("FREQ=DAILY"))).toBe(true);
     expect(yuga.isRecurrence(other.recurrence("FREQ=DAILY"))).toBe(true);
@@ -6696,14 +6649,35 @@ const weekdayIn = (tag: string, date: number) =>
   new Intl.DateTimeFormat(tag, { weekday: "long", timeZone: "UTC" }).format(
     Date.UTC(2025, 0, date)
   );
-const readPackRule = (rule: string, tag: string) =>
-  spaced(yuga.recurrence(rule).locale(tag).humanize({ zone: false }));
+// NOTE: The factory the packs are registered in, and the one that reads the locales built from
+// `Intl` (the registry is shared by every factory of a module).
+const packed = core.with(recurrence);
+const bare = packed;
+type Fresh = typeof packed;
+
+const readPackRule = (rule: string, tag: string, from: Fresh = packed) =>
+  spaced(from.recurrence(rule).locale(tag).humanize({ zone: false }));
 
 // NOTE: Plain `ar` is written in Latin digits, as CLDR 42+ (and the date text) does, in an engine with
 // older data (Linux WebKit's Arabic-Indic) too. Bengali, Marathi and Urdu (India) are written in their
 // own digits (CLDR's), Apple's data (Safari on macOS) has Latin ones.
 const digitsOf: Record<string, string> = { ar: "latn", bn: "beng", mr: "deva", "ur-IN": "arabext" };
 const numbers = (tag: string) => new Intl.NumberFormat(tag, { numberingSystem: digitsOf[tag] });
+
+// NOTE: Before the tests that register packs (see `packed`).
+describe("pairs of weekdays in locales whose engine data differs (#444)", () => {
+  it.each([["th", "สัปดาห์ · วันจันทร์และวันพุธ · 09:30 · 10×"]])(
+    "should write the weekdays of %s as %s",
+    (tag, text) => {
+      expect(
+        yuga
+          .recurrence("DTSTART:20250106T093000\nRRULE:FREQ=WEEKLY;BYDAY=MO,WE;COUNT=10")
+          .locale(tag)
+          .humanize({ zone: false, start: false })
+      ).toBe(text);
+    }
+  );
+});
 
 describe("humanize in the language packs (#491)", () => {
   const rules = [
@@ -6844,7 +6818,7 @@ describe("humanize in the language packs (#491)", () => {
 
   const textsOf = (tag: string) =>
     rules.map((rule) =>
-      yuga
+      packed
         .recurrence(`DTSTART;VALUE=DATE:20250106\nRRULE:${rule}`)
         .locale(tag)
         .humanize({ zone: false })
@@ -6859,8 +6833,171 @@ describe("humanize in the language packs (#491)", () => {
     "at atMinute atSecond from until count nth last toLast weekStart extraDates exceptDates and",
   ].flatMap((line) => line.split(" "));
 
+  describe("without a pack", () => {
+    const rule = "DTSTART;VALUE=DATE:20250106\nRRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE;COUNT=3";
+    // NOTE: Every modern CLDR locale but English, with the ones of other scripts and `no` (Bokmal).
+    const named = [...tags, "pt-br", "es-mx", "fr-ca", "de-at", "ar-sa", "zh-tw"];
+
+    // NOTE: The registry of locales is shared by every factory of the module: the tests that
+    // register packs are cleaned up after them (the registry's own, a factory's view can't delete).
+    beforeAll(() => {
+      for (const tag of tags) delete registry[tag.toLowerCase()];
+    });
+
+    afterAll(() => {
+      for (const tag of named) delete registry[tag.toLowerCase()];
+    });
+
+    // NOTE: CLDR's pairs of Malayalam, Tajik and Yoruba aren't the older engines' (`Intl.ListFormat`).
+    for (const tag of named.filter((name) => !/^(ml|tg|yo)\b/.test(name))) {
+      it(`should describe a rule in ${tag} with what Intl gives and no English word`, () => {
+        // NOTE: A browser without the locale's data (a headless Chromium) writes English.
+        if (!Intl.DateTimeFormat.supportedLocalesOf(tag).length) return;
+
+        const text = bare.recurrence(rule).locale(tag).humanize({ zone: false });
+        const list = new Intl.ListFormat(tag).format([weekdayIn(tag, 6), weekdayIn(tag, 8)]);
+        const count = `${numbers(tag).format(3)}×`;
+
+        expect(text).not.toBe("");
+        expect(text).not.toMatch(/\b(every|until|times|weekday)\b|[{}]/i);
+        // NOTE: The unit of the interval (a count of weeks) is the first part, the weekdays the second
+        // (a list of `Intl`), the count the last.
+        const parts = text.split(" · ");
+
+        expect(parts).toHaveLength(3);
+        expect(spaced(parts[1]!)).toBe(spaced(list));
+        expect(parts[2]).toBe(count);
+        expect(parts[0]).toMatch(/\p{Nd}|\p{L}/u);
+      });
+    }
+
+    // NOTE: `Intl` has no unit words for these scripts (CLDR's root "w", "min", "d" in every engine),
+    // the words of their language are written.
+    for (const tag of ["az-Cyrl", "pa-Arab"]) {
+      for (const [frequency, unit] of Object.entries({
+        YEARLY: "year",
+        MONTHLY: "month",
+        WEEKLY: "week",
+        DAILY: "day",
+        HOURLY: "hour",
+        MINUTELY: "minute",
+        SECONDLY: "second",
+      })) {
+        it(`should write the words of a unit in ${tag} for FREQ=${frequency}, not CLDR's symbols`, () => {
+          const first = readPackRule(
+            `DTSTART;VALUE=DATE:20250106\nRRULE:FREQ=${frequency};INTERVAL=2`,
+            tag,
+            bare
+          ).split(" · ")[0]!;
+          const word = new Intl.NumberFormat(tag.split("-")[0], {
+            style: "unit",
+            unit,
+            unitDisplay: "long",
+          })
+            .formatToParts(2)
+            .find(({ type }) => type === "unit")!.value;
+
+          expect(first).toContain(word);
+        });
+      }
+    }
+
+    // NOTE: A browser without the locale's data (a headless Chromium) writes English.
+    for (const tag of ["ar", "he", "fa"]) {
+      it.skipIf(!Intl.DateTimeFormat.supportedLocalesOf(tag).length)(
+        `should write a position from the end in ${tag} as Intl writes the number, with its sign mark`,
+        () => {
+          const text = bare
+            .recurrence("DTSTART;VALUE=DATE:20250106\nRRULE:FREQ=MONTHLY;BYMONTHDAY=-2")
+            .locale(tag)
+            .humanize({ zone: false });
+
+          // NOTE: WebKit isolates the element of a list, the text is the same without it.
+          expect(text.split(" · ")[1]!.replace(/[\u2068\u2069]/g, "")).toBe(
+            numbers(tag).format(-2)
+          );
+        }
+      );
+    }
+
+    it.skipIf(!Intl.DateTimeFormat.supportedLocalesOf("he").length)(
+      "should space Hebrew's conjunction that ends with a hyphen from a negative number",
+      () => {
+        const negative = new Intl.NumberFormat("he").format(-3);
+        const [first, and, last] = new Intl.ListFormat("he")
+          .formatToParts(["1", negative])
+          .map(({ value }) => value.replace(/[\u2068\u2069]/g, ""));
+        const text = bare
+          .recurrence("DTSTART;VALUE=DATE:20250106\nRRULE:FREQ=MONTHLY;BYMONTHDAY=1,-3")
+          .locale("he")
+          .humanize({ zone: false });
+
+        // NOTE: Intl's own "ו-" and the number with its mark, a space between them.
+        expect(and).toMatch(/-$/);
+        expect(text.split(" · ")[1]!.replace(/[\u2068\u2069]/g, "")).toBe(`${first}${and} ${last}`);
+        expect(text).not.toContain("--");
+      }
+    );
+
+    for (const tag of ["ko", "vi", "ja"]) {
+      it(`should write the start of a rule in ${tag} the way Intl writes a long date`, () => {
+        const text = bare
+          .recurrence("DTSTART;VALUE=DATE:20250106\nRRULE:FREQ=MONTHLY;BYMONTHDAY=1")
+          .locale(tag)
+          .humanize({ zone: false, start: true });
+        // NOTE: Apple's data (Safari on macOS) has "ngày" before Vietnamese's day, CLDR's has none.
+        const date = new Intl.DateTimeFormat(tag, { dateStyle: "long", timeZone: "UTC" })
+          .format(Date.UTC(2025, 0, 6))
+          .replace(/^ngày /, "");
+
+        expect(text).toContain(date);
+      });
+    }
+
+    it("should give the pack of a language to a tag after locale.load, its chunk imported", async () => {
+      const own = packed;
+      const read = (tag: string) => readPackRule(rule, tag, own);
+
+      try {
+        expect(read("fr-CA")).toContain(" · ");
+        await own.locale.load("fr-CA");
+        expect(read("fr-CA")).toBe("toutes les 2 semaines le lundi et mercredi 3 fois");
+        expect(read("fr")).toBe(read("fr-CA"));
+        // NOTE: Traditional Chinese for Taiwan, English and a language with no pack load nothing.
+        await own.locale.load("zh-TW");
+        await own.locale.load("en-GB");
+        await own.locale.load("fo");
+        expect(read("zh-TW")).not.toContain(" · ");
+        expect(read("zh-TW")).toBe(read("zh-Hant"));
+        expect(read("en-GB")).toBe("every 2 weeks on Monday and Wednesday for 3 times");
+        expect(read("fo") === read("en") || read("fo").includes(" · ")).toBe(true);
+      } finally {
+        for (const name of ["fr-ca", "fr", "zh-tw", "zh-hant", "en-gb", "fo"])
+          delete registry[name];
+      }
+    });
+
+    it("should change only the locale of a pack that is loaded", async () => {
+      const own = packed;
+      const read = (tag: string) => readPackRule(rule, tag, own);
+      const before = { de: read("de"), es: read("es"), en: read("en") };
+
+      own.define({ locales: { fr: <never>await packOf("fr") } });
+
+      try {
+        expect(read("fr")).toBe("toutes les 2 semaines le lundi et mercredi 3 fois");
+        expect(read("fr")).not.toContain(" · ");
+        expect({ de: read("de"), es: read("es"), en: read("en") }).toEqual(before);
+        expect(before.de).toContain(" · ");
+        expect(before.en).toBe("every 2 weeks on Monday and Wednesday for 3 times");
+      } finally {
+        delete registry["fr"];
+      }
+    });
+  });
+
   afterAll(() => {
-    for (const tag of tags) delete yuga.locales[tag.toLowerCase()];
+    for (const tag of tags) delete registry[tag.toLowerCase()];
   });
 
   it("should keep English's words as they were, built in", () => {
@@ -6869,7 +7006,7 @@ describe("humanize in the language packs (#491)", () => {
 
   for (const tag of Object.keys(expected).filter((key) => key !== "en")) {
     it(`should write the fixed rules in ${tag}`, async () => {
-      yuga.locale(tag, await packOf(tag), true);
+      packed.define({ locales: { [tag]: <never>await packOf(tag) } });
       expect(textsOf(tag)).toEqual(expected[tag]);
     });
   }
@@ -6888,7 +7025,7 @@ describe("humanize in the language packs (#491)", () => {
     it.each(cases)(
       "should write the count of $interval in $tag for FREQ=$frequency",
       async ({ tag, frequency, interval }) => {
-        yuga.locale(tag, await packOf(tag), true);
+        packed.define({ locales: { [tag]: <never>await packOf(tag) } });
 
         const text = readPackRule(
           `DTSTART;VALUE=DATE:20250106\nRRULE:FREQ=${frequency};INTERVAL=${interval}`,
@@ -6925,7 +7062,7 @@ describe("humanize in the language packs (#491)", () => {
     it.skipIf(!Intl.DateTimeFormat.supportedLocalesOf("is").length).each(icelandic)(
       "should write FREQ=%s;INTERVAL=%i in is as %s",
       async (frequency, interval, phrase) => {
-        yuga.locale("is", await packOf("is"), true);
+        packed.define({ locales: { is: <never>await packOf("is") } });
 
         const text = readPackRule(
           `DTSTART;VALUE=DATE:20250106\nRRULE:FREQ=${frequency};INTERVAL=${interval}`,
@@ -6937,7 +7074,7 @@ describe("humanize in the language packs (#491)", () => {
     );
 
     it("should still write the phrase of a single unit for an interval of 1", async () => {
-      yuga.locale("ru", await packOf("ru"), true);
+      packed.define({ locales: { ru: <never>await packOf("ru") } });
       expect(readPackRule("DTSTART;VALUE=DATE:20250106\nRRULE:FREQ=WEEKLY", "ru")).toBe(
         "каждую неделю по понедельникам"
       );
@@ -6975,7 +7112,7 @@ describe("humanize in the language packs (#491)", () => {
     ] as const;
 
     it.each(hours)("should write the time at %s %i:00 with its own word", async (tag, hour, re) => {
-      yuga.locale(tag, await packOf(tag), true);
+      packed.define({ locales: { [tag]: <never>await packOf(tag) } });
 
       const text = readPackRule(
         `DTSTART;TZID=UTC:20250106T${String(hour).padStart(2, "0")}0000\nRRULE:FREQ=DAILY`,
@@ -6986,7 +7123,7 @@ describe("humanize in the language packs (#491)", () => {
     });
 
     it("should take the word of the first of several times", async () => {
-      yuga.locale("es", await packOf("es"), true);
+      packed.define({ locales: { es: <never>await packOf("es") } });
       expect(
         readPackRule("DTSTART;TZID=UTC:20250106T010000\nRRULE:FREQ=DAILY;BYHOUR=1,2", "es")
       ).toMatch(/ a la 1:00 y 2:00$/);
@@ -6996,175 +7133,14 @@ describe("humanize in the language packs (#491)", () => {
     });
 
     it("should write no word before a time without a pack", () => {
-      const text = readPackRule("DTSTART;TZID=UTC:20250106T010000\nRRULE:FREQ=DAILY", "es-mx");
-
-      try {
-        expect(text).toMatch(/ · 1:00/);
-        expect(text).not.toMatch(/(^| )(a|la|las) /);
-      } finally {
-        delete yuga.locales["es-mx"];
-      }
-    });
-  });
-
-  describe("without a pack", () => {
-    const rule = "DTSTART;VALUE=DATE:20250106\nRRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE;COUNT=3";
-    const read = (tag: string) => readPackRule(rule, tag);
-    // NOTE: Every modern CLDR locale but English, with the ones of other scripts and `no` (Bokmal).
-    const named = [...tags, "pt-br", "es-mx", "fr-ca", "de-at", "ar-sa", "zh-tw"];
-
-    // NOTE: The tests above registered packs, a locale built again from `Intl` has none.
-    beforeAll(() => {
-      for (const tag of tags) delete yuga.locales[tag.toLowerCase()];
-    });
-
-    afterAll(() => {
-      for (const tag of named) delete yuga.locales[tag.toLowerCase()];
-    });
-
-    // NOTE: CLDR's pairs of Malayalam, Tajik and Yoruba aren't the older engines' (`Intl.ListFormat`).
-    for (const tag of named.filter((name) => !/^(ml|tg|yo)\b/.test(name))) {
-      it(`should describe a rule in ${tag} with what Intl gives and no English word`, () => {
-        // NOTE: A browser without the locale's data (a headless Chromium) writes English.
-        if (!Intl.DateTimeFormat.supportedLocalesOf(tag).length) return;
-
-        const text = yuga.recurrence(rule).locale(tag).humanize({ zone: false });
-        const list = new Intl.ListFormat(tag).format([weekdayIn(tag, 6), weekdayIn(tag, 8)]);
-        const count = `${numbers(tag).format(3)}×`;
-
-        expect(text).not.toBe("");
-        expect(text).not.toMatch(/\b(every|until|times|weekday)\b|[{}]/i);
-        // NOTE: The unit of the interval (a count of weeks) is the first part, the weekdays the second
-        // (a list of `Intl`), the count the last.
-        const parts = text.split(" · ");
-
-        expect(parts).toHaveLength(3);
-        expect(spaced(parts[1]!)).toBe(spaced(list));
-        expect(parts[2]).toBe(count);
-        expect(parts[0]).toMatch(/\p{Nd}|\p{L}/u);
-      });
-    }
-
-    // NOTE: `Intl` has no unit words for these scripts (CLDR's root "w", "min", "d" in every engine),
-    // the words of their language are written.
-    for (const tag of ["az-Cyrl", "pa-Arab"]) {
-      for (const [frequency, unit] of Object.entries({
-        YEARLY: "year",
-        MONTHLY: "month",
-        WEEKLY: "week",
-        DAILY: "day",
-        HOURLY: "hour",
-        MINUTELY: "minute",
-        SECONDLY: "second",
-      })) {
-        it(`should write the words of a unit in ${tag} for FREQ=${frequency}, not CLDR's symbols`, () => {
-          try {
-            const first = readPackRule(
-              `DTSTART;VALUE=DATE:20250106\nRRULE:FREQ=${frequency};INTERVAL=2`,
-              tag
-            ).split(" · ")[0]!;
-            const word = new Intl.NumberFormat(tag.split("-")[0], {
-              style: "unit",
-              unit,
-              unitDisplay: "long",
-            })
-              .formatToParts(2)
-              .find(({ type }) => type === "unit")!.value;
-
-            expect(first).toContain(word);
-          } finally {
-            delete yuga.locales[tag.toLowerCase()];
-          }
-        });
-      }
-    }
-
-    // NOTE: A browser without the locale's data (a headless Chromium) writes English.
-    for (const tag of ["ar", "he", "fa"]) {
-      it.skipIf(!Intl.DateTimeFormat.supportedLocalesOf(tag).length)(
-        `should write a position from the end in ${tag} as Intl writes the number, with its sign mark`,
-        () => {
-          const text = yuga
-            .recurrence("DTSTART;VALUE=DATE:20250106\nRRULE:FREQ=MONTHLY;BYMONTHDAY=-2")
-            .locale(tag)
-            .humanize({ zone: false });
-
-          // NOTE: WebKit isolates the element of a list, the text is the same without it.
-          expect(text.split(" · ")[1]!.replace(/[\u2068\u2069]/g, "")).toBe(
-            numbers(tag).format(-2)
-          );
-        }
+      const text = readPackRule(
+        "DTSTART;TZID=UTC:20250106T010000\nRRULE:FREQ=DAILY",
+        "es-mx",
+        bare
       );
-    }
 
-    it.skipIf(!Intl.DateTimeFormat.supportedLocalesOf("he").length)(
-      "should space Hebrew's conjunction that ends with a hyphen from a negative number",
-      () => {
-        const negative = new Intl.NumberFormat("he").format(-3);
-        const [first, and, last] = new Intl.ListFormat("he")
-          .formatToParts(["1", negative])
-          .map(({ value }) => value.replace(/[\u2068\u2069]/g, ""));
-        const text = yuga
-          .recurrence("DTSTART;VALUE=DATE:20250106\nRRULE:FREQ=MONTHLY;BYMONTHDAY=1,-3")
-          .locale("he")
-          .humanize({ zone: false });
-
-        // NOTE: Intl's own "ו-" and the number with its mark, a space between them.
-        expect(and).toMatch(/-$/);
-        expect(text.split(" · ")[1]!.replace(/[\u2068\u2069]/g, "")).toBe(`${first}${and} ${last}`);
-        expect(text).not.toContain("--");
-      }
-    );
-
-    for (const tag of ["ko", "vi", "ja"]) {
-      it(`should write the start of a rule in ${tag} the way Intl writes a long date`, () => {
-        const text = yuga
-          .recurrence("DTSTART;VALUE=DATE:20250106\nRRULE:FREQ=MONTHLY;BYMONTHDAY=1")
-          .locale(tag)
-          .humanize({ zone: false, start: true });
-        // NOTE: Apple's data (Safari on macOS) has "ngày" before Vietnamese's day, CLDR's has none.
-        const date = new Intl.DateTimeFormat(tag, { dateStyle: "long", timeZone: "UTC" })
-          .format(Date.UTC(2025, 0, 6))
-          .replace(/^ngày /, "");
-
-        expect(text).toContain(date);
-      });
-    }
-
-    it("should give the pack of a language to a tag after locale.load, its chunk imported", async () => {
-      try {
-        expect(read("fr-CA")).toContain(" · ");
-        await yuga.locale.load("fr-CA");
-        expect(read("fr-CA")).toBe("toutes les 2 semaines le lundi et mercredi 3 fois");
-        expect(read("fr")).toBe(read("fr-CA"));
-        // NOTE: Traditional Chinese for Taiwan, English and a language with no pack load nothing.
-        await yuga.locale.load("zh-TW");
-        await yuga.locale.load("en-GB");
-        await yuga.locale.load("fo");
-        expect(read("zh-TW")).not.toContain(" · ");
-        expect(read("zh-TW")).toBe(read("zh-Hant"));
-        expect(read("en-GB")).toBe("every 2 weeks on Monday and Wednesday for 3 times");
-        expect(read("fo") === read("en") || read("fo").includes(" · ")).toBe(true);
-      } finally {
-        for (const name of ["fr-ca", "fr", "zh-tw", "zh-hant", "en-gb", "fo"])
-          delete yuga.locales[name];
-      }
-    });
-
-    it("should change only the locale of a pack that is loaded", async () => {
-      const before = { de: read("de"), es: read("es"), en: read("en") };
-
-      yuga.locale("fr", await packOf("fr"), true);
-
-      try {
-        expect(read("fr")).toBe("toutes les 2 semaines le lundi et mercredi 3 fois");
-        expect(read("fr")).not.toContain(" · ");
-        expect({ de: read("de"), es: read("es"), en: read("en") }).toEqual(before);
-        expect(before.de).toContain(" · ");
-        expect(before.en).toBe("every 2 weeks on Monday and Wednesday for 3 times");
-      } finally {
-        delete yuga.locales["fr"];
-      }
+      expect(text).toMatch(/ · 1:00/);
+      expect(text).not.toMatch(/(^| )(a|la|las) /);
     });
   });
 
@@ -7192,7 +7168,7 @@ describe("humanize in the language packs (#491)", () => {
 
       for (const key of required) expect(pack.recurrence, `${tag}.${key}`).toHaveProperty(key);
 
-      yuga.locale(tag, pack, true);
+      packed.define({ locales: { [tag]: <never>pack } });
 
       const text = [
         ...textsOf(tag),
@@ -7213,19 +7189,6 @@ describe("humanize in the language packs (#491)", () => {
 // cspell:enable
 
 // cspell:disable
-describe("pairs of weekdays in locales whose engine data differs (#444)", () => {
-  it.each([["th", "สัปดาห์ · วันจันทร์และวันพุธ · 09:30 · 10×"]])(
-    "should write the weekdays of %s as %s",
-    (tag, text) => {
-      expect(
-        yuga
-          .recurrence("DTSTART:20250106T093000\nRRULE:FREQ=WEEKLY;BYDAY=MO,WE;COUNT=10")
-          .locale(tag)
-          .humanize({ zone: false, start: false })
-      ).toBe(text);
-    }
-  );
-});
 // cspell:enable
 
 // NOTE: A rule in a calendar with a leap month every 300 years: the caps stop its search.

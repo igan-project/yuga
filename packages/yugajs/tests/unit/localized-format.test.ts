@@ -10,7 +10,7 @@ import customParseFormatPlugin from "dayjs/plugin/customParseFormat.js";
 import dayjsLocalizedFormat from "dayjs/plugin/localizedFormat.js";
 import { test } from "@fast-check/vitest";
 import * as fc from "fast-check";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import * as arb from "./arbitraries.js";
 
 const yuga = base.with(localesAddon, formatAddon, customParseFormat, localizedFormat);
@@ -27,10 +27,6 @@ const dates = [
   "2024-12-25T00:30:45",
   "2024-11-30T23:59:59",
 ];
-
-afterEach(() => {
-  yuga.locale("en");
-});
 
 describe("localized formats in en", () => {
   it.each(tokens)("should format %s the same as Day.js", (token) => {
@@ -222,13 +218,14 @@ describe("localized formats in other locales", () => {
     }
   );
 
-  it("should use the locale of the instance and the global one", () => {
-    yuga.locale("de");
+  it("should use the locale of the instance and the one of the factory", () => {
+    const german = yuga.locale("de");
 
-    expect(yuga(dates[0]).format("L")).toBe("15.05.2024");
-    expect(yuga(dates[0]).locale("en").format("L")).toBe("05/15/2024");
-    expect(yuga("15.05.2024", "L").format("YYYY-MM-DD")).toBe("2024-05-15");
-    expect(yuga("05/15/2024", "L", "en").format("YYYY-MM-DD")).toBe("2024-05-15");
+    expect(german(dates[0]).format("L")).toBe("15.05.2024");
+    expect(yuga(dates[0]).format("L")).toBe("05/15/2024");
+    expect(german(dates[0]).locale("en").format("L")).toBe("05/15/2024");
+    expect(german("15.05.2024", "L").format("YYYY-MM-DD")).toBe("2024-05-15");
+    expect(german("05/15/2024", "L", "en").format("YYYY-MM-DD")).toBe("2024-05-15");
   });
 
   it("should prefer the formats of a custom locale", () => {

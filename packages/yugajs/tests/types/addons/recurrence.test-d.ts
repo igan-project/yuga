@@ -313,19 +313,27 @@ test("addons/recurrence types, a locale takes `recurrence` only with the addon",
   const withRule = base.with(recurrence);
   const plainLocales = base.with(locales);
 
-  withRule.locale("en-recurrence-types", {
-    ...withRule.en,
-    name: "en-recurrence-types",
-    recurrence: { every: "each {unit}", and: "&" },
+  withRule.define({
+    locales: {
+      "en-recurrence-types": {
+        ...withRule.en,
+        name: "en-recurrence-types",
+        recurrence: { every: "each {unit}", and: "&" },
+      },
+    },
   });
   expectTypeOf<yugaType.Locale<"recurrence">["recurrence"]>().toEqualTypeOf<
     Partial<yugaType.RecurrenceWords> | undefined
   >();
-  plainLocales.locale("en-recurrence-plain", {
-    ...plainLocales.en,
-    name: "en-recurrence-plain",
-    // @ts-expect-error -- not a field of a locale without the addon.
-    recurrence: { every: "each" },
+  plainLocales.define({
+    locales: {
+      "en-recurrence-plain": {
+        ...plainLocales.en,
+        name: "en-recurrence-plain",
+        // @ts-expect-error -- not a field of a locale without the addon.
+        recurrence: { every: "each" },
+      },
+    },
   });
 });
 
@@ -377,8 +385,7 @@ test("addons/recurrence types, a language pack merges over a locale by name", ()
   const withRule = base.with(recurrence);
   const pack = fr;
 
-  expectTypeOf(withRule.locale("fr", pack)).toEqualTypeOf<string>();
-  expectTypeOf(withRule.locale("fr", pack, true)).toEqualTypeOf<string | null>();
+  expectTypeOf(withRule.define({ locales: { fr: pack } })).toEqualTypeOf<null>();
 });
 
 // `frequency` takes the frequencies and the units a rule reads, in any case.

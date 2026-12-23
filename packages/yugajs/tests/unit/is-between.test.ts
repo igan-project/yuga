@@ -3,7 +3,7 @@ import { isBetween } from "@/addons/is-between/index.js";
 import { yuga as base } from "@/index.js";
 import dayjs from "dayjs";
 import dayjsIsBetween from "dayjs/plugin/isBetween.js";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 const yuga = base.with(isBetween, boundsAddon);
 
@@ -121,13 +121,10 @@ describe("isBetween", () => {
 });
 
 describe("isBetween (default time zone)", () => {
-  afterEach(() => {
-    yuga.tz.setDefault(undefined);
-  });
+  const kiritimati = yuga.tz.default("Pacific/Kiritimati");
 
   it("should read string bounds in the default time zone, the same as isAfter and isBefore", () => {
-    yuga.tz.setDefault("Pacific/Kiritimati");
-    const date = yuga("2024-05-15 12:00");
+    const date = kiritimati("2024-05-15 12:00");
 
     expect(date.isAfter("2024-05-15 11:00")).toBe(true);
     expect(date.isBefore("2024-05-15 13:00")).toBe(true);
@@ -139,8 +136,7 @@ describe("isBetween (default time zone)", () => {
   });
 
   it("should compare by unit with string bounds in the default time zone", () => {
-    yuga.tz.setDefault("Pacific/Kiritimati");
-    const date = yuga("2024-05-15 12:00");
+    const date = kiritimati("2024-05-15 12:00");
 
     expect(date.isBetween("2024-05-14 23:00", "2024-05-16 01:00", "day")).toBe(true);
     expect(date.isBetween("2024-05-16 01:00", "2024-05-14 23:00", "day")).toBe(true);
@@ -149,8 +145,7 @@ describe("isBetween (default time zone)", () => {
   });
 
   it("should keep the moment of instances, dates and numbers", () => {
-    yuga.tz.setDefault("Pacific/Kiritimati");
-    const date = yuga("2024-05-15 12:00");
+    const date = kiritimati("2024-05-15 12:00");
     const from = date.subtract(1, "hour");
     const to = date.add(1, "hour");
 
@@ -187,7 +182,7 @@ describe("Bad input", () => {
 
 describe("isBetween with instances of another factory", () => {
   const first = base.with(isBetween);
-  const second = base.with(isBetween);
+  const second = base.with([isBetween, <never>undefined]);
 
   it("compares with the instances of another factory", () => {
     const day = first("2024-05-15T10:00Z");

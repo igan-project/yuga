@@ -19,7 +19,7 @@ import { valueOfAdd } from "./manipulate.js";
 import { coreMethods, defined, methodsOf, onFactory } from "./methods.js";
 import { dateYear, dayName, monthName } from "./date-text.js";
 import { isoYear, offsetString, pad } from "./text.js";
-import { createUtils, setDefaultZone, type Settings } from "./utils.js";
+import { createUtils, defaultZone, type Settings } from "./utils.js";
 
 /**
  * The offset of an instance in seconds east of UTC, cached along with its fields.
@@ -155,7 +155,7 @@ const initialize = (
   // NOTE: The locale of the config, with `yugajs/addons/locales` (without it every instance is `en`).
   instance.$l =
     (config.locale && $.localeName?.(config.locale)) || (isYuga(parsable) ? parsable.$l : s.l);
-  // NOTE: The global chronology, ISO without `yugajs/addons/chronology`, whose `fields` hook
+  // NOTE: The factory's chronology, ISO without `yugajs/addons/chronology`, whose `fields` hook
   // reads the config's (see `yuga.$.calendar`).
   instance.$k = $.calendar.id;
   // NOTE: A parsed zoned date time in the same time zone is its own cache, when it's the same
@@ -226,15 +226,15 @@ export class Yuga {
   declare readonly $z: string | undefined;
 
   /**
-   * The name of the instance's locale (`"en"`), the global locale when it was created. Its language
-   * only, the calendar is the chronology.
+   * The name of the instance's locale (`"en"`), the factory's locale when it was created. Its
+   * language only, the calendar is the chronology.
    *
    * @internal
    */
   declare readonly $l: string;
 
   /**
-   * The calendar of the instance, its chronology (`"iso8601"`, the global one when it was created).
+   * The calendar of the instance, its chronology (`"iso8601"`, the factory's when it was created).
    * Core only keeps it and passes it on, `yugajs/addons/chronology` reads and sets it (see
    * `yuga.$.calendar`).
    *
@@ -368,9 +368,9 @@ export class Yuga {
    * (`undefined` for the system's), skipping parsing. This is how every method that returns a new
    * instance creates it.
    *
-   * @param localeName - The name of a registered locale, the global locale by default.
-   * @param chronology - The calendar (Temporal's id), the global chronology by default (ISO without
-   *   `yugajs/addons/chronology`).
+   * @param localeName - The name of a registered locale, the factory's locale by default.
+   * @param chronology - The calendar (Temporal's id), the factory's chronology by default (ISO
+   *   without `yugajs/addons/chronology`).
    * @param temporal - The zoned date time of the same epoch and time zone if one was already built,
    *   it becomes the `$T` cache.
    */
@@ -560,15 +560,28 @@ const classes = new WeakMap<object, typeof Yuga>();
  * hooks, settings and format tokens.
  *
  * @param parent - The factory it's made from by `with`, its settings are copied.
+ * @param changes - What differs from the parent's (see `yuga.$.derive`).
+ * @param family - The factories made from one `with` by changing settings, by their settings.
  */
-const make = (Class: typeof Yuga, parent?: typeof Yuga): yuga.Factory => {
+const make = (
+  Class: typeof Yuga,
+  parent?: typeof Yuga,
+  changes?: Settings & { k: string },
+  family?: Map<string, yuga.Factory>
+): yuga.Factory => {
   const settings: Settings = { ...(parent?.s ?? { l: "en", z: undefined }) };
+
+  // NOTE: `changes` has every setting (see `yuga.$.derive`).
+  if (changes) {
+    settings.l = changes.l;
+    settings.z = changes.z;
+  }
   const $ = createUtils(settings);
   const { parse: coreParse, zone: coreZone } = $;
 
   // NOTE: The default chronology (`yuga.chronology(id)`, a locale tag with a calendar) is a setting
   // too, the addons installed again never see the parent's.
-  if (parent) $.calendar.id = parent.$.calendar.id;
+  if (parent) $.calendar.id = changes ? changes.k : parent.$.calendar.id;
 
   /**
    * The epoch of a parsable without creating an instance, `undefined` for a number, a `Date` or
@@ -669,8 +682,97 @@ const make = (Class: typeof Yuga, parent?: typeof Yuga): yuga.Factory => {
       : (plainEpoch(that) ?? $.parse({ parsable: that }, $.zone({ parsable: that })));
 
   yuga.isYuga = isYuga;
+  // NOTE: Each addon that defines something globally adds a handler for its key (`$.definers`).
+  const definers = ($.definers = Object.create(null));
 
-  yuga.with = <yuga.Factory["with"]>((...args: yuga.WithEntry<never>[]) => {
+  yuga.define = (definitions) => {
+    for (const key in definitions)
+      (<Record<string, ((data: object) => void) | undefined>>definers)[key]?.(
+        (<Record<string, object>>definitions)[key]!
+      );
+
+    return null;
+  };
+
+  /**
+   * A factory with the same addons (each installed again with its config, a class and hooks of its
+   * own), and the settings of `patch`. The factory is never changed after this, so `with` caches
+   * it.
+   */
+  const fork = (
+    installs: (readonly [Addon<never>, unknown])[],
+    patch?: Settings & { k: string },
+    group?: Map<string, yuga.Factory>
+  ): yuga.Factory => {
+    // NOTE: Every factory is a subclass of core's own class with its list installed again, the
+    // parent's then the new ones, so the prototype chain stays 2 deep and nothing wraps twice. An addon
+    // that throws is the caller's own code, its throw reaches them.
+    //
+    // NOTE: The class of the factory, a function the same as `class extends Yuga {}` (the
+    // constructor and the statics are inherited), see `initialize`. The cast through `unknown` is the
+    // one TypeScript can't check: a function has no construct signature, it is made one here.
+    const Child = <typeof Yuga>(
+      (<unknown>(
+        function (
+          this: Yuga,
+          config: yuga.Config | number,
+          zone?: string,
+          localeName?: string,
+          chronology?: string,
+          temporal?: Temporal.ZonedDateTime | null
+        ) {
+          initialize(<Writable>(<yuga.Yuga>this), config, zone, localeName, chronology, temporal);
+        }
+      ))
+    );
+
+    Object.setPrototypeOf(Child, Yuga);
+    Object.setPrototypeOf(Child.prototype, Yuga.prototype);
+    const child = make(Child, Class, patch, group);
+
+    Child.a = installs;
+
+    for (const [addon, config] of installs) {
+      // NOTE: `never` is what every addon's own config type accepts (see `AnyAddon`).
+      addon(<never>config, Child, child);
+    }
+
+    // NOTE: Only `augment` sets it.
+    onFactory.f?.(Child);
+
+    // NOTE: Until then, the factories made are counted for the warning of `augment` (which checks
+    // the environment itself, reading `process.env` here costs about 200 ns a call).
+    if (!onFactory.f) onFactory.n = (onFactory.n ?? 0) + 1;
+
+    return child;
+  };
+
+  // NOTE: Used by the setters that return a factory (`locale`, `chronology`, `tz.default`). The
+  // factory itself when nothing differs.
+  // NOTE: Once per settings (the same call gives the same factory, a factory is never changed), shared
+  // by the factories made from one another by changing settings (`a.locale("fr").locale("en")` is
+  // `a`). One for each combination asked for: a locale, a zone and a chronology are asked for as
+  // needed, a program that makes them from user input has the one per value it gets.
+  const derived = family ?? new Map<string, yuga.Factory>();
+
+  derived.set(`${settings.l}|${settings.z}|${$.calendar.id}`, yuga);
+
+  $.derive = (patch) => {
+    const l = patch.l ?? settings.l;
+    const z = patch.z === undefined ? settings.z : (patch.z ?? undefined);
+    const k = patch.k ?? $.calendar.id;
+    const key = `${l}|${z}|${k}`;
+
+    if (l === settings.l && z === settings.z && k === $.calendar.id) return yuga;
+
+    let found = derived.get(key);
+
+    if (!found) derived.set(key, (found = fork([...Class.a], { l, z, k }, derived)));
+
+    return found;
+  };
+
+  const slow = (args: yuga.WithEntry<never>[]): yuga.Factory => {
     // NOTE: perf, an addon installed already without a config (any of its dependencies are there
     // too) leaves the factory as it is, no need for the lists and the map below.
     // NOTE: A factory or a tuple is never an installed addon, they go the long way.
@@ -739,47 +841,39 @@ const make = (Class: typeof Yuga, parent?: typeof Yuga): yuga.Factory => {
 
     if (!changed) return yuga;
 
-    // NOTE: Every factory is a subclass of core's own class with its list installed again, the
-    // parent's then the new ones, so the prototype chain stays 2 deep and nothing wraps twice. An addon
-    // that throws is the caller's own code, its throw reaches them.
-    //
-    // NOTE: The class of the factory, a function the same as `class extends Yuga {}` (the
-    // constructor and the statics are inherited), see `initialize`. The cast through `unknown` is the
-    // one TypeScript can't check: a function has no construct signature, it is made one here.
-    const Child = <typeof Yuga>(
-      (<unknown>(
-        function (
-          this: Yuga,
-          config: yuga.Config | number,
-          zone?: string,
-          localeName?: string,
-          chronology?: string,
-          temporal?: Temporal.ZonedDateTime | null
-        ) {
-          initialize(<Writable>(<yuga.Yuga>this), config, zone, localeName, chronology, temporal);
-        }
-      ))
-    );
+    return fork(installs);
+  };
 
-    Object.setPrototypeOf(Child, Yuga);
-    Object.setPrototypeOf(Child.prototype, Yuga.prototype);
-    const child = make(Child, Class);
+  // NOTE: The factories `with(addon)` made, by the addon (only a bare addon has no config, a tuple or
+  // a factory is made every time). A factory never changes, so the same call has the same factory.
+  let made: WeakMap<object, yuga.Factory> | undefined;
 
-    Child.a = installs;
+  yuga.with = <yuga.Factory["with"]>((...args: yuga.WithEntry<never>[]) => {
+    const [only] = args;
 
-    for (const [addon, config] of installs) {
-      // NOTE: `never` is what every addon's own config type accepts (see `AnyAddon`).
-      addon(<never>config, Child, child);
+    // NOTE: perf, a repeated call is one lookup.
+    if (args.length === 1) {
+      const cached = made?.get(<object>only);
+
+      if (cached) return cached;
     }
 
-    // NOTE: Only `augment` sets it.
-    onFactory.f?.(Child);
+    if (args.length === 1 && typeof only === "function" && !classes.has(only)) {
+      const factory = slow(args);
 
-    // NOTE: Until then, the factories made are counted for the warning of `augment` (which checks
-    // the environment itself, reading `process.env` here costs about 200 ns a call).
-    if (!onFactory.f) onFactory.n = (onFactory.n ?? 0) + 1;
+      (made ??= new WeakMap()).set(only, factory);
 
-    return child;
+      return factory;
+    }
+
+    // NOTE: `a.with(b, c)` is `a.with(b).with(c)`, through the cache.
+    if (
+      args.length > 1 &&
+      args.every((entry) => typeof entry === "function" && !classes.has(entry))
+    )
+      return args.reduce<yuga.Factory>((factory, entry) => factory.with(<never>entry), yuga);
+
+    return slow(args);
   });
 
   // NOTE: A number first, a BigInt (Day.js's `bigIntSupport`) can't be multiplied by a number. It
@@ -796,7 +890,8 @@ const make = (Class: typeof Yuga, parent?: typeof Yuga): yuga.Factory => {
       }),
     {
       guess: systemZoneId,
-      setDefault: (zone?: string) => setDefaultZone(settings, zone),
+      default: (zone?: string | null) =>
+        zone === undefined ? (settings.z ?? null) : $.derive({ z: defaultZone(settings, zone) }),
     }
   ) as yuga.Factory["tz"];
 
@@ -1046,9 +1141,9 @@ declare namespace yuga {
      * (`undefined` for the system's), skipping parsing. This is how every method that returns a new
      * instance creates it.
      *
-     * @param localeName - The name of a registered locale, the global locale by default.
-     * @param chronology - The calendar (Temporal's id, see `yugajs/addons/chronology`), the global
-     *   chronology by default.
+     * @param localeName - The name of a registered locale, the factory's locale by default.
+     * @param chronology - The calendar (Temporal's id, see `yugajs/addons/chronology`), the
+     *   factory's chronology by default.
      * @param temporal - The zoned date time of the same epoch and time zone if one was already
      *   built, it becomes the instance's `$T`.
      */
@@ -1086,8 +1181,8 @@ declare namespace yuga {
     zone?: string;
     /**
      * The locale of the instance, a name or an object to register (see `yuga.locale` of
-     * `yugajs/addons/locales`, ignored without it). The global locale by default, or the locale of
-     * a parsed instance. A calendar in the name (`"he-u-ca-hebrew"`) is the chronology of
+     * `yugajs/addons/locales`, ignored without it). The factory's locale by default, or the locale
+     * of a parsed instance. A calendar in the name (`"he-u-ca-hebrew"`) is the chronology of
      * `yugajs/addons/chronology`, ignored without it.
      */
     locale?: string | Locale;
@@ -1103,6 +1198,13 @@ declare namespace yuga {
     "parsable" | "chronology" | "locale" | "format" | "strict"
   > &
     Kinds<Ids, "Options">;
+
+  /**
+   * What `yuga.define` takes, by kind. Empty in core: each addon that has global data adds its key
+   * by declaration merging (`locales`, `calendars`), and a handler (`yuga.$.definers`).
+   */
+  // oxlint-disable-next-line typescript/no-empty-object-type
+  export interface Definitions<Ids extends string = never> {}
 
   export interface FactoryMembers<Ids extends string = never> {
     readonly [idsOf]?: IdsOf<Ids>;
@@ -1190,11 +1292,21 @@ declare namespace yuga {
        */
       guess(): string;
       /**
-       * The time zone of new instances that don't set one (`undefined` resets to the system's). A
-       * zone is kept even when it is the system's, it doesn't follow runtime changes to `TZ`. An
-       * unknown time zone is ignored, the default stays as it was.
+       * The time zone of the instances this factory makes that don't set one, `null` when it's the
+       * system's.
        */
-      setDefault(zone?: string): void;
+      default(): string | null;
+      /**
+       * A new factory whose default time zone (the one of new instances that don't set one) is
+       * `zone`, `null` for the system's. The factory it's called on is left as it is. A zone is
+       * kept even when it is the system's, it doesn't follow runtime changes to `TZ`. An unknown
+       * time zone is ignored: the result is the same factory, with its default.
+       *
+       * @example
+       *   const tokyo = yuga.tz.default("Asia/Tokyo");
+       *   tokyo("2024-05-15").format("Z"); // "+09:00"
+       */
+      default(zone: string | null): Factory<Ids>;
     };
 
     /**
@@ -1205,12 +1317,28 @@ declare namespace yuga {
     utc(parsable?: Parsable<Ids>): Yuga<Ids>;
 
     /**
+     * Defines things globally, for every factory: `yuga.define({ locales: { pirate }, calendars: {
+     * "fiscal-445": calendar } })`. Each addon adds a key to `Definitions` (`locales` of
+     * `yugajs/addons/locales`, `calendars` of `yugajs/addons/custom-chronology`) and handles it
+     * when it's installed: a key of an addon the factory doesn't have is ignored. Returns `null`.
+     * The only way to register global data, a factory is never changed by it (it makes none).
+     */
+    define(definitions: Definitions<Ids>): null;
+
+    /**
      * A new factory with addons installed, the factory it's called on is left as it is, and calls
      * chain: `yuga.with(a, b).with(c)`. The new factory has its own class, hooks, settings and
-     * format tokens. Each is a copy of its parent's: its settings (the current locale, the default
-     * time zone) are copied when it's made, then independent. Time zone data and the registered
-     * locales are shared by every factory.
+     * format tokens. Each is a copy of its parent's, and a factory never changes after it is made:
+     * its settings (the locale, the default time zone, the chronology) are what
+     * `yuga.locale(name)`, `yuga.tz.default(zone)` and `yuga.chronology(id)` make a new factory
+     * with.
      *
+     * - `with(addon)` is cached by the factory and the addon: `base.with(addon) ===
+     *   base.with(addon)`, and `with(a, b)` is `with(a).with(b)`. So the factory is shared by
+     *   everything that asks for it, don't change its hooks (`yuga.$`) after it is made, install an
+     *   addon (`defineAddon`) that sets them instead. A tuple (`[addon, config]`) or a factory
+     *   makes a new one every time. Time zone data and the registered locales are shared by every
+     *   factory.
      * - An addon with a config is given as a tuple, `[addon, config]`: `with([tz, { zone: "UTC" }],
      *   format)`. A bare addon has the default config. The config is checked against the addon's
      *   own type. A bare object (the old `with(addon, config)`) is a type error. A value outside

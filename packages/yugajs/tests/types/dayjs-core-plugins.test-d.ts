@@ -38,7 +38,10 @@ export const tz: yugaType.Yuga[] = [
 ];
 export const zone: string = day.tz();
 export const guessed: string = yuga.tz.guess();
-export const defaulted: void[] = [yuga.tz.setDefault("Asia/Tokyo"), yuga.tz.setDefault()];
+export const defaulted: [
+  yugaType.Factory<"bounds" | "diff" | "zoneNames" | "setters" | "weeks">,
+  string | null,
+] = [yuga.tz.default("Asia/Tokyo"), yuga.tz.default()];
 export const names: string[] = [day.offsetName(), day.offsetName("short"), day.offsetName("long")];
 
 // isSameOrBefore and isSameOrAfter

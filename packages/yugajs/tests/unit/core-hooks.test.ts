@@ -80,19 +80,19 @@ const arabic = "٠١٢٣٤٥٦٧٨٩";
 /**
  * Registers the `hooks` locale, whose `preparse` and `postformat` read and write Arabic digits.
  */
-const registerLocale = (): string | null =>
-  yuga.locale(
-    {
-      name: "hooks",
-      months: "Jan_Feb_Mar_Apr_May_Jun_Jul_Aug_Sep_Oct_Nov_Dec".split("_"),
-      weekdays: "Sun_Mon_Tue_Wed_Thu_Fri_Sat".split("_"),
-      ordinal: (n: number) => n,
-      preparse: (input) => input.replace(/[٠-٩]/g, (digit) => String(arabic.indexOf(digit))),
-      postformat: (output) => output.replace(/\d/g, (digit) => arabic[+digit]!),
-    },
-    undefined,
-    true
-  );
+const registerLocale = (): void => {
+  // NOTE: Not a literal in the call: `preparse` and `postformat` are the types of an addon this
+  // factory's ids don't name.
+  const hooks = {
+    months: "Jan_Feb_Mar_Apr_May_Jun_Jul_Aug_Sep_Oct_Nov_Dec".split("_"),
+    weekdays: "Sun_Mon_Tue_Wed_Thu_Fri_Sat".split("_"),
+    ordinal: (n: number) => n,
+    preparse: (input: string) => input.replace(/[٠-٩]/g, (digit) => String(arabic.indexOf(digit))),
+    postformat: (output: string) => output.replace(/\d/g, (digit) => arabic[+digit]!),
+  };
+
+  yuga.define({ locales: { hooks } });
+};
 
 /**
  * What each addon changes, as plain values, with the addons installed in `order`.
@@ -381,7 +381,6 @@ describe("yuga.$.hook", () => {
 
   afterEach(() => {
     seen.length = 0;
-    yuga.tz.setDefault(undefined);
   });
 
   it("should pass undefined as the previous hook when none is set", () => {
@@ -416,8 +415,10 @@ describe("yuga.$.hook", () => {
     expect(yuga("tokyo 2024-W20-3").format("YYYY-MM-DD Z")).toBe("2024-05-15 +09:00");
     // NOTE: Strings neither reads are left to `Date`, in the default time zone.
     expect(yuga("May 15, 2024 10:20").valueOf()).toBe(Date.parse("May 15, 2024 10:20"));
-    yuga.tz.setDefault("Asia/Kolkata");
-    expect(yuga("2024-136").format("YYYY-MM-DD Z")).toBe("2024-05-15 +05:30");
+    // NOTE: A default time zone makes a factory of its own, without the hooks set on this one.
+    expect(
+      root.with(iso, formatAddon).tz.default("Asia/Kolkata")("2024-136").format("YYYY-MM-DD Z")
+    ).toBe("2024-05-15 +05:30");
     // NOTE: A hook is called on `yuga.$` wherever it is in the chain.
     expect(seen.length).toBeGreaterThan(0);
     expect(seen.every((self) => self === yuga.$)).toBe(true);

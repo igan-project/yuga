@@ -157,8 +157,9 @@ describe("median", () => {
 });
 
 describe("minMax across factories", () => {
+  // NOTE: `with` is cached, so a factory of its own comes from a different default time zone.
   const a = base.with(minMax);
-  const b = base.with(minMax);
+  const b = base.tz.default("UTC").with(minMax);
 
   it("should return instances of its own factory, copying the ones of another", () => {
     const own = a("2024-01-01");
@@ -174,7 +175,7 @@ describe("minMax across factories", () => {
 
 describe("min and max with instances of another factory", () => {
   const first = base.with(minMax);
-  const second = base.with(minMax);
+  const second = base.tz.default("UTC").with(minMax);
 
   it("returns an instance of the factory it is called on", () => {
     const early = second("2024-01-01T00:00Z");

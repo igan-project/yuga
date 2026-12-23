@@ -5,15 +5,10 @@ import { localizedFormat } from "@/addons/localized-format/index.js";
 import { weeks } from "@/addons/weeks/index.js";
 import { yuga as base } from "@/index.js";
 import { recurrence } from "@/addons/recurrence/index.js";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { useSystemZone } from "./helpers.js";
 
 const yuga = base.with(weeks, customParseFormat, chronology, recurrence, localizedFormat, diff);
-
-afterEach(() => {
-  yuga.chronology("iso8601");
-  yuga.locale("en");
-});
 
 const strict = (text: string) =>
   yuga(text, { format: "YYYY/MM/DD", chronology: "persian", strict: true }).isValid();
@@ -80,8 +75,10 @@ describe("Parsing", () => {
       { time: yuga.utc("10:30", "HH:mm", "fa-u-ca-persian"), zone: "UTC" },
     ];
 
-    yuga.chronology("persian");
-    times.push({ time: yuga.tz("10:30", "HH:mm", "Asia/Tehran"), zone: "Asia/Tehran" });
+    times.push({
+      time: yuga.chronology("persian").tz("10:30", "HH:mm", "Asia/Tehran"),
+      zone: "Asia/Tehran",
+    });
 
     for (const { time, zone } of times) {
       expect(time.year()).toBe(persianYear(zone));
@@ -177,9 +174,11 @@ describe("Format", () => {
 
 describe("Recurrence", () => {
   it("should recur in the ISO calendar with a calendar set", () => {
-    yuga.chronology("persian");
-
-    const rule = yuga.recurrence({ frequency: "daily", count: 3 }, yuga.utc("2024-03-20T10:00:00"));
+    const persian = yuga.chronology("persian");
+    const rule = persian.recurrence(
+      { frequency: "daily", count: 3 },
+      persian.utc("2024-03-20T10:00:00")
+    );
 
     expect(rule.all().map((date) => date.toISOString())).toEqual([
       "2024-03-20T10:00:00.000Z",
@@ -190,7 +189,7 @@ describe("Recurrence", () => {
     expect(rule.next("2024-03-20T11:00:00Z")?.toISOString()).toBe("2024-03-21T10:00:00.000Z");
     expect(rule.previous("2024-03-22T00:00:00Z")?.toISOString()).toBe("2024-03-21T10:00:00.000Z");
 
-    const monthly = yuga.recurrence({
+    const monthly = persian.recurrence({
       frequency: "monthly",
       count: 3,
       start: yuga.utc("2024-01-31T10:00:00").chronology("hebrew"),
@@ -291,19 +290,38 @@ describe("Intl names", () => {
 
 describe("Factories", () => {
   it("should keep the default chronology and the locale of each factory", () => {
-    const first = base.with(chronology);
-    const second = base.with(chronology);
-
-    first.chronology("persian");
-    second.locale("he-u-ca-hebrew");
+    const root = base.with(chronology);
+    const first = root.chronology("persian");
+    const second = root.locale("he-u-ca-hebrew");
 
     expect(first("2024-05-15", { zone: "UTC" }).chronology()).toBe("persian");
     expect(second("2024-05-15", { zone: "UTC" }).chronology()).toBe("hebrew");
+    expect(root("2024-05-15", { zone: "UTC" }).chronology()).toBe("iso8601");
     expect(
       (<{ chronology?(): unknown }>(<unknown>base("2024-05-15", { zone: "UTC" }))).chronology?.()
     ).toBeUndefined();
     expect(first.chronology()).toBe("persian");
     expect(second.chronology()).toBe("hebrew");
+    expect(root.chronology()).toBe("iso8601");
+  });
+
+  it("should make a new factory for a chronology, and keep the factory for the one it has", () => {
+    const root = base.with(chronology);
+    const hebrew = root.chronology("hebrew");
+
+    expect(hebrew).not.toBe(root);
+    expect(root.chronology("iso8601")).toBe(root);
+    expect(hebrew.chronology("hebrew")).toBe(hebrew);
+    expect(hebrew.chronology("persian").chronology()).toBe("persian");
+    expect(hebrew.chronology()).toBe("hebrew");
+    // NOTE: An unknown id is the same factory.
+    expect(hebrew.chronology(<base.Chronology>"no-such-calendar")).toBe(hebrew);
+    // NOTE: A locale tag with a calendar is a factory with both.
+    const tagged = root.locale("he-u-ca-hebrew");
+
+    expect(tagged.locale()).toBe("he");
+    expect(tagged.chronology()).toBe("hebrew");
+    expect(tagged("2024-05-15").locale()).toBe("he");
   });
 
   it("should not change the factory the addon was installed on", () => {

@@ -10,15 +10,10 @@ import { isLeapYear } from "@/addons/is-leap-year/index.js";
 import { yuga as base } from "@/index.js";
 import { test } from "@fast-check/vitest";
 import * as fc from "fast-check";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import * as arb from "./arbitraries.js";
 
 const yuga = base.with(bounds, dayOfYear, isLeapYear, chronology, diff, setters);
-
-afterEach(() => {
-  yuga.chronology("iso8601");
-  yuga.locale("en");
-});
 
 /**
  * The calendars the extension computes, the others are Temporal's (and the Persian years after
@@ -138,7 +133,7 @@ describe.each(
     const mismatches: unknown[] = [];
     let plain = plainOf(from, calendar);
 
-    yuga.chronology(calendar);
+    const factory = yuga.chronology(calendar);
 
     // NOTE: Every 5th day under mutation testing (`MUTATION`, see `vitest.mutation.config.ts`):
     // instrumented, the whole sweep of a calendar takes over 15 s, 5 days still cover every month
@@ -146,7 +141,7 @@ describe.each(
     const step = import.meta.env["MUTATION"] ? 5 : 1;
 
     for (let day = from; day < to; day += step, plain = plain.add({ days: step })) {
-      const date = yuga.utc(day * 864e5);
+      const date = factory.utc(day * 864e5);
 
       if (read(date).join() !== expected(plain).join())
         mismatches.push([plain.toString(), read(date), expected(plain)]);
@@ -157,11 +152,10 @@ describe.each(
 
   it("should read Temporal's date across the range of dates", () => {
     const mismatches: unknown[] = [];
-
-    yuga.chronology(calendar);
+    const factory = yuga.chronology(calendar);
 
     for (let day = -1e8; day <= 1e8; day += 2477) {
-      const date = yuga.utc(day * 864e5);
+      const date = factory.utc(day * 864e5);
       const plain = plainOf(day, calendar);
 
       if (trusted(plain) && read(date).join() !== expected(plain).join())
@@ -174,8 +168,8 @@ describe.each(
     for (const epoch of [-8.64e15, 8.64e15, 8.64e15 - 1]) {
       const plain = plainOf(Math.floor(epoch / 864e5), calendar);
 
-      expect(read(yuga.utc(epoch))).toEqual(
-        trusted(plain) ? expected(plain) : read(yuga.utc(epoch))
+      expect(read(factory.utc(epoch))).toEqual(
+        trusted(plain) ? expected(plain) : read(factory.utc(epoch))
       );
     }
   });

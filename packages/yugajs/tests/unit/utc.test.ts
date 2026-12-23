@@ -7,7 +7,7 @@ import { yuga as base } from "@/index.js";
 import dayjs from "dayjs";
 import timezone from "dayjs/plugin/timezone.js";
 import utc from "dayjs/plugin/utc.js";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 const yuga = base.with(customParseFormat, diff, locales, bounds, setters);
 
@@ -154,8 +154,6 @@ describe("UTC and time zones", () => {
   });
 
   describe("local(keepLocalTime?)", () => {
-    afterEach(() => yuga.tz.setDefault());
-
     it.each(moments)("should give the system's time zone back at %s", (value) => {
       expect(yuga(value).utc().local().format()).toBe(
         Temporal.Instant.from(value)
@@ -172,36 +170,32 @@ describe("UTC and time zones", () => {
     });
 
     it("should ignore the default time zone", () => {
-      yuga.tz.setDefault("Asia/Tokyo");
+      const tokyo = yuga.tz.default("Asia/Tokyo");
 
-      expect(yuga("2024-05-15T10:00:00Z").utc().local().format()).toBe(
+      expect(tokyo("2024-05-15T10:00:00Z").utc().local().format()).toBe(
         systemFormat("2024-05-15T10:00:00Z")
       );
     });
   });
 
-  describe("tz.guess() and tz.setDefault()", () => {
-    afterEach(() => yuga.tz.setDefault());
-
+  describe("tz.guess() and tz.default()", () => {
     it("should guess the system's time zone", () => {
       expect(yuga.tz.guess()).toBe(dayjs.tz.guess());
       expect(yuga.tz.guess()).toBe(system());
     });
 
-    it("should set the time zone of new instances", () => {
-      yuga.tz.setDefault("Asia/Tokyo");
+    it("should give a factory with the time zone of new instances", () => {
+      const tokyo = yuga.tz.default("Asia/Tokyo");
 
-      expect(yuga("2024-05-15 10:00").format()).toBe("2024-05-15T10:00:00+09:00");
-      expect(yuga(0).tz()).toBe("Asia/Tokyo");
-      expect(yuga.tz("2024-05-15 10:00").tz()).toBe("Asia/Tokyo");
-      expect(yuga("2024-05-15 10:00", { utc: true }).tz()).toBe("UTC");
-      expect(yuga("2024-05-15 10:00", { zone: "Europe/Paris" }).tz()).toBe("Europe/Paris");
+      expect(tokyo("2024-05-15 10:00").format()).toBe("2024-05-15T10:00:00+09:00");
+      expect(tokyo(0).tz()).toBe("Asia/Tokyo");
+      expect(tokyo.tz("2024-05-15 10:00").tz()).toBe("Asia/Tokyo");
+      expect(tokyo("2024-05-15 10:00", { utc: true }).tz()).toBe("UTC");
+      expect(tokyo("2024-05-15 10:00", { zone: "Europe/Paris" }).tz()).toBe("Europe/Paris");
     });
 
     it("should compare parsables in the default time zone", () => {
-      yuga.tz.setDefault("Asia/Tokyo");
-
-      const instance = yuga("2024-05-15 10:00");
+      const instance = yuga.tz.default("Asia/Tokyo")("2024-05-15 10:00");
 
       expect(instance.isSame("2024-05-15 10:00")).toBe(true);
       expect(instance.isSameOrBefore("2024-05-15 10:00")).toBe(true);
@@ -211,34 +205,57 @@ describe("UTC and time zones", () => {
     });
 
     it("should keep the time zone when set to the system's", () => {
-      yuga.tz.setDefault(system());
+      const same = yuga.tz.default(system());
 
-      expect(yuga(0).$z).toBe(system());
+      expect(same(0).$z).toBe(system());
       // NOTE: `format()` would end in `Z` when the system's time zone is UTC (`yuga.utc`'s).
-      expect(yuga("2024-05-15 10:00").valueOf()).toBe(
+      expect(same("2024-05-15 10:00").valueOf()).toBe(
         Temporal.PlainDateTime.from("2024-05-15T10:00").toZonedDateTime(system()).epochMilliseconds
       );
-
-      yuga.tz.setDefault(undefined);
-
-      expect(yuga(0).$z).toBeUndefined();
     });
 
-    it("should reset to the system's with no argument", () => {
-      yuga.tz.setDefault("Asia/Tokyo");
-      yuga.tz.setDefault();
-
-      expect(yuga("2024-05-15 10:00").format()).toBe(systemFormat("2024-05-15T10:00"));
-      expect(yuga(0).$z).toBeUndefined();
+    it("should read the default time zone, null for the system's", () => {
+      expect(yuga.tz.default()).toBeNull();
+      expect(yuga.tz.default("Asia/Tokyo").tz.default()).toBe("Asia/Tokyo");
     });
 
-    it("should ignore unknown time zones, keeping the default", () => {
-      yuga.tz.setDefault("Nope/Nowhere");
+    it("should reset to the system's with null", () => {
+      const reset = yuga.tz.default("Asia/Tokyo").tz.default(null);
+
+      expect(reset).toBe(yuga);
+      expect(reset.tz.default()).toBeNull();
+      expect(reset("2024-05-15 10:00").format()).toBe(systemFormat("2024-05-15T10:00"));
+      expect(reset(0).$z).toBeUndefined();
+    });
+
+    it("should reset to the system's a factory made with addons from one that has a zone", () => {
+      const tokyo = yuga.tz.default("Asia/Tokyo").with(diff);
+      const reset = tokyo.tz.default(null);
+
+      expect(reset).not.toBe(tokyo);
+      expect(tokyo.tz.default()).toBe("Asia/Tokyo");
+      expect(reset.tz.default()).toBeNull();
+      expect(reset(0).$z).toBeUndefined();
+    });
+
+    it("should return the same factory for an unknown time zone", () => {
+      const tokyo = yuga.tz.default("Asia/Tokyo");
+
+      expect(yuga.tz.default("Nope/Nowhere")).toBe(yuga);
+      expect(tokyo.tz.default("Nope/Nowhere")).toBe(tokyo);
+      expect(tokyo.tz.default(<never>1)).toBe(tokyo);
+      expect(tokyo(0).$z).toBe("Asia/Tokyo");
+    });
+
+    it("should not change the factory it came from, nor the instances made before", () => {
+      const before = yuga("2024-05-15 10:00");
+      const tokyo = yuga.tz.default("Asia/Tokyo");
+
+      expect(yuga.tz.default()).toBeNull();
       expect(yuga(0).$z).toBeUndefined();
-      yuga.tz.setDefault("Asia/Tokyo");
-      yuga.tz.setDefault(<never>1);
-      expect(yuga(0).$z).toBe("Asia/Tokyo");
-      yuga.tz.setDefault();
+      expect(tokyo(0).$z).toBe("Asia/Tokyo");
+      expect(before.$z).toBeUndefined();
+      expect(before.format()).toBe(systemFormat("2024-05-15T10:00"));
     });
   });
 });

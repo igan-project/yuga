@@ -19,10 +19,6 @@ dayjs.extend(weekOfYear);
 // NOTE: Loading a Moment.js locale makes it the global one.
 moment.locale("en");
 
-afterEach(() => {
-  yuga.locale("en");
-});
-
 /**
  * Whether Day.js reads an input as valid, and when so, its moment.
  */

@@ -31,6 +31,8 @@ const load = async () => {
 const classOf = (instance: object): { prototype: unknown } =>
   <{ prototype: unknown }>Object.getPrototypeOf(instance).constructor;
 
+const noop = () => {};
+
 describe("Augment addon", () => {
   beforeEach(() => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -49,11 +51,13 @@ describe("Augment addon", () => {
     const calls: unknown[] = [];
 
     factory.augment(
-      (Class, root) => {
-        calls.push(root);
-        protoOf(Class)["augmentedAnswer"] = () => 42;
+      {
+        "fn-1": (Class, root) => {
+          calls.push(root);
+          protoOf(Class)["augmentedAnswer"] = () => 42;
+        },
       },
-      { warn: false }
+      { quiet: true }
     );
 
     expect(protoOf(classOf(early("2024-05-15")))["augmentedAnswer"]!()).toBe(42);
@@ -74,14 +78,16 @@ describe("Augment addon", () => {
     const base = early("2024-05-15").daysInMonth();
 
     factory.augment(
-      (Class) => {
-        const original = protoOf(Class)["daysInMonth"]!;
+      {
+        "fn-2": (Class) => {
+          const original = protoOf(Class)["daysInMonth"]!;
 
-        protoOf(Class)["daysInMonth"] = function (this: unknown) {
-          return <number>original.call(this) + 100;
-        };
+          protoOf(Class)["daysInMonth"] = function (this: unknown) {
+            return <number>original.call(this) + 100;
+          };
+        },
       },
-      { warn: false }
+      { quiet: true }
     );
 
     const later = yuga.with(chronology);
@@ -101,20 +107,22 @@ describe("Augment addon", () => {
     const counts: Record<string, number> = {};
 
     factory.augment(
-      (Class) => {
-        for (const name of ["add", "daysInMonth"]) {
-          const original = protoOf(Class)[name];
+      {
+        "fn-3": (Class) => {
+          for (const name of ["add", "daysInMonth"]) {
+            const original = protoOf(Class)[name];
 
-          if (!original) continue;
+            if (!original) continue;
 
-          protoOf(Class)[name] = function (this: unknown, ...args: unknown[]) {
-            counts[name] = (counts[name] ?? 0) + 1;
+            protoOf(Class)[name] = function (this: unknown, ...args: unknown[]) {
+              counts[name] = (counts[name] ?? 0) + 1;
 
-            return original.apply(this, args);
-          };
-        }
+              return original.apply(this, args);
+            };
+          }
+        },
       },
-      { warn: false }
+      { quiet: true }
     );
 
     const calls = (run: () => unknown, name: string) => {
@@ -143,14 +151,16 @@ describe("Augment addon", () => {
     const base = grandChild("2024-05-15").daysInMonth();
 
     factory.augment(
-      (Class) => {
-        const original = protoOf(Class)["daysInMonth"]!;
+      {
+        "fn-4": (Class) => {
+          const original = protoOf(Class)["daysInMonth"]!;
 
-        protoOf(Class)["daysInMonth"] = function (this: unknown) {
-          return <number>original.call(this) + 1;
-        };
+          protoOf(Class)["daysInMonth"] = function (this: unknown) {
+            return <number>original.call(this) + 1;
+          };
+        },
       },
-      { warn: false }
+      { quiet: true }
     );
 
     expect(grandChild("2024-05-15").daysInMonth()).toBe(base + 1);
@@ -167,11 +177,13 @@ describe("Augment addon", () => {
     let runs = 0;
 
     factory.augment(
-      (_, root) => {
-        runs++;
-        root.with(setters);
+      {
+        "fn-5": (_, root) => {
+          runs++;
+          root.with(setters);
+        },
       },
-      { warn: false }
+      { quiet: true }
     );
 
     expect(runs).toBeGreaterThan(0);
@@ -189,15 +201,17 @@ describe("Augment addon", () => {
     const results: boolean[] = [];
 
     factory.augment(
-      (Class) => {
-        type Constructor = new (epoch: number, zone?: string) => { valueOf(): number };
-        const Real = <Constructor>(<unknown>Class);
-        const made = new Real(0);
-        const Sub = class extends Real {};
+      {
+        "fn-6": (Class) => {
+          type Constructor = new (epoch: number, zone?: string) => { valueOf(): number };
+          const Real = <Constructor>(<unknown>Class);
+          const made = new Real(0);
+          const Sub = class extends Real {};
 
-        results.push(made instanceof Real, new Sub(1) instanceof Real, made.valueOf() === 0);
+          results.push(made instanceof Real, new Sub(1) instanceof Real, made.valueOf() === 0);
+        },
       },
-      { warn: false }
+      { quiet: true }
     );
 
     expect(results.length).toBeGreaterThan(3);
@@ -212,16 +226,18 @@ describe("Augment addon", () => {
     let calls = 0;
 
     factory.augment(
-      (Class) => {
-        const original = protoOf(Class)["toISOString"]!;
+      {
+        "fn-7": (Class) => {
+          const original = protoOf(Class)["toISOString"]!;
 
-        protoOf(Class)["toISOString"] = function (this: unknown) {
-          calls++;
+          protoOf(Class)["toISOString"] = function (this: unknown) {
+            calls++;
 
-          return original.call(this);
-        };
+            return original.call(this);
+          };
+        },
       },
-      { warn: false }
+      { quiet: true }
     );
 
     early("2024-05-15").toISOString();
@@ -235,11 +251,13 @@ describe("Augment addon", () => {
     const withNames = factory.with(zoneNames);
 
     factory.augment(
-      (Class) => {
-        delete protoOf(Class)["format"];
-        delete protoOf(Class)["toString"];
+      {
+        "fn-8": (Class) => {
+          delete protoOf(Class)["format"];
+          delete protoOf(Class)["toString"];
+        },
       },
-      { warn: false }
+      { quiet: true }
     );
 
     const later = yuga.with(format);
@@ -255,65 +273,116 @@ describe("Augment addon", () => {
     );
   });
 
+  it("should run the functions in the key order of the object", async () => {
+    const { yuga, augment } = await load();
+    const calls: string[] = [];
+
+    yuga.with(augment).augment(
+      {
+        zulu: () => calls.push("zulu"),
+        alpha: () => calls.push("alpha"),
+        "10": () => calls.push("10"),
+        mike: () => calls.push("mike"),
+      },
+      { quiet: true }
+    );
+
+    // NOTE: Integer-like keys come first in an object, the others in the order they were written.
+    expect([...new Set(calls)]).toEqual(["10", "zulu", "alpha", "mike"]);
+  });
+
+  it.runIf(node)("should warn once per key, in development, naming the key", async () => {
+    const { yuga, augment } = await load();
+    const warn = vi.mocked(console.warn);
+    const factory = yuga.with(augment);
+
+    factory.augment({ "fix-2551": () => {}, other: () => {} });
+    expect(warn).toHaveBeenCalledTimes(2);
+    expect(warn.mock.calls[0]![0]).toContain('yuga.augment "fix-2551"');
+    expect(warn.mock.calls[0]![0]).toContain("escape hatch");
+    expect(warn.mock.calls[0]![0]).toContain("install addons with `with`");
+    expect(warn.mock.calls[1]![0]).toContain('"other"');
+
+    warn.mockClear();
+    factory.augment({ "fix-2551": () => {} });
+    factory.augment({ later: () => {} });
+    expect(warn).toHaveBeenCalledTimes(2);
+    expect(warn.mock.calls[1]![0]).toContain('"later"');
+  });
+
+  it.runIf(node)("should silence every key with quiet true, or the listed ones", async () => {
+    const { yuga, augment } = await load();
+    const warn = vi.mocked(console.warn);
+    const factory = yuga.with(augment);
+
+    factory.augment({ a: () => {}, b: () => {} }, { quiet: true });
+    expect(warn).not.toHaveBeenCalled();
+
+    factory.augment({ c: () => {}, d: () => {}, e: () => {} }, { quiet: ["c", "e", "unused"] });
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0]![0]).toContain('"d"');
+
+    warn.mockClear();
+    factory.augment({ f: () => {} }, { quiet: false });
+    factory.augment({ g: () => {} }, {});
+    factory.augment({ h: () => {} }, { quiet: [] });
+    expect(warn).toHaveBeenCalledTimes(3);
+  });
+
   it.runIf(node)(
-    "should warn once, in development, when factories exist from before augment was installed",
+    "should warn when factories exist from before augment was installed, listing the keys",
     async () => {
-      const { yuga, augment, setters } = await load();
+      const { yuga, augment, setters, chronology } = await load();
       const warn = vi.mocked(console.warn);
 
+      // NOTE: A factory is cached for the same base and addons, these are three different ones.
       yuga.with(setters);
-      yuga.with(setters).with(setters, [setters]);
+      yuga.with(chronology);
+      yuga.with(setters, chronology);
       yuga.with(setters, augment);
 
       const factory = yuga.with(augment);
 
-      factory.augment(() => {});
-
-      expect(warn).toHaveBeenCalledTimes(2);
-      expect(warn.mock.calls[1]![0]).toContain(
-        "factories were made before `augment` was installed"
+      factory.augment(
+        { loud: () => {}, hushed: () => {}, "also-loud": () => {} },
+        { quiet: ["hushed"] }
       );
-      expect(warn.mock.calls[1]![0]).toContain("install `augment` before building other factories");
+
+      const early = warn.mock.calls.map(([message]) => String(message)).at(-1)!;
+
+      expect(warn).toHaveBeenCalledTimes(3);
+      expect(early).toContain('"loud", "also-loud"');
+      expect(early).not.toContain("hushed");
+      expect(early).toContain("factories were made before `augment` was installed");
+      expect(early).toContain("install `augment` before building other factories");
 
       warn.mockClear();
-      factory.augment(() => {});
-      expect(warn).not.toHaveBeenCalled();
+      factory.augment({ again: () => {} });
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn.mock.calls[0]![0]).toContain('"again"');
     }
   );
 
-  it.runIf(node)(
-    "should word one earlier factory in the singular, and never throw for options whose warn getter throws",
-    async () => {
-      const { yuga, augment, setters } = await load();
-      const warn = vi.mocked(console.warn);
+  it.runIf(node)("should word one earlier factory in the singular", async () => {
+    const { yuga, augment, setters } = await load();
+    const warn = vi.mocked(console.warn);
 
-      yuga.with(setters);
+    yuga.with(setters);
+    yuga.with(augment).augment({ one: () => {} });
 
-      const factory = yuga.with(augment);
+    const messages = warn.mock.calls.map(([message]) => String(message));
 
-      expect(() =>
-        factory.augment(() => {}, <never>{
-          get warn() {
-            throw new Error("x");
-          },
-        })
-      ).not.toThrow();
-      factory.augment(() => {});
-
-      const messages = warn.mock.calls.map(([message]) => String(message));
-
-      expect(messages.some((message) => message.includes("1 factory was made before"))).toBe(true);
-    }
-  );
+    expect(messages.some((message) => message.includes("1 factory was made before"))).toBe(true);
+  });
 
   it.runIf(node)(
-    "should not warn about earlier factories when augment is installed first or warn is false",
+    "should not warn about earlier factories when augment is installed first or every key is quiet",
     async () => {
       const first = await load();
       const warn = vi.mocked(console.warn);
 
       first.yuga.with(first.augment).with(first.setters);
-      first.yuga.with(first.augment).augment(() => {});
+      first.yuga.with(first.augment).augment({ one: () => {} });
       expect(warn).toHaveBeenCalledTimes(1);
       expect(warn.mock.calls[0]![0]).toContain("escape hatch");
 
@@ -322,10 +391,89 @@ describe("Augment addon", () => {
       const late = await load();
 
       late.yuga.with(late.setters);
-      late.yuga.with(late.augment).augment(() => {}, { warn: false });
+      late.yuga.with(late.augment).augment({ one: () => {} }, { quiet: true });
+      late.yuga.with(late.augment).augment({ two: () => {} }, { quiet: ["two"] });
       expect(warn).not.toHaveBeenCalled();
     }
   );
+
+  it.runIf(node)(
+    "should do nothing, silently, for a key applied with the same function",
+    async () => {
+      const { yuga, augment } = await load();
+      const warn = vi.mocked(console.warn);
+      const factory = yuga.with(augment);
+      const fn = vi.fn<() => void>();
+
+      factory.augment({ same: fn }, { quiet: true });
+
+      const runs = fn.mock.calls.length;
+
+      expect(runs).toBeGreaterThan(0);
+      factory.augment({ same: fn });
+      factory.augment({ same: fn }, { quiet: true });
+      factory.with().augment({ same: fn }, { quiet: false });
+      expect(fn).toHaveBeenCalledTimes(runs);
+      expect(warn).not.toHaveBeenCalled();
+    }
+  );
+
+  it.runIf(node)(
+    "should skip a different function under a key, warning even when quiet",
+    async () => {
+      const { yuga, augment } = await load();
+      const warn = vi.mocked(console.warn);
+      const factory = yuga.with(augment);
+      const first = vi.fn<() => void>();
+      const second = vi.fn<() => void>();
+
+      factory.augment({ taken: first, free: () => {} }, { quiet: true });
+      factory.augment({ taken: second, fresh: () => {} }, { quiet: true });
+      expect(second).not.toHaveBeenCalled();
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn).toHaveBeenCalledWith(
+        'yuga.augment "taken" is already applied with a different function; it was skipped (reload to apply the new one, or use another key)'
+      );
+
+      warn.mockClear();
+      factory.augment({ taken: second }, { quiet: ["taken"] });
+      expect(warn).toHaveBeenCalledTimes(1);
+    }
+  );
+
+  it.runIf(node)("should say nothing in production, or without a process", async () => {
+    const { yuga, augment, setters } = await load();
+    const warn = vi.mocked(console.warn);
+    const factory = yuga.with(augment);
+
+    yuga.with(setters);
+    vi.stubEnv("NODE_ENV", "production");
+    factory.augment({ one: noop });
+    factory.augment({ one: () => {} });
+    vi.unstubAllEnvs();
+    vi.stubGlobal("process", undefined);
+
+    try {
+      expect(() => factory.augment({ two: noop, one: () => {} })).not.toThrow();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it.runIf(node)("should never throw when the options throw, and apply the functions", async () => {
+    const { yuga, augment } = await load();
+    const fn = vi.fn<() => void>();
+    const options = <never>{
+      get quiet() {
+        throw new Error("x");
+      },
+    };
+
+    expect(() => yuga.with(augment).augment({ key: fn }, options)).not.toThrow();
+    expect(fn).toHaveBeenCalled();
+  });
 
   it("should reach every factory of many, and keep up with the ones made later", async () => {
     const { yuga, augment, chronology } = await load();
@@ -343,14 +491,16 @@ describe("Augment addon", () => {
     );
 
     factory.augment(
-      (Class) => {
-        const original = protoOf(Class)["daysInMonth"]!;
+      {
+        "fn-16": (Class) => {
+          const original = protoOf(Class)["daysInMonth"]!;
 
-        protoOf(Class)["daysInMonth"] = function (this: unknown) {
-          return <number>original.call(this) + 1;
-        };
+          protoOf(Class)["daysInMonth"] = function (this: unknown) {
+            return <number>original.call(this) + 1;
+          };
+        },
       },
-      { warn: false }
+      { quiet: true }
     );
 
     const later = factory.with(
@@ -362,12 +512,19 @@ describe("Augment addon", () => {
     expect(later("2024-05-15").daysInMonth()).toBe(base + 1);
   });
 
-  it("should skip an addon, install it with with", async () => {
+  it("should skip an addon, install it with with, and ignore what isn't an object of functions", async () => {
     const { yuga, augment, setters } = await load();
     const ran = vi.fn<() => void>();
+    const factory = yuga.with(augment);
 
-    yuga.with(augment).augment(<never>augment, { warn: false });
-    yuga.with(augment).augment(<never>setters, ran, { warn: false });
+    factory.augment({ addon: <never>augment }, { quiet: true });
+    factory.augment({ addon: <never>setters, ran }, { quiet: true });
+    factory.augment({ notAFunction: <never>1, nothing: <never>null }, { quiet: true });
+    factory.augment(<never>null);
+    factory.augment(<never>(() => {}));
     expect(ran).toHaveBeenCalled();
+    // NOTE: A skipped value doesn't take the key.
+    factory.augment({ addon: ran }, { quiet: true });
+    expect(ran.mock.calls.length).toBeGreaterThan(1);
   });
 });

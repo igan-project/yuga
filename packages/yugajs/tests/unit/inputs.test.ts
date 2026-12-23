@@ -486,10 +486,14 @@ describe("without Temporal", () => {
   it("builds a factory without throwing, whose arrays and objects parse once Temporal is there", () => {
     let factory: yugaType.Factory<"inputs"> | undefined;
 
+    // NOTE: A tuple makes a factory of its own: `with(addon)` keeps the one it made, the one of the
+    // other tests was made with `Temporal`.
     vi.stubGlobal("Temporal", undefined);
 
     try {
-      expect(() => (factory = base.with(inputs))).not.toThrow();
+      expect(
+        () => (factory = <yugaType.Factory<"inputs">>base.with(<never>[inputs, undefined]))
+      ).not.toThrow();
     } finally {
       // cspell:words unstub
       vi.unstubAllGlobals();

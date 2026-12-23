@@ -1059,14 +1059,24 @@ describe("Changing", () => {
  */
 const spaces = (text: string) => text.replaceAll(/[\u2009\u202f\u00a0]/g, " ");
 
+type Pack = NonNullable<NonNullable<Parameters<typeof yuga.define>[0]["locales"]>[string]>;
+
 /**
- * The ranges of the same two instants in the same options, the text of CLDR in every engine with
- * the pack of the language: the patterns of a pack write the fields in the engine's own names and
- * digits (Safari's data differs from CLDR's in 85 of the 193 locales measured, older WebKit's in
- * more).
+ * Registers a pack over the locale `${tag}-x-range` (formatted as `tag`, the locales the other
+ * tests use stay the engine's own), and returns its name.
  */
-const withPack = (range: Record<string, string>, tag = "en") =>
-  yuga.locale(`${tag}-x-range`, { range }, true)!;
+const registerPack = (pack: Pack, tag = "en") => {
+  yuga.define({ locales: { [`${tag}-x-range`]: pack } });
+
+  return `${tag}-x-range`;
+};
+/**
+ * Registers the range pack, the ranges of the same two instants in the same options, the text of
+ * CLDR in every engine with the pack of the language: the patterns of a pack write the fields in
+ * the engine's own names and digits (Safari's data differs from CLDR's in 85 of the 193 locales
+ * measured, older WebKit's in more).
+ */
+const withPack = (range: Record<string, string>, tag = "en") => registerPack({ range }, tag);
 
 describe("Range packs", () => {
   // NOTE: Every engine writes the same range here (Node.js, Chromium, Firefox and WebKit), from CLDR
@@ -1123,7 +1133,7 @@ describe("Range packs", () => {
   const written = async (tag: string, style: string, pair: string) => {
     const [start, end] = pairs[pair]!;
     const pack = (await (await import("@/addons/interval/packs.js")).default[tag]!()).default;
-    const name = yuga.locale(`${tag}-x-range`, pack, true)!;
+    const name = registerPack(pack, tag);
 
     return yuga.interval(yuga.utc(start), yuga.utc(end)).locale(name).formatRange(styles[style]);
   };
@@ -1616,7 +1626,7 @@ describe("Range packs", () => {
       spaces(
         yuga
           .interval(yuga.utc(start), yuga.utc(end))
-          .locale(yuga.locale(`${tag}-x-range`, (await loaders[tag]!()).default, true)!)
+          .locale(registerPack((await loaders[tag]!()).default, tag))
           .formatRange(options)
       );
     const engine = (tag: string, options: Intl.DateTimeFormatOptions) =>
@@ -1810,7 +1820,7 @@ describe("Range packs", () => {
       spaces(
         yuga
           .interval(yuga.utc(start), yuga.utc(end))
-          .locale(yuga.locale("en-x-range", pack, true)!)
+          .locale(registerPack(pack))
           .formatRange({ timeStyle: "medium" })
       )
     ).toBe(
@@ -3198,19 +3208,21 @@ describe("interval isolation between factories", () => {
   it("adds intervals to the rules of its own factory only", () => {
     const earlier = core.with(recurrence);
     const installed = earlier.with(interval);
-    const later = core.with(recurrence);
+    const later = core.with([recurrence, <never>undefined]);
 
     expect(typeof installed.recurrence("FREQ=DAILY").intervals).toBe("function");
     expect("intervals" in earlier.recurrence("FREQ=DAILY")).toBe(false);
     expect("intervals" in later.recurrence("FREQ=DAILY")).toBe(false);
-    expect("intervals" in core.with(recurrence).recurrence("FREQ=DAILY")).toBe(false);
+    expect("intervals" in core.with([recurrence, <never>undefined]).recurrence("FREQ=DAILY")).toBe(
+      false
+    );
     expect("interval" in earlier).toBe(false);
   });
 });
 
 describe("interval with instances of another factory", () => {
   const first = core.with(interval);
-  const second = core.with(interval);
+  const second = core.with([interval, <never>undefined]);
   const own = first().constructor;
   const other = second().constructor;
 

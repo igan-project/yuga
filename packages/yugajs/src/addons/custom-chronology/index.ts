@@ -112,28 +112,35 @@ export interface CustomChronology {
   names?(locale: string): CustomChronologyNames;
 }
 
-/**
- * The calendars of `customChronology` by id: lowercase ids, but not `"gregory"` and `"iso8601"`,
- * the ISO base the others are read from (refused at runtime).
- */
-export type CustomChronologyCalendars = {
-  [id: Lowercase<string>]: CustomChronology;
-} & { gregory?: never; iso8601?: never };
+declare module "yugajs" {
+  export namespace yuga {
+    export interface Definitions<Ids extends string = never> {
+      /**
+       * Calendars that `Temporal` and `Intl` don't know to register for every factory that has
+       * `customChronology`, by id (lowercase, ids are read case-insensitively). Refused:
+       * `"gregory"` and `"iso8601"` (in any casing, the ISO base the others are read from), and a
+       * calendar missing one of the functions `fieldsOf`, `isoOf`, `addMonths`, `daysInMonth` and
+       * `monthsInYear`. A registered id replaces a built-in calendar of the same id (`"persian"`,
+       * `"coptic"`…) and one defined before. Add each id to `yuga.Chronologies` to type it for
+       * `chronology(id)`.
+       *
+       * @example
+       *   yuga.define({
+       *     calendars: { "fiscal-445": { fieldsOf, isoOf, addMonths, daysInMonth, monthsInYear } },
+       *   });
+       */
+      calendars?: Record<string, CustomChronology>;
+    }
+  }
+}
 
 /**
- * The options of `customChronology`.
+ * The calendars registered with `yuga.define({ calendars })`, by lowercase id, for every factory.
  */
-export interface CustomChronologyOptions {
-  /**
-   * The calendars by id, in lowercase (ids are lowercased, the way `chronology()` reads them, so
-   * `Fiscal` could be asked for as `fiscal` only): add each one to `yuga.Chronologies` (see
-   * `customChronology`) to type it for `chronology(id)`. A calendar missing one of the functions
-   * `fieldsOf`, `isoOf`, `addMonths`, `daysInMonth` and `monthsInYear` isn't registered (its id is
-   * unknown, as any unknown id of `chronology()`), and neither is `"gregory"` or `"iso8601"`, which
-   * the types leave out.
-   */
-  calendars: CustomChronologyCalendars;
-}
+const calendars = new Map<string, CustomChronology>();
+
+// NOTE: Ids are read case-insensitively, kept lowercase.
+const pick = (id: string) => calendars.get(id.toLowerCase());
 
 /**
  * The years a calendar's date can be in (the range of dates is about 273,790 years each way from
@@ -190,23 +197,31 @@ const dayOf = ({ year, month, day }: CustomChronologyDate): number => {
 };
 
 /**
- * Registers calendars that `Temporal` and `Intl` don't know (a fiscal 4-4-5 calendar, the Jalali
- * calendar…), as chronologies of `yugajs/addons/chronology`: `chronology(id)`,
- * `yuga.chronology(id)` and the `chronology` of a config then read the calendar's years, months and
- * dates, and `format`, `add`, `startOf`, `endOf`, `diff`, `set`, `daysInMonth()`, `dayOfYear()`,
- * `isLeapYear()` and `monthCode()` work in it. `chronology` is its dependency, `with` installs it
- * first when the factory lacks it. `yugajs/addons/custom-chronology`.
+ * The ISO date of the first day of a year.
+ */
+const firstOf = (calendar: CustomChronology, year: number) =>
+  read(() => calendar.isoOf({ year, month: 1, day: 1 }), true);
+
+/**
+ * Handles `calendars` of `yuga.define`, which registers calendars that `Temporal` and `Intl` don't
+ * know (a fiscal 4-4-5 calendar, the Jalali calendar…), as chronologies of
+ * `yugajs/addons/chronology`: `chronology(id)`, `yuga.chronology(id)` and the `chronology` of a
+ * config then read the calendar's years, months and dates, and `format`, `add`, `startOf`, `endOf`,
+ * `diff`, `set`, `daysInMonth()`, `dayOfYear()`, `isLeapYear()` and `monthCode()` work in it.
+ * `chronology` is its dependency, `with` installs it first when the factory lacks it.
+ * `yugajs/addons/custom-chronology`.
  *
  * ```ts
- * const fiscal = yuga.with([
- *   customChronology,
- *   {
- *     calendars: { "fiscal-445": { fieldsOf, isoOf, addMonths, daysInMonth, monthsInYear } },
- *   },
- * ]);
+ * const fiscal = yuga.with(customChronology);
  *
+ * yuga.define({
+ *   calendars: { "fiscal-445": { fieldsOf, isoOf, addMonths, daysInMonth, monthsInYear } },
+ * });
  * fiscal("2024-08-12").chronology("fiscal-445").format("YYYY-MM-DD");
  * ```
+ *
+ * The calendars are global, `yuga.define({ calendars })` registers one for every factory that has
+ * the addon.
  *
  * A registered id joins the `yuga.Chronology` type by declaration merging, in any module of the
  * project: `{ "fiscal-445": true }` added to the interface `yuga.Chronologies` (a `declare module
@@ -225,34 +240,34 @@ const dayOf = ({ year, month, day }: CustomChronologyDate): number => {
  * except `"gregory"` and `"iso8601"` (in any casing), the ISO calendar the others are read from:
  * those are refused, like any unusable registration.
  */
-export const customChronology: Addon<CustomChronologyOptions, Id> = defineAddon<
-  CustomChronologyOptions,
-  Id
->(
-  (options, Yuga, factory) => {
+export const customChronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
+  (_, Yuga, factory) => {
     const { prototype } = Yuga;
     const { calendar: hooks, formatToken, isoWallOf, previous } = factory.$;
     const fromWall = <(wall: number[], zone?: string, prefer?: Instance) => number>(
       factory.$.fromWall
     );
-    const calendars = new Map<string, CustomChronology>();
-    // NOTE: Ids are read case-insensitively, kept lowercase.
-    const pick = (id: string) => calendars.get(id.toLowerCase());
 
-    for (const [id, calendar] of Object.entries(options.calendars))
-      // NOTE: `gregory` and `iso8601` are the ISO base the chronology addon reads fields from,
-      // not alternate calendars: they are refused (any casing, ids are read case-insensitively).
-      if (
-        !/^(gregory|iso8601)$/i.test(id) &&
-        (<(keyof CustomChronology)[]>[
-          "fieldsOf",
-          "isoOf",
-          "addMonths",
-          "daysInMonth",
-          "monthsInYear",
-        ]).every((name) => typeof calendar[name] === "function")
-      )
-        calendars.set(id.toLowerCase(), calendar);
+    factory.$.definers.calendars = (data) => {
+      for (const id in data) {
+        const calendar = data[id]!;
+        const key = id.toLowerCase();
+
+        // NOTE: `gregory` and `iso8601` are the ISO base the chronology addon reads fields from,
+        // not alternate calendars: they are refused (any casing).
+        if (
+          !/^(gregory|iso8601)$/.test(key) &&
+          (<(keyof CustomChronology)[]>[
+            "fieldsOf",
+            "isoOf",
+            "addMonths",
+            "daysInMonth",
+            "monthsInYear",
+          ]).every((name) => typeof calendar?.[name] === "function")
+        )
+          calendars.set(key, calendar);
+      }
+    };
 
     // NOTE: Each hook is read once (the shift addon's are accessors, they chain what is assigned),
     // then made a plain value, so what is assigned below goes first and calls what was there.
@@ -503,12 +518,6 @@ export const customChronology: Addon<CustomChronologyOptions, Id> = defineAddon<
 
       return total;
     };
-
-    /**
-     * The ISO date of the first day of a year.
-     */
-    const firstOf = (calendar: CustomChronology, year: number) =>
-      read(() => calendar.isoOf({ year, month: 1, day: 1 }), true);
 
     hooks.dayOfYear = (instance) => {
       const calendar = pick(instance.$k);

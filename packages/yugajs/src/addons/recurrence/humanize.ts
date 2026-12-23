@@ -113,7 +113,7 @@ export const humanize = (
   const { frequency, interval, count, until, byMonth, byWeekNumber, byYearDay, byMonthDay, byDay } =
     rule;
   const { byHour, byMinute, bySecond, byPosition, weekStart, dates, except, start, allDay } = rule;
-  const locale = <yugaType.Locale<"recurrence">>(locales[start.$l] ?? en);
+  const locale = <yugaType.Locale<"recurrence">>locales[start.$l]!;
   // NOTE: Each phrase the locale has falls back to English's on its own.
   // NOTE: A locale that isn't English and has no `every` has no phrases: the ones of `Intl` only.
   const terse = !/^en\b/i.test(locale.name) && !locale.recurrence?.every;

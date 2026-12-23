@@ -13,7 +13,7 @@ declare module "yugajs" {
 
       /**
        * The locale of the month, weekday and meridiem names, a registered locale or any BCP 47 tag.
-       * The global locale by default.
+       * The factory's locale by default.
        */
       locale?: string | yuga.Locale<Ids>;
     }
@@ -30,8 +30,8 @@ declare module "yugajs" {
            * format).format(format)` gives `text` back. `null` when nothing in the string is
            * date-like (and for text that isn't a string or a number).
            *
-           * - Month, weekday and meridiem names are read in the locale (`options.locale`, the global
-           *   one by default), ordinals too (`6th`).
+           * - Month, weekday and meridiem names are read in the locale (`options.locale`, the
+           *   factory's one by default), ordinals too (`6th`).
            * - Numbers are guessed from their size and place, `"2014-09-04"` is `YYYY-MM-DD` and
            *   `"31/12/2013"` is `DD/MM/YYYY`. Dates that could be either order (`"03/04/2024"`)
            *   follow `options.preferredOrder`, the locale's order by default.

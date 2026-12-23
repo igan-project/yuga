@@ -31,8 +31,8 @@ declare module "yugajs" {
     };
 
     /**
-     * What `yuga.locale(name, partial)` takes to merge over the locale of that name: any part of a
-     * locale (`recurrence`, the word packs of `yugajs/locale/recurrence/*` and
+     * What `yuga.define({ locales: { name: partial } })` takes to merge over the locale of that
+     * name: any part of a locale (`recurrence`, the word packs of `yugajs/locale/recurrence/*` and
      * `yugajs/locale/duration/*`), `weekStart` and `yearStart` typed as in `LocaleInput`.
      */
     export type LocalePartial<

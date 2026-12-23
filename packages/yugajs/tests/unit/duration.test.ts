@@ -612,14 +612,11 @@ describe("duration locale and clone", () => {
     expect(yd({ minutes: 90 }).clone().hours()).toBe(1);
   });
 
-  it("Should keep the global locale when it is registered later", () => {
-    yuga.locale("de");
+  it("Should keep the factory's locale for its durations", () => {
+    const german = yuga.locale("de");
 
-    try {
-      expect(yuga.duration(1).locale()).toBe("de");
-    } finally {
-      yuga.locale("en");
-    }
+    expect(german.duration(1).locale()).toBe("de");
+    expect(yuga.duration(1).locale()).toBe("en");
   });
 });
 
@@ -1305,8 +1302,8 @@ describe("duration mutation gaps", () => {
 
 describe("duration isolation between factories", () => {
   it("gives each factory its own durations, still durations to every factory", () => {
-    const first = core.with(duration);
-    const second = core.with(duration);
+    const first = core.with([duration, <never>undefined]);
+    const second = core.with([duration, <never>undefined]);
     const made = first.duration(90_000);
 
     expect(second.isDuration(made)).toBe(true);
@@ -1317,8 +1314,8 @@ describe("duration isolation between factories", () => {
   });
 
   it("does not move what one factory adds to its durations to another", () => {
-    const first = core.with(duration);
-    const second = core.with(duration);
+    const first = core.with(duration, chronology);
+    const second = core.with(duration, relativeTime);
 
     (<Record<string, unknown>>(<object>first.duration(1)).constructor.prototype)["extra"] = () =>
       "first";
@@ -1326,13 +1323,13 @@ describe("duration isolation between factories", () => {
     expect("extra" in first.duration(1).add(1)).toBe(true);
     expect("extra" in first.duration(1).clone()).toBe(true);
     expect("extra" in second.duration(1)).toBe(false);
-    expect("extra" in core.with(duration).duration(1)).toBe(false);
+    expect("extra" in core.with([duration, <never>undefined]).duration(1)).toBe(false);
   });
 });
 
 describe("durations across factories", () => {
   const first = core.with(duration);
-  const second = core.with(duration);
+  const second = core.with([duration, <never>undefined]);
 
   it("should move an instance by a duration of another factory like by its own months", () => {
     const date = second("2024-01-31T10:00:00Z", { utc: true });
@@ -1370,7 +1367,7 @@ describe("durations across factories", () => {
 
 describe("durations as data", () => {
   const first = core.with(duration);
-  const second = core.with(duration);
+  const second = core.with([duration, <never>undefined]);
 
   it("should be cloned by structuredClone", () => {
     const value = first.duration({ months: 1, hours: 2 });
@@ -1516,7 +1513,7 @@ describe("invalid durations (#495)", () => {
   });
 
   it("Should give an invalid date for a duration of another factory that is invalid", () => {
-    const other = core.with(duration).duration("x");
+    const other = core.with([duration, <never>undefined]).duration("x");
 
     expect(yuga("2024-01-31T10:00:00Z").add(other).isValid()).toBe(false);
   });
@@ -1541,10 +1538,6 @@ describe("invalid durations (#495)", () => {
 });
 
 describe("word packs of relative words in humanize (#444)", () => {
-  afterEach(() => {
-    delete yuga.locales["nn"];
-  });
-
   // cspell:disable
   // NOTE: Chromium builds ship without the data of some locales (Nynorsk's), their text is English's.
   it.skipIf(Intl.RelativeTimeFormat.supportedLocalesOf("nn").length === 0)(

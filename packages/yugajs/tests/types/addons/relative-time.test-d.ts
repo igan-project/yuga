@@ -67,13 +67,17 @@ test("addons/relative-time types, a factory with the addon has its members", () 
 });
 
 test("addons/relative-time types, a locale takes `relativeTime` only with the addon", () => {
-  factory().locale("en-relative-types", locale);
+  factory.define({ locales: { "en-relative-types": locale } });
   expectTypeOf(locale.relativeTime).toEqualTypeOf<RelativeTimeStrings | undefined>();
-  withLocales.locale("en-relative-plain", {
-    ...withLocales.en,
-    name: "en-relative-plain",
-    // @ts-expect-error -- not a field of a locale without the addon.
-    relativeTime: strings,
+  withLocales.define({
+    locales: {
+      "en-relative-plain": {
+        ...withLocales.en,
+        name: "en-relative-plain",
+        // @ts-expect-error -- not a field of a locale without the addon.
+        relativeTime: strings,
+      },
+    },
   });
 });
 

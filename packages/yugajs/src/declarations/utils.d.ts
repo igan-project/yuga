@@ -82,7 +82,7 @@ declare module "yugajs" {
        * for an unknown one. Set by `yugajs/addons/locales`: without it the `locale` of a config is
        * ignored and every instance is `en`. Core calls it for the `locale` of a config.
        */
-      localeName?: (preset: string | Locale) => string | null;
+      localeName?: (preset: string | Locale, object?: Locale) => string | null;
 
       /**
        * The method an addon wraps, in the `f` of a holder: the one another addon set on this
@@ -109,6 +109,22 @@ declare module "yugajs" {
       previous: <K extends MethodName<Yuga<Ids>>>(
         name: K
       ) => { readonly f: Yuga<Ids>[K] | undefined };
+
+      /**
+       * A factory with the addons this one has (each with its config) and other settings: the
+       * default locale `l` (a registered name), default time zone `z` (`null` is the system's) and
+       * chronology `k` (`yuga.locale`, `yuga.tz.default` and `yuga.chronology` are made with it).
+       * The factory itself when nothing differs. A factory never changes after it's made.
+       */
+      derive: (patch: { l?: string; z?: string | null; k?: string }) => Factory<Ids>;
+
+      /**
+       * What `yuga.define` does for each key of `Definitions` (`locales`, `calendars`), set by the
+       * addon that adds the key when it's installed.
+       */
+      definers: {
+        [K in keyof Definitions<Ids>]?: (data: NonNullable<Definitions<Ids>[K]>) => void;
+      };
 
       /**
        * The first day of a locale's week (0 is Sunday): its `weekStart` when it is an integer from
@@ -204,8 +220,8 @@ declare module "yugajs" {
       /**
        * The hooks of `yugajs/addons/chronology`, where core's steps on the wall clock (the fields,
        * the epoch of a wall clock, adding and the bounds of a unit) work on another calendar's
-       * years, months and dates, and the global chronology. Each hook is unset until the addon is
-       * installed. `add` and `bounds` only run for an instance whose fields `fields` set, the
+       * years, months and dates, and the factory's chronology. Each hook is unset until the addon
+       * is installed. `add` and `bounds` only run for an instance whose fields `fields` set, the
        * others answer `undefined` for the ISO calendar (core then goes on as if they weren't set).
        *
        * NOTE: An instance's fields (`year()`, `month()`, `date()`, and the wall clock of `set`) are
@@ -221,7 +237,7 @@ declare module "yugajs" {
 
         /**
          * The chronology of a config: its `chronology`, the calendar its `locale` names, the
-         * chronology of the instance it parses, or the global one (`id`). Set by the addon for the
+         * chronology of the instance it parses, or the factory's (`id`). Set by the addon for the
          * others (`custom-parse-format`), core passes the config to `fields`.
          */
         chronology?: (config: Config) => string;
@@ -254,7 +270,7 @@ declare module "yugajs" {
          * when an instance is created, it sets and returns the fields to use, with the ISO year,
          * month and date at indexes 10 to 12 (the week of the year is ISO's). For the ISO calendar
          * the fields it was given, or `undefined` to build them when read. An instance parsed from
-         * a config (`new Yuga(config)`) has the global chronology until this sets the config's
+         * a config (`new Yuga(config)`) has the factory's chronology until this sets the config's
          * (`chronology`), first.
          */
         fields?: (instance: Yuga, config?: Config) => number[] | undefined;
@@ -341,7 +357,7 @@ declare module "yugajs" {
       /**
        * The epoch milliseconds of a parsable (`NaN` when invalid) without creating an instance, the
        * way `isBefore` reads its argument: an instance keeps its own, a string without an offset is
-       * read in the default time zone (`yuga.tz.setDefault`), the same as `yuga(parsable)`. Addons
+       * read in the default time zone (`yuga.tz.default`), the same as `yuga(parsable)`. Addons
        * that compare with a parsable use it (`yugajs/addons/is-between`).
        *
        * NOTE: Not a hook, core calls its own. To change how values are read see `parse` and `zone`.

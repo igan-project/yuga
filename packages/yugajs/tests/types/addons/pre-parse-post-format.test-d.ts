@@ -13,7 +13,7 @@ const locale: yuga.Locale<"preParsePostFormat" | "locales"> = {
   postformat: (output) => output.replaceAll("0", "٠"),
 };
 
-factory.locale("en-digits", locale);
+factory.define({ locales: { "en-digits": locale } });
 
 export const formatted: string = factory().locale("en-digits").format();
 
@@ -23,10 +23,14 @@ test("addons/pre-parse-post-format types, a factory with the addon takes the hoo
 });
 
 test("addons/pre-parse-post-format types, a factory without it rejects the hooks", () => {
-  yuga.with(locales).locale("en-digits-plain", {
-    ...factory.en,
-    name: "en-digits-plain",
-    // @ts-expect-error -- not a field of a locale without the addon.
-    preparse: (input: string) => input,
+  yuga.with(locales).define({
+    locales: {
+      "en-digits-plain": {
+        ...factory.en,
+        name: "en-digits-plain",
+        // @ts-expect-error -- not a field of a locale without the addon.
+        preparse: (input: string) => input,
+      },
+    },
   });
 });

@@ -47,10 +47,6 @@ dayjs.extend(utc);
 // NOTE: Loading a Moment.js locale makes it the global one.
 moment.locale("en");
 
-afterEach(() => {
-  yuga.locale("en");
-});
-
 /**
  * What Node.js's `util.inspect` (and `console.log`) prints for a value with a custom inspect.
  */
@@ -137,20 +133,27 @@ describe("Factory", () => {
       expect(yuga.locales["en"]).toBe(yuga.en);
     });
 
-    it("should get and set the global locale the same as Day.js", () => {
+    it("should get the locale of the factory, and make a new factory for another, unlike Day.js's global", () => {
       expect(yuga.locale()).toBe(dayjs.locale());
-      expect(yuga.locale("en-GB")).toBe("en-gb");
-      expect(yuga.locale()).toBe("en-gb");
-      expect(yuga().locale()).toBe("en-gb");
-      expect(yuga.locale("xx-unknown-tag-!")).toBe("en-gb");
-      expect(yuga.locale("fr", undefined, true)).toBe("fr");
-      expect(yuga.locale()).toBe("en-gb");
+
+      const british = yuga.locale("en-GB");
+
+      expect(british).not.toBe(yuga);
+      expect(british.locale()).toBe("en-gb");
+      expect(british().locale()).toBe("en-gb");
+      expect(yuga.locale()).toBe("en");
+      expect(yuga().locale()).toBe("en");
+      // NOTE: An unknown tag, or the locale it has already, is the same factory.
+      expect(british.locale("xx-unknown-tag-!")).toBe(british);
+      expect(british.locale("en-gb")).toBe(british);
+      expect(yuga.locale("en")).toBe(yuga);
+      expect(british.locale("fr").locale()).toBe("fr");
+      expect(british.locale()).toBe("en-gb");
     });
 
-    it("should create unix timestamps in the global locale", () => {
-      yuga.locale("fr");
-
-      expect(yuga.unix(1715767230).locale()).toBe("fr");
+    it("should create unix timestamps in the locale of the factory", () => {
+      expect(yuga.locale("fr").unix(1715767230).locale()).toBe("fr");
+      expect(yuga.unix(1715767230).locale()).toBe("en");
     });
   });
 
@@ -164,13 +167,14 @@ describe("Factory", () => {
     });
 
     it("should find the locale of instances and configs", () => {
-      yuga.locale("de");
+      const german = yuga.locale("de");
 
-      expect(yuga.$.localeOf(yuga().locale("fr"))).toBe(yuga.locales["fr"]);
-      expect(yuga.$.localeOf(yuga())).toBe(yuga.locales["de"]);
-      expect(yuga.$.localeOf({ locale: "ja" })).toBe(yuga.locales["ja"]);
-      expect(yuga.$.localeOf({ parsable: yuga().locale("fr") })).toBe(yuga.locales["fr"]);
-      expect(yuga.$.localeOf({})).toBe(yuga.locales["de"]);
+      expect(german.$.localeOf(german().locale("fr"))).toBe(yuga.locales["fr"]);
+      expect(german.$.localeOf(german())).toBe(yuga.locales["de"]);
+      expect(german.$.localeOf({ locale: "ja" })).toBe(yuga.locales["ja"]);
+      expect(german.$.localeOf({ parsable: german().locale("fr") })).toBe(yuga.locales["fr"]);
+      expect(german.$.localeOf({})).toBe(yuga.locales["de"]);
+      expect(yuga.$.localeOf({})).toBe(yuga.en);
     });
   });
 });
@@ -233,14 +237,16 @@ describe("augment", () => {
 
     // NOTE: Called on a child factory, it still changes the root one.
     after.augment(
-      (Class, factory) => {
-        received = received.length ? received : [Class, factory];
-        (<Record<string, unknown>>(<unknown>Class.prototype))["answer"] = () => 42;
-        (<Record<string, unknown>>(<unknown>factory))["answered"] = () => 43;
-        // NOTE: A member the others have of their own (every factory has `with`) is theirs.
-        (<Record<string, unknown>>(<unknown>factory))["isYuga"] = () => "root";
+      {
+        "fn-1": (Class, factory) => {
+          received = received.length ? received : [Class, factory];
+          (<Record<string, unknown>>(<unknown>Class.prototype))["answer"] = () => 42;
+          (<Record<string, unknown>>(<unknown>factory))["answered"] = () => 43;
+          // NOTE: A member the others have of their own (every factory has `with`) is theirs.
+          (<Record<string, unknown>>(<unknown>factory))["isYuga"] = () => "root";
+        },
       },
-      { warn: false }
+      { quiet: true }
     );
 
     for (const factory of [root, before, after, root.with(dst), after.with(leap)]) {
@@ -266,18 +272,20 @@ describe("augment", () => {
     const child = root.with();
 
     root.augment(
-      () => calls.push(1),
-      (Class) => {
-        calls.push(2);
+      {
+        "fn-2": () => calls.push(1),
+        "fn-3": (Class) => {
+          calls.push(2);
 
-        const { daysInMonth } = Class.prototype;
+          const { daysInMonth } = Class.prototype;
 
-        Class.prototype.daysInMonth = function () {
-          return daysInMonth.call(this) + 1000;
-        };
+          Class.prototype.daysInMonth = function () {
+            return daysInMonth.call(this) + 1000;
+          };
+        },
+        "fn-4": () => calls.push(3),
       },
-      () => calls.push(3),
-      { warn: false }
+      { quiet: true }
     );
     expect([...new Set(calls)]).toEqual([1, 2, 3]);
     expect(root("2024-05-15T10:00:00Z", { utc: true }).daysInMonth()).toBe(1031);
@@ -294,13 +302,15 @@ describe("augment", () => {
       const before = root.with(shift, chronology, durations);
 
       root.augment(
-        (Class) => {
-          const prototype = <Record<string, unknown>>(<unknown>Class.prototype);
+        {
+          "fn-5": (Class) => {
+            const prototype = <Record<string, unknown>>(<unknown>Class.prototype);
 
-          for (const name of ["add", "subtract", "daysInMonth", "toString"])
-            prototype[name] = () => `core ${name}`;
+            for (const name of ["add", "subtract", "daysInMonth", "toString"])
+              prototype[name] = () => `core ${name}`;
+          },
         },
-        { warn: false }
+        { quiet: true }
       );
 
       const after = root.with(durations, shift).with(chronology);
@@ -322,18 +332,20 @@ describe("augment", () => {
   it.runIf(node)("reaches the methods custom chronologies wrap", async () => {
     const { yuga: root } = await freshAugment();
     const { customChronology } = await import("@/addons/custom-chronology/index.js");
-    const before = root.with([customChronology, { calendars: {} }]);
+    const before = root.with(customChronology);
 
     root.augment(
-      (Class) => {
-        const prototype = <Record<string, unknown>>(<unknown>Class.prototype);
+      {
+        "fn-6": (Class) => {
+          const prototype = <Record<string, unknown>>(<unknown>Class.prototype);
 
-        prototype["daysInMonth"] = () => "core daysInMonth";
+          prototype["daysInMonth"] = () => "core daysInMonth";
+        },
       },
-      { warn: false }
+      { quiet: true }
     );
 
-    const after = root.with([customChronology, { calendars: {} }]);
+    const after = root.with(customChronology);
 
     for (const factory of [before, after]) {
       const date = <Record<string, (...args: unknown[]) => unknown>>(
@@ -344,27 +356,30 @@ describe("augment", () => {
     }
   });
 
-  it.runIf(node)("warns once in development, and not for { warn: false }", async () => {
+  it.runIf(node)("warns once per key in development, and not for quiet", async () => {
     const { yuga: root } = await freshAugment();
 
-    root.augment(() => {}, { warn: false });
+    root.augment({ silent: () => {} }, { quiet: true });
     expect(warn).not.toHaveBeenCalled();
-    root.augment(() => {});
-    root.augment(() => {});
-    root.with().augment(() => {});
-    expect(warn).toHaveBeenCalledTimes(1);
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining("escape hatch"));
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining("`with`"));
+    root.augment({ first: () => {} });
+    root.augment({ second: () => {} });
+    root.with().augment({ second: () => {} });
+    const messages = warn.mock.calls.map(([message]) => String(message));
+
+    // NOTE: The factories made before `augment` was installed add one warning, once.
+    expect(messages.filter((message) => message.includes("escape hatch"))).toHaveLength(2);
+    expect(messages.some((message) => message.includes('"first"'))).toBe(true);
+    expect(messages.some((message) => message.includes("`with`"))).toBe(true);
   });
 
   it.runIf(node)("says nothing in production, or without a process", async () => {
     const { yuga: root } = await freshAugment();
 
     vi.stubEnv("NODE_ENV", "production");
-    root.augment(() => {});
+    root.augment({ "fn-11": () => {} });
     vi.unstubAllEnvs();
     vi.stubGlobal("process", undefined);
-    expect(() => root.augment(() => {})).not.toThrow();
+    expect(() => root.augment({ "fn-12": () => {} })).not.toThrow();
     expect(warn).not.toHaveBeenCalled();
   });
 
@@ -375,10 +390,10 @@ describe("augment", () => {
     const own = define<undefined>((...args) => ran.push(args));
 
     // @ts-expect-error An addon is not a function of `augment`.
-    root.augment(leap, { warn: false });
+    root.augment({ "fn-13": leap }, { quiet: true });
     // @ts-expect-error The same for one made here.
-    root.augment(own, { warn: false });
-    root.augment(<never>null, <never>1, <never>{ warn: false });
+    root.augment({ "fn-14": own }, { quiet: true });
+    root.augment({ "fn-15": <never>null, "fn-16": <never>1 }, { quiet: true });
     expect(ran).toEqual([]);
     expect("isLeapYear" in root("2024-05-15")).toBe(false);
     expect(warn).not.toHaveBeenCalled();
@@ -425,7 +440,40 @@ describe("with", () => {
       expect(factory("2024-05-15").isLeapYear()).toBe(true);
       expect(factory("2024-05-15").isDST).toBeTypeOf("function");
     }
-    expect(chained).not.toBe(together);
+    // NOTE: `with(a, b)` is `with(a).with(b)`, which is cached.
+    expect(together).toBe(chained);
+  });
+
+  it("returns the same factory for the same bare addon, whatever the way it is called", () => {
+    expect(base.with(isLeapYear)).toBe(base.with(isLeapYear));
+    expect(base.with(isLeapYear, isDST)).toBe(base.with(isLeapYear).with(isDST));
+    expect(base.with(isLeapYear, isDST)).toBe(base.with(isLeapYear, isDST));
+    // NOTE: The cache is of the receiver: another receiver makes its own.
+    expect(base.with(isDST).with(isLeapYear)).not.toBe(base.with(isLeapYear).with(isDST));
+    expect(base.with(isLeapYear)).not.toBe(base.with(isDST));
+  });
+
+  it("makes a factory for a tuple with a config each time, and for a factory", () => {
+    const first = base.with([relativeTime, { rounding: Math.floor }]);
+    const second = base.with([relativeTime, { rounding: Math.floor }]);
+    const child = base.with(isLeapYear);
+
+    expect(first).not.toBe(second);
+    expect(base.with(child)).not.toBe(child);
+    expect(base.with(child)("2024-05-15").isLeapYear()).toBe(true);
+  });
+
+  it("doesn't cache an addon that throws, it throws again", () => {
+    let calls = 0;
+    const thrower = defineAddon<undefined>(() => {
+      calls++;
+
+      throw new Error("broken");
+    });
+
+    expect(() => base.with(thrower)).toThrow("broken");
+    expect(() => base.with(thrower)).toThrow("broken");
+    expect(calls).toBe(2);
   });
 
   it("returns the receiver for nothing to install", () => {
@@ -593,7 +641,7 @@ describe("with", () => {
 
   it("makes the instances of a factory method belong to its factory", () => {
     const first = base.with(minMax);
-    const second = base.with(minMax);
+    const second = base.with(isDST, minMax);
     const early = first("2024-01-01");
     const late = second("2024-06-01");
 
@@ -607,28 +655,27 @@ describe("with", () => {
 
   it("copies the settings of the receiver, then they are independent", () => {
     const root = base.with(formatAddon, locales);
-    const parent = root.with(isLeapYear);
-
-    parent.locale("fr");
-    parent.tz.setDefault("Asia/Tokyo");
-
+    const parent = root.with(isLeapYear).locale("fr").tz.default("Asia/Tokyo");
     const child = parent.with(isDST);
 
     expect(child.locale()).toBe("fr");
     expect(child("2024-05-15T00:00:00Z").tz()).toBe("Asia/Tokyo");
 
-    child.locale("de");
-    child.tz.setDefault("America/New_York");
-    parent.locale("es");
+    const other = child.locale("de").tz.default("America/New_York");
+    const spanish = parent.locale("es");
 
-    expect(parent.locale()).toBe("es");
-    expect(child.locale()).toBe("de");
-    expect(child("2024-05-15").locale()).toBe("de");
-    expect(parent("2024-05-15").locale()).toBe("es");
+    expect(parent.locale()).toBe("fr");
+    expect(child.locale()).toBe("fr");
+    expect(other.locale()).toBe("de");
+    expect(spanish.locale()).toBe("es");
+    expect(other("2024-05-15").locale()).toBe("de");
+    expect(spanish("2024-05-15").locale()).toBe("es");
     expect(parent("2024-05-15T00:00:00Z").tz()).toBe("Asia/Tokyo");
-    expect(child("2024-05-15T00:00:00Z").tz()).toBe("America/New_York");
+    expect(spanish("2024-05-15T00:00:00Z").tz()).toBe("Asia/Tokyo");
+    expect(other("2024-05-15T00:00:00Z").tz()).toBe("America/New_York");
     // NOTE: Not the root's.
     expect(root.locale()).toBe("en");
+    expect(root.tz.default()).toBeNull();
   });
 
   it("shares the registered locales, and keeps the current locale per factory", () => {
@@ -636,17 +683,27 @@ describe("with", () => {
     const first = root.with(isLeapYear);
     const second = root.with(isDST);
 
-    first.locale({ ...first.en, name: "with-test" }, undefined, true);
+    first.define({
+      locales: {
+        "with-test": {
+          months: first.en.months,
+          weekdays: first.en.weekdays,
+          ordinal: first.en.ordinal,
+        },
+      },
+    });
 
-    expect(second.locale("with-test", undefined, true)).toBe("with-test");
+    expect(second.locale("with-test").locale()).toBe("with-test");
     expect(second.locales["with-test"]).toBe(first.locales["with-test"]);
     expect(first.locale()).toBe("en");
 
-    first.locale("with-test");
+    const named = first.locale("with-test");
 
-    expect(first.locale()).toBe("with-test");
+    expect(named.locale()).toBe("with-test");
+    expect(first.locale()).toBe("en");
     expect(second.locale()).toBe("en");
-    expect(first("2024-05-15").locale()).toBe("with-test");
+    expect(named("2024-05-15").locale()).toBe("with-test");
+    expect(first("2024-05-15").locale()).toBe("en");
     expect(second("2024-05-15").locale()).toBe("en");
   });
 
@@ -794,8 +851,9 @@ describe("Format parsing", () => {
         expect(instance.locale()).toBe("fr");
       }
     }
-    yuga.locale("fr");
-    expect(+yuga("15 mai 2024", "D MMMM YYYY")).toBe(+moment("15 mai 2024", "D MMMM YYYY", "fr"));
+    expect(+yuga.locale("fr")("15 mai 2024", "D MMMM YYYY")).toBe(
+      +moment("15 mai 2024", "D MMMM YYYY", "fr")
+    );
   });
 
   it("should be invalid when the string doesn't match, the same as Day.js", () => {
@@ -824,24 +882,19 @@ describe("Format parsing", () => {
 });
 
 describe("Locale on instances", () => {
-  it("should default to the global locale at creation, the same as Day.js", () => {
+  it("should default to the locale of the factory at creation, the same as Day.js's global", () => {
     const before = yuga("2024-05-15");
+    const fr = yuga.locale("fr");
 
-    yuga.locale("fr");
-    dayjs.locale("fr");
-
-    try {
-      expect(before.locale()).toBe("en");
-      expect(yuga("2024-05-15").locale()).toBe("fr");
-      expect(
-        (<yugaType.Yuga<"locales">>(
-          (<yugaType.YugaClass>yuga().constructor).create(0, undefined)
-        )).locale()
-      ).toBe("fr");
-      expect(yuga("2024-05-15").format("dddd")).toBe("mercredi");
-    } finally {
-      dayjs.locale("en");
-    }
+    expect(before.locale()).toBe("en");
+    expect(yuga("2024-05-15").locale()).toBe("en");
+    expect(fr("2024-05-15").locale()).toBe("fr");
+    expect(
+      (<yugaType.Yuga<"locales">>(
+        (<yugaType.YugaClass>fr().constructor).create(0, undefined)
+      )).locale()
+    ).toBe("fr");
+    expect(fr("2024-05-15").format("dddd")).toBe("mercredi");
   });
 
   it("should carry the locale through every derived instance", () => {

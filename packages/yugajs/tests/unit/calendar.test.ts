@@ -14,7 +14,6 @@ const yuga = base.with(locales, calendar, localizedFormat);
 
 afterEach(() => {
   vi.useRealTimers();
-  yuga.tz.setDefault(undefined);
 });
 
 const reference = "2024-05-15T10:20:30";
@@ -185,14 +184,14 @@ describe("calendar (time zones)", () => {
   });
 
   it("Should read a string reference in the default time zone", () => {
-    yuga.tz.setDefault("Pacific/Kiritimati");
-    const date = yuga("2024-05-15 12:00");
+    const kiritimati = yuga.tz.default("Pacific/Kiritimati");
+    const date = kiritimati("2024-05-15 12:00");
 
     // NOTE: 23:00 on the 14th in Kiritimati (UTC+14) is the 14th there, and 05:00 on the 14th in
     // New York.
     expect(date.calendar("2024-05-14 23:00")).toBe("Tomorrow at 12:00 PM");
     expect(date.calendar("2024-05-15 01:00")).toBe("Today at 12:00 PM");
-    expect(date.calendar(yuga("2024-05-16 01:00"))).toBe("Yesterday at 12:00 PM");
+    expect(date.calendar(kiritimati("2024-05-16 01:00"))).toBe("Yesterday at 12:00 PM");
     expect(date.tz("America/New_York").calendar("2024-05-15 01:00")).toBe("Today at 6:00 PM");
   });
 
@@ -255,22 +254,19 @@ describe("calendar (other locales)", () => {
   });
 
   it("Should use a custom locale's calendar object", () => {
-    // NOTE: Registered only (`isLocal`), the global locale stays English for the other tests.
-    yuga.locale(
-      {
-        name: "xx-cal",
-        months: yuga.en.months,
-        weekdays: yuga.en.weekdays,
-        ordinal: yuga.en.ordinal,
-        calendar: {
-          sameDay: "[Hoy] HH:mm",
-          nextDay: () => "mañana",
-          sameElse: "YYYY",
-        },
+    // NOTE: Not a literal in the call: `calendar` is the type of an addon `define` doesn't name.
+    const xx = {
+      months: yuga.en.months,
+      weekdays: yuga.en.weekdays,
+      ordinal: yuga.en.ordinal,
+      calendar: {
+        sameDay: "[Hoy] HH:mm",
+        nextDay: () => "mañana",
+        sameElse: "YYYY",
       },
-      undefined,
-      true
-    );
+    };
+
+    yuga.define({ locales: { "xx-cal": xx } });
 
     const at = yuga("2024-05-15T09:00").locale("xx-cal");
 
@@ -347,10 +343,6 @@ describe("calendar's yesterday in locales Safari writes differently (#444)", () 
 });
 
 describe("word packs of the day words (#444)", () => {
-  afterEach(() => {
-    delete yuga.locales["rw"];
-  });
-
   // cspell:disable
   // NOTE: Chromium builds ship without the data of some locales (Kinyarwanda's), their text is English's.
   it.skipIf(Intl.RelativeTimeFormat.supportedLocalesOf("rw").length === 0)(

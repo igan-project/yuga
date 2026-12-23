@@ -16,8 +16,12 @@ export const other: yuga.Yuga<"chronology" | "locales" | "format"> = day
   .add(1, "month");
 export const alias: yuga.Yuga<"chronology" | "locales" | "format"> = day.chronology("islamicc");
 export const code: string = day.monthCode();
-export const global: string = factory.chronology("persian");
-export const current: string = factory.chronology();
+// A factory is immutable: `chronology(id)` is a new factory with that default calendar.
+export const persianFactory: yuga.Factory<"chronology" | "locales" | "format"> =
+  factory.chronology("persian");
+export const persianDay: yuga.Yuga<"chronology" | "locales" | "format"> =
+  persianFactory("2024-05-15");
+export const current: yuga.Chronology = factory.chronology();
 export const options: yuga.Yuga<"chronology" | "locales" | "format"> = factory("2024-05-15", {
   chronology: "hebrew",
   zone: "UTC",

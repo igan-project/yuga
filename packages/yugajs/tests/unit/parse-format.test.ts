@@ -577,14 +577,11 @@ describe("parseFormat", () => {
     expect(yuga.parseFormat("28 maj 2024", { locale: "pl" })).toBe("D MMMM YYYY");
   });
 
-  it("should use the global locale", () => {
-    yuga.locale("fr");
-    try {
-      expect(yuga.parseFormat("15 janvier 2024")).toBe("D MMMM YYYY");
-      expect(yuga.parseFormat("15 janvier 2024", { locale: "en" })).toBe("D [janvier] YYYY");
-    } finally {
-      yuga.locale("en");
-    }
+  it("should use the factory's default locale", () => {
+    const fr = yuga.locale("fr");
+
+    expect(fr.parseFormat("15 janvier 2024")).toBe("D MMMM YYYY");
+    expect(fr.parseFormat("15 janvier 2024", { locale: "en" })).toBe("D [janvier] YYYY");
   });
 
   it("should keep the text around the date as literals", () => {
