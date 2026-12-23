@@ -19,7 +19,7 @@ import { valueOfAdd } from "./manipulate.js";
 import { coreMethods, defined, methodsOf, onFactory } from "./methods.js";
 import { dateYear, dayName, monthName } from "./date-text.js";
 import { isoYear, offsetString, pad } from "./text.js";
-import { createUtils, defaultZone, type Patch, type Settings } from "./utils.js";
+import { createUtils, defaultZone, type Settings } from "./utils.js";
 
 /**
  * The offset of an instance in seconds east of UTC, cached along with its fields.
@@ -566,21 +566,22 @@ const classes = new WeakMap<object, typeof Yuga>();
 const make = (
   Class: typeof Yuga,
   parent?: typeof Yuga,
-  changes?: Patch,
+  changes?: Settings & { k: string },
   family?: Map<string, yuga.Factory>
 ): yuga.Factory => {
   const settings: Settings = { ...(parent?.s ?? { l: "en", z: undefined }) };
 
+  // NOTE: `changes` has every setting (see `yuga.$.derive`).
   if (changes) {
-    settings.l = changes.l ?? settings.l;
-    if (changes.z !== undefined) settings.z = changes.z === null ? undefined : changes.z;
+    settings.l = changes.l;
+    settings.z = changes.z;
   }
   const $ = createUtils(settings);
   const { parse: coreParse, zone: coreZone } = $;
 
   // NOTE: The default chronology (`yuga.chronology(id)`, a locale tag with a calendar) is a setting
   // too, the addons installed again never see the parent's.
-  if (parent) $.calendar.id = changes?.k ?? parent.$.calendar.id;
+  if (parent) $.calendar.id = changes ? changes.k : parent.$.calendar.id;
 
   /**
    * The epoch of a parsable without creating an instance, `undefined` for a number, a `Date` or
@@ -700,7 +701,7 @@ const make = (
    */
   const fork = (
     installs: (readonly [Addon<never>, unknown])[],
-    patch?: Patch,
+    patch?: Settings & { k: string },
     group?: Map<string, yuga.Factory>
   ): yuga.Factory => {
     // NOTE: Every factory is a subclass of core's own class with its list installed again, the
@@ -766,7 +767,7 @@ const make = (
 
     let found = derived.get(key);
 
-    if (!found) derived.set(key, (found = fork([...Class.a], patch, derived)));
+    if (!found) derived.set(key, (found = fork([...Class.a], { l, z, k }, derived)));
 
     return found;
   };

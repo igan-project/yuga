@@ -30,16 +30,6 @@ export interface Settings {
 }
 
 /**
- * What differs in a factory made from another (`yuga.$.derive`): its locale, default time zone
- * (`null` is the system's) and chronology.
- */
-export interface Patch {
-  l?: string;
-  z?: string | null;
-  k?: string;
-}
-
-/**
  * The default time zone `yuga.tz.default(zone)` makes (`null` is the system's): a zone is kept even
  * when it is the system's, it stays put when `TZ` changes at runtime. An unknown one keeps the
  * current.
