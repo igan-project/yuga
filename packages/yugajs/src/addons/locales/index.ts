@@ -224,8 +224,8 @@ const merge = (base: yuga.Locale, partial: Partial<yuga.Locale>): yuga.Locale =>
 const dayPeriods: Record<string, string> = Object.fromEntries(
   (<[string, string][]>[
     ["AM|PM", "bg cy en-ie fr-ma he hi hi-latn kn kok kok-latn pa sd-deva sd-in ta th ur"],
-    ["a.m.|p.m.", "en-ca es-419 es-br es-bz es-cu es-mx es-us nb nl no pt-ao pt-ch pt-cv pt-gq"],
-    ["a.m.|p.m.", "pt-gw pt-lu pt-mo pt-mz pt-pt pt-st pt-tl"],
+    // NOTE: `pt-PT`'s regions (`pt-AO`, `pt-MZ`) follow it.
+    ["a.m.|p.m.", "en-ca es-419 es-br es-bz es-cu es-mx es-us nb nl no pt-pt"],
     [
       "a. m.|p. m.",
       "bs es-ar es-bo es-cl es-co es-cr es-do es-ec es-gt es-hn es-ni es-pa es-pe es-pr es-py es-sv es-uy es-ve",

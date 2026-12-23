@@ -5,7 +5,6 @@
 // day periods, the relative times, the durations, the ranges), what yuga writes without packs
 // (built out of `Intl`): a pack that isn't the locale's own changes it. Node.js only, the
 // engines are compared with the fixtures.
-import { writeFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import available from "cldr-core/availableLocales.json" with { type: "json" };
 import { engine } from "./exceptions.js";
@@ -91,12 +90,6 @@ describe.skipIf(engine !== "node")("every locale of CLDR", () => {
       found.push(...(await differences(tags.slice(at, at + chunk))));
 
     const differing = [...new Set(found.map(([, tag]) => tag))];
-
-    if (process.env["PARENT_REPORT"])
-      writeFileSync(
-        process.env["PARENT_REPORT"],
-        JSON.stringify({ tags: tags.length, count: differing.length, found })
-      );
 
     expect(
       differing.filter((tag) => !(tag in exceptions)),

@@ -58,7 +58,8 @@ const walk = (tag: string, names: string[]): void => {
  * parent of CLDR's (`en-AU`'s is `en-001`, `es-MX`'s `es-419`, `pt-AO`'s `pt-PT`, see
  * `supplemental/parentLocales.json`) continues with the parent's chain instead of its language, and
  * the chain ends in the language (of its script). The same for every engine, whatever data it has.
- * Throws for a tag `Intl.Locale` rejects.
+ * Throws for a tag `Intl.Locale` rejects (a caller of the public API has `Intl` throw for it first,
+ * or catches).
  *
  * NOTE: An extension (`-u-ca-gregory`) or a private use part (`-x-foo`) of the tag isn't in the
  * names.
@@ -71,5 +72,5 @@ export const chainOf = (tag: string): string[] => {
 
   walk(tag, names);
 
-  return names;
+  return [...new Set(names)];
 };

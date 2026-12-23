@@ -102,7 +102,7 @@ const chains = new Map<string, string[]>();
 
 /**
  * The names a locale is looked up by: its chain (`chainOf`, the tag, then CLDR's parent locales
- * down to the language) in lower case. A name `Intl` rejects (a custom locale's) is its own.
+ * down to the language) in lower case. A tag `Intl` rejects (a custom locale's) is its own name.
  */
 const names = (tag: string): string[] => {
   let found = chains.get(tag);
