@@ -50,6 +50,16 @@ export const many: Instance[][] = [
   [...rule],
   [...rule.iterate(start)],
 ];
+export const found: [yugaType.RecurrenceFind<Ids>, yugaType.RecurrenceFindAll<Ids>] = [
+  rule.findNext(start, true),
+  rule.findBetween(start, "2024-06-01", true),
+];
+export const foundBack: yugaType.RecurrenceFind<Ids> = rule.findPrevious(start);
+export const foundTypes: [Instance | null, boolean, Instance[]] = [
+  found[0].date,
+  found[1].decided,
+  found[1].dates,
+];
 export const facts: (boolean | number | string | null)[] = [
   rule.isValid(),
   rule.contains(start),
