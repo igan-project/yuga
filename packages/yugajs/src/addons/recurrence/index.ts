@@ -3217,6 +3217,13 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         }
       }
 
+      // NOTE: perf, a period of an hourly or faster rule has at most `times.length` moments (the day parts
+      // and the time parts are filters), so a position past that one (`BYSETPOS=2` of a secondly rule)
+      // is never one of a period's moments: the rule has no occurrences, as one no day matches.
+      if (f > 3 && rule.byPosition?.every((at) => mathAbs(at) > rule.times.length)) {
+        rule.maximumIterations = -1;
+      }
+
       return rule;
     };
 

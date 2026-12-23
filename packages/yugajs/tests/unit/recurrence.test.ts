@@ -7876,6 +7876,20 @@ describe("searches calculate far occurrences instead of stopping at a cap (#520)
     expect(new Date(found.dates[0]!.$e).getUTCDay()).toBe(5);
   });
 
+  it("should end a secondly rule at once whose BYSETPOS is past the one moment of a period", () => {
+    const rule = textRule("FREQ=SECONDLY;BYSECOND=5;BYSETPOS=2");
+    const nothing = { date: null, decided: true };
+
+    expect(rule.next("2024-08-23T04:18:00Z", false, decide)).toEqual(nothing);
+    expect(rule.previous("2400-02-21T06:25:00Z", false, decide)).toEqual(nothing);
+    // NOTE: A minutely rule has a set of its seconds: the second is the 20th second of each minute.
+    const minutely = textRule("FREQ=MINUTELY;BYSECOND=10,20;BYSETPOS=2");
+
+    expect(minutely.next("2024-08-23T04:18:00Z", false, decide).date?.$e).toBe(
+      Date.UTC(2024, 7, 23, 4, 18, 20)
+    );
+  });
+
   it("should find the day and the time together on a long joint cycle", () => {
     const rule = textRule(
       "FREQ=SECONDLY;INTERVAL=61;BYDAY=SA,SU;BYMONTHDAY=15,31;BYSETPOS=1;BYHOUR=2;BYMINUTE=30;BYSECOND=59,30"
