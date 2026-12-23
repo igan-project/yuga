@@ -738,12 +738,23 @@ const make = (Class: typeof Yuga, parent?: typeof Yuga, changes?: Patch): yuga.F
 
   // NOTE: Used by the setters that return a factory (`locale`, `chronology`, `tz.default`). The
   // factory itself when nothing differs.
-  $.derive = (patch) =>
-    (patch.l ?? settings.l) === settings.l &&
-    (patch.z === undefined || (patch.z ?? undefined) === settings.z) &&
-    (patch.k ?? $.calendar.id) === $.calendar.id
-      ? yuga
-      : fork([...Class.a], patch);
+  // NOTE: Once per settings (the same call gives the same factory, a factory is never changed).
+  const derived = new Map<string, yuga.Factory>();
+
+  $.derive = (patch) => {
+    const l = patch.l ?? settings.l;
+    const z = patch.z === undefined ? settings.z : (patch.z ?? undefined);
+    const k = patch.k ?? $.calendar.id;
+    const key = `${l}|${z}|${k}`;
+
+    if (l === settings.l && z === settings.z && k === $.calendar.id) return yuga;
+
+    let found = derived.get(key);
+
+    if (!found) derived.set(key, (found = fork([...Class.a], patch)));
+
+    return found;
+  };
 
   const slow = (args: yuga.WithEntry<never>[]): yuga.Factory => {
     // NOTE: perf, an addon installed already without a config (any of its dependencies are there

@@ -453,6 +453,106 @@ dayjs.tz.setDefault();
     expect(todos(output)).toHaveLength(2);
   });
 
+  test("a locale name that is not a literal is the locale-global form", () => {
+    const output = migrate(
+      code`
+import dayjs from "dayjs";
+dayjs.locale(lang);
+dayjs.locale(navigator.language);
+dayjs.locale(c ? "a" : "b");
+dayjs.locale(` +
+        "`fr-${x}`" +
+        `);
+`
+    );
+    expect(output).toContain("const yugaLocale = yuga.locale(lang);");
+    expect(output).toContain("const yugaLocale2 = yuga.locale(navigator.language);");
+    expect(output).toContain(`const yugaLocale3 = yuga.locale(c ? "a" : "b");`);
+    expect(output).not.toMatch(/^\s*yuga\.define\(/m);
+    expect(todos(output)).toHaveLength(4);
+  });
+
+  test("an inline object or a required locale is the define form", () => {
+    const output = migrate(code`
+const dayjs = require("dayjs");
+const de = require("dayjs/locale/de");
+dayjs.locale(de);
+dayjs.locale({ name: "x" });
+`);
+    expect(output).toMatch(/\[de\.name\]: de/);
+    expect(output).toMatch(/define\(/);
+    expect(output).not.toContain("yugaLocale");
+  });
+
+  test("three arguments and spreads are only flagged", () => {
+    const output = migrate(code`
+import dayjs from "dayjs";
+dayjs.locale("x", obj, true);
+dayjs.locale(...args);
+dayjs.tz.setDefault(...zones);
+`);
+    expect(output).toContain(`yuga.locale("x", obj, true);`);
+    expect(output).toContain("yuga.locale(...args);");
+    expect(output).toContain("yuga.tz.default(...zones);");
+    expect(output).not.toMatch(/^\s*yuga\.define\(/m);
+    expect(todos(output)).toHaveLength(3);
+  });
+
+  test("an unbraced body keeps the call and gets a TODO", () => {
+    const output = migrate(code`
+import dayjs from "dayjs";
+if (a) dayjs.locale("fr");
+else dayjs.tz.setDefault();
+for (;;) dayjs.tz.setDefault(undefined);
+while (a) dayjs.locale(x, y);
+l: dayjs.locale("de");
+switch (a) { case 1: dayjs.locale("it"); }
+{ dayjs.locale("es"); }
+`);
+    expect(output).toMatch(/if \(a\)\s+yuga\.locale\("fr"\);/);
+    expect(output).toMatch(/else\s+yuga\.tz\.default\(null\);/);
+    expect(output).toMatch(/for \(; ; \)\s+yuga\.tz\.default\(null\);/);
+    expect(output).toMatch(/while \(a\)\s+yuga\.locale\(x, y\);/);
+    expect(output).toMatch(/l:\s+yuga\.locale\("de"\);/);
+    expect(output).toContain(`const yugaLocale = yuga.locale("it");`);
+    expect(output).toContain(`const yugaLocale2 = yuga.locale("es");`);
+    expect(output).not.toMatch(/(if \(a\)|else|for \(; ; \)|while \(a\)|l:)\s+const/);
+  });
+
+  test("setDefault outside a statement is renamed and flagged", () => {
+    const output = migrate(code`
+import dayjs from "dayjs";
+async function f(z) {
+  await dayjs.tz.setDefault(z);
+  const run = () => dayjs.tz.setDefault(z);
+  foo(dayjs.tz.setDefault());
+  const prev = dayjs.locale("fr");
+  g(dayjs.locale(lang), dayjs.locale("x", obj));
+  return dayjs.locale();
+}
+`);
+    expect(output).toContain("await yuga.tz.default(z);");
+    expect(output).toContain("() => yuga.tz.default(z);");
+    expect(output).toContain("foo(yuga.tz.default(null));");
+    expect(output).toContain(`const prev = yuga.locale("fr");`);
+    expect(output).toContain("return yuga.locale();");
+    expect(output).not.toContain("setDefault");
+    expect(output).not.toMatch(/^\s*yuga\.define\(/m);
+    expect(todos(output)).toHaveLength(6);
+  });
+
+  test("a renamed import and a taken name", () => {
+    const output = migrate(code`
+import d from "dayjs";
+const yugaLocale = 1;
+d.locale("fr");
+d.tz.setDefault("UTC");
+`);
+    expect(output).toContain(`const yugaLocale2 = yuga.locale("fr");`);
+    expect(output).toContain(`const yugaTz = yuga.tz.default("UTC");`);
+    expect(todos(output)).toHaveLength(2);
+  });
+
   test("a locale object is kept and flagged", () => {
     const output = migrate(code`
 import dayjs from "dayjs";

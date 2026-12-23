@@ -31,8 +31,8 @@ const isLocale = (object: unknown): object is yuga.Locale =>
  * - A name with a locale object registers the object under that name.
  * - A locale object registers it under its own `name`.
  * - A name with a partial object (without `months` and `weekdays` lists and an `ordinal` function) is
- *   merged over the locale of that name by `resolve` too (`yuga.define.locale("fr", { recurrence
- *   })`). Anything else (a number, `null`, an array) registers nothing.
+ *   merged over the locale of that name by `resolve` too (`yuga.define({ locales: { fr: {
+ *   recurrence } } })`). Anything else (a number, `null`, an array) registers nothing.
  *
  * Only resolves and registers (every factory shares the registry), a factory keeps its own current
  * locale (see `yuga.locale`).

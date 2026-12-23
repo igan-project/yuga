@@ -10,10 +10,6 @@ export { registerPacks, type PackLoader, type PackMap } from "./packs.js";
 
 declare module "yugajs" {
   export namespace yuga {
-    /**
-     * What the locales addon adds to the types of a factory that has it: the locale registry, an
-     * instance's locale, and the `locale` option.
-     */
     export interface Definitions<Ids extends string = never> {
       /**
        * Locales to register for every factory, by name (lowercase, without a calendar:
@@ -33,6 +29,10 @@ declare module "yugajs" {
       >;
     }
 
+    /**
+     * What the locales addon adds to the types of a factory that has it: the locale registry, an
+     * instance's locale, and the `locale` option.
+     */
     export interface AddonKinds<Ids extends string> {
       locales: {
         Yuga: {
@@ -295,8 +295,8 @@ const periodOf = (format: Intl.DateTimeFormat, date: Date): string =>
  *
  * The names of months and weekdays (and the ones used in a date), the first day of the week, the
  * days of the new year's first week, the day period and the English ordinals come from `Intl`. A
- * name with an object merges it over the locale of that name (`yuga.locale("fr", { recurrence
- * })`).
+ * name with an object merges it over the locale of that name (`yuga.define({ locales: { fr: {
+ * recurrence } } })`).
  *
  * - Names are lowercase (`"en-GB"` is `"en-gb"`) and without a calendar (`"he-u-ca-hebrew"` is
  *   `"he"`): the calendar is the chronology of `yugajs/addons/chronology`, ignored without it.
@@ -458,7 +458,7 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
 
     factory.locale = <typeof factory.locale>(
       ((name?: string) =>
-        name ? $.derive({ l: locale(resolve, name) ?? settings.l }) : settings.l)
+        name === undefined ? settings.l : $.derive({ l: locale(resolve, name) ?? settings.l }))
     );
 
     // NOTE: Each addon's pack of the tag (the first of its chain, `fr-CA` is `fr-Latn-CA`, `fr-Latn`, `fr`, and
@@ -530,7 +530,7 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
       setPrototypeOf: () => false,
     });
 
-    Object.assign(factory, { locales: view, Ls: view });
+    Object.defineProperties(factory, { locales: { value: view }, Ls: { value: view } });
     factory.en = en;
   }
 );

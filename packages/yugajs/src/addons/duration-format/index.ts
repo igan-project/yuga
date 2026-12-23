@@ -52,7 +52,7 @@ declare module "yugajs" {
     }
 
     /**
-     * A pack of `toLocaleString`'s words, merged into a locale: `yuga.locale("de", de)`.
+     * A pack of `toLocaleString`'s words, merged into a locale: `yuga.define({ locales: { de } })`.
      */
     export interface DurationFormatPack {
       duration: DurationFormatter;
@@ -910,7 +910,7 @@ type Id = "durationFormat" | "duration" | "locales" | "setters";
  * The packs of CLDR's words (`yugajs/locale/duration/de`) make every engine print the same text.
  * They are opt-in, durations work without them: `await yuga.locale.load("de-AT")` loads the pack of
  * the language (and region) along with the packs of other addons, or import one and pass it to
- * `yuga.locale("de", pack)`.
+ * `yuga.define({ locales: { de: pack } })`.
  */
 export const durationFormat: Addon<undefined, Id> = defineAddon<undefined, Id>(
   (_, __, { duration: create }) => {

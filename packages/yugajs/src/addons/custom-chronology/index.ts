@@ -135,7 +135,7 @@ declare module "yugajs" {
 }
 
 /**
- * The calendars registered with `yuga.define.calendar`, by lowercase id, for every factory.
+ * The calendars registered with `yuga.define({ calendars })`, by lowercase id, for every factory.
  */
 const calendars = new Map<string, CustomChronology>();
 

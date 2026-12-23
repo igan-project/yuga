@@ -1059,48 +1059,95 @@ export default function transform(
         ])
       );
 
-    root.find(j.ExpressionStatement).forEach((path) => {
-      const call: Node = path.node.expression;
-      if (call.type !== "CallExpression") {
-        return;
+    // NOTE: Only these are locale OBJECTS (a default import/require of dayjs/locale/*), any other
+    // single argument is a locale name (`dayjs.locale(lang)`, `dayjs.locale(navigator.language)`).
+    const localeObjects = new Set<string>();
+    for (const path of localeImports) {
+      const first: Node | undefined = (path.node.specifiers ?? [])[0];
+      if (first?.type === "ImportDefaultSpecifier" && first.local?.name) {
+        localeObjects.add(first.local.name);
       }
+    }
+    root.find(j.VariableDeclarator).forEach((path) => {
+      const source = isRequire(path.node.init);
+      if (source !== undefined && localeSource.test(source) && path.node.id.type === "Identifier") {
+        localeObjects.add(path.node.id.name);
+      }
+    });
+    const isObject = (node: Node): boolean =>
+      node.type === "ObjectExpression" ||
+      (node.type === "Identifier" && localeObjects.has(node.name));
+    const tzMessage =
+      "tz.default(zone) returns a new factory (factories are immutable) with that default zone, the global default is gone: use the factory it returns.";
+
+    root.find(j.CallExpression).forEach((path) => {
+      const call: Node = path.node;
       const args: Node[] = call.arguments;
-      const line = path.node.loc?.start.line;
+      const stmt: Node | undefined = path.parent?.node;
+      const statement =
+        stmt?.type === "ExpressionStatement" &&
+        stmt.expression === call &&
+        Array.isArray(path.parent.parentPath?.value);
+      const line = call.loc?.start.line;
+      const spread = args.some((arg) => arg.type === "SpreadElement");
       let next: Node | undefined;
       let code = "";
       let message = "";
       if (rootCall(call.callee, "locale") && args.length > 0) {
-        if (args.length === 2 || !(isStr(args[0]) || args[0].type === "TemplateLiteral")) {
+        if (spread || args.length > 2) {
+          flag(
+            path,
+            "locale-args",
+            "yuga.locale(name) takes a name, a locale object is registered with yuga.define({ locales: { name: object } }): rewrite this call.",
+            diffs
+          );
+        } else if (args.length === 2 || isObject(args[0])) {
           const [name, object] = args.length === 2 ? args : [undefined, args[0]];
-          next = name
-            ? define(name, object, !isStr(name))
-            : define(j.memberExpression(object, j.identifier("name")), object, true);
           code = "locale-define";
           message =
             "locale registration is yuga.define({ locales }), it doesn't set a locale: use the factory yuga.locale(name) returns.";
+          if (statement) {
+            next = name
+              ? define(name, object, !isStr(name))
+              : define(j.memberExpression(object, j.identifier("name")), object, true);
+          } else {
+            flag(path, code, message, diffs);
+          }
         } else {
-          next = j.variableDeclaration("const", [
-            j.variableDeclarator(j.identifier(fresh("yugaLocale")), call),
-          ]);
           code = "locale-global";
           message =
             "yuga.locale(name) returns a new factory (factories are immutable), the global locale is gone: use the factory it returns.";
+          if (statement) {
+            next = j.variableDeclaration("const", [
+              j.variableDeclarator(j.identifier(fresh("yugaLocale")), call),
+            ]);
+          } else {
+            flag(path, code, message, diffs);
+          }
         }
       } else if (rootCall(call.callee, "tz", "setDefault")) {
         call.callee.property = j.identifier("default");
-        if (args.length === 0) {
-          args.push(j.nullLiteral());
+        if (
+          args.length === 0 ||
+          (args.length === 1 && args[0].type === "Identifier" && args[0].name === "undefined")
+        ) {
+          args.splice(0, args.length, j.nullLiteral());
         }
-        next = j.variableDeclaration("const", [
-          j.variableDeclarator(j.identifier(fresh("yugaTz")), call),
-        ]);
         code = "tz-default";
-        message =
-          "tz.default(zone) returns a new factory (factories are immutable) with that default zone, the global default is gone: use the factory it returns.";
+        message = tzMessage;
+        if (statement) {
+          next = j.variableDeclaration("const", [
+            j.variableDeclarator(j.identifier(fresh("yugaTz")), call),
+          ]);
+        } else {
+          changed = true;
+          flag(path, code, message, diffs);
+        }
       }
       if (next) {
-        next.comments = path.node.comments;
-        path.replace(next);
+        const original = path.parent;
+        next.comments = original.node.comments;
+        original.replace(next);
         changed = true;
         flagAt(next, line, code, message, diffs);
       }

@@ -36,8 +36,8 @@ declare module "yugajs" {
      * The phrases `rule.humanize()` puts together, each a whole phrase with placeholders rather
      * than single words, so a language can order them and inflect them its own way. A locale
      * supplies the ones it has in its `recurrence`, English's are used for the rest. The packs of
-     * `yugajs/locale/recurrence/*` (`import fr from "yugajs/locale/recurrence/fr";
-     * yuga.locale("fr", fr)`) hold all of them for a language.
+     * `yugajs/locale/recurrence/*` (`import fr from "yugajs/locale/recurrence/fr"; yuga.define({
+     * locales: { fr } })`) hold all of them for a language.
      *
      * Names, unit nouns and times come from the locale's `Intl` data, the placeholders hold them:
      * `{unit}` (`"2 weeks"`, `"week"` for 1), `{days}`, `{months}`, `{date}`, `{times}`...

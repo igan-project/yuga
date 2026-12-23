@@ -153,7 +153,7 @@ describe("locale", () => {
     expect(base.with(localesAddon).locale()).toBe("en");
   });
 
-  it("should keep the addons of the factory, and make a factory of its own each time", () => {
+  it("should keep the addons of the factory, and give the same factory for the same locale", () => {
     const french = yuga.locale("fr");
 
     expect(french.locale("fr")).toBe(french);
@@ -165,6 +165,15 @@ describe("locale", () => {
     expect(french.locale("en")("2024-05-15").format("dddd")).toBe("Wednesday");
     expect(french.locale("de")("2024-05-15").format("dddd")).toBe("Mittwoch");
     expect(french.with(bounds)).toBe(french.with(bounds));
+  });
+
+  it("should give the same factory for the same locale and a factory for an empty name", () => {
+    expect(yuga.locale("fr")).toBe(yuga.locale("fr"));
+    expect(yuga.locale("fr")).toBe(yuga.locale("FR"));
+    expect(yuga.locale("fr")).not.toBe(yuga.locale("de"));
+    expect(typeof yuga.locale("")).toBe("function");
+    expect(yuga.locale("")).toBe(yuga);
+    expect(yuga.tz.default("Asia/Tokyo")).toBe(yuga.tz.default("Asia/Tokyo"));
   });
 
   it("should return the same factory for an unknown locale, and for the one it has", () => {

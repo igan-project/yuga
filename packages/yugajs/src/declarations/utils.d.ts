@@ -357,7 +357,7 @@ declare module "yugajs" {
       /**
        * The epoch milliseconds of a parsable (`NaN` when invalid) without creating an instance, the
        * way `isBefore` reads its argument: an instance keeps its own, a string without an offset is
-       * read in the default time zone (`yuga.tz.setDefault`), the same as `yuga(parsable)`. Addons
+       * read in the default time zone (`yuga.tz.default`), the same as `yuga(parsable)`. Addons
        * that compare with a parsable use it (`yugajs/addons/is-between`).
        *
        * NOTE: Not a hook, core calls its own. To change how values are read see `parse` and `zone`.
