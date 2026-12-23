@@ -1302,8 +1302,8 @@ describe("duration mutation gaps", () => {
 
 describe("duration isolation between factories", () => {
   it("gives each factory its own durations, still durations to every factory", () => {
-    const first = core.with(duration);
-    const second = core.with([duration, undefined]);
+    const first = core.with([duration, <never>undefined]);
+    const second = core.with([duration, <never>undefined]);
     const made = first.duration(90_000);
 
     expect(second.isDuration(made)).toBe(true);
@@ -1323,13 +1323,13 @@ describe("duration isolation between factories", () => {
     expect("extra" in first.duration(1).add(1)).toBe(true);
     expect("extra" in first.duration(1).clone()).toBe(true);
     expect("extra" in second.duration(1)).toBe(false);
-    expect("extra" in core.with(duration).duration(1)).toBe(false);
+    expect("extra" in core.with([duration, <never>undefined]).duration(1)).toBe(false);
   });
 });
 
 describe("durations across factories", () => {
   const first = core.with(duration);
-  const second = core.with([duration, undefined]);
+  const second = core.with([duration, <never>undefined]);
 
   it("should move an instance by a duration of another factory like by its own months", () => {
     const date = second("2024-01-31T10:00:00Z", { utc: true });
@@ -1367,7 +1367,7 @@ describe("durations across factories", () => {
 
 describe("durations as data", () => {
   const first = core.with(duration);
-  const second = core.with([duration, undefined]);
+  const second = core.with([duration, <never>undefined]);
 
   it("should be cloned by structuredClone", () => {
     const value = first.duration({ months: 1, hours: 2 });
@@ -1513,7 +1513,7 @@ describe("invalid durations (#495)", () => {
   });
 
   it("Should give an invalid date for a duration of another factory that is invalid", () => {
-    const other = core.with([duration, undefined]).duration("x");
+    const other = core.with([duration, <never>undefined]).duration("x");
 
     expect(yuga("2024-01-31T10:00:00Z").add(other).isValid()).toBe(false);
   });

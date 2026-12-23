@@ -928,7 +928,7 @@ describe.runIf(node)("The calendar day in a system time zone with an offset", ()
 
 describe("business days with instances of another factory", () => {
   const first = base.with(businessDays, format);
-  const second = base.with(businessDays).with([format, undefined]);
+  const second = base.with(businessDays).with([format, <never>undefined]);
 
   it("counts the days to an instance of another factory and returns its own instances", () => {
     const friday = first("2024-05-03T10:00");

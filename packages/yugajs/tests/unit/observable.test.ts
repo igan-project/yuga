@@ -1112,7 +1112,7 @@ describe("observable isolation between factories", () => {
   it("adds observe to the rules of its own factory only", () => {
     const earlier = base.with(recurrence);
     const observed = earlier.with(observable);
-    const later = base.with(recurrence);
+    const later = base.with([recurrence, <never>undefined]);
 
     expect(typeof observed.recurrence("FREQ=DAILY").observe).toBe("function");
     expect("observe" in earlier.recurrence("FREQ=DAILY")).toBe(false);

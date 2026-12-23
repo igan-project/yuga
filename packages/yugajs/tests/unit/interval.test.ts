@@ -3208,19 +3208,19 @@ describe("interval isolation between factories", () => {
   it("adds intervals to the rules of its own factory only", () => {
     const earlier = core.with(recurrence);
     const installed = earlier.with(interval);
-    const later = core.with(recurrence);
+    const later = core.with([recurrence, <never>undefined]);
 
     expect(typeof installed.recurrence("FREQ=DAILY").intervals).toBe("function");
     expect("intervals" in earlier.recurrence("FREQ=DAILY")).toBe(false);
     expect("intervals" in later.recurrence("FREQ=DAILY")).toBe(false);
-    expect("intervals" in core.with(recurrence).recurrence("FREQ=DAILY")).toBe(false);
+    expect("intervals" in core.with([recurrence, <never>undefined]).recurrence("FREQ=DAILY")).toBe(false);
     expect("interval" in earlier).toBe(false);
   });
 });
 
 describe("interval with instances of another factory", () => {
   const first = core.with(interval);
-  const second = core.with([interval, undefined]);
+  const second = core.with([interval, <never>undefined]);
   const own = first().constructor;
   const other = second().constructor;
 
