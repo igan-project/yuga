@@ -29,8 +29,8 @@ declare module "yugajs" {
        */
       locales?: Record<
         string,
-        | LocaleInput<Weekday, 1 | 2 | 3 | 4 | 5 | 6 | 7, Ids>
-        | LocalePartial<Weekday, 1 | 2 | 3 | 4 | 5 | 6 | 7, Ids>
+        | LocaleInput<number, number, Ids>
+        | LocalePartial<number, number, Ids>
       >;
     }
 

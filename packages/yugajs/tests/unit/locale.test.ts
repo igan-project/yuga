@@ -435,6 +435,7 @@ describe("locale", () => {
       (<Record<string, unknown>>(<unknown>yuga.Ls))["en"] = {};
     }).toThrow(TypeError);
     expect(() => Object.defineProperty(view, "xx-view", { value: {} })).toThrow(TypeError);
+    expect(() => Object.setPrototypeOf(view, null)).toThrow(TypeError);
     expect(yuga.locales["en"]).toBe(english);
     expect(yuga.locales["xx-view"]).toBeUndefined();
     expect(yuga.Ls).toBe(yuga.locales);

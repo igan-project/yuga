@@ -338,7 +338,7 @@ function toLocaleString(
 ): string {
   const factory = factoryOf(this);
   const name = this.locale();
-  const build = (<{ duration?: yugaType.DurationFormatter }>(factory.locales[name] ?? {})).duration;
+  const build = (<{ duration?: yugaType.DurationFormatter }>factory.locales[name]!).duration;
   const ms = this.valueOf();
 
   // NOTE: `NaN` (the same as `humanize`) and infinite milliseconds have no parts.
@@ -370,7 +370,7 @@ function toLocaleString(
     }
   }
 
-  return (factory.locales[name] ?? factory.en).invalidDate ?? "Invalid Date";
+  return factory.locales[name]!.invalidDate ?? "Invalid Date";
 }
 
 type Settings = yugaType.DurationFormatSettings<number, string, "duration">;
