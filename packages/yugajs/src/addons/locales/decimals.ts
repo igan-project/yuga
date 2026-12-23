@@ -19,7 +19,7 @@ export const decimalsOf = (name: string, text: string): string => {
 
   return /^(fr-CH|en-ZA)(-|$)/i.test(name)
     ? text.replace(/(\d)\.(?=\d)/g, "$1,")
-    : group && intlName(name) !== name
+    : group && intlName(name).startsWith("en-") && intlName(name) !== name
       ? text.replace(/(?<=\d)[,.](?=\d)/g, (mark) => (mark === "." ? "," : group))
       : text;
 };

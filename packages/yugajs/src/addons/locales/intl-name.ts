@@ -32,8 +32,8 @@ export const useAncestor = (of: typeof ancestor): void => {
 
 /**
  * The name `Intl` formats a locale in: the name when `Intl` has data for it (the nearest CLDR
- * ancestor with data when it only has the language's, see `useAncestor`), otherwise `"en"` (rather
- * than the host's locale, what `Intl` falls back to).
+ * ancestor with data when it only has the language's, see `useAncestor`: only with the `locales`
+ * addon), otherwise `"en"` (rather than the host's locale, what `Intl` falls back to).
  */
 export const intlName = (
   name: string,

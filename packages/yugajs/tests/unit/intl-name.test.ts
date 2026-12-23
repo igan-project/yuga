@@ -4,6 +4,7 @@
 // well-formed tag) in some places and English in others.
 import { format } from "@/addons/format/index.js";
 import { decimalsOf } from "@/addons/locales/decimals.js";
+import { resetAncestors } from "@/addons/locales/ancestor.js";
 import { intlName } from "@/addons/locales/intl-name.js";
 import { hasIntlData } from "@/addons/locales/resolve.js";
 import { businessDays } from "@/addons/business-days/index.js";
@@ -132,11 +133,13 @@ const inOlder = <T>(known: string[], run: () => T): T => {
   }
 
   Intl.DateTimeFormat = <never>Older;
+  resetAncestors();
 
   try {
     return run();
   } finally {
     Intl.DateTimeFormat = original;
+    resetAncestors();
   }
 };
 
@@ -167,8 +170,17 @@ describe("intlName in an older ICU", () => {
     });
   });
 
-  it("should be the name when the engine has its data (this one)", () => {
-    expect(intlName("en-UA")).toBe("en-UA");
+  it("should be the name when the engine has its data", () => {
+    inOlder(["en", "en-ua"], () => {
+      expect(intlName("en-UA")).toBe("en-UA");
+    });
+  });
+
+  it("should be CLDR's parent of a region, and a script only for a name with one", () => {
+    inOlder(["pt", "pt-pt", "zh", "zh-hant"], () => {
+      expect(intlName("pt-FR")).toBe("pt-PT");
+      expect(intlName("zh-US")).toBe("zh-US");
+    });
   });
 
   it("should be the same text again", () => {
@@ -180,9 +192,12 @@ describe("intlName in an older ICU", () => {
 
   it("should not hold more than a few hundred names", () => {
     inOlder(engine, () => {
-      for (let index = 0; index < 600; index++) intlName(`en-x-${index.toString(36)}`);
-
       expect(intlName("en-PL")).toBe("en-150");
+      // NOTE: Names with an ancestor to find, `en-PL` is forgotten once 512 were resolved.
+      for (let index = 0; index < 600; index++) intlName(`en-PL-x-${index.toString(36)}`);
+    });
+    inOlder(["en", "en-001"], () => {
+      expect(intlName("en-PL")).toBe("en-001");
     });
   });
 });
@@ -202,7 +217,7 @@ describe("decimalsOf in an older ICU", () => {
     ["en-JP", "1,234.5"],
     ["en-GB", "1,234.5"],
   ])("should leave %s's %s as it is where the engine has its data", (name, text) => {
-    expect(decimalsOf(name, text)).toBe(text);
+    expect(inOlder(["en", name.toLowerCase()], () => decimalsOf(name, text))).toBe(text);
   });
 });
 

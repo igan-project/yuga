@@ -4,6 +4,13 @@ import { chainOf } from "../../shared/locale-chain.js";
 // (bounded, the names are the caller's).
 const ancestors = new Map<string, string>();
 
+/**
+ * Forgets the names resolved (a test's engine changes).
+ *
+ * @internal
+ */
+export const resetAncestors = (): void => ancestors.clear();
+
 const has = (tag: string): boolean =>
   new Intl.DateTimeFormat(tag).resolvedOptions().locale.toLowerCase() === tag.toLowerCase();
 
@@ -11,16 +18,24 @@ const has = (tag: string): boolean =>
  * The locale `Intl` formats a name in, when it knows it: the name's own data, or (an older ICU
  * doesn't know the region, `en-FR`) the data of its nearest CLDR ancestor (`en-150`, see `chainOf`)
  * rather than the language's (`en` is the United States'). The name keeps its extensions. The
- * language alone is no ancestor to name, `Intl` falls back to it by itself.
+ * language alone is no ancestor to name, `Intl` falls back to it by itself, and a script is one
+ * only for a name that has a script (`yue-Hant-CN`'s `yue-Hant`, not `zh-US`'s `zh-Hant`). An
+ * engine that has the data resolves the name itself and keeps it.
+ *
+ * NOTE: A region `Intl` has no data of falls back to CLDR's parent where an engine would pick the
+ * language (`pt-FR` is `pt-PT`, `es-JP` is `es-419`).
  */
 export const ancestorOf = (name: string): string => {
   let found = ancestors.get(name);
 
   if (!found) {
     const [base = name] = name.split(/-(?=[0-9a-z]-)/i);
+    const script = /-[A-Z][a-z]{3}(-|$)/.test(base);
     const own = has(base)
       ? base
-      : (chainOf(base).find((tag) => tag !== base && tag.includes("-") && has(tag)) ?? base);
+      : (chainOf(base).find(
+          (tag) => tag !== base && (script || /^[a-z]+-(\d{3}|[A-Z]{2})$/.test(tag)) && has(tag)
+        ) ?? base);
 
     if (ancestors.size > 512) ancestors.clear();
 
