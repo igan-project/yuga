@@ -171,7 +171,10 @@ export const humanize = (
         : // NOTE: WebKit's lists isolate each element (U+2068, U+2069), the others' don't, the text is
           // the same without them. A conjunction that ends with a hyphen (Hebrew's "ו-") is spaced
           // from a negative number after it, "ו--3" would read as one long dash.
-          intl((tag) => new Intl.ListFormat(tag).formatToParts(list))
+          // NOTE: Node.js has no lists for Tibetan and Rwandan (English's), Firefox's own differ.
+          intl((tag) =>
+            new Intl.ListFormat(/^(bo|rw)\b/i.test(tag) ? "en" : tag).formatToParts(list)
+          )
             .map(({ value }) => value.replace(/[\u2068\u2069]/g, ""))
             .map((value, at, all) =>
               value.endsWith("-") && /^[\u200e\u200f]?[-\u2212]/.test(String(all[at + 1]))

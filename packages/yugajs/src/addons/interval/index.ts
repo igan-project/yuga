@@ -5,7 +5,8 @@ import { duration } from "yugajs/addons/duration";
 import { format as formatAddon } from "yugajs/addons/format";
 import { intlName } from "../locales/intl-name.js";
 import { registerPacks } from "../locales/packs.js";
-import { patternText } from "./range.js";
+import { difference, keyOf, patternText } from "./range.js";
+import { hasThinSpaces } from "./thin.js";
 
 declare module "yugajs" {
   export namespace yuga {
@@ -1000,6 +1001,7 @@ class Interval {
   formatRange(options?: Intl.DateTimeFormatOptions): string {
     const factory = factoryOf(this.start);
     let format;
+    let used = options;
 
     if (!this.isValid()) return invalid;
 
@@ -1012,6 +1014,7 @@ class Interval {
     } catch {
       // NOTE: Options `Intl` doesn't take (a symbol, an unknown time zone) are the default ones, and
       // a calendar it doesn't know (`Yuga.create` takes any chronology) is the locale's own.
+      used = undefined;
       try {
         format = formatter(factory, this.start, undefined);
       } catch {
@@ -1025,8 +1028,9 @@ class Interval {
         this.start.$e,
         this.end.$e,
         factory.locales[this.start.$l]?.range,
-        /^ar(-|$)/.test(this.start.$l),
-        options
+        this.start.$l,
+        options,
+        used
       );
     } catch {
       // NOTE: ICU can't write the dates of some calendars far from now (Chinese ones past the year
@@ -1050,22 +1054,42 @@ const invalid = "Invalid Interval";
 
 /**
  * The text of a range: the one a range pack's pattern writes for the format and the dates, CLDR's
- * in every engine, else the engine's own. Arabic's no-break spaces (Apple's, CLDR's are plain) are
- * plain with or without a pack.
+ * in every engine, else the engine's own with CLDR's thin spaces around the dash (not for the
+ * options the packs don't describe, a time zone name or an era: those are the engine's). Arabic's
+ * no-break spaces (Apple's, CLDR's are plain) are plain with or without a pack.
  */
 const write = (
   format: Intl.DateTimeFormat,
   start: number,
   end: number,
   patterns: yugaType.RangeRules | undefined,
-  arabic: boolean,
-  options: Intl.DateTimeFormatOptions | undefined
+  locale: string,
+  options: Intl.DateTimeFormatOptions | undefined,
+  used: Intl.DateTimeFormatOptions | undefined
 ): string => {
-  const text =
-    (patterns && patternText(format, start, end, patterns, options)) ??
-    format.formatRange(start, end);
+  let text = patterns && patternText(format, start, end, patterns, options);
 
-  return arabic ? text.replaceAll("\u00A0", " ") : text;
+  if (text === undefined) {
+    text = format.formatRange(start, end);
+
+    const resolved = format.resolvedOptions();
+    const key = keyOf(resolved, used);
+
+    // NOTE: The locale of the instance, or the one `Intl` resolved it to (a custom locale is English).
+    if (
+      key &&
+      [locale, resolved.locale.toLowerCase().replace(/-u-.*/, "")].some((tag) =>
+        hasThinSpaces(
+          tag,
+          key,
+          difference(resolved.timeZone, patterns?.["c"] ?? resolved.calendar, start, end)
+        )
+      )
+    )
+      text = text.replaceAll(" – ", "\u2009–\u2009");
+  }
+
+  return /^ar(-|$)/.test(locale) ? text.replaceAll("\u00A0", " ") : text;
 };
 
 /**

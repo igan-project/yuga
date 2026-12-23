@@ -1370,6 +1370,20 @@ describe("toLocaleString in CLDR's words", () => {
     }
   });
 
+  it("Should write the colon between the numbers of Urdu's digital style in every engine", () => {
+    const own = core.with(localesAddon, durationFormat);
+
+    own.locale("ur-IN", { duration: build({}) });
+
+    try {
+      expect(
+        own.duration({ hours: 1, minutes: 30 }).locale("ur-IN").toLocaleString({ style: "digital" })
+      ).toBe("\u06f1:\u06f3\u06f0:\u06f0\u06f0");
+    } finally {
+      delete own.locales["ur-IN"];
+    }
+  });
+
   it("Should write the word of the plural `other` for a plural a pack doesn't have", () => {
     const own = core.with(localesAddon, durationFormat);
 

@@ -325,10 +325,12 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
           meridiem: (hour, _minute, isLowercase) => {
             // NOTE: Apple's data (Safari on macOS) has other day periods than CLDR's for these
             // languages (Hebrew's "לפ׳", Hindi's and Urdu's "सुबह" and "صبح", no dots in Dutch,
-            // Norwegian and Greek, Pashto's "AM" and "PM"), they are the CLDR ones everywhere.
+            // Norwegian and Greek, Pashto's "AM" and "PM"), they are the CLDR ones everywhere. So
+            // are Irish English's "am" and "pm" (Chromium's data has dots).
             const lang = name.split("-")[0]!;
             const period = (periods ??=
-              /^(he|hi|ur)$/.test(lang) || /^(bg|cy|kn|kok(-latn)?|pa|ta(-lk)?|th)$/.test(name)
+              /^(he|hi|ur)$/.test(lang) ||
+              /^(bg|cy|en-ie|kn|kok(-latn)?|pa|ta(-lk)?|th)$/i.test(name)
                 ? ["AM", "PM"]
                 : dayPeriods[name]
                   ? dayPeriods[name].split("|")

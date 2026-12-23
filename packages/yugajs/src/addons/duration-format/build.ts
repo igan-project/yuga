@@ -44,7 +44,9 @@ const cldrText = (
         if (last) last.text += value;
         else sign = value;
       } else if (last && numeric(last.unit) && numeric(parts[index + 1]?.unit)) {
-        last.text += value;
+        // NOTE: Firefox writes the Arabic decimal separator between the numbers of the Urdu (India)
+        // digital style, CLDR's is the colon.
+        last.text += value.replace("\u066b", ":");
         joined = true;
       } else separators.push(value);
     } else {
