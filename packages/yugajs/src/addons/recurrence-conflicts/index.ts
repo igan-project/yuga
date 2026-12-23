@@ -117,12 +117,13 @@ declare module "yugajs" {
            * and merging them, up to the safety caps.
            *
            * `decided` is `false` when a calculation stopped at its work cap, or a generation at the
-           * safety caps (`maximumOccurrences`, or the end of the rule's search at
-           * `maximumIterations`) before it reached the end of both rules, e.g. two generated rules
-           * without an end that never meet: then `conflict` is `false` and `at` is `null`, the
-           * rules may still conflict later. A calculation ignores the safety caps of the rules (it
-           * can find a conflict later than `all()` would reach). It is also `false` for an invalid
-           * rule, or an argument that isn't a rule.
+           * safety caps (`maximumOccurrences`, or the end of the search of a rule in a calendar
+           * other than the Gregorian one at `maximumIterations` or `maximumCandidates`, or of any
+           * rule at a cap that is set) before it reached the end of both rules, e.g. two generated
+           * rules without an end that never meet: then `conflict` is `false` and `at` is `null`,
+           * the rules may still conflict later. A calculation ignores the safety caps of the rules
+           * (it can find a conflict later than `all()` would reach). It is also `false` for an
+           * invalid rule, or an argument that isn't a rule.
            *
            * @returns `at` is the first shared instant, or the start of the first overlap (the later
            *   start of the two windows), `null` without a conflict.
