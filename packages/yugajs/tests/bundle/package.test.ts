@@ -161,7 +161,7 @@ describe("Exports", () => {
 
   it("should build a pack of the source for each language and no other", () => {
     expect(packs).toHaveLength(99);
-    // NOTE: `yuga.locale.load` and `import(`yugajs/locale/recurrence/${new Intl.Locale(tag).baseName}`)` find a pack
+    // NOTE: `yuga.locale(tag)` and `import(`yugajs/locale/recurrence/${new Intl.Locale(tag).baseName}`)` find a pack
     // by the canonical tag.
     for (const tag of packs) expect(new Intl.Locale(tag).baseName).toBe(tag);
     for (const tag of rangePacks) expect(new Intl.Locale(tag).baseName).toBe(tag);

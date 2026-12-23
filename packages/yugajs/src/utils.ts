@@ -22,11 +22,14 @@ import { valueOfAdd } from "./manipulate.js";
 /**
  * The settings of a factory, copied from its parent when it's made and never changed after that:
  * the locale new instances use (`l`) and the time zone of those that don't set one (`z`,
- * `undefined` is the system's).
+ * `undefined` is the system's), and the packs loaded for them (`p` is the layer of locales the
+ * packs of the locales addon were merged into, `i` names them, see `yuga.$.derive`).
  */
 export interface Settings {
   l: string;
   z: string | undefined;
+  p?: object;
+  i?: string;
 }
 
 /**

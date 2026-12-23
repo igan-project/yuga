@@ -1567,9 +1567,12 @@ describe("Range packs", () => {
     it(`should write ${tag}'s ${style} range of ${pair} as CLDR does with the pack of its parent locale`, async () => {
       const [start, end] = pairs[pair]!;
 
-      await yuga.locale.load(tag);
+      const loaded = await yuga.locale(tag);
+
       expect(
-        spaces(yuga.interval(yuga.utc(start), yuga.utc(end)).locale(tag).formatRange(styles[style]))
+        spaces(
+          loaded.interval(loaded.utc(start), loaded.utc(end)).locale(tag).formatRange(styles[style])
+        )
       ).toBe(spaces(text));
     });
 
@@ -1834,15 +1837,17 @@ describe("Range packs", () => {
   });
 
   it("should load the pack of the tag itself, its language's when it has none", async () => {
-    await yuga.locale.load("en-GB");
-    await yuga.locale.load("zh-TW");
+    const loaded = await yuga.locale("en-GB", { preload: ["zh-TW"] });
 
-    const gb = yuga.interval(yuga.utc("2024-05-15T10:00:00Z"), yuga.utc("2024-05-17T12:00:00Z"));
+    const gb = loaded.interval(
+      loaded.utc("2024-05-15T10:00:00Z"),
+      loaded.utc("2024-05-17T12:00:00Z")
+    );
 
-    expect(yuga.locales["en-gb"]?.range).toEqual(
+    expect(loaded.locales["en-gb"]?.range).toEqual(
       (await import("@/locale/range/en-GB.js")).default.range
     );
-    expect(yuga.locales["zh-tw"]?.range).toEqual(
+    expect(loaded.locales["zh-tw"]?.range).toEqual(
       (await import("@/locale/range/zh-Hant.js")).default.range
     );
     expect(
@@ -1851,10 +1856,12 @@ describe("Range packs", () => {
   });
 
   it("should load Arabic's own pack for `ar`, not Egyptian Arabic's", async () => {
-    await yuga.locale.load("ar");
+    const loaded = await yuga.locale("ar");
 
-    expect(yuga.locales["ar"]?.range).toEqual((await import("@/locale/range/ar.js")).default.range);
-    expect(yuga.locales["ar"]?.range).not.toEqual(
+    expect(loaded.locales["ar"]?.range).toEqual(
+      (await import("@/locale/range/ar.js")).default.range
+    );
+    expect(loaded.locales["ar"]?.range).not.toEqual(
       (await import("@/locale/range/ar-EG.js")).default.range
     );
   });

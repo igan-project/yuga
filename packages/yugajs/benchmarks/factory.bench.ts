@@ -69,7 +69,8 @@ describe("Factory", () => {
     })
   );
 
-  // NOTE: Factories are immutable, so each of these makes a new one (its own class and hooks).
+  // NOTE: Factories are immutable, so each of these makes a new one (its own class and hooks), the
+  // factory's `locale` is async now (it loads the packs, none here), the call is what's timed.
   // The others have no equal: Day.js and Moment.js change their one global in place.
   test(
     "locale (a new factory) (×100)",

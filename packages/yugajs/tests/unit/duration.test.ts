@@ -612,8 +612,8 @@ describe("duration locale and clone", () => {
     expect(yd({ minutes: 90 }).clone().hours()).toBe(1);
   });
 
-  it("Should keep the factory's locale for its durations", () => {
-    const german = yuga.locale("de");
+  it("Should keep the factory's locale for its durations", async () => {
+    const german = await yuga.locale("de");
 
     expect(german.duration(1).locale()).toBe("de");
     expect(yuga.duration(1).locale()).toBe("en");
@@ -1543,10 +1543,10 @@ describe("word packs of relative words in humanize (#444)", () => {
   it.skipIf(Intl.RelativeTimeFormat.supportedLocalesOf("nn").length === 0)(
     "should write CLDR's words of Nynorsk's days",
     async () => {
-      await yuga.locale.load("nn");
+      const nn = await yuga.locale("nn");
 
-      expect(yuga.duration("P3D").locale("nn").humanize(true)).toBe("om 3 døgn");
-      expect(yuga.duration("P3D").locale("nn").humanize()).toBe("3 døgn");
+      expect(nn.duration("P3D").locale("nn").humanize(true)).toBe("om 3 døgn");
+      expect(nn.duration("P3D").locale("nn").humanize()).toBe("3 døgn");
     }
   );
   // cspell:enable

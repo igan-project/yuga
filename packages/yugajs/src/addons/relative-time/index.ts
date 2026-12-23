@@ -72,7 +72,7 @@ declare module "yugajs" {
 const wordsOf = (
   from: yuga.Yuga,
   to: yuga.Yuga,
-  locale: string,
+  locale: yuga.Locale | undefined,
   withoutSuffix: boolean | RelativeTimeOptions | undefined,
   options: RelativeTimeConfig
 ): string => {
@@ -121,18 +121,22 @@ export const relativeTime: Addon<RelativeTimeConfig | undefined, "relativeTime" 
       // conversion.
       const now = (instance: yuga.Yuga): yuga.Yuga =>
         Class.create(Date.now(), instance.$z, instance.$l, instance.$k);
+      // NOTE: The locale of the instance in this factory (its packs), English when the factory has
+      // no locales addon.
+      const localeOf = (instance: yuga.Yuga): yuga.Locale | undefined =>
+        (<{ localeOf?: (that: yuga.Yuga) => yuga.Locale }>factory.$).localeOf?.(instance);
       const prototype = <yuga.Mutable<"relativeTime">>Class.prototype;
       prototype.fromNow = function (withoutSuffix) {
-        return wordsOf(this, now(this), this.$l, withoutSuffix, wordsOptions(factory));
+        return wordsOf(this, now(this), localeOf(this), withoutSuffix, wordsOptions(factory));
       };
       prototype.from = function (date, withoutSuffix) {
-        return wordsOf(this, factory(date), this.$l, withoutSuffix, wordsOptions(factory));
+        return wordsOf(this, factory(date), localeOf(this), withoutSuffix, wordsOptions(factory));
       };
       prototype.toNow = function (withoutSuffix) {
-        return wordsOf(now(this), this, this.$l, withoutSuffix, wordsOptions(factory));
+        return wordsOf(now(this), this, localeOf(this), withoutSuffix, wordsOptions(factory));
       };
       prototype.to = function (date, withoutSuffix) {
-        return wordsOf(factory(date), this, this.$l, withoutSuffix, wordsOptions(factory));
+        return wordsOf(factory(date), this, localeOf(this), withoutSuffix, wordsOptions(factory));
       };
     },
     [diff]

@@ -613,21 +613,21 @@ const humanized = function (
         count === 1 ? key : key + key,
         count,
         ms > 0,
-        this.$locale,
+        this.$f.locales?.[this.$locale],
         !suffix,
         numeric,
         wordsOptions(this.$f)
       );
     }
 
-    return unitWords("s", 0, ms > 0, this.$locale, !suffix, numeric, wordsOptions(this.$f));
+    return unitWords("s", 0, ms > 0, this.$f.locales?.[this.$locale], !suffix, numeric, wordsOptions(this.$f));
   }
 
   // NOTE: perf, the duration is the difference, fixed lengths need no instances. The thresholds
   // are `relativeTime`'s.
   return relativeWords(
     (unit) => ms / lengthOf(unit, this.$f),
-    this.$locale,
+    this.$f.locales?.[this.$locale],
     !suffix,
     numeric ? { numeric } : undefined,
     wordsOptions(this.$f)

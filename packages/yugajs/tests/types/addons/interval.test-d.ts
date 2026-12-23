@@ -222,13 +222,13 @@ test("addons/interval types, the quarter is a core unit", () => {
 });
 
 // A range pack (`yugajs/locale/range/en`) is a partial locale with the text CLDR has for a range, registered
-// under the language's name or loaded by `yuga.locale.load`.
+// under the language's name or loaded by `yuga.locale(tag)`.
 test("addons/interval types, range packs", () => {
   const withLocales = base.with(interval, locales);
 
   expectTypeOf(en).toEqualTypeOf<yugaType.RangePack>();
   expectTypeOf(en.range).toEqualTypeOf<yugaType.RangeRules>();
   expectTypeOf(withLocales.define).toBeCallableWith({ locales: { en } });
-  expectTypeOf(withLocales.locale.load("en-GB")).toEqualTypeOf<Promise<void>>();
+  expectTypeOf(withLocales.locale("en-GB")).toEqualTypeOf<Promise<typeof withLocales>>();
   expectTypeOf(withLocales.en.range).toEqualTypeOf<yugaType.RangeRules | undefined>();
 });

@@ -12,7 +12,8 @@ const ancestors = new Map<string, string>();
 export const resetAncestors = (): void => ancestors.clear();
 
 const has = (tag: string): boolean =>
-  new Intl.DateTimeFormat(tag).resolvedOptions().locale.toLowerCase() === tag.toLowerCase();
+  new Intl.DateTimeFormat(tag).resolvedOptions().locale.toLowerCase() ===
+  tag.toLowerCase();
 
 /**
  * The locale `Intl` formats a name in, when it knows it: the name's own data, or (an older ICU
@@ -34,7 +35,10 @@ export const ancestorOf = (name: string): string => {
     const own = has(base)
       ? base
       : (chainOf(base).find(
-          (tag) => tag !== base && (script || /^[a-z]+-(\d{3}|[A-Z]{2})$/.test(tag)) && has(tag)
+          (tag) =>
+            tag !== base &&
+            (script || /^[a-z]+-(\d{3}|[A-Z]{2})$/.test(tag)) &&
+            has(tag),
         ) ?? base);
 
     if (ancestors.size > 512) ancestors.clear();

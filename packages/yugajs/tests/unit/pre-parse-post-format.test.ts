@@ -57,8 +57,8 @@ describe("preParsePostFormat", () => {
     expect(yuga(1715767200000).locale("xx").valueOf()).toBe(1715767200000);
   });
 
-  it("should use the factory's default locale to parse", () => {
-    const xx = yuga.locale("xx");
+  it("should use the factory's default locale to parse", async () => {
+    const xx = await yuga.locale("xx");
 
     expect(xx("٢٠٢٤-٠٥-١٥").valueOf()).toBe(new Date(2024, 4, 15).getTime());
   });

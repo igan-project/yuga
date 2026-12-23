@@ -3026,15 +3026,15 @@ describe("recurrence in another chronology", () => {
   // NOTE: RFC 5545's calendar is the ISO one: a factory with another chronology
   // (`yugajs/addons/chronology`) read the periods of a rule in Persian years and months against its
   // ISO start.
-  it.each([() => yuga.chronology("persian"), () => yuga.locale("fa-u-ca-persian")])(
+  it.each([async () => yuga.chronology("persian"), () => yuga.locale("fa-u-ca-persian")])(
     "should expand the ISO periods with another factory chronology (%#)",
-    (make) => {
+    async (make) => {
       const expected = monthlyFrom().all().map(String);
       const between = monthlyFrom()
         .between(yuga.utc("2024-03-01"), yuga.utc("2024-12-31"))
         .map(String);
       const after = String(monthlyFrom().next(yuga.utc("2024-04-01")));
-      const other = make();
+      const other = await make();
 
       expect(monthlyFrom(other).all().map(String)).toEqual(expected);
       expect(
@@ -6954,27 +6954,21 @@ describe("humanize in the language packs (#491)", () => {
       });
     }
 
-    it("should give the pack of a language to a tag after locale.load, its chunk imported", async () => {
-      const own = packed;
+    it("should give the pack of a language to a tag of the factory locale makes, its chunk imported", async () => {
+      expect(readPackRule(rule, "fr-CA")).toContain(" · ");
+
+      // NOTE: Traditional Chinese for Taiwan, English and a language with no pack load nothing.
+      const own = await packed.locale("fr-CA", { preload: ["zh-TW", "en-GB", "fo"] });
       const read = (tag: string) => readPackRule(rule, tag, own);
 
-      try {
-        expect(read("fr-CA")).toContain(" · ");
-        await own.locale.load("fr-CA");
-        expect(read("fr-CA")).toBe("toutes les 2 semaines le lundi et mercredi 3 fois");
-        expect(read("fr")).toBe(read("fr-CA"));
-        // NOTE: Traditional Chinese for Taiwan, English and a language with no pack load nothing.
-        await own.locale.load("zh-TW");
-        await own.locale.load("en-GB");
-        await own.locale.load("fo");
-        expect(read("zh-TW")).not.toContain(" · ");
-        expect(read("zh-TW")).toBe(read("zh-Hant"));
-        expect(read("en-GB")).toBe("every 2 weeks on Monday and Wednesday for 3 times");
-        expect(read("fo") === read("en") || read("fo").includes(" · ")).toBe(true);
-      } finally {
-        for (const name of ["fr-ca", "fr", "zh-tw", "zh-hant", "en-gb", "fo"])
-          delete registry[name];
-      }
+      expect(read("fr-CA")).toBe("toutes les 2 semaines le lundi et mercredi 3 fois");
+      expect(read("fr")).toBe(read("fr-CA"));
+      expect(read("zh-TW")).not.toContain(" · ");
+      expect(read("zh-TW")).toBe(read("zh-Hant"));
+      expect(read("en-GB")).toBe("every 2 weeks on Monday and Wednesday for 3 times");
+      expect(read("fo") === read("en") || read("fo").includes(" · ")).toBe(true);
+      // NOTE: The packs belong to the factory, the plain one still writes the engine's text.
+      expect(readPackRule(rule, "fr-CA")).toContain(" · ");
     });
 
     it("should change only the locale of a pack that is loaded", async () => {

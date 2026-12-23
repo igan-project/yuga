@@ -218,8 +218,8 @@ describe("localized formats in other locales", () => {
     }
   );
 
-  it("should use the locale of the instance and the one of the factory", () => {
-    const german = yuga.locale("de");
+  it("should use the locale of the instance and the one of the factory", async () => {
+    const german = await yuga.locale("de");
 
     expect(german(dates[0]).format("L")).toBe("15.05.2024");
     expect(yuga(dates[0]).format("L")).toBe("05/15/2024");

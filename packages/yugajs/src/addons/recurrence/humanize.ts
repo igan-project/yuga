@@ -1,6 +1,6 @@
 import { type yuga as yugaType } from "yugajs";
 import { intlName } from "../locales/intl-name.js";
-import { en, locales } from "../locales/registry.js";
+import { en } from "../locales/registry.js";
 import { templateFor } from "../../shared/localized-format.js";
 import { unitWords } from "../../shared/relative-words.js";
 import { type Calendar } from "./calendar.js";
@@ -113,7 +113,10 @@ export const humanize = (
   const { frequency, interval, count, until, byMonth, byWeekNumber, byYearDay, byMonthDay, byDay } =
     rule;
   const { byHour, byMinute, bySecond, byPosition, weekStart, dates, except, start, allDay } = rule;
-  const locale = <yugaType.Locale<"recurrence">>locales[start.$l]!;
+  // NOTE: The locale in the factory of the rule (its packs), `en` for a name nothing registered.
+  const locale = <yugaType.Locale<"recurrence">>(
+    ((<yugaType.YugaClass<"locales">>start.constructor).f.locales[start.$l] ?? en)
+  );
   // NOTE: Each phrase the locale has falls back to English's on its own.
   // NOTE: A locale that isn't English and has no `every` has no phrases: the ones of `Intl` only.
   const terse = !/^en\b/i.test(locale.name) && !locale.recurrence?.every;
@@ -220,7 +223,7 @@ export const humanize = (
   const unitOf = (key: string, n: number) => {
     // NOTE: The words of a count (`"2 weeks"`) without it for 1 (`"week"`), the unit alone. Day.js's
     // strings (and English's) have no weeks, English's are used for them.
-    const text = unitWords(key + key, n, true, locale.name, true, "always");
+    const text = unitWords(key + key, n, true, locale, true, "always");
     const phrase = /undefined/.test(text) ? `${n} week${n === 1 ? "" : "s"}` : text;
 
     return n === 1 ? phrase.replace(/\s*\p{Nd}+\s*/u, " ").trim() : phrase;

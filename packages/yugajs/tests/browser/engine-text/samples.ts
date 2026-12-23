@@ -14,7 +14,7 @@ import { relativeTime } from "@/addons/relative-time/index.js";
 import { yuga as core } from "@/index.js";
 import { chainOf } from "@/shared/locale-chain.js";
 
-const yuga = core.with(
+const base = core.with(
   format,
   advancedFormat,
   localizedFormat,
@@ -25,6 +25,9 @@ const yuga = core.with(
   interval,
   recurrence
 );
+
+// NOTE: The factory with the packs of the loaded tags (packs belong to the factory, see `load`).
+let yuga = base;
 
 export const apis = [
   "format",
@@ -93,9 +96,13 @@ export const locales: string[] = [
 ].toSorted();
 
 /**
- * Loads the packs of a tag, so its texts are CLDR's in every engine.
+ * Loads the packs of the tags into the factory the grid samples, so their texts are CLDR's in every engine.
  */
-export const load = (tag: string): Promise<void> => yuga.locale.load(tag);
+export const load = async (...tags: string[]): Promise<void> => {
+  const [first = "en", ...rest] = tags;
+
+  yuga = await base.locale(first, { preload: rest });
+};
 
 // NOTE: A text that throws is a text too (the no-throw policy makes it a bug), kept in the grid
 // so the comparison names it.

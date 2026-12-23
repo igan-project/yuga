@@ -1409,8 +1409,8 @@ const wire = (rule: object, factory: Factory): void => {
  */
 export const interval: Addon<undefined, Id> = defineAddon<undefined, Id>(
   (_, __, yuga) => {
-    // NOTE: The range packs of the languages, loaded by `yuga.locale.load(tag)`.
-    registerPacks("range", () => import("./packs.js"));
+    // NOTE: The range packs of the languages, loaded by `yuga.locale(tag)`.
+    registerPacks(yuga, "range", () => import("./packs.js"));
     yuga.interval = Object.assign(
       (
         start: yugaType.Parsable<Id> | yugaType.IntervalObject<Id>,

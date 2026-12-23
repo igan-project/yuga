@@ -1,6 +1,6 @@
 // NOTE: Makes `src/shared/parent-locales.ts`, CLDR's parent locales (`supplemental/parentLocales.json` of
 // `cldr-core`, the version of the CLDR in Node.js) that aren't a truncation of the locale: `en-AU` is
-// `en-001`'s child, not `en`'s (`yuga.locale.load` and the range packs follow the chain, see
+// `en-001`'s child, not `en`'s (`yuga.locale(tag)` and the range packs follow the chain, see
 // `src/shared/locale-chain.ts`).
 //
 //   pnpm parent-locales:update   writes the file, leaves `git diff` empty when the data is the same

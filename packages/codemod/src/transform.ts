@@ -1077,6 +1077,20 @@ export default function transform(
     const isObject = (node: Node): boolean =>
       node.type === "ObjectExpression" ||
       (node.type === "Identifier" && localeObjects.has(node.name));
+    // NOTE: `yuga.locale(tag)` is async, an `await` is only valid in an async function, or at the top
+    // level of a module (a file with `import` or `export`).
+    const isModule =
+      root.find(j.ImportDeclaration).size() > 0 ||
+      root.find(j.ExportNamedDeclaration).size() > 0 ||
+      root.find(j.ExportDefaultDeclaration).size() > 0;
+    const canAwait = (path: Path): boolean => {
+      for (let up: Path | null = path.parent; up; up = up.parent) {
+        const type: string = up.node?.type ?? "";
+        if (/Function|Method/.test(type)) return up.node.async === true;
+      }
+      return isModule;
+    };
+    const done = new Set<Node>();
     const tzMessage =
       "tz.default(zone) returns a new factory (factories are immutable) with that default zone, the global default is gone: use the factory it returns.";
 
@@ -1091,9 +1105,50 @@ export default function transform(
       const line = call.loc?.start.line;
       const spread = args.some((arg) => arg.type === "SpreadElement");
       let next: Node | undefined;
+      let anchor: Path | undefined;
       let code = "";
       let message = "";
-      if (rootCall(call.callee, "locale") && args.length > 0) {
+      if (done.has(call)) return;
+      if (rootCall(call.callee, "locale", "load")) {
+        // NOTE: `yuga.locale.load(tag)` is gone: `yuga.locale(tag)` loads the packs into the factory
+        // it returns. A load followed by the setter of the same tag is one call. Never throws on
+        // another shape, the call stays with a TODO.
+        const awaited = path.parent?.node.type === "AwaitExpression";
+        const holder = awaited ? path.parent.parent : path.parent;
+        const list: Node[] | undefined = holder?.parentPath?.value;
+        const own: Node | undefined = holder?.node;
+        const at = Array.isArray(list) && own ? list.indexOf(own) : -1;
+        code = "locale-load";
+        message =
+          "yuga.locale.load(tag) is gone: await yuga.locale(tag) returns the factory that has the packs, use it.";
+        if (
+          args.length === 1 &&
+          !spread &&
+          own?.type === "ExpressionStatement" &&
+          at >= 0 &&
+          canAwait(path)
+        ) {
+          const following: Node | undefined = (list as Node[])[at + 1];
+          const setter: Node | undefined =
+            following?.type === "ExpressionStatement" ? following.expression : undefined;
+          if (
+            setter?.type === "CallExpression" &&
+            rootCall(setter.callee, "locale") &&
+            setter.arguments.length === 1 &&
+            j(setter.arguments[0]).toSource() === j(args[0]).toSource()
+          ) {
+            done.add(setter);
+            (list as Node[]).splice(at + 1, 1);
+          }
+          call.callee = member(root$, "locale");
+          next = j.variableDeclaration("const", [
+            j.variableDeclarator(j.identifier(fresh("yugaLocale")), j.awaitExpression(call)),
+          ]);
+          anchor = awaited ? path.parent : path;
+        } else {
+          flag(path, code, message, diffs);
+        }
+      } else if (rootCall(call.callee, "locale") && args.length > 0) {
         if (spread || args.length > 2) {
           flag(
             path,
@@ -1117,12 +1172,17 @@ export default function transform(
           code = "locale-global";
           message =
             "yuga.locale(name) returns a new factory (factories are immutable), the global locale is gone: use the factory it returns.";
-          if (statement) {
+          if (statement && canAwait(path)) {
             next = j.variableDeclaration("const", [
-              j.variableDeclarator(j.identifier(fresh("yugaLocale")), call),
+              j.variableDeclarator(j.identifier(fresh("yugaLocale")), j.awaitExpression(call)),
             ]);
           } else {
-            flag(path, code, message, diffs);
+            flag(
+              path,
+              code,
+              `${message} It is async now: await it (in an async function or at the top level of a module).`,
+              diffs
+            );
           }
         }
       } else if (rootCall(call.callee, "tz", "setDefault")) {
@@ -1145,7 +1205,7 @@ export default function transform(
         }
       }
       if (next) {
-        const original = path.parent;
+        const original = (anchor ?? path).parent;
         next.comments = original.node.comments;
         original.replace(next);
         changed = true;

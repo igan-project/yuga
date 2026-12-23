@@ -123,9 +123,9 @@ describe("en", () => {
 
 describe("locale", () => {
   it("should be English for an instance whose locale is no longer registered", () => {
-    const instance = yuga("2024-05-15T10:00:00Z")
-      .utc()
-      .locale({ ...en, name: "zz-gone", weekStart: 1 });
+    yuga.define({ locales: { "zz-gone": <never>{ ...en, name: "zz-gone", weekStart: 1 } } });
+
+    const instance = yuga("2024-05-15T10:00:00Z").utc().locale("zz-gone");
 
     expect(instance.startOf("week").date()).toBe(13);
 
@@ -139,9 +139,9 @@ describe("locale", () => {
     expect(yuga.locale()).toBe("en");
   });
 
-  it("should make a new factory for another locale, the factory it is called on stays as it is", () => {
+  it("should make a new factory for another locale, the factory it is called on stays as it is", async () => {
     const other = base.with(localesAddon, formatAddon, customParseFormat);
-    const french = yuga.locale("fr");
+    const french = await yuga.locale("fr");
 
     expect(french).not.toBe(yuga);
     expect(french.locale()).toBe("fr");
@@ -153,56 +153,61 @@ describe("locale", () => {
     expect(base.with(localesAddon).locale()).toBe("en");
   });
 
-  it("should keep the addons of the factory, and give the same factory for the same locale", () => {
-    const french = yuga.locale("fr");
+  it("should keep the addons of the factory, and give the same factory for the same locale", async () => {
+    const french = await yuga.locale("fr");
+    const german = await french.locale("de");
 
-    expect(french.locale("fr")).toBe(french);
-    expect(french.locale("FR")).toBe(french);
-    expect(french.locale("de")).not.toBe(french);
-    expect(french.locale("de").locale()).toBe("de");
-    expect(french.locale("de").locale("fr")).toBe(french);
-    expect(french.locale("en").locale()).toBe("en");
-    expect(french.locale("en")("2024-05-15").format("dddd")).toBe("Wednesday");
-    expect(french.locale("de")("2024-05-15").format("dddd")).toBe("Mittwoch");
+    expect(await french.locale("fr")).toBe(french);
+    expect(await french.locale("FR")).toBe(french);
+    expect(german).not.toBe(french);
+    expect(german.locale()).toBe("de");
+    // NOTE: The factory keeps the packs of both, the locale is the last asked.
+    expect((await german.locale("fr")).locale()).toBe("fr");
+    expect((await german.locale("fr")).locales["de"]).toBe(german.locales["de"]);
+    expect((await french.locale("en")).locale()).toBe("en");
+    expect((await french.locale("en"))("2024-05-15").format("dddd")).toBe("Wednesday");
+    expect(german("2024-05-15").format("dddd")).toBe("Mittwoch");
     expect(french.with(bounds)).toBe(french.with(bounds));
   });
 
-  it("should give the same factory for the same locale and a factory for an empty name", () => {
-    expect(yuga.locale("fr")).toBe(yuga.locale("fr"));
-    expect(yuga.locale("fr")).toBe(yuga.locale("FR"));
-    expect(yuga.locale("fr")).not.toBe(yuga.locale("de"));
-    expect(yuga.locale("fr").locale("en")).toBe(yuga);
-    expect(yuga.locale("fr").tz.default("UTC")).toBe(yuga.tz.default("UTC").locale("fr"));
-    expect(typeof yuga.locale("")).toBe("function");
-    expect(yuga.locale("")).toBe(yuga);
+  it("should give the same factory for the same locale and a factory for an empty name", async () => {
+    expect(await yuga.locale("fr")).toBe(await yuga.locale("fr"));
+    expect(await yuga.locale("fr")).toBe(await yuga.locale("FR"));
+    expect(await yuga.locale("fr")).not.toBe(await yuga.locale("de"));
+    expect((await (await yuga.locale("fr")).locale("en")).locale()).toBe("en");
+    expect((await yuga.locale("fr")).tz.default("UTC").locale()).toBe("fr");
+    expect(typeof (await yuga.locale(""))).toBe("function");
+    expect(await yuga.locale("")).toBe(yuga);
     expect(yuga.tz.default("Asia/Tokyo")).toBe(yuga.tz.default("Asia/Tokyo"));
   });
 
-  it("should return the same factory for an unknown locale, and for the one it has", () => {
-    expect(yuga.locale("en")).toBe(yuga);
-    expect(yuga.locale("EN")).toBe(yuga);
-    expect(yuga.locale("xx-unknown-tag-!")).toBe(yuga);
-    expect(yuga.locale(<never>5)).toBe(yuga);
-    expect(yuga.locale(<never>{ name: "fr" })).toBe(yuga);
-    expect(yuga.locale(<never>["fr"])).toBe(yuga);
+  it("should return the same factory for an unknown locale, and for the one it has", async () => {
+    expect(await yuga.locale("en")).toBe(yuga);
+    expect(await yuga.locale("EN")).toBe(yuga);
+    expect(await yuga.locale("xx-unknown-tag-!")).toBe(yuga);
+    expect(await yuga.locale(<never>5)).toBe(yuga);
+    expect(await yuga.locale(<never>{ name: "fr" })).toBe(yuga);
+    expect(await yuga.locale(<never>["fr"])).toBe(yuga);
 
-    const french = yuga.locale("fr");
+    const french = await yuga.locale("fr");
 
-    expect(french.locale("xx-unknown-tag-!")).toBe(french);
+    expect(await french.locale("xx-unknown-tag-!")).toBe(french);
     expect(french.locale()).toBe("fr");
   });
 
-  it("should ignore every argument but the tag, nothing registers or merges with them", () => {
+  it("should ignore every argument but the tag and the options, nothing registers or merges with them", async () => {
     const factory = <(name: string, ...rest: never[]) => ReturnType<typeof yuga.locale>>(
       (<unknown>yuga.locale)
     );
 
-    expect(factory("fr-x-ignored-arg", <never>{ ...en, weekStart: 3 }, <never>true).locale()).toBe(
-      "fr-x-ignored-arg"
-    );
-    expect(factory("only-a-name", <never>{ ...en, name: "only-a-name" })).toBe(yuga);
+    expect(
+      (await factory("fr-x-ignored-arg", <never>{ ...en, weekStart: 3 }, <never>true)).locale()
+    ).toBe("fr-x-ignored-arg");
+    expect(await factory("only-a-name", <never>{ ...en, name: "only-a-name" })).toBe(yuga);
     expect(locales["only-a-name"]).toBeUndefined();
-    expect(yuga.locale("fr")("2024-05-15").startOf("week").format("YYYY-MM-DD")).toBe("2024-05-13");
+    expect(
+      (await yuga.locale("fr"))("2024-05-15").startOf("week").format("YYYY-MM-DD")
+    ).toBe("2024-05-13");
   });
 
   it("should only resolve with the module's locale", () => {
@@ -237,14 +242,14 @@ describe("locale", () => {
     ["fr-ca", "fr-ca"],
     ["fr-ca-u-ca-roc", "fr-ca"],
     ["en-x-u", "en-x-u"],
-  ])("should take the calendar out of %j, the language %j", (tag, name) => {
+  ])("should take the calendar out of %j, the language %j", async (tag, name) => {
     expect(locale(tag)).toBe(name);
     // NOTE: Only the name without the calendar is registered.
     expect(locales[tag.toLowerCase()]).toBe(name === tag.toLowerCase() ? locales[name] : undefined);
     expect(new Intl.Locale(name).calendar).toBeUndefined();
     expect(yuga().locale(tag).locale()).toBe(name);
     expect(yuga("2024-05-15", { locale: tag }).locale()).toBe(name);
-    expect(yuga.locale(tag).locale()).toBe(name);
+    expect((await yuga.locale(tag)).locale()).toBe(name);
     // NOTE: The ISO calendar, Gregorian names.
     expect(yuga.utc("2024-05-15").locale(tag).format("YYYY-MM-DD")).toBe("2024-05-15");
   });
@@ -292,8 +297,8 @@ describe("locale", () => {
 
   it.each(["xx", "zz-ZZ", "en_US", "not a tag", "constructor", "__proto__"])(
     "should ignore the unknown locale %j",
-    (name) => {
-      expect(yuga.locale(name)).toBe(yuga);
+    async (name) => {
+      expect(await yuga.locale(name)).toBe(yuga);
       expect(locale(name)).toBeNull();
       expect(yuga.locale()).toBe("en");
       expect(Object.keys(locales)).not.toContain(name.toLowerCase());
@@ -370,7 +375,7 @@ describe("locale", () => {
     expect(locales["xx"]).toBeUndefined();
   });
 
-  it("should register locale objects by their name with define, for every factory", () => {
+  it("should register locale objects by their name with define, for every factory", async () => {
     const pirate = {
       months: en.months.map((month) => `${month}, arr`),
       weekdays: en.weekdays,
@@ -384,18 +389,18 @@ describe("locale", () => {
     expect(yuga.locale()).toBe("en");
     expect(yuga("2024-05-15").locale()).toBe("en");
     expect(yuga("2024-05-15").locale("pirate").format("MMMM")).toBe("May, arr");
-    expect(yuga.locale("pirate")("2024-05-15").format("MMMM")).toBe("May, arr");
-    expect(other.locale("pirate")("2024-05-15").format("MMMM")).toBe("May, arr");
+    expect((await yuga.locale("pirate"))("2024-05-15").format("MMMM")).toBe("May, arr");
+    expect((await other.locale("pirate"))("2024-05-15").format("MMMM")).toBe("May, arr");
     expect(yuga.locales["pirate"]).toBe(other.locales["pirate"]);
   });
 
-  it("should replace a registered locale when define gets its name again", () => {
+  it("should replace a registered locale when define gets its name again", async () => {
     const first = { months: en.months, weekdays: en.weekdays, ordinal: en.ordinal, weekStart: 1 };
     const second = { ...first, weekStart: 3 };
 
     yuga.define({ locales: { "replaced-locale": <never>first } });
 
-    const french = yuga.locale("replaced-locale");
+    const french = await yuga.locale("replaced-locale");
 
     expect(french("2024-05-15").startOf("week").format("YYYY-MM-DD")).toBe("2024-05-13");
 
@@ -405,17 +410,17 @@ describe("locale", () => {
     expect(french("2024-05-15").startOf("week").format("YYYY-MM-DD")).toBe("2024-05-15");
   });
 
-  it("should merge a partial locale of define over the locale of its name", () => {
+  it("should merge a partial locale of define over the locale of its name", async () => {
     expect(yuga.define({ locales: { "de-at": <never>{ weekStart: 2 } } })).toBeNull();
 
-    const austrian = yuga.locale("de-at");
+    const austrian = await yuga.locale("de-at");
 
     expect(austrian.locale()).toBe("de-at");
     expect(austrian("2024-05-15").format("dddd")).toBe("Mittwoch");
     expect(austrian("2024-05-15").startOf("week").format("YYYY-MM-DD")).toBe("2024-05-14");
   });
 
-  it("should ignore the garbage define gets, and never throw", () => {
+  it("should ignore the garbage define gets, and never throw", async () => {
     const before = Object.keys(locales);
 
     for (const garbage of [<never>null, <never>5, <never>"fr", <never>[], <never>new Map()])
@@ -429,7 +434,7 @@ describe("locale", () => {
     expect(() => yuga.define({})).not.toThrow();
     expect(yuga.define({ unknown: { a: 1 } } as never)).toBeNull();
     expect(Object.keys(locales)).toEqual(before);
-    expect(yuga.locale("garbage-locale")).toBe(yuga);
+    expect(await yuga.locale("garbage-locale")).toBe(yuga);
   });
 
   it("should make the view of the locales read-only", () => {
@@ -463,13 +468,13 @@ describe("locale", () => {
     delete locales["en-gb"];
   });
 
-  it("should read the names of define in any casing", () => {
+  it("should read the names of define in any casing", async () => {
     const custom = { months: en.months, weekdays: en.weekdays, ordinal: en.ordinal };
 
     yuga.define({ locales: { Custom: custom } });
 
     expect(locales["custom"]?.months).toEqual(en.months);
-    expect(yuga.locale("CUSTOM").locale()).toBe("custom");
+    expect((await yuga.locale("CUSTOM")).locale()).toBe("custom");
     expect(yuga.locale()).toBe("en");
   });
 
@@ -1092,15 +1097,15 @@ describe("core without the locales addon", () => {
     expect(intl("2024-05-15", { locale: "fr" }).locale()).toBe("fr");
   });
 
-  it("should resolve English and registered locale objects with the addon", () => {
+  it("should resolve English and registered locale objects with the addon", async () => {
     const custom = { ...en, name: "without-addon", weekStart: 1 };
     const intl = base.with(localesAddon, formatAddon, bounds);
 
     try {
-      expect(intl.locale("en")).toBe(intl);
-      expect(intl.locale("EN")).toBe(intl);
+      expect(await intl.locale("en")).toBe(intl);
+      expect(await intl.locale("EN")).toBe(intl);
       intl.define({ locales: { "without-addon": <never>custom } });
-      expect(intl.locale("without-addon").locale()).toBe("without-addon");
+      expect((await intl.locale("without-addon")).locale()).toBe("without-addon");
       expect(intl.locale()).toBe("en");
       expect(intl("2024-05-15").locale("without-addon").locale()).toBe("without-addon");
       expect(intl("2024-05-15", { locale: "without-addon" }).startOf("week").format("D")).toBe(
@@ -1111,11 +1116,12 @@ describe("core without the locales addon", () => {
     }
   });
 
-  it("should never throw for what it can't resolve with the addon", () => {
+  it("should never throw for what it can't resolve with the addon", async () => {
     const intl = base.with(localesAddon, formatAddon);
 
     for (const value of ["", " ", "x-y-z-", "en_US", "\u0000", <never>null, <never>1, <never>{}]) {
-      expect(() => intl.locale(value)).not.toThrow();
+      // oxlint-disable-next-line no-await-in-loop -- one at a time.
+      await expect(intl.locale(value)).resolves.toBeTypeOf("function");
       expect(() => intl("2024-05-15").locale(value)).not.toThrow();
       expect(() => intl("2024-05-15", { locale: value }).format("MMMM")).not.toThrow();
     }
@@ -1123,18 +1129,18 @@ describe("core without the locales addon", () => {
 
   // NOTE: Locales every engine has data for: Chromium's ICU has no Welsh, Basque, Galician or Interlingua, so
   // `Intl` falls back to English for them there.
-  it("should build the same tags with the addon", () => {
+  it("should build the same tags with the addon", async () => {
     const intl = base.with(localesAddon);
 
-    expect(intl.locale("pt").locale()).toBe("pt");
+    expect((await intl.locale("pt")).locale()).toBe("pt");
     expect(intl.locale()).toBe("en");
     expect(intl("2024-05-15").locale("ja").locale()).toBe("ja");
     expect(intl("2024-05-15", { locale: "uk" }).locale()).toBe("uk");
     // NOTE: Registered locales are shared by every factory, so this uses a tag no other test reads.
     intl.define({ locales: { nl: <never>{ weekStart: 3 } } });
-    expect(intl.locale("nl").locale()).toBe("nl");
+    expect((await intl.locale("nl")).locale()).toBe("nl");
     expect(locales["nl"]?.weekStart).toBe(3);
-    expect(intl.locale("en")).toBe(intl);
+    expect(await intl.locale("en")).toBe(intl);
   });
 });
 
@@ -1236,7 +1242,9 @@ const pack = (key: string, text: string) => {
   return async () => module;
 };
 
-describe("locale.load, the word packs of a language", () => {
+describe("yuga.locale, the word packs of a language", () => {
+  // NOTE: The packs belong to the factory that loaded them: each test makes the maps of its own
+  // factory (a factory is cached by its addons, the ones here are a combination of their own).
   const names = [
     "fr-ca",
     "fr",
@@ -1267,32 +1275,29 @@ describe("locale.load, the word packs of a language", () => {
 
   afterAll(() => {
     for (const name of names) delete locales[name];
-    registerPacks("test-region", async () => ({ default: {} }));
-    registerPacks("test-a", async () => ({ default: {} }));
-    registerPacks("test-b", async () => ({ default: {} }));
   });
 
   it("should load the pack of the language for a tag without a region, not the one of its likely region", async () => {
-    registerPacks("test-region", async () => ({
+    const intl = base.with(localesAddon, bounds);
+
+    registerPacks(intl, "test-region", async () => ({
       default: {
         ar: async () => ({ default: { region: "language" } }),
         "ar-EG": async () => ({ default: { region: "Egypt" } }),
       },
     }));
 
-    const intl = base.with(localesAddon);
+    const arabic = await intl.locale("ar");
+    const egyptian = await intl.locale("ar-EG");
 
-    await intl.locale.load("ar");
-    await intl.locale.load("ar-EG");
-
-    expect((<Record<string, string>>(<object>locales["ar"]))["region"]).toBe("language");
-    expect((<Record<string, string>>(<object>locales["ar-eg"]))["region"]).toBe("Egypt");
+    expect((<Record<string, string>>(<object>arabic.locales["ar"]))["region"]).toBe("language");
+    expect((<Record<string, string>>(<object>egyptian.locales["ar-eg"]))["region"]).toBe("Egypt");
   });
 
   it("should load the pack of the language of a tag, in every addon that has packs, with one call", async () => {
-    const intl = base.with(localesAddon, formatAddon);
+    const intl = base.with(localesAddon, formatAddon, bounds);
 
-    registerPacks("test-a", async () => ({
+    registerPacks(intl, "test-a", async () => ({
       default: {
         fr: pack("packA", "a-fr"),
         "zh-Hant": pack("packA", "a-hant"),
@@ -1301,21 +1306,26 @@ describe("locale.load, the word packs of a language", () => {
         pt: pack("packA", "a-pt"),
       },
     }));
-    registerPacks("test-b", async () => ({
+    registerPacks(intl, "test-b", async () => ({
       default: { fr: pack("packB", "b-fr"), pt: pack("packB", "b-pt") },
     }));
 
-    await intl.locale.load("fr-CA");
+    const french = await intl.locale("fr-CA");
+
     // NOTE: Both packs are merged over the tag's locale and the language's.
-    expect(locales["fr-ca"]).toMatchObject({ name: "fr-ca", packA: "a-fr", packB: "b-fr" });
-    expect(locales["fr"]).toMatchObject({ name: "fr", packA: "a-fr", packB: "b-fr" });
-    expect(intl.locale("fr-CA").locale()).toBe("fr-ca");
+    expect(french.locales["fr-ca"]).toMatchObject({ name: "fr-ca", packA: "a-fr", packB: "b-fr" });
+    expect(french.locales["fr"]).toMatchObject({ name: "fr", packA: "a-fr", packB: "b-fr" });
+    expect(french.locale()).toBe("fr-ca");
+    expect((await french.locale("fr-CA")).locale()).toBe("fr-ca");
+    // NOTE: The factory it was called on has none of them.
+    expect(intl.locales["fr-ca"]).not.toMatchObject({ packA: "a-fr" });
+    expect(locales["fr-ca"]).not.toMatchObject({ packA: "a-fr" });
   });
 
   it("should find the pack by the tag's likely subtags: zh-TW is Traditional, zh-CN is Simplified", async () => {
     const intl = base.with(localesAddon);
 
-    registerPacks("test-a", async () => ({
+    registerPacks(intl, "test-a", async () => ({
       default: {
         "zh-Hant": pack("packA", "a-hant"),
         zh: pack("packA", "a-zh"),
@@ -1323,23 +1333,24 @@ describe("locale.load, the word packs of a language", () => {
         pt: pack("packA", "a-pt"),
       },
     }));
-    registerPacks("test-b", async () => ({ default: { pt: pack("packB", "b-pt") } }));
+    registerPacks(intl, "test-b", async () => ({ default: { pt: pack("packB", "b-pt") } }));
 
-    await intl.locale.load("zh-TW");
-    expect(locales["zh-tw"]).toMatchObject({ packA: "a-hant" });
-    expect(locales["zh-hant"]).toMatchObject({ packA: "a-hant" });
-    await intl.locale.load("zh-CN");
-    expect(locales["zh-cn"]).toMatchObject({ packA: "a-zh" });
-    await intl.locale.load("nb");
-    expect(locales["nb"]).toMatchObject({ packA: "a-no" });
-    await intl.locale.load("pt-BR-u-ca-gregory");
-    expect(locales["pt-br"]).toMatchObject({ packA: "a-pt", packB: "b-pt" });
+    const traditional = await intl.locale("zh-TW");
+
+    expect(traditional.locales["zh-tw"]).toMatchObject({ packA: "a-hant" });
+    expect(traditional.locales["zh-hant"]).toMatchObject({ packA: "a-hant" });
+    expect((await intl.locale("zh-CN")).locales["zh-cn"]).toMatchObject({ packA: "a-zh" });
+    expect((await intl.locale("nb")).locales["nb"]).toMatchObject({ packA: "a-no" });
+    expect((await intl.locale("pt-BR-u-ca-gregory")).locales["pt-br"]).toMatchObject({
+      packA: "a-pt",
+      packB: "b-pt",
+    });
   });
 
   it("should find the pack by CLDR's parent locale before the language: en-KE is en-001, es-GT is es-419", async () => {
-    const intl = base.with(localesAddon);
+    const intl = base.with(localesAddon, bounds, formatAddon);
 
-    registerPacks("test-a", async () => ({
+    registerPacks(intl, "test-a", async () => ({
       default: {
         en: pack("packA", "a-en"),
         "en-001": pack("packA", "a-001"),
@@ -1352,32 +1363,36 @@ describe("locale.load, the word packs of a language", () => {
         "hi-Latn": pack("packA", "a-hilatn"),
       },
     }));
-    registerPacks("test-b", async () => ({ default: { "en-001": pack("packB", "b-001") } }));
+    registerPacks(intl, "test-b", async () => ({
+      default: { "en-001": pack("packB", "b-001") },
+    }));
 
-    await intl.locale.load("en-KE");
-    expect(locales["en-ke"]).toMatchObject({ packA: "a-001", packB: "b-001" });
+    expect((await intl.locale("en-KE")).locales["en-ke"]).toMatchObject({
+      packA: "a-001",
+      packB: "b-001",
+    });
     // NOTE: `en-DE` is `en-150`'s, which is `en-001`'s.
-    await intl.locale.load("en-DE");
-    expect(locales["en-de"]).toMatchObject({ packA: "a-150", packB: "b-001" });
+    expect((await intl.locale("en-DE")).locales["en-de"]).toMatchObject({
+      packA: "a-150",
+      packB: "b-001",
+    });
     // NOTE: A region's own pack comes first, a parent's before the language's.
-    await intl.locale.load("es-GT");
-    expect(locales["es-gt"]).toMatchObject({ packA: "a-gt" });
-    await intl.locale.load("es-MX");
-    expect(locales["es-mx"]).toMatchObject({ packA: "a-419" });
-    await intl.locale.load("pt-AO");
-    expect(locales["pt-ao"]).toMatchObject({ packA: "a-ptpt" });
+    expect((await intl.locale("es-GT")).locales["es-gt"]).toMatchObject({ packA: "a-gt" });
+    expect((await intl.locale("es-MX")).locales["es-mx"]).toMatchObject({ packA: "a-419" });
+    expect((await intl.locale("pt-AO")).locales["pt-ao"]).toMatchObject({ packA: "a-ptpt" });
     // NOTE: The language's own regions: `es-ES` is Spanish's, `en-US` is English's.
-    await intl.locale.load("es-ES");
-    expect(locales["es-es"]).toMatchObject({ packA: "a-es" });
+    expect((await intl.locale("es-ES")).locales["es-es"]).toMatchObject({ packA: "a-es" });
     // NOTE: A script's parent (CLDR's `hi-Latn` is `en-IN`'s).
-    await intl.locale.load("hi-Latn");
-    expect(locales["hi-latn"]).toMatchObject({ packA: "a-hilatn" });
-    await intl.locale.load("hi-Latn-IN-u-ca-gregory");
-    expect(locales["hi-latn-in"]).toMatchObject({ packA: "a-hilatn" });
+    expect((await intl.locale("hi-Latn")).locales["hi-latn"]).toMatchObject({ packA: "a-hilatn" });
+    expect((await intl.locale("hi-Latn-IN-u-ca-gregory")).locales["hi-latn-in"]).toMatchObject({
+      packA: "a-hilatn",
+    });
   });
 
   it("should load nothing for a tag with no pack, English, or an invalid tag, and never throw", async () => {
-    const intl = base.with(localesAddon);
+    const intl = base.with(localesAddon, bounds, localizedFormat);
+
+    registerPacks(intl, "test-a", async () => ({ default: {} }));
 
     for (const tag of [
       "en",
@@ -1393,97 +1408,102 @@ describe("locale.load, the word packs of a language", () => {
       "fr_CA",
     ])
       // oxlint-disable-next-line no-await-in-loop -- one at a time.
-      await expect(intl.locale.load(tag)).resolves.toBeUndefined();
+      await expect(intl.locale(tag)).resolves.toBeTypeOf("function");
 
-    await expect(intl.locale.load(<never>undefined)).resolves.toBeUndefined();
-    await expect(intl.locale.load(<never>12)).resolves.toBeUndefined();
-    await expect(intl.locale.load(<never>{})).resolves.toBeUndefined();
+    await expect(intl.locale(<never>12)).resolves.toBeTypeOf("function");
+    await expect(intl.locale(<never>{})).resolves.toBeTypeOf("function");
+    expect(await intl.locale("en")).toBe(intl);
+    expect(await intl.locale("xx")).toBe(intl);
   });
 
   it("should not give a language's pack to a tag of another script", async () => {
-    const intl = base.with(localesAddon);
+    const intl = base.with(localesAddon, bounds, customParseFormat);
 
-    registerPacks("test-a", async () => ({
+    registerPacks(intl, "test-a", async () => ({
       default: { az: pack("packA", "a-az"), pa: pack("packA", "a-pa") },
     }));
 
-    await intl.locale.load("az-Cyrl");
-    await intl.locale.load("pa-Arab");
-    expect(locales["az-cyrl"]?.["packA" as never]).toBeUndefined();
-    expect(locales["pa-arab"]?.["packA" as never]).toBeUndefined();
-    expect(locales["az"]?.["packA" as never]).toBeUndefined();
+    const cyrillic = await intl.locale("az-Cyrl");
+    const arabic = await intl.locale("pa-Arab");
+
+    expect(cyrillic.locales["az-cyrl"]?.["packA" as never]).toBeUndefined();
+    expect(arabic.locales["pa-arab"]?.["packA" as never]).toBeUndefined();
+    expect(cyrillic.locales["az"]?.["packA" as never]).toBeUndefined();
     // NOTE: The script the language is written in by default, and the tag that names it.
-    await intl.locale.load("az-Latn-AZ");
-    await intl.locale.load("pa");
-    expect(locales["az"]).toMatchObject({ packA: "a-az" });
-    expect(locales["pa"]).toMatchObject({ packA: "a-pa" });
+    expect((await intl.locale("az-Latn-AZ")).locales["az"]).toMatchObject({ packA: "a-az" });
+    expect((await intl.locale("pa")).locales["pa"]).toMatchObject({ packA: "a-pa" });
   });
 
   it("should give a language's pack to the tags of its default script only: sr, uz and zh", async () => {
-    const intl = base.with(localesAddon);
+    const intl = base.with(localesAddon, bounds, customParseFormat, formatAddon);
 
-    registerPacks("test-a", async () => ({
+    registerPacks(intl, "test-a", async () => ({
       default: {
         sr: pack("packA", "a-sr"),
         uz: pack("packA", "a-uz"),
         zh: pack("packA", "a-zh"),
       },
     }));
+
     // NOTE: Serbian is Cyrillic by default, Uzbek Latin, Chinese Simplified.
-    await intl.locale.load("sr-Latn");
-    await intl.locale.load("uz-Cyrl");
-    await intl.locale.load("zh-Latn");
-    expect(locales["sr-latn"]?.["packA" as never]).toBeUndefined();
-    expect(locales["uz-cyrl"]?.["packA" as never]).toBeUndefined();
-    expect(locales["zh-latn"]?.["packA" as never]).toBeUndefined();
-    expect(locales["sr"]?.["packA" as never]).toBeUndefined();
-    await intl.locale.load("sr-Cyrl-RS");
-    await intl.locale.load("uz-UZ");
-    await intl.locale.load("zh-Hans");
-    expect(locales["sr"]).toMatchObject({ packA: "a-sr" });
-    expect(locales["uz"]).toMatchObject({ packA: "a-uz" });
-    expect(locales["zh-hans"]).toMatchObject({ packA: "a-zh" });
-    expect(locales["zh"]).toMatchObject({ packA: "a-zh" });
+    const other = await intl.locale("sr-Latn", { preload: ["uz-Cyrl", "zh-Latn"] });
+
+    expect(other.locales["sr-latn"]?.["packA" as never]).toBeUndefined();
+    expect(other.locales["uz-cyrl"]?.["packA" as never]).toBeUndefined();
+    expect(other.locales["zh-latn"]?.["packA" as never]).toBeUndefined();
+    expect(other.locales["sr"]?.["packA" as never]).toBeUndefined();
+
+    const own = await intl.locale("sr-Cyrl-RS", { preload: ["uz-UZ", "zh-Hans"] });
+
+    expect(own.locales["sr"]).toMatchObject({ packA: "a-sr" });
+    expect(own.locales["uz"]).toMatchObject({ packA: "a-uz" });
+    expect(own.locales["zh-hans"]).toMatchObject({ packA: "a-zh" });
+    expect(own.locales["zh"]).toMatchObject({ packA: "a-zh" });
   });
 
   it("should leave a locale that has the whole pack as it is, a second load or the language after its tag", async () => {
-    const intl = base.with(localesAddon);
-
+    const intl = base.with(localesAddon, bounds, localizedFormat);
     const loaders = { pt: pack("packA", "a-pt") };
 
-    registerPacks("test-a", async () => ({ default: loaders }));
-    registerPacks("test-b", async () => ({ default: {} }));
-    await intl.locale.load("pt-BR");
+    registerPacks(intl, "test-a", async () => ({ default: loaders }));
+    registerPacks(intl, "test-b", async () => ({ default: {} }));
 
-    const [tag, language] = [locales["pt-br"], locales["pt"]];
+    const brazilian = await intl.locale("pt-BR");
+    const [tag, language] = [brazilian.locales["pt-br"], brazilian.locales["pt"]];
 
     expect(tag).toMatchObject({ packA: "a-pt" });
     expect(language).toMatchObject({ packA: "a-pt" });
-    await intl.locale.load("pt-BR");
-    await intl.locale.load("pt");
-    expect(locales["pt-br"]).toBe(tag);
-    expect(locales["pt"]).toBe(language);
+
+    const again = await (await brazilian.locale("pt-BR")).locale("pt");
+
+    expect(again.locales["pt-br"]).toBe(tag);
+    expect(again.locales["pt"]).toBe(language);
   });
 
   it("should fill in a locale registered with an object, never replace what it has", async () => {
-    const intl = base.with(localesAddon);
+    const intl = base.with(localesAddon, bounds, customParseFormat, localizedFormat);
+    const again = base.with(localesAddon, bounds, formatAddon, localizedFormat);
 
-    registerPacks("test-a", async () => ({
-      default: {
-        ja: async () => ({ default: { packA: "a-ja", packB: "b-ja" } }),
-      },
-    }));
+    for (const factory of [intl, again])
+      registerPacks(factory, "test-a", async () => ({
+        default: {
+          ja: async () => ({ default: { packA: "a-ja", packB: "b-ja" } }),
+        },
+      }));
     intl.define({ locales: { ja: { packA: "mine" } as never } });
-    await intl.locale.load("ja");
-    expect(locales["ja"]).toMatchObject({ packA: "mine", packB: "b-ja" });
-    // NOTE: The same after the user registers again.
+    expect((await intl.locale("ja")).locales["ja"]).toMatchObject({ packA: "mine", packB: "b-ja" });
+    // NOTE: The same after the user registers again, for a factory that loads after it.
     intl.define({ locales: { ja: { packB: "mine too" } as never } });
-    await intl.locale.load("ja");
-    expect(locales["ja"]).toMatchObject({ packA: "mine", packB: "mine too" });
+    expect((await again.locale("ja")).locales["ja"]).toMatchObject({
+      packA: "mine",
+      packB: "mine too",
+    });
   });
 
   it("should reject when a pack can't be loaded, the environment's failure", async () => {
-    registerPacks("test-b", async () => ({
+    const intl = base.with(localesAddon, bounds, formatAddon, customParseFormat);
+
+    registerPacks(intl, "test-b", async () => ({
       default: {
         fr: async () => {
           throw new Error("offline");
@@ -1491,7 +1511,42 @@ describe("locale.load, the word packs of a language", () => {
       },
     }));
 
-    await expect(base.with(localesAddon).locale.load("fr")).rejects.toThrow("offline");
+    await expect(intl.locale("fr")).rejects.toThrow("offline");
+  });
+
+  it("should load the packs of more languages into the same factory with preload", async () => {
+    const intl = base.with(localesAddon, bounds, localizedFormat, formatAddon);
+
+    registerPacks(intl, "test-a", async () => ({
+      default: { fr: pack("packA", "a-fr"), de: pack("packA", "a-de"), he: pack("packA", "a-he") },
+    }));
+
+    const app = await intl.locale("fr", { preload: ["de", "he"] });
+
+    expect(app.locale()).toBe("fr");
+    expect(app.locales["fr"]).toMatchObject({ packA: "a-fr" });
+    expect(app.locales["de"]).toMatchObject({ packA: "a-de" });
+    expect(app.locales["he"]).toMatchObject({ packA: "a-he" });
+    expect((<Record<string, string>>(<object>(await app.locale("de")).locales["he"]))["packA"]).toBe(
+      "a-he"
+    );
+    expect(await intl.locale("fr", { preload: ["de", "he"] })).toBe(app);
+    expect(intl.locales["de"]).not.toMatchObject({ packA: "a-de" });
+  });
+
+  it("should give the packs to the factories made from the one that loaded them, not to a plain one", async () => {
+    const intl = base.with(localesAddon, bounds, localizedFormat, customParseFormat);
+
+    registerPacks(intl, "test-a", async () => ({
+      default: { de: pack("packA", "a-de") },
+    }));
+
+    const german = await intl.locale("de");
+
+    expect(german.tz.default("UTC").locales["de"]).toMatchObject({ packA: "a-de" });
+    expect(german.with(formatAddon).locales["de"]).toMatchObject({ packA: "a-de" });
+    expect(intl("2024-05-15").locale("de").locale()).toBe("de");
+    expect(intl.locales["de"]).not.toMatchObject({ packA: "a-de" });
   });
 });
 
@@ -1518,9 +1573,9 @@ describe("word packs of names, templates and day periods (#444)", () => {
     it.skipIf(!has(tag))(
       `should write CLDR's ${token} of ${tag} after its pack is loaded`,
       async () => {
-        await intl.locale.load(tag);
+        const loaded = await intl.locale(tag);
 
-        expect(intl(date).locale(tag).format(token)).toBe(text);
+        expect(loaded(date).locale(tag).format(token)).toBe(text);
       }
     );
   // cspell:enable
@@ -1528,31 +1583,30 @@ describe("word packs of names, templates and day periods (#444)", () => {
   it("should replace the names of a locale that was built before its pack was loaded", async () => {
     expect(intl("2024-07-04").locale("en-AU").format("MMM")).toBeTypeOf("string");
 
-    await intl.locale.load("en-AU");
+    const loaded = await intl.locale("en-AU");
 
-    expect(intl("2024-09-05").locale("en-AU").format("MMM")).toBe("Sept");
+    expect(loaded("2024-09-05").locale("en-AU").format("MMM")).toBe("Sept");
   });
 
   it("should write CLDR's day periods of Spanish and of the regions that differ", async () => {
-    await intl.locale.load("es");
-    await intl.locale.load("es-MX");
+    const loaded = await intl.locale("es", { preload: ["es-MX"] });
 
-    expect(intl("2024-06-15T15:00:00").locale("es").format("a A")).toBe("p. m. P. M.");
-    expect(intl("2024-06-15T09:00:00").locale("es").format("a A")).toBe("a. m. A. M.");
-    expect(intl("2024-06-15T15:00:00").locale("es-MX").format("a A")).toBe("p.m. P.M.");
+    expect(loaded("2024-06-15T15:00:00").locale("es").format("a A")).toBe("p. m. P. M.");
+    expect(loaded("2024-06-15T09:00:00").locale("es").format("a A")).toBe("a. m. A. M.");
+    expect(loaded("2024-06-15T15:00:00").locale("es-MX").format("a A")).toBe("p.m. P.M.");
   });
 
   it("should keep the hour cycle of a tag after the pack of its language is loaded", async () => {
-    await intl.locale.load("zh-Hant-CN-u-hc-h23");
+    const loaded = await intl.locale("zh-Hant-CN-u-hc-h23");
 
-    expect(intl("2027-12-31T23:05:00").locale("zh-Hant-CN-u-hc-h23").format("LT")).toBe("23:05");
+    expect(loaded("2027-12-31T23:05:00").locale("zh-Hant-CN-u-hc-h23").format("LT")).toBe("23:05");
   });
 
   // cspell:ignore hanidec
   it("should keep the digits of a tag after the pack of its language is loaded", async () => {
-    await intl.locale.load("yue-Hans-u-nu-hanidec");
+    const loaded = await intl.locale("yue-Hans-u-nu-hanidec");
 
-    expect(intl("2027-11-30T23:05:00").locale("yue-Hans-u-nu-hanidec").format("MMM")).toBe(
+    expect(loaded("2027-11-30T23:05:00").locale("yue-Hans-u-nu-hanidec").format("MMM")).toBe(
       new Intl.DateTimeFormat("yue-Hans-u-nu-hanidec", { month: "short" }).format(
         new Date(2027, 10, 15)
       )
@@ -1560,19 +1614,23 @@ describe("word packs of names, templates and day periods (#444)", () => {
   });
 
   it("should replace the names with the pack of a language loaded after the pack of its region", async () => {
-    await intl.locale.load("es-MX");
-    await intl.locale.load("es");
+    const region = await intl.locale("es-MX");
+    const loaded = await region.locale("es");
 
-    expect(intl("2024-06-15T15:00:00").locale("es").format("a")).toBe("p. m.");
+    expect(loaded("2024-06-15T15:00:00").locale("es").format("a")).toBe("p. m.");
   });
 
   it("should keep the names a locale was registered with, a pack only fills in what it lacks", async () => {
     const own = ["a", "b", "c", "d", "e", "f", "g"];
 
-    intl.define({ locales: { th: { weekdaysShort: own } as never } });
-    await intl.locale.load("th");
+    // NOTE: A factory of its own, one that loaded `th` before doesn't see a locale registered after.
+    const fresh = base.with(localesAddon, formatAddon, localizedFormat, bounds);
 
-    expect(intl("2027-12-31").locale("th").format("ddd")).toBe("f");
+    intl.define({ locales: { th: { weekdaysShort: own } as never } });
+
+    const loaded = await fresh.locale("th");
+
+    expect(loaded("2027-12-31").locale("th").format("ddd")).toBe("f");
   });
 
   it("should map each tag to the loader of its pack, the same module", async () => {

@@ -32,8 +32,8 @@ const yuga = base.with(format);
 yuga("2024-01-31").add(1, "month").format("dddd, MMMM D"); // "Thursday, February 29"
 yuga().tz("Asia/Tokyo").locale("fr").format("dddd D MMMM, HH:mm");
 
-// Factories are immutable too: these return a new factory, nothing is set globally.
-const paris = yuga.locale("fr").tz.default("Europe/Paris");
+// Factories are immutable too: these return a new factory (`locale` loads the packs of its languages, async), nothing is set globally.
+const paris = (await yuga.locale("fr", { preload: ["de", "he"] })).tz.default("Europe/Paris");
 paris("2024-05-15T12:00Z").format("dddd D MMMM, HH:mm"); // "mercredi 15 mai, 14:00"
 ```
 

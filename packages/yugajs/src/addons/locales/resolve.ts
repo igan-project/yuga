@@ -34,19 +34,24 @@ const isLocale = (object: unknown): object is yuga.Locale =>
  *   merged over the locale of that name by `resolve` too (`yuga.define({ locales: { fr: {
  *   recurrence } } })`). Anything else (a number, `null`, an array) registers nothing.
  *
- * Only resolves and registers (every factory shares the registry), a factory keeps its own current
- * locale (see `yuga.locale`).
+ * Only resolves and registers, a factory keeps its own current locale (see `yuga.locale`). The
+ * locales built out of `Intl` go to the registry every factory shares, the objects (and the partial
+ * ones merged over a locale) to `scope`.
  *
  * @param resolve - Builds a locale that isn't registered (`resolveLocale` of the addon).
+ * @param scope - Where a locale object is registered and names are looked up first: the registry
+ *   (`yuga.define`), or a factory's own locales.
  * @returns The name of the resolved locale, `null` for an unknown one.
  */
 export const locale = (
   resolve: (
     name: string,
-    partial?: Partial<yuga.Locale>
+    partial?: Partial<yuga.Locale>,
+    table?: Record<string, yuga.Locale>,
   ) => [name: string, locale: yuga.Locale] | undefined,
   preset?: string | yuga.Locale,
-  object?: yuga.Locale
+  object?: yuga.Locale,
+  scope: Record<string, yuga.Locale> = locales,
 ): string | null => {
   let name: string | null = null;
 
@@ -55,18 +60,18 @@ export const locale = (
 
     // NOTE: perf, a registered name is the common call: it's already there, nothing to store and no
     // pair to make.
-    if (object == null && locales[key]) return key;
+    if (object == null && scope[key]) return key;
 
     // NOTE: A locale object is registered under the name as given (`"en-u-ca-hebrew"` isn't
     // `"en"`).
     const found: [string, yuga.Locale] | undefined = isLocale(object)
       ? [key, object]
-      : resolve(key, object);
+      : resolve(key, object, scope);
 
-    if (found) locales[(name = found[0])] = found[1];
+    if (found) (object == null ? locales : scope)[(name = found[0])] = found[1];
   } else if (isLocale(preset)) {
     // NOTE: Registered lowercase, the same as names, so it's found by any casing.
-    locales[(name = preset.name.toLowerCase())] = preset;
+    scope[(name = preset.name.toLowerCase())] = preset;
   }
 
   return name;

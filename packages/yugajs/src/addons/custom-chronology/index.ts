@@ -114,7 +114,13 @@ export interface CustomChronology {
 
 declare module "yugajs" {
   export namespace yuga {
-    export interface Definitions<Ids extends string = never> {
+    export interface Definitions<
+      Ids extends string = never,
+      // oxlint-disable-next-line no-unused-vars
+      W extends number = number,
+      // oxlint-disable-next-line no-unused-vars
+      Y extends number = number,
+    > {
       /**
        * Calendars that `Temporal` and `Intl` don't know to register for every factory that has
        * `customChronology`, by id (lowercase, ids are read case-insensitively). Refused:
@@ -156,7 +162,7 @@ const LIMIT = 1e6;
  */
 const read = (
   call: () => CustomChronologyFields,
-  iso?: boolean
+  iso?: boolean,
 ): CustomChronologyFields | undefined => {
   const { year, month, day, monthCode, era, eraYear } = call();
 
@@ -164,7 +170,9 @@ const read = (
     Math.abs(year) <= LIMIT &&
     Number.isInteger(month) &&
     Number.isInteger(day) &&
-    (iso ? month >= 1 && month <= 12 && day >= 1 && day <= 31 : month >= 1 && day >= 1)
+    (iso
+      ? month >= 1 && month <= 12 && day >= 1 && day <= 31
+      : month >= 1 && day >= 1)
     ? {
         year,
         month,
@@ -240,13 +248,16 @@ const firstOf = (calendar: CustomChronology, year: number) =>
  * except `"gregory"` and `"iso8601"` (in any casing), the ISO calendar the others are read from:
  * those are refused, like any unusable registration.
  */
-export const customChronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
+export const customChronology: Addon<undefined, Id> = defineAddon<
+  undefined,
+  Id
+>(
   (_, Yuga, factory) => {
     const { prototype } = Yuga;
     const { calendar: hooks, formatToken, isoWallOf, previous } = factory.$;
-    const fromWall = <(wall: number[], zone?: string, prefer?: Instance) => number>(
-      factory.$.fromWall
-    );
+    const fromWall = <
+      (wall: number[], zone?: string, prefer?: Instance) => number
+    >factory.$.fromWall;
 
     factory.$.definers.calendars = (data) => {
       for (const id in data) {
@@ -281,7 +292,9 @@ export const customChronology: Addon<undefined, Id> = defineAddon<undefined, Id>
         configurable: true,
       });
 
-    const calendarOf = (instance: Instance | yuga.Config): CustomChronology | undefined =>
+    const calendarOf = (
+      instance: Instance | yuga.Config,
+    ): CustomChronology | undefined =>
       pick((<Instance>instance).$k ?? hooks.chronology!(<yuga.Config>instance));
 
     /**
@@ -289,12 +302,14 @@ export const customChronology: Addon<undefined, Id> = defineAddon<undefined, Id>
      */
     const fieldsOf = (
       instance: Instance,
-      calendar: CustomChronology
+      calendar: CustomChronology,
     ): CustomChronologyFields | undefined => {
       const [year, month, day] = isoWallOf(instance);
 
       return instance.$v
-        ? read(() => calendar.fieldsOf({ year: year!, month: month! + 1, day: day! }))
+        ? read(() =>
+            calendar.fieldsOf({ year: year!, month: month! + 1, day: day! }),
+          )
         : undefined;
     };
 
@@ -317,7 +332,8 @@ export const customChronology: Addon<undefined, Id> = defineAddon<undefined, Id>
       // one: invalid, as it is in a built-in calendar (the shift addon's rule, in any order).
       if (
         factory.isYuga(parsable) &&
-        hooks.chronology!(<yuga.Config>{ chronology: parsable.$k }) !== parsable.$k
+        hooks.chronology!(<yuga.Config>{ chronology: parsable.$k }) !==
+          parsable.$k
       ) {
         writable.$e = NaN;
         writable.$c = undefined;
@@ -336,7 +352,7 @@ export const customChronology: Addon<undefined, Id> = defineAddon<undefined, Id>
           year: fields[0]!,
           month: fields[1]! + 1,
           day: fields[2]!,
-        })
+        }),
       );
 
       fields[10] = fields[0]!;
@@ -374,19 +390,25 @@ export const customChronology: Addon<undefined, Id> = defineAddon<undefined, Id>
               month: Math.trunc(month!) + 1,
               day: Math.trunc(day!),
             }),
-          true
+          true,
         );
 
-      return iso ? fromWall([iso.year, iso.month - 1, iso.day, ...time], zone, prefer) : NaN;
+      return iso
+        ? fromWall([iso.year, iso.month - 1, iso.day, ...time], zone, prefer)
+        : NaN;
     };
 
     /**
      * The epoch of the start of an ISO date's day.
      */
-    const startOfDay = (date: CustomChronologyDate, zone: string | undefined, days = 0): number =>
+    const startOfDay = (
+      date: CustomChronologyDate,
+      zone: string | undefined,
+      days = 0,
+    ): number =>
       (<(wall: number[], zone?: string) => number>fromWall)(
         [date.year, date.month - 1, date.day + days, 0, 0, 0, 0],
-        zone
+        zone,
       );
 
     hooks.add = (instance, value, unit, prefer) => {
@@ -396,7 +418,8 @@ export const customChronology: Addon<undefined, Id> = defineAddon<undefined, Id>
 
       const own = fieldsOf(instance, calendar);
       // NOTE: Truncated the same as core: the year and month it lands on.
-      const by = (current: number, times: number) => Math.trunc(current + value * times) - current;
+      const by = (current: number, times: number) =>
+        Math.trunc(current + value * times) - current;
       const years = unit === "y" ? by(instance.y, 1) : 0;
       const months = unit === "y" ? 0 : by(instance.M, unit === "q" ? 3 : 1);
 
@@ -416,16 +439,21 @@ export const customChronology: Addon<undefined, Id> = defineAddon<undefined, Id>
         // and a calendar without codes keeps the month's position.
         const find = (code: string): number | undefined => {
           for (let at = 1; at <= length; at++) {
-            const iso = read(() => calendar.isoOf({ year, month: at, day: 1 }), true);
+            const iso = read(
+              () => calendar.isoOf({ year, month: at, day: 1 }),
+              true,
+            );
 
-            if (iso && read(() => calendar.fieldsOf(iso))?.monthCode === code) return at;
+            if (iso && read(() => calendar.fieldsOf(iso))?.monthCode === code)
+              return at;
           }
 
           return undefined;
         };
         const code = own.monthCode ?? "";
         const month =
-          (code && (find(code) ?? find(code.replace(/L$/, "")))) || Math.min(own.month, length);
+          (code && (find(code) ?? find(code.replace(/L$/, "")))) ||
+          Math.min(own.month, length);
 
         date = read(() => ({
           year,
@@ -434,14 +462,23 @@ export const customChronology: Addon<undefined, Id> = defineAddon<undefined, Id>
         }));
       }
 
-      const moved = date && months ? read(() => calendar.addMonths(date!, months)) : date;
+      const moved =
+        date && months ? read(() => calendar.addMonths(date!, months)) : date;
       const iso = moved && read(() => calendar.isoOf(moved), true);
 
       return iso
         ? fromWall(
-            [iso.year, iso.month - 1, iso.day, instance.h, instance.m, instance.s, instance.ms],
+            [
+              iso.year,
+              iso.month - 1,
+              iso.day,
+              instance.h,
+              instance.m,
+              instance.s,
+              instance.ms,
+            ],
             instance.$z,
-            prefer ? instance : undefined
+            prefer ? instance : undefined,
           )
         : NaN;
     };
@@ -471,19 +508,25 @@ export const customChronology: Addon<undefined, Id> = defineAddon<undefined, Id>
         }
       } else {
         // NOTE: Quarters are 3 months from the first of the year, by position.
-        const first = unit === "y" ? 1 : own.month - (unit === "q" ? (own.month - 1) % 3 : 0);
+        const first =
+          unit === "y"
+            ? 1
+            : own.month - (unit === "q" ? (own.month - 1) % 3 : 0);
         const length = unit === "q" ? 3 : 1;
         const next = first + length;
 
-        from = read(() => calendar.isoOf({ year: own.year, month: first, day: 1 }), true);
+        from = read(
+          () => calendar.isoOf({ year: own.year, month: first, day: 1 }),
+          true,
+        );
         to = read(
           () =>
             calendar.isoOf(
               unit === "y" || next > calendar.monthsInYear(own.year)
                 ? { year: own.year + 1, month: 1, day: 1 }
-                : { year: own.year, month: next, day: 1 }
+                : { year: own.year, month: next, day: 1 },
             ),
-          true
+          true,
         );
 
         if (!from || !to) return [NaN, NaN];
@@ -493,7 +536,9 @@ export const customChronology: Addon<undefined, Id> = defineAddon<undefined, Id>
       const end =
         which === 1
           ? NaN
-          : (to ? startOfDay(to, instance.$z) : startOfDay(from!, instance.$z, days)) - 1;
+          : (to
+              ? startOfDay(to, instance.$z)
+              : startOfDay(from!, instance.$z, days)) - 1;
 
       return [start, end];
     };
@@ -528,7 +573,9 @@ export const customChronology: Addon<undefined, Id> = defineAddon<undefined, Id>
       const first = instance.$v && firstOf(calendar, instance.y);
 
       return first
-        ? Math.round(dayOf({ year: year!, month: month! + 1, day: day! }) - dayOf(first)) + 1
+        ? Math.round(
+            dayOf({ year: year!, month: month! + 1, day: day! }) - dayOf(first),
+          ) + 1
         : NaN;
     };
 
@@ -570,16 +617,17 @@ export const customChronology: Addon<undefined, Id> = defineAddon<undefined, Id>
     hooks.names = (instance, type, style, withDay, locale) => {
       const calendar = pick(instance.$k);
 
-      if (!calendar) return before.names?.(instance, type, style, withDay, locale);
+      if (!calendar)
+        return before.names?.(instance, type, style, withDay, locale);
 
       const own = fieldsOf(instance, calendar);
       const names = calendar.names?.(locale);
       const name =
         type === "era"
           ? names?.eras?.[own?.era ?? ""]
-          : (style === "short" && names?.monthsShort ? names.monthsShort : names?.months)?.[
-              instance.M
-            ];
+          : (style === "short" && names?.monthsShort
+              ? names.monthsShort
+              : names?.months)?.[instance.M];
 
       // NOTE: Never `Intl`'s, it ignores a calendar it doesn't know (the locale's own is used).
       return name ?? (type === "month" ? String(instance.M + 1) : "");
@@ -593,7 +641,11 @@ export const customChronology: Addon<undefined, Id> = defineAddon<undefined, Id>
 
       const own = fieldsOf(instance, calendar);
 
-      const year = own ? (Number.isInteger(own.eraYear) ? own.eraYear! : own.year) : NaN;
+      const year = own
+        ? Number.isInteger(own.eraYear)
+          ? own.eraYear!
+          : own.year
+        : NaN;
 
       // NOTE: The sign apart from the digits (`-0005`).
       return (year < 0 ? "-" : "") + String(Math.abs(year)).padStart(4, "0");
@@ -629,10 +681,14 @@ export const customChronology: Addon<undefined, Id> = defineAddon<undefined, Id>
       const next = anchor(years + sign);
 
       // NOTE: Past the range of dates, as core's `monthDiff` falls back.
-      if (start !== start || next !== next) return inheritedDiff.f!.call(this, that, unit, how);
+      if (start !== start || next !== next)
+        return inheritedDiff.f!.call(this, that, unit, how);
 
-      return (float ? years + (sign * (this.$e - start)) / (next - start) : years) + 0;
+      return (
+        (float ? years + (sign * (this.$e - start)) / (next - start) : years) +
+        0
+      );
     };
   },
-  [chronology, diff, formatAddon]
+  [chronology, diff, formatAddon],
 );

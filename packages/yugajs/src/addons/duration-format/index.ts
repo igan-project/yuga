@@ -338,7 +338,9 @@ function toLocaleString(
 ): string {
   const factory = factoryOf(this);
   const name = this.locale();
-  const build = (<{ duration?: yugaType.DurationFormatter }>factory.locales[name]!).duration;
+  // NOTE: A name that isn't registered (`Yuga.create` with any name) has no pack's builder.
+  const build = (<{ duration?: yugaType.DurationFormatter } | undefined>factory.locales[name])
+    ?.duration;
   const ms = this.valueOf();
 
   // NOTE: `NaN` (the same as `humanize`) and infinite milliseconds have no parts.
@@ -370,7 +372,7 @@ function toLocaleString(
     }
   }
 
-  return factory.locales[name]!.invalidDate ?? "Invalid Date";
+  return factory.locales[name]?.invalidDate ?? "Invalid Date";
 }
 
 type Settings = yugaType.DurationFormatSettings<number, string, "duration">;
@@ -913,9 +915,11 @@ type Id = "durationFormat" | "duration" | "locales" | "setters";
  * `yuga.define({ locales: { de: pack } })`.
  */
 export const durationFormat: Addon<undefined, Id> = defineAddon<undefined, Id>(
-  (_, __, { duration: create }) => {
-    // NOTE: The packs of the languages, loaded by `yuga.locale.load(tag)`.
-    registerPacks("duration", () => import("./packs.js"));
+  (_, __, factory) => {
+    const { duration: create } = factory;
+
+    // NOTE: The packs of the languages, loaded by `yuga.locale(tag)`.
+    registerPacks(factory, "duration", () => import("./packs.js"));
     // NOTE: The prototype of the factory's own duration class (`duration` makes one per factory), the
     // addon doesn't export its class. Nothing is shared with another factory.
     const prototype = <Record<string, unknown>>Object.getPrototypeOf(create());

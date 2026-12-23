@@ -423,7 +423,7 @@ require("dayjs/locale/de");
 dayjs.locale("fr");
 dayjs().locale("zh-cn");
 `);
-    expect(output).toContain(`const yugaLocale = yuga.locale("fr");`);
+    expect(output).toContain(`const yugaLocale = await yuga.locale("fr");`);
     expect(output).toContain(`yuga().locale("zh-cn");`);
     expect(output).not.toContain("dayjs/");
     expect(todos(output)).toHaveLength(1);
@@ -465,9 +465,9 @@ dayjs.locale(` +
         `);
 `
     );
-    expect(output).toContain("const yugaLocale = yuga.locale(lang);");
-    expect(output).toContain("const yugaLocale2 = yuga.locale(navigator.language);");
-    expect(output).toContain(`const yugaLocale3 = yuga.locale(c ? "a" : "b");`);
+    expect(output).toContain("const yugaLocale = await yuga.locale(lang);");
+    expect(output).toContain("const yugaLocale2 = await yuga.locale(navigator.language);");
+    expect(output).toContain(`const yugaLocale3 = await yuga.locale(c ? "a" : "b");`);
     expect(output).not.toMatch(/^\s*yuga\.define\(/m);
     expect(todos(output)).toHaveLength(4);
   });
@@ -514,8 +514,8 @@ switch (a) { case 1: dayjs.locale("it"); }
     expect(output).toMatch(/for \(; ; \)\s+yuga\.tz\.default\(null\);/);
     expect(output).toMatch(/while \(a\)\s+yuga\.locale\(x, y\);/);
     expect(output).toMatch(/l:\s+yuga\.locale\("de"\);/);
-    expect(output).toContain(`const yugaLocale = yuga.locale("it");`);
-    expect(output).toContain(`const yugaLocale2 = yuga.locale("es");`);
+    expect(output).toContain(`const yugaLocale = await yuga.locale("it");`);
+    expect(output).toContain(`const yugaLocale2 = await yuga.locale("es");`);
     expect(output).not.toMatch(/(if \(a\)|else|for \(; ; \)|while \(a\)|l:)\s+const/);
   });
 
@@ -548,7 +548,7 @@ const yugaLocale = 1;
 d.locale("fr");
 d.tz.setDefault("UTC");
 `);
-    expect(output).toContain(`const yugaLocale2 = yuga.locale("fr");`);
+    expect(output).toContain(`const yugaLocale2 = await yuga.locale("fr");`);
     expect(output).toContain(`const yugaTz = yuga.tz.default("UTC");`);
     expect(todos(output)).toHaveLength(2);
   });
@@ -1489,4 +1489,49 @@ import weekday from "dayjs/plugin/weekday";
     expect(output).not.toMatch(/dayjs\.extend\(weekday\);/);
     expect(reports.some((report) => report.includes("yuga has no extend"))).toBe(false);
   });
+  test("locale.load and the setter of the same tag are one awaited call", () => {
+    const output = migrate(code`
+import dayjs from "dayjs";
+async function f() {
+  await dayjs.locale.load("fr");
+  dayjs.locale("fr");
+}
+dayjs();
+`);
+    expect(output).toContain('const yugaLocale = await yuga.locale("fr");');
+    expect(output).not.toContain('locale.load("fr")');
+  });
+
+  test("a locale.load that cannot be awaited stays, with a TODO", () => {
+    const output = migrate(code`
+import dayjs from "dayjs";
+function f(tags) {
+  dayjs.locale.load(...tags);
+}
+dayjs();
+`);
+    expect(output).toContain("yuga.locale.load(...tags)");
+    expect(todos(output).length).toBeGreaterThan(0);
+  });
+
+  test("a locale statement in a plain function stays, with a TODO", () => {
+    const output = migrate(code`
+import dayjs from "dayjs";
+function f() {
+  dayjs.locale("fr");
+}
+`);
+    expect(output).toContain('dayjs.locale("fr")'.replace("dayjs", "yuga"));
+    expect(output).not.toContain("await yuga");
+    expect(todos(output)).toHaveLength(1);
+  });
+
+  test("an instance locale with an object is not turned into a global define", () => {
+    const output = migrate(code`
+import dayjs from "dayjs";
+const x = dayjs().locale("pirate", { months: [] });
+`);
+    expect(output).not.toContain("define");
+  });
+
 });

@@ -71,7 +71,7 @@ show('locale("fr")', date.locale("fr").format("dddd D MMMM YYYY"));
 show('locale("ja")', date.locale("ja").format("YYYY年M月D日 dddd"));
 show('locale("ru")', date.locale("ru").format("D MMMM YYYY"));
 // A factory is immutable too: `yuga.locale("fr")` is a new factory whose dates are French by default.
-const french = yuga.locale("fr");
+const french = await yuga.locale("fr");
 show('yuga.locale("fr")("2024-05-15").format("dddd")', french("2024-05-15").format("dddd"));
 
 // Time zones, built in.

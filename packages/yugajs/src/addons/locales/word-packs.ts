@@ -2,8 +2,7 @@ import type { PackLoader } from "./packs.js";
 
 /**
  * The word packs of `yugajs/locale/words/*`, each a literal `import()` so that a bundler makes a
- * chunk of every one: the addon holds none of them, `yuga.locale.load(tag)` loads the one of the
- * tag.
+ * chunk of every one: the addon holds none of them, `yuga.locale(tag)` loads the one of the tag.
  */
 export default <Record<string, PackLoader>>{
   "ar-IL": () => import("../../locale/words/ar-IL.js"),
