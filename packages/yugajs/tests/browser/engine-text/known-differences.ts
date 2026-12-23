@@ -34,3 +34,16 @@ export const listed = (
   api: Api | "engine-ranges",
   tag: string
 ): Record<string, string> => (engine === "node" ? undefined : known[engine][api]?.[tag]) ?? {};
+
+/**
+ * The locales listed for an engine, by API (or the engine's ranges), none for Node.js.
+ */
+export const listedTags = (engine: Engine): [api: Api | "engine-ranges", tag: string][] =>
+  engine === "node"
+    ? []
+    : Object.entries(known[engine]).flatMap(([api, tags]) =>
+        Object.keys(tags).map((tag): [Api | "engine-ranges", string] => [
+          api as Api | "engine-ranges",
+          tag,
+        ])
+      );

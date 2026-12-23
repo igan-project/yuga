@@ -9,10 +9,18 @@ import { describe, expect, it } from "vitest";
 
 import { engine, skipped } from "./exceptions.js";
 import { fixtures } from "./fixtures.js";
-import { listed } from "./known-differences.js";
+import { listed, listedTags } from "./known-differences.js";
 import { apis, engineRanges, load, locales, sample } from "./samples.js";
 
 describe("engine text", () => {
+  it("lists only locales it compares", () => {
+    const unchecked = listedTags(engine).filter(
+      ([api, tag]) => !locales.includes(tag) || (api !== "engine-ranges" && skipped(api, tag))
+    );
+
+    expect(unchecked, "never compared, remove this entry").toEqual([]);
+  });
+
   for (const api of apis) {
     describe(`${api}`, () => {
       for (const tag of locales) {
