@@ -1894,14 +1894,23 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         }
       }
 
+      // NOTE: The nearest day that matches (in the direction): no period of a time of day can be on one
+      // between it and `index`, so a time of day starts from it. Going back it ends at the start (a
+      // rule no day matches never gets here, see `compile`, so going forward finds one).
+      let edge = mathFloor((rule.period + index * interval) / size);
+
+      for (let left = 146097; left-- > 0 && !matches(rule, edge);) edge += back ? -1 : 1;
+
+      if (back && edge < first) return -1;
+
       for (const at of rule.fit) {
         if ((at - phase) % step === 0) {
           // NOTE: The period `near + tries * modulus` is on day `day + tries * days`.
           const near = mod(((at - phase) / step) * inverse, modulus);
           const day = first + mathFloor((phase + near * interval) / size);
           let tries = back
-            ? mathFloor((index - near) / modulus)
-            : mathMax(0, mathCeil((index - near) / modulus));
+            ? mathMin(mathFloor((index - near) / modulus), mathFloor((edge - day) / days))
+            : mathMax(0, mathCeil((index - near) / modulus), mathCeil((edge - day) / days));
 
           for (
             let left = span;

@@ -54,10 +54,6 @@ export type Compiled = {
    * needed.
    */
   fit?: number[];
-  /**
-   * Whether no period ever fits the time parts and the dates, read when first needed.
-   */
-  none?: boolean;
   byHour: readonly number[] | null;
   byMinute: readonly number[] | null;
   bySecond: readonly number[] | null;

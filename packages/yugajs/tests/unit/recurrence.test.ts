@@ -7827,6 +7827,33 @@ describe("searches calculate far occurrences instead of stopping at a cap (#520)
     expect(rule.previous(start, false, decide)).toEqual({ date: null, decided: true });
   });
 
+  it("should go back to a rare day without trying each time of day on every day between", () => {
+    const rule = yuga.recurrence(
+      {
+        frequency: "secondly",
+        byHour: Array.from({ length: 12 }, (_, at) => at),
+        byMonth: 2,
+        byMonthDay: 29,
+        byDay: "monday",
+      },
+      yuga.utc("2024-03-01T00:00:00")
+    );
+
+    expect(rule.previous("2400-01-01", false, decide)).toEqual({
+      date: yuga.utc("2388-02-29T11:59:59"),
+      decided: true,
+    });
+  });
+
+  it("should not go back to a day before the start of a rule", () => {
+    const rule = yuga.recurrence(
+      { frequency: "hourly", interval: 5, byHour: 2, byMonthDay: 1 },
+      yuga.utc("2024-03-15T00:00:00")
+    );
+
+    expect(rule.previous("2024-03-20", false, decide)).toEqual({ date: null, decided: true });
+  });
+
   it("should find the day and the time together on a long joint cycle", () => {
     const rule = textRule(
       "FREQ=SECONDLY;INTERVAL=61;BYDAY=SA,SU;BYMONTHDAY=15,31;BYSETPOS=1;BYHOUR=2;BYMINUTE=30;BYSECOND=59,30"
