@@ -49,6 +49,16 @@ export type Compiled = {
    * calendar.
    */
   cycle: number;
+  /**
+   * The periods of a day of an hourly or faster rule that pass its time parts, read when first
+   * needed.
+   */
+  fit?: number[];
+  /**
+   * Whether a period of the rule can land on a time of day that passes its time parts, read when
+   * first needed.
+   */
+  reach?: boolean;
   byHour: readonly number[] | null;
   byMinute: readonly number[] | null;
   bySecond: readonly number[] | null;
