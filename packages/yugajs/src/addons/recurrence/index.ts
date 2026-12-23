@@ -609,15 +609,17 @@ declare module "yugajs" {
       allDay?: boolean;
       /**
        * How many periods in a row a query scans without an occurrence before it stops, 10,000 by
-       * default (rrule-temporal's `maxIterations`). A rule whose next occurrence is further away
-       * than that (in periods: years of a yearly rule, days of a daily one) reads as if it had no
-       * more: `next()` is `null` and iteration ends. Raise `maximumIterations` for such a sparse
-       * rule.
+       * default (rrule-temporal's `maxIterations`). It applies to rules in a calendar other than
+       * the Gregorian one (`RSCALE=CHINESE`…): one whose next occurrence is further away than that
+       * (in periods) reads as if it had no more, `next()` is `null` and iteration ends. Raise it
+       * for such a sparse rule. A Gregorian rule is searched to the end of its 400-year cycle
+       * whatever this is.
        */
       maximumIterations?: number;
       /**
        * How many days and times in a row a query evaluates without an occurrence before it stops,
-       * 1,000,000 by default (rrule-temporal's `maxCandidateEvaluations`).
+       * 1,000,000 by default (rrule-temporal's `maxCandidateEvaluations`). Like
+       * `maximumIterations`, it applies to rules in another calendar.
        */
       maximumCandidates?: number;
       /**
@@ -707,7 +709,8 @@ declare module "yugajs" {
       : never;
 
     /**
-     * The result of `findNext` and `findPrevious`: an occurrence and whether the search is final.
+     * The result of `next` and `previous` with `{ decided: true }`: an occurrence and whether the
+     * search is final.
      */
     export interface RecurrenceFind<Ids extends string = never> {
       /**
@@ -725,7 +728,8 @@ declare module "yugajs" {
     }
 
     /**
-     * The result of `findBetween`: the occurrences in a range and whether the list is complete.
+     * The result of `between` with `{ decided: true }`: the occurrences in a range and whether the
+     * list is complete.
      */
     export interface RecurrenceFindAll<Ids extends string = never> {
       /**
@@ -757,12 +761,19 @@ declare module "yugajs" {
      * - A start at the later of a time the time zone repeats keeps its offset, but `toString`'s
      *   `DTSTART;TZID=…` has no offset: read back, it is the earlier one.
      * - A rule no day matches (`BYMONTHDAY=31;BYMONTH=2`) has no occurrences, its queries end at
-     *   once. The safety caps (`maximumIterations`, `maximumCandidates`, `maximumOccurrences`, each
-     *   twice its default at most) stop a query rather than hang on a rule that never reaches a day
-     *   it matches (`FREQ=DAILY;INTERVAL=7;BYDAY=TU` from a Monday) or run out of memory: it ends,
-     *   as if the rule had no more occurrences. The same query on the same rule always ends at the
-     *   same place. A rule whose next occurrence is more than `maximumIterations` periods away
-     *   reads as finished, raise it for a sparse rule.
+     *   once. On the Gregorian calendar (no `RSCALE`, or `GREGORIAN`) a rule's pattern repeats
+     *   every 400 years (146,097 days, whole weeks), so a search skips the periods that can't match
+     *   (the time of a secondly rule is solved, not stepped) and ends when a whole cycle of periods
+     *   has no occurrence: `FREQ=DAILY;INTERVAL=7;BYDAY=TU` from a Monday has none, and the answer
+     *   of `next`, `previous` and `between` is final (`{ decided: true }` says `true`). The caps
+     *   (`maximumIterations`, `maximumCandidates`, `maximumOccurrences`, each twice its default at
+     *   most) stop a query rather than hang or run out of memory: `maximumIterations` and
+     *   `maximumCandidates` apply to rules in another calendar (`RSCALE=CHINESE`, `HEBREW`…, which
+     *   don't repeat in a usable span), where a rule whose next occurrence is further away reads as
+     *   finished (raise them for a sparse one), and on the Gregorian calendar only as a guard of
+     *   2,000,000 days and times that a rule with a long cycle (a time of day and a rare date
+     *   together) can reach. `maximumOccurrences` cuts a list, and a `COUNT` past it. The same
+     *   query on the same rule always ends at the same place.
      * - Text or options it can't read make an invalid rule (`isValid()` is `false`, `toString()` is
      *   `"Invalid Recurrence"`), the same as an invalid date: it has no occurrences, and a rule
      *   from it (`with`, `tz`, `locale`) is invalid too. Nothing throws.
@@ -799,62 +810,86 @@ declare module "yugajs" {
       isValid(): this is Recurrence.Valid<Ids>;
 
       /**
-       * The first occurrence after a date (now by default). `null` means there is none, the date is
-       * invalid, or the search stopped at a safety cap: `findNext` tells them apart.
+       * The first occurrence after a date (now by default). `null` means there is none, or the date
+       * is invalid. On the Gregorian calendar the answer is always final: a rule that has none ends
+       * the search once its cycle of 400 years is read. Only a rule in another calendar (`RSCALE`)
+       * or a search that would take over 2,000,000 days or times can stop at a safety cap
+       * (`maximumIterations`, `maximumCandidates`): with `{ decided: true }` the result says so.
        *
        * @param inclusive - An occurrence at the date itself counts.
+       * @param options - `{ decided: true }` gives `{ date, decided }`, `decided` being `false`
+       *   when a `null` date is a search that stopped at a safety cap (a rule that is still live
+       *   reads as finished, see `maximumIterations`).
        */
-      next(after?: yugaType.Parsable<Ids>, inclusive?: boolean): yugaType.Yuga<Ids> | null;
+      next(
+        after?: yugaType.Parsable<Ids>,
+        inclusive?: boolean,
+        options?: { decided?: false }
+      ): yugaType.Yuga<Ids> | null;
+      next(
+        after: yugaType.Parsable<Ids> | undefined,
+        inclusive: boolean | undefined,
+        options: { decided: true }
+      ): RecurrenceFind<Ids>;
+      next(
+        after?: yugaType.Parsable<Ids>,
+        inclusive?: boolean,
+        options?: { decided?: boolean }
+      ): yugaType.Yuga<Ids> | null | RecurrenceFind<Ids>;
       /**
-       * `next` with whether its answer is final: `decided` is `false` when a `null` date is a
-       * search that stopped at a safety cap (a rule that is still live reads as finished, see
-       * `maximumIterations`).
+       * The last occurrence before a date (now by default). `null` means there is none, or the date
+       * is invalid. The answer is final on the Gregorian calendar, as `next`'s is.
        *
        * @param inclusive - An occurrence at the date itself counts.
+       * @param options - `{ decided: true }` gives `{ date, decided }`, as `next`.
        */
-      findNext(after?: yugaType.Parsable<Ids>, inclusive?: boolean): RecurrenceFind<Ids>;
-      /**
-       * The last occurrence before a date (now by default). `null` means there is none, the date is
-       * invalid, or the search stopped at a safety cap: `findPrevious` tells them apart.
-       *
-       * @param inclusive - An occurrence at the date itself counts.
-       */
-      previous(before?: yugaType.Parsable<Ids>, inclusive?: boolean): yugaType.Yuga<Ids> | null;
-      /**
-       * `previous` with whether its answer is final: `decided` is `false` when a `null` date is a
-       * search that stopped at a safety cap.
-       *
-       * @param inclusive - An occurrence at the date itself counts.
-       */
-      findPrevious(before?: yugaType.Parsable<Ids>, inclusive?: boolean): RecurrenceFind<Ids>;
+      previous(
+        before?: yugaType.Parsable<Ids>,
+        inclusive?: boolean,
+        options?: { decided?: false }
+      ): yugaType.Yuga<Ids> | null;
+      previous(
+        before: yugaType.Parsable<Ids> | undefined,
+        inclusive: boolean | undefined,
+        options: { decided: true }
+      ): RecurrenceFind<Ids>;
+      previous(
+        before?: yugaType.Parsable<Ids>,
+        inclusive?: boolean,
+        options?: { decided?: boolean }
+      ): yugaType.Yuga<Ids> | null | RecurrenceFind<Ids>;
       /**
        * The occurrences between two dates, `maximumOccurrences` at most: a longer list is cut
-       * there, and `findBetween` says so. None for a date it can't read.
+       * there. None for a date it can't read. On the Gregorian calendar only `maximumOccurrences`
+       * cuts a range.
        *
        * @param inclusive - Occurrences at either date count.
+       * @param options - `{ decided: true }` gives `{ dates, decided }`: `decided` is `false` when
+       *   the search stopped at a safety cap, `maximumOccurrences` included, and the range may have
+       *   more occurrences.
        */
       between(
         from: yugaType.Parsable<Ids>,
         to: yugaType.Parsable<Ids>,
-        inclusive?: boolean
+        inclusive?: boolean,
+        options?: { decided?: false }
       ): yugaType.Yuga<Ids>[];
-      /**
-       * `between` with whether its list is complete: `decided` is `false` when the search stopped
-       * at a safety cap, `maximumOccurrences` included, and the range may have more occurrences. It
-       * errs on the safe side: a search that hit a cap scanning past the end of the range reads as
-       * cut.
-       *
-       * @param inclusive - Occurrences at either date count.
-       */
-      findBetween(
+      between(
         from: yugaType.Parsable<Ids>,
         to: yugaType.Parsable<Ids>,
-        inclusive?: boolean
+        inclusive: boolean | undefined,
+        options: { decided: true }
       ): RecurrenceFindAll<Ids>;
+      between(
+        from: yugaType.Parsable<Ids>,
+        to: yugaType.Parsable<Ids>,
+        inclusive?: boolean,
+        options?: { decided?: boolean }
+      ): yugaType.Yuga<Ids>[] | RecurrenceFindAll<Ids>;
       /**
        * Every occurrence, or the first `limit` ones, `maximumOccurrences` at most (100,000 by
        * default): a rule without `count` or `until` gives its first `maximumOccurrences`, and a
-       * longer one is cut there without a sign (`findBetween` says so).
+       * longer one is cut there without a sign (`between` says so with `{ decided: true }`).
        */
       all(limit?: number): yugaType.Yuga<Ids>[];
       /**
@@ -1793,6 +1828,8 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       return [[...new Set(epochs)].toSorted(ascending), walls];
     };
 
+    const gcdOf = (a: number, b: number): number => (b ? gcdOf(b, a % b) : a);
+
     // NOTE: Whether the last `expand` ended at a safety cap (`recurrenceConflicts` tells it from the end of a rule).
     let cut = false;
 
@@ -1842,8 +1879,13 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       // NOTE: The last occurrence, a moved wall clock can be at its moment or before it (the minutes of
       // a 30-minute gap are the next 30).
       let yielded = -Infinity;
+      // NOTE: The period of the last occurrence: a whole cycle of periods after it without another
+      // ends the rule (see `cycle`).
+      let base = index;
 
       while (index < end) {
+        if (index - base > rule.cycle) return;
+
         // NOTE: The safety caps end a search that finds nothing (a rule that never matches).
         if (scanned[0] > rule.maximumIterations || scanned[1] > rule.maximumCandidates) {
           cut = scanned[0] + scanned[1] > 0;
@@ -1945,6 +1987,35 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
               next,
               mathCeil(((day * 86400 + skip) / perPeriod - rule.period) / interval)
             );
+
+            // NOTE: A day that matches and a time that doesn't, with a step over the hour, minute or second
+            // the skip moved by: the periods repeat their times every `86400 / gcd(step, 86400)` of them, the
+            // next that fits is read from them (none is the rule's end, every period's time is one of them).
+            if (matched && index === next) {
+              // NOTE: Whether the period at `index + at` has a time the time parts allow.
+              const fits = (at: number): boolean => {
+                const t = mod(rule.period + (index + at) * interval, perDay[f]!) * perPeriod;
+
+                return (
+                  (f < 4 || !rule.byHour || rule.byHour.includes(mathFloor(t / 3600))) &&
+                  (f < 5 || !rule.byMinute || rule.byMinute.includes(mathFloor(t / 60) % 60)) &&
+                  (f < 6 || !rule.bySecond || rule.bySecond.includes(t % 60))
+                );
+              };
+              const size = 86400 / gcdOf(interval * perPeriod, 86400);
+              let at = 0;
+
+              // NOTE: A window (`end`) is read to its end only.
+              const limit = mathMin(size, end - index);
+
+              while (at < limit && !fits(at)) at++;
+
+              if (at === size) return;
+
+              scanned[1] += at;
+              index += at;
+            }
+
             continue;
           }
         }
@@ -2000,6 +2071,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
           if ((ended = epoch > rule.until)) break;
 
           scanned[0] = scanned[1] = 0;
+          base = index;
           yielded = epoch;
           found = true;
 
@@ -2482,72 +2554,116 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         return !!this.$r;
       }
 
-      next(after?: yugaType.Parsable<Id>, inclusive?: boolean): yugaType.Yuga<Id> | null {
-        return this.findNext(after, inclusive).date;
-      }
-
-      findNext(after?: yugaType.Parsable<Id>, inclusive?: boolean): yugaType.RecurrenceFind<Id> {
+      next(
+        after?: yugaType.Parsable<Id>,
+        inclusive?: boolean,
+        options?: { decided?: false }
+      ): yugaType.Yuga<Id> | null;
+      next(
+        after: yugaType.Parsable<Id> | undefined,
+        inclusive: boolean | undefined,
+        options: { decided: true }
+      ): yugaType.RecurrenceFind<Id>;
+      next(
+        after?: yugaType.Parsable<Id>,
+        inclusive?: boolean,
+        options?: { decided?: boolean }
+      ): yugaType.Yuga<Id> | null | yugaType.RecurrenceFind<Id>;
+      next(
+        after?: yugaType.Parsable<Id>,
+        inclusive?: boolean,
+        options?: { decided?: boolean }
+      ): yugaType.Yuga<Id> | null | yugaType.RecurrenceFind<Id> {
         const from = factory.$.epoch(after);
+        let date: yugaType.Yuga<Id> | null = null;
 
         cut = false;
 
-        for (const date of stream(this, inclusive ? from : from + 1)) {
-          return { date, decided: decided() };
+        for (const found of stream(this, inclusive ? from : from + 1)) {
+          date = found;
+          break;
         }
 
-        return { date: null, decided: decided() };
+        return options?.decided ? { date, decided: decided() } : date;
       }
 
-      previous(before?: yugaType.Parsable<Id>, inclusive?: boolean): yugaType.Yuga<Id> | null {
-        return this.findPrevious(before, inclusive).date;
-      }
-
-      findPrevious(
+      previous(
         before?: yugaType.Parsable<Id>,
-        inclusive?: boolean
-      ): yugaType.RecurrenceFind<Id> {
+        inclusive?: boolean,
+        options?: { decided?: false }
+      ): yugaType.Yuga<Id> | null;
+      previous(
+        before: yugaType.Parsable<Id> | undefined,
+        inclusive: boolean | undefined,
+        options: { decided: true }
+      ): yugaType.RecurrenceFind<Id>;
+      previous(
+        before?: yugaType.Parsable<Id>,
+        inclusive?: boolean,
+        options?: { decided?: boolean }
+      ): yugaType.Yuga<Id> | null | yugaType.RecurrenceFind<Id>;
+      previous(
+        before?: yugaType.Parsable<Id>,
+        inclusive?: boolean,
+        options?: { decided?: boolean }
+      ): yugaType.Yuga<Id> | null | yugaType.RecurrenceFind<Id> {
         // NOTE: The last occurrence before `to` (excluded).
         const to = factory.$.epoch(before) + +!!inclusive;
+        let result: yugaType.Yuga<Id> | undefined;
 
         cut = false;
 
-        if (!this.$r || to !== to) return { date: null, decided: true };
+        if (this.$r && to === to) {
+          const { dates, except } = this.$r;
 
-        const { dates, except } = this.$r;
-        let result = rulePrevious(this, to);
+          result = rulePrevious(this, to);
 
-        while (result && except.has(result.$e)) result = rulePrevious(this, result.$e);
+          while (result && except.has(result.$e)) result = rulePrevious(this, result.$e);
 
-        // NOTE: perf, dates are sorted, the last one before `to` that isn't excluded.
-        for (let at = dates.length - 1; at >= 0; at--) {
-          const date = dates[at]!;
+          // NOTE: perf, dates are sorted, the last one before `to` that isn't excluded.
+          for (let at = dates.length - 1; at >= 0; at--) {
+            const date = dates[at]!;
 
-          if (date.$e < to && !except.has(date.$e)) {
-            if (!result || date.$e > result.$e) result = date;
-            break;
+            if (date.$e < to && !except.has(date.$e)) {
+              if (!result || date.$e > result.$e) result = date;
+              break;
+            }
           }
         }
 
-        return { date: result ?? null, decided: decided() };
+        const date = result ?? null;
+
+        return options?.decided ? { date, decided: decided() } : date;
       }
 
       // NOTE: The types of `from` and `to` are open for the interval addon's range.
       between(
         from: yugaType.Parsable<Id>,
         to?: yugaType.Parsable<Id>,
-        inclusive?: boolean
-      ): yugaType.Yuga<Id>[] {
-        return this.$b(from, to, !!inclusive, !!inclusive);
-      }
-
-      findBetween(
+        inclusive?: boolean,
+        options?: { decided?: false }
+      ): yugaType.Yuga<Id>[];
+      between(
         from: yugaType.Parsable<Id>,
-        to: yugaType.Parsable<Id>,
-        inclusive?: boolean
-      ): yugaType.RecurrenceFindAll<Id> {
+        to: yugaType.Parsable<Id> | undefined,
+        inclusive: boolean | undefined,
+        options: { decided: true }
+      ): yugaType.RecurrenceFindAll<Id>;
+      between(
+        from: yugaType.Parsable<Id>,
+        to?: yugaType.Parsable<Id>,
+        inclusive?: boolean,
+        options?: { decided?: boolean }
+      ): yugaType.Yuga<Id>[] | yugaType.RecurrenceFindAll<Id>;
+      between(
+        from: yugaType.Parsable<Id>,
+        to?: yugaType.Parsable<Id>,
+        inclusive?: boolean,
+        options?: { decided?: boolean }
+      ): yugaType.Yuga<Id>[] | yugaType.RecurrenceFindAll<Id> {
         const dates = this.$b(from, to, !!inclusive, !!inclusive);
 
-        return { dates, decided: decided() };
+        return options?.decided ? { dates, decided: decided() } : dates;
       }
 
       // NOTE: For the interval addon (see `wire` in it), which reads an interval as the range of
@@ -2901,6 +3017,22 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         // NOTE: The last 100 kept, the oldest goes past them.
         if (never.size > 99) never.delete(never.values().next().value!);
         never.add(key);
+      }
+
+      // NOTE: A Gregorian rule repeats after 400 years (146,097 days, a whole number of weeks): its
+      // periods repeat every `cycle` of them, so a search that read that many periods without an
+      // occurrence is decided, and the caps are only a guard (the work of a few cycles). The cycle of a
+      // rule in a calendar isn't read.
+      rule.cycle = Infinity;
+
+      if (!rule.cal) {
+        const size = [400, 4800, 20871, 146097, 146097 * 24, 146097 * 1440, 146097 * 86400][f]!;
+
+        rule.cycle = size / gcdOf(size, rule.interval);
+        if (rule.maximumIterations >= 0) {
+          rule.maximumIterations = 2e5;
+          rule.maximumCandidates = 2e6;
+        }
       }
 
       // NOTE: perf, from each weekday the days to the next one a day can be on (0 when it can, or when
@@ -4019,6 +4151,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
       if (to > rule.start) {
         let end = indexAt(rule, mathMin(to, rule.until + 1), false) + 1;
+        const top = end;
         // NOTE: The periods and candidates scanned back, the safety caps end the search. A window is at
         // most `maximumIterations` periods, so its own scan doesn't stop before its last occurrence.
         const scanned: [number, number] = [0, 0];
@@ -4028,7 +4161,8 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
           !result &&
           end > 0 &&
           scanned[0] <= rule.maximumIterations &&
-          scanned[1] <= rule.maximumCandidates
+          scanned[1] <= rule.maximumCandidates &&
+          top - end <= rule.cycle + 1
         ) {
           let index = mathMax(0, end - size);
 
@@ -4060,8 +4194,10 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
           end = index;
         }
 
-        // NOTE: Not found within the caps, there may be one further back.
-        if (!result && end > 0 && scanned[0] + scanned[1] > 0) cut = true;
+        // NOTE: Not found within the caps, there may be one further back, unless a whole cycle of periods (the
+        // last of the first window may be partial) was read.
+        if (!result && end > 0 && scanned[0] + scanned[1] > 0 && top - end <= rule.cycle + 1)
+          cut = true;
         if (!result && rule.includeStart) result = rule.startInstance;
       }
 

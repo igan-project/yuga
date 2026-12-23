@@ -1218,15 +1218,16 @@ describe("Querying", () => {
           "2024-02-10"
         )
       ).toBe("2024-02-04 23:30");
+      // NOTE: A Gregorian rule ends at its cycle, not at the caps.
       expect(
         prev(
           { frequency: "daily", byDay: ["sunday"], maximumIterations: 3, maximumCandidates: 3 },
           "2024-02-10"
         )
-      ).toBe(null);
+      ).toBe("2024-02-04 09:30");
     });
 
-    it("should give up where the caps say", () => {
+    it("should read to the cycle, not the caps, on the Gregorian calendar", () => {
       const sparse = {
         frequency: "monthly",
         byMonthDay: [31],
@@ -1245,7 +1246,7 @@ describe("Querying", () => {
           },
           "2025-01-02"
         )
-      ).toBe(null);
+      ).toBe("2025-01-01 03:30");
       expect(
         prev(
           {
@@ -1257,7 +1258,7 @@ describe("Querying", () => {
           },
           "2025-01-02"
         )
-      ).toBe(null);
+      ).toBe("2025-01-01 03:30");
       expect(
         prev(
           {
@@ -1269,7 +1270,7 @@ describe("Querying", () => {
           },
           "2026-01-02"
         )
-      ).toBe(null);
+      ).toBe("2025-12-22 09:30");
       expect(
         prev(
           {
@@ -1686,26 +1687,20 @@ describe("Semantics", () => {
     const rule = yuga.recurrence(
       {
         frequency: "yearly",
-        byMonth: 2,
-        byMonthDay: 29,
+        calendar: "flat-rare-a",
+        byMonth: { month: 12, leap: true },
         count: 5,
         maximumIterations: 2,
       },
-      yuga.utc("2024-01-01")
+      "2024-01-01"
     );
     const first = local(rule.all());
 
-    expect(first).toEqual(["2024-02-29 00:00"]);
+    expect(first).toEqual([]);
     expect(local(rule.all())).toEqual(first);
-    expect(rule.count()).toBe(1);
+    expect(rule.count()).toBe(0);
     expect(rule.next("2024-03-01")).toBeNull();
-    expect(local(rule.with({ maximumIterations: 4 }).all())).toEqual([
-      "2024-02-29 00:00",
-      "2028-02-29 00:00",
-      "2032-02-29 00:00",
-      "2036-02-29 00:00",
-      "2040-02-29 00:00",
-    ]);
+    expect(local(rule.with({ maximumIterations: 400 }).all())).toHaveLength(5);
   });
 
   it("should list and count `maximumOccurrences` at most", () => {
@@ -2824,7 +2819,8 @@ describe("byPosition against every wall clock converted", () => {
   });
 
   it("should count the wall clocks it doesn't read toward `maximumCandidates`", () => {
-    expect(firstOfQuarters(377).all(1)).toEqual([]);
+    // NOTE: A Gregorian rule ends at its cycle, whatever the cap.
+    expect(firstOfQuarters(377).all(1)[0]!.format("YYYY-MM-DD")).toBe("2025-01-01");
     expect(firstOfQuarters(378).all(1)[0]!.format("YYYY-MM-DD")).toBe("2025-01-01");
   });
 });
@@ -7244,40 +7240,67 @@ describe("pairs of weekdays in locales whose engine data differs (#444)", () => 
 });
 // cspell:enable
 
-describe("findNext, findPrevious and findBetween say whether a search was cut (#516)", () => {
+// NOTE: A rule in a calendar with a leap month every 300 years: the caps stop its search.
+const calendarRule = (caps: Partial<core.RecurrenceOptions> = {}) =>
+  yuga.recurrence(
+    {
+      frequency: "yearly",
+      calendar: "flat-rare-a",
+      byMonth: { month: 12, leap: true },
+      ...caps,
+    },
+    "2024-01-01T08:00Z"
+  );
+
+describe("next, previous and between with `decided` say whether a search was cut (#516)", () => {
   const live = [
     "DTSTART:20240101T080000Z",
     "RRULE:FREQ=SECONDLY;INTERVAL=86399;BYHOUR=9;BYMINUTE=0;BYSECOND=0",
   ].join("\n");
-
   it("should decide a rule that has ended", () => {
     const ended = yuga.recurrence("DTSTART:20240101T080000Z\nRRULE:FREQ=DAILY;COUNT=1");
 
-    expect(ended.findNext("2024-06-01")).toEqual({ date: null, decided: true });
-    expect(ended.findPrevious("2023-06-01")).toEqual({
+    expect(ended.next("2024-06-01", undefined, { decided: true })).toEqual({
       date: null,
       decided: true,
     });
-    expect(ended.findBetween("2024-06-01", "2024-07-01")).toEqual({
+    expect(ended.previous("2023-06-01", undefined, { decided: true })).toEqual({
+      date: null,
+      decided: true,
+    });
+    expect(ended.between("2024-06-01", "2024-07-01", undefined, { decided: true })).toEqual({
       dates: [],
       decided: true,
     });
   });
 
   it("should not decide a search that stopped at maximumIterations, and decide one that found a date", () => {
-    const rule = yuga.recurrence(live);
-    const early = rule.findNext("2024-06-01");
-    const late = rule.findNext("2240-01-01");
+    const early = calendarRule({ maximumIterations: 5 }).next("2024-06-01", undefined, {
+      decided: true,
+    });
+    const late = calendarRule().next("2024-06-01", undefined, { decided: true });
 
     expect(early).toEqual({ date: null, decided: false });
-    expect(late.date?.toISOString()).toBe("2250-09-12T09:00:00.000Z");
+    expect(late.date).not.toBeNull();
     expect(late.decided).toBe(true);
-    expect(rule.next("2024-06-01")).toBe(null);
+    expect(calendarRule({ maximumIterations: 5 }).next("2024-06-01")).toBe(null);
+  });
+
+  it("should decide a rule on the Gregorian calendar whatever its caps", () => {
+    const rule = yuga.recurrence(live);
+
+    expect(
+      rule.with({ maximumIterations: 1, maximumCandidates: 1 }).next("2024-06-01", undefined, {
+        decided: true,
+      })
+    ).toEqual({ date: yuga.utc("2250-09-12T09:00:00Z"), decided: true });
   });
 
   it("should not decide a list cut at maximumOccurrences", () => {
     const minutely = yuga.recurrence("DTSTART:20240101T080000Z\nRRULE:FREQ=MINUTELY");
-    const year = minutely.findBetween("2024-01-01T08:00Z", "2025-01-01T08:00Z");
+    const year = minutely.between("2024-01-01T08:00Z", "2025-01-01T08:00Z", undefined, {
+      decided: true,
+    });
 
     expect(year.dates).toHaveLength(100000);
     expect(year.decided).toBe(false);
@@ -7288,8 +7311,8 @@ describe("findNext, findPrevious and findBetween say whether a search was cut (#
     const capped = yuga
       .recurrence("DTSTART:20240101T080000Z\nRRULE:FREQ=MINUTELY")
       .with({ maximumOccurrences: 60 });
-    const exact = capped.findBetween("2024-01-01T08:00Z", "2024-01-01T08:59Z", true);
-    const more = capped.findBetween("2024-01-01T08:00Z", "2024-01-01T09:00Z", true);
+    const exact = capped.between("2024-01-01T08:00Z", "2024-01-01T08:59Z", true, { decided: true });
+    const more = capped.between("2024-01-01T08:00Z", "2024-01-01T09:00Z", true, { decided: true });
 
     expect(exact.dates).toHaveLength(60);
     expect(exact.decided).toBe(true);
@@ -7298,50 +7321,46 @@ describe("findNext, findPrevious and findBetween say whether a search was cut (#
   });
 
   it("should not decide a search that stopped at a lowered maximumIterations", () => {
-    const rule = yuga.recurrence(
-      {
-        frequency: "secondly",
-        interval: 86399,
-        byHour: [9],
-        byMinute: [0],
-        bySecond: [0],
-        maximumIterations: 5,
-      },
-      "2024-01-01T08:00Z"
-    );
+    const rule = calendarRule({ maximumIterations: 5 });
 
-    expect(rule.findNext("2024-06-01")).toEqual({ date: null, decided: false });
-    expect(rule.findBetween("2024-06-01", "2024-07-01")).toEqual({ dates: [], decided: false });
+    expect(rule.next("2024-06-01", undefined, { decided: true })).toEqual({
+      date: null,
+      decided: false,
+    });
+    expect(rule.between("2024-06-01", "2024-07-01", undefined, { decided: true })).toEqual({
+      dates: [],
+      decided: false,
+    });
   });
 
   it("should not decide a search that stopped at a lowered maximumCandidates", () => {
-    const rule = yuga.recurrence(
-      { frequency: "hourly", byDay: ["sunday"], maximumIterations: 3, maximumCandidates: 3 },
-      "2024-01-01T08:00Z"
-    );
+    const rule = calendarRule({ maximumCandidates: 3 });
 
-    expect(rule.findNext("2024-01-01T09:00Z")).toEqual({ date: null, decided: false });
-    expect(rule.next("2024-01-01T09:00Z")).toBe(null);
+    expect(rule.next("2024-06-01", undefined, { decided: true })).toEqual({
+      date: null,
+      decided: false,
+    });
+    expect(rule.next("2024-06-01")).toBe(null);
   });
 
-  it("should not decide a findPrevious that stopped at a cap", () => {
-    const daily = yuga.recurrence(
-      { frequency: "daily", byDay: ["sunday"], maximumIterations: 3, maximumCandidates: 3 },
-      "2024-01-01T08:00Z"
-    );
+  it("should not decide a previous that stopped at a cap", () => {
+    const rule = calendarRule({ maximumIterations: 3, maximumCandidates: 3 });
 
-    expect(daily.findPrevious("2024-02-10")).toEqual({ date: null, decided: false });
-    expect(daily.previous("2024-02-10")).toBe(null);
+    expect(rule.previous("2900-01-01", undefined, { decided: true })).toEqual({
+      date: null,
+      decided: false,
+    });
+    expect(rule.previous("2900-01-01")).toBe(null);
   });
 
-  it("should decide a findPrevious that found an occurrence or reached the start", () => {
+  it("should decide a previous that found an occurrence or reached the start", () => {
     const rule = yuga.recurrence("DTSTART:20240101T080000Z\nRRULE:FREQ=DAILY");
 
-    expect(rule.findPrevious("2024-01-05T08:00Z").date?.toISOString()).toBe(
-      "2024-01-04T08:00:00.000Z"
-    );
-    expect(rule.findPrevious("2024-01-05T08:00Z").decided).toBe(true);
-    expect(rule.findPrevious("2023-01-01")).toEqual({
+    expect(
+      rule.previous("2024-01-05T08:00Z", undefined, { decided: true }).date?.toISOString()
+    ).toBe("2024-01-04T08:00:00.000Z");
+    expect(rule.previous("2024-01-05T08:00Z", undefined, { decided: true }).decided).toBe(true);
+    expect(rule.previous("2023-01-01", undefined, { decided: true })).toEqual({
       date: null,
       decided: true,
     });
@@ -7351,10 +7370,10 @@ describe("findNext, findPrevious and findBetween say whether a search was cut (#
     const rule = yuga.recurrence("DTSTART:20240101T080000Z\nRRULE:FREQ=DAILY;COUNT=10");
     const capped = rule.with({ maximumOccurrences: 3 });
 
-    expect(capped.findNext("2024-01-03T08:00Z").decided).toBe(false);
-    expect(capped.findNext("2024-01-01T07:00Z").decided).toBe(true);
-    expect(capped.findPrevious("2024-01-10T08:00Z").decided).toBe(false);
-    expect(rule.findNext("2024-01-10T08:00Z")).toEqual({
+    expect(capped.next("2024-01-03T08:00Z", undefined, { decided: true }).decided).toBe(false);
+    expect(capped.next("2024-01-01T07:00Z", undefined, { decided: true }).decided).toBe(true);
+    expect(capped.previous("2024-01-10T08:00Z", undefined, { decided: true }).decided).toBe(false);
+    expect(rule.next("2024-01-10T08:00Z", undefined, { decided: true })).toEqual({
       date: null,
       decided: true,
     });
@@ -7364,17 +7383,23 @@ describe("findNext, findPrevious and findBetween say whether a search was cut (#
     const rule = yuga.recurrence(live);
     const invalid = yuga.recurrence("not a rule");
 
-    expect(rule.findNext("nope")).toEqual({ date: null, decided: true });
-    expect(rule.findPrevious("nope")).toEqual({ date: null, decided: true });
-    expect(rule.findBetween("nope", "2024-01-01")).toEqual({
-      dates: [],
-      decided: true,
-    });
-    expect(invalid.findNext("2024-01-01")).toEqual({
+    expect(rule.next("nope", undefined, { decided: true })).toEqual({
       date: null,
       decided: true,
     });
-    expect(invalid.findBetween("2024-01-01", "2024-02-01")).toEqual({
+    expect(rule.previous("nope", undefined, { decided: true })).toEqual({
+      date: null,
+      decided: true,
+    });
+    expect(rule.between("nope", "2024-01-01", undefined, { decided: true })).toEqual({
+      dates: [],
+      decided: true,
+    });
+    expect(invalid.next("2024-01-01", undefined, { decided: true })).toEqual({
+      date: null,
+      decided: true,
+    });
+    expect(invalid.between("2024-01-01", "2024-02-01", undefined, { decided: true })).toEqual({
       dates: [],
       decided: true,
     });
@@ -7386,23 +7411,27 @@ describe("findNext, findPrevious and findBetween say whether a search was cut (#
       "2024-01-01T08:00Z"
     );
 
-    expect(rule.findBetween("2024-01-01", "nope")).toEqual({ dates: [], decided: true });
+    expect(rule.between("2024-01-01", "nope", undefined, { decided: true })).toEqual({
+      dates: [],
+      decided: true,
+    });
   });
 
   it("should clear a cut search for the next one", () => {
-    const rule = yuga.recurrence(live);
+    const rule = calendarRule({ maximumIterations: 5 });
 
-    expect(rule.findNext("2024-06-01").decided).toBe(false);
-    expect(rule.findNext("2240-01-01").decided).toBe(true);
-    expect(rule.findNext("nope").decided).toBe(true);
+    expect(rule.next("2024-06-01", undefined, { decided: true }).decided).toBe(false);
+    expect(rule.next("nope", undefined, { decided: true }).decided).toBe(true);
   });
 
-  it("should not decide a findBetween of a count past maximumOccurrences", () => {
+  it("should not decide a between of a count past maximumOccurrences", () => {
     const rule = yuga
       .recurrence("DTSTART:20240101T080000Z\nRRULE:FREQ=DAILY;COUNT=10")
       .with({ maximumOccurrences: 3 });
 
-    expect(rule.findBetween("2024-01-01", "2024-02-01")).toMatchObject({ decided: false });
+    expect(rule.between("2024-01-01", "2024-02-01", undefined, { decided: true })).toMatchObject({
+      decided: false,
+    });
   });
 
   it("should decide a rule no day matches", () => {
@@ -7410,8 +7439,11 @@ describe("findNext, findPrevious and findBetween say whether a search was cut (#
       "DTSTART:20240101T080000Z\nRRULE:FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=30"
     );
 
-    expect(never.findNext("2024-01-01")).toEqual({ date: null, decided: true });
-    expect(never.findPrevious("2030-01-01")).toEqual({
+    expect(never.next("2024-01-01", undefined, { decided: true })).toEqual({
+      date: null,
+      decided: true,
+    });
+    expect(never.previous("2030-01-01", undefined, { decided: true })).toEqual({
       date: null,
       decided: true,
     });
@@ -7421,11 +7453,271 @@ describe("findNext, findPrevious and findBetween say whether a search was cut (#
     const rule = yuga.recurrence("DTSTART:20240101T080000Z\nRRULE:FREQ=DAILY");
     const at = "2024-01-03T08:00Z";
 
-    expect(rule.findNext(at).date?.toISOString()).toBe("2024-01-04T08:00:00.000Z");
-    expect(rule.findNext(at, true).date?.toISOString()).toBe("2024-01-03T08:00:00.000Z");
-    expect(rule.findPrevious(at).date?.toISOString()).toBe("2024-01-02T08:00:00.000Z");
-    expect(rule.findPrevious(at, true).date?.toISOString()).toBe("2024-01-03T08:00:00.000Z");
-    expect(rule.findBetween(at, "2024-01-05T08:00Z").dates).toHaveLength(1);
-    expect(rule.findBetween(at, "2024-01-05T08:00Z", true).dates).toHaveLength(3);
+    expect(rule.next(at, undefined, { decided: true }).date?.toISOString()).toBe(
+      "2024-01-04T08:00:00.000Z"
+    );
+    expect(rule.next(at, true, { decided: true }).date?.toISOString()).toBe(
+      "2024-01-03T08:00:00.000Z"
+    );
+    expect(rule.previous(at, undefined, { decided: true }).date?.toISOString()).toBe(
+      "2024-01-02T08:00:00.000Z"
+    );
+    expect(rule.previous(at, true, { decided: true }).date?.toISOString()).toBe(
+      "2024-01-03T08:00:00.000Z"
+    );
+    expect(rule.between(at, "2024-01-05T08:00Z", undefined, { decided: true }).dates).toHaveLength(
+      1
+    );
+    expect(rule.between(at, "2024-01-05T08:00Z", true, { decided: true }).dates).toHaveLength(3);
   });
+});
+
+const textRule = (text: string, start = "20240101T080000Z") =>
+  yuga.recurrence(`DTSTART:${start}\nRRULE:${text}`);
+const isFridayThe31st = (date: Date) =>
+  date.getUTCMonth() === 9 && date.getUTCDate() === 31 && date.getUTCDay() === 5;
+const isMondayFebruary29 = (date: Date) =>
+  date.getUTCMonth() === 1 && date.getUTCDate() === 29 && date.getUTCDay() === 1;
+
+describe("searches calculate far occurrences instead of stopping at a cap (#520)", () => {
+  const day = 864e5;
+  const decide = { decided: true } as const;
+  // NOTE: The oracle: the dates of February 29 (or the like) found by walking the calendar's days.
+  const firstDay = (from: number, matches: (date: Date) => boolean): string => {
+    for (let at = from; ; at += day) {
+      if (matches(new Date(at))) return new Date(at).toISOString();
+    }
+  };
+
+  it("should find the SECONDLY occurrence 82,800 periods away, calculated by the modular equation", () => {
+    const start = Date.UTC(2024, 0, 1, 8);
+    // NOTE: 08:00 minus one second a period is 09:00 after 82,800 periods (mod 86,400).
+    const expected = new Date(start + 86399 * 82800 * 1e3).toISOString();
+    const live = textRule("FREQ=SECONDLY;INTERVAL=86399;BYHOUR=9;BYMINUTE=0;BYSECOND=0");
+    const found = live.next("2024-06-01", false, decide);
+
+    expect(found.date?.toISOString()).toBe(expected);
+    expect(found.decided).toBe(true);
+    expect(live.previous("2300-01-01", false, decide).date?.toISOString()).toBe(expected);
+    expect(live.between("2024-06-01", "2250-09-13", false, decide)).toEqual({
+      dates: [found.date],
+      decided: true,
+    });
+    expect(live.between("2024-06-01", "2250-09-11", false, decide)).toEqual({
+      dates: [],
+      decided: true,
+    });
+  });
+
+  it("should end a rule no period of its interval can match, decided", () => {
+    const never = textRule("FREQ=DAILY;INTERVAL=7;BYDAY=TU", "20240101T080000Z");
+
+    expect(never.next("2024-06-01", false, decide)).toEqual({
+      date: null,
+      decided: true,
+    });
+    expect(never.previous("2030-06-01", false, decide)).toEqual({
+      date: null,
+      decided: true,
+    });
+    expect(never.between("2024-01-01", "2090-01-01", false, decide)).toEqual({
+      dates: [],
+      decided: true,
+    });
+  });
+
+  it("should end a secondly rule whose steps never reach its time of day", () => {
+    const never = textRule("FREQ=SECONDLY;INTERVAL=86400;BYHOUR=9");
+
+    expect(never.next("2024-06-01", false, decide)).toEqual({
+      date: null,
+      decided: true,
+    });
+  });
+
+  it("should find February 29 on a Monday, and the sparse monthly rule", () => {
+    const leapMonday = textRule("FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=29;BYDAY=MO");
+    const fifth = textRule("FREQ=MONTHLY;BYMONTHDAY=31;BYDAY=FR;BYMONTH=10");
+
+    expect(leapMonday.next("2024-03-01", false, decide)).toEqual({
+      date: yuga.utc(firstDay(Date.UTC(2024, 2, 1, 8), isMondayFebruary29)),
+      decided: true,
+    });
+    expect(leapMonday.previous("2400-03-01", false, decide).date?.toISOString()).toBe(
+      new Date(
+        (() => {
+          let last = 0;
+
+          for (let year = 2024; year < 2400; year += 4) {
+            const date = new Date(Date.UTC(year, 1, 29));
+
+            if (date.getUTCMonth() === 1 && date.getUTCDay() === 1) last = Date.UTC(year, 1, 29, 8);
+          }
+
+          return last;
+        })()
+      ).toISOString()
+    );
+    expect(fifth.next("2024-11-01", false, decide).date?.toISOString()).toBe(
+      firstDay(Date.UTC(2024, 10, 1, 8), isFridayThe31st)
+    );
+  });
+
+  it("should not cut a range by the caps, only by maximumOccurrences", () => {
+    const sparse = textRule("FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=29;BYDAY=MO").with({
+      maximumIterations: 1,
+      maximumCandidates: 1,
+    });
+    const found = sparse.between("2024-01-01", "2300-01-01", false, decide);
+
+    expect(found.dates.map((date) => date.toISOString().slice(0, 10))).toEqual(
+      Array.from({ length: 276 / 4 }, (_, at) => 2024 + at * 4)
+        .filter((year) => {
+          const date = new Date(Date.UTC(year, 1, 29));
+
+          return date.getUTCMonth() === 1 && date.getUTCDay() === 1;
+        })
+        .map((year) => `${year}-02-29`)
+    );
+    expect(found.decided).toBe(true);
+    expect(
+      sparse.with({ maximumOccurrences: 2 }).between("2024-01-01", "2300-01-01", false, decide)
+    ).toMatchObject({ decided: false });
+  });
+
+  it("should decide a COUNT of a million days from the start, not one past maximumOccurrences", () => {
+    const counted = textRule("FREQ=DAILY;COUNT=1000000");
+
+    expect(counted.next("2024-06-01", false, decide).decided).toBe(true);
+    // NOTE: A count the cache can't hold (more than maximumOccurrences) is read to its first 100,000.
+    expect(counted.next("2400-01-01", false, decide)).toEqual({
+      date: null,
+      decided: false,
+    });
+    expect(counted.with({ maximumOccurrences: 2e5 }).next("2400-01-01", false, decide)).toEqual({
+      date: yuga.utc("2400-01-01T08:00"),
+      decided: true,
+    });
+    expect(counted.with({ maximumOccurrences: 2e5 }).next("4000-01-01", false, decide)).toEqual({
+      date: null,
+      decided: false,
+    });
+  });
+
+  it("should stop a search in another calendar at the caps", () => {
+    const chinese = yuga.recurrence(
+      {
+        frequency: "yearly",
+        calendar: "flat-rare-a",
+        byMonth: { month: 12, leap: true },
+        maximumIterations: 20,
+      },
+      "2024-01-01T08:00Z"
+    );
+
+    expect(chinese.next("2024-06-01", false, decide)).toEqual({
+      date: null,
+      decided: false,
+    });
+    expect(chinese.previous("2900-06-01", false, decide)).toEqual({
+      date: null,
+      decided: false,
+    });
+  });
+
+  test.prop(
+    [
+      fc.constantFrom("hourly", "minutely", "secondly"),
+      fc.integer({ min: 1, max: 61 }),
+      fc.uniqueArray(fc.integer({ min: 0, max: 23 }), { maxLength: 3 }),
+      fc.uniqueArray(fc.integer({ min: 0, max: 59 }), { maxLength: 3 }),
+      fc.uniqueArray(fc.integer({ min: 0, max: 59 }), { maxLength: 3 }),
+      fc.integer({ min: 0, max: 5e5 }),
+    ],
+    { numRuns: 150 }
+  )(
+    "should find the same first period as stepping through them one by one",
+    (frequency, interval, hours, minutes, seconds, shift) => {
+      const unit = { hourly: 3600, minutely: 60, secondly: 1 }[frequency];
+      const start = Date.UTC(2024, 0, 1, 8);
+      const options = {
+        frequency,
+        interval,
+        // NOTE: A part the frequency fixes can't be a filter (RFC 5545), and an empty list is none.
+        ...(hours.length ? { byHour: hours } : {}),
+        ...(frequency !== "hourly" && minutes.length ? { byMinute: minutes } : {}),
+        ...(frequency === "secondly" && seconds.length ? { bySecond: seconds } : {}),
+      } as core.RecurrenceOptions;
+      const from = start + shift * 1e3;
+      const found = yuga.recurrence(options, yuga.utc(start)).next(from, false, decide);
+      // NOTE: The oracle steps each period from the first at or after `from`, for as many as the times
+      // of day repeat in (86,400 seconds), and a day of them on top.
+      let expected: number | null = null;
+
+      const first = Math.max(0, Math.floor((from - start) / (interval * unit * 1e3)));
+
+      for (let at = first; at <= first + 86400 && expected === null; at++) {
+        const time = start + at * interval * unit * 1e3;
+        const date = new Date(time);
+
+        if (
+          time > from &&
+          (!options.byHour || (<number[]>options.byHour).includes(date.getUTCHours())) &&
+          (frequency === "hourly" ||
+            !options.byMinute ||
+            (<number[]>options.byMinute).includes(date.getUTCMinutes())) &&
+          (frequency !== "secondly" ||
+            !options.bySecond ||
+            (<number[]>options.bySecond).includes(date.getUTCSeconds()))
+        )
+          expected = time;
+      }
+
+      expect(found.date?.valueOf() ?? null).toBe(expected);
+      expect(found.decided).toBe(true);
+    }
+  );
+
+  test.prop(
+    [
+      fc.integer({ min: 1, max: 40 }),
+      fc.uniqueArray(fc.integer({ min: 0, max: 6 }), { maxLength: 2 }),
+      fc.uniqueArray(fc.integer({ min: 1, max: 31 }), { maxLength: 2 }),
+      fc.uniqueArray(fc.integer({ min: 1, max: 12 }), { maxLength: 2 }),
+      fc.integer({ min: 0, max: 4e4 }),
+    ],
+    { numRuns: 100 }
+  )(
+    "should find the same day as stepping through every period of a daily rule",
+    (interval, weekdays, monthDays, months, shift) => {
+      const start = Date.UTC(2024, 0, 1, 8);
+      const from = start + shift * day;
+      const options = {
+        frequency: "daily",
+        interval,
+        ...(weekdays.length ? { byDay: weekdays.map((at) => weekdayNames[at]!) } : {}),
+        ...(monthDays.length ? { byMonthDay: monthDays } : {}),
+        ...(months.length ? { byMonth: months } : {}),
+      } as core.RecurrenceOptions;
+      const found = yuga.recurrence(options, yuga.utc(start)).next(from, false, decide);
+      let expected: number | null = null;
+
+      // NOTE: The oracle steps every period of the 400 years (146,097 days) and one more.
+      for (let at = 0; at <= 146097 + 1 && expected === null; at++) {
+        const time = start + at * interval * day;
+        const date = new Date(time);
+
+        if (
+          time > from &&
+          (!weekdays.length || weekdays.includes(date.getUTCDay())) &&
+          (!monthDays.length || monthDays.includes(date.getUTCDate())) &&
+          (!months.length || months.includes(date.getUTCMonth() + 1))
+        )
+          expected = time;
+      }
+
+      expect(found.date?.valueOf() ?? null).toBe(expected);
+      expect(found.decided).toBe(true);
+    }
+  );
 });

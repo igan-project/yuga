@@ -51,10 +51,12 @@ export const many: Instance[][] = [
   [...rule.iterate(start)],
 ];
 export const found: [yugaType.RecurrenceFind<Ids>, yugaType.RecurrenceFindAll<Ids>] = [
-  rule.findNext(start, true),
-  rule.findBetween(start, "2024-06-01", true),
+  rule.next(start, true, { decided: true }),
+  rule.between(start, "2024-06-01", true, { decided: true }),
 ];
-export const foundBack: yugaType.RecurrenceFind<Ids> = rule.findPrevious(start);
+export const foundBack: yugaType.RecurrenceFind<Ids> = rule.previous(start, undefined, {
+  decided: true,
+});
 export const foundTypes: [Instance | null, boolean, Instance[]] = [
   found[0].date,
   found[1].decided,
@@ -462,3 +464,20 @@ test("addons/recurrence types, any rule is a rule of any factory", () => {
   const bogus: yugaType.AnyRecurrence = { options: {} };
   void bogus;
 });
+
+declare const wanted: boolean;
+
+export const either: Instance | null | yugaType.RecurrenceFind<Ids> = rule.next(start, true, {
+  decided: wanted,
+});
+export const eitherBack: Instance | null | yugaType.RecurrenceFind<Ids> = rule.previous(
+  start,
+  true,
+  { decided: wanted }
+);
+export const eitherRange: Instance[] | yugaType.RecurrenceFindAll<Ids> = rule.between(
+  start,
+  "2024-06-01",
+  true,
+  { decided: wanted }
+);

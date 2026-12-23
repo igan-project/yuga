@@ -44,6 +44,11 @@ export type Compiled = {
   weekdays: number[] | undefined;
   ordinals: number[][] | undefined;
   skips: number[];
+  /**
+   * The periods after which a Gregorian rule's pattern repeats (400 years), `Infinity` in a
+   * calendar.
+   */
+  cycle: number;
   byHour: readonly number[] | null;
   byMinute: readonly number[] | null;
   bySecond: readonly number[] | null;
