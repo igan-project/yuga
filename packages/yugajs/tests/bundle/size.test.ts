@@ -159,7 +159,7 @@ describe("Range packs of interval", () => {
   it("should have a pack for each language that needs one, none over its budget", () => {
     const packs = readdirSync(join(output, "range")).filter((file) => file.endsWith(".js"));
 
-    expect(packs).toHaveLength(116);
+    expect(packs).toHaveLength(117);
 
     const sizes = packs.map((file) => [file, sizeOf(`range/${file}`)]);
 
@@ -178,12 +178,12 @@ describe("Range packs of interval", () => {
     const main = readFileSync(join(output, "app", "out", "range.js"), "utf8");
 
     // NOTE: The app's file holds the addon and one lazy import of the map, not a pattern or a name of
-    // a pack (Catalan's `de gen.`, a Russian month), and each of the 116 packs is a file of its own.
+    // a pack (Catalan's `de gen.`, a Russian month), and each of the 117 packs is a file of its own.
     expect(main).not.toContain("de gen.");
     expect(main).not.toContain("\u043c\u0430\u0440\u0442\u0430");
     expect(
       files.filter((file) => file !== "range.js" && file.endsWith(".js")).length
-    ).toBeGreaterThanOrEqual(116);
+    ).toBeGreaterThanOrEqual(117);
     expect((main.match(/import\(/g) ?? []).length).toBeLessThan(5);
   });
 });

@@ -1517,7 +1517,7 @@ describe("Range packs", () => {
     const loaders = (await import("@/addons/interval/packs.js")).default;
     const tags = Object.keys(loaders);
 
-    expect(tags).toHaveLength(116);
+    expect(tags).toHaveLength(117);
 
     const packs = await Promise.all(
       tags.map(async (tag) => [tag, (<yugaType.RangePack>(await loaders[tag]!()).default).range])

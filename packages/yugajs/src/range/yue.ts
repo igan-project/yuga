@@ -3,7 +3,6 @@ import { type yuga } from "yugajs";
 export default <yuga.RangePack>{
   range: {
     y1M4: "1/3至1/3|~|1年3月|~|~|~|~",
-    j1m1: "1/3/D PH:N至1/3/D PH:N|~|~|PH:N至PH:N|PH:N至H:N|~|PH:N",
     M3d1: "1/3/D至1/3/D|3/D至3/D|~|3月D日|~|~|~",
     H2m2: "1/3/D K:N至1/3/D K:N|~|~|K:N–K:N|J:N–J:N|J:N至J:N|J:N",
     E4M4d1: "D/3/1 (X) 至 D/3/1 (X)|D/3 (X) 至 D/3 (X)|~|3月D日 X|~|~|~",
