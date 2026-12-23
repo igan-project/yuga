@@ -1845,6 +1845,43 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       !!(rule.byHour || (rule.f > 4 && rule.byMinute) || (rule.f > 5 && rule.bySecond));
 
     /**
+     * The periods of a day of an hourly or faster rule that pass its time parts, read once.
+     */
+    const periodsOf = (rule: Compiled): number[] => {
+      if (!rule.fit) {
+        const { f } = rule;
+        const unit = 86400 / perDay[f]!;
+
+        rule.fit = [];
+
+        for (let at = 0; at < perDay[f]!; at++) {
+          const time = at * unit;
+
+          if (
+            (!rule.byHour || rule.byHour.includes(mathFloor(time / 3600))) &&
+            (f < 5 || !rule.byMinute || rule.byMinute.includes(mathFloor(time / 60) % 60)) &&
+            (f < 6 || !rule.bySecond || rule.bySecond.includes(time % 60))
+          )
+            rule.fit.push(at);
+        }
+      }
+
+      return rule.fit;
+    };
+
+    /**
+     * Whether a period of a rule with time parts can land on a time of day that passes them (the
+     * times of its periods repeat every `perDay / gcd(interval, perDay)` of them), read once: a
+     * rule that can't never has an occurrence.
+     */
+    const reaches = (rule: Compiled): boolean => {
+      const step = gcdOf(rule.interval, perDay[rule.f]!);
+      const phase = mod(rule.period, perDay[rule.f]!);
+
+      return (rule.reach ??= periodsOf(rule).some((at) => (at - phase) % step === 0));
+    };
+
+    /**
      * The first period at or after `index` of a rule faster than daily whose time of day passes the
      * time parts and whose day matches, before `limit` (`Infinity` for none), or with `back` the
      * last one at or before `index` (`-1` for none).
@@ -1859,7 +1896,6 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
     const jump = (rule: Compiled, index: number, limit: number, back = false): number => {
       const { f, interval } = rule;
       const size = perDay[f]!;
-      const unit = 86400 / size;
       const step = gcdOf(interval, size);
       const modulus = size / step;
       const days = interval / step;
@@ -1878,21 +1914,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       const inverse = mod(t0, modulus);
       const span = 146097 / gcdOf(days, 146097);
 
-      // NOTE: The periods of a day that pass the time parts, read once.
-      if (!rule.fit) {
-        rule.fit = [];
-
-        for (let at = 0; at < size; at++) {
-          const time = at * unit;
-
-          if (
-            (!rule.byHour || rule.byHour.includes(mathFloor(time / 3600))) &&
-            (f < 5 || !rule.byMinute || rule.byMinute.includes(mathFloor(time / 60) % 60)) &&
-            (f < 6 || !rule.bySecond || rule.bySecond.includes(time % 60))
-          )
-            rule.fit.push(at);
-        }
-      }
+      const fit = periodsOf(rule);
 
       // NOTE: The nearest day that matches (in the direction): no period of a time of day can be on one
       // between it and `index`, so a time of day starts from it. Going back it ends at the start (a
@@ -1903,7 +1925,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
       if (back && edge < first) return -1;
 
-      for (const at of rule.fit) {
+      for (const at of fit) {
         if ((at - phase) % step === 0) {
           // NOTE: The period `near + tries * modulus` is on day `day + tries * days`.
           const near = mod(((at - phase) / step) * inverse, modulus);
@@ -2088,18 +2110,45 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
               mathCeil(((day * 86400 + skip) / perPeriod - rule.period) / interval)
             );
 
-            // NOTE: The skip above moved one period (a step of an hour or more, or a thousand periods
-            // without an occurrence) on a rule with time parts: the next period that fits is solved
-            // (`jump`), not stepped to. None is the rule's end.
-            if (
-              index === next &&
-              timed(rule) &&
-              (interval * perPeriod >= 3600 || scanned[0] + scanned[1] > 1e3)
-            ) {
+            // NOTE: The skip above moved one period: with time parts, and a thousand and more days and times
+            // read without an occurrence (a rare date and a time of day that meet far apart), the next
+            // period that fits both is solved (`jump`), none is the rule's end.
+            if (index === next && timed(rule) && scanned[1] > 2e3) {
               index = jump(rule, index, end);
               scanned[1]++;
 
               if (index === Infinity) return;
+            } else if (
+              matched &&
+              index === next &&
+              (interval * perPeriod >= 3600 || scanned[0] > 1e3)
+            ) {
+              // NOTE: A day that matches and a time that doesn't, with a step of an hour or more (or a
+              // thousand periods without an occurrence): the periods repeat their times every
+              // `86400 / gcd(step, 86400)` of them, the next that fits is read from them (none is the
+              // rule's end, every period's time is one of them).
+              // NOTE: Whether the period at `index + at` has a time the time parts allow.
+              const fits = (at: number): boolean => {
+                const t = mod(rule.period + (index + at) * interval, perDay[f]!) * perPeriod;
+
+                return (
+                  (f < 4 || !rule.byHour || rule.byHour.includes(mathFloor(t / 3600))) &&
+                  (f < 5 || !rule.byMinute || rule.byMinute.includes(mathFloor(t / 60) % 60)) &&
+                  (f < 6 || !rule.bySecond || rule.bySecond.includes(t % 60))
+                );
+              };
+              const size = 86400 / gcdOf(interval * perPeriod, 86400);
+              let at = 0;
+
+              // NOTE: A window (`end`) is read to its end only.
+              const limit = mathMin(size, end - index);
+
+              while (at < limit && !fits(at)) at++;
+
+              if (at === size) return;
+
+              scanned[1]++;
+              index += at;
             }
 
             continue;
@@ -2671,12 +2720,17 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         const from = factory.$.epoch(after);
         let date: yugaType.Yuga<Id> | null = null;
 
-        cut = false;
+        retry(this, (rule) => {
+          cut = false;
+          date = null;
 
-        for (const found of stream(uncapped(this), inclusive ? from : from + 1)) {
-          date = found;
-          break;
-        }
+          for (const found of stream(rule, inclusive ? from : from + 1)) {
+            date = found;
+            break;
+          }
+
+          return cut;
+        });
 
         return options?.decided ? { date, decided: decided() } : date;
       }
@@ -2710,11 +2764,14 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         if (this.$r && to === to) {
           const { dates, except } = this.$r;
 
-          const rule = uncapped(this);
+          retry(this, (rule) => {
+            cut = false;
+            result = rulePrevious(rule, to);
 
-          result = rulePrevious(rule, to);
+            while (result && except.has(result.$e)) result = rulePrevious(rule, result.$e);
 
-          while (result && except.has(result.$e)) result = rulePrevious(rule, result.$e);
+            return cut;
+          });
 
           // NOTE: perf, dates are sorted, the last one before `to` that isn't excluded.
           for (let at = dates.length - 1; at >= 0; at--) {
@@ -2779,18 +2836,26 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         // NOTE: An invalid `to` (`NaN`) has none, and no search to cut.
         if (end !== end) return result;
 
-        // NOTE: A number the stream only compares, never read as a date (one past the latest is fine).
-        for (const instance of stream(uncapped(this), startIncluded ? start : start + 1)) {
-          if (!(instance.$e < end || (endIncluded && instance.$e === end))) break;
+        retry(this, (rule) => {
+          cut = false;
+          result.length = 0;
 
-          // NOTE: So does `maximumOccurrences` (the same as `all`), with one more in the range.
-          if (result.length >= this.$r.maximumOccurrences) {
-            cut = true;
-            break;
+          // NOTE: A number the stream only compares, never read as a date (one past the latest is fine).
+          for (const instance of stream(rule, startIncluded ? start : start + 1)) {
+            if (!(instance.$e < end || (endIncluded && instance.$e === end))) break;
+
+            // NOTE: So does `maximumOccurrences` (the same as `all`), with one more in the range.
+            if (result.length >= this.$r.maximumOccurrences) {
+              cut = true;
+              break;
+            }
+
+            result.push(instance);
           }
 
-          result.push(instance);
-        }
+          // NOTE: A list cut at `maximumOccurrences` is cut by the rule's too.
+          return cut && result.length < this.$r.maximumOccurrences;
+        });
 
         return result;
       }
@@ -4028,6 +4093,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
                 for (let day = mathFloor(lowWall / 864e5); day * 864e5 < highWall; day++) {
                   hooks.effort++;
                   if (!dayOk(shape.rule, day, calc)) continue;
+                  hooks.effort += 7;
 
                   const here = countDay(shape, day, lowWall, highWall);
 
@@ -4188,8 +4254,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
      * NOTE: perf, a rule whose `count` is within the cap is its own. Kept on the rule.
      */
     const uncapped = (rule: Recurrence): Recurrence => {
-      // NOTE: An invalid rule has none (`$r` is undefined).
-      const { count, maximumOccurrences } = rule.$r ?? { count: null, maximumOccurrences: 0 };
+      const { count, maximumOccurrences } = rule.$r;
 
       if (count === null || count <= maximumOccurrences) return rule;
 
@@ -4209,6 +4274,19 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       }
 
       return rule.$f!;
+    };
+
+    /**
+     * A search of a rule, read again by the rule's last occurrence (`uncapped`) when it ended at
+     * the cut of a `count` past `maximumOccurrences` (`run` says so): only a query that came to the
+     * end of the occurrences the cache holds pays for the calculation.
+     */
+    const retry = (rule: Recurrence, run: (rule: Recurrence) => boolean): void => {
+      if (run(rule)) {
+        const last = uncapped(rule);
+
+        if (last !== rule) run(last);
+      }
     };
 
     /**
@@ -4259,7 +4337,8 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         ) {
           // NOTE: A rule with time parts goes back to the last period that fits (the time of day and the
           // date together, solved), none is the rule's start (a rule whose steps never land on its times).
-          if (timed(rule)) end = jump(rule, end - 1, 0, true) + 1;
+          if (timed(rule) && (scanned[1] > 2e3 || !reaches(rule)))
+            end = jump(rule, end - 1, 0, true) + 1;
           if (end <= 0) break;
 
           let index = mathMax(0, end - size);

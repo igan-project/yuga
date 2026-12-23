@@ -1238,7 +1238,6 @@ describe("Querying", () => {
         maximumCandidates: 30,
       };
 
-      // NOTE: A step of an hour is solved (the hour of the day), not scanned: it fits the cap.
       expect(
         prev(
           {
@@ -1262,7 +1261,7 @@ describe("Querying", () => {
           },
           "2025-01-02"
         )
-      ).toBe("2025-01-01 03:30");
+      ).toBe(null);
       expect(
         prev(
           {
@@ -7847,11 +7846,34 @@ describe("searches calculate far occurrences instead of stopping at a cap (#520)
 
   it("should not go back to a day before the start of a rule", () => {
     const rule = yuga.recurrence(
-      { frequency: "hourly", interval: 5, byHour: 2, byMonthDay: 1 },
-      yuga.utc("2024-03-15T00:00:00")
+      { frequency: "hourly", byHour: 2, byMonth: 2, byMonthDay: 29, byDay: "monday" },
+      yuga.utc("2024-03-01T00:00:00")
     );
 
-    expect(rule.previous("2024-03-20", false, decide)).toEqual({ date: null, decided: true });
+    // NOTE: The last such day, 2016-02-29, is before the start; the next is 2044-02-29.
+    expect(rule.previous("2040-01-01", false, decide)).toEqual({ date: null, decided: true });
+    expect(rule.next("2040-01-01", false, decide).date?.$e).toBe(Date.UTC(2044, 1, 29, 2));
+  });
+
+  it("should find the first occurrences of a COUNT past maximumOccurrences without calculating its last", () => {
+    const rule = textRule(
+      "FREQ=SECONDLY;INTERVAL=86399;BYSECOND=18,20,25,30,39,47,48;COUNT=100001",
+      "20240101T000000Z"
+    );
+
+    // NOTE: 86,399 seconds a period: 00:00:18 on the second day after the start, ...
+    expect(rule.next("2024-01-01", false, decide).date?.$e).toBe(Date.UTC(2024, 0, 12, 23, 59, 48));
+  });
+
+  it("should read many occurrences of a sparse rule with many times of day and a step of an hour", () => {
+    const rule = yuga.recurrence(
+      "DTSTART:19700702T140319Z\nRRULE:FREQ=SECONDLY;INTERVAL=4179;BYHOUR=3,6,9,13;BYDAY=FR"
+    );
+    const found = rule.between("1970-01-01", "2040-01-01", false, decide);
+
+    expect(found.decided).toBe(true);
+    expect(found.dates.length).toBe(12485);
+    expect(new Date(found.dates[0]!.$e).getUTCDay()).toBe(5);
   });
 
   it("should find the day and the time together on a long joint cycle", () => {
