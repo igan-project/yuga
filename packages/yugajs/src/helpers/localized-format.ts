@@ -40,6 +40,7 @@ const sample = new Date(2000, 2, 5, 9, 7, 3);
  * Node.js): the languages, what Apple writes and what CLDR writes. A template that already is
  * CLDR's has no match.
  */
+// cspell:disable
 const apple: [language: RegExp, apple: RegExp, cldr: string][] = [
   // NOTE: No space before the weekday ("2027年12月31日金曜日").
   [/^(ja|zh)/, /日 (?=d)/, "日"],
@@ -115,6 +116,7 @@ const apple: [language: RegExp, apple: RegExp, cldr: string][] = [
   [/^te/, /MMMM YYYY(?!,)/, "MMMM, YYYY"],
   [/^ta/, /YYYY, (?=[hH])/, "YYYY அன்று "],
 ];
+// cspell:enable
 
 /**
  * A template out of the parts of `Intl`'s format, in the locale's order.

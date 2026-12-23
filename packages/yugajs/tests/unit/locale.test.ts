@@ -1008,7 +1008,6 @@ describe("the same text in every engine (#444)", () => {
     expect(at("2024-06-15T12:30:00", name, "A")).toBe(afternoon);
   });
 
-  // cspell:disable
   it.each([
     ["en-CA", "a.m.", "p.m."],
     ["en-IE", "am", "pm"],
@@ -1043,7 +1042,6 @@ describe("the same text in every engine (#444)", () => {
   ])("should write %s's %s in CLDR's words", (name, template, text) => {
     expect(at("2027-12-31T13:05:09", name, template)).toBe(text);
   });
-  // cspell:enable
 
   it("should write the short weekdays of ru in lowercase and ar's as its long ones", () => {
     expect(at("2027-12-31T13:05:09", "ru", "dddd ddd dd")).toBe("пятница пт пт");

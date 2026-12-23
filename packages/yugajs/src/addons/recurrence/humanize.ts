@@ -146,6 +146,7 @@ export const humanize = (
       : n;
   const plural = intl((tag) => new Intl.PluralRules(tag));
   const ordinals = intl((tag) => new Intl.PluralRules(tag, { type: "ordinal" }));
+  // cspell:disable
   // NOTE: CLDR's pairs of Tibetan and Kinyarwanda are "x and y" (English's), of Thai "xและy": Apple's
   // lists have a comma and spaces. Older data (Safari on Linux) has other words for Malayalam, Tajik
   // and Yoruba.
@@ -157,6 +158,7 @@ export const humanize = (
     th: "และ",
     yo: " àti",
   };
+  // cspell:enable
   const pair = glue[locale.name.split("-")[0]!.toLowerCase()];
   const join = (list: readonly string[]) =>
     pair && list.length === 2 && !w.and

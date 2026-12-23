@@ -34,6 +34,7 @@ export const rtfOf = (name: string, auto?: boolean): Intl.RelativeTimeFormat =>
  *
  * @internal
  */
+// cspell:disable
 export const dayWord = (text: string, name = "", isPast?: boolean): string =>
   text
     .replace(/^i(?=dag|morgon|går)/, "i ")
@@ -42,3 +43,4 @@ export const dayWord = (text: string, name = "", isPast?: boolean): string =>
     .replace(/^(?:ਕੱਲ੍ਹ|کل)$/, (word) =>
       isPast && /^(pa|ur)\b/i.test(name) ? (word === "کل" ? "گزشتہ " : "ਬੀਤਿਆ ") + word : word
     );
+// cspell:enable

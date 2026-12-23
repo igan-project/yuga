@@ -130,6 +130,7 @@ names.forEach(([key, type, style]) =>
     // Apple's data.
     if (key === "$monthsShort" && lang === "ca")
       return list.map((name) =>
+        // cspell:disable-next-line
         name.replace(/^(?!de |d’)(?=[aeiou])/, "d’").replace(/^(?!de |d’)/, "de ")
       );
     if (key === "weekdaysShort" && lang === "ca")

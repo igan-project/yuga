@@ -201,6 +201,7 @@ const merge = (base: yuga.Locale, partial: Partial<yuga.Locale>): yuga.Locale =>
  * Apple's data (Safari on macOS) has no dots in some English, Spanish and Portuguese ones, and
  * older ICU data (Safari on Linux) has flexible periods ("da tarde") or the English ones.
  */
+// cspell:disable
 const dayPeriods: Record<string, string> = {
   ak: "an|anw",
   bs: "a. m.|p. m.",
@@ -227,6 +228,7 @@ const dayPeriods: Record<string, string> = {
   yue: "上晝|下晝",
   "yue-hans": "上昼|下昼",
 };
+// cspell:enable
 
 /**
  * The part of a date as an `Intl` format writes it (the day period).

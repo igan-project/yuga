@@ -322,13 +322,14 @@ describe("calendar's yesterday in locales Safari writes differently (#444)", () 
   });
   // cspell:enable
 
+  // cspell:disable
   // NOTE: Apple's data (Safari on macOS) writes Punjabi's and Urdu's yesterday as their tomorrow.
   it.each([
     ["pa", "ਕੱਲ੍ਹ", -1, "ਬੀਤਿਆ ਕੱਲ੍ਹ 12:30 PM"],
     ["ur", "کل", -1, "گزشتہ کل 12:30 PM"],
     ["pa", "ਕੱਲ੍ਹ", 1, "ਕੱਲ੍ਹ 12:30 PM"],
-  ])("should fix %s's %s of Apple's data for %i days", (name, word, days, text) => {
-    const spy = vi.spyOn(Intl.RelativeTimeFormat.prototype, "format").mockReturnValue(word);
+  ])("should fix %s's %s of Apple's data for %i days", (name, spoken, days, text) => {
+    const spy = vi.spyOn(Intl.RelativeTimeFormat.prototype, "format").mockReturnValue(spoken);
 
     try {
       expect(
@@ -342,4 +343,5 @@ describe("calendar's yesterday in locales Safari writes differently (#444)", () 
       spy.mockRestore();
     }
   });
+  // cspell:enable
 });
