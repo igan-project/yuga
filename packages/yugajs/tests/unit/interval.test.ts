@@ -1501,16 +1501,19 @@ describe("Range packs", () => {
 
     const wrong = (packs as [string, Record<string, string>][]).flatMap(([tag, range]) =>
       Object.entries(range)
-        // NOTE: A pattern is for a format and where the dates differ (`.Ms:d`, `y1M3d1:M`), the
+        // NOTE: The patterns are for a format (`.Ms`, `y1M3d1`), by where the dates differ, the
         // others are the names of a field (`5`: months), `n` (digits), `c` (calendar) and a day
         // period's per format (`P.s`).
         .filter(
           ([key, value]) =>
             typeof value !== "string" ||
             // cspell:disable-next-line
-            !/^(\.[FLMS]?[slmf]?:[yMdahms]|([EyMdhHjms][1-5])+:[yMdahms]|[1-6A-Z][.\w]*|[nc])$/.test(
-              key
-            )
+            !/^(\.[FLMS]?[slmf]?|([EyMdhHjms][1-5])+|[1-6A-Z][.\w]*|[nc])$/.test(key) ||
+            // NOTE: A format's patterns are up to seven between `|`, `~` is the one before it.
+            // cspell:disable-next-line
+            (/^[.EyMdhHjms]/.test(key) &&
+              (value.split("|").length > 7 ||
+                value.split("|").some((part, at, all) => part === "~" && !all[at - 1])))
         )
         .map(([key]) => `${tag} ${key}`)
         .concat(Object.keys(range).length ? [] : [`${tag} is empty`])
@@ -1554,27 +1557,35 @@ describe("Range packs", () => {
   });
 
   it("should not throw on an option value Intl doesn't take with a pack", () => {
-    expect(spaces(own("en", "sameMonth", { month: "bad" as "long" }, { ".M:d": "D–D 5 1" }))).toBe(
+    expect(spaces(own("en", "sameMonth", { month: "bad" as "long" }, { ".M": "||D–D 5 1" }))).toBe(
       spaces(own("en", "sameMonth", { dateStyle: "medium" }))
     );
   });
 
+  it("should read `~` as the pattern before it, and an empty place as no pattern", () => {
+    const range = { ".M": "||D–D 5 1|~|~", y1M1d1: "|D/3|~" };
+
+    expect(spaces(own("en", "sameMonth", { dateStyle: "medium" }, range))).toBe("15–17 May 2024");
+    expect(spaces(own("en", "sameDayPm", { dateStyle: "medium" }, range))).toBe("15–15 May 2024");
+    expect(own("en", "sameYear", {}, range)).toBe("15/5");
+    expect(own("en", "diffYear", {}, range)).toBe(own("en", "diffYear", {}));
+  });
+
   it("should write the digits and calendar of a pack's `n` and `c`", () => {
-    expect(spaces(own("en", "sameMonth", { dateStyle: "medium" }, { ".M:d": "D–D 5 1" }))).toBe(
+    expect(spaces(own("en", "sameMonth", { dateStyle: "medium" }, { ".M": "||D–D 5 1" }))).toBe(
       "15–17 May 2024"
     );
     expect(
-      spaces(own("en", "sameMonth", { dateStyle: "medium" }, { ".M:d": "D–D 5 1", n: "arab" }))
+      spaces(own("en", "sameMonth", { dateStyle: "medium" }, { ".M": "||D–D 5 1", n: "arab" }))
     ).toBe("١٥–١٧ May ٢٠٢٤");
     expect(
-      spaces(own("en", "sameMonth", { dateStyle: "medium" }, { ".M:d": "D–D 5 1", c: "buddhist" }))
+      spaces(own("en", "sameMonth", { dateStyle: "medium" }, { ".M": "||D–D 5 1", c: "buddhist" }))
     ).toBe("15–17 May 2567");
   });
 
   it("should write a pack's names instead of the engine's, a format's own first", () => {
     const range = {
-      ".s:h": "H.N P",
-      ".s:a": "H.N P – H.N P",
+      ".s": "|||H.N P – H.N P|H.N P",
       P: "AM>morning|PM>evening",
     };
 
@@ -1592,10 +1603,10 @@ describe("Range packs", () => {
 
   it("should key the patterns by the minute and second, the hour cycle and no fields", () => {
     const range = {
-      "h1m2s2:s": "H.N.S–S",
-      "h1m2:m": "H.N–N",
-      "H1m2:d": "J.N",
-      "y1M1d1:d": "D/3/1",
+      h1m2s2: "||||||H.N.S–S",
+      h1m2: "|||||H.N–N",
+      H1m2: "||J.N",
+      y1M1d1: "||D/3/1",
     };
 
     expect(
@@ -1619,14 +1630,14 @@ describe("Range packs", () => {
         "en",
         "sameDayAm",
         { hour: "numeric", minute: "2-digit", hourCycle: "h23" },
-        { ...range, "H1m2:a": "J.N" }
+        { ...range, H1m2: "||J.N|J.N" }
       )
     ).toBe(own("en", "sameDayAm", { hour: "numeric", minute: "2-digit", hourCycle: "h23" }));
     expect(own("en", "sameMonth", {}, range)).toBe("15/5/2024");
   });
 
   it("should write the engine's text for a style with an hour cycle and for a numbering system of the options", () => {
-    const range = { ".Ms:h": "J–J", ".M:d": "D–D 5 1" };
+    const range = { ".Ms": "||||J–J", ".M": "||D–D 5 1" };
 
     for (const options of <Intl.DateTimeFormatOptions[]>[
       { dateStyle: "medium", timeStyle: "short", hour12: true },
@@ -1642,7 +1653,7 @@ describe("Range packs", () => {
         "en",
         "sameDayAm",
         { hour: "numeric", minute: "2-digit", hourCycle: "h23" },
-        { "H1m2:h": "J P" }
+        { H1m2: "||||J P" }
       )
     ).toBe("9 ");
 
@@ -1651,7 +1662,7 @@ describe("Range packs", () => {
       yuga
         .interval(yuga.utc(pairs["sameMonth"]![0]), yuga.utc(pairs["sameMonth"]![1]))
         .tz(timeZone)
-        .locale(withPack({ ".M:d": "D–D 5 6 X" }))
+        .locale(withPack({ ".M": "||D–D 5 6 X" }))
         .formatRange({ dateStyle: "medium" })
     );
 
@@ -1661,9 +1672,9 @@ describe("Range packs", () => {
 
   it("should quote a character of a pattern with a backslash, write the first of a field as the start's", () => {
     expect(
-      spaces(own("en", "sameMonth", { dateStyle: "medium" }, { ".M:d": "\\D=D \\5 5, 1" }))
+      spaces(own("en", "sameMonth", { dateStyle: "medium" }, { ".M": "||\\D=D \\5 5, 1" }))
     ).toBe("D=15 5 May, 2024");
-    expect(spaces(own("en", "sameMonth", { dateStyle: "medium" }, { ".M:d": "D–D" }))).toBe(
+    expect(spaces(own("en", "sameMonth", { dateStyle: "medium" }, { ".M": "||D–D" }))).toBe(
       "15–17"
     );
   });
