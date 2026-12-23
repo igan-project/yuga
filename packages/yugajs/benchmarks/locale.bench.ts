@@ -31,7 +31,7 @@ describe("Locale", () => {
   );
 
   test(
-    "get the global locale (×100)",
+    "get the factory's locale (×100)",
     batch({
       yugajs: () => yuga.locale(),
       dayjs: () => dayjs.locale(),
@@ -40,7 +40,7 @@ describe("Locale", () => {
   );
 
   test(
-    "set the global locale and back (×100)",
+    "set the factory's locale and back (×100)",
     batch({
       // NOTE: Factories are immutable, so each `locale` makes a new one (its own class and hooks)
       // where Day.js and Moment.js change their one global in place.

@@ -561,8 +561,14 @@ const classes = new WeakMap<object, typeof Yuga>();
  *
  * @param parent - The factory it's made from by `with`, its settings are copied.
  * @param changes - What differs from the parent's (see `yuga.$.derive`).
+ * @param family - The factories made from one `with` by changing settings, by their settings.
  */
-const make = (Class: typeof Yuga, parent?: typeof Yuga, changes?: Patch): yuga.Factory => {
+const make = (
+  Class: typeof Yuga,
+  parent?: typeof Yuga,
+  changes?: Patch,
+  family?: Map<string, yuga.Factory>
+): yuga.Factory => {
   const settings: Settings = { ...(parent?.s ?? { l: "en", z: undefined }) };
 
   if (changes) {
@@ -692,7 +698,11 @@ const make = (Class: typeof Yuga, parent?: typeof Yuga, changes?: Patch): yuga.F
    * own), and the settings of `patch`. The factory is never changed after this, so `with` caches
    * it.
    */
-  const fork = (installs: (readonly [Addon<never>, unknown])[], patch?: Patch): yuga.Factory => {
+  const fork = (
+    installs: (readonly [Addon<never>, unknown])[],
+    patch?: Patch,
+    family?: Map<string, yuga.Factory>
+  ): yuga.Factory => {
     // NOTE: Every factory is a subclass of core's own class with its list installed again, the
     // parent's then the new ones, so the prototype chain stays 2 deep and nothing wraps twice. An addon
     // that throws is the caller's own code, its throw reaches them.
@@ -717,7 +727,7 @@ const make = (Class: typeof Yuga, parent?: typeof Yuga, changes?: Patch): yuga.F
 
     Object.setPrototypeOf(Child, Yuga);
     Object.setPrototypeOf(Child.prototype, Yuga.prototype);
-    const child = make(Child, Class, patch);
+    const child = make(Child, Class, patch, family);
 
     Child.a = installs;
 
@@ -738,8 +748,13 @@ const make = (Class: typeof Yuga, parent?: typeof Yuga, changes?: Patch): yuga.F
 
   // NOTE: Used by the setters that return a factory (`locale`, `chronology`, `tz.default`). The
   // factory itself when nothing differs.
-  // NOTE: Once per settings (the same call gives the same factory, a factory is never changed).
-  const derived = new Map<string, yuga.Factory>();
+  // NOTE: Once per settings (the same call gives the same factory, a factory is never changed), shared
+  // by the factories made from one another by changing settings (`a.locale("fr").locale("en")` is
+  // `a`). One for each combination asked for: a locale, a zone and a chronology are asked for as
+  // needed, a program that makes them from user input has the one per value it gets.
+  const derived = family ?? new Map<string, yuga.Factory>();
+
+  derived.set(`${settings.l}|${settings.z}|${$.calendar.id}`, yuga);
 
   $.derive = (patch) => {
     const l = patch.l ?? settings.l;
@@ -751,7 +766,7 @@ const make = (Class: typeof Yuga, parent?: typeof Yuga, changes?: Patch): yuga.F
 
     let found = derived.get(key);
 
-    if (!found) derived.set(key, (found = fork([...Class.a], patch)));
+    if (!found) derived.set(key, (found = fork([...Class.a], patch, derived)));
 
     return found;
   };

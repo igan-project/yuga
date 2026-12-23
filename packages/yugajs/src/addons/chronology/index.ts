@@ -703,7 +703,8 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
       const id = canonical(kind);
 
-      return ((last = kind), (lastId = id === "gregory" || id === "iso8601" ? "" : id));
+      // NOTE: An unknown id isn't kept, `yuga.define({ calendars })` can make it known.
+      return ((last = id ? kind : ""), (lastId = id === "gregory" || id === "iso8601" ? "" : id));
     };
 
     /**
