@@ -197,38 +197,67 @@ const merge = (base: yuga.Locale, partial: Partial<yuga.Locale>): yuga.Locale =>
   });
 
 /**
- * The day periods (AM and PM, separated by a space) of the locales whose `Intl` writes other ones:
- * Apple's data (Safari on macOS) has no dots in some English, Spanish and Portuguese ones, and
- * older ICU data (Safari on Linux) has flexible periods ("da tarde") or the English ones.
+ * The day periods (AM and PM, separated by a bar) of the locales whose `Intl` writes other ones:
+ * Apple's data (Safari on macOS) has other ones for Hebrew, Hindi, Urdu, Pashto, Dutch, Norwegian
+ * and Greek, no dots in some English, Spanish and Portuguese ones, and older ICU data (Safari on
+ * Linux) has flexible periods ("da tarde") or the English ones. A tag's own entry, its resolved
+ * locale's, its language and region's, then its language's (when the tag has the language's script)
+ * applies, and a region or script CLDR writes differently has an entry of its own.
  */
 // cspell:disable
-const dayPeriods: Record<string, string> = {
-  ak: "an|anw",
-  bs: "a. m.|p. m.",
-  chr: "ꮜꮎꮄ|ꮢꭿᏹꭲ",
-  cv: "к. у.|к. х.",
-  dsb: "dop.|wótp.",
-  "en-ca": "a.m.|p.m.",
-  "en-ie": "am|pm",
-  "es-cl": "a. m.|p. m.",
-  "es-mx": "a.m.|p.m.",
-  fa: "ق.ظ.|ب.ظ.",
-  ha: "sf|ym",
-  hsb: "dop.|pop.",
-  ig: "n’ụtụtụ|n’abalị",
-  "kk-arab": "ت د|ت ك",
-  ky: "тң|тк",
-  lv: "priekšp.|pēcp.",
-  pcm: "fm|fi",
-  "pt-ao": "a.m.|p.m.",
-  "pt-pt": "a.m.|p.m.",
-  sd: "صبح|شام",
-  sq: "p.d.|m.d.",
-  tk: "go.öň|go.soň",
-  yue: "上晝|下晝",
-  "yue-hans": "上昼|下昼",
-};
+const dayPeriods: Record<string, string> = Object.fromEntries(
+  (<[string, string][]>[
+    ["AM|PM", "bg cy en-ie he hi hi-latn kn kok kok-latn pa sd-deva sd-in ta th ur"],
+    ["a.m.|p.m.", "en-ca es-419 es-br es-bz es-cu es-mx es-us nb nl no pt-ao pt-ch pt-cv pt-gq"],
+    ["a.m.|p.m.", "pt-gw pt-lu pt-mo pt-mz pt-pt pt-st pt-tl"],
+    ["a. m.|p. m.", "bs es-cl"],
+    ["an|anw", "ak"],
+    ["go.öň|go.soň", "tk"],
+    ["dop.|pop.", "hsb"],
+    ["dop.|wótp.", "dsb"],
+    ["fm|fi", "pcm"],
+    ["n’ụtụtụ|n’abalị", "ig"],
+    ["p.d.|m.d.", "sq"],
+    ["priekšp.|pēcp.", "lv"],
+    ["sf|ym", "ha"],
+    ["π.μ.|μ.μ.", "el"],
+    ["ت د|ت ك", "kk-arab kk-cn"],
+    ["ق.ظ.|ب.ظ.", "fa"],
+    ["غ.م.|غ.و.", "ps"],
+    ["صبح|شام", "sd"],
+    ["пре подне|поподне", "bs-cyrl"],
+    ["к. у.|к. х.", "cv"],
+    ["тң|тк", "ky"],
+    ["ꮜꮎꮄ|ꮢꭿᏹꭲ", "chr"],
+    ["上晝|下晝", "yue"],
+    ["上昼|下昼", "yue-cn yue-hans"],
+  ]).flatMap(([text, tags]) => tags.split(" ").map((tag) => [tag, text]))
+);
 // cspell:enable
+
+/**
+ * The day periods of a tag that `dayPeriods` has: the tag's own, then its resolved locale's
+ * (`es-XX` is `es`), then its language and region's, then its language's when the tag has the
+ * script of the language (`bs-Cyrl` isn't Latin Bosnian).
+ */
+const knownPeriods = (name: string): string[] | undefined => {
+  const [language, ...rest] = name.split("-");
+  const text = [
+    name,
+    new Intl.DateTimeFormat(name).resolvedOptions().locale.toLowerCase(),
+    rest.length ? `${language}-${rest.at(-1)}` : "",
+  ]
+    .map((tag) => dayPeriods[tag])
+    .find(Boolean);
+
+  return (
+    text ??
+    (rest.length &&
+    new Intl.Locale(name).maximize().script !== new Intl.Locale(language!).maximize().script
+      ? undefined
+      : dayPeriods[language!])
+  )?.split("|");
+};
 
 /**
  * The part of a date as an `Intl` format writes it (the day period).
@@ -323,30 +352,16 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
         <yuga.Locale>{
           name,
           meridiem: (hour, _minute, isLowercase) => {
-            // NOTE: Apple's data (Safari on macOS) has other day periods than CLDR's for these
-            // languages (Hebrew's "לפ׳", Hindi's and Urdu's "सुबह" and "صبح", no dots in Dutch,
-            // Norwegian and Greek, Pashto's "AM" and "PM"), they are the CLDR ones everywhere. So
-            // are Irish English's "am" and "pm" (Chromium's data has dots).
-            const lang = name.split("-")[0]!;
+            // NOTE: Apple's data (Safari on macOS) and older ICU data have other day periods than
+            // CLDR's for some locales, they are the CLDR ones everywhere (`dayPeriods`).
             const period = (periods ??=
-              /^(he|hi|ur)$/.test(lang) ||
-              /^(bg|cy|en-ie|kn|kok(-latn)?|pa|ta(-lk)?|th)$/i.test(name)
-                ? ["AM", "PM"]
-                : dayPeriods[name]
-                  ? dayPeriods[name].split("|")
-                  : lang === "ps"
-                    ? ["غ.م.", "غ.و."]
-                    : /^(nl|nb|no)$/.test(lang)
-                      ? ["a.m.", "p.m."]
-                      : lang === "el"
-                        ? ["π.μ.", "μ.μ."]
-                        : ((format) =>
-                            [9, 15].map((at) => periodOf(format, new Date(2000, 0, 1, at))))(
-                            new Intl.DateTimeFormat(name, {
-                              hour: "numeric",
-                              hour12: true,
-                            })
-                          ))[hour < 12 ? 0 : 1]!;
+              knownPeriods(name) ??
+              [9, 15].map((at) =>
+                periodOf(
+                  new Intl.DateTimeFormat(name, { hour: "numeric", hour12: true }),
+                  new Date(2000, 0, 1, at)
+                )
+              ))[hour < 12 ? 0 : 1]!;
 
             return isLowercase ? period.toLowerCase() : period.toUpperCase();
           },

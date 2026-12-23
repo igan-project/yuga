@@ -42,17 +42,18 @@ const sample = new Date(2000, 2, 5, 9, 7, 3);
  */
 // cspell:disable
 const apple: [language: RegExp, apple: RegExp, cldr: string][] = [
-  // NOTE: No space before the weekday ("2027年12月31日金曜日").
-  [/^(ja|zh)/, /日 (?=d)/, "日"],
+  // NOTE: No space before the weekday ("2027年12月31日金曜日"), except in Traditional Chinese
+  // (Taiwan's), where CLDR has one.
+  [/^(ja|zh(?!-(hant(-tw)?|tw)$))/i, /日 (?=d)/, "日"],
   // NOTE: Arabic's comma after the month, "في" between the date and the time.
   [/^ar/, /MMMM، /, "MMMM "],
   [/^ar/, /YYYY، (?=h)/, "YYYY في "],
   // NOTE: A plain space before the day period, Apple writes a no-break space.
   [/^ar/, /\u00a0(?=A)/, " "],
-  // NOTE: Hindi's day period after the time, "को" and "बजे" around it.
-  [/^hi/, /A (h+:mm(:ss)?)/, "$1 A"],
-  [/^hi/, /, (?=h)/, " को "],
-  [/^hi/, /(?<=D.*A)$/, " बजे"],
+  // NOTE: Hindi's (not its Latin script's) day period after the time, "को" and "बजे" around it.
+  [/^hi(?!-latn)/i, /A (h+:mm(:ss)?)/, "$1 A"],
+  [/^hi(?!-latn)/i, /, (?=h)/, " को "],
+  [/^hi(?!-latn)/i, /(?<=D.*A)$/, " बजे"],
   // NOTE: Urdu's day period after the time too.
   [/^ur/, /A (h+:mm(:ss)?)/, "$1 A"],
   [/^ta/, /A (h+:mm(:ss)?)/, "$1 A"],
