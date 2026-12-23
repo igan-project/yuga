@@ -6978,7 +6978,10 @@ describe("humanize in the language packs (#491)", () => {
       expect(read("zh-TW")).not.toContain(" · ");
       expect(read("zh-TW")).toBe(read("zh-Hant"));
       expect(read("en-GB")).toBe("every 2 weeks on Monday and Wednesday for 3 times");
-      expect(read("fo") === read("en") || read("fo").includes(" · ")).toBe(true);
+      // NOTE: Where the engine has no data for `fo` an unknown tag keeps the factory's locale.
+      const faroese = readPackRule(rule, "fo");
+
+      expect(faroese === read("en") || faroese.includes(" · ")).toBe(true);
       // NOTE: The packs belong to the factory, the plain one still writes the engine's text.
       expect(readPackRule(rule, "fr-CA")).toContain(" · ");
     });
