@@ -3,88 +3,66 @@
  * Chromium, Firefox and Safari writes plain ones), by locale (in lower case, as an instance's): a
  * hexadecimal digit for each key of the ranges (see `keyOf`: `.F`, `.L`, `.M`, `.S`, `.s`, `.m`,
  * `.Ms`, `.Fs`, `y1M4d1`, `M3d1`, `y1M4`, `j1m1`, `H2m2`, `E4M4d1`, `y1M1d1`), its bits the places
- * the dates differ the most in (`difference`: year 1, month 2, day 4, a time of day or less 8).
+ * the dates differ the most in (`difference`: year 1, month 2, day 4, a time of day or less 8). A
+ * locale that is not listed has the digits of its language with its region (`zh-hant-tw` is
+ * `zh-tw`), then of its language, none of them is thin spaces. Made by `scripts/range-packs.ts`
+ * from the answers of Node.js, which writes CLDR's text: do not edit it.
  */
 const thin: [digits: string, locales: string][] = [
-  ["73377f773317777", "bo es es-es eu gl ha id ig is nl nl-be"],
-  ["000080800008000", "ar-ae ar-dz ar-eg ar-iq ar-kw ar-ly ar-ps ar-tn gu"],
-  ["000000000008000", "ar pa ta ur ur-in"],
-  ["73337f773317773", "de de-at de-ch de-de hu"],
-  ["7337ff8f333ff77", "fr fr-be fr-ch fr-fr fr-lu"],
-  ["73370000333f777", "en-in en-nz en-sg en-tt"],
-  ["7370ffff370f770", "es-419 es-do es-pe es-ve"],
-  ["000080880008000", "bn km mr"],
-  ["73377f073337777", "en-ie en-il en-za"],
-  ["7777ffff771ff77", "hsb sw sw-ke"],
-  ["73377f773337777", "af ro"],
-  ["000080000008000", "ar-sa te"],
-  ["73077f003337777", "ca ca-es"],
-  ["7777ff8f773ff77", "en en-us"],
-  ["7337ffff331f777", "fil ms"],
-  ["70077f770317777", "it it-ch"],
-  ["3777ffff773ff77", "pt pt-br"],
-  ["7377ffff373ff77", "pt-ao pt-pt"],
-  ["000000000030000", "zh zh-cn"],
+  ["73377f773317777", "bo cv es eu fil gl ha id ig is it ms nl"],
+  ["73377f773337777", "af br ca ro so en-ie en-il en-za"],
+  ["7777ffff773ff77", "dsb en ga hr hsb pt sk sq"],
+  ["7337ffff333f777", "en-au en-in en-nz en-sg en-tt"],
+  ["7370ffff370f770", "es-419 es-cu es-do es-pe es-ve"],
+  ["7377ffff373ff77", "pt-ao pt-ch pt-mo pt-mz pt-pt"],
+  ["00007f770007700", "zh-hant zh-hk zh-mo zh-tw"],
+  ["733700003310077", "mi ne sd"],
+  ["7337ffff333ff77", "bs fr hi-latn"],
+  ["77777f777737777", "qu uz vi"],
+  ["000000000200000", "chr tg"],
+  ["73307f773317770", "et es-us"],
+  ["73337f773317773", "de hu"],
+  ["73777f773737777", "cs lt"],
   ["7777ffff733ff77", "jv zu"],
-  ["000080000208020", "am"],
-  ["73707f773737777", "cs"],
-  ["7330888f333f777", "en-au"],
-  ["33377f003737777", "en-gb"],
-  ["734780883408077", "es-ar"],
-  ["737700003408077", "es-cl"],
-  ["73370000331f777", "es-mx"],
-  ["7300ffff370f770", "es-pr"],
-  ["73008800331f770", "es-us"],
-  ["73307f773317770", "et"],
-  ["030000003000000", "fi"],
-  ["33378088373ff77", "fr-ca"],
-  ["000000000408000", "hi"],
-  ["73370000333ff77", "hi-latn"],
-  ["7707ff0f773ff77", "hr"],
-  ["000000000008060", "kn"],
-  ["43777f773737777", "lt"],
-  ["63307f773327760", "lv"],
-  ["733080003318070", "ml"],
-  ["73007f003037770", "pl"],
-  ["0000fff0073ff77", "sk"],
-  ["73707f773337777", "sr-latn"],
-  ["73374c773737777", "tr"],
-  ["07777f707737777", "vi"],
+  ["000000000000000", "en-ca"],
+  ["000000000000060", "kn"],
   ["000000000010000", "zh-sg"],
-  ["00000000031f777", "ak"],
-  ["11177f771317777", "az"],
-  ["733708773337777", "br"],
-  ["222488ff230ff77", "bs"],
-  ["000000000208000", "chr"],
-  ["000008000317777", "cv"],
-  ["7337ffff373ff77", "cy"],
-  ["77778f887718f77", "dsb"],
-  ["00077f00073ff67", "eo"],
-  ["7770ffff773ff77", "ga"],
-  ["3777ff0f771ff37", "gd"],
-  ["000000000217700", "kk-arab"],
-  ["000000000608f72", "kok"],
-  ["00000000073ff77", "kok-latn"],
-  ["00007f07073ff57", "ku"],
   ["000000000020000", "lo"],
-  ["733780883318077", "mi"],
-  ["000008000607777", "mk"],
-  ["000000000310000", "my"],
-  ["733700003310077", "ne"],
-  ["000080000338077", "or"],
-  ["777708077337777", "pcm"],
-  ["000000000200070", "ps"],
-  ["722700002218077", "ps-pk"],
-  ["7777ffff773f777", "qu"],
-  ["000008070337773", "rw"],
-  ["733700003318077", "sd"],
-  ["000000000310010", "si"],
-  ["0037fff0033f777", "so"],
-  ["77770000773ff77", "sq"],
-  ["000000000200000", "tg"],
+  ["000000000030000", "zh"],
+  ["000000000200020", "am"],
+  ["000000000300070", "ps"],
+  ["000000000400000", "hi"],
+  ["00007f770217700", "kk-arab"],
+  ["030000003000000", "fi"],
+  ["033000003310000", "my"],
+  ["133000003310010", "si"],
+  ["30027f770607f72", "kok"],
+  ["3337ffff373ff77", "fr-ca"],
+  ["36677f776607777", "mk"],
+  ["37777f777317777", "az"],
+  ["37777f777737777", "en-gb"],
+  ["3777ffff773ff37", "gd"],
+  ["63307f773327760", "lv"],
+  ["6337ffff373ff67", "eo"],
+  ["63777f773307767", "yo"],
+  ["71177f771337777", "rw"],
+  ["722700002210077", "ps-pk"],
+  ["73007f773037770", "pl"],
+  ["7300ffff370f770", "es-pr"],
+  ["733000003310070", "ml"],
+  ["73377f773737777", "tr"],
+  ["7337ffff373ff77", "cy"],
+  ["734700003400077", "es-ar"],
+  ["73707f773707770", "es-br"],
+  ["737700003400077", "es-cl"],
+  ["73777f773337777", "sr-latn"],
+  ["7557ffff573ff57", "ku"],
+  ["777700007330077", "or"],
+  ["77777f777317777", "ak"],
+  ["77777f777337777", "pcm"],
   ["77777f777717777", "tk"],
-  ["77777f777737777", "uz"],
-  ["00777f703307767", "yo"],
+  ["77777f777737f77", "kok-latn"],
+  ["7777ffff771ff77", "sw"],
 ];
 
 const keys = [
@@ -109,8 +87,32 @@ const own = new Map<string, string>(
 );
 
 /**
- * `Intl` writes the dash of a range between thin spaces in a locale, for the key of the options and
- * the place the dates differ the most in.
+ * The names a locale is looked up by: the tag, the language with the region, the language.
  */
-export const hasThinSpaces = (locale: string, key: string, place: number): boolean =>
-  ((parseInt(own.get(locale)?.[keys.indexOf(key)] ?? "0", 16) >> Math.min(place, 3)) & 1) === 1;
+const names = (tag: string): string[] => {
+  const [language = "", ...rest] = tag.split("-");
+
+  return [tag, rest.length > 1 ? `${language}-${rest.at(-1)}` : tag, language];
+};
+
+/**
+ * `Intl` writes the dash of a range between thin spaces in a locale, for the key of the options and
+ * the place the dates differ the most in. The locale is the instance's (in lower case) or the one
+ * `Intl` resolved it to: the tag of either, then the language with the region of either, then the
+ * language of either.
+ */
+export const hasThinSpaces = (
+  locale: string,
+  resolved: string,
+  key: string,
+  place: number
+): boolean => {
+  const first = names(locale);
+  const second = names(resolved);
+  let digits: string | undefined;
+
+  for (let at = 0; at < 3 && digits === undefined; at++)
+    digits = own.get(first[at]!) ?? own.get(second[at]!);
+
+  return ((parseInt(digits?.[keys.indexOf(key)] ?? "0", 16) >> Math.min(place, 3)) & 1) === 1;
+};
