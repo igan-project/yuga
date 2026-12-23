@@ -6896,6 +6896,42 @@ describe("humanize in the language packs (#491)", () => {
       }
     );
 
+    // NOTE: Icelandic is the genitive singular after 21, 31 and 101 ("á 21 árs fresti") and the genitive
+    // plural after 11 and the other numbers ("á 11 ára fresti").
+    const icelandic = [
+      ["YEARLY", 21, "á 21 árs fresti"],
+      ["YEARLY", 101, "á 101 árs fresti"],
+      ["YEARLY", 11, "á 11 ára fresti"],
+      ["YEARLY", 2, "á 2 ára fresti"],
+      ["MONTHLY", 31, "á 31 mánaðar fresti"],
+      ["MONTHLY", 12, "á 12 mánaða fresti"],
+      ["WEEKLY", 21, "á 21 viku fresti á mánudegi"],
+      ["WEEKLY", 3, "á 3 vikna fresti á mánudegi"],
+      ["DAILY", 21, "á 21 dags fresti"],
+      ["DAILY", 2, "á 2 daga fresti"],
+      ["HOURLY", 31, "á 31 klukkustundar fresti"],
+      ["HOURLY", 5, "á 5 klukkustunda fresti"],
+      ["MINUTELY", 101, "á 101 mínútu fresti"],
+      ["MINUTELY", 11, "á 11 mínútna fresti"],
+      ["SECONDLY", 21, "á 21 sekúndu fresti"],
+      ["SECONDLY", 4, "á 4 sekúndna fresti"],
+    ] as const;
+
+    // NOTE: Some engines (headless Chromium) have no Icelandic data, and the pack is then not registered.
+    it.skipIf(!Intl.DateTimeFormat.supportedLocalesOf("is").length).each(icelandic)(
+      "should write FREQ=%s;INTERVAL=%i in is as %s",
+      async (frequency, interval, phrase) => {
+        yuga.locale("is", await packOf("is"), true);
+
+        const text = readPackRule(
+          `DTSTART;VALUE=DATE:20250106\nRRULE:FREQ=${frequency};INTERVAL=${interval}`,
+          "is"
+        );
+
+        expect(text).toBe(phrase);
+      }
+    );
+
     it("should still write the phrase of a single unit for an interval of 1", async () => {
       yuga.locale("ru", await packOf("ru"), true);
       expect(readPackRule("DTSTART;VALUE=DATE:20250106\nRRULE:FREQ=WEEKLY", "ru")).toBe(
