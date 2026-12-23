@@ -1335,7 +1335,7 @@ describe("durations across factories", () => {
   const second = core.with(duration);
 
   it("should move an instance by a duration of another factory like by its own months", () => {
-    const date = second("2024-01-31T10:00:00Z");
+    const date = second("2024-01-31T10:00:00Z", { utc: true });
 
     expect(date.add(first.duration({ months: 1 })).toISOString()).toBe(
       date.add(1, "month").toISOString()
@@ -1347,7 +1347,7 @@ describe("durations across factories", () => {
   });
 
   it("should subtract a duration of another factory like its own months", () => {
-    const date = second("2024-05-31T10:00:00Z");
+    const date = second("2024-05-31T10:00:00Z", { utc: true });
 
     expect(date.subtract(first.duration({ months: 1 })).toISOString()).toBe(
       date.subtract(1, "month").toISOString()

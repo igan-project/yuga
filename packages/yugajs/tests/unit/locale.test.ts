@@ -3,7 +3,8 @@ import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 import { locales as localesAddon, registerPacks } from "@/addons/locales/index.js";
 // cspell:disable -- Month, weekday and meridiem names in other languages.
 import { type yuga as Types, yuga as base } from "@/index.js";
-import { en, locale as resolve, locales } from "@/addons/locales/registry.js";
+import { en, locales } from "@/addons/locales/registry.js";
+import { locale as resolve } from "@/addons/locales/resolve.js";
 import { format as formatAddon } from "@/addons/format/index.js";
 import dayjs from "dayjs";
 import ar from "dayjs/locale/ar.js";

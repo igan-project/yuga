@@ -25,10 +25,9 @@
 
 export { templateFor } from "./localized-format.js";
 export { weekYear } from "./week-year.js";
+export { intlNameOf, rtfOf } from "./rtf.js";
 export {
-  intlNameOf,
   relativeWords,
-  rtfOf,
   unitWords,
   type RelativeTimeConfig,
   type RelativeTimeFormatter,
