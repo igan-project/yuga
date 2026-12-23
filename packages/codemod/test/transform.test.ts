@@ -1548,5 +1548,4 @@ dayjs();
     expect(output).toContain('const yugaLocale2 = await yuga.locale("de");');
     expect(output).not.toContain('locale.load("');
   });
-
 });
