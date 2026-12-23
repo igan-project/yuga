@@ -608,18 +608,20 @@ declare module "yugajs" {
        */
       allDay?: boolean;
       /**
-       * How many periods in a row a query scans without an occurrence before it stops, 10,000 by
-       * default (rrule-temporal's `maxIterations`). It applies to rules in a calendar other than
-       * the Gregorian one (`RSCALE=CHINESE`…): one whose next occurrence is further away than that
-       * (in periods) reads as if it had no more, `next()` is `null` and iteration ends. Raise it
-       * for such a sparse rule. A Gregorian rule is searched to the end of its 400-year cycle
-       * whatever this is.
+       * How many periods in a row a query scans without an occurrence before it stops: 200,000 by
+       * default on the Gregorian calendar, where it is a guard (a rule's pattern repeats every 400
+       * years and a search ends at the end of that), and 10,000 in another calendar
+       * (`RSCALE=CHINESE`…, rrule-temporal's `maxIterations`), at most 200,000. A rule whose next
+       * occurrence is further away than that (in periods) reads as if it had no more, `next()` is
+       * `null` and iteration ends, `{ decided: true }` says `false`. Raise it for a sparse rule in
+       * a calendar.
        */
       maximumIterations?: number;
       /**
-       * How many days and times in a row a query evaluates without an occurrence before it stops,
-       * 1,000,000 by default (rrule-temporal's `maxCandidateEvaluations`). Like
-       * `maximumIterations`, it applies to rules in another calendar.
+       * How many days and times in a row a query evaluates without an occurrence before it stops:
+       * 2,000,000 by default on the Gregorian calendar and 1,000,000 in another calendar
+       * (rrule-temporal's `maxCandidateEvaluations`), at most 2,000,000. Like `maximumIterations`,
+       * a search it stops is `decided: false`.
        */
       maximumCandidates?: number;
       /**
@@ -763,17 +765,22 @@ declare module "yugajs" {
      * - A rule no day matches (`BYMONTHDAY=31;BYMONTH=2`) has no occurrences, its queries end at
      *   once. On the Gregorian calendar (no `RSCALE`, or `GREGORIAN`) a rule's pattern repeats
      *   every 400 years (146,097 days, whole weeks), so a search skips the periods that can't match
-     *   (the time of a secondly rule is solved, not stepped) and ends when a whole cycle of periods
-     *   has no occurrence: `FREQ=DAILY;INTERVAL=7;BYDAY=TU` from a Monday has none, and the answer
-     *   of `next`, `previous` and `between` is final (`{ decided: true }` says `true`). The caps
-     *   (`maximumIterations`, `maximumCandidates`, `maximumOccurrences`, each twice its default at
-     *   most) stop a query rather than hang or run out of memory: `maximumIterations` and
-     *   `maximumCandidates` apply to rules in another calendar (`RSCALE=CHINESE`, `HEBREW`…, which
-     *   don't repeat in a usable span), where a rule whose next occurrence is further away reads as
-     *   finished (raise them for a sparse one), and on the Gregorian calendar only as a guard of
-     *   2,000,000 days and times that a rule with a long cycle (a time of day and a rare date
-     *   together) can reach. `maximumOccurrences` cuts a list, and a `COUNT` past it. The same
-     *   query on the same rule always ends at the same place.
+     *   (the time of an hourly or faster rule is solved, not stepped, together with the days its
+     *   date parts select) and ends when a whole cycle of periods has no occurrence:
+     *   `FREQ=DAILY;INTERVAL=7;BYDAY=TU` from a Monday has none, and the answer of `next`,
+     *   `previous` and `between` is final (`{ decided: true }` says `true`). A `COUNT` is counted
+     *   in whole cycles, so a search past `maximumOccurrences` of it is final too, for a rule that
+     *   is calculated (not an hourly or faster rule with `BYSETPOS`, a day part or an hour set,
+     *   which is generated up to 200,000 occurrences). The caps (`maximumIterations`,
+     *   `maximumCandidates`, `maximumOccurrences`) stop a query rather than hang or run out of
+     *   memory: `maximumIterations` and `maximumCandidates` default to 200,000 periods and
+     *   2,000,000 days and times on the Gregorian calendar (the work of a few cycles, which a rule
+     *   with a long one, a time of day and a rare date together, can reach) and to 10,000 and
+     *   1,000,000 in another calendar (`RSCALE=CHINESE`, `HEBREW`…, which don't repeat in a usable
+     *   span), where a rule whose next occurrence is further away reads as finished (raise them for
+     *   a sparse one). A cap that is set is used as it is on any calendar, at most the default of
+     *   the Gregorian one, and a search it stops reads `decided: false`. `maximumOccurrences` cuts
+     *   a list. The same query on the same rule always ends at the same place.
      * - Text or options it can't read make an invalid rule (`isValid()` is `false`, `toString()` is
      *   `"Invalid Recurrence"`), the same as an invalid date: it has no occurrences, and a rule
      *   from it (`with`, `tz`, `locale`) is invalid too. Nothing throws.
@@ -812,14 +819,16 @@ declare module "yugajs" {
       /**
        * The first occurrence after a date (now by default). `null` means there is none, or the date
        * is invalid. On the Gregorian calendar the answer is always final: a rule that has none ends
-       * the search once its cycle of 400 years is read. Only a rule in another calendar (`RSCALE`)
-       * or a search that would take over 2,000,000 days or times can stop at a safety cap
-       * (`maximumIterations`, `maximumCandidates`): with `{ decided: true }` the result says so.
+       * the search once its cycle of 400 years is read. Only a rule in another calendar (`RSCALE`),
+       * a search that would take over the default caps of 200,000 periods or 2,000,000 days or
+       * times, or one stopped by a `maximumIterations` or `maximumCandidates` that is set, stops at
+       * a safety cap: with `{ decided: true }` the result says so.
        *
        * @param inclusive - An occurrence at the date itself counts.
        * @param options - `{ decided: true }` gives `{ date, decided }`, `decided` being `false`
        *   when a `null` date is a search that stopped at a safety cap (a rule that is still live
-       *   reads as finished, see `maximumIterations`).
+       *   reads as finished: see `maximumIterations` and `maximumCandidates`, which a search of a
+       *   Gregorian rule reaches only when they are set below their defaults).
        */
       next(
         after?: yugaType.Parsable<Ids>,
@@ -865,8 +874,8 @@ declare module "yugajs" {
        *
        * @param inclusive - Occurrences at either date count.
        * @param options - `{ decided: true }` gives `{ dates, decided }`: `decided` is `false` when
-       *   the search stopped at a safety cap, `maximumOccurrences` included, and the range may have
-       *   more occurrences.
+       *   the search stopped at a safety cap (`maximumIterations`, `maximumCandidates` when set,
+       *   `maximumOccurrences`), and the range may have more occurrences.
        */
       between(
         from: yugaType.Parsable<Ids>,
@@ -909,9 +918,9 @@ declare module "yugajs" {
        * window that overlaps the unit (one that ends where the unit starts doesn't), even if it
        * started before. An all-day occurrence without a `duration` lasts one calendar day (RFC
        * 5545). The answer is the rule's own (`count`, `until`, `dates` and `except`): it isn't cut
-       * at `maximumOccurrences`, as `all()` is, with the `recurrence-conflicts` addon installed (it
-       * calculates the last occurrence; without it a `count` past `maximumOccurrences` is read as
-       * its first 200,000 occurrences). `false` for a date or a unit it can't read.
+       * at `maximumOccurrences`, as `all()` is: the last occurrence of a `count` is calculated (a
+       * rule that can't be calculated is read as its first 200,000 occurrences). `false` for a date
+       * or a unit it can't read.
        */
       contains(date: yugaType.Parsable<Ids>, unit?: yugaType.Unit | "isoWeek"): boolean;
       /**
@@ -1830,6 +1839,88 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
     const gcdOf = (a: number, b: number): number => (b ? gcdOf(b, a % b) : a);
 
+    const timed = (rule: Compiled): boolean =>
+      !rule.cal &&
+      rule.f > 3 &&
+      !!(rule.byHour || (rule.f > 4 && rule.byMinute) || (rule.f > 5 && rule.bySecond));
+
+    /**
+     * The first period at or after `index` of a rule faster than daily whose time of day passes the
+     * time parts and whose day matches, before `limit` (`Infinity` for none), or with `back` the
+     * last one at or before `index` (`-1` for none).
+     *
+     * NOTE: The periods that land on a time of day `at` are one residue class of the index (the
+     * time of a period moves by `interval` in `perDay` of them: a congruence, solved with the
+     * inverse of `interval / gcd` from the extended Euclid algorithm), and their days move by
+     * `interval / gcd` days from one to the next. So the days of a time of day are an arithmetic
+     * progression, searched for the first that matches (at most 146,097 of them: the dates repeat
+     * after that), and the work of an answer is the days it reads, not the periods.
+     */
+    const jump = (rule: Compiled, index: number, limit: number, back = false): number => {
+      const { f, interval } = rule;
+      const size = perDay[f]!;
+      const unit = 86400 / size;
+      const step = gcdOf(interval, size);
+      const modulus = size / step;
+      const days = interval / step;
+      const phase = mod(rule.period, size);
+      const first = mathFloor(rule.period / size);
+      let best = back ? -1 : limit;
+      let [r0, r1, t0, t1] = [modulus, days % modulus, 0, 1];
+
+      // NOTE: The inverse of `days` modulo `modulus`.
+      while (r1) {
+        const quotient = mathFloor(r0 / r1);
+
+        [r0, r1, t0, t1] = [r1, r0 - quotient * r1, t1, t0 - quotient * t1];
+      }
+
+      const inverse = mod(t0, modulus);
+      const span = 146097 / gcdOf(days, 146097);
+
+      // NOTE: The periods of a day that pass the time parts, read once.
+      if (!rule.fit) {
+        rule.fit = [];
+
+        for (let at = 0; at < size; at++) {
+          const time = at * unit;
+
+          if (
+            (!rule.byHour || rule.byHour.includes(mathFloor(time / 3600))) &&
+            (f < 5 || !rule.byMinute || rule.byMinute.includes(mathFloor(time / 60) % 60)) &&
+            (f < 6 || !rule.bySecond || rule.bySecond.includes(time % 60))
+          )
+            rule.fit.push(at);
+        }
+      }
+
+      for (const at of rule.fit) {
+        if ((at - phase) % step === 0) {
+          // NOTE: The period `near + tries * modulus` is on day `day + tries * days`.
+          const near = mod(((at - phase) / step) * inverse, modulus);
+          const day = first + mathFloor((phase + near * interval) / size);
+          let tries = back
+            ? mathFloor((index - near) / modulus)
+            : mathMax(0, mathCeil((index - near) / modulus));
+
+          for (
+            let left = span;
+            left-- > 0 &&
+            tries >= 0 &&
+            (back ? near + tries * modulus > best : near + tries * modulus < best);
+            tries += back ? -1 : 1
+          ) {
+            if (matches(rule, day + tries * days)) {
+              best = near + tries * modulus;
+              break;
+            }
+          }
+        }
+      }
+
+      return back || best < limit ? best : Infinity;
+    };
+
     // NOTE: Whether the last `expand` ended at a safety cap (`recurrenceConflicts` tells it from the end of a rule).
     let cut = false;
 
@@ -1988,33 +2079,18 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
               mathCeil(((day * 86400 + skip) / perPeriod - rule.period) / interval)
             );
 
-            // NOTE: A day that matches and a time that doesn't, with a step of an hour or more (or a
-            // thousand periods without an occurrence): the skip above moved one period. The periods repeat
-            // their times every `86400 / gcd(step, 86400)` of them, the next that fits is read from them
-            // (none is the rule's end, every period's time is one of them).
-            if (matched && index === next && (interval * perPeriod >= 3600 || scanned[0] > 1e3)) {
-              // NOTE: Whether the period at `index + at` has a time the time parts allow.
-              const fits = (at: number): boolean => {
-                const t = mod(rule.period + (index + at) * interval, perDay[f]!) * perPeriod;
+            // NOTE: The skip above moved one period (a step of an hour or more, or a thousand periods
+            // without an occurrence) on a rule with time parts: the next period that fits is solved
+            // (`jump`), not stepped to. None is the rule's end.
+            if (
+              index === next &&
+              timed(rule) &&
+              (interval * perPeriod >= 3600 || scanned[0] + scanned[1] > 1e3)
+            ) {
+              index = jump(rule, index, end);
+              scanned[1]++;
 
-                return (
-                  (f < 4 || !rule.byHour || rule.byHour.includes(mathFloor(t / 3600))) &&
-                  (f < 5 || !rule.byMinute || rule.byMinute.includes(mathFloor(t / 60) % 60)) &&
-                  (f < 6 || !rule.bySecond || rule.bySecond.includes(t % 60))
-                );
-              };
-              const size = 86400 / gcdOf(interval * perPeriod, 86400);
-              let at = 0;
-
-              // NOTE: A window (`end`) is read to its end only.
-              const limit = mathMin(size, end - index);
-
-              while (at < limit && !fits(at)) at++;
-
-              if (at === size) return;
-
-              scanned[1] += at;
-              index += at;
+              if (index === Infinity) return;
             }
 
             continue;
@@ -2471,10 +2547,18 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       options.except = dates(input.except);
       options.includeStart = !!input.includeStart;
       options.allDay = !!input.allDay;
-      // NOTE: Each cap at most twice its default, so a query ends within a second (and fits in memory)
-      // however high it is set.
-      options.maximumIterations = mathMin(positive(input.maximumIterations, 1e4)!, 2e4);
-      options.maximumCandidates = mathMin(positive(input.maximumCandidates, 1e6)!, 2e6);
+      // NOTE: The caps of a Gregorian rule default to the guard of its long cycles (200,000 periods and
+      // 2,000,000 days and times), those of a rule in a calendar to 10,000 and 1,000,000. A cap given is
+      // used as it is on either, at most 200,000 and 2,000,000, so a query ends within a second (and
+      // fits in memory) however high it is set. Each other cap is at most twice its default.
+      options.maximumIterations = mathMin(
+        positive(input.maximumIterations, calendar ? 1e4 : 2e5)!,
+        2e5
+      );
+      options.maximumCandidates = mathMin(
+        positive(input.maximumCandidates, calendar ? 1e6 : 2e6)!,
+        2e6
+      );
       options.maximumOccurrences = mathMin(positive(input.maximumOccurrences, 1e5)!, 2e5);
 
       options.duration =
@@ -2580,7 +2664,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
         cut = false;
 
-        for (const found of stream(this, inclusive ? from : from + 1)) {
+        for (const found of stream(uncapped(this), inclusive ? from : from + 1)) {
           date = found;
           break;
         }
@@ -2617,9 +2701,11 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         if (this.$r && to === to) {
           const { dates, except } = this.$r;
 
-          result = rulePrevious(this, to);
+          const rule = uncapped(this);
 
-          while (result && except.has(result.$e)) result = rulePrevious(this, result.$e);
+          result = rulePrevious(rule, to);
+
+          while (result && except.has(result.$e)) result = rulePrevious(rule, result.$e);
 
           // NOTE: perf, dates are sorted, the last one before `to` that isn't excluded.
           for (let at = dates.length - 1; at >= 0; at--) {
@@ -2685,7 +2771,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         if (end !== end) return result;
 
         // NOTE: A number the stream only compares, never read as a date (one past the latest is fine).
-        for (const instance of stream(this, startIncluded ? start : start + 1)) {
+        for (const instance of stream(uncapped(this), startIncluded ? start : start + 1)) {
           if (!(instance.$e < end || (endIncluded && instance.$e === end))) break;
 
           // NOTE: So does `maximumOccurrences` (the same as `all`), with one more in the range.
@@ -3030,10 +3116,6 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         const size = [400, 4800, 20871, 146097, 146097 * 24, 146097 * 1440, 146097 * 86400][f]!;
 
         rule.cycle = size / gcdOf(size, rule.interval);
-        if (rule.maximumIterations >= 0) {
-          rule.maximumIterations = 2e5;
-          rule.maximumCandidates = 2e6;
-        }
       }
 
       // NOTE: perf, from each weekday the days to the next one a day can be on (0 when it can, or when
@@ -4097,7 +4179,8 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
      * NOTE: perf, a rule whose `count` is within the cap is its own. Kept on the rule.
      */
     const uncapped = (rule: Recurrence): Recurrence => {
-      const { count, maximumOccurrences } = rule.$r;
+      // NOTE: An invalid rule has none (`$r` is undefined).
+      const { count, maximumOccurrences } = rule.$r ?? { count: null, maximumOccurrences: 0 };
 
       if (count === null || count <= maximumOccurrences) return rule;
 
@@ -4165,6 +4248,11 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
           scanned[1] <= rule.maximumCandidates &&
           top - end <= rule.cycle + 1
         ) {
+          // NOTE: A rule with time parts goes back to the last period that fits (the time of day and the
+          // date together, solved), none is the rule's start (a rule whose steps never land on its times).
+          if (timed(rule)) end = jump(rule, end - 1, 0, true) + 1;
+          if (end <= 0) break;
+
           let index = mathMax(0, end - size);
 
           if (f > 2) {
