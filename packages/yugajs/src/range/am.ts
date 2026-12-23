@@ -1,0 +1,33 @@
+import { type yuga } from "yugajs";
+
+export default <yuga.RangePack>{
+  range: {
+    ".F:a": "X D 5 1",
+    ".F:h": "X D 5 1",
+    ".Fm:M": "X D 6 1 H:N:S P – X D 6 1 H:N:S P",
+    ".Fm:a": "X D 5 1 H:N:S P – H:N:S P",
+    ".Fm:d": "X D 5 1 H:N:S P – X D 5 1 H:N:S P",
+    ".Fm:h": "X D 5 1 H:N:S P – H:N:S P",
+    ".Fm:y": "X D 6 1 H:N:S P – X D 6 1 H:N:S P",
+    ".Fs:M": "X D 6 1 H:N P – X D 6 1 H:N P",
+    ".Fs:a": "X D 5 1 H:N P – H:N P",
+    ".Fs:d": "X D 5 1 H:N P – X D 5 1 H:N P",
+    ".Fs:h": "X D 5 1 H:N – H:N P",
+    ".Fs:y": "X D 6 1 H:N P – X D 6 1 H:N P",
+    ".Mm:M": "5 D 1 H:N:S P – 5 D 1 H:N:S P",
+    ".Mm:a": "5 D 1 H:N:S P – H:N:S P",
+    ".Mm:d": "5 D 1 H:N:S P – 5 D 1 H:N:S P",
+    ".Mm:h": "5 D 1 H:N:S P – H:N:S P",
+    ".Mm:y": "5 D 1 H:N:S P – 5 D 1 H:N:S P",
+    ".Ms:M": "5 D 1 H:N P – 5 D 1 H:N P",
+    ".Ms:a": "5 D 1 H:N P – H:N P",
+    ".Ms:d": "5 D 1 H:N P – 5 D 1 H:N P",
+    ".Ms:h": "5 D 1 H:N – H:N P",
+    ".Ms:y": "5 D 1 H:N P – 5 D 1 H:N P",
+    "y1M3d1j1m2:M": "5 D 1 H:N P – 5 D 1 H:N P",
+    "y1M3d1j1m2:a": "5 D 1 H:N P – H:N P",
+    "y1M3d1j1m2:d": "5 D 1 H:N P – 5 D 1 H:N P",
+    "y1M3d1j1m2:h": "5 D 1 H:N – H:N P",
+    "y1M3d1j1m2:y": "5 D 1 H:N P – 5 D 1 H:N P",
+  },
+};

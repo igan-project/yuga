@@ -5,6 +5,7 @@ import { duration } from "yugajs/addons/duration";
 import { format as formatAddon } from "yugajs/addons/format";
 import { intlName } from "../locales/intl-name.js";
 import { registerPacks } from "../locales/packs.js";
+import { patternText } from "./range.js";
 
 declare module "yugajs" {
   export namespace yuga {
@@ -194,8 +195,10 @@ declare module "yugajs" {
        *
        * The engine's own data is CLDR's in Chromium, Firefox and Node.js, and differs in Safari
        * (`"May 15, 2024 at 10:00 AM"` for `"May 15, 2024, 10:00 AM"`, German's missing `Uhr`,
-       * Russian's em dash). A pack of the language (`import de from "yugajs/range/de";
-       * yuga.locale("de", de)`, or `await yuga.locale.load("de")`) writes CLDR's text in every
+       * Russian's em dash, Czech's and Korean's years, Catalan's `de`) and in older WebKit. A pack
+       * of the language (`import de from "yugajs/range/de"; yuga.locale("de", de)`, or `await
+       * yuga.locale.load("de")`) holds CLDR's interval patterns where they differ and writes the
+       * range from them, the fields in the engine's own digits and names: the same text in every
        * engine; without one the text is the engine's own, in every locale. Arabic's no-break spaces
        * are plain ones either way.
        *
@@ -209,19 +212,23 @@ declare module "yugajs" {
     }
 
     /**
-     * The text of a range the engine writes differently from CLDR (Safari's data), keyed by where
-     * it is: `"medium:year0>hour0"` is the literal between a year of the start (`0`, the end is
-     * `1`, a part both share `2`) and an hour, in a `dateStyle` of `medium` (`t` when only a
-     * `timeStyle` is given, `o` for fields; a `d` after it when both ends are on the same day).
-     * Each key has the engine's text and CLDR's for it, `{ " at ": ", " }`. `dayPeriod` has the
-     * same for the day periods.
+     * CLDR's interval patterns where the engines' text differs, by the format and where the dates
+     * differ the most: `".Ms:d"` is a `medium` date and a `short` time with the day differing,
+     * `"y1M3d1:M"` the options `year`, `month: "short"` and `day` with the month differing (a
+     * letter and the width of the option: 1 `numeric`, 2 `2-digit`, 3 `short`, 4 `long`, 5
+     * `narrow`). A pattern writes the numbers (`1` a year, `D` a day, `J` an hour) in the locale's
+     * digits and the months, weekdays and day periods with the engine's own names, CLDR's text for
+     * the rest: `"D–D 5 1"` is `15–17 May 2024`, `\\` quotes the next character. The first of a
+     * field is the start's, the second the end's. The other keys are the names an engine writes
+     * differently, `"5": "May>of May"`, CLDR's text for the engine's (`P.s` for the day periods of
+     * a format only), `n` the numbering system and `c` the calendar to write them in.
      */
-    export type RangeRules = { [slot: string]: { [engine: string]: string } };
+    export type RangeRules = { [key: string]: string };
 
     /**
-     * What a range pack (`yugajs/range/en`) holds: CLDR's text of the ranges `formatRange` writes,
-     * where the engine's own data differs. A partial locale to register under the language's name
-     * (`yuga.locale("en", en)`), or loaded with `yuga.locale.load("en")`.
+     * What a range pack (`yugajs/range/en`) holds: CLDR's patterns of the ranges `formatRange`
+     * writes, where the engine's own data differs. A partial locale to register under the
+     * language's name (`yuga.locale("en", en)`), or loaded with `yuga.locale.load("en")`.
      */
     export interface RangePack {
       range: RangeRules;
@@ -236,8 +243,8 @@ declare module "yugajs" {
       interval: {
         Locale: {
           /**
-           * The text of `interval.formatRange()` in CLDR's words, from a pack (`yugajs/range/en`);
-           * without it, the engine's own.
+           * The patterns of `interval.formatRange()` in CLDR's words, from a pack
+           * (`yugajs/range/en`); without it, the engine's own text.
            */
           range?: RangeRules;
         };
@@ -1018,7 +1025,8 @@ class Interval {
         this.start.$e,
         this.end.$e,
         factory.locales[this.start.$l]?.range,
-        /^ar(-|$)/.test(this.start.$l)
+        /^ar(-|$)/.test(this.start.$l),
+        options
       );
     } catch {
       // NOTE: ICU can't write the dates of some calendars far from now (Chinese ones past the year
@@ -1041,64 +1049,23 @@ class Interval {
 const invalid = "Invalid Interval";
 
 /**
- * What a rule map has for a text, the text itself without one.
- */
-const replace = (map: { [engine: string]: string } | undefined, text: string): string =>
-  map && Object.hasOwn(map, text) ? map[text]! : text;
-
-/**
- * The text of a range: the engine's own, with the literals and day periods a range pack (`range`)
- * has CLDR's for written as it has them. Arabic's no-break spaces (Apple's, CLDR's are plain) are
+ * The text of a range: the one a range pack's pattern writes for the format and the dates, CLDR's
+ * in every engine, else the engine's own. Arabic's no-break spaces (Apple's, CLDR's are plain) are
  * plain with or without a pack.
- *
- * NOTE: A pack's literals are read from `formatRangeToParts` (the only call that reads it), the
- * text between two parts is keyed by the parts around it and the style (see `RangeRules`). Day
- * periods the options ask for (`dayPeriod: "short"`) are the engine's own.
  */
 const write = (
   format: Intl.DateTimeFormat,
   start: number,
   end: number,
-  rules: yugaType.RangeRules | undefined,
-  arabic: boolean
+  patterns: yugaType.RangeRules | undefined,
+  arabic: boolean,
+  options: Intl.DateTimeFormatOptions | undefined
 ): string => {
-  if (!rules) {
-    const text = format.formatRange(start, end);
+  const text =
+    (patterns && patternText(format, start, end, patterns, options)) ??
+    format.formatRange(start, end);
 
-    return arabic ? text.replaceAll("\u00A0", " ") : text;
-  }
-
-  const { dateStyle, timeStyle, timeZone, calendar, dayPeriod } = format.resolvedOptions();
-  const days = cached(`day ${timeZone} ${calendar}`, () => {
-    return new Intl.DateTimeFormat("en", {
-      timeZone,
-      calendar,
-      era: "short",
-      year: "numeric",
-      month: "numeric",
-      day: "numeric",
-    });
-  });
-  const scope = `${dateStyle ?? (timeStyle ? "t" : "o")}${days.format(start) === days.format(end) ? "d" : ""}`;
-  let text = "";
-  let literal = "";
-  let last = "";
-
-  for (const part of format.formatRangeToParts(start, end)) {
-    const value = arabic ? part.value.replaceAll("\u00A0", " ") : part.value;
-
-    if (part.type === "literal") literal += value;
-    else {
-      const next = part.type + ["startRange", "endRange", "shared"].indexOf(part.source);
-
-      text += replace(rules[`${scope}:${last}>${next}`], literal);
-      text += part.type === "dayPeriod" && !dayPeriod ? replace(rules["dayPeriod"], value) : value;
-      literal = "";
-      last = next;
-    }
-  }
-
-  return text + replace(rules[`${scope}:${last}>`], literal);
+  return arabic ? text.replaceAll("\u00A0", " ") : text;
 };
 
 /**
@@ -1310,7 +1277,10 @@ const wire = (rule: object, factory: Factory): void => {
       const start = factory.$.epoch(<yugaType.Parsable<Id>>from);
       const end = factory.$.epoch(<yugaType.Parsable<Id>>to);
       const { $a: span, $u: set } = <
-        yugaType.Recurrence & { $a: [number, number] | null; $u: [number, number] | null }
+        yugaType.Recurrence & {
+          $a: [number, number] | null;
+          $u: [number, number] | null;
+        }
       >this;
       const result: Interval[] = [];
 

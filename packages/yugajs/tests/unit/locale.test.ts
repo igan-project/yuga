@@ -1063,12 +1063,32 @@ describe("locale.load, the word packs of a language", () => {
     "uz-cyrl",
     "zh-latn",
     "zh-hans",
+    "ar",
+    "ar-eg",
   ];
 
   afterAll(() => {
     for (const name of names) delete locales[name];
+    registerPacks("test-region", async () => ({ default: {} }));
     registerPacks("test-a", async () => ({ default: {} }));
     registerPacks("test-b", async () => ({ default: {} }));
+  });
+
+  it("should load the pack of the language for a tag without a region, not the one of its likely region", async () => {
+    registerPacks("test-region", async () => ({
+      default: {
+        ar: async () => ({ default: { region: "language" } }),
+        "ar-EG": async () => ({ default: { region: "Egypt" } }),
+      },
+    }));
+
+    const intl = base.with(localesAddon);
+
+    await intl.locale.load("ar");
+    await intl.locale.load("ar-EG");
+
+    expect((<Record<string, string>>(<object>locales["ar"]))["region"]).toBe("language");
+    expect((<Record<string, string>>(<object>locales["ar-eg"]))["region"]).toBe("Egypt");
   });
 
   it("should load the pack of the language of a tag, in every addon that has packs, with one call", async () => {
