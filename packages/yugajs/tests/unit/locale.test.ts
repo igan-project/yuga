@@ -414,6 +414,8 @@ describe("locale", () => {
     ["hi-IN", "PM"],
     ["hi-Latn", "PM"],
     ["ps-PK", "غ.و."],
+    ["hi-Latn-IN", "PM"],
+    ["sd-Arab-IN", "شام"],
   ])("should write the day period of the variant %s as CLDR does", (name, text) => {
     expect(yuga("2027-12-31 13:05").locale(name).format("A")).toBe(text);
   });

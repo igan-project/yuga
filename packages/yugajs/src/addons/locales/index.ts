@@ -201,8 +201,9 @@ const merge = (base: yuga.Locale, partial: Partial<yuga.Locale>): yuga.Locale =>
  * Apple's data (Safari on macOS) has other ones for Hebrew, Hindi, Urdu, Pashto, Dutch, Norwegian
  * and Greek, no dots in some English, Spanish and Portuguese ones, and older ICU data (Safari on
  * Linux) has flexible periods ("da tarde") or the English ones. A tag's own entry, its resolved
- * locale's, its language and region's, then its language's (when the tag has the language's script)
- * applies, and a region or script CLDR writes differently has an entry of its own.
+ * locale's, its language and script's or region's, then its language's (when the tag has the
+ * language's script) applies, and a region or script CLDR writes differently has an entry of its
+ * own.
  */
 // cspell:disable
 const dayPeriods: Record<string, string> = Object.fromEntries(
@@ -237,15 +238,16 @@ const dayPeriods: Record<string, string> = Object.fromEntries(
 
 /**
  * The day periods of a tag that `dayPeriods` has: the tag's own, then its resolved locale's
- * (`es-XX` is `es`), then its language and region's, then its language's when the tag has the
- * script of the language (`bs-Cyrl` isn't Latin Bosnian).
+ * (`es-XX` is `es`), then its language and script's (or region's), then its language's when the tag
+ * has the script of the language (`bs-Cyrl` isn't Latin Bosnian).
  */
 const knownPeriods = (name: string): string[] | undefined => {
   const [language, ...rest] = name.split("-");
   const text = [
     name,
     new Intl.DateTimeFormat(name).resolvedOptions().locale.toLowerCase(),
-    rest.length ? `${language}-${rest.at(-1)}` : "",
+    // NOTE: A script's tag is the language and script, else the language and region.
+    rest.length ? `${language}-${rest.find((piece) => piece.length === 4) ?? rest.at(-1)}` : "",
   ]
     .map((tag) => dayPeriods[tag])
     .find(Boolean);
