@@ -2293,8 +2293,8 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
     /**
      * `byMonth` as numbers and leap months (`{ month, leap: true }`) sorted (a leap month after the
-     * regular one), without duplicates, `null` when empty. Months go to 13 (Ethiopic's)
-     * and leap months are for a rule with a calendar.
+     * regular one), without duplicates, `null` when empty. Months go to 13 (Ethiopic's) and leap
+     * months are for a rule with a calendar.
      *
      * @throws { RangeError } For a month that isn't an integer in range, a leap month without
      *   `calendar`.
