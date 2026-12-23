@@ -384,11 +384,11 @@ describe("conflicts", () => {
     // NOTE: The safety caps are the generator's, a calculation doesn't stop at them.
     hooks.force = true;
 
+    // NOTE: A calendar rule, a Gregorian one ends at its cycle and not at the caps.
     const options = {
       frequency: "yearly",
-      byMonth: [2],
-      byMonthDay: [29],
-      byDay: ["monday"],
+      calendar: "flat-rare-a",
+      byMonth: { month: 12, leap: true },
     } as const;
     const late = makeRule({ frequency: "daily", count: 20000 }, "2031-01-01 09:00");
 
@@ -408,11 +408,11 @@ describe("conflicts", () => {
   it("should not decide when a search with an until or a count stops at maximumIterations", () => {
     hooks.force = true;
 
+    // NOTE: A calendar rule, a Gregorian one ends at its cycle and not at the caps.
     const options = {
       frequency: "yearly",
-      byMonth: [2],
-      byMonthDay: [29],
-      byDay: ["monday"],
+      calendar: "flat-rare-a",
+      byMonth: { month: 12, leap: true },
     } as const;
     const long = makeRule({ frequency: "daily", count: 20000 }, "2024-01-01 09:00");
 
@@ -422,7 +422,7 @@ describe("conflicts", () => {
 
       expect(capped.conflicts(long)).toMatchObject({ conflict: false, decided: false, at: null });
       expect(long.conflicts(capped).decided).toBe(false);
-      // NOTE: The same rule at the default caps reaches 2044-02-29.
+      // NOTE: The same rule at the default caps reaches its occurrence.
       expect(open.conflicts(long).decided).toBe(true);
     }
 
