@@ -10,12 +10,15 @@ import { describe, expect, it } from "vitest";
 import { engine, skipped } from "./exceptions.js";
 import { fixtures } from "./fixtures.js";
 import { listed, listedTags } from "./known-differences.js";
-import { apis, engineRanges, load, locales, sample } from "./samples.js";
+import { apis, covers, engineRanges, load, locales, sample } from "./samples.js";
 
 describe("engine text", () => {
   it("lists only locales it compares", () => {
     const unchecked = listedTags(engine).filter(
-      ([api, tag]) => !locales.includes(tag) || (api !== "engine-ranges" && skipped(api, tag))
+      ([api, tag]) =>
+        !locales.includes(tag) ||
+        !covers(api, tag) ||
+        (api !== "engine-ranges" && skipped(api, tag))
     );
 
     expect(unchecked, "never compared, remove this entry").toEqual([]);
@@ -23,7 +26,7 @@ describe("engine text", () => {
 
   for (const api of apis) {
     describe(`${api}`, () => {
-      for (const tag of locales) {
+      for (const tag of locales.filter((own) => covers(api, own))) {
         it.skipIf(skipped(api, tag))(`${tag} is CLDR's text`, async () => {
           await load(tag);
 
@@ -49,7 +52,7 @@ describe("engine text", () => {
   }
 
   describe("interval, the engine's options", () => {
-    for (const tag of locales)
+    for (const tag of locales.filter((own) => covers("engine-ranges", own)))
       it(`${tag} is the engine's own range text`, async () => {
         await load(tag);
 

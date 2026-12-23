@@ -1037,6 +1037,12 @@ describe("the same text in every engine (#444)", () => {
     ["en-IE", "am", "pm"],
     ["es-MX", "a.m.", "p.m."],
     ["es-CL", "a. m.", "p. m."],
+    // NOTE: CLDR's regions of `es-419` write `a.m.` (`es-MX`) and others write the language's.
+    ["es-GT", "a. m.", "p. m."],
+    ["es-AR", "a. m.", "p. m."],
+    ["es-419", "a.m.", "p.m."],
+    ["nn", "f.m.", "e.m."],
+    ["fr-MA", "am", "pm"],
     ["pt-PT", "a.m.", "p.m."],
     ["pt-AO", "a.m.", "p.m."],
     ["bs", "a. m.", "p. m."],
@@ -1054,6 +1060,10 @@ describe("the same text in every engine (#444)", () => {
     expect(at("2024-06-15T09:00:00", "nl", "a")).toBe("a.m.");
     expect(at("2024-06-15T15:00:00", "nb", "a")).toBe("p.m.");
     expect(at("2024-06-15T15:00:00", "el", "a")).toBe("μ.μ.");
+  });
+
+  it("should write no day period for a locale whose 12-hour pattern has none, fr-CM, and not throw", () => {
+    expect(at("2024-06-15T15:00:00", "fr-CM", "a A")).toBe(" ");
   });
 
   it("should write the day periods of en-IE as am and pm, without Chromium's dots", () => {
@@ -1199,6 +1209,46 @@ describe("locale.load, the word packs of a language", () => {
     expect(locales["nb"]).toMatchObject({ packA: "a-no" });
     await intl.locale.load("pt-BR-u-ca-gregory");
     expect(locales["pt-br"]).toMatchObject({ packA: "a-pt", packB: "b-pt" });
+  });
+
+  it("should find the pack by CLDR's parent locale before the language: en-KE is en-001, es-GT is es-419", async () => {
+    const intl = base.with(localesAddon);
+
+    registerPacks("test-a", async () => ({
+      default: {
+        en: pack("packA", "a-en"),
+        "en-001": pack("packA", "a-001"),
+        "en-150": pack("packA", "a-150"),
+        es: pack("packA", "a-es"),
+        "es-419": pack("packA", "a-419"),
+        "es-GT": pack("packA", "a-gt"),
+        "pt-PT": pack("packA", "a-ptpt"),
+        "en-IN": pack("packA", "a-in"),
+        "hi-Latn": pack("packA", "a-hilatn"),
+      },
+    }));
+    registerPacks("test-b", async () => ({ default: { "en-001": pack("packB", "b-001") } }));
+
+    await intl.locale.load("en-KE");
+    expect(locales["en-ke"]).toMatchObject({ packA: "a-001", packB: "b-001" });
+    // NOTE: `en-DE` is `en-150`'s, which is `en-001`'s.
+    await intl.locale.load("en-DE");
+    expect(locales["en-de"]).toMatchObject({ packA: "a-150", packB: "b-001" });
+    // NOTE: A region's own pack comes first, a parent's before the language's.
+    await intl.locale.load("es-GT");
+    expect(locales["es-gt"]).toMatchObject({ packA: "a-gt" });
+    await intl.locale.load("es-MX");
+    expect(locales["es-mx"]).toMatchObject({ packA: "a-419" });
+    await intl.locale.load("pt-AO");
+    expect(locales["pt-ao"]).toMatchObject({ packA: "a-ptpt" });
+    // NOTE: The language's own regions: `es-ES` is Spanish's, `en-US` is English's.
+    await intl.locale.load("es-ES");
+    expect(locales["es-es"]).toMatchObject({ packA: "a-es" });
+    // NOTE: A script's parent (CLDR's `hi-Latn` is `en-IN`'s).
+    await intl.locale.load("hi-Latn");
+    expect(locales["hi-latn"]).toMatchObject({ packA: "a-hilatn" });
+    await intl.locale.load("hi-Latn-IN-u-ca-gregory");
+    expect(locales["hi-latn-in"]).toMatchObject({ packA: "a-hilatn" });
   });
 
   it("should load nothing for a tag with no pack, English, or an invalid tag, and never throw", async () => {
