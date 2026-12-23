@@ -1258,6 +1258,10 @@ describe("the same text in every engine (#444)", () => {
 });
 
 // NOTE: A module is evaluated once: the loader returns the same pack every time.
+// NOTE: The warnings about a tag: probes of other tests may still be running, they are not this one's.
+const about = (warn: { mock: { calls: string[][] } }, tag: string) =>
+  warn.mock.calls.map(([message]) => String(message)).filter((text) => text.includes(`"${tag}"`));
+
 const pack = (key: string, text: string) => {
   const module = { default: { [key]: text } };
 
@@ -1622,13 +1626,12 @@ describe("yuga.locale, the word packs of a language", () => {
     try {
       intl("2024-05-15").locale("fy");
       intl("2024-05-16").locale("fy");
-      await vi.waitFor(() => expect(warn).toHaveBeenCalledTimes(1));
+      await vi.waitFor(() => expect(about(warn, "fy")).toHaveLength(1));
       await (await intl.locale("fy"))("2024-05-15").locale("fy");
       intl("2024-05-15").locale("en");
       await Promise.resolve();
 
-      expect(warn).toHaveBeenCalledTimes(1);
-      expect(String(warn.mock.calls[0]![0])).toContain("fy");
+      expect(about(warn, "fy")).toHaveLength(1);
     } finally {
       warn.mockRestore();
     }
@@ -1648,7 +1651,7 @@ describe("yuga.locale, the word packs of a language", () => {
       intl("2024-05-15").locale("ky");
       await new Promise((done) => setTimeout(done, 20));
 
-      expect(warn).not.toHaveBeenCalled();
+      expect(about(warn, "ky")).toEqual([]);
     } finally {
       vi.unstubAllEnvs();
       warn.mockRestore();
@@ -1670,7 +1673,7 @@ describe("yuga.locale, the word packs of a language", () => {
       intl("2024-05-15").locale("fo");
       await new Promise((done) => setTimeout(done, 20));
 
-      expect(warn).not.toHaveBeenCalled();
+      expect(about(warn, "fo")).toEqual([]);
     } finally {
       warn.mockRestore();
     }
