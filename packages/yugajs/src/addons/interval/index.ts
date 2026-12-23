@@ -1001,6 +1001,7 @@ class Interval {
   formatRange(options?: Intl.DateTimeFormatOptions): string {
     const factory = factoryOf(this.start);
     let format;
+    let used = options;
 
     if (!this.isValid()) return invalid;
 
@@ -1013,6 +1014,7 @@ class Interval {
     } catch {
       // NOTE: Options `Intl` doesn't take (a symbol, an unknown time zone) are the default ones, and
       // a calendar it doesn't know (`Yuga.create` takes any chronology) is the locale's own.
+      used = undefined;
       try {
         format = formatter(factory, this.start, undefined);
       } catch {
@@ -1027,7 +1029,8 @@ class Interval {
         this.end.$e,
         factory.locales[this.start.$l]?.range,
         this.start.$l,
-        options
+        options,
+        used
       );
     } catch {
       // NOTE: ICU can't write the dates of some calendars far from now (Chinese ones past the year
@@ -1061,7 +1064,8 @@ const write = (
   end: number,
   patterns: yugaType.RangeRules | undefined,
   locale: string,
-  options: Intl.DateTimeFormatOptions | undefined
+  options: Intl.DateTimeFormatOptions | undefined,
+  used: Intl.DateTimeFormatOptions | undefined
 ): string => {
   let text = patterns && patternText(format, start, end, patterns, options);
 
@@ -1069,12 +1073,12 @@ const write = (
     text = format.formatRange(start, end);
 
     const resolved = format.resolvedOptions();
-    const key = keyOf(resolved, options);
+    const key = keyOf(resolved, used);
 
     if (
       key &&
       hasThinSpaces(
-        locale,
+        resolved.locale.toLowerCase().replace(/-u-.*/, ""),
         key,
         difference(resolved.timeZone, patterns?.["c"] ?? resolved.calendar, start, end)
       )

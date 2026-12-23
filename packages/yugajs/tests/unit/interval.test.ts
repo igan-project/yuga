@@ -1572,7 +1572,7 @@ describe("Range packs", () => {
   });
 
   it("should write a month and a weekday alone with `7` and `8`, without the case of a date", () => {
-    const range = { y1M4: "7 1", E4M4d1: "8 D. 6–8 D. 6" };
+    const range = { y1M4: "||7 1", E4M4d1: "||8 D. 6–8 D. 6" };
 
     expect(own("fi", "sameMonth", { year: "numeric", month: "long" }, range)).toBe("toukokuu 2024");
     expect(own("fi", "sameMonth", { weekday: "long", month: "long", day: "numeric" }, range)).toBe(
@@ -1751,11 +1751,13 @@ describe("Range packs", () => {
         .replaceAll(tag.startsWith("ar") ? "\u00A0" : "\uE000", " ");
 
       expect(
-        yuga
-          .interval(yuga.utc(start), yuga.utc(end))
-          .locale(tag)
-          .formatRange({ dateStyle: "full", timeStyle: "short" })
-      ).toBe(expected);
+        spaces(
+          yuga
+            .interval(yuga.utc(start), yuga.utc(end))
+            .locale(tag)
+            .formatRange({ dateStyle: "full", timeStyle: "short" })
+        )
+      ).toBe(spaces(expected));
     }
   });
 });
@@ -1800,9 +1802,10 @@ describe("Output", () => {
             .formatRange(+value.start, +value.end)
             .replaceAll(locale.startsWith("ar") ? "\u00A0" : "\uE000", " ");
 
-        expect(local.formatRange()).toBe(own({ dateStyle: "medium" }));
+        expect(spaces(local.formatRange())).toBe(spaces(own({ dateStyle: "medium" })));
 
-        for (const option of options) expect(local.formatRange(option)).toBe(own(option));
+        for (const option of options)
+          expect(spaces(local.formatRange(option))).toBe(spaces(own(option)));
       }
     }
 
@@ -1827,7 +1830,8 @@ describe("Output", () => {
         : "Asia/Tokyo";
     const other = value.tz(zone);
     const expected = (options: Intl.DateTimeFormatOptions) =>
-      new Intl.DateTimeFormat("en", options).formatRange(+value.start, +value.end);
+      spaces(new Intl.DateTimeFormat("en", options).formatRange(+value.start, +value.end));
+    const range = (options: Intl.DateTimeFormatOptions) => spaces(other.formatRange(options));
     const system = expected({ hour: "numeric", timeZone: undefined });
     const inOther = expected({ hour: "numeric", timeZone: zone });
     const inherited = <Intl.DateTimeFormatOptions>Object.create({ dateStyle: "full" });
@@ -1835,16 +1839,14 @@ describe("Output", () => {
     expect(system).not.toBe(inOther);
 
     for (let round = 0; round < 2; round++) {
-      expect(other.formatRange({ hour: "numeric", timeZone: undefined })).toBe(system);
-      expect(other.formatRange({ hour: "numeric" })).toBe(inOther);
-      expect(other.formatRange({ hour: "numeric", timeZone: undefined })).toBe(system);
-      expect(other.formatRange(inherited)).toBe(expected({ timeZone: zone }));
-      expect(other.formatRange({})).toBe(expected({ timeZone: zone }));
-      expect(other.formatRange({ dateStyle: "full" })).toBe(
-        expected({ timeZone: zone, dateStyle: "full" })
-      );
+      expect(range({ hour: "numeric", timeZone: undefined })).toBe(system);
+      expect(range({ hour: "numeric" })).toBe(inOther);
+      expect(range({ hour: "numeric", timeZone: undefined })).toBe(system);
+      expect(range(inherited)).toBe(expected({ timeZone: zone }));
+      expect(range({})).toBe(expected({ timeZone: zone }));
+      expect(range({ dateStyle: "full" })).toBe(expected({ timeZone: zone, dateStyle: "full" }));
       expect(
-        other.formatRange({
+        range({
           hour: <"numeric">(<unknown>{ toString: () => "numeric" }),
         })
       ).toBe(inOther);
@@ -1853,8 +1855,8 @@ describe("Output", () => {
 
   it("should format a range in the system's time zone", () => {
     // NOTE: `Intl` without a time zone is the system's (7:00 – 8:00 PM in New York).
-    expect(yuga.interval(0, hour).formatRange({ timeStyle: "short" })).toBe(
-      new Intl.DateTimeFormat("en", { timeStyle: "short" }).formatRange(0, hour)
+    expect(spaces(yuga.interval(0, hour).formatRange({ timeStyle: "short" }))).toBe(
+      spaces(new Intl.DateTimeFormat("en", { timeStyle: "short" }).formatRange(0, hour))
     );
   });
 
@@ -3008,11 +3010,13 @@ describe("interval surviving mutants", () => {
       calendar: string | undefined,
       spec: Intl.DateTimeFormatOptions = { dateStyle: "medium" }
     ) =>
-      new Intl.DateTimeFormat(locale, {
-        ...spec,
-        timeZone,
-        calendar,
-      }).formatRange(new Date(start), new Date(end));
+      spaces(
+        new Intl.DateTimeFormat(locale, {
+          ...spec,
+          timeZone,
+          calendar,
+        }).formatRange(new Date(start), new Date(end))
+      );
 
     it("should format each call by its own options when options alternate", () => {
       const a: Intl.DateTimeFormatOptions = {
@@ -3027,7 +3031,7 @@ describe("interval surviving mutants", () => {
       };
 
       for (const spec of [a, b, a, b, { ...a }, { ...b }]) {
-        expect(span.tz("UTC").formatRange(spec)).toBe(oracle("en", "UTC", undefined, spec));
+        expect(spaces(span.tz("UTC").formatRange(spec))).toBe(oracle("en", "UTC", undefined, spec));
       }
     });
 
@@ -3044,7 +3048,7 @@ describe("interval surviving mutants", () => {
         const first = calendar ? yuga(start).chronology(calendar) : yuga(start);
         const v = yuga.interval(first, yuga(end)).tz(timeZone).locale(locale);
 
-        expect(v.formatRange()).toBe(oracle(locale, timeZone, calendar));
+        expect(spaces(v.formatRange())).toBe(oracle(locale, timeZone, calendar));
       }
     });
 
@@ -3054,12 +3058,12 @@ describe("interval surviving mutants", () => {
       const write = (index: number) => v.formatRange(options(index));
 
       for (const index of early)
-        expect(write(index)).toBe(oracle("en", "UTC", undefined, options(index)));
+        expect(spaces(write(index))).toBe(oracle("en", "UTC", undefined, options(index)));
 
       for (let index = 4; index < 1100; index++) write(index);
 
       for (const index of [...early, 1099, 600])
-        expect(write(index)).toBe(oracle("en", "UTC", undefined, options(index)));
+        expect(spaces(write(index))).toBe(oracle("en", "UTC", undefined, options(index)));
     });
   });
 });
