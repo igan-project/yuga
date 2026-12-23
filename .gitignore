@@ -31,7 +31,7 @@ Thumbs.db
 .idea/
 *.swp
 
-# Cache
+# Cache (the probes of the range pack generator, packages/yugajs/.cache/range-packs, 26 MB each)
 .cache/
 .eslintcache
 

@@ -1,0 +1,261 @@
+// NOTE: Asks an engine what it writes: the text of every range (`formatRange`) for the locales,
+// options and pairs of dates of `options.ts`, and the text of the fields a pattern is written
+// with (the month and weekday names, the numbers, the day periods). The answer of an engine is
+// kept in the cache (`../range-packs.ts`), what the generator reads.
+import { execFileSync } from "node:child_process";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chromium, firefox, webkit } from "playwright";
+import { options, pairs, periodOptions, tagOf, tags } from "./options.ts";
+
+/**
+ * A part of a range: its type, its text and which of the dates it is from.
+ */
+export type Part = [type: string, value: string, source: string];
+
+/**
+ * The text of every range, by `locale|options|pair`: the text and its parts.
+ */
+type Ranges = { [key: string]: [text: string, parts: Part[]] };
+
+/**
+ * What a locale writes its fields in: the numbering system, the calendar, the text of a field of a
+ * pattern by its character (`3` the number of a month, `5` its short name, `W` a short weekday...,
+ * for each month or weekday) and the day period of each hour of three days by the option sets.
+ */
+type Fields = {
+  nu: string;
+  cal: string;
+  t: { [token: string]: string[] };
+  P: { [option: string]: string[] };
+};
+
+/**
+ * An engine's answer: the ranges (as text alone for the engines whose parts aren't asked) and the
+ * fields of every locale.
+ */
+export type Probe = { ranges: Ranges; fields: { [locale: string]: Fields } };
+export type RawProbe = { ranges: { [key: string]: string } };
+
+/**
+ * The engines, by the name of their cache file: Node.js, WebKit on macOS and in Linux (a Docker
+ * container), Firefox and Chromium. The WebKits and Node.js are asked for the parts of a range, the
+ * others for its text.
+ */
+export const engines = ["node", "webkit-mac", "webkit-linux", "firefox", "chromium"] as const;
+export type Engine = (typeof engines)[number];
+
+/**
+ * The questions of the probe, as plain data the page of a browser can be given.
+ */
+type Question = {
+  tags: { [locale: string]: string };
+  options: { [name: string]: Intl.DateTimeFormatOptions };
+  pairs: { [name: string]: [string, string] };
+  periodOptions: string[];
+  parts: boolean;
+};
+
+/**
+ * Runs in the engine (it is sent to a browser's page as its source: nothing from outside in it).
+ */
+const ask = (question: Question): Probe | RawProbe => {
+  const ranges: { [key: string]: unknown } = {};
+
+  for (const [locale, tag] of Object.entries(question.tags))
+    for (const [name, option] of Object.entries(question.options)) {
+      let format: Intl.DateTimeFormat | undefined;
+      let failure: string | undefined;
+
+      try {
+        format = new Intl.DateTimeFormat(tag, { ...option, timeZone: "UTC" });
+      } catch (error) {
+        failure = `THROWS ${String(error)}`;
+      }
+
+      for (const [pair, [first, last]] of Object.entries(question.pairs)) {
+        const key = `${locale}|${name}|${pair}`;
+
+        try {
+          if (!format) throw failure;
+
+          if (question.parts) {
+            const parts = format.formatRangeToParts(Date.parse(first!), Date.parse(last!));
+
+            ranges[key] = [
+              parts.map((part) => part.value).join(""),
+              parts.map((part) => [part.type, part.value, part.source]),
+            ];
+          } else ranges[key] = format.formatRange(Date.parse(first!), Date.parse(last!));
+        } catch (error) {
+          ranges[key] = question.parts ? [String(error), []] : String(error);
+        }
+      }
+    }
+
+  if (!question.parts) return { ranges } as RawProbe;
+
+  const fields: { [locale: string]: Fields } = {};
+  const months = Array.from({ length: 12 }, (_, month) => Date.UTC(2024, month, 15, 12));
+  const days = Array.from({ length: 7 }, (_, day) => Date.UTC(2024, 4, 12 + day, 12));
+
+  for (const locale of Object.keys(question.tags)) {
+    // NOTE: The locale as it is, no numbering system asked: what a format of it uses in the engine
+    // (WebKit writes the digits of Bengali in Latin) is what the pack's `n` and the names of the digits
+    // are for.
+    const resolved = new Intl.DateTimeFormat(locale, { timeZone: "UTC" }).resolvedOptions();
+    const system = resolved.numberingSystem;
+    const calendar = resolved.calendar;
+    const number = (digits: number) =>
+      new Intl.NumberFormat(resolved.locale, {
+        numberingSystem: system,
+        minimumIntegerDigits: digits,
+        useGrouping: false,
+      });
+    const numeric = new Intl.DateTimeFormat("en", { timeZone: "UTC", calendar, month: "numeric" });
+    const month = (date: number) =>
+      +numeric.formatToParts(date).find((part) => part.type === "month")!.value;
+    const names = (option: Intl.DateTimeFormatOptions, type: string, dates: number[]): string[] => {
+      const format = new Intl.DateTimeFormat(resolved.locale, {
+        ...option,
+        timeZone: "UTC",
+        calendar,
+        numberingSystem: system,
+      });
+
+      return dates.map(
+        (date) => format.formatToParts(date).find((part) => part.type === type)?.value ?? ""
+      );
+    };
+    const periods: { [option: string]: string[] } = {};
+
+    for (const name of question.periodOptions) {
+      let format: Intl.DateTimeFormat;
+
+      try {
+        format = new Intl.DateTimeFormat(locale, { ...question.options[name], timeZone: "UTC" });
+      } catch {
+        periods[name] = [];
+        continue;
+      }
+
+      const own: string[] = [];
+
+      for (let day = 0; day < 3; day++)
+        for (let hour = 0; hour < 24; hour++)
+          own.push(
+            format
+              .formatToParts(Date.UTC(2024, 4, 15 + day, hour, 0, 0))
+              .find((part) => part.type === "dayPeriod")?.value ?? ""
+          );
+
+      periods[name] = own;
+    }
+
+    fields[locale] = {
+      nu: system,
+      cal: calendar,
+      t: {
+        "3": months.map((date) => number(1).format(month(date))),
+        "4": months.map((date) => number(2).format(month(date))),
+        "5": names({ day: "numeric", month: "short" }, "month", months),
+        "6": names({ day: "numeric", month: "long" }, "month", months),
+        "7": names({ year: "numeric", month: "long" }, "month", months),
+        W: names({ day: "numeric", weekday: "short" }, "weekday", days),
+        X: names({ day: "numeric", weekday: "long" }, "weekday", days),
+      },
+      P: periods,
+    };
+  }
+
+  return { ranges, fields } as Probe;
+};
+
+/**
+ * The directory of the cache, `.cache/range-packs` of the package (git ignores `.cache`): a probe
+ * is 26 MB, it is not committed.
+ */
+export const cache: URL = new URL("../../.cache/range-packs/", import.meta.url);
+
+/**
+ * The cache file of an engine.
+ */
+const fileOf = (engine: Engine): URL => new URL(`${engine}.json`, cache);
+
+/**
+ * What an engine answered last, from the cache.
+ */
+export const read = <Answer extends Probe | RawProbe>(engine: Engine): Answer => {
+  try {
+    return JSON.parse(readFileSync(fileOf(engine), "utf8"));
+  } catch {
+    throw new Error(
+      `No probe of ${engine} in ${cache.pathname}: run \`pnpm range-packs:probe ${engine}\` first.`
+    );
+  }
+};
+
+/**
+ * Asks an engine and keeps the answer in the cache. `webkit-linux` runs this script in the
+ * Playwright container (Docker), with the repository mounted: the WebKit of Linux isn't the macOS
+ * one, and `webkit-mac` is the WebKit of the machine it runs on (macOS).
+ */
+export const probe = async (engine: Engine): Promise<void> => {
+  mkdirSync(cache, { recursive: true });
+
+  if (engine === "webkit-mac" && process.platform !== "darwin")
+    throw new Error("`webkit-mac` is the WebKit of a Mac: run it on macOS.");
+
+  if (engine === "webkit-linux" && process.platform !== "linux") {
+    // NOTE: The repository's root is mounted (`pnpm install` is done on the host: Playwright's
+    // JavaScript is the same, the container has its own browsers). The version of the image is the
+    // one of `playwright` in `package.json`.
+    const root = new URL("../../../../", import.meta.url).pathname;
+    const version = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8"))
+      .devDependencies.playwright;
+
+    execFileSync(
+      "docker",
+      [
+        "run",
+        "--rm",
+        "-v",
+        `${root}:/work`,
+        "-w",
+        "/work/packages/yugajs",
+        `mcr.microsoft.com/playwright:v${version}-noble`,
+        "node",
+        "scripts/range-packs.ts",
+        "probe",
+        "webkit-linux",
+      ],
+      { stdio: "inherit" }
+    );
+
+    return;
+  }
+
+  const question: Question = {
+    tags: Object.fromEntries(tags.map((tag) => [tag, tagOf(tag)])),
+    options,
+    pairs,
+    periodOptions,
+    parts: engine === "node" || engine.startsWith("webkit"),
+  };
+  let answer: Probe | RawProbe;
+
+  if (engine === "node") answer = ask(question);
+  else {
+    const browser = await { chromium, firefox, webkit }[
+      engine.replace(/-.*/, "") as "webkit"
+    ].launch();
+
+    try {
+      answer = await (await browser.newPage()).evaluate(ask, question);
+    } finally {
+      await browser.close();
+    }
+  }
+
+  writeFileSync(fileOf(engine), JSON.stringify(answer));
+  console.log(`${engine}: ${Object.keys(answer.ranges).length} ranges`);
+};

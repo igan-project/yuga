@@ -310,6 +310,12 @@ describe("localized formats the same in every engine (#444)", () => {
     ["ja", "llll", "2027年12月31日金 13:05"],
     ["zh", "LLLL", "2027年12月31日星期五 13:05"],
     ["zh", "llll", "2027年12月31日周五 13:05"],
+    ["zh-Hant", "LLLL", "2027年12月31日 星期五 下午1:05"],
+    ["zh-TW", "LLLL", "2027年12月31日 星期五 下午1:05"],
+    ["zh-HK", "LLLL", "2027年12月31日星期五 下午1:05"],
+    ["hi-Latn", "LLL", "31 December, 2027, 1:05 PM par"],
+    ["hi-Latn", "LLLL", "Shukrawaar, 31 December 2027, 1:05 PM par"], // cspell:disable-line
+    ["hi-IN", "LLL", "31 दिसंबर 2027 को 1:05 PM बजे"],
     ["ar", "LL", "31 ديسمبر 2027"],
     ["ar", "LLL", "31 ديسمبر 2027 في 1:05 م"],
     ["ar", "LLLL", "الجمعة، 31 ديسمبر 2027 في 1:05 م"],
@@ -367,7 +373,7 @@ describe("localized formats in locales Safari writes differently (#444)", () => 
     ["ml", "LL", "2027 ഡിസംബർ 31"],
     ["sv-FI", "LT", "23.05"],
     ["mr", "LLL", "31 डिसेंबर, 2027 रोजी 11:05 PM वाजता"],
-    ["hi-Latn", "LLLL", "Shukrawaar, 31 December 2027 को 11:05 PM par"],
+    ["hi-Latn", "LLLL", "Shukrawaar, 31 December 2027, 11:05 PM par"],
     ["gu", "LT", "11:05 PM"],
     ["ta", "LT", "11:05 PM"],
   ])("should format %s's %s as %s", (name, token, text) => {

@@ -33,6 +33,19 @@ const chromiumStubs = new Set([
   "uz",
 ]);
 
+// NOTE: The regions the comparison holds to the day periods and templates only.
+const regionVariants = new Set([
+  "es-BR",
+  "es-CU",
+  "hi-IN",
+  "nl-NL",
+  "pt-CH",
+  "pt-MO",
+  "pt-MZ",
+  "ta-IN",
+  "ta-SG",
+]);
+
 /**
  * A text no engine but Node.js is held to, one reason for each. A rule skips the tests (never
  * passes them silently) of the API in the engines and locales it names, the report counts them as
@@ -60,6 +73,13 @@ const exceptions: {
     locale: (tag) => chromiumStubs.has(tag),
     reason:
       "Chromium lists these locales as supported, but its ICU build has stub data for them (root's text: `2027 M12 31`, `-1 min`, English words), `supportedLocalesOf` can't tell.",
+  },
+  {
+    apis: ["interval", "duration", "duration-format", "relative-time"],
+    engines: ["chromium", "firefox", "webkit-linux", "webkit-macos"],
+    locale: (tag) => regionVariants.has(tag),
+    reason:
+      "These regions have no pack of their own: the thin spaces of ranges, the duration lists and the relative words of the language's packs aren't resolved to them yet, only the day periods and templates of `format` are (their texts are the engine's, the same as any other region).",
   },
 ];
 

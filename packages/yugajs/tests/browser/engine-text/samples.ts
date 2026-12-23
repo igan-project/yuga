@@ -51,7 +51,33 @@ export const locales: string[] = [
       ...Object.keys(import.meta.glob("../../../src/range/*.ts")),
     ]
       .map((path) => /([^/]+)\.ts$/.exec(path)![1]!)
-      .concat(["en-US", "de-DE", "nl-BE", "fr-FR", "sw-KE", "zh-CN", "pt-BR", "ca-ES", "eu", "bo"])
+      .concat([
+        "en-US",
+        "de-DE",
+        "nl-BE",
+        "fr-FR",
+        "sw-KE",
+        "zh-CN",
+        "pt-BR",
+        "ca-ES",
+        "eu",
+        "bo",
+        // NOTE: Regions and scripts of the languages whose day periods and templates Apple's and
+        // older data write differently (they are resolved to the language's or the region's).
+        "es-BR",
+        "es-CU",
+        "he-IL",
+        "hi-IN",
+        "nl-NL",
+        "pt-CH",
+        "pt-MO",
+        "pt-MZ",
+        "ta-IN",
+        "ta-SG",
+        "th-TH",
+        "yue-Hans-CN",
+        "zh-Hant-TW",
+      ])
   ),
 ].toSorted();
 
