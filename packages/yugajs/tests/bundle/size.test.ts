@@ -151,18 +151,21 @@ const bundled = async (name: string, source: string) => {
 };
 
 describe("Range packs of interval", () => {
-  // NOTE: Each pack is a file of its own, the largest is Canadian French's (fr-CA 326 B). A pack over
-  // this is a regression or a raise on purpose.
-  const packBudget = 350;
+  // NOTE: Each pack is a file of its own with the patterns of the formats the engines write
+  // differently, the largest is kok-Latn's (733 B), the median 273 B. A pack
+  // over this is a regression or a raise on purpose.
+  const packBudget = 750;
 
   it("should have a pack for each language that needs one, none over its budget", () => {
     const packs = readdirSync(join(output, "range")).filter((file) => file.endsWith(".js"));
 
-    expect(packs).toHaveLength(84);
+    expect(packs).toHaveLength(113);
 
     const sizes = packs.map((file) => [file, sizeOf(`range/${file}`)]);
 
     expect(sizes.filter(([, size]) => size! > packBudget)).toEqual([]);
+    // NOTE: All of them, 32.9 kB: an app pays for the ones it imports.
+    expect(sizes.reduce((sum, [, size]) => sum + size!, 0)).toBeLessThanOrEqual(33500);
   });
 
   it("should keep the range packs out of its bundle, a chunk each", async () => {
@@ -174,13 +177,13 @@ describe("Range packs of interval", () => {
     const files = readdirSync(join(output, "app", "out"));
     const main = readFileSync(join(output, "app", "out", "range.js"), "utf8");
 
-    // NOTE: The app's file holds the addon and one lazy import of the map, not a rule of a pack
-    // (English's `year0>hour0`, Russian's em dash), and each of the 84 packs is a file of its own.
-    expect(main).not.toContain("year0>hour0");
-    expect(main).not.toContain("—");
+    // NOTE: The app's file holds the addon and one lazy import of the map, not a pattern or a name of
+    // a pack (Catalan's `de gen.`, a Russian month), and each of the 113 packs is a file of its own.
+    expect(main).not.toContain("de gen.");
+    expect(main).not.toContain("\u043c\u0430\u0440\u0442\u0430");
     expect(
       files.filter((file) => file !== "range.js" && file.endsWith(".js")).length
-    ).toBeGreaterThanOrEqual(84);
+    ).toBeGreaterThanOrEqual(113);
     expect((main.match(/import\(/g) ?? []).length).toBeLessThan(5);
   });
 });
@@ -232,7 +235,7 @@ describe("One entry of every addon", () => {
       (file) =>
         file !== "lazy.js" &&
         file.endsWith(".js") &&
-        (readFileSync(join(output, "app", "out", file), "utf8").match(/import\(/g) ?? []).length >=
+        (readFileSync(join(output, "app", "out", file), "utf8").match(/import\(/g) ?? []).length ===
           99
     );
 

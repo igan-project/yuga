@@ -395,7 +395,12 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
         // a region, the chain below ends in the language.
         const short = `${pieces[0]}-${pieces.at(-1)}`;
 
-        if (pieces.length > 2 && new Intl.Locale(short).maximize().script === likely.script)
+        // NOTE: Only a tag with a region of its own: `ar` isn't `ar-EG` (it has Latin digits in CLDR).
+        if (
+          new Intl.Locale(tag).region &&
+          pieces.length > 2 &&
+          new Intl.Locale(short).maximize().script === likely.script
+        )
           names.push(short.replace(/^nb\b/, "no"));
         // NOTE: The language alone is the pack of its own script only: `az-Cyrl` isn't Latin
         // Azerbaijani's, `pa-Arab` isn't the default script of `pa`.

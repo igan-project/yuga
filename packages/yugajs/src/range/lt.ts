@@ -2,8 +2,7 @@ import { type yuga } from "yugajs";
 
 export default <yuga.RangePack>{
   range: {
-    "full:weekday0>month1": { ". – ": " – " },
-    "full:weekday0>year1": { ". – ": " – " },
-    "full:weekday1>": { ".": "" },
+    ".F:M": "1 6 D, X – 6 D, X",
+    ".F:y": "1 6 D, X – 1 6 D, X",
   },
 };
