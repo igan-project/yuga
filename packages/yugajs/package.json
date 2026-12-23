@@ -59,21 +59,21 @@
       "types": "./dist/addons/*/index.d.ts",
       "default": "./dist/addons/*/index.js"
     },
-    "./duration/*": {
-      "types": "./dist/duration/*.d.ts",
-      "default": "./dist/duration/*.js"
+    "./locale/duration/*": {
+      "types": "./dist/locale/duration/*.d.ts",
+      "default": "./dist/locale/duration/*.js"
     },
-    "./words/*": {
-      "types": "./dist/words/*.d.ts",
-      "default": "./dist/words/*.js"
+    "./locale/words/*": {
+      "types": "./dist/locale/words/*.d.ts",
+      "default": "./dist/locale/words/*.js"
     },
-    "./range/*": {
-      "types": "./dist/range/*.d.ts",
-      "default": "./dist/range/*.js"
+    "./locale/range/*": {
+      "types": "./dist/locale/range/*.d.ts",
+      "default": "./dist/locale/range/*.js"
     },
-    "./recurrence/*": {
-      "types": "./dist/recurrence/*.d.ts",
-      "default": "./dist/recurrence/*.js"
+    "./locale/recurrence/*": {
+      "types": "./dist/locale/recurrence/*.d.ts",
+      "default": "./dist/locale/recurrence/*.js"
     },
     "./helpers": {
       "types": "./dist/helpers/index.d.ts",

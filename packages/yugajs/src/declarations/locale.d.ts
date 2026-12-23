@@ -32,8 +32,8 @@ declare module "yugajs" {
 
     /**
      * What `yuga.locale(name, partial)` takes to merge over the locale of that name: any part of a
-     * locale (`recurrence`, the word packs of `yugajs/recurrence/*` and `yugajs/duration/*`),
-     * `weekStart` and `yearStart` typed as in `LocaleInput`.
+     * locale (`recurrence`, the word packs of `yugajs/locale/recurrence/*` and
+     * `yugajs/locale/duration/*`), `weekStart` and `yearStart` typed as in `LocaleInput`.
      */
     export type LocalePartial<
       W extends number = number,
@@ -69,8 +69,8 @@ declare module "yugajs" {
     }
 
     /**
-     * What a word pack (`yugajs/words/fi`) holds: the text of CLDR where the engine's own data
-     * differs (Apple's, in Safari, older ICU data, in Safari on Linux): names, templates, day
+     * What a word pack (`yugajs/locale/words/fi`) holds: the text of CLDR where the engine's own
+     * data differs (Apple's, in Safari, older ICU data, in Safari on Linux): names, templates, day
      * periods and relative words. `yuga.locale.load(tag)` loads it and replaces the names of the
      * locale built out of `Intl`.
      */

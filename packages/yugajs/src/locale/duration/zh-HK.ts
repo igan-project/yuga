@@ -1,0 +1,33 @@
+import { type yuga } from "yugajs";
+import { build } from "../../addons/duration-format/build.js";
+
+export default <yuga.DurationFormatPack>{
+  duration: build({
+    l: {
+      y: "{0} 年",
+      M: "{0} 個月",
+      w: "{0} 星期",
+      d: "{0} 日",
+      h: "{0} 小時",
+      m: "{0} 分鐘",
+      s: "{0} 秒",
+      S: "{0} 毫秒",
+      u: "{0} 微秒",
+      n: "{0} 納秒",
+      L: [" ", " ", " ", " "],
+    },
+    s: {
+      y: "{0} 年",
+      M: "{0} 個月",
+      w: "{0} 星期",
+      d: "{0} 日",
+      h: "{0} 小時",
+      m: "{0} 分鐘",
+      s: "{0} 秒",
+      S: "{0} 毫秒",
+      u: "{0} 微秒",
+      n: "{0} 納秒",
+      L: [" ", " ", " ", " "],
+    },
+  }),
+};

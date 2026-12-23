@@ -998,12 +998,12 @@ describe("durationFormat isolation between factories", () => {
 });
 
 // cspell:disable
-// NOTE: The packs (`yugajs/duration/de`), each for the locale of its file.
+// NOTE: The packs (`yugajs/locale/duration/de`), each for the locale of its file.
 const packs = (<
   ImportMeta & {
     glob<T>(pattern: string, options: { eager: true }): Record<string, T>;
   }
->import.meta).glob<{ default: yugaType.DurationFormatPack }>("../../src/duration/*.ts", { eager: true });
+>import.meta).glob<{ default: yugaType.DurationFormatPack }>("../../src/locale/duration/*.ts", { eager: true });
 const packed = core.with(localesAddon, durationFormat);
 
 const names = Object.entries(packs).map(
@@ -1029,7 +1029,7 @@ describe("toLocaleString without a pack", () => {
   it("Should leave the other locales as the engine writes them when a pack is loaded for one", () => {
     const one = core.with(localesAddon, durationFormat);
 
-    one.locale("de", packs["../../src/duration/de.ts"]!.default);
+    one.locale("de", packs["../../src/locale/duration/de.ts"]!.default);
 
     for (const locale of ["fr", "ja", "he", "en"])
       for (const style of <const>["long", "short", "narrow", "digital"])
@@ -1342,7 +1342,7 @@ describe("toLocaleString in CLDR's words", () => {
     );
 
     // NOTE: A name with a numbering system of its own.
-    packed.locale("ar-u-nu-arab", packs["../../src/duration/ar.ts"]!.default);
+    packed.locale("ar-u-nu-arab", packs["../../src/locale/duration/ar.ts"]!.default);
 
     try {
       expect(time.locale("ar-u-nu-arab").toLocaleString({ style: "short" })).toBe("٥ س و٦ د");
@@ -1456,7 +1456,7 @@ describe("yuga.locale.load and the duration packs", () => {
     "should load the pack of %s and format with it afterwards",
     async (tag) => {
       const one = core.with(localesAddon, durationFormat);
-      const pack = packs["../../src/duration/de-AT.ts"]!.default;
+      const pack = packs["../../src/locale/duration/de-AT.ts"]!.default;
 
       await one.locale.load(tag);
 
@@ -1475,7 +1475,7 @@ describe("yuga.locale.load and the duration packs", () => {
     await one.locale.load("de-DE");
 
     expect(one.locales["de"]!["duration"]).toBe(
-      packs["../../src/duration/de.ts"]!.default.duration
+      packs["../../src/locale/duration/de.ts"]!.default.duration
     );
     expect(one.duration(input).locale("de").toLocaleString({ style: "narrow" })).toBe(
       "2 J, 3 M, 4 T, 5h, 6 Min. und 7 Sek."
@@ -1490,7 +1490,7 @@ describe("yuga.locale.load and the duration packs", () => {
       await one.locale.load(tag);
 
       expect(one.locales["de-at"]!["duration"]).toBe(
-        packs["../../src/duration/de-AT.ts"]!.default.duration
+        packs["../../src/locale/duration/de-AT.ts"]!.default.duration
       );
     }
   );
@@ -1501,7 +1501,7 @@ describe("yuga.locale.load and the duration packs", () => {
     await one.locale.load("zh-Hant-TW-x-foo");
 
     expect(one.locales["zh-tw"]!["duration"]).toBe(
-      packs["../../src/duration/zh-TW.ts"]!.default.duration
+      packs["../../src/locale/duration/zh-TW.ts"]!.default.duration
     );
   });
 
@@ -1514,16 +1514,16 @@ describe("yuga.locale.load and the duration packs", () => {
     await one.locale.load("ar-EG");
 
     expect(one.locales["zh-tw"]!["duration"]).toBe(
-      packs["../../src/duration/zh-TW.ts"]!.default.duration
+      packs["../../src/locale/duration/zh-TW.ts"]!.default.duration
     );
     expect(one.locales["ar-eg"]!["duration"]).toBe(
-      packs["../../src/duration/ar-EG.ts"]!.default.duration
+      packs["../../src/locale/duration/ar-EG.ts"]!.default.duration
     );
     expect(one.locales["no"]!["duration"]).toBe(
-      packs["../../src/duration/no.ts"]!.default.duration
+      packs["../../src/locale/duration/no.ts"]!.default.duration
     );
     expect(one.locales["es-419"]!["duration"]).toBe(
-      packs["../../src/duration/es-419.ts"]!.default.duration
+      packs["../../src/locale/duration/es-419.ts"]!.default.duration
     );
   });
 
@@ -1553,7 +1553,7 @@ describe("yuga.locale.load and the duration packs", () => {
         async (name) =>
           [
             await loaders[name]!(),
-            packs[`../../src/duration/${aliases[name] ?? name}.ts`]!,
+            packs[`../../src/locale/duration/${aliases[name] ?? name}.ts`]!,
           ] as const
       )
     );
@@ -1564,7 +1564,7 @@ describe("yuga.locale.load and the duration packs", () => {
   it("should keep the pack imported and passed by hand working", () => {
     const one = core.with(localesAddon, durationFormat);
 
-    one.locale("de", packs["../../src/duration/de.ts"]!.default);
+    one.locale("de", packs["../../src/locale/duration/de.ts"]!.default);
 
     expect(one.duration(input).locale("de").toLocaleString({ style: "narrow" })).toBe(
       "2 J, 3 M, 4 T, 5h, 6 Min. und 7 Sek."
@@ -1594,7 +1594,7 @@ describe("the packs of the engine comparison (#444)", () => {
     await one.locale.load("pt-CH");
 
     expect(one.locales["pt-ch"]!["duration"]).toBe(
-      packs["../../src/duration/pt-PT.ts"]!.default.duration
+      packs["../../src/locale/duration/pt-PT.ts"]!.default.duration
     );
   });
 });

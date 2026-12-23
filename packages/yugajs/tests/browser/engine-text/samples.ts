@@ -40,15 +40,16 @@ export type Api = (typeof apis)[number];
 export type Entry = readonly [label: string, text: string];
 
 /**
- * Every tag yuga has a pack for, in any addon (the files of `src/recurrence`, `src/duration` and
- * `src/range`), plus a few tags without one: those are written out of `Intl` alone.
+ * Every tag yuga has a pack for, in any addon (the files of `src/locale/recurrence`,
+ * `src/locale/duration` and `src/locale/range`), plus a few tags without one: those are written out
+ * of `Intl` alone.
  */
 export const locales: string[] = [
   ...new Set(
     [
-      ...Object.keys(import.meta.glob("../../../src/recurrence/*.ts")),
-      ...Object.keys(import.meta.glob("../../../src/duration/*.ts")),
-      ...Object.keys(import.meta.glob("../../../src/range/*.ts")),
+      ...Object.keys(import.meta.glob("../../../src/locale/recurrence/*.ts")),
+      ...Object.keys(import.meta.glob("../../../src/locale/duration/*.ts")),
+      ...Object.keys(import.meta.glob("../../../src/locale/range/*.ts")),
     ]
       .map((path) => /([^/]+)\.ts$/.exec(path)![1]!)
       // NOTE: Chromium has no data of `yo-BJ` (it writes the date as English's, with Yoruba's names), its

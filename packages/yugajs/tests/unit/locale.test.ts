@@ -1376,13 +1376,13 @@ describe("word packs of names, templates and day periods (#444)", () => {
   });
 
   it("should map each tag to the loader of its pack, the same module", async () => {
-    const modules = import.meta.glob<{ default: object }>("../../src/words/*.ts");
+    const modules = import.meta.glob<{ default: object }>("../../src/locale/words/*.ts");
     const files = Object.keys(modules).map((path) => /([^/]+)\.ts$/.exec(path)![1]!);
 
     expect(Object.keys(wordPacks).toSorted()).toEqual(files.toSorted());
 
     for (const tag of files)
       // oxlint-disable-next-line no-await-in-loop -- one at a time.
-      expect(await wordPacks[tag]!()).toBe(await modules[`../../src/words/${tag}.ts`]!());
+      expect(await wordPacks[tag]!()).toBe(await modules[`../../src/locale/words/${tag}.ts`]!());
   });
 });

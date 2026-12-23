@@ -1,4 +1,4 @@
-// NOTE: Makes the range packs, `src/range/*.ts`: for each locale the patterns CLDR writes a range
+// NOTE: Makes the range packs, `src/locale/range/*.ts`: for each locale the patterns CLDR writes a range
 // with (the text of Node.js, its ICU) and the text that Firefox, Chromium and WebKit (macOS and
 // Linux) write otherwise, so every engine prints CLDR's ranges (#444). A pack is what is needed to
 // write the text of CLDR in an engine that writes another.
@@ -10,13 +10,13 @@
 //   pnpm range-packs:update              makes the packs from the cache
 //   pnpm range-packs:update --out <dir>  writes the files to a directory (no formatting)
 //
-// NOTE: The generator is the only source of `src/range` (the packs), `src/addons/interval/packs.ts` (their
+// NOTE: The generator is the only source of `src/locale/range` (the packs), `src/addons/interval/packs.ts` (their
 // loaders) and `src/addons/interval/thin.ts` (where CLDR writes the dash between thin spaces): a run
 // from the cache leaves `git diff` of them empty, a change in them is made here and the files
 // are made again. The packs have every option set (`options.ts`) an engine writes another text for
 // than Node.js does, thin and no-break spaces of the dash included.
 //
-// Every `.ts` file of `src/range` is the generator's: the ones it makes are written, the others removed.
+// Every `.ts` file of `src/locale/range` is the generator's: the ones it makes are written, the others removed.
 //
 //   pnpm range-packs:probe node          asks Node.js (its ICU is CLDR: the reference)
 //   pnpm range-packs:probe firefox       asks Firefox (Playwright's)
@@ -51,7 +51,7 @@ import {
 } from "./range-packs/probe.ts";
 
 const [command = "update", ...rest] = process.argv.slice(2);
-const own = new URL("../src/range/", import.meta.url);
+const own = new URL("../src/locale/range/", import.meta.url);
 
 /**
  * The range patterns of the library, `src/addons/interval/range.ts` itself: it is built (with
@@ -121,7 +121,7 @@ if (command === "probe") {
       [
         "exec",
         "oxfmt",
-        "packages/yugajs/src/range",
+        "packages/yugajs/src/locale/range",
         "packages/yugajs/src/addons/interval/thin.ts",
         "packages/yugajs/src/addons/interval/packs.ts",
       ],
@@ -131,7 +131,7 @@ if (command === "probe") {
       }
     );
 
-  // NOTE: Every file of `src/range` is made here: a pack that is no longer needed (no engine writes another
+  // NOTE: Every file of `src/locale/range` is made here: a pack that is no longer needed (no engine writes another
   // text than CLDR's) is removed.
   const stale =
     at < 0 ? readdirSync(directory).filter((file) => file.endsWith(".ts") && !(file in files)) : [];

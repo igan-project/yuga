@@ -72,12 +72,12 @@ declare module "yugajs" {
               isLocal: true
             ): string | null;
             /**
-             * Loads the packs of a language for the addons that have them (`yugajs/recurrence/*` of
-             * `recurrence`, a rule's `humanize()`, and `yugajs/range/*` of `interval`, the text of
-             * `formatRange()` that Safari writes differently), as chunks of their own that a
-             * bundler splits out, and merges each over the locale of the tag
-             * (`yuga.locale("fr-CA")` has the French pack after `await yuga.locale.load("fr-CA")`)
-             * and over the locale of the pack's language (`fr`).
+             * Loads the packs of a language for the addons that have them
+             * (`yugajs/locale/recurrence/*` of `recurrence`, a rule's `humanize()`, and
+             * `yugajs/locale/range/*` of `interval`, the text of `formatRange()` that Safari writes
+             * differently), as chunks of their own that a bundler splits out, and merges each over
+             * the locale of the tag (`yuga.locale("fr-CA")` has the French pack after `await
+             * yuga.locale.load("fr-CA")`) and over the locale of the pack's language (`fr`).
              *
              * The pack is looked up by the tag itself (`en-GB`), then by BCP 47 truncation of the
              * tag with its likely script and region added (`zh-TW` is `zh-Hant-TW`, then `zh-Hant`,

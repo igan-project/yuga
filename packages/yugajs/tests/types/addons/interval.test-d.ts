@@ -4,7 +4,7 @@ import { inputs } from "yugajs/addons/inputs";
 import { interval } from "yugajs/addons/interval";
 import { locales } from "yugajs/addons/locales";
 import { recurrence } from "yugajs/addons/recurrence";
-import en from "yugajs/range/en";
+import en from "yugajs/locale/range/en";
 
 const yuga = base.with(interval);
 
@@ -221,7 +221,7 @@ test("addons/interval types, the quarter is a core unit", () => {
   value.length("fortnight");
 });
 
-// A range pack (`yugajs/range/en`) is a partial locale with the text CLDR has for a range, registered
+// A range pack (`yugajs/locale/range/en`) is a partial locale with the text CLDR has for a range, registered
 // under the language's name or loaded by `yuga.locale.load`.
 test("addons/interval types, range packs", () => {
   const withLocales = base.with(interval, locales);
