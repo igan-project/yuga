@@ -167,6 +167,12 @@ const built = new Set<string>();
 const pristine = new WeakSet<yuga.Locale>();
 
 /**
+ * The packs merged over a locale by `yuga.locale.load`, so a second load of the same packs leaves
+ * it as it is.
+ */
+const applied = new WeakMap<yuga.Locale, Set<object>>();
+
+/**
  * Whether the first tag refused at the limit was reported, once per process.
  */
 let isWarned = false;
@@ -494,31 +500,37 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
         })
       );
 
-      // NOTE: The packs of a key (the tag and the pack's language) are one object, a word pack
+      // NOTE: The packs of a key (the tag and the pack's language) are applied together, a word pack
       // replaces the names of a locale built out of `Intl`. What a locale registered with an object
       // already has isn't replaced, the pack only fills in: the user's own `recurrence` stays.
-      const merged: Record<string, object> = {};
+      const byKey: Record<string, object[]> = {};
 
       for (const [name, pack] of found.filter((own) => own !== undefined))
-        for (const key of [tag, name]) merged[key] = { ...merged[key], ...pack };
+        for (const key of [tag, name]) (byKey[key] ??= []).push(pack);
 
-      for (const [key, pack] of Object.entries(merged)) {
+      for (const [key, list] of Object.entries(byKey)) {
         const own = resolve(key.toLowerCase())?.[1];
+        const done = own && applied.get(own);
+
+        // NOTE: A locale that has all of the packs is left as it is.
+        if (done && list.every((pack) => done.has(pack))) continue;
+
         const missing = Object.fromEntries(
-          Object.entries(pack).filter(
-            ([part, value]) =>
-              !own ||
-              !Object.hasOwn(own, part) ||
-              (pristine.has(own) && (<Record<string, unknown>>(<unknown>own))[part] !== value)
+          Object.entries(Object.assign({}, ...list)).filter(
+            ([part]) => !own || pristine.has(own) || !Object.hasOwn(own, part)
           )
         );
 
-        // NOTE: A locale that has all of the pack is left as it is.
         if (Object.keys(missing).length) {
-          const packed = locale(resolve, key, <yuga.Locale>missing);
+          locale(resolve, key, <yuga.Locale>missing);
+
+          const packed = resolve(key.toLowerCase())?.[1];
 
           // NOTE: Only packs changed the copy, so the packs of another tag can still replace its names.
-          if (own && pristine.has(own) && packed) pristine.add(resolve(key.toLowerCase())![1]);
+          if (packed) {
+            applied.set(packed, new Set([...(done ?? []), ...list]));
+            if (own && pristine.has(own)) pristine.add(packed);
+          }
         }
       }
     };

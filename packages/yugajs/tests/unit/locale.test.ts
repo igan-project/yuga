@@ -1312,6 +1312,9 @@ describe("locale.load, the word packs of a language", () => {
   });
 });
 
+// NOTE: Chromium builds ship without the data of some locales (Kinyarwanda's), their text is English's.
+const has = (tag: string) => Intl.DateTimeFormat.supportedLocalesOf(tag).length > 0;
+
 describe("word packs of names, templates and day periods (#444)", () => {
   const intl = base.with(localesAddon, formatAddon, localizedFormat);
   const tags = ["th", "fi", "en-au", "mr", "es", "es-mx", "es-cl", "rw"];
@@ -1319,9 +1322,6 @@ describe("word packs of names, templates and day periods (#444)", () => {
   afterEach(() => {
     for (const tag of tags) delete locales[tag];
   });
-
-  // NOTE: Chromium builds ship without the data of some locales (Kinyarwanda's), their text is English's.
-  const has = (tag: string) => Intl.DateTimeFormat.supportedLocalesOf(tag).length > 0;
 
   // cspell:disable
   for (const [tag, date, token, text] of [

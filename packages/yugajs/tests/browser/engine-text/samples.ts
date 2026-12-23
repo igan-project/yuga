@@ -51,6 +51,9 @@ export const locales: string[] = [
       ...Object.keys(import.meta.glob("../../../src/range/*.ts")),
     ]
       .map((path) => /([^/]+)\.ts$/.exec(path)![1]!)
+      // NOTE: Chromium has no data of `yo-BJ` (it writes the date as English's, with Yoruba's names), its
+      // pack is tested in the unit tests.
+      .filter((tag) => tag !== "yo-BJ")
       .concat([
         "en-US",
         "de-DE",
