@@ -90,6 +90,8 @@
     "mutation": "stryker run",
     "mutation:static": "stryker run stryker.static.config.mjs",
     "test:nightly": "vitest run --config vitest.nightly.config.ts",
+    "test:engines": "vitest run --config vitest.engines.config.ts",
+    "engine-text:update": "ENGINE_TEXT_UPDATE=1 vitest run --config vitest.engines.config.ts --project \"engines (node)\" tests/browser/engine-text/update.test.ts",
     "test:edge-cases": "FC_STATS=1 vitest run --project=unit tests/unit/recurrence.test.ts tests/unit/duration-format.test.ts -t \"edge cases\"",
     "test:watch": "vitest watch --project=unit --project=bundle",
     "test:ui": "vitest --ui --project=unit --project=bundle",

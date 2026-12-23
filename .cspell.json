@@ -23,6 +23,7 @@
     "**/test-results",
     "packages/yugajs/src/range",
     "packages/yugajs/src/recurrence",
-    "packages/yugajs/src/duration"
+    "packages/yugajs/src/duration",
+    "packages/yugajs/tests/browser/engine-text/fixtures"
   ]
 }

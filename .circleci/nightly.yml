@@ -29,6 +29,12 @@ executors:
     docker:
       - image: mcr.microsoft.com/playwright:v1.66.1-noble
     resource_class: large
+  # NOTE: macOS for the one job that runs WebKit on Apple's ICU (Safari's locale data), the Linux
+  # image's WebKit has other data. The smallest Apple silicon class, a copy of `ci.yml`'s.
+  macos:
+    macos:
+      xcode: "27.3"
+    resource_class: m4pro.medium
 
 commands:
   install:
@@ -108,6 +114,89 @@ jobs:
           # NOTE: `issues.ts` looks for `test-results/*.json` among the artifacts.
           destination: test-results
 
+  # NOTE: The engine comparison (`vitest.engines.config.ts`, `tests/browser/engine-text/`): every
+  # text-producing API in every locale, in one browser, against CLDR's text (fixtures written by
+  # Node.js). Differences not fixed yet are listed in `known-differences.ts`, any other fails the job.
+  # One job per browser, the order is the night's (the tests set up their own state).
+  nightly-engines:
+    executor: playwright
+    parameters:
+      browser:
+        type: enum
+        enum: [chromium, firefox, webkit]
+    steps:
+      - checkout
+      - run:
+          name: Install PNPM 📦
+          command: npm install -g "$(node -p 'require("./package.json").packageManager.split("+")[0]')"
+      - run:
+          name: Install Packages 📦
+          command: pnpm install --frozen-lockfile
+      - run:
+          name: Install Browsers 🌐
+          working_directory: packages/yugajs
+          command: pnpm exec playwright install << parameters.browser >>
+      - run:
+          name: Compare Engine Text (<< parameters.browser >>) 🔤
+          working_directory: packages/yugajs
+          command: |
+            seed="$(date -u +%Y%m%d)"
+            replay="pnpm vitest run --config vitest.engines.config.ts --project='engines (<< parameters.browser >>)' --sequence.shuffle.tests --sequence.seed=$seed"
+            echo "Replay: $replay"
+            mkdir -p test-results
+            printf '{"night":"%s","seed":%s,"replay":"%s","projects":{}}\n' "$(date -u +%F)" "$seed" "$replay" \
+              > test-results/engines-<< parameters.browser >>.json
+            FLAKINESS_TITLE="nightly engines (<< parameters.browser >>)" FLAKY_JUNIT_FILE=test-results/engines-<< parameters.browser >>-flaky.xml \
+              pnpm vitest run --config vitest.engines.config.ts --project="engines (<< parameters.browser >>)" \
+              --sequence.shuffle.tests --sequence.seed="$seed" --retry=2 \
+              --reporter=default --reporter=../../.circleci/junit.ts --outputFile.junit=test-results/engines-<< parameters.browser >>.xml \
+              --reporter=./tests/shared/unique-names.ts --reporter=../../.circleci/flakiness.ts
+      - store_test_results:
+          path: packages/yugajs/test-results
+      - store_artifacts:
+          path: packages/yugajs/test-results
+          # NOTE: `issues.ts` looks for `test-results/*.json` among the artifacts.
+          destination: test-results
+
+  # NOTE: The same comparison in macOS WebKit (Apple's ICU, the data of Safari): CI's macOS has had
+  # data a developer's Mac didn't. Its steps are `ci.yml`'s `test-browser-webkit-macos`.
+  nightly-engines-macos:
+    executor: macos
+    steps:
+      - checkout
+      - node/install:
+          install-yarn: false
+          node-version: "26.15.1"
+      - run:
+          name: Install PNPM 📦
+          command: npm install -g "$(node -p 'require("./package.json").packageManager.split("+")[0]')"
+      - run:
+          name: Install Packages 📦
+          command: pnpm install --frozen-lockfile
+      - run:
+          name: Install WebKit 🌐
+          working_directory: packages/yugajs
+          command: pnpm exec playwright install webkit
+      - run:
+          name: Compare Engine Text (webkit, macOS) 🔤
+          working_directory: packages/yugajs
+          command: |
+            seed="$(date -u +%Y%m%d)"
+            replay="pnpm vitest run --config vitest.engines.config.ts --project='engines (webkit)' --sequence.shuffle.tests --sequence.seed=$seed"
+            echo "Replay: $replay"
+            mkdir -p test-results
+            printf '{"night":"%s","seed":%s,"replay":"%s","projects":{}}\n' "$(date -u +%F)" "$seed" "$replay" \
+              > test-results/engines-webkit-macos.json
+            pnpm vitest run --config vitest.engines.config.ts --project="engines (webkit)" \
+              --sequence.shuffle.tests --sequence.seed="$seed" --retry=2 \
+              --reporter=default --reporter=../../.circleci/junit.ts --outputFile.junit=test-results/engines-webkit-macos.xml \
+              --reporter=./tests/shared/unique-names.ts
+      - store_test_results:
+          path: packages/yugajs/test-results
+      - store_artifacts:
+          path: packages/yugajs/test-results
+          destination: test-results
+
 workflows:
   nightly:
     jobs:
@@ -131,3 +220,9 @@ workflows:
                 - Antarctica/Troll
       - nightly-browser:
           context: flakiness
+      - nightly-engines:
+          context: flakiness
+          matrix:
+            parameters:
+              browser: [chromium, firefox, webkit]
+      - nightly-engines-macos

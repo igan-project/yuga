@@ -1,6 +1,7 @@
 {
   "$schema": "./node_modules/oxfmt/configuration_schema.json",
   "trailingComma": "es5",
+  "ignorePatterns": ["packages/yugajs/tests/browser/engine-text/fixtures"],
   "jsdoc": {
     "capitalizeDescriptions": true,
     "descriptionWithDot": true,
