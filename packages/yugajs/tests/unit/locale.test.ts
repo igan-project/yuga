@@ -160,7 +160,7 @@ describe("locale", () => {
     expect(french.locale("FR")).toBe(french);
     expect(french.locale("de")).not.toBe(french);
     expect(french.locale("de").locale()).toBe("de");
-    expect(french.locale("de").locale("fr")).not.toBe(french);
+    expect(french.locale("de").locale("fr")).toBe(french);
     expect(french.locale("en").locale()).toBe("en");
     expect(french.locale("en")("2024-05-15").format("dddd")).toBe("Wednesday");
     expect(french.locale("de")("2024-05-15").format("dddd")).toBe("Mittwoch");
@@ -171,6 +171,8 @@ describe("locale", () => {
     expect(yuga.locale("fr")).toBe(yuga.locale("fr"));
     expect(yuga.locale("fr")).toBe(yuga.locale("FR"));
     expect(yuga.locale("fr")).not.toBe(yuga.locale("de"));
+    expect(yuga.locale("fr").locale("en")).toBe(yuga);
+    expect(yuga.locale("fr").tz.default("UTC")).toBe(yuga.tz.default("UTC").locale("fr"));
     expect(typeof yuga.locale("")).toBe("function");
     expect(yuga.locale("")).toBe(yuga);
     expect(yuga.tz.default("Asia/Tokyo")).toBe(yuga.tz.default("Asia/Tokyo"));

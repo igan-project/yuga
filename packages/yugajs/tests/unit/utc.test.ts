@@ -222,6 +222,7 @@ describe("UTC and time zones", () => {
     it("should reset to the system's with null", () => {
       const reset = yuga.tz.default("Asia/Tokyo").tz.default(null);
 
+      expect(reset).toBe(yuga);
       expect(reset.tz.default()).toBeNull();
       expect(reset("2024-05-15 10:00").format()).toBe(systemFormat("2024-05-15T10:00"));
       expect(reset(0).$z).toBeUndefined();

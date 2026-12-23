@@ -1,6 +1,6 @@
 import { bounds } from "@/addons/bounds/index.js";
 import { iso } from "@/addons/iso/index.js";
-import { yuga } from "@/index.js";
+import { defineAddon, yuga } from "@/index.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 /**
@@ -8,9 +8,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
  * while the core's `parse` and `zone` are in place, they must still reach a wrapped one. The string
  * hooks (`zoneOf`) never see them, so an addon that sets one (`iso`) keeps the fast path.
  */
-// NOTE: A factory of its own with the system time zone: factories are immutable, so one made by
-// `tz.default` (never the same twice) is the one a test can put its hooks on.
-const own = () => yuga.tz.default("UTC").tz.default(null);
+// NOTE: A factory of its own: `with(addon)` is cached and `tz.default` is memoized, so a factory a
+// test can put its hooks on is one made with an addon no other call has.
+const own = () => yuga.with(defineAddon<undefined>(() => {}));
 
 describe("creating from a number, a Date or nothing", () => {
   const { parse, zone } = yuga.$;

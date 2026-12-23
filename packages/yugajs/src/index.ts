@@ -701,7 +701,7 @@ const make = (
   const fork = (
     installs: (readonly [Addon<never>, unknown])[],
     patch?: Patch,
-    family?: Map<string, yuga.Factory>
+    group?: Map<string, yuga.Factory>
   ): yuga.Factory => {
     // NOTE: Every factory is a subclass of core's own class with its list installed again, the
     // parent's then the new ones, so the prototype chain stays 2 deep and nothing wraps twice. An addon
@@ -727,7 +727,7 @@ const make = (
 
     Object.setPrototypeOf(Child, Yuga);
     Object.setPrototypeOf(Child.prototype, Yuga.prototype);
-    const child = make(Child, Class, patch, family);
+    const child = make(Child, Class, patch, group);
 
     Child.a = installs;
 
