@@ -808,11 +808,11 @@ export const wallOfMatch = (
  */
 export const stringObjectValue = (value: unknown): string | null => {
   if (typeof value !== "object" || value === null) return null;
-  // NOTE: perf, a `Date` and an instance are most of the objects given, and the `valueOf` of
-  // another brand throws, which costs about 3 µs. Neither is a `String` object (unless one changes
-  // its own prototype to theirs).
   try {
-    if (Object.getPrototypeOf(value) === Date.prototype || isYuga(value)) return null;
+    // NOTE: perf, a throw costs ~3 µs and almost every object (an instance, a `Date`, a Temporal
+    // value) isn't a `String`. Every `String` object has its own `length` and is never an array,
+    // what lacks one is left out before `valueOf` can throw for it.
+    if (!Object.hasOwn(value, "length") || Array.isArray(value)) return null;
 
     // NOTE: `never`, the brand check is the point: `valueOf` throws for what isn't a `String`.
     return String.prototype.valueOf.call(<never>value);

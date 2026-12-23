@@ -401,6 +401,10 @@ describe("Plain inputs", () => {
         make: () => Object.create(null, { [Symbol.toStringTag]: { value: "String" } }),
       },
       {
+        name: "an object with its own length that is not a String",
+        make: () => Object.create(String.prototype, { length: { value: 3 } }),
+      },
+      {
         name: "an object tagged as a String whose toString throws",
         make: () => ({
           [Symbol.toStringTag]: "String",
@@ -416,6 +420,18 @@ describe("Plain inputs", () => {
       // NOTE: `inputs` reads an object as fields, whether it is a date is its call, not a throw.
       expect(() => base.with(inputs)(make() as never)).not.toThrow();
     });
+
+    // NOTE: A shift wraps at 32, the lengths 42, 48, 51 and 55 look like the shapes' 10, 16, 19 and 23.
+    it.each([42, 48, 51, 55].flatMap((length) => ["", "Z"].map((end) => [length, end] as const)))(
+      "should read a string of %i characters with a tail after a date as invalid (%j)",
+      (length, end) => {
+        const text =
+          "2020-01-01T10:20:30.123".slice(0, length - 32).padEnd(length - end.length, "x") + end;
+
+        expect(base(text).isValid()).toBe(false);
+        expect(base.utc(text).isValid()).toBe(false);
+      }
+    );
 
     it.each(["May 15, 2024", "2024-05-15T10:20:30", "2024-05-15T10:20:30+02:00", "garbage"])(
       "should read a String object as its string %s, hooks included",
