@@ -25,13 +25,6 @@ const yuga = core.with(
   recurrence
 );
 
-/**
- * `Intl`'s thin and narrow no-break spaces as plain ones: Node.js's newer CLDR writes them where
- * the browsers' ICU has a plain space (the range tests of `tests/unit/interval.test.ts` do the
- * same).
- */
-export const spaces = (text: string): string => text.replaceAll(/[\u2009\u202f\u00a0]/g, " ");
-
 export const apis = [
   "format",
   "relative-time",
