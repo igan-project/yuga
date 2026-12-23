@@ -515,14 +515,14 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
         // NOTE: A locale that has all of the packs is left as it is.
         if (done && list.every((pack) => done.has(pack))) continue;
 
-        const missing = Object.fromEntries(
-          Object.entries(Object.assign({}, ...list)).filter(
+        const missing: yuga.WordsPack = Object.fromEntries(
+          Object.entries<yuga.WordsPack[keyof yuga.WordsPack]>(Object.assign({}, ...list)).filter(
             ([part]) => !own || pristine.has(own) || !Object.hasOwn(own, part)
           )
         );
 
         if (Object.keys(missing).length) {
-          locale(resolve, key, <yuga.Locale>missing);
+          locale(resolve, key, <yuga.Locale>(<object>missing));
 
           const packed = resolve(key.toLowerCase())?.[1];
 
