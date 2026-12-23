@@ -530,7 +530,10 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
       setPrototypeOf: () => false,
     });
 
-    Object.defineProperties(factory, { locales: { value: view }, Ls: { value: view } });
+    Object.defineProperties(factory, {
+      locales: { value: view, enumerable: true },
+      Ls: { value: view, enumerable: true },
+    });
     factory.en = en;
   }
 );
