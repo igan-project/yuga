@@ -39,17 +39,19 @@ const names: {
 
 /**
  * The formatters (the names, the fields of a date, a locale's own calendar) and the number formats
- * of the numbers, by their locale, zone and calendar: at most 1000 formatters, a number format is
- * one of a locale's numbering system and width.
+ * of the numbers, by their locale, zone and calendar: at most 1000, a number format is one of a
+ * locale's numbering system and width.
  */
-const forms = new Map<string, Intl.DateTimeFormat>();
-const counts = new Map<string, Intl.NumberFormat>();
+const forms = new Map<string, Intl.DateTimeFormat | Intl.NumberFormat>();
 
 /**
  * The formatter of a key, made by `make` the first time.
  */
-const formatter = (key: string, make: () => Intl.DateTimeFormat): Intl.DateTimeFormat => {
-  let own = forms.get(key);
+const formatter = <Format extends Intl.DateTimeFormat | Intl.NumberFormat>(
+  key: string,
+  make: () => Format
+): Format => {
+  let own = <Format | undefined>forms.get(key);
 
   if (!own) {
     own = make();
@@ -99,21 +101,17 @@ const text = (
   const [field, digits, hours] = numbers[token] ?? [];
 
   if (field) {
-    const key = `${resolved.locale} ${system} ${digits}`;
-    let own = counts.get(key);
-
-    if (!own) {
-      own = new Intl.NumberFormat(resolved.locale, {
-        numberingSystem: system,
-        minimumIntegerDigits: digits,
-        useGrouping: false,
-      });
-      counts.set(key, own);
-    }
-
     const value = +parts(resolved.timeZone, calendar, date)[field]!;
 
-    return own.format(
+    return formatter(
+      `${resolved.locale} ${system} ${digits}`,
+      () =>
+        new Intl.NumberFormat(resolved.locale, {
+          numberingSystem: system,
+          minimumIntegerDigits: digits,
+          useGrouping: false,
+        })
+    ).format(
       hours === 12 ? value % 12 || 12 : field === "year" && digits === 2 ? value % 100 : value
     );
   }
@@ -140,33 +138,34 @@ const text = (
 };
 
 /**
- * Where the dates of a range differ the most: year `y`, month `M`, day `d`, `a` (am against pm),
- * hour `h`, minute `m`, `s` when the same minute.
+ * Where the dates of a range differ the most, as the place of its pattern in a pack's (`y1M3d1`'s
+ * value): year 0, month 1, day 2, `a` (am against pm) 3, hour 4, minute 5, and 6 when the same
+ * minute.
  */
-const difference = (timeZone: string, calendar: string, start: number, end: number) => {
+const difference = (timeZone: string, calendar: string, start: number, end: number): number => {
   const first = parts(timeZone, calendar, start);
   const last = parts(timeZone, calendar, end);
   const differs = (field: string) => first[field] !== last[field];
 
-  const levels: [string, boolean][] = [
-    ["y", differs("year")],
-    ["M", differs("month")],
-    ["d", differs("day")],
-    ["a", +first["hour"]! < 12 !== +last["hour"]! < 12],
-    ["h", differs("hour")],
-    ["m", differs("minute")],
-  ];
-
-  return levels.find(([, differing]) => differing)?.[0] ?? "s";
+  return [
+    differs("year"),
+    differs("month"),
+    differs("day"),
+    +first["hour"]! < 12 !== +last["hour"]! < 12,
+    differs("hour"),
+    differs("minute"),
+    true,
+  ].indexOf(true);
 };
 
 /**
- * The key of a pattern in a pack, the fields of the options (a letter and the width of the option:
- * `E4` is a long weekday, `h1` a numeric hour, `j` the locale's own 12 or 24 hours) or the styles
- * (`.Ms` is a `medium` date and a `short` time), and where the dates differ the most: `y1M3d1:M` is
- * the fields `year`, `month: "short"` and `day` with the month differing. The width isn't the
- * engine's resolved one (`Intl` rounds `short` to `long`). Nothing for options a pattern doesn't
- * know (a time zone name, an era) or a calendar that isn't the locale's own.
+ * The key of the patterns in a pack, the fields of the options (a letter and the width of the
+ * option: `E4` is a long weekday, `h1` a numeric hour, `j` the locale's own 12 or 24 hours) or the
+ * styles (`.Ms` is a `medium` date and a `short` time): `y1M3d1` is the fields `year`, `month:
+ * "short"` and `day`. Its value has the pattern for each place the dates differ the most between
+ * `|`, the empty ones last are left out. The width isn't the engine's resolved one (`Intl` rounds
+ * `short` to `long`). Nothing for options a pattern doesn't know (a time zone name, an era) or a
+ * calendar that isn't the locale's own.
  */
 const keyOf = (
   resolved: Intl.ResolvedDateTimeFormatOptions,
@@ -246,11 +245,15 @@ export const patternText = (
 ): string | undefined => {
   const resolved = format.resolvedOptions();
   const style = keyOf(resolved, options);
-  const pattern =
-    style &&
-    patterns[
-      `${style}:${difference(resolved.timeZone, patterns["c"] ?? resolved.calendar, start, end)}`
-    ];
+  if (!style) return;
+
+  const choices = (patterns[style] ?? "").split("|");
+  let place = difference(resolved.timeZone, patterns["c"] ?? resolved.calendar, start, end);
+
+  // NOTE: `~` is the pattern before it.
+  while (choices[place] === "~") place--;
+
+  const pattern = choices[place];
 
   if (!pattern) return;
 
