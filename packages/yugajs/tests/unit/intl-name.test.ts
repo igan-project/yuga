@@ -191,12 +191,18 @@ describe("intlName in an older ICU", () => {
   });
 
   it("should not hold more than a few hundred names", () => {
-    inOlder(engine, () => {
+    const known = ["en", "en-150"];
+
+    inOlder(known, () => {
       expect(intlName("en-PL")).toBe("en-150");
-      // NOTE: Names with an ancestor to find, `en-PL` is forgotten once 512 were resolved.
+
+      // NOTE: The engine changes under the cache, which still answers until it is full.
+      known.splice(1, 1, "en-001");
+
+      expect(intlName("en-PL")).toBe("en-150");
+
       for (let index = 0; index < 600; index++) intlName(`en-PL-x-${index.toString(36)}`);
-    });
-    inOlder(["en", "en-001"], () => {
+
       expect(intlName("en-PL")).toBe("en-001");
     });
   });
