@@ -52,13 +52,16 @@ export const locale = (
 
   if (typeof preset === "string") {
     const key = preset.toLowerCase();
+
+    // NOTE: perf, a registered name is the common call: it's already there, nothing to store and no
+    // pair to make.
+    if (object == null && locales[key]) return key;
+
     // NOTE: A locale object is registered under the name as given (`"en-u-ca-hebrew"` isn't
-    // `"en"`), a registered name is found as it is.
+    // `"en"`).
     const found: [string, yuga.Locale] | undefined = isLocale(object)
       ? [key, object]
-      : object == null && locales[key]
-        ? [key, locales[key]]
-        : resolve(key, object);
+      : resolve(key, object);
 
     if (found) locales[(name = found[0])] = found[1];
   } else if (isLocale(preset)) {

@@ -1,5 +1,5 @@
 {
-  "index": 5600,
+  "index": 5650,
   "addons/advanced-format": 610,
   "addons/augment": 570,
   "addons/bounds": 1200,
@@ -15,7 +15,7 @@
   "addons/duration": 5050,
   "addons/duration-format": 3150,
   "addons/format": 1150,
-  "addons/get": 230,
+  "addons/get": 310,
   "addons/inputs": 630,
   "addons/interval": 5700,
   "addons/is-between": 250,
