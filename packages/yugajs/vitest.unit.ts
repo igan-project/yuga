@@ -15,9 +15,8 @@ export const resolve = {
     // NOTE: Addons import `yugajs`, the source (not `dist`) and the same instance the
     // tests import through `@/`.
     { find: /^yugajs$/, replacement: fromRoot("src/index.ts") },
-    // NOTE: Addons import the helpers they share (`yugajs/helpers`) and the ones they depend on
+    // NOTE: Addons import the code they share (`yugajs/addons/shared`) and the addons they depend on
     // (`yugajs/addons/duration`).
-    { find: /^yugajs\/helpers$/, replacement: fromRoot("src/helpers/index.ts") },
     { find: /^yugajs\/addons$/, replacement: fromRoot("src/addons/index.ts") },
     {
       find: /^yugajs\/addons\/(.+)$/,

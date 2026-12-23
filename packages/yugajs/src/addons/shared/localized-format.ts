@@ -1,5 +1,5 @@
 import type { yuga } from "yugajs";
-import { intlName } from "../addons/locales/intl-name.js";
+import { intlName } from "../locales/intl-name.js";
 
 type Formats = Record<string, string>;
 
@@ -192,7 +192,7 @@ const resolved = new WeakMap<yuga.Locale, Formats>();
  *
  * ```ts
  * import { yuga } from "yugajs";
- * import { templateFor } from "yugajs/helpers";
+ * import { templateFor } from "yugajs/addons/shared";
  *
  * templateFor(yuga.en, "LT"); // "h:mm A"
  * templateFor(yuga.en, "ll"); // "MMM D, YYYY"

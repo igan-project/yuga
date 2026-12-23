@@ -1,8 +1,8 @@
 import { type yuga as yugaType } from "yugajs";
 import { intlName } from "../locales/intl-name.js";
 import { en, locales } from "../locales/registry.js";
-import { templateFor } from "../../helpers/localized-format.js";
-import { unitWords } from "../../helpers/relative-words.js";
+import { templateFor } from "../shared/localized-format.js";
+import { unitWords } from "../shared/relative-words.js";
 import { type Calendar } from "./calendar.js";
 
 const words: yugaType.RecurrenceWords = {

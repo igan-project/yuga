@@ -26,11 +26,12 @@ const yuga = base.with(
 
 /**
  * Pins the helpers addons duplicate rather than import (see the helper policy in
- * `src/helpers/index.ts`): every copy of the leap-year test and of Hinnant's day numbers gives the
- * same as the others, and as Temporal, and the regex of the `-u` extension of core's `locale` and
- * of chronology's the same calendar as `Intl.Locale`. `weekYear` is shared (`yugajs/helpers`), the
- * tests of its year of a week are a regression test that `gggg` and `GGGG` of advanced-format agree
- * with `weekYear()` and `isoWeekYear()` of weeks, and with Temporal.
+ * `src/addons/shared/index.ts`): every copy of the leap-year test and of Hinnant's day numbers
+ * gives the same as the others, and as Temporal, and the regex of the `-u` extension of core's
+ * `locale` and of chronology's the same calendar as `Intl.Locale`. `weekYear` is shared
+ * (`yugajs/addons/shared`), the tests of its year of a week are a regression test that `gggg` and
+ * `GGGG` of advanced-format agree with `weekYear()` and `isoWeekYear()` of weeks, and with
+ * Temporal.
  */
 
 /**

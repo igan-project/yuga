@@ -7,7 +7,7 @@ import {
   type RelativeTimeConfig,
   type RelativeTimeOptions,
   type RelativeTimeStrings,
-} from "../../helpers/relative-words.js";
+} from "../shared/relative-words.js";
 
 export type {
   RelativeTimeConfig,
@@ -17,7 +17,7 @@ export type {
   RelativeTimeStrings,
   RelativeTimeThreshold,
   RelativeTimeWrapper,
-} from "../../helpers/relative-words.js";
+} from "../shared/relative-words.js";
 
 declare module "yugajs" {
   export namespace yuga {

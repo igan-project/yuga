@@ -2,7 +2,7 @@ import { defineAddon, type yuga as yugaType, type Addon } from "yugajs";
 import { diff } from "yugajs/addons/diff";
 import { format as formatAddon } from "yugajs/addons/format";
 import { setters } from "yugajs/addons/setters";
-import { weekOfYear } from "../../helpers/week-year.js";
+import { weekOfYear } from "../shared/week-year.js";
 import type { Writable } from "../../internal.js";
 import { dayOf, isoOf } from "./days.js";
 

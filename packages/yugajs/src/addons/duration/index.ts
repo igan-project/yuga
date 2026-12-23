@@ -7,7 +7,7 @@ import {
   wordsOptions,
   unitWords,
   type RelativeTimeNumeric,
-} from "../../helpers/relative-words.js";
+} from "../shared/relative-words.js";
 
 declare module "yugajs" {
   export namespace yuga {

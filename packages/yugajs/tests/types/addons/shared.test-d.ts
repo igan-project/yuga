@@ -10,9 +10,9 @@ import {
   weekYear,
   type RelativeTimeConfig,
   type RelativeTimeNumeric,
-} from "yugajs/helpers";
+} from "yugajs/addons/shared";
 
-// NOTE: The helpers need no addon: their types come from `yugajs/helpers` alone.
+// NOTE: The helpers need no addon: their types come from `yugajs/addons/shared` alone.
 const config: RelativeTimeConfig = { numeric: "auto" };
 const numeric: RelativeTimeNumeric = "never";
 

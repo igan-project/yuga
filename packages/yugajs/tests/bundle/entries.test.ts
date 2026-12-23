@@ -680,10 +680,11 @@ describe("Addons that read other addons", () => {
   });
 });
 
-describe("Helpers", () => {
-  it("should be the ones addons share, with the words they write", async () => {
+describe("Shared", () => {
+  it("should be the code addons share, with the words they write", async () => {
+    tested.add("shared");
     const helpers = <Record<string, (...args: never[]) => unknown>>(
-      await import(/* @vite-ignore */ "yugajs/helpers")
+      await import(/* @vite-ignore */ "yugajs/addons/shared")
     );
 
     expect(Object.keys(helpers).toSorted()).toEqual([
@@ -708,12 +709,7 @@ describe("Loading", () => {
   // app's import would: a native module's exports are values, the module runner's are getters that
   // would add their cost to every call between the bundle's files in the benchmarks.
   it("should load every entry in Node.js, outside of Vitest's module runner", async () => {
-    const entries = [
-      "yugajs",
-      "yugajs/addons",
-      "yugajs/helpers",
-      ...addons.map((name) => `yugajs/addons/${name}`),
-    ];
+    const entries = ["yugajs", "yugajs/addons", ...addons.map((name) => `yugajs/addons/${name}`)];
 
     const modules = await Promise.all(
       entries.map(async (entry) => <Module>await import(/* @vite-ignore */ entry))

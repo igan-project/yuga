@@ -1,5 +1,5 @@
 import type { yuga } from "yugajs";
-import { en, locales } from "../addons/locales/registry.js";
+import { en, locales } from "../locales/registry.js";
 import { cache, dayWord, intlNameOf, rtfOf } from "./rtf.js";
 
 /**

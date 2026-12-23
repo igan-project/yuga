@@ -42,7 +42,8 @@ export const distFiles = (pattern = "dist/**/*") => globSync(pattern, { cwd: roo
 export const distScripts = () => distFiles("dist/**/*.js");
 
 /**
- * What a file of the build imports, its specifiers (`yugajs`, `yugajs/helpers`, `./chunk.js`).
+ * What a file of the build imports, its specifiers (`yugajs`, `yugajs/addons/shared`,
+ * `./chunk.js`).
  */
 export const importsOf = (file: string, base = root) =>
   [
@@ -78,12 +79,12 @@ export const closureOf = (file: string, base = root): string[] => {
 };
 
 /**
- * The entries that apps import: core, `dist/addons/*` and `dist/helpers`. Not
+ * The entries that apps import: core, and `dist/addons/*` (`shared` too). Not
  * `dist/addons/index.js`, the one entry of every addon, which holds no code of its own.
  */
 export const entryScripts = () =>
   distScripts().filter(
-    (file) => file === "dist/index.js" || /^dist\/(addons\/[^/]+|helpers)\/index\.js$/.test(file)
+    (file) => file === "dist/index.js" || /^dist\/addons\/[^/]+\/index\.js$/.test(file)
   );
 
 /**

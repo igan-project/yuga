@@ -4,7 +4,7 @@ import { get } from "yugajs/addons/get";
 import { inputs } from "yugajs/addons/inputs";
 import { setters } from "yugajs/addons/setters";
 import { weeks } from "yugajs/addons/weeks";
-import { weekYear } from "yugajs/helpers";
+import { weekYear } from "yugajs/addons/shared";
 
 const factory = yuga.with(weeks);
 

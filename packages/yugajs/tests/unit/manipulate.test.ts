@@ -4,7 +4,7 @@ import { bounds } from "@/addons/bounds/index.js";
 import { format } from "@/addons/format/index.js";
 import { locales } from "@/addons/locales/index.js";
 import { yuga as base } from "@/index.js";
-import { boundsOf } from "@/bounds.js";
+import { boundsOf } from "@/addons/bounds/bounds.js";
 import dayjs from "dayjs";
 import moment from "moment";
 import utc from "dayjs/plugin/utc.js";

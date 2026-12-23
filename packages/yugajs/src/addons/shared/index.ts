@@ -10,9 +10,9 @@
 //   ISO dates (weeks, business days, day counts, the Buddhist Era) reads `isoWallOf`, not `y`, `M` and `D`. What
 //   differs by calendar is a hook on `yuga.$.calendar` read when called (`dayOfYear`, `inLeapYear`),
 //   not a wrapper, so the order addons are installed in never matters.
-// - What addons share lives here, in `src/helpers`, which addons import by the path of the module
-//   (`../../helpers/week-year.js`, so a build shares one chunk and an unbundled import loads only
-//   what it needs), and `yugajs/helpers` is public API for addons of your own: a helper that owns shared state or behavior that must not
+// - What addons share lives here, in `src/addons/shared`, which addons import by the path of the module
+//   (`../shared/week-year.js`, so a build shares one chunk and an unbundled import loads only
+//   what it needs), and `yugajs/addons/shared` is public API for addons of your own: a helper that owns shared state or behavior that must not
 //   fork (`templateFor`, `rtfOf`, `intlNameOf`, `relativeWords`), or one the copies of which would
 //   drift (`weekYear`). An addon imports another addon only when it depends on it (`duration` for
 //   `duration-format`, `interval` and `precise-diff`).

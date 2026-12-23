@@ -1,4 +1,4 @@
-import type { yuga } from "./index.js";
+import type { yuga } from "../../index.js";
 import {
   calendarOf,
   daysInMonth,
@@ -17,7 +17,7 @@ import {
   systemWindowOf,
   type Wall,
   type Writable,
-} from "./internal.js";
+} from "../../internal.js";
 
 /**
  * The time of the day in milliseconds, from the fields.

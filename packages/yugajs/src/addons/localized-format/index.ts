@@ -1,7 +1,7 @@
 import { defineAddon, type yuga, type Addon } from "yugajs";
 import { format as formatAddon } from "yugajs/addons/format";
 
-import { templateFor } from "../../helpers/localized-format.js";
+import { templateFor } from "../shared/localized-format.js";
 
 declare module "yugajs" {
   export namespace yuga {

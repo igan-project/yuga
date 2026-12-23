@@ -9,7 +9,7 @@ import {
   type RelativeTimeWrapper,
 } from "yugajs/addons/relative-time";
 import { locales } from "yugajs/addons/locales";
-import { relativeWords, rtfOf, unitWords } from "yugajs/helpers";
+import { relativeWords, rtfOf, unitWords } from "yugajs/addons/shared";
 
 const formatter: RelativeTimeFormatter = (number, withoutSuffix, key, isFuture) =>
   `${number} ${key}${withoutSuffix ? "" : isFuture ? " ahead" : " back"}`;

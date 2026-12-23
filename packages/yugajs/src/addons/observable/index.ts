@@ -8,7 +8,7 @@ import {
   toCallback,
   type Stop,
   type Subscriber,
-} from "../../observe.js";
+} from "./observe.js";
 
 // NOTE: The declaration RxJS and `symbol-observable` ship, type-only and compatible with theirs: it
 // makes `Symbol.observable` a known key without a project having either installed.

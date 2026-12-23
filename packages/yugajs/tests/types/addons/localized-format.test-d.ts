@@ -2,7 +2,7 @@ import { expectTypeOf, test } from "vitest";
 import { yuga } from "yugajs";
 import { locales } from "yugajs/addons/locales";
 import { localizedFormat } from "yugajs/addons/localized-format";
-import { templateFor } from "yugajs/helpers";
+import { templateFor } from "yugajs/addons/shared";
 
 const factory = yuga.with(localizedFormat);
 

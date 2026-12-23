@@ -1,7 +1,7 @@
 import { defineAddon, type yuga, type Addon } from "yugajs";
 import { format } from "yugajs/addons/format";
-import { templateFor } from "../../helpers/localized-format.js";
-import { dayWord, intlNameOf, rtfOf } from "../../helpers/rtf.js";
+import { templateFor } from "../shared/localized-format.js";
+import { dayWord, intlNameOf, rtfOf } from "../shared/rtf.js";
 
 declare module "yugajs" {
   export namespace yuga {

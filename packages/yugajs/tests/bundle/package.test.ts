@@ -37,7 +37,6 @@ const rangePacks = distFiles("dist/range/*.js").map((file) => file.slice(11, -3)
 const subpaths = [
   ".",
   "./addons",
-  "./helpers",
   ...addons.map((name) => `./addons/${name}`),
   ...packs.map((tag) => `./recurrence/${tag}`),
   ...durationPacks.map((tag) => `./duration/${tag}`),
@@ -138,7 +137,7 @@ describe("Package contents", () => {
 
 describe("Exports", () => {
   it("should resolve every addon of the source in `dist`", () => {
-    expect(addons).toHaveLength(44);
+    expect(addons).toHaveLength(45);
 
     for (const subpath of subpaths) {
       for (const condition of <const>["default", "types"]) {
