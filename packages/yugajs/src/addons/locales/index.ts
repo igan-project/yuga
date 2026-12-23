@@ -256,16 +256,10 @@ const dayPeriods: Record<string, string> = Object.fromEntries(
 // cspell:enable
 
 /**
- * The names a tag is looked up by in the tables of locales (lower case): its chain, which
- * `Intl.Locale` can't build for a custom name (its own then).
+ * The names a tag is looked up by in the tables of locales (lower case): its chain. For a tag
+ * `Intl` has built a format for, `Intl.Locale` accepts it too.
  */
-const chainOfTag = (tag: string): string[] => {
-  try {
-    return chainOf(tag).map((name) => name.toLowerCase());
-  } catch {
-    return [tag];
-  }
-};
+const chainOfTag = (tag: string): string[] => chainOf(tag).map((name) => name.toLowerCase());
 
 /**
  * The day periods of a tag that `dayPeriods` has: the first of its chain (the tag's own, then its
