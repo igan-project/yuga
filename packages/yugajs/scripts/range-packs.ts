@@ -8,14 +8,13 @@
 // ignores it):
 //
 //   pnpm range-packs:update              makes the packs from the cache
-//   pnpm range-packs:update --all        the same with the option sets `DROPPED_FAMILIES` leaves out
 //   pnpm range-packs:update --out <dir>  writes the files to a directory (no formatting)
 //
-// NOTE: Not yet byte for byte with the packs in `src/range` at the time of writing: those came from
-// earlier runs of this pipeline (they still have the four families in `DROPPED_FAMILIES`, in a
-// longer form, and no `bo` pack), a run now writes the leaner set (114 files) that the probes give,
-// which changes the thin spaces of ranges in about 50 locales. Check the engine comparison
-// (`pnpm test:engines`) and the size budgets before committing a regeneration.
+// NOTE: The generator is the only source of `src/range` (the packs), `src/addons/interval/packs.ts` (their
+// loaders) and `src/addons/interval/thin.ts` (where CLDR writes the dash between thin spaces): a run
+// from the cache leaves `git diff` of them empty, a change in them is made here and the files
+// are made again. The packs have every option set (`options.ts`) an engine writes another text for
+// than Node.js does, thin and no-break spaces of the dash included.
 //
 // Every `.ts` file of `src/range` is the generator's: the ones it makes are written, the others removed.
 //
@@ -41,7 +40,6 @@ import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { generate, type Patterns } from "./range-packs/generate.ts";
-import { DROPPED_FAMILIES } from "./range-packs/options.ts";
 import {
   cache,
   type Engine,
@@ -97,7 +95,7 @@ if (command === "probe") {
 } else if (command === "update") {
   const at = rest.indexOf("--out");
   const directory = at < 0 ? own : pathToFileURL(`${resolve(rest[at + 1]!)}/`);
-  const files = generate(
+  const { files, thin, loaders } = generate(
     {
       node: read<Probe>("node"),
       mac: read<Probe>("webkit-mac"),
@@ -105,22 +103,36 @@ if (command === "probe") {
       firefox: read<RawProbe>("firefox"),
       chromium: read<RawProbe>("chromium"),
     },
-    await load(),
-    rest.includes("--all") ? [] : DROPPED_FAMILIES
+    await load()
   );
 
   mkdirSync(directory, { recursive: true });
 
+  if (at < 0) {
+    writeFileSync(new URL("../src/addons/interval/thin.ts", import.meta.url), thin);
+    writeFileSync(new URL("../src/addons/interval/packs.ts", import.meta.url), loaders);
+  }
+
   for (const [file, text] of Object.entries(files)) writeFileSync(new URL(file, directory), text);
 
   if (at < 0)
-    execFileSync("pnpm", ["exec", "oxfmt", "packages/yugajs/src/range"], {
-      cwd: new URL("../../../", import.meta.url),
-      stdio: "inherit",
-    });
+    execFileSync(
+      "pnpm",
+      [
+        "exec",
+        "oxfmt",
+        "packages/yugajs/src/range",
+        "packages/yugajs/src/addons/interval/thin.ts",
+        "packages/yugajs/src/addons/interval/packs.ts",
+      ],
+      {
+        cwd: new URL("../../../", import.meta.url),
+        stdio: "inherit",
+      }
+    );
 
-  // NOTE: Every file of `src/range` is made here: a pack that is no longer needed (every style it
-  // had is dropped) is removed.
+  // NOTE: Every file of `src/range` is made here: a pack that is no longer needed (no engine writes another
+  // text than CLDR's) is removed.
   const stale =
     at < 0 ? readdirSync(directory).filter((file) => file.endsWith(".ts") && !(file in files)) : [];
 

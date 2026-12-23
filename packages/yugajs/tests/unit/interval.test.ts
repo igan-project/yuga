@@ -1235,6 +1235,8 @@ describe("Range packs", () => {
     ["es", "default", "sameMonth", "15–17 may 2024"],
     ["es", "t-short", "sameDayPm", "14:05–16:30"],
     ["es", "dt-full-short", "sameDayAm", "miércoles, 15 de mayo de 2024, 9:05–11:30"],
+    ["es-BR", "default", "sameMonth", "15 – 17 de may de 2024"],
+    ["es-CU", "default", "sameMonth", "15 – 17 de may de 2024"],
     ["es-419", "d-long", "sameMonth", "15–17 de mayo de 2024"],
     ["es-419", "dt-long-short", "sameYear", "15 de mayo de 2024 a las 10:00 a.m. – 3 de agosto de 2024 a las 12:00 p.m."],
     ["es-419", "dt-long-medium", "diffYear", "30 de diciembre de 2024 a las 10:00:00 a.m. – 2 de enero de 2025 a las 12:00:00 p.m."],
@@ -1316,6 +1318,8 @@ describe("Range packs", () => {
     ["pt", "d-full", "sameMonth", "quarta-feira, 15 de maio – sexta-feira, 17 de maio de 2024"],
     ["pt-AO", "d-long", "sameMonth", "15–17 de maio de 2024"],
     ["pt-AO", "ymdL", "sameMonth", "15–17 de maio de 2024"],
+    ["pt-CH", "d-full", "sameYear", "quarta-feira, 15 de maio – sábado, 3 de agosto de 2024"],
+    ["pt-MZ", "d-full", "sameYear", "quarta-feira, 15 de maio – sábado, 3 de agosto de 2024"],
     ["pt-PT", "d-long", "sameMonth", "15–17 de maio de 2024"],
     ["pt-PT", "ymdL", "sameMonth", "15–17 de maio de 2024"],
     ["ru", "default", "sameMonth", "15–17 мая 2024 г."],
@@ -1513,11 +1517,33 @@ describe("Range packs", () => {
       }
     );
 
+  // NOTE: Without a pack the engine's own text has the dash between the thin spaces CLDR writes
+  // (Chromium's, Firefox's and Safari's data has plain ones), by the tag, then the language with the
+  // region, then the language.
+  // cspell:disable
+  const thinned: [tag: string, style: string, pair: string, text: string][] = [
+    ["nl", "d-long", "sameYear", "15 mei\u2009–\u20093 augustus 2024"],
+    ["nl-NL", "d-long", "sameYear", "15 mei\u2009–\u20093 augustus 2024"],
+    ["de-AT", "d-full", "sameYear", "Mittwoch, 15. Mai\u2009–\u2009Samstag, 3. August 2024"],
+    ["fr-CH", "d-long", "sameYear", "15 mai\u2009–\u20093 août 2024"],
+    ["en-GB", "d-long", "sameYear", "15 May\u2009–\u20093 August 2024"],
+  ];
+  // cspell:enable
+
+  for (const [tag, style, pair, text] of thinned)
+    it(`should write ${tag}'s ${style} range of ${pair} with CLDR's thin spaces without a pack`, () => {
+      const [start, end] = pairs[pair]!;
+
+      expect(
+        yuga.interval(yuga.utc(start), yuga.utc(end)).locale(tag).formatRange(styles[style])
+      ).toBe(text);
+    });
+
   it("should have a pack of patterns for every language it lists", async () => {
     const loaders = (await import("@/addons/interval/packs.js")).default;
     const tags = Object.keys(loaders);
 
-    expect(tags).toHaveLength(117);
+    expect(tags).toHaveLength(149);
 
     const packs = await Promise.all(
       tags.map(async (tag) => [tag, (<yugaType.RangePack>(await loaders[tag]!()).default).range])

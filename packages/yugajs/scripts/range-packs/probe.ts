@@ -10,7 +10,7 @@ import { options, pairs, periodOptions, tagOf, tags } from "./options.ts";
 /**
  * A part of a range: its type, its text and which of the dates it is from.
  */
-export type Part = [type: string, value: string, source: string];
+type Part = [type: string, value: string, source: string];
 
 /**
  * The text of every range, by `locale|options|pair`: the text and its parts.
