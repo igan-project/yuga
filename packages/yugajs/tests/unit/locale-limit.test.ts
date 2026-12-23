@@ -31,6 +31,11 @@ describe("the limit of locales built out of Intl", { shuffle: false }, () => {
   let logged: unknown[] = [];
   // NOTE: The refusal that logs is the first one of the file's first tests.
   const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  // NOTE: Only the warning of the limit: the development probe of a tag with packs may still be running.
+  const limitWarnings = () =>
+    warn.mock.calls
+      .map(([message]) => message)
+      .filter((message) => String(message).includes("512 locales"));
 
   afterAll(() => warn.mockRestore());
 
@@ -54,7 +59,7 @@ describe("the limit of locales built out of Intl", { shuffle: false }, () => {
       // oxlint-disable-next-line no-await-in-loop -- in order, the first refused is the one warned.
       await fresh.locale(`en-x-u${index}`);
 
-    return warn.mock.calls.map(([message]) => message);
+    return limitWarnings();
   };
 
   it.runIf(node)("should stay silent below the limit", async () => {
@@ -121,7 +126,7 @@ describe("the limit of locales built out of Intl", { shuffle: false }, () => {
     expect(yuga.locales["en-x-u509"]?.name).toBe("en-x-u509");
     expect(yuga.locales["en-x-u510"]).toBeUndefined();
 
-    logged = warn.mock.calls.map(([message]) => message);
+    logged = limitWarnings();
   });
 
   it.runIf(node)("should have warned once, for the first tag refused", () => {
@@ -133,7 +138,7 @@ describe("the limit of locales built out of Intl", { shuffle: false }, () => {
   it("should treat a tag past the limit the same as an invalid one", async () => {
     expect(await resolved("es")).toBeNull();
     // NOTE: Not again (the mocks are cleared between tests).
-    expect(warn).not.toHaveBeenCalled();
+    expect(limitWarnings()).toEqual([]);
     expect(await resolved("en_US")).toBeNull();
 
     // NOTE: The factory's locale is kept, and so is an instance's.

@@ -196,6 +196,13 @@ describe("augment", () => {
   // NOTE: Made before each test: other tests restore every mock, which would undo a spy made once.
   let warn: MockInstance<typeof console.warn>;
 
+  // NOTE: The warnings of augment: the development probe of an earlier test's locale may still be
+  // running, its message is not augment's.
+  const augmentWarnings = () =>
+    warn.mock.calls
+      .map(([message]) => String(message))
+      .filter((message) => !message.includes("aren't loaded in this factory"));
+
   beforeEach(() => {
     warn = vi.spyOn(console, "warn").mockImplementation(() => {});
   });
@@ -364,7 +371,7 @@ describe("augment", () => {
     const { yuga: root } = await freshAugment();
 
     root.augment({ silent: () => {} }, { quiet: true });
-    expect(warn).not.toHaveBeenCalled();
+    expect(augmentWarnings()).toEqual([]);
     root.augment({ first: () => {} });
     root.augment({ second: () => {} });
     root.with().augment({ second: () => {} });
@@ -384,7 +391,7 @@ describe("augment", () => {
     vi.unstubAllEnvs();
     vi.stubGlobal("process", undefined);
     expect(() => root.augment({ "fn-12": () => {} })).not.toThrow();
-    expect(warn).not.toHaveBeenCalled();
+    expect(augmentWarnings()).toEqual([]);
   });
 
   it.runIf(node)("does nothing for an addon, or for what isn't a function", async () => {
@@ -400,7 +407,7 @@ describe("augment", () => {
     root.augment({ "fn-15": <never>null, "fn-16": <never>1 }, { quiet: true });
     expect(ran).toEqual([]);
     expect("isLeapYear" in root("2024-05-15")).toBe(false);
-    expect(warn).not.toHaveBeenCalled();
+    expect(augmentWarnings()).toEqual([]);
     expect(root.with(leap)("2024-05-15").isLeapYear()).toBe(true);
   });
 });
