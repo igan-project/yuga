@@ -3,7 +3,7 @@
 // `src/addons/interval/range.ts`, and for each locale the patterns and names where an engine writes
 // something else. The text of Firefox, Chromium and both WebKits is made the text of Node.js.
 import type * as Range from "../../src/addons/interval/range.ts";
-import { chainOf, hourPeriodLocales, options, pairs, periodNames, tagOf, tags } from "./options.ts";
+import { hourPeriodLocales, options, pairs, periodNames, tagOf, tags } from "./options.ts";
 import type { Probe, RawProbe } from "./probe.ts";
 
 /**
@@ -11,6 +11,11 @@ import type { Probe, RawProbe } from "./probe.ts";
  * pattern.
  */
 export type Patterns = Pick<typeof Range, "difference" | "keyOf" | "patternText">;
+
+/**
+ * The chain a tag's locale data is looked up by (\`chainOf\` of \`src/shared/locale-chain.ts\`).
+ */
+export type Chain = (tag: string) => string[];
 
 /**
  * What the engines answered: Node.js (the reference), the two WebKits (their parts too) and the
@@ -280,7 +285,8 @@ const packsOf = (
   probes: Probes,
   out: { [locale: string]: { [key: string]: Written } },
   thin: Thin,
-  thinAt: (locale: string, key: string, at: number) => boolean
+  thinAt: (locale: string, key: string, at: number) => boolean,
+  chainOf: Chain
 ): { [locale: string]: { [key: string]: string } } => {
   const node = probes.node.ranges;
   const engines: { [engine: string]: { [key: string]: string } } = {};
@@ -520,22 +526,13 @@ const packsOf = (
 };
 
 /**
- * The names a tag's thin spaces are looked up by, in the order of `hasThinSpaces`: the tag, the
- * language with the region (the last part, `zh-hant-tw` is `zh-tw`) and the language.
- */
-const namesOf = (tag: string): string[] => {
-  const [language = "", ...rest] = tag.split("-");
-
-  return [tag, rest.length > 1 ? `${language}-${rest.at(-1)}` : tag, language];
-};
-
-/**
  * The text of `src/addons/interval/thin.ts`: a hexadecimal digit for each key (the answers of
  * Node.js for the places, as bits), for the locales whose digits aren't the ones of the language
  * with the region or the language alone (the exceptions of the lookup).
  */
 const thinTable = (
-  thin: Thin
+  thin: Thin,
+  chainOf: Chain
 ): { source: string; thinAt: (locale: string, key: string, at: number) => boolean } => {
   const mixed: string[] = [];
   const digits = (tag: string): string =>
@@ -554,16 +551,19 @@ const thinTable = (
       .join("");
   const kept = new Map<string, string>();
 
-  for (const tag of Object.keys(thin.answers).toSorted(
-    (a, b) => a.split("-").length - b.split("-").length || (a < b ? -1 : 1)
-  )) {
-    const own = digits(tag);
-    const inherited = namesOf(tag)
-      .slice(1)
-      .map((name) => kept.get(name))
+  // NOTE: The chain of a locale ends in its parents' (`en-001`, then `en`): they come first.
+  const chainLength = (tag: string): number => chainOf(tag).length;
+  const lookup = (tag: string): string | undefined =>
+    chainOf(tag)
+      .map((name) => kept.get(name.toLowerCase()))
       .find((found) => found !== undefined);
 
-    if (own !== (inherited ?? "0".repeat(thinKeys.length))) kept.set(tag, own);
+  for (const tag of Object.keys(thin.answers).toSorted(
+    (a, b) => chainLength(a) - chainLength(b) || (a < b ? -1 : 1)
+  )) {
+    const own = digits(tag);
+
+    if (own !== (lookup(tag) ?? "0".repeat(thinKeys.length))) kept.set(tag, own);
   }
 
   console.log("thin spaces that differ by the dates of a key:", mixed.length);
@@ -573,19 +573,20 @@ const thinTable = (
   for (const [tag, own] of kept) groups.set(own, [...(groups.get(own) ?? []), tag]);
 
   const thinAt = (locale: string, key: string, at: number): boolean => {
-    const names = namesOf(locale.toLowerCase());
-    const found = names.map((name) => kept.get(name)).find((own) => own !== undefined);
+    const found = lookup(locale.toLowerCase());
 
     return ((parseInt(found?.[thinKeys.indexOf(key)] ?? "0", 16) >> Math.min(at, 3)) & 1) === 1;
   };
 
-  const source = `/**
+  const source = `import { chainOf } from "../../shared/locale-chain.js";
+
+/**
  * Where \`Intl\` writes the dash of a range between thin spaces (CLDR 48's text, the older data of
  * Chromium, Firefox and Safari writes plain ones), by locale (in lower case, as an instance's): a
  * hexadecimal digit for each key of the ranges (see \`keyOf\`: ${thinKeys.map((key) => `\`${key}\``).join(", ")}), its bits the places
  * the dates differ the most in (\`difference\`: year 1, month 2, day 4, a time of day or less 8).
- * A locale that is not listed has the digits of its language with its region (\`zh-hant-tw\` is \`zh-tw\`),
- * then of its language, none of them is thin spaces. Made by \`scripts/range-packs.ts\` from the answers
+ * A locale that is not listed has the digits of the first locale of its chain that is (\`en-ke\` is
+ * \`en-001\`, then \`en\`; \`chainOf\` of \`src/shared/locale-chain.ts\`), none of them is thin spaces. Made by \`scripts/range-packs.ts\` from the answers
  * of Node.js, which writes CLDR's text: do not edit it.
  */
 const thin: [digits: string, locales: string][] = [
@@ -602,35 +603,53 @@ const own = new Map<string, string>(
   thin.flatMap(([digits, tags]) => tags.split(" ").map((tag): [string, string] => [tag, digits]))
 );
 
+const chains = new Map<string, string[]>();
+
 /**
- * The names a locale is looked up by: the tag, the language with the region, the language.
+ * The names a locale is looked up by: its chain (\`chainOf\`, the tag, then CLDR's parent locales
+ * down to the language) in lower case. A tag \`Intl\` rejects (a custom locale's) is its own name.
  */
 const names = (tag: string): string[] => {
-  const [language = "", ...rest] = tag.split("-");
+  let found = chains.get(tag);
 
-  return [tag, rest.length > 1 ? \`\${language}-\${rest.at(-1)}\` : tag, language];
+  if (!found) {
+    try {
+      found = chainOf(tag).map((name) => name.toLowerCase());
+    } catch {
+      found = [tag];
+    }
+
+    chains.set(tag, found);
+  }
+
+  return found;
 };
 
 /**
  * \`Intl\` writes the dash of a range between thin spaces in a locale, for the key of the options and
  * the place the dates differ the most in. The locale is the instance's (in lower case) or the one
- * \`Intl\` resolved it to: the tag of either, then the language with the region of either, then the
- * language of either.
+ * \`Intl\` resolved it to: the first name of the instance's chain that is listed, then of the resolved
+ * locale's. The result is asked for the milliseconds between the dates and \`place\`, the place they
+ * differ the most in (a function: it is not read when the span says enough).
  */
 export const hasThinSpaces = (
   locale: string,
   resolved: string,
-  key: string,
-  place: number
-): boolean => {
-  const first = names(locale);
-  const second = names(resolved);
-  let digits: string | undefined;
+  key: string
+): ((span: number, place: () => number) => boolean) => {
+  const digits = [...names(locale), ...names(resolved)]
+    .map((name) => own.get(name))
+    .find((found) => found !== undefined);
+  const mask = parseInt(digits?.[keys.indexOf(key)] ?? "0", 16);
+  const low = mask & 7;
 
-  for (let at = 0; at < 3 && digits === undefined; at++)
-    digits = own.get(first[at]!) ?? own.get(second[at]!);
-
-  return ((parseInt(digits?.[keys.indexOf(key)] ?? "0", 16) >> Math.min(place, 3)) & 1) === 1;
+  // NOTE: perf, dates three days apart or more differ in the year, month or day, and no time of day
+  // is the place. When the digit is the same for all of them (almost always) the place isn't read
+  // (it formats both dates), nor when no place has thin spaces.
+  return (span, place) =>
+    mask === 0 || (Math.abs(span) >= 2.592e8 && (low === 0 || low === 7))
+      ? low === 7
+      : ((mask >> Math.min(place(), 3)) & 1) === 1;
 };
 `;
 
@@ -645,12 +664,13 @@ export const hasThinSpaces = (
  */
 export const generate = (
   probes: Probes,
-  range: Patterns
+  range: Patterns,
+  chainOf: Chain
 ): { files: { [file: string]: string }; thin: string; loaders: string } => {
   const thin: Thin = { answers: {}, probes: {} };
   const patterns = patternsOf(probes.node, range, thin);
-  const table = thinTable(thin);
-  const packs = packsOf(probes, patterns, thin, table.thinAt);
+  const table = thinTable(thin, chainOf);
+  const packs = packsOf(probes, patterns, thin, table.thinAt, chainOf);
   const files: { [file: string]: string } = {};
   const made: { [tag: string]: true } = {};
 

@@ -20,8 +20,10 @@ mercredi
 meridiems
 michaelhazan
 parsables
+polyton
 SSSZ
 SSSZZ
+tarask
 yuga
 yugajs
 Adak

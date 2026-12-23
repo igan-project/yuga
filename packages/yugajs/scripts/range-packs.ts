@@ -39,7 +39,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { generate, type Patterns } from "./range-packs/generate.ts";
+import { generate, type Chain, type Patterns } from "./range-packs/generate.ts";
 import {
   cache,
   type Engine,
@@ -54,17 +54,20 @@ const [command = "update", ...rest] = process.argv.slice(2);
 const own = new URL("../src/locale/range/", import.meta.url);
 
 /**
- * The range patterns of the library, `src/addons/interval/range.ts` itself: it is built (with
- * `tsdown`, to the cache) to be run, Node.js doesn't run the TypeScript of the file (its type
- * assertions).
+ * The range patterns of the library, `src/addons/interval/range.ts` itself, and the chain a
+ * locale's packs are looked up by (`src/shared/locale-chain.ts`): they are built (with `tsdown`, to
+ * the cache) to be run, Node.js doesn't run the TypeScript of the file (its type assertions).
  */
-const load = async (): Promise<Patterns> => {
+const load = async (): Promise<{ patterns: Patterns; chainOf: Chain }> => {
   const out = new URL("range/", cache);
   // NOTE: Not at the top: a probe in the Docker container has no `tsdown` (its native part is the host's).
   const { build } = await import("tsdown");
 
   await build({
-    entry: { range: fileURLToPath(new URL("../src/addons/interval/range.ts", import.meta.url)) },
+    entry: {
+      range: fileURLToPath(new URL("../src/addons/interval/range.ts", import.meta.url)),
+      chain: fileURLToPath(new URL("../src/shared/locale-chain.ts", import.meta.url)),
+    },
     outDir: fileURLToPath(out),
     format: "esm",
     platform: "node",
@@ -74,12 +77,18 @@ const load = async (): Promise<Patterns> => {
     logLevel: "silent",
   });
 
-  return import(
-    new URL(
-      readdirSync(out).find((file) => file.startsWith("range."))!,
-      out
-    ).href
-  );
+  const built = (name: string): Promise<object> =>
+    import(
+      new URL(
+        readdirSync(out).find((file) => file.startsWith(`${name}.`))!,
+        out
+      ).href
+    );
+
+  return {
+    patterns: (await built("range")) as Patterns,
+    chainOf: ((await built("chain")) as { chainOf: Chain }).chainOf,
+  };
 };
 
 if (command === "probe") {
@@ -95,6 +104,7 @@ if (command === "probe") {
 } else if (command === "update") {
   const at = rest.indexOf("--out");
   const directory = at < 0 ? own : pathToFileURL(`${resolve(rest[at + 1]!)}/`);
+  const { patterns, chainOf } = await load();
   const { files, thin, loaders } = generate(
     {
       node: read<Probe>("node"),
@@ -103,7 +113,8 @@ if (command === "probe") {
       firefox: read<RawProbe>("firefox"),
       chromium: read<RawProbe>("chromium"),
     },
-    await load()
+    patterns,
+    chainOf
   );
 
   mkdirSync(directory, { recursive: true });

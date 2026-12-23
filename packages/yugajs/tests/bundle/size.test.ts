@@ -156,7 +156,7 @@ const bundled = async (name: string, source: string) => {
 
 describe("Range packs of interval", () => {
   // NOTE: Each pack is a file of its own with the patterns of the formats the engines write
-  // differently, the largest is kok-Latn's (653 B), the median 271 B. A pack
+  // differently, the largest is under 700 B. A pack
   // over this is a regression or a raise on purpose.
   const packBudget = 750;
 
@@ -165,13 +165,13 @@ describe("Range packs of interval", () => {
       file.endsWith(".js")
     );
 
-    expect(packs).toHaveLength(149);
+    expect(packs).toHaveLength(278);
 
     const sizes = packs.map((file) => [file, sizeOf(`locale/range/${file}`)]);
 
     expect(sizes.filter(([, size]) => size! > packBudget)).toEqual([]);
-    // NOTE: All of them, 41.5 kB: an app pays for the ones it imports.
-    expect(sizes.reduce((sum, [, size]) => sum + size!, 0)).toBeLessThanOrEqual(43600);
+    // NOTE: All of them, 79.6 kB: an app pays for the ones it imports.
+    expect(sizes.reduce((sum, [, size]) => sum + size!, 0)).toBeLessThanOrEqual(83600);
   });
 
   it("should keep the range packs out of its bundle, a chunk each", async () => {
@@ -184,12 +184,12 @@ describe("Range packs of interval", () => {
     const main = readFileSync(join(output, "app", "out", "range.js"), "utf8");
 
     // NOTE: The app's file holds the addon and one lazy import of the map, not a pattern or a name of
-    // a pack (Catalan's `de gen.`, a Russian month), and each of the 149 packs is a file of its own.
+    // a pack (Catalan's `de gen.`, a Russian month), and each of the 278 packs is a file of its own.
     expect(main).not.toContain("de gen.");
     expect(main).not.toContain("\u043c\u0430\u0440\u0442\u0430");
     expect(
       files.filter((file) => file !== "range.js" && file.endsWith(".js")).length
-    ).toBeGreaterThanOrEqual(149);
+    ).toBeGreaterThanOrEqual(278);
     expect((main.match(/import\(/g) ?? []).length).toBeLessThan(5);
   });
 });

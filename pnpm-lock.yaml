@@ -295,6 +295,9 @@ importers:
       '@vitest/ui':
         specifier: 5.1.2
         version: 5.1.2(vitest@5.1.2)
+      cldr-core:
+        specifier: 48.2.0
+        version: 48.2.0
       date-fns:
         specifier: ^4.4.0
         version: 4.4.0
@@ -2466,6 +2469,9 @@ packages:
 
   cjs-module-lexer@1.4.3:
     resolution: {integrity: sha512-9z8TZaGM1pfswYeXrUpzPrkx8UnWYdhJclsiYMm6x/w5+nN+8Tf/LnAgfLGQCm59qAOxU8WwHEq2vNwF6i4j+Q==}
+
+  cldr-core@48.2.0:
+    resolution: {integrity: sha512-zfmLothncSwfv2jlevoSrgI2VGgH8SDGHXst6jUEotHA8nq9Igeg9jzdJDFtBso9pgJuG89DK16TzrmZDdo2Bg==}
 
   cldrjs@0.5.5:
     resolution: {integrity: sha512-KDwzwbmLIPfCgd8JERVDpQKrUUM1U4KpFJJg2IROv89rF172lLufoJnqJ/Wea6fXL5bO6WjuLMzY8V52UWPvkA==}
@@ -5651,6 +5657,8 @@ snapshots:
   chardet@2.2.0: {}
 
   cjs-module-lexer@1.4.3: {}
+
+  cldr-core@48.2.0: {}
 
   cldrjs@0.5.5: {}
 

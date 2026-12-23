@@ -61,6 +61,20 @@ const exceptions: {
     reason:
       "Chromium lists these locales as supported, but its ICU build has stub data for them (root's text: `2027 M12 31`, `-1 min`, English words), `supportedLocalesOf` can't tell.",
   },
+  {
+    apis,
+    engines: ["webkit-macos", "webkit-linux"],
+    locale: (tag) => tag === "ku-Latn-IQ",
+    reason:
+      "WebKit's data (Apple's, the GTK build's) has no 12-hour day periods for `ku-Latn-IQ` (it writes `BN` for the afternoon too), CLDR's are `BN` and `PN`.",
+  },
+  {
+    apis,
+    engines: ["webkit-linux"],
+    locale: (tag) => tag === "zh-Hans-MY",
+    reason:
+      "The GTK build's data writes `上午` for every hour of `zh-Hans-MY`'s 12-hour times (CLDR's afternoon is `下午`).",
+  },
 ];
 
 export const skipped = (api: Api, tag: string): boolean =>

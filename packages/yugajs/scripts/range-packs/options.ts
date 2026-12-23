@@ -100,36 +100,10 @@ export const tagOf = (name: string): string => {
 /**
  * The locales a pack is made for: every tag yuga has a pack for in any addon (the engine text
  * comparison's `locales`), in the order the packs are decided in. Add a tag here when a locale gets
- * a pack, then probe the engines again.
+ * a pack, then probe the engines again. The chain a locale's pack is looked up by is
+ * `src/shared/locale-chain.ts`'s.
  */
 export const tags: string[] = locales;
-
-/**
- * The names a locale's pack may be kept under, the most specific first (the tag with its likely
- * script and region, then shorter ones down to the language): a locale takes the pack of the first
- * of them that has one.
- */
-export const chainOf = (tag: string): string[] => {
-  const names: string[] = [];
-  const likely = new Intl.Locale(tag).maximize();
-  const pieces = [likely.language, likely.script, likely.region].filter(
-    (piece) => piece !== undefined
-  );
-  const short = `${pieces[0]}-${pieces.at(-1)}`;
-
-  if (
-    new Intl.Locale(tag).region &&
-    pieces.length > 2 &&
-    new Intl.Locale(short).maximize().script === likely.script
-  )
-    names.push(short.replace(/^nb\b/, "no"));
-
-  for (; pieces.length; pieces.pop())
-    if (pieces.length !== 1 || new Intl.Locale(pieces[0]!).maximize().script === likely.script)
-      names.push(pieces.join("-").replace(/^nb\b/, "no"));
-
-  return names;
-};
 
 /**
  * The names of the day periods of Hindi and Urdu, whose engines of Apple's data write a flexible
