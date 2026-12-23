@@ -137,6 +137,12 @@ jobs:
           working_directory: packages/yugajs
           command: pnpm exec playwright install << parameters.browser >>
       - run:
+          name: Fixtures Match Node.js 🟢
+          working_directory: packages/yugajs
+          # NOTE: The fixtures are Node.js's text, a stale one (a new ICU, a changed grid) fails here
+          # rather than as a difference in every browser.
+          command: pnpm vitest run --config vitest.engines.config.ts --project="engines (node)"
+      - run:
           name: Compare Engine Text (<< parameters.browser >>) 🔤
           working_directory: packages/yugajs
           command: |

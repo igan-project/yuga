@@ -7,14 +7,13 @@ import calendarFixture from "./fixtures/calendar.json" with { type: "json" };
 import durationFixture from "./fixtures/duration.json" with { type: "json" };
 import durationFormatFixture from "./fixtures/duration-format.json" with { type: "json" };
 import formatFixture from "./fixtures/format.json" with { type: "json" };
-import intervalEngineFixture from "./fixtures/interval-engine.json" with { type: "json" };
 import intervalFixture from "./fixtures/interval.json" with { type: "json" };
 import recurrenceFixture from "./fixtures/recurrence.json" with { type: "json" };
 import relativeTimeFixture from "./fixtures/relative-time.json" with { type: "json" };
 import { describe, expect, it } from "vitest";
 
-import { skipped } from "./exceptions.js";
-import { apis, load, locales, sample, spaces, type Api } from "./samples.js";
+import { skipped, skippedRange } from "./exceptions.js";
+import { apis, engineRanges, load, locales, sample, spaces, type Api } from "./samples.js";
 
 const fixtures: Record<Api, Record<string, string[]>> = {
   format: formatFixture,
@@ -23,7 +22,6 @@ const fixtures: Record<Api, Record<string, string[]>> = {
   duration: durationFixture,
   "duration-format": durationFormatFixture,
   interval: intervalFixture,
-  "interval-engine": intervalEngineFixture,
   recurrence: recurrenceFixture,
 };
 
@@ -45,4 +43,17 @@ describe("engine text", () => {
       }
     });
   }
+
+  describe("interval, the engine's options", () => {
+    for (const tag of locales)
+      it.skipIf(skippedRange(tag))(`${tag} is the engine's own range text`, async () => {
+        await load(tag);
+
+        const ranges = engineRanges(tag);
+
+        expect(Object.fromEntries(ranges.map(([label, text]) => [label, spaces(text)]))).toEqual(
+          Object.fromEntries(ranges.map(([label, , native]) => [label, spaces(native)]))
+        );
+      });
+  });
 });

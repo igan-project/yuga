@@ -39,7 +39,6 @@ export const apis = [
   "duration",
   "duration-format",
   "interval",
-  "interval-engine",
   "recurrence",
 ] as const;
 
@@ -221,7 +220,7 @@ const packOptions: Record<string, Intl.DateTimeFormatOptions> = {
 // NOTE: The options the range packs leave to the engine (the text is its own, not CLDR's pattern): a
 // time zone name, an era, a day period, fractional seconds, an hour cycle with a style, a numbering
 // system and a calendar other than the Gregorian.
-const engineOptions: Record<string, Intl.DateTimeFormatOptions> = {
+export const engineOptions: Record<string, Intl.DateTimeFormatOptions> = {
   "zone name": { hour: "numeric", minute: "numeric", timeZoneName: "short" },
   era: { era: "short", year: "numeric", month: "short" },
   "day period": { hour: "numeric", dayPeriod: "long" },
@@ -276,7 +275,6 @@ const grids: Record<Api, (tag: string) => Entry[]> = {
   duration: durationTexts,
   "duration-format": durationFormats,
   interval: intervalsOf(packOptions),
-  "interval-engine": intervalsOf(engineOptions),
   recurrence: recurrences,
 };
 
@@ -284,3 +282,23 @@ const grids: Record<Api, (tag: string) => Entry[]> = {
  * What an API writes for a locale (its packs loaded first, see `load`), the grid's entries.
  */
 export const sample = (api: Api, tag: string): Entry[] => grids[api](tag);
+
+/**
+ * What `formatRange` writes for the options the range packs leave to the engine (a time zone name,
+ * an era, a day period, fractional seconds, an hour cycle with a style, a numbering system, a
+ * calendar other than the Gregorian), and what the engine's own `Intl` writes for the same dates:
+ * those texts are the engine's, so the oracle is the engine and not CLDR's fixture.
+ */
+export const engineRanges = (tag: string): [label: string, text: string, native: string][] =>
+  ranges.flatMap(([name, start, end]) =>
+    Object.entries(engineOptions).map(([label, options]): [string, string, string] => [
+      `${name} ${label}`,
+      text(() => yuga.interval(yuga.utc(start), yuga.utc(end)).locale(tag).formatRange(options)),
+      text(() =>
+        new Intl.DateTimeFormat(tag, { ...options, timeZone: "UTC" }).formatRange(
+          Date.parse(start),
+          Date.parse(end)
+        )
+      ),
+    ])
+  );

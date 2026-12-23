@@ -41,12 +41,6 @@ const exceptions: {
   reason: string;
 }[] = [
   {
-    apis: ["interval-engine"],
-    engines: ["chromium", "firefox", "webkit"],
-    reason:
-      "The options the range packs leave to the engine (a time zone name, an era, a day period, fractional seconds, an hour cycle with a style, a numbering system, a calendar other than the Gregorian) are written by the engine's own ICU, Node.js's text is the reference of the others only where the pack covers it.",
-  },
-  {
     apis,
     engines: ["chromium"],
     locale: (tag) => Intl.DateTimeFormat.supportedLocalesOf(tag).length === 0,
@@ -80,3 +74,24 @@ export const skipped = (api: Api, tag: string): boolean =>
     (rule) =>
       rule.apis.includes(api) && rule.engines.includes(engine) && (rule.locale?.(tag) ?? true)
   );
+
+/**
+ * The locales whose range text for the engine's options (`engineRanges`) isn't the engine's own,
+ * one reason for each: yuga writes CLDR's default digits (Bengali, Marathi and Urdu-India's own)
+ * where Safari's `Intl` defaults to Latin ones, for the pack-less options too.
+ */
+const engineRangeExceptions: {
+  engines: readonly Engine[];
+  locales: readonly string[];
+  reason: string;
+}[] = [
+  {
+    engines: ["webkit"],
+    locales: ["bn", "mr", "ur-IN"],
+    reason:
+      "Safari's `Intl.DateTimeFormat` writes Latin digits for these locales, yuga's range text has CLDR's default numbering system.",
+  },
+];
+
+export const skippedRange = (tag: string): boolean =>
+  engineRangeExceptions.some((rule) => rule.engines.includes(engine) && rule.locales.includes(tag));
