@@ -840,7 +840,9 @@ declare module "yugajs" {
       ): yugaType.Yuga<Ids>[];
       /**
        * `between` with whether its list is complete: `decided` is `false` when the search stopped
-       * at a safety cap, `maximumOccurrences` included, and the range may have more occurrences.
+       * at a safety cap, `maximumOccurrences` included, and the range may have more occurrences. It
+       * errs on the safe side: a search that hit a cap scanning past the end of the range reads as
+       * cut.
        *
        * @param inclusive - Occurrences at either date count.
        */
