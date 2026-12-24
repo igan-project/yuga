@@ -2244,10 +2244,10 @@ describe("Output", () => {
   it("should format the dates ICU can't write in a calendar in the Gregorian one", () => {
     // NOTE: V8's ICU throws an "Icu error" for Chinese dates past the year 80,000, others may not.
     const [start, end] = [Date.UTC(81_653, 10, 1), Date.UTC(81_654, 9, 15)];
-    const far = yuga
-      .interval(start, end)
-      .tz("UTC")
-      .locale({ ...yuga.en, name: "en-u-ca-chinese" });
+
+    yuga.define({ locales: { "en-u-ca-chinese": { ...yuga.en, name: "en-u-ca-chinese" } } });
+
+    const far = yuga.interval(start, end).tz("UTC").locale("en-u-ca-chinese");
     let expected: string;
 
     try {
