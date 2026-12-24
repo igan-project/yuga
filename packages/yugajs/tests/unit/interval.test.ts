@@ -156,6 +156,11 @@ const chatham = (end: number, from = 1672531200000) => between(from, end, "Pacif
 
 const zoneArbitrary = fc.constantFrom(...namedZones);
 
+// NOTE: A pack's `t` is `F` and a digit for each index of the options' shape: the digit `digit` at
+// `index` (a date's is its calendar times 124 plus a month's `M3d` 7, a time's 496 plus its fields).
+const only = (fallback: number, index: number, digit: number) =>
+  `${fallback}${"0".repeat(index)}${digit}`;
+
 describe("Creating", () => {
   it("should take two parsables, in the start's time zone and locale", () => {
     const start = yuga.tz("2024-05-15 10:00", "Asia/Tokyo").locale("fr");
@@ -1725,10 +1730,6 @@ describe("Range packs", () => {
       Date.parse(end)
     );
   };
-  // NOTE: A pack's `t` is `F` and a digit for each index of the options' shape: the digit `digit` at
-  // `index` (a date's is its calendar times 124 plus a month's `M3d` 7, a time's 496 plus its fields).
-  const only = (fallback: number, index: number, digit: number) =>
-    `${fallback}${"0".repeat(index)}${digit}`;
   const month = { month: "short", day: "numeric" } as const;
   const clock = { hour: "numeric", minute: "numeric" } as const;
   // NOTE: The text with its dash between thin spaces, from the engine's own.
