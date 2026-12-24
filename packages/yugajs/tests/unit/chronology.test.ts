@@ -2438,27 +2438,24 @@ describe("The calendar of a locale name with other parts", () => {
 describe("A rejected locale tag", () => {
   // NOTE: An unknown locale keeps the locale, and the chronology too: `"!!-u-ca-hebrew"` left the
   // locale English and set the Hebrew calendar.
-  it.each<[string, base.Locale | undefined]>([
-    ["!!-u-ca-hebrew", undefined],
-    // NOTE: A plain object merges over the locale (see below); an array is still ignored.
-    ["en-u-ca-persian", <base.Locale>(<unknown>[])],
-    ["xx-u-ca-hebrew", undefined],
-  ])("should keep the chronology for %j", async (tag, object) => {
+  it.each<[string, boolean]>([
+    ["!!-u-ca-hebrew", false],
+    ["en-u-ca-persian", true],
+    ["xx-u-ca-hebrew", false],
+  ])("should keep the chronology for %j", async (tag, resolves) => {
     const date = yuga.utc("2024-05-15").locale("de").chronology("roc");
 
-    // NOTE: The factory has no object: an unknown tag is the same factory, the other resolves.
+    // NOTE: An unknown tag is the same factory, the other resolves.
     const tagged = await yuga.locale(tag);
 
-    expect(tagged.chronology()).toBe(object ? "persian" : "iso8601");
+    expect(tagged.chronology()).toBe(resolves ? "persian" : "iso8601");
     expect(tagged.locale()).toBe("en");
-    expect(object ? undefined : tagged).toBe(object ? undefined : yuga);
+    expect(resolves ? undefined : tagged).toBe(resolves ? undefined : yuga);
     expect(yuga.chronology()).toBe("iso8601");
-    expect([date.locale(tag, object).locale(), date.locale(tag, object).chronology()]).toEqual([
-      "de",
-      "roc",
-    ]);
-    // NOTE: Without the object `"en-u-ca-persian"` resolves.
-    expect(yuga("2024-05-15", { locale: tag }).chronology()).toBe(object ? "persian" : "iso8601");
+    expect([date.locale(tag).locale(), date.locale(tag).chronology()]).toEqual(
+      resolves ? ["en", "persian"] : ["de", "roc"]
+    );
+    expect(yuga("2024-05-15", { locale: tag }).chronology()).toBe(resolves ? "persian" : "iso8601");
   });
 
   it("should make a factory with the chronology of a tag it resolves, and leave the first one", async () => {

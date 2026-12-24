@@ -819,12 +819,8 @@ export const shift: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
     const locale = inherited("locale");
 
-    proto.locale = function (
-      this: Instance,
-      preset?: string | yugaType.Locale,
-      object?: yugaType.Locale
-    ) {
-      const result = locale.f!.call(this, <string>preset, object);
+    proto.locale = function (this: Instance, preset?: string | yugaType.Locale) {
+      const result = locale.f!.call(this, <string>preset);
 
       return paramsOf(this.$k) && typeof result === "object" && result.$k !== this.$k
         ? invalid(this)

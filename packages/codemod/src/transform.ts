@@ -1383,6 +1383,72 @@ export default function transform(
           );
         }
       }
+      // NOTE: `date.locale(name, object)` is gone, a locale of your own is `yuga.define({ locales })`
+      // and its name. A chain from the factory is rewritten (the definition goes before its
+      // statement), any other receiver may not be a date: it stays with a TODO.
+      if (
+        method === "locale" &&
+        args.length === 2 &&
+        !(callee.object.type === "Identifier" && callee.object.name === root$) &&
+        !args[1].type.endsWith("Literal")
+      ) {
+        const holder = statementOf(path);
+        const list: Node[] | undefined = holder.parentPath?.value;
+        const message =
+          "date.locale(name, object) is gone: register the locale with yuga.define({ locales: { name: object } }), then use date.locale(name).";
+        // NOTE: The definition goes before the statement, at the module level: it may not read what
+        // the statement declares or a function around the call binds.
+        const used = new Set<string>(
+          j(j.arrayExpression(args as Node[]))
+            .find(j.Identifier)
+            .nodes()
+            .map((node: Node) => node.name)
+        );
+        const declared: string[] = (holder.node.declarations ?? []).flatMap((d: Node) =>
+          j(j.variableDeclarator(d.id, null))
+            .find(j.Identifier)
+            .nodes()
+            .map((node: Node) => node.name)
+        );
+        let nested = false;
+        for (let up: Path | null = path.parent; up && up !== holder; up = up.parent) {
+          if (/Function|Method/.test(up.node?.type ?? "")) nested = true;
+        }
+        if (
+          rooted &&
+          !nested &&
+          !declared.some((name) => used.has(name)) &&
+          holder.parentPath?.parentPath?.node?.type === "Program" &&
+          Array.isArray(list) &&
+          (args[1].type === "ObjectExpression" || args[1].type === "Identifier") &&
+          /^(ExpressionStatement|VariableDeclaration|ReturnStatement)$/.test(holder.node.type)
+        ) {
+          const named = isString(args[0]);
+          const definition = j.expressionStatement(
+            j.callExpression(j.memberExpression(j.identifier(root$), j.identifier("define")), [
+              j.objectExpression([
+                j.property(
+                  "init",
+                  j.identifier("locales"),
+                  j.objectExpression([
+                    Object.assign(j.property("init", args[0], args[1]), { computed: !named }),
+                  ])
+                ),
+              ]),
+            ])
+          );
+          const held: Node[] = holder.node.comments ?? [];
+          definition.comments = held.filter((comment) => comment.leading);
+          holder.node.comments = held.filter((comment) => !comment.leading);
+          list.splice(list.indexOf(holder.node), 0, definition);
+          args.splice(1, 1);
+          need("locales", path.node.loc?.start.line ?? 0);
+          changed = true;
+          flagAt(definition, path.node.loc?.start.line, "locale-object", message, diffs);
+        } else {
+          on("locale-object", message);
+        }
+      }
       if (method === "offsetName") {
         need("zoneNames", path.node.loc?.start.line ?? 0);
         on(

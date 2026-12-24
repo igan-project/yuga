@@ -47,12 +47,12 @@ declare module "yugajs" {
           locale(): string;
           /**
            * A clone in another locale, Day.js's `locale`. Names are registered locales (`en` is
-           * built in) or any BCP 47 tag (built out of `Intl`), an object is the locale of that name
-           * in the factory the instance is from (not registered globally, that's `yuga.define({
-           * locales })`). An unknown locale keeps the current one. The text is the packs the
-           * factory loaded for it (`await yuga.locale(tag)`), the engine's otherwise. The language
-           * only: a calendar in the name (`"he-u-ca-hebrew"` is `"he"`) is the chronology of
-           * `yugajs/addons/chronology`, ignored without it.
+           * built in) or any BCP 47 tag (built out of `Intl`). A locale of your own is defined with
+           * `yuga.define({ locales })` and used by its name: `date.locale("pirate")`. An unknown
+           * locale keeps the current one. The text is the packs the factory loaded for it (`await
+           * yuga.locale(tag)`), the engine's otherwise. The language only: a calendar in the name
+           * (`"he-u-ca-hebrew"` is `"he"`) is the chronology of `yugajs/addons/chronology`, ignored
+           * without it.
            *
            * NOTE: The factory's locale stays as is, see `yuga.locale`.
            *
@@ -61,8 +61,7 @@ declare module "yugajs" {
            *   yuga("2024-05-15").locale("fr").format("dddd D MMMM"); // "mercredi 15 mai"
            */
           locale<W extends number = Weekday, Y extends number = 1 | 2 | 3 | 4 | 5 | 6 | 7>(
-            preset: string | LocaleInput<W, Y, Ids>,
-            object?: LocaleInput<W, Y, Ids> | LocalePartial<W, Y, Ids>
+            preset: string | LocaleInput<W, Y, Ids>
           ): yuga.Yuga<Ids>;
         };
 
@@ -411,20 +410,16 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
           ]) ?? en;
 
     prototype.locale = <yuga.Yuga<"locales">["locale"]>(
-      function (
-        this: yuga.Yuga,
-        preset?: string | yuga.Locale,
-        object?: yuga.Locale
-      ): string | yuga.Yuga {
+      function (this: yuga.Yuga, preset?: string | yuga.Locale): string | yuga.Yuga {
         if (!preset) return this.$l;
 
         const instance = <yuga.Mutable>this.clone();
 
         // NOTE: An unknown locale keeps the current one, the same as Day.js. The language only, the
         // chronology (and the fields in it) stays.
-        instance.$l = locale(resolve, preset, object, own) ?? this.$l;
+        instance.$l = locale(resolve, preset, undefined, own) ?? this.$l;
 
-        if (typeof preset == "string" && object == null) warn(preset);
+        if (typeof preset == "string") warn(preset);
 
         return <yuga.Yuga>instance;
       }
