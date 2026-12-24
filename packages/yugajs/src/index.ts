@@ -33,25 +33,48 @@ let isoDay = NaN;
 let isoDate = "";
 
 /**
- * The UTC ISO string of an epoch, "Invalid Date" for `NaN`.
+ * The minutes of the last offset `toISOString(true)` wrote, and its `+02:00`.
  */
-const utcString = (epoch: number): string => {
-  const day = Math.floor(epoch / 864e5);
-  const time = epoch - day * 864e5;
+let isoMinutes = NaN;
+let isoOffset = "";
 
-  // NOTE: perf, `Date#toISOString` is slow in V8. The date of the last day is cached and the time
-  // is plain arithmetic. Invalid instances are "Invalid Date" (`Date` and Day.js throw a
-  // `RangeError`).
-  if (day !== isoDay) {
-    const [year, month, date] = fieldsAt(epoch, "UTC");
+/**
+ * The minutes since the Unix Epoch of the last `toISOString`, and its `YYYY-MM-DDTHH:mm:`.
+ */
+let isoMinute = NaN;
+let isoHead = "";
 
-    if (year! !== year!) return "Invalid Date";
+/**
+ * The ISO string of an epoch, "Invalid Date" for `NaN`: UTC, or with the offset text given.
+ */
+const utcString = (epoch: number, offset = "Z"): string => {
+  const minute = Math.floor(epoch / 6e4);
 
-    isoDay = day;
-    isoDate = `${isoYear(year!)}-${pad(month! + 1)}-${pad(date!)}`;
+  // NOTE: perf, `Date#toISOString` is slow in V8. The date of the last day and the head of the last
+  // minute are cached, the rest is plain arithmetic. Invalid instances are "Invalid Date" (`Date`
+  // and Day.js throw a `RangeError`).
+  if (minute !== isoMinute) {
+    const day = Math.floor(epoch / 864e5);
+
+    if (day !== isoDay) {
+      const [year, month, date] = fieldsAt(epoch, "UTC");
+
+      if (year! !== year!) return "Invalid Date";
+
+      isoDay = day;
+      isoDate = `${isoYear(year!)}-${pad(month! + 1)}-${pad(date!)}`;
+    }
+
+    // NOTE: Below a day in milliseconds, a 32-bit integer: the divisions of integers are cheaper.
+    const time = (epoch - day * 864e5) | 0;
+
+    isoMinute = minute;
+    isoHead = `${isoDate}T${pad((time / 36e5) | 0)}:${pad(((time / 6e4) | 0) % 60)}:`;
   }
 
-  return `${isoDate}T${pad(~~(time / 36e5))}:${pad(~~(time / 6e4) % 60)}:${pad(~~(time / 1e3) % 60)}.${pad(time % 1e3, 3)}Z`;
+  const t = (epoch - minute * 6e4) | 0;
+
+  return `${isoHead}${pad((t / 1e3) | 0)}.${pad(t % 1e3, 3)}${offset}`;
 };
 
 /**
@@ -470,7 +493,13 @@ export class Yuga {
     if (keepOffset && this.$v) {
       const minutes = Math.trunc(secondsOf(this) / 60);
 
-      return utcString(this.$e + minutes * 6e4).slice(0, -1) + offsetString(minutes, ":");
+      // NOTE: perf, the offset of the last call is cached, the same as the day.
+      if (minutes !== isoMinutes) {
+        isoMinutes = minutes;
+        isoOffset = offsetString(minutes, ":");
+      }
+
+      return utcString(this.$e + minutes * 6e4, isoOffset);
     }
 
     return utcString(this.$e);
