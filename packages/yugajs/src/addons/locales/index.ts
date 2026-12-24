@@ -246,67 +246,6 @@ const merge = (base: yuga.Locale, partial: Partial<yuga.Locale>): yuga.Locale =>
   });
 
 /**
- * The day periods (AM and PM, separated by a bar) of the locales whose `Intl` writes other ones:
- * Apple's data (Safari on macOS) has other ones for Hebrew, Hindi, Urdu, Pashto, Dutch, Norwegian
- * and Greek, no dots in some English, Spanish and Portuguese ones, and older ICU data (Safari on
- * Linux) has flexible periods ("da tarde") or the English ones. The first entry of the tag's chain
- * (see `chainOf`: the tag, its parent locales, its language when it has the language's script)
- * applies, then its resolved locale's, and a region or script CLDR writes differently than its
- * parent has an entry of its own.
- */
-// cspell:disable
-const dayPeriods: Record<string, string> = Object.fromEntries(
-  (<[string, string][]>[
-    ["AM|PM", "bg cy en-ie fr-ma he hi hi-latn kn kok kok-latn pa sd-deva sd-in ta th ur"],
-    // NOTE: `pt-PT`'s regions (`pt-AO`, `pt-MZ`) follow it.
-    ["a.m.|p.m.", "en-ca es-419 es-br es-bz es-cu es-mx es-us nb nl no pt-pt"],
-    [
-      "a. m.|p. m.",
-      "bs es-ar es-bo es-cl es-co es-cr es-do es-ec es-gt es-hn es-ni es-pa es-pe es-pr es-py es-sv es-uy es-ve",
-    ],
-    ["an|anw", "ak"],
-    ["go.öň|go.soň", "tk"],
-    ["dop.|pop.", "hsb"],
-    ["dop.|wótp.", "dsb"],
-    ["f.m.|e.m.", "nn"],
-    ["fm|fi", "pcm"],
-    ["n’ụtụtụ|n’abalị", "ig"],
-    ["p.d.|m.d.", "sq"],
-    ["priekšp.|pēcp.", "lv"],
-    ["sf|ym", "ha"],
-    ["π.μ.|μ.μ.", "el"],
-    ["ت د|ت ك", "kk-arab kk-cn"],
-    ["ق.ظ.|ب.ظ.", "fa"],
-    ["غ.م.|غ.و.", "ps"],
-    ["صبح|شام", "sd"],
-    ["пре подне|поподне", "bs-cyrl"],
-    ["к. у.|к. х.", "cv"],
-    ["тң|тк", "ky"],
-    ["ꮜꮎꮄ|ꮢꭿᏹꭲ", "chr"],
-    ["上晝|下晝", "yue"],
-    ["上昼|下昼", "yue-cn yue-hans"],
-  ]).flatMap(([text, tags]) => tags.split(" ").map((tag) => [tag, text]))
-);
-// cspell:enable
-
-/**
- * The names a tag is looked up by in the tables of locales (lower case): its chain. For a tag
- * `Intl` has built a format for, `Intl.Locale` accepts it too.
- */
-const chainOfTag = (tag: string): string[] => chainOf(tag).map((name) => name.toLowerCase());
-
-/**
- * The day periods of a tag that `dayPeriods` has: the first of its chain (the tag's own, then its
- * script's or region's, its parent locale's and its language's when the tag has the script of the
- * language: `bs-Cyrl` isn't Latin Bosnian), then of its resolved locale's chain (`es-XX` is `es`).
- */
-const knownPeriods = (name: string): string[] | undefined =>
-  [...chainOfTag(name), ...chainOfTag(new Intl.DateTimeFormat(name).resolvedOptions().locale)]
-    .map((tag) => dayPeriods[tag])
-    .find(Boolean)
-    ?.split("|");
-
-/**
  * The part of a date as an `Intl` format writes it (the day period), nothing when it writes none
  * (`fr-CM`'s 12-hour pattern has no period).
  */
@@ -403,18 +342,16 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
           name,
           meridiem: (hour, _minute, isLowercase) => {
             // NOTE: Apple's data (Safari on macOS) and older ICU data have other day periods than
-            // CLDR's for some locales, they are the CLDR ones everywhere (`dayPeriods`).
-            const period = (periods ??=
-              knownPeriods(name) ??
-              [9, 15].map((at) =>
-                periodOf(
-                  new Intl.DateTimeFormat(name, {
-                    hour: "numeric",
-                    hour12: true,
-                  }),
-                  new Date(2000, 0, 1, at)
-                )
-              ))[hour < 12 ? 0 : 1]!;
+            // CLDR's for some locales, the word packs (`yugajs/locale/words/*`) have CLDR's.
+            const period = (periods ??= [9, 15].map((at) =>
+              periodOf(
+                new Intl.DateTimeFormat(name, {
+                  hour: "numeric",
+                  hour12: true,
+                }),
+                new Date(2000, 0, 1, at)
+              )
+            ))[hour < 12 ? 0 : 1]!;
 
             return isLowercase ? period.toLowerCase() : period.toUpperCase();
           },

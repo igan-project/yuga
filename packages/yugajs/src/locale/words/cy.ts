@@ -1,6 +1,8 @@
 import { type yuga } from "yugajs";
+import { periods } from "../../addons/locales/periods.js";
 
 export default <yuga.WordsPack>{
+  meridiem: periods("AM|PM"),
   relativeWords: {
     year: {
       past: { one: "blwyddyn yn ôl", two: "{0} flynedd yn ôl", other: "{0} o flynyddoedd yn ôl" },

@@ -1,6 +1,8 @@
 import { type yuga } from "yugajs";
+import { periods } from "../../addons/locales/periods.js";
 
 export default <yuga.WordsPack>{
+  meridiem: periods("上晝|下晝"),
   formats: {
     LT: "HH:mm",
     LTS: "HH:mm:ss",

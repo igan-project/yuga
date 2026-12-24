@@ -1,6 +1,8 @@
 import { type yuga } from "yugajs";
+import { periods } from "../../addons/locales/periods.js";
 
 export default <yuga.WordsPack>{
+  meridiem: periods("AM|PM"),
   relativeWords: {
     second: {
       past: { one: "{0} விநாடிக்கு முன்", other: "{0} விநாடிகளுக்கு முன்" },

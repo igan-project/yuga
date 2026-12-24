@@ -1,6 +1,8 @@
 import { type yuga } from "yugajs";
+import { periods } from "../../addons/locales/periods.js";
 
 export default <yuga.WordsPack>{
+  meridiem: periods("غ.م.|غ.و."),
   relativeWords: {
     second: {
       past: { one: "{0} ثانيه مخکې", other: "{0} ثانيې مخکې" },

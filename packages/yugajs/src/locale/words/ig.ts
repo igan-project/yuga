@@ -1,6 +1,8 @@
 import { type yuga } from "yugajs";
+import { periods } from "../../addons/locales/periods.js";
 
 export default <yuga.WordsPack>{
+  meridiem: periods("n’ụtụtụ|n’abalị"),
   months: [
     "Jenụwarị",
     "Febrụwarị",
