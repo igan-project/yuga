@@ -1161,7 +1161,7 @@ describe("core without the locales addon", () => {
     expect(intl.locale()).toBe("en");
     expect(intl("2024-05-15").locale("ja").locale()).toBe("ja");
     expect(intl("2024-05-15", { locale: "uk" }).locale()).toBe("uk");
-    // NOTE: Registered locales are shared by every factory, so this uses a tag no other test reads.
+    // NOTE: Registered locales are shared by every factory, so this one is deleted again for the tests that read it.
     intl.define({ locales: { nl: <never>{ weekStart: 3 } } });
     expect((await intl.locale("nl")).locale()).toBe("nl");
     expect(locales["nl"]?.weekStart).toBe(3);
