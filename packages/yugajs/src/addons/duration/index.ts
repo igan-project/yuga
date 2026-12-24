@@ -683,6 +683,26 @@ const balance = (duration: Duration, ms: number): void => {
   // NOTE: An infinite duration is invalid, the same as a date.
   duration.$ms = ms - ms === 0 ? ms : NaN;
 
+  // NOTE: perf, below 24 days (a 32-bit integer, so no years or months) the parts are integer
+  // arithmetic, a floating point `%` is slow. `-0` goes the long way: it stays `-0` in `ms`.
+  const whole = ms | 0;
+
+  if (whole === ms && (whole !== 0 || 1 / ms > 0)) {
+    const rest = whole % day;
+
+    duration.$d = {
+      y: 0,
+      M: 0,
+      d: (whole / day) | 0,
+      h: (rest / 36e5) | 0,
+      m: ((rest % 36e5) / 6e4) | 0,
+      s: ((rest % 6e4) / 1e3) | 0,
+      ms: rest % 1e3,
+    };
+
+    return;
+  }
+
   const y = truncate(ms / <number>lengths["y"]);
   ms %= <number>lengths["y"];
   const M = truncate(ms / <number>lengths["M"]);

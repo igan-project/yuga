@@ -5,7 +5,14 @@
 const digits = Array.from({ length: 100 }, (_, index) => (index < 10 ? "0" : "") + index);
 
 export const pad = (value: number, length = 2): string =>
-  (length < 3 && digits[value]) || String(value).padStart(length, "0");
+  (length < 3 && digits[value]) ||
+  // NOTE: perf, the milliseconds of an ISO string, `padStart` is slow.
+  (length === 3 &&
+    value >= 0 &&
+    value < 1e3 &&
+    value % 1 === 0 &&
+    (value < 10 ? "00" : value < 100 ? "0" : "") + value) ||
+  String(value).padStart(length, "0");
 
 /**
  * A year as ISO 8601 writes it (and `Date#toISOString`, Temporal's `toString`): 4 digits for
