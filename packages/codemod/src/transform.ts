@@ -1405,7 +1405,7 @@ export default function transform(
             .map((node: Node) => node.name)
         );
         const declared: string[] = (holder.node.declarations ?? []).flatMap((d: Node) =>
-          j(j.arrayExpression([d.id]))
+          j(j.variableDeclarator(d.id, null))
             .find(j.Identifier)
             .nodes()
             .map((node: Node) => node.name)

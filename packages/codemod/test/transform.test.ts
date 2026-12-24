@@ -469,6 +469,17 @@ const p = {}, a = dayjs().locale("y", p); // trailing
     expect(todos(output)).toHaveLength(2);
   });
 
+  test("a destructuring declarator holding a locale object does not throw", () => {
+    const output = migrate(code`
+import dayjs from "dayjs";
+const { x } = dayjs().locale("a", { k: 1 });
+const [d] = [dayjs().locale("b", d)];
+`);
+    expect(output).toContain(`const { x } = yuga().locale("a");`);
+    expect(output).toContain(`const [d] = [yuga().locale("b", d)];`);
+    expect(todos(output)).toHaveLength(2);
+  });
+
   test("a trailing comment stays on the statement", () => {
     const output = migrate(code`
 import dayjs from "dayjs";
