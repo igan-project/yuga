@@ -1,6 +1,7 @@
 import { defineAddon, type yuga, type Addon } from "yugajs";
 import { isYuga } from "../../internal.js";
 import { chainOf } from "../../shared/locale-chain.js";
+import localeTags from "../../shared/locale-tags.js";
 import type { Settings } from "../../utils.js";
 import { ancestorOf } from "./ancestor.js";
 import { useAncestor } from "./intl-name.js";
@@ -529,12 +530,18 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
 
         const base = resolve(key, undefined, own);
 
-        if (base && pristine.has(base[1])) {
+        // NOTE: The pack to import: the tag's own entry, or the one of the nearest locale of its chain
+        // (`fr` for `fr-CH`) that has one, a pack of a locale of the chain is the one the factory
+        // takes for the tag (see `derive`). A language with no entry has nothing to import.
+        const entries = ` ${localeTags} `;
+        const entry = chainOf(tag).find((name) => entries.includes(` ${name} `));
+
+        if (entry && base && pristine.has(base[1])) {
           // NOTE: Taken apart so the bundle has no `console.` call (see `fromIntl`).
           const { warn: report } = console;
 
           report(
-            `yugajs: this factory has no packs for "${tag}", its text is the engine's. Import the packs of yugajs/locale/${tag} (if it has any) and pass them to yuga.locale(pack).`
+            `yugajs: this factory has no packs for "${tag}", its text is the engine's. Import the packs of yugajs/locale/${entry} and pass them to yuga.locale(pack).`
           );
         }
       } catch {}

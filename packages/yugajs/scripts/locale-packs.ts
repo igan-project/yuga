@@ -76,10 +76,29 @@ export default <yuga.LocalePack>{ tag: ${JSON.stringify(tag)}, packs: [${found.m
 
 for (const [file, text] of Object.entries(files)) writeFileSync(new URL(file, root), text);
 
-execFileSync("pnpm", ["exec", "oxfmt", "packages/yugajs/src/locale"], {
-  cwd: new URL("../../../", import.meta.url),
-  stdio: "inherit",
-});
+// NOTE: The tags that have an entry, for the development warning of the locales addon (it names a
+// pack the app can import, and says nothing for a language that has none): one string, it is read
+// only in development.
+const list = new URL("../src/shared/locale-tags.ts", import.meta.url);
+
+writeFileSync(
+  list,
+  `// NOTE: Made by \`scripts/locale-packs.ts\`, do not edit it.
+/**
+ * The tags that have a \`yugajs/locale/<tag>\` entry, separated by spaces. Read in development only.
+ */
+export default ${JSON.stringify(tags.join(" "))};
+`
+);
+
+execFileSync(
+  "pnpm",
+  ["exec", "oxfmt", "packages/yugajs/src/locale", "packages/yugajs/src/shared/locale-tags.ts"],
+  {
+    cwd: new URL("../../../", import.meta.url),
+    stdio: "inherit",
+  }
+);
 
 const stale = readdirSync(root).filter((file) => file.endsWith(".ts") && !(file in files));
 
