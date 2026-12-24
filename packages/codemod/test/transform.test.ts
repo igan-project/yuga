@@ -1575,7 +1575,7 @@ const a = dayjs.locale.load("in");
 const b = dayjs.locale.load("419");
 dayjs();
 `);
-    expect(output).toContain('import localein from "yugajs/locale/in";');
+    expect(output).toContain('import localeIn from "yugajs/locale/in";');
     expect(output).toContain('import locale419 from "yugajs/locale/419";');
   });
 

@@ -1033,7 +1033,7 @@ export default function transform(
         node?.type === "StringLiteral"
           ? node.value
           : node?.type === "TemplateLiteral" && node.expressions.length === 0
-            ? node.quasis[0]?.value.cooked
+            ? node.quasis[0]?.value.cooked // cspell:disable-line
             : undefined;
       return typeof text === "string" && /^[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$/.test(text)
         ? text
@@ -1049,7 +1049,9 @@ export default function transform(
         .map((part, at) => (at === 0 ? part : part[0]!.toUpperCase() + part.slice(1)))
         .join("");
       const id = fresh(
-        /^[A-Za-z]/.test(base) && !/^(?:do|if|in)$/.test(base) ? base : `locale${base}`
+        /^[A-Za-z]/.test(base) && !/^(?:do|if|in)$/.test(base)
+          ? base
+          : `locale${base[0]!.toUpperCase()}${base.slice(1)}`
       );
       packs.set(tag, id);
       const body: Node[] = root.find(j.Program).paths()[0]!.node.body;
