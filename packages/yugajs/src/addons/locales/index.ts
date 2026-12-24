@@ -537,7 +537,7 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
           const { warn: report } = console;
 
           report(
-            `yugajs: this factory has no packs for "${tag}", its text is the engine's. Import them: import pack from "yugajs/locale/${tag}"; const factory = yuga.locale(pack). (Some locales have none: the engine's text is CLDR's.)`
+            `yugajs: this factory has no packs for "${tag}", its text is the engine's. Import the packs of yugajs/locale/${tag} (if it has any) and pass them to yuga.locale(pack).`
           );
         }
       } catch {}

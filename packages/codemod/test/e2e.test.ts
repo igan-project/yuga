@@ -59,7 +59,9 @@ const execute = (file: string): string => {
     encoding: "utf8",
     env: { ...process.env, TZ: "America/New_York" },
   });
-  expect(result.stderr).toBe("");
+  // NOTE: A locale set by a tag without its pack warns in development (#586): the migrated file has
+  // no `dayjs/locale/fr` import to turn into a pack, and the engine's text is the same.
+  expect(result.stderr.replace(/^yugajs: this factory has no packs for .*\n/gm, "")).toBe("");
   return result.stdout;
 };
 
