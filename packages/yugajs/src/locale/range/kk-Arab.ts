@@ -1,6 +1,8 @@
 import { type yuga } from "yugajs";
 
 export default <yuga.RangePack>{
+  kind: "range",
+  tag: "kk-Arab",
   range: {
     ".F": "1 5 D، X – 1 5 D، X|1 5 D، X – 5 D، X|~|1، D- 5، X|~",
     ".Fm": "1، D- 5، X, K:N:S – 1، D- 5، X, K:N:S|~|~|1، D- 5، X, K:N:S – K:N:S|~",

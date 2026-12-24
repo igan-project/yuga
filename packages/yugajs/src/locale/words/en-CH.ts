@@ -3,6 +3,8 @@ import parent from "./en-150.js";
 
 export default <yuga.WordsPack>{
   ...parent,
+  kind: "words",
+  tag: "en-CH",
   formats: {
     LT: "HH:mm",
     LTS: "HH:mm:ss",

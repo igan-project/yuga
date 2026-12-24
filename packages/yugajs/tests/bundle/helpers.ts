@@ -95,7 +95,12 @@ export const resolveExport = (
   subpath: string,
   condition: "default" | "types"
 ): string | undefined => {
-  for (const [key, target] of Object.entries(packageJson.exports)) {
+  // NOTE: As Node.js does, the longest prefix wins (`./locale/duration/*` over `./locale/*`).
+  const keys = Object.entries(packageJson.exports).toSorted(
+    ([a], [b]) => b.split("*")[0]!.length - a.split("*")[0]!.length
+  );
+
+  for (const [key, target] of keys) {
     const [prefix, suffix] = key.split("*");
     const matches =
       suffix === undefined

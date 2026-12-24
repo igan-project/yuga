@@ -1,1 +1,4 @@
-export { default } from "./nb.js";
+import { type yuga } from "yugajs";
+import base from "./nb.js";
+
+export default <yuga.DurationFormatPack>{ ...base, tag: "no" };

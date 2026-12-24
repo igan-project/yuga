@@ -1,6 +1,8 @@
 import { type yuga } from "yugajs";
 
 export default <yuga.RangePack>{
+  kind: "range",
+  tag: "tr",
   range: {
     ".m": "E.4.1 K:N:S – E.4.1 K:N:S|~",
     ".s": "E.4.1 K:N – E.4.1 K:N|~",

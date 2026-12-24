@@ -1,6 +1,8 @@
 import { type yuga } from "yugajs";
 
 export default <yuga.WordsPack>{
+  kind: "words",
+  tag: "mk",
   formats: {
     L: "D.M.YYYY г.",
     LL: "D MMMM YYYY г.",

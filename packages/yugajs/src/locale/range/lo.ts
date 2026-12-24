@@ -1,6 +1,8 @@
 import { type yuga } from "yugajs";
 
 export default <yuga.RangePack>{
+  kind: "range",
+  tag: "lo",
   range: {
     ".F": "X, E/4/1 – X, E/4/1|~|X, D/4/1 – X, D/4/1|X, D 6 1|~",
     ".Fm": "X, D 6 1, J:N:S – X, D 6 1, J:N:S|~|~|X, D 6 1, J:N:S – J:N:S|~",

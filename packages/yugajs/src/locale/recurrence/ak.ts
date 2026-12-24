@@ -1,6 +1,8 @@
 import { type yuga } from "yugajs";
 
 export default <yuga.RecurrencePack>{
+  kind: "recurrence",
+  tag: "ak",
   recurrence: {
     every: {
       s: { one: "sima sini biara", other: "sima sini {n} biara" },

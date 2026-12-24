@@ -1,6 +1,8 @@
 import { type yuga } from "yugajs";
 
 export default <yuga.RecurrencePack>{
+  kind: "recurrence",
+  tag: "ro",
   recurrence: {
     every: { one: "în fiecare {unit}", other: "la fiecare {unit}" },
     weekday: "în fiecare zi lucrătoare",

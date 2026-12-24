@@ -229,6 +229,6 @@ test("addons/interval types, range packs", () => {
   expectTypeOf(en).toEqualTypeOf<yugaType.RangePack>();
   expectTypeOf(en.range).toEqualTypeOf<yugaType.RangeRules>();
   expectTypeOf(withLocales.define).toBeCallableWith({ locales: { en } });
-  expectTypeOf(withLocales.locale("en-GB")).toEqualTypeOf<Promise<typeof withLocales>>();
+  expectTypeOf(withLocales.locale("en-GB")).toEqualTypeOf<typeof withLocales>();
   expectTypeOf(withLocales.en.range).toEqualTypeOf<yugaType.RangeRules | undefined>();
 });

@@ -1,6 +1,8 @@
 import { type yuga } from "yugajs";
 
 export default <yuga.RecurrencePack>{
+  kind: "recurrence",
+  tag: "mn",
   recurrence: {
     every: {
       d: { one: "өдөр бүр", other: "{n} өдөр тутам" },

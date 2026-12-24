@@ -1,1 +1,4 @@
-export { default } from "./bg.js";
+import { type yuga } from "yugajs";
+import base from "./bg.js";
+
+export default <yuga.WordsPack>{ ...base, tag: "ur" };

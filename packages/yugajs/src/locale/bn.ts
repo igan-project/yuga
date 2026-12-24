@@ -1,0 +1,7 @@
+import { type yuga } from "yugajs";
+import words from "./words/bn.js";
+import duration from "./duration/bn.js";
+import range from "./range/bn.js";
+import recurrence from "./recurrence/bn.js";
+
+export default <yuga.LocalePack>{ tag: "bn", packs: [words, duration, range, recurrence] };

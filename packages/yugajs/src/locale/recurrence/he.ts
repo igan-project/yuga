@@ -1,6 +1,8 @@
 import { type yuga } from "yugajs";
 
 export default <yuga.RecurrencePack>{
+  kind: "recurrence",
+  tag: "he",
   recurrence: {
     // NOTE: Safari writes the unit of 1 with a word ("יום אחד"), the nouns are literal for it.
     every: {

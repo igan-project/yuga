@@ -683,7 +683,7 @@ export const generate = (
   probes: Probes,
   range: Patterns,
   chainOf: Chain
-): { files: { [file: string]: string }; loaders: string } => {
+): { files: { [file: string]: string } } => {
   const patterns = patternsOf(probes.node, range);
   const packs = packsOf(probes, patterns, thinsOf(range), chainOf);
   const files: { [file: string]: string } = {};
@@ -737,40 +737,24 @@ export const generate = (
 
     made[tag] = true;
     files[`${tag}.ts`] =
-      `import { type yuga } from "yugajs";\n\nexport default <yuga.RangePack>{\n  range: {\n${lines
+      `import { type yuga } from "yugajs";\n\nexport default <yuga.RangePack>{\n  kind: "range",\n  tag: ${JSON.stringify(tag)},\n  range: {\n${lines
         .map(([key, value]) => `    ${JSON.stringify(key)}: ${JSON.stringify(value)},`)
         .join("\n")}\n  },\n};\n`;
   }
 
-  // NOTE: A pack the same as an earlier one (the least specific tag's) is a re-export of it: the
-  // path of every locale stays, its text is kept once.
+  // NOTE: A pack the same as an earlier one (the least specific tag's) spreads it: the path of every
+  // locale stays, its text is kept once. The tag is the pack's own, so the comparison leaves it out.
   const firsts = new Map<string, string>();
 
   for (const [file, text] of Object.entries(files)) {
-    const first = firsts.get(text);
+    const body = text.replace(/ {2}tag: .*\n/, "");
+    const first = firsts.get(body);
 
-    if (first) files[file] = `export { default } from "./${first}";\n`;
-    else firsts.set(text, file.replace(/\.ts$/, ".js"));
+    if (first)
+      files[file] =
+        `import { type yuga } from "yugajs";\nimport base from "./${first}";\n\nexport default <yuga.RangePack>{ ...base, tag: ${JSON.stringify(file.replace(/\.ts$/, ""))} };\n`;
+    else firsts.set(body, file.replace(/\.ts$/, ".js"));
   }
 
-  const loaders = `import type { PackLoader } from "../locales/packs.js";
-
-/**
- * The range packs of \`yugajs/locale/range/*\`, each a literal \`import()\` so that a bundler makes a chunk of
- * every one: the addon holds none of them, \`yuga.locale(tag)\` loads the one of the tag. Made by
- * \`scripts/range-packs.ts\`, do not edit it.
- */
-export default <Record<string, PackLoader>>{
-${Object.keys(files)
-  .map((file) => file.replace(/\.ts$/, ""))
-  .toSorted((a, b) => (a < b ? -1 : 1))
-  .map(
-    (tag) =>
-      `  ${/^[a-z]+$/.test(tag) ? tag : JSON.stringify(tag)}: () => import("../../locale/range/${tag}.js"),`
-  )
-  .join("\n")}
-};
-`;
-
-  return { files, loaders };
+  return { files };
 };

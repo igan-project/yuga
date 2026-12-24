@@ -35,10 +35,12 @@ const packs = distFiles("dist/locale/recurrence/*.js").map((file) => file.slice(
 const durationPacks = distFiles("dist/locale/duration/*.js").map((file) => file.slice(21, -3));
 const rangePacks = distFiles("dist/locale/range/*.js").map((file) => file.slice(18, -3));
 const wordPacks = distFiles("dist/locale/words/*.js").map((file) => file.slice(18, -3));
+const localeEntries = distFiles("dist/locale/*.js").map((file) => file.slice(12, -3));
 const subpaths = [
   ".",
   "./addons",
   ...addons.map((name) => `./addons/${name}`),
+  ...localeEntries.map((tag) => `./locale/${tag}`),
   ...packs.map((tag) => `./locale/recurrence/${tag}`),
   ...durationPacks.map((tag) => `./locale/duration/${tag}`),
   ...rangePacks.map((tag) => `./locale/range/${tag}`),
@@ -161,11 +163,11 @@ describe("Exports", () => {
 
   it("should build a pack of the source for each language and no other", () => {
     expect(packs).toHaveLength(99);
-    // NOTE: `yuga.locale(tag)` and `import(`yugajs/locale/recurrence/${new Intl.Locale(tag).baseName}`)` find a pack
-    // by the canonical tag.
+    // NOTE: An app imports a pack by the canonical tag.
     for (const tag of packs) expect(new Intl.Locale(tag).baseName).toBe(tag);
     for (const tag of rangePacks) expect(new Intl.Locale(tag).baseName).toBe(tag);
     for (const tag of wordPacks) expect(new Intl.Locale(tag).baseName).toBe(tag);
+    for (const tag of localeEntries) expect(new Intl.Locale(tag).baseName).toBe(tag);
     expect(wordPacks.toSorted()).toEqual(
       readdirSync(fromRoot("src/locale/words"))
         .map((file) => file.replace(/\.ts$/, ""))
@@ -178,6 +180,12 @@ describe("Exports", () => {
     );
     expect(durationPacks.toSorted()).toEqual(
       readdirSync(fromRoot("src/locale/duration"))
+        .map((file) => file.replace(/\.ts$/, ""))
+        .toSorted()
+    );
+    expect(localeEntries.toSorted()).toEqual(
+      readdirSync(fromRoot("src/locale"))
+        .filter((file) => file.endsWith(".ts"))
         .map((file) => file.replace(/\.ts$/, ""))
         .toSorted()
     );

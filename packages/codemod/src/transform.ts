@@ -1053,6 +1053,57 @@ export default function transform(
       return name;
     };
     const isStr = (node: Node): boolean => node.type === "StringLiteral";
+    // The text of a tag written as a string, `undefined` for anything else (or a text that is not
+    // a tag, it can't be a module path).
+    const literalTag = (node: Node | undefined): string | undefined => {
+      const text: unknown =
+        node?.type === "StringLiteral"
+          ? node.value
+          : node?.type === "TemplateLiteral" && node.expressions.length === 0
+            ? node.quasis[0]?.value.cooked // cspell:disable-line
+            : undefined;
+      if (typeof text !== "string" || !/^[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$/.test(text)) {
+        return undefined;
+      }
+      // NOTE: The pack's module is named by the canonical casing (`en-GB`, `zh-Hant`), a text that
+      // is not a valid tag never throws, the call stays.
+      try {
+        const [tag] = Intl.getCanonicalLocales(text);
+
+        // NOTE: A calendar or private use (`he-u-ca-hebrew`) has no pack module of its own.
+        return tag && !/-[ux]-/.test(tag) ? tag : undefined;
+      } catch {
+        return undefined;
+      }
+    };
+    // The default import of a tag's pack (`en-GB` is `enGB`), one per tag and file.
+    const packs = new Map<string, string>();
+    const packId = (tag: string): string => {
+      const known = packs.get(tag);
+      if (known !== undefined) return known;
+      const base = tag
+        .split("-")
+        .map((part, at) => (at === 0 ? part : part[0]!.toUpperCase() + part.slice(1)))
+        .join("");
+      const id = fresh(
+        !/^(?:do|if|in)$/.test(base) ? base : `locale${base[0]!.toUpperCase()}${base.slice(1)}`
+      );
+      packs.set(tag, id);
+      const body: Node[] = root.find(j.Program).paths()[0]!.node.body;
+      let last = -1;
+      body.forEach((statement, at) => {
+        if (statement.type === "ImportDeclaration") last = at;
+      });
+      body.splice(
+        last + 1,
+        0,
+        j.importDeclaration(
+          [j.importDefaultSpecifier(j.identifier(id))],
+          j.stringLiteral(`yugajs/locale/${tag}`)
+        )
+      );
+      return id;
+    };
     const rootCall = (callee: Node, ...path: string[]): boolean => {
       let current = callee;
       for (let at = path.length - 1; at >= 0; at--) {
@@ -1086,19 +1137,6 @@ export default function transform(
         ])
       );
 
-    // NOTE: `yuga.locale(tag)` is async, an `await` is only valid in an async function, or at the top
-    // level of a module (a file with `import` or `export`).
-    const isModule =
-      root.find(j.ImportDeclaration).size() > 0 ||
-      root.find(j.ExportNamedDeclaration).size() > 0 ||
-      root.find(j.ExportDefaultDeclaration).size() > 0;
-    const canAwait = (path: Path): boolean => {
-      for (let up: Path | null = path.parent; up; up = up.parent) {
-        const type: string = up.node?.type ?? "";
-        if (/Function|Method/.test(type)) return up.node.async === true;
-      }
-      return isModule;
-    };
     const done = new Set<Node>();
     const tzMessage =
       "tz.default(zone) returns a new factory (factories are immutable) with that default zone, the global default is gone: use the factory it returns.";
@@ -1119,41 +1157,48 @@ export default function transform(
       let message = "";
       if (done.has(call)) return;
       if (rootCall(call.callee, "locale", "load")) {
-        // NOTE: `yuga.locale.load(tag)` is gone: `yuga.locale(tag)` loads the packs into the factory
-        // it returns. A load followed by the setter of the same tag is one call. Never throws on
-        // another shape, the call stays with a TODO.
-        const awaited = path.parent?.node.type === "AwaitExpression";
-        const holder = awaited ? path.parent.parent : path.parent;
-        const list: Node[] | undefined = holder?.parentPath?.value;
-        const held: Node | undefined = holder?.node;
-        const at = Array.isArray(list) && held ? list.indexOf(held) : -1;
+        // NOTE: `yuga.locale.load(tag)` is gone: the app imports the pack and `yuga.locale(pack)`
+        // is synchronous. A literal tag gets `import id from "yugajs/locale/<tag>"` and the call
+        // becomes `yuga.locale(id)`, a load followed by the setter of the same tag is one
+        // statement. Never throws on another shape, the call stays with a TODO.
+        const tag = literalTag(args[0]);
         code = "locale-load";
         message =
-          "yuga.locale.load(tag) is gone: await yuga.locale(tag) returns the factory that has the packs, use it.";
-        if (
-          args.length === 1 &&
-          !spread &&
-          held?.type === "ExpressionStatement" &&
-          at >= 0 &&
-          canAwait(path)
-        ) {
-          const following: Node | undefined = (list as Node[])[at + 1];
+          'yuga.locale.load(tag) is gone: import the pack from "yugajs/locale/<tag>" and call yuga.locale(pack).';
+        if (args.length === 1 && tag !== undefined) {
+          const awaited = path.parent?.node.type === "AwaitExpression";
+          const holder = awaited ? path.parent.parent : path.parent;
+          const list: Node[] | undefined = holder?.parentPath?.value;
+          const held: Node | undefined = holder?.node;
+          const at = Array.isArray(list) && held ? list.indexOf(held) : -1;
+          const id = packId(tag);
+          call.callee = member(root$, "locale");
+          call.arguments = [j.identifier(id)];
+          const following: Node | undefined = at >= 0 ? list![at + 1] : undefined;
           const setter: Node | undefined =
             following?.type === "ExpressionStatement" ? following.expression : undefined;
-          if (
-            setter?.type === "CallExpression" &&
-            rootCall(setter.callee, "locale") &&
-            setter.arguments.length === 1 &&
-            j(setter.arguments[0]).toSource() === j(args[0]).toSource()
-          ) {
-            done.add(setter);
-            (list as Node[]).splice(at + 1, 1);
+          if (held?.type === "ExpressionStatement" && at >= 0) {
+            if (
+              setter?.type === "CallExpression" &&
+              rootCall(setter.callee, "locale") &&
+              setter.arguments.length === 1 &&
+              literalTag(setter.arguments[0]) === tag
+            ) {
+              done.add(setter);
+              list!.splice(at + 1, 1);
+            }
+            // NOTE: A statement drops the factory, it is kept to be used.
+            code = "locale-global";
+            message =
+              "yuga.locale(pack) returns a new factory (factories are immutable), the global locale is gone: use the factory it returns.";
+            next = j.variableDeclaration("const", [
+              j.variableDeclarator(j.identifier(fresh("yugaLocale")), call),
+            ]);
+            replaced = awaited ? path.parent : path;
+          } else {
+            (awaited ? path.parent : path).replace(call);
+            changed = true;
           }
-          call.callee = member(root$, "locale");
-          next = j.variableDeclaration("const", [
-            j.variableDeclarator(j.identifier(fresh("yugaLocale")), j.awaitExpression(call)),
-          ]);
-          replaced = awaited ? path.parent : path;
         } else {
           flag(path, code, message, diffs);
         }
@@ -1181,17 +1226,12 @@ export default function transform(
           code = "locale-global";
           message =
             "yuga.locale(name) returns a new factory (factories are immutable), the global locale is gone: use the factory it returns.";
-          if (statement && canAwait(path)) {
+          if (statement) {
             next = j.variableDeclaration("const", [
-              j.variableDeclarator(j.identifier(fresh("yugaLocale")), j.awaitExpression(call)),
+              j.variableDeclarator(j.identifier(fresh("yugaLocale")), call),
             ]);
           } else {
-            flag(
-              path,
-              code,
-              `${message} It is async now: await it (in an async function or at the top level of a module).`,
-              diffs
-            );
+            flag(path, code, message, diffs);
           }
         }
       } else if (rootCall(call.callee, "tz", "setDefault")) {

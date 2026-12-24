@@ -5,6 +5,8 @@ import { periods } from "../../addons/locales/periods.js";
 // ICU data (Safari on macOS, as on CI's Mac) abbreviates them. The regions that follow
 // `pt-PT` (`pt-AO`, `pt-MZ`) have it too.
 export default <yuga.WordsPack>{
+  kind: "words",
+  tag: "pt-PT",
   meridiem: periods("a.m.|p.m."),
   weekdaysShort: ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"],
 };

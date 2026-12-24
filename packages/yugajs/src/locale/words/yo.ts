@@ -1,6 +1,8 @@
 import { type yuga } from "yugajs";
 
 export default <yuga.WordsPack>{
+  kind: "words",
+  tag: "yo",
   months: [
     "Oṣù Ṣẹ́rẹ́",
     "Oṣù Èrèlè",

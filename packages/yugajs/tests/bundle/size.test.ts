@@ -98,7 +98,7 @@ describe("Packs of duration", () => {
     ).toEqual([]);
   });
 
-  // NOTE: The largest are Hebrew's (he 345 B) and Canadian French's (fr-CA 285 B).
+  // NOTE: The largest are Hebrew's (he 365 B) and Canadian French's (fr-CA 300 B).
   it("should have no pack over its budget", () => {
     const packs = readdirSync(join(output, "locale", "duration")).filter((file) =>
       file.endsWith(".js")
@@ -106,7 +106,7 @@ describe("Packs of duration", () => {
     const sizes = packs.map((file) => [file, sizeOf(`locale/duration/${file}`)]);
 
     expect(packs.length).toBeGreaterThan(60);
-    expect(sizes.filter(([, size]) => size! > 350)).toEqual([]);
+    expect(sizes.filter(([, size]) => size! > 380)).toEqual([]);
   });
 });
 
@@ -156,9 +156,9 @@ const bundled = async (name: string, source: string) => {
 
 describe("Range packs of interval", () => {
   // NOTE: Each pack is a file of its own with the patterns of the formats the engines write
-  // differently and where the dash is between thin spaces (`t`), the largest is under 850 B. A pack
+  // differently and where the dash is between thin spaces (`t`), the largest is under 900 B. A pack
   // over this is a regression or a raise on purpose.
-  const packBudget = 850;
+  const packBudget = 900;
 
   it("should have a pack for each language that needs one, none over its budget", () => {
     const packs = readdirSync(join(output, "locale", "range")).filter((file) =>
@@ -170,27 +170,8 @@ describe("Range packs of interval", () => {
     const sizes = packs.map((file) => [file, sizeOf(`locale/range/${file}`)]);
 
     expect(sizes.filter(([, size]) => size! > packBudget)).toEqual([]);
-    // NOTE: All of them, 70 kB: an app pays for the ones it imports.
-    expect(sizes.reduce((sum, [, size]) => sum + size!, 0)).toBeLessThanOrEqual(70000);
-  });
-
-  it("should keep the range packs out of its bundle, a chunk each", async () => {
-    await bundled(
-      "range",
-      `import { interval } from ${JSON.stringify(join(output, "addons/interval/index.js"))};\nconsole.log(interval);\n`
-    );
-
-    const files = readdirSync(join(output, "app", "out"));
-    const main = readFileSync(join(output, "app", "out", "range.js"), "utf8");
-
-    // NOTE: The app's file holds the addon and one lazy import of the map, not a pattern or a name of
-    // a pack (Catalan's `de gen.`, a Russian month), and each of the 283 packs is a file of its own.
-    expect(main).not.toContain("de gen.");
-    expect(main).not.toContain("\u043c\u0430\u0440\u0442\u0430");
-    expect(
-      files.filter((file) => file !== "range.js" && file.endsWith(".js")).length
-    ).toBeGreaterThanOrEqual(283);
-    expect((main.match(/import\(/g) ?? []).length).toBeLessThan(5);
+    // NOTE: All of them, 76 kB: an app pays for the ones it imports.
+    expect(sizes.reduce((sum, [, size]) => sum + size!, 0)).toBeLessThanOrEqual(80000);
   });
 });
 
@@ -217,56 +198,28 @@ describe("One entry of every addon", () => {
     ).toBeLessThanOrEqual(100);
   });
 
-  it("should keep the word packs of recurrence out of its bundle, a chunk each", async () => {
-    const lazy = await bundled(
-      "lazy",
-      `import { recurrence } from ${JSON.stringify(join(output, "addons/recurrence/index.js"))};\nconsole.log(recurrence);\n`
-    );
-    const files = readdirSync(join(output, "app", "out"));
-    const main = readFileSync(join(output, "app", "out", "lazy.js"), "utf8");
+  // NOTE: The packs are imported by the app (`yugajs/locale/<tag>`), no addon holds one or loads one:
+  // the bundle of an addon has no text of a language (French's "toutes les", Russian's "каждые",
+  // German's "Sek.", Catalan's "de gen.") and no `import()`.
+  it("should hold no pack and import none", async () => {
+    for (const [name, addon, id] of [
+      ["recurrence", "recurrence", "recurrence"],
+      ["interval", "interval", "interval"],
+      ["duration-format", "duration-format", "durationFormat"],
+      ["locales", "locales", "locales"],
+    ] as const) {
+      // oxlint-disable-next-line no-await-in-loop
+      await bundled(
+        `lazy-${name}`,
+        `import { ${id} } from ${JSON.stringify(join(output, `addons/${addon}/index.js`))};\nconsole.log(${id});\n`
+      );
 
-    // NOTE: The app's file holds the addon and one lazy import of the map, not a phrase of a pack (French's
-    // "toutes les", Russian's "каждые"), and each of the 99 packs is a file of its own that loads on
-    // demand. The bundle is the same size as the entry of the addon, a pack adds nothing to it.
-    expect(main).not.toContain("toutes les");
-    expect(main).not.toContain("каждые");
-    expect(
-      files.filter((file) => file !== "lazy.js" && file.endsWith(".js")).length
-    ).toBeGreaterThanOrEqual(99);
-    expect(lazy, "the app's own file").toBeLessThan(budgets["addons/recurrence"]!);
+      const main = readFileSync(join(output, "app", "out", `lazy-${name}.js`), "utf8");
 
-    // NOTE: The map of the loaders is a chunk of its own too: the app's file imports it lazily, and the
-    // file that holds the 99 `import()` of the packs is none of the packs and not the app's.
-    const maps = files.filter(
-      (file) =>
-        file !== "lazy.js" &&
-        file.endsWith(".js") &&
-        (readFileSync(join(output, "app", "out", file), "utf8").match(/import\(/g) ?? []).length ===
-          99
-    );
-
-    expect(maps).toHaveLength(1);
-    expect((main.match(/import\(/g) ?? []).length).toBeLessThan(5);
-  });
-
-  it("should keep the packs of duration-format out of its bundle, a chunk each", async () => {
-    await bundled(
-      "lazy-duration",
-      `import { durationFormat } from ${JSON.stringify(join(output, "addons/duration-format/index.js"))};\nconsole.log(durationFormat);\n`
-    );
-    const files = readdirSync(join(output, "app", "out")).filter((file) => file.endsWith(".js"));
-    const main = readFileSync(join(output, "app", "out", "lazy-duration.js"), "utf8");
-    const chunks = files
-      .filter((file) => file !== "lazy-duration.js")
-      .map((file) => readFileSync(join(output, "app", "out", file), "utf8"));
-
-    // NOTE: The app's file holds one lazy import of the map and not a word of a pack (German's
-    // "Sek.", Japanese's "秒"), the words are in chunks that load on demand.
-    expect(main).not.toContain("Sek.");
-    expect(main).not.toContain("Min.");
-    expect((main.match(/import\(/g) ?? []).length).toBeLessThan(5);
-    expect(chunks.some((chunk) => chunk.includes("Sek."))).toBe(true);
-    expect(chunks.some((chunk) => chunk.includes("秒"))).toBe(true);
+      for (const text of ["toutes les", "каждые", "Sek.", "de gen."])
+        expect(main, `${name} has ${text}`).not.toContain(text);
+      expect(main.includes("import("), `${name} imports`).toBe(false);
+    }
   });
 
   it("should cost nothing for an addon that is imported and not used", async () => {

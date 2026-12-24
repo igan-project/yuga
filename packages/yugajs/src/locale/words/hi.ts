@@ -2,6 +2,8 @@ import { type yuga } from "yugajs";
 import { periods } from "../../addons/locales/periods.js";
 
 export default <yuga.WordsPack>{
+  kind: "words",
+  tag: "hi",
   meridiem: periods("AM|PM"),
   months: [
     "जनवरी",

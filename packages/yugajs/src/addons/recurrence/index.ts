@@ -6,7 +6,7 @@ import { zoneNames } from "yugajs/addons/zone-names";
 import { format } from "yugajs/addons/format";
 import { type Calendar, calendarOf } from "./calendar.js";
 import { dateOf, dayNumber, mod } from "./days.js";
-import { registerPacks } from "../locales/packs.js";
+import { takePacks } from "../../shared/packs.js";
 import { humanize, weekdayNames as weekdays } from "./humanize.js";
 import type { Calc, Compiled, Engine, Profile, Progressions, Shape } from "./types.js";
 
@@ -179,7 +179,8 @@ declare module "yugajs" {
      * `rule.humanize()`, a partial locale to register under the language's name (`yuga.define({
      * locales: { fr } })`).
      */
-    export interface RecurrencePack {
+    export interface RecurrencePack extends Pack {
+      readonly kind: "recurrence";
       recurrence: RecurrenceWords;
     }
 
@@ -1119,8 +1120,8 @@ type Id = "recurrence" | "zoneNames" | "bounds" | "format" | "locales" | "setter
 
 const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
   (__, Yuga, factory) => {
-    // NOTE: The word packs of the languages, loaded by `yuga.locale(tag)`.
-    registerPacks(factory, "recurrence", () => import("./packs.js"));
+    // NOTE: The factory keeps the recurrence packs it is given (`yuga.locale(tag, packs)`).
+    takePacks(factory, "recurrence");
     // NOTE: The duration addon's part of the factory, when it is installed (in either order).
     const durations = (): Partial<yugaType.Factory<"duration">> =>
       <Partial<yugaType.Factory<"duration">>>(<unknown>factory);

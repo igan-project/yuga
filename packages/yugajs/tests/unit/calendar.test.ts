@@ -10,6 +10,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 dayjs.extend(dayjsCalendar);
 
 // NOTE: Only the expectations use localized formats, `calendar` itself needs none.
+import { packed } from "./helpers.js";
+
 const yuga = base.with(locales, calendar, localizedFormat);
 
 afterEach(() => {
@@ -296,7 +298,7 @@ describe("formats on a prototype", () => {
 // NOTE: Safari on macOS has Apple's data, these are CLDR's text, the same in every engine (#444).
 const words = async (name: string) => {
   // NOTE: CLDR's day periods are in the word packs (an engine's data differs).
-  const loaded = await yuga.locale(name);
+  const loaded = await packed(yuga, name);
 
   return [-1, 0, 1].map((offset) =>
     loaded("2024-05-16T09:00:00")
@@ -322,7 +324,7 @@ describe("calendar's yesterday in locales Safari writes differently (#444)", () 
     ["ur-IN", "گزشتہ کل 12:30 PM"],
   ])("should write yesterday of %s as %s", async (name, text) => {
     expect(
-      (await yuga.locale(name))
+      (await packed(yuga, name))
         .utc("2024-06-24T12:30:00")
         .locale(name)
         .calendar(yuga.utc("2024-06-25T12:30:00"))
@@ -337,7 +339,7 @@ describe("calendar's yesterday in locales Safari writes differently (#444)", () 
     ["ur", "کل", -1, "گزشتہ کل 12:30 PM"],
     ["pa", "ਕੱਲ੍ਹ", 1, "ਕੱਲ੍ਹ 12:30 PM"],
   ])("should fix %s's %s of Apple's data for %i days", async (name, spoken, days, text) => {
-    const loaded = await yuga.locale(name);
+    const loaded = await packed(yuga, name);
     const spy = vi.spyOn(Intl.RelativeTimeFormat.prototype, "format").mockReturnValue(spoken);
 
     try {
@@ -361,7 +363,7 @@ describe("word packs of the day words (#444)", () => {
   it.skipIf(Intl.RelativeTimeFormat.supportedLocalesOf("rw").length === 0)(
     "should write CLDR's yesterday, today and tomorrow of Kinyarwanda from its pack",
     async () => {
-      const loaded = await yuga.locale("rw");
+      const loaded = await packed(yuga, "rw");
 
       const now = loaded("2024-05-15T10:20:30").locale("rw");
 

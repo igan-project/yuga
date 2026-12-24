@@ -1,6 +1,8 @@
 import { type yuga } from "yugajs";
 
 export default <yuga.RangePack>{
+  kind: "range",
+  tag: "hy",
   range: {
     ".Fm": "1 թ. 6 D, X, K:N:S – 1 թ. 6 D, X, K:N:S|~|~",
     ".Fs": "1 թ. 6 D, X, K:N – 1 թ. 6 D, X, K:N|~|~",

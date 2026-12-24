@@ -15,9 +15,15 @@ import * as fc from "fast-check";
 import { DateTime, Duration, Interval } from "luxon";
 import { Temporal as Oracle } from "temporal-polyfill/implementation";
 import { describe, expect, it, vi } from "vitest";
-import { inspect } from "./helpers.js";
 import { zones } from "./arbitraries.js";
-import { checkRatio, useSystemZone } from "./helpers.js";
+import { checkRatio, inspect, packed, useSystemZone } from "./helpers.js";
+
+// NOTE: The range packs by tag, what `yugajs/locale/range/<tag>` exports.
+const rangeLoaders = Object.fromEntries(
+  Object.entries(import.meta.glob<{ default: object }>("../../src/locale/range/*.ts")).map(
+    ([path, load]) => [/([^/]+)\.ts$/.exec(path)![1]!, load]
+  )
+) as Record<string, () => Promise<{ default: yugaType.RangePack }>>;
 
 const yuga = core.with(
   interval,
@@ -1137,7 +1143,7 @@ describe("Range packs", () => {
   // locales the other tests use stay the engine's own.
   const written = async (tag: string, style: string, pair: string) => {
     const [start, end] = pairs[pair]!;
-    const pack = (await (await import("@/addons/interval/packs.js")).default[tag]!()).default;
+    const pack = (await rangeLoaders[tag]!()).default;
     const name = registerPack(pack, tag);
 
     return yuga.interval(yuga.utc(start), yuga.utc(end)).locale(name).formatRange(styles[style]);
@@ -1548,7 +1554,7 @@ describe("Range packs", () => {
   for (const [tag, style, pair, text] of thinned)
     it(`should write ${tag}'s ${style} range of ${pair} with CLDR's thin spaces`, async () => {
       const [start, end] = pairs[pair]!;
-      const loaded = await yuga.locale(tag);
+      const loaded = await packed(yuga, tag);
 
       expect(
         loaded.interval(loaded.utc(start), loaded.utc(end)).locale(tag).formatRange(styles[style])
@@ -1613,7 +1619,7 @@ describe("Range packs", () => {
 
   for (const [name, tag, options, [start, end], text] of engineOptions)
     it(`should write ${tag}'s range with ${name} with CLDR's thin spaces`, async () => {
-      const loaded = await yuga.locale(tag);
+      const loaded = await packed(yuga, tag);
 
       expect(
         loaded.interval(loaded.utc(start), loaded.utc(end)).locale(tag).formatRange(options)
@@ -1638,7 +1644,7 @@ describe("Range packs", () => {
     it(`should write ${tag}'s ${style} range of ${pair} as CLDR does with the pack of its parent locale`, async () => {
       const [start, end] = pairs[pair]!;
 
-      const loaded = await yuga.locale(tag);
+      const loaded = await packed(yuga, tag);
 
       expect(
         spaces(
@@ -1661,7 +1667,7 @@ describe("Range packs", () => {
   });
 
   it("should have a pack of patterns for every language it lists", async () => {
-    const loaders = (await import("@/addons/interval/packs.js")).default;
+    const loaders = rangeLoaders;
     const tags = Object.keys(loaders);
 
     expect(tags).toHaveLength(283);
@@ -1867,7 +1873,7 @@ describe("Range packs", () => {
 
   it("should write the engine's own text for options a pattern doesn't know", async () => {
     const [start, end] = pairs["sameDayPm"]!;
-    const loaders = (await import("@/addons/interval/packs.js")).default;
+    const loaders = rangeLoaders;
     const text = async (tag: string, options: Intl.DateTimeFormatOptions) =>
       spaces(
         yuga
@@ -2060,7 +2066,7 @@ describe("Range packs", () => {
   it("should write the engine's own text for a format and dates its pack has no pattern for", async () => {
     // NOTE: English's pack has patterns where engines differ: a range of seconds has none.
     const [start, end] = ["2024-05-15T10:00:10Z", "2024-05-15T10:00:40Z"];
-    const pack = (await (await import("@/addons/interval/packs.js")).default["en"]!()).default;
+    const pack = (await rangeLoaders["en"]!()).default;
 
     expect(
       spaces(
@@ -2080,7 +2086,8 @@ describe("Range packs", () => {
   });
 
   it("should load the pack of the tag itself, its language's when it has none", async () => {
-    const loaded = await yuga.locale("en-GB", { preload: ["zh-TW"] });
+    const loaded = yuga.locale("en-GB", [(await import("@/locale/range/en-GB.js")).default]);
+    const taiwan = yuga.locale("zh-TW", [(await import("@/locale/range/zh-Hant.js")).default]);
 
     const gb = loaded.interval(
       loaded.utc("2024-05-15T10:00:00Z"),
@@ -2090,7 +2097,7 @@ describe("Range packs", () => {
     expect(loaded.locales["en-gb"]?.range).toEqual(
       (await import("@/locale/range/en-GB.js")).default.range
     );
-    expect(loaded.locales["zh-tw"]?.range).toEqual(
+    expect(taiwan.locales["zh-tw"]?.range).toEqual(
       (await import("@/locale/range/zh-Hant.js")).default.range
     );
     expect(
@@ -2099,7 +2106,7 @@ describe("Range packs", () => {
   });
 
   it("should load Arabic's own pack for `ar`, not Egyptian Arabic's", async () => {
-    const loaded = await yuga.locale("ar");
+    const loaded = yuga.locale("ar", [(await import("@/locale/range/ar.js")).default]);
 
     expect(loaded.locales["ar"]?.range).toEqual(
       (await import("@/locale/range/ar.js")).default.range

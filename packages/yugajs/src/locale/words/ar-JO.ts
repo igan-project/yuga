@@ -1,6 +1,8 @@
 import { type yuga } from "yugajs";
 
 export default <yuga.WordsPack>{
+  kind: "words",
+  tag: "ar-JO",
   monthsShort: [
     "كانون الثاني",
     "شباط",

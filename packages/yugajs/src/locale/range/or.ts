@@ -1,6 +1,8 @@
 import { type yuga } from "yugajs";
 
 export default <yuga.RangePack>{
+  kind: "range",
+  tag: "or",
   range: {
     ".F": "X, 5 D, 1 – X, 5 D, 1|X, 5 D – X, 5 D, 1|~|X, 5 D, 1|~",
     ".Fm": "H:N:S P ଠାରେ X, 5 D, 1 – H:N:S P ଠାରେ X, 5 D, 1|~|~|X, 5 D, 1, H:N:S P – H:N:S P|~",

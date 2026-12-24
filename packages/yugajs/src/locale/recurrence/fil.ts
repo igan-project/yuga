@@ -1,6 +1,8 @@
 import { type yuga } from "yugajs";
 
 export default <yuga.RecurrencePack>{
+  kind: "recurrence",
+  tag: "fil",
   recurrence: {
     every: {
       y: { 1: "taon-taon", other: "bawat {unit}" },

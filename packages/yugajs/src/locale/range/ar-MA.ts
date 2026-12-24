@@ -1,6 +1,8 @@
 import { type yuga } from "yugajs";
 
 export default <yuga.RangePack>{
+  kind: "range",
+  tag: "ar-MA",
   range: {
     ".F": "X، D 5 1 – X، D 5 1",
     ".Fm": "X، D 5 1 في K:N:S – X، D 5 1 في K:N:S|~|~|X، D 5 1، K:N:S – K:N:S|~",

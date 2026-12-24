@@ -1,6 +1,8 @@
 import { type yuga } from "yugajs";
 
 export default <yuga.WordsPack>{
+  kind: "words",
+  tag: "pl",
   relativeWords: {
     day: {
       past: { one: "{0} dzień temu", other: "{0} dni temu" },
