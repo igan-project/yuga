@@ -1729,6 +1729,30 @@ const aliasText = (factory: ReturnType<typeof make>, tag: string) =>
 /**
  * Whether the engine writes a full date and a time the same for two tags, as for one locale.
  */
+// NOTE: The registry is shared, each case takes a language of its own and puts it back.
+const defining = (name: string, run: () => void) => {
+  const saved = locales[name];
+
+  delete locales[name];
+
+  try {
+    run();
+  } finally {
+    delete locales[name];
+
+    if (saved) locales[name] = saved;
+  }
+};
+const named = (letter: string) => ({
+  months: <never>Array.from({ length: 12 }, (_, month) => `${letter}${month}`),
+  weekdays: <never>Array.from({ length: 7 }, (_, day) => `${letter}${day}`),
+});
+
+const read = (given: ReturnType<typeof make>, tag: string) =>
+  given("2027-12-31").locale(tag).format("MMMM dddd");
+const words = (tag: string) =>
+  <never>{ kind: "words", tag, ...named("p"), weekdaysShort: marked.weekdaysShort };
+
 describe("packs of another tag of the same locale (#598)", () => {
   // NOTE: The old code of a language, and a default script written out.
   for (const [pack, other] of <const>[
@@ -1736,6 +1760,8 @@ describe("packs of another tag of the same locale (#598)", () => {
     ["az", "az-Latn"],
     ["zh", "zh-Hans"],
     ["sr", "sr-Cyrl"],
+    ["he", "iw-IL"],
+    ["id", "in-ID"],
   ])
     it.skipIf(!has(pack) || !has(other))(
       `should print the packs of ${pack} for a date in ${other}, and for a factory chosen with ${other}`,
@@ -1860,7 +1886,7 @@ describe("packs of another tag of the same locale (#598)", () => {
     );
 
   it.skipIf(!has("es-ES"))(
-    "should keep one set of packs for a language and its default region, the one given later wins",
+    "should print the packs of its own tag for a language and its default region, in any order",
     () => {
       const intl = make();
       const language = { ...marked, tag: "es", weekdaysShort: ["a", "b", "c", "d", "e", "f", "g"] };
@@ -1872,10 +1898,10 @@ describe("packs of another tag of the same locale (#598)", () => {
       const regionLast = intl.locale("es-ES", [language, region]);
       const languageLast = make().locale("es-ES", [region, language]);
 
-      expect(aliasText(regionLast, "es")).toBe("m");
-      expect(aliasText(regionLast, "es-ES")).toBe("m");
-      expect(aliasText(languageLast, "es")).toBe("f");
-      expect(aliasText(languageLast, "es-ES")).toBe("f");
+      for (const given of [regionLast, languageLast]) {
+        expect(aliasText(given, "es")).toBe("f");
+        expect(aliasText(given, "es-ES")).toBe("m");
+      }
     }
   );
 
@@ -1984,6 +2010,60 @@ describe("packs of another tag of the same locale (#598)", () => {
     }
   );
 
+  for (const [pack, asked] of <const>[
+    ["pl", "pl"],
+    ["pl", "pl-PL"],
+    ["he", "iw"],
+    ["az", "az-Latn"],
+    ["es", "es-ES"],
+  ])
+    it.skipIf(!has(asked))(
+      `should print the names defined for ${asked} with the pack of ${pack}, before a use or after`,
+      () =>
+        defining(asked.toLowerCase(), () => {
+          const intl = make();
+          const given = intl.locale(pack, [words(pack)]);
+          const plain = intl.locale(asked);
+          const instance = given("2027-12-31").locale(asked);
+
+          expect(read(given, asked)).toBe("p11 p5");
+
+          intl.define({ locales: { [asked]: named("a") } });
+
+          expect(read(given, asked)).toBe("a11 a5");
+          expect(instance.format("MMMM dddd")).toBe("a11 a5");
+          expect(read(intl.locale(pack, [words(pack)]), asked)).toBe("a11 a5");
+          expect(given.locales[asked.toLowerCase()]).toMatchObject(named("a"));
+          expect(read(plain, asked)).toBe("a11 a5");
+
+          intl.define({ locales: { [asked]: named("b") } });
+
+          expect(read(given, asked)).toBe("b11 b5");
+          expect(instance.format("MMMM dddd")).toBe("b11 b5");
+        })
+    );
+
+  it("should describe a name of a factory with packs with its packs", () =>
+    defining("az", () => {
+      const intl = make();
+      const given = intl.locale("az", [words("az")]);
+
+      intl.define({ locales: { az: named("a") } });
+
+      expect(Object.getOwnPropertyDescriptor(given.locales, "az")?.value).toMatchObject(named("a"));
+    }));
+
+  it("should print the names defined before a factory with the pack is used", () =>
+    defining("pl", () => {
+      const intl = make();
+      const given = intl.locale("pl", [words("pl")]);
+
+      intl.define({ locales: { pl: named("a") } });
+
+      expect(read(given, "pl")).toBe("a11 a5");
+      expect(read(intl.locale("pl", [words("pl")]), "pl")).toBe("a11 a5");
+    }));
+
   it("should keep a locale the app defined under an alias over the packs of its locale", () => {
     const saved = locales["iw"];
 
@@ -2005,18 +2085,26 @@ describe("packs of another tag of the same locale (#598)", () => {
     }
   });
 
-  it("should give the packs of both tags of a locale to a date in either", () => {
+  it("should print each tag's own pack, and the pack of the key's tag for another tag", () => {
     const short = { kind: "words", tag: "he", weekdaysShort: marked.weekdaysShort } as const;
-    const min = {
+    const other = {
       kind: "words",
       tag: "iw",
-      weekdaysMin: ["a", "b", "c", "d", "e", "f", "g"],
+      weekdaysShort: ["a", "b", "c", "d", "e", "f", "g"],
     } as const;
-    const given = make()
-      .locale("he", [<never>short])
-      .locale("iw", [<never>min]);
 
-    expect(given("2027-12-31").locale("iw").format("ddd dd")).toBe("F f");
+    for (const given of [
+      make()
+        .locale("he", [<never>short])
+        .locale("iw", [<never>other]),
+      make()
+        .locale("iw", [<never>other])
+        .locale("he", [<never>short]),
+    ]) {
+      expect(aliasText(given, "he")).toBe("F");
+      expect(aliasText(given, "iw")).toBe("f");
+      expect(aliasText(given, "he-IL")).toBe("F");
+    }
   });
 
   // NOTE: Its likely script is Hant, the engine may have no data for it and print `zh`'s Simplified.
