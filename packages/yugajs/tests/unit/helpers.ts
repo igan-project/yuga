@@ -1,6 +1,7 @@
 import { expect, onTestFinished, vi } from "vitest";
 import { yuga } from "@/index.js";
 import { forgetSystemZone } from "@/internal.js";
+import { chainOf } from "@/shared/locale-chain.js";
 
 /**
  * The `Temporal` cache of an instance, `undefined` until it's built.
@@ -188,4 +189,18 @@ export const useDateBackedZone = (zone: string): void => {
     stub.mockRestore();
     forgetSystemZone();
   });
+};
+
+const entries = import.meta.glob<{ default: yuga.LocalePack }>("../../src/locale/*.ts");
+
+/**
+ * The factory with the packs of a tag, from the entry of the first of its chain that has one
+ * (`en-KE` has `en-001`'s): what a browser needs for the same text as CLDR's.
+ */
+export const packed = async (factory: yuga, tag: string): Promise<yuga> => {
+  const found = chainOf(tag)
+    .map((name) => entries[`../../src/locale/${name}.ts`])
+    .find((load) => load !== undefined);
+
+  return factory.locale(tag, found ? (await found()).default.packs : []);
 };

@@ -15,24 +15,10 @@ import * as fc from "fast-check";
 import { DateTime, Duration, Interval } from "luxon";
 import { Temporal as Oracle } from "temporal-polyfill/implementation";
 import { describe, expect, it, vi } from "vitest";
-import { chainOf } from "@/shared/locale-chain.js";
-import { inspect } from "./helpers.js";
 import { zones } from "./arbitraries.js";
-import { checkRatio, useSystemZone } from "./helpers.js";
+import { checkRatio, inspect, packed, useSystemZone } from "./helpers.js";
 
 // NOTE: The range packs by tag, what `yugajs/locale/range/<tag>` exports.
-const entries = import.meta.glob<{ default: yugaType.LocalePack }>("../../src/locale/*.ts");
-/**
- * The factory with the packs of a tag, from the entry of the first of its chain that has one
- * (`en-KE` has `en-001`'s).
- */
-const packed = async (tag: string) => {
-  const found = chainOf(tag)
-    .map((name) => entries[`../../src/locale/${name}.ts`])
-    .find((load) => load !== undefined);
-
-  return yuga.locale(tag, found ? (await found()).default.packs : []);
-};
 const rangeLoaders = Object.fromEntries(
   Object.entries(import.meta.glob<{ default: object }>("../../src/locale/range/*.ts")).map(
     ([path, load]) => [/([^/]+)\.ts$/.exec(path)![1]!, load]
@@ -1568,7 +1554,7 @@ describe("Range packs", () => {
   for (const [tag, style, pair, text] of thinned)
     it(`should write ${tag}'s ${style} range of ${pair} with CLDR's thin spaces`, async () => {
       const [start, end] = pairs[pair]!;
-      const loaded = await packed(tag);
+      const loaded = await packed(yuga, tag);
 
       expect(
         loaded.interval(loaded.utc(start), loaded.utc(end)).locale(tag).formatRange(styles[style])
@@ -1633,7 +1619,7 @@ describe("Range packs", () => {
 
   for (const [name, tag, options, [start, end], text] of engineOptions)
     it(`should write ${tag}'s range with ${name} with CLDR's thin spaces`, async () => {
-      const loaded = await packed(tag);
+      const loaded = await packed(yuga, tag);
 
       expect(
         loaded.interval(loaded.utc(start), loaded.utc(end)).locale(tag).formatRange(options)
@@ -1658,7 +1644,7 @@ describe("Range packs", () => {
     it(`should write ${tag}'s ${style} range of ${pair} as CLDR does with the pack of its parent locale`, async () => {
       const [start, end] = pairs[pair]!;
 
-      const loaded = await packed(tag);
+      const loaded = await packed(yuga, tag);
 
       expect(
         spaces(

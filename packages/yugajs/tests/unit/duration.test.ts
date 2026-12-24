@@ -12,7 +12,7 @@ import dayjsRelativeTime from "dayjs/plugin/relativeTime.js";
 import { test } from "@fast-check/vitest";
 import * as fc from "fast-check";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { inspect } from "./helpers.js";
+import { inspect, packed } from "./helpers.js";
 import { durationInput, durationObject, wallClock } from "./arbitraries.js";
 import { checkRatio } from "./helpers.js";
 
@@ -1543,7 +1543,7 @@ describe("word packs of relative words in humanize (#444)", () => {
   it.skipIf(Intl.RelativeTimeFormat.supportedLocalesOf("nn").length === 0)(
     "should write CLDR's words of Nynorsk's days",
     async () => {
-      const nn = await yuga.locale("nn");
+      const nn = await packed(yuga, "nn");
 
       expect(nn.duration("P3D").locale("nn").humanize(true)).toBe("om 3 døgn");
       expect(nn.duration("P3D").locale("nn").humanize()).toBe("3 døgn");

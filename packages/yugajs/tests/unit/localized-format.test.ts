@@ -13,6 +13,7 @@ import * as fc from "fast-check";
 import { describe, expect, it, vi } from "vitest";
 import * as arb from "./arbitraries.js";
 
+import { packed } from "./helpers.js";
 const yuga = base.with(localesAddon, formatAddon, customParseFormat, localizedFormat);
 
 dayjs.extend(customParseFormatPlugin);
@@ -303,7 +304,7 @@ const at = (name: string, token: string) =>
 
 // NOTE: With the word packs of the locale loaded, they have CLDR's day periods (an engine's data differs).
 const loaded = async (name: string, token: string) =>
-  (await yuga.locale(name)).utc("2027-12-31T13:05:09").locale(name).format(token);
+  (await packed(yuga, name)).utc("2027-12-31T13:05:09").locale(name).format(token);
 
 describe("localized formats the same in every engine (#444)", () => {
   it.each([
@@ -379,7 +380,7 @@ describe("localized formats in locales Safari writes differently (#444)", () => 
     ["ta", "LT", "11:05 PM"],
   ])("should format %s's %s as %s", async (name, token, text) => {
     expect(
-      (await yuga.locale(name))
+      (await packed(yuga, name))
         .utc("2027-12-31T23:05:09")
         .locale(name)
         .format(token)

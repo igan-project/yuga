@@ -48,7 +48,7 @@ import "moment/locale/pl.js";
 import "moment/locale/ru.js";
 import "moment/locale/uk.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { checkRatio, isNode } from "./helpers.js";
+import { checkRatio, isNode, packed } from "./helpers.js";
 
 const yuga = base.with(localesAddon, formatAddon, customParseFormat, bounds);
 
@@ -588,7 +588,7 @@ describe("locale", () => {
     ["sd-Arab-IN", "شام"],
   ])("should write the day period of the variant %s as CLDR does", async (name, text) => {
     // NOTE: The text is CLDR's with the word packs loaded, an engine's own data differs (Apple's).
-    expect((await yuga.locale(name))("2027-12-31 13:05").locale(name).format("A")).toBe(text);
+    expect((await packed(yuga, name))("2027-12-31 13:05").locale(name).format("A")).toBe(text);
   });
 
   it("should leave a script's day period to the engine, not the language's text", () => {
@@ -974,7 +974,7 @@ describe("Intl versus Day.js's locale files", () => {
     const name = locale(dayjsLocale.name) ?? "";
     const intl = locales[name];
     // NOTE: The word pack has CLDR's day periods where an engine's data differs (Safari's Hebrew).
-    const loaded = await yuga.locale(name);
+    const loaded = await packed(yuga, name);
 
     const differences = templates.filter((template) =>
       dates.some(
@@ -1191,7 +1191,7 @@ const at = (iso: string, name: string, template: string) =>
 
 // NOTE: CLDR's day periods are in the word packs (an engine's data differs, Apple's).
 const withPack = async (iso: string, name: string, template: string) =>
-  (await yuga.locale(name)).utc(iso).locale(name).format(template);
+  (await packed(yuga, name)).utc(iso).locale(name).format(template);
 
 describe("the same text in every engine (#444)", () => {
   it.each([
@@ -1535,22 +1535,28 @@ describe("yuga.locale, a tag, a pack or packs", () => {
   });
 });
 
+// NOTE: Chromium builds ship without the data of some locales (Kinyarwanda's), their text is English's.
+const has = (tag: string) => Intl.DateTimeFormat.supportedLocalesOf(tag).length > 0;
+
 describe("date.locale, the warning of a factory without packs", () => {
-  it("should warn once per tag in development when an instance asks for a locale built out of Intl", () => {
-    const intl = make();
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  it.skipIf(!has("fy"))(
+    "should warn once per tag in development when an instance asks for a locale built out of Intl",
+    () => {
+      const intl = make();
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 
-    try {
-      intl("2024-05-15").locale("fy");
-      intl("2024-05-16").locale("fy");
-      intl("2024-05-16").locale("FY");
+      try {
+        intl("2024-05-15").locale("fy");
+        intl("2024-05-16").locale("fy");
+        intl("2024-05-16").locale("FY");
 
-      expect(about(warn, "fy")).toHaveLength(1);
-      expect(String(warn.mock.calls[0]![0])).toContain("has no packs");
-    } finally {
-      warn.mockRestore();
+        expect(about(warn, "fy")).toHaveLength(1);
+        expect(String(warn.mock.calls[0]![0])).toContain("has no packs");
+      } finally {
+        warn.mockRestore();
+      }
     }
-  });
+  );
 
   it("should not warn when the factory was given the packs of the tag or of its language", () => {
     const intl = make();
@@ -1603,9 +1609,6 @@ describe("date.locale, the warning of a factory without packs", () => {
     }
   });
 });
-
-// NOTE: Chromium builds ship without the data of some locales (Kinyarwanda's), their text is English's.
-const has = (tag: string) => Intl.DateTimeFormat.supportedLocalesOf(tag).length > 0;
 
 describe("word packs of names, templates and day periods (#444)", () => {
   const intl = make();
