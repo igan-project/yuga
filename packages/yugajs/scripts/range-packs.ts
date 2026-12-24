@@ -12,7 +12,7 @@
 //
 // NOTE: The generator is the only source of `src/locale/range` (the packs), `src/addons/interval/packs.ts` (their
 // loaders): a run
-// from the cache leaves `git diff` of them empty, a change in them is made here and the files
+// from the cache (and the same Node.js, whose ICU writes the thin spaces of `t`) leaves `git diff` of them empty, a change in them is made here and the files
 // are made again. The packs have every option set (`options.ts`) an engine writes another text for
 // than Node.js does, thin and no-break spaces of the dash included.
 //

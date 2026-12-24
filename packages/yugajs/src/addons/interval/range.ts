@@ -139,7 +139,7 @@ const text = (
 
   return (
     (!own
-      ? options?.dayPeriod
+      ? type === "dayPeriod" && options?.dayPeriod
         ? // NOTE: A range writes the abbreviated day period (`short`) whatever the option's width.
           formatter(
             `${resolved.locale} ${resolved.timeZone} ${calendar} ${system} period`,
@@ -251,7 +251,7 @@ export const keyOf = (
   const time = own["timeStyle"];
   const key =
     date || time
-      ? `.${date ? String(date)[0]!.toUpperCase() : ""}${time ? String(time)[0] : ""}${cycle ? letter : ""}`
+      ? `.${date ? String(date)[0]!.toUpperCase() : ""}${time ? String(time)[0] + (cycle ? letter : "") : ""}`
       : fields || (options ? "y1M1d1" : ".M");
 
   return resolved.calendar === defaultCalendar(resolved.locale)
@@ -289,13 +289,12 @@ export const thinKey = (
     ? ""
     : `@${/^(hebrew|chinese)$/.test(resolved.calendar) ? resolved.calendar[0] : "g"}`;
 
-  return clock
-    ? `T${clock}`
-    : `${
-        date
-          ? `S${String(date)[0]}`
-          : `${own["weekday"] ? "E" + (own["weekday"] === "long" ? 4 : 3) : ""}${own["era"] ? "G" : ""}${own["year"] ? "y" : ""}${own["month"] ? "M" + (month === "long" ? 4 : month === "numeric" ? 1 : month === "2-digit" ? 2 : 3) : ""}${own["day"] ? "d" : ""}`
-      }${calendar}`;
+  const days = date
+    ? `S${String(date)[0]}`
+    : `${own["weekday"] ? "E" + (own["weekday"] === "long" ? 4 : 3) : ""}${own["era"] ? "G" : ""}${own["year"] ? "y" : ""}${own["month"] ? "M" + (month === "long" ? 4 : month === "numeric" ? 1 : month === "2-digit" ? 2 : 3) : ""}${own["day"] ? "d" : ""}`;
+
+  // NOTE: Options with no field are a medium date for none at all, the numeric date `Intl` writes else.
+  return clock ? `T${clock}` : (days || (options ? "yM1d" : "Sm")) + calendar;
 };
 
 /**
@@ -364,7 +363,12 @@ export const patternText = (
   const style = keyOf(resolved, options);
 
   const choices = (patterns[style] ?? "").split("|");
-  let place = difference(resolved.timeZone, patterns["c"] ?? resolved.calendar, start, end);
+  let place = difference(
+    resolved.timeZone,
+    (!options?.calendar && patterns["c"]) || resolved.calendar,
+    start,
+    end
+  );
 
   // NOTE: `~` is the pattern before it.
   while (choices[place] === "~") place--;

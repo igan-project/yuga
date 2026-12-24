@@ -1102,7 +1102,11 @@ const write = (
       resolvedOf.set(format, own);
     }
 
-    if (own.thin(() => difference(own.zone, patterns?.["c"] ?? own.calendar, start, end)))
+    if (
+      own.thin(() =>
+        difference(own.zone, (!used?.calendar && patterns?.["c"]) || own.calendar, start, end)
+      )
+    )
       text = text.replaceAll(" – ", "\u2009–\u2009");
   }
 

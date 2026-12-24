@@ -1828,12 +1828,21 @@ describe("Range packs", () => {
       );
     });
 
-    it("should write the months of a date alone and a calendar's names", () => {
+    it("should write the months of a date alone", () => {
       expect(spaced({ M3: "|||9 – 9" }, { month: "short" })).toBe("May – May");
       expect(spaced({ M4: "|||0 – 0" }, { month: "long" })).toBe("May – May");
     });
 
-    it("should take the numbering system and calendar of the options over the pack's", () => {
+    it("should take the calendar of the options over the pack's", () => {
+      expect(
+        spaced(
+          { c: "gregory", "y1M1d1@hebrew": "|||1" },
+          { year: "numeric", month: "numeric", day: "numeric", calendar: "hebrew" }
+        )
+      ).toBe("5784");
+    });
+
+    it("should take the numbering system of the options over the pack's", () => {
       expect(
         spaced(
           { n: "arab", c: "gregory", y1M1d1: "|||1/3/D" },
