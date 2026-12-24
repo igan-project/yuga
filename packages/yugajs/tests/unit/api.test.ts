@@ -942,7 +942,6 @@ describe("Locale on instances", () => {
     const custom = { ...yuga.en, name: "custom-weeks", weekStart: 3 };
 
     expect(yuga("2024-05-13").locale(custom).startOf("week").date()).toBe(8);
-    expect(yuga("2024-05-13").locale("other", custom).locale()).toBe("other");
   });
 
   it("should start weeks on the locale's week start the same as Day.js", () => {

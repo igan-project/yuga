@@ -441,6 +441,67 @@ dayjs.locale(fr);
     expect(todos(output)).toHaveLength(3);
   });
 
+  test("a locale object on a date from the factory is define and its name", () => {
+    const output = migrate(code`
+import dayjs from "dayjs";
+const a = dayjs("2024-05-15").locale("pirate", pirate);
+// kept
+const b = dayjs().add(1, "day").locale(name, { months });
+`);
+    expect(output).toMatch(
+      /yuga\.define\(\{\s*locales: \{\s*"pirate": pirate\s*\}\s*\}\);\s*const a/
+    );
+    expect(output).toContain(`const a = yuga("2024-05-15").locale("pirate");`);
+    expect(output).toMatch(/\[name\]: \{\s*months\s*\}/);
+    expect(output).toContain(`const b = yuga().add(1, "day").locale(name);`);
+    expect(output).toContain("// kept");
+    expect(todos(output)).toHaveLength(2);
+  });
+
+  test("a locale object that reads a binding the definition can not see is only flagged", () => {
+    const output = migrate(code`
+import dayjs from "dayjs";
+const f = (m) => dayjs().locale("x", { months: m });
+const p = {}, a = dayjs().locale("y", p); // trailing
+`);
+    expect(output).toContain(`dayjs`.replace("dayjs", "yuga") + `().locale("x", { months: m })`);
+    expect(output).not.toMatch(/^\s*yuga\.define\(/m);
+    expect(todos(output)).toHaveLength(2);
+  });
+
+  test("a destructuring declarator holding a locale object does not throw", () => {
+    const output = migrate(code`
+import dayjs from "dayjs";
+const { x } = dayjs().locale("a", { k: 1 });
+const [d] = [dayjs().locale("b", d)];
+`);
+    expect(output).toContain(`const { x } = yuga().locale("a");`);
+    expect(output).toContain(`const [d] = [yuga().locale("b", d)];`);
+    expect(todos(output)).toHaveLength(2);
+  });
+
+  test("a trailing comment stays on the statement", () => {
+    const output = migrate(code`
+import dayjs from "dayjs";
+const a = dayjs().locale("x", o); // trailing
+`);
+    expect(output).toMatch(/const a = yuga\(\)\.locale\("x"\); \/\/ trailing/);
+  });
+
+  test("a locale object on a receiver that is not known is only flagged", () => {
+    const output = migrate(code`
+import dayjs from "dayjs";
+const a = date.locale("pirate", pirate);
+const b = dayjs().locale("x", make());
+if (c) dayjs().locale("pirate", pirate);
+`);
+    expect(output).toContain(`const a = date.locale("pirate", pirate);`);
+    expect(output).toContain(`const b = yuga().locale("x", make());`);
+    expect(output).toMatch(/if \(c\)\s+yuga\(\)\.locale\("pirate", pirate\);/);
+    expect(output).not.toMatch(/^\s*yuga\.define\(/m);
+    expect(todos(output)).toHaveLength(3);
+  });
+
   test("the time zone default is a factory, a name that is taken is skipped", () => {
     const output = migrate(code`
 import dayjs from "dayjs";
@@ -1651,11 +1712,12 @@ const x = (dayjs.locale("fr"), 1);
     expect(todos(output)).toHaveLength(1);
   });
 
-  test("an instance locale with an object is not turned into a global define", () => {
+  test("an instance locale with an object is defined once and used by its name", () => {
     const output = migrate(code`
 import dayjs from "dayjs";
 const x = dayjs().locale("pirate", { months: [] });
 `);
-    expect(output).not.toContain("define");
+    expect(output).toContain("yuga.define(");
+    expect(output).toContain(`const x = yuga().locale("pirate");`);
   });
 });

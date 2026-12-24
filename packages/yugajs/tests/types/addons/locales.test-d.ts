@@ -14,7 +14,6 @@ export const tagged: yuga.Yuga<"locales">[] = [
   factory("2024-05-15").locale("de-AT"),
   factory("2024-05-15", { locale: custom }),
   factory().locale(custom),
-  factory().locale("en-custom-instance", custom),
 ];
 export const registry: Record<string, yuga.Locale> = factory.locales;
 export const registryAlias: Record<string, yuga.Locale> = factory.Ls;
@@ -32,9 +31,9 @@ test("addons/locales types, the instance and the factory locale overloads", () =
   // The instance: a getter, and a setter that returns the instance.
   expectTypeOf(factory().locale).toBeCallableWith();
   expectTypeOf(factory().locale).toBeCallableWith("fr");
-  expectTypeOf(factory().locale).toBeCallableWith("fr", custom);
+  // @ts-expect-error -- an instance takes no locale object with a name, `define` registers it.
+  factory().locale("fr", custom);
   expectTypeOf(factory().locale).toBeCallableWith(custom);
-  expectTypeOf(factory().locale("fr", custom)).toEqualTypeOf<yuga.Yuga<"locales">>();
   // The factory: the name of its locale, or a new factory with the tag's.
   expectTypeOf(factory.locale()).toBeString();
   expectTypeOf(factory.locale("en-global")).toEqualTypeOf<yuga.Factory<"locales">>();
