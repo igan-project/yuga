@@ -275,10 +275,9 @@ const packOptions: Record<string, Intl.DateTimeFormatOptions> = {
   numeric: { year: "numeric", month: "numeric", day: "numeric" },
 };
 
-// NOTE: The options the range packs leave to the engine (the text is its own, CLDR's words in its order, and
-// CLDR's spaces around the dash all the same): a
-// time zone name, an era, a day period, fractional seconds, an hour cycle with a style, a numbering
-// system and a calendar other than the Gregorian.
+// NOTE: The options the range packs leave to the engine (its words, in CLDR's order and with CLDR's
+// spaces around the dash): a time zone name, an era, a day period, fractional seconds, an hour cycle
+// with a style, a numbering system and a calendar other than the Gregorian.
 const engineOptions: Record<string, Intl.DateTimeFormatOptions> = {
   "zone name": { hour: "numeric", minute: "numeric", timeZoneName: "short" },
   era: { era: "short", year: "numeric", month: "short" },
