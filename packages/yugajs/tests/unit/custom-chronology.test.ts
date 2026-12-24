@@ -1042,9 +1042,8 @@ describe("customChronology years of a lunisolar calendar", () => {
   });
 });
 
-// NOTE: Node.js only, a library of its own (`fresh`): the calendars it registers (a `persian` one)
-// would otherwise leak into the other suites of the file, or only register after another test has
-// cleared the addon's mark (an addon installs once, the first config wins).
+// NOTE: A library of its own (`isolated`), with ids no other test registers (replacing a built-in id
+// is in the Node.js-only tests above).
 describe("customChronology hardening", () => {
   let lib: Fresh;
 
