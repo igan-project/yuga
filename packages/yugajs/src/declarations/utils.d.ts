@@ -82,7 +82,7 @@ declare module "yugajs" {
        * for an unknown one. Set by `yugajs/addons/locales`: without it the `locale` of a config is
        * ignored and every instance is `en`. Core calls it for the `locale` of a config.
        */
-      localeName?: (preset: string | Locale, object?: Locale) => string | null;
+      localeName?: (preset: string, object?: Locale) => string | null;
 
       /**
        * The method an addon wraps, in the `f` of a holder: the one another addon set on this

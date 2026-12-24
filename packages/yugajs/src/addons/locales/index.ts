@@ -58,9 +58,7 @@ declare module "yugajs" {
            *   // With `format` too.
            *   yuga("2024-05-15").locale("fr").format("dddd D MMMM"); // "mercredi 15 mai"
            */
-          locale<W extends number = Weekday, Y extends number = 1 | 2 | 3 | 4 | 5 | 6 | 7>(
-            preset: string | LocaleInput<W, Y, Ids>
-          ): yuga.Yuga<Ids>;
+          locale(preset: string): yuga.Yuga<Ids>;
         };
 
         Factory: {
@@ -136,12 +134,12 @@ declare module "yugajs" {
 
         Options: {
           /**
-           * The locale of the instance, a name or an object to register (see `yuga.locale`). The
-           * factory's locale by default, or the locale of a parsed instance. A calendar in the name
-           * (`"he-u-ca-hebrew"`) is the chronology of `yugajs/addons/chronology`, ignored without
-           * it.
+           * The locale of the instance, a name (see `yuga.locale`; `yuga.define({ locales })`
+           * registers a locale of your own). The factory's locale by default, or the locale of a
+           * parsed instance. A calendar in the name (`"he-u-ca-hebrew"`) is the chronology of
+           * `yugajs/addons/chronology`, ignored without it.
            */
-          locale?: string | Locale<Ids>;
+          locale?: string;
         };
 
         Utils: {
@@ -411,7 +409,7 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
           ]) ?? en;
 
     prototype.locale = <yuga.Yuga<"locales">["locale"]>(
-      function (this: yuga.Yuga, preset?: string | yuga.Locale): string | yuga.Yuga {
+      function (this: yuga.Yuga, preset?: string): string | yuga.Yuga {
         if (!preset) return this.$l;
 
         const instance = <yuga.Mutable>this.clone();

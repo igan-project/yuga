@@ -488,6 +488,45 @@ const a = dayjs().locale("x", o); // trailing
     expect(output).toMatch(/const a = yuga\(\)\.locale\("x"\); \/\/ trailing/);
   });
 
+  test("an instance locale of a single object is define and the object's name", () => {
+    const output = migrate(code`
+import dayjs from "dayjs";
+import fr from "dayjs/locale/fr";
+const a = dayjs("2024-05-15").locale({ name: "pirate", months: [] });
+const b = dayjs().locale(fr);
+`);
+    expect(output).toMatch(
+      /yuga\.define\(\{\s*locales: \{\s*"pirate": \{\s*name: "pirate",\s*months: \[\]\s*\}\s*\}\s*\}\);\s*const a/
+    );
+    expect(output).toContain(`const a = yuga("2024-05-15").locale("pirate");`);
+    expect(output).toMatch(
+      /yuga\.define\(\{\s*locales: \{\s*\[fr\.name\]: fr\s*\}\s*\}\);\s*const b/
+    );
+    expect(output).toContain(`const b = yuga().locale(fr.name);`);
+    // NOTE: One for each rewrite and one for the import of a locale object.
+    expect(todos(output)).toHaveLength(3);
+  });
+
+  test("an instance locale of a single object with a name that is not a string is only flagged", () => {
+    const output = migrate(code`
+import dayjs from "dayjs";
+const a = dayjs().locale({ name, months: [] });
+const b = dayjs().locale({ ...base });
+const c = dayjs().locale({ name() {} });
+const d = dayjs().locale({ months: [] });
+const e = date.locale({ name: "x" });
+const f = dayjs().locale(lang);
+`);
+    expect(output).toContain("yuga().locale({ name, months: [] })");
+    expect(output).toContain("yuga().locale({ ...base })");
+    expect(output).toContain("yuga().locale({ name() {} })");
+    expect(output).toContain("yuga().locale({ months: [] })");
+    expect(output).toContain(`date.locale({ name: "x" })`);
+    expect(output).toContain("yuga().locale(lang)");
+    expect(output).not.toMatch(/^\s*yuga\.define\(/m);
+    expect(todos(output)).toHaveLength(5);
+  });
+
   test("a locale object on a receiver that is not known is only flagged", () => {
     const output = migrate(code`
 import dayjs from "dayjs";
@@ -1116,9 +1155,11 @@ export const f = (d: Dayjs) => dayjs(d);
     ).toBe(
       `import type { Yuga } from "./yuga";\nimport type { yuga } from "yugajs";\nexport let d: Yuga, c: yuga.Parsable;\n`
     );
-    expect(migrate(`let t: import("dayjs").Dayjs;\n`, "src/a.ts", { module: "src/yuga.ts" })).toBe(
-      `let t: import("./yuga").Yuga;\n`
-    );
+    expect(
+      migrate(`let t: import("dayjs").Dayjs;\n`, "src/a.ts", {
+        module: "src/yuga.ts",
+      })
+    ).toBe(`let t: import("./yuga").Yuga;\n`);
     expect(
       migrate(`/** @type {import("dayjs").Dayjs} */\nlet t;\n`, "src/a.js", {
         module: "src/yuga.js",

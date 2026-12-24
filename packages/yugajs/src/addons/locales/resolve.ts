@@ -28,8 +28,8 @@ const isLocale = (object: unknown): object is yuga.Locale =>
  * - A registered name resolves its locale (names are lowercase, `"en-GB"` is `"en-gb"`), `en` is the
  *   one registered by default. Any other name is built by `resolve` out of `Intl` (any BCP 47 tag)
  *   and registered.
- * - A name with a locale object registers the object under that name.
- * - A locale object registers it under its own `name`.
+ * - A name with a locale object registers the object under that name (`yuga.define({ locales })` and
+ *   the factory's `localeData().set`). A locale object alone isn't a locale to resolve.
  * - A name with a partial object (without `months` and `weekdays` lists and an `ordinal` function) is
  *   merged over the locale of that name by `resolve` too (`yuga.define({ locales: { fr: {
  *   recurrence } } })`). Anything else (a number, `null`, an array) registers nothing.
@@ -49,7 +49,7 @@ export const locale = (
     partial?: Partial<yuga.Locale>,
     table?: Record<string, yuga.Locale>
   ) => [name: string, locale: yuga.Locale] | undefined,
-  preset?: string | yuga.Locale,
+  preset?: string,
   object?: yuga.Locale,
   scope: Record<string, yuga.Locale> = locales
 ): string | null => {
@@ -75,9 +75,6 @@ export const locale = (
       if (object != null) scope[name] = found[1];
       else if (!scope[name]) locales[name] = found[1];
     }
-  } else if (isLocale(preset)) {
-    // NOTE: Registered lowercase, the same as names, so it's found by any casing.
-    scope[(name = preset.name.toLowerCase())] = preset;
   }
 
   return name;

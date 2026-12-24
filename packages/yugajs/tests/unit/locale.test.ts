@@ -53,7 +53,7 @@ import { checkRatio, isNode, packed } from "./helpers.js";
 const yuga = base.with(localesAddon, formatAddon, customParseFormat, bounds);
 
 // NOTE: The module's `locale` with the resolver of the `locales` addon, the one `yuga.locale` passes.
-const locale = (preset?: string | Types.Locale, object?: Types.Locale) =>
+const locale = (preset?: string, object?: Types.Locale) =>
   resolve(yuga.$.resolveLocale, preset, object);
 
 // NOTE: `Do` is a token of Day.js's `advancedFormat` plugin, parsing formats its `customParseFormat`.
@@ -64,7 +64,7 @@ moment.locale("en");
 
 afterEach(() => {
   // NOTE: Some tests merge into English, and the nightly run shuffles them: each finds it as it was.
-  locale(en);
+  locale("en", en);
 });
 
 const pad = (value: number) => String(value).padStart(2, "0");
@@ -149,27 +149,6 @@ describe("locale", () => {
 
     expect(instance.startOf("week").date()).toBe(12);
     expect(yuga.$.localeOf(instance)).toBe(en);
-  });
-
-  it("should keep a locale object of an instance or a config to the factory it is from", () => {
-    const own = base.with(localesAddon, formatAddon, bounds);
-    const other = base.with(localesAddon, formatAddon, customParseFormat);
-    const custom = { ...en, name: "instance-only", weekStart: 3 };
-    const config = { ...en, name: "config-only", weekStart: 2 };
-
-    expect(own("2024-05-15").locale(custom).locale()).toBe("instance-only");
-    expect(own("2024-05-15", { locale: <never>config }).locale()).toBe("config-only");
-    expect(own("2024-05-15").locale("instance-only").startOf("week").format("YYYY-MM-DD")).toBe(
-      "2024-05-15"
-    );
-    expect(own.locales["instance-only"]).toBe(custom);
-    expect(own.locales["config-only"]).toBe(config);
-    // NOTE: Not registered globally, the other factories and the registry have none of them.
-    expect(other.locales["instance-only"]).toBeUndefined();
-    expect(other.locales["config-only"]).toBeUndefined();
-    expect(yuga.locales["instance-only"]).toBeUndefined();
-    expect(locales["instance-only"]).toBeUndefined();
-    expect(locales["config-only"]).toBeUndefined();
   });
 
   it("should get the locale of a factory", () => {
@@ -378,7 +357,7 @@ describe("locale", () => {
     expect((<{ custom?: unknown }>merged).custom).toEqual({ a: 1 });
     expect(merged.months[0]).toBe("January");
     expect(Object.keys({ ...merged })).toContain("months");
-    expect(locale(<never>{ ...merged, name: "x-alias" })).toBe("x-alias");
+    expect(locale("x-alias", { ...merged, name: "x-alias" })).toBe("x-alias");
   });
 
   it.each([
@@ -400,7 +379,6 @@ describe("locale", () => {
   });
 
   it("should merge over a locale whose name is inherited", () => {
-    locale(<never>Object.create(yuga.en));
     expect(locale("en", <never>{ weekStart: 3 })).toBe("en");
     expect(locales["en"]!.name).toBe("en");
     expect(locales["en"]!.weekStart).toBe(3);
@@ -494,10 +472,10 @@ describe("locale", () => {
     expect(yuga.Ls).toBe(yuga.locales);
   });
 
-  it("should register locale objects by their name in lowercase", () => {
+  it("should register a locale object by its name in lowercase", () => {
     const custom = { ...en, name: "en-GB", weekStart: 3 };
 
-    expect(locale(custom)).toBe("en-gb");
+    expect(locale("en-GB", custom)).toBe("en-gb");
     expect(locales["en-gb"]).toBe(custom);
     expect(yuga("2024-05-15").locale("en-GB").startOf("week").format("YYYY-MM-DD")).toBe(
       "2024-05-15"
@@ -736,8 +714,10 @@ describe("month names in a date", () => {
 
     const custom = { ...locales["ru"]!, name: "custom-ru" };
 
+    yuga.define({ locales: { "custom-ru": custom } });
+
     expect(Object.keys(custom)).not.toContain("$months");
-    expect(yuga("2024-05-15").locale(custom).format("D MMMM")).toBe("15 май");
+    expect(yuga("2024-05-15").locale("custom-ru").format("D MMMM")).toBe("15 май");
   });
 
   it("should use the names in a date a custom locale supplies", () => {
@@ -1084,7 +1064,7 @@ describe("meridiems in parsing", () => {
       meridiem: (hour: number) => (hour < 6 ? "night" : hour < 12 ? "morning" : "evening"),
     };
 
-    locale(custom);
+    locale("en-periods", custom);
     expect(yuga("05:00 night", "hh:mm A", "en-periods").format("HH:mm")).toBe("05:00");
     expect(yuga("07:00 evening", "hh:mm A", "en-periods").format("HH:mm")).toBe("19:00");
     delete locales["en-periods"];

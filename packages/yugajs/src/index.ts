@@ -648,7 +648,7 @@ const make = (
   const build = (
     parsable: yuga.Parsable | undefined,
     template: string | readonly string[] | undefined,
-    preset: string | yuga.Locale | boolean | undefined,
+    preset: string | boolean | undefined,
     strict: boolean | undefined,
     utc?: boolean
   ): yuga.Yuga | yuga.Factory => {
@@ -670,7 +670,7 @@ const make = (
     ((
       parsable?: yuga.Parsable,
       options?: string | readonly string[] | yuga.Options,
-      preset?: string | yuga.Locale | boolean,
+      preset?: string | boolean,
       strict?: boolean
     ): yuga.Yuga | yuga.Factory => {
       const config = typeof options === "object" ? configOf(options, parsable) : undefined;
@@ -937,7 +937,7 @@ const make = (
   yuga.utc = (
     parsable?: yuga.Parsable,
     template?: string | readonly string[],
-    preset?: string | yuga.Locale | boolean,
+    preset?: string | boolean,
     strict?: boolean
   ) => <yuga.Yuga>build(parsable, template, preset, strict, true);
 
@@ -1219,12 +1219,12 @@ declare namespace yuga {
      */
     zone?: string;
     /**
-     * The locale of the instance, a name or an object to register (see `yuga.locale` of
-     * `yugajs/addons/locales`, ignored without it). The factory's locale by default, or the locale
-     * of a parsed instance. A calendar in the name (`"he-u-ca-hebrew"`) is the chronology of
-     * `yugajs/addons/chronology`, ignored without it.
+     * The locale of the instance, a name (see `yuga.locale` of `yugajs/addons/locales`, ignored
+     * without it; `yuga.define({ locales })` registers a locale of your own). The factory's locale
+     * by default, or the locale of a parsed instance. A calendar in the name (`"he-u-ca-hebrew"`)
+     * is the chronology of `yugajs/addons/chronology`, ignored without it.
      */
-    locale?: string | Locale;
+    locale?: string;
   }
 
   /**

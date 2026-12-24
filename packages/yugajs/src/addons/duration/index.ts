@@ -486,8 +486,8 @@ class Duration {
   }
 
   locale(): string;
-  locale(preset: string | yugaType.Locale): Duration;
-  locale(preset?: string | yugaType.Locale): string | Duration {
+  locale(preset: string): Duration;
+  locale(preset?: string): string | Duration {
     if (!preset) return this.$locale;
 
     // NOTE: Rebalanced from the milliseconds, the same as Day.js.

@@ -899,8 +899,13 @@ describe("Fallbacks", () => {
   });
 
   it("should name a month a locale doesn't have as an empty string", () => {
-    const empty = { ...yuga.en, name: "shift-empty", months: [], monthsShort: undefined };
-    const value = at("2024-08-12", { year: "08-01" }).locale(<never>empty);
+    yuga.define({
+      locales: {
+        "shift-empty": { ...yuga.en, name: "shift-empty", months: [], monthsShort: undefined },
+      },
+    });
+
+    const value = at("2024-08-12", { year: "08-01" }).locale("shift-empty");
 
     expect(value.format("MMMM|MMM")).toBe("|");
   });
@@ -1131,8 +1136,11 @@ describe("Shift mutation gaps", () => {
 
   describe("The week", () => {
     it("should start on the week day of the shifts, also Sunday in a Monday locale", () => {
-      const sunday = { ...yuga.en, name: "shift-monday", weekStart: 1 };
-      const value = at("2024-08-14T12:00", { week: 0 }).locale(<never>sunday);
+      yuga.define({
+        locales: { "shift-monday": { ...yuga.en, name: "shift-monday", weekStart: 1 } },
+      });
+
+      const value = at("2024-08-14T12:00", { week: 0 }).locale("shift-monday");
 
       expect(iso(value.startOf("week"))).toBe("2024-08-11T00:00:00.000Z");
       expect(iso(value.endOf("week"))).toBe("2024-08-17T23:59:59.999Z");
@@ -1142,24 +1150,26 @@ describe("Shift mutation gaps", () => {
     });
 
     it("should start on the week day of the locale without one", () => {
-      const monday = { ...yuga.en, name: "shift-monday", weekStart: 1 };
+      yuga.define({
+        locales: { "shift-monday": { ...yuga.en, name: "shift-monday", weekStart: 1 } },
+      });
+
       const value = at("2024-08-14T12:00", { year: "08-01" });
 
       expect(iso(value.startOf("week"))).toBe("2024-08-11T00:00:00.000Z");
-      expect(iso(value.locale(<never>monday).startOf("week"))).toBe("2024-08-12T00:00:00.000Z");
+      expect(iso(value.locale("shift-monday").startOf("week"))).toBe("2024-08-12T00:00:00.000Z");
     });
 
     it("should number the weeks by the week day of the shifts or of the locale", () => {
-      const monday = { ...yuga.en, name: "shift-monday", weekStart: 1 };
+      yuga.define({
+        locales: { "shift-monday": { ...yuga.en, name: "shift-monday", weekStart: 1 } },
+      });
+
       const sunday = at("2024-08-11", { year: "08-01" });
 
       expect(sunday.week()).toBe(3);
-      expect(sunday.locale(<never>monday).week()).toBe(2);
-      expect(
-        at("2024-08-11", { year: "08-01", week: 0 })
-          .locale(<never>monday)
-          .week()
-      ).toBe(3);
+      expect(sunday.locale("shift-monday").week()).toBe(2);
+      expect(at("2024-08-11", { year: "08-01", week: 0 }).locale("shift-monday").week()).toBe(3);
       expect(at("2024-08-11", { year: "08-01", week: 1 }).week()).toBe(2);
     });
   });

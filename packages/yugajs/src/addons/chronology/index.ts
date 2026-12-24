@@ -677,7 +677,7 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
      * Temporal's id of the calendar of a locale tag (see `CA`), `""` for none or an unknown one
      * (`Intl` ignores those).
      */
-    const tagged = (tag: string | yuga.Locale | undefined): string => {
+    const tagged = (tag: string | undefined): string => {
       const keys = typeof tag === "string" && U.exec(tag.toLowerCase());
 
       // NOTE: perf, a name without a calendar isn't looked up.
@@ -886,7 +886,7 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
      * The calendar of a locale tag core resolves, `""` for the others (an unknown locale keeps the
      * locale, and the chronology too).
      */
-    const resolvedTag = (tag: string | yuga.Locale | undefined): string => {
+    const resolvedTag = (tag: string | undefined): string => {
       const id = tagged(tag);
 
       return id && factory.$.localeName!(<string>tag) ? id : "";
@@ -1285,7 +1285,7 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
     // language. An unknown calendar is ignored, the same as an unknown language.
     const localeOf = previous("locale");
 
-    prototype.locale = function (this: Instance, preset?: string | yuga.Locale) {
+    prototype.locale = function (this: Instance, preset?: string) {
       const result = localeOf.f!.call(this, <string>preset);
       const id = resolvedTag(preset);
 

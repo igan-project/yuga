@@ -973,8 +973,8 @@ class Interval {
   }
 
   locale(): string;
-  locale(preset: string | yugaType.Locale): Interval;
-  locale(preset?: string | yugaType.Locale): string | Interval {
+  locale(preset: string): Interval;
+  locale(preset?: string): string | Interval {
     return preset
       ? both(this, (instance) => moved(instance, "locale", preset))
       : this.start.locale();

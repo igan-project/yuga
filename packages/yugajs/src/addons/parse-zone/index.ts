@@ -38,7 +38,7 @@ declare module "yugajs" {
           parseZone(
             parsable?: yugaType.Parsable<Ids>,
             format?: string | readonly string[],
-            locale?: string | yugaType.Locale<Ids> | boolean,
+            locale?: string | boolean,
             strict?: boolean
           ): yugaType.Yuga<Ids>;
         };
