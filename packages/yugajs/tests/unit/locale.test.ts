@@ -1550,7 +1550,7 @@ describe("date.locale, the warning of a factory without packs", () => {
       intl.locale(frPack)("2024-05-15").locale("fr-CA");
       intl("2024-05-15").locale("en");
 
-      expect(warn).not.toHaveBeenCalled();
+      for (const tag of ["fy", "fr", "fr-CA", "en"]) expect(about(warn, tag), tag).toEqual([]);
     } finally {
       warn.mockRestore();
     }

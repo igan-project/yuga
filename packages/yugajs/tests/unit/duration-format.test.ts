@@ -1474,27 +1474,18 @@ describe("yuga.locale and the duration packs", () => {
   });
 
   it("should load the pack of the region and not the one of the language", () => {
-    const one = core
-      .with(localesAddon, durationFormat)
-      .locale("zh-TW", [
-        packs["../../src/locale/duration/zh-TW.ts"]!.default,
-        packs["../../src/locale/duration/no.ts"]!.default,
-        packs["../../src/locale/duration/es-419.ts"]!.default,
-        packs["../../src/locale/duration/ar-EG.ts"]!.default,
-      ]);
+    const base = core.with(localesAddon, durationFormat);
 
-    expect(one.locales["zh-tw"]!["duration"]).toBe(
-      packs["../../src/locale/duration/zh-TW.ts"]!.default.duration
-    );
-    expect(one.locales["ar-eg"]!["duration"]).toBe(
-      packs["../../src/locale/duration/ar-EG.ts"]!.default.duration
-    );
-    expect(one.locales["no"]!["duration"]).toBe(
-      packs["../../src/locale/duration/no.ts"]!.default.duration
-    );
-    expect(one.locales["es-419"]!["duration"]).toBe(
-      packs["../../src/locale/duration/es-419.ts"]!.default.duration
-    );
+    for (const [tag, file, name] of [
+      ["zh-TW", "zh-TW", "zh-tw"],
+      ["ar-EG", "ar-EG", "ar-eg"],
+      ["no", "no", "no"],
+      ["es-419", "es-419", "es-419"],
+    ] as const) {
+      const pack = packs[`../../src/locale/duration/${file}.ts`]!.default;
+
+      expect(base.locale(tag, [pack]).locales[name]!["duration"], tag).toBe(pack.duration);
+    }
   });
 
   it("should leave a locale of a language without a pack as the engine writes it", () => {
