@@ -18,6 +18,7 @@ import esMxPack from "@/locale/es-MX.js";
 import esPack from "@/locale/es.js";
 import fiPack from "@/locale/fi.js";
 import frDuration from "@/locale/duration/fr.js";
+import elPack from "@/locale/el.js";
 import frPack from "@/locale/fr.js";
 import frRange from "@/locale/range/fr.js";
 import frRecurrence from "@/locale/recurrence/fr.js";
@@ -1358,6 +1359,75 @@ describe("yuga.locale, a tag, a pack or packs", () => {
 
     expect(app.locale()).toBe("th");
     expect(app("2027-12-31").format("ddd")).toBe("F");
+  });
+
+  it("should give each language the packs it was given, whatever factories were made before", () => {
+    const intl = make();
+    const ex = { kind: "words", tag: "fr", months: Array<string>(12).fill("ex") };
+    const why = { kind: "words", tag: "fr", months: Array<string>(12).fill("why") };
+    const monthsOf = (factory: typeof intl): string[] =>
+      ["fr-SN", "fr-ML"].map((tag) => factory("2024-01-05").locale(tag).format("MMMM"));
+    const first = intl.locale("fr-SN", [ex]).locale("fr-ML", [why]);
+    const swapped = intl.locale("fr-SN", [why]).locale("fr-ML", [ex]);
+
+    expect(monthsOf(first)).toEqual(["ex", "why"]);
+    expect(monthsOf(swapped)).toEqual(["why", "ex"]);
+    expect(intl.locale("fr-SN", [ex]).locale("fr-ML", [why])).toBe(first);
+  });
+
+  it("should use the packs of a tag in the order they were given", () => {
+    const intl = make();
+    const un = { kind: "words", tag: "fr", months: Array<string>(12).fill("un") };
+    const deux = { kind: "words", tag: "fr", months: Array<string>(12).fill("deux") };
+    const monthOf = (factory: typeof intl): string => factory("2024-01-05").format("MMMM");
+    const first = intl.locale("fr", [un]).locale("fr", [deux]);
+    const swapped = intl.locale("fr", [deux]).locale("fr", [un]);
+
+    expect([first, swapped].map(monthOf)).toEqual(["deux", "un"]);
+    expect(intl.locale("fr", [un]).locale("fr", [deux])).toBe(first);
+  });
+
+  it("should be the same factory when given a pack that is already its tag's last", () => {
+    const intl = make();
+    const un = { kind: "words", tag: "fr", months: Array<string>(12).fill("un") };
+    const zwei = { kind: "words", tag: "de", months: Array<string>(12).fill("zwei") };
+    const french = intl.locale("fr", [un]);
+    const both = french.locale("de", [zwei]).locale("fr", [un]);
+
+    expect(french.locale("fr", [un])).toBe(french);
+    expect(both.locale("fr", [un])).toBe(both);
+    expect(both.locale("de", [zwei]).locale("fr", [un])).toBe(both);
+  });
+
+  it("should return to the same factory when switching back and forth between languages", () => {
+    const intl = make();
+    const french = [{ kind: "words", tag: "fr", months: Array<string>(12).fill("un") }];
+    const german = [{ kind: "words", tag: "de", months: Array<string>(12).fill("zwei") }];
+    const spanish = [{ kind: "words", tag: "es", months: Array<string>(12).fill("tres") }];
+    const all = intl.locale("fr", french).locale("de", german).locale("es", spanish);
+
+    expect(all.locale("fr", french).locale("es", spanish)).toBe(all);
+    expect(all.locale("de", german).locale("fr", french).locale("es", spanish)).toBe(all);
+    expect(intl.locale("de", german).locale("fr", french).locale("es", spanish)).toBe(all);
+  });
+
+  it("should apply an earlier pack of a tag again when it is given again", () => {
+    const intl = make();
+    const un = { kind: "words", tag: "fr", months: Array<string>(12).fill("un") };
+    const deux = { kind: "words", tag: "fr", months: Array<string>(12).fill("deux") };
+    const again = intl.locale("fr", [un]).locale("fr", [deux]).locale("fr", [un]);
+
+    expect(again("2024-01-05").format("MMMM")).toBe("un");
+  });
+
+  it("should use a ready-made pack and a hand-picked one in the order they were given", () => {
+    const intl = make();
+    const mine = { kind: "words", tag: "el", months: Array<string>(12).fill("mien") };
+    const monthOf = (factory: typeof intl): string => factory("2024-01-05").format("MMMM");
+    const last = intl.locale(elPack).locale("el", [mine]);
+    const first = intl.locale("el", [mine]).locale(elPack);
+
+    expect([last, first].map(monthOf)).toEqual(["mien", monthOf(intl.locale(elPack))]);
   });
 
   it("should take the module namespace of a locale as well, what an import() returns", () => {
