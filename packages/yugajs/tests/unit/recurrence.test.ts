@@ -7695,17 +7695,18 @@ describe("searches calculate far occurrences instead of stopping at a cap (#520)
         const time = start + at * interval * unit * 1e3;
         // NOTE: The parts of the UTC time by arithmetic: millions of `Date`s take seconds under the
         // pinned now's clock (the nightly run's).
-        const part = (length: number, count: number): number => Math.floor(time / length) % count;
+        const timePart = (length: number, count: number): number =>
+          Math.floor(time / length) % count;
 
         if (
           time > from &&
-          (!options.byHour || (<number[]>options.byHour).includes(part(36e5, 24))) &&
+          (!options.byHour || (<number[]>options.byHour).includes(timePart(36e5, 24))) &&
           (frequency === "hourly" ||
             !options.byMinute ||
-            (<number[]>options.byMinute).includes(part(6e4, 60))) &&
+            (<number[]>options.byMinute).includes(timePart(6e4, 60))) &&
           (frequency !== "secondly" ||
             !options.bySecond ||
-            (<number[]>options.bySecond).includes(part(1e3, 60)))
+            (<number[]>options.bySecond).includes(timePart(1e3, 60)))
         )
           expected = time;
       }
