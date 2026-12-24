@@ -219,6 +219,33 @@ describe("relativeTime other locales", () => {
     expect(at("fr").from(yuga(base).add(2, "hour"), true)).toBe("2\u00A0heures");
   });
 
+  // cspell:disable
+  // NOTE: Chromium builds ship without the data of some locales, their text is English's.
+  it
+    .skipIf(!Intl.RelativeTimeFormat.supportedLocalesOf("ha").length)
+    .each(["auto", "never"] as const)(
+    "Should write Hausa's unit before the number without a suffix, numeric %s",
+    (numeric) => {
+      const start = root.with(locales, relativeTime)("2024-05-15").locale("ha");
+
+      expect(start.to("2024-05-29", true)).toBe("ranaku 14");
+      expect(start.to("2024-05-29", { numeric, withoutSuffix: true })).toBe("ranaku 14");
+      expect(start.to("2024-05-29", { numeric, withoutSuffix: false })).toBe(
+        new Intl.RelativeTimeFormat("ha", { numeric: "auto" }).format(14, "day")
+      );
+    }
+  );
+
+  it.skipIf(!Intl.RelativeTimeFormat.supportedLocalesOf("ee").length)(
+    "Should keep every word of Ewe's seconds without a suffix",
+    () => {
+      const start = root.with(locales, relativeTime)("2024-05-15T10:00:00").locale("ee");
+
+      expect(start.to("2024-05-15T10:00:14", true)).toBe("sekend 14 wo");
+    }
+  );
+  // cspell:enable
+
   it("Should use a custom relativeTime object", () => {
     yuga.define({
       locales: {

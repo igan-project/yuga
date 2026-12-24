@@ -19,13 +19,7 @@ const chunk = 80;
  * The locales whose text differs from `Intl`'s, one reason for each (the text yuga writes is
  * CLDR's, the oracle isn't).
  */
-// cspell:disable
-const exceptions: Record<string, string> = {
-  ha: "yuga writes the plain relative time (`minti 1`) out of the pack's words, Node's own text for it (` 1minti`) has no space and a leading one",
-  "ha-GH": "the same as `ha`",
-  "ha-NE": "the same as `ha`",
-};
-// cspell:enable
+const exceptions: Record<string, string> = {};
 
 /**
  * What differs from `Intl`'s text with the packs loaded, by API and tag: the labels.
