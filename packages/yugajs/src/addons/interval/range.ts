@@ -182,11 +182,14 @@ export const difference = (
  * "short"` and `day`. Its value has the pattern for each place the dates differ the most between
  * `|`, the empty ones last are left out. The width isn't the engine's resolved one (`Intl` rounds
  * `short` to `long`). Nothing for options a pattern doesn't know (a time zone name, an era) or a
- * calendar that isn't the locale's own.
+ * calendar that isn't the locale's own. `thin` is the key the thin spaces of the dash are looked up
+ * by (`thin.ts`): the one of the fields without the options a pack leaves to the engine, or the
+ * nearest key for an era, a day period or fractional seconds.
  */
 export const keyOf = (
   resolved: Intl.ResolvedDateTimeFormatOptions,
-  options: Intl.DateTimeFormatOptions | undefined
+  options: Intl.DateTimeFormatOptions | undefined,
+  thin?: boolean
 ): string | undefined => {
   const own: { [option: string]: string | number | boolean | undefined } = {
     ...options,
@@ -219,19 +222,31 @@ export const keyOf = (
       ? `.${date ? String(date)[0]!.toUpperCase() : ""}${time ? String(time)[0] : ""}`
       : fields;
 
+  const near = thin
+    ? own["era"]
+      ? "y1M4"
+      : own["dayPeriod"]
+        ? ".s"
+        : own["fractionalSecondDigits"]
+          ? ".m"
+          : ""
+    : "";
+
   if (
-    resolved.calendar !== defaultCalendar(resolved.locale) ||
-    own["timeZoneName"] ||
-    own["era"] ||
-    own["dayPeriod"] ||
-    own["fractionalSecondDigits"] ||
-    own["numberingSystem"] ||
-    ((date || time) && cycle) ||
-    key.includes("undefined")
+    !near &&
+    (key.includes("undefined") ||
+      (!thin &&
+        (resolved.calendar !== defaultCalendar(resolved.locale) ||
+          own["timeZoneName"] ||
+          own["era"] ||
+          own["dayPeriod"] ||
+          own["fractionalSecondDigits"] ||
+          own["numberingSystem"] ||
+          ((date || time) && cycle))))
   )
     return;
 
-  return key || (options ? "y1M1d1" : ".M");
+  return near || key || (options ? "y1M1d1" : ".M");
 };
 
 /**
