@@ -44,8 +44,7 @@ describe("Locale", () => {
     batch({
       // NOTE: Factories are immutable, so each `locale` makes a new one (its own class and hooks)
       // where Day.js and Moment.js change their one global in place.
-      // NOTE: The factory's `locale` is async now (it loads the packs, none here).
-      yugajs: () => yuga.locale("fr").then((french) => french.locale("en")),
+      yugajs: () => yuga.locale("fr").locale("en"),
       dayjs: () => dayjs.locale(dayjs.locale("fr") && "en"),
       moment: () => moment.locale(moment.locale("fr") && "en"),
     })

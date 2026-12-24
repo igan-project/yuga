@@ -24,6 +24,7 @@ pnpm add yugajs
 ```ts
 import { yuga as base } from "yugajs";
 import { format } from "yugajs/addons";
+import fr from "yugajs/locale/fr"; // the French packs, imported by the app
 
 // Core is the engine (zones, ISO parsing, add, getters). `format`, `startOf`, `diff` and the rest
 // of Day.js's API are addons: `base.with(...)` makes a factory with the ones you use.
@@ -32,8 +33,8 @@ const yuga = base.with(format);
 yuga("2024-01-31").add(1, "month").format("dddd, MMMM D"); // "Thursday, February 29"
 yuga().tz("Asia/Tokyo").locale("fr").format("dddd D MMMM, HH:mm");
 
-// Factories are immutable too: these return a new factory (`locale` loads the packs of its languages, async), nothing is set globally.
-const paris = (await yuga.locale("fr", { preload: ["de", "he"] })).tz.default("Europe/Paris");
+// Factories are immutable too: these return a new factory (`locale` is synchronous, it takes the packs the app imports), nothing is set globally.
+const paris = yuga.locale(fr).tz.default("Europe/Paris");
 paris("2024-05-15T12:00Z").format("dddd D MMMM, HH:mm"); // "mercredi 15 mai, 14:00"
 ```
 
