@@ -1360,6 +1360,20 @@ describe("yuga.locale, a tag, a pack or packs", () => {
     expect(app("2027-12-31").format("ddd")).toBe("F");
   });
 
+  it("should give each language the packs it was given, whatever factories were made before", () => {
+    const intl = make();
+    const ex = { kind: "words", tag: "fr", months: Array<string>(12).fill("ex") };
+    const why = { kind: "words", tag: "fr", months: Array<string>(12).fill("why") };
+    const monthsOf = (factory: typeof intl): string[] =>
+      ["fr-SN", "fr-ML"].map((tag) => factory("2024-01-05").locale(tag).format("MMMM"));
+    const first = intl.locale("fr-SN", [ex]).locale("fr-ML", [why]);
+    const swapped = intl.locale("fr-SN", [why]).locale("fr-ML", [ex]);
+
+    expect(monthsOf(first)).toEqual(["ex", "why"]);
+    expect(monthsOf(swapped)).toEqual(["why", "ex"]);
+    expect(intl.locale("fr-SN", [ex]).locale("fr-ML", [why])).toBe(first);
+  });
+
   it("should take the module namespace of a locale as well, what an import() returns", () => {
     const intl = make();
     const app = intl.locale({ default: markedPack });

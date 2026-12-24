@@ -719,18 +719,17 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
       const tagged = new Set(settings.i?.split(";"));
 
       tagged.add(tag.toLowerCase());
-      // NOTE: A pack is part of what the factory is (`$.derive` is memoized by `i`): the same pack is
-      // the same token, another pack of the same tag another one.
-      for (const [name, pack] of found) {
-        tagged.add(name.toLowerCase());
-        tagged.add(`#${idOf(pack)}`);
-      }
+      for (const [name] of found) tagged.add(name.toLowerCase());
       // NOTE: A pack of another key is for the tag asked too (`fr`'s for `fr-CA`).
       const entries = found.flatMap(([other, pack]) =>
         (keyOf(other) === keyOf(tag) ? [other] : [other, tag]).map(
           (name) => <const>[plain(name.toLowerCase()), pack]
         )
       );
+
+      // NOTE: A pack is part of what the factory is (`$.derive` is memoized by `i`), with the name
+      // that has it: the same pack is the same token, another pack of the same tag another one.
+      for (const [name, pack] of entries) tagged.add(`${name}#${idOf(pack)}`);
 
       packsOf.set(layer, (held ?? []).concat(entries));
 
