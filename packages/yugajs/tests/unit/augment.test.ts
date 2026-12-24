@@ -175,6 +175,13 @@ describe("Augment addon", () => {
     const early = factory.with(chronology);
     const base = early("2024-05-15").daysInMonth();
     let runs = 0;
+    let counted = 0;
+
+    // NOTE: A function that makes no factory runs once for each factory made so far (a browser
+    // keeps the ones of earlier tests and files), the bound is that count plus what is made here.
+    factory.augment({ "fn-5-count": () => counted++ }, { quiet: true });
+
+    const known = counted;
 
     factory.augment(
       {
@@ -187,7 +194,7 @@ describe("Augment addon", () => {
     );
 
     expect(runs).toBeGreaterThan(0);
-    expect(runs).toBeLessThan(20);
+    expect(runs).toBeLessThan(known + 20);
     expect(early("2024-05-15").daysInMonth()).toBe(base);
   });
 

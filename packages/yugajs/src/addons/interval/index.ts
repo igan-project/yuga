@@ -1055,22 +1055,21 @@ const invalid = "Invalid Interval";
 
 /**
  * What a range formatter resolves to: the time zone and calendar, and where the dash is between
- * thin spaces (by the place the dates differ the most in, `undefined` for options the packs don't
- * describe).
+ * thin spaces (by the place the dates differ the most in).
  */
 const resolvedOf = new WeakMap<
   Intl.DateTimeFormat,
   {
     zone: string;
     calendar: string;
-    thin: ((span: number, place: () => number) => boolean) | undefined;
+    thin: (span: number, place: () => number) => boolean;
   }
 >();
 
 /**
  * The text of a range: the one a range pack's pattern writes for the format and the dates, CLDR's
- * in every engine, else the engine's own with CLDR's thin spaces around the dash (not for the
- * options the packs don't describe, a time zone name or an era: those are the engine's). Arabic's
+ * in every engine, else the engine's own with CLDR's thin spaces around the dash (of the options
+ * the packs leave to the engine too, a time zone name or an era: the nearest key's). Arabic's
  * no-break spaces (Apple's, CLDR's are plain) are plain with or without a pack.
  */
 const write = (
@@ -1094,24 +1093,22 @@ const write = (
     // its instance's locale, the same ones every time.
     if (!own) {
       const resolved = format.resolvedOptions();
-      const key = keyOf(resolved, used);
+      // NOTE: A key for every option `Intl` takes, the table has no digit for the ones it doesn't list
+      // (plain spaces, as before).
+      const key = keyOf(resolved, used, true)!;
 
       own = {
         zone: resolved.timeZone,
         calendar: resolved.calendar,
         // NOTE: The locale of the instance, then the one `Intl` resolved it to (a custom locale is
         // English).
-        thin: key
-          ? hasThinSpaces(locale, resolved.locale.toLowerCase().replace(/-u-.*/, ""), key)
-          : undefined,
+        thin: hasThinSpaces(locale, resolved.locale.toLowerCase().replace(/-u-.*/, ""), key),
       };
       resolvedOf.set(format, own);
     }
 
     if (
-      own.thin?.(end - start, () =>
-        difference(own.zone, patterns?.["c"] ?? own.calendar, start, end)
-      )
+      own.thin(end - start, () => difference(own.zone, patterns?.["c"] ?? own.calendar, start, end))
     )
       text = text.replaceAll(" – ", "\u2009–\u2009");
   }

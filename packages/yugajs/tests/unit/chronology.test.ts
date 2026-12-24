@@ -25,6 +25,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import * as arb from "./arbitraries.js";
 import { checkRatio, stubSystemZone, useDateBackedZone, useSystemZone } from "./helpers.js";
 
+const node = Boolean(
+  (<{ process?: { versions?: { node?: string } } }>globalThis).process?.versions?.node
+);
+
 const yuga = base.with(
   bounds,
   dayOfYear,
@@ -2217,9 +2221,10 @@ describe("Never throws", () => {
     });
 
     // NOTE: A browser doesn't load the module again (`vi.resetModules` only clears Node's), its
-    // years read before are kept: the dates here are in years no other test reads, and the real
-    // dates are read after (a year the engine can't read is Temporal's, the same dates).
-    it("should use Temporal's date when a month has a day 0", async () => {
+    // years read before are kept, and which an earlier test of a shuffled run read is not known:
+    // these two tests need years no one has read, so they run in Node.js only. The real dates are
+    // read after (a year the engine can't read is Temporal's, the same dates).
+    it.skipIf(!node)("should use Temporal's date when a month has a day 0", async () => {
       const fresh = await load();
       let calls = 0;
 
@@ -2246,28 +2251,31 @@ describe("Never throws", () => {
       expect(date.isValid()).toBe(true);
     });
 
-    it("should use Temporal's date when the engine can't read the first date of a year", async () => {
-      const fresh = await load();
-      let failed = false;
+    it.skipIf(!node)(
+      "should use Temporal's date when the engine can't read the first date of a year",
+      async () => {
+        const fresh = await load();
+        let failed = false;
 
-      // NOTE: The first read of the first day of a Chinese year fails: the year has no months.
-      fake(([year, , , id]) => {
-        if (id === "chinese" && !failed && year === 1873) {
-          failed = true;
-          throw new RangeError("Failed to read calendar fields");
-        }
-      });
+        // NOTE: The first read of the first day of a Chinese year fails: the year has no months.
+        fake(([year, , , id]) => {
+          if (id === "chinese" && !failed && year === 1873) {
+            failed = true;
+            throw new RangeError("Failed to read calendar fields");
+          }
+        });
 
-      const date = fresh.utc("1873-03-10").chronology("chinese");
-      const real = yuga.utc("1873-03-10").chronology("chinese");
+        const date = fresh.utc("1873-03-10").chronology("chinese");
+        const real = yuga.utc("1873-03-10").chronology("chinese");
 
-      expect(failed).toBe(true);
-      expect([date.year(), date.month(), date.date()]).toEqual([
-        real.year(),
-        real.month(),
-        real.date(),
-      ]);
-    });
+        expect(failed).toBe(true);
+        expect([date.year(), date.month(), date.date()]).toEqual([
+          real.year(),
+          real.month(),
+          real.date(),
+        ]);
+      }
+    );
 
     it("should write a month before the first of a year the engine can't read the year before", async () => {
       const fresh = await load();
