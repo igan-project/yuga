@@ -12,6 +12,7 @@ import { localizedFormat } from "@/addons/localized-format/index.js";
 import { recurrence } from "@/addons/recurrence/index.js";
 import { relativeTime } from "@/addons/relative-time/index.js";
 import { type yuga as Types, yuga as core } from "@/index.js";
+import { chainOf } from "@/shared/locale-chain.js";
 
 const base = core.with(
   format,
@@ -100,24 +101,19 @@ const packFiles = import.meta.glob<{ default: Types.Pack }>(
 );
 
 /**
- * The packs of a tag, of every kind: the file of the tag or of the longest prefix of it that has
- * one (`zh-TW-u-nu-latn` is `zh-TW`, `en-US` is `en`).
+ * The packs of a tag, of every kind: the first of the tag's chain (`en-KE` is `en-001`, then `en`)
+ * that has a file of the kind.
  */
-const packsOf = async (tag: string): Promise<Types.Pack[]> => {
-  const parts = tag.split("-");
-
-  return Promise.all(
+const packsOf = (tag: string): Promise<Types.Pack[]> =>
+  Promise.all(
     ["words", "duration", "range", "recurrence"].flatMap((kind) => {
-      for (let n = parts.length; n > 0; n--) {
-        const load = packFiles[`../../../src/locale/${kind}/${parts.slice(0, n).join("-")}.ts`];
+      const load = chainOf(tag)
+        .map((name) => packFiles[`../../../src/locale/${kind}/${name}.ts`])
+        .find((found) => found !== undefined);
 
-        if (load) return [load().then((module) => module.default)];
-      }
-
-      return [];
+      return load ? [load().then((module) => module.default)] : [];
     })
   );
-};
 
 /**
  * Gives the factory the grid samples the packs of the tags, so their texts are CLDR's in every

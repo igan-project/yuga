@@ -24,7 +24,7 @@ test("addons/locales types, a factory with the addon takes any tag", () => {
   expectTypeOf(factory().locale("fr")).toEqualTypeOf<yuga.Yuga<"locales">>();
   expectTypeOf(factory().locale()).toBeString();
   // A factory is immutable: a tag is a new factory with that default locale, no tag is the name.
-  expectTypeOf(factory.locale("fr")).toEqualTypeOf<Promise<yuga.Factory<"locales">>>();
+  expectTypeOf(factory.locale("fr")).toEqualTypeOf<yuga.Factory<"locales">>();
   expectTypeOf(factory.locale()).toBeString();
 });
 
@@ -37,7 +37,12 @@ test("addons/locales types, the instance and the factory locale overloads", () =
   expectTypeOf(factory().locale("fr", custom)).toEqualTypeOf<yuga.Yuga<"locales">>();
   // The factory: the name of its locale, or a new factory with the tag's.
   expectTypeOf(factory.locale()).toBeString();
-  expectTypeOf(factory.locale("en-global")).toEqualTypeOf<Promise<yuga.Factory<"locales">>>();
+  expectTypeOf(factory.locale("en-global")).toEqualTypeOf<yuga.Factory<"locales">>();
+  // A pack of a tag, its module, or packs of kinds.
+  const pack: yuga.LocalePack = { tag: "fr", packs: [] };
+  expectTypeOf(factory.locale(pack)).toEqualTypeOf<yuga.Factory<"locales">>();
+  expectTypeOf(factory.locale({ default: pack })).toEqualTypeOf<yuga.Factory<"locales">>();
+  expectTypeOf(factory.locale("fr", pack.packs)).toEqualTypeOf<yuga.Factory<"locales">>();
   // @ts-expect-error -- a locale name is a string.
   factory().locale(1);
   // @ts-expect-error -- the factory takes a tag only, `define` registers a locale.

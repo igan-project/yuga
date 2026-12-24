@@ -158,7 +158,7 @@ yuga.utc("2024-05-15", "YYYY-MM-DD", "en", true);
 // @ts-expect-error -- Same, a list of formats.
 yuga.utc("15/05/2024", ["DD/MM/YYYY", "YYYY-MM-DD"], "en", true);
 const global: string = withFormat.locale();
-const french: Promise<yuga.Factory<"format" | "locales">> = withFormat.locale("fr");
+const french: yuga.Factory<"format" | "locales"> = withFormat.locale("fr");
 // @ts-expect-error -- A factory's `locale` takes a tag only, locales are registered with `define`.
 void withFormat.locale("en-work", locale);
 // @ts-expect-error -- A locale object doesn't register or switch a factory, `define` registers.
